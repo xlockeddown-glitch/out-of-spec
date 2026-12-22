@@ -553,6 +553,8 @@ func _refresh_status() -> void:
 	_molt_bar.value = GameState.molt_progress
 	_molt_label.text = GameState.molt_text() + GameState.substrate_line("main")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
+	if GameState.relay_silk_word() != "":
+		relay_text += ", " + GameState.relay_silk_word().to_upper()
 	var gossamer: String = GameState.gossamer_status_text()
 	if gossamer != "":
 		relay_text += " · " + gossamer
@@ -791,7 +793,7 @@ func _watch_moods() -> void:
 
 ## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
-	var text: String = tank.mood_text()
+	var text: String = " ".join([tank.mood_text(), tank.hoard_text()].filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:

@@ -1,0 +1,144 @@
+extends RefCounted
+## The Long Recal on screen: the bench's button and refusal, the panel at every stage and at
+## 1280 by 720, and the phone's one line.
+
+const Glitch: GDScript = preload("res://tests/test_bench_glitches.gd")
+const Recal: GDScript = preload("res://tests/test_long_recal.gd")
+const HUD: PackedScene = preload("res://ui/field_phone_hud.tscn")
+
+var _glitch: Glitch = Glitch.new()
+
+
+## The real bench on the real farm, put back after. The farm has let everything lapse.
+func _at_bench(body: Callable) -> String:
+	var places: Dictionary = GameState.player_places.duplicate(true)
+	var out: String = await _glitch._at_bench(func() -> void:
+		GameState.recal_state = RecoveryChain.clean()
+		GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(Recal.DAY, 8.0)
+		Recal.let_slide(GameState), body)
+	GameState.player_places = places
+	return out
+
+
+func _frames(count: int = 3) -> void:
+	for i: int in count:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+func test_the_bench_offers_it_and_the_panel_plays_it() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		var panel: LongRecalUI = bench._recal
+		if not bench._recal_button.visible or panel.visible or bench._calibrate_button.disabled:
+			return "The button shows, the panel does not, and the bench is as it was."
+		bench._recal_button.pressed.emit()
+		await _frames()
+		if not panel.visible or panel.button_for("start") == null or not panel.is_ancestor_of(panel.get_viewport().gui_get_focus_owner()):
+			return "The panel opens with the offer and takes the focus."
+		var row: Button = panel.button_for("tag:" + Recal.PROBE)
+		if row == null or not row.text.begins_with("TAG OUT"):
+			return "The soil probe has a row."
+		row.pressed.emit()
+		await _frames()
+		if not panel.button_for("tag:" + Recal.PROBE).text.begins_with("LEAVE IN USE"):
+			return "Pressed, it stays in use."
+		panel.button_for("start").pressed.emit()
+		await _frames()
+		if GameState.recal_stage != "running" or GameState.is_tagged(Recal.PROBE) or not GameState.is_tagged(Recal.HYGRO):
+			return "It is taken on, without a tag on the probe."
+		if not bench._calibrate_button.disabled or not bench._result_label.text.contains("Start higher."):
+			return "The bench says where to start, before any game: %s" % bench._result_label.text
+		if panel.button_for("ask") == null or not panel.button_for("ask").disabled:
+			return "The audit waits."
+		panel.button_for("send").pressed.emit()
+		await _frames()
+		if GameState.at_oirm.is_empty() or panel.button_for("send") != null:
+			return "The standards are away."
+		panel.button_for("stop").pressed.emit()
+		await _frames()
+		if GameState.recal_stage != "running":
+			return "Calling it off asks twice."
+		panel.close()
+		await _frames()
+		if panel.visible or not bench.visible or not bench.is_ancestor_of(bench.get_viewport().gui_get_focus_owner()):
+			return "Back at the bench."
+		GameState._receive_oirm_returns(Recal.today() + 1)
+		if bench._calibrate_button.disabled:
+			return "With its standard back the hygrometer can be done: %s" % bench._result_label.text
+		return "")
+
+
+func test_the_pad_walks_over_the_button_to_close() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		var button: Button = bench._recal_button
+		var close: Button = bench._close_button
+		if button.get_node(button.focus_neighbor_right) != close or close.get_node(close.focus_neighbor_left) != button:
+			return "LONG RECAL sits next to CLOSE in the pad's row."
+		if bench._calibrate_button.get_node(bench._calibrate_button.focus_neighbor_right) == close:
+			return "Right from CALIBRATE stops at LONG RECAL first."
+		GameState.recal_state = RecoveryChain.clean()
+		GameState.recal_changed.emit()
+		await _frames()
+		return "" if not button.visible and close.get_node(close.focus_neighbor_left) != button else "Once it is over the button leaves the row.")
+
+
+func test_the_panel_fits_at_every_stage() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		var panel: LongRecalUI = bench._recal
+		# The most it can hold: every standard owned, so every unit is in service.
+		for id: String in GameState.all_standard_ids():
+			GameState.owned_standards[id] = Recal.today()
+		Recal.let_slide(GameState)
+		var held: Array = [
+			["offered", func() -> void: pass],
+			["running", func() -> void: GameState.recal_start([])],
+			["running", func() -> void: GameState.recal_state.found = [{ "id": Recal.HYGRO, "text": "x ".repeat(90), "fine": 50 }]],
+			["asked", func() -> void: GameState.recal_state.audit = Recal.today() + 1],
+			["stamped", func() -> void: GameState.recal_state = RecoveryChain.clean().merged({ "stamps": [212] }, true)]]
+		var screen: Vector2 = bench.get_viewport_rect().size
+		for step: Array in held:
+			(step[1] as Callable).call()
+			GameState.recal_changed.emit()
+			panel.open()
+			await _frames()
+			if GameState.recal_stage != step[0]:
+				return "It should be %s, not %s." % [step[0], GameState.recal_stage]
+			var box: Rect2 = (panel.get_child(0).get_child(0) as Control).get_global_rect()
+			if box.size.y > screen.y or box.size.x > screen.x:
+				return "%s: the panel is %s on a screen of %s." % [step[0], box.size, screen]
+			for label: Node in panel.find_children("*", "Label", true, false) + panel.find_children("*", "Button", true, false):
+				if label.get_parent() == panel._rows and (label as Control).focus_mode != Control.FOCUS_ALL:
+					return "%s: a pad can't reach a line." % step[0]
+				if str(label.get("text")).contains("%s") or str(label.get("text")).contains("[PLACEHOLDER]"):
+					return "%s: a line is not filled in: %s" % [step[0], label.get("text")]
+			var last: Control = panel._rows.get_child(-1)
+			last.grab_focus()
+			await _frames()
+			if panel._rows.size.y > panel._scroll.size.y and panel._scroll.scroll_vertical == 0:
+				return "%s: walking down should scroll." % step[0]
+			panel.close()
+		return "")
+
+
+func test_the_phone_has_one_line_for_it() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		var hud: FieldPhoneHUD = HUD.instantiate()
+		bench.get_tree().root.add_child(hud)
+		await _frames()
+		var seen: Array[String] = [hud._recal_label.text]
+		GameState.recal_start([])
+		seen.append(hud._recal_label.text)
+		var posted: int = GameState.phone_count
+		GameState._receive_oirm_returns(Recal.today())
+		for id: String in GameState.standard_ids():
+			GameState.oirm_calibrate(id, Recal.today())
+		seen.append(hud._recal_label.text)
+		GameState.calibrate(Recal.HYGRO)
+		seen.append(hud._recal_label.text)
+		GameState.recal_state = RecoveryChain.clean()
+		GameState.recal_changed.emit()
+		var gone: bool = not hud._recal_label.visible
+		hud.queue_free()
+		if not seen[0].contains("open") or not seen[1].contains("standards ") or not seen[1].contains("suspect 1") or not seen[2].contains("standards in order") or seen[3] == seen[2] or not seen[3].contains("not requested"):
+			return "It should follow the farm: %s" % [seen]
+		return "" if gone and posted > 0 else "With nothing under way there is no line.")

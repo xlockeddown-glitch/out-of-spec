@@ -268,6 +268,7 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 					"Bought as planted, %s CR each" % SP811.integer(GameState.seed_cost(seed_id)), SEED_ICON))
 			var held: Dictionary = {}
 			var in_spec: Dictionary = {}
+			var square: Dictionary = {}
 			var gifts_held: Dictionary = {}
 			for entry: Dictionary in GameState.harvest_bin:
 				if entry.has("gift_id"):
@@ -278,10 +279,13 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 				held[crop_id] = int(held.get(crop_id, 0)) + 1
 				if entry.get("in_spec", false):
 					in_spec[crop_id] = int(in_spec.get(crop_id, 0)) + 1
+				if entry.get("square", false):
+					square[crop_id] = int(square.get(crop_id, 0)) + 1
 			for crop_id: String in GameState.crop_ids():
 				if held.has(crop_id):
 					out.append(_slot("crop:" + crop_id, GameState.crop_name(crop_id), SP811.integer(held[crop_id]),
-						"%s in spec, in the bin" % SP811.integer(int(in_spec.get(crop_id, 0))), crop_id))
+						"%s in spec%s, in the bin" % [SP811.integer(int(in_spec.get(crop_id, 0))),
+							", %s square" % SP811.integer(square[crop_id]) if square.has(crop_id) else ""], crop_id)) # [PLACEHOLDER]
 			for group_id: String in GameState.animal_group_ids():
 				var spec: Dictionary = GameState.animal_group(group_id)
 				var gift_id: String = str(spec.get("gift_id", ""))

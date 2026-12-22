@@ -41,7 +41,7 @@ const SHOWN_BY: Dictionary = {
 	&"test_pod_changed": ["test_pod"],
 	&"deimos_crates_changed": ["deimos_crates_opened"],
 	&"silk_changed": ["optical_silk_spools", "_spool_species", "_spool_damaged"],
-	&"relay_changed": ["relay_slotted", "slotted_spool_species", "slotted_spool_damaged"],
+	&"relay_changed": ["relay_slotted", "slotted_spool_species", "slotted_spool_damaged", "slotted_spool_fade_pct"],
 	&"credits_changed": ["credits"],
 	&"drop_pod_changed": ["drop_pod_present"],
 	&"ore_changed": ["crystal_ore"],
@@ -98,6 +98,7 @@ const SHOWN_BY: Dictionary = {
 	&"short_changed": ["short_state"],
 	&"old_std_changed": ["old_std_state"],
 	&"chet_changed": ["chet_state"],
+	&"recal_changed": ["recal_state"],
 	&"marmalade_changed": ["marmalade_state"],
 	&"door_changed": ["door_state"],
 	&"transfer_changed": ["transfer_state"],
@@ -113,7 +114,7 @@ const SHOWN_BY: Dictionary = {
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],

@@ -49,6 +49,14 @@ var _sulk: float = 0.0
 var _hop_left: float = 0.0
 var _was_sulking: bool = false
 var _first_look: bool = true
+## The stickers the Curlyhair has taken (Glitches), and their little pile. The main terrarium only.
+var _hoard: Array[String] = []
+var _pile: Node3D
+var _hoard_wait: float = 0.0
+## Where each one lies on the bed, and how it is turned. [PLACEHOLDER]
+const HOARD_SPOTS: Array[Array] = [[Vector3(-0.13, 0.36, 0.24), -22.0], [Vector3(0.14, 0.36, 0.2), 16.0]]
+const HOARD_STICKER_M: float = 0.2
+const HOARD_CHECK_S: float = 0.5
 
 
 func _ready() -> void:
@@ -103,6 +111,50 @@ func _process(delta: float) -> void:
 	if heat_lamp:
 		heat_lamp.light_color = LAMP_HARSH if alarm else LAMP_WARM
 	_feel(delta)
+	_hoard_wait -= delta
+	if species_id == "" and _hoard_wait <= 0.0:
+		_hoard_wait = HOARD_CHECK_S
+		show_hoard(GameState, GameClock.get_day_index())
+
+
+# --- The hoard: overdue instruments' stickers in the Curlyhair's tank ---
+
+## Lays out the stickers she has today. Only a picture: each date still counts where it did.
+func show_hoard(farm: Node, day: int) -> void:
+	var ids: Array[String] = Glitches.of(farm, day)["hoard"]
+	if ids == _hoard:
+		return
+	_hoard = ids
+	if _pile != null:
+		_pile.queue_free()
+		_pile = null
+	if ids.is_empty():
+		return
+	_pile = Node3D.new()
+	_pile.name = "StickerHoard"
+	for i: int in mini(ids.size(), HOARD_SPOTS.size()):
+		var face := Sprite3D.new()
+		face.texture = CalSticker._disc_texture()
+		face.pixel_size = HOARD_STICKER_M / face.texture.get_width()
+		face.shaded = false
+		face.position = HOARD_SPOTS[i][0]
+		# Flat on the bed, propped up a little towards the room.
+		face.rotation_degrees = Vector3(-62.0, HOARD_SPOTS[i][1], 0.0)
+		var words := Label3D.new()
+		words.text = "CAL\nDUE"
+		words.font_size = 64
+		words.outline_size = 0
+		words.pixel_size = face.pixel_size * 0.33
+		words.position.z = 0.004
+		words.modulate = Color(0.24, 0.12, 0.1)
+		face.add_child(words)
+		_pile.add_child(face)
+	add_child(_pile)
+
+
+## What a look in the tank says of the stickers in it, or "".
+func hoard_text() -> String:
+	return Glitches.hoard_note(GameState, _hoard) if _is_home() else ""
 
 
 # --- The Spiders Notice First ---
@@ -120,8 +172,11 @@ func mood_text() -> String:
 ## Before a molt it is dim, flat and still already, and after one it hides: neither is a sulk.
 ## One that is away in the pairing tank has nobody here to sulk.
 func _can_sulk() -> bool:
-	return tarantula != null and tarantula.visible and _molt_scale == Vector3.ONE \
-			and not Pairing.in_tank(GameState, species_id if species_id != "" else String(GameState.dome_species_id))
+	return tarantula != null and tarantula.visible and _molt_scale == Vector3.ONE and _is_home()
+
+
+func _is_home() -> bool:
+	return not Pairing.in_tank(GameState, species_id if species_id != "" else String(GameState.dome_species_id))
 
 
 func _find_model() -> void:

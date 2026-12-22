@@ -1,0 +1,261 @@
+class_name LongRecalUI
+extends Control
+## The Long Recal, over the calibration bench (RecoveryChain): what taking it on would tag, with
+## what each tag stops; then every instrument from the top of the chain down with what to do
+## about it, the standards' trip to OIRM, and the strict audit. It shows the shared state only,
+## and every job is a command to the host. It reads papers, never an instrument's error.
+## Sizes are [PLACEHOLDER].
+
+signal closed
+
+const TEXT: Color = ScopeTheme.INK
+const DIM: Color = ScopeTheme.INK_MUTED
+const ON_CREAM: Color = ScopeTheme.CARD_INK_MUTED
+## The scroll's height, as a share of the screen's [PLACEHOLDER].
+const SCROLL_SHARE: float = 0.48
+
+var _rows: VBoxContainer
+var _scroll: ScrollContainer
+var _jobs: VBoxContainer
+var _note: Label
+var _close_button: Button
+var _glyph: Label
+## Offered only: the instruments the player leaves in use.
+var _left: Array[String] = []
+## CALL IT OFF was pressed once.
+var _sure: bool = false
+var _busy: bool = false
+## Each opening's number: a late answer is not shown in a later one.
+var _visit: int = 0
+
+
+static func line(key: String) -> String:
+	return RecoveryChain.line(key)
+
+
+func _ready() -> void:
+	name = "LongRecal"
+	theme = ScopeTheme.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = ScopeTheme.SHELL
+	panel.custom_minimum_size = Vector2(980, 0)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 10)
+	panel.add_child(column)
+	var header := PanelContainer.new()
+	header.theme_type_variation = ScopeTheme.HEADER
+	var title := Label.new()
+	title.text = line("ui_title")
+	title.theme_type_variation = ScopeTheme.TITLE
+	title.add_theme_font_size_override(&"font_size", 28)
+	header.add_child(title)
+	column.add_child(header)
+	var glass := PanelContainer.new()
+	glass.theme_type_variation = ScopeTheme.GLASS
+	column.add_child(glass)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override(&"separation", 8)
+	glass.add_child(inner)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	inner.add_child(_scroll)
+	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override(&"separation", 6)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_rows)
+	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
+	inner.add_child(_note)
+	_jobs = VBoxContainer.new()
+	_jobs.add_theme_constant_override(&"separation", 6)
+	column.add_child(_jobs)
+	_close_button = ScopeTheme.button("%s  (%s)" % [line("ui_close"), Controls.key_label(&"ui_cancel")], 20)
+	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_close_button.set_meta(&"job", "close")
+	_close_button.pressed.connect(close)
+	_glyph = ScopeTheme.badge(&"ui_cancel")
+	_close_button.add_child(_glyph)
+	column.add_child(_close_button)
+	for changed: Signal in [GameState.recal_changed, GameState.oirm_changed, GameState.drift_exposure_changed, GameState.farm_loaded]:
+		changed.connect(_on_changed)
+	hide()
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		ScopeTheme.refresh_badge(_glyph)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or PlaytestNotes.is_typing():
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	_visit += 1
+	_left.clear()
+	_sure = false
+	_busy = false
+	_note.text = ""
+	if is_inside_tree():
+		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
+	show()
+	_refresh()
+	_scroll.scroll_vertical = 0
+	_close_button.grab_focus()  # Nothing is taken on or paid for by a second press.
+
+
+func close() -> void:
+	if visible:
+		_visit += 1
+		hide()
+		closed.emit()
+
+
+func _on_changed() -> void:
+	if visible and not _busy:
+		_refresh()
+
+
+## A live button by its job (tests press them), or null.
+func button_for(job: String) -> Button:
+	for box: VBoxContainer in [_rows, _jobs]:
+		for child: Node in box.get_children():
+			if child is Button and str(child.get_meta(&"job", "")) == job:
+				return child
+	return _close_button if job == "close" else null
+
+
+func _refresh() -> void:
+	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var was: String = str(focused.get_meta(&"job", "")) if focused != null and is_ancestor_of(focused) else ""
+	for box: VBoxContainer in [_rows, _jobs]:
+		for child: Node in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+	match GameState.recal_stage:
+		"offered":
+			_build_offer()
+		"running", "clean", "asked":
+			_build_running(GameState.recal_stage)
+		_:
+			_build_stamps()
+	if was != "" and visible:
+		var next: Button = button_for(was)
+		(next if next != null and not next.disabled else _close_button).grab_focus()
+
+
+## A line in the list takes the focus, so a pad can walk down it and it scrolls along.
+func _text(parent: Control, words: String, color: Color = TEXT, size: int = 17) -> void:
+	var label: Label = ScopeTheme.label(PlayerText.glue(words), color, size)
+	if parent == _rows:
+		label.focus_mode = Control.FOCUS_ALL
+	parent.add_child(label)
+
+
+func _button(parent: Control, job: String, caption: String, able: bool = true) -> Button:
+	var button: Button = ScopeTheme.button(PlayerText.glue(caption), 18)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.set_meta(&"job", job)
+	button.disabled = not able
+	button.pressed.connect(_job.bind(job))
+	parent.add_child(button)
+	return button
+
+
+func _build_offer() -> void:
+	_text(_rows, line("ui_offer"))
+	var ids: Array[String] = RecoveryChain.to_tag(GameState)
+	_text(_rows, line("ui_offer_none" if ids.is_empty() else "ui_offer_tags"))
+	for id: String in ids:
+		var left: bool = id in _left
+		_button(_rows, "tag:" + id, line("ui_row_leave" if left else "ui_row_tag") % [
+			GameState.instrument_name(id, true), RecoveryChain.offer_text(GameState, id)])
+		_text(_rows, line("ui_left_text") if left else TagOut.stops(GameState, id), DIM, 16)
+	_button(_jobs, "start", line("ui_start"))
+
+
+func _build_running(stage: String) -> void:
+	var found: Array = GameState.recal_state["found"]
+	_text(_rows, RecoveryChain.phone_text(GameState), ScopeTheme.TEAL if stage != "running" else ScopeTheme.AMBER, 18)
+	if not found.is_empty():
+		_text(_rows, line("ui_found"), ScopeTheme.AMBER)
+		for finding: Dictionary in found:
+			_text(_rows, "- " + str(finding["text"]))
+	_text(_rows, line("ui_running" if stage == "running" else "ui_hint"), DIM, 16)
+	for id: String in RecoveryChain.members(GameState):
+		var holds: bool = RecoveryChain.is_verified(GameState, id)
+		_text(_rows, "%s: %s." % [GameState.instrument_name(id, true), RecoveryChain.row_text(GameState, id)], TEXT if holds else ScopeTheme.AMBER)
+	var up: Array[String] = RecoveryChain.to_send(GameState)
+	if not up.is_empty():
+		if up.size() > 1 and int(GameState.recal_state["one_fee_day"]) < 0:
+			_text(_jobs, line("ui_first_fee"), ON_CREAM, 16)
+		_button(_jobs, "send", line("ui_send" if up.size() > 1 else "ui_send_one") % [
+			SP811.integer(up.size()), SP811.integer(RecoveryChain.trip_fee(GameState, up.size()))])
+	if stage == "asked":
+		_text(_jobs, line("ui_booked") % SP811.integer(int(GameState.recal_state["audit"])), ScopeTheme.CARD_INK)
+	else:
+		var why: String = RecoveryChain.ask_problem(GameState)
+		_button(_jobs, "ask", line("ui_ask") % SP811.integer(RecoveryChain.audit_day(GameState)), why == "")
+		if why != "":
+			_text(_jobs, why, ON_CREAM, 16)
+	_button(_jobs, "stop", line("ui_stop_sure" if _sure else "ui_stop"))
+
+
+func _build_stamps() -> void:
+	for day: int in GameState.recal_state["stamps"]:
+		_text(_rows, RecoveryChain.stamp_text(day), ScopeTheme.TEAL, 20)
+
+
+func _job(job: String) -> void:
+	if _busy:
+		return
+	if job.begins_with("tag:"):
+		var id: String = job.trim_prefix("tag:")
+		if id in _left:
+			_left.erase(id)
+		else:
+			_left.append(id)
+		_refresh()
+		return
+	if job == "stop" and not _sure:
+		_sure = true
+		_refresh()
+		return
+	_sure = false
+	_busy = true
+	var visit: int = _visit
+	var answer: Variant
+	match job:
+		"start":
+			# Should they not all fit in a command's list, the tag comes off the rest after.
+			var left: Array[String] = _left.duplicate()
+			var packed: Array = RecoveryChain.pack(left)
+			answer = await FarmCommands.request(&"recal_start", [packed])
+			if answer is Dictionary and answer.get("ok", false):
+				for id: String in left:
+					if not id in RecoveryChain.unpack(packed):
+						await FarmCommands.request(&"set_tag_out", [id, false])
+		"send":
+			answer = await FarmCommands.request(&"recal_send", [])
+		"ask":
+			answer = await FarmCommands.request(&"recal_ask", [])
+		"stop":
+			answer = await FarmCommands.request(&"recal_stop", [])
+	if _visit != visit or not is_inside_tree():
+		return
+	_busy = false
+	_refresh()
+	_note.text = PlayerText.glue(WellUI.said_by(answer))
+	if get_viewport().gui_get_focus_owner() == null:
+		_close_button.grab_focus()

@@ -121,6 +121,7 @@
     "whose_meter": { "heard": "cold_bridge", "chosen": "cold_bridge", "relieved": "cold_bridge" },
     "everything_is_lovely": { "arrive": "quiet_house_door", "letters": "quiet_house_door", "ask": "quiet_house_door" },
     "the_meter_that_cant_shout": { "watch": "quiet_house_door", "test": "quiet_house_door", "dead": "quiet_house_door", "most": "quiet_house_door", "alarm": "quiet_house_door" },
+    "forty_eight_beds": { "count": "quiet_house_door", "places": "quiet_house_door", "choose": "quiet_house_door", "night": "quiet_house_door", "letters": "quiet_house_door" },
     "stations_last_log": { "read": "shuttle_terminal" },
     "a_quiet_crate": { "open": "shuttle_terminal" },
     "deimos_survey": { "book": "shuttle_terminal", "nights": "shuttle_terminal" },
@@ -129,8 +130,10 @@
     "count_the_dose": { "log_badge": "shuttle_terminal" },
     "larder": { "colony": "cal_lab", "tolerance": "cal_lab", "crate": "cal_lab", "fly": "shuttle_terminal", "dock": "shuttle_terminal", "calibrate": "shuttle_terminal", "release": "shuttle_terminal" },
     "larder_export": { "harvest": "shuttle_terminal", "export": "shuttle_terminal" },
+    "the_long_recal": { "take": "cal_lab", "chain": "cal_lab", "ask": "cal_lab" },
     "all_gauges_are_fine": { "answer": "cal_lab" },
-    "presumed_innocent": { "folder": "cal_lab" }
+    "presumed_innocent": { "folder": "cal_lab" },
+    "mass_approx": { "walk_ins": "cal_lab" }
   },
   "finds": {
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },

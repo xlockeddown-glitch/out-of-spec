@@ -217,6 +217,8 @@ func _refresh(with_benches: bool = true) -> void:
 		var status: Label = _status_labels[id]
 		var line: String = "%s  ·  %s  ·  %s  ·  Driver: %s  ·  Lag ×%s" % [
 			rover_name, zone, availability, driver_name, SP811.number(GameState.get_relay_lag_multiplier(), 2)]
+		if GameState.relay_silk_word() != "":
+			line += "  ·  Silk: %s" % GameState.relay_silk_word()
 		if not tunnel:
 			var route_parts: Array[String] = []
 			if GameState.rover_routes.has(id):
