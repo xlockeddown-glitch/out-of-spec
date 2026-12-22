@@ -615,7 +615,8 @@ func coat_color() -> String:
 
 ## Sets the floating co-op name tag above the character (name + total-level title).
 ## Empty string hides it. `close` is for the dome's view, where the farm's size is far too big.
-func set_name_tag(text: String, close: bool = false) -> void:
+## `rider_id` is whose it is, for a passenger: this model doesn't know them.
+func set_name_tag(text: String, close: bool = false, rider_id: String = "") -> void:
 	if text == "":
 		if _name_tag != null:
 			_name_tag.visible = false
@@ -626,8 +627,9 @@ func set_name_tag(text: String, close: bool = false) -> void:
 		_name_tag.player_id = _carrier
 		add_child(_name_tag)
 		_place_name_tag()
-	if _name_tag.text != text:
-		_name_tag.text = text
+	if _name_tag.words != text:
+		_name_tag.words = text
+	_name_tag.rider_id = rider_id
 	_name_tag.visible = true
 
 
