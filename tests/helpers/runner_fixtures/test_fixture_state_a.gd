@@ -10,6 +10,7 @@ func test_leaves_state_behind() -> String:
 	CoopWalkers.out["player_1"] = []
 	CoopWalkers._heard_at["player_1"] = 1
 	GameState.rover_transforms["rover_fixture"] = Transform3D.IDENTITY
+	GameState.player_places["player_1"] = [ZoneDepth.ZONE, 0]
 	GameState.odalys_mug_sent = true
 	GameState.steering.error += 3.0
 	ZoneDepth.arrive_pending = true

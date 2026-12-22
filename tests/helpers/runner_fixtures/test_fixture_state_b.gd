@@ -9,6 +9,8 @@ func test_starts_clean() -> String:
 		return "a player from the last file is still on foot"
 	if GameState.rover_transforms.has("rover_fixture"):
 		return "a rover from the last file is still parked"
+	if not GameState.player_places.is_empty():
+		return "a player from the last file is still away in a zone"
 	if GameState.odalys_mug_sent:
 		return "the last file's mug is still in the dome"
 	if GameState.steering.error != 0.0:
