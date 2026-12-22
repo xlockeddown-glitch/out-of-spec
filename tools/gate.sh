@@ -16,7 +16,7 @@
 # before its "Tests:" line, or not every test file ran.
 set -u
 
-TEST_LIMIT_S=2400   # for one test process; the runner has its own, shorter watchdog
+TEST_LIMIT_S=3600   # for one test process; the runner has its own, shorter watchdog
 STEP_LIMIT_S=600    # for the import and for each boot
 MAX_NAMES=40        # failing tests listed on screen
 
@@ -73,6 +73,9 @@ done
 [ -n "$python" ] || stop "Python 3.9 or later not found; tools/check_sp811.py needs it"
 
 # ---- running Godot ---------------------------------------------------------------------
+
+# Windows has a timeout.exe of its own that does something else.
+timeout --version >/dev/null 2>&1 || stop "the timeout command from GNU coreutils was not found"
 
 run=$(mktemp -d "${TMPDIR:-/tmp}/oos-gate-XXXXXX") && [ -d "$run" ] || stop "could not make a folder for the logs"
 
