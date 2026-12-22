@@ -6,6 +6,7 @@ extends RefCounted
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 const DomeScene: PackedScene = preload("res://scenes/dome_interior.tscn")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Unset: GDScript = preload("res://tests/helpers/unset_species.gd")
 const HOST: String = "player_1"
 const FRIEND: String = "player_2"
 const SENTINEL: String = "cobalt_sentinel"
@@ -371,9 +372,11 @@ func test_a_tag_and_a_value_not_set_keep_their_own_words() -> String:
 			GameState.set_tag_out(GameState.HYGROMETER_ID, false)
 			if tag == "MOLT PAUSED: " or got != [tag, tag]:
 				return "Tagged, both tanks should say '%s', got %s." % [tag, got]
-		GameState.enclosures["basalt_thermal_vent"] = GameState.enclosures[SENTINEL].duplicate()
-		var unset: String = _line("basalt_thermal_vent")
-		GameState.enclosures.erase("basalt_thermal_vent")
+		Unset.add()
+		GameState.enclosures[Unset.ID] = GameState.enclosures[SENTINEL].duplicate()
+		var unset: String = _line(Unset.ID)
+		GameState.enclosures.erase(Unset.ID)
+		Unset.remove()
 		return "" if unset.ends_with("not set") else "A value not set is said so, got '%s'." % unset)
 
 
