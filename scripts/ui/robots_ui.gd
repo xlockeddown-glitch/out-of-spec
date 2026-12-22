@@ -295,6 +295,9 @@ func _on_interlock_pressed(id: String, row: String, on: bool) -> void:
 ## A released robot's job cards, top to bottom, then the cards it can be given.
 func _add_card_rows(id: String) -> void:
 	var cards: Array = GameState.robot_cards(id)
+	var credential: String = FormC1.panel_line(GameState, id)
+	if credential != "":
+		_rows.add_child(PlanBoardUI._label("    " + credential, TEXT, 18))
 	_add_proposal_rows(id)
 	if not cards.is_empty():
 		_rows.add_child(PlanBoardUI._label("    " + JigProposal.works_as(cards), DIM, 18))
