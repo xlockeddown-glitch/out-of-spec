@@ -144,7 +144,7 @@ func test_the_farms_e_finds_them() -> String:
 			elif row[1] == "Look" and not farm._hover_hint.text.contains(": "):
 				_problem("It should be read out: '%s'" % farm._hover_hint.text)
 		# Between the airlock's door, which has a stage of its own, and the walk-in: the nearer one has E.
-		GameState.quest_state[DoorGrease.AFTER] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": 2 }
+		GameState.marmalade_state["sheet"] = { "day": 5 }
 		var person: Vector2 = CollapseCase.spot(GameState)
 		var door: Vector2 = DoorGrease.spot()
 		for near: Vector2 in [person, door]:

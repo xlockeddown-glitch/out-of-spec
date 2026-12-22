@@ -175,6 +175,7 @@ func test_all_calibrated_in_time_and_an_older_recall() -> String:
 		Rules.let_go(farm, HYGRO)
 		CertaintyCase._put_on(farm, today())
 		farm.calibrate(HYGRO)
+		farm.get_sensor(HYGRO).cal_due_day = 60
 		var from: int = farm.phone_count
 		wonky(farm)
 		if not farm.suspect_units.is_empty() or not _said(farm, from, CollapseCase.line("collapse_redone")):
@@ -255,6 +256,7 @@ func test_lin_says_only_what_is_so() -> String:
 					Rules.let_go(farm, HYGRO)
 					CertaintyCase._put_on(farm, today())
 					farm.calibrate(HYGRO)
+					farm.get_sensor(HYGRO).cal_due_day = 60
 				match trouble:
 					"standard":
 						farm.get_sensor(standard).cal_due_day = 5
@@ -285,7 +287,7 @@ func test_a_recalled_one_goes_in_the_folder_once() -> String:
 		if not CertaintyCase.records(farm).is_empty():
 			return "Nothing is redone yet."
 		farm.calibrate(HYGRO, HOST, false)
-		if not CertaintyCase.records(farm).is_empty() and farm.suspect_units.has(HYGRO):
+		if not CertaintyCase.records(farm).is_empty() or not farm.suspect_units.has(HYGRO):
 			return "One that doesn't count is no record."
 		var from: int = farm.phone_count
 		var row: Dictionary = farm.calibrate(HYGRO)
