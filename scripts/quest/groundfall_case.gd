@@ -251,7 +251,9 @@ static func problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	if state.is_empty():
 		return ""
-	if state.size() != KEYS.size() or not state.has_all(KEYS):
+	# The ring's card (slice 417) sits in here too, once the camp is down.
+	var ring: bool = state.has(RingCase.KEY)
+	if state.size() != KEYS.size() + int(ring) or not state.has_all(KEYS):
 		return "'groundfall_state' has the wrong keys."
 	if not state.step is int or state.step < 1 or not state.air is int or not state.why is bool or not state.day is int or state.day < -1:
 		return "'groundfall_state' has a bad value."
@@ -269,4 +271,6 @@ static func problem(raw: Variant) -> String:
 		return "'groundfall_state' has a result with no readings behind it."
 	if (state.why and (not solved or not "here" in seen or not "card" in seen)) or (state.day >= 0 and not state.why):
 		return "'groundfall_state' has its steps out of order."
-	return ""
+	if ring and state.day < 0:
+		return "'groundfall_state' has a ring card and no camp."
+	return RingCase.problem(state[RingCase.KEY]) if ring else ""

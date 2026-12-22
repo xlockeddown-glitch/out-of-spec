@@ -4,6 +4,7 @@ extends "res://tests/coop_net.gd"
 ## leaves nothing behind, collides with nothing, gives the view back on a key press, and the
 ## export still pays once. Every node is freed.
 
+const Look: GDScript = preload("res://tests/helpers/look.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const SHIPPED: Dictionary = {
 	"stage": 6, "crate": "consumed", "crate_count": 6, "calibrated": ["gauge", "thermometer", "scale"],
@@ -311,12 +312,149 @@ func test_the_count_holds_at_one_second_and_states_its_uncertainty() -> String:
 	return ""
 
 
+## What the parked shuttle is doing when the launch begins, and for how many seconds already.
+const STARTS: Dictionary[String, float] = {
+	"parked": 0.0, "hovering": 0.0, "landing": 0.1, "landing, half down": 0.8, "landing, almost down": 1.4,
+	"leaving": 0.1, "leaving, half up": 0.5, "leaving, almost gone": 1.0,
+}
+
+
+## The shuttle parked on the slab the rocket lands on (PadShuttle); the test moves its time.
+func _parked(launch: ExportLaunch) -> PadShuttle:
+	var landing := LandingDressing.new()
+	var none: Dictionary[Vector2i, int] = {}
+	landing.build(none)
+	_root().add_child(landing)
+	var pad := PadShuttle.new()
+	pad.landing = landing
+	pad.launch = launch
+	_root().add_child(pad)
+	pad.set_process(false)
+	pad.ship.set_process(false)
+	return pad
+
+
+func _drop_parked(pad: PadShuttle) -> void:
+	pad.landing.free()
+	pad.free()
+
+
+func _tick(pad: PadShuttle, seconds: float) -> void:
+	for i: int in roundi(seconds / 0.05):
+		pad._process(0.05)
+		pad.ship._process(0.05)
+
+
+## The box round everything of `node` that can be seen.
+func _seen_box(node: Node3D) -> AABB:
+	var box := AABB()
+	for child: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		if mesh.is_visible_in_tree():
+			var part: AABB = mesh.global_transform * mesh.get_aabb()
+			box = part if box.size == Vector3.ZERO else box.merge(part)
+	return box
+
+
+## Plays a launch that has begun to its end, past the shuttle on its slab. The ship may never
+## touch the rocket or its flame, is gone by the touchdown, and is back once it is over.
+func _makes_way(launch: ExportLaunch, pad: PadShuttle) -> String:
+	if not launch.playing():
+		return "Setup: the launch must be playing."
+	var turned_back: bool = false
+	while launch.playing():
+		launch.step(0.02)
+		pad._process(0.02)
+		pad.ship._process(0.02)
+		if not launch.playing():
+			break
+		var ship: AABB = _seen_box(pad.ship.flyer)
+		if ship.size != Vector3.ZERO and ship.intersects(_seen_box(launch._rocket)):
+			return "The rocket meets the ship %.2f s in." % launch._t
+		if launch._t >= ExportLaunch.LAND_S and pad.ship.flyer.visible and not turned_back:
+			return "The ship is still in sight at %.2f s, with the rocket on its slab." % launch._t
+		if launch._t >= ExportLaunch.IGNITION_AT_S and not turned_back:
+			turned_back = true
+			pad.ship.land()  # a flight of the player's own came to nothing: not back here now
+			pad._process(0.02)
+			if not pad.ship.is_away():
+				return "Nothing may land the ship while the rocket has the slab."
+	_tick(pad, 0.2 + ShuttleModel.LAND_S)
+	if pad.ship.is_away() or pad.ship.is_flying() or not pad.ship.flyer.visible or pad.ship.flyer.position != Vector3.ZERO or pad.ship.position != Vector3.ZERO:
+		return "The ship must be back on its slab afterwards: %s, %s" % [pad.ship.position, pad.ship.flyer.position]
+	return ""
+
+
+func test_the_parked_shuttle_clears_the_slab_for_the_rocket_in_both_looks() -> String:
+	for cute: bool in [true, false]:
+		for start: String in STARTS:
+			var problem: String = Look.with_look(cute, func() -> String:
+				return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
+					var pad: PadShuttle = _parked(launch)
+					if start == "hovering":
+						CoopWalkers.out["player_9"] = [pad.position.x, pad.position.y, pad.position.z, 0.0]
+						_tick(pad, 1.0)
+						CoopWalkers.out.clear()
+						if pad.ship.flyer.position.y <= 0.0:
+							return "Setup: the ship must be off the ground."
+					elif start.begins_with("landing"):
+						pad.ship.land()
+					elif start.begins_with("leaving"):
+						pad.ship.take_off()
+					_tick(pad, STARTS[start])
+					launch.play()
+					var found: String = _makes_way(launch, pad)
+					_drop_parked(pad)
+					return found))
+			if problem != "":
+				return "%s look, %s: %s" % ["Cute" if cute else "Classic", start, problem]
+	return ""
+
+
+## From the same live change that plays the launch, on the host's screen and on a guest's.
+func test_the_shuttle_clears_the_slab_on_a_guests_screen_too_and_hides_with_reduced_effects() -> String:
+	for reduced: bool in [false, true]:
+		var problem: String = _with_launch(func(farm: GameStateScript, commands: Node, launch: ExportLaunch) -> String:
+			GameSettings.set_reduced_effects(reduced)
+			var other: GameStateScript = _farm_at_six()
+			var camera := IsoCamera.new()
+			_root().add_child(camera)
+			var guests: ExportLaunch = _launch_for(other, camera)
+			var pads: Array[PadShuttle] = [_parked(launch), _parked(guests)]
+			var found: String = _export(farm, commands)
+			if found == "":
+				FarmCommands.guest = true
+				found = FarmSync.update(FarmSync.capture(farm), other)
+			for i: int in pads.size():
+				if found != "":
+					break
+				if reduced:
+					pads[i]._process(0.02)
+					if pads[i].ship.flyer.visible or pads[i].ship.is_flying():
+						found = "With reduced effects the ship is simply gone."
+				if found == "":
+					found = _makes_way([launch, guests][i], pads[i])
+				if found != "":
+					found = "%s's screen: %s" % [["The host", "The guest"][i], found]
+			FarmCommands.guest = false
+			for pad: PadShuttle in pads:
+				_drop_parked(pad)
+			guests.free()
+			camera.free()
+			other.free()
+			return found)
+		if problem != "":
+			return "Reduced effects %s: %s" % [reduced, problem]
+	return ""
+
+
 func test_the_farm_scene_has_it_wired_to_the_phone_and_camera() -> String:
 	var held: Dictionary = GameState.larder_state
 	GameState.larder_state = SHIPPED.duplicate(true)
 	var scene: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
 	_root().add_child(scene)
 	var launch := scene.find_child("ExportLaunch", true, false) as ExportLaunch
+	var parked := scene.find_child("PadShuttle", true, false) as PadShuttle
 	var problem: String = ""
 	if launch == null or launch.camera == null:
 		problem = "The farm must hold an ExportLaunch with its camera."
@@ -328,6 +466,10 @@ func test_the_farm_scene_has_it_wired_to_the_phone_and_camera() -> String:
 			problem = "The farm's launch must follow GameState."
 		elif not ExportLaunch.line("count") in Array(hud._log_lines):
 			problem = "The phone must show the count line."
+		else:
+			parked._process(0.02)
+			if not parked.ship.is_away():
+				problem = "The shuttle parked on the slab must leave for the rocket."
 	_root().remove_child(scene)
 	scene.free()
 	GameState.larder_state = held

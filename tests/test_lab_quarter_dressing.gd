@@ -125,8 +125,9 @@ func test_big_scatter_matches_network_layout() -> String:
 	# Slice 381 retook seeds 0, 7 and 99: one block each stood on the Marmalade Patch.
 	# Slice 388 retook seeds 0 and 7: one block each stood by the west river.
 	# Slice 406 retook seeds 0 and 99: one block each stood on Orin's survey pins.
+	# Slice 420 retook seed 0: one block stood on the B Shift hatch.
 	var expected: Dictionary[int, String] = {
-		0: "34d326d0d0fbaec0fb0f2b7a0fb7f1ace4f7a98ac4f25ade6a140cd140047515",
+		0: "ea2406560c89938850d86927cd23913fccc4d79fbfdd8003658057d4934e6200",
 		7: "609a1fc0455d319353e2c7c7b65287ba649400e3698770caa4aebdea505866e2",
 		99: "8044ec25fd84810230abd22bcccab882754f69f61acdcc8aa7e2e4473c845c24",
 		424242: "55eb53fa366a091e0de0d418a870bf60fd3c95652ebd6eee7d81db56a77e6150",
