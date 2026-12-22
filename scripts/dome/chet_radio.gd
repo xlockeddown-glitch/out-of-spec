@@ -56,7 +56,9 @@ func refresh() -> void:
 	click.hint = ChetCase.line("stand_hint_done" if stage == "done" else "stand_hint")
 	click.verb = ChetCase.line("verb_look" if stage == "done" else "verb_call" if stage in ["", "ready", "home"] else "verb_work")
 	if GameState.certainty_stage != "":  # Bought: the same radio, a new call sign.
-		var shown: Dictionary = CertaintyCase.call_sign(GameState.certainty_stage)
+		var shown: Dictionary = CollapseCase.call_sign(GameState)
+		if shown.is_empty():
+			shown = CertaintyCase.call_sign(GameState.certainty_stage)
 		_title.text = shown.title
 		click.hint = shown.hint
 		click.verb = shown.verb

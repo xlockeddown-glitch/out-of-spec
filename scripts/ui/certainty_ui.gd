@@ -16,8 +16,6 @@ const SMALL: int = 22
 ## Rows shown before "and n more": what is under the stickers, and the folder's newest.
 const UNDER_ROWS: int = 4
 const FOLDER_ROWS: int = 5
-## The footer's buttons. Focus starts on one only when there is nothing else.
-const FOOTER: Array[String] = ["folder", "notebook", "close"]
 
 var _blocked_before: bool
 var _focus_before: Control
@@ -71,7 +69,7 @@ func _ready() -> void:
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_text(column, line("ui_title"), 30, ScopeTheme.INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_text(column, _title(), 30, ScopeTheme.INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page.add_theme_constant_override(&"separation", 10)
 	column.add_child(_page)
@@ -83,23 +81,30 @@ func _ready() -> void:
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_message)
-	for key: String in FOOTER:
+	for key: String in _footer_keys():
 		var button: Button = PlanBoardUI._button(line("ui_" + key))
 		button.add_theme_font_size_override(&"font_size", BODY)
 		button.custom_minimum_size = Vector2(150, 52)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.set_meta(&"station_key", key)
+		button.pressed.connect({ "folder": _turn_page, "notebook": _open_notebook, "close": close }[key])
 		footer.add_child(button)
 		_footer.append(button)
-	_footer[0].pressed.connect(_turn_page)
-	_footer[1].pressed.connect(_open_notebook)
-	_footer[2].pressed.connect(close)
 	get_viewport().size_changed.connect(_fit)
 	for changed: Signal in [GameState.certainty_changed, GameState.jobs_changed, GameState.farm_loaded]:
 		changed.connect(_changed)
 	GameState.calibration_recorded.connect(_changed.unbind(1))
 	_fit()
 	_refresh()
+
+
+func _title() -> String:
+	return line("ui_title")
+
+
+## The footer's buttons. Focus starts on one only when there is nothing else.
+func _footer_keys() -> Array[String]:
+	return ["folder", "notebook", "close"]
 
 
 func _fit() -> void:
@@ -162,9 +167,20 @@ func _refresh() -> void:
 	for child: Node in _page.get_children():
 		_page.remove_child(child)
 		child.queue_free()
+	_build_page(stage)
+	_stops.append_array(_footer)
+	var next: Button = button_for(was)
+	if next == null:
+		next = _stops[0] if stage == "called" and not _folder_open else _footer[-1]
+	next.grab_focus()
+
+
+func _build_page(stage: String) -> void:
 	_footer[0].text = line("ui_call") if _folder_open else line("ui_folder") % SP811.integer(CertaintyCase.records(GameState).size())
 	if _folder_open:
 		_build_folder()
+	elif CollapseCase.stage_of(GameState) != "":
+		_build_recording(CollapseCase.stage_of(GameState))
 	elif stage == "called":
 		var ringing: VBoxContainer = _card(_page, line("ui_chet"))
 		_text(ringing, line("ui_ringing"), BODY)
@@ -176,11 +192,22 @@ func _refresh() -> void:
 		if stage == "subscribed":
 			_build_under(said)
 		_build_terms(_card(_page, line("ui_print")), stage)
-	_stops.append_array(_footer)
-	var next: Button = button_for(was)
-	if next == null:
-		next = _stops[0] if stage == "called" and not _folder_open else _footer[-1]
-	next.grab_focus()
+
+
+## Nobody answers any more: what is on the line, and which of the farm's own are still to be redone.
+func _build_recording(stage: String) -> void:
+	var said: VBoxContainer = _card(_page, line("ui_recording"))
+	for part: String in CertaintyCase.lines("ui_" + stage):
+		_text(said, part, BODY)
+	var suspect: Dictionary = CollapseCase.still_suspect(GameState)
+	if suspect.is_empty():
+		_text(said, line("ui_suspect_none"))
+		return
+	_text(said, line("ui_suspect"), 26)
+	for id: String in suspect.keys().slice(0, UNDER_ROWS):
+		_text(said, line("ui_suspect_row") % [GameState.instrument_name(id), SP811.integer(suspect[id])])
+	if suspect.size() > UNDER_ROWS:
+		_text(said, line("ui_under_more") % SP811.integer(suspect.size() - UNDER_ROWS))
 
 
 ## What the stickers say, in the company's green, and what is under each of them.
@@ -240,12 +267,16 @@ func _job(key: String) -> void:
 	_busy = true
 	for button: Button in _stops:
 		button.disabled = button not in _footer
-	var answer: Variant = await FarmCommands.request(&"certainty_step", [key])
+	var answer: Variant = await _request(key)
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	_refresh()
+
+
+func _request(key: String) -> Variant:
+	return await FarmCommands.request(&"certainty_step", [key])
 
 
 func _changed() -> void:

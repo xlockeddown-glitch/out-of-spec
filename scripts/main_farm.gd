@@ -292,6 +292,7 @@ func _ready() -> void:
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
 	_buying_meter = BuyingMeter.build()  # slice 407: BNH's meter by the notice board
 	$WorldView/WorldViewport/World.add_child(_buying_meter)
+	$WorldView/WorldViewport/World.add_child(WonkyColony.build(_show_inspect))  # the collapse: refreshes itself
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	$WorldView/WorldViewport/World.add_child(SurveyPins.new())  # slice 406: refreshes itself
@@ -375,7 +376,7 @@ func _ready() -> void:
 		elif prop.prop_id == CISTERN_PROP:
 			prop.inspected.connect(func(text: String) -> void:
 				_show_inspect(text + " " + GameState.cistern_text()))
-		else:
+		elif not prop.inspected.is_connected(_show_inspect):  # WonkyColony's come with it.
 			prop.inspected.connect(_show_inspect)
 	# Bound methods so the autoload drops them when this scene is freed.
 	GameState.silk_changed.connect(_on_silk_changed)
@@ -802,7 +803,8 @@ func verb_target() -> Dictionary:
 		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
-		if not nearest.is_empty():
+		# A prop nearer than the spot takes E from it, as at the pump.
+		if not nearest.is_empty() and not (beside_first and beside.has("prop") and _away_m(beside) < _away_m(nearest)):
 			return nearest
 		if not sale.is_empty():
 			return sale
@@ -885,7 +887,7 @@ func _prop_target() -> Dictionary:
 			best_m = away_m
 	if best == null:
 		return {}
-	return {"at": best.global_position, "verb": VERB_LOOK, "action": &"interact", "prop": best}
+	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best}
 
 
 ## Whether a rover this walker could get into is less than `away_m` from them.

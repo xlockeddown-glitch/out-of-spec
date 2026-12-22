@@ -1277,7 +1277,15 @@
         {"id": "most", "text": "Work out the most the meter can ever show.", "check": "state_is", "state": "quiet_stage", "is": ["solved", "alarm_set"]},
         {"id": "alarm", "text": "Set the bell so that it rings at the shelter call.", "check": "state_is", "state": "quiet_stage", "is": ["alarm_set"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}}
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}},
+    {"id": "mass_approx", "kind": "story", "giver": "odalys", "title": "Mass: Approx.", "scope": "farm", "gates": {"quest_done": "all_gauges_are_fine"},
+      "_note": "The collapse (docs/design/story-acts, slice 12). CollapseCase brings it and ends it: after some walk-ins, or after some mornings with none, so it can't get stuck. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "collapse_stage", "is": ["wonky"]},
+      "offer_line": "People are walking to your airlock with their instruments, one a day. You may help them or not. I would, but I'm in orbit, and I'm biased. [PLACEHOLDER]",
+      "steps": [
+        {"id": "walk_ins", "text": "Until Certainty Plus folds, take in what the walk-ins bring to the airlock and give it a traceable calibration. Nobody has to be helped.", "check": "state_is", "state": "collapse_stage", "is": ["folded"]}
+      ],
+      "rewards": {"lab_xp": 120, "quest_points": 1, "phone": "They've taken the sign down. Someone has written 'approx.' on the wall where it was. I have asked that it stay. [PLACEHOLDER]"} }
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
