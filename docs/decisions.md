@@ -2153,6 +2153,7 @@ Agent's notes (flagged for Ryan, not his words):
 - Pacing, flagged for Ryan: a molt is 40 min [PLACEHOLDER, set for playtests], so a robot can collect about 36 spools a day. That puts its grip and encoder out of tolerance in about 5 days, and earns about 36 Robotics XP a day while idle, which undercuts CALIBRATE's Robotics 4 gate. A longer molt fixes all three.
 - Collecting isn't posted to the phone, which it would flood.
 - Not built: damage to the spool from a bad grip (§3.4).
+- Note, 2026-12-22 (slice 452, after #740): a robot collects one spool a tank a day, not each spool as it is ready. The wording above is the first plan.
 
 ## 2026-11-23: Damaged silk spools
 

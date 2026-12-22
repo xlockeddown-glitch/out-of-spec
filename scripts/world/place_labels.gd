@@ -10,6 +10,9 @@ extends Node3D
 
 ## How high a label floats above the ground (m): the notice board's label height.
 const HEIGHT_M: float = 2.5
+## Slice 452: the field cal pad's name floats higher. It stands low in the first picture, where the
+## errand's hint line (up to three lines) grew up over it.
+const PAD_HEIGHT_M: float = 4.5
 ## The gantry's label clears its 5 m beams.
 const GANTRY_HEIGHT_M: float = 6.5
 ## The middle of the lab dome (main_farm.tscn's Airlock/Lab), and its name's height.
@@ -29,7 +32,7 @@ var _labels: Array[Label3D] = []
 ## Every label as {name, at, height_m}: the text, the (x, z) spot and the height above ground.
 static func entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	out.append({"name": "FIELD CAL PAD", "at": StationLayout.FIELD_CAL_PAD, "height_m": HEIGHT_M})
+	out.append({"name": "FIELD CAL PAD", "at": StationLayout.FIELD_CAL_PAD, "height_m": PAD_HEIGHT_M})
 	out.append({"name": "BADLANDS", "at": BiomeData.marker(&"badlands"), "height_m": HEIGHT_M})
 	# The middle of the gantry's span: its posts stand at +/- GANTRY_X_M.
 	out.append({"name": "LANDING GANTRY", "at": Vector2(0.0, LandingDressing.GANTRY_Z_M), "height_m": GANTRY_HEIGHT_M})

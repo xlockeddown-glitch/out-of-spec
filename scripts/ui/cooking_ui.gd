@@ -77,7 +77,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
-		hide()
+		if _giving != "":
+			# Slice 452: the friend list is the innermost thing open, so back closes only it.
+			var was: String = _giving
+			_giving = ""
+			_refresh()
+			_focus_near(was)
+		else:
+			hide()
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		get_viewport().set_input_as_handled()
 
@@ -179,6 +186,7 @@ func _build_cook() -> void:
 func _add_give(row: HBoxContainer, dish_id: String) -> void:
 	var give: Button = PlanBoardUI._button("GIVE")
 	give.disabled = _busy
+	give.name = "Give_%s" % dish_id
 	give.pressed.connect(_pick_friend.bind("" if _giving == dish_id else dish_id))
 	row.add_child(give)
 	if _giving != dish_id:
@@ -202,10 +210,30 @@ func _add_give(row: HBoxContainer, dish_id: String) -> void:
 func _pick_friend(dish_id: String) -> void:
 	if _busy:
 		return
+	var was: String = _giving
 	_giving = dish_id
 	_refresh()
+	_focus_near(dish_id if dish_id != "" else was)
+
+
+## Puts the pad on something real after the screen was rebuilt: the first friend while the list
+## is open, else the GIVE of `dish_id`, else the first button of the page, else the tab.
+func _focus_near(dish_id: String) -> void:
+	if not visible:
+		return
 	var hands: Node = _body.get_node_or_null("Friends")
-	(hands.get_child(0) as Button if hands != null else _tab_buttons[tab]).grab_focus()
+	if hands != null and hands.get_child_count() > 0:
+		(hands.get_child(0) as Button).grab_focus()
+		return
+	var give: Node = _body.find_child("Give_%s" % dish_id, true, false)
+	if give is Button and not (give as Button).disabled:
+		(give as Button).grab_focus()
+		return
+	for node: Node in _body.find_children("*", "Button", true, false):
+		if not (node as Button).disabled and not node.is_queued_for_deletion():
+			(node as Button).grab_focus()
+			return
+	_close_button.grab_focus()
 
 
 func _give(dish_id: String, friend_id: String) -> void:
@@ -220,8 +248,7 @@ func _give(dish_id: String, friend_id: String) -> void:
 	else:
 		_note.text = str(answer)
 	_refresh()
-	if visible:
-		_tab_buttons[tab].grab_focus()
+	_focus_near(dish_id)
 
 
 func _cook(recipe_id: String) -> void:

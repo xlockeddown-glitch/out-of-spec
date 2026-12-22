@@ -442,3 +442,24 @@ func test_photo_mode_puts_both_squares_away() -> String:
 			(held as Node).free()
 	photo.free()
 	return "" if both else "A square would be in the postcard."
+
+
+## Slice 452: the LOOM and FAST TRAVEL signs are drawn over the terrarium in front of them, and the
+## area sizes under the names are big enough to read; the cal pad's name floats above the hint.
+func test_the_dome_console_signs_draw_over_the_tank_and_the_pad_sign_floats_high() -> String:
+	for console: Node3D in [LoomConsole.new(), FastTravelConsole.new()]:
+		# _ready builds the sign; a node outside the tree is not ready, so ask for it directly.
+		console._ready()
+		var sign3d: Label3D = console.find_children("*", "Label3D", false, false)[0]
+		var problem := ""
+		if not sign3d.no_depth_test:
+			problem = "%s is hidden behind what stands in front of it." % sign3d.text
+		console.free()
+		if problem != "":
+			return problem
+	if LabFloor.SIZE_FONT < 40:
+		return "The area sizes are too small to read (font %d)." % LabFloor.SIZE_FONT
+	for entry: Dictionary in PlaceLabels.entries():
+		if entry["name"] == "FIELD CAL PAD" and float(entry["height_m"]) < PlaceLabels.PAD_HEIGHT_M:
+			return "The pad's name is low again."
+	return ""

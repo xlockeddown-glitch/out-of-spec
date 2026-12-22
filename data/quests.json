@@ -1016,7 +1016,7 @@
       "id": "masa_silk_in_the_uplink", "kind": "story", "giver": "masa", "title": "Silk in the Uplink", "scope": "farm",
       "gates": {},
       "offer": { "when": "day_at_least", "day": 3 },
-      "offer_line_ahead": "[PLACEHOLDER] Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Our log says your Curlyhair has started without us. - Desk 4, MASA",
+      "offer_line_ahead": "[PLACEHOLDER] Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Our log says your tarantula has started without us. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_silk_in_the_uplink_offer",
       "steps": [
         { "id": "collect", "text": "Collect a silk spool from your Curlyhair.",
