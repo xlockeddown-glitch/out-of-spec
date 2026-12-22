@@ -129,17 +129,17 @@ func test_zone_models_stay_in_their_own_zones() -> String:
 		&"zone_polar_co2_slab": ["polar_caps"],
 		&"zone_salt_crust": ["colony_mine", "valles_marineris", "olympus_caves"],
 		&"zone_valles_layered_slab": ["valles_marineris"],
+		&"zone_belt_ore_chunk": ["asteroid_belt"],
 	}
 	for kind: StringName in homes:
 		if not ZoneEnvDressing.KINDS.has(kind):
 			return "%s missing from KINDS" % kind
-		for zone: String in ZONES:
+		for zone: String in ZoneScatter.ZONES:
 			if ZoneEnvDressing.extra(zone).has(kind) != (zone in homes[kind]):
 				return "%s weighted wrongly in %s" % [kind, zone]
-	for kind: StringName in [&"zone_ice_stalactite", &"zone_belt_ore_chunk"]:
-		for zone: String in ZoneEnvDressing.WEIGHTS:
-			if ZoneEnvDressing.extra(zone).has(kind):
-				return "%s should stay unplaced" % kind
+	for zone: String in ZoneEnvDressing.WEIGHTS:
+		if ZoneEnvDressing.extra(zone).has(&"zone_ice_stalactite"):
+			return "zone_ice_stalactite should stay unplaced"
 	return ""
 
 
@@ -151,6 +151,7 @@ func test_zone_boxes_match_readme_sizes() -> String:
 		&"zone_moon_regolith_boulder": Vector3i(16, 12, 16), &"zone_olympus_lava_bomb": Vector3i(12, 9, 10),
 		&"zone_phobos_grooved_rock": Vector3i(16, 10, 12), &"zone_polar_co2_slab": Vector3i(14, 6, 12),
 		&"zone_salt_crust": Vector3i(16, 3, 16), &"zone_valles_layered_slab": Vector3i(16, 12, 12),
+		&"zone_belt_ore_chunk": Vector3i(10, 8, 10),
 	}
 	for kind: StringName in sizes:
 		if ZoneEnvDressing.KINDS.get(kind) != sizes[kind]:
