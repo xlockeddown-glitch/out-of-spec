@@ -53,6 +53,9 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 		var title: String = str(quest.get("title", ""))
 		var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
 		var entry: Variant = (own_state if own else farm_state).get(str(quest.get("id", "")))
+		# A daily ask is up only on its day, for the player who holds it.
+		if QuestEngine.is_daily(quest) and not (entry is Dictionary and int(entry.get("accepted", -1)) == GameClock.get_day_index()):
+			continue
 		if not entry is Dictionary or not entry.get("steps_done") is Array:
 			var offer: Variant = quest.get("offer", {})
 			if offer is Dictionary and QuestEngine.offer_lapsed(offer, farm_state):

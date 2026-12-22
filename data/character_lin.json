@@ -408,7 +408,8 @@
           "log": "cal_log",
           "where": {
             "instrument_id": "soil_probe",
-            "traceable": true
+            "traceable": true,
+            "not_performed_by": "Manager"
           },
           "at_least": 1
         }

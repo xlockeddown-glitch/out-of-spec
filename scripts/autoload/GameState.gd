@@ -22,6 +22,7 @@ signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
+signal second_changed  # the Quills' ship and its clock (slice 408)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
@@ -536,6 +537,12 @@ var survey_secret: Dictionary = {}
 var survey_stage: String:
 	get:
 		return SurveyCase.stage(survey_state)
+## Wrong Address (slice 408): the clock check at the Quills' ship. The secret is the host's.
+var second_state: Dictionary = SecondCase.clean()
+var second_secret: Dictionary = {}
+var second_stage: String:
+	get:
+		return SecondCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -790,6 +797,8 @@ var olympus_markers: Dictionary = {}
 ## Host only, not saved or synced: the cold of players who left the caves, kept for the grace
 ## (IceDepth.COLD_GRACE_HOURS): player id -> [their cold_since stamp, the elapsed_days they left].
 var _cold_kept: Dictionary = {}
+## Host only, not saved: the cold zone a farm was opened in, until the host's first place is heard ("" = none).
+var _cold_opened_in: String = ""
 ## Host: player id -> Time.get_ticks_msec() of their last accepted belt miss (not saved).
 var _belt_miss_at: Dictionary = {}
 ## Host-run, saved and synced: player id -> { claim depth: last debris pass judged today }.
@@ -1724,7 +1733,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"credential_state", "credential_secret",
 	"certainty_state",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1752,13 +1761,13 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2103,6 +2112,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return SurveyCase.problem(data["survey_state"])
 	if data.has("survey_secret") and SurveyCase.secret_problem(data["survey_secret"]) != "":
 		return SurveyCase.secret_problem(data["survey_secret"])
+	if data.has("second_state") and SecondCase.problem(data["second_state"]) != "":
+		return SecondCase.problem(data["second_state"])
+	if data.has("second_secret") and SecondCase.secret_problem(data["second_secret"]) != "":
+		return SecondCase.secret_problem(data["second_secret"])
 	if data.has("claim_state") and ClaimCase.problem(data["claim_state"]) != "":
 		return ClaimCase.problem(data["claim_state"])
 	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
@@ -2547,8 +2560,10 @@ func farm_from_dict(data: Dictionary) -> String:
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
 	_in_transit.clear()
+	var cold_left: Array = _cold_left_with()
 	_prune_cold()
 	_cold_kept.clear()
+	_keep_cold_on_opening(cold_left)
 	_belt_miss_at.clear()
 	_tractor_walked_m = 0.0
 	_tractor_start = Vector3.INF
@@ -2602,6 +2617,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	maybe_changed.emit()
 	hygro_changed.emit()
 	survey_changed.emit()
+	second_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
 	river_changed.emit()
@@ -2736,6 +2752,8 @@ func put_farm(data: Dictionary) -> void:
 			marmalade_secret = {}
 		elif field == "survey_secret" and FarmCommands.guest:
 			survey_secret = {}
+		elif field == "second_secret" and FarmCommands.guest:
+			second_secret = {}
 		elif field == "chet_secret" and FarmCommands.guest:
 			chet_secret = {}
 		elif field == "hut_secret" and FarmCommands.guest:
@@ -4443,6 +4461,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return claim_reach_problem(player_id)
 	if npc_id == "rill":
 		return rill_reach_problem(player_id)
+	if npc_id == SecondCase.NPC:
+		return SecondCase.talk_problem(self, _player(player_id))
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -8995,6 +9015,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
 	_set_place(player_id, place, depth)
+	QuestEngine.landed(self, _player(player_id), place)
 	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME and _report_is_credible(place, depth):
 		# Everyone who arrives (the driver, a passenger, a walk-in) gets the visit and the depth,
 		# but only for a place the farm has really opened and a depth the rover has really reached.
@@ -9029,6 +9050,10 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
+	if player_id == local_player_id and _cold_opened_in != "":
+		if place != _cold_opened_in:
+			_cold_kept.erase(player_id)  # the farm opened somewhere else: nothing to go on from
+		_cold_opened_in = ""
 	_track_cold(player_id, was_place)
 	SurveyCase.arrived(self, place)  # slice 406: Orin's call
 	HutCase.tidy(self)
@@ -9128,6 +9153,33 @@ func _track_cold(player_id: String, was_place: String) -> void:
 		_cold_kept[player_id] = [float(cold_since[player_id]), now, was_place]
 		cold_since.erase(player_id)
 		ice_changed.emit()
+
+
+## Host, as a farm opens: the stamp the host's own player was saved with, as _cold_kept holds one
+## ([stamp, now, zone]), or []. The save has a stamp only for someone who was down there, so a rover
+## that waits below while its player is home gives none. Nor does one of another day, or to come.
+func _cold_left_with() -> Array:
+	if FarmCommands.guest or not cold_since.has(local_player_id):
+		return []
+	var zone: String = rover_zone if rover_in_tunnels else ""
+	if shuttle_trips.has(local_player_id):
+		zone = str(shuttle_trips[local_player_id]["moon"])
+	var since: float = cold_since[local_player_id]
+	var now: float = GameClock.elapsed_days
+	return [since, now, zone] if _is_cold_place(zone) and since <= now and floori(since) == floori(now) else []
+
+
+## Host, as a farm opens: no time passes while the game is closed, so if the host's first place is the
+## zone they were saved in, their cold goes on from where it was (_track_cold), as after a hop out.
+## A trip's Olympus finds are not saved, so heat that runs out after this takes nothing back.
+func _keep_cold_on_opening(left: Array) -> void:
+	_cold_opened_in = ""
+	if left.is_empty():
+		return
+	_cold_kept[local_player_id] = left
+	_cold_opened_in = left[2]
+	_olympus_overloaded.erase(local_player_id)
+	_olympus_trip_finds.erase(local_player_id)
 
 
 ## Host: checks every player currently in the Olympus Mons caves for heat overload (100 %).
@@ -15718,6 +15770,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if QuillShip.on_footprint(at):  # slice 408
+		return QuillShip.dig_refusal()
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -15781,6 +15835,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if QuillShip.on_footprint(at):  # slice 408
+		return QuillShip.dig_refusal()
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -17842,6 +17898,20 @@ func survey_answer(kind: String, player_id: String = "") -> Dictionary:
 
 func survey_dig(player_id: String = "") -> Dictionary:
 	return SurveyCase.dig(self, _player(player_id))
+
+
+# --- The Quills' ship and its clock (slice 408) ---------------------------------
+
+func second_meet(crew: String, player_id: String = "") -> Dictionary:
+	return SecondCase.meet(self, crew, _player(player_id))
+
+
+func second_ask(what: String, player_id: String = "") -> Dictionary:
+	return SecondCase.ask(self, what, _player(player_id))
+
+
+func second_answer(pick: String, player_id: String = "") -> Dictionary:
+	return SecondCase.answer(self, pick, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------
