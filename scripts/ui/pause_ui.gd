@@ -11,6 +11,7 @@ var _text: Label
 var _note: Label
 var _reduced_effects_button: CheckButton
 var _classic_look_button: CheckButton
+var _brochure_button: Button
 var _volume: HSlider
 var _volume_label: Label
 ## Plays once when the volume changes, so the player hears what they picked.
@@ -78,6 +79,13 @@ func _ready() -> void:
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
 	body.add_child(_volume_row())
+	_brochure_button = ScopeTheme.button("", 18)
+	_brochure_button.name = "BrochureStyleButton"
+	_brochure_button.pressed.connect(_on_brochure)
+	body.add_child(_brochure_button)
+	body.add_child(ScopeTheme.label("Ink outlines and flat colors in places drawn like a comic. Off shows them plain.", ScopeTheme.INK_MUTED, 16))
+	_show_brochure()
+	_reduced_effects_button.toggled.connect(_show_brochure.unbind(1))
 	_classic_look_button = CheckButton.new()
 	_classic_look_button.name = "ClassicLookButton"
 	_classic_look_button.text = "Classic look (from the next start)"
@@ -99,6 +107,19 @@ func _ready() -> void:
 	CoopSession.player_left.connect(_on_players_changed.unbind(1))
 	CoopSession.lost.connect(_on_lost)
 	hide()
+
+
+## Each press goes one on: Off, Light, Full, and round again.
+func _on_brochure() -> void:
+	GameSettings.set_comic_look((GameSettings.comic_look() + 1) % ComicLook.NAMES.size())
+	_show_brochure()
+
+
+func _show_brochure() -> void:
+	var picked: int = GameSettings.comic_look()
+	_brochure_button.text = "Brochure Style: %s" % ComicLook.NAMES[picked]
+	if ComicLook.level() != picked:
+		_brochure_button.text += " (%s while effects are reduced)" % ComicLook.NAMES[ComicLook.level()]
 
 
 func _volume_row() -> HBoxContainer:
@@ -203,6 +224,8 @@ func open() -> void:
 		_reduced_effects_button.set_pressed_no_signal(GameSettings.reduced_effects())
 	if _classic_look_button != null:
 		_classic_look_button.set_pressed_no_signal(not GameSettings.cute_look())
+	if _brochure_button != null:
+		_show_brochure()
 	if _volume != null:
 		_show_volume()
 	var alone: bool = is_alone()
