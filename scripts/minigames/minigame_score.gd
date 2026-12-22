@@ -40,6 +40,8 @@ const BENCH_GAMES: Array[String] = [SET_THE_ZERO, HOLD_THE_READING]
 ## quests never see them: only the bench's daily pick (bench_game) does.
 const FIXED_POINTS: String = "fixed_points"
 const PUMP_TO_POINTS: String = "pump_to_points"
+## Slice 425: the Ice Point's shift (a till job, no record; played in its own screen).
+const COFFEE_POUR: String = "coffee_pour"
 ## The extra games an instrument kind can play at the bench in place of Set the
 ## Zero, by instrument_type(): a thermometer reads fixed points, a pressure gauge
 ## is pumped to test points. A kind not listed keeps its one game.
@@ -54,12 +56,14 @@ const GAME_LABELS: Dictionary = {
 	HOLD_THE_READING: "Hold",
 	FIXED_POINTS: "Fixed",
 	PUMP_TO_POINTS: "Pump",
+	COFFEE_POUR: "Pour",
 }
 const GAME_NAMES: Dictionary = {
 	SET_THE_ZERO: "Set the Zero",
 	HOLD_THE_READING: "Hold the Reading",
 	FIXED_POINTS: "Fixed Points",
 	PUMP_TO_POINTS: "Pump to Points",
+	COFFEE_POUR: "Pour the Drink",
 }
 ## The standards that settle (section 7.1: "humidity generator, pressure
 ## controller"). A unit calibrated against one of these plays Hold the Reading

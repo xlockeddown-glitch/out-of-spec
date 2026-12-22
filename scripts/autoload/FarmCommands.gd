@@ -18,6 +18,7 @@ const ACTIONS: Array[StringName] = [
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
 	&"door_hold", &"door_grease", &"door_wipe",
+	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
 	&"groundfall_step", &"groundfall_answer", &"sticks_step",

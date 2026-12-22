@@ -9,6 +9,9 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 const LOG_REPLAY_LINES: int = 6
 ## Slice 326: how far from a frozen pool's edge the player can fish [PLACEHOLDER].
 const FROST_FISH_REACH_M: float = 2.5
+## Slice 425: the circle in each corner of a rover for the coffee truck's guard. It is more than
+## CoffeeTruckView.INSIDE_M, or a corner inside the truck would never count.
+const ROVER_CORNER_M: float = 0.15
 ## A dig key press counts as this screen's own for this long, ms.
 const OWN_DIG_MS: int = 3000
 ## With the rover in the other scene, these only say where it is.
@@ -156,6 +159,7 @@ var _tractor_shown_step: int = -1
 var _animals: WildAnimals
 ## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
 var _npc_view: NpcView
+var _coffee_truck_view: CoffeeTruckView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
 ## Seconds left showing a clicked prop's text in the hover label.
@@ -440,6 +444,9 @@ func _ready() -> void:
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
 	_npc_view.sync(0.0)
+	_coffee_truck_view = CoffeeTruckView.make()
+	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
+	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
 	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
 	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
 	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
@@ -779,7 +786,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (prop_first and _nearer_to_me(prop["at"], pump_target["at"])):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -1000,6 +1007,14 @@ func _barrel_target() -> Dictionary:
 		use.barrel = "load"
 		use.verb = MarmaladeRun.line("verb_load")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
+
+
+## Slice 425: E on foot at the Ice Point's hatch, or at a stop post (the timetable).
+func _coffee_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var hatch: Dictionary = CoffeeTruckUI.hatch_target()
+	return hatch if not hatch.is_empty() else CoffeeTruckUI.post_target()
 
 
 ## Slice 406: E at one of Orin's crosses, a pin's foot, the mark or the open tin.
@@ -1262,6 +1277,31 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
 
+
+## The local player on foot and every rover in the scene, parked ones too, as circles the size
+## of their real bodies, Vector3(x, z, radius); a rover is three along its length and a small
+## one in each corner. The iced coffee truck's solid is switched off while it overlaps one, so it
+## never pushes anybody.
+func _coffee_truck_guard_spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var me: String = GameState.local_player_id
+	if CoopWalkers.is_out_on_farm(me):
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[me])
+		out.append(Vector3(spot.x, spot.z, Walker.RADIUS_M))
+	var rovers: Array[RoverController] = other_rover_nodes()
+	if is_instance_valid(_rover):
+		rovers.append(_rover)
+	for rover: RoverController in rovers:
+		var ahead: Vector3 = rover.global_transform.basis.z.normalized()
+		var half: Vector2 = StonePieces.ROVER_HALF
+		for along: float in [0.0, half.y - half.x, half.x - half.y]:
+			var spot: Vector3 = rover.global_position + ahead * along
+			out.append(Vector3(spot.x, spot.z, half.x))
+		var corner: Vector2 = half - Vector2.ONE * ROVER_CORNER_M
+		for side: Vector2 in [corner, -corner, Vector2(corner.x, -corner.y), Vector2(-corner.x, corner.y)]:
+			var spot: Vector3 = rover.global_position + ahead * side.y + Vector3(ahead.z, 0.0, -ahead.x) * side.x
+			out.append(Vector3(spot.x, spot.z, ROVER_CORNER_M))
+	return out
 
 func _process(delta: float) -> void:
 	var targets: Dictionary = {}
@@ -2260,6 +2300,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("door") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 405: the dome door test
 		DoorGreaseUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
+		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))
 	elif event.is_action_pressed(&"interact") and verb_target().has("groundfall") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 416: the laundry pod, its Air Card, and the camp
 		GroundfallUI.open_for(self)

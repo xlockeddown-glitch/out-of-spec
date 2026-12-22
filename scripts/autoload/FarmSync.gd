@@ -100,6 +100,7 @@ const SHOWN_BY: Dictionary = {
 	&"marmalade_changed": ["marmalade_state"],
 	&"door_changed": ["door_state"],
 	&"transfer_changed": ["transfer_state"],
+	&"coffee_book_changed": ["coffee_book"],
 	&"groundfall_changed": ["groundfall_state"],
 	&"sticks_changed": ["sticks_state"],
 	&"barrel_changed": ["barrel_state"],
