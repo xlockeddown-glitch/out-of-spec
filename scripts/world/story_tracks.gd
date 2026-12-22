@@ -8,7 +8,8 @@ extends Node3D
 ## while finding the place is the puzzle: quest_places.json's "finds" has the knocking pipe.
 ## Its way is worked out from the world seed and what is open, so every screen in the same look
 ## draws the same one. It goes round water, steep ground, rocks and buildings, and in the cute
-## look also round the decorations only that look has. With no clean way there is no track. Where the ground is dug or built on, that piece of it is left out.
+## look also round the decorations only that look has. With no clean way there is no track.
+## Where the ground is dug or built on, that piece of it is left out.
 ## Every number here is a [PLACEHOLDER].
 
 ## The places, nearest the road first: the well's track leaves the claim's, the bridge's the hatch's.
@@ -48,8 +49,9 @@ const MARGIN_M: float = 16.0
 const CLUTTER_COST: float = 4.0
 ## Ground beside a road, a building or a rock.
 const BESIDE_COST: float = 1.4
-## A way longer than this many times the straight line, and this much more, is no way.
+## A way up to this many times the straight line is taken at once; else the next fork is tried too.
 const STRAIGHT: float = 1.35
+## A way longer than this many times the straight line, and this much more, is no way.
 const DETOUR: float = 1.6
 const DETOUR_M: float = 15.0
 ## A track may lie on road ground only this near its fork.
