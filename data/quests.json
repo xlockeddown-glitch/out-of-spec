@@ -652,7 +652,7 @@
       "giver": "oirm",
       "title": "The Master Audit",
       "scope": "farm",
-      "gates": { "lab_gate": "master_audit", "band": "Accredited" },
+      "gates": { "lab_gate": "master_audit", "band": "Trusted" },
       "offer": { "when": "always" },
       "offer_line": "npcs/oirm/quests/master_audit_offer",
       "steps": [

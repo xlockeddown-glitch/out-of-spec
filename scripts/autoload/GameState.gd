@@ -6803,6 +6803,11 @@ static func _mid_sentence(name: String) -> String:
 
 const MASTER_AUDIT_GATE: String = "master_audit"
 const MASTER_AUDIT_MORNINGS: int = 2  # [PLACEHOLDER]
+## Asking takes this band and this many clean audits in a row; passing awards MASTER_AUDIT_AWARD_BAND
+## (Ryan, 2026-12-05: the audit awards Accredited instead of requiring it).
+const MASTER_AUDIT_BAND: String = "Trusted"
+const MASTER_AUDIT_AWARD_BAND: String = "Accredited"
+const MASTER_AUDIT_CLEAN_STREAK: int = 3  # [PLACEHOLDER]
 const MASTER_AUDIT_COOLDOWN_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_INTERLOCK_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_LAB_XP: int = 1500  # [PLACEHOLDER]
@@ -6854,8 +6859,11 @@ func master_audit_problem() -> String:
 	var gate: String = lab_gate_problem(MASTER_AUDIT_GATE, "The master audit")
 	if gate != "":
 		return gate
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "The master audit needs Accredited credibility (currently %s)." % credibility_band()
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "The master audit needs %s credibility (currently %s)." % [MASTER_AUDIT_BAND, credibility_band()]
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "The master audit needs %s clean audits in a row (%s so far)." % [  # [PLACEHOLDER] wording
+			SP811.integer(MASTER_AUDIT_CLEAN_STREAK), SP811.integer(clean_audit_streak)]
 	var status: String = str(master_audit.get("status", ""))
 	if status == "booked" or status == "running":
 		return "A master audit is already %s." % status
@@ -6889,8 +6897,11 @@ func master_audit_button_text() -> String:
 		return "MASTER AUDIT (day %s)" % SP811.integer(int(master_audit.get("start_day", 0)))
 	if status == "running":
 		return "MASTER AUDIT (in progress)"
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "MASTER AUDIT (needs Accredited)"
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "MASTER AUDIT (needs %s)" % MASTER_AUDIT_BAND
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "MASTER AUDIT (%s of %s clean audits)" % [  # [PLACEHOLDER] wording
+			SP811.integer(clean_audit_streak), SP811.integer(MASTER_AUDIT_CLEAN_STREAK)]
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
@@ -7052,7 +7063,20 @@ func _run_master_audit(day: int) -> void:
 		give_lab_xp(MASTER_AUDIT_LAB_XP)
 	post_phone("OIRM MASTER AUDIT PASSED: Both mornings clean. Credited %s CR and %s lab XP." % [
 		SP811.integer(MASTER_AUDIT_CREDITS), SP811.integer(MASTER_AUDIT_LAB_XP)])
+	if first_pass:
+		_award_master_audit_band()
 	oirm_changed.emit()
+
+
+## Passing lifts credibility to the award band's own minimum (data/economy.json) and never lowers it.
+func _award_master_audit_band() -> void:
+	var index: int = _band_index_named(MASTER_AUDIT_AWARD_BAND)
+	var bands: Array[Dictionary] = _cred_bands()
+	if index >= bands.size():
+		return  # no such band in the data
+	var short_by: int = int(bands[index].get("min_points", 0)) - credibility
+	if short_by > 0:
+		change_credibility(short_by, "master audit passed")  # [PLACEHOLDER] wording
 
 
 ## Traceability check for a unit during the master audit: excuses overdue when
