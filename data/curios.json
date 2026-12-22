@@ -6,10 +6,10 @@
   "boasts_per_day": 6,
   "wrong_minutes": 60,
   "rarities": [
-    { "id": "plain", "name": "Plain", "chance_pct": 50, "lives_up_pct": 85, "color": "9a9a92" },
-    { "id": "handy", "name": "Handy", "chance_pct": 28, "lives_up_pct": 65, "color": "5fae5a" },
-    { "id": "swanky", "name": "Swanky", "chance_pct": 14, "lives_up_pct": 40, "color": "4f8fd6" },
-    { "id": "outrageous", "name": "Outrageous", "chance_pct": 6, "lives_up_pct": 15, "color": "a45fd0" },
+    { "id": "plain", "name": "Plain", "chance_pct": 50, "lives_up_pct": 85, "color": "f3ead6" },
+    { "id": "handy", "name": "Handy", "chance_pct": 28, "lives_up_pct": 65, "color": "6cb85c" },
+    { "id": "swanky", "name": "Swanky", "chance_pct": 14, "lives_up_pct": 40, "color": "4fb4e6" },
+    { "id": "outrageous", "name": "Outrageous", "chance_pct": 6, "lives_up_pct": 15, "color": "d6368f" },
     { "id": "preposterous", "name": "Preposterous", "chance_pct": 2, "lives_up_pct": 3, "color": "f0b429" }
   ],
   "kinds": {
