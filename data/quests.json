@@ -1189,6 +1189,17 @@
         {"id": "kettle", "text": "The bench light in the dome is on. Go and see.", "check": "state_is", "state": "transfer_stage", "is": ["resident"]}
       ],
       "rewards": {"quest_points": 1, "lab_xp": 1500} },
+    {"id": "the_long_recal", "kind": "story", "giver": "odalys", "title": "The Long Recal", "scope": "farm", "gates": {},
+      "_note": "Story acts, slices 7 and 8 (RecoveryChain). Offered at WONKY or worse. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "recal_stage", "is": ["offered", "running", "clean", "asked", "stamped"]},
+      "offer_line": "long_recal/quest_offer",
+      "steps": [
+        {"id": "take", "text": "Take on the Long Recal at the calibration bench in the dome.", "check": "state_is", "state": "recal_stage", "is": ["running", "clean", "asked", "stamped"]},
+        {"id": "chain", "text": "Put every chain in order from the top down: the standards first, then what they calibrate.", "check": "state_is", "state": "recal_stage", "is": ["clean", "asked", "stamped"]},
+        {"id": "ask", "text": "Ask for the strict audit at the bench.", "check": "state_is", "state": "recal_stage", "is": ["asked", "stamped"]},
+        {"id": "pass", "text": "Pass the strict audit. If it finds something, put that right and ask again.", "check": "state_is", "state": "recal_stage", "is": ["stamped"]}
+      ],
+      "rewards": {"quest_points": 1, "lab_xp": 150, "phone": "long_recal/quest_done"} },
     {
       "id": "a_night_in_the_wind", "kind": "personal", "giver": "vance", "title": "A Night in the Wind", "scope": "player", "zone": "valles_marineris", "camp": "valles_marineris",
       "gates": { "lab_level": 50 },
@@ -1267,7 +1278,28 @@
         {"id": "most", "text": "Work out the most the meter can ever show.", "check": "state_is", "state": "quiet_stage", "is": ["solved", "alarm_set"]},
         {"id": "alarm", "text": "Set the bell so that it rings at the shelter call.", "check": "state_is", "state": "quiet_stage", "is": ["alarm_set"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}}
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}},
+    {"id": "mass_approx", "kind": "story", "giver": "odalys", "title": "Mass: Approx.", "scope": "farm", "gates": {"quest_done": "all_gauges_are_fine"},
+      "_note": "The collapse (docs/design/story-acts, slice 12). CollapseCase brings it and ends it: after some walk-ins, or after some mornings with none, so it can't get stuck. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "collapse_stage", "is": ["wonky"]},
+      "offer_line": "People are walking to your airlock with their instruments, one a day. You may help them or not. I would, but I'm in orbit, and I'm biased. [PLACEHOLDER]",
+      "steps": [
+        {"id": "walk_ins", "text": "Until Certainty Plus folds, take in what the walk-ins bring to the airlock and give it a traceable calibration. Nobody has to be helped.", "check": "state_is", "state": "collapse_stage", "is": ["folded"]}
+      ],
+      "rewards": {"lab_xp": 120, "quest_points": 1, "phone": "They've taken the sign down. Someone has written 'approx.' on the wall where it was. I have asked that it stay. [PLACEHOLDER]"} },
+    {"id": "forty_eight_beds", "kind": "story", "giver": "odalys", "title": "Forty-Eight Beds", "scope": "farm", "gates": {"quest_done": "the_meter_that_cant_shout"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/forty_eight_beds_offer",
+      "steps": [
+        {"id": "count", "text": "Go to the shelter sign in the Quiet House and count its 48 places with Bertram.", "check": "state_is", "state": "beds_stage", "is": ["counted", "placed", "heard", "chosen", "night", "morning", "settled"]},
+        {"id": "places", "text": "Work out how many people the shelter’s air can keep, and promise the low end.", "check": "state_is", "state": "beds_stage", "is": ["placed", "heard", "chosen", "night", "morning", "settled"]},
+        {"id": "choose", "text": "Ask Philippa, Bertram and Hush, then choose one shelter or two at the sign.", "check": "state_is", "state": "beds_stage", "is": ["chosen", "night", "morning", "settled"]},
+        {"id": "night", "text": "When you’re ready, say so to anyone in the house, and sit out the storm.", "check": "state_is", "state": "beds_stage", "is": ["morning", "settled"]},
+        {"id": "letters", "text": "Hand out the letters from the post room.", "check": "state_is", "state": "beds_stage", "is": ["settled"]}
+      ],
+      "endings": [
+        {"id": "one", "when": "state_is", "state": "beds_plan", "is": ["one"], "phone": "npcs/odalys/quests/forty_eight_beds_done_one", "keepsake": "hush_first_card"},
+        {"id": "two", "when": "state_is", "state": "beds_plan", "is": ["two"], "phone": "npcs/odalys/quests/forty_eight_beds_done_two", "keepsake": "alarm_bell"}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/forty_eight_beds_done"}}
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
@@ -1285,7 +1317,11 @@
     { "id": "ring_door_number", "display_name": "The ring’s door number",
       "text": "[PLACEHOLDER] A brass 1 from Evenkeel’s front door. There was only ever the one door. They numbered it anyway, in case of visitors." },
     { "id": "chets_notebook", "display_name": "A page of Chet’s notebook",
-      "text": "[PLACEHOLDER] Soup, air, dish. Every line has a guess, a number, a unit and a give or take. In the margin: “Turns out I had less than loads, and I was fine.”" }
+      "text": "[PLACEHOLDER] Soup, air, dish. Every line has a guess, a number, a unit and a give or take. In the margin: “Turns out I had less than loads, and I was fine.”" },
+    { "id": "hush_first_card", "display_name": "Hush’s first card",
+      "text": "[PLACEHOLDER] A small printed card, still a bit crooked. It says: IT IS 14 °C. I AM SORRY. HERE IS A BLANKET." },
+    { "id": "alarm_bell", "display_name": "A brass bell",
+      "text": "[PLACEHOLDER] The little bell from the Quiet House’s new alarm. They fitted a bigger one. It has rung once, on time." }
   ],
   "one_use_rewards": [
     { "id": "bram_discount_10", "display_name": "Bram's discount (10 % off your next standard)", "holder": "player", "pct": 10,

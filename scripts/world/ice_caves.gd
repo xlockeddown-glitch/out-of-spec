@@ -54,6 +54,17 @@ func _build_zone() -> void:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(IceDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
+	_build_mood()
+
+
+## Where the ice glows on a dusky floor: the landing and the middle of each room. Slick ice needs no
+## clear spot: it is see-through, so it is drawn over a mood (ZoneMood).
+func _hung_lamps() -> Array[Vector3]:
+	var data: Dictionary = ZoneDepth.local_layout
+	var out: Array[Vector3] = [TunnelRock.at_in(data["grid"], IceDepth.LANDING.get_center())]
+	for room: Rect2i in data["rooms"]:
+		out.append(TunnelRock.at_in(data["grid"], room.get_center()))
+	return out
 
 
 ## Hub dressing: icicles hung from the hall walls, frost patches on open floor outside the

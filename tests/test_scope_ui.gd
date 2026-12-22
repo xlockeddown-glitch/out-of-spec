@@ -28,6 +28,7 @@ func _send(event: InputEvent) -> void:
 
 
 func _bench() -> CalBenchUI:
+	GameState.recal_state = RecoveryChain.clean()  # An earlier test may have let the farm slide: one more button.
 	var bench: CalBenchUI = BENCH.instantiate()
 	_root().add_child(bench)
 	return bench

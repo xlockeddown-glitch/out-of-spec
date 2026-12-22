@@ -73,11 +73,12 @@ const ON_FOOT: Array[StringName] = [
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",
 	&"quiet_step", &"quiet_answer",
+	&"walk_in_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
-	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"set_tag_out", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen"]
+const WHILE_RIDING: Array[StringName] = [&"set_tag_out", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 ## Zones where a player may walk beside the trip rover (slice 367: the Basalt Tunnels).
@@ -1276,114 +1277,195 @@ func _is_guest() -> bool:
 	return session._farm_commands().guest
 
 
-# --- On a moon's deck (MoonWalkers) ---------------------------------------------------
-# Who walks on the open deck of a moon's hub, so friends there see each other. A table of
-# its own, never `out` or `in_zone`: is_out() is false for a moon walker, so the console,
-# the shop and the camp still answer them (FarmCommands holds a walker to ON_FOOT).
-# Below a hatch the deck's scene is gone and says nothing, and the silence clears them.
+# --- On a moon, on the deck and below it (MoonWalkers) ----------------------------------
+# Who walks in which room of a moon, so friends there see each other: a hub's open deck,
+# the Phobos service tunnel and station decks, the Deimos stores, the outer moon's caves and
+# the Belt's claims. A table of its own, never `out` or `in_zone`: is_out() is false for a
+# moon walker, so the console, the finds, the hatches and the camp still answer them
+# (FarmCommands holds a walker to ON_FOOT). It only ever draws friends: nothing asks it
+# where a player is.
 #
-# On the wire it is a zone walker's pose with the moon as the zone: "zone:phobos:0". No new
-# message: a build from before this finds no such zone in WALK_ZONES and drops the pose
-# (host: _zone_walked, guest: _on_told), so it only never sees a moon walker.
+# A room has an id: a deck's is its moon's ("phobos"), and a room below adds its name, or
+# its depth where the place table has one ("phobos:tunnel", "asteroid_belt:3"). On the wire
+# it is a zone walker's pose with the room in the tag: "zone:phobos:0", "zone:phobos:tunnel".
+# No new message: a build from before this finds no such zone in WALK_ZONES and drops the
+# pose (host: _zone_walked, guest: _on_told), so it only never sees who is in the room.
 
 const MOON_DECKS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS, Shuttle.BELT, Shuttle.OUTER_MOONS]
+const MOON_TUNNEL: String = Shuttle.PHOBOS + ":tunnel"
+const MOON_DECK_1: String = Shuttle.PHOBOS + ":deck_1"
+const MOON_DECK_2: String = Shuttle.PHOBOS + ":deck_2"
+const MOON_STORES: String = Shuttle.DEIMOS + ":stores"
+## Said in a tag's place by a guest whose walker left its room. Silence would take them off
+## too, only later. The host never sends it on.
+const MOON_GONE: String = "gone"
 ## A moon walker is this fast at most, up and along together: above the walk with the best
 ## meal buff (4.6 m/s) in a jump (2.2 m/s) [PLACEHOLDER].
 const MOON_MPS: float = 7.0
-## And may be this much farther at once, for late messages [PLACEHOLDER].
+## Who floats in a claim is this fast at most: above the hardest push-off (5 m/s) [PLACEHOLDER].
+const MOON_DRIFT_MPS: float = 6.0
+## Both may be this much farther at once, for late messages [PLACEHOLDER].
 const MOON_BURST_M: float = 3.0
-## How far past PhobosWalker.EDGE_M a pose may be, and how far under and over the deck: a
-## jump from the top of a crate or a wing, but no floor check, as walkers leave the ground
-## [PLACEHOLDER].
+## How far past a room's walls (a deck's edge) and its height a pose may be, and how far under
+## the floor. There is no floor check, as walkers leave the ground [PLACEHOLDER].
 const MOON_EDGE_SLACK_M: float = 0.5
 const MOON_LOW_M: float = 0.5
+## Over an open deck: a jump from the top of a crate or a wing [PLACEHOLDER].
 const MOON_HIGH_M: float = 8.0
-## A guest silent this long is off the deck: a still one speaks every STILL_MS [PLACEHOLDER].
+## In a cave: as high as its walls, as nobody jumps there [PLACEHOLDER].
+const MOON_CAVE_HIGH_M: float = 2.0
+## This near a room's start a pose is taken from anywhere in the room: at 06:00 the scenes
+## redraw it and put the walker back there. A claim's first hold is up to 2 m off its middle
+## [PLACEHOLDER].
+const MOON_START_M: float = 2.5
+## A guest silent this long is off the moon: a still one speaks every STILL_MS [PLACEHOLDER].
 const MOON_SILENT_MS: int = 3500
 
-## Player -> { "moon": String, "pose": Array }, and on the host for a guest also "at" (ms, when
-## the pose was taken), "heard" (ms) and "left" (m, of the burst). A guest's own screen is not
-## in its own table. Session-only: never saved.
+## Player -> { "moon": String (the room's id), "pose": Array }, and on the host for a guest
+## also "at" (ms, when the pose was taken), "heard" (ms) and "left" (m, of the burst). A
+## guest's own screen is not in its own table. Session-only: never saved.
 var on_moon: Dictionary = {}
 
+static var _moon_rooms: Dictionary[String, Dictionary] = {}
+## Tag -> room id, or MOON_GONE.
+static var _moon_tags: Dictionary[String, String] = {}
 
-static func moon_tag(moon: String) -> String:
-	return zone_tag(moon, 0)
 
-
-## The moon of a moon walker's tag, or "" for anything else.
-func moon_of_tag(tag: Variant) -> String:
-	if tag is String:
+## Room id -> { "moon", "depth" (as the place table has them), "half" (m along x and z, from
+## the middle), "high" (m), "mps", "burst" (m), "start" (where a new day puts the walker, or not finite),
+## "flag" (what the host sets while a player is in there, or "") }.
+static func moon_rooms() -> Dictionary[String, Dictionary]:
+	if _moon_rooms.is_empty():
 		for moon: String in MOON_DECKS:
-			if tag == moon_tag(moon):
-				return moon
-	return ""
+			_add_moon_room(moon, moon, 0, Vector2.ONE * PhobosWalker.EDGE_M, MOON_HIGH_M)
+		_add_moon_room(MOON_TUNNEL, Shuttle.PHOBOS, 0, Vector2(PhobosServiceTunnel.HALF_LENGTH_M, PhobosServiceTunnel.HALF_WIDTH_M), PhobosServiceTunnel.WALL_HEIGHT_M)
+		_add_moon_room(MOON_DECK_1, Shuttle.PHOBOS, 0, Vector2(PhobosDepth.WIDTH, PhobosDepth.HEIGHT) * PhobosDepth.CELL_M * 0.5, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.cell_to_world(PhobosDepth.START_CELL), &"_on_phobos_deck")
+		# The flag of deck 1 stands for deck 2 as well, but a new day clears it there.
+		_add_moon_room(MOON_DECK_2, Shuttle.PHOBOS, 0, Vector2(PhobosDepth2.WIDTH, PhobosDepth2.HEIGHT) * PhobosDepth2.CELL_M * 0.5, PhobosDepth2.WALL_HEIGHT_M, PhobosDepth2.cell_to_world(PhobosDepth2.START_CELL))
+		_add_moon_room(MOON_STORES, Shuttle.DEIMOS, 0, Vector2(DeimosDepth.WIDTH, DeimosDepth.HEIGHT) * DeimosDepth.CELL_M * 0.5, DeimosDepth.WALL_HEIGHT_M, DeimosDepth.cell_to_world(DeimosDepth.START_CELL), &"_on_deimos_deck")
+		for depth: int in range(1, MoonDepth.MAX_DEPTH + 1):
+			_add_moon_room(moon_room(MoonDepth.ZONE, depth), MoonDepth.ZONE, depth, Vector2(MoonCave.HALF_X, MoonCave.HALF_Z), MOON_CAVE_HIGH_M)
+		for depth: int in range(1, BeltDepth.MAX_DEPTH + 1):
+			# The first hold is the farthest one along z. Its row is the same on any day, and
+			# the tether lets a walker this far off any hold.
+			var far_m: float = (BeltDepth.layout(0, depth, 0)["holds"][0] as Vector3).z
+			var room: String = moon_room(BeltDepth.ZONE, depth)
+			_add_moon_room(room, BeltDepth.ZONE, depth, Vector2(MOON_START_M, far_m) + Vector2.ONE * DriftMotion.TETHER_LEN_M, MOON_LOW_M, Vector3(0.0, 0.0, far_m))
+			_moon_rooms[room]["mps"] = MOON_DRIFT_MPS
+			# A miss at the row's far end is pulled back to the tether's length at once.
+			_moon_rooms[room]["burst"] += maxf(far_m * 2.0 - DriftMotion.TETHER_LEN_M, 0.0)
+	return _moon_rooms
 
 
-## Player -> pose of everyone on the deck of `moon`, as far as this screen knows.
-func moon_poses(moon: String) -> Dictionary:
+static func _add_moon_room(room: String, moon: String, depth: int, half: Vector2, high: float, start: Vector3 = Vector3.INF, flag: StringName = &"") -> void:
+	_moon_rooms[room] = { "moon": moon, "depth": depth, "half": half, "high": high, "mps": MOON_MPS, "burst": MOON_BURST_M, "start": start, "flag": flag }
+
+
+## The room of a moon at a depth the place table has: its deck, a cave or a claim.
+static func moon_room(moon: String, depth: int) -> String:
+	return moon if depth == 0 else "%s:%d" % [moon, depth]
+
+
+static func moon_tag(room: String) -> String:
+	return zone_tag(room, 0) if room in MOON_DECKS else "%s:%s" % [ZONE_TAG, room]
+
+
+## The room of a moon walker's tag, MOON_GONE for one who left theirs, or "" for anything else.
+func moon_of_tag(tag: Variant) -> String:
+	if not tag is String:
+		return ""
+	if _moon_tags.is_empty():
+		for room: String in moon_rooms():
+			_moon_tags[moon_tag(room)] = room
+		_moon_tags[moon_tag(MOON_GONE)] = MOON_GONE
+	return _moon_tags.get(tag, "")
+
+
+## Player -> pose of everyone in `room`, as far as this screen knows.
+func moon_poses(room: String) -> Dictionary:
 	var found: Dictionary = {}
 	for player_id: String in on_moon:
-		if on_moon[player_id]["moon"] == moon:
+		if on_moon[player_id]["moon"] == room:
 			found[player_id] = on_moon[player_id]["pose"]
 	return found
 
 
-## Where this screen's walker is on the deck of `moon`. Each tick.
-func moon_moved(moon: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
-	var pose: Array = [at.x, at.y, at.z, yaw, clampf(speed_mps, 0.0, MOON_MPS)]
+## Where this screen's walker is in `room`. Each tick.
+func moon_moved(room: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
+	var pose: Array = [at.x, at.y, at.z, yaw, clampf(speed_mps, 0.0, moon_rooms()[room]["mps"])]
 	if _is_guest():
-		var wire_pose: Array = pose + [moon_tag(moon)]
+		var wire_pose: Array = pose + [moon_tag(room)]
 		if _is_due(wire_pose, now):
 			session.walk(wire_pose)
-	elif _is_on_deck(farm.local_player_id, moon):
-		on_moon[farm.local_player_id] = { "moon": moon, "pose": pose }
+	elif _is_in_moon_room(farm.local_player_id, room):
+		on_moon[farm.local_player_id] = { "moon": room, "pose": pose }
 
 
-## This screen's walker left the deck: below, or home.
+## This screen's walker left its room, for another or for home: the others hear it at once.
 func moon_left() -> void:
 	on_moon.erase(farm.local_player_id)
+	if _is_guest():
+		session.walk([0.0, 0.0, 0.0, 0.0, 0.0, moon_tag(MOON_GONE)])
+		_sent_at = -STILL_MS
 
 
-## Host: the place table has them on this moon, above its hatches.
-func _is_on_deck(player_id: String, moon: String) -> bool:
-	return farm.place_of(player_id) == moon and farm.depth_of(player_id) == 0
+## Host: as far as it knows, they are in this room. The place table has the caves and the
+## claims by depth; the rooms under Phobos and Deimos are all depth 0 there. Deck 1 and the
+## stores have a flag. It can stay on after the climb back up, so it is asked only of who
+## says they are down there: elsewhere the pose's own tag decides.
+func _is_in_moon_room(player_id: String, room: String) -> bool:
+	var facts: Dictionary = moon_rooms()[room]
+	if farm.place_of(player_id) != facts["moon"] or farm.depth_of(player_id) != facts["depth"]:
+		return false
+	return facts["flag"] == &"" or (farm.get(facts["flag"]) as Dictionary).has(player_id)
 
 
 ## Host: a guest says where it walks on a moon. The trip put it there; a pose never does.
 func _moon_walked(player_id: String, pose: Array, now: int) -> void:
+	var room: String = moon_of_tag(pose[5])
+	if room == MOON_GONE:
+		on_moon.erase(player_id)
+		return
+	var facts: Dictionary = moon_rooms()[room]
 	var place: String = farm.place_of(player_id)
-	if not place in MOON_DECKS or farm.depth_of(player_id) != 0:
-		return  # a late pose after the flight home or the hatch
+	if not place in MOON_DECKS or (place == facts["moon"] and not _is_in_moon_room(player_id, room)):
+		return  # a late pose after the flight home or a hatch
 	var entry: Dictionary = on_moon.get(player_id, {})
 	if not entry.is_empty():
 		entry["heard"] = now
 	var said: Array = pose.slice(0, 5)
 	var problem: String = ""
-	var left: float = MOON_BURST_M
-	if moon_of_tag(pose[5]) != place:
+	var left: float = facts["burst"]
+	if place != facts["moon"]:
 		problem = "a walker on another moon"
-	elif not is_sane(said) or absf(float(said[4])) > MOON_MPS:
+	elif not is_sane(said) or absf(float(said[4])) > facts["mps"]:
 		problem = "a moon walker at %s" % [said]
-	elif Vector2(said[0], said[2]).length() > PhobosWalker.EDGE_M + MOON_EDGE_SLACK_M or said[1] < -MOON_LOW_M or said[1] > MOON_HIGH_M:
-		problem = "a moon walker off the deck at %s" % [spot(said)]
-	elif not entry.is_empty() and entry["moon"] == place:
+	elif not _in_moon_walls(spot(said), facts):
+		problem = "a moon walker outside %s at %s" % [room, spot(said)]
+	elif not entry.is_empty() and entry["moon"] == room and spot(said).distance_to(facts["start"]) > MOON_START_M:
 		# Counted from the last pose taken, with no top: the host never moves a moon walker, so
 		# one refused must be taken again once it had the time to walk there.
-		left = float(entry["left"]) + (now - int(entry["at"])) * MOON_MPS / 1000.0 - spot(entry["pose"]).distance_to(spot(said))
+		left = float(entry["left"]) + (now - int(entry["at"])) * float(facts["mps"]) / 1000.0 - spot(entry["pose"]).distance_to(spot(said))
 		if left < 0.0:
 			problem = "a moon walker %.1f m too far" % -left
 	if problem != "":
 		session.note_refusal(player_id, "refused " + problem, now)
 		return
-	on_moon[player_id] = { "moon": place, "pose": said, "at": now, "heard": now, "left": minf(left, MOON_BURST_M) }
+	on_moon[player_id] = { "moon": room, "pose": said, "at": now, "heard": now, "left": minf(left, facts["burst"]) }
 
 
-## Host: takes off the deck whoever flew home, went below, dropped out or fell silent.
+## Inside the room's walls, and inside the ring that holds every PhobosWalker.
+static func _in_moon_walls(at: Vector3, facts: Dictionary) -> bool:
+	var half: Vector2 = facts["half"] + Vector2.ONE * MOON_EDGE_SLACK_M
+	return absf(at.x) <= half.x and absf(at.z) <= half.y and Vector2(at.x, at.z).length() <= PhobosWalker.EDGE_M + MOON_EDGE_SLACK_M \
+		and at.y >= -MOON_LOW_M and at.y <= facts["high"]
+
+
+## Host: takes off the moon whoever flew home, changed rooms, dropped out or fell silent.
 func _prune_moons(now: int) -> void:
 	for player_id: String in on_moon.keys():
 		var entry: Dictionary = on_moon[player_id]
-		var keep: bool = _is_on_deck(player_id, entry["moon"])
+		var keep: bool = _is_in_moon_room(player_id, entry["moon"])
 		if keep and player_id != farm.local_player_id:
 			keep = player_id in session.players and now - int(entry["heard"]) <= MOON_SILENT_MS
 		if not keep:

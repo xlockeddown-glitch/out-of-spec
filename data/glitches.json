@@ -34,5 +34,8 @@
   },
   "_note_bench": "Pack B, the bench half. rain: the first instrument listed that is due enough names the rain. sway_px is how far the bench game's panel moves with wet hands. webs: at_most is both how many displays are webbed at once and how many a player brushes in a day. Every number is [PLACEHOLDER].",
   "rain": { "tier": 2, "instruments": ["hygrometer", "humidity_generator"], "min_severity": 0.5, "sway_px": 6.0 },
-  "webs": { "tier": 2, "min_severity": 1.0, "at_most": 2 }
+  "webs": { "tier": 2, "min_severity": 1.0, "at_most": 2 },
+  "_note_corners": "The last two. corners: from this tier, while this instrument is overdue by min_severity of its interval (1 = a whole one) or recalled, this crop stands ready as a cube, and Lin pays pays_pct of the full price for one. Keep that under what an off-spec one brings (data/crops.json), so neglect never pays. hoard: how many instruments' stickers the Curlyhair takes at most. Every number is [PLACEHOLDER].",
+  "corners": { "tier": 2, "instrument": "soil_probe", "crop": "dust_turnip", "min_severity": 1.0, "pays_pct": 60 },
+  "hoard": { "tier": 3, "min_severity": 1.0, "at_most": 2 }
 }

@@ -168,11 +168,18 @@ func _ready() -> void:
 		_toast(area.title)
 	GameState.loadouts_changed.connect(_retag_friends)
 	GameState.skill_leveled.connect(_retag_friends.unbind(3))
+	GameState.skill_leveled.connect(_on_skill_leveled)
 	CoopSession.player_joined.connect(_retag_friends.unbind(1))
 	CoopSession.player_left.connect(_retag_friends.unbind(1))
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
+
+
+## The farm's level-up line, here too. Deferred, so the toast of the press that earned it does not hide it.
+func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void:
+	if player_id == "" or player_id == GameState.local_player_id:
+		_toast.call_deferred("SKILL UP: %s. %s shows skills." % [GameState.skill_text(skill_id), Controls.prompt(&"open_skills")])
 
 
 func _exit_tree() -> void:
@@ -1296,8 +1303,7 @@ func _build_quiet_house_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
-		var hint := "[%s] %s" % [Controls.prompt(&"interact"), QuietCase.line("stations/" + station)]
-		_click(area.cell_to_world(QuietHouse.CELLS[station]), hint, QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
 
 
 ## Slice 324: breakers, keypads, bulkhead panels, logs, stairs and the free-form props.

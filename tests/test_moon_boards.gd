@@ -153,3 +153,13 @@ func test_a_long_board_stays_on_the_screen() -> String:
 		if hint.get_minimum_size().y <= 64.0:
 			return "The test needs more lines than the hint's usual two."
 		return "" if rect.end.y <= foot + 0.5 and rect.position.y >= 0.0 else "The lines run off the screen: %s of %f." % [rect, foot])
+
+
+func test_a_row_behind_a_permit_says_which_lab_level_it_needs() -> String:
+	var quest: Dictionary = { "id": "deimos_survey", "title": "Deimos Survey", "zone": "deimos", "gates": { "lab_gate": "expedition_permit" }, "offer": { "when": "always" } }
+	var lines: Array[String] = NoticeBoard.lines([quest], {}, {}, "zone", "deimos")
+	var level: int = GameState.lab_gate_level("expedition_permit")
+	if level <= 0:
+		return "The permit needs a lab level."
+	var want: String = "BOARD: Deimos Survey. Not offered yet (lab level %d)." % level
+	return "" if lines == [want] else "Got %s, wanted %s" % [lines, want]

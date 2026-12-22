@@ -131,7 +131,7 @@ func _shoot_moods(measure: bool, depth: int, reduced: bool) -> void:
 	var camera: Camera3D = world.get_node("IsoCamera")
 	var rover: Node3D = world.get_node("Rover")
 	var kinds: Array = [&""]
-	kinds.append_array(_moods.KINDS)
+	kinds.append_array(_moods.KINDS_OF["colony_mine"])
 	var views: Dictionary = { "start": rover.global_position }
 	var data: Dictionary = _zone.local_layout
 	if not (data["bad_air"] as Dictionary).is_empty():

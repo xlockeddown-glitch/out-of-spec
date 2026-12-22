@@ -19,6 +19,8 @@ const GLOW := Color("#ffca81")
 const GREEN := Color("#86e0a0")
 
 var _site: Node3D  # Shown from the invitation on.
+var _small_sign: Label3D  # The ending changes what it says.
+var _windows: Array[MeshInstance3D] = []  # And how they glow.
 ## Physics frames before the first look for a rover: a farm that has just opened can't feel one yet.
 const SETTLE_FRAMES: int = 5
 var _settling: int = SETTLE_FRAMES
@@ -101,7 +103,9 @@ func _house(house: Node3D) -> void:
 	_block(house, Vector3(0.1, 0.1, 0.12), Vector3(0.56, 0.8, -1.48), GLOW).name = "Knob"
 	_block(house, Vector3(1.9, 0.14, 0.8), Vector3(0, 0.0, -1.75), STEP).name = "Step"
 	for side: float in [-1.0, 1.0]:
-		house.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.66, 0.6, 0.06)), Vector3(side * 1.78, 1.05, -1.33), TunnelLook.glow_mat(GLOW, 0.7)))
+		var window: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.66, 0.6, 0.06)), Vector3(side * 1.78, 1.05, -1.33), TunnelLook.glow_mat(GLOW, 0.7))
+		house.add_child(window)
+		_windows.append(window)
 		_block(house, Vector3(0.86, 0.1, 0.16), Vector3(side * 1.78, 0.7, -1.36), WOOD)
 		_plant(house, Vector3(side * 1.45, 0.0, -1.7))
 	# One small green lamp, and the sign.
@@ -112,6 +116,7 @@ func _house(house: Node3D) -> void:
 		letters.position = Vector3(0, row[2], -1.37)
 		letters.rotation.y = PI
 		house.add_child(letters)
+		_small_sign = letters  # The last row is the small one.
 
 
 func _plant(house: Node3D, at: Vector3) -> void:
@@ -128,6 +133,10 @@ func _ready() -> void:
 
 func refresh() -> void:
 	_site.visible = GameState.quiet_stage != ""
+	var ending: String = GameState.beds_plan if BedsCase.is_given(GameState.quiet_state) else ""
+	_small_sign.text = PlayerText.glue(QuietCase.line("sign_door_small") if ending == "" else BedsCase.line("sign_door_small_" + ending))
+	for window: MeshInstance3D in _windows:
+		window.material_override = TunnelLook.glow_mat(GLOW, { "one": 0.35, "two": 1.0 }.get(ending, 0.7))
 	_waiting.clear()
 	for body: StaticBody3D in _solids:
 		if not _site.visible:

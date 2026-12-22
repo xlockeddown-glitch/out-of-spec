@@ -57,7 +57,7 @@ const RIGHT_WEIGH: String = "minus"
 const CAUSES: Array[String] = ["planted", "mixed", "shallow", "encoder"]
 const STAGES: Array[String] = ["", "called", "met", "scooped", "weighed", "lined", "staked"]
 const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel", "door_grease", GroundfallCase.QUEST, SticksCase.QUEST, RingCase.QUEST, RingCase.STAY_QUEST, BridgeCase.QUEST, BridgeCase.CHOICE_QUEST, VoteCase.QUEST,
-	QuietCase.QUEST, QuietCase.METER_QUEST]
+	QuietCase.QUEST, QuietCase.METER_QUEST, BedsCase.QUEST]
 
 
 static func clean() -> Dictionary:

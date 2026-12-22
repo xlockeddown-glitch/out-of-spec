@@ -86,7 +86,26 @@ func _build_zone() -> void:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(AquiferDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
+	_build_mood()
 	_build_ambience()
+
+
+## The water and the open seal's valve too.
+func _mood_spots() -> Array[Vector3]:
+	var data: Dictionary = ZoneDepth.local_layout
+	var spots: Array[Vector3] = super()
+	for seal: Dictionary in data.get("seals", []):
+		if not bool(seal.get("shut", false)):
+			spots.append(AquiferDepth.seal_position(seal))
+	var water: Array = data.get("pools", []) + (data.get("basins", []) as Array).map(func(rect: Rect2i) -> Dictionary: return { "rect": rect })
+	for pool: Dictionary in water:
+		var middle: Vector2 = AquiferDepth.pool_metres(pool).get_center()
+		spots.append(Vector3(middle.x, 0.0, middle.y))
+	return spots
+
+
+func _hung_lamps() -> Array[Vector3]:
+	return [TRUNK_LAMP_AT, NORTH_CHAMBER_LAMP_AT]
 
 
 ## Cosmetic drips and water sound. Parented beside the rover (inside the zone's world
@@ -286,6 +305,7 @@ func _rebuild_seals() -> void:
 			if not bool(seal["shut"]):
 				_draw_seal(seal)
 	_told_hub = ""
+	_refresh_mood()
 
 
 func _on_aquifer_changed() -> void:

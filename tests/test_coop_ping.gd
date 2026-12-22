@@ -210,7 +210,7 @@ func test_the_menu_has_the_rows_only_with_a_friend_in() -> String:
 	elif _signals_in(ActionsMenuUI.tunnel_actions()) != ActionsMenuUI.SIGNAL_ACTIONS:
 		problem = "The zones have the three over the player"
 	elif not _signals_in(ActionsMenuUI.PANEL_ACTIONS).is_empty():
-		problem = "The dome and the moons show no other players, so they have none"
+		problem = "The dome shows no other players, so its panels alone have none"
 	CoopSession.players.assign(held)
 	return problem
 

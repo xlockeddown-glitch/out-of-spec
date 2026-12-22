@@ -346,6 +346,7 @@ static func sell(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	secret.erase("drum_dial_step")
 	farm.add_credits(state.sheet.paid)
 	NpcMoods.event(farm, "sale", "", who, "bram")
+	OrangeSeal.announce(farm)
 	return _done(farm, "sold", sheet_line(state.sheet) + " " + limits())
 
 

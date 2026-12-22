@@ -181,16 +181,53 @@ func test_a_heater_is_paid_once_each_however_often_it_is_picked_up() -> String:
 	return _end_with("\n".join(problems))
 
 
-func test_a_load_forgets_the_visits_and_heaters_of_the_farm_before() -> String:
+func test_a_load_forgets_the_visits_of_the_farm_before() -> String:
 	var kept: Dictionary = SaveGame.snapshot()
 	WalkAreaXp._visits["player_2"] = { IceCrawl.ID: { "began": 0, "levels": [], "cells": {} } }
-	WalkAreaXp._heaters["player_2"] = { "%s/heater" % IceCrawl.ID: true }
 	var back: String = SaveGame.restore(kept)
-	var left: bool = WalkAreaXp._visits.is_empty() and WalkAreaXp._heaters.is_empty()
+	var left: bool = WalkAreaXp._visits.is_empty()
 	WalkAreaXp.forget()
 	if back != "":
 		return "The farm did not come back: " + back
-	return "" if left else "A loaded farm kept the last one's guest visits or paid heaters."
+	return "" if left else "A loaded farm kept the last one's guest visits."
+
+
+## A heater is paid once for good: the record is saved with the area, so a reload (or a restore)
+## does not pay it again, and a save from before the record loads.
+func test_a_paid_heater_stays_paid_through_a_save_and_a_load() -> String:
+	var held: Dictionary = { "walk_areas": GameState.walk_areas.duplicate(true), "player_skill_xp": GameState.player_skill_xp.duplicate(true) }
+	GameState.walk_areas = {}
+	GameState.player_skill_xp = {}
+	var problems: Array[String] = []
+	var was: Dictionary = { "solved": [], "carrying": false }
+	var args: Array = [IceCrawl.ID, "heater"]
+	WalkAreaXp.pay(GameState, GUEST_ID, &"pull_walk_lever", args, was, "")
+	WalkAreaXp.pay(GameState, GUEST_ID, &"pull_walk_lever", args, was, "")
+	var first: int = int(GameState.skill_xp("suit_ops", GUEST_ID))
+	if first != int(WalkAreaXp.PAYS["heater"]["suit_ops"]):
+		problems.append("Paid %d for the heater picked up twice." % first)
+	var saved: Dictionary = GameState.walk_areas.duplicate(true)
+	if WalkAreaState.saved_problem(saved) != "":
+		problems.append("The record does not pass its own check: " + WalkAreaState.saved_problem(saved))
+	GameState.walk_areas = saved  # as after a load
+	WalkAreaXp.forget()  # nothing is kept in memory
+	WalkAreaXp.pay(GameState, GUEST_ID, &"pull_walk_lever", args, was, "")
+	if int(GameState.skill_xp("suit_ops", GUEST_ID)) != first:
+		problems.append("A reload paid the heater again.")
+	WalkAreaXp.pay(GameState, HOST_ID, &"pull_walk_lever", args, was, "")
+	if int(GameState.skill_xp("suit_ops", HOST_ID)) != first:
+		problems.append("Another player is paid for their own heater.")
+	var bad: Dictionary = saved.duplicate(true)
+	bad[IceCrawl.ID]["heaters_paid"] = { GUEST_ID: "heater" }
+	if WalkAreaState.saved_problem(bad) == "":
+		problems.append("A bad record must be refused.")
+	var old: Dictionary = saved.duplicate(true)
+	(old[IceCrawl.ID] as Dictionary).erase("heaters_paid")
+	if WalkAreaState.saved_problem(old) != "":
+		problems.append("A save from before the record must load.")
+	for field: String in held:
+		GameState.set(field, held[field])
+	return "\n".join(problems)
 
 
 ## The area's saved state with every door open, so every cache can be walked to.
@@ -723,3 +760,37 @@ func test_the_host_s_own_runs_pay_what_they_always_did() -> String:
 	CoopWalkers.forget()
 	WalkPuzzles.forget()
 	return "\n".join(problems)
+
+
+## A second air station or the map used before the host answers the first still reaches the host.
+func test_a_second_aid_before_the_first_answer_is_still_asked() -> String:
+	var held_link: Array = [FarmCommands.guest, FarmCommands.remote, FarmCommands._waiting_side.duplicate()]
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return ""
+	var first: Array = [VentMaze.ID, "air:(1, 1)"]
+	var second: Array = [VentMaze.ID, "vent_map"]
+	FarmCommands._waiting_side[FarmCommands._side_key(&"use_walk_aid", first)] = true  # the first has not been answered
+	var problems: Array[String] = []
+	if FarmCommands.local_refusal(&"use_walk_aid", second) == "Still waiting for the host.":
+		problems.append("The second aid was held back by the first.")
+	if FarmCommands.local_refusal(&"use_walk_aid", first) != "Still waiting for the host.":
+		problems.append("The same aid pressed twice must still wait.")
+	FarmCommands._waiting_side = held_link[2]
+	FarmCommands.guest = held_link[0]
+	FarmCommands.remote = held_link[1]
+	return "\n".join(problems)
+
+
+## The level-up line shows in a walk-in area as on the farm.
+func test_a_level_gained_in_a_cave_shows_the_level_up_line() -> String:
+	var held: Dictionary = { "walk_areas": GameState.walk_areas.duplicate(true), "player_skill_xp": GameState.player_skill_xp.duplicate(true) }
+	GameState.walk_areas = {}
+	GameState.player_skill_xp = {}
+	var scene: WalkAreaScene = _scene(IceCrawl.ID)
+	WalkAreaXp.award("suit_ops", GameState.xp_for_level(2), GameState.local_player_id, GameState)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var said: String = scene._hint.text
+	scene.free()
+	for field: String in held:
+		GameState.set(field, held[field])
+	return "" if "SKILL UP" in said else "The hint said \"%s\"." % said

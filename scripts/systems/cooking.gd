@@ -308,12 +308,14 @@ static func consume(farm: Node, pid: String, picks: Dictionary) -> bool:
 		elif src == "crop":
 			for n: int in count:
 				var best: int = -1
+				var worst: int = -1
 				for index: int in farm.harvest_bin.size():
 					var entry: Dictionary = farm.harvest_bin[index]
-					if str(entry.get("crop_id", "")) == str(id) and (best < 0 or not bool(entry.get("in_spec", true))):
+					# The one Lin pays least for goes first: square, then off spec, then in spec.
+					var bad: int = 2 if entry.get("square", false) else 0 if bool(entry.get("in_spec", true)) else 1
+					if str(entry.get("crop_id", "")) == str(id) and bad > worst:
 						best = index
-						if not bool(entry.get("in_spec", true)):
-							break
+						worst = bad
 				if best >= 0:
 					farm.harvest_bin.remove_at(best)
 		else:

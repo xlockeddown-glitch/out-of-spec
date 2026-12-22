@@ -30,6 +30,7 @@ signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal chet_changed  # Give or Take, part 1: Chet on the radio
 signal hut_changed  # Give or Take, part 2: the shifts in his hut
+signal recal_changed  # The Long Recal: offered, taken on, sent up, booked, judged or called off
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
@@ -587,6 +588,11 @@ var hut_holder: String = ""
 var hut_stage: String:
 	get:
 		return HutCase.stage_of(self)
+## The Long Recal (RecoveryChain): its day, its set of instruments and its stamps. No secret in it.
+var recal_state: Dictionary = RecoveryChain.clean()
+var recal_stage: String:
+	get:
+		return RecoveryChain.stage_of(self)
 ## The dome door test (slice 405). The secret is the true leak, for the host only.
 var door_state: Dictionary = {}
 var door_secret: Dictionary = {}
@@ -623,6 +629,14 @@ var quiet_state: Dictionary = {}
 var quiet_stage: String:
 	get:
 		return QuietCase.stage_of(self)
+## Forty-Eight Beds (slice 423, BedsCase): how far it is, and the plan chosen. Its card is in
+## quiet_state.
+var beds_stage: String:
+	get:
+		return BedsCase.stage_of(self)
+var beds_plan: String:
+	get:
+		return BedsCase.plan_of(quiet_state)
 ## How far the ring's two quests are (slice 417). Its card is in groundfall_state.
 var ring_stage: String:
 	get:
@@ -646,6 +660,10 @@ var certainty_state: Dictionary = {}
 var certainty_stage: String:
 	get:
 		return CertaintyCase.stage_of(self)
+## Its collapse (CollapseCase): "", then wonky, then folded.
+var collapse_stage: String:
+	get:
+		return CollapseCase.stage_of(self)
 ## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
 var certainty_log: Array[Dictionary]:
 	get:
@@ -1141,7 +1159,8 @@ var _morning_notes: Array[String] = []
 ## to a set point as the soil probe reads it, sold to Lin.
 ## Vector3i -> { crop_id, planted_day, days_grown, setpoint, out_of_band_days }
 var plantings: Dictionary = {}
-## Harvested crops waiting for Lin: { crop_id, in_spec, out_of_band_days }.
+## Harvested crops waiting for Lin: { crop_id, in_spec, out_of_band_days, advance }, and
+## square: true on one harvested with corners (Glitches).
 var harvest_bin: Array[Dictionary] = []
 ## Shared farm feed bin: leftover id (crop substrate_byproduct) -> count.
 var feed_bin: Dictionary = {}
@@ -1660,6 +1679,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"short_state",
 	"chet_state", "chet_secret",
 	"hut_state", "hut_secret",
+	"recal_state",
 	"transfer_state",
 	"certainty_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
@@ -1683,9 +1703,10 @@ const NOT_SAVED: Array[String] = [
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
+	"recal_stage",
 	"transfer_stage",
 	"certainty_stage", "certainty_log",
-	"quiet_stage",
+	"quiet_stage", "collapse_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -2001,7 +2022,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'sentinel_days_unseen' is out of range."
 	if data.get("sentinel_out", false) and data.get("enclosures", {}).has(String(SENTINEL)):
 		return "'sentinel_out' is set for a caught Sentinel."
-	if data.get("vent_spider_lost_day", 0) < 0:
+	var lost_day: Variant = data.get("vent_spider_lost_day", 0)
+	if not lost_day is int or lost_day < 0 or lost_day > BELT_SPIDER_DAY_MAX:  # a day, as belt_spider_day is
 		return "'vent_spider_lost_day' is out of range."
 	var tanks: Dictionary = data.get("enclosures", {})
 	for id: Variant in tanks:
@@ -2081,6 +2103,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return HutCase.problem(data["hut_state"])
 	if data.has("hut_secret") and HutCase.secret_problem(data["hut_secret"]) != "":
 		return HutCase.secret_problem(data["hut_secret"])
+	if data.has("recal_state") and RecoveryChain.problem(data["recal_state"]) != "":
+		return RecoveryChain.problem(data["recal_state"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2163,6 +2187,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 				return "'harvest_bin' has an entry with a field missing."
 			if not _optional_fields(entry, [], ["advance"]):
 				return "'harvest_bin' has a field of the wrong type."
+			if not entry.get("square", false) is bool:
+				return "'harvest_bin' has a bad square flag."
 	for cell: Variant in data["plantings"]:
 		if not cell is Vector3i or not _has_fields(data["plantings"][cell], ["crop_id"], ["days_grown", "out_of_band_days", "setpoint"]) or not _optional_fields(data["plantings"][cell], [], ["advance", "planted_day", "planted_at"]):
 			return "'plantings' has an entry that is not a planted cell."
@@ -2177,6 +2203,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'oirm_trips' has a bad sample_kind."
 		if trip.has("returned") and not trip["returned"] is bool:
 			return "'oirm_trips' has a bad returned flag."
+		if trip.has("recal") and not trip["recal"] is bool:
+			return "'oirm_trips' has a bad recal flag."
 	for record: Dictionary in data["cal_log"]:
 		if not record.get("as_found_in_tolerance") is bool or not record.get("traceable", true) is bool or not record.get("performed_by", "") is String or not record.get("standard_problem", "") is String:
 			return "'cal_log' has an entry with a field missing."
@@ -2193,6 +2221,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'certificate_log' has a bad grade."
 		if cert.has("gold_border") and not cert["gold_border"] is bool:
 			return "'certificate_log' has a bad gold_border."
+		if cert.has("returned_to_spec") and not cert["returned_to_spec"] is int:
+			return "'certificate_log' has a bad returned_to_spec."
 		# A maker's certificate has no as-found; an in-house one names its reference.
 		if not cert.has("as_found") or not (cert["as_found"] == null or cert["as_found"] is float or cert["as_found"] is int) or not cert.get("as_found_in_tolerance") is bool or (cert.has("reference_id") and not _has_fields(cert, ["reference_id", "reference_certificate"], [])):
 			return "'certificate_log' has an entry with a field missing."
@@ -2514,6 +2544,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	test_pod_changed.emit()
 	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
 	_announce_larder_harvest(GameClock.get_day_index())
+	OrangeSeal.announce(self)
 	larder_changed.emit()
 	maybe_changed.emit()
 	hygro_changed.emit()
@@ -2528,6 +2559,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	old_std_changed.emit()
 	chet_changed.emit()
 	hut_changed.emit()
+	RecoveryChain.offer(self, GameClock.get_day_index())  # A save from before it, already WONKY. Its quest: update_quests_on_load().
+	recal_changed.emit()
 	door_changed.emit()
 	transfer_changed.emit()
 	short_changed.emit()
@@ -3089,6 +3122,9 @@ func _calibration_refusal(instrument_id: String, performed_by: String, by_robot:
 		missing = FUEL_GAUGE_BENCH_REFUSAL
 	if instrument_id == PUMP_METER_ID and not at_tank and performed_by != MANAGER_ID:
 		missing = PUMP_METER_BENCH_REFUSAL
+	# The Long Recal goes from the top of the chain down. The manager's one-time grace is as it was.
+	if missing == "" and performed_by != MANAGER_ID:
+		missing = RecoveryChain.refusal(self, instrument_id)
 	if missing != "":
 		return {
 			"instrument_id": instrument_id,
@@ -3269,6 +3305,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	elif _untraceable_since_cal.has(instrument_id):
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
+	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
 	if traceable:
 		suspect_units.erase(instrument_id)  # redone after a recall
 		# A standard's interval stays as it is, as at OIRM [ASSUMPTION].
@@ -3334,6 +3371,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if traceable:
 		_lift_tag(instrument_id, "Calibrated")
 		CertaintyCase.peel(self, record)
+		if wore_sticker:
+			CollapseCase.redone(self, record)
 	_recall_after_robot_failure(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
@@ -6364,6 +6403,7 @@ func _hold_relay_lock() -> void:
 			certificates[id]["due_day"] = sensor.cal_due_day
 		if lapsed:
 			post_phone("OIRM: %s locked to the relay again. Its certificate is valid." % instrument_name(id, true))
+			_lift_tag(id, "Locked to OIRM time")  # [PLACEHOLDER] Its certificate is good again, as after OIRM.
 			oirm_changed.emit()
 
 
@@ -7183,12 +7223,14 @@ func _on_day_started(day: int) -> void:
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
+	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
 	_announce_larder_harvest(day)
+	OrangeSeal.announce(self)
 	for note: String in _rescue_notes:
 		post_phone(note)
 	_rescue_notes.clear()
@@ -7700,6 +7742,9 @@ func _run_master_audit(day: int) -> void:
 			SP811.integer(morning), SP811.integer(MASTER_AUDIT_MORNINGS)])
 		oirm_changed.emit()
 		return
+	var peeled: String = CollapseCase.vance(self)
+	if peeled != "":
+		post_phone(peeled)
 	var first_pass: bool = not master_audit_passed
 	master_audit_passed = true
 	master_audit = {
@@ -7805,6 +7850,9 @@ func _issue_certificate(standard_id: String, day: int, as_found: Variant, as_lef
 	}
 	if not founding and issuer == IN_HOUSE and lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		cert["gold_border"] = true
+	# The Long Recal's stamp is the lab's own, so it goes on what the lab itself certifies.
+	if issuer == IN_HOUSE and RecoveryChain.certificate_day(self) >= 0:
+		cert["returned_to_spec"] = RecoveryChain.certificate_day(self)
 	_next_certificate_number += 1
 	certificates[standard_id] = cert
 	certificate_log.append(cert)
@@ -11137,7 +11185,8 @@ func _rover_spawn_transform(player_id: String) -> Transform3D:
 ## bought, for its first calibration there.
 func has_oirm_account() -> bool:
 	for trip: Dictionary in oirm_trips:
-		if is_sample_oirm_trip(trip):
+		# The Long Recal's pick-up is no account: the lab gate still opens that.
+		if is_sample_oirm_trip(trip) or trip.get("recal", false):
 			continue
 		var sensor: DriftingSensor = get_sensor(trip["standard_id"])
 		if sensor != null and sensor.tier >= 1:
@@ -13544,6 +13593,8 @@ func wrap_rover_pack(player_id: String = "") -> String:
 		return "The pack is already wrapped."
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
+	if rover_zone != TUNNELS_ZONE:
+		return "The pack is wrapped in the Lava Tubes."  # a guest's request from another zone spends nothing
 	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
 		return "Someone else is driving the rover."
 	if _not_with_rover(player_id):
@@ -13942,6 +13993,7 @@ func _note_exposure(morning: bool, day: int) -> void:
 	var next: Array[int] = DriftExposure.step(exposure_tier, exposure_calm_mornings, target, morning)
 	exposure_tier = next[0]
 	exposure_calm_mornings = next[1]
+	RecoveryChain.offer(self, day)
 	drift_exposure_changed.emit()
 	CertaintyCase.warn(self)
 
@@ -14456,6 +14508,11 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 	if str(job.get(QUEST_JOB, "")) != "":
 		result[QUEST_JOB] = str(job[QUEST_JOB])
 	CertaintyCase.note_job(self, job, result)
+	# The Long Recal: which recovery job it was, and the stamp on the customer's certificate.
+	if job.get("recovery", false):
+		result["recovery"] = str(job.get("id", ""))
+	if traceable and RecoveryChain.certificate_day(self) >= 0:
+		result["returned_to_spec"] = RecoveryChain.certificate_day(self)
 	job_log.append(result)
 	add_credits(result["pay"])
 	_xp_after_job(result, player_id)
@@ -14485,6 +14542,8 @@ func job_result_text(result: Dictionary) -> String:
 		if not problems.is_empty():
 			reason = "late job" if result["traceable"] else ("untraceable job" if result["on_time"] else "late, untraceable job")
 		trust = " Trust %s%s: %s." % ["+" if points > 0 else "", SP811.integer(points), reason]
+	if result.has("returned_to_spec"):
+		trust += " " + RecoveryChain.line("stamped_job") % RecoveryChain.certificate_text(int(result["returned_to_spec"]))
 	return "%s done for %s: %s CR%s%s.%s" % [
 		result["job_id"], result["customer"], SP811.integer(result["pay"]),
 		", on time and traceable" if problems.is_empty()
@@ -14577,6 +14636,12 @@ func refresh_job_board(day: int) -> void:
 		var withdrawn: String = CertaintyCase.swap_offer(self, eligible, day)
 		if withdrawn != "":
 			post_phone(withdrawn)
+		# A lab with a RETURNED TO SPEC stamp has its next recovery job in the last place that
+		# Certainty Plus has not just filled.
+		var recovery: Dictionary = RecoveryChain.next_job(self)
+		var place: int = job_board.rfind_custom(func(job: Dictionary) -> bool: return not job.has("sticker"))
+		if not recovery.is_empty() and place >= 0:
+			job_board[place] = recovery
 		post_phone("JOB BOARD: %s new calibration jobs from the domes and rover crews. Accept one on the phone." % SP811.integer(count))
 	jobs_changed.emit()
 
@@ -16098,6 +16163,8 @@ func soil_probe_text() -> String:
 			DriftingSensor.band_label(probe.get_observed_band())]
 		text += (" CAL %s." % DriftingSensor.overdue_text(probe.cal_due_day) if probe.is_overdue(GameClock.get_day_index())
 			else " Cal due day %d." % probe.cal_due_day)
+	if plantings.keys().any(func(cell: Vector3i) -> bool: return Glitches.is_square(self, cell, GameClock.get_day_index())):
+		text += " " + Glitches.corners_note(self, SOIL_PROBE_ID, GameClock.get_day_index())
 	return text
 
 
@@ -16231,6 +16298,10 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 		"out_of_band_days": int(planting["out_of_band_days"]) + (1 if planting.get("out_today", false) else 0),
 		"advance": int(planting.get("advance", 0)),
 	}
+	# Settled here, once: a turnip in the bin keeps its shape. One with corners is not in spec.
+	if Glitches.is_square(self, cell, GameClock.get_day_index()):
+		entry["square"] = true
+		entry["in_spec"] = false
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
@@ -16245,7 +16316,8 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 
 
 ## What Lin pays for one bin entry: base price in spec, less the crop's
-## out-of-spec penalty if its soil left the band on any growing day.
+## out-of-spec penalty if its soil left the band on any growing day. One with
+## corners brings its own lower share, whatever its soil was.
 ## Animal gift entries pay their fixed gift price from data/animals.json.
 func crop_sale_price(entry: Dictionary) -> int:
 	if entry.has("gift_id"):
@@ -16255,6 +16327,8 @@ func crop_sale_price(entry: Dictionary) -> int:
 		return int(entry.get("gift_price", 0))
 	var spec: Dictionary = crop(entry.get("crop_id", ""))
 	var base: int = int(spec.get("base_sell_credits", 0))
+	if entry.get("square", false):
+		return roundi(base * Glitches.square_share())
 	if entry.get("in_spec", false):
 		return base
 	return roundi(base * (1.0 - float(spec.get("out_of_spec_penalty_pct", 0)) / 100.0))
@@ -16309,7 +16383,7 @@ func lin_bin_quote(player_id: String = "") -> String:
 	for entry: Dictionary in harvest_bin:
 		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
 		if not entry.has("gift_id") and not entry.get("in_spec", false):
-			item += " (off spec)"
+			item += " (square)" if entry.get("square", false) else " (off spec)"
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
 		var line := "%s %d CR each" % [item, lin_net_pays(entry, player_id)]
@@ -16341,6 +16415,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	var crop_count: int = 0
 	var gift_count: int = 0
 	var off_spec: int = 0
+	var square: int = 0
 	var advanced: int = 0
 	var priced: int = 0
 	for entry: Dictionary in harvest_bin:
@@ -16349,7 +16424,9 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 			continue
 		crop_count += 1
 		priced += crop_sale_price(entry)
-		if not entry.get("in_spec", false):
+		if entry.get("square", false):
+			square += 1
+		elif not entry.get("in_spec", false):
 			off_spec += 1
 		else:
 			var crop_id: String = str(entry.get("crop_id", ""))
@@ -16362,6 +16439,10 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	crops_changed.emit()
 	var note: String = ("" if off_spec == 0
 		else " %s off spec, paid at the reduced price." % SP811.integer(off_spec))
+	if square > 0:
+		note += " %s %s square, paid at %s %% of the full price." % [ # [PLACEHOLDER]
+			DataManager.get_value(&"dialogue_dispatches", "npcs/lin/corners_" + ("one" if square == 1 else "many"), ""),
+			SP811.integer(square), SP811.number(Glitches.square_share() * 100.0, 0)]
 	if advanced > 0:
 		note += " That's after taking out the %s CR of seed I fronted you." % SP811.integer(advanced)
 	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
@@ -16378,6 +16459,8 @@ func crop_status_text(cell: Vector3i) -> String:
 	var spec: Dictionary = crop(planting["crop_id"])
 	var stage: String = ("ready to harvest" if is_crop_ready(cell)
 		else "day %s of %s" % [SP811.integer(int(planting["days_grown"])), SP811.integer(int(spec.get("growth_days", 1)))])
+	if Glitches.is_square(self, cell, GameClock.get_day_index()):
+		stage += ", with corners (%s)" % Glitches.why(self, SOIL_PROBE_ID, GameClock.get_day_index()) # [PLACEHOLDER]
 	if cistern_liters <= 0.0 and not is_crop_ready(cell):
 		stage += ", not growing: the cistern is empty"
 	return "%s, %s. Irrigation set point %s %%, target %s %%" % [
@@ -17391,6 +17474,33 @@ func hut_door(player_id: String = "") -> Dictionary:
 	return HutCase.door(self, _player(player_id))
 
 
+# --- The Long Recal (story acts, slices 7 and 8) ------------------------------
+
+## Host: its quest may be offered or move on at once.
+func recal_quests() -> void:
+	if FarmCommands.guest or recal_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, RecoveryChain.QUESTS):
+		quests_changed.emit()
+
+
+## Takes it on. `left_in_use` are the overdue or recalled instruments that get no tag.
+func recal_start(left_in_use: Array, player_id: String = "") -> Dictionary:
+	return RecoveryChain.start(self, _player(player_id), left_in_use)
+
+
+func recal_send(player_id: String = "") -> Dictionary:
+	return RecoveryChain.send(self, _player(player_id))
+
+
+func recal_ask(player_id: String = "") -> Dictionary:
+	return RecoveryChain.ask(self, _player(player_id))
+
+
+func recal_stop(player_id: String = "") -> Dictionary:
+	return RecoveryChain.stop(self, _player(player_id))
+
+
 # --- The Marmalade Patch (slice 381) ------------------------------------------
 
 ## Roz is talked to face to face: within ClaimCase.ROZ_TALK_M of her, on foot or in a rover.
@@ -17824,7 +17934,8 @@ func larder_dict_problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	# harvest_announced is optional: a slice 62-63 save has only the six keys.
 	var required: Array[String] = ["stage", "crate", "crate_count", "calibrated", "released_day", "harvests_taken"]
-	if state.size() != required.size() + (1 if state.has("harvest_announced") else 0):
+	var extras: int = ["harvest_announced", "seal", "seal_told"].filter(func(key: String) -> bool: return state.has(key)).size()
+	if state.size() != required.size() + extras:
 		return "'larder_state' has the wrong keys."
 	for key: String in required:
 		if not state.has(key):
@@ -17863,7 +17974,7 @@ func larder_dict_problem(raw: Variant) -> String:
 		return "'larder_state' harvests_taken requires stage >= 6."
 	if state.get("harvest_announced", false) and int(state["released_day"]) < 0:
 		return "'larder_state' harvest_announced requires released_day."
-	return ""
+	return OrangeSeal.state_problem(state)
 
 
 ## True while the colony's climate is inside the species' own band: the dome's thermometer and hygrometer
@@ -18057,6 +18168,7 @@ func larder_harvest(player_id: String = "") -> String:
 	silk_changed.emit(optical_silk_spools)
 	post_phone(LarderWing.HARVESTED)
 	larder_changed.emit()
+	OrangeSeal.announce(self)
 	return ""
 
 
@@ -18080,8 +18192,10 @@ func larder_export(player_id: String = "") -> String:
 	add_credits(LARDER_EXPORT_CREDITS)
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 7)
 	var with_crops: String = " with the crops on the same rocket" if crops_sold > 0 else ""
-	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s." % [
-		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT])
+	var wax: String = OrangeSeal.sealed_with(larder_state)
+	var keepsake: String = OrangeSeal.line("keepsake") % wax if wax != "" else ""
+	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s.%s" % [
+		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT, keepsake])
 	larder_changed.emit()
 	# One source for Odalys's Sunsetting call: the larder_export quest's reward. If the quest chain did not
 	# complete it in that pass (never offered, or not yet in quest_state), complete it through the engine
@@ -18090,6 +18204,17 @@ func larder_export(player_id: String = "") -> String:
 	if QuestEngine.complete_now(self, QUEST_LARDER_EXPORT, players_present()):
 		quests_changed.emit()
 	return ""
+
+
+## Host: seals the first silk crate at the landing pad terminal with `wax` and the label beside it.
+## Returns "" when sealed, Lin's kind answer when the label is the wrong one, else why not.
+func larder_seal(wax: String, label: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return LarderWing.HOST_ONLY
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or not Shuttle.terminal_near(standing_at(who), Shuttle.HOST_SLACK_M):
+		return LarderWing.AT_PAD
+	return OrangeSeal.seal(self, wax, label)
 
 
 # --- Pets --------------------------------------------------------------------
@@ -18261,6 +18386,11 @@ func pet_quest_complete(player_id: String) -> void:
 ## Certainty Plus, by the dome's radio (CertaintyCase): hear, subscribe or cancel.
 func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return CertaintyCase.do_step(self, player_id, job)
+
+
+## The walk-in at the airlock (CollapseCase): take what they brought, or decline.
+func walk_in_step(job: String, day: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return CollapseCase.do_step(self, player_id, job, day)
 
 
 ## Host: its quests may be offered or move on at once.

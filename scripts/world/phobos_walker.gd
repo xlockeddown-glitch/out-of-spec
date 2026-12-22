@@ -2,7 +2,7 @@ class_name PhobosWalker
 extends CharacterBody3D
 ## This screen's player on foot on a moon: a flat deck, so no terrain, no water and no
 ## rover. Nobody on the farm sees it (the farm shows only those on the farm); on a moon
-## hub's own deck MoonWalkers says where it stands, so friends on that deck see it.
+## MoonWalkers says where it stands, so friends in the same room see it.
 ## On a moon it has the moon's low gravity (MoonGravity):
 ## each step is a small hop, a jump carries it past its mark and in the air it steers
 ## only a little. With the tether on it walks flat steps, cannot jump and steers fully. All of that is
