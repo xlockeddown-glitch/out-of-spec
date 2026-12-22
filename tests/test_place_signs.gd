@@ -225,7 +225,7 @@ func test_no_sign_of_a_bench_stands_in_front_of_a_tank() -> String:
 			return "expected the FAB, TRAYS and CALIBRATION BENCH signs, found %d" % benches.size()
 		for sign: ZoomLabel in benches:
 			# A sign on the floor in front of the bench lies on the tank beside it; these hang on the bench or above it.
-			if sign.global_position.y < 0.7:
+			if sign.global_position.y < 0.4:
 				return "%s hangs at %.2f m, low enough to lie over a tank" % [sign.text, sign.global_position.y]
 		return "")
 

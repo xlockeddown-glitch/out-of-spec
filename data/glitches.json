@@ -5,7 +5,7 @@
     "tier": 1,
     "turn_deg_per_s": 24.0,
     "places": {
-      "hygrometer": { "node": "HygrometerModel", "offset": [0.0, 0.42, 0.0] },
+      "hygrometer": { "node": "HygrometerModel", "offset": [0.25, 0.42, 0.0] },
       "humidity_generator": { "node": "HumidityGeneratorModel", "offset": [0.0, 0.6, 0.0] },
       "field_meter_dc": { "node": "FieldMeterCaseModel", "offset": [0.0, 0.35, 0.0] },
       "terrarium_thermometer": { "node": "Terrarium", "offset": [0.0, 0.75, 0.0] },

@@ -94,9 +94,10 @@ var _use_text: String = ""
 ## fast-travel consoles, the certificate wall, the keepsake shelf and the triple-point
 ## cell name their own (none reads "Use").
 const VERB_BENCH: String = "Calibrate"
-## [PLACEHOLDER] The bench's own sign, and where it hangs from the station: on the front edge of its table.
+## [PLACEHOLDER] The bench's own sign, and where it hangs from the station: on the front of its table, below the name
+## on the hygrometer's CAL DUE sticker beside it.
 const BENCH_SIGN: String = "CALIBRATION BENCH"
-const BENCH_SIGN_AT := Vector3(0.0, -0.12, 0.68)
+const BENCH_SIGN_AT := Vector3(0.0, -0.46, 0.68)
 const VERB_AIRLOCK: String = "Go outside"
 const VERB_PLAN_BOARD: String = "Plan the lab"
 const VERB_SPOOL: String = "Pick up"
