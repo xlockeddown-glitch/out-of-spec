@@ -103,7 +103,7 @@ func test_play_it_through_at_1280_by_720() -> String:
 		if _screen.button_for("settle:quiet") != null or not _screen._sticker.text.contains("20"):
 			_problems.append("Settled once, with the new sticker.")
 		GameState.short_state.bench_day = GameClock.get_day_index()
-		GameState.short_changed.emit()
+		GameState.marmalade_changed.emit()  # All a guest hears of a new morning.
 		await _check_fit("the bench")
 		if _screen._paid.text != PlayerText.glue(ShortCase.line("ui_paid")):
 			_problems.append("Bram should be paid by now.")
@@ -218,6 +218,16 @@ func test_the_ground_is_kept() -> String:
 			for point: Dictionary in NpcRounds.route_points(id):
 				if solid.grow(NpcDetours.BODY_M).has_point(point["at"]):
 					return "%s is on a round: %s." % [solid, id]
+	# Nor does anyone's way from one point to the next cross it, so no walk changes.
+	var wide: Array[Rect2] = []
+	for solid: Rect2 in BuyingMeter.solid_rects():
+		wide.append(solid.grow(NpcDetours.BODY_M))
+	for id: String in NpcRounds.ids():
+		var points: Array[Dictionary] = NpcRounds.route_points(id)
+		for i: int in points.size():
+			var next: Dictionary = points[(i + 1) % points.size()]
+			if points[i]["zone"] == "farm" and next["zone"] == "farm" and NpcDetours.hits_any(points[i]["at"], next["at"], wide):
+				return "%s walks through the meter's ground after point %d." % [id, i]
 	# No world lays a boulder, or anything else solid, across it.
 	for world_seed: int in [0, 1, 7, 42, 357, 999, 5150, 31337]:
 		var others: Array[Rect2] = Structures._yard_solids(world_seed)

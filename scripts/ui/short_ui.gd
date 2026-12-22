@@ -100,6 +100,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameState.short_changed.connect(_changed)
 	GameClock.day_started.connect(_changed.unbind(1))
+	GameState.marmalade_changed.connect(_changed)  # A guest hears of the new day this way.
 	_fit()
 	_refresh()
 

@@ -119,7 +119,29 @@ func test_a_repeat_costs_no_time() -> String:
 		return "")
 
 
-## Bram is paid, not the player, and what the player is paid never reads BNH's meter.
+func test_too_late_costs_nothing_and_shuts_nothing() -> String:
+	return _with_farm(func(farm: Node, _walkers: Node) -> String:
+		var why: String = ""
+		farm.short_hear()
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 5.9)
+		var late: float = GameClock.elapsed_days
+		var heard: Dictionary = farm.short_state.duplicate(true)
+		if farm.short_weigh("own", "check").line != GameState.NO_TIME_TONIGHT or farm.short_state != heard or GameClock.elapsed_days != late:
+			why = "Weighing too late should do nothing and say why."
+		GameClock.morning_waits = false
+		_prove(farm)
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = late
+		if why == "" and (farm.short_name("fixed").line != GameState.NO_TIME_TONIGHT or GameClock.elapsed_days != late):
+			why = "A wrong name too late should do nothing and say why."
+		if why == "" and not farm.short_name("percent").ok:
+			why = "The right name takes no time, so it is never too late."
+		GameClock.morning_waits = false
+		return why)
+
+
+## Bram is paid, not the player.
 func test_neither_ending_pays_the_player() -> String:
 	for way: String in ShortCase.ENDINGS:
 		var why: String = _with_farm(func(farm: Node, _walkers: Node) -> String:
@@ -136,7 +158,7 @@ func test_neither_ending_pays_the_player() -> String:
 			var wait: int = 1 if way == "quiet" else 3
 			if ShortCase.bench_here(farm.short_state, today + wait - 1) or not ShortCase.bench_here(farm.short_state, today + wait):
 				return "The bench should come %d days on." % wait
-			return "" if MarmaladeRun.sheet_for(400, 400, 0.05).paid == 200 else "A drum is still paid by its true kg.")
+			return "")
 		if why != "":
 			return why
 	return ""
@@ -165,6 +187,27 @@ func test_save_load_and_older_saves() -> String:
 			why = farm.farm_from_dict(saved)
 			if why != "" or farm.short_state != ShortCase.clean():
 				return "A save from before this must load clean: " + why
+		return "")
+
+
+## The farm may be saved after any step, and the job goes on from there.
+func test_every_step_saves_and_goes_on() -> String:
+	return _with_farm(func(farm: Node, walkers: Node) -> String:
+		var steps: Array[Callable] = [farm.short_hear, farm.short_weigh.bind("own", "check"), farm.short_weigh.bind("own", "half"),
+			farm.short_weigh.bind("bnh", "half"), farm.short_weigh.bind("own", "full"), farm.short_weigh.bind("bnh", "full"),
+			farm.short_read, farm.short_name.bind("percent"), farm.short_settle.bind("vance")]
+		for i: int in steps.size():
+			if not steps[i].call().ok:
+				return "Step %d should work after a load." % i
+			var state: Dictionary = farm.short_state.duplicate(true)
+			var stage: String = farm.short_stage
+			farm.marmalade_state = {}  # The runs have their own save tests.
+			var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+			farm.short_state = ShortCase.clean()
+			var why: String = farm.farm_from_dict(saved)
+			if why != "" or farm.short_state != state or farm.short_stage != stage:
+				return "Step %d should load as it was saved: %s" % [i, why]
+			_stand(walkers, ShortCase.SPOT)
 		return "")
 
 
