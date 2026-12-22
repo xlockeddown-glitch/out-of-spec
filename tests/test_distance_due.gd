@@ -200,3 +200,88 @@ func test_the_bench_says_why_the_interval_stopped() -> String:
 	if BenchUI.interval_verdict(row) != "Interval already at its longest for how far you drive.":
 		return "The bench says: %s" % BenchUI.interval_verdict(row)
 	return "" if DriftingSensor.record_due_words(row) == "day 12 or after %s m" % SP811.integer(2850) else DriftingSensor.record_due_words(row)
+
+
+# --- Half the interval, in days or in metres: one rule for XP and the contract run ----------------
+
+func _all_xp(gs: GameStateScript) -> int:
+	var total: int = 0
+	for skills: Variant in gs.player_skill_xp.values():
+		for xp: Variant in (skills as Dictionary).values():
+			total += int(xp)
+	for xp: Variant in gs.farm_skill_xp.values():
+		total += int(xp)
+	return total
+
+
+## A tire gauge (calibrated on day 1 by the caller) on a 5 d interval, a share of its distance driven, day 3 reached.
+func _second_pass(gs: GameStateScript, metres_share: float) -> Dictionary:
+	var sensor: DriftingSensor = gs.get_sensor(TIRE)
+	sensor.cal_interval_days = 5
+	sensor.cal_due_day = 6
+	sensor.error = 0.0
+	sensor.usage_since_cal = sensor.distance_limit() * metres_share
+	_set_day(3)
+	gs.contract_state = "active"
+	gs.contract_run = 0
+	return _calibrate(gs, TIRE)
+
+
+func test_a_pass_by_distance_on_day_two_pays_xp_and_counts_in_the_contract_run() -> String:
+	return _with_farm(func(gs: GameStateScript) -> String:
+		_calibrate(gs, TIRE)
+		var before: int = _all_xp(gs)
+		var record: Dictionary = _second_pass(gs, 1.0)
+		if not record["traceable"] or not record["on_time"] or record.get("half_run") != true:
+			return "Expected a traceable, on-time pass that had run half: %s." % record
+		if _all_xp(gs) <= before:
+			return "A pass after the full distance paid no XP."
+		return "" if gs.contract_run == 1 else "The contract run is %d, not 1." % gs.contract_run)
+
+
+func test_before_half_of_both_days_and_metres_there_is_no_xp_and_no_run() -> String:
+	return _with_farm(func(gs: GameStateScript) -> String:
+		_calibrate(gs, TIRE)
+		var before: int = _all_xp(gs)
+		var record: Dictionary = _second_pass(gs, 0.25)
+		if record.get("half_run") != false:
+			return "Expected half_run false: %s." % record.get("half_run")
+		if _all_xp(gs) != before:
+			return "A too-soon pass paid XP."
+		return "" if gs.contract_run == 0 else "A too-soon pass counted in the run.")
+
+
+func test_a_robots_calibration_by_distance_pays_its_robotics_xp() -> String:
+	return _with_farm(func(gs: GameStateScript) -> String:
+		_calibrate(gs, TIRE)
+		var record: Dictionary = _second_pass(gs, 1.0)
+		gs.robots["R-1"] = { "name": "Rover" }
+		var before: int = gs.skill_xp("robotics", "")
+		gs._report_robot_calibration("R-1", record, "")
+		if gs.skill_xp("robotics", "") <= before:
+			return "A robot's pass by distance paid no Robotics XP."
+		var soon: Dictionary = record.duplicate()
+		soon["half_run"] = false
+		var again: int = gs.skill_xp("robotics", "")
+		gs._report_robot_calibration("R-1", soon, "")
+		return "" if gs.skill_xp("robotics", "") == again else "A too-soon robot pass paid XP.")
+
+
+func test_a_record_without_half_run_follows_the_days_rule() -> String:
+	return _with_farm(func(gs: GameStateScript) -> String:
+		var old: Dictionary = { "days_in_service": 2, "previous_interval_days": 5 }
+		if GameStateScript.record_ran_half(old):
+			return "Two days of five is not half."
+		old["days_in_service"] = 3
+		if not GameStateScript.record_ran_half(old):
+			return "Three days of five is half."
+		old["half_run"] = "yes"
+		if not GameStateScript.record_ran_half(old):
+			return "A half_run that is not a bool must fall back to the days."
+		_calibrate(gs, TIRE)
+		var save: Dictionary = gs.farm_to_dict().duplicate(true)
+		save["cal_log"][0]["half_run"] = "yes"
+		if gs.farm_from_dict(save) == "":
+			return "A bad half_run must refuse the save."
+		save["cal_log"][0].erase("half_run")
+		return gs.farm_from_dict(save))

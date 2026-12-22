@@ -362,7 +362,7 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 	var sampled: bool = proposal.get("look", "") == ReviewPlan.LOOK_SAMPLE
 	var unit: DriftingSensor = farm.get_sensor(proposal["target"])
 	# As for a calibration: no XP before half the interval has run.
-	var half_run: bool = unit.last_cal_day < 0 or GameClock.get_day_index() - unit.last_cal_day >= ceili(unit.cal_interval_days / 2.0)
+	var half_run: bool = unit.last_cal_day < 0 or unit.has_run_half(GameClock.get_day_index() - unit.last_cal_day)
 	var since: int = unit.last_cal_day  # accepting moves it
 	var look_pays: bool = half_run and FormC1.look_unpaid(farm, unit)
 	if accept:

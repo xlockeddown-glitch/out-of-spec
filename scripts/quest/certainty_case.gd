@@ -199,12 +199,21 @@ static func under_the_stickers(farm: Node) -> Array[String]:
 	var out: Array[String] = []
 	var ids: Array[String] = stickered(farm).filter(func(id: String) -> bool: return farm.get_sensor(id) != null)
 	ids.sort_custom(func(a: String, b: String) -> bool:
-		return [farm.get_sensor(a).cal_due_day, a] < [farm.get_sensor(b).cal_due_day, b])
+		return [_overdue_key(farm.get_sensor(a)), a] < [_overdue_key(farm.get_sensor(b)), b])
 	for id: String in ids:
 		var sensor: DriftingSensor = farm.get_sensor(id)
 		out.append(line("ui_under_row") % [farm.instrument_name(id), sensor.overdue_words(GameClock.get_day_index())
 			if sensor.is_overdue(GameClock.get_day_index()) else "due " + sensor.due_words()])
 	return out
+
+
+## Where a unit sorts, earlier meaning more overdue: its due day, as ever. One past its distance
+## counts as due the earlier of that day and today, less how far past it is in days of its interval.
+static func _overdue_key(sensor: DriftingSensor) -> float:
+	if not sensor.is_past_distance():
+		return float(sensor.cal_due_day)
+	var past: float = sensor.usage_since_cal / sensor.distance_limit() - 1.0
+	return float(mini(sensor.cal_due_day, GameClock.get_day_index())) - past * sensor.cal_interval_days
 
 
 ## A red tag went on, so the sticker comes off: a tagged instrument is out of use.

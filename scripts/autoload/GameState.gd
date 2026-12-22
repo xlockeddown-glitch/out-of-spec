@@ -2284,6 +2284,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'cal_log' has a bad signed_by."
 		if record.has("grade") and not (record["grade"] is String and record["grade"] in MinigameScore.grade_names()):
 			return "'cal_log' has a bad grade."
+		if record.has("half_run") and not record["half_run"] is bool:
+			return "'cal_log' has a bad half_run."
 	for cert: Dictionary in data["certificate_log"]:
 		if not _optional_fields(cert, ["issuer", "cal_initials", "cert_title"], []):
 			return "'certificate_log' has a field of the wrong type."
@@ -3386,7 +3388,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var previous_interval: int = sensor.cal_interval_days
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
 	# A unit that is also due by distance has run half of it in days or in metres.
-	var enough_service: bool = sensor.has_run_half(days_in_service)
+	var half_run: bool = sensor.has_run_half(days_in_service)
+	var enough_service: bool = half_run
 	var driven_per_day: float = sensor.usage_per_day(today)
 	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
 	if not traceable:
@@ -3428,6 +3431,9 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		"on_time": on_time,
 		"days_in_service": days_in_service,
 		"interval_evidence": enough_service,
+		# Half the interval has run, in days or in metres, as judged before an
+		# earlier adjustment turned `enough_service` off. XP and the OIRM run read this.
+		"half_run": half_run,
 		"previous_interval_days": previous_interval,
 		"interval_days": sensor.cal_interval_days,
 		"due_day": sensor.cal_due_day,
@@ -5184,7 +5190,7 @@ func _credit_lab_from_logs() -> void:
 	var credited: float = float(clampi(int(farm_skill_xp.get(OLD_LAB_SKILL, 0)), 0, MOST_SKILL_XP))
 	for record: Dictionary in cal_log:
 		if not record.get("traceable", str(record.get("standard_id", "")) != "") \
-				or int(record.get("days_in_service", 0)) < ceili(int(record.get("previous_interval_days", 0)) / 2.0):
+				or not record_ran_half(record):
 			continue
 		var by_robot: bool = str(record.get("programmed_by", "")) != ""
 		credited += roundi(_lab_source_xp("lab_robot_calibration" if by_robot else "lab_calibration",
@@ -5633,13 +5639,23 @@ func _xp_after_job(result: Dictionary, player_id: String) -> void:
 		_award_xp("job_clean", player_id, paid)
 
 
+## Whether the unit had run half its interval when this record was made: the
+## record's own `half_run` (days or metres), or for an older record without it,
+## half the previous interval in days. A value that is not a bool counts as missing.
+static func record_ran_half(record: Dictionary) -> bool:
+	var stored: Variant = record.get("half_run")
+	if stored is bool:
+		return stored
+	return int(record.get("days_in_service", 0)) >= ceili(int(record.get("previous_interval_days", 0)) / 2.0)
+
+
 ## XP for a calibration (section 2.2), times the standard's tier scale. An untraceable one, or one made before
 ## the instrument has run half its interval, gives none, so it can't be repeated
 ## for XP.
 ## `grade_scale` is MinigameScore.xp_factor of the score played for it (1.0 for
 ## none): it multiplies the player's XP and the lab's XP for this calibration.
 func _xp_after_calibration(record: Dictionary, grade_scale: float = 1.0) -> void:
-	if not record["traceable"] or int(record["days_in_service"]) < ceili(int(record["previous_interval_days"]) / 2.0):
+	if not record["traceable"] or not record_ran_half(record):
 		return
 	var player: String = record["performed_by"]
 	var scale: float = calibration_xp_scale(str(record.get("standard_id", ""))) * grade_scale
@@ -6424,7 +6440,7 @@ func _post_robot_refusal(robot_id: String, target: String, problem: String) -> v
 func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: String) -> void:
 	# As for a player's calibration: no XP before half the interval has run.
 	# Nor for a record that is not traceable (read against a bad standard).
-	if record["traceable"] and int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
+	if record["traceable"] and record_ran_half(record):
 		_award_xp("robot_job", player_id)
 	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1.%s" % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
 		record["result"], SP811.number(record["tur"], 1), FormC1.signed_text(self, record, "phone_signed")])
@@ -14685,8 +14701,7 @@ func _credibility_after_calibration(record: Dictionary) -> void:
 	# A repeat before the unit has run half its interval since its last
 	# traceable calibration neither counts nor breaks the run. (Unlike
 	# interval_evidence, an untraceable adjustment in between doesn't block it.)
-	var interval: int = int(record.get("previous_interval_days", 0))
-	if good and int(record.get("days_in_service", 0)) < ceili(interval / 2.0):
+	if good and not record_ran_half(record):
 		return
 	if good:
 		contract_run += 1
