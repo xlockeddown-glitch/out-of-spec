@@ -57,6 +57,7 @@ const FARTHEST_M: float = 500.0
 const ON_FOOT: Array[StringName] = [
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
+	&"second_meet", &"second_ask", &"second_answer",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_plant", &"claim_pull",
 	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",

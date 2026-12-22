@@ -380,7 +380,7 @@ func test_the_new_field_round_trips_and_an_old_save_loads() -> String:
 		var saved: Dictionary = data.get("cold_since", {})
 		if not saved.has(HOST) or not is_equal_approx(float(saved[HOST]), 3.0):
 			problems.append("The cold stamp was not saved: %s." % [saved])
-		# A load clears the places, so it drops the stamps with them; arriving stamps again.
+		# A load clears the places, so it drops the stamps with them; arriving goes on from the saved one (below).
 		if back.farm_from_dict(data) != "" or not back.cold_since.is_empty():
 			problems.append("A load kept a stamp with no place: %s." % [back.cold_since])
 		for bad: Variant in [3, { 7: 1.0 }, { HOST: "now" }, { HOST: -1.0 }, { HOST: INF }]:
@@ -505,3 +505,175 @@ func test_the_midnight_warning_covers_the_caves_once() -> String:
 	var rescued: int = gs._recall_rescued_day
 	gs.free()
 	return "" if warned == 1 and rescued == 0 else "One warning, no rescue yet: %d warnings, rescued day %d (%s)." % [warned, rescued, inside]
+
+
+# --- Opening a farm down in a zone (fix/same-after-reopen) ----------------------------
+
+## Zone -> the call that drives in, and the ramp's pad.
+const WAYS_IN: Dictionary = {
+	IceDepth.ZONE: ["move_rover_ice", GameState.ICE_PAD],
+	PolarDepth.ZONE: ["move_rover_polar", GameState.POLAR_PAD],
+	VallesDepth.ZONE: ["move_rover_valles", GameState.VALLES_PAD],
+	OlympusDepth.ZONE: ["move_rover_olympus", GameState.OLYMPUS_PAD],
+}
+
+
+## Runs `body` (farm, zone) for each zone with the host two hours into it.
+func _two_hours_in(body: Callable) -> String:
+	var problems: Array[String] = []
+	for zone: String in WAYS_IN:
+		var problem: String = _at(3.05, func() -> String:
+			var gs: GameStateScript = _state()
+			gs.rover_transforms[gs.ROVER] = Transform3D(Basis.IDENTITY, WAYS_IN[zone][1])
+			var why: String = gs.call(WAYS_IN[zone][0], true, HOST)
+			GameClock.elapsed_days += 2.0 * HOUR
+			if why == "" and gs.cold_of(HOST) <= 0.0:
+				why = "two hours below should show"
+			if why == "":
+				why = body.call(gs, zone)
+			gs.free()
+			return why)
+		if problem != "":
+			problems.append("%s: %s" % [zone, problem])
+	return "\n".join(problems)
+
+
+## The farm saved and opened again, before anyone's place is known.
+func _opened(gs: GameStateScript) -> GameStateScript:
+	var back: GameStateScript = _state()
+	var why: String = back.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict())))
+	if why != "":
+		push_error(why)
+	return back
+
+
+func test_a_farm_opened_down_in_a_zone_keeps_the_exposure_it_was_left_with() -> String:
+	return _two_hours_in(func(gs: GameStateScript, zone: String) -> String:
+		var left_with: float = gs.cold_of(HOST)
+		var farm: GameStateScript = gs
+		for time: int in 2:
+			var back: GameStateScript = _opened(farm)
+			if farm != gs:
+				farm.free()
+			farm = back
+			farm._set_place(HOST, zone, 0)
+			if not is_equal_approx(farm.cold_of(HOST), left_with):
+				var got: float = farm.cold_of(HOST)
+				farm.free()
+				return "opening %d: %f, not %f." % [time + 1, got, left_with]
+		GameClock.elapsed_days += HOUR
+		var later: float = farm.cold_of(HOST)
+		farm.free()
+		return "" if later > left_with else "it stopped counting: %f after an hour more." % later)
+
+
+func test_only_the_first_place_in_the_same_zone_goes_on_from_the_save() -> String:
+	return _two_hours_in(func(gs: GameStateScript, zone: String) -> String:
+		var problems: Array[String] = []
+		# Opened on the farm, or in the dome: nothing, also on driving in right after.
+		for place: String in [ZonePresence.FARM, ZonePresence.DOME]:
+			var home: GameStateScript = _opened(gs)
+			home._set_place(HOST, place, 0)
+			if home.cold_of(HOST) != 0.0 or not home._cold_kept.is_empty():
+				problems.append("opened in %s there is still some." % place)
+			home._set_place(HOST, zone, 0)
+			if home.cold_of(HOST) != 0.0:
+				problems.append("after %s the old number came back." % place)
+			home.free()
+		# Another zone.
+		var other: String = OlympusDepth.ZONE if zone != OlympusDepth.ZONE else IceDepth.ZONE
+		var wrong: GameStateScript = _opened(gs)
+		wrong._set_place(HOST, other, 0)
+		if wrong.cold_of(HOST) != 0.0:
+			problems.append("it followed the host to another zone.")
+		wrong.free()
+		# Someone else arriving first takes nothing, and leaves the host's.
+		var two: GameStateScript = _opened(gs)
+		two._set_place(GUEST, zone, 0)
+		if two.cold_of(GUEST) != 0.0:
+			problems.append("a guest took it.")
+		two._set_place(HOST, zone, 0)
+		if not is_equal_approx(two.cold_of(HOST), gs.cold_of(HOST)):
+			problems.append("the host lost it to a guest.")
+		two.free()
+		# The rover waits below while its player is home.
+		gs._set_place(HOST, ZonePresence.FARM, 0)
+		var waiting: GameStateScript = _opened(gs)
+		if waiting.rover_zone != zone or not waiting._cold_kept.is_empty() or waiting._cold_opened_in != "":
+			problems.append("a rover waiting below kept a number for its player.")
+		waiting.free()
+		return " ".join(problems))
+
+
+func test_a_night_at_a_camp_stays_warm_on_opening_and_an_odd_stamp_is_none() -> String:
+	return _two_hours_in(func(gs: GameStateScript, zone: String) -> String:
+		var problems: Array[String] = []
+		for stamp: float in [GameClock.elapsed_days - 1.0, GameClock.elapsed_days + 2.0 * HOUR]:
+			gs.cold_since[HOST] = stamp
+			var odd: GameStateScript = _opened(gs)
+			odd._set_place(HOST, zone, 0)
+			if odd.cold_of(HOST) != 0.0 or float(odd.cold_since[HOST]) != GameClock.elapsed_days:
+				problems.append("a stamp of day %f counted on day %f." % [stamp, GameClock.elapsed_days])
+			odd.free()
+		gs._campers[HOST] = true
+		GameClock.elapsed_days = 4.0
+		gs._warm_cold_campers()
+		var warm: GameStateScript = _opened(gs)
+		warm._set_place(HOST, zone, 0)
+		if warm.cold_of(HOST) != 0.0:
+			problems.append("the camp's warm night was lost: %f." % warm.cold_of(HOST))
+		warm.free()
+		return " ".join(problems))
+
+
+## The belt and the Outer Moons open at their hub, where the suit rests: as after climbing out.
+func test_a_moon_farm_opened_after_a_claim_goes_on_in_the_next_one() -> String:
+	var problems: Array[String] = []
+	for moon: String in [BeltDepth.ZONE, MoonDepth.ZONE]:
+		var problem: String = _at(3.05, func() -> String:
+			var gs: GameStateScript = _state()
+			gs.shuttle_trips[HOST] = { "moon": moon, "ends_at": GameClock.elapsed_days + 3.0, "expedition": true }
+			gs._set_place(HOST, moon, 0)
+			gs._set_place(HOST, moon, 1)
+			GameClock.elapsed_days += 2.0 * HOUR
+			var left_with: float = gs.cold_of(HOST)
+			var back: GameStateScript = _opened(gs)
+			gs.free()
+			var at_hub: float = back.cold_of(HOST)
+			var hub: String = back.place_of(HOST)
+			back._set_place(HOST, moon, 1)
+			var got: float = back.cold_of(HOST)
+			back.free()
+			return "" if hub == moon and left_with > 0.0 and at_hub == 0.0 and is_equal_approx(got, left_with) \
+				else "opened at %s with %f, then %f, not %f." % [hub, at_hub, got, left_with])
+		if problem != "":
+			problems.append("%s: %s" % [moon, problem])
+	return "\n".join(problems)
+
+
+## The whole way: the game's own farm, its save's scene and that scene's first word on where the player is.
+func test_continue_opens_the_caves_with_the_cold_they_were_left_with() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var held_scene: String = SaveGame.open_scene
+	var held_depth: int = ZoneDepth.local_depth
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 3.0
+	var why: String = _inside(GameState as GameStateScript)
+	GameClock.elapsed_days = 3.0 + 2.0 * HOUR
+	var left_with: float = GameState.cold_of(HOST)
+	var saved: Dictionary = SaveGame.snapshot()
+	saved["scene"] = SceneSwitcher.ICE_SCENE
+	if why == "":
+		why = SaveGame.restore(bytes_to_var(var_to_bytes(saved)))
+	ZoneDepth.local_depth = 0
+	var opened: Array = ZonePresence.for_scene(SaveGame.open_scene)
+	if not opened.is_empty():
+		GameState._set_place(GameState.local_player_id, opened[0], opened[1])
+	var got: float = GameState.cold_of(HOST)
+	var put_back: String = SaveGame.restore(held)
+	SaveGame.open_scene = held_scene
+	ZoneDepth.local_depth = held_depth
+	GameClock.elapsed_days = elapsed
+	if why != "" or put_back != "":
+		return why + put_back
+	return "" if left_with > 0.0 and opened == [ZONE, 0] and is_equal_approx(got, left_with) else "Left with %f, opened at %s with %f." % [left_with, opened, got]

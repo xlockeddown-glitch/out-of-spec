@@ -1960,7 +1960,7 @@ Agent's notes (flagged for Ryan, not his words):
 
 - The host's game writes one farm file, `user://farm.save`. The save before it is kept beside it as `.bak`, and loading falls back to it if the newer file is missing or won't load. A file the game can't read is set aside as `.unreadable` (numbered if there is one already), not deleted.
 - The file is Godot's binary form without objects, not JSON, because Godot's JSON rounds numbers and a loaded farm must continue exactly as the saved one would. It carries a format version and a SHA-256 check of its contents.
-- One save slot for now. Open for Ryan: more slots.
+- One save slot for now. (Since 2026-12-22 Ryan chose several farms: up to five, each in its own file.)
 - This change only adds the save code. Nothing in the game saves or loads yet.
 
 ## 2026-11-22: The game opens on a title menu
@@ -2153,6 +2153,7 @@ Agent's notes (flagged for Ryan, not his words):
 - Pacing, flagged for Ryan: a molt is 40 min [PLACEHOLDER, set for playtests], so a robot can collect about 36 spools a day. That puts its grip and encoder out of tolerance in about 5 days, and earns about 36 Robotics XP a day while idle, which undercuts CALIBRATE's Robotics 4 gate. A longer molt fixes all three.
 - Collecting isn't posted to the phone, which it would flood.
 - Not built: damage to the spool from a bad grip (§3.4).
+- Note, 2026-12-22 (slice 452, after #740): a robot collects one spool a tank a day, not each spool as it is ready. The wording above is the first plan.
 
 ## 2026-11-23: Damaged silk spools
 

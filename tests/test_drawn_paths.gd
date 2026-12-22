@@ -202,7 +202,7 @@ func test_signs_stand_off_the_path() -> String:
 func test_posts_keep_off_the_shed_the_claim_and_the_river_pump() -> String:
 	var posts: Dictionary[Vector2, String] = _all_posts()
 	for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
-			QuietHouseDoor.landmark_footprints()]:
+			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints()]:
 		for site: String in feet:
 			var foot: Rect2 = feet[site]
 			for at: Vector2 in posts:

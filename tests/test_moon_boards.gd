@@ -43,8 +43,9 @@ func _on_each(body: Callable) -> String:
 	return "\n".join(problems)
 
 
+## Without the daily asks, which are up only while a player holds one.
 func _quests_of(zone: String) -> Array[Dictionary]:
-	return QuestEngine.quests().filter(func(quest: Dictionary) -> bool: return str(quest.get("zone", "")) == zone)
+	return QuestEngine.quests().filter(func(quest: Dictionary) -> bool: return str(quest.get("zone", "")) == zone and not QuestEngine.is_daily(quest))
 
 
 func _entry(quest: Dictionary, done: bool) -> Dictionary:
@@ -93,6 +94,30 @@ func test_each_board_lists_its_place_s_quests_as_they_stand() -> String:
 			GameState.quest_state = {}
 			if hub._board_text().contains("Done."):
 				return "A friend's own quests are not on this player's board."
+		return "")
+
+
+func test_a_board_shows_the_landing_ask_a_player_holds_today() -> String:
+	return await _on_each(func(hub: PhobosHub, board: Array) -> String:
+		GameClock.elapsed_days = 4.3
+		for quest: Dictionary in QuestEngine.daily_quests():
+			if str(quest.get("zone", "")) != board[1]:
+				continue
+			var line: String = "BOARD: %s." % quest["title"]
+			if hub._board_text().contains(line):
+				return "%s is not on the board while nobody asked it." % quest["title"]
+			var entry: Dictionary = _entry(quest, false)
+			GameState.player_quest_state = { HOST: { str(quest["id"]): entry } }
+			entry["accepted"] = 4
+			if hub._board_text().contains(line):
+				return "Yesterday's ask is off the board."
+			entry["accepted"] = 5
+			if not hub._board_text().contains("%s Accepted. Next: %s" % [line, QuestEngine.step_text(quest["steps"][0])]):
+				return "Today's ask is up with its step: %s" % hub._board_text()
+			entry["done"] = 5
+			if not hub._board_text().contains(line + " Done."):
+				return "Done, the board says so."
+			GameState.player_quest_state = {}
 		return "")
 
 

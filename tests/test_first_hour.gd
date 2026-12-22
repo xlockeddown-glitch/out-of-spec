@@ -629,3 +629,28 @@ func test_the_manager_does_no_quest_and_nothing_gets_stuck() -> String:
 			if not "calibrate" in GameState.quest_state[id]["steps_done"]:
 				return "%s is stuck after the Manager's work: %s" % [id, GameState.quest_state[id]]
 		return "")
+
+
+## Slice 452: a search is only made for ends that are close; farther apart it is the straight line,
+## even with a wall between, so no single search can run long.
+func test_a_far_errand_is_pointed_at_straight_and_a_near_one_goes_round() -> String:
+	return await _on_farm(func(farm: Node, _guide: QuestGuide) -> String:
+		var wall := StaticBody3D.new()
+		var box := CollisionShape3D.new()
+		box.shape = BoxShape3D.new()
+		(box.shape as BoxShape3D).size = Vector3(6.0, 6.0, 1.0)
+		wall.add_child(box)
+		farm.get_node("WorldView/WorldViewport/World").add_child(wall)
+		var space: PhysicsDirectSpaceState3D = farm.call(&"_walking_space")
+		for span: float in [20.0, ErrandPath.MAX_SEARCH_M + 15.0, 100.0]:
+			var from := Vector2(0.0, 40.0)
+			var to := Vector2(0.0, 40.0 + span)
+			wall.global_position = Vector3(0.0, Terrain.height(Vector2(0.0, 40.0 + span * 0.5), GameState.dug), 40.0 + span * 0.5)
+			await _settle()
+			var way: Array[Vector2] = ErrandPath.find(space, from, to)
+			var round: bool = way.size() > 2
+			if span <= ErrandPath.MAX_SEARCH_M and not round:
+				return "No way round the wall over %d m: %s" % [int(span), way]
+			if span > ErrandPath.MAX_SEARCH_M and way.size() != 2:
+				return "Over %d m the way should be the straight line: %s" % [int(span), way]
+		return "")
