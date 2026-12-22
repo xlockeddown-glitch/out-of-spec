@@ -336,6 +336,12 @@ func test_a_vent_that_heats_a_new_driver_or_a_new_floor_in_the_middle_is_no_pass
 		_drive(gs, 1, [sides[1]])
 		if _passes(gs) != 0:
 			problems.append("A trip through the hub counted")
+		_drive(gs, 1, [sides[0], in_it])
+		gs.zone_heat_trip = true  # the blast's command lands between two positions
+		_drive(gs, 1, [sides[1]])
+		if _passes(gs) != 0:
+			problems.append("A blast on the way out still counted")
+		gs.zone_heat_trip = false
 		# The farm's own rover on the farm has the same coordinates and no vents.
 		for cell: Vector2i in [sides[0], in_it, sides[1]]:
 			gs.watch_vents(gs.ROVER, _place(1, cell), HOST)
