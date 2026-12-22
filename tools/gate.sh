@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+# The full test gate, for Linux and Git Bash on Windows. Run it from anywhere:
+#
+#   tools/gate.sh [--jobs=<n>] [--only=<pattern>]
+#
+# Steps: import, all tests and a boot check in both looks, and the SP 811 check. The screen
+# gets one line per step plus the names of failing tests; everything else goes to log files.
+#
+#   GODOT            the Godot executable; without it, `godot` on PATH. On Windows, use the
+#                    _console.exe build, so that each run waits and returns its exit code.
+#   --jobs=<n>       test processes side by side (default: the CPU count, at most 4). Each
+#                    needs up to a few GB of memory, so give a small PC fewer.
+#   --only=<pattern> run only some test files, as in run_tests.gd. NOT a full gate.
+#
+# Exit codes: 0 green, 1 something failed, 2 the gate could not start, 3 a test run stopped
+# before its "Tests:" line, or not every test file ran.
+set -u
+
+TEST_LIMIT_S=2400   # for one test process; the runner has its own, shorter watchdog
+STEP_LIMIT_S=600    # for the import and for each boot
+MAX_NAMES=40        # failing tests listed on screen
+
+stop() { echo "gate.sh: $1" >&2; exit 2; }
+
+# ---- options ---------------------------------------------------------------------------
+
+only=""
+jobs=""
+for arg in "$@"; do
+	case "$arg" in
+		--only=?*) only="${only:+$only,}${arg#--only=}" ;;
+		--jobs=*) jobs=${arg#--jobs=} ;;
+		-h | --help) sed -n '2,/^set -u/{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
+		*) stop "unknown or empty option '$arg'. Usage: tools/gate.sh [--jobs=<n>] [--only=<pattern>]" ;;
+	esac
+done
+if [ -z "$jobs" ]; then
+	jobs=$(nproc 2>/dev/null) || jobs=1
+	[ "$jobs" -le 4 ] || jobs=4
+fi
+case "$jobs" in *[!0-9]* | "" | 0*) stop "--jobs needs a whole number from 1, got '$jobs'" ;; esac
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.." && [ -f project.godot ] || stop "no project.godot above tools/"
+
+# ---- tools -----------------------------------------------------------------------------
+
+case "$(uname -s)" in
+	Linux) windows=0 ;;
+	MINGW* | MSYS* | CYGWIN*) windows=1 ;;
+	# Godot on macOS ignores the variables below, so a run would use the player's own folder.
+	*) stop "only Linux and Git Bash on Windows are supported, not $(uname -s)" ;;
+esac
+
+godot=${GODOT:-godot}
+wanted=$(sed -n 's/^config\/features=PackedStringArray("\([0-9.]*\)".*/\1/p' project.godot)
+version=$("$godot" --headless --version 2>/dev/null </dev/null | tr -d '\r' | tail -n 1)
+if [ -z "$version" ]; then
+	if [ -n "${GODOT:-}" ]; then
+		stop "GODOT is set to '$GODOT', but that does not run as Godot. Point it at the Godot $wanted executable (on Windows, the _console.exe one)."
+	fi
+	stop "Godot not found. Set GODOT to the Godot $wanted executable (on Windows, the _console.exe one), or put it on PATH as godot."
+fi
+case "$version" in
+	"$wanted".*) ;;
+	*) stop "this project needs Godot $wanted, but '$godot' is $version" ;;
+esac
+
+python=""
+for name in python3 python; do
+	# Windows can have a python3 that only opens the Store, so try it out.
+	if "$name" -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then python=$name; break; fi
+done
+[ -n "$python" ] || stop "Python 3.9 or later not found; tools/check_sp811.py needs it"
+
+# ---- running Godot ---------------------------------------------------------------------
+
+run=$(mktemp -d "${TMPDIR:-/tmp}/oos-gate-XXXXXX") && [ -d "$run" ] || stop "could not make a folder for the logs"
+
+native() { if [ $windows = 1 ]; then cygpath -m "$1"; else echo "$1"; fi; }
+
+# run_godot <name> <seconds> <argument>...: Godot with a new, empty user:// folder of its own,
+# so it never reads or writes a player's farm. Its console goes to <name>.log.
+run_godot() {
+	local name=$1 limit=$2 data
+	shift 2
+	mkdir -p "$run/user/$name"
+	data=$(native "$run/user/$name")
+	export XDG_DATA_HOME=$data XDG_CONFIG_HOME=$data XDG_CACHE_HOME=$data
+	if [ $windows = 1 ]; then export APPDATA=$data LOCALAPPDATA=$data; fi
+	exec timeout "$limit" "$godot" --headless --path . "$@" >"$run/$name.log" 2>&1 </dev/null
+}
+
+pids=()
+clean_up() {
+	trap - EXIT INT TERM
+	[ ${#pids[@]} -eq 0 ] || kill "${pids[@]}" 2>/dev/null
+	wait
+	rm -rf "${run:?}/user"
+}
+trap clean_up EXIT
+trap 'echo "GATE STOPPED"; exit 130' INT TERM
+
+failed=0
+incomplete=0
+
+# line <step> <ok|FAILED|INCOMPLETE> <detail>
+line() { printf '%-15s %-10s %s\n' "$1" "$2" "$3"; }
+
+declare -A pid_of
+running() {
+	local pid n=0
+	for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && n=$((n + 1)); done
+	echo $n
+}
+# start <name> <seconds> <argument>...: run_godot in the background, once a job is free.
+start() {
+	while [ "$(running)" -ge "$jobs" ]; do sleep 0.5; done
+	run_godot "$@" &
+	pid_of[$1]=$!
+	pids+=($!)
+}
+
+# start_tests <name> <look> [<--only=...>]: one test process. Godot also writes its own log,
+# <name>.own.log. Results are read from that one: test_runner_exit_code.gd starts more test
+# runners, and on Linux their FAIL and "Tests:" lines land in this process's console too.
+start_tests() {
+	local name=$1 look=$2
+	shift 2
+	start "$name" "$TEST_LIMIT_S" --log-file "$(native "$run/$name.own.log")" \
+		--script res://tests/run_tests.gd -- "$@" "cute_look=$look"
+}
+
+# problems <log> <pattern>: matching lines, shortened, at most a few.
+problems() { grep -E "$2" "$1" | tr -d '\r' | cut -c1-300 | head -n 8 | sed 's/^/    /'; }
+
+# ---- steps -----------------------------------------------------------------------------
+
+head=$(git rev-parse --short HEAD 2>/dev/null) || head="unknown"
+changed=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+total=$(ls tests/test_*.gd | wc -l | tr -d ' ')
+[ -z "$only" ] || echo "SUBSET, NOT A FULL GATE: only test files matching $only"
+echo "commit $head, $changed uncommitted file(s), Godot $version, $jobs job(s)"
+echo "logs in $run"
+
+start import "$STEP_LIMIT_S" --editor --import
+wait "${pid_of[import]}"
+code=$?
+if [ $code -ne 0 ] || grep -qE 'ERROR|WARNING' "$run/import.log"; then
+	line import FAILED "exit $code, see import.log"
+	problems "$run/import.log" 'ERROR|WARNING'
+	echo "GATE RED"
+	exit 1
+fi
+# Checked before any game code runs.
+ls -d "$run"/user/import/[Gg]odot/app_userdata >/dev/null 2>&1 ||
+	stop "Godot did not use its private folder ($run/user/import), so the gate stopped to keep your saves safe"
+line import ok ""
+
+if "$python" tools/check_sp811.py >"$run/sp811.log" 2>&1 && grep -q ' 0 problem(s)' "$run/sp811.log"; then
+	line "SP 811" ok ""
+else
+	failed=1
+	line "SP 811" FAILED "see sp811.log"
+	problems "$run/sp811.log" .
+fi
+
+# The parts of a full run: each test file goes to the part with the fewest bytes so far.
+parts=("")
+if [ -z "$only" ] && [ "$jobs" -gt 1 ]; then
+	mapfile -t parts < <(wc -c tests/test_*.gd | grep -v ' total$' | sort -rn | awk -v n="$jobs" '
+		{ least = 1; for (i = 2; i <= n; i++) if (bytes[i] < bytes[least]) least = i
+		  bytes[least] += $1; sub(".*/", "", $2); names[least] = names[least] (names[least] ? "," : "") $2 }
+		END { for (i = 1; i <= n; i++) if (names[i]) print names[i] }')
+elif [ -n "$only" ]; then
+	parts=("$only")
+fi
+
+looks=(cute classic)
+look_number() { [ "$1" = cute ] && echo 1 || echo 0; }
+for look in "${looks[@]}"; do
+	start "boot-$look" "$STEP_LIMIT_S" --quit-after 120 -- "cute_look=$(look_number "$look")"
+done
+for look in "${looks[@]}"; do
+	log="$run/boot-$look.log"
+	wait "${pid_of[boot-$look]}"
+	code=$?
+	if [ $code -eq 0 ] && ! grep -qiE 'error|warning' "$log"; then
+		line "boot, $look" ok ""
+	else
+		failed=1
+		line "boot, $look" FAILED "exit $code, see boot-$look.log"
+		problems "$log" '[Ee][Rr][Rr][Oo][Rr]|[Ww][Aa][Rr][Nn][Ii][Nn][Gg]'
+	fi
+done
+
+# Both looks are queued at once, so a free job never waits for the other look to end.
+for look in "${looks[@]}"; do
+	for i in "${!parts[@]}"; do
+		start_tests "tests-$look-$((i + 1))" "$(look_number "$look")" ${parts[$i]:+"--only=${parts[$i]}"}
+	done
+done
+
+for look in "${looks[@]}"; do
+	pass=0 fail=0 files=0 word=ok notes=""
+	: >"$run/failed-$look.txt"
+	for i in "${!parts[@]}"; do
+		name="tests-$look-$((i + 1))"
+		log="$run/$name.own.log"
+		wait "${pid_of[$name]}" 2>/dev/null
+		code=$?
+		[ -f "$log" ] || : >"$log"
+		tr -d '\r' <"$log" | grep '^FAIL ' >>"$run/failed-$look.txt"
+		# "Tests: <n> passed, <n> failed", and "SUBSET RUN: <n> of <n> test files".
+		read -r _ p _ f _ < <(tr -d '\r' <"$log" | grep '^Tests: ' | tail -n 1) || p=""
+		read -r _ _ ran _ < <(tr -d '\r' <"$log" | grep '^SUBSET RUN: ' | tail -n 1) || ran=$total
+		if [ -z "$p" ]; then
+			word=INCOMPLETE
+			notes+="    $name stopped before its \"Tests:\" line (exit $code), see $name.log"$'\n'
+			continue
+		fi
+		pass=$((pass + p)) fail=$((fail + f)) files=$((files + ran))
+		if [ "$code" -ne 0 ] || [ "$f" -ne 0 ]; then
+			[ $word = INCOMPLETE ] || word=FAILED
+			[ "$f" -ne 0 ] || notes+="    $name exited $code although no test failed, see $name.log"$'\n'
+		fi
+	done
+	# A pass needs results from every test file.
+	if [ $((pass + fail)) -eq 0 ] || { [ -z "$only" ] && [ "$files" -ne "$total" ]; }; then
+		word=INCOMPLETE
+	fi
+	line "tests, $look" $word "$pass passed, $fail failed, $files of $total files"
+	printf '%s' "$notes"
+	cut -c1-300 "$run/failed-$look.txt" | head -n $MAX_NAMES | sed 's/^/    /'
+	more=$(($(wc -l <"$run/failed-$look.txt") - MAX_NAMES))
+	[ $more -le 0 ] || echo "    and $more more, see failed-$look.txt"
+	case $word in FAILED) failed=1 ;; INCOMPLETE) incomplete=1 ;; esac
+done
+
+# ---- result ----------------------------------------------------------------------------
+
+echo "took $((SECONDS / 60)) min $((SECONDS % 60)) s, logs in $run"
+subset="${only:+ (SUBSET, NOT A FULL GATE)}"
+if [ $incomplete -ne 0 ]; then echo "GATE INCOMPLETE$subset"; exit 3; fi
+if [ $failed -ne 0 ]; then echo "GATE RED$subset"; exit 1; fi
+if [ -n "$only" ]; then echo "SUBSET PASSED. THIS IS NOT A FULL GATE."; exit 0; fi
+echo "GATE GREEN"
