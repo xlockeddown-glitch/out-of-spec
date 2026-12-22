@@ -72,7 +72,7 @@ const NOTES: Array[String] = [
 const TITLE_TEXT: String = "PHOBOS // STATION DECK 2"
 const LIFT_UP_HINT: String = "Lift up to Station deck 1"
 const AMBIENT_HINT: String = "Station deck 2, the old crew's workrooms. Click a find to collect it, or the lift to go back up."
-const DUSTY_TEXT: String = "Still dusty from the way down (25 % less find pay). The wipe stop is up on deck 1."
+const DUSTY_TEXT: String = "Still dusty from the way down (%d %% less find pay). The wipe stop is up on deck 1." % PhobosDepth.DUST_CUT_PCT
 const NOTE_TEXT: String = "%s The old crew's note: \"%s\""
 const TOO_FAR_TEXT: String = "Move closer."
 

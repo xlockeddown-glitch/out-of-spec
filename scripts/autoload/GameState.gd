@@ -31,7 +31,7 @@ signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
 signal debris_judged_changed
-signal phobos_finds_changed  # a Phobos depth-1 find was taken today
+signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 or 2
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -11334,12 +11334,12 @@ func catch_stray(stray_index: int, layout_day: int, player_id: String = "") -> S
 	return ""
 
 
-## Today's taken Phobos depth-1 finds as { "day", "ids" }, or {} when another day's.
+## Today's taken Phobos station finds as { "day", "ids" }, or {} when another day's.
 func _phobos_finds_today() -> Dictionary:
 	return PhobosDepth.prune(phobos_finds_taken, GameClock.get_day_index())
 
 
-## The ids of Phobos depth-1 finds taken today.
+## The ids of Phobos station finds taken today, both decks.
 func phobos_finds_taken_today() -> Array[String]:
 	return PhobosDepth.taken_today(phobos_finds_taken, GameClock.get_day_index())
 
@@ -13892,7 +13892,7 @@ func refresh_job_board(day: int) -> void:
 	jobs_changed.emit()
 
 
-## "Rover crew Kestrel: a tire pressure gauge (pressure), 150 CR, 2 days"
+## "Rover crew Scree: a tire pressure gauge (pressure), 150 CR, 2 days"
 func job_offer_text(job: Dictionary) -> String:
 	return "%s: %s (%s), %s CR, %s days" % [job.get("customer", "?"), job.get("item", "?"),
 		job.get("discipline", "?"), SP811.integer(int(job.get("pay", 0))), SP811.integer(int(job.get("due_in_days", 0)))]

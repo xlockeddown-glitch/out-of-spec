@@ -115,6 +115,27 @@ func test_a_find_pays_once_more_than_deck_1_and_only_on_the_decks() -> String:
 		return "")
 
 
+## Gauge blocks lie on deck 1 only: on a day when a deck 1 find holds one, taking
+## everything on deck 2 gives none.
+func test_deck_2_never_holds_a_gauge_block() -> String:
+	return _on_deck(func(gs: GameStateScript) -> String:
+		var day: int = 0
+		for other_day: int in range(7, 200):
+			if PhobosDepth.block_find_id(gs.world_seed, PhobosDepth.layout(gs.world_seed, other_day)) != "":
+				day = other_day
+				break
+		if day == 0:
+			return "No deck 1 find holds a block in 200 days."
+		GameClock.elapsed_days = float(day - 1) + 0.25
+		gs.enter_phobos_deep()
+		for find: Dictionary in _finds(gs.world_seed):
+			var why: String = gs.take_phobos_find(find["id"], day)
+			if why != "" or not gs.found_blocks.is_empty():
+				return "Deck 2's %s must give no block: '%s' %s" % [find["id"], why, gs.found_blocks]
+		gs.take_phobos_find(PhobosDepth.block_find_id(gs.world_seed, PhobosDepth.layout(gs.world_seed, day)), day)
+		return "" if gs.found_blocks.size() == 1 else "Deck 1's own find must still give its block.")
+
+
 func test_saves_keep_them_and_old_saves_load() -> String:
 	return _on_deck(func(gs: GameStateScript) -> String:
 		var day: int = GameClock.get_day_index()

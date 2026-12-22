@@ -592,7 +592,7 @@
       "offer": { "when": "counter", "counter": "reached_flooded_aquifer", "at_least": 1 },
       "offer_line": "npcs/vance/quests/dry_boots_offer",
       "steps": [
-        { "id": "cross", "text": "Pump a deep pool dry in the Flooded Aquifer's depths, then take a find from the far side yourself.",
+        { "id": "cross", "text": "Pump a deep pool dry in the Flooded Aquifer's depths, then take a find from the far side yourself before the water is back in the morning.",
           "check": "counter", "counter": "cross_drained_pool" }
       ],
       "rewards": { "xp_earthworks": 100, "phone": "npcs/vance/quests/dry_boots_done" },

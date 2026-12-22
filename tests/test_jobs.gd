@@ -497,6 +497,9 @@ func test_an_expired_standard_cannot_take_a_job() -> String:
 
 ## How many customers a Trusted lab saw before the board had these rows.
 const OLD_TRUSTED_CUSTOMERS: int = 6
+## The first jobs, from before each one said what its instrument is.
+const JOBS_WITHOUT_AN_INSTRUMENT: Array[String] = ["dome4_hygrometer", "lin_soil_probe", "dome1_cabin_transducer",
+		"kestrel_tire_gauge", "relay_inclinometer", "dome2_oven_thermometer", "survey_theodolite", "talus_voltmeter", "medbay_incubator"]
 
 
 ## A lab as it is on the day it turns Trusted: small, and only the founding standards.
@@ -584,11 +587,9 @@ func test_the_tolerances_suit_the_standards() -> String:
 	var gs: GameStateScript = _make_state()
 	var instruments: Variant = DataManager.get_value(gs.ECONOMY_TABLE, "jobs/instruments", {})
 	var problem: String = ""
-	var checked: int = 0
 	for id: String in instruments:
 		if id.begins_with("_"):
 			continue
-		checked += 1
 		var row: Dictionary = _template(gs, id)
 		var spec: Dictionary = instruments[id]
 		if row.is_empty():
@@ -610,9 +611,10 @@ func test_the_tolerances_suit_the_standards() -> String:
 		var span: Array = spec["range"]
 		if float(span[0]) >= float(span[1]) or unit.mpe >= (float(span[1]) - float(span[0])) / 4.0 or str(spec["why"]) == "":
 			problem = "'%s' needs a range wider than its tolerance, and a reason." % id
+	for row: Dictionary in gs._job_templates():
+		if problem == "" and not instruments.has(row["id"]) and not row["id"] in JOBS_WITHOUT_AN_INSTRUMENT:
+			problem = "The newer jobs each say what the instrument is; '%s' does not." % row["id"]
 	_done(gs)
-	if problem == "" and checked < 8:
-		problem = "The newer jobs each say what the instrument is; only %d do." % checked
 	return problem
 
 
