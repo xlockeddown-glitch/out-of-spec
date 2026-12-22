@@ -163,6 +163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	_picker.hide()
+	_shown_player = ""  # Every card is read again: another farm may be open now.
 	_refresh()
 	if _laid_out == 0:
 		_lay_out(FIRST_CARDS)
