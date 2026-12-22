@@ -67,6 +67,7 @@
     "lin_frontier_moss": { "moss": "cal_lab" },
     "paperwork_from_orbit": { "send": "cal_lab" },
     "greenhouse_four": { "grow": "cal_lab", "fit": "cal_lab" },
+    "what_the_hygrometer_said": { "open": "cal_lab", "clues": "cal_lab", "tie": "cal_lab", "log": "cal_lab", "verdict": "cal_lab" },
     "shuttle_exam": { "clean_calibration": "cal_lab" },
     "on_the_dot": { "on_time": "cal_lab" },
     "to_the_click": { "torque": "bram_bay" },

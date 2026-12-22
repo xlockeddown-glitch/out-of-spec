@@ -193,6 +193,14 @@ static func scaled_font(base: int) -> int:
 	return roundi(base * PHONE_SCALE)
 
 
+## Gives a key its text size at the phone's scale. The keys' pixel font draws nothing this
+## small, so such a key takes the plain font instead.
+static func _size_key(key: Button, base: int) -> void:
+	key.add_theme_font_size_override(&"font_size", scaled_font(base))
+	if not ScopeTheme.display_font_shows(scaled_font(base)):
+		key.add_theme_font_override(&"font", ScopeTheme.body_font())
+
+
 func _ready() -> void:
 	anchor_left = LEFT_ANCHOR
 	theme = ScopeTheme.theme()
@@ -227,7 +235,7 @@ func _ready() -> void:
 	_loom_button.focus_mode = Control.FOCUS_NONE
 	_loom_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_loom_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_loom_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_loom_button, 15)
 	_loom_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loom_button.pressed.connect(func() -> void: loom_pressed.emit())
 	var action_row: Node = _dome_button.get_parent()
@@ -239,7 +247,7 @@ func _ready() -> void:
 	_wheels_button.focus_mode = Control.FOCUS_NONE
 	_wheels_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_wheels_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_wheels_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_wheels_button, 15)
 	_wheels_button.pressed.connect(func() -> void: wheel_service_pressed.emit())
 	_bram_panel.add_child(_wheels_button)
 	_fuel_can_button = Button.new()
@@ -247,7 +255,7 @@ func _ready() -> void:
 	_fuel_can_button.focus_mode = Control.FOCUS_NONE
 	_fuel_can_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_fuel_can_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_fuel_can_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_fuel_can_button, 15)
 	_fuel_can_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fuel_can_button.pressed.connect(func() -> void: fuel_can_pressed.emit())
 	_fuel_can_button.hide()
@@ -258,7 +266,7 @@ func _ready() -> void:
 		talk.text = "Talk to " + str(NpcMoods.definition(npc_id)["name"])
 		talk.theme_type_variation = ScopeTheme.PHONE_KEY
 		talk.custom_minimum_size.y = scaled(40.0)
-		talk.add_theme_font_size_override("font_size", scaled_font(15))
+		_size_key(talk, 15)
 		talk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		talk.focus_mode = Control.FOCUS_NONE
 		talk.pressed.connect(func() -> void: ConversationUI.open_for(self, npc_id))
@@ -878,7 +886,7 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.custom_minimum_size = Vector2(0, scaled(40.0))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", scaled_font(15))
+		_size_key(button, 15)
 		var id: String = str(offer["id"])
 		button.pressed.connect(func() -> void: buy_standard_pressed.emit(id))
 		_standards_box.add_child(button)
@@ -925,7 +933,7 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 		button.focus_mode = Control.FOCUS_NONE
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", scaled_font(13))
+		_size_key(button, 13)
 		var index: int = i
 		button.pressed.connect(func() -> void: accept_job_pressed.emit(index))
 		_jobs_box.add_child(button)

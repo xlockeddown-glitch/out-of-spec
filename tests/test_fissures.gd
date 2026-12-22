@@ -24,7 +24,8 @@ func _dug_around(at: Vector2) -> Dictionary[Vector2i, int]:
 	for dx: int in range(-1, 2):
 		for dz: int in range(-1, 2):
 			var cell: Vector2i = middle + Vector2i(dx, dz)
-			if Terrain.can_dig(cell) and not Terrain.is_near_water(cell):
+			# A hole on the coffee truck's way is filled when an old farm loads (slice 425).
+			if Terrain.can_dig(cell) and not Terrain.is_near_water(cell) and not CoffeeTruck.on_lane(cell):
 				dug[cell] = 1
 	return dug
 

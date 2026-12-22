@@ -225,6 +225,11 @@ func _ready() -> void:
 	add_child(house_wing)
 	house_ui.wing = house_wing
 	house_wing.opened.connect(house_ui.open)
+	var old_panel := HygrometerPanel.new()
+	old_panel.name = "HygrometerPanel"
+	old_panel.position = Vector3(-2.4, 2.45, -3.72)  # [PLACEHOLDER] spot, on the back wall left of the airlock
+	add_child(old_panel)
+	old_panel.clicked.connect(func() -> void: HygrometerCaseUI.open_for(self))
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))
@@ -259,6 +264,7 @@ func _ready() -> void:
 	cell.rotation = ($KeepsakeShelf as Node3D).rotation
 	add_child(cell)
 	cell.inspected.connect(_toast)
+	add_child(DomeSounds.build(self))
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.phone_message.connect(_on_phone_message)
 	GameState.skill_leveled.connect(_on_skill_leveled)
@@ -679,7 +685,7 @@ func _on_calibration_recorded(record: Dictionary) -> void:
 		var what: String = "Hygrometer" if id == GameState.HYGROMETER_ID else "Thermometer"
 		_toast("%s back in tolerance. %s" % [what,
 			"Molt resumes." if not GameState.is_molt_paused()
-			else "Molt still paused: " + GameState.molt_pause_reason() + "."])
+			else "Molt still paused: " + GameState.shown_pause_reason() + "."])
 
 
 ## Dictionary.get() only falls back when the key is missing; alien morphs carry

@@ -278,6 +278,25 @@
       "rewards": { "lab_xp": 500, "one_use": "free_lab_refit", "phone": "npcs/bram/quests/greenhouse_four_done" }
     },
     {
+      "id": "what_the_hygrometer_said", "kind": "story", "giver": "lin", "title": "What the Hygrometer Said", "scope": "farm",
+      "gates": { "quest_done": "greenhouse_four" },
+      "offer": { "when": "always" },
+      "offer_line": "You've moved into Greenhouse Four. I haven't been inside for two years. There's a loose panel by the airlock, and an old hygrometer behind it. Would you look? I'll wait out here. [PLACEHOLDER]",
+      "steps": [
+        { "id": "open", "text": "Take the loose panel off, on the back wall of the dome, left of the airlock.",
+          "check": "state_is", "state": "hygro_stage", "is": ["open", "clues", "tied", "fixed", "named", "done"] },
+        { "id": "clues", "text": "In any order: ask Dr. Lin about that night, send for the file, and check the old hygrometer at three points.",
+          "check": "state_is", "state": "hygro_stage", "is": ["clues", "tied", "fixed", "named", "done"] },
+        { "id": "tie", "text": "Say what ties today's errors to a night two years ago.",
+          "check": "state_is", "state": "hygro_stage", "is": ["tied", "fixed", "named", "done"] },
+        { "id": "log", "text": "Correct that night's log with the errors you found.",
+          "check": "state_is", "state": "hygro_stage", "is": ["fixed", "named", "done"] },
+        { "id": "verdict", "text": "Say what went wrong in Greenhouse Four, and what would have caught it.",
+          "check": "state_is", "state": "hygro_stage", "is": ["done"] }
+      ],
+      "rewards": { "lab_xp": 120, "phone": "I read it standing up. Then I read it sitting down, in the greenhouse. I've some apologies to make, and some of them have eight legs. [PLACEHOLDER]" }
+    },
+    {
       "id": "brams_ore_run", "kind": "personal", "giver": "bram", "title": "Bram's Ore Run", "scope": "player",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

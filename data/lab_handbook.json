@@ -1,0 +1,415 @@
+{
+  "_note": "The Lab Handbook (scripts/ui/handbook_ui.gd), opened from the controls guide. Definitions are in our own words, checked against how the bench computes them (scripts/metrology/cal_uncertainty.gd). bench: the words of cal_bench_ui that this page explains. see: ids of other pages. farm: the line filled in from the newest calibration record that has every {token}; record says which records may be used (calibration, adjusted, passed, pair, recalled). {k}, {clean} and {floor} come from sensor_drift_config. Every text is a [PLACEHOLDER] until Ryan approves it.",
+  "farm_none": "[PLACEHOLDER] Nothing to show yet. Pick an instrument at the calibration bench in the dome and press {calibrate}.",
+  "entries": [
+    {
+      "id": "adjustment",
+      "word": "Adjustment",
+      "bench": [
+        "ADJUSTED"
+      ],
+      "plain": "[PLACEHOLDER] Changing an instrument so that its readings come closer to the standard's.",
+      "more": "[PLACEHOLDER] Calibrate first, adjust second, then measure again to see what is left. If you adjust before you write down the as-found, nobody can tell how far off the older readings were. Zeroing the steering from your phone is an adjustment with no standard behind it, so the farm does not count it as a calibration.",
+      "see": [
+        "calibration",
+        "as_found",
+        "as_left"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: adjusted from {as_found} to {as_left}.",
+      "record": "adjusted",
+      "farm_untraceable": "[PLACEHOLDER] {unit}, day {day}: adjusted from {as_found} to {as_left}, with no traceable standard. That is an adjustment, and not a calibration.",
+      "note": {
+        "by": "bram",
+        "text": "[PLACEHOLDER] Turning the screw, that's adjusting. Saying how far out it was first, that's manners."
+      }
+    },
+    {
+      "id": "as_found",
+      "word": "As-found",
+      "bench": [
+        "AS-FOUND ERROR",
+        "AS-FOUND"
+      ],
+      "plain": "[PLACEHOLDER] The error found in an instrument when it reaches the bench, before anyone changes anything.",
+      "more": "[PLACEHOLDER] It is the evidence for every reading since the last calibration, so it is the number an auditor wants. If the as-found is out of tolerance, the older readings need a second look.",
+      "see": [
+        "as_left",
+        "adjustment",
+        "tolerance",
+        "recall"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: {as_found} as found.",
+      "note": {
+        "by": "vance",
+        "text": "[PLACEHOLDER] Please do not tidy an instrument before I arrive. I came to see the mess."
+      }
+    },
+    {
+      "id": "as_left",
+      "word": "As-left",
+      "bench": [
+        "AS-LEFT ERROR",
+        "AS-LEFT"
+      ],
+      "plain": "[PLACEHOLDER] The error found in an instrument when it leaves the bench, after any adjustment.",
+      "more": "[PLACEHOLDER] The next stretch of drift starts from here. It is often close to zero, but do not count on exactly zero. If nothing was adjusted, the as-left is the same as the as-found.",
+      "see": [
+        "as_found",
+        "adjustment",
+        "drift"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: {as_left} as left."
+    },
+    {
+      "id": "calibration",
+      "word": "Calibration",
+      "bench": [
+        "CALIBRATE",
+        "CALIBRATION",
+        "CALIBRATED"
+      ],
+      "plain": "[PLACEHOLDER] Comparing an instrument with a standard whose value and uncertainty are known, and writing down how far apart they are and how sure you are of that.",
+      "more": "[PLACEHOLDER] Calibration finds the error. It does not change it. Changing it is adjustment, a separate job, even though the bench here does both in one go.",
+      "see": [
+        "adjustment",
+        "error",
+        "uncertainty",
+        "standard"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: compared with the {standard}. The error found was {as_found}, with U = {u} (k = {k}).",
+      "note": {
+        "by": "vance",
+        "text": "[PLACEHOLDER] Compare it, write it down, date it. In that order. I have seen the other orders."
+      }
+    },
+    {
+      "id": "interval",
+      "word": "Calibration interval",
+      "bench": [
+        "INTERVAL",
+        "DUE DAY",
+        "OVERDUE"
+      ],
+      "plain": "[PLACEHOLDER] The time from one calibration to the next, chosen so that the instrument is likely to be in tolerance still when it comes back.",
+      "more": "[PLACEHOLDER] In date does not prove that it is in tolerance, and overdue does not prove that it is not. On this farm the due day is the last day in date. A pass that comes on time, after enough days of use, makes the interval longer. A failed as-found makes it shorter. There is a shortest and a longest, and a standard keeps the interval it has.",
+      "see": [
+        "drift",
+        "as_found",
+        "tolerance"
+      ],
+      "farm": "[PLACEHOLDER] {unit}: calibrated on day {day} and given a due day of {due}.",
+      "note": {
+        "by": "bram",
+        "text": "[PLACEHOLDER] My wrench is overdue. It doesn't know that, so keep your voice down."
+      }
+    },
+    {
+      "id": "certificate",
+      "word": "Certificate",
+      "bench": [
+        "CERTIFICATE"
+      ],
+      "plain": "[PLACEHOLDER] The written record of a calibration: what was measured and against what, what was found, how uncertain that is, and when.",
+      "more": "[PLACEHOLDER] It describes the day the work was done. It does not promise that the instrument is still like that. A sticker is not a certificate: a sticker says that there ought to be one.",
+      "see": [
+        "calibration",
+        "traceability",
+        "interval"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: certificate {certificate} stood behind the {standard}.",
+      "note": {
+        "by": "vance",
+        "text": "[PLACEHOLDER] A sticker set square to the edge is a pleasure. It is still only a sticker."
+      }
+    },
+    {
+      "id": "correction",
+      "word": "Correction",
+      "bench": [],
+      "plain": "[PLACEHOLDER] What you apply to a reading to make up for a known error. Added to the reading, it is the same size as the error with the opposite sign.",
+      "more": "[PLACEHOLDER] An instrument that reads 0.3 too high needs a correction of −0.3. A correction is only as good as the calibration it came from, so it brings an uncertainty of its own.",
+      "see": [
+        "error",
+        "calibration",
+        "uncertainty"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: left with an error of {as_left}, so the correction was {correction}.",
+      "note": {
+        "by": "kestrel",
+        "text": "[PLACEHOLDER] My watch is four minutes fast. I know, so I am never early. That is a correction."
+      }
+    },
+    {
+      "id": "k",
+      "word": "Coverage factor (k)",
+      "bench": [
+        "K"
+      ],
+      "plain": "[PLACEHOLDER] The number that the combined standard uncertainty is multiplied by to get the expanded uncertainty, U.",
+      "more": "[PLACEHOLDER] This bench uses k = {k}. If the possible errors follow a normal distribution, and the uncertainty itself is well known, the result ± U then holds the true value about 95 % of the time. A U with no k or coverage beside it is half a statement, because nobody can tell how wide it is meant to be.",
+      "see": [
+        "uncertainty",
+        "tur"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: U = {u}, with k = {k}.",
+      "note": {
+        "by": "lin",
+        "text": "[PLACEHOLDER] I asked OIRM how sure they were of a result. They said about 95 %. I asked how they knew. They said k was 2."
+      }
+    },
+    {
+      "id": "drift",
+      "word": "Drift",
+      "bench": [],
+      "plain": "[PLACEHOLDER] Slow change in an instrument's error over time, because the instrument itself is changing.",
+      "more": "[PLACEHOLDER] It is not a change in the thing you measure. On this farm, use adds to it: every meter driven wears on the steering and the tire gauge. An adjustment does not cure drift. It only lets it start again from closer to zero.",
+      "see": [
+        "as_left",
+        "as_found",
+        "interval"
+      ],
+      "farm": "[PLACEHOLDER] {unit}: left at {prev_left} on day {prev_day}, found at {as_found} on day {day}. That change is what drift looks like, give or take the uncertainty of both.",
+      "record": "pair",
+      "farm_none": "[PLACEHOLDER] Calibrate the same instrument on two different days, and what changed in between shows here.",
+      "note": {
+        "by": "lin",
+        "text": "[PLACEHOLDER] I also drift. Mostly toward the moss."
+      }
+    },
+    {
+      "id": "error",
+      "word": "Error",
+      "bench": [
+        "ERROR"
+      ],
+      "plain": "[PLACEHOLDER] The reading minus the reference value.",
+      "more": "[PLACEHOLDER] Plus means that the instrument reads above the reference, minus means below. It is not a blunder: every instrument has some. The reference on your bench is a standard with a small error of its own, so the bench shows an estimate of the error, not the last word.",
+      "see": [
+        "correction",
+        "uncertainty",
+        "mpe"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: the as-found error was {as_found}, so it read {side} the reference value."
+    },
+    {
+      "id": "false_accept",
+      "word": "False accept",
+      "bench": [],
+      "plain": "[PLACEHOLDER] Passing an instrument that is really out of tolerance, because the measurement could not tell.",
+      "more": "[PLACEHOLDER] It gets likelier as the error found gets closer to the limit and as the uncertainty grows. A guard band and a better TUR lower the risk, but never to nothing. The opposite, failing a good instrument, is a false reject. For the same uncertainty, a tighter acceptance limit means fewer of the first and more of the second.",
+      "see": [
+        "guard_band",
+        "tur",
+        "tolerance"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: passed at {as_found}, inside an acceptance limit of ±{limit}. A false accept would look just the same.",
+      "record": "passed",
+      "note": {
+        "by": "kestrel",
+        "text": "[PLACEHOLDER] It measured good, so I sold it as good. We were both surprised."
+      }
+    },
+    {
+      "id": "guard_band",
+      "word": "Guard band",
+      "bench": [
+        "GUARD BAND",
+        "ACCEPTANCE LIMIT",
+        "LIMIT",
+        "INDETERMINATE"
+      ],
+      "plain": "[PLACEHOLDER] A strip just inside the tolerance limit. It makes the acceptance limit tighter than the tolerance, to lower the risk of a false accept.",
+      "more": "[PLACEHOLDER] This bench sets its acceptance limit at √(MPE² − U²), so more uncertainty means a tighter limit. A steady hold lowers the U on the record, but the limit keeps the U from before it. Between that limit and the MPE it says INDETERMINATE: too close to call. The farm counts that as a pass, but the interval does not grow. The amber band on your phone is simpler, a fixed share of the MPE.",
+      "see": [
+        "false_accept",
+        "mpe",
+        "uncertainty",
+        "tolerance"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: MPE ±{mpe}, acceptance limit ±{limit}. Found at {as_found}: {result}.",
+      "note": {
+        "by": "vance",
+        "text": "[PLACEHOLDER] You may stand near the line. The instrument may not."
+      }
+    },
+    {
+      "id": "tolerance",
+      "word": "In tolerance, out of tolerance",
+      "bench": [
+        "IN TOLERANCE",
+        "OUT OF TOLERANCE"
+      ],
+      "plain": "[PLACEHOLDER] In tolerance means that the error is no bigger than the MPE, plus or minus. Out of tolerance means that it is bigger.",
+      "more": "[PLACEHOLDER] In tolerance does not mean without error. It means that the error is one the rules allow. The tolerance is the whole span from −MPE to +MPE. The verdict comes from a measurement, and every measurement has an uncertainty, so close to the edge it can be wrong.",
+      "see": [
+        "mpe",
+        "guard_band",
+        "false_accept",
+        "as_found"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: found at {as_found}, with an MPE of ±{mpe}. {in_or_out}."
+    },
+    {
+      "id": "mpe",
+      "word": "Maximum permissible error (MPE)",
+      "bench": [
+        "MPE"
+      ],
+      "plain": "[PLACEHOLDER] The largest error that an instrument is allowed to have, plus or minus.",
+      "more": "[PLACEHOLDER] It is a limit that somebody sets, not something you measure. It says nothing about what the error is today. Only a calibration can tell you that.",
+      "see": [
+        "error",
+        "tolerance",
+        "tur"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: MPE ±{mpe}. The error found was {as_found}.",
+      "note": {
+        "by": "bram",
+        "text": "[PLACEHOLDER] That's a limit, Doc. Not a target."
+      }
+    },
+    {
+      "id": "recall",
+      "word": "Recall",
+      "bench": [
+        "RECALLED",
+        "SUSPECT"
+      ],
+      "plain": "[PLACEHOLDER] Going back to earlier results because the standard or the tool behind them turned out to be wrong.",
+      "more": "[PLACEHOLDER] When a standard is found out of tolerance, the work done with it since its last good calibration is in question. The farm judges each of those calibrations again with the standard's error put in, and marks it SUSPECT if the verdict changes. If a robot's own sensor fails, everything the robot calibrated since that sensor was last good is marked. Calibrate those again before the next audit. Many labs also say recall for calling an instrument in when it is due. On this farm it only means going back.",
+      "see": [
+        "standard",
+        "traceability",
+        "as_found"
+      ],
+      "farm": "[PLACEHOLDER] {unit}: the calibration of day {day} was recalled because of the {recalled_by}. Its result had been {result}.",
+      "record": "recalled",
+      "farm_none": "[PLACEHOLDER] No recall on record here. One starts when a standard turns out to have been out of tolerance.",
+      "note": {
+        "by": "vance",
+        "text": "[PLACEHOLDER] Nobody enjoys a recall. I bring a second pen."
+      }
+    },
+    {
+      "id": "standard",
+      "word": "Reference standard",
+      "bench": [
+        "STANDARD",
+        "REFERENCE STANDARD",
+        "HOLDOVER"
+      ],
+      "plain": "[PLACEHOLDER] An instrument or an artifact with a known value and a known uncertainty, kept for calibrating others.",
+      "more": "[PLACEHOLDER] Known does not mean perfect. A standard has an error and drifts too, and an instrument adjusted to it takes on that error without showing it. So standards need calibrating as well. Strictly, a lab keeps its reference standards for calibrating its other standards, and uses working standards on the instruments. This bench calls them all reference standards. A clock standard that loses its signal and keeps time by itself is in holdover.",
+      "see": [
+        "calibration",
+        "traceability",
+        "recall"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: calibrated against the {standard}.",
+      "note": {
+        "by": "kestrel",
+        "text": "[PLACEHOLDER] Mine come without papers. The numbers are honest. The inspector would like more than my word."
+      }
+    },
+    {
+      "id": "repeatability",
+      "word": "Repeatability",
+      "bench": [],
+      "plain": "[PLACEHOLDER] How closely repeated readings agree when nothing is changed: same thing measured, same instrument, same person, same method, same place, a short time apart.",
+      "more": "[PLACEHOLDER] Readings can agree with each other perfectly and all be wrong by the same amount. If you change the person, the instrument or the place, you are looking at reproducibility instead.",
+      "see": [
+        "uncertainty",
+        "resolution",
+        "error"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: U = {u} (k = {k}). The operator's part of that allows for readings that do not quite repeat.",
+      "note": {
+        "by": "lin",
+        "text": "[PLACEHOLDER] I weighed one leaf ten times and got the same number ten times. Then I took my thumb off the scale."
+      }
+    },
+    {
+      "id": "resolution",
+      "word": "Resolution",
+      "bench": [
+        "RESOLUTION"
+      ],
+      "plain": "[PLACEHOLDER] The smallest difference that an instrument's display can show.",
+      "more": "[PLACEHOLDER] A fine display is not the same as a true one: an instrument can show three decimals and be wrong in the first. The display rounds, so the value behind it can be up to half a step higher or lower. That is why resolution is one part of the uncertainty.",
+      "see": [
+        "uncertainty",
+        "repeatability",
+        "error"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: U = {u} (k = {k}). The rounding of its own display is one part of that.",
+      "note": {
+        "by": "bram",
+        "text": "[PLACEHOLDER] Five digits on the front of this one. Two of them are only there for company."
+      }
+    },
+    {
+      "id": "tur",
+      "word": "Test uncertainty ratio (TUR)",
+      "bench": [
+        "TUR"
+      ],
+      "plain": "[PLACEHOLDER] The whole span of the tolerance divided by twice the expanded uncertainty (U) of the calibration, with U taken at about 95 % coverage.",
+      "more": "[PLACEHOLDER] The limits here are plus and minus the MPE, so this bench simply divides the MPE by U. That is the same number. The U is for the whole calibration, not for the standard alone. 4:1 is a common rule, not a law of nature. Here, under {clean}:1 is marked marginal and under {floor}:1 is refused, both without counting a steady hold.",
+      "see": [
+        "uncertainty",
+        "mpe",
+        "false_accept",
+        "k"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: MPE ±{mpe} divided by U = {u} (k = {k}) gives a TUR of {tur}:1.",
+      "note": {
+        "by": "bram",
+        "text": "[PLACEHOLDER] Checking a bolt against another bolt off the same shelf. That's about one to one."
+      }
+    },
+    {
+      "id": "traceability",
+      "word": "Traceability",
+      "bench": [
+        "TRACEABLE",
+        "NOT TRACEABLE"
+      ],
+      "plain": "[PLACEHOLDER] A result is traceable when an unbroken, written-down chain of calibrations links it to a reference, and every link has its uncertainty.",
+      "more": "[PLACEHOLDER] It belongs to a result, not to an instrument. No instrument is traceable just because it is a good one. On this farm, one overdue standard or one missing certificate breaks the chain. Traceable does not mean good enough for the job, and it does not mean free of mistakes.",
+      "see": [
+        "certificate",
+        "standard",
+        "uncertainty",
+        "recall"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: its result ← {standard} ← certificate {certificate}, and on from there to the reference.",
+      "note": {
+        "by": "vance",
+        "text": "[PLACEHOLDER] I followed one chain all the way back to a drawer. The drawer had no certificate."
+      }
+    },
+    {
+      "id": "uncertainty",
+      "word": "Uncertainty (U)",
+      "bench": [
+        "U",
+        "STANDARD UNCERTAINTIES",
+        "SPEC",
+        "OPERATOR"
+      ],
+      "plain": "[PLACEHOLDER] How far the true value could reasonably be from your result, given everything you know about the measurement.",
+      "more": "[PLACEHOLDER] It is not an error, and it is not a mistake. An error has a sign, and once known it can be corrected. An uncertainty is a margin on each side of the result, never negative, and it is there even when everybody did the job right. This bench combines the standard's spec and certificate, the instrument's resolution, the operator, and the robot if one did the work. Then it multiplies by k to get the expanded uncertainty, U.",
+      "see": [
+        "k",
+        "error",
+        "tur",
+        "resolution"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: the error found was {as_found}, give or take U = {u} (k = {k}).",
+      "note": {
+        "by": "kestrel",
+        "text": "[PLACEHOLDER] The honest ones tell you how unsure they are. Buy from those."
+      }
+    }
+  ]
+}

@@ -1,7 +1,137 @@
 class_name WalkAreaXp
 extends RefCounted
+## Skill XP for on-foot areas. The host pays whoever sent the command (`before` and `pay`, called
+## by FarmCommands.execute for its own presses and a guest's), so a friend earns what the host does.
+## Levels and cells have no command: the scene counts the host's own, and `walked` counts a guest's
+## from the poses the host accepts. A guest's word for XP is never taken.
+
+## What each solve pays: skill -> points. Every number is a [PLACEHOLDER].
+const PAYS: Dictionary = {
+	"valve_door": { "electrics": 1 },
+	"switch_door": { "bypass": 1 },
+	"plate_door": { "bypass": 1 },
+	"fan": { "suit_ops": 2 },
+	"rare_find": { "archaeology": 1 },  # a standard or decor in a cache
+	"far_cache": { "scavenging": 5 },
+	"heater": { "suit_ops": 1 },
+	"mirror": { "electrics": 1, "navigation": 2 },  # the beam strikes a receiver
+	"ladder": { "climbing": 2 },
+	"winch": { "spelunking": 1 },  # each crank
+	"frozen_door": { "bypass": 2 },
+	"level": { "spelunking": 1 },
+	"next_level": { "navigation": 1 },  # each level after the visit's first
+	"explored": { "navigation": 1, "spelunking": 1 },  # every EXPLORE_CELLS cells of the vent maze
+}
+const COMMANDS: Array[StringName] = [&"pull_walk_lever", &"loot_walk_cache", &"turn_walk_valve", &"pull_walk_switch", &"step_walk_plate"]
+const EXPLORE_CELLS: int = 20
+const FAR_CACHE: String = "c4"
+## A guest who goes out and back in within this time of the visit's start is still on that visit,
+## ms [PLACEHOLDER]: the host's own player has two scene changes to sit through.
+const SAME_VISIT_MS: int = 10000
+
+## The host's memory of its guests' visits: player id -> area id -> { "began": ms, "levels": Array, "cells": Dictionary }.
+static var _visits: Dictionary = {}
 
 
 static func award(skill_id: String, points: int, player_id: String = "", farm: Node = GameState) -> void:
 	if farm.skill_ids().has(skill_id):
 		farm.give_skill_xp(skill_id, points, farm.local_player_id if player_id == "" else player_id)
+
+
+## Pays one entry of PAYS to `player_id`.
+static func award_for(what: String, player_id: String, farm: Node) -> void:
+	for skill_id: String in PAYS[what]:
+		award(skill_id, PAYS[what][skill_id], player_id, farm)
+
+
+## What `pay` compares with, read before the command runs. {} for a command that pays nothing here.
+static func before(farm: Node, player_id: String, action: StringName, arguments: Array) -> Dictionary:
+	if not action in COMMANDS:
+		return {}
+	var state: WalkAreaState = farm.walk_area_state(arguments[0])
+	if state == null:
+		return {}
+	return { "solved": state.solved, "carrying": farm.walk_heaters.get(player_id, "") == arguments[0] }
+
+
+## Pays the sender for what the command solved. `was` is `before`'s answer, `result` the command's own.
+static func pay(farm: Node, player_id: String, action: StringName, arguments: Array, was: Dictionary, result: Variant) -> void:
+	if was.is_empty() or not result is String or result != "":
+		return
+	var state: WalkAreaState = farm.walk_area_state(arguments[0])
+	var opened: bool = state.solved.size() > (was["solved"] as Array).size()
+	for what: String in _solved(state.area, action, str(arguments[1]), opened, was["carrying"]):
+		award_for(what, player_id, farm)
+
+
+## The entries of PAYS a command that went through earned.
+static func _solved(area: WalkArea, action: StringName, object_id: String, opened: bool, carried: bool) -> Array[String]:
+	match action:
+		&"turn_walk_valve":
+			return ["valve_door"] if opened else []
+		&"pull_walk_switch":
+			return ["switch_door"] if opened else []
+		&"step_walk_plate":
+			return ["plate_door"] if opened else []
+		&"loot_walk_cache":
+			return _found(area, object_id)
+	var lever: Dictionary = area.lever_in(object_id)
+	if not lever.is_empty():
+		return ["fan"] if area.door_in(str(lever["door"])).get("look", "") == "fan" else []
+	if area.door_kind(object_id) == "frozen":
+		return ["frozen_door"] if opened else []
+	match str(area.piece_in(object_id).get("kind", "")):
+		"heater":
+			return [] if carried else ["heater"]  # taking the one in hand again is no new find
+		"mirror":
+			return ["mirror"] if opened else []
+		"ladder":
+			return ["ladder"] if opened else []
+		"winch":
+			return ["winch"]
+	return []
+
+
+## A cache's own scavenging XP is GameState.loot_walk_cache's; this is what comes on top. A cache
+## with items or a pickup gives nothing more, as it always was.
+static func _found(area: WalkArea, cache_id: String) -> Array[String]:
+	var out: Array[String] = []
+	var reward: Dictionary = area.cache_in(cache_id)["reward"]
+	if reward.has("pickup") or reward.has("items"):
+		return out
+	if not reward.get("standards", []).is_empty() or not reward.get("decor", []).is_empty():
+		out.append("rare_find")
+	if area.id == VentMaze.ID and cache_id == FAR_CACHE:
+		out.append("far_cache")
+	return out
+
+
+## Host: a guest's accepted pose in `area`. A level or cell new to the visit pays as the host's own
+## does, but only where the way there is open now. `entering` is true when the guest was not in the area.
+static func walked(farm: Node, player_id: String, area: WalkArea, at: Vector3, entering: bool, now_ms: int) -> void:
+	if area.levels.is_empty() and area.id != VentMaze.ID:
+		return
+	var visits: Dictionary = _visits.get_or_add(player_id, {})
+	if not visits.has(area.id) or (entering and absi(now_ms - int(visits[area.id]["began"])) >= SAME_VISIT_MS):
+		visits[area.id] = { "began": now_ms, "levels": [], "cells": { area.spawn_cell: true } }
+	var levels: Array = visits[area.id]["levels"]
+	var cells: Dictionary = visits[area.id]["cells"]
+	var cell: Vector2i = area.world_to_cell(at)
+	var level: int = area.level_of(cell)
+	var new_level: bool = level >= 0 and not level in levels
+	if (cells.has(cell) and not new_level) or not farm.walk_area_state(area.id).reachable(area.spawn_cell).has(cell):
+		return
+	if new_level:
+		levels.append(level)
+		award_for("level", player_id, farm)
+		if levels.size() > 1:
+			award_for("next_level", player_id, farm)
+	if not cells.has(cell):
+		cells[cell] = true
+		if area.id == VentMaze.ID and cells.size() % EXPLORE_CELLS == 0:
+			award_for("explored", player_id, farm)
+
+
+## Forgets every guest's visit.
+static func forget() -> void:
+	_visits.clear()

@@ -65,8 +65,8 @@ func _ready() -> void:
 	if tarantula:
 		if RareSpiderLook.has_look(species_id):
 			for child: Node in tarantula.get_children():
-				if child is GeometryInstance3D:
-					(child as GeometryInstance3D).visible = false
+				if child is Node3D:  # the tank's own rig too, which is no GeometryInstance3D
+					(child as Node3D).visible = false
 			tarantula.add_child(RareSpiderLook.build(species_id))
 		else:
 			for child: Node in tarantula.get_children():
