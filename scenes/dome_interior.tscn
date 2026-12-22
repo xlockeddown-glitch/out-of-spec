@@ -1,4 +1,4 @@
-[gd_scene load_steps=45 format=3]
+[gd_scene load_steps=46 format=3]
 
 [ext_resource type="Script" path="res://scripts/dome/dome_interior.gd" id="1_dome"]
 [ext_resource type="Script" path="res://scripts/dome/terrarium.gd" id="2_terr"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/world/tarantula_rig.gd" id="40_rig"]
 [ext_resource type="Script" path="res://scripts/dome/keepsake_shelf.gd" id="41_shelf"]
 [ext_resource type="Script" path="res://scripts/dome/certificate_wall.gd" id="42_certwall"]
+[ext_resource type="Script" path="res://scripts/dome/display_tank.gd" id="60_show"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -63,7 +64,7 @@ emission = Color(0.22, 0.88, 0.78, 1)
 emission_energy_multiplier = 1.5
 
 [sub_resource type="BoxShape3D" id="TerrariumShape"]
-size = Vector3(1.5, 1, 1)
+size = Vector3(1.72, 1, 1.05)
 
 [sub_resource type="SphereShape3D" id="SpoolShape"]
 radius = 0.3
@@ -133,10 +134,10 @@ size = Vector3(0.25, 0.25, 0.25)
 size = Vector3(0.25, 0.25, 0.2)
 
 [sub_resource type="BoxShape3D" id="Inspect_mexican_redknee_tank"]
-size = Vector3(0.7, 0.6, 0.5)
+size = Vector3(0.86, 0.6, 0.55)
 
 [sub_resource type="BoxShape3D" id="Inspect_brazilian_black_tank"]
-size = Vector3(0.7, 0.6, 0.5)
+size = Vector3(0.86, 0.6, 0.55)
 
 [sub_resource type="BoxShape3D" id="Inspect_md2p_humidity_generator"]
 size = Vector3(0.7, 1.2, 0.6)
@@ -145,10 +146,10 @@ size = Vector3(0.7, 1.2, 0.6)
 size = Vector3(0.14, 0.05, 0.14)
 
 [sub_resource type="BoxShape3D" id="SentinelShape"]
-size = Vector3(0.7, 0.6, 0.5)
+size = Vector3(1.05, 0.7, 0.75)
 
-[sub_resource type="BoxShape3D" id="Inspect_spinner_tank"]
-size = Vector3(0.7, 0.6, 0.5)
+[sub_resource type="BoxShape3D" id="TallTankShape"]
+size = Vector3(0.78, 1.1, 0.6)
 
 [node name="DomeInterior" type="Node3D"]
 script = ExtResource("1_dome")
@@ -245,7 +246,7 @@ size = Vector3(0.18, 0.12, 0.06)
 material = SubResource("MatMetal")
 
 [node name="StatusLED" type="CSGSphere3D" parent="Terrarium"]
-position = Vector3(0.55, 0.65, 0.5)
+position = Vector3(0.66, 0.65, 0.525)
 radius = 0.04
 
 [node name="LampHead" type="CSGCylinder3D" parent="Terrarium"]
@@ -454,10 +455,12 @@ offset_left = 24.0
 offset_top = 24.0
 offset_right = 584.0
 offset_bottom = 330.0
+mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_status")
 
 [node name="VBox" type="VBoxContainer" parent="UI/StatusPanel"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 1
 
 [node name="Title" type="Label" parent="UI/StatusPanel/VBox"]
@@ -512,6 +515,7 @@ theme_override_font_sizes/font_size = 18
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
+mouse_filter = 2
 max_value = 1.0
 step = 0.001
 show_percentage = false
@@ -566,6 +570,7 @@ grow_vertical = 2
 script = ExtResource("8_kestrel")
 
 [node name="TankModel" type="Node3D" parent="Terrarium" node_paths=PackedStringArray("greybox")]
+scale = Vector3(1.2, 1, 1.05)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/terrarium.glb"
 model_scale = 0.1
@@ -720,9 +725,12 @@ prop_id = "env_chamber_cart"
 shape = SubResource("Inspect_env_chamber_cart")
 
 [node name="RedkneeTank" type="Node3D" parent="."]
-position = Vector3(-4.35, 1, 0)
+position = Vector3(-4.36, 1, 0)
+script = ExtResource("60_show")
+species_id = "mexican_redknee"
 
 [node name="TankModel" type="Node3D" parent="RedkneeTank"]
+scale = Vector3(1.22, 1, 1.1)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/terrarium.glb"
 model_scale = 0.05
@@ -734,7 +742,7 @@ emit_energy_overrides = Dictionary[String, float]({
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.15, -0.01)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/mexican_redknee.glb"
-model_scale = 0.04
+model_scale = 0.05
 
 [node name="Inspect" type="Area3D" parent="RedkneeTank"]
 position = Vector3(0, 0.3, 0)
@@ -747,9 +755,12 @@ prop_id = "mexican_redknee_tank"
 shape = SubResource("Inspect_mexican_redknee_tank")
 
 [node name="BrazilianBlackTank" type="Node3D" parent="."]
-position = Vector3(-1.65, 1, 0)
+position = Vector3(-1.64, 1, 0)
+script = ExtResource("60_show")
+species_id = "brazilian_black"
 
 [node name="TankModel" type="Node3D" parent="BrazilianBlackTank"]
+scale = Vector3(1.22, 1, 1.1)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/terrarium.glb"
 model_scale = 0.05
@@ -761,7 +772,7 @@ emit_energy_overrides = Dictionary[String, float]({
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.15, 0)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/brazilian_black.glb"
-model_scale = 0.04
+model_scale = 0.05
 
 [node name="Inspect" type="Area3D" parent="BrazilianBlackTank"]
 position = Vector3(0, 0.3, 0)
@@ -780,7 +791,7 @@ material = SubResource("MatBench")
 
 [node name="SentinelTank" type="Node3D" parent="." node_paths=PackedStringArray("status_led", "heat_lamp", "tarantula", "exuvia", "spool_pickup")]
 unique_name_in_owner = true
-position = Vector3(-4.05, 0.6, 2)
+position = Vector3(-3.98, 0.6, 2)
 script = ExtResource("2_terr")
 species_id = "cobalt_sentinel"
 status_led = NodePath("StatusLED")
@@ -791,6 +802,7 @@ spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="SentinelTank"]
 rotation = Vector3(0, 3.1415927, 0)
+scale = Vector3(1.45, 1.25, 1.25)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/sentinel_crib.glb"
 model_scale = 0.05
@@ -813,7 +825,7 @@ model_path = "res://assets/voxels/tarantula_exuvia.glb"
 model_scale = 0.05
 
 [node name="StatusLED" type="CSGSphere3D" parent="SentinelTank"]
-position = Vector3(0.3, 0.05, 0.28)
+position = Vector3(0.45, 0.05, 0.4)
 radius = 0.03
 
 [node name="HeatLamp" type="OmniLight3D" parent="SentinelTank"]
@@ -824,7 +836,7 @@ omni_range = 1.2
 
 [node name="SentinelClick" type="Area3D" parent="SentinelTank"]
 unique_name_in_owner = true
-position = Vector3(0, 0.3, 0)
+position = Vector3(0, 0.35, 0)
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("3_click")
@@ -835,7 +847,7 @@ shape = SubResource("SentinelShape")
 
 [node name="SpoolPickup" type="Area3D" parent="SentinelTank"]
 visible = false
-position = Vector3(0.65, 0.15, 0.1)
+position = Vector3(0.68, 0.15, 0.1)
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("3_click")
@@ -868,6 +880,7 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="SpinnerTank"]
+scale = Vector3(1.1, 1.75, 1.1)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/terrarium.glb"
 model_scale = 0.05
@@ -893,24 +906,24 @@ model_path = "res://assets/voxels/tarantula_exuvia.glb"
 model_scale = 0.045
 
 [node name="StatusLED" type="CSGSphere3D" parent="SpinnerTank"]
-position = Vector3(0.3, 0.05, 0.28)
+position = Vector3(0.33, 0.05, 0.31)
 radius = 0.03
 
 [node name="HeatLamp" type="OmniLight3D" parent="SpinnerTank"]
-position = Vector3(0, 0.5, 0)
+position = Vector3(0.1, 0.95, 0.3)
 light_color = Color(1, 0.72, 0.42, 1)
 light_energy = 0.3
 omni_range = 1.2
 
 [node name="Inspect" type="Area3D" parent="SpinnerTank"]
-position = Vector3(0, 0.3, 0)
+position = Vector3(0, 0.55, 0)
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("30_inspect")
 prop_id = "spinner_tank"
 
 [node name="Shape" type="CollisionShape3D" parent="SpinnerTank/Inspect"]
-shape = SubResource("Inspect_spinner_tank")
+shape = SubResource("TallTankShape")
 
 [node name="SpoolPickup" type="Area3D" parent="SpinnerTank"]
 visible = false
@@ -940,7 +953,7 @@ material = SubResource("MatBench")
 [node name="TerracottaTank" type="Node3D" parent="." node_paths=PackedStringArray("status_led", "heat_lamp", "tarantula", "exuvia", "spool_pickup")]
 unique_name_in_owner = true
 visible = false
-position = Vector3(1.75, 0.6, 2)
+position = Vector3(1.79, 0.6, 2)
 script = ExtResource("2_terr")
 species_id = "terracotta_knee"
 status_led = NodePath("StatusLED")
@@ -950,6 +963,7 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="TerracottaTank"]
+scale = Vector3(1.5, 1.1, 1.4)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/terrarium.glb"
 model_scale = 0.05
@@ -976,7 +990,7 @@ model_path = "res://assets/voxels/tarantula_exuvia.glb"
 model_scale = 0.045
 
 [node name="StatusLED" type="CSGSphere3D" parent="TerracottaTank"]
-position = Vector3(0.3, 0.05, 0.28)
+position = Vector3(0.47, 0.05, 0.38)
 radius = 0.03
 
 [node name="HeatLamp" type="OmniLight3D" parent="TerracottaTank"]
@@ -986,7 +1000,7 @@ light_energy = 0.3
 omni_range = 1.2
 
 [node name="Inspect" type="Area3D" parent="TerracottaTank"]
-position = Vector3(0, 0.3, 0)
+position = Vector3(0, 0.35, 0)
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("3_click")
@@ -998,7 +1012,7 @@ shape = SubResource("SentinelShape")
 
 [node name="SpoolPickup" type="Area3D" parent="TerracottaTank"]
 visible = false
-position = Vector3(0.65, 0.15, 0.1)
+position = Vector3(0.7, 0.15, 0.1)
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("3_click")
@@ -1034,6 +1048,7 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="SilkSpinnerTank"]
+scale = Vector3(1.1, 1.75, 1.1)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/terrarium.glb"
 model_scale = 0.05
@@ -1060,17 +1075,17 @@ model_path = "res://assets/voxels/tarantula_exuvia.glb"
 model_scale = 0.045
 
 [node name="StatusLED" type="CSGSphere3D" parent="SilkSpinnerTank"]
-position = Vector3(0.3, 0.05, 0.28)
+position = Vector3(0.33, 0.05, 0.31)
 radius = 0.03
 
 [node name="HeatLamp" type="OmniLight3D" parent="SilkSpinnerTank"]
-position = Vector3(0, 0.5, 0)
+position = Vector3(0.1, 0.95, 0.3)
 light_color = Color(1, 0.72, 0.42, 1)
 light_energy = 0.3
 omni_range = 1.2
 
 [node name="Inspect" type="Area3D" parent="SilkSpinnerTank"]
-position = Vector3(0, 0.3, 0)
+position = Vector3(0, 0.55, 0)
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("3_click")
@@ -1078,7 +1093,7 @@ hint = "Inspect the Orbital Silk-Spinner"
 enabled = false
 
 [node name="Shape" type="CollisionShape3D" parent="SilkSpinnerTank/Inspect"]
-shape = SubResource("SentinelShape")
+shape = SubResource("TallTankShape")
 
 [node name="SpoolPickup" type="Area3D" parent="SilkSpinnerTank"]
 visible = false
@@ -1118,6 +1133,7 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="CrystalWeaverTank"]
+scale = Vector3(1.1, 1.9, 1.1)
 script = ExtResource("5_slot")
 model_path = "res://assets/voxels/terrarium.glb"
 model_scale = 0.05
@@ -1144,17 +1160,17 @@ model_path = "res://assets/voxels/tarantula_exuvia.glb"
 model_scale = 0.045
 
 [node name="StatusLED" type="CSGSphere3D" parent="CrystalWeaverTank"]
-position = Vector3(0.3, 0.05, 0.28)
+position = Vector3(0.33, 0.05, 0.31)
 radius = 0.03
 
 [node name="HeatLamp" type="OmniLight3D" parent="CrystalWeaverTank"]
-position = Vector3(0, 0.5, 0)
+position = Vector3(0.1, 0.95, 0.3)
 light_color = Color(1, 0.72, 0.42, 1)
 light_energy = 0.3
 omni_range = 1.2
 
 [node name="Inspect" type="Area3D" parent="CrystalWeaverTank"]
-position = Vector3(0, 0.3, 0)
+position = Vector3(0, 0.55, 0)
 collision_layer = 8
 collision_mask = 0
 script = ExtResource("3_click")
@@ -1162,7 +1178,7 @@ hint = "Inspect the Crystal Weaver"
 enabled = false
 
 [node name="Shape" type="CollisionShape3D" parent="CrystalWeaverTank/Inspect"]
-shape = SubResource("SentinelShape")
+shape = SubResource("TallTankShape")
 
 [node name="SpoolPickup" type="Area3D" parent="CrystalWeaverTank"]
 visible = false

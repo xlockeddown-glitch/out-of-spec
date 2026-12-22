@@ -272,10 +272,13 @@ func _set_aside(path: String, moved: Array[PackedStringArray]) -> String:
 	return ""
 
 
-## Everything a save holds, as plain data.
+## Everything a save holds, as plain data. "haul_depth" is how far down a belt claim or an Outer Moons cave
+## the host is (0 elsewhere); a save without it opens at the hub.
 func snapshot() -> Dictionary:
 	saving.emit()
+	var hauled: bool = GameState.place_of(GameState.local_player_id) in [BeltDepth.ZONE, MoonDepth.ZONE]
 	return {
+		"haul_depth": GameState.depth_of(GameState.local_player_id) if hauled else 0,
 		"clock": { "elapsed_days": GameClock.elapsed_days },
 		"farm": GameState.farm_to_dict(),
 		"scene": get_tree().current_scene.scene_file_path if get_tree().current_scene != null else "",
@@ -298,6 +301,15 @@ func restore(data: Dictionary) -> String:
 	var on_a_moon: bool = GameState.shuttle_trips.has(GameState.local_player_id) 			and Shuttle.is_away_place(GameState.place_of(GameState.local_player_id))
 	var moon_scene: String = ZoneData.hub_scene(StringName(GameState.place_of(GameState.local_player_id))) if on_a_moon else ""
 	open_scene = moon_scene if moon_scene != "" else (SceneSwitcher.scene_for_zone(GameState.rover_zone) if in_tunnels else SceneSwitcher.FARM_SCENE)
+	# Saved down in a belt claim or an Outer Moons cave: back down there, where the cold and dose go on.
+	var down: Variant = data.get("haul_depth")
+	if on_a_moon and down is int and GameState.go_down_as_saved(down):
+		if GameState.place_of(GameState.local_player_id) == BeltDepth.ZONE:
+			BeltClaim.local_depth = down
+			open_scene = BeltClaim.SCENE_PATH
+		else:
+			MoonCave.local_depth = down
+			open_scene = MoonCave.SCENE_PATH
 	return problem
 
 

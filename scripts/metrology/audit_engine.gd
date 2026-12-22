@@ -7,7 +7,8 @@ extends RefCounted
 ##   - Each instrument is checked as found at audit time against its MPE.
 ##   - In band or guard band = pass (guard band gets an advisory, no fine).
 ##   - Overdue (audit day past the instrument's cal due day, including never
-##     calibrated) = overdue_credits, whatever the reading.
+##     calibrated, or a gauge past the metres on its sticker) = overdue_credits,
+##     whatever the reading.
 ##   - Out of tolerance = base_credits + credits_per_excess_ratio * (|error| / MPE - 1).
 ##   - Either one is a violation: add
 ##     min(repeat_surcharge_credits * prior_offences, max_repeat_surcharge_credits)

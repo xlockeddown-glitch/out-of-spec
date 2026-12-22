@@ -20,6 +20,7 @@ const CREW_SIZES := {
 	"pim": Vector3(0.7, 1.35, 0.7),
 	"ballast": Vector3(1.1, 1.2, 1.1),
 }
+const TAG_OVER_M: float = 0.35  ## Pim's and Ballast's names, over their heads. [PLACEHOLDER]
 const CREW_FILES := { "ondine": "quill_ondine", "pim": "quill_pim", "ballast": "quill_ballast" }
 const HULL := Color("#f1e3c4")
 const HULL_SHADE := Color("#cdb891")
@@ -95,8 +96,13 @@ static func build() -> QuillShip:
 			root._ondine_piece = figure
 			if model != null and root.ondine._body != null:
 				root.ondine._body.visible = false
-		elif model == null:
-			_plain_crew(figure, who)
+		else:
+			if model == null:
+				_plain_crew(figure, who)
+			var tag: NameTag = NameTag.make(who.capitalize())
+			tag.yields = true
+			tag.position.y = CREW_SIZES[who].y + TAG_OVER_M
+			figure.add_child(tag)
 		if CuteLook.enabled():
 			var size: Vector3 = CREW_SIZES[who]
 			CuteLook.add_blob_shadow(figure, Vector2(size.x, size.z) * 0.75)

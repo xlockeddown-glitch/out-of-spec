@@ -291,7 +291,7 @@ static func before_morning(farm: Node, robot_id: String) -> void:
 	var proposal: Dictionary = farm.robot_proposals.get(robot_id, {})
 	if proposal.has("look") and not _take_back(farm, robot_id, proposal):
 		var unit: DriftingSensor = farm.get_sensor(proposal["target"])
-		if mini(unit.cal_due_day, farm.get_sensor(unit.calibrated_by).cal_due_day) <= today:
+		if unit.runs_out_today(today) or farm.get_sensor(unit.calibrated_by).cal_due_day <= today:
 			_sign_unseen(farm, robot_id, proposal)
 	if _stopped_by(farm, robot_id) != "":
 		return
@@ -300,7 +300,7 @@ static func before_morning(farm: Node, robot_id: String) -> void:
 				or farm.robot_proposals.values().any(func(open: Dictionary) -> bool: return open["target"] == card["target"]):
 			continue
 		var unit: DriftingSensor = farm.get_sensor(card["target"])
-		if mini(unit.cal_due_day, farm.get_sensor(unit.calibrated_by).cal_due_day) <= today and farm._card_triggered(robot_id, card):
+		if (unit.runs_out_today(today) or farm.get_sensor(unit.calibrated_by).cal_due_day <= today) and farm._card_triggered(robot_id, card):
 			# As by day: a sponsored Sora-7 whose own instruments are overdue is suspended here, and
 			# this card then runs as any robot's on the review plan does.
 			FormC1.signs_own(farm, robot_id)
@@ -362,7 +362,7 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 	var sampled: bool = proposal.get("look", "") == ReviewPlan.LOOK_SAMPLE
 	var unit: DriftingSensor = farm.get_sensor(proposal["target"])
 	# As for a calibration: no XP before half the interval has run.
-	var half_run: bool = unit.last_cal_day < 0 or GameClock.get_day_index() - unit.last_cal_day >= ceili(unit.cal_interval_days / 2.0)
+	var half_run: bool = unit.last_cal_day < 0 or unit.has_run_half(GameClock.get_day_index() - unit.last_cal_day)
 	var since: int = unit.last_cal_day  # accepting moves it
 	var look_pays: bool = half_run and FormC1.look_unpaid(farm, unit)
 	if accept:

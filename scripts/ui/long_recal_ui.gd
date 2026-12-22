@@ -13,6 +13,8 @@ const DIM: Color = ScopeTheme.INK_MUTED
 const ON_CREAM: Color = ScopeTheme.CARD_INK_MUTED
 ## The scroll's height, as a share of the screen's [PLACEHOLDER].
 const SCROLL_SHARE: float = 0.48
+## What stands around the scroll at its tallest, px. A larger text size leaves less for the scroll.
+const AROUND_PX: float = 480.0
 
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
@@ -108,7 +110,8 @@ func open() -> void:
 	_busy = false
 	_note.text = ""
 	if is_inside_tree():
-		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
+		var tall: float = get_viewport_rect().size.y
+		_scroll.custom_minimum_size.y = roundf(minf(tall * SCROLL_SHARE, tall - AROUND_PX))
 	show()
 	_refresh()
 	_scroll.scroll_vertical = 0

@@ -13,27 +13,28 @@ const HOP_S: float = 0.5
 const HOP_M: float = 0.05
 
 ## Each species' sulk. All [PLACEHOLDER].
-##   at: where it goes from its usual spot, in metres (+x right, -z to the back wall)
+##   into: how much of the way from its usual spot to the back right corner it goes. (A tree spider
+##     always comes all the way down from her cork: one on the floor is telling you something.)
 ##   turn: degrees off facing the back wall (+ is to its left)
 ##   size: how small it makes itself
 ##   says: what a look at it says; no word of damp, dry, warm or cold
 const SULKS: Dictionary[String, Dictionary] = {
-	"curlyhair": { "at": Vector3(0.12, 0.0, -0.1), "turn": -25.0, "size": Vector3(0.75, 0.55, 0.75),
+	"curlyhair": { "into": 1.0, "turn": -25.0, "size": Vector3(0.75, 0.55, 0.75),
 		"says": "She's facing the wall." },
-	"cobalt_sentinel": { "at": Vector3(0.12, 0.0, -0.14), "turn": -40.0, "size": Vector3(0.85, 0.6, 0.85),
+	"cobalt_sentinel": { "into": 1.0, "turn": -40.0, "size": Vector3(0.85, 0.6, 0.85),
 		"says": "She's in the back corner and won't look round." },
-	"terracotta_knee": { "at": Vector3(0.05, 0.0, -0.06), "turn": -30.0, "size": Vector3(0.72, 0.55, 0.72),
+	"terracotta_knee": { "into": 1.0, "turn": -30.0, "size": Vector3(0.72, 0.55, 0.72),
 		"says": "She has turned her back and tucked in all eight knees." },
-	"rime_carapace_spinner": { "at": Vector3(0.05, 0.0, -0.05), "turn": -35.0, "size": Vector3(0.72, 0.6, 0.72),
+	"rime_carapace_spinner": { "into": 1.0, "turn": -35.0, "size": Vector3(0.72, 0.6, 0.72),
 		"says": "She's pressed into the corner, very still." },
-	"orbital_silk_spinner": { "at": Vector3(0.05, 0.0, -0.05), "turn": 0.0, "size": Vector3(0.7, 0.55, 0.7),
+	"orbital_silk_spinner": { "into": 1.0, "turn": 0.0, "size": Vector3(0.7, 0.55, 0.7),
 		"says": "She has put down her silk and is studying the back wall." },
-	"crystal_weaver": { "at": Vector3(0.05, 0.0, -0.06), "turn": -30.0, "size": Vector3(0.7, 0.5, 0.7),
+	"crystal_weaver": { "into": 1.0, "turn": -30.0, "size": Vector3(0.7, 0.5, 0.7),
 		"says": "She's folded up small with her back to you." },
-	"basalt_thermal_vent": { "at": Vector3(0.04, 0.0, -0.05), "turn": 25.0, "size": Vector3(0.72, 0.5, 0.72),
+	"basalt_thermal_vent": { "into": 0.8, "turn": 25.0, "size": Vector3(0.72, 0.5, 0.72),
 		"says": "She's flat on the slag with her back to you." },
 }
-const ANY_SULK: Dictionary = { "at": Vector3(0.05, 0.0, -0.05), "turn": 0.0, "size": Vector3(0.72, 0.6, 0.72),
+const ANY_SULK: Dictionary = { "into": 0.9, "turn": 0.0, "size": Vector3(0.72, 0.6, 0.72),
 	"says": "She's facing the wall." }
 ## What the display makes of it, after `says`. [PLACEHOLDER]
 const DISPLAY_FINE: String = "The display says she's fine."

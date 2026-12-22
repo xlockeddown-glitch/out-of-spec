@@ -201,6 +201,17 @@ Captain Quill's star scope and what the colony's datum gets at the end of Who Is
 | `star_scope.glb` | The brass and cream scope, with a level vial on its base | Unit 0.062 m. Its origin is under its base, so it sits on a stand's top. It moves to the stand the next sight is wanted at. |
 | `pim_sign.glb` | Pim's signpost: a small house, an arrow and Orin's hat hung on the post | Unit 0.07 m (`StarScope.SIGN_VOXEL_M`). Shown once the quest is done. The words are a label, not part of the mesh. |
 
+## The ping set and Nana Bea's pod (slice 455)
+
+What Three Rings puts on the ground, cute look only: the classic look and a missing file get the plain shapes built in `PingWorld`. All four are smooth meshes, not voxels, written straight to `assets/voxels_cute/` by `python tools/voxgen/cute455_three_rings.py`. Each origin is on the ground under the middle and each front faces −Z.
+
+| File | What | Notes |
+|---|---|---|
+| `ping_post.glb` | One post of the ping set: a small box with a dial, and a dish | Unit 0.075 m (`PingWorld.POST_VOXEL_M`). Up to four, where players put them, until the pod is found. The number is a label. |
+| `ping_case.glb` | The felt-lined case the four posts come in | Unit 0.062 m (`PingWorld.CASE_VOXEL_M`). Beside the Quills' ship from the offer on. |
+| `ping_flag.glb` | The flag on the spot marked on the ping set's map | Unit 0.085 m (`PingWorld.FLAG_VOXEL_M`). |
+| `supply_pod.glb` | The round, dented pod: door open with a note on it, and a teapot in a cosy tied on with aerial cable | Unit 0.088 m (`PingWorld.POD_VOXEL_M`). Placed only once it has been found, and it stays. |
+
 ## Environment props and season variants (slice 263)
 
 Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and built with `python tools/voxgen/build_new_sheets.py <name>[:<voxel_m>]` (0.1 m voxels unless noted; origin at ground level, front facing −Z). No grid needed fixes: every one has even rows and a single connected body. Slice 264 places them.

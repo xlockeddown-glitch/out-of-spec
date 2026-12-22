@@ -33,7 +33,7 @@
   "pick_west": "West stars only: they are the steadier pair.",
   "pick_split": "Split the difference: each map gives %s m.",
   "pick_pairs": "East and west averaged, at each stand.",
-  "verdict_none": "The scope is yours for the night. Sight from both stands: the one by the ship and the one on the colony's datum. Stars only show after dark.",
+  "verdict_none": "The scope is yours until Captain Quill hears what the sky says, however many nights that takes. Sight from both stands: the one by the ship and the one on the colony's datum. Stars only show after dark.",
   "verdict_some": "Sights so far: %s of %s. One sight scatters by ± %s m, so take %s each way at each stand.",
   "verdict_all": "All %s sights are in. At both stands the east stars and the west stars disagree with each other, by about %s m. What would do that twice, the same way?",
   "miss_east": "Not yet. East stars alone put the ship (%s ± %s) m %s of where its clock put it, and you checked that clock to %s m. Something pushes every east sight the same way. Ask what it does to a west one.",

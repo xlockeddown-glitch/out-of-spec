@@ -106,7 +106,7 @@ const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", 
 ## What `flag` may read; `oirm_account` is has_oirm_account().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
-const STATES: Array[String] = ["contract_state", "survey_stage", "second_stage", "star_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "credential_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice", "certainty_stage", "quiet_stage", "recal_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan", "hut_stage"]
+const STATES: Array[String] = ["contract_state", "survey_stage", "second_stage", "star_stage", "ping_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "credential_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice", "certainty_stage", "quiet_stage", "recal_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan", "hut_stage"]
 ## The logs `count` may read, by the design's names.
 const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips", "certainty_log": "certainty_log" }
 ## Checks that count from the day the quest was accepted, unless `ever`.
@@ -1035,7 +1035,7 @@ static func giver_name(quest: Dictionary) -> String:
 
 
 ## Givers whose phone name is not their id in capitals.
-const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK",
+const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK", "ondine": "ONDINE QUILL",
 	# The people where the shuttle lands [PLACEHOLDER].
 	"phobos_desk": "PHOBOS DESK", "phobos_stores": "PHOBOS STORES", "deimos_stores": "DEIMOS STORES",
 	"deimos_watch": "DEIMOS WATCH", "belt_kitchen": "BELT KITCHEN", "belt_dock": "BELT DOCK" }
@@ -1826,7 +1826,7 @@ static func progress_text(farm: Node, step: Dictionary, owner: String = "") -> S
 			var where_made: String = "out in a zone" if zone == "" else "in %s" % zone_label
 			if check_value(farm, step, [], owner) >= 1:
 				return "Field calibration made %s before the next %s window" % [where_made.trim_prefix("out "), moon_name]
-			return "Calibrate a gauge %s before the next %s window. %s" % [where_made, moon_name, Shuttle.window_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
+			return "Calibrate a gauge %s before the next %s window. %s" % [where_made, moon_name, Shuttle.timetable_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
 		"probe_read":
 			var read: bool = check_value(farm, step, [], owner) >= 1
 			var spot: String = "depth %s of %s" % [SP811.integer(int(step.get("depth", 0))), zone_label]

@@ -24,6 +24,8 @@ const BIG_VALUE_SIZE: int = 52
 ## [PLACEHOLDER] over 14 characters the number drops to 38.
 const LONG_VALUE_CHARS: int = 14
 const LONG_VALUE_SIZE: int = 38
+## A screen lower than this has a larger text size (GameSettings.TEXT_SIZES), and the panel closes up.
+const ROOMY_PX: float = 1000.0
 
 var _ids: Array[String] = []
 ## Set by the Loom for the visit it starts: the instruments only, no accepted-job rows
@@ -108,6 +110,7 @@ func _ready() -> void:
 	($Panel as Control).theme = ScopeTheme.theme()
 	($Panel/Content as Control).theme = ScopeTheme.calibration_fonts()
 	_dress()
+	get_viewport().size_changed.connect(_fit_room)
 	hide()
 	_rebuild_list()
 	_instrument_option.item_selected.connect(_on_row_picked)
@@ -171,6 +174,22 @@ func _ready() -> void:
 	GameClock.guest_time_shown.connect(_on_time_advanced)
 	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game])
 	_glitch_layer.web_gone.connect(_web_went)
+	_fit_room()  # Again: the other keys have taken the first one's size by now.
+
+
+## With a larger text size the screen has less room than the panel was drawn for. It takes
+## the whole width, and its gaps, the two meters and the big keys give way; its texts keep their size. Decided by the room alone,
+## not by the panel's own height, so it can't go back and forth.
+func _fit_room() -> void:
+	var tight: bool = get_viewport_rect().size.y < ROOMY_PX
+	# Wider, so that its long lines wrap less.
+	($Panel as Control).custom_minimum_size.x = get_viewport_rect().size.x - 40.0 if tight else 0.0
+	($Panel/Content as Control).add_theme_constant_override(&"separation", 6 if tight else 14)
+	(%ResultPlate.get_parent() as Control).add_theme_constant_override(&"separation", 6 if tight else 12)
+	for meter: Control in [%FoundMeter, %LeftMeter]:
+		meter.custom_minimum_size.y = 40.0 if tight else 52.0
+	for key: Button in [_calibrate_button, _close_button, _send_button, _send_core_button, _chet_button, _master_audit_button, _larder_crate_button, _recal_button]:
+		key.custom_minimum_size.y = 48.0 if tight else 64.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -777,8 +796,7 @@ func _show_job(job: Dictionary) -> void:
 func _due_text(sensor: DriftingSensor, today: int) -> String:
 	if sensor.role == "standard" and not GameState.certificates.has(_current_id):
 		return "Work done with it is not traceable until OIRM has certified it."
-	return (DriftingSensor.overdue_text(sensor.cal_due_day) + "." if sensor.is_overdue(today)
-		else "Due day %d." % sensor.cal_due_day)
+	return (sensor.overdue_words(today) if sensor.is_overdue(today) else "Due " + sensor.due_words()) + "."
 
 
 ## "Certificate OIRM-0003, day 10: as-found +0.012° (in tolerance), U ±0.020° (k = 2)"
@@ -816,10 +834,10 @@ static func interval_verdict(record: Dictionary) -> String:
 	if change > 0:
 		return "Interval lengthened."
 	if change < 0:
-		return "Interval cut to the longest its drift allows."
+		return "Interval cut to the longest its drift and your driving allow." if record.has("due_distance_m") else "Interval cut to the longest its drift allows."
 	if not record["on_time"] or record["result"] != CalUncertainty.PASS:
 		return "Interval unchanged."
-	return "Interval already at its longest." if record["interval_evidence"] else "Too soon after the last calibration to change the interval."
+	return ("Interval already at its longest for how far you drive." if record.has("due_distance_m") else "Interval already at its longest.") if record["interval_evidence"] else "Too soon after the last calibration to change the interval."
 
 
 func _on_calibrate_pressed() -> void:
@@ -910,17 +928,17 @@ func _on_calibrate_pressed() -> void:
 	_left_meter.value = as_left
 	_left_meter.show_needle = true
 	var result: String = record["result"]
-	var interval_note: String = "Interval %d d -> %d d, due day %d. Bench time %d min." % [
-		record["previous_interval_days"], record["interval_days"], record["due_day"],
+	var interval_note: String = "Interval %d d -> %d d, due %s. Bench time %d min." % [
+		record["previous_interval_days"], record["interval_days"], DriftingSensor.record_due_words(record),
 		roundi(record.get("bench_minutes", 0.0))]
 	var band: int = DriftingSensor.Band.IN_BAND
 	if record.get("standard_overdue", false):
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "STANDARD OVERDUE: unit adjusted, NOT TRACEABLE. Not a calibration; still due day %d. Send the standard to OIRM." % record["due_day"]
+		_result_label.text = "STANDARD OVERDUE: unit adjusted, NOT TRACEABLE. Not a calibration; still due %s. Send the standard to OIRM." % DriftingSensor.record_due_words(record)
 	elif record.get("standard_problem", "") != "":
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "STANDARD %s: unit adjusted, NOT TRACEABLE. Not a calibration; still due day %d." % [
-			str(record["standard_problem"]).to_upper(), record["due_day"]]
+		_result_label.text = "STANDARD %s: unit adjusted, NOT TRACEABLE. Not a calibration; still due %s." % [
+			str(record["standard_problem"]).to_upper(), DriftingSensor.record_due_words(record)]
 	elif sensor.role == "standard":
 		band = (DriftingSensor.Band.OUT_OF_TOLERANCE if result == CalUncertainty.FAIL
 			else DriftingSensor.Band.GUARDBAND if result == CalUncertainty.INDETERMINATE else DriftingSensor.Band.IN_BAND)
@@ -1155,8 +1173,9 @@ func _last_record_text(instrument_id: String) -> String:
 	_paint_result(ScopeTheme.INK)
 	var sensor: DriftingSensor = GameState.get_sensor(instrument_id)
 	var today: int = GameClock.get_day_index()
-	var due: String = (DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today)
-		else "Due day %d (interval %d d)" % [sensor.cal_due_day, sensor.cal_interval_days])
+	var due: String = (sensor.overdue_words(today) if sensor.is_overdue(today)
+		else "Due %s (interval %d d%s)" % [sensor.due_words(), sensor.cal_interval_days,
+			"" if sensor.driven_words() == "" else ", " + sensor.driven_words()])
 	if GameState.is_tagged(instrument_id):
 		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG
 	var record: Dictionary = GameState.last_cal_records.get(instrument_id, {})

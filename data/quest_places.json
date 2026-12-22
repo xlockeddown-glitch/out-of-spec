@@ -1,5 +1,6 @@
 {
-  "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a StationLayout.site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. Every name and distance is [PLACEHOLDER].",
+  "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a StationLayout.site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. opening: the first days' quests in order; with nothing pinned, the first of them that is open is guided as if it were pinned. Every name and distance is [PLACEHOLDER].",
+  "opening": ["first_water", "read_the_probe", "first_calibration", "warmly_dispatch"],
   "places": {
     "farm": { "name": "The plot", "within_m": 12.0 },
     "soil_probe": { "name": "Soil probe" },
@@ -33,6 +34,7 @@
     "quill_ship": { "name": "The Quills' ship" },
     "star_stand": { "name": "The scope's stand by the ship" },
     "colony_datum": { "name": "The colony's datum" },
+    "ping_case": { "name": "The ping set's case, by the ship" },
     "roz": { "name": "Roz", "person": "roz" },
     "rick": { "name": "Rick", "person": "rill" },
     "kestrel": { "name": "Kestrel", "person": "kestrel" }
@@ -92,6 +94,7 @@
     "everybodys_map_is_wrong": { "tell": "tunnel_pad" },
     "wrong_address": { "meet": "quill_ship", "ticks": "quill_ship", "ping": "quill_ship", "answer": "quill_ship" },
     "who_is_lost": { "borrow": "star_stand", "ship": "star_stand", "datum": "colony_datum", "answer": "star_stand" },
+    "three_rings": { "borrow": "ping_case" },
     "short_measure": { "ask": "buying_meter", "check": "buying_meter", "weigh": "buying_meter", "name": "buying_meter", "settle": "buying_meter" },
     "old_props": { "shore": "mine_pad", "lift": "mine_pad" },
     "colonists_set": { "cases": "mine_pad" },

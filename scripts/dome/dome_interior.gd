@@ -121,7 +121,19 @@ func _on_npc_talk(npc_id: String) -> void:
 		NpcTalk.talk(self, npc_id)
 
 
+## A larger text size (GameSettings) grows the card with its words, over the signs of the
+## calibration station. So its spare room goes: it covers what it always did, or its words.
+const CARD_PX := Vector2(560.0, 306.0)
+
+
+func _fit_card() -> void:
+	var card: Control = $UI/StatusPanel
+	card.size = CARD_PX / get_window().content_scale_factor
+
+
 func _ready() -> void:
+	_fit_card()
+	get_viewport().size_changed.connect(_fit_card)
 	get_viewport().physics_object_picking = true
 	# Others at the bench show their game over it.
 	var watch_board := WatchBoard.new()
@@ -560,7 +572,9 @@ func _refresh_status() -> void:
 			"TEMPERATURE", _temp_label, _temp_band_label)
 
 	_molt_bar.value = GameState.molt_progress
-	_molt_label.text = GameState.molt_text() + GameState.substrate_line("main")
+	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
+	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "MOLTED: spool ready, silk shelf full, click the tank"
+	_molt_label.text = molt + GameState.substrate_line("main")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	if GameState.relay_silk_word() != "":
 		relay_text += ", " + GameState.relay_silk_word().to_upper()
