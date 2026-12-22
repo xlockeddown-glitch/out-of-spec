@@ -165,13 +165,20 @@ static func soup_total(state: Dictionary) -> float:
 	return snappedf(sum, 0.01)
 
 
-## { kg, kg_u, days, days_u }, or empty before the sum is done.
+## { kg, kg_u, days, days_u }, or empty before the sum is done. The give or take is the worst case:
+## SCALE_U for each time a reading counts. The total counts once and the empty tin six times. A scale
+## that wasn't zeroed adds its own reading: off the total once and off the tin six times is
+## total − 6 × tin + 5 × zero, so five times more.
 static func soup(state: Dictionary) -> Dictionary:
 	if not state.soup:
 		return {}
 	var kg: float = snappedf(soup_total(state) - SOUP_TINS * float(state.tin), 0.01)
-	var kg_u: float = num("SCALE_U") * (1 + SOUP_TINS)
+	var kg_u: float = _soup_u(state.zeroed)
 	return { "kg": kg, "kg_u": kg_u, "days": kg / num("SOUP_PER_DAY"), "days_u": kg_u / num("SOUP_PER_DAY") }
+
+
+static func _soup_u(zeroed: bool) -> float:
+	return num("SCALE_U") * (1 + SOUP_TINS + (0 if zeroed else SOUP_TINS - 1))
 
 
 ## Chet eats only on a shift: a day's soup for each one finished after the soup was weighed.
@@ -179,21 +186,35 @@ static func soup_left(state: Dictionary) -> float:
 	return float(soup(state).days) - int(state.air) - int(state.locked)
 
 
-## The flow from one of TIMES: { flow, u, low, high }, or empty if it wasn't timed.
+## The flow from one of TIMES: { flow, u, low, high }, or empty if it wasn't timed. The give or take
+## is the larger side: a time read THUMB_S too long hides more air than one too short adds.
 static func flow(state: Dictionary, key: String) -> Dictionary:
 	if not state.times.has(key):
 		return {}
 	var seconds: float = state.times[key]
 	var liters: float = num("BAG_L") * (1.0 if key.begins_with("one") else num("BAGS"))
 	var thumb: float = num("THUMB_S")
-	return { "flow": liters / seconds, "u": liters / seconds * thumb / seconds, "low": liters / (seconds + thumb),
-		"high": liters / (seconds - thumb) if seconds > thumb else INF }
+	var high: float = liters / (seconds - thumb) if seconds > thumb else INF
+	return { "flow": liters / seconds, "u": high - liters / seconds, "low": liters / (seconds + thumb), "high": high }
 
 
-## A number and its give or take, to the same place: [value, give or take].
+## A number and its give or take, to the same place: [value, give or take]. The give or take keeps
+## two figures and is rounded up, so rounding never makes it a promise too small.
 static func pair(value: float, u: float) -> Array:
-	var places: int = 0 if u >= 0.95 else 1
-	return [SP811.number(value, places), SP811.number(u, places)]
+	var places: int = 1 if u > 0.99 else 2
+	var step: float = pow(10.0, -places)
+	return [SP811.number(value, places), SP811.number(ceilf(u / step - 0.0001) * step, places)]
+
+
+## The same for a flow, with what rounding the flow itself moves it by.
+static func flow_pair(found: Dictionary) -> Array:
+	var step: float = 0.1 if found.u > 0.99 else 0.01
+	return pair(found.flow, found.u + absf(found.flow - snappedf(found.flow, step)))
+
+
+## The middle of the two marks and its give or take. Halves happen, so both have one decimal.
+static func dish_pair(state: Dictionary) -> Array:
+	return [SP811.number(middle(state), 1), SP811.number(num("DISH_U"), 1)]
 
 
 static func middle(state: Dictionary) -> float:
@@ -208,25 +229,21 @@ static func soup_work(state: Dictionary) -> Array[String]:
 		first = line("ui_soup_work") % ([reads(state, soup_total(state)), reads(state, state.tin)] + tail)
 	else:
 		var zero: String = SP811.number(state.scale, 2)
-		first = line("ui_soup_work_scale") % ([reads(state, soup_total(state)), zero, reads(state, state.tin), zero] + tail)
+		first = line("ui_soup_work_scale") % ([reads(state, soup_total(state)), zero, reads(state, state.tin), zero] + tail + [SP811.number(_soup_u(true), 2)])
 	return [first, line("ui_soup_days") % ([SP811.number(num("SOUP_PER_DAY"), 2)] + pair(found.days, found.days_u))]
 
 
 static func air_work(state: Dictionary) -> String:
 	var key: String = "five_clear" if state.duct else "five"
 	var found: Dictionary = flow(state, key)
-	var said: Array = pair(found.flow, found.u)
+	var said: Array = flow_pair(found)
 	return line("ui_air_work") % [SP811.integer(int(num("BAGS"))), SP811.integer(int(num("BAG_L"))), SP811.number(state.times[key], 1),
-		said[0], SP811.number(num("THUMB_S") / float(state.times[key]) * 100.0, 0), said[1]]
+		said[0], SP811.number(num("THUMB_S"), 1), said[1]]
 
 
 static func dish_work(state: Dictionary) -> String:
-	var at: String = _angle(middle(state))
-	return line("ui_dish_work") % [_angle(state.marks[0][0]), _angle(state.marks[1][0]), at, at, _angle(num("DISH_U"))]
-
-
-static func _angle(value: float) -> String:
-	return SP811.number(value, 0 if is_equal_approx(value, roundf(value)) else 1)
+	var said: Array = dish_pair(state)
+	return line("ui_dish_work") % [SP811.integer(state.marks[0][0]), SP811.integer(state.marks[1][0]), said[0], said[0], said[1]]
 
 
 ## Every line has a guess. The measured ones have a number, a unit and a give or take as well.
@@ -235,13 +252,13 @@ static func notebook(state: Dictionary) -> Array[String]:
 	out.append(line("book_soup") % pair(soup(state).days, soup(state).days_u) if state.soup else line("book_soup_guess"))
 	var blocked: Dictionary = flow(state, "five")
 	if not blocked.is_empty():
-		out.append(line("book_air_blocked") % pair(blocked.flow, blocked.u))
+		out.append(line("book_air_blocked") % flow_pair(blocked))
 	elif not state.air:
 		out.append(line("book_air_guess"))
 	if state.air:
 		var clear: Dictionary = flow(state, "five_clear")
-		out.append(line("book_air") % pair(clear.flow, clear.u))
-	out.append(line("book_dish") % [_angle(middle(state)), _angle(num("DISH_U"))] if state.locked else line("book_dish_guess"))
+		out.append(line("book_air") % flow_pair(clear))
+	out.append(line("book_dish") % dish_pair(state) if state.locked else line("book_dish_guess"))
 	if state.soup:
 		out.append(line("book_soup_left") % pair(soup_left(state), soup(state).days_u))
 	return out
@@ -443,7 +460,7 @@ static func bag(farm: Node, who: String, count: int) -> Dictionary:
 		"five":
 			return _done(farm, line("bag_five") % seconds)
 	state.air = true
-	return _done(farm, line("air_done") % pair(found.flow, found.u))
+	return _done(farm, line("air_done") % flow_pair(found))
 
 
 ## The seconds Chet reads, to 0.1 s.

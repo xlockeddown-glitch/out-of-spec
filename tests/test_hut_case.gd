@@ -106,8 +106,23 @@ func test_the_soup_for_every_draw() -> String:
 		for j: int in HutCase.TINS:
 			if j not in state.odd:
 				net += hidden.tins[j] - hidden.tin
-		if absf(net - found.kg) > 0.005 or absf(found.kg_u - 0.07) > TINY or absf(found.days_u - 0.175) > TINY or found.days < 5.6 or found.days > 6.4:
+		if absf(net - found.kg) > 0.005 or found.days < 5.6 or found.days > 6.4:
 			return "Draw %d: %s kg should be %s, %s" % [i, found.kg, net, found]
+		# The worst case, from what is on the scale: every reading off by its 0.01 kg, the way that adds up.
+		for zeroed: bool in [true, false]:
+			state.zeroed = zeroed
+			var u: float = HutCase.num("SCALE_U")
+			var total: float = HutCase.soup_total(state)
+			var worst: float = 0.0
+			for signs: Array in [[1, 1, 1], [1, -1, 1], [1, -1, -1], [1, 1, -1]]:
+				# The zero is one reading, and it comes off the total and off the tin.
+				var zero: float = 0.0 if zeroed else signs[2] * u
+				worst = maxf(worst, absf((total + signs[0] * u - zero) - 6.0 * (hidden.tin + signs[1] * u - zero) - HutCase.soup(state).kg))
+			var said: Dictionary = HutCase.soup(state)
+			if absf(worst - said.kg_u) > TINY or absf(said.kg_u - (0.07 if zeroed else 0.12)) > TINY or absf(said.days_u - said.kg_u / 0.4) > TINY:
+				return "Draw %d, zeroed %s: the worst case is %s kg off, not %s." % [i, zeroed, worst, said.kg_u]
+		if HutCase.pair(found.days, found.days_u)[1] != "0.30" or HutCase.pair(6.0, 0.175)[1] != "0.18":
+			return "The days should say ± 0.30 with the reading taken off, and ± 0.18 zeroed."
 		# The scale's own reading, forgotten, is worth more than the give or take: the sum can't be left as it is.
 		if hidden.scale * 5.0 < found.kg_u * 2.0:
 			return "Draw %d: the zero is too small to matter." % i
@@ -134,12 +149,12 @@ func test_the_air_for_every_draw() -> String:
 		if clear.low <= need or clear.flow - clear.u <= need:
 			return "Draw %d: the clear duct should be plenty: %s" % [i, clear]
 		for check: Array in [[one, hidden.blocked], [five, hidden.blocked], [clear, hidden.clear]]:
-			if check[0].low > check[1] or check[0].high < check[1]:
+			if check[0].low > check[1] or check[0].high < check[1] or absf(check[0].flow - check[1]) > check[0].u:
 				return "Draw %d: %s should hold %s." % [i, check[0], check[1]]
-		# What the notebook says, rounded, still holds the truth.
+		# What the notebook says, rounded, still holds the truth, with nothing to spare it.
 		for check: Array in [[five, hidden.blocked], [clear, hidden.clear]]:
-			var said: Array = HutCase.pair(check[0].flow, check[0].u)
-			if absf(float(said[0]) - check[1]) > float(said[1]) + 0.05 * float(said[0]):
+			var said: Array = HutCase.flow_pair(check[0])
+			if absf(float(said[0]) - check[1]) > float(said[1]) + TINY:
 				return "Draw %d: (%s ± %s) should hold %s." % [i, said[0], said[1], check[1]]
 	return ""
 
@@ -167,6 +182,32 @@ func test_the_dish_for_every_peak() -> String:
 	return ""
 
 
+## The worst thumb there can be, either way, still lands inside what is written down. And a value and
+## its give or take always have the same decimals.
+func test_what_is_written_down_holds_the_worst_case() -> String:
+	var thumb: float = HutCase.num("THUMB_FIVE")
+	for key: String in ["five", "five_clear"]:
+		var rates: Array = ["CLEAR_MIN", "CLEAR_MAX"] if key == "five_clear" else ["BLOCKED_MIN", "BLOCKED_MAX"]
+		for i: int in 201:
+			var rate: float = lerpf(HutCase.num(rates[0]), HutCase.num(rates[1]), i / 200.0)
+			for off: float in [-thumb, thumb]:
+				var state: Dictionary = HutCase.clean()
+				state.times[key] = HutCase.timed({ "blocked": rate, "clear": rate, "thumb": { key: off } }, key)
+				var said: Array = HutCase.flow_pair(HutCase.flow(state, key))
+				if absf(float(said[0]) - rate) > float(said[1]) + TINY or _decimals(said[0]) != _decimals(said[1]):
+					return "(%s ± %s) L/s should hold %s." % [said[0], said[1], rate]
+	for marks: Array in [[[32, 60], [57, 60]], [[33, 60], [57, 60]]]:
+		var state: Dictionary = HutCase.clean().merged({ "marks": marks }, true)
+		var said: Array = HutCase.dish_pair(state)
+		if _decimals(said[0]) != _decimals(said[1]) or not HutCase.dish_work(state).contains("(%s ± %s)°" % said):
+			return "The dish says %s: %s" % [said, HutCase.dish_work(state)]
+	return ""
+
+
+static func _decimals(text: String) -> int:
+	return text.get_slice(".", 1).length() if text.contains(".") else 0
+
+
 func test_the_numbers_hold_together() -> String:
 	if HutCase.hours_for("job") <= 0.0 or HutCase.hours_for("wrong") <= HutCase.hours_for("job"):
 		return "A wrong answer should cost more than a reading."
@@ -189,7 +230,7 @@ func test_the_whole_quest_for_many_farms() -> String:
 			if said != "" or entry.done < 0 or entry.steps_done.size() != 5 or farm.hut_holder != "":
 				return "Farm %d should finish: %s %s" % [i, said, entry]
 			var book: String = "\n".join(HutCase.notebook(farm.hut_state))
-			if book.count("Guess: ") != 4 or book.count("Real: (") != 4 or not book.contains(") days") or not book.contains(") L/s") or not book.contains(" ± 1)°"):
+			if book.count("Guess: ") != 4 or book.count("Real: (") != 4 or not book.contains(") days") or not book.contains(") L/s") or not book.contains(" ± 1.0)°"):
 				return "Every line needs a guess, a number, a unit and a give or take: " + book
 			if HutCase.KEEPSAKE not in QuestEngine.keepsakes_of(farm, farm.local_player_id):
 				return "The notebook page is a keepsake."

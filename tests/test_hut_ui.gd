@@ -245,3 +245,76 @@ func test_the_radio_leads_to_the_hut() -> String:
 			elif _screen != null:
 				_check_focus("the radio's button")
 		GameState.chet_state = chet)
+
+
+## _run() at 1280 by 720.
+func _run_small(body: Callable) -> String:
+	return await _run(func() -> void:
+		var old_size: Vector2i = _tree.root.content_scale_size
+		var old_window: Vector2i = _tree.root.size
+		_tree.root.content_scale_size = Vector2i(1280, 720)
+		_tree.root.size = Vector2i(1280, 720)
+		_screen._fit()
+		await body.call()
+		_tree.root.size = old_window
+		_tree.root.content_scale_size = old_size)
+
+
+## The older farm: once he has told them about the new job, he owns up to it. Not before.
+func test_the_opening_when_he_has_the_new_job() -> String:
+	return await _run_small(func() -> void:
+		var held: Dictionary = GameState.certainty_state
+		for stage: String in ["", "called", "heard"]:
+			var bought: bool = stage == "heard"
+			GameState.certainty_state = {} if stage == "" else CertaintyCase.begin(3).merged({ "heard": bought }, true)
+			_screen._refresh()
+			await _check_fit("the offer, stage '%s'" % stage)
+			if _shows(HutUI.line("ui_offer_bought")) != bought or _shows(HutUI.line("ui_offer")) == bought:
+				_problems.append("The wrong opening at stage '%s'." % stage)
+		GameState.certainty_state = held)
+
+
+## The other right sum, with the scale's own reading taken off, fits and says why it is less sure.
+func test_the_sum_without_zeroing() -> String:
+	return await _run_small(func() -> void:
+		await _press("start")
+		for key: String in ["scale:look", "scale:tin", "scale:all"]:
+			await _press(key)
+		for i: int in Rules.odd_tins(GameState.hut_secret):
+			await _press("odd:%d" % i)
+		await _press("sum:scale")
+		await _press("at:soup", false)
+		await _check_fit("the sum without zeroing")
+		if not _shows(HutCase.soup_work(GameState.hut_state)[0]) or not HutCase.soup_work(GameState.hut_state)[0].contains("0.12"):
+			_problems.append("It should show the sum, good to 0.12 kg: %s" % [HutCase.soup_work(GameState.hut_state)]))
+
+
+## A guest closes while the host is still answering, the take or a job: the leave goes out, last.
+func test_a_guest_closing_mid_command_still_leaves() -> String:
+	var held: Array = [FarmCommands.guest, FarmCommands.remote, FarmCommands._waiting, FarmCommands._waiting_side]
+	var out: Array[String] = []
+	for key: String in ["start", "scale:look"]:
+		var why: String = await _run(func() -> void:
+			if key != "start":
+				GameState.hut_start()
+			var sent: Array[StringName] = []
+			FarmCommands._waiting = false
+			FarmCommands._waiting_side = {}
+			FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+				sent.append(action)
+				await _tree.create_timer(0.1).timeout
+				return { "ok": true, "line": "" }
+			FarmCommands.guest = true
+			_screen.button_for(key).pressed.emit()
+			_screen.free()
+			await _tree.create_timer(0.2).timeout
+			FarmCommands.guest = held[0]
+			if sent != [StringName("hut_" + key.get_slice(":", 0)), &"hut_leave"]:
+				_problems.append("Closing during %s sent %s." % [key, sent]))
+		if why != "":
+			out.append(why)
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	FarmCommands._waiting = held[2]
+	FarmCommands._waiting_side = held[3]
+	return "\n".join(out)

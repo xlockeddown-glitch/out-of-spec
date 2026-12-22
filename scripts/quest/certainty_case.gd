@@ -24,7 +24,7 @@ const JOBS: Array[String] = ["hear", "subscribe", "cancel"]
 const KEYS: Array[String] = ["called", "heard", "subscribed", "warned", "stickers", "ever"]
 ## Not there until they mean something (CollapseCase).
 const LATER_KEYS: Array[String] = [CollapseCase.HEARD_KEY, CollapseCase.KEY]
-const DEFAULTS: Dictionary = { "PRICE": 40.0, "DAYS_AFTER": 12.0, "WARN_TIER": 2.0, "SPREAD": 0.9 }
+const DEFAULTS: Dictionary = { "PRICE": 40.0, "DAYS_AFTER": 12.0, "HUT_WAIT": 10.0, "WARN_TIER": 2.0, "SPREAD": 0.9 }
 const DAY_MAX: int = 1000000000
 
 
@@ -87,9 +87,12 @@ static func counted(key: String, count: int) -> String:
 
 # --- Mornings (host) ----------------------------------------------------------------
 
+## Chet's three shifts (HutCase) come first in the story: while they are offered or under way the
+## call waits, for HUT_WAIT more mornings at most.
 static func is_due(farm: Node, day: int) -> bool:
 	var done: int = int((farm.quest_state.get(AFTER, {}) as Dictionary).get("done", -1))
-	return done >= 0 and day >= done + int(num("DAYS_AFTER")) \
+	var wait: int = int(num("DAYS_AFTER")) + (0 if HutCase.stage_of(farm) in ["", "done"] else int(num("HUT_WAIT")))
+	return done >= 0 and day >= done + wait \
 			and farm.credibility_band_index() >= farm._band_index_named(line("band"))
 
 

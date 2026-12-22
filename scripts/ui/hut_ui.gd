@@ -265,7 +265,8 @@ func _build_off_shift(stage: String) -> void:
 	var on_shift_now: String = HutCase.holder(GameState)
 	var card: VBoxContainer = _card(line("ui_book"))
 	if stage == "ready":
-		_text(card, line("ui_offer"))
+		# An older farm can start this after he told them about the new job.
+		_text(card, line("ui_offer" if GameState.certainty_stage in ["", "called"] else "ui_offer_bought"))
 		_text(card, line("ui_offer_ask"))
 	else:
 		_build_book(card)
@@ -452,10 +453,11 @@ func _changed() -> void:
 		_refresh()
 
 
-## Closing the screen gives the boots back, however it closes.
+## Closing the screen gives the boots back, however it closes. While a job is still being answered
+## this screen can't know yet who has them (it may be the take itself), so it says so then too.
 func _exit_tree() -> void:
 	_closing = true
-	if on_shift():
+	if _busy or on_shift():
 		FarmCommands.request(&"hut_leave", [])
 	RoverController.input_blocked = _blocked_before
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():

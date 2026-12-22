@@ -87,6 +87,34 @@ func test_one_pair_of_boots() -> String:
 		return "")
 
 
+## A guest closes the screen before the host has answered: the leave goes out all the same, and after
+## the command it follows, so nobody is left on shift.
+func test_a_guest_who_closes_mid_command_leaves_no_seat_held() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		_ready_hut(farm)
+		var rounds: Array = [[&"hut_start", []], [&"hut_scale", ["look"]]]
+		for i: int in rounds.size():
+			if i == 1 and not (_ask(guest, &"hut_start") as Dictionary).ok:
+				return "The guest should get the seat again."
+			var asked: Array = _request(guest, rounds[i][0], rounds[i][1])
+			var left: Array = _request(guest, &"hut_leave")
+			if not asked.is_empty() or not left.is_empty():
+				return "Both should be on their way: %s %s" % [asked, left]
+			if not _both(func() -> bool: return not asked.is_empty() and not left.is_empty()):
+				return "No answer."
+			if not asked[0].ok or not left[0].ok or farm.hut_holder != "":
+				return "%s, then leaving: %s %s, and %s is on shift." % [rounds[i][0], asked[0], left[0], farm.hut_holder]
+		if not farm.hut_state.looked:
+			return "What was asked for before leaving still counts."
+		# Leaving without a seat, twice at once, does nothing to whoever has it.
+		farm.hut_start(farm.local_player_id)
+		var before: Dictionary = farm.hut_state.duplicate(true)
+		var answers: Array = [_request(guest, &"hut_leave"), _request(guest, &"hut_leave")]
+		if not _both(func() -> bool: return not answers[0].is_empty() and not answers[1].is_empty()):
+			return "No answer to the second leave."
+		return "" if farm.hut_holder == farm.local_player_id and farm.hut_state == before else "A leave without a seat should do nothing.")
+
+
 ## The guest drops in the middle of the first shift: the seat is free, what was done stays, and a
 ## late guest sees it all but the secret.
 func test_a_dropped_guest_frees_the_seat() -> String:
