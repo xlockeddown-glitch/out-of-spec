@@ -33,8 +33,11 @@ func test_a_record_keeps_the_name_of_a_friend_who_left() -> String:
 	gs.local_player_id = "player_1"
 	gs.player_loadouts["player_2"] = { "name": "Odile", "parts": {}, "gear": [] }
 	var record: Dictionary = gs.calibrate(gs.STEERING_ID, "player_2", false)
-	gs.player_loadouts["player_2"] = { "name": "Wren", "parts": {}, "gear": [] }  # someone else, the same id
+	gs.player_loadouts["player_2"] = { "name": "Wren", "parts": {}, "gear": [] }  # goes by another name now
 	var shown: String = gs.record_performer_name(record)
+	gs.player_loadouts.erase("player_2")
+	var forgotten: String = gs.record_performer_name(record)
+	gs.player_loadouts["player_2"] = { "name": "Wren", "parts": {}, "gear": [] }
 	var old: Dictionary = record.duplicate()
 	old.erase("performed_name")
 	var unnamed: String = gs.record_performer_name(old)
@@ -56,9 +59,11 @@ func test_a_record_keeps_the_name_of_a_friend_who_left() -> String:
 	gs.free()
 	if str(record.get("performed_name", "")) != "Odile" or shown != "Odile":
 		return "The record names %s and shows %s." % [record.get("performed_name"), shown]
-	if unnamed != GameStateScript.UNNAMED_PERFORMER:
+	if forgotten != "Odile":
+		return "A friend the farm has forgotten is shown as %s." % forgotten
+	if unnamed != "Wren":
 		return "A record with no name written shows %s." % unnamed
-	if [host_old, host_shared, unchosen, guest_shared, guest_other, host_seen] != ["You", "You", "Wren", "You", "Odile", "Ryan"]:
+	if [host_old, host_shared, unchosen, guest_shared, guest_other, host_seen] != ["You", "You", "Wren", "You", "You", "Ryan"]:
 		return "Names shown: %s." % [[host_old, host_shared, unchosen, guest_shared, guest_other, host_seen]]
 	if mine != "You":
 		return "The local player's own record shows %s." % mine
