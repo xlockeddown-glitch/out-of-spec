@@ -47,12 +47,12 @@
         { "level": 60, "text": "Will cut the audit's paperwork [PLACEHOLDER]." },
         { "level": 99, "text": "Will write your own procedures [PLACEHOLDER]." } ] },
     { "id": "husbandry", "display_name": "Husbandry", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 50, "source": "collect_spool" }, { "min_level": 1, "xp": 25, "source": "slot_spool" }, { "min_level": 1, "xp": 15, "source": "lay_substrate" } ],
-      "description": "Keeping the dome's spiders well: a shorter molt and the silk it gives.",
+      "description": "Keeping the dome's spiders well: quicker webbing, and the silk it gives.",
       "milestones": [
-        { "level": 10, "text": "Molt time −7 % (molt progress on the field phone from level 3)." },
-        { "level": 30, "text": "Molt time −14 %." },
-        { "level": 60, "text": "Molt time −20 %." },
-        { "level": 99, "text": "Molt time −27 %." } ] },
+        { "level": 10, "text": "Webbing time −7 % (webbing progress on the field phone from level 3)." },
+        { "level": 30, "text": "Webbing time −14 %." },
+        { "level": 60, "text": "Webbing time −20 %." },
+        { "level": 99, "text": "Webbing time −27 %." } ] },
     { "id": "agronomy", "display_name": "Agronomy", "scope": "player", "group": "Farm", "training": [ { "min_level": 1, "xp": 5, "source": "till" }, { "min_level": 1, "xp": 5, "source": "plant_crop" }, { "min_level": 1, "xp": 0.25, "source": "harvest_in_spec" }, { "min_level": 1, "xp": 0.25, "source": "sell_crop" }, { "min_level": 1, "xp": 5, "source": "collect_animal_gift" }, { "min_level": 1, "xp": 5, "source": "weigh_animal"  } ],
       "description": "Tilling, planting and harvesting in spec: Lin pays more for what you grow.",
       "milestones": [
@@ -821,12 +821,12 @@
     { "id": "bench_time", "display_name": "Bench time", "skill": "calibration", "full": 0.72, "old_per_level": 0.08, "floor": 0.0 },
     { "id": "as_left_residual", "display_name": "As-left error", "skill": "calibration", "full": 0.45, "old_per_level": 0.05, "floor": 0.5 },
     { "id": "operator_uncertainty", "display_name": "Operator uncertainty", "skill": "uncertainty", "full": 0.7, "old_per_level": 0.1, "floor": 0.3 },
-    { "id": "molt_time", "display_name": "Molt time", "skill": "husbandry", "full": 0.27, "old_per_level": 0.03, "floor": 0.0 },
+    { "id": "molt_time", "display_name": "Webbing time", "skill": "husbandry", "full": 0.27, "old_per_level": 0.03, "floor": 0.0 },
     { "id": "steering_usage", "display_name": "Steering drift from driving", "skill": "driving", "legacy_skill": "field_ops", "full": 0.27, "old_per_level": 0.03, "floor": 0.0 },
     { "id": "lin_price", "display_name": "Lin's price for crops and gifts", "skill": "agronomy", "full": -0.1, "floor": 0.0 }
   ],
   "unlocks": [
-    { "id": "molt_on_phone", "display_name": "Molt progress on the field phone", "skill": "husbandry", "level": 3 },
+    { "id": "molt_on_phone", "display_name": "Webbing progress on the field phone", "skill": "husbandry", "level": 3 },
     { "id": "budget_view", "display_name": "Uncertainty budget on the bench", "skill": "uncertainty", "level": 5 },
     { "id": "careful_bench", "display_name": "CAREFUL switch on the bench", "skill": "calibration", "level": 5 },
     { "id": "house_bigger_footprint", "display_name": "A bigger house footprint", "skill": "building", "level": 40, "requires": { "building": 40, "decorating": 20 } },

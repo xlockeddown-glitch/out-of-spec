@@ -635,7 +635,7 @@ func _refresh_status() -> void:
 
 	_molt_bar.value = GameState.molt_progress
 	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
-	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "MOLTED: spool ready, silk shelf full, click the tank"
+	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "SILK READY, silk shelf full: click the tank"
 	_molt_label.text = molt + (GameState.substrate_line("main") if _card_whole else "")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	if GameState.relay_silk_word() != "":
@@ -647,7 +647,7 @@ func _refresh_status() -> void:
 
 
 ## Writes "<TITLE>  <ideal + observed error>" and its band and due day. The
-## display shows what the instrument reads; the molt goes by the true error.
+## display shows what the instrument reads; the webbing goes by the true error.
 func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: String,
 		value_label: Label, band_label: Label) -> void:
 	if GameState.is_tagged(sensor.instrument_id):
@@ -675,7 +675,7 @@ func _on_terrarium_clicked() -> void:
 	var species: Dictionary = GameState.get_dome_species()
 	var which: String = ("the thermometer and hygrometer" if GameState.is_in_service(GameState.THERMOMETER_ID)
 		else "the hygrometer")
-	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE to progress the molt." % [
+	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE and she keeps webbing." % [
 		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?"), which])
 
 
@@ -773,8 +773,8 @@ func _on_calibration_recorded(record: Dictionary) -> void:
 	if (id == GameState.HYGROMETER_ID or id == GameState.THERMOMETER_ID) 			and not record.get("as_found_in_tolerance", true):
 		var what: String = "Hygrometer" if id == GameState.HYGROMETER_ID else "Thermometer"
 		_toast("%s back in tolerance. %s" % [what,
-			"Molt resumes." if not GameState.is_molt_paused()
-			else "Molt still paused: " + GameState.shown_pause_reason() + "."])
+			"The webbing goes on." if not GameState.is_molt_paused()
+			else "Webbing still paused: " + GameState.shown_pause_reason() + "."])
 
 
 ## Dictionary.get() only falls back when the key is missing; alien morphs carry
@@ -879,7 +879,7 @@ func _watch_moods() -> void:
 ## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
 	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
-	var text: String = " ".join([tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
+	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:

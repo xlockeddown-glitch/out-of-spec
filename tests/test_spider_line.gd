@@ -12,6 +12,9 @@ const COBALT: String = "cobalt_sentinel"
 const QUEST: String = "standard_bearer"
 
 var _tank: Tank = Tank.new()
+## Most of these are about the line, so she is kept clear of a molt. One plays with molts left on.
+var _molts_on: bool = false
+var _waits: int = 0
 
 
 # --- Setup -------------------------------------------------------------------------
@@ -31,13 +34,38 @@ func _begin(farm: GameStateScript, mother: String = CURLY) -> String:
 	for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
 		if not farm.calibrate(id, HOST).get("traceable", false):
 			return "Setup: the %s must calibrate." % id
+	_keep_from_molting(farm)
 	return _tank._start(farm, mother)
+
+
+## Where a molt is not what a test is about, nobody is near one now.
+func _keep_from_molting(farm: GameStateScript) -> void:
+	if not _molts_on:
+		farm.last_molts.clear()
+
+
+## Starts a pairing on the first day she can have one: each time the tank says how long to wait, waits
+## just that long and calibrates again. She may need her rest first, then her molt.
+func _begin_when_ready(farm: GameStateScript, mother: String) -> String:
+	var why: String = _begin(farm, mother)
+	for i: int in 2:
+		if why == "":
+			return ""
+		var words: PackedStringArray = why.split(" ")
+		var days: float = words[-2].to_float() if words.size() > 1 and words[-1] == "d." else 0.0
+		if days <= 0.0:
+			return "The panel should say how long to wait: %s" % why
+		if why.contains("molt"):
+			_waits += 1
+		_tank._pass(farm, days, 4)
+		why = _begin(farm, mother)
+	return why
 
 
 ## One pairing of `mother` from start to hatch: "" or why it did not start.
 func _clutch(farm: GameStateScript, mother: String = CURLY) -> String:
 	var slings: int = Pairing.sling_count(farm)
-	var why: String = _begin(farm, mother)
+	var why: String = _begin_when_ready(farm, mother) if _molts_on else _begin(farm, mother)
 	if why != "":
 		return why
 	_tank._pass(farm, Pairing.num("hatch_days") + 0.01, 6)
@@ -47,6 +75,7 @@ func _clutch(farm: GameStateScript, mother: String = CURLY) -> String:
 ## Waits until the youngest are grown and the mother has rested.
 func _grow(farm: GameStateScript) -> void:
 	_tank._pass(farm, SpiderLine.num("grow_days") + 0.01, 4)
+	_keep_from_molting(farm)
 
 
 ## Readings on every grown card that has too few. "" or what was refused.
@@ -907,3 +936,45 @@ func test_the_quest_from_offer_to_end() -> String:
 		if farm.line_stage != "done" or int(farm.quest_state[QUEST].get("done", -1)) < 0:
 			return "Naming the Standard-Bearer ends the quest: %s." % [farm.quest_state[QUEST]]
 		return "" if farm.credits == credits else "A story quest pays no credits.")
+
+
+## A keeper who waits out each molt as the panel says still gets the Standard-Bearer, whenever she
+## molts, and the plan never says to start on a day when the tank won't take her.
+func test_the_quest_goes_on_around_her_molts() -> String:
+	_molts_on = true
+	_waits = 0
+	var out: String = ""
+	for first: float in [0.05, 0.3, 0.6, 0.85]:
+		out = _with_farm(func(farm: GameStateScript) -> String:
+			farm.last_molts[CURLY] = GameClock.elapsed_days - Molts.length(CURLY) * first
+			var why: String = _clutch(farm)
+			if why != "":
+				return why
+			_grow(farm)
+			for gen: int in [2, 3]:
+				why = _measure_all(farm)
+				if why != "":
+					return why
+				var pair: Array[int] = _best_pair(farm)
+				if 0 in pair:
+					return "Generation %d has no pair of the line's own: %s." % [gen, pair]
+				for sire: int in [0, pair[1]]:
+					var wait: String = Pairing.mother_problem(farm, CURLY)
+					var said: String = farm.line_plan(pair[0], sire).line
+					if wait != "" and (said.contains("Start them") or not said.contains(wait)):
+						return "She can't pair today, and the plan has to say so: %s" % said
+					if wait == "" and sire > 0 and not said.contains("Start them"):
+						return "She can pair today: %s" % said
+				why = _clutch(farm)
+				if why != "":
+					return why
+				var newest: Dictionary = SpiderLine.card(farm.line_state, int(farm.line_state["next"]) - 1)
+				if int(newest["g"]) != gen or int(newest["s"]) != pair[1]:
+					return "The planned pair has to go in after the wait: %s." % newest
+				_grow(farm)
+			return "" if farm.line_stage == "third" else "The line should reach its third generation, not '%s'." % farm.line_stage)
+		if out != "":
+			out = "First molt at %.2f of the way: %s" % [first, out]
+			break
+	_molts_on = false
+	return out if out != "" or _waits > 0 else "Nobody waited for a molt, so this proves nothing."

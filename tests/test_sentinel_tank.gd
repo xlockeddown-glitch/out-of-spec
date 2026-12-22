@@ -53,7 +53,7 @@ func test_it_molts_apart_and_the_curlyhair_is_as_before() -> String:
 		alone.free()
 		if not same:
 			return "The Curlyhair must molt as it does alone."
-		if gs.enclosures[SENTINEL]["molt_stage"] != gs.MoltStage.PRE_MOLT or gs.enclosure_text(SENTINEL) != "PRE-MOLT  90 %":
+		if gs.enclosures[SENTINEL]["molt_stage"] != gs.MoltStage.PRE_MOLT or gs.enclosure_text(SENTINEL) != "WEBBING  90 %":
 			return "Got %s" % gs.enclosure_text(SENTINEL)
 		gs._tick_molt(gs.molt_days() * 0.2)
 		if not gs.is_spool_ready() or not gs.is_enclosure_spool_ready(SENTINEL):
@@ -62,8 +62,8 @@ func test_it_molts_apart_and_the_curlyhair_is_as_before() -> String:
 			return "A molt gives one spool."
 		if not gs.is_spool_ready() or gs.optical_silk_spools != 1 or gs._spool_species[0] != &"cobalt_sentinel":
 			return "The spool must be the Sentinel's, and the Curlyhair's stay."
-		if not gs.is_enclosure_exuvia_visible(SENTINEL):
-			return "The exuvia must linger."
+		if gs.enclosures[SENTINEL]["exuvia_until_day"] != 0 or Molts.skin_shows(gs, String(SENTINEL)):
+			return "Silk is webbing: it leaves no old skin."
 		gs._tick_molt(gs.molt_days() * 0.5)
 		if not is_equal_approx(gs.enclosures[SENTINEL]["molt_progress"], 0.5):
 			return "It must molt on while the Curlyhair's spool waits."
@@ -75,7 +75,7 @@ func test_humidity_holds_it_back_but_never_kills_it() -> String:
 		gs.catch_species(SENTINEL)
 		gs.hygrometer.error = gs.hygrometer.mpe * 4.0
 		gs._tick_molt(100.0)
-		if gs.enclosures[SENTINEL]["molt_progress"] != 0.0 or gs.enclosure_text(SENTINEL) != "MOLT PAUSED: humidity out of range":
+		if gs.enclosures[SENTINEL]["molt_progress"] != 0.0 or gs.enclosure_text(SENTINEL) != "WEBBING PAUSED: humidity out of range":
 			return "Got %s" % gs.enclosure_text(SENTINEL)
 		gs.hygrometer.error = 0.0
 		gs._tick_molt(gs.molt_days())
@@ -113,7 +113,7 @@ func test_a_value_not_set_is_not_zero() -> String:
 		var line: String = gs.enclosure_text(Unset.ID)
 		var reading: float = gs.enclosure_humidity_reading(Unset.ID)
 		Unset.remove()
-		if gs.enclosures[Unset.ID]["molt_progress"] != 0.0 or line != "MOLT PAUSED: humidity not set":
+		if gs.enclosures[Unset.ID]["molt_progress"] != 0.0 or line != "WEBBING PAUSED: humidity not set":
 			return "Got %s" % line
 		return "" if is_nan(reading) else "An ideal not set has no reading.")
 

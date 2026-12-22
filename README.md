@@ -114,7 +114,7 @@ Open `project.godot` in Godot 4.7 and press F5. Up to five farms are kept, liste
 
 The on-screen prompts name the key, or the Xbox button once you use a pad (read from the Input Map, so they follow it). The game tells you about F1 once when the farm opens.
 
-Week 2 loop: dome hygrometer starts out of tolerance -> calibrate at the bench -> molt fills (20 s) -> collect spool -> farm -> install spool -> lower lag.
+Week 2 loop: dome hygrometer starts out of tolerance -> calibrate at the bench -> the spider webs (20 s) -> collect spool -> farm -> install spool -> lower lag.
 
 ## Layout
 
