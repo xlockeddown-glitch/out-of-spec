@@ -212,7 +212,10 @@ func _readings(parent: Control, view: Dictionary) -> void:
 	var rows: Array[String] = []
 	if str(view.summary) != "":
 		rows.append(str(view.summary))
-	rows.append_array(view.ticks)
+	# Two ticks to a row, so the answers below stay on the screen once all five are in.
+	var ticks: Array = view.ticks
+	for i: int in range(0, ticks.size(), 2):
+		rows.append("   ·   ".join(PackedStringArray(ticks.slice(i, i + 2))))
 	if view.has("mean"):
 		rows.append(str(view.mean))
 	if str(view.ping) != "":
@@ -227,10 +230,12 @@ func _readings(parent: Control, view: Dictionary) -> void:
 
 ## What can still be asked of the console. Nothing here costs anything.
 func _asks(parent: Control, view: Dictionary) -> void:
+	var open: Array = SecondCase.ASKS.filter(func(what: String) -> bool: return bool(view["can_" + what]))
+	if open.is_empty():
+		return
 	var card := _card(parent)
-	for what: String in SecondCase.ASKS:
-		if bool(view["can_" + what]):
-			_button(card, "ask_" + what, line("ui_ask_" + what), _ask.bind(FarmCommands.request.bind(&"second_ask", [what])))
+	for what: String in open:
+		_button(card, "ask_" + what, line("ui_ask_" + what), _ask.bind(FarmCommands.request.bind(&"second_ask", [what])))
 
 
 ## The workings that can be told to the captain with what has been read so far.

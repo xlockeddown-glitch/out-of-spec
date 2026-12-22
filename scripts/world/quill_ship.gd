@@ -11,10 +11,12 @@ const FACE_VIEW_DEG: float = 135.0  # south-east, where the farm camera looks fr
 const SHIP_SIZE := Vector3(4.4, 3.6, 4.0)
 const SHIP_VOXEL_M: float = 0.1
 const CREW_VOXEL_M: float = 0.05
+## The captain is tall: her model is drawn a little larger than her son and the robot.
+const CAPTAIN_VOXEL_M: float = 0.056
 ## The bent leg lets that side down: the hull leans this much [PLACEHOLDER].
 const LEAN_DEG: float = 6.0
 const CREW_SIZES := {
-	"ondine": Vector3(0.8, 1.95, 0.7),
+	"ondine": Vector3(0.8, 2.2, 0.7),
 	"pim": Vector3(0.7, 1.35, 0.7),
 	"ballast": Vector3(1.1, 1.2, 1.1),
 }
@@ -81,7 +83,7 @@ static func build() -> QuillShip:
 	root._solid(ship, SHIP_SIZE)
 	for who: String in SecondCase.CREW:
 		var figure: Node3D = _piece(root._site, who.capitalize(), SecondCase.spot(who), FACE_VIEW_DEG)
-		var model: Node3D = _model(figure, CREW_FILES[who], CREW_VOXEL_M)
+		var model: Node3D = _model(figure, CREW_FILES[who], CAPTAIN_VOXEL_M if who == SecondCase.NPC else CREW_VOXEL_M)
 		if who == SecondCase.NPC:
 			# The captain is a full character: her name, her mood and her turn to whoever comes by.
 			root.ondine = NpcFigure.make(who)
