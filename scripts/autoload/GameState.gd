@@ -558,6 +558,9 @@ var ping_stage: String:
 var liar_stage: String:
 	get:
 		return LiarCase.stage(second_state)
+var nana_stage: String:
+	get:
+		return NanaCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1786,7 +1789,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage",
@@ -5409,6 +5412,7 @@ func update_quests_on_load() -> void:
 	QuestEngine.settle_bases(self, players_present())
 	PingCase.mend(self)
 	LiarCase.mend(self)
+	NanaCase.mend(self)
 	if quests_known.is_empty():
 		update_quests()
 		return
@@ -18220,6 +18224,35 @@ func liar_ask(player_id: String = "") -> Dictionary:
 ## `pick`: one of LiarCase.CHOICES.
 func liar_choose(pick: String, player_id: String = "") -> Dictionary:
 	return LiarCase.choose(self, pick, _player(player_id))
+
+
+# --- Nana at Large (slice 460) ------------------------------------------------------
+
+## Each is checked by NanaCase on the host: who, where they stand, which step, and every value.
+func nana_call(player_id: String = "") -> Dictionary:
+	return NanaCase.call_her(self, _player(player_id))
+
+
+## `pick`: one of NanaCase.ROADS.
+func nana_choose(pick: String, player_id: String = "") -> Dictionary:
+	return NanaCase.choose(self, pick, _player(player_id))
+
+
+func nana_listen(player_id: String = "") -> Dictionary:
+	return NanaCase.listen(self, _player(player_id))
+
+
+func nana_fix(player_id: String = "") -> Dictionary:
+	return NanaCase.call_fix(self, _player(player_id))
+
+
+## Whole meters: how far past the quick fix to aim, and how wide a circle to draw.
+func nana_aim(ahead_m: int, give_m: int, player_id: String = "") -> Dictionary:
+	return NanaCase.aim(self, ahead_m, give_m, _player(player_id))
+
+
+func nana_look(player_id: String = "") -> Dictionary:
+	return NanaCase.look(self, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------

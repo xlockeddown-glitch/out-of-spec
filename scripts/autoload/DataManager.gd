@@ -53,6 +53,7 @@ const DATA_FILES: Dictionary = {
 	&"who_is_lost": "res://data/who_is_lost.json",
 	&"three_rings": "res://data/three_rings.json",
 	&"kindest_liar": "res://data/kindest_liar.json",
+	&"nana_at_large": "res://data/nana_at_large.json",
 	&"claim_case": "res://data/claim_case.json",
 	&"well_rig": "res://data/well_rig.json",
 	&"river_pump": "res://data/river_pump.json",

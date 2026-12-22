@@ -177,6 +177,10 @@ static func site_at(id: String) -> Vector2:
 			return StarCase.DATUM_STAND
 		"ping_case":
 			return PingCase.CASE_AT
+		"nana_radio":
+			return NanaCase.RADIO_AT
+		"nana_next":
+			return NanaCase.here(NanaCase.of(GameState.second_state))
 		"on_behalf_next":
 			return OnBehalfCase.next_spot(GameState)
 		"river_bank":
