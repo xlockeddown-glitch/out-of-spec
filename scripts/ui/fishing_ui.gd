@@ -2,13 +2,17 @@ class_name FishingUI
 extends Control
 ## Slice 326: the fishing panel. open_fishing(parent, spot_id) casts a line (asks the
 ## host for a bite), plays the timing bar (FishingBar) and asks the host to reel it in;
-## open_log(parent) lists every species (unknown ones as ???). Each player fishes alone.
+## open_log(parent) lists every species (unknown ones as ???); open_bag(parent) lists the
+## fish the player holds and sells them. Each player fishes alone.
 ## Press interact / accept to stop the marker inside the zone; cancel closes.
 
 const BAR_SIZE: Vector2 = Vector2(640, 44)
+## The bag shows this many fish, the best ones; the rest move up as fish are sold.
+const MOST_ROWS: int = 60
 
 var _spot: String = ""
 var _log_mode: bool = false
+var _bag_mode: bool = false
 var _bar: FishingBar
 var _title: Label
 var _info: Label
@@ -17,6 +21,18 @@ var _again: Button
 var _close: Button
 var _playing: bool = false
 var _skip_input: bool = false
+## The log or the bag opened from this panel: while it is up, a press is its own.
+var _over: FishingUI
+## The bag: its rows, the SELL button of each and the row the pad goes to, the "sell the
+## rest" button that was pressed once and its words before, the day the prices are for, and
+## whether a sale waits on the host.
+var _rows: VBoxContainer
+var _sells: Array[Button] = []
+var _focus_at: int = 0
+var _armed: Button
+var _armed_text: String = ""
+var _bag_day: int = 0
+var _busy: bool = false
 
 
 static func open_fishing(parent: Node, spot_id: String) -> FishingUI:
@@ -33,6 +49,13 @@ static func open_log(parent: Node) -> FishingUI:
 	return ui
 
 
+static func open_bag(parent: Node) -> FishingUI:
+	var ui := FishingUI.new()
+	ui._bag_mode = true
+	parent.add_child(ui)
+	return ui
+
+
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	theme = ScopeTheme.theme()
@@ -43,7 +66,7 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
-	panel.custom_minimum_size = Vector2(720, 0)
+	panel.custom_minimum_size = Vector2(1000 if _bag_mode else 720, 0)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
@@ -58,12 +81,17 @@ func _ready() -> void:
 	column.add_child(header)
 	if _log_mode:
 		_build_log(column)
+	elif _bag_mode:
+		_build_bag(column)
 	else:
 		_build_bar(column)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
 	column.add_child(_close)
-	if not _log_mode:
+	if _bag_mode:
+		_fill_bag()
+		GameState.fish_market_changed.connect(_on_market_changed)
+	elif not _log_mode:
 		_cast()
 
 
@@ -81,6 +109,145 @@ func _build_log(column: VBoxContainer) -> void:
 		rows.add_child(label)
 
 
+func _build_bag(column: VBoxContainer) -> void:
+	_info = ScopeTheme.label("", ScopeTheme.CARD_INK, 20)
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_info)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 420)
+	scroll.follow_focus = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_rows)
+
+
+## Who buys, what is wanted today and how the price falls. [PLACEHOLDER] words.
+func _market_text(order: String, at_rick: bool) -> String:
+	var lines: Array[String] = ["The dome trader buys fish by phone."]
+	if at_rick:
+		lines[0] = "Rick buys here and pays %s %% of the price for river fish." % SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/rick_pct", 100.0)))
+	if order != "":
+		lines.append("Wanted today: %s, at %s %% of the price." % [Fishing.species(order).get("name", order), SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/order_pct", 100.0)))])
+	lines.append("Each fish of a kind you sell lowers the price of the next one until dawn.")
+	return "\n".join(lines)
+
+
+## Draws the bag again, with `said` as its last line and the pad on row `at`.
+func _fill_bag(said: String = "", at: int = 0) -> void:
+	var player: String = GameState.local_player_id
+	var fish: Array[Dictionary] = Fishing.fish_items(GameState, player)
+	var order: String = Fishing.todays_order(GameState, player)
+	_bag_day = GameClock.get_day_index()
+	_title.text = "FISH BAG  %s fish" % SP811.integer(fish.size())
+	var at_rick: bool = Fishing.rick_buys(GameState, player)
+	_info.text = _market_text(order, at_rick) + ("\n" + said if said != "" else "")
+	for old: Node in _rows.get_children():
+		_rows.remove_child(old)
+		old.queue_free()
+	_sells.clear()
+	_armed = null
+	var sold: Dictionary = Fishing.sold_today(GameState, player)
+	var count: Dictionary = {}
+	for row: Dictionary in fish:
+		count[row["species"]] = int(count.get(row["species"], 0)) + 1
+	for row: Dictionary in fish.slice(0, MOST_ROWS):
+		var id: String = row["species"]
+		_add_fish(row, Fishing.price(id, int(row["value"]), int(sold.get(id, 0)), order, at_rick), order, int(count.get(id, 0)) > 1)
+		count.erase(id)
+	if fish.is_empty():
+		_rows.add_child(ScopeTheme.label("No fish yet. Cast a line at any water.", ScopeTheme.CARD_INK_MUTED, 18))
+	elif fish.size() > MOST_ROWS:
+		_rows.add_child(ScopeTheme.label("%s more fish." % SP811.integer(fish.size() - MOST_ROWS), ScopeTheme.CARD_INK_MUTED, 18))
+	_focus_at = at
+	if not get_tree().process_frame.is_connected(_focus_row):
+		get_tree().process_frame.connect(_focus_row, CONNECT_ONE_SHOT)
+
+
+## Puts the pad on its row, a frame after the new rows got their places, so the list scrolls to it.
+func _focus_row() -> void:
+	if is_inside_tree():
+		(_close if _sells.is_empty() else _sells[clampi(_focus_at, 0, _sells.size() - 1)]).grab_focus()
+
+
+## One fish: what it is, SELL with today's price, and on the best of a kind with `others` a
+## button that sells the rest of them (two presses).
+func _add_fish(row: Dictionary, credits_now: int, order: String, others: bool) -> void:
+	var player: String = GameState.local_player_id
+	var species_id: String = row["species"]
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override(&"separation", 10)
+	_rows.add_child(line)
+	var text: String = "%s%s   %s stars   %s cm" % [row["name"], " (wanted)" if species_id == order else "",
+		SP811.integer(int(row["stars"])), SP811.number(float(row["length_cm"]), 1)]
+	var label: Label = ScopeTheme.label(text, ScopeTheme.CARD_INK, 18)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(label)
+	var rest: Dictionary = Fishing.quote(GameState, player, species_id) if others else {}
+	if bool(rest.get("ok", false)):
+		var size_sold: int = (rest["sold"] as Array).size()
+		var count: String = SP811.integer(size_sold)
+		var credits: String = SP811.integer(int(rest["credits"]))
+		var rest_button: Button = ScopeTheme.button("SELL THE OTHER %s  %s CR" % ["ONE" if size_sold == 1 else count, credits], 18)
+		rest_button.pressed.connect(_sell_others.bind(rest_button, species_id, _sells.size(), "PRESS AGAIN: SELL %s FOR %s CR" % [count, credits]))
+		line.add_child(rest_button)
+	var sell: Button = ScopeTheme.button("SELL  %s CR" % SP811.integer(credits_now), 18)
+	sell.pressed.connect(_sell.bind(species_id, row["id"], _sells.size()))
+	if Fishing.sale_hold(GameState, row["id"]) != "":
+		# It can still be pressed, and then the farm says why not.
+		sell.text = "NOT NOW"
+	line.add_child(sell)
+	_sells.append(sell)
+
+
+func _sell_others(button: Button, species_id: String, at: int, again: String) -> void:
+	if _armed != button:
+		if _armed != null:
+			_armed.text = _armed_text
+		_armed = button
+		_armed_text = button.text
+		button.text = again
+		return
+	_sell(species_id, "", at)
+
+
+func _sell(species_id: String, fish_id: String, at: int) -> void:
+	if _busy:
+		return
+	_busy = true
+	_armed = null
+	var answer: Variant = await FarmCommands.request(&"sell_fish", [species_id, fish_id])
+	_busy = false
+	var said: String = "No sale."
+	if answer is Dictionary:
+		var deal: Dictionary = answer
+		if FarmCommands.guest:
+			Fishing.apply_sale(GameState, GameState.local_player_id, deal)
+		said = str(deal.get("reason", said))
+		if bool(deal.get("ok", false)):
+			said = "Sold %s fish for %s CR." % [SP811.integer((deal["sold"] as Array).size()), SP811.integer(int(deal["credits"]))]
+	if is_inside_tree():
+		_fill_bag(said, at)
+
+
+## Someone sold fish, or a guest's farm caught up. A sale of this screen's own draws itself.
+func _on_market_changed() -> void:
+	if not _busy:
+		_refill()
+
+
+func _refill() -> void:
+	var held: Control = get_viewport().gui_get_focus_owner()
+	var at: int = 0
+	for i: int in _sells.size():
+		if held != null and held.get_parent() == _sells[i].get_parent():
+			at = i
+	_fill_bag("", at)
+
+
 func _build_bar(column: VBoxContainer) -> void:
 	_title.text = Fishing.spot_name(_spot).to_upper()
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
@@ -94,8 +261,11 @@ func _build_bar(column: VBoxContainer) -> void:
 	_again.visible = false
 	column.add_child(_again)
 	var log_button: Button = ScopeTheme.button("CATCH LOG", 22)
-	log_button.pressed.connect(func() -> void: FishingUI.open_log(get_parent()))
+	log_button.pressed.connect(func() -> void: _go_to(FishingUI.open_log(get_parent())))
 	column.add_child(log_button)
+	var bag_button: Button = ScopeTheme.button("BAG AND SELL", 22)
+	bag_button.pressed.connect(func() -> void: _go_to(FishingUI.open_bag(get_parent())))
+	column.add_child(bag_button)
 
 
 func _cast() -> void:
@@ -110,6 +280,7 @@ func _cast() -> void:
 		# A bite that was waiting got away, or the line is still settling: cast again.
 		# Only a real dead end (no water here, level gate, empty water) hides the button.
 		_again.visible = bite is Dictionary and (bool((bite as Dictionary).get("escaped", false)) or bool((bite as Dictionary).get("retry", false)))
+		_offer_again()
 		return
 	var level: int = int((bite as Dictionary).get("level", 1))
 	_bar = FishingBar.new(level, float((bite as Dictionary).get("difficulty", 0.5)))
@@ -119,10 +290,12 @@ func _cast() -> void:
 
 
 func _process(delta: float) -> void:
+	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
+		_refill()  # dawn: full prices and a new order
 	if not _playing or _bar == null:
 		return
 	# The press that cast the line (or answered the last catch) must not stop the marker.
-	var pressed: bool = not PlaytestNotes.is_typing() and not _skip_input and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
+	var pressed: bool = not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not _skip_input and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
 	_skip_input = false
 	_step(delta, pressed)
 
@@ -159,6 +332,25 @@ func _reel() -> void:
 	else:
 		_info.text = "It got away."
 	_again.visible = true
+	_offer_again()
+
+
+## The log or the bag is up; when it closes the pad comes back here.
+func _go_to(page: FishingUI) -> void:
+	_over = page
+	page.tree_exited.connect(_on_page_closed)
+
+
+func _on_page_closed() -> void:
+	_over = null
+	if is_inside_tree() and not is_queued_for_deletion():
+		_offer_again()
+
+
+## With no bite to play, the pad and the arrow keys start on CAST AGAIN; the log and the bag are below it.
+func _offer_again() -> void:
+	if _again.is_visible_in_tree() and not is_instance_valid(_over):
+		_again.grab_focus()
 
 
 func _draw_track() -> void:
