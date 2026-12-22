@@ -31,6 +31,9 @@ var _outer := VBoxContainer.new()
 var _glass_box: StyleBoxFlat
 ## Lists that scroll: [ScrollContainer, share of the screen, most].
 var _lists: Array[Array] = []
+## The holder of a panel that stands low (stand_low), and the width it would like.
+var _low: MarginContainer
+var _wide: float = 0.0
 
 
 ## CLOSE with its key, and the pad's button while a pad is in use.
@@ -92,6 +95,43 @@ func fit() -> void:
 	_glass_box.set_content_margin_all(10 if low else 16)
 	for row: Array in _lists:
 		(row[0] as ScrollContainer).custom_minimum_size.y = minf(roundf(tall * row[1]), row[2])
+	if _low != null:
+		_stand()
+
+
+## Stands the panel low, over the hint line, and no longer in the middle: beside the dome's status
+## card where there is one (it is too tall to stand under it), else at the left edge. So the card
+## and the tank the camera has gone up to stay in sight (TankCloseup). fit() gives it its place.
+func stand_low() -> void:
+	var middle: Control = panel.get_parent()
+	middle.remove_child(panel)
+	_owner.remove_child(middle)
+	middle.free()
+	_low = MarginContainer.new()
+	_low.add_theme_constant_override(&"margin_bottom", int(TankCloseup.PANEL_FOOT_PX))
+	_low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_low.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_owner.add_child(_low)
+	_wide = panel.custom_minimum_size.x
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
+	_low.add_child(panel)
+	fit()
+
+
+## Right of the status card, and no wider than the screen has room for there.
+func _stand() -> void:
+	var left: float = TankCloseup.PANEL_EDGE_PX
+	var card: Control = TankCloseup.status_card(_owner) if _owner.is_inside_tree() else null
+	if card != null:
+		left = card.get_global_rect().end.x + TankCloseup.GAP_PX
+	var wide: float = _wide
+	if _owner.is_inside_tree():
+		wide = minf(_wide, _owner.get_viewport_rect().size.x - left - TankCloseup.PANEL_EDGE_PX)
+	if int(left) != _low.get_theme_constant(&"margin_left"):
+		_low.add_theme_constant_override(&"margin_left", int(left))
+	if not is_equal_approx(panel.custom_minimum_size.x, wide):
+		panel.custom_minimum_size.x = wide
 
 
 ## Puts the panel's own act in the foot, left of CLOSE.
