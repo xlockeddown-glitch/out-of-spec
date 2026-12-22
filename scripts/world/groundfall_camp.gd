@@ -18,6 +18,8 @@ const POD_SIZE := Vector3(2.5, 2.9, 2.5)
 const SHELTER_SIZE := Vector3(2.8, 2.1, 1.6)
 const PLANTER_SIZE := Vector3(1.8, 0.6, 0.9)
 const CASE_SIZE := Vector3(0.6, 0.3, 0.4)
+const RADIO_SIZE := Vector3(0.45, 2.6, 0.45)
+const RADIO_VOXEL_M: float = 0.076
 const TOOLBOX_SIZE := Vector3(0.6, 0.4, 0.4)
 ## Where each stands once the camp is down. Before that only Tamsin shows, at the hatch.
 const STAND_AT: Dictionary = { "tamsin": Vector2(-85.0, -4.8), "ferro": Vector2(-87.4, -2.4),
@@ -38,6 +40,7 @@ var _before: Node3D  # Only until the camp is down: the cross, the fallen sheets
 var _after: Node3D  # The camp's own things.
 var _label: Label3D
 var _hatch: MeshInstance3D
+var _radio_label: Label3D
 ## Physics frames before the first look for a rover: a farm that has just opened can't feel one yet.
 const SETTLE_FRAMES: int = 5
 var _settling: int = SETTLE_FRAMES
@@ -64,12 +67,17 @@ static func on_footprint(cell: Vector2i) -> bool:
 	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(footprint())
 
 
+## Where `id` stands once the pod is down. Tamsin waits by the radio to say the number (slice 417).
+static func stand_at(id: String) -> Vector2:
+	return RingCase.TAMSIN_AT if id == "tamsin" and GameState.ring_stage == "places_known" else STAND_AT[id]
+
+
 ## Who a player at `at` would talk to: the nearest of the four.
 static func person_near(at: Vector2) -> String:
 	var best: String = ""
 	var best_m: float = INF
 	for id: String in GroundfallCase.PEOPLE:
-		var gap: float = at.distance_to(STAND_AT[id])
+		var gap: float = at.distance_to(stand_at(id))
 		if gap < best_m:
 			best_m = gap
 			best = id
@@ -111,6 +119,14 @@ static func build() -> GroundfallCamp:
 		figure.rotation.y = ClaimPatch.yaw_for(FACE_VIEW_DEG)
 		(root._called if id == "tamsin" else root._after).add_child(figure)
 		root._people[id] = figure
+	# Slice 417: the ring calls on this. No solid, so nobody is ever shut in by it.
+	var radio: Node3D = root._piece(root._after, "CampRadio", RingCase.RADIO_AT, FACE_VIEW_DEG)
+	ClaimPatch.model(radio, "relay_mast", RADIO_VOXEL_M, RADIO_SIZE)
+	var set_box: MeshInstance3D = _block(radio, Vector3(0.6, 0.4, 0.35), Vector3(0, 0.85, -0.3), STRIPES[0])
+	set_box.name = "RadioSet"
+	_block(set_box, Vector3(0.22, 0.22, 0.04), Vector3(-0.14, 0, -0.19), HATCH_DARK).name = "Speaker"
+	root._radio_label = TunnelLook.label(RingCase.line("map_label"), ClaimPatch.ground(RingCase.RADIO_AT) + Vector3.UP * (RADIO_SIZE.y + 0.5), LavaHubProps.CYAN)
+	root._after.add_child(root._radio_label)
 	root._label = TunnelLook.label("", ClaimPatch.ground(POD_AT) + Vector3.UP * 4.2, LavaHubProps.CYAN)
 	root._called.add_child(root._label)
 	return root
@@ -224,7 +240,8 @@ func refresh() -> void:
 	var turn: float = deg_to_rad(HATCH_OPEN_DEG if stage == "landed" else HATCH_AJAR_DEG)
 	_hatch.position = Vector3(0.5 - cos(turn) * 0.5, 0.95, -1.27 - sin(turn) * 0.5)
 	_hatch.rotation.y = -turn
-	_people["tamsin"].position = ClaimPatch.ground(STAND_AT["tamsin"] if stage == "landed" else PEEK_AT)
+	_people["tamsin"].position = ClaimPatch.ground(stand_at("tamsin") if stage == "landed" else PEEK_AT)
+	_radio_label.visible = GameState.ring_stage != ""
 	set_process(_called.visible)
 	_waiting.clear()
 	for body: StaticBody3D in _solids:
@@ -267,5 +284,5 @@ func _process(delta: float) -> void:
 		_look_left_s = LOOK_EVERY_S
 	for id: String in _people:
 		if look:
-			_look_at[id] = ClaimPatch.nearest_player(STAND_AT[id])
+			_look_at[id] = ClaimPatch.nearest_player(stand_at(id))
 		ClaimPatch.turn_to(_people[id], _look_at.get(id), delta)

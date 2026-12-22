@@ -54,6 +54,7 @@ const SPOTS: Dictionary[String, Vector3] = {
 
 var walker: PhobosWalker
 var camera: IsoCamera
+var shuttle: ShuttleModel
 var console_click: Clickable
 var board_click: Clickable
 var hatch_click: Clickable
@@ -83,6 +84,13 @@ func _ready() -> void:
 	_build_world()
 	_build_walker()
 	_build_hud()
+	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
+	# scene), so no later hub shows a landing for it.
+	var inbound: bool = SceneSwitcher.take_flight_inbound()
+	if shuttle != null:
+		shuttle.follow = walker
+		if inbound:
+			shuttle.land()  # only a show: the walker is out and free at once
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
@@ -104,7 +112,7 @@ func _process(delta: float) -> void:
 		else:
 			var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
 			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
-	if not _seen_trip and not _asking:
+	if not _seen_trip and not _asking and not SceneSwitcher.swap_pending():
 		_since_s += delta
 		if _since_s > GRACE_S:
 			_trip_not_seen()
@@ -196,15 +204,31 @@ func _on_trips_changed() -> void:
 
 
 ## The trip is over (the console, the clock, the 02:00 straggler sweep): the farm opens,
-## where the host has put this player beside the landing pad's terminal.
+## where the host has put this player beside the landing pad's terminal. The trip has already
+## ended, so the take-off in front of it is only a show, and any press skips it.
 func _go_home() -> void:
 	if _leaving:
 		return
 	_leaving = true
 	if change_scene.is_valid():
 		change_scene.call(SceneSwitcher.FARM_SCENE)
+		return
+	var flown: bool = await SceneSwitcher.fly_out(shuttle, walker)
+	if not is_inside_tree():
+		return  # another swap took this scene away meanwhile
+	if flown:
+		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE, _still_here)
 	else:
-		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
+		_still_here()
+
+
+## The way home came to nothing: another swap overtook the take-off, or the farm did not open.
+## If that other swap takes the player elsewhere, this scene is gone and that place sends them
+## home. If they are still here after another grace, `_trip_not_seen` does.
+func _still_here() -> void:
+	_leaving = false
+	_seen_trip = _has_trip()
+	_since_s = 0.0
 
 
 ## No trip has come for this player in GRACE_S. On the host that is final: the trip is
@@ -244,6 +268,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-50.0, 30.0, 0.0)
 	sun.light_energy = 1.1
+	sun.shadow_enabled = CuteLook.enabled()
 	add_child(sun)
 	# The deck: one flat slab to stand on, with shallow cratered basins and outer ridges.
 	var floor_body := StaticBody3D.new()
@@ -261,18 +286,15 @@ func _build_world() -> void:
 	for i: int in pits.size():
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
 	MoonLook.add_outer_rocks(self, 101, MoonLook.PHOBOS_BOULDER, MoonLook.PHOBOS_RIM, false)
-	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false)
+	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false, MoonLook.PHOBOS_PAD)
 	MoonLook.add_pad_edge_lights(self, Vector3(-14.0, 0.0, 1.0), false)
 	# Mars: a big flat-shaded sphere low on the horizon, behind the station, with sky stars and faint horizon glow.
 	MoonLook.add_starfield(self, MoonLook.STAR_SEED_PHOBOS, MoonLook.STAR_COUNT_PHOBOS)
 	MoonLook.add_mars_horizon_glow(self, Vector3(-75.0, 12.0, -90.0), 60.0, MoonLook.MARS_GLOW_PHOBOS, MoonLook.MARS_GLOW_ALPHA_PHOBOS)
 	MoonLook.add_mars(self, Vector3(-75.0, 12.0, -90.0), 60.0, MoonLook.PHOBOS_MARS)
-	# The parked shuttle: solid collision boxes + visual details.
-	add_child(_part("ShuttleBody", Vector3(-14.0, 1.6, 1.0), Vector3(9.0, 3.2, 3.6), MoonLook.PHOBOS_HULL, true))
-	add_child(_part("ShuttleCockpit", Vector3(-19.2, 1.9, 1.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
-	add_child(_part("ShuttleWingA", Vector3(-13.0, 0.5, -2.6), Vector3(4.0, 0.3, 3.0), MoonLook.PHOBOS_WING, true))
-	add_child(_part("ShuttleWingB", Vector3(-13.0, 0.5, 4.6), Vector3(4.0, 0.3, 3.0), MoonLook.PHOBOS_WING, true))
-	MoonLook.add_shuttle_detail(self, MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
+	# The parked shuttle: solid collision boxes, and the ship that flies.
+	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
+	shuttle.suit(MoonLook.PHOBOS_PAD)
 	# The station module, its door, and visual facade dressing.
 	add_child(_part("Station", Vector3(2.0, 2.2, -14.0), Vector3(22.0, 4.4, 7.0), MoonLook.PHOBOS_STATION, true))
 	add_child(_part("StationDoor", Vector3(2.0, 1.4, -10.45), Vector3(2.2, 2.8, 0.2), MoonLook.DARK_METAL))

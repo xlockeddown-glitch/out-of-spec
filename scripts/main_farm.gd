@@ -118,6 +118,7 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _groundfall_camp: GroundfallCamp  # slice 416
+var _b_shift_hatch: BShiftHatch  # slice 420
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -251,6 +252,8 @@ func _ready() -> void:
 	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
+	elif BShift.take_arrival():
+		_climb_out_of_b_shift()
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -268,6 +271,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
+	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
+	$WorldView/WorldViewport/World.add_child(_b_shift_hatch)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -465,6 +470,7 @@ func _ready() -> void:
 	RedTag.hang($WorldView/WorldViewport/World/HangingFieldScalePost, GameState.HANGING_SCALE_ID, Vector3(0.18, 1.0, 0.2), 1.4)
 	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, Vector3(1.92, 2.35, 1.92), 4.0, 45.0)
 	_hud.get_parent().add_child(ToolRollUI.new())
+	_hud.get_parent().add_child(NotebookUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
 	_hud.get_parent().add_child(QuestsUI.new())
@@ -475,10 +481,16 @@ func _ready() -> void:
 	_shuttle_ui = ShuttleUI.new()
 	_hud.get_parent().add_child(_shuttle_ui)
 	_landing = landing
+	var pad_shuttle := PadShuttle.new()
+	pad_shuttle.landing = landing
+	pad_shuttle.walkers = _walkers
+	pad_shuttle.rovers = func() -> Array: return [_rover] + other_rover_nodes()
+	$WorldView/WorldViewport/World.add_child(pad_shuttle)
 	var export_launch := ExportLaunch.new()  # the first silk export's rocket, on the live change only
 	export_launch.camera = _world_camera as IsoCamera
 	export_launch.said.connect(_hud.push_log)
 	$WorldView/WorldViewport/World.add_child(export_launch)
+	pad_shuttle.launch = export_launch  # it lands where the shuttle is parked
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()
@@ -767,7 +779,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (prop_first and _nearer_to_me(prop["at"], pump_target["at"])):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -1054,6 +1066,52 @@ func _groundfall_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or GroundfallUI.reach_problem() != "":
 		return {}
 	return {"at": ClaimPatch.ground(GroundfallCase.HATCH_AT) + Vector3.UP, "verb": GroundfallUI.verb(), "action": &"interact", "groundfall": true}
+
+
+## Slice 420: the knocking pipe, then the way down to B Shift.
+func _b_shift_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or SticksUI.reach_problem() != "":
+		return {}
+	return {"at": ClaimPatch.ground(SticksCase.HATCH_AT) + Vector3.UP, "verb": SticksUI.verb(), "action": &"interact", "b_shift": true}
+
+
+## Down the ladder. The rover waits where it is, as it does outside the Maybe.
+func _enter_b_shift() -> void:
+	if _moving:
+		return
+	_moving = true
+	WalkAreaScene.begin(BShift.ID, _rover.global_transform)
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
+## E at the open hatch climbs straight down, once the host says so.
+func _ask_into_b_shift() -> void:
+	var answer: Variant = await FarmCommands.request(&"sticks_step", ["enter", int(GameState.sticks_state.get("step", 0))])
+	if not is_inside_tree():
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_enter_b_shift()
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
+## Back at the top of the ladder: on foot by the hatch, with the rover where it was parked.
+func _climb_out_of_b_shift() -> void:
+	if not GameState.rover_is_away(_rover.rover_id):
+		_rover.global_transform = ZoneDepth.arrive_at
+	if GameState.place_of(GameState.local_player_id) != ZonePresence.FARM:
+		return
+	if FarmCommands.guest:
+		CoopWalkers.went_out(SticksCase.DOOR_AT.x, SticksCase.DOOR_AT.y)
+	else:
+		CoopWalkers.stand(GameState.local_player_id, BShift.door_spot(GameState.dug))
+
+
+## Slice 417: E on foot at the camp's radio, once the ring has called.
+func _ring_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or RingUI.reach_problem() != "":
+		return {}
+	return {"at": ClaimPatch.ground(RingCase.RADIO_AT) + Vector3.UP, "verb": RingUI.verb(), "action": &"interact", "ring": true}
 
 
 func _drum_sale_target() -> Dictionary:
@@ -2205,6 +2263,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("groundfall") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 416: the laundry pod, its Air Card, and the camp
 		GroundfallUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("b_shift") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 420: the knocking pipe, then the ladder
+		if SticksCase.is_open(GameState):
+			_ask_into_b_shift()
+		else:
+			SticksUI.open_for(self, SticksUI.HATCH, _enter_b_shift)
+	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
+		RingUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())

@@ -1,8 +1,8 @@
 class_name LandingDressing
 extends Node3D
 ## The shuttle pad and its terminal at the Landing Field (docs/design/biomes.md
-## section 6, step 12): a flat concrete slab with edge lights, a small gantry at
-## one side and a terminal post with a screen beside it. Scene dressing built the
+## section 6, step 12): a flat concrete slab with edge lights, a small gantry over
+## the way in and a terminal post with a screen beside it. Scene dressing built the
 ## same on every machine from the constants below: nothing saved, nothing sent.
 ## The edge lights are emissive heads (no OmniLight), dark until the Landing
 ## Field is open (BiomeData.is_open, as RoadLamps) and warm after. There is no
@@ -28,12 +28,16 @@ const TERMINAL_HEIGHT_M: float = 1.5
 ## little in from the edge.
 const LIGHT_INSET_M: float = 0.35
 const LIGHT_SIZE_M: float = 0.3
-## The gantry: two posts and a beam on the slab's south side, just off the slab.
-const GANTRY_Z_M: float = 111.0
+## The gantry: two posts and a beam on the slab's north side, just off the slab: a gate over
+## the way in, behind the shuttle as the camera sees it.
+const GANTRY_Z_M: float = 101.0
 const GANTRY_X_M: float = 3.0
 const GANTRY_POST_M: float = 0.4
 const GANTRY_HEIGHT_M: float = 5.0
 const GANTRY_BEAM_M: float = 0.35
+## In the cute look the hubs' round pad lies on the slab, this much of its size: it reaches the
+## slab's edges, and leaves the corners.
+const DECK_SCALE: float = SLAB_HALF_M / MoonLook.CUTE_PAD_RADIUS_M
 ## A built thing keeps this far (plus its own half-width) from a built thing, a
 ## rock or a fissure, and from a lamp.
 const SPOT_CLEAR_M: float = 1.0
@@ -59,6 +63,8 @@ var _terminal_post: MeshInstance3D
 var _screen: MeshInstance3D
 var _click_shape: CollisionShape3D
 var _slab: MeshInstance3D
+## The round pad on the slab, or null in the classic look.
+var _deck: Node3D
 var _gantry: Node3D
 var _terminal: Node3D
 var _larder_crate: ModelSlot
@@ -200,6 +206,8 @@ func cover(pieces: Dictionary[Vector2i, int]) -> void:
 	var found: Dictionary[String, Vector4] = parts()
 	var slab_hidden: bool = covered_by(found["slab"], pieces)
 	_slab.visible = not slab_hidden
+	if _deck != null:
+		_deck.visible = not slab_hidden
 	for head: MeshInstance3D in _lights:
 		head.visible = not slab_hidden
 	_gantry.visible = not (covered_by(found["gantry_west"], pieces) or covered_by(found["gantry_east"], pieces))
@@ -285,9 +293,17 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	_slab_mesh = slab_mesh
 	_slab.mesh = slab_mesh
 	add_child(_slab)
-	# The edge lights: small posts' heads, riding on the slab's top.
+	_deck = MoonLook.cute_pad(MoonLook.FARM_PAD)
+	if _deck != null:
+		_deck.name = "Deck"
+		_deck.scale = Vector3.ONE * DECK_SCALE
+		add_child(_deck)
+	# The edge lights: small posts' heads, riding on the slab's top. The round pad has lamps of
+	# its own on its rim, so with it only the slab's corners are lit.
 	var index: int = 0
 	for at: Vector2 in light_spots():
+		if _deck != null and at.distance_to(SLAB_AT) < SLAB_HALF_M:
+			continue
 		var head := MeshInstance3D.new()
 		head.name = "EdgeLight_%d" % index
 		var head_mesh := BoxMesh.new()
@@ -408,6 +424,8 @@ func settle(dug: Dictionary[Vector2i, int]) -> void:
 	var bottom: float = minf(top - SLAB_THICKNESS_M, lowest_under(found["slab"], dug) - 0.05)
 	_slab_mesh.size.y = top - bottom
 	_slab.position = Vector3(SLAB_AT.x, (top + bottom) * 0.5, SLAB_AT.y)
+	if _deck != null:
+		_deck.position = Vector3(SLAB_AT.x, top, SLAB_AT.y)
 	for head: MeshInstance3D in _lights:
 		head.position.y = top + LIGHT_SIZE_M * 0.3
 	var gantry_top: float = -INF
@@ -441,6 +459,8 @@ func refresh() -> void:
 	_lit = BiomeData.is_open(BIOME, GameState.lab_level(), GameState.audit_log.size())
 	for head: MeshInstance3D in _lights:
 		head.material_override = _lit_material if _lit else _unlit_material
+	if _deck != null:
+		(_deck.find_child("emit_pad", true, false) as MeshInstance3D).material_override = null if _lit else _unlit_material
 	refresh_larder()
 
 
@@ -471,6 +491,12 @@ func light_count() -> int:
 ## The slab's top as it stands now (the node's), for a test.
 func slab_top_now() -> float:
 	return _slab.position.y + _slab_mesh.size.y * 0.5
+
+
+## Where the shuttle stands: on the round pad in the cute look, else on the slab.
+func deck_now() -> Vector3:
+	var up: float = MoonLook.CUTE_PAD_TOP_M * DECK_SCALE if _deck != null else 0.0
+	return Vector3(SLAB_AT.x, slab_top_now() + up, SLAB_AT.y)
 
 
 # [PLACEHOLDER] Shared hover name for the three scrap pieces.
