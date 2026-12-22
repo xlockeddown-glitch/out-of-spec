@@ -571,6 +571,38 @@ func _farm() -> PadShuttle:
 	return pad
 
 
+## The first silk export's rocket comes down on the slab the shuttle is parked on.
+func test_the_shuttle_is_gone_while_the_export_rocket_is_on_its_slab() -> String:
+	var was: String = GameSettings.path
+	_reduced(false)
+	var problems: Array[String] = []
+	var held_out: Dictionary = CoopWalkers.out.duplicate(true)
+	CoopWalkers.out.clear()
+	var pad: PadShuttle = _farm()
+	var launch := ExportLaunch.new()
+	pad.launch = launch
+	pad._look(0.1)
+	if pad.ship.is_away():
+		problems.append("With no launch on it stays parked.")
+	launch._t = 0.0
+	pad._look(0.1)
+	if not pad.ship.is_away() or pad.ship.is_flying() or pad.ship.flyer.visible:
+		problems.append("It should be out of the rocket's way at once.")
+	pad._look(PadShuttle.AWAY_S)
+	if not pad.ship.is_away():
+		problems.append("It should stay away for the whole launch.")
+	launch._t = -1.0
+	pad._look(0.1)
+	pad.ship.finish()
+	if pad.ship.is_away() or not pad.ship.flyer.visible:
+		problems.append("It should land again once the launch is over.")
+	launch.free()
+	CoopWalkers.out.assign(held_out)
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
 func test_leaving_the_farm_waits_for_the_take_off_and_a_lost_trip_stays_home() -> String:
 	var was: String = GameSettings.path
 	_reduced(false)

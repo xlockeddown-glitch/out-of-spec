@@ -27,6 +27,8 @@ var landing: LandingDressing
 var walkers: FarmWalkers
 ## () -> Array of every RoverController on this farm.
 var rovers: Callable
+## The first silk export's rocket stands on this same slab, so the ship is gone while it plays.
+var launch: ExportLaunch
 
 var ship: ShuttleModel
 var _look_s: float = 0.0
@@ -70,6 +72,11 @@ func _look(passed_s: float) -> void:
 	ship.lit = landing.is_lit()
 	ship.follow = rider()
 	_away_s -= passed_s
+	if is_instance_valid(launch) and launch.playing():
+		if not ship.is_away():
+			ship.take_off()
+			ship.finish()  # at once: a climb would meet the rocket coming down
+		return
 	if ship.is_away():
 		if _away_s <= 0.0 and not SceneSwitcher.swap_pending():
 			ship.land()

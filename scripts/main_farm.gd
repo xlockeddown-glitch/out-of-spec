@@ -483,6 +483,7 @@ func _ready() -> void:
 	pad_shuttle.landing = landing
 	pad_shuttle.walkers = _walkers
 	pad_shuttle.rovers = func() -> Array: return [_rover] + other_rover_nodes()
+	pad_shuttle.launch = export_launch
 	$WorldView/WorldViewport/World.add_child(pad_shuttle)
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
