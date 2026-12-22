@@ -1,17 +1,20 @@
 class_name ShuttleUI
 extends Control
-## The landing pad terminal's panel (biomes.md section 6 step 12): one launch
-## window line for each moon, the fare, whether the farm holds the shuttle license
+## The landing pad terminal's panel (biomes.md section 6 step 12): a card for each place the
+## shuttle goes, with its launch window, its price and its Book button. Above them the fare, whether the farm holds the shuttle license
 ## the party that would fly (everyone on the farm at the terminal, GameState.shuttle_party)
-## with the total fare, and a Book button for each moon. A press sends `book_shuttle` with
+## with the total fare. A press sends `book_shuttle` with
 ## that party's size and shows the reason it came back with. A booking that goes through (Phobos or Deimos) takes
-## this screen to the moon's hub at once. It looks like FastTravelUI. Esc closes it.
+## this screen to the moon's hub at once. Esc closes it.
 
-const TEAL: Color = SkillsUI.TEAL
-const TEXT: Color = SkillsUI.TEXT
-const DIM: Color = SkillsUI.DIM
+## [PLACEHOLDER] The panel's width, and what it needs beside its list with the edge it keeps clear, px.
+const WIDTH: float = 1120.0
+const CHROME_PX: float = 330.0
+## [PLACEHOLDER] The name on a moon's card.
+const DAY_TRIP: String = "Day trip to %s"
 ## How often the open panel looks at who is at the terminal, in seconds.
 const WATCH_S: float = 0.5
+## The fare, the party and the license, for every trip.
 var _lines: VBoxContainer
 var _status: Label
 var _close_button: Button
@@ -23,19 +26,29 @@ var _watch: float = 0.0
 ## The expedition section (zones step 18): its lines, and the Book button with the total it shows.
 var _exp_lines: VBoxContainer
 var _exp_book: Button
-## The day-trip Book buttons by moon, and the lines saying why one is grey.
-var _moon_books: Dictionary[String, Button] = {}
-var _book_why: VBoxContainer
+## A place's card: its state chip and its price at the right of its name, its lines and its Book button.
+class PlaceCard:
+	var column: VBoxContainer
+	var title: Label
+	var chip: PanelContainer
+	var price: Label
+	var lines: VBoxContainer
+	## Why the button is grey, where the lines don't say it (the day trips).
+	var why: Label
+	var book: Button
+
+
+var _moon_cards: Dictionary[String, PlaceCard] = {}
+var _exp_card: PlaceCard
 ## The total the section last showed: what Book sends, so the host can refuse a changed price.
 var _exp_total: int = 0
-class HaulRow:
-	var title: Label
-	var lines: VBoxContainer
-	var book: Button
+class HaulRow extends PlaceCard:
 	var total: int
 
 
 var _haul_rows: Dictionary[String, HaulRow] = {}
+## The card for the silk crate's launch and its seal, while there is one to see to.
+var _crate_card: Control
 var _larder_export_button: Button
 ## The Orange Seal (slice 436): the button, and the box it opens with a prompt and its choices.
 var _seal_button: Button
@@ -102,14 +115,26 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 static func lines(elapsed_days: float, licensed: bool, others: Array[String] = []) -> Array[String]:
 	var out: Array[String] = []
 	for moon: String in Shuttle.MOONS:
-		out.append(Shuttle.window_line(moon, elapsed_days))
-		if licensed:
-			var zone: StringName = Shuttle.trip_zone(moon)
-			if zone != &"":
-				var warning: String = ZoneData.warning_text(zone, GameState.lab_level())
-				if warning != "":
-					out.append(warning)
-	out.append(Shuttle.text("terminal_fare") % SP811.integer(Shuttle.fare()))
+		out.append_array(moon_lines(moon, elapsed_days, licensed))
+	out.append_array(party_lines(licensed, others))
+	return out
+
+
+## What `moon`'s own card says: its window, and the warning when the lab's level is low for it.
+static func moon_lines(moon: String, elapsed_days: float, licensed: bool) -> Array[String]:
+	var out: Array[String] = [Shuttle.window_line(moon, elapsed_days)]
+	if licensed:
+		var zone: StringName = Shuttle.trip_zone(moon)
+		if zone != &"":
+			var warning: String = ZoneData.warning_text(zone, GameState.lab_level())
+			if warning != "":
+				out.append(warning)
+	return out
+
+
+## What holds for every trip: the fare, who goes, what that comes to, and the license.
+static func party_lines(licensed: bool, others: Array[String]) -> Array[String]:
+	var out: Array[String] = [Shuttle.text("terminal_fare") % SP811.integer(Shuttle.fare())]
 	if others.is_empty():
 		out.append(Shuttle.text("terminal_party_alone"))
 	else:
@@ -123,105 +148,102 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(760, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label(Shuttle.text("terminal_title"), TEAL, 30))
+	var shell: FieldPanel = FieldPanel.build(self, Shuttle.text("terminal_title").to_upper(), WIDTH)
+	shell.note.text = Shuttle.text("terminal_hint")
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	var fit_scroll: Callable = func() -> void:
-		scroll.custom_minimum_size.y = minf(640.0, maxf(0.0, size.y - 180.0))  # [PLACEHOLDER]
+		scroll.custom_minimum_size.y = clampf(size.y - CHROME_PX, 120.0, 720.0)  # [PLACEHOLDER]
 	resized.connect(fit_scroll)
 	fit_scroll.call()
-	column.add_child(scroll)
-	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override(&"separation", 12)
-	scroll.add_child(content)
-	content.add_child(PlanBoardUI._label(Shuttle.text("terminal_hint"), DIM, 18))
-	_lines = VBoxContainer.new()
-	_lines.add_theme_constant_override(&"separation", 6)
-	content.add_child(_lines)
-	var books := HBoxContainer.new()
-	books.name = "Books"
-	books.add_theme_constant_override(&"separation", 12)
+	shell.body.add_child(scroll)
+	var content: VBoxContainer = FieldPanel.stack(FieldPanel.ring_room(scroll), 12)
+	_lines = FieldPanel.card(content, 4)
+	var trips: HBoxContainer = FieldPanel.side_by_side(content)
 	for moon: String in Shuttle.MOONS:
-		var book: Button = PlanBoardUI._button(Shuttle.text("terminal_book") % Shuttle.moon_name(moon))
-		book.name = "Book_" + moon
-		book.pressed.connect(_on_book.bind(moon))
-		_moon_books[moon] = book
-		books.add_child(book)
-	content.add_child(books)
-	_book_why = VBoxContainer.new()
-	_book_why.name = "BookWhy"
-	content.add_child(_book_why)
-	content.add_child(PlanBoardUI._label(Shuttle.text("terminal_exp_title"), TEAL, 24))
-	_exp_lines = VBoxContainer.new()
+		var card: PlaceCard = _place_card(PlaceCard.new(), trips, DAY_TRIP % Shuttle.moon_name(moon),
+			Shuttle.text("terminal_book") % Shuttle.moon_name(moon), _on_book.bind(moon))
+		card.book.name = "Book_" + moon
+		_moon_cards[moon] = card
+	_exp_card = _place_card(PlaceCard.new(), content, Shuttle.text("terminal_exp_title"), "", _on_book_expedition)
+	_exp_lines = _exp_card.lines
 	_exp_lines.name = "ExpeditionLines"
-	_exp_lines.add_theme_constant_override(&"separation", 4)
-	content.add_child(_exp_lines)
-	_exp_book = PlanBoardUI._button(Shuttle.text("terminal_exp_book") % "0")
+	_exp_book = _exp_card.book
 	_exp_book.name = "Book_expedition"
-	_exp_book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_exp_book.pressed.connect(_on_book_expedition)
-	content.add_child(_exp_book)
 	for place: String in Shuttle.HAULS:
-		var row := HaulRow.new()
-		row.title = PlanBoardUI._label(Shuttle.text("terminal_haul_title") % Shuttle.haul_name(place), TEAL, 24)
-		content.add_child(row.title)
-		row.lines = VBoxContainer.new()
+		var row := _place_card(HaulRow.new(), content, Shuttle.text("terminal_haul_title") % Shuttle.haul_name(place), "",
+			_on_book_haul.bind(place)) as HaulRow
 		row.lines.name = "HaulLines_" + place
-		row.lines.add_theme_constant_override(&"separation", 4)
-		content.add_child(row.lines)
-		row.book = PlanBoardUI._button(Shuttle.text("terminal_haul_book") % "0")
 		row.book.name = "Book_" + place
-		row.book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		row.book.pressed.connect(_on_book_haul.bind(place))
-		content.add_child(row.book)
 		_haul_rows[place] = row
-	_larder_export_button = PlanBoardUI._button(PlayerText.clean("[PLACEHOLDER] Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS)))
-	_larder_export_button.name = "LarderExport"
-	_larder_export_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_larder_export_button.pressed.connect(_on_larder_export)
+	var crate: VBoxContainer = FieldPanel.card(content, 8)
+	_crate_card = crate.get_parent() as Control
+	_larder_export_button = _crate_key(crate, "[PLACEHOLDER] Launch Larder silk export (%s CR)" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
 	_larder_export_button.hide()
-	content.add_child(_larder_export_button)
-	_seal_button = PlanBoardUI._button(PlayerText.clean(OrangeSeal.line("ui_button")))
-	_seal_button.name = "SealCrate"
-	_seal_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_seal_button.pressed.connect(_on_seal_open)
+	_seal_button = _crate_key(crate, OrangeSeal.line("ui_button"), "SealCrate", _on_seal_open)
 	_seal_button.hide()
-	content.add_child(_seal_button)
-	_seal_box = VBoxContainer.new()
+	_seal_box = FieldPanel.stack(crate, 6)
 	_seal_box.name = "SealBox"
-	_seal_box.add_theme_constant_override(&"separation", 6)
 	_seal_box.hide()
-	content.add_child(_seal_box)
-	_seal_prompt = PlanBoardUI._label("", TEXT, 20)
-	_seal_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_seal_prompt = ScopeTheme.label("", ScopeTheme.INK, FieldPanel.BODY)
 	_seal_box.add_child(_seal_prompt)
-	_seal_choices = VBoxContainer.new()
+	_seal_choices = FieldPanel.stack(_seal_box, 6)
 	_seal_choices.name = "SealChoices"
-	_seal_choices.add_theme_constant_override(&"separation", 6)
-	_seal_box.add_child(_seal_choices)
-	_status = PlanBoardUI._label("", TEXT, 18)
+	_status = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.SMALL)
 	_status.name = "Status"
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_status)
-	_close_button = PlanBoardUI._button("%s  (%s)" % [Shuttle.text("terminal_close"), Controls.key_label(&"ui_cancel")])
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(close)
-	column.add_child(_close_button)
+	shell.body.add_child(_status)
+	_close_button = shell.close_key("%s  (%s)" % [Shuttle.text("terminal_close").to_upper(), Controls.key_label(&"ui_cancel")], close)
 	GameState.shuttle_license_changed.connect(_on_license_changed)
 	GameState.larder_changed.connect(_on_license_changed)
 	hide()
+
+
+## Fills in `card` and puts it in `parent`: name, chip and price, then the lines, then the Book button.
+static func _place_card(card: PlaceCard, parent: Node, title: String, book: String, pressed: Callable) -> PlaceCard:
+	card.column = FieldPanel.card(parent, 6)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override(&"separation", 14)
+	card.column.add_child(top)
+	card.title = ScopeTheme.label(title, ScopeTheme.ENAMEL_TOP, 24)
+	card.title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(card.title)
+	card.chip = ScopeTheme.chip("", ScopeTheme.INK_MUTED, ScopeTheme.INK_MUTED, 16)
+	card.chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(card.chip)
+	card.price = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 24)
+	card.price.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top.add_child(card.price)
+	card.lines = FieldPanel.stack(card.column, 4)
+	card.why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.SMALL)
+	card.why.hide()
+	card.column.add_child(card.why)
+	# Two cards side by side keep their buttons in line.
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.column.add_child(gap)
+	card.book = ScopeTheme.button(book)
+	card.book.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	card.book.pressed.connect(pressed)
+	card.column.add_child(card.book)
+	return card
+
+
+static func _crate_key(parent: Node, words: String, node_name: String, pressed: Callable) -> Button:
+	var button: Button = ScopeTheme.button(PlayerText.clean(words))
+	button.name = node_name
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.pressed.connect(pressed)
+	parent.add_child(button)
+	return button
+
+
+## The chip beside a place's name: its window now. [PLACEHOLDER] words.
+static func _show_window(card: PlaceCard, open: bool, late: bool = false) -> void:
+	if open and not late:
+		FieldPanel.set_chip(card.chip, "WINDOW OPEN", ScopeTheme.TEAL)
+	else:
+		FieldPanel.set_chip(card.chip, "TOO LATE TODAY" if late else "WINDOW CLOSED", ScopeTheme.AMBER if late else ScopeTheme.INK_MUTED)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -282,17 +304,11 @@ func _on_license_changed() -> void:
 
 func _refresh() -> void:
 	_party_ids = GameState.shuttle_party(GameState.local_player_id)
-	for child: Node in _lines.get_children():
-		_lines.remove_child(child)
-		child.queue_free()
 	var others: Array[String] = []
 	for id: String in _party_ids:
 		if id != GameState.local_player_id:
 			others.append(CoopUI.player_name(id))
-	for line: String in lines(GameClock.elapsed_days, GameState.shuttle_licensed, others):
-		var label: Label = PlanBoardUI._label(line, TEXT, 20)
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_lines.add_child(label)
+	FieldPanel.set_lines(_lines, party_lines(GameState.shuttle_licensed, others))
 	_refresh_moon_books()
 	_refresh_expedition(_party_ids.size())
 	for place: String in _haul_rows:
@@ -314,6 +330,7 @@ func _refresh() -> void:
 			_seal_box.hide()
 			if not _busy:  # our own press gets its own answer
 				_status.text = PlayerText.clean(OrangeSeal.why_closed(GameState))
+	_crate_card.visible = _larder_export_button.visible or _seal_button.visible or _seal_box.visible
 
 
 ## `part` is about to be hidden, because somebody else sealed or launched the crate: a pad
@@ -329,36 +346,27 @@ func _keep_focus_from(part: Control) -> void:
 ## A day trip's Book button is grey while its window is closed or the trip would run past the
 ## recall, and a line says why (as the expedition's does), instead of a lit button that only repeats the window line.
 func _refresh_moon_books() -> void:
-	for child: Node in _book_why.get_children():
-		_book_why.remove_child(child)
-		child.queue_free()
-	for moon: String in _moon_books:
+	for moon: String in _moon_cards:
+		var card: PlaceCard = _moon_cards[moon]
 		var closed: bool = not Shuttle.is_open(moon, GameClock.elapsed_days)
 		var late: String = "" if closed else Shuttle.recall_problem(moon, GameClock.elapsed_days)
-		var book: Button = _moon_books[moon]
-		book.disabled = closed or late != ""
-		book.tooltip_text = PlayerText.clean(Shuttle.window_line(moon, GameClock.elapsed_days)) if closed else late
-		if book.disabled:
-			var label: Label = PlanBoardUI._label(late if late != "" else PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon)), DIM, 18)
-			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_book_why.add_child(label)
-			if book.has_focus():
-				_close_button.grab_focus()
+		FieldPanel.set_lines(card.lines, moon_lines(moon, GameClock.elapsed_days, GameState.shuttle_licensed))
+		_show_window(card, not closed, late != "")
+		card.price.text = "%s CR" % SP811.integer(Shuttle.fare() * maxi(_party_ids.size(), 1))
+		card.book.tooltip_text = PlayerText.clean(Shuttle.window_line(moon, GameClock.elapsed_days)) if closed else late
+		_grey(card.book, closed or late != "")
+		card.why.visible = card.book.disabled
+		if card.book.disabled:
+			card.why.text = late if late != "" else PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon))
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
 func _refresh_expedition(people: int) -> void:
-	for child: Node in _exp_lines.get_children():
-		_exp_lines.remove_child(child)
-		child.queue_free()
 	var view: Dictionary = expedition_view(GameClock.elapsed_days, maxi(people, 1))
-	var shown: Array[String] = []
-	shown.assign(view["lines"])
-	for line: String in shown:
-		var label: Label = PlanBoardUI._label(line, TEXT, 18)
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_exp_lines.add_child(label)
+	FieldPanel.set_lines(_exp_lines, view["lines"], view["problem"])
+	_show_window(_exp_card, Shuttle.is_open(Shuttle.DEIMOS, GameClock.elapsed_days))
 	_exp_total = int(view["total"])
+	_exp_card.price.text = "%s CR" % SP811.integer(_exp_total)
 	_exp_book.text = Shuttle.text("terminal_exp_book") % SP811.integer(_exp_total)
 	_grey(_exp_book, String(view["problem"]) != "")
 
@@ -366,20 +374,16 @@ func _refresh_expedition(people: int) -> void:
 ## Redraws the long-haul section (both hauls have hub scenes, so it is always shown).
 func _refresh_haul(place: String, people: int) -> void:
 	var row: HaulRow = _haul_rows[place]
-	for child: Node in row.lines.get_children():
-		row.lines.remove_child(child)
-		child.queue_free()
 	var view: Dictionary = haul_view(place, GameClock.elapsed_days, maxi(people, 1))
 	var shown: Array[String] = []
 	shown.assign(view["lines"])
 	var away: bool = haul_party_away(_party_ids)
 	if away:
 		shown.append(Shuttle.text("haul_already_text"))
-	for line: String in shown:
-		var label: Label = PlanBoardUI._label(line, TEXT, 18)
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.lines.add_child(label)
+	FieldPanel.set_lines(row.lines, shown, Shuttle.text("haul_already_text") if away else str(view["problem"]))
+	_show_window(row, Shuttle.haul_open(place, GameClock.elapsed_days))
 	row.total = int(view["total"])
+	row.price.text = "%s CR" % SP811.integer(row.total)
 	row.book.text = Shuttle.text("terminal_haul_book") % SP811.integer(row.total)
 	_grey(row.book, away or _party_ids.is_empty() or String(view["problem"]) != "")
 
@@ -505,11 +509,7 @@ func _seal_step(waxes: Array[String]) -> void:
 
 
 func _seal_pick(text: String, node_name: String, pressed: Callable) -> void:
-	var button: Button = PlanBoardUI._button(PlayerText.clean(text))
-	button.name = node_name
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	button.pressed.connect(pressed)
-	_seal_choices.add_child(button)
+	_crate_key(_seal_choices, text, node_name, pressed)
 
 
 func _on_seal_wax(wax: String) -> void:
