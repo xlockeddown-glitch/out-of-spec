@@ -613,6 +613,13 @@ var bridge_stage: String:
 var bridge_choice: String:
 	get:
 		return BridgeCase.choice_of(self)
+## The vote on the ring (slice 418), in the same state: its stage, and the ending once it is settled.
+var vote_stage: String:
+	get:
+		return VoteCase.stage_of(self)
+var vote_choice: String:
+	get:
+		return VoteCase.ending_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -1633,7 +1640,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
-	"ring_stage", "bridge_stage", "bridge_choice",
+	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
@@ -17430,6 +17437,16 @@ func bridge_answer(question: String, pick: String, mm: int = 0, step: int = -1, 
 ## Whose meter the bridge keeps. It can change until the game day ends.
 func bridge_choose(choice: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BridgeCase.choose(self, player_id, choice, step)
+
+
+## Slice 418: hears Quade or Dov at the camp table, or meets the first shuttle.
+func vote_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return VoteCase.do_step(self, player_id, job, step)
+
+
+## Slice 418: picks "stay" or "down" for the ring, or changes the pick while its day lasts.
+func vote_choose(choice: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return VoteCase.choose(self, player_id, choice, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

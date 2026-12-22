@@ -54,7 +54,7 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Aggie Tolliver | Forewoman of B Shift, 58 | Short sentences; strict about boots; "Nobody's lost. We're on shift." |
 | Wendell Pryce | Keeps B Shift's timecards and its log, 63 | Polite, exact, proud of his ruler; asks for everything in triplicate |
 | Juniper Sato | Born to B Shift, 24; has never seen the sky | Curious and quick; has nine questions, eight about birds |
-| Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio | Calm, tired, formal; saves her jokes for the bad days |
+| Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio, and at the camp in person if the ring comes down (slice 418) | Calm, tired, formal; saves her jokes for the bad days |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
@@ -63,6 +63,8 @@ The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026
 **B Shift** is fourteen BNH maintenance workers under Basalt Ridge. They have been on duty for 26 Earth years, because nobody came to sign their handover form, Form 12. They came after the first mine crew and know nothing about them. Juniper was born down there, so she makes fifteen but has no clocking number. They are in the game from slice 420. South of their hatch a bridge crosses a strip of frost (slice 421): each side cut or measured with its own aluminum stick, both sticks were right, and the cold at the gap (−40 °C) made one read 33 mm long over 24 m. The players sign Form 12 and choose whose meter the bridge keeps, one shared bar or two sticks and a card. B Shift is then off duty, and Juniper has seen the sky. The bar is only the bridge’s own, not a standard for anybody else.
 
 Steward Hesper Quade runs the ring and speaks to the ground by radio (slice 417) [PLACEHOLDER]. The ring's wall monitor read 1800 µmol/mol low, so its air had 35 ± 4 days before the limit, not 53, if nothing changed. Its scrubbers can keep up with 170 people, so 70 need to come down. The days are a finding, never a countdown.
+
+The ring votes on whether to stay up with 170 people or come down whole, and ties 119 to 119, with two who went to bed (slice 418) [PLACEHOLDER]. The player breaks the tie at the camp table, and both ways are safe. If the ring stays up, 70 people come down, the camp has three huts, and Evenkeel crosses the farm's night sky as a bright dot; its old wall monitor, now honest, is the keepsake. If everyone comes down, all 240 do over a month and most go on to other colonies; the camp has five huts and a long table, Quade gardens there, and the ring's lamp stands lit in the yard; the keepsake is the brass 1 from its front door.
 
 The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what she got wrong and what she learned (slice 377). The cases so far are Air Mail, Vance's Second Nose, The Hiccuping Heater and The Seed Cannon. [PLACEHOLDER] Episodes 5 to 7 add their cards automatically from each case's `sorry` text.
 

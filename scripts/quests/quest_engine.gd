@@ -100,7 +100,7 @@ const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", 
 ## What `flag` may read; `oirm_account` is has_oirm_account().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
-const STATES: Array[String] = ["contract_state", "survey_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice"]
+const STATES: Array[String] = ["contract_state", "survey_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice"]
 ## The logs `count` may read, by the design's names.
 const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips" }
 ## Checks that count from the day the quest was accepted, unless `ever`.
@@ -842,7 +842,8 @@ static func _one_use_text(reward_id: String, key: String) -> String:
 
 ## The keepsakes a player holds: those of their own quests that are done, here
 ## or brought done from another farm. A done quest also gives the keepsake of the
-## first of its endings that holds. Ids, in the data's order. For show only.
+## first of its endings that holds. Ids, in the data's order, then the camp's own
+## (slice 418). For show only.
 static func keepsakes_of(farm: Node, player_id: String) -> Array[String]:
 	var out: Array[String] = []
 	for quest: Dictionary in quests():
@@ -852,6 +853,10 @@ static func keepsakes_of(farm: Node, player_id: String) -> Array[String]:
 		var ending_keepsake: String = _ending_keepsake(farm, quest, player_id)
 		if ending_keepsake != "" and not ending_keepsake in out:
 			out.append(ending_keepsake)
+	# Slice 418: the vote's keepsake goes by its ending, and everyone on the farm holds it.
+	var settled: String = VoteCase.keepsake(farm)
+	if settled != "" and settled not in out:
+		out.append(settled)
 	return out
 
 

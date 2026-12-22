@@ -1,0 +1,155 @@
+{
+  "_note": "The Vote, slice 418. Every number and every line is [PLACEHOLDER]. The ring keeps the number of people it was told in slice 417 (170 of 240), so 70 come down whatever happens. Its vote on the rest tied. PASS_HOURS are the hours of the night the ring starts to cross over the farm once it stays up, and PASS_H how many hours each crossing takes. Both endings are safe, pay the same and open the same things. See scripts/quest/vote_case.gd.",
+  "model": {
+    "VOTES_EACH": 119,
+    "ASLEEP": 2,
+    "FIRST_SHUTTLE": 9,
+    "REACH_M": 2.8,
+    "PASS_H": 1.5
+  },
+  "PASS_HOURS": [
+    20,
+    23,
+    2
+  ],
+  "map_label": "CAMP TABLE",
+  "radio_pass": "THAT’S US GOING OVER",
+  "lamp_text": "EVENKEEL",
+  "verb_called": "Hear them out",
+  "verb_heard": "Pick for the ring",
+  "verb_chosen": "Look at the pick",
+  "verb_meet": "Meet the shuttle",
+  "verb_after": "Sit at the table",
+  "not_yet": "It’s a table. Nobody has asked you anything at it yet.",
+  "not_host": "Only the host’s farm can settle the vote.",
+  "players_only": "This one needs a person.",
+  "on_foot": "Get out and sit down. It’s that sort of talk.",
+  "too_far": "Come over to the camp table.",
+  "moved_on": "Someone else at the table got there first. Look again.",
+  "bad_job": "That isn’t one of the choices.",
+  "settled_already": "It’s settled. The kettle’s on.",
+  "hear_first": "Hear Quade and Dov first. They each asked for one minute.",
+  "meet_early": "The shuttle comes in the morning. Sleep on it.",
+  "meet_no_pick": "There’s no shuttle yet. Nobody has picked.",
+  "final": "That was yesterday’s pick, and it stands. They’ve already packed.",
+  "same_pick": "That’s the pick already.",
+  "hear_quade": "QUADE: %s each way, and %s who went to bed. We’d like somebody with clean boots to say it. If you’re asking me: a ring with fewer people is still a home. We’d keep the light on.",
+  "hear_dov": "DOV: A home that needs luck isn’t one. I’d bring everybody down and buy a long table. But whichever you pick, somebody’s going to miss somebody. That’s not you getting it wrong.",
+  "picked_stay": "TAMSIN: The ring stays up. I’ve written it in pencil until the day’s out.",
+  "picked_down": "TAMSIN: Everyone comes down. I’ve written it in pencil until the day’s out.",
+  "met_stay": "%s people climb out and stand very still. One looks up, finds nothing there but morning, and waves anyway. Ferro hands you a box: “From Quade. It’s honest now.”",
+  "met_down": "%s people climb out, and so does Quade, with a lamp under one arm. “I was to come last,” she says. “They voted. It wasn’t a tie.” She gives you the number off the ring’s front door.",
+  "ui_title": "The camp table",
+  "ui_title_after": "The camp table, settled",
+  "ui_tie": [
+    "The ring can keep %s of its %s people. The other %s come down either way.",
+    "They voted on the rest: does the ring stay lit, or does everybody come down? %s for, %s against, and %s went to bed.",
+    "It’s a tie, so you aren’t overruling anybody. They asked the camp to say it, and the camp asked you.",
+    "Both ways are safe. Hear Quade and Dov, then pick."
+  ],
+  "ui_hear_quade": "Hear Quade, on the radio",
+  "ui_hear_dov": "Hear Dov, across the table",
+  "ui_again_quade": "Hear Quade again",
+  "ui_again_dov": "Hear Dov again",
+  "ui_head_stay": "Keep the light on",
+  "ui_head_down": "Everyone down",
+  "ui_card_stay": [
+    "%s come down. %s stay, on a ring that now keeps up with them.",
+    "The camp gets three huts. The ring crosses the sky each night.",
+    "The cost: families live in two places, and wave."
+  ],
+  "ui_card_down": [
+    "All %s come down over a month. Most go on to other colonies.",
+    "The camp gets five huts and a long table. The ring’s lamp stands here, lit.",
+    "The cost: nobody lives up there again, and some will grieve for it."
+  ],
+  "ui_pick_stay": "The ring stays up",
+  "ui_pick_down": "Everyone comes down",
+  "ui_sure": "Press again to say it",
+  "ui_tie_short": "%s each way. You’re breaking a tie, not overruling anybody. Safe and paid the same either way.",
+  "ui_heard": "Press a pick twice to say it. You can change it until the day ends.",
+  "ui_armed": "Say it out loud? Press the same one again.",
+  "ui_chosen_stay": "The pick: the ring stays up. Said by %s. Anyone at this table can change it until the day ends.",
+  "ui_chosen_down": "The pick: everyone comes down. Said by %s. Anyone at this table can change it until the day ends.",
+  "ui_is_pick": "✓ %s",
+  "ui_morning_stay": [
+    "It’s morning, and the pick stands: the ring stays up. %s said it.",
+    "Three huts went up overnight. Tamsin had a list.",
+    "The first shuttle is down past the huts. The settlers are looking for a chair."
+  ],
+  "ui_morning_down": [
+    "It’s morning, and the pick stands: everyone comes down. %s said it.",
+    "Five huts went up overnight. Tamsin had a longer list.",
+    "The first shuttle is down past the huts. Somebody is carrying a lamp."
+  ],
+  "ui_meet": "Meet the shuttle",
+  "ui_close": "Close",
+  "daily": {
+    "stay": {
+      "quade": [
+        "QUADE, BY RADIO: Air’s good. It’s good every day now. I’m having to find other things to say.",
+        "QUADE, BY RADIO: There’s a spare bed for the first time in my life. We’ve put a plant in it.",
+        "QUADE, BY RADIO: Somebody down there waves with both arms. Tell them we can’t see it, and not to stop."
+      ],
+      "tamsin": [
+        "TAMSIN: Three huts, and a list for each hut. I’ve made a list of the lists.",
+        "TAMSIN: My gran stayed up. I get her on the radio Tuesdays. She asks if I’m sitting down. I am.",
+        "TAMSIN: They go over at eight in the evening. I’m usually out here anyway. By coincidence. Nightly."
+      ],
+      "ferro": [
+        "FERRO: I sent the wall monitor a card. It’s doing really well up there.",
+        "FERRO: The new lot bow to the airlock. I’ve told them it’s a door. They bow to me now.",
+        "FERRO: The ring’s scrubbers are ahead of the people. First time ever. I may have cried on a bolt."
+      ],
+      "posy": [
+        "POSY: Gerald’s got a trellis! He hasn’t noticed. He’s pretending he hasn’t noticed.",
+        "POSY: I hold Gerald up when the ring goes over. He’s from there.",
+        "POSY: One of the new ones asked what the pea’s for. For! He’s Gerald."
+      ],
+      "dov": [
+        "DOV: I counted it over again last night. Same light, same time. I’m not waving. I’m stretching.",
+        "DOV: It balances. I checked. I’ve checked it so often they’ve given me a chair.",
+        "DOV: My brother’s still up there. He says the same about me."
+      ]
+    },
+    "down": {
+      "quade": [
+        "QUADE: I’ve planted beans. Posy says they’re upside down. I’ve told them which way is up. It’s in writing.",
+        "QUADE: I got up at four to check the air. It was just there. All of it. I went back to bed.",
+        "QUADE: I wrote to the people who went on to other colonies. They all wrote back. We need a longer table."
+      ],
+      "tamsin": [
+        "TAMSIN: Five huts. I ran out of list and had to use the back.",
+        "TAMSIN: The steward asked me where to stand. Me. I told her anywhere. She’s still thinking.",
+        "TAMSIN: I look up sometimes. Then somebody passes the beans."
+      ],
+      "ferro": [
+        "FERRO: The lamp was over the ring’s front door. I changed the wire and not the bulb. You don’t change the bulb.",
+        "FERRO: We turned the ring’s scrubbers off last. I said thank you to each one. It took an hour.",
+        "FERRO: Long table, short legs. I’ve put a bedsheet under the wobbly one. Bed 114 again."
+      ],
+      "posy": [
+        "POSY: Gerald’s got neighbours. They’re Quade’s beans. We don’t talk about Quade’s beans.",
+        "POSY: Some of them cried when the lamp came on. Then they had soup. It was both.",
+        "POSY: The steward waters everything. Everything. She watered a chair."
+      ],
+      "dov": [
+        "DOV: Everybody’s down and nobody’s lucky. We’re just fine. I don’t know what to do with my face.",
+        "DOV: I miss it. I voted to leave it and I miss it. Both of those check out.",
+        "DOV: It’s dark up there where it was. I looked. The lamp’s better."
+      ]
+    }
+  },
+  "radio": {
+    "stay": [
+      "QUADE: Evenkeel to ground, going over at eight, eleven and two. We’ll be the bright one.",
+      "QUADE: All well. The monitor agrees with the bottle, and I agree with the monitor.",
+      "QUADE: We heard you’ve a clothes line. We’re very happy for you. We’re also a bit jealous."
+    ],
+    "down": [
+      "It’s quiet. Then, from right behind you: “Is it on? Evenkeel to ground. Oh. Hello.”",
+      "The radio picks up the weather now. Quade signs it off anyway.",
+      "Somebody has hung a tea towel on the aerial. It’s finally useful, says Dov."
+    ]
+  }
+}
