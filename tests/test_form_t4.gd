@@ -206,7 +206,7 @@ func test_the_case_is_read_before_it_is_judged() -> String:
 		if not farm.transfer_call("in").ok or farm.transfer_stage != "certified":
 			return "It's in tolerance."
 		var said: Array[String] = lines_since(farm, from)
-		return "" if said.any(func(text: String) -> bool: return text == "Reference thermometer OB-1: as-found +0.02 °C. In tolerance after 6 y. Interval extension justified.") else "The phone should say it plainly: %s" % [said])
+		return "" if said.any(func(text: String) -> bool: return text == "Reference thermometer OB-1: as-found +0.02 °C. In tolerance after 6 y. Supports a longer interval.") else "The phone should say it plainly: %s" % [said])
 
 
 # --- 05:40 ----------------------------------------------------------------------
