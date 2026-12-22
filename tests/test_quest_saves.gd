@@ -122,3 +122,24 @@ func test_one_of_two_done_before_the_save_leaves_one_to_do() -> String:
 		_row(farm, "soil_probe", HOST)
 		farm.update_quests([HOST] as Array[String])
 		return "" if int(farm.quest_state["masa_audit_eve"]["done"]) >= 0 else "1 of 2 and one more should be 2 of 2: %s." % [farm.quest_state["masa_audit_eve"]])
+
+
+## A save from before slice 298 has no quests_known at all. It is settled like any other.
+func test_a_save_that_lists_no_quests_is_settled_too() -> String:
+	return _on_day_2(func(farm: GameStateScript) -> String:
+		for id: String in ["soil_probe", "rover_tire_pressure", "hygrometer"]:
+			_row(farm, id, farm.MANAGER_ID)
+		_row(farm, "hygrometer", HOST)
+		farm.quest_state = { "masa_audit_eve": _open("calibrate", 3, 1) }
+		var data: Dictionary = farm.farm_to_dict().duplicate(true)
+		data.erase("quests_known")
+		farm.quests_known = []
+		var problem: String = farm.farm_from_dict(data)
+		if problem != "" or not farm.quests_known.is_empty():
+			return "Setup: the old save should load with no quests_known: %s %s" % [problem, farm.quests_known]
+		farm.update_quests_on_load()
+		if _count(farm, "masa_audit_eve") != [1, 2]:
+			return "It should show 1 of 2, not %s." % [_count(farm, "masa_audit_eve")]
+		_row(farm, "soil_probe", HOST)
+		farm.update_quests([HOST] as Array[String])
+		return "" if int(farm.quest_state["masa_audit_eve"]["done"]) >= 0 else "The player's next calibration should finish it: %s." % [farm.quest_state["masa_audit_eve"]])

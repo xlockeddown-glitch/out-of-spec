@@ -177,7 +177,7 @@ static func findings(farm: Node, day: int, ids: Array) -> Dictionary:
 		if row["band"] != DriftingSensor.Band.IN_BAND:
 			said.append(line("found_reading") % [sensor.format_value(row["as_found"]), SP811.number(row["ratio"], 3), DriftingSensor.band_label(row["band"])])
 		if row["overdue"]:
-			said.append(DriftingSensor.overdue_text(int(row["due_day"])))
+			said.append(sensor.overdue_words(day))
 		if farm.suspect_units.has(id):
 			said.append(line("found_suspect"))
 		if said.is_empty():

@@ -372,7 +372,7 @@ func calibrate_what_is_due(all: bool = false) -> void:
 		await act(&"zero_steering")
 	for id: String in GameState.standard_ids() + GameState.sensors.keys().filter(func(id: Variant) -> bool: return GameState.sensors[id].role != "standard"):
 		var sensor: DriftingSensor = GameState.get_sensor(id)
-		if sensor == null or GameState.at_oirm.has(id) or sensor.cal_due_day > today + 1 and (not all or sensor.role == "standard"):
+		if sensor == null or GameState.at_oirm.has(id) or not (sensor.cal_due_day <= today + 1 or sensor.runs_out_today(today)) and (not all or sensor.role == "standard"):
 			continue
 		if id in [GameState.PUMP_METER_ID, GameState.FUEL_GAUGE_ID]:
 			continue
@@ -400,7 +400,7 @@ func calibrate_what_is_due(all: bool = false) -> void:
 
 func _is_due(id: String, today: int) -> bool:
 	var sensor: DriftingSensor = GameState.get_sensor(id)
-	return sensor != null and GameState.is_in_service(id) and sensor.cal_due_day <= today + 1
+	return sensor != null and GameState.is_in_service(id) and (sensor.cal_due_day <= today + 1 or sensor.runs_out_today(today))
 
 
 func jobs() -> void:
@@ -466,7 +466,7 @@ func dome_round() -> void:
 	await act(&"sell_slings")
 	var tanks: Array = GameState.enclosures.keys()
 	if tanks.size() > 0:
-		await act(&"start_pairing", [str(tanks[0]), str(tanks[-1]), 26.0, 65.0])
+		await act(&"start_pairing", [str(tanks[0]), 26.0, 65.0])
 
 
 func _proposals() -> Array:

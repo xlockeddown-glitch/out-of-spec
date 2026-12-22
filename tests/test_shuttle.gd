@@ -443,3 +443,40 @@ func test_the_shuttle_numbers_exist_and_are_sane() -> String:
 		if not ZoneData.is_playable(StringName(moon)):
 			problems.append("%s has a hub now, so a booking is not refused for the landing." % moon)
 	return "\n".join(problems)
+
+
+# --- What can be booked ------------------------------------------------------------------
+
+func _bookable(moon: String, at: float) -> bool:
+	return Shuttle.trip_problem(moon, 99, true, 100000, 1, at, true) == ""
+
+
+## The time the window line names is the first one the booking takes, from any hour, for every moon.
+func test_the_next_bookable_time_is_the_first_the_booking_takes() -> String:
+	var step: float = 0.25 / 24.0
+	for moon: String in Shuttle.MOONS:
+		for i: int in 24 * 14:
+			var now: float = _h(i + 0.1)
+			var next: float = Shuttle.next_bookable(moon, now)
+			if next < now or not _bookable(moon, next):
+				return "%s at %.2f days: %.3f can't be booked." % [moon, now, next]
+			if (next == now) != _bookable(moon, now):
+				return "%s at %.2f days: bookable now and the next time disagree." % [moon, now]
+			var at: float = now
+			while at < next - 0.02 / 24.0:
+				if _bookable(moon, at):
+					return "%s at %.2f days: %.3f could be booked before %.3f." % [moon, now, at, next]
+				at += step
+			if next > now and not Shuttle.clock_text(next) in Shuttle.window_line(moon, now) and moon == Shuttle.PHOBOS:
+				return "%s at %.2f days: the line does not name %s: %s" % [moon, now, Shuttle.clock_text(next), Shuttle.window_line(moon, now)]
+			if next > now and not Shuttle.span_text((next - now) * 24.0) in Shuttle.window_line(moon, now):
+				return "%s at %.2f days: the line does not say how long: %s" % [moon, now, Shuttle.window_line(moon, now)]
+	return ""
+
+
+func test_every_long_haul_window_that_is_open_can_be_booked_for_its_date() -> String:
+	for place: String in Shuttle.HAULS:
+		for i: int in 24 * 14:
+			if Shuttle.haul_open(place, _h(i)) != Shuttle.haul_open(place, floorf(_h(i))):
+				return "%s: a haul's window must be whole days, so no hour of it is too late." % place
+	return ""

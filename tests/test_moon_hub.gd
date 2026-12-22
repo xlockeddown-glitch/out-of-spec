@@ -51,8 +51,8 @@ func test_booking_opens_the_camp_and_saves_the_visit() -> String:
 	var problem: String = loaded.farm_from_dict(saved)
 	var visit: Dictionary = loaded.action_counts.get(HOST, {}).get("reached_outer_moons", {})
 	var ok: bool = booked == "" and farm.place_of(HOST) == PLACE and farm.credits == 5000 - total 			and problem == "" and loaded.camps_open.has(PLACE) and loaded.shuttle_trips.has(HOST) 			and int(visit.get("count", 0)) == 1
-	# The save holds the dose; loading puts the host back at the hub, which clears it again.
-	ok = ok and arrival_clear and saved_dose == farm.dose_state.get(HOST) and loaded.dose_state.get(HOST) == DoseRules.shelter_reset(GameClock.elapsed_days)
+	# The save holds the dose, and loading keeps it: only the shelter clears it, not leaving the game.
+	ok = ok and arrival_clear and saved_dose == farm.dose_state.get(HOST) and loaded.dose_state.get(HOST) == saved_dose
 	ok = ok and loaded.dose_state.get(GUEST) == away_dose
 	var seen: String = "%s vs %s" % [loaded.dose_state, farm.dose_state]
 	CoopWalkers.out = walkers
@@ -141,7 +141,7 @@ func _chk(bad: Array[String], label: String, cond: bool) -> void:
 		bad.append(label)
 
 
-func test_a_reconnecting_guest_follows_the_trip_and_receives_the_sheltered_dose() -> String:
+func test_a_reconnecting_guest_follows_the_trip_and_keeps_their_dose() -> String:
 	var farm: GameStateScript = _farm()
 	var before: float = GameClock.elapsed_days
 	GameClock.elapsed_days = _open_time()
@@ -166,11 +166,11 @@ func test_a_reconnecting_guest_follows_the_trip_and_receives_the_sheltered_dose(
 	var at: Array = ZonePresence.for_scene(scene)
 	var fresh_scene: String = Shuttle.hub_to_join(guest.shuttle_trips.get("player_3"), SceneSwitcher.FARM_SCENE)
 	var ok: bool = fresh_scene == "" and guest.shuttle_trips.has(GUEST)
-	ok = ok and problem == "" and farm.place_of(GUEST) == PLACE and guest.camps_open.has(PLACE) 			and scene == SceneSwitcher.MOON_HUB_SCENE and at == [PLACE, 0] and not ZonePresence.in_zone(scene) 			and guest.dose_state.get(GUEST) == DoseRules.shelter_reset(GameClock.elapsed_days)
+	ok = ok and problem == "" and farm.place_of(GUEST) == PLACE and guest.camps_open.has(PLACE) 			and scene == SceneSwitcher.MOON_HUB_SCENE and at == [PLACE, 0] and not ZonePresence.in_zone(scene) 			and guest.dose_state.get(GUEST) == [DoseRules.LIMIT, GameClock.elapsed_days]
 	GameClock.elapsed_days = before
 	guest.free()
 	farm.free()
-	return "" if ok else "The returning guest did not receive the Outer Moons hub, camp or cleared dose: " + problem
+	return "" if ok else "The returning guest did not receive the Outer Moons hub, camp or kept dose: " + problem
 
 
 func test_the_hub_shelter_resets_the_host_reading() -> String:

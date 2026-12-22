@@ -23,12 +23,17 @@ var other_rovers: Callable
 
 ## How the rover-distance caption starts (slice 349 drops it while an errand line shows a distance).
 const AWAY_PREFIX: String = "On foot. The rover is"
+## A driver's name over the middle of their rover, clear of its mast and under a signal
+## (PingMarkers.ROVER_M) [PLACEHOLDER].
+const DRIVER_TAG_M: float = 2.7
 
 var _own: Walker
 ## Player -> model (on foot).
 var _friends: Dictionary[String, WalkerModel] = {}
 ## Player -> model (seated as a passenger on a rover).
 var _riders: Dictionary[String, WalkerModel] = {}
+## Player -> the name over the rover they drive. Nobody is drawn at the wheel.
+var _drivers: Dictionary[String, NameTag] = {}
 ## Player -> their parts, coat color, and name tag, cached until loadouts/skills/farm change.
 var _parts: Dictionary = {}
 var _coat_colors: Dictionary = {}
@@ -161,6 +166,36 @@ func _process(delta: float) -> void:
 		var ride_node: RoverController = _rover_node(rid)
 		if ride_node != null and not GameState.rover_is_away(rid):
 			_sync_rider(player_id, ride_node)
+	_name_drivers()
+
+
+## With company, everyone who sits in their own rover on this farm has their name over it.
+func _name_drivers() -> void:
+	for player_id: String in _drivers.keys():
+		if _driven_by(player_id) == null:
+			_drivers[player_id].queue_free()
+			_drivers.erase(player_id)
+	for player_id: String in CoopSession.players:
+		var driven: RoverController = _driven_by(player_id)
+		if driven == null:
+			continue
+		if not _drivers.has(player_id):
+			_drivers[player_id] = NameTag.make("")
+			_drivers[player_id].player_id = player_id
+			add_child(_drivers[player_id])
+		var tag: NameTag = _drivers[player_id]
+		tag.text = _name_tag_of(player_id)
+		tag.global_position = driven.global_position + Vector3.UP * (DRIVER_TAG_M + tag.lift_m)
+
+
+## The rover `player_id` drives here, or null: alone, on foot, riding, indoors or in a zone.
+func _driven_by(player_id: String) -> RoverController:
+	if CoopSession.players.size() < 2 or not player_id in CoopSession.players:
+		return null
+	if CoopWalkers.out.has(player_id) or CoopWalkers.is_riding(player_id) or GameState.place_of(player_id) != ZonePresence.FARM:
+		return null
+	var rid: String = GameState.rover_for(player_id)
+	return null if GameState.rover_is_away(rid) else _rover_node(rid)
 
 
 func pet_target(player_id: String) -> Node3D:

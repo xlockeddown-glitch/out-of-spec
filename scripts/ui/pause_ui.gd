@@ -10,6 +10,9 @@ extends Control
 const REDUCED_TEXT: String = "Reduced effects"
 const CLASSIC_TEXT: String = "Classic look"
 const CLASSIC_WHEN: String = " (from the next start)"
+## [PLACEHOLDER] The text size row, a name for each of GameSettings.TEXT_SIZES.
+const TEXT_SIZE_TEXT: String = "Text size: %s"
+const TEXT_SIZE_NAMES: Array[String] = ["Normal", "Larger", "Largest"]
 
 var _title: Label
 var _text: Label
@@ -22,6 +25,8 @@ var _volume_label: Label
 var _sample: AudioStreamPlayer
 var _dragging: bool = false
 var _volume_unsaved: bool = false
+var _text_size_label: Label
+var _text_size_buttons: Array[Button] = []
 var _resume_button: Button
 var _quit_button: Button
 var _glyph: Label
@@ -83,6 +88,7 @@ func _ready() -> void:
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
 	body.add_child(_volume_row())
+	body.add_child(_text_size_row())
 	_classic_look_button = CheckButton.new()
 	_classic_look_button.name = "ClassicLookButton"
 	_classic_look_button.add_theme_font_size_override(&"font_size", 18)
@@ -113,6 +119,42 @@ func _name_switches() -> void:
 		_reduced_effects_button.text = ScopeTheme.switch_text(REDUCED_TEXT, _reduced_effects_button.button_pressed)
 	if _classic_look_button != null:
 		_classic_look_button.text = ScopeTheme.switch_text(CLASSIC_TEXT, _classic_look_button.button_pressed) + CLASSIC_WHEN
+
+
+## Three keys, and the one in use named in words over them.
+func _text_size_row() -> VBoxContainer:
+	var rows := VBoxContainer.new()
+	rows.name = "TextSize"
+	rows.add_theme_constant_override(&"separation", 4)
+	_text_size_label = ScopeTheme.label("", ScopeTheme.INK, 18)
+	rows.add_child(_text_size_label)
+	var keys := HBoxContainer.new()
+	keys.add_theme_constant_override(&"separation", 8)
+	rows.add_child(keys)
+	var group := ButtonGroup.new()
+	for i: int in GameSettings.TEXT_SIZES.size():
+		var key: Button = ScopeTheme.button(TEXT_SIZE_NAMES[i], 18)
+		key.name = TEXT_SIZE_NAMES[i]
+		key.toggle_mode = true
+		key.button_group = group
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		key.pressed.connect(_on_text_size.bind(GameSettings.TEXT_SIZES[i]))
+		keys.add_child(key)
+		_text_size_buttons.append(key)
+	_show_text_size()
+	return rows
+
+
+func _show_text_size() -> void:
+	var now: int = GameSettings.TEXT_SIZES.find(GameSettings.text_size())
+	_text_size_label.text = TEXT_SIZE_TEXT % TEXT_SIZE_NAMES[now]
+	for i: int in _text_size_buttons.size():
+		_text_size_buttons[i].set_pressed_no_signal(i == now)
+
+
+func _on_text_size(size: float) -> void:
+	GameSettings.set_text_size(size)
+	_show_text_size()
 
 
 func _volume_row() -> HBoxContainer:
@@ -220,6 +262,8 @@ func open() -> void:
 	_name_switches()
 	if _volume != null:
 		_show_volume()
+	if _text_size_label != null:
+		_show_text_size()
 	var alone: bool = is_alone()
 	_apply(alone)
 	_text.text = _body(alone)

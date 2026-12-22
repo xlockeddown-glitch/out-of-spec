@@ -55,6 +55,10 @@ const SYMBOLS := {
 	"excited": ["....#....","...###...","...###...","#########",".#######.","..#####..","..#####..",".###.###.",".##...##."],
 }
 
+## Off the dome the name is bigger, so it stands this much higher, and the mood this far over it.
+const FAR_TAG_M: float = 0.14
+const FAR_ICON_M: float = 0.42
+
 static var body_builder: Callable
 
 var npc_id: String
@@ -72,7 +76,8 @@ var _phase: float = 0.0
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
-static func make(npc_id: String) -> NpcFigure:
+## `close` is for the dome's view, where the farm's names are far too big.
+static func make(npc_id: String, close: bool = false) -> NpcFigure:
 	var figure := NpcFigure.new()
 	figure.npc_id = npc_id
 	if body_builder.is_valid():
@@ -81,7 +86,7 @@ static func make(npc_id: String) -> NpcFigure:
 		figure._build()
 	else:
 		figure.add_child(figure._body)
-	figure._billboards()
+	figure._billboards(close)
 	figure.set_mood("neutral")
 	return figure
 
@@ -156,14 +161,9 @@ func icon_mood() -> String:
 	return _icon.texture.resource_name
 
 
-func _billboards() -> void:
-	var tag := Label3D.new()
-	tag.name = "NameTag"
-	tag.text = NAMES.get(npc_id, npc_id)
-	tag.pixel_size = 0.004
-	tag.font_size = 28
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.modulate = ScopeTheme.INK
+func _billboards(close: bool) -> void:
+	var tag := NameTag.make(NAMES.get(npc_id, npc_id), close)
+	tag.yields = true
 	tag.position.y = 2.04 if npc_id == "tibby" else 2.46
 	if npc_id == "roz":
 		tag.position.y = 2.02
@@ -173,13 +173,15 @@ func _billboards() -> void:
 		tag.position.y = 2.3
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
+	if not close:
+		tag.position.y += FAR_TAG_M
 	add_child(tag)
 	_icon = Sprite3D.new()
 	_icon.name = "MoodIcon"
 	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_icon.pixel_size = 0.024
-	_icon.position.y = tag.position.y + 0.31
+	_icon.position.y = tag.position.y + (0.31 if close else FAR_ICON_M)
 	add_child(_icon)
 
 

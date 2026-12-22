@@ -84,7 +84,8 @@ static func warning(farm: Node, instrument_id: String) -> String:
 	return "%s\n%s\n%s" % [stops(farm, instrument_id), STANDARD_LIFTS if sensor.role == "standard" else LIFTS, AUDIT_TEXT]
 
 
-## The sticker, from the due day alone: "Overdue 2 d", "Due day 14", "Recalled". With a Certainty
+## The sticker, from the due day (and distance) alone: "Overdue 2 d", "Due day 14", "Due day 14 or
+## after 2 850 m", "Recalled". With a Certainty
 ## Plus sticker over it, what that one says, as something a sticker says.
 static func sticker(farm: Node, instrument_id: String, day: int) -> String:
 	var sensor: DriftingSensor = farm.get_sensor(instrument_id)
@@ -106,9 +107,11 @@ static func real_sticker(farm: Node, instrument_id: String, day: int) -> String:
 		return "At OIRM until day %d" % int(farm.at_oirm[instrument_id])
 	if farm.suspect_units.has(instrument_id):
 		return "Recalled"
-	if sensor.is_overdue(day):
+	if day > sensor.cal_due_day:
 		return "Overdue %d d" % (day - sensor.cal_due_day)
-	return "Due day %d" % sensor.cal_due_day
+	if sensor.is_past_distance():
+		return "Overdue %s m" % SP811.integer(sensor.metres_over())
+	return "Due " + sensor.due_words()
 
 
 ## What the tag itself says.

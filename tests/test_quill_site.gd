@@ -250,6 +250,24 @@ func test_the_ship_and_crew_stand_on_the_kept_ground() -> String:
 	return problem
 
 
+func test_each_of_the_crew_has_one_name_over_their_head() -> String:
+	var ship: QuillShip = QuillShip.build()
+	var wrong: String = ""
+	for who: String in SecondCase.CREW:
+		var figure: Node = ship._site.get_node(who.capitalize())
+		var tags: Array[Node] = figure.find_children("NameTag", "", true, false)
+		if tags.size() != 1:
+			wrong = "%s has %d names" % [who, tags.size()]
+			break
+		var tag := tags[0] as NameTag
+		# The captain is a full character: NpcFigure places her name.
+		if tag == null or not who.capitalize() in tag.text or not tag.yields or (who != SecondCase.NPC and tag.position.y < QuillShip.CREW_SIZES[who].y):
+			wrong = "%s's name is wrong or not over their head" % who
+			break
+	ship.free()
+	return wrong
+
+
 func test_the_layout_sweep_knows_the_solid() -> String:
 	var fixed: Dictionary[Vector2i, String] = LayoutSweep.lane_context()["fixed"]
 	for spot: Vector2 in [SecondCase.LANDING]:

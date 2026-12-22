@@ -17,6 +17,7 @@
       "assembly_days": 1,
       "robotics_level": 1,
       "extra_robot_levels": 9,
+      "robotics_level_by_robot": { "4": 24 },
       "required_standard": "torque_standard",
       "sensors": ["robot_joint_encoder", "robot_grip_torque", "robot_tank_pressure", "robot_soil_probe"]
     }

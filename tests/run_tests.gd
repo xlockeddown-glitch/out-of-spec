@@ -2,23 +2,27 @@ extends SceneTree
 ## Each test_*.gd extends RefCounted and provides test_*() -> String methods.
 ## An empty string passes. A non-empty string explains a failure.
 ## `-- --only=<pattern>` runs a subset of the files (see helpers/test_filter.gd).
+## `-- --shuffle=<number>` or `--shuffle=reverse` runs them in another order, the same one each time.
 
 
 ## Only catches a hung run. Game time; the whole suite takes about 62 s (slice 367).
 const TIMEOUT_S: float = 180.0
+## A mixed run is one process for every file, so it gets longer.
+const SHUFFLE_TIMEOUT_S: float = 900.0
 const MAX_MESSAGES: int = 5
 const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
-## State the runner puts back before each file: it notes these once and restores them. An
-## autoload's variables, or a script's static ones by its path. Only these four groups are
-## reset, so a file can still be affected by other state an earlier file left (credits,
-## quests, the phone log and more); no test result depended on those in the runs so far.
+## State the runner puts back before each file, beside the live farm (GameState, see _farm_values):
+## it notes these once and restores them. An autoload's variables, or a script's static ones by
+## its path. Other state is not reset, so a file can still be affected by what an earlier one
+## left. `--shuffle` mixes the order to look for a result that depends on it.
 const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
-	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
-	"GameState": [&"rover_transforms", &"player_places", &"odalys_mug_sent", &"quest_state", &"player_quest_state", &"hut_state", &"hut_secret", &"hut_holder", &"credential_state", &"credential_secret", &"second_state", &"second_secret"],
+	# A test that waits a frame as a guest leaves _was_guest on, and the next tick then forgets everybody.
+	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at", &"_was_guest"],
+	"CoopWatch": [&"_was_guest"],
 	"res://scripts/world/zone_depth.gd": [&"arrive_pending"],
 }
 
@@ -26,6 +30,7 @@ const RESET_PER_FILE: Dictionary = {
 var _asked_look: int = -1
 ## The look the last test ran in.
 var _last_look: int = -1
+var _limit_s: float = TIMEOUT_S
 
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
@@ -85,7 +90,9 @@ func _initialize() -> void:
 	# Wait for the project's autoloads to finish loading their data.
 	_run_tests.call_deferred()
 	# Watchdog: if a suite aborts before quit(), fail instead of hanging.
-	create_timer(TIMEOUT_S).timeout.connect(_on_timeout)
+	var mixed: bool = "".join(OS.get_cmdline_user_args()).contains(TestFilter.SHUFFLE)
+	_limit_s = SHUFFLE_TIMEOUT_S if mixed else TIMEOUT_S
+	create_timer(_limit_s).timeout.connect(_on_timeout)
 
 
 func _finish(code: int) -> void:
@@ -94,7 +101,7 @@ func _finish(code: int) -> void:
 
 
 func _on_timeout() -> void:
-	print("FAIL runner timed out after %d s" % int(TIMEOUT_S))
+	print("FAIL runner timed out after %d s" % int(_limit_s))
 	_finish(2)
 
 
@@ -131,6 +138,10 @@ func _run_tests() -> void:
 	var parsed: Dictionary = TestFilter.parse(filters, OS.get_cmdline_args())
 	var patterns: Array[String] = parsed["patterns"]
 	var problem: String = parsed["error"]
+	var shuffle: String = parsed["shuffle"]
+	if problem.is_empty() and not shuffle.is_empty():
+		files.assign(TestFilter.mix(PackedStringArray(files), shuffle))
+		print("MIXED ORDER: --shuffle=%s gives this order again." % shuffle)
 	var subset: String = ""
 	if problem.is_empty() and not patterns.is_empty():
 		var picked: Dictionary = TestFilter.select(PackedStringArray(files), patterns)
@@ -147,8 +158,9 @@ func _run_tests() -> void:
 		return
 	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
 	# Some tests move the game clock, tie it to a pretend host or leave a player on foot.
-	# Moving the clock past a morning also hands the live farm its new quests.
-	# These few values (RESET_PER_FILE, and held input actions) are put back before each file.
+	# Moving the clock past a morning also hands the live farm its new quests, camps, jobs and
+	# skill experience, so the whole farm goes back to a new one, as when the file runs alone.
+	# That, the few values in RESET_PER_FILE and held input actions are put back before each file.
 	# Other state is not reset, so a result can still depend on which files ran before it.
 	var start: Dictionary = {}
 	for owner_name: String in RESET_PER_FILE:
@@ -160,15 +172,20 @@ func _run_tests() -> void:
 				failed += 1
 				continue
 			var value: Variant = holder.get(property)
-			start[[holder, property]] = value.duplicate(true) if value is Dictionary else value
+			start[[holder, property]] = _copy(value)
+	var farm: Node = root.get_node(^"GameState")
+	var farm_values: Dictionary = _farm_values(farm)
+	if farm_values.is_empty():
+		print("FAIL the runner cannot reset GameState: it found no variables")
+		failed += 1
+	for property: StringName in farm_values:
+		start[[farm, property]] = farm_values[property]
 	# The instruments are objects, so their state goes back through their own dictionaries.
 	# Steering drift that one file left behind turned the rover in the next.
-	var farm: Node = root.get_node(^"GameState")
 	var start_sensors: Dictionary = farm.call(&"sensors_to_dict")
 	for file: String in files:
 		for key: Array in start:
-			var value: Variant = start[key]
-			(key[0] as Object).set(key[1], value.duplicate(true) if value is Dictionary else value)
+			(key[0] as Object).set(key[1], _copy(start[key]))
 		farm.call(&"sensors_from_dict", start_sensors)
 		# A test that pressed a button and never let go would steer the next file's menus.
 		for action: StringName in InputMap.get_actions():
@@ -245,7 +262,34 @@ func _run_tests() -> void:
 	print("Tests: %d passed, %d failed" % [passed, failed])
 	if not subset.is_empty():
 		print(subset)
+	if not shuffle.is_empty():
+		print("MIXED ORDER: --shuffle=%s gives this order again." % shuffle)
 	_finish(1 if failed > 0 else 0)
+
+
+## Every variable of the live farm that is plain data, copied. Those that hold an object (the
+## instruments, the random generator, other autoloads) are left alone.
+func _farm_values(farm: Node) -> Dictionary:
+	var values: Dictionary = {}
+	for property: Dictionary in farm.get_property_list():
+		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+			continue
+		var name: StringName = StringName(property["name"])
+		if _is_plain(farm.get(name)):
+			values[name] = _copy(farm.get(name))
+	return values
+
+
+static func _is_plain(value: Variant) -> bool:
+	if value is Dictionary:
+		return _is_plain(value.keys()) and _is_plain(value.values())
+	if value is Array:
+		return value.all(_is_plain)
+	return not typeof(value) in [TYPE_OBJECT, TYPE_CALLABLE, TYPE_SIGNAL]
+
+
+static func _copy(value: Variant) -> Variant:
+	return value.duplicate(true) if value is Dictionary or value is Array else value
 
 
 ## Runs one test method. Returns "" on a pass, else the reason it failed. A test fails if
