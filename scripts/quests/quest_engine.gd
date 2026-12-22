@@ -307,8 +307,8 @@ static func daily_quests() -> Array[Dictionary]:
 	return out
 
 
-## Host: the daily asks of the players in `present`. An ask of another day is
-## taken out, done or not: nothing is paid for it and nothing is lost. Today's
+## Host: the daily asks of the players in `present`. An ask of another day is not
+## moved on, and with `offers` it is taken out, done or not: nothing is paid for it and nothing is lost. Today's
 ## is moved on and paid as any player's own quest is. With `offers`, a player who
 ## holds none of today's is given one (pick_daily). True if anything changed.
 static func _update_dailies(farm: Node, all: Array[Dictionary], present: Array[String], offers: bool, played: Dictionary = {}) -> bool:
@@ -330,9 +330,12 @@ static func _update_dailies(farm: Node, all: Array[Dictionary], present: Array[S
 			if not own.has(id):
 				continue
 			if int((own[id] as Dictionary).get("accepted", -1)) != today:
-				own.erase(id)
-				last = str(quest.get("giver", ""))
-				moved = true
+				# A look without offers leaves it for the one that gives the next: who asked
+				# yesterday is known from this entry alone.
+				if offers:
+					own.erase(id)
+					last = str(quest.get("giver", ""))
+					moved = true
 			elif held.is_empty():
 				held = quest
 		if held.is_empty() and offers:

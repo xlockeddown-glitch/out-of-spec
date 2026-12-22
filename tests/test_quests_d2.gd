@@ -1177,6 +1177,33 @@ func _play_days(gs: GameStateScript, days: int, name: String, seen: Dictionary, 
 	return ""
 
 
+## A look without offers that comes first on a new day (a camp night is counted before the
+## morning's look) pays nothing for yesterday's ask and keeps who gave it.
+func test_a_look_before_the_mornings_keeps_who_asked_yesterday() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		for seed: int in range(1, 13):
+			var given: Array = []
+			for early: bool in [false, true]:
+				var gs: GameStateScript = _farm(3, false)
+				gs.set_world_seed(seed)
+				gs.ensure_player_rover(HOST)
+				var asked: Array[String] = []
+				for day: int in range(1, 8):
+					GameClock.elapsed_days = float(day - 1)
+					if early:
+						var paid: int = gs.credits
+						gs.update_quests([], false)
+						if gs.credits != paid:
+							return "Seed %d day %d: the early look paid." % [seed, day]
+					_morning(gs, day)
+					asked.append(str(_held(gs)))
+				given.append(asked)
+			if given[0] != given[1]:
+				return "Seed %d: %s without an early look, %s with one." % [seed, given[0], given[1]]
+		return "",
+		_only(ASKS + LATER))
+
+
 ## The list grew: an ask given by the build before is held and done as it was.
 func test_an_ask_of_the_build_before_survives_the_longer_list() -> String:
 	var saved: Array = []
