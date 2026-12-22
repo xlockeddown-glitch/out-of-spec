@@ -242,8 +242,12 @@ func test_people_speak_of_a_new_gift_then_now_and_then() -> String:
 		return "Later it is now and then, was %d days of 300." % later
 	if StationGifts.said_by("roz", given, 11, 7) != "" or StationGifts.said_by("bram", {}, 11, 7) != "":
 		return "Only who has something to say about what was given."
-	given["square_benches"] = { "by": ME, "day": 11, "farm": "Dust" }
-	return "" if StationGifts.said_by("bram", given, 12, 7) in StationGifts.row("square_benches")["people"]["bram"] else "The newest one goes first."
+	for newest: String in ["square_benches", "bram_second_bay"]:
+		given = { "square_benches": { "by": ME, "day": 10, "farm": "Dust" }, "bram_second_bay": { "by": ME, "day": 10, "farm": "Dust" } }
+		given[newest]["day"] = 11
+		if not StationGifts.said_by("bram", given, 12, 7) in StationGifts.row(newest)["people"]["bram"]:
+			return "The newest one goes first, that is %s." % newest
+	return ""
 
 
 ## On the talk screen it takes the place of small talk, and an errand line goes before it.
