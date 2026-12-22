@@ -230,6 +230,11 @@ func _ready() -> void:
 	old_panel.position = Vector3(-2.4, 2.45, -3.72)  # [PLACEHOLDER] spot, on the back wall left of the airlock
 	add_child(old_panel)
 	old_panel.clicked.connect(func() -> void: HygrometerCaseUI.open_for(self))
+	var cork_board := CorkBoard.new()
+	cork_board.name = "CorkBoard"
+	cork_board.position = Vector3(2.03, 2.72, -3.72)  # [PLACEHOLDER] spot, on the back wall between the airlock and the plan board
+	add_child(cork_board)
+	cork_board.clicked.connect(func() -> void: FormC1UI.open_for(self))
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))

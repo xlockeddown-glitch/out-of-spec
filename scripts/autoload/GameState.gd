@@ -34,6 +34,7 @@ signal recal_changed  # The Long Recal: offered, taken on, sent up, booked, judg
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
+signal credential_changed  # Form C-1: Sora-7's credential
 signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
 signal sticks_changed  # B Shift (slice 420)
@@ -601,6 +602,12 @@ var transfer_state: Dictionary = {}
 var transfer_stage: String:
 	get:
 		return TransferCase.stage_of(self)
+## Form C-1 (FormC1): empty until there is a fourth robot. The secret (what the capsule really is) never syncs.
+var credential_state: Dictionary = {}
+var credential_secret: Dictionary = {}
+var credential_stage: String:
+	get:
+		return FormC1.stage_of(self)
 ## The Ice Point's book of the day (slice 425): { day, next, served: { player: n } }. Host-run, saved.
 var coffee_book: Dictionary = {}
 ## Host only, not saved: open tickets { number: { player, day, taken_ms, until_ms } }.
@@ -1696,6 +1703,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"hut_state", "hut_secret",
 	"recal_state",
 	"transfer_state",
+	"credential_state", "credential_secret",
 	"certainty_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
@@ -1721,6 +1729,7 @@ const NOT_SAVED: Array[String] = [
 	"chet_stage", "hut_stage", "hut_holder",
 	"recal_stage",
 	"transfer_stage",
+	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
@@ -2089,6 +2098,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DoorGrease.problem(data["door_state"])
 	if data.has("transfer_state") and TransferCase.problem(data["transfer_state"]) != "":
 		return TransferCase.problem(data["transfer_state"])
+	if data.has("credential_state") and FormC1.problem(data["credential_state"], data.get("robots", {})) != "":
+		return FormC1.problem(data["credential_state"], data.get("robots", {}))
+	if data.has("credential_secret") and FormC1.secret_problem(data["credential_secret"]) != "":
+		return FormC1.secret_problem(data["credential_secret"])
 	if data.has("coffee_book") and CoffeeOrders.book_problem(data["coffee_book"]) != "":
 		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
@@ -2582,6 +2595,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	recal_changed.emit()
 	door_changed.emit()
 	transfer_changed.emit()
+	credential_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
 	sticks_changed.emit()
@@ -3269,6 +3283,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# player armed is taken back whenever the score does not count (a robot, a
 	# robot id of any kind, or the manager): a robot's is a local.
 	var played: int = sensor.next_score
+	var tried: int = played
 	sensor.next_score = MinigameScore.SKIPPED
 	if not MinigameScore.counts_for(performed_by, robot_id):
 		sensor.next_residual_scale = 1.0
@@ -3396,6 +3411,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		record["performed_name"] = CoopUI.player_name(performed_by, self)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)
+	FormC1.calibrated(self, record, robot_id, tried)
 	cal_log.append(record)
 	last_cal_records[instrument_id] = record
 	if use_standard and robot_id == "" and performed_by != MANAGER_ID:
@@ -3931,6 +3947,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
 	TransferCase.tick(self)
+	FormC1.tick(self)
 	WellRig.tidy(self)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
@@ -6115,6 +6132,10 @@ func _run_robot_cards() -> void:
 		for card: Dictionary in robot_cards(str(id)):
 			if _robot_job_tagged(str(id), card["job"]) or not _card_is_due(str(id), card):
 				continue
+			# Sora-7 may be suspended as it starts (FormC1). A card that has to wait then keeps its turn.
+			if card["job"] == JOB_CALIBRATE and str(id) == FormC1.robot_of(self) \
+					and not FormC1.signs_own(self, str(id)) and not _card_is_due(str(id), card):
+				continue
 			card["last_day"] = _latest_day_at(card["hour"])
 			match card["job"]:
 				JOB_CALIBRATE:
@@ -6242,6 +6263,9 @@ func _robot_water(robot_id: String, player_id: String) -> void:
 func _robot_calibrate(robot_id: String, card: Dictionary) -> void:
 	var player: String = card["added_by"]
 	var target: String = card["target"]
+	if FormC1.signs_own(self, robot_id):
+		_robot_calibrate_alone(robot_id, target, player)
+		return
 	var asks: bool = card.get("ask", false)
 	var on_plan: bool = ReviewPlan.on_plan(card)
 	if (asks or on_plan) and not is_interlock_overridden(robot_id):
@@ -6307,8 +6331,8 @@ func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: 
 	# Nor for a record that is not traceable (read against a bad standard).
 	if record["traceable"] and int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
 		_award_xp("robot_job", player_id)
-	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1." % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
-		record["result"], SP811.number(record["tur"], 1)])
+	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1.%s" % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
+		record["result"], SP811.number(record["tur"], 1), FormC1.signed_text(self, record, "phone_signed")])
 
 
 ## The tank a robot empties next: "main" for the dome's first tarantula, else the first
@@ -7368,6 +7392,7 @@ func _on_day_started(day: int) -> void:
 	_morning = true
 	# Odalys's night bench is done before Vance lands; what it says comes after his lines.
 	_rescue_notes.append_array(TransferCase.dawn(self, day))
+	_rescue_notes.append_array(FormC1.dawn(self, day))
 	# Time alone costs no trust, even when equipment or jobs are overdue.
 	_expire_jobs(day)
 	# The day that ended is tallied and grown first. Then the robots, then the
@@ -18092,6 +18117,31 @@ func transfer_kettle(player_id: String = HOST_PLAYER_ID) -> Dictionary:
 
 func transfer_leave_out(instrument_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return TransferCase.leave_out(self, player_id, instrument_id)
+
+
+## Form C-1, at the corkboard in the dome (FormC1).
+func credential_sponsor(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.sponsor(self, player_id)
+
+
+func credential_lock(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.keep_lock(self, player_id)
+
+
+func credential_measure(score: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.measure(self, player_id, score)
+
+
+func credential_submit(choice: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.submit(self, player_id, choice)
+
+
+func credential_retake(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.retake(self, player_id)
+
+
+func credential_keep(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.keep_concern(self, player_id)
 
 
 ## Host: its quest may move on at once. A new offer waits for the morning.

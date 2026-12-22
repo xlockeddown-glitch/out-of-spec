@@ -103,6 +103,7 @@ const SHOWN_BY: Dictionary = {
 	&"marmalade_changed": ["marmalade_state"],
 	&"door_changed": ["door_state"],
 	&"transfer_changed": ["transfer_state"],
+	&"credential_changed": ["credential_state"],
 	&"coffee_book_changed": ["coffee_book"],
 	&"groundfall_changed": ["groundfall_state"],
 	&"sticks_changed": ["sticks_state"],
@@ -115,7 +116,7 @@ const SHOWN_BY: Dictionary = {
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -143,6 +144,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot.erase("marmalade_secret")
 	snapshot.erase("old_std_secret")  # The old standards' true errors are the host's alone.
 	snapshot.erase("chet_secret")  # How far off Chet's eye is, and what is in his drum, are the host's alone.
+	snapshot.erase("credential_secret")  # What Sora-7's torque capsule really is (slice 448).
 	snapshot.erase("hut_secret")  # So is everything in his hut that nobody has measured yet.
 	snapshot.erase("door_secret")  # The dome door's true leak is the host's alone (slice 405).
 	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
