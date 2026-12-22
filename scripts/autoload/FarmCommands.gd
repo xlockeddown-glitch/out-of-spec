@@ -6,6 +6,7 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
 	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
@@ -15,9 +16,11 @@ const ACTIONS: Array[StringName] = [
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
 	&"door_hold", &"door_grease", &"door_wipe",
+	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
-	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"start_pairing", &"sell_slings",
+	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
+	&"start_pairing", &"sell_slings",
 	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
@@ -32,7 +35,7 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report_place", &"set_loadout", &"spend_xp_certificate", &"set_lab_coat_color"]
+const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report_place", &"set_loadout", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -60,7 +63,7 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
-const ON_A_MOON: Array[StringName] = [&"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence"]
+const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## Actions that may carry a mini-game's score (and optional helper id) after
@@ -525,6 +528,7 @@ func rover_parked(rover_id: String, at: Transform3D) -> void:
 func rover_at(rover_id: String, at: Vector3, speed_mps: float) -> void:
 	if not guest:
 		_farm().watch_sentinel(rover_id, at, speed_mps)
+		_farm().watch_vents(rover_id, at, _farm().local_player_id)
 
 
 ## Where the player goes among the action's arguments, or -1. Anything after it

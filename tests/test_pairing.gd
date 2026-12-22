@@ -197,6 +197,19 @@ func test_only_an_instrument_in_date_with_a_traceable_record_can_start_it() -> S
 		return "")
 
 
+func test_a_tagged_instrument_starts_nothing_and_one_under_way_goes_on() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+			if farm.set_tag_out(id, true) != "" or not _start(farm).contains("is tagged DO NOT USE"):
+				return "With the %s tagged out nothing starts: '%s'." % [id, _start(farm)]
+			farm.set_tag_out(id, false)
+			_set_error(farm, id, 0.0)
+		if _start(farm) != "" or farm.set_tag_out(GameState.HYGROMETER_ID, true) != "":
+			return "Setup: the pair must start, and then the tag goes on."
+		_pass(farm, 5.0, 5)
+		return "" if farm.pairing_state["hatched"] == 1 else "A tag is no harm to a pair under way: %s." % farm.pairing_state)
+
+
 func test_the_temperature_counts_only_with_the_thermometer_in_service() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		farm.owned_standards.erase("field_meter_dc")

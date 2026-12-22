@@ -69,6 +69,10 @@ func _in_dome(dome: Node) -> String:
 	if _all_text(panel) != before or not before.contains("U = 0.82 percentage points (k = 2)"):
 		return "The panel must show the reading and U, and nothing that moves with the true error."
 	GameState.hygrometer.error -= 1.4
+	GameState.set_tag_out(GameState.HYGROMETER_ID, true)
+	if not _all_text(panel).contains("RELATIVE HUMIDITY   reading --") or not _all_text(panel).contains("is tagged DO NOT USE"):
+		return "A tagged hygrometer has no reading to show: %s" % _all_text(panel)
+	GameState.set_tag_out(GameState.HYGROMETER_ID, false)
 	panel._start.pressed.emit()
 	if GameState.pairing_state["stage"] != "" or not panel._result.text.contains("inside its window"):
 		return "The sliders start outside the window, so the first press must be refused: '%s'." % panel._result.text

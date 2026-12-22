@@ -165,6 +165,9 @@ static func uncertainty(farm: Node, quantity: String) -> float:
 static func instrument_problem(farm: Node, quantity: String) -> String:
 	var id: String = QUANTITIES[quantity]["instrument"]
 	var label: String = instrument_label(id)
+	var tagged: String = TagOut.refusal(farm, id)
+	if tagged != "":
+		return tagged
 	if (farm.get_sensor(id) as DriftingSensor).is_overdue(GameClock.get_day_index()):
 		return "The %s is overdue for calibration. Calibrate it at the bench first." % label
 	if is_nan(uncertainty(farm, quantity)):

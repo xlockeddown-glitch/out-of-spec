@@ -72,6 +72,7 @@ func _ready() -> void:
 	GameState.enclosures_changed.connect(_on_farm_changed)
 	GameState.calibration_recorded.connect(_on_farm_changed.unbind(1))
 	GameState.upgrades_changed.connect(_on_farm_changed)
+	GameState.drift_exposure_changed.connect(_on_farm_changed)  # a tag went on or came off
 
 
 func _gauge(quantity: String) -> VBoxContainer:
@@ -225,9 +226,10 @@ func _refresh_gauge(quantity: String, pair: Array[String], running: bool, shown:
 	var inside: bool = trouble == "" and Pairing.holds(open, _reading(quantity))
 	var strip: ClimateStrip = gauge["strip"]
 	strip.show_climate(slider.min_value, slider.max_value, [Pairing.species_band(pair[0], quantity), Pairing.species_band(pair[1], quantity)],
-		Pairing.names(pair), band, open, _reading(quantity))
+		Pairing.names(pair), band, open, NAN if GameState.is_tagged(id) else _reading(quantity))
 	var title: Label = gauge["title"]
-	title.text = PlayerText.glue("%s   reading %s" % [TITLES[quantity], Pairing.value_text(_reading(quantity), quantity)])
+	title.text = PlayerText.glue("%s   reading %s" % [TITLES[quantity],
+		TagOut.NO_READING if GameState.is_tagged(id) else Pairing.value_text(_reading(quantity), quantity)])
 	title.add_theme_color_override(&"font_color", TEAL if inside else AMBER)
 	var note: Label = gauge["note"]
 	if trouble != "":
@@ -310,6 +312,8 @@ class ClimateStrip extends Control:
 		draw_rect(Rect2(0.0, top, size.x, tall), TRACK)
 		_bar(band, top, tall, AMBER)
 		_bar(window, top, tall, TEAL)
+		if is_nan(reading):
+			return
 		var x: float = x_of(reading)
 		draw_line(Vector2(x, top - 5.0), Vector2(x, size.y), NEEDLE, 3.0)
 
