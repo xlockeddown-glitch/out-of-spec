@@ -1085,7 +1085,7 @@ func _use_lift() -> void:
 func _on_lifts_changed() -> void:
 	_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(_zone_id(), _lift_depth()))
 	_told_hub = ""  # the prompt changed
-	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_phone_text())  # the deepest depth
+	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(_zone_id()), GameState.lab_phone_text())  # the deepest depth
 
 
 ## Down a hatch: the host takes the one rover down (to the start below, with its
@@ -1342,7 +1342,7 @@ func _on_lab_xp_changed() -> void:
 
 
 func _on_credibility_changed(_points: int) -> void:
-	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_phone_text())
+	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(_zone_id()), GameState.lab_phone_text())
 	_refresh_jobs_hud()
 
 

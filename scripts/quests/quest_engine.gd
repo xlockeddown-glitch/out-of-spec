@@ -815,10 +815,11 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 static func _post_phone(farm: Node, line: String, posted: Dictionary, owner: String) -> void:
 	if owner != "":
 		if posted.has(line) and str(posted[line]) != owner:
+			Letters.keep(farm, TransferCase.signed_off(farm, PlayerText.clean(line)), owner)  # theirs to read again too
 			return
 		if not posted.has(line):
 			posted[line] = owner
-	farm.post_phone(line)
+	farm.post_phone(line, owner)
 
 
 ## "250 lab XP, 1 quest point": what the quest pays, for the phone.
