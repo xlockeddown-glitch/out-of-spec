@@ -12,6 +12,8 @@ const CREAM: Color = Color("#F6ECD6")
 const MINT: Color = Color("#8FD9B6")
 const ORANGE: Color = Color(0.91, 0.53, 0.23)
 const INK: Color = Color("#3B3226")
+## The current stop on the cream card: a dark orange, at least 4.5 to 1 (ORANGE is for the dark panel).
+const ORANGE_ON_CREAM: Color = Color("#9A4300")
 const BODY: int = 24
 const SMALL: int = 22
 const REACH_SLACK: float = 1.0
@@ -225,7 +227,7 @@ func _refresh() -> void:
 	for child: Node in _table.get_children():
 		child.queue_free()
 	var status: Dictionary = GameState.coffee_truck_status()
-	_row(str(status.get("now", "")), ORANGE, true)
+	_row(str(status.get("now", "")), ORANGE_ON_CREAM, true)
 	_row(str(status.get("next", "")), INK, false)
 	var pose: Dictionary = GameState.coffee_truck_pose()
 	for stop: Dictionary in CoffeeTruck.stops():
@@ -233,7 +235,7 @@ func _refresh() -> void:
 		var tag: String = ""
 		if here:
 			tag = "  (heading there)" if bool(pose.get("driving", false)) else "  (here now)"
-		_row("%s   %s to %s%s" % [str(stop["name"]), clock_text(float(stop["arrive"])), clock_text(float(stop["until"])), tag], ORANGE if here else INK, false)
+		_row("%s   %s to %s%s" % [str(stop["name"]), clock_text(float(stop["arrive"])), clock_text(float(stop["until"])), tag], ORANGE_ON_CREAM if here else INK, false)
 	if _buttons.has("shift"):
 		_buttons["shift"].text = "Work a shift  (%d left today)" % orders_left(GameState.local_player_id)
 	_stops.clear()
