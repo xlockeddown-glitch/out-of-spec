@@ -406,6 +406,17 @@ func test_field_phone_hud_shows_pinned_open_quest_and_hides_otherwise() -> Strin
 			if label.visible:
 				problem = "HUD pinned line must hide when switched to another farm seed."
 
+	# With nothing pinned, an opening quest is there as the next one, not as a pin.
+	if problem == "":
+		var job: int = GameState.tractor_job
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		QuestPin.reset()
+		GameState.quest_state = { "read_the_probe": _open_entry() }
+		GameState.quests_changed.emit()
+		if not label.visible or not label.text.begins_with("NEXT: Read the Probe - "):
+			problem = "The phone must show the next opening quest, got visible=%s text='%s'." % [label.visible, label.text]
+		GameState.tractor_job = job
+
 	_free(hud)
 	_restore(snap)
 	return problem

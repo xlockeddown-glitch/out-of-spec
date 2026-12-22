@@ -1826,7 +1826,7 @@ static func progress_text(farm: Node, step: Dictionary, owner: String = "") -> S
 			var where_made: String = "out in a zone" if zone == "" else "in %s" % zone_label
 			if check_value(farm, step, [], owner) >= 1:
 				return "Field calibration made %s before the next %s window" % [where_made.trim_prefix("out "), moon_name]
-			return "Calibrate a gauge %s before the next %s window. %s" % [where_made, moon_name, Shuttle.window_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
+			return "Calibrate a gauge %s before the next %s window. %s" % [where_made, moon_name, Shuttle.timetable_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
 		"probe_read":
 			var read: bool = check_value(farm, step, [], owner) >= 1
 			var spot: String = "depth %s of %s" % [SP811.integer(int(step.get("depth", 0))), zone_label]

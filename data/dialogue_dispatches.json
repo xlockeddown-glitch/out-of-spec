@@ -251,7 +251,7 @@
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
-        "read_the_probe_offer": "Walk up to the soil probe in the plot and read what it says. Then ask whether it is right.",
+        "read_the_probe_offer": "[PLACEHOLDER] Walk up to the soil probe just outside the plot, on its south side, and read what it says. Then ask whether it is right.",
         "read_the_probe_done": "That is what it says. Whether it is right is a different question.",
         "first_calibration_offer": "Calibrate any instrument at the bench in the dome. The hygrometer is overdue.",
         "first_calibration_done": "One calibration, on the record. I have a job about the soil probe next: The Thirsty Probe.",

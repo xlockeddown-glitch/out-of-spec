@@ -801,6 +801,9 @@ var olympus_markers: Dictionary = {}
 ## Host only, not saved or synced: the cold of players who left the caves, kept for the grace
 ## (IceDepth.COLD_GRACE_HOURS): player id -> [their cold_since stamp, the elapsed_days they left].
 var _cold_kept: Dictionary = {}
+## Host only: travellers put at the Outer Moons' hub by a load or a rejoin, not by climbing out. Their
+## next place is that hub's own arrival, which leaves their dose as it is (_set_place).
+var _dose_carried: Dictionary = {}
 ## Host only, not saved: the cold zone a farm was opened in, until the host's first place is heard ("" = none).
 var _cold_opened_in: String = ""
 ## Host: player id -> Time.get_ticks_msec() of their last accepted belt miss (not saved).
@@ -1771,7 +1774,7 @@ const NOT_SAVED: Array[String] = [
 	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2567,6 +2570,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	var cold_left: Array = _cold_left_with()
 	_prune_cold()
 	_cold_kept.clear()
+	_dose_carried.clear()
 	_keep_cold_on_opening(cold_left)
 	_belt_miss_at.clear()
 	_tractor_walked_m = 0.0
@@ -7147,7 +7151,7 @@ func _restore_trip_on_return(player_id: String) -> void:
 		badge_dose.erase(player_id)
 		shuttle_trips_changed.emit()
 		return
-	_set_place(player_id, str(shuttle_trips[player_id]["moon"]), 0)
+	_put_at_hub(player_id)
 
 
 ## True when every player here has a trip (the farm is empty of anyone to be audited).
@@ -7303,7 +7307,32 @@ func _settle_trips_on_load() -> void:
 			# forget everyone, so the host opens at the farm in the rover, as on any load.
 			post_phone(Shuttle.text("expedition_over_text" if planned else "trip_over_text") % Shuttle.moon_name(moon))
 		else:
-			_set_place(id, str(shuttle_trips[id]["moon"]), 0)
+			_put_at_hub(id)
+
+
+## Host: puts a traveller who is back in the game at their trip's hub, with the dose they had: only
+## climbing out or the shelter clears it, so leaving the game is no way out of it.
+func _put_at_hub(player_id: String) -> void:
+	_dose_carried[player_id] = true
+	_set_place(player_id, str(shuttle_trips[player_id]["moon"]), 0)
+	_dose_carried[player_id] = true
+
+
+## Host, after a load has put the host's player at a long haul's hub: down to the claim or cave depth they
+## were saved at, with their cold and dose going on. False (they stay at the hub) for anywhere else, or a
+## depth that is not one the farm lets them be at.
+func go_down_as_saved(depth: int) -> bool:
+	var haul: String = place_of(local_player_id)
+	var refused: bool = true
+	if depth >= 1 and haul == BeltDepth.ZONE:
+		refused = depth > BeltDepth.MAX_DEPTH or BeltDepth.deep_gate_problem(depth, lab_level(), is_lift_repaired(haul, BeltHazards.STATION_DEPTH)) != ""
+	elif depth >= 1 and haul == MoonDepth.ZONE:
+		refused = depth > MoonDepth.MAX_DEPTH or MoonDepth.deep_gate_problem(depth, lab_level(), is_lift_repaired(haul, MoonDepth.LIFT_DEPTH)) != ""
+	if refused or FarmCommands.guest or not shuttle_trips.has(local_player_id):
+		return false
+	player_places[local_player_id] = [haul, depth]  # already there, so the dose since the last hatch counts at this depth
+	_set_place(local_player_id, haul, depth)
+	return true
 
 
 ## Where a player stands on the farm: their walking pose if they are out, the
@@ -9066,6 +9095,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = _exposure_place(player_id)
+	var dose_carried: bool = _dose_carried.erase(player_id)
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
@@ -9081,7 +9111,8 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place == Shuttle.OUTER_MOONS and depth == 0:
 		if climbing_out and not FarmCommands.guest:
 			badge_dose[player_id] = float((dose_state.get(player_id, DoseRules.fresh(0.0)) as Array)[0])  # the badge's dose, before the shelter clears it
-		_reset_moon_dose(player_id)
+		if not dose_carried:
+			_reset_moon_dose(player_id)
 
 
 ## Host: folds `player_id`'s dose to now at the depth they are leaving (DoseRules.fold), and wears a

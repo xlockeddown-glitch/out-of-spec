@@ -6,6 +6,8 @@ extends RefCounted
 ## At most one quest is pinned per farm seed (keyed by GameState.world_seed).
 
 const SECTION: String = "pin"
+## The quests a player has unpinned on a farm: the guide does not bring those up by itself.
+const UNPINNED: String = "unpinned"
 
 ## Overridable so a test writes elsewhere.
 static var path: String = "user://quests_pin.cfg"
@@ -52,17 +54,40 @@ static func pin(id: String) -> void:
 	if pinned() == id:
 		return
 	_config().set_value(SECTION, _key(), id)
+	if declined(id):
+		_set_unpinned(_unpinned().filter(func(other: Variant) -> bool: return not (other is String and other == id)))
 	_config().save(path)
 	_notify()
 
 
-## Clears the pinned quest for the current farm seed.
+## Clears the pinned quest for the current farm seed, and remembers that the player did.
 static func unpin() -> void:
 	if not _config().has_section_key(SECTION, _key()):
 		return
+	var id: String = pinned()
+	if id != "" and not declined(id):
+		_set_unpinned(_unpinned() + [id])
 	_config().erase_section_key(SECTION, _key())
 	_config().save(path)
 	_notify()
+
+
+## True for a quest the player has unpinned on this farm and not pinned again since.
+static func declined(id: String) -> bool:
+	return _unpinned().any(func(other: Variant) -> bool: return other is String and other == id)
+
+
+static func _unpinned() -> Array:
+	var kept: Variant = _config().get_value(UNPINNED, _key(), [])
+	return kept if kept is Array else []
+
+
+static func _set_unpinned(ids: Array) -> void:
+	if ids.is_empty():
+		if _config().has_section_key(UNPINNED, _key()):
+			_config().erase_section_key(UNPINNED, _key())
+	else:
+		_config().set_value(UNPINNED, _key(), ids)
 
 
 ## Toggles `id`: unpins if it is currently pinned, otherwise pins it.
@@ -71,6 +96,11 @@ static func toggle(id: String) -> void:
 		unpin()
 	else:
 		pin(id)
+
+
+## Has every listener look again: something else that decides what is guided has changed.
+static func refresh() -> void:
+	_notify()
 
 
 static func _notify() -> void:
