@@ -24,11 +24,24 @@ var _close: Button
 ## Per quantity: { "box", "strip", "slider", "note" }.
 ## The panel's width, and how wide it gets where larger text leaves a lower screen: fewer lines wrap.
 const WIDE: float = 900.0
+## With two gauges side by side, so all of it shows under the status card at the plain text size.
+const WIDE_TWO: float = 1000.0
 const WIDER: float = 1240.0
 const LOW_SCREEN: float = 1000.0
 
+## The shortest the scrolling part gets, and one step of the pad or the arrow keys in it.
+const SCROLL_MIN: float = 120.0
+const SCROLL_STEP: int = 80
+
 var _panel: PanelContainer
 var _column: VBoxContainer
+## What scrolls where the screen under the status card is too low for all of it: everything but
+## the buttons and what they answer.
+var _scroll: ScrollContainer
+var _body: VBoxContainer
+## The gauges, side by side when there are two.
+var _grid: GridContainer
+var _low: bool = false
 var _gauges: Dictionary = {}
 var _busy: bool = false
 var _shown_progress: String = ""
@@ -52,9 +65,18 @@ func _ready() -> void:
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	center.add_child(panel)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override(&"separation", 8)
+	panel.add_child(outer)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	outer.add_child(_scroll)
 	var column := VBoxContainer.new()
 	_column = column
-	panel.add_child(column)
+	_body = column
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(column)
 	column.add_child(PlanBoardUI._label("PAIRING TANK", TEAL, 30))
 	_hint = PlanBoardUI._label("", DIM, 18)
 	column.add_child(_hint)
@@ -70,19 +92,29 @@ func _ready() -> void:
 	pick.add_child(_male)
 	_status = PlanBoardUI._label("", TEXT, 20)
 	column.add_child(_status)
+	_grid = GridContainer.new()
+	_grid.add_theme_constant_override(&"h_separation", 28)
+	_grid.add_theme_constant_override(&"v_separation", 10)
+	column.add_child(_grid)
 	for quantity: String in Pairing.QUANTITIES:
-		column.add_child(_gauge(quantity))
+		_grid.add_child(_gauge(quantity))
 	_fact = PlanBoardUI._label("", DIM, 18)
 	column.add_child(_fact)
-	_start = PlanBoardUI._button("LET THEM MEET")
-	_start.pressed.connect(_on_start)
-	column.add_child(_start)
 	_result = PlanBoardUI._label("", AMBER, 20)
-	column.add_child(_result)
+	_result.hide()
+	outer.add_child(_result)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override(&"separation", 12)
+	outer.add_child(buttons)
+	_start = PlanBoardUI._button("LET THEM MEET")
+	_start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start.pressed.connect(_on_start)
+	buttons.add_child(_start)
 	_close = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_close.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	_close.pressed.connect(hide)
-	column.add_child(_close)
+	buttons.add_child(_close)
+	_mother.focus_entered.connect(func() -> void: _scroll.set_deferred(&"scroll_vertical", 0))
 	hide()
 	GameState.pairing_changed.connect(_on_farm_changed)
 	GameState.enclosures_changed.connect(_on_farm_changed)
@@ -93,6 +125,7 @@ func _ready() -> void:
 
 func _gauge(quantity: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var title: Label = PlanBoardUI._label("", TEXT, 20)
 	var strip := ClimateStrip.new()
 	strip.custom_minimum_size = Vector2(0, 84)
@@ -100,6 +133,7 @@ func _gauge(quantity: String) -> VBoxContainer:
 	slider.step = Pairing.STEP
 	slider.custom_minimum_size = Vector2(0, 28)
 	slider.value_changed.connect(_refresh.unbind(1))
+	slider.focus_entered.connect(_show_gauge.bind(box), CONNECT_DEFERRED)
 	var note: Label = PlanBoardUI._label("", DIM, 18)
 	for part: Control in [title, strip, slider, note]:
 		box.add_child(part)
@@ -114,10 +148,12 @@ func open() -> void:
 	_fill_picker()
 	_put_sliders()
 	var low: bool = get_viewport_rect().size.y < LOW_SCREEN
-	_panel.custom_minimum_size.x = WIDER if low else WIDE
+	_low = low
 	_column.add_theme_constant_override(&"separation", 4 if low else 10)
 	show()
 	_refresh()
+	_scroll.scroll_vertical = 0
+	_fit()
 	(_close if _mother.disabled else _mother).grab_focus()
 
 
@@ -129,12 +165,35 @@ func _unhandled_input(event: InputEvent) -> void:
 		hide()
 	elif event.is_action_pressed(&"swap_scene"):
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true):
+		# Nothing more to pick that way: the pad and the arrow keys move the text.
+		get_viewport().set_input_as_handled()
+		_scroll.scroll_vertical += SCROLL_STEP * (-1 if event.is_action_pressed(&"ui_up", true) else 1)
 
 
 ## The days left move with the clock.
 func _process(_delta: float) -> void:
 	if visible and Pairing.progress_text(GameState) != _shown_progress:
 		_refresh()
+	if visible:
+		_fit()
+
+
+## Never over the dome's status card: all of it shows where there is room under the card, and
+## where there is not, the part over the buttons scrolls.
+func _fit() -> void:
+	_result.visible = _result.text != ""
+	var chrome: float = _panel.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var tall: float = maxf(minf(_body.get_combined_minimum_size().y, TankCloseup.panel_room(self) - chrome), SCROLL_MIN)
+	if absf(tall - _scroll.custom_minimum_size.y) > 0.5:
+		_scroll.custom_minimum_size.y = tall
+
+
+## With the pad on a slider, all of its gauge shows, and as much under it as there is room for.
+func _show_gauge(box: Control) -> void:
+	if visible and box.is_visible_in_tree():
+		_scroll.ensure_control_visible(_fact)
+		_scroll.ensure_control_visible(box)
 
 
 ## Another player may start a pairing, or calibrate, while this is open.
@@ -210,8 +269,12 @@ func _refresh() -> void:
 		_status.text = problem if problem != "" else "Stand each reading in the teal window. The amber is the guard band: her eggs could do well there, but your instrument can't promise it."
 	_male.text = "with a male on loan" if not running or state["stage"] == Pairing.COURTING else "on her own: he has gone home"
 	var judged: Array[String] = Pairing._running(state) if running else Pairing.judged(GameState)
+	var shown: int = 0
 	for quantity: String in _gauges:
 		_refresh_gauge(quantity, mother, running, problem == "" and quantity in judged)
+		shown += 1 if (_gauges[quantity]["box"] as Control).visible else 0
+	_grid.columns = maxi(shown, 1)
+	_panel.custom_minimum_size.x = WIDER if _low else WIDE_TWO if shown > 1 else WIDE
 	_fact.text = Pairing.fact(state["stage"])
 	_start.visible = not running
 	_start.disabled = _busy or problem != ""

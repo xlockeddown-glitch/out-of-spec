@@ -2,8 +2,10 @@ class_name TankCloseup
 extends Node
 ## A closer look at a tank: a click on one brings the dome's camera up to its spider, framed in the
 ## part of the screen that the tank's panel, the status card and the hint line leave free. Closing
-## the panel, Esc, B or a click on nothing takes it back to exactly where it was. Only this player's
-## own picture: nothing here is sent, saved or counted. Every number is [PLACEHOLDER].
+## the panel, Esc, B or a click on nothing takes it back to exactly where it was. With the feeder cup
+## in hand (FeederBox) a click on her own tank feeds her and stays, and a roach in with her is in the
+## picture too. Only this player's own picture: nothing here is sent, saved or counted. Every number
+## is [PLACEHOLDER].
 
 ## Seconds a glide takes. With reduced effects it is a cut.
 const GLIDE_S: float = 0.6
@@ -18,8 +20,15 @@ const PITCH_CLIMBER: float = 6.0
 const MIN_FREE_PX: float = 200.0
 ## Kept clear around a panel, the card and the hint line.
 const GAP_PX: float = 16.0
-## The spider must move this share of the lens's distance before the lens follows her.
+## A panel at the lower left ends this far over the screen's foot (the hint line is there), and
+## comes no nearer its top than this.
+const PANEL_FOOT_PX: float = 88.0
+const PANEL_EDGE_PX: float = 24.0
+## The spider may move this share of the lens's distance before the lens goes after her. With reduced
+## effects the lens then cuts to her; otherwise it trails her by half of it, with no step.
 const FOLLOW: float = 0.05
+## How fast the lens closes on where it should be while it follows, per second.
+const FOLLOW_RATE: float = 4.0
 ## Seconds between looks for somebody who has walked in front of the lens.
 const LOOK_S: float = 0.3
 ## How far around the line of sight counts as in front, in shares of the spider's size.
@@ -33,6 +42,14 @@ const BED: float = 0.25
 const NEAREST: float = 0.25
 ## [PLACEHOLDER] The way back when no panel is open, with the key or button for it.
 const BACK_TEXT: String = "BACK  (%s)"
+## [PLACEHOLDER] The hint line while close: with mouse and keys (the key for back), with the pad (the
+## buttons to use and for back), and beside an open panel.
+const HINT_KEYS: String = "Up close. Click another tank to look at it. Click anywhere else, or press %s, to step back."
+const HINT_PAD: String = "Up close. D-pad and %s: another tank. %s: step back."
+const HINT_PANEL: String = "Up close. Close the panel to step back."
+const HINT_PICK: String = "  ·  %s: step back"
+## Behind the hint line while close, so it reads over a bright floor.
+const PLATE := Color(0.03, 0.05, 0.06, 0.8)
 
 var camera: Camera3D
 var pointer: DomePadPointer
@@ -52,6 +69,8 @@ var _from: Transform3D
 var _from_fov: float = 0.0
 var _from_near: float = 0.0
 var _goal: Transform3D
+## Where the lens should be by where she is now, less the slack she has (FOLLOW).
+var _want: Transform3D
 var _goal_fov: float = 0.0
 var _t: float = 1.0
 ## 0.0 at home, 1.0 close.
@@ -63,6 +82,8 @@ var _look_wait: float = 0.0
 ## What stood in front of the lens, and how see-through it was before.
 var _faded: Dictionary[int, float] = {}
 var _back: Button
+var _plate: StyleBoxFlat
+var _plated: bool = false
 
 
 func setup(dome_camera: Camera3D, ui: Node, pad_pointer: DomePadPointer, status_card: Control, hint_line: Control) -> void:
@@ -79,6 +100,10 @@ func setup(dome_camera: Camera3D, ui: Node, pad_pointer: DomePadPointer, status_
 	_back.pressed.connect(leave)
 	_back.hide()
 	ui.add_child(_back)
+	_plate = StyleBoxFlat.new()
+	_plate.bg_color = PLATE
+	_plate.set_corner_radius_all(8)
+	_plate.set_content_margin_all(8.0)
 
 
 ## A click on `click` looks at the first of `subjects` that is to be seen in `tank`. `panel` is the
@@ -86,6 +111,7 @@ func setup(dome_camera: Camera3D, ui: Node, pad_pointer: DomePadPointer, status_
 func watch(click: Clickable, tank: Node3D, subjects: Array[Node3D], panel: Control = null) -> void:
 	_watched[click] = { "tank": tank, "subjects": subjects, "panel": panel }
 	click.clicked.connect(_on_clicked.bind(click))
+	click.done_instead.connect(_on_instead.bind(click))
 
 
 ## The tank the lens is at or going to, or null.
@@ -114,6 +140,33 @@ func _on_clicked(click: Clickable) -> void:
 		_look(click)
 
 
+## While close, a click that did something else to another tank (fed its spider) still takes the lens
+## there. Her own tank keeps it; so does a tank with nobody to see.
+func _on_instead(click: Clickable) -> void:
+	if _at != null and click != _at and camera.current and not _pose(click, free_rect(click)).is_empty():
+		_look(click)
+
+
+## What the dome's hint line says while close and nothing else has the line, or "" at home.
+func hint_text() -> String:
+	if _at == null:
+		return ""
+	var panel: Control = _panel_of(_at)
+	if panel != null and panel.is_visible_in_tree():
+		return HINT_PANEL
+	if Controls.shown_pad():
+		return HINT_PAD % [Controls.prompt(&"interact"), Controls.prompt(&"ui_cancel")]
+	return HINT_KEYS % Controls.prompt(&"ui_cancel")
+
+
+## What goes after the name of the pad's pick on the hint line while close: the way back.
+func pick_tail() -> String:
+	var panel: Control = _panel_of(_at)
+	if _at == null or (panel != null and panel.is_visible_in_tree()):
+		return ""
+	return HINT_PICK % Controls.prompt(&"ui_cancel")
+
+
 func _look(click: Clickable) -> void:
 	if not is_instance_valid(click) or not is_inside_tree():
 		return
@@ -132,7 +185,7 @@ func _look(click: Clickable) -> void:
 	_look_wait = 0.0
 	if pointer != null:
 		pointer.always_seen = click
-	_aim(true)
+	_aim(true, 0.0)
 	_move(0.0)
 
 
@@ -165,13 +218,14 @@ func advance(delta: float) -> void:
 		if _must_leave():
 			leave()
 		else:
-			_aim(false)
+			_aim(false, delta)
 	if _at != null:
 		_look_wait -= delta
 		if _look_wait <= 0.0:
 			_look_wait = LOOK_S
 			_clear_the_view()
 		_show_back()
+	_show_plate()
 	_move(delta)
 
 
@@ -223,23 +277,60 @@ func _show_back() -> void:
 		_back.visible = wanted
 
 
-## Sets the goal by where the spider is now. She has to move a little before the lens follows.
-func _aim(fresh: bool) -> void:
+## Sets the goal by where she is now. A fresh look glides there. After that the lens goes after her
+## without a new glide: she has a little slack, and past it the goal trails her and closes in softly.
+## While she pounces the aim holds still.
+func _aim(fresh: bool, delta: float) -> void:
 	var pose: Dictionary = _pose(_at, free_rect(_at))
 	if pose.is_empty():
 		leave()
 		return
-	var goal: Transform3D = pose["transform"]
-	if not fresh and goal.origin.distance_to(_goal.origin) <= FOLLOW * float(pose["distance"]) \
-			and goal.basis.z.dot(_goal.basis.z) > 0.999:
+	var target: Transform3D = pose["transform"]
+	if fresh:
+		_from = camera.global_transform
+		_from_fov = camera.fov
+		_from_near = _near
+		_goal = target
+		_want = target
+		_goal_fov = FOV
+		_t = 0.0
+		_look_wait = 0.0
 		return
-	_from = camera.global_transform
-	_from_fov = camera.fov
-	_from_near = _near
-	_goal = goal
-	_goal_fov = FOV
-	_t = 0.0
-	_look_wait = 0.0
+	var dish: SpiderDish = _dish_of(_at)
+	if dish != null and dish.pouncing():
+		return
+	var slack: float = FOLLOW * float(pose["distance"])
+	var off: Vector3 = target.origin - _want.origin
+	if GameSettings.reduced_effects():
+		if off.length() > slack or target.basis.z.dot(_want.basis.z) <= 0.999:
+			_want = target
+		_goal = _want
+		return
+	if off.length() > slack / 2.0:
+		_want.origin = target.origin - off.normalized() * slack / 2.0
+	if target.basis.z.dot(_want.basis.z) <= 0.999:
+		_want.basis = target.basis
+	if not _goal.is_equal_approx(_want):
+		_goal = _goal.interpolate_with(_want, 1.0 - exp(-delta * FOLLOW_RATE))
+
+
+## Her dish and roach (SpiderDish), where the tank has them.
+func _dish_of(click: Clickable) -> SpiderDish:
+	if click == null or not _watched.has(click) or not is_instance_valid(_watched[click]["tank"]):
+		return null
+	return (_watched[click]["tank"] as Node).get_node_or_null(^"SpiderDish") as SpiderDish
+
+
+## The hint line gets a dark plate behind it while close.
+func _show_plate() -> void:
+	var wanted: bool = _at != null
+	if wanted == _plated or hint == null or not is_instance_valid(hint):
+		return
+	_plated = wanted
+	if wanted:
+		hint.add_theme_stylebox_override(&"normal", _plate)
+	else:
+		hint.remove_theme_stylebox_override(&"normal")
 
 
 func _move(delta: float) -> void:
@@ -271,6 +362,7 @@ func _exit_tree() -> void:
 	_away = false
 	_near = 0.0
 	_fade()
+	_show_plate()
 	if pointer != null and is_instance_valid(pointer):
 		pointer.always_seen = null
 
@@ -290,13 +382,36 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		# The lens is inside the box that takes this tank's clicks, and the rest of the room is at
 		# an odd angle from here. So a click is for another tank (straight there), for something
-		# to pick up in this one, or else the way back.
+		# to pick up in this one, for her own tank with the feeder cup in hand (she is fed, and the
+		# lens stays), or else the way back.
 		get_viewport().set_input_as_handled()
-		var found: Clickable = _under((event as InputEventMouseButton).position)
+		var spot: Vector2 = (event as InputEventMouseButton).position
+		var found: Clickable = _under(spot)
 		if found != null and (_watched.has(found) or (_watched[_at]["tank"] as Node).is_ancestor_of(found)):
 			found.activate()
+		elif _at.instead.is_valid() and on_her_tank(spot):
+			_at.activate()
 		else:
 			leave()
+
+
+## True when this spot of the screen is on the glass of the tank the lens is at.
+func on_her_tank(spot: Vector2) -> bool:
+	if _at == null or not _watched.has(_at):
+		return false
+	var glass: Node = (_watched[_at]["tank"] as Node).get_node_or_null(^"TankModel")
+	if glass == null:
+		return false
+	var from: Vector3 = camera.project_ray_origin(spot)
+	var way: Vector3 = camera.project_ray_normal(spot)
+	for part: Node in [glass] + glass.find_children("*", "GeometryInstance3D", true, false):
+		var shape := part as GeometryInstance3D
+		if shape == null or not _solid(shape) or not shape.is_visible_in_tree():
+			continue
+		var box: AABB = shape.global_transform * shape.get_aabb()
+		if box.has_point(from) or box.intersects_ray(from, way) != null:
+			return true
+	return false
 
 
 ## The thing to click under this spot of the screen as the lens sees it now, past the box of the
@@ -333,6 +448,16 @@ func free_rect(click: Clickable) -> Rect2:
 	if card != null and card.is_visible_in_tree():
 		free = _beside(free, card.get_global_rect())
 	return free
+
+
+## How tall a panel at the lower left may be, so that it stays under the dome's status card (its
+## sibling, where there is one) and over the hint line.
+static func panel_room(panel: Control) -> float:
+	var top: float = PANEL_EDGE_PX
+	var status: Control = panel.get_parent().get_node_or_null(^"StatusPanel") as Control if panel.get_parent() != null else null
+	if status != null and status.is_visible_in_tree():
+		top = status.get_global_rect().end.y + GAP_PX
+	return panel.get_viewport_rect().size.y - PANEL_FOOT_PX - top
 
 
 ## The largest part of `free` that is clear of `taken`.
@@ -373,6 +498,20 @@ func subject_points(click: Clickable) -> PackedVector3Array:
 	return points
 
 
+## What the lens frames: her, and the roach in with her while it is there.
+func framed_points(click: Clickable) -> PackedVector3Array:
+	var points: PackedVector3Array = subject_points(click)
+	var dish: SpiderDish = _dish_of(click)
+	var roach: Node3D = dish.roach_seen() if dish != null else null
+	if points.is_empty() or roach == null:
+		return points
+	for part: Node in roach.find_children("*", "GeometryInstance3D", true, false):
+		var shape := part as GeometryInstance3D
+		for i: int in 8:
+			points.append(shape.global_transform * shape.get_aabb().get_endpoint(i))
+	return points
+
+
 ## A model, a box or a sign: what has a shape of its own. Not sparks or mist.
 static func _solid(shape: GeometryInstance3D) -> bool:
 	return shape is MeshInstance3D or shape is CSGShape3D or shape is SpriteBase3D or shape is Label3D \
@@ -397,7 +536,7 @@ func _front(tank: Node3D, from: Vector3) -> Vector3:
 func _pose(click: Clickable, free: Rect2) -> Dictionary:
 	if not _watched.has(click) or minf(free.size.x, free.size.y) < MIN_FREE_PX:
 		return {}
-	var points: PackedVector3Array = subject_points(click)
+	var points: PackedVector3Array = framed_points(click)
 	if points.is_empty():
 		return {}
 	var bounds := AABB(points[0], Vector3.ZERO)
@@ -447,7 +586,8 @@ static func _seen_box(points: PackedVector3Array, at: Vector3, tan_h: float, tan
 # --- Nothing in front of the lens ---
 
 ## What would be in front of the lens: the glass and frame of her own tank, the signs that show
-## through everything, and whatever else stands between the lens's place and her. Not the room.
+## through everything, and whatever else stands between the lens's place and her. Not the room, and
+## not her water dish or the roach in with her.
 func in_the_way() -> Array[GeometryInstance3D]:
 	var found: Array[GeometryInstance3D] = []
 	if _at == null or not is_instance_valid(_at) or not _watched.has(_at):
@@ -459,6 +599,7 @@ func in_the_way() -> Array[GeometryInstance3D]:
 	for point: Vector3 in points:
 		bounds = bounds.expand(point)
 	var tank: Node3D = _watched[_at]["tank"]
+	var dish: SpiderDish = _dish_of(_at)
 	var around: float = bounds.get_longest_axis_size() * SIGHT
 	var shells: Array[GeometryInstance3D] = []
 	var largest: float = 0.0
@@ -471,7 +612,7 @@ func in_the_way() -> Array[GeometryInstance3D]:
 			continue
 		var box: AABB = shape.global_transform * shape.get_aabb()
 		if tank.is_ancestor_of(shape):
-			if _is_subject(shape):
+			if _is_subject(shape) or (dish != null and dish.is_ancestor_of(shape)):
 				continue
 			if box.encloses(bounds):
 				shells.append(shape)

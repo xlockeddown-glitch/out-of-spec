@@ -12,6 +12,8 @@ var _result := PlanBoardUI._label("", SkillsUI.TEAL, 18)
 var _close := PlanBoardUI._button("Close")
 var _blocked_before: bool
 var _busy: bool = false
+var _box: PanelContainer
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -36,6 +38,7 @@ func _ready() -> void:
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	center.add_child(panel)
+	_box = panel
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
@@ -44,6 +47,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	column.add_child(scroll)
+	_scroll = scroll
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 10)
 	scroll.add_child(_rows)
@@ -51,15 +55,24 @@ func _ready() -> void:
 	column.add_child(_result)
 	_close.pressed.connect(close)
 	column.add_child(_close)
-	resized.connect(_fit.bind(scroll))
-	_fit(scroll)
+	_fit()
 	GameState.substrates_changed.connect(_refresh)
 	GameState.molt_changed.connect(_refresh_status.unbind(2))
 	GameState.enclosures_changed.connect(_refresh_status)
 
 
-func _fit(scroll: ScrollContainer) -> void:
-	scroll.custom_minimum_size = Vector2(minf(500, size.x - 100), minf(310, size.y - 580))  # under the status card at the largest text
+func _process(_delta: float) -> void:
+	if visible:
+		_fit()
+
+
+## Never over the dome's status card: the list is as tall as the room under the card allows, and
+## scrolls where that is not all of it.
+func _fit() -> void:
+	var chrome: float = _box.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var want := Vector2(minf(500, size.x - 100), clampf(TankCloseup.panel_room(self) - chrome, 80.0, 310.0))
+	if not want.is_equal_approx(_scroll.custom_minimum_size):
+		_scroll.custom_minimum_size = want
 
 
 func _options() -> Array[Dictionary]:
@@ -88,6 +101,7 @@ func inspect(tank: String, description: String) -> void:
 	_result.text = ""
 	show()
 	_refresh()
+	_fit()
 
 
 ## Progress can change while a player is choosing. Keep the focused button in place.

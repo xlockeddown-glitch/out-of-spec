@@ -6,6 +6,8 @@ extends Area3D
 ## movement or the satellite LOS ray.
 
 signal clicked
+## A click did what `instead` says, and not the usual thing.
+signal done_instead
 
 ## Shown by scenes that display a hover hint.
 @export var hint: String = ""
@@ -46,6 +48,7 @@ func activate() -> void:
 		return
 	if instead.is_valid():
 		instead.call()
+		done_instead.emit()
 	else:
 		clicked.emit()
 

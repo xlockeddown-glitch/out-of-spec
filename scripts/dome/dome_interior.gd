@@ -499,13 +499,20 @@ func _process(delta: float) -> void:
 		_holding_audit = false
 		var shown: Clickable = Clickable.hovered
 		if picked:
-			next_hint = pick_line
+			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
 		elif shown == null:
-			next_hint = SpiderCare.line("taken") if _feeder.carrying else _default_text
+			# With the cup in hand its own words win; up close the line says what a click does there.
+			next_hint = SpiderCare.line("taken") if _feeder.carrying else _plain_hint()
 		else:
-			next_hint = shown.hint if shown.hint != "" else _default_text
+			next_hint = shown.hint if shown.hint != "" else _plain_hint()
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
+
+
+## The line when nothing else has it: the room's, or the closer look's while the lens is at a tank.
+func _plain_hint() -> String:
+	var close: String = closeup.hint_text() if closeup != null else ""
+	return close if close != "" else _default_text
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which

@@ -260,51 +260,583 @@ func test_the_substrate_panel_opens_in_the_same_click_and_closing_it_goes_back()
 		return _is_home(home, fov, "closing the bed panel"))
 
 
-func test_esc_the_button_pad_b_and_a_click_on_nothing_go_back_to_the_start() -> String:
+## Sees what no one took: it is first in the tree, so it is asked last.
+class Probe extends Node:
+	var seen: Array[InputEvent] = []
+
+	func _unhandled_input(event: InputEvent) -> void:
+		seen.append(event)
+
+
+func _probe() -> Probe:
+	var probe := Probe.new()
+	_tree().root.add_child(probe)
+	_tree().root.move_child(probe, 0)
+	return probe
+
+
+## A press of the left mouse button at this spot of the picture, through the window as a real one
+## comes: the panels first, then whoever takes what they leave, then the things in the room.
+func _press(spot: Vector2) -> void:
+	var root: Window = _tree().root
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = root.get_final_transform() * spot
+		event.global_position = event.position
+		root.push_input(event)
+	# The room's own turn at a click nobody took.
+	await _tree().physics_frame
+	await _tree().physics_frame
+
+
+func _key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = down
+		_tree().root.push_input(event)
+
+
+func _pad_button(button: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		_tree().root.push_input(event)
+
+
+## What a click at this spot is for while close: "tank" (another tank, or a thing in this one),
+## "glass" (her own tank, nothing to click on it) or "" (nothing: the way back).
+func _spot_kind(spot: Vector2) -> String:
+	var found: Clickable = _look._under(spot)
+	var tank: Node = _look._watched[_look.tank_shown()]["tank"]
+	if found != null and (_look._watched.has(found) or tank.is_ancestor_of(found)):
+		return "tank"
+	return "glass" if _look.on_her_tank(spot) else ""
+
+
+## A spot of the picture of this kind, or (-1, -1). The way back's own button is never it.
+func _spot(kind: String, also: String = "") -> Vector2:
+	var view: Vector2 = _dome.get_viewport().get_visible_rect().size
+	for wanted: String in [kind, also]:
+		for row: int in 9:
+			for column: int in 9:
+				var spot := Vector2(view.x * (column + 0.5) / 9.0, view.y * (row + 0.5) / 9.0)
+				if wanted == "glass" and not _look.free_rect(_look.tank_shown()).has_point(spot):
+					continue
+				if _look._back.get_global_rect().grow(8.0).has_point(spot) or (_dome.get_node("UI/StatusPanel") as Control).get_global_rect().has_point(spot):
+					continue
+				if _spot_kind(spot) == wanted:
+					return spot
+		if also == "":
+			break
+	return Vector2(-1.0, -1.0)
+
+
+## Without the cup a click on her own glass is a click on nothing, where she fills the picture.
+func _empty_spot() -> Vector2:
+	return _spot("", "glass")
+
+
+func _took_cancel(probe: Probe) -> String:
+	for event: InputEvent in probe.seen:
+		if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"open_pause"):
+			return "The way back must keep its press to itself (the pause menu is on the same key)."
+		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+			return "A click while close must not go on to the room behind."
+	return ""
+
+
+## Every way out of every kind of tank, by real presses through the window.
+func test_esc_the_button_pad_b_and_a_click_on_nothing_go_back_from_every_tank() -> String:
 	return await _in_dome(func() -> String:
 		var home: Transform3D = _camera.global_transform
 		var fov: float = _camera.fov
+		var probe: Probe = _probe()
+		var tanks: Dictionary[String, Clickable] = _tanks()
+		if tanks.size() < 13:
+			return "Only %d kinds of tank had somebody in them." % tanks.size()
+		var ways: Array[String] = ["Esc", "the button", "pad B", "a click on nothing"]
+		var problem: String = ""
+		for name: String in tanks:
+			var click: Clickable = tanks[name]
+			var panel: Control = _look._panel_of(click)
+			# The pairing tank is looked at with a mother in it, and she comes from the terrarium.
+			_pair_up(String(GameState.dome_species_id) if name == "the pairing tank" else "")
+			await _frame()
+			for way: String in ways:
+				click.activate()
+				await _settle()
+				if _look.tank_shown() != click or _camera.global_transform == home:
+					problem = "The click must bring the camera to %s." % name
+					break
+				probe.seen.clear()
+				if panel != null and panel.is_visible_in_tree():
+					# Its panel is the way back: Esc or B closes it, and the view goes home with it.
+					if _look._back.visible:
+						problem = "With a panel open, its own Close is the way back (%s)." % name
+						break
+					if way == "pad B":
+						_pad_button(JOY_BUTTON_B)
+					else:
+						_key(KEY_ESCAPE)
+					if panel.is_visible_in_tree():
+						problem = "%s must close the panel of %s." % [way, name]
+						break
+				else:
+					if not _look._back.visible or not _look._back.text.contains(Controls.prompt(&"ui_cancel")):
+						problem = "With no panel open there must be a way back on screen, got '%s'." % _look._back.text
+						break
+					if _look._back.focus_mode != Control.FOCUS_NONE:
+						problem = "The way back must not take the focus."
+						break
+					match way:
+						"Esc":
+							_key(KEY_ESCAPE)
+						"the button":
+							await _press(_look._back.get_global_rect().get_center())
+						"pad B":
+							_pad_button(JOY_BUTTON_B)
+						_:
+							var spot: Vector2 = _empty_spot()
+							if spot.x < 0.0:
+								problem = "Setup: no empty spot of the picture at %s." % name
+								break
+							await _press(spot)
+					if _look.tank_shown() != null:
+						problem = "%s did not start the way back from %s." % [way, name]
+						break
+					_look.advance(TankCloseup.GLIDE_S / 2.0)
+					if _camera.global_transform == home or not _look.is_away():
+						problem = "The way back is a glide."
+						break
+				problem = _took_cancel(probe)
+				if problem != "":
+					problem = "%s from %s: %s" % [way, name, problem]
+					break
+				await _settle()
+				await _tree().physics_frame
+				await _settle()
+				problem = _is_home(home, fov, "%s from %s" % [way, name])
+				if problem == "" and _look._back.visible:
+					problem = "The way back must go when the camera is home."
+				if problem == "" and _look.tank_shown() != null:
+					problem = "%s from %s must not look at a tank again (a click that went through)." % [way, name]
+				if problem != "":
+					break
+				Controls.last_device = Controls.Device.KEY
+			if problem != "":
+				break
+		probe.free()
+		return problem)
+
+
+## The house wing has no tanks of its own and looks through its own camera: while it does, the
+## closer look lets go and a click on a tank brings no lens.
+func test_the_house_wing_view_never_shares_the_camera() -> String:
+	return await _in_dome(func() -> String:
+		var home: Transform3D = _camera.global_transform
+		var fov: float = _camera.fov
+		var wing: HouseWing = _dome.get_node("HouseWing")
+		if not wing.find_children("*", "Terrarium", true, false).is_empty() or not wing.find_children("*", "DisplayTank", true, false).is_empty():
+			return "A tank in the house wing needs a closer look of its own."
 		var click: Clickable = _guest("tin_can_drifter")
-		var ways: Array[Callable] = [
-			func() -> void:
-				var key := InputEventAction.new()
-				key.action = &"ui_cancel"
-				key.pressed = true
-				_look._unhandled_input(key),
-			func() -> void: _look._back.pressed.emit(),
-			func() -> void:
-				var pad := InputEventJoypadButton.new()
-				pad.button_index = JOY_BUTTON_B
-				pad.pressed = true
-				_look._unhandled_input(pad),
-			func() -> void:
-				var press := InputEventMouseButton.new()
-				press.button_index = MOUSE_BUTTON_LEFT
-				press.pressed = true
-				press.position = Vector2(4.0, _dome.get_viewport().get_visible_rect().size.y - 4.0)
-				_look._unhandled_input(press),
-		]
-		for i: int in ways.size():
-			click.activate()
+		click.activate()
+		await _settle()
+		if _look.tank_shown() != click:
+			return "Setup: the camera must go to the hanging tank."
+		wing.view_floor(0)
+		await _settle()
+		if _look.tank_shown() != null or _look.hint_text() != "":
+			return "With the house wing in view the closer look must let go."
+		var problem: String = _is_home(home, fov, "the house wing in view")
+		if problem != "":
+			return problem
+		click.activate()
+		_key(KEY_ESCAPE)
+		await _press(Vector2(8.0, 8.0))
+		await _settle()
+		if _look.tank_shown() != null or _look.is_away():
+			return "A click on a tank must not move the dome's camera under the house wing's view."
+		wing.restore_camera()
+		await _settle()
+		return _is_home(home, fov, "back from the house wing"))
+
+
+# --- The feeding cup while close ---
+
+func _take_cup() -> FeederBox:
+	var feeder: FeederBox = _dome._feeder
+	GameState.credits = 500
+	SpiderCare.settle(GameState)
+	for tank: String in feeder.clicks:
+		GameState.spider_care["fed"][tank] = GameClock.elapsed_days - 30.0
+	(GameState.spider_care["eats"] as Dictionary).clear()
+	(GameState.spider_care["loose"] as Dictionary).clear()
+	if not feeder.carrying:
+		feeder._on_box()
+	return feeder
+
+
+func _key_of(feeder: FeederBox, click: Clickable) -> String:
+	for tank: String in feeder.clicks:
+		if feeder.clicks[tank] == click:
+			return tank
+	return ""
+
+
+func _glass_spot(_click: Clickable) -> Vector2:
+	return _spot("glass")
+
+
+func test_with_the_cup_a_click_on_her_own_tank_feeds_her_and_stays_close() -> String:
+	return await _all_sizes(func() -> String:
+		var home: Transform3D = _camera.global_transform
+		var fov: float = _camera.fov
+		var click: Clickable = _dome._terrarium_click
+		click.activate()
+		await _settle()
+		if _look.tank_shown() != click:
+			return "Setup: the camera must go to the terrarium."
+		var spot: Vector2 = _glass_spot(click)
+		if spot.x < 0.0:
+			return "Setup: no spot of her own glass to click."
+		var feeder: FeederBox = _take_cup()
+		var tank: String = _key_of(feeder, click)
+		if tank == "" or not click.instead.is_valid():
+			return "Setup: the terrarium must take the cup."
+		var said: Array[String] = []
+		feeder.said.connect(func(text: String) -> void: said.append(text))
+		var before: int = GameState.credits
+		await _press(spot)
+		await _frame()
+		await _frame()
+		if not SpiderCare.has_meal(GameState, tank):
+			return "With the cup, a click on her own tank must feed her."
+		if before - GameState.credits != int(SpiderCare.num("feed_credits")) or said.size() != 1:
+			return "One click is one roach: %d CR gone, %d lines said." % [before - GameState.credits, said.size()]
+		if _look.tank_shown() != click or not _look.is_away():
+			return "Feeding her must keep the lens on her."
+		await _settle()
+		if _look.tank_shown() != click:
+			return "The lens must still be on her after the roach is in."
+		# The cup back in the box: the same click is the way back again.
+		if feeder.carrying:
+			feeder._on_box()
+		await _press(spot)
+		if _look.tank_shown() != null:
+			return "Without the cup, a click on her own tank is the way back, as before."
+		await _settle()
+		return _is_home(home, fov, "a click on her own tank"))
+
+
+func test_with_the_cup_a_click_on_another_tank_feeds_that_one_and_the_view_goes_there() -> String:
+	return await _in_dome(func() -> String:
+		var first: Clickable = _dome._terrarium_click
+		var feeder: FeederBox = _take_cup()
+		var other: Clickable = null
+		var other_key: String = ""
+		first.activate()
+		await _frame()
+		if _look.tank_shown() != null or not SpiderCare.has_meal(GameState, _key_of(feeder, first)):
+			return "From the room, the cup feeds her and the lens stays home, as before."
+		feeder._on_box()
+		first.activate()
+		await _settle()
+		if _look.tank_shown() != first:
+			return "Setup: the camera must go to the terrarium."
+		feeder = _take_cup()
+		for tank: String in feeder.clicks:
+			var click: Clickable = feeder.clicks[tank]
+			if click != first and click.instead.is_valid() and not _look.subject_points(click).is_empty():
+				var at: Vector2 = _camera.unproject_position(click.global_position)
+				if not _camera.is_position_behind(click.global_position) and _look._under(at) == click:
+					other = click
+					other_key = tank
+					break
+		if other == null:
+			return "Setup: no other tank to click from the terrarium."
+		var before: int = GameState.credits
+		await _press(_camera.unproject_position(other.global_position))
+		await _frame()
+		await _frame()
+		if not SpiderCare.has_meal(GameState, other_key) or before - GameState.credits != int(SpiderCare.num("feed_credits")):
+			return "With the cup, a click on another tank feeds that one, once (%d CR gone)." % (before - GameState.credits)
+		if _look.tank_shown() != other:
+			return "The view must go to the tank that was fed."
+		await _settle()
+		return _whole("the other tank", other))
+
+
+func test_her_dish_and_the_roach_stay_in_the_picture() -> String:
+	return await _in_dome(func() -> String:
+		var click: Clickable = _dome._terrarium_click
+		var feeder: FeederBox = _take_cup()
+		var tank: String = _key_of(feeder, click)
+		var dish: SpiderDish = click.get_parent().get_node("SpiderDish")
+		click.activate()
+		await _frame()
+		feeder._on_box()
+		if not SpiderCare.has_meal(GameState, tank):
+			return "Setup: she must have a roach in."
+		dish._process(0.0)
+		var roach: Node3D = dish.roach_seen()
+		if roach == null:
+			return "Setup: the roach must be in sight."
+		var bare: PackedVector3Array = _look.subject_points(click)
+		var framed: PackedVector3Array = _look.framed_points(click)
+		if framed.size() <= bare.size():
+			return "The roach must be framed with her while it is there."
+		click.activate()
+		await _settle()
+		if _look.tank_shown() != click:
+			return "Setup: the camera must go to the terrarium."
+		var free: Rect2 = _look.free_rect(click).grow(1.0)
+		for point: Vector3 in _look.framed_points(click):
+			if _camera.is_position_behind(point) or not free.has_point(_camera.unproject_position(point)):
+				return "The roach must be in the free part of the screen with her, got %s." % _camera.unproject_position(point)
+		# Put right between the lens and her, they still stay: only what is not hers goes.
+		var kept: Vector3 = dish.global_position
+		dish.global_position += _camera.global_position.lerp(click.get_parent().tarantula.global_position, 0.6) - roach.global_position
+		_look.advance(TankCloseup.LOOK_S * 2.0)
+		_look.advance(0.0)
+		for shape: GeometryInstance3D in _look.in_the_way():
+			if dish.is_ancestor_of(shape):
+				return "Her dish and the roach must never go from the picture: %s." % shape.name
+		for shape: Node in dish.find_children("*", "GeometryInstance3D", true, false):
+			if (shape as GeometryInstance3D).transparency != 0.0:
+				return "Her dish and the roach must stay solid: %s." % shape.name
+		dish.global_position = kept
+		GameState.spider_care["eats"].clear()
+		dish._eats = -1.0
+		dish._process(0.0)
+		if dish.roach_seen() != null or _look.framed_points(click).size() != _look.subject_points(click).size():
+			return "With the roach gone, only she is framed."
+		return "")
+
+
+func test_the_pounce_holds_the_aim_and_a_walk_is_followed_without_a_new_glide() -> String:
+	return await _in_dome(func() -> String:
+		var click: Clickable = _guest("tin_can_drifter")
+		var tank: Terrarium = (_dome.get_node("GuestTanks") as GuestTanks).tanks["tin_can_drifter"]
+		var dish: SpiderDish = tank.get_node("SpiderDish")
+		click.activate()
+		await _settle()
+		if _look._t < 1.0:
+			return "Setup: the glide must be over."
+		var her: Node3D = tank.tarantula
+		var start: Vector3 = her.position
+		var held: Transform3D = _camera.global_transform
+		var room: float = float(_look._pose(click, _look.free_rect(click))["distance"])
+		var step: Vector3 = _camera.global_transform.basis.x * room * 0.3
+		# The pounce: she jumps well over the slack, and the lens holds still.
+		dish._strike = 0.0
+		if not dish.pouncing():
+			return "Setup: she must be in her pounce."
+		her.global_position += step
+		for i: int in 20:
+			_look.advance(0.05)
+		if not _camera.global_transform.is_equal_approx(held) or _look._t < 1.0:
+			return "The lens must hold its aim through the pounce."
+		dish._strike = -1.0
+		# A walk: the lens follows a little each frame, never back to the start of a glide.
+		var last: Vector3 = _camera.global_position
+		var most: float = 0.0
+		for i: int in 60:
+			her.global_position += step / 60.0
+			_look.advance(1.0 / 60.0)
+			if _look._t < 1.0:
+				return "A walking spider must never start the glide again."
+			most = maxf(most, _camera.global_position.distance_to(last))
+			last = _camera.global_position
+		if _camera.global_transform.is_equal_approx(held):
+			return "The lens must follow her as she walks."
+		if most > room * 0.05:
+			return "The lens must follow smoothly, not in jumps (%.4f m in a frame, %.3f m away)." % [most, room]
+		for i: int in 240:
+			_look.advance(1.0 / 60.0)
+		var problem: String = _whole("the walker", click)
+		var want: Transform3D = _look._pose(click, _look.free_rect(click))["transform"]
+		var off: float = _camera.global_position.distance_to(want.origin)
+		her.position = start
+		if problem != "":
+			return problem
+		if off > TankCloseup.FOLLOW * room + 0.001:
+			return "After her walk the lens must be within its slack of the best place (%.4f m off, %.3f m away)." % [off, room]
+		return "")
+
+
+# --- The hint line while close ---
+
+func _hint() -> Label:
+	return _dome.get_node("%HintLabel")
+
+
+func test_the_hint_line_says_what_a_click_does_up_close_and_how_to_go_back() -> String:
+	return await _all_sizes(func() -> String:
+		var label: Label = _hint()
+		var click: Clickable = _guest("tin_can_drifter")
+		for i: int in 3:
+			await _frame()
+		var at_home: String = label.text
+		if label.has_theme_stylebox_override(&"normal"):
+			return "At home the hint line is as it was."
+		click.activate()
+		await _settle()
+		# What the click said about her has had its time.
+		_dome._toast_left = 0.0
+		await _frame()
+		var cancel: String = Controls.prompt(&"ui_cancel")
+		if label.text != TankCloseup.HINT_KEYS % cancel or not label.text.contains(cancel) or label.text == at_home:
+			return "Close, the hint line must say what a click does and how to go back, got '%s'." % label.text
+		if label.text.contains("calibrate") or label.text.length() > 110:
+			return "Close, the hint is about being close, and short: '%s'." % label.text
+		var plate: StyleBoxFlat = label.get_theme_stylebox(&"normal") as StyleBoxFlat
+		if not label.has_theme_stylebox_override(&"normal") or plate == null or plate.bg_color.a < 0.7 or plate.bg_color.get_luminance() > 0.1:
+			return "Close, the hint line needs a dark plate to read over the bright floor."
+		if label.get_theme_color(&"font_color").get_luminance() < 0.5:
+			return "The hint text must be light on its dark plate."
+		var view: Rect2 = Rect2(Vector2.ZERO, _dome.get_viewport().get_visible_rect().size)
+		if not view.encloses(label.get_global_rect()) or label.get_line_count() > 2:
+			return "The hint line must be whole on screen in two lines at most, got %s." % label.get_global_rect()
+		# The cup in hand: the carrying text wins.
+		var feeder: FeederBox = _take_cup()
+		await _frame()
+		await _frame()
+		if label.text != SpiderCare.line("taken"):
+			return "With the cup in hand the carrying text wins, got '%s'." % label.text
+		feeder._on_box()
+		_dome._toast_left = 0.0
+		# The pad.
+		Controls.pad_present_override = true
+		Controls.last_device = Controls.Device.PAD
+		Controls.reset_shown()
+		await _frame()
+		await _frame()
+		var back: String = Controls.prompt(&"ui_cancel")
+		if not _look.hint_text().contains(back) or _look.hint_text() == TankCloseup.HINT_KEYS % cancel:
+			return "On the pad the hint names the pad's buttons, got '%s'." % _look.hint_text()
+		if not label.text.contains(back) or not label.text.contains("step back"):
+			return "On the pad the hint line must still say how to go back, got '%s'." % label.text
+		Controls.last_device = Controls.Device.KEY
+		Controls.pad_present_override = false
+		Controls.reset_shown()
+		_look.leave()
+		await _settle()
+		_dome._toast_left = 0.0
+		await _frame()
+		if label.has_theme_stylebox_override(&"normal") or label.text.contains("Up close"):
+			return "Home again, the hint line is as it was, got '%s'." % label.text
+		# With a panel open, the panel is the way back.
+		_pair_up(String(GameState.dome_species_id))
+		await _frame()
+		_pairing().click.activate()
+		await _settle()
+		_dome._toast_left = 0.0
+		await _frame()
+		if label.text != TankCloseup.HINT_PANEL:
+			return "With its panel open the hint says to close the panel, got '%s'." % label.text
+		return "")
+
+
+# --- The panels and the status card ---
+
+func _thermometer_in_service() -> String:
+	GameState.owned_standards["field_meter_dc"] = 1
+	for id: String in GameState.standard_ids():
+		GameState.get_sensor(id).error = 0.0
+		GameState.get_sensor(id).cal_due_day = 900
+		GameState.certificates[id] = { "id": "TEST-1", "standard_id": id, "day": 1, "due_day": 900 }
+	for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+		if not GameState.calibrate(id).get("traceable", false):
+			return "Setup: the %s must calibrate." % id
+		GameState.get_sensor(id).cal_due_day = 900
+	return ""
+
+
+## "" when the box is on screen, over the hint line and clear of the status card.
+func _clear_of_card(what: String, box: Rect2) -> String:
+	var view: Vector2 = _dome.get_viewport().get_visible_rect().size
+	var card: Rect2 = (_dome.get_node("UI/StatusPanel") as Control).get_global_rect()
+	if box.intersects(card):
+		return "%s %s covers the status card %s." % [what, box, card]
+	if box.position.x < 0.0 or box.position.y < 0.0 or box.end.x > view.x + 0.5 or box.end.y > view.y - 80.0:
+		return "%s %s must be on the screen %s and over the hint line." % [what, box, view]
+	return ""
+
+
+func test_the_pairing_panel_never_covers_the_status_card() -> String:
+	return await _all_sizes(func() -> String:
+		var ui: PairingUI = _dome.get_node("UI/PairingUI")
+		for both: bool in [false, true]:
+			if both:
+				var setup: String = _thermometer_in_service()
+				if setup != "":
+					return setup
+				GameState.calibration_recorded.emit({})
+				await _frame()
+			for mother: String in ["", String(GameState.dome_species_id)]:
+				_pair_up(mother)
+				_pairing().click.activate()
+				await _settle()
+				await _settle()
+				var shown: int = 0
+				for quantity: String in ui._gauges:
+					shown += 1 if (ui._gauges[quantity]["box"] as Control).is_visible_in_tree() else 0
+				if both and mother == "" and shown != 2:
+					return "Setup: with the thermometer in service there are two gauges, got %d." % shown
+				var problem: String = _clear_of_card("The pairing panel (%d gauges)" % shown, ui._panel.get_global_rect())
+				if problem != "":
+					return problem
+				if not ui._close.is_visible_in_tree():
+					return "The buttons must always show."
+				if not ui._panel.get_global_rect().encloses(ui._close.get_global_rect()):
+					return "Close must be inside the panel."
+				# What does not fit scrolls, and the pad brings every gauge into sight.
+				for quantity: String in ui._gauges:
+					var slider: HSlider = ui._gauges[quantity]["slider"]
+					if not slider.is_visible_in_tree() or slider.focus_mode == Control.FOCUS_NONE or not slider.editable:
+						continue
+					slider.grab_focus()
+					await _frame()
+					await _frame()
+					if not ui._scroll.get_global_rect().grow(1.0).encloses(slider.get_global_rect()):
+						return "The %s slider must scroll into sight when the pad is on it." % quantity
+				if ui._body.get_combined_minimum_size().y > ui._scroll.size.y + 1.0:
+					ui._scroll.scroll_vertical = 100000
+					await _frame()
+					if not ui._scroll.get_global_rect().grow(1.0).encloses(ui._fact.get_global_rect()):
+						return "Scrolled down, the last of the text must show."
+				_key(KEY_ESCAPE)
+				await _settle()
+				if ui.visible:
+					return "Esc must close the pairing panel."
+		return "")
+
+
+func test_the_substrate_panel_never_covers_the_status_card() -> String:
+	return await _all_sizes(func() -> String:
+		var setup: String = _thermometer_in_service()
+		if setup != "":
+			return setup
+		GameState.calibration_recorded.emit({})
+		var panel: SubstratePanel = _dome._substrates
+		for stock: Dictionary in [{ "frontier_moss": 2 }, { "frontier_moss": 2, "rust_sand": 1, "volcanic_grit": 1 }]:
+			GameState.substrate_stock = stock
+			_dome._terrarium_click.activate()
 			await _settle()
-			if _look.tank_shown() != click or _camera.global_transform == home:
-				return "The click must bring the camera to the hanging tank."
-			if not _look._back.visible or not _look._back.text.contains(Controls.prompt(&"ui_cancel")):
-				return "With no panel open there must be a way back on screen, got '%s'." % _look._back.text
-			if _look._back.focus_mode != Control.FOCUS_NONE:
-				return "The way back must not take the focus."
-			ways[i].call()
-			if _look.tank_shown() != null:
-				return "Way out %d did not start the way back." % i
-			_look.advance(TankCloseup.GLIDE_S / 2.0)
-			if _camera.global_transform == home or not _look.is_away():
-				return "The way back is a glide."
 			await _settle()
-			var problem: String = _is_home(home, fov, "way out %d" % i)
+			if not panel.visible:
+				return "Setup: the bed panel must open."
+			var box: Control = panel.find_children("*", "PanelContainer", true, false)[0]
+			var problem: String = _clear_of_card("The bed panel (%d beds)" % stock.size(), box.get_global_rect())
 			if problem != "":
 				return problem
-			if _look._back.visible:
-				return "The way back must go when the camera is home."
+			panel.close()
+			await _settle()
 		return "")
 
 
