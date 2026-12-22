@@ -137,7 +137,7 @@ func test_place_labels_name_every_landmark_plaza_and_the_dome_at_their_spots() -
 	return ""
 
 
-func test_the_dome_label_floats_over_the_dome_in_the_farm_scene() -> String:
+func test_the_dome_label_sits_on_the_dome_in_the_farm_scene() -> String:
 	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
 	var airlock := farm.get_node("WorldView/WorldViewport/World/Airlock") as Node3D
 	var lab := airlock.get_node("Lab") as Node3D
@@ -153,8 +153,9 @@ func test_the_dome_label_floats_over_the_dome_in_the_farm_scene() -> String:
 		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 			top = maxf(top, ((node as MeshInstance3D).transform * (node as MeshInstance3D).mesh.get_aabb()).end.y * scale_m)
 		model.free()
-		if top < 5.0 or PlaceLabels.DOME_HEIGHT_M < top + 0.3:
-			return "%s is %.1f m high and its label floats at %.1f m" % [file, top, PlaceLabels.DOME_HEIGHT_M]
+		# Slice 444: on the glass, not above the top, where it hung under Bram's feet behind the dome.
+		if top < 5.0 or PlaceLabels.DOME_HEIGHT_M > top - 1.0 or PlaceLabels.DOME_HEIGHT_M < 2.0:
+			return "%s is %.1f m high and its label sits at %.1f m, not on the dome" % [file, top, PlaceLabels.DOME_HEIGHT_M]
 	return ""
 
 

@@ -12,9 +12,10 @@ extends Node3D
 const HEIGHT_M: float = 2.5
 ## The gantry's label clears its 5 m beams.
 const GANTRY_HEIGHT_M: float = 6.5
-## The middle of the lab dome (main_farm.tscn's Airlock/Lab) and a height that clears its 7.6 m mast.
+## The middle of the lab dome (main_farm.tscn's Airlock/Lab) and a height that puts the name on the
+## glass itself (slice 444): above the dome's top it hung under Bram, who stands behind it.
 const DOME_AT := Vector2(18.5, 7.0)
-const DOME_HEIGHT_M: float = 8.4
+const DOME_HEIGHT_M: float = 3.4
 const DOME_NAME: String = "DOME"  # [PLACEHOLDER] as the phone's ENTER DOME button says it
 ## A plaza's name clears the iced coffee truck parked on it (slice 425).
 const PLAZA_HEIGHT_M: float = 6.0
