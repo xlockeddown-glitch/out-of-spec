@@ -55,7 +55,7 @@
   "verb_filter": "Use the filter",
   "verb_panel": "Use the control panel",
   "verb_tank": "Use the clean tank",
-  "no_wd1": "The filter gauge needs a reference to check against. Rill has a WD-1 to lend once you're working on the pump together, and Bram sells them.",
+  "no_wd1": "The filter gauge needs a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.",
   "no_flow": "No river water is reaching the filter. Get the river pump running first.",
   "ui_filter_title": "Water plant: the filter",
   "ui_panel_title": "Water plant: the control panel",

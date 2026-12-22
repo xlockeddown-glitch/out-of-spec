@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 # [PLACEHOLDER] Fixed regression seed and refusal text.
 const SEED: int = 0
 const BOULDER_TEXT: String = "A boulder is in the way."
@@ -214,4 +216,4 @@ func test_place_stone_uses_farms_own_seed_for_boulders() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d" % CoopSession.PROTOCOL

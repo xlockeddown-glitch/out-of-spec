@@ -3,6 +3,8 @@ extends "res://tests/coop_net.gd"
 ## The hanging scale reads nothing at the belt; the inertial balance weighs the day's sample
 ## if it and the relay timebase are in tolerance. One accepted weighing a farm a day.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const BELT: String = BeltDepth.ZONE
@@ -305,8 +307,8 @@ func test_the_command_rules_and_the_guest_path() -> String:
 	_tune(host)
 	if not "belt_weigh_day" in (FarmSync.SHOWN_BY.get(&"belt_weigh_changed", []) as Array):
 		problem = "belt_weigh_day must be shown by FarmSync on belt_weigh_changed."
-	elif CoopSession.PROTOCOL != 145:
-		problem = "CoopSession.PROTOCOL is %d, not 145." % CoopSession.PROTOCOL
+	elif CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problem = "CoopSession.PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 	elif host_cmd.problem(&"weigh_belt_sample", []) == "" or host_cmd.problem(&"weigh_belt_sample", [1]) == "":
 		problem = "The command takes one instrument id string."
 	elif host_cmd.problem(&"weigh_belt_sample", [BALANCE]) != "":

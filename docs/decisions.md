@@ -2,6 +2,11 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-21: Slice 391 follow-up: Rick Stewart, and pay for letting the Old One go
+
+- **The keeper is Rick Stewart** (Ryan). This replaces the placeholder name everywhere a player sees it, and phone messages are signed RICK. The id stays `rill` in saves, data and code, so farms that already started the quests carry on.
+- **Letting the Old One go pays 2000 CR** [PLACEHOLDER], once, on top of the quest reward both endings give (`release_cr` in `data/downstream.json`). A kept one sells for 900 to 3234 CR, about 1900 CR for an average size at 5 stars. So letting it go beats a typical sale, and only a bigger, better one is worth more in the bag. Rick names the pay before the choice. Farms that already let it go get nothing extra.
+
 ## 2026-12-21: Slice 394: Repeat barrels, grades and hauling
 
 - **Back to the pad.** Selling First Barrel to Roz permanently completes the quest. E at the capped well opens the same screen for repeat runs. The span, valve and trim carry over. The scale spring shifts, the pressure settles and the gauge takes a knock. The host mixes fresh local randomness with the world seed once per run and saves the draw. All numbers and lines in `data/marmalade_run.json` are [PLACEHOLDER].
@@ -10,15 +15,15 @@ Short log of calls that shape code and data. Newest first.
 - **Bram’s slip.** The worse of the stamp error and cloudy share sets the price per true kg. A allows up to 1 % off and 5 % cloudy for 0.50 CR/kg. B allows up to 4 % off and 30 % cloudy for 0.35 CR/kg. C pays 0.20 CR/kg. The slip shows both results after sale and stays up through the next run.
 - **Saves and co-op.** Protocol 144 shares `marmalade_state` and keeps `marmalade_secret` and `barrel_secret` on the host. A farm without the new fields continues First Barrel where it left off. Repeat barrels use the original tank jobs and their save format.
 
-## 2026-12-21: Slice 391: Downstream, seven quests with Rill Mabry
+## 2026-12-21: Slice 391: Downstream, seven quests with Rick Stewart
 
-- **What's in it.** Rill Mabry, the young keeper of the river works, stands by the pump house and gives seven quests in a row: catch a river fish, hear that the panel is fine, find the lying gauge, prove the meter, set the panel's range, balance the plant, and the Old One in the lake. Rules in `scripts/quest/downstream_case.gd`, lines (all placeholders) in `data/downstream.json`, quests in `data/quests.json`, moods in `data/character_rill.json`, the figure in `scripts/npc/npc_figure.gd`. Rill trusts the panel at first and learns to check. The name is new here; Rill goes by they/them.
+- **What's in it.** Rick Stewart, the young keeper of the river works, stands by the pump house and gives seven quests in a row: catch a river fish, hear that the panel is fine, find the lying gauge, prove the meter, set the panel's range, balance the plant, and the Old One in the lake. Rules in `scripts/quest/downstream_case.gd`, lines (all placeholders) in `data/downstream.json`, quests in `data/quests.json`, moods in `data/character_rill.json`, the figure in `scripts/npc/npc_figure.gd`. Rick trusts the panel at first and learns to check. The name is new here; Rick goes by they/them.
 - **Beats, not a second set of rules.** The quests look at what slices 389 and 390 already record (gauges tested, meter proved, range set, balance good). A beat, once marked, stays marked, so later drift never takes a quest back. A farm that did the pump or plant work first gets those beats at once and only has the talks left.
-- **The WD-1 is lent, not given.** Bram's shop is the only place that sells it. When Rill hears about the two gauges they lend theirs for good, but it only works at the pump and the plant; the farm's own standards don't change.
-- **Two choices, no wrong one.** Episode 6: the first clean water goes to the farm or the colony, and the choice may change until water made after it is sent there. Episode 7: keep the Old One or let it go. Both pay the same quest reward, but a kept Old One can still be sold for its usual price.
+- **The WD-1 is lent, not given.** Bram's shop is the only place that sells it. When Rick hears about the two gauges they lend theirs for good, but it only works at the pump and the plant; the farm's own standards don't change.
+- **Two choices, no wrong one.** Episode 6: the first clean water goes to the farm or the colony, and the choice may change until water made after it is sent there. Episode 7: keep the Old One or let it go. Both pay the same quest reward; a kept Old One can be sold, and letting it go pays extra (see the follow-up above).
 - **The Old One.** While its quest is open, any line cast in the lake by any player has it on, at any level, until one is landed. Only the player who caught it may let it go; the host removes that very fish and the catcher's own copy follows. If it was sold or its catcher is away, anyone may finish the quest by keeping it.
-- **Alone, Rill reads the panel out.** With one player on the farm, the pump and plant screens carry Rill's reading of the instruments. It uses only what the screen shows, never the hidden values, and doesn't say which instrument lies.
-- **Co-op.** `downstream_state` is shared on `downstream_changed`; the three `downstream_*` commands run on the host and need the player on foot within 3 m of Rill. PROTOCOL 144.
+- **Alone, Rick reads the panel out.** With one player on the farm, the pump and plant screens carry Rick's reading of the instruments. It uses only what the screen shows, never the hidden values, and doesn't say which instrument lies.
+- **Co-op.** `downstream_state` is shared on `downstream_changed`; the three `downstream_*` commands run on the host and need the player on foot within 3 m of Rick. PROTOCOL 144.
 
 ## 2026-12-21: Slice 390: The clean water plant (rules)
 

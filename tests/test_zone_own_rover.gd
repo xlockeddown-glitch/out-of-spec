@@ -6,6 +6,7 @@ extends "res://tests/coop_net.gd"
 ## someone else's rover.
 
 const SyncScript: GDScript = preload("res://scripts/autoload/FarmSync.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -523,8 +524,8 @@ func test_guest_cannot_lend_someone_elses_rover() -> String:
 
 func test_sync_and_protocol_include_rover_lent_from() -> String:
 	var problems: Array[String] = []
-	if SessionScript.PROTOCOL != 145:
-		problems.append("Expected PROTOCOL 145, got %d" % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("Expected PROTOCOL %d, got %d" % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL])
 	if not "rover_lent_from" in SyncScript.SHOWN_BY[&"rover_place_changed"]:
 		problems.append("FarmSync.SHOWN_BY[rover_place_changed] must include rover_lent_from.")
 

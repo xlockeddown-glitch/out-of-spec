@@ -9,7 +9,7 @@ extends RefCounted
 ## (c) host verification and floor(25 %) personal skill XP share with unchanged
 ##     player XP and lab XP, and ignored refused helpers,
 ## (d) alone -> no helper ever,
-## (e) CoopSession.PROTOCOL == 145.
+## (e) CoopSession.PROTOCOL is the pinned number.
 
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
@@ -23,6 +23,7 @@ const HOLD_SCENE: PackedScene = preload("res://ui/minigames/hold_the_reading.tsc
 const TORQUE_SCENE: PackedScene = preload("res://ui/minigames/torque_to_spec.tscn")
 const SPOOL_SCENE: PackedScene = preload("res://ui/minigames/thread_the_spool.tscn")
 const WRING_SCENE: PackedScene = preload("res://ui/minigames/wring_the_blocks.tscn")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -638,8 +639,8 @@ func test_alone_never_has_a_helper() -> String:
 # --- (e) Protocol bumped to 57 -----------------------------------------------
 
 func test_protocol_is_57_and_command_shapes() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "CoopSession.PROTOCOL must be 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "CoopSession.PROTOCOL must be %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	var env: Dictionary = _env([HOST, GUEST] as Array[String], true, false)
 	var commands: Node = env["commands"]
 	var id: String = env["gs"].STEERING_ID
