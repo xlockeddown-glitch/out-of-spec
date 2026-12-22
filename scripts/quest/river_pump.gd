@@ -102,7 +102,7 @@ static func shown_boost(state: Dictionary) -> float:
 	return float(state.get("dial_after", 0.0)) - float(state.get("dial_before", 0.0))
 
 
-## The farm's own WD-1, or the one Rill lends for the pump and the plant (slice 391).
+## The farm's own WD-1, or the one Rick lends for the pump and the plant (slice 391).
 static func owns_wd1(farm: Node) -> bool:
 	return (farm.owned_standards as Dictionary).has(WD1_ID) or DownstreamCase.borrowed_wd1(farm)
 

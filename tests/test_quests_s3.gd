@@ -6,6 +6,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const S3: String = "certified_in_three_fonts"
@@ -760,8 +761,8 @@ func test_a_guest_sees_the_envelope_and_hands_out_none() -> String:
 func _check_guest(gs: GameStateScript) -> String:
 	var job: Dictionary = _offer(gs)
 	_own_gauge(gs)
-	if SessionScript.PROTOCOL != 145:
-		return "Expected protocol 145, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL]
 	var guest: GameStateScript = _farm()
 	var problem: String = guest.farm_from_dict(gs.farm_to_dict())
 	var out: String = ""

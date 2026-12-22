@@ -8,6 +8,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
@@ -637,8 +638,8 @@ func test_farmsync_join_update_and_commands_shapes() -> String:
 		if commands.problem(&"clear_loose_basalt", bad) == "":
 			problems.append("clear_loose_basalt accepted %s." % str(bad))
 	commands.free()
-	if CoopSession.PROTOCOL != 145:
-		problems.append("CoopSession.PROTOCOL is %d, expected 145." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("CoopSession.PROTOCOL is %d, expected %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED])
 	return "\n".join(problems)
 
 

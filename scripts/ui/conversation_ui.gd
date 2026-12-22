@@ -284,7 +284,7 @@ func _refresh() -> void:
 		_seen_day = day
 
 
-## Slice 391: what a topic asks of the farm. One with no action is only Rill talking.
+## Slice 391: what a topic asks of the farm. One with no action is only Rick talking.
 func _ask_topic(topic: Dictionary) -> String:
 	match topic["action"]:
 		&"downstream_talk":

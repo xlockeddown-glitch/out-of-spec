@@ -1,7 +1,7 @@
 {
   "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 391. The story lines are in data/downstream.json.",
   "id": "rill",
-  "name": "Rill Mabry",
+  "name": "Rick Stewart",
   "role": "Keeper of the river pump and the water plant",
   "normal_mood": "steady",
   "drift": 40,

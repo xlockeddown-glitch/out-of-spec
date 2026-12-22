@@ -1,6 +1,8 @@
 extends RefCounted
 
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 func test_lab_quarter_pads_and_antennas() -> String:
 	var farm := (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
 	var dressing := farm.get_node_or_null("WorldView/WorldViewport/World/LabQuarterDressing") as LabQuarterDressing
@@ -157,4 +159,4 @@ func test_big_keep_clear_ignores_pads() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "Expected co-op protocol 145"
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Expected co-op protocol %d" % ProtocolPin.EXPECTED

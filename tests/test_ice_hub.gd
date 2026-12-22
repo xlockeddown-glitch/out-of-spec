@@ -1,6 +1,7 @@
 extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 # Ice depth 1 for seed 1, day 0, before the hall was added.
 const DEPTH_ONE_GRID: PackedStringArray = [
 	"########################",
@@ -143,4 +144,4 @@ func test_ice_hub_loads_old_rover_parking() -> String:
 
 
 func test_ice_hub_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "The Ice hall requires protocol 145."
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The Ice hall requires protocol %d." % ProtocolPin.EXPECTED

@@ -4,6 +4,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 
 func _state() -> GameStateScript:
@@ -48,8 +49,8 @@ func test_the_reading_text_is_sp811_clean_and_banded() -> String:
 
 
 func test_the_protocol_is_pinned_and_the_host_alone_owns_the_charge() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "Slice 219 pins the protocol at 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Slice 219 pins the protocol at %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	for action: StringName in FarmCommands.ACTIONS:
 		if "battery" in str(action) and action != &"check_rover_battery":
 			return "No command may set the battery: '%s'." % action

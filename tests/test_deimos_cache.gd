@@ -4,6 +4,8 @@ extends "res://tests/coop_net.gd"
 ## pick through catch_species with deimos_cache origin, all-held credit fallback, wrong-label
 ## days, daily pruning, save/load/old-save compatibility, co-op sync and DeimosHub look.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const LOW_G: String = "low_g_titan_carapace"
@@ -309,8 +311,8 @@ func test_command_registration_protocol_and_guest_loopback() -> String:
 		return "open_cache must be in FarmCommands.ACTIONS and ON_A_MOON."
 	if FarmCommands.problem(&"open_cache", []) != "" or FarmCommands.problem(&"open_cache", ["player_1"]) == "":
 		return "open_cache takes no client arguments."
-	if CoopSession.PROTOCOL != 145:
-		return "PROTOCOL must be 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "PROTOCOL must be %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	var held: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 5.2
 	var host: Node = _host()

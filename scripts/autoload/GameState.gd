@@ -20,7 +20,7 @@ signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
-signal downstream_changed  # Rill's river quests (slice 391)
+signal downstream_changed  # Rick's river quests (slice 391)
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
@@ -499,7 +499,7 @@ var well_secret: Dictionary = {}
 ## errors are held by the host alone; FarmSync never sends river_secret.
 var river_state: Dictionary = RiverPump.clean()
 var river_secret: Dictionary = RiverPump.secret_clean()
-## Downstream (slice 391): which beats of Rill's quests have happened, and the two choices. Shown to everyone.
+## Downstream (slice 391): which beats of Rick's quests have happened, and the two choices. Shown to everyone.
 var downstream_state: Dictionary = DownstreamCase.clean()
 var downstream_stage: String:
 	get:
@@ -4591,7 +4591,7 @@ func _downstream_notice() -> void:
 		downstream_changed.emit()
 
 
-## Rill gives the next quest as soon as the one before it is done, not at dawn.
+## Rick gives the next quest as soon as the one before it is done, not at dawn.
 func _downstream_next() -> void:
 	for i: int in DownstreamCase.QUESTS.size():
 		var next: Array[String] = DownstreamCase.next_quest(self)
@@ -16089,7 +16089,7 @@ func maybe_reach_problem(player_id: String = "") -> String:
 
 # --- Downstream (slice 391) ---------------------------------------------------
 
-## Rill is talked to face to face by the pump house, on foot or in a rover.
+## Rick is talked to face to face by the pump house, on foot or in a rover.
 func rill_reach_problem(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID or robots.has(who):
