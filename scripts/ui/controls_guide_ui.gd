@@ -71,6 +71,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Pause", "action": &"open_pause" },
 		{ "verb": "End the day (go to bed)", "action": &"end_day" },
 		{ "verb": "Quests", "action": &"open_quests" },
+		{ "verb": "Field notebook (what you have found)", "action": &"open_notebook" },
 		{ "verb": "Skills", "action": &"open_skills" },
 		{ "verb": "Pets", "action": &"open_pets" },
 		{ "verb": "Tag out an instrument (DO NOT USE)", "action": &"open_tags" },

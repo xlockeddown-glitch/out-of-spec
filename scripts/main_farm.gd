@@ -470,6 +470,7 @@ func _ready() -> void:
 	RedTag.hang($WorldView/WorldViewport/World/HangingFieldScalePost, GameState.HANGING_SCALE_ID, Vector3(0.18, 1.0, 0.2), 1.4)
 	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, Vector3(1.92, 2.35, 1.92), 4.0, 45.0)
 	_hud.get_parent().add_child(ToolRollUI.new())
+	_hud.get_parent().add_child(NotebookUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
 	_hud.get_parent().add_child(QuestsUI.new())
