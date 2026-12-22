@@ -257,6 +257,7 @@ func _ready() -> void:
 	cell.rotation = ($KeepsakeShelf as Node3D).rotation
 	add_child(cell)
 	cell.inspected.connect(_toast)
+	add_child(DomeSounds.build(self))
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.phone_message.connect(_on_phone_message)
 	GameState.skill_leveled.connect(_on_skill_leveled)

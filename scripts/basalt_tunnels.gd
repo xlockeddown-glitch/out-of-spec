@@ -125,6 +125,7 @@ func _ready() -> void:
 		_walkers.grid = TunnelRock.grid()
 		_rover.get_parent().add_child(_walkers)
 	_rover.get_parent().add_child(PingMarkers.make(_zone_id(), _built_depth, _world_camera, _signaller))
+	_rover.get_parent().add_child(FarmSounds.build(_rover, true))
 	_hud.set_lights(GameState.rover_lights)
 	GameState.rover_lights_changed.connect(_show_lights)
 	var pause := PauseUI.new()
