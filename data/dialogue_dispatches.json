@@ -247,7 +247,7 @@
         "hatched": "[PLACEHOLDER] They hatched! Tiny, all legs, and very sure of themselves. I counted the legs twice. I will probably count them again."
       },
       "quests": {
-        "thirsty_probe_offer": "Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil.",
+        "thirsty_probe_offer": "[PLACEHOLDER] Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil.",
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
@@ -470,7 +470,7 @@
       "quests": {
         "masa_public_lease_offer": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', so here is the cheat sheet. Start at the farm board. Dr. Lin left your first water and soil-probe notices there. - Desk 4, MASA",
         "masa_public_lease_done": "Orientation filed. The lease still calls your rover 'self-orienting equipment'. - Desk 4, MASA",
-        "masa_as_found_offer": "A reminder about your soil probe. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
+        "masa_as_found_offer": "[PLACEHOLDER] A word about your soil probe. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
         "masa_as_found_done": "As-found reading on file. That is the whole job. - Desk 4, MASA",
         "masa_sticky_catch_offer": "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. If the catch cup fails to collect water, don't kick the cup. Calibrate the hygrometer at the bench with the humidity generator. - Desk 4, MASA",
         "masa_sticky_catch_done": "BNH regrets that the expired sticker is 'within the spirit of the lease'. - Desk 4, MASA",

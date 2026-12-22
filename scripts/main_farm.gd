@@ -24,14 +24,17 @@ const FARM_KEYS: Array[StringName] = [
 const ON_FOOT_REFUSED: Array[StringName] = [
 	&"place_stone", &"block_stack", &"sell_lin", &"stone_kind", &"check_block", &"open_robots", &"survey", &"wheel_service",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
-## Slice 443: the dome's airlock, to someone on foot whose tractor will not start yet [PLACEHOLDER].
-const DOME_NEEDS_TRACTOR: String = "The dome's airlock takes the tractor, not a walker."
 ## Slice 338: interact in your own rover with nothing in reach.
 const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a building."
 ## Slice 372: how near (x, z) a player stands to Bram or Dr. Lin to talk to them.
 const NPC_TALK_REACH_M: float = 2.5
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
+## How near (x, z) a walker stands to the farm notice board to read it [PLACEHOLDER]: half its
+## pad. The rover reaches further (NoticeBoard.REACH_M), which is also what the host allows.
+const BOARD_FOOT_REACH_M: float = 3.5
+## This near the dome's door, E on foot answers for the door [PLACEHOLDER].
+const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
@@ -856,7 +859,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _board_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -909,6 +912,18 @@ func verb_target() -> Dictionary:
 		var near: Dictionary = _frost_pool_or_npc()
 		return near if not near.is_empty() else _claim_sight_target()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
+
+
+## The farm notice board for someone on foot beside it, as {at, verb, action, board}, or {}.
+## A person standing nearer keeps E.
+func _board_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var board: Dictionary = {"at": NoticeBoard.FARM_POSITION, "verb": VERB_NOTICE, "action": &"interact", "board": true}
+	var person: Dictionary = _npc_target()
+	if _away_m(board) > BOARD_FOOT_REACH_M or (not person.is_empty() and _away_m(person) < _away_m(board)):
+		return {}
+	return board
 
 
 ## What the fuel-can key will do. E's verb stays on verb_target.
@@ -1511,9 +1526,9 @@ func tractor_hint_line() -> String:
 		return line
 	if GameState.tractor_job == GameState.TRACTOR_JOB_BOARD:
 		return "" if _walkers.hint() == "%s: %s" % [Controls.prompt(&"get_out_in"), FarmWalkers.GET_IN_CAPTION] else line
+	var target: Dictionary = _tractor_target()
 	if _verb_prompt == null or not _verb_prompt.visible:
 		return line
-	var target: Dictionary = _tractor_target()
 	return "" if not target.is_empty() and target == verb_target() else line
 
 
@@ -2533,6 +2548,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
+	elif event.is_action_pressed(&"interact") and verb_target().has("board") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # on foot at the farm notice board
+		_read_notice_board()
 	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: before the on-foot swallow, after everything else a walker's E does.
 		get_viewport().set_input_as_handled()
@@ -2547,10 +2565,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			# On foot comes first: the headlights are the rover's, and no one is in it.
 			get_viewport().set_input_as_handled()
 			_refuse_on_foot()
-		elif (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
-				or ON_FOOT_REFUSED.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
-			get_viewport().set_input_as_handled()
-			_refuse_on_foot()
+		else:
+			for pressed: StringName in FARM_KEYS + ON_FOOT_REFUSED:
+				if event.is_action_pressed(pressed):
+					get_viewport().set_input_as_handled()
+					_refuse_on_foot(_on_foot_key(pressed))
+					break
 	elif away and event.is_action_pressed(&"interact"):
 		# The rover is already in the tunnels: joining it is no new trip, so no
 		# soft-gate warning here (it was given, or skipped, when it went in).
@@ -3089,11 +3109,7 @@ func _on_wheels_changed() -> void:
 
 
 func _go_to_dome() -> void:
-	# Slice 443: the door is right there, so say what opens it before saying where the part is.
-	if CoopWalkers.on_foot() and GameState.tractor_lock_for(GameState.local_player_id) != "":
-		_hud.push_log(DOME_NEEDS_TRACTOR + " " + GameState.tractor_errand_line(GameState.local_player_id))
-		return
-	if _refuse_on_foot():
+	if _refuse_on_foot(&"swap_scene"):
 		return
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
@@ -3180,6 +3196,17 @@ func _refuse_on_foot(action: StringName = &"", arguments: Array = []) -> bool:
 	return false
 
 
+## What a farm key pressed on foot is about: E beside the tractor is about the tractor, and
+## at the dome's door about the dome.
+func _on_foot_key(key: StringName) -> StringName:
+	if key != &"interact":
+		return key
+	var door: Vector2 = StationLayout.site_at("cal_lab")
+	if _away_m({"at": Vector3(door.x, 0.0, door.y)}) <= DOME_DOOR_REACH_M:
+		return &"swap_scene"
+	return &"" if _away_m({"at": _rover.global_position}) <= CoopWalkers.REACH_M else key
+
+
 ## Says where the rover is if it is not here.
 func _say_if_away() -> void:
 	if _rover.away_text() != "":
@@ -3258,7 +3285,7 @@ func _on_rover_place_changed() -> void:
 
 
 ## Puts the farm notice board (a lava hub board's look, NoticeBoard.FARM_POSITION)
-## in the world with a pad by it: park the rover there and press interact.
+## in the world with a pad by it: park the rover there, or walk up, and press interact.
 ## Others at the relay, the rover or the Bram bay show their mini-game over it.
 func _build_watch_board() -> void:
 	var world: Node3D = $WorldView/WorldViewport/World

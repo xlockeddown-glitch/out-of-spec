@@ -458,8 +458,7 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		var gray: bool = button.disabled
 		farm.call(&"_go_to_dome")
 		await _frames()
-		var log: String = str(farm.get_script().get_script_constant_map()["DOME_NEEDS_TRACTOR"])
-		var said: bool = _all_text(hud).contains(log)
+		var said: bool = _all_text(hud).contains("The dome's airlock takes the tractor, not a walker.")
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		CoopWalkers.out.clear()
 		await _frames(3)
@@ -467,7 +466,7 @@ func test_the_dome_on_foot_says_it_takes_the_tractor() -> String:
 		_shut(farm)
 		if not gray or not lit:
 			return "ENTER DOME is %s on foot and %s in the tractor." % ["gray" if gray else "lit", "lit" if lit else "gray"]
-		return "" if said and log.contains("airlock takes the tractor") else "Tab on foot does not say what the airlock takes.")
+		return "" if said else "Tab on foot does not say what the airlock takes.")
 
 
 func _all_text(node: Node) -> String:
