@@ -163,6 +163,7 @@ static func _things(id: String, at: Vector2) -> Array[Vector3]:
 			add.call(StarCase.SHIP_STAND, 0.6)
 			add.call(PingCase.CASE_AT, 0.6)
 			add.call(LiarCase.BOARD_AT, 1.0)
+			add.call(NanaCase.RADIO_AT, 1.0)
 	return out
 
 
@@ -577,7 +578,7 @@ func _drop(id: String) -> void:
 
 func _draw_track(id: String) -> void:
 	_drop(id)
-	_seen[id] = _edits_by(_lines[id])
+	_seen[id] = _edits_by(_lines[id], _covered())
 	var mesh: ArrayMesh = mesh_of(_lines[id], GameState.dug, _covered(), CuteLook.enabled(), AFTER.has(id))
 	if mesh == null:
 		return
@@ -591,8 +592,9 @@ func _draw_track(id: String) -> void:
 
 ## Redraws only the tracks beside which something was dug or built since.
 func _on_edited() -> void:
+	var covered: Dictionary[Vector2i, bool] = _covered()
 	for id: String in _lines:
-		if _edits_by(_lines[id]) != _seen.get(id, []):
+		if _edits_by(_lines[id], covered) != _seen.get(id, []):
 			_draw_track(id)
 
 
@@ -610,9 +612,8 @@ static func _covered() -> Dictionary[Vector2i, bool]:
 	return out
 
 
-## What is dug and built on the track's cells and the ones beside them.
-static func _edits_by(line: PackedVector2Array) -> Array:
-	var covered: Dictionary[Vector2i, bool] = _covered()
+## What is dug and built (`covered`, _covered()) on the track's cells and the ones beside them.
+static func _edits_by(line: PackedVector2Array, covered: Dictionary[Vector2i, bool]) -> Array:
 	var out: Array = []
 	if covered.is_empty():
 		return out
