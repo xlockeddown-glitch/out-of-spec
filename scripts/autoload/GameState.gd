@@ -16344,18 +16344,9 @@ func _fish_in_bags(uid: int) -> bool:
 	return false
 
 
-## The placed index covering `cell` on `floor_idx`, or -1.
+## The placed index covering `cell` on `floor_idx` (House.index_at), or -1.
 func _house_index_at(cell: Vector2i, floor_idx: int) -> int:
-	var placed: Array = house_state.get("pieces", [])
-	for i: int in placed.size():
-		var entry: Dictionary = placed[i]
-		if int(entry.get("floor", 0)) != floor_idx:
-			continue
-		var at: Vector2i = entry.get("cell", Vector2i.ZERO)
-		var size: Vector2i = House.footprint(str(entry.get("piece", "")), int(entry.get("rot", 0)))
-		if cell.x >= at.x and cell.y >= at.y and cell.x < at.x + size.x and cell.y < at.y + size.y:
-			return i
-	return -1
+	return House.index_at(house_state.get("pieces", []), Vector3i(cell.x, cell.y, floor_idx))
 
 
 ## Host: mounts a fish the player holds as a trophy at `cell` (x, y, floor). The fish leaves the bag (Fishing.take_fish); its species, length, weight and stars stay on the trophy. "" or why not.

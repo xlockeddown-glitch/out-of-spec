@@ -528,7 +528,7 @@ func _every_cell(text_size: float) -> String:
 # --- The dear pieces ---------------------------------------------------------------
 
 func _dear() -> Array[Dictionary]:
-	return House.pieces().filter(func(row: Dictionary) -> bool: return DecorLook.has(str(row["id"])))
+	return House.pieces().filter(func(row: Dictionary) -> bool: return int(row["price"]) >= HouseUI.DEAR_CR)
 
 
 ## The box around every shape in a look.
@@ -551,8 +551,8 @@ func test_dear_pieces_need_no_level_and_stay_on_their_cells() -> String:
 	if _dear().size() != DecorLook.HEIGHTS.size() or _dear().size() < 8:
 		return "Each drawn piece is one in data/decor.json: %d of %d." % [_dear().size(), DecorLook.HEIGHTS.size()]
 	for row: Dictionary in House.pieces():
-		if int(row["price"]) >= HouseUI.DEAR_CR and not DecorLook.has(str(row["id"])):
-			return "%s is dear and only a box." % row["id"]
+		if not DecorLook.has(str(row["id"])):
+			return "%s has no look." % row["id"]
 	for row: Dictionary in _dear():
 		if int(row["min_decorating_level"]) != 1 or row["source"] != "shop" or int(row["price"]) < HouseUI.DEAR_CR:
 			return "%s should be for sale at Decorating 1." % row["id"]

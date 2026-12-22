@@ -25,6 +25,8 @@ const BOUGHT_ROOMS: Dictionary = {
 }
 ## Tiers never use a floor number from here on.
 const FIRST_BOUGHT_FLOOR: int = 10
+## Added to the floor in address() for a rug, so that it isn't taken for what stands on it.
+const UNDERFOOT: int = 100
 const KINDS: Array[String] = ["furniture", "wall", "floor", "light", "plant", "trophy", "dish", "pet_bed", "keepsake"]
 const SOURCES: Array[String] = ["loot", "quest", "craft", "shop", "ruin", "fish", "dish", "pet"]
 
@@ -181,6 +183,8 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 			continue
 		var other_cell: Vector2i = other.get("cell", Vector2i.ZERO)
 		var other_size: Vector2i = footprint(str(other.get("piece", "")), int(other.get("rot", 0)))
+		if is_rug(str(other.get("piece", ""))) != is_rug(piece_id):
+			continue
 		if cell.x < other_cell.x + other_size.x and other_cell.x < cell.x + size.x \
 				and cell.y < other_cell.y + other_size.y and other_cell.y < cell.y + size.y:
 			return "Something is already there."
@@ -193,6 +197,35 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 		if int((state.get("stock", {}) as Dictionary).get(piece_id, 0)) <= 0:
 			return "You have no %s in stock." % str(row.get("name", piece_id))
 	return ""
+
+
+## A rug or mat: anything but another one may stand on it.
+static func is_rug(piece_id: String) -> bool:
+	return piece(piece_id).get("kind") == "floor"
+
+
+## Where a placed piece is, as (x, y, floor) for index_at(): a chair can stand on a rug's corner.
+static func address(entry: Dictionary) -> Vector3i:
+	var cell: Vector2i = entry.get("cell", Vector2i.ZERO)
+	return Vector3i(cell.x, cell.y, int(entry.get("floor", 0)) + (UNDERFOOT if is_rug(str(entry.get("piece", ""))) else 0))
+
+
+## The index in `placed` of the piece that covers (x, y, floor), or -1. What stands on a rug
+## comes before the rug, unless the floor is the one address() gives a rug.
+static func index_at(placed: Array, at: Vector3i) -> int:
+	var under: int = -1
+	for i: int in placed.size():
+		var entry: Dictionary = placed[i]
+		if int(entry.get("floor", 0)) != at.z % UNDERFOOT:
+			continue
+		var cell: Vector2i = entry.get("cell", Vector2i.ZERO)
+		if not Rect2i(cell, footprint(str(entry.get("piece", "")), int(entry.get("rot", 0)))).has_point(Vector2i(at.x, at.y)):
+			continue
+		if is_rug(str(entry.get("piece", ""))):
+			under = i
+		elif at.z < UNDERFOOT:
+			return i
+	return under
 
 
 ## Why a saved house state is not one, or "". Mirrors problem() for placement.
