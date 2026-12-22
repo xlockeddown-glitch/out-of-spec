@@ -228,15 +228,16 @@ func test_cards_only_rows() -> String:
 	robots.cards_only = true
 	tree.root.add_child(robots)
 	GameState.robots = {
-		"loom_ready": {"state": "released", "name": "Ready One", "cards": [
+		"loom_ready": {"frame": "trellis", "state": "released", "name": "Ready One", "cards": [
 			{"job": GameState.JOB_WATER, "trigger": "clock", "hour": 6, "every_days": 1}]},
-		"loom_new": {"state": "commissioning", "name": "Unreleased Two", "cards": []},
+		"loom_new": {"frame": "trellis", "state": "commissioning", "name": "Unreleased Two", "cards": []},
 	}
+	GameState._sync_robot_sensors(GameState.robots)
 	robots.open()
 	var problem: String = ""
 	var labels: Array[String] = []
 	var ready_rows: int = 0
-	for row: Node in robots._rows.get_children():
+	for row: Node in robots._rows.find_children("*", "", true, false):
 		if row is Label:
 			labels.append((row as Label).text)
 		elif row is Button:
@@ -255,7 +256,7 @@ func test_cards_only_rows() -> String:
 		problem = "The released robot should have card rows and there should be no funds label."
 	if problem == "":
 		var first: Control = null
-		for row: Node in robots._rows.get_children():
+		for row: Node in robots._rows.find_children("*", "", true, false):
 			if row is Button and str((row as Button).get_meta(PadPlace.KEY, "")).begins_with("loom_ready "):
 				first = row as Control
 		first.grab_focus()
@@ -270,6 +271,7 @@ func test_cards_only_rows() -> String:
 				problem = "A robots change should restore focus to a live row inside the editor."
 	robots.free()
 	GameState.robots = saved_robots
+	GameState._sync_robot_sensors(GameState.robots)
 	GameState.robots_changed.emit()
 	return problem
 

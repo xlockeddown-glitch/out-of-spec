@@ -3,6 +3,9 @@ extends Control
 ## The dome's hydroponic trays. Placement, wording and styling are [PLACEHOLDER].
 ## Every action is a host command (FarmCommands: hydro_plant, hydro_tend, hydro_harvest).
 
+## The three acts' buttons are as wide as each other.
+const KEY_WIDE: float = 140.0
+
 var _slots := OptionButton.new()
 var _crops := OptionButton.new()
 var _treatments := OptionButton.new()
@@ -13,8 +16,10 @@ var _plant := Button.new()
 var _tend := Button.new()
 var _harvest := Button.new()
 var _result := Label.new()
-var _column := VBoxContainer.new()
-var _close := Button.new()
+var _column: VBoxContainer
+var _close: Button
+var _shell: DomeShell
+var _chip: PanelContainer
 var _busy: bool = false
 
 
@@ -48,45 +53,38 @@ static func place_trays(station: Node3D, ui_layer: CanvasLayer) -> void:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.55)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	panel.custom_minimum_size.x = 530
-	center.add_child(panel)
-	var column: VBoxContainer = _column
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("Hydroponic trays", Color(0.88, 0.93, 0.86), 26))
-	column.add_child(_slots)
-	column.add_child(_status)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_crops)
-	column.add_child(_planting)
-	_planting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_plant)
-	_plant.text = "Plant"
-	_plant.pressed.connect(_do_plant)
-	column.add_child(_treatments)
-	column.add_child(_treating)
-	_treating.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_tend)
-	_tend.text = "Tend"
-	_tend.pressed.connect(_do_tend)
-	column.add_child(_harvest)
+	_shell = DomeShell.new(self, "HYDROPONIC TRAYS", DomeShell.NARROW)
+	_column = _shell.body
+	var tray: VBoxContainer = DomeShell.card(_column)
+	tray.add_child(_slots)
+	_chip = DomeShell.chip("", DomeShell.OFF)
+	tray.add_child(DomeShell.row(_status, [_chip, _harvest]))
 	_harvest.text = "Harvest"
 	_harvest.pressed.connect(_do_harvest)
-	column.add_child(_result)
-	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_close.text = "Close"
+	var plant: VBoxContainer = DomeShell.card(_column)
+	plant.add_child(_crops)
+	plant.add_child(DomeShell.row(_planting, [_plant]))
+	_plant.text = "Plant"
+	_plant.pressed.connect(_do_plant)
+	var tend: VBoxContainer = DomeShell.card(_column)
+	tend.add_child(_treatments)
+	tend.add_child(DomeShell.row(_treating, [_tend]))
+	_tend.text = "Tend"
+	_tend.pressed.connect(_do_tend)
+	_column.add_child(_result)
+	for line: Label in [_status, _planting, _treating, _result]:
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.add_theme_font_size_override(&"font_size", 18)
+	for button: Button in [_harvest, _plant, _tend]:
+		button.add_theme_font_size_override(&"font_size", 20)
+		button.custom_minimum_size.x = KEY_WIDE
+	DomeShell.primary(_plant)
+	_close = _shell.close
 	_close.pressed.connect(hide)
-	column.add_child(_close)
 	for row: Array in [[_slots, "tray"], [_crops, "crop"], [_plant, "plant"], [_treatments, "treatment"], [_tend, "tend"], [_harvest, "harvest"]]:
 		PadPlace.tag(row[0], row[1])
 	for index: int in HydroRules.SLOT_LEVELS.size():
@@ -110,6 +108,7 @@ func open() -> void:
 	if QuestsUI.other_panel_open(get_tree(), self):
 		return
 	_result.text = ""
+	_shell.fit()
 	show()
 	_refresh()
 	_slots.grab_focus()
@@ -138,13 +137,17 @@ func _refresh() -> void:
 	var crop_name: String = str(DataManager.get_record(&"hydro_crops", crop_id, "crops").get("display_name", crop_id.capitalize()))
 	if slot >= HydroRules.slot_count(level):
 		_status.text = "Opens at Hydroponics %d." % HydroRules.SLOT_LEVELS[slot]
+		DomeShell.set_chip(_chip, "LOCKED", DomeShell.CARE)
 	elif record.is_empty():
 		_status.text = "Empty. Growth speed is %.2f times at your level." % HydroRules.growth_factor(level)
+		DomeShell.set_chip(_chip, "EMPTY", DomeShell.OFF)
 	elif is_ready:
 		_status.text = "%s is ready." % crop_name
+		DomeShell.set_chip(_chip, "READY", DomeShell.GOOD)
 	else:
 		_status.text = "%s ready in %d days. Treatments done: %d." % [
 			crop_name, int(record.get("ready_day", day)) - day, HydroRules.tended(record).size()]
+		DomeShell.set_chip(_chip, "IN USE", DomeShell.GOOD)
 	for index: int in _crops.item_count:
 		_crops.set_item_text(index, _crop_line(_crops.get_item_metadata(index)))
 	if _crops.selected >= 0:

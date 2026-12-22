@@ -925,11 +925,11 @@ func test_an_open_console_keeps_its_focus_unless_the_list_changed() -> String:
 	var ui := FastTravelUI.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
 	ui.open()
-	var go: Button = ui._rows.get_child(0).get_child(1)
+	var go: Button = ui._rows.get_child(0).get_child(2)
 	go.grab_focus()
 	var problems: Array[String] = []
 	GameState.rover_place_changed.emit()  # a teammate's depth change
-	if ui._rows.get_child(0).get_child(1) != go or not go.has_focus():
+	if ui._rows.get_child(0).get_child(2) != go or not go.has_focus():
 		problems.append("A rover update with the same list leaves the rows and the focus")
 	GameState.zones_unlocked.clear()
 	GameState.rover_place_changed.emit()

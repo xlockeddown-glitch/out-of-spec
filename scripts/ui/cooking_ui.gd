@@ -7,59 +7,38 @@ extends Control
 const TAB_COOK: int = 0
 const TAB_EXPERIMENT: int = 1
 const TAB_BOOK: int = 2
-const ORANGE: Color = Color(0.95, 0.6, 0.3)
 
 var tab: int = TAB_COOK
 var _tab_buttons: Array[Button] = []
 var _body: VBoxContainer
 var _note: Label
+var _shell: DomeShell
 var _close_button: Button
 ## The experiment pot: ingredient ids, one per unit.
 var _pot: Array[String] = []
 var _busy: bool = false
+## Recipe id: it lacks an ingredient, so it stands below the ones that can be cooked.
+var _short: Dictionary[String, bool] = {}
 ## The dish being handed over: its friends to pick from show under it. "" for none.
 var _giving: String = ""
 
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(820, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("KITCHEN", ORANGE, 30))
+	_shell = DomeShell.new(self, "KITCHEN", DomeShell.WIDE)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override(&"separation", 8)
-	column.add_child(tabs)
+	_shell.body.add_child(tabs)
 	for index: int in 3:
-		var button: Button = PlanBoardUI._button(["COOK", "EXPERIMENT", "RECIPE BOOK"][index])
+		var button: Button = DomeShell.tab(["COOK", "EXPERIMENT", "RECIPE BOOK"][index])
 		button.pressed.connect(_show_tab.bind(index))
 		tabs.add_child(button)
 		_tab_buttons.append(button)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 360)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	column.add_child(scroll)
-	_body = VBoxContainer.new()
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override(&"separation", 6)
-	scroll.add_child(_body)
-	_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 16)
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_note)
-	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_body = _shell.list(_shell.body, 0.5, 520.0)
+	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
+	_shell.body.add_child(_note)
+	_close_button = _shell.close
 	_close_button.pressed.connect(hide)
-	column.add_child(_close_button)
 	GameState.cooking_changed.connect(_refresh)
 	hide()
 
@@ -68,6 +47,7 @@ func open() -> void:
 	_note.text = ""
 	_pot.clear()
 	_giving = ""
+	_shell.fit()
 	show()
 	_show_tab(tab)
 	_tab_buttons[tab].grab_focus()
@@ -119,11 +99,24 @@ func _refresh() -> void:
 	PadPlace.put_back(_body, place, _tab_buttons[tab], _busy)
 
 
-func _text(text: String, color: Color = SkillsUI.TEXT, size: int = 18) -> Label:
-	var label: Label = PlanBoardUI._label(text, color, size)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return label
+func _text(text: String, color: Color = ScopeTheme.INK, size: int = 18) -> Label:
+	return ScopeTheme.label(text, color, size)
+
+
+## A recipe or a dish as a row: its name over its details, then its state and its keys.
+func _row(title: String, details: String, after: Array[Control], title_color: Color = ScopeTheme.INK) -> HBoxContainer:
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override(&"separation", 0)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(_text(title, title_color, 20))
+	info.add_child(_text(details, ScopeTheme.INK_MUTED, 16))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 10)
+	row.add_child(info)
+	for part: Control in after:
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(part)
+	return row
 
 
 func _ingredient_line(r: Dictionary) -> String:
@@ -141,72 +134,82 @@ func _buff_line(r: Dictionary) -> String:
 
 # --- COOK ----------------------------------------------------------------------------
 
+## What can be cooked now stands first, then the dishes to eat, then the recipes that lack something.
 func _build_cook() -> void:
-	var cooking_level: int = Cooking.level(GameState, _pid())
-	_body.add_child(_text("Cooking level %d" % cooking_level, SkillsUI.TEAL, 20))
-	var any: bool = false
+	_body.add_child(_text("Cooking level %d" % Cooking.level(GameState, _pid()), ScopeTheme.TEAL, 20))
+	var ready_rows: Array[HBoxContainer] = []
+	var short_rows: Array[HBoxContainer] = []
 	for id: String in Cooking.recipe_ids():
 		if Cooking.status(GameState, _pid(), id) != "known":
 			continue
-		any = true
 		var r: Dictionary = Cooking.recipe(id)
-		var row := HBoxContainer.new()
-		_body.add_child(row)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		info.add_child(_text(str(r["name"])))
-		info.add_child(_text("%s  [%s]" % [_ingredient_line(r), _buff_line(r)], SkillsUI.TEXT, 14))
-		var button: Button = PlanBoardUI._button("COOK")
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		button.disabled = _busy or Cooking.plan(GameState, _pid(), r).is_empty()
+		# While the host is asked every row stays in its place, so the pad's place counts from there.
+		if not _busy:
+			_short[id] = Cooking.plan(GameState, _pid(), r).is_empty()
+		var short: bool = _short.get(id, true)
+		var button: Button = DomeShell.key("COOK")
+		button.disabled = _busy or short
 		button.pressed.connect(_cook.bind(id))
 		PadPlace.tag(button, "cook " + id)
-		row.add_child(button)
-	if not any:
+		var state: PanelContainer = DomeShell.chip("NOT ENOUGH", DomeShell.OFF) if short else DomeShell.chip("READY", DomeShell.GOOD)
+		(short_rows if short else ready_rows).append(_row(str(r["name"]), "%s  [%s]" % [_ingredient_line(r), _buff_line(r)], [state, button]))
+	if ready_rows.is_empty() and short_rows.is_empty():
 		_body.add_child(_text("You know no recipes yet. Reach a higher level, find recipe cards, or experiment."))
-	_body.add_child(_text("DISHES IN HAND", SkillsUI.TEAL, 20))
+	_add_rows("READY TO COOK", ready_rows)
+	_build_dishes()
+	_add_rows("NOT ENOUGH INGREDIENTS", short_rows)
+
+
+func _add_rows(heading: String, rows: Array[HBoxContainer]) -> void:
+	if rows.is_empty():
+		return
+	var card: VBoxContainer = DomeShell.card(_body, heading)
+	for row: HBoxContainer in rows:
+		card.add_child(row)
+
+
+func _build_dishes() -> void:
+	var card: VBoxContainer = DomeShell.card(_body, "DISHES IN HAND")
 	var dishes: Array[Dictionary] = Cooking.displayable_dishes(GameState, _pid())
 	if dishes.is_empty():
-		_body.add_child(_text("Nothing to eat."))
+		card.add_child(_text("Nothing to eat.", ScopeTheme.INK_MUTED))
 	for dish: Dictionary in dishes:
-		var row := HBoxContainer.new()
-		_body.add_child(row)
-		var info := _text("%s ×%d  [%s]" % [str(dish["name"]), int(dish["count"]), _buff_line(Cooking.recipe(str(dish["id"])))])
-		row.add_child(info)
-		var eat: Button = PlanBoardUI._button("EAT")
+		var id: String = str(dish["id"])
+		var eat: Button = DomeShell.key("EAT")
 		eat.disabled = _busy
-		eat.pressed.connect(_eat.bind(str(dish["id"])))
-		PadPlace.tag(eat, "eat " + str(dish["id"]))
-		row.add_child(eat)
+		eat.pressed.connect(_eat.bind(id))
+		PadPlace.tag(eat, "eat " + id)
+		var row: HBoxContainer = _row("%s ×%d" % [str(dish["name"]), int(dish["count"])], "[%s]" % _buff_line(Cooking.recipe(id)), [eat])
+		card.add_child(row)
 		if GameState.players_present().size() > 1:
-			_add_give(row, str(dish["id"]))
+			_add_give(card, row, id)
 	var active: Array[Dictionary] = MealBuffs.active(_pid())
 	for buff: Dictionary in active:
-		_body.add_child(_text("Active: %s +%d %% (%d s left)" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), ceili(float(buff["remaining_s"]))], PlanBoardUI.AMBER, 16))
+		card.add_child(_text("Active: %s +%d %% (%d s left)" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), ceili(float(buff["remaining_s"]))], ScopeTheme.AMBER, 16))
 
 
 ## GIVE beside EAT, for a farm with company; pressed, the friends within reach show under the
 ## dish. Every text is a [PLACEHOLDER].
-func _add_give(row: HBoxContainer, dish_id: String) -> void:
-	var give: Button = PlanBoardUI._button("GIVE")
+func _add_give(card: VBoxContainer, row: HBoxContainer, dish_id: String) -> void:
+	var give: Button = DomeShell.key("GIVE")
 	give.disabled = _busy
 	give.name = "Give_%s" % dish_id
 	PadPlace.tag(give, "give " + dish_id)
 	give.pressed.connect(_pick_friend.bind("" if _giving == dish_id else dish_id))
+	give.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(give)
 	if _giving != dish_id:
 		return
 	var friends: Array[String] = GameState.plate_friends(GameState.local_player_id)
 	if friends.is_empty():
-		_body.add_child(_text("Nobody else is in the dome to take it.", PlanBoardUI.AMBER, 16))
+		card.add_child(_text("Nobody else is in the dome to take it.", ScopeTheme.AMBER, 16))
 		return
 	var hands := HFlowContainer.new()
 	hands.name = "Friends"
 	hands.alignment = FlowContainer.ALIGNMENT_END
-	_body.add_child(hands)
+	card.add_child(hands)
 	for friend_id: String in friends:
-		var to: Button = PlanBoardUI._button("TO %s" % CoopUI.player_name(friend_id))
+		var to: Button = DomeShell.key("TO %s" % CoopUI.player_name(friend_id))
 		to.disabled = _busy
 		to.pressed.connect(_give.bind(dish_id, friend_id))
 		PadPlace.tag(to, "to " + friend_id)
@@ -228,7 +231,7 @@ func _pick_friend(dish_id: String) -> void:
 func _focus_near(dish_id: String) -> void:
 	if not visible:
 		return
-	var hands: Node = _body.get_node_or_null("Friends")
+	var hands: Node = _body.find_child("Friends", true, false)
 	if hands != null and hands.get_child_count() > 0:
 		(hands.get_child(0) as Button).grab_focus()
 		return
@@ -285,37 +288,43 @@ func _eat(dish_id: String) -> void:
 # --- EXPERIMENT ----------------------------------------------------------------------
 
 func _build_experiment() -> void:
-	_body.add_child(_text("Put up to %d ingredients in the pot and see what happens. A wrong guess wastes them." % Cooking.MAX_PICKS))
+	var pot: VBoxContainer = DomeShell.card(_body)
+	pot.add_child(_text("Put up to %d ingredients in the pot and see what happens. A wrong guess wastes them." % Cooking.MAX_PICKS, ScopeTheme.INK_MUTED))
 	var pot_names: Array[String] = []
 	for id: String in _pot:
 		pot_names.append(Cooking.ingredient_name(id))
-	_body.add_child(_text("POT: " + (", ".join(pot_names) if not pot_names.is_empty() else "empty"), ORANGE, 20))
+	pot.add_child(_text("POT: " + (", ".join(pot_names) if not pot_names.is_empty() else "empty"), ScopeTheme.INK, 20))
 	var actions := HBoxContainer.new()
-	_body.add_child(actions)
-	var try_button: Button = PlanBoardUI._button("TRY IT")
+	actions.add_theme_constant_override(&"separation", 10)
+	pot.add_child(actions)
+	var try_button: Button = DomeShell.primary(DomeShell.key("TRY IT"))
 	try_button.disabled = _busy or _pot.is_empty()
 	try_button.pressed.connect(_try)
 	PadPlace.tag(try_button, "try", true)  # A wrong guess wastes what is in the pot.
 	actions.add_child(try_button)
-	var clear_button: Button = PlanBoardUI._button("CLEAR")
+	var clear_button: Button = DomeShell.key("CLEAR")
 	clear_button.disabled = _pot.is_empty()
 	clear_button.pressed.connect(func() -> void:
 		_pot.clear()
 		_refresh())
 	PadPlace.tag(clear_button, "clear")
 	actions.add_child(clear_button)
-	_body.add_child(_text("INGREDIENTS", SkillsUI.TEAL, 20))
+	var shelf: VBoxContainer = DomeShell.card(_body, "INGREDIENTS")
 	var held: Array[String] = Cooking.held_ingredients(GameState, _pid())
 	if held.is_empty():
-		_body.add_child(_text("You hold no ingredients. Harvest crops or explore the caves."))
+		shelf.add_child(_text("You hold no ingredients. Harvest crops or explore the caves."))
+	var keys := HFlowContainer.new()
+	keys.add_theme_constant_override(&"h_separation", 8)
+	keys.add_theme_constant_override(&"v_separation", 8)
+	shelf.add_child(keys)
 	for id: String in held:
 		var in_pot: int = _pot.count(id)
 		var left: int = Cooking.have(GameState, _pid(), id) - in_pot
-		var add: Button = PlanBoardUI._button("%s  (%d)" % [Cooking.ingredient_name(id), left])
+		var add: Button = DomeShell.key("%s  (%d)" % [Cooking.ingredient_name(id), left])
 		add.disabled = left <= 0 or _pot.size() >= Cooking.MAX_PICKS
 		add.pressed.connect(_add_to_pot.bind(id))
 		PadPlace.tag(add, "add " + id)
-		_body.add_child(add)
+		keys.add_child(add)
 
 
 func _add_to_pot(id: String) -> void:
@@ -340,13 +349,14 @@ func _try() -> void:
 # --- RECIPE BOOK ---------------------------------------------------------------------
 
 func _build_book() -> void:
+	var card: VBoxContainer = DomeShell.card(_body)
 	for id: String in Cooking.recipe_ids():
 		var r: Dictionary = Cooking.recipe(id)
 		match Cooking.status(GameState, _pid(), id):
 			"known":
-				_body.add_child(_text("%s  (level %d)" % [str(r["name"]), int(r["min_level"])], SkillsUI.TEXT, 18))
-				_body.add_child(_text("%s  [%s]  %s" % [_ingredient_line(r), _buff_line(r), str(r["hint"])], SkillsUI.TEXT, 14))
+				card.add_child(_row("%s  (level %d)" % [str(r["name"]), int(r["min_level"])],
+					"%s  [%s]  %s" % [_ingredient_line(r), _buff_line(r), str(r["hint"])], [DomeShell.chip("KNOWN", DomeShell.GOOD)]))
 			"locked":
-				_body.add_child(_text("%s: needs Cooking level %d" % [str(r["name"]), int(r["min_level"])], PlanBoardUI.AMBER, 16))
+				card.add_child(DomeShell.row(_text("%s: needs Cooking level %d" % [str(r["name"]), int(r["min_level"])]), [DomeShell.chip("LOCKED", DomeShell.CARE)]))
 			_:
-				_body.add_child(_text("???  (level %d)  %s" % [int(r["min_level"]), str(r["hint"])], SkillsUI.TEXT, 16))
+				card.add_child(DomeShell.row(_text("???  (level %d)  %s" % [int(r["min_level"]), str(r["hint"])], ScopeTheme.INK_MUTED), [DomeShell.chip("NOT FOUND", DomeShell.OFF)]))
