@@ -769,3 +769,13 @@ func test_a_guest_is_sent_nothing_of_the_claim_draw() -> String:
 			return "What a guest gets should not depend on the claim draw."
 		return ""
 	)
+
+
+func test_scooped_wax_alone_still_gets_a_salted_draw() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		# Scooping draws nothing, so this is an ordinary claim, not a lost secret.
+		farm.claim_state.merge({ "called": true, "met": true, "scooped": true }, true)
+		if ClaimCase.ensure_secret(farm) == ClaimCase.draw_secret(SEED):
+			return "A claim not yet measured should be salted."
+		return ""
+	)
