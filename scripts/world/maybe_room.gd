@@ -86,7 +86,7 @@ func build(scene: WalkAreaScene) -> void:
 	scene.camera.target = self
 	scene.camera.follow_smoothing = 0.0
 	scene.camera.v_offset = 1.4
-	scene.camera.size = 13.0
+	scene.camera.show_height(13.0)
 	var area := scene.area
 	_tibby = NpcFigure.make("tibby")
 	_tibby.position = area.cell_to_world(CELLS.tibby)

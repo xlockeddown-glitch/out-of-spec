@@ -393,7 +393,7 @@ func take() -> void:
 	_card_line = Postcard.line_for(Postcard.all(folder).size())
 	var lens := Eye.new()
 	var view: SubViewport = _view_like(_view)
-	view.size = Postcard.PICTURE_PX
+	view.size = Postcard.picture_px(_view.get_visible_rect().size)
 	view.world_3d = _view.find_world_3d()
 	view.add_child(lens)
 	_ask_for(view)
@@ -424,7 +424,7 @@ func _develop() -> void:
 		_picture = image
 		var view := SubViewport.new()
 		view.disable_3d = true
-		view.size = Postcard.CARD_PX
+		view.size = Postcard.card_px(image.get_size())
 		view.add_child(Postcard.card(ImageTexture.create_from_image(image),
 			Postcard.place_text(_path), Postcard.when_text(), _card_line))
 		_ask_for(view)
@@ -580,13 +580,21 @@ func _fill_album() -> void:
 		if image == null:
 			continue
 		var full: Texture2D = ImageTexture.create_from_image(image)
-		image.resize(THUMB_PX.x, THUMB_PX.y, Image.INTERPOLATE_BILINEAR)
+		var thumb: Vector2i = thumb_px(image.get_size())
+		image.resize(thumb.x, thumb.y, Image.INTERPOLATE_BILINEAR)
 		var button: Button = PlanBoardUI._button("")
 		button.icon = ImageTexture.create_from_image(image)
 		button.tooltip_text = path.get_file()
 		button.pressed.connect(_show_kept.bind(full, path))
 		_grid.add_child(button)
 	_panel_note.text = EMPTY if _grid.get_child_count() == 0 else ""
+
+
+## A card of `card` px in the album, whole and in its own shape. A postcard from a taller screen is
+## narrower there, one from a wider screen lower.
+static func thumb_px(card: Vector2i) -> Vector2i:
+	var share: float = minf(THUMB_PX.x / float(card.x), THUMB_PX.y / float(card.y))
+	return Vector2i(maxi(1, roundi(card.x * share)), maxi(1, roundi(card.y * share)))
 
 
 func _show_kept(card: Texture2D, path: String) -> void:

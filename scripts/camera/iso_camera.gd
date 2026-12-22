@@ -8,7 +8,8 @@ extends Camera3D
 @export var yaw_deg: float = 45.0
 @export var distance_m: float = 40.0
 @export var use_orthographic: bool = true
-## Orthographic view height in metres.
+## Orthographic view height in metres on a 16:9 screen or a wider one. A taller one sees more, so
+## that it sees as much to the sides (GameSettings.taller).
 @export var ortho_size_m: float = 22.0
 ## Higher = snappier follow. 0 = no smoothing.
 @export var follow_smoothing: float = 6.0
@@ -16,15 +17,29 @@ extends Camera3D
 @export var fade_occluders: bool = true
 
 var fade_strength: float = 0.0
+var _taller: float = 1.0
 
 
 func _ready() -> void:
 	projection = PROJECTION_ORTHOGONAL if use_orthographic else PROJECTION_PERSPECTIVE
-	size = ortho_size_m
+	show_height(ortho_size_m)
+	get_tree().root.size_changed.connect(_on_resized)
 	rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
 	if target:
 		global_position = _desired_position()
 	CuteLook.install(self)
+
+
+## Sees `height_m` from top to bottom, on a 16:9 screen.
+func show_height(height_m: float) -> void:
+	ortho_size_m = height_m
+	_taller = GameSettings.taller()
+	size = ortho_size_m * _taller
+
+
+func _on_resized() -> void:
+	if not is_equal_approx(_taller, GameSettings.taller()):
+		show_height(ortho_size_m)
 
 
 func _process(delta: float) -> void:

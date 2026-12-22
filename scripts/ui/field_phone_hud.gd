@@ -23,7 +23,7 @@ signal accept_job_pressed(index: int)
 const PHONE_SCALE: float = 0.8 # [PLACEHOLDER] Ryan: 20 % smaller
 ## The phone's width on the screen before PHONE_SCALE (0.32 of the screen).
 const BASE_WIDTH_FRACTION: float = 0.32
-## Where the phone starts, as a fraction of the screen width. Panels beside it end here.
+## Where the phone starts, as a fraction of the width of a 16:9 screen (left_anchor() for others).
 const LEFT_ANCHOR: float = 1.0 - BASE_WIDTH_FRACTION * PHONE_SCALE
 const MAX_LOG_LINES: int = 8
 ## [PLACEHOLDER] What the phone's terms mean, for a tooltip (a mouse) and the controls
@@ -202,6 +202,17 @@ func _refresh_keys() -> void:
 		_draw_fuel_can()
 
 
+## Where the phone starts on a screen of `view` units, and panels beside it end. It is never wider
+## than on a 16:9 screen of that height: the rest of a wide screen is for the world.
+static func left_anchor(view: Vector2) -> float:
+	var drawn: Vector2 = GameSettings.drawn_size()
+	return 1.0 - (1.0 - LEFT_ANCHOR) * minf(1.0, view.y * drawn.x / maxf(1.0, view.x * drawn.y))
+
+
+func _keep_width() -> void:
+	anchor_left = left_anchor(get_viewport_rect().size)
+
+
 ## A font size at the phone's scale.
 static func scaled_font(base: int) -> int:
 	return roundi(base * PHONE_SCALE)
@@ -216,7 +227,8 @@ static func _size_key(key: Button, base: int) -> void:
 
 
 func _ready() -> void:
-	anchor_left = LEFT_ANCHOR
+	_keep_width()
+	get_viewport().size_changed.connect(_keep_width)
 	theme = ScopeTheme.theme()
 	_style_case()
 	_refresh_keys()
