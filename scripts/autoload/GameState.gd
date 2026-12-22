@@ -2612,8 +2612,6 @@ func put_farm(data: Dictionary) -> void:
 	certificates.clear()
 	for cert: Dictionary in certificate_log:
 		certificates[cert["standard_id"]] = cert
-	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
-		_date_waiting_certificate(id)
 	# Last: the tiers' conditions read the rebuilt certificates and logs.
 	if not data.has("lab_gates_kept") and not FarmCommands.guest:
 		# From before the lab-level gates: what it had open stays open.
@@ -2704,15 +2702,8 @@ func _hold_waiting_standards() -> void:
 		if standard != null and owned_standards.has(id) and not at_oirm.has(id) and standard_awaits_service(id):
 			standard.error = 0.0
 			standard.cal_due_day = GameClock.get_day_index() + standard.cal_interval_days
-			_date_waiting_certificate(id)
-
-
-## The certificate shows the due day the sensor has. A copy: the log keeps the one that was issued.
-func _date_waiting_certificate(standard_id: String) -> void:
-	var standard: DriftingSensor = get_sensor(standard_id)
-	if standard != null and certificates.has(standard_id) and certificates[standard_id]["due_day"] != standard.cal_due_day:
-		certificates[standard_id] = certificates[standard_id].duplicate()
-		certificates[standard_id]["due_day"] = standard.cal_due_day
+			if certificates.has(id):  # the log's own entry, so a save and a guest have the same day
+				certificates[id]["due_day"] = standard.cal_due_day
 
 
 ## How much of `standard_id`'s error went into `instrument` when it was calibrated against it: its
