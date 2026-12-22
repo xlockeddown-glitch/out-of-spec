@@ -490,8 +490,8 @@ static func _arch(shapes: DecorLook.Shapes) -> void:
 	for side: float in [-1.0, 1.0]:
 		shapes.box(Vector3(side * 0.82, 0.08, 0), Vector3(0.4, 0.16, 0.5), BASALT)
 		shapes.box(Vector3(side * 0.82, 0.66, 0), Vector3(0.24, 1.04, 0.26), BASALT_PALE)
-		for prism: Array in [[0.14, 0.62, 0.17, ICE], [0.3, 0.44, -0.12, VIOLET], [0.62, 0.5, 0.13, ICE_DEEP], [0.95, 0.42, 0.13, VIOLET]]:
-			_crystal(shapes, Vector3(side * 0.82, prism[0], prism[2]), prism[1], 0.12, prism[3], Vector3(side * 0.14, 0, signf(prism[2]) * 0.3))
+		for prism: Array in [[0.14, 0.62, 0.12, ICE], [0.3, 0.44, -0.1, VIOLET], [0.62, 0.5, 0.11, ICE_DEEP], [0.95, 0.42, 0.11, VIOLET]]:
+			_crystal(shapes, Vector3(side * 0.82, prism[0], prism[2]), prism[1], 0.12, prism[3], Vector3(side * 0.14, 0, signf(prism[2]) * 0.2))
 	for block: int in 17:
 		var around: float = block * PI / 16.0
 		var out := Vector3(cos(around) * 0.82, sin(around) * 0.66, 0)
