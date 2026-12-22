@@ -27,6 +27,7 @@ signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal chet_changed  # Give or Take, part 1: Chet on the radio
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
+signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
 signal groundfall_changed  # The laundry pod (slice 416)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
@@ -549,6 +550,11 @@ var chet_stage: String:
 ## The dome door test (slice 405). The secret is the true leak, for the host only.
 var door_state: Dictionary = {}
 var door_secret: Dictionary = {}
+## Form T-4 (TransferCase): empty until the form comes. Nothing in it is a secret.
+var transfer_state: Dictionary = {}
+var transfer_stage: String:
+	get:
+		return TransferCase.stage_of(self)
 var door_stage: String:
 	get:
 		return DoorGrease.stage_of(self)
@@ -1425,6 +1431,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
+	"transfer_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
@@ -1440,6 +1447,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 const NOT_SAVED: Array[String] = [
 	"short_stage",
 	"chet_stage",
+	"transfer_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -1789,6 +1797,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return run_problem
 	if data.has("door_state") and DoorGrease.problem(data["door_state"]) != "":
 		return DoorGrease.problem(data["door_state"])
+	if data.has("transfer_state") and TransferCase.problem(data["transfer_state"]) != "":
+		return TransferCase.problem(data["transfer_state"])
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
 		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
@@ -2248,6 +2258,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	old_std_changed.emit()
 	chet_changed.emit()
 	door_changed.emit()
+	transfer_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
 	if barrel_stage != "":
@@ -3499,6 +3510,7 @@ func _on_time_advanced(delta_days: float) -> void:
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
+	TransferCase.tick(self)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
 	# At 06:00 the cards wait for _on_day_started, so what they change counts
@@ -4468,7 +4480,7 @@ func _deliver_odalys_mug_if_due() -> void:
 	if FarmCommands.guest or odalys_mug_sent or not lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		return
 	odalys_mug_sent = true
-	post_phone(Cosmetics.ODALYS_MUG_PHONE)
+	post_phone(TransferCase.line("mug_phone") if transfer_stage == "resident" else Cosmetics.ODALYS_MUG_PHONE)
 	lab_xp_changed.emit()
 
 
@@ -6023,7 +6035,7 @@ func _note_holdover_lapses(day: int) -> void:
 # --- Phone, dispatches, audits ------------------------------------------------
 
 func post_phone(text_in: String) -> void:
-	var text: String = PlayerText.clean(text_in)
+	var text: String = TransferCase.signed_off(self, PlayerText.clean(text_in))
 	phone_log.append(text)
 	phone_count += 1
 	while phone_log.size() > PHONE_LOG_MAX:
@@ -6810,6 +6822,8 @@ func _on_day_started(day: int) -> void:
 	_hold_relay_lock()
 	_note_holdover_lapses(day)
 	_morning = true
+	# Odalys's night bench is done before Vance lands; what it says comes after his lines.
+	_rescue_notes.append_array(TransferCase.dawn(self, day))
 	# Time alone costs no trust, even when equipment or jobs are overdue.
 	_expire_jobs(day)
 	# The day that ended is tallied and grown first. Then the robots, then the
@@ -16938,6 +16952,33 @@ func door_grease(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictiona
 
 func door_wipe(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return DoorGrease.wipe(self, player_id, step)
+
+
+## Form T-4, at the calibration bench in the dome (TransferCase).
+func transfer_sign(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.sign_form(self, player_id)
+
+
+func transfer_read(point: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.read_point(self, player_id, point)
+
+
+func transfer_call(answer: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.call_it(self, player_id, answer)
+
+
+func transfer_kettle(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.kettle(self, player_id)
+
+
+func transfer_leave_out(instrument_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.leave_out(self, player_id, instrument_id)
+
+
+## Host: its quest may move on at once. A new offer waits for the morning.
+func transfer_quests() -> void:
+	if not FarmCommands.guest and QuestEngine.update(self, players_present(), false):
+		quests_changed.emit()
 
 
 ## Short Measure (slice 407), at BNH's meter by the notice board.
