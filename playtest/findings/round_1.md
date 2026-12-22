@@ -91,7 +91,7 @@
 ## [med] Farm dome has much coarser voxels and blocks the view
 - kind: look; seen by 1: graphics
 - ids: F1-graphics-4
-- state: queued (art pass (no slice yet))
+- state: queued (the cute look (PR 587) has a smooth dome; it still covers the field's corner (no slice yet))
 - The dome at the bottom right of the start view is built from blocks roughly two to three times the size of the rover's and other props' voxels, so it reads as a different scale. It also covers the lower corner of the field and is cut off by the phone panel. Its cyan glow at dawn looks good.
 - evidence: graphics/00_start.png, graphics/01_dawn_start.png, graphics/03_swapped_mode_scale.png, graphics/05_morning_same_spot.png
 
@@ -105,7 +105,7 @@
 ## [med] First-timer runs start in an everything-unlocked state
 - kind: suggestion; seen by 1: first-timer
 - ids: F1-first-timer-13
-- state: fixed (slice 342)
+- state: fixed (slice 342 (PR 571))
 - The first snapshot shows 1 000 000 credits, lab level 99 and all seven zones unlocked, with 'PLAYTEST: everything unlocked' in the log. This persona cannot judge the real new-game opening from that state; a fresh-save option for this card would give truer findings.
 - evidence: first-timer/result.json, first-timer/00_start.png
 
@@ -203,14 +203,14 @@
 ## [low] Duplicate get-in prompt on foot
 - kind: look; seen by 1: graphics
 - ids: F1-graphics-10
-- state: queued (slice 340 (PR 572) fixed normal play; the first-start hint still doubles the floating label)
+- state: queued (slice 340 (PR 572) fixed normal play; the first-start hint waits for PR 637)
 - Near the rover, a floating '[F] Get in rover' label and a bottom caption 'F: get in the rover' show at the same time.
 - evidence: graphics/03_swapped_mode_scale.png, graphics/10_far_on_foot_scale.png, graphics/13_after_swap.png
 
 ## [low] Install silk spool names no key
 - kind: confusion; seen by 1: controller-only
 - ids: F1-controller-only-5
-- state: fixed (slice 340 (PR 572))
+- state: fixed (slice 340 (PR 572); slice 355 (PR 586) gave the button its key, F3)
 - The field phone labels ZERO STEERING [R] and ENTER DOME [Tab]. INSTALL SILK SPOOL has no bracketed key. LOOM is greyed, names no key, and says it needs The Gossamer Link. Neither button was pressed. Guess: spool install needs a click. R and Tab were not pressed, so those labels are unchecked.
 - evidence: controller-only/00_start.png, controller-only/01_open_prompts.png, controller-only/02_till_hint.png
 

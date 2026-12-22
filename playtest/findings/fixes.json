@@ -40,7 +40,7 @@
     "state": "fixed"
   },
   "F1-controller-only-5": {
-    "ref": "slice 340 (PR 572)",
+    "ref": "slice 340 (PR 572); slice 355 (PR 586) gave the button its key, F3",
     "state": "fixed"
   },
   "F1-controller-only-6": {
@@ -68,7 +68,7 @@
     "state": "fixed"
   },
   "F1-first-timer-13": {
-    "ref": "slice 342",
+    "ref": "slice 342 (PR 571)",
     "state": "fixed"
   },
   "F1-first-timer-14": {
@@ -112,7 +112,7 @@
     "state": "fixed"
   },
   "F1-graphics-10": {
-    "ref": "slice 340 (PR 572) fixed normal play; the first-start hint still doubles the floating label",
+    "ref": "slice 340 (PR 572) fixed normal play; the first-start hint waits for PR 637",
     "state": "queued"
   },
   "F1-graphics-11": {
@@ -136,7 +136,7 @@
     "state": "fixed"
   },
   "F1-graphics-4": {
-    "ref": "art pass (no slice yet)",
+    "ref": "the cute look (PR 587) has a smooth dome; it still covers the field's corner (no slice yet)",
     "state": "queued"
   },
   "F1-graphics-5": {
@@ -157,6 +157,94 @@
   },
   "F1-graphics-9": {
     "ref": "slice 341 (PR 570)",
+    "state": "fixed"
+  },
+  "F2-bug-hunter-1": {
+    "ref": "slice 346 (PR 579): scripts/quests/quest_engine.gd new_quest_line says the step once and puts Masa's sign-off on its own line; Odalys's quest is titled The Audit on File",
+    "state": "fixed"
+  },
+  "F2-bug-hunter-2": {
+    "ref": "slice 348 (PR 581): scripts/autoload/FarmCommands.gd on_foot_line names the drive coupling and the field cal pad while the tractor is locked",
+    "state": "fixed"
+  },
+  "F2-bug-hunter-3": {
+    "ref": "slice 346 (PR 579): scripts/main_farm.gd no longer adds its own line; scripts/autoload/GameState.gd tractor_fit posts it once",
+    "state": "fixed"
+  },
+  "F2-bug-hunter-4": {
+    "ref": "slice 348 (PR 581): scripts/main_farm.gd gives rover_lights the on-foot refusal before the headlights line",
+    "state": "fixed"
+  },
+  "F2-co-op-host-1": {
+    "ref": "slice 350 (PR 580): scripts/ui/coop_ui.gd host_text labels each address, local network first, and gives the public one or how to find it",
+    "state": "fixed"
+  },
+  "F2-co-op-host-2": {
+    "ref": "slice 350 (PR 580): scripts/ui/coop_ui.gd players_text names the rover and SHARED_CREDITS_LINE says the credits are shared",
+    "state": "fixed"
+  },
+  "F2-co-op-host-3": {
+    "ref": "slice 350 (PR 580): scripts/ui/coop_ui.gd bed_text says what changes once friends join",
+    "state": "fixed"
+  },
+  "F2-economy-balance-1": {
+    "ref": "every trade and buy call in the run was refused, so no credits moved; ruled out by Ryan (PR 582)",
+    "state": "noise"
+  },
+  "F2-economy-balance-2": {
+    "ref": "slice 348 (PR 581): scripts/autoload/FarmCommands.gd bad_argument_text names the argument that was rejected",
+    "state": "fixed"
+  },
+  "F2-economy-balance-3": {
+    "ref": "slice 351 (PR 582): scripts/autoload/GameState.gd has no overnight trust loss; a sleep leaves trust unchanged and each change gives its reason",
+    "state": "fixed"
+  },
+  "F2-economy-balance-4": {
+    "ref": "slice 351 (PR 582): scripts/quests/quest_log.gd rows show the pay or no pay; scripts/autoload/GameState.gd lin_bin_quote gives the unit prices",
+    "state": "fixed"
+  },
+  "F2-economy-balance-5": {
+    "ref": "slice 348 (PR 581): scripts/autoload/FarmCommands.gd on_foot_line quotes the price for buy_pump and Bram's stocked standards and says what is needed first",
+    "state": "fixed"
+  },
+  "F2-economy-balance-6": {
+    "ref": "slice 351 (PR 582): scripts/player/cosmetics.gd total_level counts only levels above 1, so a new game reads 0",
+    "state": "fixed"
+  },
+  "F2-economy-balance-7": {
+    "ref": "slice 346 (PR 579): scripts/quests/quest_engine.gd new_quest_line says the step once; scripts/ui/field_phone_hud.gd scrolls long notices instead of clipping them",
+    "state": "fixed"
+  },
+  "F2-explorer-1": {
+    "ref": "slice 347 (PR 577): scripts/autoload/CoopRovers.gd _sample_biome skips the rover on a zone trip",
+    "state": "fixed"
+  },
+  "F2-explorer-2": {
+    "ref": "slice 346 (PR 579): scripts/autoload/GameState.gd phone_replay_lines leaves out quest, job and tractor notices on a scene change; a few ordinary lines still replay by design",
+    "state": "fixed"
+  },
+  "F2-explorer-3": {
+    "ref": "slice 347 (PR 577): scripts/autoload/GameState.gd _crossing_line posts Entering Lava Tubes once at the mouth",
+    "state": "fixed"
+  },
+  "F2-explorer-4": {
+    "ref": "the hub is closed in by rock walls with colliders, so the rover stopping there is by design; not reproduced in slice 347 (PR 577)",
+    "state": "noise"
+  },
+  "F2-explorer-5": {
+    "ref": "slice 346 (PR 579): scripts/ui/field_phone_hud.gd drops a repeated press-key line for 8 s and logs LOS only once it holds for 2 s",
+    "state": "fixed"
+  },
+  "F2-world-layout-1": {
+    "ref": "slice 349 (PR 578): scripts/world/place_bearing.gd gives the pad's distance and direction in the hint; the pad has a floating name",
+    "state": "fixed"
+  },
+  "F2-world-layout-2": {
+    "ref": "slice 349 (PR 578) made the path signs readable; the market, lab and dome names wait for the plaza labels lane (feat/plaza-labels-belt)",
+    "state": "queued"
+  },
+  "F2-world-layout-3": {
+    "ref": "slice 349 (PR 578): scripts/world/place_labels.gd names the pad, the Badlands, the gantry and Bram's stall; the hint points at the pad",
     "state": "fixed"
   }
 }
