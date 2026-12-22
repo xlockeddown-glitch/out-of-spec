@@ -11,6 +11,7 @@ from build_coffee import (
     AMBER, AXLES, BISCUIT, BLUE_ICE, BREW, CORE, CARAMEL, COFFEE, COPPER, CREAM, FROST,
     GLASS, GLINT, GOLD, ICE, INK, JADE, LATTE, LIGHT, MAPLE, MILK, MINT,
     NAVY, ORANGE, PEARL, PINE, SILVER, SKY, STEEL, WALNUT, WOOD,
+    DUST, HAZE, MARS, OXIDE, RUST, SAND, SEAL, dust_height,
 )
 from check_cute_model import check_classic
 from cute392_river_pump_house import House, loaf, strips, unit
@@ -36,6 +37,14 @@ def closed(p, n, rings, count):
     return np.vstack(p), np.vstack(n), np.vstack((faces, cap, cap+(rings-1)*count))
 
 
+def painted(m, p, n, faces, colors):
+    """Keep the same welded shell across all the enamel and dust boundaries."""
+    for color in dict.fromkeys(colors):
+        subset = faces[np.asarray(colors) == color]
+        ids, remap = np.unique(subset, return_inverse=True)
+        m.add("body", color, (p[ids], n[ids], remap.reshape(-1, 3)))
+
+
 class Truck(House):
     def bun(self, color, center, radii, power=.54, rot=None, part="body", detail=12):
         p, n, f = loaf(radii, power, power, 6, detail)
@@ -44,7 +53,7 @@ class Truck(House):
         self.add(part, color, (p+center, n, f))
 
     def panel(self, color, center, size, r, bevel, axis=UP, steps=3,
-              part="body", rot=None, slope=0):
+              part="body", rot=None, slope=0, coat=None):
         """Rounded rectangle with rolling shoulders. Size is in world order
         before optional rotation. Slope shears the front of the cab aft."""
         basis = rotation_to(axis)
@@ -56,6 +65,12 @@ class Truck(House):
                              [w-r, 0, r-d]], steps+1, axis=0)
         p, n = [], []
         for sign in (-1, 1):
+            if sign == 1 and coat == "tail":
+                for level in (7.78, 9.43, 10.37):
+                    row = corners + radial*r
+                    row[:, 1] = level-center[1]+.43*np.sin(row[:, 0]*.9)
+                    p.append(row)
+                    n.append(radial)
             angles = (pi/2, pi/4, 0) if steps >= 3 else (pi/2, 0)
             for t in (angles if sign == -1 else reversed(angles)):
                 normal = radial*cos(t) + (0, sign*sin(t), 0)
@@ -67,12 +82,52 @@ class Truck(House):
         p, n = p @ basis.T, n @ basis.T
         p[:, 2] += slope*p[:, 1]
         n[:, 1] -= slope*n[:, 2]
-        self.add(part, color, (p+center, unit(n), f))
+        if coat is None:
+            self.add(part, color, (p+center, unit(n), f))
+            return
+        # The two bevel rows catch a lighter powder at the top of the bumper.
+        count = len(a)
+        colors = [color]*len(f)
+        if coat == "corners":
+            for i in range(count):
+                if i % (steps+1) == steps:
+                    continue
+                for row, c in ((3, SAND), (4, HAZE)):
+                    k = 2*(row*count+i)
+                    colors[k:k+2] = [c, c]
+        else:
+            bands = ((RUST, RUST, DUST, SAND, color) if coat == "bumper" else
+                     (RUST, RUST, RUST, DUST, SAND, MINT, MINT, MINT))
+            for row, c in enumerate(bands):
+                colors[2*count*row:2*count*(row+1)] = [c]*(2*count)
+            colors[-2*(count-2):] = [RUST]*(count-2) + [color]*(count-2)
+        painted(self, p+center, unit(n), f, colors)
 
     def pin(self, color, start, end, radius, part="body", sides=10):
         axis = np.subtract(end, start)
         length = np.linalg.norm(axis)
         self.disc(part, color, start, axis, 0, length, radius, min(radius*.46, length*.31), sides)
+
+    def collar(self, corners, section, side=False):
+        """Sweep a rolled, closed profile around the hull or the bar opening."""
+        p, n = [], []
+        section = np.array(section)
+        delta = np.roll(section, -1, axis=0)-np.roll(section, 1, axis=0)
+        for i, (u, v, radius) in enumerate(corners):
+            for a in np.linspace(i*pi/2, (i+1)*pi/2, 7):
+                for (dr, h), (du, dh) in zip(section, delta):
+                    r = radius+dr
+                    if side:
+                        # Ease the lower return under the oak counter.
+                        k = .63 if v < 19 else 1
+                        p.append((h, v+k*r*sin(a), u+r*cos(a)))
+                        n.append((-du, dh*sin(a)/k, dh*cos(a)))
+                    else:
+                        p.append((u+r*cos(a), h, v+r*sin(a)))
+                        n.append((dh*cos(a), -du, dh*sin(a)))
+        count = len(section)
+        f = strips(len(p)//count+1, count) % len(p)
+        self.add("body", SEAL, (p, unit(np.array(n)), f))
 
 
 def skirt(m, s):
@@ -80,14 +135,18 @@ def skirt(m, s):
     stations = [(-19.8, 7.15), (-19.35, 5.42)]
     for z in AXLES:
         if z == 3.5:
-            stations.append((-5, 4.89))
+            stations.extend((k, 4.89) for k in range(-9, 0))
         for t in np.linspace(-1.42, 1.42, 15):
             stations.append((z+4.51*sin(t), 4.2+4.51*cos(t)))
     stations += [(19.4, 5.1), (20.35, 6.2)]
     p, n = [], []
     for (z, y), (dz, dy) in zip(stations, np.gradient(stations, axis=0)):
+        edge = min(10.96, max(dust_height(z), y+1.04))
+        fade = min(.88, (edge-y-.44)*.32)
         for x, h, nx, ny in ((7.88, y+.34, -1, 0), (8.2, y, 0, -1),
                              (9.76, y, 0, -1), (10.25, y+.44, 1, 0),
+                             (10.25, edge-2.45*fade, 1, 0),
+                             (10.25, edge-fade, 1, 0), (10.25, edge, 1, 0),
                              (10.25, 11.63, 1, 0), (9.98, 11.98, 0, 1),
                              (8.22, 11.98, 0, 1), (7.88, 11.66, -1, 0)):
             # In the hatch the sill starts at x=9.
@@ -95,10 +154,12 @@ def skirt(m, s):
                 x = 9 + (x-7.88)*1.25/2.37
             p.append((s*x, h, z))
             n.append((s*nx, ny, dy/dz if ny == -1 else 0))
-    p, n, f = closed(p, n, len(stations), 8)
+    p, n, f = closed(p, n, len(stations), 11)
     # Give the broad end faces their own normals.
-    n[:8], n[-8:] = FRONT, BACK
-    m.add("body", MINT, (p, unit(n), f))
+    n[:11], n[-11:] = FRONT, BACK
+    row = [PINE, RUST, RUST, RUST, DUST, SAND, MINT, MINT, MINT, MINT, PINE]
+    colors = np.repeat(row, 2).tolist()*(len(stations)-1) + [DUST]*18
+    painted(m, p, unit(n), f, colors)
 
     for z in AXLES:
         p, n = [], []
@@ -109,7 +170,10 @@ def skirt(m, s):
                 n.append((s*sin(b)/.81, cos(b)*cos(a)/.49, cos(b)*sin(a)/.49))
         p, n, f = closed(p, n, 17, 8)
         n[:8], n[-8:] = (0, -.99, -.14), (0, -.99, .14)
-        m.add("body", LIGHT, (p, unit(n), f))
+        # A little of the original bright lip shows through at the crown.
+        rim = [RUST, RUST, DUST, DUST, SAND, LIGHT, LIGHT, LIGHT,
+               LIGHT, LIGHT, SAND, DUST, DUST, RUST, RUST, RUST]
+        painted(m, p, unit(n), f, np.repeat(rim, 16).tolist()+[RUST]*12)
 
 
 def coachwork(m):
@@ -117,12 +181,17 @@ def coachwork(m):
     m.panel(PINE, (0, 7.06, 0), (15.99, 1.88, 40.7), 1.6, .6)
     for s in (-1, 1):
         skirt(m, s)
-    m.panel(MINT, (0, 9.2, 19.34), (19.9, 5.8, 3.5), 1.55, .7)
+    m.panel(MINT, (0, 9.2, 19.34), (19.9, 5.8, 3.5), 1.55, .7, coat="tail")
+    m.collar([(8, 18.84, 2.5), (-8, 18.84, 2.5), (-6, -16.46, 4.5), (6, -16.46, 4.5)],
+             [(-1.31, 11.65), (-.19, 11.65), (0, 11.84), (0, 12.72),
+              (-.19, 12.91), (-1.31, 12.91)])
     # The roof has a generous rolled edge, with separate ends and an open side.
-    m.panel(CREAM, (0, 28.5, 6.24), (20.64, 3, 29.96), 3.42, 1.42, steps=5)
+    m.panel(CREAM, (0, 28.5, 6.24), (20.64, 3, 29.96), 3.42, 1.42, steps=5, coat="corners")
     m.panel(CREAM, (0, 19.83, 18.03), (20.54, 16.27, 6.06), 2.45, .6, steps=4)
     m.panel(CREAM, (0, 19.87, -6.24), (20.57, 16.26, 4.48), 1.54, .51)
-    m.panel(CREAM, (-8.92, 19.84, 5.58), (2.7, 16.14, 21.6), 1.08, .42, steps=2)
+    m.panel(CREAM, (-8.92, 19.84, .12), (2.7, 16.14, 10.68), .91, .42, steps=2)
+    m.panel(CREAM, (-8.9, 25.35, 10.4), (2.7, 5.2, 11.72), .87, .38)
+    m.panel(PINE, (-8.12, 17.11, 10.16), (1.23, 12.78, 11.3), .49, .22)
     m.panel(WOOD, (-7.51, 16.62, 5.5), (.4, 17.3, 20.5), .78, .16, SIDE, 2)
     m.panel(MAPLE, (-7.26, 20.9, 5.5), (.24, 8.82, 20.42), .58, .09, SIDE, 2)
     m.panel(WALNUT, (-7.1, 16.59, 5.5), (.47, .58, 20.6), .21, .15, steps=2)
@@ -132,7 +201,7 @@ def coachwork(m):
 
     # Satin bumpers and recessed bolts.
     for end in (-1, 1):
-        m.panel(SILVER, (0, 5.48, 20.2*end), (20, 3.14, 3.6), 1.77, 1.29, steps=4)
+        m.panel(SILVER, (0, 5.48, 20.2*end), (20, 3.14, 3.6), 1.77, 1.29, steps=4, coat="bumper")
         for s in (-1, 1):
             m.bun(STEEL, (s*6.56, 5.43, 21.86*end), (.57, .57, .14), 1)
             m.bun(PEARL, (s*6.56, 5.54, 21.93*end), (.39, .35, .07), 1)
@@ -141,12 +210,10 @@ def coachwork(m):
 def cab(m):
     # Wide chin, swept glass, mint refrigeration bonnet.
     m.panel(CREAM, (0, 11.93, -14.15), (18.96, 6.56, 13.14), 3.34, 1.7, steps=5)
-    m.panel(CREAM, (0, 8.12, -19.64), (17.94, 4.29, 2.14), 1.02, .88, steps=4)
+    m.panel(DUST, (0, 8.12, -19.64), (17.94, 4.29, 2.14), 1.02, .88, steps=4)
     m.panel(CREAM, (0, 19.42, -13.14), (18.85, 15.58, 12.05), 2.88, 2.32,
             steps=5, slope=.172)
-    m.panel(MINT, (0, 26.62, -12.15), (17.25, 2.83, 11.44), 2.94, 1.28, steps=4)
-    for z in (-15.3, -13.35, -11.4):
-        m.panel(LIGHT, (0, 28, z), (10.3, .54, 1.02), .49, .23, steps=2)
+    m.panel(MINT, (0, 26.62, -12.15), (17.25, 2.83, 11.44), 2.94, 1.28, steps=4, coat="corners")
     lean = pitch(.17)
     for c, w, h, d, z, r in (
             (BISCUIT, 16.72, 11.47, 1.26, -19.12, 2.61),
@@ -184,18 +251,16 @@ def cab(m):
 
 
 def hatch(m):
+    m.collar([(15, 26.42, 0), (-4, 26.42, 0), (-4, 13, 0), (15, 13, 0)],
+             [(.12, 9.55), (2.23, 9.55), (2.59, 9.96), (2.59, 10.46),
+              (2.43, 10.79), (2.12, 10.94), (.51, 10.94), (.22, 10.8),
+              (.06, 10.51), (.06, 9.78)], side=True)
     # Oak plank and two brass supports. The worktop stops exactly at y=13.
     m.panel(WOOD, (10, 12.19, 5.5), (2, 1.26, 21.24), .59, .34)
     m.panel(MAPLE, (10, 12.71, 5.5), (1.96, .58, 21.16), .57, .23)
     for z in (-2.35, 13.35):
         m.pin(PINE, (9.63, 9.72, z), (10.46, 11.98, z), .53)
         m.bun(GOLD, (10.46, 10.53, z), (.21, .29, .29), 1)
-    for y in (15.5, 22.5):
-        m.panel(SILVER, (10.29, y, 17.44), (1.08, 2.37, 2.16), .53, .3, SIDE, 2)
-        m.pin(STEEL, (10.5, y-1.33, 17.56), (10.5, y+1.33, 17.56), .47)
-    m.panel(STEEL, (10.15, 18.38, -6.05), (1.14, 6.25, 1.85), .88, .42, SIDE)
-    m.bun(PEARL, (10.57, 18.49, -5.86), (.43, .47, 1.73))
-    m.bun(GOLD, (10.68, 20.36, -6.05), (.18, .48, .48), .94)
     # Sloping canopy; seven individually rolled scallops.
     for i in range(7):
         c = MILK if i%2 else MINT
@@ -239,35 +304,66 @@ def bar(m):
     m.bun(CREAM, (6.13, 15.16, 12.11), (.23, .38, .58))
 
 
+def planet(m, center, normal, up, radius):
+    """A shallow enamel medallion. Ripple the polar boundary around the globe."""
+    center = np.array(center)
+    right = np.cross(up, normal)
+    basis = np.column_stack((right, up, normal))
+    m.disc("body", NAVY, center, normal, -.19, .13, radius, .12, 36)
+    r = radius*.88
+    count = 40
+    a = np.arange(count)*tau/count
+    p, n = [], []
+    for latitude in (-pi/2, -1.11, -.8, -.38, 0, .36, .52, .94, 1.27, pi/2):
+        wave = (.09*np.cos(6*a+.1)+.035*np.sin(10*a)) if .3 < latitude < .6 else 0
+        # Fade the wave to zero at the rim of the flattened globe.
+        u = latitude + wave*np.sin(a)**2
+        x, y, z = np.cos(a)*np.cos(u), np.sin(u)+a*0, np.sin(a)*np.cos(u)
+        p.append(np.column_stack((x*r, y*r, z*.18+.12)) @ basis.T + center)
+        n.append(unit(np.column_stack((x/r, y/r, z/.18))) @ basis.T)
+    colors = [OXIDE, OXIDE, MARS, MARS, MARS, CORE, BLUE_ICE, BLUE_ICE, FROST]
+    painted(m, np.vstack(p), np.vstack(n), strips(len(p), count), np.repeat(colors, 2*count))
+    for u, v, size in ((-.47, -.34, .16), (-.13, -.49, .09), (.49, .04, .19)):
+        m.bun(OXIDE, center+basis @ (u*r, v*r, .26), (size*r, size*r*.82, .058),
+              1, basis, detail=10)
+    # Tilt the straw and give its elbow a rounded junction.
+    for u, v, w, h, angle in ((.26, .99, .14, .45, -.27), (.65, 1.31, .45, .14, 0)):
+        m.bun(PINE, center+basis @ (u*r, v*r, .19), (w*r, h*r, .36), .42,
+              basis @ roll(angle))
+
+
 def cold_store(m):
-    # Embossed ice hatch on the street side.
-    m.panel(PINE, (-10.21, 19.06, 5.04), (.76, 12.89, 17.87), 2.25, .33, SIDE, 4)
-    m.panel(MINT, (-10.45, 19.06, 5.04), (.76, 12.29, 17.22), 2.04, .33, SIDE, 4)
-    for i in range(6):
-        a = tau*i/6
-        axis = np.array((0, cos(a), sin(a)))
-        center = np.array((-10.64, 19.06, 5.04))
-        m.pin(MILK, center+.23*axis, center+4.79*axis, .36, sides=8)
-        for s in (-1, 1):
-            m.pin(MILK, center+(2.6+.05*s)*axis, center+2.6*axis+1.84*pitch(s*.74)@axis, .28, sides=8)
-    m.bun(MILK, (-10.81, 19.06, 5.04), (.18, 1.14, 1.14), .86)
-    for y in (15.61, 22.51):
-        m.bun(SILVER, (-10.56, y, -3.57), (.44, .91, 1.52))
-    m.bun(STEEL, (-10.74, 19, 12.11), (.26, 2.53, .57))
-    # Rear porthole door with a thermometer and tail reflectors.
-    m.panel(BISCUIT, (-1.57, 18.8, 21.04), (12.7, 14.85, .8), 2, .32, BACK)
-    m.panel(MILK, (-1.57, 18.8, 21.26), (12.1, 14.3, .8), 1.8, .35, BACK)
-    m.turn("body", [PINE, JADE, LIGHT, NAVY, GLASS, SKY], (-1.56, 20.02, 21.36), BACK,
-           [(0, 0), (4.13, .08), (4.11, .46), (3.68, .6), (3.32, .49),
-            (2.53, .55), (0, .59)], 24)
-    m.bun(GLINT, (.24, 21.21, 21.92), (.43, 1.17, .07), .57, roll(-.55))
-    m.bun(STEEL, (.74, 14.12, 21.68), (2.41, .52, .32))
-    for y in (14.5, 22.85):
-        m.bun(SILVER, (-7.31, y, 21.43), (1.18, 1.14, .54))
-    m.panel(PINE, (6.43, 19.51, 21.04), (2.85, 10.99, .83), 1.39, .38, BACK)
-    m.bun(CREAM, (6.43, 20.08, 21.43), (.61, 4.29, .26), .46)
-    m.bun(ORANGE, (6.43, 18.41, 21.62), (.39, 2.43, .31))
-    m.bun(ORANGE, (6.43, 15.98, 21.53), (1.02, 1.02, .47), .9)
+    planet(m, (-10.42, 19.77, -.89), (-1, 0, 0), UP, 6.62)
+    planet(m, (4, 28.1, -13.25), UP, (-1, 0, 0), 4.29)
+    # Recessed pressure bottles with rolled safety bands and short valve caps.
+    for z in (7.77, 12.61):
+        origin = (-8.68, 9.74, z)
+        m.turn("body", [BISCUIT, CREAM, MILK, MILK, MILK, CREAM, STEEL, STEEL, SILVER],
+               origin, UP, [(0, 0), (1.41, 0), (2, .51), (2.16, 1.47), (2.16, 9.67),
+                            (1.92, 10.61), (1.15, 11.15), (.69, 11.23), (.69, 12), (0, 12)], 20)
+        for h in (4.47, 8.35):
+            m.disc("body", SEAL, origin, UP, h-.77, h+.77, 2.32, .17, 20)
+        m.disc("body", SILVER, origin, UP, 11.85, 12.53, 1.05, .19)
+
+    # Thick spun airlock collar with a recessed cream door and inspection port.
+    m.turn("body", [PINE, COPPER, SEAL, ORANGE, SEAL, COPPER, PINE, MILK],
+           (0, 20.17, 21), BACK,
+           [(0, -.47), (7.44, -.47), (7.86, .25), (7.71, .78), (7.36, 1),
+            (5.88, 1), (5.54, .64), (5.11, .27), (0, .27)], 40)
+    m.turn("body", [STEEL, SILVER, NAVY, GLASS, SKY], (0, 23.27, 21.21), BACK,
+           [(0, 0), (2.06, 0), (1.99, .49), (1.71, .55), (1.39, .47), (0, .54)], 24)
+    m.bun(GLINT, (-.67, 23.67, 21.76), (.27, .68, .055), .66, roll(-.51))
+    # Three spokes under a continuous round grip.
+    hub = np.array([0, 18.03, 21.62])
+    a, b = np.meshgrid(np.arange(24)*tau/24, np.arange(8)*tau/8, indexing="ij")
+    out = np.column_stack((np.cos(a.ravel()), np.sin(a.ravel()), a.ravel()*0))
+    n = out*np.cos(b.ravel())[:, None]
+    n[:, 2] = np.sin(b.ravel())
+    m.add("body", NAVY, (hub+out*2.33+n*(.44, .44, .36), n, strips(25, 8) % len(n)))
+    for i in range(3):
+        a = tau*i/3+pi/2
+        m.pin(NAVY, hub, hub+(2.4*cos(a), 2.4*sin(a), 0), .34)
+    m.disc("body", SEAL, hub, BACK, -.43, .38, .94, .21)
     for x in (-6.74, 6.74):
         m.bun(INK, (x, 9.21, 21.12), (1.6, 1.63, .47), .72)
         m.bun(ORANGE, (x, 9.21, 21.49), (1.22, 1.27, .51), .76)
@@ -347,10 +443,10 @@ def drink(m, *, roof_ice=False):
 
 def expedition_kit(m):
     # Shallow spun dish, aimed out over the windscreen.
-    m.disc("body", STEEL, (-2, 28, -13), UP, -.35, .71, 2.35, .32)
-    m.pin(SILVER, (-2, 28, -13), (-2, 31.8, -13), 1.15)
+    m.disc("body", STEEL, (-4, 28, -13), UP, -.35, .71, 2.35, .32)
+    m.pin(SILVER, (-4, 28, -13), (-4, 31.8, -13), 1.15)
     axis = unit(np.array([.49, .83, -.43]))
-    origin = np.array([-2., 30.55, -13.])
+    origin = np.array([-4., 30.55, -13.])
     m.turn("body", [STEEL, COPPER, ORANGE, GOLD, GOLD, MILK, CREAM], origin, axis,
            [(0, 0), (1.38, 0), (3.34, .83), (4.4, 1.96), (4.31, 2.34),
             (3.94, 2.38), (2.63, 1.39), (0, .86)], 28)

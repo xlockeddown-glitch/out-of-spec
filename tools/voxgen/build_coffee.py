@@ -4,7 +4,7 @@ Godot units. Truck coordinates are relative to ground between the axles,
 wheel coordinates to the hub. The wheel grid has twice the resolution.
 """
 from collections import defaultdict
-from math import atan2, cos, hypot, sin
+from math import atan2, cos, exp, hypot, sin
 from pathlib import Path
 import sys
 
@@ -25,6 +25,15 @@ WALNUT, WOOD, MAPLE = "#683935", "#B6643A", "#E89950"
 BREW, COFFEE, CARAMEL, LATTE = "#562526", "#903C20", "#D56A2E", "#FFBE73"
 CORE, BLUE_ICE = "#75C4EA", "#B5EBFF"
 ICE, FROST = "#A4E4DC", "#E5FFF2"
+MARS, OXIDE, SEAL = "#ED4935", "#B62F29", "#FF7125"
+RUST, DUST, SAND, HAZE = "#B94E31", "#DC7044", "#EFA374", "#EEC399"
+RUBBER_DUST = "#744040"
+
+
+def dust_height(z):
+    """The wind carries a plume aft of each axle, collecting at the tail."""
+    wake = sum(exp(-((z-axle-3.5)/2.5)**2) for axle in AXLES)
+    return 8.68 + .42*sin(.93*z) + 1.57*wake + .8*max(0, (z-16)/5)
 
 
 def coffee_wheel():
@@ -42,10 +51,13 @@ def coffee_wheel():
                     continue
                 if r > 7.28 and not cleat:
                     continue
-                color = TREAD if cleat or (r > 6 and a < 1) else TYRE
-                if a == 2.5 and b == 6.5:
-                    color = INK
+                # Clean contact patches, with clay packed into the grooves.
+                color = TREAD if cleat else DUST if r > 6.25 else TYRE
                 if x in (-3, 2):
+                    if cleat:
+                        color = RUBBER_DUST
+                    elif 5.85 < r <= 6.25:
+                        color = RUST
                     if r < 5.1:
                         color = INK
                     if r < 4.5:
@@ -129,18 +141,33 @@ def shell(m):
 
     m.box("body", -8, 7, 7, 7, -5, 15, WALNUT)
     for x in (-11, 10):
-        m.box("body", x, x, 10, 10, -4, 14, LIGHT)
+        m.box("body", x, x, 10, 10, -4, 14, MINT)
         for z in (-17, -10, 0, 10, 17):
             m.put("body", x, 9, z, SILVER)
+    for (x, y, z), (_, c) in m.voxels.items():
+        u, h, v = abs(x+.5), y+.5, z+.5
+        if y in (12, 13) and (u >= 8 or abs(v) > 18):
+            m.put("body", x, y, z, SEAL)
+        elif y < 11 and (u > 8 or abs(v) > 18) and c != INK:
+            height = dust_height(v)
+            if v > 18:
+                height = 10.26 + .5*sin(.88*u)
+            depth = height-h
+            if depth > 0:
+                color = SAND if depth < .8 else DUST if depth < 2.7 else RUST
+                m.put("body", x, y, z, color)
+        elif (y >= 28 and u > 6 and (v < -4 or v > 16)) or (
+                y == 27 and u > 6 and v < -14):
+            m.put("body", x, y, z, HAZE if u+abs(v) < 26 else SAND)
     # Rolled chrome bumpers wrapping each corner.
     for z in (-22, 21):
         for x in range(-10, 10):
             inset = max(int(abs(x+.5))-7, 0)
             end = z + (inset if z < 0 else -inset)
             inner = -20 if z < 0 else 19
-            m.box("body", x, x, 4, 6, end, inner, SILVER)
-            m.put("body", x, 4, end, STEEL)
-            m.put("body", x, 6, end, PEARL)
+            m.box("body", x, x, 4, 6, end, inner, DUST)
+            m.put("body", x, 4, end, RUST)
+            m.put("body", x, 6, end, SAND if inset or z > 0 else PEARL)
             if abs(x+.5) == 6.5:
                 m.put("body", x, 5, end, STEEL)
 
@@ -160,6 +187,8 @@ def cab(m):
     for s in (-1, 1):
         m.box("body", s*6, s*6-1, 7, 7, -21, -21, ORANGE)
         x = 9 if s > 0 else -10
+        # Bring the belt over the step between the narrower cab and its skirt.
+        m.box("body", x, x, 12, 13, -17, -9, SEAL)
         m.box("body", x, x, 13, 17, -17, -17, STEEL)
         m.box("body", x, x-s, 13, 13, -17, -17, SILVER)
         m.box("body", x, x+s, 16, 19, -18, -17, SILVER)
@@ -169,16 +198,20 @@ def cab(m):
 
 
 def cafe(m):
+    # A stepped pressure gasket follows the outside of the clear aperture.
+    for y in range(11, 29):
+        for z in range(-7, 18):
+            a, b = max(13-y, y-25, 0), max(-4-z, z-14, 0)
+            if 0 < hypot(a, b) <= 3.61:
+                m.put("body", 10, y, z, SEAL if max(a, b) < 3 else ORANGE)
+                if y < 28 and (b == 1 or a >= 1 and not b):
+                    m.put("body", 9, y, z, COPPER)
     # The sill stays entirely outside the vendor's standing room.
     m.box("body", 9, 10, 11, 11, -5, 15, WOOD)
     m.box("body", 9, 10, 12, 12, -5, 15, MAPLE)
     for z in (-3, 13):
         m.box("body", 10, 10, 9, 10, z, z, COPPER)
         m.put("body", 10, 10, z, GOLD)
-    for y in (15, 22):
-        m.box("body", 10, 10, y, y+1, 16, 17, SILVER)
-    m.box("body", 10, 10, 16, 20, -7, -6, STEEL)
-    m.box("body", 10, 10, 18, 18, -7, -5, PEARL)
 
     m.box("body", 0, 5, 16, 16, -5, -2, WALNUT)
     for x, c in ((0, LATTE), (4, BREW)):
@@ -207,38 +240,82 @@ def cafe(m):
         m.put("awning", 14, 31, z+1, c)
 
 
+def station_badges(m):
+    # Draw the same drink at two pixel densities. Both straws bend to the right
+    # when seen from the serving side (roof) or the street side (wall).
+    palette = dict(N=NAVY, R=MARS, B=CORE, I=BLUE_ICE, D=OXIDE, S=PINE, T=LIGHT)
+    wall = (
+        "........SSSSS",
+        ".......SSTTTT",
+        ".......SS....",
+        "....NNNSS....",
+        "..NNIIIISNN..",
+        ".NIIIIIIIIIN.",
+        ".NBBIIIBBBRN.",
+        "NRRRBBRRRRRRN",
+        "NRRRRRRRRRRRN",
+        "NRRRRRRRDDRRN",
+        "NRRRRRRRDDRRN",
+        "NRRDDRRRRRRDN",
+        ".NRRRRRRRRDN.",
+        ".NDRRRRRRDDN.",
+        "..NNDDDDDNN..",
+        "....NNNNN....",
+    )
+    roof = (
+        ".....NNNN",
+        "...NNN...",
+        ".NIIININ.",
+        "NIIIIIBBN",
+        "NRRBBRRRN",
+        "NRRRRRDRN",
+        "NRRDRRRDN",
+        ".NDRRDDN.",
+        "...NNN...",
+    )
+    for row, line in enumerate(wall):
+        for col, key in enumerate(line):
+            if key != ".":
+                m.put("body", -11, 28-row, col-7, palette[key])
+    for row, line in enumerate(roof):
+        for col, key in enumerate(line):
+            if key != ".":
+                m.put("body", row, 28, -9-col, palette[key])
+
+
 def cold_store(m):
-    # Ice door with a large frost crystal and polished bar pull.
-    for y in range(13, 26):
-        for z in range(-3, 14):
-            a, b = abs(y-19), abs(z-5)
-            if a+b <= 13:
-                c = PINE if max(a, b-2) == 6 else MINT
-                if (a == b and a <= 3) or (a*b == 0 and a+b <= 4):
-                    c = MILK
-                m.put("body", -11, y, z, c)
-    for y in (15, 22):
-        m.box("body", -11, -11, y, y+1, -5, -3, SILVER)
-    m.box("body", -11, -11, 17, 21, 12, 12, STEEL)
-    for z in (-15, -13, -11):
-        m.box("body", -5, 4, 28, 28, z, z, LIGHT)
+    station_badges(m)
+    # Set the two flasks into the wall just above the mudguards.
+    m.box("body", -10, -10, 10, 22, 5, 15, PINE)
+    for z in (8, 13):
+        for y in range(10, 21):
+            width = 1 if y in (10, 20) else 2
+            color = SEAL if y in (13, 14, 17, 18) else MILK
+            m.box("body", -10, -10, y, y, z-width, z+width-1, ORANGE if color == SEAL else CREAM)
+            m.box("body", -11, -11, y, y, z-width+1, z+width-1, color)
+        m.box("body", -11, -10, 21, 21, z, z, STEEL)
+        m.box("body", -11, -10, 22, 22, z-1, z+1, SILVER)
     for x in (-6, 5):
         m.box("body", x, x+1, 8, 10, 20, 21, INK)
         m.box("body", x, x+1, 9, 10, 21, 21, ORANGE)
-    # Rear door, porthole, brass thermometer and hinges.
-    m.box("body", -6, 5, 12, 25, 21, 21, BISCUIT)
-    m.box("body", -5, 4, 13, 24, 21, 21, MILK)
-    for x in range(-5, 3):
-        for y in range(16, 24):
-            d = hypot(x+1, y-20)
-            if d <= 4:
-                m.put("body", x, y, 21, SKY if d < 3 else PINE)
-    for y in (14, 22):
-        m.box("body", -7, -6, y, y+1, 21, 21, SILVER)
-    m.box("body", 5, 7, 15, 17, 21, 21, ORANGE)
-    m.box("body", 6, 6, 18, 23, 21, 21, PINE)
-    m.box("body", 6, 6, 18, 20, 21, 21, ORANGE)
-    m.box("body", 0, 3, 14, 14, 21, 21, STEEL)
+
+    # Locking collar, blue inspection port and three-spoke handwheel.
+    grip = (".NNNN.", "N.NN.N", "N.OO.N", "NNOONN", "N....N", ".NNNN.")
+    for x in range(-8, 8):
+        for y in range(12, 28):
+            u, v = x+.5, y+.5-20
+            d = hypot(u, v)
+            if d > 8:
+                continue
+            c = COPPER if d > 7.55 else SEAL if d > 5.6 else PINE if d > 5.05 else MILK
+            port = hypot(u, v-3)
+            if port < 2.1:
+                c = NAVY if port > 1.3 else SKY
+                if (u, v) == (-.5, 3.5):
+                    c = GLINT
+            if -3 <= x < 3 and 15 <= y < 21:
+                c = {"N": NAVY, "O": SEAL, ".": MILK}[grip[20-y][x+3]]
+            m.put("body", x, y, 21, c)
 
 
 def sundae(m):
@@ -272,16 +349,16 @@ def sundae(m):
 def expedition_kit(m):
     # Cab dish with a stepped bowl and amber feed.
     for y, r, c in ((28, 2.6, STEEL), (29, 2, SILVER), (30, 1.6, INK), (31, 1.6, INK), (32, 1.6, INK)):
-        m.disc_y("body", -2, -13, r, y, c)
+        m.disc_y("body", -4, -13, r, y, c)
     for x in range(-7, 3):
         for z in range(-18, -8):
             r = hypot(x+2.5, z+13.5)
             if r <= 4.88:
                 h = 34 + (-x-1)//3 + int(r > 3.25)
-                m.box("body", x, x, h-2, h-1, z, z, ORANGE)
-                m.put("body", x, h, z, GOLD if r > 3.25 else MILK)
-    m.box("body", -3, -2, 32, 36, -14, -13, STEEL)
-    m.box("body", -2, -1, 37, 38, -14, -13, ORANGE)
+                m.box("body", x-2, x-2, h-2, h-1, z, z, ORANGE)
+                m.put("body", x-2, h, z, GOLD if r > 3.25 else MILK)
+    m.box("body", -5, -4, 32, 36, -14, -13, STEEL)
+    m.box("body", -4, -3, 37, 38, -14, -13, ORANGE)
 
     # Crosswise screw, with a dark shank between the bright flights.
     for x in (-7, 5):

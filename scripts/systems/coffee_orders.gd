@@ -5,6 +5,10 @@ extends RefCounted
 ## ticket number, so the host and every guest read the same one. All numbers are
 ## in data/coffee_truck.json.
 
+## The most orders a saved book may name for one player. Far above any daily limit, so lowering
+## the limits in the data never makes an old save unreadable.
+const BOOK_COUNT_MAX: int = 1000
+
 
 static func _num(key: String, fallback: float) -> float:
 	return float(CoffeeTruck.row("orders").get(key, fallback))
@@ -241,6 +245,6 @@ static func book_problem(book: Variant) -> String:
 		return "'coffee_book' has a bad 'served'."
 	for who: Variant in (served as Dictionary).keys():
 		var count: Variant = (served as Dictionary)[who]
-		if typeof(who) != TYPE_STRING or typeof(count) != TYPE_INT or int(count) < 0 or int(count) > per_farm_day():
+		if typeof(who) != TYPE_STRING or typeof(count) != TYPE_INT or int(count) < 0 or int(count) > BOOK_COUNT_MAX:
 			return "'coffee_book' has a bad count."
 	return ""

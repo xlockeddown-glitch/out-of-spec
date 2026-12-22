@@ -1,6 +1,7 @@
-"""Orthographic GLB proofs. Optional dependencies: Pillow and embreex."""
+"""Orthographic GLB proofs. Use --truck for vehicle sheets only. Needs Pillow and embreex."""
 from pathlib import Path
 from math import cos, sin, radians
+import sys
 
 import numpy as np
 from embreex.mesh_construction import TriangleMesh
@@ -112,16 +113,28 @@ def view(data, size, yaw, tilt, focus=None, span=None, samples=28, aa=2):
     return Image.fromarray(rgb).resize(size, Image.Resampling.LANCZOS)
 
 
-if __name__ == "__main__":
+def plaza_sheet():
     lineup = Image.new("RGB", (2200, 1440))
-    assembled = Image.new("RGB", (1920, 1680))
-    hatch = Image.new("RGB", (1920, 1600))
     for i, folder in enumerate(("voxels_cute", "voxels")):
-        vendor, cup, stop, truck = [scene(folder, key) for key in ("vendor", "cup", "stop", "truck")]
+        vendor, cup, stop = [scene(folder, key) for key in ("vendor", "cup", "stop")]
         for model, x, w, yaw, tilt in ((vendor, 0, 440, 8, 13), (vendor, 440, 420, -29, 36),
                                       (vendor, 860, 380, 149, 21), (cup, 1240, 335, 26, 27),
                                       (stop, 1575, 315, -20, 18), (stop, 1890, 310, 150, 32)):
             lineup.paste(view(model, (w, 720), yaw, tilt), (x, 720*i))
+    lineup.save(SHEETS / "coffee_plaza.png")
+
+
+def truck_sheets():
+    assembled = Image.new("RGB", (1920, 1680))
+    hatch = Image.new("RGB", (1920, 1600))
+    # Width limits the fit even for the rear view. At 1:4 the vehicle spans
+    # 146 / 1.12 = 130 pixels in each column, with the same lighting as above.
+    w, h = 146*4, 228*4
+    station = Image.new("RGB", (3*w, 2*h))
+    for i, folder in enumerate(("voxels_cute", "voxels")):
+        truck = scene(folder, "truck")
+        for j, yaw in enumerate((65, -74, 157)):
+            station.paste(view(truck, (w, h), yaw, 35), (j*w, i*h))
         hatch.paste(view(truck, (900, 800), 67, 35), (0, 800*i))
         # Two diagonals at the game's pitch. Use the same assembled geometry
         # for the tight crops, including both the awning and the held drink.
@@ -129,6 +142,13 @@ if __name__ == "__main__":
             assembled.paste(view(truck, (960, 840), yaw, 35), (960*j, 840*i))
             detail = view(truck, (1020, 400), yaw, 35, (9, 20, 4.5), 28)
             hatch.paste(detail, (900, 800*i+400*j))
-    lineup.save(SHEETS / "coffee_plaza.png")
+    station.save(SHEETS / "coffee_station.png")
+    station.resize((3*w//4, 2*h//4), Image.Resampling.LANCZOS).save(SHEETS / "coffee_station_130.png")
     assembled.save(SHEETS / "coffee_assembled.png")
     hatch.save(SHEETS / "coffee_hatch.png")
+
+
+if __name__ == "__main__":
+    if "--truck" not in sys.argv:
+        plaza_sheet()
+    truck_sheets()

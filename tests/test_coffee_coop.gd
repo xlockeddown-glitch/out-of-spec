@@ -70,16 +70,15 @@ func test_a_guest_who_drops_mid_order_blocks_nobody_and_the_truck_is_not_held() 
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var gid: String = (guest.commands.state as GameStateScript).local_player_id
 		_park(farm, [gid, HOST_ID])
+		# As the game wires it (CoopScenes.start).
+		_host_end.player_left.connect(farm.forget_place)
 		var ticket: Variant = _ask(guest, &"coffee_take_order")
 		if not (ticket is Dictionary) or not ticket.get("ok", false) or not farm.coffee_order_open():
 			return "The guest's ticket should be open."
 		guest.leave()
 		_stopped.clear()
 		if not _both(func() -> bool: return not farm.coffee_order_open()):
-			# A lost guest cannot hold the truck past the ticket's time.
-			farm._coffee_tickets[int(ticket["number"])]["until_ms"] = Time.get_ticks_msec() - 1
-			if farm.coffee_order_open():
-				return "A ticket past its time should not hold the truck."
+			return "The guest's ticket should go with them."
 		var mine: Dictionary = farm.coffee_take_order(HOST_ID)
 		if not mine.ok:
 			return "The host should still work: %s" % [mine]
@@ -90,6 +89,23 @@ func test_a_guest_who_drops_mid_order_blocks_nobody_and_the_truck_is_not_held() 
 		var late: Dictionary = farm.coffee_serve(int(ticket["number"]), int(ticket["day"]), _pour_for(farm, ticket), gid)
 		if late.ok:
 			return "A guest who left should not be paid after."
+		return ""
+	)
+
+
+func test_a_guest_who_goes_quiet_holds_the_truck_only_for_the_tickets_time() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = (guest.commands.state as GameStateScript).local_player_id
+		_park(farm, [gid])
+		var ticket: Variant = _ask(guest, &"coffee_take_order")
+		if not (ticket is Dictionary) or not ticket.get("ok", false) or not farm.coffee_order_open():
+			return "The guest's ticket should be open."
+		farm._coffee_tickets[int(ticket["number"])]["until_ms"] = Time.get_ticks_msec() - 1
+		if farm.coffee_order_open():
+			return "A ticket past its time should not hold the truck."
+		var late: Variant = _ask(guest, &"coffee_serve", [int(ticket["number"]), int(ticket["day"]), _exact(farm, ticket)])
+		if late is Dictionary and late.get("ok", false):
+			return "A ticket past its time should not pay."
 		return ""
 	)
 
@@ -156,7 +172,10 @@ func test_buying_takes_the_price_on_the_host_and_the_buff_is_the_buyers_own() ->
 		# The host answers only; each player's own machine adds their buff.
 		if MealBuffs.remaining(HOST_ID, MealBuffs.MOVE_SPEED) > 0.0 or MealBuffs.remaining(gid, MealBuffs.MOVE_SPEED) > 0.0:
 			return "The host's answer should apply no buff by itself."
-		MealBuffs.apply(gid, MealBuffs.MOVE_SPEED, float(CoffeeTruck.row("menu")["buff_speed"]), float(CoffeeTruck.row("menu")["buff_s"]))
+		if CoffeeTruckUI.sold(poor, gid) or MealBuffs.remaining(gid, MealBuffs.MOVE_SPEED) > 0.0:
+			return "A refused buy should give no boost."
+		if not CoffeeTruckUI.sold(sold, gid):
+			return "The buyer's screen should take the host's answer as a sale."
 		var buyer: float = MealBuffs.remaining(gid, MealBuffs.MOVE_SPEED)
 		var host: float = MealBuffs.remaining(HOST_ID, MealBuffs.MOVE_SPEED)
 		MealBuffs.clear()

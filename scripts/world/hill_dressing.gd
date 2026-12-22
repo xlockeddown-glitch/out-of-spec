@@ -560,6 +560,9 @@ static func _is_free(at: Vector2, world_seed: int) -> bool:
 	# Off the plazas (slice 335).
 	if StationPlazas.near(at):
 		return false
+	# Nor where the coffee truck drives (slice 425).
+	if CoffeeTruck.on_lane(Terrain.cell_at(at)):
+		return false
 	for x: int in range(-1, 2):
 		for z: int in range(-1, 2):
 			if Terrain.is_level(at + Vector2(x, z) * LEVEL_MARGIN_M):

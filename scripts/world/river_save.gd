@@ -5,9 +5,12 @@ extends RefCounted
 ## is kept as it is (Terrain.dug_steps ignores it). For the pump and plant ground,
 ## holes are filled. On both, what was built there is taken up for all it cost,
 ## live ore pockets grow elsewhere, and parked rovers are moved clear.
+## The coffee truck's way (slice 425) is cleared like the pump's ground, but its ore
+## pockets stay, dug or not (as on a road), and so do rovers: the truck stops for those.
 
 const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What you had built in its bed was taken up, and all of its stone and credits are back in your stock."
 const PUMP_PHONE_TEXT: String = "COLONY WORKS: We put a pump house on the west bank and cleared the ground round it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
+const TRUCK_PHONE_TEXT: String = "COLONY WORKS: An iced coffee truck now drives round the station. We filled in the holes on its way, and what you had built there is back in your stock."  # [PLACEHOLDER]
 
 
 ## Returns how many things were taken up or moved.
@@ -28,7 +31,17 @@ static func settle(gs: Node) -> int:
 		pump_moved += _move_pump_rovers(gs)
 	if pump_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(PUMP_PHONE_TEXT)
-	return taken + moved + pump_taken + pump_moved
+	var way_taken: int = _take_up_structures(gs, CoffeeTruck.on_lane) + _take_up_stone(gs, CoffeeTruck.on_lane, false)
+	way_taken += _fill_holes(gs, _truck_hole(gs))
+	if way_taken > 0 and gs.is_inside_tree():
+		gs.post_phone(TRUCK_PHONE_TEXT)
+	return taken + moved + pump_taken + pump_moved + way_taken
+
+
+## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
+static func _truck_hole(gs: Node) -> Callable:
+	var pockets: Array[Vector2i] = OrePocket.cells(gs.world_seed) + gs.new_pockets
+	return func(cell: Vector2i) -> bool: return CoffeeTruck.on_lane(cell) and not gs.found_pockets.has(cell) and not pockets.has(cell)
 
 
 ## Whether a cell is the pump's. In a save from before the pump it is also one under a

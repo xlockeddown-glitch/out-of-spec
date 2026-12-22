@@ -45,10 +45,13 @@ const LAND_MARGIN_M: float = 0.4
 const SCAN_M: float = 0.5
 ## At a stop when this near its spot.
 const AT_M: float = 0.3
+## Why nothing can be built or dug on the truck's way.
+const LANE_TEXT: String = "The Ice Point drives here. Keep its way clear."  # [PLACEHOLDER]
 
 static var _src: Variant = null
 static var _lines_key: Array = []
 static var _built: Dictionary = {}
+static var _lane: Dictionary[Vector2i, bool] = {}
 
 
 ## One section of data/coffee_truck.json ("truck", "vendor", "orders", "menu"), or {}.
@@ -149,6 +152,43 @@ static func loop_points() -> PackedVector2Array:
 	return plan["pts"] if not plan.is_empty() else PackedVector2Array()
 
 
+## The ground cells the truck's body passes over or stands on, on the whole loop. The roads and
+## plazas keep themselves clear; its pockets between them are kept clear by this (Terrain,
+## Structures, StonePieces and SurfaceScatter ask). Read-only.
+static func lane_cells() -> Dictionary[Vector2i, bool]:
+	var plan: Dictionary = _plan()
+	if plan.is_empty() or not _lane.is_empty():
+		return _lane
+	var length: float = plan["length"]
+	var steps: int = ceili(length / SCAN_M)
+	for i: int in steps:
+		var spot: Dictionary = _point(plan, length * i / steps)
+		_mark_body(spot["at"], spot["dir"])
+	for stop_i: Dictionary in plan["stops"]:
+		_mark_body(stop_i["at"], heading_of(stop_i["yaw"]))
+	return _lane
+
+
+static func on_lane(cell: Vector2i) -> bool:
+	return lane_cells().has(cell)
+
+
+## Marks the cells that the body, at `at` with its front to `front`, covers any part of.
+static func _mark_body(at: Vector2, front: Vector2) -> void:
+	var side := Vector2(-front.y, front.x)
+	var half := Vector2(length_m(), width_m()) * 0.5
+	var cell_half: float = Terrain.CELL_M * 0.5
+	var reach: Vector2 = front.abs() * half.x + side.abs() * half.y
+	var low: Vector2i = Terrain.cell_at(at - reach)
+	var high: Vector2i = Terrain.cell_at(at + reach)
+	var grown: float = cell_half * (absf(front.x) + absf(front.y))
+	for z: int in range(low.y, high.y + 1):
+		for x: int in range(low.x, high.x + 1):
+			var rel: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * Terrain.CELL_M - at
+			if absf(rel.dot(front)) < half.x + grown and absf(rel.dot(side)) < half.y + grown:
+				_lane[Vector2i(x, z)] = true
+
+
 ## Where a customer stands at the hatch of a truck at `at` facing `yaw`: out from its right-hand side.
 static func hatch_of(at: Vector2, yaw: float) -> Vector2:
 	return at + right_of(yaw) * (width_m() * 0.5 + hatch_out_m())
@@ -247,7 +287,7 @@ static func clean(value: Variant) -> Dictionary:
 
 ## What to draw, from a state and the clock hour: { "at": Vector2, "yaw", "s", "lift" (hop height, m),
 ## "driving": bool (moving along the road), "held": bool (stopped by somebody in the way), "hopping": bool,
-## "stop": String (the stop it is at or heading for), "serving": bool, "hatch": Vector2 }.
+## "stop": String (the stop it is at, serves beside or is heading for), "serving": bool, "hatch": Vector2 }.
 ## With no (or a bad) state it is where the timetable has the truck at that hour.
 static func pose(state: Variant, hour: float) -> Dictionary:
 	var plan: Dictionary = _plan()
@@ -278,9 +318,11 @@ static func pose(state: Variant, hour: float) -> Dictionary:
 	if at_stop >= 0:
 		serving = list[at_stop]["id"] != HOME and not hopping
 	elif held:
-		for stop_i: Dictionary in list:
-			if stop_i["id"] != HOME and here.distance_to(stop_i["at"]) <= serve_near_m():
+		# Held up on its way in or just out of a plaza, it serves as that plaza's stop.
+		for i: int in list.size():
+			if list[i]["id"] != HOME and here.distance_to(list[i]["at"]) <= serve_near_m():
 				serving = true
+				idx = i
 	var yaw: float = now["yaw"]
 	return {
 		"at": here, "yaw": yaw, "s": s, "lift": hop_lift(now),
@@ -367,24 +409,23 @@ static func step(state: Variant, clock: float, seconds: float, people: Array[Vec
 		var target: float = plan["stops"][aim]["s"]
 		var gap: float = _ahead(target - s, length)
 		if hop_from >= 0.0:
-			held = minf(held + dt, HOP_S)
+			var free: bool = _clear(plan, hop_to, 0.0, 0.0, people, vehicles, figures)
+			# Somebody on its landing spot: it goes (back) up to the top of the hop and waits there.
+			held = minf(held + dt, HOP_S) if free else move_toward(held, HOP_S * 0.5, dt)
 			var span: float = _ahead(hop_to - hop_from, length)
-			s = fposmod(hop_from + span * minf(held / HOP_S, 1.0), length)
+			s = fposmod(hop_from + span * held / HOP_S, length)
+			if not free and is_equal_approx(held, HOP_S * 0.5):
+				var again: float = _landing(plan, s, _ahead(target - s, length), people, vehicles, figures)
+				if again >= 0.0:
+					# The same height and place, now as the middle of a hop to the new spot.
+					hop_to = again
+					hop_from = fposmod(2.0 * s - again, length)
+			elif held >= HOP_S:
+				s = hop_to
+				hop_from = -1.0
+				hop_to = -1.0
+				held = 0.0
 			yaw = _yaw_at(plan, s)
-			if held >= HOP_S:
-				if _clear(plan, hop_to, 0.0, 0.0, people, vehicles, figures):
-					s = hop_to
-					hop_from = -1.0
-					hop_to = -1.0
-					held = 0.0
-				else:
-					var again: float = _landing(plan, s, _ahead(target - s, length), people, vehicles, figures)
-					if again >= 0.0:
-						hop_from = s
-						hop_to = again
-						held = 0.0
-					else:
-						held = HOP_S * 0.5
 			continue
 		if gap <= EPS:
 			s = target
@@ -528,14 +569,19 @@ static func _landing(plan: Dictionary, s: float, gap: float, people: Array[Vecto
 	return -1.0
 
 
-## A truck put down by the timetable that has somebody in its box hops to the first clear place.
+## A truck put down by the timetable where somebody is stands at the first clear place BEFORE it, and
+## drives up from there: never past its stop, which would send it all the way round.
 static func _unstick(plan: Dictionary, put: Dictionary, people: Array[Vector2], vehicles: Array[Vector2], figures: Array[Vector2]) -> Dictionary:
 	if _clear(plan, put["s"], 0.0, 0.0, people, vehicles, figures):
 		return put
-	var land: float = _landing(plan, put["s"], hop_reach_m(), people, vehicles, figures)
-	if land >= 0.0:
-		put["hop_from"] = put["s"]
-		put["hop_to"] = land
+	var k: float = SCAN_M
+	while k <= hop_reach_m():
+		var back: float = fposmod(float(put["s"]) - k, plan["length"])
+		if _clear(plan, back, 0.0, LAND_MARGIN_M, people, vehicles, figures):
+			put["s"] = back
+			put["yaw"] = _yaw_at(plan, back)
+			return put
+		k += SCAN_M
 	return put
 
 
@@ -549,6 +595,7 @@ static func _plan() -> Dictionary:
 	_src = raw
 	_lines_key = key
 	_built = {}
+	_lane = {}
 	if not raw is Dictionary or not (raw as Dictionary).get("stops") is Array:
 		return _built
 	var defs: Array[Dictionary] = []

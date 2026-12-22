@@ -256,6 +256,26 @@ func test_the_hatch_is_closed_when_the_truck_drives_or_is_home_but_a_taken_order
 	)
 
 
+func test_only_a_player_on_foot_at_the_hatch_is_served() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		_open(farm, walkers)
+		var ticket: Dictionary = farm.coffee_take_order(HOST)
+		if not ticket.ok:
+			return "On foot at the hatch should be served: %s" % [ticket]
+		# In a rover, a building or a zone: not out on the farm on foot.
+		walkers.out.erase(HOST)
+		farm.credits = 500
+		var refused: Dictionary = farm.coffee_take_order(HOST)
+		if refused.ok or str(refused["reason"]) != CoffeeOrders.say("far"):
+			return "A player who is not on foot on the farm should get no order: %s" % [refused]
+		if farm.coffee_buy(HOST) != CoffeeOrders.say("far") or farm.credits != 500:
+			return "A player who is not on foot on the farm should buy nothing."
+		if not _hand_in(farm, ticket, HOST).ok:
+			return "The order they took before should still pay."
+		return ""
+	)
+
+
 func test_buying_an_iced_coffee() -> String:
 	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
 		_open(farm, walkers)
@@ -276,7 +296,11 @@ func test_the_book_saves_and_rejects_nonsense() -> String:
 	var good: Dictionary = { "day": 3, "next": 9, "served": { "player_1": 2 } }
 	if CoffeeOrders.book_problem(good) != "":
 		return "A real book should pass: %s" % CoffeeOrders.book_problem(good)
-	for bad: Dictionary in [{ "day": -1, "next": 1, "served": {} }, { "day": 1, "next": "x", "served": {} }, { "day": 1, "next": 1, "served": { "a": 999 } },
+	# A save from a day with a higher limit still loads.
+	var many: Dictionary = { "day": 3, "next": 90, "served": { "player_1": CoffeeOrders.per_farm_day() + 5 } }
+	if CoffeeOrders.book_problem(many) != "":
+		return "A count over today's limit is still a real book: %s" % CoffeeOrders.book_problem(many)
+	for bad: Dictionary in [{ "day": -1, "next": 1, "served": {} }, { "day": 1, "next": "x", "served": {} }, { "day": 1, "next": 1, "served": { "a": CoffeeOrders.BOOK_COUNT_MAX + 1 } },
 			{ "day": 1, "next": 1, "served": { "a": "no" } }, { "day": 1, "next": 1, "served": [] }]:
 		if CoffeeOrders.book_problem(bad) == "":
 			return "A bad book should be refused: %s" % [bad]

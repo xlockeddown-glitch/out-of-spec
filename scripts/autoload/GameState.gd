@@ -464,7 +464,6 @@ var npc_rounds: Dictionary = {}
 var coffee_truck: Dictionary = {}
 var _truck_people: Array[Vector2] = []
 var _truck_vehicles: Array[Vector2] = []
-var _truck_scan_in: float = 0.0
 ## The rovers and walkers the figures step round, looked up every NPC_SCAN_S and not each frame.
 var _npc_vehicles: Array[Vector2] = []
 var _npc_people: Array[Vector2] = []
@@ -1087,8 +1086,9 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 
 # --- The Ice Point (slice 425): the host decides every order and every sale ---------------
 
-## Why `who` cannot use the hatch now, or "". Walking away does not lock anyone out: the
-## distance only counts when the host knows where the player stands.
+## Why `who` cannot use the hatch now, or "". With `needs_truck` (a new order, a coffee) the
+## truck must be serving and `who` on foot at its hatch; handing in an order taken before
+## needs neither, so walking off or the truck leaving never costs anybody their pay.
 func _coffee_hatch_problem(who: String, needs_truck: bool) -> String:
 	if FarmCommands.guest:
 		return "Only the host decides what Posy pours."
@@ -1099,7 +1099,9 @@ func _coffee_hatch_problem(who: String, needs_truck: bool) -> String:
 		return CoffeeOrders.say("closed")
 	if needs_truck:
 		var walkers: Node = _walkers()
-		if walkers != null and walkers.is_out_on_farm(who):
+		if walkers != null:
+			if not walkers.is_out_on_farm(who):
+				return CoffeeOrders.say("far")
 			var spot: Vector3 = walkers.spot(walkers.out[who])
 			if Vector2(spot.x, spot.z).distance_to(pose.get("hatch", Vector2.ZERO)) > CoffeeOrders.reach_m():
 				return CoffeeOrders.say("far")
@@ -1544,7 +1546,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
-	"_truck_people", "_truck_vehicles", "_truck_scan_in", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 ]
 
 
@@ -11228,23 +11230,21 @@ func _on_clock_ran_coffee_truck(delta_days: float) -> void:
 func tick_coffee_truck(seconds: float) -> void:
 	if FarmCommands.guest or not is_finite(seconds) or seconds <= 0.0:
 		return
-	_truck_scan_in -= seconds
-	if _truck_scan_in <= 0.0:
-		_truck_scan_in = 0.5
-		_truck_people.clear()
-		_truck_vehicles.clear()
-		for rover_id: String in farm_rover_ids():
-			if rover_is_away(rover_id):
-				continue
-			var at: Variant = _rover_pose_now(rover_id)
-			if at is Vector3 and (at as Vector3).is_finite():
-				_truck_vehicles.append(Vector2((at as Vector3).x, (at as Vector3).z))
-		var out: Variant = _walkers().get("out")
-		if out is Dictionary:
-			for pose: Variant in (out as Dictionary).values():
-				if pose is Array and (pose as Array).size() >= 3 and (pose[0] is float or pose[0] is int) and (pose[2] is float or pose[2] is int) \
-						and is_finite(float(pose[0])) and is_finite(float(pose[2])):
-					_truck_people.append(Vector2(float(pose[0]), float(pose[2])))
+	# Read every tick: a place half a second old is up to 2 m behind the truck.
+	_truck_people.clear()
+	_truck_vehicles.clear()
+	for rover_id: String in farm_rover_ids():
+		if rover_is_away(rover_id):
+			continue
+		var at: Variant = _rover_pose_now(rover_id)
+		if at is Vector3 and (at as Vector3).is_finite():
+			_truck_vehicles.append(Vector2((at as Vector3).x, (at as Vector3).z))
+	var out: Variant = _walkers().get("out")
+	if out is Dictionary:
+		for pose: Variant in (out as Dictionary).values():
+			if pose is Array and (pose as Array).size() >= 3 and (pose[0] is float or pose[0] is int) and (pose[2] is float or pose[2] is int) \
+					and is_finite(float(pose[0])) and is_finite(float(pose[2])):
+				_truck_people.append(Vector2(float(pose[0]), float(pose[2])))
 	coffee_truck = CoffeeTruck.step(coffee_truck, GameClock.elapsed_days, seconds, _truck_people, _truck_vehicles, _npc_farm_places(), coffee_order_open(), GameClock.seconds_per_day)
 
 
@@ -11266,11 +11266,13 @@ func coffee_truck_status() -> Dictionary:
 	for stop: Dictionary in list:
 		if stop["id"] == pose["stop"]:
 			here = stop
+	# Held up or hopping on the road it is still on its way to the stop its pose names.
+	var parked: bool = bool(pose["serving"]) or not (bool(pose["driving"]) or bool(pose["held"]) or bool(pose["hopping"]))
 	for i: int in list.size():
 		if list[i]["id"] == pose["stop"]:
-			ahead = list[(i + 1) % list.size()] if bool(pose["held"]) or not bool(pose["driving"]) else list[i]
+			ahead = list[(i + 1) % list.size()] if parked else list[i]
 	var now_text: String = "Driving to %s" % str(here.get("name", ""))
-	if here.get("id", "") == CoffeeTruck.HOME and not bool(pose["driving"]):
+	if here.get("id", "") == CoffeeTruck.HOME and parked:
 		now_text = "Home for the night at %s" % str(here.get("name", ""))
 	elif bool(pose["serving"]):
 		now_text = "Parked at %s until %s" % [str(here["name"]), _truck_clock(float(here["until"]))]

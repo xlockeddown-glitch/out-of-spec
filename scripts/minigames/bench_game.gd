@@ -62,12 +62,12 @@ var _action_button: Button
 var _skip_button: Button
 
 
-## The game's name, for the panel's title and the bench.
 ## What a skip does, with %s for the cancel key.
 func skip_hint() -> String:
 	return SKIP_HINT
 
 
+## The game's name, for the panel's title and the bench.
 func game_name() -> String:
 	return ""
 

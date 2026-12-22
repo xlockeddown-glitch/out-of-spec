@@ -191,16 +191,18 @@ func _exit_tree() -> void:
 		_focus_before.grab_focus()
 
 
+## Waits for the host's answer to a buy or an order first, so nothing paid for is lost.
 func close() -> void:
-	if not _closing and not _shift:
+	if not _closing and not _shift and not _busy:
 		_closing = true
 		queue_free()
 
 
 ## Closes itself when the hatch is no longer in reach (the truck drives off, or the
-## player walks away), unless an order is being poured: that one is finished first.
+## player walks away), unless an order is being poured or the host still has to answer:
+## that one is finished first.
 func _process(_delta: float) -> void:
-	if _closing or _shift:
+	if _closing or _shift or _busy:
 		return
 	var near: bool = hatch_problem(REACH_SLACK) == "" if mode == "talk" else _near_a_post(_foot())
 	if not near:
@@ -269,16 +271,26 @@ func _buy() -> void:
 	if _busy or _closing:
 		return
 	_set_busy(true)
+	var buyer: String = GameState.local_player_id
 	var answer: Variant = await FarmCommands.request(&"coffee_buy", [])
+	# Paid for by now, so the boost comes before anything that could stop here.
+	var drunk: bool = sold(answer, buyer)
 	if _closing or not is_inside_tree():
 		return
 	_set_busy(false)
-	if answer is String and answer == "":
-		var menu: Dictionary = CoffeeTruck.row("menu")
-		MealBuffs.apply(GameState.local_player_id, MealBuffs.MOVE_SPEED, float(menu.get("buff_speed", 0.05)), float(menu.get("buff_s", 120.0)))
+	if drunk:
 		_message.text = PlayerText.glue(CoffeeOrders.say("buy"))
 	else:
 		_message.text = PlayerText.glue(str(answer) if answer is String else CoffeeOrders.say("closed"))
+
+
+## The host's answer to a buy: "" is a sale, and the buyer's own machine starts the boost.
+static func sold(answer: Variant, buyer: String) -> bool:
+	if not (answer is String and answer == ""):
+		return false
+	var menu: Dictionary = CoffeeTruck.row("menu")
+	MealBuffs.apply(buyer, MealBuffs.MOVE_SPEED, float(menu.get("buff_speed", 0.05)), float(menu.get("buff_s", 120.0)))
+	return true
 
 
 ## A shift: ticket, pour, hand in; up to shift_max customers, stop any time.

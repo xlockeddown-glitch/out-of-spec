@@ -1088,20 +1088,24 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
 
 
-## The local player on foot and every rover in the scene, parked ones too, as Vector3(x, z,
-## radius): the iced coffee truck's solid is switched off while it overlaps one, so it never
-## pushes anybody.
+## The local player on foot and every rover in the scene, parked ones too, as circles the size
+## of their real bodies, Vector3(x, z, radius); a rover is three along its length. The iced
+## coffee truck's solid is switched off while it overlaps one, so it never pushes anybody.
 func _coffee_truck_guard_spots() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var me: String = GameState.local_player_id
 	if CoopWalkers.is_out_on_farm(me):
 		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[me])
-		out.append(Vector3(spot.x, spot.z, CoffeeTruck.PERSON_M))
+		out.append(Vector3(spot.x, spot.z, Walker.RADIUS_M))
 	var rovers: Array[RoverController] = other_rover_nodes()
 	if is_instance_valid(_rover):
 		rovers.append(_rover)
 	for rover: RoverController in rovers:
-		out.append(Vector3(rover.global_position.x, rover.global_position.z, CoffeeTruck.ROVER_M))
+		var ahead: Vector3 = rover.global_transform.basis.z.normalized()
+		var half: Vector2 = StonePieces.ROVER_HALF
+		for along: float in [0.0, half.y - half.x, half.x - half.y]:
+			var spot: Vector3 = rover.global_position + ahead * along
+			out.append(Vector3(spot.x, spot.z, half.x))
 	return out
 
 func _process(delta: float) -> void:

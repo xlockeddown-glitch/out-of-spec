@@ -274,6 +274,7 @@ static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 ## rough, `_drive_clear` only ground past the rover drive limit (a subset of it).
 ## Nothing here may read a world seed: the sets are built once (see `_layout_cells`).
 static func _build_fixed() -> void:
+	var truck_way: Dictionary[Vector2i, bool] = CoffeeTruck.lane_cells()  # slice 425
 	var blocked: Dictionary[Vector2i, bool] = {}
 	var plot: float = BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M
 	_mark_box(blocked, Vector2.ZERO, Vector2.ONE * plot)
@@ -290,8 +291,8 @@ static func _build_fixed() -> void:
 			if blocked.has(cell):
 				continue
 			# Slice 334: a station plaza is kept clear of props like a road.
-			# So are the river, its ford and the banks beside them.
-			if BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or WestRiver.is_near(cell):
+			# So are the river, its ford and the banks beside them, and the coffee truck's way.
+			if truck_way.has(cell) or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or WestRiver.is_near(cell):
 				blocked[cell] = true
 				drive[cell] = true
 			elif _rough_ground(cell):

@@ -511,6 +511,94 @@ func test_the_pose_never_jumps_when_walking_stops_it() -> String:
 	return ""
 
 
+func test_a_hop_waits_in_the_air_while_its_landing_is_taken() -> String:
+	var start: Dictionary = _drive_to_open_road()
+	var length: float = CoffeeTruck.loop_length()
+	var at_s := func(more: float) -> Vector2:
+		return Vector2(CoffeeTruck.pose({ "s": fposmod(float(start["s"]) + more, length), "held": 0.0, "yaw": 0.0, "clock": 0.0, "hop_from": -1.0, "hop_to": -1.0 }, 6.6)["at"])
+	var people: Array[Vector2] = _list([at_s.call(9.0)])
+	var state: Variant = start
+	var clock: float = float(start["clock"])
+	var last: Dictionary = {}
+	var airborne: int = 0
+	var crowd: bool = false
+	for i: int in 1200:
+		clock += 0.05 / SPD
+		state = CoffeeTruck.step(state, clock, 0.05, people, _none(), _none(), false, SPD)
+		var pose: Dictionary = CoffeeTruck.pose(state, 7.0)
+		if not last.is_empty() and _dist(pose, last) > 2.0 * CoffeeTruck.hop_reach_m() / CoffeeTruck.HOP_S * 0.05 + 0.1:
+			return "The truck jumped %s m in a twentieth of a second at step %s." % [_dist(pose, last), i]
+		if not last.is_empty() and absf(float(pose["lift"]) - float(last["lift"])) > CoffeeTruck.hop_height_m() * 0.1:
+			return "The truck's height jumped from %s to %s at step %s." % [last["lift"], pose["lift"], i]
+		last = pose
+		if bool(pose["hopping"]):
+			airborne += 1
+			if airborne == 40:
+				# Late in the hop a crowd fills the road everywhere it could come down.
+				crowd = true
+				for k: int in 60:
+					people.append(at_s.call(float(k)))
+		if airborne > 300 and crowd:
+			if not bool(pose["hopping"]) or float(pose["lift"]) < CoffeeTruck.hop_height_m() * 0.5:
+				return "With nowhere to land it should wait up in the air, got %s." % [pose]
+			break
+	if airborne <= 300:
+		return "The truck should have hopped and stayed up, got %s steps in the air." % airborne
+	var down: Dictionary = _run(state, clock, 6.0, _none(), _none())
+	var end: Dictionary = CoffeeTruck.pose(down["state"], 7.0)
+	return "" if not bool(end["hopping"]) and float(end["lift"]) < 0.01 else "With the road clear it should land, got %s." % [end]
+
+
+func test_a_clock_jump_puts_it_short_of_a_stop_somebody_stands_on() -> String:
+	var length: float = CoffeeTruck.loop_length()
+	for index: int in CoffeeTruck.stops().size():
+		var stop: Dictionary = CoffeeTruck.stops()[index]
+		var clock: float = _clock(float(stop["arrive"]) + 0.3, 1)
+		var before: Dictionary = CoffeeTruck.placed(_clock(7.0))
+		var people: Array[Vector2] = _list([stop["at"]])
+		var state: Dictionary = CoffeeTruck.step(before, clock, 0.05, people, _none(), _none(), false, SPD)
+		var pose: Dictionary = CoffeeTruck.pose(state, fposmod(CoffeeTruck.day_hour(clock), 24.0))
+		var short: float = fposmod(float(stop["s"]) - float(state["s"]), length)
+		if bool(pose["hopping"]) or CoffeeTruck.box_hits(pose["at"], pose["yaw"], stop["at"], CoffeeTruck.PERSON_M):
+			return "At %s it must not be put down on somebody." % stop["id"]
+		if short <= 0.0 or short > CoffeeTruck.hop_reach_m():
+			return "At %s it should wait just before its stop, not %s m short of it." % [stop["id"], short]
+		# Once they walk off it drives up and stands at its stop, not once more round the station.
+		var run: Dictionary = _run(state, clock, 8.0, _none(), _none())
+		if absf(float(run["state"]["s"]) - float(stop["s"])) > CoffeeTruck.AT_M:
+			return "At %s it should be parked again, but is at s %s, not %s." % [stop["id"], run["state"]["s"], stop["s"]]
+	return ""
+
+
+func test_held_up_just_out_of_a_plaza_it_still_names_that_plaza() -> String:
+	return _with(func(gs: GameStateScript) -> String:
+		var list: Array[Dictionary] = CoffeeTruck.stops()
+		var length: float = CoffeeTruck.loop_length()
+		for index: int in list.size() - 1:
+			var stop: Dictionary = list[index]
+			if stop["id"] == CoffeeTruck.HOME:
+				continue
+			var next: Dictionary = list[(index + 1) % list.size()]
+			GameClock.elapsed_days = _clock(float(stop["until"]) + 0.05)
+			gs.coffee_truck = { "s": fposmod(float(stop["s"]) + 2.0, length), "held": 3.0, "yaw": float(stop["yaw"]), "clock": GameClock.elapsed_days, "hop_from": -1.0, "hop_to": -1.0 }
+			var pose: Dictionary = gs.coffee_truck_pose()
+			if not bool(pose["serving"]) or pose["stop"] != stop["id"]:
+				return "2 m out of %s it serves there, got %s." % [stop["id"], pose]
+			var status: Dictionary = gs.coffee_truck_status()
+			if not str(stop["name"]) in str(status["now"]) or not str(next["name"]) in str(status["next"]):
+				return "2 m out of %s the board should say so and name %s next, got %s." % [stop["id"], next["name"], status]
+			# Held up half way it is still driving there.
+			var half: float = fposmod(float(next["s"]) - float(stop["s"]), length) * 0.5
+			gs.coffee_truck["s"] = fposmod(float(stop["s"]) + half, length)
+			for hop: float in [-1.0, float(gs.coffee_truck["s"])]:
+				gs.coffee_truck["hop_from"] = hop
+				gs.coffee_truck["hop_to"] = hop
+				status = gs.coffee_truck_status()
+				if not str(next["name"]) in str(status["next"]) or "Home for the night" in str(status["now"]):
+					return "Stopped on the way to %s the board says %s." % [next["name"], status]
+		return "")
+
+
 # ---- orders ----
 
 func test_an_open_order_holds_the_truck_but_only_so_long() -> String:
@@ -695,8 +783,80 @@ func test_a_new_farm_keeps_its_rover_on_the_ground_and_the_truck_watches_it() ->
 		seen = seen or Vector2(spot.x, spot.y).distance_to(Vector2(rover.global_position.x, rover.global_position.z)) < 0.01
 	if problem == "" and not seen:
 		problem = "The truck's guard leaves out the rover standing on the farm."
+	# Its circles are as long and as wide as the rover's real body, so the solid is there on touch.
+	var nose: Vector3 = rover.global_transform.basis.z.normalized()
+	var reach := Vector2.ZERO
+	for spot: Vector3 in scene.call("_coffee_truck_guard_spots") as Array[Vector3]:
+		var rel := Vector2(spot.x - rover.global_position.x, spot.y - rover.global_position.z)
+		if rel.length() < 1.0 and is_equal_approx(spot.z, StonePieces.ROVER_HALF.x):
+			var along: float = absf(rel.dot(Vector2(nose.x, nose.z).normalized()))
+			reach = reach.max(Vector2(sqrt(maxf(rel.length_squared() - along * along, 0.0)) + spot.z, along + spot.z))
+	if problem == "" and reach.distance_to(StonePieces.ROVER_HALF) > 0.03:
+		problem = "The rover's guard reaches %s; its body reaches %s." % [reach, StonePieces.ROVER_HALF]
 	scene.free()
 	var restored: String = SaveGame.restore(held)
 	SaveGame.farm_open = opened
 	CoopWalkers.forget()
 	return problem if problem != "" else restored
+
+
+## A truck view at `state`, handed to `body(view, solid, spots)`; `spots` is what the farm would tell it.
+func _with_view(state: Dictionary, body: Callable) -> String:
+	var elapsed: float = GameClock.elapsed_days
+	GameState.coffee_truck = state
+	var view: CoffeeTruckView = CoffeeTruckView.make()
+	var spots: Array[Vector3] = []
+	view.local_spots = func() -> Array[Vector3]: return spots
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	view.sync(0.1)
+	var out: Variant = body.call(view, view.find_child("TruckSolid", true, false) as StaticBody3D, spots)
+	view.free()
+	GameState.coffee_truck = {}
+	GameClock.elapsed_days = elapsed
+	return out if out is String else "The test stopped early."
+
+
+func test_the_parked_truck_is_solid_on_touch_and_lets_out_anyone_inside() -> String:
+	var stop: Dictionary = CoffeeTruck.stop("works_yard")
+	var yaw: float = float(stop["yaw"])
+	var state: Dictionary = { "s": float(stop["s"]), "held": 0.0, "yaw": yaw, "clock": 0.0, "hop_from": -1.0, "hop_to": -1.0 }
+	return _with_view(state, func(view: CoffeeTruckView, solid: StaticBody3D, spots: Array[Vector3]) -> String:
+		for radius: float in [Walker.RADIUS_M, StonePieces.ROVER_HALF.x]:
+			# How far from touching its side, and whether the side is solid then; in this order.
+			for step: Array in [[1.0, 1], [0.02, 1], [-0.05, 1], [-0.3, 0], [-0.05, 0], [0.01, 0], [0.05, 1]]:
+				var out: Vector2 = CoffeeTruck.right_of(yaw) * (CoffeeTruck.width_m() * 0.5 + radius + float(step[0]))
+				var at: Vector2 = Vector2(stop["at"]) + out
+				spots.assign([Vector3(at.x, at.y, radius)])
+				view.sync(0.1)
+				if solid.collision_layer != int(step[1]):
+					return "A body of radius %s, %s m off the parked truck: its solid is on layer %d, it should be %d." % [radius, step[0], solid.collision_layer, step[1]]
+		return "")
+
+
+func test_the_driving_truck_never_reaches_anyone_with_its_solid_on() -> String:
+	var length: float = CoffeeTruck.loop_length()
+	var state: Dictionary = { "s": fposmod(float(CoffeeTruck.stop("works_yard")["s"]) + 40.0, length), "held": 0.0, "yaw": 0.0, "clock": 0.0, "hop_from": -1.0, "hop_to": -1.0 }
+	return _with_view(state, func(view: CoffeeTruckView, solid: StaticBody3D, spots: Array[Vector3]) -> String:
+		var pose: Dictionary = GameState.coffee_truck_pose()
+		if not bool(pose["driving"]):
+			return "Between stops it drives, got %s." % [pose]
+		var radius: float = Walker.RADIUS_M
+		for step: Array in [[2.0, 1], [0.3, 1], [0.05, 0], [0.3, 0], [0.6, 1]]:
+			var at: Vector2 = Vector2(pose["at"]) + CoffeeTruck.heading_of(float(pose["yaw"])) * (CoffeeTruck.length_m() * 0.5 + radius + float(step[0]))
+			spots.assign([Vector3(at.x, at.y, radius)])
+			view.sync(0.1)
+			if solid.collision_layer != int(step[1]):
+				return "Somebody %s m ahead of the driving truck: its solid is on layer %d, it should be %d." % [step[0], solid.collision_layer, step[1]]
+		return "")
+
+
+func test_it_honks_at_anyone_in_its_way_near_a_plaza_too_but_not_while_parked() -> String:
+	var stop: Dictionary = CoffeeTruck.stop("works_yard")
+	for row: Array in [[0.0, 0.0, false], [3.0, 2.0, true], [3.0, 0.0, false], [40.0, 2.0, true]]:
+		var state: Dictionary = { "s": float(stop["s"]) + float(row[0]), "held": float(row[1]), "yaw": float(stop["yaw"]), "clock": 0.0, "hop_from": -1.0, "hop_to": -1.0 }
+		var problem: String = _with_view(state, func(view: CoffeeTruckView, _solid: StaticBody3D, _spots: Array[Vector3]) -> String:
+			var honks: bool = view._honking(GameState.coffee_truck_pose())
+			return "" if honks == bool(row[2]) else "%s m past its stop, held %s s: honking is %s." % [row[0], row[1], honks])
+		if problem != "":
+			return problem
+	return ""

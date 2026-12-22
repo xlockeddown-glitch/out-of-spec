@@ -127,3 +127,42 @@ func test_the_hatch_screen_builds_blocks_input_and_closes_cleanly() -> String:
 	if RoverController.input_blocked != held:
 		problem = "Closing should give the keys back."
 	return problem
+
+
+func test_a_coffee_paid_for_as_the_truck_drives_off_still_gives_its_boost() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var guest: bool = FarmCommands.guest
+	var remote: Callable = FarmCommands.remote
+	var answers: Array = [false]
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant:
+		while not answers[0]:
+			await tree.process_frame
+		return ""
+	MealBuffs.clear()
+	var me: String = GameState.local_player_id
+	var screen: CoffeeTruckUI = CoffeeTruckUI.new()
+	tree.root.add_child(screen)
+	screen._buy()
+	# There is no truck here, so the screen would close itself on its next frame.
+	screen.close()
+	for i: int in 3:
+		await tree.process_frame
+	var problem: String = ""
+	if not is_instance_valid(screen) or screen.is_queued_for_deletion():
+		problem = "The screen should wait for the host's answer."
+	elif MealBuffs.remaining(me, MealBuffs.MOVE_SPEED) > 0.0:
+		problem = "Nothing is sold before the host says so."
+	answers[0] = true
+	for i: int in 4:
+		await tree.process_frame
+	if problem == "" and MealBuffs.remaining(me, MealBuffs.MOVE_SPEED) <= 0.0:
+		problem = "A coffee that was paid for should give its boost."
+	if problem == "" and is_instance_valid(screen):
+		problem = "With the answer in and the hatch out of reach the screen should close."
+	if is_instance_valid(screen):
+		screen.free()
+	MealBuffs.clear()
+	FarmCommands.guest = guest
+	FarmCommands.remote = remote
+	return problem

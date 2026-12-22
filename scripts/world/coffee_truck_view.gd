@@ -27,8 +27,14 @@ const SWAY: float = 0.16
 const SWAY_HZ: float = 0.22
 const BODY_SIZE: Vector3 = Vector3(2.2, 2.4, 4.4)
 const BOB_M: float = 0.02
-## The solid comes back once the local player is this far clear of the truck's box.
+## On the move the solid goes off this far before the truck reaches somebody, and comes back
+## once they are CLEAR_M further off.
+const NEAR_M: float = 0.1
 const CLEAR_M: float = 0.35
+## Parked, it is off only for somebody at least this deep inside it, so walking or driving up
+## against the truck meets a solid side; it is on again once they are out by TOUCH_M.
+const INSIDE_M: float = 0.12
+const TOUCH_M: float = 0.02
 const TURN_RATE: float = 8.0
 ## The timetable boards (on the model's -Z side) face the fixed camera (IsoCamera, yaw 45), so they read.
 const BOARD_YAW: float = -PI * 0.75
@@ -131,8 +137,9 @@ func sync(delta: float) -> void:
 	var at: Vector2 = pose["at"]
 	var lift: float = float(host.get("lift", 0.0))
 	# Wheels turn with the distance driven.
+	var moved: float = 0.0
 	if _last_s >= 0.0 and length > 0.0:
-		var moved: float = fposmod(_shown_s - _last_s, length)
+		moved = fposmod(_shown_s - _last_s, length)
 		if moved < length * 0.5 and not hopping:
 			_spin += moved / WHEEL_R_M
 	_last_s = _shown_s
@@ -155,7 +162,8 @@ func sync(delta: float) -> void:
 	if _lamp != null:
 		var hour: float = GameClock.get_hour()
 		_lamp.visible = bool(pose.get("serving", false)) and (hour >= LAMP_FROM_H or hour < LAMP_TO_H)
-	_guard(at, float(pose["yaw"]), hopping)
+	# A guest's picture may still be rolling up to a truck the host has already stopped.
+	_guard(at, float(pose["yaw"]), hopping, driving or moved > 0.001)
 
 
 ## `at` on the ground as it is now, dug cells and all.
@@ -163,11 +171,11 @@ func _on_ground(at: Vector2) -> Vector3:
 	return Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 
 
-## Honks while it waits blocked on the road or hops: held, not serving and not parked.
+## Honks while it hops or waits for somebody in its way, but not while parked at a stop.
 func _honking(pose: Dictionary) -> bool:
 	if bool(pose.get("hopping", false)):
 		return true
-	if not bool(pose.get("held", false)) or bool(pose.get("serving", false)):
+	if not bool(pose.get("held", false)):
 		return false
 	var here: Vector2 = pose["at"]
 	for stop: Dictionary in CoffeeTruck.stops():
@@ -176,13 +184,15 @@ func _honking(pose: Dictionary) -> bool:
 	return true
 
 
-## The solid is off while hopping or while anyone this game moves is in or at the box, and on
-## when clear.
-func _guard(at: Vector2, yaw: float, hopping: bool) -> void:
+## The solid is off while hopping, while the truck drives up to anyone this game moves, and
+## while anyone is inside the box; on when clear.
+func _guard(at: Vector2, yaw: float, hopping: bool, driving: bool) -> void:
 	if hopping:
 		_set_solid(false)
 		return
-	var margin: float = 0.0 if _solid else CLEAR_M
+	var margin: float = NEAR_M + (0.0 if _solid else CLEAR_M)
+	if not driving:
+		margin = -INSIDE_M if _solid else TOUCH_M
 	var blocked: bool = false
 	if local_spots.is_valid():
 		var spots: Variant = local_spots.call()
@@ -190,7 +200,7 @@ func _guard(at: Vector2, yaw: float, hopping: bool) -> void:
 			for spot: Variant in spots as Array:
 				if spot is Vector3:
 					var v: Vector3 = spot
-					if CoffeeTruck.box_hits(at, yaw, Vector2(v.x, v.y), v.z, margin + 0.1):
+					if CoffeeTruck.box_hits(at, yaw, Vector2(v.x, v.y), v.z + margin):
 						blocked = true
 	_set_solid(not blocked)
 
