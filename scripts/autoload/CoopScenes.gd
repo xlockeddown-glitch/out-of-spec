@@ -153,13 +153,13 @@ func go_back_in() -> void:
 
 ## Only where leaving costs next to nothing: on the farm or in the dome. The host forgets where a player
 ## was who leaves (GameState.forget_place), so from a cave or a moon they would lose the trip, from their
-## bed the night, with the sealed drum aboard the haul, and a passenger would be put out.
+## bed the night, with the sealed drum aboard the haul, and a passenger would be put out, them or their own.
 func _can_go_back_in() -> bool:
 	var me: String = farm.local_player_id
 	var rover: String = farm.rover_for(me)
 	if _leaving or _farm_address == "" or SceneSwitcher.is_busy() or me in CoopBeds.in_bed or farm.shuttle_trips.has(me):
 		return false
-	if farm.marmalade_state.get("drum_at", "") == rover or not CoopWalkers.passengers_of(rover).is_empty():
+	if farm.marmalade_state.get("drum_at", "") == rover or not CoopWalkers.passengers_of(rover).is_empty() or CoopWalkers.is_riding(me):
 		return false
 	match _scene_path():
 		SceneSwitcher.FARM_SCENE:

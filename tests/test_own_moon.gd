@@ -74,6 +74,11 @@ func test_the_jar_takes_and_gives_back_what_is_there() -> String:
 		gs.credits = 300
 		if gs.put_in_moon_jar(ME) != "" or gs.credits != 0 or OwnMoon.jar_of(gs.own_moon) != OwnMoon.price():
 			return "300 to go takes 300: %s, %d CR." % [gs.own_moon, gs.credits]
+		# It has been full three times by now with a coin out in between: Kestrel says so once.
+		if gs.take_from_moon_jar(ME) != "" or gs.put_in_moon_jar(ME) != "":
+			return "A coin out of the full jar and in again."
+		if gs.phone_log.filter(func(said: String) -> bool: return said.contains(OwnMoon.line("full"))).size() != 1:
+			return "The full jar is said once: %s" % [gs.phone_log]
 		gs.own_moon = { "jar": 300 }
 		return "" if gs.take_from_moon_jar(ME) == "" and gs.credits == 300 and gs.own_moon.is_empty() else "300 in it gives 300 back.")
 

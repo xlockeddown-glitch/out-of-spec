@@ -16351,7 +16351,9 @@ func put_in_moon_jar(player_id: String = "") -> String:
 	add_credits(-coin)
 	own_moon_changed.emit()
 	if OwnMoon.next_in(own_moon) == 0:
-		post_phone(OwnMoon.line("full"))
+		# Not again while it is still on the phone: a coin out and in fills the jar again.
+		if not phone_log.has(TransferCase.signed_off(self, PlayerText.clean(OwnMoon.line("full")))):
+			post_phone(OwnMoon.line("full"))
 	return ""
 
 

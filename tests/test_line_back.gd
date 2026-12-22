@@ -227,6 +227,7 @@ func test_nobody_is_taken_from_a_trip_their_bed_or_a_haul() -> String:
 	var cases: Dictionary = {
 		"asleep": [func() -> void: CoopBeds.in_bed.append("player_2"), func() -> void: CoopBeds.in_bed.assign(beds)],
 		"with a passenger": [func() -> void: CoopWalkers.riding["player_1"] = rover, func() -> void: CoopWalkers.riding.erase("player_1")],
+		"in a friend's seat": [func() -> void: CoopWalkers.riding["player_2"] = farm.rover_for("player_1"), func() -> void: CoopWalkers.riding.erase("player_2")],
 		"with the drum aboard": [func() -> void: farm.marmalade_state["drum_at"] = rover, func() -> void: farm.marmalade_state.erase("drum_at")],
 		"on a shuttle trip": [func() -> void: farm.shuttle_trips["player_2"] = {}, func() -> void: farm.shuttle_trips.erase("player_2")],
 		"in a cave": [func() -> void: at[0] = SceneSwitcher.TUNNELS_SCENE, func() -> void: at[0] = SceneSwitcher.FARM_SCENE],
