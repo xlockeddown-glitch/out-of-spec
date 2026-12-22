@@ -54,12 +54,15 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Aggie Tolliver | Forewoman of B Shift, 58 | Short sentences; strict about boots; "Nobody's lost. We're on shift." |
 | Wendell Pryce | Keeps B Shift's timecards and its log, 63 | Polite, exact, proud of his ruler; asks for everything in triplicate |
 | Juniper Sato | Born to B Shift, 24; has never seen the sky | Curious and quick; has nine questions, eight about birds |
+| Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio | Calm, tired, formal; saves her jokes for the bad days |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
 **Evenkeel** is a second home in orbit, an ageing ring of about 240 people. Tamsin, Ferro, Posy and Dov came down from it in a laundry pod and settled west of the farm. Evenkeel and these four are official (Ryan, 2026-12-21) and are in the game from slice 416.
 
 **B Shift** is fourteen BNH maintenance workers under Basalt Ridge. They have been on duty for 26 Earth years, because nobody came to sign their handover form, Form 12. They came after the first mine crew and know nothing about them. Juniper was born down there, so she makes fifteen but has no clocking number. They are in the game from slice 420.
+
+Steward Hesper Quade runs the ring and speaks to the ground by radio (slice 417) [PLACEHOLDER]. The ring's wall monitor read 1800 µmol/mol low, so its air had 35 ± 4 days before the limit, not 53, if nothing changed. Its scrubbers can keep up with 170 people, so 70 need to come down. The days are a finding, never a countdown.
 
 The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what she got wrong and what she learned (slice 377). The cases so far are Air Mail, Vance's Second Nose, The Hiccuping Heater and The Seed Cannon. [PLACEHOLDER] Episodes 5 to 7 add their cards automatically from each case's `sorry` text.
 

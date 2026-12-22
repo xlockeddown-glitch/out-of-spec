@@ -1019,6 +1019,21 @@
         {"id": "sign", "text": "Sign the Air Card with Tamsin.", "check": "state_is", "state": "groundfall_stage", "is": ["landed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/bad_air_good_ground_done"}},
+    {"id": "the_wall_says_53", "kind": "story", "giver": "odalys", "title": "The Wall Says 53", "scope": "farm", "gates": {"quest_done": "bad_air_good_ground"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/the_wall_says_53_offer",
+      "steps": [
+        {"id": "ring_read", "text": "Answer the radio at the Groundfall camp.", "check": "state_is", "state": "ring_stage", "is": ["ring_read", "swapped", "sorted", "wall_wrong", "days_given", "scrubber_known", "places_known", "told"]},
+        {"id": "swapped", "text": "The ring’s two monitors disagree. Ask for the one thing that tells rooms from monitors.", "check": "state_is", "state": "ring_stage", "is": ["swapped", "sorted", "wall_wrong", "days_given", "scrubber_known", "places_known", "told"]},
+        {"id": "wall_wrong", "text": "Say what makes each difference, then have both monitors checked on span gas.", "check": "state_is", "state": "ring_stage", "is": ["wall_wrong", "days_given", "scrubber_known", "places_known", "told"]},
+        {"id": "days_given", "text": "Lay a line through the last 20 days. Tell Quade how many are left, give or take.", "check": "state_is", "state": "ring_stage", "is": ["days_given", "scrubber_known", "places_known", "told"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_wall_says_53_done"}},
+    {"id": "how_many_can_stay", "kind": "story", "giver": "odalys", "title": "How Many Can Stay", "scope": "farm", "gates": {"quest_done": "the_wall_says_53"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/how_many_can_stay_offer",
+      "steps": [
+        {"id": "scrubber_known", "text": "At the camp radio, work out how much CO2 the ring’s scrubbers take out.", "check": "state_is", "state": "ring_stage", "is": ["scrubber_known", "places_known", "told"]},
+        {"id": "places_known", "text": "Choose how many people can safely stay on the ring.", "check": "state_is", "state": "ring_stage", "is": ["places_known", "told"]},
+        {"id": "told", "text": "Stand beside Tamsin while she tells the ring.", "check": "state_is", "state": "ring_stage", "is": ["told"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/how_many_can_stay_done"}},
     {"id": "r1_reads_light", "kind": "story", "giver": "bram", "title": "R-1 Reads Light", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "old_std_stage", "is": ["ready", "heard", "mass", "judged", "effect", "done"]}, "offer_line": "You found R-1? The old hab's kilogram? Put it on the tray in your dome and give me a shout. I've a weight that's in date. [PLACEHOLDER]", "steps": [{"id": "ask", "text": "At the old standards tray in the dome, ask Bram about R-1.", "check": "state_is", "state": "old_std_stage", "is": ["heard", "mass", "judged", "effect", "done"]}, {"id": "mass", "text": "Compare R-1 with Bram's weight both ways round, then say if it's inside its limit.", "check": "state_is", "state": "old_std_stage", "is": ["mass", "judged", "effect", "done"]}, {"id": "rest", "text": "Do the same for the old gauge block and the old thermometer. The thermometer was in the hab's command room.", "check": "state_is", "state": "old_std_stage", "is": ["judged", "effect", "done"]}, {"id": "effect", "text": "Work out what a light R-1 did to the old lab's scale.", "check": "state_is", "state": "old_std_stage", "is": ["effect", "done"]}, {"id": "file", "text": "Write R-1's record and put it on the shelf.", "check": "state_is", "state": "old_std_stage", "is": ["done"]}], "rewards": {"lab_xp": 90, "phone": "Keep the case another week, Doc. I don't weigh much I haven't already lifted. [PLACEHOLDER]"}},
     {"id": "form_t4", "kind": "story", "giver": "odalys", "title": "Form T-4", "scope": "farm", "gates": {"quest_done": "larder_export"},
       "_note": "Slice 21 (docs/design/story-acts). TransferCase brings the form on the first morning after the audit that follows the export. [PLACEHOLDER] words and pay.",

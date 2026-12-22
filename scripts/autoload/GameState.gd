@@ -583,6 +583,10 @@ var sticks_state: Dictionary = {}
 var sticks_stage: String:
 	get:
 		return SticksCase.stage_of(self)
+## How far the ring's two quests are (slice 417). Its card is in groundfall_state.
+var ring_stage: String:
+	get:
+		return RingCase.stage_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -1462,6 +1466,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"ring_stage",
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
@@ -17081,6 +17086,15 @@ func groundfall_answer(question: String, choice: String, ppm: int = 0, step: int
 ## One job on the way to, or in, the B Shift room (slice 420).
 func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return SticksCase.do_step(self, player_id, job, step)
+
+
+## The camp radio and the ring (slice 417): one job, or one answer.
+func ring_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return RingCase.do_step(self, player_id, job, step)
+
+
+func ring_answer(question: String, choice: String, value: int = 0, doubt: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return RingCase.answer(self, player_id, question, choice, value, doubt, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
