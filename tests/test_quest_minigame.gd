@@ -53,9 +53,9 @@ func _farm() -> GameStateScript:
 	gs.build_registry()
 	gs.set_world_seed(77)
 	gs.reset_credibility()
-	# S1 waits for Lin's First Calibration, and MASA pays for the same calibration after S1's
-	# (QuestQueue): both are over here, so what a test counts is S1's.
-	for id: String in ["first_calibration", "masa_as_found"]:
+	# S1 waits for Lin's First Water and First Calibration, and MASA pays for the same calibration after S1's
+	# (QuestQueue): all are over here, so what a test counts is S1's.
+	for id: String in ["first_water", "first_calibration", "masa_as_found"]:
 		gs.quest_state[id] = { "accepted": 1, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 1 }
 	return gs
 

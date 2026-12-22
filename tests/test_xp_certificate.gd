@@ -343,8 +343,9 @@ func _sell(gs: GameStateScript, crop_id: String, in_spec: bool) -> void:
 func _check_s1(gs: GameStateScript) -> String:
 	var quest: Dictionary = DataManager.get_record(&"quests", S1, "quests")
 	var rewards: Dictionary = quest.get("rewards", {})
-	# S1 waits for Lin's First Calibration (QuestQueue).
-	gs.quest_state["first_calibration"] = { "accepted": 1, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 1 }
+	# S1 waits for Lin's First Water and First Calibration (QuestQueue).
+	for id: String in ["first_water", "first_calibration"]:
+		gs.quest_state[id] = { "accepted": 1, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 1 }
 	if quest.is_empty() or int(rewards.get("credits", 0)) != 150 or int(rewards.get("quest_points", 0)) != 1 \
 			or int(rewards.get("xp_certificate", 0)) != S1_XP or quest.get("kind") != "story" or quest.get("giver") != "lin" \
 			or not (quest.get("gates", {}) as Dictionary).is_empty():

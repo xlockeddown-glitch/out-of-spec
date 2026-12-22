@@ -179,6 +179,7 @@ func test_masa_takes_the_soil_probe_calibration_lin_asked_for() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		_morning(farm)
 		_calibrated(farm, "hygrometer")
+		_count(farm, "plant_crop")
 		farm.update_quests([], false)
 		_morning(farm)
 		_calibrated(farm, "soil_probe")
@@ -192,10 +193,15 @@ func test_masa_takes_the_soil_probe_calibration_lin_asked_for() -> String:
 		return "" if not "New quest, As-Found" in lines else "MASA asked for it again.")
 
 
-func test_an_ordinary_thirsty_probe_keeps_its_own_words() -> String:
+func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		_morning(farm)
 		_calibrated(farm, "hygrometer")
+		farm.update_quests([], false)
+		_morning(farm)
+		if farm.quest_state.has("thirsty_probe"):
+			return "Lin spoke of a turnip before anything was planted."
+		_count(farm, "plant_crop")
 		farm.update_quests([], false)
 		_morning(farm)
 		if farm.quest_state["thirsty_probe"]["steps_done"] != ["kit"] or not "New quest, The Thirsty Probe. Your irrigation" in "\n".join(farm.phone_log):
@@ -213,8 +219,15 @@ func test_the_managers_calibration_is_nobodys_answer() -> String:
 		_morning(farm)
 		_calibrated(farm, "hygrometer", farm.MANAGER_ID)
 		_calibrated(farm, "soil_probe", farm.MANAGER_ID)
+		_count(farm, "plant_crop")
 		_morning(farm)
-		return "" if not farm.quest_state.has("thirsty_probe") and not farm.quest_state.has("masa_sticky_catch") else "The Manager's rows moved the player's quests.")
+		if farm.quest_state.has("thirsty_probe") or farm.quest_state.has("masa_sticky_catch"):
+			return "The Manager's rows moved the player's quests."
+		_morning(farm)
+		_calibrated(farm, "hygrometer", farm.MANAGER_ID)
+		_calibrated(farm, "soil_probe", farm.MANAGER_ID)
+		farm.update_quests([], false)
+		return "" if farm.quest_state["masa_audit_eve"]["shown"] == {} else "The Manager did Audit Eve's work.")
 
 
 func test_a_first_quest_that_can_not_come_is_not_waited_for() -> String:

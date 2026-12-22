@@ -13,9 +13,9 @@ extends RefCounted
 ## A morning offers queued quests in the file's order while there is room (has_room). The
 ## rest wait, and nothing is saved for it: the farm's entries say what came when.
 ##
-## `after` on a quest, { quest id: step id or "" }: two givers want the same act, so this one
-## waits until the first has had it: that step done, or with "" the whole quest. It never
-## waits for a quest that can't come any more.
+## `after` on a quest, { quest id: step id or "" }: two givers want the same act, or this one
+## talks about what the first asks for, so it waits until the first has had it: that step done,
+## or with "" the whole quest. It never waits for a quest that can't come any more.
 
 const FLAG: String = "queue"
 const AFTER: String = "after"
