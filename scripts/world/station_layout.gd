@@ -163,6 +163,8 @@ static func site_at(id: String) -> Vector2:
 			return RingCase.RADIO_AT
 		"b_shift_hatch":
 			return SticksCase.HATCH_AT
+		"quiet_house_door":
+			return QuietCase.HATCH_AT
 		"river_bank":
 			return RIVER_BANK_AT
 		"lake_shore":

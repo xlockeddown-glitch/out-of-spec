@@ -303,6 +303,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(cell):  # slice 420
 		return BShiftHatch.DIG_REFUSAL
+	if QuietHouseDoor.on_footprint(cell):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
 	if _off_land(cell):
 		return "Nothing can be built on this ground."
 	if GameState.PLOT.has_point(cell):

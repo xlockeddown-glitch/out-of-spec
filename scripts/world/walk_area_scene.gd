@@ -164,6 +164,8 @@ func _ready() -> void:
 		_build_maybe_props()
 	if area.id == BShift.ID:
 		_build_b_shift_props()
+	if area.id == QuietHouse.ID:
+		_build_quiet_house_props()
 	_build_hud()
 	_readout.text = readout_text()
 	if area.id == MaybeShed.ID and MaybeUI.first_visit():
@@ -1086,7 +1088,7 @@ func _build_floor_and_walls() -> void:
 			var at: Vector3 = area.cell_to_world(cell)
 			if area.char_at(cell) == WalkArea.WALL:
 				if _touches_floor(cell):
-					if area.id not in [MaybeShed.ID, BShift.ID]:  # These have their own cutaway walls (slices 376 and 420).
+					if area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID]:  # These have their own cutaway walls (slices 376, 420 and 422).
 						_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 				continue
@@ -1274,6 +1276,19 @@ func _build_b_shift_props() -> void:
 	for station: String in BShift.CELLS:
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), SticksCase.line("stations/" + station)]
 		_click(area.cell_to_world(BShift.CELLS[station]), hint, SticksUI.open_for.bind(self, station), "b_shift:" + station, true)
+
+
+## Slice 422: the Quiet House's lounge.
+func _build_quiet_house_props() -> void:
+	_torch.visible = false
+	GameState.phone_message.connect(_toast)
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var room := QuietHouseRoom.new()
+	_root.add_child(room)
+	room.build(self)
+	for station: String in QuietHouse.CELLS:
+		var hint := "[%s] %s" % [Controls.prompt(&"interact"), QuietCase.line("stations/" + station)]
+		_click(area.cell_to_world(QuietHouse.CELLS[station]), hint, QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
 
 
 ## Slice 324: breakers, keypads, bulkhead panels, logs, stairs and the free-form props.

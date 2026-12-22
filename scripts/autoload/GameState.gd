@@ -32,6 +32,7 @@ signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
 signal groundfall_changed  # The laundry pod (slice 416)
 signal sticks_changed  # B Shift (slice 420)
+signal quiet_changed  # The Quiet House (slice 422)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -583,6 +584,12 @@ var sticks_state: Dictionary = {}
 var sticks_stage: String:
 	get:
 		return SticksCase.stage_of(self)
+## The Quiet House (slice 422, QuietCase): what has been done there. What nobody has worked out
+## yet about its meter is not in it.
+var quiet_state: Dictionary = {}
+var quiet_stage: String:
+	get:
+		return QuietCase.stage_of(self)
 ## How far the ring's two quests are (slice 417). Its card is in groundfall_state.
 var ring_stage: String:
 	get:
@@ -1452,6 +1459,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"chet_state", "chet_secret",
 	"transfer_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"quiet_state",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1470,6 +1478,7 @@ const NOT_SAVED: Array[String] = [
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
+	"quiet_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -1833,6 +1842,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return GroundfallCase.problem(data["groundfall_state"])
 	if data.has("sticks_state") and SticksCase.problem(data["sticks_state"]) != "":
 		return SticksCase.problem(data["sticks_state"])
+	if data.has("quiet_state") and QuietCase.problem(data["quiet_state"]) != "":
+		return QuietCase.problem(data["quiet_state"])
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
@@ -2293,6 +2304,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	short_changed.emit()
 	groundfall_changed.emit()
 	sticks_changed.emit()
+	quiet_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	old_std_quests()
@@ -14637,6 +14649,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(at):  # slice 420
 		return BShiftHatch.DIG_REFUSAL
+	if QuietHouseDoor.on_footprint(at):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -14698,6 +14712,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(at):  # slice 420
 		return BShiftHatch.DIG_REFUSAL
+	if QuietHouseDoor.on_footprint(at):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -17088,6 +17104,16 @@ func groundfall_answer(question: String, choice: String, ppm: int = 0, step: int
 ## One job on the way to, or in, the B Shift room (slice 420).
 func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return SticksCase.do_step(self, player_id, job, step)
+
+
+## One job in the Quiet House (slice 422).
+func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return QuietCase.do_step(self, player_id, job, step)
+
+
+## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
+func quiet_answer(question: String, value: int, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return QuietCase.answer(self, player_id, question, value, step)
 
 
 ## The camp radio and the ring (slice 417): one job, or one answer.
