@@ -800,7 +800,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1083,6 +1083,16 @@ func _survey_hint() -> String:
 	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 444: E on foot in front of the farm notice board reads it, as the tractor does on its pad.
+func _board_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if not NoticeBoard.foot_near(foot):
+		return {}
+	return {"at": NoticeBoard.FARM_POSITION + Vector3.UP * 1.5, "verb": VERB_NOTICE, "action": &"interact", "board": true}
 
 
 ## Slice 407: E at BNH's buying meter by the notice board.
@@ -2409,6 +2419,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("survey", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 406: Orin's survey pins
 		_use_survey(str(verb_target()["survey"]))
+	elif event.is_action_pressed(&"interact") and verb_target().has("board") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 444: the board read on foot
+		_read_notice_board()
 	elif event.is_action_pressed(&"interact") and verb_target().has("short") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 407: BNH's buying meter
 		ShortUI.open_for(self)

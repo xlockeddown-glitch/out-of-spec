@@ -399,9 +399,10 @@ func test_a_guests_interact_goes_through_farm_commands() -> String:
 			else "A guest in the dome was not refused: '%s' '%s'" % [dome, dome_probe])
 
 
-func test_a_guest_may_read_the_probe_on_foot() -> String:
-	return "" if &"read_probe" in CoopWalkers.ON_FOOT and not &"read_farm_board" in CoopWalkers.ON_FOOT \
-		else "read_probe is a look, the board is a rover action."
+func test_a_guest_may_read_the_probe_and_the_board_on_foot() -> String:
+	# Slice 444: the board is read on foot too (the host checks where the walker stands).
+	return "" if &"read_probe" in CoopWalkers.ON_FOOT and &"read_farm_board" in CoopWalkers.ON_FOOT \
+		else "read_probe and the board are both allowed on foot."
 
 
 func test_quest_state_reaches_a_guest_the_existing_way() -> String:
