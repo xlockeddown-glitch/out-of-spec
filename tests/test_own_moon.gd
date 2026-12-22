@@ -297,9 +297,12 @@ func test_it_goes_over_once_a_night_and_once_behind_the_tug() -> String:
 	return "\n".join(problems)
 
 
-## It is no moon of the timetable: nothing that asks about those may ever hear of it.
-func test_it_is_no_place_at_all() -> String:
-	for id: String in OwnMoon.rocks() + (["own_moon"] as Array[String]):
-		if Shuttle.is_moon(id) or Shuttle.is_away_place(id) or ZoneData.has_zone(StringName(id)):
-			return "%s must not be a place." % id
+## It is no moon of the timetable: nothing that asks about those may ever hear of it. That it can be flown
+## to all the same is in test_own_moon_trip.gd.
+func test_it_is_no_moon_of_the_timetable() -> String:
+	for id: String in OwnMoon.rocks():
+		if Shuttle.is_away_place(id) or ZoneData.has_zone(StringName(id)):
+			return "%s is a rock, not a place." % id
+	if Shuttle.is_moon(Shuttle.OWN) or Shuttle.is_long_haul(Shuttle.OWN):
+		return "%s must not be one of the timetable's." % Shuttle.OWN
 	return "" if Shuttle.MOONS == ([Shuttle.PHOBOS, Shuttle.DEIMOS] as Array[String]) else "Shuttle.MOONS is Phobos and Deimos."

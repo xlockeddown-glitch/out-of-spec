@@ -16,15 +16,15 @@ const ARRIVE_FLAT := Vector2(-4.0, 3.9)
 ## The flag and the pebble are used from close by: the usual reach is half of this moon.
 const NEAR_M: float = 3.2
 ## The picture: how much of the world it shows, how much of a walker's way it goes along with, and where its
-## middle is while they stand in the middle.
-const VIEW_M: float = 30.0
-const FOLLOW: float = 0.4
-const LOOK_AT := Vector3(0.0, 1.6, 0.0)
+## middle is while they stand in the middle. Any wider, and a friend's name is too small at 720 lines.
+const VIEW_M: float = 26.5
+const FOLLOW: float = 0.42
+const LOOK_AT := Vector3(0.0, 2.2, 0.0)
 const SLOPE_DEG: float = 52.0
 const SNAP_M: float = 0.35
 ## The sky behind it, in the camera's own directions: right, up and behind, m.
-const MARS_AT := Vector3(17.0, 15.0, -70.0)
-const MARS_M: float = 13.0
+const MARS_AT := Vector3(16.0, 13.0, -70.0)
+const MARS_M: float = 11.5
 const MARS_GLOW: float = 0.12
 const STARS: int = 170
 const STAR_FIELD := Vector2(46.0, 30.0)
@@ -122,6 +122,9 @@ func _build_sky() -> void:
 		if round_one is SphereMesh or round_one is CylinderMesh:  # so near, its corners would show
 			round_one.set(&"radial_segments", 72)
 			round_one.set(&"rings", 36 if round_one is SphereMesh else 1)
+		if round_one is CylinderMesh and (round_one as CylinderMesh).top_radius > MARS_M:
+			(round_one as CylinderMesh).cap_top = false  # the band's lids would show at the limb
+			(round_one as CylinderMesh).cap_bottom = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6303
 	for color: Color in [MoonLook.STAR_WHITE, MoonLook.STAR_WARM, MoonLook.STAR_COOL]:

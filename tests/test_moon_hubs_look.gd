@@ -103,11 +103,16 @@ func test_named_nodes_exist_on_both_hubs() -> String:
 	return problem
 
 
+## The hubs with a landing pad: the farm's own moon has bare ground until part 3 builds one (OwnMoonHub).
+func _padded() -> Array[String]:
+	return SceneSwitcher.HUB_SCENES.filter(func(path: String) -> bool: return path != SceneSwitcher.OWN_MOON_SCENE)
+
+
 ## The cute look's pad is one model in the classic pad's room, and nobody can bump into it.
 func test_the_cute_pad_is_flat_and_only_to_look_at() -> String:
 	return preload("res://tests/helpers/look.gd").with_look(true, func() -> String:
 		var problem: String = ""
-		for path: String in SceneSwitcher.HUB_SCENES:
+		for path: String in _padded():
 			var hub: PhobosHub = _open(path)
 			var pad := hub.get_node("Pad") as Node3D
 			if pad.position != Vector3(hub.shuttle.position.x, 0.0, hub.shuttle.position.z) or pad.scene_file_path != ShuttleModel.CUTE_PAD:
@@ -144,7 +149,7 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 		var problem: String = ""
 		var colors: Array[Color] = []
 		var shapes: Array[String] = []
-		for path: String in SceneSwitcher.HUB_SCENES:
+		for path: String in _padded():
 			var hub: PhobosHub = _open(path)
 			var drift := hub.get_node_or_null("Pad/Drift") as Node3D
 			if drift == null or drift.scene_file_path != ShuttleModel.CUTE_DRIFT or not drift.find_children("*", "CollisionObject3D", true, false).is_empty() \
@@ -188,7 +193,7 @@ func test_each_pad_has_its_own_paint_and_number() -> String:
 		var plates: Array[Color] = []
 		var marks: Array[Color] = []
 		var numbers: Array[int] = []
-		for path: String in SceneSwitcher.HUB_SCENES:
+		for path: String in _padded():
 			var hub: PhobosHub = _open(path)
 			var pad := hub.get_node("Pad") as Node3D
 			plates.append(_paint_of(pad, "44646A"))

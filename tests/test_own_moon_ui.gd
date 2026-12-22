@@ -168,7 +168,7 @@ func test_the_page_fits_at_each_text_size() -> String:
 			GameState.shuttle_licensed = true
 			GameState.credits = 1234567
 			var out: PackedStringArray = []
-			var there: Dictionary = SIGNED.merged({ "arrives_day": 1, "name": "WWWWWWWWWWWWWWWW" }, true)
+			var there: Dictionary = SIGNED.merged({ "arrives_day": 1, "name": "WWWWWWWWWWWWWWWW", "first_landing": { "day": 3, "who": ["Ada"] } }, true)
 			for moon: Dictionary in [{ "jar": 24000 }, { "jar": OwnMoon.price() }, SIGNED, there]:
 				GameState.own_moon = moon
 				var list := LongListUI.new()

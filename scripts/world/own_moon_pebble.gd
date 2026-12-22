@@ -13,8 +13,8 @@ const ROUND_S: float = 9.0
 const OUT_M: float = 33.0
 ## Over whatever stands on the moon, the shuttle too, m. It is that high after the first and until the last
 ## of its way, LIFT_BY of a circle.
-const LIFT_M: float = 6.0
-const LIFT_BY: float = 0.07
+const LIFT_M: float = 7.4
+const LIFT_BY: float = 0.03
 const SPIN_RAD_S: float = 7.0
 
 var rounds: int = 0
