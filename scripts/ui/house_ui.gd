@@ -55,6 +55,8 @@ var _all_of: String = ""
 var _armed: String = ""
 ## When that button was last pressed, in ms.
 var _armed_at: int = 0
+## Where the focus was when the list gave way to the placing (PadPlace.note).
+var _left: Dictionary = {}
 
 
 func _ready() -> void:
@@ -160,12 +162,40 @@ func open() -> void:
 	_armed = ""
 	_picked.clear()
 	_all_of = ""
+	_show_beside_the_floor()
+	_show_tab(tab)
+	_tab_buttons[tab].grab_focus()
+
+
+func _show_beside_the_floor() -> void:
 	_scroll.custom_minimum_size.y = minf(LIST_HEIGHT, get_viewport_rect().size.y - AROUND_PX)
 	show()
 	if wing != null:
 		wing.view_floor(_floor() if House.floors(GameState.house_state).has(_floor()) else 0, PANEL_WIDTH + 2.0 * PANEL_MARGIN)
-	_show_tab(tab)
-	_tab_buttons[tab].grab_focus()
+
+
+## The panel goes while the piece is placed. The pad or the keys that picked it steer it.
+func _give_way() -> void:
+	_left = PadPlace.note(_rows)
+	wing.from_list(_come_back, not _left.is_empty() and not _left["hidden"])
+	hide()
+
+
+## Back from a placing that was cancelled with a button: the same section, on the row it left.
+func _come_back() -> void:
+	_note.text = ""
+	_armed = ""
+	_show_beside_the_floor()
+	_refresh()
+	if _left.is_empty():
+		_tab_buttons[tab].grab_focus()
+		return
+	_left["hidden"] = false
+	var button: Control = _left["owner"]
+	if _rows.is_ancestor_of(button) and PadPlace.can_press(button):
+		button.grab_focus()
+	else:
+		PadPlace.put_back(_rows, _left, _tab_buttons[tab])
 
 
 func _input(event: InputEvent) -> void:
@@ -395,15 +425,18 @@ static func _button(key: String, text: String, act: Callable, on: bool = true, c
 	return { "key": key, "text": text, "act": act, "on": on, "careful": careful }
 
 
-## "For a wall. Takes 2 slots, needs Decorating 20. You have 1." A dear piece says first what it is.
+## "For a wall. Takes 2 slots, needs Decorating 20. You have 1 in stock, 3 in the house." A dear piece says first what it is.
 static func _piece_text(piece: Dictionary) -> String:
 	var slots: int = int(piece["slots"])
 	var needs: int = int(piece["min_decorating_level"])
-	return "%s%s. Takes %s%s. You have %s." % [str(piece["about"]) + ". " if piece.has("about") else "",
+	var standing: int = GameState.house_state.get("pieces", []).filter(
+		func(entry: Variant) -> bool: return entry is Dictionary and str(entry.get("piece", "")) == str(piece["id"])).size()
+	return "%s%s. Takes %s%s. You have %s%s." % [str(piece["about"]) + ". " if piece.has("about") else "",
 		"For a wall" if str(piece["surface"]) == "wall" else "For the floor",
 		"1 slot" if slots == 1 else "%s slots" % SP811.integer(slots),
 		", needs Decorating %s" % SP811.integer(needs) if needs > 1 else "",
-		_count(GameState.decor_stock(str(piece["id"])))]
+		_count(GameState.decor_stock(str(piece["id"]))),
+		" in stock, %s in the house" % SP811.integer(standing) if standing > 0 else ""]
 
 
 static func _count(held: int) -> String:
@@ -624,14 +657,14 @@ func _buy_tier(tier: int) -> void:
 func _place(piece_id: String) -> void:
 	if wing != null:
 		wing.start_placement(piece_id, _floor())
-		hide()
+		_give_way()
 
 
 ## Picks up the piece at `from_cell` (x, y, floor) and ghosts it on the picked floor.
 func _move(piece_id: String, from_cell: Vector3i, rot: int) -> void:
 	if wing != null:
 		wing.start_move(piece_id, from_cell, _floor(), rot)
-		hide()
+		_give_way()
 
 
 func _remove(at: Vector3i) -> void:
@@ -641,10 +674,10 @@ func _remove(at: Vector3i) -> void:
 func _mount(fish_id: String) -> void:
 	if wing != null:
 		wing.start_trophy(fish_id, _holder("mount", _in_stock("trophy")), _floor())
-		hide()
+		_give_way()
 
 
 func _display(dish_id: String) -> void:
 	if wing != null:
 		wing.start_dish(dish_id, _holder("stand", _in_stock("dish")), _floor())
-		hide()
+		_give_way()

@@ -74,6 +74,7 @@ var _holding_audit: bool = false
 var _pad_pointer: DomePadPointer
 ## The closer look at a tank.
 var closeup: TankCloseup
+var _house_wing: HouseWing
 ## The clickable the pad has picked; delegates to DomePadPointer.
 var _pad_pick: Clickable:
 	get:
@@ -276,6 +277,7 @@ func _ready() -> void:
 	$UI.add_child(house_ui)
 	var house_wing := HouseWing.new()
 	house_wing.name = "HouseWing"
+	_house_wing = house_wing
 	add_child(house_wing)
 	house_ui.wing = house_wing
 	house_wing.opened.connect(house_ui.open)
@@ -531,7 +533,9 @@ func _process(delta: float) -> void:
 		if Clickable.hovered == _kestrel_click:
 			Clickable.hovered = null
 	_show_mug_ring()
-	_pad_pointer.sync_state()
+	# The house has the buttons while a piece is placed, and the pick waits as under its panel.
+	if not _house_wing.placing():
+		_pad_pointer.sync_state()
 	_refresh_prompts()
 	_update_verb_prompt()
 	var active_pick: Clickable = _pad_pointer.active_selection()
@@ -556,6 +560,8 @@ func _process(delta: float) -> void:
 				next_hint = _plain_hint()
 		else:
 			next_hint = shown.hint if shown.hint != "" else _plain_hint()
+	if _house_wing.placing():
+		next_hint = (_toast_text + "\n" if _toast_left > 0.0 else "") + _house_wing.words()
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
 

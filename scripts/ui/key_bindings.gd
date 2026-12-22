@@ -44,7 +44,6 @@ const UNUSABLE_KEYS: Array[int] = [
 const NUMBER_NOTE: String = "1 to 9 also pick a line in a talk."
 const KEY_NOTES: Dictionary[int, String] = {
 	KEY_SHIFT: "Shift also repairs a structure in build mode and pushes harder at the Belt claim.",
-	KEY_R: "R also turns furniture while you place it in the dome.",
 }
 
 const SHOULDERS: Array[int] = [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]
@@ -56,7 +55,7 @@ const POINTER_ACTIONS: Array[StringName] = [&"swap_scene", &"interact", &"rover_
 ## Actions read in one place only. Two from different places are never live at once, so they
 ## may share a key. Everything else may share only if project.godot already shares it.
 const PLACES: Array[Array] = [
-	# The farm.
+	# The farm. The dome's house reads `build_rotate` too: that is no cave and no moon either.
 	[&"place_stone", &"stone_kind", &"check_block", &"block_stack", &"cycle_seed", &"sell_lin", &"wheel_service",
 		&"open_robots", &"check_battery", &"setpoint_down", &"setpoint_up", &"build_mode", &"build_next",
 		&"build_rotate", &"build_remove", &"wrap_encoder",
