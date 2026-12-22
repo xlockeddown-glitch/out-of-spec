@@ -10,9 +10,17 @@ extends RefCounted
 ##
 ## Every spider has a true thread diameter that only the host holds (`line_secret`). It never
 ## reaches a guest, a page, a hint or a log: players see readings, which scatter and share
-## the comparator's own small error. More readings shrink the scatter and never the shared part.
+## the instrument's own small error. More readings shrink the scatter and never the shared part.
 ##
-## No spider is culled or harmed. Extra ones go to other keepers with a copy of their card.
+## A reading is taken on one of the farm's own standards, the rotary table: the dome's red laser
+## shines past one thread, and the table is turned to the first dark band behind it. The thread
+## is the laser's wavelength over the sine of that angle (diffraction by a thin fiber). So the
+## table has to be on the farm and inside its calibration date, and its own error today goes into
+## the reading with the laser's.
+##
+## A grown male pairs for `male_pair_days`, then retires: real males live only months after
+## they mature. He keeps his card, his reading and his place in the family, and can still be
+## measured. No spider is culled or harmed. Extra ones go to other keepers with a copy of their card.
 
 const TABLE: StringName = &"line"
 const QUESTS: Array[String] = ["standard_bearer"]
@@ -27,6 +35,9 @@ const INSIDE: String = "inside"
 const UNSURE: String = "unsure"
 const OUTSIDE: String = "outside"
 const SIBLINGS: String = "siblings"
+const HALF: String = "half"
+## The standard the readings are taken on (data/sensor_drift_config.json).
+const TURNTABLE: String = "rotary_table"
 const PARENT: String = "parent"
 const DAY_MAX: float = 1.0e6
 const ID_MAX: int = 1000000
@@ -68,7 +79,17 @@ static func _in_limits(value: float) -> float:
 	return clampf(value, num("middle_um") - num("limit_um"), num("middle_um") + num("limit_um"))
 
 
-## One reading: the truth, the gauge's own error (the same every time) and scatter.
+## The angle of the first dark band behind a thread, in degrees: sin(angle) = wavelength / width.
+static func band_angle(thread_um: float) -> float:
+	return rad_to_deg(asin(clampf(num("laser_um") / maxf(thread_um, 0.001), 0.0, 1.0)))
+
+
+## What one degree of error in that angle does to a reading near the species' middle, in µm.
+static func um_per_degree() -> float:
+	return num("middle_um") / tan(deg_to_rad(band_angle(num("middle_um")))) * deg_to_rad(1.0)
+
+
+## One reading: the truth, the instrument's own error (shared by every reading) and scatter.
 static func reading_um(true_um: float, bias_um: float, dice: RandomNumberGenerator, scatter_um: float = -1.0) -> float:
 	return true_um + bias_um + dice.randfn() * (scatter_um if scatter_um >= 0.0 else num("scatter_um"))
 
@@ -110,6 +131,22 @@ static func is_adult(a_card: Dictionary, now: float) -> bool:
 	return not a_card.is_empty() and (float(a_card["b"]) < 0.0 or now + 1.0e-6 >= float(a_card["b"]) + num("grow_days"))
 
 
+## A grown male past his pairing days. One that came grown has no birthday and never retires.
+static func is_retired(a_card: Dictionary, now: float) -> bool:
+	return not a_card.is_empty() and a_card["x"] == MALE and float(a_card["b"]) >= 0.0 \
+		and now > float(a_card["b"]) + num("grow_days") + num("male_pair_days") + 1.0e-6
+
+
+## Those on the shelf that can go in the pairing tank, of one sex, newest generation first.
+static func pairable(state: Dictionary, sex: String, now: float) -> Array[int]:
+	return adults(state, sex, now).filter(func(id: int) -> bool: return not is_retired(card(state, id), now))
+
+
+## The grown males on the shelf whose pairing days are over.
+static func retired(state: Dictionary, now: float) -> Array[int]:
+	return adults(state, MALE, now).filter(func(id: int) -> bool: return is_retired(card(state, id), now))
+
+
 ## The grown ones on the shelf, of one sex ("" for both), newest generation first.
 static func adults(state: Dictionary, sex: String, now: float) -> Array[int]:
 	var out: Array[int] = []
@@ -146,7 +183,9 @@ static func name_of(state: Dictionary, id: int) -> String:
 static func sex_word(a_card: Dictionary, now: float) -> String:
 	if not is_adult(a_card, now):
 		return line("growing")
-	return line("female") if a_card["x"] == FEMALE else line("male")
+	if a_card["x"] == FEMALE:
+		return line("female")
+	return line("male_retired") if is_retired(a_card, now) else line("male")
 
 
 ## "(4.12 ± 0.16) µm"
@@ -158,7 +197,8 @@ static func reading_of(a_card: Dictionary) -> String:
 	return say_reading(float(a_card["m"]), int(a_card["n"])) if int(a_card["n"]) > 0 else ""
 
 
-## How two of the line are related, if closely: SIBLINGS, PARENT or "".
+## How two of the line are related, if closely: PARENT, SIBLINGS (both parents shared), HALF
+## (one shared) or "". Two clutches of one mother by males on loan had different fathers.
 static func kin(state: Dictionary, dam: int, sire: int) -> String:
 	var a: Dictionary = card(state, dam)
 	var b: Dictionary = card(state, sire)
@@ -166,9 +206,12 @@ static func kin(state: Dictionary, dam: int, sire: int) -> String:
 		return ""
 	if int(a["d"]) == sire or int(a["s"]) == sire or int(b["d"]) == dam or int(b["s"]) == dam:
 		return PARENT
-	if (int(a["d"]) > 0 and int(a["d"]) == int(b["d"])) or (int(a["s"]) > 0 and int(a["s"]) == int(b["s"])):
+	var same_dam: bool = int(a["d"]) > 0 and int(a["d"]) == int(b["d"])
+	var same_sire: bool = (int(a["s"]) > 0 and int(a["s"]) == int(b["s"])) \
+		or (same_dam and int(a["s"]) == 0 and int(b["s"]) == 0 and is_equal_approx(float(a["b"]), float(b["b"])))
+	if same_dam and same_sire:
 		return SIBLINGS
-	return ""
+	return HALF if same_dam or same_sire else ""
 
 
 ## A spider and every card behind it that is still in the binder, nearest first.
@@ -209,8 +252,9 @@ static func tree_lines(state: Dictionary, id: int, most: int = 8) -> Array[Strin
 
 
 ## Each generation's count, how many were measured, and their mean, spread and how sure.
-## `u` is the expanded uncertainty of the mean of the measured ones: their scatter averages
-## down, the gauge's own part does not.
+## `u` is the expanded uncertainty (k = 2) of the mean of the measured ones: their scatter
+## averages down, the instrument's own part does not. `spread` is the standard deviation of the
+## cards' means as read, so it holds the reading scatter as well as the spiders' own differences.
 static func generations(state: Dictionary) -> Array[Dictionary]:
 	var by_gen: Dictionary = {}
 	for id: int in ids(state):
@@ -277,9 +321,9 @@ static func pair_for(state: Dictionary, mother: String, now: float) -> Array:
 		return []
 	var dam: int = state["plan"][0]
 	var sire: int = state["plan"][1]
-	if dam <= 0 or not dam in adults(state, FEMALE, now):
+	if dam <= 0 or not dam in pairable(state, FEMALE, now):
 		return [FOUNDER, 0]
-	return [dam, sire if sire in adults(state, MALE, now) else 0]
+	return [dam, sire if sire in pairable(state, MALE, now) else 0]
 
 
 static func pair_text(state: Dictionary, pair: Array) -> String:
@@ -296,10 +340,31 @@ static func wall(farm: Node) -> Dictionary:
 	return { "title": line("wall_title") % SP811.integer(int(state["day"])), "day": int(state["day"]) }
 
 
-## "from a proven line" for this species' spools once the Standard-Bearer is named, or "".
-static func spool_note(farm: Node, species: String) -> String:
+## "from a proven line" for a stack of spools, once the Standard-Bearer is named: `species` is
+## each spool's own. A stack with other species in it says how many are the line's.
+static func spool_note(farm: Node, species: Array) -> String:
 	var state: Dictionary = farm.line_state
-	return line("spool_note") if int(state["bearer"]) > 0 and state["species"] == species and species != "" else ""
+	if int(state["bearer"]) <= 0 or state["species"] == "":
+		return ""
+	var ours: int = 0
+	for one: Variant in species:
+		if str(one) == state["species"]:
+			ours += 1
+	if ours == 0:
+		return ""
+	return line("spool_note") if ours == species.size() else line("spool_note_some") % SP811.integer(ours)
+
+
+## Why no reading can be taken on the farm's rotary table now, or "".
+static func table_problem(farm: Node) -> String:
+	var table: DriftingSensor = farm.get_sensor(TURNTABLE)
+	if table == null or not farm.owned_standards.has(TURNTABLE):
+		return line("table_none")
+	if farm.at_oirm.has(TURNTABLE):
+		return line("table_away") % SP811.integer(int(farm.at_oirm[TURNTABLE]))
+	if table.is_overdue(GameClock.get_day_index()):
+		return line("table_overdue") % SP811.integer(table.cal_due_day + 1)
+	return ""
 
 
 # --- The host's hidden truths ---------------------------------------------------------
@@ -319,9 +384,15 @@ static func _dice(secret: Dictionary, what: Array) -> RandomNumberGenerator:
 	return dice
 
 
-## The comparator's own error on this farm: small, unknown, the same every time.
-static func _bias(secret: Dictionary) -> float:
-	return _dice(secret, ["bias"]).randf_range(-num("bias_max_um"), num("bias_max_um"))
+## The error every reading taken now shares: the laser's (its wavelength is a little off, by an
+## amount nobody on the farm knows, the same every time) and the rotary table's own error today.
+## A table that reads an angle too large makes a thread look too thin.
+static func _bias(farm: Node, secret: Dictionary) -> float:
+	var laser: float = _dice(secret, ["bias"]).randf_range(-num("laser_max_um"), num("laser_max_um"))
+	var table: DriftingSensor = farm.get_sensor(TURNTABLE)
+	if table == null:
+		return laser
+	return laser + clampf(-table.error * um_per_degree(), -num("table_max_um"), num("table_max_um"))
 
 
 ## Host: a spider's true thread, drawn once and kept. A card with no truth yet (the founder,
@@ -409,7 +480,7 @@ static func hatched(farm: Node, mother: String, at: float) -> void:
 	state["next"] = first + keep
 	farm.post_phone(line("phone_kept") % [SP811.integer(keep), name_of(state, first), name_of(state, first + keep - 1),
 		SP811.integer(gen), SP811.number(num("grow_days"), 0)])
-	var left: Array[int] = _make_room(farm)
+	var left: Array[int] = _make_room(farm, range(first, first + keep))
 	if not left.is_empty():
 		farm.post_phone(line("phone_rehomed") % ", ".join(left.map(func(id: int) -> String: return "No. %s" % SP811.integer(id))))
 	farm.line_changed.emit()
@@ -420,30 +491,42 @@ static func _new_card(gen: int, sex: String, dam: int, sire: int, born: float) -
 	return { "g": gen, "x": sex, "d": dam, "s": sire, "b": born, "n": 0, "m": 0.0, "by": "", "h": true }
 
 
-## Keeps the shelf and the binder small. Extra spiders go to other keepers, oldest generation
-## first; the founder, the Standard-Bearer and the pairs in the plan and the tank always stay.
-## Returns who left the shelf.
-static func _make_room(farm: Node) -> Array[int]:
+## Keeps the shelf and the binder small. Extra spiders go to other keepers. The clutch that
+## just hatched (`fresh`) never does, nor the founder, the Standard-Bearer and the pairs in the
+## plan and the tank. The oldest leave first, and those behind the new clutch only when nobody
+## else is left to go. Returns who left the shelf.
+static func _make_room(farm: Node, fresh: Array) -> Array[int]:
 	var state: Dictionary = farm.line_state
-	var stay: Array = [FOUNDER, int(state["bearer"])] + (state["plan"] as Array) + (state["cur"] as Array)
+	var stay: Array = [FOUNDER, int(state["bearer"])] + (state["plan"] as Array) + (state["cur"] as Array) + fresh
+	var behind: Array[int] = []
+	for id: Variant in fresh:
+		for at: int in family(state, int(id)):
+			if not at in behind:
+				behind.append(at)
 	var here: Array[int] = []
 	for id: int in ids(state):
-		if card(state, id)["h"] and int(card(state, id)["g"]) > 0:
+		if card(state, id)["h"] and int(card(state, id)["g"]) > 0 and not id in stay:
 			here.append(id)
 	here.sort_custom(func(a: int, b: int) -> bool:
-		var ga: int = card(state, a)["g"]
-		var gb: int = card(state, b)["g"]
-		return ga < gb if ga != gb else a < b)
+		var ba: float = card(state, a)["b"]
+		var bb: float = card(state, b)["b"]
+		return ba < bb if not is_equal_approx(ba, bb) else a < b)
+	var on_shelf: int = fresh.size() + here.size()
+	for id: int in ids(state):
+		if card(state, id)["h"] and int(card(state, id)["g"]) > 0 and id in stay and not id in fresh:
+			on_shelf += 1
 	var left: Array[int] = []
-	var over: int = here.size() - int(num("living"))
-	for id: int in here:
-		if over <= 0:
-			break
-		if id in stay:
-			continue
-		card(state, id)["h"] = false
-		left.append(id)
-		over -= 1
+	var over: int = on_shelf - int(num("living"))
+	for only_spare: bool in [true, false]:
+		for id: int in here:
+			if over <= 0:
+				break
+			if not card(state, id)["h"] or (only_spare and id in behind):
+				continue
+			card(state, id)["h"] = false
+			left.append(id)
+			over -= 1
+	left.sort()
 	# The binder: cards of spiders long gone leave first, those behind nobody on the shelf before the rest.
 	var needed: Array[int] = []
 	for id: int in ids(state):
@@ -471,13 +554,20 @@ static func tick(farm: Node) -> void:
 	if state["species"] == "":
 		return
 	var now: float = GameClock.elapsed_days
+	# A planned father whose pairing days are over steps out of the plan. A male on loan takes
+	# his place, so the line is never stuck for want of a male.
+	var sire: int = state["plan"][1]
+	if sire > 0 and is_retired(card(state, sire), now):
+		state["plan"] = [state["plan"][0], 0]
+		farm.post_phone(line("phone_retired") % [name_of(state, sire), SP811.number(num("male_pair_days"), 0)])
+		farm.line_changed.emit()
 	var grown: int = int(state["gone"])
 	for id: int in ids(state):
 		if int(card(state, id)["g"]) > 0 and is_adult(card(state, id), now):
 			grown += 1
 	if grown <= int(state["grown"]):
 		return
-	farm.post_phone(line("phone_grown") % SP811.integer(grown - int(state["grown"])))
+	farm.post_phone(line("phone_grown") % [SP811.integer(grown - int(state["grown"])), SP811.number(num("male_pair_days"), 0)])
 	state["grown"] = grown
 	farm.line_changed.emit()
 	farm.line_quests()
@@ -532,6 +622,9 @@ static func measure(farm: Node, who: String, id: int, count: int) -> Dictionary:
 	var had: int = a_card["n"]
 	if had + count > int(num("max_readings")):
 		return _reply(false, line("plenty") % [name_of(state, id), SP811.integer(had)])
+	var table: String = table_problem(farm)
+	if table != "":
+		return _reply(false, table)
 	if GameClock.waits_within(_days("reading", count)):
 		return _reply(false, farm.NO_TIME_TONIGHT)
 	GameClock.advance(_days("reading", count))
@@ -539,7 +632,7 @@ static func measure(farm: Node, who: String, id: int, count: int) -> Dictionary:
 	var truth: float = _true_um(farm, id)
 	var total: float = float(a_card["m"]) * had
 	for k: int in range(had + 1, had + count + 1):
-		total += reading_um(truth, _bias(secret), _dice(secret, ["reading", id, k]))
+		total += reading_um(truth, _bias(farm, secret), _dice(secret, ["reading", id, k]))
 	a_card["n"] = had + count
 	a_card["m"] = snappedf(total / (had + count), 0.0001)
 	a_card["by"] = who
@@ -558,9 +651,11 @@ static func plan(farm: Node, who: String, dam: int, sire: int) -> Dictionary:
 	if dam == 0 and sire == 0:
 		state["plan"] = [0, 0]
 		return _done(farm, line("plan_clear"))
-	if not dam in adults(state, FEMALE, now):
+	if not dam in pairable(state, FEMALE, now):
 		return _reply(false, line("plan_dam"))
-	if sire != 0 and not sire in adults(state, MALE, now):
+	if sire != 0 and is_retired(card(state, sire), now):
+		return _reply(false, line("plan_retired") % [name_of(state, sire), SP811.number(num("male_pair_days"), 0)])
+	if sire != 0 and not sire in pairable(state, MALE, now):
 		return _reply(false, line("plan_sire"))
 	state["plan"] = [dam, sire]
 	if sire == 0:
@@ -640,6 +735,12 @@ static func problem(raw: Variant) -> String:
 	var spiders: Dictionary = raw["spiders"]
 	if spiders.size() > int(num("cards")) + int(num("keep")) or (raw["species"] == "") != spiders.is_empty():
 		return BAD
+	# A line is of a species the farm knows, and its founder's card is never thrown away.
+	if raw["species"] != "":
+		var founder: Variant = spiders.get(str(FOUNDER))
+		if DataManager.get_record(GameState.SPECIES_TABLE, StringName(raw["species"])).is_empty() \
+				or not founder is Dictionary or founder.get("g") != 0 or founder.get("x") != FEMALE:
+			return BAD
 	for key: Variant in spiders:
 		var a_card: Variant = spiders[key]
 		if not key is String or not key.is_valid_int() or int(key) < 1 or int(key) >= raw["next"] or str(int(key)) != key \

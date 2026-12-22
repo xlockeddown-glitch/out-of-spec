@@ -223,7 +223,7 @@ func test_the_line_cards_fit_at_each_size() -> String:
 			for page: String in LineUI.PAGES if said == "" else []:
 				screen.page = page
 				screen._refresh()
-				screen._message.text = "A reply of three lines that goes on and on and on. ".repeat(5)
+				screen.say("A reply of three lines that goes on and on and on. ".repeat(5))
 				await _frames(3)
 				var seen: Control = holder.get_viewport().gui_get_focus_owner()
 				if said == "" and (not seen in screen._stops or not screen._scroll.get_global_rect().grow(1.0).intersects(seen.get_global_rect())):
@@ -234,6 +234,7 @@ func test_the_line_cards_fit_at_each_size() -> String:
 					said = "The panel is taller than the screen on %s." % page
 			if screen != null:
 				screen.free()
+			cards.table_back()
 			GameState.line_state = held[0]
 			GameState.line_secret = held[1]
 			GameClock.elapsed_days = held[2]

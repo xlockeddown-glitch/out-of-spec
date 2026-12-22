@@ -30,14 +30,20 @@ const TALL := Vector3(1.0, 1.35, 1.0)
 const BEARER_AT := Vector3(1.3, 0.0, 0.1)
 const BEARER_BAND := Color(0.96, 0.93, 0.82)
 const BEARER_SCALE: float = 0.8
-## The band's place along a front leg: from and to, as parts of the way back from its tip.
-const BAND_SPAN := Vector2(0.1, 0.45)
-## The band's height on the leg, as parts of the model's height: a pale sock, clear of the ground.
-const BAND_HIGH := Vector2(0.2, 0.45)
-## How far out from the middle a front leg starts, as a part of the widest reach.
-const BAND_OUT: float = 0.35
-## A band thinner than this in any direction would not be seen.
-const BAND_LEAST: float = 0.03
+## The heights tried for the band, as parts of the model's height: the first where a front
+## leg stands clear of the body gets it.
+const BAND_AT: Array[float] = [0.3, 0.22, 0.15, 0.09]
+## How thick the band is, as a part of the model's height, and its least and most in meters.
+const BAND_THICK: float = 0.1
+const BAND_THIN := Vector2(0.008, 0.028)
+## How far out from the middle a front leg is, as a part of the widest reach.
+const BAND_OUT: float = 0.2
+## A front leg is ahead of this part of the way to the model's front.
+const BAND_FRONT: float = 0.25
+## A piece wider than this part of the model is the body, not a leg.
+const BAND_MOST: float = 0.4
+## How far the band stands out around the leg, in meters.
+const BAND_PROUD: float = 0.004
 ## The most slings the tray shows.
 const TRAY: int = 6
 ## A grown male is the slighter of the two.
@@ -265,17 +271,15 @@ func _show_bearer() -> void:
 	paint.emission_enabled = true
 	paint.emission = BEARER_BAND
 	paint.emission_energy_multiplier = 0.2
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for side: float in [-1.0, 1.0]:
-		var around: AABB = _front_leg(holder, side)
-		if around.size == Vector3.ZERO:
+		var skin: ArrayMesh = _front_leg(holder, side)
+		if skin == null:
 			continue
 		var band := MeshInstance3D.new()
 		band.name = "LegBandLeft" if side < 0.0 else "LegBandRight"
-		var ring := BoxMesh.new()
-		ring.size = around.size + Vector3.ONE * 0.008
-		band.mesh = ring
+		band.mesh = skin
 		band.material_override = paint
-		band.position = around.get_center()
 		holder.add_child(band)
 	for row: Array in [[SpiderLine.line("plate"), 40, 0.93], [SpiderLine.line("plate_under") % [SpiderLine.name_of(state, id), SP811.integer(int(SpiderLine.card(state, id)["g"]))], 28, 0.82]]:
 		var plate := Label3D.new()
@@ -289,16 +293,19 @@ func _show_bearer() -> void:
 		_bearer.add_child(plate)
 
 
-## The box around a short length of one front leg (side -1 or 1), in `holder`'s own space:
-## whatever the species' model, the band goes where that leg really is. The models face -z.
-static func _front_leg(holder: Node3D, side: float) -> AABB:
+## A slim band around one front leg (side -1 or 1), in `holder`'s own space, or null. The
+## model is cut by a thin level slab above the foot, and the band is that leg's own faces
+## inside the slab, a hair proud of them: so it wraps the leg whatever its shape or slant,
+## and never stands beside it. The models face -z.
+static func _front_leg(holder: Node3D, side: float) -> ArrayMesh:
 	var points: PackedVector3Array = []
 	var back: Transform3D = holder.global_transform.affine_inverse()
 	for part: Node in holder.find_children("*", "MeshInstance3D", true, false):
 		var mesh := part as MeshInstance3D
 		if mesh.mesh != null:
+			var into: Transform3D = back * mesh.global_transform
 			for corner: Vector3 in mesh.mesh.get_faces():
-				points.append(back * mesh.global_transform * corner)
+				points.append(into * corner)
 	var front: float = 0.0
 	var wide: float = 0.0
 	var tall: float = 0.0
@@ -306,27 +313,104 @@ static func _front_leg(holder: Node3D, side: float) -> AABB:
 		tall = maxf(tall, at.y)
 		front = minf(front, at.z)
 		wide = maxf(wide, at.x * side)
-	# The leg's end: the front part of the model, away from the middle where the palps are.
-	var from: float = front * (1.0 - BAND_SPAN.x)
-	var to: float = front * (1.0 - BAND_SPAN.y)
-	var around := AABB()
-	var leg := AABB()
-	var any: bool = false
-	var any_leg: bool = false
-	for at: Vector3 in points:
-		if at.z < from or at.z > to or at.x * side <= wide * BAND_OUT:
+	var thick: float = clampf(tall * BAND_THICK, BAND_THIN.x, BAND_THIN.y)
+	for part: float in BAND_AT:
+		var best := AABB()
+		var low: float = tall * part - thick / 2.0
+		for piece: AABB in _cut(points, low, low + thick):
+			var middle: Vector3 = piece.get_center()
+			# A front leg: out from the middle where the palps are, in the front half, and
+			# a leg's width, not the body.
+			if middle.x * side <= wide * BAND_OUT or middle.z > front * BAND_FRONT \
+					or maxf(piece.size.x, piece.size.z) > maxf(wide, -front) * BAND_MOST:
+				continue
+			if best.size == Vector3.ZERO or middle.z < best.get_center().z:
+				best = piece
+		if best.size != Vector3.ZERO:
+			return _skin(points, best.grow(0.0005))
+	return null
+
+
+## The faces of a model inside `box`, cut to it at top and bottom and lifted BAND_PROUD off
+## the surface, both ways since the hidden side costs nothing. `points` as for `_cut`.
+static func _skin(points: PackedVector3Array, box: AABB) -> ArrayMesh:
+	var out: PackedVector3Array = []
+	for i: int in range(0, points.size() - 2, 3):
+		var shape: Array[Vector3] = [points[i], points[i + 1], points[i + 2]]
+		var lift: Vector3 = (shape[1] - shape[0]).cross(shape[2] - shape[0])
+		if lift.length_squared() < 1e-12:
 			continue
-		leg = leg.expand(at) if any_leg else AABB(at, Vector3.ZERO)
-		any_leg = true
-		if at.y >= tall * BAND_HIGH.x and at.y <= tall * BAND_HIGH.y:
-			around = around.expand(at) if any else AABB(at, Vector3.ZERO)
-			any = true
-	if any and minf(around.size.x, minf(around.size.y, around.size.z)) >= BAND_LEAST:
-		return around
-	if not any_leg:
-		return AABB()
-	# A model of a few big blocks has no corners at that height: band the whole of that stretch.
-	return AABB(Vector3(leg.position.x, tall * BAND_HIGH.x, from), Vector3(maxf(leg.size.x, BAND_LEAST), tall * (BAND_HIGH.y - BAND_HIGH.x), to - from))
+		lift = lift.normalized() * BAND_PROUD
+		for level: Array in [[box.position.y, 1.0], [box.end.y, -1.0]]:
+			var kept: Array[Vector3] = []
+			for k: int in shape.size():
+				var a: Vector3 = shape[k]
+				var b: Vector3 = shape[(k + 1) % shape.size()]
+				var a_in: bool = (a.y - float(level[0])) * float(level[1]) >= 0.0
+				if a_in:
+					kept.append(a)
+				if a_in != ((b.y - float(level[0])) * float(level[1]) >= 0.0):
+					kept.append(a.lerp(b, (float(level[0]) - a.y) / (b.y - a.y)))
+			shape = kept
+		var inside: bool = shape.size() >= 3
+		for at: Vector3 in shape:
+			inside = inside and at.x >= box.position.x and at.x <= box.end.x and at.z >= box.position.z and at.z <= box.end.z
+		if not inside:
+			continue
+		for way: float in [1.0, -1.0]:
+			for k: int in range(1, shape.size() - 1):
+				for at: Vector3 in [shape[0], shape[k], shape[k + 1]]:
+					out.append(at + lift * way)
+	if out.is_empty():
+		return null
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## The separate pieces of a model between two heights: the box of each. `points` are the
+## corners of its triangles, three by three.
+static func _cut(points: PackedVector3Array, low: float, high: float) -> Array[AABB]:
+	var group_of: Dictionary = {}
+	var parent: Array[int] = []
+	var boxes: Array[AABB] = []
+	for i: int in range(0, points.size() - 2, 3):
+		var found: Array[Vector3] = []
+		for k: int in 3:
+			var a: Vector3 = points[i + k]
+			var b: Vector3 = points[i + (k + 1) % 3]
+			if a.y >= low and a.y <= high:
+				found.append(a)
+			for level: float in [low, high]:
+				if (a.y - level) * (b.y - level) < 0.0:
+					found.append(a.lerp(b, (level - a.y) / (b.y - a.y)))
+		var mine: int = -1
+		for at: Vector3 in found:
+			var key := Vector2i(roundi(at.x * 1000.0), roundi(at.z * 1000.0))
+			var group: int
+			if group_of.has(key):
+				group = group_of[key]
+				while parent[group] != group:
+					group = parent[group]
+			else:
+				group = parent.size()
+				parent.append(group)
+				boxes.append(AABB(at, Vector3.ZERO))
+				group_of[key] = group
+			boxes[group] = boxes[group].expand(at)
+			if mine == -1:
+				mine = group
+			elif mine != group:
+				parent[group] = mine
+				boxes[mine] = boxes[mine].merge(boxes[group])
+	var out: Array[AABB] = []
+	for group: int in parent.size():
+		if parent[group] == group and boxes[group].size.x > 0.0 and boxes[group].size.z > 0.0:
+			out.append(AABB(Vector3(boxes[group].position.x, low, boxes[group].position.z), Vector3(boxes[group].size.x, high - low, boxes[group].size.z)))
+	return out
 
 
 ## A long tank for one that lives on the ground or in it, a tall one with cork for a climber.

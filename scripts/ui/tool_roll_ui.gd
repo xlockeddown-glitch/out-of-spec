@@ -318,7 +318,7 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 			if GameState.crystal_ore > 0:
 				out.append(_slot("crystal_ore", "Crystal ore", SP811.integer(GameState.crystal_ore), "", ""))
 			if GameState.optical_silk_spools > 0:
-				out.append(_slot("silk", "Optical silk spools", GameState.spool_count_text(), SpiderLine.spool_note(GameState, GameState.line_state["species"]), "silk_spool"))
+				out.append(_slot("silk", "Optical silk spools", GameState.spool_count_text(), SpiderLine.spool_note(GameState, GameState._spool_species), "silk_spool"))
 		TAB_FINDS:
 			for held: Dictionary in Notebook.held(GameState, GameState.local_player_id):
 				out.append(_slot(held["id"], held["name"], held["count"], held["detail"], ""))

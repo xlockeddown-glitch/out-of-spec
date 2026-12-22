@@ -6,30 +6,36 @@ extends CanvasLayer
 
 const GROUP: StringName = &"line_screen"
 const PAGES: Array[String] = ["measure", "pair", "line"]
-const PAPER := Color("#fff1d3")
-const INK := ScopeTheme.CARD_INK
 const BODY: int = 24
 const SMALL: int = 22
-## Cards a page of each list shows.
-const ROWS: Dictionary = { "measure": 4, "pair": 4 }
+## Cards a page of each list shows: on a low screen, and where there is the height for more.
+const ROWS: Dictionary = { "measure": 4, "dam": 4, "sire": 4 }
+const ROWS_TALL: Dictionary = { "measure": 8, "dam": 7, "sire": 7 }
+## The edge the panel keeps from the screen's.
+const EDGE: float = 12.0
 
 var _blocked_before: bool
 var _focus_before: Control
 var _closing: bool = false
+## Whether the page was built for a low screen (fewer rows a list).
+var _low: bool = false
 var _busy: bool = false
-var _panel := PanelContainer.new()
+var _shell: DomeShell
+var _panel: PanelContainer
 var _tabs := HBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _page := VBoxContainer.new()
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = ScopeTheme.label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
+## The page's own act, in the foot beside CLOSE. Null where a page has none.
+var _main: Button
 ## The page shown.
 var page: String = "measure"
 ## The card the measure and line pages are about.
 var picked: int = 0
 ## Where each list starts.
-var _from: Dictionary = { "measure": 0, "pair": 0 }
+var _from: Dictionary = { "measure": 0, "dam": 0, "sire": 0 }
 
 
 static func line(key: String) -> String:
@@ -59,87 +65,84 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(14)
-	_panel.add_theme_stylebox_override(&"panel", style)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	center.add_child(_panel)
-	var column: VBoxContainer = _column(_panel, 8)
-	# The title shares the tabs' row: a small screen has no height to spare.
-	var head: HBoxContainer = _row(column)
-	var title: Label = _text(head, line("ui_title"), 28, ScopeTheme.INK)
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var frame := Control.new()
+	shade.add_child(frame)
+	# The same frame as the dome's other panels: header, glass, the page's act and CLOSE in the foot.
+	_shell = DomeShell.new(frame, line("ui_title"), DomeShell.WIDER)
+	_panel = _shell.panel
 	_tabs.add_theme_constant_override(&"separation", 10)
-	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_tabs)
-	# At the largest text a full page is taller than a small screen: it scrolls, and follows the focus.
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shell.body.add_child(_tabs)
+	# The panel is as tall as its page. A page taller than the screen scrolls, and follows the focus.
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	column.add_child(_scroll)
+	_shell.body.add_child(_scroll)
 	_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page.add_theme_constant_override(&"separation", 8)
 	_scroll.add_child(_page)
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override(&"separation", 12)
-	column.add_child(footer)
-	_message.custom_minimum_size = Vector2(600, 94)  # Three lines, so a long reply moves nothing.
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.clip_text = true
-	footer.add_child(_message)
-	_close = PlanBoardUI._button(line("ui_close"))
-	_close.add_theme_font_size_override(&"font_size", BODY)
-	_close.custom_minimum_size = Vector2(170, 52)
-	_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_message.max_lines_visible = 3
+	_message.visible = false
+	_message.size_flags_stretch_ratio = 6.0
+	# Replies sit in the foot beside the keys, so a reply never takes room from the page.
+	_shell.foot.add_child(_message)
+	_shell.foot.move_child(_message, 0)
+	_close = _shell.close
 	_close.set_meta(&"station_key", "close")
 	_close.pressed.connect(close)
-	footer.add_child(_close)
 	var grown: Array[int] = SpiderLine.grown(GameState.line_state, GameClock.elapsed_days)
 	picked = int(GameState.line_state["bearer"]) if int(GameState.line_state["bearer"]) > 0 else (grown[0] if not grown.is_empty() else 0)
 	get_viewport().size_changed.connect(_fit)
+	# Wrapped text only knows its height once it has its width.
+	_page.minimum_size_changed.connect(_fit)
 	GameState.line_changed.connect(_changed)
 	GameState.pairing_changed.connect(_changed)
-	_fit()
+	_shell.fit()
 	_refresh()
 
 
+## The page gets the height it needs, up to what the screen has left beside the frame's own parts.
 func _fit() -> void:
-	var room: Vector2 = get_viewport().get_visible_rect().size
-	_panel.custom_minimum_size = room.min(Vector2(1424, 884)) - Vector2.ONE * 24
+	if _closing or not is_inside_tree():
+		return
+	if _is_low() != _low:
+		_refresh()
+		return
+	_shell.fit()
+	_panel.custom_minimum_size.x = minf(DomeShell.WIDER, get_viewport().get_visible_rect().size.x - 2.0 * EDGE)
+	_scroll.custom_minimum_size.y = 0.0
+	var around: float = _panel.get_combined_minimum_size().y
+	var room: float = get_viewport().get_visible_rect().size.y - 2.0 * EDGE - around
+	_scroll.custom_minimum_size.y = maxf(80.0, minf(_page.get_combined_minimum_size().y, room))
+
+
+## Says `text` under the page, or nothing; the page is fitted again around it.
+func say(text: String) -> void:
+	_message.text = PlayerText.glue(text)
+	_message.visible = text != ""
+	_fit()
 
 
 # --- Building -----------------------------------------------------------------------
 
-func _column(parent: Control, gap: int) -> VBoxContainer:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", gap)
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(column)
-	return column
+func _is_low() -> bool:
+	return get_viewport().get_visible_rect().size.y < DomeShell.LOW_SCREEN
+
+
+func _rows(which: String) -> int:
+	return int((ROWS if _low else ROWS_TALL)[which])
 
 
 func _card(parent: Control, title: String) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 10))
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(panel)
-	var column: VBoxContainer = _column(panel, 4)
-	if title != "":
-		_text(column, title, BODY)
+	var column: VBoxContainer = DomeShell.card(parent, title)
+	(column.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return column
 
 
-func _text(parent: Control, said: String, size: int = SMALL, color: Color = INK) -> Label:
-	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size)
+func _text(parent: Control, said: String, size: int = SMALL, color: Color = ScopeTheme.INK) -> Label:
+	# On a low screen the words are the size of the frame's own keys.
+	var label: Label = ScopeTheme.label(PlayerText.glue(said), color, size - 2 if _low else size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.custom_minimum_size.x = 200
@@ -147,21 +150,48 @@ func _text(parent: Control, said: String, size: int = SMALL, color: Color = INK)
 	return label
 
 
-func _button(parent: Control, key: String, caption: String, live: bool = true) -> Button:
-	var button: Button = PlanBoardUI._button(PlayerText.glue(caption))
-	button.theme_type_variation = ScopeTheme.PHONE_KEY
-	button.add_theme_font_size_override(&"font_size", SMALL)
-	button.custom_minimum_size.y = 42
+## A row's key. `chosen` is the row that is open or picked: it cannot be pressed, and looks open.
+func _button(parent: Control, key: String, caption: String, live: bool = true, chosen: bool = false) -> Button:
+	var button: Button = DomeShell.key(PlayerText.glue(caption))
+	if chosen:
+		var face: StyleBoxFlat = ScopeTheme.theme().get_stylebox(&"disabled", &"Button").duplicate()
+		face.bg_color = ScopeTheme.GLASS_CARD
+		face.border_color = ScopeTheme.TEAL
+		button.add_theme_stylebox_override(&"disabled", face)
+		button.add_theme_color_override(&"font_disabled_color", ScopeTheme.INK)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.clip_text = true
-	button.add_theme_color_override(&"font_disabled_color", INK)
+	parent.add_child(button)
+	return _wire(button, key, live)
+
+
+func _wire(button: Button, key: String, live: bool) -> Button:
 	button.set_meta(&"station_key", key)
 	button.disabled = not live
 	button.pressed.connect(_job.bind(key))
-	parent.add_child(button)
 	if live:
 		_stops.append(button)
 	return button
+
+
+## The page's own act, in the foot: the one button that stands out.
+func _act(key: String, caption: String, live: bool) -> void:
+	_main = DomeShell.primary(ScopeTheme.button(PlayerText.glue(caption)))
+	_shell.act(_main)
+	_wire(_main, key, live)
+
+
+## A card's state, as a word, at the end of a row with `label`.
+func _state(parent: Control, label: Label, word: String, tone: Color) -> void:
+	parent.remove_child(label)
+	parent.add_child(DomeShell.row(label, [DomeShell.chip(line(word), tone)]))
+
+
+## A state chip on a line of its own, as wide as its word.
+func _chip(parent: Control, word: String, tone: Color) -> void:
+	var chip: PanelContainer = DomeShell.chip(line(word), tone)
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	parent.add_child(chip)
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -175,10 +205,15 @@ func _row(parent: Control) -> HBoxContainer:
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
+	_low = _is_low()
 	var focused: Button = get_viewport().gui_get_focus_owner() as Button
 	var index: int = _stops.find(focused)
 	var was: String = str(focused.get_meta(&"station_key", "")) if index >= 0 else ""
 	_stops.clear()
+	if _main != null:
+		_main.get_parent().remove_child(_main)
+		_main.queue_free()
+		_main = null
 	for box: Control in [_tabs, _page]:
 		for child: Node in box.get_children():
 			box.remove_child(child)
@@ -189,7 +224,10 @@ func _refresh() -> void:
 		_text(_card(_page, ""), line("ui_harm"))
 	else:
 		for id: String in PAGES:
-			_button(_tabs, "page:" + id, line("ui_tab_" + id), id != page)
+			var tab: Button = DomeShell.tab(line("ui_tab_" + id))
+			tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_tabs.add_child(tab)
+			_wire(tab, "page:" + id, id != page)
 		if SpiderLine.card(state, picked).is_empty():
 			picked = SpiderLine.FOUNDER
 		match page:
@@ -199,7 +237,11 @@ func _refresh() -> void:
 				_build_pair(state)
 			_:
 				_build_line(state)
+	if _main != null and not _main.disabled:
+		_stops.erase(_main)
+		_stops.append(_main)
 	_stops.append(_close)
+	_fit()
 	var next: Button = button_for(was)
 	if next == null:
 		next = _stops[clampi(index, 0, _stops.size() - 1)] if index >= 0 else _first_job()
@@ -216,20 +258,23 @@ func _first_job() -> Button:
 
 ## One page of a list, and the OLDER and NEWER keys under it.
 func _slice(list: Array[int], which: String) -> Array[int]:
-	var rows: int = ROWS[which]
+	var rows: int = _rows(which)
 	_from[which] = clampi(int(_from[which]), 0, maxi(0, (list.size() - 1) / rows * rows))
 	return list.slice(int(_from[which]), int(_from[which]) + rows)
 
 
 func _pager(parent: Control, total: int, which: String) -> void:
-	var rows: int = ROWS[which]
+	var rows: int = _rows(which)
 	if total <= rows:
 		return
 	var row: HBoxContainer = _row(parent)
-	_button(row, "from:%s:%d" % [which, int(_from[which]) - rows], line("ui_newer"), int(_from[which]) > 0)
-	_button(row, "from:%s:%d" % [which, int(_from[which]) + rows], line("ui_older"), int(_from[which]) + rows < total)
+	for turn: Button in [_button(row, "from:%s:%d" % [which, int(_from[which]) - rows], line("ui_newer"), int(_from[which]) > 0),
+			_button(row, "from:%s:%d" % [which, int(_from[which]) + rows], line("ui_older"), int(_from[which]) + rows < total)]:
+		turn.clip_text = false
+		turn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var shown: Label = _text(row, line("ui_page") % [SP811.integer(int(_from[which]) + 1), SP811.integer(mini(int(_from[which]) + rows, total)), SP811.integer(total)])
 	shown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	shown.custom_minimum_size.x = 90
 
 
 func _short(state: Dictionary, id: int) -> String:
@@ -249,18 +294,28 @@ func _build_measure(state: Dictionary) -> void:
 	if grown.is_empty():
 		_text(left, line("ui_no_adults") % SP811.number(SpiderLine.num("grow_days"), 0))
 	for id: int in _slice(grown, "measure"):
-		_button(left, "pick:%d" % id, _short(state, id), id != picked or page != "measure")
+		_button(left, "pick:%d" % id, _short(state, id), id != picked, id == picked)
 	_pager(left, grown.size(), "measure")
 	var a_card: Dictionary = SpiderLine.card(state, picked)
 	var right: VBoxContainer = _card(halves, line("ui_card") % [SpiderLine.name_of(state, picked), SpiderLine.sex_word(a_card, now), SP811.integer(a_card["g"])])
-	_text(right, SpiderLine.tree_lines(state, picked, 1)[0])
 	var readings: int = a_card["n"]
+	var verdict: String = SpiderLine.decide(float(a_card["m"]), SpiderLine.expanded_u(readings)) if readings > 0 else ""
+	if int(state["bearer"]) == picked:
+		_state(right, right.get_child(0), "chip_bearer", DomeShell.GOOD)
+	elif not SpiderLine.is_adult(a_card, now):
+		_state(right, right.get_child(0), "chip_young", DomeShell.OFF)
+	elif readings == 0:
+		_state(right, right.get_child(0), "chip_none", DomeShell.OFF)
+	else:
+		_state(right, right.get_child(0), "chip_" + verdict, DomeShell.GOOD if verdict == SpiderLine.INSIDE else DomeShell.BAD if verdict == SpiderLine.OUTSIDE else DomeShell.CARE)
+	if not _low:
+		_text(right, SpiderLine.tree_lines(state, picked, 1)[0])
 	if readings == 0:
 		_text(right, line("ui_no_reading"))
 	else:
 		_text(right, line("ui_reading") % [SpiderLine.reading_of(a_card), SP811.integer(readings)], BODY)
 		_text(right, line("ui_parts") % [SP811.number(SpiderLine.num("k") * SpiderLine.scatter_part(readings), 2), SP811.number(SpiderLine.num("k") * SpiderLine.num("gauge_u_um"), 2)])
-		_text(right, line("ui_" + SpiderLine.decide(float(a_card["m"]), SpiderLine.expanded_u(readings))))
+		_text(right, line("ui_" + verdict))
 	if not a_card["h"]:
 		_text(right, line("ui_away") % SpiderLine.name_of(state, picked))
 	var is_grown: bool = SpiderLine.is_adult(a_card, now)
@@ -271,11 +326,17 @@ func _build_measure(state: Dictionary) -> void:
 	if int(state["bearer"]) > 0:
 		_text(right, _bearer_text(state))
 	else:
-		_button(takes, "name:%d" % picked, line("ui_name"), is_grown and a_card["h"])
+		_act("name:%d" % picked, line("ui_name_who") % SpiderLine.name_of(state, picked), is_grown and a_card["h"])
 		_text(right, line("ui_window") % [SP811.number(SpiderLine.num("middle_um"), 2), SP811.number(SpiderLine.num("window_um"), 2)])
-	var turns: String = SP811.integer(int(SpiderLine.num("turns")))
-	var how: VBoxContainer = _card(_page, "")
-	_text(how, line("ui_how") % [turns, turns])
+	# How a reading is taken, and whether the table it is taken on can be trusted today.
+	var how: VBoxContainer = _card(halves, "")
+	how.get_parent().size_flags_stretch_ratio = 0.75
+	var table: String = SpiderLine.table_problem(GameState)
+	_chip(how, "chip_table_ok" if table == "" else "chip_table_bad", DomeShell.GOOD if table == "" else DomeShell.BAD)
+	if table == "":
+		_text(how, line("ui_how") % SP811.number(SpiderLine.num("laser_um"), 2))
+	else:
+		_text(how, table, SMALL, ScopeTheme.AMBER)
 	_text(how, line("ui_error") % [SP811.number(SpiderLine.num("scatter_um"), 2), SP811.number(SpiderLine.num("k") * SpiderLine.num("gauge_u_um"), 2)])
 
 
@@ -287,44 +348,50 @@ func _build_pair(state: Dictionary) -> void:
 	var now: float = GameClock.elapsed_days
 	var dam: int = state["plan"][0]
 	var sire: int = state["plan"][1]
-	var top: VBoxContainer = _card(_page, "")
-	if (state["cur"] as Array).size() == 2:
-		_text(top, line("ui_in_tank") % SpiderLine.pair_text(state, state["cur"]))
-	_text(top, line("ui_no_plan") if dam <= 0 else line("ui_pair_now") % SpiderLine.pair_text(state, [dam, sire]), BODY)
-	var kin: String = SpiderLine.kin(state, dam, sire)
-	if kin != "":
-		_text(top, line("kin_" + kin))
 	var halves: HBoxContainer = _row(_page)
-	var lists: Dictionary = {}
-	var longest: int = 0
-	for sex: String in [SpiderLine.FEMALE, SpiderLine.MALE]:
-		lists[sex] = SpiderLine.adults(state, sex, now)
-		longest = maxi(longest, (lists[sex] as Array).size())
 	for sex: String in [SpiderLine.FEMALE, SpiderLine.MALE]:
 		var mothers: bool = sex == SpiderLine.FEMALE
+		var which: String = "dam" if mothers else "sire"
+		var list: Array[int] = SpiderLine.pairable(state, sex, now)
 		var column: VBoxContainer = _card(halves, line("ui_mother" if mothers else "ui_father"))
 		var chosen: int = dam if mothers else sire
-		for id: int in _slice(lists[sex], "pair"):
-			_button(column, ("dam:%d" if mothers else "sire:%d") % id, line("ui_picked") % _short(state, id) if id == chosen else _short(state, id), id != chosen and (mothers or dam > 0))
-		if (lists[sex] as Array).is_empty():
+		for id: int in _slice(list, which):
+			_button(column, "%s:%d" % [which, id], _short(state, id), id != chosen and (mothers or dam > 0), id == chosen)
+		# Each list turns its own pages: one may be longer than the other.
+		_pager(column, list.size(), which)
+		if list.is_empty():
 			_text(column, line("ui_no_adults") % SP811.number(SpiderLine.num("grow_days"), 0))
 		if chosen > 0:
 			_text(column, SpiderLine.tree_lines(state, chosen, 1)[0])
-	var under: HBoxContainer = _row(_page)
-	_button(under, "sire:0", line("ui_loan"), dam > 0 and sire != 0)
-	_button(under, "plan:0:0", line("ui_founder_plan"), dam > 0)
-	var rows: int = ROWS["pair"]
-	if longest > rows:
-		_button(under, "from:pair:%d" % (int(_from["pair"]) - rows), line("ui_newer"), int(_from["pair"]) > 0)
-		_button(under, "from:pair:%d" % (int(_from["pair"]) + rows), line("ui_older"), int(_from["pair"]) + rows < longest)
-	_text(_page, line("ui_pair_help"), SMALL, ScopeTheme.INK)
+		elif mothers:
+			_text(column, line("ui_pair_help"), SMALL, ScopeTheme.INK_MUTED)
+		var retired: int = SpiderLine.retired(state, now).size()
+		if not mothers and retired > 0:
+			_text(column, line("ui_retired") % [SP811.integer(retired), SP811.number(SpiderLine.num("male_pair_days"), 0)], SMALL, ScopeTheme.INK_MUTED)
+	var plan: VBoxContainer = _card(halves, "")
+	plan.get_parent().size_flags_stretch_ratio = 0.8
+	var kin: String = SpiderLine.kin(state, dam, sire)
+	if kin != "":
+		_chip(plan, "chip_kin", DomeShell.CARE)
+	elif dam > 0:
+		_chip(plan, "chip_planned", DomeShell.GOOD)
+	_text(plan, line("ui_no_plan") if dam <= 0 else line("ui_pair_now") % SpiderLine.pair_text(state, [dam, sire]), BODY)
+	if (state["cur"] as Array).size() == 2:
+		_text(plan, line("ui_in_tank") % SpiderLine.pair_text(state, state["cur"]))
+	if kin != "":
+		_text(plan, line("kin_" + kin))
+	for other: Button in [_button(plan, "sire:0", line("ui_loan"), dam > 0 and sire != 0), _button(plan, "plan:0:0", line("ui_founder_plan"), dam > 0)]:
+		# These say more than a row's key does: the words may take a second line.
+		other.clip_text = false
+		other.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _build_line(state: Dictionary) -> void:
 	var halves: HBoxContainer = _row(_page)
 	var gens: VBoxContainer = _card(halves, line("ui_gens"))
+	gens.get_parent().size_flags_stretch_ratio = 1.15
 	var rows: Array[Dictionary] = SpiderLine.generations(state)
-	for row: Dictionary in rows.slice(maxi(0, rows.size() - 4)):
+	for row: Dictionary in rows.slice(maxi(0, rows.size() - (3 if _low else 4))):
 		_text(gens, SpiderLine.gen_line(row))
 	var tree: VBoxContainer = _card(halves, line("ui_tree") % SpiderLine.name_of(state, picked).to_upper())
 	var family: Array[int] = SpiderLine.family(state, picked)
@@ -337,7 +404,8 @@ func _build_line(state: Dictionary) -> void:
 	var at: int = all.find(picked)
 	_button(steps, "pick:%d" % all[posmod(at - 1, all.size())], line("ui_prev"), all.size() > 1)
 	_button(steps, "pick:%d" % all[posmod(at + 1, all.size())], line("ui_next"), all.size() > 1)
-	var foot: VBoxContainer = _card(_page, "")
+	var foot: VBoxContainer = _card(halves, "")
+	foot.get_parent().size_flags_stretch_ratio = 0.7
 	if int(state["bearer"]) > 0:
 		_text(foot, _bearer_text(state), BODY)
 	_text(foot, line("ui_harm"))
@@ -366,7 +434,7 @@ func _job(key: String) -> void:
 		"from":
 			_from[parts[1]] = int(parts[2])
 	if parts[0] in ["page", "pick", "from"]:
-		_message.text = ""
+		say("")
 		_refresh()
 		return
 	_busy = true
@@ -388,7 +456,7 @@ func _job(key: String) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
-	_message.text = PlayerText.glue(WellUI.said_by(answer))
+	say(WellUI.said_by(answer))
 	_refresh()
 
 

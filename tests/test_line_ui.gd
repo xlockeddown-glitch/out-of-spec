@@ -11,6 +11,28 @@ var _holder: Button
 var _screen: LineUI
 var _problems: Array[String] = []
 var _helper: StateHelper = StateHelper.new()
+var _table: Array = []
+
+
+## Readings are taken on the farm's rotary table: here it is owned, at home and in calibration.
+func table_ready() -> void:
+	var id: String = SpiderLine.TURNTABLE
+	_table = [GameState.get_sensor(id).cal_due_day, GameState.get_sensor(id).error, GameState.owned_standards.duplicate(true), GameState.at_oirm.duplicate(true)]
+	GameState.get_sensor(id).cal_due_day = 100000
+	GameState.get_sensor(id).error = 0.0
+	if not GameState.owned_standards.has(id):
+		GameState.owned_standards[id] = 1
+	GameState.at_oirm.erase(id)
+
+
+func table_back() -> void:
+	if _table.is_empty():
+		return
+	GameState.get_sensor(SpiderLine.TURNTABLE).cal_due_day = _table[0]
+	GameState.get_sensor(SpiderLine.TURNTABLE).error = _table[1]
+	GameState.owned_standards = _table[2]
+	GameState.at_oirm = _table[3]
+	_table = []
 
 
 ## Runs `body` on a farm whose line has `generations` raised (0: no line yet), the screen open.
@@ -29,6 +51,7 @@ func _run(generations: int, body: Callable) -> String:
 		GameState.line_state = SpiderLine.clean()
 		GameState.line_secret = { "salt": 4590, "t": {} }
 		GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
+		table_ready()
 		for round: int in generations:
 			_raise()
 		LineUI.open_for(_holder)
@@ -38,6 +61,7 @@ func _run(generations: int, body: Callable) -> String:
 		await body.call()
 		if is_instance_valid(_screen):
 			_screen.free()
+		table_back()
 		return "\n".join(_problems))
 	_holder.free()
 	GameState.line_state = held[0]
@@ -54,7 +78,7 @@ func _raise() -> void:
 	if state["species"] != "":
 		var now: float = GameClock.elapsed_days
 		var dams: Array[int] = SpiderLine.adults(state, SpiderLine.FEMALE, now)
-		var sires: Array[int] = SpiderLine.adults(state, SpiderLine.MALE, now)
+		var sires: Array[int] = SpiderLine.pairable(state, SpiderLine.MALE, now)
 		if not sires.is_empty():
 			GameState.line_plan(dams[0], sires[0])
 	SpiderLine.pairing_started(GameState, CURLY)
@@ -64,8 +88,10 @@ func _raise() -> void:
 
 
 ## For other tests: three generations on the GameState autoload, every card measured, a pair
-## planned and a third-generation spider named. "" or why not. The caller puts the farm back.
+## planned and a third-generation spider named. "" or why not. The caller puts the farm back,
+## and the rotary table with table_back().
 func full_line() -> String:
+	table_ready()
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
 	GameState.line_state = SpiderLine.clean()
 	GameState.line_secret = { "salt": 4590, "t": {} }
@@ -83,7 +109,7 @@ func full_line() -> String:
 			if GameClock.get_hour() > 18.0:
 				GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index() + 1, 8.0)
 	var now: float = GameClock.elapsed_days
-	GameState.line_plan(SpiderLine.adults(state, SpiderLine.FEMALE, now)[0], SpiderLine.adults(state, SpiderLine.MALE, now)[0])
+	GameState.line_plan(SpiderLine.pairable(state, SpiderLine.FEMALE, now)[0], SpiderLine.pairable(state, SpiderLine.MALE, now)[0])
 	var said: Dictionary = GameState.line_name(third)
 	return "" if said.ok else "Setup: " + str(said.line)
 
@@ -111,9 +137,9 @@ func test_the_named_spider_has_its_case_and_bands_in_both_looks() -> String:
 			if bands.size() != 2:
 				_problems.append("A pale band on each front leg (%s): %d." % [look, bands.size()])
 			for band: Node in bands:
-				var size: Vector3 = ((band as MeshInstance3D).mesh as BoxMesh).size
-				if minf(size.x, minf(size.y, size.z)) < 0.03 or maxf(size.x, maxf(size.y, size.z)) > 0.16:
-					_problems.append("A band should be seen and stay on its leg (%s): %s." % [look, size])
+				var size: Vector3 = (band as MeshInstance3D).mesh.get_aabb().size
+				if size.y < 0.008 or size.y > 0.04 or minf(size.x, size.z) < 0.012 or maxf(size.x, size.z) > 0.1 or size.y >= minf(size.x, size.z):
+					_problems.append("A band is a slim ring around its leg (%s): %s." % [look, size])
 			if tank.find_children("*", "Clickable", true, false).size() != 1:
 				_problems.append("The case adds nothing to click (%s)." % look)
 			tank.free()
@@ -158,7 +184,8 @@ func _check_fit(when: String) -> void:
 		if not control.is_visible_in_tree() or not (control is Label or control is Button):
 			continue
 		var inside: bool = panel.encloses(control.get_global_rect()) and (not _screen._page.is_ancestor_of(control) or page.encloses(control.get_global_rect()))
-		if not inside or control.get_theme_font_size(&"font_size") < 22:
+		# The shared frame's keys are 20 and its state chips smaller; the page's own words are 20 or more.
+		if not inside or (control.get_theme_font_size(&"font_size") < (16 if control.get_parent() is PanelContainer else 20)):
 			_problems.append("Doesn't fit at %s: %s." % [when, control.text])
 		if control.text.contains("%s") or control.text.contains("[PLACEHOLDER]"):
 			_problems.append("Unfilled text at %s: %s." % [when, control.text])
@@ -207,8 +234,10 @@ func test_play_it_through_at_1280_by_720() -> String:
 			var shown: String = _text()
 			if int(SpiderLine.card(state, fathers[0])["n"]) != 6 or not shown.contains("from 6 readings") or not shown.contains("± ") or not shown.contains("µm (k = 2)"):
 				_problems.append("Six readings should show as (value ± U) µm at k = 2.")
-			if not shown.contains("never the comparator's own error"):
-				_problems.append("The page should say more readings never touch the gauge's own error.")
+			if not shown.contains("never the table's and the laser's own error"):
+				_problems.append("The page should say more readings never touch the instrument's own error.")
+			if not shown.contains("rotary table") or not shown.contains(SpiderLine.line("chip_table_ok")):
+				_problems.append("The page should say what the readings are taken on, and that it is in calibration.")
 			# Pair: a brother and sister draw a warning, and still go in.
 			await _press("page:pair", false)
 			await _check_fit("the pair page")
@@ -274,8 +303,89 @@ func test_play_it_through_at_1280_by_720() -> String:
 				_problems.append("It should be named: " + _screen._message.text)
 			await _press("page:line", false)
 			await _check_fit("the line, named")
+			if not _text().contains("(k = 2), spread"):
+				_problems.append("Each generation's mean shows its doubt.")
 			await _press("page:pair", false)
-			await _check_fit("the pair page, full")))
+			await _check_fit("the pair page, full")
+			if SpiderLine.retired(state, GameClock.elapsed_days).is_empty() or not _text().contains("retired"):
+				_problems.append("The pair page says which males have retired.")
+			# An overdue table: the page says so and no reading is taken.
+			GameState.get_sensor(SpiderLine.TURNTABLE).cal_due_day = GameClock.get_day_index() - 1
+			await _press("page:measure", false)
+			await _check_fit("an overdue table")
+			var count: int = SpiderLine.card(state, _screen.picked)["n"]
+			if not _text().contains(SpiderLine.line("chip_table_bad")) or not _text().contains(PlayerText.glue(SpiderLine.table_problem(GameState)).replace(PlayerText.NO_BREAK_SPACE, " ")):
+				_problems.append("The page should say the table is overdue.")
+			if _screen.button_for("measure:%d:1" % _screen.picked) != null:
+				await _press("measure:%d:1" % _screen.picked)
+			if int(SpiderLine.card(state, _screen.picked)["n"]) != count:
+				_problems.append("An overdue table takes no reading.")))
+
+
+## A hand-made line of one generation: `females` and `males`, all grown and able to pair.
+func _shelf(females: int, males: int) -> void:
+	var state: Dictionary = SpiderLine.clean()
+	var born: float = GameClock.elapsed_days - SpiderLine.num("grow_days") - 1.0
+	state["species"] = CURLY
+	state["spiders"]["1"] = SpiderLine._new_card(0, SpiderLine.FEMALE, 0, 0, -1.0)
+	for i: int in females + males:
+		state["spiders"][str(i + 2)] = SpiderLine._new_card(1, SpiderLine.FEMALE if i < females else SpiderLine.MALE, 1, 0, born)
+	state["next"] = females + males + 2
+	state["grown"] = females + males
+	GameState.line_state = state
+	_screen.picked = 0
+	_screen._refresh()
+
+
+## Mothers and fathers turn their pages apart: four mothers never hold a fifth father back.
+func test_the_fifth_father_can_be_reached_and_picked() -> String:
+	return await _run(1, func() -> void:
+		await _small_screen(func() -> void:
+			_shelf(3, 5)
+			var state: Dictionary = GameState.line_state
+			if SpiderLine.problem(state) != "":
+				_problems.append("Setup: " + SpiderLine.problem(state))
+			var mothers: Array[int] = SpiderLine.pairable(state, SpiderLine.FEMALE, GameClock.elapsed_days)
+			var fathers: Array[int] = SpiderLine.pairable(state, SpiderLine.MALE, GameClock.elapsed_days)
+			if mothers.size() != 4 or fathers.size() != 5:
+				_problems.append("Setup: 4 mothers and 5 fathers, not %d and %d." % [mothers.size(), fathers.size()])
+				return
+			await _press("page:pair", false)
+			await _press("dam:%d" % mothers[0])
+			if _screen.button_for("sire:%d" % fathers[4]) != null or _screen.button_for("from:dam:4") != null:
+				_problems.append("Four fathers show at first, and four mothers need no pages.")
+			await _press("from:sire:4", false)
+			await _check_fit("the fathers' second page")
+			if _screen.button_for("dam:%d" % mothers[1]) == null or _screen.button_for("from:dam:0") != null:
+				_problems.append("The mothers stay where they were.")
+			await _press("sire:%d" % fathers[4])
+			if state["plan"] != [mothers[0], fathers[4]]:
+				_problems.append("The fifth father should be in the plan: %s." % [state["plan"]])
+			await _press("from:sire:0", false)
+			if _screen.button_for("sire:%d" % fathers[0]) == null:
+				_problems.append("NEWER brings the first fathers back.")))
+
+
+## Five mothers and four fathers: NEWER still works on the mothers' second page.
+func test_the_mothers_second_page_turns_back() -> String:
+	return await _run(1, func() -> void:
+		await _small_screen(func() -> void:
+			_shelf(4, 4)
+			var state: Dictionary = GameState.line_state
+			var mothers: Array[int] = SpiderLine.pairable(state, SpiderLine.FEMALE, GameClock.elapsed_days)
+			if mothers.size() != 5:
+				_problems.append("Setup: 5 mothers, not %d." % mothers.size())
+				return
+			await _press("page:pair", false)
+			await _press("from:dam:4", false)
+			if _screen.button_for("dam:%d" % mothers[4]) == null or _screen.button_for("dam:%d" % mothers[0]) != null:
+				_problems.append("OLDER should show the fifth mother.")
+			await _press("dam:%d" % mothers[4])
+			if _screen.button_for("from:sire:4") != null or _screen.button_for("from:sire:0") != null:
+				_problems.append("Four fathers need no pages.")
+			await _press("from:dam:0", false)
+			if _screen.button_for("dam:%d" % mothers[0]) == null:
+				_problems.append("NEWER should bring the first mothers back.")))
 
 
 func test_the_pad_walks_every_job_on_each_page() -> String:
@@ -340,7 +450,7 @@ func test_the_pairing_panel_opens_the_cards_and_names_the_pair() -> String:
 		await _tree.process_frame
 		var state: Dictionary = GameState.line_state
 		var now: float = GameClock.elapsed_days
-		GameState.line_plan(SpiderLine.adults(state, SpiderLine.FEMALE, now)[0], SpiderLine.adults(state, SpiderLine.MALE, now)[0])
+		GameState.line_plan(SpiderLine.pairable(state, SpiderLine.FEMALE, now)[0], SpiderLine.pairable(state, SpiderLine.MALE, now)[0])
 		for i: int in panel._mother.item_count:
 			if panel._mother.get_item_metadata(i) == CURLY:
 				panel._mother.select(i)

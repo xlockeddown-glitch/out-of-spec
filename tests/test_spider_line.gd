@@ -68,7 +68,7 @@ func _best_pair(farm: GameStateScript) -> Array[int]:
 	for sex: String in [SpiderLine.FEMALE, SpiderLine.MALE]:
 		var best: int = 0
 		var newest: int = -1
-		for id: int in SpiderLine.adults(state, sex, GameClock.elapsed_days):
+		for id: int in SpiderLine.pairable(state, sex, GameClock.elapsed_days):
 			var card: Dictionary = SpiderLine.card(state, id)
 			if int(card["g"]) < newest:
 				continue
@@ -120,7 +120,7 @@ func _spreads(readings: int, scatter: float, generations: int = 4, lines: int = 
 	for seed_value: int in lines:
 		var dice := RandomNumberGenerator.new()
 		dice.seed = 9000 + seed_value
-		var bias: float = dice.randf_range(-SpiderLine.num("bias_max_um"), SpiderLine.num("bias_max_um"))
+		var bias: float = dice.randf_range(-1.0, 1.0) * (SpiderLine.num("laser_max_um") + SpiderLine.num("table_max_um"))
 		var dam: float = SpiderLine.bought_um(dice)
 		var sire: float = SpiderLine.bought_um(dice)
 		for gen: int in generations:
@@ -197,7 +197,7 @@ func test_more_readings_shrink_the_scatter_and_never_the_bias() -> String:
 		return "However many readings, the mean stays off by the gauge's own error."
 	if SpiderLine.expanded_u(30) >= SpiderLine.expanded_u(3) or SpiderLine.expanded_u(1000000) < SpiderLine.num("k") * SpiderLine.num("gauge_u_um") - 0.0001:
 		return "The stated doubt shrinks with readings, down to the gauge's part and no further."
-	return "" if SpiderLine.num("bias_max_um") <= SpiderLine.num("k") * SpiderLine.num("gauge_u_um") else "The gauge's stated part must cover its real error."
+	return "" if SpiderLine.num("laser_max_um") + SpiderLine.num("table_max_um") <= SpiderLine.num("k") * SpiderLine.num("gauge_u_um") + 1.0e-9 else "The stated part must cover the laser's and the table's real error."
 
 
 func test_the_call_counts_the_doubt_against_the_spider() -> String:
@@ -254,7 +254,7 @@ func test_a_planned_pair_of_your_own_goes_in_and_raises_the_generation() -> Stri
 		var state: Dictionary = farm.line_state
 		var now: float = GameClock.elapsed_days
 		var dam: int = SpiderLine.adults(state, SpiderLine.FEMALE, now)[0]
-		var sire: int = SpiderLine.adults(state, SpiderLine.MALE, now)[0]
+		var sire: int = SpiderLine.pairable(state, SpiderLine.MALE, now)[0]
 		if farm.line_plan(sire, dam).ok or farm.line_plan(dam, dam).ok or farm.line_plan(99, 0).ok or farm.line_plan(dam, 99).ok:
 			return "A plan is a grown female and a grown male of the line."
 		var said: Dictionary = farm.line_plan(dam, sire)
@@ -387,7 +387,7 @@ func test_a_measured_third_generation_inside_the_window_is_named() -> String:
 			return "The name is kept, with who gave it."
 		if SpiderLine.wall(farm).is_empty() or not CertificateWall.earned_from(farm).any(func(cert: Dictionary) -> bool: return cert.id == "stamp_standard_bearer"):
 			return "The certificate should hang on the dome's wall."
-		if SpiderLine.spool_note(farm, CURLY) != "from a proven line" or SpiderLine.spool_note(farm, COBALT) != "":
+		if SpiderLine.spool_note(farm, [CURLY, CURLY]) != "from a proven line" or SpiderLine.spool_note(farm, [COBALT]) != "":
 			return "Only the line's own spools are from a proven line."
 		return "" if SpiderLine.problem(state) == "" else "The state should still be valid.")
 
@@ -484,6 +484,10 @@ func test_a_bad_save_is_refused_and_a_damaged_secret_is_drawn_again() -> String:
 				func(state: Dictionary) -> void: state["cur"] = [1],
 				func(state: Dictionary) -> void: state["bearer"] = 2,
 				func(state: Dictionary) -> void: state["species"] = "",
+				func(state: Dictionary) -> void: state["species"] = "no_such_spider",
+				func(state: Dictionary) -> void: state["spiders"].erase("1"),
+				func(state: Dictionary) -> void: state["spiders"]["1"]["x"] = SpiderLine.MALE,
+				func(state: Dictionary) -> void: state["spiders"]["1"]["g"] = 1,
 				func(state: Dictionary) -> void: state["next"] = 2]:
 			var saved: Dictionary = good.duplicate(true)
 			damage.call(saved["line_state"])
@@ -537,6 +541,230 @@ func test_the_binder_stays_small_and_nobody_is_culled() -> String:
 		return farm.farm_dict_problem(saved))
 
 
+# --- The review's cases ----------------------------------------------------------------
+
+## The note goes by what each spool is, not by which species the line is.
+func test_only_spools_of_the_lines_own_species_are_from_a_proven_line() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		if SpiderLine.spool_note(farm, [CURLY]) != "":
+			return "No note before a Standard-Bearer is named."
+		farm.line_state = SpiderLine.clean()
+		farm.line_state["species"] = CURLY
+		farm.line_state["bearer"] = 1
+		if SpiderLine.spool_note(farm, [&"cobalt_sentinel", &"cobalt_sentinel"]) != "":
+			return "A stack of only cobalt spools is not from the curlyhair line."
+		if SpiderLine.spool_note(farm, [&"curlyhair", &"curlyhair"]) != "from a proven line":
+			return "A stack of the line's own spools says so."
+		var mixed: String = SpiderLine.spool_note(farm, [&"curlyhair", &"cobalt_sentinel", &"curlyhair"])
+		if not mixed.contains("2") or not mixed.contains("proven line") or SpiderLine.spool_note(farm, []) != "":
+			return "A mixed stack says how many are the line's: %s." % mixed
+		return "")
+
+
+## A clutch that hatches onto a full shelf stays whole, whatever its generation.
+func test_a_full_shelf_never_sends_the_new_clutch_away() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var why: String = _clutch(farm)
+		for round_no: int in 3:
+			_grow(farm)
+			var pair: Array[int] = _best_pair(farm)
+			farm.line_plan(pair[0], pair[1])
+			farm.pairing_state["slings"] = {}
+			why += _clutch(farm)
+		_grow(farm)
+		var state: Dictionary = farm.line_state
+		if why != "" or not SpiderLine.ids(state).any(func(id: int) -> bool: return not SpiderLine.card(state, id)["h"]):
+			return "Setup: the shelf should be full by now. %s" % why
+		# The founder again with a male on loan: the lowest generation there is.
+		farm.line_plan(0, 0)
+		farm.pairing_state["slings"] = {}
+		var first: int = state["next"]
+		farm.phone_log.clear()
+		why = _clutch(farm)
+		if why != "":
+			return why
+		var keep: int = int(SpiderLine.num("keep"))
+		if int(state["next"]) != first + keep:
+			return "Six cards should have been started, not %s." % (int(state["next"]) - first)
+		for id: int in range(first, first + keep):
+			var card: Dictionary = SpiderLine.card(state, id)
+			if card.is_empty() or not card["h"] or int(card["g"]) != 1:
+				return "No. %s hatched today and must still be on the shelf: %s." % [id, card]
+		var here: int = 0
+		for id: int in SpiderLine.ids(state):
+			here += int(SpiderLine.card(state, id)["h"] and id != SpiderLine.FOUNDER)
+		if here > int(SpiderLine.num("living")):
+			return "The shelf still holds no more than %s: %s." % [SpiderLine.num("living"), here]
+		# Every parent of the newest generation's cards keeps its card.
+		var newest: int = 0
+		for id: int in SpiderLine.ids(state):
+			newest = maxi(newest, int(SpiderLine.card(state, id)["g"]))
+		for id: int in SpiderLine.ids(state):
+			var card: Dictionary = SpiderLine.card(state, id)
+			if int(card["g"]) == newest and (SpiderLine.card(state, int(card["d"])).is_empty() or (int(card["s"]) > 0 and SpiderLine.card(state, int(card["s"])).is_empty())):
+				return "The newest generation's parents keep their cards."
+		return SpiderLine.problem(state))
+
+
+func test_one_shared_parent_is_half_brother_and_half_sister() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var state: Dictionary = SpiderLine.clean()
+		state["species"] = CURLY
+		state["spiders"] = {
+			"1": SpiderLine._new_card(0, SpiderLine.FEMALE, 0, 0, -1.0),
+			"2": SpiderLine._new_card(1, SpiderLine.FEMALE, 1, 0, 1.0),
+			"3": SpiderLine._new_card(1, SpiderLine.MALE, 1, 0, 1.0),
+			"4": SpiderLine._new_card(1, SpiderLine.MALE, 1, 0, 20.0),
+			"5": SpiderLine._new_card(2, SpiderLine.FEMALE, 2, 3, 30.0),
+			"6": SpiderLine._new_card(2, SpiderLine.MALE, 2, 3, 30.0),
+			"7": SpiderLine._new_card(2, SpiderLine.MALE, 2, 4, 50.0),
+		}
+		state["next"] = 8
+		for row: Array in [[2, 3, SpiderLine.SIBLINGS], [2, 4, SpiderLine.HALF], [5, 6, SpiderLine.SIBLINGS], [5, 7, SpiderLine.HALF],
+				[2, 6, SpiderLine.PARENT], [1, 3, SpiderLine.PARENT], [5, 4, ""]]:
+			if SpiderLine.kin(state, row[0], row[1]) != row[2]:
+				return "No. %s and No. %s should be '%s', not '%s'." % [row[0], row[1], row[2], SpiderLine.kin(state, row[0], row[1])]
+		GameClock.elapsed_days = 50.0 + SpiderLine.num("grow_days") + 0.1
+		farm.line_state = state
+		var said: Dictionary = farm.line_plan(5, 7)
+		if not said.ok or not str(said.line).contains("half brother and half sister"):
+			return "One shared parent is a half brother and half sister: %s." % said
+		if str(said.line).replace("half brother and half sister", "").contains("brother and sister"):
+			return "They aren't called full brother and sister as well: %s." % said
+		return "")
+
+
+## A grown male pairs for a limited time. After it he keeps his card, his place and his readings.
+func test_a_male_retires_from_pairing_and_nothing_else() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var why: String = _clutch(farm)
+		if why != "":
+			return why
+		_grow(farm)
+		var state: Dictionary = farm.line_state
+		var dam: int = SpiderLine.pairable(state, SpiderLine.FEMALE, GameClock.elapsed_days)[0]
+		var males: Array[int] = SpiderLine.pairable(state, SpiderLine.MALE, GameClock.elapsed_days)
+		if males.is_empty() or not SpiderLine.retired(state, GameClock.elapsed_days).is_empty():
+			return "Setup: the first clutch needs a grown male who can pair."
+		if not _tank._said(farm, "about %s d" % SP811.number(SpiderLine.num("male_pair_days"), 0)):
+			return "The phone says how long the males can pair when they grow up."
+		var sire: int = males[0]
+		if not farm.line_plan(dam, sire).ok:
+			return "A young grown male can be planned."
+		_tank._pass(farm, SpiderLine.num("male_pair_days") - 1.0, 4)
+		if state["plan"] != [dam, sire] or SpiderLine.is_retired(SpiderLine.card(state, sire), GameClock.elapsed_days):
+			return "He pairs for all of his %s days." % SpiderLine.num("male_pair_days")
+		farm.phone_log.clear()
+		_tank._pass(farm, 1.2, 2)
+		var now: float = GameClock.elapsed_days
+		var card: Dictionary = SpiderLine.card(state, sire)
+		if not SpiderLine.is_retired(card, now) or sire in SpiderLine.pairable(state, SpiderLine.MALE, now):
+			return "After his pairing days he is retired."
+		if state["plan"] != [dam, 0] or not _tank._said(farm, "No. %d" % sire):
+			return "A retired father steps out of the plan and the phone says so: %s." % [state["plan"]]
+		if not card["h"] or not sire in SpiderLine.adults(state, SpiderLine.MALE, now) or not sire in SpiderLine.retired(state, now) or int(state["gone"]) != 0:
+			return "He keeps his card and his place on the shelf."
+		if SpiderLine.sex_word(card, now) != SpiderLine.line("male_retired") or SpiderLine.is_retired(SpiderLine.card(state, dam), now + 1000.0):
+			return "His card says retired. A female never retires."
+		var said: Dictionary = farm.line_plan(dam, sire)
+		if said.ok or not str(said.line).contains("retired") or state["plan"] != [dam, 0]:
+			return "A retired male can't be planned, and the reply says why: %s." % said
+		var before: int = card["n"]
+		said = farm.line_measure(sire, 3)
+		if not said.ok or int(card["n"]) != before + 3:
+			return "A retired male can still be measured: %s." % said
+		if not farm.line_name(sire).line is String or SpiderLine.problem(state) != "":
+			return "The state stays valid."
+		# The line is never stuck: a male on loan pairs with her.
+		if SpiderLine.pair_for(state, CURLY, now) != [dam, 0]:
+			return "A male on loan takes his place: %s." % [SpiderLine.pair_for(state, CURLY, now)]
+		why = _clutch(farm)
+		if why != "":
+			return "The next pairing must still start: " + why
+		var newest: Dictionary = SpiderLine.card(state, int(state["next"]) - 1)
+		return "" if int(newest["g"]) == 2 and int(newest["d"]) == dam and int(newest["s"]) == 0 else "Her clutch by the loan male is generation 2: %s." % newest)
+
+
+## Readings are taken on the farm's own rotary table, so its calibration counts.
+func test_a_reading_needs_the_rotary_table_in_calibration() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var why: String = _clutch(farm)
+		if why != "":
+			return why
+		_grow(farm)
+		var state: Dictionary = farm.line_state
+		var id: int = SpiderLine.grown(state, GameClock.elapsed_days)[0]
+		var table: DriftingSensor = farm.get_sensor(SpiderLine.TURNTABLE)
+		if table == null or SpiderLine.table_problem(farm) != "":
+			return "Setup: the farm has its rotary table, in calibration: %s" % SpiderLine.table_problem(farm)
+		var due: int = table.cal_due_day
+		table.cal_due_day = GameClock.get_day_index() - 1
+		var before: float = GameClock.elapsed_days
+		var said: Dictionary = farm.line_measure(id, 3)
+		if said.ok or said.line != SpiderLine.table_problem(farm) or not str(said.line).contains("calibration date") or GameClock.elapsed_days != before or int(SpiderLine.card(state, id)["n"]) != 0:
+			return "An overdue table takes no reading and costs no time: %s." % said
+		table.cal_due_day = due
+		farm.at_oirm[SpiderLine.TURNTABLE] = GameClock.get_day_index() + 3
+		said = farm.line_measure(id, 3)
+		if said.ok or not str(said.line).contains("OIRM") or int(SpiderLine.card(state, id)["n"]) != 0:
+			return "A table away at OIRM takes no reading: %s." % said
+		farm.at_oirm.erase(SpiderLine.TURNTABLE)
+		var held: Variant = farm.owned_standards[SpiderLine.TURNTABLE]
+		farm.owned_standards.erase(SpiderLine.TURNTABLE)
+		if farm.line_measure(id, 3).ok:
+			return "No table, no reading."
+		farm.owned_standards[SpiderLine.TURNTABLE] = held
+		said = farm.line_measure(id, 3)
+		if not said.ok or int(SpiderLine.card(state, id)["n"]) != 3:
+			return "With the table back in calibration the reading is taken: %s." % said
+		return "")
+
+
+## The table's own error is in every reading, the same way each time, and the stated doubt covers it.
+func test_the_tables_error_shifts_every_reading() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var secret: Dictionary = SpiderLine.ensure_secret(farm)
+		var table: DriftingSensor = farm.get_sensor(SpiderLine.TURNTABLE)
+		table.error = 0.0
+		var laser: float = SpiderLine._bias(farm, secret)
+		if absf(laser) > SpiderLine.num("laser_max_um") + 1.0e-9:
+			return "The laser's part stays inside its limit."
+		table.error = 0.05
+		var shift: float = SpiderLine._bias(farm, secret) - laser
+		if not _tank._near(shift, -0.05 * SpiderLine.um_per_degree()) or shift >= 0.0:
+			return "A table that reads 0.05° large makes a thread look thinner by %s µm, not %s." % [0.05 * SpiderLine.um_per_degree(), shift]
+		for error: float in [5.0, -5.0]:
+			table.error = error
+			if absf(SpiderLine._bias(farm, secret) - laser) > SpiderLine.num("table_max_um") + 1.0e-9:
+				return "The table's part is held to what the stated doubt covers."
+		# The first dark band of a 4 µm thread in 0.65 µm light sits near 9.35°.
+		if not _tank._near(SpiderLine.band_angle(4.0), rad_to_deg(asin(0.65 / 4.0)), 0.001) or SpiderLine.um_per_degree() < 0.3 or SpiderLine.um_per_degree() > 0.5:
+			return "The angle follows sin(angle) = wavelength / width: %s°, %s µm per degree." % [SpiderLine.band_angle(4.0), SpiderLine.um_per_degree()]
+		return "")
+
+
+## The generation line gives the mean with its doubt and says the spread has reading scatter in it.
+func test_a_generations_mean_has_its_doubt() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var why: String = _clutch(farm)
+		if why != "":
+			return why
+		_grow(farm)
+		why = _measure_all(farm, 3)
+		if why != "":
+			return why
+		var row: Dictionary = SpiderLine.generations(farm.line_state).back()
+		if int(row["measured"]) != int(SpiderLine.num("keep")):
+			return "Setup: six measured, not %s." % row["measured"]
+		var floor_u: float = SpiderLine.num("k") * SpiderLine.num("gauge_u_um")
+		if float(row["u"]) <= floor_u or float(row["u"]) >= SpiderLine.expanded_u(3):
+			return "Six cards' mean is surer than one card's, and never surer than the instrument: %s." % row["u"]
+		var text: String = SpiderLine.gen_line(row)
+		if not text.contains("± " + SP811.number(row["u"], 2)) or not text.contains("k = 2") or not text.contains("reading scatter"):
+			return "The line should show the mean's doubt and name the scatter: %s" % text
+		return "")
+
+
 # --- Co-op ---------------------------------------------------------------------------
 
 func test_a_guest_measures_and_pairs_through_the_host_and_never_holds_the_truth() -> String:
@@ -565,7 +793,7 @@ func test_a_guest_measures_and_pairs_through_the_host_and_never_holds_the_truth(
 			problem = "A guest sees the cards and holds no truth."
 		var state: Dictionary = host.line_state
 		var dam: int = SpiderLine.adults(state, SpiderLine.FEMALE, GameClock.elapsed_days)[0]
-		var sire: int = SpiderLine.adults(state, SpiderLine.MALE, GameClock.elapsed_days)[0]
+		var sire: int = SpiderLine.pairable(state, SpiderLine.MALE, GameClock.elapsed_days)[0]
 		host.player_places[GUEST] = [ZonePresence.FARM, 0]
 		var away: Variant = await client.request(&"line_measure", [dam, 1])
 		if problem == "" and (away.get("ok", true) or not WellUI.said_by(away).contains("dome")):

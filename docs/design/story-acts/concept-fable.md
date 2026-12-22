@@ -320,8 +320,9 @@ Species do not cross. Tarantula species do not interbreed in any useful way, so 
 
 - **The trait:** each spider has a true thread diameter, a few micrometers, that the game never shows. A sling's is the midpoint of its parents', pulled a little toward the species' middle, plus chance. Bought spiders vary the most.
 - **Pedigree:** every spider raised at the tank gets a card: mother, father, generation (bought stock is generation 0). The line page prints the family as a chain, `daughter <- mother × father`, exactly as an instrument's chain reads.
-- **Measuring:** thread is wound 100 turns [PLACEHOLDER] side by side on a pin and the pack is gauged on the dome's gauge-block comparator. The card shows the mean, (value ± U) µm at k = 2 and the number of readings. More readings shrink the scatter; they never touch the comparator's own error.
-- **Choosing:** the player picks which two adults go in next and sees both readings and whether they are brother and sister. That is warned about and allowed.
+- **Measuring:** one thread is held in red laser light on the player's own PX-1 rotary table, and the table reads the angle to the first dark band: width = wavelength / sin(angle). The table has to be at the farm and in calibration, and its error shifts every reading the same way. The card shows the mean, (value ± U) µm at k = 2 and the number of readings. More readings shrink the scatter; they never touch the table's and the laser's own error.
+- **Choosing:** the player picks which two adults go in next and sees both readings and whether they are brother and sister, or half brother and half sister. That is warned about and allowed.
+- **Males:** a grown male pairs for about 14 game days [PLACEHOLDER] and then retires, as a real one's short adult life would have it. His card, his reading and his place in the family stay; he can still be measured and is never harmed or sent away for it. Kestrel's male on loan is always there, so a line can't get stuck.
 
 **The route to the Standard-Bearer**
 
@@ -378,7 +379,7 @@ The endings are **Certificates of Record** (proposed), not exclusive branches. T
 
 ### Risks
 
-- A player who never measures can still pair for ever and never narrow the line. The cards say why, and Kestrel's hint points at the comparator.
+- A player who never measures can still pair for ever and never narrow the line. The cards say why, and Kestrel's hint points at the rotary table.
 - The wildlife zone could become the optimal lazy state. Keep novelty income below a clean TRUSTED farm's [PLACEHOLDER].
 
 ---
