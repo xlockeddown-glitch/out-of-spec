@@ -26,6 +26,10 @@ static func differences(a: Variant, b: Variant, path: String = "", most: int = 6
 		if not came.is_empty() and came.size() < b.size() and a.slice(-(b.size() - came.size())) == b.slice(0, -came.size()):
 			out.append("%s: new at the end %s" % [path, _short(came)])
 			return out
+		var short: Array = a.filter(func(entry: Variant) -> bool: return not b.has(entry))
+		if not short.is_empty() and short.size() < a.size() and b.slice(-(a.size() - short.size())) == a.slice(0, -short.size()):
+			out.append("%s: missing at the end %s" % [path, _short(short)])
+			return out
 		for i: int in mini(a.size(), b.size()):
 			if out.size() >= most:
 				break

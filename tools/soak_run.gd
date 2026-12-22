@@ -14,6 +14,13 @@ const VIEWS_EVERY: int = 20
 const VIEWS: Array[String] = ["main_farm", "dome_interior", "basalt_tunnels", "flooded_aquifer", "colony_mine", "ice_caves", "valles_marineris", "olympus_caves", "polar_caps",
 	"phobos_hub", "phobos_deep", "phobos_deep2", "phobos_service_tunnel", "deimos_hub", "deimos_deep", "belt_hub", "belt_claim", "moon_hub", "moon_cave", "title_menu"]
 
+## Stands in for the open scene. On a moon its walker stands by the camp's bed.
+class Stage extends Node:
+	var walker: Node3D = Node3D.new()
+	func _init() -> void:
+		add_child(walker)
+
+
 var tree: SceneTree
 var options: Dictionary
 var errors: Object
@@ -156,12 +163,14 @@ func set_scene(path: String) -> void:
 		tree.current_scene.queue_free()  # the game opened a real one, as it does when it carries a player home
 		opened_by_game += 1
 	if not is_instance_valid(stage):
-		stage = Node.new()
+		stage = Stage.new()
 	if not stage.is_inside_tree():
 		tree.root.add_child(stage)
 	if tree.current_scene != stage:
 		tree.current_scene = stage
 	stage.scene_file_path = path
+	var zone: String = ZonePresence.for_scene(path)[0] if not ZonePresence.for_scene(path).is_empty() else ""
+	stage.walker.position = Camp.position(zone) if Camp.is_moon_camp(zone) else Vector3.ZERO
 
 
 func _after(action: StringName, arguments: Array, _answer: Variant) -> void:
