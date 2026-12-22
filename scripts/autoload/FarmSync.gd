@@ -2,7 +2,7 @@ class_name FarmSync
 extends RefCounted
 ## The host's farm as bytes, and a guest's copy of it. Nothing here sends them.
 ##
-## The bytes are a save's: the same data, checks, version and hash. A guest only
+## The bytes are a save's, in its plain form: the same data, checks, version and hash. A guest only
 ## shows its copy: FarmCommands.guest must be true, so its clock and rover leave
 ## the copy alone and it is never written to a save file.
 
