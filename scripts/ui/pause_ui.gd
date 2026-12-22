@@ -6,27 +6,10 @@ extends Control
 ## among its siblings so an open panel takes the Esc before it does, and it
 ## moves to the front while open so the HUD can't be clicked through it.
 
-## [PLACEHOLDER] The two switches, each saying its state in words.
-const REDUCED_TEXT: String = "Reduced effects"
-const CLASSIC_TEXT: String = "Classic look"
-const CLASSIC_WHEN: String = " (from the next start)"
-## [PLACEHOLDER] The text size row, a name for each of GameSettings.TEXT_SIZES.
-const TEXT_SIZE_TEXT: String = "Text size: %s"
-const TEXT_SIZE_NAMES: Array[String] = ["Normal", "Larger", "Largest"]
-
 var _title: Label
 var _text: Label
 var _note: Label
-var _reduced_effects_button: CheckButton
-var _classic_look_button: CheckButton
-var _volume: HSlider
-var _volume_label: Label
-## Plays once when the volume changes, so the player hears what they picked.
-var _sample: AudioStreamPlayer
-var _dragging: bool = false
-var _volume_unsaved: bool = false
-var _text_size_label: Label
-var _text_size_buttons: Array[Button] = []
+var _rows: SettingsRows
 var _resume_button: Button
 var _quit_button: Button
 var _glyph: Label
@@ -78,31 +61,17 @@ func _ready() -> void:
 	body.add_child(_text)
 	_note = ScopeTheme.label("", ScopeTheme.AMBER, 20)
 	body.add_child(_note)
-	_reduced_effects_button = CheckButton.new()
-	_reduced_effects_button.name = "ReducedEffectsButton"
-	_reduced_effects_button.add_theme_font_size_override(&"font_size", 18)
-	_reduced_effects_button.button_pressed = GameSettings.reduced_effects()
-	_reduced_effects_button.toggled.connect(GameSettings.set_reduced_effects)
-	_reduced_effects_button.toggled.connect(_name_switches.unbind(1))
 	var notes: Button = ScopeTheme.button("Open playtest notes folder", 18)
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
-	body.add_child(_volume_row())
-	body.add_child(_text_size_row())
-	_classic_look_button = CheckButton.new()
-	_classic_look_button.name = "ClassicLookButton"
-	_classic_look_button.add_theme_font_size_override(&"font_size", 18)
-	_classic_look_button.button_pressed = not GameSettings.cute_look()
-	_classic_look_button.toggled.connect(func(classic: bool) -> void: CuteLook.choose_for_next_start(not classic))
-	_classic_look_button.toggled.connect(_name_switches.unbind(1))
-	_name_switches()
-	body.add_child(_classic_look_button)
-	body.add_child(_reduced_effects_button)
+	_rows = SettingsRows.new()
+	body.add_child(_rows)
 	_resume_button = ScopeTheme.button("RESUME  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	_resume_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_resume_button.add_child(_glyph)
 	column.add_child(_resume_button)
+	_rows.lead_down_to(_resume_button)
 	_quit_button = ScopeTheme.button("SAVE AND QUIT", 20)
 	_quit_button.pressed.connect(_on_quit)
 	_quit_button.focus_exited.connect(_disarm)
@@ -113,119 +82,12 @@ func _ready() -> void:
 	hide()
 
 
-## ON or OFF in words, as SHOW THE WAY has it: the switch's own dot is small and grey.
-func _name_switches() -> void:
-	if _reduced_effects_button != null:
-		_reduced_effects_button.text = ScopeTheme.switch_text(REDUCED_TEXT, _reduced_effects_button.button_pressed)
-	if _classic_look_button != null:
-		_classic_look_button.text = ScopeTheme.switch_text(CLASSIC_TEXT, _classic_look_button.button_pressed) + CLASSIC_WHEN
-
-
-## Three keys, and the one in use named in words over them.
-func _text_size_row() -> VBoxContainer:
-	var rows := VBoxContainer.new()
-	rows.name = "TextSize"
-	rows.add_theme_constant_override(&"separation", 4)
-	_text_size_label = ScopeTheme.label("", ScopeTheme.INK, 18)
-	rows.add_child(_text_size_label)
-	var keys := HBoxContainer.new()
-	keys.add_theme_constant_override(&"separation", 8)
-	rows.add_child(keys)
-	var group := ButtonGroup.new()
-	for i: int in GameSettings.TEXT_SIZES.size():
-		var key: Button = ScopeTheme.button(TEXT_SIZE_NAMES[i], 18)
-		key.name = TEXT_SIZE_NAMES[i]
-		key.toggle_mode = true
-		key.button_group = group
-		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		key.pressed.connect(_on_text_size.bind(GameSettings.TEXT_SIZES[i]))
-		keys.add_child(key)
-		_text_size_buttons.append(key)
-	_show_text_size()
-	return rows
-
-
-func _show_text_size() -> void:
-	var now: int = GameSettings.TEXT_SIZES.find(GameSettings.text_size())
-	_text_size_label.text = TEXT_SIZE_TEXT % TEXT_SIZE_NAMES[now]
-	for i: int in _text_size_buttons.size():
-		_text_size_buttons[i].set_pressed_no_signal(i == now)
-
-
-func _on_text_size(size: float) -> void:
-	GameSettings.set_text_size(size)
-	_show_text_size()
-
-
-func _volume_row() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 12)
-	var name_label: Label = ScopeTheme.label("Sound volume", ScopeTheme.INK, 18)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	row.add_child(name_label)
-	_volume = HSlider.new()
-	_volume.name = "SoundVolume"
-	_volume.max_value = 100.0
-	_volume.step = 5.0
-	_volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	# The bare slider barely changes when picked, so its name lights up for keys and pad.
-	_volume.focus_entered.connect(name_label.add_theme_color_override.bind(&"font_color", ScopeTheme.TEAL))
-	_volume.focus_exited.connect(name_label.add_theme_color_override.bind(&"font_color", ScopeTheme.INK))
-	row.add_child(_volume)
-	_volume_label = ScopeTheme.label("", ScopeTheme.INK, 18)
-	_volume_label.custom_minimum_size.x = 56.0
-	_volume_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(_volume_label)
-	_sample = AudioStreamPlayer.new()
-	_sample.stream = DoorGreaseUI.SOUNDS["hold"]
-	_sample.volume_db = DoorGreaseUI.SOUND_DB
-	add_child(_sample)
-	_show_volume()
-	_volume.value_changed.connect(_on_volume)
-	_volume.drag_started.connect(func() -> void: _dragging = true)
-	_volume.drag_ended.connect(_on_volume_drag_ended)
-	return row
-
-
-func _show_volume() -> void:
-	_volume.set_value_no_signal(GameSettings.sound_volume() * 100.0)
-	_volume_label.text = _percent(_volume.value)
-
-
-func _percent(value: float) -> String:
-	return "Off" if value <= 0.0 else "%d %%" % roundi(value)
-
-
-func _on_volume(value: float) -> void:
-	_volume_label.text = _percent(value)
-	GameSettings.set_sound_volume(value / 100.0)
-	_volume_unsaved = true
-	if not _dragging:
-		_sample.play()
-
-
-func _on_volume_drag_ended(changed: bool) -> void:
-	_dragging = false
-	if changed:
-		_sample.play()
-
-
-## Written once when the panel closes or the game ends, not on every step of the slider.
-func _keep_volume() -> void:
-	_dragging = false
-	if _volume_unsaved:
-		_volume_unsaved = false
-		GameSettings.save_sound_volume()
-
-
 func _process(_delta: float) -> void:
 	if visible:
 		ScopeTheme.refresh_badge(_glyph)
 
 
 func _exit_tree() -> void:
-	_keep_volume()
 	RoverController.input_blocked = false
 	if get_tree() != null and visible:
 		get_tree().paused = false
@@ -255,15 +117,7 @@ func open() -> void:
 	if not visible:
 		_blocked_before = RoverController.input_blocked
 	_disarm()
-	if _reduced_effects_button != null:
-		_reduced_effects_button.set_pressed_no_signal(GameSettings.reduced_effects())
-	if _classic_look_button != null:
-		_classic_look_button.set_pressed_no_signal(not GameSettings.cute_look())
-	_name_switches()
-	if _volume != null:
-		_show_volume()
-	if _text_size_label != null:
-		_show_text_size()
+	_rows.refresh()
 	var alone: bool = is_alone()
 	_apply(alone)
 	_text.text = _body(alone)
@@ -307,7 +161,7 @@ func _body(alone: bool) -> String:
 
 func close() -> void:
 	_disarm()
-	_keep_volume()
+	_rows.keep()
 	RoverController.input_blocked = _blocked_before
 	if is_inside_tree():
 		get_tree().paused = false

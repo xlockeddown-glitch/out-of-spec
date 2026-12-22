@@ -404,7 +404,7 @@ func test_the_switches_say_on_or_off() -> String:
 	var pause := PauseUI.new()
 	_tree().root.add_child(pause)
 	var problem: String = ""
-	for button: CheckButton in [pause._reduced_effects_button, pause._classic_look_button]:
+	for button: CheckButton in [pause._rows.reduced_effects, pause._rows.classic_look]:
 		for on: bool in [true, false]:
 			button.button_pressed = on
 			if not button.text.contains(": ON" if on else ": OFF"):
@@ -412,8 +412,8 @@ func test_the_switches_say_on_or_off() -> String:
 	# Changed elsewhere, it is right again when the menu opens.
 	GameSettings.set_reduced_effects(true)
 	pause.open()
-	if problem == "" and not pause._reduced_effects_button.text.ends_with(": ON"):
-		problem = "Opened with it on: '%s'." % pause._reduced_effects_button.text
+	if problem == "" and not pause._rows.reduced_effects.text.ends_with(": ON"):
+		problem = "Opened with it on: '%s'." % pause._rows.reduced_effects.text
 	pause.close()
 	pause.free()
 	RoverController.input_blocked = blocked

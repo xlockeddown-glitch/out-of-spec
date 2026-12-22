@@ -24,6 +24,9 @@ const STOPPED_LINE: String = "Stopped trying. %s asks again."
 ## [PLACEHOLDER] What NEW FARM says first when there is a farm.
 const NEW_FARM_LINE: String = "Your other farms stay as they are, under %s. Continue will open the new one."
 const NEW_PLAYTEST_LINE: String = "The saved farm will be set aside, and Continue will open the new farm instead."
+## [PLACEHOLDER] The settings, also in the pause menu.
+const SETTINGS_BUTTON: String = "SETTINGS"
+const SETTINGS_LINE: String = "Kept on this PC, for every farm you play here."
 
 ## The save checked when the menu opened (SaveGame.check()).
 var _save: Dictionary = {}
@@ -38,6 +41,9 @@ var _address: LineEdit
 var _join_button: Button
 var _recent: VBoxContainer
 var _rejoin_buttons: VBoxContainer
+var _settings_button: Button
+var _settings_box: VBoxContainer
+var _settings: SettingsRows
 ## The address last asked.
 var _asked: String = ""
 ## The farm this player was cut off from, or "".
@@ -60,6 +66,7 @@ func _ready() -> void:
 	GameClock.paused = true
 	KeyBindings.load_saved()
 	GameSettings.apply_text_size()
+	GameSettings.start_screen()
 	CoopSession.joined.connect(_on_joined.unbind(1))
 	CoopSession.refused.connect(_on_refused)
 	CoopSync.farm_ready.connect(_on_farm_ready)
@@ -130,6 +137,8 @@ func _build() -> void:
 	if not SaveGame.playtest() and SaveGame.exists():
 		_button(_main_buttons, FarmShelfUI.TITLE, _show_farms)
 	_button(_main_buttons, CoopUI.JOIN_BUTTON, _show_join)
+	_button(_main_buttons, SETTINGS_BUTTON, _show_settings)
+	_settings_button = _main_buttons.get_child(-1) as Button
 	_button(_main_buttons, "QUIT", get_tree().quit)
 	_confirm_buttons = _button_box(inner)
 	_button(_confirm_buttons, "START A NEW FARM", _start_new)
@@ -149,6 +158,13 @@ func _build() -> void:
 	_join_buttons.move_child(_recent, 1)
 	_rejoin_buttons = _button_box(inner)
 	_button(_rejoin_buttons, STOP_BUTTON, _on_stop_rejoin)
+	_settings_box = _button_box(inner)
+	_settings = SettingsRows.new()
+	_settings_box.add_child(_settings)
+	_button(_settings_box, "BACK", _on_settings_back)
+	var back := _settings_box.get_child(1) as Button
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_settings.lead_down_to(back)
 
 
 func _button_box(parent: Node) -> VBoxContainer:
@@ -173,6 +189,7 @@ func _show_main() -> void:
 	_confirm_buttons.visible = false
 	_join_buttons.visible = false
 	_rejoin_buttons.visible = false
+	_settings_box.visible = false
 	_note.text = note_for(_save)
 	(_main_buttons.get_child(0) as Button).grab_focus()
 
@@ -232,6 +249,29 @@ func _show_farms() -> void:
 	farms.closed.connect(_rebuild)
 	_main_buttons.visible = false  # or the arrow keys would reach them from there
 	add_child(farms)
+
+
+func _show_settings() -> void:
+	if _starting:
+		return
+	_main_buttons.visible = false
+	_settings_box.visible = true
+	_note.text = SETTINGS_LINE
+	_settings.refresh()
+	_settings.full_screen.grab_focus()
+
+
+func _on_settings_back() -> void:
+	_settings.keep()
+	_show_main()
+	_settings_button.grab_focus()
+
+
+## Esc and the pad's B leave the settings.
+func _unhandled_input(event: InputEvent) -> void:
+	if _settings_box.visible and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_settings_back()
 
 
 func _show_join() -> void:
