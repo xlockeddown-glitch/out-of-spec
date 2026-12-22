@@ -7,8 +7,8 @@ extends RefCounted
 ## saved; the set is worked out from the cells found (GameState.found_blocks),
 ## which the save already lists and checks, so the host owns it and a guest is
 ## only told. Zone gauge-block caches (`cache_cell`, [ASSUMPTION]) hold only
-## pieces the farm has not found that fill a gap in the 81-piece set; exotic
-## low-expansion blocks (docs/design/zones.md §14.1 answer 11) are not built.
+## pieces the farm has not found that fill a gap in the 81-piece set; the
+## moons' caches give low-expansion blocks (LowExpansionBlocks), pieces like any other.
 ##
 ## The real composition of the standard 81-piece inch set is 9 blocks of
 ## 0.1001-0.1009 in, 49 of 0.101-0.149 in, 19 of 0.050-0.950 in and 4 of 1, 2, 3

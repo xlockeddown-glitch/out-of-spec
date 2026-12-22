@@ -1,0 +1,9 @@
+{
+  "_note": "Low-expansion gauge blocks (docs/design/zones.md section 14.1 answer 11, Ryan): found only on Phobos and Deimos. Read by scripts/metrology/low_expansion_blocks.gd. Every number is a [PLACEHOLDER].",
+  "low_expansion": {
+    "interval_multiplier": 2.0,
+    "_interval_multiplier_note": "[PLACEHOLDER] The calibration interval of a low-expansion block, as a multiple of an ordinary block's. A choice for the game, not a figure from a real material: a low expansion coefficient shrinks the temperature correction and its uncertainty, but it does not stop wear or long-term drift, which also decide how long an interval can run. No gauge block comes due in the game yet, so nothing acts on it.",
+    "one_day_in": 2,
+    "_one_day_in_note": "[PLACEHOLDER] On each moon, one day in this many has one find that holds a block (on Deimos only if a lost standard with a true label is among that day's crates)."
+  }
+}
