@@ -69,6 +69,7 @@ const GROUPS: Array[Dictionary] = [
 	] },
 	{ "title": "MENUS", "lines": [
 		{ "verb": "Pause", "action": &"open_pause" },
+		{ "verb": "End the day (go to bed)", "action": &"end_day" },
 		{ "verb": "Quests", "action": &"open_quests" },
 		{ "verb": "Skills", "action": &"open_skills" },
 		{ "verb": "Pets", "action": &"open_pets" },
@@ -316,7 +317,9 @@ static func key_text(line: Dictionary) -> String:
 		for action: StringName in line["move"]:
 			keys.append(Controls.key_label(action))
 		return " ".join(keys)
-	return Controls.key_labels(line["action"])
+	var keys: String = Controls.key_labels(line["action"])
+	# A verb with no key at all: the actions menu's key is the way to it.
+	return keys if keys != "" else "%s menu" % Controls.key_label(&"open_actions")
 
 
 ## The pad text of a line: "menu" for the verbs the actions menu carries, or the
