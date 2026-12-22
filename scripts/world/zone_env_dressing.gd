@@ -32,6 +32,7 @@ const KINDS: Dictionary[StringName, Vector3i] = {
 	&"zone_polar_co2_slab": Vector3i(14, 6, 12),
 	&"zone_salt_crust": Vector3i(16, 3, 16),
 	&"zone_valles_layered_slab": Vector3i(16, 12, 12),
+	&"zone_belt_ore_chunk": Vector3i(10, 8, 10),
 }
 
 ## Zone id -> { kind: weight }, added to the zone's density clutter list [PLACEHOLDER].
@@ -45,6 +46,7 @@ const WEIGHTS: Dictionary[String, Dictionary] = {
 	"colony_mine": {&"env_hematite_blueberries": 0.5, &"env_basalt_rubble_variant": 0.5, &"zone_salt_crust": 0.5},
 	"phobos": {&"env_old_lander_debris": 0.5, &"env_survey_stake_flag": 0.5, &"zone_phobos_grooved_rock": 0.5, &"zone_moon_regolith_boulder": 0.5},
 	"deimos": {&"env_old_lander_debris": 0.5, &"env_survey_stake_flag": 0.5, &"zone_moon_regolith_boulder": 0.5},
+	"asteroid_belt": {&"zone_belt_ore_chunk": 1.0, &"env_basalt_rubble_variant": 0.5, &"env_old_lander_debris": 0.125},
 }
 
 
@@ -54,5 +56,5 @@ static func extra(zone_id: String) -> Dictionary:
 
 
 
-## Slice 282 follow-ups: zone_ice_stalactite hangs from a ceiling the scatter has no height for,
-## and zone_belt_ore_chunk needs the belt wired into ZoneScatter.ZONES; both stay unplaced.
+## Slice 282 follow-up: zone_ice_stalactite hangs from a ceiling the scatter has no height for, so it
+## stays unplaced.
