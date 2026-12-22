@@ -393,6 +393,8 @@ func _is_due(id: String, today: int) -> bool:
 
 
 func jobs() -> void:
+	if GameState.ice_cores_held + GameState.deep_ice_cores_held > 0 and money() > KEEP_CR * 2:
+		await act(&"send_ice_core")
 	for i: int in range(GameState.job_board.size() - 1, -1, -1):
 		await act(&"accept_job", [i])
 	if not GameState.active_jobs.is_empty() and await to_dome():
@@ -580,6 +582,8 @@ func story(prefix: String) -> int:
 		spots.append(BridgeCase.spot(GameState))
 	elif prefix == "claim_" and bool(GameState.claim_state.weighed) and not ClaimCase.is_good(GameState.claim_state):
 		await _claim_lines()
+	if prefix == "survey_" and kind != RANDOM:
+		return await Stories.survey(self)
 	if prefix == "well_" and kind != RANDOM:
 		await Stories.well(self)
 	elif prefix == "barrel_" and kind != RANDOM:
@@ -623,6 +627,11 @@ func story(prefix: String) -> int:
 
 ## Two sight lines from the rover, and the stake where they cross.
 func _claim_lines() -> void:
+	await act(&"zero_steering")  # the lines are only as straight as it is
+	var old: Variant = GameState.claim_state.get("stake")
+	if old is Dictionary and not old.is_empty():
+		await on_foot(ClaimCase._v(old["at"]))
+		await act(&"claim_pull")
 	for from: Vector2 in [ClaimCase.CENTER + Vector2(14, 0), ClaimCase.CENTER + Vector2(0, 14)]:
 		await drive(from)
 		await act(&"claim_survey")
@@ -726,11 +735,11 @@ func _layout(zone: String, depth: int) -> Dictionary:
 ## Every thing with an id on today's floor: the rover goes to it and tries what the zone's commands do.
 func zone_floor(zone: String, depth: int) -> void:
 	var day: int = GameClock.get_day_index()
-	await act(&"set_rover_lights", [true])
+	await act(&"set_rover_lights", [depth > 0 or zone != ZoneDepth.ZONE])  # the Sentinel bolts from lights
 	await act(&"read_cave_probe")
 	await act(&"survey_ore")
 	if zone == ZoneDepth.ZONE and depth == 0:
-		_move_rover_to(GameState.TUNNEL_ROVER, GameState.SENTINEL_AT, 20.0)
+		_move_rover_to(GameState.TUNNEL_ROVER, GameState.SENTINEL_AT + Vector3(3, 0, 0), 20.0)
 		await act(&"catch_sentinel", [clampf(GameState.hygrometer.error + GameState._species_number(GameState.SENTINEL, "ideal_humidity_pct"), 0.0, 100.0)])
 		for spot: String in LavaHub.SPOTS:
 			_move_rover_to(GameState.TUNNEL_ROVER, LavaHub.spot_position(spot), 15.0)
@@ -750,13 +759,27 @@ func zone_floor(zone: String, depth: int) -> void:
 		_move_rover_to(GameState.TUNNEL_ROVER, ZoneDepth.lift_position(depth), 20.0)
 		await act(&"repair_lift")
 	var today: Dictionary = _layout(zone, depth) if depth > 0 else {}
+	# What a floor of each zone asks for, before its finds.
+	for pool: Dictionary in today.get("pools", []):
+		_move_rover_to(GameState.TUNNEL_ROVER, _beside_pool(pool), 12.0)
+		await act(&"use_pump", [pool["id"], day])
+	for fall: Dictionary in today.get("rockfalls", []):
+		_move_rover_to(GameState.TUNNEL_ROVER, MineDepth.rockfall_position(fall), 12.0)
+		await act(&"shore_room", [fall["id"], day])
+	var also: Array = { "lava_tubes": [&"clear_loose_basalt", &"enter_vent"], "colony_mine": [&"clear_bad_air", &"make_charge_safe"], "flooded_aquifer": [&"shut_valve"] }.get(zone, [])
 	for thing: Array in things_in(today):
 		if today.has("grid") and thing[1] is Vector2i:
 			_move_rover_to(GameState.TUNNEL_ROVER, TunnelRock.at_in(today["grid"], thing[1]), 12.0)
-		for action: StringName in [&"clear_loose_basalt", &"shore_room", &"clear_bad_air", &"make_charge_safe", &"shut_valve", &"use_pump", &"enter_vent", &"take_find", &"take_find_result"]:
+		for action: StringName in also + [&"take_find"]:
 			if await act(action, [day] if action == &"clear_loose_basalt" else [thing[0], day]):
 				break
 		await act(&"catch_vent_spider", [GameState.sensors["terrarium_thermometer"].error + 40.0])
+
+
+## The shallow end of a pool, where the pump reaches.
+static func _beside_pool(pool: Dictionary) -> Vector3:
+	var box: Rect2 = AquiferDepth.pool_metres(pool)
+	return Vector3(box.position.x - 1.0, 0, box.get_center().y)
 
 
 ## [id, cell] of every row with both, anywhere in a floor's layout.

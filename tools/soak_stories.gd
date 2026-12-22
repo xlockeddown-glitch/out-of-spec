@@ -5,7 +5,7 @@ extends RefCounted
 ## First word of the commands -> what to say, in order. Each line is asked for until it is refused.
 const SAID: Dictionary[String, Array] = {
 	"claim_": [["scoop"], ["hook", "empty"], ["hook", "tin"], ["weigh", 0], ["weigh", 1], ["weigh", 2], ["weigh", 3]],
-	"river_": [["power", true], ["speed", 15], ["listen"], ["test", "before", 100], ["trim", "before"], ["test", "before", 100], ["test", "after", 100], ["trim", "after"], ["test", "after", 100], ["prove", 30.0], ["set_meter"], ["prove", 30.0]],
+	"river_": [["power", true], ["speed", 15], ["listen"], ["test", "before", 100], ["trim", "before"], ["test", "before", 100], ["test", "after", 100], ["trim", "after"], ["test", "after", 100], ["prove", 0.0], ["set_meter"], ["prove", 0.0]],
 	"downstream_": [["talk", "fish"], ["talk", "smell"], ["talk", "panel"], ["talk", "tap"], ["talk", "gauge"], ["talk", "pump_told"], ["talk", "meter_told"], ["talk", "range_told"], ["water", "farm"], ["water", "colony"], ["talk", "old_one"], ["old_one", "release"], ["old_one", "keep"]],
 	"plant_": [["filter_check"], ["filter_service"], ["filter_check"], ["feed", 4], ["feed", 8], ["feed", 12], ["feed", 16], ["feed", 20], ["set_range", 100], ["feed", 4], ["feed", 8], ["feed", 12], ["feed", 16], ["feed", 20], ["dip"], ["zero_level"], ["dip"], ["balance"], ["deliver", "farm", 200], ["deliver", "colony", 200]],
 	"short_": [["hear"], ["weigh", "own", "check"], ["weigh", "own", "half"], ["weigh", "own", "full"], ["weigh", "bnh", "check"], ["weigh", "bnh", "half"], ["weigh", "bnh", "full"], ["read"], ["name", "percent"], ["name", "fixed"], ["name", "step"], ["name", "scale"], ["name", "sticker"], ["settle", "quiet"]],
@@ -25,7 +25,6 @@ const SAID: Dictionary[String, Array] = {
 	"recal_": [["start", []], ["send"], ["ask"]],
 	"transfer_": [["sign"], ["read", "ice"], ["read", "gallium"], ["call", "in"], ["call", "unsure"], ["call", "out"], ["kettle"]],
 	"maybe_": [["tea"], ["hold_bench", true]],
-	"survey_": [["sight"], ["look"], ["answer", "offset"], ["answer", "turn"], ["answer", "scale"], ["answer", "scatter"], ["dig"]],
 }
 
 
@@ -35,10 +34,35 @@ static func lines(prefix: String, commands: Node, words: RefCounted) -> Array:
 	for row: Array in SAID.get(prefix, []):
 		var action := StringName(prefix + str(row[0]))
 		if action in commands.ACTIONS:
+			if row == ["prove", 0.0]:  # long enough to fill most of the tank, as the meter tells a player
+				var liters_per_s: float = maxf(RiverPump.true_flow_lpm_state(GameState.river_state) / 60.0, 0.01)
+				row = ["prove", clampf(RiverPump.num("TANK_L") * 0.85 / liters_per_s, 1.0, RiverPump.num("PROVE_MAX_S"))]
 			var fitted: Variant = words.fit(commands, action, row.slice(1))
 			if fitted is Array:
 				out.append([action, fitted])
 	return out
+
+
+## Orin's pins: a sight from each cross, a look at each foot, the moved pin left out, then the hole.
+static func survey(farmer: RefCounted) -> int:
+	var done: int = 0
+	for use: Dictionary in SurveyCase._uses(GameState.survey_state):
+		await farmer.on_foot(use["at"])
+		if use["survey"] == "sight":
+			done += int(await farmer.act(&"survey_sight"))
+		elif use["survey"] == "foot":
+			done += int(await farmer.act(&"survey_look"))
+	for use: Dictionary in SurveyCase._uses(GameState.survey_state):
+		if use["survey"] != "board":
+			continue
+		await farmer.on_foot(use["at"])
+		await farmer.act(&"survey_leave_out", [SurveyCase.ROZ_PIN, true])
+		if await farmer.act(&"survey_answer", [SurveyCase.RIGHT_KIND]):
+			done += 1
+			await farmer.on_foot(SurveyCase._v(GameState.survey_state.answer.at))
+			done += int(await farmer.act(&"survey_dig"))
+			break
+	return done
 
 
 ## Roz's rig, from the pad to the last pipe: it stands at the stake and minds the line's true pressure.

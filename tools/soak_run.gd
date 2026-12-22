@@ -24,6 +24,8 @@ var stage: Node
 var days: int = 0
 ## Times the game itself changed the scene (the 02:00 rescue does).
 var opened_by_game: int = 0
+## Opening an older save: what is not as it was written, for a person to read. New fields are left out.
+var loaded_as: Array = []
 ## What a run with a guest adds to its report.
 var extra: Dictionary = {}
 var world_seed: int = 0
@@ -93,7 +95,14 @@ func make_farmer(who: String, kind: String) -> RefCounted:
 func open_farm() -> String:
 	if options.has("load"):
 		var copy: Error = DirAccess.copy_absolute(str(options["load"]), ProjectSettings.globalize_path(SaveGame.DEFAULT_PATH))
-		return "Could not copy the save (%d)." % copy if copy != OK else SaveGame.continue_farm()
+		if copy != OK:
+			return "Could not copy the save (%d)." % copy
+		var had: Dictionary = SaveGame.from_bytes(FileAccess.get_file_as_bytes(str(options["load"])), "The old save")
+		var refused: String = SaveGame.continue_farm()
+		if refused == "" and had.has("data"):
+			_doing = "opening an older build's save"
+			loaded_as = Checks.differences(had["data"]["farm"], GameState.farm_to_dict(), "", 40).filter(func(row: String) -> bool: return not ": new " in row)
+		return refused
 	var problem: String = SaveGame.start_new()
 	if problem != "":
 		return problem
@@ -308,6 +317,8 @@ func report() -> void:
 		"last_day": GameClock.get_day_index(), "seconds": (Time.get_ticks_msec() - started) / 1000.0, "scenes_opened_by_the_game": opened_by_game, "commands": asked, "commands_done": done,
 		"kinds_done": commands.ACTIONS.size() - never.size(), "kinds": commands.ACTIONS.size(), "never_done": never, "been": farmer.been.keys() if farmer != null else [],
 		"faults": faults.values(), "days": rows, "open_quests": stuck, "tally": tally, "audits": GameState.audit_log.duplicate(true), "calibrations": calibrations() }
+	if not loaded_as.is_empty():
+		out["loaded_as"] = loaded_as
 	out.merge(extra)
 	var folder: String = str(options.get("out", ""))
 	if folder != "":
