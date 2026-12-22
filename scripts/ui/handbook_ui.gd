@@ -9,7 +9,8 @@ extends Control
 ## A sensor is asked for its name and how its unit is written, and nothing else.
 ##
 ## A pad or the arrows walk the words and turn the page as they go, right goes to SEE ALSO,
-## and a letter key jumps to the next word that starts with it.
+## and a letter key jumps to the next word that starts with it. A page too long for its room
+## scrolls: the wheel, the right stick, or on SEE ALSO the D-pad.
 
 signal closed
 
@@ -34,6 +35,8 @@ const AROUND_PX := Vector2(530.0, 246.0)
 ## Low enough for the whole list to stand on the page without scrolling.
 const ROW_H: float = 33.0
 const LINK_H: float = 40.0
+## [PLACEHOLDER] How much of the page's height one press of the D-pad scrolls.
+const STEP_PART: float = 0.6
 
 var _scroll: ScrollContainer
 var _page: VBoxContainer
@@ -47,6 +50,10 @@ var _see_buttons: Array[Button] = []
 ## Which entry the page shows.
 var _index: int = -1
 var _blocked_before: bool = false
+## Whether the last press was the D-pad's: it goes down a long page itself.
+var _by_dpad: bool = false
+## The part of a pixel the stick has still to scroll.
+var _stick_carry: float = 0.0
 
 
 ## Opens it over the guide, in the guide's place; the guide comes back when it closes.
@@ -122,7 +129,8 @@ func _build() -> void:
 	_page.add_theme_constant_override(&"separation", 16)
 	_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# A long page has no room beside a larger text size, so it scrolls: its word shows the top,
-	# and going on to SEE ALSO shows the rest. The mouse wheel works too.
+	# and going on to SEE ALSO shows the rest. The mouse wheel and the right stick work too, and the
+	# D-pad goes down it from SEE ALSO a step at a time.
 	_page_scroll = ScrollContainer.new()
 	_page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -226,7 +234,9 @@ func _show_links(entry: Dictionary) -> void:
 		var button: Button = _small_button(str(_entries[to]["word"]), LINK_H)
 		# Its row takes the focus, and that turns the page.
 		button.pressed.connect(func() -> void: _rows[to].grab_focus())
-		button.focus_entered.connect(func() -> void: _page_scroll.scroll_vertical = ceili(_page.size.y))
+		button.focus_entered.connect(func() -> void:
+			if not _by_dpad:
+				_page_scroll.scroll_vertical = ceili(_page.size.y))
 		_see_row.add_child(button)
 		_see_buttons.append(button)
 	var row: Button = _rows[_index]
@@ -399,6 +409,33 @@ static func _is_number(value: Variant) -> bool:
 
 
 # --- Keys ---------------------------------------------------------------------------
+
+## The right stick scrolls the page while it is held, at the pace of the phone's log. Page Up and
+## Page Down are the same actions, and do nothing here.
+func _process(delta: float) -> void:
+	var axis: float = Input.get_axis(&"phone_scroll_up", &"phone_scroll_down")
+	if not visible or PlaytestNotes.is_typing() or is_zero_approx(axis) or Input.is_key_pressed(KEY_PAGEUP) or Input.is_key_pressed(KEY_PAGEDOWN):
+		_stick_carry = 0.0
+		return
+	_stick_carry += axis * FieldPhoneHUD.LOG_STICK_SPEED * delta
+	var whole: int = int(_stick_carry)
+	_stick_carry -= float(whole)
+	_page_scroll.scroll_vertical += whole
+
+
+## On SEE ALSO the D-pad goes down a long page, or back up it, before it leaves. The arrow keys leave at once.
+func _input(event: InputEvent) -> void:
+	if not visible or PlaytestNotes.is_typing():
+		return
+	_by_dpad = event is InputEventJoypadButton
+	if not _by_dpad or not get_viewport().gui_get_focus_owner() in _see_buttons:
+		return
+	var way: int = int(event.is_action_pressed(&"ui_down")) - int(event.is_action_pressed(&"ui_up"))
+	var before: int = _page_scroll.scroll_vertical
+	_page_scroll.scroll_vertical += way * ceili(_page_scroll.size.y * STEP_PART)
+	if _page_scroll.scroll_vertical != before:
+		get_viewport().set_input_as_handled()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
