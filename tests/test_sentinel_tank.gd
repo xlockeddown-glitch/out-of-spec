@@ -106,11 +106,11 @@ func test_a_value_not_set_is_not_zero() -> String:
 		if not is_equal_approx(gs.enclosure_humidity(SENTINEL), 80.0):
 			return "The tank must sit at its ideal."
 		# A species with no ideals yet, as if it were caught.
-		gs.enclosures = { "crystal_weaver": gs.enclosures[SENTINEL] }
+		gs.enclosures = { "basalt_thermal_vent": gs.enclosures[SENTINEL] }
 		gs._tick_molt(1.0)
-		if gs.enclosures["crystal_weaver"]["molt_progress"] != 0.0 or gs.enclosure_text("crystal_weaver") != "MOLT PAUSED: humidity not set":
-			return "Got %s" % gs.enclosure_text("crystal_weaver")
-		if not is_nan(gs.enclosure_humidity_reading("crystal_weaver")):
+		if gs.enclosures["basalt_thermal_vent"]["molt_progress"] != 0.0 or gs.enclosure_text("basalt_thermal_vent") != "MOLT PAUSED: humidity not set":
+			return "Got %s" % gs.enclosure_text("basalt_thermal_vent")
+		if not is_nan(gs.enclosure_humidity_reading("basalt_thermal_vent")):
 			return "An ideal not set has no reading."
 		return "")
 

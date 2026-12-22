@@ -91,7 +91,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"repairs": ["display_name", "target", "parts", "credits", "min_level", "source"],
 		"upgrades": ["display_name", "target", "parts", "credits", "min_level", "source", "wear_factor"],
 	},
-	&"economy": {},
+	&"economy": { "kestrel_spiders": ["lab_gate", "price_credits", "price_ore"] },
 	&"props": {},
 	&"skills": {
 		"skills": ["display_name", "scope"],

@@ -25,6 +25,11 @@ const TOAST_SECONDS_PER_CHAR: float = 0.04
 @onready var _terracotta_tank: Terrarium = %TerracottaTank
 @onready var _terracotta_click: Clickable = %TerracottaTank/Inspect
 @onready var _terracotta_stand: Node3D = %TerracottaStand
+## Kestrel's two slings, each with its stand: out of sight until bought.
+@onready var _kestrel_tanks: Dictionary[Terrarium, Node3D] = {
+	%SilkSpinnerTank: %SilkSpinnerStand,
+	%CrystalWeaverTank: %CrystalWeaverStand,
+}
 @onready var _bench_ui: CalBenchUI = %CalBenchUI
 @onready var _plan_board: Clickable = %PlanBoardClick
 @onready var _plan_board_ui: PlanBoardUI = %PlanBoardUI
@@ -212,6 +217,13 @@ func _ready() -> void:
 	_terracotta_tank.spool_pickup.clicked.connect(_on_terracotta_spool_clicked)
 	GameState.enclosures_changed.connect(_refresh_terracotta_tank)
 	_refresh_terracotta_tank()
+	for tank: Terrarium in _kestrel_tanks:
+		tank.spool_pickup.verb = VERB_SPOOL
+		tank.spool_pickup.clicked.connect(_on_kestrel_spool_clicked.bind(tank.species_id))
+		(tank.get_node("Inspect") as Clickable).verb = VERB_INSPECT
+		(tank.get_node("Inspect") as Clickable).clicked.connect(_on_kestrel_tank_clicked.bind(tank.species_id))
+	GameState.enclosures_changed.connect(_refresh_kestrel_tanks)
+	_refresh_kestrel_tanks()
 	GameState.enclosures_changed.connect(_refresh_sentinel_hint)
 	_refresh_sentinel_hint()
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
@@ -561,16 +573,37 @@ func _refresh_terracotta_tank() -> void:
 
 
 func _on_terracotta_clicked() -> void:
-	var id: String = _terracotta_tank.species_id
+	_substrates.inspect(_terracotta_tank.species_id, _climate_text(_terracotta_tank.species_id))
+
+
+## "Terracotta Knee: ideal (27 ± 2.5) °C and relative humidity (40 ± 6) %."
+func _climate_text(id: String) -> String:
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, StringName(id))
-	_substrates.inspect(id, "Terracotta Knee: ideal (%s ± %s) °C and relative humidity (%s ± %s) %%." % [
+	return "%s: ideal (%s ± %s) °C and relative humidity (%s ± %s) %%." % [_field(species, "common_name", "?"),
 		_field(species, "ideal_temp_c", "?"), _field(species, "temp_tolerance_c", "?"),
-		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?")])
+		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?")]
 
 
 func _on_terracotta_spool_clicked() -> void:
 	if await FarmCommands.request(&"collect_enclosure_spool", [_terracotta_tank.species_id]):
 		_toast("Collected 1 Terracotta Knee spool.")
+
+
+func _refresh_kestrel_tanks() -> void:
+	for tank: Terrarium in _kestrel_tanks:
+		var owned: bool = GameState.is_caught(tank.species_id)
+		tank.visible = owned
+		_kestrel_tanks[tank].visible = owned
+		(tank.get_node("Inspect") as Clickable).enabled = owned
+
+
+func _on_kestrel_tank_clicked(species_id: String) -> void:
+	_substrates.inspect(species_id, _climate_text(species_id))
+
+
+func _on_kestrel_spool_clicked(species_id: String) -> void:
+	if await FarmCommands.request(&"collect_enclosure_spool", [species_id]):
+		_toast("Collected 1 %s spool." % Substrates.species_name(species_id))
 
 
 func _on_calibration_recorded(record: Dictionary) -> void:
