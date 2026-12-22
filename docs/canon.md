@@ -47,8 +47,14 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Pim | Ondine's son, 11 | Maps everything, including lunch |
 | Nana Bea | Ondine's mother | Knits, drives too fast, and is missing: she was asleep in the supply pod when it fell away |
 | Ballast | The Quills' cargo-balancing robot | Round and devoted; hates to worry anyone, so it shrinks every error it reports |
+| Tamsin Oduya | Evenkeel volunteer, 19, leads because she had the list | Quick and precise; scared of being wrong in front of people |
+| Ferro Aldana | Evenkeel volunteer, 18, mechanic | Cheerful; talks to machines and apologises to bolts |
+| Posy Achterberg | Evenkeel volunteer, 17, gardener | Soft, stubborn, funny by accident; brought one pea, Gerald |
+| Dov Hamlin | Evenkeel volunteer, 20, the doubter | Dry; the best checker of the four |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
+
+**Evenkeel** is a second home in orbit, an ageing ring of about 240 people. Tamsin, Ferro, Posy and Dov came down from it in a laundry pod and settled west of the farm. Evenkeel and these four are official (Ryan, 2026-12-21) and are in the game from slice 416.
 
 The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what she got wrong and what she learned (slice 377). The cases so far are Air Mail, Vance's Second Nose, The Hiccuping Heater and The Seed Cannon. [PLACEHOLDER] Episodes 5 to 7 add their cards automatically from each case's `sorry` text.
 

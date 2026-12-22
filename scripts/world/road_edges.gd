@@ -288,7 +288,8 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 			LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
 			BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
-			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
+			GroundfallCamp.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot)
 	out.append_array(FrostDressing.feature_footprints(world_seed).values())

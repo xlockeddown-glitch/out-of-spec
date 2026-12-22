@@ -18,7 +18,7 @@
   "_taming_note": "[PLACEHOLDER] Taming XP amounts and activity tiers. Species have their own taming requirements, and each optional help unlocks at its training tier.",
   "skill_groups": ["Lab", "Farm", "Field", "On foot", "Craft", "Social"],
   "skills": [
-    { "id": "calibration", "display_name": "Calibration", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 50, "source": "calibrate_player" }, { "min_level": 1, "xp": 25, "source": "calibrate_found_oot" }, { "min_level": 1, "xp": 25, "source": "calibrate_robot_player" }, { "min_level": 1, "xp": 0.5, "source": "job_done" }, { "min_level": 1, "xp": 5, "source": "weigh_belt_sample" }, { "min_level": 1, "xp": 5, "source": "log_dose_badge" }, { "min_level": 1, "xp": 5, "source": "take_moon_core"  } ],
+    { "id": "calibration", "display_name": "Calibration", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 50, "source": "calibrate_player" }, { "min_level": 1, "xp": 25, "source": "calibrate_found_oot" }, { "min_level": 1, "xp": 25, "source": "calibrate_robot_player" }, { "min_level": 1, "xp": 25, "source": "reject_proposal" }, { "min_level": 1, "xp": 0.5, "source": "job_done" }, { "min_level": 1, "xp": 5, "source": "weigh_belt_sample" }, { "min_level": 1, "xp": 5, "source": "log_dose_badge" }, { "min_level": 1, "xp": 5, "source": "take_moon_core"  } ],
       "description": "Calibrating instruments on the bench: faster work and a smaller as-left error.",
       "milestones": [
         { "level": 10, "text": "Bench time −18 %, as-left error −11 %; the robots' CALIBRATE card needs Calibration 10." },
@@ -633,6 +633,7 @@
     { "id": "commission_robot", "skill": "robotics", "xp": 125, "how": "commission robots" },
     { "id": "robot_job", "skill": "robotics", "xp": 5, "how": "have robots do jobs" },
     { "id": "calibrate_robot", "skill": "robotics", "xp": 25, "how": "calibrate robots" },
+    { "id": "reject_proposal", "skill": "calibration", "xp": 25, "how": "reject a robot's bad calibration proposal" },
     { "id": "service_wheels", "skill": "robotics", "xp": 25, "how": "service the wheels" },
     { "id": "calibrate_robot_player", "skill": "calibration", "xp": 25, "how": "calibrate robots" },
     { "id": "job_done", "skill": "calibration", "xp": 0.5, "per": "credit paid", "how": "finish paid jobs" },

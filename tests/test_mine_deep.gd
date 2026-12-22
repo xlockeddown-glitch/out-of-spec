@@ -804,7 +804,7 @@ func _lights(node: Node) -> int:
 
 
 ## The scene built at `depth` of today: { "lights": its lights outside the rock, "bright": the
-## summed albedo brightness of the decor's materials, "meshes": how many it summed }.
+## mean albedo brightness of the decor's materials, "meshes": how many it summed }.
 func _scene_at(depth: int) -> Dictionary:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	GameState.rover_zone = ZONE
@@ -835,7 +835,7 @@ func _scene_at(depth: int) -> Dictionary:
 			if material is StandardMaterial3D:
 				bright += (material as StandardMaterial3D).albedo_color.v
 				meshes += 1
-	var out: Dictionary = { "lights": _lights(scene) - _lights(rock), "bright": bright, "meshes": meshes, "clashes": clashes }
+	var out: Dictionary = { "lights": _lights(scene) - _lights(rock), "bright": bright / maxf(meshes, 1.0), "meshes": meshes, "clashes": clashes }
 	root.remove_child(scene)
 	scene.free()
 	return out
