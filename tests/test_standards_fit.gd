@@ -150,7 +150,7 @@ func test_what_the_bench_and_the_tag_say() -> String:
 			return "Tag on the source or the kit names the wrong instruments."
 		gs.calibrate(gs.HANGING_SCALE_ID)
 		var chain: Dictionary = gs.traceability_chain(gs.HANGING_SCALE_ID)
-		var expected: String = "Field scale ← Mass set (%s, day 1) ← OIRM" % gs.certificates[gs.MASS_SET_ID]["id"]
+		var expected: String = "Field scale <- Mass set (%s, day 1) <- OIRM" % gs.certificates[gs.MASS_SET_ID]["id"]
 		return "" if chain == { "traceable": true, "text": expected } else "Chain: %s" % chain)
 
 
