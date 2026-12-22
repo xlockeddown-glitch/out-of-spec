@@ -94,13 +94,14 @@ const SHOWN_BY: Dictionary = {
 	&"downstream_changed": ["downstream_state"],
 	&"short_changed": ["short_state"],
 	&"marmalade_changed": ["marmalade_state"],
+	&"door_changed": ["door_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -122,6 +123,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
 	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	snapshot.erase("marmalade_secret")
+	snapshot.erase("door_secret")  # The dome door's true leak is the host's alone (slice 405).
 	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
 	if bytes.size() > MAX_BYTES:

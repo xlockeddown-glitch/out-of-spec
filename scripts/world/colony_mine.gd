@@ -442,8 +442,10 @@ func _tell_hub() -> void:
 			_tell_tip(&"rockfall")
 		BAD_AIR:
 			_hud.push_log("BAD AIR: press %s to run a fan (%d held)." % [Controls.prompt(&"interact"), GameState.mine_fans])
+			_tell_tip(&"bad_air")
 		CHARGE:
 			_hud.push_log("OLD CHARGE: press %s to make it safe." % Controls.prompt(&"interact"))
+			_tell_tip(&"charge")
 
 
 func _hub_verb(target: Dictionary) -> String:

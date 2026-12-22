@@ -591,7 +591,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/odalys/quests/gossamer_link_offer",
       "steps": [
-        { "id": "seat_silk", "text": "Seat a whole Orbital Silk-Spinner spool in the relay dish.",
+        { "id": "seat_silk", "text": "Seat a whole Orbital Silk-Spinner spool in the relay dish. Kestrel sells the spider on solar flare nights.",
           "check": "relay_spool", "species": "orbital_silk_spinner" },
         { "id": "calibrate_dish", "text": "Complete 1 traceable, on-time calibration of the relay dish azimuth.",
           "check": "count", "log": "cal_log",
@@ -611,7 +611,7 @@
       "offer_line": "npcs/odalys/quests/larder_offer",
       "_note": "[PLACEHOLDER] Slice 63. Dock the crate and calibrate the bed instruments on Phobos. Release pays 1500 credits and 13840 lab XP (larder.md Q5a, about one level at 60).",
       "steps": [
-        { "id": "colony", "text": "Hold 6 whole Orbital Silk-Spinner spools: the colony Lin will crate.",
+        { "id": "colony", "text": "Hold 6 whole Orbital Silk-Spinner spools: the colony Lin will crate. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "orbital_silk_spinner", "at_least": 6 },
         { "id": "tolerance", "text": "Keep the Orbital Silk-Spinner colony inside its climate band (14 C, 45 % relative humidity).",
           "check": "colony_in_tolerance", "species": "orbital_silk_spinner" },
@@ -652,7 +652,7 @@
       "giver": "oirm",
       "title": "The Master Audit",
       "scope": "farm",
-      "gates": { "lab_gate": "master_audit", "band": "Accredited" },
+      "gates": { "lab_gate": "master_audit", "band": "Trusted" },
       "offer": { "when": "always" },
       "offer_line": "npcs/oirm/quests/master_audit_offer",
       "steps": [
@@ -674,7 +674,7 @@
       "steps": [
         { "id": "seat_spinner", "text": "Seat a whole Orbital Silk-Spinner spool in the relay dish.",
           "check": "relay_spool", "species": "orbital_silk_spinner" },
-        { "id": "crystal_silk", "text": "Hold 3 whole Crystal Weaver silk spools in stock.",
+        { "id": "crystal_silk", "text": "Hold 3 whole Crystal Weaver silk spools in stock. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "crystal_weaver", "at_least": 3 },
         { "id": "calibrations", "text": "Complete 5 traceable, on-time calibrations by your own hand after this contract opens.",
           "check": "count", "log": "cal_log",
@@ -930,6 +930,21 @@
           "check": "state_is", "state": "barrel_stage", "is": ["sold"] }
       ],
       "rewards": { "credits": 100, "lab_xp": 80, "phone": "First barrel weighed and paid for. Good work out there! [PLACEHOLDER]" }
+    },
+    {
+      "id": "door_grease", "kind": "story", "giver": "bram", "title": "Door Grease", "scope": "farm",
+      "gates": {},
+      "offer": { "when": "state_is", "state": "door_stage", "is": ["ask", "held", "greased", "done"] },
+      "offer_line": "npcs/bram/quests/door_grease_offer",
+      "steps": [
+        { "id": "before", "text": "On foot at the dome door, hold the pressure and see how fast it drops.",
+          "check": "state_is", "state": "door_stage", "is": ["held", "greased", "done"] },
+        { "id": "grease", "text": "Grease the door seal with the wax Bram kept back.",
+          "check": "state_is", "state": "door_stage", "is": ["greased", "done"] },
+        { "id": "after", "text": "Hold the pressure again. The loss must fall by more than its uncertainty.",
+          "check": "state_is", "state": "door_stage", "is": ["done"] }
+      ],
+      "rewards": { "credits": 0, "lab_xp": 60, "phone": "npcs/bram/quests/door_grease_done" }
     },
     {"id": "somethings_biting", "kind": "story", "giver": "rill", "title": "Something's Biting", "scope": "farm", "gates": {}, "offer": {"when": "day_at_least", "day": 4}, "offer_line": "I'm Rick. I keep the pump on the river. The fish are biting, if you've got a rod. [PLACEHOLDER]", "steps": [{"id": "fish", "text": "Catch a fish in the West River.", "check": "state_is", "state": "downstream_stage", "is": ["fish", "smell", "panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "smell", "text": "Tell Rick Stewart about it, at the pump house on the west bank.", "check": "state_is", "state": "downstream_stage", "is": ["smell", "panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 40, "lab_xp": 30, "phone": "Rick here. I sniffed the river. You're right. Coins. [PLACEHOLDER]"}},
     {"id": "says_its_fine", "kind": "story", "giver": "rill", "title": "The Plant That Says It's Fine", "scope": "farm", "gates": {"quest_done": "somethings_biting"}, "offer": {"when": "always"}, "offer_line": "The water plant says it's fine. Come and hear it say so. [PLACEHOLDER]", "steps": [{"id": "panel", "text": "Ask Rick to read you the plant's panel.", "check": "state_is", "state": "downstream_stage", "is": ["panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "tap", "text": "Open the tap with Rick.", "check": "state_is", "state": "downstream_stage", "is": ["tap", "gauge", "pump", "pump_told", "meter", "meter_told", "range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]}], "rewards": {"credits": 40, "lab_xp": 30, "phone": "Every light is green and I don't know what green means any more. [PLACEHOLDER]"}},

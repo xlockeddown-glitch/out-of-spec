@@ -206,6 +206,7 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 	if choir == null or heater == null or cannon == null or door == null or weigher == null or dial == null or beans == null \
 			or room.sorry_cards.size() != order.size() or door.get_child_count() == 0 or weigher.get_child_count() == 0:
 		return "The heater, cannon, door, scale, dial, beans or sorry cards are missing."
+	var why := ""
 	for solved: int in order.size() + 1:
 		for open: bool in [false, true]:
 			if open and solved == order.size():
@@ -234,10 +235,17 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 			if at_spot != 1:
 				return "%s: %d machines at the spot." % [label, at_spot]
 			var heater_seen := solved > 2 or (solved == 2 and open)
-			# The cannon, door and scale have nowhere to wait, so they only show at the spot (slice 378).
-			if heater.visible != heater_seen or cannon.visible != (here == "cannon") or door.visible != (here == "door") \
-					or weigher.visible != (here == "scale") or choir.visible != (here == "choir"):
+			# Once seen, each machine stays: at the spot, or waiting in its own place (slice 402).
+			if heater.visible != heater_seen or cannon.visible != (solved > 3 or (solved == 3 and open)) \
+					or door.visible != (solved > 4 or (solved == 4 and open)) or weigher.visible != (solved > 5 or (solved == 5 and open)) \
+					or choir.visible != (here == "choir"):
 				return "%s: the heater, cannon, door, scale or choir shows at the wrong time." % label
+			for pair: Array in [["chute", room._chute], ["robot", room._robot], ["heater", heater], ["cannon", cannon], ["door", door], ["scale", weigher]]:
+				if pair[1].visible and pair[0] != here and pair[1].position != MaybeRoom.ASIDE[pair[0]]:
+					return "%s: the %s isn't waiting in its place." % [label, pair[0]]
+			why = _crowding(scene, room)
+			if why != "":
+				return "%s: %s" % [label, why]
 			if room._face.visible != room._robot.visible:
 				return "%s: the face belongs to the robot." % label
 			if beans.visible != (GameState.maybe_state.open == "seed_cannon"):
@@ -253,6 +261,60 @@ func _heater_cannon_and_wall(scene: WalkAreaScene, room: MaybeRoom) -> String:
 	GameState.maybe_state = MaybeCase.clean()
 	GameState.maybe_changed.emit()
 	return ""
+
+
+## Slice 402: the machines on show stand on the floor, apart from each other, the stations, the rug, the plant and the ways between.
+func _crowding(scene: WalkAreaScene, room: MaybeRoom) -> String:
+	var area := scene.area
+	# Seen from above, x and z.
+	var taken: Dictionary[String, Rect2] = {
+		"plant": Rect2(5.55, 0.95, 1.0, 1.4),  # Its pot and the leaves around it.
+		"rug": Rect2(-1.95, -1.15, 3.9, 3.9),
+	}
+	for station: String in ["tibby", "board", "bench", "tube", "wall"]:
+		var at := area.cell_to_world(MaybeRoom.CELLS[station])
+		taken[station] = Rect2(at.x - 1.0, at.z - 0.6, 2.0, 1.2)
+	for cell: Vector2i in [area.spawn_cell, area.hatch_cell]:
+		var at := area.cell_to_world(cell)
+		taken["way in %s" % cell] = Rect2(at.x - 1.0, at.z - 1.0, 2.0, 2.0)
+	var blocked: Dictionary = {}
+	for machine: Node3D in [room._chute, room._robot, room._heater, room._cannon, room._noon_door, room._duel_scale, room._choir]:
+		if not machine.visible:
+			continue
+		var foot := _foot(machine)
+		var on_floor := foot.grow(-0.01)
+		if not Rect2(-7, -4, 14, 8).encloses(on_floor) and not Rect2(-5, -6, 10, 12).encloses(on_floor):
+			return "%s stands in a wall at %s." % [machine.name, foot]
+		for name: String in taken:
+			# The robot has stood against the plant and the chute since slice 377.
+			if taken[name].intersects(on_floor) and not (machine == room._robot and name == "plant"):
+				return "%s stands in the %s." % [machine.name, name]
+		taken[machine.name] = foot
+		if machine.position != area.cell_to_world(MaybeRoom.CELLS.machine):
+			for corner: Vector2 in [on_floor.position, on_floor.end, Vector2(on_floor.position.x, on_floor.end.y), Vector2(on_floor.end.x, on_floor.position.y), on_floor.get_center()]:
+				blocked[area.world_to_cell(Vector3(corner.x, 0, corner.y))] = true
+	# Walking round the waiting machines, never through them, still reaches every station.
+	var seen: Dictionary = {area.spawn_cell: true}
+	var todo: Array[Vector2i] = [area.spawn_cell]
+	while not todo.is_empty():
+		var at: Vector2i = todo.pop_back()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if not seen.has(at + step) and not blocked.has(at + step) and scene.state.passable(at + step):
+				seen[at + step] = true
+				todo.append(at + step)
+	for station: String in MaybeRoom.CELLS:
+		if not seen.has(MaybeRoom.CELLS[station]):
+			return "The waiting machines block the way to the %s." % station
+	return ""
+
+
+func _foot(machine: Node3D) -> Rect2:
+	var foot := Rect2()
+	for mesh: MeshInstance3D in machine.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = mesh.global_transform * mesh.get_aabb()
+		var flat := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+		foot = flat if foot.size == Vector2.ZERO else foot.merge(flat)
+	return foot
 
 
 ## Slice 379: one old thermometer that follows the signed form, the frame, the lesson card, the towel and the kettle.
