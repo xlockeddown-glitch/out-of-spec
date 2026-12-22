@@ -551,6 +551,9 @@ var star_stage: String:
 var ping_stage: String:
 	get:
 		return PingCase.stage(second_state)
+var liar_stage: String:
+	get:
+		return LiarCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1772,7 +1775,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage",
@@ -5344,6 +5347,7 @@ func update_quests_on_load() -> void:
 	# First of all, so that the oldest saves (from before quests_known) are settled too.
 	QuestEngine.settle_bases(self, players_present())
 	PingCase.mend(self)
+	LiarCase.mend(self)
 	if quests_known.is_empty():
 		update_quests()
 		return
@@ -7543,6 +7547,7 @@ func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest:
 		_walkers().drop_passengers()
 		HutCase.free_seat(self)  # A shift ends with the day; its steps are kept.
+		LiarCase.dawn(self, day)  # slice 456: the morning Ballast owns up
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -18092,6 +18097,35 @@ func ping_look(player_id: String = "") -> Dictionary:
 
 func ping_note(player_id: String = "") -> Dictionary:
 	return PingCase.note(self, _player(player_id))
+
+
+# --- The Kindest Liar (slice 456) ---------------------------------------------------
+
+func liar_take(player_id: String = "") -> Dictionary:
+	return LiarCase.take(self, _player(player_id))
+
+
+## `lines`: how many of the page's lines hold the stud.
+func liar_count(lines: int, player_id: String = "") -> Dictionary:
+	return LiarCase.say_count(self, lines, _player(player_id))
+
+
+func liar_read(player_id: String = "") -> Dictionary:
+	return LiarCase.take_reading(self, _player(player_id))
+
+
+## `times`: how many times too small the log's give or takes are.
+func liar_factor(times: float, player_id: String = "") -> Dictionary:
+	return LiarCase.say_times(self, times, _player(player_id))
+
+
+func liar_ask(player_id: String = "") -> Dictionary:
+	return LiarCase.ask(self, _player(player_id))
+
+
+## `pick`: one of LiarCase.CHOICES.
+func liar_choose(pick: String, player_id: String = "") -> Dictionary:
+	return LiarCase.choose(self, pick, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------
