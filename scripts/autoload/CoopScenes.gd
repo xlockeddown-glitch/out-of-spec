@@ -51,7 +51,7 @@ func start(with_session: Node, with_farm: Node) -> void:
 
 ## Who came or went, as a line on this screen only.
 func _say(player_id: String, line: String) -> void:
-	farm.phone_message.emit(line % CoopUI.player_name(player_id))
+	farm.phone_message.emit(line % CoopUI.player_name(player_id, farm))
 
 
 ## This screen's player is in the place `path` is (nothing is said for a menu).
