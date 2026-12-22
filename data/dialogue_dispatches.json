@@ -229,6 +229,8 @@
         "colonists_set_done": "[PLACEHOLDER] Three cases pried open, and good steel back on a bench instead of under rubble. Keep the empty cedar box. The latch still works.",
         "three_veins_offer": "[PLACEHOLDER] Olympus is one long tube under a hole in the roof, and the veins in its walls are worth a look. Bring me samples from three different kinds of vein. Watch your suit: the tube is hot, and away from the skylight it all looks the same. Leave a marker so the phone can point you home.",
         "three_veins_done": "[PLACEHOLDER] Three kinds of vein, three clean samples. Good rock. Here is the lab credit.",
+        "door_grease_offer": "I kept a jar back from your drum, Doc. It is for your dome door, which hisses. Do not grease it yet. Shut it, hold the pressure and write down what it loses. Then grease it and do it again. I trust wax. I trust two numbers more.",
+        "door_grease_done": "Less loss, and by more than your doubt. That is a better door. I have not said perfect. Keep the jar. The next one is for the first silk crate out of here.",
         "night_shift_in_the_mine_offer": "[PLACEHOLDER] There is a camp pitched in the old winch yard now. Bring supplies, park the rover beside it, sleep a night there, and haul up one find from the drifts below.",
         "night_shift_in_the_mine_done": "[PLACEHOLDER] A night in the yard and a find from the drifts. Good work, Doc. Here is the lab credit."
       }
