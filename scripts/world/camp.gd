@@ -18,8 +18,8 @@ const CELLS: Dictionary[String, Vector2i] = {
 	"colony_mine": Vector2i(14, 13),
 	# The east side of the Polar Caps' landing, a cell in from its edge [PLACEHOLDER].
 	"polar_caps": Vector2i(13, 16),
-	# Under the rock at the Valles landing's north edge, in the lee of the gusts [PLACEHOLDER].
-	"valles_marineris": Vector2i(13, 15),
+	# Under the rock at the Valles landing's south edge, in the lee of the gusts [PLACEHOLDER].
+	"valles_marineris": Vector2i(13, 18),
 	# The Olympus landing's south edge, two cells clear of the vent crawl's hatch [PLACEHOLDER].
 	"olympus_caves": Vector2i(13, 18),
 }
