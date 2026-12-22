@@ -79,4 +79,6 @@ Everything goes through `FarmCommands`, as it does from a screen. Two things don
 
 `link=weak` on any run with a guest sends the guest through it. The report then has how long each answer took, and how long each morning's farm took to be the same on both sides.
 
-`tools/bad_link.sh <save> weak walk,cave,gone:9` plays scenes in the real farm screen instead: driving, walking, the lava tubes, beds, both pressing the same thing, and a line that is gone for some seconds. It prints what both screens showed. The host's game leads and tells the friend's what to do next over a second line that is never poor. `LINK="--width 24"` makes the line thin, `SEED=2` loses other packets, and `WORDS=rtt` says every second how long the link has been quiet.
+`tools/bad_link.sh <save> weak walk,cave,gone:9` plays scenes in the real farm screen instead: driving, walking, the lava tubes, beds, both pressing the same thing, and a line that is gone for some seconds. It prints what both screens showed. The host's game leads and tells the friend's what to do next over a second line that is never poor. `LINK="--width 24"` makes the line thin, `SEED=2` loses other packets, and `WORDS=rtt` says every second how long the link has been quiet. After each scene it says for how long the friend heard nothing and how long WAITING FOR THE HOST was up.
+
+`LINK="--listen 24711" tools/bad_link.sh <save> weak stay:8,back:8` times ten presses after a gap of 8 s, by a friend who stays in and by one whose game goes back in when a press is stuck (`CoopSession.is_press_stuck`).

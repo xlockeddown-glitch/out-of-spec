@@ -3,6 +3,8 @@ extends Node
 ## guest is out. Autoloaded as `CoopScenes`.
 
 const ENDED: String = "The host closed the farm or the connection was lost."
+## [PLACEHOLDER] Said on the way back in after a gap in the line.
+const GOING_BACK_IN: String = "The line was gone for a moment. Going back in."
 ## Said on everyone's screen, the newcomer's own apart [PLACEHOLDER].
 const JOINED_LINE: String = "%s joined."
 const LEFT_LINE: String = "%s left."
@@ -40,6 +42,7 @@ func _ready() -> void:
 	CoopSession.lost.connect(_on_lost)
 	SceneSwitcher.scene_swapped.connect(report_scene)
 	start(CoopSession, GameState)
+	add_child(HostWaitSign.new(CoopSession))
 
 
 func start(with_session: Node, with_farm: Node) -> void:
@@ -133,6 +136,38 @@ func _scene_path() -> String:
 		return str(scene_at.call())
 	var scene: Node = get_tree().current_scene if is_inside_tree() else null
 	return scene.scene_file_path if scene != null else ""
+
+
+func _process(_delta: float) -> void:
+	if session.is_press_stuck() and _can_go_back_in():
+		go_back_in()
+
+
+## Guest: leaves and asks to be let in again at once, by the title menu's way back. The press that waits
+## gets no answer, and nobody presses it again: the host may have done it.
+func go_back_in() -> void:
+	_note = GOING_BACK_IN
+	_way_back = _farm_address
+	session.hang_up()
+
+
+## Only where leaving costs next to nothing: on the farm or in the dome. The host forgets where a player
+## was who leaves (GameState.forget_place), so from a cave or a moon they would lose the trip, from their
+## bed the night, with the sealed drum aboard the haul, and a passenger would be put out.
+func _can_go_back_in() -> bool:
+	var me: String = farm.local_player_id
+	var rover: String = farm.rover_for(me)
+	if _leaving or _farm_address == "" or SceneSwitcher.is_busy() or me in CoopBeds.in_bed or farm.shuttle_trips.has(me):
+		return false
+	if farm.marmalade_state.get("drum_at", "") == rover or not CoopWalkers.passengers_of(rover).is_empty():
+		return false
+	match _scene_path():
+		SceneSwitcher.FARM_SCENE:
+			return farm.place_of(me) == ZonePresence.FARM
+		SceneSwitcher.DOME_SCENE:
+			# With the rover out on a trip, this player may be on it still.
+			return farm.place_of(me) == ZonePresence.DOME and farm.rover_zone == ""
+	return false
 
 
 func _on_lost() -> void:

@@ -394,7 +394,8 @@ func _on_refused(reason: String) -> void:
 func _on_farm_ready() -> void:
 	_starting = true
 	_note.text = "Opening the farm."
-	PickerUI.offer_next = PickerUI.should_offer_for_guest()
+	# Not on the way back in: they have been here, and are in the middle of something.
+	PickerUI.offer_next = _tries == 0 and PickerUI.should_offer_for_guest()
 
 
 func _open(problem: String) -> void:

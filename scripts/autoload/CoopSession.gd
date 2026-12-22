@@ -88,6 +88,14 @@ const QUIET_MS: int = 8000
 ## take ENet over 30 s to give up. Longer than QUIET_MS, so that the host is ready to
 ## let this guest back in at the first try.
 const HOST_QUIET_MS: int = 10000
+## Guest: after a gap ENet waits about as long again before it sends what was lost once more, and hands
+## over nothing newer first. So a press made in a gap, or just after one, was answered 1.4 to 20 s after
+## the line was back, where leaving and coming in again takes 3 to 5. A gap this long counts, and a press
+## is stuck once the line went quiet STUCK_MS ago and the press has had STUCK_WAIT_MS with the line back
+## [PLACEHOLDER, all three]. See is_press_stuck().
+const GAP_MS: int = 3000
+const STUCK_MS: int = 8000
+const STUCK_WAIT_MS: int = 1000
 ## ENet notes an answer in PEER_PACKET_THROTTLE_EPOCH no more often than this (5 s, if it isn't told),
 ## and asks an idle link for one every 0.5 s.
 const ENET_THROTTLE_MS: int = 500
@@ -152,7 +160,8 @@ var _own_id: String = ""
 ## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up),
 ## key (a hash, once let in), pulse, quiet (ms with nothing heard) }.
 var _links: Dictionary = {}
-## Guest: the link to the host: { quiet, pulse }, as in _links.
+## Guest: the link to the host: { quiet, pulse }, as in _links, and after a gap { went_at, back_at }: when
+## the line went quiet and when it was heard again. `word`: something that comes in order has come since.
 var _host_link: Dictionary = {}
 ## When the links were last listened to.
 var _listened_at: int = 0
@@ -165,10 +174,12 @@ var _last_number: int = 0
 ## none) and [action, arguments]. See _ask().
 var _pressed: int = 0
 var _pressed_what: Array = []
+var _pressed_at: int = 0
 
 
 class Ask extends RefCounted:
 	signal answered(answer: Variant)
+	var sent_at: int = 0
 	var answer_by: int = 0
 
 
@@ -445,6 +456,47 @@ func is_quiet(player_id: String, for_ms: int) -> bool:
 	return false
 
 
+## Guest: how many ms nothing has come from the host's game. 0 with the first word, and for anyone else.
+func host_quiet_for() -> int:
+	return _host_link.get("quiet", 0) if _accepted else 0
+
+
+## Guest: a press still waits because of a gap that is over (STUCK_MS). Leaving and coming in again is then
+## faster than waiting on, as a rule. Never while the line is quiet: nobody would answer at the door.
+func is_press_stuck(now: int = Time.get_ticks_msec()) -> bool:
+	if not _accepted or not _host_link.has("back_at") or _host_link["quiet"] > ENET_THROTTLE_MS or now - _host_link["went_at"] < STUCK_MS:
+		return false
+	var back_at: int = _host_link["back_at"]
+	for sent_at: int in _waiting_since():
+		# With the host's word here again, only what went into the gap can be held up.
+		if (sent_at < back_at or not _host_link["word"]) and now - maxi(sent_at, back_at) >= STUCK_WAIT_MS:
+			return true
+	return false
+
+
+## Guest: when each press the host hasn't answered was made.
+func _waiting_since() -> Array[int]:
+	var out: Array[int] = []
+	for ask: Ask in _asks.values():
+		out.append(ask.sent_at)
+	if _pressed != 0:
+		out.append(_pressed_at)
+	return out
+
+
+## Guest: `was_quiet` for so long before this poll. Notes a gap that is over, and forgets it when nothing
+## that went into it is waited for any more.
+func _look_for_a_gap(was_quiet: int, now: int) -> void:
+	if _host_link.get("quiet", 0) > 0:
+		return
+	if was_quiet >= GAP_MS:
+		_host_link["went_at"] = now - was_quiet
+		_host_link["back_at"] = now
+		_host_link["word"] = false
+	elif _host_link.get("word", false) and _host_link.has("back_at") and _waiting_since().all(func(sent_at: int) -> bool: return sent_at >= _host_link["back_at"]):
+		_host_link.erase("back_at")
+
+
 ## Host: how long nothing has been heard on each link. It is the transport that is
 ## listened to, not the player: the game of a guest who stands still, reads a menu or
 ## is away from the keys still answers the host's pings.
@@ -648,10 +700,16 @@ func _poll_guest() -> void:
 		return
 	_expire(now)
 	var step: int = _step(now)
+	var was_quiet: int = host_quiet_for()
 	if _accepted and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		_listen_to(1, _host_link, step)
+	_look_for_a_gap(was_quiet, now)
 	while _peer != null and _peer.get_available_packet_count() > 0:
+		was_quiet = host_quiet_for()
 		_host_link["quiet"] = 0
+		_look_for_a_gap(was_quiet, now)
+		if _peer.get_packet_mode() == MultiplayerPeer.TRANSFER_MODE_RELIABLE:
+			_host_link["word"] = true
 		if not _guest_read(_peer.get_packet()):
 			_end(NO_HOST)
 	if _peer == null:
@@ -774,17 +832,20 @@ func _ask(action: StringName, arguments: Array) -> Variant:
 	if _pressed != 0 and _pressed_what == [action, plain]:
 		if not _asks.has(_pressed):
 			_asks[_pressed] = Ask.new()
+			_asks[_pressed].sent_at = _pressed_at
 		_asks[_pressed].answer_by = Time.get_ticks_msec() + answer_timeout_ms
 		return await _asks[_pressed].answered
 	_last_number += 1
 	if not _send(1, [COMMAND, _last_number, String(action), plain]):
 		return null
 	var ask := Ask.new()
-	ask.answer_by = Time.get_ticks_msec() + answer_timeout_ms
+	ask.sent_at = Time.get_ticks_msec()
+	ask.answer_by = ask.sent_at + answer_timeout_ms
 	_asks[_last_number] = ask
 	if not FarmCommands.asks_again(action):
 		_pressed = _last_number
 		_pressed_what = [action, plain]
+		_pressed_at = ask.sent_at
 	return await ask.answered
 
 

@@ -5,8 +5,10 @@
 #
 #   save    a farm to open (a copy; the file is not touched)
 #   link    none, fair, weak or bad, see tools/bad_link.py. Made up, not measured on anybody's line.
-#   scenes  any of answers,drive,walk,cave,bed,same,twice,gone:9 or cut:4 (seconds without a link, on foot or driving), with commas between
-#   LINK    more words for tools/bad_link.py, like LINK="--width 32"
+#   scenes  any of answers,drive,walk,cave,bed,same,twice,gone:9 or cut:4 (seconds without a link, on foot or driving),
+#           back:8 or stay:8 (what a gap costs, with and without the way back in), with commas between
+#   LINK    more words for tools/bad_link.py, like LINK="--width 32"; back:8 needs "--listen 24711", since the
+#           title menu asks at the game's own port
 #   WORDS   rtt: says every second how long the link has been quiet and what ENet takes for a trip
 #   SEED    of what is lost and how late (default 7)
 #   GODOT   the Godot executable; without it, `godot` on PATH

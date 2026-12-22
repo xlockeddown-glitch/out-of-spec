@@ -23,8 +23,20 @@ const LIFT_PER_S: float = 10.0
 const KEEP_M: float = 1.0
 const FADE_PER_S: float = 5.0
 
+## After the name of a friend whose game the host's hasn't heard for as long as a friend waits for the
+## host's word (HostWaitSign) [PLACEHOLDER]. Only the host's screen can say it.
+const POOR_LINE: String = "%s · poor line"
+
 ## Whose it is, for a player on foot: their signal says the name too.
 var player_id: String = ""
+## The same for a passenger, whose signal does not stand over their head.
+var rider_id: String = ""
+## Who it names. `text` is this, or this with POOR_LINE.
+var words: String = "":
+	set(value):
+		words = value
+		_write()
+var _poor: bool = false
 var yields: bool = false
 ## How far it is up to clear the others. Whoever places the tag adds it.
 var lift_m: float = 0.0
@@ -32,10 +44,10 @@ var _row_m: float = 0.0
 var _shows: bool = true
 
 
-static func make(words: String, close: bool = false) -> NameTag:
+static func make(named: String, close: bool = false) -> NameTag:
 	var tag := NameTag.new()
 	tag.name = "NameTag"
-	tag.text = words
+	tag.words = named
 	tag.pixel_size = CLOSE_PIXEL if close else PIXEL
 	tag.font_size = FONT
 	tag.outline_size = OUTLINE
@@ -46,7 +58,20 @@ static func make(words: String, close: bool = false) -> NameTag:
 	return tag
 
 
+func _write() -> void:
+	text = POOR_LINE % words if _poor and words != "" else words
+
+
+## The mark is there while the line is quiet and goes with the first answer.
+func _look_at_the_line() -> void:
+	var poor: bool = CoopSession.is_quiet(rider_id if player_id == "" else player_id, HostWaitSign.AFTER_MS)
+	if poor != _poor:
+		_poor = poor
+		_write()
+
+
 func _process(delta: float) -> void:
+	_look_at_the_line()
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null or not is_visible_in_tree():
 		return
