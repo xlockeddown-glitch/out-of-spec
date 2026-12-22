@@ -37,13 +37,17 @@ signal watchers_told(entries: Dictionary)
 ## Guest: the host says the 02:00 recall is warning this player or carrying them out
 ## ("warn" or "rescue", see TunnelRecall). Said to the one player it is about.
 signal recalled(step: String)
+## Host: a guest signals (a spot, help, wait, a wave). Guest: the host says who
+## signalled, and where. See CoopPing.
+signal pinged(player_id: String, entry: Array)
+signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
 const PROTOCOL: int = 150
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -293,6 +297,17 @@ func tell_watchers(entries: Dictionary, reliable: bool = false) -> void:
 			_put(id, message, reliable)
 
 
+## Guest: tells the host this player's signal (a CoopPing entry). Once each, reliably.
+func ping(entry: Array) -> void:
+	if _accepted:
+		_send(1, [PING, entry])
+
+
+## Host: tells every guest who signalled, the one who did too.
+func tell_ping(player_id: String, told: Array) -> void:
+	_tell_guests([PING_TOLD, player_id, told])
+
+
 ## Host: tells one guest the recall is warning them or carrying them out (`step` is
 ## one of TunnelRecall.STEPS). The words are the guest's own (data/economy.json), so
 ## only the step goes. False if it can't be sent.
@@ -473,6 +488,12 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 			return false
 		watched.emit(link["player"], message[1])
 		return true
+	if reliable and _is_shape(message, [PING, TYPE_ARRAY]):
+		# Only the types are the sender's to get right: what it says is judged by CoopPing.
+		if not CoopPing.is_shape(message[1]):
+			return false
+		pinged.emit(link["player"], message[1])
+		return true
 	if not reliable and _is_shape(message, [WALK, TYPE_ARRAY]):
 		# The shape is the sender's to get right; where it says it is, is judged later.
 		if not CoopWalkers.is_shape(message[1]):
@@ -652,6 +673,11 @@ func _guest_read(packet: PackedByteArray) -> bool:
 		if not message[1] in TunnelRecall.STEPS:
 			return false
 		recalled.emit(message[1])
+		return true
+	if _is_shape(message, [PING_TOLD, TYPE_STRING, TYPE_ARRAY]):
+		if not _is_player_id(message[1]) or not CoopPing.is_told(message[2]):
+			return false
+		ping_told.emit(message[1], message[2])
 		return true
 	if _is_shape(message, [ANSWER, TYPE_INT, TYPE_MAX]):
 		_answer(message[1], message[2])
