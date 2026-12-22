@@ -57,6 +57,10 @@ var _hoard_wait: float = 0.0
 const HOARD_SPOTS: Array[Array] = [[Vector3(-0.13, 0.36, 0.24), -22.0], [Vector3(0.14, 0.36, 0.2), 16.0]]
 const HOARD_STICKER_M: float = 0.2
 const HOARD_CHECK_S: float = 0.5
+## A rare look's size in a tank, where at full size its legs reach through the glass. The Titan is
+## still the biggest. [PLACEHOLDER]
+const RARE_FIT: float = 0.82
+const TITAN_FIT: float = 0.62
 
 
 func _ready() -> void:
@@ -75,7 +79,9 @@ func _ready() -> void:
 			for child: Node in tarantula.get_children():
 				if child is Node3D:  # the tank's own rig too, which is no GeometryInstance3D
 					(child as Node3D).visible = false
-			tarantula.add_child(RareSpiderLook.build(species_id))
+			var look: Node3D = RareSpiderLook.build(species_id)
+			look.scale *= TITAN_FIT if species_id == RareSpiderLook.TITAN_ID else RARE_FIT
+			tarantula.add_child(look)
 		else:
 			for child: Node in tarantula.get_children():
 				if child is GeometryInstance3D:

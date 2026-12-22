@@ -21,7 +21,9 @@ func _frame() -> void:
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
+## A press with a pad or a key comes from the button that has the focus.
 func _press(button: Button) -> void:
+	button.grab_focus()
 	button.pressed.emit()
 	await _frame()
 

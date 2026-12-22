@@ -54,6 +54,7 @@ func _input(event: InputEvent) -> void:
 			_status.text = ""
 			show()
 			_refresh()
+			_close_button.grab_focus()
 			get_viewport().set_input_as_handled()
 	elif visible and event.is_action_pressed(&"ui_cancel"):
 		_close()
@@ -76,6 +77,7 @@ func _on_pets_changed() -> void:
 
 
 func _refresh() -> void:
+	var place: Dictionary = PadPlace.note(_rows)
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -87,30 +89,31 @@ func _refresh() -> void:
 		var label: String = Pets.species(id)["name"]
 		if id == active:
 			label += " (out)"
-		_add_action(label, FarmCommands.request.bind(&"set_active_pet", [id]),
+		_add_action("pet " + id, label, FarmCommands.request.bind(&"set_active_pet", [id]),
 			"Companion selected.", id == active)
 	if active != "":
-		_add_action("Put pet away", FarmCommands.request.bind(&"set_active_pet", [""]),
+		_add_action("away", "Put pet away", FarmCommands.request.bind(&"set_active_pet", [""]),
 			"Companion put away.")
-		_add_action("Pet companion", FarmCommands.request.bind(&"pet_companion"),
+		_add_action("stroke", "Pet companion", FarmCommands.request.bind(&"pet_companion"),
 			str(Pets.species(active)["speech"][0]))
 	var enabled := GameState.pet_help_enabled(GameState.local_player_id)
-	_add_action("Disable pet help" if enabled else "Enable pet help",
+	_add_action("help", "Disable pet help" if enabled else "Enable pet help",
 		FarmCommands.request.bind(&"set_pet_help", [not enabled]), "Pet help updated.")
 	if enabled and Pets.species(active).has("help_id"):
-		_add_action("Ask for a hint", FarmCommands.request.bind(&"ask_pet_help"),
+		_add_action("hint", "Ask for a hint", FarmCommands.request.bind(&"ask_pet_help"),
 			"Your companion's hint is on the phone.")
 	var nearby: String = _nearby_species.call() if _nearby_species.is_valid() else ""
 	if nearby != "" and not owned.has(nearby):
 		var species := Pets.species(nearby)
-		_add_action("Tame %s (%d CR)" % [species["name"], int(species["cost"])],
-			FarmCommands.request.bind(&"tame", [nearby]), "Companion added.")
-	_close_button.grab_focus()
+		_add_action("tame", "Tame %s (%d CR)" % [species["name"], int(species["cost"])],
+			FarmCommands.request.bind(&"tame", [nearby]), "Companion added.", false, true)
+	PadPlace.put_back(_rows, place, _close_button)
 
 
-func _add_action(label: String, command: Callable, done: String, disabled: bool = false) -> void:
+func _add_action(key: String, label: String, command: Callable, done: String, disabled: bool = false, careful: bool = false) -> void:
 	var button := PlanBoardUI._button(label)
 	button.disabled = disabled
+	PadPlace.tag(button, key, careful)
 	button.pressed.connect(_ask.bind(command, done))
 	_rows.add_child(button)
 
