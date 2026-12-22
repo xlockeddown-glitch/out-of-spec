@@ -31,6 +31,8 @@ const GONE_AT_S: float = LIFTOFF_AT_S + CLIMB_S
 ## The last puffs and the last call.
 const DONE_AT_S: float = GONE_AT_S + 4.0
 const LIN_AT_S: float = LIFTOFF_AT_S + 1.0
+## Lin's word on the orange seal, only when the crate was sealed.
+const SEAL_AT_S: float = LIFTOFF_AT_S + 2.4
 const KESTREL_AT_S: float = GONE_AT_S + 1.0
 ## The count as SPACEFLUX-SI states it: value and expanded uncertainty.
 const HOLD_READING: String = "(1.00 ± 0.02) s"
@@ -77,6 +79,10 @@ const DUST := Color(0.8, 0.6, 0.46)
 const SMOKE := Color(0.9, 0.87, 0.82)
 ## The pad lights' own warm glow.
 const FLAME := Color(1.0, 0.7, 0.3)
+## The orange seal on the hull: wax, and the lab's mark pressed into it.
+const SEAL_ORANGE := Color(0.95, 0.5, 0.12)
+const SEAL_MARK := Color(0.62, 0.27, 0.06)
+const SEAL_RADIUS_M: float = 0.3
 
 ## The farm to watch and the camera that looks up. Set both before adding this to the tree.
 var farm: Node = GameState
@@ -174,7 +180,7 @@ func play() -> void:
 	stop()
 	_t = 0.0
 	var reduced: bool = GameSettings.reduced_effects()
-	_rocket = build_rocket()
+	_rocket = build_rocket(sealed())
 	add_child(_rocket)
 	_flame = _build_flame()
 	_rocket.add_child(_flame)
@@ -228,6 +234,8 @@ func step(delta: float) -> void:
 	# SPACEFLUX-SI speaks as the sign starts its count, not while the rocket is still coming down.
 	if _crossed(before, LAND_S):
 		said.emit(line("count"))
+		if sealed():
+			said.emit(line("seal_read"))
 	if _crossed(before, HOLD_AT_S):
 		said.emit(line("hold"))
 	if _crossed(before, IGNITION_AT_S):
@@ -236,6 +244,8 @@ func step(delta: float) -> void:
 		_start_far()
 	if _crossed(before, LIN_AT_S):
 		said.emit(line("lin"))
+	if _crossed(before, SEAL_AT_S) and sealed():
+		said.emit(line("seal"))
 	if _crossed(before, KESTREL_AT_S):
 		said.emit(line("kestrel"))
 	if _t >= DONE_AT_S:
@@ -332,7 +342,7 @@ func _start_far() -> void:
 	for spot: Vector2 in [edge, Vector2(bend, maxf(edge.y, 0.0) + 4.0), Vector2(bend * 0.3, FAR_TOP_M)]:
 		_far_path.append(camera.target.global_position + camera.global_basis.x * spot.x
 			+ camera.global_basis.y * spot.y + camera.global_basis.z * FAR_LIFT_M)
-	_far = build_rocket()
+	_far = build_rocket(sealed())
 	_far.name = "FarRocket"
 	_far.scale = Vector3.ONE * FAR_SCALE
 	_far.add_child(_build_flame())
@@ -349,15 +359,39 @@ func _far_at(along: float) -> Vector3:
 
 # --- What it is made of ------------------------------------------------------
 
-## The rocket, its feet at the origin. Basic shapes, no collision.
-static func build_rocket() -> Node3D:
+## The rocket, its feet at the origin. Basic shapes, no collision. `with_seal` puts the orange
+## seal on the hull's farm-camera side.
+static func build_rocket(with_seal: bool = false) -> Node3D:
 	var rocket := Node3D.new()
 	rocket.name = "Rocket"
 	if CuteLook.enabled():
 		_cute_rocket(rocket)
 	else:
 		_voxel_rocket(rocket)
+	if with_seal:
+		_orange_seal(rocket)
 	return rocket
+
+
+## A dot of orange wax with the lab's mark pressed in it, made of basic shapes. No new art.
+static func _orange_seal(rocket: Node3D) -> void:
+	var dot := Node3D.new()
+	dot.name = "OrangeSeal"
+	var side := Vector3.BACK.rotated(Vector3.UP, PI * 0.25)
+	dot.position = Vector3.UP * (FOOT_M + HULL_M * 0.27) + side * HULL_RADIUS_M * 0.97
+	dot.rotation.y = PI * 0.25
+	rocket.add_child(dot)
+	if CuteLook.enabled():
+		CuteProps.round_part(dot, Vector3.ZERO, SEAL_RADIUS_M, 0.1, SEAL_ORANGE).rotation.x = PI * 0.5
+		CuteProps.round_part(dot, Vector3.BACK * 0.04, SEAL_RADIUS_M * 0.55, 0.1, SEAL_MARK).rotation.x = PI * 0.5
+	else:
+		dot.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.6, 0.12)), Vector3.ZERO, TunnelLook.flat_mat(SEAL_ORANGE)))
+		dot.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, 0.28, 0.12)), Vector3.BACK * 0.04, TunnelLook.flat_mat(SEAL_MARK)))
+
+
+## The crate went up sealed: the farm's saved seal, read now.
+func sealed() -> bool:
+	return str((farm.get(&"larder_state") as Dictionary).get("seal", "")) != ""
 
 
 static func _cute_rocket(rocket: Node3D) -> void:

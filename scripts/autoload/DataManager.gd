@@ -56,6 +56,7 @@ const DATA_FILES: Dictionary = {
 	&"old_standards": "res://data/old_standards.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
 	&"door_grease": "res://data/door_grease.json",
+	&"orange_seal": "res://data/orange_seal.json",
 	&"short_measure": "res://data/short_measure.json",
 	&"give_or_take": "res://data/give_or_take.json",
 	&"form_t4": "res://data/form_t4.json",

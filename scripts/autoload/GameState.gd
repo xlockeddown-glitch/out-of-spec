@@ -2501,6 +2501,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	test_pod_changed.emit()
 	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
 	_announce_larder_harvest(GameClock.get_day_index())
+	OrangeSeal.announce(self)
 	larder_changed.emit()
 	maybe_changed.emit()
 	hygro_changed.emit()
@@ -7170,6 +7171,7 @@ func _on_day_started(day: int) -> void:
 	refresh_job_board(day)
 	update_quests()
 	_announce_larder_harvest(day)
+	OrangeSeal.announce(self)
 	for note: String in _rescue_notes:
 		post_phone(note)
 	_rescue_notes.clear()
@@ -17753,7 +17755,8 @@ func larder_dict_problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	# harvest_announced is optional: a slice 62-63 save has only the six keys.
 	var required: Array[String] = ["stage", "crate", "crate_count", "calibrated", "released_day", "harvests_taken"]
-	if state.size() != required.size() + (1 if state.has("harvest_announced") else 0):
+	var extras: int = ["harvest_announced", "seal", "seal_told"].filter(func(key: String) -> bool: return state.has(key)).size()
+	if state.size() != required.size() + extras:
 		return "'larder_state' has the wrong keys."
 	for key: String in required:
 		if not state.has(key):
@@ -17792,7 +17795,7 @@ func larder_dict_problem(raw: Variant) -> String:
 		return "'larder_state' harvests_taken requires stage >= 6."
 	if state.get("harvest_announced", false) and int(state["released_day"]) < 0:
 		return "'larder_state' harvest_announced requires released_day."
-	return ""
+	return OrangeSeal.state_problem(state)
 
 
 ## True while the colony's climate is inside the species' own band: the dome's thermometer and hygrometer
@@ -17986,6 +17989,7 @@ func larder_harvest(player_id: String = "") -> String:
 	silk_changed.emit(optical_silk_spools)
 	post_phone(LarderWing.HARVESTED)
 	larder_changed.emit()
+	OrangeSeal.announce(self)
 	return ""
 
 
@@ -18009,8 +18013,10 @@ func larder_export(player_id: String = "") -> String:
 	add_credits(LARDER_EXPORT_CREDITS)
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 7)
 	var with_crops: String = " with the crops on the same rocket" if crops_sold > 0 else ""
-	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s." % [
-		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT])
+	var wax: String = OrangeSeal.sealed_with(larder_state)
+	var keepsake: String = OrangeSeal.line("keepsake") % wax if wax != "" else ""
+	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s.%s" % [
+		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT, keepsake])
 	larder_changed.emit()
 	# One source for Odalys's Sunsetting call: the larder_export quest's reward. If the quest chain did not
 	# complete it in that pass (never offered, or not yet in quest_state), complete it through the engine
@@ -18019,6 +18025,17 @@ func larder_export(player_id: String = "") -> String:
 	if QuestEngine.complete_now(self, QUEST_LARDER_EXPORT, players_present()):
 		quests_changed.emit()
 	return ""
+
+
+## Host: seals the first silk crate at the landing pad terminal with `wax` and the label beside it.
+## Returns "" when sealed, Lin's kind answer when the label is the wrong one, else why not.
+func larder_seal(wax: String, label: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return LarderWing.HOST_ONLY
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or not Shuttle.terminal_near(standing_at(who), Shuttle.HOST_SLACK_M):
+		return LarderWing.AT_PAD
+	return OrangeSeal.seal(self, wax, label)
 
 
 # --- Pets --------------------------------------------------------------------
