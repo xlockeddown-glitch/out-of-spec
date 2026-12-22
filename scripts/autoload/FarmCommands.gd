@@ -23,6 +23,7 @@ const ACTIONS: Array[StringName] = [
 	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
+	&"credential_sponsor", &"credential_lock", &"credential_measure", &"credential_submit", &"credential_retake", &"credential_keep",
 	&"groundfall_step", &"groundfall_answer", &"sticks_step",
 	&"ring_step", &"ring_answer",
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
@@ -230,6 +231,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return "Use the hydroponic trays in the dome."
 	if reason == "" and str(action).begins_with("transfer_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, TransferCase.line("not_here"))
+	if reason == "" and str(action).begins_with("credential_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, FormC1.line("not_here"))
 	if reason == "" and str(action).begins_with("old_std_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, OldStandards.line("not_here"))
 	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:

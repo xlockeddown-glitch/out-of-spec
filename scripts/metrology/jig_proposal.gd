@@ -176,6 +176,9 @@ static func tells(farm: Node, proposal: Dictionary) -> Array[String]:
 ## is out (any robot's), or while there is no place for a reading that has to be looked at.
 ## Cards that sign alone never wait here.
 static func must_wait(farm: Node, robot_id: String, card: Dictionary) -> bool:
+	# Under its own credential (FormC1) no card brings a sample: only the unit itself can hold it up.
+	if FormC1.signs_alone(farm, robot_id) and (ReviewPlan.on_plan(card) or card.get("ask", false)):
+		return _is_tagged(farm, card["target"]) or farm.robot_proposals.values().any(func(open: Dictionary) -> bool: return open["target"] == card["target"])
 	if ReviewPlan.on_plan(card):
 		var target: String = card["target"]
 		if farm.is_interlock_overridden(robot_id):
@@ -358,6 +361,7 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 		problem = _sign(farm, robot_id, proposal, who)
 		if problem == "" and sampled:
 			ReviewPlan.answered(farm, robot_id, number, true, earned)
+			FormC1.looked(farm, robot_id)
 			farm.robots_changed.emit()
 		return problem
 	farm.robot_proposals[robot_id] = {
@@ -380,6 +384,7 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 		say(farm, robot_id, "rejected_well" if earned else "rejected", proposal)
 	if sampled:
 		ReviewPlan.answered(farm, robot_id, number, false, earned)
+		FormC1.looked(farm, robot_id)
 	farm.robots_changed.emit()
 	return ""
 
@@ -406,6 +411,7 @@ static func _sign(farm: Node, robot_id: String, proposal: Dictionary, who: Strin
 			card["last_day"] = farm._latest_day_at(card["hour"])
 	var record: Dictionary = farm.calibrate(target, player, true, 0.0, robot_id)
 	record["signed_by"] = who
+	FormC1.supervised(farm, robot_id, record, who)
 	farm._report_robot_calibration(robot_id, record, player)
 	say(farm, robot_id, "accepted", {}, _grade_of(proposal))
 	if record["result"] != proposal["verdict"]:

@@ -114,6 +114,8 @@
     "three_shifts_as_chet": { "start": "cal_lab", "soup": "cal_lab", "air": "cal_lab", "dish": "cal_lab", "door": "cal_lab" },
     "r1_reads_light": { "ask": "cal_lab", "mass": "cal_lab", "rest": "cal_lab", "effect": "cal_lab", "file": "cal_lab" },
     "form_t4": { "sign": "cal_lab", "as_found": "cal_lab", "kettle": "cal_lab" },
+    "form_c1": { "answer": "cal_lab" },
+    "blind_capsule": { "test": "cal_lab" },
     "bad_air_good_ground": { "meet": "laundry_pod", "read": "laundry_pod", "bottles": "laundry_pod", "correct": "laundry_pod", "why": "laundry_pod", "sign": "laundry_pod" },
     "the_wall_says_53": { "ring_read": "camp_radio", "swapped": "camp_radio", "wall_wrong": "camp_radio", "days_given": "camp_radio" },
     "how_many_can_stay": { "scrubber_known": "camp_radio", "places_known": "camp_radio", "told": "camp_radio" },

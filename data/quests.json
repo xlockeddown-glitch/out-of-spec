@@ -1189,6 +1189,22 @@
         {"id": "kettle", "text": "The bench light in the dome is on. Go and see.", "check": "state_is", "state": "transfer_stage", "is": ["resident"]}
       ],
       "rewards": {"quest_points": 1, "lab_xp": 1500} },
+    {"id": "form_c1", "kind": "story", "giver": "odalys", "title": "Form C-1", "scope": "farm", "gates": {},
+      "_note": "Slice 448 (FormC1): the form of Sora-7, the fourth robot, after its first days of work. Its offer is the one phone line there is. Either answer ends it. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "credential_stage", "is": ["posted", "locked", "exam", "sponsored", "suspended"]},
+      "offer_line": "Your robot Sora-7 has filled in Form C-1, a request to be examined. It hangs on the corkboard in your dome. It needs a sponsor, or a no. It has no closing date. [PLACEHOLDER]",
+      "steps": [
+        {"id": "answer", "text": "Read Form C-1 on the corkboard in the dome. Sponsor Sora-7, or keep the lock.", "check": "state_is", "state": "credential_stage", "is": ["locked", "exam", "sponsored", "suspended"]}
+      ],
+      "rewards": {"quest_points": 1, "lab_xp": 150} },
+    {"id": "blind_capsule", "kind": "story", "giver": "odalys", "title": "The Blind Capsule", "scope": "farm", "gates": {"quest_done": "form_c1"},
+      "_note": "Slice 448 (FormC1): the proficiency test, once Sora-7 is sponsored. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "credential_stage", "is": ["exam", "sponsored", "suspended"]},
+      "offer_line": "OIRM is sending a sealed capsule for Sora-7’s test. You measure it, it measures it, and nobody peeks. I don’t know the value either. I did ask. [PLACEHOLDER]",
+      "steps": [
+        {"id": "test", "text": "At the corkboard in the dome, measure the sealed capsule and state your uncertainty. Sora-7 has to agree with you: En up to 1.", "check": "state_is", "state": "credential_stage", "is": ["sponsored", "suspended"]}
+      ],
+      "rewards": {"quest_points": 1, "lab_xp": 300} },
     {"id": "the_long_recal", "kind": "story", "giver": "odalys", "title": "The Long Recal", "scope": "farm", "gates": {},
       "_note": "Story acts, slices 7 and 8 (RecoveryChain). Offered at WONKY or worse. [PLACEHOLDER] words and pay.",
       "offer": {"when": "state_is", "state": "recal_stage", "is": ["offered", "running", "clean", "asked", "stamped"]},

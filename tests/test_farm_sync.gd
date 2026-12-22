@@ -90,6 +90,7 @@ func _worn() -> GameStateScript:
 	gs.short_state = ShortCase.clean().merged({ "heard": true, "own": ["check", "half"], "bnh": ["check"] }, true)
 	gs.transfer_state = TransferCase.begin()
 	gs.transfer_state.signed.append(gs.local_player_id)
+	gs.credential_state = FormC1.begin("TR-1").merged({ "worked": 1 }, true)
 	gs.certainty_state = CertaintyCase.begin(1).merged({ "heard": true, "ever": { "hygrometer": 1 } }, true)
 	gs.old_std_state.merge({ "heard": true, "runs": { "mass": { "a": -0.26 }, "block": {}, "thermometer": {} } }, true)
 	gs.chet_state.merge({ "heard": true, "guesses": { "can": 13.0 } }, true)
