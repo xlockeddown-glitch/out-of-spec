@@ -6,7 +6,7 @@ extends RefCounted
 ## At most one quest is pinned per farm seed (keyed by GameState.world_seed).
 
 const SECTION: String = "pin"
-## The quests a player has unpinned on a farm: the guide does not bring those up by itself.
+## The quests a player has unpinned or declined on a farm: the guide does not bring those up by itself.
 const UNPINNED: String = "unpinned"
 
 ## Overridable so a test writes elsewhere.
@@ -72,7 +72,17 @@ static func unpin() -> void:
 	_notify()
 
 
-## True for a quest the player has unpinned on this farm and not pinned again since.
+## "Not now" to a quest the guide brought up by itself: remembered as an unpinned one is, until the
+## player pins it. A pin stays as it is.
+static func decline(id: String) -> void:
+	if id == "" or id == pinned() or declined(id):
+		return
+	_set_unpinned(_unpinned() + [id])
+	_config().save(path)
+	_notify()
+
+
+## True for a quest the player has unpinned or declined on this farm and not pinned since.
 static func declined(id: String) -> bool:
 	return _unpinned().any(func(other: Variant) -> bool: return other is String and other == id)
 

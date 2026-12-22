@@ -452,3 +452,107 @@ func test_at_normal_the_panels_are_as_drawn() -> String:
 		book.free()
 		var keys: KeyBindingsUI = KeyBindingsUI.open_from(guide)
 		return "" if keys._scroll.custom_minimum_size.y == KeyBindingsUI.LIST_HEIGHT else "The key list must keep its height.")
+
+
+## A page too long for its room, with a pad: the right stick scrolls it, and on SEE ALSO the D-pad
+## goes down it before it leaves. The arrow keys show its end at once and go straight on, as before.
+func test_a_pad_reads_a_long_handbook_page() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		var book := HandbookUI.new()
+		holder.add_child(book)
+		await _frames()
+		var problem: String = await _read_with_a_pad(book)
+		for action: StringName in [&"phone_scroll_down", &"phone_scroll_up"]:
+			Input.action_release(action)
+		book.free()
+		return problem)
+
+
+func _press(event: InputEvent) -> void:
+	event.set(&"pressed", true)
+	_tree().root.push_input(event)
+	await _frames(2)
+	event = event.duplicate()
+	event.set(&"pressed", false)
+	_tree().root.push_input(event)
+	await _frames(2)
+
+
+func _pad(index: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = index
+	await _press(event)
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	await _press(event)
+
+
+func _read_with_a_pad(book: HandbookUI) -> String:
+	var view: Viewport = _tree().root
+	var row: Button = null
+	var over: float = 0.0
+	for one: Button in book._rows:
+		one.grab_focus()
+		await _frames(3)
+		var more: float = book._page.size.y - book._page_scroll.size.y
+		if more > over and not book._see_buttons.is_empty():
+			row = one
+			over = more
+	if row == null:
+		return "Test setup: no page was long enough to scroll."
+	row.grab_focus()
+	await _frames(3)
+	over = floorf(over)
+	Input.action_press(&"phone_scroll_down")
+	await _frames(3)
+	if book._page_scroll.scroll_vertical <= 0:
+		return "The right stick must scroll the page down."
+	Input.action_release(&"phone_scroll_down")
+	var there: int = book._page_scroll.scroll_vertical
+	await _frames(3)
+	if book._page_scroll.scroll_vertical != there or view.gui_get_focus_owner() != row:
+		return "Let go, the page stands still and the word keeps the focus."
+	Input.action_press(&"phone_scroll_up")
+	for i: int in 200:
+		if book._page_scroll.scroll_vertical == 0:
+			break
+		await _frames(1)
+	Input.action_release(&"phone_scroll_up")
+	if book._page_scroll.scroll_vertical != 0:
+		return "The right stick must scroll it up again."
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	var link: Button = book._see_buttons[0]
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical != 0:
+		return "Right goes to SEE ALSO with the page still at its top, not at %d." % book._page_scroll.scroll_vertical
+	var presses: int = 0
+	while view.gui_get_focus_owner() == link and presses < 20:
+		if book._page_scroll.scroll_vertical >= over:
+			break
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+		presses += 1
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical < over:
+		return "Down must go to the page's end before it leaves: at %d of %d." % [book._page_scroll.scroll_vertical, over]
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	if view.gui_get_focus_owner() != book._close_button:
+		return "From the end, down goes on to BACK."
+	link.grab_focus()
+	book._page_scroll.scroll_vertical = ceili(over)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical >= over:
+		return "Up must go back up the page first."
+	for i: int in 20:
+		if view.gui_get_focus_owner() != link:
+			break
+		await _pad(JOY_BUTTON_DPAD_UP)
+	if view.gui_get_focus_owner() != row or book._page_scroll.scroll_vertical != 0:
+		return "From the top, up goes back to the word."
+	await _key(KEY_RIGHT)
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical < over:
+		return "The right arrow key must show the end, as before."
+	book._page_scroll.scroll_vertical = 0
+	await _key(KEY_DOWN)
+	return "" if view.gui_get_focus_owner() == book._close_button else "The down arrow key must go straight on, as before."

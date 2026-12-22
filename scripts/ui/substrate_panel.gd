@@ -59,6 +59,7 @@ func _ready() -> void:
 	GameState.substrates_changed.connect(_refresh)
 	GameState.molt_changed.connect(_refresh_status.unbind(2))
 	GameState.enclosures_changed.connect(_refresh_status)
+	GameState.silk_changed.connect(_refresh_status.unbind(1))  # its line about a full silk shelf
 
 
 func _process(_delta: float) -> void:

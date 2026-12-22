@@ -454,10 +454,16 @@ func free_rect(click: Clickable) -> Rect2:
 ## sibling, where there is one) and over the hint line.
 static func panel_room(panel: Control) -> float:
 	var top: float = PANEL_EDGE_PX
-	var status: Control = panel.get_parent().get_node_or_null(^"StatusPanel") as Control if panel.get_parent() != null else null
-	if status != null and status.is_visible_in_tree():
+	var status: Control = status_card(panel)
+	if status != null:
 		top = status.get_global_rect().end.y + GAP_PX
 	return panel.get_viewport_rect().size.y - PANEL_FOOT_PX - top
+
+
+## The dome's status card, when this panel is in the dome and the card shows.
+static func status_card(panel: Control) -> Control:
+	var status: Control = panel.get_parent().get_node_or_null(^"StatusPanel") as Control if panel.get_parent() != null else null
+	return status if status != null and status.is_visible_in_tree() else null
 
 
 ## The largest part of `free` that is clear of `taken`.

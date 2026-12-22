@@ -793,23 +793,14 @@ func test_the_pairing_panel_never_covers_the_status_card() -> String:
 					return problem
 				if not ui._close.is_visible_in_tree():
 					return "The buttons must always show."
-				if not ui._panel.get_global_rect().encloses(ui._close.get_global_rect()):
-					return "Close must be inside the panel."
-				# What does not fit scrolls, and the pad brings every gauge into sight.
+				# All of it shows: nothing is cut off and nothing has to scroll.
+				for part: Control in [ui._mother, ui._fact, ui._close]:
+					if part.is_visible_in_tree() and not ui._panel.get_global_rect().grow(1.0).encloses(part.get_global_rect()):
+						return "%s must be inside the panel." % part.name
 				for quantity: String in ui._gauges:
-					var slider: HSlider = ui._gauges[quantity]["slider"]
-					if not slider.is_visible_in_tree() or slider.focus_mode == Control.FOCUS_NONE or not slider.editable:
-						continue
-					slider.grab_focus()
-					await _frame()
-					await _frame()
-					if not ui._scroll.get_global_rect().grow(1.0).encloses(slider.get_global_rect()):
-						return "The %s slider must scroll into sight when the pad is on it." % quantity
-				if ui._body.get_combined_minimum_size().y > ui._scroll.size.y + 1.0:
-					ui._scroll.scroll_vertical = 100000
-					await _frame()
-					if not ui._scroll.get_global_rect().grow(1.0).encloses(ui._fact.get_global_rect()):
-						return "Scrolled down, the last of the text must show."
+					var gauge: Control = ui._gauges[quantity]["box"]
+					if gauge.is_visible_in_tree() and not ui._panel.get_global_rect().grow(1.0).encloses(gauge.get_global_rect()):
+						return "The %s gauge must be whole inside the panel." % quantity
 				_key(KEY_ESCAPE)
 				await _settle()
 				if ui.visible:

@@ -13,20 +13,24 @@ const TEAL: Color = Color("38E1C6")
 const AMBER: Color = Color("F5A623")
 const TEXT: Color = Color(0.85, 0.95, 0.88)
 const DIM: Color = Color(0.6, 0.68, 0.63)
+## Both words of the fit-out key are as wide as each other, so the row's chips stand in one line [PLACEHOLDER].
+const FIT_WIDE: float = 184.0
 
 var _size_label: Label
 var _build_label: Label
 var _grow_button: Button
 var _areas_box: VBoxContainer
-var _column := VBoxContainer.new()
+var _column: VBoxContainer
+var _shell: DomeShell
+var _build_chip: PanelContainer
 var _close_button: Button
 var _result_label: Label
+## What the area rows were built from: money that comes in leaves them alone.
+var _shown_areas: Array = []
 
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	hide()
 	GameState.lab_changed.connect(_on_lab_changed)
@@ -49,6 +53,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	_result_label.text = ""
+	_shell.fit()
 	_refresh()
 	show()
 	# Keyboard and gamepad players start on the first button they can use.
@@ -73,36 +78,29 @@ func close() -> void:
 
 
 func _build() -> void:
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(980, 0)
-	panel.add_theme_stylebox_override(&"panel", _panel_style())
-	center.add_child(panel)
-	var column: VBoxContainer = _column
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
+	_shell = DomeShell.new(self, "DOME PLAN BOARD", DomeShell.WIDE)
+	_shell.close.pressed.connect(close)
+	_close_button = _shell.close
+	_column = _shell.body
 
-	column.add_child(_label("DOME PLAN BOARD", TEAL, 30))
-	_size_label = _label("", TEXT, 22)
-	column.add_child(_size_label)
-	_build_label = _label("", AMBER, 20)
-	column.add_child(_build_label)
-	_grow_button = _button("")
+	var lab: VBoxContainer = DomeShell.card(_column)
+	_size_label = ScopeTheme.label("", ScopeTheme.INK, 22)
+	_build_chip = DomeShell.chip("BUILDING", DomeShell.CARE)
+	lab.add_child(DomeShell.row(_size_label, [_build_chip]))
+	_build_label = ScopeTheme.label("", AMBER, 20)
+	lab.add_child(_build_label)
+	_grow_button = DomeShell.primary(ScopeTheme.button(""))
+	_grow_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_grow_button.pressed.connect(_on_grow_pressed)
 	PadPlace.tag(_grow_button, "grow", true)
-	column.add_child(_grow_button)
-	column.add_child(_label("AREAS: each space takes one job at a time. The biggest jobs need a large area.", DIM, 18))
+	lab.add_child(_grow_button)
+	var areas: VBoxContainer = DomeShell.card(_column)
+	areas.add_child(ScopeTheme.label("AREAS: each space takes one job at a time. The biggest jobs need a large area.", ScopeTheme.INK_MUTED, 18))
 	_areas_box = VBoxContainer.new()
 	_areas_box.add_theme_constant_override(&"separation", 6)
-	column.add_child(_areas_box)
-	_result_label = _label("", AMBER, 20)
-	column.add_child(_result_label)
-	_close_button = _button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(close)
-	column.add_child(_close_button)
+	areas.add_child(_areas_box)
+	_result_label = ScopeTheme.label("", AMBER, 20)
+	_column.add_child(_result_label)
 
 
 ## The layout or the jobs changed (a build finished, a job ended, or the
@@ -130,6 +128,7 @@ func _refresh() -> void:
 		SP811.integer(GameState.credits), SP811.integer(GameState.crystal_ore)]
 	_build_label.text = GameState.lab_build_text()
 	_build_label.visible = _build_label.text != ""
+	_build_chip.visible = _build_label.visible
 	var next: Dictionary = GameState.lab_next_size()
 	if next.is_empty():
 		_grow_button.text = "The lab is at its largest."
@@ -148,41 +147,46 @@ func _refresh() -> void:
 			GameState.lab_cost_text(int(next.get("credits", 0)), int(next.get("ore", 0))),
 			SP811.integer(days), "" if days == 1 else "s"]
 		_grow_button.disabled = false
-	for child: Node in _areas_box.get_children():
-		_areas_box.remove_child(child)
-		child.queue_free()
-	var disciplines: Array = GameState.job_disciplines().keys()
-	disciplines.sort()
-	for discipline: Variant in disciplines:
-		_areas_box.add_child(_area_row(str(discipline)))
+	var areas: Array = _areas()
+	if areas != _shown_areas or _areas_box.get_child_count() == 0:
+		_shown_areas = areas
+		for child: Node in _areas_box.get_children():
+			_areas_box.remove_child(child)
+			child.queue_free()
+		for area: Array in areas:
+			_areas_box.add_child(_area_row(area[0], area[1], area[2]))
 	PadPlace.put_back(_column, place, _close_button)
 
 
-func _area_row(discipline: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 10)
-	var spaces: int = GameState.lab_space(discipline)
+## Every discipline with its spaces, its jobs and what clearing a space costs now.
+func _areas() -> Array:
+	var disciplines: Array = GameState.job_disciplines().keys()
+	disciplines.sort()
+	return disciplines.map(func(discipline: Variant) -> Array:
+		return [str(discipline), GameState.lab_space(str(discipline)), GameState.jobs_in_progress(str(discipline)), GameState.lab_refit_text()])
+
+
+func _area_row(discipline: String, spaces: int, busy: int) -> HBoxContainer:
 	var text: String = "%s: no area" % discipline
 	if spaces > 0:
-		var busy: int = GameState.jobs_in_progress(discipline)
 		text = "%s: %s area, %s space%s, %s job%s in progress" % [discipline,
 			GameState.lab_area_size(spaces).to_upper(), SP811.integer(spaces), "" if spaces == 1 else "s",
 			SP811.integer(busy), "" if busy == 1 else "s"]
-	var name_label: Label = _label(text, TEXT if spaces > 0 else DIM, 20)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(name_label)
-	var fit: Button = _button("FIT OUT ONE MORE" if spaces > 0 else "FIT OUT")
+	var name_label: Label = ScopeTheme.label(text, ScopeTheme.INK if spaces > 0 else ScopeTheme.INK_MUTED, 20)
+	var state: PanelContainer = DomeShell.chip("NO AREA", DomeShell.OFF)
+	if spaces > 0:
+		state = DomeShell.chip("READY" if busy == 0 else "IN USE" if busy < spaces else "FULL", DomeShell.GOOD if busy < spaces else DomeShell.CARE)
+	var fit: Button = DomeShell.key("FIT OUT ONE MORE" if spaces > 0 else "FIT OUT")
+	fit.custom_minimum_size.x = FIT_WIDE
 	fit.tooltip_text = "Give a free space to %s (free of charge)." % discipline
 	PadPlace.tag(fit, "fit:" + discipline)
 	fit.pressed.connect(_on_fit_pressed.bind(discipline))
-	row.add_child(fit)
-	var clear: Button = _button("CLEAR ONE")
+	var clear: Button = DomeShell.key("CLEAR ONE")
 	clear.tooltip_text = "Clear one %s space to fit out again: %s." % [discipline, GameState.lab_refit_text()]
 	clear.disabled = spaces <= 0
 	PadPlace.tag(clear, "clear:" + discipline, true)
 	clear.pressed.connect(_on_clear_pressed.bind(discipline))
-	row.add_child(clear)
-	return row
+	return DomeShell.row(name_label, [state, fit, clear])
 
 
 func _on_grow_pressed() -> void:
