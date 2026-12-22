@@ -191,6 +191,27 @@ func test_survey_reads_nothing_inside_a_site() -> String:
 	return "" if var_to_bytes(before) == var_to_bytes(after) else "A mesh inside a site changed the survey."
 
 
+func test_a_thing_that_says_it_is_ground_is_read_from_its_word() -> String:
+	var root := Node3D.new()
+	var pad := Node3D.new()
+	pad.position = Vector3(5.0, 0.2, -3.0)
+	pad.set_meta(ZoneTrailsOpen.GROUND_META, { "radius": 4.0, "top": 0.1, "stands": [Vector3(3.0, 1.0, 0.5)] as Array[Vector3] })
+	var tall := MeshInstance3D.new()
+	tall.mesh = BoxMesh.new()
+	pad.add_child(tall)
+	var before: Dictionary = ZoneTrailsOpen.survey(root, Shuttle.PHOBOS)
+	root.add_child(pad)
+	var after: Dictionary = ZoneTrailsOpen.survey(root, Shuttle.PHOBOS)
+	root.free()
+	if after["blocks"] != before["blocks"]:
+		return "A mesh inside it blocks the way."
+	if (after["circles"] as Array).slice((before["circles"] as Array).size()) != [Vector3(8.0, -2.0, 0.5)]:
+		return "What stands on it is walked round: %s" % [after["circles"]]
+	var heights: Array = [Vector2(5.0, -3.0), Vector2(8.9, -3.0), Vector2(8.5, 0.5)].map(func(at: Vector2) -> float:
+		return ZoneTrailsOpen.height_at(after["flats"], at))
+	return "" if is_equal_approx(heights[0], 0.3) and is_equal_approx(heights[1], 0.3) and heights[2] == 0.0 else "Its floor is a disc at its own height: %s" % [heights]
+
+
 func test_string_pulling_cuts_no_corner() -> String:
 	var pinch: Dictionary = { Vector2i(1, 0): true, Vector2i(0, 1): true }
 	var one: Dictionary = { Vector2i(1, 0): true }

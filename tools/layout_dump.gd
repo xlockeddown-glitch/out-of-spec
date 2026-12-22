@@ -41,6 +41,7 @@ func _run() -> void:
 		"THE_MAYBE": ["res://scripts/world/maybe_shed.gd", "ENTRANCE_AT"],
 		"MARMALADE_PATCH": ["res://scripts/world/claim_patch.gd", "CENTER"],
 		"GROUNDFALL_CAMP": ["res://scripts/quest/groundfall_case.gd", "CENTER"],
+		"B_SHIFT_HATCH": ["res://scripts/quest/sticks_case.gd", "CENTER"],
 		"LANDING_SLAB": ["res://scripts/world/landing_dressing.gd", "SLAB_AT"],
 		"SHUTTLE_TERMINAL": ["res://scripts/world/shuttle.gd", "TERMINAL_AT"],
 		"NOTICE_BOARD": ["res://scripts/world/notice_board.gd", "FARM_POSITION"]}

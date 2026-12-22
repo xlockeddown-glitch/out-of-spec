@@ -96,6 +96,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -25.0, 0.0)
 	sun.light_energy = 1.0
+	sun.shadow_enabled = CuteLook.enabled()
 	add_child(sun)
 	# The deck: one flat slab, smoother pale blue-grey, with tan dust drifts and subtle craters.
 	var floor_body := StaticBody3D.new()
@@ -119,18 +120,15 @@ func _build_world() -> void:
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i, CRATER_LIFT_M + CRATER_STEP_M * float(i))
 	MoonLook.add_outer_rocks(self, 202, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM, true)
 	# A hex lander pad where the shuttle sits, with amber markings and approach beacons.
-	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), true)
+	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), true, MoonLook.DEIMOS_PAD)
 	MoonLook.add_pad_edge_lights(self, Vector3(-14.0, 0.0, 1.0), true)
 	# Mars: a flat-shaded sphere on the horizon, behind the outpost, with sky stars and faint horizon glow.
 	MoonLook.add_starfield(self, MoonLook.STAR_SEED_DEIMOS, MoonLook.STAR_COUNT_DEIMOS)
 	MoonLook.add_mars_horizon_glow(self, Vector3(60.0, 14.0, -95.0), 40.0, MoonLook.MARS_GLOW_DEIMOS, MoonLook.MARS_GLOW_ALPHA_DEIMOS)
 	MoonLook.add_mars(self, Vector3(60.0, 14.0, -95.0), 40.0, MoonLook.DEIMOS_MARS)
-	# The parked shuttle: solid collision boxes, paler than at Phobos, plus visual details.
-	add_child(_part("ShuttleBody", Vector3(-14.0, 1.6, 1.0), Vector3(9.0, 3.2, 3.6), MoonLook.DEIMOS_HULL, true))
-	add_child(_part("ShuttleCockpit", Vector3(-19.2, 1.9, 1.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
-	add_child(_part("ShuttleWingA", Vector3(-13.0, 0.5, -2.6), Vector3(4.0, 0.3, 3.0), MoonLook.DEIMOS_WING, true))
-	add_child(_part("ShuttleWingB", Vector3(-13.0, 0.5, 4.6), Vector3(4.0, 0.3, 3.0), MoonLook.DEIMOS_WING, true))
-	MoonLook.add_shuttle_detail(self, MoonLook.DEIMOS_HULL, MoonLook.DEIMOS_WING)
+	# The parked shuttle, paler than at Phobos.
+	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.DEIMOS_HULL, MoonLook.DEIMOS_WING)
+	shuttle.suit(MoonLook.DEIMOS_PAD)
 	# The outpost hab: a small cream drum with a terracotta skirt, structural ribs, a door and a dish.
 	var hab := Vector3(4.0, 0.0, -15.0)
 	add_child(_drum("HabSkirt", hab + Vector3(0.0, 0.7, 0.0), 4.6, 1.4, MoonLook.DEIMOS_HAB_SKIRT, 12, true))

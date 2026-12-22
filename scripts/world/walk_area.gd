@@ -149,6 +149,7 @@ static func _ensure() -> void:
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
 	_registry[MaybeShed.ID] = MaybeShed.build()
+	_registry[BShift.ID] = BShift.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -314,6 +315,9 @@ func targets() -> Array:
 	if id == MaybeShed.ID:
 		for station: String in MaybeRoom.CELLS:
 			out.append(["maybe", station, MaybeRoom.CELLS[station]])
+	if id == BShift.ID:
+		for station: String in BShift.CELLS:
+			out.append(["b_shift", station, BShift.CELLS[station]])
 	for pair: Array in [["lever", levers], ["cache", caches], ["breaker", breakers], ["keypad", keypads], ["bulkhead", bulkheads], ["log", logs], ["stairs", stairs]]:
 		for entry: Dictionary in pair[1]:
 			out.append([pair[0], str(entry["id"]), entry["cell"]])
