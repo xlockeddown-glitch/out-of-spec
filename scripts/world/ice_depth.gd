@@ -390,8 +390,8 @@ static func drift_multiplier(cold_percent: float) -> float:
 ## The HUD line for a cold reading.
 static func cold_text(cold_percent: float) -> String:
 	if is_drifting(cold_percent):
-		return "Cold %d %%: the instruments drift. Steering and tires wear %.1f× as fast. A heater cartridge resets it." % [int(cold_percent), DRIFT_MULTIPLIER]
-	return "Cold %d %%." % int(cold_percent)
+		return ZoneDepth.danger_line("COLD", cold_percent, "pack's warmth") + " The instruments drift. Steering and tires wear %.1f× as fast. A heater cartridge resets it." % DRIFT_MULTIPLIER
+	return ZoneDepth.danger_line("COLD", cold_percent, "pack's warmth")
 
 
 ## Why a farm can't buy a heater cartridge, or "". Pure: GameState passes what it has.
@@ -401,7 +401,7 @@ static func heater_problem(place: String, depth: int, credits: int, near_crate_n
 	if not near_crate_now:
 		return "The rover is too far from the crate."
 	if credits < HEATER_COST_CREDITS:
-		return "A heater cartridge costs %d credits." % HEATER_COST_CREDITS
+		return "A heater cartridge costs %d CR." % HEATER_COST_CREDITS
 	if cold_now < HEATER_MIN_COLD:
 		return "You're not cold enough for a heater cartridge yet."
 	return ""

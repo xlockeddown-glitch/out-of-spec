@@ -236,7 +236,7 @@ func test_a_heater_resets_the_cold_is_charged_once_and_refused_when_short() -> S
 			problems.append("The heater must cost %d credits once and reset the cold: %d credits, cold %f, told %d." % [IceDepth.HEATER_COST_CREDITS, gs.credits, gs.cold_of(HOST), heard[0]])
 		GameClock.elapsed_days = 3.0 + 9.0 * HOUR
 		var short: String = gs.buy_heater(HOST)
-		if short == "" or not short.contains("%d credits" % IceDepth.HEATER_COST_CREDITS) or gs.credits != 0:
+		if short == "" or not short.contains("%d CR" % IceDepth.HEATER_COST_CREDITS) or gs.credits != 0:
 			problems.append("A short player was sold a heater or charged: '%s' (%d credits)." % [short, gs.credits])
 		if not is_equal_approx(gs.cold_of(HOST), 2.0 * IceDepth.COLD_PER_HOUR):
 			problems.append("The cold did not start again from the heater: %f." % gs.cold_of(HOST))

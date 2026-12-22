@@ -145,6 +145,12 @@ static var arrive_pending: bool = false
 static var arrive_from: String = ""
 
 
+## A zone's danger, in the one form all of them have: "COLD: 35 % of your pack's warmth used."
+## [PLACEHOLDER]
+static func danger_line(danger: String, used: float, of_what: String) -> String:
+	return "%s: %s %% of your %s used." % [danger, SP811.integer(int(used)), of_what]
+
+
 # --- The hash -------------------------------------------------------------------
 
 ## One integer into the running hash. 32 bits, so every step stays far inside the

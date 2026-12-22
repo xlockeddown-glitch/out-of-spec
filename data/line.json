@@ -53,7 +53,7 @@
   "kin_parent": "One is the other's parent. Keepers do that now and then, and write it on the card. It is your call.",
   "name_done": "%s already carries the standard.",
   "name_young": "%s is generation %s. The standard wants generation %s or later, so the line has shown it breeds true. Nothing is lost: pair on.",
-  "name_unmeasured": "%s has fewer than %s readings on its card, and it is in this line. A line is only proven if every card in it was measured. Measure it and try again.",
+  "name_unmeasured": "%s is in this line and has fewer than %s readings. A line is proven only if every card in it was measured.",
   "name_unsure": "%s reads %s, which is %s µm from the middle. Add the doubt and it may be past the %s µm window. More readings shrink the scatter part. They never touch the table and laser part.",
   "name_outside": "%s reads %s. Even with the doubt taken off, that is outside the %s µm window. A fine spider, just not the standard. It stays, and the line goes on.",
   "named": "%s is the STANDARD-BEARER: %s, inside (%s ± %s) µm with the doubt counted against it, and every card behind it measured. Its plate is on the pairing tank.",

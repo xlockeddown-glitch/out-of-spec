@@ -67,7 +67,7 @@ static func night_key(zone: String) -> String:
 static func cold_problem(zone: String, cold: float) -> String:
 	if zone != IceDepth.ZONE or cold < IceDepth.COLD_THRESHOLD:
 		return ""
-	return "Too cold to sleep out: buy a heater cartridge at the hub crate first (%d credits). The pack is at %d %%." % [IceDepth.HEATER_COST_CREDITS, int(cold)]
+	return "Too cold to sleep out: buy a heater cartridge at the hub crate first (%d CR). The pack is at %d %%." % [IceDepth.HEATER_COST_CREDITS, int(cold)]
 
 
 static func has_camp(zone: String) -> bool:

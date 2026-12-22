@@ -25,7 +25,11 @@ var _panel: PanelContainer
 var _tabs := HBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _page := VBoxContainer.new()
-var _message: Label = ScopeTheme.label("", ScopeTheme.AMBER, SMALL)
+## On the frame's light face, so in its dark ink.
+var _message: Label = ScopeTheme.label("", ScopeTheme.CARD_INK, SMALL)
+## The last reply, and why the page's own act can't be pressed: the foot shows the reply first.
+var _said: String = ""
+var _why_not: String = ""
 var _stops: Array[Button] = []
 var _close: Button
 ## The page's own act, in the foot beside CLOSE. Null where a page has none.
@@ -123,9 +127,15 @@ func _fit() -> void:
 
 ## Says `text` under the page, or nothing; the page is fitted again around it.
 func say(text: String) -> void:
+	_said = text
+	_show_message()
+	_fit()
+
+
+func _show_message() -> void:
+	var text: String = _said if _said != "" else _why_not
 	_message.text = PlayerText.glue(text)
 	_message.visible = text != ""
-	_fit()
 
 
 # --- Building -----------------------------------------------------------------------
@@ -215,6 +225,7 @@ func _refresh() -> void:
 	var was: String = str(focused.get_meta(&"station_key", "")) if index >= 0 else ""
 	var turn: String = str(focused.get_meta(&"turn", "")) if index >= 0 else ""
 	_stops.clear()
+	_why_not = ""
 	if _main != null:
 		_main.get_parent().remove_child(_main)
 		_main.queue_free()
@@ -246,6 +257,7 @@ func _refresh() -> void:
 		_stops.erase(_main)
 		_stops.append(_main)
 	_stops.append(_close)
+	_show_message()
 	_fit()
 	var next: Button = button_for(was)
 	# A page key's job changes with each press: stay on the same key while it can be pressed.
@@ -332,23 +344,27 @@ func _build_measure(state: Dictionary) -> void:
 		_text(right, line("ui_away") % SpiderLine.name_of(state, picked))
 	var is_grown: bool = SpiderLine.is_adult(a_card, now)
 	var room: bool = is_grown and readings < int(SpiderLine.num("max_readings"))
+	# The keys are dead while the host would refuse them. The card beside them says why.
+	var table: String = SpiderLine.table_problem(GameState)
 	var takes: HBoxContainer = _row(right)
-	_button(takes, "measure:%d:1" % picked, line("ui_take_1"), room)
-	_button(takes, "measure:%d:5" % picked, line("ui_take_5"), room and readings + 5 <= int(SpiderLine.num("max_readings")))
+	_button(takes, "measure:%d:1" % picked, line("ui_take_1"), room and table == "")
+	_button(takes, "measure:%d:5" % picked, line("ui_take_5"), room and table == "" and readings + 5 <= int(SpiderLine.num("max_readings")))
 	if int(state["bearer"]) > 0:
 		_text(right, _bearer_text(state))
 	else:
-		_act("name:%d" % picked, line("ui_name_who") % SpiderLine.name_of(state, picked), is_grown and a_card["h"])
+		_why_not = SpiderLine.name_wait(state, picked) if is_grown else line("too_young") % SpiderLine.name_of(state, picked)
+		_act("name:%d" % picked, line("ui_name_who") % SpiderLine.name_of(state, picked), a_card["h"] and _why_not == "")
 		_text(right, line("ui_window") % [SP811.number(SpiderLine.num("middle_um"), 2), SP811.number(SpiderLine.num("window_um"), 2)])
 	# How a reading is taken, and whether the table it is taken on can be trusted today.
 	var how: VBoxContainer = _card(halves, "")
 	how.get_parent().size_flags_stretch_ratio = 0.75
-	var table: String = SpiderLine.table_problem(GameState)
 	_chip(how, "chip_table_ok" if table == "" else "chip_table_bad", DomeShell.GOOD if table == "" else DomeShell.BAD)
-	if table == "":
-		_text(how, line("ui_how") % SP811.number(SpiderLine.num("laser_um"), 2))
-	else:
+	if table != "":
 		_text(how, table, SMALL, ScopeTheme.AMBER)
+	elif is_grown and not room:
+		_text(how, line("plenty") % [SpiderLine.name_of(state, picked), SP811.integer(readings)])
+	else:
+		_text(how, line("ui_how") % SP811.number(SpiderLine.num("laser_um"), 2))
 	_text(how, line("ui_error") % [SP811.number(SpiderLine.num("k") * SpiderLine.num("scatter_um"), 2), SP811.number(SpiderLine.num("k") * SpiderLine.num("gauge_u_um"), 2)])
 
 

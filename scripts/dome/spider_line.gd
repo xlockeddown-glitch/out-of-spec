@@ -670,16 +670,26 @@ static func plan(farm: Node, who: String, dam: int, sire: int) -> Dictionary:
 	return _done(farm, said if related == "" else "%s %s" % [line("kin_" + related), said])
 
 
-## Why this spider can't be named the Standard-Bearer yet, as a kind hint, or "".
-static func name_problem(state: Dictionary, id: int) -> String:
+## What a spider has to wait for before anyone can judge it at all: its generation, or a card of its
+## line that was not measured. "" when the call is the player's to make.
+static func name_wait(state: Dictionary, id: int) -> String:
 	var a_card: Dictionary = card(state, id)
-	var who: String = name_of(state, id)
 	var wanted: int = int(num("bearer_generation"))
 	if int(a_card["g"]) < wanted:
-		return line("name_young") % [who, SP811.integer(a_card["g"]), SP811.integer(wanted)]
+		return line("name_young") % [name_of(state, id), SP811.integer(a_card["g"]), SP811.integer(wanted)]
 	var missing: int = unmeasured_in(state, id)
 	if missing > 0:
 		return line("name_unmeasured") % [name_of(state, missing), SP811.integer(int(num("min_readings")))]
+	return ""
+
+
+## Why this spider can't be named the Standard-Bearer yet, as a kind hint, or "".
+static func name_problem(state: Dictionary, id: int) -> String:
+	var wait: String = name_wait(state, id)
+	if wait != "":
+		return wait
+	var a_card: Dictionary = card(state, id)
+	var who: String = name_of(state, id)
 	var call: String = decide(float(a_card["m"]), expanded_u(int(a_card["n"])))
 	if call == UNSURE:
 		return line("name_unsure") % [who, reading_of(a_card), SP811.number(absf(float(a_card["m"]) - num("middle_um")), 2), SP811.number(num("window_um"), 2)]

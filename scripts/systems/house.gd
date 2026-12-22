@@ -23,6 +23,8 @@ const BOUGHT_ROOMS: Dictionary = {
 	"cellar": { "floor": 11, "name": "Cellar", "price": 4500, "places": 12, "w": 8, "h": 5, "about": "Cool stone, a heavy beam and lamps" },
 	"long_room": { "floor": 12, "name": "Long room", "price": 7000, "places": 16, "w": 14, "h": 4, "about": "One long wall for trophies" },
 }
+## The phone's line for everybody when one is bought: who, which room, what it cost. [PLACEHOLDER]
+const ROOM_BOUGHT: String = "HOUSE: %s bought the %s for %s CR."
 ## Tiers never use a floor number from here on.
 const FIRST_BOUGHT_FLOOR: int = 10
 ## Added to the floor in address() for a rug, so that it isn't taken for what stands on it.

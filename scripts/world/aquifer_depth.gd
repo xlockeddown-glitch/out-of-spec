@@ -474,7 +474,7 @@ static func buy_problem(place: String, depth: int, owned: bool, credits: int, ne
 	if not near_crate_now:
 		return "The rover is too far from the crate."
 	if credits < PUMP_COST_CREDITS:
-		return "A pump costs %d credits." % PUMP_COST_CREDITS
+		return "A pump costs %d CR." % PUMP_COST_CREDITS
 	return ""
 
 

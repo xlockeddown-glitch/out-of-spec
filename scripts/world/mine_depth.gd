@@ -683,6 +683,11 @@ static func crate_kind_near(at: Vector3) -> String:
 	return "prop" if prop else ""
 
 
+## "1 fan", "2 fans", "0 fans".
+static func counted(count: int, thing: String) -> String:
+	return "%d %s%s" % [count, thing, "" if count == 1 else "s"]
+
+
 ## Why the farm can't buy a fan at the hub crate, or "".
 static func buy_fan_problem(place: String, depth: int, credits_now: int, near_crate_now: bool, held: int = 0) -> String:
 	if place != ZONE or depth != 0:
@@ -692,7 +697,7 @@ static func buy_fan_problem(place: String, depth: int, credits_now: int, near_cr
 	if held + FANS_PER_BUY > MAX_FANS:
 		return "The farm holds as many fans as it can."
 	if credits_now < FAN_COST_CREDITS:
-		return "A fan costs %d credits." % FAN_COST_CREDITS
+		return "A fan costs %d CR." % FAN_COST_CREDITS
 	return ""
 
 

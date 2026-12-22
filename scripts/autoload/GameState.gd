@@ -7801,12 +7801,9 @@ func _on_day_started(day: int) -> void:
 
 ## One morning dispatch per day, no repeats until the whole deck is used.
 func _post_morning_dispatch(day: int) -> void:
-	if _dispatch_deck.is_empty():
-		_dispatch_deck = DataManager.get_records(DISPATCH_TABLE, "morning_dispatches")
-		_shuffle(_dispatch_deck)
-	if _dispatch_deck.is_empty():
+	var entry: Dictionary = MorningDispatch.draw(self)
+	if entry.is_empty():
 		return
-	var entry: Dictionary = _dispatch_deck.pop_back()
 	post_phone("DAY %d  [%s] %s" % [day, entry.get("sender", "?"), entry.get("text", "")])
 
 
@@ -16680,6 +16677,7 @@ func buy_house_room(room_id: String, player_id: String = "") -> String:
 		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	(house_state.get_or_add("rooms", {}) as Dictionary)[room_id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
+	post_phone(House.ROOM_BOUGHT % [CoopUI.player_name(_player(player_id), self), room["name"], SP811.integer(price)])
 	house_changed.emit()
 	return ""
 

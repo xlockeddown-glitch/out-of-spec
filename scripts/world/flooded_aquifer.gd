@@ -435,7 +435,7 @@ func _tell_hub() -> void:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		CRATE:
 			_hud.push_log("PUMP CRATE: %s. Press %s to %s." % [
-				"the farm has the pump" if GameState.pump_owned else "a pump costs %d credits" % AquiferDepth.PUMP_COST_CREDITS,
+				"the farm has the pump" if GameState.pump_owned else "a pump costs %d CR" % AquiferDepth.PUMP_COST_CREDITS,
 				Controls.prompt(&"interact"), "check it" if GameState.pump_owned else "buy it"])
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
@@ -484,7 +484,7 @@ func _use_crate() -> void:
 	if not is_inside_tree():
 		return
 	_told_hub = ""
-	_hud.push_log("PUMP CRATE: " + (problem if problem != "" else "the farm bought a pump for %d credits." % AquiferDepth.PUMP_COST_CREDITS))
+	_hud.push_log("PUMP CRATE: " + (problem if problem != "" else "the farm bought a pump for %d CR." % AquiferDepth.PUMP_COST_CREDITS))
 
 
 func _use_pump(pool_id: String) -> void:

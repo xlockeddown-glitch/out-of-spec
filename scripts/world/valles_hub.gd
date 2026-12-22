@@ -192,7 +192,7 @@ func _tell_air() -> void:
 	_told_warn = warn
 	if first and used <= 0.0:
 		return
-	_hud.push_log("THIN AIR: " + VallesDepth.air_text(used))
+	_hud.push_log(VallesDepth.air_text(used))
 	if used > 0.0:
 		_tell_tip(&"thin_air")
 

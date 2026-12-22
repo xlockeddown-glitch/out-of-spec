@@ -305,10 +305,10 @@ static func heat_is_out(used: float) -> bool:
 
 static func heat_text(used: float) -> String:
 	if heat_is_out(used):
-		return "Heat %d %% used: the suit's cooling is spent. Go out to the farm and come back." % int(used)
+		return ZoneDepth.danger_line("HEAT", used, "suit's cooling") + " Go out to the farm and come back."
 	if used >= HEAT_WARN:
-		return "Heat %d %% used: the tube is hot and the cooling is running down. Head back soon." % int(used)
-	return "Heat %d %% used." % int(used)
+		return ZoneDepth.danger_line("HEAT", used, "suit's cooling") + " The tube is hot. Head back soon."
+	return ZoneDepth.danger_line("HEAT", used, "suit's cooling")
 
 
 static func heat_out_reply() -> String:

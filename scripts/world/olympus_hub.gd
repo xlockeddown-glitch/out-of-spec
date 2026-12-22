@@ -163,7 +163,7 @@ func _tell_heat() -> void:
 	_told_warn = warn
 	if first and used <= 0.0:
 		return
-	_hud.push_log("HEAT: " + OlympusDepth.heat_text(used))
+	_hud.push_log(OlympusDepth.heat_text(used))
 	if used > 0.0:
 		_tell_tip(&"suit_heat")
 

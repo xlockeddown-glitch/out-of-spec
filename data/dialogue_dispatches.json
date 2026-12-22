@@ -10,6 +10,7 @@
     },
     {
       "id": "disp_02",
+      "when": "hygrometer_overdue",
       "sender": "Calibration Desk",
       "severity": "info",
       "text": "Your bench hygrometer's gold sticker expired at 03:00. All humidity observed since then is legally considered hearsay. Warmly, Dispatch."
@@ -22,9 +23,10 @@
     },
     {
       "id": "disp_04",
+      "when": "flare_tonight",
       "sender": "Telemetry Ops",
       "severity": "alert",
-      "text": "Solar flare expected at noon. BNH is not liable if your mower develops free will or harvests your mailbox. Warmly, Dispatch."
+      "text": "Solar flare expected tonight. BNH is not liable if your mower develops free will or harvests your mailbox. Warmly, Dispatch."
     },
     {
       "id": "disp_05",
@@ -34,6 +36,7 @@
     },
     {
       "id": "disp_06",
+      "when": "silk_in_relay",
       "sender": "Supply Chain",
       "severity": "warning",
       "text": "Unregistered optical silk detected in relay dish #1. Great signal-to-noise ratio, terrible paperwork. Expect a form. Warmly, Dispatch."
@@ -64,21 +67,24 @@
     },
     {
       "id": "disp_11",
+      "when": "steering_low_tur",
       "sender": "Calibration Desk",
       "severity": "warning",
       "text": "Your steering test uncertainty ratio (TUR) fell below 4:1. The approval button has been replaced with a larger button labeled 'Are You Sure?' Warmly, Dispatch."
     },
     {
       "id": "disp_12",
+      "when": "steering_in_guard_band",
       "sender": "BNH Compliance",
       "severity": "warning",
       "text": "The rover is inside tolerance but outside our guard-banded acceptance limit. It may remain parked in the space marked 'Technically Fine.' Warmly, Dispatch."
     },
     {
       "id": "disp_13",
+      "when": "steering_adjusted",
       "sender": "Audit Division",
       "severity": "info",
-      "text": "Encoder error logged at −0.48° as found and +0.12° as left. Inspector Vance has asked that the turnip rows be given the same chance to correct themselves. Warmly, Dispatch."
+      "text": "Encoder error logged at {as_found} as found and {as_left} as left. Inspector Vance has asked that the turnip rows be given the same chance to correct themselves. Warmly, Dispatch."
     },
     {
       "id": "disp_14",
@@ -88,18 +94,21 @@
     },
     {
       "id": "disp_15",
+      "when": "humidity_standard_uncertified",
       "sender": "Supply Chain",
       "severity": "warning",
       "text": "One calibration certificate is missing from your reference hygrometer's traceability chain. We can trace the invoice all the way to Orbit. Warmly, Dispatch."
     },
     {
       "id": "disp_16",
+      "when": "steering_interval_shorter",
       "sender": "Calibration Desk",
       "severity": "info",
       "text": "Drift history supports a shorter calibration interval. Procurement asks whether the encoder could drift more slowly until the next budget cycle. Warmly, Dispatch."
     },
     {
       "id": "disp_17",
+      "when": "old_skin",
       "sender": "Bio-Security Bot",
       "severity": "info",
       "text": "Tarantula molt logged as a second resident. Please submit a departure time for whichever spider is empty. Warmly, Dispatch."
@@ -124,6 +133,7 @@
     },
     {
       "id": "disp_21",
+      "when": "silk_in_relay",
       "sender": "Telemetry Ops",
       "severity": "info",
       "text": "Optical silk cleared the morning packet backlog. Your rover has now received all seven copies of 'please ignore my last command.' Warmly, Dispatch."
@@ -250,7 +260,7 @@
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
-        "read_the_probe_offer": "[PLACEHOLDER] Walk up to the soil probe just outside the plot, on its south side, and read what it says. Then ask whether it is right.",
+        "read_the_probe_offer": "[PLACEHOLDER] Everybody here believes the soil probe. Read it, then ask whether it is right.",
         "read_the_probe_done": "That is what it says. Whether it is right is a different question.",
         "first_calibration_offer": "Calibrate any instrument at the bench in the dome. The hygrometer is overdue.",
         "first_calibration_done": "One calibration, on the record. I have a job about the soil probe next: The Thirsty Probe.",
