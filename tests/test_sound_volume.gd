@@ -39,9 +39,9 @@ func _loud() -> float:
 func test_the_slider_is_heard_at_once_and_kept_for_the_next_start() -> String:
 	return await _with_settings(func(pause: PauseUI) -> String:
 		pause.open()
-		if pause._volume.value != 100.0 or pause._volume_label.text != "100%":
+		if pause._volume.value != 100.0 or pause._volume_label.text != "100 %":
 			return "A new player does not start at full volume: %s" % pause._volume.value
-		for step: Array in [[40.0, "40%"], [0.0, "Off"], [65.0, "65%"]]:
+		for step: Array in [[40.0, "40 %"], [0.0, "Off"], [65.0, "65 %"]]:
 			pause._volume.value = step[0]
 			if not is_equal_approx(_loud(), step[0] / 100.0):
 				return "At %s the game plays at %s" % [step[0], _loud()]

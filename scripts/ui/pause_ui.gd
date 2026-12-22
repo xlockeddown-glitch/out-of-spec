@@ -138,7 +138,7 @@ func _show_volume() -> void:
 
 
 func _percent(value: float) -> String:
-	return "Off" if value <= 0.0 else "%d%%" % roundi(value)
+	return "Off" if value <= 0.0 else "%d %%" % roundi(value)
 
 
 func _on_volume(value: float) -> void:
