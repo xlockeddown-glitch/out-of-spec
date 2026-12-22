@@ -37,6 +37,7 @@ var bunting: NpcFigure
 var bunting_click: Clickable
 var place_clicks: Dictionary[String, Clickable] = {}
 var look: ComicLook
+var slam_card: SlamCard
 var _stand: Node3D
 var _hailed: bool = false
 var _where: Dictionary[String, Vector3] = {}
@@ -176,6 +177,8 @@ func _build_walker() -> void:
 ## The words lie over bright ground here, so they get a dark edge.
 func _build_hud() -> void:
 	super()
+	slam_card = SlamCard.new()
+	$UI.add_child(slam_card)
 	for words: Label in [_clock, _hint]:
 		words.add_theme_constant_override(&"outline_size", 6)
 		words.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
@@ -190,6 +193,7 @@ func _process(delta: float) -> void:
 		ClaimPatch.turn_to(_stand, walker.global_position, delta)
 	if away_m <= HAIL_M and not _hailed:
 		_hailed = true
+		slam_card.offer(DataManager.get_record(&"slam_cards", bunting.npc_id, "cards"))
 		var sounds := get_node_or_null(^"PlaceSounds") as PlaceSounds
 		if sounds != null:
 			sounds.ask(&"horn")
