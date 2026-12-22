@@ -1,7 +1,7 @@
 class_name WalkerModel
 extends Node3D
 ## The Remote Operator on foot. In the cute look a scruffy field tech with a hood, goggles,
-## a scarf and a big tool pack (OperatorArt). In the classic look original voxels in code: a
+## a scarf and a big pack with a gauge (OperatorArt). In the classic look original voxels in code: a
 ## colored suit, gray boots, a dark pack, teal visor [PLACEHOLDER]. Faces -Z with the origin
 ## at the feet when standing and at the hips when seated. WalkerMotion moves its joints.
 
@@ -33,10 +33,8 @@ const PALM := Vector3(0.0, -2.0, 0.0)
 const CUTE_PALM := Vector3(0.0, -1.2, 0.0)
 ## The name tag's height over the feet. It clears the tallest hat, and never bobs.
 const NAME_TAG_M: float = 1.92
-## The size of the pack on a seat, so it fits in front of the backrest.
-const SEATED_PACK := Vector3(0.66, 0.72, 0.62)
-## How far the pack is hitched up on a seat, so the tools at its sides clear the deck.
-const SEATED_PACK_LIFT_M: float = 0.12
+## The size of the pack on a seat, so it fits between the deck, the backrest and the fuel can.
+const SEATED_PACK := Vector3(0.49, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
 const SEATED_HEM: float = 0.75
 const COLLAR_M: float = 0.9
@@ -50,7 +48,7 @@ const SEATED_ELBOW_RAD: float = 0.75
 ## The meter leans back this much from upright, so its screen faces the reader.
 const METER_LEAN_RAD: float = 0.35
 ## The dial on the pack leans back to face the high camera, as it is drawn in the model.
-const DIAL_TILT_RAD: float = 0.5
+const DIAL_TILT_RAD: float = 0.3
 ## A suit this bright counts as pale.
 const PALE: float = 0.55
 const CLASSIC_METER: String = "res://assets/voxels/field_meter_fm3.glb"
@@ -83,14 +81,13 @@ var _carrier: String
 var _fuel_can: Node3D
 var _motion := WalkerMotion.new()
 ## Joints of the cute figure, null in the classic look: the head turns on the neck, and the
-## pack rocks on the shoulders with the scarf's tail and a tag dangling from it.
+## pack rocks on the shoulders with a wrench loose in its holster.
 var _head: Node3D = null
 var _pack: Node3D = null
-var _pack_y: float = 0.0
 ## Holds the coat, coverall or vest in the cute look.
 var _hem: Node3D = null
 var _elbows: Array[Node3D] = []
-var _dangles: Array[Node3D] = []
+var _wrench: Node3D = null
 ## The needle of the dial on the pack.
 var _needle: Node3D = null
 var _eyes: Array[MeshInstance3D] = []
@@ -162,11 +159,9 @@ func _build_cute() -> void:
 	var hook: Vector3 = OperatorArt.at("pack")
 	_hem = _joint(_upper, "Hem", Vector3.ZERO)
 	_pack = _joint(_upper, "Pack", hook - trunk)
-	_pack_y = _pack.position.y
 	_pack.add_child(OperatorArt.made("pack", hook))
-	for loose: String in ["scarf_tail", "tag"]:
-		_dangles.append(OperatorArt.made(loose, hook))
-		_pack.add_child(_dangles[-1])
+	_wrench = OperatorArt.made("wrench", hook)
+	_pack.add_child(_wrench)
 	_needle = OperatorArt.made("needle", hook)
 	_pack.add_child(_needle)
 	pose_needle(0.0)
@@ -295,10 +290,10 @@ func pose_pack(turn: Vector3) -> void:
 		_pack.rotation = turn
 
 
-## Swings the scarf's tail and the tag away from the pack and sideways.
-func pose_dangles(away: float, sideways: float) -> void:
-	for loose: Node3D in _dangles:
-		loose.rotation = Vector3(-maxf(away, 0.0), 0.0, sideways)
+## Tips the wrench sideways in its holster.
+func pose_wrench(sideways: float) -> void:
+	if _wrench != null:
+		_wrench.rotation.z = sideways
 
 
 ## Turns the needle over the face of the dial, which leans back.
@@ -346,7 +341,7 @@ func _rest() -> void:
 	pose_upper(0.0, Vector3.ZERO, Vector3.ONE)
 	pose_head(Vector3.ZERO)
 	pose_pack(Vector3.ZERO)
-	pose_dangles(0.0, 0.0)
+	pose_wrench(0.0)
 	pose_needle(0.0)
 	pose_eyes(false)
 	show_meter(false)
@@ -382,7 +377,8 @@ func set_seated(on: bool) -> void:
 		leg.position.z = seated_center.z if on else 0.0
 	if _pack != null:
 		_pack.scale = SEATED_PACK if on else Vector3.ONE
-		_pack.position.y = _pack_y + (SEATED_PACK_LIFT_M if on else 0.0)
+		# The deck beside the seat leaves no room for the wrench.
+		_wrench.visible = not on
 	for side: int in 2:
 		pose_arm(side, SEATED_ARM_RAD if on else 0.0, 0.0)
 		if on and not _elbows.is_empty():

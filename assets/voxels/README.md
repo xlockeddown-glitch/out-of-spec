@@ -216,7 +216,7 @@ The Remote Operator in the cute look is two models in `assets/voxels_cute/`, bot
 
 | File | What it is | Notes |
 | --- | --- | --- |
-| `remote_operator.glb` | The scruffy field tech: hooded suit, face, scarf, calibration tags, tool backpack with a dial, a crash-test marker on the hood, meter | Built by `tools/voxgen/cute414_operator.py`. Every moving part is its own node, placed on its joint. Suit cloth is a part of its own, so `set_suit` can recolour it for guests. Hats hide `goggles` (which also holds the hood's marker) and `hair_out`. |
+| `remote_operator.glb` | The scruffy field tech: hooded suit, face, scarf, calibration tags on the chest, a backpack with a bedroll, a big gauge and a wrench, a crash-test marker on the hood, meter | Built by `tools/voxgen/cute414_operator.py`. Every moving part is its own node, placed on its joint. Suit cloth is a part of its own, so `set_suit` can recolour it for guests. Hats hide `goggles` (which also holds the hood's marker) and `hair_out`. |
 | `operator_wear.glb` | The loadout clothes, and the panels and sleeves of the lab coat in a player's colour | Built by `tools/voxgen/cute414_operator_wear.py`. One node a piece, named after the loadout part's id (`_l` and `_r` for legs, `_sleeve_l`, `_sleeve_r`, `_cuff_l` and `_cuff_r` for upper and lower arms, `_roll` for the blanket on the pack). |
 | `fuel_can.glb` | The fuel can in the hand and on the rover's rack | Built by `tools/voxgen/cute414_fuel_can.py` in the same 0.05 m units, size and origin as the voxel can it stands in for. |
 

@@ -24,11 +24,12 @@ HEAD = (0, 4.65, 0)
 BODY = (0, 2.3, 0)
 PIVOTS = dict.fromkeys(("hood_suit", "head_detail", "hair_out", "eyes", "eyes_shut", "goggles"), HEAD)
 PIVOTS.update(torso_suit=BODY, torso_detail=BODY, scarf=BODY, pack=(0, 4.6, .8),
-              scarf_tail=(1.13, 4.59, 2.619), needle=(.5, 2.98, 2.66),
-              tag=(-.86, 3.45, 2.43), meter=(0, 0, 0))
+              needle=(0, 3.36, 2.42), wrench=(-1.58, 3.45, 1.98), meter=(0, 0, 0))
+# The bedroll on top of the pack: height, depth and radius. Blankets wrap around it.
+ROLL_Y, ROLL_Z, ROLL_R = 4.62, 1.99, .42
 # The dial on the pack leans back to face the game's high camera. The game turns the
 # needle about the dial, so it is drawn upright.
-DIAL_TILT = .5
+DIAL_TILT = .3
 SIDES = (("l", -1), ("r", 1))
 for name, sign in SIDES:
     for kind in ("suit", "detail"):
@@ -387,52 +388,25 @@ def tag(d, center, round_tag, scale=1, slant=0):
                     (-.05, h*1.08, -.075), (0, h*.68, 0)], .038, 6)
 
 
-def big_tag(m):
-    """One big calibration tag with a check mark, on a ring under the bedroll's strap."""
-    d = Part(m, "tag")
-    t = d.at((-.94, 2.76, 2.5), spin(-.1))
-    t.pad(RUSSET, (0, 0, 0), (.42, .6, .1))
-    t.dot(DARK, (0, .42, .085), .085, 8)
-    t.line(WOOL, [(-.2, -.1, .115), (-.06, -.3, .115), (.22, .18, .115)], .075, 6)
-    hook = spin(.1)@(PIVOTS["tag"]-A((-.94, 2.76, 2.5)))
-    t.line(SHINE, [(0, .42, .13), (.05, .62, .08), hook, (-.06, .6, -.06), (0, .42, -.02)], .045, 6)
-
-
-def scarf_band(part, path, width, folds=0):
-    """A soft strip with broad chevrons moulded into the outside of the bend."""
+def scarf_band(part, path, width):
+    """A soft strip with rounded edges and a fringe."""
     p = A(path)
     tangent = unit(np.gradient(p, axis=0))
-    # Turn the hanging end in around the edge of the flap.
-    turn = np.clip((4.36-p[:, 1])/.8, 0, 1)
-    axis = X-.064*turn[:, None]*Z if folds else -X
-    face = unit(np.cross(tangent, axis))
+    face = unit(np.cross(tangent, -X))
     across = np.cross(face, tangent)
     # Retreat at the edges to follow the roll. The underside stays smooth.
     profile = A([(1, 0), (.94, .74), (.73, 1), (.3, 1.06), (0, 1.07),
                  (-.3, 1.06), (-.73, 1), (-.94, .74), (-1, 0), (-.91, -.78),
                  (-.68, -1), (.68, -1), (.91, -.78)])
     u, v = profile.T[:, :, None]
-    distance = np.r_[0, np.linalg.norm(np.diff(p+.116*face, axis=0), axis=1).cumsum()]
-    phase = 2*pi*folds*distance[:, None, None]/distance[-1]+2.52*abs(u)
-    relief = .079*(1-(.5+.5*np.cos(phase))**3) if folds else 0
-    height = .122*v+relief*np.maximum(0, v)
-    if folds:
-        # Cup the outer edge over the round end of the bedroll, then
-        # curve it back out onto the raised gusset of the pocket.
-        bend = np.interp(p[:, 1], [2.78, 3.18, 3.61, 3.96, 4.24], [.073, .178, .151, -.015, -.088])
-        height += bend[:, None, None]*np.maximum(0, u)**2
-    pos = p[:, None]+across[:, None]*u*width/2+face[:, None]*height
+    pos = p[:, None]+across[:, None]*u*width/2+face[:, None]*.122*v
     normals = unit(np.cross(np.roll(pos, -1, 1)-np.roll(pos, 1, 1), np.gradient(pos, axis=0)))
     normals[-1] += .65*tangent[-1]
     part.add(WOOL, rings(pos, normals, True))
 
     for i in range(-2, 3):
         base = p[-1]+across[-1]*width*i*.19
-        if folds:
-            base += face[-1]*(.014+.023*i*i)
         tip = base+.169*tangent[-1]+across[-1]*i*.012
-        if folds:
-            tip -= .034*face[-1]
         r = width*.11
         part.line(WOOL, [base-.067*tangent[-1], base+.056*tangent[-1],
                          tip-.045*tangent[-1], tip], [r*.79, r, r*1.04, r*.62], 7, face[-1])
@@ -441,9 +415,6 @@ def scarf_band(part, path, width, folds=0):
 def scarf(m):
     d = Part(m, "scarf")
     d.oval(WOOL, (0, 4.61, .116), (1.184, .429, 1.145), .74, 1, 4, 12)
-    # Tuck the root of the hanging end into the gap between the turns
-    # and the bedroll, so the wool stays in contact around the bend.
-    d.oval(WOOL, (.897, 4.523, 1.361), (.39, .165, .297), .8, .81, 4, 10)
     # Five pairs of soft folds per turn. Bias the cross sections in
     # opposite directions to keep the creases aligned along each braid.
     t = np.linspace(0, 2*pi, 61)[:, None]
@@ -464,17 +435,6 @@ def scarf(m):
 
     scarf_band(d, [(.392, 4.14, -1.324), (.398, 3.914, -1.24), (.396, 3.73, -1.133),
                    (.418, 3.518, -1.046), (.445, 3.321, -1.039)], .615)
-
-
-def scarf_tail(m):
-    # Keep the underside against the roll, then follow the step onto the flap.
-    tail = Part(m, "scarf_tail")
-    guide = A([(.683, 4.812, 1.103), (.764, 4.795, 1.321), (.862, 4.81, 1.512),
-               (.949, 4.934, 1.682), (1.028, 5.007, 1.861), (1.064, 5.039, 2.041),
-               (1.096, 5.002, 2.251), (1.12, 4.875, 2.466), (1.13, 4.654, 2.628),
-               (1.143, 4.386, 2.704), (1.155, 4.141, 2.673), (1.16, 3.928, 2.556),
-               (1.161, 3.748, 2.487)])
-    scarf_band(tail, smooth_path(guide, 3), .726, folds=5)
 
 
 def torso(m):
@@ -600,50 +560,17 @@ def limbs(m, name, s):
         sole.buckle((.279, .838, -.827), .39, .347, .058, yaw(-.31)@rotation_to((0, .65, .76)))
 
 
-def tool_pocket(pack, s):
-    """A deep canvas cup with a turned leather cuff and a recessed lining."""
-    # The base tucks in along the path of the swinging glove. The lip is
-    # wider and stands out just beyond the end of the bedroll.
-    # Each section gives height, distance from centre, depth and two radii.
-    profile = [(2.51, 1.309, 2.123, .217, .119), (2.616, 1.358, 2.113, .285, .181),
-               (2.832, 1.419, 2.128, .303, .221),
-               (3.044, 1.568, 2.228, .359, .28), (3.265, 1.679, 2.233, .452, .324),
-               (3.512, 1.712, 2.201, .49, .37), (3.817, 1.723, 2.162, .474, .365),
-               (3.938, 1.735, 2.147, .455, .35), (3.97, 1.741, 2.147, .479, .387),
-               (4.092, 1.75, 2.147, .482, .393), (4.146, 1.75, 2.147, .462, .365),
-               (4.158, 1.771, 2.147, .417, .304), (4.117, 1.777, 2.147, .392, .27),
-               (3.922, 1.747, 2.147, .367, .254), (3.825, 1.71, 2.147, .237, .181)]
-    a = np.arange(16)*pi/8
-    radial = np.c_[s*np.cos(a), a*0, np.sin(a)]
-    p = A([[s*x, y, z]+radial*[w, 0, d] for y, x, z, w, d in profile])
-    # Ease the inner gusset into the pack under the flap and scarf.
-    p[:7, :, 0] += s*.094*np.minimum(0, np.cos(a))
-    p[:7, :, 2] += .211*np.minimum(0, np.cos(a))*np.maximum(0, np.sin(a))
-    n = unit(s*np.cross(np.gradient(p, axis=0), np.roll(p, -1, 1)-np.roll(p, 1, 1)))
-    n[0] -= Y
-    n[-1] += Y
-    pack.add(CANVAS, rings(p[:8], n[:8]))
-    pack.add(HIDE, rings(p[7:13], n[7:13]))
-    pack.add(DARK, rings(p[12:], n[12:]))
-    for edge, color in ((0, CANVAS), (-1, DARK)):
-        k = np.arange(1, len(a)-1)
-        pack.add(color, (p[edge], unit(n[edge]), np.c_[0*k, k, k+1]))
-
-
-def tools(pack):
-    # Both shafts extend well inside the pockets, with the heads above
-    # the rolled cuff. A shallow outward lean clears the bedroll.
-    wrench = pack.at((-1.666, 3.382, 2.161), spin(.307)@yaw(.325))
-    brush = pack.at((1.679, 3.384, 2.161), spin(-.335)@yaw(.07))
-    wrench.pad(GREY, (0, .591, 0), (.194, .934, .161))
-    wrench.pad(METAL, (0, .723, .055), (.157, .81, .131))
+def wrench(m):
+    """The one tool, big enough to read from the game's camera. It rattles in its holster."""
+    d = Part(m, "wrench").at(PIVOTS["wrench"], spin(.33)@yaw(.325))
+    d.pad(METAL, (0, .68, 0), (.23, 1.02, .16))
     # Paired outer and inner contours from the throat to one jaw tip.
     # A broad flat face and rolled bevel keep the open end clear from above.
     jaw = A([[(0, 1.15), (0, 1.625)], [(-.263, 1.21), (-.139, 1.64)],
              [(-.493, 1.381), (-.236, 1.702)], [(-.594, 1.589), (-.266, 1.789)],
              [(-.568, 1.816), (-.266, 1.91)], [(-.468, 2.004), (-.266, 2.024)],
              [(-.335, 2.118), (-.266, 2.118)]])
-    jaw[:, :, 0] *= .932
+    jaw = jaw*[1.1, 1.12]
     jaw = np.concatenate([jaw[:0:-1]*[-1, 1], jaw])
     tangent = np.gradient(jaw, axis=0)
     outer, inner = unit(np.stack([-tangent[..., 1], tangent[..., 0]], axis=-1)).transpose(1, 0, 2)
@@ -660,71 +587,54 @@ def tools(pack):
         normals.append(normal)
     pos += [row*[1, 1, -1] for row in pos[::-1]]
     normals += [row*[1, 1, -1] for row in normals[::-1]]
-    wrench.add(METAL, rings(np.stack(pos, 1), np.stack(normals, 1), True))
-
-    brush.add(HIDE, sweep([(0, -.32, 0), (0, .73, 0), (0, 1.01, 0), (0, 1.24, 0)],
-                          [.172, .183, .237, .389], .192, 10))
-    brush.pad(GREY, (0, 1.246, 0), (.453, .208, .222), .35)
-    brush.pad(METAL, (0, 1.258, 0), (.465, .146, .243), .32)
-    # A few broad, splayed bundles keep the brush edge legible at a distance.
-    for i in range(-2, 3):
-        h = .405-.014*abs(i)
-        brush.pad(FLAP if abs(i)==2 else SHINE, (i*.184, 1.76, 0),
-                  (.124, h, .184), .36, 8, spin(-.063*i))
-        brush.line(CREAM, [(i*.167, 1.438, .157), (i*.203, 2.036-.015*abs(i), .166)], .025)
-    for s in (-1, 1):
-        brush.dot(GOLD, (s*.322, 1.258, .238), .073, 5)
-        brush.dot(GOLD, (s*.322, 1.258, -.238), .073, 5)
+    d.add(METAL, rings(np.stack(pos, 1), np.stack(normals, 1), True))
 
 
 def dial(m, pack):
     """The big gauge that says what the job is, with a needle that never sits still."""
     lean = A([[1, 0, 0], [0, cos(DIAL_TILT), sin(DIAL_TILT)], [0, -sin(DIAL_TILT), cos(DIAL_TILT)]])
     d = pack.at(PIVOTS["needle"], lean)
-    d.oval(DARK, (0, 0, -.38), (.84, .3, .84), .4, 1, 6, 24, rotation_to(Z))
-    a = np.linspace(0, 2*pi, 25)
-    ring = np.c_[.78*np.cos(a), .78*np.sin(a), 0*a-.05]
-    d.add(SHINE, sweep(ring, .11, sides=8, caps=False))
-    d.oval(CREAM, (0, 0, -.06), (.75, .05, .75), .5, 1, 4, 24, rotation_to(Z))
-    for k in (-2, 0):
-        c, s = cos(pi/2-k*.62), sin(pi/2-k*.62)
-        d.line(INK, [(.44*c, .44*s, .0), (.6*c, .6*s, .0)], .06, 6)
+    d.oval(DARK, (0, 0, -.46), (.93, .42, .93), .4, 1, 6, 28, rotation_to(Z))
+    a = np.linspace(0, 2*pi, 29)
+    d.add(SHINE, sweep(np.c_[.84*np.cos(a), .84*np.sin(a), 0*a-.03], .125, sides=8, caps=False))
+    d.oval(CREAM, (0, 0, -.06), (.8, .06, .8), .5, 1, 4, 28, rotation_to(Z))
+
+    def mark(color, points, width):
+        d.add(color, sweep(points, width, .05, 8, Z))
+
+    for t in (pi*.98, pi*.74, pi*.5):
+        mark(INK, [(k*cos(t), k*sin(t), 0) for k in (.46, .65)], .07)
     # The far end of the scale, where the needle likes to go.
-    d.line(HAIR, [(.5*cos(t), .5*sin(t), .0) for t in np.linspace(.75, -.55, 9)], .125, 6)
+    mark(HAIR, [(.54*cos(t), .54*sin(t), 0) for t in np.linspace(.98, -.6, 12)], .16)
     hand = Part(m, "needle").at(PIVOTS["needle"])
-    hand.line(INK, [(0, -.24, .08), (0, .1, .08), (0, .56, .08)], .085, 6)
-    hand.dot(SHINE, (0, 0, .09), .15, 8)
+    hand.add(INK, sweep([(0, -.3, .1), (0, .1, .1), (0, .64, .1)], [.13, .12, .06], .05, 8, Z))
+    hand.dot(SHINE, (0, 0, .09), .2, 10)
 
 
 def pack(m):
+    """One body with its bottom at the belt, a bedroll on top, the dial and a holster."""
     d = Part(m, "pack")
     # Round the forward corners inward to clear the cuffs at full swing.
-    p, n, f = superquadric((0, 3.199, 1.496), (1.367, 1.276, .744), .432, .286, lat=8, lon=24)
-    inset = np.maximum(0, 2.037-p[:, 2])
+    p, n, f = superquadric((0, 3.53, 1.4), (1.33, .83, .66), .432, .286, lat=8, lon=24)
+    inset = np.maximum(0, 1.88-p[:, 2])
     scale = 1-.323*inset
     n[:, 0] /= scale
     n[:, 2] -= .323*n[:, 0]*p[:, 0]*(inset > 0)
     p[:, 0] *= scale
     d.add(CANVAS, (p, unit(n), f))
-    d.pad(HIDE, (0, 3.807, 2.17), (1.319, .664, .169), .49, 20)
-    for s in (-1, 1):
-        tool_pocket(d, s)
-    tools(d)
+    d.pad(HIDE, (-1.44, 3.36, 1.98), (.29, .52, .29), rot=spin(.2))
     dial(m, d)
-    d.oval(OLIVE, (0, 4.34, 2.008), (.58, 1.495, .58), .25, 1, 8, 20, rotation_to(X))
+    d.oval(OLIVE, (0, ROLL_Y, ROLL_Z), (ROLL_R, 1.5, ROLL_R), .25, 1, 8, 20, rotation_to(X))
     for s in (-1, 1):
-        d.oval(DARK, (s*1.484, 4.34, 2.008), (.478, .037, .478), .43, 1, 4, 16, rotation_to(X))
-        pts = [(s*1.53, 4.34+(.061+.038*t)*sin(t), 2.008+(.061+.038*t)*cos(t))
-               for t in np.linspace(0, 10.4, 27)]
-        d.line(OLIVE, pts, .094, 6, X)
-        angles = np.linspace(-1.82, 2.18, 14)
+        d.oval(DARK, (s*1.49, ROLL_Y, ROLL_Z), (ROLL_R*.82, .037, ROLL_R*.82), .43, 1, 4, 16, rotation_to(X))
+        pts = [(s*1.535, ROLL_Y+.036*t*sin(t), ROLL_Z+.036*t*cos(t)) for t in np.linspace(0, 10.4, 27)]
+        d.line(OLIVE, pts, .08, 6, X)
+        angles = np.linspace(-1.82, 2.6, 14)
         normals = A([(0, cos(t), sin(t)) for t in angles])
-        strap = [.655*s, 4.34, 2.008]+.602*normals
-        d.strap(BELT, strap, .324, normals, .065)
-        d.strap(BELT, [strap[-3], strap[-2], (.655*s, 3.492, 2.361)], .274)
-    d.buckle((-.655, 4.234, 2.676), .43, .36, .068)
-    d.dot(GOLD, PIVOTS["tag"], .1)
-    big_tag(m)
+        strap = [.8*s, ROLL_Y, ROLL_Z]+(ROLL_R+.022)*normals
+        d.strap(BELT, strap, .34, normals, .065)
+        d.strap(BELT, [strap[-3], strap[-1], (.8*s, 4.02, 1.98), (.8*s, 3.6, 2.06)], .3)
+    wrench(m)
 
 
 def meter(m):
@@ -816,7 +726,7 @@ def check(path):
     print(f"Standing world y = {low.min():.5f} to {high.max():.5f}")
     print(f"{tris:,} triangles, {size:,} bytes, {len(materials)} colours")
     assert low.min() >= -.00001 and high.max() <= 7.95
-    assert limits["pack"][1] <= 6
+    assert max(limits["pack"][1], limits["wrench"][1]) <= 6
     assert limits["hair_out"][1] < limits["goggles"][1]
     assert tris <= 36000 and size <= 2_200_000
 
@@ -859,7 +769,6 @@ def main():
     for name, s in SIDES:
         limbs(m, name, s)
     pack(m)
-    scarf_tail(m)
     meter(m)
     path = Path(__file__).resolve().parents[2]/"assets/voxels_cute/remote_operator.glb"
     write(m, path)

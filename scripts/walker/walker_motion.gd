@@ -125,11 +125,9 @@ func advance(model: WalkerModel, delta: float) -> void:
 		Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5))
 	_pose_arms(model, front, breath, share)
 	_pose_head(model, front, breath, delta)
-	# The pack is heavy and follows the body half a beat late. What dangles from it is later still.
+	# The pack is heavy and follows the body half a beat late. The wrench rattles in it.
 	model.pose_pack(Vector3(sin(_phase * 2.0 - 0.9) * 0.05 * _gait - _tap_beat() * TAP_PACK_RAD, 0.0, -sin(_phase - 0.7) * 0.07 * _gait))
-	var trail: float = clampf(speed / Walker.SPEED_MPS, 0.0, 2.0) * _gait
-	model.pose_dangles(0.03 + 0.03 * sin(_time * 1.7) + trail * (0.13 + 0.07 * sin(_phase * 2.0 - 1.6)),
-		sin(_phase - 1.2) * 0.22 * _gait + sin(_time * 1.3) * 0.025)
+	model.pose_wrench(sin(_phase * 2.0 - 1.6) * 0.08 * _gait)
 	# The needle trembles at rest and jumps with each step. The dial faces back, so left is positive.
 	model.pose_needle(0.35 + 0.12 * sin(_time * 2.3) * sin(_time * 0.9) - (0.9 + 0.5 * sin(_phase * 2.0)) * _gait)
 	model.show_meter(shows_meter())

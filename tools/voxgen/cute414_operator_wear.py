@@ -288,7 +288,7 @@ def canyon(d, hood, normals):
     t = np.linspace(-2.43, 2.43, 27)
     def cape(a, u):
         r = 1.34+.428*u+.056*cos(a*6)*u
-        return A([sin(a)*r, 5.416-.82*u+.373*max(0, cos(a))**3*u
+        return A([sin(a)*r, 5.416-.82*u+.73*max(0, cos(a))**1.2*u
                   +.056*cos(a*6)*u+.247*sin(a)**10*u, cos(a)*(r+.063)])
     grid = A([[cape(a, u) for a in t] for u in (0, .34, .75, 1)])
     sheet(d, CLAY, grid, Z)
@@ -413,14 +413,14 @@ def elbow(d, outer):
 
 def blanket(d, color, stripe):
     """Wraps the bedroll between its two straps, which stay on top."""
-    for low, high in [(-1.44, -.83), (-.48, .48), (.83, 1.44)]:
+    for low, high in [(-1.45, -.98), (-.62, .62), (.98, 1.45)]:
         middle, half = (low+high)/2, (high-low)/2
         fold = [(-1, .9), (-1, .97), (-.93, 1), (.93, 1), (1, .97), (1, .9)]
-        for tint, width, radius, outline in [(color, half, .615, fold),
-                                             (stripe, half*.36, .625, [(-1, 1), (1, 1)])]:
+        for tint, width, radius, outline in [(color, half, op.ROLL_R+.035, fold),
+                                             (stripe, half*.36, op.ROLL_R+.045, [(-1, 1), (1, 1)])]:
             a = angles(24)
-            loft(d, tint, [np.c_[0*a+middle+x*width, 4.34+r*radius*np.cos(a),
-                                 2.008+r*radius*np.sin(a)] for x, r in outline], False)
+            loft(d, tint, [np.c_[0*a+middle+x*width, op.ROLL_Y+r*radius*np.cos(a),
+                                 op.ROLL_Z+r*radius*np.sin(a)] for x, r in outline], False)
 
 
 def jacket(d, torso, col, opening, hem, back):
@@ -982,11 +982,13 @@ def check(path, pivots, body):
         for top in TOPS:
             clearance(surfaces[panel], surfaces[top])
     print("All nine panel / upper garment clearances >= 0.08")
-    clearance(surfaces[HEADS[1]], body_triangles(body, "pack"), .08)
+    for hat in HEADS:
+        for part in ("pack", "wrench"):
+            clearance(surfaces[hat], body_triangles(body, part), .08)
     scarf = body_triangles(body, "scarf")
     for name in (TOPS[0], *PANELS):
         clearance(surfaces[name], scarf, .01)
-    print("Sun hat clears pack and tools by >= 0.08. Both coat cuts clear the scarf.")
+    print("All hats clear pack and wrench by >= 0.08. Both coat cuts clear the scarf.")
     check_sleeves(surfaces, body)
     # Include the rolled edges when measuring the openings and seated hems.
     # At least 1 voxel of the suit color shows, so co-op players stay distinct.

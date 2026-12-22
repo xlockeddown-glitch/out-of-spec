@@ -417,15 +417,25 @@ func test_the_pack_clears_the_rover_deck() -> String:
 	model.set_seated(true)
 	var pack: Node3D = model.get("_pack")
 	var low: float = INF
+	var wide: float = 0.0
 	for part: MeshInstance3D in pack.find_children("*", "MeshInstance3D", true, false):
 		var place: Transform3D = part.transform
 		var above: Node3D = part.get_parent_node_3d()
 		while above != model:
 			place = above.transform * place
 			above = above.get_parent_node_3d()
-		low = minf(low, (place * part.get_aabb()).position.y)
+		var box: AABB = place * part.get_aabb()
+		low = minf(low, box.position.y)
+		if part.visible:
+			wide = maxf(wide, maxf(-box.position.x, box.end.x))
+	var wrench: Node3D = model.get("_wrench")
+	model.set_seated(false)
+	var back: bool = wrench.visible
 	model.free()
-	# Any lower and the tools at its sides sink into the deck beside the seat.
+	if not back:
+		return "The wrench must be back on the pack after a ride."
+	if wide > 0.18:
+		return "The pack reaches %.3f m to the side, into the deck beside the seat." % wide
 	return "" if low > 0.18 else "The pack hangs %.3f m over the seat, too low for the deck." % low
 
 
