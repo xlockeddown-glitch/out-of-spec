@@ -32,6 +32,17 @@ func test_e_at_the_door_opens_the_test_and_plays_it_through() -> String:
 	return problem
 
 
+func test_the_sounds_follow_the_printed_answer_and_the_distance() -> String:
+	var hold: Dictionary = { "hours": 1.0 }
+	for one: Array in [[&"door_hold", {}, "hold"], [&"door_hold", { "before": hold }, "hold"], [&"door_grease", { "before": hold }, "grease"],
+			[&"door_wipe", {}, "wipe"], [&"door_hold", { "after": hold, "done": false }, "unclear"], [&"door_hold", { "after": hold, "done": true }, "better"]]:
+		if DoorGreaseUI.sound_for(one[0], one[1]) != one[2] or not DoorGreaseUI.SOUNDS.has(one[2]):
+			return "Wrong sound: %s" % [one]
+	if DoorHiss.loudness(1.0) != 1.0 or DoorHiss.loudness(20.0) != 0.0 or DoorHiss.loudness(6.0) <= DoorHiss.loudness(9.0):
+		return "The hiss should fade as the player walks off."
+	return ""
+
+
 func _play(world: ClaimWorld, farm: Node) -> String:
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
 	GameClock.morning_waits = false
@@ -51,9 +62,12 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 	GameState.marmalade_changed.emit()
 	if farm.verb_target().get("verb", "") != DoorGrease.line("verb_ask") or not hiss.visible or not hiss._puffs.emitting:
 		return "The sold drum should bring the prompt and the hiss: %s" % farm.verb_target()
+	await world._frames(3)
+	if not hiss._audio.playing or hiss._audio.volume_linear <= 0.0 or DoorHiss.LOOP.loop_mode != AudioStreamWAV.LOOP_FORWARD:
+		return "The hiss should loop out loud beside the door."
 	GameSettings.set_reduced_effects(true)
-	if hiss._puffs.emitting:
-		return "Reduced effects should still the puffs."
+	if hiss._puffs.emitting or not hiss._audio.playing:
+		return "Reduced effects should still the puffs and keep the sound."
 	var gauge: DriftingSensor = GameState.get_sensor(DoorGrease.GAUGE_ID)
 	gauge.last_cal_day = GameClock.get_day_index()
 	gauge.cal_due_day = gauge.last_cal_day + 5
@@ -66,12 +80,14 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 	var times: Array[String] = ["hold_6", "hold_60", "hold_120", "hold_240"]
 	if _keys(screen) != times or not RoverController.input_blocked:
 		return "At first only the holds should be live: %s" % [_keys(screen)]
-	for job: Array in [["hold_240", times + ["grease"]], ["grease", times + ["wipe"]], ["hold_240", []]]:
+	for job: Array in [["hold_240", times + ["grease"], "hold"], ["grease", times + ["wipe"], "grease"], ["hold_240", [], "better"]]:
 		screen.button_for(job[0]).pressed.emit()
 		await world._frames(3)
 		if _keys(screen) != job[1]:
 			return "After %s: %s, %s" % [job[0], _keys(screen), screen._message.text]
-	if hiss.visible or screen._plot.results.size() != 2 or not screen._after.text.contains("±") or GameState.door_stage != "done":
+		if screen._sound.stream != DoorGreaseUI.SOUNDS[job[2]]:
+			return "%s should play %s." % [job[0], job[2]]
+	if hiss.visible or hiss._audio.playing or screen._plot.results.size() != 2 or not screen._after.text.contains("±") or GameState.door_stage != "done":
 		return "The finished test should show both results and a quiet door."
 	var extent: Vector2 = screen.get_viewport().get_visible_rect().size
 	if screen._panel.size.x > extent.x or screen._panel.size.y > extent.y:

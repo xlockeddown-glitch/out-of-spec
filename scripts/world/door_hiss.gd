@@ -5,9 +5,13 @@ extends Node3D
 ## Sizes, colours and timings are [PLACEHOLDER].
 
 const SEAL_AT := Vector3(0.9, 1.2, 1.1)
+const LOOP: AudioStream = preload("res://assets/sounds/door_hiss.wav")
+const LOUD_DB: float = -14.0
+const NEAR_M: float = 3.0
+const FAR_M: float = 14.0
 
 var _puffs := CPUParticles3D.new()
-var _audio := AudioStreamPlayer3D.new()
+var _audio := AudioStreamPlayer.new()
 
 
 ## A child of the door, so it follows the door's place and turn.
@@ -46,8 +50,10 @@ func _ready() -> void:
 	_puffs.mesh = mesh
 	_puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_puffs)
-	# [PLACEHOLDER] There is no hiss sound in assets/ yet; the empty stream is the hook.
+	# The farm's camera hangs far above its own viewport, so the player's distance sets the volume.
 	_audio.name = "Hiss"
+	_audio.stream = LOOP
+	_audio.volume_linear = 0.0
 	add_child(_audio)
 	GameState.door_changed.connect(refresh)
 	GameState.marmalade_changed.connect(refresh)
@@ -59,7 +65,20 @@ func refresh() -> void:
 	var on: bool = DoorGrease.hisses(GameState)
 	visible = on
 	_puffs.emitting = on and not GameSettings.reduced_effects()
-	if on and _audio.stream != null and not _audio.playing:
+	set_process(on)
+	if on and not _audio.playing:
 		_audio.play()
 	elif not on:
 		_audio.stop()
+
+
+func _process(_delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var walker: Node3D = camera.get("target") as Node3D if camera != null else null
+	var away: float = global_position.distance_to(walker.global_position) if walker != null and walker.is_inside_tree() else FAR_M
+	_audio.volume_linear = db_to_linear(LOUD_DB) * loudness(away)
+
+
+## 1 beside the door, 0 out of earshot.
+static func loudness(away_m: float) -> float:
+	return pow(clampf(inverse_lerp(FAR_M, NEAR_M, away_m), 0.0, 1.0), 2.0)

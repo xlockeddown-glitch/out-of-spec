@@ -10,6 +10,14 @@ const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
 const BODY: int = 24
 const SMALL: int = 22
+const SOUND_DB: float = -8.0  # [PLACEHOLDER]
+const SOUNDS: Dictionary[String, AudioStream] = {
+	"hold": preload("res://assets/sounds/door_hold.wav"),
+	"grease": preload("res://assets/sounds/door_grease.wav"),
+	"wipe": preload("res://assets/sounds/door_wipe.wav"),
+	"better": preload("res://assets/sounds/door_better.wav"),
+	"unclear": preload("res://assets/sounds/door_unclear.wav"),
+}
 
 var _blocked_before: bool
 var _focus_before: Control
@@ -24,6 +32,7 @@ var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Button] = []
 var _close: Button
+var _sound: AudioStreamPlayer = AudioStreamPlayer.new()
 
 
 ## Each hold's loss as a dot with its uncertainty as a bar, on one scale.
@@ -141,6 +150,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameState.door_changed.connect(_changed)
 	GameState.marmalade_changed.connect(_changed)
+	_sound.volume_db = SOUND_DB
+	add_child(_sound)
 	_fit()
 	_refresh()
 	_message.text = PlayerText.glue(_opening())
@@ -269,6 +280,15 @@ func button_for(key: String) -> Button:
 	return button if button in _stops and not button.disabled else null
 
 
+## The sound for a finished job. It tells no more than the printed line: clear and cloudy wax sound the same.
+static func sound_for(action: StringName, state: Dictionary) -> String:
+	if action != &"door_hold":
+		return String(action).trim_prefix("door_")
+	if (state.get("after", {}) as Dictionary).is_empty():
+		return "hold"
+	return "better" if state.get("done", false) else "unclear"
+
+
 ## The jobs wait while the host answers. The step says which screen the player acted on.
 func _job(action: StringName, args: Array) -> void:
 	if _busy or _closing:
@@ -289,6 +309,9 @@ func _job(action: StringName, args: Array) -> void:
 		return
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
+	if answer is Dictionary and answer.get("ok", false):
+		_sound.stream = SOUNDS[sound_for(action, GameState.door_state)]
+		_sound.play()
 	_refresh()
 
 
