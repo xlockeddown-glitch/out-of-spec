@@ -114,8 +114,10 @@ static func _delivered_l(farm: Node, dest: String) -> float:
 
 
 ## The quest that follows the last one done and was never offered, or none. The first
-## quest is offered by the morning look alone.
+## quest is offered by the morning look, or at once to a farm with a fish to tell Rick about.
 static func next_quest(farm: Node) -> Array[String]:
+	if not farm.quest_state.has(QUESTS[0]) and has_mark(farm, "fish"):
+		return [QUESTS[0]]
 	for i: int in range(1, QUESTS.size()):
 		if not farm.quest_state.has(QUESTS[i]):
 			if QuestEngine.is_done(farm, QUESTS[i - 1]):
