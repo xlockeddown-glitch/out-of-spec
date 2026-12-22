@@ -479,6 +479,11 @@ func _ready() -> void:
 	export_launch.camera = _world_camera as IsoCamera
 	export_launch.said.connect(_hud.push_log)
 	$WorldView/WorldViewport/World.add_child(export_launch)
+	var pad_shuttle := PadShuttle.new()
+	pad_shuttle.landing = landing
+	pad_shuttle.walkers = _walkers
+	pad_shuttle.rovers = func() -> Array: return [_rover] + other_rover_nodes()
+	$WorldView/WorldViewport/World.add_child(pad_shuttle)
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()
