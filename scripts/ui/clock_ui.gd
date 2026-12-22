@@ -152,7 +152,7 @@ func _refresh() -> void:
 	var view: Dictionary = SecondCase.view(GameState)
 	var notes := VBoxContainer.new()
 	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notes.add_theme_constant_override(&"separation", 12)
+	notes.add_theme_constant_override(&"separation", 8)
 	_side.add_child(notes)
 	_text(notes, line("ui_intro"), SMALL, ScopeTheme.INK)
 	_text(_card(notes, MINT), str(view.verdict), BODY, GREEN)
@@ -210,16 +210,19 @@ func _button(parent: Control, key: String, caption: String, action: Callable, lo
 ## What the console has shown so far: Ballast's figure, each raw tick, their mean and the ping.
 func _readings(parent: Control, view: Dictionary) -> void:
 	var rows: Array[String] = []
-	if str(view.summary) != "":
-		rows.append(str(view.summary))
+	# The summary and the ping share a row once both are in, for the same reason as the ticks.
+	var ends: PackedStringArray = []
+	for end: String in [str(view.summary), str(view.ping)]:
+		if end != "":
+			ends.append(end)
+	if not ends.is_empty():
+		rows.append("   ·   ".join(ends))
 	# Two ticks to a row, so the answers below stay on the screen once all five are in.
 	var ticks: Array = view.ticks
 	for i: int in range(0, ticks.size(), 2):
 		rows.append("   ·   ".join(PackedStringArray(ticks.slice(i, i + 2))))
 	if view.has("mean"):
 		rows.append(str(view.mean))
-	if str(view.ping) != "":
-		rows.append(str(view.ping))
 	if rows.is_empty():
 		return
 	var card := _card(parent)

@@ -114,6 +114,19 @@ func test_no_farm_has_ore_or_rocks_under_the_ship() -> String:
 	return "" if bad.is_empty() else "%d things are by the ship: %s" % [bad.size(), ", ".join(bad.slice(0, 6))]
 
 
+## The Frost Flats' own rocks, vents, pools and ridges are placed per farm: none may land here.
+func test_no_farm_has_frost_features_under_the_ship() -> String:
+	var foot: Rect2 = QuillShip.footprint()
+	var bad: Array[String] = []
+	for world_seed: int in range(0, SEEDS + 1):
+		var feet: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed)
+		for label: String in feet:
+			if feet[label].intersects(foot):
+				bad.append("seed %d %s" % [world_seed, label])
+	FrostDressing.reset()
+	return "" if bad.is_empty() else "%d frost features are by the ship: %s" % [bad.size(), ", ".join(bad.slice(0, 6))]
+
+
 func test_scatter_plants_and_road_edges_keep_off_the_site() -> String:
 	var foot: Rect2 = QuillShip.footprint()
 	for world_seed: int in range(1, 6):
