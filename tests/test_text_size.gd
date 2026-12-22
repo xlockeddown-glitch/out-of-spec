@@ -374,6 +374,21 @@ func test_the_domes_card_covers_no_more_than_before() -> String:
 		return "" if covers.x <= maxf(561.0, words.x) and covers.y <= maxf(307.0, words.y) else "It covers %s of the screen." % covers)
 
 
+## At the largest size the card lies over two tanks, so a click on it goes on to the tank.
+func test_the_domes_card_lets_clicks_through() -> String:
+	var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
+	var card := dome.get_node("UI/StatusPanel") as Control
+	var stops: Array[Control] = [card]
+	for part: Node in card.find_children("*", "Control", true, false):
+		stops.append(part as Control)
+	var wrong: String = ""
+	for part: Control in stops:
+		if part.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			wrong = "%s takes the click" % part.name
+	dome.free()
+	return wrong
+
+
 func test_at_normal_the_panels_are_as_drawn() -> String:
 	return await _on_a_farm(1.0, func(holder: Node) -> String:
 		var bench: CalBenchUI = BenchScene.instantiate()
