@@ -48,7 +48,7 @@ func _ready() -> void:
 	_spider_rows.add_theme_constant_override(&"separation", 6)
 	column.add_child(_spider_rows)
 	_sell_button = PlanBoardUI._button("")
-	_sell_button.set_meta(&"standard", SELL_SLINGS)
+	PadPlace.tag(_sell_button, SELL_SLINGS, true)
 	_sell_button.pressed.connect(_on_sell_pressed)
 	column.add_child(_sell_button)
 	_result = PlanBoardUI._label("", AMBER, 20)
@@ -92,26 +92,17 @@ func open() -> void:
 	_result.text = ""
 	_refresh()
 	show()
-	_focus_row("")
+	_focus_first_row()
 
 
 ## The other player may spend or buy while this is open.
 func _on_farm_changed() -> void:
-	if not visible:
-		return
-	if get_tree().get_first_node_in_group(ConversationUI.GROUP) != null:
+	if visible:
 		_refresh()
-		return
-	var focused: Control = get_viewport().gui_get_focus_owner()
-	# Only a row that is built again, or hidden, loses the focus. Talk and CLOSE keep it.
-	var on_row: bool = focused != null and focused.has_meta(&"standard") and is_ancestor_of(focused)
-	var row: String = str(focused.get_meta(&"standard")) if on_row else ""
-	_refresh()
-	if on_row:
-		_focus_row(row)
 
 
 func _refresh() -> void:
+	var place: Dictionary = PadPlace.note(self)
 	_funds.text = "You have %s CR and %s crystal ore." % [
 		SP811.integer(GameState.credits), SP811.integer(GameState.crystal_ore)]
 	for rows: VBoxContainer in [_rows, _spider_rows]:
@@ -123,6 +114,7 @@ func _refresh() -> void:
 	for id: String in GameState.kestrel_spiders():
 		_spider_rows.add_child(_spider_row(id))
 	_refresh_sell_button()
+	PadPlace.put_back(self, place, _close_button)
 
 
 ## The young from the pairing tank, all at once. Its lines are [PLACEHOLDER].
@@ -143,12 +135,11 @@ func _on_sell_pressed() -> void:
 		_result.text = problem if problem != "" else "Sold. She is already counting legs." # [PLACEHOLDER]
 		_result.add_theme_color_override(&"font_color", AMBER if problem != "" else TEAL)
 	_refresh()
-	_focus_row(SELL_SLINGS)
 
 
 func _row(id: String) -> Button:
 	var button: Button = PlanBoardUI._button("")
-	button.set_meta(&"standard", id)
+	PadPlace.tag(button, id, GameState.tier_lab_note(id) == "")  # a row that only says why spends nothing
 	button.disabled = GameState.owned_standards.has(id)
 	var what: String = GameState.instrument_name(id)
 	if button.disabled:
@@ -167,7 +158,7 @@ func _row(id: String) -> Button:
 ## A sling's row. Its lines are [PLACEHOLDER].
 func _spider_row(id: String) -> Button:
 	var button: Button = PlanBoardUI._button("")
-	button.set_meta(&"standard", id)
+	PadPlace.tag(button, id, GameState.kestrel_spider_note(id) == "")
 	button.disabled = GameState.is_caught(id)
 	var what: String = Substrates.species_name(id)
 	if button.disabled:
@@ -200,19 +191,12 @@ func _on_buy_pressed(id: String) -> void:
 		_result.text = problem if problem != "" else bought
 		_result.add_theme_color_override(&"font_color", AMBER if problem != "" else TEAL)
 	_refresh()
-	_focus_row(id)
 
 
-## Keyboard and gamepad focus: the row for `id`, else the first usable one.
-func _focus_row(id: String) -> void:
-	var target: Button = _close_button
-	for child: Node in _rows.get_children() + _spider_rows.get_children() + [_sell_button]:
-		var row := child as Button
-		if row.disabled or not row.visible:
-			continue
-		if row.get_meta(&"standard") == id:
-			target = row
-			break
-		if target == _close_button:
-			target = row
-	target.grab_focus()
+## Keyboard and gamepad focus as the case opens. After that PadPlace keeps it.
+func _focus_first_row() -> void:
+	for row: Button in _rows.get_children() + _spider_rows.get_children() + [_sell_button]:
+		if PadPlace.can_press(row):
+			row.grab_focus()
+			return
+	_close_button.grab_focus()
