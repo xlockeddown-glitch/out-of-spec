@@ -1045,9 +1045,11 @@ func _show_friends(delta: float) -> void:
 			_show_friend(str(player_id), poses[player_id], delta)
 
 
-## A friend's tag follows their name and title as they change.
+## A friend's tag follows their name and title as they change, and every suit its finish.
 func _retag_friends() -> void:
+	walker.model.dress_suit(GameState.local_player_id)
 	for player_id: Variant in friends:
+		(friends[player_id] as WalkerModel).dress_suit(str(player_id))
 		(friends[player_id] as WalkerModel).set_name_tag(Cosmetics.name_tag_text(GameState, str(player_id)))
 
 
@@ -1059,7 +1061,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		add_child(made)
 		friends[player_id] = made
 		share = 1.0
-		made.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
+		made.dress_suit(player_id)
 		made.set_name_tag(Cosmetics.name_tag_text(GameState, player_id))
 	var model: WalkerModel = friends[player_id]
 	if model.position.distance_to(at) > FarmWalkers.JUMP_M:
@@ -1392,7 +1394,7 @@ func _build_walker() -> void:
 	var start: Vector2i = arrive_cell if arrive_cell.x >= 0 and not area.is_solid(arrive_cell) else area.spawn_cell
 	arrive_cell = Vector2i(-1, -1)
 	walker.position = area.cell_to_world(start)
-	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
+	walker.model.dress_suit(GameState.local_player_id)
 	_torch = OmniLight3D.new()
 	_torch.name = "Torch"
 	_torch.position = Vector3(0.0, 1.8, 0.0)

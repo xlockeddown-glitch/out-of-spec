@@ -206,6 +206,8 @@ var _dip_timer: Timer
 var _look_of: String = ""
 var _look_parts: Dictionary = Loadout.default_parts()
 var _look_node: Node3D
+## The paint this tractor has on (FinishLook).
+var _finish: String = ""
 var _trim_node: MeshInstance3D
 var _factors: Dictionary = Loadout.drive(Loadout.default_parts())
 var _loadouts_dirty: bool = true
@@ -1144,6 +1146,7 @@ func _refresh_loadout() -> void:
 	if who == _look_of and not _loadouts_dirty:
 		return
 	_loadouts_dirty = false
+	_paint(GameState.finish_worn(FinishLook.TRACTOR, who))
 	var parts: Dictionary = GameState.loadout_of(who)["parts"]
 	if who == _look_of and parts == _look_parts:
 		return
@@ -1163,6 +1166,19 @@ func _refresh_loadout() -> void:
 	(_visual if _visual != null else self).add_child(_look_node)
 
 
+## Paints the model in `finish_id`. Also after another model took its place.
+func _paint(finish_id: String, again: bool = false) -> void:
+	if finish_id == _finish and not again:
+		return
+	_finish = finish_id
+	FinishLook.paint_tractor(get_node_or_null("VisualRoot"), finish_id)
+
+
+## The finish the rover is drawn with now.
+func finish() -> String:
+	return _finish
+
+
 func _apply_upgrades() -> void:
 	var width: float = wide_wheel_width_m if GameState.has_wide_treads else wheel_width_m
 	var visual: Node = get_node_or_null("VisualRoot")
@@ -1171,6 +1187,7 @@ func _apply_upgrades() -> void:
 	var slot := visual as ModelSlot
 	if GameState.has_wide_treads and slot and slot.has_model() and slot.model_path != wide_tread_model_path:
 		slot.swap_model(wide_tread_model_path)
+		_paint(_finish, true)
 		_place_cargo()
 	for child: Node in visual.get_children():
 		if child is CSGCylinder3D and child.name.begins_with("Wheel"):
