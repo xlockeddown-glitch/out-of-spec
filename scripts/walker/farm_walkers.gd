@@ -134,7 +134,7 @@ func _physics_process(_delta: float) -> void:
 
 func _show_own(own: String) -> void:
 	_aim(_own)
-	_own.model.set_suit(WalkerModel.suit_for(own, CoopSession.players))
+	_own.model.dress_suit(own)
 	_own.model.set_loadout(_parts_of(own))
 	_own.model.set_coat_color(_coat_of(own))
 	_own.model.set_name_tag(_name_tag_of(own) if CoopSession.players.size() > 1 else "")
@@ -229,7 +229,7 @@ func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 		add_child(made)
 		_riders[player_id] = made
 	var model: WalkerModel = _riders[player_id]
-	model.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
+	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	var show_tag: bool = player_id != GameState.local_player_id or CoopSession.players.size() > 1
@@ -258,7 +258,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		share = 1.0
 	var model: WalkerModel = _friends[player_id]
 	model.set_seated(false)
-	model.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
+	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	model.set_name_tag(_name_tag_of(player_id))

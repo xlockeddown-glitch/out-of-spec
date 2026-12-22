@@ -17,6 +17,9 @@ const REFRESH_S: float = 0.5
 ## Button ids, in the order shown.
 const BUTTONS: Array[StringName] = [&"order", &"pour", &"tractor_10", &"tractor_fill", &"can_10", &"can_fill", &"prove", &"adjust"]
 
+## The buttons that spend credits at a press: the screen never opens on one.
+const COSTS_CREDITS: Array[StringName] = [&"order"]
+
 ## [PLACEHOLDER] What each pair of buttons is about, in front of it.
 const PAIRS: Array[String] = ["FARM TANK", "TRACTOR", "CAN", "METER"]
 
@@ -163,7 +166,7 @@ func open() -> bool:
 	_result.text = ""
 	_refresh()
 	show()
-	_focus(BUTTONS[0])
+	_focus(_first_free())
 	return true
 
 
@@ -190,20 +193,23 @@ func _refresh() -> void:
 		button.text = str(state["label"]) if reason == "" else "%s: %s" % [state["label"], reason]
 	# A button that went grey under the pad's focus hands it on.
 	if visible and focused is Button and (focused as Button).disabled and _buttons.values().has(focused):
-		_focus(BUTTONS[0])
+		_focus(_first_free())
 
 
-## Keyboard and gamepad focus: the button `id`, else the first usable one, else Close.
+## The first usable button that spends no credits, or &"" when there is none.
+func _first_free() -> StringName:
+	for id: StringName in BUTTONS:
+		if not id in COSTS_CREDITS and not _buttons[id].disabled:
+			return id
+	return &""
+
+
+## Keyboard and gamepad focus: the button `id`, else the first usable one that spends no credits,
+## else Close. The player goes to a button that spends themselves: it is never handed to them.
 func _focus(id: StringName) -> void:
-	var target: Button = _close_button
-	if _buttons.has(id) and not _buttons[id].disabled:
-		target = _buttons[id]
-	else:
-		for other: StringName in BUTTONS:
-			if not _buttons[other].disabled:
-				target = _buttons[other]
-				break
-	target.grab_focus()
+	if not _buttons.has(id) or _buttons[id].disabled:
+		id = _first_free()
+	(_close_button if id == &"" else _buttons[id]).grab_focus()
 
 
 ## The readings, one plain line each.

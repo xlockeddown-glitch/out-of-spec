@@ -4,7 +4,8 @@ extends Label3D
 ##
 ## It keeps its size as the camera draws back (LabelZoom; in the dome, SCREEN_EM_PX at any depth)
 ## and follows the player's text size. Signs in GROUP never cover each other: where two would, the
-## one nearer to who the camera follows shows, as with names (NameTag). One under a control in
+## one nearer to who the camera follows shows, as with names (NameTag), but a warning always comes
+## before a place or a thing (`warns`). One under a control in
 ## COVER is out too. It fades by the alpha of its two colours, as a name does. Its `visible` stays
 ## with the verb prompt and the caves, its `transparency` with a camera that needs it out of the way.
 ## Worked out on each screen, never saved or sent.
@@ -29,6 +30,8 @@ const FADE_PER_S: float = 6.0
 
 ## Sized by the screen instead of LabelZoom: for the dome, where the camera is close.
 var by_screen: bool = false
+## A danger or a countdown: no sign of a place or a thing takes its room, however near.
+var warns: bool = false
 var _base_scale: Vector3 = Vector3.ONE
 var _shows: bool = true
 ## False until its first picture: a sign with no room is never seen to go.
@@ -118,7 +121,8 @@ func _words_px() -> Vector2:
 	return _words
 
 
-## Once a frame for each view: lets the nearest signs show and puts out those they would cover.
+## Once a frame for each view: lets the warnings and then the nearest signs show, and puts out
+## those they would cover.
 static func _settle(camera: Camera3D) -> void:
 	var view: Viewport = camera.get_viewport()
 	var frame: int = Engine.get_process_frames()
@@ -135,7 +139,9 @@ static func _settle(camera: Camera3D) -> void:
 		var box: Rect2 = sign.box_on(camera)
 		if picture.intersects(box):
 			near.append({"sign": sign, "box": box, "away": _away_m(camera, sign.global_position) - (KEEP_M if sign._shows else 0.0)})
-	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["away"] < b["away"])
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var warns: bool = (a["sign"] as ZoomLabel).warns
+		return a["away"] < b["away"] if warns == (b["sign"] as ZoomLabel).warns else warns)
 	var taken: Array[Rect2] = []
 	for node: Node in camera.get_tree().get_nodes_in_group(COVER):
 		var cover := node as Control

@@ -62,6 +62,7 @@ func _ready() -> void:
 	_close_button = _shell.close
 	_close_button.pressed.connect(close)
 	GameState.rover_place_changed.connect(_on_place_changed)
+	GameState.lifts_changed.connect(_on_place_changed)  # A friend went deeper.
 	GameState.lab_sitter_changed.connect(_on_sitter_changed)
 	GameState.one_use_changed.connect(_refresh_sitter)
 	GameClock.day_started.connect(_on_day_started)
@@ -77,7 +78,10 @@ func _on_place_changed() -> void:
 
 
 func _places() -> Array[Dictionary]:
-	return FastTravel.destinations(GameState.lab_level(), GameState.zones_unlocked)
+	var places: Array[Dictionary] = FastTravel.destinations(GameState.lab_level(), GameState.zones_unlocked)
+	for place: Dictionary in places:
+		place["deepest"] = int(GameState.deepest_depth.get(place["id"], 0))
+	return places
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -135,7 +139,10 @@ func _refresh() -> void:
 		go.custom_minimum_size.x = GO_WIDE
 		go.pressed.connect(_on_go.bind(place))
 		var state: PanelContainer = DomeShell.chip("READY", DomeShell.GOOD) if place["warning"] == "" else DomeShell.chip("LAB LEVEL LOW", DomeShell.CARE)
-		_rows.add_child(DomeShell.row(ScopeTheme.label(str(place["name"]), ScopeTheme.INK, 22), [state, go]))
+		var after: Array[Control] = [state, go]
+		if place["deepest"] > 0:
+			after.push_front(DomeShell.chip("DEEPEST: %d" % place["deepest"], DomeShell.OFF))
+		_rows.add_child(DomeShell.row(ScopeTheme.label(str(place["name"]), ScopeTheme.INK, 22), after))
 		buttons.append(go)
 	if focused >= 0:
 		buttons[mini(focused, buttons.size() - 1)].grab_focus()

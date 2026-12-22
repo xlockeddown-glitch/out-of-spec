@@ -126,12 +126,25 @@ func test_the_spread_is_corrected_for_the_measurement() -> String:
 	if _off(Reliability.true_spread(5.0, 3.0), 4.0, 1e-9) or Reliability.true_spread(1.0, 2.0) != 0.0:
 		return "√(5² − 3²) = 4, and never under 0."
 	var record: Dictionary = _record(0.4)
-	var risk: Dictionary = Reliability.risk_of(record, errors)
+	var risk: Dictionary = Reliability.risk_of(record, errors, 0.4)
 	if _off(risk["u"], 0.8 / CalUncertainty.coverage_factor(), 1e-9):
 		return "The record holds U, and u is U / k: %s" % risk
 	if _off(risk["true"], sqrt(13.6 - 0.16), 1e-9) or _off(risk["risk"], Reliability.false_accept(5.0, record["acceptance_limit"], sqrt(13.6 - 0.16), 0.4), 1e-12):
 		return "%s" % risk
-	return "" if Reliability.risk_of(record, [3.0, 3.0, 3.0, 3.0] as Array[float]).is_empty() else "Four errors are too few."
+	return "" if Reliability.risk_of(record, [3.0, 3.0, 3.0, 3.0] as Array[float], 0.4).is_empty() else "Four errors are too few."
+
+
+## Each error found is corrected for the uncertainty it was found with, not for the newest pass's.
+func test_each_measurement_brings_its_own_uncertainty() -> String:
+	var k: float = CalUncertainty.coverage_factor()
+	var log: Array[Dictionary] = _log(_times(3, _record(0.4, 5, 5, {"standard_uncertainty": 2.0})) + _times(3, _record(0.4)))
+	var found: Dictionary = Reliability.of(log, HYGRO, 5)
+	if _off(found["noise"], sqrt((4.0 + 0.64) / 2.0) / k, 1e-9):
+		return "The RMS of both: %s" % found["noise"]
+	var risk: Dictionary = Reliability.risk_of(found["pass"], found["errors"], found["noise"])
+	if _off(risk["u"], 0.8 / k, 1e-9) or _off(risk["true"], sqrt(4.0 - 2.32 / (k * k)), 1e-9):
+		return "The newest pass keeps its own u: %s" % risk
+	return "" if Reliability.of(_log([_record(0.4, 5, 5, {"standard_uncertainty": null})]), HYGRO, 5)["noise"] == 0.0 else "With none on the record nothing is taken out."
 
 
 # --- The verdicts -----------------------------------------------------------------------

@@ -226,8 +226,10 @@ func test_the_phone_lists_five_offers_and_scrolls() -> String:
 		problem = "Five offers need the list to scroll up and down."
 	elif hud._jobs_box.get_combined_minimum_size().y <= hud.scaled(hud.JOBS_MAX_HEIGHT):
 		problem = "Five wrapped offers must be taller than the box (%f)." % hud._jobs_box.get_combined_minimum_size().y
-	elif absf(scroll.custom_minimum_size.y - hud.scaled(hud.JOBS_MAX_HEIGHT)) > 0.01:
-		problem = "The box stops at its cap, %f." % scroll.custom_minimum_size.y
+	elif scroll.custom_minimum_size.y > hud.scaled(hud.JOBS_MAX_HEIGHT) or not scroll.custom_minimum_size.y in FieldPhoneHUD._row_ends(hud._jobs_box, 0.0):
+		problem = "The box stops at the last whole key under its cap, not at %f." % scroll.custom_minimum_size.y
+	elif FieldPhoneHUD._row_ends(hud._jobs_box, 0.0).any(func(end: float) -> bool: return end > scroll.custom_minimum_size.y and end <= hud.scaled(hud.JOBS_MAX_HEIGHT)):
+		problem = "Another key would fit under the cap, over %f." % scroll.custom_minimum_size.y
 	for old: Node in hud._jobs_box.get_children():
 		hud._jobs_box.remove_child(old)
 		old.free()

@@ -54,6 +54,11 @@ const METER_LEAN_RAD: float = 0.35
 const DIAL_TILT_RAD: float = 0.3
 ## A suit this bright counts as pale.
 const PALE: float = 0.55
+## The knee bands of a finish on the cute legs, and the pack's rolled blanket by its material.
+const KNEE_M: float = 0.13
+const KNEE_RADIUS_M: float = 0.15
+const KNEE_HIGH_M: float = 0.09
+const PACK_ROLL: String = "7E8757"
 const CLASSIC_METER: String = "res://assets/voxels/field_meter_fm3.glb"
 ## A reading of any of these counts raises the meter (GameState.action_counts).
 const READINGS: Array[String] = [GameState.READ_PROBE_COUNT, GameState.BATTERY_CHECK_COUNT, GameState.FUEL_DIP_COUNT]
@@ -72,6 +77,12 @@ var _arms: Array[Node3D] = []
 var _suit_materials: Array[StandardMaterial3D] = []
 var _pads_materials: Array[StandardMaterial3D] = []
 var _suit: Color = SUIT
+## The finish over the suit (FinishLook), with its bands at the knees. The player's own color
+## then stays on the pack, so friends still tell each other apart.
+var _finish: String = ""
+var _bands: Array[MeshInstance3D] = []
+var _own_mark: StandardMaterial3D = null
+var _lid: MeshInstance3D = null
 ## The picker's parts, and the boxes they add (Loadout). The defaults add none.
 var _parts: Dictionary = Loadout.default_parts()
 var _dressing: Array[MeshInstance3D] = []
@@ -397,11 +408,78 @@ func is_seated() -> bool:
 ## Dresses the model in `color`. Shoulder pads are a darker shade of it.
 func set_suit(color: Color) -> void:
 	_suit = color
-	color = _cloth(color)
+	if _own_mark != null:
+		_own_mark.albedo_color = _cloth(color)
+	var finish: Dictionary = FinishLook.entry(_finish).get("cloth", {})
+	color = Color(str(finish["color"])) if finish.has("color") else _cloth(color)
 	for material: StandardMaterial3D in _suit_materials:
 		material.albedo_color = color
 	for material: StandardMaterial3D in _pads_materials:
 		material.albedo_color = color.darkened(0.25)
+
+
+## Puts a suit finish over the suit, or takes it off for the plain or an unknown one.
+func set_suit_finish(id: String) -> void:
+	if FinishLook.kind_of(id) != FinishLook.SUIT or FinishLook.entry(id).is_empty():
+		id = ""
+	if id == _finish:
+		return
+	_finish = id
+	for band: MeshInstance3D in _bands:
+		band.get_parent().remove_child(band)
+		band.free()
+	_bands.clear()
+	_mark_pack(id != "")
+	set_suit(_suit)
+	if not FinishLook.entry(id).has("bands"):
+		return
+	var tint := Color(str(FinishLook.entry(id)["bands"]["color"]))
+	for leg: MeshInstance3D in _legs:
+		var band: MeshInstance3D
+		if _cute:
+			band = MeshInstance3D.new()
+			var ring := CylinderMesh.new()
+			ring.top_radius = KNEE_RADIUS_M
+			ring.bottom_radius = KNEE_RADIUS_M
+			ring.height = KNEE_HIGH_M
+			ring.material = OperatorArt.edged(_material(tint))
+			band.mesh = ring
+			band.position.y = KNEE_M
+		else:
+			band = _made(Vector3(0.0, 0.35, 0.0), Vector3(1.08, 0.55, 1.08), tint)
+		leg.add_child(band)
+		_bands.append(band)
+
+
+func suit_finish() -> String:
+	return _finish
+
+
+## The suit of `player_id` as everybody sees it: their own color, and the finish they wear.
+func dress_suit(player_id: String) -> void:
+	set_suit(suit_for(player_id, CoopSession.players))
+	set_suit_finish(GameState.finish_worn(FinishLook.SUIT, player_id))
+
+
+## The player's own color on the pack: the rolled blanket, or a lid on the classic one.
+func _mark_pack(on: bool) -> void:
+	if _own_mark == null:
+		if not on:
+			return
+		_own_mark = _material(_cloth(_suit))
+		if _cute:
+			OperatorArt.edged(_own_mark)
+		else:
+			_lid = _made(Vector3(0.0, 5.6, 1.25), Vector3(2.1, 0.3, 1.1), DARK)
+			_lid.material_override = _own_mark
+			_upper.add_child(_lid)
+	if _lid != null:
+		_lid.visible = on
+	if _pack != null:
+		var body := _pack.get_child(0) as MeshInstance3D
+		for surface: int in body.mesh.get_surface_count():
+			if body.mesh.surface_get_material(surface).resource_name == PACK_ROLL:
+				body.set_surface_override_material(surface, _own_mark if on else null)
 
 
 ## Dresses the model in `parts` (Loadout): the head wear, upper body and lower body add

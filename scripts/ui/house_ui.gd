@@ -23,6 +23,8 @@ const TAB_ROOMS: int = 6
 const TAB_NAMES: Array[String] = ["BUY", "PLACE", "IN THE HOUSE", "FISH", "DISHES", "PETS", "ROOMS"]
 ## A piece from this price on is bought with two presses, as a room is [PLACEHOLDER].
 const DEAR_CR: int = 300
+## The second press counts only this long after the last one, so a double-click only asks [PLACEHOLDER].
+const SECOND_PRESS_MS: int = 600
 
 ## On a row: what it is made of. A row with another make is built anew.
 const MAKE: StringName = &"make"
@@ -51,6 +53,8 @@ var _picked: Dictionary[String, String] = {}
 var _all_of: String = ""
 ## The key of the button that was pressed once and buys with the next press, or "".
 var _armed: String = ""
+## When that button was last pressed, in ms.
+var _armed_at: int = 0
 
 
 func _ready() -> void:
@@ -587,6 +591,10 @@ func _disarm() -> void:
 
 ## The first press asks and names the price, the second one buys.
 func _buy_dear(key: String, what: String, price: int, buy: Callable) -> void:
+	var early: bool = Time.get_ticks_msec() - _armed_at < SECOND_PRESS_MS
+	_armed_at = Time.get_ticks_msec()
+	if _armed == key and early:
+		return
 	if _armed != key:
 		_armed = key
 		_say("Press again to buy the %s for %s CR." % [what, SP811.integer(price)])

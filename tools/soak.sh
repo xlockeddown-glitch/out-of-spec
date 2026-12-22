@@ -6,6 +6,7 @@
 #   tools/soak.sh late  [out]          three farms played to day 60, then 60 days of what only an old farm has
 #   tools/soak.sh mornings [out]       ten seeds, 40 days, the farm closed and opened every morning
 #   tools/soak.sh old   [out] <commit>...   saves made by old builds, then played on for 10 days here
+#   tools/soak.sh links [out]          a friend over three made-up poor connections, 5 days each (tools/bad_link.py)
 #   tools/soak.sh one <name> [out] <words for soak.gd>...    one run, to see a fault again
 #
 #   GODOT  the Godot executable; without it, `godot` on PATH
@@ -47,13 +48,21 @@ play() {
 }
 
 # with_guest <name> <words>...
+# With link=<weak, bad, ...> the guest joins through tools/bad_link.py, a connection as poor as that.
 with_guest() {
-	local run=$1 mail
+	local run=$1 mail link="" guest relay=""
 	shift
 	mail=$(mktemp -d) || return 2
+	for word in "$@"; do case "$word" in link=*) link=${word#link=} ;; esac; done
+	if [ -n "$link" ]; then
+		python3 tools/bad_link.py --to "$mail/ports" --link "$link" --say "$mail/link" --secs "${LIMIT_S:-3600}" >"$out/$run-link.txt" 2>&1 &
+		relay=$!
+	fi
 	play "$repo" soak.gd "$run-guest" join "mail=$mail" "$@" &
+	guest=$!
 	play "$repo" soak.gd "$run" host "mail=$mail" "$@"
-	wait $!
+	wait "$guest"
+	[ -z "$relay" ] || { kill "$relay"; wait "$relay"; } 2>/dev/null
 	rm -rf "$mail"
 }
 
@@ -93,6 +102,9 @@ case "$kind" in
 		with_guest late-coop-1 farmer=careful guest=careful seed=1 days=40 late "load=$out/day60-1.save" &
 		with_guest late-coop-2 farmer=careful guest=careful seed=2 days=40 late "load=$out/day60-2.save" &
 		wait ;;
+	links)
+		# One after the other: two games and a relay keep a small computer busy enough to change the times.
+		for link in fair weak bad; do with_guest "link-$link" farmer=careful guest=careful seed=1 days=5 rejoin=2 "link=$link"; done ;;
 	mornings)
 		for seed in 1 2 3 4 5 6 7 8 9 10; do room; play "$repo" soak.gd "mornings-$seed" farmer=careful "seed=$seed" days=40 reopen=1 & done
 		wait ;;

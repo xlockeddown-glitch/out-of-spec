@@ -13,6 +13,7 @@ const MENU_ONLY: Array[StringName] = [
 	# Slice 355: the phone's own buttons.
 	&"install_spool", &"wrap_encoder", &"open_loom",
 	&"open_notebook",
+	&"open_long_list",
 	&"accept_job_1", &"accept_job_2", &"accept_job_3", &"accept_job_4", &"accept_job_5"]
 
 
@@ -293,7 +294,7 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	menu._input(_shoulder(JOY_BUTTON_RIGHT_SHOULDER, true))
 	if not menu.visible or not RoverController.input_blocked:
 		problem = "LB and RB together must open it and hold the rover."
-	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 4 or not menu.buttons()[0].has_focus():
+	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 5 or not menu.buttons()[0].has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
 		menu.buttons()[8].pressed.emit()
@@ -309,8 +310,8 @@ func test_the_dome_menu_has_only_the_panels_and_b_closes_it() -> String:
 	var menu: ActionsMenuUI = _menu(ActionsMenuUI.PANEL_ACTIONS, sent)
 	menu.open()
 	var problem: String = ""
-	if menu.buttons().size() != ActionsMenuUI.PANEL_ACTIONS.size() + 4:
-		problem = "The dome offers the day's end, the panels (quests, skills, co-op, controls), the audit report, the reliability page and the picture only."
+	if menu.buttons().size() != ActionsMenuUI.PANEL_ACTIONS.size() + 5:
+		problem = "The dome offers the day's end, the panels (quests, skills, co-op, controls), the messages, the audit report, the reliability page and the picture only."
 	var cancel := InputEventAction.new()
 	cancel.action = &"ui_cancel"
 	cancel.pressed = true

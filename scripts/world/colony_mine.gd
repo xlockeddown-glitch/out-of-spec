@@ -221,7 +221,7 @@ func _draw_rockfall(fall: Dictionary) -> void:
 		_rockfalls.add_child(TunnelLook.label("%s SHORED" % id.to_upper(), at + Vector3(0.0, 2.7, 0.0), TunnelLook.CRYSTAL))
 	else:
 		MineLook.add_mine_rubble(_rockfalls, at, RUBBLE_SCALE)
-		_rockfalls.add_child(TunnelLook.label("%s ROCKFALL" % id.to_upper(), at + Vector3(0.0, 1.9, 0.0), TunnelLook.BROKEN_RED))
+		_rockfalls.add_child(TunnelLook.warning("%s ROCKFALL" % id.to_upper(), at + Vector3(0.0, 1.9, 0.0), TunnelLook.BROKEN_RED))
 
 
 ## The crate that sells shoring props, with the fan crate beside it [PLACEHOLDER].
@@ -272,7 +272,7 @@ func _draw_bad_air(pocket: Variant) -> void:
 		haze.name = &"BadAirHaze"
 		haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_bad_air.add_child(haze)
-	_bad_air.add_child(TunnelLook.label("BAD AIR", edge + Vector3(0.0, 1.9, 0.0), TunnelLook.BRASS))
+	_bad_air.add_child(TunnelLook.warning("BAD AIR", edge + Vector3(0.0, 1.9, 0.0), TunnelLook.BRASS))
 
 
 ## The bad air's shape: a box over a square room, and only the open floor of a room on a floor plan
@@ -320,7 +320,8 @@ func _draw_charge(charge: Dictionary) -> void:
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.24, 0.20, 0.05)), Vector3(0.0, 0.12, z_off), cap_mat))
 	else:
 		node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.025, 0.025, 0.24)), Vector3(0.0, 0.17, 0.25), MineLook.flat_mat(MineLook.LAMP_BRASS)))
-	node.add_child(TunnelLook.label("SAFE CHARGE" if safe else "OLD CHARGE", Vector3(0.0, 1.3, 0.0), TunnelLook.CRYSTAL if safe else TunnelLook.BROKEN_RED))
+	var sign_at := Vector3(0.0, 1.3, 0.0)
+	node.add_child(TunnelLook.label("SAFE CHARGE", sign_at) if safe else TunnelLook.warning("OLD CHARGE", sign_at, TunnelLook.BROKEN_RED))
 	_charges.add_child(node)
 
 

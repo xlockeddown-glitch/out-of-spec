@@ -102,6 +102,31 @@ class Hands extends Node3D:
 		minute_hand.rotation.z = -fposmod(hour, 1.0) * TAU
 
 
+## As many papers as the lab has earned (CertificateWall), and empty frames for the rest.
+class Certificates extends Node3D:
+	var _papers: int = -1
+
+	func _init() -> void:
+		show_earned()
+
+	func _ready() -> void:
+		for changed: Signal in [GameState.quests_changed, GameState.farm_loaded, GameState.recal_changed, GameState.certainty_changed]:
+			changed.connect(show_earned)
+		GameState.audit_completed.connect(func(_report: Dictionary) -> void: show_earned())
+
+	func show_earned() -> void:
+		var earned: int = mini(FRAMES, CertificateWall.earned_from(GameState).size())
+		if earned == _papers:
+			return
+		_papers = earned
+		for child: Node in get_children():
+			remove_child(child)
+			child.queue_free()
+		var shapes := Shapes.new()
+		DecorLook._certificates(shapes, earned)
+		shapes.draw(self)
+
+
 ## The farm in small: the dome, the soil, the tractors, and everything that was built, where it stands.
 class SmallFarm extends Node3D:
 	const BOARD_M: float = 1.14
@@ -182,7 +207,9 @@ static func build(piece_id: String) -> Node3D:
 		"decor_dear_tree":
 			_tree(shapes)
 		"decor_dear_certificates":
-			_certificates(shapes)
+			var frames := Certificates.new()
+			frames.name = "Certificates"
+			root.add_child(frames)
 		"decor_dear_clock":
 			_clock(shapes)
 			var hands := Hands.new()
@@ -278,9 +305,7 @@ static func _tree(shapes: Shapes) -> void:
 		shapes.ball(Vector3(cos(around) * 0.42, up, sin(around) * 0.42), Vector3.ONE * 0.1, ORANGE)
 
 
-## As many papers as the lab has earned (CertificateWall), and empty frames for the rest.
-static func _certificates(shapes: Shapes) -> void:
-	var earned: int = mini(FRAMES, CertificateWall.earned_from(GameState).size())
+static func _certificates(shapes: Shapes, earned: int) -> void:
 	for i: int in FRAMES:
 		var at := Vector3(-0.78 + (i % 4) * 0.52, 0.36 - (i / 4) * 0.36, 0.03)
 		shapes.box(at, Vector3(0.46, 0.31, 0.04), BRASS if i % 5 == 0 else WOOD_DARK)

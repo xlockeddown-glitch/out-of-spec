@@ -6,6 +6,10 @@ extends RefCounted
 
 const WAIT_MS: int = 20000
 const REJOIN_EVERY: int = 6
+## The guest's copy may take this long to be right again. Over a poor connection it takes longer, and how
+## long is in the report ("landed_ms").
+const LAND_MS: int = 3000
+const LAND_LINK_MS: int = 15000
 ## The guest's own, or never sent (FarmSync.OWN and what FarmSync.capture leaves out).
 const NOT_COMPARED: Array[String] = ["seed_crop_id", "planting_offset_steps"]
 
@@ -17,6 +21,9 @@ var hands: Node
 
 var compared: int = 0
 var rejoined: int = 0
+## How long each answer took to come back to the guest, and each morning's farm to be the host's again.
+var answer_ms: Array[int] = []
+var landed_ms: Array[int] = []
 
 
 ## The host's own commands take a moment each, so the two farmers' days run side by side.
@@ -96,9 +103,20 @@ func host(kind: String) -> int:
 	if CoopSession.players.size() < 2:
 		run.fault("the guest was cut off", "on day %d" % GameClock.get_day_index())
 	await there({ "stop": true })
-	run.extra["guest"] = { "farmer": guest.kind, "tally": guest.tally, "been": guest.been.keys(), "mornings_compared": compared, "came_back": rejoined }
+	run.extra["guest"] = { "farmer": guest.kind, "tally": guest.tally, "been": guest.been.keys(), "mornings_compared": compared, "came_back": rejoined,
+		"link": str(run.options.get("link", "none")), "answer_ms": spread(answer_ms), "landed_ms": spread(landed_ms) }
+	print("SOAK: answers %s; mornings landed %s" % [run.extra["guest"]["answer_ms"], run.extra["guest"]["landed_ms"]])
 	run.report()
 	return 0
+
+
+## How many, the middle one, the slowest tenth and the slowest.
+static func spread(times: Array[int]) -> Dictionary:
+	if times.is_empty():
+		return { "n": 0 }
+	var sorted: Array[int] = times.duplicate()
+	sorted.sort()
+	return { "n": sorted.size(), "middle": sorted[sorted.size() / 2], "slow_tenth": sorted[int((sorted.size() - 1) * 0.9)], "slowest": sorted[-1] }
 
 
 ## Keeps the guest from running out of what only holds back real players: its ten commands a second
@@ -124,6 +142,10 @@ func there(message: Dictionary) -> Variant:
 			var got: Variant = line.get_var()
 			for row: Dictionary in got.get("errors", []):
 				run.fault("guest's " + str(row["kind"]), str(row["text"]), str(row["trace"]))
+			if got.has("ms"):
+				answer_ms.append(int(got["ms"]))
+			if got.get("cut_off", false):
+				run.fault("the guest's connection ended by itself", str(message).left(120))
 			return got
 	run.fault("the guest's game stopped answering", str(message).left(120))
 	return null
@@ -154,16 +176,17 @@ func one_day(day: int) -> void:
 	run.look_for_errors()
 	run.morning(GameClock.get_day_index())
 	await compare("the morning")
-	if day % REJOIN_EVERY == 0:
+	if day % int(run.options.get("rejoin", REJOIN_EVERY)) == 0:
 		if (await there({ "again": true })) is Dictionary:
 			rejoined += 1
 		await compare("the guest left and came back")
 
 
-## The guest's farm against the host's. A copy on its way is given three seconds to land.
+## The guest's farm against the host's. A copy on its way is given LAND_MS to land.
 func compare(when: String) -> void:
 	var rows: Array[String] = []
-	var by: int = Time.get_ticks_msec() + 3000
+	var from: int = Time.get_ticks_msec()
+	var by: int = from + (LAND_LINK_MS if run.options.has("link") else LAND_MS)
 	while true:
 		CoopSync.send_farm()
 		var got: Variant = await there({ "farm": true })
@@ -173,6 +196,7 @@ func compare(when: String) -> void:
 		if rows.is_empty() or Time.get_ticks_msec() > by:
 			break
 	compared += 1
+	landed_ms.append(Time.get_ticks_msec() - from)
 	for row: String in rows:
 		run.fault("the guest sees another farm", "%s (after %s)" % [row, when])
 
@@ -189,11 +213,21 @@ static func unlike(hosts: Dictionary, guests: Dictionary) -> Array[String]:
 
 # --- The guest --------------------------------------------------------------------
 
+var _cut_off: bool = false
+
+
+
 func join() -> int:
 	var ports: String = str(run.options["mail"]).path_join("ports")
 	while not FileAccess.file_exists(ports):
 		await tree.process_frame
 	var said: PackedStringArray = FileAccess.get_file_as_string(ports).split(" ")
+	if run.options.has("link"):  # in through tools/bad_link.py, which soak.sh has started
+		ports = ports.get_base_dir().path_join("link")
+		while not FileAccess.file_exists(ports):
+			await tree.process_frame
+		said[0] = FileAccess.get_file_as_string(ports).get_slice(" ", 0)
+	CoopSession.lost.connect(func() -> void: _cut_off = true)
 	SaveGame.farm_open = false
 	GameClock.set_process(true)
 	if not await _get_in(int(said[0])):
@@ -213,7 +247,9 @@ func join() -> int:
 		var out: Dictionary = {}
 		if message.has("ask"):
 			run.set_scene(message["scene"])
+			var from: int = Time.get_ticks_msec()
 			out["answer"] = await _ask(StringName(message["ask"]), message["with"])
+			out["ms"] = Time.get_ticks_msec() - from
 		elif message.has("farm"):
 			out["farm"] = GameState.farm_to_dict()
 		elif message.has("again"):
@@ -222,6 +258,8 @@ func join() -> int:
 				await tree.process_frame
 			out["in"] = await _get_in(int(said[0]))
 		out["errors"] = _errors()
+		out["cut_off"] = _cut_off
+		_cut_off = false
 		line.put_var(out)
 		if message.has("stop"):
 			for i: int in 30:

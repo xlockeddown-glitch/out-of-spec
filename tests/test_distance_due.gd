@@ -285,3 +285,25 @@ func test_a_record_without_half_run_follows_the_days_rule() -> String:
 			return "A bad half_run must refuse the save."
 		save["cal_log"][0].erase("half_run")
 		return gs.farm_from_dict(save))
+
+
+## The tire gauge's wear was halved (Ryan, 2026-12-22). A farm saved before that gets the new rate, and
+## the metres it had driven count for the wear they did: the same share of the sticker is used up.
+func test_an_older_save_gets_the_halved_tire_wear() -> String:
+	return _with_farm(func(gs: GameStateScript) -> String:
+		var fresh: float = gs.get_sensor(TIRE).usage_drift_rate
+		var farm: Dictionary = gs.farm_to_dict().duplicate(true)
+		farm["sensors"][TIRE]["usage_drift_rate"] = fresh * 2.0
+		farm["sensors"][TIRE]["usage_since_cal"] = 1000.0
+		farm["sensors"][TIRE]["error"] = 0.7
+		for load: int in 2:  # a second save and load must not count them again
+			var problem: String = gs.farm_from_dict(farm)
+			var sensor: DriftingSensor = gs.get_sensor(TIRE)
+			if problem != "" or not is_equal_approx(sensor.usage_drift_rate, fresh) or not is_equal_approx(sensor.usage_since_cal, 2000.0) or sensor.error != 0.7:
+				return "%s Load %d: rate %s, %s m, error %s." % [problem, load + 1, sensor.usage_drift_rate, sensor.usage_since_cal, sensor.error]
+			farm = gs.farm_to_dict().duplicate(true)
+		# At today's rate, even one a JSON file rounded, the count comes back to the last digit.
+		farm["sensors"][TIRE]["usage_drift_rate"] = fresh * (1.0 + 1e-9)
+		farm["sensors"][TIRE]["usage_since_cal"] = 108.68302
+		var again: String = gs.farm_from_dict(farm)
+		return again if gs.get_sensor(TIRE).usage_since_cal == 108.68302 else "Loading moved the count to %.12f." % gs.get_sensor(TIRE).usage_since_cal)
