@@ -462,9 +462,18 @@ func jobs() -> void:
 			await act(&"complete_job", [id])
 
 
+## The daily spider round: a roach for each that is hungry and will take one, and the tap when the dishes are low.
+func spider_round() -> void:
+	for tank: String in SpiderCare.hungry(GameState):
+		await act(&"feed_spider", [tank])
+	if SpiderCare.water_is_due(GameState):
+		await act(&"fill_dishes")
+
+
 func dome_round() -> void:
 	if not await to_dome():
 		return
+	await spider_round()
 	await act(&"collect_spool")
 	for species: String in GameState.enclosures.keys():
 		await act(&"collect_enclosure_spool", [species])

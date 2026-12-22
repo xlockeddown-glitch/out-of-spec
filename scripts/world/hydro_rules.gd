@@ -149,7 +149,7 @@ static func _take(farm: Node, wanted: Dictionary) -> void:
 static func planting_text(farm: Node, crop: Dictionary, level: int) -> String:
 	if is_spice(crop) and not was_found(farm, crop.item):
 		return NOT_FOUND_YET
-	var bits: Array[String] = ["%d CR (you have %d)" % [int(crop.solution_cost), int(farm.credits)]]
+	var bits: Array[String] = ["%s CR (you have %s)" % [SP811.integer(int(crop.solution_cost)), SP811.integer(int(farm.credits))]]
 	var wanted: Dictionary = needs(farm, crop)
 	for item: String in wanted:
 		bits.append(_count_text(farm, item, int(wanted[item])))

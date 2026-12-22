@@ -50,7 +50,7 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 	for quest: Variant in quests:
 		if not quest is Dictionary or str(quest.get(key, "")) != value:
 			continue
-		var title: String = str(quest.get("title", ""))
+		var title: String = QuestEngine.title_sentence(str(quest.get("title", "")))
 		var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
 		var entry: Variant = (own_state if own else farm_state).get(str(quest.get("id", "")))
 		# A daily ask is up only on its day, for the player who holds it.
@@ -64,9 +64,9 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			var level: int = int(gates.get("lab_level", 0)) if gates is Dictionary else 0
 			if level == 0 and gates is Dictionary and gates.has("lab_gate"):
 				level = GameState.lab_gate_level(str(gates["lab_gate"]))  # a permit is a lab level too
-			out.append("BOARD: %s. Not offered yet%s." % [title, " (lab level %d)" % level if level > 0 else ""])
+			out.append("BOARD: %s Not offered yet%s." % [title, " (lab level %d)" % level if level > 0 else ""])
 		elif int(entry.get("done", -1)) >= 0:
-			out.append("BOARD: %s. Done." % title)
+			out.append("BOARD: %s Done." % title)
 		else:
 			var step: Dictionary = QuestLog.open_step(quest, entry)
 			var count: String = ""
@@ -75,7 +75,7 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			var press: String = ""
 			if prompts and step.get("prompt") is String and Controls.prompt(StringName(step["prompt"])) != "":
 				press = " [%s]" % Controls.prompt(StringName(step["prompt"]))
-			out.append("BOARD: %s. Accepted. Next: %s%s%s" % [title, QuestEngine.step_text(step), press, count])
+			out.append("BOARD: %s Accepted. Next: %s%s%s" % [title, QuestEngine.step_text(step), press, count])
 	if out.is_empty():
 		out.append("BOARD: no notices.")
 	return out

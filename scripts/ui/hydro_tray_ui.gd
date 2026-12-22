@@ -121,7 +121,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _crop_line(crop: Dictionary) -> String:
-	return "%s · Level %d · %d CR" % [HydroRules.shown_name(GameState, crop), int(crop.min_level), int(crop.solution_cost)]
+	return "%s · Level %d · %s CR" % [HydroRules.shown_name(GameState, crop), int(crop.min_level), SP811.integer(int(crop.solution_cost))]
 
 
 func _refresh() -> void:

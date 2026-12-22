@@ -222,7 +222,7 @@ static func sell_quote(farm: Node, line_id: String, player_id: String) -> String
 	if line.get("kind") != "sell":
 		return ""
 	var rate := sell_pay(value_of(line.good), 1, farm.skill_level("trading", player_id))
-	return "Trader pays %d CR for one." % rate
+	return "Trader pays %s CR for one." % SP811.integer(rate)
 
 
 static func execute(farm: Node, line_id: String, kind: String, units: int, player_id: String, day: int = -1) -> String:
@@ -247,7 +247,7 @@ static func execute(farm: Node, line_id: String, kind: String, units: int, playe
 			_add(farm, good, -units)
 			var paid := sell_pay(value, units, level)
 			farm.add_credits(paid)
-			farm.post_phone("Sold %d %s for %d CR. %s" % [units, good_name(good), paid, sell_quote(farm, line_id, player_id)])
+			farm.post_phone("Sold %d %s for %s CR. %s" % [units, good_name(good), SP811.integer(paid), sell_quote(farm, line_id, player_id)])
 			touched.append(good)
 		"barter":
 			var target: String = line.get("get")
