@@ -51,14 +51,17 @@ static func _card(kept: Dictionary) -> Dictionary:
 
 ## Whether what a card says is so on this farm now. A name that isn't known never holds.
 static func holds(farm: Node, when: String) -> bool:
+	if when == "":
+		return true
 	var today: int = GameClock.get_day_index()
 	var steering: DriftingSensor = farm.get_sensor(farm.STEERING_ID)
+	var hygrometer: DriftingSensor = farm.get_sensor(farm.HYGROMETER_ID)
+	if steering == null or hygrometer == null:
+		return false  # a farm with no instruments yet has nothing to report
 	var last: Dictionary = farm.last_cal_records.get(farm.STEERING_ID, {})
 	match when:
-		"":
-			return true
 		"hygrometer_overdue":
-			return farm.get_sensor(farm.HYGROMETER_ID).is_overdue(today) and not farm.is_tagged(farm.HYGROMETER_ID)
+			return hygrometer.is_overdue(today) and not farm.is_tagged(farm.HYGROMETER_ID)
 		"steering_low_tur":
 			var tur: Variant = last.get("tur")  # null after a zero from the phone: no standard, no TUR
 			return (tur is float or tur is int) and tur > 0.0 and snappedf(tur, 0.1) < LOW_TUR
@@ -69,7 +72,7 @@ static func holds(farm: Node, when: String) -> bool:
 		"steering_interval_shorter":
 			return not last.is_empty() and int(last.get("interval_days", 0)) < int(last.get("previous_interval_days", 0))
 		"humidity_standard_uncertified":
-			var standard: String = farm.get_sensor(farm.HYGROMETER_ID).calibrated_by
+			var standard: String = hygrometer.calibrated_by
 			return farm.owned_standards.has(standard) and not farm.certificates.has(standard)
 		"silk_in_relay":
 			return farm.relay_slotted
