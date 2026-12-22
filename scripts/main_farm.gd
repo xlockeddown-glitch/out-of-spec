@@ -30,6 +30,9 @@ const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a buil
 const NPC_TALK_REACH_M: float = 2.5
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
+## How near (x, z) a walker stands to the farm notice board to read it [PLACEHOLDER]: half its
+## pad. The rover reaches further (NoticeBoard.REACH_M), which is also what the host allows.
+const BOARD_FOOT_REACH_M: float = 3.5
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
@@ -800,7 +803,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _board_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -855,10 +858,26 @@ func verb_target() -> Dictionary:
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
 
 
-## What the fuel-can key will do. E's verb stays on verb_target.
+## The farm notice board for someone on foot beside it, as {at, verb, action, board}, or {}.
+## A person standing nearer keeps E.
+func _board_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var board: Dictionary = {"at": NoticeBoard.FARM_POSITION, "verb": VERB_NOTICE, "action": &"interact", "board": true}
+	var person: Dictionary = _npc_target()
+	if _away_m(board) > BOARD_FOOT_REACH_M or (not person.is_empty() and _away_m(person) < _away_m(board)):
+		return {}
+	return board
+
+
+## What the fuel-can key will do. E's verb stays on verb_target. No prompt for a tractor that
+## is still waiting for its part, nor for buying it fuel.
 func event_fuel_target() -> Dictionary:
 	var plan: Dictionary = GameState.fuel_can_plan(GameState.local_player_id)
 	if plan.is_empty():
+		return {}
+	var fuels: Array = plan["args"]
+	if GameState.tractor_locked(GameState.rover_for(GameState.local_player_id) if fuels.is_empty() else str(fuels[0])):
 		return {}
 	return {"at": plan["at"], "verb": plan["verb"], "action": &"fuel_can"}
 
@@ -1302,6 +1321,9 @@ func _npc_chosen() -> String:
 ## Opens the conversation with Bram or Dr. Lin (NpcTalk).
 func _talk_to_npc(id: String) -> void:
 	NpcTalk.talk(self, id)
+	# While the host still has to fetch the part, Bram has a word on the tractor.
+	if id == "bram" and GameState.tractor_job < GameState.TRACTOR_JOB_INVENTORY and GameState.tractor_errand_line(GameState.local_player_id) != "":
+		_say_now_and_then("BRAM: " + GameState.bram_line("tractor_waits"))
 
 
 ## Slice 326: the frozen pool's verb; last in verb_target so the rover and pad verbs win.
@@ -1331,6 +1353,8 @@ func _update_verb_prompt() -> void:
 	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
 	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
 	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
+	if GameState.tractor_locked(str(tank.get("rover_id", ""))):
+		tank = {}
 	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
 	if tank.get("rover_id", "") != _dipped_rover:
 		_dipped_rover = ""
@@ -2453,6 +2477,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
+	elif event.is_action_pressed(&"interact") and verb_target().has("board") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # on foot at the farm notice board
+		_read_notice_board()
 	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: before the on-foot swallow, after everything else a walker's E does.
 		get_viewport().set_input_as_handled()
@@ -2467,10 +2494,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			# On foot comes first: the headlights are the rover's, and no one is in it.
 			get_viewport().set_input_as_handled()
 			_refuse_on_foot()
-		elif (FARM_KEYS.any(func(key: StringName) -> bool: return event.is_action_pressed(key))
-				or ON_FOOT_REFUSED.any(func(key: StringName) -> bool: return event.is_action_pressed(key))):
-			get_viewport().set_input_as_handled()
-			_refuse_on_foot()
+		else:
+			for pressed: StringName in FARM_KEYS + ON_FOOT_REFUSED:
+				if event.is_action_pressed(pressed):
+					get_viewport().set_input_as_handled()
+					# E beside the tractor is about the tractor.
+					var beside: bool = _away_m({"at": _rover.global_position}) <= CoopWalkers.REACH_M
+					_refuse_on_foot(&"" if pressed == &"interact" and beside else pressed)
+					break
 	elif away and event.is_action_pressed(&"interact"):
 		# The rover is already in the tunnels: joining it is no new trip, so no
 		# soft-gate warning here (it was given, or skipped, when it went in).
@@ -3009,7 +3040,7 @@ func _on_wheels_changed() -> void:
 
 
 func _go_to_dome() -> void:
-	if _refuse_on_foot():
+	if _refuse_on_foot(&"swap_scene"):
 		return
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)
 
@@ -3174,7 +3205,7 @@ func _on_rover_place_changed() -> void:
 
 
 ## Puts the farm notice board (a lava hub board's look, NoticeBoard.FARM_POSITION)
-## in the world with a pad by it: park the rover there and press interact.
+## in the world with a pad by it: park the rover there, or walk up, and press interact.
 ## Others at the relay, the rover or the Bram bay show their mini-game over it.
 func _build_watch_board() -> void:
 	var world: Node3D = $WorldView/WorldViewport/World

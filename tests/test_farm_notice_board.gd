@@ -399,9 +399,86 @@ func test_a_guests_interact_goes_through_farm_commands() -> String:
 			else "A guest in the dome was not refused: '%s' '%s'" % [dome, dome_probe])
 
 
-func test_a_guest_may_read_the_probe_on_foot() -> String:
-	return "" if &"read_probe" in CoopWalkers.ON_FOOT and not &"read_farm_board" in CoopWalkers.ON_FOOT \
-		else "read_probe is a look, the board is a rover action."
+func test_the_probe_and_the_board_may_be_read_on_foot() -> String:
+	return "" if &"read_probe" in CoopWalkers.ON_FOOT and &"read_farm_board" in CoopWalkers.ON_FOOT \
+		else "Both are a look, no rover needed."
+
+
+## On foot the walker's own place counts, for the host and for a guest, wherever the rover is.
+func test_a_player_on_foot_reads_the_board_where_they_stand() -> String:
+	return _at_day(0.0, func() -> String:
+		var gs: GameStateScript = _fresh_with_rover(Vector3(0.0, 0.0, 2.0))
+		gs.rover_transforms[gs.rover_for(GUEST)] = Transform3D(Basis.IDENTITY, NoticeBoard.FARM_POSITION)
+		var commands: Node = _commander(gs)
+		var spot: Vector3 = NoticeBoard.FARM_POSITION + Vector3(0.0, 0.0, -2.0)
+		var near: Dictionary = {}
+		var far: Dictionary = {}
+		var held: Dictionary = CoopWalkers.out.duplicate(true)
+		for who: String in [HOST, GUEST]:
+			CoopWalkers.out[who] = [spot.x, 0.0, spot.z, 0.0, 0.0]
+			near[who] = str(commands.execute(who, &"read_farm_board", []))
+			CoopWalkers.out[who] = [spot.x, 0.0, spot.z - 12.0, 0.0, 0.0]
+			far[who] = str(commands.execute(who, &"read_farm_board", []))
+			CoopWalkers.out.erase(who)
+		CoopWalkers.out = held
+		var jobs: Array[String] = _held(gs)
+		commands.free()
+		gs.free()
+		for who: String in near:
+			if not near[who].begins_with("BOARD:") or far[who].begins_with("BOARD:") or far[who] == "":
+				return "%s read '%s' near and '%s' far." % [who, near[who], far[who]]
+		return "" if jobs == IDS else "The board on foot offered %s" % [jobs])
+
+
+## The farm's prompt and E: on foot beside it, on foot out of reach, and in the rover on the pad.
+func test_the_farm_offers_the_board_on_foot_and_from_the_rover() -> String:
+	var farm_held: Dictionary = SaveGame.snapshot()
+	var saved: Array = [GameState.local_player_id, FarmCommands.guest, Controls.last_device, Controls.pad_present_override]
+	GameState.local_player_id = HOST
+	FarmCommands.guest = false
+	Controls.last_device = Controls.Device.KEY
+	Controls.pad_present_override = false
+	GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+	GameState.ensure_player_rover(HOST)
+	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var at: Vector3 = NoticeBoard.FARM_POSITION
+	var got: Array[bool] = []
+	for away_m: float in [2.0, 3.4, 3.7, 6.0]:
+		CoopWalkers.out[HOST] = [at.x - 0.2, 0.05, at.z + away_m, 0.0, 0.0]
+		(farm.get(&"_walkers") as FarmWalkers)._physics_process(0.016)
+		got.append(farm.verb_target().has("board"))
+		got.append(_board_said(farm))
+	CoopWalkers.out.erase(HOST)
+	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+	(farm.get(&"_rover") as RoverController).global_position = at + Vector3(0.0, 0.05, -3.0)
+	GameState.rover_transforms[GameState.ROVER] = Transform3D(Basis.IDENTITY, at + Vector3(0.0, 0.05, -3.0))
+	(farm.get(&"_notice_pad") as ParkingPad).rover_inside = true
+	got.append(farm.verb_target().get("verb", "") == "Read notices")
+	got.append(_board_said(farm))
+	(Engine.get_main_loop() as SceneTree).root.remove_child(farm)
+	farm.free()
+	CoopWalkers.forget()
+	var back: String = SaveGame.restore(farm_held)
+	GameState.local_player_id = saved[0]
+	FarmCommands.guest = saved[1]
+	Controls.last_device = saved[2]
+	Controls.pad_present_override = saved[3]
+	if got != ([true, true, true, true, false, false, false, false, true, true] as Array[bool]):
+		return "Prompt and answer at 2, 3.4, 3.7 and 6 m on foot, then in the rover: %s" % [got]
+	return back
+
+
+## Whether E on the farm puts the board's lines on the phone.
+func _board_said(farm: Node) -> bool:
+	var hud: FieldPhoneHUD = farm.get(&"_hud")
+	hud._log_lines.clear()
+	var event := InputEventKey.new()
+	event.keycode = KEY_E
+	event.physical_keycode = KEY_E
+	event.pressed = true
+	farm._unhandled_input(event)
+	return Array(hud._log_lines).any(func(line: String) -> bool: return line.begins_with("BOARD:"))
 
 
 func test_quest_state_reaches_a_guest_the_existing_way() -> String:
