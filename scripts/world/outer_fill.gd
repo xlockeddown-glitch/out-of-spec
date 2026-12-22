@@ -4,6 +4,7 @@ extends Node3D
 const ROOT := "res://assets/voxels_cute/"
 const CHUNK := 32.0
 const GAP := 4.0
+const FILLER_GOES := 6
 const B := &"basalt_ridge"
 const F := &"frost_flats"
 const L := &"lab_quarter"
@@ -375,8 +376,11 @@ func _filler(biome: StringName, centre: Vector2, count: int, start: int) -> void
 func _place_site(biome: StringName, site: String) -> void:
 	var start := pieces.size()
 	_landmark(biome, site, SITES[biome][site])
-	if pieces.size() > start:
-		_filler(biome, pieces[start].at, 5, start)
+	var landmark := pieces.size()
+	# About one farm in fifty had no room for any filler on the first go; the others stay as they were.
+	for go: int in FILLER_GOES:
+		if landmark > start and pieces.size() == landmark:
+			_filler(biome, pieces[start].at, 5, start)
 
 
 func layout(world_seed: int) -> void:
