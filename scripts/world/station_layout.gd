@@ -161,6 +161,8 @@ static func site_at(id: String) -> Vector2:
 			return GroundfallCase.HATCH_AT
 		"camp_radio":
 			return RingCase.RADIO_AT
+		"camp_table":
+			return VoteCase.TABLE_AT
 		"b_shift_hatch":
 			return SticksCase.HATCH_AT
 		"river_bank":

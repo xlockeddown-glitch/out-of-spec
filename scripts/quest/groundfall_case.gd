@@ -253,7 +253,8 @@ static func problem(raw: Variant) -> String:
 		return ""
 	# The ring's card (slice 417) sits in here too, once the camp is down.
 	var ring: bool = state.has(RingCase.KEY)
-	if state.size() != KEYS.size() + int(ring) or not state.has_all(KEYS):
+	var vote: bool = state.has(VoteCase.KEY)  # And the vote's (slice 418), once the ring has its number.
+	if state.size() != KEYS.size() + int(ring) + int(vote) or not state.has_all(KEYS):
 		return "'groundfall_state' has the wrong keys."
 	if not state.step is int or state.step < 1 or not state.air is int or not state.why is bool or not state.day is int or state.day < -1:
 		return "'groundfall_state' has a bad value."
@@ -273,4 +274,9 @@ static func problem(raw: Variant) -> String:
 		return "'groundfall_state' has its steps out of order."
 	if ring and state.day < 0:
 		return "'groundfall_state' has a ring card and no camp."
-	return RingCase.problem(state[RingCase.KEY]) if ring else ""
+	var why: String = RingCase.problem(state[RingCase.KEY]) if ring else ""
+	if why == "" and vote:
+		if not ring or int(state[RingCase.KEY].told) < 0:
+			return "'groundfall_state' has a vote and no number for the ring."
+		why = VoteCase.problem(state[VoteCase.KEY])
+	return why

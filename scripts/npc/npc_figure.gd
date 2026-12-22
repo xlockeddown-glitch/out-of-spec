@@ -7,7 +7,7 @@ extends Node3D
 
 const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
 const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart",
-	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin",
+	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
@@ -32,6 +32,7 @@ const CAMPERS := {
 	"ferro": {"scale": 0.76, "width": 2.7, "cloth": Color("#3f8f86"), "pants": Color("#6b5a48"), "boots": Color("#2f2b33"), "skin": Color("#c98a5e"), "hair": Color("#a5482a"), "trim": Color("#e8603c")},
 	"posy": {"scale": 0.64, "width": 2.6, "cloth": Color("#e58aa0"), "pants": Color("#5f8a4e"), "boots": Color("#7a4a33"), "skin": Color("#f2c3a0"), "hair": Color("#e9c46a"), "trim": Color("#80c856")},
 	"dov": {"scale": 0.8, "width": 2.4, "cloth": Color("#6c6f8f"), "pants": Color("#3a3d4c"), "boots": Color("#24232e"), "skin": Color("#e0ab84"), "hair": Color("#4a3a34"), "trim": Color("#b9c4d6")},
+	"quade": {"scale": 0.78, "width": 2.6, "cloth": Color("#4a5d7c"), "pants": Color("#39465c"), "boots": Color("#2f2b33"), "skin": Color("#b97f5a"), "hair": Color("#d8d4ca"), "trim": Color("#e6b34a")},
 	# B Shift (slice 420): one overall colour between them, a "B" on the pocket, and one thing each.
 	"aggie": {"scale": 0.76, "width": 2.9, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#2f2b33"), "skin": Color("#d9a07c"), "hair": Color("#b9b4ae"), "trim": Color("#d9705f")},
 	"wendell": {"scale": 0.8, "width": 2.5, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#5b3a2a"), "skin": Color("#8a5a3c"), "hair": Color("#e8e2d8"), "trim": Color("#fff1d3")},
@@ -273,7 +274,7 @@ func _build() -> void:
 			_roz()
 		"rill":
 			_rill()
-		"tamsin", "ferro", "posy", "dov", "aggie", "wendell", "juniper":
+		"tamsin", "ferro", "posy", "dov", "quade", "aggie", "wendell", "juniper":
 			_camper(CAMPERS[npc_id])
 
 
@@ -305,6 +306,11 @@ func _camper(look: Dictionary) -> void:
 			_box(_head, Vector3(0, 2.3, -1.3), Vector3(2.3, 0.5, 0.16), trim)
 			for side: float in SIDES:
 				_box(_head, Vector3(side * 0.62, 1.5, -1.22), Vector3(0.7, 0.16, 0.12), hair).rotation.z = side * 0.2
+		"quade":  # A steward's peaked cap, on straight, and a bun under it.
+			_box(_head, Vector3(0, 2.66, 0), Vector3(2.9, 0.6, 2.66), look["cloth"])
+			_box(_head, Vector3(0, 2.4, -1.5), Vector3(2.3, 0.18, 0.7), DARK)
+			_box(_head, Vector3(0, 2.68, -1.36), Vector3(0.6, 0.4, 0.1), trim)
+			_box(_head, Vector3(0, 1.3, 1.6), Vector3(1.2, 1.2, 0.8), hair)
 		"aggie":  # A headscarf with a knot, and brows that have seen your boots.
 			_box(_head, Vector3(0, 2.5, 0.02), Vector3(2.9, 0.62, 2.66), trim)
 			_box(_head, Vector3(0.9, 2.95, -0.7), Vector3(0.8, 0.5, 0.6), trim)

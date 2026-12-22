@@ -1,6 +1,7 @@
 extends RefCounted
 ## The laundry pod's ground (slice 416): flat, open, off everything else on every farm,
-## and kept clear of digging and building, also on farms from before it.
+## and kept clear of digging and building, also on farms from before it. The yard of slice
+## 418 joins it on the north, so every check here is about both.
 
 const GameStateScript := preload("res://scripts/autoload/GameState.gd")
 const Patch: GDScript = preload("res://tests/test_claim_patch.gd")
@@ -11,15 +12,26 @@ const FLAT_M: float = 0.35  # [PLACEHOLDER] most the ground may rise across the 
 
 func _cells(grow: float = 0.0) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var foot: Rect2 = GroundfallCamp.footprint().grow(grow)
-	for x: int in range(floori(foot.position.x / Terrain.CELL_M), ceili(foot.end.x / Terrain.CELL_M)):
-		for z: int in range(floori(foot.position.y / Terrain.CELL_M), ceili(foot.end.y / Terrain.CELL_M)):
-			out.append(Vector2i(x, z))
+	for site: Rect2 in GroundfallCamp.landmark_footprints().values():
+		var foot: Rect2 = site.grow(grow)
+		for x: int in range(floori(foot.position.x / Terrain.CELL_M), ceili(foot.end.x / Terrain.CELL_M)):
+			for z: int in range(floori(foot.position.y / Terrain.CELL_M), ceili(foot.end.y / Terrain.CELL_M)):
+				out.append(Vector2i(x, z))
 	return out
 
 
-func test_the_site_is_clear_of_landmarks_roads_pads_and_water() -> String:
+## Both sites, as one: they share an edge and a width.
+func _ground() -> Rect2:
+	return GroundfallCamp.footprint().merge(GroundfallCamp.YARD)
+
+
+func test_the_yard_joins_the_camp() -> String:
 	var foot: Rect2 = GroundfallCamp.footprint()
+	return "" if is_equal_approx(_ground().get_area(), foot.get_area() + GroundfallCamp.YARD.get_area()) else "The yard should share the camp's north edge."
+
+
+func test_the_site_is_clear_of_landmarks_roads_pads_and_water() -> String:
+	var foot: Rect2 = _ground()
 	var edge: float = float(Terrain.HALF_M)
 	if not Rect2(-edge, -edge, edge * 2.0, edge * 2.0).encloses(foot.grow(5.0)):
 		return "The site is too near the edge of the map: %s" % foot
@@ -42,7 +54,7 @@ func test_the_site_is_clear_of_landmarks_roads_pads_and_water() -> String:
 
 
 func test_no_path_or_doorstep_is_drawn_near_the_site() -> String:
-	var near: Rect2 = GroundfallCamp.footprint().grow(2.0)
+	var near: Rect2 = _ground().grow(2.0)
 	for x: int in range(floori(near.position.x), ceili(near.end.x) + 1):
 		for z: int in range(floori(near.position.y), ceili(near.end.y) + 1):
 			if DrawnPaths.on_drawn_path(Vector2(x, z)):
@@ -61,7 +73,7 @@ func test_the_site_is_flat_open_ground() -> String:
 
 
 func test_the_site_is_15_m_from_every_other_quest_place() -> String:
-	var foot: Rect2 = GroundfallCamp.footprint()
+	var foot: Rect2 = _ground()
 	var places: Dictionary[String, Vector2] = { "claim": ClaimCase.CENTER, "ruin": ColonyRuin.ENTRANCE_AT, "shed": MaybeShed.ENTRANCE_AT,
 		"pump": RiverPump.PUMP_AT, "meter": RiverPump.METER_AT, "relay": Terrain.RELAY, "terminal": Shuttle.TERMINAL_AT,
 		"landing slab": LandingDressing.SLAB_AT, "door": DoorGrease.spot() }
@@ -95,7 +107,7 @@ func test_no_farm_has_ore_or_rocks_under_the_pod() -> String:
 
 
 func test_scatter_plants_and_road_edges_keep_off_the_site() -> String:
-	var foot: Rect2 = GroundfallCamp.footprint()
+	var foot: Rect2 = _ground()
 	for world_seed: int in range(1, 6):
 		for plant: HillDressing.Placed in HillDressing.plants(world_seed):
 			if GroundfallCamp.covers(Vector2(plant.at.x, plant.at.z), plant.half_m()):
@@ -117,7 +129,8 @@ func test_dig_and_build_are_refused() -> String:
 	var farm: Node = GameStateScript.new()
 	farm.build_registry()
 	var problem: String = ""
-	for spot: Vector2 in [GroundfallCase.CENTER, GroundfallCamp.POD_AT, GroundfallCamp.PLANTER_AT, GroundfallCase.CENTER + Vector2(-5.5, 5.5)]:
+	for spot: Vector2 in [GroundfallCase.CENTER, GroundfallCamp.POD_AT, GroundfallCamp.PLANTER_AT, GroundfallCase.CENTER + Vector2(-5.5, 5.5),
+			VoteCase.TABLE_AT, GroundfallCamp.HUTS_AT[0], GroundfallCamp.HUTS_AT[2]]:
 		var cell: Vector2i = Terrain.cell_at(spot)
 		var at := Vector3i(cell.x, 0, cell.y)
 		for answer: String in [farm.dig_problem(cell), Terrain.dig_problem(cell, {}, farm.world_seed, {}), farm.place_stone(at, StonePieces.PAD),
@@ -173,7 +186,7 @@ func test_an_old_farm_that_built_there_gets_it_all_back() -> String:
 func test_the_camp_stands_on_its_own_ground() -> String:
 	var camp: GroundfallCamp = GroundfallCamp.build()
 	var problem: String = ""
-	var foot: Rect2 = GroundfallCamp.footprint()
+	var foot: Rect2 = _ground()
 	var bodies: Array[Node] = camp.find_children("*", "StaticBody3D", true, false)
 	for body: Node in bodies:
 		var size: Vector3 = ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size
@@ -181,8 +194,8 @@ func test_the_camp_stands_on_its_own_ground() -> String:
 		var reach: float = Vector2(size.x, size.z).length() * 0.5
 		if not foot.grow(-reach).has_point(Vector2(piece.position.x, piece.position.z)):
 			problem = "%s sticks out of the kept ground." % piece.name
-	if bodies.size() != 3:
-		problem = "The pod, the shelter and the planter are solid, got %d bodies." % bodies.size()
+	if bodies.size() != 11:
+		problem = "The pod, the shelter, the planter, three tables and five huts are solid, got %d bodies." % bodies.size()
 	for id: String in GroundfallCase.PEOPLE:
 		if not camp._people.has(id) or not foot.has_point(GroundfallCamp.STAND_AT[id]) or GroundfallCamp.person_near(GroundfallCamp.STAND_AT[id]) != id:
 			problem = "%s should have a spot at the camp." % id
@@ -196,7 +209,7 @@ func test_the_camp_stands_on_its_own_ground() -> String:
 
 func test_the_layout_sweep_knows_the_camps_solids() -> String:
 	var fixed: Dictionary[Vector2i, String] = LayoutSweep.lane_context()["fixed"]
-	for spot: Vector2 in [GroundfallCamp.POD_AT, GroundfallCamp.SHELTER_AT, GroundfallCamp.PLANTER_AT]:
+	for spot: Vector2 in [GroundfallCamp.POD_AT, GroundfallCamp.SHELTER_AT, GroundfallCamp.PLANTER_AT, VoteCase.TABLE_AT, GroundfallCamp.HUTS_AT[4]]:
 		if not str(fixed.get(Terrain.cell_at(spot), "")).begins_with("Solid/"):
 			return "The sweep sees '%s' at %s, not a solid." % [fixed.get(Terrain.cell_at(spot), ""), spot]
 	return ""

@@ -291,6 +291,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	result["The Maybe"] = MaybeShed.PARK_AT
 	result["Marmalade sighting mark"] = ClaimCase.MARK_AT  # slice 381
 	result["laundry pod hatch"] = GroundfallCase.HATCH_AT  # slice 416
+	result["camp table"] = VoteCase.TABLE_AT + Vector2(-4.75, 3.0)  # slice 418: where a rover parks for it
 	result["B Shift hatch"] = SticksCase.HATCH_AT  # slice 420
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT

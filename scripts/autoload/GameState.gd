@@ -587,6 +587,13 @@ var sticks_stage: String:
 var ring_stage: String:
 	get:
 		return RingCase.stage_of(self)
+## The vote on the ring (slice 418), in the same state: its stage, and the ending once it is settled.
+var vote_stage: String:
+	get:
+		return VoteCase.stage_of(self)
+var vote_choice: String:
+	get:
+		return VoteCase.ending_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -1467,6 +1474,8 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 const NOT_SAVED: Array[String] = [
 	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage",
+	"vote_stage",
+	"vote_choice",
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
@@ -17097,6 +17106,16 @@ func ring_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) 
 
 func ring_answer(question: String, choice: String, value: int = 0, doubt: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return RingCase.answer(self, player_id, question, choice, value, doubt, step)
+
+
+## Slice 418: hears Quade or Dov at the camp table, or meets the first shuttle.
+func vote_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return VoteCase.do_step(self, player_id, job, step)
+
+
+## Slice 418: picks "stay" or "down" for the ring, or changes the pick while its day lasts.
+func vote_choose(choice: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return VoteCase.choose(self, player_id, choice, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

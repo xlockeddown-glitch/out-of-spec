@@ -25,6 +25,7 @@ func _ready() -> void:
 	_add_plank()
 	GameState.quests_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
+	GameState.groundfall_changed.connect(refresh)  # The camp's own (slice 418).
 	refresh()
 
 

@@ -25,7 +25,8 @@ func test_small_layout_signatures() -> String:
 	# Slice 406: the props that stood on Orin's survey crosses and pins went, and no others: all four moved.
 	# Slice 416: the 20 props that stood on the Groundfall camp went (3, 10, 1 and 6), and no others: all four moved.
 	# Slice 420: the 17 props that stood on the B Shift hatch went (3, 5, 2 and 7), and no others: all four moved.
-	var expected: Dictionary[int, int] = {0: 1938669760, 7: 2834698625, 99: 1997427967, 424242: 1750038846}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
+	# Slice 418: the 6 props that stood on the camp's yard went (0, 2, 1 and 3), and no others: 7, 99 and 424242 moved.
+	var expected: Dictionary[int, int] = {0: 1938669760, 7: 3777174532, 99: 3914067310, 424242: 2944863673}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
 	var changed: Array[String] = []
 	for seed_value: int in SEEDS:
 		var got: int = SurfaceScatter.signature(SurfaceScatter.props(seed_value))
