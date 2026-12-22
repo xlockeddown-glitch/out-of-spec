@@ -163,6 +163,8 @@ func test_every_moon_scene_has_its_one_background() -> String:
 
 func test_every_crawlspace_has_one_background_and_story_places_keep_their_own() -> String:
 	for area: String in WalkArea.ids():
+		if area.begins_with("test"):
+			continue  # test_walk_area.gd leaves its own area in the list
 		if PlaceSounds.AREA_AIRS.has(area) == (area in STORY_AREAS):
 			return "%s should have a background here, or sounds of its own, and not both." % area
 		var problem: String = _in(WalkAreaScene.SCENE_PATH, func(scene: Node, sounds: PlaceSounds) -> String:
