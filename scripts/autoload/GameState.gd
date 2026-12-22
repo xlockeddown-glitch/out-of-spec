@@ -340,8 +340,9 @@ const FIRST_FLARE_LINE: String = "The link drops and the sky goes green."
 const AUD1T_GAUGE_QUEST_ID: String = "aud1t_gauge"
 const TEST_POD_KESTREL_COUNT: String = "test_pod:kestrel"
 ## Species caught with a tank record but no dome tank yet: they sit out the molt and the
-## lab sitter's round until the tank exists (nothing could show or collect them).
-const NO_DOME_TANK: Array[StringName] = [&"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace"]
+## lab sitter's round until the tank exists (nothing could show or collect them). None now:
+## the last three moved into GuestTanks.
+const NO_DOME_TANK: Array[StringName] = []
 const STATION_LINE: String = "Station stock, caught in a Phobos service tunnel"
 ## What a catch is counted under in action_counts (the Strays quest reads it), and the
 ## prefix of a count of arriving on a moon ("reached_phobos"): both with no XP.
