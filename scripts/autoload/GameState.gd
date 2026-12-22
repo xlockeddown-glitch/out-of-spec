@@ -5777,6 +5777,8 @@ const JOB_WEARS: Dictionary[String, Array] = {
 ## A robot's silk is counted under this and the species in action_counts, for the player who
 ## added the card, until the next 06:00 (_post_robot_silk): saved with them, no XP, no quest.
 const ROBOT_SILK_COUNT: String = "robot_silk_today:"
+## The most spools the farm's robots take from one tank from one 06:00 to the next [PLACEHOLDER].
+const ROBOT_SPOOLS_A_TANK: int = 1
 ## How many tanks the morning's silk line names [PLACEHOLDER].
 const ROBOT_SILK_NAMES: int = 4
 ## A "due" card starts this many days before its instrument is due [PLACEHOLDER].
@@ -5862,8 +5864,8 @@ func add_robot_calibrate_card(robot_id: String, target: String, trigger: String 
 	return ""
 
 
-## Adds a COLLECT SPOOL card: the robot picks up the silk of every dome tank, each
-## spool once it is ready. Returns "" or why not.
+## Adds a COLLECT SPOOL card: each morning the robot goes round the dome's tanks, for
+## ROBOT_SPOOLS_A_TANK from each. Returns "" or why not.
 func add_robot_collect_card(robot_id: String, player_id: String = "") -> String:
 	if player_id == "":
 		player_id = local_player_id
@@ -6003,7 +6005,7 @@ func robot_card_text(card: Dictionary) -> String:
 		job = "COLLECT SPOOL"
 	match card["trigger"]:
 		"spool":
-			return job + " from any tank when it is ready"  # [PLACEHOLDER]
+			return job + " from each tank once a day, from 06:00"  # [PLACEHOLDER]
 		"soil":
 			return job + " when the soil reads off target"
 		"due":
@@ -6205,20 +6207,30 @@ func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: 
 
 ## The tank a robot empties next: "main" for the dome's first tarantula, else the first
 ## caught one whose spool is ready, in the order they moved in. "" when there is none.
+## All robots share the day's round: a tank that has given its ROBOT_SPOOLS_A_TANK waits for
+## the next 06:00, and one with nothing ready at 06:00 is visited once it has.
 ## Orin's Terracotta Knee asks for a spool the player collects, so while that step is open
 ## robots leave her tank alone.
 func _robot_spool_tank() -> String:
-	if is_spool_ready():
+	if is_spool_ready() and _robot_silk_today(String(dome_species_id)) < ROBOT_SPOOLS_A_TANK:
 		return "main"
 	for id: Variant in enclosures:
-		if is_enclosure_spool_ready(str(id)) and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
+		if is_enclosure_spool_ready(str(id)) and _robot_silk_today(str(id)) < ROBOT_SPOOLS_A_TANK and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
 				and not "collect" in quest_state[TERRACOTTA_KNEE]["steps_done"]):
 			return str(id)
 	return ""
 
 
+## The spools all robots took from this spider's tank since 06:00.
+func _robot_silk_today(species: String) -> int:
+	var count: int = 0
+	for who: Variant in action_counts:
+		count += int((action_counts[who] as Dictionary).get(ROBOT_SILK_COUNT + species, {}).get("count", 0))
+	return count
+
+
 ## COLLECT SPOOL: the robot picks up one ready spool for the farm. Not reported one by
-## one: there can be many a day (_post_robot_silk says it once). A grip that is out of
+## one: there is one for every tank (_post_robot_silk says it once). A grip that is out of
 ## tolerance, which works only with the interlock overridden, may damage it (section 3.4).
 func _robot_collect(robot_id: String, player_id: String) -> void:
 	var tank: String = _robot_spool_tank()
@@ -6237,7 +6249,7 @@ func _robot_collect(robot_id: String, player_id: String) -> void:
 
 
 ## 06:00: one line on the silk the robots brought in during the day that ended, and from
-## whom, or nothing. The day's counts are then taken out, so they are never a lifetime's.
+## whom, or nothing. The day's counts are then taken out, which starts the next round.
 func _post_robot_silk() -> void:
 	var by_species: Dictionary[String, int] = {}
 	for who: Variant in action_counts:

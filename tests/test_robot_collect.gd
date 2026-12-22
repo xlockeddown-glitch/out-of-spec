@@ -24,6 +24,11 @@ func _molt(gs: GameStateScript) -> void:
 	gs.molt_stage = gs.MoltStage.MOLTED
 
 
+## What 06:00 does for the robots' silk: yesterday's line, and a new round.
+func _new_round(gs: GameStateScript) -> void:
+	gs._post_robot_silk()
+
+
 func test_gates() -> String:
 	return _run(_check_gates)
 
@@ -46,7 +51,7 @@ func _check_gates(gs: GameStateScript) -> String:
 		return "An unknown robot, or the wrong job, takes no spool card."
 	if gs.add_robot_collect_card(ROBOT) != "":
 		return "It must take the card."
-	if gs.robot_card_text(gs.robot_cards(ROBOT)[0]) != "COLLECT SPOOL from any tank when it is ready":
+	if gs.robot_card_text(gs.robot_cards(ROBOT)[0]) != "COLLECT SPOOL from each tank once a day, from 06:00":
 		return "The card must say its job."
 	if gs.add_robot_card(ROBOT, "clock") != "" or gs.add_robot_collect_card(ROBOT) == "":
 		return "Two slots, two cards."
@@ -77,10 +82,14 @@ func _check_collects(gs: GameStateScript) -> String:
 		return "Only the grip and the encoder wear."
 	if gs.skill_xp("robotics") != xp[0] + int(DataManager.get_record(&"skills", "robot_job", "xp_sources")["xp"]) or gs.skill_xp("husbandry") != xp[1]:
 		return "A robot's work earns Robotics XP only."
-	# Another one can be collected the same day.
+	# The next one waits for the next morning's round.
 	_molt(gs)
 	gs._run_robot_cards()
-	return "" if gs.optical_silk_spools == spools + 2 else "Each spool is collected as it is ready."
+	if gs.optical_silk_spools != spools + 1 or not gs.is_spool_ready():
+		return "One spool a day from a tank."
+	_new_round(gs)
+	gs._run_robot_cards()
+	return "" if gs.optical_silk_spools == spools + 2 else "The next morning it collects again."
 
 
 ## Each of 40 spools an overridden robot with a bad grip collects may be damaged;
@@ -100,6 +109,7 @@ func _check_damage(gs: GameStateScript) -> String:
 	grip.error = grip.mpe * 1.1
 	gs.set_interlock_override(ROBOT, true)
 	for i: int in 40:
+		_new_round(gs)
 		_molt(gs)
 		gs._run_robot_cards()
 	var damaged: int = gs.damaged_spools()
@@ -251,6 +261,7 @@ func test_bad_grip_damages_in_a_caught_spiders_tank() -> String:
 			return "A robot with a bad grip holds."
 		gs.set_interlock_override(ROBOT, true)
 		for i: int in 40:
+			_new_round(gs)
 			_ready_tank(gs, SENTINEL)
 			gs._run_robot_cards()
 		var damaged: int = gs.damaged_spools()
@@ -288,6 +299,7 @@ func test_a_spool_left_by_a_spider_on_a_date() -> String:
 		if gs.optical_silk_spools != spools + 1:
 			return "The spool in the empty tank can be taken."
 		gs._tick_enclosures(gs.molt_days())
+		_new_round(gs)
 		gs._run_robot_cards()
 		return "" if gs.optical_silk_spools == spools + 1 else "She spins nothing while she is away.")
 
@@ -315,8 +327,13 @@ func test_two_robots_take_one_each() -> String:
 		if gs.optical_silk_spools != spools + 2 or gs.is_spool_ready() or gs.is_enclosure_spool_ready(SENTINEL):
 			return "Two robots must take a spool each."
 		_molt(gs)
+		_ready_tank(gs, SENTINEL)
 		gs._run_robot_cards()
-		return "" if gs.optical_silk_spools == spools + 3 else "One spool is taken once.")
+		if gs.optical_silk_spools != spools + 2:
+			return "They share one round a day: the second robot must not start another."
+		_new_round(gs)
+		gs._run_robot_cards()
+		return "" if gs.optical_silk_spools == spools + 4 else "The next morning they take one each again.")
 
 
 ## Orin's quest wants a spool the player takes from her, so robots leave the first to them.
@@ -327,6 +344,7 @@ func test_the_knees_quest_stays_the_players() -> String:
 		gs._run_robot_cards()
 		if gs.is_enclosure_spool_ready(KNEE) or gs.action_count(gs.TERRACOTTA_COLLECT_COUNT) != 0:
 			return "Before the quest a robot may empty her tank, and it counts for nothing."
+		_new_round(gs)
 		gs.quest_state[KNEE] = { "steps_done": ["take"], "done": -1 }
 		_ready_tank(gs, KNEE)
 		_ready_tank(gs, SENTINEL)
@@ -337,6 +355,7 @@ func test_the_knees_quest_stays_the_players() -> String:
 		if not gs.collect_enclosure_spool(KNEE) or gs.action_count(gs.TERRACOTTA_COLLECT_COUNT) != 1:
 			return "The player's own pickup must count."
 		gs.quest_state[KNEE]["steps_done"].append("collect")
+		_new_round(gs)
 		_ready_tank(gs, KNEE)
 		gs._run_robot_cards()
 		return "" if not gs.is_enclosure_spool_ready(KNEE) and gs.action_count(gs.TERRACOTTA_COLLECT_COUNT) == 1 \
@@ -348,9 +367,8 @@ func test_one_line_each_morning() -> String:
 		gs.add_robot_collect_card(ROBOT)
 		var lines: int = gs.phone_log.size()
 		var robots_say: Callable = func(line: String) -> bool: return line.begins_with("ROBOT")
-		for i: int in 3:
-			_molt(gs)
-			gs._run_robot_cards()
+		_molt(gs)
+		gs._run_robot_cards()
 		_ready_tank(gs, SENTINEL)
 		gs._run_robot_cards()
 		if gs.phone_log.slice(lines).any(robots_say):
@@ -362,6 +380,9 @@ func test_one_line_each_morning() -> String:
 		var loaded: GameStateScript = GameStateScript.new()
 		loaded.build_registry()
 		loaded.farm_from_dict(data)
+		_ready_tank(loaded, SENTINEL)
+		loaded._run_robot_cards()
+		var waited: bool = loaded.is_enclosure_spool_ready(SENTINEL)
 		loaded._post_robot_silk()
 		var said: String = loaded.phone_log[-1]
 		var count: int = loaded.phone_log.size()
@@ -372,8 +393,10 @@ func test_one_line_each_morning() -> String:
 		loaded._run_robot_cards()
 		var works: bool = not loaded.is_enclosure_spool_ready(SENTINEL)
 		loaded.free()
-		if said != "ROBOT: 4 silk spools brought in yesterday: Curlyhair 3, Cobalt Sentinel 1.":
+		if said != "ROBOT: 2 silk spools brought in yesterday: Curlyhair 1, Cobalt Sentinel 1.":
 			return "The morning line: %s" % said
+		if not waited:
+			return "Loading the farm must not start a second round the same day."
 		if again:
 			return "The line is said once, and the next day starts from nothing."
 		return "" if card_kept and works else "The card must load as it was, and work.")
@@ -408,6 +431,8 @@ func test_the_sitter_and_the_robot_on_one_day() -> String:
 		var said: Array = gs.phone_log.filter(func(line: String) -> bool: return line.contains("brought in yesterday"))
 		if said != ["ROBOT: 1 silk spool brought in yesterday: Cobalt Sentinel 1."]:
 			return "One line at dawn, for yesterday alone: %s" % [said]
+		_molt(gs)
+		gs._run_robot_cards()
 		if gs.optical_silk_spools != spools + 2 or int(gs.lab_sitter["spools"]) != 1:
 			return "At dawn the robot takes one and the sitter the other: %d, %s" % [gs.optical_silk_spools - spools, gs.lab_sitter]
 		return "" if gs.action_count(gs.ROBOT_SILK_COUNT + "curlyhair") == 1 else "The dawn's spool is the new day's.")
