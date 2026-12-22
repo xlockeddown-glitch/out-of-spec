@@ -42,9 +42,8 @@ const CLIMB_M: float = 48.0
 const DRIFT_M: float = 5.0
 const DRIFT_DIRECTION := Vector3(0.7071, 0.0, -0.7071)
 
-## The slab counts as in view this far from the camera's target, in metres on the screen
-## (right, up). In view the camera looks up; out of view the climb is drawn past instead.
-const VIEW_HALF := Vector2(13.0, 9.0)
+## With the slab on the screen (view_half) the camera looks up; out of view the climb is drawn
+## past instead.
 const LOOK_UP_M: float = 7.0
 const LOOK_FROM_S: float = IGNITION_AT_S
 const LOOK_EASE_S: float = 1.4
@@ -56,7 +55,9 @@ const SHAKE_HZ: float = 13.0
 ## The climb seen from afar: this much smaller, nearer the camera than anything on the ground.
 const FAR_SCALE: float = 0.45
 const FAR_LIFT_M: float = 20.0
-const FAR_TOP_M: float = 15.0
+## It comes in this far inside the picture's sides, and goes out this far over its top.
+const FAR_IN_M: float = 0.5
+const FAR_OVER_M: float = 4.0
 
 const TRAIL_COUNT: int = 110
 const TRAIL_COUNT_REDUCED: int = 40
@@ -296,7 +297,23 @@ func _show() -> void:
 ## Whether the slab is on this player's screen, going by what the camera follows.
 func pad_in_view() -> bool:
 	var away: Vector2 = _pad_on_screen()
-	return absf(away.x) <= VIEW_HALF.x and absf(away.y) <= VIEW_HALF.y
+	var half: Vector2 = view_half()
+	return absf(away.x) <= half.x and absf(away.y) <= half.y
+
+
+## How far the camera sees from its target, in metres on the screen: to the side, beside the phone,
+## and up. Another screen shape sees farther.
+func view_half() -> Vector2:
+	if not is_instance_valid(camera) or not camera.is_inside_tree():
+		return Vector2.ZERO
+	var view: Viewport = camera.get_viewport()
+	var seen: Vector2 = view.get_visible_rect().size
+	var clear: Vector2 = seen
+	var beside_phone := view.get_parent() as PhoneWorldView
+	if beside_phone != null:
+		clear = beside_phone.clear_rect().size
+		seen = beside_phone.shown_size()
+	return clear * camera.size * 0.5 / maxf(1.0, seen.y)
 
 
 ## The slab from the camera's target, in metres on the screen: right, up.
@@ -335,11 +352,12 @@ func _start_far() -> void:
 	if not is_instance_valid(camera.target):
 		return
 	var away: Vector2 = _pad_on_screen()
-	var edge: Vector2 = away * minf((VIEW_HALF.x + 1.0) / maxf(absf(away.x), 0.001), (VIEW_HALF.y + 2.0) / maxf(absf(away.y), 0.001))
+	var half: Vector2 = view_half()
+	var edge: Vector2 = away * minf((half.x - FAR_IN_M) / maxf(absf(away.x), 0.001), half.y / maxf(absf(away.y), 0.001))
 	# From straight above or below, keep off the player.
 	var bend: float = edge.x if absf(edge.x) > 8.0 else (8.0 if edge.x > 0.0 else -8.0)
 	_far_path.clear()
-	for spot: Vector2 in [edge, Vector2(bend, maxf(edge.y, 0.0) + 4.0), Vector2(bend * 0.3, FAR_TOP_M)]:
+	for spot: Vector2 in [edge, Vector2(bend, maxf(edge.y, 0.0) + 4.0), Vector2(bend * 0.3, half.y + FAR_OVER_M)]:
 		_far_path.append(camera.target.global_position + camera.global_basis.x * spot.x
 			+ camera.global_basis.y * spot.y + camera.global_basis.z * FAR_LIFT_M)
 	_far = build_rocket(sealed())
