@@ -120,7 +120,8 @@ func test_tier_edges() -> String:
 func test_a_tier_rises_at_once_and_drops_one_step_after_two_mornings() -> String:
 	for row: Array in [[0, 0, 3, false, 3, 0], [2, 1, 2, true, 2, 0], [3, 0, 0, true, 3, 1],
 			[3, 1, 0, true, 2, 0], [3, 1, 0, false, 3, 1], [1, 1, 2, false, 2, 0],
-			[2, 1, 3, true, 3, 0], [9, 0, 0, true, 3, 1], [3, 9, 0, true, 2, 0]]:
+			[2, 1, 3, true, 3, 0], [9, 0, 0, true, 3, 1], [3, 9, 0, true, 2, 0],
+			[3, 9223372036854775807, 0, true, 2, 0]]:
 		var got: Array[int] = DriftExposure.step(row[0], row[1], row[2], row[3])
 		if got != ([row[4], row[5]] as Array[int]):
 			return "%s gave %s." % [row, got]
@@ -270,6 +271,13 @@ func test_rovers_and_plots_are_counted_and_every_reader_is_a_real_unit() -> Stri
 				probe = id
 		if DriftExposure._readers(farm, probe) != 0:
 			return "The probe serves %d zones with nothing growing." % DriftExposure._readers(farm, probe)
+		for row: Array in [[1, 1], [10, 1], [11, 2], [20, 2], [21, 3]]:
+			farm.plantings = {}
+			for x: int in row[0]:
+				farm.plantings[Vector3i(x, 0, 0)] = { "crop_id": "x", "days_grown": -9999, "setpoint": 0.2, "moisture": 0.2 }
+			if farm.growing_plots() != row[0] or DriftExposure._readers(farm, probe) != row[1]:
+				return "%d plots (%d growing) are %d zones, expected %d." % [row[0], farm.growing_plots(), DriftExposure._readers(farm, probe), row[1]]
+		farm.plantings = {}
 		farm.rover_owners["rover_two"] = "two"
 		return "" if DriftExposure._readers(farm, "rover_steering_encoder") == 2 else "Two rovers count as %d." % DriftExposure._readers(farm, "rover_steering_encoder"))
 
@@ -278,9 +286,11 @@ func test_work_at_dawn_waits_for_the_mornings_own_step() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		for id: String in _all(farm):
 			farm.get_sensor(id).cal_due_day = -100
+		var told: Array[int] = [0]
+		farm.drift_exposure_changed.connect(func() -> void: told[0] += 1)
 		farm._morning = true
 		farm.calibrate(HYGRO)
-		if farm.exposure_tier != 0:
+		if farm.exposure_tier != 0 or told[0] != 0:
 			return "A calibration at dawn moved the tier."
 		farm._on_day_started(1)
 		return "" if farm.exposure_tier == 3 else "The morning settled tier %d." % farm.exposure_tier)

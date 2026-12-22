@@ -84,7 +84,7 @@ static func step(tier: int, calm: int, target: int, morning: bool) -> Array[int]
 		return [target, 0]
 	if not morning:
 		return [tier, calm]
-	if calm + 1 >= drop_mornings():
+	if calm >= drop_mornings() - 1:
 		return [tier - 1, 0]
 	return [tier, calm + 1]
 

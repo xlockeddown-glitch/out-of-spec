@@ -140,6 +140,39 @@ func test_relay_status_fully_shown_and_phone_inside_screen() -> String:
 	return ""
 
 
+## Slice 399: a guest who joins brings a rover, which moves the Drift Exposure number on the
+## host's phone as well as on their own.
+func test_the_exposure_line_follows_a_new_rover_and_lets_go() -> String:
+	var owners: Dictionary = GameState.rover_owners.duplicate()
+	var suspects: Dictionary = GameState.suspect_units.duplicate()
+	GameState.suspect_units["hygrometer"] = 0
+	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+	var viewport: SubViewport = _mount(Vector2i(1280, 720))
+	viewport.add_child(hud)
+	await _frames()
+	var label: Label = hud.find_child("ExposureLabel", true, false)
+	var before: String = label.text
+	for i: int in 5:
+		GameState.rover_owners["rover_guest_%d" % i] = "guest_%d" % i
+	GameState.rovers_changed.emit()
+	await _frames()
+	var problem: String = ""
+	if label.text == before or label.text != PlayerText.glue(GameState.exposure_text()):
+		problem = "After new rovers the phone says '%s' (was '%s')." % [label.text, before]
+	elif not label.is_visible_in_tree() or not _lines_ok(label):
+		problem = "The exposure line is not wholly shown."
+	var refresh: Callable = hud._refresh_exposure
+	viewport.remove_child(hud)
+	for shown: StringName in FieldPhoneHUD.EXPOSURE_SIGNALS:
+		if problem == "" and GameState.is_connected(shown, refresh):
+			problem = "A phone that is gone still hears %s." % shown
+	hud.free()
+	_free(viewport)
+	GameState.rover_owners = owners
+	GameState.suspect_units = suspects
+	return problem
+
+
 ## Item 2: "%" never starts a line, in the log and in every wrapping phone label.
 func test_percent_never_starts_a_line() -> String:
 	var problem: String = ""

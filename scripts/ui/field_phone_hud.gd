@@ -32,6 +32,10 @@ const DRIFT_TERM: String = "Steering drift: how far the steering reads from true
 const MPE_TERM: String = "MPE: the maximum permissible error, the limit."
 const ACCEPT_TERM: String = "ACCEPT: the tighter limit a job needs to pass."
 const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contracts."
+## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
+## that counts towards it. So a host's phone and a joining guest's say the same.
+const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
+	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed"]
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
@@ -317,9 +321,9 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_refresh_loom)
 	GameState.lab_xp_changed.connect(_refresh_loom)
 	GameState.credibility_changed.connect(_on_credibility_changed)
-	GameState.drift_exposure_changed.connect(_refresh_exposure)
+	for shown: StringName in EXPOSURE_SIGNALS:
+		GameState.connect(shown, _refresh_exposure)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
-	GameState.farm_loaded.connect(_refresh_exposure)
 	GameState.farm_loaded.connect(_refresh_pinned)
 	GameState.farm_loaded.connect(_refresh_loom)
 	QuestPin.add_listener(_refresh_pinned)
@@ -338,12 +342,11 @@ func _exit_tree() -> void:
 		GameState.lab_xp_changed.disconnect(_refresh_loom)
 	if GameState.credibility_changed.is_connected(_on_credibility_changed):
 		GameState.credibility_changed.disconnect(_on_credibility_changed)
-	if GameState.drift_exposure_changed.is_connected(_refresh_exposure):
-		GameState.drift_exposure_changed.disconnect(_refresh_exposure)
+	for shown: StringName in EXPOSURE_SIGNALS:
+		if GameState.is_connected(shown, _refresh_exposure):
+			GameState.disconnect(shown, _refresh_exposure)
 	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
 		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
-	if GameState.farm_loaded.is_connected(_refresh_exposure):
-		GameState.farm_loaded.disconnect(_refresh_exposure)
 	if GameState.farm_loaded.is_connected(_refresh_pinned):
 		GameState.farm_loaded.disconnect(_refresh_pinned)
 	if GameState.farm_loaded.is_connected(_refresh_loom):
