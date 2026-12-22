@@ -323,12 +323,27 @@ func test_it_opens_turns_and_closes() -> String:
 		book._unhandled_input(_pad(JOY_BUTTON_LEFT_SHOULDER))
 		if book.current_page() != Notebook.BLOCKS or not book._tab_buttons[Notebook.BLOCKS].has_focus():
 			problem = "LB on the first page must turn to the last, not %s." % book.current_page()
+		if book._sheet != book._sheets - 1 or book._sheets < 2:
+			problem = "LB on the first page must open the last tab at its last sheet, not %d of %d." % [book._sheet + 1, book._sheets]
+		# RB goes through every sheet of every tab, in order, and each row is written once.
 		var seen: Array[StringName] = []
-		for i: int in Notebook.PAGES.size():
-			book._unhandled_input(_pad(JOY_BUTTON_RIGHT_SHOULDER))
-			seen.append(book.current_page())
-			if not book._tab_buttons[book.current_page()].button_pressed or book._rows.size() != _rows(book.current_page()).size():
-				problem = "Page %s does not show its rows." % book.current_page()
+		for page: StringName in _page_ids():
+			var names: Array[String] = []
+			for guard: int in 40:
+				book._unhandled_input(_pad(JOY_BUTTON_RIGHT_SHOULDER))
+				if guard == 0:
+					seen.append(book.current_page())
+				if not book._tab_buttons[page].button_pressed or not book._tab_buttons[page].has_focus():
+					problem = "The open tab must be %s, with the focus." % page
+				for row: Control in book._rows:
+					names.append((row.find_child("Name", false, false) as Label).text + "|" + (row.find_child("Text", false, false) as Label).text)
+				if book._sheet >= book._sheets - 1:
+					break
+			var want: Array[String] = []
+			for row: Dictionary in _rows(page):
+				want.append("%s|%s" % [row["name"], row["text"]])
+			if names != want:
+				problem = "The %s sheets show %d rows, not its %d in order." % [page, names.size(), want.size()]
 		if seen != _page_ids():
 			problem = "RB must go through every page in order: %s" % [seen]
 		book._unhandled_input(_press(&"ui_cancel"))
@@ -339,7 +354,8 @@ func test_it_opens_turns_and_closes() -> String:
 		return problem)
 
 
-func test_a_pad_reaches_every_row_and_the_list_follows() -> String:
+## On every sheet the D-pad goes from the tab down each page to the keys and CLOSE, and across the wire.
+func test_a_pad_reaches_every_row() -> String:
 	return await _on_a_new_farm(func() -> String:
 		var book := NotebookUI.new()
 		_tree().root.add_child(book)
@@ -347,48 +363,131 @@ func test_a_pad_reaches_every_row_and_the_list_follows() -> String:
 		var problem: String = ""
 		for page: StringName in _page_ids():
 			book._select(page)
-			book._tab_buttons[page].grab_focus()
-			var seen: Array[Control] = []
-			for i: int in book._rows.size() + 2:
-				await _tree().process_frame
-				var at: Control = book.get_viewport().gui_get_focus_owner()
-				if at in book._rows:
+			for sheet: int in book._sheets:
+				if sheet > 0:
+					book._turn(1)
+				var tab: Button = book._tab_buttons[page]
+				tab.grab_focus()
+				var seen: Array[Control] = []
+				var at: Control = tab.find_valid_focus_neighbor(SIDE_BOTTOM)
+				while at in book._rows and not at in seen:
 					seen.append(at)
-					if not book._scroll.get_global_rect().grow(1.0).encloses(at.get_global_rect()):
-						problem = "%s: row %d has the focus out of sight." % [page, book._rows.find(at)]
-					var beside: Control = at.find_valid_focus_neighbor(SIDE_RIGHT)
-					if beside != null and beside != at:
-						seen.append(beside)
-				var next: Control = at.find_valid_focus_neighbor(SIDE_BOTTOM)
-				if at == book._close_button or next == null:
-					break
-				next.grab_focus()
-			if not book._close_button.has_focus() or seen.size() != book._rows.size():
-				problem = "%s: down from the tab reached %d of %d rows, then %s." % [page, seen.size(), book._rows.size(),
-					book.get_viewport().gui_get_focus_owner()]
+					var across: Control = at.find_valid_focus_neighbor(SIDE_RIGHT)
+					if across == at and (book._rows[-1] as Control).position.x > at.position.x:
+						problem = "%s, sheet %d: right must go across the wire." % [page, sheet + 1]
+					if across != at and not across in seen:
+						seen.append(across)
+					at = at.find_valid_focus_neighbor(SIDE_BOTTOM)
+				if at != book._back_button or at.find_valid_focus_neighbor(SIDE_BOTTOM) != book._close_button \
+						or at.find_valid_focus_neighbor(SIDE_RIGHT) != book._on_button:
+					problem = "%s, sheet %d: down the left page must end at the keys, not %s." % [page, sheet + 1, at]
+				# A right page longer than the left one is reached by going down it.
+				if not book._rows.is_empty():
+					at = book._on_button.find_valid_focus_neighbor(SIDE_TOP)
+					while at in book._rows:
+						if not at in seen:
+							seen.append(at)
+						at = at.find_valid_focus_neighbor(SIDE_TOP)
+				if at != tab or seen.size() != book._rows.size():
+					problem = "%s, sheet %d: the D-pad reached %d of %d rows." % [page, sheet + 1, seen.size(), book._rows.size()]
 		book.close()
 		book.free()
 		return problem)
 
 
-func test_the_panel_walk_and_the_size() -> String:
+## A sheet turned with a row in focus keeps the place on the page.
+func test_a_turn_keeps_the_row() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var book := NotebookUI.new()
+		_tree().root.add_child(book)
+		book.open()
+		book._rows[4].grab_focus()
+		book._turn(1)
+		var kept: bool = book._sheet == 1 and book._rows[4].has_focus()
+		book._on_button.grab_focus()
+		book._on_button.pressed.emit()
+		var key_kept: bool = book._sheet == 2 and book._on_button.has_focus()
+		book.close()
+		book.free()
+		return "" if kept and key_kept else "The turn must keep the row's place (%s), and the key its focus (%s)." % [kept, key_kept])
+
+
+## With larger text (a scale of 1.25) a 1920 x 1080 screen has 1536 x 864 of room. Nothing written may
+## run off its line, its page, or into the note and the stamp.
+func test_the_panel_walk_and_the_fit() -> String:
 	var problem: String = await PanelPad.new()._open_and_walk(NotebookUI.new(), "Field notebook")
 	if problem != "":
 		return problem
 	return await _on_a_new_farm(func() -> String:
 		var book := NotebookUI.new()
 		_tree().root.add_child(book)
-		book.open()
 		var out: String = ""
-		for page: StringName in _page_ids():
-			book._select(page)
-			await _tree().process_frame
-			var size: Vector2 = (book.get_child(0).get_child(0) as Control).size
-			if size.x > 1280.0 or size.y > 720.0:
-				out = "The %s page is %s, too big for 1280 x 720." % [page, size]
-		book.close()
+		for found: bool in [false, true]:
+			if found:
+				_find_one_of_each(GameState, ME)
+			book.open()
+			if book._paper.size.x > 1536.0 or book._paper.size.y > 864.0:
+				out = "The book is %s, too big for 1536 x 864." % book._paper.size
+			for page: StringName in _page_ids():
+				book._select(page)
+				for sheet: int in book._sheets:
+					if sheet > 0:
+						book._turn(1)
+					await _tree().process_frame
+					for row: Control in book._rows:
+						for label: Label in row.find_children("*", "Label", false, false):
+							var needs: Vector2 = label.get_combined_minimum_size()
+							if label.position.x + needs.x > row.size.x or label.position.y + needs.y > row.size.y + 2.0:
+								out = "'%s' runs off its line." % label.text
+					for side: int in 2:
+						var heading: Label = book._leaves.find_child("Heading%d" % side, false, false) as Label
+						var taken: Control = [book._found.get_parent(), book._stamp][side]
+						if heading != null and heading.position.x + heading.get_combined_minimum_size().x > taken.position.x - 4.0:
+							out = "The heading '%s' runs into what is beside it." % heading.text
+			book.close()
 		book.free()
 		return out)
+
+
+## The handwriting draws every character the notebook uses itself, so no word changes hand half way.
+func test_the_handwriting_has_every_character() -> String:
+	return await _on_a_new_farm(func() -> String:
+		if not ResourceLoader.exists(NotebookUI.HAND_FONT) or not FileAccess.file_exists("res://assets/fonts/patrickhand/OFL.txt"):
+			return "The handwriting font and its licence must both be there."
+		var font: FontFile = load(NotebookUI.HAND_FONT) as FontFile
+		var used: String = NotebookUI.HOW_TO_LINE + NotebookUI.BACK_TEXT + NotebookUI.ON_TEXT + NotebookUI.STAMP_TEXT.replace("\n", "")
+		_find_one_of_each(GameState, ME)
+		for page: StringName in _page_ids():
+			for section: Dictionary in Notebook.sections(page, GameState, ME):
+				used += str(section["title"]) + str(section["whose"])
+				for row: Dictionary in section["rows"]:
+					used += str(row["name"]) + str(row["text"])
+		var missing: String = ""
+		for character: String in used:
+			if not font.has_char(character.unicode_at(0)) and not missing.contains(character):
+				missing += character
+		return "" if missing == "" else "The handwriting has no: %s" % missing)
+
+
+## What is not found looks the same whatever it is: the sticker must not give it away.
+func test_an_unfound_sticker_tells_nothing() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var book := NotebookUI.new()
+		_tree().root.add_child(book)
+		var problem: String = ""
+		book.open()
+		for page: StringName in _page_ids():
+			if NotebookUI.STICKERS[page].size() != Notebook.sections(page, GameState, ME).size():
+				problem = "Each section of %s needs its sticker." % page
+			book._select(page)
+			var shown: Array[Dictionary] = _rows(page)
+			for i: int in book._rows.size():
+				var sticker := book._rows[i].find_children("*", "NotebookSticker", false, false)[0] as NotebookSticker
+				if sticker._found != shown[i]["found"]:
+					problem = "The sticker beside '%s' says otherwise." % shown[i]["name"]
+		book.close()
+		book.free()
+		return problem)
 
 
 ## A full page gets its stamp, and nothing is paid for it.
