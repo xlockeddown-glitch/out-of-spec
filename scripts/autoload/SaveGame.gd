@@ -6,8 +6,14 @@ extends Node
 ## binary form without objects: Godot's JSON rounds floats, and a loaded farm
 ## must continue exactly as the saved one would.
 ##
-## File: MAGIC, format version (32 bits), SHA-256 of the payload, then the
-## payload (var_to_bytes of { clock, farm }).
+## Plain form (version 1, to_bytes()): MAGIC, format version (32 bits), SHA-256 of the
+## payload, then the payload (var_to_bytes of { clock, farm }). Co-op sends this form,
+## and every save file was one before the packed form.
+##
+## Packed form (version 2, to_file_bytes()), what a save file is now: MAGIC, version,
+## SHA-256 of all the rest of the file (magic, version, size and body), the payload's
+## full size (32 bits), then the payload packed with zstd. An older game says it can't
+## read it, and keeps the file.
 
 ## Emitted just before a save is taken, so scenes can park their rovers.
 signal saving
@@ -18,8 +24,12 @@ signal saved
 
 const MAGIC: String = "OOSSAVE1"
 const VERSION: int = 1
+const PACKED_VERSION: int = 2
 const DEFAULT_PATH: String = "user://farm.save"
 const HASH_BYTES: int = 32
+## The most a packed file may unpack to, so that none can ask for all the memory. A farm
+## bigger than this is written plain. A careful farm's day 100 is about 1 MB [ASSUMPTION].
+const MOST_UNPACKED: int = 64 * 1024 * 1024
 ## An earlier ".old", held until the new farm is in place.
 const PREVIOUS_OLD: String = ".old.prev"
 ## The clear no to one farm too many [PLACEHOLDER].
@@ -281,6 +291,7 @@ func restore(data: Dictionary) -> String:
 	# The clock first, so listeners see the loaded day.
 	GameClock.elapsed_days = data["clock"]["elapsed_days"]
 	problem = GameState.farm_from_dict(data["farm"])
+	GameState.shorten_old_audits()  # a save from before they were shortened as they aged
 	# Anything else, and a save from before this, opens the farm.
 	var in_tunnels: bool = GameState.rover_in_tunnels and SceneSwitcher.is_zone_scene(str(data.get("scene"))) and str(data.get("scene")) == SceneSwitcher.scene_for_zone(GameState.rover_zone)
 	# A day trip still on when the save was made carries on at its moon's hub.
@@ -331,7 +342,7 @@ func _write_data(data: Dictionary, path: String) -> String:
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return "Could not write %s (error %d)." % [temp, FileAccess.get_open_error()]
-	var bytes: PackedByteArray = to_bytes(data)
+	var bytes: PackedByteArray = to_file_bytes(data)
 	file.store_buffer(bytes)
 	var write_error: Error = file.get_error()
 	file.close()
@@ -412,31 +423,76 @@ func _restore_found(found: Dictionary) -> String:
 func read_file(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return { "problem": "%s does not exist." % path }
-	return from_bytes(FileAccess.get_file_as_bytes(path), path)
+	return from_file_bytes(FileAccess.get_file_as_bytes(path), path)
 
 
-## `data` as a save file holds it.
-func to_bytes(data: Dictionary) -> PackedByteArray:
+## `data` as a save file holds it: packed. Plain if it is too big to unpack again, or if
+## what was packed does not unpack to the same, so a farm is never written unreadable.
+func to_file_bytes(data: Dictionary) -> PackedByteArray:
 	var payload: PackedByteArray = var_to_bytes(data)
-	var bytes: PackedByteArray = MAGIC.to_ascii_buffer()
-	bytes.resize(MAGIC.length() + 4)
-	bytes.encode_u32(MAGIC.length(), VERSION)
-	bytes.append_array(_hash(payload))
-	bytes.append_array(payload)
-	return bytes
+	if payload.size() <= MOST_UNPACKED:
+		var body: PackedByteArray = payload.compress(FileAccess.COMPRESSION_ZSTD)
+		if not body.is_empty() and body.decompress(payload.size(), FileAccess.COMPRESSION_ZSTD) == payload:
+			var size: PackedByteArray = []
+			size.resize(4)
+			size.encode_u32(0, payload.size())
+			var head: PackedByteArray = _head(PACKED_VERSION)
+			return head + _hash(head + size + body) + size + body
+	return _plain(payload)
 
 
-## { data } that can load from to_bytes(), or { problem } about `path`.
-func from_bytes(bytes: PackedByteArray, path: String) -> Dictionary:
+## { data } that can load from a save file of either form, or { problem } about `path`.
+func from_file_bytes(bytes: PackedByteArray, path: String) -> Dictionary:
+	var head: PackedByteArray = _head(PACKED_VERSION)
+	if bytes.slice(0, head.size()) != head:
+		return from_bytes(bytes, path, PACKED_VERSION)
+	var start: int = head.size() + HASH_BYTES
+	# The hash comes first: nothing damaged is ever unpacked.
+	if bytes.size() <= start + 4 or _hash(head + bytes.slice(start)) != bytes.slice(head.size(), start):
+		return { "problem": "%s is damaged." % path }
+	var size: int = bytes.decode_u32(start)
+	if size <= 0 or size > MOST_UNPACKED:
+		return { "problem": "%s is damaged." % path }
+	var payload: PackedByteArray = bytes.slice(start + 4).decompress(size, FileAccess.COMPRESSION_ZSTD)
+	if payload.size() != size:
+		return { "problem": "%s is damaged." % path }
+	return _from_payload(payload, path)
+
+
+## `data` in the plain form, as co-op sends it.
+func to_bytes(data: Dictionary) -> PackedByteArray:
+	return _plain(var_to_bytes(data))
+
+
+func _plain(payload: PackedByteArray) -> PackedByteArray:
+	return _head(VERSION) + _hash(payload) + payload
+
+
+## MAGIC and a format version.
+func _head(version: int) -> PackedByteArray:
+	var head: PackedByteArray = MAGIC.to_ascii_buffer()
+	head.resize(MAGIC.length() + 4)
+	head.encode_u32(MAGIC.length(), version)
+	return head
+
+
+## { data } that can load from to_bytes(), or { problem } about `path`. `newest` is the
+## newest version the caller reads, for the words alone: only the plain form is read here.
+func from_bytes(bytes: PackedByteArray, path: String, newest: int = VERSION) -> Dictionary:
 	var header: int = MAGIC.length() + 4 + HASH_BYTES
 	if bytes.size() <= header or bytes.slice(0, MAGIC.length()) != MAGIC.to_ascii_buffer():
 		return { "problem": "%s is not a save file." % path }
 	var version: int = bytes.decode_u32(MAGIC.length())
 	if version != VERSION:
-		return { "problem": "%s is save version %d; this game reads version %d." % [path, version, VERSION] }
+		return { "problem": "%s is save version %d; this game reads %s." % [path, version,
+			"version %d" % VERSION if newest == VERSION else "versions %d to %d" % [VERSION, newest]] }
 	var payload: PackedByteArray = bytes.slice(header)
 	if _hash(payload) != bytes.slice(MAGIC.length() + 4, header):
 		return { "problem": "%s is damaged." % path }
+	return _from_payload(payload, path)
+
+
+func _from_payload(payload: PackedByteArray, path: String) -> Dictionary:
 	var data: Variant = bytes_to_var(payload)
 	if typeof(data) != TYPE_DICTIONARY:
 		return { "problem": "%s holds no farm." % path }

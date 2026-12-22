@@ -191,6 +191,16 @@ The lost family at the landing spot 40 m east of the colony datum, cute look onl
 | `quill_pim.glb` | Pim, 11, with his map and a crayon | Unit 0.05 m. |
 | `quill_ballast.glb` | Ballast, the round robot that keeps the ship's clock | Unit 0.05 m. Its eyes are pale sky blue, not the relay's teal. |
 
+## The star scope (slice 453)
+
+Captain Quill's star scope and what the colony's datum gets at the end of Who Is Lost?, cute look only: the classic look and a missing file get the plain shapes built in `StarScope`. All three are smooth meshes, not voxels, written straight to `assets/voxels_cute/` by `python tools/voxgen/cute453_star_scope.py`. Each origin is on the ground under the middle and each front faces −Z.
+
+| File | What | Notes |
+|---|---|---|
+| `star_scope_stand.glb` | A three-legged wooden stand with brass braces | Unit 0.062 m (`StarScope.VOXEL_M`). One stands by the ship and one at the colony's datum. Its top is 23 units up (`StarScope.STAND_TOP_VOXELS`). |
+| `star_scope.glb` | The brass and cream scope, with a level vial on its base | Unit 0.062 m. Its origin is under its base, so it sits on a stand's top. It moves to the stand the next sight is wanted at. |
+| `pim_sign.glb` | Pim's signpost: a small house, an arrow and Orin's hat hung on the post | Unit 0.07 m (`StarScope.SIGN_VOXEL_M`). Shown once the quest is done. The words are a label, not part of the mesh. |
+
 ## Environment props and season variants (slice 263)
 
 Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and built with `python tools/voxgen/build_new_sheets.py <name>[:<voxel_m>]` (0.1 m voxels unless noted; origin at ground level, front facing −Z). No grid needed fixes: every one has even rows and a single connected body. Slice 264 places them.

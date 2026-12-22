@@ -219,7 +219,7 @@ func _bad_files() -> String:
 	var flipped: PackedByteArray = bytes.duplicate()
 	flipped[flipped.size() - 20] ^= 0xFF
 	var newer: PackedByteArray = bytes.duplicate()
-	newer.encode_u32(SaveGame.MAGIC.length(), SaveGame.VERSION + 1)
+	newer.encode_u32(SaveGame.MAGIC.length(), SaveGame.PACKED_VERSION + 1)
 	var cases: Array[PackedByteArray] = [flipped, newer, bytes.slice(0, bytes.size() - 1), bytes.slice(0, 10),
 		"not a save file, but a long enough piece of text to pass".to_utf8_buffer(), PackedByteArray()]
 	GameState.credits = 777
