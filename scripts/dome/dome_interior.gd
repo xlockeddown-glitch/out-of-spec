@@ -944,6 +944,15 @@ func _build_feeder() -> void:
 	_feeder.said.connect(_toast)
 
 
+## The lens's fov as the scene has it, for 16:9.
+var _room_fov: float = 0.0
+
+
+## A taller screen shows more of the floor and the roof, not less of the walls.
+func _fit_lens() -> void:
+	closeup.set_room_fov(GameSettings.fov_for(_room_fov))
+
+
 ## A click on a tank also brings the camera up to its spider (TankCloseup). After everything
 ## above, so the panel that the same click opens is up before the lens picks its place.
 func _watch_closeups() -> void:
@@ -951,6 +960,9 @@ func _watch_closeups() -> void:
 	closeup.name = "TankCloseup"
 	add_child(closeup)
 	closeup.setup($Camera3D, $UI, _pad_pointer, $UI/StatusPanel, %HintLabel)
+	_room_fov = $Camera3D.fov
+	_fit_lens()
+	get_viewport().size_changed.connect(_fit_lens)
 	for tank: Terrarium in _moody_tanks:
 		closeup.watch(_moody_tanks[tank], tank, [tank.tarantula, tank.exuvia], _substrates)
 	for node: Node in find_children("*", "Node3D", true, false):

@@ -74,7 +74,7 @@ func build(scene: WalkAreaScene) -> void:
 	scene.camera.target = self
 	scene.camera.follow_smoothing = 0.0
 	scene.camera.v_offset = 1.4
-	scene.camera.size = 15.0
+	scene.camera.show_height(15.0)
 	for part: Array in [[_lounge, "Lounge", self], [_shelter, "Shelter", self], [_soft, "Soft", _lounge], [_plain, "Plain", _lounge], [_post_door, "PostDoor", _lounge], [_true_bell, "TrueBell", _lounge]]:
 		part[0].name = part[1]
 		part[2].add_child(part[0])
