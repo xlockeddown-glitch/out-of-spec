@@ -378,6 +378,8 @@ func test_every_hub_draws_its_friends_says_so_once_and_shows_their_signals() -> 
 			var view_px: float = tag.font_size * tag.pixel_size / hub.camera.size * 720.0
 			if not tag.is_visible_in_tree() or not tag.text.contains("Sam") or view_px < 9.0:
 				return "Big enough to read at 720 lines, got %.1f px" % view_px
+			if not is_equal_approx(tag.pixel_size, WalkerModel.NAME_TAG_PIXEL) or not is_equal_approx(tag.position.y, WalkerModel.NAME_TAG_M):
+				return "As big and as high as on the farm"
 			if friends.shown_as(THIRD) != null or friends.shown_as(HOST) != hub.walker:
 				return "One on another moon is not here, and this screen's own is the walker"
 			if not model.find_children("*", "CollisionObject3D", true, false).is_empty():

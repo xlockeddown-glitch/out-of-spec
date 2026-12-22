@@ -447,7 +447,7 @@ func test_no_hat_reaches_the_name_tag() -> String:
 		model.set_name_tag("Pat")
 		for i: int in 20:
 			_walk(model, Walker.SPEED_MPS, 0.05)
-			if _bounds(model).end.y >= model._name_tag.position.y:
+			if _bounds(model).end.y >= model._name_tag.position.y - WalkerModel.ROW_M / 2.0:
 				problem = "%s is %.2f m tall and touches the name tag." % [part["id"], _bounds(model).end.y]
 		model.free()
 	return problem
