@@ -206,7 +206,7 @@ func test_host_guest_and_a_loaded_save_agree() -> String:
 		if problem != "":
 			return problem
 		# The host's calibration ends the guest's rain too.
-		farm.calibrate(CHAMBER) if farm.has_bench_reference(CHAMBER) else farm.get_sensor(CHAMBER).set(&"cal_due_day", 1000)
+		farm.get_sensor(CHAMBER).cal_due_day = 1000
 		farm.calibrate(HYGRO)
 		_now += 1000000
 		_host_sync.tick(_now)
@@ -337,6 +337,13 @@ func test_wet_hands_move_the_whole_panel_and_never_the_needle() -> String:
 			GameSettings.set_reduced_effects(false)
 			if not panel.position.is_equal_approx(home):
 				return "%s sways with reduced effects, or is left askew." % game.name
+			# From the Loom the bench is worked from afar.
+			bench.instruments_only = true
+			layer._process(0.05)
+			layer.refresh(GameState, DAY)
+			bench.instruments_only = false
+			if not panel.position.is_equal_approx(home) or not layer._note.visible or layer._note.text.contains("wet"):
+				return "Hands get wet through the Loom."
 			layer._process(0.05)
 			game.call(&"skip")
 			layer._process(0.05)

@@ -32,6 +32,7 @@ var rain_id: String = ""
 static var _brushed: Array[String] = []
 static var _brushed_on: String = ""
 
+var _bench: CalBenchUI
 var _panel: Control
 var _card: Control
 var _games: Array[Control] = []
@@ -69,9 +70,10 @@ static func sway_at(seconds: float) -> Vector2:
 
 
 ## Over the bench's `panel` and under its `games`. The rain's line goes under `header`.
-func attach(bench: Control, panel: Control, header: Control, card: Control, games: Array[Control]) -> void:
+func attach(bench: CalBenchUI, panel: Control, header: Control, card: Control, games: Array[Control]) -> void:
 	name = "BenchGlitchLayer"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bench = bench
 	_panel = panel
 	_card = card
 	_games = games
@@ -102,11 +104,17 @@ func refresh(farm: Node, day: int) -> void:
 	rain_id = Glitches.of(farm, day)["rain"]
 	_note.visible = rain_id != ""
 	if rain_id != "":
-		_note.text = Glitches.rain_note(farm, rain_id, day) + ("" if GameSettings.reduced_effects() else WET_HANDS_TEXT)
+		_note.text = Glitches.rain_note(farm, rain_id, day) + (WET_HANDS_TEXT if _wet() else "")
 	if web_id != "" and not covers(farm, day, web_id):
 		web_id = ""
 		web_gone.emit()
 	queue_redraw()
+
+
+## Standing in the rain, with the picture of it wanted. From the Loom the bench is worked
+## from afar, so nothing drips on the player.
+func _wet() -> bool:
+	return rain_id != "" and not _bench.instruments_only and not GameSettings.reduced_effects()
 
 
 func _process(delta: float) -> void:
@@ -116,10 +124,10 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		refresh(GameState, GameClock.get_day_index())
 	_seconds += delta
-	var falling: bool = rain_id != "" and not GameSettings.reduced_effects()
-	var game: Control = _game_up() if falling else null
+	var wet: bool = _wet()
+	var game: Control = _game_up() if wet else null
 	_sway(game, sway_at(_seconds) if game != null else Vector2.ZERO)
-	if falling:
+	if wet:
 		queue_redraw()
 
 
@@ -148,7 +156,7 @@ func _draw() -> void:
 		return
 	if web_id != "":
 		_draw_web(Rect2(_card.global_position - global_position, _card.size))
-	if rain_id != "" and not GameSettings.reduced_effects():
+	if _wet():
 		_draw_drops(Rect2(_panel.position, _panel.size).grow(-14.0))
 
 
