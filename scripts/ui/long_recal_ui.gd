@@ -174,14 +174,13 @@ func _button(parent: Control, job: String, caption: String, able: bool = true) -
 
 
 func _build_offer() -> void:
-	var today: int = GameClock.get_day_index()
 	_text(_rows, line("ui_offer"))
 	var ids: Array[String] = RecoveryChain.to_tag(GameState)
 	_text(_rows, line("ui_offer_none" if ids.is_empty() else "ui_offer_tags"))
 	for id: String in ids:
 		var left: bool = id in _left
 		_button(_rows, "tag:" + id, line("ui_row_leave" if left else "ui_row_tag") % [
-			GameState.instrument_name(id, true), TagOut.sticker(GameState, id, today)])
+			GameState.instrument_name(id, true), RecoveryChain.offer_text(GameState, id)])
 		_text(_rows, line("ui_left_text") if left else TagOut.stops(GameState, id), DIM, 16)
 	_button(_jobs, "start", line("ui_start"))
 

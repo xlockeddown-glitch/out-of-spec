@@ -517,6 +517,7 @@
     "ui_offer_none": "Nothing is overdue or suspect now, so nothing will be tagged.",
     "ui_row_tag": "TAG OUT: %s (%s)",
     "ui_row_leave": "LEAVE IN USE: %s (%s)",
+    "ui_under_sticker": "%s, under a green sticker",
     "ui_left_text": "It keeps working on papers that do not hold, still counts toward Drift Exposure, and can still be fined.",
     "ui_start": "TAKE IT ON",
     "ui_running": "From the top down. An instrument still in date need not be calibrated again: its standard's as-found decides whether the old calibration stands or is recalled. Calibrate it anyway if you doubt it.",

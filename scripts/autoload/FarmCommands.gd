@@ -22,6 +22,7 @@ const ACTIONS: Array[StringName] = [
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
 	&"groundfall_step", &"groundfall_answer", &"sticks_step",
 	&"ring_step", &"ring_answer",
+	&"certainty_step",
 	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
@@ -206,6 +207,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return refusal(action, OldStandards.line("not_here"))
 	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, ChetCase.line("not_here"))
+	if reason == "" and action == &"certainty_step" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, CertaintyCase.line("not_here"))
 	if reason == "" and str(action).begins_with("recal_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, RecoveryChain.line("not_here"))
 	if reason == "" and action == &"lay_substrate" and _farm().place_of(player_id) != ZonePresence.DOME:

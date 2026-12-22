@@ -35,7 +35,7 @@ const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contra
 ## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
 ## that counts towards it. So a host's phone and a joining guest's say the same.
 const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
-	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed"]
+	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
@@ -69,6 +69,8 @@ var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
 var _exposure_label: Label
+## What Certainty Plus says, over the exposure line and never in place of it.
+var _certainty_label: Label
 ## The Long Recal's one line (RecoveryChain.phone_text), under Drift Exposure; hidden with none.
 var _recal_label: Label
 ## The pinned open quest's title and current step under the clock row; hidden when none.
@@ -316,6 +318,12 @@ func _ready() -> void:
 	_exposure_label.name = "ExposureLabel"
 	_exposure_label.tooltip_text = EXPOSURE_TERM
 	_credibility_label.add_sibling(_exposure_label)
+	_certainty_label = _credibility_label.duplicate()
+	_certainty_label.name = "CertaintyLabel"
+	_certainty_label.tooltip_text = CertaintyCase.line("phone_term")
+	_certainty_label.add_theme_color_override(&"font_color", CertaintyUI.GREEN)
+	_certainty_label.hide()
+	_credibility_label.add_sibling(_certainty_label)
 	_recal_label = _credibility_label.duplicate()
 	_recal_label.name = "LongRecalLabel"
 	_recal_label.tooltip_text = ""
@@ -725,6 +733,10 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 
 func _refresh_exposure() -> void:
+	_certainty_label.visible = GameState.certainty_stage == "subscribed"
+	if _certainty_label.visible:
+		_certainty_label.text = PlayerText.glue(CertaintyCase.line("phone_label") % [
+			CertaintyCase.counted("count", CertaintyCase.stickered(GameState).size()), SP811.integer(CertaintyCase.price())])
 	set_exposure(GameState.exposure_text())
 	var recal: String = RecoveryChain.phone_text(GameState)
 	_recal_label.visible = recal != ""

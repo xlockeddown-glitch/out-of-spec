@@ -216,7 +216,7 @@ func _ready() -> void:
 	chet_radio.name = "ChetRadio"
 	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
 	add_child(chet_radio)
-	chet_radio.clicked.connect(func() -> void: ChetRadioUI.open_for(self))
+	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
@@ -717,6 +717,9 @@ func _show_audit(report: Dictionary) -> void:
 			report.get("day", 0), report.get("waived_names", "")])
 		return
 	if report.get("passed", true):
+		if report.has("stickered"):
+			_toast_fresh(CertaintyCase.line("toast") % [SP811.integer(int(report.get("day", 0))), CertaintyCase.counted("count", (report["stickered"] as Array).size())])
+			return
 		var tagged: int = (report.get("tagged", []) as Array).size()
 		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0) if tagged == 0
 			else "AUDIT DAY %d: PASS, with %d tagged %s. Not a clean audit." % [report.get("day", 0), tagged, TagOut.TAG]) # [PLACEHOLDER]

@@ -60,6 +60,7 @@ const DATA_FILES: Dictionary = {
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
 	&"ring": "res://data/ring.json",
+	&"certainty": "res://data/certainty.json",
 	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",

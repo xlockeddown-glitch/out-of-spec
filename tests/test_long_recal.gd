@@ -684,3 +684,47 @@ func test_every_line_is_in_the_data_and_fits_its_numbers() -> String:
 			if key != "" and str(lines.get(key, "")) == "":
 				return "No line '%s'." % key
 	return ""
+
+
+# --- Beside Certainty Plus ----------------------------------------------------------
+
+## The farm subscribes, and its green stickers are on by the morning.
+static func subscribe(farm: Node) -> void:
+	farm.credits = 1000
+	farm.certainty_state = CertaintyCase.begin(today())
+	farm.certainty_state.heard = true
+	farm.certainty_state.subscribed = true
+	CertaintyCase.dawn(farm, today())
+
+
+func test_green_stickers_hide_nothing_here_and_come_off_with_the_tag() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		let_slide(farm)
+		subscribe(farm)
+		if not CertaintyCase.is_stickered(farm, PROBE) or not PROBE in RecoveryChain.to_tag(farm):
+			return "A sticker takes nothing off the list."
+		if RecoveryChain.offer_text(farm, PROBE) != RecoveryChain.line("ui_under_sticker") % RecoveryChain.line("fault_overdue"):
+			return "The offer says what is under it: %s" % RecoveryChain.offer_text(farm, PROBE)
+		if (RecoveryChain.findings(farm, today(), [PROBE] as Array[String])["findings"] as Array).is_empty():
+			return "The strict audit reads the instrument, not the sticker."
+		farm.recal_start([HYGRO])
+		if CertaintyCase.is_stickered(farm, PROBE) or not CertaintyCase.is_stickered(farm, HYGRO):
+			return "A tag takes the sticker off, and only a tag."
+		return "" if RecoveryChain.paper_fault(farm, HYGRO) != "" else "Under its sticker the hygrometer is as overdue as before.")
+
+
+func test_a_recovery_job_leaves_the_stickered_offer_alone() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		in_order(farm)
+		farm.credibility = 40
+		farm.lab_xp = 100000000
+		subscribe(farm)
+		farm.recal_state.stamps = [today()]
+		for i: int in 12:
+			GameClock.elapsed_days += 1.0
+			farm.refresh_job_board(today())
+			var stickered: int = farm.job_board.filter(func(job: Dictionary) -> bool: return job.has("sticker")).size()
+			var recovery: int = farm.job_board.filter(func(job: Dictionary) -> bool: return job.get("recovery", false)).size()
+			if stickered != 1 or recovery != 1:
+				return "Morning %d: %d with a sticker and %d for the stamp." % [i, stickered, recovery]
+		return "")

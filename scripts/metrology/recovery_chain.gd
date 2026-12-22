@@ -335,6 +335,8 @@ static func start(farm: Node, who: String, left_in_use: Array) -> Dictionary:
 	state["audit"] = -1
 	state["found"] = []
 	farm.tagged_instruments.append_array(tags)
+	for id: String in tags:
+		CertaintyCase.tagged(farm, id)
 	farm.post_phone(line("began") % SP811.integer(tags.size()))
 	if not lost.is_empty():
 		farm.post_phone(line("no_evidence") % ", ".join(lost.map(func(id: String) -> String: return farm.instrument_name(id))))
@@ -487,6 +489,13 @@ static func phone_text(farm: Node) -> String:
 		else line("phone_standards") % [SP811.integer(now["standards_ok"]), SP811.integer(now["standards"])]
 	var audit: String = line("phone_asked") % SP811.integer(int(farm.recal_state["audit"])) if stage == "asked" else line("phone_not_asked")
 	return line("phone_running") % [top, SP811.integer(now["units_ok"]), SP811.integer(now["units"]), SP811.integer(now["suspect"]), audit]
+
+
+## What is wrong with `id`, for its row in the offer: its due-date sticker, or what a green one hides.
+static func offer_text(farm: Node, id: String) -> String:
+	if CertaintyCase.is_stickered(farm, id) and paper_fault(farm, id) != "":
+		return line("ui_under_sticker") % paper_fault(farm, id)
+	return TagOut.sticker(farm, id, GameClock.get_day_index())
 
 
 ## What to do about `id` now, for its row in the panel.
