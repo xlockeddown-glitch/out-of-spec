@@ -228,6 +228,10 @@ ping_help={
 "deadzone": 0.2,
 "events": []
 }
+open_long_list={
+"deadzone": 0.2,
+"events": []
+}
 ping_wait={
 "deadzone": 0.2,
 "events": []

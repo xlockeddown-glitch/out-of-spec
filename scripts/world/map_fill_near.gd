@@ -690,8 +690,13 @@ func build(world_seed: int) -> void:
 ## Repack visible instances on edits only. Patches share the same footprint index.
 func _refresh() -> void:
 	var hidden: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, GameState.structures]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:
 		for cell: Vector2i in edits:
+			for index: int in _by_cell.get(cell, []):
+				hidden[index] = true
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
 			for index: int in _by_cell.get(cell, []):
 				hidden[index] = true
 	_pod_cells = PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state))

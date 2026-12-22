@@ -383,9 +383,12 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(stone_view)
 	_structures_view = StructuresView.new()
 	_structures_view.name = "Structures"
+	_structures_view.said.connect(_show_inspect)
 	$WorldView/WorldViewport/World.add_child(_structures_view)
 	# Worn tracks from the roads to the story places that are open. Only drawn: it refreshes itself.
 	$WorldView/WorldViewport/World.add_child(StoryTracks.new())
+	GameState.structures_changed.connect(_paint_farm_sign)
+	_paint_farm_sign()
 	_stone_told = GameState.stone
 	_pieces_told = GameState.stone_pieces.size()
 	GameState.stone_changed.connect(_on_stone_changed)
@@ -523,6 +526,9 @@ func _ready() -> void:
 	_hud.get_parent().add_child(CoopUI.new())
 	_hud.get_parent().add_child(ActionsMenuUI.new(ActionsMenuUI.farm_actions()))
 	_hud.get_parent().add_child(PetsUI.new(_nearby_tame_species))
+	var long_list := LongListUI.new()
+	long_list.put_up.connect(_put_up_showpiece)
+	_hud.get_parent().add_child(long_list)
 	_say_if_away()
 	_shuttle_ui = ShuttleUI.new()
 	_hud.get_parent().add_child(_shuttle_ui)
@@ -958,13 +964,13 @@ func _prop_target() -> Dictionary:
 	var best: Inspectable = null
 	var best_m: float = PROP_REACH_M
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
-		var away_m: float = me.distance_to(Vector2(prop.global_position.x, prop.global_position.z))
+		var away_m: float = prop.away_from(me)
 		if prop.enabled and prop.is_visible_in_tree() and is_ancestor_of(prop) and away_m <= best_m:
 			best = prop
 			best_m = away_m
 	if best == null:
 		return {}
-	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best}
+	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best, "away_m": best_m}
 
 
 ## Whether a rover this walker could get into is less than `away_m` from them.
@@ -2130,6 +2136,8 @@ func _build_hud(kind: String, why: String) -> String:
 	var spec: Dictionary = Structures.spec_of(kind)
 	var name: String = str(spec.get("name", kind))
 	var line: String = "BUILD MODE: %s  ·  %s  ·  Building %s" % [name, Structures.cost_text(Structures.cost_of(kind)), SP811.integer(Structures.level_of(kind))]
+	if Showpieces.has_kind(kind):
+		line = "BUILD MODE: %s, paid for" % name  # [PLACEHOLDER]
 	if _build_carrying:
 		line = "BUILD MODE: moving %s" % name
 	if why != "":
@@ -2160,7 +2168,9 @@ func _handle_build(event: InputEvent) -> void:
 		_update_build_preview()
 		return
 	if event.is_action_pressed(&"build_next"):
-		_build_kind = Structures.next_kind(_build_kind)
+		# What Kestrel sold and stands nowhere comes after what can be built.
+		var order: Array[String] = Structures.kinds() + Showpieces.in_the_shed(GameState.showpieces, GameState.structures)
+		_build_kind = order[(order.find(_build_kind) + 1) % order.size()]
 		_build_rot = 0
 		_build_carrying = false
 		_update_build_preview()
@@ -2247,9 +2257,33 @@ func _build_place() -> void:
 		return
 	if problem != "":
 		_hud.push_log("BUILD REFUSED: %s" % problem)
+	elif Showpieces.has_kind(_build_kind):
+		_hud.push_log("BUILD: %s is up. Press it." % Showpieces.title(_build_kind))  # [PLACEHOLDER]
+		_build_on = false  # there is only one of it
+		_build_kind = Structures.kinds()[0]
 	else:
 		_hud.push_log("BUILD: placed a %s." % Structures.spec_of(_build_kind).get("name", _build_kind))
 	_update_build_preview()
+
+
+## The Long List's PUT IT UP: build mode with that showpiece in hand.
+func _put_up_showpiece(id: String) -> void:
+	if _rover.away_text() != "" and not CoopWalkers.on_foot():
+		_say_if_away()
+		return
+	_build_on = true
+	_build_carrying = false
+	_build_kind = id
+	_build_rot = 0
+	_hud.push_log("BUILD: %s. %s puts it up, %s turns it." % [Showpieces.title(id), Controls.prompt(&"place_stone"), Controls.prompt(&"build_rotate")])  # [PLACEHOLDER]
+	_update_build_preview()
+
+
+## The farm sign says what this PC's shelf calls the farm. The host paints it, and friends are sent it.
+func _paint_farm_sign() -> void:
+	if FarmCommands.guest or not GameState.showpieces.has(Showpieces.SIGN) or SaveGame.open_path == "" or SaveGame.playtest():
+		return
+	GameState.paint_farm_sign(str(SaveGame.shelf.known(SaveGame.shelf.id_of(SaveGame.open_path))["name"]))
 
 
 ## B: builds the chosen piece on the cell in front of the stopped rover, or takes

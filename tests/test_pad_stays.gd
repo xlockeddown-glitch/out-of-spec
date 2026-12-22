@@ -94,7 +94,7 @@ func _panels() -> Dictionary:
 			["House", HouseUI], ["Kitchen", CookingUI], ["Loom", LoomUI], ["Shuttle terminal", ShuttleUI], ["Travel console", FastTravelUI],
 			["Catch cup", CatchCupUI], ["Quests", QuestsUI], ["Skills", SkillsUI], ["Character and tractor", PickerUI], ["Pause", PauseUI],
 			["Controls guide", ControlsGuideUI], ["Co-op", CoopUI], ["Tool roll", ToolRollUI], ["XP certificates", XpCertificateUI],
-			["Hydroponic trays", HydroTrayUI]]:
+			["Hydroponic trays", HydroTrayUI], ["Long List", LongListUI]]:
 		var script: GDScript = row[1]
 		out[row[0]] = func(holder: Node) -> Control:
 			var panel: Control = script.new()

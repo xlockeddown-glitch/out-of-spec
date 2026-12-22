@@ -71,6 +71,7 @@ var _tractor_root: Node3D
 var _tractor_look: Node3D
 var _stat_values: Dictionary[StringName, Label] = {}
 var _parts: Dictionary = {}
+var _tractor_finish: String = ""
 
 
 func _init() -> void:
@@ -101,6 +102,14 @@ func show_loadout(parts: Dictionary) -> void:
 	_refresh_tractor_base()
 	_set_tractor_look(cleaned)
 	_refresh_stats(cleaned)
+
+
+## Shows a suit finish and a tractor finish (FinishLook ids), owned or not.
+func show_finishes(suit_id: String, tractor_id: String) -> void:
+	_tractor_finish = tractor_id
+	if _walker != null:
+		_walker.set_suit_finish(suit_id)
+	FinishLook.paint_tractor(_tractor_slot, tractor_id)
 
 
 ## The live WalkerModel inside the preview turntable.
@@ -263,6 +272,7 @@ func _refresh_tractor_base() -> void:
 	var want: String = WIDE_TRACTOR_PATH if GameState.has_wide_treads else TRACTOR_PATH
 	if _tractor_slot.model_path != want:
 		_tractor_slot.swap_model(want)
+		FinishLook.paint_tractor(_tractor_slot, _tractor_finish)
 
 
 func _set_tractor_look(parts: Dictionary) -> void:
