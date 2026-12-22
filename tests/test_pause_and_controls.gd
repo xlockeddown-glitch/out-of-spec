@@ -464,8 +464,8 @@ func test_e_with_nothing_in_reach_says_so_now_and_then() -> String:
 	if problem == "" and (_said(farm, CoopWalkers.RIDING_REFUSAL) != 1 or _said(farm, line) != 3):
 		problem = "E while riding must say the riding refusal, not the nothing-to-use line."
 	CoopWalkers.riding.erase("player_1")
-	# On foot: E keeps the on-foot refusal.
-	var foot_at: Vector3 = rover.global_position + Vector3(3.0, 0.0, 0.0)
+	# On foot: E keeps the on-foot refusal. On the side of the rover away from Bram, whose spot depends on what ran before.
+	var foot_at: Vector3 = rover.global_position + Vector3(-3.0, 0.0, 0.0)
 	CoopWalkers.out["player_1"] = [foot_at.x, foot_at.y, foot_at.z, 0.0, 0.0]
 	_forget_last_log(farm)
 	_tree().root.push_input(_press(KEY_E))
