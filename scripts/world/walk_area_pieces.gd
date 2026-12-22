@@ -3,7 +3,7 @@ extends RefCounted
 ## The scene side of the puzzle pieces of a walk area (slice 322): heater, lamp, mirror, receiver,
 ## ladder and winch, the beam, the thaw clock, the looks (icicles, lights, sky, raised alcove). The
 ## logic is WalkAreaState's; changes the farm keeps go through FarmCommands' `pull_walk_lever`
-## (it works a mirror, a ladder, a winch or a frozen door by id). Every look is a [PLACEHOLDER].
+## (it works a mirror, a ladder, a winch or a frozen door by id), which also pays the XP (WalkAreaXp). Every look is a [PLACEHOLDER].
 
 const HEATER_COLOR := Color(0.95, 0.45, 0.15)
 const LAMP_COLOR := Color(1.0, 0.92, 0.45)
@@ -203,7 +203,6 @@ func _progress(piece: Dictionary, before: Array[String]) -> String:
 	var id: String = str(piece["id"])
 	match str(piece["kind"]):
 		"heater":
-			_xp("suit_ops", 1)
 			return "You pick up the heater. Carry it to the frozen door."
 		"mirror":
 			var fresh: Array[String] = []
@@ -212,14 +211,10 @@ func _progress(piece: Dictionary, before: Array[String]) -> String:
 					fresh.append(hit)
 			if fresh.is_empty():
 				return "The mirror turns."
-			_xp("electrics", 1)
-			_xp("navigation", 2)
 			return "The beam strikes the %s. A door opens." % fresh[0]
 		"ladder":
-			_xp("climbing", 2)
 			return "The ladder rattles down."
 		"winch":
-			_xp("spelunking", 1)
 			if id in state.solved:
 				return "The bridge runs out across the gap."
 			return "You crank the winch. %d more turns." % state.winch_turns_left(id)
@@ -270,14 +265,3 @@ func _thaw(door_id: String) -> void:
 		scene._toast(str(problem))
 		return
 	scene._toast("The ice melts. The door swings free.")
-	_xp("bypass", 2)
-
-
-## Slice 319's skill hook, through the scene's one helper (WalkAreaXp; a guest's call does nothing). [PLACEHOLDER] amounts.
-func _xp(skill: String, points: int) -> void:
-	scene._skill_xp(skill, points)
-
-
-## Scavenging XP for a cache, called by the scene when one pays.
-func cache_xp() -> void:
-	_xp("scavenging", 2)

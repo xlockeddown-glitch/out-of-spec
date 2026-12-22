@@ -667,6 +667,7 @@ func tick(now: int) -> void:
 	for player_id: String in in_area.keys():
 		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):
 			leave_area(player_id)
+	_prune_moons(now)
 	var crew_changed: bool = false
 	for player_id: String in riding.keys():
 		if player_id != farm.local_player_id and not player_id in session.players:
@@ -687,6 +688,8 @@ func tick(now: int) -> void:
 		for player_id: String in in_zone:
 			var entry: Dictionary = in_zone[player_id]
 			poses[player_id] = (entry["pose"] as Array) + [zone_tag(entry["zone"], entry["depth"])]
+		for player_id: String in on_moon:
+			poses[player_id] = (on_moon[player_id]["pose"] as Array) + [moon_tag(on_moon[player_id]["moon"])]
 		if _is_due(poses, now):
 			session.tell_walkers(poses)
 		if _is_crew_due(riding, now):
@@ -770,6 +773,7 @@ func _tractor_job_open() -> bool:
 
 func forget() -> void:
 	in_zone.clear()
+	on_moon.clear()
 	for player_id: String in in_area:
 		_release_bench(player_id)
 	in_area.clear()
@@ -898,6 +902,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	elif not _may_enter_area(player_id, area, at):
 		_refuse(player_id, "an area entry at %s" % [at], now)
 		return
+	WalkAreaXp.walked(farm, player_id, area, at, not is_in_area(player_id, area_id), now)
 	enter_area(player_id, area_id, pose.slice(0, 5))
 	_area_at[player_id] = now
 	_heard_at[player_id] = now
@@ -985,7 +990,9 @@ static func _entry_cells(area: WalkArea) -> Array[Vector2i]:
 func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()) -> void:
 	if pose.size() == 6 and not _is_guest():
 		# A zone tag, junk or not, never reaches a WalkArea.
-		if is_zone_tag(pose[5]):
+		if moon_of_tag(pose[5]) != "":
+			_moon_walked(player_id, pose, now)
+		elif is_zone_tag(pose[5]):
 			_zone_walked(player_id, pose, now)
 		else:
 			area_walked(player_id, pose, now)
@@ -1077,6 +1084,7 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 	var mine_zone: Variant = in_zone.get(own)
 	out = {}
 	in_zone = {}
+	on_moon = {}
 	_zone_day = GameClock.get_day_index()
 	for player_id: String in in_area.keys():
 		if player_id != own:
@@ -1085,7 +1093,10 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		var pose: Array = poses[player_id]
 		if pose.size() == 6:
 			var where: Array = zone_of_tag(pose[5])
-			if not where.is_empty():
+			if moon_of_tag(pose[5]) != "":
+				if player_id != own:
+					on_moon[player_id] = { "moon": moon_of_tag(pose[5]), "pose": pose.slice(0, 5) }
+			elif not where.is_empty():
 				if player_id != own or not is_in_area(own):
 					in_zone[player_id] = { "zone": where[0], "depth": where[1], "pose": pose.slice(0, 5) }
 			elif is_zone_tag(pose[5]):
@@ -1135,6 +1146,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 func _on_player_left(player_id: String) -> void:
 	_hatch_pass.erase(player_id)
 	leave_area(player_id)
+	on_moon.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
 		_broadcast_crew()
@@ -1228,3 +1240,117 @@ func _is_crew_due(what: Variant, now: int) -> bool:
 
 func _is_guest() -> bool:
 	return session._farm_commands().guest
+
+
+# --- On a moon's deck (MoonWalkers) ---------------------------------------------------
+# Who walks on the open deck of a moon's hub, so friends there see each other. A table of
+# its own, never `out` or `in_zone`: is_out() is false for a moon walker, so the console,
+# the shop and the camp still answer them (FarmCommands holds a walker to ON_FOOT).
+# Below a hatch the deck's scene is gone and says nothing, and the silence clears them.
+#
+# On the wire it is a zone walker's pose with the moon as the zone: "zone:phobos:0". No new
+# message: a build from before this finds no such zone in WALK_ZONES and drops the pose
+# (host: _zone_walked, guest: _on_told), so it only never sees a moon walker.
+
+const MOON_DECKS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS, Shuttle.BELT, Shuttle.OUTER_MOONS]
+## A moon walker is this fast at most, up and along together: above the walk with the best
+## meal buff (4.6 m/s) in a jump (2.2 m/s) [PLACEHOLDER].
+const MOON_MPS: float = 7.0
+## And may be this much farther at once, for late messages [PLACEHOLDER].
+const MOON_BURST_M: float = 3.0
+## How far past PhobosWalker.EDGE_M a pose may be, and how far under and over the deck: a
+## jump from the top of a crate or a wing, but no floor check, as walkers leave the ground
+## [PLACEHOLDER].
+const MOON_EDGE_SLACK_M: float = 0.5
+const MOON_LOW_M: float = 0.5
+const MOON_HIGH_M: float = 8.0
+## A guest silent this long is off the deck: a still one speaks every STILL_MS [PLACEHOLDER].
+const MOON_SILENT_MS: int = 3500
+
+## Player -> { "moon": String, "pose": Array }, and on the host for a guest also "at" (ms, when
+## the pose was taken), "heard" (ms) and "left" (m, of the burst). A guest's own screen is not
+## in its own table. Session-only: never saved.
+var on_moon: Dictionary = {}
+
+
+static func moon_tag(moon: String) -> String:
+	return zone_tag(moon, 0)
+
+
+## The moon of a moon walker's tag, or "" for anything else.
+func moon_of_tag(tag: Variant) -> String:
+	if tag is String:
+		for moon: String in MOON_DECKS:
+			if tag == moon_tag(moon):
+				return moon
+	return ""
+
+
+## Player -> pose of everyone on the deck of `moon`, as far as this screen knows.
+func moon_poses(moon: String) -> Dictionary:
+	var found: Dictionary = {}
+	for player_id: String in on_moon:
+		if on_moon[player_id]["moon"] == moon:
+			found[player_id] = on_moon[player_id]["pose"]
+	return found
+
+
+## Where this screen's walker is on the deck of `moon`. Each tick.
+func moon_moved(moon: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
+	var pose: Array = [at.x, at.y, at.z, yaw, clampf(speed_mps, 0.0, MOON_MPS)]
+	if _is_guest():
+		var wire_pose: Array = pose + [moon_tag(moon)]
+		if _is_due(wire_pose, now):
+			session.walk(wire_pose)
+	elif _is_on_deck(farm.local_player_id, moon):
+		on_moon[farm.local_player_id] = { "moon": moon, "pose": pose }
+
+
+## This screen's walker left the deck: below, or home.
+func moon_left() -> void:
+	on_moon.erase(farm.local_player_id)
+
+
+## Host: the place table has them on this moon, above its hatches.
+func _is_on_deck(player_id: String, moon: String) -> bool:
+	return farm.place_of(player_id) == moon and farm.depth_of(player_id) == 0
+
+
+## Host: a guest says where it walks on a moon. The trip put it there; a pose never does.
+func _moon_walked(player_id: String, pose: Array, now: int) -> void:
+	var place: String = farm.place_of(player_id)
+	if not place in MOON_DECKS or farm.depth_of(player_id) != 0:
+		return  # a late pose after the flight home or the hatch
+	var entry: Dictionary = on_moon.get(player_id, {})
+	if not entry.is_empty():
+		entry["heard"] = now
+	var said: Array = pose.slice(0, 5)
+	var problem: String = ""
+	var left: float = MOON_BURST_M
+	if moon_of_tag(pose[5]) != place:
+		problem = "a walker on another moon"
+	elif not is_sane(said) or absf(float(said[4])) > MOON_MPS:
+		problem = "a moon walker at %s" % [said]
+	elif Vector2(said[0], said[2]).length() > PhobosWalker.EDGE_M + MOON_EDGE_SLACK_M or said[1] < -MOON_LOW_M or said[1] > MOON_HIGH_M:
+		problem = "a moon walker off the deck at %s" % [spot(said)]
+	elif not entry.is_empty() and entry["moon"] == place:
+		# Counted from the last pose taken, with no top: the host never moves a moon walker, so
+		# one refused must be taken again once it had the time to walk there.
+		left = float(entry["left"]) + (now - int(entry["at"])) * MOON_MPS / 1000.0 - spot(entry["pose"]).distance_to(spot(said))
+		if left < 0.0:
+			problem = "a moon walker %.1f m too far" % -left
+	if problem != "":
+		session.note_refusal(player_id, "refused " + problem, now)
+		return
+	on_moon[player_id] = { "moon": place, "pose": said, "at": now, "heard": now, "left": minf(left, MOON_BURST_M) }
+
+
+## Host: takes off the deck whoever flew home, went below, dropped out or fell silent.
+func _prune_moons(now: int) -> void:
+	for player_id: String in on_moon.keys():
+		var entry: Dictionary = on_moon[player_id]
+		var keep: bool = _is_on_deck(player_id, entry["moon"])
+		if keep and player_id != farm.local_player_id:
+			keep = player_id in session.players and now - int(entry["heard"]) <= MOON_SILENT_MS
+		if not keep:
+			on_moon.erase(player_id)
