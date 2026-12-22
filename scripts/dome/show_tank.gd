@@ -90,6 +90,11 @@ func floor_y() -> float:
 	return TRAY_M + BED_M
 
 
+## Her water dish, which stays in the closer look.
+func dish() -> Node3D:
+	return _water
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or GameSettings.reduced_effects():
 		return

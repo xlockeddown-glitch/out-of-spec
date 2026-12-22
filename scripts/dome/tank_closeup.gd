@@ -663,7 +663,9 @@ func in_the_way() -> Array[GeometryInstance3D]:
 	for point: Vector3 in points:
 		bounds = bounds.expand(point)
 	var tank: Node3D = _watched[_at]["tank"]
-	var dish: SpiderDish = _dish_of(_at)
+	var dish: Node3D = _dish_of(_at)
+	if tank is ShowTank:
+		dish = (tank as ShowTank).dish()
 	var around: float = bounds.get_longest_axis_size() * SIGHT
 	var shells: Array[GeometryInstance3D] = []
 	var largest: float = 0.0
