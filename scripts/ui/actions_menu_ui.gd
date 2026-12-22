@@ -44,6 +44,7 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"open_notebook", "label": "FIELD NOTEBOOK (what you have found)" },
 	{ "action": &"open_skills", "label": "SKILLS" },
 	{ "action": &"open_pets", "label": "PETS" },
+	{ "action": &"open_tags", "label": "TAG OUT AN INSTRUMENT" },
 	{ "action": &"inventory", "label": "INVENTORY (tool roll)" },
 	{ "action": &"open_picker", "label": "CHARACTER AND TRACTOR" },
 	{ "action": &"open_coop", "label": "CO-OP" },
@@ -73,7 +74,7 @@ const JOB_ACTIONS: Array[StringName] = [&"accept_job_1", &"accept_job_2", &"acce
 ## The phone's own buttons that the tunnels show too (slice 355): the wrap is the farm's only.
 const PHONE_ACTIONS: Array[StringName] = [&"install_spool", &"open_loom"]
 ## What the dome has, and the tunnels under their phone verbs: no farm verbs there.
-const PANEL_ACTIONS: Array[StringName] = [&"open_quests", &"open_skills", &"inventory", &"open_picker", &"open_coop", &"open_controls"]
+const PANEL_ACTIONS: Array[StringName] = [&"open_quests", &"open_skills", &"open_tags", &"inventory", &"open_picker", &"open_coop", &"open_controls"]
 
 ## The actions this scene offers.
 var offered: Array[StringName] = []

@@ -2,7 +2,7 @@ extends Control
 ## Title screen: continue the saved farm, start a new one or join a friend's. The clock is
 ## stopped here; it runs once a farm opens.
 
-const FONT_TITLE: int = 72
+const FONT_TITLE: int = 75
 const FONT_TEXT: int = 22
 const BUTTON_SIZE := Vector2(420.0, 56.0)
 const NOTE_WIDTH: float = 720.0
