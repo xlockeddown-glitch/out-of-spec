@@ -275,12 +275,11 @@ func _ready() -> void:
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
-	var house_wing := HouseWing.new()
-	house_wing.name = "HouseWing"
-	_house_wing = house_wing
-	add_child(house_wing)
-	house_ui.wing = house_wing
-	house_wing.opened.connect(house_ui.open)
+	_house_wing = HouseWing.new()
+	_house_wing.name = "HouseWing"
+	add_child(_house_wing)
+	house_ui.wing = _house_wing
+	_house_wing.opened.connect(house_ui.open)
 	var old_panel := HygrometerPanel.new()
 	old_panel.name = "HygrometerPanel"
 	old_panel.position = Vector3(-2.4, 2.45, -3.72)  # [PLACEHOLDER] spot, on the back wall left of the airlock
@@ -541,6 +540,9 @@ func _process(delta: float) -> void:
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var picked: bool = active_pick != null
 	var pick_line: String = "%s  ·  %s" % [_name_of(active_pick), _use_text] if picked else ""
+	if _house_wing.placing():
+		picked = true
+		pick_line = _house_wing.words()
 	var next_hint: String
 	if _toast_left > 0.0:
 		_toast_left -= delta
@@ -560,8 +562,6 @@ func _process(delta: float) -> void:
 				next_hint = _plain_hint()
 		else:
 			next_hint = shown.hint if shown.hint != "" else _plain_hint()
-	if _house_wing.placing():
-		next_hint = (_toast_text + "\n" if _toast_left > 0.0 else "") + _house_wing.words()
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
 
