@@ -500,7 +500,7 @@ func _process(delta: float) -> void:
 		var shown: Clickable = Clickable.hovered
 		if picked:
 			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
-		elif shown == null:
+		elif shown == null or (closeup != null and closeup.click_steps_back(shown)):
 			# With the cup in hand its own words win; up close the line says what a click does there.
 			next_hint = SpiderCare.line("taken") if _feeder.carrying else _plain_hint()
 		else:

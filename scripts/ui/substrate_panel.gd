@@ -14,6 +14,10 @@ var _blocked_before: bool
 var _busy: bool = false
 var _box: PanelContainer
 var _scroll: ScrollContainer
+var _holder: MarginContainer
+## The list is this tall where there is room, and under SHORT_PX it is no list to choose from.
+const LIST_PX: float = 310.0
+const SHORT_PX: float = 200.0
 
 
 func _ready() -> void:
@@ -39,6 +43,7 @@ func _ready() -> void:
 	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	center.add_child(panel)
 	_box = panel
+	_holder = center
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
@@ -71,7 +76,16 @@ func _process(_delta: float) -> void:
 ## scrolls where that is not all of it.
 func _fit() -> void:
 	var chrome: float = _box.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
-	var want := Vector2(minf(500, size.x - 100), clampf(TankCloseup.panel_room(self) - chrome, 80.0, 310.0))
+	var tall: float = TankCloseup.panel_room(self) - chrome
+	var left: float = TankCloseup.PANEL_EDGE_PX
+	var card: Control = TankCloseup.status_card(self)
+	if tall < SHORT_PX and card != null:
+		# Too low a screen under the card (the largest text): it stands beside the card.
+		left = card.get_global_rect().end.x + TankCloseup.GAP_PX
+		tall = size.y - TankCloseup.PANEL_FOOT_PX - TankCloseup.PANEL_EDGE_PX - chrome
+	if int(left) != _holder.get_theme_constant(&"margin_left"):
+		_holder.add_theme_constant_override(&"margin_left", int(left))
+	var want := Vector2(minf(500, size.x - 100), clampf(tall, 80.0, LIST_PX))
 	if not want.is_equal_approx(_scroll.custom_minimum_size):
 		_scroll.custom_minimum_size = want
 

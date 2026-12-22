@@ -159,6 +159,17 @@ func hint_text() -> String:
 	return HINT_KEYS % Controls.prompt(&"ui_cancel")
 
 
+## True when a mouse click on this thing would only step back from here: the tank the lens is at
+## (without the feeder cup) and all that is not a tank or a thing in this one. The hint line then
+## says so, and not what the thing would do from the room.
+func click_steps_back(thing: Clickable) -> bool:
+	if _at == null or thing == null or not _watched.has(_at):
+		return false
+	if thing == _at:
+		return not _at.instead.is_valid()
+	return not _watched.has(thing) and not (_watched[_at]["tank"] as Node).is_ancestor_of(thing)
+
+
 ## What goes after the name of the pad's pick on the hint line while close: the way back.
 func pick_tail() -> String:
 	var panel: Control = _panel_of(_at)

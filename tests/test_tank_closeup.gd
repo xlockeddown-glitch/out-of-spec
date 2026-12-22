@@ -702,12 +702,35 @@ func test_the_hint_line_says_what_a_click_does_up_close_and_how_to_go_back() -> 
 		var view: Rect2 = Rect2(Vector2.ZERO, _dome.get_viewport().get_visible_rect().size)
 		if not view.encloses(label.get_global_rect()) or label.get_line_count() > 2:
 			return "The hint line must be whole on screen in two lines at most, got %s." % label.get_global_rect()
+		# The mouse is nearly always on something: on her own tank, or on a thing a click would
+		# not use from here, the line still says what the click does. On another tank it names it.
+		var other: Clickable = _dome._terrarium_click
+		for thing: Clickable in [click, _dome.get_node("HouseWing").find_children("*", "Clickable", true, false)[0]]:
+			thing.set_hover(true)
+			await _frame()
+			await _frame()
+			if label.text != TankCloseup.HINT_KEYS % cancel:
+				return "With the mouse on %s the hint must still be about being close, got '%s'." % [thing.name, label.text]
+			thing.set_hover(false)
+		other.set_hover(true)
+		await _frame()
+		await _frame()
+		if other.hint == "" or label.text != other.hint:
+			return "With the mouse on another tank the hint names that tank, got '%s'." % label.text
+		other.set_hover(false)
 		# The cup in hand: the carrying text wins.
 		var feeder: FeederBox = _take_cup()
 		await _frame()
 		await _frame()
 		if label.text != SpiderCare.line("taken"):
 			return "With the cup in hand the carrying text wins, got '%s'." % label.text
+		if click.instead.is_valid():
+			click.set_hover(true)
+			await _frame()
+			await _frame()
+			if label.text != SpiderCare.line("taken"):
+				return "With the cup, the carrying text also wins with the mouse on her own tank, got '%s'." % label.text
+			click.set_hover(false)
 		feeder._on_box()
 		_dome._toast_left = 0.0
 		# The pad.
@@ -824,6 +847,13 @@ func test_the_substrate_panel_never_covers_the_status_card() -> String:
 				return "Setup: the bed panel must open."
 			var box: Control = panel.find_children("*", "PanelContainer", true, false)[0]
 			var problem: String = _clear_of_card("The bed panel (%d beds)" % stock.size(), box.get_global_rect())
+			if problem != "":
+				return problem
+			if panel._scroll.size.y < SubstratePanel.SHORT_PX:
+				return "The list of beds must be tall enough to choose from, got %s px." % panel._scroll.size.y
+			if _look.tank_shown() != _dome._terrarium_click:
+				return "The camera must still go to the terrarium beside the bed panel."
+			problem = _whole("the terrarium", _dome._terrarium_click)
 			if problem != "":
 				return problem
 			panel.close()
