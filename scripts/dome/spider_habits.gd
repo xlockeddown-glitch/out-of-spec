@@ -12,7 +12,8 @@ extends RefCounted
 ##
 ## The place is worked out from the species, the day and the hour, so every screen shows the same, and it
 ## is never saved. It is a look and no rule: no care value asks for it. A molt, a sulk and a roach in with
-## her come first (Terrarium): then she is where TankRoom.home() has her.
+## her come first (Terrarium): then a burrower is at her door, where no wall is in her way, and the others
+## are where TankRoom.home() has them.
 
 enum Part { DAY, DUSK, NIGHT }
 
@@ -73,7 +74,7 @@ var at: Vector3
 var turn: float = 0.0
 ## How fast her legs go: 0.0 stands.
 var pace: float = 0.0
-## The part of the day whose place she is at or walks to, or -1 where TankRoom.home() has her.
+## The part of the day whose place she is at or walks to, or -1 where she is while something else wants her.
 var shown: int = -1
 
 var _species: String
@@ -149,6 +150,14 @@ static func _half(span: float, feet: Rect2) -> float:
 	return (feet.size.x + span * ROUND_HER) / 2.0
 
 
+## Halfway between a burrow's right wall and the glass, on the floor in the middle of the tank's depth: a
+## burrower's sulk and her old skin have their room there.
+static func right_of_burrow(tank: ModelSlot, span: float, feet: Rect2) -> Vector3:
+	var wall: float = _beside_hide(tank, span, 0.0).x + _half(span, feet) * 2.0
+	var glass: float = tank.position.x + TankRoom.inside(tank).x / 2.0
+	return Vector3((wall + glass) / 2.0, tank.position.y + TankRoom.floor_y(tank), tank.position.z)
+
+
 ## Against the back glass, `off` leg spans right of the end of what stands at the back left.
 static func _beside_hide(tank: ModelSlot, span: float, off: float) -> Vector3:
 	var voxel: Vector3 = tank.scale.abs() * tank.model_scale
@@ -172,7 +181,7 @@ func _init(tank: ModelSlot, species_id: String, span: float, feet: Rect2, askew:
 	_span = span
 	_feet = feet
 	_askew = askew
-	at = TankRoom.home(tank, species_id)
+	at = _goal(-1)
 	_from = at
 
 
@@ -221,11 +230,15 @@ func look_text() -> String:
 
 
 func _goal(part: int) -> Vector3:
-	return TankRoom.home(_tank, _species) if part < 0 else place(_tank, _species, _span, _feet, part as Part)
+	if part < 0:
+		if _habit != TankRoom.Habit.BURROW:
+			return TankRoom.home(_tank, _species)
+		part = Part.NIGHT
+	return place(_tank, _species, _span, _feet, part as Part)
 
 
 func _goal_turn(part: int) -> float:
-	return 0.0 if part < 0 else -_askew if _habit == TankRoom.Habit.BURROW else turn_of(_species, part as Part)
+	return -_askew if _habit == TankRoom.Habit.BURROW else 0.0 if part < 0 else turn_of(_species, part as Part)
 
 
 ## A ground one faces where she walks, and turns there and back on the way. The others back in and out.

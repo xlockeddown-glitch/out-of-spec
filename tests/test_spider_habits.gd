@@ -71,15 +71,26 @@ func _frames(dome: Node, count: int, delta: float) -> void:
 
 func test_every_species_is_in_by_day_and_out_from_dusk_to_dawn() -> String:
 	var outs: Dictionary[int, bool] = {}
+	var first: Dictionary[Array, int] = {}
 	for id: String in _all_ids():
 		for day: int in range(1, 40):
 			for row: Array in [[6.0, 0, 0], [12.0, 0, 0], [17.99, 0, 0], [19.6, 1, 1], [20.5, 1, 1], [23.6, 2, 2], [0.0, 2, 2], [4.9, 2, 2], [5.999, 0, 2]]:
 				var part: int = SpiderHabits.part_at(id, day, row[0])
 				if part != row[1] and part != row[2]:
 					return "%s, day %d at %.2f h: %s." % [id, day, row[0], SpiderHabits.Part.keys()[part]]
-			if SpiderHabits.part_at(id, day, 18.7) != SpiderHabits.part_at(id, day, 18.7):
-				return "The same hour gave two answers."
-		outs[SpiderHabits.part_at(id, DAY, 18.7)] = true
+			first[[id, day]] = SpiderHabits.part_at(id, day, 18.7)
+		outs[first[[id, DAY]]] = true
+	# Somebody else asks the other way round, at another time and with other dice.
+	var held_day: float = GameClock.elapsed_days
+	GameClock.elapsed_days += 7.3
+	seed(838)
+	var asked: Array = first.keys()
+	asked.reverse()
+	var other: Array = asked.filter(func(key: Array) -> bool: return SpiderHabits.part_at(key[0], key[1], 18.7) != first[key])
+	GameClock.elapsed_days = held_day
+	randomize()
+	if not other.is_empty():
+		return "The same hour gave two answers: %s." % [other[0]]
 	return "" if outs.size() == 2 else "They should not all come out in the same minute."
 
 
@@ -255,16 +266,16 @@ func test_a_molt_a_sulk_and_a_roach_come_first() -> String:
 		var cobalt: Terrarium = tanks["cobalt_sentinel"]
 		var knee: DisplayTank = tanks["mexican_redknee"]
 		var glass: ModelSlot = cobalt.get_node("TankModel")
-		var home: Vector3 = TankRoom.home(glass, "cobalt_sentinel")
+		var home: Vector3 = SpiderHabits.place(glass, "cobalt_sentinel", cobalt._habits._span, cobalt._habits._feet, SpiderHabits.Part.NIGHT)
 		var burrow: Vector3 = cobalt.tarantula.position
 		if burrow.distance_to(home) < 0.05 or cobalt.habit_text() != SpiderHabits.LOOKS[TankRoom.Habit.BURROW]:
 			return "At noon she is in her burrow, and a look says so: '%s'." % cobalt.habit_text()
-		# A roach brings her out.
+		# A roach brings her to her door.
 		GameState.spider_care["eats"] = { "cobalt_sentinel": GameClock.elapsed_days + 0.2, "mexican_redknee": GameClock.elapsed_days + 0.2 }
 		_frames(dome, 30, 1.0)
 		if not cobalt.tarantula.position.is_equal_approx(home) or cobalt.habit_text() != "" \
 				or not knee._her.position.is_equal_approx(TankRoom.home(knee.get_node("TankModel"), "mexican_redknee")):
-			return "With a roach in with her she comes out to it."
+			return "With a roach in with her she comes to her door for it."
 		GameState.spider_care["eats"] = {}
 		_frames(dome, 30, 1.0)
 		if not cobalt.tarantula.position.is_equal_approx(burrow):
@@ -288,6 +299,85 @@ func test_a_molt_a_sulk_and_a_roach_come_first() -> String:
 			if stage[1] == Molts.Stage.MOLTING and cobalt.tarantula.position.distance_to(cobalt._lies_at) > 0.5:
 				return "To molt she lies on her mat."
 		return "" if main._habits.shown == SpiderHabits.Part.DAY else "The others keep their hours.")
+
+
+## Whatever she is at, nothing of a burrower goes through the walls of her burrow, and her old skin lies
+## clear of them and of her.
+func test_a_burrower_and_her_old_skin_keep_clear_of_the_burrows_walls() -> String:
+	return _dome(func(dome: Node) -> String:
+		var tanks: Dictionary[String, Node3D] = _tanks(dome)
+		var burrowers: Array = tanks.keys().filter(func(id: String) -> bool:
+			return tanks[id] is Terrarium and TankRoom.habit_of(id) == TankRoom.Habit.BURROW)
+		if burrowers.size() != BURROWERS.size():
+			return "Burrowers: %s." % [burrowers]
+		for id: String in burrowers:
+			var tank: Terrarium = tanks[id]
+			var walls: Array[AABB] = _side_walls(tank)
+			# What she is at, days since her molt, the hour, whether the air is wrong, whether a roach is in.
+			for row: Array in [
+				["noon", 3.0, 12.0, false, false], ["night", 3.0, 0.0, false, false],
+				["before a molt", Molts.length(id) - 1.0, 12.0, false, false], ["molting", Molts.length(id) - 0.01, 12.0, false, false],
+				["skin day", 0.2, 12.0, false, false], ["skin day, later", 0.8, 12.0, false, false],
+				["sulk", 3.0, 12.0, true, false], ["sulk on a skin day", 0.8, 12.0, true, false], ["roach", 3.0, 12.0, false, true]]:
+				_at(row[2])
+				GameState.last_molts[id] = GameClock.elapsed_days - float(row[1])
+				GameState.get_sensor(GameState.HYGROMETER_ID).error = 9.0 if row[3] else 0.0
+				GameState.spider_care["eats"] = { id: GameClock.elapsed_days + 0.2 } if row[4] else {}
+				_frames(dome, 30, 1.0)
+				if str(row[0]).begins_with("skin day") != (tank.exuvia.visible and not row[3]):
+					return "%s, %s: is her old skin there?" % [id, row[0]]
+				if row[0] == "sulk" and not tank.is_sulking():
+					return "%s does not sulk." % id
+				for wall: AABB in walls:
+					if _reaches(tank, tank.tarantula, wall):
+						return "%s, %s: she goes through a wall of her burrow." % [id, row[0]]
+					if tank.exuvia.visible and _reaches(tank, tank.exuvia, wall):
+						return "%s, %s: her old skin goes through a wall of her burrow." % [id, row[0]]
+				if tank.exuvia.visible and _reaches(tank, tank.tarantula, _bounds(tank, tank.exuvia)):
+					return "%s, %s: she stands in her old skin." % [id, row[0]]
+		return "")
+
+
+## The two side walls of a tank's burrow, each a box in the tank's own space.
+func _side_walls(tank: Node3D) -> Array[AABB]:
+	var walls: MeshInstance3D = tank.get_node("Retreat/Walls")
+	var to_tank: Transform3D = tank.global_transform.affine_inverse() * walls.global_transform
+	var out: Array[AABB] = []
+	for side: float in [-1.0, 1.0]:
+		var corners: Array = Array(walls.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).filter(func(at: Vector3) -> bool: return at.x * side > 0.0)
+		var box := AABB(to_tank * (corners[0] as Vector3), Vector3.ZERO)
+		for corner: Vector3 in corners:
+			box = box.expand(to_tank * corner)
+		out.append(box)
+	return out
+
+
+## The corners of every triangle to be seen of `what`, in the tank's own space, three by three.
+func _triangles(tank: Node3D, what: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var to_tank: Transform3D = tank.global_transform.affine_inverse()
+	for mesh: MeshInstance3D in what.find_children("*", "MeshInstance3D", true, false) + ([what] if what is MeshInstance3D else []):
+		if mesh.mesh != null and mesh.is_visible_in_tree():
+			out.append_array((to_tank * mesh.global_transform) * mesh.mesh.get_faces())
+	return out
+
+
+func _bounds(tank: Node3D, what: Node3D) -> AABB:
+	var corners: PackedVector3Array = _triangles(tank, what)
+	var out := AABB(corners[0], Vector3.ZERO)
+	for corner: Vector3 in corners:
+		out = out.expand(corner)
+	return out
+
+
+## Whether an edge of any triangle of `what` runs into the box.
+func _reaches(tank: Node3D, what: Node3D, box: AABB) -> bool:
+	var corners: PackedVector3Array = _triangles(tank, what)
+	for i: int in range(0, corners.size(), 3):
+		for side: int in 3:
+			if box.intersects_segment(corners[i + side], corners[i + (side + 1) % 3]) != null:
+				return true
+	return corners.is_empty()
 
 
 func test_only_what_is_out_of_plain_sight_is_said() -> String:

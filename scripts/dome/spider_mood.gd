@@ -21,7 +21,7 @@ const HOP_M: float = 0.05
 const SULKS: Dictionary[String, Dictionary] = {
 	"curlyhair": { "into": 1.0, "turn": -25.0, "size": Vector3(0.75, 0.55, 0.75),
 		"says": "She's facing the wall." },
-	"cobalt_sentinel": { "into": 1.0, "turn": -40.0, "size": Vector3(0.85, 0.6, 0.85),
+	"cobalt_sentinel": { "into": 1.0, "turn": -10.0, "size": Vector3(0.72, 0.6, 0.72),
 		"says": "She's in the back corner and won't look round." },
 	"terracotta_knee": { "into": 1.0, "turn": -30.0, "size": Vector3(0.72, 0.55, 0.72),
 		"says": "She has turned her back and tucked in all eight knees." },
@@ -31,7 +31,7 @@ const SULKS: Dictionary[String, Dictionary] = {
 		"says": "She has put down her silk and is studying the back wall." },
 	"crystal_weaver": { "into": 1.0, "turn": -30.0, "size": Vector3(0.7, 0.5, 0.7),
 		"says": "She's folded up small with her back to you." },
-	"basalt_thermal_vent": { "into": 0.8, "turn": 25.0, "size": Vector3(0.72, 0.5, 0.72),
+	"basalt_thermal_vent": { "into": 1.0, "turn": 25.0, "size": Vector3(0.72, 0.5, 0.72),
 		"says": "She's flat on the slag with her back to you." },
 }
 const ANY_SULK: Dictionary = { "into": 0.9, "turn": 0.0, "size": Vector3(0.72, 0.6, 0.72),

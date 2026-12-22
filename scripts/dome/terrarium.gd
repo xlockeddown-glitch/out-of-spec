@@ -27,10 +27,12 @@ const ROLL_S: float = 2.0
 const MOLT_CHECK_S: float = 0.5
 ## The old skin is empty and crumpled. [PLACEHOLDER]
 const SKIN_SIZE: float = 0.6
-## How far she moves over from it, of the way to the back right corner, and where on the mat it lies, in
-## her leg spans from the middle. [PLACEHOLDER]
+## How far one of the ground moves over from it, of the way to the back right corner, and where on the mat
+## it lies, in her leg spans from the middle. [PLACEHOLDER]
 const BESIDE: float = 0.5
 const SKIN_AT := Vector3(-0.32, 0.0, 0.14)
+## A burrower's lies beside her burrow instead, this far before the middle of the tank, in her leg spans.
+const SKIN_BEFORE: float = 0.3
 
 ## The caught tarantula whose own tank this is, empty until the catch. "" is the
 ## main terrarium.
@@ -71,8 +73,10 @@ var _molt: Molts.Stage = Molts.Stage.BRIGHT
 var _molt_wait: float = 0.0
 ## 0.0 on her feet, 1.0 on her back.
 var _roll: float = 0.0
-## Where she lies to molt, how high her back is over her feet, and the silk.
+## Where she lies to molt and how far she is turned there besides, degrees, how high her back is over her
+## feet, and the silk.
 var _lies_at: Vector3
+var _lies_turn: float = 0.0
 var _back_m: float = 0.0
 var _web: MultiMeshInstance3D
 var _mat: MeshInstance3D
@@ -312,6 +316,22 @@ func _settle_in() -> void:
 	_retreat = SpiderHabits.retreat(tank, species, span, feet, _back_m)
 	if _retreat != null:
 		add_child(_retreat)
+	if TankRoom.habit_of(species) == TankRoom.Habit.BURROW:
+		_keep_off_the_walls(tank, span, feet)
+
+
+## A burrower molts in her door and stays there while she is soft. She sulks beside the burrow, and her
+## old skin lies there too: nothing of hers goes through its walls.
+func _keep_off_the_walls(tank: ModelSlot, span: float, feet: Rect2) -> void:
+	_home = _habits.at
+	_lies_at = _home
+	# A model that stands askew is askew the other way on her back.
+	_lies_turn = rad_to_deg(_model.rotation.y) * 2.0
+	_mat.position = _lies_at + Vector3(0.0, TankSilk.MAT_M / 2.0, 0.0)
+	var beside: Vector3 = SpiderHabits.right_of_burrow(tank, span, feet)
+	_corner = Vector3(beside.x, _corner.y, lerpf(_corner.z, beside.z, 0.12))  # and off the back glass
+	if exuvia:
+		exuvia.position = beside + Vector3(0.0, 0.0, span * SKIN_BEFORE)
 
 
 ## Her place by the hour (SpiderHabits), once nothing else wants her: a molt, a sulk or a roach. True if
@@ -387,13 +407,13 @@ func _pose() -> void:
 	tarantula.rotation = Vector3(deg_to_rad(_climb) * (1.0 - w), lerp_angle(deg_to_rad(_content_turn), away, w), 0.0)
 	tarantula.scale = _molt_scale.lerp(sulk["size"], w)
 	var home: Vector3 = _home
-	if _skin_shows() and _climb == 0.0:
+	if _skin_shows() and TankRoom.habit_of(_who()) == TankRoom.Habit.GROUND:
 		home = _home.lerp(_corner, BESIDE)  # off the mat, where her old skin lies
 	tarantula.position = home.lerp(_corner, float(sulk["into"]) * w if _climb == 0.0 else w) \
 		+ Vector3.UP * SpiderMood.HOP_M * sin(PI * _hop_left / SpiderMood.HOP_S)
 	if _roll > 0.0:
 		var r: float = smoothstep(0.0, 1.0, _roll)
-		var on_back := Basis(Vector3.UP, deg_to_rad(_content_turn)) * Basis(Vector3.BACK, PI * r)
+		var on_back := Basis(Vector3.UP, deg_to_rad(_content_turn + _lies_turn)) * Basis(Vector3.BACK, PI * r)
 		tarantula.basis = Basis(tarantula.basis.get_rotation_quaternion().slerp(on_back.get_rotation_quaternion(), r)) \
 			* Basis.from_scale(tarantula.scale.lerp(Vector3.ONE, r))
 		tarantula.position = tarantula.position.lerp(_lies_at + Vector3.UP * (TankSilk.MAT_M + _back_m), r)
@@ -445,6 +465,8 @@ func _apply_molt_visuals() -> void:
 		_mat.visible = _molt == Molts.Stage.MOLTING or _skin_shows()
 		if _climb != 0.0 and _retreat != null:
 			_retreat.visible = not _mat.visible  # her sheet hangs where the tube is
+		elif _retreat != null:
+			(_retreat.get_node(^"Roof") as Node3D).visible = _molt != Molts.Stage.MOLTING  # her legs are up in it
 		TankSilk.thicken(_web, _silk[1])
 	if spool_pickup:
 		var ready: bool = GameState.is_spool_ready() if species_id == "" else GameState.is_enclosure_spool_ready(species_id)
