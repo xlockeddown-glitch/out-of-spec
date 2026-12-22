@@ -198,6 +198,16 @@ func in_sight() -> bool:
 	return _body != null and _body.is_visible_in_tree()
 
 
+## True from her jump until she lands on the roach. The closer look holds its aim for it.
+func pouncing() -> bool:
+	return _strike >= 0.0 and _strike < _over_s()
+
+
+## The roach in with her while it is to be seen, or null.
+func roach_seen() -> Node3D:
+	return _roach if _roach != null and _roach.is_visible_in_tree() else null
+
+
 func _sulks() -> bool:
 	return _terrarium != null and _terrarium._sulk > 0.0
 
