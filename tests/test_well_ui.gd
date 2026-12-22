@@ -298,6 +298,47 @@ func test_closing_the_screen_lets_go_even_with_a_job_still_out() -> String:
 	)
 
 
+func test_losing_the_valve_hand_takes_the_finish_from_under_the_finger() -> String:
+	return await _with_crew(func() -> void:
+		for focus: String in ["push", "listen"]:
+			_open()
+			await _press("take_drill")
+			GameState.well_station("valve", PAL)
+			await _press("lean")
+			await _press("listen")
+			_screen.button_for(focus).grab_focus()
+			var before: Dictionary = GameState.well_state.duplicate(true)
+			GameState.well_station("", PAL)
+			_want(_shows(WellUI.line("ui_crew_off")), "The drill hand should hear that the section stopped (%s)." % focus)
+			_want(not _shows(WellUI.line("feel_low")) and not _shows(WellUI.line("feel_high")), "The old feel should be gone (%s)." % focus)
+			_want(_screen.get_viewport().gui_get_focus_owner() == _screen.button_for("let_go"), "The next press must not drill alone (%s)." % focus)
+			await _press("let_go")
+			_want(GameState.well_state == before, "Losing a hand should cost nothing (%s)." % focus)
+	)
+
+
+func test_closing_before_the_station_is_given_still_lets_go() -> String:
+	return await _with_crew(func() -> void:
+		_open()
+		var held_remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			await _tree.create_timer(WellUI.LET_GO_S).timeout
+			FarmCommands.guest = false
+			var answer: Variant = GameState.callv(action, arguments)
+			FarmCommands.guest = true
+			return answer
+		_screen.button_for("take_drill").pressed.emit()
+		_screen.close()
+		await _tree.create_timer(WellUI.LET_GO_S * 1.5).timeout
+		var given: bool = WellRig.holder(GameState, "drill") != ""
+		await _tree.create_timer(WellUI.LET_GO_S * 4.0).timeout
+		FarmCommands.guest = false
+		FarmCommands.remote = held_remote
+		_want(given and WellRig.holder(GameState, "drill") == "", "A station given after the screen closed should be let go: %s, %s" % [given, GameState.well_crew])
+	)
+
+
 func test_the_rig_turns_its_rod_and_the_needle_jumps_while_drilling() -> String:
 	var site := WellSite.build()
 	var cell0 := Vector2i(9, 9)

@@ -168,6 +168,38 @@ func _wrong(world: ClaimWorld, screen: RingUI, key: String, live: Array) -> Stri
 	return "" if said != "" and RingCase.step_of(GameState) == step + 1 else "The same wrong answer should be charged once."
 
 
+func test_a_friends_step_replaces_the_old_message() -> String:
+	return await _on_the_farm(func(world: ClaimWorld, _farm: Node) -> String:
+		_call()
+		await world._stand(RingCase.RADIO_AT)
+		await world._frames(3)
+		var screen: RingUI = await _open(world)
+		if screen == null:
+			return "The screen should open."
+		screen._step("answer")
+		await world._frames(3)
+		var said: String = screen._message.text
+		GameState.groundfall_changed.emit()
+		if said == "" or screen._message.text != said:
+			return "Your own answer should stand until something moves on."
+		GameState.groundfall_state[RingCase.KEY].step += 1
+		GameState.groundfall_changed.emit()
+		return "" if screen._message.text == PlayerText.glue(RingUI._opening()) and screen._message.text != said else "A friend's step should replace the old message: " + screen._message.text
+	)
+
+
+func test_tamsin_is_spoken_to_where_she_stands() -> String:
+	return await _on_the_farm(func(_world: ClaimWorld, _farm: Node) -> String:
+		var home: Vector2 = GroundfallCamp.STAND_AT["tamsin"]
+		if GroundfallCamp.person_near(home) != "tamsin":
+			return "Before the number she stands by the pod."
+		GameState.groundfall_state = { RingCase.KEY: { "step": 9, "swapped": true, "sorted": true, "span": true, "days": 35, "doubt": 4, "scrub": 205, "places": 170, "told": -1 } }
+		if GameState.ring_stage != "places_known":
+			return "The test's state should be the last step before telling, not %s." % GameState.ring_stage
+		return "" if GroundfallCamp.person_near(RingCase.TAMSIN_AT) == "tamsin" and GroundfallCamp.person_near(home) != "tamsin" else "At the radio, she isn't at the pod any more."
+	)
+
+
 func test_the_screen_closes_when_the_player_leaves_or_the_farm_changes() -> String:
 	return await _on_the_farm(func(world: ClaimWorld, _farm: Node) -> String:
 		_call()

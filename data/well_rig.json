@@ -125,5 +125,6 @@
   "ui_run_valve": "The line kicked! Turn the valve until your friend feels the rod hum.",
   "ui_run_watch": "The bit is turning.",
   "ui_back": "Your back is to the gauge. Ask your friend what it reads, and feel the rod for the truth.",
-  "ui_feel_old": "The valve moved. Feel the rod again."
+  "ui_feel_old": "The valve moved. Feel the rod again.",
+  "ui_crew_off": "Your friend let go, so the bit came back up. Nothing is lost."
 }

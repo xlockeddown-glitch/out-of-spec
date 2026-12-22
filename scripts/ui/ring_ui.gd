@@ -31,6 +31,8 @@ var _dial: Dictionary[String, int] = { "slope": 60, "doubt": 1, "scrub": 0, "pla
 var _cause: Dictionary[String, String] = { "rooms": "", "units": "" }
 ## The ring already had its number when the screen opened.
 var _told_before: bool = false
+## The card's step the message is about. Once a friend moves the card past it, the message is old.
+var _said_step: int = -1
 var _panel: PanelContainer = PanelContainer.new()
 var _title: Label
 var _talk: Control
@@ -130,7 +132,7 @@ func _ready() -> void:
 	_told_before = GameState.ring_stage == "told"
 	_fit()
 	_refresh()
-	_message.text = PlayerText.glue(_opening())
+	_open_line()
 
 
 ## The call, Tamsin at the switch, and the radio afterwards: one page of talk.
@@ -316,8 +318,16 @@ func _process(_delta: float) -> void:
 
 
 func _changed() -> void:
-	if not _busy:
-		_refresh()
+	if _busy:
+		return
+	_refresh()
+	if not _closing and RingCase.step_of(GameState) > _said_step:
+		_open_line()
+
+
+func _open_line() -> void:
+	_message.text = PlayerText.glue(_opening())
+	_said_step = RingCase.step_of(GameState)
 
 
 ## Which page of the card `stage` is on.
@@ -477,6 +487,8 @@ func _ask(request: Callable, tried: String = "") -> void:
 
 func _show_answer(answer: Variant) -> void:
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
+	# A guest can hear back before the new state arrives, so the answer names its step.
+	_said_step = maxi(RingCase.step_of(GameState), int(answer.get("step", -1)) if answer is Dictionary else -1)
 	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
 		_sound.stream = SOUNDS[answer.sound]
 		_sound.play()

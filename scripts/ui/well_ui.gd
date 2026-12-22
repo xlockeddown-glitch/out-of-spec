@@ -45,6 +45,8 @@ var _dial: PressureDial
 ## The valve's notch when the drill hand last felt the rod (-1: that isn't the line shown). The
 ## feel is old once the valve turns.
 var _felt_at := -1
+## A press of Take is out: closing now must still let go of what the host is about to give.
+var _taking := false
 ## The last view shown (tests read it).
 var shown: Dictionary = {}
 
@@ -146,9 +148,12 @@ func _dial_side() -> float:
 
 ## Two-player drilling: whoever leaves the screen lets go of their station. An earlier job may
 ## still be out, so it is asked again until the host has it (or the player is back at the rig).
-static func _let_go(tree: SceneTree) -> void:
+## `taking`: the host may not have given the station yet, so an empty hand here proves nothing.
+static func _let_go(tree: SceneTree, taking: bool = false) -> void:
 	for i: int in LET_GO_TRIES:
-		if WellRig.station_held(GameState, GameState.local_player_id) == "" or tree.get_first_node_in_group(GROUP) != null:
+		if tree.get_first_node_in_group(GROUP) != null:
+			return
+		if not taking and WellRig.station_held(GameState, GameState.local_player_id) == "":
 			return
 		var answer: Variant = await FarmCommands.request(&"well_station", [""])
 		if answer is Dictionary and answer.get("ok", false):
@@ -158,8 +163,8 @@ static func _let_go(tree: SceneTree) -> void:
 
 func _exit_tree() -> void:
 	remove_from_group(GROUP)
-	if WellRig.station_held(GameState, GameState.local_player_id) != "":
-		_let_go(get_tree())
+	if _taking or WellRig.station_held(GameState, GameState.local_player_id) != "":
+		_let_go(get_tree(), _taking)
 	RoverController.input_blocked = _blocked_before
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
 		_focus_before.grab_focus()
@@ -179,7 +184,10 @@ func _process(_delta: float) -> void:
 func _changed() -> void:
 	if _busy:
 		return
-	if _felt_at >= 0 and _felt_at != int(GameState.well_state.get("valve", 0)):
+	if bool(shown.get("crewed", false)) and not WellRig.crewed(GameState) and (bool(shown.run) or _felt_at >= 0):
+		_felt_at = -1  # A hand is gone, and the kick the drill hand felt with it.
+		_message.text = PlayerText.glue(line("ui_crew_off"))
+	elif _felt_at >= 0 and _felt_at != int(GameState.well_state.get("valve", 0)):
 		_felt_at = -1
 		_message.text = PlayerText.glue(line("ui_feel_old"))
 	_refresh()
@@ -202,6 +210,7 @@ func _refresh() -> void:
 	_stops.clear()
 	_dial = null
 	var was_run: bool = bool(shown.get("run", false))
+	var was_crewed: bool = bool(shown.get("crewed", false))
 	var view: Dictionary = WellRig.view(GameState, GameState.local_player_id)
 	shown = view
 	var title := _text(_header, line("ui_title"), 30, ScopeTheme.INK)
@@ -239,6 +248,8 @@ func _refresh() -> void:
 			_button(jobs, job[0], _caption(job, view), _job.bind(job[0]))
 	if bool(view.run) and not was_run and key == "lean":
 		key = "listen"  # Not Finish: a second press of Start must not end the section.
+	elif was_crewed and not bool(view.crewed) and view.station == WellRig.DRILL and focused != _close:
+		key = "let_go"  # Not Finish or Feel, which now drill alone and cost more: the valve hand is gone.
 	elif key.begins_with("take_") and view.station != "":
 		key = str(_stops[0].get_meta(&"station_key"))  # Not Let go, which now stands in its place.
 	var target: Button = _close
@@ -372,6 +383,7 @@ func _settle(answer: Variant) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
+	_taking = false
 	_felt_at = -1
 	if said_by(answer) in [line("feel_low"), line("feel_in"), line("feel_high")]:
 		_felt_at = int(answer.view.valve)  # The host's notch: this screen's copy may be a moment behind.
@@ -389,6 +401,7 @@ func _job(key: String) -> void:
 	if not _begin():
 		return
 	var answer: Variant
+	_taking = key.begins_with("take_")
 	match key:
 		"setup":
 			answer = await FarmCommands.request(&"well_setup", [])
@@ -401,7 +414,7 @@ func _job(key: String) -> void:
 		"listen":
 			answer = await FarmCommands.request(&"well_listen", [])
 		"push":
-			answer = await FarmCommands.request(&"well_push", _seen())
+			answer = await FarmCommands.request(&"well_push", _seen() + [bool(shown.get("run", false))])
 		"pipe":
 			answer = await FarmCommands.request(&"well_pipe", [])
 		"reset":

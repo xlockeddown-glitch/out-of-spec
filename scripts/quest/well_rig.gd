@@ -694,11 +694,15 @@ static func listen(farm: Node, who: String) -> Dictionary:
 	return reply(farm, true, line(key))
 
 
-static func push(farm: Node, who: String, seen: Array = []) -> Dictionary:
+## `run` is whether the screen showed a crewed section under way: with a hand gone, the press that
+## was going to finish it must not drill one alone.
+static func push(farm: Node, who: String, seen: Array = [], run: bool = false) -> Dictionary:
 	var why: String = _rig_problem(farm, who, "push")
 	var state: Dictionary = farm.well_state
 	if why == "":
 		why = _stale(farm, seen)
+	if why == "" and not seen.is_empty() and run != running(farm):
+		why = line("moved_on")
 	if why == "" and str(state.stage) == "set":
 		why = line("need_bolted")
 	if why == "" and int(state.depth) > int(state.pipes):

@@ -67,12 +67,17 @@ static func on_footprint(cell: Vector2i) -> bool:
 	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(footprint())
 
 
+## Where `id` stands once the pod is down. Tamsin waits by the radio to say the number (slice 417).
+static func stand_at(id: String) -> Vector2:
+	return RingCase.TAMSIN_AT if id == "tamsin" and GameState.ring_stage == "places_known" else STAND_AT[id]
+
+
 ## Who a player at `at` would talk to: the nearest of the four.
 static func person_near(at: Vector2) -> String:
 	var best: String = ""
 	var best_m: float = INF
 	for id: String in GroundfallCase.PEOPLE:
-		var gap: float = at.distance_to(STAND_AT[id])
+		var gap: float = at.distance_to(stand_at(id))
 		if gap < best_m:
 			best_m = gap
 			best = id
@@ -235,9 +240,7 @@ func refresh() -> void:
 	var turn: float = deg_to_rad(HATCH_OPEN_DEG if stage == "landed" else HATCH_AJAR_DEG)
 	_hatch.position = Vector3(0.5 - cos(turn) * 0.5, 0.95, -1.27 - sin(turn) * 0.5)
 	_hatch.rotation.y = -turn
-	_people["tamsin"].position = ClaimPatch.ground(STAND_AT["tamsin"] if stage == "landed" else PEEK_AT)
-	if GameState.ring_stage == "places_known":  # Slice 417: she waits by the radio to say the number.
-		_people["tamsin"].position = ClaimPatch.ground(RingCase.TAMSIN_AT)
+	_people["tamsin"].position = ClaimPatch.ground(stand_at("tamsin") if stage == "landed" else PEEK_AT)
 	_radio_label.visible = GameState.ring_stage != ""
 	set_process(_called.visible)
 	_waiting.clear()
@@ -281,5 +284,5 @@ func _process(delta: float) -> void:
 		_look_left_s = LOOK_EVERY_S
 	for id: String in _people:
 		if look:
-			_look_at[id] = ClaimPatch.nearest_player(STAND_AT[id])
+			_look_at[id] = ClaimPatch.nearest_player(stand_at(id))
 		ClaimPatch.turn_to(_people[id], _look_at.get(id), delta)

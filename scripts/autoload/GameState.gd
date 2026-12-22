@@ -16848,9 +16848,10 @@ func well_listen(player_id: String = "") -> Dictionary:
 	return WellRig.listen(self, _player(player_id))
 
 
-## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
-func well_push(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
-	return WellRig.push(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+## `valve`, `pipes`, `depth` and `run` (a crewed section under way) are what the screen showed (a
+## negative valve: nothing, a direct call).
+func well_push(valve: int = -1, pipes: int = -1, depth: int = -1, run: bool = false, player_id: String = "") -> Dictionary:
+	return WellRig.push(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [], run)
 
 
 func well_pipe(player_id: String = "") -> Dictionary:
