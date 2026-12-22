@@ -19,7 +19,6 @@ var _panel: PanelContainer = PanelContainer.new()
 var _before: Label
 var _after: Label
 var _plot: LossPlot = LossPlot.new()
-var _jar: Label
 var _hold_label: Label
 var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _buttons: Dictionary[String, Button] = {}
@@ -119,7 +118,6 @@ func _ready() -> void:
 	var plot: VBoxContainer = _card(column, line("ui_plot") % SP811.number(DoorGrease.num("K"), 0))
 	_plot.custom_minimum_size.y = LossPlot.ROW * 2.0
 	plot.add_child(_plot)
-	_jar = _text(column, "", SMALL, ScopeTheme.INK)
 	_hold_label = _text(column, line("ui_hold"), SMALL, ScopeTheme.INK)
 	var times: HBoxContainer = _row(column)
 	for hours: float in DoorGrease.holds():
@@ -252,8 +250,6 @@ func _refresh() -> void:
 			_plot.results.append(DoorGrease.result(state[key]))
 	_plot.queue_redraw()
 	(_plot.get_parent().get_parent() as Control).visible = not _plot.results.is_empty()
-	_jar.visible = stage == "held"
-	_jar.text = PlayerText.glue(line("ui_jar") % SP811.number(GameState.marmalade_state.sheet.cloudy_pct, 0))
 	_hold_label.visible = stage != "done"
 	_stops.clear()
 	for key: String in _buttons:

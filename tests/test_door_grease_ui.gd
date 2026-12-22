@@ -78,4 +78,23 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 		return "The screen is larger than the window: %s in %s" % [screen._panel.size, extent]
 	await world._stand(DoorGrease.spot() + Vector2(9, 9))
 	await world._frames(3)
-	return "" if not is_instance_valid(screen) else "Walking off should close the screen."
+	if is_instance_valid(screen) or RoverController.input_blocked:
+		return "Walking off should close the screen and give the controls back."
+	await world._stand(DoorGrease.spot() + Vector2(1.5, 1.5))
+	for way: String in ["escape", "button", "busy"]:
+		GameState.door_state = {}
+		DoorGreaseUI.open_for(farm)
+		await world._frames(3)
+		screen = world._tree().get_first_node_in_group(DoorGreaseUI.GROUP) as DoorGreaseUI
+		if screen == null or not RoverController.input_blocked:
+			return "The screen should open again (%s)." % way
+		if way == "busy":
+			screen.button_for("hold_60").pressed.emit()
+		if way == "button":
+			screen._close.pressed.emit()
+		else:
+			world._tree().root.push_input(world._press(KEY_ESCAPE))
+		await world._frames(3)
+		if is_instance_valid(screen) or RoverController.input_blocked:
+			return "Closing by %s should give the controls back." % way
+	return ""

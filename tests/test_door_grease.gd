@@ -74,8 +74,38 @@ func test_better_needs_more_than_the_combined_uncertainty() -> String:
 		var two: float = DoorGrease.result(after).u
 		if both.u < sqrt(one * one + two * two) - 1e-9 or both.better != (both.fall > both.u + 1e-6):
 			return "Wrong verdict at a %s kPa drop: %s" % [drop, both]
+	if not DoorGrease.compare(before, _hold(2.0, 100.0, 20.0, 99.98, 20.0)).better or DoorGrease.compare(before, _hold(2.0, 100.0, 20.0, 99.92, 20.0)).better:
+		return "A 0.05 kPa/h fall is more than about 0.025, and a 0.02 fall is not."
 	if DoorGrease.compare(before, before).better or not DoorGrease.compare(before, _hold(2.0, 100.0, 20.0, 100.0, 20.0)).better:
 		return "No change is not better, and stopping the leak is."
+	return ""
+
+
+## What the real holds measure against the leak they were given: k = 2 should hold about 95 % of the time.
+func test_the_uncertainty_covers_the_true_leak() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		_asked(farm, walkers)
+		var start: float = GameClock.elapsed_days
+		for hours: float in DoorGrease.holds():
+			var inside: int = 0
+			for each: int in 300:
+				GameClock.elapsed_days = start
+				farm.door_state = {}
+				farm.door_secret = DoorGrease.draw_secret(each)
+				DoorGrease.hold(farm, HOST, hours, -1, _dice(each))
+				var got: Dictionary = DoorGrease.result(farm.door_state.before)
+				inside += int(absf(got.loss - farm.door_secret.leak) <= got.u)
+			if inside < 282:
+				return "Only %d of 300 holds of %s h hold the true leak." % [inside, hours]
+		return ""
+	)
+
+
+func test_the_hint_names_the_weak_hold() -> String:
+	var flat: Callable = func(hours: float) -> Dictionary: return _hold(hours, 100.0, 20.0, 100.0, 20.0)
+	for one: Array in [[1.0, 1.0, "longer_both"], [1.0, 2.0, "longer_before"], [2.0, 1.0, "longer_after"], [4.0, 4.0, "again"]]:
+		if not DoorGrease.verdict(flat.call(one[0]), flat.call(one[1])).ends_with(DoorGrease.line(one[2])):
+			return "Wrong hint: %s" % [one]
 	return ""
 
 
@@ -147,6 +177,12 @@ func test_the_wax_is_the_drums_and_no_line_warns_about_cloudy() -> String:
 			said.append(farm.door_grease().line)
 			if farm.door_state.wax != ("clear" if cloudy < 0.05 else "cloudy"):
 				return "Wrong wax for %s cloudy." % cloudy
+		# A later drum changes the next jar, never the wax already on the door.
+		var before: Dictionary = farm.door_state.duplicate(true)
+		farm.marmalade_state.sheet = MarmaladeRun.sheet_for(400.0, 400.0, 0.02)
+		farm.claim_quests()
+		if farm.door_state != before or farm.door_stage != "greased":
+			return "A second sale should leave the test alone."
 		return "" if said[0] == said[1] else "The player should find cloudy wax out by measuring."
 	)
 
@@ -185,6 +221,9 @@ func test_the_first_drum_sale_offers_the_quest_and_it_pays_nothing() -> String:
 		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
 		farm.marmalade_seal()
 		farm.marmalade_load()
+		farm.claim_quests()
+		if farm.door_stage != "" or farm.quest_state.has("door_grease"):
+			return "Bram shouldn't ask before buying the drum."
 		farm.update_quests_on_load()  # The quest is already "known" here, as in a save made before the sale.
 		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
 		farm.park_rover(rid, Transform3D(Basis.IDENTITY, bay))
@@ -295,6 +334,8 @@ func test_a_guest_does_the_whole_job_and_never_gets_the_leak() -> String:
 				return "Bad reply to %s: %s" % [action, answer]
 			if _first._commands.execute(who, action, args).ok:
 				return "A second press on an old screen should do nothing: %s" % action
+			if _first._commands.execute(who, action, args.slice(0, -1) + [-1]).ok:
+				return "A guest can't skip the screen check: %s" % action
 			step = answer.step
 			var sheet: Dictionary = farm.marmalade_state
 			farm.marmalade_state = {}  # This one is only a sheet, not a whole run.
@@ -306,6 +347,15 @@ func test_a_guest_does_the_whole_job_and_never_gets_the_leak() -> String:
 				return "A guest should get the readings and not the leak."
 		if farm.door_stage != "done":
 			return "The guest should have finished it."
+		FarmCommands.guest = true
+		var direct: Dictionary = farm.door_hold(1.0)
+		farm.marmalade_state = {}
+		var sent: Dictionary = farm.farm_to_dict()
+		var why: String = farm.farm_from_dict(sent)
+		FarmCommands.guest = false
+		if direct.ok or direct.line != DoorGrease.line("not_host") or why != "" or not farm.door_secret.is_empty():
+			return "A guest's own copy runs no test and drops any leak it is handed: " + why
+		_asked(farm, walkers, 0.02, who)
 		walkers.stand(who, Vector3(0, 0, 0))
 		farm.door_state = {}
 		return "" if not _first._commands.execute(who, &"door_hold", [1.0, 0]).ok else "The guest was nowhere near the door."
@@ -315,8 +365,11 @@ func test_a_guest_does_the_whole_job_and_never_gets_the_leak() -> String:
 func test_no_line_calls_the_wax_fuel() -> String:
 	var said: String = FileAccess.get_file_as_string("res://data/door_grease.json").get_slice("\"model\"", 1)
 	for key: String in ["door_grease_offer", "door_grease_done"]:
-		said += str(DataManager.get_value(&"dialogue_dispatches", "npcs/bram/quests/" + key, ""))
-	for word: String in ["fuel", "burn", "diesel", "candle"]:
+		var bram: String = str(DataManager.get_value(&"dialogue_dispatches", "npcs/bram/quests/" + key, ""))
+		if bram == "":
+			return "Bram's line is missing: " + key
+		said += bram
+	for word: String in ["fuel", "burn", "diesel", "candle", "flammable", "combust", "propellant", "fire"]:
 		if said.to_lower().contains(word):
 			return "Found '%s'." % word
 	return "" if said.contains("basalt") else "Bram's lines are missing."

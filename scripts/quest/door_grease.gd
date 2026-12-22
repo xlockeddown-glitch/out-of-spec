@@ -111,9 +111,11 @@ static func verdict(before: Dictionary, after: Dictionary) -> String:
 	var said: String = line("better" if both.better else "unclear") % [SP811.number(both.fall, 3), SP811.number(both.u, 3)]
 	if both.better:
 		return said
-	# Point at the shorter hold: it has the wider uncertainty.
+	# Point at the shorter hold: it has the wider uncertainty. Equal ones are both weak.
 	var longest: float = holds().max()
 	var hint: String = "longer_before" if before.hours < after.hours else "longer_after"
+	if before.hours == after.hours:
+		hint = "longer_both"
 	if minf(before.hours, after.hours) >= longest:
 		hint = "again"
 	return said + " " + line(hint)
@@ -172,14 +174,14 @@ static func reach_problem(farm: Node, who: String, slack: float = 0.0) -> String
 	return line("too_far") if at.distance_to(spot()) > num("REACH_M") + slack else ""
 
 
-## `step` is the count of jobs the player's screen showed, or -1 for a direct call.
+## `step` is the count of jobs the player's screen showed, or -1 for a direct call on the host.
 static func _guard(farm: Node, who: String, step: int) -> String:
 	if FarmCommands.guest:
 		return line("not_host")
 	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
 		return line("players_only")
 	var why: String = reach_problem(farm, who)
-	if why == "" and step != -1 and step != farm.door_state.get("step", 0):
+	if why == "" and step != farm.door_state.get("step", 0) and (step != -1 or who != farm.HOST_PLAYER_ID):
 		why = line("moved_on")
 	if why == "" and stage_of(farm) == "done":
 		why = line("done_already")
