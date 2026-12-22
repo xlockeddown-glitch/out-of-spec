@@ -466,6 +466,42 @@ func test_a_letter_jumps_and_goes_round() -> String:
 		)
 
 
+## "This guide" on a letter must jump to that letter's words, not shut the book. Esc and the pad still close it.
+func test_a_letter_bound_to_the_guide_jumps_and_esc_and_pad_still_close() -> String:
+	return await _safely(func() -> String:
+		var action: StringName = Controls.CONTROLS_ACTION
+		var kept: Array[InputEvent] = InputMap.action_get_events(action)
+		InputMap.action_erase_events(action)
+		InputMap.action_add_event(action, _key(KEY_C))
+		var problem: String = ""
+		var window: SubViewport = _window()
+		var book := HandbookUI.new()
+		window.add_child(book)
+		await _tree().process_frame
+		var first: String = _shown(book)
+		await _tap(window, _key(KEY_C))
+		if _book_in(window) == null:
+			problem = "The letter bound to the guide closed the book."
+		elif not _shown(book).begins_with("C"):
+			problem = "The letter did not jump to a word with it (%s -> %s)." % [first, _shown(book)]
+		if problem == "":
+			await _tap(window, _key(KEY_ESCAPE))
+			if _book_in(window) != null:
+				problem = "Esc did not close the book."
+		if problem == "":
+			var again := HandbookUI.new()
+			window.add_child(again)
+			await _tree().process_frame
+			await _tap(window, _pad(JOY_BUTTON_B))
+			if _book_in(window) != null:
+				problem = "Pad B did not close the book."
+		InputMap.action_erase_events(action)
+		for event: InputEvent in kept:
+			InputMap.action_add_event(action, event)
+		return problem
+		)
+
+
 ## Every page with its longest line stays inside its frame, and the book inside the screen.
 func test_every_page_fits() -> String:
 	return await _safely(func() -> String:

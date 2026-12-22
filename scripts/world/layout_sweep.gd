@@ -247,6 +247,9 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var b_shift: BShiftHatch = BShiftHatch.build()  # slice 420
 	_scene_colliders(result, b_shift, Transform3D.IDENTITY)
 	b_shift.free()
+	var cold_bridge: SticksBridge = SticksBridge.build()  # slice 421
+	_scene_colliders(result, cold_bridge, Transform3D.IDENTITY)
+	cold_bridge.free()
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
@@ -291,7 +294,9 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	result["The Maybe"] = MaybeShed.PARK_AT
 	result["Marmalade sighting mark"] = ClaimCase.MARK_AT  # slice 381
 	result["laundry pod hatch"] = GroundfallCase.HATCH_AT  # slice 416
+	result["camp table"] = VoteCase.TABLE_AT + Vector2(-4.75, 3.0)  # slice 418: where a rover parks for it
 	result["B Shift hatch"] = SticksCase.HATCH_AT  # slice 420
+	result["long table"] = SticksBridge.TABLE_STAND_AT  # slice 421
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.

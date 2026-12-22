@@ -26,6 +26,8 @@ const STOPPED_LINE: String = "Stopped trying. %s asks again."
 var _save: Dictionary = {}
 var _starting: bool = false
 var _note: Label
+## Why the player was sent back here, kept in view while the way back is tried.
+var _ended: String = ""
 var _main_buttons: VBoxContainer
 var _confirm_buttons: VBoxContainer
 var _join_buttons: VBoxContainer
@@ -64,6 +66,7 @@ func _ready() -> void:
 	var note: String = CoopScenes.take_note()
 	if note != "":
 		_note.text = note
+		_ended = note
 	if _way_back != "":
 		_start_rejoin()
 
@@ -76,7 +79,7 @@ func _process(delta: float) -> void:
 	if _wait_s <= 0.0:
 		_try_rejoin()
 	elif ceili(_wait_s) != shown:
-		_note.text = WAITING_LINE % [_why, ceili(_wait_s)]
+		_note.text = _with_ended(WAITING_LINE % [_why, ceili(_wait_s)])
 
 
 func _build() -> void:
@@ -262,11 +265,16 @@ func _start_rejoin() -> void:
 	_try_rejoin()
 
 
+## The line, under the reason this player was sent back, when there is one.
+func _with_ended(line: String) -> String:
+	return line if _ended == "" else "%s\n%s" % [_ended, line]
+
+
 func _try_rejoin() -> void:
 	_wait_s = 0.0
 	_tries += 1
 	_asked = _way_back
-	_note.text = TRYING_LINE % [_tries, REJOIN_TRIES]
+	_note.text = _with_ended(TRYING_LINE % [_tries, REJOIN_TRIES])
 	var problem: String = str(ask.call(_asked))
 	if problem != "":
 		_rejoin_failed(problem)
@@ -281,7 +289,7 @@ func _rejoin_failed(reason: String) -> void:
 	else:
 		_why = HERE_LINE if reason == CoopSession.REASONS["here"] else reason
 		_wait_s = REJOIN_WAIT_S
-		_note.text = WAITING_LINE % [_why, ceili(_wait_s)]
+		_note.text = _with_ended(WAITING_LINE % [_why, ceili(_wait_s)])
 
 
 func _on_stop_rejoin() -> void:
@@ -292,6 +300,7 @@ func _on_stop_rejoin() -> void:
 
 
 func _stop_rejoin(note: String) -> void:
+	_ended = ""
 	_tries = 0
 	_wait_s = 0.0
 	_show_main()

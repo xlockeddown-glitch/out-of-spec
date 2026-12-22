@@ -25,7 +25,9 @@
     "plant_tank": { "name": "Clean tank" },
     "laundry_pod": { "name": "Laundry pod" },
     "camp_radio": { "name": "Camp radio" },
+    "camp_table": { "name": "Camp table" },
     "b_shift_hatch": { "name": "B Shift hatch" },
+    "cold_bridge": { "name": "The cold gap" },
     "roz": { "name": "Roz", "person": "roz" },
     "rick": { "name": "Rick", "person": "rill" },
     "kestrel": { "name": "Kestrel", "person": "kestrel" }
@@ -106,7 +108,10 @@
     "bad_air_good_ground": { "meet": "laundry_pod", "read": "laundry_pod", "bottles": "laundry_pod", "correct": "laundry_pod", "why": "laundry_pod", "sign": "laundry_pod" },
     "the_wall_says_53": { "ring_read": "camp_radio", "swapped": "camp_radio", "wall_wrong": "camp_radio", "days_given": "camp_radio" },
     "how_many_can_stay": { "scrubber_known": "camp_radio", "places_known": "camp_radio", "told": "camp_radio" },
+    "the_vote": { "heard": "camp_table", "chosen": "camp_table", "settled": "camp_table" },
     "something_knocks_back": { "meet": "b_shift_hatch", "greet": "b_shift_hatch" },
+    "the_bridge_that_doesnt_fit": { "misfit": "cold_bridge", "measured": "cold_bridge", "solved": "cold_bridge", "bridged": "cold_bridge" },
+    "whose_meter": { "heard": "cold_bridge", "chosen": "cold_bridge", "relieved": "cold_bridge" },
     "stations_last_log": { "read": "shuttle_terminal" },
     "a_quiet_crate": { "open": "shuttle_terminal" },
     "deimos_survey": { "book": "shuttle_terminal", "nights": "shuttle_terminal" },
@@ -114,7 +119,9 @@
     "core_for_the_lab": { "take_core": "shuttle_terminal" },
     "count_the_dose": { "log_badge": "shuttle_terminal" },
     "larder": { "colony": "cal_lab", "tolerance": "cal_lab", "crate": "cal_lab", "fly": "shuttle_terminal", "dock": "shuttle_terminal", "calibrate": "shuttle_terminal", "release": "shuttle_terminal" },
-    "larder_export": { "harvest": "shuttle_terminal", "export": "shuttle_terminal" }
+    "larder_export": { "harvest": "shuttle_terminal", "export": "shuttle_terminal" },
+    "all_gauges_are_fine": { "answer": "cal_lab" },
+    "presumed_innocent": { "folder": "cal_lab" }
   },
   "finds": {
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },

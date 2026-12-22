@@ -337,6 +337,21 @@ func test_the_sentinel_line_comes_once_on_a_day_it_is_out() -> String:
 		return "")
 
 
+func test_the_sentinel_line_does_not_come_after_it_was_seen() -> String:
+	return await _on_farm(func(farm: Node) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.5)
+		GameState.sentinel_out = true
+		GameState.sentinel_sighted = true
+		GameState.quest_state[STICKY] = { "accepted": 2, "steps_done": [], "base": {}, "shown": {}, "players": [HOST], "done": -1 }
+		var before: int = _told()
+		farm._tell_sentinel()
+		var seen: int = _told()
+		GameState.sentinel_sighted = false
+		farm._tell_sentinel()
+		var unseen: int = _told()
+		return "" if [before, seen, unseen] == [0, 0, 1] else "Not after it was seen, still once before: %s" % [[before, seen, unseen]])
+
+
 ## Through a real morning: GameState rolls first, then the farm looks.
 func test_the_line_follows_the_real_morning_s_roll() -> String:
 	return await _on_farm(func(_farm: Node) -> String:

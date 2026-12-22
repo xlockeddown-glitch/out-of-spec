@@ -122,6 +122,7 @@ var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
+var _sticks_bridge: SticksBridge  # slice 421
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -277,6 +278,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
 	$WorldView/WorldViewport/World.add_child(_b_shift_hatch)
+	_sticks_bridge = SticksBridge.build()  # slice 421: refreshes itself on sticks_changed and load
+	_sticks_bridge.own_walker = _own_walker
+	$WorldView/WorldViewport/World.add_child(_sticks_bridge)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -789,7 +793,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -1137,10 +1141,28 @@ func _climb_out_of_b_shift() -> void:
 
 
 ## Slice 417: E on foot at the camp's radio, once the ring has called.
+## The walker this PC moves, or null: the bridge lifts it out of the deck.
+func _own_walker() -> CharacterBody3D:
+	return _walkers.pet_target(GameState.local_player_id) as Walker if CoopWalkers.on_foot() and is_instance_valid(_walkers) else null
+
+
+func _bridge_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or BridgeUI.reach_problem() != "":
+		return {}
+	return {"at": SticksBridge.work_at(), "verb": BridgeUI.verb(), "action": &"interact", "bridge": true}
+
+
 func _ring_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or RingUI.reach_problem() != "":
 		return {}
 	return {"at": ClaimPatch.ground(RingCase.RADIO_AT) + Vector3.UP, "verb": RingUI.verb(), "action": &"interact", "ring": true}
+
+
+## Slice 418: E on foot at the camp table, once the vote has come to the ground.
+func _vote_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or VoteUI.reach_problem() != "":
+		return {}
+	return {"at": ClaimPatch.ground(VoteCase.TABLE_AT) + Vector3.UP, "verb": VoteUI.verb(), "action": &"interact", "vote": true}
 
 
 func _drum_sale_target() -> Dictionary:
@@ -2331,6 +2353,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("bridge") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 421: the cold gap, and the bridge over it
+		BridgeUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("vote") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 418: the camp table
+		VoteUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
@@ -3346,8 +3374,9 @@ func _refresh_mine_gate() -> void:
 ## out that it is, on every phone, and never where. The farm says it, at dawn or when the
 ## host is next on it: the day in the line is what keeps it to one.
 func _tell_sentinel() -> void:
-	if FarmCommands.guest or not GameState.sentinel_out or not GameState.quest_state.has(SENTINEL_QUEST) \
-			or QuestEngine.is_done(GameState, SENTINEL_QUEST):
+	# Not once it has been seen: the player knows by then, and the tunnels' hint has said what to do.
+	if FarmCommands.guest or not GameState.sentinel_out or GameState.sentinel_sighted \
+			or not GameState.quest_state.has(SENTINEL_QUEST) or QuestEngine.is_done(GameState, SENTINEL_QUEST):
 		return
 	var line: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), QuestEngine.phone_line(SENTINEL_LINE)])
 	var told: String = "%d %s" % [GameState.world_seed, line]

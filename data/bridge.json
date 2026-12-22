@@ -1,0 +1,185 @@
+{
+  "_note": "The Bridge That Doesn't Fit and Whose Meter?, slice 421. Every number and every line is [PLACEHOLDER]. A strip of frost by the hatch runs 60 °C colder than the hut beside it. B Shift measured the gap out in the cold with an aluminum stick; the surface crew cut the beam in the warm. TRUE_MM is the real gap; the rest follows from the physics in the plan, section 5D. {them} is who speaks for the surface side: TAMSIN once the camp is down, BRAM before that.",
+  "model": {
+    "TRUE_MM": 24000,
+    "STICK_M": 2,
+    "PPM_PER_C": 23,
+    "STEEL_PPM_PER_C": 12,
+    "WARM_C": 20,
+    "COLD_C": -40,
+    "U_TEMP_C": 1,
+    "STICKS_APART_MM": 0.1,
+    "PIN_MM": 5,
+    "WRONG_H": 1,
+    "REACH_M": 3.6
+  },
+  "REPEATS_MM": [24033, 24034, 24032],
+  "map_label": "The cold gap",
+  "map_label_bridge": "The bridge",
+  "verb_called": "Look at the beam",
+  "verb_table": "Work at the long table",
+  "verb_talk": "Talk on the bridge",
+  "verb_choose": "Choose whose meter",
+  "verb_sign": "Sign Form 12",
+  "not_yet": "There is nothing here to look at.",
+  "not_host": "Only the host’s farm can do this.",
+  "players_only": "A player has to do this one.",
+  "on_foot": "Get out and walk there.",
+  "too_far": "Stand by the long table.",
+  "too_far_bridge": "Stand in the middle of the bridge.",
+  "moved_on": "Someone else just did that. Look again.",
+  "bad_job": "That isn’t something you can do here.",
+  "look_first": "Look at the beam first.",
+  "table_first": "Finish the long table first: three measurements, both sticks, both thermometers.",
+  "cause_first": "Say what went wrong first. Then cut.",
+  "bridge_first": "There has to be a bridge first.",
+  "hear_first": "Hear both sides first.",
+  "choose_first": "Choose whose meter first.",
+  "sleep_first": "WENDELL: Not today, please. A choice has to be slept on. It’s on the form.",
+  "final": "WENDELL: It’s in the book now, in ink. It was a good choice. I’d have said so either way.",
+  "same_choice": "That’s the one you have.",
+  "rover_in_way": "AGGIE: Somebody’s left a rover where the bridge goes. Shift it, then we’ll cut.",
+  "all_signed": "It’s signed. All three copies.",
+  "did_look": "AGGIE: Our stick’s never been wrong.\n{them}: Neither has ours.\nWENDELL: Oh dear.",
+  "did_gap": [
+    "%s. AGGIE: Same as I said.",
+    "%s. AGGIE: Same again, near enough. I don’t rush.",
+    "%s. All three sit within %s mm. Whatever this is, nobody was careless."
+  ],
+  "did_match": "Side by side in the warm hut, the two sticks match within %s mm. WENDELL: They’re the same stick! They’re both right! That’s much worse.",
+  "did_temps": "The hut, where the beam was cut: %s °C. The gap, where Aggie measured: %s °C. JUNIPER, up the pipe: Is that a lot? It sounds like a lot.",
+  "cause_careless": "Look at your own three: %s. They’re within %s mm. Careless people don’t miss by the same %s mm three times running.",
+  "cause_stick": "You laid them side by side. They’re %s mm apart over %s m, so about %s mm over the whole gap. You’re looking for %s.",
+  "cause_temperature": "Yes! Out in the cold, Aggie’s stick shrank. A short stick fits in more times, so the gap read long. JUNIPER: So everybody was right and it still didn’t fit?",
+  "span_same": "It lands %s mm past the pin hole, just like before. AGGIE: That’s the number we started with. An hour goes on a new end piece.",
+  "span_wrong_way": "Now it’s %s mm past the hole. It got worse! You went the wrong way. A short stick fits in more times, so the real gap is smaller than it read. An hour goes on a new end piece.",
+  "span_long": "It lands %s mm past the pin hole and jams. {them}: Still too long. An hour goes on a new end piece.",
+  "span_short": "It stops %s mm before the pin hole. AGGIE: You can’t cut a bit back on. An hour goes on a new end piece.",
+  "span_good": "Clunk. Clunk. Both pins drop in. Nobody says anything, and then everybody does. WENDELL: I’ve put the site down as Tunnel 4, ceiling to follow.",
+  "heard_b": "AGGIE: Every door I hung for twenty-six years, I hung by this stick. If it isn’t the meter, what are the doors?",
+  "heard_s_camp": "TAMSIN: Ours came down in the pod with us. Four of us, one stick, one pea. I’d like to keep something that’s right.",
+  "heard_s_bram": "BRAM: I’ve cut every beam on this farm to mine. It’s got my thumb worn into it. You don’t just hand that over.",
+  "chose": "%s it is. You can change your mind until the day ends. Then Wendell writes it in ink.",
+  "signed": "You sign Form 12, three times. Wendell reads it twice. AGGIE: Right. B Shift. Off you go. JUNIPER: Can I come up now?",
+  "endings": {
+    "bar": {
+      "name": "One bar in the middle",
+      "what": "One shared meter bar, in a little glass house on the bridge, kept at %s °C. Both sticks get checked against it. There’s a bench.",
+      "cost": "The cost: both sides retire a stick they were proud of, and somebody has to keep the room warm."
+    },
+    "cards": {
+      "name": "Two sticks and a card",
+      "what": "Both sides keep their stick. Each end gets a flag, a thermometer and a card that says how to correct for the cold.",
+      "cost": "The cost: everybody does the sum, every time. Wendell will check."
+    }
+  },
+  "talk": {
+    "called": [
+      "A black beam lies across a strip of blue frost. You can walk over the frost. A tea trolley can’t.",
+      "One end sits on its pin. The other end sticks out past its pin hole.",
+      "Aggie’s head is out of the hatch. She is glaring at a field radio on the table. Somebody has tied a flag to it.",
+      "AGGIE: They cut it wrong.  {them}, on the radio: We cut it to your number."
+    ],
+    "bridged": [
+      "It holds. Fourteen people and a tea trolley have been over it twice, once for the crossing and once for the look of it.",
+      "Now there are two sticks on one bridge, and the next beam needs one number.",
+      "AGGIE: Ours.  {them}, on the radio: Ours. I’m pointing at it. You’ll have to trust me."
+    ],
+    "heard": [
+      "WENDELL: So. Whose meter? I’ve left a line for it. Either will do. I only need it to be one of them."
+    ],
+    "chosen_today": [
+      "%s chose: %s.",
+      "Anybody can still change it today. Tomorrow it’s in ink, and then there’s Form 12."
+    ],
+    "chosen_after": [
+      "Form 12 is on the rail, squared up with the edge. It has one empty line.",
+      "WENDELL: One signature from the next shift. You’ve seen the work now. You’ve moved the work thirty-three millimeters.",
+      "AGGIE: Take your time. We’ve got the… no. I suppose we haven’t, after this."
+    ],
+    "relieved": [
+      "Juniper comes up the ladder one rung at a time, reading the label on the way.",
+      "She stands on the bridge and looks up. She doesn’t write anything down.",
+      "JUNIPER: Is it always that big?",
+      "AGGIE: Boots, Juniper. …No. Never mind your boots."
+    ],
+    "relieved_camp": [
+      "A paper cup is waiting on the rail with a pea in it. The label says: FROM POSY. ITS NAME IS UP TO YOU."
+    ]
+  },
+  "after": {
+    "bar": [
+      "WENDELL: %s °C in the bar house. I looked in at six, and at seven, in case it was lonely.",
+      "AGGIE: I’m off duty. I’m only sitting here. It happens to be near the bar.",
+      "JUNIPER: I saw a cloud do nothing for an hour. Nobody relieved it.",
+      "JUNIPER: Question ten. Who told the sky it could be that colour?"
+    ],
+    "cards": [
+      "WENDELL: Ask how cold it is. That’s all I ever ask. It’s on the card.",
+      "AGGIE: I did the sum twice. Got it right twice. Nobody was looking, so I’m telling you.",
+      "JUNIPER: Nobody has seen a bird yet. I’m leaving the question open.",
+      "JUNIPER: I made my own card. It says ASK HOW BIG IT IS. It’s for the sky."
+    ]
+  },
+  "away_aggie": [
+    "Her broom is leaning on the wall, dead straight. A card on it says: UP TOP. MIND THE FLOOR."
+  ],
+  "away_wendell": [
+    "A card stands on his chair: GONE UP TO TUNNEL 4 (NO CEILING). BACK BY TEA.",
+    "Under it, smaller: Tea is at four. I have never once been late. This is only so you know."
+  ],
+  "away_juniper": [
+    "Her question list is pinned to the wall. All nine have been crossed out. There are thirty new ones."
+  ],
+  "off_aggie": [
+    "Her broom hangs on a hook now. The card says: OFF DUTY. Someone has underlined it, and then underlined it again."
+  ],
+  "off_wendell": [
+    "The last timecard is clocked off at last. Next to it he has written: 26 years. Lovely shift. Would work again."
+  ],
+  "verb_note": "Read the note",
+  "ui_title": "The long table",
+  "ui_title_bridge": "Whose meter?",
+  "ui_title_after": "On the bridge",
+  "ui_facts": "What you know",
+  "ui_gap": "The gap, with Aggie’s stick, out in the cold:",
+  "ui_gap_none": "Aggie’s first reading: %s",
+  "ui_sticks": "The two sticks, side by side: %s",
+  "ui_sticks_known": "%s mm apart",
+  "ui_temps": "Where the beam was cut: %s. At the gap: %s.",
+  "ui_temp": "%s °C ± %s °C",
+  "ui_unknown": "?",
+  "ui_rule": "Both sticks are aluminum and right at %s °C. For each °C colder, aluminum shrinks %s µm in every meter. The beam is carbon fibre and hardly changes. Steel would have shrunk about %s mm.",
+  "ui_job_look": "Walk along the beam",
+  "ui_job_gap": "Measure the gap again (%s of %s done)",
+  "ui_job_match": "Lay the sticks side by side",
+  "ui_job_temps": "Read both thermometers",
+  "ui_job_hear_b": "Hear Aggie",
+  "ui_job_hear_s": "Hear the radio",
+  "ui_job_sign": "Sign Form 12",
+  "ui_do": "In any order:",
+  "ui_why": "So why is the beam %s mm too long?",
+  "ui_cause_careless": "Somebody measured carelessly",
+  "ui_cause_stick": "One of the sticks is bad",
+  "ui_cause_temperature": "The cold",
+  "ui_span": "Cut the beam to %s",
+  "ui_span_ask": "The gap read %s. How big is it really?",
+  "ui_cut": "Cut it and drop it on the pins",
+  "ui_cost": "A wrong cut costs %s h.",
+  "ui_pins_long": "%s mm too long",
+  "ui_pins_short": "%s mm too short",
+  "ui_pins_hole": "pin hole",
+  "ui_pins_beam": "end of the beam",
+  "ui_sure": "Press again to choose this",
+  "ui_picked": "Chosen: %s",
+  "ui_close": "Close",
+  "ui_misfit": "Nobody’s lying and nobody’s careless, as far as anyone will admit. Find out what’s true.",
+  "ui_measured": "You have three readings, two sticks and two temperatures. Say what went wrong.",
+  "ui_caused": "Work out the true gap, then cut. A short stick fits in more times.",
+  "sign_beam_long": "%s mm TOO LONG",
+  "sign_beam_short": "%s mm TOO SHORT",
+  "sign_radio": "SURFACE SIDE",
+  "sign_card": "ASK HOW COLD IT IS",
+  "sign_bar": "1 m, at %s °C",
+  "sign_cup": "ITS NAME IS UP TO YOU"
+}

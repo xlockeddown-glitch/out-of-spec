@@ -216,7 +216,7 @@ func _ready() -> void:
 	chet_radio.name = "ChetRadio"
 	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
 	add_child(chet_radio)
-	chet_radio.clicked.connect(func() -> void: ChetRadioUI.open_for(self))
+	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
@@ -284,6 +284,7 @@ func _ready() -> void:
 	_transfer.said.connect(_toast)
 	_show_mug_ring()
 	_watch_moods()
+	_hang_guest_tanks()
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -407,7 +408,8 @@ func _build_pairing_tank() -> void:
 
 ## A tarantula in the pairing tank is not in its own.
 func _show_who_is_home() -> void:
-	for tank: Node in get_children():
+	var guests: Node = get_node_or_null(^"GuestTanks")
+	for tank: Node in get_children() + (guests.get_children() if guests != null else []):
 		if not tank is Terrarium or (tank as Terrarium).tarantula == null:
 			continue
 		var id: String = (tank as Terrarium).species_id
@@ -723,6 +725,9 @@ func _show_audit(report: Dictionary) -> void:
 			report.get("day", 0), report.get("waived_names", "")])
 		return
 	if report.get("passed", true):
+		if report.has("stickered"):
+			_toast_fresh(CertaintyCase.line("toast") % [SP811.integer(int(report.get("day", 0))), CertaintyCase.counted("count", (report["stickered"] as Array).size())])
+			return
 		var tagged: int = (report.get("tagged", []) as Array).size()
 		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0) if tagged == 0
 			else "AUDIT DAY %d: PASS, with %d tagged %s. Not a clean audit." % [report.get("day", 0), tagged, TagOut.TAG]) # [PLACEHOLDER]
@@ -805,3 +810,23 @@ func _on_sulk_changed(sulking: bool) -> void:
 		return
 	GameState._count_quest_action(GameState.local_player_id, TWO_SULKING_COUNT)
 	GameState.post_phone("LIN: " + str(DataManager.get_value(&"dialogue_dispatches", "npcs/lin/two_sulking", "")))
+
+
+# --- A Home for Every Spider: the five caught away from the farm -------------------
+
+## Their tanks work as Kestrel's two do: the same panel, the same pickup and the same moods.
+func _hang_guest_tanks() -> void:
+	var guests := GuestTanks.new()
+	guests.name = "GuestTanks"
+	guests.position = Vector3(0.0, 3.52, -1.8)  # [PLACEHOLDER] over everyone's heads, above the plan board
+	add_child(guests)
+	for tank: Terrarium in guests.tanks.values():
+		var click: Clickable = GuestTanks.inspect_of(tank)
+		click.verb = VERB_INSPECT
+		tank.spool_pickup.verb = VERB_SPOOL
+		tank.spool_pickup.clicked.connect(_on_kestrel_spool_clicked.bind(tank.species_id))
+		click.clicked.connect(_on_kestrel_tank_clicked.bind(tank.species_id))
+		_moody_tanks[tank] = click
+		click.clicked.connect(_say_mood.bind(tank))
+		tank.sulk_changed.connect(_on_sulk_changed)
+	_show_who_is_home()

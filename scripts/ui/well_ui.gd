@@ -388,11 +388,12 @@ func _begin() -> bool:
 
 
 ## Shows the host's reply and puts the buttons back to what is legal now.
-func _settle(answer: Variant) -> void:
+func _settle(answer: Variant, was_take: bool = false) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
-	_taking = false
+	if was_take:
+		_taking = false  # Another job's answer says nothing of a Take that is still on its way.
 	_felt_at = -1
 	if said_by(answer) in [line("feel_low"), line("feel_in"), line("feel_high")]:
 		_felt_at = int(answer.view.valve)  # The host's notch: this screen's copy may be a moment behind.
@@ -410,7 +411,7 @@ func _job(key: String) -> void:
 	if not _begin():
 		return
 	var answer: Variant
-	_taking = key.begins_with("take_")
+	_taking = _taking or key.begins_with("take_")  # An earlier screen's Take may still be out.
 	match key:
 		"setup":
 			answer = await FarmCommands.request(&"well_setup", [])
@@ -438,7 +439,7 @@ func _job(key: String) -> void:
 			answer = await FarmCommands.request(&"well_station", [""])
 		_:
 			answer = "No such job."
-	_settle(answer)
+	_settle(answer, key.begins_with("take_"))
 
 
 # --- Keys and pad -----------------------------------------------------------------

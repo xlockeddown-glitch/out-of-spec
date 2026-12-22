@@ -160,6 +160,20 @@ func test_the_menu_has_the_row_and_the_pick_opens_it() -> String:
 		return "" if not RoverController.input_blocked else "The rover must be free again.")
 
 
+func test_a_scene_with_no_camera_says_so() -> String:
+	var said: Array[String] = []
+	var hear: Callable = func(text: String) -> void: said.append(text)
+	GameState.phone_message.connect(hear)
+	var bare := Node.new()
+	_tree().root.add_child(bare)
+	var made: PhotoMode = PhotoMode.open_from(bare)
+	bare.free()
+	GameState.phone_message.disconnect(hear)
+	if _tree().root.get_camera_3d() != null:
+		return ""  # something else owns the view: nothing to test here
+	return "" if made == null and said == [PhotoMode.NO_VIEW] else "It must say why nothing opened: %s" % [said]
+
+
 func test_the_pad_and_the_keys_work_it() -> String:
 	return await _in_scene(PHOBOS, func(scene: Node) -> String:
 		var root: Window = _tree().root

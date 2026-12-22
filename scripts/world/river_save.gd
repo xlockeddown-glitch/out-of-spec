@@ -12,7 +12,7 @@ const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What 
 const PUMP_PHONE_TEXT: String = "COLONY WORKS: We put a pump house on the west bank and cleared the ground round it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const TRUCK_PHONE_TEXT: String = "COLONY WORKS: An iced coffee truck now drives round the station. We filled in the holes on its way, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const CAMP_PHONE_TEXT: String = "COLONY WORKS: We are keeping a patch of ground west of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
-const B_SHIFT_PHONE_TEXT: String = "COLONY WORKS: We are keeping the ground round an old hatch east of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
+const B_SHIFT_PHONE_TEXT: String = "COLONY WORKS: We are keeping some ground east of the farm clear, round an old hatch and north of it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 
 
 ## Returns how many things were taken up or moved.

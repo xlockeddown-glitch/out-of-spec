@@ -3,7 +3,9 @@ extends RefCounted
 ## Skill XP for on-foot areas. The host pays whoever sent the command (`before` and `pay`, called
 ## by FarmCommands.execute for its own presses and a guest's), so a friend earns what the host does.
 ## Levels and cells have no command: the scene counts the host's own, and `walked` counts a guest's
-## from the poses the host accepts. A guest's word for XP is never taken.
+## from the poses the host accepts. Air and the vent map are used on the presser's own screen: a
+## guest says which (FarmCommands.use_walk_aid), and the host pays if they stand by it, once a visit.
+## A guest's word for XP is never taken.
 
 ## What each solve pays: skill -> points. Every number is a [PLACEHOLDER].
 const PAYS: Dictionary = {
@@ -20,17 +22,22 @@ const PAYS: Dictionary = {
 	"frozen_door": { "bypass": 2 },
 	"level": { "spelunking": 1 },
 	"next_level": { "navigation": 1 },  # each level after the visit's first
+	"refill": { "suit_ops": 1 },  # an air station or tank used
+	"map": { "navigation": 3 },  # the vent map picked up
 	"explored": { "navigation": 1, "spelunking": 1 },  # every EXPLORE_CELLS cells of the vent maze
 }
 const COMMANDS: Array[StringName] = [&"pull_walk_lever", &"loot_walk_cache", &"turn_walk_valve", &"pull_walk_switch", &"step_walk_plate"]
 const EXPLORE_CELLS: int = 20
 const FAR_CACHE: String = "c4"
+const VENT_MAP: String = "vent_map"
 ## A guest who goes out and back in within this time of the visit's start is still on that visit,
 ## ms [PLACEHOLDER]: the host's own player has two scene changes to sit through.
 const SAME_VISIT_MS: int = 10000
 
-## The host's memory of its guests' visits: player id -> area id -> { "began": ms, "levels": Array, "cells": Dictionary }.
+## The host's memory of its guests' visits: player id -> area id -> { "began": ms, "levels": Array, "cells": Dictionary, "used": Array }.
 static var _visits: Dictionary = {}
+## The heaters each player has been paid for: player id -> { "area id/piece id": true }.
+static var _heaters: Dictionary = {}
 
 
 static func award(skill_id: String, points: int, player_id: String = "", farm: Node = GameState) -> void:
@@ -61,6 +68,12 @@ static func pay(farm: Node, player_id: String, action: StringName, arguments: Ar
 	var state: WalkAreaState = farm.walk_area_state(arguments[0])
 	var opened: bool = state.solved.size() > (was["solved"] as Array).size()
 	for what: String in _solved(state.area, action, str(arguments[1]), opened, was["carrying"]):
+		if what == "heater":
+			var found: Dictionary = _heaters.get_or_add(player_id, {})
+			var key: String = "%s/%s" % [state.area.id, arguments[1]]
+			if found.has(key):
+				continue  # a heater picked up again, after it thawed a door, is not a new find
+			found[key] = true
 		award_for(what, player_id, farm)
 
 
@@ -92,12 +105,12 @@ static func _solved(area: WalkArea, action: StringName, object_id: String, opene
 	return []
 
 
-## A cache's own scavenging XP is GameState.loot_walk_cache's; this is what comes on top. A cache
-## with items or a pickup gives nothing more, as it always was.
+## A cache's own scavenging XP is GameState.loot_walk_cache's; this is what comes on top, whatever
+## else the cache holds. A pickup (the lava crawl's breaker) gives nothing more.
 static func _found(area: WalkArea, cache_id: String) -> Array[String]:
 	var out: Array[String] = []
 	var reward: Dictionary = area.cache_in(cache_id)["reward"]
-	if reward.has("pickup") or reward.has("items"):
+	if reward.has("pickup"):
 		return out
 	if not reward.get("standards", []).is_empty() or not reward.get("decor", []).is_empty():
 		out.append("rare_find")
@@ -111,11 +124,9 @@ static func _found(area: WalkArea, cache_id: String) -> Array[String]:
 static func walked(farm: Node, player_id: String, area: WalkArea, at: Vector3, entering: bool, now_ms: int) -> void:
 	if area.levels.is_empty() and area.id != VentMaze.ID:
 		return
-	var visits: Dictionary = _visits.get_or_add(player_id, {})
-	if not visits.has(area.id) or (entering and absi(now_ms - int(visits[area.id]["began"])) >= SAME_VISIT_MS):
-		visits[area.id] = { "began": now_ms, "levels": [], "cells": { area.spawn_cell: true } }
-	var levels: Array = visits[area.id]["levels"]
-	var cells: Dictionary = visits[area.id]["cells"]
+	var visit: Dictionary = _visit(player_id, area, entering, now_ms)
+	var levels: Array = visit["levels"]
+	var cells: Dictionary = visit["cells"]
 	var cell: Vector2i = area.world_to_cell(at)
 	var level: int = area.level_of(cell)
 	var new_level: bool = level >= 0 and not level in levels
@@ -132,6 +143,42 @@ static func walked(farm: Node, player_id: String, area: WalkArea, at: Vector3, e
 			award_for("explored", player_id, farm)
 
 
-## Forgets every guest's visit.
+## The guest's visit to `area`, begun now when there is none or when they come in again long after.
+static func _visit(player_id: String, area: WalkArea, entering: bool, now_ms: int) -> Dictionary:
+	var visits: Dictionary = _visits.get_or_add(player_id, {})
+	if not visits.has(area.id) or (entering and absi(now_ms - int(visits[area.id]["began"])) >= SAME_VISIT_MS):
+		visits[area.id] = { "began": now_ms, "levels": [], "cells": { area.spawn_cell: true }, "used": [] }
+	return visits[area.id]
+
+
+## An air tank has no id of its own: its cell names it.
+static func tank_id(cell: Vector2i) -> String:
+	return "air:%s" % cell
+
+
+## What `object_id` is, of the things a walker uses on their own screen: { "cell", "pays": an entry
+## of PAYS }, or {}.
+static func aid(area: WalkArea, object_id: String) -> Dictionary:
+	var refill: Dictionary = area.refill_in(object_id)
+	if not refill.is_empty():
+		return { "cell": refill["cell"], "pays": "refill" }
+	for cell: Vector2i in area.air_refills:
+		if tank_id(cell) == object_id:
+			return { "cell": cell, "pays": "refill" }
+	var piece: Dictionary = area.piece_in(object_id)
+	return { "cell": piece["cell"], "pays": "map" } if piece.get("kind", "") == "map" else {}
+
+
+## Host: a guest standing by `object_id` used it. Each pays once a visit; how much air they had
+## left is theirs to know, so it is not asked.
+static func aid_used(farm: Node, player_id: String, area: WalkArea, object_id: String, now_ms: int) -> void:
+	var used: Array = _visit(player_id, area, false, now_ms)["used"]
+	if not object_id in used:
+		used.append(object_id)
+		award_for(aid(area, object_id)["pays"], player_id, farm)
+
+
+## Forgets every guest's visit and every heater paid for.
 static func forget() -> void:
 	_visits.clear()
+	_heaters.clear()

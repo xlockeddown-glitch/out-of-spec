@@ -377,7 +377,7 @@ func _talk_text(stage: String) -> String:
 	if stage == "places_known":
 		return _lines("ui_tell_first")
 	if _told_before:
-		return RingCase.after_line(GameClock.get_day_index())
+		return VoteCase.radio_line(GameState, GameClock.get_day_index())
 	var stay: int = int(RingCase.state_of(GameState).places)
 	return _lines("ui_told") % [RingCase.say(stay), RingCase.say(RingCase.num("PEOPLE") - stay)]
 

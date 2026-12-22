@@ -181,6 +181,21 @@ func test_drift_alone_shows_nothing_and_the_note_gives_no_reading() -> String:
 		return "" if str(drifted[1]).contains("overdue 8 d") else "The line is '%s'." % drifted[1])
 
 
+func test_the_rain_note_keeps_its_cause_under_a_sticker() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_overdue(farm, HYGRO, 2)
+		var plain: String = Glitches.rain_note(farm, HYGRO, DAY)
+		if not plain.contains("Hygrometer: overdue 2 d.") or plain.to_lower().contains("sticker"):
+			return "The line is '%s'." % plain
+		farm.certainty_state = CertaintyCase.begin(1)
+		farm.certainty_state.stickers[HYGRO] = DAY
+		var stickered: String = Glitches.rain_note(farm, HYGRO, DAY)
+		farm.certainty_state = {}
+		if not stickered.contains("Hygrometer: overdue 2 d, under a green sticker.") or stickered.contains("PRESUMED"):
+			return "The line is '%s'." % stickered
+		return "")
+
+
 func test_host_guest_and_a_loaded_save_agree() -> String:
 	_forget_brushing()
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
@@ -290,6 +305,18 @@ func test_a_web_goes_by_itself_once_someone_else_calibrates_it() -> String:
 		if bench._glitch_layer.web_id != "" or bench._found_value.text == "--":
 			return "The web stays on an instrument in date."
 		return "" if not bench._glitch_layer._note.visible else "It still rains.")
+
+
+func test_a_result_on_screen_is_kept_when_a_web_goes_by_itself() -> String:
+	return await _at_bench(func() -> void: _overdue(GameState, HYGRO, 8), func(bench: CalBenchUI) -> String:
+		bench._result_label.text = "SEALED: a line the player has to read."
+		GameState.hygrometer.cal_due_day = 1000
+		bench._glitch_layer.refresh(GameState, DAY)
+		if not bench._result_label.text.begins_with("SEALED: a line the player has to read."):
+			return "The result was wiped: %s" % bench._result_label.text
+		if bench._result_label.text.contains(BenchGlitchLayer.WEB_TEXT):
+			return "The web line is still up."
+		return "")
 
 
 ## The same calibration with a web and rain, and with neither, writes the same record.

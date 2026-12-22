@@ -81,7 +81,8 @@ func _process(delta: float) -> void:
 	super(delta)
 	# Every way out goes through a swap: the airlock, its key, the Loom's DRIVE.
 	var swapping: bool = SceneSwitcher.is_busy()
-	if swapping and not _swapping:
+	# A load's own swap is no one walking out: the hush after a load keeps the door shut.
+	if swapping and not _swapping and _hush_s <= 0.0:
 		_start(_door(), &"airlock")
 	_swapping = swapping
 

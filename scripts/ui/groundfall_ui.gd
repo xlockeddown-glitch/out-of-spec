@@ -365,7 +365,7 @@ func button_for(key: String) -> Button:
 
 ## A line from one of the four. Only this player hears it.
 func _say(who: String) -> void:
-	_said.text = PlayerText.glue(GroundfallCase.daily_line(who, GameClock.get_day_index()))
+	_said.text = PlayerText.glue(VoteCase.daily_line(GameState, who, GameClock.get_day_index()))
 
 
 func _pick(choice: String) -> void:
