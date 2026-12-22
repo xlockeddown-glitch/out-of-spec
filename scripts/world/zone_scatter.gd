@@ -616,7 +616,12 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 		elif zone_id == AquiferDepth.ZONE:
 			plain.append_array(AQUIFER_DEPTH_DECOR)
 		elif zone_id == MineDepth.ZONE:
-			plain.append_array(MINE_DEPTH_DECOR)
+			var plan: Dictionary = MinePlans.plan_of(layout_data)
+			if plan.is_empty():
+				plain.append_array(MINE_DEPTH_DECOR)
+			else:
+				plain.append_array(MinePlans.decor_cells(plan))
+				plain.append(Vector2i(14, 15))  # the landing's stencil sign
 		elif zone_id == IceDepth.ZONE:
 			plain.append_array(IceSlick.slick_cells(world_seed, depth, day))
 			plain.append_array(ICE_DEPTH_DECOR)

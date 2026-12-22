@@ -162,36 +162,18 @@ static func fell_back(zone: String, depth: int, world_seed: int, day: int, layou
 	var rooms: Array[Rect2i] = layout_data["rooms"]
 	var grid: PackedStringArray = candidate_grid(zone, depth, world_seed, day, layout_data)
 	if zone == MineDepth.ZONE:
-		var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
-		var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-		var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
-		used.append_array(ZoneDepth._kept_clear(depth))
-		for fall: Dictionary in layout_data["rockfalls"]:
-			used.append(fall["cell"])
-		var finds: Array = MineDepth._finds(base, grid, rooms, used, depth)
-		return not MineDepth._shafts_connected(grid, used, mouths, finds)
+		return not layout_data.has("plan")
 	if IceDepth.has_way_down(depth):
 		used.append(ZoneDepth.HATCH_CELL)
 	var cavern_finds: Array = IceDepth._finds(base, grid, rooms, used, depth)
 	return not IceDepth._caverns_connected(grid, used, cavern_finds)
 
 
-## The grid the new carve (Mine shafts, Ice caverns) would give; empty for other zones.
+## The grid the new carve (Mine floor plans, Ice caverns) would give; empty for other zones.
 static func candidate_grid(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> PackedStringArray:
 	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
 	if zone == MineDepth.ZONE:
-		var rooms: Array[Rect2i] = layout_data["rooms"]
-		var cells: Array = MineDepth._blank_cells()
-		for room: Rect2i in rooms:
-			MineDepth._carve(cells, room)
-		for area: Rect2i in MineDepth.CARVES:
-			MineDepth._carve(cells, area)
-		var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
-		var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-		MineDepth._carve(cells, Rect2i(8, west_y, 5, 2))
-		MineDepth._carve(cells, Rect2i(11, east_y, 5, 2))
-		MineDepth._carve_shafts(cells, base, depth)
-		return MineDepth._join(cells)
+		return MinePlans.floor_for(world_seed, depth, day)["grid"]
 	if zone == IceDepth.ZONE:
 		var cavern_cells: Array = IceDepth._blank_cells()
 		IceDepth._carve_caverns(cavern_cells, base)
