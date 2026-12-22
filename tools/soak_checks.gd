@@ -63,6 +63,17 @@ static func not_finite(value: Variant, path: String = "") -> Array[String]:
 	return out
 
 
+## A difference that means nothing: the count a step that counts from ever began at, which nobody reads
+## (QuestEngine.step_count) and a load brings down.
+static func is_idle_base(row: String) -> bool:
+	var path: PackedStringArray = row.get_slice(":", 0).split("/")
+	if path.size() < 4 or path[-2] != "base":
+		return false
+	return QuestEngine.quests().any(func(quest: Dictionary) -> bool:
+		return str(quest["id"]) == path[-3] and (quest["steps"] as Array).any(func(step: Dictionary) -> bool:
+			return str(step["id"]) == path[-1] and bool(step.get("ever", false))))
+
+
 ## The save as the game writes it: it must be loadable, and load and save again to the same farm.
 static func round_trip(farm: Node, data: Dictionary) -> Array:
 	var problem: String = farm.farm_dict_problem(data)
@@ -119,7 +130,7 @@ static func dangling(farm: Node, words: RefCounted) -> Array:
 			gone.call("rover_owners without a place", rover)
 	for job: Dictionary in farm.active_jobs:
 		var quest: String = str(job.get("quest", ""))
-		if quest != "" and not quest in quests:
+		if quest != "" and not quest in quests and not quest.begins_with(CollapseCase.WALK_IN):
 			gone.call("active_jobs quest", quest)
 		if quest == "" and farm.job_standards(job).is_empty():
 			gone.call("active_jobs with no standard owned", job.get("id"))

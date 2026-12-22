@@ -17,14 +17,11 @@ const SAID: Dictionary[String, Array] = {
 	"quiet_": [["step", "enter"], ["step", "look"], ["step", "meet"], ["step", "eat"], ["step", "count"], ["step", "ask"], ["step", "watch"], ["step", "m4"], ["step", "m2"], ["step", "m1"], ["answer", "dead", 200], ["answer", "most", 5000], ["answer", "alarm", 4000], 
 		["step", "beds"], ["answer", "places", 34], ["step", "hear_philippa"], ["step", "hear_bertram"], ["step", "hear_hush"], ["step", "plan_one"], ["step", "ready"],
 		["step", "next"], ["step", "next"], ["step", "next"], ["step", "next"], ["step", "next"], ["step", "hand_out"]],
-	"door_": [["hold", 1.0], ["hold", 2.0], ["grease"], ["hold", 1.0], ["hold", 2.0], ["wipe"]],
+	"door_": [["hold", 1.0], ["hold", 2.0], ["grease"], ["wipe"], ["grease"], ["hold", 1.0], ["hold", 2.0]],
 	"hygro_": [["open"], ["clue", "lin"], ["clue", "paper"], ["check", "30"], ["check", "50"], ["check", "75"], ["tie", "seal"], ["tie", "door"], ["fix", "add"], ["fix", "leave"], ["fix", "off"], ["cause", "spiders"], ["cause", "date"], ["cause", "high"], ["cause", "kestrel"], ["catch", "dry"]],
 	"old_std_": [["hear"], ["run", "mass", "a"], ["run", "mass", "b"], ["call", "mass", "worn"], ["call", "mass", "within"], ["run", "block", "a"], ["run", "block", "b"], ["call", "block", "worn"], ["call", "block", "within"], ["run", "thermometer", "a"], ["run", "thermometer", "b"], ["call", "thermometer", "worn"], ["call", "thermometer", "within"], ["effect", "heavy"], ["effect", "light"], ["file"]],
-	"chet_": [["hear"], ["guess", "can"], ["guess", "kettle"], ["guess", "bucket"], ["name", "times"], ["use", "liters"], ["judge", "unsure"], ["measure"], ["notch"], ["judge", "yes"], ["lever"]],
+	"chet_": [["hear"], ["lever"], ["hear"], ["guess", "can"], ["guess", "kettle"], ["guess", "bucket"], ["name", "times"], ["use", "liters"], ["judge", "unsure"], ["measure"], ["notch"], ["judge", "yes"]],
 	"certainty_": [["step", "hear"], ["step", "subscribe"]],
-	"recal_": [["start", []], ["send"], ["ask"]],
-	"transfer_": [["sign"], ["read", "ice"], ["read", "gallium"], ["call", "in"], ["call", "unsure"], ["call", "out"], ["kettle"]],
-	"maybe_": [["tea"], ["hold_bench", true]],
 }
 
 
@@ -69,7 +66,8 @@ static func survey(farmer: RefCounted) -> int:
 
 ## Roz's rig, from the pad to the last pipe: it stands at the stake and minds the line's true pressure.
 static func well(farmer: RefCounted) -> void:
-	if not ClaimCase.is_good(GameState.claim_state):
+	# The gauge check needs Bram's WD-1. Without it the farmer waits a while, then listens to the well instead.
+	if not ClaimCase.is_good(GameState.claim_state) or not GameState.owned_standards.has("reference_gauge") and GameClock.get_day_index() < 40:
 		return
 	await farmer.on_foot(WellRig.seam_of(GameState))
 	await farmer.act(&"well_setup")
@@ -80,6 +78,8 @@ static func well(farmer: RefCounted) -> void:
 	await farmer.act(&"well_bolt")
 	await farmer.act(&"well_check")
 	await farmer.act(&"well_trim")
+	if int(state.pipes) == 0:
+		await farmer.act(&"well_reset", [-1, -1, -1])
 	for i: int in 40:
 		state = GameState.well_state
 		if str(state.stage) == "done":
@@ -121,6 +121,8 @@ static func barrel(farmer: RefCounted) -> void:
 		if float(GameState.barrel_secret.get("kg", 0.0)) >= BarrelCase.num("GOOD_LO") + 5.0 or not await farmer.act(&"barrel_wait"):
 			break
 	await farmer.act(&"barrel_pump", [false] + bare)
+	if not marmalade and not farmer.tally.has(&"barrel_drain"):
+		await farmer.act(&"barrel_drain", bare)  # once, to see that it does
 	for i: int in 8:
 		if float(GameState.barrel_secret.get("kg", 0.0)) <= BarrelCase.num("GOOD_HI") or not await farmer.act(&"barrel_drain", bare):
 			break
@@ -134,17 +136,6 @@ static func barrel(farmer: RefCounted) -> void:
 		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
 		await farmer.drive(Vector2(bay.x, bay.z))
 		await farmer.act(&"marmalade_sell", [-1, ""])
-
-
-## The farm's end of the Larder: the crate, the harvests and the rocket. The dock's end is in the moon trip.
-static func larder(farmer: RefCounted) -> void:
-	await farmer.in_rover()
-	await farmer.act(&"larder_crate")
-	await farmer.drive(Shuttle.TERMINAL_AT + Vector2(0, 2))
-	await farmer.act(&"larder_harvest")
-	for wax: String in OrangeSeal.WAXES:
-		await farmer.act(&"larder_seal", [wax, OrangeSeal.LABELS[0]])
-	await farmer.act(&"larder_export")
 
 
 static func coffee(farmer: RefCounted) -> void:
@@ -166,15 +157,9 @@ static func coffee(farmer: RefCounted) -> void:
 ## Odd jobs in the dome that no quest asks for: beds, shelves, trays' floor, the clothes on the robot.
 static func home(farmer: RefCounted, words: RefCounted) -> void:
 	if farmer.money() > farmer.KEEP_CR * 2:
-		await farmer.act(&"upgrade_house", [int(GameState.house_state.get("tier", 0)) + 1])
-		await farmer.act(&"buy_decor", [farmer._one(words.ids["decor"])])
 		await farmer.act(&"buy_substrate", [farmer._one(words.ids["substrates"])])
 	for tank: String in ["main"] + GameState.enclosures.keys():
 		await farmer.act(&"lay_substrate", [tank, farmer._one(words.ids["substrates"])])
-	for i: int in 3:
-		var cell := Vector3i(farmer.rng.randi_range(-4, 6), 0, farmer.rng.randi_range(-4, 6))
-		for piece: Variant in GameState.decor_found.keys():
-			await farmer.act(&"place_decor", [str(piece), cell, farmer.rng.randi_range(0, 3)])
 	await farmer.act(&"set_lab_coat_color", [farmer._one(["white", "teal", "navy", "gray"])])
 	for certificate: Variant in (GameState.xp_certificates.get(farmer.who, {}) as Dictionary).keys():
 		for skill: String in GameState.skill_ids():

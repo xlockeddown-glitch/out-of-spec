@@ -3,6 +3,8 @@
 #
 #   tools/soak.sh quick [out]          about two minutes: each farmer for 5 days, and 2 days with a guest
 #   tools/soak.sh full  [out]          the whole set, about an hour on 4 cores
+#   tools/soak.sh late  [out]          three farms played to day 60, then 60 days of what only an old farm has
+#   tools/soak.sh mornings [out]       ten seeds, 40 days, the farm closed and opened every morning
 #   tools/soak.sh old   [out] <commit>...   saves made by old builds, then played on for 10 days here
 #   tools/soak.sh one <name> [out] <words for soak.gd>...    one run, to see a fault again
 #
@@ -73,6 +75,26 @@ case "$kind" in
 		wait
 		with_guest coop-1 farmer=careful guest=careful seed=1 days=20 &
 		with_guest coop-2 farmer=careful guest=random seed=2 days=20 &
+		wait ;;
+	late)
+		# Seed 2 lets its calibrations slide until the lab loses its accreditation, seed 3 fills the shelf of farms.
+		# The guest joins an old farm too.
+		extra=("" "" slide=2 farms)
+		for seed in 1 2 3; do
+			room
+			{
+				play "$repo" soak.gd "day60-$seed" farmer=careful "seed=$seed" days=59 "save=$out/day60-$seed.save"
+				play "$repo" soak.gd "late-$seed" farmer=careful "seed=$seed" days=60 late views "load=$out/day60-$seed.save" ${extra[$seed]}
+			} &
+		done
+		wait
+		room; play "$repo" soak.gd late-forgetful farmer=forgetful seed=1 days=60 late "load=$out/day60-1.save" &
+		wait
+		with_guest late-coop-1 farmer=careful guest=careful seed=1 days=40 late "load=$out/day60-1.save" &
+		with_guest late-coop-2 farmer=careful guest=careful seed=2 days=40 late "load=$out/day60-2.save" &
+		wait ;;
+	mornings)
+		for seed in 1 2 3 4 5 6 7 8 9 10; do room; play "$repo" soak.gd "mornings-$seed" farmer=careful "seed=$seed" days=40 reopen=1 & done
 		wait ;;
 	old)
 		# Each old build is checked out beside this one, plays ten days its own way and saves.
