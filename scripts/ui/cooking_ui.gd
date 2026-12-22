@@ -1,7 +1,7 @@
 class_name CookingUI
 extends Control
-## Slice 330: the kitchen panel. Tabs: COOK (known recipes and the dishes in hand to eat),
-## EXPERIMENT (try ingredients together), RECIPE BOOK (what you know, what is locked, hints).
+## Slice 330: the kitchen panel. Tabs: COOK (known recipes and the dishes in hand to eat
+## or hand to a friend), EXPERIMENT (try ingredients together), RECIPE BOOK (what you know, what is locked, hints).
 ## Every command goes through FarmCommands, so a guest asks the host. Every text is a [PLACEHOLDER].
 
 const TAB_COOK: int = 0
@@ -17,6 +17,8 @@ var _close_button: Button
 ## The experiment pot: ingredient ids, one per unit.
 var _pot: Array[String] = []
 var _busy: bool = false
+## The dish being handed over: its friends to pick from show under it. "" for none.
+var _giving: String = ""
 
 
 func _ready() -> void:
@@ -65,6 +67,7 @@ func _ready() -> void:
 func open() -> void:
 	_note.text = ""
 	_pot.clear()
+	_giving = ""
 	show()
 	_show_tab(tab)
 	_tab_buttons[tab].grab_focus()
@@ -85,6 +88,7 @@ func _pid() -> String:
 
 func _show_tab(index: int) -> void:
 	tab = index
+	_giving = ""
 	_refresh()
 
 
@@ -163,9 +167,61 @@ func _build_cook() -> void:
 		eat.disabled = _busy
 		eat.pressed.connect(_eat.bind(str(dish["id"])))
 		row.add_child(eat)
+		if GameState.players_present().size() > 1:
+			_add_give(row, str(dish["id"]))
 	var active: Array[Dictionary] = MealBuffs.active(_pid())
 	for buff: Dictionary in active:
 		_body.add_child(_text("Active: %s +%d %% (%d s left)" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), ceili(float(buff["remaining_s"]))], PlanBoardUI.AMBER, 16))
+
+
+## GIVE beside EAT, for a farm with company; pressed, the friends within reach show under the
+## dish. Every text is a [PLACEHOLDER].
+func _add_give(row: HBoxContainer, dish_id: String) -> void:
+	var give: Button = PlanBoardUI._button("GIVE")
+	give.disabled = _busy
+	give.pressed.connect(_pick_friend.bind("" if _giving == dish_id else dish_id))
+	row.add_child(give)
+	if _giving != dish_id:
+		return
+	var friends: Array[String] = GameState.plate_friends(GameState.local_player_id)
+	if friends.is_empty():
+		_body.add_child(_text("Nobody else is in the dome to take it.", PlanBoardUI.AMBER, 16))
+		return
+	var hands := HFlowContainer.new()
+	hands.name = "Friends"
+	hands.alignment = FlowContainer.ALIGNMENT_END
+	_body.add_child(hands)
+	for friend_id: String in friends:
+		var to: Button = PlanBoardUI._button("TO %s" % CoopUI.player_name(friend_id))
+		to.disabled = _busy
+		to.pressed.connect(_give.bind(dish_id, friend_id))
+		hands.add_child(to)
+
+
+## Opens or closes the friends under a dish, and puts a pad on the first of them.
+func _pick_friend(dish_id: String) -> void:
+	if _busy:
+		return
+	_giving = dish_id
+	_refresh()
+	var hands: Node = _body.get_node_or_null("Friends")
+	(hands.get_child(0) as Button if hands != null else _tab_buttons[tab]).grab_focus()
+
+
+func _give(dish_id: String, friend_id: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var answer: Variant = await FarmCommands.request(&"give_dish", [dish_id, friend_id])
+	_busy = false
+	if str(answer) == "":
+		_giving = ""
+		_note.text = "You hand %s the %s." % [CoopUI.player_name(friend_id), Cooking.dish_name(dish_id)]
+	else:
+		_note.text = str(answer)
+	_refresh()
+	if visible:
+		_tab_buttons[tab].grab_focus()
 
 
 func _cook(recipe_id: String) -> void:

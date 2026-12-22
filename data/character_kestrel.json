@@ -127,7 +127,7 @@
       "mood": "upbeat",
       "strength": 25,
       "friendship": 5,
-      "reason": "[PLACEHOLDER] Kestrel got a lensberry and put it at the front of her case.",
+      "reason": "[PLACEHOLDER] Kestrel got something she likes and put it at the front of her case.",
       "is": "liked"
     },
     {
@@ -242,11 +242,21 @@
       "liked": "[PLACEHOLDER] A lensberry. Grown to a spec, by the look of it. This one I keep.",
       "neutral": "[PLACEHOLDER] Received. Not my favorite, and not a complaint. It can sit in the case.",
       "disliked": "[PLACEHOLDER] Biscuit reed. Not my trade. Next time, a lensberry."
+    },
+    "dishes": {
+      "liked": {
+        "lensberry_mush": "[PLACEHOLDER] Lensberry. Crushed, nothing added. I respect a short list.",
+        "deep_soup_ration": "[PLACEHOLDER] The ration soup. Nobody else will touch it. That is how I know it will be there."
+      },
+      "disliked": {
+        "reed_porridge": "[PLACEHOLDER] Biscuit reed, but hot. You changed the terms. The answer is the same."
+      },
+      "neutral": "[PLACEHOLDER] A cooked meal. There is no line for it on my list. I will write one."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] That lensberry is still the best line I wrote all week.",
+    "gift_liked": "[PLACEHOLDER] What you gave me is still the best line I wrote all week.",
     "gift_disliked": "[PLACEHOLDER] My price on biscuit reed has not moved. It is still no.",
     "quest_done": "[PLACEHOLDER] Your job closed. The number held. I noticed.",
     "quest_declined": "[PLACEHOLDER] You left the offer where it was. I have not crossed it out.",
