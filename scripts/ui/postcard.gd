@@ -12,6 +12,10 @@ const PICTURE_PX := Vector2i(1536, 864)
 const MARGIN_PX: int = 56
 const FOOT_PX: int = 268
 const CARD_PX := Vector2i(PICTURE_PX.x + 2 * MARGIN_PX, PICTURE_PX.y + MARGIN_PX + FOOT_PX)
+## The most a file in the folder may be, and the most pixels its picture may have [PLACEHOLDER]: a postcard is
+## a few MB and about two million pixels, so these leave room and no more.
+const MAX_FILE_BYTES: int = 32 * 1024 * 1024
+const MAX_PIXELS: int = 16 * 1024 * 1024
 const STAMP_PX := Vector2(132, 156)
 
 const FARM_NAME: String = "The farm, Mars"
@@ -160,11 +164,24 @@ static func all(folder: String = FOLDER) -> PackedStringArray:
 	return PackedStringArray(names)
 
 
-## A kept postcard, or null if the file is not a picture any more.
+## A kept postcard, or null if the file is not a picture any more, or is far bigger than a postcard
+## ever is (a file put in the folder by hand): its size and its width and height are looked at first.
 static func read(path: String) -> Image:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return null
+	var length: int = file.get_length()
+	file.close()
+	if length > MAX_FILE_BYTES:
+		return null
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
 	# Looked at first: the engine logs an error for a file that is no PNG.
-	if bytes.size() < 8 or bytes.slice(0, 8) != PackedByteArray([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]):
+	if bytes.size() < 24 or bytes.slice(0, 8) != PackedByteArray([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]):
+		return null
+	# The header's width and height, big-endian at 16 and 20, before anything is unpacked.
+	var wide: int = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19]
+	var high: int = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23]
+	if wide <= 0 or high <= 0 or wide * high > MAX_PIXELS:
 		return null
 	var image := Image.new()
 	return image if image.load_png_from_buffer(bytes) == OK and not image.is_empty() else null

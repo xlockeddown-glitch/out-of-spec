@@ -1088,7 +1088,7 @@ func _last_record_text(instrument_id: String) -> String:
 		verdict += ", NO STANDARD"
 	var grade: String = MinigameScore.grade_line(record)
 	return "Last cal: day %d by %s, as-found %s (%s).%s %s" % [
-		record["day"], GameState.performer_name(record.get("performed_by", "")), sensor.format_value(record["as_found"] as float),
+		record["day"], GameState.record_performer_name(record), sensor.format_value(record["as_found"] as float),
 		verdict, " " + grade + "." if grade != "" else "", due]
 
 

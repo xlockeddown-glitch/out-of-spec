@@ -249,6 +249,17 @@ static func no_evidence(farm: Node) -> Array[String]:
 		return above != "" and farm._untraceable_since_cal.has(above) and not farm.suspect_units.has(id))
 
 
+## A standard has just been adjusted without a traceable one, outside the long recal: its as-found
+## says nothing about the time before, so what rests on it is suspect now, as start() does. Says so.
+static func lose_evidence(farm: Node, standard_id: String) -> Array[String]:
+	var lost: Array[String] = no_evidence(farm).filter(func(id: String) -> bool: return rests_on(farm, id) == standard_id)
+	for id: String in lost:
+		farm.suspect_units[id] = GameClock.get_day_index()
+	if not lost.is_empty():
+		farm.post_phone(line("no_evidence") % ", ".join(lost.map(func(id: String) -> String: return farm.instrument_name(id))))
+	return lost
+
+
 ## What accepting hangs a tag on: everything overdue or suspect.
 static func to_tag(farm: Node) -> Array[String]:
 	var today: int = GameClock.get_day_index()

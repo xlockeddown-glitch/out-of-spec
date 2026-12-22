@@ -38,6 +38,46 @@ const SAME_VISIT_MS: int = 10000
 static var _visits: Dictionary = {}
 
 
+## What the host's own player was paid for levels and map cells today, so going out and in again does not pay them
+## twice: area id -> { "day": int, "levels": Array of level numbers, "explored": the most 20-cell steps paid }.
+## Not saved: a loaded farm starts it again (forget).
+static var _host_day: Dictionary = {}
+
+
+## The host's own player came to `level` of `area_id`: the PAYS entries it earns now, once a day per place.
+static func host_level(area_id: String, level: int, day: int) -> Array[String]:
+	var paid: Dictionary = _host_paid(area_id, day)
+	var levels: Array = paid["levels"]
+	var earned: Array[String] = []
+	if level in levels:
+		return earned
+	levels.append(level)
+	earned.append("level")
+	if levels.size() > 1:
+		earned.append("next_level")
+	return earned
+
+
+## The host's own player has `visited` cells of the vent map this visit: whether the step they have just reached is
+## new today, once a day per place.
+static func host_explored(area_id: String, visited: int, day: int) -> bool:
+	var paid: Dictionary = _host_paid(area_id, day)
+	var step: int = visited / EXPLORE_CELLS
+	if step <= int(paid["explored"]):
+		return false
+	paid["explored"] = step
+	return true
+
+
+static func _host_paid(area_id: String, day: int) -> Dictionary:
+	var paid: Dictionary = _host_day.get_or_add(area_id, { "day": day, "levels": [], "explored": 0 })
+	if int(paid["day"]) != day:
+		paid["day"] = day
+		paid["levels"] = []
+		paid["explored"] = 0
+	return paid
+
+
 static func award(skill_id: String, points: int, player_id: String = "", farm: Node = GameState) -> void:
 	if farm.skill_ids().has(skill_id):
 		farm.give_skill_xp(skill_id, points, farm.local_player_id if player_id == "" else player_id)
@@ -180,3 +220,4 @@ static func aid_used(farm: Node, player_id: String, area: WalkArea, object_id: S
 ## Forgets every guest's visit.
 static func forget() -> void:
 	_visits.clear()
+	_host_day.clear()

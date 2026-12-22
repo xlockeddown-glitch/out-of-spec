@@ -65,6 +65,11 @@ func test_the_site_is_15_m_from_every_other_quest_place() -> String:
 	var places: Dictionary[String, Vector2] = { "claim": ClaimCase.CENTER, "ruin": ColonyRuin.ENTRANCE_AT, "shed": MaybeShed.ENTRANCE_AT,
 		"pump": RiverPump.PUMP_AT, "meter": RiverPump.METER_AT, "relay": Terrain.RELAY, "terminal": Shuttle.TERMINAL_AT,
 		"laundry pod": GroundfallCase.CENTER, "landing slab": LandingDressing.SLAB_AT, "door": DoorGrease.spot(), "b shift": SticksCase.HATCH_AT }
+	# The bridge's centre and table, and every place the coffee truck parks.
+	places["bridge"] = BridgeCase.CENTER
+	places["bridge table"] = BridgeCase.TABLE_AT
+	for stop: Dictionary in CoffeeTruck.stops():
+		places["coffee truck stop " + str(stop["id"])] = stop["at"]
 	# Every gate, pad and stop on the station's own map as well.
 	for district: Dictionary in StationLayout.districts():
 		for site: String in district.get("sites", []):

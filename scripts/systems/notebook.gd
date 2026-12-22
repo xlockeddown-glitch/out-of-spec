@@ -143,9 +143,22 @@ static func _recipes(farm: Node, player: String) -> Array[Dictionary]:
 			text = "Cooked once" if cooked == 1 else "Cooked %s times" % SP811.integer(cooked)
 		elif Cooking.level(farm, player) < needs:
 			text = "Learned. Needs Cooking level %s" % SP811.integer(needs)
-		out.append(_row(id, Cooking.is_known(farm, player, id), Cooking.dish_name(id), text,
+		var known: bool = Cooking.is_known(farm, player, id) or _farm_has_recipe(farm, recipe, id)
+		out.append(_row(id, known, Cooking.dish_name(id), text,
 			RECIPE_HINTS.get(str(recipe["how_learned"]), "Comes at Cooking level %s." % SP811.integer(needs))))
 	return out
+
+
+## A recipe from a cache or as thanks goes only to the players there when it is found, so a friend who joins
+## later could never fill that page: anyone on the farm knowing it fills it for all. One known from the
+## start, or found by experiment, stays each player's own.
+static func _farm_has_recipe(farm: Node, recipe: Dictionary, id: String) -> bool:
+	if not str(recipe["how_learned"]) in ["card", "quest"]:
+		return false
+	for player: Variant in farm.recipes_known:
+		if (farm.recipes_known[player] as Dictionary).has(id):
+			return true
+	return false
 
 
 static func _animals(farm: Node) -> Array[Dictionary]:
@@ -182,8 +195,17 @@ static func _pets(farm: Node, player: String) -> Array[Dictionary]:
 		if not pet.get("reward_only", false):
 			hint = ("Win its trust first. Needs Taming level %s." if int(pet["trust"]) > 0
 				else "It has to live in the dome first. Needs Taming level %s.") % SP811.integer(int(pet["min_level"]))
-		out.append(_row(id, owned.has(id), str(pet["name"]), "Out with you" if farm.active_pet(player) == id else "At home", hint))
+		var had: bool = owned.has(id) or (pet.get("reward_only", false) and _farm_has_pet(farm, id))
+		out.append(_row(id, had, str(pet["name"]), "Out with you" if farm.active_pet(player) == id else "At home", hint))
 	return out
+
+
+## A gift pet goes only to the players there when it is given, so it fills the page for every player.
+static func _farm_has_pet(farm: Node, id: String) -> bool:
+	for player: Variant in farm.player_pets:
+		if farm.owned_pets(str(player)).has(id):
+			return true
+	return false
 
 
 static func _logs(farm: Node) -> Array[Dictionary]:

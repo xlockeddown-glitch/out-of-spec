@@ -259,7 +259,8 @@ func test_a_guest_sees_the_same_pages() -> String:
 		problem += _pages_differ(guest, "playing")
 		if problem == "" and (not _row(Notebook.FISH, "red_mud_minnow", guest, GUEST)["found"] or _count(Notebook.FISH, guest, ME)[0] != 0):
 			problem = "The guest's fish are the guest's own."
-		if problem == "" and (_row(Notebook.RECIPES, "colony_stew", guest, ME)["found"] or _row(Notebook.ANIMALS, "hen", guest, ME)["found"]):
+		if problem == "" and (_row(Notebook.RECIPES, "reed_porridge", guest, ME)["found"] != Cooking.is_known(guest, ME, "reed_porridge") \
+				or _row(Notebook.ANIMALS, "hen", guest, ME)["found"]):
 			problem = "The guest's recipes and companions are the guest's own."
 		guest.free()
 		FarmCommands.guest = false
