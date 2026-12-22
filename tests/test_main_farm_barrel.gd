@@ -129,6 +129,26 @@ func test_load_then_sell_by_e_and_keep_the_rack_can() -> String:
 		if world._verb(farm) != MarmaladeRun.line("verb_sell"):
 			problem = "Bram should offer to buy the parked drum."
 		else:
+			# Only the owner of the carrying tractor is offered the sale.
+			GameState.marmalade_state.drum_at = "rover_player_2"
+			GameState.rover_owners["rover_player_2"] = "player_2"
+			GameState.rover_transforms["rover_player_2"] = Transform3D(Basis(), bay)
+			if not MarmaladeRun.at_bay(GameState, GameState.local_player_id):
+				problem = "The setup needs the other drum at the bay."
+			elif world._verb(farm) == MarmaladeRun.line("verb_sell"):
+				problem = "Another player's drum must not be offered for sale."
+			GameState.marmalade_state.drum_at = rover.rover_id
+			GameState.rover_owners.erase("rover_player_2")
+			GameState.rover_transforms.erase("rover_player_2")
+			# Selling takes E only: F still gets the driver out, and back in.
+			world._tree().root.push_input(world._press(KEY_F))
+			await world._frames(3)
+			if not CoopWalkers.on_foot():
+				problem = "With a drum to sell the driver must still get out."
+			world._tree().root.push_input(world._press(KEY_F))
+			await world._frames(3)
+			if CoopWalkers.on_foot() or world._verb(farm) != MarmaladeRun.line("verb_sell"):
+				problem = "F should put the driver back, with the sale still offered."
 			world._tree().root.push_input(world._press(KEY_E))
 			await world._frames(3)
 			if GameState.marmalade_state.phase != "rest" or rover._drum.visible or world._verb(farm) == MarmaladeRun.line("verb_sell"):

@@ -507,6 +507,28 @@
     "shorten_days": 2,
     "_note": "Interval adjustment (Ryan, 2026-11-21): as-found out of tolerance shortens the interval; an on-time calibration that passes lengthens it; a late pass keeps it. Day counts are placeholders."
   },
+  "drift_exposure": {
+    "severity_cap": 3.0,
+    "suspect_severity": 1.0,
+    "drop_mornings": 2,
+    "plots_per_zone": 10,
+    "tiers": [
+      { "name": "IN SPEC", "from_pct": 0.0 },
+      { "name": "WOBBLY", "from_pct": 10.0 },
+      { "name": "WONKY", "from_pct": 30.0 },
+      { "name": "ROGUE", "over_pct": 60.0 }
+    ],
+    "readers": {
+      "hygrometer": "tanks",
+      "terrarium_thermometer": "tanks",
+      "rover_steering_encoder": "rovers",
+      "rover_tire_pressure": "rovers",
+      "rover_fuel_gauge": "rovers",
+      "pump_meter": "rovers",
+      "soil_probe": "irrigation"
+    },
+    "_note": "Slice 399, scripts/metrology/drift_exposure.gd. Every number here is [PLACEHOLDER]. suspect_severity is what a recalled instrument counts as. readers says what uses a unit's reading; one that is not listed counts as 1."
+  },
   "calibration_uncertainty": {
     "coverage_factor": 2,
     "tur_floor": 2.0,
