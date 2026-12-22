@@ -337,6 +337,25 @@ func _build_walker() -> void:
 	GameState.loadouts_changed.connect(_dress_walker)
 	camera.target = walker
 	camera.current = true
+	_add_friends()
+
+
+## The friends on this deck and their signals. MoonCave builds this walker too, but has no
+## hub console: a cave is not the deck, and nobody is shown there yet.
+func _add_friends() -> void:
+	if console_click == null:
+		return
+	var friends: MoonWalkers = MoonWalkers.make(_moon(), walker, _say_friend_is_here)
+	add_child(friends)
+	add_child(PingMarkers.make(_moon(), 0, camera, friends.shown_as))
+
+
+## Says it once the hint line is free, so it never cuts a tip or an answer short. False if not yet.
+func _say_friend_is_here(line: String) -> bool:
+	if _toast_left > 0.0 or _leaving or _hint == null:
+		return false
+	_toast(line)
+	return true
 
 
 ## The walker wears the parts this player picked (the picker opens here too).
