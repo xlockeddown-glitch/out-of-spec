@@ -13508,6 +13508,8 @@ func _tick_enclosures(delta_days: float) -> void:
 
 ## collect_spool() for a caught tarantula's tank, also in what `by_robot` and `damaged` do.
 ## The Terracotta Knee's quest counts what the players and the sitter collect, never a robot's.
+## A robot's spool gives the lab no XP here: a full dome's worth would level it five times as
+## fast as the first tank alone does [PLACEHOLDER].
 func collect_enclosure_spool(species_id: String, player_id: String = "", by_robot: bool = false, damaged: bool = false) -> bool:
 	if not is_enclosure_spool_ready(species_id):
 		return false
@@ -13518,7 +13520,8 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
 	_award_xp("robot_job" if by_robot else "collect_spool", player_id)
-	_award_lab_xp("lab_spool", player_id)
+	if not by_robot:
+		_award_lab_xp("lab_spool", player_id)
 	silk_changed.emit(optical_silk_spools)
 	enclosures_changed.emit()
 	return true

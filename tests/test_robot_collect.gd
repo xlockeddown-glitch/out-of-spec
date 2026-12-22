@@ -211,8 +211,8 @@ func _check_every_tank(gs: GameStateScript) -> String:
 			return "Job %d must bring in one spool, of the %s: got %s" % [i + 1, order[i], gs._spool_species]
 		if gs.skill_xp("robotics") != xp[0] + _robot_xp() or gs.skill_xp("husbandry") != xp[1]:
 			return "The %s's spool must give Robotics XP only." % order[i]
-		if gs.action_count("lab_spool") != lab + 1:
-			return "The %s's spool must give the lab its XP." % order[i]
+		if gs.action_count("lab_spool") != lab + (1 if i == 0 else 0):
+			return "The first tank's spool gives the lab XP and the others' none: %s." % order[i]
 		if gs.get_sensor(GRIP).error == error:
 			return "The grip must wear for the %s's spool." % order[i]
 	if gs.is_spool_ready() or gs.enclosures.keys().any(gs.is_enclosure_spool_ready):
