@@ -4,8 +4,11 @@ extends Control
 ## host for a bite), plays the timing bar (FishingBar) and asks the host to reel it in;
 ## open_log(parent) lists every species (unknown ones as ???). Each player fishes alone.
 ## Press interact / accept to stop the marker inside the zone; cancel closes.
+## Nothing has the focus while a line is out, so a pad's A only ever stops the marker.
 
 const BAR_SIZE: Vector2 = Vector2(640, 44)
+## [PLACEHOLDER] How far one press of up or down moves the catch log, px.
+const LOG_STEP_PX: int = 140
 
 var _spot: String = ""
 var _log_mode: bool = false
@@ -15,6 +18,8 @@ var _info: Label
 var _track: Control
 var _again: Button
 var _close: Button
+var _scroll: ScrollContainer
+var _focus_before: Control
 var _playing: bool = false
 var _skip_input: bool = false
 
@@ -48,9 +53,14 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
+	# The title sits on the terracotta header strip, as on the other panels: its light ink would vanish on the cream shell.
+	var header := PanelContainer.new()
+	header.theme_type_variation = ScopeTheme.HEADER
 	_title = Label.new()
 	_title.theme_type_variation = ScopeTheme.TITLE
-	column.add_child(_title)
+	_title.add_theme_font_size_override(&"font_size", 50)
+	header.add_child(_title)
+	column.add_child(header)
 	if _log_mode:
 		_build_log(column)
 	else:
@@ -58,27 +68,30 @@ func _ready() -> void:
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
 	column.add_child(_close)
-	if not _log_mode:
+	if _log_mode:
+		_focus_before = get_viewport().gui_get_focus_owner()
+		_close.grab_focus()
+	else:
 		_cast()
 
 
 func _build_log(column: VBoxContainer) -> void:
 	var player: String = GameState.local_player_id
 	_title.text = "CATCH LOG  %s of %s" % [SP811.integer(Fishing.species_found(GameState, player)), SP811.integer(Fishing.species_ids().size())]
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 420)
-	column.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size = Vector2(0, 420)
+	column.add_child(_scroll)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(rows)
+	_scroll.add_child(rows)
 	for line: Dictionary in Fishing.log_lines(GameState, player):
-		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if bool(line["known"]) else "???", ScopeTheme.INK if bool(line["known"]) else ScopeTheme.INK_MUTED, 18)
+		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if bool(line["known"]) else "???", ScopeTheme.CARD_INK if bool(line["known"]) else ScopeTheme.CARD_INK_MUTED, 18)
 		rows.add_child(label)
 
 
 func _build_bar(column: VBoxContainer) -> void:
 	_title.text = Fishing.spot_name(_spot).to_upper()
-	_info = ScopeTheme.label("Casting...", ScopeTheme.INK, 20)
+	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
 	column.add_child(_info)
 	_track = Control.new()
 	_track.custom_minimum_size = BAR_SIZE
@@ -93,7 +106,23 @@ func _build_bar(column: VBoxContainer) -> void:
 	column.add_child(log_button)
 
 
+## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
+func _input(event: InputEvent) -> void:
+	if not _log_mode or PlaytestNotes.is_typing():
+		return
+	var way: int = 0
+	for action: StringName in [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"]:
+		if event.is_action_pressed(action, true):
+			way = -1 if action == &"ui_up" else (1 if action == &"ui_down" else 0)
+			get_viewport().set_input_as_handled()
+			break
+	_scroll.scroll_vertical += way * LOG_STEP_PX
+
+
 func _cast() -> void:
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null and is_ancestor_of(focused):
+		focused.release_focus()
 	_again.visible = false
 	_playing = false
 	_info.text = "Waiting for a bite..."
@@ -105,6 +134,7 @@ func _cast() -> void:
 		# A bite that was waiting got away, or the line is still settling: cast again.
 		# Only a real dead end (no water here, level gate, empty water) hides the button.
 		_again.visible = bite is Dictionary and (bool((bite as Dictionary).get("escaped", false)) or bool((bite as Dictionary).get("retry", false)))
+		_focus_next()
 		return
 	var level: int = int((bite as Dictionary).get("level", 1))
 	_bar = FishingBar.new(level, float((bite as Dictionary).get("difficulty", 0.5)))
@@ -154,6 +184,15 @@ func _reel() -> void:
 	else:
 		_info.text = "It got away."
 	_again.visible = true
+	_focus_next()
+
+
+## The line is in: a pad goes on from CAST AGAIN, or from CLOSE where there is no more to cast.
+func _focus_next() -> void:
+	for node: Node in get_parent().get_children():
+		if node is FishingUI and (node as FishingUI)._log_mode:
+			return  # The catch log is open over this panel.
+	(_again if _again.visible else _close).grab_focus()
 
 
 func _draw_track() -> void:
@@ -168,4 +207,6 @@ func _draw_track() -> void:
 
 func close() -> void:
 	_playing = false
+	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
+		_focus_before.grab_focus()
 	queue_free()

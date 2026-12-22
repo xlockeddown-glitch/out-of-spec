@@ -37,6 +37,7 @@ class _NoBeds:
 
 class _Session:
 	extends Node
+	signal player_joined(player_id: String)
 	signal player_left(player_id: String)
 	signal recalled(step: String)
 

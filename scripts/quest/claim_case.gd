@@ -56,7 +56,7 @@ const WEIGH_KINDS: Array[String] = ["shown", "minus", "plus"]
 const RIGHT_WEIGH: String = "minus"
 const CAUSES: Array[String] = ["planted", "mixed", "shallow", "encoder"]
 const STAGES: Array[String] = ["", "called", "met", "scooped", "weighed", "lined", "staked"]
-const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel"]
+const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel", "door_grease", GroundfallCase.QUEST]
 
 
 static func clean() -> Dictionary:
@@ -472,6 +472,9 @@ static func survey(farm: Node, who: String) -> Dictionary:
 		if at.distance_to(CENTER) <= FIELD_M and bool(state.met):
 			return _refused(line("staked_already") if is_good(state) else line("need_weighed"))
 		return _refused(line("nothing_to_sight"))
+	why = TagOut.refusal(farm, farm.STEERING_ID)
+	if why != "":
+		return _refused(why)
 	var sensor: DriftingSensor = farm.get_sensor(farm.STEERING_ID)
 	why = OrePocket.problem(sensor)
 	if why != "":

@@ -127,8 +127,19 @@ const SCENE_SPOTS: Array[Vector4] = [
 
 static var _cache: Array[Dictionary] = []
 static var _loaded: bool = false
+## What biome_at needs of each row in _cache, in its order: the farm's opening asks it over
+## 100,000 times, and reading the numbers out of the rows each time was most of that wait.
+static var _places: Array[Place] = []
 static var _road_cells: Dictionary[Vector2i, bool] = {}
 static var _road_cells_ready: bool = false
+
+
+## A row's id, role, centre and reach, read once.
+class Place:
+	var id: StringName
+	var role: String
+	var centre: Vector2
+	var reach_m: float
 
 
 # --- Loading --------------------------------------------------------------------
@@ -146,6 +157,7 @@ static func rows() -> Array[Dictionary]:
 			for row: Dictionary in _cache:
 				DataManager.freeze(row)
 		_cache.make_read_only()
+		_places = places_of(_cache)
 		_loaded = true
 	return _cache
 
@@ -166,6 +178,7 @@ static func reload() -> void:
 ## Drop the checked biome table and the road cells derived from the network.
 static func invalidate_road_data() -> void:
 	_cache = []
+	_places = []
 	_loaded = false
 	_road_cells.clear()
 	_road_cells_ready = false
@@ -558,28 +571,44 @@ static func entrance_at(id: StringName, zone: StringName) -> Variant:
 ## nearest-centre rule would hand the far corners to whichever spoke is closest
 ## and make the sizes depend on how many biomes there are. Every point answers.
 static func biome_at(at: Vector2) -> StringName:
-	return at_in(rows(), at)
+	if not _loaded:
+		rows()
+	return _place_at(_places, at)
 
 
 ## The same rule over any list of rows, so a test can feed it a table.
 static func at_in(table: Array, at: Vector2) -> StringName:
-	var open_id: StringName = &""
-	var best: StringName = &""
-	var best_distance: float = INF
+	return _place_at(places_of(table), at)
+
+
+static func places_of(table: Array) -> Array[Place]:
+	var out: Array[Place] = []
 	for item: Variant in table:
 		if not item is Dictionary:
 			continue
 		var row: Dictionary = item
-		var id := StringName(str(row.get("id", "")))
-		var role: String = str(row.get("role", ""))
-		var distance: float = at.distance_to(_point(row.get("centre")))
-		var covers: bool = distance <= _number(row.get("reach_m"))
-		if role == "hub" and covers:
-			return id
-		if role == "open":
-			open_id = id
-		elif role == "spoke" and covers and distance < best_distance:
-			best = id
+		var place := Place.new()
+		place.id = StringName(str(row.get("id", "")))
+		place.role = str(row.get("role", ""))
+		place.centre = _point(row.get("centre"))
+		place.reach_m = _number(row.get("reach_m"))
+		out.append(place)
+	return out
+
+
+static func _place_at(places: Array[Place], at: Vector2) -> StringName:
+	var open_id: StringName = &""
+	var best: StringName = &""
+	var best_distance: float = INF
+	for place: Place in places:
+		var distance: float = at.distance_to(place.centre)
+		var covers: bool = distance <= place.reach_m
+		if place.role == "hub" and covers:
+			return place.id
+		if place.role == "open":
+			open_id = place.id
+		elif place.role == "spoke" and covers and distance < best_distance:
+			best = place.id
 			best_distance = distance
 	return best if best != &"" else open_id
 

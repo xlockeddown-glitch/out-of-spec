@@ -229,6 +229,8 @@
         "colonists_set_done": "[PLACEHOLDER] Three cases pried open, and good steel back on a bench instead of under rubble. Keep the empty cedar box. The latch still works.",
         "three_veins_offer": "[PLACEHOLDER] Olympus is one long tube under a hole in the roof, and the veins in its walls are worth a look. Bring me samples from three different kinds of vein. Watch your suit: the tube is hot, and away from the skylight it all looks the same. Leave a marker so the phone can point you home.",
         "three_veins_done": "[PLACEHOLDER] Three kinds of vein, three clean samples. Good rock. Here is the lab credit.",
+        "door_grease_offer": "I kept a jar back from your drum, Doc. It is for your dome door, which hisses. Do not grease it yet. Shut it, hold the pressure and write down what it loses. Then grease it and do it again. I trust wax. I trust two numbers more.",
+        "door_grease_done": "Less loss, and by more than your doubt. That is a better door. I have not said perfect. Keep the jar. The next one is for the first silk crate out of here.",
         "night_shift_in_the_mine_offer": "[PLACEHOLDER] There is a camp pitched in the old winch yard now. Bring supplies, park the rover beside it, sleep a night there, and haul up one find from the drifts below.",
         "night_shift_in_the_mine_done": "[PLACEHOLDER] A night in the yard and a find from the drifts. Good work, Doc. Here is the lab credit."
       }
@@ -240,7 +242,7 @@
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
-        "read_the_probe_offer": "Click the soil probe in the plot and read what it says. Then ask whether it is right.",
+        "read_the_probe_offer": "Walk up to the soil probe in the plot and read what it says. Then ask whether it is right.",
         "read_the_probe_done": "That is what it says. Whether it is right is a different question.",
         "first_calibration_offer": "Calibrate any instrument at the bench in the dome. The hygrometer is overdue.",
         "first_calibration_done": "One calibration, on the record. I have a job about the soil probe next: The Thirsty Probe.",
@@ -263,6 +265,8 @@
         "a_core_to_certify_done": "[PLACEHOLDER] Core certified and logged. The stratigraphy is clean and the chain of custody holds. Here is the lab credit and a certificate for your own ledger.",
         "the_sump_sample_offer": "[PLACEHOLDER] The water under the Aquifer hub is a sample OIRM would like logged properly, and that takes a night. There is a camp by the pool now. Bring supplies, park the rover beside it, sleep there, and take one find from the depths while you are down. Mind your pack; wet rations spoil.",
         "the_sump_sample_done": "[PLACEHOLDER] A night by the sump and a find from below. The log is in order. Here is the lab credit.",
+        "dry_boots_offer": "[PLACEHOLDER] The Aquifer form has a line for what lies past the deep water, and yours still says NOT INSPECTED. The crate in the hub sells a pump. The water is back by morning, so drain and cross on the same day. Wading a shallow pool does not count.",
+        "dry_boots_done": "[PLACEHOLDER] One find from the far side, and dry boots. I have crossed out NOT and initialed the change. Carry on.",
         "layer_by_layer_offer": "[PLACEHOLDER] The Valles Marineris walls are a book of layers, and OIRM wants three pages of it. Take layered cores from three different bands of the wall and bring the count back. Mind the wind on the open floor and the thin air; the talus at the wall feet is out of the gusts.",
         "layer_by_layer_done": "[PLACEHOLDER] Three bands, three cores, and the layers line up. Here is the lab credit.",
         "under_the_cap_offer": "[PLACEHOLDER] The polar cap keeps a record of old climates in its layers, and OIRM has none from the troughs. Drive north, go down into the ice and take one old-climate core. Mind the cold and the white-out.",
@@ -281,9 +285,9 @@
         "second_contract_done": "[PLACEHOLDER] Eight traceable, on-time calibrations on file. The second contract is closed; 400 CR is credited to your lab account.",
         "paperwork_from_orbit_offer": "Your lab is of a size we take paperwork from. An account opens when you send us a standard you bought.",
         "paperwork_from_orbit_done": "Account open, one standard received, one certificate issued. 100 CR is credited toward your next trip.",
-        "master_audit_offer": "[PLACEHOLDER] Your lab holds Accredited standing at level 52. Request the two-morning master audit from the bench when your chain, climate, interlocks and robots are in order.",
+        "master_audit_offer": "[PLACEHOLDER] Your lab has our trust and has reached level 52. Keep up a run of clean audits, then request the two-morning master audit from the bench when your chain, climate, interlocks and robots are in order. Passing it earns Accredited standing.",
         "master_audit_done": "[PLACEHOLDER] Two clean mornings on file. The master audit certificate is issued. Mars has a surface lab we can cross-examine without wincing.",
-        "intrinsic_silk_offer": "[PLACEHOLDER] Your master audit is on file at level 56. OIRM is ready to recognize a surface primary: seat an Orbital Silk-Spinner spool in the relay dish, hold 3 whole Crystal Weaver silk spools, and log 5 traceable, on-time calibrations by hand.",
+        "intrinsic_silk_offer": "[PLACEHOLDER] Your master audit is on file at level 56. OIRM is ready to recognize a surface primary: seat an Orbital Silk-Spinner spool in the relay dish, hold 3 whole Crystal Weaver silk spools, and log 5 traceable, on-time calibrations by hand. Nobody on the surface sells a Crystal Weaver. Kestrel might, on a solar flare night.",
         "intrinsic_silk_done": "[PLACEHOLDER] Intrinsic silk standard recognized. Your traceability chain now ends at your conservatory. 800 CR and 2 000 lab XP credited.",
         "colony_wildlife_survey_offer": "[PLACEHOLDER] The colony registry requires yearly weights of the feral stock around your farm. Weigh a hen, a goat and a rabbit with the hanging field scale. Only readings from a calibrated scale are accepted.",
         "colony_wildlife_survey_done": "[PLACEHOLDER] Three species logged on a calibrated scale. The colony registry is updated; 120 CR and 150 lab XP are credited to your account.",
@@ -301,6 +305,8 @@
         "warmly_dispatch_offer": "This is Odalys Brandt at BNH Dispatch. Every message BNH sends you goes through my desk first. Inspector Vance's first audit is on the schedule. Have the stickers on your bench in date when he lands.",
         "warmly_dispatch_clean": "Your first audit is on file with nothing in it for me to relay. I had three apology templates ready and have put them back in the drawer. Warmly, Dispatch.",
         "warmly_dispatch_grace": "Your first audit is on file. The form says warning, so that is what I filed. Someone sat up with your paperwork so that it would say no more than that, and left a mug on your bench. I am told the ring comes out. I would not hurry. Warmly, Dispatch.",
+        "bad_air_good_ground_offer": "[PLACEHOLDER] A laundry pod has asked me for permission to land. I don’t have a form for that. I gave it the flat ground west of your farm, and it has painted its own cross. Would you look? Warmly, Dispatch.",
+        "bad_air_good_ground_done": "[PLACEHOLDER] I have filed four people under Laundry, Incoming. It was the only form with room for a pea. Thank you for looking. Warmly, Dispatch.",
         "daily_block_offer": "Check the rover's steering encoder against a block for me.",
         "daily_block_done": "The steering check is on file. Warmly, Dispatch.",
         "a_clean_line_offer": "Dispatch again. Your uplink reaches my desk a little late and a little chewed. I am told you have a silk spool on the shelf. Seat it in the relay, and take your time lowering it. The slot is narrower than it looks.",
@@ -312,7 +318,7 @@
         "stations_last_log_offer": "Dispatch. The old Phobos station is still drawing power, and so is the research desk in the hub. Its log screen was never switched off. Someone ought to read it. Warmly, Dispatch.",
         "stations_last_log_done": "Thank you for reading it. The last entry stops in the middle of a sentence, and I have filed it exactly like that. Warmly, Dispatch.",
         "a_clean_line_reference": "That went in dead center. I heard the line clear from here, and I am four hundred kilometers up. Warmly, Dispatch.",
-        "gossamer_link_offer": "[PLACEHOLDER] Dispatch. The Gossamer relay constellation is overhead, and its ground antenna needs zero-expansion reticle silk. Seat a whole Orbital Silk-Spinner spool in the relay dish and bring the dish azimuth back into tolerance, traceable and on time. Warmly, Dispatch.",
+        "gossamer_link_offer": "[PLACEHOLDER] Dispatch. The Gossamer relay constellation is overhead, and its ground antenna needs zero-expansion reticle silk. No supplier on file sells the spider that spins it. Kestrel, at the dome door on solar flare nights, does not keep files. Seat a whole Orbital Silk-Spinner spool in the relay dish and bring the dish azimuth back into tolerance, traceable and on time. Warmly, Dispatch.",
         "gossamer_link_done": "[PLACEHOLDER] Gossamer link is up on my board. Your rover uplink lag drops an extra 20 % while that Silk-Spinner spool stays whole in the dish. Swap it out or damage it and the link stutters until one is seated again. Warmly, Dispatch.",
         "larder_offer": "[PLACEHOLDER] Dispatch. The Larder robots on Phobos pinged the relay this week. They run a stale schedule and they are asking for a colony. Raise 6 Orbital Silk-Spinner spools in tolerance, have Lin crate them, and fly the crate up. Warmly, Dispatch.",
         "larder_done": "[PLACEHOLDER] The Larder robots have their schedule and a colony to certify against. First harvest will come down on the pad. Warmly, Dispatch.",
@@ -345,8 +351,14 @@
         "terracotta_knee_done": "That should keep the dust off the encoder. The rover might hold a straight line through the bend now. I still have a beacon to plant there.",
         "beacon_run_offer": "The tunnels go dark past the first bend. There is a rack by the mouth with my beacons on it. Take one, set it down deeper in, and come back for the next. Three, if you would.",
         "beacon_run_done": "Three little lights where there were none. You can find your way home now. So can I, if I ever come down.",
+        "everybodys_map_is_wrong_offer": "Five pins. I put them in. I would like somebody else to look at them. Every cross is where my map says a pin is. The flags are dusted over, so set up the tripod to pick them out. Pin five has no flag left at all. [PLACEHOLDER]",
+        "everybodys_map_is_wrong_done": "Put it in the log. My name, spelled properly. [PLACEHOLDER]",
         "two_sunsets_offer": "The shaft looks different at dusk and at dawn, and I never stayed to see both. There is a camp by the hub now: a tent, a heater, a bedroll. Bring supplies, park the rover beside it and sleep the night there. Tell me what the rock does.",
         "two_sunsets_done": "One night, two sunsets, and you are still in one piece. The rock was kinder than I thought. Mind the supplies next time.",
+        "cool_hand_offer": "[PLACEHOLDER] The vents down there breathe. Hot for a while, cool for a while. Drive through a hot one and no needle jumps, but every meter wears the encoder and the tire gauge like two until you are out, and you find that at the bench. Take the rover through on the cool half. Twice, so I know it was not luck.",
+        "cool_hand_done": "[PLACEHOLDER] Twice through, and the drift is no worse than the driving. I used to count the breaths out loud. You just waited. That is the better way.",
+        "daily_vents_offer": "[PLACEHOLDER] The vents change their breath and I like to keep track. Three samples, three different vents, if you are going down.",
+        "daily_vents_done": "[PLACEHOLDER] Three jars of bad air. Thank you. I will open them outside.",
         "a_night_on_the_ice_offer": "[PLACEHOLDER] The ice does not forgive a cold pack. There is a camp by the hub now, with a heater of its own. Buy a cartridge at the crate first, park the rover beside the tent and sleep the night. Then tell me how the ice sounds at night.",
         "a_night_on_the_ice_done": "[PLACEHOLDER] You woke warm, which is more than I managed. The ice talks all night, they say. Good work.",
         "a_night_at_the_pole_offer": "[PLACEHOLDER] The spiral troughs go quiet after dark. There is a camp by the landing now: bring supplies, park the rover beside the tent, and sleep the night there. Tell me how the polar ice sounds.",
@@ -389,6 +401,7 @@
         "masa_as_found_done": "As-found reading on file. That is the whole job. - Desk 4, MASA",
         "masa_sticky_catch_offer": "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. If the catch cup fails to collect water, don't kick the cup. Calibrate the hygrometer at the bench with the humidity generator. - Desk 4, MASA",
         "masa_sticky_catch_done": "BNH regrets that the expired sticker is 'within the spirit of the lease'. - Desk 4, MASA",
+        "masa_sticky_catch_out": "[PLACEHOLDER] Our tunnel logger counted eight quiet feet this morning, so your Cobalt Sentinel is out today. Lights off, slow wheels. If you miss it, it will come out again another morning. - Desk 4, MASA",
         "masa_pulling_to_starboard_offer": "Rover pulling? The Steering Encoder drifts with distance. You can run ZERO STEERING on your phone for a quick fix, but BNH doesn't count a field zero as a calibration. Bring it to the rotary table when you're back. - Desk 4, MASA",
         "masa_pulling_to_starboard_done": "A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
         "masa_silk_in_the_uplink_offer": "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your Curlyhair and seat it at the dish. - Desk 4, MASA",
@@ -405,5 +418,11 @@
         "masa_gray_frequency_done": "Second audit on file. Desk 4 is closing your onboarding folder. Warmly, no, sorry. Regards. - Desk 4, MASA"
       }
     }
+  },
+  "export_launch": {
+    "count": "[PLACEHOLDER] SPACEFLUX-SI: Crate seals verified. Ignition in {count}.",
+    "hold": "[PLACEHOLDER] SPACEFLUX-SI: Holding. Time to ignition is {reading}, k = 2. I do not launch on a bare number. Resuming.",
+    "lin": "[PLACEHOLDER] LIN: There it goes. I sealed those crates myself, and I checked the hygrometer first. Twice.",
+    "kestrel": "[PLACEHOLDER] KESTREL, calling: That manifest has my name on it. My own name, for the first time since Greenhouse Four. Thank your spiders for me."
   }
 }

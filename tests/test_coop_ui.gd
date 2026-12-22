@@ -286,3 +286,131 @@ func test_the_join_words_are_the_title_menu_s_button() -> String:
 	if not CoopUI.JOIN_BUTTON in words:
 		return "The title menu has no button called '%s': %s" % [CoopUI.JOIN_BUTTON, words]
 	return ""
+
+
+## The title menu as after a cut connection to `address`, with every ask counted.
+func _cut_off_title(address: String, asked: Array[String]) -> Control:
+	CoopScenes._note = ""
+	CoopScenes._leaving = false
+	CoopScenes.joined_at(address)
+	CoopScenes._note_lost()
+	var title: Control = TitleScript.new()
+	title.ask = func(to: String) -> String:
+		asked.append(to)
+		return ""
+	(Engine.get_main_loop() as SceneTree).root.add_child(title)
+	title.set_process(false)
+	return title
+
+
+## Runs `check` with the co-op globals, the clock and the menu's note put back after.
+func _with_title(check: Callable) -> String:
+	var held: Dictionary = _hold_coop()
+	var paused: bool = GameClock.paused
+	var speed: float = GameClock.seconds_per_day
+	var offer_next: bool = PickerUI.offer_next
+	var note: String = CoopScenes._note
+	var leaving: bool = CoopScenes._leaving
+	var problem: String = check.call()
+	GameClock.paused = paused
+	GameClock.seconds_per_day = speed
+	PickerUI.offer_next = offer_next
+	CoopScenes.take_way_back()
+	CoopScenes._note = note
+	CoopScenes._leaving = leaving
+	DirAccess.remove_absolute(CoopAddresses.path)
+	_release_coop(held)
+	return problem
+
+
+func test_a_cut_off_guest_is_asked_back_three_times() -> String:
+	return _with_title(func() -> String:
+		var asked: Array[String] = []
+		var title: Control = _cut_off_title("203.0.113.7", asked)
+		var problem: String = ""
+		if asked != (["203.0.113.7"] as Array[String]) or not title._rejoin_buttons.visible or title._main_buttons.visible:
+			problem = "The first try is at once: %s" % [asked]
+		for reason: String in ["here", "", "here"]:
+			title._on_refused(CoopSession.REASONS.get(reason, CoopSession.NO_HOST))
+			title._process(TitleScript.REJOIN_WAIT_S - 0.5)
+			if problem == "" and asked.size() < TitleScript.REJOIN_TRIES and not "Trying again in 1 s" in title._note.text:
+				problem = "It must say when it tries again: %s" % title._note.text
+			title._process(0.6)
+		title._process(60.0)
+		if problem == "" and (asked.size() != TitleScript.REJOIN_TRIES or not "Tried 3 times" in title._note.text or not title._main_buttons.visible or title._rejoin_buttons.visible):
+			problem = "It must stop after %d and say so: %s, %s" % [TitleScript.REJOIN_TRIES, asked, title._note.text]
+		var again: Button = title._main_buttons.get_child(0)
+		if problem == "" and again.text != TitleScript.BACK_BUTTON:
+			problem = "The way back must stay on the menu"
+		again.pressed.emit()
+		if problem == "" and asked.size() != TitleScript.REJOIN_TRIES + 1:
+			problem = "And ask again"
+		title.free()
+		return problem)
+
+
+func test_the_way_back_can_be_stopped() -> String:
+	return _with_title(func() -> String:
+		var asked: Array[String] = []
+		var title: Control = _cut_off_title("203.0.113.7", asked)
+		title._on_refused(CoopSession.NO_HOST)
+		(title._rejoin_buttons.get_child(0) as Button).pressed.emit()
+		title._process(60.0)
+		var problem: String = "" if asked.size() == 1 and title._main_buttons.visible else "Nothing is asked after STOP: %s" % [asked]
+		for reason: String in ["full", "version"]:
+			asked.clear()
+			title._start_rejoin()
+			title._on_refused(CoopSession.REASONS[reason])
+			title._process(60.0)
+			if problem == "" and (asked.size() != 1 or title._note.text != CoopSession.REASONS[reason]):
+				problem = "'%s' won't change by asking again: %s" % [reason, asked]
+		title.free()
+		return problem)
+
+
+func test_leaving_on_purpose_is_not_undone() -> String:
+	return _with_title(func() -> String:
+		for left: String in ["left", "stopped"]:
+			CoopScenes.joined_at("203.0.113.7")
+			CoopScenes._leaving = left == "left"
+			CoopScenes._note = "" if left == "left" else "The host's farm is too big to share."
+			CoopScenes._note_lost()
+			var way: String = CoopScenes.take_way_back()
+			if way != "":
+				return "A guest who %s must not be taken back" % left
+		CoopScenes._leaving = false
+		CoopScenes._note = ""
+		var title: Control = TitleScript.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(title)
+		var problem: String = "" if title._tries == 0 and title._main_buttons.visible else "Nothing to go back to"
+		title.free()
+		return problem)
+
+
+func test_the_join_box_starts_with_the_last_farm() -> String:
+	return _with_title(func() -> String:
+		var title: Control = TitleScript.new()
+		title.ask = func(_to: String) -> String: return ""
+		(Engine.get_main_loop() as SceneTree).root.add_child(title)
+		title._show_join()
+		var empty: String = title._address.text
+		title._address.text = " 203.0.113.8 "
+		title._on_join()
+		var typed: PackedStringArray = CoopAddresses.recent()
+		title._on_joined()
+		title._address.text = "203.0.113.9"
+		title._set_joining(false)
+		title._on_join()
+		title._on_joined()
+		title.free()
+		title = TitleScript.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(title)
+		title._show_join()
+		var first: String = title._address.text
+		var picks: Array[Node] = title._recent.get_children()
+		(picks[-1] as Button).pressed.emit()
+		var picked: String = title._address.text
+		title.free()
+		if empty != "" or not typed.is_empty():
+			return "Only an address that let the player in is kept: %s" % [typed]
+		return "" if first == "203.0.113.9" and picks.size() == 2 and picked == "203.0.113.8" else "Got %s, %d, %s" % [first, picks.size(), picked])

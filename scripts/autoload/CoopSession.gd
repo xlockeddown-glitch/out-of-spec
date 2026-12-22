@@ -39,7 +39,7 @@ signal watchers_told(entries: Dictionary)
 signal recalled(step: String)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 146
+const PROTOCOL: int = 150
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -47,7 +47,7 @@ enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROV
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
-	"here": "You are already in this farm. If your connection was lost, try again in a minute.",
+	"here": "You are already in this farm. If your connection was lost, try again in a few seconds.",
 	"version": "The host has another version of the game.",
 }
 const NO_HOST: String = "The host did not answer."
@@ -72,6 +72,22 @@ const RATE: float = 10.0
 ## And its rover poses, which come on their own, maybe late, bunched or not at all.
 const DRIVE_BURST: int = 100
 const DRIVE_RATE: float = 40.0
+## Host: a guest's link has gone quiet when nothing has come from its game for this
+## long [PLACEHOLDER]. Its own game coming back may then take its place at once,
+## where ENet may take up to 30 s to give the old link up. A link's pulse can stand
+## still for PULSE_MS on a good link, so this must be well over that.
+const QUIET_MS: int = 8000
+## Guest: the host has gone quiet, and the connection counts as lost [PLACEHOLDER].
+## The host sends the clock three times a second, but a guest who only listens can
+## take ENet over 30 s to give up. Longer than QUIET_MS, so that the host is ready to
+## let this guest back in at the first try.
+const HOST_QUIET_MS: int = 10000
+## ENet notes an answer in PEER_PACKET_THROTTLE_EPOCH no more often than every 5 s
+## (ENET_PEER_PACKET_THROTTLE_INTERVAL), and asks an idle link for one every 0.5 s.
+const PULSE_MS: int = 5500
+## One poll adds no more silence than this: a game that stood still itself (a farm
+## loading) has not been listening, and must not blame the other end.
+const QUIET_STEP_MS: int = 100
 ## A guest's refused position or command is logged this often [PLACEHOLDER].
 const NOTE_MS: int = 5000
 
@@ -82,6 +98,9 @@ var _noted_at: Dictionary = {}
 ## A connection gets this long to be let in, and a command to be answered.
 var join_timeout_ms: int = 10000
 var answer_timeout_ms: int = 10000
+## See QUIET_MS and HOST_QUIET_MS.
+var quiet_ms: int = QUIET_MS
+var host_quiet_ms: int = HOST_QUIET_MS
 ## Only tests set others.
 var commands: Node
 var profile: Node
@@ -96,8 +115,13 @@ var _hello_sent: bool = false
 var _join_by: int = 0
 ## Guest: who this player was before joining, until leave().
 var _own_id: String = ""
-## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up) }.
+## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up),
+## key (a hash, once let in), pulse, quiet (ms with nothing heard) }.
 var _links: Dictionary = {}
+## Guest: the link to the host: { quiet, pulse }, as in _links.
+var _host_link: Dictionary = {}
+## When the links were last listened to.
+var _listened_at: int = 0
 ## Host: [peer, came or went], in order, noted while polling.
 var _events: Array = []
 ## Guest: request number -> Ask.
@@ -335,16 +359,64 @@ func _poll_host() -> void:
 			return
 		if event[1]:
 			# The other end picks its peer id. One Godot wouldn't pick is never let in.
-			_links[id] = { "player": "", "join_by": now + (join_timeout_ms if id > 1 else -1), "tokens": float(BURST), "drive_tokens": float(DRIVE_BURST), "at": now }
+			_links[id] = { "player": "", "join_by": now + (join_timeout_ms if id > 1 else -1), "tokens": float(BURST), "drive_tokens": float(DRIVE_BURST), "at": now, "quiet": 0 }
 	for id: int in _links.keys():
 		if _links.has(id) and _links[id]["player"] == "" and now > _links[id]["join_by"]:
 			_drop(id)
+	_listen(now)
 	while _peer != null and _peer.get_available_packet_count() > 0:
 		var from: int = _peer.get_packet_peer()
 		var reliable: bool = _peer.get_packet_mode() == MultiplayerPeer.TRANSFER_MODE_RELIABLE
 		var packet: PackedByteArray = _peer.get_packet()
 		if _links.has(from) and not _host_read(from, packet, now, reliable):
 			_drop(from)
+
+
+## Host: how long nothing has been heard on each link. It is the transport that is
+## listened to, not the player: the game of a guest who stands still, reads a menu or
+## is away from the keys still answers the host's pings.
+func _listen(now: int) -> void:
+	var step: int = _step(now)
+	for id: int in _links:
+		if _links[id]["player"] != "" and not _links[id].get("gone", false):
+			_listen_to(id, _links[id], step)
+
+
+## How long it is since the last poll, as far as it counts.
+func _step(now: int) -> int:
+	var step: int = clampi(now - _listened_at, 0, QUIET_STEP_MS)
+	_listened_at = now
+	return step
+
+
+func _listen_to(id: int, link: Dictionary, step: int) -> void:
+	var pulse: Array = _pulse(id)
+	if pulse.is_empty() or pulse != link.get("pulse"):
+		link["pulse"] = pulse
+		link["quiet"] = 0
+	else:
+		link["quiet"] += step
+
+
+## What changes only when the other end answers. [] if the transport can't say:
+## then its links are never called quiet, and only the transport ends them.
+func _pulse(id: int) -> Array:
+	var enet := _peer as ENetMultiplayerPeer
+	if enet == null:
+		return []
+	var end: ENetPacketPeer = enet.get_peer(id)
+	if end == null:
+		return []
+	return [end.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_EPOCH), end.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+		end.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE)]
+
+
+## Host: the link of the guest whose key has this hash, or 0.
+func _link_with(key_hash: String) -> int:
+	for id: int in _links:
+		if _links[id]["player"] != "" and _links[id].get("key", "") == key_hash:
+			return id
+	return 0
 
 
 ## True if a guest's command `arguments` are plain: a few booleans, numbers (finite),
@@ -377,6 +449,7 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 	link["tokens"] = minf(BURST, link["tokens"] + (now - link["at"]) * RATE / 1000.0)
 	link["drive_tokens"] = minf(DRIVE_BURST, link["drive_tokens"] + (now - link["at"]) * DRIVE_RATE / 1000.0)
 	link["at"] = now
+	link["quiet"] = 0
 	link["tokens" if reliable else "drive_tokens"] -= 1.0
 	if link["tokens"] < 0.0 or link["drive_tokens"] < 0.0 or packet.size() > (MAX_HELLO_BYTES if link["player"] == "" else MAX_GUEST_BYTES):
 		return false
@@ -428,6 +501,19 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 
 
 func _let_in(id: int, key: String, skills: Dictionary, record: Dictionary) -> void:
+	# The same guest again? Whoever has the key may be a second game, so a link that
+	# still answers stays, however idle its player is. Only one that has gone quiet
+	# makes way. Asked before "full": a guest's own old place is not someone else's.
+	var key_hash: String = key.sha256_text()
+	var old: int = _link_with(key_hash)
+	if old != 0:
+		if _links[old]["quiet"] < quiet_ms:
+			_send(id, [REFUSED, "here"])
+			return
+		_drop(old)
+		# Who heard of it may have ended the session.
+		if not _links.has(id):
+			return
 	var reason: String = "full" if players.size() >= MAX_PLAYERS else ""
 	var player_id: String = ""
 	if reason == "":
@@ -440,6 +526,7 @@ func _let_in(id: int, key: String, skills: Dictionary, record: Dictionary) -> vo
 	_send(id, [WELCOME, player_id, players])
 	_tell_guests([JOINED, player_id])
 	_links[id]["player"] = player_id
+	_links[id]["key"] = key_hash
 	players.append(player_id)
 	player_joined.emit(player_id)
 
@@ -472,13 +559,17 @@ func _poll_guest() -> void:
 		_end(NO_HOST)
 		return
 	_expire(now)
+	var step: int = _step(now)
+	if _accepted and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_listen_to(1, _host_link, step)
 	while _peer != null and _peer.get_available_packet_count() > 0:
+		_host_link["quiet"] = 0
 		if not _guest_read(_peer.get_packet()):
 			_end(NO_HOST)
 	if _peer == null:
 		return
 	var status: MultiplayerPeer.ConnectionStatus = _peer.get_connection_status()
-	if status == MultiplayerPeer.CONNECTION_DISCONNECTED:
+	if status == MultiplayerPeer.CONNECTION_DISCONNECTED or (_accepted and _host_link.get("quiet", 0) >= host_quiet_ms):
 		_end(NO_HOST)
 		return
 	if not _hello_sent and status == MultiplayerPeer.CONNECTION_CONNECTED:
@@ -662,6 +753,7 @@ func _close() -> void:
 	_port = 0
 	_accepted = false
 	_links.clear()
+	_host_link.clear()
 	_events.clear()
 	players.clear()
 	_forget_places()
