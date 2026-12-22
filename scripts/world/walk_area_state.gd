@@ -28,6 +28,8 @@ var valve_pos: Dictionary = {}
 ## door's id, a beam that hit its receiver, a door a breaker or keypad opened), and a counter for the
 ## ones turned in steps (a mirror's turn, a winch's cranks) [PLACEHOLDER].
 var solved: Array[String] = []
+## The heaters each player has been paid XP for: player id -> [piece ids]. Saved, so a reload can't pay them again.
+var heaters_paid: Dictionary = {}
 ## Slice 324 (each optional in a save; missing means none): breakers thrown, keypads
 ## opened, presses on each jammed bulkhead, logs read, and the read-them-all reward given.
 var breakers: Array[String] = []
@@ -87,6 +89,13 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	logs_rewarded = bool(saved.get("logs_rewarded", false))
 	for door_id: Variant in saved.get("solved", []):
 		solved.append(str(door_id))
+	var raw_paid: Variant = saved.get("heaters_paid", {})
+	if raw_paid is Dictionary:
+		for player_id: Variant in raw_paid:
+			var ids: Array[String] = []
+			for piece_id: Variant in raw_paid[player_id]:
+				ids.append(str(piece_id))
+			heaters_paid[str(player_id)] = ids
 	var saved_valves: Dictionary = saved.get("valves", {})
 	for valve_id: Variant in saved_valves:
 		valve_pos[str(valve_id)] = int(saved_valves[valve_id])
@@ -115,6 +124,8 @@ func to_dict() -> Dictionary:
 		out["logs_rewarded"] = true
 	if not counters.is_empty():
 		out["counters"] = counters.duplicate()
+	if not heaters_paid.is_empty():
+		out["heaters_paid"] = heaters_paid.duplicate(true)
 	return out
 
 
@@ -647,6 +658,15 @@ static func saved_problem(raw: Variant) -> String:
 			var position: Variant = (valve_map as Dictionary)[valve_id]
 			if not valve_id is String or not (position is int or (position is float and position == floorf(position))):
 				return "'walk_areas' valves holds a bad position."
+		var paid: Variant = (entry as Dictionary).get("heaters_paid", {})
+		if not paid is Dictionary:
+			return "'walk_areas' heaters_paid is not a dictionary."
+		for paid_id: Variant in (paid as Dictionary):
+			if not paid_id is String or not (paid as Dictionary)[paid_id] is Array:
+				return "'walk_areas' heaters_paid holds a bad entry."
+			for piece_id: Variant in (paid as Dictionary)[paid_id]:
+				if not piece_id is String:
+					return "'walk_areas' heaters_paid holds a non-text id."
 		var counts: Variant = (entry as Dictionary).get("counters", {})
 		if not counts is Dictionary:
 			return "'walk_areas' counters is not a dictionary."

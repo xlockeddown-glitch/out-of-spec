@@ -676,3 +676,21 @@ func test_a_save_naming_a_unit_that_does_not_exist_is_refused() -> String:
 			if gs.farm_dict_problem(data) == "":
 				return "A proposal with a %s that does not exist must be refused." % key
 		return "")
+
+
+func test_a_proposal_naming_a_standard_the_unit_no_longer_uses_is_withdrawn() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_propose(gs, 0.4)
+		var named: String = str(gs.robot_proposals[ROBOT]["standard_id"])
+		var other: String = ""
+		for id: String in gs.standard_ids():
+			if id != named:
+				other = id
+				break
+		if other == "":
+			return "The test needs a second standard."
+		gs.get_sensor(TARGET).calibrated_by = other  # as a save from before the standards changed loads
+		if not JigProposal.open_one(gs, ROBOT).is_empty() or JigProposal.withdrawn_by(gs, gs.robot_proposals[ROBOT]) != "withdrawn_changed":
+			return "A card naming the old kit must not stand."
+		_tick(gs, 7.04)
+		return "" if gs.robot_proposals.is_empty() else "It is dropped, not signed against the new standard.")
