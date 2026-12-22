@@ -127,9 +127,41 @@ func test_only_her_own_species() -> String:
 		return "")
 
 
+## The choosy ones: left alone at the middle of her band, the hygrometer's drift (0.30 a day) takes the
+## air out of it before day 5 (the band's half-width over the rate: Cobalt day 4, Terracotta day 3).
+## One calibration on the way saves the clutch.
+func test_a_choosy_clutch_left_to_drift_is_lost_and_one_calibration_saves_it() -> String:
+	for row: Array in [[COBALT, 4.0, 2.0], [KNEE, 3.0, 2.5]]:
+		var left: String = _with_farm(func(farm: GameStateScript) -> String:
+			_set_error(farm, GameState.HYGROMETER_ID, 0.0)
+			if _start(farm, row[0]) != "":
+				return "Setup: %s must start." % row[0]
+			_pass(farm, 6.0, 120)
+			var at: float = float(farm.pairing_state["suspect"].get("at", -1.0)) - START_DAYS
+			if farm.pairing_state["hatched"] != 0 or farm.pairing_state["stage"] != "" or absf(at - row[1]) > 0.1:
+				return "%s left alone is lost on day %s, got day %s: %s" % [row[0], row[1], at, farm.pairing_state]
+			return "")
+		if left != "":
+			return left
+		var saved: String = _with_farm(func(farm: GameStateScript) -> String:
+			_set_error(farm, GameState.HYGROMETER_ID, 0.0)
+			if _start(farm, row[0]) != "":
+				return "Setup: %s must start." % row[0]
+			_pass(farm, row[2], 40)
+			farm.hygrometer.next_operator_scale = 0.0
+			farm.calibrate(GameState.HYGROMETER_ID, HOST)
+			_pass(farm, 5.0 - row[2], 40)
+			if farm.pairing_state["slings"] != { row[0]: 6 }:
+				return "%s calibrated on day %s must hatch: %s" % [row[0], row[2], farm.pairing_state]
+			return "")
+		if saved != "":
+			return saved
+	return ""
+
+
 func test_the_window_is_the_band_less_the_uncertainty_on_each_side() -> String:
 	var band: Array[float] = [75.0, 79.0]
-	if Pairing.middle_of([72.0, 82.0] as Array[float], 0.4) != band:
+	if not _near(Pairing.middle_of([72.0, 82.0] as Array[float], 0.4)[0], band[0]) or not _near(Pairing.middle_of([72.0, 82.0] as Array[float], 0.4)[1], band[1]):
 		return "A 0.4 share of 72 to 82 is 75 to 79, got %s." % [Pairing.middle_of([72.0, 82.0] as Array[float], 0.4)]
 	var open: Array[float] = Pairing.window(band, 0.82)
 	if open.size() != 2 or not _near(open[0], 75.9) or not _near(open[1], 78.1):

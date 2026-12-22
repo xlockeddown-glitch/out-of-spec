@@ -125,7 +125,8 @@ func _on_farm_changed() -> void:
 	if visible:
 		var mother: String = _picked()
 		_fill_picker()
-		if _picked() != mother:
+		# Once a clutch has started the sliders show the host's set points, whoever started it.
+		if _picked() != mother or GameState.pairing_state["stage"] != "":
 			_put_sliders()
 		_refresh()
 
@@ -228,9 +229,29 @@ func _refresh_gauge(quantity: String, mother: String, running: bool, shown: bool
 	else:
 		var sensor: DriftingSensor = GameState.get_sensor(id)
 		var wide: String = "Window %s." % Pairing.range_text(open, quantity) if not open.is_empty() else "No window is left. A better calibration opens one."
-		note.text = PlayerText.glue("%s The %s: U = %s (k = 2), calibrated day %d, due day %d. U doesn't cover the drift since then." % [
-			wide, Pairing.instrument_label(id), sensor.format_value(u, 2).trim_prefix("+"), sensor.last_cal_day, sensor.cal_due_day])
+		note.text = PlayerText.glue("%s The %s: U = %s (k = 2), calibrated day %d, due day %d. U doesn't cover the drift since then.%s" % [
+			wide, Pairing.instrument_label(id), sensor.format_value(u, 2).trim_prefix("+"), sensor.last_cal_day, sensor.cal_due_day,
+			_drift_line(quantity, mother, running, sensor)])
 	note.add_theme_color_override(&"font_color", DIM if trouble == "" and not open.is_empty() else AMBER)
+
+
+## Only for a clutch the drift can end: how many days of drift take the reading from where it stands
+## to the edge of her eggs' band, and so by when to calibrate again. "" when it would not get that far.
+func _drift_line(quantity: String, mother: String, running: bool, sensor: DriftingSensor) -> String:
+	if quantity != Pairing.HUMIDITY or sensor == null or sensor.daily_drift_rate <= 0.0:
+		return ""
+	var band: Array[float] = Pairing.band_for(mother, quantity)
+	if band.is_empty():
+		return ""
+	var at: float = float(GameState.pairing_state[Pairing.QUANTITIES[quantity]["set"]]) if running else _reading(quantity)
+	var room: float = minf(at - band[0], band[1] - at)
+	if room <= 0.0:
+		room = (band[1] - band[0]) / 2.0
+	var days: float = room / sensor.daily_drift_rate
+	if days >= Pairing.num("hatch_days"):
+		return ""
+	return " It drifts about %s a day, so calibrate it again before about day %s of this clutch." % [
+		sensor.format_value(sensor.daily_drift_rate, 2).trim_prefix("+"), Pairing._days(days)]
 
 
 ## Dr. Lin's word until the first hatching.

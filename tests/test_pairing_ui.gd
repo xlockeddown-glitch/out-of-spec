@@ -98,7 +98,7 @@ func _in_dome(dome: Node) -> String:
 	(panel._gauges[Pairing.TEMPERATURE]["slider"] as HSlider).value = 25.5
 	panel._start.pressed.emit()
 	await tree.process_frame
-	if GameState.pairing_state["stage"] != Pairing.COURTING or GameState.pairing_state["set_humidity_pct"] != 68.0:
+	if GameState.pairing_state["stage"] != Pairing.COURTING or not is_equal_approx(GameState.pairing_state["set_humidity_pct"], 68.0):
 		return "Inside both windows the press starts it: '%s' %s." % [panel._result.text, GameState.pairing_state]
 	if panel._start.visible or not panel._mother.disabled or (panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).editable or not _all_text(panel).contains("Mating, 6 h left"):
 		return "A running pairing can't be changed, and shows the days left."
@@ -152,6 +152,69 @@ func test_every_species_has_a_look_in_the_tank() -> String:
 			return "%s needs its own look." % id
 		spider.free()
 	return ""
+
+
+func _open_panel() -> PairingUI:
+	var panel := PairingUI.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+	panel.open()
+	return panel
+
+
+func _slider(panel: PairingUI, quantity: String) -> HSlider:
+	return panel._gauges[quantity]["slider"]
+
+
+## Another player starts her clutch while this panel is open on a different slider.
+func test_a_panel_left_open_shows_the_set_points_when_a_clutch_starts() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var problem: String = _calibrated()
+		if problem != "":
+			return problem
+		var panel: PairingUI = _open_panel()
+		_slider(panel, Pairing.HUMIDITY).value = 67.0
+		GameState.pairing_changed.emit()
+		if not is_equal_approx(_slider(panel, Pairing.HUMIDITY).value, 67.0):
+			panel.free()
+			return "Nothing has started, so the slider the player is choosing stays put."
+		problem = GameState.start_pairing(CURLY, 25.5, 68.0)
+		var out: String = ""
+		if problem != "":
+			out = "Setup: " + problem
+		elif not is_equal_approx(_slider(panel, Pairing.HUMIDITY).value, 68.0) or not is_equal_approx(_slider(panel, Pairing.TEMPERATURE).value, 25.5):
+			out = "The panel must show the set points, got %s and %s." % [_slider(panel, Pairing.HUMIDITY).value, _slider(panel, Pairing.TEMPERATURE).value]
+		elif not _all_text(panel).contains("reading 68.0 %") or not _all_text(panel).contains("reading 25.5 °C"):
+			out = "The titles must read the set points: %s" % _all_text(panel)
+		panel.free()
+		return out)
+
+
+## The hygrometer's drift can end a choosy clutch, so the panel says by when to calibrate again.
+func test_the_panel_says_when_to_calibrate_again_for_a_choosy_mother() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var problem: String = _calibrated()
+		if problem != "":
+			return problem
+		GameState.catch_species(COBALT)
+		var panel: PairingUI = _open_panel()
+		var line: String = "It drifts about 0.30 percentage points a day, so calibrate it again before about day 4 of this clutch."
+		var out: String = ""
+		_pick(panel, CURLY)
+		if _all_text(panel).contains("drifts about"):
+			out = "Her clutch outlasts the drift: no line for the Curlyhair."
+		_pick(panel, COBALT)
+		_slider(panel, Pairing.HUMIDITY).value = 80.0
+		if out == "" and not _all_text(panel).contains(line):
+			out = "The Cobalt Sentinel's panel must say: %s" % _all_text(panel)
+		# The game's canvas is 1920 x 1080 whatever the window; a 1280 x 720 window scales it down.
+		panel.size = Vector2(1920, 1080)
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		var box: Control = panel.get_child(0).get_child(0)
+		if out == "" and not Rect2(0, 0, 1920, 1080).encloses(box.get_global_rect()):
+			out = "The panel must fit the canvas, got %s." % box.get_global_rect()
+		panel.free()
+		return out)
 
 
 func test_the_tank_stands_clear_of_the_rounds_and_the_other_props() -> String:
