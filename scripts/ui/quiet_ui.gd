@@ -2,11 +2,14 @@ class_name QuietUI
 extends CanvasLayer
 ## The Quiet House's one panel (slice 422): everyone and everything in the lounge, and the
 ## honest dial, where the meter is tested, corrected and given an alarm it can ring. What a
-## station says and what can be done there comes from QuietCase.page(). Sizes and colours are
+## station says and what can be done there comes from QuietCase.page(). The shelter's sign also
+## has a dial and, later, the two plans (slice 423). On the night of the storm every station
+## shows the night, low on the screen, with the lounge above it. Sizes and colours are
 ## [PLACEHOLDER].
 
 const GROUP: StringName = &"quiet_screen"
 const METER: String = "meter"
+const SIGN: String = "sign"
 const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const BODY: int = 24
@@ -22,8 +25,12 @@ const SOUNDS: Dictionary[String, AudioStream] = {
 ## The stages the honest dial is on the meter's screen, and what each asks for ("" is the source).
 const DIAL_STAGES: Dictionary[String, String] = { "watch": "", "tested": "dead", "fitted": "most", "solved": "alarm" }
 ## Each dial's nudges, where it starts and the most it goes to. They all start at 0 or too high.
-const NUDGES: Dictionary[String, Array] = { "dead": [-50, -10, 10, 50], "most": [-1000, -100, 100, 1000], "alarm": [-1000, -100, 100, 1000] }
-const DIAL_MOST: Dictionary[String, int] = { "dead": 400, "most": 20000, "alarm": 9900 }
+const NUDGES: Dictionary[String, Array] = { "dead": [-50, -10, 10, 50], "most": [-1000, -100, 100, 1000], "alarm": [-1000, -100, 100, 1000],
+	BedsCase.QUESTION: [-10, -1, 1, 10] }
+const DIAL_MOST: Dictionary[String, int] = { "dead": 400, "most": 20000, "alarm": 9900, BedsCase.QUESTION: 99 }
+const SHADE := Color(0.08, 0.05, 0.08, 0.68)
+const NIGHT_SHADE := Color(0.05, 0.05, 0.12, 0.2)
+const NIGHT_TOP: float = 0.4  # Where the panel's share of the screen begins that night.
 
 var station: String = METER
 var _blocked_before: bool
@@ -32,11 +39,19 @@ var _closing: bool = false
 var _busy: bool = false
 ## Wrong answers this player has paid for, with what was said. Pressing one again is free.
 var _wrong: Dictionary[String, Dictionary] = {}
-var _dial: Dictionary[String, int] = { "dead": 0, "most": 10000, "alarm": 6000 }
+var _dial: Dictionary[String, int] = { "dead": 0, "most": 10000, "alarm": 6000, BedsCase.QUESTION: roundi(QuietCase.num("PLACES")) }
+## The plan pressed once. The second press sends it.
+var _armed: String = ""
+var _shade: ColorRect = ColorRect.new()
+var _center: CenterContainer = CenterContainer.new()
+var _title: Label
 var _panel: PanelContainer = PanelContainer.new()
 var _talk: Control
 var _said: Label
 var _bench: Control
+var _places: Control
+var _plans: Control
+var _plan_texts: Dictionary[String, Label] = {}
 var _plot: Plot
 var _rows: Dictionary[String, Label] = {}
 var _parts: Dictionary[String, Control] = {}
@@ -79,30 +94,33 @@ func _ready() -> void:
 	_blocked_before = RoverController.input_blocked
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
-	var shade: ColorRect = ColorRect.new()
-	shade.color = Color(0.08, 0.05, 0.08, 0.68)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
-	add_child(shade)
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade.add_to_group(QuestsUI.MODAL_GROUP)
+	_shade.theme = ScopeTheme.theme()
+	add_child(_shade)
 	var style: StyleBoxFlat = PlanBoardUI._panel_style()
 	style.bg_color = Color("#243337")
 	style.border_color = ScopeTheme.ENAMEL_LIP
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	center.add_child(_panel)
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade.add_child(_center)
+	_center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_text(column, line("ui_title/" + station), 32, ScopeTheme.INK)
+	_title = _text(column, "", 32, ScopeTheme.INK)
 	_talk = _column(column, 10)
 	_said = _text(_card(_talk), "", BODY)
 	for job: String in QuietCase.JOBS:
 		if job != "enter" and not QuietCase.SPOTS.has(job):  # The front door has no page.
 			_button(_talk, job, line("ui_job/" + job)).pressed.connect(_step.bind(job))
+	for job: String in BedsCase.JOBS:
+		if not job.begins_with("plan_"):  # The plans have their own cards.
+			_button(_talk, job, BedsCase.line("ui_job/" + job)).pressed.connect(_step.bind(job))
 	if station == METER:
 		_build_bench(column)
+	elif station == SIGN:
+		_build_places(column)
+		_build_plans(column)
 	var footer: HBoxContainer = _row(column)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.custom_minimum_size = Vector2(700, 96)  # Room for three lines before the first layout.
@@ -141,19 +159,44 @@ func _build_bench(parent: Control) -> void:
 	_text(_parts[""], line("ui_bench"), SMALL, ScopeTheme.INK)
 	for spot: String in QuietCase.SPOTS:
 		_button(_parts[""], spot, line("ui_job/" + spot)).pressed.connect(_step.bind(spot))
-	for question: String in NUDGES:
+	for question: String in QuietCase.ASKED_AT:
 		var part: VBoxContainer = _column(right, 8)
 		_parts[question] = part
 		_asks[question] = _text(part, "", SMALL, ScopeTheme.INK)
 		_dial_labels[question] = _text(part, "", BODY, ScopeTheme.INK)
 		if question == "alarm":
 			_truth = _text(part, "", SMALL, ScopeTheme.INK)
-		var steps: HBoxContainer = _row(part)
-		steps.add_theme_constant_override(&"separation", 6)
-		for by: int in NUDGES[question]:
-			_button(steps, "%s_%d" % [question, by], QuietCase.say(by) if by < 0 else "+" + QuietCase.say(by)).pressed.connect(_nudge.bind(question, by))
-		_button(part, question, line("ui_%s_send" % question)).pressed.connect(_send.bind(question))
-		_text(part, line("ui_cost") % QuietCase.say(QuietCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+		_dial_keys(part, question, line("ui_%s_send" % question))
+
+
+## The nudges, the button that sends, and what a wrong answer costs.
+func _dial_keys(part: Control, question: String, send: String) -> void:
+	var steps: HBoxContainer = _row(part)
+	steps.add_theme_constant_override(&"separation", 6)
+	for by: int in NUDGES[question]:
+		_button(steps, "%s_%d" % [question, by], QuietCase.say(by) if by < 0 else "+" + QuietCase.say(by)).pressed.connect(_nudge.bind(question, by))
+	_button(part, question, send).pressed.connect(_send.bind(question))
+	_text(part, line("ui_cost") % QuietCase.say(QuietCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+
+
+## How many people the shelter's air can keep.
+func _build_places(parent: Control) -> void:
+	_places = _column(parent, 8)
+	_text(_places, BedsCase.line("ui_places_ask"), SMALL, ScopeTheme.INK)
+	_dial_labels[BedsCase.QUESTION] = _text(_places, "", BODY, ScopeTheme.INK)
+	_dial_keys(_places, BedsCase.QUESTION, BedsCase.line("ui_places_send"))
+
+
+## The two plans side by side, each with what it means, what it costs and its button.
+func _build_plans(parent: Control) -> void:
+	_plans = _row(parent)
+	for plan: String in BedsCase.PLANS:
+		var card: VBoxContainer = _card(_plans)
+		_text(card, BedsCase.line("plan_title/" + plan), 28)
+		_plan_texts[plan] = _text(card, "", SMALL)
+		_plan_texts[plan].size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_plan_texts[plan].vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		_button(card, "plan_" + plan, "").pressed.connect(_pick.bind(plan))
 
 
 func _fit() -> void:
@@ -220,6 +263,7 @@ func _process(_delta: float) -> void:
 
 
 func _changed() -> void:
+	_armed = ""
 	if not _busy:
 		_refresh()
 
@@ -256,6 +300,21 @@ func _refresh() -> void:
 	var on_bench: bool = station == METER and DIAL_STAGES.has(stage)
 	_talk.visible = not on_bench
 	_said.text = PlayerText.glue(str(page.said))
+	var night: bool = BedsCase.is_night(state)
+	var lived: String = BedsCase.lived(state)
+	var title: String = BedsCase.line("ui_night") if night else line("ui_title/" + station)
+	if station == "board" and lived != "" and not night:
+		title = BedsCase.line("ui_board_" + lived)  # The same words as on the wall.
+	_title.text = PlayerText.glue(title)
+	_shade.color = NIGHT_SHADE if night else SHADE
+	_center.anchor_top = NIGHT_TOP if night else 0.0
+	if station == SIGN:
+		_places.visible = GameState.beds_stage == "counted"
+		_dial_labels[BedsCase.QUESTION].text = PlayerText.glue(BedsCase.line("ui_places").format({ "n": QuietCase.say(_dial[BedsCase.QUESTION]) }))
+		_plans.visible = "plan_one" in page.jobs
+		for plan: String in BedsCase.PLANS:
+			_plan_texts[plan].text = PlayerText.glue(BedsCase.plan_text(GameState, plan))
+			_buttons["plan_" + plan].text = BedsCase.line("ui_sure" if _armed == plan else "ui_plan/" + plan)
 	if _bench != null:
 		_bench.visible = on_bench
 		if on_bench:
@@ -268,7 +327,7 @@ func _refresh() -> void:
 		button.disabled = false
 		if QuietCase.SPOTS.has(key):
 			button.visible = not bool(state.get(key, false))
-		elif key in QuietCase.JOBS:
+		elif key in QuietCase.JOBS or BedsCase.JOBS.has(key):
 			button.visible = key in page.jobs
 		if key == "ask":
 			button.text = line("ui_ask_again" if int(state.get("asks", 0)) > 0 else "ui_job/ask")
@@ -284,7 +343,7 @@ func _refresh_bench(state: Dictionary, question: String) -> void:
 		_rows[spot].text = PlayerText.glue(row_text(state, spot, _dial["dead"] if question == "dead" else 0))
 	for part: String in _parts:
 		_parts[part].visible = part == question
-	for dial: String in _dial_labels:
+	for dial: String in QuietCase.ASKED_AT:
 		_dial_labels[dial].text = PlayerText.glue(line("ui_" + dial) % QuietCase.say(_dial[dial]))
 	_asks["dead"].text = PlayerText.glue(line("ui_dead_ask"))
 	_asks["most"].text = PlayerText.glue(line("ui_most_ask") % QuietCase.say(state.dead))
@@ -309,6 +368,19 @@ func _nudge(dial: String, by: int) -> void:
 
 func _step(job: String) -> void:
 	_ask(FarmCommands.request.bind(&"quiet_step", [job, int(GameState.quiet_state.get("step", 0))]))
+
+
+## A plan is for good, so it takes two presses, and the first says so.
+func _pick(plan: String) -> void:
+	if _busy or _closing:
+		return
+	if _armed == plan:
+		_armed = ""
+		_step("plan_" + plan)
+		return
+	_armed = plan
+	_message.text = PlayerText.glue(BedsCase.line("ui_armed"))
+	_refresh()
 
 
 ## Sends this player's answer to `question`, unless they have already paid for that one.

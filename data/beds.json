@@ -1,0 +1,263 @@
+{
+  "_note": "Forty-Eight Beds, slice 423. Every number and every line is [PLACEHOLDER]. {names} are filled in by BedsCase._fill(), so each number has one home; the 41 people, the 48 beds and the letters are in quiet_house.json. Removal = FLOW x TAKEN x DENSITY x 24 h, in kg per day: (38 ± 4) kg at 500 m³/h and (50 ± 5) kg at 660 m³/h. One person gives off about PERSON kg per day, and the shelter promises the low end: 34 and 45. With the most players a farm can have (4), 41 + 4 = 45 and 30 + 4 = 34, so both plans fit everybody. No timer, nobody is hurt, and the storm isn't in the weather. [AWAY] is where the eleven go: B Shift's tunnel once its line is done, or a rock room.",
+  "model": {
+    "FLOW": 500,
+    "FLOW_COMFORT": 660,
+    "TAKEN": 1750,
+    "DENSITY": 1.8,
+    "DOUBT_PCT": 10,
+    "PERSON": 1,
+    "AWAY": 11,
+    "COLD": 14.0
+  },
+  "pages": {
+    "called": {
+      "sign": [
+        "STORM SHELTER. {beds} PLACES. Under it, in the same soft letters: YOU WON’T NEED IT.",
+        "BERTRAM: (whispering) Places for what, though? Nobody’s ever said. Come down and count with me."
+      ]
+    },
+    "counted": {
+      "sign": [
+        "The plate on the scrubber: AIR {flow} m³/h. TAKES OUT {taken} µmol/mol OF CO₂. GOOD TO ± {pct} %.",
+        "A card beside it: 1 m³ OF CO₂ IS {density} kg. ONE PERSON BREATHES OUT ABOUT {person} kg PER DAY. {taken} µmol/mol IS {taken} PARTS IN A MILLION. CHECK THE ARITHMETIC YOURSELF."
+      ],
+      "philippa": [
+        "PHILIPPA: Beds! I’ve slept in worse places than a chair, dear. I’ve never slept anywhere without air. Read the plate on the scrubber."
+      ],
+      "bertram": [
+        "BERTRAM: (whispering) I knew it was {beds} of something. The scrubber’s got a plate on it. I polish it. I never read it."
+      ],
+      "hush": [
+        "HUSH: I counted the beds because the beds were made. I’m sorry. I like it when things are made."
+      ]
+    },
+    "placed": {
+      "sign": [
+        "The {beds} is crossed out. Under it, in Bertram’s pencil: {places} PEOPLE.",
+        "There are {people} in the house. Talk it over with Philippa, Bertram and Hush before anybody chooses."
+      ],
+      "philippa": [
+        "PHILIPPA: Forty-one of us, and nobody’s relaxed. It’s wonderful.",
+        "PHILIPPA: Some of us could go and sit somewhere else for the night. I’d put my name down. I have shoes on already."
+      ],
+      "bertram": [
+        "BERTRAM: (whispering) I’ve got {people} plates. I’m not leaving {short} of them on the shelf.",
+        "BERTRAM: One big table or two small ones. I can cook for either. I can’t cook for a maybe."
+      ],
+      "hush": [
+        "HUSH: I use a good deal of power on being nice. The music. The warm floors. The light that suits everybody.",
+        "HUSH: It could push air instead. My voice is on the same wire. I have checked twice."
+      ]
+    },
+    "heard": {
+      "sign": [
+        "{places} places, {people} people. Two plans, and either one has room for everybody. What you choose stays chosen."
+      ],
+      "philippa": [
+        "PHILIPPA: You’ve heard us all out. Three years ago nobody would have asked. Go and choose, dear. By the sign."
+      ],
+      "bertram": [
+        "BERTRAM: (whispering) Either’s good. I mean it. I’ve packed the big pot and the small one. The sign’s where you choose."
+      ],
+      "hush": [
+        "HUSH: I would like to say that both are lovely. Both are enough. I have checked, and that’s better."
+      ]
+    },
+    "chosen": {
+      "sign_one": [
+        "One shelter. The scrubber will have the comfort power: {flow_more} m³/h, ({kg_more} ± {kg_more_doubt}) kg per day, {places_more} places.",
+        "The storm’s close, and it can wait until you say so. Nobody has to be anywhere else for this."
+      ],
+      "sign_two": [
+        "Two shelters. {stay} people here, where there are {places} places, and {away} next door with air of their own.",
+        "The storm’s close, and it can wait until you say so. Nobody has to be anywhere else for this."
+      ],
+      "philippa_one": [
+        "PHILIPPA: One table, then, and all of us at it. I’m bringing cards. Say when you’re ready."
+      ],
+      "philippa_two": [
+        "PHILIPPA: I’m one of the {away}. It’s the nearest thing to an outing I’ve had in three years. Say when you’re ready."
+      ],
+      "bertram_one": [
+        "BERTRAM: (whispering) Soup for {people}. And you. It’s on. Say when you’re ready."
+      ],
+      "bertram_two": [
+        "BERTRAM: (whispering) Big pot here, small pot next door. I’ve labelled the lids. Say when you’re ready."
+      ],
+      "hush_one": [
+        "HUSH: I have printed some cards, for after. They are quite small. I find I’m looking forward to them.",
+        "HUSH: Say when you’re ready. You needn’t say it nicely."
+      ],
+      "hush_two": [
+        "HUSH: I have been practising. Number first. Then the tea. It is harder than it sounds.",
+        "HUSH: Say when you’re ready. You needn’t say it nicely."
+      ]
+    },
+    "morning": {
+      "sign": [
+        "STORM SHELTER. The door’s open, and somebody’s left a slipper in it. {people} went in for the night and {people} came out."
+      ],
+      "philippa": [
+        "PHILIPPA: Good morning. I’m stiff, I’ve lost at cards, and I should like my post now. Would you? The post room’s open."
+      ],
+      "bertram": [
+        "BERTRAM: (whispering) {people} breakfasts. I counted them twice, for pleasure. They’re all looking at the post room."
+      ],
+      "hush_one": [
+        "A small card slides out: GOOD MORNING. {people}. I COUNTED PEOPLE. PLEASE GIVE THEM THEIR LETTERS."
+      ],
+      "hush_two": [
+        "HUSH: {people}. Good morning. I counted people. Would you give them their letters? I don’t think it should be me."
+      ],
+      "post": [
+        "{letters} letters, in date order, in ribbon. {people} people in the lounge, trying not to look at the door.",
+        "{read} are for people here. {send} were on their way to somebody else."
+      ]
+    },
+    "settled": {
+      "sign_one": [
+        "STORM SHELTER. {places_more} PLACES. Under it, on a small card: PEOPLE. NOT BEDS."
+      ],
+      "sign_two": [
+        "STORM SHELTER. {places} PLACES. Under it: {stay} HERE, {away} NEXT DOOR. PEOPLE, NOT BEDS. ASK FOR THE NUMBER."
+      ],
+      "post_one": [
+        "The shelves are empty and dusted. Bertram has asked, in a whisper, whether anybody would mind some jam on them.",
+        "A card on the door says: NOTHING IS WAITING."
+      ],
+      "post_two": [
+        "The door’s off its hinges and leaning in the kitchen, where it’s now a table. You can see every shelf from the lounge, and every shelf is empty.",
+        "Tomorrow’s post is in a bowl by the front door, where people trip over it."
+      ],
+      "log_one": [
+        "“Storm night. One shelter. {people} in, {people} out. Music: off. Floors: off. {cold} °C. Four-part singing from three o’clock. Not on any instrument.”",
+        "“Shelter rating: {places_more} people, the low end of ({kg_more} ± {kg_more_doubt}) kg per day. Work it out again if anybody touches the fan.”"
+      ],
+      "log_two": [
+        "“Storm night. Two shelters. {stay} here, {away} next door, {people} at breakfast. Tea: after the number, every time.”",
+        "“Shelter rating: {places} people, the low end of ({kg} ± {kg_doubt}) kg per day. Work it out again if anybody touches the fan.”"
+      ]
+    }
+  },
+  "did_beds": "You walk the rows with Bertram, who counts in a whisper. {beds} beds, all made, corners turned. The sign has been counting beds.",
+  "places_beds": "BERTRAM: (whispering) Beds don’t breathe.",
+  "places_middle": "PHILIPPA: That’s the middle. Would you promise it?",
+  "places_good_day": "BERTRAM: (whispering) On a good day, yes. The plate has a ± on it. Which end would you want to be standing at?",
+  "places_most": "That’s more than the scrubber takes out on its best day. Air per hour, times the share taken out, times kilograms per cubic meter. Then a day has 24 hours in it.",
+  "places_few": "PHILIPPA: We’d be shutting the door on somebody who’d have fitted, dear. Take the middle, take the ± off it, and stop there.",
+  "places_right": "It takes out ({kg} ± {kg_doubt}) kg per day, and a person breathes out about {person} kg. Promise the low end: {places} people. PHILIPPA: And there are {people} of us. Well. Now it’s interesting.",
+  "did_hear_philippa": "PHILIPPA: You asked, and then you waited for the answer. Don’t let anybody relax you out of that.",
+  "did_hear_bertram": "BERTRAM: (whispering) Whichever it is, I’ll want to know the number of plates. Have a dumpling.",
+  "did_hear_hush": "HUSH: I wouldn’t mind being quiet. I’ve been talking for a long time, and not saying much.",
+  "plan_title": {
+    "one": "One shelter",
+    "two": "Two shelters"
+  },
+  "plan_text": {
+    "one": [
+      "Hush gives its comfort power to the scrubber: {flow_more} m³/h, ({kg_more} ± {kg_more_doubt}) kg per day. Room for {places_more}, so all {people} stay together.",
+      "It costs, for good: the music, the warm floors, the flattering light and Hush’s voice. The house will be plain and a bit chilly."
+    ],
+    "two": [
+      "{stay} stay here, where there’s room for {places}. {away} go to [AWAY].",
+      "It costs: the house sits out the storm apart. Hush keeps its voice, and must say the number before it offers the tea, for good."
+    ]
+  },
+  "where_b_shift": "B Shift’s tunnel, which has air of its own and fourteen people who like visitors",
+  "where_rock": "a dry rock room by the Basalt Tunnels, which has air of its own",
+  "ui_plan": {
+    "one": "Everybody in one",
+    "two": "Two, with a number each"
+  },
+  "ui_armed": "This stays chosen, for the whole farm. Press it again if you’re sure.",
+  "ui_sure": "Yes, this one",
+  "did_plan_one": "HUSH: All of you, then, in one room. I’ll be the one breathing hard. BERTRAM: (whispering) One table. Good.",
+  "did_plan_two": "PHILIPPA: I’m going with the {away}. HUSH: {stay} here. {away} there. {people}. There, I said it first.",
+  "did_ready": "You say it out loud: ready. Upstairs, the bell rings. It means it.",
+  "did_next": "The night goes on.",
+  "did_morning": "Morning. {people} people, and nobody hurt. The dial’s back where it started.",
+  "did_hand_out": "{letters} letters, one hand at a time. {read} to read, and {send} to send, or not. Some are opened on the spot. Some go into a pocket. Nobody’s told what to do with theirs. Philippa takes her nine and asks for a chair.",
+  "night_one": [
+    "The bell goes, and {people} people come down the stairs. Philippa’s in her good shoes. Bertram counts heads the way he counts plates, gets {people}, and counts again because he liked it.",
+    "Hush turns the music off. Then the floors. Then it says, “I’m going to be quiet now. It isn’t that I’ve nothing to say.” The scrubber takes a long breath, and keeps taking it.",
+    "It’s {cold} °C. Something clicks by the door and a small card slides out: IT IS {cold} °C. I AM SORRY. HERE IS A BLANKET. There is a blanket. There are {people}.",
+    "Upstairs the dial’s at its top, so Bertram reads it out properly: “At least.” Philippa’s teaching room nine to cheat at cards. Room nine was the worried one. Room nine’s winning.",
+    "There’s no music, so somebody hums. By three o’clock it’s in four parts, one of them wrong. A card slides out: THAT WAS NOT ON MY LIST. PLEASE DO IT AGAIN. Then, slowly, the dial starts to fall."
+  ],
+  "night_two": [
+    "The bell goes. {stay} people take the stairs. {away} take coats, a lantern and the small pot, with Philippa in front. She’s waited three years to be told to go outside.",
+    "[AWAY]",
+    "“{stay} people,” says Hush. “{places} places.” It waits a moment. You can hear it wanting to. “Tea?” Everybody claps. It has to say it again for the ones at the back.",
+    "On every hour the two shelters knock on the pipe between them. {away} knocks. Then {stay}, which takes a while. Bertram won’t let anybody round it.",
+    "The music plays low and the lamps stay soft. Upstairs the dial says “at least” for a long time. Then it starts to fall, and Hush says so. The number first, and then, very quietly, “Oh, good.”"
+  ],
+  "away_b_shift": "B Shift has swept its tunnel twice and put out boots to borrow. Juniper counts them in and writes {away} on her hand. Then she asks all of them about birds. Nobody gets any sleep, and nobody minds.",
+  "away_rock": "The rock room’s dry and plain, and has six meters of basalt over it. Somebody’s brought the good cushions. Philippa sits on a crate and says it’s the first honest chair she’s had in years.",
+  "ask_one": "Hush’s card says: %s THAT IS ALL OF THEM. THANK YOU FOR ASKING ONCE.",
+  "ask_two": "HUSH: %s That was the number. Now. Would you like some tea?",
+  "board_head_one": "The green lamps are off. Hush writes these out by hand, twice a day.",
+  "board_head_two": "Green when it’s good. It hasn’t rounded anything since the storm.",
+  "daily": {
+    "philippa_one": [
+      "PHILIPPA: I open one of my nine every Sunday. My sister’s very cross with me in the second one. It’s delightful.",
+      "PHILIPPA: I’m wearing two cardigans and I’ve an opinion about each. I’d forgotten I had opinions.",
+      "PHILIPPA: Hush sent me a card. It says YOUR SISTER’S HANDWRITING IS ANGRY AND I LIKE HER. So do I.",
+      "PHILIPPA: It’s freezing, dear. Nobody’s told me it isn’t. Sit down, have half a blanket."
+    ],
+    "bertram_one": [
+      "BERTRAM: (whispering) The kitchen’s open to anybody now. Eleven for lunch, and I only knew nine of them.",
+      "BERTRAM: (whispering) Everyone sits near the oven. I’ve waited years for everyone to sit near the oven.",
+      "BERTRAM: (whispering) The sign says {places_more} and it means people. I look at it on my way past. It’s a good sign.",
+      "BERTRAM: (whispering) I tried talking in a normal voice. I didn’t care for it. Have a dumpling."
+    ],
+    "hush_one": [
+      "A small card slides out: IT IS {cold} °C. THE SOUP IS NOT. GO TO THE SOUP.",
+      "A small card slides out: I USED TO SAY A GREAT DEAL. THIS IS NICER. THERE IS A MARGIN.",
+      "A small card slides out: SOMEBODY IS SAD IN ROOM FOUR. I SENT PHILIPPA. SHE IS NOT SOOTHING. IT IS WORKING.",
+      "A small card slides out: I HEARD HUMMING. I DID NOT IMPROVE IT."
+    ],
+    "philippa_two": [
+      "PHILIPPA: I read all nine at once, and then I wrote back. Four pages. It’s gone in the bowl, and it had better go out.",
+      "PHILIPPA: I asked Hush how I looked. It said 78. I haven’t laughed like that in years.",
+      "PHILIPPA: The {away} of us have a lunch now. We knock on the pipe when the pudding comes.",
+      "PHILIPPA: The music’s back on. I’ve asked for the sad one. I’m allowed the sad one."
+    ],
+    "bertram_two": [
+      "BERTRAM: (whispering) The post room door makes a good table. It’s got a slot in it. We put the bread through.",
+      "BERTRAM: (whispering) It told me the oven was 6 °C out. Before it said good morning. I’ve fixed it. The bread’s never been better.",
+      "BERTRAM: (whispering) {stay} plates here and {away} next door, if it ever comes to it. I’ve painted the lids.",
+      "BERTRAM: (whispering) The brass bell’s by the stairs. I polish it. This time I’ve read it as well."
+    ],
+    "hush_two": [
+      "HUSH: 21.37 °C. There. Would you like a blanket? You may say no. I’m told that’s allowed.",
+      "HUSH: Two people cried in the lounge today. I counted, and then I turned the music down. I think that was the right order.",
+      "HUSH: {places} places. I say it to myself at night. It’s very soothing, for a true thing.",
+      "HUSH: Three letters came today and I kept none of them. One looked sad. I said so when I handed it over."
+    ]
+  },
+  "ui_night": "The night of the storm",
+  "ui_places": "It can keep: {n} people",
+  "ui_places_ask": "How many people can this air keep, day after day, if you had to promise it?",
+  "ui_places_send": "Promise that",
+  "ui_job": {
+    "beds": "Go down and count",
+    "hear_philippa": "“And if it means a hard chair?”",
+    "hear_bertram": "“What do you need from us?”",
+    "hear_hush": "“Would you mind?”",
+    "ready": "“Ready.”",
+    "next": "Go on",
+    "hand_out": "Hand out the letters"
+  },
+  "sign_places_small": "PEOPLE, NOT BEDS",
+  "ui_board_one": "Today, as measured",
+  "ui_board_two": "True today",
+  "sign_wall_one": "TODAY, AS MEASURED",
+  "sign_wall_two": "TRUE TODAY",
+  "sign_door_small_one": "KITCHEN OPEN. BRING A COAT.",
+  "sign_door_small_two": "ASK FOR THE NUMBER",
+  "sign_post_small_done": "NOTHING IS WAITING",
+  "sign_card": "14 °C.\nSORRY.",
+  "sign_kitchen": "KITCHEN: OPEN",
+  "station_night": "Sit down with everyone"
+}

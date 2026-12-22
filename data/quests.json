@@ -1277,7 +1277,20 @@
         {"id": "most", "text": "Work out the most the meter can ever show.", "check": "state_is", "state": "quiet_stage", "is": ["solved", "alarm_set"]},
         {"id": "alarm", "text": "Set the bell so that it rings at the shelter call.", "check": "state_is", "state": "quiet_stage", "is": ["alarm_set"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}}
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}},
+    {"id": "forty_eight_beds", "kind": "story", "giver": "odalys", "title": "Forty-Eight Beds", "scope": "farm", "gates": {"quest_done": "the_meter_that_cant_shout"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/forty_eight_beds_offer",
+      "steps": [
+        {"id": "count", "text": "Go to the shelter sign in the Quiet House and count its 48 places with Bertram.", "check": "state_is", "state": "beds_stage", "is": ["counted", "placed", "heard", "chosen", "night", "morning", "settled"]},
+        {"id": "places", "text": "Work out how many people the shelter’s air can keep, and promise the low end.", "check": "state_is", "state": "beds_stage", "is": ["placed", "heard", "chosen", "night", "morning", "settled"]},
+        {"id": "choose", "text": "Ask Philippa, Bertram and Hush, then choose one shelter or two at the sign.", "check": "state_is", "state": "beds_stage", "is": ["chosen", "night", "morning", "settled"]},
+        {"id": "night", "text": "When you’re ready, say so to anyone in the house, and sit out the storm.", "check": "state_is", "state": "beds_stage", "is": ["morning", "settled"]},
+        {"id": "letters", "text": "Hand out the letters from the post room.", "check": "state_is", "state": "beds_stage", "is": ["settled"]}
+      ],
+      "endings": [
+        {"id": "one", "when": "state_is", "state": "beds_plan", "is": ["one"], "phone": "npcs/odalys/quests/forty_eight_beds_done_one", "keepsake": "hush_first_card"},
+        {"id": "two", "when": "state_is", "state": "beds_plan", "is": ["two"], "phone": "npcs/odalys/quests/forty_eight_beds_done_two", "keepsake": "alarm_bell"}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/forty_eight_beds_done"}}
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
@@ -1293,7 +1306,11 @@
     { "id": "quades_monitor", "display_name": "Quade’s spare monitor",
       "text": "[PLACEHOLDER] The ring’s old wall monitor, honest now. It shows the ring’s air, live, and the number is a little lower every week. On the back, in pencil: “Sorry about the 53.”" },
     { "id": "ring_door_number", "display_name": "The ring’s door number",
-      "text": "[PLACEHOLDER] A brass 1 from Evenkeel’s front door. There was only ever the one door. They numbered it anyway, in case of visitors." }
+      "text": "[PLACEHOLDER] A brass 1 from Evenkeel’s front door. There was only ever the one door. They numbered it anyway, in case of visitors." },
+    { "id": "hush_first_card", "display_name": "Hush’s first card",
+      "text": "[PLACEHOLDER] A small printed card, still a bit crooked. It says: IT IS 14 °C. I AM SORRY. HERE IS A BLANKET." },
+    { "id": "alarm_bell", "display_name": "A brass bell",
+      "text": "[PLACEHOLDER] The little bell from the Quiet House’s new alarm. They fitted a bigger one. It has rung once, on time." }
   ],
   "one_use_rewards": [
     { "id": "bram_discount_10", "display_name": "Bram's discount (10 % off your next standard)", "holder": "player", "pct": 10,

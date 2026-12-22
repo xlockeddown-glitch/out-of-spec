@@ -121,6 +121,7 @@
     "whose_meter": { "heard": "cold_bridge", "chosen": "cold_bridge", "relieved": "cold_bridge" },
     "everything_is_lovely": { "arrive": "quiet_house_door", "letters": "quiet_house_door", "ask": "quiet_house_door" },
     "the_meter_that_cant_shout": { "watch": "quiet_house_door", "test": "quiet_house_door", "dead": "quiet_house_door", "most": "quiet_house_door", "alarm": "quiet_house_door" },
+    "forty_eight_beds": { "count": "quiet_house_door", "places": "quiet_house_door", "choose": "quiet_house_door", "night": "quiet_house_door", "letters": "quiet_house_door" },
     "stations_last_log": { "read": "shuttle_terminal" },
     "a_quiet_crate": { "open": "shuttle_terminal" },
     "deimos_survey": { "book": "shuttle_terminal", "nights": "shuttle_terminal" },
