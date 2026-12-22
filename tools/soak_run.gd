@@ -105,7 +105,7 @@ func open_farm() -> String:
 		var copy: Error = DirAccess.copy_absolute(str(options["load"]), ProjectSettings.globalize_path(SaveGame.DEFAULT_PATH))
 		if copy != OK:
 			return "Could not copy the save (%d)." % copy
-		var had: Dictionary = SaveGame.from_bytes(FileAccess.get_file_as_bytes(str(options["load"])), "The old save")
+		var had: Dictionary = SaveGame.from_file_bytes(FileAccess.get_file_as_bytes(str(options["load"])), "The old save")
 		var refused: String = SaveGame.continue_farm()
 		if refused == "" and had.has("data"):
 			_doing = "opening an older build's save"
