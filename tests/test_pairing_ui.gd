@@ -197,15 +197,23 @@ func test_the_panel_says_when_to_calibrate_again_for_a_choosy_mother() -> String
 			return problem
 		GameState.catch_species(COBALT)
 		var panel: PairingUI = _open_panel()
-		var line: String = "It drifts about 0.30 percentage points a day, so calibrate it again before about day 4 of this clutch."
+		var line: String = "It drifts about 0.30 percentage points a day, so calibrate it again %s."
+		var hygrometer: DriftingSensor = GameState.get_sensor(GameState.HYGROMETER_ID)
+		var today: int = hygrometer.last_cal_day
+		var now: float = GameClock.elapsed_days
 		var out: String = ""
 		_pick(panel, CURLY)
 		if _all_text(panel).contains("drifts about"):
 			out = "Her clutch outlasts the drift: no line for the Curlyhair."
 		_pick(panel, COBALT)
 		_slider(panel, Pairing.HUMIDITY).value = 80.0
-		if out == "" and not _all_text(panel).contains(line):
-			out = "The Cobalt Sentinel's panel must say: %s" % _all_text(panel)
+		# The drift counts from the calibration, not from the start of the clutch.
+		for row: Array in [[0, "by about day %d" % (today + 4)], [2, "by about day %d" % (today + 4)], [5, "now"]]:
+			GameClock.elapsed_days = now + float(row[0])
+			panel._refresh()
+			if out == "" and not _all_text(panel).contains(line % row[1]):
+				out = "Calibrated %d days ago, the Cobalt Sentinel's panel must say '%s': %s" % [row[0], line % row[1], _all_text(panel)]
+		GameClock.elapsed_days = now
 		# The game's canvas is 1920 x 1080 whatever the window; a 1280 x 720 window scales it down.
 		panel.size = Vector2(1920, 1080)
 		await (Engine.get_main_loop() as SceneTree).process_frame
@@ -252,6 +260,7 @@ func test_kestrels_sell_button() -> String:
 		var credits: int = GameState.credits
 		if not case_ui._sell_button.visible or case_ui._sell_button.text != "SELL 6 SLINGS FROM YOUR PAIRING TANK  (72 CR)":
 			return "The slings must be on offer: '%s'." % case_ui._sell_button.text
+		case_ui._sell_button.grab_focus()  # as a click or a pad does
 		var refused: String = await helper._press(case_ui._sell_button)
 		if refused != "" or GameState.credits != credits or not case_ui._sell_button.text.begins_with("PRESS AGAIN") or not case_ui._sell_button.has_focus():
 			return "The first press only arms it: %s '%s'." % [refused, case_ui._sell_button.text]

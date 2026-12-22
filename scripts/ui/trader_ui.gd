@@ -9,10 +9,16 @@ const STEPS: Array[int] = [-10, -1, 1, 10]
 
 var _lines := OptionButton.new()
 var _units := SpinBox.new()
-var _quote := Label.new()
-var _trade := Button.new()
-var _result := Label.new()
-var _close := Button.new()
+## What the trade costs or pays, over a line saying so, and the same for what the player holds.
+var _quote: Label
+var _quote_says: Label
+var _held: Label
+var _held_says: Label
+## Why the button is off, or what the last trade came to.
+var _why: Label
+var _result: Label
+var _trade: Button
+var _close: Button
 var _busy: bool = false
 var _focus_before: Control
 
@@ -48,22 +54,12 @@ static func place_stall(station: Node3D, ui_layer: CanvasLayer) -> void:
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	panel.custom_minimum_size.x = 530
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("Trader", Color(0.88, 0.93, 0.86), 26))
+	var shell: FieldPanel = FieldPanel.build(self, "TRADER", 900.0, true)
+	var column: VBoxContainer = shell.body
+	column.add_child(FieldPanel.heading("WHAT TO TRADE")) # [PLACEHOLDER]
+	_lines.add_theme_font_size_override(&"font_size", 22)
 	column.add_child(_lines)
+	column.add_child(FieldPanel.heading("HOW MANY")) # [PLACEHOLDER]
 	_units.min_value = 1
 	_units.max_value = TradeRules.max_units()
 	_units.value = 1
@@ -77,9 +73,8 @@ func _ready() -> void:
 	for step: int in STEPS:
 		if step == 1:
 			amount.add_child(_units)
-		var button := Button.new()
-		button.text = SP811.signed(float(step), 0)
-		button.custom_minimum_size.x = 56
+		var button: Button = ScopeTheme.button(SP811.signed(float(step), 0), 22)
+		button.custom_minimum_size.x = 92
 		button.pressed.connect(func() -> void: _units.value += step)
 		amount.add_child(button)
 		if not steps.is_empty():
@@ -87,15 +82,28 @@ func _ready() -> void:
 			button.focus_neighbor_left = button.get_path_to(steps.back())
 			steps.back().focus_neighbor_right = steps.back().get_path_to(button)
 		steps.append(button)
-	column.add_child(_quote)
-	_quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_trade)
-	_trade.pressed.connect(_do_trade)
+	# At its ends the row holds the pad, which would go on to the keys below.
+	steps[0].focus_neighbor_left = ^"."
+	steps.back().focus_neighbor_right = ^"."
+	var cards: HBoxContainer = FieldPanel.side_by_side(column)
+	var price: VBoxContainer = FieldPanel.card(cards)
+	_quote_says = ScopeTheme.label("", ScopeTheme.INK_MUTED, FieldPanel.SMALL)
+	price.add_child(_quote_says)
+	_quote = ScopeTheme.label("", ScopeTheme.INK, 28)
+	price.add_child(_quote)
+	var held: VBoxContainer = FieldPanel.card(cards)
+	_held_says = ScopeTheme.label("YOU HOLD", ScopeTheme.INK_MUTED, FieldPanel.SMALL)
+	held.add_child(_held_says)
+	_held = ScopeTheme.label("", ScopeTheme.INK, 28)
+	held.add_child(_held)
+	_why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.BODY)
+	column.add_child(_why)
+	_result = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.BODY)
 	column.add_child(_result)
-	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_close.text = "Close"
-	_close.pressed.connect(close)
-	column.add_child(_close)
+	_trade = shell.key("", _do_trade)
+	_trade.custom_minimum_size.x = 260
+	FieldPanel.set_primary(_trade)
+	_close = shell.close_key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
 	PadPlace.tag(_lines, "goods")
 	PadPlace.tag(_trade, "trade")
 	var lines: Array[Dictionary] = DataManager.get_records(&"trade_rates", "lines")
@@ -151,20 +159,26 @@ func _refresh() -> void:
 	var units: int = int(_units.value)
 	var value: int = TradeRules.value_of(line.good)
 	var kind: String = line.kind
+	var good: String = TradeRules.good_name(line.good)
+	var count: String = SP811.integer(units)
+	_held.text = "%s %s" % [SP811.integer(TradeRules.stock(GameState, line.good)), good]
 	match kind:
 		"buy":
-			_quote.text = "Costs %d CR for %d. You hold %d CR." % [TradeRules.buy_cost(value, units, level), units, GameState.credits]
+			_quote_says.text = "COSTS, FOR %s" % count
+			_quote.text = "%s CR" % SP811.integer(TradeRules.buy_cost(value, units, level))
+			_held.text = "%s CR" % SP811.integer(GameState.credits)
 			_trade.text = "Buy"
 		"sell":
-			_quote.text = "Pays %d CR for one, %d CR for %d. You hold %d." % [TradeRules.sell_pay(value, 1, level), TradeRules.sell_pay(value, units, level), units, TradeRules.stock(GameState, line.good)]
+			_quote_says.text = "PAYS, FOR %s  (%s CR for one)" % [count, SP811.integer(TradeRules.sell_pay(value, 1, level))]
+			_quote.text = "%s CR" % SP811.integer(TradeRules.sell_pay(value, units, level))
 			_trade.text = "Sell"
 		_:
 			var target: String = line.get("get", "")
-			_quote.text = "%d %s for %d %s. You hold %d." % [units, TradeRules.good_name(line.good), TradeRules.barter_get(value, TradeRules.value_of(target), units, level), TradeRules.good_name(target), TradeRules.stock(GameState, line.good)]
+			_quote_says.text = "GIVES, FOR %s %s" % [count, good]
+			_quote.text = "%s %s" % [SP811.integer(TradeRules.barter_get(value, TradeRules.value_of(target), units, level)), TradeRules.good_name(target)]
 			_trade.text = "Barter"
 	var refusal: String = TradeRules.problem(GameState, line, kind, units, player, GameClock.get_day_index())
-	if refusal != "":
-		_quote.text += "\n" + refusal
+	_why.text = refusal
 	_trade.disabled = _busy or refusal != ""
 	if not _busy:
 		PadPlace.off_grey(self, _close)
@@ -190,4 +204,5 @@ func _request(action: Callable) -> void:
 		return
 	_busy = false
 	_result.text = "Done." if reply == "" else str(reply)
+	_result.add_theme_color_override(&"font_color", ScopeTheme.TEAL if reply == "" else ScopeTheme.AMBER)
 	_refresh()

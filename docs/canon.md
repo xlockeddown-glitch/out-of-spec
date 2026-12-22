@@ -79,6 +79,8 @@ The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what 
 
 Nana Bea's supply pod came down on the farm's side of the west river (slice 455) [PLACEHOLDER]: round, silver, dented, the door open and a warm teapot inside, but no Nana. Her note says she is not lost, the others are, and she has gone out to find them. The pod's radio took longer to answer than its plate says, because she used the spare aerial cable to tie the cosy on. The pod and the teapot stay where they are.
 
+Ballast divided every give or take in its morning log by one number of its own (slice 456) [PLACEHOLDER], because big numbers kept Nana Bea awake. Asked gently, it owned up, and Ondine heard the same day or the next morning from Ballast itself. Since then Ballast says its errors out loud, full size and rather proudly, and a board beside the ship shows the log put right. Its first honest report: Nana Bea's rover left the pod at (11 ± 3) m/s, not "a smidge" fast.
+
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 
 ## Status palette

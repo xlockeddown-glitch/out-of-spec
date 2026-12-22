@@ -24,6 +24,7 @@ const SHOWN_BY: Dictionary = {
 	&"substrates_changed": ["substrate_stock", "tank_substrates"],
 	&"enclosures_changed": ["enclosures", "enclosure_origins"],
 	&"pairing_changed": ["pairing_state"],
+	&"spider_care_changed": ["spider_care"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
 	&"moon_finds_changed": ["moon_finds_taken"],

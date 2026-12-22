@@ -598,6 +598,27 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/three_rings_done" }
     },
     {
+      "id": "kindest_liar", "kind": "story", "giver": "ondine", "title": "The Kindest Liar", "scope": "farm",
+      "gates": { "quest_done": "three_rings" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/ondine/quests/kindest_liar_offer",
+      "steps": [
+        { "id": "page", "text": "Ask Ballast, beside the Quills' ship, for a page of its log.", "prompt": "interact",
+          "check": "state_is", "state": "liar_stage", "is": ["page", "readings", "found", "owned", "waiting", "done"] },
+        { "id": "count", "text": "Count the lines on the page that hold the brass stud, and tell Ondine.", "prompt": "interact",
+          "check": "state_is", "state": "liar_stage", "is": ["readings", "found", "owned", "waiting", "done"] },
+        { "id": "times", "text": "Read the stud yourself with Ballast's range eye, a good few times. Say how many times too small the log's give or takes are.", "prompt": "interact",
+          "check": "state_is", "state": "liar_stage", "is": ["found", "owned", "waiting", "done"] },
+        { "id": "ask", "text": "Ask Ballast about it. Gently.", "prompt": "interact",
+          "check": "state_is", "state": "liar_stage", "is": ["owned", "waiting", "done"] },
+        { "id": "choose", "text": "Decide who tells the captain: you, today, or Ballast, in the morning.", "prompt": "interact",
+          "check": "state_is", "state": "liar_stage", "is": ["waiting", "done"] },
+        { "id": "told", "text": "The captain hears it.",
+          "check": "state_is", "state": "liar_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/kindest_liar_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

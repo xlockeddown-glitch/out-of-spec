@@ -20,6 +20,9 @@ const LANDING_LAMP_AT := Vector3(5.5, 2.3, 16.5)
 const PUMP_HOUSE_LAMP_OFFSET := Vector3(0.0, 2.0, 1.1)
 const TRUNK_LAMP_AT := Vector3(0.0, 2.4, 3.0)
 const NORTH_CHAMBER_LAMP_AT := Vector3(-1.5, 2.4, -22.5)
+## A drawn plan: how far off a wall its pipes and drips sit, and how many north walls get a pipe (every other one, from the longest).
+const WALL_GAP_M: float = 1.2
+const PLAN_PIPES: int = 2
 
 ## Pool water & silt material parameters (sourced from AquiferLook) [PLACEHOLDER].
 const SHALLOW_ALPHA: float = AquiferLook.WATER_SHALLOW_ALPHA
@@ -99,13 +102,26 @@ func _mood_spots() -> Array[Vector3]:
 			spots.append(AquiferDepth.seal_position(seal))
 	var water: Array = data.get("pools", []) + (data.get("basins", []) as Array).map(func(rect: Rect2i) -> Dictionary: return { "rect": rect })
 	for pool: Dictionary in water:
+		# A drawn lake is many slabs, biggest first: a mood keeps clear of as many as it can hold.
+		if spots.size() >= ZoneMood.MAX_SPOTS:
+			break
 		var middle: Vector2 = AquiferDepth.pool_metres(pool).get_center()
 		spots.append(Vector3(middle.x, 0.0, middle.y))
 	return spots
 
 
 func _hung_lamps() -> Array[Vector3]:
-	return [TRUNK_LAMP_AT, NORTH_CHAMBER_LAMP_AT]
+	return [TRUNK_LAMP_AT, _far_lamp_at()]
+
+
+## The far lamp: over the north chamber, or over the middle of room 2 on a drawn plan.
+func _far_lamp_at() -> Vector3:
+	var data: Dictionary = ZoneDepth.local_layout
+	if not data.has("plan"):
+		return NORTH_CHAMBER_LAMP_AT
+	var room: Rect2i = data["rooms"][2]
+	var at: Vector3 = TunnelRock.at_in(data["grid"], room.get_center())
+	return Vector3(at.x, NORTH_CHAMBER_LAMP_AT.y, at.z)
 
 
 ## Cosmetic drips and water sound. Parented beside the rover (inside the zone's world
@@ -151,6 +167,42 @@ func _build_walkway() -> void:
 ## nothing floats over camera cut-away walls), and 2 subtle cavern accent
 ## lights (visual only, zero collision, rover path clear) [PLACEHOLDER].
 func _build_depth_decor() -> void:
+	var plan: Dictionary = AquiferPlans.plan_of(ZoneDepth.local_layout)
+	if plan.is_empty():
+		_build_chamber_decor()
+	else:
+		_build_plan_decor(plan)
+	_add_cavern_light(TRUNK_LAMP_AT, "TrunkLamp")
+	_add_cavern_light(_far_lamp_at(), "NorthChamberLamp")
+
+
+## Pipes, drips and mineral streaks on a drawn plan: the landing's as ever, the rest on the plan's
+## longest straight walls (AquiferPlans.marks_of), more streaks deeper down [PLACEHOLDER].
+func _build_plan_decor(plan: Dictionary) -> void:
+	AquiferLook.add_stalactite_cluster(_decor, Vector3(-11.7, 3.1, 17.5), 4.2, 0.88, 90.0)
+	AquiferLook.add_pipe_run(_decor, Vector3(-11.7, 0.0, 18.0), 6.0, 1.65, 90.0)
+	AquiferLook.add_mineral_streak(_decor, Vector3(-11.85, 0.0, 14.0), 1.5, 2.4, 90.0)
+	var marks: Dictionary = AquiferPlans.marks_of(plan)
+	var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
+	var north: Array[Vector2i] = marks["north"]
+	var streaks: int = 1 + ((_built_depth - 1) >> 1)
+	for index: int in north.size():
+		var wall: Vector3 = TunnelRock.at_in(grid, north[index]) + Vector3(0.0, 0.0, -WALL_GAP_M)
+		if index % 2 == 0 and index < 2 * PLAN_PIPES:
+			AquiferLook.add_stalactite_cluster(_decor, wall + Vector3.UP * 3.1, 4.4, 0.85, 0.0)
+			AquiferLook.add_pipe_run(_decor, wall, 5.6, 1.65, 0.0)
+		elif index >> 1 < streaks:
+			AquiferLook.add_mineral_streak(_decor, wall + Vector3(0.0, 0.0, -0.15), 1.6, 2.4, 0.0)
+		else:
+			AquiferLook.add_stalactite_cluster(_decor, wall + Vector3.UP * 3.2, 5.0, 0.92, 0.0)
+	for cell: Vector2i in marks["west"]:
+		var wall: Vector3 = TunnelRock.at_in(grid, cell) + Vector3(-WALL_GAP_M, 0.0, 0.0)
+		AquiferLook.add_stalactite_cluster(_decor, wall + Vector3.UP * 3.1, 4.0, 0.85, 90.0)
+		AquiferLook.add_pipe_run(_decor, wall, 5.4, 1.60, 90.0)
+
+
+## The old flooded chambers' pipes, drips and mineral streaks.
+func _build_chamber_decor() -> void:
 	AquiferLook.add_stalactite_cluster(_decor, Vector3(-11.7, 3.1, 17.5), 4.2, 0.88, 90.0)
 	AquiferLook.add_stalactite_cluster(_decor, Vector3(-11.7, 3.1, -22.5), 4.0, 0.85, 90.0)
 	AquiferLook.add_stalactite_cluster(_decor, Vector3(-1.5, 3.2, -29.7), 5.0, 0.92, 0.0)
@@ -165,8 +217,6 @@ func _build_depth_decor() -> void:
 	AquiferLook.add_mineral_streak(_decor, Vector3(2.0, 0.0, -29.85), 1.6, 2.4, 0.0)
 	for extra: int in (_built_depth - 1) >> 1:  # wetter rock deeper down
 		AquiferLook.add_mineral_streak(_decor, Vector3(-8.0 + 5.0 * extra, 0.0, -29.85), 1.4, 2.3, 0.0)
-	_add_cavern_light(TRUNK_LAMP_AT, "TrunkLamp")
-	_add_cavern_light(NORTH_CHAMBER_LAMP_AT, "NorthChamberLamp")
 
 
 ## How much of the full lamp energy a cavern lamp has at `depth`: all of it at the hub and
@@ -273,7 +323,7 @@ func _draw_seal(seal: Dictionary) -> void:
 	var id: String = str(seal["id"])
 	var room_index: int = int(seal["room"])
 	var at: Vector3 = AquiferDepth.seal_position(seal)
-	var room_box: Rect2 = AquiferDepth.room_metres(room_index).grow(-0.35)
+	var room_box: Rect2 = AquiferDepth.room_metres(room_index, ZoneDepth.local_layout).grow(-0.35)
 	var room_centre: Vector2 = room_box.get_center()
 
 	var root := Node3D.new()

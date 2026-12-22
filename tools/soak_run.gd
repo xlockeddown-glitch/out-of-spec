@@ -5,6 +5,7 @@ const Farmer: GDScript = preload("res://tools/soak_farmer.gd")
 const Checks: GDScript = preload("res://tools/soak_checks.gd")
 const Words: GDScript = preload("res://tools/soak_words.gd")
 const Commands: GDScript = preload("res://tools/soak_commands.gd")
+const Late: GDScript = preload("res://tools/soak_late.gd")
 ## A farm saved, played a day, loaded back and played the same day must come out the same. Every so many days.
 const REPLAY_EVERY: int = 10
 ## The farm is closed and opened from its file, as a player who quits does. Every so many days.
@@ -40,6 +41,8 @@ var world_seed: int = 0
 var faults: Dictionary = {}
 var rows: Array[Dictionary] = []
 var open_since: Dictionary = {}
+## Daily ask -> the days it was done.
+var asks: Dictionary = {}
 var started: int = 0
 var _doing: String = "starting"
 var _watched: float = 0.0
@@ -65,14 +68,19 @@ func play(in_tree: SceneTree, with_options: Dictionary, with_errors: Object) -> 
 		report()
 		return 1
 	farmer = make_farmer(GameState.local_player_id, kind)
+	if options.has("slide"):
+		farmer.slides_from = GameClock.get_day_index() + int(options["slide"])
 	look_for_errors()
 	var last_day: int = GameClock.get_day_index() + days
 	while GameClock.get_day_index() < last_day:
 		await one_day()
+	if options.has("farms"):
+		await shelf_check(kind)
 	if options.has("save"):
 		var problem: String = SaveGame.write(str(options["save"]))
 		if problem != "":
 			fault("save failed", problem)
+	sync_cost()  # last: the farm comes out of it as a friend has it, without the host's secrets
 	report()
 	return 0
 
@@ -94,13 +102,26 @@ func make_farmer(who: String, kind: String) -> RefCounted:
 	made.after = _after
 	made.run_clock = run_clock
 	made.set_scene = set_scene
+	made.down_there = func(zone: String) -> void:
+		reopen_check("closing the farm down in %s and opening it there" % zone, [zone, GameState.rover_depth])
+		set_scene(SceneSwitcher.FARM_SCENE)
 	made.stand_at = func(player: String, at: Vector2) -> void:
 		CoopWalkers.stand(player, Vector3(at.x, Terrain.height(at, GameState.dug), at.y))
 	return made
 
 
-## A new farm on this run's own seed, or a copy of a saved one.
+## A new farm on this run's own seed, or a copy of a saved one. `late` makes an old one of it.
 func open_farm() -> String:
+	var problem: String = _open_farm()
+	if problem != "" or not options.has("late"):
+		return problem
+	_doing = "making an old farm of it"
+	extra["lifted"] = Late.dress(GameState.local_player_id)
+	problem = GameState.farm_dict_problem(GameState.farm_to_dict())
+	return problem if problem != "" else SaveGame.write()
+
+
+func _open_farm() -> String:
 	if options.has("load"):
 		var copy: Error = DirAccess.copy_absolute(str(options["load"]), ProjectSettings.globalize_path(SaveGame.DEFAULT_PATH))
 		if copy != OK:
@@ -148,10 +169,13 @@ func one_day() -> void:
 	_doing = "the morning"
 	look_for_errors()
 	morning(GameClock.get_day_index())
+	if not farmer.stuck.is_empty():
+		fault("on foot without a rover", farmer.stuck[0].get_slice(": ", 1), farmer.stuck[0])
+		farmer.stuck.clear()
 	if day % REPLAY_EVERY == 0:
 		replay_check()
-	if day % REOPEN_EVERY == 0:
-		reopen_check()
+	if day % int(options.get("reopen", REOPEN_EVERY)) == 0:
+		reopen_check("closing the farm and opening it from its file")
 	if options.has("views") and day % VIEWS_EVERY == 0:
 		await look_round()
 	look_for_errors()
@@ -181,6 +205,7 @@ func _after(action: StringName, arguments: Array, _answer: Variant) -> void:
 			_watched = sensor.error
 	_doing = "%s%s" % [action, var_to_str(arguments).replace("\n", " ")]
 	look_for_errors()
+	note_asks()
 
 
 func look_for_errors() -> void:
@@ -200,6 +225,15 @@ func fault(kind: String, text: String, trace: String = "") -> void:
 	faults[key] = { "kind": kind, "text": text, "day": GameClock.get_day_index(), "clock": GameClock.format_now(), "times": 1,
 		"last_day": GameClock.get_day_index(), "after": _doing, "trace": trace, "trail": farmer.trail.duplicate() if farmer != null else [] }
 	print("FAULT %s: %s [%s, after %s]" % [kind, text.left(300), GameClock.format_now(), _doing.left(120)])
+
+
+## After every command: the next morning takes a done ask out, and a trip can end after midnight.
+func note_asks() -> void:
+	var me: String = GameState.local_player_id
+	for id: Variant in GameState.player_quest_state.get(me, {}):
+		var entry: Dictionary = GameState.player_quest_state[me][id]
+		if str(id).begins_with("daily_") and int(entry.get("done", -1)) >= 0:
+			asks[str(id)] = (asks.get(str(id), {}) as Dictionary).merged({ entry["done"]: true })
 
 
 func morning(day: int) -> void:
@@ -226,7 +260,8 @@ func morning(day: int) -> void:
 	var xp: int = 0
 	for skill: Variant in GameState.player_skill_xp.get(farmer.who, {}):
 		xp += int(GameState.player_skill_xp[farmer.who][skill])
-	rows.append({ "day": day, "credits": GameState.credits, "xp": xp, "lab_xp": GameState.lab_xp, "lab_level": GameState.lab_level(), "credibility": GameState.credibility,
+	var shop: Dictionary = Late.left_to_buy(farmer.who)
+	rows.append({ "day": day, "credits": GameState.credits, "shop": shop.size(), "shop_cr": shop.values().reduce(func(sum: int, price: int) -> int: return sum + price, 0), "xp": xp, "lab_xp": GameState.lab_xp, "lab_level": GameState.lab_level(), "credibility": GameState.credibility,
 		"open_quests": open.size(), "done_quests": GameState.quest_state.values().filter(func(entry: Dictionary) -> bool: return int(entry.get("done", -1)) >= 0).size(),
 		"spools": GameState.optical_silk_spools, "ore": GameState.crystal_ore, "stone": GameState.stone, "jobs_done": GameState.job_log.size(),
 		"save_bytes": total, "memory_mb": snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), "objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
@@ -259,8 +294,9 @@ func replay_check() -> void:
 	SaveGame.farm_open = true
 
 
-func reopen_check() -> void:
-	_doing = "closing the farm and opening it from its file"
+## `down` is [zone, depth] when the host's own player is there: the zone's screen says so again after a load.
+func reopen_check(how: String, down: Array = []) -> void:
+	_doing = how
 	var problem: String = SaveGame.write()
 	if problem != "":
 		fault("save failed", problem)
@@ -271,9 +307,68 @@ func reopen_check() -> void:
 		fault("save refused", problem)
 		SaveGame.farm_open = true
 		return
+	if not down.is_empty():
+		set_scene(SceneSwitcher.FARM_SCENE)
+		GameState.report_place(down[0], down[1], GameState.local_player_id)
 	for row: String in Checks.differences(before, GameState.farm_to_dict()):
-		if not row.begins_with("/rover_transforms/"):
-			fault("opening the file changed the farm", row)
+		if not row.begins_with("/rover_transforms/") and not Checks.is_idle_base(row):
+			fault("opening the file changed the farm", "%s (%s)" % [row, how])
+
+
+## What this farm would cost with a friend in it, in milliseconds a time: the host packs all of it once a
+## second and after every command, and the friend's game takes all of it in. This computer's numbers.
+func sync_cost() -> void:
+	var bytes: PackedByteArray = FarmSync.capture(GameState)
+	if bytes.is_empty():
+		fault("too big to share", "%d bytes" % var_to_bytes(GameState.farm_to_dict()).size())
+		return
+	var packed: int = bytes.compress(FileAccess.COMPRESSION_ZSTD).size()
+	var at: int = Time.get_ticks_usec()
+	for i: int in 5:
+		FarmSync.capture(GameState).compress(FileAccess.COMPRESSION_ZSTD)
+	var host: float = (Time.get_ticks_usec() - at) / 5000.0
+	at = Time.get_ticks_usec()
+	FarmCommands.guest = true
+	for i: int in 5:
+		FarmSync.update(bytes)
+	FarmCommands.guest = false
+	extra["sync"] = { "kb": roundi(bytes.size() / 1024.0), "packed_kb": roundi(packed / 1024.0), "host_ms": snappedf(host, 0.1), "friend_ms": snappedf((Time.get_ticks_usec() - at) / 5000.0, 0.1) }
+
+
+## The shelf of farms (MY FARMS): fills it, plays a day on each new farm, takes one away and starts
+## one more. The first farm must come back as it was left, whatever was played beside it.
+func shelf_check(kind: String) -> void:
+	_doing = "several farms on the shelf"
+	var first: String = SaveGame.open_path
+	var problem: String = SaveGame.write()
+	var left: Dictionary = GameState.farm_to_dict()
+	var days_played: float = GameClock.elapsed_days
+	var own_farmer: RefCounted = farmer
+	var own_rows: Array[Dictionary] = rows.duplicate()
+	for number: int in FarmShelf.MOST + 2:
+		problem = SaveGame.start_new()
+		if problem != "":
+			if SaveGame.farms().size() != FarmShelf.MOST:
+				fault("no new farm", problem)
+			problem = SaveGame.remove_farm(str(SaveGame.farms()[1]["path"]))
+			if problem != "":
+				fault("farm not removed", problem)
+			continue
+		farmer = make_farmer(GameState.local_player_id, kind)
+		await one_day()
+		SaveGame.write()
+	extra["shelf"] = SaveGame.farms().size()
+	problem = SaveGame.continue_farm(first)
+	farmer = own_farmer
+	rows = own_rows
+	if problem != "":
+		fault("save refused", problem)
+	elif GameClock.elapsed_days != days_played:
+		fault("another farm's clock", "%f -> %f" % [days_played, GameClock.elapsed_days])
+	for row: String in Checks.differences(left, GameState.farm_to_dict()):
+		if not row.begins_with("/rover_transforms/") and not Checks.is_idle_base(row):
+			fault("a farm changed beside another", row)
+	look_for_errors()
 
 
 ## Opens the real scenes on this farm for a moment each. Headless, so nothing is drawn or walked.
@@ -334,6 +429,13 @@ func report() -> void:
 		"last_day": GameClock.get_day_index(), "seconds": (Time.get_ticks_msec() - started) / 1000.0, "scenes_opened_by_the_game": opened_by_game, "commands": asked, "commands_done": done,
 		"kinds_done": commands.ACTIONS.size() - never.size(), "kinds": commands.ACTIONS.size(), "never_done": never, "been": farmer.been.keys() if farmer != null else [],
 		"faults": faults.values(), "days": rows, "open_quests": stuck, "tally": tally, "audits": GameState.audit_log.duplicate(true), "calibrations": calibrations() }
+	out["shop_left"] = Late.left_to_buy(farmer.who) if farmer != null else {}
+	out["notes"] = farmer.notes if farmer != null else []
+	out["asks"] = asks.keys().map(func(id: String) -> Array: return [id, asks[id].size()])
+	var me: String = GameState.local_player_id
+	out["skills"] = Array(GameState.skill_ids()).map(func(skill: String) -> Array: return [skill, GameState.skill_level(skill, me)])
+	out["fish"] = (GameState.fish_log.get(me, {}) as Dictionary).keys()
+	out["books"] = farmer.books if farmer != null else {}
 	if not loaded_as.is_empty():
 		out["loaded_as"] = loaded_as
 	out.merge(extra)

@@ -5,6 +5,8 @@ extends Control
 ## dome. The cards scroll (mouse wheel, up/down between cards, the right stick, the shoulders); CLOSE
 ## and, while the player holds an XP certificate, the button that opens the picker (XpCertificateUI)
 ## over it sit below the scroll.
+## The cards are made once, a frame at a time before the view is first opened, and stay. A change
+## is noted and shown once a frame, and only the card of a skill whose XP moved gets new words.
 
 const TEAL: Color = ScopeTheme.TEAL
 const TEXT: Color = ScopeTheme.INK
@@ -14,6 +16,11 @@ const SCROLL_SHARE: float = 0.7
 ## Pixels a second the right stick scrolls at full tilt [PLACEHOLDER].
 const STICK_SPEED: float = 1200.0
 const STICK_DEADZONE: float = 0.25
+## The lab's card in _cards; the others are there by their skill.
+const LAB: String = ""
+## Cards laid out when the view first opens (a screenful), and in each frame after it, until all are.
+const FIRST_CARDS: int = 6
+const CARDS_A_FRAME: int = 2
 
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
@@ -23,6 +30,20 @@ var _total_label: Label
 var _close_button: Button
 var _picker: XpCertificateUI
 var _glyph: Label
+var _spend: Button
+var _ids: Array[String] = GameState.skill_ids()
+## The cards in their order, by skill.
+var _cards: Dictionary[String, PanelContainer] = {}
+## The XP and the level each card shows.
+var _shown_xp: Dictionary[String, int] = {}
+var _shown_level: Dictionary[String, int] = {}
+## Whose XP that is.
+var _shown_player: String = ""
+var _laid_out: int = 0
+var _changed: bool = false
+## How often the view was brought up to date, and how many cards got new words (for tests).
+var refreshes: int = 0
+var cards_written: int = 0
 
 
 func _ready() -> void:
@@ -92,7 +113,14 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not visible:
+		# Ready before the first press of K.
+		if _cards.size() <= _ids.size():
+			_make_next_card()
 		return
+	if _changed:
+		_refresh()
+	if _laid_out < _cards.size():
+		_lay_out(CARDS_A_FRAME)
 	ScopeTheme.refresh_badge(_glyph)
 	if _picker.visible or PlaytestNotes.is_typing():
 		return
@@ -135,19 +163,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	_picker.hide()
+	_shown_player = ""  # Every card is read again: another farm may be open now.
 	_refresh()
+	if _laid_out == 0:
+		_lay_out(FIRST_CARDS)
 	show()
 	_scroll.scroll_vertical = 0
 	_focus_soon(_close_button)
 
 
-## Focus to `target` a frame later, once a card added in this refresh has been laid
-## out (the scroll's follow_focus then brings it into view). `grab_now` also focuses
-## immediately, for a control that was already in the tree. Skipped if something
-## else took focus, or the view was closed.
-func _focus_soon(target: Control, grab_now: bool = true) -> void:
-	if grab_now:
-		target.grab_focus()
+## Focus to `target` now and a frame later, unless something else took it or the view was closed.
+func _focus_soon(target: Control) -> void:
+	target.grab_focus()
 	if not is_inside_tree():
 		return
 	await get_tree().process_frame
@@ -157,77 +184,133 @@ func _focus_soon(target: Control, grab_now: bool = true) -> void:
 			target.grab_focus()
 
 
-func _on_xp_changed(_player_id: String, _skill_id: String) -> void:
-	if visible:
-		_refresh()
+## A friend's or a robot's XP is on no card here. "" is a skill the whole farm shares, or the lab.
+func _on_xp_changed(player_id: String, _skill_id: String) -> void:
+	if visible and player_id in ["", GameState.local_player_id]:
+		_changed = true
 
 
 ## While the picker is open the buttons and cards under it take no focus, so no
 ## key or pad reaches them. When it closes, by Esc or its BACK, focus comes back here.
 func _on_picker_shown_or_hidden() -> void:
+	var under: Control.FocusMode = _focus_under()
+	for card: PanelContainer in _cards.values():
+		card.focus_mode = under
+	_close_button.focus_mode = under
+	if _picker.visible:
+		if _spend != null:
+			_spend.focus_mode = under
+		return
 	_refresh()
-	if visible and not _picker.visible:
+	if visible:
 		_focus_soon(_close_button)
 
 
+func _focus_under() -> Control.FocusMode:
+	return Control.FOCUS_NONE if _picker.visible else Control.FOCUS_ALL
+
+
+## Brings the view up to date: the lab's card, the total, the spend button, and the card of each
+## skill whose XP is not the one it shows.
 func _refresh() -> void:
-	# A card that had focus keeps it, by its place, across the rebuild.
-	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-	var focus_at: int = -1
-	# The spend button is built again too: focus on it goes to the new one, or to CLOSE.
-	var spend_had_focus: bool = focused != null and focused.get_parent() == _spend_row
-	var cards: Array[PanelContainer] = []
-	for child: Node in _rows.get_children():
-		if child is PanelContainer:
-			if child == focused:
-				focus_at = cards.size()
-			cards.append(child as PanelContainer)
-	for child: Node in _rows.get_children() + _spend_row.get_children():
-		child.get_parent().remove_child(child)
-		child.queue_free()
-	cards.clear()
-	if _total_label != null:
-		_total_label.text = total_level_text()
+	_changed = false
+	refreshes += 1
+	while _cards.size() <= _ids.size():
+		_make_next_card()
+	_total_label.text = total_level_text()
 	if is_inside_tree():
 		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
-	var under: Control.FocusMode = Control.FOCUS_NONE if _picker.visible else Control.FOCUS_ALL
-	cards.append(_skill_card([GameState.lab_text(), "    " + GameState.lab_effects_text()], under, ScopeTheme.TEAL))
-	_rows.add_child(cards[-1])
-	var group: String = ""
-	for id: String in GameState.skill_ids():
-		if GameState.skill_group(id) != group:
-			group = GameState.skill_group(id)
-			var heading: Label = ScopeTheme.label(group.to_upper(), ScopeTheme.ENAMEL_TOP, 18)
-			heading.name = "Group_%s" % group.replace(" ", "_")
-			_rows.add_child(heading)
-		cards.append(_skill_card([GameState.skill_text(id), "    " + GameState.skill_effects_text(id),
-			"    " + GameState.skill_description(id), "    " + GameState.skill_ways_text(id),
-			"    " + GameState.skill_milestone_text(id)], under))
-		_rows.add_child(cards[-1])
-	_close_button.focus_mode = under
+	_write_card(LAB)
+	# A new level can open something that a second skill's card names too, so then all are read.
+	var every: bool = _shown_player != GameState.local_player_id
+	for id: String in _shown_level:
+		every = every or (GameState.skill_xp(id) != _shown_xp[id] and GameState.skill_level(id) != _shown_level[id])
+	_shown_player = GameState.local_player_id
+	for id: String in _shown_xp:
+		if every or GameState.skill_xp(id) != _shown_xp[id]:
+			_write_card(id)
+	_refresh_spend()
+
+
+## The button to the picker is there while a certificate is held.
+func _refresh_spend() -> void:
 	var held: int = _picker.spendable().size()
-	var spend: Button = null
-	if held > 0:
-		spend = ScopeTheme.button("SPEND AN XP CERTIFICATE  (%s held)" % SP811.integer(held), 20)
-		spend.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		spend.focus_mode = under
-		spend.pressed.connect(_picker.open)
-		_spend_row.add_child(spend)
-	# Up and down walk the cards in order; down from the last goes to the buttons.
-	for i: int in cards.size():
-		if i > 0:
-			cards[i].focus_neighbor_top = cards[i].get_path_to(cards[i - 1])
-		if i < cards.size() - 1:
-			cards[i].focus_neighbor_bottom = cards[i].get_path_to(cards[i + 1])
+	if held > 0 and _spend == null:
+		_spend = ScopeTheme.button("", 20)
+		_spend.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_spend.pressed.connect(_picker.open)
+		_spend_row.add_child(_spend)
+	elif held == 0 and _spend != null:
+		var had_focus: bool = _spend.has_focus()
+		_spend_row.remove_child(_spend)
+		_spend.queue_free()
+		_spend = null
+		if had_focus:
+			_focus_soon(_close_button)
+	var last: PanelContainer = _cards.values()[-1]
+	if _spend != null:
+		_spend.text = "SPEND AN XP CERTIFICATE  (%s held)" % SP811.integer(held)
+		_spend.focus_mode = _focus_under()
 	if is_inside_tree():
-		cards[-1].focus_neighbor_bottom = cards[-1].get_path_to(spend if spend != null else _close_button)
-		_close_button.focus_neighbor_top = _close_button.get_path_to(cards[-1])
-		if spend != null:
-			spend.focus_neighbor_top = spend.get_path_to(cards[-1])
-		if focus_at >= 0 and focus_at < cards.size() and under == Control.FOCUS_ALL:
-			_focus_soon(cards[focus_at], false)
-		elif spend_had_focus and under == Control.FOCUS_ALL:
-			_focus_soon(spend if spend != null else _close_button, false)
+		# Down from the last card goes to the buttons, and up from them to it.
+		last.focus_neighbor_bottom = last.get_path_to(_spend if _spend != null else _close_button)
+		_close_button.focus_neighbor_top = _close_button.get_path_to(last)
+		if _spend != null:
+			_spend.focus_neighbor_top = _spend.get_path_to(last)
+
+
+## Makes the next card in the list, with its group's heading before it. It is laid out later.
+func _make_next_card() -> void:
+	var at: int = _cards.size() - 1
+	var id: String = LAB if at < 0 else _ids[at]
+	if at >= 0 and (at == 0 or GameState.skill_group(id) != GameState.skill_group(_ids[at - 1])):
+		var group: String = GameState.skill_group(id)
+		var heading: Label = ScopeTheme.label(group.to_upper(), ScopeTheme.ENAMEL_TOP, 18)
+		heading.name = "Group_%s" % group.replace(" ", "_")
+		heading.hide()
+		_rows.add_child(heading)
+	var lines: Array[String] = ["", ""]
+	if id != LAB:
+		lines.assign(["", "", "    " + GameState.skill_description(id), "    " + GameState.skill_ways_text(id), ""])
+	var card: PanelContainer = _skill_card(lines, _focus_under(), ScopeTheme.TEAL if id == LAB else ScopeTheme.GLASS_LINE)
+	card.hide()
+	var before: PanelContainer = _cards.values()[-1] if at >= 0 else null
+	_cards[id] = card
+	_write_card(id)
+	_rows.add_child(card)
+	# Up and down walk the cards in order.
+	if before != null:
+		card.focus_neighbor_top = card.get_path_to(before)
+		before.focus_neighbor_bottom = before.get_path_to(card)
+
+
+## Shows the next `count` cards. To lay out all of them at once takes longer than a frame has.
+func _lay_out(count: int) -> void:
+	_laid_out += count
+	var cards: int = 0
+	for child: Control in _rows.get_children():
+		if cards >= _laid_out:
+			break
+		child.show()
+		if child is PanelContainer:
+			cards += 1
+
+
+## The words of a card that can change: its level and XP, what it does, and what comes next.
+func _write_card(id: String) -> void:
+	cards_written += 1
+	var words: Node = _cards[id].get_child(0)
+	if id == LAB:
+		(words.get_child(0) as Label).text = GameState.lab_text()
+		(words.get_child(1) as Label).text = "    " + GameState.lab_effects_text()
+		return
+	_shown_xp[id] = GameState.skill_xp(id)
+	_shown_level[id] = GameState.skill_level(id)
+	(words.get_child(0) as Label).text = GameState.skill_text(id)
+	(words.get_child(1) as Label).text = "    " + GameState.skill_effects_text(id)
+	var next: Label = words.get_child(4)
+	next.text = "    " + GameState.skill_milestone_text(id)
+	next.visible = next.text.strip_edges() != ""
 
 
 ## Formatted total-level heading for the SKILLS view, including milestone title when reached.
@@ -251,9 +334,9 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	box.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.add_child(box)
 	for i: int in lines.size():
-		if i > 0 and lines[i].strip_edges() == "":
-			continue
-		box.add_child(ScopeTheme.label(lines[i], TEXT if i == 0 else (DIM if i != 2 else TEXT), 20 if i == 0 else 16))
+		var line: Label = ScopeTheme.label(lines[i], TEXT if i == 0 else (DIM if i != 2 else TEXT), 20 if i == 0 else 16)
+		line.visible = i < 2 or lines[i].strip_edges() != ""
+		box.add_child(line)
 	var ring := Panel.new()
 	ring.name = &"FocusRing"
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE

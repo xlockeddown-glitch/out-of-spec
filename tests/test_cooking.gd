@@ -391,6 +391,27 @@ func test_loading_three_veins_backfills_its_recipe_once() -> String:
 	return problem
 
 
+func test_a_friend_who_joins_later_learns_a_finished_farm_quests_recipe() -> String:
+	var gs: GameStateScript = _state()
+	var present: Array[String] = [ME]
+	var problem := ""
+	var early: String = gs.let_in_guest("a".repeat(32), {}, present)
+	if Cooking.is_known(gs, early, QUEST_RECIPE):
+		problem = "A guest must not know the recipe before Three Veins is done."
+	elif not QuestEngine.complete_now(gs, "three_veins", present):
+		problem = "Three Veins did not complete through the farm quest engine."
+	var late: String = gs.let_in_guest("b".repeat(32), {}, present)
+	if problem == "" and not Cooking.is_known(gs, late, QUEST_RECIPE):
+		problem = "A guest who joins after Three Veins must learn Thin Air Broth on the way in."
+	var lines: int = gs.phone_log.size()
+	if problem == "" and gs.let_in_guest("b".repeat(32), {}, present) != late:
+		problem = "The same guest must come back as the same player."
+	elif problem == "" and gs.phone_log.size() != lines:
+		problem = "Coming back must not tell the recipe again."
+	gs.free()
+	return problem
+
+
 func test_player_scope_backfill_teaches_each_owner_from_the_whole_map() -> String:
 	var gs: GameStateScript = _state()
 	var third := "player_3"
@@ -730,7 +751,7 @@ func test_kitchen_friend_list_keeps_a_pad_focus_and_back_closes_only_the_list() 
 	else:
 		give.pressed.emit()
 		await tree.process_frame
-		var hands: Node = ui._body.get_node_or_null("Friends")
+		var hands: Node = ui._body.find_child("Friends", true, false)
 		var owner: Control = tree.root.gui_get_focus_owner()
 		if hands == null or owner == null or not hands.is_ancestor_of(owner):
 			problem = "The pad is not on a friend when the list opens."
@@ -741,7 +762,7 @@ func test_kitchen_friend_list_keeps_a_pad_focus_and_back_closes_only_the_list() 
 			ui._unhandled_input(back)
 			await tree.process_frame
 			owner = tree.root.gui_get_focus_owner()
-			if not ui.visible or ui._giving != "" or ui._body.get_node_or_null("Friends") != null:
+			if not ui.visible or ui._giving != "" or ui._body.find_child("Friends", true, false) != null:
 				problem = "Back should close only the friend list."
 			elif owner == null or not ui.is_ancestor_of(owner) or owner.is_queued_for_deletion():
 				problem = "The pad lost its focus when the list closed."

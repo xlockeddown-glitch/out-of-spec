@@ -8,7 +8,9 @@ extends Control
 ## key does, refusals included. On a keyboard it lists them with no need to
 ## remember the keys. The rows stand under small headings in a list that scrolls
 ## with the focus. END THE DAY is first in every scene: it has no key, and opens
-## its own page here (EndDayPage). TAKE A PICTURE has no key either (PhotoMode).
+## its own page here (EndDayPage). Each row shows its key at the right end. Bram's bay comes
+## right after the day while the rover is parked in it, and last while it isn't. AUDIT REPORT and TAKE A PICTURE have no key either
+## (AuditReportUI, PhotoMode).
 
 ## [PLACEHOLDER] Opened by LB and RB together (pad buttons 9 and 10).
 const CHORD_TEXT: String = "LB + RB"
@@ -16,9 +18,6 @@ const CHORD_TEXT: String = "LB + RB"
 const CHORD_GRACE_S: float = 0.12
 ## A set-point nudge waits longer than the chord window, so a press cannot both nudge and open.
 const NUDGE_WAIT_S: float = CHORD_GRACE_S + 0.06
-const TEAL: Color = SkillsUI.TEAL
-const TEXT: Color = SkillsUI.TEXT
-const DIM: Color = SkillsUI.DIM
 ## [PLACEHOLDER] words. In the order they are shown.
 const ENTRIES: Array[Dictionary] = [
 	{ "action": &"place_stone", "label": "PLACE A STONE" },
@@ -54,6 +53,8 @@ const ENTRIES: Array[Dictionary] = [
 const END_DAY: StringName = &"end_day"
 ## Opens the photo mode (PhotoMode), from the last row under the panels, in every scene. No key is free for it either.
 const PICTURE: StringName = &"take_picture"
+## Opens the page of the latest audit (AuditReportUI), from the row before the picture's, in every scene.
+const AUDIT_REPORT: StringName = &"audit_report"
 ## [PLACEHOLDER] headings. Each one starts at its action in ENTRIES and runs to the next.
 const DAY_HEADING: String = "THE DAY"
 const ROVER_HEADING: String = "ROVER AND FUEL"
@@ -77,7 +78,11 @@ const FRIEND_ENTRIES: Array[Dictionary] = [
 ## The signals over the player, for the zones: LOOK HERE is the farm's only.
 const SIGNAL_ACTIONS: Array[StringName] = [&"ping_help", &"ping_wait", &"ping_wave"]
 ## [PLACEHOLDER] What the menu needs beside its list, and the edge it keeps clear, px.
-const CHROME_PX: float = 260.0
+const CHROME_PX: float = 320.0
+## [PLACEHOLDER] The menu's width, px.
+const WIDTH: float = 860.0
+## The one signal whose key is a mouse button, as the controls guide names it.
+const MOUSE_KEYS: Dictionary[StringName, String] = { &"ping_here": "Middle mouse" }
 ## Bram's standards: one entry for each in his catalog, at the bay.
 const BUY_ACTIONS: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
@@ -125,38 +130,23 @@ func _ready() -> void:
 		sender = _send
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(620, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	panel.add_child(column)
-	_title = PlanBoardUI._label("", TEAL, 30)
-	column.add_child(_title)
-	_hint = PlanBoardUI._label("", DIM, 18)
-	column.add_child(_hint)
+	var shell: FieldPanel = FieldPanel.build(self, "", WIDTH)
+	_title = shell.title
+	_hint = shell.note
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	column.add_child(_scroll)
-	_rows = VBoxContainer.new()
-	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_theme_constant_override(&"separation", 6)
-	_scroll.add_child(_rows)
+	shell.body.add_child(_scroll)
+	_rows = FieldPanel.stack(FieldPanel.ring_room(_scroll), 6)
 	resized.connect(_fit)
+	# A long job offer takes two lines, which the row knows only once it has its width.
+	_rows.minimum_size_changed.connect(_fit)
 	_end_day = EndDayPage.new()
 	_end_day.finished.connect(close)
-	column.add_child(_end_day)
+	shell.body.add_child(_end_day)
 	GameClock.day_started.connect(_on_day_started.unbind(1))
-	_close_button = PlanBoardUI._button("")
+	_close_button = shell.key("", close)
 	_name_keys()
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(close)
-	column.add_child(_close_button)
 	hide()
 
 
@@ -188,8 +178,9 @@ static func tunnel_actions() -> Array[StringName]:
 
 ## The rows, in order, each with the heading it stands under: the day's end (in every
 ## scene, where it at least says why not), the co-op signals while a friend is in
-## (CoopPing), then the entries this scene offers, with Bram's standards at his bay and
-## the job offers last.
+## (CoopPing), then the entries this scene offers and the job offers. Bram's bay, with his
+## standards, is second while the rover is in it and last otherwise: nothing in it works
+## anywhere else.
 func rows() -> Array[Dictionary]:
 	var groups: Dictionary[String, Array] = {
 		DAY_HEADING: [{ "action": END_DAY, "label": EndDayPage.GET_UP if EndDayPage.asleep() else EndDayPage.TITLE }] }
@@ -206,6 +197,7 @@ func rows() -> Array[Dictionary]:
 			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 		if offered.has(entry["action"]):
 			group.append(entry)
+	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
 	groups[heading].append({ "action": PICTURE, "label": PhotoMode.TITLE })
 	if offered.has(&"buy_1") and GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
@@ -218,11 +210,26 @@ func rows() -> Array[Dictionary]:
 		for i: int in mini(GameState.job_board.size(), JOB_ACTIONS.size()):
 			groups[JOBS_HEADING].append({ "action": JOB_ACTIONS[i],
 				"label": PlayerText.glue("ACCEPT JOB: " + GameState.job_offer_text(GameState.job_board[i])) })
+	var order: Array = groups.keys()
+	if groups.has(BAY_HEADING):
+		order.erase(BAY_HEADING)
+		order.insert(1 if in_the_bay() else order.size(), BAY_HEADING)
 	var made: Array[Dictionary] = []
-	for title: String in groups:
+	for title: String in order:
 		for row: Dictionary in groups[title]:
 			made.append({ "action": row["action"], "label": row["label"], "heading": title })
 	return made
+
+
+## True while the rover is parked in Bram's bay, on the farm this menu belongs to.
+func in_the_bay() -> bool:
+	var node: Node = get_parent()
+	while node != null:
+		var bay := node.get_node_or_null(^"%BramBay") as BramBay
+		if bay != null:
+			return bay.rover_inside
+		node = node.get_parent()
+	return false
 
 
 ## The rows' buttons, without the headings between them.
@@ -330,10 +337,11 @@ func open() -> void:
 	for row: Dictionary in rows():
 		if row["heading"] != heading:
 			heading = row["heading"]
-			_rows.add_child(PlanBoardUI._label(heading, TEAL, 18))
-		var button: Button = PlanBoardUI._button(row["label"])
+			_rows.add_child(FieldPanel.heading(heading))
+		var button: Button = FieldPanel.row_key(row["label"])
 		button.set_meta(&"action", row["action"])
 		button.pressed.connect(_pick.bind(row["action"]))
+		_add_key_cap(button)
 		_rows.add_child(button)
 		if first == null:
 			first = button
@@ -361,7 +369,43 @@ func close() -> void:
 
 ## The list is as tall as its rows, or as the window leaves room for: then it scrolls.
 func _fit() -> void:
-	_scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, maxf(120.0, size.y - CHROME_PX))
+	var tall: float = (_rows.get_parent() as Control).get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = minf(tall, maxf(120.0, size.y - CHROME_PX))
+
+
+## The row's key at its right end, and room for it beside the words.
+func _add_key_cap(button: Button) -> void:
+	var cap: PanelContainer = ScopeTheme.chip("", ScopeTheme.GLASS_LINE, ScopeTheme.ENAMEL_TOP, 18)
+	cap.name = "KeyCap"
+	cap.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	cap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	cap.grow_vertical = Control.GROW_DIRECTION_BOTH
+	cap.offset_left = -8
+	cap.offset_right = -8
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	(cap.get_child(0) as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(cap)
+	_name_cap(button)
+
+
+func _name_cap(button: Button) -> void:
+	var cap := button.get_node("KeyCap") as PanelContainer
+	var words: String = key_text(button.get_meta(&"action"), _pad_keys)
+	(cap.get_child(0) as Label).text = words
+	cap.visible = words != ""
+	var wide: float = cap.get_combined_minimum_size().x if words != "" else 0.0
+	cap.reset_size()
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		var face: StyleBox = button.get_theme_stylebox(state).duplicate() as StyleBox
+		face.content_margin_right = 14.0 + (wide + 6.0 if words != "" else 0.0)
+		button.add_theme_stylebox_override(state, face)
+
+
+## The key that does the same as a row, on the menu's device: "" when this menu is the only way.
+static func key_text(action: StringName, pad: bool) -> String:
+	if pad:
+		return Controls.pad_label(action)
+	return MOUSE_KEYS.get(action, Controls.key_label(action))
 
 
 ## The page takes the list's place until the player picks, or the menu closes.
@@ -389,6 +433,8 @@ func _name_keys() -> void:
 		cancel = Controls.key_label(&"ui_cancel")
 	_hint.text = "%s picks, %s closes." % [pick, cancel]
 	_close_button.text = "CLOSE  (%s)" % cancel
+	for button: Button in buttons():
+		_name_cap(button)
 
 
 func _pick(action: StringName) -> void:
@@ -396,6 +442,9 @@ func _pick(action: StringName) -> void:
 		_show_end_day()
 		return
 	close()
+	if action == AUDIT_REPORT:
+		AuditReportUI.open_for(self)
+		return
 	if action == PICTURE:
 		PhotoMode.open_from(self)
 		return

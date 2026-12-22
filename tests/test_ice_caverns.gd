@@ -1,5 +1,6 @@
 extends RefCounted
 ## Tests for slice 87 = LD6b Ice caverns (IceDepth depth 2 broad cavern carves).
+## Since the drawn plans (IcePlans) these caverns are only the fallback: the tests read IceDepth.old_layout.
 
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
@@ -24,8 +25,8 @@ func _floor_count(grid: PackedStringArray) -> int:
 func test_depth_one_unchanged_structure_and_determinism() -> String:
 	for seed_val: int in SEEDS:
 		for day: int in DAYS:
-			var a: Dictionary = IceDepth.layout(seed_val, 1, day)
-			var b: Dictionary = IceDepth.layout(seed_val, 1, day)
+			var a: Dictionary = IceDepth.old_layout(seed_val, 1, day)
+			var b: Dictionary = IceDepth.old_layout(seed_val, 1, day)
 			if a != b:
 				return "Depth 1 layout not deterministic for seed %d day %d." % [seed_val, day]
 			var grid: PackedStringArray = a["grid"]
@@ -54,8 +55,8 @@ func test_depth_one_unchanged_structure_and_determinism() -> String:
 func test_depth_two_caverns_connectivity_and_determinism() -> String:
 	for seed_val: int in SEEDS:
 		for day: int in DAYS:
-			var a: Dictionary = IceDepth.layout(seed_val, IceDepth.DEEP_DEPTH, day)
-			var b: Dictionary = IceDepth.layout(seed_val, IceDepth.DEEP_DEPTH, day)
+			var a: Dictionary = IceDepth.old_layout(seed_val, IceDepth.DEEP_DEPTH, day)
+			var b: Dictionary = IceDepth.old_layout(seed_val, IceDepth.DEEP_DEPTH, day)
 			if a != b:
 				return "Depth 2 layout not deterministic for seed %d day %d." % [seed_val, day]
 			var grid: PackedStringArray = a["grid"]
@@ -98,8 +99,8 @@ func test_depth_two_caverns_are_wider_and_differ_from_depth_one() -> String:
 	var seen_d2: Dictionary = {}
 	for seed_val: int in SEEDS:
 		for day: int in DAYS:
-			var d1: Dictionary = IceDepth.layout(seed_val, 1, day)
-			var d2: Dictionary = IceDepth.layout(seed_val, IceDepth.DEEP_DEPTH, day)
+			var d1: Dictionary = IceDepth.old_layout(seed_val, 1, day)
+			var d2: Dictionary = IceDepth.old_layout(seed_val, IceDepth.DEEP_DEPTH, day)
 			var g1: PackedStringArray = d1["grid"]
 			var g2: PackedStringArray = d2["grid"]
 			if g1 == g2:
@@ -115,7 +116,7 @@ func test_depth_two_caverns_are_wider_and_differ_from_depth_one() -> String:
 
 
 func test_caverns_connectivity_guard_rejects_broken_grids() -> String:
-	var data: Dictionary = IceDepth.layout(424242, IceDepth.DEEP_DEPTH, 1)
+	var data: Dictionary = IceDepth.old_layout(424242, IceDepth.DEEP_DEPTH, 1)
 	var base: PackedStringArray = data["grid"]
 	var finds: Array = data["finds"]
 	var kept: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, IceDepth.LANDING.position]
@@ -146,7 +147,7 @@ func test_caverns_connectivity_guard_rejects_broken_grids() -> String:
 func test_caverns_are_used_on_every_sample_never_the_fallback() -> String:
 	for seed_val: int in SEEDS:
 		for day: int in DAYS:
-			var grid: PackedStringArray = IceDepth.layout(seed_val, IceDepth.DEEP_DEPTH, day)["grid"]
+			var grid: PackedStringArray = IceDepth.old_layout(seed_val, IceDepth.DEEP_DEPTH, day)["grid"]
 			var rock: int = 0
 			for y: int in range(5, 15):
 				for x: int in range(6, 18):
@@ -158,7 +159,7 @@ func test_caverns_are_used_on_every_sample_never_the_fallback() -> String:
 
 
 func test_caverns_guard_rejects_an_isolated_floor_pocket() -> String:
-	var data: Dictionary = IceDepth.layout(424242, IceDepth.DEEP_DEPTH, 1)
+	var data: Dictionary = IceDepth.old_layout(424242, IceDepth.DEEP_DEPTH, 1)
 	var pocket: PackedStringArray = data["grid"].duplicate()
 	pocket[0] = "#.#" + pocket[0].substr(3)
 	var kept: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]

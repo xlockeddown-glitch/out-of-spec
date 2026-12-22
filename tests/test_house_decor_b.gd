@@ -323,14 +323,16 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 		var toward_camera: Vector3 = camera.global_position - decor_label.global_position
 		if visible_normal.dot(toward_camera) <= 0.0:
 			problems.append("The chair label must face the house camera at %s." % angle)
-	for line: String in ["UPGRADES", "DECOR STOCK", "PLACED", "FISH TROPHIES", "DISHES TO DISPLAY", "Reed Porridge", "Tilapia"]:
-		if not _has_label(panel._rows, line):
-			problems.append("First open missed %s." % line)
-	for row: Node in panel._rows.get_children():
-		if row is HBoxContainer and row.get_child(0) is Label:
-			var label: Label = row.get_child(0)
-			if label.size.x < 280 or label.size.x > panel._rows.size.x:
-				problems.append("The row for %s has width %s." % [label.text, label.size.x])
+	for section: Array in [[HouseUI.TAB_ROOMS, "Loft"], [HouseUI.TAB_BUY, "Bunk"], [HouseUI.TAB_PLACED, "Chair"],
+			[HouseUI.TAB_FISH, "Tilapia"], [HouseUI.TAB_DISHES, "Reed Porridge"]]:
+		panel._show_tab(section[0])
+		await tree.process_frame
+		if not _has_label(panel._rows, section[1]):
+			problems.append("%s missed %s." % [HouseUI.TAB_NAMES[section[0]], section[1]])
+		for row: Node in panel._rows.get_children():
+			var words: Control = row.get_node_or_null(^"Words")
+			if words != null and (words.size.x < 280 or words.size.x > panel._rows.size.x):
+				problems.append("A row of %s has width %s." % [HouseUI.TAB_NAMES[section[0]], words.size.x])
 	var floor_label: Label = panel._floor_pick.get_parent().get_child(0)
 	_fixtures._expect(problems, floor_label.autowrap_mode, TextServer.AUTOWRAP_OFF)
 	_fixtures._expect(problems, floor_label.size.x >= floor_label.get_minimum_size().x, true)
@@ -348,8 +350,10 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 		for slab: Node3D in wing.get_node("Rooms").get_children():
 			if slab.name.begins_with("Floor"):
 				_fixtures._expect(problems, slab.visible, int(slab.get_meta(&"floor")) <= floor_idx)
+	panel._show_tab(HouseUI.TAB_PETS)
 	_fixtures._expect(problems, _button(panel, "Place a pet bed first").disabled, true)
 	_fixtures._expect(problems, farm.decor_found, {})
+	panel._show_tab(HouseUI.TAB_PLACED)
 	var remove: Button = _button(panel, "REMOVE")
 	if remove == null:
 		problems.append("The last placed piece must offer a REMOVE action.")
@@ -359,6 +363,7 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 	_fixtures._expect(problems, farm.house_state["pieces"], [])
 	_fixtures._expect(problems, farm.buy_decor("decor_pet_bed", who), "")
 	_fixtures._expect(problems, farm.place_decor("decor_pet_bed", Vector3i.ZERO, 0, who), "")
+	panel._show_tab(HouseUI.TAB_PETS)
 	var swap: Button = _button(panel, "Swap pet")
 	if swap == null:
 		problems.append("A placed bed must add the Swap pet action.")
