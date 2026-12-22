@@ -560,7 +560,9 @@ func _refresh_status() -> void:
 			"TEMPERATURE", _temp_label, _temp_band_label)
 
 	_molt_bar.value = GameState.molt_progress
-	_molt_label.text = GameState.molt_text() + GameState.substrate_line("main")
+	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
+	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "MOLTED: spool ready, silk shelf full, click the tank"
+	_molt_label.text = molt + GameState.substrate_line("main")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	if GameState.relay_silk_word() != "":
 		relay_text += ", " + GameState.relay_silk_word().to_upper()
