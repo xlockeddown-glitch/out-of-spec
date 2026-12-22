@@ -151,6 +151,25 @@ func test_the_undone_line_counts_ripe_crops_and_due_instruments() -> String:
 		return "" if EndDayPage.undone_text() == want else "Got '%s'." % EndDayPage.undone_text())
 
 
+## A guest's clock is set by the host's and never sends day_started.
+func test_the_open_page_keeps_up_with_the_farm_and_closes_on_a_new_day() -> String:
+	return await _with_menu(FARM, func(menu: ActionsMenuUI) -> String:
+		for id: String in GameState.unit_ids() + GameState.standard_ids():
+			GameState.get_sensor(id).cal_due_day = 90
+		menu.open()
+		menu.buttons()[0].pressed.emit()
+		var page: EndDayPage = menu._end_day
+		if page._undone.visible:
+			return "Nothing is undone yet, got '%s'." % page._undone.text
+		GameState.plantings[Vector3i(1, 0, 0)] = { "crop_id": "dust_turnip", "days_grown": 99, "setpoint": 0.2, "out_of_band_days": 0 }
+		page._process(EndDayPage.RECOUNT_S)
+		if not page._undone.visible or page._undone.text != "Not done today: 1 ripe crop.":
+			return "A crop that ripens while the page is up must show, got '%s'." % page._undone.text
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 6.0)
+		page._process(0.0)
+		return "" if not menu.visible else "The page must close when the day it asked about is over.")
+
+
 func test_the_menu_is_in_groups_and_every_heading_starts_at_a_row() -> String:
 	var known: Array = ActionsMenuUI.ENTRIES.map(func(entry: Dictionary) -> StringName: return entry["action"])
 	for action: StringName in ActionsMenuUI.HEADINGS:
