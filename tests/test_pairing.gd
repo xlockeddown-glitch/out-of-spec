@@ -115,6 +115,7 @@ func test_only_her_own_species() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		for mother: String in [CURLY, COBALT, RIME]:
 			farm.pairing_state = Pairing.clean()
+			farm.last_molts[mother] = GameClock.elapsed_days - 2.0  # hard again, and no molt due
 			for sensor: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
 				_set_error(farm, sensor, 0.0)
 			if _start(farm, mother) != "" or farm.pairing_state["parents"] != [mother]:

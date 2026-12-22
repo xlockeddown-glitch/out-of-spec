@@ -27,7 +27,7 @@ const WING := Color(0.45, 0.24, 0.1)
 const ROACH: float = 0.3
 ## Days it takes over its way, one way.
 const WALK_DAYS: float = 0.028
-## How much of its way it keeps to with a climber above it, or a spider sulking in the corner.
+## How much of its way it keeps to with a climber above it, a burrow there, or a spider sulking in the corner.
 const SHORT_WAY: float = 0.3
 ## She begins to turn this long before she pounces.
 const TURN_DAYS: float = 0.0035
@@ -54,6 +54,8 @@ var _glass: ModelSlot
 var _terrarium: Terrarium
 var _body: Node3D
 var _climbs: bool = false
+## Her burrow (SpiderHabits) stands on the back half of the roach's way.
+var _digs: bool = false
 var _span: float = 0.0
 var _spot: Dictionary
 var _bowl := Node3D.new()
@@ -120,6 +122,7 @@ func _ready() -> void:
 	_body = _terrarium._model if _terrarium != null else get_parent().get_node("SpiderModel") as Node3D
 	_spot = PLACES[_glass.model_path.get_file()]
 	_climbs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.TREE
+	_digs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.BURROW
 	_span = TankRoom.leg_span(_body)
 	_build_dish()
 	_roach = roach()
@@ -245,7 +248,7 @@ func _on_way(part: float) -> Vector2:
 ## Back and forth along its way, with a rest at each end; at 0.0 days it is where the way begins.
 func _roach_part(days: float) -> float:
 	var there: float = pingpong(days / WALK_DAYS, 1.0)
-	return smoothstep(0.0, 1.0, there) * (SHORT_WAY if _climbs or _sulks() else 1.0)
+	return smoothstep(0.0, 1.0, there) * (SHORT_WAY if _climbs or _digs or _sulks() else 1.0)
 
 
 func _move_roach() -> void:
