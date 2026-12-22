@@ -14,11 +14,13 @@ const TAB_TOOLS: StringName = &"tools"
 const TAB_CROPS: StringName = &"crops"
 const TAB_BLOCKS: StringName = &"blocks"
 const TAB_SUPPLIES: StringName = &"supplies"
+const TAB_FINDS: StringName = &"finds"
 const TABS: Array[Dictionary] = [
 	{ "id": TAB_TOOLS, "label": "TOOLS" },
 	{ "id": TAB_CROPS, "label": "CROPS AND SEEDS" },
 	{ "id": TAB_BLOCKS, "label": "BLOCKS" },
 	{ "id": TAB_SUPPLIES, "label": "SUPPLIES" },
+	{ "id": TAB_FINDS, "label": "FINDS" },
 ]
 ## What an empty tab says.
 const EMPTY_TEXT: Dictionary[StringName, String] = {
@@ -26,6 +28,7 @@ const EMPTY_TEXT: Dictionary[StringName, String] = {
 	TAB_CROPS: "No seeds or crops yet.",
 	TAB_BLOCKS: "No gauge blocks yet. Dig for them.",
 	TAB_SUPPLIES: "Nothing in store.",
+	TAB_FINDS: "Nothing else yet. Look around on foot.",
 }
 ## [PLACEHOLDER] The one line under the tabs. Tools are never equipped: each has its own key.
 ## Filled with the check-against-a-block key and the survey key.
@@ -137,6 +140,12 @@ func _ready() -> void:
 	GameState.ore_changed.connect(_on_changed.unbind(1))
 	GameState.credits_changed.connect(_on_changed.unbind(1))
 	GameState.silk_changed.connect(_on_changed.unbind(1))
+	# The FINDS tab's own.
+	for changed: Signal in [GameState.cooking_changed, GameState.workshop_changed, GameState.house_changed,
+			GameState.substrates_changed, GameState.animals_changed, GameState.camps_changed, GameState.mine_changed,
+			GameState.one_use_changed]:
+		changed.connect(_on_changed)
+	GameState.walk_areas_changed.connect(_on_changed.unbind(1))
 	_tab_buttons[_tab].button_pressed = true
 	hide()
 
@@ -305,6 +314,9 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 				out.append(_slot("crystal_ore", "Crystal ore", SP811.integer(GameState.crystal_ore), "", ""))
 			if GameState.optical_silk_spools > 0:
 				out.append(_slot("silk", "Optical silk spools", GameState.spool_count_text(), "", "silk_spool"))
+		TAB_FINDS:
+			for held: Dictionary in Notebook.held(GameState, GameState.local_player_id):
+				out.append(_slot(held["id"], held["name"], held["count"], held["detail"], ""))
 	return out
 
 

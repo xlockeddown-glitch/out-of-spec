@@ -56,6 +56,7 @@ func _build_zone() -> void:
 		_draw_walls()
 		_draw_sign()
 		_build_hub_decor()
+		_rover.get_parent().add_child(CampProps.new(VallesDepth.ZONE))
 	_add_scatter()
 
 
@@ -175,7 +176,7 @@ func _valles_near() -> Dictionary:
 		return { "kind": SIGN, "id": "" }
 	if VallesCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
-	return {}
+	return _camp_near()
 
 
 ## The suit's air, told in the log when the player comes in, every AIR_STEP percent, and when
@@ -232,6 +233,8 @@ func _tell_hub() -> void:
 			_hud.push_log("CRAWLSPACE: press %s to climb in on foot (ledges, a ladder and a winch)." % Controls.prompt(&"interact") if shut_crawl == "" else "CRAWLSPACE: " + shut_crawl)
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CAMP:
+			_tell_camp()
 
 
 func _hub_verb(target: Dictionary) -> String:

@@ -31,6 +31,7 @@ signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
 signal groundfall_changed  # The laundry pod (slice 416)
+signal sticks_changed  # B Shift (slice 420)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -518,6 +519,10 @@ var claim_stage: String:
 ## (the well gauge's hidden offset) is the host's alone: FarmSync never sends it to a guest.
 var well_state: Dictionary = WellRig.clean()
 var well_secret: Dictionary = {}
+## Two-player drilling, just for this visit: who is on the drill and the valve (WellRig.CREW_KEYS),
+## shown to everyone, and the notches the line kicked by, which are the host's alone.
+var well_crew: Dictionary = {}
+var well_kick: int = 0
 ## Slice 389: the river pump readings are shown to everyone. Its gauge and flow meter
 ## errors are held by the host alone; FarmSync never sends river_secret.
 var river_state: Dictionary = RiverPump.clean()
@@ -573,6 +578,15 @@ var groundfall_state: Dictionary = {}
 var groundfall_stage: String:
 	get:
 		return GroundfallCase.stage_of(self)
+## The way down to B Shift (slice 420, SticksCase). Nothing in it is secret.
+var sticks_state: Dictionary = {}
+var sticks_stage: String:
+	get:
+		return SticksCase.stage_of(self)
+## How far the ring's two quests are (slice 417). Its card is in groundfall_state.
+var ring_stage: String:
+	get:
+		return RingCase.stage_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -1437,7 +1451,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"short_state",
 	"chet_state", "chet_secret",
 	"transfer_state",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1451,10 +1465,12 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"ring_stage",
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
-	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1815,6 +1831,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
 		return GroundfallCase.problem(data["groundfall_state"])
+	if data.has("sticks_state") and SticksCase.problem(data["sticks_state"]) != "":
+		return SticksCase.problem(data["sticks_state"])
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
@@ -2274,6 +2292,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	transfer_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
+	sticks_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	old_std_quests()
@@ -2340,6 +2359,8 @@ func _nudge_surface_rovers() -> void:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
+	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
+	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
@@ -3527,6 +3548,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
 	TransferCase.tick(self)
+	WellRig.tidy(self)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
 	# At 06:00 the cards wait for _on_day_started, so what they change counts
@@ -8389,7 +8411,7 @@ func check_olympus_heat() -> void:
 		var who: String = str(raw_id)
 		if place_of(who) != OlympusDepth.ZONE:
 			continue
-		if _olympus_overloaded.has(who):
+		if _olympus_overloaded.has(who) or _campers.has(who):  # the camp cools a camper's suit (_warm_cold_campers)
 			continue
 		if not OlympusDepth.heat_is_out(cold_of(who)):
 			continue
@@ -8437,14 +8459,17 @@ func _prune_cold() -> void:
 
 
 ## Host: whoever slept at the Ice Caves or Polar Caps camp wakes warm, the camp's heater having run
-## all night (the cold starts again from the morning) [PLACEHOLDER].
+## all night (the cold starts again from the morning), and at the Valles or Olympus camp with a full
+## suit: a new trip, so yesterday's Olympus finds are banked [PLACEHOLDER].
 func _warm_cold_campers() -> void:
 	if FarmCommands.guest:
 		return
 	var warmed: bool = false
 	for who: Variant in _campers:
-		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE]:
+		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE]:
 			cold_since[who] = GameClock.elapsed_days
+			_olympus_overloaded.erase(who)
+			_olympus_trip_finds.erase(who)
 			warmed = true
 	if warmed:
 		ice_changed.emit()
@@ -14610,6 +14635,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
+	if BShiftHatch.on_footprint(at):  # slice 420
+		return BShiftHatch.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -14669,6 +14696,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
+	if BShiftHatch.on_footprint(at):  # slice 420
+		return BShiftHatch.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -16815,13 +16844,15 @@ func well_valve(notch: int, player_id: String = "") -> Dictionary:
 	return WellRig.set_valve(self, notch, _player(player_id))
 
 
-func well_listen(player_id: String = "") -> Dictionary:
-	return WellRig.listen(self, _player(player_id))
+## `crew` is whether the screen showed both hands on the rig.
+func well_listen(crew: bool = false, player_id: String = "") -> Dictionary:
+	return WellRig.listen(self, _player(player_id), crew)
 
 
-## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
-func well_push(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
-	return WellRig.push(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+## `valve`, `pipes`, `depth` and `run` (a crewed section under way) are what the screen showed (a
+## negative valve: nothing, a direct call).
+func well_push(valve: int = -1, pipes: int = -1, depth: int = -1, run: bool = false, player_id: String = "") -> Dictionary:
+	return WellRig.push(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [], run)
 
 
 func well_pipe(player_id: String = "") -> Dictionary:
@@ -16831,6 +16862,16 @@ func well_pipe(player_id: String = "") -> Dictionary:
 ## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
 func well_reset(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
 	return WellRig.reset(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+
+
+## Two-player drilling: take the "drill" or the "valve", or let go ("").
+func well_station(station: String, player_id: String = "") -> Dictionary:
+	return WellRig.take_station(self, station, _player(player_id))
+
+
+## The drill hand starts a crewed section; well_push finishes it.
+func well_lean(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
+	return WellRig.lean(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
 
 
 
@@ -17042,6 +17083,20 @@ func groundfall_step(job: String, step: int = -1, player_id: String = HOST_PLAYE
 
 func groundfall_answer(question: String, choice: String, ppm: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return GroundfallCase.answer(self, player_id, question, choice, ppm, step)
+
+
+## One job on the way to, or in, the B Shift room (slice 420).
+func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SticksCase.do_step(self, player_id, job, step)
+
+
+## The camp radio and the ring (slice 417): one job, or one answer.
+func ring_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return RingCase.do_step(self, player_id, job, step)
+
+
+func ring_answer(question: String, choice: String, value: int = 0, doubt: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return RingCase.answer(self, player_id, question, choice, value, doubt, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:

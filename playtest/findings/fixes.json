@@ -240,8 +240,8 @@
     "state": "fixed"
   },
   "F2-world-layout-2": {
-    "ref": "slice 349 (PR 578) made the path signs readable; the market, lab and dome names wait for PR 650",
-    "state": "queued"
+    "ref": "slice 349 (PR 578) made the path signs readable; PR 650 names the plazas and the dome in scripts/world/place_labels.gd",
+    "state": "fixed"
   },
   "F2-world-layout-3": {
     "ref": "slice 349 (PR 578): scripts/world/place_labels.gd names the pad, the Badlands, the gantry and Bram's stall; the hint points at the pad",

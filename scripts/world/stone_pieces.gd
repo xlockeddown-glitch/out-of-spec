@@ -61,6 +61,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return RiverPumpSite.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
 		return GroundfallCamp.DIG_REFUSAL
+	if BShiftHatch.on_footprint(cell):  # slice 420
+		return BShiftHatch.DIG_REFUSAL
 	if BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell):
 		return BiomeMarkers.BLOCKED_TEXT
 	if BiomeData.is_road_cell(cell):
