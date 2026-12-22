@@ -167,8 +167,10 @@ func test_host_guest_and_a_loaded_farm_agree_and_no_saved_draw_is_spent() -> Str
 		if not loaded.vent_spider_vent().is_empty() or not loaded.pack_wrapped:
 			problem += "A lost day and the wrap must be back after a load."
 		FarmCommands.guest = true
+		var heard: Array[bool] = []
+		guest.vent_spider_changed.connect(func() -> void: heard.append(true))
 		problem += FarmSync.update(FarmSync.capture(farm), guest)
-		if not guest.vent_spider_vent().is_empty() or not guest.pack_wrapped:
+		if not guest.vent_spider_vent().is_empty() or not guest.pack_wrapped or heard.size() != 1:
 			problem += "A guest must hear of both."
 		loaded.free()
 		guest.free()
@@ -443,6 +445,8 @@ func test_she_is_seen_the_key_opens_the_cup_and_the_wrap_waits_its_turn() -> Str
 	tree.root.add_child(scene)
 	await tree.physics_frame
 	await tree.physics_frame
+	var find: Dictionary = { "id": "d3_f0", "kind": "ore", "cell": ZoneHazards.cell_of(scene._rover.global_position) }
+	ZoneDepth.local_layout["finds"].push_front(find)  # one lies in reach too
 	scene._process(0.0)
 	var found: Array[Node] = scene.find_children("*", "VentSpider", true, false)
 	var problem: String = ""
@@ -450,11 +454,14 @@ func test_she_is_seen_the_key_opens_the_cup_and_the_wrap_waits_its_turn() -> Str
 		problem = "She must be seen on her vent's rim: %s" % [found]
 	elif scene.verb_target().get("verb", "") != "Open catch cup":
 		problem = "The key must offer the cup: %s" % scene.verb_target()
+	elif not scene._hub_near.is_empty():
+		problem = "While it does, the phone must not say it takes the find."
 	else:
 		stage._key(KEY_E)
 		var cup: CatchCupUI = scene._cup
 		if not cup.visible or not cup.by_temperature:
 			problem = "The key must open the cup by temperature."
+		ZoneDepth.local_layout["finds"].erase(find)
 		GameClock.elapsed_days = _clock(day, vent, ZoneHazards.PERIOD - ZoneHazards.WARN_MINUTES)
 		scene._process(0.0)
 		(found[0] as VentSpider)._process(10.0)
