@@ -430,6 +430,14 @@ func test_a_look_pays_after_half_the_interval_and_once() -> String:
 				if why != "" or gs.credential_state["looks"] != 1 or (gained >= look) != (row[1] == 1):
 					return "%s gave %d lab XP: %s" % [row, gained, why]
 				if accept:
+					# Half an interval on, the next look pays again.
+					if row[1] == 1 and gs.cal_log.back()["traceable"]:
+						GameClock.elapsed_days += ceili(unit.cal_interval_days / 2.0)
+						open["log_size"] = gs.cal_log.size()
+						gs.robot_proposals[ROBOT] = open
+						before = gs.lab_xp
+						why = _plan._answer(gs, false)
+						return "" if why == "" and gs.lab_xp >= before + look else "The next interval's look pays too: %s" % why
 					return ""
 				# The same unit read once more, not calibrated between.
 				gs.robot_proposals[ROBOT] = open
@@ -439,6 +447,41 @@ func test_a_look_pays_after_half_the_interval_and_once() -> String:
 			if problem != "":
 				return "accept %s, %s" % [accept, problem]
 	return ""
+
+
+## A needless rejection costs the second reading and nothing more: a right one still earns its XP.
+func test_a_paid_look_leaves_the_rejection_xp() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.credential_lock()
+		if _plan._sample(gs).get("look", "") != ReviewPlan.LOOK_SAMPLE:
+			return "A sample comes."
+		gs.get_sensor(TARGET).last_cal_day = -1
+		var worn: Dictionary = gs.robot_proposals[ROBOT].duplicate(true)
+		_plan._answer(gs, false)
+		if gs.credential_state["look_paid"] != { TARGET: -1 } or gs.rejection_paid.has(TARGET):
+			return "The look has a marker of its own: %s %s" % [gs.credential_state["look_paid"], gs.rejection_paid]
+		if _reload(gs) != "":
+			return "It saves: %s" % _reload(gs)
+		worn["verdict"] = CalUncertainty.FAIL if worn["verdict"] == CalUncertainty.PASS else CalUncertainty.PASS
+		worn["look"] = ReviewPlan.LOOK_SECOND
+		gs.robot_proposals[ROBOT] = worn
+		_plan._answer(gs, false)
+		return "" if gs.rejection_paid.get(TARGET, -2) == -1 else "The right rejection after it is paid.")
+
+
+## Nobody accepted what an override signs, so nobody is named as its supervisor.
+func test_an_override_names_no_supervisor() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.credential_lock()
+		if _plan._sample(gs).is_empty():
+			return "A sample comes."
+		var size: int = gs.cal_log.size()
+		gs.robots[ROBOT]["override"] = true
+		gs.robots[ROBOT]["override_by"] = HOST
+		JigProposal.tick(gs, ROBOT)
+		if gs.cal_log.size() != size + 1 or gs.robot_proposals.has(ROBOT):
+			return "Overridden, it signs what was open: %s" % gs.phone_log.slice(-2)
+		return "" if not gs.cal_log.back().has("cal_initials") and _plan._said(gs, "Signed by") == 0 else "It names somebody: %s" % gs.cal_log.back()["cal_initials"])
 
 
 func test_without_an_answer_nothing_changes() -> String:
@@ -619,9 +662,13 @@ func test_a_broken_save_is_refused() -> String:
 				{ "why": "whim" }, { "why": "round" }, { "stage": "suspended" }, { "reading": 3 }, { "reading": { "by": HOST, "x": 40.0, "u_hand": 0.5 } }, { "result": {} }, { "result": "x" },
 				{ "result": good["result"].merged({ "u_you": 0.0 }, true) }, { "result": good["result"].merged({ "you": 90.0 }, true) }, { "result": good["result"].merged({ "sora": INF }, true) },
 				{ "result": good["result"].merged({ "u_choice": 1 }, true) }, { "concern": { "unit": OTHER, "tell": "dislike" } }, { "concern": { "unit": OTHER, "tell": 1 } }, { "concern": [] },
-				{ "stage": "exam" }, { "extra": 1 }]:
+				{ "stage": "exam" }, { "extra": 1 }, { "look_paid": 1 }, { "look_paid": { TARGET: "3" } }, { "look_paid": { TARGET: 1.5 } }, { "look_paid": { 4: 3 } }, { "look_paid": { TARGET: -2 } }]:
 			if FormC1.problem(good.merged(change, true), robots) == "":
 				return "This should be refused: %s" % change
+		var old: Dictionary = good.duplicate(true)
+		old.erase("look_paid")
+		if FormC1.problem(old, robots) != "":
+			return "A save from before look_paid loads: %s" % FormC1.problem(old, robots)
 		for secret: Variant in [3, { "value": 40.0 }, { "value": NAN, "hand": 1.0, "sora": 0.0 }, { "value": 40, "hand": 1.0, "sora": 0.0 }]:
 			if FormC1.secret_problem(secret) == "":
 				return "This secret should be refused: %s" % [secret]

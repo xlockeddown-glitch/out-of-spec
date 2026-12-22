@@ -48,6 +48,7 @@ static func begin(robot_id: String) -> Dictionary:
 	return {
 		"robot": robot_id, "stage": "", "worked": 0, "signed": [], "arrive_day": -1, "reading": {}, "result": {},
 		"round_day": -1, "last_round": -1.0, "suspended_day": -1, "why": "", "bench": 0, "concern": {}, "concern_day": -1, "looks": 0,
+		"look_paid": {},  # unit: its last calibration day when a look at it paid lab XP
 	}
 
 
@@ -506,15 +507,21 @@ static func signed_text(farm: Node, record: Dictionary, key: String) -> String:
 
 
 ## The review plan counted a look at one of its samples. `pays` as for a calibration: not before
-## half the unit's interval has run. Returns whether it gave lab XP.
-static func looked(farm: Node, robot_id: String, pays: bool) -> bool:
+## half the unit's interval has run, and once per unit until it is next calibrated. `since` is the unit's
+## last calibration day as the look began.
+static func looked(farm: Node, robot_id: String, unit_id: String, since: int, pays: bool) -> void:
 	if stage_of(farm) != LOCKED or robot_of(farm) != robot_id:
-		return false
+		return
 	farm.credential_state["looks"] += 1
 	if pays:
+		farm.credential_state.get_or_add("look_paid", {})[unit_id] = since
 		farm.give_lab_xp(int(num("LOOK_XP")))
 	farm.credential_changed.emit()
-	return pays
+
+
+## Whether no look at this unit has paid since its last calibration.
+static func look_unpaid(farm: Node, unit: DriftingSensor) -> bool:
+	return int(farm.credential_state.get("look_paid", {}).get(unit.instrument_id, -2)) != unit.last_cal_day
 
 
 ## One line under its name on the robots panel, or "" for any other robot.
@@ -565,8 +572,12 @@ static func problem(raw: Variant, robots: Variant = null) -> String:
 	var state: Dictionary = raw
 	if state.is_empty():
 		return ""
-	if not _has_just(state, begin("").keys()):
+	# A save from before the marker has no look_paid.
+	if not _has_just(state.merged({ "look_paid": {} }), begin("").keys()):
 		return "'credential_state' has the wrong keys."
+	var paid: Variant = state.get("look_paid", {})
+	if not paid is Dictionary or not paid.keys().all(_name_ok) or not paid.values().all(_day_ok):
+		return "'credential_state' has a bad look_paid."
 	if not _name_ok(state.robot) or (robots is Dictionary and not robots.has(state.robot)):
 		return "'credential_state' names no robot."
 	if not state.stage is String or state.stage not in STAGES:
