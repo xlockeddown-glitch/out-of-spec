@@ -21,6 +21,8 @@ const HAULS: Array[String] = [BELT, OUTER_MOONS]
 ## A window counts as open from its start to just before its end, whatever a
 ## float did to the clock on the way (in game hours).
 const EPSILON_H: float = 0.000001
+## How many windows next_bookable looks through. Phobos drifts back into the day within three.
+const WINDOWS_AHEAD: int = 50
 ## The terminal at the landing pad: where it stands (x, z) and how near a player must
 ## be to use it, in metres [PLACEHOLDER]. A guest's pose lags a little, so the host
 ## allows HOST_SLACK_M more. LandingDressing builds it there.
@@ -150,18 +152,36 @@ static func span_text(hours: float) -> String:
 
 ## The short phone or terminal line for a moon at `elapsed_days`:
 ## "Phobos: next window 14:20, in 3 h 10 min." or "Deimos: up for 1 more day."
+## The next time it gives is one a day trip can be booked at (next_bookable), not only one the moon is up at.
 static func window_line(moon: String, elapsed_days: float) -> String:
 	if not is_moon(moon):
 		return text("no_moon_text")
-	var up: bool = is_open(moon, elapsed_days)
-	var start: float = float(next_window(moon, elapsed_days)["start"])
+	var start: float = next_bookable(moon, elapsed_days)
+	if start < 0.0 or start <= elapsed_days:
+		return timetable_line(moon, elapsed_days)
+	if is_open(moon, elapsed_days):
+		var wait: Array = [clock_text(start), span_text((start - elapsed_days) * 24.0)]
+		if moon == PHOBOS:
+			return text("phobos_late_text") % wait
+		return text("deimos_late_text") % ([span_text((closes_at(moon, elapsed_days) - elapsed_days) * 24.0)] + wait)
+	return _next_line(moon, start, elapsed_days)
+
+
+## A moon's window by the timetable alone, whether or not a trip can be booked in it: what a field
+## calibration has to be made before (FieldCalibration).
+static func timetable_line(moon: String, elapsed_days: float) -> String:
+	if not is_moon(moon):
+		return text("no_moon_text")
+	if not is_open(moon, elapsed_days):
+		return _next_line(moon, float(next_window(moon, elapsed_days)["start"]), elapsed_days)
+	var end: float = closes_at(moon, elapsed_days)
+	var left: String = span_text((end - elapsed_days) * 24.0)
+	return text("phobos_open_text") % [clock_text(end), left] if moon == PHOBOS else text("deimos_open_text") % left
+
+
+static func _next_line(moon: String, start: float, elapsed_days: float) -> String:
 	if moon == PHOBOS:
-		if up:
-			var end: float = closes_at(moon, elapsed_days)
-			return text("phobos_open_text") % [clock_text(end), span_text((end - elapsed_days) * 24.0)]
 		return text("phobos_next_text") % [clock_text(start), span_text((start - elapsed_days) * 24.0)]
-	if up:
-		return text("deimos_open_text") % span_text((closes_at(moon, elapsed_days) - elapsed_days) * 24.0)
 	return text("deimos_next_text") % [span_text((start - elapsed_days) * 24.0), SP811.integer(floori(start) + 1), clock_text(start)]
 
 
@@ -435,6 +455,32 @@ static func license_problem(lab_level: int, licensed: bool) -> String:
 	return text("exam_first_text")
 
 
+## Why a day trip that left at `elapsed_days` would be out too late, or "": it has to be back by the
+## 02:00 recall. The booking, the window line and the Book button all ask this.
+static func recall_problem(moon: String, elapsed_days: float) -> String:
+	var recall: float = TunnelRecall.at_hour(floori(elapsed_days) + 1, number("recall_hour", 2.0))
+	if elapsed_days + trip_hours() / 24.0 > recall + EPSILON_H / 24.0:
+		return text("recall_text") % [moon_name(moon), SP811.integer(roundi(trip_hours())), clock_text(recall)]
+	return ""
+
+
+## The first time from `elapsed_days` on that a day trip can leave: the moon's window is open and the
+## trip is back before the recall. -1 when there is none in the next WINDOWS_AHEAD windows.
+static func next_bookable(moon: String, elapsed_days: float) -> float:
+	if not is_moon(moon):
+		return -1.0
+	var at: float = elapsed_days
+	for i: int in WINDOWS_AHEAD:
+		if not is_open(moon, at):
+			at = float(next_window(moon, at)["start"])
+		if recall_problem(moon, at) == "":
+			return at
+		# Too late today. A window that is still open at 06:00 can be used from then on.
+		var dawn: float = floorf(at) + 1.0
+		at = dawn if is_open(moon, dawn) else float(next_window(moon, at)["start"])
+	return -1.0
+
+
 ## "" or why a day trip to `moon` for `people` can't go at `elapsed_days`. The
 ## reasons come in this order: not a moon or a bad party, no license, the moon
 ## down, the wallet short (fare for each person), the trip running past the 02:00
@@ -451,10 +497,9 @@ static func trip_problem(moon: String, lab_level: int, licensed: bool, credits: 
 		return text("moon_down_text") % window_line(moon, elapsed_days)
 	if credits < fare() * people:
 		return text("short_text") % [moon_name(moon), SP811.integer(fare() * people), SP811.integer(fare()), SP811.integer(people), SP811.integer(credits)]
-	var day: int = floori(elapsed_days) + 1
-	var recall: float = TunnelRecall.at_hour(day, number("recall_hour", 2.0))
-	if elapsed_days + trip_hours() / 24.0 > recall + EPSILON_H / 24.0:
-		return text("recall_text") % [moon_name(moon), SP811.integer(roundi(trip_hours())), clock_text(recall)]
+	var late: String = recall_problem(moon, elapsed_days)
+	if late != "":
+		return late
 	if not hub_ready:
 		return text("no_hub_text") % moon_name(moon)
 	return ""

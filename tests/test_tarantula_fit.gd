@@ -1,6 +1,7 @@
 extends RefCounted
-## Ryan, Dec 22: tarantulas were clipping through the sides of their enclosures. Every spider, content
-## or sulking, and every old skin must be inside its tank's glass, in the look the test runs in.
+## Ryan, Dec 22: tarantulas were clipping through the sides of their enclosures, and a real one wants
+## 3 leg spans of room. Every spider, content or sulking, and every old skin must be inside its tank's
+## glass, and every tank must hold to the rule, in the look the test runs in.
 
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 ## Heights the glass is cut at, to a voxel.
@@ -123,6 +124,89 @@ func test_no_tarantula_reaches_through_its_tank() -> String:
 		return "" if bad.is_empty() else "Outside the glass: " + ", ".join(bad))
 
 
+## Metres from foot to foot across a spider, the longest way, on the plane she stands on.
+func _span(stands_on: Node3D) -> float:
+	var seen: Dictionary[Vector2, bool] = {}
+	var flat := Transform3D(stands_on.global_basis.orthonormalized(), stands_on.global_position).affine_inverse()
+	for mesh: Node in stands_on.find_children("*", "MeshInstance3D", true, false):
+		var part := mesh as MeshInstance3D
+		if part.is_visible_in_tree():
+			for corner: Vector3 in part.mesh.get_faces():
+				var at: Vector3 = flat * part.global_transform * corner
+				seen[Vector2(at.x, at.z)] = true
+	var longest: float = 0.0
+	var around: PackedVector2Array = Geometry2D.convex_hull(PackedVector2Array(seen.keys()))
+	for a: Vector2 in around:
+		for b: Vector2 in around:
+			longest = maxf(longest, a.distance_to(b))
+	return longest
+
+
+## The floor's length and the headroom over it in metres, from the model's own parts: the bed, or in
+## the crib, whose walls are all one part, the pane set between them.
+func _inside(tank: ModelSlot) -> Vector2:
+	var parts: Dictionary[String, AABB] = {}
+	for mesh: Node in tank.find_children("*", "MeshInstance3D", true, false):
+		parts[String(mesh.name)] = (mesh as MeshInstance3D).global_transform * (mesh as MeshInstance3D).get_aabb()
+	var pane: AABB = parts["glass"]
+	var bed: AABB = parts.get("substrate", pane)
+	var floor_y: float = bed.end.y if parts.has("substrate") else tank.global_position.y + TankRoom.floor_y(tank)
+	return Vector2(bed.size.x, pane.end.y - floor_y)
+
+
+## Ryan, Dec 22: "An optimal enclosure for a real tarantula would be 3 times" her diagonal leg span,
+## along for one that lives on or in the ground and upright for one that lives in trees.
+func test_every_tank_has_three_leg_spans_of_room() -> String:
+	return _with_dome(func(dome: Node) -> String:
+		var spiders: Dictionary[String, Array] = {}
+		for tank: Node in dome.find_children("*", "", true, false):
+			if tank is Terrarium:
+				var id: String = (tank as Terrarium).species_id
+				spiders[String(GameState.dome_species_id) if id == "" else id] = [tank, (tank as Terrarium).tarantula]
+			elif tank is DisplayTank:
+				spiders[(tank as DisplayTank).species_id] = [tank, tank.get_node("SpiderModel")]
+		var bad: Array[String] = []
+		for species: Dictionary in DataManager.get_records(GameState.SPECIES_TABLE):
+			if not spiders.has(species["id"]):
+				bad.append("%s has no tank" % species["id"])
+		for id: String in spiders:
+			if not TankRoom.HABITS.has(id):
+				bad.append("nobody has said how %s lives" % id)
+				continue
+			var inside: Vector2 = _inside(spiders[id][0].get_node("TankModel"))
+			var tree: bool = TankRoom.habit_of(id) == TankRoom.Habit.TREE
+			var spans: float = (inside.y if tree else inside.x) / _span(spiders[id][1])
+			# Not much more either, or she would be a speck in an empty tank.
+			if spans < 3.0 or spans > 4.0:
+				bad.append("%s has %.2f leg spans %s" % [id, spans, "of height" if tree else "of length"])
+		if spiders.size() != 14:
+			bad.append("measured %d species" % spiders.size())
+		return "" if bad.is_empty() else ", ".join(bad))
+
+
+func test_tree_spiders_climb_and_the_others_stay_down() -> String:
+	return _with_dome(func(dome: Node) -> String:
+		var climbers: int = 0
+		for tank: Node in dome.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is Terrarium):
+			var glass: ModelSlot = tank.get_node("TankModel")
+			var spider: Node3D = (tank as Terrarium).tarantula
+			var up: float = spider.position.y - TankRoom.floor_y(glass)
+			var tree: bool = TankRoom.habit_of((tank as Terrarium).species_id) == TankRoom.Habit.TREE
+			if tree != tank.has_node("Cork") or tree != (up > 0.1):
+				return "%s: %.2f m off the floor, cork %s." % [tank.name, up, tank.has_node("Cork")]
+			if tree:
+				climbers += 1
+				if _outside_mm(tank.get_node("Cork"), glass) > SLACK_MM:
+					return "%s's cork is through the glass." % tank.name
+				if (spider.basis * Vector3.FORWARD).y < 0.99:
+					return "%s should sit head up." % tank.name
+				(tank as Terrarium)._sulk = 1.0
+				(tank as Terrarium)._pose()
+				if absf(spider.position.y - TankRoom.floor_y(glass)) > 0.001 or (spider.basis * Vector3.UP).normalized().y < 0.99:
+					return "%s should come down to the floor in a sulk." % tank.name
+		return "" if climbers == 3 else "%d climbers." % climbers)
+
+
 func test_no_parent_reaches_through_the_pairing_tank() -> String:
 	return _with_dome(func(dome: Node) -> String:
 		var found: Array[Node] = dome.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PairingTank)
@@ -146,6 +230,6 @@ func test_the_measuring_sees_a_leg_through_the_glass() -> String:
 		var glass: ModelSlot = dome.get_node("RedkneeTank/TankModel")
 		if _outside_mm(spider, glass) > SLACK_MM:
 			return "It should start inside."
-		spider.position.z += 0.2
+		spider.position.z += 0.3
 		var out: float = _outside_mm(spider, glass)
-		return "" if out > 50.0 and out < 200.0 else "Moved 0.2 m forward it is %.0f mm outside." % out)
+		return "" if out > 100.0 and out < 300.0 else "Moved 0.3 m forward it is %.0f mm outside." % out)

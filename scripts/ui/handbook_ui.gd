@@ -29,12 +29,15 @@ const MOST_PLACES: int = 6
 const LIST_WIDTH: float = 420.0
 const PAGE_WIDTH: float = 1040.0
 const PAGE_HEIGHT: float = 740.0
+## What stands around the page, px: a larger text size leaves less for the page itself.
+const AROUND_PX := Vector2(530.0, 246.0)
 ## Low enough for the whole list to stand on the page without scrolling.
 const ROW_H: float = 33.0
 const LINK_H: float = 40.0
 
 var _scroll: ScrollContainer
 var _page: VBoxContainer
+var _page_scroll: ScrollContainer
 var _see_row: HFlowContainer
 var _close_button: Button
 var _entries: Array[Dictionary] = []
@@ -77,6 +80,9 @@ func _exit_tree() -> void:
 
 
 func _build() -> void:
+	var room: Vector2 = get_viewport_rect().size
+	var list_height: float = minf(PAGE_HEIGHT, room.y - AROUND_PX.y)
+	var page_width: float = minf(PAGE_WIDTH, room.x - AROUND_PX.x)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
@@ -101,7 +107,7 @@ func _build() -> void:
 	sides.add_theme_constant_override(&"separation", 28)
 	glass.add_child(sides)
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(LIST_WIDTH, PAGE_HEIGHT)
+	_scroll.custom_minimum_size = Vector2(LIST_WIDTH, list_height)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	sides.add_child(_scroll)
@@ -110,12 +116,18 @@ func _build() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(list)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(PAGE_WIDTH, PAGE_HEIGHT)
+	right.custom_minimum_size = Vector2(page_width, list_height)
 	sides.add_child(right)
 	_page = VBoxContainer.new()
 	_page.add_theme_constant_override(&"separation", 16)
-	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_child(_page)
+	_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# A long page has no room beside a larger text size, so it scrolls: its word shows the top,
+	# and going on to SEE ALSO shows the rest. The mouse wheel works too.
+	_page_scroll = ScrollContainer.new()
+	_page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page_scroll.add_child(_page)
+	right.add_child(_page_scroll)
 	right.add_child(ScopeTheme.label(SEE_HEAD, ScopeTheme.TEAL, 18))
 	_see_row = HFlowContainer.new()
 	_see_row.add_theme_constant_override(&"h_separation", 14)
@@ -136,6 +148,7 @@ func _build() -> void:
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.clip_text = true
 		row.focus_entered.connect(show_entry.bind(i))
+		row.focus_entered.connect(func() -> void: _page_scroll.scroll_vertical = 0)
 		row.pressed.connect(show_entry.bind(i))
 		list.add_child(row)
 		_rows.append(row)
@@ -168,6 +181,7 @@ func show_entry(index: int) -> void:
 	if _index >= 0:
 		_rows[_index].add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_index = index
+	_page_scroll.scroll_vertical = 0
 	_rows[index].add_theme_color_override(&"font_color", ScopeTheme.TEAL)
 	var entry: Dictionary = _entries[index]
 	for child: Node in _page.get_children() + _see_row.get_children():
@@ -212,6 +226,7 @@ func _show_links(entry: Dictionary) -> void:
 		var button: Button = _small_button(str(_entries[to]["word"]), LINK_H)
 		# Its row takes the focus, and that turns the page.
 		button.pressed.connect(func() -> void: _rows[to].grab_focus())
+		button.focus_entered.connect(func() -> void: _page_scroll.scroll_vertical = ceili(_page.size.y))
 		_see_row.add_child(button)
 		_see_buttons.append(button)
 	var row: Button = _rows[_index]

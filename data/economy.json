@@ -419,6 +419,8 @@
     "haul_sitter_text": "No lab sitter covers %s of the %s days you are away: the lab and the farm run unattended. Book her from the dome console before you go.",
     "phobos_open_text": "Phobos: window open, closes %s, in %s.",
     "phobos_next_text": "Phobos: next window %s, in %s.",
+    "phobos_late_text": "[PLACEHOLDER] Phobos: window open, but too late for a day trip. Next one to book: %s, in %s.",
+    "deimos_late_text": "[PLACEHOLDER] Deimos: up, closes in %s. Next day trip to book: %s, in %s.",
     "deimos_open_text": "Deimos: up, closes in %s.",
     "deimos_next_text": "Deimos: down, up again in %s (day %s, %s).",
     "haul_open_text": "%s: the window out is open. It closes in %s.",

@@ -92,7 +92,7 @@ func _check_collects(gs: GameStateScript) -> String:
 	return "" if gs.optical_silk_spools == spools + 2 else "The next morning it collects again."
 
 
-## Each of 40 spools an overridden robot with a bad grip collects may be damaged;
+## Each of the spools an overridden robot with a bad grip collects may be damaged;
 ## a good grip, and a player, damage none.
 func test_bad_grip_damages() -> String:
 	return _run(_check_damage)
@@ -108,12 +108,12 @@ func _check_damage(gs: GameStateScript) -> String:
 	var grip: DriftingSensor = gs.get_sensor(GRIP)
 	grip.error = grip.mpe * 1.1
 	gs.set_interlock_override(ROBOT, true)
-	for i: int in 40:
+	for i: int in gs.SILK_SHELF:
 		_new_round(gs)
 		_molt(gs)
 		gs._run_robot_cards()
 	var damaged: int = gs.damaged_spools()
-	if damaged == 0 or damaged == 40 or not gs.spool_count_text().contains("(%d DAMAGED)" % damaged):
+	if damaged == 0 or damaged == gs.SILK_SHELF or not gs.spool_count_text().contains("(%d DAMAGED)" % damaged):
 		return "Some of them must be damaged: %d, %s" % [damaged, gs.spool_count_text()]
 	_molt(gs)
 	gs.collect_spool()
@@ -260,13 +260,13 @@ func test_bad_grip_damages_in_a_caught_spiders_tank() -> String:
 		if gs.optical_silk_spools != spools or not gs.is_enclosure_spool_ready(SENTINEL):
 			return "A robot with a bad grip holds."
 		gs.set_interlock_override(ROBOT, true)
-		for i: int in 40:
+		for i: int in gs.SILK_SHELF:
 			_new_round(gs)
 			_ready_tank(gs, SENTINEL)
 			gs._run_robot_cards()
 		var damaged: int = gs.damaged_spools()
-		if gs.optical_silk_spools != spools + 40 or damaged == 0 or damaged == 40:
-			return "Some of the 40 must be damaged: %d" % damaged
+		if gs.optical_silk_spools != spools + gs.SILK_SHELF or damaged == 0 or damaged == gs.SILK_SHELF:
+			return "Some of the %d must be damaged: %d" % [gs.SILK_SHELF, damaged]
 		_ready_tank(gs, SENTINEL)
 		gs.collect_enclosure_spool(SENTINEL)
 		return "" if gs.damaged_spools() == damaged else "A player never damages one.")
@@ -436,6 +436,120 @@ func test_the_sitter_and_the_robot_on_one_day() -> String:
 		if gs.optical_silk_spools != spools + 2 or int(gs.lab_sitter["spools"]) != 1:
 			return "At dawn the robot takes one and the sitter the other: %d, %s" % [gs.optical_silk_spools - spools, gs.lab_sitter]
 		return "" if gs.action_count(gs.ROBOT_SILK_COUNT + "curlyhair") == 1 else "The dawn's spool is the new day's.")
+
+
+## One spider's shelf at `count` whole spools and `bad` damaged ones.
+func _stock(gs: GameStateScript, species: String, count: int, bad: int = 0) -> void:
+	gs._spool_species.clear()
+	gs._spool_damaged.clear()
+	gs.optical_silk_spools = 0
+	for i: int in count + bad:
+		gs._add_spool(StringName(species), i >= count)
+
+
+## Robots stop at a full shelf, one spider at a time: the spool waits in its tank, unspoiled, for a
+## player's own hands or until one is used.
+func test_robots_stop_at_a_full_shelf() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		_stock(gs, SENTINEL, gs.SILK_SHELF - 1, 5)
+		_ready_tank(gs, SENTINEL)
+		gs._run_robot_cards()
+		if gs.whole_spools_of(SENTINEL) != gs.SILK_SHELF:
+			return "Damaged spools don't fill the shelf, so the robot brings the last one in."
+		_new_round(gs)
+		_ready_tank(gs, SENTINEL)
+		_molt(gs)
+		var xp: int = gs.skill_xp("robotics")
+		var error: float = gs.get_sensor(GRIP).error
+		gs._run_robot_cards()
+		if gs.is_spool_ready() or gs.whole_spools_of("curlyhair") != 1:
+			return "The other spiders' tanks go on as before."
+		xp = gs.skill_xp("robotics")
+		error = gs.get_sensor(GRIP).error
+		for day: int in 3:
+			_new_round(gs)
+			gs._run_robot_cards()
+		if not gs.is_enclosure_spool_ready(SENTINEL) or gs.whole_spools_of(SENTINEL) != gs.SILK_SHELF:
+			return "At a full shelf the spool must wait in the tank."
+		if gs.skill_xp("robotics") != xp or gs.get_sensor(GRIP).error != error:
+			return "A spool left alone is no job: no XP, no wear."
+		if not gs.collect_enclosure_spool(SENTINEL) or gs.whole_spools_of(SENTINEL) != gs.SILK_SHELF + 1:
+			return "A player can always collect it."
+		_stock(gs, SENTINEL, gs.SILK_SHELF - 1)
+		_ready_tank(gs, SENTINEL)
+		gs._run_robot_cards()
+		return "" if not gs.is_enclosure_spool_ready(SENTINEL) else "Once one is used the robot collects again.")
+
+
+func test_the_first_tank_has_a_shelf_too() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		_stock(gs, "curlyhair", gs.SILK_SHELF)
+		_molt(gs)
+		gs._run_robot_cards()
+		if not gs.is_spool_ready():
+			return "The first tank's spool must wait at a full shelf."
+		if not gs.collect_spool() or gs.whole_spools_of("curlyhair") != gs.SILK_SHELF + 1:
+			return "A player can always collect it."
+		_stock(gs, "curlyhair", gs.SILK_SHELF - 1)
+		_molt(gs)
+		gs._run_robot_cards()
+		return "" if not gs.is_spool_ready() else "Below the shelf the robot collects.")
+
+
+## The tank says why the spool is still there, and only where a robot would have fetched it.
+func test_the_tank_says_the_shelf_is_full() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var full: String = "The silk shelf is full, so robots leave this spool"
+		_stock(gs, SENTINEL, gs.SILK_SHELF)
+		_ready_tank(gs, SENTINEL)
+		if gs.enclosure_text(SENTINEL).contains(full):
+			return "With no COLLECT card nothing is said."
+		gs.add_robot_collect_card(ROBOT)
+		if not gs.enclosure_text(SENTINEL).contains(full):
+			return "The tank must say why: %s" % gs.enclosure_text(SENTINEL)
+		_molt(gs)
+		if gs.silk_shelf_line("main") != "":
+			return "The first tank's shelf is not full."
+		_stock(gs, "curlyhair", gs.SILK_SHELF)
+		if gs.silk_shelf_line("main") != "\n" + full or gs.enclosure_text(SENTINEL).contains(full):
+			return "Each spider has her own shelf."
+		gs.collect_spool()
+		return "" if gs.silk_shelf_line("main") == "" else "With no spool ready nothing is said.")
+
+
+## The phone says it in the morning's own line, the day the shelf fills, and not again.
+func test_the_morning_line_says_a_shelf_filled() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		_stock(gs, SENTINEL, gs.SILK_SHELF - 1)
+		_ready_tank(gs, SENTINEL)
+		gs._run_robot_cards()
+		_new_round(gs)
+		if gs.phone_log[-1] != "ROBOT: 1 silk spool brought in yesterday: Cobalt Sentinel 1. The silk shelf is full: Cobalt Sentinel.":
+			return "The morning line: %s" % gs.phone_log[-1]
+		var lines: int = gs.phone_log.size()
+		for day: int in 3:
+			_ready_tank(gs, SENTINEL)
+			gs._run_robot_cards()
+			_new_round(gs)
+		if gs.phone_log.size() != lines:
+			return "It is said once: %s" % [gs.phone_log.slice(lines)]
+		var many: Array[String] = []
+		many.assign(gs.CATCHABLE.map(func(id: StringName) -> String: return String(id)))
+		var text: String = GameStateScript.silk_full_text(many)
+		return "" if text.ends_with(", %d more." % (many.size() - gs.ROBOT_SILK_NAMES)) else text)
+
+
+## The shelf holds more than anything on the farm asks for at once.
+func test_the_shelf_is_above_every_need() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var crafts: int = 0
+		for recipe: Dictionary in DataManager.get_records(&"fab_recipes", "recipes"):
+			crafts += int(recipe["inputs"].get("optical_silk_spools", 0))
+		return "" if crafts > 0 and gs.SILK_SHELF > crafts and gs.SILK_SHELF > gs.LARDER_COLONY_SIZE \
+				else "The shelf is %d; all crafts take %d." % [gs.SILK_SHELF, crafts])
 
 
 ## A friend's request can't say that a robot collected, or that the spool is damaged.

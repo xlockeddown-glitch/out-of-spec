@@ -843,3 +843,23 @@ func _use_my_farms(title: Control) -> String:
 	if said != ([""] as Array[String]) or SaveGame.open_path != THREE or GameState.credits != 300:
 		return "OPEN must open that farm: %s, %s" % [said, SaveGame.open_path]
 	return ""
+
+
+## Keeps what the engine itself reports, such as a folder that can't be opened.
+class EngineErrorLog extends Logger:
+	var said: Array[String] = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		said.append(code + " " + rationale)
+
+
+## The folder of removed farms is only made by the first removal.
+func test_a_new_farm_on_a_shelf_with_nothing_removed_reports_no_error() -> String:
+	return _on_a_shelf(func() -> String:
+		var log := EngineErrorLog.new()
+		OS.add_logger(log)
+		var path: String = SaveGame.shelf.free_path()
+		OS.remove_logger(log)
+		if path == "":
+			return "There is room for a farm."
+		return "" if log.said.is_empty() else "; ".join(log.said))

@@ -326,6 +326,12 @@ func test_the_depth_two_scene_builds_one_breakdown_block_per_layout_block_with_g
 			problem = "Expected %d grid-aligned BreakdownBlock nodes without a BlockBody, got %d with %d bodies." % [blocks.size(), placed, bodies]
 		elif problem == "" and hub._beacons.get_child_count() != 1:
 			problem = "The marker on a block cell was not drawn (%d beacons)." % hub._beacons.get_child_count()
+	if problem == "":
+		# Leaving for the title screen clears the layout while this scene still has frames to run.
+		var skylight: Vector3 = hub.skylight_position()
+		ZoneDepth.set_local(0, {})
+		if skylight != TunnelRock.at(data["skylight"]) or hub.skylight_position() != skylight:
+			problem = "The skylight was lost with the layout: %s, then %s." % [skylight, hub.skylight_position()]
 	if hub.get_parent() != null:
 		hub.get_parent().remove_child(hub)
 	hub.free()

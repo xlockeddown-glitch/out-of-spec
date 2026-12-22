@@ -280,7 +280,7 @@ func _refresh_benches() -> void:
 		var problem: String = GameState.bench_problem(id, GameState.local_player_id)
 		var due: String = ""
 		if sensor != null:
-			due = DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today) else "Due day %d" % sensor.cal_due_day
+			due = sensor.overdue_words(today) if sensor.is_overdue(today) else "Due " + sensor.due_words()
 		var line: String = "%s  ·  %s" % [GameState.instrument_name(id, true), due]
 		if GameState.is_tagged(id):
 			line += "  ·  tagged %s, calibrating takes the tag off" % TagOut.TAG

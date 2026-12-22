@@ -119,7 +119,8 @@ static func what_text(down: bool, refusal: String) -> String:
 
 
 ## One line on what the farm knows is waiting today, or "": crops ripe in the ground,
-## and instruments here that reach (or are past) their due day. A standard away at OIRM
+## and instruments here that reach (or are past) their due day, or whose metres another day's
+## driving would use up. A standard away at OIRM
 ## or held by the relay is not the player's to do tonight.
 static func undone_text(farm: Node = GameState, today: int = GameClock.get_day_index()) -> String:
 	var ripe: int = 0
@@ -129,7 +130,7 @@ static func undone_text(farm: Node = GameState, today: int = GameClock.get_day_i
 	var due: Array[String] = []
 	for id: String in farm.unit_ids() + farm.standard_ids():
 		var sensor: DriftingSensor = farm.get_sensor(id)
-		if sensor != null and sensor.cal_due_day <= today and not farm.at_oirm.has(id) and not sensor.relay_disciplined:
+		if sensor != null and sensor.runs_out_today(today) and not farm.at_oirm.has(id) and not sensor.relay_disciplined:
 			due.append(farm.instrument_name(id))
 	var parts: PackedStringArray = []
 	if ripe > 0:

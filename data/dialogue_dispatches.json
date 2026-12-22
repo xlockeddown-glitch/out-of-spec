@@ -242,16 +242,15 @@
     "lin": {
       "name": "Dr. Lin",
       "pairing": {
-        "first_pair": "[PLACEHOLDER] Start with the Curlyhair and the Cobalt Sentinel. The one likes it dry, the other likes it damp, and there is a narrow bit in the middle where they get on.",
-        "no_second": "[PLACEHOLDER] The Curlyhair can't do this alone. A Cobalt Sentinel comes out by the sump in the thermal tunnels, some days.",
-        "hatched": "[PLACEHOLDER] They hatched! Tiny, all legs, and very sure of themselves. I counted the legs twice. I will probably count them again."
+        "first": "[PLACEHOLDER] Yours are all girls, so I borrow a gentleman of the same species from another keeper. Start with the Curlyhair. She forgives a lot.",
+        "hatched": "[PLACEHOLDER] They hatched! Hundreds of them, all legs, and very sure of themselves. I counted the legs on one. Eight. I feel good about the rest."
       },
       "quests": {
         "thirsty_probe_offer": "[PLACEHOLDER] Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil.",
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
-        "read_the_probe_offer": "Walk up to the soil probe in the plot and read what it says. Then ask whether it is right.",
+        "read_the_probe_offer": "[PLACEHOLDER] Walk up to the soil probe just outside the plot, on its south side, and read what it says. Then ask whether it is right.",
         "read_the_probe_done": "That is what it says. Whether it is right is a different question.",
         "first_calibration_offer": "Calibrate any instrument at the bench in the dome. The hygrometer is overdue.",
         "first_calibration_done": "One calibration, on the record. I have a job about the soil probe next: The Thirsty Probe.",
@@ -467,6 +466,13 @@
         "daily_hello_done": "[PLACEHOLDER] Two out, two back! And it worked the first time. Oh, I'm going to sit and think about that.",
         "daily_dish_offer": "[PLACEHOLDER] I've forgotten lunch, or I've had it twice. Would you cook something? If it goes wrong, that's still a result.",
         "daily_dish_done": "[PLACEHOLDER] You cooked, and the pan's still a pan. I'm calling that a pass."
+      }
+    },
+    "ondine": {
+      "name": "Captain Ondine Quill",
+      "quests": {
+        "three_rings_offer": "[PLACEHOLDER] You there with the clocks. My mother is in our supply pod, and the pod is somewhere on your farm. It answers when I call. It says 'here'. PIM: It's not lost, it's shy! Come to the ship and I will lend you something to time it with.",
+        "three_rings_done": "[PLACEHOLDER] An empty pod and a warm teapot. She has gone out to rescue us. Thank you. Pim says the three rings are going on the wall, and I am to say where the wall is."
       }
     },
     "masa": {
