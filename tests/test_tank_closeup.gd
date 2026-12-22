@@ -533,6 +533,110 @@ func test_with_the_cup_a_click_on_her_own_tank_feeds_her_and_stays_close() -> St
 		return _is_home(home, fov, "a click on her own tank"))
 
 
+## A spot of the picture that is on her, or (-1, -1).
+func _her_spot(click: Clickable) -> Vector2:
+	var points: PackedVector3Array = _look.subject_points(click)
+	var free: Rect2 = _look.free_rect(click)
+	var middle := Vector2.ZERO
+	for point: Vector3 in points:
+		middle += _camera.unproject_position(point) / float(points.size())
+	var spots: Array[Vector2] = [middle]
+	for row: int in 31:
+		for column: int in 31:
+			spots.append(free.position + free.size * Vector2((column + 0.5) / 31.0, (row + 0.5) / 31.0))
+	var plain := Vector2(-1.0, -1.0)
+	for spot: Vector2 in spots:
+		if free.has_point(spot) and _look.on_her(spot) and not _look._back.get_global_rect().grow(8.0).has_point(spot) \
+				and not (_dome.get_node("UI/StatusPanel") as Control).get_global_rect().has_point(spot):
+			# The hard case first: a spot on her with another tank's box behind it.
+			var other: Clickable = _look._under(spot)
+			if other != null and _look._watched.has(other):
+				return spot
+			if plain.x < 0.0:
+				plain = spot
+	return plain
+
+
+## A click on the spider herself is for her, whatever tank stands behind her in the picture.
+func test_a_click_on_her_is_for_her_in_every_tank_whatever_stands_behind() -> String:
+	return await _in_dome(func() -> String:
+		var tanks: Dictionary[String, Clickable] = _tanks()
+		var feeder: FeederBox = _dome._feeder
+		var behind: int = 0
+		var fed: int = 0
+		for name: String in tanks:
+			var click: Clickable = tanks[name]
+			_pair_up(String(GameState.dome_species_id) if name == "the pairing tank" else "")
+			await _frame()
+			for cup: bool in [false, true]:
+				if feeder.carrying:
+					feeder._on_box()
+				click.activate()
+				await _settle()
+				if _look.tank_shown() != click:
+					return "Setup: the camera must go to %s." % name
+				var panel: Control = _look._panel_of(click)
+				if panel != null and panel.is_visible_in_tree():
+					# Its panel takes the clicks here.
+					_key(KEY_ESCAPE)
+					await _settle()
+					break
+				var spot: Vector2 = _her_spot(click)
+				if spot.x < 0.0:
+					return "Setup: she must be on screen to click in %s." % name
+				# Another tank's box right behind her, as the room has it from some angles: stood
+				# there for this click, and put back after.
+				var other: Clickable = _dome._spinner_tank.get_node("Inspect") if click == _dome._terrarium_click else _dome._terrarium_click
+				var was: Transform3D = other.global_transform
+				other.global_position = _camera.project_position(spot, _camera.global_position.distance_to(_look.subject_points(click)[0]) + 1.5)
+				await _dome.get_tree().physics_frame
+				await _dome.get_tree().physics_frame
+				if _look._under(spot) == other:
+					behind += 1
+				var other_key: String = _key_of(feeder, other)
+				if not cup:
+					await _press(spot)
+					if _look.tank_shown() != null:
+						return "Without the cup a click on her in %s steps back and goes nowhere else, got %s." % [name, _look.tank_shown().name]
+					other.global_transform = was
+					await _settle()
+					continue
+				_take_cup()
+				_dome._toast_left = 0.0
+				var tank: String = _key_of(feeder, click)
+				if tank == "" or not click.instead.is_valid():
+					# Nobody to feed here: the click on her is the way back, as without the cup.
+					await _press(spot)
+					if _look.tank_shown() != null:
+						return "With the cup a click on her in %s (not fed from the cup) steps back only." % name
+					other.global_transform = was
+					await _settle()
+					continue
+				var before: int = GameState.credits
+				await _press(spot)
+				await _frame()
+				await _frame()
+				if _look.tank_shown() != click:
+					return "With the cup a click on her in %s must keep the lens on her." % name
+				if not SpiderCare.has_meal(GameState, tank):
+					return "With the cup a click on her in %s must feed her." % name
+				if other_key != "" and SpiderCare.has_meal(GameState, other_key):
+					return "A click on her in %s must not feed the one in the tank behind." % name
+				if before - GameState.credits != int(SpiderCare.num("feed_credits")):
+					return "One click on her in %s is one roach, got %d CR gone." % [name, before - GameState.credits]
+				fed += 1
+				other.global_transform = was
+				if feeder.carrying:
+					feeder._on_box()
+				_look.leave()
+				await _settle()
+		if behind < tanks.size():
+			return "Setup: only %d clicks had another tank's box behind her." % behind
+		if fed < 2:
+			return "Setup: only %d tanks took the cup." % fed
+		return "")
+
+
 func test_with_the_cup_a_click_on_another_tank_feeds_that_one_and_the_view_goes_there() -> String:
 	return await _in_dome(func() -> String:
 		var first: Clickable = _dome._terrarium_click
@@ -723,14 +827,38 @@ func test_the_hint_line_says_what_a_click_does_up_close_and_how_to_go_back() -> 
 		await _frame()
 		await _frame()
 		if label.text != SpiderCare.line("taken"):
-			return "With the cup in hand the carrying text wins, got '%s'." % label.text
+			return "Right after the cup is taken its own line shows, got '%s'." % label.text
+		# That was the toast. Once it has gone the line is the cup's own up close: the box is out of
+		# reach from here, so it must not offer it.
+		_dome._toast_left = 0.0
+		await _frame()
+		await _frame()
+		if label.text != TankCloseup.HINT_CUP % cancel or label.text.contains("box"):
+			return "Up close with the cup the line says what a click does here, got '%s'." % label.text
+		var free_one: Rect2 = _look.free_rect(click)
+		_dome._feeder.box_click.set_hover(true)
+		await _frame()
+		await _frame()
+		if label.text != TankCloseup.HINT_CUP % cancel:
+			return "With the mouse on the feeder box up close the line stays the cup's, got '%s'." % label.text
+		_dome._feeder.box_click.set_hover(false)
 		if click.instead.is_valid():
 			click.set_hover(true)
 			await _frame()
 			await _frame()
-			if label.text != SpiderCare.line("taken"):
-				return "With the cup, the carrying text also wins with the mouse on her own tank, got '%s'." % label.text
+			if click.hint == "" or label.text != click.hint:
+				return "With the cup, the mouse on her own tank says the click feeds her, got '%s'." % label.text
 			click.set_hover(false)
+		# A second row of words leaves the lens where it is.
+		var steady: Transform3D = _camera.global_transform
+		label.text = "One row.\nAnd a second row."
+		await _frame()
+		if not _look.free_rect(click).is_equal_approx(free_one):
+			return "A two-row hint must not change the free part of the screen: %s, was %s." % [_look.free_rect(click), free_one]
+		await _frame()
+		await _frame()
+		if not _camera.global_transform.is_equal_approx(steady):
+			return "A two-row hint must not nudge the lens."
 		feeder._on_box()
 		_dome._toast_left = 0.0
 		# The pad.
