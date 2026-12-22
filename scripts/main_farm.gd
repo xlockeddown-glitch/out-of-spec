@@ -506,6 +506,10 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_tractor_markers)
 	GameState.tractor_job_changed.connect(_refresh_tractor_markers)
 	_refresh_tractor_markers()
+	# Which Way: the pinned quest's arrow, drawn under the phone and every panel.
+	var guide: QuestGuide = QuestGuide.make(_hud, _world_camera as IsoCamera)
+	_hud.get_parent().add_child(guide)
+	_hud.get_parent().move_child(guide, _hud.get_index())
 
 
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
