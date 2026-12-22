@@ -113,6 +113,7 @@ static func score(coarse_stop: float, fine_stop: float, sweet_half: float) -> in
 
 
 func _ready() -> void:
+	theme = ScopeTheme.calibration_fonts()
 	add_to_group(QuestsUI.MODAL_GROUP)
 	_base_title = _title_label.text
 	hide()
