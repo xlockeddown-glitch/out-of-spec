@@ -19,6 +19,8 @@ const CAMP: String = "A night at the camp uses one night of supplies."
 const IN_BED: String = "You are in bed."
 const STILL_UP: String = "Still up: %s."
 const UNDONE: String = "Not done today: %s."
+## How often the undone line is counted again while the page is up.
+const RECOUNT_S: float = 1.0
 
 var _what: Label
 var _undone: Label
@@ -26,6 +28,9 @@ var _note: Label
 var _back: Button
 var _go: Button
 var _asking: bool = false
+## The day the page asks about.
+var _day: int = 0
+var _recount_in: float = RECOUNT_S
 
 
 func _ready() -> void:
@@ -49,14 +54,25 @@ func _ready() -> void:
 	hide()
 
 
-## Friends get in and out of bed, and the clock can stop, while the page is up.
-func _process(_delta: float) -> void:
-	if is_visible_in_tree() and not _asking:
-		_refresh()
+## Friends get in and out of bed, crops ripen and the clock can stop while the page is up.
+## A guest never gets day_started, so a new day is noticed here.
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or _asking:
+		return
+	if GameClock.get_day_index() != _day:
+		finished.emit()
+		return
+	_recount_in -= delta
+	if _recount_in <= 0.0:
+		_recount_in = RECOUNT_S
+		_undone.text = undone_text()
+	_refresh()
 
 
 func open() -> void:
 	_note.text = ""
+	_day = GameClock.get_day_index()
+	_recount_in = RECOUNT_S
 	_undone.text = undone_text()
 	_refresh()
 	show()
