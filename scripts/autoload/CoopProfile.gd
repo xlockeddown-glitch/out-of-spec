@@ -25,17 +25,17 @@ const MAX_FILE_BYTES: int = 131072
 ## its certificates spent [PLACEHOLDER]. More than data/quests.json has
 ## (tests/test_coop_quests.gd checks), so none of these is ever left out: they
 ## are what stops a quest paying twice.
-const MOST_QUESTS: int = 128
+const MOST_QUESTS: int = 192
 ## The player's own quests a record may keep progress in, and the steps of one
 ## of them [PLACEHOLDER].
 const MOST_PROGRESS: int = 64
 const MOST_STEPS: int = 12
 ## The most a record weighs as var_to_bytes() gives it, in the file and in a
 ## hello alike (fitted) [PLACEHOLDER]. Points, certificates held and spent at
-## MOST_QUESTS each, and MOST_PROGRESS quests marked done, are under 40000
+## MOST_QUESTS each, and MOST_PROGRESS quests marked done, are under 56000
 ## bytes, so they always fit. With the key and the skills it is under
 ## CoopSession.MAX_HELLO_BYTES.
-const MAX_RECORD_BYTES: int = 49152
+const MAX_RECORD_BYTES: int = 57344
 ## Written to the file as "curve". 2 is XP counted on the 99-level curve, from
 ## when Robotics and Husbandry were a farm's and crops fed Field Ops. 3 is that
 ## with every skill the player's own and crop XP in Agronomy (4 of

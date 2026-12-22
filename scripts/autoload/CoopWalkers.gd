@@ -74,7 +74,7 @@ const ON_FOOT: Array[StringName] = [
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",
 	&"quiet_step", &"quiet_answer",
-	&"walk_in_step",
+	&"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
@@ -1190,6 +1190,8 @@ func _on_player_left(player_id: String) -> void:
 			drop_passengers(owned_rover)
 		if farm.get("well_crew"):
 			WellRig.tidy(farm)
+		if farm.get("hut_holder") == player_id:
+			HutCase.free_seat(farm)
 
 
 func _on_player_joined(_player_id: String) -> void:

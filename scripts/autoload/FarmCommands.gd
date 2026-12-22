@@ -15,6 +15,7 @@ const ACTIONS: Array[StringName] = [
 	&"plant_balance", &"plant_deliver",
 	&"downstream_talk", &"downstream_water", &"downstream_old_one",
 	&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure", &"chet_notch", &"chet_lever",
+	&"hut_start", &"hut_leave", &"hut_lever", &"hut_scale", &"hut_odd", &"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door",
 	&"old_std_hear", &"old_std_run", &"old_std_call", &"old_std_effect", &"old_std_file",
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
@@ -28,7 +29,7 @@ const ACTIONS: Array[StringName] = [
 	&"vote_step", &"vote_choose",
 	&"certainty_step",
 	&"quiet_step", &"quiet_answer",
-	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step",
+	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
@@ -39,7 +40,7 @@ const ACTIONS: Array[StringName] = [
 	&"fish_bite", &"fish_reel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
-	&"answer_jig_proposal", &"set_robot_card_ask",
+	&"answer_jig_proposal", &"set_robot_card_signing",
 	&"adjust_pump_meter", &"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_fuel_can", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads", &"calibrate_fuel_gauge", &"dip_fuel_tank", &"order_bulk_fuel", &"pour_fuel", &"pour_into_farm_tank", &"prove_pump_meter", &"pump_into_can", &"pump_into_tractor", &"stow_fuel_can", &"take_fuel_can",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
@@ -120,7 +121,10 @@ var _waiting_id: int = 0
 ## air or a map was used in a cave (the guest has it already). Each has
 ## a wait flag of its own (_waiting_side), so it never blocks a gameplay command
 ## (a trade) and a gameplay command never blocks it.
-const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid"]
+## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
+## never held back, not even by another one: the host takes commands in the order they were sent, so
+## it can't pass the take it follows, and it does nothing for a player who has no seat.
+const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -178,6 +182,8 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
+	if action == &"hut_leave":
+		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
 		return "Still waiting for the host."
@@ -228,6 +234,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return refusal(action, OldStandards.line("not_here"))
 	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, ChetCase.line("not_here"))
+	if reason == "" and str(action).begins_with("hut_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, HutCase.line("not_here"))
 	if reason == "" and action == &"certainty_step" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, CertaintyCase.line("not_here"))
 	if reason == "" and str(action).begins_with("recal_") and _farm().place_of(player_id) != ZonePresence.DOME:

@@ -30,6 +30,7 @@ const SUITS: Array[Color] = [Color("#7a6ea8"), Color("#9a5b4a"), Color("#4f8a8b"
 
 var props: Dictionary[String, Look] = {}
 var visitor: WalkIn
+var after := OnBehalfProps.new()  # The same three, once the lab is asked to put them right.
 var _leaf: Array[Node3D] = []
 var _leaf_rest: Array[Vector3] = []
 var _open_m: float = 0.0
@@ -57,9 +58,14 @@ class Look extends Inspectable:
 
 	func _ready() -> void:
 		hint = said("name")
-		clicked.connect(func() -> void: inspected.emit("%s: %s" % [said("name"), text()]))
+		clicked.connect(func() -> void:
+			if not OnBehalfUI.open_for_id(self, id):
+				inspected.emit("%s: %s" % [said("name"), text()]))
 
 	func said(key: String) -> String:
+		var since: String = OnBehalfCase.prop_word(GameState, id, key)
+		if since != "":
+			return since
 		return str(DataManager.get_value(CertaintyCase.TABLE, "wonky/%s/%s" % [id, key], ""))
 
 	func text() -> String:
@@ -134,7 +140,7 @@ static func rover_pose(days: float, still: bool = false) -> Dictionary:
 ## `read_out`: shows what a prop says.
 static func build(read_out: Callable) -> WonkyColony:
 	var colony := WonkyColony.new()
-	for prop: Look in colony.props.values() + [colony.visitor]:
+	for prop: Look in colony.props.values() + [colony.visitor, colony.after.dot]:
 		prop.inspected.connect(read_out)
 	return colony
 
@@ -159,6 +165,7 @@ func _init() -> void:
 	visitor = WalkIn.new()
 	visitor.name = "WalkIn"
 	add_child(visitor)
+	after.join(self)
 
 
 func _prop(id: String, size: Vector3, at: Vector2) -> Look:
@@ -190,13 +197,14 @@ func _ready() -> void:
 func refresh() -> void:
 	var wonky: bool = CollapseCase.stage_of(GameState) == "wonky"
 	for id: String in props:
-		props[id].show_it(wonky)
+		props[id].show_it(wonky or OnBehalfCase.props_shown(GameState))
 	visitor.meet(CollapseCase.at_door(GameState))
 	var at: Vector2 = CollapseCase.spot(GameState)
 	visitor.position = Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 	set_process(wonky)
 	if wonky:
 		_move(0.0)
+	after.refresh()
 
 
 func _process(delta: float) -> void:

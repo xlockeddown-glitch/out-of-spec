@@ -29,6 +29,7 @@ signal downstream_changed  # Rick's river quests (slice 391)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal chet_changed  # Give or Take, part 1: Chet on the radio
+signal hut_changed  # Give or Take, part 2: the shifts in his hut
 signal recal_changed  # The Long Recal: offered, taken on, sent up, booked, judged or called off
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
@@ -580,6 +581,14 @@ var chet_secret: Dictionary = {}
 var chet_stage: String:
 	get:
 		return ChetCase.stage_of(self)
+## Give or Take, part 2: the three shifts as Chet, and what is still to be measured in his hut. That
+## is the host's alone: FarmSync never sends hut_secret. hut_holder is who is on shift, this visit.
+var hut_state: Dictionary = HutCase.clean()
+var hut_secret: Dictionary = {}
+var hut_holder: String = ""
+var hut_stage: String:
+	get:
+		return HutCase.stage_of(self)
 ## The Long Recal (RecoveryChain): its day, its set of instruments and its stamps. No secret in it.
 var recal_state: Dictionary = RecoveryChain.clean()
 var recal_stage: String:
@@ -656,6 +665,10 @@ var certainty_stage: String:
 var collapse_stage: String:
 	get:
 		return CollapseCase.stage_of(self)
+## What the lab does for the colony after it (OnBehalfCase), in the same state.
+var on_behalf_stage: String:
+	get:
+		return OnBehalfCase.stage_of(self)
 ## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
 var certainty_log: Array[Dictionary]:
 	get:
@@ -1500,6 +1513,7 @@ func _ready() -> void:
 	GameClock.clock_ran.connect(_on_clock_ran_coffee_truck)
 	GameClock.day_started.connect(_on_day_started)
 	GameClock.night_passing.connect(_post_bedtime_forecast)
+	GameClock.night_passing.connect(_robots_before_morning)
 	GameClock.day_started.connect(_on_day_started_regrow.unbind(1))
 
 
@@ -1673,6 +1687,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
+	"hut_state", "hut_secret",
 	"recal_state",
 	"transfer_state",
 	"certainty_state",
@@ -1697,11 +1712,11 @@ const NOT_SAVED: Array[String] = [
 	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
-	"chet_stage",
+	"chet_stage", "hut_stage", "hut_holder",
 	"recal_stage",
 	"transfer_stage",
 	"certainty_stage", "certainty_log",
-	"quiet_stage", "collapse_stage", "beds_stage", "beds_plan",
+	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -2094,6 +2109,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return ChetCase.problem(data["chet_state"])
 	if data.has("chet_secret") and ChetCase.secret_problem(data["chet_secret"]) != "":
 		return ChetCase.secret_problem(data["chet_secret"])
+	if data.has("hut_state") and HutCase.problem(data["hut_state"]) != "":
+		return HutCase.problem(data["hut_state"])
+	if data.has("hut_secret") and HutCase.secret_problem(data["hut_secret"]) != "":
+		return HutCase.secret_problem(data["hut_secret"])
 	if data.has("recal_state") and RecoveryChain.problem(data["recal_state"]) != "":
 		return RecoveryChain.problem(data["recal_state"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
@@ -2313,7 +2332,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for gate: String in kept:
 		if gate == "" or kept.count(gate) != 1:
 			return "'lab_gates_kept' has an entry that is not one gate."
-	var robot_problem: String = _robots_dict_problem(data.get("robots", {}))
+	var robot_problem: String = _robots_dict_problem(data.get("robots", {}), (data["cal_log"] as Array).size() if data.get("cal_log") is Array else 0)
 	if robot_problem == "":
 		robot_problem = JigProposal.table_problem(data.get("robot_proposals", {}), data.get("robots", {}), data["sensors"])
 	if robot_problem != "":
@@ -2548,6 +2567,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	marmalade_changed.emit()
 	old_std_changed.emit()
 	chet_changed.emit()
+	hut_changed.emit()
 	RecoveryChain.offer(self, GameClock.get_day_index())  # A save from before it, already WONKY. Its quest: update_quests_on_load().
 	recal_changed.emit()
 	door_changed.emit()
@@ -2561,6 +2581,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		claim_quests()
 	old_std_quests()
 	chet_quests()
+	hut_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2624,6 +2645,7 @@ func _nudge_surface_rovers() -> void:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
+	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -2674,6 +2696,8 @@ func put_farm(data: Dictionary) -> void:
 			survey_secret = {}
 		elif field == "chet_secret" and FarmCommands.guest:
 			chet_secret = {}
+		elif field == "hut_secret" and FarmCommands.guest:
+			hut_secret = {}
 		elif field == "hygro_secret" and FarmCommands.guest:
 			hygro_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
@@ -5614,7 +5638,7 @@ func _sync_robot_sensors(of_robots: Dictionary) -> void:
 
 
 ## Why a save's robots can't load, or "".
-func _robots_dict_problem(saved: Dictionary) -> String:
+func _robots_dict_problem(saved: Dictionary, logged: int = -1) -> String:
 	for id: Variant in saved:
 		var robot: Variant = saved[id]
 		if typeof(id) != TYPE_STRING or id == "" or "@" in id:
@@ -5638,6 +5662,8 @@ func _robots_dict_problem(saved: Dictionary) -> String:
 			return "Robot '%s' has a bad override_by." % id
 		if typeof(robot.get("proposals_made", 0)) != TYPE_INT or int(robot.get("proposals_made", 0)) < 0:
 			return "Robot '%s' has a bad proposals_made." % id
+		if robot.has("review") and not ReviewPlan.is_plan(robot["review"], logged):
+			return "Robot '%s' has a bad review plan." % id
 		if robot.has("paint") and not Cosmetics.is_robot_paint(robot["paint"]):
 			return "Robot '%s' has a bad paint." % id
 		if robot.has("nameplate") and (typeof(robot["nameplate"]) != TYPE_STRING or Cosmetics.clean_nameplate(robot["nameplate"]) != robot["nameplate"]):
@@ -6007,16 +6033,20 @@ func remove_robot_card(robot_id: String, index: int) -> String:
 	return ""
 
 
-## Sets a CALIBRATE card to ask first (the robot proposes and a player signs) or to calibrate by
-## itself, as every card did before and as a new one still does. Returns "" or why not.
-func set_robot_card_ask(robot_id: String, index: int, ask: bool) -> String:
+## Sets how a CALIBRATE card signs (ReviewPlan.HOWS): it asks first and a player signs, it works to
+## the review plan, or it signs alone, as every card did before and as a new one still does.
+## Returns "" or why not.
+func set_robot_card_signing(robot_id: String, index: int, how: String) -> String:
 	var problem: String = _robot_program_problem(robot_id)
 	if problem != "":
 		return problem
 	var cards: Array = robot_cards(robot_id).duplicate(true)
-	if index < 0 or index >= cards.size() or cards[index]["job"] != JOB_CALIBRATE:
+	if index < 0 or index >= cards.size() or cards[index]["job"] != JOB_CALIBRATE or not how in ReviewPlan.HOWS:
 		return "There is no such job card."
-	cards[index]["ask"] = ask
+	cards[index]["ask"] = how == ReviewPlan.HOW_ASK
+	cards[index].erase("plan")
+	if how == ReviewPlan.HOW_PLAN:
+		cards[index]["plan"] = true
 	robots[robot_id]["cards"] = cards
 	robots_changed.emit()
 	return ""
@@ -6057,7 +6087,9 @@ static func _is_card(card: Variant) -> bool:
 			return false
 	if typeof(card.get("target", "")) != TYPE_STRING or (card["job"] == JOB_CALIBRATE and not card.has("target")):
 		return false
-	if typeof(card.get("ask", false)) != TYPE_BOOL:
+	if typeof(card.get("ask", false)) != TYPE_BOOL or typeof(card.get("plan", false)) != TYPE_BOOL:
+		return false
+	if card.get("plan", false) and (card["job"] != JOB_CALIBRATE or card.get("ask", false)):
 		return false
 	return card["trigger"] in CARD_TRIGGERS.get(card["job"], []) \
 			and card["hour"] >= 0 and card["hour"] < 24 and card["every_days"] >= 1
@@ -6094,14 +6126,24 @@ func _run_robot_cards() -> void:
 			break
 
 
+## Just before 06:00: what a review plan left waiting and can wait no longer (JigProposal).
+func _robots_before_morning(_day_index: int) -> void:
+	for id: Variant in robots:
+		if robots[id]["state"] == "released":
+			_update_interlock(str(id))
+			JigProposal.before_morning(self, str(id))
+
+
 ## Whether one of the sensors `job` uses is tagged: its cards wait, and are not used up.
 func _robot_job_tagged(robot_id: String, job: String) -> bool:
 	return (JOB_WEARS.get(job, []) as Array).any(func(model: String) -> bool: return is_tagged("%s@%s" % [model, robot_id]))
 
 
 func _card_is_due(robot_id: String, card: Dictionary) -> bool:
-	if JigProposal.must_wait(self, robot_id, card):
-		return false
+	return _card_triggered(robot_id, card) and not JigProposal.must_wait(self, robot_id, card)
+
+
+func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 	if card["trigger"] == "clock":
 		return _latest_day_at(card["hour"]) - int(card["last_day"]) >= int(card["every_days"])
 	if card["trigger"] == "spool":
@@ -6192,24 +6234,55 @@ func _robot_water(robot_id: String, player_id: String) -> void:
 
 ## CALIBRATE: the robot calibrates the card's unit against its standard, taking
 ## no bench time [ASSUMPTION]. It won't use a standard that isn't traceable. A card
-## that asks first leaves a proposal instead, unless the interlock is overridden.
+## that asks first leaves a proposal instead, and so does one on the review plan when
+## the reading has to be looked at (ReviewPlan.look_for), unless the interlock is overridden.
 func _robot_calibrate(robot_id: String, card: Dictionary) -> void:
 	var player: String = card["added_by"]
 	var target: String = card["target"]
-	var record: Dictionary = {}
-	var problem: String = _robot_cal_problem(robot_id, target, player)
-	if problem == "" and card.get("ask", false) and not is_interlock_overridden(robot_id):
-		problem = JigProposal.read(self, robot_id, target, player)
+	var asks: bool = card.get("ask", false)
+	var on_plan: bool = ReviewPlan.on_plan(card)
+	if (asks or on_plan) and not is_interlock_overridden(robot_id):
+		var problem: String = _robot_cal_problem(robot_id, target, player)
 		if problem == "":
+			problem = str(_calibration_refusal(target, player, true).get("reason", ""))
+		if problem != "":
+			_post_robot_refusal(robot_id, target, problem)
 			return
+		var look: String = ReviewPlan.look_for(self, robot_id, JigProposal.reading_of(self, robot_id, target, player)) if on_plan else ""
+		# Every place for a proposal is taken: it signs this one, and the look stays due.
+		# And a unit already overdue does not wait for a sample's sake.
+		if look == ReviewPlan.LOOK_SAMPLE and (not JigProposal.has_place(self, robot_id) or get_sensor(target).is_overdue(GameClock.get_day_index())):
+			look = ""
+		if asks or look != "":
+			problem = JigProposal.read(self, robot_id, target, player, false, look)
+			if problem != "":
+				_post_robot_refusal(robot_id, target, problem)
+			elif look == ReviewPlan.LOOK_SAMPLE:
+				ReviewPlan.look_taken(self, robot_id)
+				robots_changed.emit()
+			return
+		if _robot_calibrate_alone(robot_id, target, player):
+			ReviewPlan.signed_alone(self, robot_id)
+			robots_changed.emit()
+		return
+	_robot_calibrate_alone(robot_id, target, player)
+
+
+## The robot calibrates and signs by itself. False if it would not, and then it said why.
+## `wears` is false for one it had read already: that reading was the wear.
+func _robot_calibrate_alone(robot_id: String, target: String, player_id: String, wears: bool = true) -> bool:
+	var record: Dictionary = {}
+	var problem: String = _robot_cal_problem(robot_id, target, player_id)
 	if problem == "":
-		record = calibrate(target, player, true, 0.0, robot_id)
+		record = calibrate(target, player_id, true, 0.0, robot_id)
 		problem = record.get("reason", "")
 	if problem != "":
 		_post_robot_refusal(robot_id, target, problem)
-		return
-	_wear_robot(robot_id, JOB_CALIBRATE)
-	_report_robot_calibration(robot_id, record, player)
+		return false
+	if wears:
+		_wear_robot(robot_id, JOB_CALIBRATE)
+	_report_robot_calibration(robot_id, record, player_id)
+	return true
 
 
 ## Why a robot would not start on this unit by itself, or "".
@@ -7229,6 +7302,7 @@ func _on_day_started(day: int) -> void:
 	_in_transit.clear()
 	if not FarmCommands.guest:
 		_walkers().drop_passengers()
+		HutCase.free_seat(self)  # A shift ends with the day; its steps are kept.
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -7295,6 +7369,7 @@ func _on_day_started(day: int) -> void:
 	_open_lab_sitter(day)
 	_note_dawn_soil()
 	CertaintyCase.dawn(self, day)
+	OnBehalfCase.dawn(self, day)
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
@@ -7786,6 +7861,9 @@ func _run_master_audit(day: int) -> void:
 	var climate_causes: PackedStringArray = molt_pause_causes()
 	if not climate_causes.is_empty():
 		findings.append("Finding: Conservatory climate out of band (%s)." % " and ".join(climate_causes))
+	var plans: String = ReviewPlan.audit_note(self)
+	if plans != "":
+		notes.append(plans)
 	# Post morning report (header, credited notes, one line per finding, verdict).
 	post_phone("OIRM MASTER AUDIT (day %s, morning %s of %s) — Auditors: %s." % [
 		SP811.integer(day), SP811.integer(morning), SP811.integer(MASTER_AUDIT_MORNINGS),
@@ -8738,6 +8816,7 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
 	SurveyCase.arrived(self, place)  # slice 406: Orin's call
+	HutCase.tidy(self)
 	if place != MineDepth.ZONE and not FarmCommands.guest and bad_air_until.erase(player_id):
 		mine_changed.emit()
 	if place == Shuttle.OUTER_MOONS and depth == 0:
@@ -17582,6 +17661,59 @@ func chet_lever(player_id: String = "") -> Dictionary:
 	return ChetCase.lever(self, _player(player_id))
 
 
+# --- Give or Take, part 2: three shifts as Chet (scripts/quest/hut_case.gd) ---------
+
+func hut_quests() -> void:
+	if FarmCommands.guest or hut_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, HutCase.QUESTS):
+		quests_changed.emit()
+
+
+func hut_start(player_id: String = "") -> Dictionary:
+	return HutCase.start(self, _player(player_id))
+
+
+func hut_leave(player_id: String = "") -> Dictionary:
+	return HutCase.leave(self, _player(player_id))
+
+
+func hut_lever(player_id: String = "") -> Dictionary:
+	return HutCase.lever(self, _player(player_id))
+
+
+func hut_scale(job: String, player_id: String = "") -> Dictionary:
+	return HutCase.scale(self, _player(player_id), job)
+
+
+func hut_odd(index: int, player_id: String = "") -> Dictionary:
+	return HutCase.odd(self, _player(player_id), index)
+
+
+func hut_sum(answer: String, player_id: String = "") -> Dictionary:
+	return HutCase.sum(self, _player(player_id), answer)
+
+
+func hut_bag(count: int, player_id: String = "") -> Dictionary:
+	return HutCase.bag(self, _player(player_id), count)
+
+
+func hut_fan(answer: String, player_id: String = "") -> Dictionary:
+	return HutCase.fan(self, _player(player_id), answer)
+
+
+func hut_turn(by: int, player_id: String = "") -> Dictionary:
+	return HutCase.turn(self, _player(player_id), by)
+
+
+func hut_mark(job: String, player_id: String = "") -> Dictionary:
+	return HutCase.mark(self, _player(player_id), job)
+
+
+func hut_door(player_id: String = "") -> Dictionary:
+	return HutCase.door(self, _player(player_id))
+
+
 # --- The Long Recal (story acts, slices 7 and 8) ------------------------------
 
 ## Host: its quest may be offered or move on at once.
@@ -18499,6 +18631,11 @@ func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictiona
 ## The walk-in at the airlock (CollapseCase): take what they brought, or decline.
 func walk_in_step(job: String, day: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return CollapseCase.do_step(self, player_id, job, day)
+
+
+## The colony's own instruments (OnBehalfCase): a talk with the caretaker, or a step at one of them.
+func on_behalf_step(job: String, step: int, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return OnBehalfCase.do_step(self, player_id, job, step, pick)
 
 
 ## Host: its quests may be offered or move on at once.

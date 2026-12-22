@@ -67,6 +67,7 @@ func _ready() -> void:
 	farm.oirm_changed.connect(refresh)
 	farm.audit_completed.connect(_on_audit_completed)
 	farm.recal_changed.connect(refresh)
+	farm.certainty_changed.connect(refresh)
 	refresh()
 
 
@@ -161,6 +162,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 	var stamps: Array = (farm.get("recal_state") as Dictionary).get("stamps", []) if farm.get("recal_state") is Dictionary else []
 	for i: int in stamps.size():
 		entries.append({ "id": "stamp_%d" % int(stamps[i]), "kind": "stamp", "title": RecoveryChain.stamp_text(int(stamps[i])), "day": int(stamps[i]), "_order": 2, "_index": i })
+	var behalf: Dictionary = OnBehalfCase.wall(farm)
+	if not behalf.is_empty():
+		entries.append({ "id": "stamp_on_behalf", "kind": "stamp", "title": behalf.title, "day": behalf.day, "_order": 2, "_index": stamps.size() })
 	var island: Dictionary = CollapseCase.wall(farm)
 	if not island.is_empty():
 		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })

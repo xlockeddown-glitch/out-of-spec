@@ -28,6 +28,7 @@
     "camp_table": { "name": "Camp table" },
     "b_shift_hatch": { "name": "B Shift hatch" },
     "cold_bridge": { "name": "The cold gap" },
+    "on_behalf_next": { "name": "Dot Plimsoll’s list" },
     "quiet_house_door": { "name": "The Quiet House" },
     "roz": { "name": "Roz", "person": "roz" },
     "rick": { "name": "Rick", "person": "rill" },
@@ -110,6 +111,7 @@
     "three_veins": { "veins": "olympus_pad" },
     "dry_boots": { "cross": "aquifer_pad" },
     "calibrating_chet": { "call": "cal_lab", "guesses": "cal_lab", "name": "cal_lab", "judge": "cal_lab", "measure": "cal_lab", "settle": "cal_lab" },
+    "three_shifts_as_chet": { "start": "cal_lab", "soup": "cal_lab", "air": "cal_lab", "dish": "cal_lab", "door": "cal_lab" },
     "r1_reads_light": { "ask": "cal_lab", "mass": "cal_lab", "rest": "cal_lab", "effect": "cal_lab", "file": "cal_lab" },
     "form_t4": { "sign": "cal_lab", "as_found": "cal_lab", "kettle": "cal_lab" },
     "bad_air_good_ground": { "meet": "laundry_pod", "read": "laundry_pod", "bottles": "laundry_pod", "correct": "laundry_pod", "why": "laundry_pod", "sign": "laundry_pod" },
@@ -133,7 +135,8 @@
     "the_long_recal": { "take": "cal_lab", "chain": "cal_lab", "ask": "cal_lab" },
     "all_gauges_are_fine": { "answer": "cal_lab" },
     "presumed_innocent": { "folder": "cal_lab" },
-    "mass_approx": { "walk_ins": "cal_lab" }
+    "mass_approx": { "walk_ins": "cal_lab" },
+    "on_behalf_of": { "reference": "on_behalf_next", "stops": "on_behalf_next", "label": "on_behalf_next" }
   },
   "finds": {
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },
