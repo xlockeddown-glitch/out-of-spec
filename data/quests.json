@@ -544,6 +544,23 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/everybodys_map_is_wrong_done" }
     },
     {
+      "id": "wrong_address", "kind": "story", "giver": "orin", "title": "Wrong Address", "scope": "farm",
+      "gates": { "quest_done": "everybodys_map_is_wrong" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/orin/quests/wrong_address_offer",
+      "steps": [
+        { "id": "meet", "text": "A ship has come down about 90 m north-north-east of the farm. Say hello to all three of its crew.",
+          "check": "state_is", "state": "second_stage", "is": ["met", "ticked", "pinged", "done"] },
+        { "id": "ticks", "text": "At the ship, take five raw ticks of its clock against the relay's time.",
+          "check": "state_is", "state": "second_stage", "is": ["ticked", "pinged", "done"] },
+        { "id": "ping", "text": "Find out how long the relay's signal takes to get to the ship.",
+          "check": "state_is", "state": "second_stage", "is": ["pinged", "done"] },
+        { "id": "answer", "text": "Tell Captain Quill how far out her clock is, and how far that could move a ship.",
+          "check": "state_is", "state": "second_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/wrong_address_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

@@ -30,6 +30,7 @@
     "cold_bridge": { "name": "The cold gap" },
     "on_behalf_next": { "name": "Dot Plimsoll’s list" },
     "quiet_house_door": { "name": "The Quiet House" },
+    "quill_ship": { "name": "The Quills' ship" },
     "roz": { "name": "Roz", "person": "roz" },
     "rick": { "name": "Rick", "person": "rill" },
     "kestrel": { "name": "Kestrel", "person": "kestrel" }
@@ -87,6 +88,7 @@
     "daily_orin_vents": { "samples": "tunnel_pad" },
     "cool_hand": { "pass": "tunnel_pad" },
     "everybodys_map_is_wrong": { "tell": "tunnel_pad" },
+    "wrong_address": { "meet": "quill_ship", "ticks": "quill_ship", "ping": "quill_ship", "answer": "quill_ship" },
     "short_measure": { "ask": "buying_meter", "check": "buying_meter", "weigh": "buying_meter", "name": "buying_meter", "settle": "buying_meter" },
     "old_props": { "shore": "mine_pad", "lift": "mine_pad" },
     "colonists_set": { "cases": "mine_pad" },

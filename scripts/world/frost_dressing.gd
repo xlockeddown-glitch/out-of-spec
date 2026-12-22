@@ -141,6 +141,7 @@ static func _blockers(world_seed: int) -> Dictionary:
 	for plant: HillDressing.Placed in HillDressing.plants(world_seed):
 		feet.append(LandmarkDressing.footprint(Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m()))
 	feet.append_array(landmark_footprints().values())
+	feet.append(QuillShip.footprint())  # slice 408: nothing frozen where the Quills land
 	for signpost: Dictionary in ExitSignposts.signs():
 		var half: float = maxf(ExitSignposts.FOOTPRINT_HALF_M, ExitSignposts.BOARD_SIZE.x * 0.5)
 		feet.append(LandmarkDressing.footprint(signpost["at"], Vector2.ONE * half))

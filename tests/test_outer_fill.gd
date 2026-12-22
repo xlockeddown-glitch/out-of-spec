@@ -3,7 +3,7 @@ extends RefCounted
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
-const PINNED: Array = [[1, 383, 1963219738], [2, 334, 151698256], [4, 374, 3039296319], [357, 328, 2872788902]]  # [seed, pieces, hash] from before the landmark sweep
+const PINNED: Array = [[1, 381, 2679182240], [2, 324, 2262243276], [4, 372, 2098460485], [357, 334, 34924787]]  # [seed, pieces, hash]; recorded again for slice 408, whose landing ground is kept clear of small rocks and road edges, which the fill lays itself round (before: 383, 334, 374, 328 pieces)
 
 func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()
