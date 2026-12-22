@@ -93,7 +93,8 @@ func _ready() -> void:
 	title.pixel_size = 0.004
 	title.font_size = 48
 	title.modulate = Color(1.0, 0.86, 0.62)
-	title.position = Vector3(0.0, STAND_SIZE.y * 0.6, STAND_SIZE.z / 2.0 + 0.01)
+	# Over the sling tray: the stand's front is behind the bench from the dome's camera.
+	title.position = Vector3(0.95, STAND_SIZE.y + 0.42, -0.3)
 	add_child(title)
 	click = Clickable.new()
 	click.name = "PairingTankClick"
