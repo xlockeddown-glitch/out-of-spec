@@ -4,12 +4,16 @@ extends Control
 ## Every trade is a host command (FarmCommands: trade_buy, trade_sell, trade_barter).
 ## The Kestrel and Lin counters are separate and unchanged.
 
+## [PLACEHOLDER] What the buttons beside the amount add to it, left to right.
+const STEPS: Array[int] = [-10, -1, 1, 10]
+
 var _lines := OptionButton.new()
 var _units := SpinBox.new()
 var _quote := Label.new()
 var _trade := Button.new()
 var _result := Label.new()
 var _busy: bool = false
+var _focus_before: Control
 
 
 static func place_stall(station: Node3D, ui_layer: CanvasLayer) -> void:
@@ -62,17 +66,36 @@ func _ready() -> void:
 	_units.min_value = 1
 	_units.max_value = TradeRules.max_units()
 	_units.value = 1
-	column.add_child(_units)
+	# A pad can't type a number: the buttons beside it change it. The mouse and keys still can.
+	_units.get_line_edit().focus_mode = Control.FOCUS_CLICK
+	_units.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var amount := HBoxContainer.new()
+	amount.add_theme_constant_override(&"separation", 8)
+	column.add_child(amount)
+	var steps: Array[Button] = []
+	for step: int in STEPS:
+		if step == 1:
+			amount.add_child(_units)
+		var button := Button.new()
+		button.text = SP811.signed(float(step), 0)
+		button.custom_minimum_size.x = 56
+		button.pressed.connect(func() -> void: _units.value += step)
+		amount.add_child(button)
+		if not steps.is_empty():
+			# Straight across the number, which a pad can't stop on.
+			button.focus_neighbor_left = button.get_path_to(steps.back())
+			steps.back().focus_neighbor_right = steps.back().get_path_to(button)
+		steps.append(button)
 	column.add_child(_quote)
 	_quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_trade)
 	_trade.pressed.connect(_do_trade)
 	column.add_child(_result)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(hide)
-	column.add_child(close)
+	var close_button := Button.new()
+	close_button.text = "Close"
+	close_button.pressed.connect(close)
+	column.add_child(close_button)
 	var lines: Array[Dictionary] = DataManager.get_records(&"trade_rates", "lines")
 	lines.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.min_level) < int(b.min_level))
 	for line: Dictionary in lines:
@@ -88,15 +111,30 @@ func _ready() -> void:
 func open() -> void:
 	if QuestsUI.other_panel_open(get_tree(), self):
 		return
+	_focus_before = get_viewport().gui_get_focus_owner()
 	_result.text = ""
 	_refresh()
 	show()
+	_lines.grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+	if not visible:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+	# No key or pad press reaches the dome, or the way out of it, behind the panel.
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		get_viewport().set_input_as_handled()
-		hide()
+
+
+## Gives the focus back to what had it before open().
+func close() -> void:
+	hide()
+	var before: Control = _focus_before
+	_focus_before = null
+	if is_instance_valid(before) and before.is_inside_tree() and before.is_visible_in_tree():
+		before.grab_focus()
 
 
 func _refresh() -> void:
