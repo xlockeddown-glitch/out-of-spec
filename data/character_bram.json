@@ -213,6 +213,10 @@
       "disliked": "[PLACEHOLDER] Oh, bubble pods. I'd have to eat those with a drip tray under my chin. Thanks all the same."
     }
   },
+  "errand_lines": {
+    "fetch": "[PLACEHOLDER] Your tractor's fine, Doc. It's missing a drive coupling, that's all, and I left the good one on the field cal pad. Follow the lights, it's no distance.",
+    "fit": "[PLACEHOLDER] That's the one, Doc. On the tractor with it. Push till it clicks, then get in and stop being polite to it."
+  },
   "friend_at": 20,
   "memory_lines": {
     "gift_liked": "[PLACEHOLDER] Still thinking about that biscuit reed. Best lunch this bay has seen in a while.",

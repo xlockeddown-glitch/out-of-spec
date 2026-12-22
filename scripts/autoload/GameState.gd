@@ -201,17 +201,19 @@ const TRACTOR_JOB_DONE: int = 6
 ## The spare part, in walk_collectibles like other on-foot finds.
 const TRACTOR_PART_ID: String = "drive_coupling"
 const TRACTOR_PART_NAME: String = "drive coupling"
-## The errand place: PathNetwork.route("rover_start", this) is about 55 m.
+## The errand place, about 20 m from the tractor (ErrandPath finds the way on foot).
 const TRACTOR_ERRAND_SITE: String = "field_cal_pad"
 const TRACTOR_ERRAND_NAME: String = "the field cal pad"
 const TRACTOR_LOCK_TEXT: String = "The tractor won't start - it needs a part"
 const TRACTOR_GUEST_TEXT: String = "The host is still earning the tractor"
 const TRACTOR_JOB_LINE: String = "The tractor needs a drive coupling. One is at the field cal pad."
 const TRACTOR_FITTED_LINE: String = "Drive coupling fitted. The tractor starts."
-const TRACTOR_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
-## How far the first walk must go, and how much of the errand must be run (m).
+## The controls line's first words (tractor_controls_line() adds this player's keys) [PLACEHOLDER],
+## and the whole line as farms before slice 443 have it in their phone log.
+const TRACTOR_CONTROLS_START: String = "The tractor is yours. Drive with "
+const TRACTOR_OLD_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
+## How far the first walk must go before the hint names the run key (m).
 const TRACTOR_WALK_M: float = 5.0
-const TRACTOR_RUN_M: float = 5.0
 ## This near the errand place, the part, or the tractor counts as there (m).
 const TRACTOR_REACH_M: float = 6.0
 ## What a built stack of gauge blocks is counted under in action_counts
@@ -444,9 +446,8 @@ var walk_collectibles: Dictionary[String, int] = {}
 ## Only begin_tractor_job (SaveGame.start_new, the real new game) sets it to TRACTOR_JOB_WALK.
 var tractor_job: int = TRACTOR_JOB_DONE
 ## Session-only job progress (never saved): metres walked in the walk step,
-## metres run in the run step, and where the current on-foot spell started.
+## and where the current on-foot spell started.
 var _tractor_walked_m: float = 0.0
-var _tractor_ran_m: float = 0.0
 var _tractor_start: Vector3 = Vector3.INF
 ## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
 var walk_heaters: Dictionary = {}
@@ -1740,7 +1741,7 @@ const NOT_SAVED: Array[String] = [
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
-	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
+	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
 ]
@@ -2529,7 +2530,6 @@ func farm_from_dict(data: Dictionary) -> String:
 	_cold_kept.clear()
 	_belt_miss_at.clear()
 	_tractor_walked_m = 0.0
-	_tractor_ran_m = 0.0
 	_tractor_start = Vector3.INF
 	_debris_judged = BeltHazards.prune_judged(_debris_judged, GameClock.get_day_index())
 	strays_caught = _strays_today()
@@ -3709,7 +3709,6 @@ func hop_off_rover(x: float, z: float, player_id: String = "") -> String:
 func begin_tractor_job() -> void:
 	tractor_job = TRACTOR_JOB_WALK
 	_tractor_walked_m = 0.0
-	_tractor_ran_m = 0.0
 	_tractor_start = Vector3.INF
 	post_phone(TRACTOR_JOB_LINE)
 	tractor_job_changed.emit()
@@ -3735,27 +3734,71 @@ func tractor_lock_for(player_id: String = "") -> String:
 	return tractor_board_refusal(player_id, rover_for(player_id))
 
 
-## The current step's line for the HUD hint line, or "" when there is no job.
-## A guest on a host whose job is unfinished only hears the guest line.
+## The current step's line for the HUD hint line, or "" when there is no job: the one thing to
+## do next, from where the host stands. A key is named only where it works. [PLACEHOLDER] words.
+## A guest hears what they can do meanwhile, until the part is fitted.
 func tractor_hint(player_id: String = "") -> String:
 	if tractor_job >= TRACTOR_JOB_DONE:
 		return ""
 	if _player(player_id) != HOST_PLAYER_ID:
-		return TRACTOR_GUEST_TEXT + "."
+		return "" if not tractor_locked() else "Your own rover drives now: %s, and %s tills. The host is fetching a part for theirs." % [
+			Controls.move_prompt(), Controls.prompt(&"rover_till")]
 	match tractor_job:
 		TRACTOR_JOB_WALK:
-			return "Use W/A/S/D (or the stick) to walk"
+			return "Use %s to walk to %s" % [Controls.move_prompt(), TRACTOR_ERRAND_NAME]
 		TRACTOR_JOB_RUN:
 			return "Hold %s to run to %s" % [Controls.prompt(&"walk_run"), TRACTOR_ERRAND_NAME]
 		TRACTOR_JOB_PICK_UP:
+			if not _tractor_near(tractor_errand_at(), TRACTOR_REACH_M):
+				return "Go back to %s for the %s" % [TRACTOR_ERRAND_NAME, TRACTOR_PART_NAME]
 			return "Press %s to pick up the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
 		TRACTOR_JOB_INVENTORY:
 			return "Press %s to check your inventory" % Controls.prompt(&"inventory")
 		TRACTOR_JOB_FIT:
-			return "Press %s at the tractor to fit the part" % Controls.prompt(&"interact")
+			if not tractor_in_reach():
+				return "Take the %s back to the tractor" % TRACTOR_PART_NAME
+			return "Press %s to fit the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
 		TRACTOR_JOB_BOARD:
+			if not tractor_in_reach():
+				return "Go back to the tractor. It starts now"
 			return "Press %s to get in" % Controls.prompt(&"get_out_in")
 	return ""
+
+
+## Whether the host stands close enough to the tractor to fit the part or get in.
+func tractor_in_reach() -> bool:
+	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
+	return _tractor_near(Vector2(rover_at.x, rover_at.z), CoopWalkers.REACH_M)
+
+
+## Whether the host stands within `reach_m` of `at` (x, z). Where they are not known, true.
+func _tractor_near(at: Vector2, reach_m: float) -> bool:
+	var standing: Variant = standing_at(HOST_PLAYER_ID)
+	return not standing is Vector3 or Vector2((standing as Vector3).x, (standing as Vector3).z).distance_to(at) <= reach_m
+
+
+## The controls, said once at the first boarding, with this player's own keys. [PLACEHOLDER]
+func tractor_controls_line() -> String:
+	return TRACTOR_CONTROLS_START + "%s. Till the soil: %s. Get out: %s. Tool roll: %s." % [Controls.move_prompt(),
+		Controls.prompt(&"rover_till"), Controls.prompt(&"get_out_in"), Controls.prompt(&"inventory")]
+
+
+## The bottom hint from the first drive to the first planted cell: which key tills, then that the
+## same key plants. "" once anything was ever planted, and on a farm that had a tilled cell before
+## the controls line was ever said. `under` is the FarmGrid.Tile under this player's rover. A guest
+## has no count of plantings, so it hears of tilling only. [PLACEHOLDER] words.
+func first_plant_hint(player_id: String, under: int) -> String:
+	var who: String = _player(player_id)
+	if tractor_lock_for(who) != "" or tractor_job < TRACTOR_JOB_DONE or not plantings.is_empty():
+		return ""
+	for planter: String in action_counts:
+		if action_count("plant_crop", planter) > 0:
+			return ""
+	if tilled_cells.is_empty():
+		return ("Press %s to till the soil under you" if under == FarmGrid.Tile.SOIL_UNTILLED else "Drive onto the field and press %s to till the soil") % Controls.prompt(&"rover_till")
+	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line.begins_with(TRACTOR_CONTROLS_START)):
+		return ""
+	return ("Press %s again to plant %s" if under == FarmGrid.Tile.SOIL_TILLED else "Drive back onto the tilled cell and press %s to plant %s") % [Controls.prompt(&"rover_till"), crop_name(current_seed())]
 
 
 ## What the host on foot must do before the tractor will take them, or "" when it is not
@@ -3766,11 +3809,6 @@ func tractor_errand_line(player_id: String = "") -> String:
 	if tractor_job >= TRACTOR_JOB_INVENTORY or tractor_has_part(player_id):
 		return "The %s is in your pack. Fit it at the tractor first." % TRACTOR_PART_NAME
 	return "The tractor needs a %s. Fetch it from %s first." % [TRACTOR_PART_NAME, TRACTOR_ERRAND_NAME]
-
-
-## The road to the errand place, as PathNetwork works it out.
-func tractor_route() -> Array[Vector2]:
-	return PathNetwork.route("rover_start", TRACTOR_ERRAND_SITE)
 
 
 ## Where the errand place is (x, z), or INF.
@@ -3794,9 +3832,9 @@ func _tractor_only_host(player_id: String) -> String:
 	return "" if _player(player_id) == HOST_PLAYER_ID else TRACTOR_GUEST_TEXT
 
 
-## Notes one on-foot move of the host. `running` says walk_run was held.
+## Notes one on-foot move of the host.
 ## Guests never advance the job: anyone else is refused at once.
-func tractor_note_move(player_id: String, from: Vector3, to: Vector3, running: bool = false) -> void:
+func tractor_note_move(player_id: String, from: Vector3, to: Vector3) -> void:
 	if _player(player_id) != HOST_PLAYER_ID or FarmCommands.guest:
 		return
 	if not from.is_finite() or not to.is_finite():
@@ -3809,20 +3847,13 @@ func tractor_note_move(player_id: String, from: Vector3, to: Vector3, running: b
 	if tractor_job == TRACTOR_JOB_WALK:
 		_tractor_walked_m += step_m
 		if _tractor_walked_m >= TRACTOR_WALK_M or (_tractor_start != Vector3.INF and Vector2(to.x - _tractor_start.x, to.z - _tractor_start.z).length() >= TRACTOR_WALK_M):
-			_tractor_ran_m = 0.0
 			_tractor_set(TRACTOR_JOB_RUN)
-	elif tractor_job == TRACTOR_JOB_RUN:
-		if running:
-			_tractor_ran_m += step_m
-		tractor_note_position(player_id, to)
+	tractor_note_position(player_id, to)
 
 
-## Notes where the host stands: the errand is done when they reach the place
-## after running at least part of the way.
+## Notes where the host stands: reaching the place ends the way there, walked or run.
 func tractor_note_position(player_id: String, at: Vector3) -> void:
-	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_RUN:
-		return
-	if _tractor_ran_m < TRACTOR_RUN_M:
+	if _player(player_id) != HOST_PLAYER_ID or tractor_job > TRACTOR_JOB_RUN:
 		return
 	var site: Vector2 = tractor_errand_at()
 	if site == Vector2.INF:
@@ -3861,8 +3892,9 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 	var host_problem: String = _tractor_only_host(player_id)
 	if host_problem != "":
 		return host_problem
-	if tractor_job != TRACTOR_JOB_FIT:
-		return "Fit the %s after you have checked your inventory." % TRACTOR_PART_NAME
+	# The tool roll step teaches a key. Someone who walks straight back with the part may fit it.
+	if tractor_job != TRACTOR_JOB_FIT and tractor_job != TRACTOR_JOB_INVENTORY:
+		return "There is nothing to fit yet."
 	if not tractor_has_part(player_id):
 		return "You need the %s." % TRACTOR_PART_NAME
 	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
@@ -3883,7 +3915,7 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 func tractor_boarded(player_id: String = "") -> bool:
 	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_BOARD:
 		return false
-	post_phone(TRACTOR_CONTROLS_LINE)
+	post_phone(tractor_controls_line())
 	_tractor_set(TRACTOR_JOB_DONE)
 	return true
 
@@ -6625,7 +6657,8 @@ static func is_quest_or_job_notice(line: String) -> bool:
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("WITHDRAWN:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
-		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
+		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line.begins_with(TRACTOR_CONTROLS_START) \
+		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_OLD_CONTROLS_LINE]
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -16231,23 +16264,30 @@ func check_with_block(instrument_id: String, player_id: String = "") -> Dictiona
 	return result
 
 
-## A player reading the farm notice board (interact, with the rover by it). It is
-## refused unless the player is on the farm, the farm's rover is not away and it
-## is within NoticeBoard.REACH_M of the board: the answer is then the reason, which
+## A player reading the farm notice board (interact, on foot or with the rover by it).
+## It is refused unless the player is on the farm and they, or the rover they are in
+## (which must not be away), are near enough to the board (NoticeBoard.foot_near and
+## farm_near, with HOST_REACH_SLACK_M to spare): the answer is then the reason, which
 ## never starts with "BOARD:". Otherwise the host takes up the starter jobs offered
 ## and not yet taken (no other quest is offered by a command) and answers with the
 ## board's lines, one to a line and with no key names in them (the player's own
 ## screen adds those). On the host only: the quests are the host's.
 func read_farm_board(player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	if place_of(who) != ZonePresence.FARM:
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who):
 		return "The farm notice board is on the farm."
-	var rover_id: String = rover_for(who)
-	if rover_is_away(rover_id):
-		return "The rover is away. Bring it back to the farm notice board."
-	var pose: Variant = _rover_pose_now(rover_id)
-	if not pose is Vector3 or not NoticeBoard.farm_near(pose):
-		return "Drive the rover up to the farm notice board."
+	var foot: Vector2 = ClaimCase.foot_of(self, who)
+	if foot.is_finite():
+		# On foot (slice 444): standing in front of the board does as well as the rover on its pad.
+		if not NoticeBoard.foot_near(foot, NoticeBoard.HOST_REACH_SLACK_M):
+			return "Walk up to the farm notice board."
+	else:
+		var rover_id: String = rover_for(who)
+		if rover_is_away(rover_id):
+			return "The rover is away. Bring it back to the farm notice board."
+		var pose: Variant = _rover_pose_now(rover_id)
+		if not pose is Vector3 or not NoticeBoard.farm_near(pose):
+			return "Drive the rover up to the farm notice board."
 	if QuestEngine.offer_board(self, players_present()):
 		quests_changed.emit()
 	update_quests([], false)

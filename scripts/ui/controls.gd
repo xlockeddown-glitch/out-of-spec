@@ -161,6 +161,22 @@ static func prompt(action: StringName) -> String:
 	return key if key != "" else pad_label(action)
 
 
+## The four keys that walk and drive, as in "W, A, S and D", or "the left stick" on a pad that
+## still has them there.
+static func move_prompt() -> String:
+	var actions: Array[StringName] = [&"rover_forward", &"rover_steer_left", &"rover_reverse", &"rover_steer_right"]
+	if shown_pad() and actions.all(func(action: StringName) -> bool: return pad_label(action).contains("LS ")):
+		return "the left stick"
+	var named: PackedStringArray = []
+	for action: StringName in actions:
+		var label: String = prompt(action)
+		if label != "" and not label in named:
+			named.append(label)
+	if named.size() < 2:
+		return "".join(named)
+	return "%s and %s" % [", ".join(named.slice(0, -1)), named[-1]]
+
+
 ## Like prompt(), but never longer than a phone button can hold: on a pad a verb
 ## with no button is just "menu".
 static func short_prompt(action: StringName) -> String:

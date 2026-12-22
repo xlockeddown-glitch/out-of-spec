@@ -21,6 +21,8 @@ const IN_DOME: String = "%s, in the dome"
 ## Those who stand in one place: they are in no round of npc_rounds.json.
 const STANDING: Dictionary[String, Vector2] = {"roz": ClaimCase.ROZ_AT, "rill": DownstreamCase.RILL_AT}
 const DOME_DOOR: String = "cal_lab"
+## Slice 443: the tractor errand's second place, by the arrow. [PLACEHOLDER]
+const ERRAND_TRACTOR: String = "Your tractor"
 
 var _hud: Control
 var _camera: IsoCamera
@@ -41,9 +43,15 @@ class Arrow extends Control:
 
 	func _draw() -> void:
 		var r: float = minf(size.x, size.y) * 0.5
-		var points := PackedVector2Array([Vector2(1.0, 0.0), Vector2(-0.7, -0.75), Vector2(-0.35, 0.0), Vector2(-0.7, 0.75)])
+		var points: PackedVector2Array = QuestGuide.arrow_shape()
 		draw_set_transform(size * 0.5, way.angle(), Vector2(r, r))
 		draw_colored_polygon(points, ScopeTheme.INK)
+
+
+## The arrow's outline, pointing along +x. A long stem and a clear head: the point is the only end that widens into a triangle.
+static func arrow_shape() -> PackedVector2Array:
+	return PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.15, -0.8), Vector2(0.15, -0.28), Vector2(-0.95, -0.28),
+		Vector2(-0.95, 0.28), Vector2(0.15, 0.28), Vector2(0.15, 0.8)])
 
 
 ## The guide for a farm screen: `hud` is the phone it stands beside, `camera` the world's.
@@ -131,9 +139,13 @@ func _stand_by_phone() -> void:
 
 ## What the guide shows for `place` to a player at `me`: { "text", "from", "at" }, with no
 ## "at" (so no arrow) for a person who isn't here now. {} for nothing at all: no place, near
-## enough to see it, switched off, or the tractor errand's own line already gives a distance.
+## enough to see it, or switched off. Until the host's tractor runs the arrow is the errand's own.
 static func showing(place: String, me: Vector2) -> Dictionary:
-	if place == "" or not me.is_finite() or not GameSettings.show_the_way() or _errand_shows(me):
+	if not me.is_finite() or not GameSettings.show_the_way():
+		return {}
+	if GameState.tractor_job < GameState.TRACTOR_JOB_DONE and GameState.local_player_id == GameState.HOST_PLAYER_ID:
+		return _errand(me)
+	if place == "":
 		return {}
 	var where: Dictionary = where_is(place)
 	if where.is_empty():
@@ -182,10 +194,18 @@ static func screen_way(basis: Basis, from: Vector2, to: Vector2) -> Vector2:
 	return Vector2(way.dot(basis.x), -way.dot(basis.y)).normalized()
 
 
-## Whether the bottom hint has the tractor errand's own way and distance: one is enough.
-static func _errand_shows(me: Vector2) -> bool:
-	return PlaceBearing.errand_line(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID,
-		me if CoopWalkers.on_foot() else Vector2.INF, GameState.tractor_errand_at()) != ""
+## What it shows for the tractor errand: the pad while the part is there, then the tractor.
+## {} when near enough, while the tool roll is the next thing, and when not on foot.
+static func _errand(me: Vector2) -> Dictionary:
+	if not CoopWalkers.on_foot() or GameState.tractor_job == GameState.TRACTOR_JOB_INVENTORY:
+		return {}
+	var out: bool = GameState.tractor_job <= GameState.TRACTOR_JOB_PICK_UP
+	var tractor: Vector3 = GameState.parked_rover_transform(GameState.ROVER).origin
+	var at: Vector2 = GameState.tractor_errand_at() if out else Vector2(tractor.x, tractor.z)
+	var away_m: float = me.distance_to(at)
+	if not at.is_finite() or away_m <= (GameState.TRACTOR_REACH_M if out else CoopWalkers.REACH_M):
+		return {}
+	return {"text": "%s  %s m" % [PlaceBearing.ERRAND_LABEL if out else ERRAND_TRACTOR, SP811.integer(roundi(away_m))], "from": me, "at": at}
 
 
 # --- The pinned quest's step -------------------------------------------------------

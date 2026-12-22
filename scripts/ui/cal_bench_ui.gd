@@ -150,6 +150,7 @@ func _ready() -> void:
 	_game_option.add_sibling(_game_name_label)
 	_careful_check.toggled.connect(MinigameSettings.set_careful)
 	_careful_check.toggled.connect(_on_careful_toggled)
+	_careful_check.toggled.connect(func(on: bool) -> void: _careful_check.text = ScopeTheme.switch_text("CAREFUL", on))
 	GameState.drop_pod_changed.connect(_on_pod_or_oirm_changed.unbind(1))
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
 	GameState.lab_xp_changed.connect(_on_master_audit_state_changed)
@@ -367,7 +368,7 @@ func _show_game_choices() -> void:
 	var level: int = int(DataManager.get_record(GameState.SKILLS_TABLE, MinigameScore.CAREFUL_UNLOCK, "unlocks").get("level", 0))
 	_careful_check.disabled = not unlocked
 	_careful_check.set_pressed_no_signal(unlocked and MinigameSettings.careful())
-	_careful_check.text = "CAREFUL" if unlocked else "CAREFUL (Calibration %d)" % level
+	_careful_check.text = ScopeTheme.switch_text("CAREFUL", _careful_check.button_pressed) if unlocked else "CAREFUL (Calibration %d)" % level
 	_careful_check.tooltip_text = "Play the bench game on every bench calibration. Today's game is named beside this: a smaller as-left residual for Set the Zero, Fixed Points and Pump to Points, a smaller operator uncertainty for Hold the Reading."
 	_game_option.select(_game_option.get_item_index(MinigameSettings.mode()))
 

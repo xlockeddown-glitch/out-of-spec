@@ -608,6 +608,12 @@ func set_battery(charge: float) -> void:
 	_battery_label.show()
 
 
+## Slice 443: ENTER DOME is gray while the airlock would refuse, as for someone on foot.
+func set_dome_usable(usable: bool) -> void:
+	if _dome_button.disabled == usable:
+		_dome_button.disabled = not usable
+
+
 ## No rover here to read.
 func set_battery_away() -> void:
 	_battery_label.text = "BATTERY  --"

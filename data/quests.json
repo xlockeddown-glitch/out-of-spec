@@ -104,7 +104,7 @@
         { "id": "kit", "text": "Own the gravimetric kit.",
           "check": "owns_standard", "standard_id": "gravimetric_kit" },
         { "id": "cal", "text": "Calibrate the soil probe against the gravimetric kit.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true },
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true, "not_performed_by": "Manager" },
           "minigame": "set_the_zero", "minigame_line": "npcs/lin/quests/thirsty_probe_reference" },
         { "id": "sell", "text": "Sell Lin a crate of in-spec dust turnip.",
           "check": "counter", "counter": "crops_sold_in_spec", "where": { "crop_id": "dust_turnip" } }
@@ -970,7 +970,7 @@
       "offer_line": "npcs/masa/quests/masa_as_found_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the soil probe at the bench. Freeze the as-found reading first.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true } }
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true, "not_performed_by": "Manager" } }
       ],
       "rewards": { "credits": 60, "lab_xp": 0, "phone": "npcs/masa/quests/masa_as_found_done" }
     },
@@ -981,7 +981,7 @@
       "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the hygrometer at the bench with the humidity generator.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true } },
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager" } },
         { "id": "catch", "text": "The catch cup is in the tunnels. With lights off, move slowly so the Cobalt Sentinel doesn't bolt. Close the cup at the humidity the hygrometer reads.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
@@ -994,9 +994,9 @@
       "offer_line": "npcs/masa/quests/masa_pulling_to_starboard_offer",
       "steps": [
         { "id": "zero", "text": "Run ZERO STEERING on the phone to zero the rover's steering encoder in the field.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": false } },
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": false, "not_performed_by": "Manager" } },
         { "id": "calibrate", "text": "Calibrate the steering encoder at the bench with the rotary table.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": true } }
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": true, "not_performed_by": "Manager" } }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_pulling_to_starboard_done" }
     },
@@ -1020,7 +1020,7 @@
       "offer_line": "npcs/masa/quests/masa_audit_eve_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate two in-service instruments at the bench before the audit.",
-          "check": "count", "log": "cal_log", "where": { "traceable": true }, "at_least": 2 }
+          "check": "count", "log": "cal_log", "where": { "traceable": true, "not_performed_by": "Manager" }, "at_least": 2 }
       ],
       "rewards": { "credits": 100, "lab_xp": 0, "phone": "npcs/masa/quests/masa_audit_eve_done" }
     },
@@ -1033,7 +1033,7 @@
         { "id": "standard", "text": "Buy the Tier 1 reference gauge from Bram.",
           "check": "owns_standard", "standard_id": "reference_gauge" },
         { "id": "calibrate", "text": "Calibrate the rover's tire pressure gauge against the reference gauge.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_tire_pressure", "traceable": true } }
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_tire_pressure", "traceable": true, "not_performed_by": "Manager" } }
       ],
       "rewards": { "credits": 120, "lab_xp": 10, "phone": "npcs/masa/quests/masa_torque_tires_tier1_done" }
     },

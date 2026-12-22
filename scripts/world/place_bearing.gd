@@ -31,19 +31,22 @@ static func line(place_name: String, from: Vector2, to: Vector2) -> String:
 	return "%s: %s m %s" % [place_name, SP811.integer(metres), word]
 
 
-## The errand's extra hint line for the farm's bottom hint: where the errand place is
-## from the walker, only while the host's tractor job is on its run or pick-up step and
-## this player (the host) is on foot. `from` is the walker's (x, z), Vector2.INF when
-## not on foot; `pad` is the errand place, Vector2.INF when unknown. "" otherwise.
+## The errand's extra hint line for the farm's bottom hint: how far the errand place is from
+## the walker, only while the host is on the way to it or picking up there. Slice 443: the arrow
+## beside the phone says the same with a direction, so this shows only with SHOW THE WAY off.
+## `from` is the walker's (x, z), Vector2.INF when not on foot; `pad` is the errand place.
 static func errand_line(job: int, is_host: bool, from: Vector2, pad: Vector2) -> String:
-	if not is_host or from == Vector2.INF or pad == Vector2.INF:
+	if not is_host or from == Vector2.INF or pad == Vector2.INF or GameSettings.show_the_way():
 		return ""
-	if job != GameState.TRACTOR_JOB_RUN and job != GameState.TRACTOR_JOB_PICK_UP:
+	var away_m: float = from.distance_to(pad)
+	if job > GameState.TRACTOR_JOB_PICK_UP or away_m <= GameState.TRACTOR_REACH_M:
 		return ""
-	return line(ERRAND_LABEL, from, pad)
+	return "%s: %s m" % [ERRAND_LABEL, SP811.integer(roundi(away_m))]
 
 
-## Whether the walker's rover-distance caption should be dropped: the errand line
-## already gives a distance, and the hint never prints two.
-static func drops_caption(errand: String, caption: String) -> bool:
-	return errand != "" and caption.begins_with(FarmWalkers.AWAY_PREFIX)
+## Whether the walkers' own caption steps aside: the host's errand says what to do, so how far
+## the tractor is never shows beside it, nor that it needs a part once the part is in hand.
+static func drops_caption(job: int, is_host: bool, caption: String) -> bool:
+	if not is_host or job >= GameState.TRACTOR_JOB_DONE:
+		return false
+	return caption.begins_with(FarmWalkers.AWAY_PREFIX) or (caption == GameState.TRACTOR_LOCK_TEXT and job > GameState.TRACTOR_JOB_PICK_UP)

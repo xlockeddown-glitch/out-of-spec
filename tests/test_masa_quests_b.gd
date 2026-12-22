@@ -26,7 +26,7 @@ const LAB_XP: Dictionary = {
 	HENS: 10,
 	GRAY: 10,
 }
-const AUDIT_EVE_OFFER: String = "Heads-up. Inspector Vance and AUD-1T land the morning of day 5, and the pod leaves at 18:00. Every overdue instrument costs 50 CR and credibility. Check your Hanging Field Scale, azimuth, balance and dose badge. If you slip once, the Manager usually covers it. - Desk 4, MASA"
+const AUDIT_EVE_OFFER: String = "Heads-up. Inspector Vance and AUD-1T land the morning of day 5, and the pod leaves at 18:00. Every overdue instrument costs 50 CR and credibility. Calibrate two before they land, then check the due dates on the rest. If you slip once, the Manager usually covers it. - Desk 4, MASA"
 const TORQUE_OFFER: String = "Now that you've survived an audit, swing by Bram's bay. Your rover wheels need re-torquing every 1500 m, and Bram sells Tier 1 standards once your lab is cleared for them. Watch how a tighter standard improves your TUR. - Desk 4, MASA"
 const BELOW_OFFER: String = "Field Ops memo: there are crystal-ore fissures and buried reference gauge blocks out past the shelf. Dig with care. - Desk 4, MASA"
 const HENS_OFFER: String = "Two quick items before we close your file: the Hanging Field Scale weighs animals too, and robot cards can automate watering, spools and bench work. - Desk 4, MASA"

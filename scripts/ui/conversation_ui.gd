@@ -235,7 +235,10 @@ func _refresh() -> void:
 	_label("%s  %s    |    Friendship %s / 100" % [mood["icon"], mood["label"], SP811.integer(friendship)], SkillsUI.TEAL, 22)
 	_label(mood["reason"], SkillsUI.DIM, 18)
 	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
-	if not lines.is_empty():
+	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
+	if errand != "":
+		_label(errand, SkillsUI.TEXT, 24)
+	elif not lines.is_empty():
 		_label(lines[posmod(hash([GameState.world_seed, day, npc_id, mood["mood"]]), lines.size())], SkillsUI.TEXT, 24)
 	_label(HygrometerCase.after_line(GameState, npc_id), SkillsUI.TEXT, 22)  # Once Greenhouse Four is settled; "" shows nothing.
 	if npc_id == DownstreamCase.NPC and DownstreamCase.now_line(GameState) != "":
