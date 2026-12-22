@@ -32,6 +32,7 @@ const TAKEN_KEYS: Dictionary[int, String] = {
 	KEY_F9: "%s is kept for testing.",
 	KEY_F10: "%s is kept for testing.",
 	KEY_F11: "%s always opens a playtest note.",
+	KEY_ALT: "%s with Enter always switches full screen.",
 	KEY_BRACKETLEFT: "%s always lowers the set point.",
 	KEY_BRACKETRIGHT: "%s always raises the set point.",
 }

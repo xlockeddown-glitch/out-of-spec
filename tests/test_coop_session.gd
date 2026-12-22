@@ -418,7 +418,7 @@ func test_a_late_answer_is_dropped() -> String:
 	if not late.is_empty() or guest._peer.get_available_packet_count() == 0:
 		return _finish("The answer must be waiting, unread")
 	guest.poll()
-	if late != ["The host gave no answer."]:
+	if late != [FarmCommands.MAYBE_DONE_TEXT]:
 		return _finish("A late answer must not be waited for, got %s" % [late])
 	guest.answer_timeout_ms = 3000
 	# The first answer is on its way, and is not this one's.
@@ -502,3 +502,106 @@ func test_a_stalled_host_is_no_answer_not_a_refusal_for_a_sale() -> String:
 	if text != "No answer from the host; try again.":
 		return _finish("A timed-out sale must say so, got '%s'" % text)
 	return _finish("")
+
+
+## The answer takes longer than the friend waits, and the friend presses the same again.
+func test_the_same_press_again_before_its_answer_is_done_once() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	host.commands.state.credits = 100000
+	var who: String = guest.commands.state.local_player_id
+	var piece: String = ""
+	for id: String in House.piece_ids():
+		if str(House.piece(id).get("source", "")) == "shop":
+			piece = id
+	host.commands.state._set_place(who, ZonePresence.DOME, 0)
+	var farm: Node = host.commands.state
+	guest.answer_timeout_ms = -1
+	var first: Array = _request(guest, &"buy_decor", [piece])
+	guest.poll()
+	if first != [FarmCommands.MAYBE_DONE_TEXT]:
+		return _finish("The friend must be told that it may have worked, got %s" % [first])
+	guest.answer_timeout_ms = 3000
+	var again: Array = _request(guest, &"buy_decor", [piece])
+	_until(func() -> bool: return not again.is_empty())
+	if again != [""] or farm.decor_stock(piece) != 1:
+		return _finish("The first answer must do for both, and one piece be bought: %s, %d" % [again, farm.decor_stock(piece)])
+	# Answered now, so the next press is a new one.
+	var more: Array = _request(guest, &"buy_decor", [piece])
+	_until(func() -> bool: return not more.is_empty())
+	return _finish("" if more == [""] and farm.decor_stock(piece) == 2 else "An answered press must be sent again: %s, %d" % [more, farm.decor_stock(piece)])
+
+
+## Out, in and out again is not the same press twice, though the first out never got its answer.
+func test_a_press_after_another_one_is_sent() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	guest.answer_timeout_ms = -1
+	for on: bool in [true, false, true]:
+		_request(guest, &"set_interlock_override", ["no_robot", on])
+		guest.poll()
+	return _finish("" if guest._last_number == 3 else "Three presses must be sent, not %d" % guest._last_number)
+
+
+## ENet must not close the link down when an answer is late: poses would be thrown away unsent.
+func test_the_link_stays_open_when_answers_come_late() -> String:
+	var host: Node = _host()
+	var guest: Node = _session()
+	guest.join(LOCAL, host.port())
+	var least: Array[float] = [32.0]
+	# Slow from the start: ENet compares with the first trips it sees, and for 5 s with no others.
+	var turns: Callable = func(count: int) -> void:
+		for i: int in count:
+			host.send_state({ "clock": {} })
+			for session: Node in [host, guest]:
+				session.poll()
+				OS.delay_msec(15)
+			if not host._links.is_empty():
+				least[0] = minf(least[0], host._peer.get_peer(host._links.keys()[0]).get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE))
+	turns.call(20)
+	if not guest.is_guest():
+		return _finish("The guest must be in")
+	for i: int in 6:
+		OS.delay_msec(150)  # both stand still, as a game that loads does
+		turns.call(4)
+	return _finish("" if least[0] == 32.0 else "The link must stay open, it went down to %d of 32" % least[0])
+
+
+## After a game stood still, what is lost would go again only after many seconds. Pings put that right.
+func test_the_trip_is_looked_at_again_after_standing_still() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	var end: ENetPacketPeer = guest._peer.get_peer(1)
+	var waits: Callable = func() -> float: return end.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) + 4.0 * end.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE)
+	guest._send(1, [SessionScript.FARM_WANTED])
+	guest._peer.poll()
+	OS.delay_msec(2500)
+	if not _until(func() -> bool: return waits.call() > SessionScript.RESEND_MS):
+		return _finish("Standing still must show in the trip, it is %d ms" % waits.call())
+	return _finish("" if _until(func() -> bool: return waits.call() <= SessionScript.RESEND_MS) else "It must be right again soon, it is %d ms" % waits.call())
+
+
+## A guest's line is gone for longer than ENet's own 5 s, and comes back: they are still in. Real time.
+func test_a_line_that_comes_back_within_ten_seconds_is_not_given_up() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	var until: int = Time.get_ticks_msec() + 5600
+	while Time.get_ticks_msec() < until:
+		host.send_state({ "clock": {} })
+		host.poll()  # and nothing from the guest's end
+		OS.delay_msec(50)
+	if not host.is_quiet("player_2", 4000) or host.players.size() != 2:
+		return _finish("A quiet guest must still be in: %s, %s" % [host.players, host._links])
+	var heard: bool = _until(func() -> bool: return not host.is_quiet("player_2", 1000))
+	return _finish("" if heard and guest.is_guest() and host.players.size() == 2 else "The guest must be heard again")
+
+
+## Nothing the farm repeats is sent into a gap: ENet would hand over nothing until the oldest piece was there.
+func test_no_farm_is_sent_into_a_gap() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	var link: Dictionary = host._links.values()[0]
+	link["quiet"] = SessionScript.HOLD_BACK_MS
+	if host.send_state({ "clock": {} }):
+		return _finish("A quiet link must get no clock, and what was owed stays owed")
+	return _finish("" if _until(func() -> bool: return host.send_state({ "clock": {} })) and guest.is_guest() else "A link that is heard again must get it")

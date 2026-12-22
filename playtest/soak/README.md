@@ -11,6 +11,7 @@ GODOT=<godot 4.7.2> tools/soak.sh quick              # about two minutes
 GODOT=<godot 4.7.2> tools/soak.sh full /tmp/soak     # the whole set, about an hour on 4 cores
 GODOT=<godot 4.7.2> tools/soak.sh late /tmp/late     # an old farm: three seeds from day 60 to 120, then a guest on two of them
 GODOT=<godot 4.7.2> tools/soak.sh mornings /tmp/m    # ten seeds, 40 days, the farm closed and opened every morning
+GODOT=<godot 4.7.2> tools/soak.sh links /tmp/links   # a friend over three poor connections, 5 days each
 GODOT=<godot 4.7.2> tools/soak.sh old /tmp/old 75437698 b8d10c65 211b0bcf   # saves from old builds
 ```
 
@@ -65,3 +66,17 @@ Everything goes through `FarmCommands`, as it does from a screen. Two things don
 - It doesn't walk or drive, so it can't get stuck on a rock, and it never presses a button.
 - It plays the way its writer thought of. A quest it leaves open is only a hint. Someone has to look before calling it broken.
 - A few of the game's dice are rolled fresh each time (Orin's sights, the river, the claim, fishing), so a run comes out nearly, not exactly, the same again.
+
+## Over a poor connection
+
+`tools/bad_link.py` stands between two games on this computer and makes the packets late, out of step or lost, each way on its own. It listens on 127.0.0.1 only. The strengths are made up, and nobody's line was measured:
+
+| | Late, each way | Lost, each way |
+|---|---|---|
+| fair | 25 to 40 ms | 0.5 % |
+| weak | 50 to 110 ms | 3 % |
+| bad | 80 to 180 ms | 6 % |
+
+`link=weak` on any run with a guest sends the guest through it. The report then has how long each answer took, and how long each morning's farm took to be the same on both sides.
+
+`tools/bad_link.sh <save> weak walk,cave,gone:9` plays scenes in the real farm screen instead: driving, walking, the lava tubes, beds, both pressing the same thing, and a line that is gone for some seconds. It prints what both screens showed. The host's game leads and tells the friend's what to do next over a second line that is never poor. `LINK="--width 24"` makes the line thin, `SEED=2` loses other packets, and `WORDS=rtt` says every second how long the link has been quiet.

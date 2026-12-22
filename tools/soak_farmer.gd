@@ -237,6 +237,13 @@ func _move_rover_to(rover: String, at: Vector3, meters: float) -> void:
 
 func _up_and_out() -> void:
 	var zone: String = place()
+	# A real screen follows the rover by itself: to its depth, or home when it has gone.
+	if GameState.rover_zone != zone:
+		await act(&"use_airlock", [ZonePresence.FARM])
+		await act(&"report_place", [ZonePresence.FARM, 0])
+		return
+	if GameState.rover_depth != GameState.depth_of(who):
+		await act(&"report_place", [zone, GameState.rover_depth])
 	while GameState.rover_zone == zone and GameState.rover_depth > 0:
 		_move_rover_to(GameState.TUNNEL_ROVER, ZoneDepth.ascent_position(), 40.0)
 		if not await act(&"change_depth", [GameState.rover_depth - 1]):
@@ -462,9 +469,18 @@ func jobs() -> void:
 			await act(&"complete_job", [id])
 
 
+## The daily spider round: a roach for each that is hungry and will take one, and the tap when the dishes are low.
+func spider_round() -> void:
+	for tank: String in SpiderCare.hungry(GameState):
+		await act(&"feed_spider", [tank])
+	if SpiderCare.water_is_due(GameState):
+		await act(&"fill_dishes")
+
+
 func dome_round() -> void:
 	if not await to_dome():
 		return
+	await spider_round()
 	await act(&"collect_spool")
 	for species: String in GameState.enclosures.keys():
 		await act(&"collect_enclosure_spool", [species])

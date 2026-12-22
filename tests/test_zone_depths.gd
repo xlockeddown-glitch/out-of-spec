@@ -531,7 +531,7 @@ func test_the_deepest_depth_only_grows() -> String:
 	gs.change_depth(1)
 	if gs.deepest_depth.get("lava_tubes", 0) != 2:
 		problems.append("Coming up lowered the deepest depth.")
-	if not "Deepest" in gs.contract_phone_text():
+	if not "Deepest" in gs.contract_phone_text("lava_tubes"):
 		problems.append("The phone's line is missing.")
 	gs.free()
 	return "\n".join(problems)

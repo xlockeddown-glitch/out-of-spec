@@ -266,6 +266,40 @@ func test_screen_opens_only_in_reach_on_foot() -> String:
 	return problem
 
 
+## A press of the pad's button right after opening must not spend: the bulk order is never handed to the player.
+func test_the_screen_opens_on_a_button_that_costs_nothing() -> String:
+	var gs: GameStateScript = _state()
+	var held: Dictionary = _hold()
+	FarmCommands.guest = false
+	_stand(gs.local_player_id, FarmFuel.PUMP_SPOT + NEAR)
+	gs.credits = 5000
+	gs.farm_fuel_tank = 0.0
+	var screen: FarmPumpUI = _screen(gs, null)
+	var picked := func() -> Button: return screen.get_viewport().gui_get_focus_owner() as Button
+	var problem: String = ""
+	screen.open()
+	if screen._buttons[&"order"].disabled:
+		problem = "An empty tank and a full wallet should leave the bulk order to be had."
+	elif picked.call() != screen._close_button:
+		problem = "With nothing free to press the screen opens on Close, not %s." % picked.call().text
+	screen.hide()
+	gs.farm_fuel_tank = 30.0
+	screen.open()
+	if problem == "" and picked.call() != screen._buttons[&"can_10"]:
+		problem = "The screen opens on the first button that costs nothing, not %s." % picked.call().text
+	gs.farm_fuel_tank = 0.0
+	screen._refresh()
+	if problem == "" and picked.call() != screen._close_button:
+		problem = "A button that goes grey hands the pad to one that costs nothing, not %s." % picked.call().text
+	screen._focus(&"order")
+	if problem == "" and picked.call() != screen._buttons[&"order"]:
+		problem = "The player can still go to the bulk order."
+	screen.free()
+	_restore(held)
+	gs.free()
+	return problem
+
+
 func test_interact_opens_only_when_the_pump_is_the_verb() -> String:
 	var gs: GameStateScript = _state()
 	var held: Dictionary = _hold()

@@ -75,7 +75,7 @@ func test_decor_data_is_complete_and_every_existing_id_resolves() -> String:
 		if House.piece(id).get("source") != "quest":
 			problems.append("Unknown quest decor %s." % id)
 		producers[id] = "quest"
-	gs.credits = 10000
+	gs.credits = 20000
 	for piece: Dictionary in House.pieces():
 		var id: String = piece["id"]
 		if piece["source"] == "shop":

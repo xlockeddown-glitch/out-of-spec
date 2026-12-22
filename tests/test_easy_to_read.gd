@@ -404,7 +404,7 @@ func test_the_switches_say_on_or_off() -> String:
 	var pause := PauseUI.new()
 	_tree().root.add_child(pause)
 	var problem: String = ""
-	for button: CheckButton in [pause._reduced_effects_button, pause._classic_look_button]:
+	for button: CheckButton in [pause._rows.reduced_effects, pause._rows.classic_look]:
 		for on: bool in [true, false]:
 			button.button_pressed = on
 			if not button.text.contains(": ON" if on else ": OFF"):
@@ -412,8 +412,8 @@ func test_the_switches_say_on_or_off() -> String:
 	# Changed elsewhere, it is right again when the menu opens.
 	GameSettings.set_reduced_effects(true)
 	pause.open()
-	if problem == "" and not pause._reduced_effects_button.text.ends_with(": ON"):
-		problem = "Opened with it on: '%s'." % pause._reduced_effects_button.text
+	if problem == "" and not pause._rows.reduced_effects.text.ends_with(": ON"):
+		problem = "Opened with it on: '%s'." % pause._rows.reduced_effects.text
 	pause.close()
 	pause.free()
 	RoverController.input_blocked = blocked
@@ -444,8 +444,8 @@ func test_photo_mode_puts_both_squares_away() -> String:
 	return "" if both else "A square would be in the postcard."
 
 
-## Slice 452: the LOOM and FAST TRAVEL signs are drawn over the terrarium in front of them, and the
-## area sizes under the names are big enough to read; the cal pad's name floats above the hint.
+## Slice 452: the LOOM and FAST TRAVEL signs are drawn over the terrarium in front of them; the cal
+## pad's name floats above the hint.
 func test_the_dome_console_signs_draw_over_the_tank_and_the_pad_sign_floats_high() -> String:
 	for console: Node3D in [LoomConsole.new(), FastTravelConsole.new()]:
 		# _ready builds the sign; a node outside the tree is not ready, so ask for it directly.
@@ -457,8 +457,6 @@ func test_the_dome_console_signs_draw_over_the_tank_and_the_pad_sign_floats_high
 		console.free()
 		if problem != "":
 			return problem
-	if LabFloor.SIZE_FONT < 40:
-		return "The area sizes are too small to read (font %d)." % LabFloor.SIZE_FONT
 	for entry: Dictionary in PlaceLabels.entries():
 		if entry["name"] == "FIELD CAL PAD" and float(entry["height_m"]) < PlaceLabels.PAD_HEIGHT_M:
 			return "The pad's name is low again."

@@ -376,7 +376,7 @@ func runs_out_today(today: int) -> bool:
 	return cal_due_day <= today or usage_since_cal + usage_per_day(today) > distance_limit()
 
 
-## "day 12", or "day 12 or after 2 850 m" for a unit that is also due by distance.
+## "day 12", or "day 12 or after 5 700 m" for a unit that is also due by distance.
 func due_words() -> String:
 	return due_words_for(cal_due_day, distance_limit())
 

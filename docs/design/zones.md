@@ -417,6 +417,7 @@ The all-in-bed rule stands (`CoopBeds`): the day ends when everyone is in bed, a
 - A player **on the farm** goes to bed as now.
 - `CoopBeds.scene_refusal` must learn two things: a camp is a bed, and a zone's recall is an auto-bed. This is the one change to the existing rule. [ASSUMPTION]
 - Alone, going to bed in a zone is refused except at a camp; the recall does the rest.
+- When someone drives the farm's rover out of a zone, everyone there rides home with it, at whatever depth they were. A player on foot in a crawlspace or asleep at the camp stays: they get home with E, and if 02:00 finds them there the recall is free, since the rover was driven off without them. [PLACEHOLDER]
 
 ## 13. Build order (small PRs, one job each, smallest first)
 

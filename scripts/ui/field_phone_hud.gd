@@ -41,9 +41,13 @@ const NEXT: String = "NEXT"
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
-## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
-const LOG_MIN_HEIGHT: float = 80.0
-const SCROLL_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE
+## The dispatch log keeps room for six lines while the job list can still shrink, px (before PHONE_SCALE).
+const LOG_MIN_HEIGHT: float = 153.0 # [PLACEHOLDER]
+## Where everything has shrunk and the phone is still too tall (a larger text size), these go, in this
+## order: what says nothing about the farm, then the Loom's key, which the keyboard and the actions menu have too.
+const TRIMMINGS: Array[NodePath] = [^"Title", ^"RelayLabel", ^"Sep1", ^"Sep2", ^"LoomButton"]
+## Two whole lines of the job list, px (before PHONE_SCALE).
+const SCROLL_MIN_HEIGHT: float = 44.0
 ## [PLACEHOLDER] A full right-stick push scrolls the dispatch log this fast, px per second.
 const LOG_STICK_SPEED: float = 600.0
 const TIGHT_SEPARATION: int = 4
@@ -991,7 +995,7 @@ func _add_jobs_label(text: String, muted: bool) -> void:
 
 ## As tall as the job list, up to JOBS_MAX_HEIGHT; it scrolls beyond that.
 func _fit_jobs_scroll() -> void:
-	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, minf(scaled(JOBS_MAX_HEIGHT), _jobs_cap))
+	_jobs_scroll.custom_minimum_size.y = _whole_rows(_jobs_box, minf(scaled(JOBS_MAX_HEIGHT), _jobs_cap))
 	_queue_fit_to_viewport()
 
 
@@ -1038,7 +1042,9 @@ func _fit_once() -> void:
 	_jobs_cap = INF
 	var roomy: VBoxContainer = _bezel.get_node("Screen/Content")
 	roomy.add_theme_constant_override("separation", roundi(scaled(14.0)))
-	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, scaled(JOBS_MAX_HEIGHT))
+	for path: NodePath in TRIMMINGS:
+		(roomy.get_node(path) as Control).show()
+	_jobs_scroll.custom_minimum_size.y = _whole_rows(_jobs_box, scaled(JOBS_MAX_HEIGHT))
 	if _bram_scroll.visible:
 		_bram_scroll.custom_minimum_size.y = _bram_panel.get_combined_minimum_size().y
 	# Bram's stock needs the room, so the log starts at its floor beside his shop.
@@ -1057,10 +1063,13 @@ func _fit_once() -> void:
 		return
 	# Then the job list or Bram's shop (whichever is open), then the log: each gives up
 	# only what is still over, down to SCROLL_MIN_HEIGHT. All three scroll.
+	# The first of them ends after a whole line or key, so nothing in it is cut through.
 	var scroll_min: float = scaled(SCROLL_MIN_HEIGHT)
 	for scroll: ScrollContainer in [_bram_scroll if _bram_scroll.visible else _jobs_scroll, _log_scroll]:
 		var scroll_now: float = scroll.custom_minimum_size.y
 		var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
+		if cut > 0.0 and scroll != _log_scroll:
+			cut = scroll_now - _whole_rows(scroll.get_child(0) as VBoxContainer, scroll_now - cut)
 		if cut <= 0.0:
 			continue
 		scroll.custom_minimum_size.y = scroll_now - cut
@@ -1071,6 +1080,45 @@ func _fit_once() -> void:
 			return
 	# Every optional line at once on the smallest screen: the last gaps go too.
 	content.add_theme_constant_override("separation", 0)
+	for path: NodePath in TRIMMINGS:
+		if _bezel.get_combined_minimum_size().y <= avail:
+			return
+		(content.get_node(path) as Control).hide()
+
+
+## How much of `box` fits in `room` px from its top with no line of text and no key cut through: all of
+## it, or as many whole lines and keys as there is room for. At least the first one.
+static func _whole_rows(box: VBoxContainer, room: float) -> float:
+	var all: float = box.get_combined_minimum_size().y
+	if all <= room:
+		return all
+	var fits: float = 0.0
+	for end: float in _row_ends(box, 0.0):
+		if fits > 0.0 and end > room:
+			break
+		fits = end
+	return fits
+
+
+## Where each line and key in `box` ends, px from the top that `box` has at `top`.
+static func _row_ends(box: VBoxContainer, top: float) -> Array[float]:
+	var ends: Array[float] = []
+	for child: Node in box.get_children():
+		var part := child as Control
+		if part == null or not part.visible:
+			continue
+		var height: float = part.get_combined_minimum_size().y
+		if part is VBoxContainer:
+			ends.append_array(_row_ends(part as VBoxContainer, top))
+		elif part is Label and (part as Label).get_line_count() > 1:
+			var lines: int = (part as Label).get_line_count()
+			var gap: float = part.get_theme_constant(&"line_spacing")
+			for i: int in lines:
+				ends.append(top + ceilf((height + gap) / lines * (i + 1) - gap))
+		else:
+			ends.append(top + height)
+		top += height + box.get_theme_constant(&"separation")
+	return ends
 
 
 func hide_bram() -> void:

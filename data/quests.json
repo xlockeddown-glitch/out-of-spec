@@ -619,6 +619,23 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/kindest_liar_done" }
     },
     {
+      "id": "nana_at_large", "kind": "story", "giver": "ondine", "title": "Nana at Large", "scope": "farm",
+      "gates": { "quest_done": "kindest_liar" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/ondine/quests/nana_at_large_offer",
+      "steps": [
+        { "id": "call", "text": "Answer the radio beside the Quills' ship.", "prompt": "interact",
+          "check": "state_is", "state": "nana_stage", "is": ["talk", "park", "chase", "cave", "done"] },
+        { "id": "choose", "text": "Ask Nana Bea to park for a row of knitting, or chase her as she drives.", "prompt": "interact",
+          "check": "state_is", "state": "nana_stage", "is": ["park", "chase", "cave", "done"] },
+        { "id": "find", "text": "Fix where she is, and go and look at what she left there.", "prompt": "interact",
+          "check": "state_is", "state": "nana_stage", "is": ["cave", "done"] },
+        { "id": "cave", "text": "Follow her to the place that hums.", "prompt": "interact",
+          "check": "state_is", "state": "nana_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/nana_at_large_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

@@ -112,7 +112,6 @@ func _build_walker() -> void:
 	add_child(drift)
 	_suit = WalkerModel.new(GameState.local_player_id)
 	drift.add_child(_suit)
-	_suit.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	drift.missed.connect(_on_missed)
@@ -127,6 +126,7 @@ func _build_walker() -> void:
 
 
 func _dress_walker() -> void:
+	_suit.dress_suit(GameState.local_player_id)
 	_suit.set_loadout(GameState.loadout_of()["parts"])
 	drift.anchored = GameState.has_gear(BeltHazards.ANCHOR_LINE, GameState.local_player_id)  # the line caps a miss's cost
 

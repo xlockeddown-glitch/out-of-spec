@@ -130,6 +130,7 @@ var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
 var _liar_world: LiarWorld  # slice 456
+var _nana_world: NanaWorld  # slice 460
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -310,6 +311,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_ping_world)
 	_liar_world = LiarWorld.build()  # slice 456: the board that stays, by the road taken
 	$WorldView/WorldViewport/World.add_child(_liar_world)
+	_nana_world = NanaWorld.build()  # slice 460: the radio, the places Nana left and the cave's mouth
+	$WorldView/WorldViewport/World.add_child(_nana_world)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -382,6 +385,8 @@ func _ready() -> void:
 	_structures_view.name = "Structures"
 	_structures_view.said.connect(_show_inspect)
 	$WorldView/WorldViewport/World.add_child(_structures_view)
+	# Worn tracks from the roads to the story places that are open. Only drawn: it refreshes itself.
+	$WorldView/WorldViewport/World.add_child(StoryTracks.new())
 	GameState.structures_changed.connect(_paint_farm_sign)
 	_paint_farm_sign()
 	_stone_told = GameState.stone
@@ -879,7 +884,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _second_target(), _star_target(), _ping_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _nana_target(), _second_target(), _star_target(), _ping_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1228,6 +1233,42 @@ func _liar_hint() -> String:
 		me = Vector2(_rover.global_position.x, _rover.global_position.z)
 	var next: Dictionary = LiarCase.next_spot(GameState.second_state)
 	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M or me.distance_to(next["at"]) <= LiarCase.REACH_M:
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 460: E at the ship's radio, at the place the hand set listens from, at a place Nana
+## has just left, at the cave's mouth, or at what stays.
+func _nana_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not NanaCase.open(GameState):
+		return {}
+	var use: Dictionary = NanaCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "nana": use["nana"], "index": int(use.get("index", -1))}
+
+
+func _use_nana(target: Dictionary) -> void:
+	match str(target.get("nana", "")):
+		"radio":
+			NanaUI.open_for(self)
+		"sign":
+			_hud.push_log(NanaCase.stays_line(NanaCase.of(GameState.second_state), int(target.get("index", -1))))
+		_:
+			var answer: Variant = await FarmCommands.request(&"nana_look", [])
+			if is_inside_tree():
+				_hud.push_log(WellUI.said_by(answer))
+
+
+## Which way the radio, or the next place Nana has left, is.
+func _nana_hint() -> String:
+	if not NanaCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = NanaCase.next_spot(GameState.second_state)
+	if next.is_empty() or me.distance_to(next["at"]) > NanaCase.HINT_M or me.distance_to(next["at"]) <= NanaCase.REACH_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
 
@@ -1673,7 +1714,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -2708,6 +2749,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and str(verb_target().get("nana", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 460: the radio, the places Nana left and the cave
+		_use_nana(verb_target())
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("ping", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 455: the ping set, the marked spot and the pod
 		_use_ping(str(verb_target()["ping"]))

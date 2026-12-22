@@ -190,7 +190,7 @@ func play() -> void:
 	_light.light_energy = 2.0
 	_light.position.y = FOOT_M
 	_rocket.add_child(_light)
-	_count = TunnelLook.label("", _pad() + Vector3.UP * (FOOT_M + HULL_M + 2.6), TunnelLook.CREAM)
+	_count = TunnelLook.warning("", _pad() + Vector3.UP * (FOOT_M + HULL_M + 2.6), TunnelLook.CREAM)
 	_count.name = "Count"
 	add_child(_count)
 	_dust = _puffs("Dust", dust_amount(reduced), DUST, 0.55)

@@ -18,6 +18,8 @@ const ARCH_SPAN_M: float = 2.6
 const ARCH_HEIGHT_M: float = 2.4
 const RUBBLE_OFFSET := Vector3(-1.35, 0.0, -0.35)
 const RUBBLE_SCALE: float = 0.65
+## Over a pad that still waits for its beacon, in the phone's words [PLACEHOLDER].
+const SIGN_SPOT: String = "BEACON SPOT"
 
 ## Spot id -> the node that shows it.
 var _spots: Dictionary[String, Node3D] = {}
@@ -56,6 +58,7 @@ func spot_node(spot_id: String) -> Node3D:
 
 
 func _add_unplaced_pad(spot: Node3D) -> void:
+	spot.add_child(_label(SIGN_SPOT, Vector3(0.0, 1.0, 0.0)))
 	if CuteLook.enabled():
 		CuteProps.pad(spot)
 		return
