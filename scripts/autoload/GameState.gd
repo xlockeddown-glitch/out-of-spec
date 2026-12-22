@@ -2744,8 +2744,16 @@ func put_farm(data: Dictionary) -> void:
 		if states.has(id):
 			var rate: float = states[id]["usage_drift_rate"]
 			(states[id] as Dictionary).merge(data["sensors"][id], true)
-			# Nothing changes a robot's wear rate, and early saves hold 0.
+			# Nothing changes a robot's wear rate, and early saves hold 0. The tire gauge's was halved
+			# on 2026-12-22, and a save from before holds the old one.
 			if str(id).contains("@"):
+				states[id]["usage_drift_rate"] = rate
+			elif id == TIRE_ID:
+				# Metres driven at the old rate count for the wear they did, so the sticker still ends in time.
+				# Left alone at the same rate: a load must give back the very number that was saved.
+				var share: float = float(states[id]["usage_drift_rate"]) / rate if rate > 0.0 else 1.0
+				if share > 0.0 and absf(share - 1.0) > 0.001:
+					states[id]["usage_since_cal"] = float(states[id]["usage_since_cal"]) * share
 				states[id]["usage_drift_rate"] = rate
 		else:
 			push_warning("GameState: saved sensor '%s' is not in %s; skipped." % [id, DRIFT_TABLE])
