@@ -23,6 +23,7 @@ signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal short_changed  # Short Measure (slice 407)
+signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal groundfall_changed  # The laundry pod (slice 416)
@@ -530,6 +531,13 @@ var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
 var marmalade_state: Dictionary = {}
 var marmalade_secret: Dictionary = {}
+## R-1 Reads Light: what the players read and called on the old standards, shown to everyone.
+## Their true errors are the host's alone: FarmSync never sends old_std_secret.
+var old_std_state: Dictionary = OldStandards.clean()
+var old_std_secret: Dictionary = {}
+var old_std_stage: String:
+	get:
+		return OldStandards.stage_of(self)
 ## The dome door test (slice 405). The secret is the true leak, for the host only.
 var door_state: Dictionary = {}
 var door_secret: Dictionary = {}
@@ -1402,7 +1410,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1415,7 +1423,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"short_stage",
-	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1776,6 +1784,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DownstreamCase.problem(data["downstream_state"])
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
+	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
+		return OldStandards.problem(data["old_std_state"])
+	if data.has("old_std_secret") and OldStandards.secret_problem(data["old_std_secret"]) != "":
+		return OldStandards.secret_problem(data["old_std_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2210,11 +2222,13 @@ func farm_from_dict(data: Dictionary) -> String:
 	downstream_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
+	old_std_changed.emit()
 	door_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
+	old_std_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -11545,6 +11559,7 @@ func read_walk_log(area_id: String, log_id: String, player_id: String = "") -> S
 	save_walk_area(area_id, state)
 	_walk_xp("archaeology", WALK_XP_LOG, player_id)
 	_reward_all_logs(state.area.log_set)
+	old_std_found()
 	return ""
 
 
@@ -11784,6 +11799,7 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 	_pay_walk_reward(reward, player_id)
 	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # [PLACEHOLDER]
 	_grant_walk_reward(reward, _player(player_id))
+	old_std_found()
 	return ""
 
 
@@ -16531,6 +16547,43 @@ func survey_answer(kind: String, player_id: String = "") -> Dictionary:
 
 func survey_dig(player_id: String = "") -> Dictionary:
 	return SurveyCase.dig(self, _player(player_id))
+
+
+# --- R-1 Reads Light: the colony's old standards ---------------------------------
+
+## Host: a cache or a log may have put R-1, or another of the three, on the tray.
+func old_std_found() -> void:
+	if old_std_stage != "":
+		old_std_changed.emit()
+		old_std_quests()
+
+
+## Host: its quest may be offered or move on at once.
+func old_std_quests() -> void:
+	if FarmCommands.guest or old_std_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, OldStandards.QUESTS):
+		quests_changed.emit()
+
+
+func old_std_hear(player_id: String = "") -> Dictionary:
+	return OldStandards.hear(self, _player(player_id))
+
+
+func old_std_run(item: String, pass_id: String, player_id: String = "") -> Dictionary:
+	return OldStandards.run(self, _player(player_id), item, pass_id)
+
+
+func old_std_call(item: String, verdict: String, player_id: String = "") -> Dictionary:
+	return OldStandards.call_it(self, _player(player_id), item, verdict)
+
+
+func old_std_effect(answer: String, player_id: String = "") -> Dictionary:
+	return OldStandards.effect(self, _player(player_id), answer)
+
+
+func old_std_file(player_id: String = "") -> Dictionary:
+	return OldStandards.file(self, _player(player_id))
 
 
 # --- The Marmalade Patch (slice 381) ------------------------------------------

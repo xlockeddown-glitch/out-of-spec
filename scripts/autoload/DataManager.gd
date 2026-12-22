@@ -50,6 +50,7 @@ const DATA_FILES: Dictionary = {
 	&"river_pump": "res://data/river_pump.json",
 	&"water_plant": "res://data/water_plant.json",
 	&"downstream": "res://data/downstream.json",
+	&"old_standards": "res://data/old_standards.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
 	&"door_grease": "res://data/door_grease.json",
 	&"short_measure": "res://data/short_measure.json",
