@@ -14,6 +14,9 @@ const SHARPNESS_HINT: String = "Lower helps a slow PC, but blurs the signs in th
 const REDUCED_TEXT: String = "Reduced effects"
 const CLASSIC_TEXT: String = "Classic look"
 const CLASSIC_WHEN: String = " (from the next start)"
+const BROCHURE_TEXT: String = "Brochure Style: %s"
+const BROCHURE_HELD: String = " (%s while effects are reduced)"
+const BROCHURE_HINT: String = "Ink outlines and flat colors in places drawn like a comic."
 const VOLUME_TEXT: String = "Sound volume"
 const TEXT_SIZE_TEXT: String = "Text size: %s"
 ## A name for each of GameSettings.TEXT_SIZES.
@@ -26,6 +29,9 @@ var full_screen: CheckButton
 var vsync: CheckButton
 var sharpness_label: Label
 var sharpness_keys: Array[Button] = []
+## Empty while no place in this build is drawn like a comic (ComicLook.PLACES_IN_BUILD).
+var brochure_keys: Array[Button] = []
+var brochure_label: Label
 var volume: HSlider
 var volume_label: Label
 var text_size_label: Label
@@ -38,7 +44,7 @@ var _dragging: bool = false
 var _volume_unsaved: bool = false
 
 
-func _init() -> void:
+func _init(brochure: bool = ComicLook.PLACES_IN_BUILD) -> void:
 	add_theme_constant_override(&"separation", 28)
 	var picture: VBoxContainer = _column()
 	full_screen = _switch(picture, "FullScreenButton", GameSettings.set_full_screen)
@@ -46,12 +52,17 @@ func _init() -> void:
 	sharpness_label = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
 	sharpness_keys = _choice(picture, "Sharpness", sharpness_label, GameSettings.SHARPNESSES.map(_share), _on_sharpness)
 	sharpness_label.get_parent().add_child(ScopeTheme.label(SHARPNESS_HINT, ScopeTheme.INK_MUTED, 16))
+	if brochure:
+		brochure_label = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
+		brochure_keys = _choice(picture, "Brochure", brochure_label, ComicLook.NAMES, _on_brochure)
+		brochure_label.get_parent().add_child(ScopeTheme.label(BROCHURE_HINT, ScopeTheme.INK_MUTED, 16))
 	var rest: VBoxContainer = _column()
 	_volume_row(rest)
 	text_size_label = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
 	text_size_keys = _choice(rest, "TextSize", text_size_label, TEXT_SIZE_NAMES, _on_text_size)
 	classic_look = _switch(rest, "ClassicLookButton", func(classic: bool) -> void: CuteLook.choose_for_next_start(not classic))
 	reduced_effects = _switch(rest, "ReducedEffectsButton", GameSettings.set_reduced_effects)
+	reduced_effects.toggled.connect(_name_brochure.unbind(1))
 	_lead_focus()
 	refresh()
 
@@ -72,6 +83,10 @@ func _lead_focus() -> void:
 	_stack(vsync, sharpness_keys[0])
 	for key: Button in sharpness_keys:
 		key.focus_neighbor_top = key.get_path_to(vsync)
+		if not brochure_keys.is_empty():
+			key.focus_neighbor_bottom = key.get_path_to(brochure_keys[0])
+	for key: Button in brochure_keys:
+		key.focus_neighbor_top = key.get_path_to(sharpness_keys[0])
 	_stack(volume, text_size_keys[0])
 	for key: Button in text_size_keys:
 		key.focus_neighbor_top = key.get_path_to(volume)
@@ -81,12 +96,15 @@ func _lead_focus() -> void:
 	full_screen.focus_neighbor_right = full_screen.get_path_to(volume)
 	_side(vsync, text_size_keys[0])
 	_side(sharpness_keys[-1], classic_look)
-	reduced_effects.focus_neighbor_left = reduced_effects.get_path_to(sharpness_keys[-1])
+	if brochure_keys.is_empty():
+		reduced_effects.focus_neighbor_left = reduced_effects.get_path_to(sharpness_keys[-1])
+	else:
+		_side(brochure_keys[-1], reduced_effects)
 
 
 ## The way out at the foot of both columns, to `below` and back.
 func lead_down_to(below: Control) -> void:
-	for last: Control in sharpness_keys:
+	for last: Control in sharpness_keys if brochure_keys.is_empty() else brochure_keys:
 		last.focus_neighbor_bottom = last.get_path_to(below)
 	_stack(reduced_effects, below)
 
@@ -111,6 +129,7 @@ func refresh() -> void:
 	var share: int = GameSettings.SHARPNESSES.find(GameSettings.sharpness())
 	sharpness_label.text = SHARPNESS_TEXT % sharpness_keys[share].text
 	_press_only(sharpness_keys, share)
+	_name_brochure()
 	var size_now: int = GameSettings.TEXT_SIZES.find(GameSettings.text_size())
 	text_size_label.text = TEXT_SIZE_TEXT % TEXT_SIZE_NAMES[size_now]
 	_press_only(text_size_keys, size_now)
@@ -189,6 +208,23 @@ func _share(share: float) -> String:
 func _on_sharpness(which: int) -> void:
 	GameSettings.set_sharpness(GameSettings.SHARPNESSES[which])
 	refresh()
+
+
+## What the player picked, and what is drawn when reduced effects hold it back.
+func _name_brochure() -> void:
+	if brochure_keys.is_empty():
+		return
+	var picked: int = GameSettings.comic_look()
+	var drawn: int = ComicLook.level()
+	brochure_label.text = BROCHURE_TEXT % ComicLook.NAMES[picked]
+	if drawn != picked:
+		brochure_label.text += BROCHURE_HELD % ComicLook.NAMES[drawn]
+	_press_only(brochure_keys, picked)
+
+
+func _on_brochure(which: int) -> void:
+	GameSettings.set_comic_look(which)
+	_name_brochure()
 
 
 func _on_text_size(which: int) -> void:

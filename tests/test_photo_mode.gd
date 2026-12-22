@@ -216,7 +216,7 @@ func test_the_pad_and_the_keys_work_it() -> String:
 
 func test_the_view_stays_near_the_player_and_never_shows_more() -> String:
 	for want: Array in [[FARM, PhotoMode.FARM_M], [DOME, PhotoMode.DOME_M], [TUNNELS, PhotoMode.ZONE_M], [PHOBOS, PhotoMode.HUB_M],
-			[SceneSwitcher.POLAR_SCENE, PhotoMode.ZONE_M], [SceneSwitcher.MOON_HUB_SCENE, PhotoMode.HUB_M],
+			[SceneSwitcher.POLAR_SCENE, PhotoMode.ZONE_M], [SceneSwitcher.MOON_HUB_SCENE, PhotoMode.HUB_M], [SceneSwitcher.OWN_MOON_SCENE, PhotoMode.HUB_M],
 			["res://scenes/nowhere.tscn", PhotoMode.ZONE_M]]:
 		if PhotoMode.limit_m(want[0]) != want[1]:
 			return "%s: the view may move %s m, not %s." % [want[0], want[1], PhotoMode.limit_m(want[0])]

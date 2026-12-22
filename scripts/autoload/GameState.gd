@@ -474,7 +474,7 @@ var showpieces: Dictionary = {}
 var station_gifts: Dictionary = {}
 
 ## The farm's own moon (OwnMoon): {} or the jar it is saved up in, then who signed for which rock, its name
-## and the day it comes. Host-run, saved (SAVED_LATER: an old save loads {}), sent with own_moon_changed.
+## and the day it comes, and who stood on it first. Host-run, saved (SAVED_LATER: an old save loads {}), sent with own_moon_changed.
 signal own_moon_changed
 var own_moon: Dictionary = {}
 
@@ -3394,7 +3394,7 @@ func bench_problem(instrument_id: String, performed_by: String = "") -> String:
 		return "Unknown instrument '%s'." % instrument_id
 	var who: String = _player(performed_by)
 	var place: String = place_of(who)
-	if Shuttle.is_moon(place) or Shuttle.is_long_haul(place):
+	if Shuttle.is_away_place(place):
 		return FarmCommands.MOON_REFUSAL
 	var minutes: float = sensor.bench_minutes * skill_factor("bench_time", who)
 	if GameClock.waits_within(minutes / 1440.0):
@@ -7427,7 +7427,7 @@ func _audit_morning(day: int, cadence: int) -> void:
 ## filled in from the connection. Returns "" or why not. See _return_traveller.
 func shuttle_home(player_id: String = "") -> String:
 	var id: String = _player(player_id)
-	if not shuttle_trips.has(id) or not Shuttle.is_moon(place_of(id)):
+	if not shuttle_trips.has(id) or not (Shuttle.is_moon(place_of(id)) or place_of(id) == Shuttle.OWN):
 		return Shuttle.text("not_away_text")
 	var left_early: bool = Shuttle.is_expedition(shuttle_trips[id])
 	_return_traveller(id, Shuttle.text("expedition_abandoned_text" if left_early else "home_text"))
@@ -7449,7 +7449,7 @@ func _end_due_trips() -> void:
 			if GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
 				_return_traveller(id, Shuttle.text("expedition_over_text"), not Shuttle.is_long_haul(str(shuttle_trips[id]["moon"])))
 		elif closed or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]):
-			_return_traveller(id, Shuttle.text("trip_over_text"))
+			_return_traveller(id, _trip_over_line(str(shuttle_trips[id]["moon"])))
 
 
 ## Host: a traveller comes home. Their trip is over (nothing is charged), their place is
@@ -7487,8 +7487,19 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		audit_held_day = -GameClock.get_day_index()
 		oirm_changed.emit()
 	shuttle_trips_changed.emit()
-	var named: String = Shuttle.haul_name(moon) if Shuttle.is_long_haul(moon) else (Shuttle.moon_name(moon) if moon != "" else "the moon")
+	var named: String = _place_word(moon)
 	post_phone(line % named if "%s" in line else line)
+
+
+## What a line calls the place a trip went to: the farm's own moon goes by the name it was given.
+func _place_word(moon: String) -> String:
+	if moon == Shuttle.OWN:
+		return str(own_moon.get("name", ZoneData.zone(&"own_moon").get("name", "")))
+	return Shuttle.haul_name(moon) if Shuttle.is_long_haul(moon) else (Shuttle.moon_name(moon) if moon != "" else "the moon")
+
+
+func _trip_over_line(moon: String) -> String:
+	return OwnMoon.line("trip_over") if moon == Shuttle.OWN else Shuttle.text("trip_over_text")
 
 
 ## Host: puts a returned traveller on foot at the landing pad. With the farm rover away
@@ -7536,7 +7547,7 @@ func _settle_trips_on_load() -> void:
 			badge_dose.erase(id)
 			# No walker is stood: farm_loaded (below, in farm_from_dict) has CoopWalkers
 			# forget everyone, so the host opens at the farm in the rover, as on any load.
-			post_phone(Shuttle.text("expedition_over_text" if planned else "trip_over_text") % Shuttle.moon_name(moon))
+			post_phone((Shuttle.text("expedition_over_text") if planned else _trip_over_line(moon)) % _place_word(moon))
 		else:
 			_put_at_hub(id)
 
@@ -7790,12 +7801,9 @@ func _on_day_started(day: int) -> void:
 
 ## One morning dispatch per day, no repeats until the whole deck is used.
 func _post_morning_dispatch(day: int) -> void:
-	if _dispatch_deck.is_empty():
-		_dispatch_deck = DataManager.get_records(DISPATCH_TABLE, "morning_dispatches")
-		_shuffle(_dispatch_deck)
-	if _dispatch_deck.is_empty():
+	var entry: Dictionary = MorningDispatch.draw(self)
+	if entry.is_empty():
 		return
-	var entry: Dictionary = _dispatch_deck.pop_back()
 	post_phone("DAY %d  [%s] %s" % [day, entry.get("sender", "?"), entry.get("text", "")])
 
 
@@ -16387,6 +16395,52 @@ func sign_moon(rock: String, moon_name: String, player_id: String = "") -> Strin
 	return ""
 
 
+## Flies the party at the terminal to the farm's own moon: its own booking, with the day trip's party rules
+## (book_shuttle). No window, no level and no XP; the trip ends at the 02:00 recall. "" or why not, and
+## then nothing is charged.
+func book_own_moon(party_ids: Array, player_id: String = "") -> String:
+	var id: String = _player(player_id)
+	var problem: String = _booking_problem(id, party_ids)
+	if problem != "":
+		return problem
+	var party: Array[String] = shuttle_party(id)
+	problem = OwnMoon.trip_problem(own_moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days)
+	if problem == "" and not ZoneData.is_playable(StringName(Shuttle.OWN)):
+		problem = Shuttle.text("no_hub_text") % _place_word(Shuttle.OWN)
+	if problem != "":
+		return problem
+	var total: int = OwnMoon.fare() * party.size()
+	add_credits(-total)
+	var ends_at: float = OwnMoon.trip_end(GameClock.elapsed_days)
+	_fly_party(party, Shuttle.OWN, ends_at, false)
+	post_phone(OwnMoon.line("booked") % [own_moon["name"], Shuttle.clock_text(GameClock.elapsed_days),
+		SP811.integer(party.size()), SP811.integer(total), Shuttle.clock_text(ends_at)])
+	return ""
+
+
+## Plants the flag, for whoever stands on the farm's own moon and presses first. The plaque keeps the day
+## and the names of everybody who has set foot there by then, the one who planted it first. "" or why not.
+func plant_moon_flag(player_id: String = "") -> String:
+	var id: String = _player(player_id)
+	if place_of(id) != Shuttle.OWN or not shuttle_trips.has(id) or not OwnMoon.is_signed(own_moon):
+		return OwnMoon.line("flag_not_here")
+	var first: Dictionary = OwnMoon.first_landing(own_moon)
+	if not first.is_empty():
+		return OwnMoon.line("flag_already") % SP811.integer(int(first["day"]))
+	var landed: Array[String] = [id]
+	for other: String in shuttle_trips.keys() + action_counts.keys():
+		# Also who went home before the flag was up: they were in the party.
+		if not other in landed and (place_of(other) == Shuttle.OWN or action_count(REACHED_PREFIX + Shuttle.OWN, other) > 0):
+			landed.append(other)
+	var names: Array = landed.map(func(who: String) -> String: return CoopUI.player_name(who, self))
+	var made: Dictionary = own_moon.duplicate()
+	made["first_landing"] = { "day": GameClock.get_day_index(), "who": OwnMoon.names_of(names) }
+	own_moon = made
+	own_moon_changed.emit()
+	post_phone(OwnMoon.line("planted") % own_moon["name"])
+	return ""
+
+
 ## Kestrel shows nobody the page before the farm can fly.
 func _moon_page_problem() -> String:
 	return "" if shuttle_licensed else OwnMoon.line("none")
@@ -16623,6 +16677,7 @@ func buy_house_room(room_id: String, player_id: String = "") -> String:
 		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	(house_state.get_or_add("rooms", {}) as Dictionary)[room_id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
+	post_phone(House.ROOM_BOUGHT % [CoopUI.player_name(_player(player_id), self), room["name"], SP811.integer(price)])
 	house_changed.emit()
 	return ""
 

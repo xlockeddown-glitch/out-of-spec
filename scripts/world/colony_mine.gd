@@ -503,17 +503,17 @@ func _tell_hub() -> void:
 			var shut_crawl: String = _crawl_problem()
 			_hud.push_log("CRAWLSPACE: press %s to climb in on foot." % Controls.prompt(&"interact") if shut_crawl == "" else "CRAWLSPACE: " + shut_crawl)
 		CRATE:
-			_hud.push_log("PROP CRATE: a shoring prop costs %d crystal ore (the farm has %d props). Press %s to buy one." % [
-				MineDepth.PROP_COST_ORE, GameState.mine_props, Controls.prompt(&"interact")])
+			_hud.push_log("PROP CRATE: a shoring prop costs %d crystal ore (the farm has %s). Press %s to buy one." % [
+				MineDepth.PROP_COST_ORE, MineDepth.counted(GameState.mine_props, "prop"), Controls.prompt(&"interact")])
 		FAN_CRATE:
-			_hud.push_log("FAN CRATE: a fan costs %d CR (the farm has %d fans). Press %s to buy one." % [
-				MineDepth.FAN_COST_CREDITS, GameState.mine_fans, Controls.prompt(&"interact")])
+			_hud.push_log("FAN CRATE: a fan costs %d CR (the farm has %s). Press %s to buy one." % [
+				MineDepth.FAN_COST_CREDITS, MineDepth.counted(GameState.mine_fans, "fan"), Controls.prompt(&"interact")])
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
 		CAMP:
 			_tell_camp()
 		ROCKFALL:
-			_hud.push_log("ROCKFALL: press %s to shore it for today (the farm has %d props)." % [Controls.prompt(&"interact"), GameState.mine_props])
+			_hud.push_log("ROCKFALL: press %s to shore it for today (the farm has %s)." % [Controls.prompt(&"interact"), MineDepth.counted(GameState.mine_props, "prop")])
 			_tell_tip(&"rockfall")
 		BAD_AIR:
 			_hud.push_log("BAD AIR: press %s to run a fan (%d held)." % [Controls.prompt(&"interact"), GameState.mine_fans])
@@ -602,7 +602,7 @@ func _use_fan_crate() -> void:
 	if not is_inside_tree():
 		return
 	_told_hub = ""
-	_hud.push_log("FAN CRATE: " + (problem if problem != "" else "the farm bought a fan for %d credits." % MineDepth.FAN_COST_CREDITS))
+	_hud.push_log("FAN CRATE: " + (problem if problem != "" else "the farm bought a fan for %d CR." % MineDepth.FAN_COST_CREDITS))
 
 
 func _use_shore(rockfall_id: String) -> void:

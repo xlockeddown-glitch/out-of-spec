@@ -64,6 +64,7 @@ func test_every_piece_has_a_look_of_its_own_in_quiet_colors() -> String:
 ## Placed by the wing at each turn: over its own cells, on the floor or flat on the wall.
 func test_every_piece_stays_on_its_cells_at_each_turn() -> String:
 	return await _rooms._in_the_house(func(_house: HouseUI, wing: HouseWing) -> String:
+		GameState.player_pets = {}  # The bed alone, with nobody in it.
 		for id: String in _old():
 			var row: Dictionary = House.piece(id)
 			for rot: int in 4:
@@ -200,7 +201,7 @@ func test_placing_turning_and_moving_at_the_slant() -> String:
 				var placed: Array = GameState.house_state["pieces"]
 				wing.start_placement("decor_shop_table", floor_idx)
 				var turn := InputEventKey.new()
-				turn.keycode = KEY_R
+				turn.keycode = KEY_Z  # build_rotate
 				turn.pressed = true
 				wing.get_viewport().push_input(turn, true)
 				wing._update_ghost(_screen(wing, Vector2i(7, 2), floor_idx))

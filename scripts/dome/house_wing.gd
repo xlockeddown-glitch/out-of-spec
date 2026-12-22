@@ -7,9 +7,11 @@ extends Node3D
 ## hatch door in the dome, stairs to the loft and a ladder to the storey.
 ## A piece's name shows while it is pointed at, or picked in the HOUSE panel's list.
 ## Placement mode: a ghost of the piece follows the mouse over the chosen floor; click
-## confirms (FarmCommands, so a guest asks the host), R turns, Esc cancels,
+## confirms (FarmCommands, so a guest asks the host), `build_rotate` turns, `ui_cancel` cancels,
 ## right-click takes the piece under the mouse back into stock. Move picks up
 ## a placed piece, ghosts it, and confirms at the new cell.
+## The D-pad, the left stick and the arrow keys step the ghost a cell at a time instead, until the
+## mouse moves again. What it says (words()) stands in the dome's bottom line.
 
 signal opened
 
@@ -27,9 +29,21 @@ const APART_M: float = 40.0
 const SLANT_DEG: float = 50.0
 ## How high the middle of a wall piece hangs, in metres [PLACEHOLDER].
 const WALL_Y: float = 1.4
+## What the dome's bottom line takes of the picture's height, in the interface's units [PLACEHOLDER].
+const WORDS_PX: float = 96.0
 ## The size of a pointed-at piece's name, in the interface's units, and how far in it stays [PLACEHOLDER].
 const TAG_PX: int = 26
 const TAG_MARGIN_PX: float = 16.0
+## The ways a button steps the ghost, as the picture lies: +y is toward you.
+const WAYS: Dictionary[Vector2i, StringName] = {
+	Vector2i.LEFT: &"ui_left", Vector2i.RIGHT: &"ui_right", Vector2i.UP: &"ui_up", Vector2i.DOWN: &"ui_down" }
+## A held way steps again after the first wait, and then at this pace [PLACEHOLDER].
+const HOLD_S: float = 0.3
+const AGAIN_S: float = 0.1
+## The stick changes its way only when the other axis leads by this much, or a slanted push would shake [PLACEHOLDER].
+const STICK_LEAD: float = 0.2
+## Turns the ghost while the player has no pad button on `build_rotate` [PLACEHOLDER].
+const TURN_BUTTON: JoyButton = JOY_BUTTON_X
 const GHOST_OK := Color(0.40, 0.95, 0.50, 0.35)
 const GHOST_BAD := Color(0.95, 0.35, 0.30, 0.35)
 
@@ -45,7 +59,6 @@ var _camera: Camera3D
 var _previous_camera: Camera3D
 var _viewing: bool = false
 var _covered_width: float = 0.0
-var _status: Label
 var _ghost_material: StandardMaterial3D
 var _pending: bool = false
 var _placement_id: int = 0
@@ -59,6 +72,18 @@ var _rot: int = 0
 var _cell: Vector2i = Vector2i(-1, -1)
 ## The placed cell a Move picked up, as (x, y, floor).
 var _from: Vector3i = Vector3i(-1, -1, 0)
+## Whether buttons steer the ghost, not the mouse, and where the mouse was then.
+var _by_buttons: bool = false
+var _mouse_left_at: Vector2
+var _held_way: Vector2i = Vector2i.ZERO
+var _held_s: float = 0.0
+var _stick: Vector2
+var _stick_way: Vector2i = Vector2i.ZERO
+## Shows the list that the placing came from (HouseUI).
+var _back: Callable
+## Why the last press placed nothing, and the cell and turn the ghost had then.
+var _refusal: String = ""
+var _refused: Vector3i
 
 
 func _ready() -> void:
@@ -74,15 +99,6 @@ func _ready() -> void:
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	add_child(_camera)
 	get_viewport().size_changed.connect(_frame_floor)
-	var overlay := CanvasLayer.new()
-	add_child(overlay)
-	_status = Label.new()
-	_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status.position = Vector2(20, 20)
-	_status.add_theme_font_size_override(&"font_size", 20)
-	_status.add_theme_constant_override(&"outline_size", 8)
-	overlay.add_child(_status)
-	_status.hide()
 	_build_door()
 	_build_ghost()
 	_build_tag()
@@ -158,10 +174,13 @@ func _frame_floor() -> void:
 	var width: float = int(room["w"]) * CELL_M
 	var depth: float = int(room["h"]) * CELL_M
 	var slant: float = deg_to_rad(SLANT_DEG)
-	_camera.size = maxf(depth * sin(slant) + STOREY_M * cos(slant), width / aspect) * 1.15
+	# With no panel beside it the room stands above the bottom line: a piece is being placed, and it says how.
+	var line: float = WORDS_PX / maxf(1.0, viewport_size.y) if _covered_width == 0.0 else 0.0
+	_camera.size = maxf((depth * sin(slant) + STOREY_M * cos(slant)) / (1.0 - line), width / aspect) * 1.15
 	_camera.rotation = Vector3(-slant, 0, 0)
 	_camera.position = _floor_at(_floor) + Vector3(width * 0.5, STOREY_M * 0.5, depth * 0.5) + _camera.basis.z * 20.0
 	_camera.position.x -= _camera.size * covered / maxf(1.0, viewport_size.y) * 0.5
+	_camera.position -= _camera.basis.y * _camera.size * line * 0.5
 
 
 func _apply_floor_visibility() -> void:
@@ -232,19 +251,55 @@ func _begin_placement(floor_idx: int) -> void:
 	_ghost_look = DecorLook.build(_piece) if DecorLook.has(_piece) else Node3D.new()
 	add_child(_ghost_look)
 	view_floor(floor_idx)
-	_status.text = "Click to place  ·  R to rotate  ·  Esc to cancel"
-	_status.show()
+	_back = Callable()
+	_refusal = ""
+	_by_buttons = false
+	_held_way = Vector2i.ZERO
+	# A stick still pushed from the list steps only once it has been let go.
+	_stick_way = Vector2i.ZERO
+	_stick = Vector2(Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down"))
+	_stick_way = _way_of_stick()
 	_update_ghost(get_viewport().get_mouse_position())
+	if Controls.using_pad():
+		_steer_by_buttons()
+
+
+## The placing came from a list: cancelled by a button it goes back there, through `back`. With
+## `by_buttons` the piece was picked with the pad or the keys, and they have the ghost at once.
+func from_list(back: Callable, by_buttons: bool) -> void:
+	_back = back
+	if by_buttons and not _by_buttons:
+		_steer_by_buttons()
+
+
+## The dome's bottom line while a piece is being placed, for the device in use, or "" [PLACEHOLDER].
+func words() -> String:
+	if _mode == "":
+		return ""
+	if _refusal != "":
+		return _refusal
+	var pad: bool = Controls.shown_pad()
+	var parts: PackedStringArray = ["Click: place"]
+	if _by_buttons:
+		parts = ["%s: move" % ("D-pad" if pad else "Arrows"), "%s: place" % Controls.prompt(&"ui_accept")]
+	# A wall piece hangs one way only.
+	if not _on_wall():
+		parts.append("%s: turn" % (Controls.PAD_BUTTONS[_turn_button()] if pad else Controls.prompt(&"build_rotate")))
+	parts.append("%s: %s" % [Controls.prompt(&"ui_cancel"), "back to the list" if _by_buttons and _back.is_valid() else "cancel"])
+	return "  ·  ".join(parts)
 
 
 ## Leaves placement mode and hides the ghost.
 func cancel_placement() -> void:
 	_placement_id += 1
 	_mode = ""
+	_back = Callable()
+	_refusal = ""
+	_by_buttons = false
+	_held_way = Vector2i.ZERO
 	_ghost.hide()
 	if is_instance_valid(_ghost_look):
 		_ghost_look.hide()
-	_status.hide()
 	restore_camera()
 
 
@@ -253,12 +308,18 @@ func placing() -> bool:
 	return _mode != ""
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _viewing:
 		return
 	var pointer: Vector2 = get_viewport().get_mouse_position()
 	if _mode != "":
-		_update_ghost(pointer)
+		if _by_buttons and pointer.distance_to(_mouse_left_at) > DomePadPointer.MOUSE_TAKEOVER_PX:
+			_by_buttons = false
+		if _by_buttons:
+			_hold(delta)
+			_show_ghost()
+		else:
+			_update_ghost(pointer)
 	var focus: Control = get_viewport().gui_get_focus_owner()
 	if pointer != _pointer:
 		_by_list = false
@@ -277,6 +338,8 @@ func _named_piece(pointer: Vector2) -> Node3D:
 			return _listed_piece(_focus)
 		if pointer.x < _covered_width:
 			return _listed_piece(get_viewport().gui_get_hovered_control())
+	elif _by_buttons:
+		return _piece_on(_cell)
 	return piece_at_screen(pointer)
 
 
@@ -294,6 +357,16 @@ func _listed_piece(control: Control) -> Node3D:
 						return piece
 				return null
 		row = row.get_parent()
+	return null
+
+
+## The placed piece that covers `cell` of the ghost's floor, or null.
+func _piece_on(cell: Vector2i) -> Node3D:
+	var placed: Array = GameState.house_state.get("pieces", [])
+	var index: int = House.index_at(placed, _at(cell))
+	for piece: Node3D in _pieces_root.get_children():
+		if index >= 0 and piece.get_meta(&"at") == House.address(placed[index]):
+			return piece
 	return null
 
 
@@ -330,20 +403,40 @@ func _name_piece(piece: Node3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _mode == "":
+	# Another panel over the room has the buttons while it is open.
+	if _mode == "" or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree()):
 		return
-	if event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
-		cancel_placement()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
+	var way: Vector2i = _way_of(event)
+	if event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		get_viewport().set_input_as_handled()  # or the dome's own pick would move too
+	if _is_turn(event):
 		get_viewport().set_input_as_handled()
 		_rot = House.placement_rot(_piece, (_rot + 1) % 4)
-		_update_ghost(get_viewport().get_mouse_position())
+		_cell = _kept_in(_cell) if _by_buttons else _cell
+		_show_ghost()
+	elif way != Vector2i.ZERO:
+		get_viewport().set_input_as_handled()
+		_held_way = way
+		_held_s = 0.0
+		_step(way)
+	elif event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"interact"):
+		get_viewport().set_input_as_handled()
+		_confirm()
+	elif event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		var back: Callable = _back if _by_buttons or event is InputEventJoypadButton else Callable()
+		cancel_placement()
+		if back.is_valid():
+			back.call()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			get_viewport().set_input_as_handled()
-			_cell = _pointed_cell(event.position, House.piece(_piece).get("surface") == "wall")
-			_confirm()
+			var elsewhere: bool = _by_buttons
+			_by_buttons = false
+			_update_ghost(event.position)
+			# A click takes the ghost over from the buttons first: it stood somewhere else.
+			if not elsewhere:
+				_confirm()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			get_viewport().set_input_as_handled()
 			if not _pending and _mode != "move":
@@ -352,7 +445,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				var at: Vector3i = piece.get_meta(&"at") if piece != null else _at(_pointed_cell(event.position, true))
 				var answer: Variant = await FarmCommands.request(&"remove_decor", [at])
 				if placement_id == _placement_id and answer is String and answer != "":
-					_status.text = answer
+					_refuse(answer)
 
 
 func _confirm() -> void:
@@ -377,7 +470,110 @@ func _confirm() -> void:
 	if answer == "":
 		cancel_placement()
 	elif answer is String:
-		_status.text = answer
+		_refuse(answer)
+
+
+## Says why until the ghost moves or turns.
+func _refuse(why: String) -> void:
+	_refusal = why
+	_refused = Vector3i(_cell.x, _cell.y, _rot)
+
+
+# --- Buttons ------------------------------------------------------------------------
+
+func _on_wall() -> bool:
+	return House.piece(_piece).get("surface") == "wall"
+
+
+## The ghost leaves the mouse: to the moved piece's own place, or to the middle of the floor.
+func _steer_by_buttons() -> void:
+	_by_buttons = true
+	_mouse_left_at = get_viewport().get_mouse_position()
+	var room: Vector2i = _room_cells()
+	_cell = _kept_in((room - House.footprint(_piece, _rot)) / 2)
+	if _mode == "move" and _from.z % House.UNDERFOOT == _floor:
+		_cell = _kept_in(Vector2i(_from.x, _from.y))
+	_show_ghost()
+
+
+func _room_cells() -> Vector2i:
+	var room: Dictionary = House.floors(GameState.house_state).get(_floor, {})
+	return Vector2i(int(room.get("w", 1)), int(room.get("h", 1)))
+
+
+## The nearest cell to `cell` where all of the piece is in the room, and a wall piece on its wall.
+func _kept_in(cell: Vector2i) -> Vector2i:
+	var most: Vector2i = (_room_cells() - House.footprint(_piece, _rot)).max(Vector2i.ZERO)
+	return cell.clamp(Vector2i.ZERO, Vector2i(most.x, 0) if _on_wall() else most)
+
+
+## One cell. The first step after the mouse goes on from where the ghost is, if that is in the room.
+func _step(way: Vector2i) -> void:
+	if not _by_buttons and _cell != _kept_in(_cell):
+		_steer_by_buttons()
+		return
+	_by_buttons = true
+	_mouse_left_at = get_viewport().get_mouse_position()
+	_cell = _kept_in(_cell + way)
+	_show_ghost()
+
+
+func _hold(delta: float) -> void:
+	if _held_way == Vector2i.ZERO:
+		return
+	if not Input.is_action_pressed(WAYS[_held_way]) or QuestsUI.other_panel_open(get_tree()):
+		_held_way = Vector2i.ZERO
+		return
+	_held_s += delta
+	if _held_s >= HOLD_S:
+		_held_s -= AGAIN_S
+		_step(_held_way)
+
+
+## The way a press or a fresh push of the left stick asks for, or ZERO.
+func _way_of(event: InputEvent) -> Vector2i:
+	var motion := event as InputEventJoypadMotion
+	if motion != null:
+		if motion.axis == JOY_AXIS_LEFT_X:
+			_stick.x = motion.axis_value
+		elif motion.axis == JOY_AXIS_LEFT_Y:
+			_stick.y = motion.axis_value
+		else:
+			return Vector2i.ZERO
+		var before: Vector2i = _stick_way
+		_stick_way = _way_of_stick()
+		# At rest for us is at rest: the action itself lets go later, and a worn stick may never get there.
+		if _stick_way == Vector2i.ZERO and _held_way == before:
+			_held_way = Vector2i.ZERO
+		return _stick_way if _stick_way != before else Vector2i.ZERO
+	for way: Vector2i in WAYS:
+		if event.is_action_pressed(WAYS[way]):
+			return way
+	return Vector2i.ZERO
+
+
+func _way_of_stick() -> Vector2i:
+	var far: Vector2 = _stick.abs()
+	if maxf(far.x, far.y) < (DomePadPointer.STICK_STEP if _stick_way == Vector2i.ZERO else DomePadPointer.STICK_REST):
+		return Vector2i.ZERO
+	var lead: float = 0.0 if _stick_way == Vector2i.ZERO else STICK_LEAD if _stick_way.x != 0 else -STICK_LEAD
+	return Vector2i(int(signf(_stick.x)), 0) if far.x + lead >= far.y else Vector2i(0, int(signf(_stick.y)))
+
+
+func _is_turn(event: InputEvent) -> bool:
+	var button := event as InputEventJoypadButton
+	if button != null:
+		return button.pressed and button.button_index == _turn_button()
+	return event.is_action_pressed(&"build_rotate")
+
+
+## The player's own pad button for `build_rotate`, if it isn't one that moves, places or cancels here.
+static func _turn_button() -> JoyButton:
+	for event: InputEvent in InputMap.action_get_events(&"build_rotate"):
+		var button := event as InputEventJoypadButton
+		if button != null and not button.button_index in KeyBindings.DPAD + [JOY_BUTTON_A, JOY_BUTTON_B]:
+			return button.button_index
+	return TURN_BUTTON
 
 
 ## `cell` on the floor the ghost is using, as (x, y, floor).
@@ -403,8 +599,14 @@ func _pointed_cell(screen: Vector2, on_wall: bool) -> Vector2i:
 
 
 func _update_ghost(screen: Vector2) -> void:
+	_cell = _pointed_cell(screen, _on_wall())
+	_show_ghost()
+
+
+func _show_ghost() -> void:
+	if _refused != Vector3i(_cell.x, _cell.y, _rot):
+		_refusal = ""
 	var row: Dictionary = House.piece(_piece)
-	_cell = _pointed_cell(screen, row.get("surface") == "wall")
 	var size: Vector2i = House.footprint(_piece, _rot)
 	var height: float = _piece_height(row)
 	_ghost.position = _floor_at(_floor) + Vector3((_cell.x + size.x * 0.5) * CELL_M, 0, (_cell.y + size.y * 0.5) * CELL_M)
@@ -551,6 +753,8 @@ func _add_piece(entry: Dictionary) -> void:
 	node.set_meta(&"box", AABB(node.position + middle - foot * 0.5, foot))
 	var look: Node3D = DecorLook.build(id, extra)
 	_turn_look(look, id, rot)
+	if row.get("kind") == "pet_bed":
+		look.add_child(PetsAtHome.make(id))
 	node.add_child(look)
 	_pieces_root.add_child(node)
 

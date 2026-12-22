@@ -42,28 +42,44 @@ static func sync(parent: Node3D, followers: Dictionary, targets: Dictionary, are
 		follower.follow(targets[player], area, delta)
 
 
+## True while this player's companion is beside them: on the farm, or in a cave that lets it in.
+static func is_out(player: String) -> bool:
+	if player != GameState.local_player_id and not CoopSession.players.has(player):
+		return false
+	var where: Dictionary = CoopWalkers.in_area.get(player, {})
+	if where.is_empty() and GameState.place_of(player) != ZonePresence.FARM:
+		return false
+	return GameState.pet_out_allowed(null if where.is_empty() else WalkArea.get_area(where["area"]), player)
+
+
 func _ready() -> void:
-	var row := Pets.species(species_id)
-	if Pets.is_bought(species_id):
-		_visual = PetModel.make(species_id)
+	_visual = model(species_id)
+	add_child(_visual)
+	_add_bubble()
+	if _visual is PetModel:
 		_hop = (_visual as PetModel).hop
-		_visual.scale = Vector3.ONE * PetModel.FARM_SCALE
-		add_child(_visual)
-		_add_bubble()
 		_bubble.position.y = (_visual as PetModel).tall_m * PetModel.FARM_SCALE + 0.35
-		return
+
+
+## What a companion looks like, as large as it is on the farm: it stands on y 0 and faces -Z.
+static func model(id: String) -> Node3D:
+	var row := Pets.species(id)
+	if Pets.is_bought(id):
+		var bought: PetModel = PetModel.make(id)
+		bought.scale = Vector3.ONE * PetModel.FARM_SCALE
+		return bought
 	var animal: StringName = row["source_animals"][0]
 	var wild := DataManager.get_record(&"animals", animal, "groups")
 	var model_path: String = row.get("model_path", wild.get("model_path", ""))
-	var model: PackedScene = null
+	var scene: PackedScene = null
 	if not model_path.is_empty() and ResourceLoader.exists(model_path):
-		model = load(model_path) as PackedScene
-	_visual = model.instantiate() as Node3D if model != null else null
-	if _visual == null:
-		_visual = TarantulaRig.new()
-		_visual.scale = Vector3.ONE * 1.4
+		scene = load(model_path) as PackedScene
+	var visual: Node3D = scene.instantiate() as Node3D if scene != null else null
+	if visual == null:
+		visual = TarantulaRig.new()
+		visual.scale = Vector3.ONE * 1.4
 	else:
-		_visual.scale = Vector3.ONE * float(row.get("model_scale", wild.get("model_scale", 0.1)))
+		visual.scale = Vector3.ONE * float(row.get("model_scale", wild.get("model_scale", 0.1)))
 	if row.has("accent"):
 		var crystal := MeshInstance3D.new()
 		var gem := BoxMesh.new()
@@ -74,9 +90,8 @@ func _ready() -> void:
 		crystal.mesh = gem
 		crystal.position = Vector3(0.0, 0.055, 0.025)
 		crystal.rotation.y = PI / 4.0
-		_visual.add_child(crystal)
-	add_child(_visual)
-	_add_bubble()
+		visual.add_child(crystal)
+	return visual
 
 
 func _add_bubble() -> void:

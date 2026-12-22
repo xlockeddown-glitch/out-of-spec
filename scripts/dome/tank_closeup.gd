@@ -45,6 +45,7 @@ const BACK_TEXT: String = "BACK  (%s)"
 ## [PLACEHOLDER] The hint line while close: with mouse and keys (the key for back), with the pad (the
 ## buttons to use and for back), and beside an open panel.
 const HINT_KEYS: String = "Up close. Click another tank to look at it. Click anywhere else, or press %s, to step back."
+const HINT_SILK: String = "Up close. Her silk is ready: click her to take it. Click anywhere else, or press %s, to step back."
 const HINT_PAD: String = "Up close. D-pad and %s: another tank. %s: step back."
 const HINT_PANEL: String = "Up close. Close the panel to step back."
 const HINT_CUP: String = "Feeder cup in hand. Click her to feed her, or another tank to feed that one. %s: step back."
@@ -167,7 +168,8 @@ func hint_text() -> String:
 		return HINT_PANEL
 	if Controls.shown_pad():
 		return HINT_PAD % [Controls.prompt(&"interact"), Controls.prompt(&"ui_cancel")]
-	return HINT_KEYS % Controls.prompt(&"ui_cancel")
+	# The cup has its own line (cup_hint), so what a click does instead here is her silk.
+	return (HINT_SILK if _at.instead.is_valid() else HINT_KEYS) % Controls.prompt(&"ui_cancel")
 
 
 ## The line while close with the feeder cup in hand: the box is out of reach from here, so it

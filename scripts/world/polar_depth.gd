@@ -309,10 +309,10 @@ static func cold_is_out(used: float) -> bool:
 
 static func cold_text(used: float) -> String:
 	if cold_is_out(used):
-		return "Cold %d %%: the pack's warmth is spent. Go out to the farm and come back." % int(used)
+		return ZoneDepth.danger_line("COLD", used, "pack's warmth") + " Go out to the farm and come back."
 	if used >= COLD_WARN:
-		return "Cold %d %%: the ice is biting. Head back soon." % int(used)
-	return "Cold %d %%." % int(used)
+		return ZoneDepth.danger_line("COLD", used, "pack's warmth") + " The ice is biting. Head back soon."
+	return ZoneDepth.danger_line("COLD", used, "pack's warmth")
 
 
 static func cold_out_reply() -> String:

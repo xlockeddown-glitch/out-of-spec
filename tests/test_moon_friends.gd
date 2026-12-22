@@ -1,6 +1,6 @@
 extends "res://tests/coop_net.gd"
 ## Friends on a moon's deck: who is told where a moon walker stands, what the host takes,
-## when one goes, and what each of the four hubs draws. The autoloads are put back. The
+## when one goes, and what each of the hubs draws. The autoloads are put back. The
 ## rooms below the decks are in test_moon_rooms.gd.
 
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
@@ -11,7 +11,8 @@ const GUEST: String = "player_2"
 const THIRD: String = "player_3"
 const HUBS: Dictionary[String, String] = {
 	Shuttle.PHOBOS: "res://scenes/phobos_hub.tscn", Shuttle.DEIMOS: "res://scenes/deimos_hub.tscn",
-	Shuttle.BELT: "res://scenes/belt_hub.tscn", Shuttle.OUTER_MOONS: "res://scenes/moon_hub.tscn" }
+	Shuttle.BELT: "res://scenes/belt_hub.tscn", Shuttle.OUTER_MOONS: "res://scenes/moon_hub.tscn",
+	Shuttle.OWN: "res://scenes/own_moon_hub.tscn" }
 
 var _made: Array[Node] = []
 
@@ -254,6 +255,7 @@ func test_a_moon_walker_still_uses_the_console_the_camp_and_the_shop() -> String
 		Shuttle.PHOBOS: [[&"read_station_log", []], [&"shuttle_home", []]],
 		Shuttle.DEIMOS: [[&"open_cache", []], [&"go_to_bed", []], [&"shuttle_home", []]],
 		Shuttle.BELT: [[&"buy_zone_gear", [BeltHazards.SHIELDED_BAG]], [&"go_to_bed", []], [&"call_recovery_flight", []]],
+		Shuttle.OWN: [[&"plant_moon_flag", []], [&"shuttle_home", []]],
 		Shuttle.OUTER_MOONS: [[&"buy_heater", []], [&"log_dose_badge", []], [&"call_recovery_flight", []]],
 	}
 	for moon: String in asks:

@@ -101,7 +101,7 @@ func _ready() -> void:
 	footer.add_child(_hint)
 	_older = _key(footer, "< OLDER", _turn.bind(-1))
 	_newer = _key(footer, "NEWER >", _turn.bind(1))
-	_close = _key(footer, "CLOSE", close)
+	_close = _key(footer, "CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.audit_completed.connect(_refresh.unbind(1))
 	GameState.calibration_recorded.connect(_refresh.unbind(1))

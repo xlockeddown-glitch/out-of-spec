@@ -412,8 +412,25 @@ func _walk(pad: Object, title: Control) -> String:
 
 
 func test_the_titles_settings_fit_at_every_text_size() -> String:
+	return await _settings_fit(false)
+
+
+## The row for the comic places is hidden for now, but it has to fit when they come.
+func test_the_titles_settings_fit_with_the_brochure_row() -> String:
+	return await _settings_fit(true)
+
+
+func _settings_fit(brochure: bool) -> String:
 	return await _apart(func(_fake: FakeScreen) -> String:
 		var title: Control = _title()
+		if brochure:
+			var rows := SettingsRows.new(true)
+			title._settings_box.add_child(rows)
+			title._settings_box.move_child(rows, 0)
+			title._settings.free()
+			title._settings = rows
+			GameSettings.set_comic_look(2)
+			GameSettings.set_reduced_effects(true)  # its longest words
 		title._show_settings()
 		title._settings.vsync.button_pressed = false  # its longer words
 		var problem: String = ""

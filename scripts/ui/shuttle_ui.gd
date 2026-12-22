@@ -39,6 +39,8 @@ class PlaceCard:
 
 
 var _moon_cards: Dictionary[String, PlaceCard] = {}
+## The farm's own moon (OwnMoon), shown from the day the tug has brought it.
+var _own_card: PlaceCard
 var _exp_card: PlaceCard
 ## The total the section last showed: what Book sends, so the host can refuse a changed price.
 var _exp_total: int = 0
@@ -166,6 +168,9 @@ func _ready() -> void:
 			Shuttle.text("terminal_book") % Shuttle.moon_name(moon), _on_book.bind(moon))
 		card.book.name = "Book_" + moon
 		_moon_cards[moon] = card
+	_own_card = _place_card(PlaceCard.new(), content, "", "", _on_book_own)
+	_own_card.book.name = "Book_" + Shuttle.OWN
+	_own_card.lines.name = "OwnMoonLines"
 	_exp_card = _place_card(PlaceCard.new(), content, Shuttle.text("terminal_exp_title"), "", _on_book_expedition)
 	_exp_lines = _exp_card.lines
 	_exp_lines.name = "ExpeditionLines"
@@ -196,6 +201,7 @@ func _ready() -> void:
 	_close_button = shell.close_key("%s  (%s)" % [Shuttle.text("terminal_close").to_upper(), Controls.key_label(&"ui_cancel")], close)
 	GameState.shuttle_license_changed.connect(_on_license_changed)
 	GameState.larder_changed.connect(_on_license_changed)
+	GameState.own_moon_changed.connect(_on_license_changed)
 	hide()
 
 
@@ -310,6 +316,7 @@ func _refresh() -> void:
 			others.append(CoopUI.player_name(id))
 	FieldPanel.set_lines(_lines, party_lines(GameState.shuttle_licensed, others))
 	_refresh_moon_books()
+	_refresh_own_moon(maxi(_party_ids.size(), 1))
 	_refresh_expedition(_party_ids.size())
 	for place: String in _haul_rows:
 		_refresh_haul(place, _party_ids.size())
@@ -358,6 +365,38 @@ func _refresh_moon_books() -> void:
 		card.why.visible = card.book.disabled
 		if card.book.disabled:
 			card.why.text = late if late != "" else PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon))
+
+
+## What the own moon's card says for `people` flying at `elapsed_days` ({ lines, problem, total }), or {}
+## while the farm has none to fly to. The host checks again with the same rule (OwnMoon.trip_problem).
+static func own_moon_view(elapsed_days: float, people: int) -> Dictionary:
+	var record: Dictionary = GameState.own_moon
+	if not OwnMoon.is_here(record, floori(elapsed_days) + 1):
+		return {}
+	var problem: String = PlayerText.clean(OwnMoon.trip_problem(record, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people, elapsed_days))
+	var out: Array[String] = [PlayerText.clean(OwnMoon.line("trip_near")) % Shuttle.clock_text(OwnMoon.trip_end(elapsed_days))]
+	if OwnMoon.first_landing(record).is_empty():
+		out.append(PlayerText.clean(OwnMoon.line("trip_first")))
+	if problem != "":
+		out.append(problem)
+	return { "lines": out, "problem": problem, "total": OwnMoon.fare() * people }
+
+
+func _refresh_own_moon(people: int) -> void:
+	var view: Dictionary = own_moon_view(GameClock.elapsed_days, people)
+	var card: Control = _own_card.column.get_parent() as Control
+	if view.is_empty():
+		_keep_focus_from(_own_card.book)
+	card.visible = not view.is_empty()
+	if view.is_empty():
+		return
+	var late: bool = OwnMoon.too_late(GameClock.elapsed_days)
+	_own_card.title.text = OwnMoon.line("trip_title") % GameState.own_moon["name"]
+	_own_card.book.text = OwnMoon.line("trip_book") % GameState.own_moon["name"]
+	_own_card.price.text = "%s CR" % SP811.integer(int(view["total"]))
+	FieldPanel.set_lines(_own_card.lines, view["lines"], view["problem"])
+	FieldPanel.set_chip(_own_card.chip, OwnMoon.line("trip_chip_late" if late else "trip_chip"), ScopeTheme.AMBER if late else ScopeTheme.TEAL)
+	_grey(_own_card.book, view["problem"] != "")
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
@@ -464,6 +503,24 @@ func _on_book(moon: String) -> void:
 		# Booked and paid: the shuttle has left, and this screen is at the moon's hub.
 		close()
 		_enter_hub(moon)
+
+
+## The same for the farm's own moon.
+func _on_book_own() -> void:
+	if _busy:
+		return
+	_busy = true
+	var ids: Array = []
+	ids.assign(_party_ids)
+	var problem: String = await FarmCommands.request(&"book_own_moon", [ids])
+	_busy = false
+	if not is_inside_tree():
+		return
+	_status.text = PlayerText.clean(problem)
+	_refresh()
+	if problem == "":
+		close()
+		_enter_hub(Shuttle.OWN)
 
 
 func _on_larder_export() -> void:

@@ -26,18 +26,27 @@ const DEIMOS_HOP_S: float = 0.65
 ## 2 * jump / fall: 2.5 s on Phobos and 2.2 s on Deimos.
 const PHOBOS_JUMP_MPS: float = 2.0
 const DEIMOS_JUMP_MPS: float = 2.2
+## The farm's own moon (OwnMoonHub): so small that it hardly pulls. A jump goes 1.6 m up and takes 3.6 s,
+## so nobody leaves the picture [PLACEHOLDER].
+const OWN_FALL_MPS2: float = 1.0
+const OWN_SPEED_MPS: float = 3.4
+const OWN_HOP_M: float = 0.16
+const OWN_HOP_S: float = 0.72
+const OWN_JUMP_MPS: float = 1.8
 ## In the air the walker's sideways speed turns toward the keys this much, m/s^2:
 ## little, so a run-and-jump lands past the mark [PLACEHOLDER].
 const AIR_STEER_MPS2: float = 1.5
 
 
 static func is_moon(moon: String) -> bool:
-	return moon == Shuttle.PHOBOS or moon == Shuttle.DEIMOS
+	return moon == Shuttle.PHOBOS or moon == Shuttle.DEIMOS or moon == Shuttle.OWN
 
 
 static func fall_mps2(moon: String) -> float:
 	if moon == Shuttle.PHOBOS:
 		return PHOBOS_FALL_MPS2
+	if moon == Shuttle.OWN:
+		return OWN_FALL_MPS2
 	if moon == MARS:
 		return MARS_FALL_MPS2
 	return DEIMOS_FALL_MPS2 if moon == Shuttle.DEIMOS else Walker.FALL_MPS2
@@ -46,22 +55,30 @@ static func fall_mps2(moon: String) -> float:
 static func speed_mps(moon: String) -> float:
 	if moon == Shuttle.DEIMOS:
 		return DEIMOS_SPEED_MPS
+	if moon == Shuttle.OWN:
+		return OWN_SPEED_MPS
 	return PHOBOS_SPEED_MPS
 
 
 static func hop_m(moon: String) -> float:
 	if moon == Shuttle.PHOBOS:
 		return PHOBOS_HOP_M
+	if moon == Shuttle.OWN:
+		return OWN_HOP_M
 	return DEIMOS_HOP_M if moon == Shuttle.DEIMOS else 0.0
 
 
 static func hop_s(moon: String) -> float:
+	if moon == Shuttle.OWN:
+		return OWN_HOP_S
 	return DEIMOS_HOP_S if moon == Shuttle.DEIMOS else PHOBOS_HOP_S
 
 
 static func jump_mps(moon: String) -> float:
 	if moon == Shuttle.PHOBOS:
 		return PHOBOS_JUMP_MPS
+	if moon == Shuttle.OWN:
+		return OWN_JUMP_MPS
 	return DEIMOS_JUMP_MPS if moon == Shuttle.DEIMOS else 0.0
 
 

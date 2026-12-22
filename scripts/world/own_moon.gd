@@ -4,11 +4,13 @@ extends RefCounted
 ## only (data/own_moon.json). GameState keeps the record; LotsPage sells it; OwnMoonView draws it.
 ##
 ## The record is {} (nothing yet), { "jar": credits } while the farm saves up, and once it is signed
-## { "jar": 0, "rock", "name", "by", "signed_day", "arrives_day" }.
+## { "jar": 0, "rock", "name", "by", "signed_day", "arrives_day" }. The first flag on it adds
+## "first_landing": { "day": int, "who": [names] } (names, as a friend may never come back).
 ##
-## It is no place: Shuttle.is_moon() and is_away_place() don't know it, so windows, tides, field
-## calibration and the audit don't either. Where it is over the farm follows from the clock alone, so
-## nothing about it is sent but the record. It casts no real shadow and lights nothing.
+## It is no moon of the timetable: Shuttle.is_moon() doesn't know it, so windows, tides, field
+## calibration and the audit don't either. It can be flown to (Shuttle.OWN, OwnMoonHub), so
+## is_away_place() does. Where it is over the farm follows from the clock alone, so nothing about it is
+## sent but the record. It casts no real shadow and lights nothing.
 
 const TABLE: StringName = &"own_moon"
 ## Its way over the farm, on the ground (x, z), m: from the north, over the plot's east side as the
@@ -18,6 +20,9 @@ const WAY: Array[Vector2] = [Vector2(40.0, -132.0), Vector2(6.0, 0.0), Vector2(-
 const LINGER: float = 0.55
 ## Where it hangs with reduced effects: beside the plot, not over what is worked on [PLACEHOLDER].
 const STILL_AT := Vector2(-10.0, 10.0)
+## The plaque has room for so many names, each this long: a name of Loadout.MAX_NAME and " (2)".
+const NAMES_MOST: int = 8
+const NAME_LONG: int = Loadout.MAX_NAME + 4
 
 
 static func number(key: String, fallback: float) -> float:
@@ -131,7 +136,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 		var jar: int = mini(int(raw.get("jar", 0)), price())
 		return {} if jar <= 0 else { "jar": jar }
 	var named: String = Loadout.clean_name(raw["name"])
-	return {
+	var made: Dictionary = {
 		"jar": 0,
 		"rock": raw["rock"] if raw["rock"] in rocks() else rocks()[0],
 		"name": named if named != "" else rock_row(rocks()[0])["name"],
@@ -139,11 +144,92 @@ static func clean(raw: Dictionary) -> Dictionary:
 		"signed_day": raw["signed_day"],
 		"arrives_day": raw["arrives_day"],
 	}
+	var first: Dictionary = clean_landing(raw.get("first_landing"))
+	if not first.is_empty():
+		made["first_landing"] = first
+	return made
+
+
+## A save's first landing, or {} for none or a damaged one: a flag is no reason to refuse a farm, it can
+## be planted again.
+static func clean_landing(raw: Variant) -> Dictionary:
+	if not raw is Dictionary or not (raw as Dictionary).get("day") is int or not (raw as Dictionary).get("who") is Array:
+		return {}
+	var who: Array[String] = names_of(raw["who"])
+	return {} if raw["day"] < 1 or who.is_empty() else { "day": raw["day"], "who": who }
+
+
+## The names that can stand on the plaque: text, on one line, no marks, each once, not too many.
+static func names_of(raw: Array) -> Array[String]:
+	var out: Array[String] = []
+	for name: Variant in raw:
+		var kept: String = ""
+		for letter: String in (name if name is String else ""):
+			kept += letter if letter == " " or Loadout.clean_name(letter) == letter else ""
+		kept = kept.left(NAME_LONG).strip_edges()
+		if kept != "" and not kept in out and out.size() < NAMES_MOST:
+			out.append(kept)
+	return out
 
 
 ## What a jar holds over the price: only after the price came down between two versions of the game.
 static func over(raw: Dictionary) -> int:
 	return 0 if raw.has("arrives_day") else maxi(int(raw.get("jar", 0)) - price(), 0)
+
+
+# --- The way there (part 2) --------------------------------------------------------
+
+static func fare() -> int:
+	return maxi(int(number("fare", 20.0)), 0)
+
+
+## When a trip that leaves at `elapsed_days` ends on its own: the shuttle's recall that night.
+static func trip_end(elapsed_days: float) -> float:
+	return TunnelRecall.at_hour(floori(elapsed_days) + 1, Shuttle.number("recall_hour", 2.0))
+
+
+## True when what is left of the day is too short to go, up to 06:00.
+static func too_late(elapsed_days: float) -> bool:
+	return trip_end(elapsed_days) - elapsed_days < number("least_hours", 1.0) / GameClock.HOURS_PER_DAY - Shuttle.EPSILON_H / 24.0
+
+
+## "" or why `people` can't fly there now, in this order: no moon, not here yet, a bad party, no license,
+## too late, the wallet short. No window, no level, and it need not be over the farm.
+static func trip_problem(record: Dictionary, lab_level: int, licensed: bool, credits: int, people: int, elapsed_days: float) -> String:
+	if not is_signed(record):
+		return line("trip_none")
+	if not is_here(record, floori(elapsed_days) + 1):
+		return line("trip_not_yet") % [record["name"], SP811.integer(int(record["arrives_day"]))]
+	if people < 1 or people > Shuttle.party_most():
+		return Shuttle.text("bad_party_text") % SP811.integer(Shuttle.party_most())
+	var license: String = Shuttle.license_problem(lab_level, licensed)
+	if license != "":
+		return license
+	if too_late(elapsed_days):
+		return line("trip_late") % Shuttle.clock_text(trip_end(elapsed_days))
+	if credits < fare() * people:
+		return line("trip_short") % [record["name"], SP811.integer(fare() * people), SP811.integer(fare()), SP811.integer(people), SP811.integer(credits)]
+	return ""
+
+
+## { "day", "who" }, or {} while there is no flag.
+static func first_landing(record: Dictionary) -> Dictionary:
+	return record.get("first_landing", {})
+
+
+## "Ada", "Ada and Bo" or "Ada, Bo and Cy".
+static func names_text(who: Array) -> String:
+	if who.size() < 2:
+		return "".join(who)
+	return "%s and %s" % [", ".join(who.slice(0, -1)), who[-1]]
+
+
+## What the plaque by the flag reads out, or "".
+static func plaque_text(record: Dictionary) -> String:
+	var first: Dictionary = first_landing(record)
+	if first.is_empty():
+		return ""
+	return PlayerText.clean(line("plaque") % [record["name"], SP811.integer(int(first["day"])), names_text(first["who"])])
 
 
 # --- What it says ----------------------------------------------------------------

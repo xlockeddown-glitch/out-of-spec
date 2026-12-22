@@ -101,7 +101,7 @@ func _ready() -> void:
 	column.add_child(footer)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_message)
-	_close = PlanBoardUI._button("Close")
+	_close = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 	_close.custom_minimum_size.x = 150
 	_close.pressed.connect(close)
 	footer.add_child(_close)

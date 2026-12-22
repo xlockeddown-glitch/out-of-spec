@@ -15,6 +15,12 @@ const HEIGHTS: Dictionary = {
 	"decor_trophy_plaque": 0.64, "decor_dish_stand": 0.88, "decor_dish_cabinet": 1.7, "decor_pet_bed": 0.31,
 	"decor_pet_bed_deluxe": 0.62,
 }
+## Where a companion lies in each pet bed: the top of the cushion under it, its turn, and the room it
+## has there: across, up and along (PetsAtHome) [PLACEHOLDER].
+const PET_SPOTS: Dictionary = {
+	"decor_pet_bed": [[Vector3(-0.06, 0.19, 0.03), -PI * 0.5 - 0.25, Vector3(0.5, 0.42, 0.78)]],
+	"decor_pet_bed_deluxe": [[Vector3(-0.23, 0.29, 0.04), PI - 0.2, Vector3(0.42, 0.42, 0.72)], [Vector3(0.23, 0.29, 0.04), PI + 0.2, Vector3(0.42, 0.42, 0.72)]],
+}
 ## The fish on a mount is as long as it was, up to what the board holds [PLACEHOLDER].
 const LEAST_FISH_M: float = 0.2
 

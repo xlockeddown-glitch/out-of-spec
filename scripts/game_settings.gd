@@ -16,6 +16,7 @@ static var _bus: _Bus
 
 class _Bus extends RefCounted:
 	signal reduced_effects_changed(enabled: bool)
+	signal comic_look_changed(level: int)
 
 
 ## Shared signal bus for live setting changes.
@@ -66,6 +67,32 @@ static func set_cute_look(enabled: bool) -> void:
 	var err: Error = _config().save(path)
 	if err != OK:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+## Light, for a new player and for a settings file that has no pick yet.
+const COMIC_LOOK_FIRST: int = 1
+
+
+## "Brochure Style": how much of the inked look the comic places get. 0 off, 1 light, 2 full.
+## This is what the player picked; ComicLook.level() is what to draw.
+static func comic_look() -> int:
+	var kept: Variant = _config().get_value("look", "comic", COMIC_LOOK_FIRST)
+	return clampi(kept, 0, 2) if kept is int else COMIC_LOOK_FIRST
+
+
+static func set_comic_look(level: int) -> void:
+	var before: int = comic_look()
+	level = clampi(level, 0, 2)
+	# A pick of what it starts on is written down too: it is the player's own from then on.
+	if level == before and _config().has_section_key("look", "comic"):
+		return
+	_config().set_value("look", "comic", level)
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+	if level != before:
+		bus().comic_look_changed.emit(level)
+
 
 ## How loud the game is, 0 (silent) to 1 (full). Anything unusable in the file counts as full.
 static func sound_volume() -> float:

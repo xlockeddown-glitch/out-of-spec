@@ -64,8 +64,6 @@ func rebuild() -> void:
 	# Each space keeps its place on the wall (GameState.lab_layout_slots).
 	var slots: Array[Dictionary] = []
 	var layout: Array[String] = GameState.lab_layout_slots()
-	# The first space right of the airlock starts a new label group too.
-	var right_start: int = ceili(_layout_count(layout.size()) / 2.0)
 	for i: int in layout.size():
 		var slot: String = layout[i]
 		if slot == "":
@@ -73,16 +71,15 @@ func rebuild() -> void:
 		elif slot == GameState.LAB_REFIT_SLOT:
 			slots.append({ "kind": "refit" })
 		else:
-			slots.append({ "kind": "area", "discipline": slot, "first": i == 0 or i == right_start or layout[i - 1] != slot,
-				"spaces": GameState.lab_space(slot) })
+			slots.append({ "kind": "area", "discipline": slot, "spaces": GameState.lab_space(slot) })
 	if GameState.lab_build.get("kind", "") == "grow":
 		var target: Dictionary = GameState.lab_size_record(int(GameState.lab_build.get("size", 0)))
 		for i: int in maxi(int(target.get("areas", 0)) - GameState.lab_spaces(), 0):
 			slots.append({ "kind": "building" })
-	var names: Array[ZoomLabel] = []
+	var groups: Dictionary = {}
 	for i: int in slots.size():
-		_add_space(slots[i], Vector3(space_x(i, _layout_count(slots.size())), 0.0, BACK_Z), names)
-	_hang(names)
+		_add_space(slots[i], Vector3(space_x(i, _layout_count(slots.size())), 0.0, BACK_Z), groups)
+	_hang(_name_groups(groups))
 
 
 ## A larger text size needs the names further apart.
@@ -123,21 +120,40 @@ func _layout_count(drawn: int) -> int:
 	return most
 
 
-func _add_space(slot: Dictionary, at: Vector3, names: Array[ZoomLabel]) -> void:
+## Draws a space and notes it in `groups`, where its sign is shared with the like spaces on its side of the airlock.
+func _add_space(slot: Dictionary, at: Vector3, groups: Dictionary) -> void:
 	var kind: String = slot["kind"]
 	var name_at: Vector3 = at + Vector3(0.0, NAME_Y + (RIGHT_UP if at.x > 0.0 else 0.0), 0.2)
 	if kind == "area":
 		_box(at + Vector3(0, 0.45, 0), Vector3(SPACE_WIDTH, 0.9, 0.7), _body_material)
 		_box(at + Vector3(0, 0.92, 0.2), Vector3(SPACE_WIDTH - 0.1, 0.04, 0.2), _teal_material)
-		if slot["first"]:
-			names.append(_name(name_at, area_name(str(slot["discipline"])), TEAL))
+		_group(groups, area_name(str(slot["discipline"])), TEAL, name_at)
 		return
 	var material: StandardMaterial3D = _pad_material if kind == "free" else _amber_material
 	# Free spaces are bare pads; work under way is a low amber frame.
 	var height: float = 0.04 if kind == "free" else 0.3
 	_box(at + Vector3(0, height / 2.0, 0), Vector3(SPACE_WIDTH, height, 0.7), material)
 	var text: String = { "free": "FREE", "refit": "CLEARING", "building": "BUILDING" }[kind]
-	names.append(_name(name_at, text, Color(0.75, 0.78, 0.76) if kind == "free" else AMBER))
+	_group(groups, text, Color(0.75, 0.78, 0.76) if kind == "free" else AMBER, name_at)
+
+
+## Notes a space whose sign is `text`. Like spaces on one side of the airlock share one sign, however they lie.
+func _group(groups: Dictionary, text: String, color: Color, name_at: Vector3) -> void:
+	var key: String = "%s%s" % ["R" if name_at.x > 0.0 else "L", text]
+	if not groups.has(key):
+		groups[key] = { "text": text, "color": color, "at": [] as Array[Vector3] }
+	(groups[key]["at"] as Array[Vector3]).append(name_at)
+
+
+## One sign for each group of like spaces, over the middle one, left to right.
+func _name_groups(groups: Dictionary) -> Array[ZoomLabel]:
+	var names: Array[ZoomLabel] = []
+	for group: Dictionary in groups.values():
+		var at: Array[Vector3] = group["at"]
+		at.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
+		names.append(_name(at[(at.size() - 1) >> 1], group["text"], group["color"]))
+	names.sort_custom(func(a: ZoomLabel, b: ZoomLabel) -> bool: return a.position.x < b.position.x)
+	return names
 
 
 func _box(at: Vector3, size: Vector3, material: StandardMaterial3D) -> void:

@@ -18,8 +18,9 @@ const PHOBOS_SCENE: String = "res://scenes/phobos_hub.tscn"
 const DEIMOS_SCENE: String = "res://scenes/deimos_hub.tscn"
 const BELT_SCENE: String = "res://scenes/belt_hub.tscn"
 const MOON_HUB_SCENE: String = "res://scenes/moon_hub.tscn"
+const OWN_MOON_SCENE: String = "res://scenes/own_moon_hub.tscn"
 ## The moons' hubs, where the shuttle lands.
-const HUB_SCENES: Array[String] = [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, MOON_HUB_SCENE]
+const HUB_SCENES: Array[String] = [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, MOON_HUB_SCENE, OWN_MOON_SCENE]
 ## The most real time a take-off may hold a swap back, however slow the frames [PLACEHOLDER].
 const TAKE_OFF_CAP_S: float = 2.5
 const FADE_SECONDS: float = 0.1  # each way; ~0.2 s total per the Week 2 board
@@ -79,7 +80,7 @@ func toggle_farm_dome() -> void:
 		return  # no farm is open yet
 	if CoopWalkers.away_from_own_rover():
 		return  # only the rover goes anywhere
-	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, BeltClaim.SCENE_PATH, MOON_HUB_SCENE, MoonCave.SCENE_PATH]:
+	if current != null and current.scene_file_path in [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, BeltClaim.SCENE_PATH, MOON_HUB_SCENE, OWN_MOON_SCENE, MoonCave.SCENE_PATH]:
 		return  # the way home from a moon is the hub's return shuttle
 	var on_dome: bool = current != null and current.scene_file_path == DOME_SCENE
 	airlock_to(exit_path() if on_dome else DOME_SCENE)

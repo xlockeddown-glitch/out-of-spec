@@ -12,14 +12,14 @@ const AT: String = "at"
 
 
 ## True if a calibration can be made in `zone`: a zone a player can be in, not the farm or the
-## dome. A moon refuses the bench, so on a moon only Phobos has one (the Larder wing's), and a
-## long haul has none.
+## dome. A moon refuses the bench, so on a moon only Phobos has one (the Larder wing's). A long
+## haul and the farm's own moon have none.
 static func can_record(zone: String) -> bool:
 	if zone == "" or zone == ZonePresence.FARM or zone == ZonePresence.DOME:
 		return false
-	if not ZoneData.is_playable(StringName(zone)) or Shuttle.is_long_haul(zone):
+	if not ZoneData.is_playable(StringName(zone)):
 		return false
-	return not Shuttle.is_moon(zone) or zone == Shuttle.PHOBOS
+	return not Shuttle.is_away_place(zone) or zone == Shuttle.PHOBOS
 
 
 ## Records a calibration by `who` in `zone` at `depth` and `at` into `table` (the latest one

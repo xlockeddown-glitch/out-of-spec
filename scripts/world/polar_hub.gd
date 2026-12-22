@@ -177,7 +177,7 @@ func _tell_cold() -> void:
 	_told_warn = warn
 	if first and used <= 0.0:
 		return
-	_hud.push_log("COLD: " + PolarDepth.cold_text(used))
+	_hud.push_log(PolarDepth.cold_text(used))
 	if used > 0.0:
 		_tell_tip(&"polar_cold")
 

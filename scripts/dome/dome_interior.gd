@@ -74,6 +74,7 @@ var _holding_audit: bool = false
 var _pad_pointer: DomePadPointer
 ## The closer look at a tank.
 var closeup: TankCloseup
+var _house_wing: HouseWing
 ## The clickable the pad has picked; delegates to DomePadPointer.
 var _pad_pick: Clickable:
 	get:
@@ -93,9 +94,10 @@ var _use_text: String = ""
 ## fast-travel consoles, the certificate wall, the keepsake shelf and the triple-point
 ## cell name their own (none reads "Use").
 const VERB_BENCH: String = "Calibrate"
-## [PLACEHOLDER] The bench's own sign, and where it hangs from the station: along the foot of its table.
+## [PLACEHOLDER] The bench's own sign, and where it hangs from the station: on the front of its table, below the name
+## on the hygrometer's CAL DUE sticker beside it.
 const BENCH_SIGN: String = "CALIBRATION BENCH"
-const BENCH_SIGN_AT := Vector3(0.12, -0.86, 0.9)
+const BENCH_SIGN_AT := Vector3(0.0, -0.46, 0.68)
 const VERB_AIRLOCK: String = "Go outside"
 const VERB_PLAN_BOARD: String = "Plan the lab"
 const VERB_SPOOL: String = "Pick up"
@@ -274,11 +276,11 @@ func _ready() -> void:
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
-	var house_wing := HouseWing.new()
-	house_wing.name = "HouseWing"
-	add_child(house_wing)
-	house_ui.wing = house_wing
-	house_wing.opened.connect(house_ui.open)
+	_house_wing = HouseWing.new()
+	_house_wing.name = "HouseWing"
+	add_child(_house_wing)
+	house_ui.wing = _house_wing
+	_house_wing.opened.connect(house_ui.open)
 	var old_panel := HygrometerPanel.new()
 	old_panel.name = "HygrometerPanel"
 	old_panel.position = Vector3(-2.4, 2.45, -3.72)  # [PLACEHOLDER] spot, on the back wall left of the airlock
@@ -525,18 +527,24 @@ func _process(delta: float) -> void:
 	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
 	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()
+	_offer_silk()
 	_kestrel.visible = GameState.kestrel_present()
 	if _kestrel_click.enabled != _kestrel.visible:
 		_kestrel_click.enabled = _kestrel.visible
 		if Clickable.hovered == _kestrel_click:
 			Clickable.hovered = null
 	_show_mug_ring()
-	_pad_pointer.sync_state()
+	# The house has the buttons while a piece is placed, and the pick waits as under its panel.
+	if not _house_wing.placing():
+		_pad_pointer.sync_state()
 	_refresh_prompts()
 	_update_verb_prompt()
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var picked: bool = active_pick != null
 	var pick_line: String = "%s  ·  %s" % [_name_of(active_pick), _use_text] if picked else ""
+	if _house_wing.placing():
+		picked = true
+		pick_line = _house_wing.words()
 	var next_hint: String
 	if _toast_left > 0.0:
 		_toast_left -= delta
@@ -547,6 +555,9 @@ func _process(delta: float) -> void:
 		var shown: Clickable = Clickable.hovered
 		if picked:
 			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
+		elif QuestsUI.other_panel_open(get_tree()) or _house_wing.placing():
+			# What the pointer was on before is not what a click does now.
+			next_hint = _plain_hint()
 		elif shown == null or (closeup != null and closeup.click_steps_back(shown)):
 			# With the cup in hand its own words win; up close the line says what a click does there.
 			if _feeder.carrying:
@@ -555,15 +566,20 @@ func _process(delta: float) -> void:
 			else:
 				next_hint = _plain_hint()
 		else:
-			next_hint = shown.hint if shown.hint != "" else _plain_hint()
+			next_hint = SILK_HINT if _gives_silk(shown) else shown.hint if shown.hint != "" else _plain_hint()
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
 
 
-## The line when nothing else has it: the room's, or the closer look's while the lens is at a tank.
+## The line when nothing else has it: the room's, or the closer look's while the lens is at a tank. In
+## the house it is what the house says while a piece is placed. Under any other panel there is none.
 func _plain_hint() -> String:
 	var close: String = closeup.hint_text() if closeup != null else ""
-	return close if close != "" else _default_text
+	if close != "":
+		return close
+	if _house_wing.placing():
+		return _house_wing.words()
+	return "" if QuestsUI.other_panel_open(get_tree()) else _default_text
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which
@@ -587,10 +603,12 @@ func _update_verb_prompt() -> void:
 		_verb_prompt.clear()
 		return
 	_verb_prompt.label_camera = camera
-	_verb_prompt.point_at(camera.unproject_position(_pad_pointer.pick_point(active_pick)), VerbPrompt.verb_of(active_pick))
+	_verb_prompt.point_at(camera.unproject_position(_pad_pointer.pick_point(active_pick)), VERB_SILK if _gives_silk(active_pick) else VerbPrompt.verb_of(active_pick))
 
 
 func _name_of(item: Clickable) -> String:
+	if _gives_silk(item):
+		return SILK_NAME
 	return item.hint if item.hint != "" else String(item.name)
 
 
@@ -874,6 +892,7 @@ func _watch_moods() -> void:
 		_moody_tanks[tank] = tank.get_node("Inspect")
 	for tank: Terrarium in _moody_tanks:
 		_moody_tanks[tank].clicked.connect(_say_mood.bind(tank))
+		_moody_tanks[tank].clicked.connect(func() -> void: _silk_asked.erase(tank))
 		tank.sulk_changed.connect(_on_sulk_changed)
 
 
@@ -917,8 +936,44 @@ func _hang_guest_tanks() -> void:
 		click.clicked.connect(_on_kestrel_tank_clicked.bind(tank.species_id))
 		_moody_tanks[tank] = click
 		click.clicked.connect(_say_mood.bind(tank))
+		click.clicked.connect(func() -> void: _silk_asked.erase(tank))
 		tank.sulk_changed.connect(_on_sulk_changed)
 	_show_who_is_home()
+
+
+# --- A click on a tank whose silk is ready ------------------------------------------
+
+## [PLACEHOLDER] The hint line with the mouse on such a tank, and the pad's name and verb for it.
+const SILK_HINT: String = "Her silk is ready. Click the tank to take it."
+const SILK_NAME: String = "Silk ready"
+const VERB_SILK: String = "Take the silk"
+## The tanks whose silk was asked for and is still there: a friend's farm waits for the host, or the
+## host said no. The next click on one looks closer, and the one after that may ask again.
+var _silk_asked: Dictionary[Terrarium, bool] = {}
+
+
+## The status lines say to click the tank, so the click takes what its spool holds. The cup in hand
+## (FeederBox) comes first: it has the click then, and this leaves it alone.
+func _offer_silk() -> void:
+	for tank: Terrarium in _moody_tanks:
+		var click: Clickable = _moody_tanks[tank]
+		if not tank.spool_pickup.enabled:
+			_silk_asked.erase(tank)
+		if click.instead.is_valid() and not _gives_silk(click):
+			continue
+		var give: bool = tank.spool_pickup.enabled and not _silk_asked.has(tank)
+		if give != click.instead.is_valid():
+			click.instead = _take_silk.bind(tank) if give else Callable()
+
+
+func _gives_silk(click: Clickable) -> bool:
+	return click.instead.is_valid() and click.instead.get_object() == self
+
+
+func _take_silk(tank: Terrarium) -> void:
+	_silk_asked[tank] = true
+	_moody_tanks[tank].instead = Callable()
+	tank.spool_pickup.activate()
 
 
 # --- Food and water -----------------------------------------------------------------
