@@ -94,8 +94,6 @@ func test_the_leaflet_comes_once_and_only_to_who_has_been_to_phobos_with_a_licen
 		if gs.hullabaloo_voucher != Hullabaloo.NONE:
 			return "Not before somebody has been to Phobos."
 		gs._count_quest_action(THIRD, gs.REACHED_PREFIX + Shuttle.PHOBOS)
-		if gs.hullabaloo_voucher != Hullabaloo.NONE:
-			return "And not the same day."
 		for morning: int in 3:
 			gs._deliver_leaflet()
 		if gs.hullabaloo_voucher != Hullabaloo.HELD or _told(gs, "VISIT HULLABALOO") != 1:
@@ -123,6 +121,53 @@ func test_an_old_farm_gets_it_the_next_morning() -> String:
 				problem = "The next morning brings it: '%s'." % next.hullabaloo_voucher
 		next.free()
 		return problem)
+
+
+## The first flight to Phobos brings nothing that day, not on the way home either: the next morning does.
+func test_the_leaflet_comes_the_morning_after_the_first_phobos_visit() -> String:
+	return _with(func(gs: GameStateScript, _commands: Node) -> String:
+		gs.action_counts.clear()
+		while not (Shuttle.is_open(Shuttle.PHOBOS, GameClock.elapsed_days) and Shuttle.recall_problem(Shuttle.PHOBOS, GameClock.elapsed_days) == ""):
+			GameClock.elapsed_days += 0.5 * HOUR
+			if GameClock.get_day_index() > DAY + 14:
+				return "No window to Phobos in two weeks."
+		var day: int = GameClock.get_day_index()
+		gs._on_day_started(day)
+		if gs.hullabaloo_voucher != Hullabaloo.NONE:
+			return "Nobody has been to Phobos on the morning of the trip."
+		var said: String = gs.book_shuttle(Shuttle.PHOBOS, ALL, HOST)
+		if said != "" or not gs.has_reached(Shuttle.PHOBOS):
+			return "They fly to Phobos: '%s'." % said
+		for who: String in ALL:
+			gs.shuttle_home(who)
+		gs._end_due_trips()
+		if gs.hullabaloo_voucher != Hullabaloo.NONE or _told(gs, "VISIT HULLABALOO") != 0:
+			return "Not the same day: '%s'." % gs.hullabaloo_voucher
+		GameClock.elapsed_days = float(floori(GameClock.elapsed_days) + 1)
+		gs._on_day_started(day + 1)
+		return "" if gs.hullabaloo_voucher == Hullabaloo.HELD and _told(gs, "VISIT HULLABALOO") == 1 else "The next morning brings it: '%s'." % gs.hullabaloo_voucher)
+
+
+## The host alone hands it out: a guest's clock runs no morning, and one that ran anyway changes nothing.
+func test_a_guests_morning_leaves_the_voucher_and_the_phone_alone() -> String:
+	return _with(func(gs: GameStateScript, _commands: Node) -> String:
+		var was_guest: bool = FarmCommands.guest
+		var mornings: Array[int] = [0]
+		var count: Callable = func(_day: int) -> void: mornings[0] += 1
+		var told: Array[int] = [0]
+		gs.hullabaloo_voucher_changed.connect(func() -> void: told[0] += 1)
+		GameClock.day_started.connect(count)
+		FarmCommands.guest = true
+		GameClock.advance(1.0)
+		gs._on_day_started(DAY + 1)
+		FarmCommands.guest = was_guest
+		GameClock.day_started.disconnect(count)
+		if mornings[0] != 0:
+			return "A guest's clock runs no morning."
+		if gs.hullabaloo_voucher != Hullabaloo.NONE or told[0] != 0 or _told(gs, "VISIT HULLABALOO") != 0:
+			return "A guest's morning brings nothing: '%s', %s." % [gs.hullabaloo_voucher, gs.phone_log]
+		gs._on_day_started(DAY + 1)
+		return "" if gs.hullabaloo_voucher == Hullabaloo.HELD and told[0] == 1 else "The host's does.")
 
 
 # --- Booking ------------------------------------------------------------------------------------
@@ -198,18 +243,51 @@ func test_a_late_traveler_is_brought_home() -> String:
 		return "" if gs.shuttle_trips.is_empty() and gs.credits == wallet else "The recall is free, as on Phobos.")
 
 
+## The voucher went on the trip, and a trip that ends in the recall does not bring it back.
+func test_a_recalled_trip_keeps_the_voucher_spent() -> String:
+	return _with(func(gs: GameStateScript, _commands: Node) -> String:
+		var said: String = gs.book_shuttle(Shuttle.HULLABALOO, ALL, HOST)
+		if said != "" or gs.hullabaloo_voucher != Hullabaloo.USED:
+			return "They fly on it: '%s'." % said
+		GameClock.elapsed_days += 6.1 * HOUR
+		gs._end_due_trips()
+		if not gs.shuttle_trips.is_empty() or gs.place_of(HOST) != ZonePresence.FARM:
+			return "The recall brings them home."
+		GameClock.elapsed_days = float(floori(GameClock.elapsed_days) + 1)
+		gs._on_day_started(DAY + 1)
+		if gs.hullabaloo_voucher != Hullabaloo.USED or gs.credits != 500 or _told(gs, "VISIT HULLABALOO") != 0:
+			return "Spent stays spent, the next morning too: '%s', %d CR." % [gs.hullabaloo_voucher, gs.credits]
+		return "", 500, Hullabaloo.HELD)
+
+
 ## From the town one talks to who lives there and to nobody else, and the farm's work waits.
 func test_bunting_is_talked_to_in_town_only() -> String:
 	return _with(func(gs: GameStateScript, commands: Node) -> String:
-		if gs.npc_reach_problem(Hullabaloo.BUNTING, HOST) != Hullabaloo.line("bunting_far"):
-			return "Not from the farm: '%s'." % gs.npc_reach_problem(Hullabaloo.BUNTING, HOST)
+		var said: Variant = commands.execute(GUEST, &"talk_to_npc", [Hullabaloo.BUNTING])
+		if not is_same(said, Hullabaloo.line("bunting_far")) or gs.talked_today(Hullabaloo.BUNTING, GUEST):
+			return "Not from the farm: '%s'." % [said]
 		gs.book_shuttle(Shuttle.HULLABALOO, ALL, HOST)
-		if commands.execute(GUEST, &"talk_to_npc", [Hullabaloo.BUNTING]) is String and gs.npc_reach_problem(Hullabaloo.BUNTING, GUEST) != "":
-			return "A friend talks to them too: '%s'." % gs.npc_reach_problem(Hullabaloo.BUNTING, GUEST)
-		for other: String in NpcMoods.IDS:
-			if other != Hullabaloo.BUNTING and gs.npc_reach_problem(other, HOST) == "":
-				return "%s is not up there." % other
-		return "" if commands.execute(HOST, &"till", [Vector3i.ZERO]) == false else "The beds are at home.")
+		for who: String in [HOST, GUEST]:
+			said = commands.execute(who, &"talk_to_npc", [Hullabaloo.BUNTING])
+			if not is_same(said, "") or not gs.talked_today(Hullabaloo.BUNTING, who):
+				return "%s talks to them in town: '%s'." % [who, said]
+			for other: String in NpcMoods.IDS:
+				if other == Hullabaloo.BUNTING:
+					continue
+				said = commands.execute(who, &"talk_to_npc", [other])
+				if is_same(said, "") or gs.talked_today(other, who):
+					return "%s is not up there for %s: '%s'." % [other, who, said]
+		gs.shuttle_home(GUEST)
+		if gs.npc_reach_problem(Hullabaloo.BUNTING, GUEST) != Hullabaloo.line("bunting_far"):
+			return "Home again, they are out of earshot."
+		return "")
+
+
+func test_the_farms_work_waits_for_who_is_in_town() -> String:
+	return _with(func(gs: GameStateScript, commands: Node) -> String:
+		gs.book_shuttle(Shuttle.HULLABALOO, ALL, HOST)
+		var said: Variant = commands.execute(HOST, &"book_shuttle", [Shuttle.HULLABALOO, ALL])
+		return "" if is_same(said, CommandsScript.MOON_REFUSAL) and commands.execute(HOST, &"till", [Vector3i.ZERO]) == false else "The terminal and the beds are at home: '%s'." % [said])
 
 
 # --- The save and the guest -------------------------------------------------------------------------

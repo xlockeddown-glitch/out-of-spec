@@ -174,7 +174,7 @@ func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -
 	# Day trips: window lines, licensed line, and enabled Book buttons with their text.
 	var day_lines: Array[String] = _day_texts(ui)
 	for moon: String in Shuttle.MOONS:
-		if moon == Shuttle.HULLABALOO:  # hidden until Phobos is reached (test_hullabaloo_town.gd)
+		if moon == Shuttle.HULLABALOO:  # hidden until Phobos is reached; its own check is below
 			continue
 		var win: String = Shuttle.window_line(moon, exp_day)
 		if not day_lines.has(win):
@@ -185,6 +185,21 @@ func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -
 			problems.append("Book_%s should be visible, enabled only while its window is open" % moon)
 		elif btn.text != Shuttle.text("terminal_book") % Shuttle.moon_name(moon):
 			problems.append("Book_%s text mismatch: '%s'" % [moon, btn.text])
+	# Hullabaloo's card is hidden until somebody has been to Phobos; then it has its hours and its button.
+	var far_card: ShuttleUI.PlaceCard = ui._moon_cards[Shuttle.HULLABALOO]
+	var counts: Dictionary = GameState.action_counts.duplicate(true)
+	GameState.action_counts.clear()
+	ui._refresh()
+	if far_card.book.is_visible_in_tree():
+		problems.append("Hullabaloo's card should wait for Phobos")
+	GameState._count_quest_action(GameState.local_player_id, GameState.REACHED_PREFIX + Shuttle.PHOBOS)
+	ui._refresh()
+	if not far_card.book.is_visible_in_tree() or far_card.book.disabled == Shuttle.is_open(Shuttle.HULLABALOO, exp_day) \
+			or far_card.book.text != Shuttle.text("terminal_book") % Shuttle.moon_name(Shuttle.HULLABALOO) \
+			or not _texts(far_card.lines).has(Shuttle.window_line(Shuttle.HULLABALOO, exp_day)):
+		problems.append("Hullabaloo's card needs its hours and its button: %s, '%s'" % [_texts(far_card.lines), far_card.book.text])
+	GameState.action_counts = counts
+	ui._refresh()
 	if not day_lines.has(Shuttle.text("terminal_licensed")):
 		problems.append("Licensed day trips should show terminal_licensed")
 
@@ -651,7 +666,10 @@ func test_a_window_that_is_open_too_late_greys_the_book_button_with_the_reason()
 	var problems: Array[String] = []
 	GameState.lab_xp = GameState.xp_for_level(30)
 	for moon: String in Shuttle.MOONS:
-		if moon == Shuttle.HULLABALOO:  # its window shuts at 13:00, so no trip there is too late (slice 427)
+		if moon == Shuttle.HULLABALOO:  # its window shuts at 13:00, so no trip there is ever too late (slice 427)
+			var hours: Array = range(24 * 14).filter(func(i: int) -> bool: return Shuttle.is_open(moon, (i + 0.5) * HOUR))
+			if hours.size() != 4 * 14 or hours.any(func(i: int) -> bool: return Shuttle.recall_problem(moon, (i + 0.5) * HOUR) != ""):
+				problems.append("Hullabaloo is open four hours a day, and never too late: %s" % [hours])
 			continue
 		var late: float = -1.0
 		for i: int in 24 * 14:

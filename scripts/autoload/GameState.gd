@@ -7208,6 +7208,8 @@ func has_reached(zone: String) -> bool:
 ## Host, each morning: the leaflet from Hullabaloo, with its voucher. A farm that qualified long
 ## before there was a leaflet gets it the next morning like anybody else.
 func _deliver_leaflet() -> void:
+	if FarmCommands.guest:
+		return  # no morning runs on a guest (GameClock.advance); the host's word brings the voucher
 	if not Hullabaloo.leaflet_due(hullabaloo_voucher, shuttle_licensed, has_reached(Shuttle.PHOBOS)):
 		return
 	hullabaloo_voucher = Hullabaloo.HELD
