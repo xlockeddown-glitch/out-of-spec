@@ -195,6 +195,9 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	var held_zone: String = GameState.rover_zone
 	var held_moves: Dictionary = GameState.rover_transforms.duplicate()
 	var held_areas: Dictionary = GameState.walk_areas
+	# The mine lays out its own floor plan, which would stay for the next test file.
+	var held_plan: Array = [ZoneDepth.local_depth, ZoneDepth.local_layout, ZoneDepth.local_zone]
+	var held_arrival: Array = [ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
 	var parked := Transform3D(Basis(Vector3.UP, 0.75), Vector3(7.0, 0.0, 3.0))
 	GameState.rover_zone = "rover_zone_kept"
 	GameState.rover_transforms[GameState.TUNNEL_ROVER] = parked
@@ -232,6 +235,10 @@ func test_entering_and_leaving_keeps_the_rover_as_parked() -> String:
 	if mine._rover.global_transform != live or GameState.rover_transforms != expected:
 		problem = "The rebuilt mine must use the full live entry transform."
 	mine.free()
+	ZoneDepth.set_local(held_plan[0], held_plan[1], held_plan[2])
+	ZoneDepth.arrive_at = held_arrival[0]
+	ZoneDepth.arrive_pending = held_arrival[1]
+	ZoneDepth.arrive_from = held_arrival[2]
 	GameState.rover_zone = held_zone
 	GameState.rover_transforms = held_moves
 	GameState.walk_areas = held_areas

@@ -171,6 +171,8 @@ GODOT="C:/Godot/Godot_v4.7.2-stable_win64_console.exe" tools/gate.sh --jobs=2
 
 To run only some test files, add `-- --only=<pattern>`, for example `godot --headless --path . --script res://tests/run_tests.gd -- --only=gauge`. A pattern is a file name or part of one, or a glob on the whole name (`--only="test_belt_*.gd"`); separate several with commas or repeat the option. A pattern that matches no file, or an argument the runner does not know, fails the run. A subset run says so in its output and does not replace the full run.
 
+To find tests that lean on each other, add `--shuffle=7` (any whole number) to run the files in a mixed order, or `--shuffle=reverse` for last name first. It runs in one process and takes about half an hour. The same word gives the same order again, and `--only` leaves files out without moving the rest. So when a file fails only in a mixed run, repeat that run with `--only=<half of the files before it>,<the file>` and keep halving until one is left. Mend that one: it must put back what it changed. `tools/gate.sh` never mixes.
+
 ## Data
 
 `DataManager` loads each file in `data/` as-is. Arrays of `{ "id": ... }` objects are indexed by id (`get_record`, `get_records`); everything else is read by path (`get_value("instruments/hygrometer/max_permissible_error")`). Add new record sections to `RECORD_SECTIONS` in `scripts/autoload/DataManager.gd`.
