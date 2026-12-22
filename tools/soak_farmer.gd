@@ -77,7 +77,7 @@ func start(for_player: String, of_kind: String, with_commands: Node, with_words:
 		"quiet_": [QuietCase.HATCH_AT, QuietHouse.ID],
 		"maybe_": [MaybeCase.AREA],
 		"door_": [DoorGrease.spot()],
-		"walk_in_": [], "on_behalf_": [], "second_": [], "star_": [], "hut_": [], "credential_": [],
+		"walk_in_": [], "on_behalf_": [], "second_": [], "star_": [], "ping_": [PingCase.CASE_AT], "liar_": [LiarCase.BOARD_AT], "nana_": [NanaCase.RADIO_AT], "echo_": [EchoCase.NANA_AT], "hut_": [], "credential_": [],
 		"hygro_": ["dome"], "transfer_": ["dome"], "old_std_": ["dome"], "chet_": ["dome"], "certainty_": ["dome"], "recal_": ["dome"],
 	}
 
