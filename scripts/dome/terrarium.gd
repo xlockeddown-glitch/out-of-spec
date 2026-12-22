@@ -118,8 +118,10 @@ func mood_text() -> String:
 
 
 ## Before a molt it is dim, flat and still already, and after one it hides: neither is a sulk.
+## One that is away in the pairing tank has nobody here to sulk.
 func _can_sulk() -> bool:
-	return tarantula != null and tarantula.visible and _molt_scale == Vector3.ONE
+	return tarantula != null and tarantula.visible and _molt_scale == Vector3.ONE \
+			and not Pairing.in_tank(GameState, species_id if species_id != "" else String(GameState.dome_species_id))
 
 
 func _find_model() -> void:

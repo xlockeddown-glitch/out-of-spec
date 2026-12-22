@@ -320,7 +320,7 @@ func test_the_next_calibration_says_what_the_as_found_error_was() -> String:
 			return "The thermometer has nothing to do with it."
 		farm.get_sensor("humidity_generator").error = 0.0
 		farm.calibrate(GameState.HYGROMETER_ID, HOST)
-		if not _said(farm, "The hygrometer's as-found error was +2.20 percentage points (U = 0.82, k = 2). While it read 77.0 %, the air was nearer 74.8 %. The pair needed (75.0 to 79.0) %."):
+		if not _said(farm, "The hygrometer's as-found error was +2.20 percentage points (U = 0.82, k = 2). It drifts about 0.30 a day, so it was nearer +2.00 percentage points when the pair gave up, 0.7 d ago. While it read 77.0 %, the air got to about 75.0 %. The pair needed (75.0 to 79.0) %."):
 			return "The as-found error explains it: %s." % [farm.phone_log.slice(-3)]
 		if _said(farm, "doesn't explain it") or not farm.pairing_state["suspect"].is_empty():
 			return "It is explained, once."
@@ -330,6 +330,23 @@ func test_the_next_calibration_says_what_the_as_found_error_was() -> String:
 			else "The next calibration has no more to say.")
 
 
+## Drift goes on after the loss, and none of that was in the tank with them.
+func test_a_late_calibration_takes_off_the_drift_since_the_loss() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		_set_error(farm, GameState.THERMOMETER_ID, 0.0)
+		_set_error(farm, GameState.HYGROMETER_ID, 1.9)
+		_start(farm)
+		_pass(farm, 1.0)
+		_pass(farm, 9.0)
+		farm.get_sensor("humidity_generator").error = 0.0
+		farm.calibrate(GameState.HYGROMETER_ID, HOST)
+		if not _said(farm, "as-found error was +4.90 percentage points") or not _said(farm, "nearer +2.00 percentage points when the pair gave up, 9.7 d ago"):
+			return "The error then, not the error now: %s." % [farm.phone_log.slice(-3)]
+		if not _said(farm, "the air got to about 75.0 %") or _said(farm, "doesn't explain it"):
+			return "They left when the air reached the edge: %s." % [farm.phone_log.slice(-3)]
+		return "")
+
+
 ## A standard that is itself off hides that much of the error.
 func test_an_as_found_that_does_not_explain_it_points_at_the_standard() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
@@ -337,10 +354,10 @@ func test_an_as_found_that_does_not_explain_it_points_at_the_standard() -> Strin
 		_set_error(farm, GameState.HYGROMETER_ID, 1.9)
 		_start(farm)
 		_pass(farm, 1.0)
-		farm.get_sensor("humidity_generator").error = 0.5
+		farm.get_sensor("humidity_generator").error = 1.5
 		farm.calibrate(GameState.HYGROMETER_ID, HOST)
-		if not _said(farm, "as-found error was +1.70 percentage points") or not _said(farm, "That alone doesn't explain it."):
-			return "2.2 found against a standard 0.5 off is 1.7, inside the band: %s." % [farm.phone_log.slice(-3)]
+		if not _said(farm, "as-found error was +0.70 percentage points") or not _said(farm, "That alone doesn't explain it."):
+			return "2.2 found against a standard 1.5 off is 0.7, inside the band by more than U: %s." % [farm.phone_log.slice(-3)]
 		return "")
 
 
@@ -488,7 +505,7 @@ func test_a_save_with_a_sac_goes_on_and_an_old_save_has_an_empty_tank() -> Strin
 		_pass(farm, 3.0)
 		farm.pairing_state["slings"] = { Pairing.pair_key(CURLY, RIME): 6 }
 		farm.pairing_state["rest"] = { RIME: GameClock.elapsed_days + 1.0 }
-		farm.pairing_state["suspect"] = { "quantity": Pairing.HUMIDITY, "display": 70.0, "low": 65.0, "high": 75.0 }
+		farm.pairing_state["suspect"] = { "quantity": Pairing.HUMIDITY, "display": 70.0, "low": 65.0, "high": 75.0, "at": START_DAYS }
 		var now: float = GameClock.elapsed_days
 		var other: GameStateScript = _farm()
 		var problem: String = other.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))

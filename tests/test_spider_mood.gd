@@ -246,6 +246,22 @@ func test_empty_molted_and_pre_molt_tanks_show_no_sulk() -> String:
 		return "" if main.is_sulking() and main._sulk == 0.0 else "Out of the burrow, she should start to sulk again.", [])
 
 
+func test_a_spider_away_in_the_pairing_tank_leaves_no_sulk_behind() -> String:
+	return await _dome(func(dome: Node) -> String:
+		var main: Terrarium = dome.get_node("Terrarium")
+		_hidden(GameState.HYGROMETER_ID, 12.0)
+		_settle(dome)
+		if not main.is_sulking():
+			return "At home she sulks."
+		var id: String = main.species_id if main.species_id != "" else String(GameState.dome_species_id)
+		GameState.pairing_state["parents"] = [id, "cobalt_sentinel"]
+		var away: bool = not main.is_sulking() and main.mood_text() == ""
+		GameState.pairing_state["parents"] = []
+		if not away:
+			return "Her empty tank must not say she is facing the wall."
+		return "" if main.is_sulking() else "Home again, the climate is still wrong.", [])
+
+
 func test_reduced_effects_go_straight_to_the_pose_with_no_hop() -> String:
 	return await _dome(func(dome: Node) -> String:
 		var main: Terrarium = dome.get_node("Terrarium")

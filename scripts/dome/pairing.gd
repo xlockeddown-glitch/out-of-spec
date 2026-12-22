@@ -31,7 +31,7 @@ const STEP: float = 0.1
 const EPS: float = 0.000001
 const KEYS: Array[String] = ["stage", "parents", "set_humidity_pct", "set_temp_c", "with_temp", "started", "rest",
 	"slings", "hatched", "suspect"]
-const SUSPECT_KEYS: Array[String] = ["quantity", "display", "low", "high"]
+const SUSPECT_KEYS: Array[String] = ["quantity", "display", "low", "high", "at"]
 
 
 ## An empty tank, with nobody resting and no slings.
@@ -310,7 +310,7 @@ static func _lose(farm: Node, quantity: String, at: float) -> void:
 		[what] + names(state["parents"]) + [_days(num("rest_days")), label, value_text(display, quantity)]))
 	for id: String in state["parents"]:
 		state["rest"][id] = at + num("rest_days")
-	state["suspect"] = { "quantity": quantity, "display": display, "low": band[0], "high": band[1] }
+	state["suspect"] = { "quantity": quantity, "display": display, "low": band[0], "high": band[1], "at": snappedf(at, 0.001) }
 	state["stage"] = ""
 	state["parents"] = []
 
@@ -323,7 +323,8 @@ static func _drop_rested(state: Dictionary, now: float) -> bool:
 
 
 ## Host: after a calibration. The first one of the instrument a lost pairing named explains it: the
-## as-found error, and what the air must have been while the display read as it did.
+## as-found error, less the drift since the loss, and so what the air was when the pair gave up.
+## An air inside the band by more than U is not explained by that error.
 static func after_calibration(farm: Node, record: Dictionary) -> void:
 	var suspect: Dictionary = farm.pairing_state["suspect"]
 	if suspect.is_empty() or record.get("instrument_id") != QUANTITIES[suspect["quantity"]]["instrument"] or str(record.get("standard_id", "")) == "":
@@ -331,11 +332,19 @@ static func after_calibration(farm: Node, record: Dictionary) -> void:
 	var quantity: String = suspect["quantity"]
 	var sensor: DriftingSensor = farm.get_sensor(record["instrument_id"])
 	var band: Array[float] = [suspect["low"], suspect["high"]]
-	var air: float = float(suspect["display"]) - float(record["as_found"])
-	var text: String = "PAIRING TANK: The %s's as-found error was %s (U = %s, k = 2). While it read %s, the air was nearer %s. The pair needed %s." % [
-		instrument_label(record["instrument_id"]), sensor.format_value(record["as_found"]), SP811.number(float(record["standard_uncertainty"]), 2),
+	var as_found: float = record["as_found"]
+	var u: float = float(record["standard_uncertainty"])
+	var since: float = maxf(0.0, GameClock.elapsed_days - float(suspect["at"]))
+	var then: float = as_found - signf(as_found) * minf(sensor.daily_drift_rate * since, absf(as_found))
+	var air: float = float(suspect["display"]) - then
+	var text: String = "PAIRING TANK: The %s's as-found error was %s (U = %s, k = 2)." % [
+		instrument_label(record["instrument_id"]), sensor.format_value(as_found), SP811.number(u, 2)]
+	if since >= 0.05:
+		text += " It drifts about %s a day, so it was nearer %s when the pair gave up, %s d ago." % [
+			SP811.number(sensor.daily_drift_rate, 2), sensor.format_value(then), SP811.number(since, 1)]
+	text += " While it read %s, the air got to about %s. The pair needed %s." % [
 		value_text(suspect["display"], quantity), value_text(air, quantity), range_text(band, quantity)]
-	if holds(band, air):
+	if air > band[0] + u and air < band[1] - u:
 		# The as-found error is only as good as the standard it was found with.
 		text += " That alone doesn't explain it. When was the %s last certified?" % farm.instrument_name(str(record["standard_id"]))
 	farm.pairing_state["suspect"] = {}
@@ -489,7 +498,7 @@ static func problem(raw: Variant, kept: Array[String]) -> String:
 	if not suspect.is_empty():
 		if suspect.size() != SUSPECT_KEYS.size() or not suspect.has_all(SUSPECT_KEYS) or not suspect["quantity"] is String or not QUANTITIES.has(suspect["quantity"]):
 			return BAD % "suspect"
-		for key: String in ["display", "low", "high"]:
+		for key: String in ["display", "low", "high", "at"]:
 			if not suspect[key] is float or not is_finite(suspect[key]):
 				return BAD % "suspect"
 	return ""
