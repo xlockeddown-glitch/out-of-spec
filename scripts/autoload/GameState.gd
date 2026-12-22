@@ -2693,7 +2693,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	strays_caught = _strays_today()
 	phobos_finds_taken = _phobos_finds_today()
 	hullabaloo_finds_taken = PhobosDepth.prune(hullabaloo_finds_taken, GameClock.get_day_index())
-	belt_finds_taken =PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
+	belt_finds_taken = PhobosDepth.prune(belt_finds_taken, GameClock.get_day_index())
 	moon_finds_taken = PhobosDepth.prune(moon_finds_taken, GameClock.get_day_index())
 	floaters_today = BeltHazards.prune(floaters_today, GameClock.get_day_index())
 	_phobos_wiped.clear()
