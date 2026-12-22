@@ -1,15 +1,17 @@
 class_name ZoneMood
 extends MeshInstance3D
-## The mood of an underground floor: lamps out, smoke, dust, glitter, damp, an old inspection camera
-## or lamps that flicker. One see-through picture over the whole view, so it adds no lights and no
+## The mood of an underground floor: lamps out, smoke and an old inspection camera in the Colony Mine,
+## frost and an aurora in the Ice Caves, steam and drips in the Flooded Aquifer, and so on. One see-through picture over the whole view, so it adds no lights and no
 ## instances, and it looks the same over the cute and the classic look. Local only: every player works
 ## the mood out from the farm's seed, the depth and the day, and nothing is saved or sent.
 ##
 ## To use it in a zone:
 ##   var mood := ZoneMood.pick(zone, world_seed, depth, day)   # &"" on a plain floor
 ##   ZoneMood.add_to(camera, mood, depth, rover, spots, lamps) # spots stay clear, lamps glow
-##   hud.push_log(ZoneMood.line_for(mood))                     # on arrival
-## The Colony Mine is the only zone that does so far. All numbers and text are [PLACEHOLDER].
+##   hud.push_log(ZoneMood.line_for(zone, mood))               # on arrival
+## and give the zone its rows in KINDS_OF, LIGHT_KINDS_OF and LINES. The tunnel scenes do the rest in
+## basalt_tunnels.gd (_build_mood). Water, slick ice and labels are see-through or later in the draw
+## order, so they are drawn over a mood and never dimmed by it. All numbers and text are [PLACEHOLDER].
 
 const LIGHTS_OUT: StringName = &"lights_out"
 const SMOKY: StringName = &"smoky"
@@ -18,10 +20,31 @@ const GLITTER: StringName = &"glitter"
 const DAMP: StringName = &"damp"
 const OLD_FILM: StringName = &"old_film"
 const FLICKER: StringName = &"flicker"
+const FROST: StringName = &"frost"
+const BLUE_DUSK: StringName = &"blue_dusk"
+const BREATH: StringName = &"breath"
+const AURORA: StringName = &"aurora"
+const STEAM: StringName = &"steam"
+const VISOR_DRIPS: StringName = &"visor_drips"
+const RIPPLES: StringName = &"ripples"
+const DIVE_CAMERA: StringName = &"dive_camera"
 ## In the shader's order (its `kind` is the place here, from 1).
-const KINDS: Array[StringName] = [LIGHTS_OUT, SMOKY, DUSTY, GLITTER, DAMP, OLD_FILM, FLICKER]
-## The ones light enough for depth 1.
-const LIGHT_KINDS: Array[StringName] = [DUSTY, GLITTER, DAMP]
+const KINDS: Array[StringName] = [LIGHTS_OUT, SMOKY, DUSTY, GLITTER, DAMP, OLD_FILM, FLICKER,
+		FROST, BLUE_DUSK, BREATH, AURORA, STEAM, VISOR_DRIPS, RIPPLES, DIVE_CAMERA]
+## Each zone's own moods. How many there are must be a prime and at least the number of depths below
+## depth 1: that is what keeps two depths, and two days running, from sharing one (`_in_turn`).
+## Changing a zone's list or its order changes which floor gets which mood.
+const KINDS_OF: Dictionary[String, Array] = {
+	MineDepth.ZONE: [LIGHTS_OUT, SMOKY, DUSTY, GLITTER, DAMP, OLD_FILM, FLICKER],
+	IceDepth.ZONE: [FROST, BLUE_DUSK, BREATH, GLITTER, AURORA],
+	AquiferDepth.ZONE: [STEAM, VISOR_DRIPS, RIPPLES, FLICKER, DIVE_CAMERA],
+}
+## The ones light enough for depth 1 (a prime number of them too).
+const LIGHT_KINDS_OF: Dictionary[String, Array] = {
+	MineDepth.ZONE: [DUSTY, GLITTER, DAMP],
+	IceDepth.ZONE: [FROST, GLITTER, AURORA],
+	AquiferDepth.ZONE: [STEAM, VISOR_DRIPS, RIPPLES],
+}
 
 ## Of every 10 floors below depth 1 this many are plain, so a mood is something you notice.
 const PLAIN_OF_TEN: int = 4
@@ -44,15 +67,31 @@ const MAX_SPOTS: int = 24
 const MAX_LAMPS: int = 4
 const MAX_PEOPLE: int = 8
 
-## What the mine office has to say on arrival [PLACEHOLDER].
-const LINES: Dictionary[StringName, String] = {
-	LIGHTS_OUT: "MINE OFFICE: The lamps on this level passed inspection. The inspector could not see why not.",
-	SMOKY: "MINE OFFICE: The smoke is within tolerance. We measured it through the smoke. (Bad air is the green one.)",
-	DUSTY: "MINE OFFICE: The dust on this level was weighed twice. So was the dust on the scale.",
-	GLITTER: "MINE OFFICE: The sparkle is worth nothing. We had it valued by someone who was not looking at it.",
-	DAMP: "MINE OFFICE: Humidity is 100 percent, give or take 100 percent.",
-	OLD_FILM: "MINE OFFICE: The mine is fine. The inspection camera was last cleaned in year one.",
-	FLICKER: "MINE OFFICE: The lamps are on a steady supply. Steady means sometimes.",
+## What whoever runs the place has to say on arrival, by zone and kind [PLACEHOLDER].
+const LINES: Dictionary[String, Dictionary] = {
+	MineDepth.ZONE: {
+		LIGHTS_OUT: "MINE OFFICE: The lamps on this level passed inspection. The inspector could not see why not.",
+		SMOKY: "MINE OFFICE: The smoke is within tolerance. We measured it through the smoke. (Bad air is the green one.)",
+		DUSTY: "MINE OFFICE: The dust on this level was weighed twice. So was the dust on the scale.",
+		GLITTER: "MINE OFFICE: The sparkle is worth nothing. We had it valued by someone who was not looking at it.",
+		DAMP: "MINE OFFICE: Humidity is 100 percent, give or take 100 percent.",
+		OLD_FILM: "MINE OFFICE: The mine is fine. The inspection camera was last cleaned in year one.",
+		FLICKER: "MINE OFFICE: The lamps are on a steady supply. Steady means sometimes.",
+	},
+	IceDepth.ZONE: {
+		FROST: "DISPATCH: The frost is on your window, not on the floor. I have filed it under winter, with the rest.",
+		BLUE_DUSK: "DISPATCH: The ice is blue today. Blue is not a temperature, but the form had room for it.",
+		BREATH: "DISPATCH: The fog is 1 m deep, give or take 1 m. It is not a white-out. A white-out would have written ahead.",
+		GLITTER: "DISPATCH: I counted the sparkles twice and got two numbers. I have filed the average.",
+		AURORA: "DISPATCH: There is an aurora down there, under a roof. The instrument that says so is due for calibration. Enjoy it. Warmly, Dispatch.",
+	},
+	AquiferDepth.ZONE: {
+		STEAM: "VANCE: Steam is not a violation. I looked into it at length, and now my form is damp.",
+		VISOR_DRIPS: "VANCE: The drops are on your visor. A reading taken through a drop is a reading of the drop.",
+		RIPPLES: "VANCE: The light on the walls moves. The walls were measured this morning and do not.",
+		FLICKER: "VANCE: The lamp cable was certified for dry use. I have certified it again, as wet.",
+		DIVE_CAMERA: "VANCE: Your camera is certified to 30 m. The bubbles come from the camera. Do not cite the bubbles.",
+	},
 }
 
 var mood: StringName = &""
@@ -66,27 +105,36 @@ var _reduced: bool = false
 
 
 ## The mood of `depth` on `day`, or &"" for a plain floor. Below depth 1, as in MinePlans.plan_index:
-## no two depths share a mood on one day and no floor has the same one two days running. Every
-## KINDS.size() days the cycle slips by one more step, so a floor plan does not always bring the same
-## mood. Depth 1 is a draw of its own.
+## no two depths share a mood on one day and no floor has the same one two days running. Every so many
+## days as the zone has moods, the cycle slips by one more step, so a floor plan does not always bring
+## the same mood. Depth 1 has the light ones only: in the mine a draw of its own, elsewhere in turn
+## too, and plain on a day depth 2 has the same.
 static func pick(zone: String, world_seed: int, depth: int, day: int) -> StringName:
-	if depth <= 0:
+	if depth <= 0 or not KINDS_OF.has(zone):
 		return &""
 	var here: int = ZoneDepth.stream(world_seed, zone, depth, day)
 	if ZoneDepth.draw(here, PLAIN_TAG, 10) < (PLAIN_OF_TEN if depth > 1 else PLAIN_OF_TEN_FIRST):
 		return &""
-	if depth == 1:
-		return LIGHT_KINDS[ZoneDepth.draw(here, LIGHT_TAG, LIGHT_KINDS.size())]
-	var count: int = KINDS.size()
+	if depth > 1:
+		return _in_turn(KINDS_OF[zone], zone, world_seed, depth, day)
+	var light: Array = LIGHT_KINDS_OF[zone]
+	if zone == MineDepth.ZONE:
+		return light[ZoneDepth.draw(here, LIGHT_TAG, light.size())]
+	var mood_here: StringName = _in_turn(light, zone, world_seed, depth, day)
+	return mood_here if mood_here != pick(zone, world_seed, 2, day) else &""
+
+
+static func _in_turn(kinds: Array, zone: String, world_seed: int, depth: int, day: int) -> StringName:
+	var count: int = kinds.size()
 	var base: int = ZoneDepth.stream(world_seed, zone, 0, 0)
 	var depth_step: int = 1 + ZoneDepth.draw(base, DEPTH_STEP_TAG, count - 1)
 	var day_step: int = 1 + ZoneDepth.draw(base, DAY_STEP_TAG, count - 1)
 	var turn: int = posmod(day, count) + posmod(floori(float(day) / count), count)
-	return KINDS[posmod(ZoneDepth.draw(base, START_TAG, count) + depth * depth_step + turn * day_step, count)]
+	return kinds[posmod(ZoneDepth.draw(base, START_TAG, count) + depth * depth_step + turn * day_step, count)]
 
 
-static func line_for(kind: StringName) -> String:
-	return LINES.get(kind, "")
+static func line_for(zone: String, kind: StringName) -> String:
+	return (LINES.get(zone, {}) as Dictionary).get(kind, "")
 
 
 ## How bright flickering lamps are at `seconds`, 0.35 to 1: two slow waves, so it never turns more than
