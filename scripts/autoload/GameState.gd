@@ -1380,12 +1380,12 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["fish_market",
-	"traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
+	"fish_market",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
