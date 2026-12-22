@@ -5,8 +5,8 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill",
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
@@ -69,6 +69,7 @@ var _head: Node3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _cup: Node3D
+var _knitting: bool = false
 var _icon: Sprite3D
 var _mood: String = ""
 var _time: float = 0.0
@@ -136,6 +137,9 @@ func advance(delta: float) -> void:
 	if npc_id == "rill":
 		# The bent arm keeps the clipboard against the chest.
 		_arms[0].rotation = Vector3(-0.05 * front, 0, 0)
+	if _knitting:  # Slice 462: both hands stay on the needles, whatever she thinks of you.
+		for i: int in 2:
+			_arms[i].rotation = Vector3(0.85 + 0.07 * sin(_time * 5.0 + i * PI), 0, -SIDES[i] * 0.42)
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
@@ -171,6 +175,8 @@ func _billboards(close: bool) -> void:
 		tag.position.y = 2.06
 	elif npc_id == "ondine":
 		tag.position.y = 2.3
+	elif npc_id == "nana":
+		tag.position.y = 2.06
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:
@@ -230,6 +236,9 @@ func _build() -> void:
 	_body = _joint(self, "Body", Vector3.ZERO)
 	_upper = _joint(_body, "Upper", Vector3(0, 3, 0))
 	_head = _joint(_upper, "Head", Vector3(0, 2.2, 0))
+	if npc_id == "nana":  # slice 462: round all over in the cute look, so she is built apart.
+		_nana()
+		return
 	var width: float = 2.9 if npc_id == "bram" else 2.0 if npc_id == "lin" else 2.5
 	var cloth: Color = NAVY if npc_id == "bram" else COAT if npc_id == "lin" else CLOAK
 	var hand: Color = Color("#d99b78") if npc_id == "bram" else DARK
@@ -721,3 +730,75 @@ func _ondine() -> void:
 		_box(pencils, Vector3(side * 1.42, 0.22, -1.08), Vector3(0.16, 0.16, 0.3), DARK).rotation.x = 0.2
 	var chart := _joint(_arms[1], "Chart", Vector3(-0.3, -1.8, -0.75))
 	_box(chart, Vector3.ZERO, Vector3(1.9, 1.4, 0.1), CREAM).rotation.x = -0.3
+
+
+## A soft shape in the cute look, a plain block in the classic one, `size` across either way.
+func _soft(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+	var part: MeshInstance3D = _box(parent, at, size, tint)
+	if CuteLook.enabled():
+		var ball := SphereMesh.new()
+		ball.radius = 0.5
+		ball.height = 1.0
+		ball.radial_segments = 24
+		ball.rings = 12
+		ball.material = _materials[tint]
+		part.mesh = ball
+		part.scale = size * V
+	return part
+
+
+## Gives Nana Bea her needles, and whatever is on them today, to hold in front of her.
+func knit() -> void:
+	if _upper == null or _knitting:
+		return
+	_knitting = true
+	var work := _joint(_upper, "Knitting", Vector3(0, 0.35, -2.5))
+	for side: float in SIDES:
+		_box(work, Vector3(side * 0.6, 0.35, 0), Vector3(0.12, 1.9, 0.12), BRASS).rotation.z = side * 0.95
+	for row: int in 5:
+		_box(work, Vector3(0, -0.15 - row * 0.42, 0), Vector3(1.3, 0.42, 0.24), Color("#5f9a6a") if row % 2 == 0 else CREAM)
+	advance(0.0)
+
+
+## Nana Bea (slice 462): small and round, a silver bun, a big knitted cardigan with cream
+## bands, and driving goggles pushed up where she can find them.
+func _nana() -> void:
+	var skin := Color("#e3ab87")
+	var wool := Color("#c2577a")
+	var cream := Color("#f6e9cf")
+	var silver := Color("#d9dce3")
+	var strap := Color("#6b4632")
+	_body.scale = Vector3.ONE * 0.69
+	for side: float in SIDES:
+		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * 0.85, 0, 0))
+		_legs.append(leg)
+		_soft(leg, Vector3(0, 1.6, 0), Vector3(1.4, 2.6, 1.4), Color("#4d5a7c"))
+		_soft(leg, Vector3(0, 0.5, -0.15), Vector3(1.4, 1.0, 1.8), strap)
+		var arm := _joint(_upper, "ArmL" if side < 0 else "ArmR", Vector3(side * 1.95, 1.75, 0))
+		_arms.append(arm)
+		_soft(arm, Vector3(0, -0.65, 0), Vector3(1.3, 2.4, 1.5), wool)
+		_soft(arm, Vector3(0, -1.55, 0), Vector3(1.24, 0.6, 1.44), cream)
+		_soft(arm, Vector3(0, -2.0, -0.06), Vector3(0.84, 0.8, 0.94), skin)
+	# The cardigan: her size and a half, with two cream bands and three brass buttons.
+	_soft(_upper, Vector3(0, 0.75, 0), Vector3(4.1, 3.7, 3.2), wool)
+	for band: Array in [[0.0, 3.86, 3.0], [1.0, 4.16, 3.26]]:
+		_soft(_upper, Vector3(0, band[0], 0), Vector3(band[1], 0.42, band[2]), cream)
+	for up: float in [0.5, 1.45]:
+		_soft(_upper, Vector3(0, up, -1.6), Vector3(0.34, 0.34, 0.2), BRASS)
+	_soft(_upper, Vector3(0, 2.25, 0), Vector3(2.7, 0.7, 2.4), cream)
+	# Her head, and hair that has been up since five this morning.
+	_soft(_head, Vector3(0, 1.2, 0), Vector3(2.7, 2.5, 2.5), skin)
+	_soft(_head, Vector3(0, 1.8, 0.35), Vector3(2.94, 2.0, 2.56), silver)
+	_soft(_head, Vector3(0, 3.05, 0.5), Vector3(1.6, 1.35, 1.6), silver)
+	for side: float in SIDES:
+		_soft(_head, Vector3(side * 1.2, 1.5, -0.4), Vector3(0.7, 1.1, 1.1), silver)
+		_soft(_head, Vector3(side * 0.56, 1.08, -1.2), Vector3(0.32, 0.46, 0.2), DARK)
+		_soft(_head, Vector3(side * 0.56, 1.52, -1.16), Vector3(0.62, 0.15, 0.2), silver).rotation.z = side * 0.14
+		_soft(_head, Vector3(side * 0.92, 0.7, -1.02), Vector3(0.52, 0.34, 0.24), Color("#dd8877"))
+	_soft(_head, Vector3(0, 0.84, -1.28), Vector3(0.36, 0.3, 0.3), Color("#d3946f"))
+	_soft(_head, Vector3(0, 0.42, -1.14), Vector3(0.7, 0.13, 0.16), Color("#9a4a42"))
+	var goggles := _joint(_head, "Goggles", Vector3(0, 2.2, 0))
+	_soft(goggles, Vector3(0, 0, 0.2), Vector3(3.0, 0.4, 2.76), strap)
+	for side: float in SIDES:
+		_soft(goggles, Vector3(side * 0.62, 0.06, -1.12), Vector3(1.16, 0.96, 0.5), BRASS)
+		_soft(goggles, Vector3(side * 0.62, 0.06, -1.3), Vector3(0.84, 0.66, 0.34), Color("#a9d8e6"))

@@ -160,6 +160,8 @@ func _ready() -> void:
 		_build_b_shift_props()
 	if area.id == QuietHouse.ID:
 		_build_quiet_house_props()
+	if area.id == SingingCave.ID:
+		_build_singing_cave_props()
 	_build_hud()
 	_readout.text = readout_text()
 	if area.id == MaybeShed.ID and MaybeUI.first_visit():
@@ -1104,7 +1106,7 @@ func _build_floor_and_walls() -> void:
 			var at: Vector3 = area.cell_to_world(cell)
 			if area.char_at(cell) == WalkArea.WALL:
 				if _touches_floor(cell):
-					if area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID]:  # These have their own cutaway walls (slices 376, 420 and 422).
+					if area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID]:  # These have their own cutaway walls (slices 376, 420, 422 and 462).
 						_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 				continue
@@ -1292,6 +1294,20 @@ func _build_b_shift_props() -> void:
 	for station: String in BShift.CELLS:
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), (BridgeCase.line("verb_note") if station in SticksCase.PEOPLE and BridgeCase.is_up(GameState, station) else SticksCase.line("stations/" + station))]
 		_click(area.cell_to_world(BShift.CELLS[station]), hint, SticksUI.open_for.bind(self, station), "b_shift:" + station, true)
+
+
+## The singing cave (slice 462): the stones and the curtains are clicked or walked up to.
+func _build_singing_cave_props() -> void:
+	_torch.visible = false
+	GameState.phone_message.connect(_toast)
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var room := SingingCaveRoom.new()
+	_root.add_child(room)
+	room.build(self)
+	for stone: int in SingingCave.STONES.size():
+		_click(area.cell_to_world(SingingCave.STONES[stone]), SingingCaveRoom.stone_hint(stone), EchoUI.open_stone.bind(self, stone), "echo_stone:%d" % stone, true)
+	for nook: int in SingingCave.NOOKS.size():
+		_click(area.cell_to_world(SingingCave.front(nook)), SingingCaveRoom.nook_hint(nook), EchoUI.open_nook.bind(self, nook), "echo_nook:%d" % nook, true)
 
 
 ## Slice 422: the Quiet House's lounge.

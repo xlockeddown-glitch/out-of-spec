@@ -476,7 +476,9 @@
         "kindest_liar_offer": "[PLACEHOLDER] Before we go looking for Mother's rover I want to know how far to trust the ranges we plan by. Ballast checks its range eye every morning against a brass stud in the hold, and writes it all down. Ask it for a page, would you? It adores being asked.",
         "kindest_liar_done": "[PLACEHOLDER] A log I can plan by, and a robot that says its errors out loud. Wide rings, then, and an honest search. Ballast says it knows how fast Mother's rover left, to a real number. I think we had better hear it.",
         "nana_at_large_offer": "[PLACEHOLDER] The radio has been blinking at us for days. I think it's Mother. Ballast thinks it's a fault. Would you answer it? She likes a new voice, and she has heard all of ours.",
-        "nana_at_large_done": "[PLACEHOLDER] Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today."
+        "nana_at_large_done": "[PLACEHOLDER] Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today.",
+        "singing_cave_offer": "[PLACEHOLDER] She has the kettle on in there, and she won't say where. She says we'll hear her. We do. From everywhere. Would you go in and find which one is her?",
+        "singing_cave_done": "[PLACEHOLDER] That's five chairs at our table, counting yours, and nobody is missing. I've checked twice. The ship is nearly ready to go somewhere. Or to stay. I'll need to think about that one."
       }
     },
     "masa": {

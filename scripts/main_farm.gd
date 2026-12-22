@@ -131,6 +131,7 @@ var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
 var _liar_world: LiarWorld  # slice 456
 var _nana_world: NanaWorld  # slice 460
+var _nana_home: NanaHome  # slice 462
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -279,6 +280,8 @@ func _ready() -> void:
 		_climb_out_of_b_shift()
 	elif QuietHouse.take_arrival():
 		_leave_quiet_house()
+	elif SingingCave.take_arrival():
+		_leave_cave()
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -313,6 +316,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_liar_world)
 	_nana_world = NanaWorld.build()  # slice 460: the radio, the places Nana left and the cave's mouth
 	$WorldView/WorldViewport/World.add_child(_nana_world)
+	_nana_home = NanaHome.build()  # slice 462: Nana Bea by the ship, once she is out of the cave
+	$WorldView/WorldViewport/World.add_child(_nana_home)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -875,7 +880,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _nana_target(), _second_target(), _star_target(), _ping_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1262,6 +1267,66 @@ func _nana_hint() -> String:
 	if next.is_empty() or me.distance_to(next["at"]) > NanaCase.HINT_M or me.distance_to(next["at"]) <= NanaCase.REACH_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 462: E at the mouth of the singing cave, or at Nana Bea by the ship.
+func _echo_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var use: Dictionary = EchoCase.use_at(GameState.second_state, EchoCase.open(GameState), ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "echo": use["echo"]}
+
+
+func _use_echo(what: String) -> void:
+	match what:
+		"door":
+			_ask_into_cave()
+		"home":
+			EchoUI.open_home(self)
+		"talk":
+			_hud.push_log(EchoCase.said_today(GameClock.get_day_index()))
+			ConversationUI.open_for(self, EchoCase.NANA)
+
+
+func _echo_hint() -> String:
+	if not EchoCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = EchoCase.next_spot(GameState.second_state)
+	if next.is_empty() or me.distance_to(next["at"]) > EchoCase.HINT_M or me.distance_to(next["at"]) <= EchoCase.REACH_M:
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## In at the cave's mouth, once the host says so. The rover waits where it is.
+func _ask_into_cave() -> void:
+	var answer: Variant = await FarmCommands.request(&"echo_enter", [])
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(SingingCave.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
+## Out again: on foot at the mouth, with the rover where it was parked.
+func _leave_cave() -> void:
+	if not GameState.rover_is_away(_rover.rover_id):
+		_rover.global_transform = ZoneDepth.arrive_at
+	var mouth: Vector2 = EchoCase.mouth(GameState.second_state)
+	if GameState.place_of(GameState.local_player_id) != ZonePresence.FARM or not mouth.is_finite():
+		return
+	var at: Vector3 = SingingCave.door_spot(GameState.dug, mouth)
+	if FarmCommands.guest:
+		CoopWalkers.went_out(at.x, at.z)
+	else:
+		CoopWalkers.stand(GameState.local_player_id, at)
 
 
 ## Slice 455: E at the ping set's case, at the spot marked on its map, or at Nana Bea's pod.
@@ -1705,7 +1770,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), _echo_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -2712,6 +2777,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and str(verb_target().get("echo", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 462: into the singing cave, and Nana Bea by the ship
+		_use_echo(str(verb_target()["echo"]))
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("nana", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 460: the radio, the places Nana left and the cave
 		_use_nana(verb_target())

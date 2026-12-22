@@ -58,7 +58,7 @@ const ON_FOOT: Array[StringName] = [
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
-	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"echo_home",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_plant", &"claim_pull",
 	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
@@ -143,6 +143,8 @@ var _zone_day: int = 0
 var _hatch_pass: Dictionary = {}
 ## Host: the same for the Quiet House and its front door (slice 422).
 var _house_pass: Dictionary = {}
+## And who may go into the singing cave (slice 462).
+var _cave_pass: Dictionary = {}
 
 
 func _ready() -> void:
@@ -816,6 +818,7 @@ func leave_area(player_id: String) -> void:
 	WalkPuzzles.forget_player(player_id)
 	var from_b_shift: bool = is_in_area(player_id, BShift.ID)
 	var from_quiet_house: bool = is_in_area(player_id, QuietHouse.ID)
+	var from_cave: bool = is_in_area(player_id, SingingCave.ID)
 	if in_area.erase(player_id):
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
@@ -823,6 +826,8 @@ func leave_area(player_id: String) -> void:
 			_up_the_ladder(player_id)
 		if from_quiet_house:
 			_out_of_the_house(player_id)
+		if from_cave:
+			_out_of_the_cave(player_id)
 		if player_id == farm.local_player_id and _is_guest():
 			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, ""])
 
@@ -870,6 +875,27 @@ func _may_enter_quiet_house(player_id: String, area: WalkArea, at: Vector3) -> b
 		and farm.place_of(player_id) == ZonePresence.FARM and QuietHouse.on_floor(area, at)
 
 
+## Host: a guest who leaves the singing cave stands at its mouth, on foot, in the same way
+## (slice 462).
+func _out_of_the_cave(player_id: String) -> void:
+	if _is_guest() or player_id == farm.local_player_id or player_id not in farm.players_present():
+		return
+	var mouth: Vector2 = EchoCase.mouth(farm.second_state)
+	if farm.place_of(player_id) == ZonePresence.FARM and mouth.is_finite():
+		stand(player_id, SingingCave.door_spot(farm.dug, mouth), Time.get_ticks_msec() + ARRIVAL_MS)
+
+
+## Host: `player_id` asked at the cave's mouth and may go in.
+func open_cave_door(player_id: String) -> void:
+	_cave_pass[player_id] = true
+
+
+## Host: the singing cave is entered on foot, and any floor cell will do, as in B Shift.
+func _may_enter_cave(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	return _cave_pass.has(player_id) and EchoCase.open(farm) \
+		and farm.place_of(player_id) == ZonePresence.FARM and SingingCave.on_floor(area, at)
+
+
 ## The bench end goes back to Tibby when its holder leaves (slice 376).
 func _release_bench(player_id: String) -> void:
 	if farm != null and farm.get("maybe_holder") == player_id and not _is_guest():
@@ -911,6 +937,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	if area_id == "":
 		_hatch_pass.erase(player_id)
 		_house_pass.erase(player_id)
+		_cave_pass.erase(player_id)
 		leave_area(player_id)
 		return
 	var area: WalkArea = WalkArea.get_area(area_id)
@@ -982,6 +1009,8 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
 		return _may_enter_b_shift(player_id, area, at)
 	if area.id == QuietHouse.ID:  # slice 422
 		return _may_enter_quiet_house(player_id, area, at)
+	if area.id == SingingCave.ID:  # slice 462
+		return _may_enter_cave(player_id, area, at)
 	if is_out(player_id):
 		return false
 	var entry: Array = _area_entries().get(area.id, [])
@@ -1181,6 +1210,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 func _on_player_left(player_id: String) -> void:
 	_hatch_pass.erase(player_id)
+	_cave_pass.erase(player_id)
 	_house_pass.erase(player_id)
 	leave_area(player_id)
 	on_moon.erase(player_id)

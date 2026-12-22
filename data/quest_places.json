@@ -37,6 +37,8 @@
     "ping_case": { "name": "The ping set's case, by the ship" },
     "nana_radio": { "name": "The ship's radio" },
     "nana_next": { "name": "Where Nana was" },
+    "nana_cave": { "name": "The cave that hums" },
+    "nana_home": { "name": "Nana Bea", "person": "nana" },
     "roz": { "name": "Roz", "person": "roz" },
     "rick": { "name": "Rick", "person": "rill" },
     "kestrel": { "name": "Kestrel", "person": "kestrel" }
@@ -99,6 +101,7 @@
     "three_rings": { "borrow": "ping_case" },
     "kindest_liar": { "page": "quill_ship", "count": "quill_ship", "times": "quill_ship", "ask": "quill_ship", "choose": "quill_ship", "told": "quill_ship" },
     "nana_at_large": { "call": "nana_radio", "choose": "nana_radio", "find": "nana_next", "cave": "nana_next" },
+    "singing_cave": { "enter": "nana_cave", "listen": "nana_cave", "find": "nana_cave", "tea": "nana_cave", "home": "nana_home" },
     "short_measure": { "ask": "buying_meter", "check": "buying_meter", "weigh": "buying_meter", "name": "buying_meter", "settle": "buying_meter" },
     "old_props": { "shore": "mine_pad", "lift": "mine_pad" },
     "colonists_set": { "cases": "mine_pad" },

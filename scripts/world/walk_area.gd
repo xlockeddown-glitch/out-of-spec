@@ -151,6 +151,7 @@ static func _build() -> void:
 	_registry[MaybeShed.ID] = MaybeShed.build()
 	_registry[BShift.ID] = BShift.build()
 	_registry[QuietHouse.ID] = QuietHouse.build()
+	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -322,6 +323,11 @@ func targets() -> Array:
 	if id == QuietHouse.ID:
 		for station: String in QuietHouse.CELLS:
 			out.append(["quiet_house", station, QuietHouse.CELLS[station]])
+	if id == SingingCave.ID:
+		for stone: int in SingingCave.STONES.size():
+			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])
+		for nook: int in SingingCave.NOOKS.size():
+			out.append(["echo_nook", str(nook), SingingCave.front(nook)])
 	for pair: Array in [["lever", levers], ["cache", caches], ["breaker", breakers], ["keypad", keypads], ["bulkhead", bulkheads], ["log", logs], ["stairs", stairs]]:
 		for entry: Dictionary in pair[1]:
 			out.append([pair[0], str(entry["id"]), entry["cell"]])

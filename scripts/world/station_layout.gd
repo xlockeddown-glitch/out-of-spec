@@ -181,6 +181,10 @@ static func site_at(id: String) -> Vector2:
 			return NanaCase.RADIO_AT
 		"nana_next":
 			return NanaCase.here(NanaCase.of(GameState.second_state))
+		"nana_cave":
+			return EchoCase.mouth(GameState.second_state)
+		"nana_home":
+			return EchoCase.NANA_AT
 		"on_behalf_next":
 			return OnBehalfCase.next_spot(GameState)
 		"river_bank":

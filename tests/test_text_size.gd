@@ -16,6 +16,7 @@ const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
 const PairingTest := preload("res://tests/test_pairing_ui.gd")
 const LiarUiTest := preload("res://tests/test_liar_ui.gd")
 const NanaUiTest := preload("res://tests/test_nana_ui.gd")
+const EchoUiTest := preload("res://tests/test_echo_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 const LineTest := preload("res://tests/test_line_ui.gd")
@@ -219,6 +220,15 @@ func test_every_panel_fits_at_each_size() -> String:
 			GameState.quest_state.erase(NanaCase.QUEST_ID)
 			GameState.second_state.erase(NanaCase.KEY)
 			GameState.second_secret.erase(NanaCase.KEY)
+			# The singing cave's stone at its fullest, with every mark made, and a page of tea.
+			var cave := EchoUiTest.new()
+			for face: String in ["stone_marked", "curtain_missed", "tea"]:
+				var echo_problem: String = await cave.shown_in(holder, face, _outside)
+				if echo_problem != "":
+					out.append("EchoUI %s at %s: %s" % [face, size, echo_problem])
+			GameState.quest_state.erase(EchoCase.QUEST_ID)
+			GameState.second_state.erase(EchoCase.KEY)
+			GameState.second_secret.erase(EchoCase.KEY)
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)
