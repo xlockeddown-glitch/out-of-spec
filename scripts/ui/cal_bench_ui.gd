@@ -782,6 +782,19 @@ func _certificate_text(instrument_id: String) -> String:
 	return out
 
 
+## What a calibration that didn't fail did to the interval. A pass can leave it where it is
+## (at the longest the unit's drift allows) or cut it (an older save let it grow past that).
+static func interval_verdict(record: Dictionary) -> String:
+	var change: int = int(record["interval_days"]) - int(record["previous_interval_days"])
+	if change > 0:
+		return "Interval lengthened."
+	if change < 0:
+		return "Interval cut to the longest its drift allows."
+	if not record["on_time"] or record["result"] != CalUncertainty.PASS:
+		return "Interval unchanged."
+	return "Interval already at its longest." if record["interval_evidence"] else "Too soon after the last calibration to change the interval."
+
+
 func _on_calibrate_pressed() -> void:
 	if _glitch_layer.web_id != "":
 		_brush_web()
@@ -894,13 +907,13 @@ func _on_calibrate_pressed() -> void:
 		_result_label.text = "AS-FOUND OUT OF TOLERANCE: FAIL. Interval shortened, logged for audit. " + interval_note
 	elif result == CalUncertainty.INDETERMINATE:
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "AS-FOUND INSIDE MPE BUT OUTSIDE THE ACCEPTANCE LIMIT: INDETERMINATE. Counts as a pass; interval unchanged. " + interval_note
+		_result_label.text = "AS-FOUND INSIDE MPE BUT OUTSIDE THE ACCEPTANCE LIMIT: INDETERMINATE. Counts as a pass. %s " % interval_verdict(record) + interval_note
 	elif record["on_time"] and record["interval_evidence"]:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, ON TIME: PASS. Interval lengthened. " + interval_note
+		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, ON TIME: PASS. %s " % interval_verdict(record) + interval_note
 	elif record["on_time"]:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT: PASS. Too soon after the last calibration to change the interval. " + interval_note
+		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT: PASS. %s " % interval_verdict(record) + interval_note
 	else:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, LATE: PASS. Interval unchanged. " + interval_note
+		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, LATE: PASS. %s " % interval_verdict(record) + interval_note
 	if str(record.get("cal_initials", "")) != "":
 		_result_label.text += " Calibrated by %s." % str(record["cal_initials"])
 	if MinigameScore.grade_line(record) != "":
