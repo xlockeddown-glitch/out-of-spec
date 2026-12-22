@@ -17,6 +17,8 @@ var _speech_in: float
 var _speech_left: float
 var _line: int
 var _placed: bool
+## How much of the usual hop it has: a thing on wheels has none.
+var _hop: float = 1.0
 
 
 static func sync(parent: Node3D, followers: Dictionary, targets: Dictionary, area: WalkArea, delta: float) -> void:
@@ -42,6 +44,14 @@ static func sync(parent: Node3D, followers: Dictionary, targets: Dictionary, are
 
 func _ready() -> void:
 	var row := Pets.species(species_id)
+	if Pets.is_bought(species_id):
+		_visual = PetModel.make(species_id)
+		_hop = (_visual as PetModel).hop
+		_visual.scale = Vector3.ONE * PetModel.FARM_SCALE
+		add_child(_visual)
+		_add_bubble()
+		_bubble.position.y = (_visual as PetModel).tall_m * PetModel.FARM_SCALE + 0.35
+		return
 	var animal: StringName = row["source_animals"][0]
 	var wild := DataManager.get_record(&"animals", animal, "groups")
 	var model_path: String = row.get("model_path", wild.get("model_path", ""))
@@ -66,6 +76,10 @@ func _ready() -> void:
 		crystal.rotation.y = PI / 4.0
 		_visual.add_child(crystal)
 	add_child(_visual)
+	_add_bubble()
+
+
+func _add_bubble() -> void:
 	_bubble = Label3D.new()
 	_bubble.position.y = 0.7
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -97,9 +111,11 @@ func follow(target: Node3D, area: WalkArea, delta: float) -> void:
 	if moving:
 		rotation.y = atan2(-travel.x, -travel.y)
 	_phase = fmod(_phase + delta * (12.0 if moving else 3.0), TAU)
-	_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015)
+	_visual.position.y = absf(sin(_phase)) * (0.09 if moving else 0.015) * _hop
 	if _visual is TarantulaRig:
 		(_visual as TarantulaRig).pace = 1.0 if moving else 0.0
+	elif _visual is PetModel:
+		(_visual as PetModel).pace = 1.0 if moving else 0.0
 	_speech_left = maxf(_speech_left - delta, 0.0)
 	_bubble.visible = _speech_left > 0.0
 	_speech_in -= delta

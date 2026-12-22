@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] All levels, credit costs, trust thresholds, speech and help text. Wild pets require trust at their feeding spot. The Cobalt Sentinel comes from a settled enclosure. Quest and find rewards bypass taming checks. Companion model scales and accents are [PLACEHOLDER].",
+  "_note": "[PLACEHOLDER] All levels, credit costs, trust thresholds, speech and help text. Wild pets require trust at their feeding spot. The Cobalt Sentinel comes from a settled enclosure. Quest and find rewards bypass taming checks. Companion model scales and accents are [PLACEHOLDER]. One with a price is Kestrel's to sell (SpecialPets): no wild animal, no level, no Taming XP, and PetModel draws it.",
   "species": [
     {
       "id": "hen",
@@ -99,6 +99,42 @@
         "Can I keep the shiny bit?"
       ],
       "accent": "#6dd7a7"
+    },
+    {
+      "id": "two_rats",
+      "name": "Two Rats",
+      "price": 1500,
+      "blurb": "[PLACEHOLDER] They came as a pair and mean to stay one. They share everything, and argue about it.",
+      "speech": [
+        "Squeak.",
+        "We shared it. Mostly.",
+        "She is the brave one. No, she is.",
+        "Is that a crumb?"
+      ]
+    },
+    {
+      "id": "tortoise",
+      "name": "Tortoise",
+      "price": 2500,
+      "blurb": "[PLACEHOLDER] Older than the colony and in no hurry. Keeps up with you anyway. Nobody has seen how.",
+      "speech": [
+        "No hurry.",
+        "I was going this way anyway.",
+        "Mm. Gravel.",
+        "I knew a hill like that once."
+      ]
+    },
+    {
+      "id": "robot_vacuum",
+      "name": "Old Robot Vacuum",
+      "price": 2000,
+      "blurb": "[PLACEHOLDER] It has been told that all of Mars is dust. It has not given up.",
+      "speech": [
+        "Dust found.",
+        "More dust found.",
+        "I kept you a pebble.",
+        "Battery low. Spirits fine."
+      ]
     }
   ]
 }

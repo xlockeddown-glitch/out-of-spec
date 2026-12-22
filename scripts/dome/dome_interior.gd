@@ -346,6 +346,7 @@ func _ready() -> void:
 	_hang_guest_tanks()
 	_build_feeder()
 	_watch_closeups()
+	ShowTanks.hang(self, _toast, closeup)
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
