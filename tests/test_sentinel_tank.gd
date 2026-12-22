@@ -154,8 +154,8 @@ func test_the_sentinel_uses_real_cobalt_blue_care_figures() -> String:
 		var interval: Array = species.get("molt_interval_real_days_range", [])
 		if interval.size() != 2 or float(interval[0]) != 30.0 or float(interval[1]) != 210.0:
 			return "The real-world molt interval must be 30 to 210 days (one to seven months)."
-		if species.get("molt_days") != null:
-			return "No source gives the game's molt days, so it stays unset."
+		if species.get("molt_days") != null and not str(species.get("_molt_note", "")).begins_with("[PLACEHOLDER]"):
+			return "No source gives the game's molt days, so they are marked as our own."
 		if species.get("premolt_days") != null:
 			return "No source gives a premolt length, so it stays unset."
 		return "")

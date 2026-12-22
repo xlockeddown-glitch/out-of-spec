@@ -880,7 +880,7 @@ func _watch_moods() -> void:
 ## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
 	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
-	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
+	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.habit_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:

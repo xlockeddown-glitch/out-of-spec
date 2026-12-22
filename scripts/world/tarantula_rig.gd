@@ -26,6 +26,12 @@ const REST_S := Vector2(2.0, 5.0)
 var pace: float = 0.0
 ## It looks around by itself.
 var idles: bool = true
+## The shortest and longest rest between two looks round, s (SpiderHabits: long ones by day).
+var rests: Vector2 = REST_S:
+	set(value):
+		if value != rests:
+			rests = value
+			_rest_s = randf_range(value.x, value.y)
 
 var _legs: Array[Node3D] = []
 var _body: Node3D
@@ -60,7 +66,7 @@ func _process(delta: float) -> void:
 	if idles and pace == 0.0:
 		_rest_s -= delta
 		if _rest_s <= 0.0:
-			_rest_s = randf_range(REST_S.x, REST_S.y)
+			_rest_s = randf_range(rests.x, rests.y)
 			_turn_to = _facing + deg_to_rad(randf_range(-TURN_DEG, TURN_DEG))
 		if not is_equal_approx(rotation.y, _turn_to):
 			rotation.y = move_toward(rotation.y, _turn_to, deg_to_rad(TURN_DEG_S) * delta)

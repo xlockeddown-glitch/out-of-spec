@@ -50,15 +50,14 @@ func _ready_spool(farm: Node, id: String) -> void:
 
 # --- The rule --------------------------------------------------------------------
 
-func test_each_species_has_its_own_days_and_the_unset_ones_ten() -> String:
-	var unset: int = 0
+func test_each_species_has_its_own_days() -> String:
 	for row: Dictionary in DataManager.get_records(GameState.SPECIES_TABLE):
-		var days: float = Molts.length(row["id"])
 		if row["molt_days"] == null:
-			unset += 1
-		if days != (Molts.UNSET_DAYS if row["molt_days"] == null else float(row["molt_days"])) or days < 8.0 or days > 14.0:
+			return "%s has no days of her own." % row["id"]
+		var days: float = Molts.length(row["id"])
+		if days != float(row["molt_days"]) or days < 8.0 or days > 14.0:
 			return "%s molts every %s d." % [row["id"], days]
-	return "" if unset == 5 else "%d species have no days of their own." % unset
+	return "" if Molts.length("nobody") == Molts.UNSET_DAYS else "One with no days set molts every %s d." % Molts.UNSET_DAYS
 
 
 func test_the_stages_at_their_edges() -> String:
@@ -158,8 +157,9 @@ func test_thirty_days_give_as_much_silk_but_for_the_hours_she_is_left_alone() ->
 		if problem != "":
 			return problem
 	var lost: int = counts[0] - counts[1]
-	# Four steps of ten minutes are one spool, and each of the three molts can cut one short.
-	if closed[0] < 3 * 150 or closed[0] > 3 * 160 or lost <= 0 or lost > ceili(closed[0] / 4.0) + 3:
+	# At 8 d apart there are three whole molts in the thirty days, and part of a fourth. Four steps of ten
+	# minutes are one spool, and each molt can cut one short.
+	if closed[0] < 3 * 150 or closed[0] > 4 * 160 or lost <= 0 or lost > ceili(closed[0] / 4.0) + 4:
 		return "%d spools without molts and %d with; closed for %d steps." % [counts[0], counts[1], closed[0]]
 	return ""
 
