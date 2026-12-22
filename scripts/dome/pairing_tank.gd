@@ -22,16 +22,10 @@ const MODELS: Dictionary = {
 }
 const STAND_SIZE := Vector3(1.7, 0.75, 0.8)
 const TANK_SCALE: float = 0.075
-## A real tarantula wants room for three times her leg span, corner to corner of her stance (Ryan,
-## Dec 22): along the ground for one that lives on it or under it, and upward for a climber.
-const ROOM_SPANS: float = 3.0
-## How far the dome's own tank model is stretched: longer for the ground, taller for a climber.
+## How far the dome's own tank model is stretched, so that she has room for three leg spans the way
+## she lives (TankRoom): longer for one on or in the ground, taller for one that lives in trees.
 const LONG := Vector3(1.2, 1.0, 1.0)
 const TALL := Vector3(1.0, 1.35, 1.0)
-## The model's room in its own voxels: a bed 12 long with its top 3 up, and glass to 11 up.
-const BED_LONG: float = 12.0
-const BED_TOP: float = 3.0
-const GLASS_TOP: float = 11.0
 ## The most slings the tray shows.
 const TRAY: int = 6
 ## A grown male is the slighter of the two.
@@ -41,6 +35,7 @@ const LOOK_S: float = 0.5
 
 var click: Clickable
 var _tank := ModelSlot.new()
+var _cork: Node3D
 var _pair := Node3D.new()
 var _sac := MeshInstance3D.new()
 var _tray := Node3D.new()
@@ -162,16 +157,25 @@ func refresh() -> void:
 		old.get_parent().remove_child(old)
 		old.queue_free()
 	var mother: String = "" if (state["parents"] as Array).is_empty() else str(state["parents"][0])
-	_furnish(climbs(mother))
+	var climbs: bool = TankRoom.habit_of(mother) == TankRoom.Habit.TREE
+	_furnish(climbs)
 	if mother != "":
 		for i: int in 2 if courting else 1:
 			var one: Node3D = spider(mother)
-			# Clear of the rocks on the left. Side by side and turned toward each other while they court; then she has it to herself.
-			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, 0.0, 0.0)
-			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
 			_pair.add_child(one)
-			one.scale *= fit(one, room()) * (MALE_SCALE if i == 1 else 1.0)
-			one.global_position.y += _pair.global_position.y - _feet(one)
+			TankRoom.settle(one, _tank, mother)
+			if i == 1:
+				one.scale *= MALE_SCALE
+			var feet: float = _low(one)
+			if climbs and i == 0:
+				# Flat on the cork, head up, as in her own tank.
+				one.rotation.x = PI / 2.0
+				one.position = TankRoom.home(_tank, mother) - _pair.position + Vector3(0.0, 0.0, -feet)
+				continue
+			# Clear of the rocks on the left. Side by side and turned toward each other while they
+			# court (he waits at the foot of a climber's cork); then she has it to herself.
+			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
+			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, -feet, 0.0)
 	for i: int in babies.size():
 		var baby: Node3D = spider(babies[i])
 		@warning_ignore("integer_division")
@@ -181,60 +185,30 @@ func refresh() -> void:
 		_tray.add_child(baby)
 
 
-## A long tank for one that lives on the ground or in it, a tall one for a climber.
+## A long tank for one that lives on the ground or in it, a tall one with cork for a climber.
 func _furnish(tall: bool) -> void:
 	_tank.scale = TALL if tall else LONG
-	_pair.position = _tank.position + Vector3(0.0, BED_TOP * TANK_SCALE * _tank.scale.y, 0.04)
+	_pair.position = _tank.position + Vector3(0.0, TankRoom.floor_y(_tank), 0.04)
 	_sac.position = _pair.position + Vector3(0.2, 0.05, 0.17)
+	if _cork != null:
+		_cork.free()
+		_cork = null
+	if tall:
+		_cork = TankRoom.cork(_tank)
+		add_child(_cork)
+		# Up beside her: a climber doesn't keep her sac on the floor.
+		_sac.position = _cork.position + Vector3(0.05, 0.19, 0.06)
 
 
-## STUB
-static func climbs(species_id: String) -> bool:
-	return species_id == "crystal_weaver"
-
-
-## The room she has the way she needs it, in metres.
-func room() -> float:
-	if _tank.scale == TALL:
-		return (GLASS_TOP - BED_TOP) * TANK_SCALE * TALL.y
-	return BED_LONG * TANK_SCALE * LONG.x
-
-
-## What to scale a spider in the tree by, so that `room_m` is at least three of her leg spans.
-static func fit(look: Node3D, room_m: float) -> float:
-	var span: float = leg_span(look)
-	return minf(1.0, room_m / ROOM_SPANS / span) if span > 0.0 else 1.0
-
-
-## Her leg span as she stands: the farthest two points of her are apart, seen from above. In metres.
-static func leg_span(look: Node3D) -> float:
-	var points := PackedVector2Array()
-	for corner: Vector3 in _corners(look):
-		points.append(Vector2(corner.x, corner.z))
-	var hull: PackedVector2Array = Geometry2D.convex_hull(points)
-	var span: float = 0.0
-	for a: Vector2 in hull:
-		for b: Vector2 in hull:
-			span = maxf(span, a.distance_to(b))
-	return span
-
-
-## How high her feet are: some of the models have their middle at the origin.
-static func _feet(look: Node3D) -> float:
+## How far under its own spot a spider's feet are: some of the models have their middle there.
+static func _low(look: Node3D) -> float:
 	var low: float = INF
-	for corner: Vector3 in _corners(look):
-		low = minf(low, corner.y)
-	return low if is_finite(low) else look.global_position.y
-
-
-## Every corner she is drawn with, in the world.
-static func _corners(look: Node3D) -> PackedVector3Array:
-	var out := PackedVector3Array()
 	for part: Node in look.find_children("*", "MeshInstance3D", true, false):
 		var mesh := part as MeshInstance3D
 		if mesh.mesh != null:
-			out.append_array(mesh.global_transform * mesh.mesh.get_faces())
-	return out
+			for corner: Vector3 in mesh.mesh.get_faces():
+				low = minf(low, (mesh.global_transform * corner).y)
+	return low - look.global_position.y if is_finite(low) else 0.0
 
 
 ## A species as its own tank shows it.

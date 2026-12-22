@@ -211,20 +211,28 @@ func test_every_mother_has_room_for_three_leg_spans() -> String:
 				tank.refresh()
 				var walls: AABB = _box(glass, ["glass"])
 				var bed: float = _box(glass, ["substrate"]).end.y
-				var climbs: bool = PairingTank.climbs(species["id"])
+				var climbs: bool = TankRoom.habit_of(species["id"]) == TankRoom.Habit.TREE
 				var room: float = walls.end.y - bed if climbs else _box(glass, ["substrate"]).size.x
-				if tank.room() > room + 0.001:
-					problem = "%s: the tank says %.3f m of room and has %.3f m." % [species["id"], tank.room(), room]
 				for i: int in tank._pair.get_child_count():
 					var one: Node3D = tank._pair.get_child(i)
-					var span: float = PairingTank.leg_span(one)
+					# Measured as she stands flat.
+					var turned: Vector3 = one.rotation
+					one.rotation = Vector3.ZERO
+					var span: float = TankRoom.leg_span(one)
+					one.rotation = turned
 					if span <= 0.1 or room < span * 3.0 - 0.001:
 						problem = "%s, %s: %.2f leg spans of room." % [species["id"], "she" if i == 0 else "he", room / span]
 					var body: AABB = _box(one)
 					if not walls.grow(0.001).encloses(AABB(Vector3(body.position.x, walls.position.y, body.position.z), Vector3(body.size.x, 0.01, body.size.z))):
 						problem = "%s reaches out of the tank: %s in %s." % [species["id"], body, walls]
-					if absf(body.position.y - bed) > 0.005:
+					if climbs and i == 0:
+						var bark: AABB = _box(tank._cork)
+						if absf(body.position.z - bark.end.z) > 0.005 or body.position.y < bed + 0.1 or body.end.y > walls.end.y:
+							problem = "%s belongs on her cork: she is at %s, the cork at %s." % [species["id"], body, bark]
+					elif absf(body.position.y - bed) > 0.005:
 						problem = "%s must stand on the bed: her feet are at %.3f m, the bed at %.3f m." % [species["id"], body.position.y, bed]
+				if climbs != (tank._cork != null) or not walls.encloses(_box(tank._sac)):
+					problem = "%s: cork for climbers only, and the sac inside the tank." % species["id"]
 				if tank._pair.get_child_count() == 2 and _box(tank._pair.get_child(0)).intersects(_box(tank._pair.get_child(1)).grow(-0.02)):
 					problem = "%s: the two stand in each other." % species["id"]
 		tank.free()
@@ -235,7 +243,7 @@ func test_every_mother_has_room_for_three_leg_spans() -> String:
 func _box(node: Node3D, only: Array[String] = []) -> AABB:
 	var out := AABB()
 	var first: bool = true
-	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false) + ([node] if node is MeshInstance3D else []):
 		if (part as MeshInstance3D).mesh == null or not (only.is_empty() or String(part.name) in only):
 			continue
 		# Its own corners: a model's stored box can be larger than what it draws.
