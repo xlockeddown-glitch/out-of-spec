@@ -44,6 +44,7 @@ class _SpyBeds:
 ## Stands in for the session on a guest's screen.
 class _Session:
 	extends Node
+	signal player_joined(player_id: String)
 	signal player_left(player_id: String)
 	signal recalled(step: String)
 

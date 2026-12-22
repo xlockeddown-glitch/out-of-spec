@@ -51,7 +51,7 @@ const BULKHEAD_PRESSES: int = 5
 const ALL_LOGS_REWARD: Dictionary = { "credits": 60 }
 
 # --- Loot [PLACEHOLDER items; ids are in data/items.json]. ---
-## TODO(331): the decor items go into the house slice's furniture list.
+## House decor pieces since slice 331 (data/decor.json, source "ruin").
 const DECOR_ITEMS: Array[String] = ["decor_bunk_lamp", "decor_crew_photo", "decor_seed_tray", "decor_mission_plaque"]
 ## Worn calibration standards ('old standards').
 const OLD_STANDARDS: Array[String] = ["old_standard_mass", "old_standard_gauge_block", "old_standard_thermometer"]

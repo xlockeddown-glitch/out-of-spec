@@ -50,7 +50,7 @@ var _limit: float = 0.0
 var _send_button := Button.new()
 ## Sends a held ice core sample from the cold box on the OIRM pod.
 var _send_core_button := Button.new()
-## Requests the OIRM two-morning master audit (lab 52, Accredited).
+## Requests the OIRM two-morning master audit (lab 52, Trusted, 3 clean audits in a row).
 var _master_audit_button := Button.new()
 var _larder_crate_button := Button.new()
 var _larder_busy: bool = false
@@ -91,12 +91,15 @@ var _game_name_day: int = -1
 var _played_game: String = MinigameScore.SET_THE_ZERO
 ## The co-op helper decided when the real bench round started, or "".
 var _round_helper: String = ""
+## Glitch Pack B: rain and webs on this bench.
+var _glitch_layer := BenchGlitchLayer.new()
 
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	# On the panel, not the root: the two minigames beside it keep their own look.
 	($Panel as Control).theme = ScopeTheme.theme()
+	($Panel/Content as Control).theme = ScopeTheme.calibration_fonts()
 	_dress()
 	hide()
 	_rebuild_list()
@@ -143,6 +146,8 @@ func _ready() -> void:
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
 	GameClock.guest_time_shown.connect(_on_time_advanced)
+	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game])
+	_glitch_layer.web_gone.connect(_pick_again)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -482,6 +487,7 @@ func _on_instrument_selected(index: int) -> void:
 
 func _select(index: int) -> void:
 	_current_id = _ids[index]
+	_glitch_layer.web_id = ""
 	_game_name_label.hide()
 	_calibrated = false
 	_away = _away_text()
@@ -514,7 +520,10 @@ func _select(index: int) -> void:
 	_show_chain(_current_id)
 	# What the bench would read: the unit's error seen through the standard's.
 	var standard: DriftingSensor = GameState.get_sensor(_budget.get("standard_id", ""))
-	_show_as_found(sensor, sensor.error - (standard.error if standard else 0.0))
+	if BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
+		_show_webbed()
+	else:
+		_show_as_found(sensor, sensor.error - (standard.error if standard else 0.0))
 	_left_value.text = "--"
 	_fit(_left_value)
 	_left_band.text = ""
@@ -522,6 +531,8 @@ func _select(index: int) -> void:
 	_left_meter.show_needle = false
 	_calibrate_button.disabled = false
 	_result_label.text = _last_record_text(_current_id)
+	if _glitch_layer.web_id != "":
+		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
 	var standard_id: String = _budget.get("standard_id", "")
 	if GameState.at_oirm.has(standard_id):
 		_found_value.text = "--"
@@ -693,6 +704,9 @@ func _certificate_text(instrument_id: String) -> String:
 
 
 func _on_calibrate_pressed() -> void:
+	if _glitch_layer.web_id != "":
+		_brush_web()
+		return
 	var id: String = _current_id
 	var visit: int = _visit
 	if _current_id.begins_with(JOB_PREFIX):
@@ -961,6 +975,33 @@ func _show_as_found(sensor: DriftingSensor, value: float) -> void:
 	_found_meter.show_needle = true
 
 
+## Glitch Pack B: a web over the as-found, so none of it shows: not the number, the band,
+## the card's edge or the needle.
+func _show_webbed() -> void:
+	_glitch_layer.web_id = _current_id
+	_found_value.text = "--"
+	_fit(_found_value)
+	_found_band.text = "WEBBED" # [PLACEHOLDER]
+	_found_band.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
+	_tint_card(_found_col, ScopeTheme.GLASS_LINE)
+	_found_meter.show_needle = false
+	_found_meter.value = 0.0
+	_calibrate_button.text = BenchGlitchLayer.BRUSH_TEXT
+
+
+## Brushing is no adjustment and is logged nowhere: the row is read again, that is all.
+func _brush_web() -> void:
+	BenchGlitchLayer.brush(GameState, GameClock.get_day_index(), _current_id)
+	_pick_again()
+	_result_label.text = "%s\n%s" % [BenchGlitchLayer.BRUSHED_TEXT, _result_label.text]
+
+
+func _pick_again() -> void:
+	var index: int = _ids.find(_current_id)
+	if index >= 0:
+		_on_row_picked(index)
+
+
 ## Bench colours follow the RSS acceptance limit, not the HUD's fixed ratio.
 func _bench_band(sensor: DriftingSensor, value: float) -> int:
 	match CalUncertainty.classify(value, sensor.mpe, _limit):
@@ -977,6 +1018,8 @@ func _last_record_text(instrument_id: String) -> String:
 	var today: int = GameClock.get_day_index()
 	var due: String = (DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today)
 		else "Due day %d (interval %d d)" % [sensor.cal_due_day, sensor.cal_interval_days])
+	if GameState.is_tagged(instrument_id):
+		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG
 	var record: Dictionary = GameState.last_cal_records.get(instrument_id, {})
 	if record.is_empty():
 		return "No calibration on record. " + due

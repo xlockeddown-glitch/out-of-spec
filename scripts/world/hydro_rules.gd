@@ -6,6 +6,11 @@ extends RefCounted
 ## A tray holds one crop on nutrient solution. It is ready on a day and gives items
 ## plus hydroponics xp. Level opens more trays and crops and shortens growth (capped).
 ## Each treatment can be applied once per cycle; together they cut at most TEND_CUT_MAX days.
+##
+## A crop or treatment may also list "needs": items taken from the farm's item store. A spice
+## crop needs one of its own item, so a spice has to be found on foot once before it can be
+## grown. A treatment with a "yield_bonus" adds to the harvest and cuts no days. Spices cannot be
+## sold, so a bonus works on a spice crop only; otherwise it would print credits.
 
 ## Hydroponics level that opens tray 0, 1, 2 ... [PLACEHOLDER].
 const SLOT_LEVELS: Array[int] = [1, 8, 20, 35, 50, 70]
@@ -13,6 +18,12 @@ const SLOT_LEVELS: Array[int] = [1, 8, 20, 35, 50, 70]
 const GROWTH_FLOOR: float = 0.6
 const TEND_CUT_MAX: int = 2
 const MAX_LEVEL: int = 99
+const SEED: String = "seed_stock"
+## Extra Seed Stock that stands in for a spice the farm found before and has used up [PLACEHOLDER].
+const REGROW_SEEDS: int = 2
+const UNFOUND: String = "Unfound spice"  # [PLACEHOLDER]
+const SPICE_ONLY: String = "A Nutrient Pack only helps a spice crop. You keep the pack."  # [PLACEHOLDER]
+const NOT_FOUND_YET: String = "Find some on foot first, then the trays can grow more."  # [PLACEHOLDER]
 
 
 static func slot_count(level: int) -> int:
@@ -41,7 +52,7 @@ static func crop_problem(record: Dictionary) -> String:
 		return "has no item."
 	if not record.get("source") is String or (record.get("source") as String) == "":
 		return "has no xp source."
-	return ""
+	return _needs_problem(record)
 
 
 static func treatment_problem(record: Dictionary) -> String:
@@ -49,7 +60,126 @@ static func treatment_problem(record: Dictionary) -> String:
 		return "has a bad min_level."
 	if not record.get("source") is String or (record.get("source") as String) == "":
 		return "has no xp source."
+	if record.has("yield_bonus") and not FabRules.positive_count(record["yield_bonus"]):
+		return "has a bad yield_bonus."
+	return _needs_problem(record)
+
+
+static func _needs_problem(record: Dictionary) -> String:
+	var wanted: Variant = record.get("needs", {})
+	if not wanted is Dictionary:
+		return "has needs that are not a dictionary."
+	for item: Variant in wanted:
+		if not item is String or item == "" or not FabRules.positive_count(wanted[item]):
+			return "has a bad need."
 	return ""
+
+
+static func item_name(item: String) -> String:
+	return str(DataManager.get_value(&"items", item + "/display_name", item.capitalize()))
+
+
+## True for a crop that is started from its own produce.
+static func is_spice(crop: Dictionary) -> bool:
+	return (crop.get("needs", {}) as Dictionary).has(crop.get("item", ""))
+
+
+## True when the farm holds this item or has emptied a cache that had it, so the last pinch
+## of a one-time find going into a pot never loses the spice for good.
+static func was_found(farm: Node, item: String) -> bool:
+	if int(farm.walk_collectibles.get(item, 0)) > 0:
+		return true
+	for area_id: Variant in farm.walk_areas:
+		var looted: Array = (farm.walk_areas[area_id] as Dictionary).get("looted", [])
+		if looted.is_empty():
+			continue
+		var area: WalkArea = WalkArea.get_area(str(area_id))
+		if area == null:
+			continue
+		for cache_id: Variant in looted:
+			var reward: Dictionary = area.cache_in(str(cache_id)).get("reward", {})
+			if (reward.get("items", {}) as Dictionary).has(item):
+				return true
+	return false
+
+
+## The crop's name, or UNFOUND for a spice nobody has brought back yet.
+static func shown_name(farm: Node, crop: Dictionary) -> String:
+	return str(crop.display_name) if not is_spice(crop) or was_found(farm, crop.item) else UNFOUND
+
+
+## What a planting or treatment takes from the item store now: { item: count }. A spice that was
+## found before but is all used up asks for REGROW_SEEDS more Seed Stock in its place.
+static func needs(farm: Node, record: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var wanted: Dictionary = record.get("needs", {})
+	for item: String in wanted:
+		out[item] = int(wanted[item])
+	if is_spice(record):
+		var spice: String = record.item
+		if int(farm.walk_collectibles.get(spice, 0)) < int(out[spice]) and was_found(farm, spice):
+			out.erase(spice)
+			out[SEED] = int(out.get(SEED, 0)) + REGROW_SEEDS
+	return out
+
+
+## "Needs 1 Seed Stock (you have 0)." for what is short, "" when all is there.
+static func shortage(farm: Node, wanted: Dictionary) -> String:
+	var bits: Array[String] = []
+	for item: String in wanted:
+		if int(farm.walk_collectibles.get(item, 0)) < int(wanted[item]):
+			bits.append(_count_text(farm, item, int(wanted[item])))
+	return "" if bits.is_empty() else "Needs %s." % ", ".join(bits)
+
+
+static func _count_text(farm: Node, item: String, count: int) -> String:
+	return "%d %s (you have %d)" % [count, item_name(item), int(farm.walk_collectibles.get(item, 0))]
+
+
+static func _take(farm: Node, wanted: Dictionary) -> void:
+	for item: String in wanted:
+		var left: int = int(farm.walk_collectibles.get(item, 0)) - int(wanted[item])
+		if left > 0:
+			farm.walk_collectibles[item] = left
+		else:
+			farm.walk_collectibles.erase(item)
+
+
+## What the tray screen says about planting `crop` [PLACEHOLDER].
+static func planting_text(farm: Node, crop: Dictionary, level: int) -> String:
+	if is_spice(crop) and not was_found(farm, crop.item):
+		return NOT_FOUND_YET
+	var bits: Array[String] = ["%d CR (you have %d)" % [int(crop.solution_cost), int(farm.credits)]]
+	var wanted: Dictionary = needs(farm, crop)
+	for item: String in wanted:
+		bits.append(_count_text(farm, item, int(wanted[item])))
+	var text: String = "Needs %s." % ", ".join(bits)
+	if is_spice(crop) and not wanted.has(crop.item):
+		text += " You are out of %s, so it regrows from scraps with extra seed." % item_name(crop.item)
+	var days: int = growth_days(crop, level)
+	return text + " Ready in %d %s, gives %d." % [days, "day" if days == 1 else "days", int(crop.yield)]
+
+
+## What the tray screen says about a treatment [PLACEHOLDER].
+static func treatment_text(farm: Node, treatment: Dictionary) -> String:
+	var bits: Array[String] = []
+	var wanted: Dictionary = needs(farm, treatment)
+	for item: String in wanted:
+		bits.append(_count_text(farm, item, int(wanted[item])))
+	var text: String = "" if bits.is_empty() else "Needs %s. " % ", ".join(bits)
+	if _cuts_days(treatment):
+		return text + "Can save a day. The first %d such treatments count." % TEND_CUT_MAX
+	return text + "Adds %d to this harvest of a spice crop. Other crops refuse it and keep the pack." % int(treatment.yield_bonus)
+
+
+static func _cuts_days(treatment: Dictionary) -> bool:
+	return not treatment.has("yield_bonus")
+
+
+## A yield bonus is for the spice a tray holds. The host decides here, so a guest cannot get round it.
+static func _bonus_ok(record: Dictionary) -> bool:
+	var crop: Dictionary = DataManager.get_record(&"hydro_crops", str(record.get("crop", "")), "crops")
+	return not crop.is_empty() and is_spice(crop)
 
 
 ## The tray record for a slot, or {} when it is empty.
@@ -65,7 +195,20 @@ static func tended(record: Dictionary) -> PackedStringArray:
 
 ## Days cut from this cycle so far.
 static func days_cut(record: Dictionary) -> int:
-	return mini(tended(record).size(), TEND_CUT_MAX)
+	var cuts: int = 0
+	for id: String in tended(record):
+		if _cuts_days(DataManager.get_record(&"hydro_crops", id, "treatments")):
+			cuts += 1
+	return mini(cuts, TEND_CUT_MAX)
+
+
+## Extra items this cycle's treatments add to the harvest. Read from "tends", so a tray saved
+## by an older build simply has none.
+static func yield_bonus(record: Dictionary) -> int:
+	var bonus: int = 0
+	for id: String in tended(record):
+		bonus += int(DataManager.get_record(&"hydro_crops", id, "treatments").get("yield_bonus", 0))
+	return bonus
 
 
 static func is_ready(record: Dictionary, day: int) -> bool:
@@ -90,6 +233,13 @@ static func plant(farm: Node, slot: int, crop_id: String, player_id: String, day
 	var cost: int = int(crop.solution_cost)
 	if int(farm.credits) < cost:
 		return "Nutrient solution costs %d credits." % cost
+	if is_spice(crop) and not was_found(farm, crop.item):
+		return NOT_FOUND_YET
+	var wanted: Dictionary = needs(farm, crop)
+	var short: String = shortage(farm, wanted)
+	if short != "":
+		return short
+	_take(farm, wanted)
 	farm.add_credits(-cost)
 	var ready: int = day + growth_days(crop, level)
 	farm.hydro_trays[str(slot)] = {
@@ -116,7 +266,14 @@ static func tend(farm: Node, slot: int, treatment_id: String, player_id: String,
 	var done: PackedStringArray = tended(record)
 	if treatment_id in done:
 		return "Already done this cycle."
-	var cut: int = 1 if done.size() < TEND_CUT_MAX else 0
+	if not _cuts_days(treatment) and not _bonus_ok(record):
+		return SPICE_ONLY
+	var wanted: Dictionary = needs(farm, treatment)
+	var short: String = shortage(farm, wanted)
+	if short != "":
+		return short
+	_take(farm, wanted)
+	var cut: int = 1 if _cuts_days(treatment) and days_cut(record) < TEND_CUT_MAX else 0
 	done.append(treatment_id)
 	record["tends"] = ",".join(done)
 	var old_ready: int = int(record.get("ready_day", 0))
@@ -142,7 +299,7 @@ static func harvest(farm: Node, slot: int, player_id: String, day: int = -1) -> 
 	farm.hydro_trays.erase(str(slot))
 	if not crop.is_empty():
 		var item: String = crop.item
-		farm.walk_collectibles[item] = int(farm.walk_collectibles.get(item, 0)) + int(crop.yield)
+		farm.walk_collectibles[item] = int(farm.walk_collectibles.get(item, 0)) + int(crop.yield) + (yield_bonus(record) if is_spice(crop) else 0)
 		farm._award_xp(crop.source, player_id)
 	farm.hydro_changed.emit()
 	return ""

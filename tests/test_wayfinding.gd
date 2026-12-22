@@ -98,14 +98,23 @@ func test_errand_line_replaces_only_the_rover_distance_caption() -> String:
 	return ""
 
 
-func test_place_labels_name_the_five_landmarks_at_their_spots() -> String:
+func test_place_labels_name_every_landmark_plaza_and_the_dome_at_their_spots() -> String:
 	var want: Dictionary[String, Vector2] = {
 		"FIELD CAL PAD": StationLayout.FIELD_CAL_PAD,
 		"BADLANDS": BiomeData.marker(&"badlands"),
 		"LANDING GANTRY": Vector2(0.0, LandingDressing.GANTRY_Z_M),
 		"BRAM'S STALL": StationLayout.site_at("bram_bay"),
 		"RIVER PUMP": RiverPumpSite.HOUSE_AT,
+		"DOME": Vector2(18.5, 7.0),
+		"STATION SQUARE": Vector2(6.0, 32.0),
+		"SCIENCE PLAZA": Vector2(-40.0, -60.0),
+		"WORKS YARD": Vector2(6.0, -43.0),
+		"MARKET SQUARE": Vector2(-14.0, 88.0),
+		"EAST POST": Vector2(90.0, 28.0),
 	}
+	# A plaza added to the layout data gets its name without a change here.
+	for plaza: Dictionary in StationLayout.plazas():
+		want[str(plaza["name"]).to_upper()] = StationLayout.point(plaza["at"])
 	var entries: Array[Dictionary] = PlaceLabels.entries()
 	if entries.size() != want.size():
 		return "%d entries, want %d" % [entries.size(), want.size()]
@@ -125,6 +134,89 @@ func test_place_labels_name_the_five_landmarks_at_their_spots() -> String:
 	var bram: Vector2 = StationLayout.site_at("bram_bay")
 	if bram.distance_to(Vector2(16.0, -2.0)) > 8.0:
 		return "Bram's label at %s is not by his bay at (16, -2)" % bram
+	return ""
+
+
+func test_the_dome_label_floats_over_the_dome_in_the_farm_scene() -> String:
+	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	var airlock := farm.get_node("WorldView/WorldViewport/World/Airlock") as Node3D
+	var lab := airlock.get_node("Lab") as Node3D
+	var at: Vector3 = airlock.transform * lab.position
+	var scale_m: float = float(lab.get(&"model_scale"))
+	var path: String = str(lab.get(&"model_path"))
+	farm.free()
+	if Vector2(at.x, at.z).distance_to(PlaceLabels.DOME_AT) > 0.1:
+		return "The dome stands at %s, its label at %s" % [at, PlaceLabels.DOME_AT]
+	for file: String in [path, "res://assets/voxels_cute/" + path.get_file()]:
+		var model: Node = (load(file) as PackedScene).instantiate()
+		var top: float = 0.0
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			top = maxf(top, ((node as MeshInstance3D).transform * (node as MeshInstance3D).mesh.get_aabb()).end.y * scale_m)
+		model.free()
+		if top < 5.0 or PlaceLabels.DOME_HEIGHT_M < top + 0.3:
+			return "%s is %.1f m high and its label floats at %.1f m" % [file, top, PlaceLabels.DOME_HEIGHT_M]
+	return ""
+
+
+## Where `at` lands on the farm camera's picture (m right, m up): IsoCamera is orthographic at a fixed angle.
+func _on_screen(at: Vector3) -> Vector2:
+	var camera := IsoCamera.new()
+	var turned := Basis.from_euler(Vector3(deg_to_rad(camera.pitch_deg), deg_to_rad(camera.yaw_deg), 0.0))
+	camera.free()
+	return Vector2(at.dot(turned.x), at.dot(turned.y))
+
+
+## The box a floating label's `text` fills on that picture, sized as VerbPrompt sizes it.
+func _label_box(text: String, at: Vector3) -> Rect2:
+	var camera := IsoCamera.new()
+	var glyph_m: float = TunnelLook.LABEL_FONT_SIZE * TunnelLook.LABEL_PIXEL_SIZE * clampf(camera.ortho_size_m / LabelZoom.REF_ORTHO_M, 1.0, LabelZoom.MAX_SCALE)
+	camera.free()
+	var lines: PackedStringArray = text.split("\n")
+	var longest: int = 0
+	for line: String in lines:
+		longest = maxi(longest, line.length())
+	var size := Vector2(longest * 0.6, lines.size() * 1.2) * glyph_m
+	return Rect2(_on_screen(at) - size * 0.5, size)
+
+
+## The box a sign's board fills on that picture.
+func _board_box(foot: Vector3, yaw: float, post_m: float, board: Vector3) -> Rect2:
+	var middle: Vector3 = foot + Vector3.UP * (post_m - board.y * 0.5 - 0.05)
+	var out := Rect2(_on_screen(middle), Vector2.ZERO)
+	for x: float in [-0.5, 0.5]:
+		for y: float in [-0.5, 0.5]:
+			out = out.expand(_on_screen(middle + Basis(Vector3.UP, yaw) * Vector3(board.x * x, board.y * y, 0.0)))
+	return out
+
+
+## Both looks' signs are checked, whichever look the run has: the cute look stands them elsewhere.
+func test_new_place_labels_cover_no_sign_and_no_other_label() -> String:
+	var none: Dictionary[Vector2i, int] = {}
+	var ground := func(at: Vector2, up_m: float) -> Vector3: return Vector3(at.x, Terrain.height(at, none) + up_m, at.y)
+	var others: Array = [["FARM NOTICE BOARD", _label_box("FARM NOTICE BOARD", NoticeBoard.FARM_POSITION + Vector3.UP * PlaceLabels.HEIGHT_M)]]
+	for plaza: Dictionary in StationLayout.plazas():
+		var spots: Array = [[StationPlazas.sign_at(plaza), StationPlazas.sign_yaw(plaza)], [DrawnPosts.plaza_sign(plaza), DrawnPosts.plaza_sign_yaw(plaza)]]
+		for spot: Array in spots:
+			others.append(["the sign of %s" % plaza["name"], _board_box(ground.call(spot[0], 0.0), spot[1], StationPlazas.SIGN_POST_M, StationPlazas.BOARD_SIZE)])
+	for entry: Dictionary in ExitSignposts.signs():
+		var direction: Vector2 = entry["direction"]
+		for at: Vector2 in [entry["at"], DrawnPosts.exit_sign(entry)]:
+			others.append(["the road sign to %s" % entry["name"], _board_box(ground.call(at, 0.0), atan2(-direction.x, -direction.y), ExitSignposts.POST_HEIGHT_M, ExitSignposts.BOARD_SIZE)])
+			others.append(["the road sign's label for %s" % entry["name"],
+					_label_box(ExitSignposts.text_for(str(entry["name"]), entry["distance_m"]), ground.call(at, ExitSignposts.BILLBOARD_HEIGHT_M))])
+	var entries: Array[Dictionary] = PlaceLabels.entries()
+	var plazas: Array = StationLayout.plazas().map(func(plaza: Dictionary) -> String: return str(plaza["name"]).to_upper())
+	for i: int in entries.size():
+		var mine: String = entries[i]["name"]
+		if mine != PlaceLabels.DOME_NAME and not mine in plazas:
+			continue
+		var box: Rect2 = _label_box(mine, ground.call(entries[i]["at"], entries[i]["height_m"]))
+		for other: Array in others:
+			if box.intersects(other[1]):
+				return "%s covers %s" % [mine, other[0]]
+		for j: int in entries.size():
+			if i != j and box.intersects(_label_box(entries[j]["name"], ground.call(entries[j]["at"], entries[j]["height_m"]))):
+				return "%s covers %s" % [mine, entries[j]["name"]]
 	return ""
 
 

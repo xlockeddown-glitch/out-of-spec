@@ -78,7 +78,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 30)
+	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
 	column.add_child(header)
 	var tabs := HBoxContainer.new()
@@ -132,7 +132,7 @@ func _ready() -> void:
 	# What the roll shows changes with these.
 	for changed: Signal in [GameState.crops_changed, GameState.blocks_changed, GameState.stone_changed,
 			GameState.upgrades_changed, GameState.farm_loaded, GameState.lab_changed,
-			GameState.oirm_changed]:
+			GameState.oirm_changed, GameState.drift_exposure_changed]:
 		changed.connect(_on_changed)
 	GameState.ore_changed.connect(_on_changed.unbind(1))
 	GameState.credits_changed.connect(_on_changed.unbind(1))
@@ -241,11 +241,14 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 	match tab:
 		TAB_TOOLS:
 			if GameState.is_in_service(GameState.SOIL_PROBE_ID):
-				out.append(_slot("soil_probe", GameState.instrument_name(GameState.SOIL_PROBE_ID, true), "1", "", "probe"))
+				out.append(_slot("soil_probe", GameState.instrument_name(GameState.SOIL_PROBE_ID, true), "1",
+					"Tagged " + TagOut.TAG if GameState.is_tagged(GameState.SOIL_PROBE_ID) else "", "probe"))
 			for id: String in GameState.standard_ids():
 					var away: String = "Reference standard"
 					if GameState.at_oirm.has(id):
 						away = "At OIRM until day %s" % SP811.integer(int(GameState.at_oirm[id]))
+					elif GameState.is_tagged(id):
+						away = "Tagged " + TagOut.TAG
 					out.append(_slot("standard:" + id, GameState.instrument_name(id, true), "1", away, "wrench"))
 			if GameState.has_wide_treads:
 				out.append(_slot("wide_treads", "Wide treads", "1", "Fitted to the rover", ""))
@@ -285,8 +288,12 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 					by_grade.append("grade %s: %s" % [GaugeSet.GRADES[g], SP811.integer(grades[g])])
 				out.append(_slot("gauge_set", "Gauge block set", SET_TEXT % [SP811.integer(pieces.size()), SP811.integer(GaugeSet.size_count())],
 					", ".join(by_grade), "gauge_block_set"))
-				out.append(_slot("blocks_found", "Blocks dug up", SP811.integer(GameState.found_blocks.size()),
+				out.append(_slot("blocks_found", "Blocks found", SP811.integer(GameState.found_blocks.size()),
 					"Each block fills the next free size", ""))
+				var low_expansion: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
+				if low_expansion > 0:
+					out.append(_slot("low_expansion_blocks", LowExpansionBlocks.NAME_TEXT, SP811.integer(low_expansion),
+						LowExpansionBlocks.ABOUT_TEXT, ""))
 		TAB_SUPPLIES:
 			if int(GameState.walk_collectibles.get(GameState.TRACTOR_PART_ID, 0)) > 0:
 				out.append(_slot("tractor_part", "Drive coupling", SP811.integer(int(GameState.walk_collectibles[GameState.TRACTOR_PART_ID])), "For the tractor", ""))

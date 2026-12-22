@@ -175,8 +175,8 @@ static func clean(parts: Variant) -> Dictionary:
 	return out
 
 
-## The name as it may be kept: no control characters (C0, DEL, C1), no direction
-## overrides or zero-width marks, no "[" (it would open markup), trimmed, cut to MAX_NAME.
+## The name as it may be kept: no control characters (C0, DEL, C1), no line breaks,
+## direction overrides or zero-width marks, no "[" (it would open markup), trimmed, cut to MAX_NAME.
 ## GameState.set_loadout refuses a longer name before it gets here.
 static func clean_name(text: Variant) -> String:
 	if not text is String:
@@ -186,7 +186,7 @@ static func clean_name(text: Variant) -> String:
 		var code: int = (text as String).unicode_at(i)
 		if code < 32 or (code >= 127 and code <= 159) or code == 91:
 			continue
-		if (code >= 0x200B and code <= 0x200F) or (code >= 0x202A and code <= 0x202E) 				or (code >= 0x2060 and code <= 0x2069) or code == 0xFEFF:
+		if (code >= 0x200B and code <= 0x200F) or (code >= 0x2028 and code <= 0x202E) 				or (code >= 0x2060 and code <= 0x2069) or code == 0xFEFF:
 			continue
 		kept += (text as String)[i]
 	return kept.strip_edges().left(MAX_NAME).strip_edges()
