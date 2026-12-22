@@ -29,8 +29,9 @@ class HostHands extends "res://tools/soak_commands.gd":
 ## Asks through the guest's game.
 class GuestHands extends "res://tools/soak_commands.gd":
 	var ask_there: Callable
+	var scene: String = SceneSwitcher.FARM_SCENE
 	func request(action: StringName, arguments: Array = []) -> Variant:
-		var got: Variant = await ask_there.call({ "ask": action, "with": arguments })
+		var got: Variant = await ask_there.call({ "ask": action, "with": arguments, "scene": scene })
 		return got["answer"] if got is Dictionary else "The guest's game gave no answer."
 
 
@@ -84,7 +85,7 @@ func host(kind: String) -> int:
 		run._doing = "the guest's %s%s" % [action, var_to_str(arguments).replace("\n", " ")]
 		run.look_for_errors()
 	guest.stand_at = run.farmer.stand_at
-	guest.set_scene = func(_path: String) -> void: pass
+	guest.set_scene = func(path: String) -> void: hands.scene = path
 	print("SOAK: %s is in." % guest.who)
 	var last_day: int = GameClock.get_day_index() + run.days
 	while GameClock.get_day_index() < last_day and CoopSession.players.size() > 1:
@@ -208,6 +209,7 @@ func join() -> int:
 		var message: Dictionary = line.get_var()
 		var out: Dictionary = {}
 		if message.has("ask"):
+			run.set_scene(message["scene"])
 			out["answer"] = await _ask(StringName(message["ask"]), message["with"])
 		elif message.has("farm"):
 			out["farm"] = GameState.farm_to_dict()
