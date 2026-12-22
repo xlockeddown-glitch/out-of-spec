@@ -478,8 +478,8 @@ func _on_time_advanced() -> void:
 	# A new day can be another game.
 	if visible and _game_name_day != GameClock.get_day_index():
 		_show_game_name()
-	# A standard's own standard can fall due with the bench open.
-	if visible and not _calibrated and _is_standard(_current_id) and _risk_text() != _risk and not _game_is_up():
+	# What the row is calibrated against can fall due with the bench open.
+	if visible and not _calibrated and not _current_id.begins_with(JOB_PREFIX) and _risk_text() != _risk and not _game_is_up():
 		_on_instrument_selected(_ids.find(_current_id))
 	if not visible or not _current_id.begins_with(JOB_PREFIX):
 		return
@@ -575,19 +575,25 @@ func _select(index: int) -> void:
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
 
 
-## Before a standard is adjusted against one that isn't good: what that costs, or "". It goes by
-## dates and papers only, never by what the standard reads. Not where the bench refuses it anyway,
-## and not once the evidence is gone.
+## Before a standard, or a robot's own sensor, is adjusted against a standard that isn't good: what
+## that costs, or "". It goes by dates and papers only, never by what the instrument reads. Not where
+## the bench refuses it anyway, not once the evidence is gone, and not for a robot that has
+## calibrated nothing since that sensor was last good.
 func _risk_text() -> String:
-	if not _is_standard(_current_id) or not GameState.has_bench_reference(_current_id) \
-			or not GameState.certificates.has(_current_id) or GameState._untraceable_since_cal.has(_current_id):
+	var id: String = _current_id
+	var robot: String = GameState.robot_of(id)
+	if (robot == "" and not _is_standard(id)) or GameState._untraceable_since_cal.has(id):
 		return ""
-	var reference: String = GameState.get_sensor(_current_id).calibrated_by
+	var papers: Dictionary = GameState.certificates.get(id, {}) if robot == "" else GameState._last_traceable_record(id)
+	var reference: String = GameState.get_sensor(id).calibrated_by
+	if papers.is_empty() or not GameState.owned_standards.has(reference):
+		return ""
 	var fault: String = GameState.standard_problem(reference)
-	if fault == "" or not GameState._calibration_refusal(_current_id, GameState.local_player_id, false).is_empty():
+	if fault == "" or not GameState._calibration_refusal(id, GameState.local_player_id, false).is_empty() \
+			or (robot != "" and GameState._robot_suspect_cals_since_good(robot, id).is_empty()):
 		return ""
-	return RecoveryChain.line("at_risk") % [GameState.instrument_name(_current_id),
-		SP811.integer(int(GameState.certificates[_current_id]["day"])), GameState.instrument_name(reference), fault, GameState.instrument_name(reference)]
+	return RecoveryChain.line("at_risk" if robot == "" else "at_risk_robot") % [GameState.instrument_name(id),
+		SP811.integer(int(papers["day"])), GameState.instrument_name(reference), fault, GameState.instrument_name(reference)]
 
 
 func _on_recal_pressed() -> void:

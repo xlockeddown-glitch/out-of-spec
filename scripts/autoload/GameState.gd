@@ -819,6 +819,10 @@ var last_cal_records: Dictionary = {}
 ## traceable calibration. The next bench pass then can't lengthen the interval,
 ## so a remote zero can't hide a FAIL from the interval logic.
 var _untraceable_since_cal: Dictionary = {}
+## Robot sensors whose lost as-found left work suspect just now, with the instruments to redo, until
+## one line has said so (_post_lost_robot_work). While the robots' cards run it waits for them all.
+var _lost_robot_work: Dictionary[String, Array] = {}
+var _cards_running: bool = false
 
 # --- OIRM and traceability (milestone 2) ---
 ## standard_id -> its current OIRM certificate (see _issue_certificate).
@@ -1703,7 +1707,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_pad_problems", "_fuel_dips",
+	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -3360,6 +3364,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		if wore_sticker:
 			CollapseCase.redone(self, record)
 	_recall_after_robot_failure(record)
+	if was_adjusted:
+		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
 	Pairing.after_calibration(self, record)
@@ -6044,6 +6050,7 @@ func _latest_day_at(hour: int) -> int:
 ## Each released robot runs the first card whose trigger holds. It needs no
 ## line of sight for that.
 func _run_robot_cards() -> void:
+	_cards_running = true
 	for id: Variant in robots:
 		if robots[id]["state"] != "released":
 			continue
@@ -6064,6 +6071,8 @@ func _run_robot_cards() -> void:
 					_robot_water(str(id), card["added_by"])
 			_update_interlock(str(id))
 			break
+	_cards_running = false
+	_post_lost_robot_work()
 
 
 ## Whether one of the sensors `job` uses is tagged: its cards wait, and are not used up.
@@ -8293,6 +8302,61 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 	post_phone("RECALL: %d calibration(s) %s did since the last good one of its %s are suspect: %s. Redo them before the next audit." % [
 		names.size(), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), ", ".join(names)])
 	robots_changed.emit()
+
+
+## A robot sensor that was adjusted without a traceable standard is good again. Its as-found covers
+## the time since that adjustment and nothing before it, so what the robot calibrated between the
+## sensor's last good calibration and the adjustment is suspect. A failed one has recalled
+## all of it already (_recall_after_robot_failure).
+func _recall_lost_robot_work(record: Dictionary) -> void:
+	var sensor_id: String = record["instrument_id"]
+	var robot_id: String = robot_of(sensor_id)
+	if robot_id == "" or not record["traceable"] or record["result"] == CalUncertainty.FAIL:
+		return
+	var redo: Array[String] = []
+	var before: bool = false
+	# Newest first, from before this record back to the sensor's last good one.
+	for i: int in range(cal_log.size() - 2, -1, -1):
+		var done: Dictionary = cal_log[i]
+		if not _is_judgeable_cal_record(done):
+			continue
+		if done["instrument_id"] == sensor_id:
+			if done.get("traceable", false):
+				break
+			before = true
+			continue
+		if not before or done.get("suspect", false) or not done.get("traceable", false) \
+				or done.get("programmed_by", "") == "" or done.get("performed_by", "") != robot_id:
+			continue
+		done["suspect"] = true
+		done["recalled_by"] = sensor_id
+		if is_same(_last_traceable_record(done["instrument_id"]), done) and not suspect_units.has(done["instrument_id"]):
+			suspect_units[done["instrument_id"]] = record["day"]
+			redo.append(done["instrument_id"])
+	if redo.is_empty():
+		return
+	_lost_robot_work[sensor_id] = redo
+	if not _cards_running:
+		_post_lost_robot_work()
+	robots_changed.emit()
+
+
+## One line for all of them: the robots may calibrate each other's sensors in one go.
+func _post_lost_robot_work() -> void:
+	if _lost_robot_work.is_empty():
+		return
+	var sensor_ids: Array[String] = _lost_robot_work.keys()
+	var redo: Array[String] = []
+	for id: String in sensor_ids:
+		redo.append_array(_lost_robot_work[id])
+	_lost_robot_work.clear()
+	post_phone(RecoveryChain.line("lost_robot" if sensor_ids.size() == 1 else "lost_robots") % [_first_names(sensor_ids), _first_names(redo)])
+
+
+## "Tire gauge, Dome pressure, Steering, Soil probe and 7 more" [PLACEHOLDER].
+func _first_names(ids: Array[String], most: int = 4) -> String:
+	var text: String = ", ".join(ids.slice(0, most).map(func(id: String) -> String: return instrument_name(id)))
+	return text if ids.size() <= most else "%s and %s more" % [text, SP811.integer(ids.size() - most)]
 
 
 ## Reverse traceability (section 1.6). `standard_error` is the standard's as-found
