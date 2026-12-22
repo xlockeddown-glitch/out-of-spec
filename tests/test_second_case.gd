@@ -239,6 +239,9 @@ func test_the_quest_plays_through_and_pays_no_credits() -> String:
 			return "The quest should be done: %s" % [farm.quest_state[SecondCase.QUEST_ID]]
 		if farm.second_answer("half", HOST).ok or farm.second_ask("tick", HOST).ok:
 			return "A checked clock should stay checked."
+		_to(walkers, "ballast")
+		if farm.second_meet("ballast", HOST).line != SecondCase.line("ballast_done"):
+			return "Ballast should say he never doubted it."
 		_to(walkers, "pim")
 		if farm.second_meet("pim", HOST).line != SecondCase.line("pim_done"):
 			return "Pim should have drawn the colony in."
@@ -348,6 +351,8 @@ func test_what_e_does_where() -> String:
 	if SecondCase.next_spot(state, Vector2.ZERO).at != SecondCase.spot("ballast"):
 		return "The hint should point at the console."
 	state.done = true
+	if SecondCase.use_at(state, SecondCase.spot("ballast")).second != "meet":
+		return "Once the clock is checked, E at Ballast should be a word with him, or his last line is never heard."
 	return "" if SecondCase.next_spot(state, Vector2.ZERO).is_empty() else "A checked clock needs no hint."
 
 

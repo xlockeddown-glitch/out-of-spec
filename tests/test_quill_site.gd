@@ -115,6 +115,24 @@ func test_no_farm_has_ore_or_rocks_under_the_ship() -> String:
 
 
 ## The Frost Flats' own rocks, vents, pools and ridges are placed per farm: none may land here.
+## The ship only shows once the quest opens, so the message about the cleared ground must not
+## send anyone to look for one. Not even an ore pocket may be dug there (the rover's drill
+## passes pad_ok), or the hole would be filled and the message sent again at every load.
+func test_the_cleared_ground_message_names_no_ship_and_nothing_digs_there() -> String:
+	var text: String = SecondCase.line("settle_phone").to_lower()
+	for word: String in ["ship", "landed", "quill", "captain", "visitor"]:
+		if word in text:
+			return "The message gives the ship away: '%s'." % word
+	if not "north-east" in text or SecondCase.LANDING.x <= 0.0 or SecondCase.LANDING.y >= 0.0:
+		return "The ground is north-east of the farm and the message should say so."
+	var none: Dictionary[Vector2i, int] = {}
+	var cell: Vector2i = Terrain.cell_at(SecondCase.LANDING)
+	for pad_ok: bool in [false, true]:
+		if Terrain.dig_problem(cell, none, GameState.world_seed, {}, pad_ok) != QuillShip.dig_refusal():
+			return "Digging on the landing ground should be refused (pad_ok %s)." % pad_ok
+	return ""
+
+
 func test_no_farm_has_frost_features_under_the_ship() -> String:
 	var foot: Rect2 = QuillShip.footprint()
 	var bad: Array[String] = []
