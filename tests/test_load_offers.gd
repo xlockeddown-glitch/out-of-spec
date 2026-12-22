@@ -34,6 +34,10 @@ static func _before_star(farm: Node) -> void:
 	_done(farm, SecondCase.QUEST_ID)
 
 
+static func _before_rings(farm: Node) -> void:
+	_done(farm, StarCase.QUEST_ID)
+
+
 static func _before_old_std(farm: Node) -> void:
 	OldStd.found(farm, ["mass"], ["lab_terminal"])
 
@@ -48,6 +52,7 @@ func _cases() -> Array:
 		[SecondCase.QUEST_ID, _before_second, "second_stage", ""],
 		# Slice 453 the same: its stage is "" until the scope is lent.
 		[StarCase.QUEST_ID, _before_star, "star_stage", ""],
+		[PingCase.QUEST_ID, _before_rings, "ping_stage", ""],
 	]
 
 

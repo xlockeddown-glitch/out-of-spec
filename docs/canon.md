@@ -75,6 +75,8 @@ The ring votes on whether to stay up with 170 people or come down whole, and tie
 
 The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what she got wrong and what she learned (slice 377). The cases so far are Air Mail, Vance's Second Nose, The Hiccuping Heater and The Seed Cannon. [PLACEHOLDER] Episodes 5 to 7 add their cards automatically from each case's `sorry` text.
 
+Nana Bea's supply pod came down on the farm's side of the west river (slice 455) [PLACEHOLDER]: round, silver, dented, the door open and a warm teapot inside, but no Nana. Her note says she is not lost, the others are, and she has gone out to find them. The pod's radio took longer to answer than its plate says, because she used the spare aerial cable to tie the cosy on. The pod and the teapot stay where they are.
+
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 
 ## Status palette
