@@ -117,7 +117,7 @@ func test_place_labels_name_every_landmark_plaza_and_the_dome_at_their_spots() -
 		"LANDING GANTRY": Vector2(0.0, LandingDressing.GANTRY_Z_M),
 		"BRAM'S STALL": StationLayout.site_at("bram_bay"),
 		"RIVER PUMP": RiverPumpSite.HOUSE_AT,
-		"DOME": Vector2(18.5, 7.0),
+		"DOME": Vector2(22.5, 11.0),
 		"STATION SQUARE": Vector2(6.0, 32.0),
 		"SCIENCE PLAZA": Vector2(-40.0, -60.0),
 		"WORKS YARD": Vector2(6.0, -43.0),

@@ -2,9 +2,6 @@ class_name FabBenchUI
 extends Control
 ## The bench model, placement and styling are [PLACEHOLDER].
 
-## Where the sign floats over this station (slice 444): the three stations share one table, so each sign has its own spot (FAB leans left) and none touches another.
-const LABEL_AT: Vector3 = Vector3(-0.4, 0.34, 0.0)
-
 var _recipes := OptionButton.new()
 var _tabs := TabContainer.new()
 var _details := Label.new()
@@ -42,7 +39,7 @@ static func place_bench(station: Node3D, ui_layer: CanvasLayer) -> void:
 	mesh.mesh = body
 	mesh.material_override = material
 	click.add_child(mesh)
-	click.add_child(TunnelLook.label("FAB", LABEL_AT, Color("f5d599")))
+	click.add_child(LabFloor.station_sign("FAB", Vector3(0, -0.73, 0.24), Color("f5d599")))
 	station.add_child(click)
 	click.clicked.connect(ui.open)
 

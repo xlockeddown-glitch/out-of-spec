@@ -11,9 +11,10 @@ const POUR_SCENE: PackedScene = preload("res://ui/minigames/coffee_pour.tscn")
 const CREAM: Color = Color("#F6ECD6")
 const MINT: Color = Color("#8FD9B6")
 const ORANGE: Color = Color(0.91, 0.53, 0.23)
+## The truck's orange, dark enough to read as text on the cream card (5.7 to 1).
+const ORANGE_INK: Color = Color("#8F4A12")
 const INK: Color = Color("#3B3226")
-## The current stop on the cream card: a dark orange, at least 4.5 to 1 (ORANGE is for the dark panel).
-const ORANGE_ON_CREAM: Color = Color("#9A4300")
+const BOLD: float = 0.7
 const BODY: int = 24
 const SMALL: int = 22
 const REACH_SLACK: float = 1.0
@@ -227,15 +228,15 @@ func _refresh() -> void:
 	for child: Node in _table.get_children():
 		child.queue_free()
 	var status: Dictionary = GameState.coffee_truck_status()
-	_row(str(status.get("now", "")), ORANGE_ON_CREAM, true)
-	_row(str(status.get("next", "")), INK, false)
+	_row(str(status.get("now", "")), true, 2)
+	_row(str(status.get("next", "")))
 	var pose: Dictionary = GameState.coffee_truck_pose()
 	for stop: Dictionary in CoffeeTruck.stops():
 		var here: bool = str(pose.get("stop", "")) == str(stop["id"])
 		var tag: String = ""
 		if here:
 			tag = "  (heading there)" if bool(pose.get("driving", false)) else "  (here now)"
-		_row("%s   %s to %s%s" % [str(stop["name"]), clock_text(float(stop["arrive"])), clock_text(float(stop["until"])), tag], ORANGE_ON_CREAM if here else INK, false)
+		_row("%s   %s to %s%s" % [str(stop["name"]), clock_text(float(stop["arrive"])), clock_text(float(stop["until"])), tag], here)
 	if _buttons.has("shift"):
 		_buttons["shift"].text = "Work a shift  (%d left today)" % orders_left(GameState.local_player_id)
 	_stops.clear()
@@ -248,10 +249,16 @@ func _refresh() -> void:
 		_stops[0].grab_focus()
 
 
-func _row(said: String, color: Color, bold: bool) -> void:
+## One line of the card. The ones about now stand out: dark orange and bold.
+func _row(said: String, now: bool = false, bigger: int = 0) -> void:
 	if said == "":
 		return
-	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, SMALL + (2 if bold else 0))
+	var label: Label = PlanBoardUI._label(PlayerText.glue(said), ORANGE_INK if now else INK, SMALL + bigger)
+	if now:
+		var bold := FontVariation.new()
+		bold.base_font = ScopeTheme.body_font()
+		bold.variation_embolden = BOLD
+		label.add_theme_font_override(&"font", bold)
 	_table.add_child(label)
 
 

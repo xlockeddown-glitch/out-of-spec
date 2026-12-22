@@ -1,10 +1,7 @@
 extends RefCounted
-## Slice 444: signs and panels a new player can read. The arrow, the main square, the notice
-## board on foot, the dome's signs, the DOME label, the coffee timetable, zone names, the controls
-## guide, Book Phobos, panels that hold the player still, the hint plate and the switch words.
-
-const Mood: GDScript = preload("res://tests/test_spider_mood.gd")
-const DomeScript: GDScript = preload("res://scripts/dome/dome_interior.gd")
+## Slice 444: signs and panels a new player can read. The arrow, the notice
+## board on foot, zone names, the controls guide, Book Phobos, panels that hold the player still
+## and the switch words. The signs, the hint's chip and the worked cell are in test_easy_to_read.gd.
 
 
 func _root() -> Window:
@@ -43,62 +40,7 @@ func test_the_arrow_points_the_way_in_all_eight_directions() -> String:
 	return ""
 
 
-# --- 2: the main square and the quiet dig target -----------------------------
-
-func _soil_rover() -> Array:
-	var grid := FarmGrid.new()
-	grid.cell_size = Vector3(2.0, 0.2, 2.0)
-	_root().add_child(grid)
-	var rover := RoverController.new()
-	rover.rover_id = "test_square_rover"
-	rover.ground = TerrainGround.new()
-	rover.soil_grid = grid
-	_root().add_child(rover)
-	return [grid, rover]
-
-
-func _free_soil_rover(both: Array) -> void:
-	var rover: RoverController = both[1]
-	var id: String = rover.rover_id
-	rover.ground.free()
-	rover.free()
-	(both[0] as Node).free()
-	GameState.rover_transforms.erase(id)
-
-
-func test_the_main_square_is_the_cell_under_the_tractor() -> String:
-	var both: Array = _soil_rover()
-	var grid: FarmGrid = both[0]
-	var rover: RoverController = both[1]
-	rover.global_position = Vector3(5.0, 0.0, 7.0)
-	var cell: Vector3i = grid.world_to_cell(rover.global_position)
-	grid.set_cell_item(cell, FarmGrid.Tile.SOIL_UNTILLED)
-	var got: Vector3i = WorkSquare.cell_of(rover)
-	var rock := Vector3i(cell.x + 40, cell.y, cell.z)
-	var problem: String = ""
-	if got != cell:
-		problem = "The main square is %s, the cell under the tractor is %s" % [got, cell]
-	elif WorkSquare.cell_of(null) != Vector3i(0, -1, 0):
-		problem = "A missing rover must give no square"
-	else:
-		rover.global_position = grid.to_global(grid.map_to_local(rock))
-		if WorkSquare.cell_of(rover) != Vector3i(0, -1, 0):
-			problem = "Ground that is not soil must give no square"
-	_free_soil_rover(both)
-	return problem
-
-
-func test_the_dig_target_is_quiet_and_the_main_square_is_not() -> String:
-	if WorkSquare.FRAME_M < 2.0 * DigOutline.WIDTH_M:
-		return "The main square's frame (%.2f m) must be at least twice as bold as the dig brackets (%.2f m)" % [WorkSquare.FRAME_M, DigOutline.WIDTH_M]
-	if DigOutline.ARM_M * 2.0 >= float(Terrain.CELL_M):
-		return "The dig brackets must be corners with gaps, not a full square"
-	if DigOutline.ALPHA >= WorkSquare.FRAME_ALPHA:
-		return "The dig target must be fainter than the main square"
-	return ""
-
-
-# --- 3: the notice board on foot ---------------------------------------------
+# --- 2: the notice board on foot ---------------------------------------------
 
 func test_the_farm_notice_board_can_be_read_on_foot() -> String:
 	if not CoopWalkers.ON_FOOT.has(&"read_farm_board"):
@@ -111,94 +53,7 @@ func test_the_farm_notice_board_can_be_read_on_foot() -> String:
 	return ""
 
 
-# --- 4: the dome's signs ------------------------------------------------------
-
-func _label_box(camera: Camera3D, label: Label3D) -> Rect2:
-	var at: Vector3 = camera.global_transform.affine_inverse() * label.global_position
-	var scale: float = 540.0 / tan(deg_to_rad(camera.fov / 2.0)) / -at.z
-	# The aabb of a billboard is a square of its widest turn, so the box is sized from the words.
-	var glyph_m: float = label.font_size * label.pixel_size * label.global_transform.basis.get_scale().y
-	var middle: Vector2 = camera.unproject_position(label.global_position)
-	var box := Vector2(label.text.length() * 0.6, 1.2) * glyph_m * scale
-	return Rect2(middle - box * 0.5, box)
-
-
-func test_the_dome_signs_do_not_touch_and_stay_on_the_picture() -> String:
-	return await Mood.new()._dome(func(dome: Node) -> String:
-		await (Engine.get_main_loop() as SceneTree).process_frame
-		var camera: Camera3D = dome.get_node("Camera3D")
-		var panel: Control = dome.get_node("UI/StatusPanel")
-		var screen := Rect2(0.0, 0.0, 1920.0, 1080.0)
-		var found: Dictionary[String, Rect2] = {}
-		for node: Node in dome.find_children("*", "Label3D", true, false):
-			var label := node as Label3D
-			if label.is_visible_in_tree() and label.text in ["TRADE", "FAB", "TRAYS", DomeScript.BENCH_SIGN, "HOUSE"]:
-				found[label.text] = _label_box(camera, label)
-		for need: String in ["TRADE", "FAB", "TRAYS", DomeScript.BENCH_SIGN]:
-			if not found.has(need):
-				return "The %s sign is not on show" % need
-		var names: Array = found.keys()
-		for i: int in names.size():
-			var one: Rect2 = found[names[i]]
-			if not screen.encloses(one):
-				return "%s is cut by the edge of the picture: %s" % [names[i], one]
-			if one.intersects(Rect2(panel.position, panel.size)):
-				return "%s is under the status panel" % names[i]
-			for j: int in range(i + 1, names.size()):
-				if one.intersects(found[names[j]]):
-					return "%s %s and %s %s touch" % [names[i], one, names[j], found[names[j]]]
-		return "")
-
-
-# --- 5: the DOME label clear of Bram -----------------------------------------
-
-func test_the_dome_label_is_clear_of_bram() -> String:
-	var camera := IsoCamera.new()
-	var turned := Basis.from_euler(Vector3(deg_to_rad(camera.pitch_deg), deg_to_rad(camera.yaw_deg), 0.0))
-	var glyph_m: float = TunnelLook.LABEL_FONT_SIZE * TunnelLook.LABEL_PIXEL_SIZE * clampf(camera.ortho_size_m / LabelZoom.REF_ORTHO_M, 1.0, LabelZoom.MAX_SCALE)
-	camera.free()
-	var words: String = PlaceLabels.DOME_NAME
-	var label := Vector3(PlaceLabels.DOME_AT.x, PlaceLabels.DOME_HEIGHT_M, PlaceLabels.DOME_AT.y)
-	var size := Vector2(words.length() * 0.6, 1.2) * glyph_m
-	var box := Rect2(Vector2(label.dot(turned.x), label.dot(turned.y)) - size * 0.5, size)
-	# Bram stands in his bay, about 2.2 m tall and 1 m across, feet on the ground.
-	var bram: Rect2
-	for i: int in 8:
-		var corner := Vector3(16.0 + (0.5 if i & 1 else -0.5), 2.2 if i & 2 else 0.0, -2.0 + (0.5 if i & 4 else -0.5))
-		var seen := Vector2(corner.dot(turned.x), corner.dot(turned.y))
-		bram = Rect2(seen, Vector2.ZERO) if i == 0 else bram.expand(seen)
-	if box.intersects(bram):
-		return "The DOME label %s covers Bram %s" % [box, bram]
-	return ""
-
-
-# --- 6: coffee contrast -------------------------------------------------------
-
-func _luminance(c: Color) -> float:
-	var out: float = 0.0
-	var weights: Array[float] = [0.2126, 0.7152, 0.0722]
-	var channels: Array[float] = [c.r, c.g, c.b]
-	for i: int in 3:
-		var v: float = channels[i]
-		out += weights[i] * (v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4))
-	return out
-
-
-func _ratio(a: Color, b: Color) -> float:
-	var la: float = _luminance(a)
-	var lb: float = _luminance(b)
-	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
-
-
-func test_the_coffee_timetable_reads_at_4_5_to_1() -> String:
-	for pair: Array in [[CoffeeTruckUI.ORANGE_ON_CREAM, "orange"], [CoffeeTruckUI.INK, "ink"]]:
-		var ratio: float = _ratio(pair[0], CoffeeTruckUI.CREAM)
-		if ratio < 4.5:
-			return "The %s text on cream is only %.2f to 1" % [pair[1], ratio]
-	return ""
-
-
-# --- 7: every zone's name is its own ------------------------------------------
+# --- 3: every zone's name is its own ------------------------------------------
 
 func test_every_zones_beacon_names_its_own_zone() -> String:
 	var seen: Dictionary[String, String] = {}
@@ -218,7 +73,7 @@ func test_every_zones_beacon_names_its_own_zone() -> String:
 	return ""
 
 
-# --- 8: the controls guide keeps its rows in line -----------------------------
+# --- 4: the controls guide keeps its rows in line -----------------------------
 
 func test_a_controls_row_keeps_its_key_in_line_even_with_the_longest_key_names() -> String:
 	var guide := ControlsGuideUI.new()
@@ -240,7 +95,7 @@ func test_a_controls_row_keeps_its_key_in_line_even_with_the_longest_key_names()
 	return problem
 
 
-# --- 9: Book Phobos -----------------------------------------------------------
+# --- 5: Book Phobos -----------------------------------------------------------
 
 func test_a_closed_window_is_said_in_a_sentence() -> String:
 	var checked: int = 0
@@ -258,7 +113,7 @@ func test_a_closed_window_is_said_in_a_sentence() -> String:
 	return "" if checked > 0 else "No closed window was found to check"
 
 
-# --- 10: panels hold the player still ----------------------------------------
+# --- 6: panels hold the player still ----------------------------------------
 
 func test_two_panels_never_leave_the_player_stuck() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -284,29 +139,7 @@ func test_two_panels_never_leave_the_player_stuck() -> String:
 	return problem
 
 
-# --- 11: the hint plate --------------------------------------------------------
-
-func test_the_hint_plate_fits_one_line_two_lines_and_nothing() -> String:
-	var label := Label.new()
-	label.size = Vector2(800.0, 60.0)
-	label.add_theme_font_size_override(&"font_size", 22)
-	label.text = ""
-	if HintPlate.rect_for(label).size != Vector2.ZERO:
-		label.free()
-		return "Empty text must give no plate"
-	label.text = "Press E to talk"
-	var one: Rect2 = HintPlate.rect_for(label)
-	label.text = "Press E to talk\nPress Q to leave"
-	var two: Rect2 = HintPlate.rect_for(label)
-	label.free()
-	if one.size.x <= HintPlate.PAD_X * 2.0 or one.size.y <= HintPlate.PAD_Y * 2.0:
-		return "The one-line plate has no room for words: %s" % one
-	if two.size.y <= one.size.y:
-		return "Two lines must make a taller plate (%s, %s)" % [one, two]
-	return ""
-
-
-# --- 12: switch words ------------------------------------------------------------
+# --- 7: switch words ------------------------------------------------------------
 
 func test_a_switch_says_on_or_off_in_words() -> String:
 	if ScopeTheme.switch_text("Reduced effects", true) != "Reduced effects: ON" or ScopeTheme.switch_text("Reduced effects", false) != "Reduced effects: OFF":

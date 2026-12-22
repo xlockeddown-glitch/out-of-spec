@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://scripts/world/inspectable.gd" id="30_inspect"]
 [ext_resource type="Script" path="res://scripts/world/terrain_ground.gd" id="31_ground"]
 [ext_resource type="Script" path="res://scripts/world/dig_outline.gd" id="32_outline"]
+[ext_resource type="Script" path="res://scripts/world/till_outline.gd" id="32_till"]
 [ext_resource type="Script" path="res://scripts/world/boulder.gd" id="33_boulder"]
 [ext_resource type="Script" path="res://scripts/world/survey_line.gd" id="36_survey"]
 [ext_resource type="Script" path="res://scripts/world/hill_dressing.gd" id="34_dress"]
@@ -263,6 +264,10 @@ material = SubResource("MatGround")
 
 [node name="DigOutline" type="MeshInstance3D" parent="WorldView/WorldViewport/World" node_paths=PackedStringArray("rover")]
 script = ExtResource("32_outline")
+rover = NodePath("../Rover")
+
+[node name="TillOutline" type="MeshInstance3D" parent="WorldView/WorldViewport/World" node_paths=PackedStringArray("rover")]
+script = ExtResource("32_till")
 rover = NodePath("../Rover")
 
 [node name="SurveyLine" type="MeshInstance3D" parent="WorldView/WorldViewport/World"]

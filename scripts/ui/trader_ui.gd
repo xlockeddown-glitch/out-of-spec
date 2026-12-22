@@ -5,9 +5,6 @@ extends Control
 ## The Kestrel and Lin counters are separate and unchanged.
 
 ## [PLACEHOLDER] What the buttons beside the amount add to it, left to right.
-## Where the sign floats over this station (slice 444): the three stations share one table, so each sign has its own spot (TRADE sits up and right, clear of the PAIRING TANK sign) and none touches another.
-const LABEL_AT: Vector3 = Vector3(0.3, 0.5, 0.0)
-
 const STEPS: Array[int] = [-10, -1, 1, 10]
 
 var _lines := OptionButton.new()
@@ -42,7 +39,7 @@ static func place_stall(station: Node3D, ui_layer: CanvasLayer) -> void:
 	mesh.mesh = body
 	mesh.material_override = material
 	click.add_child(mesh)
-	click.add_child(TunnelLook.label("TRADE", LABEL_AT, Color(0.96, 0.84, 0.6)))
+	click.add_child(LabFloor.station_sign("TRADE", Vector3(0, 0.74, 0), Color(0.96, 0.84, 0.6)))
 	station.add_child(click)
 	click.clicked.connect(ui.open)
 

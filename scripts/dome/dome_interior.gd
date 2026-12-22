@@ -14,10 +14,6 @@ const TOAST_SECONDS: float = 3.0
 ## Long messages (dispatches, audit lines) stay up longer.
 const TOAST_SECONDS_PER_CHAR: float = 0.04
 
-## The calibration bench has its own sign, low on its front edge so it clears the three station signs over it (slice 444) [PLACEHOLDER].
-const BENCH_SIGN: String = "CAL BENCH"
-const BENCH_SIGN_AT: Vector3 = Vector3(0.0, 0.0, 0.7)
-
 @onready var _bench: Clickable = %BenchClick
 @onready var _airlock: Clickable = %AirlockClick
 @onready var _terrarium_click: Clickable = %TerrariumClick
@@ -95,6 +91,9 @@ var _use_text: String = ""
 ## fast-travel consoles, the certificate wall, the keepsake shelf and the triple-point
 ## cell name their own (none reads "Use").
 const VERB_BENCH: String = "Calibrate"
+## [PLACEHOLDER] The bench's own sign, and where it hangs from the station: along the foot of its table.
+const BENCH_SIGN: String = "CALIBRATION BENCH"
+const BENCH_SIGN_AT := Vector3(0.12, -0.86, 0.9)
 const VERB_AIRLOCK: String = "Go outside"
 const VERB_PLAN_BOARD: String = "Plan the lab"
 const VERB_SPOOL: String = "Pick up"
@@ -130,7 +129,6 @@ func _ready() -> void:
 	add_child(watch_board)
 	GlitchStickers.attach(self, self)
 	BenchRain.attach($CalStation)
-	$CalStation.add_child(TunnelLook.label(BENCH_SIGN, BENCH_SIGN_AT, Color(0.7, 0.95, 1.0)))
 	_bench.verb = VERB_BENCH
 	_airlock.verb = VERB_AIRLOCK
 	_plan_board.verb = VERB_PLAN_BOARD
@@ -151,6 +149,7 @@ func _ready() -> void:
 	_pad_pointer.name = "DomePadPointer"
 	add_child(_pad_pointer)
 	_bench.clicked.connect(_bench_ui.open)
+	$CalStation.add_child(LabFloor.station_sign(BENCH_SIGN, BENCH_SIGN_AT, ScopeTheme.INK))
 	FabBenchUI.place_bench($CalStation, $UI)
 	HydroTrayUI.place_trays($CalStation, $UI)
 	TraderUI.place_stall($CalStation, $UI)

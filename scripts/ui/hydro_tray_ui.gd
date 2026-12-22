@@ -3,9 +3,6 @@ extends Control
 ## The dome's hydroponic trays. Placement, wording and styling are [PLACEHOLDER].
 ## Every action is a host command (FarmCommands: hydro_plant, hydro_tend, hydro_harvest).
 
-## Where the sign floats over this station (slice 444): the three stations share one table, so each sign has its own spot (TRAYS leans right) and none touches another.
-const LABEL_AT: Vector3 = Vector3(0.45, 0.3, 0.0)
-
 var _slots := OptionButton.new()
 var _crops := OptionButton.new()
 var _treatments := OptionButton.new()
@@ -42,7 +39,7 @@ static func place_trays(station: Node3D, ui_layer: CanvasLayer) -> void:
 	mesh.mesh = body
 	mesh.material_override = material
 	click.add_child(mesh)
-	click.add_child(TunnelLook.label("TRAYS", LABEL_AT, Color(0.78, 0.95, 0.8)))
+	click.add_child(LabFloor.station_sign("TRAYS", Vector3(0, -0.73, 0.24), Color(0.78, 0.95, 0.8)))
 	station.add_child(click)
 	click.clicked.connect(ui.open)
 
