@@ -77,11 +77,16 @@ const DRIVE_RATE: float = 40.0
 ## where ENet may take up to 30 s to give the old link up. A link's pulse can stand
 ## still for PULSE_MS on a good link, so this must be well over that.
 const QUIET_MS: int = 8000
+## Guest: the host has gone quiet, and the connection counts as lost [PLACEHOLDER].
+## The host sends the clock three times a second, but a guest who only listens can
+## take ENet over 30 s to give up. Longer than QUIET_MS, so that the host is ready to
+## let this guest back in at the first try.
+const HOST_QUIET_MS: int = 10000
 ## ENet notes an answer in PEER_PACKET_THROTTLE_EPOCH no more often than every 5 s
 ## (ENET_PEER_PACKET_THROTTLE_INTERVAL), and asks an idle link for one every 0.5 s.
 const PULSE_MS: int = 5500
-## One poll adds no more silence than this: a host that stood still itself (a farm
-## loading) has not been listening, and must not blame its guests.
+## One poll adds no more silence than this: a game that stood still itself (a farm
+## loading) has not been listening, and must not blame the other end.
 const QUIET_STEP_MS: int = 100
 ## A guest's refused position or command is logged this often [PLACEHOLDER].
 const NOTE_MS: int = 5000
@@ -93,8 +98,9 @@ var _noted_at: Dictionary = {}
 ## A connection gets this long to be let in, and a command to be answered.
 var join_timeout_ms: int = 10000
 var answer_timeout_ms: int = 10000
-## Host: see QUIET_MS.
+## See QUIET_MS and HOST_QUIET_MS.
 var quiet_ms: int = QUIET_MS
+var host_quiet_ms: int = HOST_QUIET_MS
 ## Only tests set others.
 var commands: Node
 var profile: Node
@@ -112,7 +118,9 @@ var _own_id: String = ""
 ## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up),
 ## key (a hash, once let in), pulse, quiet (ms with nothing heard) }.
 var _links: Dictionary = {}
-## Host: when the links were last listened to.
+## Guest: the link to the host: { quiet, pulse }, as in _links.
+var _host_link: Dictionary = {}
+## When the links were last listened to.
 var _listened_at: int = 0
 ## Host: [peer, came or went], in order, noted while polling.
 var _events: Array = []
@@ -368,18 +376,26 @@ func _poll_host() -> void:
 ## listened to, not the player: the game of a guest who stands still, reads a menu or
 ## is away from the keys still answers the host's pings.
 func _listen(now: int) -> void:
+	var step: int = _step(now)
+	for id: int in _links:
+		if _links[id]["player"] != "" and not _links[id].get("gone", false):
+			_listen_to(id, _links[id], step)
+
+
+## How long it is since the last poll, as far as it counts.
+func _step(now: int) -> int:
 	var step: int = clampi(now - _listened_at, 0, QUIET_STEP_MS)
 	_listened_at = now
-	for id: int in _links:
-		var link: Dictionary = _links[id]
-		if link["player"] == "" or link.get("gone", false):
-			continue
-		var pulse: Array = _pulse(id)
-		if pulse.is_empty() or pulse != link.get("pulse"):
-			link["pulse"] = pulse
-			link["quiet"] = 0
-		else:
-			link["quiet"] += step
+	return step
+
+
+func _listen_to(id: int, link: Dictionary, step: int) -> void:
+	var pulse: Array = _pulse(id)
+	if pulse.is_empty() or pulse != link.get("pulse"):
+		link["pulse"] = pulse
+		link["quiet"] = 0
+	else:
+		link["quiet"] += step
 
 
 ## What changes only when the other end answers. [] if the transport can't say:
@@ -543,13 +559,17 @@ func _poll_guest() -> void:
 		_end(NO_HOST)
 		return
 	_expire(now)
+	var step: int = _step(now)
+	if _accepted and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_listen_to(1, _host_link, step)
 	while _peer != null and _peer.get_available_packet_count() > 0:
+		_host_link["quiet"] = 0
 		if not _guest_read(_peer.get_packet()):
 			_end(NO_HOST)
 	if _peer == null:
 		return
 	var status: MultiplayerPeer.ConnectionStatus = _peer.get_connection_status()
-	if status == MultiplayerPeer.CONNECTION_DISCONNECTED:
+	if status == MultiplayerPeer.CONNECTION_DISCONNECTED or (_accepted and _host_link.get("quiet", 0) >= host_quiet_ms):
 		_end(NO_HOST)
 		return
 	if not _hello_sent and status == MultiplayerPeer.CONNECTION_CONNECTED:
@@ -733,6 +753,7 @@ func _close() -> void:
 	_port = 0
 	_accepted = false
 	_links.clear()
+	_host_link.clear()
 	_events.clear()
 	players.clear()
 	_forget_places()

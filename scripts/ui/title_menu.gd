@@ -18,7 +18,8 @@ const BACK_BUTTON: String = "BACK TO THE FARM"
 const STOP_BUTTON: String = "STOP TRYING"
 const TRYING_LINE: String = "The connection was lost. Asking to come back, try %d of %d."
 const WAITING_LINE: String = "%s\nTrying again in %d s."
-const GAVE_UP_LINE: String = "%s\nTried %d times. Your friend may have closed the farm. %s asks again."
+const GAVE_UP_LINE: String = "%s\nTried %d times. %s asks again."
+const HERE_LINE: String = "The farm still holds your old connection open."
 const STOPPED_LINE: String = "Stopped trying. %s asks again."
 
 ## The save checked when the menu opened (SaveGame.check()).
@@ -277,7 +278,7 @@ func _rejoin_failed(reason: String) -> void:
 	elif _tries >= REJOIN_TRIES:
 		_stop_rejoin(GAVE_UP_LINE % [reason, REJOIN_TRIES, BACK_BUTTON])
 	else:
-		_why = reason
+		_why = HERE_LINE if reason == CoopSession.REASONS["here"] else reason
 		_wait_s = REJOIN_WAIT_S
 		_note.text = WAITING_LINE % [_why, ceili(_wait_s)]
 

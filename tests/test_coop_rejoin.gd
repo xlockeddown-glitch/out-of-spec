@@ -108,6 +108,7 @@ func test_an_idle_guest_is_never_pushed_out() -> String:
 		for id: int in host._links:
 			if host._links[id]["player"] == "player_2":
 				longest = maxi(longest, host._links[id]["quiet"])
+		longest = maxi(longest, idle._host_link["quiet"])
 	if not idle.is_guest() or _got(idle, "lost") or host.players != ["player_1", "player_2"] or _got(host, "player_left") or asked < 10:
 		return _finish("The idle guest must notice nothing, after %d asks: %s" % [asked, host.players])
 	return _finish("" if longest <= SessionScript.PULSE_MS + 500 else "A good link stood still for %d ms, too near QUIET_MS" % longest)
@@ -128,6 +129,24 @@ func test_a_host_that_stood_still_blames_no_guest() -> String:
 	return _finish("" if answer == [SessionScript.REFUSED, "here"] and idle.is_guest() and host.players == ["player_1", "player_2"] else "Got %s, %s" % [answer, host.players])
 
 
+## The guest's own side: it hears nothing from the host any more.
+func test_a_guest_notices_a_host_gone_quiet() -> String:
+	var host: Node = _host()
+	var guest: Node = _guest(host)
+	guest.host_quiet_ms = 1000
+	# Its own game stood still: that is no word on the host.
+	OS.delay_msec(1500)
+	guest.poll()
+	if not guest.is_guest():
+		return _finish("A guest that stood still itself must not blame the host")
+	var started: int = Time.get_ticks_msec()
+	_cut(host)
+	var noticed: bool = _until(func() -> bool: return _got(guest, "lost"))
+	var took: int = Time.get_ticks_msec() - started
+	_sessions.append(host)
+	return _finish("" if noticed and guest.commands.guest and took >= 900 else "It must be lost once the host is quiet, took %d ms: %s" % [took, _log])
+
+
 func test_any_word_from_a_guest_ends_the_quiet() -> String:
 	var host: Node = _host()
 	_guest(host)
@@ -141,6 +160,8 @@ func test_the_waits_outlast_the_quiet() -> String:
 	var title: GDScript = load("res://scripts/ui/title_menu.gd")
 	if (title.REJOIN_TRIES - 1) * title.REJOIN_WAIT_S * 1000.0 <= SessionScript.QUIET_MS:
 		return "The last try must come after the host can have given the old link up"
+	if SessionScript.HOST_QUIET_MS <= SessionScript.QUIET_MS:
+		return "The host must have given the link up when its guest asks to come back"
 	return "" if SessionScript.QUIET_MS >= SessionScript.PULSE_MS + 2000 else "QUIET_MS is too near what a good link does"
 
 
