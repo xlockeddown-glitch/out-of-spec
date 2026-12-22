@@ -39,15 +39,17 @@ static func is_queued(quest: Dictionary) -> bool:
 			and str((quest.get("offer", {}) as Dictionary).get("when", "always")) in ["always", "day_at_least"]
 
 
-## The queued quest the farm is offered now, of `all` in the file's order, or {}. One that is
-## done already asks for nothing, so it needs no room: it is paid and thanked for at once.
-static func next(farm: Node, all: Array[Dictionary], present: Array[String]) -> Dictionary:
+## The queued quests the farm may be offered now, of `all` in the file's order: the engine takes
+## the first it can. One that is done already asks for nothing, so it needs no room: it is paid
+## and thanked for at once.
+static func ready(farm: Node, all: Array[Dictionary], present: Array[String]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var room: bool = has_room(farm, all)
 	for quest: Dictionary in all:
 		if is_queued(quest) and not farm.quest_state.has(str(quest["id"])) and (room or _is_done_already(farm, quest, present)) \
 				and QuestEngine.is_offered(farm, quest, present):
-			return quest
-	return {}
+			out.append(quest)
+	return out
 
 
 static func _is_done_already(farm: Node, quest: Dictionary, present: Array[String]) -> bool:

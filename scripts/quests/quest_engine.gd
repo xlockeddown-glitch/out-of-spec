@@ -247,10 +247,11 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 					if _update_one(farm, quest, own, alone, may_offer, player, played, posted):
 						farm.player_quest_state[player] = own
 						moved = true
-		# Once nothing else moves: one from the queue, and round again.
+		# Once nothing else moves: one from the queue, and round again. One that something else
+		# still holds back must not hold up those behind it.
 		if not moved and paced:
-			var next: Dictionary = QuestQueue.next(farm, all, present)
-			moved = not next.is_empty() and _update_one(farm, next, farm.quest_state, present, true, "", played)
+			moved = QuestQueue.ready(farm, all, present).any(func(quest: Dictionary) -> bool:
+				return _update_one(farm, quest, farm.quest_state, present, true, "", played))
 		if not moved:
 			break
 		changed = true

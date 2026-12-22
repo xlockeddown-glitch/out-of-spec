@@ -400,7 +400,7 @@ func test_what_waits_and_what_does_not() -> String:
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id
-	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run"]:
+	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "r1_reads_light"]:
 		if id in queued:
 			return "%s must never be held back." % id
 	return ""
@@ -417,3 +417,54 @@ func test_wrong_data_is_refused() -> String:
 		if not str(row[0]) in QuestEngine.data_problem(bad):
 			return "%s = %s passed: '%s'" % [row[0], row[1], QuestEngine.data_problem(bad)]
 	return ""
+
+
+# --- Another rule that holds quests back --------------------------------------------
+
+func _story(id: String, giver: String, more: Dictionary = {}) -> Dictionary:
+	var quest: Dictionary = { "id": id, "kind": "story", "giver": giver, "title": "Test " + id, "scope": "farm", "gates": {}, "offer": { "when": "always" },
+		"steps": [{ "id": "ore", "text": "Have ore.", "check": "counter", "counter": id }], "rewards": { "credits": 10 } }
+	quest.merge(more, true)
+	return quest
+
+
+## Bram hands out one story quest at a time (QuestEngine.giver_is_busy, small wrongs part
+## five). Holds with and without that rule: nothing is offered twice, nothing is lost, and what
+## his rule holds back does not stop the queue behind it.
+func test_the_queue_and_brams_one_at_a_time_hold_nothing_back_twice() -> String:
+	var one_at_a_time: bool = (QuestEngine as Script).get_script_method_list().any(func(method: Dictionary) -> bool: return method["name"] == "giver_is_busy")
+	var table: Dictionary = DataManager._records[&"quests"]
+	var shipped: Dictionary = table["quests"]
+	var act: Dictionary = { "offer": { "when": "stat_at_least", "stat": "crystal_ore", "at_least": 1 } }
+	var mine: Dictionary = {}
+	for quest: Dictionary in [_story("bram_1", "bram"), _story("bram_2", "bram"), _story("lin_1", "lin"), _story("lin_2", "lin"), _story("bram_act", "bram", act)]:
+		mine[StringName(quest["id"])] = quest
+	table["quests"] = mine
+	var out: String = _farm(func(farm: GameStateScript) -> String:
+		var said: Array[String] = []  # The phone keeps 40 lines; this keeps them all.
+		farm.phone_message.connect(func(line: String) -> void: said.append(line))
+		farm.quest_state.clear()
+		farm.update_quests()
+		var second: String = "lin_1" if one_at_a_time else "bram_2"
+		if _open(farm) != (["bram_1", second] as Array[String]):
+			return "The first morning brought %s." % [_open(farm)]
+		farm.crystal_ore = 1
+		for _day: int in 12:
+			_morning(farm)
+			if _fresh(farm).size() > QuestQueue.NEW_A_MORNING + 1:
+				return "A morning brought %s." % [_fresh(farm)]
+			if one_at_a_time and _open(farm).filter(func(id: String) -> bool: return id.begins_with("bram")).size() > 1:
+				return "Bram has two open: %s" % [_open(farm)]
+			var first: String = _open(farm)[0] if not _open(farm).is_empty() else ""
+			if first != "":
+				_count(farm, first)
+				farm.update_quests([], false)
+		for id: String in ["bram_1", "bram_2", "lin_1", "lin_2", "bram_act"]:
+			if not QuestEngine.is_done(farm, id):
+				return "%s was held back for good." % id
+			var times: int = said.filter(func(line: String) -> bool: return line.contains("New quest, Test %s." % id)).size()
+			if times != 1:
+				return "%s was offered %d times." % [id, times]
+		return "")
+	table["quests"] = shipped
+	return out
