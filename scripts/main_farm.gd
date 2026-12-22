@@ -227,6 +227,7 @@ func _place_boulders() -> void:
 
 
 func _ready() -> void:
+	GameSettings.apply_sound_volume()
 	if CuteLook.enabled():
 		CuteProps.tunnel($WorldView/WorldViewport/World/TunnelMouth)
 		CuteProps.cal_pad(_cal_pad, false)
