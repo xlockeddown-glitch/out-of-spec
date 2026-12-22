@@ -631,8 +631,8 @@ func went_hopped_off(x: float, z: float) -> void:
 	out[farm.local_player_id] = [x, Terrain.height(Vector2(x, z), farm.dug), z, 0.0, 0.0]
 
 
-## Where this screen's walker is now. Each tick. `running` says walk_run is held.
-func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec(), running: bool = false) -> void:
+## Where this screen's walker is now. Each tick.
+func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
 	# The walker has a tick left after its player got in.
 	if not is_out(farm.local_player_id):
 		return
@@ -650,7 +650,7 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 	if not _is_guest() and speed_mps > 0.0:
 		_count_walk(farm.local_player_id, spot(out[farm.local_player_id]), at)
 		if farm.has_method(&"tractor_note_move"):
-			farm.tractor_note_move(farm.local_player_id, spot(out[farm.local_player_id]), at, running)
+			farm.tractor_note_move(farm.local_player_id, spot(out[farm.local_player_id]), at)
 	out[farm.local_player_id] = pose
 	if _is_guest() and _is_due(pose, now):
 		session.walk(pose)
@@ -1053,7 +1053,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	if speed > STOPPED_MPS:
 		_count_walk(player_id, spot(out[player_id]), to, speed * elapsed_s + WALK_SLACK_M)
 		if farm.has_method(&"tractor_note_move"):
-			farm.tractor_note_move(player_id, spot(out[player_id]), to, speed > Walker.SPEED_MPS + 0.1)
+			farm.tractor_note_move(player_id, spot(out[player_id]), to)
 	_reach[player_id] = [left - distance, now]
 	out[player_id] = pose
 

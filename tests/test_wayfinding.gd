@@ -62,17 +62,27 @@ func test_line_gives_name_distance_and_direction() -> String:
 	return ""
 
 
-func test_errand_line_only_on_run_and_pick_up_steps() -> String:
+func test_errand_line_only_on_the_way_out_with_show_the_way_off() -> String:
+	GameSettings.set_show_the_way(true)
+	if PlaceBearing.errand_line(GameState.TRACTOR_JOB_RUN, true, Vector2.ZERO, GameState.tractor_errand_at()) != "":
+		return "The arrow gives the distance: the line should be away"
+	GameSettings.set_show_the_way(false)
+	var problem: String = _errand_line_problem()
+	GameSettings.set_show_the_way(true)
+	return problem
+
+
+func _errand_line_problem() -> String:
 	var gs: Node = GameState
 	var from := Vector2.ZERO
 	var pad: Vector2 = gs.tractor_errand_at()
 	if pad != StationLayout.FIELD_CAL_PAD:
 		return "The errand place is %s, want the field cal pad" % pad
-	var want: String = PlaceBearing.line(PlaceBearing.ERRAND_LABEL, from, pad)
-	if not want.begins_with("Field cal pad: ") or not want.contains(" m "):
+	var want: String = "Field cal pad: %d m" % roundi(from.distance_to(pad))
+	if want == "Field cal pad: 0 m":
 		return "The errand line reads '%s'" % want
 	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE + 1):
-		var shows: bool = job == gs.TRACTOR_JOB_RUN or job == gs.TRACTOR_JOB_PICK_UP
+		var shows: bool = job <= gs.TRACTOR_JOB_PICK_UP
 		var got: String = PlaceBearing.errand_line(job, true, from, pad)
 		if got != (want if shows else ""):
 			return "Job step %d gives '%s', want '%s'" % [job, got, want if shows else ""]
@@ -89,12 +99,14 @@ func test_errand_line_replaces_only_the_rover_distance_caption() -> String:
 	var away: String = "%s 12 m away." % FarmWalkers.AWAY_PREFIX
 	if away != "On foot. The rover is 12 m away.":
 		return "The rover-distance caption changed: '%s'" % away
-	if not PlaceBearing.drops_caption("Field cal pad: 33 m NE", away):
-		return "The rover distance should step aside while the errand line shows"
-	if PlaceBearing.drops_caption("", away):
-		return "The rover distance should stay when no errand line shows"
-	if PlaceBearing.drops_caption("Field cal pad: 33 m NE", GameState.TRACTOR_LOCK_TEXT):
-		return "Only the rover-distance caption steps aside"
+	var gs: Node = GameState
+	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE):
+		if not PlaceBearing.drops_caption(job, true, away):
+			return "The rover distance should step aside at errand step %d" % job
+	if PlaceBearing.drops_caption(gs.TRACTOR_JOB_DONE, true, away) or PlaceBearing.drops_caption(gs.TRACTOR_JOB_RUN, false, away):
+		return "The rover distance should stay with no errand, and for a guest"
+	if PlaceBearing.drops_caption(gs.TRACTOR_JOB_RUN, true, gs.TRACTOR_LOCK_TEXT) or not PlaceBearing.drops_caption(gs.TRACTOR_JOB_FIT, true, gs.TRACTOR_LOCK_TEXT):
+		return "What the tractor lacks should be said until the part is in hand"
 	return ""
 
 

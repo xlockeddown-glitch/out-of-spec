@@ -24,6 +24,8 @@ const FARM_KEYS: Array[StringName] = [
 const ON_FOOT_REFUSED: Array[StringName] = [
 	&"place_stone", &"block_stack", &"sell_lin", &"stone_kind", &"check_block", &"open_robots", &"survey", &"wheel_service",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
+## Slice 443: the dome's airlock, to someone on foot whose tractor will not start yet [PLACEHOLDER].
+const DOME_NEEDS_TRACTOR: String = "The dome's airlock takes the tractor, not a walker."
 ## Slice 338: interact in your own rover with nothing in reach.
 const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a building."
 ## Slice 372: how near (x, z) a player stands to Bram or Dr. Lin to talk to them.
@@ -158,6 +160,12 @@ var _walkers: FarmWalkers
 ## Slice 336: route discs, the site beacon, the part, and the fit beacon.
 var _tractor_markers: Node3D
 var _tractor_shown_step: int = -1
+## Slice 443: the way the dots show, where the player stood when it was laid, whether the world
+## was there to ask, and the time to the next look at it.
+var _tractor_way: Array[Vector2] = []
+var _tractor_way_from: Vector2 = Vector2.INF
+var _tractor_way_sure: bool = false
+var _tractor_look_left: float = 0.1
 var _animals: WildAnimals
 ## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
 var _npc_view: NpcView
@@ -213,6 +221,9 @@ const HINT_FONT_SIZE: int = 30
 const HINT_CLEAR_PX: float = 90.0
 ## Slice 336: discs along the errand, far enough apart to read at the farm zoom.
 const TRACTOR_MARK_STEP_M: float = 2.5
+## Off the way by this much, the dots are laid again from the player [PLACEHOLDER].
+const TRACTOR_STRAY_M: float = 4.0
+const TRACTOR_LOOK_S: float = 0.5
 const TRACTOR_DISC_R_M: float = 0.3
 const TRACTOR_DISC_H_M: float = 0.08
 ## Disc centre above the ground height the walker uses.
@@ -587,7 +598,7 @@ func _flat_text() -> String:
 	return RoverController.flat_line()
 
 
-## Slice 336: rebuilds the errand markers for the current step. WALK shows none.
+## Slice 336: rebuilds the errand markers for the current step.
 func _refresh_tractor_markers() -> void:
 	if _tractor_markers == null:
 		return
@@ -595,15 +606,61 @@ func _refresh_tractor_markers() -> void:
 		_tractor_markers.remove_child(child)
 		child.queue_free()
 	_tractor_shown_step = GameState.tractor_job
+	_tractor_way = []
 	if GameState.local_player_id != GameState.HOST_PLAYER_ID:
 		return
 	var step: int = GameState.tractor_job
-	if step == GameState.TRACTOR_JOB_RUN:
-		_tractor_show_route()
-	elif step == GameState.TRACTOR_JOB_PICK_UP:
+	if step <= GameState.TRACTOR_JOB_PICK_UP:
 		_tractor_show_part()
+		if _tractor_wants_way():
+			_tractor_show_route()
 	elif step == GameState.TRACTOR_JOB_FIT:
 		_tractor_show_fit_beacon()
+
+
+## Whether the dots lead the way now: until the player is at the pad.
+func _tractor_wants_way() -> bool:
+	if GameState.local_player_id != GameState.HOST_PLAYER_ID or GameState.tractor_job > GameState.TRACTOR_JOB_PICK_UP:
+		return false
+	return _tractor_from().distance_to(GameState.tractor_errand_at()) > GameState.TRACTOR_REACH_M
+
+
+## Where the way starts: at the player's feet, or by the tractor while they are not on foot.
+func _tractor_from() -> Vector2:
+	var me: Vector2 = _walkers.own_at() if is_instance_valid(_walkers) else Vector2.INF
+	if me != Vector2.INF:
+		return me
+	var origin: Vector3 = GameState.parked_rover_transform(GameState.ROVER).origin
+	return Vector2(origin.x, origin.z)
+
+
+## Twice a second: lays the dots again when the player has left the way, when something now
+## stands in it, and once when the world is first there to ask.
+func _tend_tractor_way(delta: float) -> void:
+	_tractor_look_left -= delta
+	if _tractor_look_left > 0.0 or GameState.tractor_job > GameState.TRACTOR_JOB_PICK_UP:
+		return
+	_tractor_look_left = TRACTOR_LOOK_S
+	var wants: bool = _tractor_wants_way()
+	if wants != not _tractor_way.is_empty():
+		_refresh_tractor_markers()
+		return
+	if not wants:
+		return
+	var me: Vector2 = _tractor_from()
+	if not _tractor_way_sure or ErrandPath.off_way_m(_tractor_way, me) > TRACTOR_STRAY_M:
+		_tractor_way_sure = true
+		_refresh_tractor_markers()
+	elif me.distance_to(_tractor_way_from) > TRACTOR_STRAY_M:
+		var space: PhysicsDirectSpaceState3D = _walking_space()
+		for i: int in range(_tractor_way.size() - 1):
+			if space != null and not ErrandPath.is_clear(space, _tractor_way[i], _tractor_way[i + 1]):
+				_refresh_tractor_markers()
+				return
+
+
+func _walking_space() -> PhysicsDirectSpaceState3D:
+	return _rover.get_world_3d().direct_space_state if is_instance_valid(_rover) and _rover.is_inside_tree() else null
 
 
 ## Points about every `step_m` along the route, including the start of the first leg.
@@ -679,11 +736,10 @@ func _tractor_beacon(at: Vector2, base_y: float, material: Material) -> void:
 
 func _tractor_show_route() -> void:
 	var disc_mat: StandardMaterial3D = _tractor_flat_mat(Color(1.0, 0.9, 0.2))
-	for at: Vector2 in _tractor_route_samples(GameState.tractor_route(), TRACTOR_MARK_STEP_M):
+	_tractor_way_from = _tractor_from()
+	_tractor_way = ErrandPath.find(_walking_space(), _tractor_way_from, GameState.tractor_errand_at())
+	for at: Vector2 in _tractor_route_samples(_tractor_way, TRACTOR_MARK_STEP_M):
 		_tractor_disc(at, disc_mat)
-	var site: Vector2 = GameState.tractor_errand_at()
-	if site != Vector2.INF:
-		_tractor_beacon(site, _tractor_ground(site) + 0.05, _tractor_glow_mat(Color(1.0, 0.72, 0.12)))
 
 
 func _tractor_show_part() -> void:
@@ -727,7 +783,7 @@ func _tractor_target() -> Dictionary:
 		var site: Vector2 = GameState.tractor_errand_at()
 		if site != Vector2.INF and Vector2(at.x, at.z).distance_to(site) <= GameState.TRACTOR_REACH_M:
 			return {"at": Vector3(site.x, at.y, site.y), "verb": "Pick up the %s" % GameState.TRACTOR_PART_NAME, "action": &"interact"}
-	elif GameState.tractor_job == GameState.TRACTOR_JOB_FIT and _walkers != null and _walkers.rover_in_reach():
+	elif GameState.tractor_job in [GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_FIT] and _walkers != null and _walkers.rover_in_reach():
 		return {"at": _rover.global_position, "verb": "Fit the %s" % GameState.TRACTOR_PART_NAME, "action": &"interact"}
 	return {}
 
@@ -1328,14 +1384,28 @@ func _tunnel_open() -> bool:
 
 ## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
-	_point_verb(_verb_prompt, verb_target(), Vector2.ZERO)
-	_point_verb(_fuel_prompt, event_fuel_target(), Vector2(0.0, 40.0))
-	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
+	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
+	# player to look closer or to see to the fuel.
+	var verb: Dictionary = verb_target()
+	_point_verb(_verb_prompt, {} if verb.get("verb", "") == VERB_LOOK and _on_errand() else verb, Vector2.ZERO)
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id) if fuel_prompts_shown() else {}
+	_point_verb(_fuel_prompt, event_fuel_target() if fuel_prompts_shown() else {}, Vector2(0.0, 40.0))
 	_point_verb(_dip_prompt, RoverFuel.gauge_verb(tank, &"dip_fuel_tank"), Vector2(0.0, -40.0))
 	if tank.get("rover_id", "") != _dipped_rover:
 		_dipped_rover = ""
 	var dipped: Dictionary = tank if _dipped_rover != "" else {}
 	_point_verb(_calibrate_prompt, RoverFuel.gauge_verb(dipped, &"calibrate_fuel_gauge"), Vector2(0.0, -80.0))
+
+
+## True for the host from a new farm to the first drive.
+func _on_errand() -> bool:
+	return GameState.tractor_job < GameState.TRACTOR_JOB_DONE and GameState.local_player_id == GameState.HOST_PLAYER_ID
+
+
+## No fuel verb is offered on the errand, nor to a friend standing at the locked tractor.
+func fuel_prompts_shown() -> bool:
+	var tank: Dictionary = GameState.fuel_gauge_target(GameState.local_player_id)
+	return not _on_errand() and not GameState.tractor_locked(str(tank.get("rover_id", "")))
 
 
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
@@ -1395,6 +1465,8 @@ func _process(delta: float) -> void:
 	_update_verb_prompt.call_deferred()
 	if _tractor_shown_step != GameState.tractor_job:
 		_refresh_tractor_markers()
+	_tend_tractor_way(delta)
+	_hud.set_dome_usable(not CoopWalkers.away_from_own_rover())
 	_hud.set_clock(GameClock.format_now())
 	_update_build_preview()
 	if GameState.rover_is_away(_rover.rover_id):
@@ -1417,13 +1489,13 @@ func _process(delta: float) -> void:
 	var hover_text: String = hovered.hint if is_instance_valid(hovered) else ""
 	_hover_hint.add_theme_color_override(&"font_color", hint_color(hover_text) if hover_text != "" else ScopeTheme.INK)
 	var lines: PackedStringArray = []
-	# Slice 349: on the errand's run and pick-up steps the hint also says where the pad is
-	# from the walker; the rover-distance caption steps aside so only one distance shows.
+	# Slice 349: with SHOW THE WAY off the hint says how far the errand's place is. During the
+	# errand the walkers' own caption steps aside for the hint, so one thing to do shows.
 	var errand: String = PlaceBearing.errand_line(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, _walkers.own_at(), GameState.tractor_errand_at())
 	var caption: String = walker_caption()
-	if PlaceBearing.drops_caption(errand, caption):
+	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _survey_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -1443,6 +1515,14 @@ func tractor_hint_line() -> String:
 		return line
 	var target: Dictionary = _tractor_target()
 	return "" if not target.is_empty() and target == verb_target() else line
+
+
+## Which key tills and plants, until the first cell is planted: only from the seat of a rover
+## that is here.
+func _first_plant_hint() -> String:
+	if CoopWalkers.away_from_own_rover() or _rover.away_text() != "" or _rover.soil_grid == null:
+		return ""
+	return GameState.first_plant_hint(GameState.local_player_id, _rover.soil_grid.get_cell_item(_rover.soil_grid.world_to_cell(_rover.global_position)))
 
 
 ## The walkers' caption line, or "" when the world prompt on screen already says the
@@ -3009,6 +3089,10 @@ func _on_wheels_changed() -> void:
 
 
 func _go_to_dome() -> void:
+	# Slice 443: the door is right there, so say what opens it before saying where the part is.
+	if CoopWalkers.on_foot() and GameState.tractor_lock_for(GameState.local_player_id) != "":
+		_hud.push_log(DOME_NEEDS_TRACTOR + " " + GameState.tractor_errand_line(GameState.local_player_id))
+		return
 	if _refuse_on_foot():
 		return
 	SceneSwitcher.airlock_to(SceneSwitcher.DOME_SCENE)

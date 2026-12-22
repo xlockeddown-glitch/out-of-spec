@@ -757,7 +757,7 @@
   ],
   "lab_level": { "size_xp": { "small": 1, "medium": 3, "large": 8 }, "provisional_gap_share": 0.75 },
   "lab_gates": [
-    { "id": "daily_asks", "level": 3, "opens": "Daily asks on the Kestrel", "needs": "set in data/quests.json, which must say the same level" },
+    { "id": "daily_asks", "level": 3, "opens": "Daily asks on the Kestrel" },
     { "id": "tier1", "level": 5, "opens": "Tier 1 standards", "needs": "one clean audit on file" },
     { "id": "lava_tubes_warning", "level": 5, "opens": "The Lava Tubes warning (the tunnels stay open to everyone)", "built": true },
     { "id": "certificate_wall", "level": 8, "opens": "Certificate wall", "built": true },

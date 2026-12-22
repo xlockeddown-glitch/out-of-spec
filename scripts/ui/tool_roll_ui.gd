@@ -192,6 +192,7 @@ func open() -> void:
 	_refresh_how_to()
 	# Slice 336: checking the roll while carrying the coupling moves the job on.
 	if GameState.tractor_job == GameState.TRACTOR_JOB_INVENTORY and not FarmCommands.guest:
+		_tab = TAB_SUPPLIES  # where the coupling is listed
 		FarmCommands.request(&"tractor_inventory_opened")
 	_refresh()
 	show()

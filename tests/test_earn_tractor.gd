@@ -71,24 +71,14 @@ func _clean_files() -> void:
 			DirAccess.remove_absolute(PATH + suffix)
 
 
-func test_protocol_is_128_and_the_errand_route_is_real() -> String:
+func test_protocol_is_128_and_the_errand_place_is_real() -> String:
 	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
 		return "CoopSession.PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 	var gs: GameStateScript = _state()
-	var route: Array[Vector2] = gs.tractor_route()
-	if route.size() < 2:
-		return _end_with("The errand route must not be empty: %s" % [route])
-	var length: float = 0.0
-	for i: int in range(route.size() - 1):
-		length += route[i].distance_to(route[i + 1])
-	var site: Vector2 = gs.tractor_errand_at()
-	var nodes: Array[String] = PathNetwork.route_nodes("rover_start", GameState.TRACTOR_ERRAND_SITE)
-	if length < 40.0 or length > 120.0:
-		return _end_with("The errand route is %.1f m, not about 40-120 m." % length)
-	if route.back().distance_to(site) > GameState.TRACTOR_REACH_M + 1.0:
-		return _end_with("The route ends at %s, the site is at %s." % [route.back(), site])
-	if nodes.front() != "farm" or nodes.back() != GameState.TRACTOR_ERRAND_SITE:
-		return _end_with("The route nodes are %s." % [nodes])
+	var away: float = gs.tractor_errand_at().distance_to(Vector2.ZERO)
+	# Slice 443: the way itself is laid in the world, see test_first_hour.
+	if away < 10.0 or away > 60.0:
+		return _end_with("The errand place is %.1f m from the start." % away)
 	return _end_with("")
 
 
@@ -109,7 +99,7 @@ func test_new_game_starts_on_foot_with_a_locked_tractor() -> String:
 			return "Getting in must be refused while locked."
 		if GameState.ride_rover(GameState.ROVER, HOST) != GameState.TRACTOR_LOCK_TEXT:
 			return "Riding the host rover must be refused while locked."
-		if GameState.tractor_hint(HOST) != "Use W/A/S/D (or the stick) to walk":
+		if GameState.tractor_hint(HOST) != "Use W, A, S and D to walk to the field cal pad":
 			return "The first hint is wrong: %s" % GameState.tractor_hint(HOST)
 		return ""
 	)
@@ -133,15 +123,16 @@ func test_each_step_advances_in_order_and_boarding_finishes() -> String:
 	gs.tractor_note_move(HOST, Vector3(2, 0, 2), Vector3(6, 0, 2))
 	if gs.tractor_job != GameState.TRACTOR_JOB_RUN:
 		return _end_with("6 m of walking must reach RUN, at %d." % gs.tractor_job)
-	# RUN: reaching the place without running is not enough.
+	# RUN: reaching the place is enough, run or not (slice 443).
 	var site: Vector2 = gs.tractor_errand_at()
 	var at_site := Vector3(site.x, 0.0, site.y)
-	gs.tractor_note_move(HOST, Vector3(6, 0, 2), at_site, false)
+	var short := at_site - Vector3(GameState.TRACTOR_REACH_M + 1.0, 0, 0)
+	gs.tractor_note_move(HOST, Vector3(6, 0, 2), short)
 	if gs.tractor_job != GameState.TRACTOR_JOB_RUN:
-		return _end_with("Arriving without running must not finish RUN.")
-	gs.tractor_note_move(HOST, at_site - Vector3(8, 0, 0), at_site, true)
+		return _end_with("Short of the place RUN must not finish.")
+	gs.tractor_note_move(HOST, short, at_site)
 	if gs.tractor_job != GameState.TRACTOR_JOB_PICK_UP:
-		return _end_with("Running to the place must reach PICK UP, at %d." % gs.tractor_job)
+		return _end_with("Walking to the place must reach PICK UP, at %d." % gs.tractor_job)
 	# PICK UP: only at the place, and the part goes into the inventory.
 	if gs.tractor_pick_up(0.0, 0.0, HOST) == "" or gs.tractor_has_part(HOST):
 		return _end_with("The part is not at the start.")
@@ -229,14 +220,14 @@ func test_a_guest_gets_its_own_unlocked_rover_and_cannot_advance_the_job() -> St
 		return _end_with("The guest's own rover must stay unlocked.")
 	# No guest request advances the host's job.
 	var site: Vector2 = state.tractor_errand_at()
-	state.tractor_note_move(GUEST, Vector3.ZERO, Vector3(50, 0, 50), true)
+	state.tractor_note_move(GUEST, Vector3.ZERO, Vector3(50, 0, 50))
 	if state.tractor_pick_up(site.x, site.y, GUEST) == "":
 		return _end_with("A guest pick-up must be refused.")
 	if state.tractor_inventory_opened(GUEST) == "" or state.tractor_fit(0.0, 0.0, GUEST) == "":
 		return _end_with("A guest inventory or fit must be refused.")
 	if state.tractor_job != GameState.TRACTOR_JOB_RUN:
 		return _end_with("Guest requests changed the host's step to %d." % state.tractor_job)
-	if state.tractor_hint(GUEST) != GameState.TRACTOR_GUEST_TEXT + ".":
+	if not state.tractor_hint(GUEST).begins_with("Your own rover drives now: "):
 		return _end_with("The guest hint is '%s'." % state.tractor_hint(GUEST))
 	# Rover farm commands do not run for the locked host rover.
 	host.commands.state = state
@@ -279,13 +270,13 @@ func test_run_markers_outnumber_the_route_points() -> String:
 	var markers := Node3D.new()
 	farm.set(&"_tractor_markers", markers)
 	farm.call(&"_refresh_tractor_markers")
-	var route: Array = GameState.tractor_route()
+	var route: Array = farm.get(&"_tractor_way")
 	var count: int = markers.get_child_count()
 	markers.free()
 	farm.free()
 	GameState.local_player_id = saved_local
 	GameState.tractor_job = saved_job
-	if count <= route.size():
+	if route.size() < 2 or count <= route.size():
 		return "RUN built %d markers for %d route points." % [count, route.size()]
 	return ""
 
@@ -337,13 +328,13 @@ func test_save_load_at_board_keeps_the_host_on_foot_and_boarding_finishes() -> S
 			return "A BOARD load is at step %d." % GameState.tractor_job
 		if not CoopWalkers.is_out(HOST):
 			return "A BOARD load must put the host on foot beside the tractor."
-		var said_before: int = GameState.phone_log.count(GameState.TRACTOR_CONTROLS_LINE)
+		var said_before: int = GameState.phone_log.count(GameState.tractor_controls_line())
 		var boarding: String = GameState.get_into_rover(HOST)
 		if boarding != "":
 			return "Boarding after a BOARD load gave '%s'." % boarding
 		if GameState.tractor_job != GameState.TRACTOR_JOB_DONE or CoopWalkers.is_out(HOST):
 			return "Boarding after a BOARD load must finish the job, at %d." % GameState.tractor_job
-		if GameState.phone_log.count(GameState.TRACTOR_CONTROLS_LINE) != said_before + 1:
+		if GameState.phone_log.count(GameState.tractor_controls_line()) != said_before + 1:
 			return "Boarding must post the controls line once."
 		return ""
 	)
@@ -368,10 +359,10 @@ func _marker_count(step: int, player: String) -> int:
 
 
 func test_the_markers_follow_the_step_and_clear_when_done() -> String:
-	for step: int in [GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT]:
+	for step: int in [GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT]:
 		if _marker_count(step, HOST) == 0:
 			return "Step %d must show markers to the host." % step
-	for step: int in [GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_BOARD, GameState.TRACTOR_JOB_DONE]:
+	for step: int in [GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_BOARD, GameState.TRACTOR_JOB_DONE]:
 		var count: int = _marker_count(step, HOST)
 		if count != 0:
 			return "Step %d must show no markers, not %d." % [step, count]
@@ -431,7 +422,7 @@ func test_route_discs_are_evenly_spaced_and_reach_the_errand() -> String:
 	var script: GDScript = load("res://scripts/main_farm.gd") as GDScript
 	var step_m: float = float(script.get_script_constant_map()["TRACTOR_MARK_STEP_M"])
 	var farm: Node = script.new()
-	var real: Array[Vector2] = GameState.tractor_route()
+	var real: Array[Vector2] = [Vector2.ZERO, GameState.tractor_errand_at()]
 	var bent: Array[Vector2] = [Vector2(0, 0), Vector2(11.3, 0), Vector2(11.3, 7.9), Vector2(4.0, 7.9), Vector2(4.0, 25.0)]
 	var problem: String = ""
 	for case: Array in [["real route", real], ["bent route", bent]]:

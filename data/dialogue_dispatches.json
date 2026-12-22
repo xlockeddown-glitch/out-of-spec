@@ -247,7 +247,7 @@
         "hatched": "[PLACEHOLDER] They hatched! Tiny, all legs, and very sure of themselves. I counted the legs twice. I will probably count them again."
       },
       "quests": {
-        "thirsty_probe_offer": "Your irrigation thinks the bed is at 40 %. Your turnip disagrees. I trust the turnip.",
+        "thirsty_probe_offer": "Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil.",
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
@@ -371,7 +371,7 @@
     "chet": {
       "name": "Chet",
       "quests": {
-        "certified_in_three_fonts_offer": "Chet here. Chet's Calibration, CERTIFIED in three fonts, you have seen the van. One of my customers has a gauge that will not read right however hard I eyeball it. There is an envelope under your airlock. This stays between the two of us.",
+        "certified_in_three_fonts_offer": "Chet here. Chet's Calibration, CERTIFIED in three fonts, all of them on the van. One of my customers has a gauge that will not read right however hard I eyeball it. There is an envelope under your airlock. This stays between the two of us.",
         "certified_in_three_fonts_again": "The envelope is back under your airlock. The gauge still reads wrong, and I am still not asking anyone else.",
         "certified_in_three_fonts_clean": "The customer says it reads right, and on the day, and the paperwork goes all the way up. I checked. I did not know it could do that. The whole envelope is yours, and I owe you one. Tell nobody.",
         "certified_in_three_fonts_sour": "Well, it is back. Not when I said it would be, or not with paperwork I can show anyone, and I had to eyeball an excuse for the customer. Half the envelope is yours. We are square."
@@ -382,7 +382,7 @@
       "quests": {
         "daily_row_offer": "Till me a row by the beacon.",
         "daily_row_done": "A straight row. The beacon has something to look at now.",
-        "missing_blocks_offer": "Those blocks you keep turning up were a set once. Mine. Somebody buried it a piece at a time and I never asked who. Find me three more and we will see what they still add up to.",
+        "missing_blocks_offer": "There are blocks buried around here that were a set once. Mine. Somebody buried it a piece at a time and I never asked who. Find me three and we will see what they still add up to.",
         "missing_blocks_done": "That is a length, and it holds. The case is yours. It has been empty long enough.",
         "missing_blocks_reference": "You wrung that like someone who has done it ten thousand times. I have. I know the look of it.",
         "terracotta_knee_offer": "Found a Terracotta Knee in the shale up on the plateau. I left her in a tank in your dome. We used to wrap the beacon coils with her filaments. I still do. There are a few bends down there I owe a light.",
@@ -470,7 +470,7 @@
       "quests": {
         "masa_public_lease_offer": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', so here is the cheat sheet. Start at the farm board. Dr. Lin left your first water and soil-probe notices there. - Desk 4, MASA",
         "masa_public_lease_done": "Orientation filed. The lease still calls your rover 'self-orienting equipment'. - Desk 4, MASA",
-        "masa_as_found_offer": "Saw your soil-probe log. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
+        "masa_as_found_offer": "A reminder about your soil probe. If that probe is out of spec, your crops can grow dry or waterlogged and sell to Dr. Lin for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
         "masa_as_found_done": "As-found reading on file. That is the whole job. - Desk 4, MASA",
         "masa_sticky_catch_offer": "One BNH feature we inherited: the Hygrometer's sticker was already expired when you arrived. If the catch cup fails to collect water, don't kick the cup. Calibrate the hygrometer at the bench with the humidity generator. - Desk 4, MASA",
         "masa_sticky_catch_done": "BNH regrets that the expired sticker is 'within the spirit of the lease'. - Desk 4, MASA",
@@ -479,7 +479,7 @@
         "masa_pulling_to_starboard_done": "A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
         "masa_silk_in_the_uplink_offer": "Our telemetry piggybacks on BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your Curlyhair and seat it at the dish. - Desk 4, MASA",
         "masa_silk_in_the_uplink_done": "Uplink is clean. Our telemetry thanks your Curlyhair. - Desk 4, MASA",
-        "masa_audit_eve_offer": "Heads-up. Inspector Vance and AUD-1T land the morning of day 5, and the pod leaves at 18:00. Every overdue instrument costs 50 CR and credibility. Check your Hanging Field Scale, azimuth, balance and dose badge. If you slip once, the Manager usually covers it. - Desk 4, MASA",
+        "masa_audit_eve_offer": "Heads-up. Inspector Vance and AUD-1T land the morning of day 5, and the pod leaves at 18:00. Every overdue instrument costs 50 CR and credibility. Calibrate two before they land, then check the due dates on the rest. If you slip once, the Manager usually covers it. - Desk 4, MASA",
         "masa_audit_eve_done": "Audit Eve filed. The Manager's note has a mug ring on it, which BNH counts as a signature. - Desk 4, MASA",
         "masa_torque_tires_tier1_offer": "Now that you've survived an audit, swing by Bram's bay. Your rover wheels need re-torquing every 1500 m, and Bram sells Tier 1 standards once your lab is cleared for them. Watch how a tighter standard improves your TUR. - Desk 4, MASA",
         "masa_torque_tires_tier1_done": "Tier 1 standard on the books, tire gauge traced. Your TUR thanks you. - Desk 4, MASA",

@@ -49,11 +49,17 @@ static func _lines(raw: Variant) -> bool:
 
 ## A writer-facing error, or an empty string for a valid character file.
 static func problem(character: Variant) -> String:
-	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line"])
+	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line", "errand_lines"])
 	if issue != "":
 		return issue
 	if character.has("leaving_line") and not _text(character["leaving_line"]):
 		return "leaving_line must be non-empty text"
+	if character.has("errand_lines"):
+		issue = _fields(character["errand_lines"], ["fetch", "fit"])
+		if issue != "":
+			return "errand_lines: " + issue
+		if not _text(character["errand_lines"]["fetch"]) or not _text(character["errand_lines"]["fit"]):
+			return "errand_lines: fetch and fit must be non-empty text"
 	if character["id"] not in IDS:
 		return "id must be bram, lin, kestrel, tibby, roz or rill"
 	for field: String in ["name", "role", "normal_mood"]:
@@ -296,9 +302,19 @@ static func available_choices(farm: Node, npc_id: String, player_id: String) -> 
 	return choices
 
 
-## Read the first currently available explicit quest for this character.
+## Slice 443: what this character says instead of small talk while this player's own tractor will
+## not start: where the part is, then what to do with it. "" once it runs, or with no such lines.
+static func errand_line(farm: Node, npc_id: String, who: String) -> String:
+	var lines: Dictionary = definition(npc_id).get("errand_lines", {})
+	if lines.is_empty() or farm.tractor_lock_for(who) == "":
+		return ""
+	return str(lines["fetch" if farm.tractor_job <= GameState.TRACTOR_JOB_PICK_UP else "fit"])
+
+
+## Read the first currently available explicit quest for this character. None while their errand
+## line is up: one thing at a time, and the first quests need the dome, which needs the tractor.
 static func offer(farm: Node, npc_id: String, who: String) -> Dictionary:
-	if npc_id not in IDS or who == "" or who == GameState.MANAGER_ID or farm.robots.has(who):
+	if npc_id not in IDS or who == "" or who == GameState.MANAGER_ID or farm.robots.has(who) or errand_line(farm, npc_id, who) != "":
 		return {}
 	for quest: Dictionary in QuestEngine.quests():
 		if quest.get("giver") == npc_id and quest.get("accept", false) and _offer_holds(farm, quest, who, GameClock.get_day_index()):

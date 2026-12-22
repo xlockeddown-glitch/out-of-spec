@@ -366,11 +366,12 @@ func test_it_hides_behind_panels_when_off_and_for_the_tractor_errand() -> String
 		await _frames()
 		if not guide.visible:
 			return "Switched on again, it stays away."
-		# The errand's hint has a way and a distance of its own: never two.
+		# Until the tractor runs the arrow is the errand's own (slice 443): never two distances.
 		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
 		await _frames()
-		if guide.visible or not (farm.get(&"_hover_hint") as Label).text.contains("Field cal pad: "):
-			return "On the errand's run only its own line gives a distance."
+		var said: String = str(QuestGuide.showing("cal_lab", guide.call(&"_me")).get("text", ""))
+		if not guide.visible or not said.begins_with("Field cal pad  ") or (farm.get(&"_hover_hint") as Label).text.contains(" m"):
+			return "On the errand's run the arrow alone gives its distance: '%s'." % said
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		# The rover it follows is out in a zone: no way from here.
 		var rover: RoverController = farm.get(&"_rover")
