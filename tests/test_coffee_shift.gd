@@ -40,12 +40,12 @@ func test_every_setting_plays_from_start_to_end_and_a_good_pour_earns_the_tip() 
 		var game: CoffeePour = _game(order)
 		game.play(0.0, mode, SEED)
 		if not game.is_playing():
-			game.queue_free()
+			game.free()
 			return "Mode %d should start a game." % mode
 		_play_through(game, 0.0)
 		var levels: Array = game.result_levels()
 		var graded: Dictionary = CoffeeOrders.grade(order, levels)
-		game.queue_free()
+		game.free()
 		if _scores.size() != 1 or _scores[0] < 0:
 			return "Mode %d should finish once with a score: %s" % [mode, _scores]
 		if levels.size() != (order["steps"] as Array).size() or not graded["in_spec"]:
@@ -62,7 +62,7 @@ func test_a_pour_that_never_stops_still_ends_and_pays_the_base() -> String:
 		game.advance(0.1)
 		gone += 0.1
 	var levels: Array = game.result_levels()
-	game.queue_free()
+	game.free()
 	if _scores.size() != 1:
 		return "A pour left alone should still finish."
 	if not CoffeeOrders.poured_ok(order, levels) or CoffeeOrders.pay(order, levels)["pay"] != CoffeeOrders.base_cr():
@@ -76,15 +76,16 @@ func test_off_and_skip_let_posy_pour_the_base_pay_without_a_tip() -> String:
 	off.play(0.0, MinigameSettings.Mode.OFF, SEED)
 	var off_scores: Array[int] = _scores.duplicate()
 	var off_levels: Array = off.result_levels()
-	off.queue_free()
-	if off_scores != [MinigameScore.SKIPPED] or off.is_playing():
+	var still_on: bool = off.is_playing()
+	off.free()
+	if off_scores != [MinigameScore.SKIPPED] or still_on:
 		return "Off should finish at once as skipped: %s" % [off_scores]
 	var skipped: CoffeePour = _game(order)
 	skipped.play(0.0, MinigameSettings.Mode.STANDARD, SEED)
 	skipped.advance(0.5)
 	skipped.skip()
 	var skip_levels: Array = skipped.result_levels()
-	skipped.queue_free()
+	skipped.free()
 	if _scores != [MinigameScore.SKIPPED]:
 		return "A skip should finish as skipped: %s" % [_scores]
 	for levels: Array in [off_levels, skip_levels]:
@@ -100,7 +101,7 @@ func test_a_press_in_the_first_instant_is_ignored() -> String:
 	game.play(0.0, MinigameSettings.Mode.STANDARD, SEED)
 	game.press()
 	var still: bool = game.point_index() == 0 and game.stage() == BenchGame.Stage.PLAY
-	game.queue_free()
+	game.free()
 	return "" if still else "A stray press at the very start should do nothing."
 
 
