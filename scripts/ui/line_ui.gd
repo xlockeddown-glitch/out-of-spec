@@ -98,6 +98,10 @@ func _ready() -> void:
 	_page.minimum_size_changed.connect(_fit)
 	GameState.line_changed.connect(_changed)
 	GameState.pairing_changed.connect(_changed)
+	# The rotary table's state decides whether a reading can be taken.
+	GameState.calibration_recorded.connect(_changed.unbind(1))
+	GameState.oirm_changed.connect(_changed)
+	GameClock.day_started.connect(_changed.unbind(1))
 	_shell.fit()
 	_refresh()
 
@@ -209,6 +213,7 @@ func _refresh() -> void:
 	var focused: Button = get_viewport().gui_get_focus_owner() as Button
 	var index: int = _stops.find(focused)
 	var was: String = str(focused.get_meta(&"station_key", "")) if index >= 0 else ""
+	var turn: String = str(focused.get_meta(&"turn", "")) if index >= 0 else ""
 	_stops.clear()
 	if _main != null:
 		_main.get_parent().remove_child(_main)
@@ -243,6 +248,12 @@ func _refresh() -> void:
 	_stops.append(_close)
 	_fit()
 	var next: Button = button_for(was)
+	# A page key's job changes with each press: stay on the same key while it can be pressed.
+	if turn != "":
+		next = null
+		for stop: Button in _stops:
+			if str(stop.get_meta(&"turn", "")) == turn or (next == null and str(stop.get_meta(&"turn", "")).get_slice(":", 0) == turn.get_slice(":", 0)):
+				next = stop
 	if next == null:
 		next = _stops[clampi(index, 0, _stops.size() - 1)] if index >= 0 else _first_job()
 	next.grab_focus()
@@ -270,6 +281,7 @@ func _pager(parent: Control, total: int, which: String) -> void:
 	var row: HBoxContainer = _row(parent)
 	for turn: Button in [_button(row, "from:%s:%d" % [which, int(_from[which]) - rows], line("ui_newer"), int(_from[which]) > 0),
 			_button(row, "from:%s:%d" % [which, int(_from[which]) + rows], line("ui_older"), int(_from[which]) + rows < total)]:
+		turn.set_meta(&"turn", "%s:%s" % [which, "newer" if turn.get_index() == 0 else "older"])
 		turn.clip_text = false
 		turn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var shown: Label = _text(row, line("ui_page") % [SP811.integer(int(_from[which]) + 1), SP811.integer(mini(int(_from[which]) + rows, total)), SP811.integer(total)])
@@ -337,7 +349,7 @@ func _build_measure(state: Dictionary) -> void:
 		_text(how, line("ui_how") % SP811.number(SpiderLine.num("laser_um"), 2))
 	else:
 		_text(how, table, SMALL, ScopeTheme.AMBER)
-	_text(how, line("ui_error") % [SP811.number(SpiderLine.num("scatter_um"), 2), SP811.number(SpiderLine.num("k") * SpiderLine.num("gauge_u_um"), 2)])
+	_text(how, line("ui_error") % [SP811.number(SpiderLine.num("k") * SpiderLine.num("scatter_um"), 2), SP811.number(SpiderLine.num("k") * SpiderLine.num("gauge_u_um"), 2)])
 
 
 func _bearer_text(state: Dictionary) -> String:

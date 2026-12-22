@@ -488,6 +488,15 @@ func test_a_bad_save_is_refused_and_a_damaged_secret_is_drawn_again() -> String:
 				func(state: Dictionary) -> void: state["spiders"].erase("1"),
 				func(state: Dictionary) -> void: state["spiders"]["1"]["x"] = SpiderLine.MALE,
 				func(state: Dictionary) -> void: state["spiders"]["1"]["g"] = 1,
+				func(state: Dictionary) -> void: state["spiders"]["1"]["g"] = "0",
+				func(state: Dictionary) -> void: state["spiders"]["1"]["g"] = [],
+				func(state: Dictionary) -> void: state["spiders"]["1"]["x"] = 0,
+				func(state: Dictionary) -> void: state["spiders"]["1"]["x"] = Vector2.ZERO,
+				func(state: Dictionary) -> void:
+					# A Standard-Bearer of the first generation was never named.
+					state["bearer"] = 2
+					state["day"] = 3
+					state["by"] = HOST,
 				func(state: Dictionary) -> void: state["next"] = 2]:
 			var saved: Dictionary = good.duplicate(true)
 			damage.call(saved["line_state"])
@@ -821,6 +830,45 @@ func test_a_guest_measures_and_pairs_through_the_host_and_never_holds_the_truth(
 		FarmCommands.guest = false
 		for node: Node in [client, server, guest]:
 			node.free()
+		return problem)
+
+
+func test_a_changed_line_reaches_a_guest_in_a_part_and_the_truth_never_does() -> String:
+	return _with_farm(func(host: GameStateScript) -> String:
+		host.line_secret = { "salt": 77, "t": {} }
+		var problem: String = _play_to(host, 1)
+		var guest: GameStateScript = _tank._farm()
+		guest.local_player_id = GUEST
+		var first: Dictionary = FarmSync.snapshot(host)
+		var marks: Dictionary = FarmSync.marks_of(first)
+		if first.has("line_secret") or marks.has("line_secret") or var_to_str(FarmSync._read(FarmSync.whole(first, host))).contains("\"salt\""):
+			problem = "The truths are in no whole farm and no mark."
+		FarmCommands.guest = true
+		problem += FarmSync.join(FarmSync.whole(first, host), guest)
+		FarmCommands.guest = false
+		var seen: Array = []
+		guest.line_changed.connect(func() -> void: seen.append(1))
+		host.player_places[HOST] = [ZonePresence.DOME, 0]
+		var dam: int = SpiderLine.adults(host.line_state, SpiderLine.FEMALE, GameClock.elapsed_days)[0]
+		var had: int = SpiderLine.card(host.line_state, dam)["n"]
+		if problem == "" and not host.line_measure(dam, 2).ok:
+			problem = "The host should be able to measure."
+		var taken: Dictionary = FarmSync.snapshot(host)
+		var every: Array[String] = []
+		every.assign(taken.keys())
+		for again: Array[String] in [[] as Array[String], every]:
+			var part: PackedByteArray = FarmSync.part(taken, FarmSync.marks_of(taken), marks, again, host)
+			var sent: Dictionary = bytes_to_var(part.slice(FarmSync.SUM_BYTES))
+			var text: String = var_to_str(sent)
+			if problem == "" and (not sent["fields"].has("line_state") or "line_secret" in text or "\"salt\"" in text):
+				problem = "A part carries the changed cards and never the truths."
+			if problem == "" and again.is_empty():
+				FarmCommands.guest = true
+				problem = FarmSync.update_part(part, guest)
+				FarmCommands.guest = false
+		if problem == "" and (guest.line_state != host.line_state or int(SpiderLine.card(guest.line_state, dam)["n"]) != had + 2 or seen.is_empty() or not guest.line_secret.is_empty()):
+			problem = "The guest gets the new readings from a part, is told, and holds no truth: same %s, readings %s, told %s." % [guest.line_state == host.line_state, SpiderLine.card(guest.line_state, dam)["n"], seen.size()]
+		guest.free()
 		return problem)
 
 

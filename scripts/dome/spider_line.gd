@@ -739,7 +739,7 @@ static func problem(raw: Variant) -> String:
 	if raw["species"] != "":
 		var founder: Variant = spiders.get(str(FOUNDER))
 		if DataManager.get_record(GameState.SPECIES_TABLE, StringName(raw["species"])).is_empty() \
-				or not founder is Dictionary or founder.get("g") != 0 or founder.get("x") != FEMALE:
+				or not founder is Dictionary or not _whole(founder.get("g"), 0, 0) or not founder.get("x") is String or founder.get("x") != FEMALE:
 			return BAD
 	for key: Variant in spiders:
 		var a_card: Variant = spiders[key]
@@ -756,7 +756,8 @@ static func problem(raw: Variant) -> String:
 		return BAD
 	if raw["bearer"] == 0:
 		return "" if raw["day"] == -1 and raw["by"] == "" else BAD
-	return "" if spiders.has(str(raw["bearer"])) and raw["day"] >= 0 and raw["by"] != "" else BAD
+	# Only a third generation or later was ever named.
+	return "" if spiders.has(str(raw["bearer"])) and spiders[str(raw["bearer"])]["g"] >= int(num("bearer_generation")) and raw["day"] >= 0 and raw["by"] != "" else BAD
 
 
 ## Why a saved secret can't be used, or "". A bad one is dropped and drawn again, not refused.

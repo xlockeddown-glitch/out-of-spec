@@ -234,6 +234,8 @@ func test_play_it_through_at_1280_by_720() -> String:
 			var shown: String = _text()
 			if int(SpiderLine.card(state, fathers[0])["n"]) != 6 or not shown.contains("from 6 readings") or not shown.contains("± ") or not shown.contains("µm (k = 2)"):
 				_problems.append("Six readings should show as (value ± U) µm at k = 2.")
+			if not shown.contains("Both at k = 2") or not shown.contains(SP811.number(SpiderLine.num("k") * SpiderLine.num("scatter_um"), 2) + " µm for one reading"):
+				_problems.append("The scatter and the table's part are shown at the same k, and the page says which.")
 			if not shown.contains("never the table's and the laser's own error"):
 				_problems.append("The page should say more readings never touch the instrument's own error.")
 			if not shown.contains("rotary table") or not shown.contains(SpiderLine.line("chip_table_ok")):
@@ -364,6 +366,59 @@ func test_the_fifth_father_can_be_reached_and_picked() -> String:
 			await _press("from:sire:0", false)
 			if _screen.button_for("sire:%d" % fathers[0]) == null:
 				_problems.append("NEWER brings the first fathers back.")))
+
+
+func test_a_page_key_keeps_the_focus_while_it_can_be_pressed() -> String:
+	return await _run(1, func() -> void:
+		await _small_screen(func() -> void:
+			_shelf(3, 12)
+			await _press("page:pair", false)
+			await _press("dam:%d" % SpiderLine.pairable(GameState.line_state, SpiderLine.FEMALE, GameClock.elapsed_days)[0])
+			var first: Button = _screen.button_for("from:sire:4")
+			if first == null:
+				_problems.append("Setup: twelve fathers need pages.")
+				return
+			first.grab_focus()
+			first.pressed.emit()
+			await _tree.process_frame
+			await _tree.process_frame
+			var now: Button = _tree.root.gui_get_focus_owner() as Button
+			if now == null or now != _screen.button_for("from:sire:8"):
+				_problems.append("After OLDER the focus stays on OLDER: %s." % [now.get_meta(&"station_key", "") if now != null else "none"])
+				return
+			now.pressed.emit()
+			await _tree.process_frame
+			await _tree.process_frame
+			now = _tree.root.gui_get_focus_owner() as Button
+			# The last page: OLDER is spent, so its neighbor takes the focus.
+			if _screen.button_for("from:sire:12") != null or now == null or now != _screen.button_for("from:sire:4"):
+				_problems.append("On the last page the focus goes to NEWER: %s." % [now.get_meta(&"station_key", "") if now != null else "none"])))
+
+
+func test_an_open_page_follows_the_rotary_tables_calibration() -> String:
+	return await _run(1, func() -> void:
+		_shelf(3, 3)
+		await _tree.process_frame
+		_screen._refresh()
+		await _tree.process_frame
+		if _text().contains(SpiderLine.line("chip_table_bad")):
+			_problems.append("Setup: the table is in calibration.")
+		GameState.get_sensor(SpiderLine.TURNTABLE).cal_due_day = GameClock.get_day_index() - 1
+		GameClock.day_started.emit(GameClock.get_day_index())
+		await _tree.process_frame
+		if not _text().contains(SpiderLine.line("chip_table_bad")):
+			_problems.append("A table gone overdue shows at once.")
+		GameState.get_sensor(SpiderLine.TURNTABLE).cal_due_day = 100000
+		GameState.calibration_recorded.emit({})
+		await _tree.process_frame
+		if _text().contains(SpiderLine.line("chip_table_bad")):
+			_problems.append("A table calibrated again shows at once.")
+		GameState.at_oirm[SpiderLine.TURNTABLE] = GameClock.get_day_index() + 3
+		GameState.oirm_changed.emit()
+		await _tree.process_frame
+		if not _text().contains(SpiderLine.line("chip_table_bad")):
+			_problems.append("A table sent away shows at once.")
+		GameState.at_oirm.erase(SpiderLine.TURNTABLE))
 
 
 ## Five mothers and four fathers: NEWER still works on the mothers' second page.
