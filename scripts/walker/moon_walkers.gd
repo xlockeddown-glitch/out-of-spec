@@ -17,11 +17,6 @@ const PUT_M: float = 1.0
 ## In a claim everyone holds the same few grips and can't step aside, so a friend is drawn this
 ## far beside where they are, each on a side of their own [PLACEHOLDER].
 const BESIDE_M: float = 1.0
-## The model's own name tag is about 3 px high from a hub's camera and sinks into the
-## helmet: here it is as big as the signals' words, and between the helmet and a signal
-## (PingMarkers.HEAD_M) [PLACEHOLDER].
-const NAME_PIXEL: float = WatchBoard.FARM_PIXEL
-const NAME_M: float = 2.3
 
 var room: String = ""
 ## () -> String: the room the scene shows now. A cave's or a claim's next depth is the same scene.
@@ -109,10 +104,6 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		var beside := Vector3(BESIDE_M, 0.0, 0.0).rotated(Vector3.UP, TAU * CoopSession.players.find(player_id) / CoopSession.MAX_PLAYERS)
 		pose = [pose[0] + beside.x, pose[1], pose[2] + beside.z] + pose.slice(3)
 	super(player_id, pose, delta)
-	var tag: Label3D = _friends[player_id].find_child("NameTag", true, false) as Label3D
-	if tag != null and tag.pixel_size != NAME_PIXEL:
-		tag.pixel_size = NAME_PIXEL
-		tag.position.y = NAME_M
 
 
 ## The node a player is shown as here, or null (PingMarkers).
