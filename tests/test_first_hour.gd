@@ -531,7 +531,7 @@ func test_the_lines_use_the_players_own_keys() -> String:
 			InputMap.action_erase_events(action)
 			for event: InputEvent in held[action]:
 				InputMap.action_add_event(action, event)
-		if not walk.contains("Use U, A, S and D") or not controls.contains("U, A, S and D") or not controls.contains("soil: K"):
+		if not walk.contains("Use U, A, S and D") or not controls.contains("Drive with U, A, S and D.") or not controls.contains("soil: K"):
 			return "With other keys: '%s' and '%s'." % [walk, controls]
 		return "" if take == "Press J to pick up the drive coupling" else "On the pad: '%s'." % take)
 
