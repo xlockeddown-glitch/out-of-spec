@@ -18,22 +18,22 @@ const HOP_M: float = 0.05
 ##   size: how small it makes itself
 ##   says: what a look at it says; no word of damp, dry, warm or cold
 const SULKS: Dictionary[String, Dictionary] = {
-	"curlyhair": { "at": Vector3(0.08, 0.0, -0.1), "turn": -25.0, "size": Vector3(0.75, 0.55, 0.75),
+	"curlyhair": { "at": Vector3(0.12, 0.0, -0.1), "turn": -25.0, "size": Vector3(0.75, 0.55, 0.75),
 		"says": "She's facing the wall." },
 	"cobalt_sentinel": { "at": Vector3(0.12, 0.0, -0.14), "turn": -40.0, "size": Vector3(0.85, 0.6, 0.85),
 		"says": "She's in the back corner and won't look round." },
-	"terracotta_knee": { "at": Vector3(0.05, 0.0, -0.1), "turn": -30.0, "size": Vector3(0.72, 0.55, 0.72),
+	"terracotta_knee": { "at": Vector3(0.05, 0.0, -0.06), "turn": -30.0, "size": Vector3(0.72, 0.55, 0.72),
 		"says": "She has turned her back and tucked in all eight knees." },
-	"rime_carapace_spinner": { "at": Vector3(0.1, 0.0, -0.14), "turn": -35.0, "size": Vector3(0.8, 0.6, 0.8),
+	"rime_carapace_spinner": { "at": Vector3(0.05, 0.0, -0.05), "turn": -35.0, "size": Vector3(0.72, 0.6, 0.72),
 		"says": "She's pressed into the corner, very still." },
-	"orbital_silk_spinner": { "at": Vector3(0.05, 0.0, -0.1), "turn": 0.0, "size": Vector3(0.7, 0.55, 0.7),
+	"orbital_silk_spinner": { "at": Vector3(0.05, 0.0, -0.05), "turn": 0.0, "size": Vector3(0.7, 0.55, 0.7),
 		"says": "She has put down her silk and is studying the back wall." },
-	"crystal_weaver": { "at": Vector3(0.05, 0.0, -0.1), "turn": -30.0, "size": Vector3(0.7, 0.5, 0.7),
+	"crystal_weaver": { "at": Vector3(0.05, 0.0, -0.06), "turn": -30.0, "size": Vector3(0.7, 0.5, 0.7),
 		"says": "She's folded up small with her back to you." },
-	"basalt_thermal_vent": { "at": Vector3(0.05, 0.0, -0.12), "turn": 25.0, "size": Vector3(0.8, 0.5, 0.8),
+	"basalt_thermal_vent": { "at": Vector3(0.04, 0.0, -0.05), "turn": 25.0, "size": Vector3(0.72, 0.5, 0.72),
 		"says": "She's flat on the slag with her back to you." },
 }
-const ANY_SULK: Dictionary = { "at": Vector3(0.05, 0.0, -0.1), "turn": 0.0, "size": Vector3(0.75, 0.6, 0.75),
+const ANY_SULK: Dictionary = { "at": Vector3(0.05, 0.0, -0.05), "turn": 0.0, "size": Vector3(0.72, 0.6, 0.72),
 	"says": "She's facing the wall." }
 ## What the display makes of it, after `says`. [PLACEHOLDER]
 const DISPLAY_FINE: String = "The display says she's fine."
