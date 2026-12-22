@@ -696,7 +696,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	# Before anything is paid: a reward must not change which ending it is.
 	var line: String = phone_line(ending_line(farm, quest, present, owner))
 	var reward: String = reward_text(quest)
-	_post_phone(farm, "QUEST DONE: %s.%s" % [str(quest["title"]), "" if reward == "" else " Reward: %s." % reward], posted, owner)
+	_post_phone(farm, "QUEST DONE: %s%s" % [title_sentence(str(quest["title"])), "" if reward == "" else " Reward: %s." % reward], posted, owner)
 	var rewards: Dictionary = quest.get("rewards", {})
 	var known: Array[String] = farm._known_players()
 	var participants: Array[String] = _reward_participants(entry, known, present)
@@ -1054,13 +1054,19 @@ static func daily_ask_line(giver: String, said: String, step: String) -> String:
 	return line
 
 
+## A title at the end of a sentence: with a full stop, unless it ends in a mark of its own
+## ("Mass: Approx.", "Whose Meter?").
+static func title_sentence(title: String) -> String:
+	return title if title.right(1) in [".", "?", "!", "…"] else title + "."
+
+
 ## Append the objective unless it is already in the offer, then sign off.
 static func new_quest_line(giver: String, title: String, said: String, step: String) -> String:
 	var body: String = said.strip_edges()
 	var signed: bool = body.ends_with(MASA_TAIL)
 	if signed:
 		body = body.trim_suffix(MASA_TAIL)
-	var line: String = "%s: New quest, %s." % [giver, title]
+	var line: String = "%s: New quest, %s" % [giver, title_sentence(title)]
 	if body != "":
 		line += " " + body
 	if step != "" and not body.contains(step):

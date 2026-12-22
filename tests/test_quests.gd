@@ -589,6 +589,30 @@ func _check_rewards(gs: GameStateScript) -> String:
 	return out
 
 
+## No second full stop after a title that ends in a mark of its own, when a quest is offered
+## and when it is done. The shipped titles are read too, so a new one is held to it.
+func test_a_title_with_its_own_mark_gets_no_second_one() -> String:
+	var titles: Array[String] = ["Mass: Approx.", "Whose Meter?", "Dig!", "First Water"]
+	var fixtures: Array = []
+	for i: int in titles.size():
+		fixtures.append(_quest("mark_%d" % i, [_credits_step(100)], { "credits": 5 }, {}, { "title": titles[i] }))
+	for quest: Dictionary in QuestEngine.quests():
+		titles.append(str(quest["title"]))
+	for title: String in titles:
+		for line: String in [QuestEngine.new_quest_line("LIN", title, "Hello.", "Do it."), QuestEngine.title_sentence(title)]:
+			if line.contains("..") or line.contains("?.") or line.contains("!."):
+				return "Two marks: %s" % line
+	return _run(func(gs: GameStateScript) -> String:
+		gs.credits = 0
+		gs.update_quests()
+		gs.credits = 100
+		gs.update_quests()
+		for sentence: String in ["Mass: Approx.", "Whose Meter?", "Dig!", "First Water."]:
+			if not "QUEST DONE: %s Reward: 5 CR." % sentence in gs.phone_log or _lines(gs, "LIN: New quest, %s Do " % sentence) != 1:
+				return "'%s' must be offered and done with one mark: %s" % [sentence, gs.phone_log]
+		return "", fixtures)
+
+
 ## A skill the whole farm shares is paid once, however many took part. No
 ## shipped skill is the farm's, so one is put in the table for this test.
 func test_a_farm_skill_reward_is_paid_once() -> String:
