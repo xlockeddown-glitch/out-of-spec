@@ -128,8 +128,10 @@ static func standard_text(farm: Node, proposal: Dictionary) -> String:
 	if sensor == null:
 		return ""
 	var today: int = GameClock.get_day_index()
-	var text: String = "%s, certificate %s, due day %s. Today is day %s." % [farm.instrument_name(id, true),
-		proposal["certificate"], SP811.integer(sensor.cal_due_day), SP811.integer(today)]
+	var certificate: String = "No certificate on file" if str(proposal["certificate"]) == "" \
+		else "certificate %s" % proposal["certificate"]
+	var text: String = "%s, %s, due day %s. Today is day %s." % [farm.instrument_name(id, true),
+		certificate, SP811.integer(sensor.cal_due_day), SP811.integer(today)]
 	if farm.at_oirm.has(id):
 		text += " At OIRM until day %s." % SP811.integer(int(farm.at_oirm[id]))
 	if farm.suspect_units.has(id):
@@ -149,7 +151,7 @@ static func tells(farm: Node, proposal: Dictionary) -> Array[String]:
 		found.append("guard_band")
 	if not has_settled(proposal["trace"]):
 		found.append("settling")
-	if farm.standard_problem(proposal["standard_id"]) != "":
+	if str(proposal["certificate"]) == "" or farm.standard_problem(proposal["standard_id"]) != "":
 		found.append("standard")
 	return found
 
@@ -246,7 +248,10 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 	if earned:
 		var unit: DriftingSensor = farm.get_sensor(proposal["target"])
 		# As for a calibration: no XP before half the interval has run.
-		if unit.last_cal_day < 0 or GameClock.get_day_index() - unit.last_cal_day >= ceili(unit.cal_interval_days / 2.0):
+		# And once per unit until it is next calibrated.
+		var half_run: bool = unit.last_cal_day < 0 or GameClock.get_day_index() - unit.last_cal_day >= ceili(unit.cal_interval_days / 2.0)
+		if half_run and int(farm.rejection_paid.get(proposal["target"], -2)) != unit.last_cal_day:
+			farm.rejection_paid[proposal["target"]] = unit.last_cal_day
 			farm._award_xp(REJECTION_XP, who)
 	say(farm, robot_id, "rejected_well" if earned else "rejected", proposal)
 	farm.robots_changed.emit()
@@ -339,7 +344,7 @@ static func say(farm: Node, robot_id: String, key: String, values: Dictionary = 
 # --- Saves ---------------------------------------------------------------------------
 
 ## Why a save's proposals can't load, or "". `robots` is the same save's.
-static func table_problem(saved: Dictionary, robots: Dictionary) -> String:
+static func table_problem(saved: Dictionary, robots: Dictionary, sensors: Dictionary = {}) -> String:
 	if saved.size() > MAX_ON_FARM:
 		return "'robot_proposals' has too many entries."
 	for id: Variant in saved:
@@ -348,6 +353,10 @@ static func table_problem(saved: Dictionary, robots: Dictionary) -> String:
 		var proposal: Variant = saved[id]
 		if typeof(proposal) != TYPE_DICTIONARY or not _is_proposal(proposal):
 			return "'robot_proposals' has a bad proposal for '%s'." % id
+		if not sensors.is_empty():
+			for key: String in ["target", "standard_id"]:
+				if proposal.has(key) and not sensors.has(proposal[key]):
+					return "'robot_proposals' names a %s that does not exist." % key.replace("_id", "")
 	return ""
 
 

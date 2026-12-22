@@ -8,6 +8,8 @@ const NO_SIGNAL: Array[String] = [
 	# walk_areas stays here: a guest is sent each changed area by CoopSync (slice 343), not shown by a farm signal.
 	# npc_rounds (slice 372): whoever draws a figure asks GameState.npc_pose each frame.
 	"npc_rounds", "maybe_invited",
+	# rejection_paid (PR 661): the host's bookkeeping of paid rejections; no panel shows it.
+	"rejection_paid",
 	# claim_secret (slice 381): the host's seams; FarmSync.capture leaves it out.
 	"claim_secret",
 	# well_secret (slice 384): the gauge's hidden offset, the host's alone; FarmSync.capture leaves it out.

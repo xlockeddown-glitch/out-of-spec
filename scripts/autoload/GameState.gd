@@ -1153,6 +1153,9 @@ var robots: Dictionary = {}
 ## Robot id -> the calibration it proposes and waits on (JigProposal, story acts slice 9).
 ## Host-run, saved (SAVED_LATER: an old save loads {}), sent with robots_changed.
 var robot_proposals: Dictionary = {}
+## Unit id -> its last_cal_day when a correct rejection of its proposal was paid (JigProposal):
+## one payment per unit until it is next calibrated. Saved (SAVED_LATER: an old save loads {}).
+var rejection_paid: Dictionary = {}
 ## The farm's water cistern. It runs down as growing plots are irrigated and is
 ## refilled at each morning. One that is empty at the morning means the crops
 ## went dry, so that morning's growth is skipped (see _grow_crops); they carry
@@ -1373,7 +1376,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
-	"robot_proposals",
+	"robot_proposals", "rejection_paid",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
@@ -1531,7 +1534,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return beacon_steps
 	if data.has("_spool_damaged") and data["_spool_damaged"].size() > data["_spool_species"].size():
 		return "'_spool_damaged' has more entries than there are spools."
-	for needs: Array in [["at_oirm", TYPE_INT], ["suspect_units", TYPE_INT], ["mined_fissures", TYPE_INT], ["lab_areas", TYPE_INT], ["lab_areas_paid", TYPE_INT],
+	for needs: Array in [["at_oirm", TYPE_INT], ["suspect_units", TYPE_INT], ["mined_fissures", TYPE_INT], ["lab_areas", TYPE_INT], ["lab_areas_paid", TYPE_INT], ["rejection_paid", TYPE_INT],
 			["offence_counts", TYPE_INT], ["rover_uplinks", TYPE_BOOL], ["rover_transforms", TYPE_TRANSFORM3D]]:
 		var values: Dictionary = data.get(needs[0], {})
 		for key: Variant in values:
@@ -1932,7 +1935,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'lab_gates_kept' has an entry that is not one gate."
 	var robot_problem: String = _robots_dict_problem(data.get("robots", {}))
 	if robot_problem == "":
-		robot_problem = JigProposal.table_problem(data.get("robot_proposals", {}), data.get("robots", {}))
+		robot_problem = JigProposal.table_problem(data.get("robot_proposals", {}), data.get("robots", {}), data["sensors"])
 	if robot_problem != "":
 		return robot_problem
 	var robot_sensors: Array[String] = _robot_sensor_ids(data.get("robots", {}))
@@ -5620,7 +5623,8 @@ func _post_robot_refusal(robot_id: String, target: String, problem: String) -> v
 
 func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: String) -> void:
 	# As for a player's calibration: no XP before half the interval has run.
-	if int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
+	# Nor for a record that is not traceable (read against a bad standard).
+	if record["traceable"] and int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
 		_award_xp("robot_job", player_id)
 	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1." % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
 		record["result"], SP811.number(record["tur"], 1)])

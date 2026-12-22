@@ -599,3 +599,72 @@ func test_the_card_on_the_robots_panel() -> String:
 	panel._put_back(held)
 	var back: String = SaveGame.restore(kept)
 	return problem if problem != "" else back
+
+
+## Signing a card read against a bad standard is on the player, and pays no robot XP.
+func test_signing_against_a_bad_standard_pays_no_robot_xp() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var standard: DriftingSensor = gs.get_sensor(gs.get_sensor(TARGET).calibrated_by)
+		standard.cal_due_day = 8
+		_propose(gs, 0.3, 7.9)
+		_tick(gs, 8.1)
+		var xp: int = gs.skill_xp("robotics")
+		if _answer(gs, true) != "" or gs.cal_log.back()["traceable"]:
+			return "Signed against the lapsed standard: %s" % gs.cal_log.back()
+		return "" if gs.skill_xp("robotics") == xp else "A record that is not traceable pays no robot XP.")
+
+
+## A correct rejection pays once per unit until it is next calibrated, and that survives a save.
+func test_a_correct_rejection_pays_once_per_calibration() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var unit: DriftingSensor = gs.get_sensor(TARGET)
+		unit.last_cal_day = 0
+		_propose(gs, 0.993, 7.01)
+		var xp: int = gs.skill_xp("calibration")
+		_answer(gs, false)
+		var paid: int = gs.skill_xp("calibration")
+		if paid <= xp:
+			return "The first correct rejection pays."
+		gs.robot_proposals.clear()
+		if JigProposal.read(gs, ROBOT, TARGET, HOST) != "" or JigProposal.tells(gs, gs.robot_proposals[ROBOT]).is_empty():
+			return "It reads the same flawed card again: %s" % gs.robot_proposals
+		_answer(gs, false)
+		if gs.skill_xp("calibration") != paid:
+			return "The same unit pays once."
+		var old: Dictionary = gs.farm_to_dict()
+		if not old.has("rejection_paid") or gs.farm_dict_problem(old) != "":
+			return "The payment is saved: %s" % gs.farm_dict_problem(old)
+		old.erase("rejection_paid")
+		if gs.farm_dict_problem(old) != "":
+			return "An old save loads: %s" % gs.farm_dict_problem(old)
+		unit.last_cal_day = 1
+		gs.robot_proposals.clear()
+		if JigProposal.read(gs, ROBOT, TARGET, HOST) != "":
+			return "A new reading."
+		_answer(gs, false)
+		return "" if gs.skill_xp("calibration") > paid else "Calibrated since, it pays again.")
+
+
+func test_a_standard_with_no_certificate_says_so() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var standard_id: String = gs.get_sensor(TARGET).calibrated_by
+		gs.certificates.erase(standard_id)
+		gs.get_sensor(TARGET).error = 0.3 * gs.get_sensor(TARGET).mpe
+		if JigProposal.read(gs, ROBOT, TARGET, HOST) != "":
+			return "A proposal is made."
+		var proposal: Dictionary = gs.robot_proposals[ROBOT]
+		var shown: String = JigProposal.standard_text(gs, proposal)
+		if not shown.contains("No certificate on file") or shown.contains("certificate ,"):
+			return "The card says so plainly: %s" % shown
+		return "" if "standard" in JigProposal.tells(gs, proposal) else "And it is a tell.")
+
+
+func test_a_save_naming_a_unit_that_does_not_exist_is_refused() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		_propose(gs, 0.4)
+		for key: String in ["target", "standard_id"]:
+			var data: Dictionary = gs.farm_to_dict()
+			data["robot_proposals"][ROBOT][key] = "no_such_unit"
+			if gs.farm_dict_problem(data) == "":
+				return "A proposal with a %s that does not exist must be refused." % key
+		return "")
