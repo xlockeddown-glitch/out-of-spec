@@ -19,13 +19,32 @@ extends RefCounted
 
 const FLAG: String = "queue"
 const AFTER: String = "after"
-## New quests with something left to do, a morning, whatever opened them [PLACEHOLDER].
-const NEW_A_MORNING: int = 2
-## With this many of the farm's quests open, the queue stands still [PLACEHOLDER].
-const FULL_AT: int = 5
-## A farm that stays full still gets the next one this many days after the last, so the
-## queue empties for a player who does nothing [PLACEHOLDER].
-const FULL_WAIT_DAYS: int = 4
+## The numbers, `pace` in data/quests.json, and what each is if the file has none to use:
+## - new quests with something left to do, a morning, whatever opened them;
+## - with this many of the farm's quests open, the queue stands still;
+## - a farm that stays full still gets the next one this many days after the last, so the
+##   queue empties for a player who does nothing.
+const PACE: String = "pace"
+const NUMBERS: Dictionary = { "new_a_morning": 2, "full_at": 5, "full_wait_days": 3 }
+
+
+static func number(key: String) -> int:
+	var value: Variant = DataManager.get_value(QuestEngine.TABLE, "%s/%s" % [PACE, key], null)
+	return int(value) if _is_number(value) else int(NUMBERS[key])
+
+
+static func _is_number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value) == floorf(float(value)) and float(value) >= 1.0
+
+
+## "" or what is wrong with `pace`, for DataManager's look at the file.
+static func pace_problem(pace: Variant) -> String:
+	if not pace is Dictionary:
+		return "'%s' is not a dictionary." % PACE
+	for key: String in NUMBERS:
+		if not _is_number((pace as Dictionary).get(key)):
+			return "'%s/%s' must be a whole number, 1 or more." % [PACE, key]
+	return ""
 
 
 static func is_queued(quest: Dictionary) -> bool:
@@ -40,22 +59,21 @@ static func is_queued(quest: Dictionary) -> bool:
 
 
 ## The queued quests the farm may be offered now, of `all` in the file's order: the engine takes
-## the first it can. One that is done already asks for nothing, so it needs no room: it is paid
-## and thanked for at once.
+## the first it can. One the players have begun without being asked needs no room: they are at it
+## now, and what is done already is paid and thanked for at once.
 static func ready(farm: Node, all: Array[Dictionary], present: Array[String]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var room: bool = has_room(farm, all)
 	for quest: Dictionary in all:
-		if is_queued(quest) and not farm.quest_state.has(str(quest["id"])) and (room or _is_done_already(farm, quest, present)) \
+		if is_queued(quest) and not farm.quest_state.has(str(quest["id"])) and (room or _is_begun(farm, quest, present)) \
 				and QuestEngine.is_offered(farm, quest, present):
 			out.append(quest)
 	return out
 
 
-static func _is_done_already(farm: Node, quest: Dictionary, present: Array[String]) -> bool:
-	return (quest["steps"] as Array).all(func(step: Dictionary) -> bool:
-		return (not str(step.get("check", "")) in QuestEngine.COUNTING or bool(step.get("ever", false))) \
-				and QuestEngine.check_value(farm, step, present) >= QuestEngine.step_need(step))
+static func _is_begun(farm: Node, quest: Dictionary, present: Array[String]) -> bool:
+	return (quest["steps"] as Array).any(func(step: Dictionary) -> bool:
+		return QuestEngine.check_value(farm, step, present) > 0)
 
 
 ## Counts the farm's own quests alone: a player's own are nobody else's business.
@@ -63,7 +81,8 @@ static func has_room(farm: Node, all: Array[Dictionary]) -> bool:
 	var today: int = GameClock.get_day_index()
 	var open: int = 0
 	var fresh: int = 0
-	var last: int = -FULL_WAIT_DAYS
+	var wait: int = number("full_wait_days")
+	var last: int = -wait
 	for quest: Dictionary in all:
 		var entry: Variant = farm.quest_state.get(str(quest["id"]))
 		if not entry is Dictionary:
@@ -74,7 +93,7 @@ static func has_room(farm: Node, all: Array[Dictionary]) -> bool:
 			open += 1
 			if int(entry.get("accepted", 0)) == today:
 				fresh += 1
-	return fresh < NEW_A_MORNING and (open < FULL_AT or today - last >= FULL_WAIT_DAYS)
+	return fresh < number("new_a_morning") and (open < number("full_at") or today - last >= wait)
 
 
 ## Whether another giver's quest still has to have the act this one is about.

@@ -110,7 +110,7 @@ func test_a_farm_where_nobody_does_anything() -> String:
 		var most: Dictionary = { 1: 2, 2: 4, 3: 5, 4: 6, 5: 7, 8: 7 }
 		for day: int in range(2, 31):
 			_morning(farm)
-			if _fresh(farm).size() > QuestQueue.NEW_A_MORNING:
+			if _fresh(farm).size() > QuestQueue.number("new_a_morning"):
 				return "Day %d brought %s." % [day, _fresh(farm)]
 			if day == 2 and _fresh(farm) != (["first_calibration", "warmly_dispatch"] as Array[String]):
 				return "Day 2 brought %s." % [_fresh(farm)]
@@ -120,9 +120,9 @@ func test_a_farm_where_nobody_does_anything() -> String:
 			before.assign(farm.quest_state.keys())
 			if _open(farm).size() > int(most.get(day, 12)):
 				return "Day %d has %d open: %s" % [day, _open(farm).size(), _open(farm)]
-		for quest: Dictionary in QuestEngine.quests():
-			if QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
-				return "%s was still waiting on day 30." % quest["id"]
+			for quest: Dictionary in QuestEngine.quests():
+				if day >= 14 and QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
+					return "%s was still waiting on day %d." % [quest["id"], day]
 		if farm.quest_state.has(RecoveryChain.QUEST) or farm.recal_state["offered"]:
 			return "The Long Recal came to a farm that never calibrated anything."
 		return "")
@@ -135,7 +135,7 @@ func test_a_farm_that_does_each_job_the_day_it_comes() -> String:
 		for day: int in range(2, 31):
 			_morning(farm)
 			# From day 5 the lab's level opens quests of its own, which nothing holds back.
-			if day <= 4 and (_fresh(farm).size() > QuestQueue.NEW_A_MORNING or _open(farm).size() > 3):
+			if day <= 4 and (_fresh(farm).size() > QuestQueue.number("new_a_morning") or _open(farm).size() > 3):
 				return "Day %d brought %s, with %s open." % [day, _fresh(farm), _open(farm)]
 			_work(farm, asked)
 		for act: String in ["read_probe", "soil_probe", "hygrometer"]:
@@ -365,7 +365,7 @@ func test_a_friend_who_joins_on_day_three_changes_nothing_of_the_queue() -> Stri
 		farm.update_quests(both)
 		if not QuestEngine.is_done(farm, "read_the_probe") or not QuestEngine.is_done(farm, "masa_public_lease"):
 			return "What the friend did must count for the farm's quests."
-		if _fresh(farm).size() > QuestQueue.NEW_A_MORNING:
+		if _fresh(farm).size() > QuestQueue.number("new_a_morning"):
 			return "Two players got %s in a morning." % [_fresh(farm)]
 		return "")
 
@@ -451,7 +451,7 @@ func test_the_queue_and_brams_one_at_a_time_hold_nothing_back_twice() -> String:
 		farm.crystal_ore = 1
 		for _day: int in 12:
 			_morning(farm)
-			if _fresh(farm).size() > QuestQueue.NEW_A_MORNING + 1:
+			if _fresh(farm).size() > QuestQueue.number("new_a_morning") + 1:
 				return "A morning brought %s." % [_fresh(farm)]
 			if one_at_a_time and _open(farm).filter(func(id: String) -> bool: return id.begins_with("bram")).size() > 1:
 				return "Bram has two open: %s" % [_open(farm)]
@@ -468,3 +468,109 @@ func test_the_queue_and_brams_one_at_a_time_hold_nothing_back_twice() -> String:
 		return "")
 	table["quests"] = shipped
 	return out
+
+
+# --- What the player began, the numbers, and robots -------------------------------
+
+## A full farm, and the player catches Rick's fish on day 5: he can be told that same day.
+func test_a_river_fish_opens_ricks_quest_that_same_day() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_to_day(farm, 5)
+		if _open(farm).size() < QuestQueue.number("full_at") or farm.quest_state.has("somethings_biting"):
+			return "The test needs a full farm that Rick has not called yet: %s" % [_open(farm)]
+		var before: Array[String] = _open(farm)
+		_catch_a_river_fish(farm)
+		farm.update_quests([], false)
+		if not DownstreamCase.can_tell(farm, "smell") or DownstreamCase.topics(farm, HOST).is_empty():
+			return "The fish is caught and Rick can not be told."
+		before.append("somethings_biting")
+		return "" if _open(farm) == before else "The fish brought more than Rick's quest: %s" % [_open(farm)])
+
+
+func test_a_fish_before_ricks_first_day_waits_for_that_day() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_catch_a_river_fish(farm)
+		for day: int in [1, 2, 3, 4]:
+			_to_day(farm, day)
+			farm.update_quests([], false)
+			if farm.quest_state.has("somethings_biting") != (day == 4):
+				return "Rick's quest on day %d: %s" % [day, farm.quest_state.has("somethings_biting")]
+		return "" if DownstreamCase.can_tell(farm, "smell") else "Rick can not be told of a fish caught early.")
+
+
+func _catch_a_river_fish(farm: GameStateScript) -> void:
+	for name: StringName in Fishing.species_ids():
+		if String(name) != DownstreamCase.OLD_ONE and Fishing.WEST_RIVER in (Fishing.species(String(name)).get("spots", []) as Array):
+			Fishing.record_catch(farm, HOST, { "species": String(name), "length_cm": 20.0, "weight_kg": 0.5, "stars": 1 })
+			return
+
+
+## MASA's two: what the player did before the quest came brings it past a full farm. A zeroed
+## steering counts; Silk still asks for spools of its own.
+func test_what_the_player_began_does_not_wait() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_calibrated(farm, "rover_steering_encoder")
+		farm.cal_log.back()["traceable"] = false
+		_to_day(farm, 4)
+		if farm.quest_state["masa_pulling_to_starboard"]["steps_done"] != ["zero"]:
+			return "The steering was zeroed already: %s" % [farm.quest_state["masa_pulling_to_starboard"]]
+		_count(farm, "collect_spool")
+		_morning(farm)
+		if not farm.quest_state.has("masa_silk_in_the_uplink"):
+			return "A spool is collected, and Silk in the Uplink still waits for room."
+		return "")
+
+
+func test_the_numbers_are_the_datas() -> String:
+	var raw: Dictionary = DataManager._raw[QuestEngine.TABLE]
+	var shipped: Variant = raw.get("pace")
+	if QuestQueue.pace_problem(shipped) != "":
+		return QuestQueue.pace_problem(shipped)
+	raw["pace"] = { "new_a_morning": 1, "full_at": 5, "full_wait_days": 3 }
+	var out: String = _farm(func(farm: GameStateScript) -> String:
+		_morning(farm)
+		return "" if _fresh(farm) == (["first_calibration"] as Array[String]) else "One a morning, and day 2 brought %s." % [_fresh(farm)])
+	for wrong: Variant in [0, -1, 1.5, "2", null, true]:
+		raw["pace"] = { "new_a_morning": wrong, "full_at": 5, "full_wait_days": 3 }
+		if not "new_a_morning" in QuestQueue.pace_problem(raw["pace"]) or QuestQueue.number("new_a_morning") != 2:
+			out = "new_a_morning = %s passed." % [wrong]
+	raw["pace"] = shipped
+	return out if QuestQueue.pace_problem(null) != "" else "A file with no pace passed."
+
+
+func test_a_file_with_a_bad_pace_does_not_load() -> String:
+	const PATH: String = "user://bad_pace_quests.json"
+	var raw: Variant = DataManager._raw[QuestEngine.TABLE]
+	var records: Variant = DataManager._records[QuestEngine.TABLE]
+	var bad: Dictionary = (raw as Dictionary).duplicate(true)
+	bad["pace"]["full_at"] = 0
+	FileAccess.open(PATH, FileAccess.WRITE).store_string(JSON.stringify(bad))
+	var loaded: bool = DataManager._load_table(QuestEngine.TABLE, PATH)
+	DataManager._raw[QuestEngine.TABLE] = raw
+	DataManager._records[QuestEngine.TABLE] = records
+	DirAccess.remove_absolute(PATH)
+	return "full_at 0 loaded." if loaded else ""
+
+
+func test_a_robots_calibration_is_nobodys_answer() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var by_robot: Callable = func() -> void:
+			for id: String in ["hygrometer", "soil_probe", "rover_steering_encoder", "rover_tire_pressure"]:
+				_calibrated(farm, id, "robot_1")
+				farm.cal_log.back()["programmed_by"] = HOST
+		by_robot.call()
+		_to_day(farm, 4)
+		by_robot.call()
+		farm.update_quests([], false)
+		if farm.quest_state["masa_audit_eve"]["shown"] != {}:
+			return "A robot did Audit Eve's work."
+		for id: String in ["masa_as_found", "masa_sticky_catch", "masa_pulling_to_starboard", "masa_torque_tires_tier1"]:
+			for step: Dictionary in DataManager.get_record(&"quests", id, "quests")["steps"]:
+				if step["check"] == "count" and QuestEngine.check_value(farm, step, [HOST] as Array[String]) != 0:
+					return "A robot's calibration ticks %s, step %s." % [id, step["id"]]
+		_to_day(farm, 12)
+		farm.exposure_tier = 3
+		if DriftExposure.tier_for(DriftExposure.of(farm, 12)["pct"]) < 2:
+			return "The test needs a farm that has slid."
+		RecoveryChain.offer(farm, 12)
+		return "" if not farm.recal_state["offered"] else "A robot's calibration opened The Long Recal.")

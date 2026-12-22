@@ -1782,7 +1782,8 @@ static func _count_rows(farm: Node, log_name: String, where: Variant) -> int:
 			# A key that starts with not_ wants the row's value to differ.
 			var negated: bool = str(key).begins_with(NOT_PREFIX)
 			var field: String = str(key).trim_prefix(NOT_PREFIX) if negated else str(key)
-			if matches and _same((row as Dictionary).get(field), where[key]) == negated:
+			# A row from before robots calibrated names no programmer: nobody's robot did it.
+			if matches and _same((row as Dictionary).get(field, "" if field == "programmed_by" else null), where[key]) == negated:
 				matches = false
 		if matches:
 			count += 1
