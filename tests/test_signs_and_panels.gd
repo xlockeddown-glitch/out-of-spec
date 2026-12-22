@@ -155,16 +155,20 @@ func test_the_dome_signs_do_not_touch_and_stay_on_the_picture() -> String:
 func test_the_dome_label_is_clear_of_bram() -> String:
 	var camera := IsoCamera.new()
 	var turned := Basis.from_euler(Vector3(deg_to_rad(camera.pitch_deg), deg_to_rad(camera.yaw_deg), 0.0))
+	var glyph_m: float = TunnelLook.LABEL_FONT_SIZE * TunnelLook.LABEL_PIXEL_SIZE * clampf(camera.ortho_size_m / LabelZoom.REF_ORTHO_M, 1.0, LabelZoom.MAX_SCALE)
 	camera.free()
+	var words: String = PlaceLabels.DOME_NAME
 	var label := Vector3(PlaceLabels.DOME_AT.x, PlaceLabels.DOME_HEIGHT_M, PlaceLabels.DOME_AT.y)
-	var bram := Vector3(16.0, 0.0, -2.0)
-	# Bram stands about 2 m tall; a label 4 m above his feet on the picture would sit on his head.
-	var label_y: float = label.dot(turned.y)
-	var feet_y: float = bram.dot(turned.y)
-	var label_x: float = label.dot(turned.x)
-	var bram_x: float = bram.dot(turned.x)
-	if absf(label_x - bram_x) < 3.0 and label_y < feet_y + 0.0:
-		return "The DOME label (%.1f, %.1f) hangs under Bram's feet (%.1f, %.1f)" % [label_x, label_y, bram_x, feet_y]
+	var size := Vector2(words.length() * 0.6, 1.2) * glyph_m
+	var box := Rect2(Vector2(label.dot(turned.x), label.dot(turned.y)) - size * 0.5, size)
+	# Bram stands in his bay, about 2.2 m tall and 1 m across, feet on the ground.
+	var bram: Rect2
+	for i: int in 8:
+		var corner := Vector3(16.0 + (0.5 if i & 1 else -0.5), 2.2 if i & 2 else 0.0, -2.0 + (0.5 if i & 4 else -0.5))
+		var seen := Vector2(corner.dot(turned.x), corner.dot(turned.y))
+		bram = Rect2(seen, Vector2.ZERO) if i == 0 else bram.expand(seen)
+	if box.intersects(bram):
+		return "The DOME label %s covers Bram %s" % [box, bram]
 	return ""
 
 
