@@ -445,12 +445,17 @@ func test_day_four_invite_comes_once() -> String:
 		if farm.claim_state.called:
 			return "Roz called before day 4."
 		for day: int in [4, 5, 6]:
+			GameClock.elapsed_days = float(day - 1)
 			farm._on_day_started(day)
 		var calls: int = farm.phone_log.count(ClaimCase.invitation())
 		if calls != 1 or not farm.claim_state.called or farm.claim_stage != "called":
 			return "Expected one call, got %d." % calls
+		# Its quest waits its turn (QuestQueue).
+		for day: int in range(7, 20):
+			GameClock.elapsed_days = float(day - 1)
+			farm._on_day_started(day)
 		if not farm.quest_state.has("something_orange"):
-			return "The call should offer Something Orange."
+			return "The call should bring Something Orange: %s" % [farm.quest_state.keys()]
 		if not farm.is_quest_or_job_notice(ClaimCase.invitation()):
 			return "The call should be a quest notice."
 		var met: GameStateScript = GameStateScript.new()

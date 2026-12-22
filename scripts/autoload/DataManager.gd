@@ -61,6 +61,7 @@ const DATA_FILES: Dictionary = {
 	&"give_or_take": "res://data/give_or_take.json",
 	&"chet_shifts": "res://data/chet_shifts.json",
 	&"form_t4": "res://data/form_t4.json",
+	&"form_c1": "res://data/form_c1.json",
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
 	&"quiet_house": "res://data/quiet_house.json",
@@ -301,6 +302,11 @@ func _load_table(table: StringName, path: String) -> bool:
 		var ending_problem: String = MaybeCase.ending_problem(get_value(table, "ending"))
 		if ending_problem != "":
 			push_warning("DataManager[maybe_cases] %s: %s" % [path, ending_problem])
+
+	if table == QuestEngine.TABLE:
+		var pace_problem: String = QuestQueue.pace_problem(get_value(table, QuestQueue.PACE))
+		if pace_problem != "":
+			all_ok = _fail(table, "%s: %s" % [path, pace_problem]) and all_ok
 
 	print_verbose("DataManager: %s loaded." % table)
 	return all_ok

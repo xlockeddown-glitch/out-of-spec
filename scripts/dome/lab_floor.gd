@@ -14,6 +14,20 @@ const SPACE_STEP: float = 1.25
 const FIRST_X: float = -1.95
 const BACK_Z: float = -3.25
 
+## [PLACEHOLDER] The signs' letters: an area's name, its size under it, and a station's sign.
+const PIXEL: float = 0.004
+const NAME_FONT: int = 52
+const SIZE_FONT: int = 34
+const NAME_Y: float = 1.65
+const SIZE_Y: float = 1.405
+## Left of the airlock they hang between the status panel and the consoles' own signs; right of
+## it a little higher, over the pairing tank's.
+const RIGHT_UP: float = 0.14
+const STATION_PIXEL: float = 0.0062
+## [PLACEHOLDER] The areas whose names are wider than their space at that size, as the wall has
+## them; the plan board has them in full.
+const SHORT_NAMES: Dictionary[String, String] = {"soil moisture": "SOIL", "temperature": "TEMP"}
+
 var _body_material: StandardMaterial3D
 var _pad_material: StandardMaterial3D
 var _teal_material: StandardMaterial3D
@@ -81,7 +95,9 @@ func _add_space(slot: Dictionary, at: Vector3) -> void:
 		_box(at + Vector3(0, 0.92, 0.2), Vector3(SPACE_WIDTH - 0.1, 0.04, 0.2), _teal_material)
 		if slot["first"]:
 			var size: String = GameState.lab_area_size(int(slot["spaces"])).to_upper()
-			_label(at + Vector3(0, 1.75, 0.2), "%s\n%s AREA" % [str(slot["discipline"]).to_upper(), size], TEAL)
+			var up := Vector3.UP * (RIGHT_UP if at.x > 0.0 else 0.0)
+			_label(at + up + Vector3(0, NAME_Y, 0.2), area_name(str(slot["discipline"])), TEAL, NAME_FONT)
+			_label(at + up + Vector3(0, SIZE_Y, 0.2), "%s AREA" % size, ScopeTheme.INK, SIZE_FONT)
 		return
 	var material: StandardMaterial3D = _pad_material if kind == "free" else _amber_material
 	# Free spaces are bare pads; work under way is a low amber frame.
@@ -99,12 +115,24 @@ func _box(at: Vector3, size: Vector3, material: StandardMaterial3D) -> void:
 	add_child(box)
 
 
-func _label(at: Vector3, text: String, color: Color) -> void:
+## An area's name as the wall has it.
+static func area_name(discipline: String) -> String:
+	return SHORT_NAMES.get(discipline, discipline.to_upper())
+
+
+## A station's sign, facing the camera: TunnelLook's label, small enough for a table of them.
+static func station_sign(text: String, at: Vector3, color: Color) -> Label3D:
+	var made: Label3D = TunnelLook.label(text, at, color)
+	made.pixel_size = STATION_PIXEL
+	return made
+
+
+func _label(at: Vector3, text: String, color: Color, font_size: int = SIZE_FONT) -> void:
 	var label := Label3D.new()
 	label.text = text
 	label.position = at
-	label.pixel_size = 0.004
-	label.font_size = 36
+	label.pixel_size = PIXEL
+	label.font_size = font_size
 	# Drawn over the benches and terrarium in front, so every area reads.
 	label.no_depth_test = true
 	label.render_priority = 1

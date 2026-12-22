@@ -286,6 +286,22 @@
       }
     },
     {
+      "id": "proficiency",
+      "word": "Proficiency testing and En",
+      "plain": "[PLACEHOLDER] Two people measure the same thing without knowing its value. Then you see whether they agree as well as they claim to.",
+      "more": "[PLACEHOLDER] En is the gap between the two results, divided by the root of the sum of both expanded uncertainties squared, with k = 2 for both. Up to 1, the results agree. Over 1, somebody is off by more than they admitted. A U that is too small fails good work. A U that is too big passes anything, so the lab that runs the test sets a limit on it.",
+      "see": [
+        "uncertainty",
+        "k",
+        "traceability"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: {result}. That was one lab with one answer. A proficiency test needs a second one.",
+      "note": {
+        "by": "bram",
+        "text": "[PLACEHOLDER] Two of us measured the same bolt once. We still don't talk about it."
+      }
+    },
+    {
       "id": "recall",
       "word": "Recall",
       "bench": [
@@ -420,7 +436,8 @@
         "k",
         "error",
         "tur",
-        "resolution"
+        "resolution",
+        "proficiency"
       ],
       "farm": "[PLACEHOLDER] {unit}, day {day}: the error found was {as_found}, give or take U = {u} (k = {k}).",
       "note": {

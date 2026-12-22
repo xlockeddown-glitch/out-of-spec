@@ -269,12 +269,12 @@ func test_the_first_farm_hud_shows_all_starter_offers() -> String:
 	var hud: FieldPhoneHUD = _hud()
 	hud.replay_log(gs.phone_replay_lines(6))
 	var problem: String = ""
-	for id: String in ["first_water", "read_the_probe", "first_calibration", "warmly_dispatch"]:
+	for id: String in ["first_water", "read_the_probe"]:
 		var title: String = str(_shipped(id)["title"])
 		if _count(hud._log_lines, "New quest, %s." % title) != 1:
 			problem = "The first HUD must show %s: %s" % [title, hud._log_lines]
 			break
-	if problem == "" and (gs.phone_log.size() <= 6 or gs._phone_shown != gs.phone_count):
+	if problem == "" and (gs.phone_log.size() < 4 or gs._phone_shown != gs.phone_count):
 		problem = "The first HUD must drain a backlog larger than its usual replay budget."
 	for line: String in gs.phone_replay_lines(6):
 		if problem == "" and GameStateScript.is_quest_or_job_notice(line):

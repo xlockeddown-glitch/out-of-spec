@@ -48,7 +48,7 @@ func _farm() -> GameStateScript:
 
 ## A quest done as soon as the farm has 100 CR, paying a certificate of `xp`.
 func _quest(id: String, xp: int) -> Dictionary:
-	return { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "gates": {},
+	return { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "queue": false, "gates": {},
 		"steps": [{ "id": "pay", "text": "Have 100 CR.", "check": "stat_at_least", "stat": "credits", "at_least": 100 }],
 		"rewards": { "xp_certificate": xp } }
 
@@ -343,6 +343,9 @@ func _sell(gs: GameStateScript, crop_id: String, in_spec: bool) -> void:
 func _check_s1(gs: GameStateScript) -> String:
 	var quest: Dictionary = DataManager.get_record(&"quests", S1, "quests")
 	var rewards: Dictionary = quest.get("rewards", {})
+	# S1 waits for Lin's First Water and First Calibration (QuestQueue).
+	for id: String in ["first_water", "first_calibration"]:
+		gs.quest_state[id] = { "accepted": 1, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 1 }
 	if quest.is_empty() or int(rewards.get("credits", 0)) != 150 or int(rewards.get("quest_points", 0)) != 1 \
 			or int(rewards.get("xp_certificate", 0)) != S1_XP or quest.get("kind") != "story" or quest.get("giver") != "lin" \
 			or not (quest.get("gates", {}) as Dictionary).is_empty():
@@ -362,7 +365,7 @@ func _check_s1(gs: GameStateScript) -> String:
 		return "S1 is offered the morning of day 2, the kit already owned: %s" % [entry]
 	# The sale above moved Lin's mood, and her prices move with it.
 	var scale: float = gs.npc_price_scale("lin")
-	if _lines(gs, "LIN: New quest, The Thirsty Probe. Your irrigation thinks the bed is at 40 %%. Your turnip disagrees. I trust the turnip. Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
+	if _lines(gs, "LIN: New quest, The Thirsty Probe. Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil. Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
 		return "Lin offers it in her own words: %s" % [gs.phone_log]
 	# A turnip sold before the probe is calibrated is not the quest's crate: the
 	# sale counts from when the calibration step is done.
@@ -431,7 +434,7 @@ func _check_s1(gs: GameStateScript) -> String:
 func _two_steps(id: String, extra: Dictionary = {}, sell_extra: Dictionary = {}) -> Dictionary:
 	var sell: Dictionary = { "id": "sell", "text": "Sell 2.", "check": "counter", "counter": "crops_sold_in_spec", "at_least": 2 }
 	sell.merge(sell_extra)
-	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "gates": {},
+	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "queue": false, "gates": {},
 		"steps": [{ "id": "pay", "text": "Have 100 CR.", "check": "stat_at_least", "stat": "credits", "at_least": 100 }, sell],
 		"rewards": {} }
 	quest.merge(extra)

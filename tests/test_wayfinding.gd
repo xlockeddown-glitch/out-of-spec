@@ -62,17 +62,27 @@ func test_line_gives_name_distance_and_direction() -> String:
 	return ""
 
 
-func test_errand_line_only_on_run_and_pick_up_steps() -> String:
+func test_errand_line_only_on_the_way_out_with_show_the_way_off() -> String:
+	GameSettings.set_show_the_way(true)
+	if PlaceBearing.errand_line(GameState.TRACTOR_JOB_RUN, true, Vector2.ZERO, GameState.tractor_errand_at()) != "":
+		return "The arrow gives the distance: the line should be away"
+	GameSettings.set_show_the_way(false)
+	var problem: String = _errand_line_problem()
+	GameSettings.set_show_the_way(true)
+	return problem
+
+
+func _errand_line_problem() -> String:
 	var gs: Node = GameState
 	var from := Vector2.ZERO
 	var pad: Vector2 = gs.tractor_errand_at()
 	if pad != StationLayout.FIELD_CAL_PAD:
 		return "The errand place is %s, want the field cal pad" % pad
-	var want: String = PlaceBearing.line(PlaceBearing.ERRAND_LABEL, from, pad)
-	if not want.begins_with("Field cal pad: ") or not want.contains(" m "):
+	var want: String = "Field cal pad: %d m" % roundi(from.distance_to(pad))
+	if want == "Field cal pad: 0 m":
 		return "The errand line reads '%s'" % want
 	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE + 1):
-		var shows: bool = job == gs.TRACTOR_JOB_RUN or job == gs.TRACTOR_JOB_PICK_UP
+		var shows: bool = job <= gs.TRACTOR_JOB_PICK_UP
 		var got: String = PlaceBearing.errand_line(job, true, from, pad)
 		if got != (want if shows else ""):
 			return "Job step %d gives '%s', want '%s'" % [job, got, want if shows else ""]
@@ -89,12 +99,14 @@ func test_errand_line_replaces_only_the_rover_distance_caption() -> String:
 	var away: String = "%s 12 m away." % FarmWalkers.AWAY_PREFIX
 	if away != "On foot. The rover is 12 m away.":
 		return "The rover-distance caption changed: '%s'" % away
-	if not PlaceBearing.drops_caption("Field cal pad: 33 m NE", away):
-		return "The rover distance should step aside while the errand line shows"
-	if PlaceBearing.drops_caption("", away):
-		return "The rover distance should stay when no errand line shows"
-	if PlaceBearing.drops_caption("Field cal pad: 33 m NE", GameState.TRACTOR_LOCK_TEXT):
-		return "Only the rover-distance caption steps aside"
+	var gs: Node = GameState
+	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE):
+		if not PlaceBearing.drops_caption(job, true, away):
+			return "The rover distance should step aside at errand step %d" % job
+	if PlaceBearing.drops_caption(gs.TRACTOR_JOB_DONE, true, away) or PlaceBearing.drops_caption(gs.TRACTOR_JOB_RUN, false, away):
+		return "The rover distance should stay with no errand, and for a guest"
+	if PlaceBearing.drops_caption(gs.TRACTOR_JOB_RUN, true, gs.TRACTOR_LOCK_TEXT) or not PlaceBearing.drops_caption(gs.TRACTOR_JOB_FIT, true, gs.TRACTOR_LOCK_TEXT):
+		return "What the tractor lacks should be said until the part is in hand"
 	return ""
 
 
@@ -105,7 +117,7 @@ func test_place_labels_name_every_landmark_plaza_and_the_dome_at_their_spots() -
 		"LANDING GANTRY": Vector2(0.0, LandingDressing.GANTRY_Z_M),
 		"BRAM'S STALL": StationLayout.site_at("bram_bay"),
 		"RIVER PUMP": RiverPumpSite.HOUSE_AT,
-		"DOME": Vector2(18.5, 7.0),
+		"DOME": Vector2(22.5, 11.0),
 		"STATION SQUARE": Vector2(6.0, 32.0),
 		"SCIENCE PLAZA": Vector2(-40.0, -60.0),
 		"WORKS YARD": Vector2(6.0, -43.0),
@@ -137,7 +149,7 @@ func test_place_labels_name_every_landmark_plaza_and_the_dome_at_their_spots() -
 	return ""
 
 
-func test_the_dome_label_floats_over_the_dome_in_the_farm_scene() -> String:
+func test_the_dome_label_sits_on_the_dome_in_the_farm_scene() -> String:
 	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
 	var airlock := farm.get_node("WorldView/WorldViewport/World/Airlock") as Node3D
 	var lab := airlock.get_node("Lab") as Node3D
@@ -153,8 +165,14 @@ func test_the_dome_label_floats_over_the_dome_in_the_farm_scene() -> String:
 		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 			top = maxf(top, ((node as MeshInstance3D).transform * (node as MeshInstance3D).mesh.get_aabb()).end.y * scale_m)
 		model.free()
-		if top < 5.0 or PlaceLabels.DOME_HEIGHT_M < top + 0.3:
-			return "%s is %.1f m high and its label floats at %.1f m" % [file, top, PlaceLabels.DOME_HEIGHT_M]
+		# On the picture the name is on the glass, not above the top, where it hung under Bram's
+		# feet behind the dome. It hangs before the dome's front, so its own height says nothing.
+		var front: Vector2 = PlaceLabels.DOME_AT + PlaceLabels.DOME_FRONT
+		var seen: float = _on_screen(Vector3(front.x, PlaceLabels.DOME_HEIGHT_M, front.y)).y
+		var foot: float = _on_screen(Vector3(at.x, 0.0, at.z)).y
+		var cap: float = _on_screen(Vector3(at.x, top, at.z)).y
+		if top < 5.0 or seen > cap - 1.0 or seen < foot:
+			return "%s goes from %.1f to %.1f m on the picture and its label sits at %.1f m, not on the dome" % [file, foot, cap, seen]
 	return ""
 
 

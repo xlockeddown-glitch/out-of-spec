@@ -443,6 +443,20 @@ func test_the_plot_draws_cubes_and_says_so_once_a_day() -> String:
 		return "" if told == [PROBE] else "Said %s." % [told])
 
 
+func test_a_second_look_at_the_plot_the_same_day_does_not_say_it_again() -> String:
+	return await _own_farm(func() -> String:
+		_ripe(GameState, CELL)
+		_overdue(GameState, PROBE, 40)
+		var told: Array[String] = []
+		for _look: int in 2:  # The scene is built again each time the player comes back to the farm.
+			var grid := FarmGrid.new()
+			_root().add_child(grid)
+			grid.corners_grew.connect(func(id: String) -> void: told.append(id))
+			grid.check_corners()
+			grid.free()
+		return "" if told == [PROBE] else "Said %s." % [told])
+
+
 func test_the_tool_roll_counts_them() -> String:
 	return await _own_farm(func() -> String:
 		GameState.harvest_bin.assign([{ "crop_id": TURNIP, "in_spec": true }, { "crop_id": TURNIP, "in_spec": false, "square": true }])

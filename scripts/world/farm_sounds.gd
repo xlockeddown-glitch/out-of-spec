@@ -82,6 +82,11 @@ func _ready() -> void:
 		refused.connect(ask.bind(&"no").unbind(1))
 
 
+## A shut airlock gets the refusal sound, as it does in the dome, not the phone's.
+func _on_phone_message(text: String) -> void:
+	ask(&"no" if text.begins_with(DomeSounds.AIRLOCK_REFUSED) else &"phone")
+
+
 func _hush() -> void:
 	super()
 	_dug = GameState.dug.duplicate()

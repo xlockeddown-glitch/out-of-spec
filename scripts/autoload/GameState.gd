@@ -34,6 +34,7 @@ signal recal_changed  # The Long Recal: offered, taken on, sent up, booked, judg
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
+signal credential_changed  # Form C-1: Sora-7's credential
 signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
 signal sticks_changed  # B Shift (slice 420)
@@ -200,17 +201,19 @@ const TRACTOR_JOB_DONE: int = 6
 ## The spare part, in walk_collectibles like other on-foot finds.
 const TRACTOR_PART_ID: String = "drive_coupling"
 const TRACTOR_PART_NAME: String = "drive coupling"
-## The errand place: PathNetwork.route("rover_start", this) is about 55 m.
+## The errand place, about 20 m from the tractor (ErrandPath finds the way on foot).
 const TRACTOR_ERRAND_SITE: String = "field_cal_pad"
 const TRACTOR_ERRAND_NAME: String = "the field cal pad"
 const TRACTOR_LOCK_TEXT: String = "The tractor won't start - it needs a part"
 const TRACTOR_GUEST_TEXT: String = "The host is still earning the tractor"
 const TRACTOR_JOB_LINE: String = "The tractor needs a drive coupling. One is at the field cal pad."
 const TRACTOR_FITTED_LINE: String = "Drive coupling fitted. The tractor starts."
-const TRACTOR_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
-## How far the first walk must go, and how much of the errand must be run (m).
+## The controls line's first words (tractor_controls_line() adds this player's keys) [PLACEHOLDER],
+## and the whole line as farms before slice 443 have it in their phone log.
+const TRACTOR_CONTROLS_START: String = "The tractor is yours. Drive with "
+const TRACTOR_OLD_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
+## How far the first walk must go before the hint names the run key (m).
 const TRACTOR_WALK_M: float = 5.0
-const TRACTOR_RUN_M: float = 5.0
 ## This near the errand place, the part, or the tractor counts as there (m).
 const TRACTOR_REACH_M: float = 6.0
 ## What a built stack of gauge blocks is counted under in action_counts
@@ -443,9 +446,8 @@ var walk_collectibles: Dictionary[String, int] = {}
 ## Only begin_tractor_job (SaveGame.start_new, the real new game) sets it to TRACTOR_JOB_WALK.
 var tractor_job: int = TRACTOR_JOB_DONE
 ## Session-only job progress (never saved): metres walked in the walk step,
-## metres run in the run step, and where the current on-foot spell started.
+## and where the current on-foot spell started.
 var _tractor_walked_m: float = 0.0
-var _tractor_ran_m: float = 0.0
 var _tractor_start: Vector3 = Vector3.INF
 ## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
 var walk_heaters: Dictionary = {}
@@ -601,6 +603,12 @@ var transfer_state: Dictionary = {}
 var transfer_stage: String:
 	get:
 		return TransferCase.stage_of(self)
+## Form C-1 (FormC1): empty until there is a fourth robot. The secret (what the capsule really is) never syncs.
+var credential_state: Dictionary = {}
+var credential_secret: Dictionary = {}
+var credential_stage: String:
+	get:
+		return FormC1.stage_of(self)
 ## The Ice Point's book of the day (slice 425): { day, next, served: { player: n } }. Host-run, saved.
 var coffee_book: Dictionary = {}
 ## Host only, not saved: open tickets { number: { player, day, taken_ms, until_ms } }.
@@ -718,6 +726,9 @@ var vent_spider_lost_day: int = 0
 var pack_wrapped: bool = false
 ## The day her rules were told (host only, not saved).
 var _vent_spider_told_day: int = 0
+## The farm day the square turnips' corners were last told (not saved): the farm scene loads again
+## the same day and must not say it twice.
+var corners_told_day: int = -1
 var rover_lights: bool = true
 ## The Lava Tubes beacon spots (LavaHub.SPOTS) that have one, in the order they
 ## were placed. Shared by the farm.
@@ -832,6 +843,10 @@ var last_cal_records: Dictionary = {}
 ## traceable calibration. The next bench pass then can't lengthen the interval,
 ## so a remote zero can't hide a FAIL from the interval logic.
 var _untraceable_since_cal: Dictionary = {}
+## Robot sensors whose lost as-found left work suspect just now, with the instruments to redo, until
+## one line has said so (_post_lost_robot_work). While the robots' cards run it waits for them all.
+var _lost_robot_work: Dictionary[String, Array] = {}
+var _cards_running: bool = false
 
 # --- OIRM and traceability (milestone 2) ---
 ## standard_id -> its current OIRM certificate (see _issue_certificate).
@@ -1689,6 +1704,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"hut_state", "hut_secret",
 	"recal_state",
 	"transfer_state",
+	"credential_state", "credential_secret",
 	"certainty_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
@@ -1714,19 +1730,20 @@ const NOT_SAVED: Array[String] = [
 	"chet_stage", "hut_stage", "hut_holder",
 	"recal_stage",
 	"transfer_stage",
+	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_pad_problems", "_fuel_dips",
+	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
-	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
+	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
-	"_vent_spider_told_day",
+	"_vent_spider_told_day", "corners_told_day",
 ]
 
 
@@ -2082,6 +2099,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DoorGrease.problem(data["door_state"])
 	if data.has("transfer_state") and TransferCase.problem(data["transfer_state"]) != "":
 		return TransferCase.problem(data["transfer_state"])
+	if data.has("credential_state") and FormC1.problem(data["credential_state"], data.get("robots", {})) != "":
+		return FormC1.problem(data["credential_state"], data.get("robots", {}))
+	if data.has("credential_secret") and FormC1.secret_problem(data["credential_secret"]) != "":
+		return FormC1.secret_problem(data["credential_secret"])
 	if data.has("coffee_book") and CoffeeOrders.book_problem(data["coffee_book"]) != "":
 		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
@@ -2217,6 +2238,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for record: Dictionary in data["cal_log"]:
 		if not record.get("as_found_in_tolerance") is bool or not record.get("traceable", true) is bool or not record.get("performed_by", "") is String or not record.get("standard_problem", "") is String:
 			return "'cal_log' has an entry with a field missing."
+		if record.has("performed_name") and not (record["performed_name"] is String and (record["performed_name"] as String).length() <= 64):
+			return "'cal_log' has a bad performed_name."
 		if record.has("cal_initials") and not record["cal_initials"] is String:
 			return "'cal_log' has a bad cal_initials."
 		if record.has("signed_by") and not record["signed_by"] is String:
@@ -2497,6 +2520,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	settle_rover_depth(false)
 	sentinel_sighted = false
 	_vent_spider_told_day = 0
+	corners_told_day = -1
 	player_places.clear()
 	_fish_bites.clear()
 	_coffee_tickets.clear()
@@ -2506,7 +2530,6 @@ func farm_from_dict(data: Dictionary) -> String:
 	_cold_kept.clear()
 	_belt_miss_at.clear()
 	_tractor_walked_m = 0.0
-	_tractor_ran_m = 0.0
 	_tractor_start = Vector3.INF
 	_debris_judged = BeltHazards.prune_judged(_debris_judged, GameClock.get_day_index())
 	strays_caught = _strays_today()
@@ -2572,6 +2595,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	recal_changed.emit()
 	door_changed.emit()
 	transfer_changed.emit()
+	credential_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
 	sticks_changed.emit()
@@ -3071,6 +3095,17 @@ func performer_name(performed_by: String) -> String:
 	return CoopUI.player_name(performed_by, self) if performed_by.begins_with("player_") else performed_by
 
 
+## performer_name() for a calibration record: a friend goes by the name they had when they made it, which
+## the record keeps even after the farm forgets them. One from before they chose a name, or from before
+## records kept names, says what they are called now.
+func record_performer_name(record: Dictionary) -> String:
+	var by: String = str(record.get("performed_by", ""))
+	var written: String = str(record.get("performed_name", ""))
+	if by == local_player_id or written in ["", by.replace("_", " ").to_upper()]:
+		return performer_name(by)
+	return written
+
+
 ## Uncertainty budget for calibrating `instrument_id` against its standard
 ## right now (see CalUncertainty.budget). Empty if it has no standard.
 ## `player_id` is the operator; "" means the local player. With `by_robot` a
@@ -3248,6 +3283,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# player armed is taken back whenever the score does not count (a robot, a
 	# robot id of any kind, or the manager): a robot's is a local.
 	var played: int = sensor.next_score
+	var tried: int = played
 	sensor.next_score = MinigameScore.SKIPPED
 	if not MinigameScore.counts_for(performed_by, robot_id):
 		sensor.next_residual_scale = 1.0
@@ -3309,9 +3345,10 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var previous_interval: int = sensor.cal_interval_days
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
 	var enough_service: bool = days_in_service >= ceili(previous_interval / 2.0)
+	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
 	if not traceable:
 		_untraceable_since_cal[instrument_id] = true
-	elif _untraceable_since_cal.has(instrument_id):
+	elif was_adjusted:
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
 	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
@@ -3369,20 +3406,26 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# Only a graded row has the key (Good or better), so any other row is as it was.
 	if MinigameScore.is_graded(played):
 		record["grade"] = MinigameScore.grade_name(played)
+	# The name they go by now, for when the farm has forgotten them.
+	if robot_id == "" and performed_by.begins_with("player_"):
+		record["performed_name"] = CoopUI.player_name(performed_by, self)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)
+	FormC1.calibrated(self, record, robot_id, tried)
 	cal_log.append(record)
 	last_cal_records[instrument_id] = record
 	if use_standard and robot_id == "" and performed_by != MANAGER_ID:
 		_note_field_calibration(performed_by)
 	if sensor.role == "standard" and traceable:
-		_certify_on_bench(record)
+		_certify_on_bench(record, was_adjusted)
 	if traceable:
 		_lift_tag(instrument_id, "Calibrated")
 		CertaintyCase.peel(self, record)
 		if wore_sticker:
 			CollapseCase.redone(self, record)
 	_recall_after_robot_failure(record)
+	if was_adjusted:
+		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
 	Pairing.after_calibration(self, record)
@@ -3400,8 +3443,9 @@ func _note_field_calibration(who: String, depth: int = depth_of(who)) -> void:
 
 
 ## A traceable bench calibration of a standard: it gets an in-house certificate,
-## and an out-of-tolerance as-found starts a recall, as at OIRM.
-func _certify_on_bench(record: Dictionary) -> void:
+## and an out-of-tolerance as-found starts a recall, as at OIRM. `was_adjusted`: it had been
+## adjusted without a traceable standard since its last certificate.
+func _certify_on_bench(record: Dictionary, was_adjusted: bool) -> void:
 	var id: String = record["instrument_id"]
 	var previous: Dictionary = certificates.get(id, {})
 	var cert: Dictionary = _issue_certificate(id, record["day"], record["as_found"], record["as_left"], false, IN_HOUSE, "IH")
@@ -3419,7 +3463,9 @@ func _certify_on_bench(record: Dictionary) -> void:
 		if title != "":
 			cert["cert_title"] = title
 	record["certificate"] = cert["id"]
-	if not cert["as_found_in_tolerance"]:
+	if was_adjusted:
+		_recall_unproven(id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(id, record["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 
@@ -3663,7 +3709,6 @@ func hop_off_rover(x: float, z: float, player_id: String = "") -> String:
 func begin_tractor_job() -> void:
 	tractor_job = TRACTOR_JOB_WALK
 	_tractor_walked_m = 0.0
-	_tractor_ran_m = 0.0
 	_tractor_start = Vector3.INF
 	post_phone(TRACTOR_JOB_LINE)
 	tractor_job_changed.emit()
@@ -3689,27 +3734,71 @@ func tractor_lock_for(player_id: String = "") -> String:
 	return tractor_board_refusal(player_id, rover_for(player_id))
 
 
-## The current step's line for the HUD hint line, or "" when there is no job.
-## A guest on a host whose job is unfinished only hears the guest line.
+## The current step's line for the HUD hint line, or "" when there is no job: the one thing to
+## do next, from where the host stands. A key is named only where it works. [PLACEHOLDER] words.
+## A guest hears what they can do meanwhile, until the part is fitted.
 func tractor_hint(player_id: String = "") -> String:
 	if tractor_job >= TRACTOR_JOB_DONE:
 		return ""
 	if _player(player_id) != HOST_PLAYER_ID:
-		return TRACTOR_GUEST_TEXT + "."
+		return "" if not tractor_locked() else "Your own rover drives now: %s, and %s tills. The host is fetching a part for theirs." % [
+			Controls.move_prompt(), Controls.prompt(&"rover_till")]
 	match tractor_job:
 		TRACTOR_JOB_WALK:
-			return "Use W/A/S/D (or the stick) to walk"
+			return "Use %s to walk to %s" % [Controls.move_prompt(), TRACTOR_ERRAND_NAME]
 		TRACTOR_JOB_RUN:
 			return "Hold %s to run to %s" % [Controls.prompt(&"walk_run"), TRACTOR_ERRAND_NAME]
 		TRACTOR_JOB_PICK_UP:
+			if not _tractor_near(tractor_errand_at(), TRACTOR_REACH_M):
+				return "Go back to %s for the %s" % [TRACTOR_ERRAND_NAME, TRACTOR_PART_NAME]
 			return "Press %s to pick up the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
 		TRACTOR_JOB_INVENTORY:
 			return "Press %s to check your inventory" % Controls.prompt(&"inventory")
 		TRACTOR_JOB_FIT:
-			return "Press %s at the tractor to fit the part" % Controls.prompt(&"interact")
+			if not tractor_in_reach():
+				return "Take the %s back to the tractor" % TRACTOR_PART_NAME
+			return "Press %s to fit the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
 		TRACTOR_JOB_BOARD:
+			if not tractor_in_reach():
+				return "Go back to the tractor. It starts now"
 			return "Press %s to get in" % Controls.prompt(&"get_out_in")
 	return ""
+
+
+## Whether the host stands close enough to the tractor to fit the part or get in.
+func tractor_in_reach() -> bool:
+	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
+	return _tractor_near(Vector2(rover_at.x, rover_at.z), CoopWalkers.REACH_M)
+
+
+## Whether the host stands within `reach_m` of `at` (x, z). Where they are not known, true.
+func _tractor_near(at: Vector2, reach_m: float) -> bool:
+	var standing: Variant = standing_at(HOST_PLAYER_ID)
+	return not standing is Vector3 or Vector2((standing as Vector3).x, (standing as Vector3).z).distance_to(at) <= reach_m
+
+
+## The controls, said once at the first boarding, with this player's own keys. [PLACEHOLDER]
+func tractor_controls_line() -> String:
+	return TRACTOR_CONTROLS_START + "%s. Till the soil: %s. Get out: %s. Tool roll: %s." % [Controls.move_prompt(),
+		Controls.prompt(&"rover_till"), Controls.prompt(&"get_out_in"), Controls.prompt(&"inventory")]
+
+
+## The bottom hint from the first drive to the first planted cell: which key tills, then that the
+## same key plants. "" once anything was ever planted, and on a farm that had a tilled cell before
+## the controls line was ever said. `under` is the FarmGrid.Tile under this player's rover. A guest
+## has no count of plantings, so it hears of tilling only. [PLACEHOLDER] words.
+func first_plant_hint(player_id: String, under: int) -> String:
+	var who: String = _player(player_id)
+	if tractor_lock_for(who) != "" or tractor_job < TRACTOR_JOB_DONE or not plantings.is_empty():
+		return ""
+	for planter: String in action_counts:
+		if action_count("plant_crop", planter) > 0:
+			return ""
+	if tilled_cells.is_empty():
+		return ("Press %s to till the soil under you" if under == FarmGrid.Tile.SOIL_UNTILLED else "Drive onto the field and press %s to till the soil") % Controls.prompt(&"rover_till")
+	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line.begins_with(TRACTOR_CONTROLS_START)):
+		return ""
+	return ("Press %s again to plant %s" if under == FarmGrid.Tile.SOIL_TILLED else "Drive back onto the tilled cell and press %s to plant %s") % [Controls.prompt(&"rover_till"), crop_name(current_seed())]
 
 
 ## What the host on foot must do before the tractor will take them, or "" when it is not
@@ -3720,11 +3809,6 @@ func tractor_errand_line(player_id: String = "") -> String:
 	if tractor_job >= TRACTOR_JOB_INVENTORY or tractor_has_part(player_id):
 		return "The %s is in your pack. Fit it at the tractor first." % TRACTOR_PART_NAME
 	return "The tractor needs a %s. Fetch it from %s first." % [TRACTOR_PART_NAME, TRACTOR_ERRAND_NAME]
-
-
-## The road to the errand place, as PathNetwork works it out.
-func tractor_route() -> Array[Vector2]:
-	return PathNetwork.route("rover_start", TRACTOR_ERRAND_SITE)
 
 
 ## Where the errand place is (x, z), or INF.
@@ -3748,9 +3832,9 @@ func _tractor_only_host(player_id: String) -> String:
 	return "" if _player(player_id) == HOST_PLAYER_ID else TRACTOR_GUEST_TEXT
 
 
-## Notes one on-foot move of the host. `running` says walk_run was held.
+## Notes one on-foot move of the host.
 ## Guests never advance the job: anyone else is refused at once.
-func tractor_note_move(player_id: String, from: Vector3, to: Vector3, running: bool = false) -> void:
+func tractor_note_move(player_id: String, from: Vector3, to: Vector3) -> void:
 	if _player(player_id) != HOST_PLAYER_ID or FarmCommands.guest:
 		return
 	if not from.is_finite() or not to.is_finite():
@@ -3763,20 +3847,13 @@ func tractor_note_move(player_id: String, from: Vector3, to: Vector3, running: b
 	if tractor_job == TRACTOR_JOB_WALK:
 		_tractor_walked_m += step_m
 		if _tractor_walked_m >= TRACTOR_WALK_M or (_tractor_start != Vector3.INF and Vector2(to.x - _tractor_start.x, to.z - _tractor_start.z).length() >= TRACTOR_WALK_M):
-			_tractor_ran_m = 0.0
 			_tractor_set(TRACTOR_JOB_RUN)
-	elif tractor_job == TRACTOR_JOB_RUN:
-		if running:
-			_tractor_ran_m += step_m
-		tractor_note_position(player_id, to)
+	tractor_note_position(player_id, to)
 
 
-## Notes where the host stands: the errand is done when they reach the place
-## after running at least part of the way.
+## Notes where the host stands: reaching the place ends the way there, walked or run.
 func tractor_note_position(player_id: String, at: Vector3) -> void:
-	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_RUN:
-		return
-	if _tractor_ran_m < TRACTOR_RUN_M:
+	if _player(player_id) != HOST_PLAYER_ID or tractor_job > TRACTOR_JOB_RUN:
 		return
 	var site: Vector2 = tractor_errand_at()
 	if site == Vector2.INF:
@@ -3815,8 +3892,9 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 	var host_problem: String = _tractor_only_host(player_id)
 	if host_problem != "":
 		return host_problem
-	if tractor_job != TRACTOR_JOB_FIT:
-		return "Fit the %s after you have checked your inventory." % TRACTOR_PART_NAME
+	# The tool roll step teaches a key. Someone who walks straight back with the part may fit it.
+	if tractor_job != TRACTOR_JOB_FIT and tractor_job != TRACTOR_JOB_INVENTORY:
+		return "There is nothing to fit yet."
 	if not tractor_has_part(player_id):
 		return "You need the %s." % TRACTOR_PART_NAME
 	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
@@ -3837,7 +3915,7 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 func tractor_boarded(player_id: String = "") -> bool:
 	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_BOARD:
 		return false
-	post_phone(TRACTOR_CONTROLS_LINE)
+	post_phone(tractor_controls_line())
 	_tractor_set(TRACTOR_JOB_DONE)
 	return true
 
@@ -3901,6 +3979,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
 	TransferCase.tick(self)
+	FormC1.tick(self)
 	WellRig.tidy(self)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
@@ -5182,6 +5261,7 @@ func update_quests_on_load() -> void:
 	if quests_known.is_empty():
 		update_quests()
 		return
+	QuestEngine.settle_bases(self, players_present())
 	var fresh: Array[String] = QuestEngine.unknown_ids(quests_known)
 	_downstream_notice()
 	# An empty `fresh` must not mean "offer all": no offers then.
@@ -5803,6 +5883,8 @@ const JOB_WEARS: Dictionary[String, Array] = {
 ## A robot's silk is counted under this and the species in action_counts, for the player who
 ## added the card, until the next 06:00 (_post_robot_silk): saved with them, no XP, no quest.
 const ROBOT_SILK_COUNT: String = "robot_silk_today:"
+## The most spools the farm's robots take from one tank from one 06:00 to the next [PLACEHOLDER].
+const ROBOT_SPOOLS_A_TANK: int = 1
 ## How many tanks the morning's silk line names [PLACEHOLDER].
 const ROBOT_SILK_NAMES: int = 4
 ## A "due" card starts this many days before its instrument is due [PLACEHOLDER].
@@ -5888,8 +5970,8 @@ func add_robot_calibrate_card(robot_id: String, target: String, trigger: String 
 	return ""
 
 
-## Adds a COLLECT SPOOL card: the robot picks up the silk of every dome tank, each
-## spool once it is ready. Returns "" or why not.
+## Adds a COLLECT SPOOL card: each morning the robot goes round the dome's tanks, for
+## ROBOT_SPOOLS_A_TANK from each. Returns "" or why not.
 func add_robot_collect_card(robot_id: String, player_id: String = "") -> String:
 	if player_id == "":
 		player_id = local_player_id
@@ -6033,7 +6115,7 @@ func robot_card_text(card: Dictionary) -> String:
 		job = "COLLECT SPOOL"
 	match card["trigger"]:
 		"spool":
-			return job + " from any tank when it is ready"  # [PLACEHOLDER]
+			return job + " from each tank once a day, from 06:00"  # [PLACEHOLDER]
 		"soil":
 			return job + " when the soil reads off target"
 		"due":
@@ -6072,6 +6154,7 @@ func _latest_day_at(hour: int) -> int:
 ## Each released robot runs the first card whose trigger holds. It needs no
 ## line of sight for that.
 func _run_robot_cards() -> void:
+	_cards_running = true
 	for id: Variant in robots:
 		if robots[id]["state"] != "released":
 			continue
@@ -6081,6 +6164,10 @@ func _run_robot_cards() -> void:
 			continue
 		for card: Dictionary in robot_cards(str(id)):
 			if _robot_job_tagged(str(id), card["job"]) or not _card_is_due(str(id), card):
+				continue
+			# Sora-7 may be suspended as it starts (FormC1). A card that has to wait then keeps its turn.
+			if card["job"] == JOB_CALIBRATE and str(id) == FormC1.robot_of(self) \
+					and not FormC1.signs_own(self, str(id)) and not _card_is_due(str(id), card):
 				continue
 			card["last_day"] = _latest_day_at(card["hour"])
 			match card["job"]:
@@ -6092,6 +6179,8 @@ func _run_robot_cards() -> void:
 					_robot_water(str(id), card["added_by"])
 			_update_interlock(str(id))
 			break
+	_cards_running = false
+	_post_lost_robot_work()
 
 
 ## Just before 06:00: what a review plan left waiting and can wait no longer (JigProposal).
@@ -6207,6 +6296,9 @@ func _robot_water(robot_id: String, player_id: String) -> void:
 func _robot_calibrate(robot_id: String, card: Dictionary) -> void:
 	var player: String = card["added_by"]
 	var target: String = card["target"]
+	if FormC1.signs_own(self, robot_id):
+		_robot_calibrate_alone(robot_id, target, player)
+		return
 	var asks: bool = card.get("ask", false)
 	var on_plan: bool = ReviewPlan.on_plan(card)
 	if (asks or on_plan) and not is_interlock_overridden(robot_id):
@@ -6272,26 +6364,36 @@ func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: 
 	# Nor for a record that is not traceable (read against a bad standard).
 	if record["traceable"] and int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
 		_award_xp("robot_job", player_id)
-	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1." % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
-		record["result"], SP811.number(record["tur"], 1)])
+	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1.%s" % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
+		record["result"], SP811.number(record["tur"], 1), FormC1.signed_text(self, record, "phone_signed")])
 
 
 ## The tank a robot empties next: "main" for the dome's first tarantula, else the first
 ## caught one whose spool is ready, in the order they moved in. "" when there is none.
+## All robots share the day's round: a tank that has given its ROBOT_SPOOLS_A_TANK waits for
+## the next 06:00, and one with nothing ready at 06:00 is visited once it has.
 ## Orin's Terracotta Knee asks for a spool the player collects, so while that step is open
 ## robots leave her tank alone.
 func _robot_spool_tank() -> String:
-	if is_spool_ready():
+	if is_spool_ready() and _robot_silk_today(String(dome_species_id)) < ROBOT_SPOOLS_A_TANK:
 		return "main"
 	for id: Variant in enclosures:
-		if is_enclosure_spool_ready(str(id)) and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
+		if is_enclosure_spool_ready(str(id)) and _robot_silk_today(str(id)) < ROBOT_SPOOLS_A_TANK and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
 				and not "collect" in quest_state[TERRACOTTA_KNEE]["steps_done"]):
 			return str(id)
 	return ""
 
 
+## The spools all robots took from this spider's tank since 06:00.
+func _robot_silk_today(species: String) -> int:
+	var count: int = 0
+	for who: Variant in action_counts:
+		count += int((action_counts[who] as Dictionary).get(ROBOT_SILK_COUNT + species, {}).get("count", 0))
+	return count
+
+
 ## COLLECT SPOOL: the robot picks up one ready spool for the farm. Not reported one by
-## one: there can be many a day (_post_robot_silk says it once). A grip that is out of
+## one: there is one for every tank (_post_robot_silk says it once). A grip that is out of
 ## tolerance, which works only with the interlock overridden, may damage it (section 3.4).
 func _robot_collect(robot_id: String, player_id: String) -> void:
 	var tank: String = _robot_spool_tank()
@@ -6310,7 +6412,7 @@ func _robot_collect(robot_id: String, player_id: String) -> void:
 
 
 ## 06:00: one line on the silk the robots brought in during the day that ended, and from
-## whom, or nothing. The day's counts are then taken out, so they are never a lifetime's.
+## whom, or nothing. The day's counts are then taken out, which starts the next round.
 func _post_robot_silk() -> void:
 	var by_species: Dictionary[String, int] = {}
 	for who: Variant in action_counts:
@@ -6556,7 +6658,8 @@ static func is_quest_or_job_notice(line: String) -> bool:
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("WITHDRAWN:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
-		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
+		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line.begins_with(TRACTOR_CONTROLS_START) \
+		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_OLD_CONTROLS_LINE]
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -7323,6 +7426,7 @@ func _on_day_started(day: int) -> void:
 	_morning = true
 	# Odalys's night bench is done before Vance lands; what it says comes after his lines.
 	_rescue_notes.append_array(TransferCase.dawn(self, day))
+	_rescue_notes.append_array(FormC1.dawn(self, day))
 	# Time alone costs no trust, even when equipment or jobs are overdue.
 	_expire_jobs(day)
 	# The day that ended is tallied and grown first. Then the robots, then the
@@ -7392,10 +7496,17 @@ func _run_audit(day: int) -> void:
 			fineable_suspects[id] = suspect_units[id]
 	var stickered: Array[String] = CertaintyCase.accept(self, audited, fineable_suspects)
 	var excused: Dictionary = _excused_units(day)
+	# The collapse took the sticker off these while their standard was at OIRM. Like a sticker or a tag
+	# it leaves them unjudged, until there was a day to redo them.
+	var waits: Dictionary = CollapseCase.waits(self, day)
+	for id: String in waits.keys():
+		fineable_suspects.erase(id)
+		if not audited.erase(id):
+			waits.erase(id)  # Tagged, which says enough.
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
 	report["tagged"] = tagged
-	if not stickered.is_empty():
-		report["stickered"] = stickered
+	if not stickered.is_empty() or not waits.is_empty():
+		report["stickered"] = stickered + Array(waits.keys(), TYPE_STRING, &"", null)
 	# AUD-1T measures the rover tires once the WD-1 has the tire gauge in service.
 	if is_in_service(TIRE_ID) and not is_tagged(TIRE_ID):
 		var tire: Dictionary = AuditEngine.tire_check(get_sensor(TIRE_ID).error, aud1t_gauge_bias_kpa())
@@ -7458,6 +7569,8 @@ func _run_audit(day: int) -> void:
 		post_phone("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
 	for id: String in stickered:
 		post_phone(CertaintyCase.line("audit_unit") % instrument_name(id))
+	for id: String in waits:
+		post_phone(CollapseCase.line("audit_waits") % [instrument_name(id), SP811.integer(waits[id]), SP811.integer(next_audit_day(waits[id]))])
 	for id: String in unit_ids():
 		if is_tagged(id):
 			continue
@@ -7474,6 +7587,8 @@ func _run_audit(day: int) -> void:
 		post_phone("VANCE: Warning issued. Next time it's a fine.")
 	elif report["passed"] and not stickered.is_empty():
 		post_phone(CertaintyCase.line("audit_verdict"))
+	elif report["passed"] and not waits.is_empty():
+		post_phone(CollapseCase.line("audit_waits_verdict"))
 	elif report["passed"] and not tagged.is_empty():
 		post_phone("VANCE: Nothing to fine, but %s tagged out. It passes. It does not count as a clean audit." % ( # [PLACEHOLDER]
 			"one instrument is" if tagged.size() == 1 else "%s instruments are" % SP811.integer(tagged.size())))
@@ -8113,9 +8228,11 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE", cert["due_day"]])
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
-	_untraceable_since_cal.erase(standard_id)
+	var was_adjusted: bool = _untraceable_since_cal.erase(standard_id)
 	_lift_tag(standard_id, "Certified at OIRM")
-	if not cert["as_found_in_tolerance"]:
+	if was_adjusted:
+		_recall_unproven(standard_id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 	return cert
@@ -8318,6 +8435,25 @@ func _recall_and_post(standard_id: String, standard_error: float, since_day: int
 		flagged.size(), instrument_name(standard_id, true), (": " + ", ".join(names)) if not names.is_empty() else ""])
 
 
+## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
+## is of that adjustment, so it can neither clear nor recall what was calibrated with it on the
+## `previous` certificate: all of that is suspect (RecoveryChain.unproven), whatever the as-found.
+## What is suspect already keeps its day and is not told again.
+func _recall_unproven(standard_id: String, previous: Dictionary) -> void:
+	var records: Array[Dictionary] = RecoveryChain.unproven(self, standard_id, previous)
+	for record: Dictionary in records:
+		if not record.get("suspect", false):
+			record["suspect"] = true
+			record["recalled_by"] = standard_id
+	var names: PackedStringArray = []
+	for id: String in RecoveryChain.resting_on(self, records):
+		if not suspect_units.has(id):
+			suspect_units[id] = GameClock.get_day_index()
+			names.append(instrument_name(id))
+	if not names.is_empty():
+		post_phone(RecoveryChain.line("lost_evidence") % [instrument_name(standard_id), SP811.integer(int(previous["day"])), ", ".join(names)])
+
+
 ## A robot sensor found out of tolerance, by a traceable calibration, makes every
 ## traceable calibration its robot did since that sensor's last good one suspect
 ## (section 3.4), whether or not its result would change.
@@ -8346,6 +8482,61 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 	post_phone("RECALL: %d calibration(s) %s did since the last good one of its %s are suspect: %s. Redo them before the next audit." % [
 		names.size(), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), ", ".join(names)])
 	robots_changed.emit()
+
+
+## A robot sensor that was adjusted without a traceable standard is good again. Its as-found covers
+## the time since that adjustment and nothing before it, so what the robot calibrated between the
+## sensor's last good calibration and the adjustment is suspect. A failed one has recalled
+## all of it already (_recall_after_robot_failure).
+func _recall_lost_robot_work(record: Dictionary) -> void:
+	var sensor_id: String = record["instrument_id"]
+	var robot_id: String = robot_of(sensor_id)
+	if robot_id == "" or not record["traceable"] or record["result"] == CalUncertainty.FAIL:
+		return
+	var redo: Array[String] = []
+	var before: bool = false
+	# Newest first, from before this record back to the sensor's last good one.
+	for i: int in range(cal_log.size() - 2, -1, -1):
+		var done: Dictionary = cal_log[i]
+		if not _is_judgeable_cal_record(done):
+			continue
+		if done["instrument_id"] == sensor_id:
+			if done.get("traceable", false):
+				break
+			before = true
+			continue
+		if not before or done.get("suspect", false) or not done.get("traceable", false) \
+				or done.get("programmed_by", "") == "" or done.get("performed_by", "") != robot_id:
+			continue
+		done["suspect"] = true
+		done["recalled_by"] = sensor_id
+		if is_same(_last_traceable_record(done["instrument_id"]), done) and not suspect_units.has(done["instrument_id"]):
+			suspect_units[done["instrument_id"]] = record["day"]
+			redo.append(done["instrument_id"])
+	if redo.is_empty():
+		return
+	_lost_robot_work[sensor_id] = redo
+	if not _cards_running:
+		_post_lost_robot_work()
+	robots_changed.emit()
+
+
+## One line for all of them: the robots may calibrate each other's sensors in one go.
+func _post_lost_robot_work() -> void:
+	if _lost_robot_work.is_empty():
+		return
+	var sensor_ids: Array[String] = _lost_robot_work.keys()
+	var redo: Array[String] = []
+	for id: String in sensor_ids:
+		redo.append_array(_lost_robot_work[id])
+	_lost_robot_work.clear()
+	post_phone(RecoveryChain.line("lost_robot" if sensor_ids.size() == 1 else "lost_robots") % [_first_names(sensor_ids), _first_names(redo)])
+
+
+## "Tire gauge, Dome pressure, Steering, Soil probe and 7 more" [PLACEHOLDER].
+func _first_names(ids: Array[String], most: int = 4) -> String:
+	var text: String = ", ".join(ids.slice(0, most).map(func(id: String) -> String: return instrument_name(id)))
+	return text if ids.size() <= most else "%s and %s more" % [text, SP811.integer(ids.size() - most)]
 
 
 ## Reverse traceability (section 1.6). `standard_error` is the standard's as-found
@@ -13828,7 +14019,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
-	if species_id == VentSpider.SPECIES and not pack_wrapped:
+	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot:
 		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
@@ -16074,23 +16265,30 @@ func check_with_block(instrument_id: String, player_id: String = "") -> Dictiona
 	return result
 
 
-## A player reading the farm notice board (interact, with the rover by it). It is
-## refused unless the player is on the farm, the farm's rover is not away and it
-## is within NoticeBoard.REACH_M of the board: the answer is then the reason, which
+## A player reading the farm notice board (interact, on foot or with the rover by it).
+## It is refused unless the player is on the farm and they, or the rover they are in
+## (which must not be away), are near enough to the board (NoticeBoard.foot_near and
+## farm_near, with HOST_REACH_SLACK_M to spare): the answer is then the reason, which
 ## never starts with "BOARD:". Otherwise the host takes up the starter jobs offered
 ## and not yet taken (no other quest is offered by a command) and answers with the
 ## board's lines, one to a line and with no key names in them (the player's own
 ## screen adds those). On the host only: the quests are the host's.
 func read_farm_board(player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	if place_of(who) != ZonePresence.FARM:
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who):
 		return "The farm notice board is on the farm."
-	var rover_id: String = rover_for(who)
-	if rover_is_away(rover_id):
-		return "The rover is away. Bring it back to the farm notice board."
-	var pose: Variant = _rover_pose_now(rover_id)
-	if not pose is Vector3 or not NoticeBoard.farm_near(pose):
-		return "Drive the rover up to the farm notice board."
+	var foot: Vector2 = ClaimCase.foot_of(self, who)
+	if foot.is_finite():
+		# On foot (slice 444): standing in front of the board does as well as the rover on its pad.
+		if not NoticeBoard.foot_near(foot, NoticeBoard.HOST_REACH_SLACK_M):
+			return "Walk up to the farm notice board."
+	else:
+		var rover_id: String = rover_for(who)
+		if rover_is_away(rover_id):
+			return "The rover is away. Bring it back to the farm notice board."
+		var pose: Variant = _rover_pose_now(rover_id)
+		if not pose is Vector3 or not NoticeBoard.farm_near(pose):
+			return "Drive the rover up to the farm notice board."
 	if QuestEngine.offer_board(self, players_present()):
 		quests_changed.emit()
 	update_quests([], false)
@@ -17971,6 +18169,31 @@ func transfer_kettle(player_id: String = HOST_PLAYER_ID) -> Dictionary:
 
 func transfer_leave_out(instrument_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return TransferCase.leave_out(self, player_id, instrument_id)
+
+
+## Form C-1, at the corkboard in the dome (FormC1).
+func credential_sponsor(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.sponsor(self, player_id)
+
+
+func credential_lock(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.keep_lock(self, player_id)
+
+
+func credential_measure(score: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.measure(self, player_id, score)
+
+
+func credential_submit(choice: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.submit(self, player_id, choice)
+
+
+func credential_retake(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.retake(self, player_id)
+
+
+func credential_keep(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.keep_concern(self, player_id)
 
 
 ## Host: its quest may move on at once. A new offer waits for the morning.

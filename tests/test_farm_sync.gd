@@ -20,6 +20,7 @@ const NO_SIGNAL: Array[String] = [
 	"river_secret",
 	"old_std_secret",  # The old standards' true errors stay on the host.
 	"chet_secret",  # How far off Chet's eye is stays on the host.
+	"credential_secret",  # What the sealed capsule really is stays on the host (slice 448).
 	"hut_secret",  # What nobody has measured yet in his hut stays there too (slice 437).
 	"barrel_secret",  # The span error and true mass stay on the host (slice 385).
 	"marmalade_secret",  # Only the host sees the true pressure shift and drum contents (slice 394).
@@ -90,6 +91,8 @@ func _worn() -> GameStateScript:
 	gs.short_state = ShortCase.clean().merged({ "heard": true, "own": ["check", "half"], "bnh": ["check"] }, true)
 	gs.transfer_state = TransferCase.begin()
 	gs.transfer_state.signed.append(gs.local_player_id)
+	gs.robots["TR-1"] = { "frame": "trellis", "name": "Sora-7 (TR-1)", "state": "assembling", "done_day": 900, "ordered_by": gs.local_player_id }
+	gs.credential_state = FormC1.begin("TR-1").merged({ "worked": 1 }, true)
 	gs.certainty_state = CertaintyCase.begin(1).merged({ "heard": true, "ever": { "hygrometer": 1 } }, true)
 	gs.old_std_state.merge({ "heard": true, "runs": { "mass": { "a": -0.26 }, "block": {}, "thermometer": {} } }, true)
 	gs.chet_state.merge({ "heard": true, "guesses": { "can": 13.0 } }, true)

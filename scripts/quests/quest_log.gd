@@ -244,7 +244,7 @@ const JOB_TITLE: String = "Earn the tractor  -  no pay"
 const JOB_GUEST_LINE: String = "This is the host's job."
 const JOB_GUEST_STEPS: Dictionary = {
 	GameState.TRACTOR_JOB_WALK: "The host is walking.",
-	GameState.TRACTOR_JOB_RUN: "The host is running to %s." % GameState.TRACTOR_ERRAND_NAME,
+	GameState.TRACTOR_JOB_RUN: "The host is on the way to %s." % GameState.TRACTOR_ERRAND_NAME,
 	GameState.TRACTOR_JOB_PICK_UP: "The host is picking up the %s." % GameState.TRACTOR_PART_NAME,
 	GameState.TRACTOR_JOB_INVENTORY: "The host is checking the inventory.",
 	GameState.TRACTOR_JOB_FIT: "The host is fitting the part.",

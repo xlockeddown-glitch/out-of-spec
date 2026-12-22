@@ -269,7 +269,7 @@ func _is_over_the_view(thing: VisualInstance3D) -> bool:
 		return (thing as Label3D).billboard != BaseMaterial3D.BILLBOARD_DISABLED
 	if thing is SpriteBase3D:
 		return (thing as SpriteBase3D).billboard != BaseMaterial3D.BILLBOARD_DISABLED
-	return thing is DigOutline or thing is SurveyLine or thing.get_parent().name in AIDS
+	return thing is DigOutline or thing is TillOutline or thing is SurveyLine or thing.get_parent().name in AIDS
 
 
 # --- Each frame ------------------------------------------------------------------------

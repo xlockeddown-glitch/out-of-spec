@@ -34,10 +34,9 @@ var _soil_drop_m: float = 0.0
 const SQUARE_M: float = 0.62
 const SQUARE_LEAVES_UP_M: float = 0.26
 const SQUARE_CHECK_S: float = 0.5
-## What Glitches.corners() last said here, and the farm day it was last told.
+## What Glitches.corners() last said here. The farm day it was last told is GameState.corners_told_day.
 var _corners: String = ""
 var _any_square: bool = false
-var _corners_told_day: int = -1
 
 
 func _ready() -> void:
@@ -65,8 +64,8 @@ func check_corners() -> void:
 	var day: int = GameClock.get_day_index()
 	if Glitches.corners(GameState, day) != _corners:
 		refresh_crops()
-	if _any_square and _corners_told_day != day:
-		_corners_told_day = day
+	if _any_square and GameState.corners_told_day != day:
+		GameState.corners_told_day = day
 		corners_grew.emit(_corners)
 
 
@@ -87,6 +86,18 @@ func till_cell(cell: Vector3i) -> TillResult:
 			return TillResult.ALREADY_TILLED
 		_:
 			return TillResult.NOT_SOIL
+
+
+## Whether till_cell() and what follows it change this cell now: soil not tilled yet, tilled
+## soil with nothing in it, or a crop that is ready. A crop still growing takes nothing.
+func takes_work(cell: Vector3i) -> bool:
+	match get_cell_item(cell):
+		Tile.SOIL_UNTILLED:
+			return true
+		Tile.SOIL_TILLED:
+			return not GameState.plantings.has(cell) or GameState.is_crop_ready(cell)
+		_:
+			return false
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:

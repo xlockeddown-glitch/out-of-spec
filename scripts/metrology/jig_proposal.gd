@@ -176,6 +176,9 @@ static func tells(farm: Node, proposal: Dictionary) -> Array[String]:
 ## is out (any robot's), or while there is no place for a reading that has to be looked at.
 ## Cards that sign alone never wait here.
 static func must_wait(farm: Node, robot_id: String, card: Dictionary) -> bool:
+	# Under its own credential (FormC1) no card brings a sample: only the unit itself can hold it up.
+	if FormC1.signs_alone(farm, robot_id) and (ReviewPlan.on_plan(card) or card.get("ask", false)):
+		return _is_tagged(farm, card["target"]) or farm.robot_proposals.values().any(func(open: Dictionary) -> bool: return open["target"] == card["target"])
 	if ReviewPlan.on_plan(card):
 		var target: String = card["target"]
 		if farm.is_interlock_overridden(robot_id):
@@ -272,7 +275,7 @@ static func tick(farm: Node, robot_id: String) -> void:
 			farm.robots_changed.emit()
 	elif farm.is_interlock_overridden(robot_id):
 		say(farm, robot_id, "overridden", {}, _grade_of(proposal))
-		if _sign(farm, robot_id, proposal, str(farm.robots[robot_id].get("override_by", farm.local_player_id))) != "":
+		if _sign(farm, robot_id, proposal, str(farm.robots[robot_id].get("override_by", farm.local_player_id)), false) != "":
 			farm.robot_proposals.erase(robot_id)
 			farm.robots_changed.emit()
 	elif proposal.has("look") and GameClock.elapsed_days - float(proposal["read_at"]) >= LAPSE_DAYS:
@@ -298,6 +301,9 @@ static func before_morning(farm: Node, robot_id: String) -> void:
 			continue
 		var unit: DriftingSensor = farm.get_sensor(card["target"])
 		if mini(unit.cal_due_day, farm.get_sensor(unit.calibrated_by).cal_due_day) <= today and farm._card_triggered(robot_id, card):
+			# As by day: a sponsored Sora-7 whose own instruments are overdue is suspended here, and
+			# this card then runs as any robot's on the review plan does.
+			FormC1.signs_own(farm, robot_id)
 			card["last_day"] = farm._latest_day_at(card["hour"])
 			farm._robot_calibrate_alone(robot_id, card["target"], card["added_by"])
 
@@ -354,10 +360,16 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 		return line("closed")
 	var earned: bool = not tells(farm, proposal).is_empty()
 	var sampled: bool = proposal.get("look", "") == ReviewPlan.LOOK_SAMPLE
+	var unit: DriftingSensor = farm.get_sensor(proposal["target"])
+	# As for a calibration: no XP before half the interval has run.
+	var half_run: bool = unit.last_cal_day < 0 or GameClock.get_day_index() - unit.last_cal_day >= ceili(unit.cal_interval_days / 2.0)
+	var since: int = unit.last_cal_day  # accepting moves it
+	var look_pays: bool = half_run and FormC1.look_unpaid(farm, unit)
 	if accept:
 		problem = _sign(farm, robot_id, proposal, who)
 		if problem == "" and sampled:
 			ReviewPlan.answered(farm, robot_id, number, true, earned)
+			FormC1.looked(farm, robot_id, proposal["target"], since, look_pays and farm.last_cal_records[proposal["target"]]["traceable"])
 			farm.robots_changed.emit()
 		return problem
 	farm.robot_proposals[robot_id] = {
@@ -366,20 +378,17 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 	}
 	if proposal.has("look"):
 		farm.robot_proposals[robot_id]["look"] = ReviewPlan.LOOK_SECOND
-	if earned:
-		var unit: DriftingSensor = farm.get_sensor(proposal["target"])
-		# As for a calibration: no XP before half the interval has run.
-		# And once per unit until it is next calibrated.
-		var half_run: bool = unit.last_cal_day < 0 or GameClock.get_day_index() - unit.last_cal_day >= ceili(unit.cal_interval_days / 2.0)
-		if half_run and int(farm.rejection_paid.get(proposal["target"], -2)) != unit.last_cal_day:
-			farm.rejection_paid[proposal["target"]] = unit.last_cal_day
-			farm._award_xp(REJECTION_XP, who)
+	# And once per unit until it is next calibrated.
+	if earned and half_run and int(farm.rejection_paid.get(proposal["target"], -2)) != unit.last_cal_day:
+		farm.rejection_paid[proposal["target"]] = unit.last_cal_day
+		farm._award_xp(REJECTION_XP, who)
 	if sampled and earned:
 		say(farm, robot_id, "plan_rejected", proposal, 3)
 	else:
 		say(farm, robot_id, "rejected_well" if earned else "rejected", proposal)
 	if sampled:
 		ReviewPlan.answered(farm, robot_id, number, false, earned)
+		FormC1.looked(farm, robot_id, proposal["target"], since, look_pays)
 	farm.robots_changed.emit()
 	return ""
 
@@ -387,7 +396,8 @@ static func answer(farm: Node, robot_id: String, number: int, accept: bool, who:
 ## Runs the real calibration to the program the card's U was worked out for, and puts the
 ## signature of whoever accepted on its record. What calibrate() finds is what is recorded,
 ## whatever the card said. Returns "" or why not; then the proposal still stands.
-static func _sign(farm: Node, robot_id: String, proposal: Dictionary, who: String) -> String:
+## `accepted` is false when it signs itself under an override: then nobody supervised it.
+static func _sign(farm: Node, robot_id: String, proposal: Dictionary, who: String, accepted: bool = true) -> String:
 	var target: String = proposal["target"]
 	var player: String = proposal["programmed_by"]
 	var problem: String = _stopped_by(farm, robot_id)
@@ -406,6 +416,8 @@ static func _sign(farm: Node, robot_id: String, proposal: Dictionary, who: Strin
 			card["last_day"] = farm._latest_day_at(card["hour"])
 	var record: Dictionary = farm.calibrate(target, player, true, 0.0, robot_id)
 	record["signed_by"] = who
+	if accepted:
+		FormC1.supervised(farm, robot_id, record, who)
 	farm._report_robot_calibration(robot_id, record, player)
 	say(farm, robot_id, "accepted", {}, _grade_of(proposal))
 	if record["result"] != proposal["verdict"]:
@@ -444,7 +456,7 @@ static func _take_back(farm: Node, robot_id: String, proposal: Dictionary) -> bo
 ## A review plan's reading went before anyone looked: the next calibration is the look instead,
 ## and if the unit still needs calibrating its card gets this turn again.
 static func _give_back(farm: Node, robot_id: String, proposal: Dictionary, why: String) -> void:
-	if proposal["look"] == ReviewPlan.LOOK_SAMPLE:
+	if proposal.get("look", "") == ReviewPlan.LOOK_SAMPLE:
 		ReviewPlan.look_lost(farm, robot_id)
 	var card: Dictionary = _card_for(farm, robot_id, proposal["target"])
 	if not card.is_empty() and not why in ["withdrawn_gone", "withdrawn_unit", "withdrawn_robot"]:

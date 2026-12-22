@@ -664,3 +664,180 @@ func test_every_line_is_there_and_filled() -> String:
 			return "A person needs an id of their own, a name and a line: %s" % person
 		ids[person.id] = true
 	return "" if ids.size() >= 5 else "Too few people."
+
+
+# --- The limit on waiting for OIRM ----------------------------------------------------------
+
+## A subscribed farm whose hygrometer wears a sticker, with its standard on a real trip to OIRM that is
+## due back `mornings` after the first morning the collapse could come. Returns that first morning.
+func _away(farm: Node, mornings: int) -> int:
+	Rules.reach(farm, "subscribed")
+	Rules.let_go(farm, HYGRO)
+	CertaintyCase._put_on(farm, today())
+	var first: int = today() + int(CollapseCase.num("DAYS_AFTER_CALL"))
+	var standard: String = farm.get_sensor(HYGRO).calibrated_by
+	farm.at_oirm[standard] = first + mornings
+	farm.oirm_trips.append({ "standard_id": standard, "sent_day": today(), "return_day": first + mornings, "courier": true })
+	return first
+
+
+## Sleeps until the collapse, with everything but the hygrometer kept in date. The day it came, or -1.
+func _until_wonky(farm: Node, each: Callable = Callable()) -> int:
+	for i: int in 60:
+		if each.is_valid():
+			each.call()
+		for id: String in farm.unit_ids() + farm.standard_ids():
+			if id != HYGRO:
+				farm.get_sensor(id).cal_due_day = today() + 60
+				farm.get_sensor(id).error = 0.0
+		farm.credits = 5000
+		Base.sleep(farm)
+		if farm.collapse_stage != "":
+			return today()
+	return -1
+
+
+## The first morning from `day` on that nothing but OIRM could hold back.
+func _next_free(farm: Node, day: int) -> int:
+	while farm.next_audit_day(day - 1) == day or farm.next_audit_day(day) - day < int(CollapseCase.num("AUDIT_LEAD")):
+		day += 1
+	return day
+
+
+func test_it_waits_ten_mornings_for_oirm_and_no_more() -> String:
+	var limit: int = int(CollapseCase.num("OIRM_MORNINGS"))
+	for mornings: int in [limit - 1, limit, limit + 20]:
+		var why: String = _with_farm(func(farm: Node) -> String:
+			var first: int = _away(farm, mornings)
+			var came: int = _until_wonky(farm)
+			var want: int = _next_free(farm, first + mini(mornings, limit))
+			if came != want:
+				return "Away for %d mornings from day %d, it came on day %d and not %d." % [mornings, first, came, want]
+			if farm.certainty_state.has(CollapseCase.WAITED_KEY):
+				return "The count is done with."
+			return "" if farm.suspect_units == { HYGRO: came } else "Suspect: %s" % farm.suspect_units)
+		if why != "":
+			return why
+	return ""
+
+
+## Two short trips add up: a farm that always has one away gets the collapse too.
+func test_the_mornings_add_up_over_trips() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var limit: int = int(CollapseCase.num("OIRM_MORNINGS"))
+		var first: int = _away(farm, 0)
+		var standard: String = farm.get_sensor(HYGRO).calibrated_by
+		# Away on every morning it could come, and at home on the others.
+		var came: int = _until_wonky(farm, func() -> void:
+			farm.at_oirm.erase(standard)
+			if today() + 1 == _next_free(farm, today() + 1):
+				farm.at_oirm[standard] = today() + 2)
+		var free: int = 0
+		for day: int in range(first, came):
+			free += int(day == _next_free(farm, day))
+		return "" if came > first and free == limit else "It came on day %d, after %d mornings of waiting." % [came, free])
+
+
+func test_the_limit_leaves_the_other_waits_alone() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var first: int = _away(farm, 30)
+		farm.certainty_state[CollapseCase.WAITED_KEY] = int(CollapseCase.num("OIRM_MORNINGS"))
+		var day: int = _next_free(farm, first)
+		if not CollapseCase.is_due(farm, day):
+			return "Nothing else holds day %d." % day
+		farm.recal_state["audit"] = day + 1
+		var booked: bool = CollapseCase.is_due(farm, day)
+		farm.recal_state["audit"] = -1
+		farm.audit_held_day = day - 1
+		var held: bool = CollapseCase.is_due(farm, day)
+		farm.audit_held_day = 0
+		if booked or held or CollapseCase.is_due(farm, farm.next_audit_day(day)):
+			return "Not with a strict audit booked (%s), an audit held (%s) or an audit that morning." % [booked, held]
+		# With the strict audit booked all along, it comes on the first free morning after it.
+		farm.certainty_state.erase(CollapseCase.WAITED_KEY)
+		var until: int = first + 17
+		var came: int = _until_wonky(farm, func() -> void: farm.recal_state["audit"] = until if today() + 1 < until else -1)
+		return "" if came == _next_free(farm, until) else "It came on day %d, with the strict audit booked until day %d." % [came, until])
+
+
+## What rests on a standard that is away has until the audit after its return, the hidden due day too.
+func test_what_could_not_be_redone_is_fined_only_after_its_standard_is_back() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		_away(farm, 30)
+		var from: int = farm.phone_count
+		var came: int = _until_wonky(farm)
+		var back: int = farm.oirm_trips[-1].return_day
+		var allowed: int = farm.next_audit_day(back)
+		if CollapseCase.waits(farm, came) != { HYGRO: back } or not _said(farm, from, "at OIRM until day %d" % back) or not _said(farm, from, "before the audit on day %d" % allowed) or _said(farm, from, "Redo it before the audit"):
+			return "The phone should say how long it has: %s, %s" % [CollapseCase.waits(farm, came), Base.lines_since(farm, from)]
+		var let_be: String = CollapseCase.line("audit_waits") % [farm.instrument_name(HYGRO), SP811.integer(back), SP811.integer(allowed)]
+		var audits: int = farm.audit_log.size()
+		var let_by: int = 0
+		for day: int in range(came + 1, allowed + 1):
+			for id: String in farm.unit_ids() + farm.standard_ids():
+				farm.get_sensor(id).error = 0.0
+				if id != HYGRO:
+					farm.get_sensor(id).cal_due_day = 200
+			farm.get_sensor(HYGRO).error = farm.get_sensor(HYGRO).mpe * 2.0  # Well out, and nobody can put it right.
+			var tagged: bool = let_by == 1  # At the second audit. A tag says enough by itself.
+			if farm.is_tagged(HYGRO) != tagged:
+				farm.set_tag_out(HYGRO, tagged)
+			var before: int = farm.phone_count
+			var streak: int = farm.clean_audit_streak
+			Base.sleep(farm)
+			if farm.audit_log.size() == audits:
+				continue
+			audits = farm.audit_log.size()
+			var report: Dictionary = farm.audit_log[-1]
+			var rows: Array = report.lines.filter(func(one: Dictionary) -> bool: return one.instrument_id == HYGRO)
+			if day == allowed:
+				if rows.size() != 1 or not rows[0].suspect or not rows[0].overdue or report.passed or _said(farm, before, let_be):
+					return "By day %d there was time: %s" % [day, rows]
+				continue
+			let_by += 1
+			if not rows.is_empty() or not report.passed or report.total_fine != 0 or report.suspect_units != 0 or report.get("clean", false) or farm.clean_audit_streak != streak:
+				return "Back on day %d, so on day %d it is not judged, and the audit is no clean one: %s" % [back, day, report]
+			if _said(farm, before, let_be) == tagged or _said(farm, before, CollapseCase.line("audit_waits_verdict")) == tagged or _said(farm, before, "Disappointing") or report.has("stickered") == tagged:
+				return "Vance should say why he lets it be, once: %s" % [Base.lines_since(farm, before)]
+		return "" if today() == allowed and let_by >= 2 else "There should be %d audits before day %d, and one on it." % [let_by, allowed])
+
+
+func test_only_that_recall_and_that_trip_are_let_be() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		_away(farm, 30)
+		farm.suspect_units[HYGRO] = 4
+		var came: int = _until_wonky(farm)
+		if not CollapseCase.waits(farm, came).is_empty():
+			return "An older recall had its time."
+		farm.suspect_units[HYGRO] = came
+		if CollapseCase.waits(farm, came).size() != 1:
+			return "This one waits."
+		farm.at_oirm.clear()
+		farm.oirm_trips[-1].return_day = came + 4  # An audit on the morning it is back leaves no day to redo.
+		if CollapseCase.waits(farm, came + 4).size() != 1 or not CollapseCase.waits(farm, came + 5).is_empty():
+			return "Up to and with the morning it is back, and no longer."
+		farm.oirm_trips[-1].sent_day = came
+		if not CollapseCase.waits(farm, came).is_empty():
+			return "Sent up after the recall, it buys no time."
+		farm.oirm_trips[-1].sent_day = came - 1
+		farm.oirm_trips[-1].return_day = came
+		return "" if CollapseCase.waits(farm, came).is_empty() else "Back that same morning, there is time.")
+
+
+func test_the_count_is_saved_and_checked() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var form: Base = Base.new()
+		Rules.reach(farm, "heard")
+		farm.certainty_state[CollapseCase.WAITED_KEY] = 4
+		if form._reload(farm) != "" or farm.certainty_state[CollapseCase.WAITED_KEY] != 4:
+			return "It should be saved: %s" % farm.certainty_state
+		for bad: Variant in [0, -1, 2.0, "3", null]:
+			if CertaintyCase.problem(farm.certainty_state.merged({ CollapseCase.WAITED_KEY: bad }, true)) == "":
+				return "%s loads." % bad
+		# A farm in the middle of a collapse from before the limit has no count, and nothing changes.
+		farm.certainty_state.erase(CollapseCase.WAITED_KEY)
+		CollapseCase._collapse(farm, 11)
+		var state: Dictionary = farm.certainty_state.duplicate(true)
+		if form._reload(farm) != "" or farm.certainty_state != state or not CollapseCase.waits(farm, 12).is_empty():
+			return "One under way stays as it was."
+		return "" if CertaintyCase.problem(state.merged({ CollapseCase.WAITED_KEY: 3 }, true)) != "" else "No count beside a collapse.")

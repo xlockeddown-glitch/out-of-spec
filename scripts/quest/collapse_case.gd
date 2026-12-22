@@ -17,11 +17,13 @@ extends RefCounted
 const KEY: String = "collapse"
 ## CertaintyCase's optional key: the day the call was answered. The days to the collapse count from it.
 const HEARD_KEY: String = "heard_day"
+## CertaintyCase's optional key until the collapse: the mornings it has waited for a standard at OIRM.
+const WAITED_KEY: String = "oirm_mornings"
 const KEYS: Array[String] = ["day", "folded", "at_door"]
 const DOOR_KEYS: Array[String] = ["day", "who", "job"]
 const WALK_IN: String = "walk_in_"
 const JOBS: Array[String] = ["take", "decline"]
-const DEFAULTS: Dictionary = { "DAYS_AFTER_CALL": 10.0, "AUDIT_LEAD": 3.0, "WALK_INS": 4.0, "MORNINGS": 10.0, "PAY_FACTOR": 1.1 }
+const DEFAULTS: Dictionary = { "DAYS_AFTER_CALL": 10.0, "AUDIT_LEAD": 3.0, "WALK_INS": 4.0, "MORNINGS": 10.0, "PAY_FACTOR": 1.1, "OIRM_MORNINGS": 10.0 }
 ## Where a walk-in stands (x, z), beside the dome's airlock. The first spot nobody built or dug on.
 const SPOTS: Array[Vector2] = [Vector2(23.2, 15.2), Vector2(28.6, 12.4), Vector2(20.6, 15.0)]
 const REACH_M: float = 2.6
@@ -56,22 +58,34 @@ static func began(farm: Node) -> int:
 
 ## Some mornings after the call was answered, on one that leaves days to redo a recall: never an audit
 ## morning or one just before it, never with a master audit booked, and not with everybody away. Nor
-## while a standard is at OIRM that something to be recalled needs: nobody could redo that in time. Nor
-## with the Long Recal's strict audit asked for: it would write up a recall from the same morning.
+## with the Long Recal's strict audit asked for: it would write up a recall from the same morning. Nor
+## while a standard is at OIRM that something to be recalled needs: nobody could redo that in time. That
+## last wait has an end (OIRM_MORNINGS), or a farm that always has one away would never see it, and
+## waits() then keeps the fine off what could not be redone.
 static func is_due(farm: Node, day: int) -> bool:
-	if CertaintyCase.stage_of(farm) not in ["heard", "subscribed"] or stage_of(farm) != "":
-		return false
-	var state: Dictionary = farm.certainty_state
-	if day < int(state.get(HEARD_KEY, state.called)) + int(num("DAYS_AFTER_CALL")):
+	if not _is_time(farm, day):
 		return false
 	if farm.audit_held_day != 0 or farm.next_audit_day(day - 1) == day or int(farm.recal_state["audit"]) >= 0:
 		return false
 	var cadence: int = farm.next_audit_day(0)
 	if farm.next_audit_day(day) - day < mini(int(num("AUDIT_LEAD")), cadence - 1):
 		return false
-	if CertaintyCase.touched(farm).any(func(id: String) -> bool: return farm.at_oirm.has(farm.get_sensor(id).calibrated_by)):
+	if _needs_one_away(farm) and int(farm.certainty_state.get(WAITED_KEY, 0)) < int(num("OIRM_MORNINGS")):
 		return false
 	return str(farm.master_audit.get("status", "")) not in ["booked", "running"] and not farm._everyone_away()
+
+
+## The call was answered long enough ago.
+static func _is_time(farm: Node, day: int) -> bool:
+	if CertaintyCase.stage_of(farm) not in ["heard", "subscribed"] or stage_of(farm) != "":
+		return false
+	var state: Dictionary = farm.certainty_state
+	return day >= int(state.get(HEARD_KEY, state.called)) + int(num("DAYS_AFTER_CALL"))
+
+
+## Something to be recalled needs a standard that is at OIRM.
+static func _needs_one_away(farm: Node) -> bool:
+	return CertaintyCase.touched(farm).any(func(id: String) -> bool: return farm.at_oirm.has(farm.get_sensor(id).calibrated_by))
 
 
 ## The company's morning once it is going under. True if there is nothing left of the usual one.
@@ -79,6 +93,9 @@ static func dawn(farm: Node, day: int) -> bool:
 	match stage_of(farm):
 		"":
 			if not is_due(farm, day):
+				if _is_time(farm, day) and _needs_one_away(farm):
+					farm.certainty_state[WAITED_KEY] = int(farm.certainty_state.get(WAITED_KEY, 0)) + 1
+					farm.certainty_changed.emit()
 				return false
 			_collapse(farm, day)
 		"wonky":
@@ -94,17 +111,22 @@ static func _collapse(farm: Node, day: int) -> void:
 	var recalled: Array[String] = CertaintyCase.touched(farm)
 	state.subscribed = false
 	state.stickers = {}
+	state.erase(WAITED_KEY)
 	state[KEY] = { "day": day, "folded": 0, "at_door": {} }
 	for id: String in recalled:
 		if not farm.suspect_units.has(id):  # An older recall keeps its day.
 			farm.suspect_units[id] = day
 	farm.post_phone(line("collapse_dispatch"))
 	farm.post_phone(line("collapse_company"))
-	if not recalled.is_empty():
-		var names: Array = recalled.map(func(id: String) -> String: return farm.instrument_name(id))
+	var later: Dictionary = waits(farm, day)
+	for id: String in later:
+		farm.post_phone(line("collapse_recall_away") % [farm.instrument_name(id), SP811.integer(later[id]), SP811.integer(farm.next_audit_day(later[id]))])
+	var now: Array[String] = recalled.filter(func(id: String) -> bool: return not later.has(id))
+	if not now.is_empty():
+		var names: Array = now.map(func(id: String) -> String: return farm.instrument_name(id))
 		farm.post_phone(line("collapse_recall" if names.size() == 1 else "collapse_recall_many") % [
 			", ".join(names), SP811.integer(farm.next_audit_day(day))])
-	else:
+	elif recalled.is_empty():
 		var ever: bool = not (state.ever as Dictionary).is_empty()
 		var clean: bool = farm.suspect_units.is_empty() and (farm.unit_ids() + farm.standard_ids()).all(func(id: String) -> bool:
 			return farm.at_oirm.has(id) or not farm.get_sensor(id).is_overdue(day))
@@ -243,6 +265,24 @@ static func still_suspect(farm: Node) -> Dictionary:
 	for id: String in CertaintyCase.touched(farm):
 		if farm.suspect_units.has(id):
 			out[id] = int(farm.suspect_units[id])
+	return out
+
+
+## Those of them that could not be redone that morning, because their standard was at OIRM, up to and with
+## the morning it is back: { id: that day }. A regular audit judges them from the next one on.
+static func waits(farm: Node, day: int) -> Dictionary:
+	var out: Dictionary = {}
+	var suspect: Dictionary = still_suspect(farm)
+	for id: String in suspect:
+		if suspect[id] != began(farm):
+			continue  # An older recall. It had its time.
+		for i: int in farm.oirm_trips.size():
+			var trip: Dictionary = farm.oirm_trips[i]
+			if farm.is_sample_oirm_trip(trip) or trip.standard_id != farm.get_sensor(id).calibrated_by or int(trip.sent_day) >= began(farm):
+				continue
+			var back: int = farm._trip_back(i, day)
+			if back > began(farm) and day <= back:
+				out[id] = back
 	return out
 
 

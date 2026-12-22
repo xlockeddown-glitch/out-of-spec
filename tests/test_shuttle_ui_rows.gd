@@ -168,8 +168,9 @@ func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -
 		if not day_lines.has(win):
 			problems.append("Day trips missing window line for %s: %s" % [moon, day_lines])
 		var btn: Button = _book_button(ui, moon)
-		if btn == null or not btn.visible or btn.disabled:
-			problems.append("Book_%s should be visible and enabled" % moon)
+		# Slice 444: a day trip is lit only while its window is open; a closed one is grey and says why.
+		if btn == null or not btn.visible or btn.disabled == Shuttle.is_open(moon, exp_day):
+			problems.append("Book_%s should be visible, enabled only while its window is open" % moon)
 		elif btn.text != Shuttle.text("terminal_book") % Shuttle.moon_name(moon):
 			problems.append("Book_%s text mismatch: '%s'" % [moon, btn.text])
 	if not day_lines.has(Shuttle.text("terminal_licensed")):

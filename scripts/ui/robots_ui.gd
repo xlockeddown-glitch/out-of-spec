@@ -295,6 +295,9 @@ func _on_interlock_pressed(id: String, row: String, on: bool) -> void:
 ## A released robot's job cards, top to bottom, then the cards it can be given.
 func _add_card_rows(id: String) -> void:
 	var cards: Array = GameState.robot_cards(id)
+	var credential: String = FormC1.panel_line(GameState, id)
+	if credential != "":
+		_rows.add_child(PlanBoardUI._label("    " + credential, TEXT, 18))
 	_add_proposal_rows(id)
 	if not cards.is_empty():
 		_rows.add_child(PlanBoardUI._label("    " + JigProposal.works_as(cards), DIM, 18))
@@ -327,7 +330,7 @@ func _add_card_rows(id: String) -> void:
 		if problem == "":
 			problem = GameState.robot_collect_problem(id)
 		if problem == "":
-			_add_card_button("ADD CARD: COLLECT SPOOL from any tank when it is ready", id + " spool",
+			_add_card_button("ADD CARD: COLLECT SPOOL from each tank once a day, from 06:00", id + " spool",
 				FarmCommands.request.bind(&"add_robot_collect_card", [id]), "Card added.")
 		else:
 			_rows.add_child(PlanBoardUI._label("    " + problem, DIM, 18))

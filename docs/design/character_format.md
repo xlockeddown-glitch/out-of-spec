@@ -33,6 +33,7 @@ Text goes inside straight double quotes. Lists use square brackets `[]`, and gro
 | `gifts` | Crop preferences and replies. |
 | `friend_at` | Whole number from 0 to 100. From this friendship onward, the character uses `friend_lines`. |
 | `memory_lines` | Short remarks recalling recent gifts and quest outcomes. |
+| `errand_lines` | Optional. What the character says in place of a mood line, and before any offer, while the host's tractor is still locked: `fetch` until the drive coupling is picked up, then `fit`. |
 | `quests` | List of mood quest objects in the `data/quests.json` format. Use unique IDs across all quest files. See [quest design](quests_levels_story.md) for quest fields. |
 
 ## Moods

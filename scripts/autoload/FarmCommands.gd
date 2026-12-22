@@ -23,6 +23,7 @@ const ACTIONS: Array[StringName] = [
 	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
+	&"credential_sponsor", &"credential_lock", &"credential_measure", &"credential_submit", &"credential_retake", &"credential_keep",
 	&"groundfall_step", &"groundfall_answer", &"sticks_step",
 	&"ring_step", &"ring_answer",
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
@@ -131,7 +132,18 @@ var _waiting_side: Dictionary = {}
 var _round_helpers: Dictionary = {}
 
 
+## The functions of each script a farm or this node has had: script instance id to
+## { name: the engine's record of it }. By script, because tests give other farms, and by
+## id, so that no script is kept alive. The records are read-only: every command shares them.
+static var _method_tables: Dictionary = {}
+## How many tables were built; only the tests read it.
+static var _tables_built: int = 0
+
+
 func _ready() -> void:
+	# While the game starts, so that the first press doesn't wait for them.
+	_methods_of(get_script() as GDScript)
+	_methods_of(_farm().get_script() as GDScript)
 	CoopSession.player_left.connect(clear_round_helpers)
 	GameState.farm_loaded.connect(clear_round_helpers.bind(""))
 
@@ -230,6 +242,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return "Use the hydroponic trays in the dome."
 	if reason == "" and str(action).begins_with("transfer_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, TransferCase.line("not_here"))
+	if reason == "" and str(action).begins_with("credential_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, FormC1.line("not_here"))
 	if reason == "" and str(action).begins_with("old_std_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, OldStandards.line("not_here"))
 	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -502,7 +516,8 @@ func bad_argument_text(argument: String) -> String:
 
 ## What someone on foot reads for `action` when the farm does not take it from them. The pump
 ## and Bram's standards say what is needed and the price; the rest use the on-foot line,
-## or the tractor's errand while the host's tractor is still locked.
+## or the tractor's errand while the host's tractor is still locked. The farm's keys ask here
+## too: the dome's says it takes the rover, and E with nothing in reach needs no tractor.
 func on_foot_line(action: StringName, arguments: Array, player_id: String) -> String:
 	if _walkers().is_in_zone(player_id):
 		return CoopWalkers.REFUSAL
@@ -516,6 +531,11 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
+		&"swap_scene":
+			return "On foot. The dome's airlock takes the %s, not a walker. %s" % ["tractor" if errand != "" else "rover", need]  # [PLACEHOLDER]
+		&"interact":
+			if errand != "":
+				return "On foot. There is nothing to use here. Walk up to a person, a board or a machine."  # [PLACEHOLDER]
 	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 
 
@@ -605,10 +625,24 @@ func _own_count(action: StringName) -> int:
 
 func _method(action: StringName) -> Dictionary:
 	var doer: Node = self if action in DONE_HERE else _farm()
-	for method: Dictionary in (doer.get_script() as GDScript).get_script_method_list():
-		if method["name"] == action:
-			return method
-	return {}
+	return _methods_of(doer.get_script() as GDScript).get(action, {})
+
+
+## `script`'s own functions by name. The engine builds a new list of them each time it is
+## asked, and GameState's is long, so every script is asked once.
+static func _methods_of(script: GDScript) -> Dictionary:
+	var id: int = script.get_instance_id()
+	if not _method_tables.has(id):
+		_tables_built += 1
+		var table: Dictionary = {}
+		for method: Dictionary in script.get_script_method_list():
+			var called := StringName(method["name"])
+			if not table.has(called): # the first is the script's own, before its parents'
+				(method["args"] as Array).make_read_only()
+				method.make_read_only()
+				table[called] = method
+		_method_tables[id] = table
+	return _method_tables[id]
 
 
 func _farm() -> Node:
