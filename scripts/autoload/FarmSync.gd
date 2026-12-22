@@ -48,6 +48,7 @@ const SHOWN_BY: Dictionary = {
 	&"upgrades_changed": ["has_wide_treads", "has_ice_studs", "owned_standards", "tier1_unlocked", "traceable_lab"],
 	&"oirm_changed": ["at_oirm", "oirm_trips", "certificate_log", "suspect_units", "_untraceable_since_cal", "ice_cores_held", "deep_ice_cores_held", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "audit_held_day"],
 	&"credibility_changed": ["credibility", "_best_band", "contract_state", "contract_run"],
+	&"drift_exposure_changed": ["exposure_tier", "exposure_calm_mornings"],
 	&"crops_changed": ["plantings", "harvest_bin"],
 	&"animals_changed": ["feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day"],
 	&"jobs_changed": ["job_board", "active_jobs", "job_log", "_board_day"],
@@ -98,7 +99,7 @@ const SHOWN_BY: Dictionary = {
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
