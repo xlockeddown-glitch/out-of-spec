@@ -1075,11 +1075,34 @@
         {"id": "meet", "text": "Climb down, wipe your boots and meet Aggie.", "check": "state_is", "state": "sticks_stage", "is": ["met", "greeted"]},
         {"id": "greet", "text": "Read the shift log on the desk, then choose what to say to Wendell.", "check": "state_is", "state": "sticks_stage", "is": ["greeted"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/something_knocks_back_done"}}
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/something_knocks_back_done"}},
+    {"id": "the_bridge_that_doesnt_fit", "kind": "story", "giver": "odalys", "title": "The Bridge That Doesn’t Fit", "scope": "farm", "gates": {"quest_done": "something_knocks_back"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/the_bridge_that_doesnt_fit_offer",
+      "steps": [
+        {"id": "misfit", "text": "Look at the beam across the cold gap, south of the B Shift hatch.", "check": "state_is", "state": "bridge_stage", "is": ["misfit", "measured", "caused", "bridged", "heard", "chosen", "relieved"]},
+        {"id": "measured", "text": "At the long table: measure the gap three times, compare the two sticks and read both thermometers.", "check": "state_is", "state": "bridge_stage", "is": ["measured", "caused", "bridged", "heard", "chosen", "relieved"]},
+        {"id": "solved", "text": "Say why the beam is too long.", "check": "state_is", "state": "bridge_stage", "is": ["caused", "bridged", "heard", "chosen", "relieved"]},
+        {"id": "bridged", "text": "Work out the true gap, cut the beam and drop the pins in.", "check": "state_is", "state": "bridge_stage", "is": ["bridged", "heard", "chosen", "relieved"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_bridge_that_doesnt_fit_done"}},
+    {"id": "whose_meter", "kind": "story", "giver": "odalys", "title": "Whose Meter?", "scope": "farm", "gates": {"quest_done": "the_bridge_that_doesnt_fit"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/whose_meter_offer",
+      "steps": [
+        {"id": "heard", "text": "Hear both sides in the middle of the bridge.", "check": "state_is", "state": "bridge_stage", "is": ["heard", "chosen", "relieved"]},
+        {"id": "chosen", "text": "Choose whose meter the bridge keeps.", "check": "state_is", "state": "bridge_stage", "is": ["chosen", "relieved"]},
+        {"id": "relieved", "text": "Come back after a night’s sleep and sign Form 12.", "check": "state_is", "state": "bridge_stage", "is": ["relieved"]}
+      ],
+      "endings": [
+        {"id": "bar", "when": "state_is", "state": "bridge_choice", "is": ["bar"], "phone": "npcs/odalys/quests/whose_meter_done_bar", "keepsake": "aggies_stick"},
+        {"id": "cards", "when": "state_is", "state": "bridge_choice", "is": ["cards"], "phone": "npcs/odalys/quests/whose_meter_done_cards", "keepsake": "wendells_card"}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/whose_meter_done"}}
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
       "text": "Orin's old block case. The felt still holds the shape of every block that was ever in it." },
+    { "id": "aggies_stick", "display_name": "Aggie’s stick",
+      "text": "[PLACEHOLDER] Two meters of aluminum, worn smooth in the middle. Both sides signed it. Somebody small has added a bird." },
+    { "id": "wendells_card", "display_name": "Wendell’s card",
+      "text": "[PLACEHOLDER] Laminated, twice. It says: ASK HOW COLD IT IS." },
     { "id": "pocket_watch", "display_name": "Pocket watch",
       "text": "[PLACEHOLDER] A brass pocket watch. It runs a little slow, and it has never once been late." },
     { "id": "colonists_case", "display_name": "Colonist's case",

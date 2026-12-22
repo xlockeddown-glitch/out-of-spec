@@ -62,6 +62,8 @@ func _spot(station: String) -> Vector3:
 
 func _refresh() -> void:
 	_lunch.visible = str(GameState.sticks_state.get("said", "")) == "lunch"
+	for who: String in _people:
+		_people[who].visible = not BridgeCase.is_up(GameState, who)  # Slice 421: up at the bridge.
 
 
 func _person(who: String) -> void:

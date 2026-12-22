@@ -37,16 +37,18 @@ static func footprint() -> Rect2:
 	return LandmarkDressing.footprint(SticksCase.CENTER, SticksCase.FOOTPRINT)
 
 
+## The hatch's ground and the bridge's (slice 421): both are kept clear from the first day.
 static func landmark_footprints() -> Dictionary[String, Rect2]:
-	return {"BShiftHatch": footprint()}
+	return {"BShiftHatch": footprint(), "ColdBridge": SticksBridge.footprint()}
 
 
 static func covers(at: Vector2, grow: float = 0.0) -> bool:
-	return footprint().grow(grow).has_point(at)
+	return footprint().grow(grow).has_point(at) or SticksBridge.footprint().grow(grow).has_point(at)
 
 
 static func on_footprint(cell: Vector2i) -> bool:
-	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(footprint())
+	var ground := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M)
+	return ground.intersects(footprint()) or ground.intersects(SticksBridge.footprint())
 
 
 ## The whole site, with every solid on (LayoutSweep reads it so). In the tree it then shows
