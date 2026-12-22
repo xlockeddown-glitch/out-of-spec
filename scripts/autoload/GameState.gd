@@ -1138,7 +1138,8 @@ var _morning_notes: Array[String] = []
 ## to a set point as the soil probe reads it, sold to Lin.
 ## Vector3i -> { crop_id, planted_day, days_grown, setpoint, out_of_band_days }
 var plantings: Dictionary = {}
-## Harvested crops waiting for Lin: { crop_id, in_spec, out_of_band_days }.
+## Harvested crops waiting for Lin: { crop_id, in_spec, out_of_band_days, advance }, and
+## square: true on one harvested with corners (Glitches).
 var harvest_bin: Array[Dictionary] = []
 ## Shared farm feed bin: leftover id (crop substrate_byproduct) -> count.
 var feed_bin: Dictionary = {}
@@ -2160,6 +2161,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 				return "'harvest_bin' has an entry with a field missing."
 			if not _optional_fields(entry, [], ["advance"]):
 				return "'harvest_bin' has a field of the wrong type."
+			if not entry.get("square", false) is bool:
+				return "'harvest_bin' has a bad square flag."
 	for cell: Variant in data["plantings"]:
 		if not cell is Vector3i or not _has_fields(data["plantings"][cell], ["crop_id"], ["days_grown", "out_of_band_days", "setpoint"]) or not _optional_fields(data["plantings"][cell], [], ["advance", "planted_day", "planted_at"]):
 			return "'plantings' has an entry that is not a planted cell."
@@ -16121,6 +16124,8 @@ func soil_probe_text() -> String:
 			DriftingSensor.band_label(probe.get_observed_band())]
 		text += (" CAL %s." % DriftingSensor.overdue_text(probe.cal_due_day) if probe.is_overdue(GameClock.get_day_index())
 			else " Cal due day %d." % probe.cal_due_day)
+	if plantings.keys().any(func(cell: Vector3i) -> bool: return Glitches.is_square(self, cell, GameClock.get_day_index())):
+		text += " " + Glitches.corners_note(self, SOIL_PROBE_ID, GameClock.get_day_index())
 	return text
 
 
@@ -16254,6 +16259,10 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 		"out_of_band_days": int(planting["out_of_band_days"]) + (1 if planting.get("out_today", false) else 0),
 		"advance": int(planting.get("advance", 0)),
 	}
+	# Settled here, once: a turnip in the bin keeps its shape. One with corners is not in spec.
+	if Glitches.is_square(self, cell, GameClock.get_day_index()):
+		entry["square"] = true
+		entry["in_spec"] = false
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
@@ -16268,7 +16277,8 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 
 
 ## What Lin pays for one bin entry: base price in spec, less the crop's
-## out-of-spec penalty if its soil left the band on any growing day.
+## out-of-spec penalty if its soil left the band on any growing day. One with
+## corners brings its own lower share, whatever its soil was.
 ## Animal gift entries pay their fixed gift price from data/animals.json.
 func crop_sale_price(entry: Dictionary) -> int:
 	if entry.has("gift_id"):
@@ -16278,6 +16288,8 @@ func crop_sale_price(entry: Dictionary) -> int:
 		return int(entry.get("gift_price", 0))
 	var spec: Dictionary = crop(entry.get("crop_id", ""))
 	var base: int = int(spec.get("base_sell_credits", 0))
+	if entry.get("square", false):
+		return roundi(base * Glitches.square_share())
 	if entry.get("in_spec", false):
 		return base
 	return roundi(base * (1.0 - float(spec.get("out_of_spec_penalty_pct", 0)) / 100.0))
@@ -16332,7 +16344,7 @@ func lin_bin_quote(player_id: String = "") -> String:
 	for entry: Dictionary in harvest_bin:
 		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
 		if not entry.has("gift_id") and not entry.get("in_spec", false):
-			item += " (off spec)"
+			item += " (square)" if entry.get("square", false) else " (off spec)"
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
 		var line := "%s %d CR each" % [item, lin_net_pays(entry, player_id)]
@@ -16364,6 +16376,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	var crop_count: int = 0
 	var gift_count: int = 0
 	var off_spec: int = 0
+	var square: int = 0
 	var advanced: int = 0
 	var priced: int = 0
 	for entry: Dictionary in harvest_bin:
@@ -16372,7 +16385,9 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 			continue
 		crop_count += 1
 		priced += crop_sale_price(entry)
-		if not entry.get("in_spec", false):
+		if entry.get("square", false):
+			square += 1
+		elif not entry.get("in_spec", false):
 			off_spec += 1
 		else:
 			var crop_id: String = str(entry.get("crop_id", ""))
@@ -16385,6 +16400,10 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	crops_changed.emit()
 	var note: String = ("" if off_spec == 0
 		else " %s off spec, paid at the reduced price." % SP811.integer(off_spec))
+	if square > 0:
+		note += " %s %s square, paid at %s %% of the full price." % [ # [PLACEHOLDER]
+			DataManager.get_value(&"dialogue_dispatches", "npcs/lin/corners_" + ("one" if square == 1 else "many"), ""),
+			SP811.integer(square), SP811.number(Glitches.square_share() * 100.0, 0)]
 	if advanced > 0:
 		note += " That's after taking out the %s CR of seed I fronted you." % SP811.integer(advanced)
 	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
@@ -16401,6 +16420,8 @@ func crop_status_text(cell: Vector3i) -> String:
 	var spec: Dictionary = crop(planting["crop_id"])
 	var stage: String = ("ready to harvest" if is_crop_ready(cell)
 		else "day %s of %s" % [SP811.integer(int(planting["days_grown"])), SP811.integer(int(spec.get("growth_days", 1)))])
+	if Glitches.is_square(self, cell, GameClock.get_day_index()):
+		stage += ", with corners (%s)" % Glitches.why(self, SOIL_PROBE_ID, GameClock.get_day_index()) # [PLACEHOLDER]
 	if cistern_liters <= 0.0 and not is_crop_ready(cell):
 		stage += ", not growing: the cistern is empty"
 	return "%s, %s. Irrigation set point %s %%, target %s %%" % [

@@ -791,7 +791,7 @@ func _watch_moods() -> void:
 
 ## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
-	var text: String = tank.mood_text()
+	var text: String = " ".join([tank.mood_text(), tank.hoard_text()].filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:
