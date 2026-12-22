@@ -114,7 +114,6 @@ func test_no_farm_has_ore_or_rocks_under_the_ship() -> String:
 	return "" if bad.is_empty() else "%d things are by the ship: %s" % [bad.size(), ", ".join(bad.slice(0, 6))]
 
 
-## The Frost Flats' own rocks, vents, pools and ridges are placed per farm: none may land here.
 ## The ship only shows once the quest opens, so the message about the cleared ground must not
 ## send anyone to look for one. Not even an ore pocket may be dug there (the rover's drill
 ## passes pad_ok), or the hole would be filled and the message sent again at every load.
@@ -133,6 +132,7 @@ func test_the_cleared_ground_message_names_no_ship_and_nothing_digs_there() -> S
 	return ""
 
 
+## The Frost Flats' own rocks, vents, pools and ridges are placed per farm: none may land here.
 func test_no_farm_has_frost_features_under_the_ship() -> String:
 	var foot: Rect2 = QuillShip.footprint()
 	var bad: Array[String] = []
