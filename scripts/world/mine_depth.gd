@@ -11,7 +11,7 @@ extends RefCounted
 ## into one or two of the three side rooms at depths 1 to 3 (always two from depth 4, and
 ## all three at depth 6). A find in a blocked room cannot be taken that day, whatever the
 ## rover does. Shoring the room (a prop, bought at the hub's crate for crystal ore) clears
-## it until 06:00. Depths 2 to 6 (feat/mine-deep) carve two-wide shafts and room pillars,
+## it until 06:00. Depths 2 to 6 each take one of MinePlans' floor plans for the day,
 ## have lifts at depths 3 and 6 (ColonyMine), put depths 4 to 6 behind `mine_deep`, and
 ## store shoring by depth (storage_id): shoring depth 2 leaves depth 5 buried.
 ## The Mine camp is in the hub (slice 189, camp.gd). Bad air (slice 184):
@@ -49,8 +49,6 @@ const CARVES: Array[Rect2i] = [Rect2i(8, 15, 7, 4), Rect2i(10, 13, 3, 8), Rect2i
 const LANDING := Rect2i(8, 15, 7, 4)
 const PER_ROOM: int = 2
 const ON_LANDING: int = 1
-## Deep shafts are two cells wide [PLACEHOLDER].
-const SHAFT_WIDTH: int = 2
 ## A room's rockfall id is "r" and its room number (0 west, 1 east, 2 north).
 const ROCKFALL_IDS: Array[String] = ["r0", "r1", "r2"]
 ## At least this many rooms are blocked each day, and at most this many [PLACEHOLDER].
@@ -216,6 +214,38 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
+	# Depth 1 is as it was.
+	var floor_plan: Dictionary = checked_floor(MinePlans.floor_for(world_seed, depth, day), base, depth) if depth >= 2 else old_floor(base)
+	var finds: Array = finds_on(floor_plan, base, depth)
+	var grid: PackedStringArray = floor_plan["grid"]
+	var rooms: Array[Rect2i] = floor_plan["rooms"]
+	var mouths: Array[Vector2i] = floor_plan["mouths"]
+	var blocked: Array[int] = blocked_rooms(base, depth)
+	var rockfalls: Array = []
+	var fall_cells: Array[Vector2i] = []
+	for room: int in blocked:
+		rockfalls.append({ "id": ROCKFALL_IDS[room], "room": room, "cell": mouths[room], "shored": ROCKFALL_IDS[room] in shored })
+		fall_cells.append(mouths[room])
+	var bad_air: Dictionary = bad_air_pocket(base, depth, blocked, mouths, air_cleared)
+	var charges: Array = old_charges(base, depth, grid, rooms, blocked, bad_air, finds, charges_safe, fall_cells)
+	var out: Dictionary = { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
+			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air, "charges": charges }
+	if floor_plan.has("plan"):
+		out["plan"] = floor_plan["plan"]
+		out["across"] = floor_plan["across"]
+	return out
+
+
+## `dug` when every place on it can be reached, else the old floor.
+static func checked_floor(dug: Dictionary, base: int, depth: int) -> Dictionary:
+	if _shafts_connected(dug["grid"], used_cells(dug, base, depth), dug["mouths"], finds_on(dug, base, depth), dug["rooms"]):
+		return dug
+	return old_floor(base)
+
+
+## The Mine's first floor: three rooms and a trunk. Depth 1 always has it, and a deeper floor falls
+## back to it when its plan fails the check. { "grid", "rooms", "mouths", "nooks" }
+static func old_floor(base: int) -> Dictionary:
 	var cells: Array = _blank_cells()
 	for room: Rect2i in ROOMS:
 		_carve(cells, room)
@@ -226,63 +256,37 @@ static func layout(world_seed: int, depth: int, day: int, shored: Array = [], ai
 	var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
 	_carve(cells, Rect2i(8, west_y, 5, 2))
 	_carve(cells, Rect2i(11, east_y, 5, 2))
-	var grid: PackedStringArray = _join(cells)
-	var rooms: Array[Rect2i] = ROOMS.duplicate()
 	# Where each room's way in is: its edge next to the passage (north: the trunk's top).
 	var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
-	var blocked: Array[int] = blocked_rooms(base, depth)
-	var rockfalls: Array = []
-	for room: int in blocked:
-		rockfalls.append({ "id": ROCKFALL_IDS[room], "room": room, "cell": mouths[room], "shored": ROCKFALL_IDS[room] in shored })
-	var bad_air: Dictionary = bad_air_pocket(base, depth, blocked, mouths, air_cleared)
+	var nooks: Array[Vector2i] = []
+	return { "grid": _join(cells), "rooms": ROOMS.duplicate(), "mouths": mouths, "nooks": nooks }
+
+
+## The cells of a floor no find may take: the start, the way up, today's rockfalls and, below depth 1
+## (which is as it was), the hatch and the lift with the cells beside them.
+static func used_cells(floor_plan: Dictionary, base: int, depth: int) -> Array[Vector2i]:
 	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
-	if depth >= 2:  # below depth 1 (which is as it was) no find sits on the hatch or the lift or beside them
-		used.append_array(ZoneDepth._kept_clear(depth))
-	for fall: Dictionary in rockfalls:
-		used.append(fall["cell"])
-	var finds: Array = []
 	if depth >= 2:
-		_carve_shafts(cells, base, depth)
-		var shafts: PackedStringArray = _join(cells)
-		var shaft_finds: Array = _finds(base, shafts, rooms, used, depth)
-		if _shafts_connected(shafts, used, mouths, shaft_finds):
-			grid = shafts
-			finds = shaft_finds
-	if finds.is_empty():
-		finds = _finds(base, grid, rooms, used, depth)
-	var fall_cells: Array[Vector2i] = []
-	for fall: Dictionary in rockfalls:
-		fall_cells.append(fall["cell"])
-	var charges: Array = old_charges(base, depth, grid, rooms, blocked, bad_air, finds, charges_safe, fall_cells)
-	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
-			"finds": finds, "rockfalls": rockfalls, "bad_air": bad_air, "charges": charges }
+		used.append_array(ZoneDepth._kept_clear(depth))
+	for room: int in blocked_rooms(base, depth):
+		used.append(floor_plan["mouths"][room])
+	return used
 
 
-## Straight two-wide shafts in the rock between the rooms: a cross-cut in the trunk and
-## drifts off the landing, west and east, with a branch shaft down each. None touches a
-## room (rock stays between), so every room is still reached only through its rockfall
-## mouth. Room pillars sit clear of the mouths. [PLACEHOLDER]
-static func _carve_shafts(cells: Array, base: int, depth: int) -> void:
-	var drift_y: int = 15 + ZoneDepth.draw(base, 32, 3)
-	var west_x: int = 3 + ZoneDepth.draw(base, 33, 3)
-	var east_x: int = 16 + ZoneDepth.draw(base, 34, 3)
-	_carve(cells, Rect2i(10, 7, 4, SHAFT_WIDTH))
-	_carve(cells, Rect2i(west_x, drift_y, 8 - west_x + 1, SHAFT_WIDTH))
-	_carve(cells, Rect2i(14, drift_y, east_x - 14 + SHAFT_WIDTH, SHAFT_WIDTH))
-	_carve(cells, Rect2i(west_x, drift_y, SHAFT_WIDTH, 20 - drift_y))
-	_carve(cells, Rect2i(east_x, drift_y, SHAFT_WIDTH, 20 - drift_y))
-	# One pillar more per level, packed into the three rooms.
-	var pillars: Array[Vector2i] = [
-		Vector2i(3, 12), Vector2i(20, 12), Vector2i(9, 2),
-		Vector2i(5, 9), Vector2i(18, 9), Vector2i(13, 2), Vector2i(3, 8),
-	]
-	for index: int in mini(depth + 1, pillars.size()):
-		var cell: Vector2i = pillars[index]
-		cells[cell.y][cell.x] = "#"
+static func finds_on(floor_plan: Dictionary, base: int, depth: int) -> Array:
+	return _finds(base, floor_plan["grid"], floor_plan["rooms"], used_cells(floor_plan, base, depth), depth, floor_plan["nooks"])
+
+
+## The step from a room's mouth marker to the mouth's other cell.
+static func across_of(layout_data: Dictionary, room: int) -> Vector2i:
+	var across: Array = layout_data.get("across", [])
+	if room >= 0 and room < across.size():
+		return across[room]
+	return Vector2i.RIGHT if room == 2 else Vector2i.DOWN
 
 
 ## Check the floor plan before using it. Rockfall markers participate as floor targets.
-static func _shafts_connected(grid: PackedStringArray, kept: Array[Vector2i], mouths: Array[Vector2i], finds: Array) -> bool:
+static func _shafts_connected(grid: PackedStringArray, kept: Array[Vector2i], mouths: Array[Vector2i], finds: Array, rooms: Array[Rect2i] = ROOMS) -> bool:
 	if finds.size() != find_count():
 		return false
 	var bounds := Rect2i(0, 0, ZoneDepth.WIDTH, ZoneDepth.HEIGHT)
@@ -301,9 +305,11 @@ static func _shafts_connected(grid: PackedStringArray, kept: Array[Vector2i], mo
 				queue.append(next)
 	if not seen.has(LANDING.get_center()):
 		return false
-	for room: Rect2i in ROOMS:
-		if not seen.has(room.get_center()):
-			return false
+	for room: Rect2i in rooms:
+		# Every floor cell of a side room, so no pillar shuts part of one off.
+		for cell: Vector2i in ZoneDepth._floor_cells(grid, room):
+			if not seen.has(cell):
+				return false
 	for cell: Vector2i in kept + mouths:
 		if not seen.has(cell):
 			return false
@@ -339,7 +345,7 @@ static func blocked_rooms(base: int, depth: int = 1) -> Array[int]:
 ## the way up or a rockfall. Ids are "d<depth>_f<number>" in this order (as the other zones'
 ## are); "room" is the room's number, or -1 on the landing. On case days (has_case), one
 ## side-room find becomes a colonist's case so a rockfall can bury it.
-static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], used_in: Array[Vector2i], depth: int = 1) -> Array:
+static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], used_in: Array[Vector2i], depth: int = 1, nooks: Array[Vector2i] = []) -> Array:
 	var finds: Array = []
 	var room_slots: Array[int] = []
 	var used: Array[Vector2i] = used_in.duplicate()
@@ -349,6 +355,8 @@ static func _finds(base: int, grid: PackedStringArray, rooms: Array[Rect2i], use
 	places.append([LANDING, ON_LANDING, -1])
 	for area: Array in places:
 		var options: Array[Vector2i] = ZoneDepth._floor_cells(grid, area[0])
+		if int(area[2]) < 0 and not nooks.is_empty():
+			options = nooks  # a floor with dead ends keeps its open find in one of them
 		for pick: int in int(area[1]):
 			var free: Array[Vector2i] = []
 			for option: Vector2i in options:
@@ -766,22 +774,16 @@ static func old_charges(base: int, depth: int, grid: PackedStringArray, rooms: A
 				candidates.append({ "room": i, "cell": cell })
 	if candidates.is_empty():
 		var kept: Array[Vector2i] = ZoneDepth._kept_clear(depth)
-		var seen: Dictionary = {}
-		for area: Rect2i in CARVES:
-			if area == LANDING:
+		for cell: Vector2i in ZoneDepth._floor_cells(grid, Rect2i(0, 0, ZoneDepth.WIDTH, ZoneDepth.HEIGHT)):
+			if LANDING.has_point(cell) or cell in find_cells or cell in kept or cell == ZoneDepth.START_CELL or cell == ZoneDepth.UP_CELL:
 				continue
-			for cell: Vector2i in ZoneDepth._floor_cells(grid, area):
-				if LANDING.has_point(cell) or cell in find_cells or cell in kept or seen.has(cell) or cell == ZoneDepth.START_CELL or cell == ZoneDepth.UP_CELL:
-					continue
-				var in_room: bool = false
-				for room_rect: Rect2i in rooms:
-					in_room = in_room or room_rect.has_point(cell)
-				var by_fall: bool = false
-				for fall_cell: Vector2i in fall_cells:
-					by_fall = by_fall or maxi(absi(cell.x - fall_cell.x), absi(cell.y - fall_cell.y)) <= 1
-				if in_room or by_fall:
-					continue
-				seen[cell] = true
+			var in_room: bool = false
+			for room_rect: Rect2i in rooms:
+				in_room = in_room or room_rect.has_point(cell)
+			var by_fall: bool = false
+			for fall_cell: Vector2i in fall_cells:
+				by_fall = by_fall or maxi(absi(cell.x - fall_cell.x), absi(cell.y - fall_cell.y)) <= 1
+			if not in_room and not by_fall:
 				candidates.append({ "room": -1, "cell": cell })
 	var out: Array = []
 	for idx: int in want:
