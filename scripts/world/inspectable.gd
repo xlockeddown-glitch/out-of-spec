@@ -11,6 +11,8 @@ const GROUP: StringName = &"inspectable"
 
 ## Key in data/props.json.
 @export var prop_id: String = ""
+## How far a wide prop reaches from its middle, m: on foot, that much further off is still beside it.
+var reach_m: float = 0.0
 
 
 func _ready() -> void:

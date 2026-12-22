@@ -52,6 +52,8 @@ static func _ensure() -> void:
 		return
 	for spec: Dictionary in KINDS:
 		_by_id[str(spec["id"])] = spec
+	for id: String in Showpieces.ids():  # bought, not built: next_kind() and kinds() leave them out
+		_by_id[id] = Showpieces.spec(id)
 
 
 static func kinds() -> Array[String]:

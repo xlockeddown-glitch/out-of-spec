@@ -3,7 +3,10 @@ extends Node3D
 ## Draws GameState.structures as plain boxes on the ground. One child per
 ## structure, named by its origin cell, so a change can replace that child
 ## alone. A ghost shows the cell under the build cursor. Numbers and colours
-## are [PLACEHOLDER]. No new art.
+## are [PLACEHOLDER]. No new art. A showpiece (Showpieces) is drawn by its own ShowpieceModel,
+## and pressing it says something (`said`).
+
+signal said(text: String)
 
 ## Family colours [PLACEHOLDER].
 const PALETTE: Dictionary = {
@@ -49,6 +52,12 @@ func _process(delta: float) -> void:
 	_cap_left -= delta
 	if _cap_left <= 0.0:
 		_cap_lights()
+
+
+## A showpiece's own click target: a placed prop with no entry in data/props.json.
+class Press extends Inspectable:
+	func _ready() -> void:
+		add_to_group(GROUP)
 
 
 ## Draws what changed. Gone structures are freed at once.
@@ -129,7 +138,11 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	box.size = Vector3(wide * 0.92, height, deep * 0.92)
 	mesh_instance.mesh = box
 	mesh_instance.material_override = _material(kind, wear, ghost, ok)
-	node.add_child(mesh_instance)
+	if Showpieces.has_kind(kind) and not ghost:
+		mesh_instance.free()
+		_add_showpiece(node, kind, rot, box.size)
+	else:
+		node.add_child(mesh_instance)
 	if Structures.is_light(kind) and not ghost:
 		var lamp := OmniLight3D.new()
 		lamp.name = "Lamp"
@@ -151,6 +164,30 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		body.add_child(shape)
 		node.add_child(body)
 	return node
+
+
+## The model, and what a click or E on foot beside it does. `node` is at the middle of its box.
+func _add_showpiece(node: Node3D, kind: String, rot: int, size: Vector3) -> void:
+	var model := ShowpieceModel.make(kind)
+	model.position.y = -size.y * 0.5
+	model.rotation.y = PI * 0.5 if rot == 1 else 0.0
+	node.add_child(model)
+	var press := Press.new()
+	press.name = "Press"
+	press.hint = Showpieces.title(kind)
+	press.reach_m = maxf(size.x, size.z) * 0.5
+	press.collision_layer = 8
+	press.collision_mask = 0
+	press.verb = str(Showpieces.row(kind)["verb"])
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	press.add_child(shape)
+	node.add_child(press)
+	press.clicked.connect(func() -> void:
+		model.press()
+		said.emit(Showpieces.press_text(GameState, kind)))
 
 
 func _material(kind: String, wear: int, ghost: bool, ok: bool) -> StandardMaterial3D:

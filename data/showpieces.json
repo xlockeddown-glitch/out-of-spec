@@ -1,0 +1,88 @@
+{
+  "_note": "Kestrel's Long List: big things for the yard, for money alone. They earn nothing. Every price, name, size and line here is a [PLACEHOLDER], but the_stack's coefficient (see its note). wide and deep are 2 m cells (Structures), height is in meters.",
+  "seller": {
+    "title": "KESTREL'S LONG LIST",
+    "intro": "[PLACEHOLDER] Too big for my case. Pay here, and it is on your farm before you put the pen down.",
+    "bought": "[PLACEHOLDER] [Kestrel] %s, %s CR. Sold. It is in your shed. Build mode puts it up.",
+    "none": "Kestrel has no such thing on the list.",
+    "owned": "The farm has that one already.",
+    "short": "Needs %s CR; the wallet holds %s.",
+    "not_owned": "The farm doesn't have one. It is on Kestrel's Long List.",
+    "standing": "It is standing on the farm already."
+  },
+  "pieces": [
+    {
+      "id": "farm_sign",
+      "name": "Farm sign",
+      "price": 1500,
+      "wide": 3,
+      "deep": 1,
+      "height": 2.6,
+      "blurb": "[PLACEHOLDER] Your farm's name in letters you can read from the road. A lamp comes on at dusk.",
+      "press": "[PLACEHOLDER] %s. The paint is dry. Everybody asks.",
+      "verb": "Read"
+    },
+    {
+      "id": "fountain",
+      "name": "Water fountain",
+      "price": 3000,
+      "wide": 2,
+      "deep": 2,
+      "height": 1.9,
+      "blurb": "[PLACEHOLDER] Water going round for no reason at all. On Mars, that is showing off.",
+      "press": "[PLACEHOLDER] You make a wish. The fountain does what it can.",
+      "verb": "Make a wish"
+    },
+    {
+      "id": "tall_stack",
+      "name": "The Tall Stack",
+      "price": 4500,
+      "wide": 1,
+      "deep": 1,
+      "height": 3.0,
+      "length_m": 3.0,
+      "expansion_per_c": 0.0000115,
+      "reference_c": 20.0,
+      "_expansion_note": "NIST Monograph 180 (The Gauge Block Handbook), section 3.3.1: \"gauge block steel has an expansion coefficient of 11.5 x 10-6/ºC\". Its table 3.2 gives 10.6 for a 500 mm block; one number is used here for the whole stack. A length is only a length at a temperature, and for gauge blocks that is 20 degrees Celsius.",
+      "blurb": "[PLACEHOLDER] Seven steel gauge blocks, wrung together, 3 m tall. At 20 °C.",
+      "press": "[PLACEHOLDER] The stack is 3 m tall at 20 °C. It is %s °C now, so it is %s.",
+      "exact": "exactly that",
+      "longer": "%s mm taller",
+      "shorter": "%s mm shorter",
+      "verb": "Measure"
+    },
+    {
+      "id": "the_click",
+      "name": "The Click",
+      "price": 5000,
+      "wide": 3,
+      "deep": 1,
+      "height": 2.4,
+      "blurb": "[PLACEHOLDER] A torque wrench as long as a tractor. It is set, and it does click.",
+      "press": "[PLACEHOLDER] CLICK. Bram looks up. He always looks up.",
+      "verb": "Pull"
+    },
+    {
+      "id": "bronze_spider",
+      "name": "Bronze tarantula",
+      "price": 6000,
+      "wide": 3,
+      "deep": 3,
+      "height": 1.9,
+      "blurb": "[PLACEHOLDER] A Curlyhair in bronze, on a plinth three leg spans wide. She has room.",
+      "press": "[PLACEHOLDER] The plate says: Nobody has measured her. She holds very still, in case.",
+      "verb": "Read the plate"
+    },
+    {
+      "id": "moon_clock",
+      "name": "Moon clock",
+      "price": 8000,
+      "wide": 2,
+      "deep": 2,
+      "height": 2.5,
+      "blurb": "[PLACEHOLDER] Phobos and Deimos on brass arms, going round when the real ones do.",
+      "press": "[PLACEHOLDER] The clock says:",
+      "verb": "Read"
+    }
+  ]
+}
