@@ -1,6 +1,8 @@
 class_name HouseWing
 extends Node3D
 ## Slice 331: the HOUSE wing on the cal lab, east of the dome's right wall.
+## The bought rooms (House.BOUGHT_ROOMS) stand apart, are seen at a slant and show only while one
+## is looked at; they and the dear pieces are drawn by DecorLook.
 ## [PLACEHOLDER] greybox geometry: one floor slab per built room (ground, loft,
 ## second storey), a hatch door in the dome, stairs to the loft and a ladder to
 ## the storey. Placed decor is a coloured box sized from data/decor.json; the
@@ -20,12 +22,18 @@ const CELL_M: float = 0.7
 const TITLE_AT := Vector3(-0.8, 2.7, 0.0)
 ## Height of one storey, in metres [PLACEHOLDER].
 const STOREY_M: float = 2.6
+## How far apart the bought rooms stand, east of the wing: no light or picture reaches another [PLACEHOLDER].
+const APART_M: float = 40.0
+## How steeply the camera looks down into a bought room: its back wall shows too [PLACEHOLDER].
+const SLANT_DEG: float = 50.0
 ## [PLACEHOLDER] Box colour by decor kind.
 const KIND_COLORS: Dictionary = {
 	"furniture": Color(0.55, 0.38, 0.22), "wall": Color(0.75, 0.65, 0.35), "floor": Color(0.45, 0.30, 0.45),
 	"light": Color(0.95, 0.85, 0.40), "plant": Color(0.30, 0.60, 0.30), "trophy": Color(0.85, 0.55, 0.20),
 	"dish": Color(0.90, 0.90, 0.85), "pet_bed": Color(0.65, 0.35, 0.45), "keepsake": Color(0.45, 0.60, 0.80),
 }
+## How high the middle of a wall piece hangs, in metres [PLACEHOLDER].
+const WALL_Y: float = 1.4
 const GHOST_OK := Color(0.40, 0.95, 0.50, 0.55)
 const GHOST_BAD := Color(0.95, 0.35, 0.30, 0.55)
 
@@ -90,8 +98,12 @@ func refresh() -> void:
 		_pieces_root.remove_child(child)
 		child.queue_free()
 	var tier: int = int(GameState.house_state.get("tier", 0))
-	for floor_idx: Variant in House.rooms(tier):
-		_add_room(int(floor_idx), House.rooms(tier)[floor_idx])
+	var floors: Dictionary = House.floors(GameState.house_state)
+	for floor_idx: int in floors:
+		if House.bought_room(floor_idx) == "":
+			_add_room(floor_idx, floors[floor_idx])
+		else:
+			_add_bought_room(floor_idx, floors[floor_idx])
 	if tier >= 2:
 		_add_stairs()
 	if tier >= 3:
@@ -104,7 +116,7 @@ func refresh() -> void:
 
 
 func view_floor(floor_idx: int, covered_width: float = 0.0) -> void:
-	var rooms: Dictionary = House.rooms(int(GameState.house_state["tier"]))
+	var rooms: Dictionary = House.floors(GameState.house_state)
 	if not rooms.has(floor_idx):
 		return
 	if not _viewing:
@@ -132,7 +144,7 @@ func restore_camera() -> void:
 func _frame_floor() -> void:
 	if not _viewing:
 		return
-	var rooms: Dictionary = House.rooms(int(GameState.house_state["tier"]))
+	var rooms: Dictionary = House.floors(GameState.house_state)
 	if not rooms.has(_floor):
 		_floor = 0
 	var room: Dictionary = rooms[_floor]
@@ -141,6 +153,13 @@ func _frame_floor() -> void:
 	var aspect: float = maxf((viewport_size.x - covered) / maxf(1.0, viewport_size.y), 0.1)
 	var width: float = int(room["w"]) * CELL_M
 	var depth: float = int(room["h"]) * CELL_M
+	if House.bought_room(_floor) != "":
+		var slant: float = deg_to_rad(SLANT_DEG)
+		_camera.size = maxf(depth * sin(slant) + STOREY_M * cos(slant), width / aspect) * 1.15
+		_camera.rotation = Vector3(-slant, 0, 0)
+		_camera.position = _floor_at(_floor) + Vector3(width * 0.5, STOREY_M * 0.5, depth * 0.5) + _camera.basis.z * 20.0
+		_camera.position.x -= _camera.size * covered / maxf(1.0, viewport_size.y) * 0.5
+		return
 	_camera.size = maxf(depth, width / aspect) * 1.3
 	var panel_offset: float = _camera.size * covered / maxf(1.0, viewport_size.y) * 0.5
 	_camera.position = Vector3(width * 0.5 - panel_offset, _floor * STOREY_M + 8.0, depth * 0.5)
@@ -150,10 +169,24 @@ func _frame_floor() -> void:
 func _apply_floor_visibility() -> void:
 	for root: Node3D in [_rooms_root, _pieces_root]:
 		for child: Node3D in root.get_children():
-			child.visible = not _viewing or int(child.get_meta(&"floor", 0)) <= _floor
+			child.visible = _shows(int(child.get_meta(&"floor", 0)))
 			# A room's name is past the edge of the dome's picture: half a word there.
 			if child is Label3D and not _viewing:
 				child.visible = false
+
+
+## A bought room shows alone. The tier's floors show up to the one looked at, or all in the dome.
+func _shows(floor_idx: int) -> bool:
+	if House.bought_room(floor_idx) != "" or _viewing and House.bought_room(_floor) != "":
+		return _viewing and floor_idx == _floor
+	return not _viewing or floor_idx <= _floor
+
+
+## Where a floor's back left corner is, from the wing.
+static func _floor_at(floor_idx: int) -> Vector3:
+	if House.bought_room(floor_idx) == "":
+		return Vector3(0, floor_idx * STOREY_M, 0)
+	return Vector3((floor_idx - House.FIRST_BOUGHT_FLOOR + 1) * APART_M, 0, 0)
 
 
 ## Starts placing `piece_id` on `floor_idx` (the HOUSE panel's PLACE button).
@@ -241,13 +274,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			get_viewport().set_input_as_handled()
-			_cell = cell_at_screen(event.position)
+			_cell = _pointed_cell(event.position, House.piece(_piece).get("surface") == "wall")
 			_confirm()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			get_viewport().set_input_as_handled()
 			if not _pending and _mode != "move":
 				var placement_id: int = _placement_id
-				var answer: Variant = await FarmCommands.request(&"remove_decor", [_at(cell_at_screen(event.position))])
+				var answer: Variant = await FarmCommands.request(&"remove_decor", [_at(_pointed_cell(event.position, true))])
 				if placement_id == _placement_id and answer is String and answer != "":
 					_status.text = answer
 
@@ -286,17 +319,26 @@ func _at(cell: Vector2i) -> Vector3i:
 func cell_at_screen(screen: Vector2) -> Vector2i:
 	var from: Vector3 = _camera.project_ray_origin(screen)
 	var dir: Vector3 = _camera.project_ray_normal(screen)
-	var floor_y: float = global_position.y + _floor * STOREY_M
-	var hit: Vector3 = from + dir * ((floor_y - from.y) / dir.y) - global_position
+	var floor_at: Vector3 = global_position + _floor_at(_floor)
+	var hit: Vector3 = from + dir * ((floor_at.y - from.y) / dir.y) - floor_at
 	return Vector2i(floori(hit.x / CELL_M), floori(hit.z / CELL_M))
 
 
+## cell_at_screen(), and with `on_wall` the row along the back wall for a pointer on the wall
+## itself, which only a bought room's slant shows.
+func _pointed_cell(screen: Vector2, on_wall: bool) -> Vector2i:
+	var cell: Vector2i = cell_at_screen(screen)
+	if on_wall and House.bought_room(_floor) != "" and cell.y < 0 and cell.y * CELL_M >= -STOREY_M / tan(deg_to_rad(SLANT_DEG)) - CELL_M:
+		cell.y = 0
+	return cell
+
+
 func _update_ghost(screen: Vector2) -> void:
-	_cell = cell_at_screen(screen)
 	var row: Dictionary = House.piece(_piece)
+	_cell = _pointed_cell(screen, row.get("surface") == "wall")
 	var size: Vector2i = House.footprint(_piece, _rot)
 	var height: float = _piece_height(row)
-	_ghost.position = Vector3((_cell.x + size.x * 0.5) * CELL_M, _floor * STOREY_M, (_cell.y + size.y * 0.5) * CELL_M)
+	_ghost.position = _floor_at(_floor) + Vector3((_cell.x + size.x * 0.5) * CELL_M, 0, (_cell.y + size.y * 0.5) * CELL_M)
 	_ghost.position += _piece_offset(row, size, height)
 	(_ghost.mesh as BoxMesh).size = Vector3(size.x * CELL_M * 0.9, height, size.y * CELL_M * 0.9)
 	var moving: bool = _mode == "move"
@@ -393,6 +435,13 @@ func _add_room(floor_idx: int, room: Dictionary) -> void:
 	_rooms_root.add_child(label)
 
 
+func _add_bought_room(floor_idx: int, room: Dictionary) -> void:
+	var look: Node3D = DecorLook.room(House.bought_room(floor_idx), Vector2i(int(room["w"]), int(room["h"])), CELL_M, STOREY_M)
+	look.position = _floor_at(floor_idx)
+	look.set_meta(&"floor", floor_idx)
+	_rooms_root.add_child(look)
+
+
 func _add_stairs() -> void:
 	for i: int in 6:
 		var step := MeshInstance3D.new()
@@ -429,23 +478,22 @@ func _add_piece_box(entry: Dictionary) -> void:
 	var size: Vector2i = House.footprint(str(entry["piece"]), int(entry.get("rot", 0)))
 	var node := Node3D.new()
 	node.name = "Piece_" + str(entry["piece"])
-	node.position = Vector3((cell.x + size.x * 0.5) * CELL_M, floor_idx * STOREY_M, (cell.y + size.y * 0.5) * CELL_M)
+	node.position = _floor_at(floor_idx) + Vector3((cell.x + size.x * 0.5) * CELL_M, 0, (cell.y + size.y * 0.5) * CELL_M)
 	node.add_to_group(&"house_piece")
 	node.set_meta(&"floor", floor_idx)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
 	var height: float = _piece_height(row)
-	box.size = Vector3(size.x * CELL_M * 0.9, height, size.y * CELL_M * 0.9)
-	mesh.mesh = box
-	mesh.position = _piece_offset(row, size, height)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = KIND_COLORS.get(str(row.get("kind", "furniture")), Color(0.6, 0.6, 0.6))
-	if str(row.get("kind", "")) == "light":
-		mat.emission_enabled = true
-		mat.emission = mat.albedo_color
-		mat.emission_energy_multiplier = 0.7
-	mesh.material_override = mat
-	node.add_child(mesh)
+	var middle: Vector3 = _piece_offset(row, size, height)
+	if DecorLook.has(str(entry["piece"])):
+		var look: Node3D = DecorLook.build(str(entry["piece"]))
+		look.rotation.y = -int(entry.get("rot", 0)) * PI * 0.5
+		if row.get("surface") == "wall":
+			look.position = Vector3(0, WALL_Y, -size.y * CELL_M * 0.5)
+		node.add_child(look)
+		if House.bought_room(floor_idx) != "":
+			_pieces_root.add_child(node)
+			return  # Seen at a slant it needs no name over it.
+	else:
+		_add_box(node, row, size, height, middle)
 	var label := Label3D.new()
 	label.text = str(row.get("name", entry["piece"]))
 	var extra: Dictionary = entry.get("extra", {})
@@ -455,14 +503,32 @@ func _add_piece_box(entry: Dictionary) -> void:
 		label.text = "Dish: %s" % Cooking.dish_name(str(extra["dish"]))
 	label.pixel_size = 0.003
 	label.font_size = 32
-	label.position = Vector3(0, maxf(1.1, mesh.position.y + height * 0.5 + 0.05), 0)
+	label.position = Vector3(0, maxf(1.1, middle.y + height * 0.5 + 0.05), 0)
 	node.add_child(label)
 	_pieces_root.add_child(node)
 	label.global_basis = _label_basis
 	_piece_labels.append(label)
 
 
+func _add_box(node: Node3D, row: Dictionary, size: Vector2i, height: float, middle: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(size.x * CELL_M * 0.9, height, size.y * CELL_M * 0.9)
+	mesh.mesh = box
+	mesh.position = middle
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = KIND_COLORS.get(str(row.get("kind", "furniture")), Color(0.6, 0.6, 0.6))
+	if str(row.get("kind", "")) == "light":
+		mat.emission_enabled = true
+		mat.emission = mat.albedo_color
+		mat.emission_energy_multiplier = 0.7
+	mesh.material_override = mat
+	node.add_child(mesh)
+
+
 func _piece_height(row: Dictionary) -> float:
+	if DecorLook.has(str(row.get("id", ""))):
+		return DecorLook.height(str(row["id"]))
 	if row.get("kind") == "floor":
 		return 0.035
 	return 0.5 if row.get("surface") == "wall" else 0.8
@@ -470,5 +536,5 @@ func _piece_height(row: Dictionary) -> float:
 
 func _piece_offset(row: Dictionary, size: Vector2i, height: float) -> Vector3:
 	if row.get("surface") == "wall":
-		return Vector3(0, 1.4, -size.y * CELL_M * 0.4)
+		return Vector3(0, WALL_Y, -size.y * CELL_M * 0.4)
 	return Vector3(0, height * 0.5, 0)

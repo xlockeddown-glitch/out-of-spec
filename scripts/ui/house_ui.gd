@@ -21,7 +21,8 @@ const TAB_DISHES: int = 4
 const TAB_PETS: int = 5
 const TAB_ROOMS: int = 6
 const TAB_NAMES: Array[String] = ["BUY", "PLACE", "IN THE HOUSE", "FISH", "DISHES", "PETS", "ROOMS"]
-const FLOOR_NAMES: Array[String] = ["House (ground)", "Loft", "Second storey"]
+## A piece from this price on is bought with two presses, as a room is [PLACEHOLDER].
+const DEAR_CR: int = 300
 
 ## On a row: what it is made of. A row with another make is built anew.
 const MAKE: StringName = &"make"
@@ -48,6 +49,8 @@ var _pet_picker: OptionButton
 var _picked: Dictionary[String, String] = {}
 ## The kind of fish whose every catch shows, or "".
 var _all_of: String = ""
+## The key of the button that was pressed once and buys with the next press, or "".
+var _armed: String = ""
 
 
 func _ready() -> void:
@@ -81,8 +84,9 @@ func _ready() -> void:
 	floor_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	floor_row.add_child(floor_label)
 	_floor_pick = OptionButton.new()
-	for name: String in FLOOR_NAMES:
-		_floor_pick.add_item(name)
+	var floor_names: Dictionary = House.floor_names()
+	for floor_idx: int in floor_names:
+		_floor_pick.add_item(floor_names[floor_idx], floor_idx)
 	_floor_pick.item_selected.connect(_select_floor)
 	floor_row.add_child(_floor_pick)
 	inner.add_child(floor_row)
@@ -146,16 +150,16 @@ func _header() -> PanelContainer:
 	return header
 
 
-## Opens the panel on the ground floor.
+## Opens the panel on the floor it was on, so a room is furnished without picking it each time.
 func open() -> void:
-	_floor_pick.selected = 0
 	_note.text = ""
+	_armed = ""
 	_picked.clear()
 	_all_of = ""
 	_scroll.custom_minimum_size.y = minf(LIST_HEIGHT, get_viewport_rect().size.y - AROUND_PX)
 	show()
 	if wing != null:
-		wing.view_floor(0, PANEL_WIDTH + 2.0 * PANEL_MARGIN)
+		wing.view_floor(_floor() if House.floors(GameState.house_state).has(_floor()) else 0, PANEL_WIDTH + 2.0 * PANEL_MARGIN)
 	_show_tab(tab)
 	_tab_buttons[tab].grab_focus()
 
@@ -175,13 +179,14 @@ func _process(_delta: float) -> void:
 
 func _select_floor(index: int) -> void:
 	if wing != null:
-		wing.view_floor(index, PANEL_WIDTH + 2.0 * PANEL_MARGIN)
+		wing.view_floor(_floor_pick.get_item_id(index), PANEL_WIDTH + 2.0 * PANEL_MARGIN)
 	_refresh()
 
 
 func _show_tab(index: int) -> void:
 	tab = index
 	_all_of = ""
+	_disarm()
 	_scroll.scroll_vertical = 0
 	_refresh()
 
@@ -192,7 +197,7 @@ func _visibility_changed() -> void:
 
 
 func _floor() -> int:
-	return _floor_pick.selected if _floor_pick != null else 0
+	return maxi(0, _floor_pick.get_selected_id()) if _floor_pick != null else 0
 
 
 ## However much changes in a frame, it is shown once.
@@ -208,16 +213,19 @@ func _refresh() -> void:
 	refreshes += 1
 	var level: int = GameState.skill_level("decorating", GameState.local_player_id)
 	_cash.text = "%s CR" % SP811.integer(GameState.credits)
-	_slots.text = "Decor slots %s of %s (Decorating %s)  ·  Tier: %s" % [
-		SP811.integer(House.slots_used(GameState.house_state)), SP811.integer(House.slot_cap(level)), SP811.integer(level),
-		House.TIER_NAMES[int(GameState.house_state.get("tier", 0))]]
-	var rooms: Dictionary = House.rooms(int(GameState.house_state["tier"]))
+	var rooms: Dictionary = House.floors(GameState.house_state)
 	for i: int in _floor_pick.item_count:
-		_floor_pick.set_item_disabled(i, not rooms.has(i))
+		_floor_pick.set_item_disabled(i, not rooms.has(_floor_pick.get_item_id(i)))
 	if not rooms.has(_floor()):
 		_floor_pick.select(0)
 		if wing != null:
 			wing.view_floor(0, PANEL_WIDTH + 2.0 * PANEL_MARGIN)
+	_slots.text = "Decor slots %s of %s (Decorating %s)  ·  Tier: %s" % [
+		SP811.integer(House.slots_used(GameState.house_state)), SP811.integer(House.slot_cap(level)), SP811.integer(level),
+		House.TIER_NAMES[int(GameState.house_state.get("tier", 0))]]
+	if House.bought_room(_floor()) != "":
+		_slots.text = "Decor slots %s of %s in the %s, at any Decorating level" % [SP811.integer(House.slots_used(GameState.house_state, _floor())),
+			SP811.integer(House.slots_for(_floor(), level)), rooms[_floor()]["name"]]
 	var sections: Array[Array] = [_buy_rows(), _place_rows(), _placed_rows(), [], _dish_rows(), [], []]
 	var fish: Array[Dictionary] = Fishing.fish_items(GameState, GameState.local_player_id)
 	for index: int in _tab_buttons.size():
@@ -251,8 +259,10 @@ func _buy_rows() -> Array:
 			continue
 		var id: String = str(piece["id"])
 		var price: int = int(piece.get("price", 0))
+		var key: String = "buy " + id
 		out.append(_row("shop " + id, "%s, %s CR" % [piece["name"], SP811.integer(price)], _piece_text(piece),
-			[_button("buy " + id, "BUY", _buy.bind(id), GameState.credits >= price, true)]))
+			[_button(key, _buy_word(key, price), _buy.bind(id) if price < DEAR_CR else _buy_dear.bind(key, str(piece["name"]), price, _buy.bind(id)),
+				GameState.credits >= price, true)]))
 	return out
 
 
@@ -271,6 +281,7 @@ func _place_rows() -> Array:
 
 func _placed_rows() -> Array:
 	var out: Array = []
+	var floor_names: Dictionary = House.floor_names()
 	for entry: Variant in GameState.house_state.get("pieces", []):
 		if not entry is Dictionary:
 			continue
@@ -280,7 +291,7 @@ func _placed_rows() -> Array:
 		var at := Vector3i(cell.x, cell.y, int(placed.get("floor", 0)))
 		var key: String = "piece %d,%d,%d" % [at.x, at.y, at.z]
 		out.append(_row(key, str(House.piece(id).get("name", id)), "%s, %s from the left, %s from the back." % [
-				FLOOR_NAMES[at.z], SP811.integer(at.x + 1), SP811.integer(at.y + 1)],
+				floor_names[at.z], SP811.integer(at.x + 1), SP811.integer(at.y + 1)],
 			[_button(key + " move", "MOVE", _move.bind(id, at, int(placed.get("rot", 0)))),
 			_button(key + " remove", "REMOVE", _remove.bind(at), true, true)]))
 	if out.is_empty():
@@ -337,8 +348,23 @@ func _pet_rows() -> Array:
 		"buttons": [_button("swap", "Swap pet", _swap_pet, not owned.is_empty())] }]
 
 
+## The rooms for credits alone first: they need no level.
 func _room_rows() -> Array:
 	var out: Array = []
+	for id: String in House.BOUGHT_ROOMS:
+		var room: Dictionary = House.BOUGHT_ROOMS[id]
+		var key: String = "room " + id
+		var deed: Dictionary = House.bought(GameState.house_state).get(id, {})
+		var price: int = int(room["price"])
+		if deed.is_empty():
+			out.append(_row(key, "%s, %s CR" % [room["name"], SP811.integer(price)],
+				"%s. %s decor slots of its own, at any level." % [room["about"], SP811.integer(int(room["places"]))],
+				[_button(key, _buy_word(key, price), _buy_dear.bind(key, str(room["name"]), price, _buy_room.bind(id)), GameState.credits >= price, true)]))
+		else:
+			out.append(_row(key, str(room["name"]), "%s of %s decor slots used. %s bought it on day %s." % [
+					SP811.integer(House.slots_used(GameState.house_state, int(room["floor"]))), SP811.integer(int(room["places"])),
+					GameState.performer_name(deed["by"]), SP811.integer(int(deed["day"]))],
+				[_button(key, "LOOK", _look_at.bind(int(room["floor"])), true, true)]))
 	var built: int = int(GameState.house_state.get("tier", 0))
 	for tier: int in range(1, House.TIER_PRICES.size()):
 		var requires: Dictionary = DataManager.get_record(&"skills", StringName(House.TIER_UNLOCKS[tier]), "unlocks").get("requires", {})
@@ -347,6 +373,11 @@ func _room_rows() -> Array:
 			[_button("tier %d" % tier, "BUILT" if built >= tier else "BUY", _buy_tier.bind(tier),
 				built < tier and GameState.credits >= House.TIER_PRICES[tier], true)]))
 	return out
+
+
+## BUY, or what the second press pays.
+func _buy_word(key: String, price: int) -> String:
+	return "PAY %s CR" % SP811.integer(price) if _armed == key else "BUY"
 
 
 static func _row(key: String, title: String, more: String, buttons: Array) -> Dictionary:
@@ -361,11 +392,12 @@ static func _button(key: String, text: String, act: Callable, on: bool = true, c
 	return { "key": key, "text": text, "act": act, "on": on, "careful": careful }
 
 
-## "For a wall. Takes 2 slots, needs Decorating 20. You have 1."
+## "For a wall. Takes 2 slots, needs Decorating 20. You have 1." A dear piece says first what it is.
 static func _piece_text(piece: Dictionary) -> String:
 	var slots: int = int(piece["slots"])
 	var needs: int = int(piece["min_decorating_level"])
-	return "%s. Takes %s%s. You have %s." % ["For a wall" if str(piece["surface"]) == "wall" else "For the floor",
+	return "%s%s. Takes %s%s. You have %s." % [str(piece["about"]) + ". " if piece.has("about") else "",
+		"For a wall" if str(piece["surface"]) == "wall" else "For the floor",
 		"1 slot" if slots == 1 else "%s slots" % SP811.integer(slots),
 		", needs Decorating %s" % SP811.integer(needs) if needs > 1 else "",
 		_count(GameState.decor_stock(str(piece["id"])))]
@@ -522,6 +554,8 @@ func _write_picker(picker: OptionButton, pick: Dictionary) -> void:
 # --- What the buttons do -----------------------------------------------------------
 
 func _act(button: Button) -> void:
+	if _armed != str(button.get_meta(PadPlace.KEY, "")):
+		_disarm()
 	(button.get_meta(ACT) as Callable).call()
 
 
@@ -542,6 +576,38 @@ func _swap_pet() -> void:
 
 func _buy(piece_id: String) -> void:
 	_say(await FarmCommands.request(&"buy_decor", [piece_id]))
+
+
+## Another button takes the first press back, and its question.
+func _disarm() -> void:
+	if _armed != "":
+		_armed = ""
+		_note.text = ""
+
+
+## The first press asks and names the price, the second one buys.
+func _buy_dear(key: String, what: String, price: int, buy: Callable) -> void:
+	if _armed != key:
+		_armed = key
+		_say("Press again to buy the %s for %s CR." % [what, SP811.integer(price)])
+		return
+	_armed = ""
+	buy.call()
+
+
+func _buy_room(id: String) -> void:
+	var answer: Variant = await FarmCommands.request(&"buy_house_room", [id])
+	_say(answer)
+	if answer is String and answer == "":
+		_look_at(int(House.BOUGHT_ROOMS[id]["floor"]))
+
+
+## Shows a floor beside the panel, as picking it in the list does.
+func _look_at(floor_idx: int) -> void:
+	var index: int = _floor_pick.get_item_index(floor_idx)
+	if visible and House.floors(GameState.house_state).has(floor_idx):
+		_floor_pick.select(index)
+		_select_floor(index)
 
 
 func _buy_tier(tier: int) -> void:
