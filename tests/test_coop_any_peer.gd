@@ -95,6 +95,22 @@ func test_refusals() -> String:
 	return _finish("")
 
 
+## A transport that can't say when it last heard a guest never gives one up early.
+func test_the_same_player_is_only_let_in_once() -> String:
+	var host: Node = _host()
+	host.quiet_ms = 1
+	var guest: Node = _guest(host)
+	var started: int = Time.get_ticks_msec()
+	_until(func() -> bool: return Time.get_ticks_msec() > started + 50)
+	var twin: Node = _session()
+	twin.profile._key = guest.profile.card()["key"]
+	twin.to = host
+	twin.id = 90
+	twin.join("a lobby")
+	_until(func() -> bool: return _got(twin, "joined") or _got(twin, "refused"))
+	return _finish("" if _got(twin, "refused", SessionScript.REASONS["here"]) and guest.is_guest() else "Got %s" % [_log])
+
+
 func test_a_cut_connection_is_noticed() -> String:
 	var host: Node = _host()
 	var guest: Node = _guest(host)

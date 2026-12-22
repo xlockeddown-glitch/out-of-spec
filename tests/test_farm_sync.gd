@@ -8,12 +8,15 @@ const NO_SIGNAL: Array[String] = [
 	# walk_areas stays here: a guest is sent each changed area by CoopSync (slice 343), not shown by a farm signal.
 	# npc_rounds (slice 372): whoever draws a figure asks GameState.npc_pose each frame.
 	"npc_rounds", "maybe_invited",
+	# rejection_paid (PR 661): the host's bookkeeping of paid rejections; no panel shows it.
+	"rejection_paid",
 	# claim_secret (slice 381): the host's seams; FarmSync.capture leaves it out.
 	"claim_secret",
 	# well_secret (slice 384): the gauge's hidden offset, the host's alone; FarmSync.capture leaves it out.
 	"well_secret",
 	# river_secret (slice 389): the river gauge's and flow meter's hidden errors, the host's alone.
 	"river_secret",
+	"old_std_secret",  # The old standards' true errors stay on the host.
 	"barrel_secret",  # The span error and true mass stay on the host (slice 385).
 	"marmalade_secret",  # Only the host sees the true pressure shift and drum contents (slice 394).
 	"survey_secret",  # Where Orin's pins really stand is the host's alone (slice 406).
@@ -81,6 +84,7 @@ func _worn() -> GameStateScript:
 	gs.short_state = ShortCase.clean().merged({ "heard": true, "own": ["check", "half"], "bnh": ["check"] }, true)
 	gs.transfer_state = TransferCase.begin()
 	gs.transfer_state.signed.append(gs.local_player_id)
+	gs.old_std_state.merge({ "heard": true, "runs": { "mass": { "a": -0.26 }, "block": {}, "thermometer": {} } }, true)
 	_play(gs, 1, 6)
 	return gs
 

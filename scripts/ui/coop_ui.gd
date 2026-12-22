@@ -208,8 +208,25 @@ func _fetch_public_ip() -> String:
 	return (done[3] as PackedByteArray).get_string_from_utf8()
 
 
-static func player_name(player_id: String) -> String:
-	return player_id.replace("_", " ").to_upper()
+## What to call a player: the name on their character screen (GameState.player_loadouts,
+## which the farm already keeps and sends), or PLAYER 2 while they have none. It is only
+## ever for show: everything else goes by the id. It was typed by someone else, so it is
+## cleaned again here, and callers pass it to a format as a value, never as the format.
+static func player_name(player_id: String, farm: Node = GameState) -> String:
+	var number: String = player_id.replace("_", " ").to_upper()
+	var chosen: String = _chosen_name(player_id, farm)
+	# "Player 1" typed by player 3 would point at someone else.
+	if chosen == "" or (chosen.to_upper().begins_with("PLAYER") and chosen.substr(6).replace("_", " ").strip_edges().is_valid_int()):
+		return number
+	for other: String in CoopSession.players:
+		if other != player_id and _chosen_name(other, farm).nocasecmp_to(chosen) == 0:
+			return "%s (%s)" % [chosen, player_id.get_slice("_", 1)]
+	return chosen
+
+
+static func _chosen_name(player_id: String, farm: Node) -> String:
+	var kept: Variant = farm.player_loadouts.get(player_id)
+	return Loadout.clean_name(kept.get("name", "")) if kept is Dictionary else ""
 
 
 ## The line at the top of the screen; "" when playing alone.
@@ -224,10 +241,10 @@ static func strip_text(players: Array[String], own_id: String, hosting: bool, to
 		var up: PackedStringArray = []
 		for player_id: String in players:
 			if not player_id in in_bed:
-				up.append(player_name(player_id))
+				up.append(player_name(player_id).to_upper())
 		return "CO-OP  %d OF %d IN BED, STILL UP: %s  (%s)" % [players.size() - up.size(), players.size(), ", ".join(up), Controls.prompt(&"open_coop")]
-	var driving: String = ", %s IS DRIVING" % player_name(driver) if driver in players and driver != own_id else ""
-	return "CO-OP  %d PLAYERS, YOU ARE %s%s  (%s)" % [players.size(), player_name(own_id), driving, Controls.prompt(&"open_coop")]
+	var driving: String = ", %s IS DRIVING" % player_name(driver).to_upper() if driver in players and driver != own_id else ""
+	return "CO-OP  %d PLAYERS, YOU ARE %s%s  (%s)" % [players.size(), player_name(own_id).to_upper(), driving, Controls.prompt(&"open_coop")]
 
 
 ## The host is first. With `show_places`, each line also says where that player is
@@ -236,7 +253,7 @@ static func strip_text(players: Array[String], own_id: String, hosting: bool, to
 static func players_text(players: Array[String], own_id: String, places: Dictionary = {}, show_places: bool = false, farm: Node = GameState, own_rover: String = "") -> String:
 	var lines: PackedStringArray = []
 	for index: int in players.size():
-		var line: String = player_name(players[index])
+		var line: String = player_name(players[index], farm if farm != null else GameState).to_upper()
 		if farm != null:
 			var title: String = Cosmetics.player_title(farm, players[index])
 			if title != "":

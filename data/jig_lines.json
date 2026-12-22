@@ -1,0 +1,31 @@
+{
+  "_note": "What a Jig says when it proposes a calibration (story acts slice 9, scripts/metrology/jig_proposal.gd). Jig-1, Jig-2 and Jig-3 are trust grades of any robot, not robot numbers (Ryan, 2026-12-05). Every line is [PLACEHOLDER], from the two concept papers in docs/design/story-acts. The proposal lines take turns by the proposal's number alone: none of them may hint at whether the card is right.",
+  "grades": {
+    "1": "Jig-1",
+    "2": "Jig-2",
+    "3": "Jig-3"
+  },
+  "grade_text": {
+    "1": "Works as Jig-1: it fetches and waters. It does not calibrate.",
+    "2": "Works as Jig-2: it proposes a calibration and waits for your signature.",
+    "3": "Works as Jig-3: it signs its own routine calibrations."
+  },
+  "how": "Accept a PASS only if the as-found, sign ignored, is within √(MPE² − U²), the trace has gone level and the standard is good on the day you sign; from that limit up to the MPE is the guard band, where the honest word is INDETERMINATE.",
+  "proposed": [
+    "Proposal {number}. {unit}. {verdict}. Awaiting human. I will wait. I am waiting.",
+    "Proposal {number}. {unit}. {verdict}. Tap to confirm?",
+    "Proposal {number}. {unit}. {verdict}. I am confident. I was built confident."
+  ],
+  "accepted": "Signed. Thank you for your signature. It was very human.",
+  "differs": "The record says {result}. My card said {verdict}. We both agreed to it.",
+  "rejected_well": "Rejection logged. Reading again, slowly. It was a good rejection.",
+  "rejected": "Rejection logged. Reading again, per human caution. No feelings were recorded, as none are installed.",
+  "lapsed": "Proposal {number} lapsed. {unit}. Nobody tapped. I have stopped waiting.",
+  "withdrawn_unit": "Proposal {number} withdrawn. A human calibrated the {unit} first. I saw.",
+  "withdrawn_standard": "Proposal {number} withdrawn. The {standard} has a new certificate, so my reading is history.",
+  "withdrawn_tagged": "Proposal {number} withdrawn. The {unit} is tagged DO NOT USE. I did not use it.",
+  "withdrawn_gone": "Proposal {number} withdrawn. The unit is no longer in service.",
+  "declined": "I decline to propose. This is the safest I have ever been.",
+  "overridden": "Safety interlock bypassed. Accepting all readings enthusiastically. Logging disclaimer.",
+  "closed": "That proposal is no longer open."
+}
