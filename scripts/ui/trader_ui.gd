@@ -12,6 +12,7 @@ var _units := SpinBox.new()
 var _quote := Label.new()
 var _trade := Button.new()
 var _result := Label.new()
+var _close := Button.new()
 var _busy: bool = false
 var _focus_before: Control
 
@@ -92,10 +93,11 @@ func _ready() -> void:
 	_trade.pressed.connect(_do_trade)
 	column.add_child(_result)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close_button := Button.new()
-	close_button.text = "Close"
-	close_button.pressed.connect(close)
-	column.add_child(close_button)
+	_close.text = "Close"
+	_close.pressed.connect(close)
+	column.add_child(_close)
+	PadPlace.tag(_lines, "goods")
+	PadPlace.tag(_trade, "trade")
 	var lines: Array[Dictionary] = DataManager.get_records(&"trade_rates", "lines")
 	lines.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.min_level) < int(b.min_level))
 	for line: Dictionary in lines:
@@ -164,6 +166,8 @@ func _refresh() -> void:
 	if refusal != "":
 		_quote.text += "\n" + refusal
 	_trade.disabled = _busy or refusal != ""
+	if not _busy:
+		PadPlace.off_grey(self, _close)
 
 
 func _do_trade() -> void:

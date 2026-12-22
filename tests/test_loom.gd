@@ -240,7 +240,7 @@ func test_cards_only_rows() -> String:
 		if row is Label:
 			labels.append((row as Label).text)
 		elif row is Button:
-			var id: String = str((row as Button).get_meta(&"row", ""))
+			var id: String = str((row as Button).get_meta(PadPlace.KEY, ""))
 			if id.begins_with("loom_new"):
 				problem = "An unreleased robot should have no card rows."
 			elif id.begins_with("loom_ready "):
@@ -256,7 +256,7 @@ func test_cards_only_rows() -> String:
 	if problem == "":
 		var first: Control = null
 		for row: Node in robots._rows.get_children():
-			if row is Button and str((row as Button).get_meta(&"row", "")).begins_with("loom_ready "):
+			if row is Button and str((row as Button).get_meta(PadPlace.KEY, "")).begins_with("loom_ready "):
 				first = row as Control
 		first.grab_focus()
 		if not first.has_focus():

@@ -28,6 +28,8 @@ var _keyboard_robot_id: String = ""
 var _armed_id: String = ""
 ## The robot whose proposal has its HOW? line open.
 var _how_id: String = ""
+## Nameplates typed and not set yet, by robot, kept while the rows are built again.
+var _typed: Dictionary = {}
 
 
 func _ready() -> void:
@@ -102,6 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	_armed_id = ""
 	_how_id = ""
+	_typed.clear()
 	_result.text = ""
 	_refresh()
 	show()
@@ -111,13 +114,21 @@ func open() -> void:
 func _on_robots_changed() -> void:
 	if visible:
 		_refresh()
-		_focus_row("")
 
 
+## Builds the rows again. A pad gets back the button it was on (PadPlace).
 func _refresh() -> void:
+	var place: Dictionary = PadPlace.note(_rows)
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
+	_build_rows()
+	if _keyboard_robot_id != "":
+		_keyboard_field = _find_row(_keyboard_robot_id + " name") as LineEdit
+	PadPlace.put_back(_rows, place, _close_button)
+
+
+func _build_rows() -> void:
 	if cards_only:
 		for key: Variant in GameState.robots:
 			var id: String = str(key)
@@ -138,7 +149,7 @@ func _refresh() -> void:
 func _order_row(frame: Dictionary) -> Button:
 	var id: String = frame["id"]
 	var button: Button = PlanBoardUI._button("")
-	button.set_meta(&"row", id)
+	PadPlace.tag(button, id, true)
 	var text: String = "%s, %s" % [frame["display_name"], GameState.robot_cost_text(id)]
 	button.text = ("PRESS AGAIN TO BUILD: %s" if id == _armed_id else "BUILD %s") % text
 	button.pressed.connect(_on_order_pressed.bind(id))
@@ -161,7 +172,7 @@ func _add_robot_rows(id: String) -> void:
 				_rows.add_child(PlanBoardUI._label("    %s: %s" % [GameState.instrument_name(sensor_id, true),
 					"ready" if problem == "" else problem], DIM if problem == "" else AMBER, 18))
 			var release: Button = PlanBoardUI._button("RELEASE %s" % GameState.robot_display_name(id))
-			release.set_meta(&"row", id)
+			PadPlace.tag(release, id, true)
 			release.pressed.connect(_on_release_pressed.bind(id))
 			_rows.add_child(release)
 	if GameState.lab_gate_open(Cosmetics.GATE_ROBOT_PAINT):
@@ -174,7 +185,7 @@ func _add_cosmetic_rows(id: String) -> void:
 	var next_paint: String = Cosmetics.next_robot_paint(paint_id)
 	var paint_btn: Button = PlanBoardUI._button("PAINT %s: %s -> %s" % [
 		GameState.robot_display_name(id), Cosmetics.robot_paint_name(paint_id), Cosmetics.robot_paint_name(next_paint)])
-	paint_btn.set_meta(&"row", id + " paint")
+	PadPlace.tag(paint_btn, id + " paint")
 	paint_btn.pressed.connect(_on_paint_pressed.bind(id))
 	_rows.add_child(paint_btn)
 	var bar := HBoxContainer.new()
@@ -182,16 +193,18 @@ func _add_cosmetic_rows(id: String) -> void:
 	var field := LineEdit.new()
 	field.max_length = Cosmetics.MAX_NAMEPLATE
 	field.placeholder_text = "Nameplate (max 12)"
-	field.text = plate
+	field.text = str(_typed.get(id, plate))
+	field.text_changed.connect(func(value: String) -> void: _typed[id] = value)
+	PadPlace.tag(field, id + " name")
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.gui_input.connect(_on_nameplate_field_input.bind(id, field))
 	bar.add_child(field)
 	var type_btn: Button = PlanBoardUI._button("TYPE")
-	type_btn.set_meta(&"row", id + " type")
+	PadPlace.tag(type_btn, id + " type")
 	type_btn.pressed.connect(open_nameplate_keyboard.bind(id, field))
 	bar.add_child(type_btn)
 	var save_btn: Button = PlanBoardUI._button("SET NAMEPLATE")
-	save_btn.set_meta(&"row", id + " plate")
+	PadPlace.tag(save_btn, id + " plate")
 	save_btn.pressed.connect(_on_nameplate_pressed.bind(id, field))
 	bar.add_child(save_btn)
 	_rows.add_child(bar)
@@ -218,26 +231,25 @@ func _on_nameplate_field_input(event: InputEvent, id: String, field: LineEdit) -
 func _on_keyboard_text(value: String) -> void:
 	if is_instance_valid(_keyboard_field):
 		_keyboard_field.text = value
+		_typed[_keyboard_robot_id] = value
 
 
 func _on_keyboard_finished(value: String) -> void:
-	if is_instance_valid(_keyboard_field):
-		_keyboard_field.text = value
+	_on_keyboard_text(value)
 	var rid: String = _keyboard_robot_id
 	_keyboard_field = null
 	_keyboard_robot_id = ""
 	if is_inside_tree() and visible and rid != "":
-		_focus_row(rid + " plate", rid + " ")
+		_focus_row(rid + " plate")
 
 
 func _on_keyboard_cancelled() -> void:
-	if is_instance_valid(_keyboard_field):
-		_keyboard_field.text = _keyboard.text()
+	_on_keyboard_text(_keyboard.text())
 	var rid: String = _keyboard_robot_id
 	_keyboard_field = null
 	_keyboard_robot_id = ""
 	if is_inside_tree() and visible and rid != "":
-		_focus_row(rid + " plate", rid + " ")
+		_focus_row(rid + " plate")
 
 
 func _on_paint_pressed(id: String) -> void:
@@ -248,7 +260,6 @@ func _on_paint_pressed(id: String) -> void:
 	var plate: String = str(GameState.robots.get(id, {}).get("nameplate", ""))
 	_show_result(await FarmCommands.request(&"set_robot_cosmetic", [id, next_paint, plate]), "Paint updated.")
 	_refresh()
-	_focus_row(id + " paint", id + " ")
 
 
 func _on_nameplate_pressed(id: String, field: LineEdit) -> void:
@@ -256,9 +267,11 @@ func _on_nameplate_pressed(id: String, field: LineEdit) -> void:
 		return
 	_armed_id = ""
 	var paint_id: String = GameState.robot_paint(id)
-	_show_result(await FarmCommands.request(&"set_robot_cosmetic", [id, paint_id, field.text]), "Nameplate updated.")
+	var problem: String = await FarmCommands.request(&"set_robot_cosmetic", [id, paint_id, field.text])
+	if problem == "":
+		_typed.erase(id)
+	_show_result(problem, "Nameplate updated.")
 	_refresh()
-	_focus_row(id + " plate", id + " ")
 
 
 ## A released robot's state and, with its interlock tripped, the button for it.
@@ -276,7 +289,7 @@ func _add_interlock_rows(id: String) -> void:
 	var row: String = id + " interlock"
 	var text: String = "ARM INTERLOCK" if overridden else "OVERRIDE INTERLOCK (Vance fines it)"
 	var button: Button = PlanBoardUI._button(("PRESS AGAIN TO " if row == _armed_id else "") + text)
-	button.set_meta(&"row", row)
+	PadPlace.tag(button, row, true)
 	button.pressed.connect(_on_interlock_pressed.bind(id, row, not overridden))
 	_rows.add_child(button)
 
@@ -289,7 +302,6 @@ func _on_interlock_pressed(id: String, row: String, on: bool) -> void:
 		_armed_id = ""
 		_show_result(await FarmCommands.request(&"set_interlock_override", [id, on]), "Interlock overridden." if on else "Interlock armed.")
 	_refresh()
-	_focus_row(row, id + " ")
 
 
 ## A released robot's job cards, top to bottom, then the cards it can be given.
@@ -304,6 +316,7 @@ func _add_card_rows(id: String) -> void:
 	if ReviewPlan.in_force(GameState.robots[id]):
 		for text: String in ReviewPlan.panel_lines(GameState.robots[id]):
 			_rows.add_child(PlanBoardUI._label("    " + text, TEXT, 18))
+	var card_keys: Array[String] = _card_keys(cards)
 	for i: int in cards.size():
 		if cards[i]["job"] == GameState.JOB_CALIBRATE:
 			var now: String = ReviewPlan.how_of(cards[i])
@@ -311,10 +324,10 @@ func _add_card_rows(id: String) -> void:
 			for how: String in ReviewPlan.HOWS:
 				if how != now:
 					_add_card_button("CARD %s, CHANGE TO: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + how)],
-						"%s signs %d %s" % [id, i, how], FarmCommands.request.bind(&"set_robot_card_signing", [id, i, how]),
-						JigProposal.line("signing_done/" + how), "%s signs %d " % [id, i])
+						"%s signs %s %s" % [id, card_keys[i], how], FarmCommands.request.bind(&"set_robot_card_signing", [id, i, how]),
+						JigProposal.line("signing_done/" + how))
 		_add_card_button("REMOVE CARD %s: %s" % [SP811.integer(i + 1), GameState.robot_card_text(cards[i])],
-			"%s remove %d" % [id, i], FarmCommands.request.bind(&"remove_robot_card", [id, i]), "Card removed.")
+			"%s remove %s" % [id, card_keys[i]], FarmCommands.request.bind(&"remove_robot_card", [id, i]), "Card removed.", true)
 	if cards.size() >= GameState.robot_card_slots():
 		return
 	var water_gate: String = GameState.robot_job_gate(GameState.JOB_WATER)
@@ -364,36 +377,46 @@ func _add_proposal_rows(id: String) -> void:
 	var number: int = proposal["number"]
 	# HOW? comes first: what gets the focus when a card arrives must not sign it.
 	var how: Button = PlanBoardUI._button("HOW?")
-	how.set_meta(&"row", id + " how")
+	PadPlace.tag(how, id + " how")
 	how.pressed.connect(_on_how_pressed.bind(id))
 	_rows.add_child(how)
 	if _how_id == id:
 		_rows.add_child(PlanBoardUI._label(JigProposal.line("how"), TEXT, 18))
 	_add_card_button("ACCEPT AND SIGN", id + " accept",
-		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, true]), "Signed. The record is in the log.")
+		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, true]), "Signed. The record is in the log.", true)
 	_add_card_button("REJECT AND READ AGAIN", id + " reject",
-		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, false]), "Rejected. It reads again.")
+		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, false]), "Rejected. It reads again.", true)
 
 
 func _on_how_pressed(id: String) -> void:
 	_how_id = "" if _how_id == id else id
 	_refresh()
-	_focus_row(id + " how", id + " ")
 
 
-func _add_card_button(text: String, row: String, action: Callable, done: String, near: String = "") -> void:
+## `careful`: the focus never lands on it by itself (PadPlace).
+func _add_card_button(text: String, row: String, action: Callable, done: String, careful: bool = false) -> void:
 	var button: Button = PlanBoardUI._button(text)
-	button.set_meta(&"row", row)
-	button.pressed.connect(_on_card_pressed.bind(row, action, done, near))
+	PadPlace.tag(button, row, careful)
+	button.pressed.connect(_on_card_pressed.bind(action, done))
 	_rows.add_child(button)
 
 
-## `near` is where the focus goes if this row is gone after it.
-func _on_card_pressed(row: String, action: Callable, done: String, near: String = "") -> void:
+## A key for each card that stays with it when another card is removed: what it does, and
+## which one of its kind it is.
+static func _card_keys(cards: Array) -> Array[String]:
+	var out: Array[String] = []
+	var seen: Dictionary = {}
+	for card: Dictionary in cards:
+		var kind: String = "%s_%s_%s_%s_%s" % [card["job"], card["trigger"], card.get("target", ""), card["hour"], card["every_days"]]
+		seen[kind] = int(seen.get(kind, 0)) + 1
+		out.append("%s#%d" % [kind, seen[kind]])
+	return out
+
+
+func _on_card_pressed(action: Callable, done: String) -> void:
 	_armed_id = ""
 	_show_result(await action.call(), done)
 	_refresh()
-	_focus_row(row, near if near != "" else row.get_slice(" ", 0) + " ")
 
 
 func _on_order_pressed(id: String) -> void:
@@ -407,14 +430,12 @@ func _on_order_pressed(id: String) -> void:
 			problem = await FarmCommands.request(&"build_robot", [id])
 		_show_result(problem, "Ordered.")
 	_refresh()
-	_focus_row(id)
 
 
 func _on_release_pressed(id: String) -> void:
 	_armed_id = ""
 	_show_result(await FarmCommands.request(&"release_robot", [id]), "Released.")
 	_refresh()
-	_focus_row(id)
 
 
 func _show_result(problem: String, done: String) -> void:
@@ -422,18 +443,20 @@ func _show_result(problem: String, done: String) -> void:
 	_result.add_theme_color_override(&"font_color", AMBER if problem != "" else TEAL)
 
 
-## Keyboard and gamepad focus: the row for `id`, else the first one.
-func _focus_row(id: String, near: String = "") -> void:
-	var target: Button = _close_button
-	for child: Node in _rows.get_children():
-		var row := child as Button
-		if row == null:
-			continue
-		if row.get_meta(&"row") == id:
-			target = row
-			break
-		# With that row gone, the first row starting with `near`, else the first.
-		var is_near: bool = near != "" and str(row.get_meta(&"row")).begins_with(near)
-		if target == _close_button or (is_near and not str(target.get_meta(&"row")).begins_with(near)):
-			target = row
-	target.grab_focus()
+## The control in the rows with this key, or null.
+func _find_row(key: String) -> Control:
+	for node: Node in _rows.find_children("*", "Control", true, false):
+		if key != "" and str(node.get_meta(PadPlace.KEY, "")) == key:
+			return node as Control
+	return null
+
+
+## Keyboard and gamepad focus: the row with this key, else the first button, else CLOSE.
+func _focus_row(key: String) -> void:
+	var target: Control = _find_row(key)
+	if target == null:
+		for child: Node in _rows.get_children():
+			if child is Button:
+				target = child as Control
+				break
+	(target if target != null else _close_button).grab_focus()

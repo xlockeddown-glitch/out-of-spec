@@ -18,6 +18,8 @@ var _size_label: Label
 var _build_label: Label
 var _grow_button: Button
 var _areas_box: VBoxContainer
+var _column := VBoxContainer.new()
+var _close_button: Button
 var _result_label: Label
 
 
@@ -78,7 +80,7 @@ func _build() -> void:
 	panel.custom_minimum_size = Vector2(980, 0)
 	panel.add_theme_stylebox_override(&"panel", _panel_style())
 	center.add_child(panel)
-	var column := VBoxContainer.new()
+	var column: VBoxContainer = _column
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
 
@@ -89,6 +91,7 @@ func _build() -> void:
 	column.add_child(_build_label)
 	_grow_button = _button("")
 	_grow_button.pressed.connect(_on_grow_pressed)
+	PadPlace.tag(_grow_button, "grow", true)
 	column.add_child(_grow_button)
 	column.add_child(_label("AREAS: each space takes one job at a time. The biggest jobs need a large area.", DIM, 18))
 	_areas_box = VBoxContainer.new()
@@ -96,10 +99,10 @@ func _build() -> void:
 	column.add_child(_areas_box)
 	_result_label = _label("", AMBER, 20)
 	column.add_child(_result_label)
-	var close_button: Button = _button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	close_button.pressed.connect(close)
-	column.add_child(close_button)
+	_close_button = _button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
+	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_close_button.pressed.connect(close)
+	column.add_child(_close_button)
 
 
 ## The layout or the jobs changed (a build finished, a job ended, or the
@@ -118,6 +121,8 @@ func _refresh_if_open() -> void:
 
 
 func _refresh() -> void:
+	# The rows are rebuilt, so the button that had keyboard focus gets it back (PadPlace).
+	var place: Dictionary = PadPlace.note(_column)
 	var spaces: int = GameState.lab_spaces()
 	var free_spaces: int = GameState.lab_free_spaces()
 	_size_label.text = "%s: %s space%s, %s free.   You have %s CR and %s crystal ore." % [
@@ -143,11 +148,6 @@ func _refresh() -> void:
 			GameState.lab_cost_text(int(next.get("credits", 0)), int(next.get("ore", 0))),
 			SP811.integer(days), "" if days == 1 else "s"]
 		_grow_button.disabled = false
-	# The rows are rebuilt, so the button that had keyboard focus gets it back.
-	var focus_key: String = ""
-	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-	if focused != null and focused.has_meta(&"focus_key"):
-		focus_key = str(focused.get_meta(&"focus_key"))
 	for child: Node in _areas_box.get_children():
 		_areas_box.remove_child(child)
 		child.queue_free()
@@ -155,11 +155,7 @@ func _refresh() -> void:
 	disciplines.sort()
 	for discipline: Variant in disciplines:
 		_areas_box.add_child(_area_row(str(discipline)))
-	if focus_key != "":
-		for row: Node in _areas_box.get_children():
-			for button: Node in row.get_children():
-				if button.has_meta(&"focus_key") and str(button.get_meta(&"focus_key")) == focus_key:
-					(button as Control).grab_focus()
+	PadPlace.put_back(_column, place, _close_button)
 
 
 func _area_row(discipline: String) -> HBoxContainer:
@@ -177,13 +173,13 @@ func _area_row(discipline: String) -> HBoxContainer:
 	row.add_child(name_label)
 	var fit: Button = _button("FIT OUT ONE MORE" if spaces > 0 else "FIT OUT")
 	fit.tooltip_text = "Give a free space to %s (free of charge)." % discipline
-	fit.set_meta(&"focus_key", "fit:" + discipline)
+	PadPlace.tag(fit, "fit:" + discipline)
 	fit.pressed.connect(_on_fit_pressed.bind(discipline))
 	row.add_child(fit)
 	var clear: Button = _button("CLEAR ONE")
 	clear.tooltip_text = "Clear one %s space to fit out again: %s." % [discipline, GameState.lab_refit_text()]
 	clear.disabled = spaces <= 0
-	clear.set_meta(&"focus_key", "clear:" + discipline)
+	PadPlace.tag(clear, "clear:" + discipline, true)
 	clear.pressed.connect(_on_clear_pressed.bind(discipline))
 	row.add_child(clear)
 	return row

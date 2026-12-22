@@ -15,6 +15,9 @@ var _note: Label
 var _slots: Label
 var _floor_pick: OptionButton
 var _close_button: Button
+## The pet picked in the list, kept while the rows are built again.
+var _pet_picker: OptionButton
+var _picked_pet: String = ""
 
 
 func _ready() -> void:
@@ -76,6 +79,7 @@ func _ready() -> void:
 func open() -> void:
 	_floor_pick.selected = 0
 	_note.text = ""
+	_picked_pet = ""
 	show()
 	_select_floor(0)
 	_close_button.grab_focus()
@@ -107,6 +111,10 @@ func _floor() -> int:
 func _refresh() -> void:
 	if not visible:
 		return
+	if is_instance_valid(_pet_picker) and _pet_picker.get_popup().visible:
+		return  # The open list of pets would close under the player. It calls this when it shuts.
+	# The rows are built again, so a pad gets back the button it was on (PadPlace).
+	var place: Dictionary = PadPlace.note(_rows)
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -129,7 +137,7 @@ func _refresh() -> void:
 		var label: String = "%s — %d CR — needs %s" % [House.TIER_NAMES[tier], House.TIER_PRICES[tier], BuildingGate.level_text(requires)]
 		if int(GameState.house_state.get("tier", 0)) >= tier:
 			label += "  (built)"
-		_add_row(label, "BUY", func() -> void: _buy_tier(tier), int(GameState.house_state.get("tier", 0)) < tier)
+		_add_row("tier %d" % tier, label, "BUY", func() -> void: _buy_tier(tier), int(GameState.house_state.get("tier", 0)) < tier, true)
 	_add_heading("DECOR STOCK")
 	var mounts: Array[Dictionary] = []
 	var stands: Array[Dictionary] = []
@@ -140,7 +148,7 @@ func _refresh() -> void:
 			row["name"], row["kind"], row["surface"], int(row["slots"]), int(row["min_decorating_level"]), row["source"], stock]
 		if str(row.get("source", "")) == "shop":
 			text += " — %d CR" % int(row.get("price", 0))
-			_add_row(text, "BUY", func() -> void: _buy(id))
+			_add_row("buy " + id, text, "BUY", func() -> void: _buy(id), true, true)
 		if stock > 0:
 			match row["kind"]:
 				"trophy":
@@ -148,7 +156,7 @@ func _refresh() -> void:
 				"dish":
 					stands.append(row)
 				_:
-					_add_row(text, "PLACE", _place.bind(id))
+					_add_row("place " + id, text, "PLACE", _place.bind(id))
 	_add_heading("PLACED")
 	for entry: Variant in GameState.house_state.get("pieces", []):
 		if not entry is Dictionary:
@@ -160,18 +168,20 @@ func _refresh() -> void:
 		var rot: int = int(placed.get("rot", 0))
 		var name: String = str(House.piece(piece_id).get("name", piece_id))
 		var at := Vector3i(cell.x, cell.y, from_floor)
-		var placed_row: HBoxContainer = _add_row("%s — floor %d, cell %d,%d" % [name, from_floor, cell.x, cell.y],
+		var key: String = "piece %d,%d,%d " % [at.x, at.y, at.z]
+		var placed_row: HBoxContainer = _add_row(key + "move", "%s — floor %d, cell %d,%d" % [name, from_floor, cell.x, cell.y],
 			"MOVE", _move.bind(piece_id, at, rot))
 		var remove := PlanBoardUI._button("REMOVE")
 		remove.pressed.connect(_remove.bind(at))
+		PadPlace.tag(remove, key + "remove", true)
 		placed_row.add_child(remove)
 	_add_heading("FISH TROPHIES")
 	for fish: Dictionary in Fishing.fish_items(GameState, GameState.local_player_id):
 		var summary: String = "%s — %s cm, %s kg, %d stars" % [fish["name"], fish["length_cm"], fish["weight_kg"], int(fish["stars"])]
 		if mounts.is_empty():
-			_add_row(summary, "Needs a mount in stock", Callable(), false)
+			_add_row("", summary, "Needs a mount in stock", Callable(), false)
 		for mount: Dictionary in mounts:
-			_add_row("%s — %s" % [summary, mount["name"]], "MOUNT", _mount.bind(fish["id"], mount["id"]))
+			_add_row("mount %s %s" % [fish["id"], mount["id"]], "%s — %s" % [summary, mount["name"]], "MOUNT", _mount.bind(fish["id"], mount["id"]))
 	_add_heading("DISHES TO DISPLAY")
 	var held: Dictionary = GameState.dishes_held.get(GameState.local_player_id, {})
 	for dish_id: String in held:
@@ -179,15 +189,16 @@ func _refresh() -> void:
 			continue
 		var summary: String = "%s ×%d" % [Cooking.dish_name(dish_id), int(held[dish_id])]
 		if stands.is_empty():
-			_add_row(summary, "Needs a stand in stock", Callable(), false)
+			_add_row("", summary, "Needs a stand in stock", Callable(), false)
 		for stand: Dictionary in stands:
-			_add_row("%s — %s" % [summary, stand["name"]], "DISPLAY", _display.bind(dish_id, stand["id"]))
+			_add_row("display %s %s" % [dish_id, stand["id"]], "%s — %s" % [summary, stand["name"]], "DISPLAY", _display.bind(dish_id, stand["id"]))
+	PadPlace.put_back(_rows, place, _floor_pick)
 
 
 func _add_pets() -> void:
 	var owned: Dictionary = GameState.owned_pets(GameState.local_player_id)
 	if not GameState.pet_bed_placed():
-		_add_row("Pets", "Place a pet bed first", Callable(), false)
+		_add_row("", "Pets", "Place a pet bed first", Callable(), false)
 		return
 	var row := HBoxContainer.new()
 	_rows.add_child(row)
@@ -195,17 +206,22 @@ func _add_pets() -> void:
 	for id: String in owned:
 		picker.add_item(str(Pets.species(id)["name"]))
 		picker.set_item_metadata(picker.item_count - 1, id)
-		if id == GameState.active_pet():
+		if id == (_picked_pet if owned.has(_picked_pet) else GameState.active_pet()):
 			picker.select(picker.item_count - 1)
 	if owned.is_empty():
 		picker.add_item("No owned pets")
 		picker.disabled = true
+	picker.item_selected.connect(func(index: int) -> void: _picked_pet = str(picker.get_item_metadata(index)))
+	picker.get_popup().popup_hide.connect(_refresh, CONNECT_DEFERRED)
+	_pet_picker = picker
+	PadPlace.tag(picker, "pet")
 	row.add_child(picker)
 	var swap := PlanBoardUI._button("Swap pet")
 	swap.disabled = owned.is_empty()
 	swap.pressed.connect(func() -> void:
 		if GameState.pet_bed_placed():
 			_say(await FarmCommands.request(&"set_active_pet", [picker.get_selected_metadata()])))
+	PadPlace.tag(swap, "swap")
 	row.add_child(swap)
 
 
@@ -213,7 +229,8 @@ func _add_heading(text: String) -> void:
 	_rows.add_child(PlanBoardUI._label(text, SkillsUI.TEAL, 20))
 
 
-func _add_row(text: String, button_text: String, action: Callable, enabled: bool = true) -> HBoxContainer:
+## `key` and `careful` are for PadPlace.
+func _add_row(key: String, text: String, button_text: String, action: Callable, enabled: bool = true, careful: bool = false) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var label := PlanBoardUI._label(text, SkillsUI.TEXT, 16)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -221,6 +238,8 @@ func _add_row(text: String, button_text: String, action: Callable, enabled: bool
 	row.add_child(label)
 	var button := PlanBoardUI._button(button_text)
 	button.disabled = not enabled
+	if key != "":
+		PadPlace.tag(button, key, careful)
 	if action.is_valid():
 		button.pressed.connect(action)
 	row.add_child(button)
