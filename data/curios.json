@@ -1,0 +1,123 @@
+{
+  "_note": "Returns Mountain and the Prove-It Bench (CurioCase), slice 429. Every word and every number here is a [PLACEHOLDER].",
+  "finds_per_day": 6,
+  "carry_limit": 3,
+  "shelf_size": 12,
+  "boasts_per_day": 6,
+  "wrong_minutes": 60,
+  "rarities": [
+    { "id": "plain", "name": "Plain", "chance_pct": 50, "lives_up_pct": 85, "color": "9a9a92" },
+    { "id": "handy", "name": "Handy", "chance_pct": 28, "lives_up_pct": 65, "color": "5fae5a" },
+    { "id": "swanky", "name": "Swanky", "chance_pct": 14, "lives_up_pct": 40, "color": "4f8fd6" },
+    { "id": "outrageous", "name": "Outrageous", "chance_pct": 6, "lives_up_pct": 15, "color": "a45fd0" },
+    { "id": "preposterous", "name": "Preposterous", "chance_pct": 2, "lives_up_pct": 3, "color": "f0b429" }
+  ],
+  "kinds": {
+    "thermometer": {
+      "name": "thermometer",
+      "test": "two_baths",
+      "unit": "°C",
+      "decimals": 2,
+      "resolution": 0.01,
+      "tolerance": 0.02,
+      "claims": {
+        "plain": { "value": 0.5, "words": "[PLACEHOLDER] Repeats to %s °C. Probably!" },
+        "handy": { "value": 0.2, "words": "[PLACEHOLDER] Repeats to %s °C. Every time!" },
+        "swanky": { "value": 0.1, "words": "[PLACEHOLDER] REPEATS TO %s °C! Chefs weep!" },
+        "outrageous": { "value": 0.05, "words": "[PLACEHOLDER] REPEATS TO %s °C!! Feel a thought warm up!!" },
+        "preposterous": { "value": 0.02, "words": "[PLACEHOLDER] REPEATS TO %s °C!!! KNOWS THE WEATHER BEFORE THE WEATHER DOES!!!" }
+      }
+    },
+    "scale": {
+      "name": "scale",
+      "test": "five_weighings",
+      "unit": "g",
+      "decimals": 3,
+      "resolution": 0.001,
+      "tolerance": 0.0006,
+      "claims": {
+        "plain": { "value": 0.05, "words": "[PLACEHOLDER] Steady to %s g. Good enough for soup!" },
+        "handy": { "value": 0.02, "words": "[PLACEHOLDER] Steady to %s g. Weighs a stamp!" },
+        "swanky": { "value": 0.01, "words": "[PLACEHOLDER] STEADY TO %s g! Weighs a promise!" },
+        "outrageous": { "value": 0.005, "words": "[PLACEHOLDER] STEADY TO %s g!! Weighs a rumor!!" },
+        "preposterous": { "value": 0.002, "words": "[PLACEHOLDER] STEADY TO %s g!!! WEIGHS YOUR DOUBTS AND FINDS THEM LIGHT!!!" }
+      }
+    },
+    "clock": {
+      "name": "clock",
+      "test": "two_runs",
+      "unit": "s a day",
+      "decimals": 1,
+      "resolution": 1.44,
+      "tolerance": 0.2,
+      "claims": {
+        "plain": { "value": 60.0, "words": "[PLACEHOLDER] Steady to %s s a day. Roughly on time!" },
+        "handy": { "value": 30.0, "words": "[PLACEHOLDER] Steady to %s s a day. Never miss lunch!" },
+        "swanky": { "value": 15.0, "words": "[PLACEHOLDER] STEADY TO %s s A DAY! Trains set themselves by it!" },
+        "outrageous": { "value": 5.0, "words": "[PLACEHOLDER] STEADY TO %s s A DAY!! The sun checks with us!!" },
+        "preposterous": { "value": 0.0000273785, "never": true, "words": "[PLACEHOLDER] LOSES 1 SECOND IN 100 YEARS!!! ASK ANYONE IN 100 YEARS!!!" }
+      }
+    },
+    "noisemaker": {
+      "name": "noisemaker",
+      "test": "meter",
+      "unit": "dB",
+      "decimals": 1,
+      "resolution": 0.1,
+      "tolerance": 0.1,
+      "claims": {
+        "plain": { "value": 80.0, "words": "[PLACEHOLDER] A full %s dB at 1 m. Wakes the goat!" },
+        "handy": { "value": 90.0, "words": "[PLACEHOLDER] A full %s dB at 1 m. Wakes the street!" },
+        "swanky": { "value": 100.0, "words": "[PLACEHOLDER] A FULL %s dB AT 1 m! Wakes the town!" },
+        "outrageous": { "value": 110.0, "words": "[PLACEHOLDER] A FULL %s dB AT 1 m!! Wakes Mars!!" },
+        "preposterous": { "value": 140.0, "never": true, "words": "[PLACEHOLDER] A FULL %s dB AT 1 m!!! HEARD LAST WEEK!!!" }
+      }
+    }
+  },
+  "tests": {
+    "two_baths": {
+      "name": "[PLACEHOLDER] Two baths",
+      "asks": "[PLACEHOLDER] In ice (true %s °C) it reads %s °C. In the warm bath (true %s °C) it reads %s °C. In the third bath it reads %s °C, and when dipped again %s °C. What is the third bath's true temperature, in °C?",
+      "mistakes": { "offset_only": "[PLACEHOLDER] Does a fixed error grow?" },
+      "general": "[PLACEHOLDER] From ice to the warm bath it climbed from %s °C to %s °C while the truth climbed %s °C. How many shown degrees is one true degree?"
+    },
+    "five_weighings": {
+      "name": "[PLACEHOLDER] Five weighings",
+      "asks": "[PLACEHOLDER] Five weighings of the %s g mass: %s g. What is the scale's bias, in g?",
+      "mistakes": { "largest": "[PLACEHOLDER] One weighing is one opinion. What do all five say together?" },
+      "general": "[PLACEHOLDER] The five readings run from %s g to %s g, and the mass is %s g. Take their mean, then take the mass away."
+    },
+    "two_runs": {
+      "name": "[PLACEHOLDER] Two runs",
+      "asks": "[PLACEHOLDER] Two runs of %s s against relay time. It gained %s s, then %s s. How many seconds does it gain a day?",
+      "mistakes": { "per_run": "[PLACEHOLDER] That is what one run gains. How many runs of that length fit in a day?" },
+      "general": "[PLACEHOLDER] It gained %s s and %s s in runs of %s s. Take the mean, then scale it up to the %s s of a day."
+    },
+    "meter": {
+      "name": "[PLACEHOLDER] The meter and the calibrator",
+      "asks": "[PLACEHOLDER] The meter reads %s dB from the %s dB calibrator, and %s dB from the gadget at 1 m. What is the gadget's real level, in dB?",
+      "mistakes": { "added": "[PLACEHOLDER] The meter reads high or low by a fixed amount. You put that error on twice: take it off." },
+      "general": "[PLACEHOLDER] The meter showed %s dB for a true %s dB. Whatever it is wrong by there, it is wrong by here."
+    }
+  },
+  "lines": {
+    "host_only": "[PLACEHOLDER] Only the host decides the mountain and the bench.",
+    "not_here": "[PLACEHOLDER] Returns Mountain and the Prove-It Bench are on Hullabaloo.",
+    "yesterday": "[PLACEHOLDER] That was yesterday's pile. Look again.",
+    "no_find": "[PLACEHOLDER] There is no such box on the mountain today.",
+    "taken": "[PLACEHOLDER] Somebody dug that one out already.",
+    "hands_full": "[PLACEHOLDER] You carry %s untested gadgets already. Prove one at the bench first.",
+    "no_curio": "[PLACEHOLDER] There is no such untested gadget.",
+    "no_test": "[PLACEHOLDER] The bench has no such test.",
+    "wrong_test": "[PLACEHOLDER] %s is for a %s. This is a %s: it needs %s. No time lost.",
+    "not_a_number": "[PLACEHOLDER] The bench needs one plain number.",
+    "truth": "TRUTH STAMP",
+    "out": "OUT OF SPEC",
+    "verdict_lives": "[PLACEHOLDER] %s. The box says: %s The bench measured %s %s. It lives up to its claim.",
+    "verdict_misses": "[PLACEHOLDER] %s. The box says: %s The bench measured %s %s. It misses its claim %s times over.",
+    "boast": "[PLACEHOLDER] 1 Boast earned. Boasts buy nothing. That is the point.",
+    "boast_capped": "[PLACEHOLDER] No Boast this time: the farm has had its %s for today.",
+    "shelf_full": "[PLACEHOLDER] The Brag Shelf holds %s. The %s %s went back on the mountain.",
+    "wrong": "[PLACEHOLDER] Not that. 1 hour passes while the bench cools down."
+  }
+}
