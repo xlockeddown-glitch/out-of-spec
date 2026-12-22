@@ -17,6 +17,7 @@ const NO_SIGNAL: Array[String] = [
 	"old_std_secret",  # The old standards' true errors stay on the host.
 	"barrel_secret",  # The span error and true mass stay on the host (slice 385).
 	"marmalade_secret",  # Only the host sees the true pressure shift and drum contents (slice 394).
+	"door_secret",  # Only the host knows the dome door's true leak (slice 405).
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",

@@ -120,15 +120,7 @@ static func draw_secret(seed_value: int) -> Dictionary:
 	return out
 
 
-## The world seed goes to guests, so the draw is salted with the host's own dice and saved.
-## (Slice 398 adds ClaimCase.host_salted, which does the same.)
-static func _host_salted(world_seed: int) -> int:
-	var host_dice := RandomNumberGenerator.new()
-	host_dice.randomize()
-	return hash([world_seed, host_dice.randi()])
-
-
-## The host draws it the first time it is needed. A guest never has one. If a damaged save
+## The host draws it, salted, the first time it is needed. A guest never has one. If a damaged save
 ## lost it, passes not yet called are done again, since a new draw would not match them.
 static func ensure_secret(farm: Node) -> Dictionary:
 	if FarmCommands.guest:
@@ -137,7 +129,7 @@ static func ensure_secret(farm: Node) -> Dictionary:
 		for item: String in ITEMS:
 			if not farm.old_std_state.calls.has(item):
 				farm.old_std_state.runs[item] = {}
-		farm.old_std_secret = draw_secret(_host_salted(farm.world_seed))
+		farm.old_std_secret = draw_secret(ClaimCase.host_salted(farm.world_seed))
 	return farm.old_std_secret
 
 

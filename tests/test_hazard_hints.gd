@@ -8,7 +8,9 @@ const GUEST: String = "guest_other"
 const ZONE_SCRIPTS: Array[String] = [
 	"res://scripts/basalt_tunnels.gd", "res://scripts/world/belt_claim.gd", "res://scripts/world/colony_mine.gd",
 	"res://scripts/world/deimos_deep.gd", "res://scripts/world/flooded_aquifer.gd",
-	"res://scripts/world/ice_caves.gd", "res://scripts/world/phobos_deep.gd",
+	"res://scripts/world/ice_caves.gd", "res://scripts/world/phobos_deep.gd", "res://scripts/world/olympus_hub.gd",
+	"res://scripts/world/valles_hub.gd", "res://scripts/world/polar_hub.gd", "res://scripts/world/moon_cave.gd",
+	"res://scripts/world/walk_area_scene.gd",
 ]
 
 
@@ -122,8 +124,10 @@ func test_empty_player_is_refused_and_the_path_is_restored() -> String:
 	return ""
 
 
-func test_the_nine_kinds_are_the_known_set() -> String:
-	var want: Array = [&"heat", &"cold", &"slick", &"whiteout", &"water", &"seal", &"rockfall", &"dust", &"drift"]
+func test_the_kinds_are_the_known_set() -> String:
+	var want: Array = [&"heat", &"cold", &"slick", &"whiteout", &"water", &"seal", &"rockfall", &"dust", &"drift",
+		&"basalt", &"bad_air", &"charge", &"suit_heat", &"thin_air", &"polar_cold", &"belt_air", &"debris", &"moon_cold", &"dose",
+		&"crawl_air", &"crawl_cold", &"crawl_fall", &"crawl_blast"]
 	var have: Array = HazardHints.WORDS.keys()
 	have.sort()
 	want.sort()
@@ -174,7 +178,7 @@ func test_host_and_guest_are_kept_apart_in_one_file() -> String:
 func test_every_zone_hook_names_a_known_kind_and_every_kind_has_a_hook() -> String:
 	var used: Dictionary = {}
 	var rx: RegEx = RegEx.new()
-	rx.compile("(?:_tell_tip|HazardHints\\.tell)\\(&\"(\\w+)\"")
+	rx.compile("(?:_tell_tip|_meet|HazardHints\\.tell)\\(&\"(\\w+)\"")
 	for path: String in ZONE_SCRIPTS:
 		var text: String = FileAccess.get_file_as_string(path)
 		var hooks: int = 0

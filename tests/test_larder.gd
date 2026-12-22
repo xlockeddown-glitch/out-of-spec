@@ -520,7 +520,7 @@ func test_the_silk_spinner_has_a_climate_band_and_nothing_pauses_on_unset_number
 		if farm.larder_colony_in_tolerance():
 			return "A dome outside the band is not in tolerance."
 		# The other species that still have no numbers keep their old reason.
-		if farm.enclosure_pause_reason("crystal_weaver") == "":
+		if farm.enclosure_pause_reason("basalt_thermal_vent") == "":
 			return "Species with unset numbers still hold their molt."
 		return ""
 	)
