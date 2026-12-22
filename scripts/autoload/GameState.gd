@@ -614,6 +614,14 @@ var quiet_state: Dictionary = {}
 var quiet_stage: String:
 	get:
 		return QuietCase.stage_of(self)
+## Forty-Eight Beds (slice 423, BedsCase): how far it is, and the plan chosen. Its card is in
+## quiet_state.
+var beds_stage: String:
+	get:
+		return BedsCase.stage_of(self)
+var beds_plan: String:
+	get:
+		return BedsCase.plan_of(quiet_state)
 ## How far the ring's two quests are (slice 417). Its card is in groundfall_state.
 var ring_stage: String:
 	get:
@@ -1675,7 +1683,7 @@ const NOT_SAVED: Array[String] = [
 	"chet_stage",
 	"transfer_stage",
 	"certainty_stage", "certainty_log",
-	"quiet_stage",
+	"quiet_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",

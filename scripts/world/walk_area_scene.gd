@@ -1296,8 +1296,7 @@ func _build_quiet_house_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
-		var hint := "[%s] %s" % [Controls.prompt(&"interact"), QuietCase.line("stations/" + station)]
-		_click(area.cell_to_world(QuietHouse.CELLS[station]), hint, QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
 
 
 ## Slice 324: breakers, keypads, bulkhead panels, logs, stairs and the free-form props.

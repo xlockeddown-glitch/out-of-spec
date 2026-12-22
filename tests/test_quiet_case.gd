@@ -256,7 +256,7 @@ func test_no_stage_is_a_dead_end() -> String:
 				var why: String = _do(farm, [all[done]])
 				if why != "":
 					return why
-			elif offered.any(func(job: String) -> bool: return job != "ask"):
+			elif offered.any(func(job: String) -> bool: return job not in ["ask", "beds"]):  # "beds" opens Forty-Eight Beds, which this offers at once.
 				return "At the end only Hush is left to ask: %s" % [offered]
 		return ""
 	)
@@ -449,7 +449,7 @@ func test_the_commands_refuse_bad_arguments() -> String:
 ## Every key the code asks for has its line, with a gap for each number it is given.
 func test_every_line_is_there() -> String:
 	var gaps: Dictionary = { "map_label": 0, "verb": 0, "not_yet": 0, "not_host": 0, "players_only": 0, "on_foot": 0, "too_far": 0, "not_inside": 0, "moved_on": 0, "bad_job": 0,
-		"look_first": 0, "post_first": 0, "early": 0, "board_head": 0, "board_head_real": 0, "board_post": 0, "board_post_real": 0, "did_look": 0, "did_meet": 0, "did_eat": 0,
+		"look_first": 0, "post_first": 0, "early": 0, "board_head": 0, "board_head_real": 0, "board_post": 0, "board_post_real": 1, "board_post_given": 1, "philippa_letters": 1, "post_counted": 3, "did_look": 0, "did_meet": 0, "did_eat": 0,
 		"did_count": 1, "did_ask_once": 0, "did_ask_twice": 1, "did_watch": 0, "did_source": 2, "did_last": 0, "dead_good": 3, "dead_short": 1, "dead_long": 1, "dead_wild": 0,
 		"most_good": 2, "most_seen": 1, "most_low": 0, "most_high": 0, "alarm_good": 1, "alarm_never": 0, "alarm_late": 3, "alarm_early": 1, "ui_ask_again": 0, "ui_close": 0, "ui_bench": 0,
 		"ui_row_none": 1, "ui_row": 2, "ui_row_corrected": 3, "ui_row_ratio": 1, "ui_beyond": 0, "ui_dead": 1, "ui_dead_ask": 0, "ui_dead_send": 0, "ui_most": 1, "ui_most_ask": 1,

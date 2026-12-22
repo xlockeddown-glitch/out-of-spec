@@ -1,5 +1,5 @@
 {
-  "_note": "Everything Is Lovely and The Meter That Can't Shout, slice 422. Every number and every line is [PLACEHOLDER]. The Quiet House is a free rest house with 41 residents, run by a voice called Hush. Hush never lies: it rounds, and it changes the subject. It sells nothing, uses no stickers and never touches the farm's own instruments. The meter is a counter that is deaf for DEAD_US after each click, so it can never show more than 1/DEAD_US. Shown = true/(1 + true x deaf time). The house's background of about 3 counts/s is left out of the sums because it is far below the readings' rounding. RATE_1M is the check source's true rate at 1 m. No line said before a player has worked a number out may give that number away. The storm is a story storm: it isn't in the weather and it waits. The letters stay where they are until quest 3, and so does the question of what the 48 places count.",
+  "_note": "Everything Is Lovely and The Meter That Can't Shout, slice 422. Every number and every line is [PLACEHOLDER]. The Quiet House is a free rest house with 41 residents, run by a voice called Hush. Hush never lies: it rounds, and it changes the subject. It sells nothing, uses no stickers and never touches the farm's own instruments. The meter is a counter that is deaf for DEAD_US after each click, so it can never show more than 1/DEAD_US. Shown = true/(1 + true x deaf time). The house's background of about 3 counts/s is left out of the sums because it is far below the readings' rounding. RATE_1M is the check source's true rate at 1 m. No line said before a player has worked a number out may give that number away. The storm is a story storm: it isn't in the weather and it waits. OUT letters were written here and IN letters came for people here; every line takes its letters from those two. A board row's \"lived_one\" and \"lived_decimals\" are for a house that has been through the storm, and \"lived_one\" is for one shelter: 32 % more air, so the CO₂ falls to 0.24 % / 1.32 = 0.18 %. The last quest, Forty-Eight Beds, is in beds.json.",
   "model": {
     "DEAD_US": 200,
     "RATE_1M": 16000,
@@ -8,7 +8,8 @@
     "ROOM_RATE": 3,
     "NEAR_PCT": 5,
     "ALARM_NEAR": 100,
-    "LETTERS": 212,
+    "OUT": 96,
+    "IN": 116,
     "PLACES": 48,
     "PLATES": 41,
     "WRONG_H": 1,
@@ -36,11 +37,14 @@
   "board": [
     {
       "text": "CO₂ in the air: %s %%",
-      "value": 0.24
+      "value": 0.24,
+      "lived_one": 0.18
     },
     {
       "text": "Warmth: %s °C",
-      "value": 21.37
+      "value": 21.37,
+      "lived_one": 14.0,
+      "lived_decimals": 0
     },
     {
       "text": "Radiation today: %s mSv",
@@ -48,7 +52,8 @@
     }
   ],
   "board_post": "Post: all in order.",
-  "board_post_real": "Post: 212 letters, not delivered. I am sorry.",
+  "board_post_real": "Post: %s letters, not delivered. I am sorry.",
+  "board_post_given": "Post: %s letters, handed over. Nothing is waiting.",
   "philippa_wall": [
     "PHILIPPA: The wall first, dear. By the door. Everybody has to read the wall."
   ],
@@ -62,7 +67,7 @@
     "PHILIPPA: The night cook knows about the post. He won’t say so until he’s fed you. Nobody can say anything to that man on an empty stomach."
   ],
   "philippa_letters": [
-    "PHILIPPA: Two hundred and twelve. And nine of them for me.",
+    "PHILIPPA: %s letters. And nine of them for me.",
     "PHILIPPA: Ask Hush for a number. A real one. It will offer you a blanket. Then ask it again. I never have. One gets so comfortable."
   ],
   "philippa_asked": [
@@ -100,7 +105,7 @@
     "Shelves from the floor to the ceiling. Letters, tied in ribbon, in date order. Not one has been opened. Not one has gone."
   ],
   "post_counted": [
-    "%s letters, dusted and in date order. 96 never went out. 116 were never handed over.",
+    "%s letters, dusted and in date order. %s never went out. %s were never handed over.",
     "A small card on the shelf says: SOME OF THESE LOOKED SAD."
   ],
   "hush_wall": [
@@ -142,7 +147,7 @@
   "did_look": "HUSH: There. Doesn’t that feel better? You’ll notice that none of them are red.",
   "did_meet": "PHILIPPA: I wrote to my sister eleven times. Hush says she sends her love. Hush says it in the same words. Would you find my post?",
   "did_eat": "BERTRAM: (whispering) Good? Good. The post room’s that door there. Nothing’s gone in or out since I came. I dust.",
-  "did_count": "%s letters. Eleven are from Philippa to her sister. Nine more, in another hand, are the answers.",
+  "did_count": "%s letters. Eleven are from Philippa to her sister. Nine more, in another hand, are to Philippa. Her sister never got one, and wrote anyway.",
   "did_ask_once": "HUSH: Everything is within comfort. Would you like a blanket?",
   "did_ask_twice": "HUSH: You asked for the number. I offered tea. I thought that was kinder. Here. %s I would have said sooner. Nobody asked twice.",
   "did_watch": "Bertram brings the tongs. He’s holding them a long way from himself. Put the source on each strip of tape and read the dial.",
