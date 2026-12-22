@@ -176,6 +176,10 @@ func _ready() -> void:
 	# Left and right move between the buttons; up and down scroll the list.
 	var change_keys: Button = PlanBoardUI._button(KeyBindingsUI.TITLE)
 	change_keys.pressed.connect(KeyBindingsUI.open_from.bind(self))
+	# First in the row, so left from CLOSE is still CHANGE KEYS.
+	var handbook: Button = PlanBoardUI._button(HandbookUI.TITLE)
+	handbook.pressed.connect(HandbookUI.open_from.bind(self))
+	_buttons.add_child(handbook)
 	_buttons.add_child(change_keys)
 	_buttons.add_child(_close_button)
 	hide()
