@@ -304,6 +304,81 @@ func test_work_before_its_reference_rests_on_nothing() -> String:
 		return "")
 
 
+## The way round it: everything but the last step against the expired tin, then a reference, then the last.
+func test_a_new_reference_starts_half_done_work_again() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		for pick: String in ["lab", "send"]:
+			for id: String in RIGHT:
+				farm.certainty_state = {}
+				offered(farm)
+				go(farm, "hear")
+				var last: String = RIGHT[id][-1]
+				for early: String in RIGHT[id].slice(0, -1):
+					go(farm, id, early)
+				if state(farm)[id] != RIGHT[id].size() - 1:
+					return "Begun: %s" % state(farm)
+				var answer: Dictionary = go(farm, "ref", pick)
+				if not answer.ok or not answer.line.ends_with(OnBehalfCase.line(farm, "retake")) or state(farm)[id] != 0:
+					return "%s, %s: %s %s" % [id, pick, answer, state(farm)]
+				if pick == "send":
+					OnBehalfCase.dawn(farm, int(state(farm).back))
+				if state(farm).ref != ("tin" if pick == "send" else "lab") or farm.on_behalf_step(id, RIGHT[id].size() - 1, last).ok or go(farm, id, last).ok or state(farm)[id] != 0:
+					return "%s, %s: the last step alone: %s" % [id, pick, state(farm)]
+				if not do_stop(farm, id).ok or not OnBehalfCase.stop_done(farm, id):
+					return "%s, %s: all of it again." % [id, pick]
+		return "")
+
+
+func test_a_reference_that_changes_halfway_never_mixes_with_the_old_one() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		offered(farm)
+		go(farm, "hear")
+		if go(farm, "ref", "send").line.contains(OnBehalfCase.line(farm, "retake")) or go(farm, "ref", "lab").line.contains(OnBehalfCase.line(farm, "retake")):
+			return "Nothing was begun."
+		do_stop(farm, "scale")
+		go(farm, "door", "two")
+		go(farm, "rover", "two")
+		farm.get_sensor(OnBehalfCase.MASS).cal_due_day = 2
+		if not go(farm, "ref", "send").line.ends_with(OnBehalfCase.line(farm, "retake")):
+			return "It should say why."
+		if state(farm).door != 0 or state(farm).rover != 0 or not OnBehalfCase.stop_done(farm, "scale"):
+			return "Half-done ones again, the finished one stays: %s" % state(farm)
+		OnBehalfCase.dawn(farm, int(state(farm).back))
+		if state(farm).ref != "tin" or state(farm).scale_on != "lab" or not OnBehalfCase.prop_word(farm, "scale", "mark").contains("± 0.006)") or CertaintyCase.problem(farm.certainty_state) != "":
+			return "The scale keeps what it was finished against: %s" % state(farm)
+		return "" if do_stop(farm, "door").ok and do_stop(farm, "rover").ok and farm.on_behalf_stage == "worked" else "And on: %s" % state(farm))
+
+
+func test_the_scale_states_the_uncertainty_of_what_it_was_measured_against() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		for ref: String in ["lab", "tin"]:
+			farm.certainty_state = {}
+			offered(farm)
+			go(farm, "hear")
+			go(farm, "ref", "lab" if ref == "lab" else "send")
+			if ref == "tin":
+				OnBehalfCase.dawn(farm, int(state(farm).back))
+			var u: String = "(5.000 ± %s) kg" % ("0.006" if ref == "lab" else "0.002")
+			go(farm, "scale", "write")
+			go(farm, "scale", "down")
+			var options: Dictionary = OnBehalfCase.step_now(farm, "scale").options
+			var exact: String = go(farm, "scale", "exact").line
+			if str(options.honest.caption).format(OnBehalfCase.words(farm)) != u or not exact.contains(u.get_slice("± ", 1).trim_suffix(") kg")):
+				return "%s: the choice says %s" % [ref, OnBehalfCase.words(farm).u]
+			if not go(farm, "scale", "honest").line.contains(u) or state(farm).scale_on != ref:
+				return "%s: as-left" % ref
+			for key: String in ["mark", "text"]:
+				if not OnBehalfCase.prop_word(farm, "scale", key).contains(u):
+					return "%s, %s: %s" % [ref, key, OnBehalfCase.prop_word(farm, "scale", key)]
+			if not OnBehalfCase.lines(farm, "certificate").any(func(part: String) -> bool: return part.contains("± 0.002)")):
+				return "The tin's certificate stays as it is."
+		var bench: Dictionary = CalUncertainty.budget(DriftingSensor.new(), farm.get_sensor(OnBehalfCase.MASS))
+		var ours: Dictionary = OnBehalfCase.budget(farm.get_sensor(OnBehalfCase.MASS))
+		if not is_equal_approx(bench.u_spec, ours.u_spec) or not is_equal_approx(bench.u_cert, ours.u_cert) or not is_equal_approx(ours.tur, OnBehalfCase.tur(farm, OnBehalfCase.MASS)):
+			return "The bench's own sums: %s, %s" % [bench, ours]
+		return "" if ours.clean else "At least 4 to 1: %s" % ours.tur)
+
+
 func test_the_stops_go_in_any_order() -> String:
 	return _with_farm(func(farm: Node) -> String:
 		for order: Array in [["scale", "door", "rover"], ["rover", "door", "scale"], ["door", "rover", "scale"]]:
@@ -406,7 +481,7 @@ func test_saves_at_every_stage_and_no_bad_ones() -> String:
 	return _with_farm(func(farm: Node) -> String:
 		var form: Base = Base.new()
 		offered(farm)
-		for doing: Array in [[], ["hear", ""], ["scale", "write"], ["ref", "send"], ["ref", "lab"], ["scale", "down"], ["scale", "honest"], ["door", "two"], ["door", "setting"], ["rover", "two"], ["rover", "offset"], ["label", "dry"]]:
+		for doing: Array in [[], ["hear", ""], ["door", "two"], ["ref", "send"], ["ref", "lab"], ["scale", "write"], ["scale", "down"], ["scale", "honest"], ["door", "two"], ["door", "setting"], ["rover", "two"], ["rover", "offset"], ["label", "dry"]]:
 			if not doing.is_empty():
 				Rules._in_date(farm)
 				var answer: Dictionary = go(farm, doing[0], doing[1])
@@ -420,7 +495,7 @@ func test_saves_at_every_stage_and_no_bad_ones() -> String:
 		if CertaintyCase.problem(good) != "":
 			return "This one is right."
 		for change: Dictionary in [{ "day": 20 }, { "day": 21.0 }, { "heard": 1 }, { "heard": false }, { "ref": "" }, { "ref": "sent" }, { "ref": "moon" }, { "ref": 3 }, { "back": 30 }, { "back": -1 },
-				{ "scale": 2 }, { "scale": 4 }, { "door": -1 }, { "rover": 1.0 }, { "label": "" }, { "label": "green" }, { "label": 2 }, { "done": 0 }, { "done": 3 }, { "tidied": 40 }, { "more": 1 }]:
+				{ "scale": 2 }, { "scale": 4 }, { "door": -1 }, { "rover": 1.0 }, { "label": "" }, { "label": "green" }, { "label": 2 }, { "done": 0 }, { "done": 3 }, { "tidied": 40 }, { "scale_on": "" }, { "scale_on": "tin" }, { "scale_on": "sent" }, { "scale_on": 1 }, { "more": 1 }]:
 			var bad: Dictionary = good.duplicate(true)
 			(bad.on_behalf as Dictionary).merge(change, true)
 			if CertaintyCase.problem(bad) == "" or form._reload(farm, func(saved: Dictionary) -> void: saved.certainty_state = bad) == "":
@@ -463,6 +538,6 @@ func test_every_word_is_filled_and_in_the_fonts() -> String:
 		for key: String in OnBehalfCase.DEFAULTS:
 			if not raw.model.has(key):
 				return "No number for %s." % key
-		if OnBehalfCase.prop_word(farm, "scale", "mark") != "(5.000 ± 0.002) kg. Hello.":
+		if OnBehalfCase.prop_word(farm, "scale", "mark") != "(5.000 ± 0.002) kg\nHello.":
 			return OnBehalfCase.prop_word(farm, "scale", "mark")
 		return "")

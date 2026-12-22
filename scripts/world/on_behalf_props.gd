@@ -19,6 +19,9 @@ const LINE_DEG: float = 45.0
 const LAPS_PER_DAY: float = 60.0
 ## The parts of the door's model that slide now: its leaf and what hangs on it, not the frame's straps.
 const LEAF: Array[String] = ["panel", "handle", "sun", "thermometer", "rollers"]
+## What a thing says once it is right: how big (metres per pixel), and where. The scale's two lines are
+## smaller than its one wrong one, and the door's hang on the sign over the opening, under the prompt.
+const MARKS: Dictionary[String, Array] = { "scale": [0.0045, Vector3(0, 2.05, 0)], "door": [0.005, Vector3(0, 2.32, -0.42)] }
 const FLAG_HZ: float = 0.9
 const FLAG_SWING: float = 0.5
 
@@ -28,6 +31,7 @@ var flag := Node3D.new()
 var cards: Dictionary[String, Node3D] = {}
 var _colony: WonkyColony
 var _leaf: Dictionary[Node3D, Vector3] = {}  # What slides, and where it rests.
+var _marks: Dictionary[String, Array] = {}  # As WonkyColony made them.
 var _open_m: float = 0.0
 var _near: bool = false
 var _look_left_s: float = 0.0
@@ -49,6 +53,9 @@ func join(colony: WonkyColony) -> void:
 	for part: String in LEAF:
 		for found: Node in colony.props["door"].find_children(part, "MeshInstance3D", true, false):
 			_leaf[found as Node3D] = (found as Node3D).position
+	for id: String in MARKS:
+		var mark: Label3D = colony.props[id].get_node(^"Mark")
+		_marks[id] = [mark.pixel_size, mark.position]
 	flag.name = "Flag"
 	flag.position = Vector3(0.42, 0.36, 0.36)
 	colony.props["rover"].add_child(flag)
@@ -101,6 +108,9 @@ func refresh() -> void:
 		if mark != null:
 			mark.text = prop.said("mark")
 			mark.visible = not shown or done
+			var how: Array = (MARKS if shown else _marks)[id]
+			mark.pixel_size = how[0]
+			mark.position = how[1]
 	flag.visible = shown and OnBehalfCase.stop_done(GameState, "rover")
 	dot.show_it(OnBehalfCase.is_here(GameState, GameClock.get_day_index()))
 	if dot.visible:

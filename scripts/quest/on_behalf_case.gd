@@ -10,15 +10,17 @@ extends RefCounted
 ##   ref      what the work rests on: "" (nothing yet), "sent" (the colony's tin is at OIRM until the
 ##            morning `back`), "tin" (back and in date) or "lab" (the lab's own standards)
 ##   scale, door, rover   how many steps of each stop are done
+##   scale_on what the scale was finished against, "tin" or "lab": its as-left uncertainty stays that one's
 ##   label    what goes where the last green sticker was; done, the day it did; tidied, the day she gave up
 ## The stops go in any order, and may come before the reference: the last step of one that rests on
-## nothing says so, and the stop starts again. Only the host moves the state. It reads the lab's
+## nothing says so, and the stop starts again. A new reference starts every half-done stop again too, so the
+## readings of one stop never mix two. Only the host moves the state. It reads the lab's
 ## standards and never touches them. Numbers and lines: data/on_behalf.json.
 
 const TABLE: StringName = &"on_behalf"
 const KEY: String = "on_behalf"
 const QUEST: String = "on_behalf_of"
-const KEYS: Array[String] = ["day", "heard", "ref", "back", "scale", "door", "rover", "label", "done", "tidied"]
+const KEYS: Array[String] = ["day", "heard", "ref", "back", "scale", "door", "rover", "scale_on", "label", "done", "tidied"]
 const STOPS: Dictionary[String, int] = { "scale": 3, "door": 2, "rover": 2 }
 const REFS: Array[String] = ["", "sent", "tin", "lab"]
 const REF_PICKS: Array[String] = ["tin", "send", "lab"]
@@ -31,7 +33,7 @@ const REACH_M: float = 2.6
 const REACH_DOOR_M: float = 3.2
 const REACH_ROVER_M: float = 4.2  # From the middle of where it drives.
 const DEFAULTS: Dictionary = { "MORNINGS": 14.0, "OIRM_DAYS": 2.0, "WRONG_H": 0.5, "MASS_KG": 5.0, "FOUND_KG": 5.42, "U_KG": 0.002,
-	"SCALE_TOL_KG": 0.02, "PLATE_KG": 5.0, "PLATE_SET_KG": 20.0, "ANGLE_DEG": 10.0, "ANGLE_TOL_DEG": 1.0, "OFFSET_DEG": 12.0 }
+	"SCALE_TOL_KG": 0.03, "SCALE_RES_KG": 0.001, "ANGLE_RES_DEG": 0.1, "PLATE_KG": 5.0, "PLATE_SET_KG": 20.0, "ANGLE_DEG": 10.0, "ANGLE_TOL_DEG": 1.0, "OFFSET_DEG": 12.0 }
 
 
 static func num(key: String) -> float:
@@ -54,7 +56,7 @@ static func words(farm: Node) -> Dictionary:
 	var kg: Callable = func(value: float) -> String: return SP811.number(value, 3)
 	var tenth: Callable = func(value: float) -> String: return SP811.number(value, 1)
 	return { "mass": kg.call(num("MASS_KG")), "found": kg.call(num("FOUND_KG")), "high": kg.call(num("FOUND_KG") - num("MASS_KG")),
-		"double": kg.call(2.0 * num("FOUND_KG") - num("MASS_KG")), "u": kg.call(num("U_KG")), "empty": tenth.call(0.0),
+		"double": kg.call(2.0 * num("FOUND_KG") - num("MASS_KG")), "cert_u": kg.call(num("U_KG")), "u": kg.call(as_left_u(farm)), "empty": tenth.call(0.0),
 		"plate": tenth.call(num("PLATE_KG")), "setting": SP811.number(num("PLATE_SET_KG"), 0), "at0": tenth.call(0.0),
 		"at1": tenth.call(num("ANGLE_DEG")), "r0": tenth.call(num("OFFSET_DEG")), "r1": tenth.call(num("ANGLE_DEG") + num("OFFSET_DEG")),
 		"offset": tenth.call(num("OFFSET_DEG")), "back": SP811.integer(int(state_of(farm).get("back", 0))) }
@@ -101,7 +103,7 @@ static func dawn(farm: Node, day: int) -> void:
 	if state.is_empty():
 		if CollapseCase.stage_of(farm) != "folded" or day <= int(farm.certainty_state[CollapseCase.KEY].folded) or farm._everyone_away():
 			return
-		farm.certainty_state[KEY] = { "day": day, "heard": false, "ref": "", "back": 0, "scale": 0, "door": 0, "rover": 0, "label": "", "done": 0, "tidied": 0 }
+		farm.certainty_state[KEY] = { "day": day, "heard": false, "ref": "", "back": 0, "scale": 0, "door": 0, "rover": 0, "scale_on": "", "label": "", "done": 0, "tidied": 0 }
 		farm.post_phone(line(farm, "call"))
 	elif stage_of(farm) == "offered" and day >= int(state.day) + int(num("MORNINGS")):
 		state.tidied = day
@@ -117,11 +119,30 @@ static func dawn(farm: Node, day: int) -> void:
 
 # --- What it rests on ---------------------------------------------------------------------
 
+## The bench's own budget (CalUncertainty) for the scale or the rover's angle against a standard.
+static func budget(standard: DriftingSensor, angle: bool = false) -> Dictionary:
+	var checked := DriftingSensor.new()
+	checked.mpe = num("ANGLE_TOL_DEG" if angle else "SCALE_TOL_KG")
+	checked.resolution = num("ANGLE_RES_DEG" if angle else "SCALE_RES_KG")
+	return CalUncertainty.budget(checked, standard)
+
+
+## The scale's expanded uncertainty as it is left, by what it was measured against: the lab's set may
+## be anywhere inside its limits, the tin's mass has just had its value from OIRM.
+static func as_left_u(farm: Node) -> float:
+	var state: Dictionary = state_of(farm)
+	var against: String = str(state.get("scale_on", ""))
+	if (against if against != "" else str(state.get("ref", ""))) == "lab":
+		return budget(DriftingSensor.from_config(MASS)).expanded_uncertainty
+	var tin := DriftingSensor.new()
+	tin.mpe = 0.0
+	tin.certificate_uncertainty = num("U_KG")
+	return budget(tin).expanded_uncertainty
+
+
 ## How many times better than what it has to check a standard of the lab's is.
 static func tur(farm: Node, id: String) -> float:
-	var sensor: DriftingSensor = farm.get_sensor(id)
-	var unsure: float = DataManager.get_number(&"sensor_drift_config", "instruments/%s/certificate_uncertainty" % id, 0.0) if sensor != null else 0.0
-	return 0.0 if unsure <= 0.0 else num("SCALE_TOL_KG" if id == MASS else "ANGLE_TOL_DEG") / unsure
+	return budget(DriftingSensor.from_config(id), id == TABLE_ID).tur if farm.get_sensor(id) != null else 0.0
 
 
 ## Why the lab's own standards can't carry this today, in plain words, or "".
@@ -233,14 +254,24 @@ static func _reference(farm: Node, state: Dictionary, pick: String) -> Dictionar
 	if pick == "send":
 		state.ref = "sent"
 		state.back = GameClock.get_day_index() + maxi(int(num("OIRM_DAYS")), 1)
-		return _yes(farm, line(farm, "ref_send"))
+		var again: String = _start_again(farm, state)
+		return _yes(farm, line(farm, "ref_send") + again)
 	var why: String = lab_problem(farm)
 	if why != "":
 		return _no(why)
 	state.ref = "lab"
 	state.back = 0
+	var retake: String = _start_again(farm, state)
 	return _yes(farm, line(farm, "ref_lab", { "mass_set": farm.instrument_name(MASS, true), "table": farm.instrument_name(TABLE_ID, true),
-		"tur_mass": SP811.number(tur(farm, MASS), 0), "tur_angle": SP811.number(tur(farm, TABLE_ID), 0) }))
+		"tur_mass": SP811.number(tur(farm, MASS), 1), "tur_angle": SP811.number(tur(farm, TABLE_ID), 1) }) + retake)
+
+
+## The reference has changed: what was read against the old one is read again. The words for it, or "".
+static func _start_again(farm: Node, state: Dictionary) -> String:
+	var begun: Array = STOPS.keys().filter(func(id: String) -> bool: return state[id] > 0 and not stop_done(farm, id))
+	for id: String in begun:
+		state[id] = 0
+	return "" if begun.is_empty() else " " + line(farm, "retake")
 
 
 static func _stop(farm: Node, id: String, step: int, pick: String) -> Dictionary:
@@ -263,6 +294,8 @@ static func _stop(farm: Node, id: String, step: int, pick: String) -> Dictionary
 		return _wrong(farm, line(farm, "hollow"), id)
 	state.heard = true
 	state[id] = step + 1
+	if id == "scale" and stop_done(farm, id):
+		state.scale_on = state.ref
 	return _yes(farm, said)
 
 
@@ -334,6 +367,8 @@ static func is_ok(raw: Variant, certainty: Dictionary) -> bool:
 			return false
 		begun = begun or raw[id] > 0
 		all_done = all_done and raw[id] == STOPS[id]
+	if not raw.scale_on is String or raw.scale_on not in (["tin", "lab"] if raw.scale == STOPS.scale else [""]) or raw.scale_on == "tin" and raw.ref != "tin":
+		return false  # Once the tin is back, it stays the reference.
 	if (raw.ref == "sent") != (raw.back > 0) or begun and not raw.heard or raw.tidied > 0 and raw.heard:
 		return false
 	return (raw.label != "") == (raw.done > 0) and (raw.done == 0 or all_done)

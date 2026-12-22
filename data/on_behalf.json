@@ -1,6 +1,6 @@
 {
-  "_note": "On Behalf Of (slice 440, OnBehalfCase): after Certainty Plus folds, the lab puts the colony's own instruments right. Every number, name and line is [PLACEHOLDER]. model: MORNINGS is how long the caretaker waits for somebody. OIRM_DAYS is how many mornings the biscuit tin is away. WRONG_H is what a wrong answer, or work that rests on nothing, costs in game hours. MASS_KG is the reference mass, FOUND_KG what the scale read with it on, U_KG the scale's uncertainty afterwards (k = 2), SCALE_TOL_KG and ANGLE_TOL_DEG what the canteen and the rover need, for the test uncertainty ratio of the lab's own standards. PLATE_KG is the door plate's reading. ANGLE_DEG is the angle block, OFFSET_DEG what the rover's encoder reads wheels-straight. stops: each step has one option in `right`; the others say why not. {tokens} are filled by OnBehalfCase.words().",
-  "model": { "MORNINGS": 14, "OIRM_DAYS": 2, "WRONG_H": 0.5, "MASS_KG": 5, "FOUND_KG": 5.42, "U_KG": 0.002, "SCALE_TOL_KG": 0.02, "PLATE_KG": 5, "PLATE_SET_KG": 20, "ANGLE_DEG": 10, "ANGLE_TOL_DEG": 1, "OFFSET_DEG": 12 },
+  "_note": "On Behalf Of (slice 440, OnBehalfCase): after Certainty Plus folds, the lab puts the colony's own instruments right. Every number, name and line is [PLACEHOLDER]. model: MORNINGS is how long the caretaker waits for somebody. OIRM_DAYS is how many mornings the biscuit tin is away. WRONG_H is what a wrong answer, or work that rests on nothing, costs in game hours. MASS_KG is the reference mass, FOUND_KG what the scale read with it on, U_KG the uncertainty on the tin's certificate (k = 2). SCALE_TOL_KG and ANGLE_TOL_DEG are what the canteen and the rover need, SCALE_RES_KG and ANGLE_RES_DEG one digit of each. The bench's own formula (OnBehalfCase.budget) makes of them the test uncertainty ratio of the lab's standards and the scale's as-left uncertainty {u}, which depends on what it was measured against; {cert_u} is always the tin's certificate. PLATE_KG is the door plate's reading. ANGLE_DEG is the angle block, OFFSET_DEG what the rover's encoder reads wheels-straight. stops: each step has one option in `right`; the others say why not. {tokens} are filled by OnBehalfCase.words().",
+  "model": { "MORNINGS": 14, "OIRM_DAYS": 2, "WRONG_H": 0.5, "MASS_KG": 5, "FOUND_KG": 5.42, "U_KG": 0.002, "SCALE_TOL_KG": 0.03, "SCALE_RES_KG": 0.001, "ANGLE_RES_DEG": 0.1, "PLATE_KG": 5, "PLATE_SET_KG": 20, "ANGLE_DEG": 10, "ANGLE_TOL_DEG": 1, "OFFSET_DEG": 12 },
   "who": "Dot Plimsoll",
   "verb_talk": "Talk to Dot Plimsoll",
   "verb_work": "Take a look",
@@ -35,7 +35,7 @@
   "talk_sent": "“The tin is on its way to OIRM. It’s back on the morning of day {back}. I put a note in saying please.”",
   "certificate": [
     "OIRM CERTIFICATE OF CALIBRATION",
-    "Mass, {mass} kg: ({mass} ± {u}) kg, k = 2",
+    "Mass, {mass} kg: ({mass} ± {cert_u}) kg, k = 2",
     "Angle block, {at1}°: ({at1} ± 0.1)°, k = 2",
     "Calibrated two years ago. Next due: one year ago.",
     "Under it, in pencil: “Still shiny. D.P.”"
@@ -48,6 +48,7 @@
   "ref_tin": "It was right two years ago. Its interval ran out a year ago, and nobody can say what it is today, so it can’t vouch for the scale, the door or the rover. “But it’s so shiny,” says Dot. Then: “Oh. So was the sticker.”",
   "ref_send": "The tin goes to OIRM. It’s back on the morning of day {back}, with a certificate that is true today.",
   "ref_lab": "Your {mass_set} and {table} are in date, and {tur_mass} and {tur_angle} times better than the scale and the rover need. That will hold up all three. Dot puts the lid back on the tin, gently.",
+  "retake": "What you read before was real, but you compared it with something that vouches for nothing. Take those readings again.",
   "ref_sent_already": "The tin is at OIRM until the morning of day {back}.",
   "lab_missing": "The lab’s {name} isn’t in service here. The tin can still go to OIRM.",
   "lab_fault": "The lab’s {name} is {why}. Put that right first, or send the tin to OIRM.",
@@ -83,7 +84,7 @@
     "scale": {
       "name": "The canteen scale",
       "out": "It stands dark with a card on its hook. Awaiting somebody who measures.",
-      "mark": "({mass} ± {u}) kg. Hello.",
+      "mark": "({mass} ± {u}) kg\nHello.",
       "done": "“({mass} ± {u}) kg. Hello.” That’s with {mass} kg on it. As-found and as-left are on a card beside it, and lunch is on time.",
       "steps": [
         {
@@ -108,7 +109,7 @@
           "say": "It says {mass} kg with the {mass} kg mass on it. One line is left on the card: as-left.",
           "right": "honest",
           "options": {
-            "exact": { "caption": "Exactly {mass} kg", "said": "Nothing is exactly anything. The mass itself is only known to ± {u} kg, so the scale can’t be known better than that." },
+            "exact": { "caption": "Exactly {mass} kg", "said": "Nothing is exactly anything. What you hung on it is only known to about ± {u} kg, so the scale can’t be known better than that." },
             "honest": { "caption": "({mass} ± {u}) kg", "said": "As-left: ({mass} ± {u}) kg, k = 2. The scale clears its throat and says hello." },
             "fine": { "caption": "Fine", "said": "Fine is a colour of sticker. How close is it, and how sure are you?" }
           }

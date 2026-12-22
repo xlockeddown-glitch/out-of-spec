@@ -53,7 +53,7 @@ func test_each_one_changes_for_good_when_it_is_right() -> String:
 		Case.go(GameState, "ref", "lab")
 		_do(colony, "scale")
 		var mark: Label3D = colony.props["scale"].get_node(^"Mark")
-		if not mark.visible or mark.text != "(5.000 ± 0.002) kg. Hello." or after.cards["scale"].visible or not after.cards["door"].visible:
+		if not mark.visible or mark.text != "(5.000 ± 0.006) kg\nHello." or after.cards["scale"].visible or not after.cards["door"].visible:
 			_problem("The scale: %s" % mark.text)
 		_do(colony, "door")
 		if after._leaf.size() != OnBehalfProps.LEAF.size() or after._leaf.keys().any(func(part: Node3D) -> bool: return part.position.x >= after._leaf[part].x) or colony.props["door"].get_node(^"Mark").text != "After you":
@@ -89,7 +89,7 @@ func test_each_one_changes_for_good_when_it_is_right() -> String:
 			_problem("Dot goes home, and the three stay right.")
 		GameState.certainty_state = {}
 		GameState.certainty_changed.emit()
-		if colony.props["rover"].visible or after.is_processing() or not mark.visible or mark.text != CertaintyCase.line("wonky/scale/mark"):
+		if colony.props["rover"].visible or after.is_processing() or not mark.visible or mark.text != CertaintyCase.line("wonky/scale/mark") or not is_equal_approx(mark.pixel_size, 0.006) or colony.props["door"].get_node(^"Mark").position != Vector3(0, 2.6, 0):
 			_problem("Another farm starts afresh: %s" % mark.text)
 		colony.free())
 
