@@ -175,6 +175,7 @@ func test_she_still_lifts_each_front_leg_and_nothing_else() -> String:
 	var kept: bool = GameSettings.reduced_effects()
 	GameSettings.set_reduced_effects(false)
 	var problem: String = await _shown(func(_dome: Node, row: ShowTanks) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 0.0)  # she lifts a leg from dusk on
 		for id: String in IDS:
 			var tank: ShowTank = row.tanks[id].get_node("ShowTank")
 			tank.set_process(false)

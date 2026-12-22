@@ -279,6 +279,9 @@ func test_a_molt_a_sulk_and_a_roach_come_first() -> String:
 		# A molt.
 		for stage: Array in [[Molts.length("cobalt_sentinel") - 1.0, Molts.Stage.PRE_MOLT], [Molts.length("cobalt_sentinel") - 0.01, Molts.Stage.MOLTING], [0.2, Molts.Stage.SOFT]]:
 			GameState.last_molts["cobalt_sentinel"] = GameClock.elapsed_days - float(stage[0])
+			_frames(dome, 1, 0.1)
+			if stage[1] == Molts.Stage.MOLTING and cobalt._model.get("pace") != 0.0:
+				return "On her back she walks nowhere."
 			_frames(dome, 30, 1.0)
 			if cobalt._molt != stage[1] or cobalt._habits.shown != -1 or cobalt.habit_text() != "":
 				return "%s: her molt comes before her habits." % Molts.Stage.keys()[stage[1]]
@@ -327,6 +330,9 @@ func test_she_walks_slowly_once_and_not_under_the_lens() -> String:
 		camera.global_transform = room
 		cobalt._process(0.1)
 		var rig := cobalt._model as TarantulaRig
+		var plush := cobalt._model as PlushSpider
+		if plush != null and plush.pace != cobalt._habits.pace:
+			return "A plush one walks on her own legs too."
 		if cobalt._habits.pace <= 0.0 or (rig != null and rig.pace != cobalt._habits.pace) or cobalt.tarantula.position.distance_to(noon) > cobalt._habits._span * 0.1:
 			return "She sets off slowly, on her own legs."
 		_frames(dome, 30, 1.0)

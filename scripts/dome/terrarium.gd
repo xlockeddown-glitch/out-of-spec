@@ -328,10 +328,17 @@ func _keep_habits(delta: float) -> bool:
 		_home = _habits.at
 		_content_turn += _habits.turn - _habit_turn
 		_habit_turn = _habits.turn
+	if dish != null and dish._moved:
+		return moved
+	# On her back, and soft after it, she walks nowhere.
+	var pace: float = 0.0 if _molt in [Molts.Stage.MOLTING, Molts.Stage.SOFT] else _habits.pace
 	var rig := _model as TarantulaRig
-	if rig != null and (dish == null or not dish._moved):
+	if rig != null:
 		rig.rests = _habits.rests()
-		rig.pace = _habits.pace
+		rig.pace = pace
+	var plush := _model as PlushSpider
+	if plush != null:
+		plush.pace = pace
 	return moved
 
 

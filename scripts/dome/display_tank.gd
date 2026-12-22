@@ -30,3 +30,5 @@ func _process(delta: float) -> void:
 	if _habits.step(delta, calm, calm and SpiderHabits.lens_near(self)):
 		_her.position = _habits.at
 		_her.rotation.y = _faces + deg_to_rad(_habits.turn)
+	if _her is PlushSpider:
+		(_her as PlushSpider).pace = _habits.pace
