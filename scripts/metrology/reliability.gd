@@ -8,13 +8,16 @@ extends RefCounted
 ## were on time, after at least half the interval (the farm's own rule, "interval_evidence"). A verdict on
 ## TODAY's interval takes only those that had been in use for half of it to all of it: one that passed
 ## after 5 days says little about an interval of 11, and one that failed after 9 says little against 4.
+## A failure shortens the interval at once, so it often leaves that group while shorter passes stay: the share
+## leans to the good side, and the page says so.
 ##
 ## False accept risk: the probability that the true error e is outside ±MPE AND the error found y is inside
 ## the acceptance limit ±A. That is the joint (unconditional) probability, for the population of
 ## calibrations like this one, not for the one result:
 ##   P = 2 × ∫[MPE, ∞) φ(e; σ) × (Φ((A − e) / u) − Φ((−A − e) / u)) de
 ##   e ~ N(0, σ), y = e + the measurement's error ~ N(0, u), u = U / k from the record
-##   σ = √(s² − u²): s is the root mean square of the errors found, and holds the measurement's too
+##   σ = √(s² − w²): s is the root mean square of the errors found. It holds the error of each measurement
+##   too, so w, the root mean square of those records' own u, is taken out
 ##
 ## Numbers and words marked so are [PLACEHOLDER] until Ryan approves them.
 
@@ -163,10 +166,11 @@ static func _is_whole(record: Dictionary) -> bool:
 
 ## What the log says of one instrument whose interval is `interval` days today:
 ## { "count", "passed": on time; "near", "near_passed": of those, used for half of today's interval to all of it;
-## "errors": the errors found on time; "at_longest"; "verdict"; "left_out": reason -> how many;
+## "errors": the errors found on time; "noise": the RMS of the standard uncertainties they were found with; "at_longest"; "verdict"; "left_out": reason -> how many;
 ## "pass": the newest sound pass, or {} }
 static func of(log: Array[Dictionary], instrument_id: String, interval: int, by_distance: bool = false) -> Dictionary:
 	var errors: Array[float] = []
+	var noise: Array[float] = []
 	var out: Dictionary = { "count": 0, "passed": 0, "near": 0, "near_passed": 0, "errors": errors, "at_longest": false,
 		"left_out": {}, "pass": {} }
 	for record: Dictionary in log:
@@ -182,6 +186,9 @@ static func of(log: Array[Dictionary], instrument_id: String, interval: int, by_
 		out["count"] += 1
 		out["passed"] += passed
 		errors.append(float(record["as_found"]))
+		# Its own, since the standard or the operator can have been another. Without one nothing is taken out.
+		var expanded: Variant = record.get("standard_uncertainty")
+		noise.append(float(expanded) / CalUncertainty.coverage_factor() if (expanded is float or expanded is int) and is_finite(expanded) else 0.0)
 		# A counted PASS always asks for a longer interval. One that got none is at its longest.
 		out["at_longest"] = record.get("result") == CalUncertainty.PASS and int(record.get("interval_days", 0)) <= int(record.get("previous_interval_days", 0))
 		# Half the distance also counts as half the use, however few days it took.
@@ -189,13 +196,14 @@ static func of(log: Array[Dictionary], instrument_id: String, interval: int, by_
 		if days <= interval and (by_distance or days >= ceili(interval / 2.0)):
 			out["near"] += 1
 			out["near_passed"] += passed
+	out["noise"] = spread(noise)
 	out["verdict"] = verdict(out["near_passed"], out["near"], out["at_longest"])
 	return out
 
 
 ## The false accept risk of calibrations like `record`, a pass, for an instrument that came back with these
-## errors: { "risk", "found": s, "true": σ, "u" }, or {} when there is not enough to say.
-static func risk_of(record: Dictionary, errors: Array[float]) -> Dictionary:
+## errors, found with a standard uncertainty of `noise`: { "risk", "found": s, "true": σ, "u" }, or {} when there is not enough to say.
+static func risk_of(record: Dictionary, errors: Array[float], noise: float) -> Dictionary:
 	if record.is_empty() or errors.size() < FEWEST:
 		return {}
 	for key: String in ["standard_uncertainty", "acceptance_limit"]:
@@ -204,7 +212,7 @@ static func risk_of(record: Dictionary, errors: Array[float]) -> Dictionary:
 	# The record's "standard_uncertainty" is the expanded one, U.
 	var u: float = float(record["standard_uncertainty"]) / CalUncertainty.coverage_factor()
 	var found: float = spread(errors)
-	var sigma: float = true_spread(found, u)
+	var sigma: float = true_spread(found, noise)
 	return { "risk": false_accept(record["mpe"], record["acceptance_limit"], sigma, u), "found": found, "true": sigma, "u": u }
 
 

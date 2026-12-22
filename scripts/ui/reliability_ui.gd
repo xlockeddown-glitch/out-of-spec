@@ -15,12 +15,12 @@ const LONG: String = "Too long by the farm's own records: %s."
 const ONLY_SAYS: String = " This page only looks. Your intervals still change by themselves, one calibration at a time."
 
 const INTERVALS: String = "END-OF-PERIOD RELIABILITY, AS OBSERVED"
-const INTERVALS_NOTE: String = "How many were found in tolerance, of the calibrations that were on time and against a traceable standard. The verdict is about today's interval, so it takes only those that had been in use for half of it to all of it, and at least %s of them. The farm's goal is %s in tolerance. The limits in brackets are 90 %% confidence limits for the true reliability. TOO LONG means that even the upper one is under the goal, and GOOD or COULD BE LONGER that even the lower one is over it."
+const INTERVALS_NOTE: String = "How many were found in tolerance, of the calibrations that were on time and against a traceable standard. The verdict is about today's interval, so it takes only those that had been in use for half of it to all of it, and at least %s of them. The farm's goal is %s in tolerance. The limits in brackets are 90 %% confidence limits for the true reliability. TOO LONG means that even the upper one is under the goal, and GOOD or COULD BE LONGER that even the lower one is over it. A failure shortens the interval at once, so it often drops out of this group while shorter passes stay: the share leans to the good side."
 const INTERVALS_HEAD: Array[String] = ["Instrument", "Interval", "In tolerance, on time", "Of those, near today's interval", "Reliability (90 % limits)", "Verdict", "Not counted"]
 const USE_NOTE: String = "Marked *: it wears with use too, so a bad count can come from hard use and not from the days."
 
 const RISKS: String = "FALSE ACCEPT RISK (PFA), ESTIMATED"
-const RISKS_NOTE: String = "The probability that a calibration like the newest pass finds an instrument that is really out of tolerance, and passes it. It is about all such calibrations, and not about that one result. It takes the errors to be normally distributed around zero, as wide as those found on time, less what the measurement itself adds. From so few calibrations it is a rough figure. The farm's goal is %s or less."
+const RISKS_NOTE: String = "The probability that a calibration like the newest pass finds an instrument that is really out of tolerance, and passes it. It is about all such calibrations, and not about that one result. It takes the errors to be normally distributed around zero, as wide as those found on time, less what the measurements themselves add. From so few calibrations it is a rough figure. The farm's goal is %s or less."
 const RISKS_HEAD: Array[String] = ["Instrument", "Newest pass", "Acceptance limit", "U (k = %s)", "Spread found (RMS)", "False accept risk"]
 
 const NOT_ENOUGH: String = "Not enough data"
@@ -125,7 +125,7 @@ static func _risk_row(row: Dictionary) -> Dictionary:
 		cells[1] = "Day %s: %s" % [said["day"], said["as_found"]]
 		cells[2] = "±" + str(said["limit"]) if said.has("limit") else ""
 		cells[3] = str(said.get("u", ""))
-	var risk: Dictionary = Reliability.risk_of(last, errors)
+	var risk: Dictionary = Reliability.risk_of(last, errors, row["noise"])
 	if errors.size() >= Reliability.FEWEST:
 		var size: float = Reliability.spread(errors)
 		var places: int = clampi(1 - floori(log(size) / log(10.0)) if size > 0.0 else 0, HandbookUI._bench_places(sensor), HandbookUI.MOST_PLACES)
