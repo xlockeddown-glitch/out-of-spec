@@ -84,6 +84,7 @@ func _ready() -> void:
 	_close.pressed.connect(close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.chet_changed.connect(_changed)
+	GameState.hut_changed.connect(_changed)
 	GameState.farm_loaded.connect(_changed)
 	_fit()
 	_refresh()
@@ -235,6 +236,9 @@ func _build_step(card: VBoxContainer, stage: String) -> void:
 			_button(card, "hear", line("ui_back"))
 		"done":
 			_text(card, line("ui_done" if CertaintyCase.stage_of(GameState) == "" else "ui_done_called"))
+			# Part 2: his hut (slice 437). The notebook, once it is over or someone else is on shift.
+			if GameState.hut_stage != "":
+				_button(card, "hut", HutUI.radio_caption())
 
 
 # --- Doing --------------------------------------------------------------------------
@@ -250,6 +254,9 @@ func button_for(key: String) -> Button:
 ## Lock the jobs while the host answers.
 func _job(key: String) -> void:
 	if _busy or _closing or button_for(key) == null:
+		return
+	if key == "hut":
+		_open_hut()
 		return
 	var parts: PackedStringArray = key.split(":")
 	_busy = true
@@ -278,6 +285,15 @@ func _job(key: String) -> void:
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	_refresh()
+
+
+## The hut takes this screen's place, and gives the focus back to where it was before both.
+func _open_hut() -> void:
+	var from: Node = get_parent()
+	_closing = true
+	from.remove_child(self)
+	queue_free()
+	HutUI.open_for(from)
 
 
 func _changed() -> void:

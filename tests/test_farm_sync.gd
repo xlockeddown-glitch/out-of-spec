@@ -20,6 +20,7 @@ const NO_SIGNAL: Array[String] = [
 	"river_secret",
 	"old_std_secret",  # The old standards' true errors stay on the host.
 	"chet_secret",  # How far off Chet's eye is stays on the host.
+	"hut_secret",  # What nobody has measured yet in his hut stays there too (slice 437).
 	"barrel_secret",  # The span error and true mass stay on the host (slice 385).
 	"marmalade_secret",  # Only the host sees the true pressure shift and drum contents (slice 394).
 	"hygro_secret",  # The old hygrometer's true errors and the true night stay on the host.
@@ -92,6 +93,7 @@ func _worn() -> GameStateScript:
 	gs.certainty_state = CertaintyCase.begin(1).merged({ "heard": true, "ever": { "hygrometer": 1 } }, true)
 	gs.old_std_state.merge({ "heard": true, "runs": { "mass": { "a": -0.26 }, "block": {}, "thermometer": {} } }, true)
 	gs.chet_state.merge({ "heard": true, "guesses": { "can": 13.0 } }, true)
+	gs.hut_state.merge({ "begun": true, "scale": 0.3, "looked": true }, true)
 	_play(gs, 1, 6)
 	return gs
 
@@ -148,6 +150,7 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	var gs: GameStateScript = GameStateScript.new()
 	var expected: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER
 	expected.append("maybe_holder")  # Guests only (slice 376).
+	expected.append("hut_holder")
 	expected.append("well_crew")  # Guests only: who is on the drill rig.
 	gs.free()
 	for field: String in expected:

@@ -297,13 +297,19 @@ func _add_card_rows(id: String) -> void:
 	var cards: Array = GameState.robot_cards(id)
 	_add_proposal_rows(id)
 	if not cards.is_empty():
-		_rows.add_child(PlanBoardUI._label("    " + JigProposal.grade_text(JigProposal.grade(cards)), DIM, 18))
+		_rows.add_child(PlanBoardUI._label("    " + JigProposal.works_as(cards), DIM, 18))
+	if ReviewPlan.in_force(GameState.robots[id]):
+		for text: String in ReviewPlan.panel_lines(GameState.robots[id]):
+			_rows.add_child(PlanBoardUI._label("    " + text, TEXT, 18))
 	for i: int in cards.size():
 		if cards[i]["job"] == GameState.JOB_CALIBRATE:
-			var asks: bool = cards[i].get("ask", false)
-			_add_card_button("CARD %s: %s" % [SP811.integer(i + 1), "LET IT SIGN BY ITSELF" if asks else "MAKE IT ASK YOU FIRST"],
-				"%s ask %d" % [id, i], FarmCommands.request.bind(&"set_robot_card_ask", [id, i, not asks]),
-				"It calibrates by itself." if asks else "It asks you first.")
+			var now: String = ReviewPlan.how_of(cards[i])
+			_rows.add_child(PlanBoardUI._label("    Card %s now: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + now)], TEXT, 18))
+			for how: String in ReviewPlan.HOWS:
+				if how != now:
+					_add_card_button("CARD %s, CHANGE TO: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + how)],
+						"%s signs %d %s" % [id, i, how], FarmCommands.request.bind(&"set_robot_card_signing", [id, i, how]),
+						JigProposal.line("signing_done/" + how), "%s signs %d " % [id, i])
 		_add_card_button("REMOVE CARD %s: %s" % [SP811.integer(i + 1), GameState.robot_card_text(cards[i])],
 			"%s remove %d" % [id, i], FarmCommands.request.bind(&"remove_robot_card", [id, i]), "Card removed.")
 	if cards.size() >= GameState.robot_card_slots():
@@ -372,18 +378,19 @@ func _on_how_pressed(id: String) -> void:
 	_focus_row(id + " how", id + " ")
 
 
-func _add_card_button(text: String, row: String, action: Callable, done: String) -> void:
+func _add_card_button(text: String, row: String, action: Callable, done: String, near: String = "") -> void:
 	var button: Button = PlanBoardUI._button(text)
 	button.set_meta(&"row", row)
-	button.pressed.connect(_on_card_pressed.bind(row, action, done))
+	button.pressed.connect(_on_card_pressed.bind(row, action, done, near))
 	_rows.add_child(button)
 
 
-func _on_card_pressed(row: String, action: Callable, done: String) -> void:
+## `near` is where the focus goes if this row is gone after it.
+func _on_card_pressed(row: String, action: Callable, done: String, near: String = "") -> void:
 	_armed_id = ""
 	_show_result(await action.call(), done)
 	_refresh()
-	_focus_row(row, row.get_slice(" ", 0) + " ")
+	_focus_row(row, near if near != "" else row.get_slice(" ", 0) + " ")
 
 
 func _on_order_pressed(id: String) -> void:

@@ -9,7 +9,7 @@ const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
 const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
-	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo"}
+	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -41,6 +41,8 @@ const CAMPERS := {
 	# The Quiet House (slice 422).
 	"philippa": {"scale": 0.72, "width": 2.6, "cloth": Color("#8f6fa8"), "pants": Color("#5b4a6b"), "boots": Color("#8a3f3a"), "skin": Color("#f0c8a8"), "hair": Color("#d9d6dc"), "trim": Color("#f3dccb")},
 	"bertram": {"scale": 0.78, "width": 3.0, "cloth": Color("#4f6f78"), "pants": Color("#3a3d4c"), "boots": Color("#2f2b33"), "skin": Color("#c98f63"), "hair": Color("#2a2028"), "trim": Color("#fff6e6")},
+	# Three Shifts as Chet (slice 437) [PLACEHOLDER].
+	"chet": {"scale": 0.76, "width": 2.7, "cloth": Color("#c8ec3c"), "pants": Color("#4a5670"), "boots": Color("#5b3a2a"), "skin": Color("#eab48e"), "hair": Color("#9a5a2c"), "trim": Color("#ff8a2a")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -280,7 +282,7 @@ func _build() -> void:
 			_rill()
 		"tamsin", "ferro", "posy", "dov", "quade", "aggie", "wendell", "juniper":
 			_camper(CAMPERS[npc_id])
-		"philippa", "bertram":
+		"philippa", "bertram", "chet":
 			_camper(CAMPERS[npc_id])
 
 
@@ -343,6 +345,12 @@ func _camper(look: Dictionary) -> void:
 			_box(_upper, Vector3(0, 0.6, -0.95), Vector3(2.2, 2.4, 0.16), trim)
 			for side: float in SIDES:
 				_box(_head, Vector3(side * 0.62, 1.55, -1.22), Vector3(0.8, 0.18, 0.12), hair).rotation.z = -side * 0.3
+		"chet":  # A neon vest with bright bands, a big moustache, and a pencil he hasn't needed.
+			for up: float in [0.35, 1.25]:
+				_box(_upper, Vector3(0, up, 0), Vector3(2.8, 0.32, 1.72), Color("#f4f6ea"))
+			_box(_upper, Vector3(0, 0.9, -0.84), Vector3(0.2, 2.2, 0.08), trim)
+			_box(_head, Vector3(0, 0.5, -1.26), Vector3(1.7, 0.4, 0.22), hair)
+			_box(_head, Vector3(1.36, 1.5, -0.3), Vector3(0.18, 0.2, 1.5), Color("#ffca70"))
 	if look["cloth"] == OVERALL:
 		var patch := Label3D.new()
 		patch.name = "PocketB"

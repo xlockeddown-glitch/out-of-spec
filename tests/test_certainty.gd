@@ -57,6 +57,7 @@ func test_it_calls_a_trusted_farm_some_mornings_after_chet() -> String:
 		if farm.certainty_state != {} or farm.certainty_step("hear").ok or farm.quest_state.has("all_gauges_are_fine"):
 			return "Nobody calls before Chet's quest is done."
 		chet_done(farm, 7)
+		farm.hut_state.done = 7  # His three shifts too: the next test is about those.
 		Base.sleep(farm)
 		if farm.certainty_stage != "":
 			return "The next morning is too soon."
@@ -74,6 +75,28 @@ func test_it_calls_a_trusted_farm_some_mornings_after_chet() -> String:
 		if farm.certainty_stage != "called" or int(farm.certainty_state.called) != GameClock.get_day_index():
 			return "It should call now: %s" % farm.certainty_state
 		return "" if said.any(func(text: String) -> bool: return text.contains("I've been bought")) else "The phone should say so: %s" % [said])
+
+
+## His three shifts come first: the call waits while they are offered or under way, not for ever.
+func test_it_waits_for_his_three_shifts() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		chet_done(farm, 7)
+		var first: int = 7 + int(CertaintyCase.num("DAYS_AFTER"))
+		var last: int = first + int(CertaintyCase.num("HUT_WAIT"))
+		if last != first + 10:
+			return "It waits 10 days more at most."
+		for begun: bool in [false, true]:
+			farm.hut_state = HutCase.clean()
+			farm.hut_state.begun = begun
+			if farm.hut_stage != ("soup" if begun else "ready"):
+				return "The hut should be open: %s" % farm.hut_stage
+			for day: int in range(7, last + 3):
+				if CertaintyCase.is_due(farm, day) != (day >= last):
+					return "Begun %s: day %d is wrong." % [begun, day]
+		farm.hut_state.done = first + 2
+		if CertaintyCase.is_due(farm, first - 1) or not CertaintyCase.is_due(farm, first) or not CertaintyCase.is_due(farm, first + 3):
+			return "With the shifts done it calls from day %d on, as before." % first
+		return "")
 
 
 func test_the_steps_in_order_and_who_may_take_them() -> String:
