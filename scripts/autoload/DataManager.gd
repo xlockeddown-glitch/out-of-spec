@@ -58,6 +58,7 @@ const DATA_FILES: Dictionary = {
 	&"door_grease": "res://data/door_grease.json",
 	&"short_measure": "res://data/short_measure.json",
 	&"give_or_take": "res://data/give_or_take.json",
+	&"chet_shifts": "res://data/chet_shifts.json",
 	&"form_t4": "res://data/form_t4.json",
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",

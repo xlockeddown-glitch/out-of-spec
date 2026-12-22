@@ -15,6 +15,7 @@ const ACTIONS: Array[StringName] = [
 	&"plant_balance", &"plant_deliver",
 	&"downstream_talk", &"downstream_water", &"downstream_old_one",
 	&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure", &"chet_notch", &"chet_lever",
+	&"hut_start", &"hut_leave", &"hut_lever", &"hut_scale", &"hut_odd", &"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door",
 	&"old_std_hear", &"old_std_run", &"old_std_call", &"old_std_effect", &"old_std_file",
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
@@ -219,6 +220,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return refusal(action, OldStandards.line("not_here"))
 	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, ChetCase.line("not_here"))
+	if reason == "" and str(action).begins_with("hut_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, HutCase.line("not_here"))
 	if reason == "" and action == &"certainty_step" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, CertaintyCase.line("not_here"))
 	if reason == "" and action == &"lay_substrate" and _farm().place_of(player_id) != ZonePresence.DOME:

@@ -29,6 +29,7 @@ signal downstream_changed  # Rick's river quests (slice 391)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal chet_changed  # Give or Take, part 1: Chet on the radio
+signal hut_changed  # Give or Take, part 2: the shifts in his hut
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
@@ -578,6 +579,14 @@ var chet_secret: Dictionary = {}
 var chet_stage: String:
 	get:
 		return ChetCase.stage_of(self)
+## Give or Take, part 2: the three shifts as Chet, and what is still to be measured in his hut. That
+## is the host's alone: FarmSync never sends hut_secret. hut_holder is who is on shift, this visit.
+var hut_state: Dictionary = HutCase.clean()
+var hut_secret: Dictionary = {}
+var hut_holder: String = ""
+var hut_stage: String:
+	get:
+		return HutCase.stage_of(self)
 ## The dome door test (slice 405). The secret is the true leak, for the host only.
 var door_state: Dictionary = {}
 var door_secret: Dictionary = {}
@@ -1650,6 +1659,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
+	"hut_state", "hut_secret",
 	"transfer_state",
 	"certainty_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
@@ -1672,7 +1682,7 @@ const NOT_SAVED: Array[String] = [
 	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
-	"chet_stage",
+	"chet_stage", "hut_stage", "hut_holder",
 	"transfer_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage",
@@ -2067,6 +2077,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return ChetCase.problem(data["chet_state"])
 	if data.has("chet_secret") and ChetCase.secret_problem(data["chet_secret"]) != "":
 		return ChetCase.secret_problem(data["chet_secret"])
+	if data.has("hut_state") and HutCase.problem(data["hut_state"]) != "":
+		return HutCase.problem(data["hut_state"])
+	if data.has("hut_secret") and HutCase.secret_problem(data["hut_secret"]) != "":
+		return HutCase.secret_problem(data["hut_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2513,6 +2527,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	marmalade_changed.emit()
 	old_std_changed.emit()
 	chet_changed.emit()
+	hut_changed.emit()
 	door_changed.emit()
 	transfer_changed.emit()
 	short_changed.emit()
@@ -2524,6 +2539,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		claim_quests()
 	old_std_quests()
 	chet_quests()
+	hut_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2587,6 +2603,7 @@ func _nudge_surface_rovers() -> void:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
+	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -2637,6 +2654,8 @@ func put_farm(data: Dictionary) -> void:
 			survey_secret = {}
 		elif field == "chet_secret" and FarmCommands.guest:
 			chet_secret = {}
+		elif field == "hut_secret" and FarmCommands.guest:
+			hut_secret = {}
 		elif field == "hygro_secret" and FarmCommands.guest:
 			hygro_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
@@ -7095,6 +7114,7 @@ func _on_day_started(day: int) -> void:
 	_in_transit.clear()
 	if not FarmCommands.guest:
 		_walkers().drop_passengers()
+		HutCase.free_seat(self)  # A shift ends with the day; its steps are kept.
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -8595,6 +8615,7 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
 	SurveyCase.arrived(self, place)  # slice 406: Orin's call
+	HutCase.tidy(self)
 	if place != MineDepth.ZONE and not FarmCommands.guest and bad_air_until.erase(player_id):
 		mine_changed.emit()
 	if place == Shuttle.OUTER_MOONS and depth == 0:
@@ -17315,6 +17336,59 @@ func chet_notch(player_id: String = "") -> Dictionary:
 
 func chet_lever(player_id: String = "") -> Dictionary:
 	return ChetCase.lever(self, _player(player_id))
+
+
+# --- Give or Take, part 2: three shifts as Chet (scripts/quest/hut_case.gd) ---------
+
+func hut_quests() -> void:
+	if FarmCommands.guest or hut_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, HutCase.QUESTS):
+		quests_changed.emit()
+
+
+func hut_start(player_id: String = "") -> Dictionary:
+	return HutCase.start(self, _player(player_id))
+
+
+func hut_leave(player_id: String = "") -> Dictionary:
+	return HutCase.leave(self, _player(player_id))
+
+
+func hut_lever(player_id: String = "") -> Dictionary:
+	return HutCase.lever(self, _player(player_id))
+
+
+func hut_scale(job: String, player_id: String = "") -> Dictionary:
+	return HutCase.scale(self, _player(player_id), job)
+
+
+func hut_odd(index: int, player_id: String = "") -> Dictionary:
+	return HutCase.odd(self, _player(player_id), index)
+
+
+func hut_sum(answer: String, player_id: String = "") -> Dictionary:
+	return HutCase.sum(self, _player(player_id), answer)
+
+
+func hut_bag(count: int, player_id: String = "") -> Dictionary:
+	return HutCase.bag(self, _player(player_id), count)
+
+
+func hut_fan(answer: String, player_id: String = "") -> Dictionary:
+	return HutCase.fan(self, _player(player_id), answer)
+
+
+func hut_turn(by: int, player_id: String = "") -> Dictionary:
+	return HutCase.turn(self, _player(player_id), by)
+
+
+func hut_mark(job: String, player_id: String = "") -> Dictionary:
+	return HutCase.mark(self, _player(player_id), job)
+
+
+func hut_door(player_id: String = "") -> Dictionary:
+	return HutCase.door(self, _player(player_id))
 
 
 # --- The Marmalade Patch (slice 381) ------------------------------------------
