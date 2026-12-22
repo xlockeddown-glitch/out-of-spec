@@ -3,6 +3,7 @@
   "lines": {
     "leaflet": "[PLACEHOLDER] [Bunting] VISIT HULLABALOO! Mars has a third moon now! We painted it ourselves! Voucher enclosed: one day trip, whole party, FREE! Hand it in at the shuttle terminal!",
     "voucher_held": "[PLACEHOLDER] Leaflet voucher: the first trip is free for the whole party. It works once.",
+    "voucher_total": "[PLACEHOLDER] To Hullabaloo: %s CR in total, on the leaflet's voucher.",
     "phobos_first": "[PLACEHOLDER] The shuttle has no chart for Hullabaloo yet. Fly to Phobos once, and the chart comes with it.",
     "bunting_far": "[PLACEHOLDER] Bunting is up on Hullabaloo. If you listen hard, you can nearly hear them.",
     "console": "BROCHURE EXPRESS",

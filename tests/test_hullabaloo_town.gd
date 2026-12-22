@@ -384,8 +384,35 @@ func test_the_terminal_shows_it_once_somebody_has_been_to_phobos() -> String:
 		var card: ShuttleUI.PlaceCard = ui._moon_cards[Shuttle.HULLABALOO]
 		if not card.book.is_visible_in_tree() or card.book.disabled or card.price.text != "0 CR":
 			return "The voucher makes it free, with an empty wallet: '%s', '%s'." % [card.price.text, card.why.text]
+		var free: String = Hullabaloo.line("voucher_total") % SP811.integer(0)
+		var paid: String = Shuttle.text("terminal_total") % SP811.integer(Shuttle.fare())
+		var said: Array[String] = ShuttleUI.party_lines(true, [])
+		if not said.has(free) or not said.has(paid) or not ui._lines.get_children().any(func(line: Node) -> bool: return line is Label and (line as Label).text == PlayerText.clean(free)):
+			return "The totals follow the voucher, and the other moons cost what they did: %s." % [said]
+		GameState.hullabaloo_voucher = Hullabaloo.USED
+		said = ShuttleUI.party_lines(true, [])
+		GameState.hullabaloo_voucher = Hullabaloo.HELD
+		if said.has(free) or not said.has(paid):
+			return "Spent, it is gone from the totals: %s." % [said]
 		card.book.pressed.emit()
 		await _frames()
 		if seen != [SceneSwitcher.HULLABALOO_SCENE] or GameState.hullabaloo_voucher != Hullabaloo.USED or GameState.credits != 0:
 			return "Pressed, it flies: %s, '%s'." % [seen, ui._status.text]
 		return "")
+
+
+## What they like and what they don't is something the farm can bring: every id is a crop or a dish of the game.
+func test_buntings_gifts_and_dishes_are_real() -> String:
+	var gifts: Dictionary = NpcMoods.definition(Hullabaloo.BUNTING).get("gifts", {})
+	for kind: String in ["liked", "disliked"]:
+		var crops: Array = gifts.get(kind, [])
+		var dishes: Dictionary = (gifts.get("dishes", {}) as Dictionary).get(kind, {})
+		if crops.is_empty() or dishes.is_empty():
+			return "They have something %s of both sorts." % kind
+		for id: String in crops:
+			if not id in GameState.crop_ids():
+				return "'%s' is no crop." % id
+		for id: String in dishes:
+			if Cooking.recipe(id).is_empty():
+				return "'%s' is no dish." % id
+	return ""

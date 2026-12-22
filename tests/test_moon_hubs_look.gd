@@ -108,6 +108,14 @@ func _padded() -> Array[String]:
 	return SceneSwitcher.HUB_SCENES.filter(func(path: String) -> bool: return path != SceneSwitcher.OWN_MOON_SCENE)
 
 
+## Every outpost has its trail of dashes. Only Hullabaloo has none, by design: Ta-Dah has a road instead.
+func _trail_problem(hub: Node, path: String) -> String:
+	var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
+	if path == SceneSwitcher.HULLABALOO_SCENE:
+		return "" if trail == null and hub.has_node("Town/Road") else "%s: a road, and no trail." % path
+	return "" if trail != null and not (trail.get_meta(ZoneTrail.PLACED_META, []) as Array).is_empty() else "%s has lost its trail." % path
+
+
 ## The cute look's pad is one model in the classic pad's room, and nobody can bump into it.
 func test_the_cute_pad_is_flat_and_only_to_look_at() -> String:
 	return preload("res://tests/helpers/look.gd").with_look(true, func() -> String:
@@ -173,7 +181,9 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 			if lying == "" or shapes.has(lying):
 				problem = "%s: no drift, or the same ones as another place: '%s'." % [path, lying]
 			shapes.append(lying)
-			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D  # none in Ta-Dah, which has streets
+			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
+			if _trail_problem(hub, path) != "":
+				problem = _trail_problem(hub, path)
 			for dash: Transform3D in (trail.get_meta(ZoneTrail.PLACED_META, []) if trail != null else []):
 				var off: Vector3 = dash.origin - drift.global_position
 				if _in_drift(Vector2(off.x, off.z)):
@@ -200,7 +210,9 @@ func test_each_pad_has_its_own_paint_and_number() -> String:
 			marks.append(_paint_of(pad, "EE6941"))
 			var pips: Array[Node] = pad.get_node("Pips").get_children()
 			numbers.append(pips.size())
-			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D  # none in Ta-Dah, which has streets
+			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
+			if _trail_problem(hub, path) != "":
+				problem = _trail_problem(hub, path)
 			for node: Node in pips:
 				var pip := node as MeshInstance3D
 				var top: float = (pip.transform * pip.get_aabb()).end.y

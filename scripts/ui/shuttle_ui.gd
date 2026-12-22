@@ -146,6 +146,8 @@ static func party_lines(licensed: bool, others: Array[String]) -> Array[String]:
 	else:
 		out.append(Shuttle.text("terminal_party") % [SP811.integer(others.size() + 1), " and ".join(others)])
 	out.append(Shuttle.text("terminal_total") % SP811.integer(Shuttle.fare() * (others.size() + 1)))
+	if GameState.hullabaloo_voucher == Hullabaloo.HELD and GameState.has_reached(Shuttle.PHOBOS):
+		out.append(Hullabaloo.line("voucher_total") % SP811.integer(Hullabaloo.fare(GameState.hullabaloo_voucher, others.size() + 1)))
 	out.append(Shuttle.text("terminal_licensed") if licensed else Shuttle.text("terminal_unlicensed"))
 	return out
 
