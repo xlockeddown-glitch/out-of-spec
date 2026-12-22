@@ -9,6 +9,7 @@ extends RefCounted
 const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What you had built in its bed was taken up, and all of its stone and credits are back in your stock."
 const PUMP_PHONE_TEXT: String = "COLONY WORKS: We put a pump house on the west bank and cleared the ground round it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const CAMP_PHONE_TEXT: String = "COLONY WORKS: We are keeping a patch of ground west of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
+const B_SHIFT_PHONE_TEXT: String = "COLONY WORKS: We are keeping the ground round an old hatch east of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 
 
 ## Returns how many things were taken up or moved.
@@ -29,7 +30,7 @@ static func settle(gs: Node) -> int:
 		pump_moved += _move_pump_rovers(gs)
 	if pump_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(PUMP_PHONE_TEXT)
-	return taken + moved + pump_taken + pump_moved + _settle_camp(gs)
+	return taken + moved + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs)
 
 
 ## The laundry pod's ground (slice 416), kept free on every farm before it lands. A rover
@@ -40,6 +41,15 @@ static func _settle_camp(gs: Node) -> int:
 	if camp_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(CAMP_PHONE_TEXT)
 	return camp_taken
+
+
+## The ground round the B Shift hatch (slice 420), kept free on every farm the same way.
+static func _settle_b_shift(gs: Node) -> int:
+	var mine: Callable = BShiftHatch.on_footprint
+	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if taken > 0 and gs.is_inside_tree():
+		gs.post_phone(B_SHIFT_PHONE_TEXT)
+	return taken
 
 
 ## Whether a cell is the pump's. In a save from before the pump it is also one under a

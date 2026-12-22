@@ -19,6 +19,8 @@ const ROD_DROP_M: float = 0.8
 ## A rig not bolted down leans a little.
 const LOOSE_TILT_DEG: float = 4.0
 const SPRAY_S: float = 1.2
+## A crewed section under way: the rod sinks half as far as a drilled one and turns this fast.
+const ROD_TURN_RAD_S: float = 6.0
 const RING_S: float = 1.6
 const ORANGE := Color("#e8891c")
 const MUD := Color("#3a2414")
@@ -88,7 +90,12 @@ static func build() -> WellSite:
 	stick.name = "NeedleStick"
 	site._needle.add_child(stick)
 	site.visible = false
+	site.set_process(false)
 	return site
+
+
+func _process(delta: float) -> void:
+	_rod.rotation.y = wrapf(_rod.rotation.y + ROD_TURN_RAD_S * delta, 0.0, TAU)
 
 
 func _ready() -> void:
@@ -99,7 +106,7 @@ func _ready() -> void:
 
 
 func _on_changed() -> void:
-	refresh(GameState.well_state, GameState.claim_state)
+	refresh(GameState.well_state, GameState.claim_state, GameState.well_crew)
 	if not GameState.marmalade_state.is_empty():
 		_needle.rotation.z = needle_roll(GameState.marmalade_state.dial)
 
@@ -109,9 +116,13 @@ static func needle_roll(dial: float) -> float:
 	return -PressureDial.angle_for(dial)
 
 
-func refresh(state: Dictionary, _claim_state: Dictionary = {}) -> void:
+func refresh(state: Dictionary, _claim_state: Dictionary = {}, crew: Dictionary = {}) -> void:
 	var rig: bool = WellRig.has_rig(state)
 	visible = rig
+	var run: bool = rig and bool(crew.get("run", false))
+	set_process(run)
+	if not run:
+		_rod.rotation.y = 0.0
 	if not rig:
 		_seen_tries = -1
 		if is_instance_valid(_solid):
@@ -129,8 +140,8 @@ func refresh(state: Dictionary, _claim_state: Dictionary = {}) -> void:
 	for i: int in _pipes.size():
 		_pipes[i].visible = i < pipes and not done
 	_rod.visible = not done and stage != "set"
-	_rod.position.y = 1.5 - (ROD_DROP_M if int(state.depth) > pipes else 0.0)
-	_needle.rotation.z = needle_roll(float(state.dial))
+	_rod.position.y = 1.5 - (ROD_DROP_M if int(state.depth) > pipes else ROD_DROP_M * 0.5 if run else 0.0)
+	_needle.rotation.z = needle_roll(float(crew.dial) if run else float(state.dial))
 	# The derrick is the solid: it goes when the rig is done (the derrick is hidden) and returns with it.
 	if done and is_instance_valid(_solid):
 		_solid.free()

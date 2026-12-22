@@ -41,6 +41,7 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"wrap_encoder", "label": "WRAP ENCODER" },
 	{ "action": &"open_loom", "label": "LOOM" },
 	{ "action": &"open_quests", "label": "QUESTS" },
+	{ "action": &"open_notebook", "label": "FIELD NOTEBOOK (what you have found)" },
 	{ "action": &"open_skills", "label": "SKILLS" },
 	{ "action": &"open_pets", "label": "PETS" },
 	{ "action": &"open_tags", "label": "TAG OUT AN INSTRUMENT" },

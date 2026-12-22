@@ -16,6 +16,7 @@ const FINDS: Dictionary = {
 	"strays": ["catch"],
 	"everybodys_map_is_wrong": ["sight", "mark", "dig"],
 	"two_lines_and_a_stake": ["stake"],
+	"something_knocks_back": ["knock"],
 	"first_barrel": ["setup", "sell"],
 }
 const EIGHT: Array[Vector2] = [Vector2(0, -10), Vector2(10, -10), Vector2(10, 0), Vector2(10, 10),

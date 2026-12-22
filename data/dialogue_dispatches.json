@@ -232,7 +232,9 @@
         "door_grease_offer": "I kept a jar back from your drum, Doc. It is for your dome door, which hisses. Do not grease it yet. Shut it, hold the pressure and write down what it loses. Then grease it and do it again. I trust wax. I trust two numbers more.",
         "door_grease_done": "Less loss, and by more than your doubt. That is a better door. I have not said perfect. Keep the jar. The next one is for the first silk crate out of here.",
         "night_shift_in_the_mine_offer": "[PLACEHOLDER] There is a camp pitched in the old winch yard now. Bring supplies, park the rover beside it, sleep a night there, and haul up one find from the drifts below.",
-        "night_shift_in_the_mine_done": "[PLACEHOLDER] A night in the yard and a find from the drifts. Good work, Doc. Here is the lab credit."
+        "night_shift_in_the_mine_done": "[PLACEHOLDER] A night in the yard and a find from the drifts. Good work, Doc. Here is the lab credit.",
+        "stars_through_the_roof_offer": "[PLACEHOLDER] The roof of the Olympus tube fell in before anyone was here to blame for it. By day the hole lets the sun in. By night, I am told, it fills up with stars. There is a camp on the landing now, Doc, and the tent runs cool. Bring supplies, park the rover beside the tent and sleep the night. Then tell me if it is worth the climb.",
+        "stars_through_the_roof_done": "[PLACEHOLDER] So you lay on your back under a hole in a volcano and counted until you lost count. That is the best use anyone has made of that tube. Worth the climb, then. I will take your word for it."
       }
     },
     "lin": {
@@ -277,6 +279,8 @@
         "layer_by_layer_done": "[PLACEHOLDER] Three bands, three cores, and the layers line up. Here is the lab credit.",
         "under_the_cap_offer": "[PLACEHOLDER] The polar cap keeps a record of old climates in its layers, and OIRM has none from the troughs. Drive north, go down into the ice and take one old-climate core. Mind the cold and the white-out.",
         "under_the_cap_done": "[PLACEHOLDER] One core from under the cap, still cold in its layers. The lab credit is yours.",
+        "a_night_in_the_wind_offer": "[PLACEHOLDER] The canyon wind comes and goes by the hour, and no one has logged a whole night of it. There is a camp at the landing now, pitched under the rock where the gusts miss it, with air of its own. Bring supplies, park the rover beside the tent and sleep the night. The logger writes down the wind. A log needs a witness, and that is you.",
+        "a_night_in_the_wind_done": "[PLACEHOLDER] The wind log is complete: every gust of the night with its hour beside it, and one line near dawn that says only 'quiet'. I would normally query that. I have let it stand.",
         "daily_core_offer": "[PLACEHOLDER] One more core from the Valles walls, any band. OIRM keeps asking for more pages.",
         "daily_core_done": "[PLACEHOLDER] Another core logged. The book gets thicker.",
         "window_dressing_offer": "[PLACEHOLDER] The Phobos window does not wait for paperwork. Calibrate a gauge out in a zone, not on the farm or in the dome, and do it before the next window opens. A gauge from the field is worth ten from the shelf.",
@@ -313,6 +317,12 @@
         "warmly_dispatch_grace": "Your first audit is on file. The form says warning, so that is what I filed. Someone sat up with your paperwork so that it would say no more than that, and left a mug on your bench. I am told the ring comes out. I would not hurry. Warmly, Dispatch.",
         "bad_air_good_ground_offer": "[PLACEHOLDER] A laundry pod has asked me for permission to land. I don’t have a form for that. I gave it the flat ground west of your farm, and it has painted its own cross. Would you look? Warmly, Dispatch.",
         "bad_air_good_ground_done": "[PLACEHOLDER] I have filed four people under Laundry, Incoming. It was the only form with room for a pea. Thank you for looking. Warmly, Dispatch.",
+        "something_knocks_back_offer": "[PLACEHOLDER] An old pipe under Basalt Ridge is knocking. Three knocks, then a wait, then three more. I have no form for a pipe. It is a short walk east of your farm. Would you knock back? Warmly, Dispatch.",
+        "something_knocks_back_done": "[PLACEHOLDER] I looked up B Shift. BNH has them down as “due back shortly”. That was twenty-six years ago. I have asked who signs Form 12. Nobody has said “not me” yet, but I can hear them thinking it. Warmly, Dispatch.",
+        "the_wall_says_53_offer": "[PLACEHOLDER] The camp’s radio has a voice on it, and it isn’t mine. A Steward Quade is calling from orbit about a wall. I would like to be helpful, and I don’t have a form for walls. Would you answer it? Warmly, Dispatch.",
+        "the_wall_says_53_done": "[PLACEHOLDER] I have thirty-five days on file, give or take. I did not round it up. I wanted to. Warmly, Dispatch.",
+        "how_many_can_stay_offer": "[PLACEHOLDER] Steward Quade has asked the next question, which is how many of them can stay. She asked it very politely. Ferro has the scrubber card at the camp radio. Warmly, Dispatch.",
+        "how_many_can_stay_done": "[PLACEHOLDER] I listened in. I am sorry, and I would do it again. She said the safe number out loud and nobody argued with it. I have started a form for seventy. Warmly, Dispatch.",
         "daily_block_offer": "Check the rover's steering encoder against a block for me.",
         "daily_block_done": "The steering check is on file. Warmly, Dispatch.",
         "a_clean_line_offer": "Dispatch again. Your uplink reaches my desk a little late and a little chewed. I am told you have a silk spool on the shelf. Seat it in the relay, and take your time lowering it. The slot is narrower than it looks.",

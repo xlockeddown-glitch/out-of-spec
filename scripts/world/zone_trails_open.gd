@@ -25,6 +25,10 @@ const SKY_TALL_M := 20.0
 ## The square that stands in for a site. A mesh wholly within it (BODY_M round it) is not read;
 ## one reaching past it is fixed furniture (the shop counter) and is read.
 const SITE_BLOCK_M := 2.0
+## A model that is flat ground with a few things standing on it (the cute look's landing pad) says so
+## here, and is read from this instead of from its meshes, whose boxes would block all of it:
+## { "radius", "top", "stands": Array[Vector3] (x, z, radius) }, in the model's own frame.
+const GROUND_META := &"trail_ground"
 const CAMP_SIZE := Vector2(4.0, 3.0)
 ## How far past the Outer Moons shelter's open front its trail target sits [PLACEHOLDER].
 const SHELTER_FRONT_M := 0.5
@@ -102,6 +106,14 @@ static func survey(root: Node3D, moon: String, world_seed: int = GameState.world
 		var to_root: Transform3D = entry[1]
 		if node is Node3D:
 			to_root = to_root * (node as Node3D).transform
+		if node.has_meta(GROUND_META):
+			var ground: Dictionary = node.get_meta(GROUND_META)
+			var radius: float = ground["radius"]
+			var middle: Vector3 = to_root.origin
+			flats.append({ "rect": Rect2(middle.x - radius, middle.z - radius, radius * 2.0, radius * 2.0), "radius": radius, "top": middle.y + float(ground["top"]) })
+			for stand: Vector3 in ground["stands"]:
+				circles.append(Vector3(middle.x + stand.x, middle.z + stand.y, stand.z))
+			continue
 		for child: Node in node.get_children():
 			stack.append([child, to_root])
 		var mesh_node := node as MeshInstance3D
