@@ -672,7 +672,7 @@ var _untraceable_since_cal: Dictionary = {}
 var certificates: Dictionary = {}
 ## Every certificate issued, oldest first, founding stock included.
 var certificate_log: Array[Dictionary] = []
-## True once the farm has passed the OIRM master audit (lab 52, Accredited).
+## True once the farm has passed the OIRM master audit (lab 52, Trusted, 3 clean audits in a row).
 var master_audit_passed: bool = false
 ## Active or recent master audit state: {} when idle, else { status, start_day, days_done, cooldown_until, passed_day }.
 var master_audit: Dictionary = {}
