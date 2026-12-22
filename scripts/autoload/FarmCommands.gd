@@ -329,7 +329,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		passed.append(score)
 	if bench:
 		MinigameScore.arm(_farm(), str(passed[0]), score)
+	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = _farm().callv(action, passed)
+	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action in [&"report_place", &"use_airlock"]:
 		# Only where someone is or is heading: nothing for the quests to look at.
 		return result

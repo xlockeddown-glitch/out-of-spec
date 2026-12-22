@@ -898,6 +898,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	elif not _may_enter_area(player_id, area, at):
 		_refuse(player_id, "an area entry at %s" % [at], now)
 		return
+	WalkAreaXp.walked(farm, player_id, area, at, not is_in_area(player_id, area_id), now)
 	enter_area(player_id, area_id, pose.slice(0, 5))
 	_area_at[player_id] = now
 	_heard_at[player_id] = now
