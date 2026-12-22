@@ -10,6 +10,8 @@ const CELLS: Dictionary[String, Vector2i] = {
 ## Where each machine waits when another one has the machine spot (slice 377).
 const ASIDE: Dictionary[String, Vector3] = {
 	"chute": Vector3(5.8, 0, -0.8), "robot": Vector3(5.9, 0, 0.5), "heater": Vector3(0.6, 0, -5.4),
+	# Along the front rim, clear of the wall, the rug and the tube (slice 402).
+	"cannon": Vector3(-3.7, 0, 5.2), "door": Vector3(-1.8, 0, 5.2), "scale": Vector3(0.1, 0, 5.2),
 }
 ## The Wall of Sorry (slice 378): its honey panel, from the wall's middle, and one card.
 const WALL_SLOTS := 9
@@ -144,7 +146,7 @@ func _refresh() -> void:
 		elif ASIDE.has(pair[0]):
 			machine.position = ASIDE[pair[0]]
 		else:
-			machine.visible = false  # No spot to wait in yet.
+			machine.visible = false  # No spot to wait in yet: the choir is the last machine.
 	for id: String in sorry_cards:
 		sorry_cards[id].visible = id in state.solved
 	_ending()

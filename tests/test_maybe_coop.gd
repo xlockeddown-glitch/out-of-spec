@@ -323,12 +323,13 @@ func test_heater_and_cannon_with_two_players() -> String:
 		var copy: GameStateScript = guest.commands.state
 		var gid: String = copy.local_player_id
 		var hid: String = farm.local_player_id
-		farm.maybe_state.solved.assign([AIR, "second_nose"])
+		farm.maybe_state.solved.assign([AIR])
 		farm.maybe_state.sign = "yes"
 		if not _same(guest):
 			return "The guest missed the old solved cases."
 		var xp: int = DataManager.get_record(&"skills", &"calibrate_player", "xp_sources").xp
-		for id: String in ["hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel", "everyone_agrees"]:
+		# With the guest's Air Mail test above, a guest solves all seven (slice 402).
+		for id: String in ["second_nose", "hiccuping_heater", "seed_cannon", "the_noon_door", "the_great_turnip_duel", "everyone_agrees"]:
 			var story: Dictionary = MaybeCase.episode(id)
 			# Slice 378: the door is read twice, either side of a cup of tea, from a fresh morning.
 			var reads: Array = story.needs.get("tests", [])
@@ -363,7 +364,14 @@ func test_heater_and_cannon_with_two_players() -> String:
 				for card: Dictionary in story[deck]:
 					if card.get("right", false):
 						right.append(card.id)
-			why = _steps(guest, [[&"maybe_name_cause", [right[0]]], [&"maybe_fix", [right[1]]], [&"maybe_read", [story.retest.test]]])
+			why = _steps(guest, [[&"maybe_name_cause", [right[0]]], [&"maybe_fix", [right[1]]]])
+			if why == "" and id == "the_noon_door":
+				# Slice 402: the fixed door still warms up, and both players see the same number.
+				why = _does(guest, &"maybe_read", ["door_temp"])
+				if why == "" and (not _same(guest) or copy.maybe_state.case.readings.back().values != [32.0]):
+					why = "wrong noon temperature after the fix: %s" % [copy.maybe_state.case.readings.back()]
+			if why == "":
+				why = _does(guest, &"maybe_read", [story.retest.test])
 			if why != "" or not _same(guest) or copy.maybe_state.solved.back() != id or copy.maybe_state.sign != "yes":
 				return "%s: the guest couldn't finish: %s" % [id, why]
 			for player: String in [hid, gid]:

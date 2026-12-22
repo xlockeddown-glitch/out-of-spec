@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from check_cute_model import check_classic
 from cute_fill_plants import _strips, _turned
 from cute_mesh_glb import MeshModel, rotation_to, tube
 from cute_near_lab import _oval
@@ -397,5 +398,6 @@ def maybe_robot():
 
 if __name__ == "__main__":
     model = maybe_robot()
+    check_classic(model)
     out = Path(__file__).resolve().parents[2] / "assets" / "voxels_cute" / "maybe_robot.glb"
     model.write_glb(out)
