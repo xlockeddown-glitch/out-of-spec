@@ -323,7 +323,22 @@ func _job(key: String) -> void:
 	_busy = true
 	for button: Button in _stops:
 		button.disabled = button != _close
-	var answer: Variant = await FarmCommands.request(StringName("hygro_" + parts[0]), [] if parts.size() == 1 else [parts[1]])
+	var answer: Variant
+	match parts[0]:
+		"open":
+			answer = await FarmCommands.request(&"hygro_open", [])
+		"clue":
+			answer = await FarmCommands.request(&"hygro_clue", [parts[1]])
+		"check":
+			answer = await FarmCommands.request(&"hygro_check", [parts[1]])
+		"tie":
+			answer = await FarmCommands.request(&"hygro_tie", [parts[1]])
+		"fix":
+			answer = await FarmCommands.request(&"hygro_fix", [parts[1]])
+		"cause":
+			answer = await FarmCommands.request(&"hygro_cause", [parts[1]])
+		"catch":
+			answer = await FarmCommands.request(&"hygro_catch", [parts[1]])
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
