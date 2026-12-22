@@ -224,6 +224,10 @@ func _refresh() -> void:
 		var count: int = fish.size() if index == TAB_FISH else sections[index].filter(func(row: Dictionary) -> bool: return row.has("buttons")).size()
 		_tab_buttons[index].text = TAB_NAMES[index] if count == 0 or index == TAB_BUY else "%s (%s)" % [TAB_NAMES[index], SP811.integer(count)]
 		_tab_buttons[index].disabled = index == tab
+	for row: Control in _made.values():
+		var picker: OptionButton = row.get_node_or_null(^"Picker")
+		if picker != null and picker.get_popup().visible:
+			return  # An open list would close under the player. The rows follow when it shuts.
 	match tab:
 		TAB_FISH:
 			_show_rows(_fish_rows(fish))
@@ -468,7 +472,6 @@ func _build_row(spec: Dictionary) -> Control:
 		var picker := OptionButton.new()
 		picker.name = "Picker"
 		picker.item_selected.connect(func(index: int) -> void: _picked[spec["pick"]["what"]] = str(picker.get_item_metadata(index)))
-		# While the list is open its items stay as they are (_write_picker).
 		picker.get_popup().popup_hide.connect(_note_change)
 		row.add_child(picker)
 	for button: Dictionary in spec.get("buttons", []):
@@ -501,8 +504,6 @@ func _write_picker(picker: OptionButton, pick: Dictionary) -> void:
 	PadPlace.tag(picker, pick["what"])
 	if pick["what"] == "pet":
 		_pet_picker = picker
-	if picker.get_popup().visible:
-		return  # The open list would change under the player. This comes again when it shuts.
 	var items: Array = pick["items"]
 	if picker.get_meta(&"items", []) != items or not picker.has_meta(&"items"):
 		picker.set_meta(&"items", items)

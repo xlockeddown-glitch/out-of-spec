@@ -290,6 +290,22 @@ func test_the_picked_mount_is_the_one_used() -> String:
 		return "" if house._holder("mount", HouseUI._in_stock("trophy")) == "decor_trophy_mount" else "With the plaque gone the mount is used.")
 
 
+## A friend takes the pet bed away while the list of pets is open: the list stays until it is shut.
+func test_an_open_list_stays_open() -> String:
+	return await _in_the_house(func(house: HouseUI) -> String:
+		house._show_tab(HouseUI.TAB_PETS)
+		var picker: OptionButton = house._pet_picker
+		picker.show_popup()
+		await _frames()
+		GameState.remove_decor(Vector3i(0, 2, 0))
+		await _frames()
+		if not is_instance_valid(picker) or not picker.is_inside_tree() or not picker.get_popup().visible:
+			return "The open list must stay."
+		picker.get_popup().hide()
+		await _frames()
+		return "" if house._pet_picker == null and "Place a pet bed first" in _texts(house._rows) else "Once it is shut the row says that the bed is gone.")
+
+
 # --- Words -------------------------------------------------------------------------
 
 func test_house_reads_like_a_catalogue() -> String:
