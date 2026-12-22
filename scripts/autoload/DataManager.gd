@@ -86,6 +86,7 @@ const DATA_FILES: Dictionary = {
 	&"fish": "res://data/fish.json",
 	&"substrates": "res://data/substrates.json",
 	&"pairing": "res://data/pairing.json",
+	&"spider_care": "res://data/spider_care.json",
 	&"decor": "res://data/decor.json",
 	&"quest_places": "res://data/quest_places.json",
 	&"coffee_truck": "res://data/coffee_truck.json",

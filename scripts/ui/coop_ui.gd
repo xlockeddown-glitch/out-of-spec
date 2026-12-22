@@ -3,10 +3,10 @@ extends Control
 ## Co-op on the farm and in the dome: a line saying who is in, and a panel to
 ## host, stop hosting or leave. F7 opens and closes the panel.
 
-const TEAL: Color = Color("38E1C6")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
+const TEAL: Color = ScopeTheme.TEAL
+const TEXT: Color = ScopeTheme.INK
 const STRIP_TOP: float = 8.0
-const PANEL_WIDTH: float = 820.0
+const PANEL_WIDTH: float = 1040.0
 ## The title screen's button for joining a friend; the title menu uses these words too.
 const JOIN_BUTTON: String = "JOIN A FRIEND"
 ## [PLACEHOLDER] The one outside lookup: HTTPS, a plain GET carrying no game data.
@@ -23,7 +23,14 @@ const JOIN_LINE: String = "To join a friend's farm instead, use SAVE AND QUIT, t
 
 var _strip: Label
 var _panel: Control
+## What hosting or being a guest means now, with the addresses while hosting.
 var _about: Label
+## Who is on the farm, in a card that shows only in co-op.
+var _who: Label
+## What the bed button does, and what it last said.
+var _night: Label
+## In the header: alone, hosting, a guest, or no farm open.
+var _state_chip: PanelContainer
 var _action: Button
 var _bed: Button
 var _close_button: Button
@@ -45,7 +52,7 @@ var _bed_armed: bool = false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_strip = PlanBoardUI._label("", TEAL, 18)
+	_strip = ScopeTheme.label("", TEAL, 18)
 	_strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_strip.offset_top = STRIP_TOP
 	_strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -57,34 +64,26 @@ func _ready() -> void:
 	## Only the panel counts as a modal, not the always-shown strip.
 	_panel.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_panel)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_panel.add_child(center)
-	var box := PanelContainer.new()
-	box.custom_minimum_size.x = PANEL_WIDTH
-	box.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(box)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	box.add_child(column)
-	column.add_child(PlanBoardUI._label("CO-OP", TEAL, 30))
-	_about = PlanBoardUI._label("", TEXT, 20)
-	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_about)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_END
-	buttons.add_theme_constant_override(&"separation", 12)
-	column.add_child(buttons)
-	_bed = PlanBoardUI._button("")
-	_bed.pressed.connect(_on_bed)
+	var shell: FieldPanel = FieldPanel.build(_panel, "CO-OP", PANEL_WIDTH)
+	_state_chip = ScopeTheme.chip("", TEAL, TEAL, 20)
+	_state_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shell.header.add_child(_state_chip)
+	_about = ScopeTheme.label("", TEXT, FieldPanel.BODY)
+	FieldPanel.card(shell.body).add_child(_about)
+	var below: HBoxContainer = FieldPanel.side_by_side(shell.body)
+	var here: VBoxContainer = FieldPanel.card(below)
+	here.add_child(FieldPanel.heading("WHO IS HERE")) # [PLACEHOLDER]
+	_who = ScopeTheme.label("", TEXT, FieldPanel.BODY)
+	here.add_child(_who)
+	(here.get_parent() as Control).size_flags_stretch_ratio = 1.4
+	var bed: VBoxContainer = FieldPanel.card(below)
+	bed.add_child(FieldPanel.heading("THE NIGHT")) # [PLACEHOLDER]
+	_night = ScopeTheme.label("", TEXT, FieldPanel.BODY)
+	bed.add_child(_night)
+	_bed = shell.key("", _on_bed)
 	_bed.focus_exited.connect(func() -> void: _bed_armed = false)
-	buttons.add_child(_bed)
-	_action = PlanBoardUI._button("")
-	_action.pressed.connect(_on_action)
-	buttons.add_child(_action)
-	_close_button = PlanBoardUI._button("CLOSE  (%s or %s)" % [Controls.key_label(&"open_coop"), Controls.key_label(&"ui_cancel")])
-	_close_button.pressed.connect(_panel.hide)
-	buttons.add_child(_close_button)
+	_action = shell.key("", _on_action)
+	_close_button = shell.close_key("CLOSE  (%s or %s)" % [Controls.key_label(&"open_coop"), Controls.key_label(&"ui_cancel")], _panel.hide)
 	_panel.hide()
 
 
@@ -129,29 +128,46 @@ func open() -> void:
 
 
 func _refresh() -> void:
-	var who: String = players_text(CoopSession.players, GameState.local_player_id, GameState.player_places, true, GameState, _rover_here())
+	var about: String = ""
 	if FarmCommands.guest:
 		_action.text = "LEAVE THIS FARM"
-		_about.text = "You are on a friend's farm. It is saved on the host's PC, not on this one.\n\n" + who + "\n" + SHARED_CREDITS_LINE
+		about = "You are on a friend's farm. It is saved on the host's PC, not on this one."
+		FieldPanel.set_chip(_state_chip, "GUEST", TEAL) # [PLACEHOLDER], as the other three
 	elif CoopSession.is_hosting():
 		_action.text = "STOP HOSTING"
-		_about.text = host_text(CoopSession.port(), _addresses, _public_ip) + "\n" + who + "\n" + SHARED_CREDITS_LINE
+		about = host_text(CoopSession.port(), _addresses, _public_ip)
+		FieldPanel.set_chip(_state_chip, "HOSTING", TEAL)
 	else:
 		_action.text = "HOST THIS FARM"
-		_about.text = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
+		about = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
+		FieldPanel.set_chip(_state_chip, "ON YOUR OWN" if SaveGame.farm_open else "NO FARM OPEN", ScopeTheme.ENAMEL_TOP)
 	if not FarmCommands.guest:
-		_about.text += "\n\n" + JOIN_LINE % JOIN_BUTTON
-	_bed.visible = true
+		about += "\n\n" + JOIN_LINE % JOIN_BUTTON
+	_say(_about, about)
+	var together: bool = FarmCommands.guest or CoopSession.is_hosting()
+	(_who.get_parent().get_parent() as Control).visible = together
+	if together:
+		_say(_who, players_text(CoopSession.players, GameState.local_player_id, GameState.player_places, true, GameState, _rover_here())
+			+ "\n" + SHARED_CREDITS_LINE)
 	_bed.text = "GET UP" if GameState.local_player_id in CoopBeds.in_bed else (BED_AGAIN if _bed_armed else "GO TO BED")
 	var here: String = CoopBeds.here_refusal()
 	_bed.disabled = here != "" and not GameState.local_player_id in CoopBeds.in_bed
-	_about.text += "\n\n" + bed_text(FarmCommands.guest or CoopBeds.together(), CoopSession.is_hosting())
+	var night: String = bed_text(FarmCommands.guest or CoopBeds.together(), CoopSession.is_hosting())
 	if _bed.disabled:
-		_about.text += " " + here
+		night += " " + here
 	if _bed_note != "":
-		_about.text += "\n\n" + _bed_note
+		night += "\n\n" + _bed_note
+	_say(_night, night)
+	# Hosting is what an only player comes here for. Stopping and leaving are not to be urged.
+	FieldPanel.set_primary(_action, not together)
 	# A farm run on its own, not from the title menu, is nobody's to share.
 	_action.disabled = not FarmCommands.guest and not SaveGame.farm_open
+
+
+## The panel looks again every frame: only new words are set.
+static func _say(label: Label, words: String) -> void:
+	if label.text != words:
+		label.text = words
 
 
 func _on_bed() -> void:

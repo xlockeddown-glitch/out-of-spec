@@ -11,6 +11,7 @@ signal silk_changed(spools: int)
 signal enclosures_changed
 ## The pairing tank started, moved on, ended or sold its slings, or a parent is rested (Pairing).
 signal pairing_changed
+signal spider_care_changed
 signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
@@ -428,6 +429,8 @@ var enclosure_origins: Dictionary = {}
 ## The pairing tank, who rests after it and the slings in stock (Pairing.clean). It holds the set
 ## points and nothing of the true climate.
 var pairing_state: Dictionary = Pairing.clean()
+## Food and water for the dome's tarantulas (SpiderCare): {} until the host's first look at them.
+var spider_care: Dictionary = {}
 ## The Phobos service-tunnel strays caught today: { "day": int, "ids": Array of the
 ## stray spot indices (PhobosServiceTunnel) }. Only today's count; another day's
 ## record is dropped. Host-run, saved, shown to guests.
@@ -1763,7 +1766,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
-	"pairing_state",
+	"pairing_state", "spider_care",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"vent_spider_lost_day", "pack_wrapped"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
@@ -1795,12 +1798,17 @@ const NOT_SAVED: Array[String] = [
 ## The whole farm as plain data (numbers, strings, arrays, dictionaries,
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
+	return saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+
+
+## farm_to_dict() of these saved variables, for FarmSync. A few others may be in it too.
+func saved_to_dict(fields: Array) -> Dictionary:
 	var out: Dictionary = {
 		"world_seed": world_seed,
 		"rng_state": rng.state,
 		"sensors": sensors_to_dict(),
 	}
-	for field: String in SAVED_FIELDS + SAVED_LATER:
+	for field: String in fields:
 		var value: Variant = get(field)
 		out[field] = value.duplicate(true) if value is Array or value is Dictionary else value
 	out["quests_known"] = QuestEngine.all_ids()
@@ -1828,14 +1836,18 @@ func farm_to_dict() -> Dictionary:
 	return out
 
 
-## Why `data` can't load, or "" if it can. Changes nothing.
-func farm_dict_problem(data: Dictionary) -> String:
+## Why `data` can't load, or "" if it can. Changes nothing. `came` (a part, see
+## FarmSync): `data` is a farm in play but for these variables, each with how many of its rows were there
+## before. What looks at one variable alone then reads only what is new.
+func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 	for key: String in ["world_seed", "rng_state"]:
 		if typeof(data.get(key)) != TYPE_INT:
 			return "'%s' is missing or not an integer." % key
 	if typeof(data.get("sensors")) != TYPE_DICTIONARY:
 		return "'sensors' is missing or not a dictionary."
-	for field: String in SAVED_FIELDS + SAVED_LATER:
+	for field: String in SAVED_FIELDS + SAVED_LATER if came.is_empty() else came.keys():
+		if field in ["world_seed", "rng_state", "sensors"]:  # not saved by name: read on their own
+			continue
 		if not data.has(field):
 			if field in SAVED_LATER:
 				continue
@@ -1847,6 +1859,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var value: Variant = data[field]
 		if typeof(value) != typeof(mine):
 			return "'%s' has the wrong type." % field
+		if came.get(field, 0) > 0:
+			value = _rows_to_read(data, field, came)
 		if typeof(value) == TYPE_FLOAT and not is_finite(value):
 			return "'%s' is not a finite number." % field
 		if _has_nan(value):
@@ -2109,6 +2123,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var pairing_problem: String = Pairing.problem(data["pairing_state"], kept)
 		if pairing_problem != "":
 			return pairing_problem
+	if data.has("spider_care") and SpiderCare.problem(data["spider_care"]) != "":
+		return SpiderCare.problem(data["spider_care"])
 	if data.has("prestige_cell_owned") and not data["prestige_cell_owned"] is bool:
 		return "'prestige_cell_owned' is not a yes or no."
 	if data.has("larder_state") and larder_dict_problem(data["larder_state"]) != "":
@@ -2276,7 +2292,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for needs: Array in [["active_jobs", ["job_id"], ["due_day"]], ["oirm_trips", ["standard_id"], ["sent_day", "return_day"]],
 			["cal_log", ["instrument_id", "standard_id", "result"], ["day", "as_found", "as_left", "mpe", "acceptance_limit", "due_day"]],
 			["certificate_log", ["id", "standard_id"], ["day", "due_day", "expanded_uncertainty", "k"]]]:
-		for entry: Dictionary in data[needs[0]]:
+		for entry: Dictionary in _rows_to_read(data, needs[0], came):
 			if not _has_fields(entry, needs[1], needs[2]):
 				return "'%s' has an entry with a field missing." % needs[0]
 	for trip: Dictionary in data["oirm_trips"]:
@@ -2286,7 +2302,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'oirm_trips' has a bad returned flag."
 		if trip.has("recal") and not trip["recal"] is bool:
 			return "'oirm_trips' has a bad recal flag."
-	for record: Dictionary in data["cal_log"]:
+	for record: Dictionary in _rows_to_read(data, "cal_log", came):
 		if not record.get("as_found_in_tolerance") is bool or not record.get("traceable", true) is bool or not record.get("performed_by", "") is String or not record.get("standard_problem", "") is String:
 			return "'cal_log' has an entry with a field missing."
 		if record.has("performed_name") and not (record["performed_name"] is String and (record["performed_name"] as String).length() <= 64):
@@ -2311,7 +2327,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 		# A maker's certificate has no as-found; an in-house one names its reference.
 		if not cert.has("as_found") or not (cert["as_found"] == null or cert["as_found"] is float or cert["as_found"] is int) or not cert.get("as_found_in_tolerance") is bool or (cert.has("reference_id") and not _has_fields(cert, ["reference_id", "reference_certificate"], [])):
 			return "'certificate_log' has an entry with a field missing."
-	for report: Dictionary in data["audit_log"]:
+	for report: Dictionary in _rows_to_read(data, "audit_log", came):
 		var report_problem: String = _audit_problem(report)
 		if report_problem != "":
 			return "'audit_log' has an entry with a bad %s." % report_problem
@@ -2413,6 +2429,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 	if robot_problem != "":
 		return robot_problem
 	var robot_sensors: Array[String] = _robot_sensor_ids(data.get("robots", {}))
+	var probe: DriftingSensor = DriftingSensor.new()  # one for all: making each from the data takes most of the time
 	for id: Variant in data["sensors"]:
 		if not (id is String or id is StringName):
 			return "'sensors' has a key that is not text."
@@ -2423,13 +2440,21 @@ func farm_dict_problem(data: Dictionary) -> String:
 			if typeof(state[key]) == TYPE_FLOAT and not is_finite(state[key]):
 				return "Sensor '%s' has a '%s' that is not a finite number." % [id, key]
 		# Instruments no longer in the data are skipped on load, not refused.
-		if (sensors.has(str(id)) or str(id) in robot_sensors) and not DriftingSensor.from_config(str(id)).apply_dict(state):
+		probe.instrument_id = str(id)
+		if (sensors.has(str(id)) or str(id) in robot_sensors) and not probe.apply_dict(state):
 			return "Sensor '%s' can't load." % id
 	for id: String in data.get("tagged_instruments", []):
 		# As above: an instrument no longer in the data still has its sensor in the save.
 		if not (sensors.has(id) or id in robot_sensors or data["sensors"].has(id)):
 			return "'tagged_instruments' holds an instrument that does not exist."
 	return ""
+
+
+## The rows of a log that are new in `data`: all of them, or for a part (farm_dict_problem()) those that came.
+static func _rows_to_read(data: Dictionary, log: String, came: Dictionary) -> Array:
+	if came.is_empty():
+		return data[log]
+	return (data[log] as Array).slice(came[log]) if came.has(log) else []
 
 
 ## Whether a saved record has these texts and numbers.
@@ -2632,6 +2657,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	molt_changed.emit(molt_progress, molt_stage)
 	enclosures_changed.emit()
 	pairing_changed.emit()
+	spider_care_changed.emit()
 	substrates_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
@@ -2725,8 +2751,10 @@ func _nudge_surface_rovers() -> void:
 
 
 ## farm_from_dict() without its check. The sensors and world seed signal when set:
-## `data` must have passed farm_dict_problem(). FarmSync says what changed.
-func put_farm(data: Dictionary) -> void:
+## `data` must have passed farm_dict_problem(). FarmSync says what changed. `came` (a guest's part,
+## as in farm_dict_problem()): only these are put, and `data` holds this farm's own for the rest.
+func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
+	var part: bool = not came.is_empty()
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
 	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
@@ -2734,12 +2762,15 @@ func put_farm(data: Dictionary) -> void:
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
-	var fresh: Node = (get_script() as GDScript).new()
-	fresh.build_registry()
-	fresh._sync_robot_sensors(data.get("robots", {}))
+	# A part needs no defaults: nothing is missing from it.
+	var fresh: Node = self if part else (get_script() as GDScript).new()
+	if not part:
+		fresh.build_registry()
+		fresh._sync_robot_sensors(data.get("robots", {}))
+		fresh.set_world_seed(data["world_seed"])
 	_sync_robot_sensors(data.get("robots", {}))
-	fresh.set_world_seed(data["world_seed"])
-	set_world_seed(data["world_seed"])
+	if not part or world_seed != data["world_seed"]:
+		set_world_seed(data["world_seed"])
 	rng.state = data["rng_state"]
 	# Listeners hold these sensors, so they are restored in place.
 	var states: Dictionary = fresh.sensors_to_dict()
@@ -2755,12 +2786,14 @@ func put_farm(data: Dictionary) -> void:
 	# The steering wear rate comes from the data file, not the save (slice 292):
 	# an old save holds the old rate, and Bram's treads scale the data rate.
 	if states.has(STEERING_ID):
-		var steer_rate: float = (fresh.sensors[STEERING_ID] as DriftingSensor).usage_drift_rate
+		var steer_rate: float = DriftingSensor.from_config(STEERING_ID).usage_drift_rate
 		if data.get("has_wide_treads", false):
 			steer_rate *= DataManager.get_number(ITEMS_TABLE, "wide_treads/usage_drift_multiplier", 0.5)
 		states[STEERING_ID]["usage_drift_rate"] = steer_rate
 	sensors_from_dict(states)
 	for field: String in SAVED_FIELDS + SAVED_LATER:
+		if part and not field in came:
+			continue
 		var value: Variant = data.get(field, fresh.get(field))
 		if field == "barrel_state":
 			barrel_state = value.duplicate() if well_state.get("stage") == "done" and BarrelCase.problem(value) == "" else {}
@@ -2791,6 +2824,8 @@ func put_farm(data: Dictionary) -> void:
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
 			tank_substrates = Substrates.clean_tanks(value, enclosures)
+		elif value is Array and came.get(field, 0) > 0:
+			(get(field) as Array).append_array(_rows_to_read(data, field, came))
 		elif value is Array:
 			(get(field) as Array).assign((value as Array).duplicate(true))
 		elif field == "walk_collectibles" and value is Dictionary:
@@ -2836,7 +2871,8 @@ func put_farm(data: Dictionary) -> void:
 		if count > 0:
 			decor_found[piece_id] = decor_stock(piece_id) + count
 		walk_collectibles.erase(piece_id)
-	fresh.free()
+	if not part:
+		fresh.free()
 	tagged_instruments.assign(tagged_instruments.filter(func(id: String) -> bool: return get_sensor(id) != null))
 	# Slice 334 moved the flooded aquifer's pad: a rover parked at the old one goes to the new one.
 	# Host only: a guest is sent the host's farm, which is already on the current layout.
@@ -2943,7 +2979,8 @@ func put_farm(data: Dictionary) -> void:
 		# A save from before the record: where the rover is counts, but never past a shut gate.
 		var held: bool = ZoneDepth.is_deep(rover_depth) and deep_problem(rover_zone) != ""
 		deepest_depth[rover_zone] = ZoneDepth.FIRST_DEEP - 1 if held else rover_depth
-	_level_pads()
+	if not part or "dug" in came or "stone_pieces" in came:
+		_level_pads()
 	if not data.has("stone"):
 		# From before stone, so its broken boulders gave none.
 		for boulder: StringName in BOULDERS:
@@ -2981,14 +3018,16 @@ func put_farm(data: Dictionary) -> void:
 	_morning = false
 	_morning_notes.clear()
 	# These hold the logs' own entries (a recall marks a record suspect in both).
-	last_cal_records.clear()
-	for record: Dictionary in cal_log:
+	if not part or came.get("cal_log", -1) == 0:
+		last_cal_records.clear()
+	for record: Dictionary in _rows_to_read({ "cal_log": cal_log }, "cal_log", came):
 		# The bench and the CALIBRATE cards read these two as well.
 		if _is_judgeable_cal_record(record) and _has_fields(record, [], ["as_left"]) \
 				and record.get("as_found_in_tolerance") is bool:
 			last_cal_records[record["instrument_id"]] = record
-	certificates.clear()
-	for cert: Dictionary in certificate_log:
+	if not part or came.get("certificate_log", -1) == 0:
+		certificates.clear()
+	for cert: Dictionary in _rows_to_read({ "certificate_log": certificate_log }, "certificate_log", came):
 		certificates[cert["standard_id"]] = cert
 	# Last: the tiers' conditions read the rebuilt certificates and logs.
 	if not data.has("lab_gates_kept") and not FarmCommands.guest:
@@ -4051,6 +4090,7 @@ func _on_time_advanced(delta_days: float) -> void:
 		if is_in_service(str(id)) and not is_relay_locked(str(id)) and not standard_awaits_service(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
 	Pairing.tick(self, delta_days, errors_before)
+	SpiderCare.tick(self)
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
 	TransferCase.tick(self)
@@ -7455,6 +7495,7 @@ func _open_lab_sitter(day: int) -> void:
 	if not FarmCommands.guest and LabSitter.works_on(lab_sitter, day):
 		_sitter_tend()
 		_sitter_feed()
+		SpiderCare.sitter_round(self)
 
 
 ## 06:00 after her day: the last of the work (anything that came up during the
@@ -7618,6 +7659,8 @@ func _on_day_started(day: int) -> void:
 	_close_lab_sitter(day)
 	_open_lab_sitter(day)
 	_note_dawn_soil()
+	if not FarmCommands.guest:
+		SpiderCare.dawn(self, day)
 	CertaintyCase.dawn(self, day)
 	OnBehalfCase.dawn(self, day)
 	ChetErrands.dawn(self, day)
@@ -12382,7 +12425,7 @@ func _tick_molt(delta_days: float) -> void:
 	_tick_enclosures(delta_days)
 	if molt_stage == MoltStage.MOLTED or is_molt_paused() or Pairing.is_busy(self, String(dome_species_id)):
 		return
-	molt_progress = minf(1.0, molt_progress + delta_days / tank_molt_days("main"))
+	molt_progress = minf(1.0, molt_progress + delta_days * SpiderCare.pace(self, SpiderCare.MAIN) / tank_molt_days("main"))
 	molt_stage = _molt_stage_at(molt_progress)
 	molt_changed.emit(molt_progress, molt_stage)
 
@@ -14308,7 +14351,7 @@ func _tick_enclosures(delta_days: float) -> void:
 		var tank: Dictionary = enclosures[id]
 		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "" or Pairing.is_busy(self, id):
 			continue
-		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / tank_molt_days(id))
+		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days * SpiderCare.pace(self, id) / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
 		enclosures_changed.emit()
 
@@ -14349,6 +14392,21 @@ func sell_slings() -> String:
 	if FarmCommands.guest:
 		return "Only the host sells slings."
 	return Pairing.sell(self)
+
+
+## Host: offers the tarantula of this tank ("main" or a species id) a roach. "" when she takes it,
+## otherwise why not (SpiderCare).
+func feed_spider(tank: String) -> String:
+	if FarmCommands.guest:
+		return SpiderCare.line("guest")
+	return SpiderCare.feed(self, tank)
+
+
+## Host: fills every tarantula's dish. "" when done, otherwise why not.
+func fill_dishes() -> String:
+	if FarmCommands.guest:
+		return SpiderCare.line("guest")
+	return SpiderCare.fill(self)
 
 
 ## Whether the wrap is the farm's next step. Used by the rover's phone.
