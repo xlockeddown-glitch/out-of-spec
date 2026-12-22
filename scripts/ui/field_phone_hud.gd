@@ -35,7 +35,7 @@ const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contra
 ## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
 ## that counts towards it. So a host's phone and a joining guest's say the same.
 const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
-	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed"]
+	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed"]
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll

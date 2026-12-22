@@ -170,6 +170,7 @@ func test_the_exposure_line_follows_a_new_rover_and_lets_go() -> String:
 	_free(viewport)
 	GameState.rover_owners = owners
 	GameState.suspect_units = suspects
+	GameState.rovers_changed.emit()
 	return problem
 
 
