@@ -234,6 +234,8 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	_rover.steer_glitch_changed.connect(_hud.set_glitch)
+	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
 	# Back from the ruin or The Maybe, leave the rover where it was parked.
 	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):

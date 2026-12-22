@@ -117,6 +117,11 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _wrap_encoder_button: Button = %WrapEncoderButton
 @onready var _dome_button: Button = %DomeButton
 @onready var _clock_label: Label = %ClockLabel
+var _clock_cause: String = ""
+var _clock_check_msec: int = 0
+var _clock_noted_day: int = -1
+var _glitch_label: Label
+@onready var _clock_size: int = _clock_label.get_theme_font_size(&"font_size")
 @onready var _credits_label: Label = %CreditsLabel
 @onready var _ore_label: Label = %OreLabel
 @onready var _bram_scroll: ScrollContainer = %BramScroll
@@ -636,8 +641,41 @@ func set_encoder_wrap(open: bool, has_spool: bool) -> void:
 	_wrap_encoder_button.disabled = not has_spool
 
 
+## Slice 411: with the timebase (or enough else) overdue, the clock hedges.
 func set_clock(text: String) -> void:
-	_clock_label.text = text
+	var now: int = Time.get_ticks_msec()
+	if now >= _clock_check_msec:
+		_clock_check_msec = now + 500
+		_hedge_for(str(Glitches.of(GameState, GameClock.get_day_index())["clock"]))
+	_clock_label.text = text if _clock_cause == "" else Glitches.hedge(text)
+
+
+func _hedge_for(cause: String) -> void:
+	if cause == _clock_cause:
+		return
+	_clock_cause = cause
+	_clock_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_clock_label.tooltip_text = "" if cause == "" else Glitches.clock_note(GameState, cause)
+	# The hedge is long: smaller, so the credits keep their place.
+	_clock_label.add_theme_font_size_override(&"font_size", _clock_size if cause == "" else _clock_size - 5)
+	if cause != "" and _clock_noted_day != GameClock.get_day_index():
+		_clock_noted_day = GameClock.get_day_index()
+		push_log(Glitches.clock_note(GameState, cause))
+
+
+## The steering glitch's line under the clock; "" hides it.
+func set_glitch(text: String) -> void:
+	if _glitch_label == null:
+		_glitch_label = Label.new()
+		_glitch_label.name = "GlitchLabel"
+		_glitch_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_glitch_label.add_theme_font_size_override(&"font_size", 20)
+		_glitch_label.add_theme_color_override(&"font_color", Color(0.72, 0.13, 0.1))
+		var row: Node = _clock_label.get_parent()
+		row.add_sibling(_glitch_label)
+	_glitch_label.text = text
+	_glitch_label.visible = text != ""
+	_queue_fit_to_viewport()
 
 
 func set_credits(credits: int) -> void:
