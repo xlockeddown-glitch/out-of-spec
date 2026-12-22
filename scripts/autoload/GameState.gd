@@ -1776,7 +1776,8 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "line_state", "line_secret", "spider_care",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
-	"vent_spider_lost_day", "pack_wrapped"]
+	"vent_spider_lost_day", "pack_wrapped",
+	"letters"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2844,6 +2845,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			hygro_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
 			door_secret = {}
+		elif field == "letters":
+			letters = Letters.clean(value)
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -2950,6 +2953,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		var unit: DriftingSensor = get_sensor(id)
 		if unit != null and DataManager.get_value(DRIFT_TABLE, "instruments/%s/former_standards/%s" % [id, unit.calibrated_by]) != null:
 			unit.calibrated_by = str(DataManager.get_value(DRIFT_TABLE, "instruments/%s/calibrated_by" % id))
+	if not data.has("letters") and not part:
+		letters = Letters.from_log(phone_log)
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -6858,8 +6863,16 @@ func _note_holdover_lapses(day: int) -> void:
 
 # --- Phone, dispatches, audits ------------------------------------------------
 
-func post_phone(text_in: String) -> void:
+## What people said (Letters), a list beside the log. Host-run, saved (SAVED_LATER: an old save is given
+## what its phone_log still holds).
+var letters: Array[Dictionary] = []
+signal letters_changed
+
+
+## `owner_id` is the player whose personal quest the line is about, "" for everybody's.
+func post_phone(text_in: String, owner_id: String = "") -> void:
 	var text: String = TransferCase.signed_off(self, PlayerText.clean(text_in))
+	Letters.keep(self, text, owner_id)
 	phone_log.append(text)
 	phone_count += 1
 	while phone_log.size() > PHONE_LOG_MAX:
@@ -14945,10 +14958,10 @@ func _credibility_after_calibration(record: Dictionary) -> void:
 		credibility_changed.emit(credibility)
 
 
-## The phone's contract row with the deepest depth reached under it (a line of its own
-## once the rover has been below, ZoneDepth.deepest_text).
-func contract_phone_text() -> String:
-	var deepest: String = ZoneDepth.deepest_lines(deepest_depth)
+## The phone's contract row. In a `zone`, the deepest depth reached there under it (ZoneDepth.deepest_text);
+## on the farm none, where the dome's fast travel panel has them all.
+func contract_phone_text(zone: String = "") -> String:
+	var deepest: String = ZoneDepth.deepest_text(deepest_depth, zone)
 	var contract: String = contract_text()
 	return contract if deepest == "" else (deepest if contract == "" else contract + "
 " + deepest)

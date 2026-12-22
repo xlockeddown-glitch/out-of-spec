@@ -57,6 +57,8 @@ const END_DAY: StringName = &"end_day"
 const PICTURE: StringName = &"take_picture"
 ## Opens the page of the latest audit (AuditReportUI), from the row before the picture's, in every scene.
 const AUDIT_REPORT: StringName = &"audit_report"
+## Opens the page of what people said on the phone (MessagesUI), from the row before the audit report's, in every scene.
+const MESSAGES: StringName = &"messages"
 ## [PLACEHOLDER] headings. Each one starts at its action in ENTRIES and runs to the next.
 const DAY_HEADING: String = "THE DAY"
 const ROVER_HEADING: String = "ROVER AND FUEL"
@@ -199,6 +201,7 @@ func rows() -> Array[Dictionary]:
 			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 		if offered.has(entry["action"]):
 			group.append(entry)
+	groups[heading].append({ "action": MESSAGES, "label": MessagesUI.TITLE })
 	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
 	groups[heading].append({ "action": RELIABILITY, "label": ReliabilityUI.MENU_LABEL })
 	groups[heading].append({ "action": PICTURE, "label": PhotoMode.TITLE })
@@ -445,6 +448,9 @@ func _pick(action: StringName) -> void:
 		_show_end_day()
 		return
 	close()
+	if action == MESSAGES:
+		MessagesUI.open_for(self)
+		return
 	if action == AUDIT_REPORT:
 		AuditReportUI.open_for(self)
 		return

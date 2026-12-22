@@ -972,23 +972,21 @@ func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
 
 # --- Review fixes: the phone's deepest lines, the held rover, the decor ------------------
 
-func test_the_phone_names_each_zone_the_rover_has_been_below_in() -> String:
+func test_the_phone_names_only_the_zone_you_are_in() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
-	if "Deepest" in gs.contract_phone_text():
+	if "Deepest" in gs.contract_phone_text(ZONE):
 		problems.append("A deepest line before any depth.")
-	gs.deepest_depth = {ZONE: 5}
+	gs.deepest_depth = {ZONE: 5, "lava_tubes": 2}
 	if ZoneDepth.deepest_text(gs.deepest_depth, ZONE) != "Deepest: Abandoned Colony Mine, depth 5":
 		problems.append("The Mine's line is '%s'." % ZoneDepth.deepest_text(gs.deepest_depth, ZONE))
-	if not "Abandoned Colony Mine, depth 5" in gs.contract_phone_text() or "Lava Tubes" in gs.contract_phone_text():
-		problems.append("The phone says '%s'." % gs.contract_phone_text())
-	gs.deepest_depth = {ZONE: 5, "lava_tubes": 2}
-	var text: String = gs.contract_phone_text()
-	if not "Lava Tubes, depth 2" in text or not "Colony Mine, depth 5" in text:
-		problems.append("Two zones, but the phone says '%s'." % text)
+	var text: String = gs.contract_phone_text(ZONE)
+	if not "Abandoned Colony Mine, depth 5" in text or "Lava Tubes" in text:
+		problems.append("In the Mine the phone says '%s'." % text)
+	if "Deepest" in gs.contract_phone_text():
+		problems.append("On the farm the phone says '%s'." % gs.contract_phone_text())
 	gs.free()
-	return "
-".join(problems)
+	return "\n".join(problems)
 
 
 func test_a_held_rover_always_has_a_pose_even_under_a_drive_lease() -> String:
