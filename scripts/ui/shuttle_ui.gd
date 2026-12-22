@@ -332,7 +332,7 @@ func _refresh_expedition(people: int) -> void:
 		_exp_lines.add_child(label)
 	_exp_total = int(view["total"])
 	_exp_book.text = Shuttle.text("terminal_exp_book") % SP811.integer(_exp_total)
-	_exp_book.disabled = String(view["problem"]) != ""
+	_grey(_exp_book, String(view["problem"]) != "")
 
 
 ## Redraws the long-haul section (both hauls have hub scenes, so it is always shown).
@@ -353,7 +353,7 @@ func _refresh_haul(place: String, people: int) -> void:
 		row.lines.add_child(label)
 	row.total = int(view["total"])
 	row.book.text = Shuttle.text("terminal_haul_book") % SP811.integer(row.total)
-	row.book.disabled = away or _party_ids.is_empty() or String(view["problem"]) != ""
+	_grey(row.book, away or _party_ids.is_empty() or String(view["problem"]) != "")
 
 
 ## True when the local traveller or anyone in `party` is already away on a trip (the host refuses
@@ -365,6 +365,13 @@ func haul_party_away(party: Array) -> bool:
 		if GameState.shuttle_trips.has(str(id)):
 			return true
 	return false
+
+
+## Greys `book` or lights it again. A greyed button takes no press, so the focus leaves it.
+func _grey(book: Button, off: bool) -> void:
+	if off:
+		_keep_focus_from(book)
+	book.disabled = off
 
 
 ## Books the long haul for the drawn party at the total shown (the host refuses if the price
