@@ -8,7 +8,7 @@ Each character has a separate text file in the `data` folder. You can edit your 
 | `character_lin.json` | Dr. Lin, botanist and substrate dealer |
 | `character_kestrel.json` | Kestrel, orbital trader |
 | `character_tibby.json` | Dr. Tibby Overton, test engineer in The Maybe |
-| `character_rill.json` | Rill Mabry, keeper of the river works |
+| `character_rill.json` | Rick Stewart, keeper of the river works |
 
 Keep dialogue short, in the fine-print comedy tone of Out of Spec. Check [canon](../canon.md) before adding facts. Mark provisional dialogue and tuning `[PLACEHOLDER]`. All dialogue is written here in advance. Moods never prevent story progress, existing quests or shopping.
 

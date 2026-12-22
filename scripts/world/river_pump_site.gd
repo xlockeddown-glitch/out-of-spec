@@ -111,7 +111,7 @@ const LEVEL_WINDOW_AT := Vector3(0.0, 1.10, -0.82)  # [PLACEHOLDER]
 const LEVEL_BAR_SIZE := Vector3(0.10, 0.17, 0.02)  # [PLACEHOLDER]
 const LEVEL_BAR_COLOR := Color("#2f7fb3")  # [PLACEHOLDER]
 
-## Rill Mabry by the pump house (slice 391), turned to the nearest player.
+## Rick Stewart by the pump house (slice 391), turned to the nearest player.
 var rill: NpcFigure = null
 var _look_left_s: float = 0.0
 var _look_at: Variant = null
@@ -288,9 +288,9 @@ static func build() -> RiverPumpSite:
 	site._stream_steady.visible = false
 	outfall.add_child(site._stream_steady)
 
-	# Slice 391: Rill Mabry, who keeps the pump and the plant.
+	# Slice 391: Rick Stewart, who keeps the pump and the plant.
 	site.rill = NpcFigure.make(DownstreamCase.NPC)
-	site.rill.name = "Rill"
+	site.rill.name = "Rick"
 	site.rill.position = ClaimPatch.ground(DownstreamCase.RILL_AT)
 	site.rill.rotation.y = ClaimPatch.yaw_for(ClaimPatch.FACE_VIEW_DEG)
 	site.add_child(site.rill)

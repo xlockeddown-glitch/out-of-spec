@@ -6,7 +6,7 @@ extends Node3D
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
 const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rill Mabry"}
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
