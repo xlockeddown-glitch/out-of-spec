@@ -21,6 +21,9 @@ const WAITING_LINE: String = "%s\nTrying again in %d s."
 const GAVE_UP_LINE: String = "%s\nTried %d times. %s asks again."
 const HERE_LINE: String = "The farm still holds your old connection open."
 const STOPPED_LINE: String = "Stopped trying. %s asks again."
+## [PLACEHOLDER] What NEW FARM says first when there is a farm.
+const NEW_FARM_LINE: String = "Your other farms stay as they are, under %s. Continue will open the new one."
+const NEW_PLAYTEST_LINE: String = "The saved farm will be set aside, and Continue will open the new farm instead."
 
 ## The save checked when the menu opened (SaveGame.check()).
 var _save: Dictionary = {}
@@ -117,8 +120,10 @@ func _build() -> void:
 	if _way_back != "":
 		_button(_main_buttons, BACK_BUTTON, _start_rejoin)
 	if _save.has("data"):
-		_button(_main_buttons, "CONTINUE (DAY %d)" % SaveGame.day_of(_save["data"]), _on_continue)
+		_button(_main_buttons, _continue_text(), _on_continue)
 	_button(_main_buttons, "NEW FARM", _on_new_farm)
+	if not SaveGame.playtest() and SaveGame.exists():
+		_button(_main_buttons, FarmShelfUI.TITLE, _show_farms)
 	_button(_main_buttons, CoopUI.JOIN_BUTTON, _show_join)
 	_button(_main_buttons, "QUIT", get_tree().quit)
 	_confirm_buttons = _button_box(inner)
@@ -167,6 +172,14 @@ func _show_main() -> void:
 	(_main_buttons.get_child(0) as Button).grab_focus()
 
 
+## Continue's words. With more than one farm they say which it opens.
+func _continue_text() -> String:
+	var day: int = SaveGame.day_of(_save["data"])
+	if SaveGame.playtest() or SaveGame.shelf.ids().size() < 2:
+		return "CONTINUE (DAY %d)" % day
+	return "CONTINUE: %s (DAY %d)" % [SaveGame.shelf.known(SaveGame.shelf.id_of(SaveGame.farm_path()))["name"], day]
+
+
 ## What the menu says about the save; "" when there is nothing to say.
 static func note_for(save: Dictionary) -> String:
 	var problem: String = save.get("problem", "")
@@ -187,9 +200,12 @@ func _on_new_farm() -> void:
 	if not SaveGame.exists():
 		_start_new()
 		return
+	if SaveGame.new_farm_problem() != "":
+		_note.text = SaveGame.new_farm_problem()
+		return
 	_main_buttons.visible = false
 	_confirm_buttons.visible = true
-	_note.text = "The saved farm will be set aside, and Continue will open the new farm instead."
+	_note.text = NEW_PLAYTEST_LINE if SaveGame.playtest() else NEW_FARM_LINE % FarmShelfUI.TITLE
 	(_confirm_buttons.get_child(1) as Button).grab_focus()
 
 
@@ -199,6 +215,18 @@ func _start_new() -> void:
 	var problem: String = SaveGame.start_new()
 	PickerUI.offer_next = problem == ""
 	_open(problem)
+
+
+func _show_farms() -> void:
+	if _starting:
+		return
+	var farms := FarmShelfUI.new()
+	farms.opened.connect(_open)
+	farms.new_farm.connect(_start_new)
+	# Built again: Continue's farm may have been renamed or removed.
+	farms.closed.connect(_rebuild)
+	_main_buttons.visible = false  # or the arrow keys would reach them from there
+	add_child(farms)
 
 
 func _show_join() -> void:
@@ -321,14 +349,18 @@ func _on_farm_ready() -> void:
 func _open(problem: String) -> void:
 	if problem != "":
 		# Built again: the saved farm may not be what it was.
-		for child: Node in get_children():
-			remove_child(child)
-			child.queue_free()
-		_save = SaveGame.check()
-		_build()
-		_show_main()
+		_rebuild()
 		_note.text = problem
 		return
 	_starting = true
 	GameClock.paused = false
 	SceneSwitcher.go_to(SaveGame.open_scene)
+
+
+func _rebuild() -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	_save = SaveGame.check()
+	_build()
+	_show_main()
