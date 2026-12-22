@@ -32,12 +32,7 @@ func test_e_at_the_door_opens_the_test_and_plays_it_through() -> String:
 	return problem
 
 
-func test_the_sounds_follow_the_printed_answer_and_the_distance() -> String:
-	var hold: Dictionary = { "hours": 1.0 }
-	for one: Array in [[&"door_hold", {}, "hold"], [&"door_hold", { "before": hold }, "hold"], [&"door_grease", { "before": hold }, "grease"],
-			[&"door_wipe", {}, "wipe"], [&"door_hold", { "after": hold, "done": false }, "unclear"], [&"door_hold", { "after": hold, "done": true }, "better"]]:
-		if DoorGreaseUI.sound_for(one[0], one[1]) != one[2] or not DoorGreaseUI.SOUNDS.has(one[2]):
-			return "Wrong sound: %s" % [one]
+func test_the_hiss_fades_with_distance() -> String:
 	if DoorHiss.loudness(1.0) != 1.0 or DoorHiss.loudness(20.0) != 0.0 or DoorHiss.loudness(6.0) <= DoorHiss.loudness(9.0):
 		return "The hiss should fade as the player walks off."
 	return ""
@@ -65,6 +60,11 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 	await world._frames(3)
 	if not hiss._audio.playing or hiss._audio.volume_linear <= 0.0 or DoorHiss.LOOP.loop_mode != AudioStreamWAV.LOOP_FORWARD:
 		return "The hiss should loop out loud beside the door."
+	await world._stand(DoorGrease.spot() + Vector2(30, 30))
+	await world._frames(3)
+	if hiss._audio.volume_linear > 0.0:
+		return "Far from the door the hiss should be silent."
+	await world._stand(DoorGrease.spot() + Vector2(1.5, 1.5))
 	GameSettings.set_reduced_effects(true)
 	if hiss._puffs.emitting or not hiss._audio.playing:
 		return "Reduced effects should still the puffs and keep the sound."
@@ -80,6 +80,12 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 	var times: Array[String] = ["hold_6", "hold_60", "hold_120", "hold_240"]
 	if _keys(screen) != times or not RoverController.input_blocked:
 		return "At first only the holds should be live: %s" % [_keys(screen)]
+	GameState.suspect_units[DoorGrease.GAUGE_ID] = 1
+	screen.button_for("hold_60").pressed.emit()
+	await world._frames(3)
+	GameState.suspect_units.erase(DoorGrease.GAUGE_ID)
+	if screen._sound.stream != null or not GameState.door_state.is_empty():
+		return "A refused hold should stay silent."
 	for job: Array in [["hold_240", times + ["grease"], "hold"], ["grease", times + ["wipe"], "grease"], ["hold_240", [], "better"]]:
 		screen.button_for(job[0]).pressed.emit()
 		await world._frames(3)

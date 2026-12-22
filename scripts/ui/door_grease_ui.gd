@@ -280,15 +280,6 @@ func button_for(key: String) -> Button:
 	return button if button in _stops and not button.disabled else null
 
 
-## The sound for a finished job. It tells no more than the printed line: clear and cloudy wax sound the same.
-static func sound_for(action: StringName, state: Dictionary) -> String:
-	if action != &"door_hold":
-		return String(action).trim_prefix("door_")
-	if (state.get("after", {}) as Dictionary).is_empty():
-		return "hold"
-	return "better" if state.get("done", false) else "unclear"
-
-
 ## The jobs wait while the host answers. The step says which screen the player acted on.
 func _job(action: StringName, args: Array) -> void:
 	if _busy or _closing:
@@ -309,8 +300,8 @@ func _job(action: StringName, args: Array) -> void:
 		return
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
-	if answer is Dictionary and answer.get("ok", false):
-		_sound.stream = SOUNDS[sound_for(action, GameState.door_state)]
+	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
+		_sound.stream = SOUNDS[answer.sound]
 		_sound.play()
 	_refresh()
 

@@ -153,7 +153,7 @@ func test_a_weak_first_hold_can_be_done_again() -> String:
 		DoorGrease.hold(farm, HOST, 0.1, -1, _dice(1))
 		farm.door_grease()
 		var said: Dictionary = DoorGrease.hold(farm, HOST, 4.0, -1, _dice(2))
-		if farm.door_state.done or not said.line.contains(DoorGrease.line("longer_before")) or DoorGrease.hisses(farm):
+		if farm.door_state.done or said.sound != "unclear" or not said.line.contains(DoorGrease.line("longer_before")) or DoorGrease.hisses(farm):
 			return "A 6 min first hold should be named the weak one: " + said.line
 		if farm.door_grease().ok or not farm.door_wipe().ok or farm.door_stage != "held" or not farm.door_state.after.is_empty() \
 				or not DoorGrease.hisses(farm):
@@ -324,19 +324,21 @@ func test_a_guest_does_the_whole_job_and_never_gets_the_leak() -> String:
 		CoopSession.players.assign([HOST, who])
 		_asked(farm, walkers, 0.02, who)
 		var step: int = 0
+		var sounds: Array[String] = []
 		for job: Array in [[&"door_hold", 4.0], [&"door_grease"], [&"door_wipe"], [&"door_grease"], [&"door_hold", 4.0]]:
 			var action: StringName = job[0]
 			var args: Array = job.slice(1) + [step]
 			if not CoopSession.plain_arguments(args) or _first._commands.problem(action, args) != "" or action not in CoopWalkers.ON_FOOT:
 				return "A guest can't ask for %s." % action
 			var answer: Dictionary = _first._commands.execute(who, action, args)
-			if not answer.ok or not CoopSession.is_plain([answer]) or answer.keys() != ["ok", "line", "step"]:
+			if not answer.ok or not CoopSession.is_plain([answer]) or answer.keys() != ["ok", "line", "step", "sound"]:
 				return "Bad reply to %s: %s" % [action, answer]
 			if _first._commands.execute(who, action, args).ok:
 				return "A second press on an old screen should do nothing: %s" % action
 			if _first._commands.execute(who, action, args.slice(0, -1) + [-1]).ok:
 				return "A guest can't skip the screen check: %s" % action
 			step = answer.step
+			sounds.append(answer.sound)
 			var sheet: Dictionary = farm.marmalade_state
 			farm.marmalade_state = {}  # This one is only a sheet, not a whole run.
 			var got: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync")
@@ -347,6 +349,8 @@ func test_a_guest_does_the_whole_job_and_never_gets_the_leak() -> String:
 				return "A guest should get the readings and not the leak."
 		if farm.door_stage != "done":
 			return "The guest should have finished it."
+		if sounds != ["hold", "grease", "wipe", "grease", "better"]:
+			return "The answers name the wrong sounds: %s" % [sounds]
 		FarmCommands.guest = true
 		var direct: Dictionary = farm.door_hold(1.0)
 		farm.marmalade_state = {}

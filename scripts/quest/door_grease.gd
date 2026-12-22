@@ -196,11 +196,15 @@ static func _reply(farm: Node, ok: bool, said: String) -> Dictionary:
 	return { "ok": ok, "line": said, "step": farm.door_state.get("step", 0) }
 
 
-static func _done(farm: Node, said: String) -> Dictionary:
+## The answer names its sound, because a guest can hear back before the new state arrives.
+## It tells no more than the line: clear and cloudy wax sound the same.
+static func _done(farm: Node, said: String, sound: String) -> Dictionary:
 	farm.door_state.step += 1
 	farm.door_changed.emit()
 	farm.claim_quests()
-	return _reply(farm, true, said)
+	var answer: Dictionary = _reply(farm, true, said)
+	answer["sound"] = sound  # A plain key: the wire takes no StringName.
+	return answer
 
 
 ## The whole hold in one go: read the gauge and thermometer, wait, read them again.
@@ -234,6 +238,7 @@ static func hold(farm: Node, who: String, hours: float, step: int = -1, dice: Ra
 	var record: Dictionary = { "hours": hours, "p1": first, "t1": snappedf(warm, degree),
 		"p2": _read(gauge, left, dice), "t2": snappedf(warm + swing, degree) }
 	var said: String
+	var sound: String = "hold"
 	if state.wax == "":
 		state.before = record
 		var one: Dictionary = result(record)
@@ -244,9 +249,10 @@ static func hold(farm: Node, who: String, hours: float, step: int = -1, dice: Ra
 		state.after = record
 		state.done = compare(state.before, record).better
 		said = verdict(state.before, record)
+		sound = "better" if state.done else "unclear"
 		if state.done:
 			farm.post_phone(line("roz_call"))
-	return _done(farm, said)
+	return _done(farm, said, sound)
 
 
 static func _read(gauge: DriftingSensor, kpa: float, dice: RandomNumberGenerator) -> float:
@@ -265,7 +271,7 @@ static func grease(farm: Node, who: String, step: int = -1) -> Dictionary:
 		return _reply(farm, false, why)
 	farm.door_state.wax = jar(farm)
 	GameClock.advance(hours_for("grease") / GameClock.HOURS_PER_DAY)
-	return _done(farm, line("greased"))
+	return _done(farm, line("greased"), "grease")
 
 
 ## Back to the bare seal, so a first hold that was too short can be done again.
@@ -280,7 +286,7 @@ static func wipe(farm: Node, who: String, step: int = -1) -> Dictionary:
 	farm.door_state.wax = ""
 	farm.door_state.after = {}
 	GameClock.advance(hours_for("wipe") / GameClock.HOURS_PER_DAY)
-	return _done(farm, line("wiped"))
+	return _done(farm, line("wiped"), "wipe")
 
 
 # --- Saves --------------------------------------------------------------------
