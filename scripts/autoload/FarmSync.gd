@@ -94,6 +94,7 @@ const SHOWN_BY: Dictionary = {
 	&"downstream_changed": ["downstream_state"],
 	&"marmalade_changed": ["marmalade_state"],
 	&"door_changed": ["door_state"],
+	&"coffee_book_changed": ["coffee_book"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
 }

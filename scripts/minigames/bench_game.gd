@@ -63,6 +63,11 @@ var _skip_button: Button
 
 
 ## The game's name, for the panel's title and the bench.
+## What a skip does, with %s for the cancel key.
+func skip_hint() -> String:
+	return SKIP_HINT
+
+
 func game_name() -> String:
 	return ""
 
@@ -366,7 +371,7 @@ func _show_hint() -> void:
 	var text: String = _hint_base
 	if _hint_skip:
 		var cancel_key: String = Controls.short_prompt(&"ui_cancel")
-		text += "\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(SKIP_HINT % cancel_key, practice, cancel_key), helper_name, practice)
+		text += "\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint() % cancel_key, practice, cancel_key), helper_name, practice)
 	if _hint_label.text != text:
 		_hint_label.text = text
 

@@ -145,6 +145,7 @@ var _tractor_shown_step: int = -1
 var _animals: WildAnimals
 ## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
 var _npc_view: NpcView
+var _coffee_truck_view: CoffeeTruckView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
 ## Seconds left showing a clicked prop's text in the hover label.
@@ -415,6 +416,9 @@ func _ready() -> void:
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
 	_npc_view.sync(0.0)
+	_coffee_truck_view = CoffeeTruckView.make()
+	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
+	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
 	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
 	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
 	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
@@ -730,7 +734,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _door_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _door_target(), _coffee_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -920,6 +924,14 @@ func _barrel_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
 
 
+## Slice 425: E on foot at the Ice Point's hatch, or at a stop post (the timetable).
+func _coffee_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var hatch: Dictionary = CoffeeTruckUI.hatch_target()
+	return hatch if not hatch.is_empty() else CoffeeTruckUI.post_target()
+
+
 ## Slice 405: E on foot at the dome door, once Bram has asked about it.
 func _door_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or DoorGreaseUI.reach_problem() != "":
@@ -1075,6 +1087,22 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
 
+
+## The local player on foot and every rover in the scene, parked ones too, as Vector3(x, z,
+## radius): the iced coffee truck's solid is switched off while it overlaps one, so it never
+## pushes anybody.
+func _coffee_truck_guard_spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var me: String = GameState.local_player_id
+	if CoopWalkers.is_out_on_farm(me):
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[me])
+		out.append(Vector3(spot.x, spot.z, CoffeeTruck.PERSON_M))
+	var rovers: Array[RoverController] = other_rover_nodes()
+	if is_instance_valid(_rover):
+		rovers.append(_rover)
+	for rover: RoverController in rovers:
+		out.append(Vector3(rover.global_position.x, rover.global_position.z, CoffeeTruck.ROVER_M))
+	return out
 
 func _process(delta: float) -> void:
 	var targets: Dictionary = {}
@@ -2070,6 +2098,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("door") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 405: the dome door test
 		DoorGreaseUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
+		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
