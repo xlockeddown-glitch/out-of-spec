@@ -92,6 +92,7 @@ const DATA_FILES: Dictionary = {
 	&"finishes": "res://data/finishes.json",
 	&"quest_places": "res://data/quest_places.json",
 	&"coffee_truck": "res://data/coffee_truck.json",
+	&"showpieces": "res://data/showpieces.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -164,6 +165,7 @@ const RECORD_SECTIONS: Dictionary = {
 	&"substrates": { "substrates": ["name", "price", "likes"] },
 	&"finishes": { "finishes": ["kind", "name", "price", "line"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
+	&"showpieces": { "pieces": ["name", "price", "wide", "deep", "height", "blurb", "press", "verb"] },
 	&"fish": {
 		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],
 		"spots": ["name", "min_level", "xp_source"],

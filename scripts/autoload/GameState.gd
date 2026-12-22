@@ -458,6 +458,11 @@ var _tractor_start: Vector3 = Vector3.INF
 ## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
 var walk_heaters: Dictionary = {}
 
+## Kestrel's Long List (Showpieces): showpiece id -> { "by": the buyer's player id, "day", and for the
+## farm sign "text" }. Where one stands is in `structures`. Host-run, saved (SAVED_LATER: an old save
+## loads {}), sent with structures_changed.
+var showpieces: Dictionary = {}
+
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
 
@@ -1775,7 +1780,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "line_state", "line_secret", "spider_care",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"vent_spider_lost_day", "pack_wrapped",
 	"letters"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
@@ -2052,6 +2057,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		var struct_problem: String = Structures.saved_problem(data["structures"])
 		if struct_problem != "":
 			return "'structures' %s" % struct_problem
+	if Showpieces.saved_problem(data.get("showpieces", {})) != "":
+		return "'showpieces' %s" % Showpieces.saved_problem(data["showpieces"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
 		return House.saved_problem(data["house_state"])
 	var hits: Dictionary = data.get("boulder_hits", {})
@@ -2909,6 +2916,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		StationLayout.migrate_poses(rover_transforms, rover_routes, from_layout, dug)
 	layout_version = StationLayout.VERSION
 	Structures.clamp_records(structures)
+	showpieces = Showpieces.clean(showpieces, structures)
 	for rid: Variant in rover_battery.keys():
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	for rid: Variant in rover_fuel:
@@ -16186,7 +16194,8 @@ func place_structure(cell: Vector3i, kind: String, rot: int, player_id: String =
 	}
 	structures[origin] = record
 	_spend_structure(cost)
-	_pay_building("struct:%s:%d,%d" % [kind, origin.x, origin.y], player_id, Structures.source_of(kind))
+	if not Showpieces.has_kind(kind):  # money bought it: it is no practice in building
+		_pay_building("struct:%s:%d,%d" % [kind, origin.x, origin.y], player_id, Structures.source_of(kind))
 	structures_changed.emit()
 	return ""
 
@@ -16229,6 +16238,31 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 	structures[dest] = kept
 	structures_changed.emit()
 	return ""
+
+
+# --- Kestrel's Long List (Showpieces) ------------------------------------------
+
+## Buys showpiece `id` for the farm from the shared wallet, for whoever asks. It goes to the shed;
+## place_structure puts it up. "" or why not.
+func buy_showpiece(id: String, player_id: String = "") -> String:
+	var problem: String = Showpieces.buy_problem(id, showpieces, credits)
+	if problem != "":
+		return problem
+	add_credits(-Showpieces.price(id))
+	showpieces[id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
+	structures_changed.emit()
+	post_phone(Showpieces.line("bought") % [Showpieces.title(id), SP811.integer(Showpieces.price(id))])
+	return ""
+
+
+## Host: paints the farm's name on its sign, once the farm has one. The name is the host's
+## (FarmShelf), so it is sent with the sign.
+func paint_farm_sign(farm_name: String) -> void:
+	var text: String = Loadout.clean_name(farm_name)
+	if FarmCommands.guest or not showpieces.has(Showpieces.SIGN) or str(showpieces[Showpieces.SIGN].get("text", "")) == text:
+		return
+	showpieces[Showpieces.SIGN]["text"] = text
+	structures_changed.emit()
 
 
 # --- House (slice 331) ---------------------------------------------------------
@@ -16633,6 +16667,8 @@ func upgrade_structure(cell: Vector3i, player_id: String = "") -> String:
 
 
 func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: String, skip: Vector2i = Structures.NO_ORIGIN) -> String:
+	if Showpieces.has_kind(kind) and Showpieces.place_problem(kind, showpieces, structures, skip) != "":
+		return Showpieces.place_problem(kind, showpieces, structures, skip)
 	if Structures.has_kind(kind) and (rot == 0 or rot == 1):
 		for cell: Vector2i in Structures.footprint(origin, kind, rot):
 			if WellRig.on_pad(well_state, cell):  # slice 384
