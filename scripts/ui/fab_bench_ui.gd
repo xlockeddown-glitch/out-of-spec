@@ -12,6 +12,7 @@ var _service := Button.new()
 var _condition := Label.new()
 var _cost := Label.new()
 var _result := Label.new()
+var _close := Button.new()
 var _busy: bool = false
 var _focus_before: Control
 
@@ -89,10 +90,11 @@ func _ready() -> void:
 	_service.pressed.connect(_work)
 	column.add_child(_result)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close_button := Button.new()
-	close_button.text = "Close"
-	close_button.pressed.connect(close)
-	column.add_child(close_button)
+	_close.text = "Close"
+	_close.pressed.connect(close)
+	column.add_child(_close)
+	for row: Array in [[_recipes, "recipe"], [_craft, "craft"], [_equipment, "equipment"], [_jobs, "job"], [_service, "service"]]:
+		PadPlace.tag(row[0], row[1])
 	_recipes.item_selected.connect(_refresh.unbind(1))
 	_jobs.item_selected.connect(_refresh.unbind(1))
 	_equipment.item_selected.connect(_select_equipment.unbind(1))
@@ -233,6 +235,8 @@ func _refresh() -> void:
 	_service.text = "Repair" if repair else "Install upgrade"
 	# Repair stops at good shape, the same line MechRules.problem uses, not at FULL.
 	_service.disabled = _busy or reason != "" or (repair and condition >= MechRules.GOOD_AT)
+	if not _busy:
+		PadPlace.off_grey(self, _close)
 
 
 func _make() -> void:
