@@ -105,7 +105,7 @@ func _refresh() -> void:
 	var nearby: String = _nearby_species.call() if _nearby_species.is_valid() else ""
 	if nearby != "" and not owned.has(nearby):
 		var species := Pets.species(nearby)
-		_add_action("tame", "Tame %s (%d CR)" % [species["name"], int(species["cost"])],
+		_add_action("tame", "Tame %s (%s CR)" % [species["name"], SP811.integer(int(species["cost"]))],
 			FarmCommands.request.bind(&"tame", [nearby]), "Companion added.", false, true)
 	PadPlace.put_back(_rows, place, _close_button)
 

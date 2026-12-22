@@ -22,9 +22,16 @@ func _pad(index: JoyButton) -> InputEventJoypadButton:
 	return event
 
 
+## Sends one event. A pressed button is let go again, so no later test file finds it held.
 func _send(event: InputEvent) -> void:
 	Input.parse_input_event(event)
 	await _frame()
+	var press := event as InputEventJoypadButton
+	if press != null and press.pressed:
+		var release := InputEventJoypadButton.new()
+		release.button_index = press.button_index
+		Input.parse_input_event(release)
+		await _frame()
 
 
 func _bench() -> CalBenchUI:

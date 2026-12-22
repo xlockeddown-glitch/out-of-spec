@@ -331,7 +331,8 @@ func test_bad_bytes_change_nothing() -> String:
 			data["farm"][field] = "no"
 			bad[field] = SaveGame.to_bytes(data)
 		for report: Dictionary in [{ "lines": [{ "violation": true }] }, { "lines": 3 }, { "interlocks": [{}] },
-				{ "total_fine": "no" }, { "tire_check": 1 }]:
+				{ "total_fine": "no" }, { "tire_check": 1 }, { "tire_check": {} },
+				{ "tire_check": { "offset_kpa": 0.0, "limit_kpa": 6.9, "fine": 0, "violation": 1 } }]:
 			var data: Dictionary = whole.duplicate(true)
 			data["farm"]["audit_log"].append(report)
 			bad[str(report)] = SaveGame.to_bytes(data)

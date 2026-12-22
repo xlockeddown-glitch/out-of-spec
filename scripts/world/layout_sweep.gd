@@ -151,33 +151,20 @@ static func zone_sweep(seeds: Array[int], days: Array[int]) -> Dictionary:
 	return {"fallback": fallback, "scatter": scatter}
 
 
-## Replays the connectivity decision with the original stream, carve and finds.
+## True when a floor that should come from a drawn plan (Mine, Ice, Aquifer) fell back to its old carve.
 static func fell_back(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> bool:
 	if depth < 2 or depth > FALLBACK_DEPTHS.get(zone, 0):
 		return false
-	if zone == AquiferDepth.ZONE:
-		return not layout_data.has("basins")
-	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
-	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
-	var rooms: Array[Rect2i] = layout_data["rooms"]
-	var grid: PackedStringArray = candidate_grid(zone, depth, world_seed, day, layout_data)
-	if zone == MineDepth.ZONE:
-		return not layout_data.has("plan")
-	if IceDepth.has_way_down(depth):
-		used.append(ZoneDepth.HATCH_CELL)
-	var cavern_finds: Array = IceDepth._finds(base, grid, rooms, used, depth)
-	return not IceDepth._caverns_connected(grid, used, cavern_finds)
+	return not layout_data.has("plan")
 
 
-## The grid the new carve (Mine floor plans, Ice caverns) would give; empty for other zones.
+## The grid the drawn plan (Mine, Ice) would give; empty for other zones.
 static func candidate_grid(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> PackedStringArray:
 	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
 	if zone == MineDepth.ZONE:
 		return MinePlans.floor_for(world_seed, depth, day)["grid"]
 	if zone == IceDepth.ZONE:
-		var cavern_cells: Array = IceDepth._blank_cells()
-		IceDepth._carve_caverns(cavern_cells, base)
-		return IceDepth._join(cavern_cells)
+		return MinePlans.build(IcePlans.plan_for(world_seed, depth, day), base, depth)["grid"]
 	return PackedStringArray()
 
 

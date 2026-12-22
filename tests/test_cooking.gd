@@ -391,6 +391,27 @@ func test_loading_three_veins_backfills_its_recipe_once() -> String:
 	return problem
 
 
+func test_a_friend_who_joins_later_learns_a_finished_farm_quests_recipe() -> String:
+	var gs: GameStateScript = _state()
+	var present: Array[String] = [ME]
+	var problem := ""
+	var early: String = gs.let_in_guest("a".repeat(32), {}, present)
+	if Cooking.is_known(gs, early, QUEST_RECIPE):
+		problem = "A guest must not know the recipe before Three Veins is done."
+	elif not QuestEngine.complete_now(gs, "three_veins", present):
+		problem = "Three Veins did not complete through the farm quest engine."
+	var late: String = gs.let_in_guest("b".repeat(32), {}, present)
+	if problem == "" and not Cooking.is_known(gs, late, QUEST_RECIPE):
+		problem = "A guest who joins after Three Veins must learn Thin Air Broth on the way in."
+	var lines: int = gs.phone_log.size()
+	if problem == "" and gs.let_in_guest("b".repeat(32), {}, present) != late:
+		problem = "The same guest must come back as the same player."
+	elif problem == "" and gs.phone_log.size() != lines:
+		problem = "Coming back must not tell the recipe again."
+	gs.free()
+	return problem
+
+
 func test_player_scope_backfill_teaches_each_owner_from_the_whole_map() -> String:
 	var gs: GameStateScript = _state()
 	var third := "player_3"

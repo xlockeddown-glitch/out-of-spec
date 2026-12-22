@@ -70,3 +70,38 @@ func test_any_unmatched_pattern_is_an_error() -> String:
 		if picked["error"] == "" or not (picked["files"] as Array).is_empty():
 			return "%s gave %s" % [patterns, picked]
 	return ""
+
+
+func test_a_mixed_order_is_asked_for_by_a_number_or_reverse() -> String:
+	for word: String in ["0", "7", "-3", "reverse"]:
+		var parsed: Dictionary = TestFilter.parse(PackedStringArray(["--shuffle=" + word, "--only=gauge"]))
+		if parsed["error"] != "" or parsed["shuffle"] != word or parsed["patterns"] != ["gauge"]:
+			return "'%s' gave %s" % [word, parsed]
+	if TestFilter.parse(PackedStringArray())["shuffle"] != "":
+		return "A normal run must keep name order."
+	for args: Array in [["--shuffle"], ["--shuffle="], ["--shuffle=x"], ["--shuffle=1.5"], ["--shuffle=07"], ["--shuffle=1", "--shuffle=2"]]:
+		if TestFilter.parse(PackedStringArray(args))["error"] == "":
+			return "%s was accepted" % [args]
+	if TestFilter.parse(PackedStringArray(), PackedStringArray(["--shuffle=1"]))["error"] == "":
+		return "--shuffle without the `--` separator was accepted"
+	return ""
+
+
+## The same number gives the same order, whatever order the files are listed in, and leaving
+## files out keeps the rest in place, so --only can halve a list of suspects.
+func test_a_mixed_order_repeats_and_survives_leaving_files_out() -> String:
+	var names: PackedStringArray = []
+	for i: int in 40:
+		names.append("test_%02d.gd" % i)
+	var turned: PackedStringArray = names.duplicate()
+	turned.reverse()
+	if TestFilter.mix(turned, "") != names or TestFilter.mix(names, "reverse") != turned:
+		return "No number means name order, and reverse means the other way round."
+	var mixed: PackedStringArray = TestFilter.mix(names, "7")
+	if mixed == names or mixed == TestFilter.mix(names, "8") or TestFilter.mix(turned, "7") != mixed:
+		return "7 must give one order of its own, got %s" % mixed
+	var half: PackedStringArray = names.slice(0, 20)
+	var kept: PackedStringArray = PackedStringArray(Array(mixed).filter(func(file: String) -> bool: return file in half))
+	if kept.size() != 20 or TestFilter.mix(half, "7") != kept:
+		return "Leaving files out must keep the others in order."
+	return ""

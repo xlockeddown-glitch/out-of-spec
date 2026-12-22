@@ -52,9 +52,9 @@ func test_fallback_counts() -> String:
 				for world_seed: int in SEEDS:
 					for day: int in DAYS:
 						var layout_data: Dictionary = AquiferDepth.layout(world_seed, depth, day)
-						expected += int(not layout_data.has("basins"))
+						expected += int(not layout_data.has("plan"))
 				if fallbacks != expected:
-					return "Aquifer depth %d fallback tally disagrees with basins" % depth
+					return "Aquifer depth %d fallback tally disagrees with its plans" % depth
 	return ""
 
 
@@ -136,17 +136,17 @@ func test_lane_result_flags_walled_in_target() -> String:
 	return ""
 
 
-func test_fell_back_aquifer_follows_basins() -> String:
+func test_fell_back_aquifer_follows_plan() -> String:
 	var world_seed: int = SEEDS[0]
 	var day: int = DAYS[0]
 	var with_basins: Dictionary = AquiferDepth.layout(world_seed, 2, day).duplicate()
-	with_basins["basins"] = []
+	with_basins["plan"] = &"basins"
 	var without: Dictionary = with_basins.duplicate()
-	without.erase("basins")
+	without.erase("plan")
 	if not LayoutSweep.fell_back(AquiferDepth.ZONE, 2, world_seed, day, without):
-		return "Aquifer layout without basins did not count as a fallback"
+		return "Aquifer layout without a plan did not count as a fallback"
 	if LayoutSweep.fell_back(AquiferDepth.ZONE, 2, world_seed, day, with_basins):
-		return "Aquifer layout with basins counted as a fallback"
+		return "Aquifer layout with a plan counted as a fallback"
 	for zone: String in LayoutSweep.FALLBACK_DEPTHS:
 		if LayoutSweep.fell_back(zone, 1, world_seed, day, without):
 			return "%s depth 1 counted as a fallback" % zone
