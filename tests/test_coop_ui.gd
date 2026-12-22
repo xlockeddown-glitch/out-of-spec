@@ -225,10 +225,13 @@ func _panel_about(hosting: bool, guest: bool, problem: String) -> Array:
 	ui.open()
 	ui._problem = problem
 	ui._refresh()
-	var text: String = ui._about.text
+	var parts: Array[Label] = [ui._about, ui._night]
+	if ui._who.is_visible_in_tree():
+		parts.append(ui._who)
+	var text: String = "\n".join(parts.map(func(part: Label) -> String: return part.text))
 	var font: Font = ui._about.get_theme_font(&"font")
 	var size: int = ui._about.get_theme_font_size(&"font_size")
-	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, CoopUI.PANEL_WIDTH - 60.0, size).y
+	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, CoopUI.PANEL_WIDTH - 120.0, size).y
 	ui.get_parent().remove_child(ui)
 	ui.free()
 	_release_coop(held)
