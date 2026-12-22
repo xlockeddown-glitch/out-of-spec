@@ -1031,7 +1031,18 @@
         {"id": "audit", "text": "Keep the lab running until the night before the next audit.", "check": "state_is", "state": "transfer_stage", "is": ["arrived", "resident"]},
         {"id": "kettle", "text": "The bench light in the dome is on. Go and see.", "check": "state_is", "state": "transfer_stage", "is": ["resident"]}
       ],
-      "rewards": {"quest_points": 1, "lab_xp": 1500} }
+      "rewards": {"quest_points": 1, "lab_xp": 1500} },
+    {"id": "the_long_recal", "kind": "story", "giver": "odalys", "title": "The Long Recal", "scope": "farm", "gates": {},
+      "_note": "Story acts, slices 7 and 8 (RecoveryChain). Offered at WONKY or worse. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "recal_stage", "is": ["offered", "running", "clean", "asked", "stamped"]},
+      "offer_line": "long_recal/quest_offer",
+      "steps": [
+        {"id": "take", "text": "Take on the Long Recal at the calibration bench in the dome.", "check": "state_is", "state": "recal_stage", "is": ["running", "clean", "asked", "stamped"]},
+        {"id": "chain", "text": "Put every chain in order from the top down: the standards first, then what they calibrate.", "check": "state_is", "state": "recal_stage", "is": ["clean", "asked", "stamped"]},
+        {"id": "ask", "text": "Ask for the strict audit at the bench.", "check": "state_is", "state": "recal_stage", "is": ["asked", "stamped"]},
+        {"id": "pass", "text": "Pass the strict audit. If it finds something, put that right and ask again.", "check": "state_is", "state": "recal_stage", "is": ["stamped"]}
+      ],
+      "rewards": {"quest_points": 1, "lab_xp": 150, "phone": "long_recal/quest_done"} }
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",

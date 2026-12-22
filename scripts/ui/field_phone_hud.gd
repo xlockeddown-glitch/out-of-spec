@@ -69,6 +69,8 @@ var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
 var _exposure_label: Label
+## The Long Recal's one line (RecoveryChain.phone_text), under Drift Exposure; hidden with none.
+var _recal_label: Label
 ## The pinned open quest's title and current step under the clock row; hidden when none.
 var _pinned_label: Label
 ## The molt, once Husbandry shows it on the phone; hidden until then.
@@ -314,6 +316,11 @@ func _ready() -> void:
 	_exposure_label.name = "ExposureLabel"
 	_exposure_label.tooltip_text = EXPOSURE_TERM
 	_credibility_label.add_sibling(_exposure_label)
+	_recal_label = _credibility_label.duplicate()
+	_recal_label.name = "LongRecalLabel"
+	_recal_label.tooltip_text = ""
+	_recal_label.hide()
+	_exposure_label.add_sibling(_recal_label)
 	_jobs_box = VBoxContainer.new()
 	_jobs_box.name = "JobsBox"
 	_jobs_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -337,6 +344,7 @@ func _ready() -> void:
 	GameState.credibility_changed.connect(_on_credibility_changed)
 	for shown: StringName in EXPOSURE_SIGNALS:
 		GameState.connect(shown, _refresh_exposure)
+	GameState.recal_changed.connect(_refresh_exposure)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.farm_loaded.connect(_refresh_pinned)
 	GameState.farm_loaded.connect(_refresh_loom)
@@ -359,6 +367,8 @@ func _exit_tree() -> void:
 	for shown: StringName in EXPOSURE_SIGNALS:
 		if GameState.is_connected(shown, _refresh_exposure):
 			GameState.disconnect(shown, _refresh_exposure)
+	if GameState.recal_changed.is_connected(_refresh_exposure):
+		GameState.recal_changed.disconnect(_refresh_exposure)
 	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
 		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
 	if GameState.farm_loaded.is_connected(_refresh_pinned):
@@ -716,6 +726,9 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 func _refresh_exposure() -> void:
 	set_exposure(GameState.exposure_text())
+	var recal: String = RecoveryChain.phone_text(GameState)
+	_recal_label.visible = recal != ""
+	_recal_label.text = PlayerText.glue(recal)
 	# The same signal brings a tag going on or off.
 	if not _drift_shown.is_empty():
 		set_drift(_drift_shown[0], _drift_shown[1])

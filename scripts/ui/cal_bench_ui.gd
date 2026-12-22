@@ -54,6 +54,9 @@ var _send_core_button := Button.new()
 var _master_audit_button := Button.new()
 var _larder_crate_button := Button.new()
 var _larder_busy: bool = false
+## Opens the Long Recal over the bench, while there is one to take on or under way.
+var _recal_button := Button.new()
+var _recal := LongRecalUI.new()
 
 ## After the U and TUR of a record a Hold the Reading score made smaller.
 const STEADY_HOLD_NOTE: String = "U and TUR with your steady hold"
@@ -125,6 +128,15 @@ func _ready() -> void:
 	_larder_crate_button.hide()
 	_master_audit_button.add_sibling(_larder_crate_button)
 	_larder_crate_button.pressed.connect(_on_larder_crate_pressed)
+	_recal_button.custom_minimum_size = _calibrate_button.custom_minimum_size
+	_recal_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
+	_recal_button.text = RecoveryChain.line("ui_button")
+	_recal_button.hide()
+	_larder_crate_button.add_sibling(_recal_button)
+	_recal_button.pressed.connect(_on_recal_pressed)
+	_recal.closed.connect(_on_recal_closed)
+	add_child(_recal)
+	GameState.recal_changed.connect(_on_recal_changed)
 	_close_button.pressed.connect(close)
 	for mode: int in MinigameSettings.MODE_NAMES:
 		_game_option.add_item(MinigameSettings.MODE_NAMES[mode], mode)
@@ -223,7 +235,7 @@ func _dress() -> void:
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_seal.add_child(stamp)
 	_seal.pivot_offset = _seal.custom_minimum_size * 0.5
-	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"]]:
+	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"], [_recal_button, &"ui_accept"]]:
 		var glyph: Label = ScopeTheme.badge(pair[1])
 		(pair[0] as Button).add_child(glyph)
 		_glyphs.append(glyph)
@@ -291,7 +303,7 @@ func _show_chain(instrument_id: String) -> void:
 ## The bench's own controls take focus, except while a game is up.
 func _bench_focus(on: bool) -> void:
 	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
-	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _send_core_button, _close_button]:
+	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _send_core_button, _recal_button, _close_button]:
 		control.focus_mode = mode
 		if not on and control.has_focus():
 			control.release_focus()
@@ -307,7 +319,7 @@ func _bench_focus(on: bool) -> void:
 ## to the pickers. Never points at a hidden button or a gated-shut master audit button.
 func _wire_focus() -> void:
 	var row: Array[Control] = []
-	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _larder_crate_button, _close_button]:
+	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _larder_crate_button, _recal_button, _close_button]:
 		if button.visible and (button != _master_audit_button or not button.disabled):
 			row.append(button)
 	for i: int in row.size():
@@ -339,6 +351,7 @@ func close() -> void:
 	_visit += 1
 	# A game left open ends with no score, and nothing is calibrated.
 	_skip_games()
+	_recal.hide()
 	# A visit from the Loom is for that visit only, however it ends.
 	instruments_only = false
 	hide()
@@ -497,6 +510,7 @@ func _select(index: int) -> void:
 	_show_send_core()
 	_show_master_audit()
 	_show_larder_crate()
+	_recal_button.visible = GameState.recal_stage in ["offered", "running", "clean", "asked"]
 	if _current_id.begins_with(JOB_PREFIX):
 		_show_job(GameState.active_job(_current_id.trim_prefix(JOB_PREFIX)))
 		return
@@ -544,6 +558,33 @@ func _select(index: int) -> void:
 		_calibrate_button.disabled = true
 		_result_label.text = "%s is at OIRM until day %d. %s" % [
 			GameState.instrument_name(standard_id, true), GameState.at_oirm[standard_id], _result_label.text]
+	# The Long Recal's order. Said here, so no game is played for a calibration that is refused.
+	var first: String = RecoveryChain.refusal(GameState, _current_id)
+	if first != "":
+		_calibrate_button.disabled = true
+		_result_label.text = "%s\n%s" % [first, _result_label.text]
+
+
+func _on_recal_pressed() -> void:
+	_bench_focus(false)
+	_recal.open()
+
+
+func _on_recal_closed() -> void:
+	_bench_focus(true)
+	(_recal_button if _recal_button.visible else _close_button).grab_focus()
+
+
+## Taken on, sent up, booked or over: what the shown row allows may have changed. A finished
+## result stays as it was.
+func _on_recal_changed() -> void:
+	if not visible:
+		return
+	if _calibrated:
+		_recal_button.visible = GameState.recal_stage in ["offered", "running", "clean", "asked"]
+		_wire_focus()
+	elif _ids.has(_current_id) and not [_zero_game, _hold_game, _fixed_game, _pump_game].any(func(game: Control) -> bool: return game.visible):
+		_on_instrument_selected(_ids.find(_current_id))
 
 
 func _show_send() -> void:
@@ -700,6 +741,8 @@ func _certificate_text(instrument_id: String) -> String:
 		out += ", " + MinigameScore.grade_line(cert)
 	if bool(cert.get("gold_border", false)):
 		out += " (gold border)"
+	if cert.has("returned_to_spec"):
+		out += ", " + RecoveryChain.certificate_text(int(cert["returned_to_spec"]))
 	return out
 
 

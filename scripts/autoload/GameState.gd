@@ -27,6 +27,7 @@ signal downstream_changed  # Rick's river quests (slice 391)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal chet_changed  # Give or Take, part 1: Chet on the radio
+signal recal_changed  # The Long Recal: offered, taken on, sent up, booked, judged or called off
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
@@ -552,6 +553,11 @@ var chet_secret: Dictionary = {}
 var chet_stage: String:
 	get:
 		return ChetCase.stage_of(self)
+## The Long Recal (RecoveryChain): its day, its set of instruments and its stamps. No secret in it.
+var recal_state: Dictionary = RecoveryChain.clean()
+var recal_stage: String:
+	get:
+		return RecoveryChain.stage_of(self)
 ## The dome door test (slice 405). The secret is the true leak, for the host only.
 var door_state: Dictionary = {}
 var door_secret: Dictionary = {}
@@ -1436,6 +1442,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
 	"chet_state", "chet_secret",
+	"recal_state",
 	"transfer_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1453,6 +1460,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 const NOT_SAVED: Array[String] = [
 	"short_stage",
 	"chet_stage",
+	"recal_stage",
 	"transfer_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
@@ -1831,6 +1839,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return ChetCase.problem(data["chet_state"])
 	if data.has("chet_secret") and ChetCase.secret_problem(data["chet_secret"]) != "":
 		return ChetCase.secret_problem(data["chet_secret"])
+	if data.has("recal_state") and RecoveryChain.problem(data["recal_state"]) != "":
+		return RecoveryChain.problem(data["recal_state"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -1927,6 +1937,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'oirm_trips' has a bad sample_kind."
 		if trip.has("returned") and not trip["returned"] is bool:
 			return "'oirm_trips' has a bad returned flag."
+		if trip.has("recal") and not trip["recal"] is bool:
+			return "'oirm_trips' has a bad recal flag."
 	for record: Dictionary in data["cal_log"]:
 		if not record.get("as_found_in_tolerance") is bool or not record.get("traceable", true) is bool or not record.get("performed_by", "") is String or not record.get("standard_problem", "") is String:
 			return "'cal_log' has an entry with a field missing."
@@ -1941,6 +1953,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'certificate_log' has a bad grade."
 		if cert.has("gold_border") and not cert["gold_border"] is bool:
 			return "'certificate_log' has a bad gold_border."
+		if cert.has("returned_to_spec") and not cert["returned_to_spec"] is int:
+			return "'certificate_log' has a bad returned_to_spec."
 		# A maker's certificate has no as-found; an in-house one names its reference.
 		if not cert.has("as_found") or not (cert["as_found"] == null or cert["as_found"] is float or cert["as_found"] is int) or not cert.get("as_found_in_tolerance") is bool or (cert.has("reference_id") and not _has_fields(cert, ["reference_id", "reference_certificate"], [])):
 			return "'certificate_log' has an entry with a field missing."
@@ -2270,6 +2284,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	marmalade_changed.emit()
 	old_std_changed.emit()
 	chet_changed.emit()
+	RecoveryChain.offer(self, GameClock.get_day_index())  # A save from before it, already WONKY.
+	recal_changed.emit()
 	door_changed.emit()
 	transfer_changed.emit()
 	short_changed.emit()
@@ -2278,6 +2294,7 @@ func farm_from_dict(data: Dictionary) -> String:
 		claim_quests()
 	old_std_quests()
 	chet_quests()
+	recal_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2765,6 +2782,9 @@ func _calibration_refusal(instrument_id: String, performed_by: String, by_robot:
 		missing = FUEL_GAUGE_BENCH_REFUSAL
 	if instrument_id == PUMP_METER_ID and not at_tank and performed_by != MANAGER_ID:
 		missing = PUMP_METER_BENCH_REFUSAL
+	# The Long Recal goes from the top of the chain down. The manager's one-time grace is as it was.
+	if missing == "" and performed_by != MANAGER_ID:
+		missing = RecoveryChain.refusal(self, instrument_id)
 	if missing != "":
 		return {
 			"instrument_id": instrument_id,
@@ -6037,6 +6057,7 @@ func _hold_relay_lock() -> void:
 			certificates[id]["due_day"] = sensor.cal_due_day
 		if lapsed:
 			post_phone("OIRM: %s locked to the relay again. Its certificate is valid." % instrument_name(id, true))
+			_lift_tag(id, "Locked to OIRM time")  # [PLACEHOLDER] Its certificate is good again, as after OIRM.
 			oirm_changed.emit()
 
 
@@ -6854,6 +6875,7 @@ func _on_day_started(day: int) -> void:
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
+	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
 	# After the audit, so the board matches the band the lab ends the morning in.
@@ -7468,6 +7490,9 @@ func _issue_certificate(standard_id: String, day: int, as_found: Variant, as_lef
 	}
 	if not founding and issuer == IN_HOUSE and lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		cert["gold_border"] = true
+	# The Long Recal's stamp is the lab's own, so it goes on what the lab itself certifies.
+	if issuer == IN_HOUSE and RecoveryChain.certificate_day(self) >= 0:
+		cert["returned_to_spec"] = RecoveryChain.certificate_day(self)
 	_next_certificate_number += 1
 	certificates[standard_id] = cert
 	certificate_log.append(cert)
@@ -10792,7 +10817,8 @@ func _rover_spawn_transform(player_id: String) -> Transform3D:
 ## bought, for its first calibration there.
 func has_oirm_account() -> bool:
 	for trip: Dictionary in oirm_trips:
-		if is_sample_oirm_trip(trip):
+		# The Long Recal's pick-up is no account: the lab gate still opens that.
+		if is_sample_oirm_trip(trip) or trip.get("recal", false):
 			continue
 		var sensor: DriftingSensor = get_sensor(trip["standard_id"])
 		if sensor != null and sensor.tier >= 1:
@@ -13404,6 +13430,7 @@ func _note_exposure(morning: bool, day: int) -> void:
 	var next: Array[int] = DriftExposure.step(exposure_tier, exposure_calm_mornings, target, morning)
 	exposure_tier = next[0]
 	exposure_calm_mornings = next[1]
+	RecoveryChain.offer(self, day)
 	drift_exposure_changed.emit()
 
 
@@ -13915,6 +13942,11 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 	# A quest's job says so on its row, and only such a row has the key.
 	if str(job.get(QUEST_JOB, "")) != "":
 		result[QUEST_JOB] = str(job[QUEST_JOB])
+	# The Long Recal: which recovery job it was, and the stamp on the customer's certificate.
+	if job.get("recovery", false):
+		result["recovery"] = str(job.get("id", ""))
+	if traceable and RecoveryChain.certificate_day(self) >= 0:
+		result["returned_to_spec"] = RecoveryChain.certificate_day(self)
 	job_log.append(result)
 	add_credits(result["pay"])
 	_xp_after_job(result, player_id)
@@ -13944,6 +13976,8 @@ func job_result_text(result: Dictionary) -> String:
 		if not problems.is_empty():
 			reason = "late job" if result["traceable"] else ("untraceable job" if result["on_time"] else "late, untraceable job")
 		trust = " Trust %s%s: %s." % ["+" if points > 0 else "", SP811.integer(points), reason]
+	if result.has("returned_to_spec"):
+		trust += " " + RecoveryChain.line("stamped_job") % RecoveryChain.certificate_text(int(result["returned_to_spec"]))
 	return "%s done for %s: %s CR%s%s.%s" % [
 		result["job_id"], result["customer"], SP811.integer(result["pay"]),
 		", on time and traceable" if problems.is_empty()
@@ -14033,6 +14067,10 @@ func refresh_job_board(day: int) -> void:
 		var start: int = posmod(day * count, eligible.size())
 		for i: int in count:
 			job_board.append(eligible[(start + i) % eligible.size()].duplicate(true))
+		# A lab with a RETURNED TO SPEC stamp has its next recovery job in the last place.
+		var recovery: Dictionary = RecoveryChain.next_job(self)
+		if not recovery.is_empty():
+			job_board[-1] = recovery
 		post_phone("JOB BOARD: %s new calibration jobs from the domes and rover crews. Accept one on the phone." % SP811.integer(count))
 	jobs_changed.emit()
 
@@ -16746,6 +16784,33 @@ func chet_notch(player_id: String = "") -> Dictionary:
 
 func chet_lever(player_id: String = "") -> Dictionary:
 	return ChetCase.lever(self, _player(player_id))
+
+
+# --- The Long Recal (story acts, slices 7 and 8) ------------------------------
+
+## Host: its quest may be offered or move on at once.
+func recal_quests() -> void:
+	if FarmCommands.guest or recal_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, RecoveryChain.QUESTS):
+		quests_changed.emit()
+
+
+## Takes it on. `left_in_use` are the overdue or recalled instruments that get no tag.
+func recal_start(left_in_use: Array, player_id: String = "") -> Dictionary:
+	return RecoveryChain.start(self, _player(player_id), left_in_use)
+
+
+func recal_send(player_id: String = "") -> Dictionary:
+	return RecoveryChain.send(self, _player(player_id))
+
+
+func recal_ask(player_id: String = "") -> Dictionary:
+	return RecoveryChain.ask(self, _player(player_id))
+
+
+func recal_stop(player_id: String = "") -> Dictionary:
+	return RecoveryChain.stop(self, _player(player_id))
 
 
 # --- The Marmalade Patch (slice 381) ------------------------------------------
