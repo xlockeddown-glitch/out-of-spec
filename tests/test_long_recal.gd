@@ -728,3 +728,80 @@ func test_a_recovery_job_leaves_the_stickered_offer_alone() -> String:
 			if stickered != 1 or recovery != 1:
 				return "Morning %d: %d with a sticker and %d for the stamp." % [i, stickered, recovery]
 		return "")
+
+
+# --- Standards that wait for their instruments ----------------------------------------
+
+## The quests that put the hanging scale, the inertial balance and the dose badge in service.
+const LATER: Dictionary = { "field_hanging_scale": "colony_wildlife_survey", "inertial_balance": "belt_balance_job", "dose_badge": "count_the_dose" }
+
+
+static func _offer_later(farm: Node) -> void:
+	farm._hold_waiting_standards()  # As the clock does: the tests set the day without it.
+	for quest: String in LATER.values():
+		farm.quest_state[quest] = { "accepted": today(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+
+
+func test_instruments_with_standards_of_their_own_are_put_right_too() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		_offer_later(farm)
+		for id: String in LATER:
+			farm.calibrate(id, "", true, 0.0, "", true)
+		let_slide(farm)
+		farm.recal_start([])
+		for id: String in LATER:
+			var above: String = farm.get_sensor(id).calibrated_by
+			var ids: Array[String] = RecoveryChain.members(farm)
+			if above == "gravimetric_kit" or not above in ids or not id in ids or ids.find(above) > ids.find(id):
+				return "%s comes after its own standard, the %s: %s" % [id, above, ids]
+			if not above in RecoveryChain.to_send(farm):
+				return "The %s goes up with the rest." % above
+			if not farm.calibrate(id, "", true, 0.0, "", true).get("refused", false):
+				return "%s waits for the %s." % [id, above]
+		farm.recal_stop()
+		var why: String = to_clean(farm)
+		if why != "":
+			return why
+		farm.recal_ask()
+		Rules.sleep(farm)
+		return "" if farm.recal_stage == "stamped" else "The strict audit should pass: %s" % [farm.recal_state.found])
+
+
+func test_a_standard_that_still_waits_stops_nothing_and_joins_with_its_instrument() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var badge: String = "dose_badge"
+		var source: String = farm.get_sensor(badge).calibrated_by
+		var why: String = to_clean(farm)
+		if why != "" or source in RecoveryChain.members(farm):
+			return "Without its quest neither is on the list: %s" % why
+		if RecoveryChain.ask_problem(farm) != "":
+			return "It holds nothing up: %s" % RecoveryChain.ask_problem(farm)
+		_offer_later(farm)
+		var record: Dictionary = farm.calibrate(badge, "", true, 0.0, "", true)
+		if record.get("refused", false) or not record.traceable or not source in farm.standard_ids():
+			return "Its first calibration puts both in service: %s" % record
+		if badge in RecoveryChain.members(farm):
+			return "The list changes in the morning, not under the player's hands."
+		Rules.sleep(farm)
+		var ids: Array[String] = RecoveryChain.members(farm)
+		if not badge in ids or not source in ids:
+			return "In the morning both are on the list: %s" % [ids]
+		return "" if RecoveryChain.ask_problem(farm) == "" else "And in order: %s" % RecoveryChain.ask_problem(farm))
+
+
+func test_an_old_record_against_the_soil_kit_still_rests_on_the_kit() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var scale: String = "field_hanging_scale"
+		_offer_later(farm)
+		farm.calibrate(scale, "", true, 0.0, "", true)
+		let_slide(farm)
+		(farm._last_traceable_record(scale) as Dictionary)["standard_id"] = "gravimetric_kit"  # As an older version made it.
+		for id: String in [scale, "reference_mass_set"]:
+			farm.get_sensor(id).cal_due_day = today() + 20
+		farm.recal_start([])
+		if RecoveryChain.trouble(farm, scale).get("id") != "gravimetric_kit":
+			return "Its papers rest on the kit that made them: %s" % RecoveryChain.trouble(farm, scale)
+		var record: Dictionary = farm.calibrate(scale, "", true, 0.0, "", true)
+		if record.get("refused", false) or not record.traceable:
+			return "The mass set is in order, so the scale can be done now: %s" % record
+		return "" if RecoveryChain.is_verified(farm, scale) else "Now it rests on the masses: %s" % RecoveryChain.trouble(farm, scale))

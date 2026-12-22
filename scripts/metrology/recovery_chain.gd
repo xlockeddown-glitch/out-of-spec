@@ -400,6 +400,17 @@ static func _end(farm: Node) -> void:
 	farm.recal_state.merge({ "offered": false, "began": -1, "set": [], "audit": -1, "found": [] }, true)
 
 
+## What went into service since it began joins it the next morning: a stamp covers the whole lab.
+## Not once the audit is booked, so the list that was in order stays the list that is judged.
+static func _let_in(farm: Node) -> void:
+	var inside: Array = farm.recal_state["set"]
+	var fresh: Array[String] = (farm.unit_ids() + farm.standard_ids()).filter(func(id: String) -> bool: return not id in inside)
+	if fresh.is_empty():
+		return
+	inside.append_array(fresh)
+	farm.recal_changed.emit()
+
+
 # --- The strict audit -------------------------------------------------------------
 
 ## Host, each morning after the regular audits. A regular audit that morning goes first, and
@@ -407,7 +418,12 @@ static func _end(farm: Node) -> void:
 ## the clean streak, the repeat offences, trust, the drop pod or the audit log.
 static func dawn(farm: Node, day: int) -> void:
 	var state: Dictionary = farm.recal_state
-	if FarmCommands.guest or not is_running(farm) or int(state["audit"]) < 0 or day < int(state["audit"]):
+	if FarmCommands.guest or not is_running(farm):
+		return
+	if int(state["audit"]) < 0:
+		_let_in(farm)
+		return
+	if day < int(state["audit"]):
 		return
 	var regular_today: bool = not farm.audit_log.is_empty() and int(farm.audit_log[-1].get("day", -1)) == day
 	if regular_today or farm._everyone_away():
