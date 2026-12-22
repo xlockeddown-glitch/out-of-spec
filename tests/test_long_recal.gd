@@ -389,6 +389,22 @@ func test_calling_it_off_does_not_buy_a_second_cheap_trip() -> String:
 		return "" if RecoveryChain.trip_fee(farm, 3) == 3 * farm.oirm_fee() else "The one fee was used.")
 
 
+func test_only_a_player_can_command_it() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		let_slide(farm)
+		farm.robots["test_robot"] = {}
+		for who: String in [farm.MANAGER_ID, "test_robot", "nobody_here"]:
+			if farm.recal_start([], who).ok or RecoveryChain.is_running(farm) or not farm.tagged_out().is_empty():
+				return "'%s' must not take it on." % who
+		farm.robots.erase("test_robot")
+		begin(farm)
+		var credits: int = farm.credits
+		for who: String in [farm.MANAGER_ID, "nobody_here"]:
+			if farm.recal_send(who).ok or farm.recal_ask(who).ok or farm.recal_stop(who).ok:
+				return "'%s' must not steer it." % who
+		return "" if farm.credits == credits and farm.at_oirm.is_empty() and RecoveryChain.is_running(farm) else "Nothing should have moved.")
+
+
 func test_an_empty_wallet_is_no_dead_end_and_no_account_opens() -> String:
 	return _with_farm(func(farm: Node) -> String:
 		farm.owned_standards["reference_gauge"] = today()
