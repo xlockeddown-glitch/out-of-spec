@@ -384,6 +384,8 @@ func test_a_guest_waits_for_the_answer() -> String:
 		await _pick(house, wing, HouseUI.TAB_PLACE, 0, "place " + CHAIR)
 		await _press(JOY_BUTTON_A)
 		await _press(JOY_BUTTON_A)
+		if wing._refusal != "":
+			return "The second press is not even asked: '%s'." % wing._refusal
 		await _frames(12)
 		if asked[0] != 1 or _placed().size() != 1 or wing.placing():
 			return "Two presses, one chair: asked %d times, %s." % [asked[0], _placed()]
@@ -408,10 +410,10 @@ func test_nothing_else_hears_the_pad_meanwhile() -> String:
 			return "Precondition: A on the door opens the panel."
 		await _pick(house, wing, HouseUI.TAB_PLACE, 0, "place " + CHAIR)
 		await _press(JOY_BUTTON_DPAD_LEFT)
-		_push(JOY_AXIS_LEFT_X, -0.9)
-		_push(JOY_AXIS_LEFT_X, 0.0)
+		for value: float in [-0.65, -0.9, 0.0]:
+			_push(JOY_AXIS_LEFT_X, value)
 		await _frames()
-		if pointer.selected != door or (dome.get("_verb_prompt") as VerbPrompt).visible:
+		if pointer.selected != door or not pointer._stick_held.is_empty() or (dome.get("_verb_prompt") as VerbPrompt).visible:
 			return "The dome's pick should rest while a piece is placed."
 		var skills: SkillsUI = dome.get_node("UI").find_children("*", "SkillsUI", false, false)[0]
 		var at: Vector2i = wing._cell
