@@ -17,9 +17,9 @@ const BACK_Z: float = -3.25
 ## [PLACEHOLDER] The signs' letters: an area's name, its size under it, and a station's sign.
 const PIXEL: float = 0.004
 const NAME_FONT: int = 52
-const SIZE_FONT: int = 34
-const NAME_Y: float = 1.65
-const SIZE_Y: float = 1.405
+const SIZE_FONT: int = 40
+const NAME_Y: float = 1.74
+const SIZE_Y: float = 1.43
 ## Left of the airlock they hang between the status panel and the consoles' own signs; right of
 ## it a little higher, over the pairing tank's.
 const RIGHT_UP: float = 0.14

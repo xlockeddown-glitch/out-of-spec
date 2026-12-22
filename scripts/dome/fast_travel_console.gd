@@ -34,6 +34,12 @@ func _ready() -> void:
 	title.font_size = 48
 	title.modulate = Color(0.22, 0.88, 0.78)
 	title.position = Vector3(0, 1.2, -0.1)
+	# Slice 452: drawn over the terrarium in front of it, as the area signs are, so it reads in full.
+	title.no_depth_test = true
+	title.render_priority = 1
+	title.outline_render_priority = 0
+	title.outline_size = 10
+	title.outline_modulate = Color(0, 0, 0, 1)
 	add_child(title)
 	click = Clickable.new()
 	click.collision_layer = 8
