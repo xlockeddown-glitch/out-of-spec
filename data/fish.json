@@ -1,6 +1,16 @@
 {
-  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar). A species with night true only bites from dusk to dawn, and one with lake true only in the West River's lake. market: repeat_pct is the price of each next fish of one kind a player sells in a day, in percent (the last one holds until dawn), order_pct what today's wanted kind pays, rick_pct what Rick pays at the pump house for river fish (Fishing.price).",
+  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar). A species with night true only bites from dusk to dawn, and one with lake true only in the West River's lake. seasons (a list, West River fish only) names the seasons a species bites in, and one with storm true only bites on a day a dust storm blows. river: hint_after is how many West River fish a player lands before the catch log hints at the seasonal ones they still miss; rick_says is Rick's line on the fishing panel by the pump house, storm before the season's. market: repeat_pct is the price of each next fish of one kind a player sells in a day, in percent (the last one holds until dawn), order_pct what today's wanted kind pays, rick_pct what Rick pays at the pump house for river fish (Fishing.price).",
   "market": { "repeat_pct": [100, 80, 60, 45, 30, 20, 10], "order_pct": 150, "rick_pct": 125 },
+  "river": {
+    "hint_after": 10,
+    "rick_says": {
+      "spring": "The melt's coming down. There's something silver in it. I wrote 'silver' on the clipboard.",
+      "summer": "Warm water. They lie on the sunny side of the bank. So do I, at breakfast.",
+      "autumn": "The water's gone a bit copper. No, wait. That's the fish.",
+      "winter": "Cold water, slow water. They sit flat on the bottom. One of them only gets up at night.",
+      "storm": "Dust's up. The river gets busy when nobody can see it. I just hold on to my hat."
+    }
+  },
   "rarity": [
     { "id": "common", "weight": 60 },
     { "id": "uncommon", "weight": 25 },
@@ -64,6 +74,13 @@
     { "id": "two_moon_loach", "name": "Two-moon loach", "spots": ["west_river"], "min_fishing_level": 10, "rarity": "uncommon", "length_cm": [15, 42], "weight_per_cm": 0.011, "value": 70, "difficulty": 0.5, "night": true },
     { "id": "lantern_perch", "name": "Lantern perch", "spots": ["west_river"], "min_fishing_level": 18, "rarity": "rare", "length_cm": [24, 58], "weight_per_cm": 0.021, "value": 190, "difficulty": 0.5, "night": true },
     { "id": "silt_sturgeon", "name": "Silt sturgeon", "spots": ["west_river"], "min_fishing_level": 24, "rarity": "rare", "length_cm": [70, 160], "weight_per_cm": 0.045, "value": 320, "difficulty": 0.8, "lake": true },
-    { "id": "canal_king", "name": "Canal king", "spots": ["west_river"], "min_fishing_level": 42, "rarity": "legendary", "length_cm": [110, 210], "weight_per_cm": 0.038, "value": 1500, "difficulty": 0.8, "lake": true }
+    { "id": "canal_king", "name": "Canal king", "spots": ["west_river"], "min_fishing_level": 42, "rarity": "legendary", "length_cm": [110, 210], "weight_per_cm": 0.038, "value": 1500, "difficulty": 0.8, "lake": true },
+    { "id": "meltwater_bleak", "name": "Meltwater bleak", "spots": ["west_river"], "min_fishing_level": 1, "rarity": "common", "length_cm": [8, 20], "weight_per_cm": 0.007, "value": 12, "difficulty": 0.15, "seasons": ["spring"] },
+    { "id": "sunbank_gudgeon", "name": "Sunbank gudgeon", "spots": ["west_river"], "min_fishing_level": 8, "rarity": "uncommon", "length_cm": [9, 21], "weight_per_cm": 0.010, "value": 50, "difficulty": 0.32, "seasons": ["summer"] },
+    { "id": "copper_rudd", "name": "Copper rudd", "spots": ["west_river"], "min_fishing_level": 3, "rarity": "common", "length_cm": [15, 38], "weight_per_cm": 0.017, "value": 18, "difficulty": 0.15, "seasons": ["autumn"] },
+    { "id": "cold_bed_bream", "name": "Cold-bed bream", "spots": ["west_river"], "min_fishing_level": 1, "rarity": "common", "length_cm": [18, 44], "weight_per_cm": 0.020, "value": 17, "difficulty": 0.15, "seasons": ["winter"] },
+    { "id": "long_night_burbot", "name": "Long-night burbot", "spots": ["west_river"], "min_fishing_level": 18, "rarity": "rare", "length_cm": [30, 85], "weight_per_cm": 0.018, "value": 210, "difficulty": 0.5, "seasons": ["winter"], "night": true },
+    { "id": "dust_wake_skimmer", "name": "Dust-wake skimmer", "spots": ["west_river"], "min_fishing_level": 8, "rarity": "uncommon", "length_cm": [12, 32], "weight_per_cm": 0.008, "value": 65, "difficulty": 0.32, "storm": true },
+    { "id": "stormglass_eel", "name": "Stormglass eel", "spots": ["west_river"], "min_fishing_level": 20, "rarity": "rare", "length_cm": [40, 110], "weight_per_cm": 0.007, "value": 260, "difficulty": 0.32, "storm": true }
   ]
 }

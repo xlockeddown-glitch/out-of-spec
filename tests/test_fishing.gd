@@ -568,8 +568,8 @@ func test_night_fish_and_lake_fish_keep_to_their_hour_and_water() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _state()
 	var all: Array[String] = Fishing.eligible("west_river", 99)
-	if all.size() != 8:
-		problems.append("The river has %d species, not 8." % all.size())
+	if all.size() != 15:
+		problems.append("The river has %d species, not 15." % all.size())
 	for id: String in all:
 		var rec: Dictionary = DataManager.get_record(&"fish", StringName(id), "species")
 		for key: String in ["night", "lake"]:
@@ -585,7 +585,7 @@ func test_night_fish_and_lake_fish_keep_to_their_hour_and_water() -> String:
 		for at: Vector2 in [WestRiver.bridge_at(), Vector2(lake.x, lake.y)]:
 			_by_river(gs, at)
 			var got: Dictionary = Fishing.water(gs, ME, "west_river")
-			if got != {"night": hour != 12.0, "lake": at.y > WestRiver.LAKE_Z}:
+			if got != {"night": hour != 12.0, "lake": at.y > WestRiver.LAKE_Z, "season": "spring", "storm": Weather.storm_on(gs.world_seed, 1)}:
 				problems.append("At %.0f h by %s: %s" % [hour, at, got])
 			gs.player_skill_xp[ME] = { "fishing": gs.xp_for_level(60) }
 			# A bite itself keeps to them: all but certain to fail within 80 if it didn't.
@@ -612,3 +612,228 @@ func test_a_river_bites_difficulty_does_not_name_the_fish() -> String:
 		if by_difficulty[difficulty] < 2:
 			return "Only one river fish has the difficulty %s." % difficulty
 	return ""
+
+
+# --- The river has seasons ---------------------------------------------------------
+
+## The eight kinds the river had first. They must bite all year.
+const FIRST_EIGHT: Array[String] = ["red_mud_minnow", "canal_chub", "ford_dace", "reed_darter", "two_moon_loach", "lantern_perch", "silt_sturgeon", "canal_king"]
+## Every other river kind: [its season or "" for any, whether it waits for a storm, whether for the night].
+const SEASONAL: Dictionary = {
+	"meltwater_bleak": ["spring", false, false], "sunbank_gudgeon": ["summer", false, false],
+	"copper_rudd": ["autumn", false, false], "cold_bed_bream": ["winter", false, false],
+	"long_night_burbot": ["winter", false, true],
+	"dust_wake_skimmer": ["", true, false], "stormglass_eel": ["", true, false],
+}
+
+
+## A day of `gs` in `season`, with or without a storm; 0 if none in 40 years.
+func _day_with(gs: GameStateScript, season: String, storm: bool) -> int:
+	for day: int in range(1, 28 * 40):
+		if String(Weather.season_for_day(day)) == season and Weather.storm_on(gs.world_seed, day) == storm:
+			return day
+	return 0
+
+
+func test_seasonal_and_storm_fish_keep_to_their_days() -> String:
+	var problems: Array[String] = []
+	var seasons: Array[String] = []
+	seasons.assign(EnvScatter.SEASONS)
+	for season: String in seasons:
+		for storm: bool in [false, true]:
+			for night: bool in [false, true]:
+				for lake: bool in [false, true]:
+					var here: Dictionary = { "night": night, "lake": lake, "season": season, "storm": storm }
+					var ids: Array[String] = Fishing.eligible("west_river", 99, here)
+					for id: String in SEASONAL:
+						var rule: Array = SEASONAL[id]
+						var want: bool = (rule[0] == "" or rule[0] == season) and (not rule[1] or storm) and (not rule[2] or night)
+						if ids.has(id) != want:
+							problems.append("%s %s in %s." % [id, "does not bite" if want else "bites", here])
+					for id: String in FIRST_EIGHT:
+						var rec: Dictionary = Fishing.species(id)
+						if ids.has(id) != ((night or not rec.get("night", false)) and (lake or not rec.get("lake", false))):
+							problems.append("%s should not mind the season: %s." % [id, here])
+					# What a guest is told of a bite may not name a seasonal fish, at any level that can hook it.
+					for id: String in ids:
+						if not SEASONAL.has(id):
+							continue
+						for level: int in [Fishing.level_needed(id, "west_river"), 99]:
+							if not Fishing.eligible("west_river", level, here).any(func(other: String) -> bool:
+									return other != id and Fishing.species(other)["difficulty"] == Fishing.species(id)["difficulty"]):
+								problems.append("At level %d only %s has its difficulty in %s." % [level, id, here])
+	for id: StringName in Fishing.species_ids():
+		var rec: Dictionary = Fishing.species(String(id))
+		var special: bool = rec.has("seasons") or rec.has("storm")
+		if special != SEASONAL.has(String(id)) or (special and rec["spots"] != ["west_river"]):
+			problems.append("%s should not have a season or a storm." % id)
+		for season: Variant in rec.get("seasons", []):
+			if not season in seasons:
+				problems.append("%s names no season: %s." % [id, season])
+		if special and rec["rarity"] == "legendary":
+			problems.append("%s should not be legendary." % id)
+	return "\n".join(problems.slice(0, 8))
+
+
+func test_the_host_reads_the_season_and_the_storm_for_a_bite() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var saved: Dictionary = CoopWalkers.in_area.duplicate(true)
+	CoopWalkers.in_area.erase(ME)
+	_by_river(gs, WestRiver.bridge_at())
+	gs.player_skill_xp[ME] = { "fishing": gs.xp_for_level(60) }
+	for season: StringName in EnvScatter.SEASONS:
+		for storm: bool in [false, true]:
+			var day: int = _day_with(gs, String(season), storm)
+			if day == 0:
+				problems.append("No day of %s with storm %s." % [season, storm])
+				continue
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 23.0)
+			var bit: Dictionary = {}
+			for n: int in 250:
+				bit[str(Fishing.bite(gs, ME, "west_river").get("species", ""))] = true
+			for id: String in SEASONAL:
+				var rule: Array = SEASONAL[id]
+				# 250 casts: a common or uncommon fish of the day is all but certain to bite.
+				var due: bool = (rule[0] == "" or rule[0] == String(season)) and (not rule[1] or storm)
+				if (bit.has(id) and not due) or (due and not bit.has(id) and Fishing.species(id)["rarity"] != "rare"):
+					problems.append("%s on a day of %s, storm %s: %s." % [id, season, storm, bit.keys()])
+			# The panel says the same, and names no fish.
+			var said: String = Fishing.water_text(gs, ME, "west_river")
+			if said != "%s water.%s" % [String(season).capitalize(), " Dust storm." if storm else ""]:
+				problems.append("The panel says '%s' in %s, storm %s." % [said, season, storm])
+			_by_river(gs, DownstreamCase.RILL_AT)
+			var rick: String = Fishing.water_text(gs, ME, "west_river")
+			if not rick.begins_with(said + "\nRick: ") or rick.length() < said.length() + 20:
+				problems.append("Rick has no line in %s, storm %s." % [season, storm])
+			_by_river(gs, WestRiver.bridge_at())
+			if Fishing.water_text(gs, ME, "farm_tank") != "" or Fishing.water_text(gs, ME, "frost_hole") != "":
+				problems.append("Only the river has seasons.")
+	CoopWalkers.in_area = saved
+	_done(gs)
+	return "\n".join(problems.slice(0, 6))
+
+
+func test_a_player_who_fishes_all_year_can_meet_every_river_fish() -> String:
+	var problems: Array[String] = []
+	for world_seed: int in range(1, 11):
+		var met: Dictionary = {}
+		var stormy: bool = false
+		for day: int in range(1, 29):
+			var storm: bool = Weather.storm_on(world_seed, day)
+			stormy = stormy or storm
+			for id: String in Fishing.eligible("west_river", 99, { "night": true, "lake": true, "season": String(Weather.season_for_day(day)), "storm": storm }):
+				met[id] = true
+		if not stormy:
+			problems.append("Seed %d has no storm in its first year; pick another for this test." % world_seed)
+		elif met.size() != 15:
+			problems.append("Seed %d offers only %d river fish in a year." % [world_seed, met.size()])
+	return "\n".join(problems)
+
+
+func test_the_log_hints_at_seasonal_fish_only_after_some_river_fish() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var after: int = int(DataManager.get_number(&"fish", "river/hint_after", 0.0))
+	var hints := func() -> Array:
+		return Fishing.log_lines(gs, ME).filter(func(line: Dictionary) -> bool: return not line["known"] and line["text"] != "???")
+	for n: int in 30:
+		Fishing.record_catch(gs, ME, _catch("tilapia", 3, 20.0))
+	for n: int in after - 1:
+		Fishing.record_catch(gs, ME, _catch("canal_chub", 3, 20.0))
+	if after < 2 or not hints.call().is_empty():
+		problems.append("A hint came before %d river fish: %s" % [after, hints.call()])
+	Fishing.record_catch(gs, ME, _catch("canal_chub", 3, 20.0))
+	# At level 1 only the kinds that player can hook, and never a name.
+	var texts: Array = hints.call().map(func(line: Dictionary) -> String: return line["text"])
+	if texts != ["something in the West River bites only in spring", "something in the West River bites only in winter"]:
+		problems.append("Level 1 is told %s." % [texts])
+	gs.player_skill_xp[ME] = { "fishing": gs.xp_for_level(60) }
+	var rows: Array = hints.call()
+	if rows.size() != SEASONAL.size():
+		problems.append("Level 60 gets %d hints, not %d." % [rows.size(), SEASONAL.size()])
+	for row: Dictionary in rows:
+		if row["name"] != "???" or str(Fishing.species(row["id"])["name"]).to_lower() in str(row["text"]).to_lower():
+			problems.append("The hint names its fish: %s" % [row])
+	# A found one says when it bites; a fish of any day says nothing.
+	Fishing.record_catch(gs, ME, _catch("long_night_burbot", 3, 40.0))
+	for line: Dictionary in Fishing.log_lines(gs, ME):
+		if line["id"] == "long_night_burbot" and not str(line["text"]).ends_with("  bites in winter, after dark"):
+			problems.append("The burbot's line: %s" % line["text"])
+		if line["id"] in ["canal_chub", "tilapia"] and "bites" in str(line["text"]):
+			problems.append("%s should not say when it bites." % line["id"])
+	_done(gs)
+	return "\n".join(problems)
+
+
+## A farm saved before the river had seasons, by a player with a full log.
+func test_an_old_full_log_loads_and_has_seven_more_to_find() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	for id: StringName in Fishing.species_ids():
+		if not SEASONAL.has(String(id)):
+			Fishing.record_catch(gs, ME, _catch(String(id), 3, 20.0))
+	gs.fish_paid[ME] = { "fish_log_half": true, "fish_log_most": true, "fish_log_complete": true, "fish_grand_slam": true }
+	var loaded: GameStateScript = _state()
+	var why: String = str(loaded.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict()))))
+	if why != "" or Fishing.species_found(loaded, ME) != 48 or Fishing.species_ids().size() != 55:
+		problems.append("%s %d of %d found." % [why, Fishing.species_found(loaded, ME), Fishing.species_ids().size()])
+	# The rest fill the log, and what a full log paid once is not paid again.
+	for id: String in SEASONAL:
+		var fish: Dictionary = _sized(id, 3, 20.0)
+		var paid: Array[String] = Fishing.xp_sources_for(loaded, ME, fish, "west_river", Fishing.record_catch(loaded, ME, fish))
+		if "fish_log_complete" in paid or "fish_grand_slam" in paid or not "fish_new_species" in paid:
+			problems.append("%s paid %s." % [id, paid])
+	if Fishing.species_found(loaded, ME) != 55:
+		problems.append("The log should be full again.")
+	_done(loaded)
+	_done(gs)
+	return "\n".join(problems)
+
+
+## On the first day of a new season Rick says that the fish have changed.
+func test_rick_notices_each_new_season() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _state()
+	var said: Dictionary = {}
+	for day: int in range(2, 30):
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 6.0)
+		NpcMoods.dawn(gs, day)
+		var mood: Dictionary = NpcMoods.view(gs, DownstreamCase.NPC)
+		if (day - 1) % EnvScatter.SEASON_DAYS == 0:
+			said[mood["reason"]] = true
+			if mood["mood"] != "cheerful":
+				problems.append("Rick is %s on day %d." % [mood["mood"], day])
+		elif mood["mood"] != "steady":
+			problems.append("Rick is still %s on day %d." % [mood["mood"], day])
+	if said.size() != 4:
+		problems.append("Rick has %d season lines, not 4: %s" % [said.size(), said.keys()])
+	_done(gs)
+	return "\n".join(problems)
+
+
+func test_the_panel_shows_the_rivers_water_and_the_log_its_hints() -> String:
+	var problems: Array[String] = []
+	var tree: SceneTree = Engine.get_main_loop()
+	var me: String = GameState.local_player_id
+	var log_before: Dictionary = GameState.fish_log.duplicate(true)
+	var river: FishingUI = FishingUI.open_fishing(tree.root, "west_river")
+	var tank: FishingUI = FishingUI.open_fishing(tree.root, "farm_tank")
+	await tree.process_frame
+	if not river._water.visible or river._water.text != Fishing.water_text(GameState, me, "west_river") or not " water." in river._water.text:
+		problems.append("The river's panel says '%s'." % river._water.text)
+	if tank._water.visible:
+		problems.append("The tank's panel should not speak of the season.")
+	river.free()
+	tank.free()
+	GameState.fish_log = { me: { "canal_chub": { "count": 99, "best_cm": 20.0, "best_kg": 0.3, "best_stars": 4 } } }
+	var page: FishingUI = FishingUI.open_log(tree.root)
+	await tree.process_frame
+	var hinted: int = 0
+	for label: Label in page._scroll.get_child(0).get_children():
+		hinted += 1 if label.text.begins_with("???   something in the West River bites only") else 0
+	if hinted < 2:
+		problems.append("The log shows %d hints." % hinted)
+	page.free()
+	GameState.fish_log = log_before
+	return "\n".join(problems)
