@@ -4,7 +4,9 @@ extends RefCounted
 ## panel is a putty and terracotta instrument shell around recessed dark glass.
 ## One Theme, built in code once (no .tres, so every colour and number below is
 ## one const), and handed to a panel's root with `theme = ScopeTheme.theme()`.
-## Godot's default font only: sizes and outlines, no font files.
+## Two font roles: `display` (calibration screens, readouts, headings, keys) and
+## `body` (everything else, long text above all). Either path can change alone;
+## "" is the engine's default font, which also backs up any missing character.
 ##
 ## Colours: teal in tolerance and good, amber a guard band, an indeterminate or a
 ## warning, red only for truly out of tolerance (DriftingSensor.band_color).
@@ -56,7 +58,13 @@ const FOCUS_GLOW: int = 12
 ## Opening a panel [PLACEHOLDER]: at most 150 ms.
 const OPEN_SECONDS: float = 0.12
 
+## The font files of the two roles [PLACEHOLDER]. Change one, then call reset().
+static var display_font_path: String = ""
+static var body_font_path: String = ""
+
 static var _theme: Theme
+static var _calibration_theme: Theme
+static var _calibration_fonts: Theme
 
 
 ## The shared theme, built on first use.
@@ -64,6 +72,53 @@ static func theme() -> Theme:
 	if _theme == null:
 		_theme = _build()
 	return _theme
+
+
+## The same look with the display font throughout: the bench and its games.
+static func calibration_theme() -> Theme:
+	if _calibration_theme == null:
+		_calibration_theme = theme().duplicate() as Theme
+		_calibration_theme.default_font = display_font()
+	return _calibration_theme
+
+
+## Only the display font, for the games that keep the engine's own styles.
+static func calibration_fonts() -> Theme:
+	if _calibration_fonts == null:
+		_calibration_fonts = Theme.new()
+		_calibration_fonts.default_font = display_font()
+	return _calibration_fonts
+
+
+static func display_font() -> Font:
+	return _role_font(display_font_path)
+
+
+static func body_font() -> Font:
+	return _role_font(body_font_path)
+
+
+## Forgets the built themes, so the next call reads the font paths again.
+## Panels already themed keep their old one.
+static func reset() -> void:
+	_theme = null
+	_calibration_theme = null
+	_calibration_fonts = null
+
+
+## A role's font, with the engine's font behind it for characters it lacks.
+static func _role_font(path: String) -> Font:
+	if path == "":
+		return ThemeDB.fallback_font
+	var file: FontFile = (load(path) as FontFile).duplicate() as FontFile
+	# Pixel fonts stay sharp only unsmoothed.
+	file.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	file.hinting = TextServer.HINTING_NONE
+	file.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	var out := FontVariation.new()
+	out.base_font = file
+	out.fallbacks = [ThemeDB.fallback_font]
+	return out
 
 
 ## The colour of a bench verdict: teal in band (pass), amber in the guard band
@@ -118,6 +173,14 @@ static func card_box(edge: Color = GLASS_LINE) -> StyleBoxFlat:
 
 static func _build() -> Theme:
 	var t := Theme.new()
+	t.default_font = body_font()
+	# Panels with no ScopeTheme of their own take the body font too.
+	# The world's Label3D text reads the same theme: it keeps the engine's font.
+	if body_font_path != "":
+		ThemeDB.get_default_theme().set_font(&"font", &"Label3D", ThemeDB.fallback_font)
+		ThemeDB.get_default_theme().default_font = body_font()
+	for kind: StringName in [TITLE, &"Button", &"OptionButton", &"CheckButton", PHONE_KEY, PHONE_KEY_OUTLINE]:
+		t.set_font(&"font", kind, display_font())
 	# The shell: thick bevelled putty, a darker bottom edge.
 	var shell := box(ENAMEL, ENAMEL_LIP, 4, 18, 16)
 	shell.border_width_bottom = 10

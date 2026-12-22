@@ -96,7 +96,7 @@ var _round_helper: String = ""
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	# On the panel, not the root: the two minigames beside it keep their own look.
-	($Panel as Control).theme = ScopeTheme.theme()
+	($Panel as Control).theme = ScopeTheme.calibration_theme()
 	_dress()
 	hide()
 	_rebuild_list()
