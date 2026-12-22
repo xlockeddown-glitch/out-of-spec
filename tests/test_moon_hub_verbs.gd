@@ -4,6 +4,7 @@ extends RefCounted
 const SCENES: Array[String] = [
 	SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE,
 	SceneSwitcher.BELT_SCENE, SceneSwitcher.MOON_HUB_SCENE, SceneSwitcher.OWN_MOON_SCENE,
+	SceneSwitcher.HULLABALOO_SCENE,
 ]
 
 

@@ -7,7 +7,7 @@ extends RefCounted
 const HUB: String = SceneSwitcher.PHOBOS_SCENE
 const FAR_OFF: float = 1.0e9
 const LOOPS: Array[StringName] = [&"rumble", &"timber", &"ice", &"wind", &"draught", &"snow", &"suit", &"hum"]
-const ONE_SHOTS: Array[StringName] = [&"thump", &"take", &"shuttle", &"step", &"lever", &"door"]
+const ONE_SHOTS: Array[StringName] = [&"thump", &"take", &"shuttle", &"step", &"lever", &"door", &"horn"]
 const SHARED: Array[StringName] = [&"no", &"phone", &"spool", &"stamp"]
 ## Each rover zone's scene, and its background.
 const ZONES: Dictionary[String, StringName] = {
@@ -19,7 +19,7 @@ const ZONES: Dictionary[String, StringName] = {
 const MOONS: Dictionary[String, Array] = {
 	SceneSwitcher.PHOBOS_SCENE: [&"suit", Shuttle.PHOBOS], SceneSwitcher.DEIMOS_SCENE: [&"suit", Shuttle.DEIMOS],
 	SceneSwitcher.BELT_SCENE: [&"suit", BeltDepth.ZONE], SceneSwitcher.MOON_HUB_SCENE: [&"suit", MoonDepth.ZONE],
-	SceneSwitcher.OWN_MOON_SCENE: [&"suit", Shuttle.OWN],
+	SceneSwitcher.OWN_MOON_SCENE: [&"suit", Shuttle.OWN], SceneSwitcher.HULLABALOO_SCENE: [&"hum", Shuttle.HULLABALOO],
 	BeltClaim.SCENE_PATH: [&"suit", BeltDepth.ZONE], MoonCave.SCENE_PATH: [&"suit", MoonDepth.ZONE],
 	PhobosServiceTunnel.SCENE_PATH: [&"hum", Shuttle.PHOBOS], PhobosDeep.SCENE_PATH: [&"hum", Shuttle.PHOBOS],
 	PhobosDeep2.SCENE_PATH: [&"hum", Shuttle.PHOBOS], DeimosDeep.SCENE_PATH: [&"hum", Shuttle.DEIMOS],
