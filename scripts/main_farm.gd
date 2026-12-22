@@ -428,6 +428,7 @@ func _ready() -> void:
 	_walkers.rover_for_id = rover_node_for_id
 	_walkers.other_rovers = other_rover_nodes
 	$WorldView/WorldViewport/World.add_child(_walkers)
+	$WorldView/WorldViewport/World.add_child(PingMarkers.make(ZonePresence.FARM, 0, _world_camera, _walkers.pet_target))  # co-op signals
 	_animals = WildAnimals.new()
 	$WorldView/WorldViewport/World.add_child(_animals)
 	$WorldView/WorldViewport/World.add_child(FarmSounds.build(_rover))
