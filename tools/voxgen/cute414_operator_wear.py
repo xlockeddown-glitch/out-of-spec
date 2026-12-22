@@ -563,7 +563,7 @@ def coat_front(d, back, outer):
             width += np.interp(y, [2.33, 2.63, 2.91, 3.26], [-.053, .015, .05, 0])
             side += np.interp(y, [1.872, 2.328, 2.63, 2.91], [.41, .561, .558, 0])
             depth += np.interp(y, [1.872, 2.328, 2.63], [.101, .074, 0])
-        edge -= .3
+        edge -= .1
         x = edge+(width-edge)*np.sin(a)
         z = -depth+(depth-side)*(1-np.cos(a))**1.74
         z -= .061*np.sin(2*a)+flare**1.25*.07*fold*np.cos(a)
@@ -989,9 +989,10 @@ def check(path, pivots, body):
     print("Sun hat clears pack and tools by >= 0.08. Both coat cuts clear the scarf.")
     check_sleeves(surfaces, body)
     # Include the rolled edges when measuring the openings and seated hems.
+    # At least 1 voxel of the suit color shows, so co-op players stay distinct.
     lab = surfaces[TOPS[0]].reshape(-1, 3)
     lab_gap = 2*np.abs(lab[lab[:, 2] < 0, 0]).min()
-    assert lab_gap >= .6
+    assert lab_gap >= 1
     print(f"Lab coat front opening {lab_gap:.4f}")
     for name, front, rear in [(TOPS[0], LAB_FRONT, LAB_REAR), (PANELS[0], None, PANEL_REAR),
                               (PANELS[1], PANEL_FRONT, None), (PANELS[2], PANEL_FRONT, None)]:
@@ -1002,7 +1003,7 @@ def check(path, pivots, body):
             assert abs(y[z > 0].min()-rear) < 1e-5, name
     gap = bounds["right_panel"][0][0]-bounds["left_panel"][1][0]
     print(f"Minimum front opening {gap:.4f}, highest point {max(b[1][1] for b in bounds.values()):.4f}")
-    assert gap >= .6 and total <= 54000 and size <= 3_200_000
+    assert gap >= 1 and total <= 54000 and size <= 3_200_000
     return total
 
 

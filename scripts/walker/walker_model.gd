@@ -481,8 +481,8 @@ func suit() -> Color:
 
 
 ## Applies a personal lab coat color (Cosmetics.COAT_COLORS, unlocked at any skill 50).
-## Built as an open-front coat (back panel + left/right panels) leaving a 1.2-voxel
-## vertical chest stripe of the suit color visible so co-op players stay distinct,
+## Built as an open-front coat (back panel + left/right panels) leaving at least a
+## 1-voxel vertical chest stripe of the suit color visible so co-op players stay distinct,
 ## while keeping the DARK back pack visible behind the back panel.
 ## Empty string clears the custom coat mesh.
 func set_coat_color(color_id: String) -> void:
