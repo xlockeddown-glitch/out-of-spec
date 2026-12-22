@@ -3309,9 +3309,10 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var previous_interval: int = sensor.cal_interval_days
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
 	var enough_service: bool = days_in_service >= ceili(previous_interval / 2.0)
+	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
 	if not traceable:
 		_untraceable_since_cal[instrument_id] = true
-	elif _untraceable_since_cal.has(instrument_id):
+	elif was_adjusted:
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
 	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
@@ -3376,7 +3377,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if use_standard and robot_id == "" and performed_by != MANAGER_ID:
 		_note_field_calibration(performed_by)
 	if sensor.role == "standard" and traceable:
-		_certify_on_bench(record)
+		_certify_on_bench(record, was_adjusted)
 	if traceable:
 		_lift_tag(instrument_id, "Calibrated")
 		CertaintyCase.peel(self, record)
@@ -3400,8 +3401,9 @@ func _note_field_calibration(who: String, depth: int = depth_of(who)) -> void:
 
 
 ## A traceable bench calibration of a standard: it gets an in-house certificate,
-## and an out-of-tolerance as-found starts a recall, as at OIRM.
-func _certify_on_bench(record: Dictionary) -> void:
+## and an out-of-tolerance as-found starts a recall, as at OIRM. `was_adjusted`: it had been
+## adjusted without a traceable standard since its last certificate.
+func _certify_on_bench(record: Dictionary, was_adjusted: bool) -> void:
 	var id: String = record["instrument_id"]
 	var previous: Dictionary = certificates.get(id, {})
 	var cert: Dictionary = _issue_certificate(id, record["day"], record["as_found"], record["as_left"], false, IN_HOUSE, "IH")
@@ -3419,7 +3421,9 @@ func _certify_on_bench(record: Dictionary) -> void:
 		if title != "":
 			cert["cert_title"] = title
 	record["certificate"] = cert["id"]
-	if not cert["as_found_in_tolerance"]:
+	if was_adjusted:
+		_recall_unproven(id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(id, record["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 
@@ -8113,9 +8117,11 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE", cert["due_day"]])
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
-	_untraceable_since_cal.erase(standard_id)
+	var was_adjusted: bool = _untraceable_since_cal.erase(standard_id)
 	_lift_tag(standard_id, "Certified at OIRM")
-	if not cert["as_found_in_tolerance"]:
+	if was_adjusted:
+		_recall_unproven(standard_id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 	return cert
@@ -8316,6 +8322,25 @@ func _recall_and_post(standard_id: String, standard_error: float, since_day: int
 		names.append("%s (day %d)" % [instrument_name(record["instrument_id"]), record["day"]])
 	post_phone("RECALL: %d calibration(s) made with the %s are suspect%s. Redo them before the next audit." % [
 		flagged.size(), instrument_name(standard_id, true), (": " + ", ".join(names)) if not names.is_empty() else ""])
+
+
+## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
+## is of that adjustment, so it can neither clear nor recall what was calibrated with it on the
+## `previous` certificate: all of that is suspect (RecoveryChain.unproven), whatever the as-found.
+## What is suspect already keeps its day and is not told again.
+func _recall_unproven(standard_id: String, previous: Dictionary) -> void:
+	var records: Array[Dictionary] = RecoveryChain.unproven(self, standard_id, previous)
+	for record: Dictionary in records:
+		if not record.get("suspect", false):
+			record["suspect"] = true
+			record["recalled_by"] = standard_id
+	var names: PackedStringArray = []
+	for id: String in RecoveryChain.resting_on(self, records):
+		if not suspect_units.has(id):
+			suspect_units[id] = GameClock.get_day_index()
+			names.append(instrument_name(id))
+	if not names.is_empty():
+		post_phone(RecoveryChain.line("lost_evidence") % [instrument_name(standard_id), SP811.integer(int(previous["day"])), ", ".join(names)])
 
 
 ## A robot sensor found out of tolerance, by a traceable calibration, makes every

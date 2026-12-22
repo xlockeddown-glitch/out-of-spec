@@ -43,6 +43,8 @@ var _visit: int = 0
 var _has_reference: bool = false
 ## _away_text() as shown.
 var _away: String = ""
+## _risk_text() as shown.
+var _risk: String = ""
 ## Budget and acceptance limit of the selected instrument against its standard.
 var _budget: Dictionary = {}
 var _limit: float = 0.0
@@ -476,6 +478,9 @@ func _on_time_advanced() -> void:
 	# A new day can be another game.
 	if visible and _game_name_day != GameClock.get_day_index():
 		_show_game_name()
+	# A standard's own standard can fall due with the bench open.
+	if visible and not _calibrated and _is_standard(_current_id) and _risk_text() != _risk and not _game_is_up():
+		_on_instrument_selected(_ids.find(_current_id))
 	if not visible or not _current_id.begins_with(JOB_PREFIX):
 		return
 	var job: Dictionary = GameState.active_job(_current_id.trim_prefix(JOB_PREFIX))
@@ -503,6 +508,7 @@ func _select(index: int) -> void:
 	_glitch_layer.web_id = ""
 	_game_name_label.hide()
 	_calibrated = false
+	_risk = ""
 	_away = _away_text()
 	_has_reference = GameState.has_bench_reference(_current_id)
 	_calibrate_button.show()
@@ -563,6 +569,25 @@ func _select(index: int) -> void:
 	if first != "":
 		_calibrate_button.disabled = true
 		_result_label.text = "%s\n%s" % [first, _result_label.text]
+	_risk = _risk_text()
+	if _risk != "":
+		_result_label.text = "%s\n%s" % [_risk, _result_label.text]
+		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
+
+
+## Before a standard is adjusted against one that isn't good: what that costs, or "". It goes by
+## dates and papers only, never by what the standard reads. Not where the bench refuses it anyway,
+## and not once the evidence is gone.
+func _risk_text() -> String:
+	if not _is_standard(_current_id) or not GameState.has_bench_reference(_current_id) \
+			or not GameState.certificates.has(_current_id) or GameState._untraceable_since_cal.has(_current_id):
+		return ""
+	var reference: String = GameState.get_sensor(_current_id).calibrated_by
+	var fault: String = GameState.standard_problem(reference)
+	if fault == "" or not GameState._calibration_refusal(_current_id, GameState.local_player_id, false).is_empty():
+		return ""
+	return RecoveryChain.line("at_risk") % [GameState.instrument_name(_current_id),
+		SP811.integer(int(GameState.certificates[_current_id]["day"])), GameState.instrument_name(reference), fault, GameState.instrument_name(reference)]
 
 
 func _on_recal_pressed() -> void:
@@ -583,8 +608,12 @@ func _on_recal_changed() -> void:
 	if _calibrated:
 		_recal_button.visible = GameState.recal_stage in ["offered", "running", "clean", "asked"]
 		_wire_focus()
-	elif _ids.has(_current_id) and not [_zero_game, _hold_game, _fixed_game, _pump_game].any(func(game: Control) -> bool: return game.visible):
+	elif _ids.has(_current_id) and not _game_is_up():
 		_on_instrument_selected(_ids.find(_current_id))
+
+
+func _game_is_up() -> bool:
+	return [_zero_game, _hold_game, _fixed_game, _pump_game].any(func(game: Control) -> bool: return game.visible)
 
 
 func _show_send() -> void:
@@ -803,6 +832,7 @@ func _on_calibrate_pressed() -> void:
 		if score != MinigameScore.SKIPPED:
 			arguments.append(score)
 			arguments.append(_round_helper)
+	var was_adjusted: bool = GameState._untraceable_since_cal.has(id)
 	var record: Dictionary = await FarmCommands.request(&"calibrate_at_bench", arguments)
 	if record.is_empty() or _visit != visit:
 		return
@@ -849,7 +879,8 @@ func _on_calibrate_pressed() -> void:
 			else DriftingSensor.Band.GUARDBAND if result == CalUncertainty.INDETERMINATE else DriftingSensor.Band.IN_BAND)
 		_result_label.text = "AS-FOUND: %s. In-house certificate %s.%s Due day %d. Bench time %d min." % [
 			result.to_upper(), record.get("certificate", "?"),
-			" Work done with it is recalled; see the phone." if result == CalUncertainty.FAIL else "",
+			RecoveryChain.line("lost_before") if was_adjusted
+				else " Work done with it is recalled; see the phone." if result == CalUncertainty.FAIL else "",
 			record["due_day"], roundi(record.get("bench_minutes", 0.0))]
 	elif result == CalUncertainty.FAIL:
 		band = DriftingSensor.Band.OUT_OF_TOLERANCE
