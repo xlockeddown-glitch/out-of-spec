@@ -6099,6 +6099,10 @@ func _run_robot_cards() -> void:
 		for card: Dictionary in robot_cards(str(id)):
 			if _robot_job_tagged(str(id), card["job"]) or not _card_is_due(str(id), card):
 				continue
+			# Sora-7 may be suspended as it starts (FormC1). A card that has to wait then keeps its turn.
+			if card["job"] == JOB_CALIBRATE and str(id) == FormC1.robot_of(self) \
+					and not FormC1.signs_own(self, str(id)) and not _card_is_due(str(id), card):
+				continue
 			card["last_day"] = _latest_day_at(card["hour"])
 			match card["job"]:
 				JOB_CALIBRATE:
@@ -6227,8 +6231,6 @@ func _robot_calibrate(robot_id: String, card: Dictionary) -> void:
 	if FormC1.signs_own(self, robot_id):
 		_robot_calibrate_alone(robot_id, target, player)
 		return
-	if robot_id == FormC1.robot_of(self) and JigProposal.must_wait(self, robot_id, card):
-		return  # Suspended just now: from here its cards wait as any robot's do.
 	var asks: bool = card.get("ask", false)
 	var on_plan: bool = ReviewPlan.on_plan(card)
 	if (asks or on_plan) and not is_interlock_overridden(robot_id):
@@ -6294,8 +6296,8 @@ func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: 
 	# Nor for a record that is not traceable (read against a bad standard).
 	if record["traceable"] and int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
 		_award_xp("robot_job", player_id)
-	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1." % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
-		record["result"], SP811.number(record["tur"], 1)])
+	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1.%s" % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
+		record["result"], SP811.number(record["tur"], 1), FormC1.signed_text(self, record, "phone_signed")])
 
 
 ## The tank a robot empties next: "main" for the dome's first tarantula, else the first

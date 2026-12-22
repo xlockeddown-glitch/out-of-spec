@@ -145,6 +145,22 @@ func test_every_state_fits_and_keeps_the_focus() -> String:
 				_need(str(button.get_meta(&"station_key")) in ["keep", "close"], "A player has no way to take a credential back: " + button.text)))
 
 
+## Sponsoring can't be undone, so no page opens with a finger on it.
+func test_a_page_opens_on_close() -> String:
+	return await _run(func() -> void:
+		await _small(func(from: Node) -> void:
+			_go("posted")
+			FormC1UI.open_for(from)
+			for key: String in ["posted", "locked", "posted"]:
+				_go(key)
+				await _tree.process_frame
+				_need(_tree.root.gui_get_focus_owner() == _screen()._close, "%s should open on Close." % key)
+			_screen().button_for("lock").grab_focus()
+			GameState.credential_changed.emit()
+			await _tree.process_frame
+			_need(_tree.root.gui_get_focus_owner() == _screen().button_for("lock"), "A redraw keeps the focus.")))
+
+
 func test_play_it_through_at_1280_by_720() -> String:
 	return await _run(func() -> void:
 		await _small(func(from: Node) -> void:
@@ -203,6 +219,21 @@ func test_keys_and_pad_go_round_and_close() -> String:
 			cancel.pressed = true
 			_screen()._input(cancel)
 			_need(_screen()._closing, "Cancel closes it.")))
+
+
+func test_the_bench_names_who_signed_for_the_robot() -> String:
+	return await _run(func() -> void:
+		var dome: Node = DOME.instantiate()
+		_tree.root.add_child(dome)
+		await _tree.process_frame
+		var bench: CalBenchUI = dome.get(&"_bench_ui")
+		var unit: String = GameState.HYGROMETER_ID
+		_go("locked")
+		var record: Dictionary = GameState.calibrate(unit, "player_1", false, 0.0, ROBOT)
+		_need(record.has("result") and not bench._last_record_text(unit).contains("signed by"), "Nobody has signed it: %s" % record.get("reason", ""))
+		FormC1.supervised(GameState, ROBOT, record, "player_1")
+		_need(bench._last_record_text(unit).contains(", signed by %s, Supervising signatory," % Cosmetics.player_initials(GameState, "player_1")), "The bench names the supervisor: " + bench._last_record_text(unit))
+		dome.free())
 
 
 func test_the_board_hangs_clear_and_opens_the_form() -> String:

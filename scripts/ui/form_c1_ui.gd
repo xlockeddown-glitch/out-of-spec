@@ -135,7 +135,8 @@ func _button(parent: Control, key: String, caption: String) -> Button:
 	return button
 
 
-## Draws the page afresh from the state. Focus stays on the same job, or the one in its place.
+## Draws the page afresh from the state. Focus stays on the same job. A new page, or
+## one without that job, starts on Close, the button that changes nothing.
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
@@ -163,7 +164,7 @@ func _refresh() -> void:
 		_stage = stage
 		_message.text = ""
 	var next: Button = button_for(was)
-	(next if next != null else _stops[clampi(index, 0, _stops.size() - 1)]).grab_focus()
+	(next if next != null else _close).grab_focus()
 
 
 ## POSTED and LOCKED: the form itself. What each answer means stands above the buttons.

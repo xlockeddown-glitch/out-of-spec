@@ -258,16 +258,54 @@ func test_it_signs_its_own_and_never_brings_a_sample() -> String:
 	return ""
 
 
+## Through the card's own turn: it asked today, and signs the same unit today once it has passed.
 func test_a_pass_hands_back_the_proposal_it_had_out() -> String:
+	for how: String in [ReviewPlan.HOW_ASK, ReviewPlan.HOW_PLAN]:
+		var problem: String = _run(func(gs: GameStateScript) -> String:
+			var why: String = _exam(gs)
+			var open: Dictionary = _plan._sample(gs) if how == ReviewPlan.HOW_PLAN else _plan._job(gs)
+			var card: Dictionary = gs.robot_cards(ROBOT)[0]
+			if why != "" or open.is_empty() or gs._card_triggered(ROBOT, card):
+				return "It asks, and that was its turn: %s" % why
+			var size: int = gs.cal_log.size()
+			gs.credential_measure(80)
+			gs.credential_submit("whole")
+			if gs.credential_stage != "sponsored" or gs.robot_proposals.has(ROBOT):
+				return "The open proposal goes: %s" % gs.robot_proposals
+			_plan._tick(gs, GameClock.elapsed_days + 0.01)
+			if gs.cal_log.size() != size + 1 or gs.cal_log.back()["cal_initials"] != "SORA-7" or gs.cal_log.back()["instrument_id"] != TARGET:
+				return "The card has its turn again, and signs."
+			_plan._tick(gs, GameClock.elapsed_days + 0.01)
+			return "" if gs.cal_log.size() == size + 1 else "Once.", how)
+		if problem != "":
+			return "%s: %s" % [how, problem]
+	return ""
+
+
+## The phone and the bench say who signed, for Sora-7 and for its supervisor.
+func test_the_phone_and_the_bench_name_the_signer() -> String:
 	return _run(func(gs: GameStateScript) -> String:
-		if _plan._job(gs).is_empty():
-			return "It asks first."
-		var why: String = _exam(gs)
-		gs.credential_measure(80)
-		gs.credential_submit("whole")
-		if why != "" or gs.credential_stage != "sponsored" or gs.robot_proposals.has(ROBOT):
-			return "The open proposal goes: %s %s" % [why, gs.robot_proposals]
-		return "" if _plan._job(gs).is_empty() and gs.cal_log.back()["cal_initials"] == "SORA-7" else "And it signs the next itself.", ReviewPlan.HOW_ASK)
+		_plan._job(gs)
+		if _plan._said(gs, "Signed by") != 0 or FormC1.signed_text(gs, gs.last_cal_records[TARGET], "bench_signed") != "":
+			return "Nobody signs for a robot on the plan."
+		_give(gs)
+		_plan._job(gs)
+		if not str(gs.phone_log.back()).contains("Signed by SORA-7."):
+			return "The phone names Sora-7: %s" % gs.phone_log.back()
+		if FormC1.signed_text(gs, gs.last_cal_records[TARGET], "bench_signed") != ", signed by SORA-7":
+			return "So does the unit's last calibration."
+		gs.credential_state = FormC1.begin(ROBOT)
+		gs.credential_state["stage"] = "posted"
+		gs.credential_lock()
+		gs.robots[ROBOT]["review"] = ReviewPlan.fresh()
+		_plan._sample(gs)
+		var why: String = _plan._answer(gs, true)
+		var name: String = "%s, Supervising signatory" % Cosmetics.player_initials(gs, HOST)
+		if why != "" or _plan._said(gs, "Signed by %s." % name) != 1:
+			return "The phone names the supervisor: %s %s" % [why, gs.phone_log.slice(-3)]
+		if FormC1.signed_text(gs, gs.last_cal_records[TARGET], "bench_signed") != ", signed by " + name:
+			return "And the unit's last calibration does."
+		return "" if not FormC1.line("ui_lock_means").to_lower().contains("certificate") else "No certificate is printed, so none is promised.")
 
 
 func test_it_refuses_a_bad_standard_and_a_tagged_unit_like_any_robot() -> String:
@@ -337,13 +375,17 @@ func test_each_tell_has_its_cause() -> String:
 		if hold == "" or MinigameScore.game_for(gs, OTHER) == MinigameScore.HOLD_THE_READING:
 			return "The fixture needs one unit of each game."
 		var good: Dictionary = { "instrument_id": hold, "standard_problem": "", "result": CalUncertainty.PASS }
-		for row: Array in [[good, 80, []], [good, MinigameScore.SKIPPED, []], [good, 10, ["settling"]], [good.merged({ "instrument_id": OTHER }, true), 10, []],
+		for row: Array in [[good, 80, []], [good, MinigameScore.SKIPPED, []], [good, 10, ["unsteady"]], [good.merged({ "instrument_id": OTHER }, true), 10, []],
 				[good.merged({ "result": CalUncertainty.INDETERMINATE }, true), 80, ["guard_band"]], [good.merged({ "standard_problem": "overdue" }, true), 80, ["standard"]]]:
 			if FormC1.tells_of(gs, row[0], row[1]) != Array(row[2], TYPE_STRING, &"", null):
 				return "%s: %s" % [row, FormC1.tells_of(gs, row[0], row[1])]
 		for tell: String in FormC1.TELLS:
 			if FormC1.line("concern_" + tell).count("%s") != 1 or FormC1.line("ui_tell_" + tell) == "":
 				return "No words for %s." % tell
+		# Its run has one length, so nobody can stop a reading early.
+		var words: String = (FormC1.line("concern_unsteady") + FormC1.line("ui_tell_unsteady")).to_lower()
+		if words.contains("early") or words.contains("before it") or words.count("bracket") != 2:
+			return "It says what the game scored: %s" % words
 		return "", ReviewPlan.HOW_PLAN, "sponsored")
 
 
@@ -358,6 +400,7 @@ func test_the_lock_keeps_the_plan_and_names_the_supervisor() -> String:
 			return "The samples still come."
 		if gs.credential_state["looks"] != 0:
 			return "None looked at yet."
+		gs.get_sensor(TARGET).last_cal_day = -1
 		var before: int = gs.lab_xp
 		var why: String = _plan._answer(gs, true)
 		if why != "" or gs.credential_state["looks"] != 1 or gs.lab_xp < before + int(FormC1.num("LOOK_XP")) or before < xp:
@@ -365,6 +408,37 @@ func test_the_lock_keeps_the_plan_and_names_the_supervisor() -> String:
 		if not str(gs.cal_log.back().get("cal_initials", "")).ends_with("Supervising signatory") or gs.credits != credits:
 			return "The title stands on it, and no CR: %s" % gs.cal_log.back()
 		return _reload(gs))
+
+
+## As for a calibration: nothing before half the interval has run, and once per unit until its next.
+func test_a_look_pays_after_half_the_interval_and_once() -> String:
+	for accept: bool in [true, false]:
+		for row: Array in [[-1, 1], [0, 0], [1, 1]]:
+			var problem: String = _run(func(gs: GameStateScript) -> String:
+				gs.credential_lock()
+				if _plan._sample(gs).get("look", "") != ReviewPlan.LOOK_SAMPLE:
+					return "A sample comes."
+				var unit: DriftingSensor = gs.get_sensor(TARGET)
+				var half: int = ceili(unit.cal_interval_days / 2.0)
+				unit.last_cal_day = -1 if row[0] < 0 else GameClock.get_day_index() - half + 1 - int(row[0])
+				# The robot's own XP goes to a skill: only the look gives lab XP here.
+				var look: int = int(FormC1.num("LOOK_XP"))
+				var before: int = gs.lab_xp
+				var open: Dictionary = gs.robot_proposals[ROBOT].duplicate(true)
+				var why: String = _plan._answer(gs, accept)
+				var gained: int = gs.lab_xp - before
+				if why != "" or gs.credential_state["looks"] != 1 or (gained >= look) != (row[1] == 1):
+					return "%s gave %d lab XP: %s" % [row, gained, why]
+				if accept:
+					return ""
+				# The same unit read once more, not calibrated between.
+				gs.robot_proposals[ROBOT] = open
+				before = gs.lab_xp
+				_plan._answer(gs, false)
+				return "" if gs.lab_xp == before else "A unit pays once until its next calibration.")
+			if problem != "":
+				return "accept %s, %s" % [accept, problem]
+	return ""
 
 
 func test_without_an_answer_nothing_changes() -> String:
@@ -401,6 +475,46 @@ func test_its_own_overdue_instrument_suspends_it_and_the_way_back() -> String:
 		gs.credential_measure(80)
 		gs.credential_submit("whole")
 		return "" if gs.credential_stage == "sponsored" and gs.credential_state["why"] == "" and _reload(gs) == "" else "And it signs again.", ReviewPlan.HOW_ALONE, "sponsored")
+
+
+## The check just before 06:00 asks the same question as the card's turn by day.
+func test_overdue_before_morning_it_does_not_sign_as_itself() -> String:
+	for late: bool in [false, true]:
+		var problem: String = _run(func(gs: GameStateScript) -> String:
+			var today: int = GameClock.get_day_index()
+			gs.get_sensor(TARGET).cal_due_day = today
+			gs.robot_cards(ROBOT)[0]["last_day"] = today - 1
+			GameClock.elapsed_days = today + 0.99
+			if late:
+				gs.get_sensor(GRIP).cal_due_day = 1
+			var size: int = gs.cal_log.size()
+			gs._robots_before_morning(today + 1)
+			var signer: String = str(gs.cal_log.back().get("cal_initials", "")) if gs.cal_log.size() > size else "nobody"
+			if not late:
+				return "" if signer == "SORA-7" and gs.credential_stage == "sponsored" else "In date, it signs: %s" % signer
+			return "" if signer != "SORA-7" and gs.credential_stage == "suspended" and gs.credential_state["why"] == "overdue" else "Overdue, it is suspended: %s %s" % [signer, gs.credential_stage],
+			ReviewPlan.HOW_PLAN, "sponsored")
+		if problem != "":
+			return "%s: %s" % [late, problem]
+	return ""
+
+
+## Suspended as it starts, an ask-first card with no place for its question waits. Its turn is not used up.
+func test_a_card_that_waits_after_the_suspension_keeps_its_turn() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		for i: int in JigProposal.MAX_ON_FARM:
+			gs.robot_proposals["X-%d" % i] = { "target": "none", "state": JigProposal.READING }
+		gs.get_sensor(GRIP).cal_due_day = 1
+		var card: Dictionary = gs.robot_cards(ROBOT)[0]
+		var size: int = gs.cal_log.size()
+		_plan._job(gs)
+		if gs.credential_stage != "suspended" or gs.cal_log.size() != size:
+			return "It is suspended, and the card waits: %s" % gs.credential_stage
+		if not gs._card_triggered(ROBOT, card):
+			return "It lost its turn."
+		gs.robot_proposals.clear()
+		_plan._tick(gs, GameClock.elapsed_days + 0.01)
+		return "" if gs.robot_proposals.get(ROBOT, {}).get("target", "") == TARGET else "It asks as soon as there is a place, the same day.", ReviewPlan.HOW_ASK, "sponsored")
 
 
 func test_a_proficiency_round_every_28_d() -> String:

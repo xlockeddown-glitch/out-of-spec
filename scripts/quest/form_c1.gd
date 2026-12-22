@@ -18,7 +18,7 @@ const STAGES: Array[String] = ["", POSTED, LOCKED, EXAM, SPONSORED, SUSPENDED]
 const ANSWERABLE: Array[String] = [POSTED, LOCKED]
 ## Why a credential is suspended.
 const WHYS: Array[String] = ["", "overdue", "round", "returned"]
-const TELLS: Array[String] = ["standard", "guard_band", "settling"]
+const TELLS: Array[String] = ["standard", "guard_band", "unsteady"]
 ## The uncertainties a player can state, smallest first.
 const CHOICES: Array[String] = ["small", "whole", "wide", "guess"]
 const ROBOT_NUMBER: int = 4
@@ -351,9 +351,11 @@ static func note_of(result: Dictionary) -> String:
 static func _drop_proposal(farm: Node) -> void:
 	var id: String = robot_of(farm)
 	var open: Dictionary = farm.robot_proposals.get(id, {})
+	if open.is_empty():
+		return
+	var why: String = JigProposal.withdrawn_by(farm, open)
 	farm.robot_proposals.erase(id)
-	if open.has("look"):
-		JigProposal._give_back(farm, id, open, "")
+	JigProposal._give_back(farm, id, open, why)
 
 
 # --- Under its own credential -------------------------------------------------
@@ -441,9 +443,9 @@ static func tells_of(farm: Node, record: Dictionary, score: int) -> Array[String
 		found.append("standard")
 	if record.get("result", "") == CalUncertainty.INDETERMINATE:
 		found.append("guard_band")
-	# Only Hold the Reading has a "too early".
+	# Hold the Reading scores the share of its time that the reading was held inside the bracket.
 	if score >= 0 and score < int(num("LOW_SCORE")) and MinigameScore.game_for(farm, record["instrument_id"]) == MinigameScore.HOLD_THE_READING:
-		found.append("settling")
+		found.append("unsteady")
 	return found
 
 
@@ -490,24 +492,29 @@ static func keep_concern(farm: Node, who: String) -> Dictionary:
 
 # --- Under the lock -----------------------------------------------------------
 
-## A proposal of a supervised Sora-7 was signed: the certificate names who, and as what.
+## A proposal of a supervised Sora-7 was signed: the unit's record names who, and as what.
 static func supervised(farm: Node, robot_id: String, record: Dictionary, who: String) -> void:
 	if stage_of(farm) != LOCKED or robot_of(farm) != robot_id:
 		return
 	record["cal_initials"] = "%s, %s" % [Cosmetics.player_initials(farm, who), line("title")]
-	var cert: Dictionary = farm.certificates.get(record["instrument_id"], {})
-	if not cert.is_empty() and cert.get("id", "") == record.get("certificate", null):
-		cert["cal_initials"] = Cosmetics.player_initials(farm, who)
-		cert["cert_title"] = line("title")
 
 
-## The review plan counted a look at one of its samples.
-static func looked(farm: Node, robot_id: String) -> void:
+## Who put a name to a robot's calibration, in the words of `key`, or "" when nobody did.
+static func signed_text(farm: Node, record: Dictionary, key: String) -> String:
+	var who: String = str(record.get("cal_initials", ""))
+	return "" if who == "" or not farm.robots.has(record.get("performed_by", "")) else line(key) % who
+
+
+## The review plan counted a look at one of its samples. `pays` as for a calibration: not before
+## half the unit's interval has run. Returns whether it gave lab XP.
+static func looked(farm: Node, robot_id: String, pays: bool) -> bool:
 	if stage_of(farm) != LOCKED or robot_of(farm) != robot_id:
-		return
+		return false
 	farm.credential_state["looks"] += 1
-	farm.give_lab_xp(int(num("LOOK_XP")))
+	if pays:
+		farm.give_lab_xp(int(num("LOOK_XP")))
 	farm.credential_changed.emit()
+	return pays
 
 
 ## One line under its name on the robots panel, or "" for any other robot.
