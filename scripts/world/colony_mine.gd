@@ -45,7 +45,6 @@ var _bad_air: Node3D
 var _charges: Node3D
 var _decor: Node3D
 var _ambience: MineAmbience
-var _mood: ZoneMood
 
 
 func _zone_id() -> String:
@@ -113,38 +112,11 @@ func _build_zone() -> void:
 	_ambience.apply(_built_depth, headlights)
 
 
-func _ready() -> void:
-	super()
-	if _mood != null:
-		_mood.people = _walkers
-		_hud.push_log(ZoneMood.line_for(_mood.mood))  # last, so the replayed log does not bury it
-
-
-## Lays today's mood over this floor (ZoneMood), if it has one.
-func _build_mood() -> void:
-	if not _below:
-		return
-	var mood: StringName = ZoneMood.pick(MineDepth.ZONE, GameState.world_seed, _built_depth, _built_day)
-	var camera: Camera3D = get_node_or_null("WorldView/WorldViewport/World/IsoCamera") as Camera3D
-	_mood = ZoneMood.add_to(camera, mood, _built_depth, _rover, _mood_spots(), _hung_lamps())
-
-
-func _on_finds_changed() -> void:
-	super()
-	if _mood != null:
-		_mood.set_spots(_mood_spots())
-
-
-## What a mood must leave easy to see: finds not yet taken, hazards, the way up, the way down and the lift.
+## The hazards too: rockfalls, old charges and bad air.
 func _mood_spots() -> Array[Vector3]:
 	var data: Dictionary = ZoneDepth.local_layout
-	var spots: Array[Vector3] = [ZoneDepth.ascent_position()]
-	if ZoneDepth.has_way_down(_built_depth):
-		spots.append(ZoneDepth.descent_position(_built_depth))
-	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()):
-		spots.append(ZoneDepth.lift_position(_built_depth))
-	var taken: Array = _taken_today()
-	var things: Array = (data["finds"] as Array).filter(func(find: Dictionary) -> bool: return not find["id"] in taken) + data.get("rockfalls", []) + data.get("charges", [])
+	var spots: Array[Vector3] = super()
+	var things: Array = data.get("rockfalls", []) + data.get("charges", [])
 	if not (data.get("bad_air", {}) as Dictionary).is_empty():
 		things.append(data["bad_air"])
 	for thing: Dictionary in things:

@@ -92,6 +92,8 @@ var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
 var _dipped_rover: String = ""
 var _walkers: TunnelWalkers
+## Today's mood over this floor, in the zones that have them.
+var _mood: ZoneMood
 var _was_on_foot: bool = false
 ## The day this player got out.
 var _foot_day: int = 0
@@ -211,6 +213,9 @@ func _ready() -> void:
 	CoopWalkers.carried_notice = {}
 	if not carried.is_empty() and carried["zone"] == _zone_id() and carried["depth"] == _built_depth:
 		_hud.push_log(carried["text"])
+	if _mood != null:
+		_mood.people = _walkers
+		_hud.push_log(ZoneMood.line_for(_zone_id(), _mood.mood))  # last, so the replayed log does not bury it
 
 
 ## Where a co-op signal of this player shows (PingMarkers): on foot over them, else over the trip rover.
@@ -893,6 +898,41 @@ func _taken_today() -> Array:
 ## A find was taken, here or by a friend: show what is left.
 func _on_finds_changed() -> void:
 	_depth_props.show_taken(_taken_today())
+	_refresh_mood()
+
+
+## Lays today's mood over this floor (ZoneMood), if it has one. For the zones that have moods: they
+## call it at the end of _build_zone.
+func _build_mood() -> void:
+	if not _below:
+		return
+	var kind: StringName = ZoneMood.pick(_zone_id(), GameState.world_seed, _built_depth, _built_day)
+	_mood = ZoneMood.add_to(_world_camera, kind, _built_depth, _rover, _mood_spots(), _hung_lamps())
+
+
+func _refresh_mood() -> void:
+	if _mood != null:
+		_mood.set_spots(_mood_spots())
+
+
+## What a mood must leave easy to see: the way up, the way down, the lift and the finds not yet taken.
+## A zone adds its hazards.
+func _mood_spots() -> Array[Vector3]:
+	var spots: Array[Vector3] = [ZoneDepth.ascent_position()]
+	if _built_depth < ZoneDepth.max_depth_of(_zone_id()):
+		spots.append(ZoneDepth.descent_position(_built_depth))
+	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()):
+		spots.append(ZoneDepth.lift_position(_built_depth))
+	var taken: Array = _taken_today()
+	for find: Dictionary in ZoneDepth.local_layout["finds"]:
+		if not find["id"] in taken:
+			spots.append(TunnelRock.at_in(ZoneDepth.local_layout["grid"], find["cell"]))
+	return spots
+
+
+## Where a mood's lamps glow on this floor.
+func _hung_lamps() -> Array[Vector3]:
+	return []
 
 
 ## The nearest find not taken within reach of the rover: { "kind": FIND, "id" }, or {}.
