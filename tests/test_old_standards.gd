@@ -85,7 +85,9 @@ func test_an_older_farm_that_has_it_all_gets_the_quest_on_load() -> String:
 			saved.erase("old_std_state")
 			saved.erase("old_std_secret")
 			saved.quest_state.erase("r1_reads_light")
+			saved.quests_known.erase("r1_reads_light")  # a save that never knew it: only then does a load offer it
 			var why: String = farm.farm_from_dict(saved)
+			farm.update_quests_on_load()
 			if why != "" or farm.quest_state.has("r1_reads_light") != ready or farm.old_std_state != OldStandards.clean():
 				return "Ready %s, but the quest says otherwise. %s" % [ready, why]
 		return "")

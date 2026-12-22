@@ -117,12 +117,22 @@
       "liked": "For me? I'll eat it on the claim. It's lucky food now. I've decided.",
       "neutral": "Thank you! I'll keep it in the rover. The dry part of the rover.",
       "disliked": "Oh, that's kind. They pop. I jump. We don't get on. I'll find it a good home."
+    },
+    "dishes": {
+      "liked": {
+        "squash_soup": "[PLACEHOLDER] Soup! It's the same orange as the Patch. I'm going to tell people it came out of the ground here.",
+        "trail_bar": "[PLACEHOLDER] I sat on one of these for a week once and it was fine. The bar was fine too. Thank you!"
+      },
+      "disliked": {
+        "pod_hotpot": "[PLACEHOLDER] That's a whole pot of pods. I can hear them settling. I'll be brave from over there. Thank you!"
+      },
+      "neutral": "[PLACEHOLDER] A proper meal, out on the claim! I'll eat it standing up. The seat's where the puddle is."
     }
   },
   "friend_at": 20,
   "memory_lines": {
     "gift_liked": "I ate your present on the claim. Lucky, like I said.",
-    "gift_disliked": "I gave those pods to Bram. He popped every one. He looked happy.",
+    "gift_disliked": "I gave those pods to Bram. He said I shouldn't have. I think he meant it.",
     "quest_done": "I keep the board's map folded in my pocket. Your lines are on it.",
     "quest_declined": "That's all right. The claim waits. It's good at waiting.",
     "quest_ignored": "I put that one aside. The puddle and I had a long talk."

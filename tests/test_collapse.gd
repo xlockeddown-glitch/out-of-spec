@@ -473,6 +473,7 @@ func test_it_folds_after_enough_walk_ins() -> String:
 		for i: int in 3:
 			morning(farm)
 		farm.certainty_state.erase("on_behalf")  # What comes after (OnBehalfCase) keeps its own key.
+		farm.certainty_state.erase("errands")  # So does ChetErrands.
 		return "" if farm.certainty_state == state and not farm.certainty_step("subscribe").ok else "It stays folded: %s" % farm.certainty_state)
 
 

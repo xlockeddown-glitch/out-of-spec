@@ -231,6 +231,9 @@ static func refusal(farm: Node, id: String) -> String:
 static func offer(farm: Node, day: int) -> void:
 	var state: Dictionary = farm.recal_state
 	var tier: int = int(num("offer_tier", 2.0))
+	# A way back is for a farm that has been somewhere: one whose players have calibrated.
+	if not (farm.cal_log as Array).any(func(row: Dictionary) -> bool: return bool(row.get("traceable", false)) and str(row.get("performed_by", "")) != farm.MANAGER_ID and str(row.get("programmed_by", "")) == ""):
+		return
 	if FarmCommands.guest or state["offered"] or is_running(farm) or farm.exposure_tier < tier \
 			or DriftExposure.tier_for(DriftExposure.of(farm, day)["pct"]) < tier:
 		return
@@ -539,8 +542,9 @@ static func stamp_text(day: int) -> String:
 
 ## The recovery job a stamped lab is offered next, or {}. Each is done once in a farm's life,
 ## however many stamps it has, so letting the farm slide again earns no more of them.
+## The stamp for putting the colony's three right (OnBehalfCase) opens the same ones, for a clean lab too.
 static func next_job(farm: Node) -> Dictionary:
-	if stamp_day(farm) < 0:
+	if stamp_day(farm) < 0 and OnBehalfCase.stage_of(farm) != "done":
 		return {}
 	var over: Array = farm.job_log.map(func(row: Dictionary) -> String: return str(row.get("recovery", "")))
 	over.append_array(farm._board_taken)

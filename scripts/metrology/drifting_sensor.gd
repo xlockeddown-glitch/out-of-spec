@@ -46,6 +46,8 @@ var spec_confidence_pct: float = 0.0
 ## Standards only: expanded uncertainty on the standard's certificate, and its k.
 var certificate_uncertainty: float = 0.0
 var certificate_k: float = 2.0
+## Standards only: the value the certificate is stated at, in `error_unit` (0 = the data gives none).
+var certified_at: float = 0.0
 ## Starting calibration interval in days (0 = the global initial interval).
 var initial_interval_days: int = 0
 ## Standards only: 0 = owned from the start; 1+ = bought from Bram (section 1.7).
@@ -173,6 +175,7 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 		sensor.spec_confidence_pct = float(confidence)
 	sensor.certificate_uncertainty = DataManager.get_number(CONFIG_TABLE, base + "/certificate_uncertainty", 0.0)
 	sensor.certificate_k = DataManager.get_number(CONFIG_TABLE, base + "/certificate_k", 2.0)
+	sensor.certified_at = DataManager.get_number(CONFIG_TABLE, base + "/certified_at", 0.0)
 	sensor.initial_interval_days = int(DataManager.get_number(CONFIG_TABLE, base + "/initial_interval_days", 0.0))
 	sensor.tier = int(DataManager.get_number(CONFIG_TABLE, base + "/tier", 0.0))
 	sensor.standard_sensitivity = DataManager.get_number(CONFIG_TABLE, base + "/standard_sensitivity", 1.0)
@@ -295,6 +298,18 @@ func zero(reference_error: float = 0.0, residual_scale: float = 1.0) -> Dictiona
 	var as_left: float = error - reference_error
 	zeroed.emit(as_found, as_left)
 	return { "as_found": as_found, "as_left": as_left }
+
+
+## The longest interval this unit may earn: the whole days its drift needs, from the
+## largest as-left residual, to reach the guard band (acceptance_ratio of the MPE).
+## Drift with time only: wear from use is not in it, because days can't bound metres
+## driven or liters pumped. Never under `shortest`, and `longest` without any drift.
+func interval_limit_days(shortest: int, longest: int) -> int:
+	if daily_drift_rate <= 0.0:
+		return longest
+	# The scale (3) and the dish (6) land on a whole day: a hair of float error must not lose or gain one.
+	var days: float = (acceptance_ratio * mpe - as_left_residual) / daily_drift_rate
+	return clampi(floori(days + 1e-6), shortest, longest)
 
 
 func is_overdue(day: int) -> bool:

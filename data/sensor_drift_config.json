@@ -292,6 +292,7 @@
       "display_decimals": 2,
       "calibrated_by": "reference_mass_set",
       "former_standards": { "gravimetric_kit": 0.05 },
+      "initial_interval_days": 3,
       "bench_minutes": 25,
       "_note": "Colony wildlife survey (docs/design/farm_animals.md section 4). Every number is [PLACEHOLDER]: MPE ±0.20 kg, drifts to MPE in 4 days without calibration, 0.01 kg display. It senses force (weight) and shows it as kilograms, so it is calibrated by hanging reference masses on it in the gravity it is used in. former_standards: what it was calibrated against before, and the standard_sensitivity its old records were made with."
     },
@@ -307,6 +308,7 @@
       "display_decimals": 2,
       "calibrated_by": "reference_mass_set",
       "former_standards": { "gravimetric_kit": 0.02 },
+      "initial_interval_days": 3,
       "bench_minutes": 28,
       "_note": "Belt calibration twist (docs/design/belt_and_outer_moons.md section 4.5). Every number is [PLACEHOLDER]: it finds mass from the period of a sideways swing, so gravity has no first-order effect and it works where the hanging scale reads nothing. MPE 0.10 kg, drifts to MPE in 5 days. Calibrated by timing reference masses. It also needs the relay timebase (GameState.balance_reading_kg), whose share is left out of this budget because it is negligible: about 0.000006 kg on a 3 kg sample at the timebase's own MPE. former_standards: as for the hanging scale."
     },
@@ -322,8 +324,9 @@
       "display_decimals": 1,
       "calibrated_by": "dose_reference_source",
       "former_standards": { "gravimetric_kit": 0.5 },
+      "initial_interval_days": 3,
       "bench_minutes": 20,
-      "_note": "Moon deep and the dose job (docs/design/belt_and_outer_moons.md section 5.6). Every number is [PLACEHOLDER]: a carried badge that reads the accumulated dose in percent of the limit, MPE 5 points, drifts to MPE in 5 days without calibration. Calibrated by leaving it in the holder of a sealed source for a set time and comparing the rise in its reading with the dose that delivers. MPE and U are points of the limit, not percent of the reading. former_standards: as for the hanging scale."
+      "_note": "Moon deep and the dose job (docs/design/belt_and_outer_moons.md section 5.6). Every number is [PLACEHOLDER]: a carried badge that reads the accumulated dose in percent of the limit, MPE 5 points, drifts to MPE in 5 days without calibration. Calibrated by leaving it in the holder of a sealed source for a set time, which delivers 20 % of the limit, and comparing the rise in its reading with the dose that delivers. MPE and U are points of the limit, not percent of the reading. former_standards: as for the hanging scale."
     },
     "rover_fuel_gauge": {
       "role": "unit",
@@ -411,11 +414,12 @@
       "spec_confidence_pct": null,
       "certificate_uncertainty": 0.3,
       "certificate_k": 2,
+      "certified_at": 20.0,
       "initial_interval_days": 30,
       "display_decimals": 2,
-      "_note": "Tier 0 standard for the dose badge: a sealed source with a certified dose rate at its badge holder. A set time in the holder delivers a known dose, in percent of the limit. Agent's proposal, not yet Ryan's; no maker, nuclide or activity. Every number is [PLACEHOLDER]. The source weakens in a known way, so its dose rate is corrected from the certificate's date to the day of use; the small uncertainty of that correction is not modeled. The game's drift (MPE in about 60 days, like the other Tier 0 lab standards) stands for what is not known, such as wear of the holder. No drift and no due day running until the badge is in service, as for the mass set."
+      "_note": "Tier 0 standard for the dose badge: a sealed source with a certified dose rate at its badge holder. A set time in the holder delivers a known dose: 20 % of the limit (Ryan, 2026-12-22), in certified_at. The certificate's U of 0.3 points (k = 2) is 1.5 % of that dose. MPE and U are points of the limit, so they do not change with the dose. No maker, nuclide or activity. Every other number is [PLACEHOLDER]. The source weakens in a known way, so its dose rate is corrected from the certificate's date to the day of use; the small uncertainty of that correction is not modeled. The game's drift (MPE in about 60 days, like the other Tier 0 lab standards) stands for what is not known, such as wear of the holder. No drift and no due day running until the badge is in service, as for the mass set."
     },
-    "_note": "role unit = audited and calibrated at the bench against calibrated_by; role standard = Tier 0 reference, drifts, audited for a lapsed certificate only (not while at OIRM); starts with a founding-stock OIRM certificate. Tier 0 standards' daily_drift_rate takes one from zero to its MPE in about 60 days, Tier 1 in about 120 days (Ryan, 2026-11-22), so skipping an OIRM cycle risks a recall. resolution (one digit of the unit under test), bench_minutes and the standards' specs and drift rates are placeholders (docs/design/equipment_skills_robots.md section 1.5). tier 0 (or absent) = owned from the start; tier 1+ = bought, arrives with a maker's certificate traceable to OIRM (section 1.7). A unit is in service (audited, on the bench) only while its calibrated_by standard is owned. standard_sensitivity (default 1) converts the standard's unit into the unit's own; only a unit that reads another quantity than its standard has one. former_standards: standards a unit was calibrated against in older versions, each with the standard_sensitivity its records were made with; a save that names one moves to calibrated_by. display_decimals sets how many decimals readings show."
+    "_note": "role unit = audited and calibrated at the bench against calibrated_by; role standard = Tier 0 reference, drifts, audited for a lapsed certificate only (not while at OIRM); starts with a founding-stock OIRM certificate. Tier 0 standards' daily_drift_rate takes one from zero to its MPE in about 60 days, Tier 1 in about 120 days (Ryan, 2026-11-22), so skipping an OIRM cycle risks a recall. resolution (one digit of the unit under test), bench_minutes and the standards' specs and drift rates are placeholders (docs/design/equipment_skills_robots.md section 1.5). tier 0 (or absent) = owned from the start; tier 1+ = bought, arrives with a maker's certificate traceable to OIRM (section 1.7). A unit is in service (audited, on the bench) only while its calibrated_by standard is owned. standard_sensitivity (default 1) converts the standard's unit into the unit's own; only a unit that reads another quantity than its standard has one. former_standards: standards a unit was calibrated against in older versions, each with the standard_sensitivity its records were made with; a save that names one moves to calibrated_by. display_decimals sets how many decimals readings show. certified_at: the value a standard's certificate is stated at, in its error_unit, where the bench should show it."
   },
   "robot_sensors": {
     "robot_joint_encoder": {
@@ -533,7 +537,7 @@
     "max_days": 15,
     "lengthen_days": 2,
     "shorten_days": 2,
-    "_note": "Interval adjustment (Ryan, 2026-11-21): as-found out of tolerance shortens the interval; an on-time calibration that passes lengthens it; a late pass keeps it. Day counts are placeholders."
+    "_note": "Interval adjustment (Ryan, 2026-11-21): as-found out of tolerance shortens the interval; an on-time calibration that passes lengthens it; a late pass keeps it. Day counts are placeholders. Ryan, 2026-12-22: a unit's interval never grows past the day its drift with time takes it from its largest as-left residual to the guard band (guardband/green, 0.8 of the MPE), rounded down; wear from use is not in it. The hanging scale, the inertial balance and the dose badge start at 3 days (initial_interval_days) for the same reason."
   },
   "drift_exposure": {
     "severity_cap": 3.0,

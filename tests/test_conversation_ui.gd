@@ -100,6 +100,7 @@ func _check_screen() -> String:
 				problems.append("Givable crop was missing.")
 			else:
 				gift.pressed.emit()
+				screen._choices[0].pressed.emit()  # The list's one thing to give.
 				if not GameState.harvest_bin.is_empty() or not NpcMoods.gifted_today(GameState, id, GameState.local_player_id):
 					problems.append("Gift did not consume one crop.")
 			var xp: int = GameState.skill_xp("relationships", GameState.local_player_id)
