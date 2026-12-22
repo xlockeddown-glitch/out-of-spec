@@ -181,7 +181,7 @@ func _ready() -> void:
 	if _limit_m == ZONE_M and _game.get_viewport().get_parent() is PhoneWorldView:
 		# With the phone gone the view would show more of a dark place than play does.
 		var world_view := _game.get_viewport().get_parent() as PhoneWorldView
-		_widest = clampf(world_view.clear_rect().size.x / maxf(1.0, world_view.size.x), CLOSEST, 1.0)
+		_widest = clampf(world_view.clear_rect().size.x / maxf(1.0, world_view.shown_size().x), CLOSEST, 1.0)
 	zoom = _widest
 	_build()
 	_clear_the_view()

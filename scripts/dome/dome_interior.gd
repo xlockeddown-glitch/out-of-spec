@@ -121,7 +121,19 @@ func _on_npc_talk(npc_id: String) -> void:
 		NpcTalk.talk(self, npc_id)
 
 
+## A larger text size (GameSettings) grows the card with its words, over the signs of the
+## calibration station. So its spare room goes: it covers what it always did, or its words.
+const CARD_PX := Vector2(560.0, 306.0)
+
+
+func _fit_card() -> void:
+	var card: Control = $UI/StatusPanel
+	card.size = CARD_PX / get_window().content_scale_factor
+
+
 func _ready() -> void:
+	_fit_card()
+	get_viewport().size_changed.connect(_fit_card)
 	get_viewport().physics_object_picking = true
 	# Others at the bench show their game over it.
 	var watch_board := WatchBoard.new()

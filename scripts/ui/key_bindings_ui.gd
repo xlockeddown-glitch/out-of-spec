@@ -14,6 +14,8 @@ const VERB_WIDTH: float = 560.0
 const CELL_WIDTH: float = 210.0
 const RESET_WIDTH: float = 110.0
 const LIST_HEIGHT: float = 580.0
+## What stands around the list, px: a larger text size leaves less for the list.
+const AROUND_PX: float = 344.0
 const FONT: int = 18
 ## Every line below is a [PLACEHOLDER].
 const TITLE: String = "CHANGE KEYS"
@@ -108,7 +110,7 @@ func _build() -> void:
 	glass.add_child(inner)
 	inner.add_child(_heads())
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(0, LIST_HEIGHT)
+	_scroll.custom_minimum_size = Vector2(0, minf(LIST_HEIGHT, get_viewport_rect().size.y - AROUND_PX))
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	inner.add_child(_scroll)

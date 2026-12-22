@@ -96,11 +96,18 @@ var _jobs_scroll: ScrollContainer
 var _jobs_cap: float = INF
 var _fit_queued: bool = false
 var _fit_passes: int = 0
+## Far more than a settling phone needs (a handful); only an endless one gets here.
+const MAX_FITS_A_FRAME: int = 24
+## Under this height, a larger text size, Bram's shop has the steering drift's place too.
+const ROOMY_PX: float = 1000.0
+var _fit_frame: int = -1
+var _fits_this_frame: int = 0
 var _fit_runs: int = 0 # for tests: how often the fit has run
 var _log_scroll: ScrollContainer
 var _last_fit_height: float = 0.0
 @onready var _bezel: Control = $Bezel
 ## The state chip on the drift card, and its three styles (one per band colour), built once.
+var _drift_card: Control
 var _status_chip: PanelContainer
 var _status_color: Color = COLOR_OK
 var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
@@ -242,12 +249,16 @@ func _ready() -> void:
 	action_row.get_parent().add_child(_loom_button)
 	action_row.get_parent().move_child(_loom_button, action_row.get_index() + 1)
 	_trade_button.pressed.connect(func() -> void: trade_pressed.emit())
+	# It wraps like the other keys here: one that can't would push the phone wider whenever
+	# the shop's scroll bar shows.
+	_trade_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wheels_button = Button.new()
 	_wheels_button.name = "WheelServiceButton"
 	_wheels_button.focus_mode = Control.FOCUS_NONE
 	_wheels_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_wheels_button.custom_minimum_size = Vector2(0, scaled(40.0))
 	_size_key(_wheels_button, 15)
+	_wheels_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wheels_button.pressed.connect(func() -> void: wheel_service_pressed.emit())
 	_bram_panel.add_child(_wheels_button)
 	_fuel_can_button = Button.new()
@@ -348,6 +359,7 @@ func _ready() -> void:
 	clock_row.get_parent().move_child(_jobs_scroll, _gauge_label.get_index() + 1)
 	_jobs_box.minimum_size_changed.connect(_fit_jobs_scroll)
 	_bram_panel.minimum_size_changed.connect(_queue_fit_to_viewport)
+	resized.connect(_make_room_for_bram)
 	resized.connect(_queue_fit_to_viewport)
 	_bezel.get_node("Screen/Content").minimum_size_changed.connect(_queue_fit_to_viewport)
 	_link_label.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
@@ -475,6 +487,7 @@ func _card_the_drift() -> void:
 	var first: Node = content.get_node("DriftCaption")
 	var rows := _make_card("DriftCard")
 	var card: Node = rows.get_parent()
+	_drift_card = card as Control
 	content.add_child(card)
 	content.move_child(card, first.get_index())
 	var chip := PanelContainer.new()
@@ -820,6 +833,7 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_bram_scroll.show()
 	# The job list steps aside for his shop so the dispatch log stays on screen.
 	_jobs_scroll.visible = false
+	_make_room_for_bram()
 	# His stock needs the room; the log gives way as it did before jobs.
 	_log_scroll.custom_minimum_size.y = scaled(SCROLL_MIN_HEIGHT)
 	_bram_label.text = PlayerText.glue("BRAM: " + line)
@@ -828,6 +842,14 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_trade_told = true
 	_draw_trade()
 	_trade_button.disabled = owned or ore < cost
+
+
+## With a larger text size his shop would be left with a line and a half beside the steering
+## drift. In his bay the shop is what the player came for, so the drift steps aside until the
+## rover leaves. The key that zeroes the steering works all the same.
+func _make_room_for_bram() -> void:
+	if _drift_card != null:
+		_drift_card.visible = not _bram_scroll.visible or get_viewport_rect().size.y >= ROOMY_PX
 
 
 func _draw_trade() -> void:
@@ -972,6 +994,15 @@ func _fit_jobs_scroll() -> void:
 func _queue_fit_to_viewport() -> void:
 	if _fit_queued or not is_inside_tree():
 		return
+	var frame: int = Engine.get_process_frames()
+	if frame != _fit_frame:
+		_fit_frame = frame
+		_fits_this_frame = 0
+	# A fit changes sizes, and a changed size asks for a fit. Where the two never agree the
+	# last fit stands: asked again and again within one frame, the game would never draw another.
+	if _fits_this_frame >= MAX_FITS_A_FRAME:
+		return
+	_fits_this_frame += 1
 	_fit_queued = true
 	_fit_to_viewport.call_deferred()
 
@@ -981,6 +1012,10 @@ func _fit_to_viewport() -> void:
 	if not is_inside_tree() or _bezel == null:
 		return
 	_fit_once()
+	# The fit makes the rows tall, then cuts them: where the glass ends up as low as before,
+	# the engine sees no change and leaves the rows as tall as they were in between, with the
+	# log out of the case's foot. So the glass lays them out again.
+	(_bezel.get_node("Screen") as Container).queue_sort()
 	# Wrapped text settles over a frame or two after a width change; measure again.
 	var settled: float = _bezel.get_combined_minimum_size().y
 	if absf(settled - _last_fit_height) > 1.0 and _fit_passes < 4:
@@ -1035,6 +1070,7 @@ func _fit_once() -> void:
 func hide_bram() -> void:
 	_bram_panel.hide()
 	_bram_scroll.hide()
+	_make_room_for_bram()
 	_jobs_scroll.visible = true
 	_log_scroll.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 	_queue_fit_to_viewport()
