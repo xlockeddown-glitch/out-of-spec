@@ -21,6 +21,8 @@ var _fact: Label
 var _result: Label
 var _start: Button
 var _close: Button
+## Opens the cards of the player's own line (LineUI).
+var _line: Button
 var _panel: PanelContainer
 var _shell: DomeShell
 var _chip: PanelContainer
@@ -33,6 +35,7 @@ var _shown_progress: String = ""
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	_shell = DomeShell.new(self, "PAIRING TANK", DomeShell.WIDER)
+	_shell.stand_low()
 	_panel = _shell.panel
 	var tank: VBoxContainer = DomeShell.card(_shell.body)
 	_hint = ScopeTheme.label("", DIM, 18)
@@ -54,6 +57,9 @@ func _ready() -> void:
 	_shell.body.add_child(gauges)
 	_start = DomeShell.primary(ScopeTheme.button("LET THEM MEET"))
 	_start.pressed.connect(_on_start)
+	_line = DomeShell.key(SpiderLine.line("ui_open"))
+	_line.pressed.connect(_on_line)
+	_shell.act(_line)
 	_shell.act(_start)
 	var above: Control = _mother
 	for quantity: String in Pairing.QUANTITIES:
@@ -112,6 +118,22 @@ func open() -> void:
 	(_close if _mother.disabled else _mother).grab_focus()
 
 
+## The line's cards take the screen; this panel comes back when they close.
+func _on_line() -> void:
+	hide()
+	if not LineUI.open_for(self):
+		open()
+		return
+	var cards: Node = get_tree().get_first_node_in_group(LineUI.GROUP)
+	cards.tree_exited.connect(_back_from_line)
+
+
+func _back_from_line() -> void:
+	if is_inside_tree():
+		open()
+		_line.grab_focus()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -126,6 +148,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if visible and Pairing.progress_text(GameState) != _shown_progress:
 		_refresh()
+	if visible:
+		_shell.fit()  # the status card may have grown a line
 
 
 ## Another player may start a pairing, or calibrate, while this is open.
@@ -204,6 +228,11 @@ func _refresh() -> void:
 	else:
 		DomeShell.set_chip(_chip, "READY" if problem == "" else "NOT NOW", DomeShell.GOOD if problem == "" else DomeShell.CARE)
 	_male.text = "with a male on loan" if not running or state["stage"] == Pairing.COURTING else "on her own: he has gone home"
+	# Her own line's cards say who goes in: the planned pair, or the two already in the tank.
+	var own: Array = GameState.line_state["cur"] if running else SpiderLine.pair_for(GameState.line_state, mother, GameClock.elapsed_days)
+	if own.size() == 2 and mother == GameState.line_state["species"] and (not running or state["stage"] == Pairing.COURTING):
+		_male.text = SpiderLine.line("ui_tank_pair") % SpiderLine.pair_text(GameState.line_state, own)
+	_line.visible = GameState.line_state["species"] != ""
 	var judged: Array[String] = Pairing._running(state) if running else Pairing.judged(GameState)
 	for quantity: String in _gauges:
 		_refresh_gauge(quantity, mother, running, problem == "" and quantity in judged)
