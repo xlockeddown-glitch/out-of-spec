@@ -5318,6 +5318,7 @@ func update_quests(present: Array[String] = [], offers: bool = true, played: Dic
 func update_quests_on_load() -> void:
 	if FarmCommands.guest:
 		return
+	PingCase.mend(self)
 	if quests_known.is_empty():
 		update_quests()
 		return

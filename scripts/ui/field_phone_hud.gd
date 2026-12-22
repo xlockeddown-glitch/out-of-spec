@@ -176,6 +176,7 @@ func _refresh_keys() -> void:
 	_slot_spool_button.text = "INSTALL SILK SPOOL  [%s]" % Controls.short_prompt(&"install_spool")
 	_wrap_encoder_button.text = "WRAP ENCODER  [%s]" % Controls.short_prompt(&"wrap_encoder")
 	set_loom(_loom_problem)
+	_refresh_pinned()
 	if _jobs_told:
 		show_jobs(_jobs_active, _jobs_offers, _jobs_note, _jobs_slot_note)
 	# The drift tooltip names the zero key, so it follows the device with the buttons.

@@ -69,7 +69,7 @@ static func _posts(secret: Dictionary, spots: Array) -> Array:
 static func _best_knob(posts: Array) -> float:
 	var best: float = PingCase.PLATE_US
 	var least: float = INF
-	for i: int in range(roundi(PingCase.PLATE_US * 100.0), roundi(PingCase.KNOB_MAX_US * 100.0) + 1, 2):
+	for i: int in range(roundi(PingCase.PLATE_US * 100.0), roundi(PingCase.KNOB_MAX_US * 100.0) + 1):
 		var off: float = PingCase.crossing(posts, i / 100.0).off
 		if off < least:
 			least = off
@@ -209,10 +209,114 @@ func test_posts_on_one_side_do_not_claim_to_meet() -> String:
 	state.lent = true
 	state.posts = _posts(secret, [Vector2(0, 30), Vector2(15, 10), Vector2(35, 0)])
 	state.delay = 0.68
-	if PingCase.meet(state.posts, 0.68) or PingCase.rings_line(state) != PingCase.line("rings_slant"):
+	if PingCase.meet(state.posts, 0.68) or not PingCase.rings_line(state).ends_with(PingCase.line("rings_slant")):
 		return "Posts all on one side should be told so: " + PingCase.rings_line(state)
+	state.mark = [85.0, 85.0]
+	if not PingCase.mark_line(state).contains(PingCase.line("mark_wide")) or not PingCase.mark_line(state).ends_with(PingCase.line("settle_fourth")):
+		return "A smear should ask for the fourth post before the walk: " + PingCase.mark_line(state)
 	state.posts = _posts(secret, CORNERS)
-	return "" if PingCase.rings_line(state) == PingCase.line("rings_meet") else PingCase.rings_line(state)
+	state.delay = _best_knob(state.posts)
+	return "" if PingCase.rings_line(state).ends_with(PingCase.line("rings_meet")) else PingCase.rings_line(state)
+
+
+## Posts at random over the farm, at least 60 m from each other.
+static func _scattered(rng: RandomNumberGenerator, count: int) -> Array:
+	var spots: Array = []
+	while spots.size() < count:
+		var at := Vector2(rng.randf_range(-100.0, 100.0), rng.randf_range(-100.0, 100.0)).snappedf(0.1)
+		if spots.all(func(other: Vector2) -> bool: return other.distance_to(at) >= 60.0):
+			spots.append(at)
+		elif rng.randi() % 50 == 0:
+			spots.clear()
+	return spots
+
+
+## 200 pods, played as the panel says: the smallest miss it shows, then where the rings cross.
+## Three posts are three unknowns, so this is what the stated give-or-take is worth.
+func test_the_stated_give_holds_the_pod() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		var began: int = Time.get_ticks_msec()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = SEED
+		var tally: Dictionary = {}
+		var clicks: int = roundi((PingCase.KNOB_MAX_US - PingCase.PLATE_US) / PingCase.KNOB_STEP_US) + 1
+		for pod_seed: int in range(1, 201):
+			var secret: Dictionary = PingCase.draw_secret(farm, pod_seed)
+			var pod: Vector2 = PingCase._at(secret.pod)
+			for count: int in [3, 4]:
+				for kind: String in ["spread", "scattered"]:
+					var spots: Array = CORNERS.duplicate() if kind == "spread" else _scattered(rng, count)
+					if spots.size() > count:
+						spots.remove_at(pod_seed % 4)
+					var posts: Array = _posts(secret, spots)
+					var least: float = INF
+					var delay: float = 0.0
+					var cross: Vector2 = Vector2.ZERO
+					for i: int in clicks:
+						var now: float = PingCase.PLATE_US + i * PingCase.KNOB_STEP_US
+						var best: Dictionary = PingCase.crossing(posts, now)
+						if snappedf(best.off, 0.1) < least:
+							least = snappedf(best.off, 0.1)
+							delay = now
+							cross = best.at
+					var give: float = PingCase.give_m(posts, cross)
+					var row: Dictionary = tally.get_or_add("%s %d" % [kind, count], { "n": 0, "in": 0, "stated": 0, "stated_in": 0, "found": 0 })
+					row.n += 1
+					row["in"] += int(cross.distance_to(pod) <= give)
+					row.found += int(cross.distance_to(pod) <= clampf(give, PingCase.NEAR_M, PingCase.WIDE_M))
+					if PingCase.fit(posts, delay).says == "meet":
+						row.stated += 1
+						row.stated_in += int(cross.distance_to(pod) <= give)
+		print("Three Rings, the stated give: ", tally, " in ms ", Time.get_ticks_msec() - began)
+		for key: String in tally:
+			var row: Dictionary = tally[key]
+			if row["in"] < 0.9 * row.n or row.stated_in < 0.9 * row.stated:
+				return "The pod should be inside the stated give-or-take: %s %s" % [key, row]
+			if key.begins_with("spread") and (row.found < 0.95 * row.n or row.stated < 0.95 * row.n):
+				return "Well-spread posts should find the pod: %s %s" % [key, row]
+			if row.stated < 0.2 * row.n:
+				return "The panel should state a give for a good part of them: %s %s" % [key, row]
+		return ""
+	)
+
+
+## Turning the knob up from the plate and stopping at the first green has to be safe.
+func test_the_first_green_click_is_the_right_one() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = SEED
+		var greens: int = 0
+		var inside: int = 0
+		for pod_seed: int in range(1, 41):
+			var secret: Dictionary = PingCase.draw_secret(farm, pod_seed)
+			for spots: Array in [CORNERS.slice(0, 3), CORNERS, _scattered(rng, 3)]:
+				var posts: Array = _posts(secret, spots)
+				var state: Dictionary = PingCase.clean()
+				state.posts = posts
+				for i: int in 41:
+					state.delay = snappedf(PingCase.PLATE_US + i * PingCase.KNOB_STEP_US, PingCase.KNOB_STEP_US)
+					var told: Dictionary = PingCase.fit(posts, state.delay)
+					var best: Dictionary = PingCase.crossing(posts, state.delay)
+					if not PingCase.rings_line(state, told).contains(PingCase._n(best.off, 1)):
+						return "The miss should always be on the panel: " + PingCase.rings_line(state, told)
+					state.mark = [best.at.x, best.at.y]
+					if PingCase.mark_line(state, told).contains("k = 2") != (told.says == "meet"):
+						return "A give is stated where it is true, and only there: " + PingCase.mark_line(state, told)
+					if told.says == "meet":
+						greens += 1
+						inside += int((best.at as Vector2).distance_to(PingCase._at(secret.pod)) <= told.give)
+						break
+		return "" if greens >= 80 and inside >= 0.95 * greens else "Of %d first greens, %d hold the pod." % [greens, inside]
+	)
+
+
+func test_posts_in_a_line_are_never_green() -> String:
+	var secret: Dictionary = _secret(Vector2(20, 60))
+	var posts: Array = _posts(secret, [Vector2(-60, 0), Vector2(20, 0), Vector2(95, 0)])
+	for i: int in 41:
+		if PingCase.meet(posts, PingCase.PLATE_US + i * PingCase.KNOB_STEP_US):
+			return "Two places fit posts in a line, so the panel must not say the rings meet."
+	return ""
 
 
 # --- Where the pod may be ----------------------------------------------------------
@@ -352,12 +456,20 @@ func test_a_hint_for_every_kind_of_miss() -> String:
 	if PingCase.why_missed(state, Vector2.ZERO) != "plate":
 		return "With the plate's delay the hint is the plate."
 	state.delay = 0.68
-	if PingCase.why_missed(state, Vector2.ZERO) != "off" or PingCase.why_missed(state, Vector2(50, 40)) != "else":
-		return "Off the rings, or on them."
+	if PingCase.why_missed(state, Vector2.ZERO) != "off":
+		return "Off the rings is its own hint."
+	state.delay = _best_knob(state.posts)
+	if PingCase.why_missed(state, PingCase.crossing(state.posts, state.delay).at) != "else":
+		return "At the smallest miss, on every ring, there is only the fourth post to say."
+	state.delay += PingCase.KNOB_STEP_US
+	if PingCase.why_missed(state, PingCase.crossing(state.posts, state.delay).at) != "knob":
+		return "A click off the smallest miss is its own hint."
 	state.posts = _posts(secret, [Vector2(-30, 0), Vector2(20, 0), Vector2(75, 0)])
+	state.delay = _best_knob(state.posts)
 	if PingCase.why_missed(state, Vector2(50, -40)) != "line":
 		return "The mirror spot's hint is the line."
 	state.posts = _posts(_secret(Vector2(85, 85)), [Vector2(20, 40), Vector2(40, 20), Vector2(10, 10)])
+	state.delay = _best_knob(state.posts)
 	return "" if PingCase.why_missed(state, Vector2(85, 85)) == "wide" else "All on one side is its own hint."
 
 
@@ -484,6 +596,85 @@ func test_a_farm_from_before_this_quest_loads_and_is_asked() -> String:
 		farm.update_quests_on_load()
 		return "" if PingCase.open(farm) else "An old farm that is done with Who Is Lost? should be asked."
 	, false)
+
+
+func test_posts_with_no_secret_come_up_again() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _to_mark(farm, walkers)
+		if why != "":
+			return why
+		farm.second_secret.erase(PingCase.KEY)
+		farm.update_quests_on_load()
+		var state: Dictionary = PingCase.of(farm.second_state)
+		if farm.ping_stage != "lent" or not state.posts.is_empty() or not state.mark.is_empty() or _phoned(farm, "pim_again") != 1:
+			return "Times from a pod nobody has should be cleared, and said so: %s" % [state]
+		if "posts" in farm.quest_state[PingCase.QUEST_ID].steps_done or PingCase.mend(farm):
+			return "The quest should ask for the posts again, once."
+		# The same with a farm that was not just loaded: the next command puts it right first.
+		for at: Vector2 in CORNERS.slice(0, 3):
+			_walk(walkers, at)
+			farm.ping_post(PingCase.NEXT, HOST)
+		farm.second_secret.clear()
+		if not farm.ping_post(PingCase.NEXT, HOST).ok or PingCase.of(farm.second_state).posts.size() != 1:
+			return "A post put down after the loss should be the first."
+		return PingCase.problem(farm.second_state[PingCase.KEY])
+	)
+
+
+func test_a_found_pod_stays_when_the_secret_is_lost() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _to_mark(farm, walkers)
+		if why != "" or not _look_at_mark(farm, walkers).ok:
+			return "The pod should be found first. " + why
+		var found: Array = PingCase.of(farm.second_state).found.duplicate()
+		farm.second_secret.erase(PingCase.KEY)
+		farm.update_quests_on_load()
+		_walk(walkers, PingCase._at(found))
+		if not farm.ping_note(HOST).ok or PingCase.of(farm.second_state).found != found:
+			return "A pod that is found stays found."
+		return PingCase.secret_problem(farm.second_secret[PingCase.KEY])
+	)
+
+
+func test_pim_has_the_real_delay_with_the_knob_untouched() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _to_mark(farm, walkers)
+		if why != "":
+			return why
+		var secret: Dictionary = farm.second_secret[PingCase.KEY]
+		farm.ping_knob(PingCase.PLATE_US, HOST)
+		farm.ping_mark(secret.pod[0], secret.pod[1], HOST)
+		if not _look_at_mark(farm, walkers).ok:
+			return "On the pod is on the pod, whatever the knob says."
+		_walk(walkers, PingCase._at(PingCase.of(farm.second_state).found))
+		farm.ping_note(HOST)
+		var extra: float = float(secret.delay) - PingCase.PLATE_US
+		var want: String = PlayerText.clean(PingCase.line("after_cable") % [PingCase._n(extra, 2), PingCase._n(PingCase.cable_m(float(secret.delay)))])
+		return "" if farm.phone_log.any(func(entry: Variant) -> bool: return str(entry).contains(want)) else "Pim should say how long the cable really is: " + want
+	)
+
+
+func test_the_quest_names_the_key_and_the_pad_button() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		_walk(walkers, PingCase.CASE_AT)
+		farm.ping_borrow(HOST)
+		var device: Controls.Device = Controls.last_device
+		var pad: bool = Controls.pad_present_override
+		Controls.pad_present_override = true
+		var said: Array[String] = []
+		for now: Controls.Device in [Controls.Device.KEY, Controls.Device.PAD]:
+			Controls.last_device = now
+			Controls.reset_shown()
+			for row: Dictionary in QuestLog.of(farm, HOST)[QuestLog.OPEN]:
+				if row.id == PingCase.QUEST_ID:
+					said.append(QuestLog.step_text(row))
+		Controls.last_device = device
+		Controls.pad_present_override = pad
+		Controls.reset_shown()
+		if said.size() != 2 or not said[0].contains("[%s]" % Controls.key_label(&"interact")) or not said[1].contains("[%s]" % Controls.pad_label(&"interact")):
+			return "The step should name the key, and the button on a pad: %s" % [said]
+		return "" if said[0].contains("away from any rover") else "It should say to leave the rover: " + said[0]
+	)
 
 
 func test_bad_saves_are_refused() -> String:

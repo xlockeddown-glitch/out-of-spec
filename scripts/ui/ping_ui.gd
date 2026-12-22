@@ -268,7 +268,7 @@ func _posts(parent: Control, view: Dictionary) -> void:
 		_text(card, line("ui_ring_u") % PingCase._n(PingCase.ring_u_m()), SMALL)
 	if count < PingCase.POSTS:
 		_button(card, "put", line("ui_put") % SP811.integer(count + 1), _ask.bind(FarmCommands.request.bind(&"ping_post", [PingCase.NEXT])))
-	var meets: bool = PingCase.meet(view.posts, float(view.delay))
+	var meets: bool = view.meets
 	_text(_card(parent, MINT if meets else NIGHT), str(view.rings), BODY, GREEN if meets else NAVY)
 	for key: String in ["line", "miss"]:
 		if str(view[key]) != "":

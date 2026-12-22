@@ -353,7 +353,7 @@ func test_texts_fit_and_everything_can_be_read() -> String:
 func _fits() -> void:
 	# The project always draws a 1920x1080 layout and stretches it to the window.
 	for window: Vector2i in [Vector2i(1280, 720), LOGICAL]:
-		for step: Array in [[0], [2], [3], [4, 0.68, [51.0, 39.0]], [4, 0.6, [], "plate"], [3, 0.6, [], "line"]]:
+		for step: Array in [[0], [2], [3], [4, 0.68, [51.0, 39.0]], [4, 0.6, [], "plate"], [3, 0.6, [], "line"], [3, 0.68, [51.0, 39.0]], [3, 0.6, [51.0, 39.0], "knob"]]:
 			_at.callv(step)
 			var viewport := SubViewport.new()
 			viewport.size = window

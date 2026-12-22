@@ -70,7 +70,7 @@ const POD_WEST_M: float = -30.0
 const POD_TRIES: int = 600
 const WRONG_HOURS: float = 0.5
 const SAND_KEPT: int = 5
-const MISSES: Array[String] = ["plate", "off", "line", "wide", "else"]
+const MISSES: Array[String] = ["plate", "off", "knob", "line", "wide", "else"]
 const STAGES: Array[String] = ["", "lent", "rings", "marked", "found", "done"]
 
 
@@ -211,8 +211,34 @@ static func ensure_secret(farm: Node) -> Dictionary:
 		return {}
 	var all: Dictionary = SecondCase.ensure_secret(farm)
 	if not all.get(KEY) is Dictionary:
-		all[KEY] = draw_secret(farm, ClaimCase.host_salted(farm.world_seed))
+		var secret: Dictionary = draw_secret(farm, ClaimCase.host_salted(farm.world_seed))
+		var state: Dictionary = of(farm.second_state)
+		# Found already, and the secret lost since: the pod stays where everybody saw it.
+		if not (state.found as Array).is_empty():
+			secret.pod = (state.found as Array).duplicate()
+			secret.delay = clampf(float(state.delay), PLATE_US + EXTRA_MIN_US, PLATE_US + EXTRA_MAX_US)
+		all[KEY] = secret
 	return all[KEY]
+
+
+## Host only: a damaged save can hold posts and no secret. The pod drawn next is somewhere else,
+## so the old times would point at nothing: the posts come up again, and the set stays lent.
+## Whether it did anything.
+static func mend(farm: Node) -> bool:
+	if FarmCommands.guest or (farm.second_secret as Dictionary).get(KEY) is Dictionary:
+		return false
+	var state: Dictionary = of(farm.second_state)
+	if (state.posts as Array).is_empty() or not (state.found as Array).is_empty():
+		return false
+	farm.second_state[KEY] = clean()
+	farm.second_state[KEY].lent = true
+	var entry: Variant = (farm.quest_state as Dictionary).get(QUEST_ID)
+	if entry is Dictionary:
+		for step: String in ["posts", "mark"]:
+			(entry.steps_done as Array).erase(step)
+	farm.post_phone(line("pim_again"))
+	farm.second_changed.emit()
+	return true
 
 
 ## Host only: what a post at `at` reads, in microseconds. The same spot always reads the same,
@@ -250,49 +276,146 @@ static func off_m(posts: Array, delay_us: float, at: Vector2) -> float:
 
 
 ## The point that comes nearest to being on every ring, and how far it still is off the one
-## it is furthest from: { at, off }.
+## it is furthest from: { at, off }. A coarse look over the whole map, then steps downhill.
 static func crossing(posts: Array, delay_us: float) -> Dictionary:
+	var spots: PackedVector2Array = []
+	var rings: PackedFloat64Array = []
+	for row: Array in posts:
+		spots.append(_at(row))
+		rings.append(ring_m(float(row[2]), delay_us))
+	var count: int = spots.size()
 	var best: Vector2 = Vector2.ZERO
 	var least: float = INF
-	for z: int in range(-120, 121, 8):
-		for x: int in range(-120, 121, 8):
-			var sum: float = _misfit(posts, delay_us, Vector2(x, z))
+	for z: int in range(-112, 113, 16):
+		for x: int in range(-112, 113, 16):
+			var at := Vector2(x, z)
+			var sum: float = 0.0
+			for i: int in count:
+				var off: float = at.distance_to(spots[i]) - rings[i]
+				sum += off * off
 			if sum < least:
 				least = sum
-				best = Vector2(x, z)
-	var step: float = 6.0
-	while step > 0.02:
-		var moved: bool = false
-		for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN, Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(0.7, -0.7), Vector2(-0.7, -0.7)]:
-			var sum: float = _misfit(posts, delay_us, best + way * step)
-			if sum < least - 1.0e-9:
-				least = sum
-				best += way * step
-				moved = true
+				best = at
+	# Least squares, held back whenever a step would make it worse.
+	var hold: float = 0.1
+	for _turn: int in 40:
+		var xx: float = hold
+		var yy: float = hold
+		var xy: float = 0.0
+		var gx: float = 0.0
+		var gy: float = 0.0
+		for i: int in count:
+			var way: Vector2 = spots[i].direction_to(best)
+			var off: float = best.distance_to(spots[i]) - rings[i]
+			xx += way.x * way.x
+			yy += way.y * way.y
+			xy += way.x * way.y
+			gx += way.x * off
+			gy += way.y * off
+		var size: float = xx * yy - xy * xy
+		var to: Vector2 = best - Vector2(yy * gx - xy * gy, xx * gy - xy * gx) / size
+		var sum: float = 0.0
+		for i: int in count:
+			var off: float = to.distance_to(spots[i]) - rings[i]
+			sum += off * off
+		if sum < least:
+			var gained: float = least - sum
+			best = to
+			least = sum
+			hold *= 0.3
+			if gained < 1.0e-9:
 				break
-		if not moved:
-			step *= 0.5
+		else:
+			hold *= 4.0
+			if hold > 1.0e5:
+				break
 	return { "at": best, "off": off_m(posts, delay_us, best) }
 
 
-static func _misfit(posts: Array, delay_us: float, at: Vector2) -> float:
-	var sum: float = 0.0
+## Whether the rings miss by less at this delay than one click either way: the smallest miss.
+## Three posts are three unknowns (two of place and the delay), so rings nearly meet over
+## several clicks, and only the smallest miss says which click is right.
+static func _smallest(posts: Array, delay_us: float, off: float) -> bool:
+	for turn: float in [-KNOB_STEP_US, KNOB_STEP_US]:
+		var other: float = snappedf(delay_us + turn, KNOB_STEP_US)
+		if other >= PLATE_US - 0.0001 and other <= KNOB_MAX_US + 0.0001 and float(crossing(posts, other).off) < off:
+			return false
+	return true
+
+
+## Whether some other place, further than `far` from `at`, fits the posts as well with a delay
+## of its own. Three equations can have two answers.
+static func _second_place(posts: Array, at: Vector2, far: float) -> bool:
+	var spots: PackedVector2Array = []
+	var times: PackedFloat64Array = []
 	for row: Array in posts:
-		sum += pow(at.distance_to(_at(row)) - ring_m(float(row[2]), delay_us), 2.0)
-	return sum
+		spots.append(_at(row))
+		times.append(float(row[2]))
+	var count: int = spots.size()
+	const STEP: int = 4
+	@warning_ignore("integer_division")
+	var side: int = 2 * Terrain.HALF_M / STEP + 1
+	var misses: PackedFloat64Array = []
+	misses.resize(side * side)
+	var away: PackedFloat64Array = []
+	away.resize(count)
+	for z: int in side:
+		for x: int in side:
+			var spot := Vector2(x * STEP - Terrain.HALF_M, z * STEP - Terrain.HALF_M)
+			# The delay that suits this spot best is the mean of what each ring has left over.
+			var delay: float = 0.0
+			for i: int in count:
+				away[i] = spot.distance_to(spots[i])
+				delay += (times[i] - 2.0 * away[i] / C_M_PER_US) / count
+			delay = clampf(delay, PLATE_US, KNOB_MAX_US)
+			var sum: float = 0.0
+			for i: int in count:
+				var off: float = away[i] - maxf(0.0, C_M_PER_US * (times[i] - delay) / 2.0)
+				sum += off * off
+			misses[z * side + x] = sum / count
+	for z: int in side:
+		for x: int in side:
+			var here: float = misses[z * side + x]
+			if here >= MEET_M * MEET_M or at.distance_to(Vector2(x * STEP - Terrain.HALF_M, z * STEP - Terrain.HALF_M)) <= far:
+				continue
+			var lowest: bool = true
+			for dz: int in range(maxi(z - 1, 0), mini(z + 2, side)):
+				for dx: int in range(maxi(x - 1, 0), mini(x + 2, side)):
+					lowest = lowest and misses[dz * side + dx] >= here
+			if lowest:
+				return true
+	return false
 
 
-## Whether the rings meet at one point at this delay, as far as their thickness can tell, and
-## the posts stand so that meeting means something.
-static func meet(posts: Array, delay_us: float) -> bool:
+## What the posts can tell at this delay: { off, give, says }. `off` is the miss the panel
+## shows. `says` is "gap" (turn the knob on), "slant" (the posts can't tell), "second" (another
+## place fits as well) or "meet": the one click with the smallest miss, and one place for it.
+static func fit(posts: Array, delay_us: float) -> Dictionary:
 	if posts.size() < NEEDED:
-		return false
+		return { "off": INF, "give": INF, "says": "gap" }
 	var best: Dictionary = crossing(posts, delay_us)
-	return float(best.off) <= MEET_M and give_m(posts, best.at) <= WIDE_M
+	var off: float = best.off
+	var give: float = give_m(posts, best.at)
+	var says: String = "meet"
+	if off > MEET_M:
+		says = "gap"
+	elif give > WIDE_M:
+		says = "slant"
+	elif not _smallest(posts, delay_us, off):
+		says = "gap"
+	elif _second_place(posts, best.at, WIDE_M):
+		says = "second"
+	return { "off": off, "give": give, "says": says }
 
 
-## How well the posts pin down a spot, with the pod's delay worked out from the same rings:
-## its give-or-take in meters at k = 2, or INF when they can't tell.
+## Whether the rings meet at one point at this delay, and at no other.
+static func meet(posts: Array, delay_us: float) -> bool:
+	return fit(posts, delay_us).says == "meet"
+
+
+## How well the posts pin down a spot, with the pod's delay worked out from the same rings, so
+## what is left of the delay's own error is in it: the give-or-take in meters at k = 2, or INF
+## when they can't tell. It holds at the smallest miss.
 static func give_m(posts: Array, at: Vector2) -> float:
 	if posts.size() < NEEDED:
 		return INF
@@ -371,8 +494,9 @@ static func post_line(state: Dictionary, index: int) -> String:
 	return line("post") % [SP811.integer(index + 1), _n(float(row[2]), 2), _n(ring_m(float(row[2]), float(state.delay)))]
 
 
-## Whether the three rings meet, in words, for anybody who can't tell from the map.
-static func rings_line(state: Dictionary) -> String:
+## Whether the three rings meet, in words, for anybody who can't tell from the map. From three
+## posts on it always says how far they miss.
+static func rings_line(state: Dictionary, told: Dictionary = {}) -> String:
 	var posts: Array = state.posts
 	match posts.size():
 		0:
@@ -383,26 +507,45 @@ static func rings_line(state: Dictionary) -> String:
 			return line("rings_two")
 	if spread_m(posts) < POSTS_APART_M:
 		return line("rings_close")
-	var best: Dictionary = crossing(posts, float(state.delay))
-	var off: float = float(best.off)
-	if off <= MEET_M and give_m(posts, best.at) > WIDE_M:
-		return line("rings_slant")
-	var said: String = line("rings_meet") if off <= MEET_M else line("rings_gap") % _n(off)
-	if off > MEET_M and is_equal_approx(float(state.delay), PLATE_US):
-		said += " " + line("rings_plate")
-	return said
+	var now: Dictionary = told if not told.is_empty() else fit(posts, float(state.delay))
+	var said: String = line("rings_miss") % _n(float(now.off), 1) + " "
+	match str(now.says):
+		"meet":
+			return said + line("rings_meet")
+		"slant":
+			return said + line("rings_slant")
+		"second":
+			return said + line("rings_second") + " " + _settle(posts)
+	return said + line("rings_plate" if is_equal_approx(float(state.delay), PLATE_US) else "rings_gap")
+
+
+## What settles it: the fourth post, or moving one when they are all out.
+static func _settle(posts: Array) -> String:
+	return line("settle_fourth" if posts.size() < POSTS else "settle_move")
 
 
 static func line_line(state: Dictionary) -> String:
 	return line("in_line") if (state.posts as Array).size() >= NEEDED and not in_line(state.posts).is_empty() else ""
 
 
-## What the mark is worth, and what a post not used for it should read.
-static func mark_line(state: Dictionary) -> String:
+## What the mark is worth, stated only where the knob makes it true.
+static func mark_line(state: Dictionary, told: Dictionary = {}) -> String:
+	var posts: Array = state.posts
+	if posts.size() < NEEDED:
+		return ""
 	if (state.mark as Array).is_empty():
-		return line("mark_none") if (state.posts as Array).size() >= NEEDED else ""
-	var give: float = give_m(state.posts, _at(state.mark))
-	return line("mark_wide") if give > WIDE_M else line("mark_give") % _n(maxf(give, 1.0))
+		return line("mark_none")
+	var now: Dictionary = told if not told.is_empty() else fit(posts, float(state.delay))
+	var give: float = give_m(posts, _at(state.mark))
+	if give > WIDE_M:
+		return line("mark_wide") + " " + _settle(posts)
+	if now.says == "second":
+		return line("mark_second") + " " + _settle(posts)
+	if now.says != "meet":
+		return line("mark_knob")
+	# Rounded up, so the panel never states less than it has.
+	var said: String = line("mark_give") % _n(ceilf(maxf(give, 1.0)))
+	return said + " " + line("mark_fourth") if posts.size() < POSTS else said
 
 
 ## The fourth post: what the map said it would read, and what it read. "" before it.
@@ -428,6 +571,8 @@ static func why_missed(state: Dictionary, at: Vector2) -> String:
 		return "plate"
 	if off_m(state.posts, float(state.delay), at) > OFF_RING_M:
 		return "off"
+	if not _smallest(state.posts, float(state.delay), float(crossing(state.posts, float(state.delay)).off)):
+		return "knob"
 	if not in_line(state.posts).is_empty():
 		return "line"
 	return "wide" if give_m(state.posts, at) > WIDE_M else "else"
@@ -437,9 +582,10 @@ static func note_line(state: Dictionary) -> String:
 	return line("note_read")
 
 
-static func said_after(state: Dictionary) -> Array[String]:
+## Pim's numbers are the pod's real delay, from the host: a pod can be found with the knob off it.
+static func said_after(delay_us: float) -> Array[String]:
 	return [line("after_pim"), line("after_ondine"),
-		line("after_cable") % [_n(float(state.delay) - PLATE_US, 2), _n(cable_m(float(state.delay)))], line("after_ballast")]
+		line("after_cable") % [_n(delay_us - PLATE_US, 2), _n(cable_m(delay_us))], line("after_ballast")]
 
 
 ## Everything the map's screen draws. It reads only what every player has.
@@ -448,9 +594,10 @@ static func view(farm: Node) -> Dictionary:
 	var lines: Array[String] = []
 	for i: int in (state.posts as Array).size():
 		lines.append(post_line(state, i))
+	var told: Dictionary = fit(state.posts, float(state.delay))
 	return { "stage": stage(farm.second_state), "posts": (state.posts as Array).duplicate(true), "post_lines": lines, "delay": float(state.delay),
-		"delay_text": line("ui_delay") % _n(float(state.delay), 2), "rings": rings_line(state), "line": line_line(state),
-		"mark": (state.mark as Array).duplicate(), "mark_line": mark_line(state), "check": check_line(state),
+		"delay_text": line("ui_delay") % _n(float(state.delay), 2), "rings": rings_line(state, told), "meets": told.says == "meet", "line": line_line(state),
+		"mark": (state.mark as Array).duplicate(), "mark_line": mark_line(state, told), "check": check_line(state),
 		"miss": miss_line(str(state.miss)), "sand": (state.sand as Array).duplicate(true), "found": (state.found as Array).duplicate() }
 
 
@@ -495,6 +642,7 @@ static func _reply(ok: bool, said: String) -> Dictionary:
 static func _guard(farm: Node, who: String) -> String:
 	if FarmCommands.guest:
 		return line("not_host")
+	mend(farm)
 	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
 		return line("players_only")
 	if not open(farm):
@@ -663,7 +811,7 @@ static func note(farm: Node, who: String) -> Dictionary:
 	if bool(state.done):
 		return _reply(true, note_line(state))
 	state.done = true
-	for said: String in said_after(state):
+	for said: String in said_after(float(ensure_secret(farm).delay)):
 		farm.post_phone(said)
 	_changed(farm)
 	return _reply(true, note_line(state))
