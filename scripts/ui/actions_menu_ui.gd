@@ -49,6 +49,8 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"open_coop", "label": "CO-OP" },
 	{ "action": &"open_controls", "label": "CONTROLS" },
 ]
+## Opens the page of how good the farm's intervals are (ReliabilityUI), from the row after the audit report's, in every scene.
+const RELIABILITY: StringName = &"reliability"
 ## Ends the day, from the first row. No key is free for it, so the menu is its only way in.
 const END_DAY: StringName = &"end_day"
 ## Opens the photo mode (PhotoMode), from the last row under the panels, in every scene. No key is free for it either.
@@ -198,6 +200,7 @@ func rows() -> Array[Dictionary]:
 		if offered.has(entry["action"]):
 			group.append(entry)
 	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
+	groups[heading].append({ "action": RELIABILITY, "label": ReliabilityUI.MENU_LABEL })
 	groups[heading].append({ "action": PICTURE, "label": PhotoMode.TITLE })
 	if offered.has(&"buy_1") and GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
@@ -447,6 +450,9 @@ func _pick(action: StringName) -> void:
 		return
 	if action == PICTURE:
 		PhotoMode.open_from(self)
+		return
+	if action == RELIABILITY:
+		ReliabilityUI.open_for(self)
 		return
 	sender.call(action)
 
