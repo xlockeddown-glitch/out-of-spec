@@ -25,6 +25,9 @@ const PAGES: Array[Dictionary] = [
 const UNKNOWN: String = "???"
 ## Whose list a section is. In co-op some are each player's and some the whole farm's.
 const YOURS: String = "yours alone"
+## A page filled by a friend: this player can't cook the dish or call the pet themself.
+const FARM_KNOWS: String = "A friend on this farm knows it"
+const FARM_GIVEN: String = "Given to a friend on this farm"
 const FARMS: String = "the whole farm's"
 
 ## Where to look for a spider the data gives no place or seller for.
@@ -143,7 +146,10 @@ static func _recipes(farm: Node, player: String) -> Array[Dictionary]:
 			text = "Cooked once" if cooked == 1 else "Cooked %s times" % SP811.integer(cooked)
 		elif Cooking.level(farm, player) < needs:
 			text = "Learned. Needs Cooking level %s" % SP811.integer(needs)
-		var known: bool = Cooking.is_known(farm, player, id) or _farm_has_recipe(farm, recipe, id)
+		var known: bool = Cooking.is_known(farm, player, id)
+		if not known and _farm_has_recipe(farm, recipe, id):
+			known = true
+			text = FARM_KNOWS
 		out.append(_row(id, known, Cooking.dish_name(id), text,
 			RECIPE_HINTS.get(str(recipe["how_learned"]), "Comes at Cooking level %s." % SP811.integer(needs))))
 	return out
@@ -195,8 +201,12 @@ static func _pets(farm: Node, player: String) -> Array[Dictionary]:
 		if not pet.get("reward_only", false):
 			hint = ("Win its trust first. Needs Taming level %s." if int(pet["trust"]) > 0
 				else "It has to live in the dome first. Needs Taming level %s.") % SP811.integer(int(pet["min_level"]))
-		var had: bool = owned.has(id) or (pet.get("reward_only", false) and _farm_has_pet(farm, id))
-		out.append(_row(id, had, str(pet["name"]), "Out with you" if farm.active_pet(player) == id else "At home", hint))
+		var text: String = "Out with you" if farm.active_pet(player) == id else "At home"
+		var had: bool = owned.has(id)
+		if not had and pet.get("reward_only", false) and _farm_has_pet(farm, id):
+			had = true
+			text = FARM_GIVEN
+		out.append(_row(id, had, str(pet["name"]), text, hint))
 	return out
 
 

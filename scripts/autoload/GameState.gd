@@ -3059,14 +3059,20 @@ const UNNAMED_PERFORMER: String = "a friend"
 
 ## performer_name() for a calibration record. A friend is shown by the name written in the record
 ## when it was made, so a player who left does not lend theirs to whoever has their id now. A
-## record with no name written says a neutral word.
+## record with no name written says a neutral word. One written before they chose a name holds only
+## their number, so it says what they are called now. The host's id is never lent.
 func record_performer_name(record: Dictionary) -> String:
 	var by: String = str(record.get("performed_by", ""))
-	if not by.begins_with("player_") or by == LEGACY_LOCAL_PERFORMER:
+	if not by.begins_with("player_") or by == HOST_PLAYER_ID:
 		return performer_name(by)
 	var written: String = str(record.get("performed_name", ""))
+	if written == by.replace("_", " ").to_upper():
+		return performer_name(by)
 	if by == local_player_id:
-		return performer_name(by) if written == "" or written == CoopUI.player_name(by, self) else written
+		# "Ryan (2)" is Ryan's own from when another Ryan was here.
+		var plain: String = written.trim_suffix(" (%s)" % by.get_slice("_", 1))
+		var now: String = CoopUI.player_name(by, self).trim_suffix(" (%s)" % by.get_slice("_", 1))
+		return performer_name(by) if written == "" or plain == now else written
 	return written if written != "" else UNNAMED_PERFORMER
 
 

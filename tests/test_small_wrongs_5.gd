@@ -39,6 +39,16 @@ func test_a_record_keeps_the_name_of_a_friend_who_left() -> String:
 	old.erase("performed_name")
 	var unnamed: String = gs.record_performer_name(old)
 	var mine: String = gs.record_performer_name({ "performed_by": "player_1" })
+	# Picking a name later, or having shared it with a friend, leaves the player's own records "You".
+	gs.player_loadouts["player_1"] = { "name": "Ryan", "parts": {}, "gear": [] }
+	var host_old: String = gs.record_performer_name({ "performed_by": "player_1", "performed_name": "PLAYER 1" })
+	var host_shared: String = gs.record_performer_name({ "performed_by": "player_1", "performed_name": "Ryan (1)" })
+	var unchosen: String = gs.record_performer_name({ "performed_by": "player_2", "performed_name": "PLAYER 2" })
+	gs.local_player_id = "player_2"
+	var guest_shared: String = gs.record_performer_name({ "performed_by": "player_2", "performed_name": "Wren (2)" })
+	var guest_other: String = gs.record_performer_name(record)
+	var host_seen: String = gs.record_performer_name({ "performed_by": "player_1" })
+	gs.local_player_id = "player_1"
 	var bad: Dictionary = gs.farm_to_dict()
 	var problem: String = gs.farm_dict_problem(bad)
 	(bad["cal_log"] as Array)[0]["performed_name"] = 5
@@ -48,6 +58,8 @@ func test_a_record_keeps_the_name_of_a_friend_who_left() -> String:
 		return "The record names %s and shows %s." % [record.get("performed_name"), shown]
 	if unnamed != GameStateScript.UNNAMED_PERFORMER:
 		return "A record with no name written shows %s." % unnamed
+	if [host_old, host_shared, unchosen, guest_shared, guest_other, host_seen] != ["You", "You", "Wren", "You", "Odile", "Ryan"]:
+		return "Names shown: %s." % [[host_old, host_shared, unchosen, guest_shared, guest_other, host_seen]]
 	if mine != "You":
 		return "The local player's own record shows %s." % mine
 	if problem != "" or refused == "":
@@ -117,10 +129,14 @@ func test_a_late_friend_sees_the_cache_recipes_and_gift_pets_the_farm_has() -> S
 	gs.recipes_known["player_2"] = { "colony_stew": 1, "berry_broth": 1 }
 	gs.player_pets["player_2"] = { "owned": { "crystal_weaver": "gift" }, "active": "", "help": false, "days": {} }
 	var found: Dictionary = {}
+	var said: Dictionary = {}
 	for section: Dictionary in Notebook.sections(Notebook.RECIPES, gs, "player_3") + Notebook.sections(Notebook.ANIMALS, gs, "player_3"):
 		for row: Dictionary in section["rows"]:
 			found[row["id"]] = row["found"]
+			said[row["id"]] = row["text"]
 	gs.free()
+	if said.get("colony_stew") != Notebook.FARM_KNOWS or said.get("crystal_weaver") != Notebook.FARM_GIVEN:
+		return "The page speaks as if they were this player's own: %s, %s." % [said.get("colony_stew"), said.get("crystal_weaver")]
 	if not found.get("colony_stew", false) or not found.get("crystal_weaver", false):
 		return "A cache recipe or the gift pet is still blank for a friend who joined later: %s." % [found]
 	return "" if not found.get("berry_broth", true) else "A recipe found by experiment should stay the player's own."
