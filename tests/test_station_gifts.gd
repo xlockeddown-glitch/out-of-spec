@@ -459,6 +459,36 @@ func test_the_view_goes_from_scaffold_to_gift() -> String:
 		return problem)
 
 
+## A farm from before the plazas can have a hole there. A gift stands on the highest ground under it,
+## and its footing, which is solid, goes down to the lowest, also when that changes. E is measured to its edge, not to its middle.
+func test_it_stands_over_an_old_hole() -> String:
+	return await _live(5, 12.0, func() -> String:
+		var kept: Dictionary[Vector2i, int] = GameState.dug
+		var view := StationGiftsView.new()
+		_tree().root.add_child(view)
+		var ground: Rect2 = _grounds().filter(func(row: Array) -> bool: return row[0] == "bram_second_bay")[0][1]
+		var before: Vector2 = StationGiftsView.low_and_high(ground)
+		var dug: Dictionary[Vector2i, int] = kept.duplicate()
+		dug[Vector2i(1, -19)] = 2
+		GameState.dug = dug
+		GameState.terrain_changed.emit()
+		var fall: Vector2 = StationGiftsView.low_and_high(ground)
+		var problem: String = "" if fall.x < before.x - 0.05 else "Precondition: a hole lowers the ground under it, %s to %s." % [before, fall]
+		var holder: Node3D = view.find_children("bram_second_bay_*", "", false, false)[0]
+		var body: StaticBody3D = holder.get_node("Body")
+		var box: BoxShape3D = (body.get_child(0) as CollisionShape3D).shape
+		var foot: float = holder.position.y + body.position.y - box.size.y * 0.5
+		if not is_equal_approx(holder.position.y, fall.y) or foot > fall.x + 0.001 or (holder.get_node("Gift") as StationGiftModel).sink_m < fall.y - fall.x - 0.001:
+			problem = "It stands on %f with its foot at %f; the ground goes from %f to %f." % [holder.position.y, foot, fall.x, fall.y]
+		var press: Inspectable = holder.get_node("Press")
+		if absf(press.away_from(Vector2(ground.end.x + 1.0, ground.get_center().y)) - 1.0) > 0.001:
+			problem = "One meter from its edge is one meter away."
+		view.free()
+		GameState.dug = kept
+		GameState.terrain_changed.emit()
+		return problem)
+
+
 ## A scaffold that goes up round somebody lets them out, and is solid once they have left.
 func test_nobody_is_built_in() -> String:
 	return await _live(3, 12.0, func() -> String:

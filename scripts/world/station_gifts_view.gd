@@ -30,6 +30,7 @@ func _init() -> void:
 func _ready() -> void:
 	GameState.station_gifts_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
+	GameState.terrain_changed.connect(refresh)  # an old farm can have a hole there, and fill it
 	refresh()
 
 
@@ -43,13 +44,14 @@ func _process(delta: float) -> void:
 	_guard()
 
 
-## Draws everything again when a gift, its plate or the day has changed.
+## Draws everything again when a gift, its plate, the day or the ground under one has changed.
 func refresh() -> void:
 	_day = GameClock.get_day_index()
 	var now: Dictionary = {}
 	for id: String in StationGifts.ids():
 		if GameState.station_gifts.has(id):
-			now[id] = [StationGifts.is_up(GameState.station_gifts, id, _day), StationGifts.farm_name(GameState.station_gifts, id)]
+			now[id] = [StationGifts.is_up(GameState.station_gifts, id, _day), StationGifts.farm_name(GameState.station_gifts, id),
+				StationGifts.parts(id).map(func(part: Dictionary) -> Vector2: return low_and_high(StationGifts.footprint(part)))]
 	if now == _shown:
 		return
 	_shown = now
@@ -58,36 +60,42 @@ func refresh() -> void:
 		remove_child(child)
 		child.queue_free()
 	for id: String in now:
-		for part: Dictionary in StationGifts.parts(id):
-			_add(id, part, now[id][0], now[id][1])
+		var parts: Array[Dictionary] = StationGifts.parts(id)
+		for i: int in parts.size():
+			_add(id, parts[i], now[id][0], now[id][1], now[id][2][i])
 	_guard()
 
 
-func _add(id: String, part: Dictionary, up: bool, farm: String) -> void:
+## The lowest (x) and highest (y) ground under a part, m.
+static func low_and_high(ground: Rect2) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for x: int in 3:
+		for z: int in 3:
+			var here: float = Terrain.height(ground.position + ground.size * Vector2(x, z) * 0.5, GameState.dug)
+			out = Vector2(minf(out.x, here), maxf(out.y, here))
+	return out
+
+
+## One part, on the highest ground under it, with a footing down to the lowest (`fall`).
+func _add(id: String, part: Dictionary, up: bool, farm: String, fall: Vector2) -> void:
 	var ground: Rect2 = StationGifts.footprint(part)
 	var at: Vector2 = part["at"]
 	var size: Vector2 = part["size"]
-	var low: float = INF
-	var high: float = -INF
-	for corner: Vector2 in [Vector2.ZERO, Vector2(0.5, 0.0), Vector2(1.0, 0.0), Vector2(0.0, 0.5), Vector2(0.5, 0.5), Vector2(1.0, 0.5),
-			Vector2(0.0, 1.0), Vector2(0.5, 1.0), Vector2.ONE]:
-		var here: float = Terrain.height(ground.position + ground.size * corner, GameState.dug)
-		low = minf(low, here)
-		high = maxf(high, here)
+	var sink: float = fall.y - fall.x
 	var holder := Node3D.new()
 	holder.name = "%s_%d" % [id, get_child_count()]
-	holder.position = Vector3(at.x, high, at.y)
+	holder.position = Vector3(at.x, fall.y, at.y)
 	holder.rotation.y = part["yaw"]
 	var model := StationGiftModel.of(part, not up, farm)
-	model.sink_m = high - low
+	model.sink_m = sink
 	holder.add_child(model)
 	var box := BoxShape3D.new()
-	box.size = Vector3(size.x, part["height"], size.y)
+	box.size = Vector3(size.x, float(part["height"]) + sink, size.y)
 	var body := StaticBody3D.new()
 	body.name = "Body"
 	body.collision_layer = 0  # _guard() makes it solid once nobody is in it
 	body.collision_mask = 0
-	body.position.y = float(part["height"]) * 0.5
+	body.position.y = (float(part["height"]) - sink) * 0.5
 	body.add_child(_shape(box))
 	holder.add_child(body)
 	_bodies[body] = ground
@@ -96,7 +104,7 @@ func _add(id: String, part: Dictionary, up: bool, farm: String) -> void:
 		press.name = "Press"
 		press.hint = StationGifts.title(id)
 		press.verb = str(StationGifts.row(id)["verb"]) if up else ""
-		press.reach_m = maxf(size.x, size.y) * 0.5
+		press.half_m = ground.size * 0.5
 		press.collision_layer = 8
 		press.collision_mask = 0
 		press.position = body.position
