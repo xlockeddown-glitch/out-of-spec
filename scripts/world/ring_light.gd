@@ -46,8 +46,9 @@ func _ball(radius: float, alpha: float) -> MeshInstance3D:
 ## How far across the ring is for this player now, 0 to 1, or -1 when it isn't to be seen:
 ## the ring came down, it's the wrong hour, or they are indoors or underground.
 static func share_now() -> float:
-	var me: String = GameState.local_player_id
-	if GameState.vote_choice != VoteCase.STAY or GameState.place_of(me) != ZonePresence.FARM or GameState.depth_of(me) != 0:
+	if GameState.vote_choice != VoteCase.STAY:
+		return -1.0
+	if GameState.place_of(GameState.local_player_id) != ZonePresence.FARM or GameState.depth_of(GameState.local_player_id) != 0:
 		return -1.0
 	return VoteCase.pass_share(GameClock.get_hour())
 
