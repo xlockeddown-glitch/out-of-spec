@@ -2,6 +2,24 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-21: Slice 394: Repeat barrels, grades and hauling
+
+- **Back to the pad.** Selling First Barrel to Roz permanently completes the quest. E at the capped well opens the same screen for repeat runs. The span, valve and trim carry over. The scale spring shifts, the pressure settles and the gauge takes a knock. The host mixes fresh local randomness with the world seed once per run and saves the draw. All numbers and lines in `data/marmalade_run.json` are [PLACEHOLDER].
+- **Two checks.** The stamped weight tests the tank scale. Listening follows true pressure, and a WD-1 check applies only to the current valve setting. The clock counts only wax actually pumped outside the green band as cloudy, even on the last partial tick. Draining removes the same fraction of clear and cloudy wax.
+- **One drum.** Sealing at a reading of at least 390 kg starts two days of rest. Load on foot with your tractor parked within 6 m. The drum rides opposite the can rack. Losing the tractor, lending it underground or losing its driver on disconnect returns the load to the pad. Only a parked delivery at Bram’s bay clears the drum.
+- **Bram’s slip.** The worse of the stamp error and cloudy share sets the price per true kg. A allows up to 1 % off and 5 % cloudy for 0.50 CR/kg. B allows up to 4 % off and 30 % cloudy for 0.35 CR/kg. C pays 0.20 CR/kg. The slip shows both results after sale and stays up through the next run.
+- **Saves and co-op.** Protocol 144 shares `marmalade_state` and keeps `marmalade_secret` and `barrel_secret` on the host. A farm without the new fields continues First Barrel where it left off. Repeat barrels use the original tank jobs and their save format.
+
+## 2026-12-21: Slice 391: Downstream, seven quests with Rill Mabry
+
+- **What's in it.** Rill Mabry, the young keeper of the river works, stands by the pump house and gives seven quests in a row: catch a river fish, hear that the panel is fine, find the lying gauge, prove the meter, set the panel's range, balance the plant, and the Old One in the lake. Rules in `scripts/quest/downstream_case.gd`, lines (all placeholders) in `data/downstream.json`, quests in `data/quests.json`, moods in `data/character_rill.json`, the figure in `scripts/npc/npc_figure.gd`. Rill trusts the panel at first and learns to check. The name is new here; Rill goes by they/them.
+- **Beats, not a second set of rules.** The quests look at what slices 389 and 390 already record (gauges tested, meter proved, range set, balance good). A beat, once marked, stays marked, so later drift never takes a quest back. A farm that did the pump or plant work first gets those beats at once and only has the talks left.
+- **The WD-1 is lent, not given.** Bram's shop is the only place that sells it. When Rill hears about the two gauges they lend theirs for good, but it only works at the pump and the plant; the farm's own standards don't change.
+- **Two choices, no wrong one.** Episode 6: the first clean water goes to the farm or the colony, and the choice may change until water made after it is sent there. Episode 7: keep the Old One or let it go. Both pay the same quest reward, but a kept Old One can still be sold for its usual price.
+- **The Old One.** While its quest is open, any line cast in the lake by any player has it on, at any level, until one is landed. Only the player who caught it may let it go; the host removes that very fish and the catcher's own copy follows. If it was sold or its catcher is away, anyone may finish the quest by keeping it.
+- **Alone, Rill reads the panel out.** With one player on the farm, the pump and plant screens carry Rill's reading of the instruments. It uses only what the screen shows, never the hidden values, and doesn't say which instrument lies.
+- **Co-op.** `downstream_state` is shared on `downstream_changed`; the three `downstream_*` commands run on the host and need the player on foot within 3 m of Rill. PROTOCOL 144.
+
 ## 2026-12-21: Slice 390: The clean water plant (rules)
 
 - **What's in it.** An automated plant on the river pump's pad whose screen only knows what four lying instruments tell it: a filter gauge stuck at 0 (checked with WD-1, cartridge swapped), a panel set to the wrong 4-20 mA range (fed 4/8/12/16/20 mA, compared with the nameplate's 0-60 L/min, range set), a tank level sensor that reads wrong (dipped, zeroed, dipped again), and a timed balance run (in = clean + waste) that says which way the gap goes but never which instrument lies. Rules in `scripts/quest/water_plant.gd`, numbers and lines (all placeholders) in `data/water_plant.json`.

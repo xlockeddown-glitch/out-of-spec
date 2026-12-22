@@ -111,6 +111,10 @@ const LEVEL_WINDOW_AT := Vector3(0.0, 1.10, -0.82)  # [PLACEHOLDER]
 const LEVEL_BAR_SIZE := Vector3(0.10, 0.17, 0.02)  # [PLACEHOLDER]
 const LEVEL_BAR_COLOR := Color("#2f7fb3")  # [PLACEHOLDER]
 
+## Rill Mabry by the pump house (slice 391), turned to the nearest player.
+var rill: NpcFigure = null
+var _look_left_s: float = 0.0
+var _look_at: Variant = null
 var _wheel: Node3D
 var _needle_before: Node3D
 var _needle_after: Node3D
@@ -284,6 +288,13 @@ static func build() -> RiverPumpSite:
 	site._stream_steady.visible = false
 	outfall.add_child(site._stream_steady)
 
+	# Slice 391: Rill Mabry, who keeps the pump and the plant.
+	site.rill = NpcFigure.make(DownstreamCase.NPC)
+	site.rill.name = "Rill"
+	site.rill.position = ClaimPatch.ground(DownstreamCase.RILL_AT)
+	site.rill.rotation.y = ClaimPatch.yaw_for(ClaimPatch.FACE_VIEW_DEG)
+	site.add_child(site.rill)
+
 	site._build_plant()
 	site.refresh({})
 	site.refresh_plant({})
@@ -384,7 +395,13 @@ static func filter_roll(kpa: float) -> float:
 func _ready() -> void:
 	GameState.river_changed.connect(_on_changed)
 	GameState.farm_loaded.connect(_wake_and_refresh)
+	GameState.npc_moods_changed.connect(_mood)
+	_mood()
 	_wake_and_refresh()
+
+
+func _mood() -> void:
+	rill.set_mood(NpcTalk.mood_of(DownstreamCase.NPC))
 
 
 func _wake_and_refresh() -> void:
@@ -400,6 +417,11 @@ func _on_changed() -> void:
 
 
 func _process(delta: float) -> void:
+	_look_left_s -= delta
+	if _look_left_s <= 0.0:
+		_look_left_s = ClaimPatch.LOOK_EVERY_S
+		_look_at = ClaimPatch.nearest_player(DownstreamCase.RILL_AT)
+	ClaimPatch.turn_to(rill, _look_at, delta)
 	if _pump_on and is_instance_valid(_wheel):
 		_wheel.rotate_x(WHEEL_SPIN_RAD_S * delta)
 	if _relief_steam != null and _relief_steam.visible:

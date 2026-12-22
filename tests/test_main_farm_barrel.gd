@@ -82,3 +82,58 @@ func test_e_takes_the_nearest_of_the_claim_and_the_well() -> String:
 	world._put_back(saved)
 	GameClock.morning_waits = waits
 	return problem
+
+
+func test_load_then_sell_by_e_and_keep_the_rack_can() -> String:
+	var world: ClaimWorld = ClaimWorld.new()
+	var saved: Dictionary = world._saved()
+	var waits: bool = GameClock.morning_waits
+	var farm: Node = await world._open_farm()
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	GameClock.morning_waits = false
+	GameState.well_state = WellTests._state("done", 3, 3)
+	GameState.barrel_state = {}
+	GameState.marmalade_state = {}
+	GameState.marmalade_secret = {}
+	GameState.well_changed.emit()
+	var pad: Vector2 = WellUI.spot()
+	await world._stand(pad + Vector2.RIGHT * 2.0)
+	GameState.barrel_setup()
+	GameState.barrel_state.span = -GameState.barrel_secret.error
+	GameState.barrel_pump(true)
+	BarrelCase.fill(GameState, 1.0)
+	GameState.barrel_sell()
+	var problem: String = ""
+	if farm.verb_target().get("barrel") != "pump":
+		problem = "The sold pad must still answer E."
+	GameState.marmalade_next()
+	GameState.barrel_state.span = -GameState.barrel_secret.error
+	GameState.barrel_pump(true)
+	BarrelCase.fill(GameState, 1.0)
+	GameState.marmalade_seal()
+	var rover: RoverController = farm._rover
+	GameState.rover_cans[rover.rover_id] = RoverFuel.CAN_L
+	GameState.fuel_changed.emit()
+	await world._park(farm, pad + Vector2.RIGHT * 4.0)
+	if world._verb(farm) != MarmaladeRun.line("verb_load") or not is_instance_valid(farm._barrel_site._drum) or not farm._barrel_site._drum.visible:
+		problem = "The pad needs a drum and a load prompt."
+	else:
+		world._tree().root.push_input(world._press(KEY_E))
+		await world._frames(3)
+		if not is_instance_valid(rover._drum) or not rover._drum.visible or farm._barrel_site._drum.visible \
+				or not rover._rack_can.visible or rover._drum.position.x >= 0.0 or rover._rack_can.position.x <= 0.0:
+			problem = "Load the drum across from the can."
+		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+		CoopWalkers.out.erase(GameState.local_player_id)
+		await world._park(farm, Vector2(bay.x, bay.z))
+		if world._verb(farm) != MarmaladeRun.line("verb_sell"):
+			problem = "Bram should offer to buy the parked drum."
+		else:
+			world._tree().root.push_input(world._press(KEY_E))
+			await world._frames(3)
+			if GameState.marmalade_state.phase != "rest" or rover._drum.visible or world._verb(farm) == MarmaladeRun.line("verb_sell"):
+				problem = "Selling should remove the drum and give the key back."
+	world._end_farm(farm)
+	world._put_back(saved)
+	GameClock.morning_waits = waits
+	return problem

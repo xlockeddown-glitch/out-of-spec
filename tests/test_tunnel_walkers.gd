@@ -445,7 +445,7 @@ func test_on_foot_below_the_rover_s_commands_are_refused() -> String:
 
 func test_the_tag_is_strict_and_the_protocol_is_the_same() -> String:
 	var walkers: Node = _walkers(_session())
-	if SessionScript.PROTOCOL != 143:
+	if SessionScript.PROTOCOL != 145:
 		return _end_with("The tag rides in a pose's sixth place: no new protocol")
 	var tag: String = WalkersScript.zone_tag(ZONE, 2)
 	if tag != "zone:%s:2" % ZONE or walkers.zone_of_tag(tag) != [ZONE, 2] or not walkers.is_zone_tag(tag):

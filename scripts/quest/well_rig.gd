@@ -384,10 +384,14 @@ static func bolt(farm: Node, who: String) -> Dictionary:
 
 ## A WD-1 reading of the line now: the true pressure plus the WD-1's own small error.
 static func wd1_reading(farm: Node) -> float:
+	return reference_at(farm, true_kpa(farm.well_state))
+
+
+static func reference_at(farm: Node, kpa: float) -> float:
 	var sensor: DriftingSensor = farm.get_sensor(WD1_ID)
 	var error: float = sensor.error if sensor != null else 0.0
 	var step: float = sensor.resolution if sensor != null and sensor.resolution > 0.0 else 0.01
-	return GaugeRules.shown(true_kpa(farm.well_state), error, step)
+	return GaugeRules.shown(kpa, error, step)
 
 
 static func check_gauge(farm: Node, who: String) -> Dictionary:
@@ -402,14 +406,16 @@ static func check_gauge(farm: Node, who: String) -> Dictionary:
 	_redial(farm)
 	state.ref = wd1_reading(farm)
 	_spend(farm, "check")
-	var shown: float = float(state.dial)
-	var ref: float = float(state.ref)
+	_changed(farm)
+	return reply(farm, true, check_line(state.dial, state.ref))
+
+
+static func check_line(shown: float, ref: float) -> String:
 	var said: String = line("check_agree") % [SP811.number(ref, 1), SP811.number(shown, 0)]
 	if not GaugeRules.agree(shown, ref, num("AGREE_KPA")):
 		said = line("check_off") % [SP811.number(ref, 1), SP811.number(shown, 0), SP811.number(absf(shown - ref), 0),
 			line("word_high") if shown > ref else line("word_low")]
-	_changed(farm)
-	return reply(farm, true, said)
+	return said
 
 
 static func trim_gauge(farm: Node, who: String) -> Dictionary:

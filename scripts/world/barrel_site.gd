@@ -23,6 +23,7 @@ var _beam: Node3D
 var _needle: Node3D
 var _weight: Node3D
 var _sold: Label3D
+var _drum: ModelSlot
 var _pump_solid: StaticBody3D
 var _tank_solid: StaticBody3D
 var _phase: float = 0.0
@@ -61,6 +62,15 @@ static func build() -> BarrelSite:
 	site.visible = false
 	site.set_process(false)
 	return site
+
+
+## The model is 14 × 20 × 14 voxels, resting on its base.
+static func make_drum() -> ModelSlot:
+	var drum := ModelSlot.new()
+	drum.name = "MarmaladeDrum"
+	drum.model_path = "res://assets/voxels/river_plant_drum.glb"
+	drum.model_scale = 0.05
+	return drum
 
 
 static func _piece(parent: Node3D, node_name: String, at: Vector3, file: String, size: Vector3) -> Node3D:
@@ -117,12 +127,20 @@ static func needle_roll(kg: float) -> float:
 
 func _ready() -> void:
 	GameState.barrel_changed.connect(_on_changed)
+	GameState.marmalade_changed.connect(_on_changed)
 	GameState.well_changed.connect(_on_changed)
 	_on_changed()
 
 
 func _on_changed() -> void:
 	refresh(GameState.barrel_state, GameState.well_state)
+	var on_pad: bool = GameState.marmalade_state.get("drum_at") == "pad"
+	if on_pad and _drum == null:
+		_drum = make_drum()
+		_drum.position = Vector3(1.25, WellSite.PLATE_SIZE.y, -0.6)
+		_root.add_child(_drum)
+	if _drum != null:
+		_drum.visible = on_pad
 
 
 func refresh(state: Dictionary, well_state: Dictionary) -> void:
@@ -154,7 +172,7 @@ func _process(delta: float) -> void:
 
 ## What E does on foot at the capped well: { barrel, at, verb }, or {}.
 static func use_at(state: Dictionary, at: Vector2, well_state: Dictionary) -> Dictionary:
-	if well_state.get("stage") != "done" or state.get("stage") == "sold":
+	if well_state.get("stage") != "done":
 		return {}
 	var site: Vector2 = Vector2(well_state.site[0], well_state.site[1])
 	if not at.is_finite() or at.distance_to(site) > WellRig.REACH_M:

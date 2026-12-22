@@ -144,6 +144,13 @@
       "friendship": -3,
       "reason": "[PLACEHOLDER] Bram has doubts about his snack.",
       "is": "disliked"
+    },
+    {
+      "on": "sale",
+      "mood": "cheerful",
+      "strength": 35,
+      "friendship": 3,
+      "reason": "[PLACEHOLDER] Bram has signed the weight slip for a drum of marmalade."
     }
   ],
   "choices": [

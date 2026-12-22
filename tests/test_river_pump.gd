@@ -169,7 +169,8 @@ func test_a_set_meter_proves_on_every_farm() -> String:
 		for seed_value: int in 100:
 			farm.world_seed = seed_value
 			farm.river_state = {}
-			farm.river_secret = {}
+			# A fixed draw per world, so a failure here can be run again.
+			farm.river_secret = RiverPump.draw_secret(seed_value)
 			farm.river_power(true, HOST)
 			farm.river_speed(15 + seed_value % 4, HOST)
 			_meter(walkers)
@@ -233,6 +234,60 @@ func test_save_round_trip_and_legacy_state() -> String:
 		old.erase("river_secret")
 		if farm.farm_from_dict(old) != "" or not farm.river_state.is_empty() or not farm.river_secret.is_empty():
 			return "An old save without pump keys should load with defaults."
+		return ""
+	)
+
+
+## Guests have the world seed, so it alone must not decide the pump's hidden values (slice 393).
+func test_the_first_secret_is_not_the_world_seeds_draw() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		farm.set_world_seed(393)
+		var drawn: Array[Dictionary] = []
+		for each: int in 8:
+			farm.river_state = {}
+			farm.river_secret = {}
+			RiverPump.wake(farm)
+			var pump_part: Dictionary = farm.river_secret.duplicate(true)
+			pump_part.erase("plant")
+			if pump_part.size() != 3 or not RiverPump._secret_fits(pump_part):
+				return "A fresh farm should draw a pump secret that fits."
+			drawn.append(pump_part)
+		# A fixed salt would also be something a guest can work out: the same seed must differ.
+		if drawn.all(func(one: Dictionary) -> bool: return one == drawn[0]):
+			return "Eight fresh farms on one world all drew the same pump: nothing host-only decides it."
+		return ""
+	)
+
+
+## A farm saved before slice 393 holds the world seed's own draw, and keeps it with its work.
+func test_a_saved_pump_keeps_its_values_and_its_work() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		farm.set_world_seed(393)
+		farm.river_secret = RiverPump.draw_secret(farm.world_seed)
+		RiverPump.wake(farm)
+		farm.owned_standards[WD1] = 0
+		farm.river_power(true, HOST)
+		var liar: String = farm.river_secret.gauge
+		_test_all(farm)
+		farm.river_trim(liar, HOST)
+		farm.river_test(liar, MinigameScore.SKIPPED, HOST)
+		farm.river_speed(16, HOST)
+		_meter(walkers)
+		farm.river_prove(180.0, HOST)
+		farm.river_set_meter(HOST)
+		farm.river_prove(180.0, HOST)
+		if not RiverPump.ready(farm):
+			return "The pump should be ready before this test saves it."
+		var state: Dictionary = farm.river_state.duplicate(true)
+		var secret: Dictionary = farm.river_secret.duplicate(true)
+		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		farm.river_state = {}
+		farm.river_secret = {}
+		if farm.farm_from_dict(saved) != "":
+			return "The save should load."
+		RiverPump.wake(farm)
+		if farm.river_secret != secret or farm.river_state != state or not RiverPump.ready(farm):
+			return "A saved pump should come back with its values and finished work."
 		return ""
 	)
 
@@ -442,7 +497,7 @@ func test_a_pump_saved_under_other_numbers_loads_and_is_put_right() -> String:
 			# The plant's part (slice 390) is drawn on its own; the pump's part is the 389 draw.
 			var pump_part: Dictionary = farm.river_secret.duplicate(true)
 			pump_part.erase("plant")
-			if why != "" or pump_part != RiverPump.draw_secret(farm.world_seed):
+			if why != "" or pump_part.size() != 3 or pump_part == secret or not RiverPump._secret_fits(pump_part):
 				return "The secret %s should be drawn again. %s" % [secret, why]
 			if state.trim_after != 0 or state.factor != RiverPump.num("FACTOR_START") or state.proof != {} or state.tests != {"before": {}, "after": {}}:
 				return "With a new secret the old trims and results should go: %s" % [state]

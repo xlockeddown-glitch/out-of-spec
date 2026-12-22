@@ -709,6 +709,9 @@ func verb_target() -> Dictionary:
 	var weigh: Dictionary = _weigh_animal_in_reach()
 	if not weigh.is_empty() and GameState.wildlife_survey_active():
 		return {"at": weigh["at"], "verb": weigh["verb"], "action": &"survey"}
+	var sale: Dictionary = _drum_sale_target()
+	if not sale.is_empty() and not CoopWalkers.on_foot():
+		return sale
 	if CoopWalkers.is_riding(GameState.local_player_id):
 		var ride_node: RoverController = rover_node_for_id(CoopWalkers.riding_rover(GameState.local_player_id))
 		if ride_node != null and not GameState.rover_is_away(ride_node.rover_id):
@@ -728,6 +731,8 @@ func verb_target() -> Dictionary:
 				nearest = target
 		if not nearest.is_empty():
 			return nearest
+		if not sale.is_empty():
+			return sale
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -811,6 +816,11 @@ func _npc_target() -> Dictionary:
 			or at.distance_to(ClaimCase.ROZ_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
 		id = "roz"
 		figure = _claim_patch.roz
+	# Slice 391: Rill stands by the pump house.
+	if _river_pump_site != null and at.distance_to(DownstreamCase.RILL_AT) <= DownstreamCase.TALK_M and (figure == null
+			or at.distance_to(DownstreamCase.RILL_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
+		id = "rill"
+		figure = _river_pump_site.rill
 	if id == "":
 		return {}
 	return {"at": figure.global_position, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
@@ -868,8 +878,13 @@ func _river_target() -> Dictionary:
 	var standing: Variant = GameState.standing_at(GameState.local_player_id)
 	if not standing is Vector3:
 		return {}
-	var use: Dictionary = RiverPumpSite.use_at(Vector2((standing as Vector3).x, (standing as Vector3).z))
+	var at := Vector2((standing as Vector3).x, (standing as Vector3).z)
+	var use: Dictionary = RiverPumpSite.use_at(at)
 	if use.is_empty():
+		return {}
+	# Slice 391: Rill stands close by. Nearer to them than to the spot, E talks to them instead.
+	var to_rill: float = at.distance_to(DownstreamCase.RILL_AT)
+	if to_rill <= DownstreamCase.TALK_M and to_rill < at.distance_to(use["at"]):
 		return {}
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "river": use["spot"]}
 
@@ -895,11 +910,40 @@ func _barrel_target() -> Dictionary:
 	var use: Dictionary = BarrelSite.use_at(GameState.barrel_state, at, GameState.well_state)
 	if use.is_empty():
 		return {}
+	if GameState.marmalade_state.get("drum_at") == "pad" and MarmaladeRun.loader(GameState, GameState.local_player_id) != "":
+		use.barrel = "load"
+		use.verb = MarmaladeRun.line("verb_load")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
 
 
+func _drum_sale_target() -> Dictionary:
+	var me: String = GameState.local_player_id
+	if not MarmaladeRun.at_bay(GameState, me):
+		return {}
+	# Only the player whose own rover carries the drum sells; a passenger keeps hop-off.
+	var carrier: String = str(GameState.marmalade_state.get("drum_at", ""))
+	if GameState.rover_for(me) != carrier or (CoopWalkers.is_riding(me) and CoopWalkers.riding_rover(me) != carrier):
+		return {}
+	return {"at": RoverAutopilot.stop_position("bram_bay"), "verb": MarmaladeRun.line("verb_sell"), "action": &"interact", "barrel": "sell"}
+
+
+func _use_barrel(job: String) -> void:
+	var answer: Variant
+	match job:
+		"load":
+			answer = await FarmCommands.request(&"marmalade_load", [GameState.marmalade_state.get("round", -1)])
+		"sell":
+			var batch: Dictionary = GameState.marmalade_state
+			answer = await FarmCommands.request(&"marmalade_sell", [batch.round, batch.drum_at])
+		_:
+			BarrelUI.open_for(self)
+			return
+	if is_inside_tree():
+		_hud.push_log(WellUI.said_by(answer))
+
+
 func _barrel_chosen() -> String:
-	return str(verb_target().get("barrel", "")) if not _barrel_target().is_empty() else ""
+	return str(verb_target().get("barrel", ""))
 
 
 ## Whether `a` is nearer than `b` to where this player stands (flat distance).
@@ -1998,7 +2042,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			RiverPumpUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
-		BarrelUI.open_for(self)
+		_use_barrel(_barrel_chosen())
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
