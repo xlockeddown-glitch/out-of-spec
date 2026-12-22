@@ -533,12 +533,17 @@ func _process(delta: float) -> void:
 		if Clickable.hovered == _kestrel_click:
 			Clickable.hovered = null
 	_show_mug_ring()
-	_pad_pointer.sync_state()
+	# The house has the buttons while a piece is placed, and the pick waits as under its panel.
+	if not _house_wing.placing():
+		_pad_pointer.sync_state()
 	_refresh_prompts()
 	_update_verb_prompt()
 	var active_pick: Clickable = _pad_pointer.active_selection()
 	var picked: bool = active_pick != null
 	var pick_line: String = "%s  ·  %s" % [_name_of(active_pick), _use_text] if picked else ""
+	if _house_wing.placing():
+		picked = true
+		pick_line = _house_wing.words()
 	var next_hint: String
 	if _toast_left > 0.0:
 		_toast_left -= delta

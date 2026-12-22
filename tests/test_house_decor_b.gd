@@ -385,7 +385,7 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 	wing._update_ghost(at)
 	_fixtures._expect(problems, wing._ghost_material.albedo_color, HouseWing.GHOST_BAD)
 	viewport.push_input(click, true)
-	_fixtures._expect(problems, wing._status.text, "You have no Chair in stock.")
+	_fixtures._expect(problems, wing.words(), "You have no Chair in stock.")
 	_fixtures._expect(problems, wing.placing(), true)
 	_fixtures._expect(problems, farm.remove_decor(Vector3i.ZERO, who), "")
 	viewport.push_input(click, true)

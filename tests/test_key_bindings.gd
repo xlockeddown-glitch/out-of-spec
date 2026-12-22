@@ -296,7 +296,7 @@ func test_number_keys_may_be_used_and_say_what_else_they_do() -> String:
 	return await _safely(func() -> String:
 		if KeyBindings.note_for(_press(KEY_3)) != KeyBindings.NUMBER_NOTE or KeyBindings.note_for(_press(KEY_G)) != "":
 			return "Only the number keys get the number note."
-		return "" if "Shift" in KeyBindings.note_for(_press(KEY_SHIFT)) and "R " in KeyBindings.note_for(_press(KEY_R)) else "Shift and R must say what else they do.")
+		return "" if "Shift" in KeyBindings.note_for(_press(KEY_SHIFT)) and KeyBindings.note_for(_press(KEY_R)) == "" else "Shift must say what else it does, and R does nothing else: furniture turns with build_rotate.")
 
 
 ## Whatever the player does, the ways out stay: every key is offered to every action.
@@ -396,6 +396,9 @@ func test_the_places_are_where_the_scripts_read_them() -> String:
 		if not InputMap.has_action(action):
 			return "%s is gone: take it off the list." % action
 		for file: String in read_in.get(action, []):
+			# The dome's house turns furniture with it, and is no cave and no moon either.
+			if action == &"build_rotate" and file == "house_wing.gd":
+				continue
 			if not file in farm:
 				return "%s is on the farm's list, but %s reads it too." % [action, file]
 	for file: String in read_in[&"leave_marker"]:
