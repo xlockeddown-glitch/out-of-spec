@@ -2654,6 +2654,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	zone_heat_trip = false
 	if not FarmCommands.guest:
 		QuestEngine.backfill_recipe_rewards(self)
+		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -4729,6 +4730,9 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 	QuestEngine.backfill_recipe_rewards(self)
 	# Each player gets their own farm rover on first join (Ryan, 2026-11-28).
 	ensure_player_rover(player_id)
+	var caught_up: int = _teach_found_recipes(player_id)
+	if caught_up > 0:
+		post_phone(Cooking.caught_up_line(caught_up))
 	# Today's ask, if they hold none: a friend who drops in need not wait for the
 	# morning (docs/design/quests_levels_story.md section 6, D2).
 	if QuestEngine.update_daily_of(self, player_id):
@@ -4876,6 +4880,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_loadouts.erase(player_id)
 			# Pets belong to this farm. Drop the leaving guest's pet record.
 			player_pets.erase(player_id)
+			recipes_known.erase(player_id)
+			dishes_held.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
 			for rid: String in rover_owners.keys():
@@ -13024,15 +13030,12 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 
 
 ## Slice 323: the rest of a cache's reward: rare standards, decor and the rare-find hook.
-## Recipe cards from one-time caches are shared with every present player.
+## Recipe cards from one-time caches are shared with every present player. Whoever is not
+## there gets them the next time they come in (let_in_guest).
 func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 	for player: String in players_present():
-		for recipe_id: Variant in reward.get("recipes", []):
-			learn_recipe(player, str(recipe_id))
-		# The colony ruin hands the card over as an item ("recipe_card_<recipe id>").
-		for item_id: Variant in reward.get("items", {}):
-			if str(item_id).begins_with(RECIPE_CARD_PREFIX):
-				learn_recipe(player, str(item_id).trim_prefix(RECIPE_CARD_PREFIX))
+		for recipe_id: String in Cooking.reward_recipes(reward):
+			learn_recipe(player, recipe_id)
 	for standard_id: Variant in reward.get("standards", []):
 		_grant_found_standard(str(standard_id))
 	var decor: Array = reward.get("decor", [])
@@ -13047,16 +13050,34 @@ func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 
 ## Teaches `player_id` a recipe from a cache or quest. False when unknown or already learned.
 func learn_recipe(player_id: String, recipe_id: String) -> bool:
+	if not _write_recipe(_player(player_id), recipe_id):
+		return false
+	post_phone("RECIPE: %s." % Cooking.dish_name(recipe_id))
+	cooking_changed.emit()
+	return true
+
+
+## Host: puts a recipe in a player's book, with no word on the phone. False when unknown or already there.
+func _write_recipe(player: String, recipe_id: String) -> bool:
 	if FarmCommands.guest or Cooking.recipe(recipe_id).is_empty():
 		return false
-	var player: String = _player(player_id)
 	var book: Dictionary = recipes_known.get_or_add(player, {})
 	if book.has(recipe_id):
 		return false
 	book[recipe_id] = 0
-	post_phone("RECIPE: %s." % Cooking.dish_name(recipe_id))
-	cooking_changed.emit()
 	return true
+
+
+## Host: a cache opens once for the whole farm, so whoever was away that day, or joined later,
+## gets the recipe cards of the opened ones here. Returns how many were new to `player`.
+func _teach_found_recipes(player: String) -> int:
+	var taught: int = 0
+	for recipe_id: String in Cooking.found_recipes(self):
+		if _write_recipe(player, recipe_id):
+			taught += 1
+	if taught > 0:
+		cooking_changed.emit()
+	return taught
 
 
 ## Host: cooks a recipe at the station for the player. { "ok", "text", ... } (Cooking.cook).
