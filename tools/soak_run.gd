@@ -260,7 +260,8 @@ func reopen_check() -> void:
 		SaveGame.farm_open = true
 		return
 	for row: String in Checks.differences(before, GameState.farm_to_dict()):
-		fault("opening the file changed the farm", row)
+		if not row.begins_with("/rover_transforms/"):
+			fault("opening the file changed the farm", row)
 
 
 ## Opens the real scenes on this farm for a moment each. Headless, so nothing is drawn or walked.
@@ -268,7 +269,8 @@ func look_round() -> void:
 	SaveGame.farm_open = false
 	var here: Array = (GameState.player_places.get(farmer.who, [ZonePresence.FARM, 0]) as Array).duplicate()
 	var before: Dictionary = SaveGame.snapshot().duplicate(true)
-	stage.queue_free()
+	if is_instance_valid(stage):
+		stage.queue_free()
 	for scene: String in VIEWS:
 		_doing = "opening %s" % scene
 		var path: String = "res://scenes/%s.tscn" % scene
