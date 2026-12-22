@@ -163,7 +163,33 @@ func _spots() -> Dictionary[String, Vector3]:
 
 
 func _board_text() -> String:
-	return Shuttle.text("hub_board_log")
+	return "\n".join([Shuttle.text("hub_board_log")] + _board_lines())
+
+
+## What every moon's board says under its own notice, read fresh each time: this place's
+## quests (data/quests.json, `zone`), each with its next step, then the line of the day.
+## Reading only, and a guest's copy of the farm says the same as the host's.
+func _board_lines() -> Array[String]:
+	var own: Dictionary = GameState.player_quest_state.get(GameState.local_player_id, {})
+	var out: Array[String] = NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state, own, "zone", _moon())
+	var said: String = board_news(_news_key(), _moon(), GameState.world_seed, GameClock.get_day_index())
+	if said != "":
+		out.append(Shuttle.text("hub_board_today") % said)
+	return out
+
+
+## The line of the day on a moon's board, by the farm's seed, the day and the moon: gossip,
+## never a task, and never the line of the day before.
+static func board_news(key: String, moon: String, world_seed: int, day: int) -> String:
+	var all: Variant = DataManager.get_value(Shuttle.TABLE, Shuttle.PATH + key, [])
+	if not all is Array or (all as Array).is_empty():
+		return ""
+	var start: int = QuestEngine.daily_roll(world_seed, 0, moon) % all.size()
+	return str(all[(start + day) % all.size()])
+
+
+func _news_key() -> String:
+	return "phobos_board_news"
 
 
 ## The words on the console's screen and under the cursor. BeltHub says its own (its console
@@ -187,7 +213,7 @@ func _console_hint() -> String:
 ## What the board panel shows, painted once: short and unchanging. The toast says
 ## `_board_text()`, which may carry things that change (a shuttle window).
 func _board_painted() -> String:
-	return _board_text()
+	return Shuttle.text("hub_board_log")
 
 
 ## True while the host has this player on a trip to THIS moon.
@@ -399,6 +425,7 @@ func _build_hud() -> void:
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -64.0
 	_hint.offset_left = 16.0
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN  # a board with many lines grows up, not off the screen
 	_hint.add_theme_font_size_override(&"font_size", 20)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE

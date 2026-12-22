@@ -184,11 +184,28 @@
     "hub_console_line": "Return shuttle: leaves for the landing pad now. No charge.",
     "hub_console_back": "The shuttle leaves by %s on its own.",
     "hub_board_log": "STATION LOG: stock has escaped into the warm service tunnels again. Do not follow it. [PLACEHOLDER]",
+    "hub_board_today": "TODAY: %s",
+    "phobos_board_news": [
+      "[PLACEHOLDER] There is a chair in the service tunnel. It has been moved twice, and nobody works nights.",
+      "[PLACEHOLDER] Found: one glove, left hand, still warm. Ask at the desk.",
+      "[PLACEHOLDER] The coffee machine is calibrated. The coffee is not.",
+      "[PLACEHOLDER] Please stop naming the strays. They have started to answer.",
+      "[PLACEHOLDER] Jump softly in the hub. The ceiling has had enough.",
+      "[PLACEHOLDER] Mars went past the window again. It was on time."
+    ],
     "hub_hatch_text": "Service tunnels: sealed. [later]",
     "deimos_hub_title": "Deimos outpost",
     "deimos_hint_board": "Outpost notice board",
     "deimos_board_notice": "OUTPOST NOTICE: Deck swept. Cache lids stay shut. [PLACEHOLDER]",
     "deimos_board_window": "Shuttle: %s The way home is open any time, free. If the shuttle is down, the return shuttle still goes.",
+    "deimos_board_news": [
+      "[PLACEHOLDER] Nobody was here last night. Nobody also ate the last biscuit.",
+      "[PLACEHOLDER] Found: one label. Looking for the crate it fell off.",
+      "[PLACEHOLDER] The card game in the hab is off. The cards drifted.",
+      "[PLACEHOLDER] The dust was swept on the day shift. It came back on the night shift.",
+      "[PLACEHOLDER] A visitor asked for a receipt. We all had a good laugh.",
+      "[PLACEHOLDER] For sale: one moon, small, slightly used. No returns."
+    ],
     "hub_too_far": "Too far: walk closer.",
     "hub_low_gravity": "Low gravity: %s jumps and you land past your mark. %s is the tether: %s",
     "hub_tether_on": "on, flat steps and no jump.",
@@ -263,6 +280,14 @@
     "belt_board_notice": "BELT NOTICE: Sleep at the camp. The flight home lands on the return morning. [PLACEHOLDER]",
     "belt_board_return": "Your flight home lands on day %s at %s.",
     "belt_board_none": "No flight home is booked.",
+    "belt_board_news": [
+      "[PLACEHOLDER] Lost: one spanner, last seen leaving at walking pace.",
+      "[PLACEHOLDER] The kitchen scale says dinner weighs nothing. Dinner did not feel like nothing.",
+      "[PLACEHOLDER] The rock on the left has a name now. The rock on the right is not speaking to us.",
+      "[PLACEHOLDER] Tie your boots down before you sleep. One pair came back. It was not the right pair.",
+      "[PLACEHOLDER] Somebody beat the tether record. Somebody else had to go and fetch them.",
+      "[PLACEHOLDER] Film night is off. The screen floated away during the good part."
+    ],
     "belt_hazard_notes": "[PLACEHOLDER] Slice 52: the debris pass, floating items, the outpost shop's gear and the tether station. Every price, count and line here is a placeholder.",
     "belt_gear_suit_clip_credits": 10,
     "belt_gear_anchor_line_credits": 40,
@@ -317,6 +342,14 @@
     "_outer_moons_hub_note": "All Outer Moons hub text below is [PLACEHOLDER].",
     "moon_hub_title": "Frostline Base",
     "moon_board_notice": "FROSTLINE NOTICE: Use the shielded shelter to check your dose. Sleep at the camp until the return flight.",
+    "moon_board_news": [
+      "[PLACEHOLDER] The ice sang for an hour last night. No requests, please.",
+      "[PLACEHOLDER] It was cold at breakfast. It is cold now. The next report is at dinner.",
+      "[PLACEHOLDER] Whoever took the good blanket from the shelter: we know, and we would do the same.",
+      "[PLACEHOLDER] The soup froze between the pot and the table. The cook says it is a new dish.",
+      "[PLACEHOLDER] Found: one footprint, not ours. Correction: ours.",
+      "[PLACEHOLDER] The snowman by the dock has been asked to wear a badge like everybody else."
+    ],
     "moon_shelter_label": "SHIELDED SHELTER",
     "moon_shelter_hint": "Shielded shelter: walk inside and check your dose",
     "moon_shelter_reading": "SHELTER: Dose %s %%.",

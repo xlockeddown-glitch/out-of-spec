@@ -71,10 +71,14 @@ func _board_painted() -> String:
 
 
 ## The notice, then the shuttle window as it stands now, read fresh each time the board
-## is clicked: a shut window is said here.
+## is clicked: a shut window is said here. Then the quests here and the line of the day.
 func _board_text() -> String:
-	return "%s %s" % [Shuttle.text("deimos_board_notice"),
-		Shuttle.text("deimos_board_window") % Shuttle.window_line(DEIMOS, GameClock.elapsed_days)]
+	return "\n".join(["%s %s" % [Shuttle.text("deimos_board_notice"),
+		Shuttle.text("deimos_board_window") % Shuttle.window_line(DEIMOS, GameClock.elapsed_days)]] + _board_lines())
+
+
+func _news_key() -> String:
+	return "deimos_board_news"
 
 
 func _build_world() -> void:

@@ -234,7 +234,9 @@
         "night_shift_in_the_mine_offer": "[PLACEHOLDER] There is a camp pitched in the old winch yard now. Bring supplies, park the rover beside it, sleep a night there, and haul up one find from the drifts below.",
         "night_shift_in_the_mine_done": "[PLACEHOLDER] A night in the yard and a find from the drifts. Good work, Doc. Here is the lab credit.",
         "stars_through_the_roof_offer": "[PLACEHOLDER] The roof of the Olympus tube fell in before anyone was here to blame for it. By day the hole lets the sun in. By night, I am told, it fills up with stars. There is a camp on the landing now, Doc, and the tent runs cool. Bring supplies, park the rover beside the tent and sleep the night. Then tell me if it is worth the climb.",
-        "stars_through_the_roof_done": "[PLACEHOLDER] So you lay on your back under a hole in a volcano and counted until you lost count. That is the best use anyone has made of that tube. Worth the climb, then. I will take your word for it."
+        "stars_through_the_roof_done": "[PLACEHOLDER] So you lay on your back under a hole in a volcano and counted until you lost count. That is the best use anyone has made of that tube. Worth the climb, then. I will take your word for it.",
+        "daily_wheels_offer": "[PLACEHOLDER] You have put some distance on those wheels, Doc. Bring her into the bay and torque the nuts before one of the wheels takes a day off.",
+        "daily_wheels_done": "[PLACEHOLDER] All five tight. You and the wheels may go on seeing each other."
       }
     },
     "lin": {
@@ -255,7 +257,9 @@
         "first_calibration_done": "One calibration, on the record. I have a job about the soil probe next: The Thirsty Probe.",
         "thirsty_probe_reference": "I checked your zero against my own scale. Twice. I found nothing to complain about. I did look.",
         "daily_reeds_offer": "Three Biscuit Reeds, in spec.",
-        "daily_reeds_done": "Three. In spec. I weighed them anyway."
+        "daily_reeds_done": "Three. In spec. I weighed them anyway.",
+        "daily_hens_offer": "[PLACEHOLDER] The hens are at my window. They keep better time than your clock does. One scoop, please.",
+        "daily_hens_done": "[PLACEHOLDER] Fed. They have stopped staring at me. I have checked twice."
       },
       "two_sulking": "[PLACEHOLDER] More than one of your spiders is facing the wall. One is a mood. Two is a second opinion."
     },
@@ -284,7 +288,9 @@
         "daily_core_offer": "[PLACEHOLDER] One more core from the Valles walls, any band. OIRM keeps asking for more pages.",
         "daily_core_done": "[PLACEHOLDER] Another core logged. The book gets thicker.",
         "window_dressing_offer": "[PLACEHOLDER] The Phobos window does not wait for paperwork. Calibrate a gauge out in a zone, not on the farm or in the dome, and do it before the next window opens. A gauge from the field is worth ten from the shelf.",
-        "window_dressing_done": "[PLACEHOLDER] A gauge calibrated in the field, and in time for the window. Here is the lab credit."
+        "window_dressing_done": "[PLACEHOLDER] A gauge calibrated in the field, and in time for the window. Here is the lab credit.",
+        "daily_due_offer": "[PLACEHOLDER] A gauge calibrated before its due day never has to explain itself to me. Do one today, please, while the date is still on your side.",
+        "daily_due_done": "[PLACEHOLDER] Done early, and on the record. I had a red pen ready. I have put it away."
       }
     },
     "oirm": {
@@ -421,7 +427,36 @@
         "test_pod_offer": "[PLACEHOLDER] Polar ice, huh. There was a trial pod down there, heated, sealed, nobody left to sign it off. Open it once a day, take whatever is breathing inside, and do not ask who paid for it. No certificate. If the cold does not suit you, a standard from me counts as a favour too.",
         "test_pod_done": "[PLACEHOLDER] Seal broken, tenant moved, and your name on nothing. Keep it warm. That is the last of my favours for the year.",
         "first_flare_night_offer": "[PLACEHOLDER] Last night the link dropped and the sky went green. I was at your dome door with a case of reference standards and no paperwork. Flare nights, every week. Buy one and keep it quiet.",
-        "first_flare_night_done": "[PLACEHOLDER] One standard, no paperwork, and the sky is back to its usual colour. I will be at the door next flare. Bring credits, not questions."
+        "first_flare_night_done": "[PLACEHOLDER] One standard, no paperwork, and the sky is back to its usual colour. I will be at the door next flare. Bring credits, not questions.",
+        "daily_gifts_offer": "[PLACEHOLDER] The animals left something out by their corner of the farm. Pick it up before the wind does. Good stock should not lie on the ground.",
+        "daily_gifts_done": "[PLACEHOLDER] Collected, and not blown away. That is half of my trade."
+      }
+    },
+    "rill": {
+      "name": "Rick Stewart",
+      "quests": {
+        "daily_river_offer": "[PLACEHOLDER] The river looks fine to me, but I'm not a fish. Could you catch two and see what they think?",
+        "daily_river_done": "[PLACEHOLDER] Two fish, and both of them cross about it. I've written down \"lively\"."
+      }
+    },
+    "roz": {
+      "name": "Roz Tandy",
+      "quests": {
+        "daily_holes_offer": "[PLACEHOLDER] Dig me three holes where nobody's dug. I've got a feeling about one of them. I won't say which.",
+        "daily_holes_done": "[PLACEHOLDER] Three good holes! I had the right feeling about the second one. The feeling was \"hole\".",
+        "daily_rover_offer": "[PLACEHOLDER] My rover's in a puddle because I said I'd fix it tomorrow. Yours rattles. Fix it today.",
+        "daily_rover_done": "[PLACEHOLDER] Hear that? Nothing! That's how a rover sounds when it isn't in a puddle.",
+        "daily_seam_offer": "[PLACEHOLDER] There's a Stone Seam in the old mine's crawlspace. Knock a bit loose for me? I'd like to look at something and be sure what it is.",
+        "daily_seam_done": "[PLACEHOLDER] That's a rock. I said so before I even looked. Best guess I've made all week."
+      }
+    },
+    "tibby": {
+      "name": "Dr. Tibby Overton",
+      "quests": {
+        "daily_hello_offer": "[PLACEHOLDER] I'm testing hello. Would you say it to two people and see if it still works? I'd go, but I'm holding something that mustn't be put down.",
+        "daily_hello_done": "[PLACEHOLDER] Two out, two back! And it worked the first time. Oh, I'm going to sit and think about that.",
+        "daily_dish_offer": "[PLACEHOLDER] I've forgotten lunch, or I've had it twice. Would you cook something? If it goes wrong, that's still a result.",
+        "daily_dish_done": "[PLACEHOLDER] You cooked, and the pan's still a pan. I'm calling that a pass."
       }
     },
     "masa": {
