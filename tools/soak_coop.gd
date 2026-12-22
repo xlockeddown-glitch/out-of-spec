@@ -54,6 +54,7 @@ func host(kind: String) -> int:
 	run.commands = HostHands.new()
 	tree.root.add_child(run.commands)
 	run.farmer = run.make_farmer(GameState.local_player_id, kind)
+	run.farmer.down_there = Callable()  # a host doesn't open a file with a friend in the farm
 	CoopSession.commands = run.commands
 	problem = CoopSession.host(0, "127.0.0.1")
 	var server: TCPServer = TCPServer.new()
@@ -86,6 +87,8 @@ func host(kind: String) -> int:
 		run.look_for_errors()
 	guest.stand_at = run.farmer.stand_at
 	guest.set_scene = func(path: String) -> void: hands.scene = path
+	if run.options.has("late"):
+		run.extra["lifted for the guest"] = run.Late.dress_player(guest.who)
 	print("SOAK: %s is in." % guest.who)
 	var last_day: int = GameClock.get_day_index() + run.days
 	while GameClock.get_day_index() < last_day and CoopSession.players.size() > 1:
@@ -93,7 +96,7 @@ func host(kind: String) -> int:
 	if CoopSession.players.size() < 2:
 		run.fault("the guest was cut off", "on day %d" % GameClock.get_day_index())
 	await there({ "stop": true })
-	run.extra = { "guest": { "farmer": guest.kind, "tally": guest.tally, "been": guest.been.keys(), "mornings_compared": compared, "came_back": rejoined } }
+	run.extra["guest"] = { "farmer": guest.kind, "tally": guest.tally, "been": guest.been.keys(), "mornings_compared": compared, "came_back": rejoined }
 	run.report()
 	return 0
 
