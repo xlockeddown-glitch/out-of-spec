@@ -274,6 +274,27 @@ func test_dug_cells_stonework_water_and_the_edge_are_hazards() -> String:
 			problem = "A stone piece 5 m off is not a hazard."
 		if problem == "" and not rover.ground_hazard(Vector2(Terrain.HALF_M - 4.0, clear.y)):
 			problem = "The land's edge is not a hazard."
+	if problem == "":
+		var rocks := Node3D.new()
+		var rock := Node3D.new()
+		rock.position = Vector3(clear.x + 5.0, 0.0, clear.y)
+		rocks.add_child(rock)
+		rover.boulders_root = rocks
+		if not rover.ground_hazard(clear):
+			problem = "A boulder 5 m off is not a hazard."
+		rover.boulders_root = null
+		rocks.free()
+	if problem == "":
+		var wet: bool = false
+		for x: int in range(-60, 61):
+			for y: int in range(-60, 61):
+				var at := Vector2(x, y)
+				if not wet and (Terrain.is_deep(at) or PitWater.is_deep(at)):
+					wet = true
+					if not rover.ground_hazard(at + Vector2(3.0, 0.0)):
+						problem = "Deep water 3 m off is not a hazard."
+		if not wet:
+			problem = "No deep water found to test."
 	rover.free()
 	GameState.dug.assign(dug)
 	GameState.stone_pieces.assign(stones)
