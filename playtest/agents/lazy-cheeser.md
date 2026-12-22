@@ -27,4 +27,9 @@ start: fresh
 - Report only what the run showed; mark guesses as guesses.
 ## Learned notes
 <!-- Only this section is edited after runs. Cap 1500 characters. -->
-(none yet)
+Round 3. Cloud runs draw about one picture a second, so use playtest-cloud/play.sh, which counts game frames, or a held key moves nobody. 
+Tried and closed: tractor_fit and tractor_pick_up as commands, boarding without the part, Tab to the dome on foot, fast_travel to Olympus on day 1.
+Open: go_to_bed as often as you like from day 1. By day 8 the farm had lab level 3 and two quest steps from the Manager's one-time favor, for Trust -5.
+The driver's calibrate_at_bench command works from the farm. That is the driver, not a player's shortcut: don't report it.
+With the shuttle terminal open the player can still walk.
+Next: sell the same reed twice, leave a camp at night, close panels in mid-action, park the rover on a pad and sleep.
