@@ -306,7 +306,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	result["B Shift hatch"] = SticksCase.HATCH_AT  # slice 420
 	result["long table"] = SticksBridge.TABLE_STAND_AT  # slice 421
 	result["Quiet House door"] = QuietCase.DOOR_AT  # slice 422: a player on foot goes the last 2 m
-	result["Quill ship"] = SecondCase.spot(SecondCase.CLOCK_KEEPER)  # slice 408: a player on foot goes the last 2 m
+	result["Quill ship"] = SecondCase.spot(SecondCase.CLOCK_KEEPER) + Vector2(0.0, 1.5)  # in front of Ballast, not inside it  # slice 408: a player on foot goes the last 2 m
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.
