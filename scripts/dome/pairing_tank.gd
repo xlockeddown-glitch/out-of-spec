@@ -1,14 +1,14 @@
 class_name PairingTank
 extends Node3D
-## The pairing tank in the dome, drawn from GameState.pairing_state alone: the two parents while they
-## are in it, their egg sac, and a tray of slings waiting for Kestrel. Built from models the dome
+## The pairing tank in the dome, drawn from GameState.pairing_state alone: the mother, the male on
+## loan while they court, her egg sac, and a tray of slings waiting for Kestrel. Built from models the dome
 ## already has and plain shapes. Its light goes by the calibration dates, never by the true climate.
 ## Sizes and places are [PLACEHOLDER].
 
 signal clicked
 
 const HINT: String = "Pairing tank"
-const VERB: String = "Pair tarantulas"
+const VERB: String = "Raise a clutch"
 const TANK_MODEL: String = "res://assets/voxels/terrarium.glb"
 const RIG: Script = preload("res://scripts/world/tarantula_rig.gd")
 ## The dome's own models for each species' tank; the rare ones have RareSpiderLook, the rest the rig.
@@ -22,12 +22,20 @@ const MODELS: Dictionary = {
 }
 const STAND_SIZE := Vector3(1.7, 0.75, 0.8)
 const TANK_SCALE: float = 0.075
+## How far the dome's own tank model is stretched, so that she has room for three leg spans the way
+## she lives (TankRoom): longer for one on or in the ground, taller for one that lives in trees.
+const LONG := Vector3(1.2, 1.0, 1.0)
+const TALL := Vector3(1.0, 1.35, 1.0)
 ## The most slings the tray shows.
 const TRAY: int = 6
+## A grown male is the slighter of the two.
+const MALE_SCALE: float = 0.8
 ## Seconds between looks at the clock.
 const LOOK_S: float = 0.5
 
 var click: Clickable
+var _tank := ModelSlot.new()
+var _cork: Node3D
 var _pair := Node3D.new()
 var _sac := MeshInstance3D.new()
 var _tray := Node3D.new()
@@ -45,15 +53,14 @@ func _ready() -> void:
 	wood.albedo_color = Color(0.3, 0.16, 0.09)
 	stand.material = wood
 	add_child(stand)
-	var tank := ModelSlot.new()
-	tank.name = "TankModel"
-	tank.model_path = TANK_MODEL
-	tank.model_scale = TANK_SCALE
-	tank.emit_energy_overrides = { "emit_heat_lamp": 0.5 }
-	tank.position = Vector3(-0.25, STAND_SIZE.y, 0.0)
-	add_child(tank)
+	_tank.name = "TankModel"
+	_tank.model_path = TANK_MODEL
+	_tank.model_scale = TANK_SCALE
+	_tank.emit_energy_overrides = { "emit_heat_lamp": 0.5 }
+	_tank.position = Vector3(-0.2, STAND_SIZE.y, 0.0)
+	_tank.scale = LONG
+	add_child(_tank)
 	_pair.name = "Pair"
-	_pair.position = tank.position + Vector3(0.0, 0.22, 0.08)
 	add_child(_pair)
 	_sac.name = "EggSac"
 	var ball := SphereMesh.new()
@@ -64,10 +71,9 @@ func _ready() -> void:
 	silk.albedo_color = Color(0.95, 0.93, 0.86)
 	silk.roughness = 0.95
 	_sac.material_override = silk
-	_sac.position = _pair.position + Vector3(0.09, 0.02, 0.17)
 	add_child(_sac)
 	_tray.name = "SlingTray"
-	_tray.position = Vector3(0.62, STAND_SIZE.y, 0.12)
+	_tray.position = Vector3(0.68, STAND_SIZE.y, 0.12)
 	add_child(_tray)
 	var led := MeshInstance3D.new()
 	led.name = "StatusLED"
@@ -78,14 +84,14 @@ func _ready() -> void:
 	_led_mat.emission_enabled = true
 	_led_mat.emission_energy_multiplier = ModelSlot.EMIT_ENERGY
 	led.material_override = _led_mat
-	led.position = Vector3(0.3, STAND_SIZE.y + 0.05, 0.36)
+	led.position = Vector3(0.48, STAND_SIZE.y + 0.05, 0.36)
 	add_child(led)
 	var lamp := OmniLight3D.new()
 	lamp.name = "HeatLamp"
 	lamp.light_color = Terrarium.LAMP_WARM
 	lamp.light_energy = 0.4
 	lamp.omni_range = 1.4
-	lamp.position = _pair.position + Vector3(0.0, 0.4, 0.1)
+	lamp.position = _tank.position + Vector3(0.0, 0.62, 0.14)
 	add_child(lamp)
 	var title := Label3D.new()
 	title.name = "Title"
@@ -138,23 +144,38 @@ func refresh() -> void:
 	_show_time()
 	var babies: Array[String] = []
 	for key: Variant in state["slings"]:
+		var line_of: PackedStringArray = str(key).split("+")
 		for i: int in int(state["slings"][key]):
 			if babies.size() < TRAY:
-				babies.append(str(key).get_slice("+", i % 2))
-	var now: Array = [state["parents"].duplicate(), babies]
+				babies.append(line_of[i % line_of.size()])
+	var courting: bool = state["stage"] == Pairing.COURTING
+	var now: Array = [state["parents"].duplicate(), courting, babies]
 	if now == _shown:
 		return
 	_shown = now
 	for old: Node in _pair.get_children() + _tray.get_children():
 		old.get_parent().remove_child(old)
 		old.queue_free()
-	for i: int in (state["parents"] as Array).size():
-		var parent: Node3D = spider(str(state["parents"][i]))
-		# Side by side, turned toward each other.
-		parent.position = Vector3(-0.17 if i == 0 else 0.17, 0.0, 0.0)
-		parent.rotation.y = PI + (-0.5 if i == 0 else 0.5)
-		parent.scale *= 0.8
-		_pair.add_child(parent)
+	var mother: String = "" if (state["parents"] as Array).is_empty() else str(state["parents"][0])
+	var climbs: bool = TankRoom.habit_of(mother) == TankRoom.Habit.TREE
+	_furnish(climbs)
+	if mother != "":
+		for i: int in 2 if courting else 1:
+			var one: Node3D = spider(mother)
+			_pair.add_child(one)
+			TankRoom.settle(one, _tank, mother)
+			if i == 1:
+				one.scale *= MALE_SCALE
+			var feet: float = _low(one)
+			if climbs and i == 0:
+				# Flat on the cork, head up, as in her own tank.
+				one.rotation.x = PI / 2.0
+				one.position = TankRoom.home(_tank, mother) - _pair.position + Vector3(0.0, 0.0, -feet)
+				continue
+			# Clear of the rocks on the left. Side by side and turned toward each other while they
+			# court (he waits at the foot of a climber's cork); then she has it to herself.
+			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
+			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, -feet, 0.0)
 	for i: int in babies.size():
 		var baby: Node3D = spider(babies[i])
 		@warning_ignore("integer_division")
@@ -162,6 +183,32 @@ func refresh() -> void:
 		baby.rotation.y = PI + 0.7 * (i - 2)
 		baby.scale *= 0.22 if MODELS.has(babies[i]) else 0.33
 		_tray.add_child(baby)
+
+
+## A long tank for one that lives on the ground or in it, a tall one with cork for a climber.
+func _furnish(tall: bool) -> void:
+	_tank.scale = TALL if tall else LONG
+	_pair.position = _tank.position + Vector3(0.0, TankRoom.floor_y(_tank), 0.04)
+	_sac.position = _pair.position + Vector3(0.2, 0.05, 0.17)
+	if _cork != null:
+		_cork.free()
+		_cork = null
+	if tall:
+		_cork = TankRoom.cork(_tank)
+		add_child(_cork)
+		# Up beside her: a climber doesn't keep her sac on the floor.
+		_sac.position = _cork.position + Vector3(0.05, 0.19, 0.06)
+
+
+## How far under its own spot a spider's feet are: some of the models have their middle there.
+static func _low(look: Node3D) -> float:
+	var low: float = INF
+	for part: Node in look.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part as MeshInstance3D
+		if mesh.mesh != null:
+			for corner: Vector3 in mesh.mesh.get_faces():
+				low = minf(low, (mesh.global_transform * corner).y)
+	return low - look.global_position.y if is_finite(low) else 0.0
 
 
 ## A species as its own tank shows it.

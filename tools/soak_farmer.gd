@@ -466,7 +466,7 @@ func dome_round() -> void:
 	await act(&"sell_slings")
 	var tanks: Array = GameState.enclosures.keys()
 	if tanks.size() > 0:
-		await act(&"start_pairing", [str(tanks[0]), str(tanks[-1]), 26.0, 65.0])
+		await act(&"start_pairing", [str(tanks[0]), 26.0, 65.0])
 
 
 func _proposals() -> Array:
