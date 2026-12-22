@@ -85,7 +85,7 @@
   "effect_hint_same": "The scale was set on a short kilogram. Your own pass with R-1 first shows what that does: Bram's good weight read %s g.",
   "record": "R-1. Mass (%s ± %s) g, k = %s. Nominal 1 kg. Compared both ways round on day %s. Kept for its history. Not a reference.",
   "agrees": "The lab terminal had 0.9997 kg. So do you.",
-  "odd": "The greenhouse terminal says the trays got too little feed, worked out on the lab's scale. A scale that reads heavy gives more feed, not less, and only by 0.03 %. R-1 was light. It isn't what starved them.",
+  "odd": "The greenhouse terminal says the trays got too little feed, worked out on the lab's scale. If heavier trays got more feed, a scale that reads heavy gives too much, not too little, and only by 0.03 %. R-1 was light. It isn't what starved them.",
   "hygrometer": "Bram: \"And who checks a hygrometer against a kilogram? You'd have to weigh the damp.\"",
   "weigh_twice": "The commander's last entry says to weigh twice. You just did.",
   "filed": "R-1 goes on the shelf with its record. The next person to pick it up will know what it weighs.",

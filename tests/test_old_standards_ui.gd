@@ -191,6 +191,10 @@ func _dome_problem() -> String:
 		GameState.old_std_changed.emit()
 		if stand.visible or stand.click.enabled:
 			_problems.append("No R-1, no stand.")
+		GameState.walk_collectibles["old_standard_mass"] = 1
+		GameState.quests_changed.emit()
+		if not stand.visible or not stand.click.enabled:
+			_problems.append("The quest's own news should bring the stand to a guest in the dome.")
 		dome.free(), ["mass", "block"])
 
 

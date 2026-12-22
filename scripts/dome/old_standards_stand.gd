@@ -48,6 +48,7 @@ func _ready() -> void:
 	add_child(click)
 	click.clicked.connect(clicked.emit)
 	GameState.old_std_changed.connect(refresh)
+	GameState.quests_changed.connect(refresh)  # On a guest, R-1's quest is the word that it was found.
 	GameState.farm_loaded.connect(refresh)
 	refresh()
 
