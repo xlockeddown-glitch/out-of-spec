@@ -123,6 +123,30 @@ func test_small_scatter_is_cubes_in_the_classic_look() -> String:
 		return problem)
 
 
+func test_no_crate_or_rack_stands_in_a_boulder() -> String:
+	var saved: int = GameState.world_seed
+	var problem: String = ""
+	var hidden: int = 0
+	for world_seed: int in 60:
+		GameState.world_seed = world_seed
+		var yard := FarmYard.new()
+		yard.build({})
+		for piece: Node3D in yard._feet:
+			var clash: bool = false
+			for id: StringName in FarmBoulders.ROCKS:
+				var half: Vector2 = FarmBoulders.half_size(id)
+				clash = clash or yard._feet[piece].intersects(Rect2(FarmBoulders.position_of(id) - half, half * 2.0))
+			clash = clash and piece.name != &"RobotBay"
+			hidden += int(clash)
+			if piece.visible == clash:
+				problem = "Seed %d: %s is %s" % [world_seed, piece.name, "in a boulder" if clash else "hidden for nothing"]
+		yard.free()
+	GameState.world_seed = saved
+	if problem == "" and hidden == 0:
+		return "No seed here puts a boulder in the yard, so this shows nothing"
+	return problem
+
+
 func test_only_digging_near_a_pool_reshapes_it() -> String:
 	return _in_both_looks(func(_cute: bool) -> String:
 		var frost := FrostDressing.new()
