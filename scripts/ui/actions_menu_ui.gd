@@ -184,9 +184,9 @@ static func tunnel_actions() -> Array[StringName]:
 
 
 ## The rows, in order, each with the heading it stands under: the day's end (in every
-## scene, where it at least says why not), then the co-op signals while a friend is in
-## (CoopPing), the entries this scene offers, with
-## Bram's standards at his bay and the job offers last.
+## scene, where it at least says why not), the co-op signals while a friend is in
+## (CoopPing), then the entries this scene offers, with Bram's standards at his bay and
+## the job offers last.
 func rows() -> Array[Dictionary]:
 	var groups: Dictionary[String, Array] = {
 		DAY_HEADING: [{ "action": END_DAY, "label": EndDayPage.GET_UP if EndDayPage.asleep() else EndDayPage.TITLE }] }
