@@ -38,12 +38,19 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
+	# At the lower left, under the dome's status card, so the tank the camera has gone up to shows
+	# beside it (TankCloseup).
+	var center := MarginContainer.new()
+	center.add_theme_constant_override(&"margin_left", 24)
+	center.add_theme_constant_override(&"margin_bottom", 88)  # clear of the hint line
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	_panel = panel
 	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	_column = column

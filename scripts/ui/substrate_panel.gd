@@ -20,14 +20,21 @@ func _ready() -> void:
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
+	shade.color = Color(0, 0, 0, 0.0)  # still stops clicks; the room stays bright for the closer look
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var center := CenterContainer.new()
+	# At the lower left, under the dome's status card, so the tank the camera has gone up to shows
+	# beside it (TankCloseup).
+	var center := MarginContainer.new()
+	center.add_theme_constant_override(&"margin_left", 24)
+	center.add_theme_constant_override(&"margin_bottom", 88)  # clear of the hint line
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
@@ -52,7 +59,7 @@ func _ready() -> void:
 
 
 func _fit(scroll: ScrollContainer) -> void:
-	scroll.custom_minimum_size = Vector2(minf(500, size.x - 100), minf(310, size.y - 260))
+	scroll.custom_minimum_size = Vector2(minf(500, size.x - 100), minf(310, size.y - 580))  # under the status card at the largest text
 
 
 func _options() -> Array[Dictionary]:

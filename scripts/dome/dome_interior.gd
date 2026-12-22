@@ -72,6 +72,8 @@ var _toast_frame: int = -1
 var _holding_audit: bool = false
 ## Pad selection pointer for dome Clickables.
 var _pad_pointer: DomePadPointer
+## The closer look at a tank.
+var closeup: TankCloseup
 ## The clickable the pad has picked; delegates to DomePadPointer.
 var _pad_pick: Clickable:
 	get:
@@ -306,6 +308,7 @@ func _ready() -> void:
 	_show_mug_ring()
 	_watch_moods()
 	_hang_guest_tanks()
+	_watch_closeups()
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -855,3 +858,19 @@ func _hang_guest_tanks() -> void:
 		click.clicked.connect(_say_mood.bind(tank))
 		tank.sulk_changed.connect(_on_sulk_changed)
 	_show_who_is_home()
+
+
+## A click on a tank also brings the camera up to its spider (TankCloseup). After everything
+## above, so the panel that the same click opens is up before the lens picks its place.
+func _watch_closeups() -> void:
+	closeup = TankCloseup.new()
+	closeup.name = "TankCloseup"
+	add_child(closeup)
+	closeup.setup($Camera3D, $UI, _pad_pointer, $UI/StatusPanel, %HintLabel)
+	for tank: Terrarium in _moody_tanks:
+		closeup.watch(_moody_tanks[tank], tank, [tank.tarantula, tank.exuvia], _substrates)
+	for node: Node in find_children("*", "Node3D", true, false):
+		if node is DisplayTank:
+			closeup.watch(node.get_node("Inspect"), node, [node.get_node("SpiderModel")])
+	var pairing: PairingTank = $PairingTank
+	closeup.watch(pairing.click, pairing, [pairing._pair, pairing._tray], $UI/PairingUI)

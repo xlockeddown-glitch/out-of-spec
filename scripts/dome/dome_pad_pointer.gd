@@ -109,11 +109,18 @@ func usable_clickables() -> Array[Clickable]:
 
 
 ## Usable now, and on the screen where the player can see it.
+## The tank the camera has gone up to (TankCloseup): it counts as on screen wherever the lens is,
+## so the pick is still on it when the camera is back.
+var always_seen: Clickable
+
+
 func is_pickable(item: Clickable) -> bool:
 	if item == null or not is_instance_valid(item):
 		return false
 	if not (item.enabled and item.is_inside_tree() and item.is_visible_in_tree()):
 		return false
+	if item == always_seen:
+		return true
 	var viewport: Viewport = get_viewport()
 	if viewport == null:
 		return true
