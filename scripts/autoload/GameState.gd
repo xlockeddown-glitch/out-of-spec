@@ -806,6 +806,10 @@ var rover_zone: String = "":
 ## Only ever multiplies the wear add_rover_usage already adds: it never changes a
 ## reading after the fact (docs/design/zones.md section 5).
 var zone_heat_trip: bool = false
+## Host only, not saved: how far the rover is through a vent (ZoneHazards.passed_cool),
+## and the vents of the floor it is on.
+var _vent_pass: Dictionary = {}
+var _vent_pass_vents: Array = []
 ## True while the farm's own rover is lent to a zone: driven in through the real
 ## entrance (move_rover), so the farm is without it. False when a zone's field rover
 ## (the TUNNEL_ROVER slot) is there for people who fast-travelled (fast_travel),
@@ -1377,7 +1381,7 @@ const NOT_SAVED: Array[String] = [
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
-	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
+	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
 	"_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 ]
@@ -7294,6 +7298,8 @@ const DEEP_ICE_CORE_SAMPLE_KIND: String = "deep_ice_core"
 const ICE_CORE_TAKEN_COUNT: String = "take_ice_core"
 ## A player's finds taken in the Flooded Aquifer, for Vance's The Sump Sample (no XP).
 const AQUIFER_FIND_COUNT: String = "take_aquifer_find"
+## A Lava Tubes vent driven through on its cool half (watch_vents); no XP.
+const COOL_PASS_COUNT: String = "cool_vent_pass"
 ## A player's finds taken in the Colony Mine, for Bram's Night Shift in the Mine (no XP).
 const MINE_FIND_COUNT: String = "take_mine_find"
 ## A player's layered cores taken in Valles Marineris, for Vance's daily core bounty (no XP).
@@ -12069,6 +12075,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		today = PolarDepth.layout(world_seed, rover_depth, day)
 	else:
 		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth))
+		if not today.is_empty():
+			today["finds"] = today["finds"] + ZoneHazards.samples_for(world_seed, ZoneDepth.ZONE, rover_depth, day)
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
 	var reason: String = ""
 	if rover_depth < ZoneDepth.DEPTH or rover_depth > ZoneDepth.max_depth_of(zone):
@@ -12540,6 +12548,31 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 		zone_heat_trip = true
 		post_phone(ZoneHazards.WORDS["struck"])
 	return ""
+
+
+## Host: the zone's rover is at `at`, driven by `player_id`. A vent it passes on the
+## vent's cool half, with no blast on the trip so far, is counted for the driver
+## (COOL_PASS_COUNT, no XP): Orin's Cool Hand. The host reads the poses it already has,
+## so a guest sends nothing new and only the host's clock and rover decide.
+func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
+	if FarmCommands.guest or rover_id != TUNNEL_ROVER:
+		return
+	if rover_zone != ZoneHazards.ZONE or not rover_depth in ZoneHazards.VENT_DEPTHS:
+		_vent_pass = {}
+		return
+	var day: int = GameClock.get_day_index()
+	var floor_key: String = "%d:%d:%d" % [world_seed, rover_depth, day]
+	if _vent_pass.get("floor", "") != floor_key:
+		_vent_pass_vents = ZoneHazards.vents_for(world_seed, rover_zone, rover_depth, day)
+	if ZoneHazards.passed_cool(_vent_pass, floor_key, _vent_pass_vents, ZoneHazards.cell_of(at), GameClock.elapsed_days, zone_heat_trip, _player(player_id)):
+		_count_quest_action(_player(player_id), COOL_PASS_COUNT)
+		update_quests([], false)
+
+
+## How many of today's vent samples nobody has taken yet.
+func vent_samples_left() -> int:
+	var day: int = GameClock.get_day_index()
+	return ZoneHazards.samples_left(world_seed, day, ZoneDepth.taken_today(finds_taken, ZoneHazards.ZONE, day))
 
 
 ## The rover's place and speed, from whoever drives it. Lit, fast or on top of it,
