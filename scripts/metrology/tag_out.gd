@@ -94,6 +94,16 @@ static func sticker(farm: Node, instrument_id: String, day: int) -> String:
 		return "At OIRM until day %d" % int(farm.at_oirm[instrument_id])
 	if CertaintyCase.is_stickered(farm, instrument_id):
 		return CertaintyCase.line("sticker")
+	return real_sticker(farm, instrument_id, day)
+
+
+## The same, as it is, with no Certainty Plus sticker over it.
+static func real_sticker(farm: Node, instrument_id: String, day: int) -> String:
+	var sensor: DriftingSensor = farm.get_sensor(instrument_id)
+	if sensor == null:
+		return ""
+	if farm.at_oirm.has(instrument_id):
+		return "At OIRM until day %d" % int(farm.at_oirm[instrument_id])
 	if farm.suspect_units.has(instrument_id):
 		return "Recalled"
 	if sensor.is_overdue(day):
