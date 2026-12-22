@@ -153,6 +153,7 @@ var _plant_nodes: Array[Node] = []
 var _drawn: Dictionary[MultiMesh, Array] = {}
 ## The base model path of each drawing, so a season can swap it.
 var _drawn_path: Dictionary[MultiMesh, String] = {}
+var _plant_meshes: Dictionary[String, Mesh] = {}
 var _variant_key: String = ""
 ## No flowers in winter (slice 299): the poppies are not drawn.
 var _winter: bool = false
@@ -283,6 +284,10 @@ static func _layout(world_seed: int) -> Dictionary:
 
 static var _road_cache: Array = []
 static var _road_ready: bool = false
+static var _plants: Array[Placed] = []
+static var _plants_ready: bool = false
+static var _plants_seed: int = 0
+static var _plants_levels: Dictionary[Vector2i, float] = {}
 
 
 ## Forget the worked-out layouts and road lines, so the next reader works them out again
@@ -291,6 +296,7 @@ static func reset() -> void:
 	_layouts.clear()
 	_road_cache = []
 	_road_ready = false
+	_plants_ready = false
 	SurfaceScatter._anchor_ready = false # The anchor and the sock and beacon spots follow the biomes too.
 	EnvScatter.reset() # The spots, permanents and blocked cells follow the biomes too.
 	SurfaceScatter._big_table_ready = false
@@ -476,7 +482,19 @@ static func lowest_under(at: Vector2, half_m: Vector2, dug: Dictionary[Vector2i,
 
 ## Every plant of the natural land. Drawn over the old land only (OLD_HALF_M), so
 ## every plant stays where it was; the ring outside has none for now.
+## Kept for the latest farm. The list is the caller's own; nobody may edit the plants in it.
 static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
+	_sync_with_biomes()
+	# A pad's level is the ground a plant stands on, so new pads mean working it out again.
+	if not _plants_ready or _plants_seed != world_seed or _plants_levels != Terrain.level_points:
+		_plants = _plants_for(world_seed)
+		_plants_seed = world_seed
+		_plants_levels = Terrain.level_points.duplicate()
+		_plants_ready = true
+	return _plants.duplicate()
+
+
+static func _plants_for(world_seed: int) -> Array[Placed]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = PLANT_SEED if world_seed == 0 else SurfaceScatter.cell_hash(world_seed, PLANT_SEED, 0, LAYOUT_SALT)
 	var found: Array[Placed] = []
@@ -648,9 +666,17 @@ func _add_plants() -> void:
 		_drawn[multi] = groups[group]
 
 
+## One mesh for each model file, shared by every chunk that draws it.
 func _mesh_of(path: String) -> Mesh:
 	# After the season variant is chosen, so a missing cute variant falls back to the shipped one.
-	var model: Node = (load(CuteLook.model_path(path)) as PackedScene).instantiate()
+	var file: String = CuteLook.model_path(path)
+	if not _plant_meshes.has(file):
+		_plant_meshes[file] = _make_mesh(file)
+	return _plant_meshes[file]
+
+
+func _make_mesh(file: String) -> Mesh:
+	var model: Node = (load(file) as PackedScene).instantiate()
 	var mesh: Mesh = (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.duplicate()
 	model.free()
 	# Instance colors only show on materials that read vertex colors.

@@ -94,9 +94,9 @@ func test_the_hatch_goes_in_and_back_out() -> String:
 	var held_areas: Dictionary = GameState.walk_areas
 	var held_arrive: Transform3D = ZoneDepth.arrive_at
 	var held_pending: bool = ZoneDepth.arrive_pending
-	var held_id: String = WalkAreaScene.area_id
 	# Building the hub puts this player in its zone; later tests measure ground from there.
 	var held_zone: String = ZoneDepth.local_zone
+	var held_id: String = WalkAreaScene.area_id
 	var held_depth: int = ZoneDepth.local_depth
 	var held_layout: Dictionary = ZoneDepth.local_layout.duplicate(true)
 	GameState.walk_areas = {}
@@ -132,8 +132,8 @@ func test_the_hatch_goes_in_and_back_out() -> String:
 	GameState.walk_areas = held_areas
 	ZoneDepth.arrive_at = held_arrive
 	ZoneDepth.arrive_pending = held_pending
-	WalkAreaScene.area_id = held_id
 	ZoneDepth.local_zone = held_zone
+	WalkAreaScene.area_id = held_id
 	ZoneDepth.local_depth = held_depth
 	ZoneDepth.local_layout = held_layout
 	return problem
