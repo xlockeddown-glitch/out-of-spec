@@ -254,7 +254,7 @@ func fly_out(ship: ShuttleModel, rider: Node3D) -> bool:
 	_departing = ship
 	_hold(rider, true)
 	var stop_at: int = Time.get_ticks_msec() + int(TAKE_OFF_CAP_S * 1000.0)
-	while is_instance_valid(ship) and ship.is_flying() and not _busy and Time.get_ticks_msec() < stop_at:
+	while is_instance_valid(ship) and ship.is_inside_tree() and ship.is_flying() and not _busy and Time.get_ticks_msec() < stop_at:
 		await get_tree().process_frame
 	_departing = null
 	if is_instance_valid(ship) and ship.is_inside_tree() and not _busy:

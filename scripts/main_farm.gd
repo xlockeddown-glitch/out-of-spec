@@ -483,6 +483,7 @@ func _ready() -> void:
 	export_launch.camera = _world_camera as IsoCamera
 	export_launch.said.connect(_hud.push_log)
 	$WorldView/WorldViewport/World.add_child(export_launch)
+	pad_shuttle.launch = export_launch  # it lands where the shuttle is parked
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()

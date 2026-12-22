@@ -120,6 +120,8 @@ var _parts: Dictionary[String, Node3D] = {}
 var _rest: Dictionary[String, Transform3D] = {}
 ## Each glowing part's own materials, and its energy at rest.
 var _glows: Dictionary[String, Array] = {}
+## The energy each one was last given.
+var _energies: Dictionary[String, float] = {}
 var _shadow: Node3D = null
 var _dust: CPUParticles3D = null
 var _clock_s: float = 0.0
@@ -134,6 +136,8 @@ var _flight_s: float = 1.0
 var _flown_s: float = 0.0
 var _curve: float = 1.0
 var _dust_due: bool = false
+## What the parts were last posed for (see `_pose`).
+var _posed: Array = []
 
 
 ## Parks a shuttle on the pad at `at`. `solid` gives it the hull's collision boxes, and in
@@ -242,6 +246,8 @@ func _note_glows(model: Node3D) -> void:
 			if glow != null:
 				glows.append(glow)
 		_glows[String(mesh.name)] = glows
+	_energies.clear()
+	_posed = []
 
 
 # --- Flights ----------------------------------------------------------------------
@@ -291,6 +297,11 @@ func is_away() -> bool:
 	return _to_m >= CLIMB_TO_M
 
 
+## Which way the nose points: the model's and the boxes' are at opposite ends.
+func nose() -> Vector3:
+	return Vector3.RIGHT if flyer.has_node(^"Ship") else Vector3.LEFT
+
+
 func is_door_open() -> bool:
 	return _door > 0.0
 
@@ -338,9 +349,15 @@ func _door_wanted() -> bool:
 	return Vector2(away.x, away.z).length() <= (DOOR_CLOSE_M if _door > 0.0 else DOOR_OPEN_M)
 
 
-## Puts every part where the flight, the door and the clock have it.
+## Puts every part where the flight, the door and the clock have it. The clock alone moves
+## nothing with reduced effects on, in the classic boxes or on a ship that is out of sight, so
+## those are left alone until something else changes.
 func _pose() -> void:
 	var still: bool = GameSettings.reduced_effects()
+	var now: Array = [_height_m, _door, _burn, lit, flyer.visible, door_rest_m, still]
+	if now == _posed and (still or not flyer.visible or (_parts.is_empty() and _glows.is_empty())):
+		return
+	_posed = now
 	flyer.position.y = _height_m
 	if _shadow != null:
 		_shadow.visible = flyer.visible
@@ -397,19 +414,29 @@ func _light(still: bool) -> void:
 			share = 1.0 if beat < 0.5 else LAMP_OFF
 		elif not still and part == "emit_lamp_b":
 			share = 1.0 if beat > 0.5 and beat < 0.65 else LAMP_OFF
+		var energy: float = float(GLOW.get(part, ModelSlot.EMIT_ENERGY)) * share
+		if _energies.get(part, -1.0) == energy:
+			continue
+		_energies[part] = energy
 		for glow: BaseMaterial3D in _glows[part]:
-			glow.emission_energy_multiplier = float(GLOW.get(part, ModelSlot.EMIT_ENERGY)) * share
+			glow.emission_energy_multiplier = energy
 
 
 ## `part` as modelled, then changed by `change` about `pivot`.
 func _turn(part: String, pivot: Vector3, change: Basis) -> void:
-	if _parts.has(part):
-		_parts[part].transform = Transform3D(change, pivot - change * pivot) * _rest[part]
+	_put(part, Transform3D(change, pivot - change * pivot))
 
 
 func _shift(part: String, by: Vector3) -> void:
+	_put(part, Transform3D(Basis.IDENTITY, by))
+
+
+## Only a part that is not there yet: on a parked ship, most are.
+func _put(part: String, change: Transform3D) -> void:
 	if _parts.has(part):
-		_parts[part].transform = Transform3D(Basis.IDENTITY, by) * _rest[part]
+		var at: Transform3D = change * _rest[part]
+		if _parts[part].transform != at:
+			_parts[part].transform = at
 
 
 ## One ring of dust rolling out over the pad.

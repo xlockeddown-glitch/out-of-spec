@@ -618,31 +618,108 @@ func test_leaving_the_farm_waits_for_the_take_off_and_a_lost_trip_stays_home() -
 	return "\n".join(problems)
 
 
+## A Phobos hub on its own; the test moves its time.
+func _hub() -> PhobosHub:
+	var hub := _keep((load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate()) as PhobosHub
+	hub.set_process(false)
+	return hub
+
+
+## A real swap, from the hub's scene to the farm's, where the same ship is seen landing.
 func test_the_hub_flies_home_once() -> String:
 	var was: String = GameSettings.path
 	_reduced(false)
 	var problems: Array[String] = []
-	var hub := _keep((load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate()) as PhobosHub
-	var ended: Array[int] = [0]
-	hub.shuttle.flight_done.connect(func() -> void: ended[0] += 1)
+	var scene: Node = _tree().current_scene
+	var hub: PhobosHub = _hub()
+	_tree().current_scene = hub
 	if hub.shuttle.follow != hub.walker or hub.shuttle.is_flying():
 		problems.append("A hub opened without a flight has its shuttle parked, minding the walker.")
-	# The swap itself is held off by a scene that is already the farm.
-	var scene: Node = _tree().current_scene
-	var farm := _keep(Node.new())
-	farm.scene_file_path = SceneSwitcher.FARM_SCENE
-	_tree().current_scene = farm
+	var flights: Array[int] = [0]
+	hub.shuttle.flight_done.connect(func() -> void: flights[0] += 1)
+	var swaps: Array[String] = []
+	var note: Callable = func(path: String) -> void: swaps.append(path)
+	SceneSwitcher.scene_swapped.connect(note)
 	hub._go_home()
 	hub._go_home()
-	if not hub.shuttle.is_away() or hub.walker.visible or not hub._leaving:
-		problems.append("Going home takes off with the walker aboard.")
+	if not hub.shuttle.is_away() or hub.walker.visible or not hub._leaving or SceneSwitcher.is_busy():
+		problems.append("Going home takes off with the walker aboard, and the swap waits for it.")
 	hub.shuttle.finish()
 	hub._go_home()
 	await _tree().process_frame
 	await _tree().process_frame
-	if ended[0] != 1 or SceneSwitcher.swap_pending() or hub.shuttle.is_flying():
-		problems.append("It flies once: %d" % ended[0])
+	if flights[0] != 1 or not SceneSwitcher.is_busy():
+		problems.append("One take-off, then the swap: %d" % flights[0])
+	while SceneSwitcher.swap_pending():
+		await _tree().process_frame
+	await _tree().process_frame
+	SceneSwitcher.scene_swapped.disconnect(note)
+	var farm: Node = _tree().current_scene
+	if swaps != [SceneSwitcher.FARM_SCENE] or farm == null or farm.scene_file_path != SceneSwitcher.FARM_SCENE or is_instance_valid(hub):
+		problems.append("The farm is opened, once, in the hub's place: %s" % [swaps])
+	else:
+		var pad := farm.find_child("PadShuttle", true, false) as PadShuttle
+		if pad == null or not pad.ship.is_flying() or pad.ship.is_away():
+			problems.append("The ship is seen landing at home.")
+		_nodes.append(farm)
 	_tree().current_scene = scene
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
+## A swap that starts during the take-off wins. If it then comes to nothing, the player is
+## still at the hub with no trip: the hub must send them home, and not leave them there.
+func test_a_way_home_overtaken_by_another_swap_is_flown_again() -> String:
+	var was: String = GameSettings.path
+	_reduced(false)
+	var problems: Array[String] = []
+	var held: Dictionary = GameState.shuttle_trips.duplicate(true)
+	GameState.shuttle_trips.clear()
+	for case: String in ["another swap", "another take-off", "a guest"]:
+		var hub: PhobosHub = _hub()
+		hub._seen_trip = true  # the trip was seen, and has just ended
+		if case == "a guest":
+			FarmCommands.guest = true
+			FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant: return Shuttle.text("not_away_text")
+		if case == "another take-off":
+			SceneSwitcher._departing = _ship()
+			hub._go_home()
+			SceneSwitcher._departing = null
+		else:
+			hub._go_home()
+			SceneSwitcher._busy = true
+			await _tree().process_frame
+			await _tree().process_frame
+			SceneSwitcher._busy = false
+			SceneSwitcher._let_off()  # as swap_to does when its scene does not open
+		if hub._leaving or not hub.walker.visible or not hub.walker.can_process() or hub.shuttle.is_away():
+			problems.append("After %s the ship is back and the walker is free." % case)
+		var went: Array[String] = []
+		hub.change_scene = func(path: String) -> void: went.append(path)
+		hub._process(PhobosHub.GRACE_S * 0.5)
+		if not went.is_empty():
+			problems.append("After %s the hub waits a little first." % case)
+		hub._process(PhobosHub.GRACE_S)
+		hub._process(PhobosHub.GRACE_S * 2.0)
+		if went != [SceneSwitcher.FARM_SCENE]:
+			problems.append("After %s the player must still get home, once: %s" % [case, went])
+		FarmCommands.guest = false
+		FarmCommands.remote = Callable()
+	# The other swap did open its scene, and this one has left the tree.
+	var paths: Array[String] = []
+	SceneSwitcher.swap_hook = func(path: String) -> void: paths.append(path)
+	var gone: PhobosHub = _hub()
+	gone._go_home()
+	_tree().root.remove_child(gone)
+	await _tree().process_frame
+	await _tree().process_frame
+	SceneSwitcher.swap_hook = Callable()
+	if not paths.is_empty() or SceneSwitcher.swap_pending():
+		problems.append("A hub that is gone sends nobody anywhere: %s" % [paths])
+	_nodes.erase(gone)
+	gone.free()
+	GameState.shuttle_trips.assign(held)
 	_cleanup()
 	_settings_back(was)
 	return "\n".join(problems)
@@ -652,18 +729,65 @@ func test_only_a_flight_is_shown_landing_and_only_once() -> String:
 	var was: String = GameSettings.path
 	_reduced(false)
 	var problems: Array[String] = []
-	SceneSwitcher._flight_inbound = true
-	var hubs: Array[bool] = []
-	for i: int in 2:
-		var hub := _keep((load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate()) as PhobosHub
-		hubs.append(hub.shuttle.is_flying())
-		if not hub.walker.visible or not hub.walker.can_process():
-			problems.append("The walker is out and free from the start.")
-	if hubs != [true, false]:
-		problems.append("The first hub after a flight shows the landing: %s" % [hubs])
-	SceneSwitcher._flight_inbound = true
-	if not _farm().ship.is_flying() or _farm().ship.is_flying():
-		problems.append("And so does the farm's pad, once.")
+	SceneSwitcher._flight_inbound = true  # as a flight to a hub leaves it
+	var flown_to: PhobosHub = _hub()
+	var opened_later: PhobosHub = _hub()
+	if not flown_to.shuttle.is_flying() or flown_to.shuttle.is_away():
+		problems.append("The hub that was flown to shows the ship landing.")
+	if not flown_to.walker.visible or not flown_to.walker.can_process():
+		problems.append("The walker is out and free from the start of it.")
+	if opened_later.shuttle.is_flying():
+		problems.append("The next hub, with no flight, has its ship parked.")
+	SceneSwitcher._flight_inbound = true  # as a flight home leaves it
+	var home: PadShuttle = _farm()
+	var home_later: PadShuttle = _farm()
+	if not home.ship.is_flying() or home.ship.is_away():
+		problems.append("The farm that was flown to shows the ship landing.")
+	if home_later.ship.is_flying():
+		problems.append("The next farm, with no flight, has its ship parked.")
+	for path: String in [BeltClaim.SCENE_PATH, MoonCave.SCENE_PATH]:
+		SceneSwitcher._flight_inbound = true
+		_keep((load(path) as PackedScene).instantiate())
+		if SceneSwitcher.take_flight_inbound():
+			problems.append("%s has no pad, and must not leave the landing for the next hub." % path)
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
+## A parked ship's parts are put in place once, not on every frame. A part moved by hand
+## shows it: it stays where it was put until something about the ship changes.
+func test_a_ship_with_nothing_to_show_is_left_alone() -> String:
+	var was: String = GameSettings.path
+	var problems: Array[String] = []
+	for case: String in ["reduced effects", "out of sight"]:
+		_reduced(case == "reduced effects")
+		var ship: ShuttleModel = _ship()
+		if case == "out of sight":
+			ship.take_off()
+			ship.finish()
+			_run(ship, 1.0)
+		ship._process(0.05)
+		var door: MeshInstance3D = _part(ship, "door")
+		var lamp := _part(ship, "emit_lamp_a").get_surface_override_material(0) as BaseMaterial3D
+		var at: Transform3D = door.transform
+		door.position.y += 5.0
+		lamp.emission_energy_multiplier = 77.0
+		_run(ship, 3.0)
+		if is_equal_approx(door.position.y, at.origin.y) or lamp.emission_energy_multiplier != 77.0:
+			problems.append("With %s, nothing changed and nothing is written." % case)
+		ship.lit = false
+		ship._process(0.05)
+		if not door.transform.is_equal_approx(at) or lamp.emission_energy_multiplier > 1.0e1:
+			problems.append("With %s, a change still puts every part right." % case)
+	_reduced(false)
+	var live: ShuttleModel = _ship()
+	var seen: Dictionary = {}
+	for i: int in 40:
+		live._process(0.1)
+		seen[live.flyer.scale.y] = true
+	if seen.size() < 10:
+		problems.append("In plain sight a parked ship goes on breathing.")
 	_cleanup()
 	_settings_back(was)
 	return "\n".join(problems)
@@ -682,8 +806,8 @@ func test_the_farm_shuttle_makes_way_and_flies_the_others() -> String:
 		problems.append("The ship is fitted out for the farm.")
 	var on_slab := Vector3(LandingDressing.SLAB_AT.x, pad.landing.slab_top_now(), LandingDressing.SLAB_AT.y)
 	# In the cute look the hubs' round pad lies on the slab, and the ship stands on that.
-	var deck := pad.landing.get_node(^"Deck") as Node3D
-	on_slab.y += MoonLook.CUTE_PAD_TOP_M * deck.scale.y
+	if CuteLook.enabled():
+		on_slab.y += MoonLook.CUTE_PAD_TOP_M * (pad.landing.get_node(^"Deck") as Node3D).scale.y
 	if not pad.position.is_equal_approx(on_slab) or not pad.visible or pad.ship.lit != pad.landing.is_lit():
 		problems.append("It stands on the slab, lit when the slab is: %s" % pad.position)
 	if not pad.find_children("*", "CollisionObject3D", true, false).is_empty():

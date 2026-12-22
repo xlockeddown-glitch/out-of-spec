@@ -84,9 +84,12 @@ func _ready() -> void:
 	_build_world()
 	_build_walker()
 	_build_hud()
-	if shuttle != null:  # a belt claim and a moon's cave are built on this scene, with no pad
+	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
+	# scene), so no later hub shows a landing for it.
+	var inbound: bool = SceneSwitcher.take_flight_inbound()
+	if shuttle != null:
 		shuttle.follow = walker
-		if SceneSwitcher.take_flight_inbound():
+		if inbound:
 			shuttle.land()  # only a show: the walker is out and free at once
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	GameState.phone_message.connect(_toast)
@@ -209,8 +212,23 @@ func _go_home() -> void:
 	_leaving = true
 	if change_scene.is_valid():
 		change_scene.call(SceneSwitcher.FARM_SCENE)
-	elif await SceneSwitcher.fly_out(shuttle, walker):
-		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE, func() -> void: _leaving = false)
+		return
+	var flown: bool = await SceneSwitcher.fly_out(shuttle, walker)
+	if not is_inside_tree():
+		return  # another swap took this scene away meanwhile
+	if flown:
+		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE, _still_here)
+	else:
+		_still_here()
+
+
+## The way home came to nothing: another swap overtook the take-off, or the farm did not open.
+## If that other swap takes the player elsewhere, this scene is gone and that place sends them
+## home. If they are still here after another grace, `_trip_not_seen` does.
+func _still_here() -> void:
+	_leaving = false
+	_seen_trip = _has_trip()
+	_since_s = 0.0
 
 
 ## No trip has come for this player in GRACE_S. On the host that is final: the trip is
