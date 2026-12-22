@@ -16939,7 +16939,7 @@ func lin_crop_quote(crop_id: String, player_id: String = "") -> String:
 	var entry := { "crop_id": crop_id, "in_spec": true }
 	var full := lin_pays(entry, player_id)
 	entry["in_spec"] = false
-	return "%s: %d CR each in spec, %d CR off spec." % [crop(crop_id).name, full, lin_pays(entry, player_id)]
+	return "%s: %s CR each in spec, %s CR off spec." % [crop(crop_id).name, SP811.integer(full), SP811.integer(lin_pays(entry, player_id))]
 
 
 ## The base price, before any Agronomy bonus: what a quote may promise to a
@@ -16948,7 +16948,7 @@ func lin_base_quote(crop_id: String) -> String:
 	var entry := { "crop_id": crop_id, "in_spec": true }
 	var full := _lin_adjusted_price(entry)
 	entry["in_spec"] = false
-	return "%s: from %d CR each in spec, %d CR off spec (more with Agronomy)." % [crop(crop_id).name, full, _lin_adjusted_price(entry)]
+	return "%s: from %s CR each in spec, %s CR off spec (more with Agronomy)." % [crop(crop_id).name, SP811.integer(full), SP811.integer(_lin_adjusted_price(entry))]
 
 
 ## What Lin pays for one bin entry after taking out its seed advance.
@@ -16976,9 +16976,9 @@ func lin_bin_quote(player_id: String = "") -> String:
 			item += " (square)" if entry.get("square", false) else " (off spec)"
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
-		var line := "%s %d CR each" % [item, lin_net_pays(entry, player_id)]
+		var line := "%s %s CR each" % [item, SP811.integer(lin_net_pays(entry, player_id))]
 		if advance > 0:
-			line += " after the %d CR seed advance" % advance
+			line += " after the %s CR seed advance" % SP811.integer(advance)
 		if not prices.has(line):
 			prices.append(line)
 	return ", ".join(prices) + "."
