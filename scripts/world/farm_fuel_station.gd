@@ -37,6 +37,7 @@ func _ready() -> void:
 	var farm: Node = _state()
 	farm.farm_fuel_changed.connect(_on_fuel_changed)
 	farm.farm_loaded.connect(reset)
+	farm.drift_exposure_changed.connect(_show_meter)
 	reset()
 
 
@@ -82,7 +83,7 @@ func _on_fuel_changed() -> void:
 
 func _show_meter() -> void:
 	if _readout != null:
-		_readout.text = meter_text(meter_l)
+		_readout.text = TagOut.NO_READING if _state().is_tagged(FarmFuel.METER_ID) else meter_text(meter_l)
 
 
 func _build() -> void:
@@ -98,6 +99,7 @@ func _build() -> void:
 	_readout.modulate = ScopeTheme.TEAL
 	_readout.outline_modulate = ScopeTheme.SHADOW
 	pump.add_child(_readout)
+	RedTag.hang(pump, FarmFuel.METER_ID, READOUT_AT + Vector3(0.2, -0.16, 0.05), 1.3)
 	# The prover can on its crate: looked at, never walked into.
 	var stand := Node3D.new()
 	stand.name = "ProverStand"

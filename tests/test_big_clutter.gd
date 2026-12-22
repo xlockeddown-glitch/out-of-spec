@@ -22,7 +22,8 @@ func test_small_layout_signatures() -> String:
 	# Slice 381: the Marmalade Patch and its claim post keep scatter clear (props only went, none moved): all four moved.
 	# Slice 388: the props that stood in or by the west river went, and no others: all four moved.
 	# Slice 389: the props that stood on the river pump station or its plant pad went, and no others: 0, 7 and 424242 moved.
-	var expected: Dictionary[int, int] = {0: 2027770441, 7: 2020683947, 99: 2375519176, 424242: 727297154}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
+	# Slice 406: the props that stood on Orin's survey crosses and pins went, and no others: all four moved.
+	var expected: Dictionary[int, int] = {0: 1351840415, 7: 26431169, 99: 2692705502, 424242: 2242233662}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
 	var changed: Array[String] = []
 	for seed_value: int in SEEDS:
 		var got: int = SurfaceScatter.signature(SurfaceScatter.props(seed_value))

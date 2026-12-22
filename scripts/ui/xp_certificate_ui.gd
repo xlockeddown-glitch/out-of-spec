@@ -95,7 +95,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "XP CERTIFICATES"
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 30)
+	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
 	column.add_child(header)
 	var glass := PanelContainer.new()
