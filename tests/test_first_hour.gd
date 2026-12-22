@@ -363,6 +363,31 @@ func test_the_way_goes_round_what_stands_in_it() -> String:
 		return "")
 
 
+## From all sides, with stone walls players built across the way: every start gets a way that can
+## be walked, never through a wall.
+func test_the_way_goes_round_players_walls_from_every_side() -> String:
+	return await _on_farm(func(farm: Node, _guide: QuestGuide) -> String:
+		var to: Vector2 = GameState.tractor_errand_at()
+		var middle := Vector2i((to / Terrain.CELL_M).floor())
+		for step: int in range(-3, 4):
+			for cell: Vector2i in [middle + Vector2i(step, -3), middle + Vector2i(step, 3), middle + Vector2i(-3, step)]:
+				GameState.stone_pieces[cell] = StonePieces.WALL
+		GameState.stone_changed.emit()
+		await _settle()
+		var space: PhysicsDirectSpaceState3D = farm.call(&"_walking_space")
+		var round_a_wall: int = 0
+		for turn: int in 8:
+			var from: Vector2 = to + Vector2.from_angle(TAU * turn / 8.0) * 14.0
+			if not ErrandPath.is_free(space, from):
+				continue
+			var way: Array[Vector2] = ErrandPath.find(space, from, to)
+			round_a_wall += int(way.size() > 2)
+			for i: int in range(way.size() - 1):
+				if not ErrandPath.is_clear(space, way[i], way[i + 1]):
+					return "From %s the way goes through something: %s" % [from, way]
+		return "" if round_a_wall >= 3 else "Only %d ways went round a wall." % round_a_wall)
+
+
 func test_the_arrow_obeys_show_the_way_and_the_seat() -> String:
 	return await _new_game(func() -> String:
 		var farm: Node = await _open()
