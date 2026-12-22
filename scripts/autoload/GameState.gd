@@ -7707,43 +7707,18 @@ func _run_audit(day: int) -> void:
 		drop_pod_changed.emit(true)
 	else:
 		post_phone("AUD-1T: Departing. Please remain compliant in our absence.")
+	# Every reading, certificate and chain is on the report's own page (AuditReportUI). The phone
+	# keeps few lines, so it says only what failed, and what was let be.
 	for line: Dictionary in report["lines"]:
-		var sensor: DriftingSensor = get_sensor(line["instrument_id"])
-		# Three decimals so 1.004 x MPE doesn't read as "1.00 ... OUT OF TOLERANCE".
-		var label: String = ("%s certificate %s" % [instrument_name(line["instrument_id"]),
-				certificates.get(line["instrument_id"], {}).get("id", "missing")]
-			if line.get("standard", false)
-			else "%s %s (%s × MPE) %s" % [
-				instrument_name(line["instrument_id"]),
-				sensor.format_value(line["as_found"]), SP811.number(line["ratio"], 3), DriftingSensor.band_label(line["band"])])
-		if line["overdue"]:
-			label += ", " + sensor.overdue_words(day)
-		if line.get("excused", false):
-			label += ", EXCUSED (its standard was at OIRM when it fell due; calibrate before the day %d audit)" % excused[line["instrument_id"]]
-		if line.get("suspect", false):
-			label += ", SUSPECT CAL (recalled, not redone)"
-		if line.get("waived", false):
-			label += ": WAIVED (one-time warning)"
-		elif line["violation"]:
+		if line["violation"] and not line.get("waived", false):
 			offence_counts[line["instrument_id"]] = int(offence_counts.get(line["instrument_id"], 0)) + 1
-			label += ": FINE %s CR" % SP811.integer(line["fine"])
-		post_phone(label)
-	post_phone("Traceability: %d calibration record(s) since last audit, %d found out of tolerance." % [
-		report["cal_records"], report["cal_fails_found"]])
-	for id: String in tagged:
-		post_phone("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
-	for id: String in stickered:
-		post_phone(CertaintyCase.line("audit_unit") % instrument_name(id))
-	for id: String in waits:
-		post_phone(CollapseCase.line("audit_waits") % [instrument_name(id), SP811.integer(waits[id]), SP811.integer(next_audit_day(waits[id]))])
-	for id: String in unit_ids():
-		if is_tagged(id):
-			continue
-		var chain: Dictionary = traceability_chain(id)
-		post_phone(("Chain: %s" if chain["traceable"] else "Chain BROKEN: %s") % chain["text"])
-	for finding: Dictionary in report["interlocks"]:
-		post_phone("VANCE: %s interlock overridden: %s" % [robots[finding["robot_id"]]["name"],
-			"WAIVED (one-time warning)" if finding.get("waived", false) else "FINE %s CR" % SP811.integer(finding["fine"])])
+	var written_up: String = AuditReport.phone_failed(self, report)
+	if written_up != "":
+		post_phone(written_up)
+	if not stickered.is_empty():
+		post_phone(CertaintyCase.line("audit_unit") % AuditReport.names(stickered.map(instrument_name)))
+	for line: String in AuditReport.phone_waits(self, waits):
+		post_phone(line)
 	# Last before the verdict, so the HUD's short log still shows it.
 	if report.has("tire_check"):
 		post_phone(_tire_check_line(report["tire_check"]))
