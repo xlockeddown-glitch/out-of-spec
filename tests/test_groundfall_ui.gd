@@ -240,6 +240,48 @@ func test_solids_wait_for_a_rover_to_leave() -> String:
 	)
 
 
+## Only a paid wrong answer is remembered: a refused press isn't, and a new reading makes the
+## same answer count again.
+func test_the_card_forgets_a_wrong_answer_when_a_reading_changes_it() -> String:
+	return await _on_the_farm(func(world: ClaimWorld, farm: Node) -> String:
+		await world._stand(GroundfallCase.HATCH_AT)
+		_call()
+		await world._frames(3)
+		world._tree().root.push_input(world._press(KEY_E))
+		await world._frames(3)
+		var screen: GroundfallUI = _screen(world)
+		if screen == null:
+			return "E should open the hatch."
+		var why: String = ""
+		var left: Array = READS.duplicate()
+		for what: String in ["meet", "shelter", "span"]:
+			left.erase(what)
+			if why == "":
+				why = await _press(world, screen, what, left + (FIT if "shelter" not in left and "span" not in left else []), "page" if what == "meet" else "read")
+		if why == "":
+			why = await _press(world, screen, "gain", left + ["send"] + FIT)
+		if why != "":
+			return why
+		screen._nudge(-1700)
+		var morning: float = GameClock.elapsed_days
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = floorf(morning) + 1.0 - 0.5 / GameClock.HOURS_PER_DAY
+		why = await _press(world, screen, "send", left + ["send"] + FIT)
+		if why == "" and (not screen._wrong.is_empty() or screen._message.text != PlayerText.glue(GameState.NO_TIME_TONIGHT)):
+			why = "Too late tonight should be free and forgotten: %s" % screen._message.text
+		GameClock.morning_waits = false
+		GameClock.elapsed_days = morning
+		if why == "":
+			why = await _press(world, screen, "send", left + ["send"] + FIT, "bad")
+		left.erase("zero")
+		if why == "":
+			why = await _press(world, screen, "zero", left + ["send"] + FIT, "read")
+		if why == "":
+			why = await _press(world, screen, "send", left, "good")
+		return why if why != "" or GameState.groundfall_stage == "solved" else "The same sum is right once zero is read."
+	)
+
+
 ## An old save, or one made while the pod waited: the quest is called before the scene is there.
 func test_a_rover_on_the_spot_is_safe_when_a_called_farm_opens() -> String:
 	var at: Vector2 = GroundfallCamp.POD_AT
