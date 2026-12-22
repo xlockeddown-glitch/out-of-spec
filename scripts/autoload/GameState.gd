@@ -2880,6 +2880,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			set(field, (value as Dictionary).duplicate(true))
 		else:
 			set(field, value)
+	for piece_id: String in House.homeless(data.get("house_state")):
+		decor_found[piece_id] = decor_stock(piece_id) + 1
 	# Older ruins and crawlspaces awarded these pieces as walk collectibles.
 	for piece_id: String in ColonyRuin.DECOR_ITEMS + ["decor_crate_lamp", "decor_old_plaque", "decor_silk_throw"]:
 		var count: int = int(walk_collectibles.get(piece_id, 0))
@@ -16402,6 +16404,25 @@ func upgrade_house(tier: int, player_id: String = "") -> String:
 	return ""
 
 
+## Host: buys one of the rooms that cost credits alone (House.BOUGHT_ROOMS), in any order and at
+## any level. It keeps who bought it and when. "" or why not.
+func buy_house_room(room_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host buys rooms for the house."
+	var room: Dictionary = House.BOUGHT_ROOMS.get(room_id, {})
+	if room.is_empty():
+		return "That room is not for sale."
+	if House.bought(house_state).has(room_id):
+		return "The house has that already."
+	var price: int = int(room["price"])
+	if credits < price:
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
+	add_credits(-price)
+	(house_state.get_or_add("rooms", {}) as Dictionary)[room_id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
+	house_changed.emit()
+	return ""
+
+
 ## Decorating XP for a placement: each eligible source pays once per player per day
 ## (house_state["xp"]), so moving, removing and re-placing the same day pay nothing.
 func _award_house_xp(entry: Dictionary, player_id: String, level: int) -> void:
@@ -16477,11 +16498,14 @@ func _award_house_xp(entry: Dictionary, player_id: String, level: int) -> void:
 		sources.append("decor_room_set")
 	if themes.size() >= 3:
 		sources.append("decor_three_themes")
-	var built_floors: int = House.rooms(int(house_state.get("tier", 0))).size()
-	if built_floors > 1 and floors_seen.size() >= built_floors:
-		sources.append("decor_all_floors")
-	if House.slots_used(house_state) >= House.slot_cap(level):
-		sources.append("decor_fill_room")
+	# "Every floor" and "a full house" are about the tier's floors. A bought room makes them
+	# neither harder nor easier.
+	if House.bought_room(int(entry.get("floor", 0))) == "":
+		var built: Dictionary = House.rooms(int(house_state.get("tier", 0)))
+		if built.size() > 1 and floors_seen.has_all(built.keys()):
+			sources.append("decor_all_floors")
+		if House.slots_used(house_state) >= House.slot_cap(level):
+			sources.append("decor_fill_room")
 	var ledger: Dictionary = (house_state.get("xp", {}) as Dictionary).get_or_add(who, {})
 	if int(ledger.get("day", -1)) != GameClock.get_day_index():
 		ledger.clear()

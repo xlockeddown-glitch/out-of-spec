@@ -38,7 +38,7 @@ const ACTIONS: Array[StringName] = [
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
 	&"start_pairing", &"sell_slings", &"line_measure", &"line_plan", &"line_name",
 	&"feed_spider", &"fill_dishes",
-	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house",
+	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
 	&"sell_fish",
@@ -269,7 +269,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return "Kestrel takes slings at the dome airlock."
 	if reason == "" and action in [&"feed_spider", &"fill_dishes"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return SpiderCare.line("not_here")
-	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house"] and _farm().place_of(player_id) != ZonePresence.DOME:
+	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the house in the dome."
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		var quote := TradeRules.sell_quote(_farm(), arguments[0], player_id) if action == &"trade_sell" else ""
