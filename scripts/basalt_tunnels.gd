@@ -28,6 +28,7 @@ var _told_reach: bool = false
 const HATCH: String = "hatch"
 const LIFT: String = "lift"
 const FIND: String = "find"
+const SAMPLE: String = "vent_sample"
 const BASALT: String = "basalt"
 ## The camp at the hub, once a quest has opened it (Camp).
 const CAMP: String = "camp"
@@ -45,6 +46,7 @@ const VERB_SPOT: String = "Set the beacon"
 const VERB_LIFT: String = "Ride the lift"
 const VERB_LIFT_REPAIR: String = "Repair the lift"
 const VERB_FIND: String = "Take the find"
+const VERB_SAMPLE: String = "Take a vent sample"  # [PLACEHOLDER]
 const VERB_SIGN: String = "Read the sign"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
@@ -350,12 +352,16 @@ func _process(_delta: float) -> void:
 	# a held beacon has an empty spot in reach.
 	if _below:
 		_hub_near = _nearest_find() if rover_free else {}
+		if _hub_near.is_empty() and rover_free:
+			_hub_near = _sample_near(TunnelRock.CELL_M * 0.5)  # over the vent, it is nearer than a way down beside it
 	else:
 		_hub_near = LavaHub.nearest(_rover.global_position, GameState.beacons_placed, spot_wins) if rover_free and not catching else {}
 	if _hub_near.is_empty() and rover_free and not catching:
 		_hub_near = _station_near()
 	if _hub_near.is_empty() and rover_free and not catching and _below:
 		_hub_near = _basalt_near()
+	if _hub_near.is_empty() and rover_free and not catching and _below:
+		_hub_near = _sample_near(ZoneDepth.REACH_M)  # last, so a vent never hides the way down beside it
 	if _hub_near.is_empty() and rover_free and not catching and not _below:
 		_hub_near = _camp_near()
 		if _hub_near.is_empty() and LavaCrawl.near_hub_hatch(_rover.global_position):
@@ -543,6 +549,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return VERB_LIFT if str(target.get("id", "")) == "repaired" else VERB_LIFT_REPAIR
 		FIND:
 			return VERB_FIND
+		SAMPLE:
+			return VERB_SAMPLE
 		BASALT:
 			return "Drill it clear (%d ore)" % ZoneDepth.BASALT_CLEAR_ORE
 		"sign":
@@ -770,6 +778,8 @@ func _tell_hub() -> void:
 			_hud.push_log(_lift_prompt())
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
+		SAMPLE:
+			_hud.push_log("VENT: press " + Controls.prompt(&"interact") + " to take a sample.")  # [PLACEHOLDER]
 		BASALT:
 			_hud.push_log("LOOSE BASALT: press %s to drill it clear (%d crystal ore)." % [Controls.prompt(&"interact"), ZoneDepth.BASALT_CLEAR_ORE])
 			_tell_tip(&"basalt")
@@ -805,6 +815,8 @@ func _use_hub(target: Dictionary) -> void:
 			_use_lift()
 		FIND:
 			_use_find(str(target["id"]))
+		SAMPLE:
+			_use_sample(str(target["id"]))
 		BASALT:
 			_use_basalt()
 		CAMP:
@@ -871,6 +883,31 @@ func _nearest_find() -> Dictionary:
 			best = away
 			found = { "kind": FIND, "id": str(find["id"]) }
 	return found
+
+
+## The nearest vent within `reach_m` whose sample nobody took today, or {}. Only the Lava
+## Tubes' own scene has _vents.
+func _sample_near(reach_m: float) -> Dictionary:
+	if _vents.is_empty():
+		return {}
+	var taken: Array = _taken_today()
+	var best: float = reach_m
+	var found: Dictionary = {}
+	for vent: Dictionary in _vents:
+		var id: String = ZoneHazards.sample_id(_built_depth, str(vent["id"]))
+		var there: Vector3 = TunnelRock.at(vent["cell"])
+		var away: float = Vector2(there.x - _rover.global_position.x, there.z - _rover.global_position.z).length()
+		if away <= best and not id in taken:
+			best = away
+			found = { "kind": SAMPLE, "id": id }
+	return found
+
+
+## A vent's sample is a find of the host's (take_find), but not one of the layout's.
+func _use_sample(sample_id: String) -> void:
+	var problem: String = await FarmCommands.request(&"take_find", [sample_id, _built_day])
+	if is_inside_tree():
+		_hud.push_log("VENT: " + (problem if problem != "" else ZoneDepth.reward_text(ZoneHazards.SAMPLE)))
 
 
 func _use_find(find_id: String) -> void:

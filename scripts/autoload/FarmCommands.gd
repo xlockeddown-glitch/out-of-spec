@@ -522,6 +522,7 @@ func rover_parked(rover_id: String, at: Transform3D) -> void:
 func rover_at(rover_id: String, at: Vector3, speed_mps: float) -> void:
 	if not guest:
 		_farm().watch_sentinel(rover_id, at, speed_mps)
+		_farm().watch_vents(rover_id, at, _farm().local_player_id)
 
 
 ## Where the player goes among the action's arguments, or -1. Anything after it
