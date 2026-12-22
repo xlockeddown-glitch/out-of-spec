@@ -58,6 +58,11 @@ static func stage_of(farm: Node) -> String:
 	return "subscribed" if state.subscribed else "heard" if state.heard else "called"
 
 
+## What the radio in the dome shows once the company has it.
+static func call_sign(stage: String) -> Dictionary:
+	return { "title": line("stand_title"), "hint": line("stand_hint"), "verb": line("verb_answer" if stage == "called" else "verb_open") }
+
+
 static func is_stickered(farm: Node, id: String) -> bool:
 	return (farm.certainty_state.get("stickers", {}) as Dictionary).has(id)
 
