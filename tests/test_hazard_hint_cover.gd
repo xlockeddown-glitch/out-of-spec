@@ -42,6 +42,9 @@ const ZONES: Dictionary = {
 		"launch_window": "The shuttle board gives the window and the way home before the trip.",
 		"locked_crates": "Not a danger: the crate itself says what it needs.",
 	},
+	"own_moon": {
+		"low_gravity": "Costs nothing: the hint line always names the jump and tether keys.",
+	},
 	"valles_marineris": {
 		"wind": "VallesDepth.wind_text names the cost and the shelter each time it gusts.",
 		"long_drives": "VallesDepth's drive lines give the hours, and only the first drive costs any.",
