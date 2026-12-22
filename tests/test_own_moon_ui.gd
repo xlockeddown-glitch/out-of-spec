@@ -50,18 +50,20 @@ func _focus() -> Control:
 
 func test_the_page_is_there_once_the_farm_can_fly() -> String:
 	return await _open({}, func(page: LotsPage, list: LongListUI) -> String:
-		if not page.visible or list._yard.visible or not list._tabs.visible:
+		# Other pages may stand beside this one: only its own tab counts here.
+		var tab := list._tabs.get_child(list.page) as Button
+		if not page.visible or list._yard.visible or not tab.is_visible_in_tree():
 			return "The tab shows the page and puts the yard away."
 		list.close()
 		if page.is_visible_in_tree() or page._turntable.get_child_count() > 0 or RoverController.input_blocked:
 			return "Closing the list closes the page."
 		GameState.shuttle_licensed = false
 		list.open()
-		if page.visible or list._tabs.visible or not list._yard.visible:
-			return "Without the license there is one page and no tab."
+		if page.visible or tab.visible or not list._yard.visible:
+			return "Without the license the list opens on the yard, and LOTS has no tab."
 		GameState.own_moon = SIGNED
 		list._refresh_tabs()
-		return "" if list._tabs.visible else "A farm that has its moon always has the page.")
+		return "" if tab.is_visible_in_tree() else "A farm that has its moon always has the page.")
 
 
 func test_coins_go_in_and_out() -> String:
