@@ -77,7 +77,9 @@ func test_an_older_farm_gets_it_on_load() -> String:
 			for key: String in ["hygro_state", "hygro_secret"]:
 				saved.erase(key)
 			saved.quest_state.erase("what_the_hygrometer_said")
+			saved.quests_known.erase("what_the_hygrometer_said")  # a save that never knew it: only then does a load offer it
 			var why: String = farm.farm_from_dict(saved)
+			farm.update_quests_on_load()
 			if why != "" or farm.quest_state.has("what_the_hygrometer_said") != done or farm.hygro_state != HygrometerCase.clean():
 				return "Done %s, but the quest says otherwise. %s" % [done, why]
 		return "")
