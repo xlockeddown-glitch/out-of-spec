@@ -92,6 +92,8 @@ func test_the_last_coin_brings_the_name_and_two_presses_sign() -> String:
 		page.pick("thimble")
 		page._name.text = "Crumb"
 		page._name.text_changed.emit("Crumb")
+		if not page._rows["thimble"].text.contains("on the stand") or page._rows["snowball"].text.contains("on the stand"):
+			return "The list says which one is on the stand."
 		if page._sign.disabled or page._plate.text != "Crumb":
 			return "The plate under the rock takes the name as it is typed: '%s'." % page._plate.text
 		page._sign.grab_focus()

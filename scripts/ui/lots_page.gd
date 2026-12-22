@@ -433,6 +433,8 @@ func _show_shop(record: Dictionary) -> void:
 	_jar_note.add_theme_color_override(&"font_color", ScopeTheme.INK if full else ScopeTheme.INK_MUTED)
 	_sign.text = "PRESS AGAIN TO SIGN FOR GOOD" if _armed else "SIGN"  # [PLACEHOLDER]
 	_sign.disabled = _named() == ""
+	for id: String in _rows:
+		_rows[id].text = str(OwnMoon.rock_row(id)["name"]) + ("   on the stand" if id == rock else "")  # [PLACEHOLDER]
 	_show_rock(rock)
 	_set_plate(_named() if full and _named() != "" else str(OwnMoon.rock_row(rock)["name"]))
 
