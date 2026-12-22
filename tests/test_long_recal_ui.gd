@@ -68,6 +68,20 @@ func test_the_bench_offers_it_and_the_panel_plays_it() -> String:
 		return "")
 
 
+func test_the_pad_walks_over_the_button_to_close() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		var button: Button = bench._recal_button
+		var close: Button = bench._close_button
+		if button.get_node(button.focus_neighbor_right) != close or close.get_node(close.focus_neighbor_left) != button:
+			return "LONG RECAL sits next to CLOSE in the pad's row."
+		if bench._calibrate_button.get_node(bench._calibrate_button.focus_neighbor_right) == close:
+			return "Right from CALIBRATE stops at LONG RECAL first."
+		GameState.recal_state = RecoveryChain.clean()
+		GameState.recal_changed.emit()
+		await _frames()
+		return "" if not button.visible and close.get_node(close.focus_neighbor_left) != button else "Once it is over the button leaves the row.")
+
+
 func test_the_panel_fits_at_every_stage() -> String:
 	return await _at_bench(func(bench: CalBenchUI) -> String:
 		var panel: LongRecalUI = bench._recal
