@@ -19,7 +19,8 @@ const RENAME_LINE: String = "A new name for %s, up to %d characters."
 const PANEL_WIDTH: float = 980.0
 ## Five farms fit; one that has a problem to tell makes it scroll.
 const LIST_HEIGHT: float = 500.0
-const FONT_TITLE: int = 34
+## A whole multiple of the display font's size (ScopeTheme.display_pixel_size).
+const FONT_TITLE: int = 50
 const FONT_NAME: int = 22
 const FONT_TEXT: int = 17
 

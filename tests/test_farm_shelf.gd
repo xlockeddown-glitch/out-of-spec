@@ -4,6 +4,8 @@ extends "res://tests/coop_net.gd"
 
 const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
 const TitleScript: GDScript = preload("res://scripts/ui/title_menu.gd")
+const LongRecal: GDScript = preload("res://tests/test_long_recal.gd")
+const Collapse: GDScript = preload("res://tests/test_collapse.gd")
 const DIR: String = "user://test_farm_shelf/"
 const ONE: String = DIR + "farm.save"
 const TWO: String = DIR + "farm_2.save"
@@ -569,6 +571,151 @@ func test_joining_a_friend_does_not_change_continue() -> String:
 			return "The friend's farm must open: %s" % problem
 		SaveGame._autosave()  # back at the title, the friend's farm still in memory
 		return "" if _files() == before and SaveGame.farm_path() == ONE else "A visit must write nothing and leave Continue as it was")
+
+
+## Leaves something of another farm in every variable a save holds, whatever it is.
+func _muddle() -> void:
+	for field: String in GameState.SAVED_FIELDS + GameState.SAVED_LATER:
+		var value: Variant = GameState.get(field)
+		match typeof(value):
+			TYPE_BOOL:
+				GameState.set(field, not value)
+			TYPE_INT, TYPE_FLOAT:
+				GameState.set(field, value + 7)
+			TYPE_STRING, TYPE_STRING_NAME:
+				GameState.set(field, value + "x")
+			TYPE_DICTIONARY:
+				var other: Dictionary = value.duplicate()
+				var key: Variant = type_convert(987, value.get_typed_key_builtin()) if value.is_typed_key() else "other_farm"
+				other[key] = type_convert(null, value.get_typed_value_builtin()) if value.is_typed_value() else { "other_farm": true }
+				GameState.set(field, other)
+			TYPE_ARRAY:
+				var other: Array = value.duplicate()
+				other.append(type_convert(987, value.get_typed_builtin()) if value.is_typed() else "other_farm")
+				GameState.set(field, other)
+
+
+## The saved variables that differ between two farms.
+func _differ(a: Dictionary, b: Dictionary) -> Array:
+	return a.keys().filter(func(field: String) -> bool: return not b.has(field) or var_to_bytes(a[field]) != var_to_bytes(b[field]))
+
+
+func test_no_saved_variable_carries_over_to_the_next_farm() -> String:
+	return _on_a_shelf(func() -> String:
+		var problem: String = _start(2)
+		if problem != "":
+			return problem
+		SaveGame.continue_farm(TWO)
+		var theirs: Dictionary = GameState.farm_to_dict()
+		SaveGame.farm_open = false
+		SaveGame.continue_farm(ONE)
+		_muddle()
+		var all: Array = GameState.SAVED_FIELDS + GameState.SAVED_LATER
+		var same: Array = all.filter(func(field: String) -> bool: return var_to_bytes(GameState.get(field)) == var_to_bytes(theirs[field]))
+		if same.size() > 0:
+			return "The test must change every saved variable, not leave %s" % [same]
+		SaveGame.farm_open = false
+		problem = SaveGame.continue_farm(TWO)
+		var left: Array = _differ(GameState.farm_to_dict(), theirs)
+		return "" if problem == "" and left.is_empty() else "Farm 2 has something of farm 1 in %s %s" % [left, problem])
+
+
+## A save from before any of the variables added since the first version.
+func test_a_much_older_single_save_becomes_the_first_farm_with_nothing_lost() -> String:
+	return _on_a_shelf(func() -> String:
+		_put_farm(ONE, 4321, 12, 0)
+		GameState.crystal_ore = 9
+		GameState.tilled_cells[Vector3i(1, 0, 1)] = true
+		var data: Dictionary = SaveGame.snapshot().duplicate(true)
+		for field: String in GameState.SAVED_LATER:
+			data["farm"].erase(field)
+		var problem: String = SaveGame._write_data(data, ONE)
+		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(ONE)
+		if problem != "" or not SaveGame.farms()[0]["loads"]:
+			return "An old save must load: %s" % problem
+		_muddle()
+		if SaveGame.continue_farm() != "" or SaveGame.open_path != ONE or FileAccess.get_file_as_bytes(ONE) != bytes:
+			return "It opens as the first farm, where it was and as it was"
+		var opened: Dictionary = GameState.farm_to_dict()
+		for field: String in data["farm"]:
+			if field in GameState.SAVED_FIELDS and var_to_bytes(opened[field]) != var_to_bytes(data["farm"][field]) and field != "phone_log":
+				return "Its %s must come back as saved" % field
+		if opened["phone_log"].slice(0, data["farm"]["phone_log"].size()) != data["farm"]["phone_log"]:
+			return "No line on its phone may be lost"
+		SaveGame.write()
+		SaveGame.start_new()
+		SaveGame.write()
+		SaveGame.farm_open = false
+		problem = SaveGame.continue_farm(ONE)
+		var left: Array = _differ(opened, GameState.farm_to_dict())
+		return "" if problem == "" and left.is_empty() else "Beside a new farm it must stay the same: %s %s" % [left, problem])
+
+
+## One farm in the middle of the Long Recal, one the morning after the collapse, one new.
+func test_each_farm_keeps_its_own_story() -> String:
+	return _on_a_shelf(func() -> String:
+		var made: Dictionary = {}
+		var keep: Callable = func(path: String, farm: Node) -> String:
+			made[path] = { "clock": { "elapsed_days": GameClock.elapsed_days }, "farm": farm.farm_to_dict().duplicate(true) }
+			return ""
+		var recal: RefCounted = LongRecal.new()
+		var collapse: RefCounted = Collapse.new()
+		var problem: String = recal._with_farm(func(farm: Node) -> String:
+			var why: String = LongRecal.begin(farm)
+			return why if why != "" else keep.call(ONE, farm))
+		if problem == "":
+			problem = collapse._with_farm(func(farm: Node) -> String:
+				Collapse.wonky(farm)
+				return keep.call(TWO, farm))
+		if problem != "":
+			return problem
+		for path: String in made:
+			problem = SaveGame._write_data(made[path], path)
+			if problem != "":
+				return problem
+		_put_farm(THREE, 300, 1)
+		var stages: Dictionary = {}
+		var before: Dictionary = {}
+		for path: String in [ONE, TWO, THREE, TWO, ONE, THREE]:
+			problem = SaveGame.continue_farm(path)
+			if problem != "":
+				return "%s: %s" % [path, problem]
+			var now: Dictionary = GameState.farm_to_dict()
+			if made.has(path):
+				for field: String in ["recal_state", "certainty_state", "suspect_units", "cal_log", "certificate_log", "owned_standards", "sensors"]:
+					if var_to_bytes(now[field]) != var_to_bytes(made[path]["farm"][field]):
+						return "%s must open with its own %s" % [path, field]
+				for id: String in made[path]["farm"]["quest_state"]:
+					if var_to_bytes(now["quest_state"].get(id)) != var_to_bytes(made[path]["farm"]["quest_state"][id]):
+						return "%s must open with its own quest %s" % [path, id]
+			if before.has(path) and _differ(now, before[path]) != []:
+				return "%s changed while another was open: %s" % [path, _differ(now, before[path])]
+			before[path] = now
+			stages[path] = [GameState.recal_stage, GameState.collapse_stage]
+			if SaveGame.write() != "":
+				return "%s must save" % path
+			SaveGame.farm_open = false
+		if stages[ONE][0] == "" or stages[ONE][1] != "" or stages[TWO] != ["", "wonky"] or stages[THREE] != ["", ""]:
+			return "Each at its own place in the story: %s" % [stages]
+		return "")
+
+
+## What this player brings to friends' farms is one record for this PC, not a farm's.
+func test_no_farm_on_the_shelf_touches_the_record_for_friends_farms() -> String:
+	var at: String = CoopProfile.path
+	CoopProfile.path = DIR + "coop_player.json"
+	var problem: String = _on_a_shelf(func() -> String:
+		var record: String = "{\"kept\": true}"
+		_put_text(CoopProfile.path, record)
+		var why: String = _start(2)
+		if why == "":
+			why = SaveGame.start_new()
+		SaveGame.farm_open = false
+		if why == "":
+			why = SaveGame.remove_farm(TWO)
+		return why if why != "" or FileAccess.get_file_as_string(CoopProfile.path) == record else "A farm changed it")
+	CoopProfile.path = at
+	return problem
 
 
 func test_the_dates_are_plain_words() -> String:
