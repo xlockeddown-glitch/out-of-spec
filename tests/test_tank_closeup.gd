@@ -816,9 +816,13 @@ func test_the_hint_line_says_what_a_click_does_up_close_and_how_to_go_back() -> 
 			if label.text != TankCloseup.HINT_KEYS % cancel:
 				return "With the mouse on %s the hint must still be about being close, got '%s'." % [thing.name, label.text]
 			thing.set_hover(false)
+		var clear: Rect2 = _look.free_rect(click)
 		other.set_hover(true)
 		await _frame()
 		await _frame()
+		# The dome's card opens for the main tank, but not up close: the lens would move with it.
+		if not _look.free_rect(click).is_equal_approx(clear):
+			return "Up close the mouse on the main tank must leave the view as it was: %s, was %s." % [_look.free_rect(click), clear]
 		if other.hint == "" or label.text != other.hint:
 			return "With the mouse on another tank the hint names that tank, got '%s'." % label.text
 		other.set_hover(false)
@@ -849,7 +853,8 @@ func test_the_hint_line_says_what_a_click_does_up_close_and_how_to_go_back() -> 
 			if click.hint == "" or label.text != click.hint:
 				return "With the cup, the mouse on her own tank says the click feeds her, got '%s'." % label.text
 			click.set_hover(false)
-		# A second row of words leaves the lens where it is.
+		# A second row of words leaves the lens where it is, once it has stopped easing after her.
+		await _settle()
 		var steady: Transform3D = _camera.global_transform
 		label.text = "One row.\nAnd a second row."
 		await _frame()
@@ -857,8 +862,8 @@ func test_the_hint_line_says_what_a_click_does_up_close_and_how_to_go_back() -> 
 			return "A two-row hint must not change the free part of the screen: %s, was %s." % [_look.free_rect(click), free_one]
 		await _frame()
 		await _frame()
-		if not _camera.global_transform.is_equal_approx(steady):
-			return "A two-row hint must not nudge the lens."
+		if _camera.global_position.distance_to(steady.origin) > 0.001 or not _camera.global_basis.is_equal_approx(steady.basis):
+			return "A two-row hint must not nudge the lens: %s, was %s." % [_camera.global_transform, steady]
 		feeder._on_box()
 		_dome._toast_left = 0.0
 		# The pad.
