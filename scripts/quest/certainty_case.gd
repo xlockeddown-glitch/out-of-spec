@@ -16,14 +16,14 @@ extends RefCounted
 
 const TABLE: StringName = &"certainty"
 ## Chet's call and the folder.
-const QUESTS: Array[String] = ["all_gauges_are_fine", "presumed_innocent", "mass_approx"]
+const QUESTS: Array[String] = ["all_gauges_are_fine", "presumed_innocent", "mass_approx", OnBehalfCase.QUEST]
 const AFTER: String = "calibrating_chet"
 ## What a cal_log or job_log row says in `sticker` when one was on the instrument.
 const SOURCE: String = "certainty_plus"
 const JOBS: Array[String] = ["hear", "subscribe", "cancel"]
 const KEYS: Array[String] = ["called", "heard", "subscribed", "warned", "stickers", "ever"]
-## Not there until they mean something (CollapseCase).
-const LATER_KEYS: Array[String] = [CollapseCase.HEARD_KEY, CollapseCase.KEY]
+## Not there until they mean something (CollapseCase, OnBehalfCase).
+const LATER_KEYS: Array[String] = [CollapseCase.HEARD_KEY, CollapseCase.KEY, OnBehalfCase.KEY]
 const DEFAULTS: Dictionary = { "PRICE": 40.0, "DAYS_AFTER": 12.0, "WARN_TIER": 2.0, "SPREAD": 0.9 }
 const DAY_MAX: int = 1000000000
 
@@ -380,5 +380,7 @@ static func problem(raw: Variant) -> String:
 	if raw.has(CollapseCase.HEARD_KEY) and (not raw.heard or not CollapseCase._day_ok(raw[CollapseCase.HEARD_KEY], raw.called)):
 		return BAD
 	if raw.has(CollapseCase.KEY) and not CollapseCase.is_ok(raw[CollapseCase.KEY], raw):
+		return BAD
+	if raw.has(OnBehalfCase.KEY) and not OnBehalfCase.is_ok(raw[OnBehalfCase.KEY], raw):
 		return BAD
 	return "" if raw.ever.has_all(raw.stickers.keys()) else BAD

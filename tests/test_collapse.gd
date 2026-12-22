@@ -472,6 +472,7 @@ func test_it_folds_after_enough_walk_ins() -> String:
 		var state: Dictionary = farm.certainty_state.duplicate(true)
 		for i: int in 3:
 			morning(farm)
+		farm.certainty_state.erase("on_behalf")  # What comes after (OnBehalfCase) keeps its own key.
 		return "" if farm.certainty_state == state and not farm.certainty_step("subscribe").ok else "It stays folded: %s" % farm.certainty_state)
 
 

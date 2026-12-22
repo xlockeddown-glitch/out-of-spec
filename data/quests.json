@@ -1286,6 +1286,17 @@
         {"id": "walk_ins", "text": "Until Certainty Plus folds, take in what the walk-ins bring to the airlock and give it a traceable calibration. Nobody has to be helped.", "check": "state_is", "state": "collapse_stage", "is": ["folded"]}
       ],
       "rewards": {"lab_xp": 120, "quest_points": 1, "phone": "They've taken the sign down. Someone has written 'approx.' on the wall where it was. I have asked that it stay. [PLACEHOLDER]"} },
+    {"id": "on_behalf_of", "kind": "story", "giver": "odalys", "title": "On Behalf Of", "scope": "farm", "gates": {},
+      "_note": "The colony's own instruments, after the collapse (slice 440). OnBehalfCase brings it and ends it; if nobody takes it, it closes itself with nothing paid. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "on_behalf_stage", "is": ["heard", "referenced", "worked", "done"]},
+      "closed_when": {"when": "state_is", "state": "on_behalf_stage", "is": ["tidied"]},
+      "offer_line": "Three things of the colony's are still wrong, and nobody is paid to mind. Dot minds. Do them in any order, but settle what you measure against, or it's one more opinion. [PLACEHOLDER]",
+      "steps": [
+        {"id": "reference", "text": "At your airlock, settle with Dot Plimsoll what the colony's instruments get measured against.", "check": "state_is", "state": "on_behalf_stage", "is": ["referenced", "worked", "done"]},
+        {"id": "stops", "text": "Put three things right where they stand: the scale on Station Square, the door in the Works Yard and the rover on Market Square. Any order.", "check": "state_is", "state": "on_behalf_stage", "is": ["worked", "done"]},
+        {"id": "label", "text": "Go back to Dot, and choose what to put where her last green sticker was.", "check": "state_is", "state": "on_behalf_stage", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "I've put it on your wall: returned to spec, on behalf of the colony. It's for everybody who only wanted lunch, a lift or the right door. [PLACEHOLDER]"} },
     {"id": "forty_eight_beds", "kind": "story", "giver": "odalys", "title": "Forty-Eight Beds", "scope": "farm", "gates": {"quest_done": "the_meter_that_cant_shout"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/forty_eight_beds_offer",
       "steps": [
         {"id": "count", "text": "Go to the shelter sign in the Quiet House and count its 48 places with Bertram.", "check": "state_is", "state": "beds_stage", "is": ["counted", "placed", "heard", "chosen", "night", "morning", "settled"]},

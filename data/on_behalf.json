@@ -1,0 +1,171 @@
+{
+  "_note": "On Behalf Of (slice 440, OnBehalfCase): after Certainty Plus folds, the lab puts the colony's own instruments right. Every number, name and line is [PLACEHOLDER]. model: MORNINGS is how long the caretaker waits for somebody. OIRM_DAYS is how many mornings the biscuit tin is away. WRONG_H is what a wrong answer, or work that rests on nothing, costs in game hours. MASS_KG is the reference mass, FOUND_KG what the scale read with it on, U_KG the scale's uncertainty afterwards (k = 2), SCALE_TOL_KG and ANGLE_TOL_DEG what the canteen and the rover need, for the test uncertainty ratio of the lab's own standards. PLATE_KG is the door plate's reading. ANGLE_DEG is the angle block, OFFSET_DEG what the rover's encoder reads wheels-straight. stops: each step has one option in `right`; the others say why not. {tokens} are filled by OnBehalfCase.words().",
+  "model": { "MORNINGS": 14, "OIRM_DAYS": 2, "WRONG_H": 0.5, "MASS_KG": 5, "FOUND_KG": 5.42, "U_KG": 0.002, "SCALE_TOL_KG": 0.02, "PLATE_KG": 5, "PLATE_SET_KG": 20, "ANGLE_DEG": 10, "ANGLE_TOL_DEG": 1, "OFFSET_DEG": 12 },
+  "who": "Dot Plimsoll",
+  "verb_talk": "Talk to Dot Plimsoll",
+  "verb_work": "Take a look",
+  "call": "ODALYS: Dispatch was a little early. Most of the colony is right again, but three things aren’t: a rover, a scale and a door. The caretaker, Dot Plimsoll, has put a card on each. She’s at your airlock with a biscuit tin, if you have time.",
+  "call_tidied": "ODALYS: Dot Plimsoll has tidied the three things off the plazas. She says it’s quite all right, and she has made a list of who to thank for thinking about it. You’re on it.",
+  "tin_back": "DOT PLIMSOLL: The tin is back from OIRM! New certificate, same biscuits.",
+  "card": "OUT OF ORDER\nAwaiting somebody\nwho measures.",
+  "not_host": "Only the host’s farm can do that.",
+  "players_only": "Only a player here can do that.",
+  "on_foot": "Get out and walk over first.",
+  "too_far": "Go a little closer.",
+  "not_now": "There’s nothing to do here now.",
+  "bad_pick": "That isn’t one of the choices.",
+  "moved_on": "Somebody has just done that. Here’s where it stands now.",
+  "ui_title": "On behalf of the colony",
+  "ui_dot": "Dot Plimsoll, colony caretaker",
+  "ui_tin": "In the biscuit tin",
+  "ui_list": "Dot’s list",
+  "ui_what": "What do you do?",
+  "ui_last": "The last green sticker",
+  "ui_hear": "“Let’s measure them.”",
+  "talk_offered": [
+    "“Good morning. I’m Dot. I have three apologies, and I’ve numbered them.”",
+    "“One: I bought the green stickers. Sixty. There was a discount. Two: I put them on. Three: I put them on straight, so everyone believed them.”",
+    "“I don’t want it to look right this time. Would you measure it?”"
+  ],
+  "did_hear": "“Oh, thank you. I’ll cross out ‘panic’.”",
+  "talk_ref": [
+    "“This is what the colony checks things against. It lives in a biscuit tin, so nobody borrows it.”",
+    "“It even has a real certificate. I ironed it.”"
+  ],
+  "talk_sent": "“The tin is on its way to OIRM. It’s back on the morning of day {back}. I put a note in saying please.”",
+  "certificate": [
+    "OIRM CERTIFICATE OF CALIBRATION",
+    "Mass, {mass} kg: ({mass} ± {u}) kg, k = 2",
+    "Angle block, {at1}°: ({at1} ± 0.1)°, k = 2",
+    "Calibrated two years ago. Next due: one year ago.",
+    "Under it, in pencil: “Still shiny. D.P.”"
+  ],
+  "ref": {
+    "tin": "Use the tin as it is",
+    "send": "Send the tin to OIRM first",
+    "lab": "Use the lab’s own standards"
+  },
+  "ref_tin": "It was right two years ago. Its interval ran out a year ago, and nobody can say what it is today, so it can’t vouch for the scale, the door or the rover. “But it’s so shiny,” says Dot. Then: “Oh. So was the sticker.”",
+  "ref_send": "The tin goes to OIRM. It’s back on the morning of day {back}, with a certificate that is true today.",
+  "ref_lab": "Your {mass_set} and {table} are in date, and {tur_mass} and {tur_angle} times better than the scale and the rover need. That will hold up all three. Dot puts the lid back on the tin, gently.",
+  "ref_sent_already": "The tin is at OIRM until the morning of day {back}.",
+  "lab_missing": "The lab’s {name} isn’t in service here. The tin can still go to OIRM.",
+  "lab_fault": "The lab’s {name} is {why}. Put that right first, or send the tin to OIRM.",
+  "lab_tur": "The lab’s {name} is only {tur} times better than what it has to check. It should be at least {floor}. Send the tin to OIRM.",
+  "wait_tin": "There’s nothing here to measure against. The tin is at OIRM until the morning of day {back}. Or use the lab’s own standards: ask Dot.",
+  "hollow": "Good work, resting on nothing. Nobody has settled what you measured it against, so it’s one more opinion. See Dot about the biscuit tin, then do this one again.",
+  "against": { "": "Against: the mass and the angle block from the biscuit tin, two years after their certificate.", "sent": "Against: nothing yet. The tin is at OIRM.", "tin": "Against: the colony’s own mass and angle block, back from OIRM and in date.", "lab": "Against: your lab’s own standards, in date." },
+  "list": [ "Something to measure against", "The canteen scale", "Airlock 2’s door", "The rover that only does left" ],
+  "list_row": "{name}: {how}",
+  "list_open": "to do",
+  "list_begun": "begun",
+  "list_away": "at OIRM until day {back}",
+  "list_done": "done",
+  "talk_heard": ["“Any order you like. They’re on the plazas, one each: Station Square, the Works Yard and Market Square. I brought biscuits. Not in that tin.”"],
+  "talk_label": [
+    "“All three. I went through that door twice, just to be let in.”",
+    "She peels off the last green sticker. There’s a clean square under it. “What should it say instead? You measured it. You choose.”"
+  ],
+  "labels": {
+    "plain": "Checked against something real. Ask us what.",
+    "warm": "Measured by your neighbours. If it looks wrong, tell us.",
+    "dry": "Not perfect. We know by how much."
+  },
+  "did_label": "Dot sticks it on, a little crooked, and leaves it crooked.",
+  "talk_done": [
+    "“I had sixty stickers and not one of them said who’d checked.”",
+    "The new label: “{label}”",
+    "This one isn’t for your lab. It’s for everybody who only wanted lunch, a lift or the right door."
+  ],
+  "wall": "RETURNED TO SPEC, day {day} (on behalf of: the colony)",
+  "ui_stop_done": "This one is done.",
+  "stops": {
+    "scale": {
+      "name": "The canteen scale",
+      "out": "It stands dark with a card on its hook. Awaiting somebody who measures.",
+      "mark": "({mass} ± {u}) kg. Hello.",
+      "done": "“({mass} ± {u}) kg. Hello.” That’s with {mass} kg on it. As-found and as-left are on a card beside it, and lunch is on time.",
+      "steps": [
+        {
+          "say": "You hang the {mass} kg mass on the hook. The display wakes up and says {found} kg.",
+          "right": "write",
+          "options": {
+            "adjust": { "caption": "Turn it down to {mass} kg", "said": "Wait. If you turn it first, nobody will ever know how far out it was, or which stews to be sorry about. Write down what you found before you touch it." },
+            "approx": { "caption": "Write down “about right”", "said": "That’s how it got here. The card needs the number on the display, not how you feel about it." },
+            "write": { "caption": "Write down {found} kg", "said": "As-found: {found} kg with {mass} kg on it. Now you may touch it." }
+          }
+        },
+        {
+          "say": "As-found: {found} kg with {mass} kg on it. The adjusting screw is under a dried pea.",
+          "right": "down",
+          "options": {
+            "down": { "caption": "Adjust it down by {high} kg", "said": "Down by {high} kg. The display thinks about it and says {mass} kg." },
+            "up": { "caption": "Adjust it up by {high} kg", "said": "It already reads too high. Up by {high} kg would make it {double} kg, and very small stews." },
+            "cover": { "caption": "Write {mass} kg on a sticker", "said": "It would say {mass} kg with a potato on it, too. Dot has gone a little pink." }
+          }
+        },
+        {
+          "say": "It says {mass} kg with the {mass} kg mass on it. One line is left on the card: as-left.",
+          "right": "honest",
+          "options": {
+            "exact": { "caption": "Exactly {mass} kg", "said": "Nothing is exactly anything. The mass itself is only known to ± {u} kg, so the scale can’t be known better than that." },
+            "honest": { "caption": "({mass} ± {u}) kg", "said": "As-left: ({mass} ± {u}) kg, k = 2. The scale clears its throat and says hello." },
+            "fine": { "caption": "Fine", "said": "Fine is a colour of sticker. How close is it, and how sure are you?" }
+          }
+        }
+      ]
+    },
+    "door": {
+      "name": "Airlock 2’s door",
+      "out": "It’s shut, with a card on it. A handwritten arrow points round it. Awaiting somebody who measures.",
+      "mark": "After you",
+      "done": "“After you,” it says, and opens on the corridor. It has always been this polite. Now it’s also right.",
+      "steps": [
+        {
+          "say": "A plate in the floor weighs whoever stands on it, and a setting says which side to open. One of the two is wrong. Which readings do you take?",
+          "right": "two",
+          "options": {
+            "two": { "caption": "Empty, then {mass} kg on it", "said": "Empty: {empty} kg. With {mass} kg on it: {plate} kg. That’s two short readings and a mop, falling over." },
+            "once": { "caption": "The {mass} kg mass on it, twice", "said": "The same point twice says the same thing twice. Try one reading with nothing on the plate as well." },
+            "ask": { "caption": "Ask the door", "said": "“After you,” says the door. It means well. It’s not a reading." }
+          }
+        },
+        {
+          "say": "Empty, the plate read {empty} kg. With {mass} kg on it, {plate} kg. The setting says: “Over {setting} kg: open the MOP CUPBOARD side.” What’s wrong?",
+          "right": "setting",
+          "options": {
+            "reading": { "caption": "The reading. Adjust the plate", "said": "The plate read {empty} kg with nothing on it and {plate} kg with {mass} kg. There’s nothing to adjust. It knows you’re there. Look at what it does about it." },
+            "both": { "caption": "Both. Change everything", "said": "The two readings are right, so changing the plate would break the half that works. Change only what the readings don’t clear." },
+            "setting": { "caption": "The setting. Change the side", "said": "The reading was right all along. It was told the wrong side. You change one word, and the door opens on the corridor." }
+          }
+        }
+      ]
+    },
+    "rover": {
+      "name": "The colony’s rover",
+      "out": "It’s parked, with a card on the windscreen. The driver is still a bit dizzy. Awaiting somebody who measures.",
+      "mark": "",
+      "done": "It drives straight ahead, stops, and drives straight back, just because it can. The driver waves a flag each time.",
+      "steps": [
+        {
+          "say": "The steering encoder tells the rover which way its wheels point. It’s wrong, but is it off by the same amount everywhere, or by more the further it turns? What do you read?",
+          "right": "two",
+          "options": {
+            "one": { "caption": "Wheels straight, once", "said": "It’s off by {offset}° there. But one point can’t tell a shift from a stretch: both could give that. Take a second one, with the wheels turned." },
+            "laps": { "caption": "Count the laps to the left", "said": "A lot of laps, all left. That says it’s wrong, which the driver knew. It doesn’t say how." },
+            "two": { "caption": "Wheels straight, then at {at1}°", "said": "At {at0}° it reads {r0}°. Against the {at1}° block it reads {r1}°." }
+          }
+        },
+        {
+          "say": "At {at0}° it reads {r0}° to the right. At {at1}° it reads {r1}°. So the rover steers left to put it right, and goes on doing so. What’s wrong?",
+          "right": "offset",
+          "options": {
+            "offset": { "caption": "Offset: take {offset}° off it all", "said": "{offset}° too much at both points, so take {offset}° off. The rover drives forward. The driver looks at the horizon and says a word of thanks." },
+            "scale": { "caption": "Scale: it stretches the angle", "said": "Then it would be right at {at0}° and further out the more it turns. It’s {offset}° off at both points." },
+            "driver": { "caption": "The driver: he likes left", "said": "He does not. He would like that written down. Look at the two readings: how far out is each?" }
+          }
+        }
+      ]
+    }
+  }
+}
