@@ -216,7 +216,19 @@ func test_off_her_food_she_is_not_late_for_it() -> String:
 		if SpiderCare.pace(farm, COBALT) >= 1.0:
 			return "Late, she is slower."
 		farm.enclosures[COBALT]["molt_stage"] = GameState.MoltStage.PRE_MOLT
-		return "" if SpiderCare.pace(farm, COBALT) == 1.0 else "She won't eat now, so nobody is late.")
+		if SpiderCare.pace(farm, COBALT) != 1.0:
+			return "She won't eat now, so nobody is late."
+		if SpiderCare.is_hungry(farm, COBALT) or COBALT in SpiderCare.hungry(farm):
+			return "Near a molt she is off her food, so no sign may call her hungry."
+		if SpiderCare.look_text(farm, COBALT) != SpiderCare.line("look_off_food"):
+			return "Her tank says why: %s." % SpiderCare.look_text(farm, COBALT)
+		var since: int = farm.phone_count
+		farm.spider_care["fed"][COBALT] = GameClock.elapsed_days - SpiderCare.num("feed_days")
+		SpiderCare.dawn(farm, GameClock.get_day_index())
+		if _round_lines(farm, since).any(func(text: String) -> bool: return text.contains("Cobalt")):
+			return "The morning line doesn't ask for a meal she would refuse."
+		farm.enclosures[COBALT]["molt_stage"] = GameState.MoltStage.ACTIVE
+		return "" if SpiderCare.is_hungry(farm, COBALT) else "Once that is over she is hungry again.")
 
 
 # --- The phone and the sitter ---------------------------------------------------------
