@@ -596,17 +596,26 @@ func _fog_share(env: Environment, depth: float) -> float:
 
 
 ## The camera stands 40 m off, so the fog is judged at the rover and at the far edge of the picture.
+## Both places with white-outs, which share IceLook.set_whiteout_fog.
 func test_a_whiteout_never_buries_the_rover_or_the_ground() -> String:
+	for place: Array in [[PolarDepth.ZONE, SceneSwitcher.POLAR_SCENE], [IceDepth.ZONE, "res://scenes/ice_caves.tscn"]]:
+		var problem: String = _whiteout_fog_problem(place[0], place[1])
+		if problem != "":
+			return "%s: %s" % [place[0], problem]
+	return ""
+
+
+func _whiteout_fog_problem(zone: String, path: String) -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var held_zone: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout]
-	GameState.player_places[GameState.local_player_id] = [PolarDepth.ZONE, 0]
-	GameState.rover_zone = PolarDepth.ZONE
+	GameState.player_places[GameState.local_player_id] = [zone, 0]
+	GameState.rover_zone = zone
 	GameState.rover_depth = 0
 	GameState.rover_lent = true
 	ZoneDepth.local_depth = 0
 	ZoneDepth.local_layout = {}
 	var tree := Engine.get_main_loop() as SceneTree
-	var scene: Node = (load(SceneSwitcher.POLAR_SCENE) as PackedScene).instantiate()
+	var scene: Node = (load(path) as PackedScene).instantiate()
 	tree.root.add_child(scene)
 	scene.call(&"_set_fog", true)
 	var world: Node = scene.get_node("WorldView/WorldViewport/World")
