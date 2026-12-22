@@ -203,7 +203,7 @@
 ## [low] Duplicate get-in prompt on foot
 - kind: look; seen by 1: graphics
 - ids: F1-graphics-10
-- state: queued (slice 340 (PR 572) fixed normal play; the first-start hint waits for PR 637)
+- state: fixed (slice 340 (PR 572); PR 637 did the first-start hint: scripts/main_farm.gd tractor_hint_line)
 - Near the rover, a floating '[F] Get in rover' label and a bottom caption 'F: get in the rover' show at the same time.
 - evidence: graphics/03_swapped_mode_scale.png, graphics/10_far_on_foot_scale.png, graphics/13_after_swap.png
 

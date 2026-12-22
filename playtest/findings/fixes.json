@@ -112,8 +112,8 @@
     "state": "fixed"
   },
   "F1-graphics-10": {
-    "ref": "slice 340 (PR 572) fixed normal play; the first-start hint waits for PR 637",
-    "state": "queued"
+    "ref": "slice 340 (PR 572); PR 637 did the first-start hint: scripts/main_farm.gd tractor_hint_line",
+    "state": "fixed"
   },
   "F1-graphics-11": {
     "ref": "art pass (no slice yet)",
@@ -240,7 +240,7 @@
     "state": "fixed"
   },
   "F2-world-layout-2": {
-    "ref": "slice 349 (PR 578) made the path signs readable; the market, lab and dome names wait for the plaza labels lane (feat/plaza-labels-belt)",
+    "ref": "slice 349 (PR 578) made the path signs readable; the market, lab and dome names wait for PR 650",
     "state": "queued"
   },
   "F2-world-layout-3": {
