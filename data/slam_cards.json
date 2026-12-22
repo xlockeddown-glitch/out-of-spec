@@ -1,0 +1,22 @@
+{
+  "_note": "First meetings in Ta-Dah, slice 428. Every word is a [PLACEHOLDER]. People marked for later have no figure in town yet.",
+  "cards": [
+    {
+      "id": "bunting",
+      "name": "BUNTING OKAFOR-LUND",
+      "line": "[PLACEHOLDER] Known for: noise."
+    },
+    {
+      "id": "otto",
+      "later": true,
+      "name": "OTTO",
+      "line": "[PLACEHOLDER] Known for: asking for the receipt."
+    },
+    {
+      "id": "big_loud",
+      "later": true,
+      "name": "BIG LOUD",
+      "line": "[PLACEHOLDER] Known for: Loud. Allegedly."
+    }
+  ]
+}
