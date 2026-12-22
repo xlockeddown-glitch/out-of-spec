@@ -2,6 +2,7 @@ extends RefCounted
 ## Tests for the Rime Carapace Spinner's dome tank (docs/decisions.md, 2026-11-28).
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const SPINNER: String = "rime_carapace_spinner"
 const SPINNER_NAME: StringName = &"rime_carapace_spinner"
 
@@ -123,8 +124,8 @@ func test_old_save_with_spinner_loads_without_instant_molt() -> String:
 		var p: float = float(loaded.enclosures[SPINNER]["molt_progress"])
 		if p <= 0.0 or loaded.is_enclosure_spool_ready(SPINNER):
 			problem = "First day after load must progress normally, got progress=%s." % p
-	if CoopSession.PROTOCOL != 145:
-		problem = "Expected protocol 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problem = "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	loaded.free()
 	GameClock.elapsed_days = held
 	return problem

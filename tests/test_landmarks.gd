@@ -1,6 +1,8 @@
 extends RefCounted
 ## LD4 landmarks use fixed natural-ground transforms and share their footprints with scatter.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 var _roots: Array[Node3D] = []
 
 
@@ -278,7 +280,7 @@ func test_cooled_flow_stays_clear_of_lane_posts_and_vents() -> String:
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "Expected co-op protocol 145"
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Expected co-op protocol %d" % ProtocolPin.EXPECTED
 
 
 func _cells(foot: Rect2) -> Array[Vector2i]:
