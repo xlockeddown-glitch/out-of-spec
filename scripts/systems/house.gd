@@ -16,6 +16,15 @@ const TIER_UNLOCKS: Array[String] = ["", BuildingGate.HOUSE_BIGGER, BuildingGate
 ## Tier names for the HOUSE panel (index = tier).
 const TIER_NAMES: Array[String] = ["Base room", "Bigger footprint", "Loft", "Second storey"]
 const MAX_PIECES: int = 128
+## Rooms bought with credits alone, in any order, in the order the panel lists them. Each is a
+## floor of its own with places of its own. Every name, size, price and count is a [PLACEHOLDER].
+const BOUGHT_ROOMS: Dictionary = {
+	"sun_room": { "floor": 10, "name": "Sun room", "price": 3000, "places": 10, "w": 7, "h": 5, "about": "Glass all along the back, and light" },
+	"cellar": { "floor": 11, "name": "Cellar", "price": 4500, "places": 12, "w": 8, "h": 5, "about": "Cool stone, a heavy beam and lamps" },
+	"long_room": { "floor": 12, "name": "Long room", "price": 7000, "places": 16, "w": 14, "h": 4, "about": "One long wall for trophies" },
+}
+## Tiers never use a floor number from here on.
+const FIRST_BOUGHT_FLOOR: int = 10
 const KINDS: Array[String] = ["furniture", "wall", "floor", "light", "plant", "trophy", "dish", "pet_bed", "keepsake"]
 const SOURCES: Array[String] = ["loot", "quest", "craft", "shop", "ruin", "fish", "dish", "pet"]
 
@@ -57,16 +66,54 @@ static func rooms(tier: int) -> Dictionary:
 	return out
 
 
-## How many decor slots a Decorating level allows in the whole house.
+## The room for sale that is floor `floor_idx`, or "".
+static func bought_room(floor_idx: int) -> String:
+	for id: String in BOUGHT_ROOMS:
+		if int(BOUGHT_ROOMS[id]["floor"]) == floor_idx:
+			return id
+	return ""
+
+
+## The bought rooms of `state`: { room id: { "by": who paid, "day": when } }.
+static func bought(state: Dictionary) -> Dictionary:
+	return state.get("rooms", {})
+
+
+## Every floor `state` has, in the shape of rooms(): the tier's, then the bought ones.
+static func floors(state: Dictionary) -> Dictionary:
+	var out: Dictionary = rooms(int(state.get("tier", 0)))
+	for id: String in BOUGHT_ROOMS:
+		if bought(state).has(id):
+			out[int(BOUGHT_ROOMS[id]["floor"])] = BOUGHT_ROOMS[id]
+	return out
+
+
+## Every floor there can be, by number: { floor: name }.
+static func floor_names() -> Dictionary:
+	var out: Dictionary = { 0: "House (ground)", 1: "Loft", 2: "Second storey" }
+	for id: String in BOUGHT_ROOMS:
+		out[int(BOUGHT_ROOMS[id]["floor"])] = BOUGHT_ROOMS[id]["name"]
+	return out
+
+
+## How many decor slots a Decorating level allows in the whole house, the bought rooms apart.
 static func slot_cap(decorating_level: int) -> int:
 	return BASE_SLOTS + maxi(0, decorating_level) / LEVELS_PER_SLOT
 
 
-## Slots the placed pieces of `state` already use.
-static func slots_used(state: Dictionary) -> int:
+## The slots of floor `floor_idx` at a Decorating level: a bought room has its own, at any level.
+static func slots_for(floor_idx: int, decorating_level: int) -> int:
+	var id: String = bought_room(floor_idx)
+	return slot_cap(decorating_level) if id == "" else int(BOUGHT_ROOMS[id]["places"])
+
+
+## Slots the placed pieces of `state` already use where `floor_idx` counts: in that bought room,
+## or on all the tier's floors together.
+static func slots_used(state: Dictionary, floor_idx: int = 0) -> int:
 	var used: int = 0
+	var room: String = bought_room(floor_idx)
 	for entry: Variant in state.get("pieces", []):
-		if entry is Dictionary:
+		if entry is Dictionary and bought_room(int((entry as Dictionary).get("floor", 0))) == room:
 			used += int(piece(str((entry as Dictionary).get("piece", ""))).get("slots", 0))
 	return used
 
@@ -98,15 +145,15 @@ static func footprint(piece_id: String, rot: int) -> Vector2i:
 ## Why a piece cannot go at `cell` (turned `rot`) on `floor_idx` of `state`, or "".
 ## `state` may carry the checker's view: "stock" ({ piece id: count }), "level"
 ## (the placing player's Decorating level) and "ignore" (the index being moved).
-## An existing piece belongs to the shared house and already occupies its slots.
+## An existing piece belongs to the shared house and already occupies its slots. It needs new
+## ones only when it moves between a bought room and the rest.
 static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionary, floor_idx: int = 0) -> String:
 	var row: Dictionary = piece(piece_id)
 	if row.is_empty():
 		return "There is no such decor piece."
 	if rot < 0 or rot > 3:
 		return "That turn is not possible."
-	var tier: int = int(state.get("tier", 0))
-	var room: Dictionary = rooms(tier).get(floor_idx, {})
+	var room: Dictionary = floors(state).get(floor_idx, {})
 	if room.is_empty():
 		return "That floor is not built yet."
 	var size: Vector2i = footprint(piece_id, rot)
@@ -137,10 +184,9 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 		if cell.x < other_cell.x + other_size.x and other_cell.x < cell.x + size.x \
 				and cell.y < other_cell.y + other_size.y and other_cell.y < cell.y + size.y:
 			return "Something is already there."
-	if not moving and level >= 0:
-		var used: int = slots_used(state)
+	if level >= 0 and (not moving or bought_room(int(placed[ignore].get("floor", 0))) != bought_room(floor_idx)):
 		var needed: int = int(row.get("slots", 1))
-		var available: int = maxi(0, slot_cap(level) - used)
+		var available: int = maxi(0, slots_for(floor_idx, level) - slots_used(state, floor_idx))
 		if needed > available:
 			return "Needs %d decor slots. %d available." % [needed, available]
 	if not moving and state.has("stock"):
@@ -150,7 +196,7 @@ static func problem(piece_id: String, cell: Vector2i, rot: int, state: Dictionar
 
 
 ## Why a saved house state is not one, or "". Mirrors problem() for placement.
-## An unknown piece id is left out here; House.clean drops it and warns.
+## An unknown piece id or bought room is left out here; House.clean drops it and warns.
 static func saved_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'house_state' is not a dictionary."
@@ -161,7 +207,15 @@ static func saved_problem(raw: Variant) -> String:
 	var tier: int = int(raw_tier)
 	if not state.get("pieces") is Array or (state.get("pieces") as Array).size() > MAX_PIECES:
 		return "'house_state' has a bad pieces list."
-	var check: Dictionary = { "tier": tier, "pieces": [], "level": 99 }
+	if not state.get("rooms", {}) is Dictionary:
+		return "'house_state' has a bad rooms list."
+	for id: Variant in bought(state):
+		var deed: Variant = bought(state)[id]
+		if id is String and not BOUGHT_ROOMS.has(id):
+			continue
+		if not id is String or not deed is Dictionary or not deed.get("by") is String or not deed.get("day") is int or deed["day"] < 1:
+			return "'house_state' has a bad room."
+	var check: Dictionary = { "tier": tier, "rooms": bought(state), "pieces": [], "level": 99 }
 	for entry: Variant in state.get("pieces", []):
 		if not entry is Dictionary:
 			return "'house_state' has a bad piece."
@@ -173,6 +227,8 @@ static func saved_problem(raw: Variant) -> String:
 		if not e.get("cell") is Vector2i or not e.get("rot") is int or not e.get("floor") is int \
 				or not e.get("by") is String or not e.get("extra") is Dictionary:
 			return "'house_state' has a bad piece."
+		if _is_strange_floor(int(e["floor"])):
+			continue
 		if not _display_payload_valid(str(piece(e["piece"])["kind"]), e["extra"]):
 			return "'house_state' has bad display metadata."
 		var why: String = problem(str(e["piece"]), e["cell"], int(e["rot"]), check, int(e["floor"]))
@@ -182,6 +238,22 @@ static func saved_problem(raw: Variant) -> String:
 	if not _ledger_valid(state.get("xp", {})):
 		return "'house_state' has a bad xp ledger."
 	return ""
+
+
+## The number of a bought room that this game doesn't know.
+static func _is_strange_floor(floor_idx: int) -> bool:
+	return floor_idx >= FIRST_BOUGHT_FLOOR and bought_room(floor_idx) == ""
+
+
+## The pieces of a saved house that stand in a room this game doesn't know. clean() leaves them
+## out, and they go back into stock.
+static func homeless(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if raw is Dictionary:
+		for entry: Variant in (raw as Dictionary).get("pieces", []):
+			if entry is Dictionary and _is_strange_floor(int(entry.get("floor", 0))) and not piece(str(entry.get("piece", ""))).is_empty():
+				out.append(str(entry["piece"]))
+	return out
 
 
 static func training() -> Array:
@@ -265,10 +337,18 @@ static func clean(raw: Variant) -> Dictionary:
 				push_warning("House: saved decor '%s' is unknown; skipped." % piece_id)
 				continue
 			e["floor"] = int(e.get("floor", 0))
+			if _is_strange_floor(e["floor"]):
+				push_warning("House: saved decor '%s' stands in an unknown room; back in stock." % piece_id)
+				continue
 			if not e.get("cell") is Vector2i and e.get("cell") is Array and (e.get("cell") as Array).size() == 2:
 				e["cell"] = Vector2i(int((e["cell"] as Array)[0]), int((e["cell"] as Array)[1]))
 			kept.append(e)
 	out["pieces"] = kept
+	for id: Variant in bought(raw):
+		if not BOUGHT_ROOMS.has(id):
+			push_warning("House: saved room '%s' is unknown; skipped." % id)
+			continue
+		(out.get_or_add("rooms", {}) as Dictionary)[id] = (bought(raw)[id] as Dictionary).duplicate()
 	if (raw as Dictionary).get("xp") is Dictionary:
 		out["xp"] = ((raw as Dictionary)["xp"] as Dictionary).duplicate(true)
 		var sources: Array = training().map(func(row: Dictionary) -> String: return row["source"])

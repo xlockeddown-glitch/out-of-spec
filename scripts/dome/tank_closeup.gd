@@ -47,6 +47,7 @@ const BACK_TEXT: String = "BACK  (%s)"
 const HINT_KEYS: String = "Up close. Click another tank to look at it. Click anywhere else, or press %s, to step back."
 const HINT_PAD: String = "Up close. D-pad and %s: another tank. %s: step back."
 const HINT_PANEL: String = "Up close. Close the panel to step back."
+const HINT_CUP: String = "Feeder cup in hand. Click her to feed her, or another tank to feed that one. %s: step back."
 const HINT_PICK: String = "  ·  %s: step back"
 ## Behind the hint line while close, so it reads over a bright floor.
 const PLATE := Color(0.03, 0.05, 0.06, 0.8)
@@ -157,6 +158,12 @@ func hint_text() -> String:
 	if Controls.shown_pad():
 		return HINT_PAD % [Controls.prompt(&"interact"), Controls.prompt(&"ui_cancel")]
 	return HINT_KEYS % Controls.prompt(&"ui_cancel")
+
+
+## The line while close with the feeder cup in hand: the box is out of reach from here, so it
+## names what a click does here.
+func cup_hint() -> String:
+	return HINT_CUP % Controls.prompt(&"ui_cancel") if _at != null else ""
 
 
 ## True when a mouse click on this thing would only step back from here: the tank the lens is at
@@ -398,12 +405,40 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		var spot: Vector2 = (event as InputEventMouseButton).position
 		var found: Clickable = _under(spot)
-		if found != null and (_watched.has(found) or (_watched[_at]["tank"] as Node).is_ancestor_of(found)):
+		# A tank that stands behind her is not what a click on her is for.
+		var hers: bool = on_her(spot)
+		if found != null and ((_watched[_at]["tank"] as Node).is_ancestor_of(found) or (_watched.has(found) and not hers)):
 			found.activate()
-		elif _at.instead.is_valid() and on_her_tank(spot):
+		elif _at.instead.is_valid() and (hers or on_her_tank(spot)):
 			_at.activate()
 		else:
 			leave()
+
+
+## True when this spot of the screen is on the one in the tank the lens is at, or on the roach in
+## with her.
+func on_her(spot: Vector2) -> bool:
+	if _at == null or not _watched.has(_at):
+		return false
+	var from: Vector3 = camera.project_ray_origin(spot)
+	var way: Vector3 = camera.project_ray_normal(spot)
+	var roots: Array = []
+	for subject: Variant in _watched[_at]["subjects"]:
+		if is_instance_valid(subject) and (subject as Node3D).is_inside_tree():
+			roots.append(subject)
+	var dish: SpiderDish = _dish_of(_at)
+	if dish != null and dish.roach_seen() != null:
+		roots.append(dish.roach_seen())
+	for root: Node in roots:
+		for part: Node in [root] + root.find_children("*", "GeometryInstance3D", true, false):
+			var shape := part as GeometryInstance3D
+			if shape == null or not _solid(shape) or not shape.is_visible_in_tree() or shape.get_aabb().size == Vector3.ZERO:
+				continue
+			# In the shape's own space, so a turned spider has no bloated box.
+			var inverse: Transform3D = shape.global_transform.affine_inverse()
+			if shape.get_aabb().intersects_ray(inverse * from, inverse.basis * way) != null:
+				return true
+	return false
 
 
 ## True when this spot of the screen is on the glass of the tank the lens is at.
@@ -451,7 +486,9 @@ func free_rect(click: Clickable) -> Rect2:
 	if hint != null and hint.is_visible_in_tree():
 		var line: Rect2 = hint.get_global_rect()
 		if line.position.y > free.size.y / 2.0:
-			free.size.y = line.position.y - GAP_PX
+			# As if the line had one row: a second row of words must not nudge the lens.
+			var row: float = hint.get_line_height() + hint.get_theme_stylebox(&"normal").get_minimum_size().y
+			free.size.y = line.end.y - minf(line.size.y, row) - GAP_PX
 	var panel: Control = _panel_of(click) if _watched.has(click) else null
 	if panel != null and panel.is_visible_in_tree():
 		var boxes: Array[Node] = panel.find_children("*", "PanelContainer", true, false)

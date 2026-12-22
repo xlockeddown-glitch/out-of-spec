@@ -199,7 +199,7 @@ func _make_deep_hatch() -> Clickable:
 	add_child(_part("DeepHatchPlate", at + Vector3(0.0, 0.06, 0.0), Vector3(2.4, 0.12, 2.4), MoonLook.HATCH_RIM))
 	add_child(_part("DeepHatchLid", at + Vector3(0.0, 0.14, 0.0), Vector3(2.0, 0.06, 2.0), MoonLook.DEIMOS_CRATER))
 	add_child(_drum("DeepHatchCollar", at + Vector3(0.0, 0.10, 0.0), 0.72, 0.12, MoonLook.DEIMOS_HAB_SKIRT, 12))
-	add_child(_label("DEEP STORES", at + Vector3(0.0, 0.95, 0.0), 28, MoonLook.SCREEN_GLOW))
+	add_child(_label("DEEP STORES", at + Vector3(0.0, 0.95, 0.0)))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.35, 0.0), Vector3(2.6, 0.9, 2.6), DeimosDepth.HUB_HATCH_HINT, VERB_DOWN,
 		func() -> bool: return not _busy and not _entering_deep and _near_deep_hatch() and GameState.lab_gate_open(DeimosDepth.DEEP_GATE))
 	click.name = "DeepHatch"

@@ -13,7 +13,7 @@ const STEEL := Color(0.66, 0.68, 0.70)
 const LAMP := Color(0.95, 0.35, 0.25)
 
 var click: Clickable
-var _title := Label3D.new()
+var _title := ZoomLabel.new()
 
 
 func _ready() -> void:
@@ -24,11 +24,7 @@ func _ready() -> void:
 	_box(Vector3(0.05, 0.05, 0.02), Vector3(0.10, top + 0.08, 0.10), STEEL)
 	_box(Vector3(0.03, 0.03, 0.02), Vector3(0.10, top + 0.16, 0.10), LAMP)
 	_box(Vector3(0.012, 0.34, 0.012), Vector3(0.15, top + 0.38, -0.05), STEEL)
-	_title.pixel_size = 0.0026
-	_title.font_size = 48
-	_title.outline_size = 12
-	_title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_title.modulate = Color(0.95, 0.80, 0.45)
+	LabFloor.dress(_title, Color(0.95, 0.80, 0.45))
 	_title.position = Vector3(0.0, top + 0.66, 0.0)
 	_title.text = ChetCase.line("stand_title")
 	add_child(_title)

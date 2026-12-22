@@ -28,19 +28,8 @@ func _ready() -> void:
 	glow.emission_energy_multiplier = 0.6
 	screen.material = glow
 	add_child(screen)
-	var title := Label3D.new()
-	title.text = "FAST TRAVEL"
-	title.pixel_size = 0.004
-	title.font_size = 48
-	title.modulate = Color(0.22, 0.88, 0.78)
-	title.position = Vector3(0, 1.2, -0.1)
-	# Slice 452: drawn over the terrarium in front of it, as the area signs are, so it reads in full.
-	title.no_depth_test = true
-	title.render_priority = 1
-	title.outline_render_priority = 0
-	title.outline_size = 10
-	title.outline_modulate = Color(0, 0, 0, 1)
-	add_child(title)
+	# In front of the lit screen, not on it, and drawn over the terrarium before it.
+	add_child(LabFloor.station_sign("FAST TRAVEL", Vector3(0, 1.1, -0.1), Color(0.22, 0.88, 0.78)))
 	click = Clickable.new()
 	click.collision_layer = 8
 	click.collision_mask = 0

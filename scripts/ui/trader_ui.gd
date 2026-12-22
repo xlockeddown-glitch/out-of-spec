@@ -46,7 +46,7 @@ static func place_stall(station: Node3D, ui_layer: CanvasLayer) -> void:
 	mesh.mesh = body
 	mesh.material_override = material
 	click.add_child(mesh)
-	click.add_child(LabFloor.station_sign("TRADE", Vector3(0, 0.74, 0), Color(0.96, 0.84, 0.6)))
+	click.add_child(LabFloor.station_sign("TRADE", Vector3(0, 0.56, 0), Color(0.96, 0.84, 0.6)))
 	station.add_child(click)
 	click.clicked.connect(ui.open)
 

@@ -8,7 +8,7 @@ extends Node
 const ACTIONS: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
-	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look",
 	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
 	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
@@ -36,9 +36,9 @@ const ACTIONS: Array[StringName] = [
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
-	&"start_pairing", &"sell_slings",
+	&"start_pairing", &"sell_slings", &"line_measure", &"line_plan", &"line_name",
 	&"feed_spider", &"fill_dishes",
-	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house",
+	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
 	&"sell_fish",
@@ -251,6 +251,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return refusal(action, FormC1.line("not_here"))
 	if reason == "" and str(action).begins_with("old_std_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, OldStandards.line("not_here"))
+	if reason == "" and str(action).begins_with("line_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, SpiderLine.line("not_here"))
 	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, ChetCase.line("not_here"))
 	if reason == "" and str(action).begins_with("hut_") and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -267,7 +269,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return "Kestrel takes slings at the dome airlock."
 	if reason == "" and action in [&"feed_spider", &"fill_dishes"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return SpiderCare.line("not_here")
-	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house"] and _farm().place_of(player_id) != ZonePresence.DOME:
+	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the house in the dome."
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		var quote := TradeRules.sell_quote(_farm(), arguments[0], player_id) if action == &"trade_sell" else ""

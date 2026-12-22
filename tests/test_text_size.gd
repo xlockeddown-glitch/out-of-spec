@@ -15,8 +15,10 @@ const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
 const PairingTest := preload("res://tests/test_pairing_ui.gd")
 const LiarUiTest := preload("res://tests/test_liar_ui.gd")
+const NanaUiTest := preload("res://tests/test_nana_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
+const LineTest := preload("res://tests/test_line_ui.gd")
 const LARGEST: float = 1.25
 const TEMP: String = "user://test_text_size.cfg"
 
@@ -200,6 +202,23 @@ func test_every_panel_fits_at_each_size() -> String:
 			GameState.quest_state.erase(LiarCase.QUEST_ID)
 			GameState.second_state.erase(LiarCase.KEY)
 			GameState.second_secret.erase(LiarCase.KEY)
+			# The ship's radio is a layer of its own too, shown at its fullest on each road: the row
+			# she drove off from, and the two dials with a hint.
+			var nana := NanaUiTest.new()
+			GameState.quest_state[NanaCase.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+			for face: String in ["park_gone", "aim_short"]:
+				nana._to(face)
+				var radio := NanaUI.new()
+				holder.add_child(radio)
+				await _frames(3)
+				var radio_problem: String = _outside(radio) if is_instance_valid(radio) else "it did not stay open: " + NanaUI.reach_problem()
+				if radio_problem != "" or not nana._problems.is_empty():
+					out.append("NanaUI %s at %s: %s %s" % [face, size, radio_problem, nana._problems])
+				if is_instance_valid(radio):
+					radio.free()
+			GameState.quest_state.erase(NanaCase.QUEST_ID)
+			GameState.second_state.erase(NanaCase.KEY)
+			GameState.second_secret.erase(NanaCase.KEY)
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)
@@ -207,6 +226,43 @@ func test_every_panel_fits_at_each_size() -> String:
 
 
 ## The pairing panel at its fullest: a choosy mother, both windows, when to calibrate again, and a refusal.
+## A line of your own (slice 459): each page of the cards with three generations, a planned pair
+## and a named spider. At the larger sizes a page scrolls inside the panel and follows the focus.
+func test_the_line_cards_fit_at_each_size() -> String:
+	for size: float in [1.0, 1.15, LARGEST]:
+		var problem: String = await _on_a_farm(size, func(holder: Node) -> String:
+			var held: Array = [GameState.line_state, GameState.line_secret, GameClock.elapsed_days, GameState.player_places.duplicate(true)]
+			var cards: LineTest = LineTest.new()
+			var said: String = cards.full_line()
+			LineUI.open_for(holder)
+			var screen: LineUI = holder.get_tree().get_first_node_in_group(LineUI.GROUP) as LineUI
+			if screen == null:
+				said = "The cards did not open."
+			for page: String in LineUI.PAGES if said == "" else []:
+				screen.page = page
+				screen._refresh()
+				screen.say("A reply of three lines that goes on and on and on. ".repeat(5))
+				await _frames(3)
+				var seen: Control = holder.get_viewport().gui_get_focus_owner()
+				if said == "" and (not seen in screen._stops or not screen._scroll.get_global_rect().grow(1.0).intersects(seen.get_global_rect())):
+					said = "The focus is out of sight on %s." % page
+				if said == "":
+					said = _outside(screen.get_child(0))
+				if said == "" and screen._panel.get_global_rect().size.y > screen.get_viewport().get_visible_rect().size.y:
+					said = "The panel is taller than the screen on %s." % page
+			if screen != null:
+				screen.free()
+			cards.table_back()
+			GameState.line_state = held[0]
+			GameState.line_secret = held[1]
+			GameClock.elapsed_days = held[2]
+			GameState.player_places = held[3]
+			return said)
+		if problem != "":
+			return "At %s: %s" % [size, problem]
+	return ""
+
+
 func test_the_pairing_panel_fits_at_its_fullest() -> String:
 	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
 		var said: String = PairingTest.new()._calibrated()

@@ -200,7 +200,8 @@ func test_a_changed_secret_never_travels() -> String:
 		var taken: Dictionary = FarmSync.snapshot(host)
 		var text: String = var_to_str(bytes_to_var(FarmSync.part(taken, FarmSync.marks_of(taken), marks, every, host).slice(FarmSync.SUM_BYTES)))
 		FarmCommands.guest = true
-		return "" if secrets.size() >= 12 and not "_secret" in text and not "12345" in text else "A secret is in the part")
+		var all: String = var_to_str(FarmSync._read(FarmSync.whole(taken, host)))
+		return "" if secrets.size() >= 12 and "line_secret" in secrets and not "_secret" in all and not "12345" in all and not "_secret" in text and not "12345" in text else "A secret is in the part")
 
 
 ## The checks a part leaves out (FarmSync.READ_APART) must be of variables nothing else is checked with.

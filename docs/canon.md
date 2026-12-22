@@ -21,6 +21,8 @@ Two art bibles exist and were merged per area on 2026-11-21:
 | Orbital Silk-Spinner | Chilled dark basalt | 14 °C / 45 % | ±0.8 °C / ±2 % | Zero-expansion reticle silk | Multi-rover autopilot on flare days |
 | Basalt Thermal-Vent | Heated volcanic slag | 34 °C / 22 % | ±0.4 °C / ±1.5 % | Mag-shielded thermal resin | Rovers work in the magnetic dead zone |
 
+**The Standard-Bearer (slice 459).** Not a species or a cross: the title of one spider, of any one species, from a line the player bred true. It is the first adult of generation 3 or later whose every recorded ancestor was measured and whose thread diameter, with its uncertainty, fits inside the standard window (`data/line.json`). Species never cross. Kestrel signs its certificate.
+
 The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink lag 60 % (`data/items.json`), and the spinning species' `lag_reduction_pct` stacks on top, multiplicatively: lag × (1 − 0.60) × (1 − species %). Curlyhair (5%): × 0.38, so 0.45 s occluded becomes 0.17 s. Cobalt Sentinel (25%): × 0.30.
 
 ## Mining biomes: from WE
@@ -78,6 +80,8 @@ The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what 
 Nana Bea's supply pod came down on the farm's side of the west river (slice 455) [PLACEHOLDER]: round, silver, dented, the door open and a warm teapot inside, but no Nana. Her note says she is not lost, the others are, and she has gone out to find them. The pod's radio took longer to answer than its plate says, because she used the spare aerial cable to tie the cosy on. The pod and the teapot stay where they are.
 
 Ballast divided every give or take in its morning log by one number of its own (slice 456) [PLACEHOLDER], because big numbers kept Nana Bea awake. Asked gently, it owned up, and Ondine heard the same day or the next morning from Ballast itself. Since then Ballast says its errors out loud, full size and rather proudly, and a board beside the ship shows the log put right. Its first honest report: Nana Bea's rover left the pod at (11 ± 3) m/s, not "a smidge" fast.
+
+Nana Bea was found over the radio (slice 460) [PLACEHOLDER]. The light on the Quills' ship's radio had been blinking for days; she answered on the first call, quite well, knitting while she drove, and sure she was on her way to rescue everybody else. The farm either asked her to park for one row of knitting and took one long careful fix, or let her drive and chased her with three quick rough ones, to a warm tire track, a ball of green wool and a tea ring on a rock. Both roads end at the mouth of a cave that hums, where she has stopped because it hums back; she is heard there and not yet seen. The parked road leaves her scarf round a post, the chase leaves three wool flags, and the Quills talk about whichever one stayed.
 
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 
