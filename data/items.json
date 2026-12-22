@@ -41,22 +41,22 @@
   "decor_bunk_lamp": {
     "display_name": "Bunk Lamp",
     "kind": "decor",
-    "_note": "Slice 324: loot from the collapsed colony habitat. TODO(331): a house decor piece [PLACEHOLDER]."
+    "_note": "Slice 324: loot from the collapsed colony habitat. A house decor piece since slice 331 (data/decor.json) [PLACEHOLDER]."
   },
   "decor_crew_photo": {
     "display_name": "Crew Photo",
     "kind": "decor",
-    "_note": "Slice 324: loot from the collapsed colony habitat. TODO(331): a house decor piece [PLACEHOLDER]."
+    "_note": "Slice 324: loot from the collapsed colony habitat. A house decor piece since slice 331 (data/decor.json) [PLACEHOLDER]."
   },
   "decor_seed_tray": {
     "display_name": "Empty Seed Tray",
     "kind": "decor",
-    "_note": "Slice 324: loot from the collapsed colony habitat. TODO(331): a house decor piece [PLACEHOLDER]."
+    "_note": "Slice 324: loot from the collapsed colony habitat. A house decor piece since slice 331 (data/decor.json) [PLACEHOLDER]."
   },
   "decor_mission_plaque": {
     "display_name": "Mission Plaque",
     "kind": "decor",
-    "_note": "Slice 324: loot from the collapsed colony habitat (commemorative, unwanted). TODO(331): a house decor piece [PLACEHOLDER]."
+    "_note": "Slice 324: loot from the collapsed colony habitat (commemorative, unwanted). A house decor piece since slice 331 (data/decor.json) [PLACEHOLDER]."
   },
   "old_standard_mass": {
     "display_name": "Old Standard: 1 kg Mass",
@@ -76,7 +76,7 @@
   "recipe_card_colony_stew": {
     "display_name": "Recipe Card: Colony Stew",
     "kind": "recipe_card",
-    "_note": "Slice 324: a recipe card from the colony storeroom. TODO(330): unlocks a recipe once cooking lands [PLACEHOLDER]."
+    "_note": "Slice 324: a recipe card from the colony storeroom. Teaches the recipe colony_stew since slice 330 [PLACEHOLDER]."
   },
   "hydro_greens": { "display_name": "Tray Greens", "kind": "hydro_produce", "_note": "Slice 328B: grown in the dome trays [PLACEHOLDER]." },
   "hydro_herb": { "display_name": "Tray Herb", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
