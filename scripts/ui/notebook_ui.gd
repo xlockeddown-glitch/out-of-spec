@@ -227,7 +227,7 @@ func _process(_delta: float) -> void:
 ## The keys follow the device, as the phone's buttons do.
 func _name_keys() -> void:
 	_how_to.text = HOW_TO_LINE % [Controls.prompt(PAGE_BACK), Controls.prompt(PAGE_ON)]
-	_close_button.text = "Close  (%s)" % Controls.prompt(&"ui_cancel")
+	_close_button.text = "CLOSE  (%s)" % Controls.prompt(&"ui_cancel")
 
 
 func _unhandled_input(event: InputEvent) -> void:

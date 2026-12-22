@@ -9,7 +9,7 @@ var _description: String
 var _rows := VBoxContainer.new()
 var _status := PlanBoardUI._label("", SkillsUI.TEXT, 18)
 var _result := PlanBoardUI._label("", SkillsUI.TEAL, 18)
-var _close := PlanBoardUI._button("Close")
+var _close := PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 var _blocked_before: bool
 var _busy: bool = false
 var _box: PanelContainer

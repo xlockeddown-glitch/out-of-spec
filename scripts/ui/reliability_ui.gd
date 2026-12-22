@@ -184,7 +184,7 @@ func _ready() -> void:
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	footer.add_child(_hint)
-	_close = ScopeTheme.button("CLOSE")
+	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 	_close.pressed.connect(close)
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
