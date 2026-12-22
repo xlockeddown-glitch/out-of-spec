@@ -505,8 +505,7 @@ func _catch_a_river_fish(farm: GameStateScript) -> void:
 			return
 
 
-## MASA's two: what the player did before the quest came brings it past a full farm. A zeroed
-## steering counts; Silk still asks for spools of its own.
+## MASA's two: what the player did before the quest came brings it past a full farm, and counts.
 func test_what_the_player_began_does_not_wait() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
 		_calibrated(farm, "rover_steering_encoder")
@@ -518,7 +517,26 @@ func test_what_the_player_began_does_not_wait() -> String:
 		_morning(farm)
 		if not farm.quest_state.has("masa_silk_in_the_uplink"):
 			return "A spool is collected, and Silk in the Uplink still waits for room."
+		if farm.quest_state["masa_silk_in_the_uplink"]["steps_done"] != ["collect"]:
+			return "The spool was collected already: %s" % [farm.quest_state["masa_silk_in_the_uplink"]]
 		return "")
+
+
+## An older save's `base` may count a robot's rows, which the step no longer does.
+func test_an_older_saves_base_never_asks_for_more() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_to_day(farm, 1)
+		var quest: Dictionary = DataManager.get_record(&"quests", "thirsty_probe", "quests")
+		farm.quest_state["thirsty_probe"] = QuestEngine._accepted(farm, quest, [HOST] as Array[String])
+		farm.quest_state["thirsty_probe"]["base"]["cal"] = 7
+		farm.quests_known = QuestEngine.all_ids()
+		farm.update_quests_on_load()
+		var entry: Dictionary = farm.quest_state["thirsty_probe"]
+		if entry["base"]["cal"] != 0:
+			return "The load left a base of %s." % entry["base"]["cal"]
+		_calibrated(farm, "soil_probe")
+		var step: Dictionary = (quest["steps"] as Array).filter(func(one: Dictionary) -> bool: return one["id"] == "cal")[0]
+		return "" if QuestEngine.step_count(farm, step, entry, [HOST] as Array[String]) == 1 else "The next calibration did not count.")
 
 
 func test_the_numbers_are_the_datas() -> String:
