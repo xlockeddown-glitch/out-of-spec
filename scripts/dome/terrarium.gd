@@ -110,7 +110,11 @@ func _ready() -> void:
 	if status_led:
 		status_led.material_override = _led_mat
 	if tarantula:
-		if RareSpiderLook.has_look(species_id):
+		# The cute look has its own spider for every species (PlushSpider).
+		var plush: bool = PlushSpider.dress(tarantula, species_id if species_id != "" else String(GameState.dome_species_id))
+		if plush:
+			pass
+		elif RareSpiderLook.has_look(species_id):
 			for child: Node in tarantula.get_children():
 				if child is Node3D:  # the tank's own rig too, which is no GeometryInstance3D
 					(child as Node3D).visible = false
@@ -267,12 +271,13 @@ func _find_model() -> void:
 	_home = tarantula.position
 	_corner = _home
 	for child: Node in tarantula.get_children():
-		if child is ModelSlot or child is TarantulaRig or child.name == &"RareSpider":
+		if child is ModelSlot or child is TarantulaRig or child.name == &"RareSpider" or child is PlushSpider:
 			_model = child as Node3D  # the last: a rare look is added after the rig
 	# These two models are placed with their backs to the room.
 	if _model != null and is_zero_approx(_model.rotation.y):
 		_content_turn = 180.0
 	_settle_in()
+	PlushSpider.shed(exuvia, _model)
 
 
 ## Gives the spider the size and the place this tank has room for (TankRoom), and her old skin too.
@@ -367,6 +372,8 @@ func _pose() -> void:
 	for rig: Node in tarantula.get_children():
 		if rig is TarantulaRig:
 			(rig as TarantulaRig).idles = _sulk == 0.0 and _molt == Molts.Stage.BRIGHT
+	PlushSpider.feel(_model, _sulk)
+	PlushSpider.molt(_model, _molt, _roll)
 	var sulk: Dictionary = SpiderMood.sulk_of(species_id)
 	var w: float = smoothstep(0.0, 1.0, _sulk)
 	var away: float = deg_to_rad(sulk["turn"]) - (_model.rotation.y if _model != null else 0.0)
@@ -422,8 +429,9 @@ func _apply_molt_visuals() -> void:
 			_sulk = 0.0
 		_pose()
 		# The voxel model's meshes (MeshInstance3D); the greybox CSG parts use _body_mat.
+		# A plush coat dulls and pales by itself (PlushSpider.molt), and keeps its fur.
 		for node: Node in tarantula.find_children("*", "MeshInstance3D", true, false):
-			(node as MeshInstance3D).material_overlay = _dim_mat if dull else _pale_mat if pale else null
+			(node as MeshInstance3D).material_overlay = null if PlushSpider.wears(node) else _dim_mat if dull else _pale_mat if pale else null
 	if exuvia:
 		exuvia.visible = _skin_shows()
 	if _mat != null:

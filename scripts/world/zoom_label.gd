@@ -86,7 +86,7 @@ func _fit(camera: Camera3D) -> void:
 func _factor(camera: Camera3D) -> float:
 	if not by_screen:
 		return LabelZoom.factor_for(camera, global_position)
-	return SCREEN_EM_PX / SCREEN_LINES * view_height_m(camera, global_position) / (font_size * pixel_size)
+	return SCREEN_EM_PX / SCREEN_LINES * view_height_m(camera, global_position) / GameSettings.taller() / (font_size * pixel_size)
 
 
 ## True while this sign gives no way to another (it may still be fading).

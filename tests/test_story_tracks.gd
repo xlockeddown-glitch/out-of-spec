@@ -153,17 +153,27 @@ func test_water_buildings_and_other_roads_are_never_free() -> String:
 	return ""
 
 
-## On this farm an ice ridge lies right before the Quiet House's door. The track ends beside it.
+## On this farm an ice ridge lay right before the Quiet House's door (FrostDressing keeps it off now).
+func test_the_track_to_the_quiet_house_ends_at_its_door() -> String:
+	var open: Dictionary[String, Vector2] = { "house": QuietCase.DOOR_AT }
+	for world_seed: int in [2043, 0, 7]:
+		var line: PackedVector2Array = StoryTracks.plan(world_seed, open)["house"]
+		if line.is_empty() or not line[-1].is_equal_approx(open["house"]):
+			return "Seed %d: the track does not end at the door." % world_seed
+	return ""
+
+
+## With something right before the door the track ends beside it.
 func test_a_blocked_door_is_reached_as_near_as_can_be() -> String:
 	var open: Dictionary[String, Vector2] = { "house": QuietCase.DOOR_AT }
-	var line: PackedVector2Array = StoryTracks.plan(2043, open)["house"]
+	var block := Vector3(QuietCase.DOOR_AT.x, QuietCase.DOOR_AT.y, 2.5)
+	var dressing: Array[Vector3] = [block]
+	var line: PackedVector2Array = StoryTracks.plan(2043, open, dressing)["house"]
 	if line.is_empty() or line[-1].distance_to(open["house"]) > StoryTracks.DOOR_GAP_M:
 		return "The house has no track when something stands before its door."
-	var feet: Dictionary[String, Rect2] = FrostDressing.feature_footprints(2043)
-	for at: Vector2 in _edges(line):
-		for label: String in feet:
-			if feet[label].has_point(at):
-				return "The track goes through %s at %s." % [label, at]
+	for at: Vector2 in line:
+		if at.distance_to(open["house"]) < block.z:
+			return "The track goes through what stands before the door, at %s." % at
 	return ""
 
 

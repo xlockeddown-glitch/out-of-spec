@@ -16,6 +16,9 @@ var friend: String = ""
 var _watched: Dictionary = {}
 var _lost_at: int = 0
 var _least_room: float = 32.0
+## The friend's own: the longest that nothing came from the host, and how long the sign for it was up, in ms.
+var _longest_quiet: int = 0
+var _signed_ms: float = 0.0
 var _phone: Array[String] = []
 
 
@@ -33,6 +36,9 @@ func _physics_process(delta: float) -> void:
 	if options.has("rtt") and Engine.get_physics_frames() % 60 == 0:
 		var links: Array = CoopSession._links.values().map(func(row: Dictionary) -> int: return row["quiet"])
 		say("  %d quiet ms, trip" % Time.get_ticks_msec(), [links, CoopSession._host_link.get("quiet"), trip()])
+	_longest_quiet = maxi(_longest_quiet, CoopSession.host_quiet_for())
+	if CoopSession.host_quiet_for() >= HostWaitSign.AFTER_MS:
+		_signed_ms += delta * 1000.0
 	var end: ENetPacketPeer = _other_end()
 	if end != null:
 		_least_room = minf(_least_room, end.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE))
@@ -72,6 +78,14 @@ func _other_end() -> ENetPacketPeer:
 func least_room() -> float:
 	var out: float = _least_room
 	_least_room = 32.0
+	return out
+
+
+## [longest quiet, how long the sign was up] on this screen since the last look, in ms.
+func waited() -> Array:
+	var out: Array = [_longest_quiet, int(_signed_ms)]
+	_longest_quiet = 0
+	_signed_ms = 0.0
 	return out
 
 
@@ -194,6 +208,7 @@ func join(port: int) -> Array:
 	while why == "" and refused.is_empty() and Time.get_ticks_msec() - from < 30000 and not CoopSync.has_farm():
 		await get_tree().process_frame
 	CoopSession.refused.disconnect(note)
+	CoopScenes.joined_at("127.0.0.1")
 	if why == "" and not refused.is_empty():
 		why = refused[0]
 	if why == "" and not await wait_until_in(20.0):
@@ -269,6 +284,7 @@ func _host() -> int:
 			say("the friend is gone, back", await _come_back())
 		await callv("scene_" + scene.get_slice(":", 0), [int(scene.get_slice(":", 1))] if ":" in scene else [])
 		say("least room (0 to 32), host and friend", [least_room(), await there("least_room")])
+		say("%s: longest quiet on the friend's screen and how long the sign was up, ms" % scene, await there("waited"))
 	print("BAD LINK DONE")
 	return 0
 
@@ -548,6 +564,89 @@ func scene_cut(seconds: int) -> void:
 	say("friend drives, gone for %d s, host's screen" % seconds, seen("rover"))
 	say("friend drives, gone for %d s, friend's screen" % seconds, await there("seen", ["rover"]))
 	say("  apart in the end", snappedf(far_apart(friend, await there("rover_at", [friend])), 0.1))
+
+
+## What a gap costs the friend: "back:8". One press falls into it, and then come ten more, each as soon as
+## the one before is answered. If the friend's game goes back in, or has to, that is by the real title menu.
+## "stay:8" is the same with a friend who never goes back in by themselves.
+func scene_back(seconds: int) -> void:
+	await there("go_back", [true])
+	await _gap_and_ten(seconds, "back")
+
+
+func scene_stay(seconds: int) -> void:
+	await there("go_back", [false])
+	await _gap_and_ten(seconds, "stay")
+
+
+func _gap_and_ten(seconds: int, word: String) -> void:
+	await wait(3.0)
+	link("gone %d" % seconds)
+	var ends: int = Time.get_ticks_msec() + seconds * 1000
+	await wait(1.0)
+	send("ask", ["accept_job", [98]])
+	while Time.get_ticks_msec() < ends:
+		await get_tree().process_frame
+	var got: Variant = await there("ten")
+	friend = CoopSession.players[1] if CoopSession.players.size() > 1 else ""
+	say("%s, gone for %d s" % [word, seconds], got)
+
+
+## Ten answered presses from now on. Ms from now to each answer, and what the way back did.
+func ten() -> Dictionary:
+	var from: int = Time.get_ticks_msec()
+	var at: Array[int] = []
+	var said: String = ""
+	var refused: Array[String] = []
+	var ways: Array[int] = [0]
+	var note: Callable = func(why: String) -> void: refused.append("%s at %d" % [why, Time.get_ticks_msec() - from])
+	var out: Callable = func() -> void: ways[0] += 1
+	CoopSession.refused.connect(note)
+	CoopSession.lost.connect(out)
+	while at.size() < 10 and Time.get_ticks_msec() - from < 50000:
+		if not await wait_until_in(1.0):
+			continue
+		var got: Array = await ask("accept_job", [100 + at.size()])
+		if "nswer" in str(got[0]) or "Still waiting" in str(got[0]) or "Not connected" in str(got[0]):
+			await wait(0.1)  # not from the host: pressed again
+		else:
+			said = str(got[0])
+			at.append(Time.get_ticks_msec() - from)
+	CoopSession.refused.disconnect(note)
+	CoopSession.lost.disconnect(out)
+	return { "at": at, "times lost": ways[0], "refused": refused, "said": said, "place": state()["place"], "on foot": state()["on_foot"] }
+
+
+## The way back in, over and over: "again:20". How long each took, and how often the host still held the
+## old place because the goodbye was lost on the way.
+func scene_again(times: int) -> void:
+	var took: Array[int] = []
+	var held: int = 0
+	for i: int in times:
+		var got: Array = await there("again")
+		took.append(got[0])
+		held += got[1]
+		await wait(1.0)
+	friend = CoopSession.players[1] if CoopSession.players.size() > 1 else ""
+	say("back in, ms", took)
+	say("the old place was still held", "%d times in %d" % [held, times])
+
+
+## [ms until this screen is in the farm again, how often it was refused].
+func again() -> Array:
+	var refused: Array[int] = [0]
+	var note: Callable = func(_why: String) -> void: refused[0] += 1
+	CoopSession.refused.connect(note)
+	var from: int = Time.get_ticks_msec()
+	CoopScenes.go_back_in()
+	await wait_until_in(40.0)
+	CoopSession.refused.disconnect(note)
+	return [Time.get_ticks_msec() - from, refused[0]]
+
+
+func go_back(may: bool) -> bool:
+	CoopScenes.set_process(may)
+	return true
 
 
 ## The link is gone for some seconds while the friend walks: "gone:9".

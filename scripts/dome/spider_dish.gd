@@ -346,6 +346,7 @@ func _move_her(delta: float) -> void:
 		walks = 0.4 if turn < 1.0 else 0.0
 	_body.transform = node.affine_inverse() * at
 	_walks(walks, false)
+	PlushSpider.walk(_body, walks, false, _dish_way == 1.0 and _strike < 0.0, _strike >= _over_s() and _strike < _over_s() + EAT_S)
 
 
 ## On the floor beside her dish, looking at it.
@@ -362,3 +363,5 @@ func _walks(speed: float, idles: bool) -> void:
 	if rig != null:
 		rig.pace = speed
 		rig.idles = idles and not _sulks()
+	# A plush one is told plainly: her sulk stops her looking about by itself, and ends by itself.
+	PlushSpider.walk(_body, speed, idles)

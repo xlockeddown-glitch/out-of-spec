@@ -76,6 +76,7 @@ func _hang(id: String) -> Node3D:
 	var rod: float = (CEILING_Y - PLACES[id].y) / SCALES[id]
 	for side: float in [-1.0, 1.0]:
 		PetModel._box(Vector3(side * (out.x + 0.04) / 2.0, rod / 2.0, -out.z / 2.0), Vector3(ROD_M, rod, ROD_M), ShowTank.RIM, holder)
+	JoinedParts.solid(holder, [tank])
 	var lamp := OmniLight3D.new()
 	lamp.name = "TankLamp"
 	lamp.light_color = Terrarium.LAMP_WARM.lerp(Color.WHITE, 0.6)

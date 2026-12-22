@@ -50,6 +50,7 @@ func _apart(body: Callable) -> String:
 	var keys: Node = GameSettings._screen_keys
 	var size: float = root.content_scale_factor
 	var share: float = root.scaling_3d_scale
+	var shape: Array = [root.content_scale_size, root.content_scale_aspect]
 	var clock: Array = [GameClock.paused, GameClock.seconds_per_day]
 	var note: String = CoopScenes._note
 	var blocked: bool = RoverController.input_blocked
@@ -74,6 +75,8 @@ func _apart(body: Callable) -> String:
 	DirAccess.remove_absolute(TEMP)
 	root.content_scale_factor = size
 	root.scaling_3d_scale = share
+	root.content_scale_size = shape[0]
+	root.content_scale_aspect = shape[1]
 	GameClock.paused = clock[0]
 	GameClock.seconds_per_day = clock[1]
 	CoopScenes._note = note

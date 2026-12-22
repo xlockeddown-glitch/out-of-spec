@@ -184,7 +184,7 @@ func _name_drivers() -> void:
 			_drivers[player_id].player_id = player_id
 			add_child(_drivers[player_id])
 		var tag: NameTag = _drivers[player_id]
-		tag.text = _name_tag_of(player_id)
+		tag.words = _name_tag_of(player_id)
 		tag.global_position = driven.global_position + Vector3.UP * (DRIVER_TAG_M + tag.lift_m)
 
 
@@ -233,7 +233,7 @@ func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	var show_tag: bool = player_id != GameState.local_player_id or CoopSession.players.size() > 1
-	model.set_name_tag(_name_tag_of(player_id) if show_tag else "")
+	model.set_name_tag(_name_tag_of(player_id) if show_tag else "", false, player_id)
 	var offset: Vector3 = CoopWalkers.seat_offset(CoopWalkers.seat_index(player_id))
 	model.global_position = ride_node.global_transform * offset
 	model.rotation.y = ride_node.global_rotation.y

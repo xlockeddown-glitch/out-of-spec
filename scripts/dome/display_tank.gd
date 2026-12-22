@@ -7,7 +7,7 @@ extends Node3D
 
 func _ready() -> void:
 	var tank: ModelSlot = $TankModel
-	var spider: Node3D = $SpiderModel
+	var spider: Node3D = PlushSpider.instead_of($SpiderModel, species_id)
 	TankRoom.settle(spider, tank, species_id)
 	spider.position = TankRoom.home(tank, species_id)
 	_her = spider

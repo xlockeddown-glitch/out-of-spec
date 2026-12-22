@@ -1,0 +1,17 @@
+# card: controller-only.md
+--- a/controller-only.md
++++ b/controller-only.md
+@@ -27,9 +27,7 @@
+ - Report only what the run showed; mark guesses as guesses.
+ ## Learned notes
+ <!-- Only this section is edited after runs. Cap 1500 characters. -->
+-No result.json and no end shot. Last PNG is 07_inventory_focus; the Tab dome steps never captured. driver.log is only the Godot banner. on_foot was not recorded.
+-The rover drove on rover_forward: 06:03 at field center, by 06:13 at the up-left edge. Pause holds the clock (06:16 on both pause shots).
+-F1 matches the dispatch line Press F1 for the controls. Close is labeled F1 or Esc. After Enter, Escape, and I, the sheet was gone and pause was open on RESUME. I did not show an inventory. The visible sheet does not name an inventory key; scroll it before guessing.
+-Pause opens on RESUME (Esc). One Down moves focus to SAVE AND QUIT, which names no key. Reduced effects sits above RESUME, names no key, and Down skips it.
+-Space tills. Space again plants Biscuit Reed for 6 CR (1000000 to 999994). C then logs SEED Dust Turnip as the next seed. ] moved the irrigation set point from 40% to 41% (target 40). The sheet labels [ as set point down.
+-Phone labels: ZERO STEERING [R], ENTER DOME [Tab]. INSTALL SILK SPOOL and greyed LOOM name no key. The actions menu line is only LB+RB together. On the sheet, L3 is both get-out and run, D-pad left is both tether and next seed, and Space/R3 are both jump and till. Log lines wrap so a % sits on the next line.
++Round 5, cloud. The farm draws one picture in 1 to 10 s in software: stop the SubViewports between pictures and it plays eight times faster. Press real key events, not actions, or presses leak past open panels.
++With pad events only: the dome's actions menu, the pairing tank and the house open and close, and the first errand can be done on seed 31. The harness has no pad, so prompts show keys; that is no fault. Pieces can't be placed in the house with a pad (known, PR 823).
++Next: the Long List and the line of her own by pad, the moons, text entry.
++From round 1: pause opens on RESUME, one Down is SAVE AND QUIT. Space tills, Space again plants, C is the next seed, ] and [ move the irrigation set point. On the sheet L3 is both get-out and run, D-pad left both tether and next seed.

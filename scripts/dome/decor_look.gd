@@ -1,8 +1,9 @@
 class_name DecorLook
 extends RefCounted
 ## What the dear decor pieces and the bought rooms look like (HouseWing puts them in place).
-## Greybox made of plain shapes [PLACEHOLDER]: a real model takes a piece's place in build(), or
-## a room's in room(). View only: nothing here changes the farm. All that is a box in a piece is
+## This file draws the dear pieces and the rooms, DecorLookFurniture and DecorLookFinds the older
+## pieces. Greybox made of plain shapes [PLACEHOLDER]: a real model takes a piece's place in
+## build(), or a room's in room(). View only: nothing here changes the farm. All that is a box in a piece is
 ## one MultiMesh, and so are its rods and its balls, so a full house stays cheap.
 ## No teal, amber or red: here those mean a reading (README, Palette).
 
@@ -27,6 +28,8 @@ const LEAF := Color("#4D7A3E")
 const ORANGE := Color("#D9803B")
 const LAMP := Color("#FFE2AD")
 const FRAMES: int = 12
+## room() knows the old floors by these names, in the order of their numbers.
+const OLD_FLOORS: Array[String] = ["ground", "loft", "storey"]
 
 
 ## Boxes, rods (upright cylinders) and balls, gathered and then drawn as one mesh of each.
@@ -34,6 +37,13 @@ class Shapes extends RefCounted:
 	var _boxes: Array[Array] = []
 	var _rods: Array[Array] = []
 	var _balls: Array[Array] = []
+	var _lit: Shapes
+
+	## Shapes put in here glow, in the color of every lamp in the house.
+	func lit() -> Shapes:
+		if _lit == null:
+			_lit = Shapes.new()
+		return _lit
 
 	func box(at: Vector3, size: Vector3, color: Color, turn: Basis = Basis.IDENTITY) -> void:
 		_boxes.append([Transform3D(turn * Basis.from_scale(size), at), color])
@@ -44,29 +54,18 @@ class Shapes extends RefCounted:
 	func ball(at: Vector3, size: Vector3, color: Color) -> void:
 		_balls.append([Transform3D(Basis.from_scale(size), at), color])
 
-	func draw(parent: Node3D) -> void:
-		var rod_mesh := CylinderMesh.new()
-		rod_mesh.top_radius = 0.5
-		rod_mesh.bottom_radius = 0.5
-		rod_mesh.height = 1.0
-		rod_mesh.radial_segments = 20
-		rod_mesh.rings = 1
-		var ball_mesh := SphereMesh.new()
-		ball_mesh.radial_segments = 24
-		ball_mesh.rings = 12
-		for group: Array in [["Boxes", BoxMesh.new(), _boxes], ["Rods", rod_mesh, _rods], ["Balls", ball_mesh, _balls]]:
-			var parts: Array = group[2]
+	## The meshes that are in use now, shared by every look: { sort: weak reference }.
+	static var _shared: Dictionary[String, WeakRef] = {}
+
+	func draw(parent: Node3D, glowing: bool = false) -> void:
+		for group: Array in [["Boxes", _boxes], ["Rods", _rods], ["Balls", _balls]]:
+			var parts: Array = group[1]
 			if parts.is_empty():
 				continue
-			var material := StandardMaterial3D.new()
-			material.vertex_color_use_as_albedo = true
-			material.vertex_color_is_srgb = true
-			material.roughness = 0.8
-			(group[1] as PrimitiveMesh).material = material
 			var many := MultiMesh.new()
 			many.transform_format = MultiMesh.TRANSFORM_3D
 			many.use_colors = true
-			many.mesh = group[1]
+			many.mesh = _mesh(group[0], glowing)
 			many.instance_count = parts.size()
 			var around := AABB((parts[0][0] as Transform3D).origin, Vector3.ZERO)
 			for i: int in parts.size():
@@ -74,10 +73,45 @@ class Shapes extends RefCounted:
 				many.set_instance_color(i, parts[i][1])
 				around = around.merge((parts[i][0] as Transform3D) * AABB(Vector3.ONE * -0.5, Vector3.ONE))
 			var node := MultiMeshInstance3D.new()
-			node.name = group[0]
+			node.name = ("Lit" if glowing else "") + str(group[0])
 			node.multimesh = many
 			node.custom_aabb = around
 			parent.add_child(node)
+		if _lit != null:
+			_lit.draw(parent, true)
+
+	static func _mesh(sort: String, glowing: bool) -> PrimitiveMesh:
+		var key: String = sort + (" lit" if glowing else "")
+		var made: PrimitiveMesh = _shared[key].get_ref() if _shared.has(key) else null
+		if made != null:
+			return made
+		match sort:
+			"Boxes":
+				made = BoxMesh.new()
+			"Balls":
+				var ball := SphereMesh.new()
+				ball.radial_segments = 24
+				ball.rings = 12
+				made = ball
+			_:
+				var rod := CylinderMesh.new()
+				rod.top_radius = 0.5
+				rod.bottom_radius = 0.5
+				rod.height = 1.0
+				rod.radial_segments = 20
+				rod.rings = 1
+				made = rod
+		var material := StandardMaterial3D.new()
+		material.vertex_color_use_as_albedo = true
+		material.vertex_color_is_srgb = true
+		material.roughness = 0.8
+		if glowing:
+			material.emission_enabled = true
+			material.emission = LAMP
+			material.emission_energy_multiplier = 0.8
+		made.material = material
+		_shared[key] = weakref(made)
+		return made
 
 
 ## The clock's hands: the farm's time, the same for everybody.
@@ -184,19 +218,23 @@ class SmallFarm extends Node3D:
 
 
 static func has(piece_id: String) -> bool:
-	return HEIGHTS.has(piece_id)
+	return height(piece_id) > 0.0
 
 
 static func height(piece_id: String) -> float:
-	return HEIGHTS[piece_id]
+	return HEIGHTS.get(piece_id, DecorLookFurniture.HEIGHTS.get(piece_id, DecorLookFinds.HEIGHTS.get(piece_id, 0.0)))
 
 
 ## The piece, its foot at the middle of its cells and its front toward +Z. A wall piece has the
-## wall at Z = 0 and its middle at Y = 0.
-static func build(piece_id: String) -> Node3D:
+## wall at Z = 0 and its middle at Y = 0. `extra` is what it holds (a fish or a dish).
+static func build(piece_id: String, extra: Dictionary = {}) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Look"
 	var shapes := Shapes.new()
+	if DecorLookFurniture.HEIGHTS.has(piece_id):
+		DecorLookFurniture.build(piece_id, root, shapes, extra)
+	elif DecorLookFinds.HEIGHTS.has(piece_id):
+		DecorLookFinds.build(piece_id, root, shapes, extra)
 	match piece_id:
 		"decor_dear_jars":
 			_jars(shapes)
@@ -429,6 +467,8 @@ static func light(parent: Node3D, at: Vector3, energy: float, reach: float, colo
 ## The bare room, `cells` big: its floor's top at Y = 0, its back left corner at the origin, its
 ## open front toward +Z. The floor shows the grid that pieces stand on.
 static func room(room_id: String, cells: Vector2i, cell_m: float, tall: float) -> Node3D:
+	if OLD_FLOORS.has(room_id):
+		return _old_floor(room_id, cells, cell_m, tall)
 	var root := Node3D.new()
 	root.name = "Room_" + room_id
 	var shapes := Shapes.new()
@@ -518,3 +558,48 @@ static func _long_room(root: Node3D, shapes: Shapes, w: float, d: float, tall: f
 		shapes.box(Vector3(x, tall - 0.2, 0.1), Vector3(0.7, 0.05, 0.1), BRASS)
 		glow(root, Vector3(x, tall - 0.24, 0.1), Vector3(0.64, 0.03, 0.07))
 		light(root, Vector3(x, tall - 0.3, 1.1), 0.9, 4.0)
+
+
+# --- The three old floors -------------------------------------------------------------
+
+## The bare floor and its back wall, like room(). "Close" holds what shows only while
+## you look into the house: its side walls, which would hide it from the dome, and a light.
+static func _old_floor(floor_id: String, cells: Vector2i, cell_m: float, tall: float) -> Node3D:
+	var root := Node3D.new()
+	var shapes := Shapes.new()
+	var w: float = cells.x * cell_m
+	var d: float = cells.y * cell_m
+	var tones: Array = { "ground": [Color("#8E6340"), Color("#825937")], "loft": [Color("#A5845D"), Color("#997852")],
+		"storey": [Color("#6F5F66"), Color("#65565D")] }[floor_id]
+	shapes.box(Vector3(w * 0.5, -0.07, d * 0.5), Vector3(w, 0.1, d), WOOD_DARK)
+	for x: int in cells.x:
+		for y: int in cells.y:
+			shapes.box(Vector3((x + 0.5) * cell_m, -0.01, (y + 0.5) * cell_m), Vector3(cell_m - 0.02, 0.02, cell_m - 0.02), tones[(x + y) % 2])
+	var wall: Color = { "ground": Color("#D8C4A0"), "loft": WOOD_PALE, "storey": Color("#A9A3B4") }[floor_id]
+	shapes.box(Vector3(w * 0.5, tall * 0.5 - 0.06, -0.07), Vector3(w, tall - 0.12, 0.1), wall)
+	match floor_id:
+		"ground":  # Low panels under plaster.
+			shapes.box(Vector3(w * 0.5, 0.28, -0.01), Vector3(w, 0.56, 0.04), WOOD)
+			shapes.box(Vector3(w * 0.5, 0.58, 0.0), Vector3(w, 0.05, 0.07), WOOD_DARK)
+			for post: int in cells.x + 1:
+				shapes.box(Vector3(clampf(post * cell_m, 0.025, w - 0.025), 0.28, 0.012), Vector3(0.05, 0.54, 0.03), WOOD_DARK)
+		"loft":  # Boards, and the roof's beams.
+			for board: int in cells.x * 2 + 1:
+				shapes.box(Vector3(clampf(board * cell_m * 0.5, 0.01, w - 0.01), tall * 0.5, -0.018), Vector3(0.02, tall - 0.16, 0.01), WOOD)
+			for beam: int in 3:
+				shapes.box(Vector3(w * (beam + 0.5) / 3.0, tall - 0.2, 0.0), Vector3(0.12, 0.24, 0.08), WOOD_DARK)
+		"storey":  # Paint, with a pale rail.
+			shapes.box(Vector3(w * 0.5, 0.42, -0.012), Vector3(w, 0.84, 0.02), Color("#7F7890"))
+			shapes.box(Vector3(w * 0.5, 0.85, 0.0), Vector3(w, 0.05, 0.05), CREAM)
+	shapes.box(Vector3(w * 0.5, 0.05, 0.0), Vector3(w, 0.1, 0.06), WOOD_DARK)
+	shapes.box(Vector3(w * 0.5, tall - 0.14, 0.0), Vector3(w, 0.09, 0.08), WOOD_DARK)
+	shapes.draw(root)
+	var close := Node3D.new()
+	close.name = "Close"
+	var sides := Shapes.new()
+	for x: float in [-0.06, w + 0.06]:
+		sides.box(Vector3(x, tall * 0.5 - 0.06, d * 0.5 - 0.06), Vector3(0.12, tall - 0.12, d + 0.12), WOOD_DARK)
+	sides.draw(close)
+	light(close, Vector3(w * 0.5, tall * 0.7, d + 2.5), 0.7, w + 4.0, Color("#FFEEDD"))
+	root.add_child(close)
+	return root

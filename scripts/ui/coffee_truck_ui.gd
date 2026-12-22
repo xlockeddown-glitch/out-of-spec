@@ -130,7 +130,11 @@ func _ready() -> void:
 	_extras = VBoxContainer.new()
 	column.add_child(_extras)
 	if mode == "talk":
-		var greet: String = "%s: \"%s\"" % [str(CoffeeTruck.row("vendor").get("name", "Posy")), CoffeeOrders.daily_line(GameState.world_seed, GameClock.get_day_index())]
+		var today: int = GameClock.get_day_index()
+		var line: String = StationGifts.said_by(StationGifts.POSY, GameState.station_gifts, today, GameState.world_seed)
+		if line == "":
+			line = CoffeeOrders.daily_line(GameState.world_seed, today)
+		var greet: String = "%s: \"%s\"" % [str(CoffeeTruck.row("vendor").get("name", "Posy")), line]
 		_text(_extras, greet, SMALL, CREAM)
 	var card: PanelContainer = PanelContainer.new()
 	card.add_theme_stylebox_override(&"panel", ScopeTheme.box(CREAM, MINT, 3, 10, 14))

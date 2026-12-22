@@ -16,7 +16,7 @@ func _live(body: Callable) -> String:
 	var players: Array[String] = CoopSession.players.duplicate()
 	FarmCommands.guest = false
 	GameState.local_player_id = HOST
-	var out: Variant = body.call()
+	var out: Variant = await body.call()
 	CoopSession.players.assign(players)
 	GameState.local_player_id = before[1]
 	var back: String = SaveGame.restore(held)
@@ -53,7 +53,7 @@ func _reopen(change: Callable = Callable()) -> String:
 
 
 func test_the_host_is_back_at_the_depth_they_saved_at() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		for case: Array in [[BeltDepth.ZONE, BeltClaim.SCENE_PATH], [MoonDepth.ZONE, MoonCave.SCENE_PATH]]:
 			var haul: String = case[0]
 			_down(haul, 2, 12.0)
@@ -79,7 +79,7 @@ func test_the_host_is_back_at_the_depth_they_saved_at() -> String:
 
 
 func test_a_save_with_no_depth_or_a_wrong_one_opens_at_the_hub_with_the_dose_kept() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		for haul: String in [BeltDepth.ZONE, MoonDepth.ZONE]:
 			for bad: Variant in [null, "2", 2.5, -1, 0, 99, [2]]:
 				_down(haul, 2, 0.0)
@@ -103,7 +103,7 @@ func test_a_save_with_no_depth_or_a_wrong_one_opens_at_the_hub_with_the_dose_kep
 
 
 func test_a_deep_the_farm_has_not_opened_is_refused() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		for case: Array in [[BeltDepth.ZONE, BeltDepth.FIRST_DEEP], [MoonDepth.ZONE, MoonDepth.FIRST_DEEP]]:
 			_down(case[0], 1, 1.0)
 			GameState.lab_xp = 0
@@ -114,7 +114,7 @@ func test_a_deep_the_farm_has_not_opened_is_refused() -> String:
 
 
 func test_away_from_a_haul_nothing_is_noted_and_nothing_moves() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		GameState.shuttle_trips = {}
 		GameState._set_place(HOST, ZonePresence.FARM, 0)
 		if SaveGame.snapshot()["haul_depth"] != 0:
@@ -124,7 +124,7 @@ func test_away_from_a_haul_nothing_is_noted_and_nothing_moves() -> String:
 
 
 func test_a_guest_who_drops_and_comes_back_has_the_dose_they_left_with() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		_down(MoonDepth.ZONE, 1, 0.0)
 		CoopSession.players.assign([HOST, GUEST])
 		GameState.shuttle_trips[GUEST] = { "moon": MoonDepth.ZONE, "ends_at": float(DAY + 2), "expedition": true }
@@ -158,6 +158,8 @@ func _away(moon: String, short_of: String = "") -> void:
 	GameState.lab_xp = GameState.xp_for_level(60 if short_of == "" else GameState.lab_gate_level(short_of) - 1)
 	GameState.shuttle_trips = { HOST: { "moon": moon, "ends_at": GameClock.elapsed_at_hour(DAY, 12.0) } }
 	GameState.player_places.clear()
+	GameState.leave_phobos_deep()
+	GameState.leave_deimos_deep()
 	GameState._set_place(HOST, moon, 0)
 
 
@@ -176,7 +178,7 @@ func _saved_in(path: String) -> Dictionary:
 
 
 func test_below_on_phobos_and_deimos_the_host_is_back_in_the_same_place() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		for case: Array in _decks():
 			_away(case[0])
 			var data: Dictionary = _saved_in(case[2])
@@ -197,7 +199,7 @@ func test_below_on_phobos_and_deimos_the_host_is_back_in_the_same_place() -> Str
 
 
 func test_at_the_hub_of_phobos_or_deimos_a_save_opens_the_hub() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		for case: Array in [[Shuttle.PHOBOS, SceneSwitcher.PHOBOS_SCENE], [Shuttle.DEIMOS, SceneSwitcher.DEIMOS_SCENE]]:
 			_away(case[0])
 			var data: Dictionary = _saved_in(case[1])
@@ -210,7 +212,7 @@ func test_at_the_hub_of_phobos_or_deimos_a_save_opens_the_hub() -> String:
 
 
 func test_a_deck_the_farm_has_not_opened_or_does_not_have_opens_the_hub() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		for case: Array in _decks():
 			var hub: String = ZoneData.hub_scene(StringName(case[0]))
 			_away(case[0], case[3])
@@ -231,7 +233,7 @@ func test_a_deck_the_farm_has_not_opened_or_does_not_have_opens_the_hub() -> Str
 
 
 func test_a_day_trip_that_is_over_opens_the_farm_from_below_too() -> String:
-	return _live(func() -> String:
+	return await _live(func() -> String:
 		for case: Array in _decks():
 			_away(case[0])
 			var data: Dictionary = _saved_in(case[2])
@@ -240,3 +242,126 @@ func test_a_day_trip_that_is_over_opens_the_farm_from_below_too() -> String:
 			if why != "" or SaveGame.open_scene != SceneSwitcher.FARM_SCENE or not (GameState.get(case[4]) as Dictionary).is_empty():
 				return "%s: '%s', opened %s." % [case[2], why, SaveGame.open_scene]
 		return "")
+
+
+# --- The service tunnel, and the dust ------------------------------------------------------
+
+func test_saved_in_the_phobos_service_tunnel_the_host_is_back_at_its_hub_end() -> String:
+	return await _live(func() -> String:
+		_away(Shuttle.PHOBOS)
+		var data: Dictionary = _saved_in(PhobosServiceTunnel.SCENE_PATH)
+		GameState.strays_caught = {}
+		var spot: int = PhobosServiceTunnel.stray_indices_for_day(GameClock.get_day_index())[0]
+		data["farm"]["strays_caught"] = { "day": GameClock.get_day_index(), "ids": [spot] }
+		PhobosServiceTunnel.arrive_at_deep_hatch = true  # Left over from another farm.
+		var why: String = SaveGame.restore(data)
+		if why != "" or data["haul_depth"] != 0 or SaveGame.open_scene != PhobosServiceTunnel.SCENE_PATH or GameState.place_of(HOST) != Shuttle.PHOBOS:
+			return "'%s', saved %s down, opened %s." % [why, data["haul_depth"], SaveGame.open_scene]
+		if not GameState._on_phobos_deck.is_empty():
+			return "The tunnel is not a station deck."
+		var tunnel: PhobosServiceTunnel = await _opened()
+		var at: Vector3 = tunnel.walker.position
+		var gone: bool = not tunnel.stray_nodes[tunnel.stray_indices.find(spot)].visible
+		tunnel.free()
+		if at.distance_to(PhobosServiceTunnel.ARRIVE_AT) > 0.5:
+			return "They stand at %s, not at the hub's end." % at
+		if not gone:
+			return "A stray caught today is back."
+		# On Deimos, on the farm, or with the trip over, the tunnel's name opens nothing there.
+		_away(Shuttle.DEIMOS)
+		SaveGame.restore(_saved_in(PhobosServiceTunnel.SCENE_PATH))
+		if SaveGame.open_scene != SceneSwitcher.DEIMOS_SCENE:
+			return "On Deimos it opened %s." % SaveGame.open_scene
+		data["farm"]["shuttle_trips"][HOST]["ends_at"] = float(data["clock"]["elapsed_days"]) - 0.01
+		why = SaveGame.restore(data)
+		return "" if why == "" and SaveGame.open_scene == SceneSwitcher.FARM_SCENE else "A trip that is over opened %s." % SaveGame.open_scene)
+
+
+## The scene the save opens, up and running.
+func _opened() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	var scene: Node = (load(SaveGame.open_scene) as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	for i: int in 3:
+		await tree.process_frame
+	return scene
+
+
+func _wipe(moon: String, who: String = HOST) -> String:
+	return GameState.wipe_phobos_dust(who) if moon == Shuttle.PHOBOS else GameState.wipe_deimos_dust(who)
+
+
+func _dusty(moon: String, who: String = HOST) -> bool:
+	return GameState.is_phobos_dusty(who) if moon == Shuttle.PHOBOS else GameState.is_deimos_dusty(who)
+
+
+## What the first find there would pay now, taken for real.
+func _paid(moon: String, depth: int) -> Array[int]:
+	var day: int = GameClock.get_day_index()
+	var before: int = GameState.credits
+	if moon == Shuttle.DEIMOS:
+		for crate: Dictionary in DeimosDepth.layout(GameState.world_seed, day)["crates"]:
+			if not crate["locked"] and not crate["mislabeled"]:
+				GameState.open_deimos_crate(crate["id"], day)
+				return [GameState.credits - before, DeimosDepth.reward_credits(crate["kind"])]
+		return []
+	var layout: Dictionary = PhobosDepth.layout(GameState.world_seed, day) if depth == 1 else PhobosDepth2.layout(GameState.world_seed, day)
+	var find: Dictionary = layout["finds"][0]
+	GameState.take_phobos_find(find["id"], day)
+	return [GameState.credits - before, PhobosDepth.reward_credits(find["kind"]) if depth == 1 else PhobosDepth2.reward_credits(find["kind"])]
+
+
+func test_wiped_lenses_are_still_wiped_after_a_save_below() -> String:
+	return await _live(func() -> String:
+		for case: Array in _decks():
+			for wiped: bool in [true, false]:
+				_away(case[0])
+				GameState.enter_phobos_deep() if case[0] == Shuttle.PHOBOS else GameState.enter_deimos_deep()
+				if wiped and _wipe(case[0]) != "":
+					return "%s: the set-up could not wipe." % case[2]
+				var data: Dictionary = _saved_in(case[2])
+				var why: String = SaveGame.restore(data)
+				if why != "" or SaveGame.open_scene != case[2]:
+					return "%s: '%s', opened %s." % [case[2], why, SaveGame.open_scene]
+				# The scene asks the host to let them in once more as it opens.
+				var scene: Node = await _opened()
+				var shown: bool = scene.get(&"dusty")
+				var says: String = (scene.get(&"_hint") as Label).text
+				scene.free()
+				if _dusty(case[0]) == wiped or shown == wiped:
+					return "%s, wiped %s: dusty is %s, and the screen says %s." % [case[2], wiped, _dusty(case[0]), shown]
+				if says.begins_with("Dusty") == wiped and case[1] == 1:
+					return "%s, wiped %s, and it says: %s" % [case[2], wiped, says]
+				var paid: Array[int] = _paid(case[0], case[1])
+				if paid.is_empty() or (paid[0] == paid[1]) != wiped:
+					return "%s, wiped %s: a find paid %s." % [case[2], wiped, paid]
+		return "")
+
+
+func test_a_save_without_the_wipe_or_with_a_wrong_one_is_dusty_and_only_the_host_is_kept() -> String:
+	return await _live(func() -> String:
+		for case: Array in _decks():
+			for bad: Variant in [null, "yes", 1, [true]]:
+				_away(case[0])
+				GameState.enter_phobos_deep() if case[0] == Shuttle.PHOBOS else GameState.enter_deimos_deep()
+				_wipe(case[0])
+				var data: Dictionary = _saved_in(case[2])
+				if data["lens_wiped"] != true:
+					return "%s: the save says %s." % [case[2], data["lens_wiped"]]
+				data["lens_wiped"] = bad
+				if bad == null:
+					data.erase("lens_wiped")
+				if SaveGame.restore(data) != "" or SaveGame.open_scene != case[2] or not _dusty(case[0]):
+					return "%s with %s: opened %s, dusty %s." % [case[2], bad, SaveGame.open_scene, _dusty(case[0])]
+			# A friend's wipe is not the host's.
+			_away(case[0])
+			GameState.shuttle_trips[GUEST] = GameState.shuttle_trips[HOST].duplicate()
+			GameState._set_place(GUEST, case[0], 0)
+			for who: String in [HOST, GUEST]:
+				GameState.enter_phobos_deep(who) if case[0] == Shuttle.PHOBOS else GameState.enter_deimos_deep(who)
+			_wipe(case[0], GUEST)
+			if _dusty(case[0], GUEST) or _saved_in(case[2])["lens_wiped"]:
+				return "%s: a friend's wipe was saved as the host's." % case[2]
+		# At the hub there is nothing to keep.
+		_away(Shuttle.PHOBOS)
+		return "" if _saved_in(SceneSwitcher.PHOBOS_SCENE)["lens_wiped"] == false else "Nobody wiped at the hub.")

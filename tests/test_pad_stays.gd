@@ -121,6 +121,10 @@ func _panels() -> Dictionary:
 		holder.add_child(panel)
 		panel.open()
 		return panel
+	out["Long List, gifts"] = func(holder: Node) -> Control:
+		var panel: LongListUI = out["Long List"].call(holder)
+		panel.turn_to(1)
+		return panel
 	out["Actions menu"] = func(holder: Node) -> Control:
 		var panel := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
 		holder.add_child(panel)
@@ -157,6 +161,15 @@ func _panels() -> Dictionary:
 		holder.add_child(panel)
 		panel.open()
 		return panel
+	for jar: int in [3000, OwnMoon.price()]:
+		out["Lots, %d in the jar" % jar] = func(holder: Node) -> Control:
+			GameState.shuttle_licensed = true
+			GameState.own_moon = { "jar": jar }
+			var panel := LongListUI.new()
+			holder.add_child(panel)
+			panel.open()
+			panel.turn_to(1 + panel._pages.find_custom(func(page: LongListPage) -> bool: return page is LotsPage))
+			return panel
 	out["Catch log"] = func(holder: Node) -> Control:
 		return FishingUI.open_log(holder)
 	return out

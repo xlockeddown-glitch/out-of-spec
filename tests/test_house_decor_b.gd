@@ -310,19 +310,12 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 	_fixtures._expect(problems, panel.visible, true)
 	_fixtures._expect(problems, camera != dome_camera, true)
 	var chair: Node3D = wing.get_node("Pieces/Piece_decor_shop_chair")
-	var decor_label: Label3D = chair.find_children("*", "Label3D", false, false).front()
-	var original: Basis = camera.global_basis
-	for angle: float in [0.4, -0.4, 0.0]:
-		camera.global_basis = original.rotated(Vector3.RIGHT, angle)
-		await tree.process_frame
-		await tree.process_frame
-		# Label3D reads on its +Z face (billboard basis = camera basis). +Z must point toward the camera and X must match, or the text is mirrored.
-		var visible_normal: Vector3 = decor_label.global_basis.z
-		if not decor_label.global_basis.x.is_equal_approx(camera.global_basis.x):
-			problems.append("The chair label text is mirrored at %s." % angle)
-		var toward_camera: Vector3 = camera.global_position - decor_label.global_position
-		if visible_normal.dot(toward_camera) <= 0.0:
-			problems.append("The chair label must face the house camera at %s." % angle)
+	_fixtures._expect(problems, chair.find_children("*", "Label3D", true, false), [])
+	wing._name_piece(chair)
+	_fixtures._expect(problems, wing._tag.visible, true)
+	_fixtures._expect(problems, wing._tag.text, "Chair")
+	# The name lies in the camera's plane, so it is neither slanted nor mirrored.
+	_fixtures._expect(problems, wing._tag.global_basis.is_equal_approx(camera.global_basis), true)
 	for section: Array in [[HouseUI.TAB_ROOMS, "Loft"], [HouseUI.TAB_BUY, "Bunk"], [HouseUI.TAB_PLACED, "Chair"],
 			[HouseUI.TAB_FISH, "Tilapia"], [HouseUI.TAB_DISHES, "Reed Porridge"]]:
 		panel._show_tab(section[0])
@@ -349,7 +342,7 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 					problems.append("Floor %d cell %d,%d is out of reach at %s." % [floor_idx, x, y, screen])
 		for slab: Node3D in wing.get_node("Rooms").get_children():
 			if slab.name.begins_with("Floor"):
-				_fixtures._expect(problems, slab.visible, int(slab.get_meta(&"floor")) <= floor_idx)
+				_fixtures._expect(problems, slab.visible, int(slab.get_meta(&"floor")) == floor_idx)
 	panel._show_tab(HouseUI.TAB_PETS)
 	_fixtures._expect(problems, _button(panel, "Place a pet bed first").disabled, true)
 	_fixtures._expect(problems, farm.decor_found, {})
@@ -410,11 +403,9 @@ func test_dome_house_first_open_camera_removal_and_pet_swap() -> String:
 		_fixtures._expect(problems, viewport.get_camera_3d(), dome_camera)
 	_fixtures._expect(problems, farm.buy_decor("decor_shop_rug", who), "")
 	_fixtures._expect(problems, farm.place_decor("decor_shop_rug", Vector3i.ZERO, 0, who), "")
-	var rug: Node3D = wing.get_node("Pieces/Piece_decor_shop_rug")
-	var rug_mesh: MeshInstance3D = rug.get_child(0)
 	wing.start_placement("decor_shop_rug", 0)
-	_fixtures._expect(problems, (wing._ghost.mesh as BoxMesh).size.y, (rug_mesh.mesh as BoxMesh).size.y)
-	_fixtures._expect(problems, (rug_mesh.mesh as BoxMesh).size.y < 0.1, true)
+	_fixtures._expect(problems, is_equal_approx((wing._ghost.mesh as BoxMesh).size.y, DecorLook.height("decor_shop_rug")), true)
+	_fixtures._expect(problems, DecorLook.height("decor_shop_rug") < 0.1, true)
 	var sign: Label3D = wing.get_node("HouseDoor/Title")
 	_fixtures._expect(problems, sign.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
 	viewport.free()

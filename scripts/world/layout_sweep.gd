@@ -245,6 +245,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	quill_ship.free()
 	for prop: Rect2 in WonkyColony.footprints():  # the collapse: not solid, but nobody wants them in a lane
 		_box(result, prop.get_center(), prop.size * 0.5, "wonky colony")
+	for id: String in StationGifts.ids():  # as if the farm had given all of them
+		for part: Dictionary in StationGifts.parts(id):
+			var ground: Rect2 = StationGifts.footprint(part)
+			_box(result, ground.get_center(), ground.size * 0.5, "station gift " + id)
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 

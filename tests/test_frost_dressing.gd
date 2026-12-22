@@ -363,6 +363,50 @@ func test_seed_sweep_keeps_all_kinds_clear() -> String:
 	return ""
 
 
+## Slice 422's house: a ridge or a pool lay on its ground on 53 of these farms, some at the door.
+## Only what lay there has moved, and every farm still has each pool to fish in.
+func test_nothing_frozen_lies_on_the_quiet_houses_ground_and_the_rest_stays() -> String:
+	var moved: int = 0
+	var door := LandmarkDressing.footprint(QuietCase.DOOR_AT, Vector2.ONE * FrostDressing.DOOR_CLEAR_M)
+	for world_seed: int in range(60) + [2043]:
+		FrostDressing.reset()
+		var feet: Dictionary[String, Rect2] = FrostDressing.feature_footprints(world_seed)
+		for label: String in feet:
+			if feet[label].intersects(QuietHouseDoor.footprint()) or feet[label].intersects(door):
+				return "Seed %d: %s lies at the Quiet House." % [world_seed, label]
+		# As it was before the house's ground was kept clear.
+		var before: Dictionary[String, Rect2] = {}
+		if world_seed == 0:
+			for i: int in FrostDressing.ROCKS.size():
+				before["Rock_%d" % i] = FrostDressing._footprint(FrostDressing.ROCKS[i])
+		var blockers: Dictionary = FrostDressing._blockers(world_seed)
+		for kind: int in [FrostDressing.Kind.RIDGE, FrostDressing.Kind.HEAVE, FrostDressing.Kind.POOL, FrostDressing.Kind.BOULDERS, FrostDressing.Kind.VENT, FrostDressing.Kind.ROCK]:
+			for i: int in FrostDressing.ROCKS.size() if kind == FrostDressing.Kind.ROCK else FrostDressing.FEATURE_COUNT:
+				var label: String = "%s_%d" % [FrostDressing.KIND_NAMES[kind], i]
+				var found: Dictionary = {} if before.has(label) else FrostDressing._first_clear(world_seed, kind * 16 + i, 0, blockers, before)
+				if not found.is_empty():
+					before[label] = FrostDressing._footprint(found["shape"])
+		if before.keys() != feet.keys():
+			return "Seed %d: something came or went." % world_seed
+		for label: String in feet:
+			if before[label].intersects(QuietHouseDoor.footprint()) or before[label].intersects(door):
+				moved += 1
+			elif before[label] != feet[label]:
+				return "Seed %d: %s moved, and it was in nobody's way." % [world_seed, label]
+		var pools: int = 0
+		for feature: Dictionary in FrostDressing._layout(world_seed).features:
+			var shape: Vector4 = feature["shape"]
+			if feet[feature["label"]] != FrostDressing._footprint(shape):
+				return "Seed %d: %s is drawn off its footprint." % [world_seed, feature["label"]]
+			if feature["kind"] == FrostDressing.Kind.POOL:
+				pools += 1
+				if FrostDressing.pool_near(Vector2(shape.x, shape.y), 0.0, world_seed) != feature:
+					return "Seed %d: %s can't be fished in." % [world_seed, feature["label"]]
+		if pools != FrostDressing.FEATURE_COUNT:
+			return "Seed %d has %d pools." % [world_seed, pools]
+	return "" if moved > 60 else "Only %d things ever lay there, so this test shows little." % moved
+
+
 func test_scatter_reserves_the_requested_seeds_footprints() -> String:
 	for world_seed: int in [0, 11, 222, 0, 11]:
 		if world_seed == 0:

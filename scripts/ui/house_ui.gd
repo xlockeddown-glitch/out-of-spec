@@ -291,11 +291,10 @@ func _placed_rows() -> Array:
 			continue
 		var placed: Dictionary = entry
 		var id: String = str(placed.get("piece", ""))
-		var cell: Vector2i = placed.get("cell", Vector2i.ZERO)
-		var at := Vector3i(cell.x, cell.y, int(placed.get("floor", 0)))
+		var at: Vector3i = House.address(placed)
 		var key: String = "piece %d,%d,%d" % [at.x, at.y, at.z]
 		out.append(_row(key, str(House.piece(id).get("name", id)), "%s, %s from the left, %s from the back." % [
-				floor_names[at.z], SP811.integer(at.x + 1), SP811.integer(at.y + 1)],
+				floor_names[int(placed.get("floor", 0))], SP811.integer(at.x + 1), SP811.integer(at.y + 1)],
 			[_button(key + " move", "MOVE", _move.bind(id, at, int(placed.get("rot", 0)))),
 			_button(key + " remove", "REMOVE", _remove.bind(at), true, true)]))
 	if out.is_empty():

@@ -350,8 +350,11 @@ func test_dust_cuts_pay_until_wiped_reclogs_next_trip_and_never_blocks_leaving()
 		var base1: int = PhobosDepth.reward_credits(str(f1["kind"]), false)
 		if gs.take_phobos_find(str(f1["id"]), day) != "" or gs.credits != cr1 + base1:
 			return "Wiped take must pay full credits."
+		# The deck's own scene asks again as it opens: that is no new trip.
+		if gs.enter_phobos_deep() != "" or gs.is_phobos_dusty():
+			return "Asked for again on the deck, enter_phobos_deep must keep the wipe."
 		# A new trip down reclogs dust.
-		if gs.enter_phobos_deep() != "" or not gs.is_phobos_dusty():
+		if gs.leave_phobos_deep() != "" or gs.enter_phobos_deep() != "" or not gs.is_phobos_dusty():
 			return "enter_phobos_deep must mark the new trip dusty again."
 		var cr2: int = gs.credits
 		var cut2: int = PhobosDepth.reward_credits(str(f2["kind"]), true)
