@@ -240,6 +240,8 @@ static func note_name(note: Dictionary) -> String:
 ## to get one. A guest's copy of the farm may hold fewer records than the host's.
 static func farm_line(entry: Dictionary) -> String:
 	var kind: String = str(entry.get("record", "calibration"))
+	if kind == "care":
+		return SpiderCare.book_line(GameState, str(entry["id"]))  # the tarantulas' pages are about no record
 	var log: Array[Dictionary] = GameState.cal_log
 	for i: int in range(log.size() - 1, -1, -1):
 		var record: Dictionary = log[i]
