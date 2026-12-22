@@ -5310,10 +5310,11 @@ func update_quests(present: Array[String] = [], offers: bool = true, played: Dic
 func update_quests_on_load() -> void:
 	if FarmCommands.guest:
 		return
+	# First of all, so that the oldest saves (from before quests_known) are settled too.
+	QuestEngine.settle_bases(self, players_present())
 	if quests_known.is_empty():
 		update_quests()
 		return
-	QuestEngine.settle_bases(self, players_present())
 	var fresh: Array[String] = QuestEngine.unknown_ids(quests_known)
 	_downstream_notice()
 	# An empty `fresh` must not mean "offer all": no offers then.
@@ -5937,6 +5938,10 @@ const JOB_WEARS: Dictionary[String, Array] = {
 const ROBOT_SILK_COUNT: String = "robot_silk_today:"
 ## The most spools the farm's robots take from one tank from one 06:00 to the next [PLACEHOLDER].
 const ROBOT_SPOOLS_A_TANK: int = 1
+## With this many whole spools of one spider in stock, robots leave her next one in the tank
+## [PLACEHOLDER]. The most the farm can want of one kind at once: every workshop recipe with silk
+## (19), four robots and the relay. The Larder's colony (LARDER_COLONY_SIZE) is 6.
+const SILK_SHELF: int = 24
 ## How many tanks the morning's silk line names [PLACEHOLDER].
 const ROBOT_SILK_NAMES: int = 4
 ## A "due" card starts this many days before its instrument is due [PLACEHOLDER].
@@ -6427,12 +6432,35 @@ func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: 
 ## Orin's Terracotta Knee asks for a spool the player collects, so while that step is open
 ## robots leave her tank alone.
 func _robot_spool_tank() -> String:
-	if is_spool_ready() and _robot_silk_today(String(dome_species_id)) < ROBOT_SPOOLS_A_TANK:
+	if is_spool_ready() and _robot_silk_today(String(dome_species_id)) < ROBOT_SPOOLS_A_TANK and not silk_shelf_full(String(dome_species_id)):
 		return "main"
 	for id: Variant in enclosures:
 		if is_enclosure_spool_ready(str(id)) and _robot_silk_today(str(id)) < ROBOT_SPOOLS_A_TANK and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
-				and not "collect" in quest_state[TERRACOTTA_KNEE]["steps_done"]):
+				and not "collect" in quest_state[TERRACOTTA_KNEE]["steps_done"]) and not silk_shelf_full(str(id)):
 			return str(id)
+	return ""
+
+
+## Are SILK_SHELF whole spools of this spider in stock? Damaged ones don't count: no quest takes them.
+func silk_shelf_full(species: String) -> bool:
+	var whole: int = 0
+	for i: int in _spool_species.size():
+		if _spool_species[i] == StringName(species) and not _is_spool_damaged(i):
+			whole += 1
+			if whole >= SILK_SHELF:
+				return true
+	return false
+
+
+## Why a ready spool stays in this tank ("main" or a species), as one more status line, or "".
+## Only for a farm with a robot that would fetch it.
+func silk_shelf_line(tank: String) -> String:
+	var main: bool = tank == "main"
+	if not (is_spool_ready() if main else is_enclosure_spool_ready(tank)) or not silk_shelf_full(String(dome_species_id) if main else tank):
+		return ""
+	for id: String in robots:
+		if robots[id]["state"] == "released" and robot_cards(id).any(func(card: Dictionary) -> bool: return card["job"] == JOB_COLLECT):
+			return "\nThe silk shelf is full, so robots leave this spool"  # [PLACEHOLDER]
 	return ""
 
 
@@ -6464,7 +6492,8 @@ func _robot_collect(robot_id: String, player_id: String) -> void:
 
 
 ## 06:00: one line on the silk the robots brought in during the day that ended, and from
-## whom, or nothing. The day's counts are then taken out, which starts the next round.
+## whom, with the shelves that filled up, or nothing. The day's counts are then taken out,
+## which starts the next round.
 func _post_robot_silk() -> void:
 	var by_species: Dictionary[String, int] = {}
 	for who: Variant in action_counts:
@@ -6475,7 +6504,9 @@ func _post_robot_silk() -> void:
 				by_species[species] = by_species.get(species, 0) + int(counts[key]["count"])
 				counts.erase(key)
 	if not by_species.is_empty():
-		post_phone(robot_silk_text(by_species))
+		var full: Array[String] = []
+		full.assign(by_species.keys().filter(silk_shelf_full))
+		post_phone(robot_silk_text(by_species) + silk_full_text(full))
 
 
 ## "ROBOT: 12 silk spools brought in yesterday: Curlyhair 7, Cobalt Sentinel 5." The first
@@ -6492,6 +6523,18 @@ static func robot_silk_text(by_species: Dictionary[String, int]) -> String:
 	if total > named:
 		parts.append("other tanks %s" % SP811.integer(total - named))
 	return "ROBOT: %s silk spool%s brought in yesterday: %s." % [SP811.integer(total), "" if total == 1 else "s", ", ".join(parts)]
+
+
+## " The silk shelf is full: Curlyhair, Cobalt Sentinel." after the morning's line, or "" [PLACEHOLDER].
+static func silk_full_text(full: Array[String]) -> String:
+	if full.is_empty():
+		return ""
+	var names: PackedStringArray = []
+	for species: String in full.slice(0, ROBOT_SILK_NAMES):
+		names.append(Substrates.species_name(species))
+	if full.size() > ROBOT_SILK_NAMES:
+		names.append("%s more" % SP811.integer(full.size() - ROBOT_SILK_NAMES))
+	return " The silk shelf is full: %s." % ", ".join(names)
 
 
 func _wear_robot(robot_id: String, job: String) -> void:
@@ -14132,7 +14175,7 @@ func enclosure_text(species_id: String) -> String:
 	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		away if away != "" else shown_pause_reason(species_id))
-	var bed: String = substrate_line(species_id)
+	var bed: String = substrate_line(species_id) + silk_shelf_line(species_id)
 	if species_id == VentSpider.SPECIES:
 		return line + ". " + VentSpider.WORDS["tank"] + bed
 	# One plain line says where it came from (no full stop: the caller ends the sentence).

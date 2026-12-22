@@ -560,7 +560,7 @@ func _refresh_status() -> void:
 			"TEMPERATURE", _temp_label, _temp_band_label)
 
 	_molt_bar.value = GameState.molt_progress
-	_molt_label.text = GameState.molt_text() + GameState.substrate_line("main")
+	_molt_label.text = GameState.molt_text() + GameState.substrate_line("main") + GameState.silk_shelf_line("main")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	if GameState.relay_silk_word() != "":
 		relay_text += ", " + GameState.relay_silk_word().to_upper()
