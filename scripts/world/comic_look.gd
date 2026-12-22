@@ -46,7 +46,11 @@ var _environment_before: Environment
 var _sun_blur_before: float = 1.0
 var _sun_reversed_before: bool = false
 var _sun_normal_bias_before: float = 2.0
-var _offset_before := Vector2.ZERO
+## The camera's offset without the nudge and with it. Others move the offset too (the phone, the
+## freight launch), so the nudge is only in while the picture is drawn (see _process).
+var _offset_without := Vector2.ZERO
+var _offset_nudged := Vector2.ZERO
+var _is_nudged: bool = false
 var _on: bool = false
 
 
@@ -127,6 +131,8 @@ func _set_up(camera: Camera3D, scope: Node) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# After the camera has moved for this frame.
 	process_priority = 100
+	# The sharpness and the window can change in the pause menu.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var suns: Array[Node] = scope.find_children("*", "DirectionalLight3D", true, false)
 	if not suns.is_empty():
 		_sun = suns[0] as DirectionalLight3D
@@ -195,18 +201,21 @@ func _turn(on: bool) -> void:
 		return
 	_on = on
 	_draw_rims(on)
+	_take_nudge_out()
+	for at_start: Signal in [get_tree().process_frame, get_tree().physics_frame]:
+		if on:
+			at_start.connect(_take_nudge_out)
+		else:
+			at_start.disconnect(_take_nudge_out)
 	if is_instance_valid(_camera):
 		var cute := _camera.get_node_or_null(^"CutePost") as Node3D
 		if cute != null:
 			cute.visible = not on
 		if on:
 			_environment_before = _camera.environment
-			_offset_before = Vector2(_camera.h_offset, _camera.v_offset)
 			_camera.environment = _comic_environment
 		else:
 			_camera.environment = _environment_before
-			_camera.h_offset = _offset_before.x
-			_camera.v_offset = _offset_before.y
 	if is_instance_valid(_sun):
 		if on:
 			_sun_blur_before = _sun.shadow_blur
@@ -269,20 +278,39 @@ func _remove() -> void:
 
 ## Thin dark lines crawl if the picture moves by part of a pixel. So the view is nudged, by half
 ## a pixel at most, to where the world lands on whole pixels. The camera itself does not move.
+## The nudge goes in last and comes out before anything else runs in the next frame.
 func _process(_delta: float) -> void:
+	_take_nudge_out()
 	if not _on or _camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		return
-	var nudge: Vector2 = pixel_nudge(_camera, get_viewport().get_texture().get_size())
-	_camera.h_offset = _offset_before.x + nudge.x
-	_camera.v_offset = _offset_before.y + nudge.y
+	var view: Viewport = get_viewport()
+	var nudge: Vector2 = pixel_nudge(_camera, view.get_texture().get_size(), view.scaling_3d_scale)
+	_offset_without = Vector2(_camera.h_offset, _camera.v_offset)
+	_camera.h_offset += nudge.x
+	_camera.v_offset += nudge.y
+	_offset_nudged = Vector2(_camera.h_offset, _camera.v_offset)
+	_is_nudged = true
 
 
-## How far right and up, in metres, to the nearest whole pixel of the world.
-static func pixel_nudge(camera: Camera3D, view_px: Vector2) -> Vector2:
-	var across_px: float = view_px.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else view_px.x
-	if across_px <= 0.0:
+## An offset that somebody has set since then is theirs, and stays.
+func _take_nudge_out() -> void:
+	if not _is_nudged or not is_instance_valid(_camera):
+		return
+	_is_nudged = false
+	if _camera.h_offset == _offset_nudged.x:
+		_camera.h_offset = _offset_without.x
+	if _camera.v_offset == _offset_nudged.y:
+		_camera.v_offset = _offset_without.y
+
+
+## How far right and up, in meters, to the nearest whole pixel of the world. `view_px` is the size
+## of the picture on screen, `sharpness` the share of it that the world is drawn at.
+static func pixel_nudge(camera: Camera3D, view_px: Vector2, sharpness: float = 1.0) -> Vector2:
+	var drawn_px: Vector2 = (view_px * sharpness).floor()
+	if drawn_px.x < 1.0 or drawn_px.y < 1.0:
 		return Vector2.ZERO
-	var pixel_m: float = camera.size / across_px
+	var by_height: bool = camera.keep_aspect == Camera3D.KEEP_HEIGHT
+	var view_m: Vector2 = view_px * camera.size / (view_px.y if by_height else view_px.x)
 	var axes: Basis = camera.global_basis.orthonormalized()
-	var at := Vector2(camera.global_position.dot(axes.x), camera.global_position.dot(axes.y))
-	return at.snapped(Vector2.ONE * pixel_m) - at
+	var at := Vector2(camera.global_position.dot(axes.x) + camera.h_offset, camera.global_position.dot(axes.y) + camera.v_offset)
+	return at.snapped(view_m / drawn_px) - at

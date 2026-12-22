@@ -4,6 +4,7 @@ extends RefCounted
 
 const SHADERS: Array[String] = ["res://assets/shaders/comic_post.gdshader", "res://assets/shaders/comic_sky.gdshader",
 	"res://assets/shaders/comic_rim.gdshader", "res://assets/shaders/comic_sprite_rim.gdshader"]
+const VIEW_PX := Vector2i(1280, 720)
 ## Everything that saves or sends game state.
 const SHARED: Array[String] = ["SaveGame", "FarmSync", "GameState", "CoopSync"]
 
@@ -12,21 +13,24 @@ const SHARED: Array[String] = ["SaveGame", "FarmSync", "GameState", "CoopSync"]
 func _with_settings(check: Callable) -> String:
 	var previous: String = GameSettings.path
 	var forced: int = CuteLook._forced
+	var sharpness: float = (Engine.get_main_loop() as SceneTree).root.scaling_3d_scale
 	GameSettings.path = "user://test_comic_look.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	GameSettings.set_reduced_effects(false)
-	var result: Variant = check.call()
+	var result: Variant = await check.call()
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = previous
 	GameSettings.reset()
 	CuteLook._forced = forced
+	(Engine.get_main_loop() as SceneTree).root.scaling_3d_scale = sharpness
 	return result if result is String else "The check did not finish"
 
 
-## Runs `check(place, camera)` in a small lit place with the game's camera.
+## Runs `check(place, camera)` in a small lit place with the game's camera. It has a view of its
+## own, named as in the game so that the sharpness setting finds it.
 func _in_a_place(check: Callable) -> String:
-	return _with_settings(func() -> String:
+	return await _with_settings(func() -> String:
 		var place := Node3D.new()
 		var world := WorldEnvironment.new()
 		world.name = "World"
@@ -38,10 +42,56 @@ func _in_a_place(check: Callable) -> String:
 		var camera := IsoCamera.new()
 		camera.name = "Camera"
 		place.add_child(camera)
-		(Engine.get_main_loop() as SceneTree).root.add_child(place)
-		var result: Variant = check.call(place, camera)
-		place.free()
+		var scene := Node.new()
+		var frame := Control.new()
+		frame.name = "WorldView"
+		scene.add_child(frame)
+		var view := SubViewport.new()
+		view.name = "WorldViewport"
+		view.size = VIEW_PX
+		view.own_world_3d = true
+		frame.add_child(view)
+		view.add_child(place)
+		(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+		camera.make_current()
+		var result: Variant = await check.call(place, camera)
+		scene.free()
 		return result if result is String else "The check did not finish")
+
+
+## Goes on once the nodes have had their frame, with the camera as the picture is drawn from it.
+func _drawn_frame() -> void:
+	await (Engine.get_main_loop() as SceneTree).create_timer(0.0).timeout
+
+
+## How far the world is from whole drawn pixels, in shares of one: across, up.
+func _off_pixel(camera: Camera3D, sharpness: float) -> Vector2:
+	var pixel_m: float = camera.size / (VIEW_PX.y * sharpness)
+	var axes: Basis = camera.global_basis.orthonormalized()
+	var at := Vector2(camera.global_position.dot(axes.x) + camera.h_offset, camera.global_position.dot(axes.y) + camera.v_offset) / pixel_m
+	return (at - at.round()).abs()
+
+
+## Walks the camera in uneven steps and says when a frame is not drawn on whole pixels.
+func _walk_on_pixels(camera: Camera3D, sharpness: float) -> String:
+	var pixel_m: float = camera.size / (VIEW_PX.y * sharpness)
+	for step: float in [0.21, 0.37, 0.81, 1.43]:
+		camera.global_position += (camera.global_basis.x + camera.global_basis.y * 0.6) * step * pixel_m
+		await _drawn_frame()
+		var off: Vector2 = _off_pixel(camera, sharpness)
+		if maxf(off.x, off.y) > 0.03:
+			return "At sharpness %s a frame is drawn %s of a pixel off" % [sharpness, off]
+	return ""
+
+
+## Moves the picture a bit more each frame, on top of what it finds.
+class Lifter extends Node:
+	var camera: Camera3D
+	var frames: int = 0
+
+	func _process(_delta: float) -> void:
+		camera.v_offset += 0.125
+		frames += 1
 
 
 func _quads(camera: Camera3D) -> int:
@@ -68,7 +118,7 @@ func test_the_shaders_load() -> String:
 
 
 func test_leaving_puts_everything_back() -> String:
-	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		var world := place.get_node(^"World") as WorldEnvironment
 		var sun := place.get_node(^"Sun") as DirectionalLight3D
 		var cute := camera.get_node_or_null(^"CutePost") as Node3D
@@ -82,6 +132,12 @@ func test_leaving_puts_everything_back() -> String:
 		ComicLook.enter(camera, place, 0.0)
 		if _quads(camera) != 1 or (cute != null and cute.visible):
 			return "The comic pass did not take the cute one's place"
+		var walked: String = await _walk_on_pixels(camera, 1.0)
+		if walked != "":
+			return walked
+		if camera.h_offset == 0.0 or camera.v_offset == 0.0:
+			return "The view is not nudged, so there is nothing to put back"
+		camera_before["transform"] = camera.transform
 		if _values(sun) == sun_before:
 			return "The sun did not change while the look was on"
 		if camera.environment == null or camera.environment == environment:
@@ -97,7 +153,7 @@ func test_leaving_puts_everything_back() -> String:
 
 
 func test_removing_the_look_puts_a_shared_sun_back() -> String:
-	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		var world := place.get_node(^"World") as WorldEnvironment
 		var sun := place.get_node(^"Sun") as DirectionalLight3D
 		var world_before: Dictionary = _values(world.environment)
@@ -106,6 +162,11 @@ func test_removing_the_look_puts_a_shared_sun_back() -> String:
 		var look: ComicLook = ComicLook.enter(camera, place, 0.0)
 		if _values(sun) == sun_before:
 			return "The sun did not change while the look was on"
+		camera.position += Vector3(0.0123, 0.0071, 0.0)
+		camera_before["transform"] = camera.transform
+		await _drawn_frame()
+		if camera.h_offset == 0.0:
+			return "The view is not nudged, so there is nothing to put back"
 		camera.remove_child(look)
 		look.free()
 		if _values(sun) != sun_before or _values(world.environment) != world_before or _values(camera) != camera_before:
@@ -119,7 +180,7 @@ func test_removing_the_look_puts_a_shared_sun_back() -> String:
 
 
 func test_entering_twice_makes_one_pass() -> String:
-	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		var first: ComicLook = ComicLook.enter(camera, place, 0.0)
 		var second: ComicLook = ComicLook.enter(camera, place, 0.0)
 		if first != second or _quads(camera) != 1:
@@ -130,7 +191,7 @@ func test_entering_twice_makes_one_pass() -> String:
 
 
 func test_only_full_hatches() -> String:
-	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		var cute := camera.get_node_or_null(^"CutePost") as Node3D
 		var look: ComicLook = ComicLook.enter(camera, place, 0.0)
 		var children: int = camera.get_child_count()
@@ -150,7 +211,7 @@ func test_only_full_hatches() -> String:
 
 
 func test_reduced_effects_hold_it_at_light() -> String:
-	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		GameSettings.set_comic_look(2)
 		var look: ComicLook = ComicLook.enter(camera, place, 0.0)
 		if (look.material_override as ShaderMaterial).get_shader_parameter(&"hatch") == null:
@@ -167,7 +228,7 @@ func test_reduced_effects_hold_it_at_light() -> String:
 
 
 func test_leaving_full_in_mid_fade_finishes_the_fade() -> String:
-	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		GameSettings.set_comic_look(2)
 		var look: ComicLook = ComicLook.enter(camera, place, 5.0)
 		if look.visible:
@@ -178,7 +239,7 @@ func test_leaving_full_in_mid_fade_finishes_the_fade() -> String:
 
 
 func test_the_world_lands_on_whole_pixels() -> String:
-	return _in_a_place(func(_place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(_place: Node3D, camera: IsoCamera) -> String:
 		var view := Vector2(1920, 1080)
 		var pixel_m: float = camera.size / view.y
 		var axes: Basis = camera.global_basis.orthonormalized()
@@ -195,8 +256,59 @@ func test_the_world_lands_on_whole_pixels() -> String:
 		return "")
 
 
+func test_each_frame_is_drawn_on_whole_pixels() -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+		ComicLook.enter(camera, place, 0.0)
+		return await _walk_on_pixels(camera, 1.0))
+
+
+func test_a_lower_sharpness_moves_by_its_own_pixels() -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+		ComicLook.enter(camera, place, 0.0)
+		# Changed while the look is on, as from the pause menu.
+		for share: float in [0.5, 0.75, 1.0]:
+			GameSettings.set_sharpness(share)
+			if (camera.get_viewport() as SubViewport).scaling_3d_scale != share:
+				return "Test setup: the view does not follow the sharpness setting"
+			camera.get_tree().paused = true
+			var problem: String = await _walk_on_pixels(camera, share)
+			camera.get_tree().paused = false
+			if problem != "":
+				return problem
+		return "")
+
+
+func test_what_else_moves_the_picture_is_kept() -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+		ComicLook.enter(camera, place, 0.0)
+		camera.position += Vector3(0.0123, 0.0071, 0.0)
+		await _drawn_frame()
+		# Set once, right over the nudge, as the phone does it.
+		camera.h_offset = 3.31
+		await _drawn_frame()
+		await _drawn_frame()
+		var pixel_m: float = camera.size / VIEW_PX.y
+		if absf(camera.h_offset - 3.31) > pixel_m * 0.51:
+			return "A shift to 3.31 m came out as %s" % camera.h_offset
+		var off: Vector2 = _off_pixel(camera, 1.0)
+		if maxf(off.x, off.y) > 0.03:
+			return "A shifted picture is %s of a pixel off" % off
+		# Added to each frame: no nudge may creep into the sum.
+		var lifter := Lifter.new()
+		lifter.camera = camera
+		place.add_child(lifter)
+		for i: int in 6:
+			await _drawn_frame()
+		ComicLook.leave(camera)
+		if lifter.frames < 5:
+			return "Test setup: the lifter ran %d times" % lifter.frames
+		if not is_equal_approx(camera.h_offset, 3.31) or not is_equal_approx(camera.v_offset, 0.125 * lifter.frames):
+			return "Leaving left (%s, %s), not (3.31, %s)" % [camera.h_offset, camera.v_offset, 0.125 * lifter.frames]
+		return "")
+
+
 func test_the_setting_is_kept_here_and_nowhere_else() -> String:
-	return _with_settings(func() -> String:
+	return await _with_settings(func() -> String:
 		if GameSettings.comic_look() != 1:
 			return "A new player does not start on Light"
 		var older := ConfigFile.new()
@@ -236,7 +348,7 @@ func test_the_setting_is_kept_here_and_nowhere_else() -> String:
 
 
 func test_the_settings_row_picks_each_level() -> String:
-	return _with_settings(func() -> String:
+	return await _with_settings(func() -> String:
 		var rows := SettingsRows.new(true)
 		(Engine.get_main_loop() as SceneTree).root.add_child(rows)
 		rows.refresh()
@@ -255,7 +367,7 @@ func test_the_settings_row_picks_each_level() -> String:
 
 
 func test_the_settings_have_no_brochure_row_until_a_place_exists() -> String:
-	return _with_settings(func() -> String:
+	return await _with_settings(func() -> String:
 		var rows := SettingsRows.new()
 		var shown: bool = not rows.brochure_keys.is_empty() or rows.brochure_label != null
 		rows.free()
@@ -263,7 +375,7 @@ func test_the_settings_have_no_brochure_row_until_a_place_exists() -> String:
 
 
 func test_a_pad_reaches_the_brochure_row_and_leaves_it() -> String:
-	return _with_settings(func() -> String:
+	return await _with_settings(func() -> String:
 		var box := VBoxContainer.new()
 		var rows := SettingsRows.new(true)
 		var below := Button.new()
@@ -283,7 +395,7 @@ func test_a_pad_reaches_the_brochure_row_and_leaves_it() -> String:
 
 
 func test_see_through_things_get_a_line_only_while_the_look_is_on() -> String:
-	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+	return await _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
 		var water := MeshInstance3D.new()
 		water.mesh = BoxMesh.new()
 		var own := StandardMaterial3D.new()
@@ -317,7 +429,7 @@ func test_see_through_things_get_a_line_only_while_the_look_is_on() -> String:
 
 
 func test_the_patch_opens_and_its_keys_work() -> String:
-	return _with_settings(func() -> String:
+	return await _with_settings(func() -> String:
 		CuteLook._forced = 1
 		var patch := (load("res://scenes/comic_patch.tscn") as PackedScene).instantiate() as ComicPatch
 		(Engine.get_main_loop() as SceneTree).root.add_child(patch)
