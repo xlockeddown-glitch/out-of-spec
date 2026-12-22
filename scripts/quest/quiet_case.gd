@@ -6,7 +6,8 @@ extends RefCounted
 ## Every farm has the same numbers. What nobody has worked out yet (the deaf time, the most the
 ## meter can show, Hush's real numbers) is in no reply and no state until a player gets there.
 ## Only the host moves the state. Nothing counts down: the storm waits. Numbers and lines:
-## data/quiet_house.json.
+## data/quiet_house.json. The line's last quest, Forty-Eight Beds, is BedsCase: it keeps one card
+## in this state and uses the same step.
 
 const TABLE: StringName = &"quiet_house"
 const QUEST: String = "everything_is_lovely"
@@ -25,7 +26,7 @@ const PEOPLE: Array[String] = ["philippa", "bertram"]
 ## The stage each question is asked at.
 const ASKED_AT: Dictionary[String, String] = { "dead": "tested", "most": "fitted", "alarm": "solved" }
 const DEFAULTS: Dictionary = { "DEAD_US": 200, "RATE_1M": 16000, "CALL": 20000, "ALARM_WAS": 6000, "ROOM_RATE": 3,
-	"NEAR_PCT": 5, "ALARM_NEAR": 100, "LETTERS": 212, "PLACES": 48, "PLATES": 41, "WRONG_H": 1, "REACH_M": 3.5 }
+	"NEAR_PCT": 5, "ALARM_NEAR": 100, "OUT": 96, "IN": 116, "PLACES": 48, "PLATES": 41, "WRONG_H": 1, "REACH_M": 3.5 }
 const MOST: int = 1000000
 
 
@@ -40,6 +41,11 @@ static func line(key: String) -> String:
 ## A page of talk: the data keeps it as a list of lines.
 static func lines(key: String) -> String:
 	return "\n".join(PackedStringArray(DataManager.get_value(TABLE, key, [])))
+
+
+## Every letter Hush kept: the ones people here wrote, and the ones that came for them.
+static func letters() -> int:
+	return roundi(num("OUT") + num("IN"))
 
 
 static func say(value: float, decimals: int = 0) -> String:
@@ -115,16 +121,25 @@ static func _call_shown() -> float:
 
 # --- What everyone says -------------------------------------------------------
 
-## The wall of displays: whole numbers, until Hush has been asked twice.
+## The wall of displays: whole numbers, until Hush has been asked twice. After the storm it is
+## headed the way the farm chose, and once the letters are out none are waiting.
 static func board_text(state: Dictionary) -> String:
 	var real: bool = int(state.get("asks", 0)) >= 2
-	return line("board_head_real" if real else "board_head") + "\n" + _board_rows(2 if real else 0) + "\n" + line("board_post_real" if real else "board_post")
+	var head: String = line("board_head_real" if real else "board_head")
+	if BedsCase.lived(state) != "":
+		head = BedsCase.line("board_head_" + BedsCase.lived(state))
+	var post: String = line("board_post")
+	if real:
+		post = line("board_post_given" if BedsCase.is_given(state) else "board_post_real") % say(letters())
+	return head + "\n" + _board_rows(state, 2 if real else 0) + "\n" + post
 
 
-static func _board_rows(decimals: int) -> String:
+## The numbers themselves. A house that has been through the storm may have its own.
+static func _board_rows(state: Dictionary, decimals: int) -> String:
 	var rows: PackedStringArray = []
+	var own: String = "lived_" + BedsCase.lived(state)
 	for row: Dictionary in DataManager.get_value(TABLE, "board", []):
-		rows.append(str(row.text) % say(float(row.value), decimals))
+		rows.append(str(row.text) % say(float(row.get(own, row.value)), int(row.get(own + "_decimals", decimals))))
 	return "\n".join(rows)
 
 
@@ -142,6 +157,9 @@ static func storm_watch(farm: Node) -> bool:
 ## What a player finds at `station` now: { "said", "jobs" }. `jobs` are the steps this page can
 ## send, in button order. The meter's dial pages are the screen's own (QuietUI).
 static func page(farm: Node, station: String, day: int) -> Dictionary:
+	var beds: Dictionary = BedsCase.page(farm, station, day)
+	if not beds.is_empty():
+		return beds
 	var state: Dictionary = farm.quiet_state
 	var stage: String = stage_of(farm)
 	var jobs: Array[String] = []
@@ -167,7 +185,7 @@ static func page(farm: Node, station: String, day: int) -> Dictionary:
 			elif not has_letters:
 				said = lines("philippa_met")
 			elif int(state.asks) < 2:
-				said = lines("philippa_letters")
+				said = lines("philippa_letters") % say(letters())
 			else:
 				said = lines("philippa_asked" if stage == "asked" else "philippa_meter")
 		"bertram":
@@ -184,7 +202,7 @@ static func page(farm: Node, station: String, day: int) -> Dictionary:
 				said = lines("bertram_letters" if stage in ["letters", "asked"] else "bertram_meter") % [say(num("PLATES")), say(num("PLACES"))]
 		"post":
 			if has_letters:
-				said = lines("post_counted") % say(num("LETTERS"))
+				said = lines("post_counted") % [say(letters()), say(num("OUT")), say(num("IN"))]
 			elif met and fed:
 				said = lines("post_open")
 				jobs.append("count")
@@ -255,10 +273,10 @@ static func _done(farm: Node, said: String, sound: String) -> Dictionary:
 	return _reply(farm, true, said, sound)
 
 
-## One of JOBS. Each has a friendly line when it comes too early or a second time.
+## One of JOBS, or of BedsCase.JOBS. Each has a friendly line when it comes too early or a second time.
 static func do_step(farm: Node, who: String, job: String, step: int = -1) -> Dictionary:
 	var why: String = _guard(farm, who, job == "enter", step)
-	if why == "" and job not in JOBS:
+	if why == "" and job not in JOBS and not BedsCase.JOBS.has(job):
 		why = line("bad_job")
 	if why != "":
 		return _reply(farm, false, why)
@@ -274,6 +292,8 @@ static func do_step(farm: Node, who: String, job: String, step: int = -1) -> Dic
 		return _done(farm, line("did_look"), "page")
 	if state.is_empty():
 		return _reply(farm, false, line("look_first"))
+	if BedsCase.JOBS.has(job):
+		return BedsCase.do_step(farm, job)
 	if job == "ask":
 		return _ask_hush(farm, state)
 	var flag: String = { "meet": "met", "eat": "fed", "count": "letters" }.get(job, job)
@@ -290,30 +310,35 @@ static func do_step(farm: Node, who: String, job: String, step: int = -1) -> Dic
 		var said: String = line("did_source") % [say(SPOTS[job]), say(reading(job))]
 		return _done(farm, line("did_last") if has_all_spots(state) else said, "read")
 	state[flag] = true
-	return _done(farm, line("did_" + job) % ([say(num("LETTERS"))] if job == "count" else []), "good" if job == "count" else "page")
+	return _done(farm, line("did_" + job) % ([say(letters())] if job == "count" else []), "good" if job == "count" else "page")
 
 
 ## Hush changes the subject once. Asked again, by anybody, it gives the numbers, and goes on
 ## giving them for as long as people ask.
 static func _ask_hush(farm: Node, state: Dictionary) -> Dictionary:
-	var numbers: String = line("did_ask_twice") % _board_rows(2).replace("\n", " ")
+	if BedsCase.is_night(state):
+		return _reply(farm, false, line("early"))
+	var how: String = BedsCase.ask_line(state)
+	var numbers: String = (how if how != "" else line("did_ask_twice")) % _board_rows(state, 2).replace("\n", " ")
 	if int(state.asks) >= 2:
 		return _reply(farm, true, numbers, "page")
 	state.asks += 1
 	return _done(farm, numbers, "good") if int(state.asks) == 2 else _done(farm, line("did_ask_once"), "page")
 
 
-## An answer at the meter: "dead" takes µs, "most" and "alarm" take counts per second. A wrong
-## one costs WRONG_H of the day and earns a hint, never a dead end. It moves the step on too, so
+## An answer at the meter: "dead" takes µs, "most" and "alarm" take counts per second.
+## BedsCase.QUESTION, at the shelter's sign, takes people. A wrong one costs WRONG_H of the day and earns a hint, never a dead end. It moves the step on too, so
 ## the same answer sent twice is only charged once.
 static func answer(farm: Node, who: String, question: String, value: int, step: int = -1) -> Dictionary:
 	var why: String = _guard(farm, who, false, step)
 	var state: Dictionary = farm.quiet_state
 	if why == "":
-		if not ASKED_AT.has(question) or value < 0 or value > MOST:
+		if not (ASKED_AT.has(question) or question == BedsCase.QUESTION) or value < 0 or value > MOST:
 			why = line("bad_job")
 		elif state.is_empty():
 			why = line("look_first")
+		elif question == BedsCase.QUESTION:
+			why = BedsCase.ask_problem(farm)
 		elif stage_of(farm) != ASKED_AT[question]:
 			why = line("moved_on" if int(state[question]) > 0 else "early")
 	# Asked before the answer is judged, so a full evening gives nothing away.
@@ -322,13 +347,15 @@ static func answer(farm: Node, who: String, question: String, value: int, step: 
 		why = GameState.NO_TIME_TONIGHT
 	if why != "":
 		return _reply(farm, false, why)
-	var hint: String = _hint(question, value)
+	var hint: String = BedsCase.hint(value) if question == BedsCase.QUESTION else _hint(question, value)
 	if hint != "":
 		state.step += 1
 		farm.quiet_changed.emit()
 		GameClock.advance(hours / GameClock.HOURS_PER_DAY)
 		return _reply(farm, false, hint, "bad")
 	match question:
+		BedsCase.QUESTION:
+			return BedsCase.accept(farm)
 		"dead":
 			state.dead = roundi(num("DEAD_US"))
 			return _done(farm, line("dead_good") % [say(state.dead), say(reading("m1")), say(roundf(corrected(reading("m1"), state.dead) / 100.0) * 100.0)], "good")
@@ -370,6 +397,13 @@ static func problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	if state.is_empty():
 		return ""
+	if state.has(BedsCase.KEY):
+		if BedsCase.problem(state[BedsCase.KEY]) != "":
+			return BedsCase.problem(state[BedsCase.KEY])
+		state = state.duplicate()  # The rest is checked as in a save from before the beds.
+		state.erase(BedsCase.KEY)
+		if typeof(state.get("alarm")) == TYPE_INT and state.alarm == 0:
+			return "'quiet_state' has its steps out of order."
 	if state.size() != KEYS.size() or not state.has_all(KEYS):
 		return "'quiet_state' has the wrong keys."
 	for key: String in KEYS:
