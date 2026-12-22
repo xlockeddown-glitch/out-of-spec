@@ -56,7 +56,7 @@ const ACTIONS: Array[StringName] = [
 	&"buy_showpiece",
 	&"buy_pet",
 	&"give_to_station",
-	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon",
+	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
@@ -93,7 +93,8 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
-const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence"]
+const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence",
+	&"plant_moon_flag"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## Actions that may carry a mini-game's score (and optional helper id) after
@@ -320,7 +321,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# locked host rover. Other work (the bench, the board) is not the rover's.
 	if reason == "" and (action in AT_CELL or action.begins_with(&"move_rover")) and _farm().has_method(&"tractor_locked") and _farm().tractor_locked(GameState.ROVER) and player_id == GameState.HOST_PLAYER_ID and _farm().rover_for(player_id) == GameState.ROVER and not _walkers().is_out(player_id) and not _walkers().is_riding(player_id):
 		reason = GameState.TRACTOR_LOCK_TEXT
-	if reason == "" and (Shuttle.is_moon(_farm().place_of(player_id)) or Shuttle.is_long_haul(_farm().place_of(player_id))) and not action in ON_A_MOON:
+	if reason == "" and Shuttle.is_away_place(_farm().place_of(player_id)) and not action in ON_A_MOON:
 		reason = MOON_REFUSAL
 	if reason == "" and player_id != _farm().local_player_id and not is_within_reach(action, arguments, player_id):
 		if _builds_while_away(action, player_id):

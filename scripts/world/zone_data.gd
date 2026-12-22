@@ -41,6 +41,7 @@ const FINDS: Array[String] = [
 	"water_samples", "drowned_gear", "lost_gear", "gauge_blocks", "robot_parts",
 	"ice_cores", "frozen_probes", "station_data", "tarantulas", "smuggled_crates",
 	"lost_standards", "sediment_samples", "metal_samples",
+	"nothing",  # the farm's own moon: a place to be, not to earn
 ]
 
 
