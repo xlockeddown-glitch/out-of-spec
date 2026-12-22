@@ -591,7 +591,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/odalys/quests/gossamer_link_offer",
       "steps": [
-        { "id": "seat_silk", "text": "Seat a whole Orbital Silk-Spinner spool in the relay dish.",
+        { "id": "seat_silk", "text": "Seat a whole Orbital Silk-Spinner spool in the relay dish. Kestrel sells the spider on solar flare nights.",
           "check": "relay_spool", "species": "orbital_silk_spinner" },
         { "id": "calibrate_dish", "text": "Complete 1 traceable, on-time calibration of the relay dish azimuth.",
           "check": "count", "log": "cal_log",
@@ -611,7 +611,7 @@
       "offer_line": "npcs/odalys/quests/larder_offer",
       "_note": "[PLACEHOLDER] Slice 63. Dock the crate and calibrate the bed instruments on Phobos. Release pays 1500 credits and 13840 lab XP (larder.md Q5a, about one level at 60).",
       "steps": [
-        { "id": "colony", "text": "Hold 6 whole Orbital Silk-Spinner spools: the colony Lin will crate.",
+        { "id": "colony", "text": "Hold 6 whole Orbital Silk-Spinner spools: the colony Lin will crate. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "orbital_silk_spinner", "at_least": 6 },
         { "id": "tolerance", "text": "Keep the Orbital Silk-Spinner colony inside its climate band (14 C, 45 % relative humidity).",
           "check": "colony_in_tolerance", "species": "orbital_silk_spinner" },
@@ -674,7 +674,7 @@
       "steps": [
         { "id": "seat_spinner", "text": "Seat a whole Orbital Silk-Spinner spool in the relay dish.",
           "check": "relay_spool", "species": "orbital_silk_spinner" },
-        { "id": "crystal_silk", "text": "Hold 3 whole Crystal Weaver silk spools in stock.",
+        { "id": "crystal_silk", "text": "Hold 3 whole Crystal Weaver silk spools in stock. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "crystal_weaver", "at_least": 3 },
         { "id": "calibrations", "text": "Complete 5 traceable, on-time calibrations by your own hand after this contract opens.",
           "check": "count", "log": "cal_log",
