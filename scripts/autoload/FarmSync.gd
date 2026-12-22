@@ -36,6 +36,7 @@ const SHOWN_BY: Dictionary = {
 	&"cooking_changed": ["recipes_known", "dishes_held", "walk_collectibles"],
 	&"hydro_changed": ["hydro_trays"],
 	&"trade_changed": ["trade_day", "trade_log"],
+	&"fish_market_changed": ["fish_market"],
 	&"prospecting_changed": ["prospect_log"],
 	&"deimos_cache_changed": ["deimos_cache"],
 	&"test_pod_changed": ["test_pod"],

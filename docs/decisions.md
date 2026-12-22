@@ -2,6 +2,12 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-22: Alien spiders have an ideal climate
+
+- **Decided (Ryan):** the alien morphs keep the ideal climates they have in the game, and `docs/canon.md` now lists them. The question came up with the Crystal Weaver, (24 ± 1.5) °C and (68 ± 4) %, and the Basalt Thermal-Vent, (34 ± 0.4) °C and (22 ± 1.5) %. No number changed.
+- **Where the numbers come from:** the tolerances are the Worldbuilding bible's. The set points are the game's own playtest values, except the Cobalt Sentinel's, which comes from real care sheets (see its `_source`). They may still be tuned in `data/tarantula_species.json`; change canon's table with them.
+- **What no longer holds:** "ideal set points stay `null`" in the 2026-11-21 entry on the morphs, and the notes in `docs/design/larder.md` that the Orbital Silk-Spinner has no climate numbers.
+
 ## 2026-12-22: Older notes that no longer hold
 
 - **Every spider has a dome tank.** `NO_DOME_TANK` is empty since the ceiling tanks (`GuestTanks`): the Runner, the Brass Glint Reticle and the Low-G Titan Carapace now molt, give silk and are on the lab sitter's round. The older entries that keep them or the Spinner out no longer hold. The list stays, for a species that is caught before its tank is built.

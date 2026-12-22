@@ -116,6 +116,16 @@
       "liked": "For me? Oh, let me get my good plate. The one without the nuts and bolts on it.",
       "neutral": "Thank you! I'll put it right here where I'll remember to have lunch.",
       "disliked": "Oh, that's kind of you. I have a little trouble with the texture. Would you mind if I shared it with Bram?"
+    },
+    "dishes": {
+      "liked": {
+        "pod_mash": "[PLACEHOLDER] Pods with the popping already done! I'll have it at my bench. I've been told I can't have the loud ones at my bench.",
+        "two_berry_trifle": "[PLACEHOLDER] One spoonful, then another, and they matched! Oh, I could do this all afternoon."
+      },
+      "disliked": {
+        "turnip_soup": "[PLACEHOLDER] That's so kind. It's the turnip I have trouble with, and now it's gone everywhere. I'll try a small spoon."
+      },
+      "neutral": "[PLACEHOLDER] You made this? With a pan and everything? I'll wash the dish and bring it back. I'll try to bring back the same one."
     }
   },
   "friend_at": 20,

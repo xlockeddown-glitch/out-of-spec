@@ -1329,6 +1329,14 @@
         {"id": "label", "text": "Go back to Dot, and choose what to put where her last green sticker was.", "check": "state_is", "state": "on_behalf_stage", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "I've put it on your wall: returned to spec, on behalf of the colony. It's for everybody who only wanted lunch, a lift or the right door. [PLACEHOLDER]"} },
+    {"id": "chet_delivers", "kind": "story", "giver": "chet", "title": "Chet Delivers", "scope": "farm", "gates": {},
+      "_note": "Chet carries instruments to OIRM and guesses what the crates weigh (slice 449). ChetErrands opens it a few mornings after the fold and ends it with the tenth crate. No hurry and no pay. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "errands_stage", "is": ["open", "running", "done"]},
+      "offer_line": "Chet here. I've got a van and no company, so I'm a courier now. Anything of yours that has to go to OIRM, I'll run it there and back. Quicker than the usual, a bit extra. I'll even tell you what the crate weighs. [PLACEHOLDER]",
+      "steps": [
+        {"id": "crates", "text": "When an instrument is due at OIRM, choose SEND WITH CHET at the calibration bench. Ten crates, in your own time. His guesses are on the radio in your dome, under Chet’s crates.", "check": "state_is", "state": "errands_stage", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1} },
     {"id": "forty_eight_beds", "kind": "story", "giver": "odalys", "title": "Forty-Eight Beds", "scope": "farm", "gates": {"quest_done": "the_meter_that_cant_shout"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/forty_eight_beds_offer",
       "steps": [
         {"id": "count", "text": "Go to the shelter sign in the Quiet House and count its 48 places with Bertram.", "check": "state_is", "state": "beds_stage", "is": ["counted", "placed", "heard", "chosen", "night", "morning", "settled"]},

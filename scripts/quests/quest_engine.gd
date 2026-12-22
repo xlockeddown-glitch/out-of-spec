@@ -104,7 +104,7 @@ const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", 
 ## What `flag` may read; `oirm_account` is has_oirm_account().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
-const STATES: Array[String] = ["contract_state", "survey_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "credential_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice", "certainty_stage", "quiet_stage", "recal_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan", "hut_stage"]
+const STATES: Array[String] = ["contract_state", "survey_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "credential_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice", "certainty_stage", "quiet_stage", "recal_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan", "hut_stage"]
 ## The logs `count` may read, by the design's names.
 const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips", "certainty_log": "certainty_log" }
 ## Checks that count from the day the quest was accepted, unless `ever`.

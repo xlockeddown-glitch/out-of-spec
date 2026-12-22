@@ -103,8 +103,8 @@ static func _fish(farm: Node, player: String) -> Array[Dictionary]:
 		var where: PackedStringArray = []
 		for spot_id: Variant in fish.get("spots", []):
 			where.append(spots.get(str(spot_id), "somewhere wet"))
-		var hint: String = PLACE_HINT % (" or ".join(where) + (", in the lake" if fish.get("lake", false) else "")
-			+ (", after dark" if fish.get("night", false) else ""))
+		var bites: String = Fishing.when_text(line["id"])
+		var hint: String = PLACE_HINT % (" or ".join(where) + (", " + bites if bites != "" else ""))
 		out.append(_row(line["id"], line["known"], line["name"], line["text"], hint))
 	return out
 
