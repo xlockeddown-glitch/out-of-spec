@@ -290,18 +290,19 @@ func test_the_strays_quest_is_in_the_data_and_clean() -> String:
 	return "Strays is not in data/quests.json."
 
 
-func test_a_runner_with_no_dome_tank_neither_molts_nor_gives_silk() -> String:
+func test_a_caught_runner_molts_in_the_dome_and_the_sitter_can_collect_its_silk() -> String:
 	return _on_phobos(func(gs: GameStateScript) -> String:
+		gs.hygrometer.error = 0.0
+		gs.get_sensor(GameState.THERMOMETER_ID).error = 0.0
 		gs.catch_stray(_today()[0], GameClock.get_day_index())
-		gs._tick_enclosures(500.0)
-		if float(gs.enclosures[RUNNER]["molt_progress"]) != 0.0:
-			return "The Runner has no dome tank yet, so it must not molt."
-		gs.enclosures[RUNNER] = { "molt_progress": 1.0, "molt_stage": int(GameStateScript.MoltStage.MOLTED), "exuvia_until_day": 0 }
-		var spools: float = gs.optical_silk_spools
+		gs._tick_enclosures(gs.molt_days() + 0.001)
+		if not gs.is_enclosure_spool_ready(RUNNER):
+			return "The Runner has a dome tank now, so it must molt: %s" % [gs.enclosures[RUNNER]]
+		var spools: int = gs.optical_silk_spools
 		gs.lab_sitter = LabSitter.new_booking(GameClock.get_day_index())
 		gs._sitter_tend()
-		if gs.is_enclosure_spool_ready(RUNNER) or gs.collect_enclosure_spool(RUNNER, HOST) or gs.optical_silk_spools != spools:
-			return "Nothing may collect silk from a tank nobody can see."
+		if gs.optical_silk_spools != spools + 1 or gs.is_enclosure_spool_ready(RUNNER):
+			return "The lab sitter must collect the Runner's spool once."
 		return "")
 
 

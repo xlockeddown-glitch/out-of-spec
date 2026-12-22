@@ -41,10 +41,12 @@ func test_a_guest_sees_the_recall_and_takes_a_walk_in() -> String:
 		var here: Dictionary = CollapseCase.at_door(copy)
 		if here.is_empty() or here != CollapseCase.at_door(farm) or CollapseCase.spot(copy) != CollapseCase.spot(farm):
 			return "Both see the same person: %s" % here
-		if (_ask(guest, &"walk_in_step", ["take"]) as Dictionary).ok:
+		if (_ask(guest, &"walk_in_step", ["take", 8]) as Dictionary).ok:
 			return "The host knows where the guest stands, and it isn't there."
 		_walk(_guest_id(), CollapseCase.spot(farm) + Vector2(1, 0))
-		var answer: Variant = _ask(guest, &"walk_in_step", ["take"])
+		if (_ask(guest, &"walk_in_step", ["take", 7]) as Dictionary).ok or CollapseCase.at_door(farm).is_empty():
+			return "A card left open from yesterday takes in nobody."
+		var answer: Variant = _ask(guest, &"walk_in_step", ["take", 8])
 		if not answer is Dictionary or not answer.ok or not _synced(guest):
 			return "The guest may take it: %s" % [answer]
 		if farm.active_jobs.size() != 1 or copy.active_jobs != farm.active_jobs or not CollapseCase.at_door(copy).is_empty():

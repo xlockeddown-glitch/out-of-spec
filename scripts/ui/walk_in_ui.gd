@@ -4,6 +4,10 @@ extends CertaintyUI
 ## what they carry, and take it or not. It shows only the shared state, so a guest sees the same card.
 
 
+## The day of the person on the card.
+var _day: int = 0
+
+
 ## True if the card is open now.
 static func open_for(from: Node) -> bool:
 	if not is_instance_valid(from) or not from.is_inside_tree() or CollapseCase.at_door(GameState).is_empty():
@@ -25,6 +29,7 @@ func _footer_keys() -> Array[String]:
 
 func _build_page(_stage: String) -> void:
 	var here: Dictionary = CollapseCase.at_door(GameState)
+	_day = int(here.get("day", 0))
 	if here.is_empty():
 		_text(_card(_page, line("door_title")), line("door_nobody"), BODY)
 		return
@@ -42,4 +47,4 @@ func _build_page(_stage: String) -> void:
 
 
 func _request(key: String) -> Variant:
-	return await FarmCommands.request(&"walk_in_step", [key])
+	return await FarmCommands.request(&"walk_in_step", [key, _day])

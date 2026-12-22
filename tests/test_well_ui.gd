@@ -410,6 +410,38 @@ func test_a_station_asked_for_on_an_earlier_screen_is_let_go_by_the_next() -> St
 	)
 
 
+func test_a_job_pressed_on_the_next_screen_does_not_forget_the_take_still_out() -> String:
+	return await _with_crew(func() -> void:
+		_open()
+		var held_remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			await _tree.create_timer(WellUI.LET_GO_S * 3.0).timeout
+			FarmCommands.guest = false
+			var answer: Variant = GameState.callv(action, arguments)
+			FarmCommands.guest = true
+			return answer
+		_screen.button_for("take_drill").pressed.emit()
+		_screen.close()
+		await _tree.process_frame
+		await _tree.process_frame
+		_open()
+		var job: Button = null
+		for button: Button in _screen._stops:
+			var key: String = str(button.get_meta(&"station_key", ""))
+			if not button.disabled and key != "close" and not key.begins_with("take_") and job == null:
+				job = button
+		_want(job != null, "A job button should be open on the second screen.")
+		if job != null:
+			job.pressed.emit()
+		_screen.close()  # Before the host has answered either.
+		await _tree.create_timer(WellUI.LET_GO_S * 14.0).timeout
+		FarmCommands.guest = false
+		FarmCommands.remote = held_remote
+		_want(WellRig.holder(GameState, "drill") == "", "The station still on its way should be let go: %s" % [GameState.well_crew])
+	)
+
+
 func test_closing_before_the_station_is_given_still_lets_go() -> String:
 	return await _with_crew(func() -> void:
 		_open()

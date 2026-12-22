@@ -9,6 +9,9 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 const LOG_REPLAY_LINES: int = 6
 ## Slice 326: how far from a frozen pool's edge the player can fish [PLACEHOLDER].
 const FROST_FISH_REACH_M: float = 2.5
+## Slice 425: the circle in each corner of a rover for the coffee truck's guard. It is more than
+## CoffeeTruckView.INSIDE_M, or a corner inside the truck would never count.
+const ROVER_CORNER_M: float = 0.15
 ## A dig key press counts as this screen's own for this long, ms.
 const OWN_DIG_MS: int = 3000
 ## With the rover in the other scene, these only say where it is.
@@ -119,6 +122,7 @@ var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
+var _sticks_bridge: SticksBridge  # slice 421
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -156,6 +160,7 @@ var _tractor_shown_step: int = -1
 var _animals: WildAnimals
 ## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
 var _npc_view: NpcView
+var _coffee_truck_view: CoffeeTruckView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
 ## Seconds left showing a clicked prop's text in the hover label.
@@ -273,6 +278,9 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
 	$WorldView/WorldViewport/World.add_child(_b_shift_hatch)
+	_sticks_bridge = SticksBridge.build()  # slice 421: refreshes itself on sticks_changed and load
+	_sticks_bridge.own_walker = _own_walker
+	$WorldView/WorldViewport/World.add_child(_sticks_bridge)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -441,6 +449,9 @@ func _ready() -> void:
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
 	_npc_view.sync(0.0)
+	_coffee_truck_view = CoffeeTruckView.make()
+	_coffee_truck_view.local_spots = _coffee_truck_guard_spots
+	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
 	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
 	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
 	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
@@ -771,24 +782,28 @@ func verb_target() -> Dictionary:
 		var tractor_target: Dictionary = _tractor_target()
 		if not tractor_target.is_empty():
 			return tractor_target
-		# A placed prop comes last, but the pump and the rovers reach 6 m: one of those further
-		# off than the prop at the walker's feet leaves E to it. Getting in keeps its own key.
-		var prop: Dictionary = _prop_target()
-		var prop_first: bool = not prop.is_empty() and not _rover_nearer_than(prop["at"])
+		# The pool, a person, or else a placed prop comes last, but the pump and the rovers reach
+		# 6 m: one of those further off than what is beside the walker leaves E to it. Getting in
+		# keeps its own key.
+		var beside: Dictionary = _frost_pool_or_npc()
+		if beside.is_empty():
+			beside = _prop_target()
+		var beside_first: bool = not beside.is_empty() and not _rover_nearer_than(_away_m(beside))
 		# Slice 375: at the farm pump, E opens its screen (FarmPumpUI answers the key).
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
-		if not pump_target.is_empty() and not (prop_first and _nearer_to_me(prop["at"], pump_target["at"])):
+		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
-		if not nearest.is_empty():
+		# A prop nearer than the spot takes E from it, as at the pump.
+		if not nearest.is_empty() and not (beside_first and beside.has("prop") and _away_m(beside) < _away_m(nearest)):
 			return nearest
 		if not sale.is_empty():
 			return sale
-		if prop_first:
-			return prop
+		if beside_first:
+			return beside
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -796,8 +811,7 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		var pool_or_npc: Dictionary = _frost_pool_or_npc()
-		return pool_or_npc if not pool_or_npc.is_empty() else prop
+		return beside
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
@@ -870,13 +884,25 @@ func _prop_target() -> Dictionary:
 	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best}
 
 
-## Whether a rover this walker could get into is nearer to them than `at`.
-func _rover_nearer_than(at: Vector3) -> bool:
+## Whether a rover this walker could get into is less than `away_m` from them.
+func _rover_nearer_than(away_m: float) -> bool:
 	if _walkers == null:
 		return false
 	var other: RoverController = _walkers.nearby_other_rover()
-	return ((_walkers.rover_in_reach() and _nearer_to_me(_rover.global_position, at))
-			or (other != null and _nearer_to_me(other.global_position, at)))
+	return ((_walkers.rover_in_reach() and _away_m({"at": _rover.global_position}) < away_m)
+			or (other != null and _away_m({"at": other.global_position}) < away_m))
+
+
+## How far (x, z) this player stands from a verb target. Water says so itself ("away_m", to
+## its edge), since its mark is out in the middle.
+func _away_m(target: Dictionary) -> float:
+	if target.has("away_m"):
+		return target["away_m"]
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return INF
+	var at: Vector3 = target["at"]
+	return Vector2((standing as Vector3).x, (standing as Vector3).z).distance_to(Vector2(at.x, at.z))
 
 
 ## True while this player's rover sits on a pad whose interact press answers (or refuses).
@@ -1003,6 +1029,14 @@ func _barrel_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
 
 
+## Slice 425: E on foot at the Ice Point's hatch, or at a stop post (the timetable).
+func _coffee_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var hatch: Dictionary = CoffeeTruckUI.hatch_target()
+	return hatch if not hatch.is_empty() else CoffeeTruckUI.post_target()
+
+
 ## Slice 406: E at one of Orin's crosses, a pin's foot, the mark or the open tin.
 func _survey_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or not SurveyCase.open(GameState):
@@ -1109,10 +1143,28 @@ func _climb_out_of_b_shift() -> void:
 
 
 ## Slice 417: E on foot at the camp's radio, once the ring has called.
+## The walker this PC moves, or null: the bridge lifts it out of the deck.
+func _own_walker() -> CharacterBody3D:
+	return _walkers.pet_target(GameState.local_player_id) as Walker if CoopWalkers.on_foot() and is_instance_valid(_walkers) else null
+
+
+func _bridge_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or BridgeUI.reach_problem() != "":
+		return {}
+	return {"at": SticksBridge.work_at(), "verb": BridgeUI.verb(), "action": &"interact", "bridge": true}
+
+
 func _ring_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or RingUI.reach_problem() != "":
 		return {}
 	return {"at": ClaimPatch.ground(RingCase.RADIO_AT) + Vector3.UP, "verb": RingUI.verb(), "action": &"interact", "ring": true}
+
+
+## Slice 418: E on foot at the camp table, once the vote has come to the ground.
+func _vote_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or VoteUI.reach_problem() != "":
+		return {}
+	return {"at": ClaimPatch.ground(VoteCase.TABLE_AT) + Vector3.UP, "verb": VoteUI.verb(), "action": &"interact", "vote": true}
 
 
 func _drum_sale_target() -> Dictionary:
@@ -1221,7 +1273,7 @@ func _frost_pool_target() -> Dictionary:
 	var frost_pool: Dictionary = _frost_pool_in_reach()
 	if frost_pool.is_empty():
 		return {}
-	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact"}
+	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact", "away_m": frost_pool["away_m"]}
 
 
 ## True when the key would fish the frost pool: it is the verb verb_target settles on
@@ -1263,6 +1315,31 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
 
+
+## The local player on foot and every rover in the scene, parked ones too, as circles the size
+## of their real bodies, Vector3(x, z, radius); a rover is three along its length and a small
+## one in each corner. The iced coffee truck's solid is switched off while it overlaps one, so it
+## never pushes anybody.
+func _coffee_truck_guard_spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var me: String = GameState.local_player_id
+	if CoopWalkers.is_out_on_farm(me):
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[me])
+		out.append(Vector3(spot.x, spot.z, Walker.RADIUS_M))
+	var rovers: Array[RoverController] = other_rover_nodes()
+	if is_instance_valid(_rover):
+		rovers.append(_rover)
+	for rover: RoverController in rovers:
+		var ahead: Vector3 = rover.global_transform.basis.z.normalized()
+		var half: Vector2 = StonePieces.ROVER_HALF
+		for along: float in [0.0, half.y - half.x, half.x - half.y]:
+			var spot: Vector3 = rover.global_position + ahead * along
+			out.append(Vector3(spot.x, spot.z, half.x))
+		var corner: Vector2 = half - Vector2.ONE * ROVER_CORNER_M
+		for side: Vector2 in [corner, -corner, Vector2(corner.x, -corner.y), Vector2(-corner.x, corner.y)]:
+			var spot: Vector3 = rover.global_position + ahead * side.y + Vector3(ahead.z, 0.0, -ahead.x) * side.x
+			out.append(Vector3(spot.x, spot.z, ROVER_CORNER_M))
+	return out
 
 func _process(delta: float) -> void:
 	var targets: Dictionary = {}
@@ -2123,13 +2200,15 @@ func _frost_pool_in_reach() -> Dictionary:
 	var at: Variant = GameState.standing_at(GameState.local_player_id)
 	if not at is Vector3:
 		return {}
-	var pool: Dictionary = FrostDressing.pool_near(Vector2((at as Vector3).x, (at as Vector3).z), FROST_FISH_REACH_M)
+	var me := Vector2((at as Vector3).x, (at as Vector3).z)
+	var pool: Dictionary = FrostDressing.pool_near(me, FROST_FISH_REACH_M)
 	if pool.is_empty():
-		if Fishing.by_river(Vector2((at as Vector3).x, (at as Vector3).z)):
-			return {"at": at, "verb": "Fish", "spot": Fishing.WEST_RIVER}
+		if Fishing.by_river(me):
+			return {"at": at, "verb": "Fish", "spot": Fishing.WEST_RIVER, "away_m": maxf(0.0, WestRiver.shore_m(me))}
 		return {}
 	var shape: Vector4 = pool["shape"]
-	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole"}
+	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole",
+		"away_m": maxf(0.0, me.distance_to(Vector2(shape.x, shape.y)) - shape.z)}
 
 
 func _fish_frost_pool() -> void:
@@ -2261,6 +2340,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("door") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 405: the dome door test
 		DoorGreaseUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
+		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))
 	elif event.is_action_pressed(&"interact") and verb_target().has("groundfall") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 416: the laundry pod, its Air Card, and the camp
 		GroundfallUI.open_for(self)
@@ -2273,6 +2355,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("bridge") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 421: the cold gap, and the bridge over it
+		BridgeUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("vote") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 418: the camp table
+		VoteUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
@@ -3288,8 +3376,9 @@ func _refresh_mine_gate() -> void:
 ## out that it is, on every phone, and never where. The farm says it, at dawn or when the
 ## host is next on it: the day in the line is what keeps it to one.
 func _tell_sentinel() -> void:
-	if FarmCommands.guest or not GameState.sentinel_out or not GameState.quest_state.has(SENTINEL_QUEST) \
-			or QuestEngine.is_done(GameState, SENTINEL_QUEST):
+	# Not once it has been seen: the player knows by then, and the tunnels' hint has said what to do.
+	if FarmCommands.guest or not GameState.sentinel_out or GameState.sentinel_sighted \
+			or not GameState.quest_state.has(SENTINEL_QUEST) or QuestEngine.is_done(GameState, SENTINEL_QUEST):
 		return
 	var line: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), QuestEngine.phone_line(SENTINEL_LINE)])
 	var told: String = "%d %s" % [GameState.world_seed, line]

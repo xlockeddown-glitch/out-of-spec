@@ -55,7 +55,8 @@ static func began(farm: Node) -> int:
 # --- Mornings (host) ------------------------------------------------------------------
 
 ## Some mornings after the call was answered, on one that leaves days to redo a recall: never an audit
-## morning or one just before it, never with a master audit booked, and not with everybody away.
+## morning or one just before it, never with a master audit booked, and not with everybody away. Nor
+## while a standard is at OIRM that something to be recalled needs: nobody could redo that in time.
 static func is_due(farm: Node, day: int) -> bool:
 	if CertaintyCase.stage_of(farm) not in ["heard", "subscribed"] or stage_of(farm) != "":
 		return false
@@ -66,6 +67,8 @@ static func is_due(farm: Node, day: int) -> bool:
 		return false
 	var cadence: int = farm.next_audit_day(0)
 	if farm.next_audit_day(day) - day < mini(int(num("AUDIT_LEAD")), cadence - 1):
+		return false
+	if CertaintyCase.touched(farm).any(func(id: String) -> bool: return farm.at_oirm.has(farm.get_sensor(id).calibrated_by)):
 		return false
 	return str(farm.master_audit.get("status", "")) not in ["booked", "running"] and not farm._everyone_away()
 
@@ -100,12 +103,11 @@ static func _collapse(farm: Node, day: int) -> void:
 		var names: Array = recalled.map(func(id: String) -> String: return farm.instrument_name(id))
 		farm.post_phone(line("collapse_recall" if names.size() == 1 else "collapse_recall_many") % [
 			", ".join(names), SP811.integer(farm.next_audit_day(day))])
-	elif not (state.ever as Dictionary).is_empty():
-		farm.post_phone(line("collapse_redone"))
 	else:
-		var clean: bool = farm.unit_ids().all(func(id: String) -> bool:
-			return not farm.get_sensor(id).is_overdue(day) and not farm.suspect_units.has(id))
-		farm.post_phone(line("collapse_island" if clean else "collapse_never"))
+		var ever: bool = not (state.ever as Dictionary).is_empty()
+		var clean: bool = farm.suspect_units.is_empty() and (farm.unit_ids() + farm.standard_ids()).all(func(id: String) -> bool:
+			return farm.at_oirm.has(id) or not farm.get_sensor(id).is_overdue(day))
+		farm.post_phone(line(("collapse_redone" if ever else "collapse_island") if clean else ("collapse_redone_but" if ever else "collapse_never")))
 	farm.certainty_changed.emit()
 	farm.oirm_changed.emit()
 
@@ -115,7 +117,7 @@ static func _fold(farm: Node, day: int) -> void:
 	state.folded = day
 	state.at_door = {}
 	farm.post_phone(line("folded"))
-	var count: int = helped(farm)
+	var count: int = helped(farm, day)
 	farm.post_phone(line("folded_none") if count == 0 else CertaintyCase.counted("folded_count", count))
 	farm.certainty_changed.emit()
 
@@ -146,9 +148,10 @@ static func _working(farm: Node) -> bool:
 	return farm.active_jobs.any(_is_walk_in)
 
 
-## The walk-ins' instruments that got a traceable calibration.
-static func helped(farm: Node) -> int:
-	return farm.job_log.filter(func(row: Dictionary) -> bool: return _is_walk_in(row) and bool(row.get("traceable", false))).size()
+## The walk-ins' instruments that got a traceable calibration, before `day` if one is given.
+static func helped(farm: Node, day: int = CertaintyCase.DAY_MAX) -> int:
+	return farm.job_log.filter(func(row: Dictionary) -> bool:
+		return _is_walk_in(row) and bool(row.get("traceable", false)) and int(row.get("day", 0)) < day).size()
 
 
 ## A job template whose item has an as-found (economy.json, jobs/instruments) in the lab's band: one the
@@ -204,7 +207,8 @@ static func reach_problem(farm: Node, who: String, slack: float = 0.0) -> String
 	return line("door_far") if at.distance_to(spot(farm)) > REACH_M + slack else ""
 
 
-static func do_step(farm: Node, who: String, job: String) -> Dictionary:
+## `day`: the day on the card they answer, so nobody takes in or turns away somebody they never saw.
+static func do_step(farm: Node, who: String, job: String, day: int) -> Dictionary:
 	if FarmCommands.guest:
 		return CertaintyCase._reply(false, line("not_host"))
 	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
@@ -215,6 +219,8 @@ static func do_step(farm: Node, who: String, job: String) -> Dictionary:
 	var here: Dictionary = at_door(farm)
 	if here.is_empty() or job not in JOBS:
 		return CertaintyCase._reply(false, line("door_nobody"))
+	if here.day != day:
+		return CertaintyCase._reply(false, line("door_gone"))
 	if job == "take":
 		var problem: String = farm.job_accept_problem(here.job)
 		if problem != "":
@@ -239,12 +245,20 @@ static func still_suspect(farm: Node) -> Dictionary:
 	return out
 
 
+## A traceable calibration of one of them: the record says what the sticker had said, and goes in the
+## folder as one from under a sticker does. Not suspect after it, so it counts once.
+static func redone(farm: Node, record: Dictionary) -> void:
+	record["sticker"] = CertaintyCase.SOURCE
+	farm.post_phone(line("collapse_redo") % [farm.instrument_name(record["instrument_id"]), CertaintyCase.record_text(farm, record)])
+
+
 ## The line for the certificate wall, { title, day }, or {} if no walk-in was helped before the fold.
 static func wall(farm: Node) -> Dictionary:
-	var count: int = helped(farm)
-	if stage_of(farm) != "folded" or count == 0:
+	if stage_of(farm) != "folded":
 		return {}
-	return { "title": CertaintyCase.counted("wall", count), "day": int(_state(farm).folded) }
+	var day: int = int(_state(farm).folded)
+	var count: int = helped(farm, day)
+	return {} if count == 0 else { "title": CertaintyCase.counted("wall", count), "day": day }
 
 
 ## What the radio in the dome shows, over CertaintyCase's own call sign, or {}.

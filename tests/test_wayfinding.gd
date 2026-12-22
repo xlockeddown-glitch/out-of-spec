@@ -179,6 +179,39 @@ func _label_box(text: String, at: Vector3) -> Rect2:
 	return Rect2(_on_screen(at) - size * 0.5, size)
 
 
+## The iced coffee truck's own shape is measured, parked at each plaza it stops at.
+func test_a_plaza_name_floats_clear_of_the_coffee_truck_parked_there() -> String:
+	var none: Dictionary[Vector2i, int] = {}
+	var model: Node = (load(CoffeeTruckView.TRUCK_MODEL) as PackedScene).instantiate()
+	var points: PackedVector3Array = []
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		for i: int in mesh_node.mesh.get_surface_count():
+			for corner: Vector3 in mesh_node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				points.append((mesh_node.transform * corner) * CoffeeTruckView.BODY_SCALE)
+	model.free()
+	if points.is_empty():
+		return "The truck's model has no shape to measure"
+	var checked: int = 0
+	for entry: Dictionary in PlaceLabels.entries():
+		for stop: Dictionary in CoffeeTruck.stops():
+			if str(stop["name"]).to_upper() != str(entry["name"]):
+				continue
+			checked += 1
+			var at: Vector2 = entry["at"]
+			var box: Rect2 = _label_box(entry["name"], Vector3(at.x, Terrain.height(at, none) + float(entry["height_m"]), at.y))
+			var park: Vector2 = stop["at"]
+			var stands := Transform3D(Basis(Vector3.UP, float(stop["yaw"]) + PI), Vector3(park.x, Terrain.height(park, none), park.y))
+			var top: float = -INF
+			for point: Vector3 in points:
+				var seen: Vector2 = _on_screen(stands * point)
+				if seen.x >= box.position.x and seen.x <= box.end.x:
+					top = maxf(top, seen.y)
+			if box.position.y < top:
+				return "%s covers the parked truck by %.2f m" % [entry["name"], top - box.position.y]
+	return "" if checked >= 5 else "Only %d plazas had the truck, want 5" % checked
+
+
 ## The box a sign's board fills on that picture.
 func _board_box(foot: Vector3, yaw: float, post_m: float, board: Vector3) -> Rect2:
 	var middle: Vector3 = foot + Vector3.UP * (post_m - board.y * 0.5 - 0.05)

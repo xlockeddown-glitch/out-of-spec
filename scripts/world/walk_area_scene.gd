@@ -14,13 +14,7 @@ const TOAST_SECONDS: float = 3.0
 ## A hazard hint is a longer read, so it stays up by its length [PLACEHOLDER], as in the moon hubs.
 const TIP_SECONDS_PER_CHAR: float = 0.04
 ## Vent visit rewards and map unlock [PLACEHOLDER].
-const EXPLORE_CELLS: int = 20
-const EXPLORE_XP: int = 1
 const MAP_LEVEL: int = 5
-const MAP_XP: int = 3
-const REFILL_XP: int = 1
-const FAN_XP: int = 2
-const FAR_XP: int = 5
 ## How fast a walker's speed eases on ice, m/s^2: low, so it slides on [PLACEHOLDER].
 const SLICK_ACCEL: float = 3.0
 const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
@@ -170,6 +164,10 @@ func _ready() -> void:
 		_toast("Case board: start here.")
 	else:
 		_toast(area.title)
+	GameState.loadouts_changed.connect(_retag_friends)
+	GameState.skill_leveled.connect(_retag_friends.unbind(3))
+	CoopSession.player_joined.connect(_retag_friends.unbind(1))
+	CoopSession.player_left.connect(_retag_friends.unbind(1))
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
@@ -308,9 +306,8 @@ func tick_hazards(delta: float) -> void:
 	_tell_tips()
 	state.air_use_mult = MealBuffs.factor(MealBuffs.SUIT_AIR, GameState.local_player_id)
 	state.tick_air_at(delta, cell)
-	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % EXPLORE_CELLS == 0:
-		_skill_xp("navigation", EXPLORE_XP)
-		_skill_xp("spelunking", EXPLORE_XP)
+	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % WalkAreaXp.EXPLORE_CELLS == 0:
+		_xp_for("explored")
 	if not area.blast.is_empty():
 		_vents.phase(state.blast_phase())
 		if state.blast_hits(cell):
@@ -530,9 +527,9 @@ func _fish_at(spot_id: String) -> void:
 	FishingUI.open_fishing(ui_layer if ui_layer != null else self, spot_id)  # the panel is a Control: in the UI layer, not under the Node3D
 
 
-func _refill() -> void:
+func _refill(tank: Vector2i) -> void:
 	if state.air_used_s > 0.0:
-		_skill_xp("suit_ops", REFILL_XP)
+		_xp_for_aid(WalkAreaXp.tank_id(tank))
 	state.refill_air()
 	_toast("Suit air topped up.")
 
@@ -544,7 +541,7 @@ func _reveal_map(pickup: bool = true) -> void:
 	vent_map.mapped = true
 	vent_map.queue_redraw()
 	if pickup:
-		_skill_xp("navigation", MAP_XP)
+		_xp_for_aid(WalkAreaXp.VENT_MAP)
 		_toast("Vent map revealed.")
 
 
@@ -570,7 +567,6 @@ func _on_lever(lever_id: String) -> void:
 		return
 	refresh()
 	if str(problem) == "" and _is_fan(lever.door):
-		_skill_xp("suit_ops", FAN_XP)
 		_toast("Fan shut off.")
 		return
 	_toast(str(problem) if str(problem) != "" else "A door grinds open somewhere.")
@@ -590,15 +586,10 @@ func _on_cache(cache_id: String) -> void:
 		_toast(str(problem))
 	elif cache.reward.has("pickup"):
 		_toast("Spare breaker collected.")
-	elif cache.reward.has("items"):
-		_toast("Collected " + ", ".join(cache.reward.items.keys()).replace("_", " ") + ".")
 	else:
-		_toast(WalkPuzzles.reward_text(cache["reward"]))
-		# No scavenging XP here: GameState.loot_walk_cache awards it once (WalkAreaXp), for guests too.
-		if not (cache["reward"] as Dictionary).get("standards", []).is_empty() or not (cache["reward"] as Dictionary).get("decor", []).is_empty():
-			_skill_xp("archaeology", 1)  # slice 319 skill: a rare standard or decor found.
-		if area.id == VentMaze.ID and cache_id == "c4":
-			_skill_xp("scavenging", FAR_XP)  # the far cache pays more
+		var found: String = WalkPuzzles.reward_text(cache["reward"])
+		_toast(found)
+		_toast_left = maxf(TOAST_SECONDS, found.length() * TIP_SECONDS_PER_CHAR)  # up to ten parts to read
 
 
 func _on_deposit(node: Dictionary) -> void:
@@ -892,7 +883,7 @@ func _on_refill(refill_id: String) -> void:
 		_toast(problem)
 		return
 	_toast("Air refilled. %d refills left here." % state.refills_left())
-	_skill_xp("suit_ops", 1)  # slice 319 skill: a refill used.
+	_xp_for_aid(refill_id)
 
 
 func _on_valve(valve_id: String) -> void:
@@ -910,8 +901,6 @@ func _on_valve(valve_id: String) -> void:
 		_toast(str(problem))
 		return
 	_toast("Steam door open." if state.solved.size() > was_open.size() else "Valve at %d." % int(state.valve_pos.get(valve_id, 0)))
-	if state.solved.size() > was_open.size():
-		_skill_xp("electrics", 1)  # slice 319 skill: a valve door solved.
 
 
 func _on_switch(switch_id: String) -> void:
@@ -930,8 +919,6 @@ func _on_switch(switch_id: String) -> void:
 		return
 	var solved: bool = state.solved.size() > was_open.size()
 	_toast("Both switches held. The door opens for good." if solved else "Switch held for %d s. Pull the other one." % int(WalkPuzzles.HOLD_S))
-	if solved:
-		_skill_xp("bypass", 1)  # slice 319 skill: a switch door solved.
 
 
 ## A step onto a plate cell (called as the walker moves): the host checks the order.
@@ -949,7 +936,6 @@ func _on_plate(plate_id: String) -> void:
 		_toast(str(problem))
 	elif state.solved.size() > was_open.size():
 		_toast("The plates lock. A door opens.")
-		_skill_xp("bypass", 1)  # slice 319 skill: a plate door solved.
 	else:
 		_toast("Click.")
 
@@ -967,9 +953,9 @@ func track_cell() -> void:
 	if level >= 0 and not level in _levels_seen:
 		_levels_seen.append(level)
 		_toast(str(area.levels[level]["name"]))
-		_skill_xp("spelunking", 1)  # slice 319 skill: each level entered.
+		_xp_for("level")
 		if _levels_seen.size() > 1:
-			_skill_xp("navigation", 1)  # slice 319 skill: a new level by ladder.
+			_xp_for("next_level")
 	for plate: Dictionary in area.plates:
 		if plate["cell"] == cell:
 			_on_plate(str(plate["id"]))
@@ -1012,11 +998,28 @@ func _refresh_valves() -> void:
 		(valve_labels[valve_id] as Label3D).text = "VALVE %d/%d" % [int(state.valve_pos.get(valve_id, 0)), int(area.valve_in(valve_id)["states"]) - 1]
 
 
-## One small XP call through slice 319's hook (WalkAreaXp, the one helper); skips a skill id that is missing, so a rename never crashes.
+## XP for what no command tells the host: levels, cells, air refills and the map. What a command solves is
+## paid by the host to whoever sent it (WalkAreaXp.pay), and a guest's levels and cells from its poses
+## (WalkAreaXp.walked), so on a guest's screen this does nothing. Skips a skill id that is missing.
 func _skill_xp(skill_id: String, points: int) -> void:
-	if CoopSession.is_guest():  # the host owns skills; a guest's XP for its own solves is a follow-up
+	if CoopSession.is_guest():  # the host owns skills
 		return
 	WalkAreaXp.award(skill_id, points, GameState.local_player_id, GameState)
+
+
+## The same for an entry of WalkAreaXp.PAYS.
+func _xp_for(what: String) -> void:
+	for skill_id: String in WalkAreaXp.PAYS[what]:
+		_skill_xp(skill_id, WalkAreaXp.PAYS[what][skill_id])
+
+
+## Air or the map, used on this screen: the host's own player is paid here, and a guest asks the
+## host. The answer changes nothing: the air and the map are had already.
+func _xp_for_aid(object_id: String) -> void:
+	if CoopSession.is_guest():
+		FarmCommands.request(&"use_walk_aid", [area.id, object_id])
+	else:
+		_xp_for(WalkAreaXp.aid(area, object_id)["pays"])
 
 
 # --- Co-op ------------------------------------------------------------------------
@@ -1030,6 +1033,12 @@ func _show_friends(delta: float) -> void:
 	for player_id: Variant in poses:
 		if player_id != GameState.local_player_id:
 			_show_friend(str(player_id), poses[player_id], delta)
+
+
+## A friend's tag follows their name and title as they change.
+func _retag_friends() -> void:
+	for player_id: Variant in friends:
+		(friends[player_id] as WalkerModel).set_name_tag(Cosmetics.name_tag_text(GameState, str(player_id)))
 
 
 func _show_friend(player_id: String, pose: Array, delta: float) -> void:
@@ -1184,7 +1193,7 @@ func _build_props() -> void:
 	VentLook.equipment(_root, area)
 	for cell: Vector2i in area.air_refills:
 		var at: Vector3 = area.cell_to_world(cell)
-		_click(at, "Air tank: press %s to refill your air." % Controls.prompt(&"interact"), _refill, "air:%s" % cell, true)
+		_click(at, "Air tank: press %s to refill your air." % Controls.prompt(&"interact"), _refill.bind(cell), WalkAreaXp.tank_id(cell), true)
 	for piece: Dictionary in area.pieces:
 		if piece.kind == "map":
 			var at: Vector3 = area.cell_to_world(piece.cell)
@@ -1272,7 +1281,7 @@ func _build_b_shift_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in BShift.CELLS:
-		var hint := "[%s] %s" % [Controls.prompt(&"interact"), SticksCase.line("stations/" + station)]
+		var hint := "[%s] %s" % [Controls.prompt(&"interact"), (BridgeCase.line("verb_note") if station in SticksCase.PEOPLE and BridgeCase.is_up(GameState, station) else SticksCase.line("stations/" + station))]
 		_click(area.cell_to_world(BShift.CELLS[station]), hint, SticksUI.open_for.bind(self, station), "b_shift:" + station, true)
 
 

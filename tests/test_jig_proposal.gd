@@ -183,7 +183,15 @@ func test_a_reading_adjusts_nothing_and_matches_the_record() -> String:
 			return "One real record, by the robot, signed by the player: %s" % record
 		if absf(record["as_found"] - proposal["as_found"]) > 0.0051 or record["result"] != proposal["verdict"]:
 			return "The reading is what calibrate() finds: %s, %s" % [record["as_found"], proposal["as_found"]]
-		return "" if gs.robot_proposals.is_empty() else "An accepted proposal is gone.")
+		if not gs.robot_proposals.is_empty():
+			return "An accepted proposal is gone."
+		# The signature is saved, so a farm must check it on load like its neighbours.
+		var saved: Dictionary = gs.farm_to_dict()
+		if gs.farm_dict_problem(saved) != "":
+			return "A signed record must load: %s" % gs.farm_dict_problem(saved)
+		var bad_one: Dictionary = gs.farm_to_dict()
+		(bad_one["cal_log"] as Array)[-1]["signed_by"] = 7
+		return "" if gs.farm_dict_problem(bad_one) != "" else "A signature that is not text must not load.")
 
 
 ## A kept robot against a good standard, over many errors, robots' errors and standards: the

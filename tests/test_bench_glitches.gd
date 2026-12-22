@@ -307,6 +307,18 @@ func test_a_web_goes_by_itself_once_someone_else_calibrates_it() -> String:
 		return "" if not bench._glitch_layer._note.visible else "It still rains.")
 
 
+func test_a_result_on_screen_is_kept_when_a_web_goes_by_itself() -> String:
+	return await _at_bench(func() -> void: _overdue(GameState, HYGRO, 8), func(bench: CalBenchUI) -> String:
+		bench._result_label.text = "SEALED: a line the player has to read."
+		GameState.hygrometer.cal_due_day = 1000
+		bench._glitch_layer.refresh(GameState, DAY)
+		if not bench._result_label.text.begins_with("SEALED: a line the player has to read."):
+			return "The result was wiped: %s" % bench._result_label.text
+		if bench._result_label.text.contains(BenchGlitchLayer.WEB_TEXT):
+			return "The web line is still up."
+		return "")
+
+
 ## The same calibration with a web and rain, and with neither, writes the same record.
 func test_the_record_is_the_same_with_and_without_the_glitches() -> String:
 	var records: Array[Dictionary] = []

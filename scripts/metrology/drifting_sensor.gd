@@ -338,7 +338,7 @@ func band_for(value: float) -> Band:
 ## `decimals` < 0 uses the unit's default (2, or 3 for other units);
 ## `display_decimals` from the data sets the default; a caller asking for
 ## more precision (uncertainties) still gets at least that many.
-## Celsius takes a space ("0.30 °C"); fractional frequency shows as "× 10⁻⁶".
+## Celsius takes a space ("0.30 °C"); fractional frequency shows as "× 1e-6".
 func format_value(value: float, decimals: int = -1) -> String:
 	var places: int
 	if decimals >= 0:
@@ -359,7 +359,7 @@ func format_value(value: float, decimals: int = -1) -> String:
 		"degC":
 			return number + " °C"
 		"fractional_e6":
-			return number + " × 10⁻⁶"
+			return number + " × 1e-6"
 		_:
 			return "%s %s" % [number, error_unit]
 

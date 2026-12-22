@@ -1,15 +1,13 @@
 class_name FarmSounds
-extends Node
+extends SceneSounds
 ## The farm's sounds: this player's drill, till, dig and refusals, the phone, a new silk
-## spool, their own calibrations, and two loops, the tractors' motor and the river. It only
-## listens. Nothing is saved or sent, and every calibration sounds the same, pass or fail.
+## spool, their own calibrations, and two loops, the tractors' motor and the river. The
+## rover zones use it too, without the river and the farm's digging. SceneSounds has what
+## the dome shares.
 ##
 ## The farm's camera hangs far above the ground, so distance is measured from whoever it
 ## follows. The WAVs come from tools/soundgen/build_farm_sounds.py.
 ## Every loudness, pitch, distance and time here is [PLACEHOLDER].
-
-## A one-shot started, for the tests.
-signal played(sound: StringName)
 
 ## The stream, its loudness in dB, the shortest time between two in seconds, and whether
 ## repeats change pitch a little.
@@ -22,11 +20,6 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"spool": [preload("res://assets/sounds/farm_spool.wav"), -12.0, 0.5, false],
 	&"stamp": [preload("res://assets/sounds/farm_stamp.wav"), -4.0, 0.5, false],
 }
-const PITCHES: Array[float] = [1.0, 0.94, 1.05, 0.97]
-## One-shots that can sound at once.
-const VOICES: int = 4
-## Nothing but the loops sounds this long after the farm opens or loads.
-const HUSH_S: float = 0.5
 ## A cell dug or filled within this of the player is heard.
 const DIG_NEAR_M: float = 5.0
 
@@ -49,121 +42,78 @@ const RIVER_FAR_M: float = WestRiver.REACH_M
 ## What is left of it by the still lake.
 const LAKE_SHARE: float = 0.3
 
-## How fast a loop's loudness (0 to 1) and the motor's pitch move, per second.
-const FADE_PER_S: float = 3.0
+## How fast the motor's pitch moves, per second.
 const PITCH_PER_S: float = 2.0
 
 var rover: RoverController
-var _voices: Array[AudioStreamPlayer] = []
-var _voice: int = 0
+## In a rover zone, whose map is not the farm's: no river, and the farm's digging is far away.
+var below: bool = false
 var _motor := AudioStreamPlayer.new()
 var _river := AudioStreamPlayer.new()
 var _motor_share: float = 0.0
 var _river_share: float = 0.0
-var _clock_s: float = 0.0
-var _hush_s: float = HUSH_S
-## Asked for since the last frame.
-var _wanted: Dictionary[StringName, bool] = {}
-var _next_s: Dictionary[StringName, float] = {}
-var _times: Dictionary[StringName, int] = {}
-## The spools and the digging when last looked at, to tell a gain and a changed cell.
-var _spools: int = 0
+## The digging when last looked at, to tell a changed cell.
 var _dug: Dictionary[Vector2i, int] = {}
 
 
-## Add it under the farm's World, whose viewport has the farm's camera.
-static func build(for_rover: RoverController) -> FarmSounds:
+func _init() -> void:
+	_table = SOUNDS
+
+
+## Add it beside the rover, whose viewport has the scene's camera.
+static func build(for_rover: RoverController, in_a_zone: bool = false) -> FarmSounds:
 	var sounds := FarmSounds.new()
 	sounds.name = "FarmSounds"
 	sounds.rover = for_rover
+	sounds.below = in_a_zone
 	return sounds
 
 
 func _ready() -> void:
-	for i: int in VOICES:
-		_voices.append(AudioStreamPlayer.new())
-		add_child(_voices[i])
-	_motor.name = "Motor"
-	_motor.stream = MOTOR
-	add_child(_motor)
-	_river.name = "River"
-	_river.stream = RIVER
-	add_child(_river)
+	super()
+	_add_loop(_motor, "Motor", MOTOR)
+	_add_loop(_river, "River", RIVER)
+	if not below:
+		GameState.terrain_changed.connect(_on_terrain_changed)
 	rover.ore_mined.connect(ask.bind(&"drill").unbind(1))
 	rover.boulder_hit.connect(ask.bind(&"drill").unbind(1))
 	rover.soil_tilled.connect(ask.bind(&"till").unbind(1))
 	for refused: Signal in [rover.till_rejected, rover.dig_rejected, rover.fill_rejected, rover.fuel_refused]:
 		refused.connect(ask.bind(&"no").unbind(1))
-	GameState.phone_message.connect(ask.bind(&"phone").unbind(1))
-	GameState.silk_changed.connect(_on_silk_changed)
-	GameState.terrain_changed.connect(_on_terrain_changed)
-	GameState.calibration_recorded.connect(_on_calibration_recorded)
-	GameState.farm_loaded.connect(_hush)
-	_hush()
 
 
-## A load and a guest's first sync both end in farm_loaded, with the farm in place and its
-## signals still to come: what is there now is not news.
 func _hush() -> void:
-	_hush_s = HUSH_S
-	_wanted.clear()
-	_spools = GameState.optical_silk_spools
+	super()
 	_dug = GameState.dug.duplicate()
-
-
-## Plays a sound of SOUNDS on the next frame, unless it is hushed or played a moment ago.
-func ask(sound: StringName) -> void:
-	if _hush_s <= 0.0:
-		_wanted[sound] = true
-
-
-func _on_silk_changed(spools: int) -> void:
-	if spools > _spools:
-		ask(&"spool")
-	_spools = spools
 
 
 func _on_terrain_changed() -> void:
 	var ear: Vector3 = _ear()
-	for cells: Dictionary[Vector2i, int] in [GameState.dug, _dug]:
-		for cell: Vector2i in cells:
-			if GameState.dug.get(cell, 0) == _dug.get(cell, 0):
-				continue
-			if ((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M).distance_to(Vector2(ear.x, ear.z)) <= DIG_NEAR_M:
-				ask(&"dig")
+	# Each cell once: those dug now, then those that were dug and are filled in.
+	var heard: bool = false
+	for cell: Vector2i in GameState.dug:
+		heard = heard or _dug_by_ear(cell, ear)
+	for cell: Vector2i in _dug:
+		heard = heard or (not GameState.dug.has(cell) and _dug_by_ear(cell, ear))
+	if heard:
+		ask(&"dig")
 	_dug = GameState.dug.duplicate()
 
 
-## Only this player's own work, not a robot's, a friend's or the lab manager's.
-func _on_calibration_recorded(record: Dictionary) -> void:
-	if record.get("performed_by", "") == GameState.local_player_id:
-		ask(&"stamp")
+## Whether `cell` changed since last looked at, near enough to the ear to hear.
+func _dug_by_ear(cell: Vector2i, ear: Vector3) -> bool:
+	if GameState.dug.get(cell, 0) == _dug.get(cell, 0):
+		return false
+	return ((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M).distance_to(Vector2(ear.x, ear.z)) <= DIG_NEAR_M
 
 
-func _process(delta: float) -> void:
-	_hush_s -= minf(delta, 0.1)  # the long first frame of a load counts for little
-	_clock_s += delta
-	for sound: StringName in _wanted:
-		if _clock_s >= _next_s.get(sound, 0.0):
-			_play(sound)
-	_wanted.clear()
+func _step_loops(delta: float) -> void:
 	_step_motor(delta)
+	if below:
+		return
 	var ear: Vector3 = _ear()
 	_river_share = move_toward(_river_share, river_loudness(Vector2(ear.x, ear.z)), FADE_PER_S * delta)
 	_set_loop(_river, _river_share, RIVER_DB)
-
-
-func _play(sound: StringName) -> void:
-	var row: Array = SOUNDS[sound]
-	_next_s[sound] = _clock_s + row[2]
-	var player: AudioStreamPlayer = _voices[_voice]
-	_voice = (_voice + 1) % VOICES
-	player.stream = row[0]
-	player.volume_db = row[1]
-	player.pitch_scale = PITCHES[_times.get(sound, 0) % PITCHES.size()] if row[3] else 1.0
-	_times[sound] = _times.get(sound, 0) + 1
-	player.play()
-	played.emit(sound)
 
 
 ## One loop for every rover: it follows the loudest one.
@@ -184,14 +134,6 @@ func _step_motor(delta: float) -> void:
 	if loudest > 0.0:
 		_motor.pitch_scale = move_toward(_motor.pitch_scale, motor_pitch(speed), PITCH_PER_S * delta)
 	_set_loop(_motor, _motor_share, MOTOR_DB)
-
-
-func _set_loop(player: AudioStreamPlayer, share: float, db: float) -> void:
-	player.volume_linear = db_to_linear(db) * share
-	if share > 0.0 and not player.playing:
-		player.play()
-	elif share <= 0.0 and player.playing:
-		player.stop()
 
 
 ## Where the player is: the walker or rover the camera follows.

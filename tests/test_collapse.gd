@@ -102,6 +102,17 @@ func test_the_mornings_it_waits_out() -> String:
 		farm.shuttle_trips.clear()
 		if away or not CollapseCase.is_due(farm, due[0]):
 			return "Not with everybody away."
+		farm.certainty_state.ever[HYGRO] = today()
+		Rules.let_go(farm, HYGRO)
+		var standard: String = farm.get_sensor(HYGRO).calibrated_by
+		if standard not in farm.standard_ids() or CertaintyCase.touched(farm) != [HYGRO] or not CollapseCase.is_due(farm, due[0]):
+			return "The hygrometer would be recalled: %s" % [CertaintyCase.touched(farm)]
+		for id: String in farm.standard_ids():
+			farm.at_oirm = { id: due[0] + 3 }
+			if CollapseCase.is_due(farm, due[0]) == (id == standard):
+				return "It waits for the one standard that could redo it, and %s is away." % id
+		farm.at_oirm = {}
+		farm.certainty_state.ever.clear()
 		FarmCommands.guest = true
 		var before: Dictionary = farm.certainty_state.duplicate(true)
 		CertaintyCase.dawn(farm, due[0])
@@ -228,6 +239,63 @@ func test_the_subscription_closes_and_nothing_more_is_charged() -> String:
 		return "" if farm.credits == credits and not CertaintyCase.is_stickered(farm, HYGRO) else "%d CR from %d." % [farm.credits, credits])
 
 
+## Lin says nothing else is wrong only when nothing is: not with a standard overdue or an older recall.
+func test_lin_says_only_what_is_so() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var standard: String = farm.standard_ids()[0]
+		for stuck: bool in [false, true]:
+			for trouble: String in ["", "standard", "at OIRM", "older recall"]:
+				farm.suspect_units = {}
+				farm.at_oirm = {}
+				farm.certainty_state = {}
+				Rules._in_date(farm)
+				Base.set_day(6)
+				Rules.reach(farm, "subscribed" if stuck else "heard")
+				if stuck:
+					Rules.let_go(farm, HYGRO)
+					CertaintyCase._put_on(farm, today())
+					farm.calibrate(HYGRO)
+				match trouble:
+					"standard":
+						farm.get_sensor(standard).cal_due_day = 5
+					"at OIRM":
+						farm.get_sensor(standard).cal_due_day = 5
+						farm.at_oirm = { standard: 13 }
+					"older recall":
+						farm.suspect_units[farm.STEERING_ID] = 3
+				var from: int = farm.phone_count
+				wonky(farm)
+				var good: bool = trouble in ["", "at OIRM"]
+				var want: String = ("collapse_redone" if good else "collapse_redone_but") if stuck else ("collapse_island" if good else "collapse_never")
+				for key: String in ["collapse_redone", "collapse_redone_but", "collapse_island", "collapse_never"]:
+					if _said(farm, from, CollapseCase.line(key)) != (key == want):
+						return "With '%s', stickers %s: %s" % [trouble, stuck, Base.lines_since(farm, from)]
+		return "")
+
+
+## A sticker that was peeled by nobody still hid something: the first redo after the recall is a record.
+func test_a_recalled_one_goes_in_the_folder_once() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		Rules.reach(farm, "subscribed")
+		Rules.let_go(farm, HYGRO)
+		CertaintyCase._put_on(farm, today())
+		var older: String = farm.STEERING_ID
+		farm.suspect_units[older] = 3
+		wonky(farm)
+		if not CertaintyCase.records(farm).is_empty():
+			return "Nothing is redone yet."
+		farm.calibrate(HYGRO, HOST, false)
+		if not CertaintyCase.records(farm).is_empty() and farm.suspect_units.has(HYGRO):
+			return "One that doesn't count is no record."
+		var from: int = farm.phone_count
+		var row: Dictionary = farm.calibrate(HYGRO)
+		if CertaintyCase.records(farm).size() != 1 or row.sticker != CertaintyCase.SOURCE or not _said(farm, from, "%s: redone after the recall. %s" % [farm.instrument_name(HYGRO), CertaintyCase.record_text(farm, row)]):
+			return "The folder: %s, the phone: %s" % [CertaintyCase.records(farm), Base.lines_since(farm, from)]
+		farm.calibrate(HYGRO)
+		farm.calibrate(older)
+		return "" if CertaintyCase.records(farm).size() == 1 and farm.suspect_units.is_empty() else "Once, and never one that wore no sticker: %s" % [CertaintyCase.records(farm)])
+
+
 # --- The walk-ins -------------------------------------------------------------------------
 
 func test_one_a_day_and_an_ignored_one_costs_nothing() -> String:
@@ -263,10 +331,10 @@ func test_take_one_in_and_decline_one() -> String:
 		if here.job.pay <= board.pay or here.job.pay > board.pay * 1.5:
 			return "A little better than the board: %s for %s." % [here.job.pay, board.pay]
 		var count: int = farm.job_board.size()
-		var answer: Dictionary = farm.walk_in_step("take")
+		var answer: Dictionary = farm.walk_in_step("take", 12)
 		if not answer.ok or farm.active_jobs.size() != 1 or farm.job_board.size() != count or not CollapseCase.at_door(farm).is_empty():
 			return "Taken: %s" % answer
-		if farm.walk_in_step("take").ok or farm.active_jobs.size() != 1:
+		if farm.walk_in_step("take", 12).ok or farm.active_jobs.size() != 1:
 			return "Once is enough."
 		CertaintyCase.dawn(farm, 13)
 		if not CollapseCase.at_door(farm).is_empty():
@@ -283,7 +351,7 @@ func test_take_one_in_and_decline_one() -> String:
 		walk_up(farm)
 		var credits: int = farm.credits
 		var trust: int = farm.credibility
-		answer = farm.walk_in_step("decline")
+		answer = farm.walk_in_step("decline", 14)
 		if not answer.ok or not CollapseCase.at_door(farm).is_empty() or not farm.active_jobs.is_empty() or farm.credits != credits or farm.credibility != trust:
 			return "Turning one down costs nothing: %s" % answer
 		CertaintyCase.dawn(farm, 15)
@@ -296,7 +364,7 @@ func test_one_that_runs_out_costs_nothing_and_does_not_come_back() -> String:
 		CertaintyCase.dawn(farm, 12)
 		Base.set_day(12)
 		walk_up(farm)
-		farm.walk_in_step("take")
+		farm.walk_in_step("take", 12)
 		var trust: int = farm.credibility
 		var credits: int = farm.credits
 		var last: int = int(farm.active_jobs[0].due_day) + 4
@@ -313,27 +381,32 @@ func test_one_that_runs_out_costs_nothing_and_does_not_come_back() -> String:
 
 func test_who_may_and_from_where() -> String:
 	return _with_farm(func(farm: Node) -> String:
-		if farm.walk_in_step("take").ok:
+		if farm.walk_in_step("take", 12).ok:
 			return "Nobody is there before the collapse."
 		wonky(farm)
 		CertaintyCase.dawn(farm, 12)
-		if farm.walk_in_step("take").line != CollapseCase.line("door_on_foot"):
+		if farm.walk_in_step("take", 12).line != CollapseCase.line("door_on_foot"):
 			return "Not from the dome."
 		walk_up(farm, HOST, Vector2(9, 0))
-		if farm.walk_in_step("take").line != CollapseCase.line("door_far"):
+		if farm.walk_in_step("take", 12).line != CollapseCase.line("door_far"):
 			return "Not from over there."
 		walk_up(farm)
 		for who: String in [farm.MANAGER_ID, "player_9", ""]:
-			if farm.walk_in_step("take", who).ok:
+			if farm.walk_in_step("take", 12, who).ok:
 				return "'%s' isn't a player here." % who
 		FarmCommands.guest = true
-		var guest: Dictionary = farm.walk_in_step("take")
+		var guest: Dictionary = farm.walk_in_step("take", 12)
 		FarmCommands.guest = false
-		if guest.ok or farm.walk_in_step("dance").ok or not farm.active_jobs.is_empty():
+		if guest.ok or farm.walk_in_step("dance", 12).ok or not farm.active_jobs.is_empty():
 			return "Only the host's farm decides."
+		for job: String in CollapseCase.JOBS:
+			for day: int in [11, 13]:
+				var late: Dictionary = farm.walk_in_step(job, day)
+				if late.ok or late.line != CollapseCase.line("door_gone") or CollapseCase.at_door(farm).is_empty():
+					return "The card of day %d was about somebody else: %s" % [day, late]
 		for id: String in farm.standard_ids():
 			farm.get_sensor(id).cal_due_day = 1
-		var refused: Dictionary = farm.walk_in_step("take")
+		var refused: Dictionary = farm.walk_in_step("take", 12)
 		if refused.ok or CollapseCase.at_door(farm).is_empty() or not refused.line.contains("traceable"):
 			return "A lab that can't do it says why, and they stay: %s" % refused
 		return "" if CollapseCase.reach_problem(farm, HOST) == "" else CollapseCase.reach_problem(farm, HOST))
@@ -357,7 +430,7 @@ func test_they_stand_where_nobody_built() -> String:
 ## Takes in and does today's. "" or why not.
 static func help(farm: Node) -> String:
 	walk_up(farm)
-	var answer: Dictionary = farm.walk_in_step("take")
+	var answer: Dictionary = farm.walk_in_step("take", int(CollapseCase.at_door(farm).get("day", 0)))
 	if not answer.ok:
 		return answer.line
 	farm._walkers().out.erase(HOST)
@@ -408,9 +481,41 @@ func test_it_folds_by_itself_if_nobody_is_helped() -> String:
 
 func test_an_untraceable_job_is_not_help() -> String:
 	return _with_farm(func(farm: Node) -> String:
-		farm.job_log.append({ "job_id": "JOB-0001", "quest": CollapseCase.WALK_IN + "12", "traceable": false })
-		farm.job_log.append({ "job_id": "JOB-0002", "quest": "certified_in_three_fonts", "traceable": true })
+		farm.job_log.append({ "job_id": "JOB-0001", "quest": CollapseCase.WALK_IN + "12", "day": 12, "traceable": false })
+		farm.job_log.append({ "job_id": "JOB-0002", "quest": "certified_in_three_fonts", "day": 12, "traceable": true })
 		return "" if CollapseCase.helped(farm) == 0 else "Neither of these counts.")
+
+
+## One still in the lab when the company folds is done and paid as usual, and changes nothing on the wall.
+func test_one_done_after_the_end_changes_nothing() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		for helped: int in 2:
+			farm.job_log.clear()
+			farm.certainty_state = {}
+			wonky(farm)
+			if helped == 1:
+				farm.job_log.append({ "job_id": "JOB-0900", "customer": "Bram", "item": "x", "quest": CollapseCase.WALK_IN + "12", "day": 12, "traceable": true })
+			CertaintyCase.dawn(farm, 20)
+			Base.set_day(20)
+			walk_up(farm)
+			if not farm.walk_in_step("take", 20).ok:
+				return "Taken on the last morning."
+			var from: int = farm.phone_count
+			CollapseCase._fold(farm, 21)
+			var said: Array[String] = Base.lines_since(farm, from)
+			var before: Dictionary = CollapseCase.wall(farm)
+			Base.set_day(21)
+			farm._walkers().out.erase(HOST)
+			farm.player_places[HOST] = [ZonePresence.DOME, 0]
+			Rules._in_date(farm)
+			var done: Dictionary = farm.complete_job(farm.active_jobs[-1].job_id)
+			if not done.ok or done.pay <= 0 or CollapseCase.helped(farm) != helped + 1:
+				return "It is still a job: %s" % done
+			if CollapseCase.wall(farm) != before or before.is_empty() != (helped == 0):
+				return "The wall changed: %s, %s" % [before, CollapseCase.wall(farm)]
+			if said.has(CollapseCase.line("folded_none")) != (helped == 0):
+				return "What was said at the end: %s" % [said]
+		return "")
 
 
 ## The board keeps a stickered customer until the folder is full, so Presumed Innocent never gets stuck.
@@ -499,7 +604,7 @@ func test_saves_at_every_stage_and_ones_from_before() -> String:
 				"in the lab":
 					Base.set_day(12)
 					walk_up(farm)
-					farm.walk_in_step("take")
+					farm.walk_in_step("take", 12)
 				"folded":
 					CollapseCase._fold(farm, 21)
 			var state: Dictionary = farm.certainty_state.duplicate(true)

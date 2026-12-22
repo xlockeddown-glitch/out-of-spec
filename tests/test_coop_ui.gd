@@ -349,6 +349,23 @@ func test_a_cut_off_guest_is_asked_back_three_times() -> String:
 		return problem)
 
 
+func test_the_reason_stays_while_the_way_back_is_tried() -> String:
+	return _with_title(func() -> String:
+		var asked: Array[String] = []
+		var title: Control = _cut_off_title("203.0.113.7", asked)
+		var problem: String = ""
+		if not CoopScenes.ENDED in title._note.text or not "try 1 of" in title._note.text:
+			problem = "The first try must still say why: %s" % title._note.text
+		title._on_refused(CoopSession.REASONS["here"])
+		if problem == "" and not CoopScenes.ENDED in title._note.text:
+			problem = "The wait must still say why: %s" % title._note.text
+		title._process(TitleScript.REJOIN_WAIT_S + 0.1)
+		if problem == "" and (asked.size() != 2 or not CoopScenes.ENDED in title._note.text):
+			problem = "The next try must still say why: %s" % title._note.text
+		title.free()
+		return problem)
+
+
 func test_the_way_back_can_be_stopped() -> String:
 	return _with_title(func() -> String:
 		var asked: Array[String] = []

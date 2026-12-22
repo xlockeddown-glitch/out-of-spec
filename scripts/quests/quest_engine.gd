@@ -100,7 +100,7 @@ const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", 
 ## What `flag` may read; `oirm_account` is has_oirm_account().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
-const STATES: Array[String] = ["contract_state", "survey_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "certainty_stage", "collapse_stage"]
+const STATES: Array[String] = ["contract_state", "survey_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice", "certainty_stage", "collapse_stage"]
 ## The logs `count` may read, by the design's names.
 const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips", "certainty_log": "certainty_log" }
 ## Checks that count from the day the quest was accepted, unless `ever`.
@@ -177,7 +177,7 @@ const FARM_ONLY_USES: Array[String] = ["free_lab_refit", "lab_sitter"]
 ## An entry's one key that is not always there: step id -> the score kept.
 const SCORES: String = "scores"
 ## On a quest: its endings (section 8, S2), a list of { id, when and that check's
-## fields, phone }. See ending_line().
+## fields, phone }, and a keepsake if that ending leaves one. See ending_line().
 const ENDINGS: String = "endings"
 ## On a mini-game step: what the giver says when the quest is paid and the game
 ## was played to the best grade. A path in dialogue_dispatches.json or the line.
@@ -841,14 +841,36 @@ static func _one_use_text(reward_id: String, key: String) -> String:
 
 
 ## The keepsakes a player holds: those of their own quests that are done, here
-## or brought done from another farm. Ids, in the data's order. For show only.
+## or brought done from another farm. A done quest also gives the keepsake of the
+## first of its endings that holds. Ids, in the data's order, then the camp's own
+## (slice 418). For show only.
 static func keepsakes_of(farm: Node, player_id: String) -> Array[String]:
 	var out: Array[String] = []
 	for quest: Dictionary in quests():
 		var keepsake: String = str((quest.get("rewards", {}) as Dictionary).get(KEEPSAKE, ""))
 		if keepsake != "" and data_problem(quest) == "" and not keepsake in out and is_done(farm, str(quest["id"]), player_id):
 			out.append(keepsake)
+		var ending_keepsake: String = _ending_keepsake(farm, quest, player_id)
+		if ending_keepsake != "" and not ending_keepsake in out:
+			out.append(ending_keepsake)
+	# Slice 418: the vote's keepsake goes by its ending, and everyone on the farm holds it.
+	var settled: String = VoteCase.keepsake(farm)
+	if settled != "" and settled not in out:
+		out.append(settled)
 	return out
+
+
+## The keepsake of the ending a done quest had, or "".
+static func _ending_keepsake(farm: Node, quest: Dictionary, player_id: String) -> String:
+	var endings: Variant = quest.get(ENDINGS, [])
+	if not endings is Array or not endings.any(func(ending: Variant) -> bool: return ending is Dictionary and ending.has(KEEPSAKE)):
+		return ""
+	if data_problem(quest) != "" or not is_done(farm, str(quest["id"]), player_id):
+		return ""
+	for ending: Dictionary in endings:
+		if offer_holds(farm, ending, [], player_id):
+			return str(ending.get(KEEPSAKE, ""))
+	return ""
 
 
 ## The skill a reward key names, or "" (the certificate names none).
@@ -896,8 +918,9 @@ static func dialogue_notices() -> Dictionary:
 ## reward's own `phone` when it has no endings or none holds. _finish() asks
 ## before it pays, so the quest's own reward (its credits, its lab XP) is not
 ## in what an ending's check reads.
-## An ending changes the words only; every ending pays the same. Which one it
-## was is not kept: the line is on the phone, and nothing reads it later.
+## An ending changes the words, and may name its own keepsake (keepsakes_of); every
+## ending pays the same. Which one it was is not kept, so a check that names a
+## keepsake has to stay true for good.
 static func ending_line(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> String:
 	var endings: Variant = quest.get(ENDINGS, [])
 	if endings is Array:
@@ -1196,6 +1219,8 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 				return "ending '%s' has no check (when) or no line (phone)." % ending_id
 			if not when_known(ending["when"]):
 				return "ending '%s' has a check (when) this build does not have." % ending_id
+			if ending.has(KEEPSAKE) and (not ending[KEEPSAKE] is String or not DataManager.has_record(TABLE, ending[KEEPSAKE], KEEPSAKES)):
+				return "ending '%s' names a keepsake the data does not have." % ending_id
 			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(ending):
 				return "ending '%s' checks lift_repaired for a lift nobody can repair." % ending_id
 			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(ending):

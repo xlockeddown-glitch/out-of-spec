@@ -2,6 +2,11 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-22: Older notes that no longer hold
+
+- **Every spider has a dome tank.** `NO_DOME_TANK` is empty since the ceiling tanks (`GuestTanks`): the Runner, the Brass Glint Reticle and the Low-G Titan Carapace now molt, give silk and are on the lab sitter's round. The older entries that keep them or the Spinner out no longer hold. The list stays, for a species that is caught before its tank is built.
+- **Going to bed** is END THE DAY, first in the actions menu of every scene, and takes a second press on its own page. The F7 panel is no longer the only way.
+
 ## 2026-12-21: Slice 391 follow-up: Rick Stewart, and pay for letting the Old One go
 
 - **The keeper is Rick Stewart** (Ryan). This replaces the placeholder name everywhere a player sees it, and phone messages are signed RICK. The id stays `rill` in saves, data and code, so farms that already started the quests carry on.

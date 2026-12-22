@@ -143,6 +143,17 @@ func test_the_farms_e_finds_them() -> String:
 				card.free()
 			elif row[1] == "Look" and not farm._hover_hint.text.contains(": "):
 				_problem("It should be read out: '%s'" % farm._hover_hint.text)
+		# Between the airlock's door, which has a stage of its own, and the walk-in: the nearer one has E.
+		GameState.quest_state[DoorGrease.AFTER] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": 2 }
+		var person: Vector2 = CollapseCase.spot(GameState)
+		var door: Vector2 = DoorGrease.spot()
+		for near: Vector2 in [person, door]:
+			var at: Vector2 = near.lerp(person if near == door else door, 0.2)
+			CoopWalkers.out[me] = [at.x, 0.0, at.y, 0.0, 0.0]
+			if DoorGreaseUI.reach_problem() != "":
+				_problem("The door should be in reach from %s." % at)
+			if farm.verb_target().has("door") != (near == door):
+				_problem("Nearer to %s, E is %s." % ["the door" if near == door else "the walk-in", farm.verb_target()])
 		CoopWalkers.out[me] = [0.0, 0.0, 0.0, 0.0, 0.0]
 		farm.get_node("WorldView/WorldViewport/World/WonkyColony").visitor.activate()
 		if _ui._tree.get_first_node_in_group(CertaintyUI.GROUP) != null or farm._hover_hint.text != CollapseCase.line("door_far"):

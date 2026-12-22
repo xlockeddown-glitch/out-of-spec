@@ -1,0 +1,446 @@
+{
+	"_note": "Slice 425: The Ice Point, an iced coffee truck. 'truck' and 'stops' are the timetable (scripts/systems/coffee_truck.gd): a closed loop of real roads, driven forward only, with a short pull-in to a parking spot at each plaza. 'vendor', 'orders' and 'menu' are read by the orders and the shop (scripts/systems/coffee_orders.gd). A stop's 'leave' is the hour the truck sets off FOR that stop; its arrival is worked out from the roads and the drive speed. Parking spots were probed against everything built in the plazas (tests/test_coffee_truck.gd). [PLACEHOLDER] numbers and hours.",
+	"truck": {
+		"_note": "[PLACEHOLDER] numbers.",
+		"speed_mps": 4.0,
+		"length_m": 4.4,
+		"width_m": 2.2,
+		"wait_s": 12.0,
+		"order_hold_s": 45.0,
+		"hop_height_m": 3.0,
+		"hop_reach_m": 20.0,
+		"look_ahead_m": 1.2,
+		"hatch_out_m": 1.6,
+		"serve_near_m": 12.0
+	},
+	"stops": [
+		{
+			"id": "science_plaza",
+			"node": "science_hub",
+			"leave": 6.5,
+			"via": [
+				"frost_gate",
+				"science_hub"
+			],
+			"park": [
+				-41.0,
+				-60.0,
+				165
+			],
+			"lead_in": 1.5,
+			"lead_out": 1.5,
+			"post": [
+				-44.75,
+				-58.75
+			]
+		},
+		{
+			"id": "works_yard",
+			"node": "gate_north",
+			"leave": 9.0,
+			"via": [
+				"science_hub",
+				"frost_gate",
+				"gate_north"
+			],
+			"park": [
+				7.5,
+				-43.0,
+				105
+			],
+			"lead_in": 1.5,
+			"lead_out": 1.5,
+			"post": [
+				5.25,
+				-40.0
+			]
+		},
+		{
+			"id": "east_post",
+			"node": "east_hub",
+			"leave": 11.5,
+			"via": [
+				"gate_north",
+				"farm",
+				"works_gate",
+				"gate_east",
+				"wash_fork",
+				"east_hub"
+			],
+			"park": [
+				90.5,
+				28.0,
+				165
+			],
+			"lead_in": 1.5,
+			"lead_out": 1.5,
+			"post": [
+				87.5,
+				31.25
+			]
+		},
+		{
+			"id": "station_square",
+			"node": "gate_south",
+			"leave": 14.75,
+			"via": [
+				"east_hub",
+				"wash_fork",
+				"gate_east",
+				"lab_yard",
+				"gate_south"
+			],
+			"park": [
+				6.5,
+				31.5,
+				165
+			],
+			"lead_in": 1.5,
+			"lead_out": 1.5,
+			"post": [
+				9.0,
+				28.25
+			]
+		},
+		{
+			"id": "market_square",
+			"node": "market_hub",
+			"leave": 18.0,
+			"via": [
+				"gate_south",
+				"market_hub"
+			],
+			"park": [
+				-15.0,
+				88.0,
+				105
+			],
+			"lead_in": 1.5,
+			"lead_out": 1.5,
+			"post": [
+				-16.25,
+				91.25
+			]
+		},
+		{
+			"id": "home",
+			"node": "frost_gate",
+			"leave": 21.0,
+			"via": [
+				"market_hub",
+				"gate_south",
+				"lab_yard",
+				"gate_east",
+				"works_gate",
+				"farm",
+				"gate_north",
+				"frost_gate"
+			],
+			"park": [
+				-7.5,
+				-63.5,
+				240
+			]
+		}
+	],
+	"vendor": {
+		"_note": "[PLACEHOLDER] Posy's words.",
+		"name": "Posy Brimble",
+		"verb_talk": "Talk to Posy",
+		"verb_timetable": "Read the timetable",
+		"daily": [
+			"Ice first, then coffee. That's the whole secret. The rest is showing off.",
+			"Thirty years drilling ice cores, and I still say the best ice is the kind you pour into a cup.",
+			"A lukewarm drink is a sad drink. I won't have it on my truck.",
+			"Helmets have a straw port. I checked. Twice. Mint straws, too.",
+			"The roof cup is not a decoration. It's a promise.",
+			"Pour it to the line and it tastes better. I have no proof. I do not need any.",
+			"Cold is a skill. Ask anyone who has ever stood in a glacier.",
+			"Mind the bun, mind the beanie, mind your manners. And have an iced coffee."
+		],
+		"say": {
+			"buy": "One iced coffee, cold as a core sample. Off you go.",
+			"poor": "Short on credits, love. The ice will wait for you.",
+			"limit": "That's your lot for today. My arm needs a rest, and so does your tip jar.",
+			"shift_done": "Good shift. The ice is proud of you.",
+			"in_spec": "Right on the lines. Have a tip.",
+			"off_spec": "A bit wobbly, but cold. That counts for something.",
+			"closed": "Hatch is shut. Catch me at the next stop.",
+			"far": "Come a bit closer, the hatch is only so big.",
+			"busy": "One cup at a time, love.",
+			"welcome": "Cold drinks, warm hatch. What can I get you?"
+		},
+		"customers": [
+			{
+				"id": "bram",
+				"name": "Bram",
+				"lines": [
+					"Cold and strong. My hands are full of gearbox, so be quick.",
+					"Make it loud. Ice first, like last time."
+				],
+				"thanks": [
+					"That'll keep me upright till supper.",
+					"Cold hands, warm heart. Cheers."
+				],
+				"shrug": [
+					"Not to spec? Fine. I've drunk worse out of a spanner tin.",
+					"Wonky, but it's cold. That's the main thing."
+				]
+			},
+			{
+				"id": "lin",
+				"name": "Dr. Lin",
+				"lines": [
+					"One iced coffee, please, and I would like the ice before the coffee. Order matters.",
+					"Something cold, measured, and honest. Thank you."
+				],
+				"thanks": [
+					"Every line landed where it should. I may write it down.",
+					"Lovely. Please keep the lines this tidy."
+				],
+				"shrug": [
+					"Close enough. I will pretend I did not look at the cup.",
+					"A little off. I will call it a rounding error."
+				]
+			},
+			{
+				"id": "kestrel",
+				"name": "Kestrel",
+				"lines": [
+					"Price first, then the drink. Oh. That is fair. Fine, pour.",
+					"Quick one, I have a ship to catch and a margin to guard."
+				],
+				"thanks": [
+					"Fair price, fair pour. I could trade on that.",
+					"Good cup. I will tell the next stop."
+				],
+				"shrug": [
+					"Short on the lines, but I will not haggle over it.",
+					"Not to the line. I will let it go this once."
+				]
+			},
+			{
+				"id": "roz",
+				"name": "Roz Tandy",
+				"lines": [
+					"Big one, Posy. The claim ate my whole morning.",
+					"Cold and plenty. I'll drink it standing in a puddle."
+				],
+				"thanks": [
+					"Lucky cup. I can feel it.",
+					"That'll do the claim some good."
+				],
+				"shrug": [
+					"Not perfect, not a problem. I've mined worse.",
+					"Close to the line is close enough for me."
+				]
+			},
+			{
+				"id": "tibby",
+				"name": "Dr. Tibby Overton",
+				"lines": [
+					"Hello! Could I have one, please? I mean, if it is no trouble. It is a test of my morning.",
+					"One cold coffee, and please do not rush, I like watching the lines."
+				],
+				"thanks": [
+					"It passed! Oh, that is lovely. Thank you!",
+					"Perfect. I am going to tell everyone."
+				],
+				"shrug": [
+					"That is all right. I will practise saying so myself.",
+					"Oh, a bit off. No, it is fine. It is fine."
+				]
+			},
+			{
+				"id": "rill",
+				"name": "Rick Stewart",
+				"lines": [
+					"Just a cold one for the river walk, thanks.",
+					"Whatever is coldest. The pump has been arguing with me."
+				],
+				"thanks": [
+					"Smooth as a calm bend. Thank you.",
+					"I'll finish this on the step."
+				],
+				"shrug": [
+					"Not quite on the line. The river isn't either.",
+					"Good enough. Water finds its level."
+				]
+			},
+			{
+				"id": "chet",
+				"name": "Chet",
+				"lines": [
+					"Chet's order, CERTIFIED cold. Pour it by the lines.",
+					"Make it quick, my van is double parked in the dust."
+				],
+				"thanks": [
+					"Calibrated, I'd say. I'll put a sticker on it.",
+					"In spec! I'm having that framed."
+				],
+				"shrug": [
+					"Out of spec. I'll let it slide, just this once.",
+					"A hair off. I did not see it."
+				]
+			},
+			{
+				"id": "orin",
+				"name": "Old Orin",
+				"lines": [
+					"Ice, then coffee. Never the other way. I was here before the road.",
+					"One cold one. I will know if it is warm."
+				],
+				"thanks": [
+					"Cold as a deep core. You still have it, Posy.",
+					"Hm. Good. That is all I will say."
+				],
+				"shrug": [
+					"It is a wobbly cup, but it is cold.",
+					"Close. The ice makes up the rest."
+				]
+			},
+			{
+				"id": "vance",
+				"every_days": 5,
+				"name": "Inspector Vance",
+				"lines": [
+					"I would like an iced coffee. Please record that it is for personal use.",
+					"One drink, poured to the marked lines. I will be checking."
+				],
+				"thanks": [
+					"Within tolerance. I will note it as satisfactory.",
+					"Acceptable. I have no findings."
+				],
+				"shrug": [
+					"Marginally outside tolerance. I will allow it.",
+					"A minor finding. I will not write it down."
+				]
+			}
+		]
+	},
+	"orders": {
+		"_note": "[PLACEHOLDER] numbers. A day's earnings: 6 per player at most 8 CR each is 48 CR, 12 per farm 96 CR, under the cheapest job (100 CR).",
+		"cup_ml": 400,
+		"tolerance_ml": 10,
+		"close_factor": 2,
+		"base_cr": 5,
+		"tip_cr": 3,
+		"close_tip_cr": 1,
+		"per_player_day": 6,
+		"per_farm_day": 12,
+		"ticket_s": 90.0,
+		"min_serve_s": 3.0,
+		"shift_max": 3,
+		"rise_ml_s": 30.0,
+		"reach_m": 5.0,
+		"talk_m": 3.0,
+		"post_m": 3.0,
+		"drinks": [
+			{
+				"name": "Plain",
+				"steps": [
+					{
+						"what": "ice",
+						"to_ml": 100
+					},
+					{
+						"what": "coffee",
+						"to_ml": 300
+					}
+				]
+			},
+			{
+				"name": "Cold brew",
+				"steps": [
+					{
+						"what": "ice",
+						"to_ml": 120
+					},
+					{
+						"what": "coffee",
+						"to_ml": 330
+					}
+				]
+			},
+			{
+				"name": "Milky",
+				"steps": [
+					{
+						"what": "ice",
+						"to_ml": 100
+					},
+					{
+						"what": "coffee",
+						"to_ml": 220
+					},
+					{
+						"what": "milk",
+						"to_ml": 320
+					}
+				]
+			},
+			{
+				"name": "Sweet",
+				"steps": [
+					{
+						"what": "ice",
+						"to_ml": 100
+					},
+					{
+						"what": "coffee",
+						"to_ml": 240
+					},
+					{
+						"what": "syrup",
+						"to_ml": 280
+					}
+				]
+			},
+			{
+				"name": "Tiny milky",
+				"steps": [
+					{
+						"what": "ice",
+						"to_ml": 60
+					},
+					{
+						"what": "coffee",
+						"to_ml": 180
+					},
+					{
+						"what": "milk",
+						"to_ml": 240
+					}
+				]
+			},
+			{
+				"name": "The Works",
+				"steps": [
+					{
+						"what": "ice",
+						"to_ml": 80
+					},
+					{
+						"what": "coffee",
+						"to_ml": 200
+					},
+					{
+						"what": "milk",
+						"to_ml": 300
+					},
+					{
+						"what": "syrup",
+						"to_ml": 340
+					}
+				]
+			}
+		]
+	},
+	"menu": {
+		"_note": "[PLACEHOLDER] numbers.",
+		"iced_cr": 5,
+		"iced_name": "Iced coffee",
+		"buff_speed": 0.05,
+		"buff_s": 120.0
+	}
+}

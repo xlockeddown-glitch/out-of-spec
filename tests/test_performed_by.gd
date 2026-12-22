@@ -35,7 +35,7 @@ func test_performer_names() -> String:
 	for id: String in ["player_2", "player_1", gs.MANAGER_ID, "You", ""]:
 		names.append(gs.performer_name(id))
 	gs.free()
-	if names != ["You", "player_1", "Manager", "You", "You"]:
+	if names != ["You", "PLAYER 1", "Manager", "You", "You"]:
 		return "Only the local player and old records read 'You', got %s" % [names]
 	return ""
 

@@ -30,6 +30,7 @@ const DATA_FILES: Dictionary = {
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
 	&"sensor_drift_config": "res://data/sensor_drift_config.json",
+	&"lab_handbook": "res://data/lab_handbook.json",
 	&"glitches": "res://data/glitches.json",
 	&"day_night": "res://data/day_night.json",
 	&"dialogue_dispatches": "res://data/dialogue_dispatches.json",
@@ -45,6 +46,7 @@ const DATA_FILES: Dictionary = {
 	&"jig_lines": "res://data/jig_lines.json",
 	&"quests": "res://data/quests.json",
 	&"maybe_cases": "res://data/maybe_cases.json",
+	&"hygrometer_case": "res://data/hygrometer_case.json",
 	&"survey_case": "res://data/survey_case.json",
 	&"claim_case": "res://data/claim_case.json",
 	&"well_rig": "res://data/well_rig.json",
@@ -60,6 +62,8 @@ const DATA_FILES: Dictionary = {
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
 	&"ring": "res://data/ring.json",
+	&"bridge": "res://data/bridge.json",
+	&"vote": "res://data/vote.json",
 	&"certainty": "res://data/certainty.json",
 	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
@@ -71,6 +75,7 @@ const DATA_FILES: Dictionary = {
 	&"pairing": "res://data/pairing.json",
 	&"decor": "res://data/decor.json",
 	&"quest_places": "res://data/quest_places.json",
+	&"coffee_truck": "res://data/coffee_truck.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -90,6 +95,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"audit_fines": ["title", "credit_penalty"],
 	},
 	&"sensor_drift_config": {},
+	&"lab_handbook": { "entries": ["word", "plain", "more", "see", "farm"] },
 	&"glitches": {},
 	&"day_night": {},
 	&"items": {},
