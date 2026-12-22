@@ -870,6 +870,11 @@ func test_on_foot_each_key_says_what_it_needs() -> String:
 		var till: String = _said_after(farm, KEY_SPACE)
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		var later: String = _said_after(farm, KEY_TAB)
+		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		var door: Vector2 = StationLayout.site_at("cal_lab")
+		_stand(farm, Vector3(door.x + 1.0, 0.05, door.y + 1.5))
+		if _said_after(farm, KEY_E) != tab:
+			return "E at the dome's door said '%s'." % "\n".join((farm.get(&"_hud") as FieldPhoneHUD)._log_lines)
 		if not tab.contains("dome") or not tab.contains(part):
 			return "Tab for the dome said '%s'." % tab
 		if use == "" or use.contains(part):
@@ -892,6 +897,18 @@ func test_no_fuel_prompt_until_the_tractor_starts() -> String:
 			if shown != ([want, want] as Array[bool]):
 				return "At step %d the can and tank prompts are %s." % [job, shown]
 		return "")
+
+
+## Walking off without the part: "Press E to pick it up" is only true at the pad.
+func test_the_pick_up_hint_sends_back_to_the_pad_when_out_of_reach() -> String:
+	return _on_the_farm(GameState.TRACTOR_JOB_PICK_UP, func(farm: Node) -> String:
+		var off: String = farm.tractor_hint_line()
+		var site: Vector2 = GameState.tractor_errand_at()
+		_stand(farm, Vector3(site.x + 1.0, 0.05, site.y))
+		var there: String = farm.tractor_hint_line()
+		if off.contains("Press") or not off.contains(GameState.TRACTOR_ERRAND_NAME) or not off.contains(GameState.TRACTOR_PART_NAME):
+			return "Away from the pad the hint is '%s'." % off
+		return "" if there == GameState.tractor_hint(HOST) else "At the pad the hint is '%s'." % there)
 
 
 ## E takes the part first, though the pad's jig is nearer than it.
@@ -961,7 +978,10 @@ func test_what_a_lab_gate_also_needs_is_in_plain_words() -> String:
 	return _end_with("" if gs.lab_gates_opened_text(2, 3) == "Daily asks on the Kestrel" else "Level 3 says '%s'." % gs.lab_gates_opened_text(2, 3))
 
 
-## MASA's day 2 line reaches a player who has never read a probe.
-func test_masas_probe_line_is_true_for_anyone() -> String:
+## Both day 2 lines come by the day alone: to a player who never read a probe or grew a turnip.
+func test_the_day_two_lines_are_true_for_anyone() -> String:
+	var lin: String = str(DataManager.get_value(&"dialogue_dispatches", "npcs/lin/quests/thirsty_probe_offer", ""))
+	if not lin.contains("turnip") or lin.contains("Your turnip"):
+		return "Lin says '%s'." % lin
 	var line: String = str(DataManager.get_value(&"dialogue_dispatches", "npcs/masa/quests/masa_as_found_offer", ""))
 	return "" if line.contains("soil probe") and not line.contains("Saw your") else "MASA says '%s'." % line

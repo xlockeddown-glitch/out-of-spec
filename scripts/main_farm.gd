@@ -33,6 +33,8 @@ const PROP_REACH_M: float = 2.5
 ## How near (x, z) a walker stands to the farm notice board to read it [PLACEHOLDER]: half its
 ## pad. The rover reaches further (NoticeBoard.REACH_M), which is also what the host allows.
 const BOARD_FOOT_REACH_M: float = 3.5
+## This near the dome's door, E on foot answers for the door [PLACEHOLDER].
+const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
@@ -1463,9 +1465,11 @@ func tractor_hint_line() -> String:
 		return line
 	if GameState.tractor_job == GameState.TRACTOR_JOB_BOARD:
 		return "" if _walkers.hint() == "%s: %s" % [Controls.prompt(&"get_out_in"), FarmWalkers.GET_IN_CAPTION] else line
+	var target: Dictionary = _tractor_target()
+	if GameState.tractor_job == GameState.TRACTOR_JOB_PICK_UP and target.is_empty():
+		return "Go back to %s for the %s" % [GameState.TRACTOR_ERRAND_NAME, GameState.TRACTOR_PART_NAME]  # [PLACEHOLDER]
 	if _verb_prompt == null or not _verb_prompt.visible:
 		return line
-	var target: Dictionary = _tractor_target()
 	return "" if not target.is_empty() and target == verb_target() else line
 
 
@@ -2498,9 +2502,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			for pressed: StringName in FARM_KEYS + ON_FOOT_REFUSED:
 				if event.is_action_pressed(pressed):
 					get_viewport().set_input_as_handled()
-					# E beside the tractor is about the tractor.
-					var beside: bool = _away_m({"at": _rover.global_position}) <= CoopWalkers.REACH_M
-					_refuse_on_foot(&"" if pressed == &"interact" and beside else pressed)
+					_refuse_on_foot(_on_foot_key(pressed))
 					break
 	elif away and event.is_action_pressed(&"interact"):
 		# The rover is already in the tunnels: joining it is no new trip, so no
@@ -3125,6 +3127,17 @@ func _refuse_on_foot(action: StringName = &"", arguments: Array = []) -> bool:
 		_hud.push_log(FarmCommands.on_foot_line(action, arguments, GameState.local_player_id))
 		return true
 	return false
+
+
+## What a farm key pressed on foot is about: E beside the tractor is about the tractor, and
+## at the dome's door about the dome.
+func _on_foot_key(key: StringName) -> StringName:
+	if key != &"interact":
+		return key
+	var door: Vector2 = StationLayout.site_at("cal_lab")
+	if _away_m({"at": Vector3(door.x, 0.0, door.y)}) <= DOME_DOOR_REACH_M:
+		return &"swap_scene"
+	return &"" if _away_m({"at": _rover.global_position}) <= CoopWalkers.REACH_M else key
 
 
 ## Says where the rover is if it is not here.

@@ -33,6 +33,10 @@ var _place: String = ""
 
 ## The arrow itself, drawn pointing along `way` (screen: x right, y down).
 class Arrow extends Control:
+	## A head on a stem, so the point can't be taken for a wing at this size (x is ahead).
+	const SHAPE: Array[Vector2] = [Vector2(1.0, 0.0), Vector2(0.1, -0.68), Vector2(0.1, -0.22), Vector2(-1.0, -0.22),
+		Vector2(-1.0, 0.22), Vector2(0.1, 0.22), Vector2(0.1, 0.68)]
+
 	var way: Vector2 = Vector2.UP:
 		set(value):
 			if not way.is_equal_approx(value):
@@ -41,9 +45,8 @@ class Arrow extends Control:
 
 	func _draw() -> void:
 		var r: float = minf(size.x, size.y) * 0.5
-		var points := PackedVector2Array([Vector2(1.0, 0.0), Vector2(-0.7, -0.75), Vector2(-0.35, 0.0), Vector2(-0.7, 0.75)])
 		draw_set_transform(size * 0.5, way.angle(), Vector2(r, r))
-		draw_colored_polygon(points, ScopeTheme.INK)
+		draw_colored_polygon(PackedVector2Array(SHAPE), ScopeTheme.INK)
 
 
 ## The guide for a farm screen: `hud` is the phone it stands beside, `camera` the world's.

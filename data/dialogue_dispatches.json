@@ -250,7 +250,7 @@
         "hatched": "[PLACEHOLDER] They hatched! Tiny, all legs, and very sure of themselves. I counted the legs twice. I will probably count them again."
       },
       "quests": {
-        "thirsty_probe_offer": "Your irrigation thinks the bed is at 40 %. Your turnip disagrees. I trust the turnip.",
+        "thirsty_probe_offer": "[PLACEHOLDER] Your irrigation thinks the bed is at 40 %. My test turnip disagrees. I trust the turnip.",
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
         "first_water_offer": "Till a cell of the plot, then plant a seed in it. The cistern waters planted ground at dawn. That is all the watering you do.",
         "first_water_done": "Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
