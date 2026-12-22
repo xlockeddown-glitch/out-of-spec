@@ -268,7 +268,7 @@ static func _burrow(tank: ModelSlot, species_id: String, span: float, feet: Rect
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = DARK
 	dark.roughness = 1.0
-	var back: float = feet.position.y - span * OFF_GLASS * 0.6
+	var back: float = feet.position.y - span * OFF_GLASS * 0.3
 	var deep: float = _mouth(span, feet) - back
 	var middle: float = back + deep / 2.0
 	var half: float = _half(span, feet)
@@ -295,14 +295,18 @@ static func _burrow(tank: ModelSlot, species_id: String, span: float, feet: Rect
 		Transform3D(Basis.IDENTITY, Vector3(0.0, TankSilk.MAT_M / 4.0, middle + span * DOORSTEP / 2.0)))
 	door.set_material(silk)
 	door.commit(walls)
-	_part(out, "Walls", walls, null)
+	_part(out, "Walls", walls)
+	var roof := ArrayMesh.new()
+	var boards := SurfaceTool.new()
+	boards.append_from(_box(Vector3((half - slant) * 2.0, thick, deep)), 0, Transform3D(Basis.IDENTITY, Vector3(0.0, high, middle)))
 	for side: float in [-1.0, 1.0]:
 		var low := Vector2(half - thick / 2.0, high * 0.58)
 		var top := Vector2(half - slant, high)
-		var slope: MeshInstance3D = _part(out, "Roof", _box(Vector3(low.distance_to(top) + thick, thick, deep)), bark)
-		slope.position = Vector3(side * (low.x + top.x) / 2.0, (low.y + top.y) / 2.0, middle)
-		slope.rotation.z = side * Vector2.LEFT.angle_to(top - low)
-	_part(out, "Roof", _box(Vector3((half - slant) * 2.0, thick, deep)), bark).position = Vector3(0.0, high, middle)
+		boards.append_from(_box(Vector3(low.distance_to(top) + thick, thick, deep)), 0, Transform3D(
+			Basis(Vector3.BACK, side * Vector2.LEFT.angle_to(top - low)), Vector3(side * (low.x + top.x) / 2.0, (low.y + top.y) / 2.0, middle)))
+	boards.set_material(bark)
+	boards.commit(roof)
+	_part(out, "Roof", roof)
 	return out
 
 
@@ -312,13 +316,11 @@ static func _box(size: Vector3) -> BoxMesh:
 	return out
 
 
-static func _part(parent: Node3D, named: String, mesh: Mesh, paint: Material) -> MeshInstance3D:
+static func _part(parent: Node3D, named: String, mesh: Mesh) -> void:
 	var out := MeshInstance3D.new()
 	out.name = named
 	out.mesh = mesh
-	out.material_override = paint
-	parent.add_child(out, true)
-	return out
+	parent.add_child(out)
 
 
 ## A funnel of silk on the foot of her cork, thin enough to see her in it.

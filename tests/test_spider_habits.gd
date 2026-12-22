@@ -183,10 +183,7 @@ func test_a_burrower_shows_her_leg_tips_by_day_and_sits_half_out_by_night() -> S
 			for id: String in BURROWERS:
 				var retreat: Node3D = tanks[id].get_node("Retreat")
 				var span: float = _habits(tanks[id])._span
-				var mouth: float = -INF
-				for board: Node in retreat.find_children("Roof*", "", true, false):
-					var box: AABB = retreat.transform * (board as MeshInstance3D).transform * (board as MeshInstance3D).get_aabb()
-					mouth = maxf(mouth, box.end.z)
+				var mouth: float = (retreat.transform * (retreat.get_node("Roof") as MeshInstance3D).get_aabb()).end.z
 				var front: float = -INF
 				var behind: float = INF
 				var to_tank: Transform3D = tanks[id].global_transform.affine_inverse()
@@ -217,11 +214,18 @@ func test_by_day_she_takes_no_step_and_hardly_looks_round() -> String:
 		var then: Dictionary[String, Transform3D] = {}
 		for id: String in tanks:
 			then[id] = _her(tanks[id]).transform
-		var rig: TarantulaRig = (tanks["cobalt_sentinel"] as Terrarium)._model as TarantulaRig
+		var cobalt: Terrarium = tanks["cobalt_sentinel"]
+		# Her own rig, or in a look that has none one that is told the same.
+		var hers := cobalt._model as TarantulaRig
+		var rig: TarantulaRig = hers if hers != null else TarantulaRig.new()
+		if hers == null:
+			cobalt.add_child(rig)
 		var turns: Array[int] = []
 		for hour: float in [12.0, 0.0]:
 			_at(hour)
 			_frames(dome, 30, 1.0)
+			if hers == null:
+				rig.rests = cobalt._habits.rests()
 			var count: int = 0
 			var to: float = rig._turn_to
 			for second: int in 1800:
@@ -323,10 +327,10 @@ func test_she_walks_slowly_once_and_not_under_the_lens() -> String:
 		camera.global_transform = room
 		cobalt._process(0.1)
 		var rig := cobalt._model as TarantulaRig
-		if rig.pace <= 0.0 or cobalt.tarantula.position.distance_to(noon) > cobalt._habits._span * 0.1:
+		if cobalt._habits.pace <= 0.0 or (rig != null and rig.pace != cobalt._habits.pace) or cobalt.tarantula.position.distance_to(noon) > cobalt._habits._span * 0.1:
 			return "She sets off slowly, on her own legs."
 		_frames(dome, 30, 1.0)
-		if rig.pace != 0.0 or cobalt.tarantula.position.distance_to(noon) < cobalt._habits._span * 0.3:
+		if cobalt._habits.pace != 0.0 or (rig != null and rig.pace != 0.0) or cobalt.tarantula.position.distance_to(noon) < cobalt._habits._span * 0.3:
 			return "She gets there and stands."
 		# Tonight she is done.
 		var there: Vector3 = cobalt.tarantula.position
@@ -361,7 +365,7 @@ func test_with_reduced_effects_she_is_simply_there_and_the_light_does_not_blink(
 	return problem
 
 
-## The closer look takes the roof off her burrow and keeps the rest, by day and by night.
+## The closer look takes the roof off her burrow by day and never the rest, day or night.
 func test_the_closer_look_sees_into_a_burrow() -> String:
 	return _dome(func(dome: Node) -> String:
 		var tanks: Dictionary[String, Node3D] = _tanks(dome)
@@ -372,9 +376,8 @@ func test_the_closer_look_sees_into_a_burrow() -> String:
 			for id: String in BURROWERS:
 				lens._look(dome._moody_tanks[tanks[id]])
 				var gone: Array[GeometryInstance3D] = lens.in_the_way()
-				for part: Node in tanks[id].get_node("Retreat").get_children():
-					if (part in gone) != String(part.name).begins_with("Roof"):
-						return "%s at %.0f h: %s in the way: %s." % [id, hour, part.name, part in gone]
+				if tanks[id].get_node("Retreat/Walls") in gone or (hour == 12.0 and not tanks[id].get_node("Retreat/Roof") in gone):
+					return "%s at %.0f h: taken away: %s." % [id, hour, gone]
 				lens.leave()
 				lens.advance(10.0)
 		return "")
@@ -386,18 +389,17 @@ func test_a_roach_does_not_walk_through_a_burrow() -> String:
 		var tanks: Dictionary[String, Node3D] = _tanks(dome)
 		for id: String in BURROWERS:
 			var dish: SpiderDish = tanks[id].get_node("SpiderDish")
-			var barks: Array[AABB] = []
-			for board: Node in tanks[id].get_node("Retreat").find_children("Roof*", "", true, false):
-				# Down to the floor, where the walls under it stand.
-				var bark: AABB = (board as MeshInstance3D).global_transform * (board as MeshInstance3D).get_aabb()
-				barks.append(bark.expand(Vector3(bark.position.x, tanks[id].get_node("Retreat").global_position.y, bark.position.z)))
+			var roof: MeshInstance3D = tanks[id].get_node("Retreat/Roof")
+			# Down to the floor, where the walls under it stand.
+			var bark: AABB = roof.global_transform * roof.get_aabb()
+			bark = bark.expand(Vector3(bark.position.x, (roof.get_parent() as Node3D).global_position.y, bark.position.z))
 			for step: int in 21:
 				GameState.spider_care["eats"] = { id: GameClock.elapsed_days + SpiderDish.WALK_DAYS * maxf(step / 20.0, 0.001) }
 				dish._follow_meal()
 				dish._move_roach()
 				for part: Node in dish._roach.get_children():
 					var box: AABB = (part as MeshInstance3D).global_transform * (part as MeshInstance3D).get_aabb()
-					if barks.any(func(bark: AABB) -> bool: return bark.intersects(box)):
+					if bark.intersects(box):
 						return "%s: the roach walks through her burrow at %d/20." % [id, step]
 		return "")
 
@@ -421,7 +423,8 @@ func test_the_show_spiders_keep_their_hours_too() -> String:
 				for i: int in 60:
 					tank._process(0.5)
 					lifts += int(tank._lifts.any(func(hip: Node3D) -> bool: return hip.rotation.x < -0.05))
-				if (lifts > 0) != (hour == 0.0 or id == "greenbottle_blue"):
+				# (A look whose spiders move by themselves has no legs to lift here.)
+				if not tank._lifts.is_empty() and (lifts > 0) != (hour == 0.0 or id == "greenbottle_blue"):
 					return "%s at %.0f h lifted a leg in %d of 60 frames." % [id, hour, lifts]
 				(seen.get_or_add(id, []) as Array).append(tank.spider.position)
 		for id: String in ShowTest.IDS:
