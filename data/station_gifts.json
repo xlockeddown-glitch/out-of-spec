@@ -22,10 +22,10 @@
       "blurb": "[PLACEHOLDER] Two benches and two lamps. Anyone may sit down. That is the whole idea.",
       "press": "[PLACEHOLDER] You sit for a moment. It holds.", "verb": "Sit a moment",
       "parts": [
-        { "kind": "bench", "at": [4.88, 37.45], "size": [1.45, 0.7], "height": 1.0, "turn": 0 },
-        { "kind": "lamp", "at": [5.8, 37.45], "size": [0.3, 0.3], "height": 1.9, "turn": 0 },
-        { "kind": "bench", "at": [2.38, 26.75], "size": [1.45, 0.7], "height": 1.0, "turn": 0 },
-        { "kind": "lamp", "at": [1.42, 26.75], "size": [0.3, 0.3], "height": 1.9, "turn": 0 }
+        { "kind": "bench", "at": [4.76, 37.45], "size": [1.25, 0.7], "height": 1.0, "turn": 0 },
+        { "kind": "lamp", "at": [5.51, 37.45], "size": [0.24, 0.24], "height": 1.9, "turn": 0 },
+        { "kind": "bench", "at": [2.4, 26.75], "size": [1.25, 0.7], "height": 1.0, "turn": 0 },
+        { "kind": "lamp", "at": [1.65, 26.75], "size": [0.24, 0.24], "height": 1.9, "turn": 0 }
       ],
       "people": {
         "bram": ["[PLACEHOLDER] Sat on your bench last night, Doc. Did nothing at all. I was busy with it for an hour.", "[PLACEHOLDER] That bench on the Square holds two people and one argument. Lin and I tested it."],
