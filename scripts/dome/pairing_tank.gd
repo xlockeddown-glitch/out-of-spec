@@ -22,6 +22,14 @@ const MODELS: Dictionary = {
 }
 const STAND_SIZE := Vector3(1.7, 0.75, 0.8)
 const TANK_SCALE: float = 0.075
+## A real tarantula wants room for three times her leg span, corner to corner of her stance (Ryan,
+## Dec 22): along the ground for one that lives on it or under it, and upward for a climber.
+const ROOM_SPANS: float = 3.0
+## How far the dome's own tank model is stretched: longer for the ground, taller for a climber.
+const LONG := Vector3(1.2, 1.0, 1.0)
+## The model's bed, in its own voxels: 12 long, and its top 3 up.
+const BED_LONG: float = 12.0
+const BED_TOP: float = 3.0
 ## The most slings the tray shows.
 const TRAY: int = 6
 ## A grown male is the slighter of the two.
@@ -30,6 +38,7 @@ const MALE_SCALE: float = 0.8
 const LOOK_S: float = 0.5
 
 var click: Clickable
+var _tank := ModelSlot.new()
 var _pair := Node3D.new()
 var _sac := MeshInstance3D.new()
 var _tray := Node3D.new()
@@ -47,15 +56,15 @@ func _ready() -> void:
 	wood.albedo_color = Color(0.3, 0.16, 0.09)
 	stand.material = wood
 	add_child(stand)
-	var tank := ModelSlot.new()
-	tank.name = "TankModel"
-	tank.model_path = TANK_MODEL
-	tank.model_scale = TANK_SCALE
-	tank.emit_energy_overrides = { "emit_heat_lamp": 0.5 }
-	tank.position = Vector3(-0.25, STAND_SIZE.y, 0.0)
-	add_child(tank)
+	_tank.name = "TankModel"
+	_tank.model_path = TANK_MODEL
+	_tank.model_scale = TANK_SCALE
+	_tank.emit_energy_overrides = { "emit_heat_lamp": 0.5 }
+	_tank.position = Vector3(-0.2, STAND_SIZE.y, 0.0)
+	_tank.scale = LONG
+	add_child(_tank)
 	_pair.name = "Pair"
-	_pair.position = tank.position + Vector3(0.0, 0.22, 0.08)
+	_pair.position = _tank.position + Vector3(0.0, BED_TOP * TANK_SCALE, 0.04)
 	add_child(_pair)
 	_sac.name = "EggSac"
 	var ball := SphereMesh.new()
@@ -66,10 +75,10 @@ func _ready() -> void:
 	silk.albedo_color = Color(0.95, 0.93, 0.86)
 	silk.roughness = 0.95
 	_sac.material_override = silk
-	_sac.position = _pair.position + Vector3(0.09, 0.02, 0.17)
+	_sac.position = _pair.position + Vector3(0.2, 0.05, 0.17)
 	add_child(_sac)
 	_tray.name = "SlingTray"
-	_tray.position = Vector3(0.62, STAND_SIZE.y, 0.12)
+	_tray.position = Vector3(0.68, STAND_SIZE.y, 0.12)
 	add_child(_tray)
 	var led := MeshInstance3D.new()
 	led.name = "StatusLED"
@@ -80,7 +89,7 @@ func _ready() -> void:
 	_led_mat.emission_enabled = true
 	_led_mat.emission_energy_multiplier = ModelSlot.EMIT_ENERGY
 	led.material_override = _led_mat
-	led.position = Vector3(0.3, STAND_SIZE.y + 0.05, 0.36)
+	led.position = Vector3(0.48, STAND_SIZE.y + 0.05, 0.36)
 	add_child(led)
 	var lamp := OmniLight3D.new()
 	lamp.name = "HeatLamp"
@@ -156,11 +165,11 @@ func refresh() -> void:
 		var mother: String = str(state["parents"][0])
 		for i: int in 2 if courting else 1:
 			var one: Node3D = spider(mother)
-			# Side by side and turned toward each other while they court; then she has it to herself.
-			one.position = Vector3((-0.17 if i == 0 else 0.17) if courting else -0.05, 0.0, 0.0)
+			# Clear of the rocks on the left. Side by side and turned toward each other while they court; then she has it to herself.
+			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, 0.0, 0.0)
 			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
-			one.scale *= 0.8 * (MALE_SCALE if i == 1 else 1.0)
 			_pair.add_child(one)
+			one.scale *= fit(one, room()) * (MALE_SCALE if i == 1 else 1.0)
 	for i: int in babies.size():
 		var baby: Node3D = spider(babies[i])
 		@warning_ignore("integer_division")
@@ -168,6 +177,34 @@ func refresh() -> void:
 		baby.rotation.y = PI + 0.7 * (i - 2)
 		baby.scale *= 0.22 if MODELS.has(babies[i]) else 0.33
 		_tray.add_child(baby)
+
+
+## The room she has the way she needs it, in metres.
+func room() -> float:
+	return BED_LONG * TANK_SCALE * _tank.scale.x
+
+
+## What to scale a spider in the tree by, so that `room_m` is at least three of her leg spans.
+static func fit(look: Node3D, room_m: float) -> float:
+	var span: float = leg_span(look)
+	return minf(1.0, room_m / ROOM_SPANS / span) if span > 0.0 else 1.0
+
+
+## Her leg span as she stands: the farthest two points of her are apart, seen from above. In metres.
+static func leg_span(look: Node3D) -> float:
+	var points := PackedVector2Array()
+	for part: Node in look.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part as MeshInstance3D
+		if mesh.mesh != null:
+			for corner: Vector3 in mesh.mesh.get_faces():
+				var at: Vector3 = mesh.global_transform * corner
+				points.append(Vector2(at.x, at.z))
+	var hull: PackedVector2Array = Geometry2D.convex_hull(points)
+	var span: float = 0.0
+	for a: Vector2 in hull:
+		for b: Vector2 in hull:
+			span = maxf(span, a.distance_to(b))
+	return span
 
 
 ## A species as its own tank shows it.
