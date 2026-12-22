@@ -111,7 +111,8 @@
       "see": [
         "drift",
         "as_found",
-        "tolerance"
+        "tolerance",
+        "end_of_period_reliability"
       ],
       "farm": "[PLACEHOLDER] {unit}: calibrated on day {day} and given a due day of {due}.",
       "note": {
@@ -217,7 +218,8 @@
         "acceptance_sampling",
         "guard_band",
         "tur",
-        "tolerance"
+        "tolerance",
+        "false_accept_risk"
       ],
       "farm": "[PLACEHOLDER] {unit}, day {day}: passed at {as_found}, inside an acceptance limit of ±{limit}. A false accept would look just the same.",
       "record": "passed",
@@ -443,6 +445,41 @@
       "note": {
         "by": "kestrel",
         "text": "[PLACEHOLDER] The honest ones tell you how unsure they are. Buy from those."
+      }
+    },
+    {
+      "id": "end_of_period_reliability",
+      "word": "End-of-period reliability",
+      "plain": "[PLACEHOLDER] The probability that an instrument is still in tolerance when its calibration interval ends.",
+      "more": "[PLACEHOLDER] You can only estimate it: count the ones that came back on time, and see what share of them was found in tolerance. That share is the observed reliability. A lab sets a goal, 95 % on this farm, and shortens an interval that falls short of it. A few calibrations prove little. Five good ones out of five still fit a real reliability of about 55 %, so look at the limits beside the share, and not only at the share. One that came back late says little about the interval, because the interval was already over.",
+      "see": [
+        "interval",
+        "as_found",
+        "tolerance",
+        "false_accept_risk"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: {in_or_out}. One more to count. The reliability page, in the actions menu, adds them up.",
+      "note": {
+        "by": "vance",
+        "text": "[PLACEHOLDER] One good result is an anecdote. I file those separately."
+      }
+    },
+    {
+      "id": "false_accept_risk",
+      "word": "Probability of false accept (PFA)",
+      "plain": "[PLACEHOLDER] The probability that a calibration finds an instrument that is really out of tolerance, and passes it.",
+      "more": "[PLACEHOLDER] It counts both things together, so it is small in two cases: when few instruments come back out of tolerance, and when the measurement seldom misses one. It is about all calibrations of that kind, and it can be worked out before the next one is done. The chance that one result you already have is wrong is another figure, and it depends on how close that result was to the limit. The farm works its estimate out from the errors it has found on time, the acceptance limit and the uncertainty.",
+      "see": [
+        "false_accept",
+        "guard_band",
+        "end_of_period_reliability",
+        "uncertainty"
+      ],
+      "farm": "[PLACEHOLDER] {unit}, day {day}: passed at {as_found}, inside an acceptance limit of ±{limit}, with U = {u} (k = {k}).",
+      "record": "passed",
+      "note": {
+        "by": "lin",
+        "text": "[PLACEHOLDER] So we can know how often we are fooled, but not when. I will think about that all night."
       }
     }
   ]
