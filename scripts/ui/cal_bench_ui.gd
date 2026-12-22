@@ -50,6 +50,8 @@ var _budget: Dictionary = {}
 var _limit: float = 0.0
 ## Standards only: sends the selected one to OIRM.
 var _send_button := Button.new()
+## The same trip with Chet (ChetErrands), while he is a courier.
+var _chet_button := Button.new()
 ## Sends a held ice core sample from the cold box on the OIRM pod.
 var _send_core_button := Button.new()
 ## Requests the OIRM two-morning master audit (lab 52, Trusted, 3 clean audits in a row).
@@ -118,6 +120,11 @@ func _ready() -> void:
 	_send_core_button.custom_minimum_size = _calibrate_button.custom_minimum_size
 	_send_core_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
 	_send_core_button.hide()
+	_chet_button.custom_minimum_size = _calibrate_button.custom_minimum_size
+	_chet_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_chet_button.hide()
+	_calibrate_button.get_parent().add_sibling(_chet_button)  # Under the row, which is full at 1280 px.
+	_chet_button.pressed.connect(_on_send_pressed.bind(true))
 	_send_button.add_sibling(_send_core_button)
 	_send_core_button.pressed.connect(_on_send_core_pressed)
 	_master_audit_button.custom_minimum_size = _calibrate_button.custom_minimum_size
@@ -153,6 +160,7 @@ func _ready() -> void:
 	_careful_check.toggled.connect(func(on: bool) -> void: _careful_check.text = ScopeTheme.switch_text("CAREFUL", on))
 	GameState.drop_pod_changed.connect(_on_pod_or_oirm_changed.unbind(1))
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
+	GameState.certainty_changed.connect(_on_pod_or_oirm_changed)  # Chet's crate is out, or home.
 	GameState.lab_xp_changed.connect(_on_master_audit_state_changed)
 	GameState.credibility_changed.connect(_on_master_audit_state_changed.unbind(1))
 	GameState.larder_changed.connect(_on_master_audit_state_changed)
@@ -238,7 +246,7 @@ func _dress() -> void:
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_seal.add_child(stamp)
 	_seal.pivot_offset = _seal.custom_minimum_size * 0.5
-	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"], [_recal_button, &"ui_accept"]]:
+	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_chet_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"], [_recal_button, &"ui_accept"]]:
 		var glyph: Label = ScopeTheme.badge(pair[1])
 		(pair[0] as Button).add_child(glyph)
 		_glyphs.append(glyph)
@@ -306,7 +314,7 @@ func _show_chain(instrument_id: String) -> void:
 ## The bench's own controls take focus, except while a game is up.
 func _bench_focus(on: bool) -> void:
 	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
-	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _send_core_button, _recal_button, _close_button]:
+	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
 		control.focus_mode = mode
 		if not on and control.has_focus():
 			control.release_focus()
@@ -330,7 +338,10 @@ func _wire_focus() -> void:
 		at.focus_neighbor_left = at.get_path_to(row[maxi(i - 1, 0)])
 		at.focus_neighbor_right = at.get_path_to(row[mini(i + 1, row.size() - 1)])
 		at.focus_neighbor_top = at.get_path_to(_game_option if at == _close_button else _instrument_option)
-		at.focus_neighbor_bottom = at.get_path_to(at)
+		at.focus_neighbor_bottom = at.get_path_to(_chet_button if _chet_button.visible else at)
+	for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
+		_chet_button.set_focus_neighbor(side, ^".")
+	_chet_button.focus_neighbor_top = _chet_button.get_path_to(_send_button)
 	for top: Control in [_instrument_option, _careful_check]:
 		top.focus_neighbor_bottom = top.get_path_to(row[0])
 	_game_option.focus_neighbor_bottom = _game_option.get_path_to(_close_button)
@@ -414,7 +425,11 @@ func _on_pod_or_oirm_changed() -> void:
 	var standard: bool = _is_standard(_current_id)
 	# With no reference there is no reading to keep.
 	if not _calibrated and (_away_text() != _away or (standard and (not _has_reference or not GameState.has_bench_reference(_current_id)))):
+		var had: Control = get_viewport().gui_get_focus_owner()
 		_on_instrument_selected(index)
+		# A redraw that somebody else caused must not lose a pad's place.
+		if had != null and is_ancestor_of(had) and get_viewport().gui_get_focus_owner() == null:
+			(had if had.is_visible_in_tree() and had.focus_mode != Control.FOCUS_NONE else _close_button).grab_focus()
 	else:
 		if standard:
 			if _calibrated:
@@ -514,6 +529,7 @@ func _select(index: int) -> void:
 	_has_reference = GameState.has_bench_reference(_current_id)
 	_calibrate_button.show()
 	_send_button.hide()
+	_chet_button.hide()
 	_show_send_core()
 	_show_master_audit()
 	_show_larder_crate()
@@ -630,6 +646,13 @@ func _show_send() -> void:
 	_send_button.text = ("SEND TO OIRM (%s CR)" % SP811.integer(GameState.oirm_fee()) if GameState.drop_pod_present
 		else "SEND BY COURIER (%s CR)" % SP811.integer(GameState.oirm_fee() + GameState.oirm_courier_surcharge()))
 	_send_button.disabled = GameState.at_oirm.has(_current_id)
+	_chet_button.visible = GameState.errands_stage != ""
+	if not _chet_button.visible:
+		return
+	var out_until: int = ChetErrands.back_day(GameState)
+	_chet_button.text = ChetErrands.line("button_out", { "day": SP811.integer(out_until) }) if out_until > 0 else ChetErrands.line("button", {
+		"fee": SP811.integer(ChetErrands.fee(GameState)), "day": SP811.integer(ChetErrands.return_day(GameState)) })
+	_chet_button.disabled = _send_button.disabled or out_until > 0
 
 
 func _show_send_core() -> void:
@@ -704,6 +727,8 @@ func _show_standard(sensor: DriftingSensor) -> void:
 			else "No line of sight to the relay: in holdover. %s" % _due_text(sensor, today))
 	elif GameState.at_oirm.has(_current_id):
 		_result_label.text = "At OIRM. Back on day %d." % GameState.at_oirm[_current_id]
+		if ChetErrands.state_of(GameState).get("out", "") == _current_id:
+			_result_label.text = ChetErrands.line("bench_out", { "day": SP811.integer(GameState.at_oirm[_current_id]) })
 	elif not GameState.drop_pod_present:
 		_result_label.text = "No drop pod today. By courier it is back on day %d (fee + %s CR surcharge), or wait for the day %d pod (fee only). %s" % [
 			today + GameState.oirm_courier_days(), SP811.integer(GameState.oirm_courier_surcharge()),
@@ -967,18 +992,25 @@ func _show_finished() -> void:
 	_show_chain(_current_id)
 
 
-func _on_send_pressed() -> void:
+func _on_send_pressed(chet: bool = false) -> void:
 	var visit: int = _visit
-	var sent: Dictionary = await FarmCommands.request(&"send_to_oirm", [_current_id])
+	var sent: Dictionary
+	if chet:
+		sent = await FarmCommands.request(&"send_with_chet", [_current_id])
+	else:
+		sent = await FarmCommands.request(&"send_to_oirm", [_current_id])
 	if _visit != visit:
 		return
 	if sent["ok"] and _calibrated:
 		_show_finished()
 		# A guest's count of what is away may lag.
 		_send_button.disabled = true
+		_chet_button.disabled = true
 		return
 	if sent["ok"]:
 		_on_instrument_selected(_ids.find(_current_id))
+		if get_viewport().gui_get_focus_owner() == null:
+			_instrument_option.grab_focus()  # The button that sent it was hidden and shut on the way.
 		return
 	_show_refusal("NOT SENT: ", sent)
 

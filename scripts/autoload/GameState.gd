@@ -677,6 +677,10 @@ var collapse_stage: String:
 var on_behalf_stage: String:
 	get:
 		return OnBehalfCase.stage_of(self)
+## Chet's crates to OIRM and back (ChetErrands), in the same state.
+var errands_stage: String:
+	get:
+		return ChetErrands.stage_of(self)
 ## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
 var certainty_log: Array[Dictionary]:
 	get:
@@ -1747,7 +1751,7 @@ const NOT_SAVED: Array[String] = [
 	"transfer_stage",
 	"credential_stage",
 	"certainty_stage", "certainty_log",
-	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
+	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
@@ -2122,6 +2126,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
 		return CertaintyCase.problem(data["certainty_state"])
+	if ChetErrands.trip_problem(data) != "":
+		return ChetErrands.trip_problem(data)
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
 		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
@@ -7465,6 +7471,7 @@ func _on_day_started(day: int) -> void:
 	_note_dawn_soil()
 	CertaintyCase.dawn(self, day)
 	OnBehalfCase.dawn(self, day)
+	ChetErrands.dawn(self, day)
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
@@ -8185,11 +8192,30 @@ func _trip_is_open(index: int) -> bool:
 	return true
 
 
+## What OIRM charges to take a standard today, and the day it would be back.
+func oirm_trip_fee() -> int:
+	return oirm_fee() + (0 if drop_pod_present else oirm_courier_surcharge())
+
+
+func oirm_trip_back() -> int:
+	var today: int = GameClock.get_day_index()
+	return next_audit_day(today) if drop_pod_present else today + oirm_courier_days()
+
+
 ## Sends a standard to OIRM. With the drop pod on the pad it rides the pod
 ## for the fee and comes back on the next audit pod. On any other day it goes
 ## by courier for the fee plus a surcharge and comes back a fixed number of
 ## days later. Returns { "ok", "reason", "return_day", "courier", "fee" }.
 func send_to_oirm(standard_id: String) -> Dictionary:
+	return _send_to_oirm(standard_id, false)
+
+
+## The same with Chet (ChetErrands): sooner, for a little more, one crate at a time.
+func send_with_chet(standard_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ChetErrands.send(self, player_id, standard_id)
+
+
+func _send_to_oirm(standard_id: String, chet: bool) -> Dictionary:
 	var sensor: DriftingSensor = get_sensor(standard_id)
 	if sensor == null or sensor.role != "standard":
 		return { "ok": false, "reason": "Only reference standards go to OIRM." }
@@ -8204,15 +8230,19 @@ func send_to_oirm(standard_id: String) -> Dictionary:
 		return { "ok": false, "reason": lab_gate_problem("oirm_account", "An OIRM account") }
 	# No pod on the pad: it goes by courier for a surcharge (Ryan, 2026-11-22).
 	var courier: bool = not drop_pod_present
-	var fee: int = oirm_fee() + (oirm_courier_surcharge() if courier else 0)
+	var fee: int = ChetErrands.fee(self) if chet else oirm_trip_fee()
+	if credits < fee and chet:
+		return { "ok": false, "reason": ChetErrands.line("no_fee", { "fee": SP811.integer(fee), "balance": SP811.integer(credits) }) }
 	if credits < fee:
 		return { "ok": false, "reason": "OIRM charges %s CR; balance %s CR." % [SP811.integer(fee), SP811.integer(credits)] }
 	add_credits(-fee)
 	var today: int = GameClock.get_day_index()
-	var return_day: int = today + oirm_courier_days() if courier else next_audit_day(today)
+	var return_day: int = ChetErrands.return_day(self) if chet else oirm_trip_back()
 	at_oirm[standard_id] = return_day
 	oirm_trips.append({ "standard_id": standard_id, "sent_day": today, "return_day": return_day, "courier": courier })
-	if courier:
+	if chet:
+		pass  # He says it at the bench, and has one line when he is back.
+	elif courier:
 		post_phone("OIRM: %s collected by courier. Fee %s CR (%s CR + %s CR courier). Back on day %d; nothing can be calibrated against it until then." % [
 			instrument_name(standard_id, true), SP811.integer(fee), SP811.integer(oirm_fee()),
 			SP811.integer(oirm_courier_surcharge()), return_day])
@@ -8227,6 +8257,7 @@ func _receive_oirm_returns(day: int) -> void:
 	for id: Variant in at_oirm.keys():
 		if int(at_oirm[id]) <= day:
 			oirm_calibrate(str(id), day)
+	ChetErrands.landed(self, day)
 	_receive_ice_core_returns(day)
 
 
