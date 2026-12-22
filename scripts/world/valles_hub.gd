@@ -192,6 +192,8 @@ func _tell_air() -> void:
 	if first and used <= 0.0:
 		return
 	_hud.push_log("THIN AIR: " + VallesDepth.air_text(used))
+	if used > 0.0:
+		_tell_tip(&"thin_air")
 
 
 ## The wind state, told when it changes (a gust starts or ends, or the rover enters or leaves shelter).

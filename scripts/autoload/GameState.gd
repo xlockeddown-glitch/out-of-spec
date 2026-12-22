@@ -75,6 +75,8 @@ signal wheels_changed
 ## A standard left on, or came back from, the OIRM drop pod (milestone 2).
 signal oirm_changed
 signal credibility_changed(points: int)
+## Drift Exposure was worked out again (each morning and after a calibration, slice 399).
+signal drift_exposure_changed
 ## A crop was planted, grew, or was harvested (income milestone).
 signal crops_changed
 ## Wild animal trust, feed bin, dawn gifts, or a pending find changed.
@@ -957,6 +959,10 @@ var layout_version: int = StationLayout.VERSION
 var credibility: int = 0
 ## Highest band index reached so far, so a band is announced once.
 var _best_band: int = 0
+## Drift Exposure's tier (DriftExposure.tiers()) and the mornings in a row the score has been
+## under it. Saved and synced; the score itself is worked out each time and never saved.
+var exposure_tier: int = 0
+var exposure_calm_mornings: int = 0
 ## First OIRM contract: "" (not offered), "active" (counting the run),
 ## "complete" (its standard is for sale), "fulfilled" (bought) or "waived" (the standard was
 ## already owned when the contract would have been offered: no run, no L3 reward, but the
@@ -1374,6 +1380,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
+	"exposure_tier", "exposure_calm_mornings",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
@@ -1495,6 +1502,11 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'last_interlock_override_day' is out of range."
 	if data.has("audit_held_day") and (typeof(data["audit_held_day"]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(data["audit_held_day"]))):
 		return "'audit_held_day' is out of range."
+	# No upper limit: the tiers are data, and DriftExposure.step() brings a tier past the last one back.
+	if data.has("exposure_tier") and int(data["exposure_tier"]) < 0:
+		return "'exposure_tier' is out of range."
+	if data.has("exposure_calm_mornings") and int(data["exposure_calm_mornings"]) < 0:
+		return "'exposure_calm_mornings' is out of range."
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
 		var ma_problem: String = master_audit_dict_problem(data.get("master_audit", {}), data.get("master_audit_passed", false))
 		if ma_problem != "":
@@ -2444,7 +2456,8 @@ func put_farm(data: Dictionary) -> void:
 		# From before the lab-level gates: what it had open stays open.
 		_keep_open_gates()
 	var carrier: String = marmalade_state.get("drum_at", "")
-	if not FarmCommands.guest and carrier not in ["", "pad"] and (not rover_transforms.has(carrier) or rover_is_away(carrier)):
+	if not FarmCommands.guest and carrier not in ["", "pad"] and (not rover_transforms.has(carrier) or rover_is_away(carrier) \
+			or owner_of_rover(carrier) not in players_present()):
 		marmalade_state.drum_at = "pad"
 		marmalade_state.last = "sealed"
 	_putting_farm = false
@@ -2863,6 +2876,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if sensor.role == "standard" and traceable:
 		_certify_on_bench(record)
 	_recall_after_robot_failure(record)
+	_note_exposure(false, today)
 	calibration_recorded.emit(record)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
@@ -6579,6 +6593,7 @@ func _on_day_started(day: int) -> void:
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
 	_morning = false
+	_note_exposure(true, day)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
@@ -12966,6 +12981,29 @@ func credibility_text() -> String:
 		var pct: int = clampi(floori(100.0 * (credibility - low) / maxf(high - low, 1.0)), 0, 99)
 		text += ", %d %% to %s" % [pct, str(bands[index + 1].get("name", "")).to_upper()]
 	return text
+
+
+## Settles the Drift Exposure tier. The host's alone: a guest is sent it. A robot's work at
+## dawn waits for the morning's own step, so a round half done does not raise the tier.
+func _note_exposure(morning: bool, day: int) -> void:
+	if FarmCommands.guest or _morning:
+		return
+	var target: int = DriftExposure.tier_for(DriftExposure.of(self, day, tagged_out())["pct"])
+	var next: Array[int] = DriftExposure.step(exposure_tier, exposure_calm_mornings, target, morning)
+	exposure_tier = next[0]
+	exposure_calm_mornings = next[1]
+	drift_exposure_changed.emit()
+
+
+## Instruments taken out of use, which count as zero in Drift Exposure. None can be yet:
+## the tag-out slice answers this from its own state.
+func tagged_out() -> Array[String]:
+	return []
+
+
+## "DRIFT: IN SPEC. Unverified dependence: 0 %" for the phone.
+func exposure_text() -> String:
+	return DriftExposure.text(self, GameClock.get_day_index(), exposure_tier, tagged_out())
 
 
 ## Moves credibility by `points` (kept between 0 and the maximum), announces a

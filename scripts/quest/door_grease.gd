@@ -137,9 +137,7 @@ static func ensure_secret(farm: Node) -> Dictionary:
 	if FarmCommands.guest:
 		return {}
 	if farm.door_secret.is_empty():
-		var host_dice := RandomNumberGenerator.new()
-		host_dice.randomize()
-		farm.door_secret = draw_secret(hash([farm.world_seed, host_dice.randi()]))
+		farm.door_secret = draw_secret(ClaimCase.host_salted(farm.world_seed))
 	return farm.door_secret
 
 
