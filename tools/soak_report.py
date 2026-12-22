@@ -7,12 +7,12 @@ import json
 import sys
 from pathlib import Path
 
-DAYS = (2, 11, 21, 31, 41, 51, 61, 71, 81, 91, 101)
+DAYS = (2, 11, 21, 31, 41, 51, 61, 71, 81, 91, 101, 111, 121)
 
 
 def at_day(rows: list, day: int) -> dict | None:
-    """The first morning on or after `day` (a farmer who stays up late can skip one)."""
-    return next((row for row in rows if row["day"] >= day), None)
+    """The first morning on or after `day` (a farmer who stays up late can skip one). None before a run began."""
+    return next((row for row in rows if row["day"] >= day), None) if rows and rows[0]["day"] <= day else None
 
 
 def table(head: list, rows: list) -> str:
@@ -40,6 +40,7 @@ def main() -> int:
             print(f'- **{name}, {fault["clock"]}**, {fault["times"]} time(s), last on day {fault["last_day"]}: {fault["kind"]}: {fault["text"]}')
             print(f'  after {fault["after"]}' + (f'; {fault["trace"]}' if fault["trace"] else ""))
     for title, key in (("Credits", "credits"), ("Player XP", "xp"), ("Lab level", "lab_level"), ("Credibility", "credibility"),
+                       ("Things left in the shop", "shop"), ("What they would cost, CR", "shop_cr"),
                        ("Open quests", "open_quests"), ("Quests done", "done_quests"), ("Spools", "spools"), ("Ore", "ore"),
                        ("Save, KB", "save_bytes"), ("Memory, MB", "memory_mb")):
         rows = []
@@ -57,6 +58,27 @@ def main() -> int:
     print("\n## Quests still open at the end\n")
     for name, run in runs.items():
         print(f"- **{name}:** " + ", ".join(f'{quest} ({row["steps"]}, since day {row["since"]})' for quest, row in run["open_quests"].items()))
+    print("\n## What the farm costs with a friend in it, on the last day\n")
+    print(table(["run", "day", "KB", "KB packed", "ms for the host, once a second and after a command", "ms for the friend, each time"], [
+        [name, run["last_day"]] + [run["sync"][key] for key in ("kb", "packed_kb", "host_ms", "friend_ms")] for name, run in runs.items() if "sync" in run]))
+    dressed = {name: run["lifted"] for name, run in runs.items() if run.get("lifted")}
+    if dressed:
+        print("\n## Set by hand to make an old farm\n")
+        for name, lifted in dressed.items():
+            print(f"- **{name}:** " + ", ".join(f"{what} {before} to {after}" for what, (before, after) in lifted.items()))
+    print("\n## Skill levels, daily asks done and fish landed, on the last day\n")
+    for name, run in runs.items():
+        for title, key in (("skills", "skills"), ("asks", "asks")):
+            print(f"- **{name}, {title}:** " + ", ".join(f"{what} {count}" for what, count in run.get(key, [])))
+        print(f"- **{name}, fish:** " + ", ".join(sorted(run.get("fish", []))))
+    print("\n## Where the money came from and went, CR\n")
+    for name, run in runs.items():
+        for side, word in enumerate(("in", "out")):
+            rows = sorted(((book[side], what) for what, book in run["books"].items() if book[side]), reverse=True)[:8]
+            print(f"- **{name}, {word}:** " + ", ".join(f"{what} {sum_:,}" for sum_, what in rows))
+    print("\n## Still in the shop at the end\n")
+    for name, run in runs.items():
+        print(f"- **{name}:** " + (", ".join(f"{what} {price}" for what, price in run["shop_left"].items()) or "nothing"))
     print("\n## Commands no run ever got done\n")
     never = set.intersection(*(set(run["never_done"]) for run in runs.values()))
     print(", ".join(sorted(never)) or "none")

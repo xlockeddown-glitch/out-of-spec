@@ -218,14 +218,14 @@ func _check_ice_layout(host: GameStateScript, guest: GameStateScript, day: int) 
 		return "The late guest got the wrong Ice Caves seed or day."
 	var ours: Dictionary = IceDepth.layout(host.world_seed, host.rover_depth, day)
 	var theirs: Dictionary = IceDepth.layout(guest.world_seed, guest.rover_depth, GameClock.get_day_index())
-	if ours != theirs or theirs.get("rooms") != IceDepth.DEEP_ROOMS:
-		return "The late guest's Ice layout differs from the host's depth 2 caverns."
+	if ours != theirs or IcePlans.plan_of(theirs).is_empty():
+		return "The late guest's Ice layout differs from the host's depth 2 plan."
 	var grid: PackedStringArray = theirs["grid"]
-	var rock: int = 0
-	for y: int in range(5, 15):
-		rock += grid[y].substr(6, 12).count("#")
-	if rock > 6:
-		return "The Ice layout has %d rock cells across the wide central cavern." % rock
+	var open: int = 0
+	for row: String in grid:
+		open += row.count(".")
+	if open < 100:
+		return "The Ice layout has only %d open cells." % open
 	return ""
 
 

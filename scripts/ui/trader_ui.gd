@@ -153,10 +153,10 @@ func _refresh() -> void:
 	var kind: String = line.kind
 	match kind:
 		"buy":
-			_quote.text = "Costs %d CR for %d. You hold %d CR." % [TradeRules.buy_cost(value, units, level), units, GameState.credits]
+			_quote.text = "Costs %s CR for %d. You hold %s CR." % [SP811.integer(TradeRules.buy_cost(value, units, level)), units, SP811.integer(GameState.credits)]
 			_trade.text = "Buy"
 		"sell":
-			_quote.text = "Pays %d CR for one, %d CR for %d. You hold %d." % [TradeRules.sell_pay(value, 1, level), TradeRules.sell_pay(value, units, level), units, TradeRules.stock(GameState, line.good)]
+			_quote.text = "Pays %s CR for one, %s CR for %d. You hold %d." % [SP811.integer(TradeRules.sell_pay(value, 1, level)), SP811.integer(TradeRules.sell_pay(value, units, level)), units, TradeRules.stock(GameState, line.good)]
 			_trade.text = "Sell"
 		_:
 			var target: String = line.get("get", "")

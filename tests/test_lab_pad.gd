@@ -61,9 +61,16 @@ func _stick(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
 	return event
 
 
+## Sends one event. A pressed button is let go again, so no later test file finds it held.
 func _send(event: InputEvent) -> void:
 	Input.parse_input_event(event)
 	await _frame()
+	var press := event as InputEventJoypadButton
+	if press != null and press.pressed:
+		var release := InputEventJoypadButton.new()
+		release.button_index = press.button_index
+		Input.parse_input_event(release)
+		await _frame()
 
 
 func _hint(dome: Node) -> Label:
@@ -374,6 +381,14 @@ func test_pad_events_through_input_leave_the_lab_still() -> String:
 		owners[str(_root().gui_get_focus_owner())] = true
 		if hint.text != before:
 			break
+	# Everything back at rest, so no later test file finds a button held or a stick out.
+	for axis: JoyAxis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		Input.parse_input_event(_stick(axis, 0.0))
+	for index: JoyButton in [JOY_BUTTON_X, JOY_BUTTON_Y]:
+		var release: InputEventJoypadButton = _button(index)
+		release.pressed = false
+		Input.parse_input_event(release)
+	await _frame()
 	var out: String = ""
 	if hint.text != before:
 		out = "the line moved: %s" % hint.text

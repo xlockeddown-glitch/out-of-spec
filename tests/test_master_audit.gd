@@ -261,6 +261,9 @@ func _check_fail_and_cooldown(gs: GameStateScript) -> String:
 		return "Expected cooldown status after fail, got %s" % [gs.master_audit]
 	if not _has_line(gs, "Conservatory climate out of band"):
 		return "Report must name conservatory climate finding: %s" % [gs.phone_log]
+	var count: int = gs.phone_log.filter(func(line: String) -> bool: return line.begins_with("Finding: ")).size()
+	if count < 1 or not _has_line(gs, "OIRM MASTER AUDIT FAILED (%d finding%s). " % [count, "" if count == 1 else "s"]):
+		return "The verdict must count its %d findings in words: %s" % [count, gs.phone_log]
 	# Refused during 7-day cooldown (day 11 + 7 = day 18).
 	GameClock.elapsed_days = 16.0
 	if not gs.ask_master_audit(HOST).contains("cooldown"):
@@ -308,7 +311,7 @@ func _check_jig3_beat(gs: GameStateScript) -> String:
 	_advance_morning(gs, 11)
 	if str(gs.master_audit.get("status", "")) != "running":
 		return "Jig-3 OOT sensor must NOT fail morning 1: %s / %s" % [gs.master_audit, gs.phone_log]
-	if not _has_line(gs, "JIG-3 SELF-QUARANTINE") or not _has_line(gs, "Steering"):
+	if not _has_line(gs, "robot quarantined 1 calibration as suspect: ") or not _has_line(gs, "Steering"):
 		return "Report must list Jig-3 self-quarantine and suspect Steering calibration: %s" % [gs.phone_log]
 	_advance_morning(gs, 12)
 	if not gs.master_audit_passed:
@@ -1052,3 +1055,28 @@ func _check_guest_gate(gs: GameStateScript) -> String:
 	gs.clean_audit_streak = GameStateScript.MASTER_AUDIT_CLEAN_STREAK
 	var booked: String = str(FarmCommands.execute(GUEST, &"ask_master_audit", []))
 	return "" if booked == "" and gs.master_audit.get("status") == "booked" else "A guest's ask must book by the same rules: '%s'" % booked
+
+
+## One, many and none, as a person would write them.
+func test_the_phone_counts_in_words() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var standard: String = gs.get_sensor(gs.STEERING_ID).calibrated_by
+		var name: String = gs.instrument_name(standard, true)
+		var unit: String = gs.instrument_name(gs.STEERING_ID)
+		gs._recall_and_post(standard, 0.0, 0)
+		if gs.phone_log.back() != "RECALL: no further calibration made with the %s is suspect." % name:
+			return "None: %s" % gs.phone_log.back()
+		var mpe: float = gs.get_sensor(gs.STEERING_ID).mpe
+		for wanted: String in [
+				"RECALL: 1 calibration made with the %s is suspect: %s (day 10). Redo it before the next audit." % [name, unit],
+				"RECALL: 2 calibrations made with the %s are suspect: %s (day 10), %s (day 10). Redo them before the next audit." % [name, unit, unit]]:
+			gs.cal_log.clear()
+			for i: int in wanted.count("(day 10)"):
+				gs.cal_log.append(_cal_row(gs.STEERING_ID, 10, { "standard_id": standard, "as_found": 0.0 }))
+			gs._recall_and_post(standard, mpe * 1000.0, 0)
+			if gs.phone_log.back() != wanted:
+				return "Wanted '%s', got '%s'" % [wanted, gs.phone_log.back()]
+		for line: String in gs.phone_log:
+			if line.contains("(s)"):
+				return line
+		return "")

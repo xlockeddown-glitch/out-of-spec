@@ -229,7 +229,7 @@ func _refresh() -> void:
 		var parts: PackedStringArray = []
 		for id: String in job.parts:
 			parts.append("%d %s (%d held)" % [int(job.parts[id]), FabRules.material_name(id), int(GameState.parts.get(id, 0))])
-		_cost.text = "%s · %s + %d CR (%d held)" % [job.display_name, ", ".join(parts), MechRules.credit_cost(GameState, job, player, repair), GameState.credits]
+		_cost.text = "%s · %s + %s CR (%s held)" % [job.display_name, ", ".join(parts), SP811.integer(MechRules.credit_cost(GameState, job, player, repair)), SP811.integer(GameState.credits)]
 		if reason != "":
 			_cost.text += "\n" + reason
 	_service.text = "Repair" if repair else "Install upgrade"
