@@ -33,6 +33,10 @@ var _busy: bool = false
 var _airlock_pending: bool = false
 ## The shuttle whose take-off a swap is waiting for, or null.
 var _departing: ShuttleModel = null
+## The shuttle that took off last and who is out of sight aboard it, until their screen is
+## swapped or the swap comes to nothing.
+var _departed: WeakRef = null
+var _aboard: WeakRef = null
 ## True from a swap that is a shuttle flight (farm or dome to a hub, or a hub to the farm)
 ## until the scene it opens asks: that scene then shows the ship landing. A save opened at a
 ## hub, a hatch and every other way in leave it false.
@@ -198,7 +202,8 @@ func _follow_trip(to: String) -> void:
 
 ## Like swap_to, but after a swap in progress instead of not at all; nothing if that swap
 ## (or an earlier go_to) already brought this screen to `path`, so two asks load it once.
-func go_to(path: String) -> void:
+## `on_failure` is called when the swap itself is refused or fails, as in swap_to.
+func go_to(path: String, on_failure: Callable = Callable()) -> void:
 	while _busy:
 		await scene_swapped
 	var current: Node = get_tree().current_scene
@@ -206,7 +211,7 @@ func go_to(path: String) -> void:
 		return
 	path = await _shuttle_away(path)
 	if path != "":
-		_commit_swap(path)
+		_commit_swap(path, on_failure)
 
 
 ## Before a swap from the farm to a hub, the shuttle on the farm's pad takes off. Returns the
@@ -228,7 +233,7 @@ func _shuttle_away(path: String) -> String:
 		return ""
 	var to: String = _trip_hub()
 	if to == "" and had_trip:
-		_hold(rider, false)  # the pad's shuttle comes back by itself
+		_let_off()
 		return ""
 	return to if to != "" else path
 
@@ -243,6 +248,7 @@ func fly_out(ship: ShuttleModel, rider: Node3D) -> bool:
 	if ship == null or _busy:
 		return true  # no show; the swap itself waits its turn
 	ship.take_off()
+	_departed = weakref(ship)
 	if not ship.is_flying():
 		return true
 	_departing = ship
@@ -261,9 +267,28 @@ func fly_out(ship: ShuttleModel, rider: Node3D) -> bool:
 ## `rider` is untyped because it may have been freed during the flight (the host takes a
 ## traveller's walker away), which a typed argument refuses.
 func _hold(rider: Variant, held: bool) -> void:
+	_aboard = null
 	if is_instance_valid(rider):
+		if held:
+			_aboard = weakref(rider)
 		rider.visible = not held
 		rider.process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_INHERIT
+
+
+## The swap a take-off was for came to nothing: the shuttle comes back, and whoever is still
+## aboard gets off.
+func _let_off() -> void:
+	var ship := (_departed.get_ref() if _departed != null else null) as ShuttleModel
+	_departed = null
+	if ship != null and ship.is_away():
+		ship.land()
+	if _aboard != null:
+		_hold(_aboard.get_ref(), false)
+
+
+## Whether a swap between these two scenes is a flight, shown by a landing at its end.
+static func is_flight(from: String, to: String) -> bool:
+	return to in HUB_SCENES if from in [FARM_SCENE, DOME_SCENE] else from in HUB_SCENES and to == FARM_SCENE
 
 
 ## Whether the scene now opening was flown to, once: the scene that asks shows the landing.
@@ -343,6 +368,8 @@ func _commit_swap(path: String, on_failure: Callable = Callable()) -> void:
 func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	var current: Node = get_tree().current_scene
 	if _busy or swap_blocked(path, current.scene_file_path if current != null else ""):
+		if not _busy and _departing == null:  # a take-off still under way is for another swap
+			_let_off()
 		if on_failure.is_valid():
 			on_failure.call()
 		return
@@ -358,7 +385,7 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 		# A zone shows the depth the one rover is at.
 		ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_of_scene(path), GameState.basalt_cleared)
 	var from: String = current.scene_file_path if current != null else ""
-	_flight_inbound = path in HUB_SCENES if from in [FARM_SCENE, DOME_SCENE] else from in HUB_SCENES and path == FARM_SCENE
+	_flight_inbound = is_flight(from, path)
 	_note_outside(path)
 	note_arrival(path)
 	var tween: Tween = create_tween()
@@ -367,6 +394,8 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	var err: Error = get_tree().change_scene_to_file(path)
 	if err != OK:
 		push_error("SceneSwitcher: could not load %s (error %d)." % [path, err])
+		_flight_inbound = false
+		_let_off()
 	# change_scene_to_file swaps at the end of the frame; wait for it.
 	await get_tree().process_frame
 	await get_tree().process_frame

@@ -352,6 +352,122 @@ func test_a_take_off_is_capped_and_yields_to_another_swap_or_a_freed_scene() -> 
 	return "\n".join(problems)
 
 
+func test_a_ship_already_gone_or_going_is_not_taken_off_again() -> String:
+	var was: String = GameSettings.path
+	_reduced(false)
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _ship()
+	ship.take_off()
+	_run(ship, 0.5)
+	var up_m: float = ship.flyer.position.y
+	ship.take_off()
+	_run(ship, 0.05)
+	if up_m <= 0.0 or ship.flyer.position.y < up_m:
+		problems.append("A second ask starts the climb over: %s, then %s" % [up_m, ship.flyer.position.y])
+	ship.finish()
+	var rider := _keep(Node3D.new()) as Node3D
+	var ended: Array = []
+	var fly: Callable = func() -> void: ended.append(await SceneSwitcher.fly_out(ship, rider))
+	fly.call()
+	if ended != [true] or not rider.visible or not rider.can_process() or ship.is_flying():
+		problems.append("A ship away with someone else shows no take-off and keeps nobody: %s" % [ended])
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
+func test_a_refused_swap_lets_the_rider_off() -> String:
+	var was: String = GameSettings.path
+	_reduced(false)
+	var problems: Array[String] = []
+	var scene: Node = _tree().current_scene
+	var held: bool = FastTravel.pending
+	var dome := Node3D.new()
+	dome.scene_file_path = SceneSwitcher.DOME_SCENE
+	_keep(dome)
+	_tree().current_scene = dome
+	FastTravel.pending = true  # the dome stays while a console trip waits on the host
+	if not SceneSwitcher.swap_blocked(SceneSwitcher.FARM_SCENE, SceneSwitcher.DOME_SCENE):
+		problems.append("The test needs a swap that is refused.")
+	var ship: ShuttleModel = _ship()
+	var rider := _keep(Node3D.new()) as Node3D
+	var ended: Array = []
+	var fly: Callable = func() -> void: ended.append(await SceneSwitcher.fly_out(ship, rider))
+	fly.call()
+	SceneSwitcher.swap_to(SceneSwitcher.FARM_SCENE)
+	if rider.visible or not ship.is_away() or not ship.is_flying():
+		problems.append("A refused swap in the middle of a take-off for another one lets nobody off in mid-air.")
+	ship.finish()
+	await _tree().process_frame
+	await _tree().process_frame
+	if ended != [true] or rider.visible:
+		problems.append("The rider stays aboard for the swap: %s" % [ended])
+	if problems.is_empty():
+		SceneSwitcher._busy = true
+		SceneSwitcher.swap_to(SceneSwitcher.FARM_SCENE)
+		SceneSwitcher._busy = false
+		if rider.visible or not ship.is_away():
+			problems.append("A swap that only lost to one under way lets nobody off.")
+		var told: Array[int] = [0]
+		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE, func() -> void: told[0] += 1)
+		if not rider.visible or not rider.can_process() or SceneSwitcher.is_busy():
+			problems.append("A refused swap lets the rider off.")
+		if ship.is_away() or told[0] != 1:
+			problems.append("The ship comes back, and whoever asked is told once: %d" % told[0])
+	FastTravel.pending = held
+	_tree().current_scene = scene
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
+func test_a_hub_whose_flight_home_came_to_nothing_can_send_it_again() -> String:
+	var was: String = GameSettings.path
+	_reduced(false)
+	var problems: Array[String] = []
+	var hub := _keep((load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate()) as PhobosHub
+	var scene: Node = _tree().current_scene
+	var held: bool = FastTravel.pending
+	var dome := Node3D.new()
+	dome.scene_file_path = SceneSwitcher.DOME_SCENE  # no hub refuses a swap; the dome does
+	_keep(dome)
+	_tree().current_scene = dome
+	FastTravel.pending = true
+	for time: int in 2:
+		hub._go_home()
+		if not hub.shuttle.is_away() or not hub._leaving or hub.walker.visible:
+			problems.append("Take-off %d has the walker aboard." % (time + 1))
+		hub.shuttle.finish()
+		await _tree().process_frame
+		await _tree().process_frame
+		if hub.shuttle.is_away() or hub._leaving or not hub.walker.visible or not hub.walker.can_process():
+			problems.append("After refusal %d the ship is back and the walker can ask again." % (time + 1))
+		hub.shuttle.finish()
+	FastTravel.pending = held
+	_tree().current_scene = scene
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
+func test_only_the_trips_between_home_and_a_hub_are_flights() -> String:
+	for hub: String in SceneSwitcher.HUB_SCENES:
+		for home: String in [SceneSwitcher.FARM_SCENE, SceneSwitcher.DOME_SCENE]:
+			if not SceneSwitcher.is_flight(home, hub):
+				return "%s to %s is a flight." % [home, hub]
+		if not SceneSwitcher.is_flight(hub, SceneSwitcher.FARM_SCENE):
+			return "%s to the farm is a flight." % hub
+		for from: String in ["", SceneSwitcher.TITLE_SCENE, BeltClaim.SCENE_PATH, MoonCave.SCENE_PATH]:
+			if SceneSwitcher.is_flight(from, hub):
+				return "'%s' to %s is not a flight." % [from, hub]
+		for to: String in [SceneSwitcher.TITLE_SCENE, BeltClaim.SCENE_PATH, MoonCave.SCENE_PATH]:
+			if SceneSwitcher.is_flight(hub, to):
+				return "%s to %s is not a flight." % [hub, to]
+	if SceneSwitcher.is_flight(SceneSwitcher.FARM_SCENE, SceneSwitcher.DOME_SCENE) or SceneSwitcher.is_flight(SceneSwitcher.TITLE_SCENE, SceneSwitcher.FARM_SCENE):
+		return "Walking home or loading a save is not a flight."
+	return ""
+
+
 ## A farm screen with only its pad: a stand-in for the scene, so nothing is really swapped.
 func _farm() -> PadShuttle:
 	var farm := Node3D.new()
@@ -476,7 +592,10 @@ func test_the_farm_shuttle_makes_way_and_flies_the_others() -> String:
 	CoopWalkers.out.clear()
 	var pad: PadShuttle = _farm()
 	var on_slab := Vector3(LandingDressing.SLAB_AT.x, pad.landing.slab_top_now(), LandingDressing.SLAB_AT.y)
-	if pad.position != on_slab or not pad.visible or pad.ship.lit != pad.landing.is_lit():
+	# In the cute look the hubs' round pad lies on the slab, and the ship stands on that.
+	var deck := pad.landing.get_node(^"Deck") as Node3D
+	on_slab.y += MoonLook.CUTE_PAD_TOP_M * deck.scale.y
+	if not pad.position.is_equal_approx(on_slab) or not pad.visible or pad.ship.lit != pad.landing.is_lit():
 		problems.append("It stands on the slab, lit when the slab is: %s" % pad.position)
 	if not pad.find_children("*", "CollisionObject3D", true, false).is_empty():
 		problems.append("Nothing on the farm can bump into it.")

@@ -33,6 +33,10 @@ func _plate_color() -> Color:
 	return ICE_PLATE
 
 
+func _pad_look() -> Dictionary:
+	return MoonLook.FROST_PAD
+
+
 func _build_drifters() -> void:
 	pass
 

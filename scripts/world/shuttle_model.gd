@@ -19,6 +19,8 @@ const CUTE_SHIP: String = "res://assets/voxels_cute/env_shuttle.glb"
 const CUTE_DOCK: String = "res://assets/voxels_cute/env_shuttle_dock.glb"
 ## The landing pad under it at the hubs (MoonLook.add_lander_pad).
 const CUTE_PAD: String = "res://assets/voxels_cute/env_shuttle_pad.glb"
+## What has blown over that pad's rim; pale, and tinted for the place it lies in.
+const CUTE_DRIFT: String = "res://assets/voxels_cute/env_shuttle_drift.glb"
 
 # --- What the model's parts do. Metres in the ship's own frame; tune these to the art. ---
 ## The door: hinged along its foot, modelled shut, and folded out and down until its far
@@ -215,7 +217,10 @@ func land() -> void:
 
 
 ## Leaves the pad, from wherever it is now; out of sight when that is over (`is_away`).
+## A ship already on its way, or gone, is left as it is.
 func take_off() -> void:
+	if is_away():
+		return
 	_fly(CLIMB_TO_M, TAKE_OFF_S, EASE_TAKE_OFF)
 	_puff()
 

@@ -115,7 +115,7 @@ func _build_world() -> void:
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i, CRATER_LIFT_M + CRATER_STEP_M * float(i))
 	MoonLook.add_outer_rocks(self, 202, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM, true)
 	# A hex lander pad where the shuttle sits, with amber markings and approach beacons.
-	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), true)
+	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), true, MoonLook.DEIMOS_PAD)
 	MoonLook.add_pad_edge_lights(self, Vector3(-14.0, 0.0, 1.0), true)
 	# Mars: a flat-shaded sphere on the horizon, behind the outpost, with sky stars and faint horizon glow.
 	MoonLook.add_starfield(self, MoonLook.STAR_SEED_DEIMOS, MoonLook.STAR_COUNT_DEIMOS)
@@ -123,6 +123,7 @@ func _build_world() -> void:
 	MoonLook.add_mars(self, Vector3(60.0, 14.0, -95.0), 40.0, MoonLook.DEIMOS_MARS)
 	# The parked shuttle, paler than at Phobos.
 	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.DEIMOS_HULL, MoonLook.DEIMOS_WING)
+	shuttle.dust_col = MoonLook.DEIMOS_PAD["grit"]
 	# The outpost hab: a small cream drum with a terracotta skirt, structural ribs, a door and a dish.
 	var hab := Vector3(4.0, 0.0, -15.0)
 	add_child(_drum("HabSkirt", hab + Vector3(0.0, 0.7, 0.0), 4.6, 1.4, MoonLook.DEIMOS_HAB_SKIRT, 12, true))

@@ -107,10 +107,10 @@ func test_named_nodes_exist_on_both_hubs() -> String:
 func test_the_cute_pad_is_flat_and_only_to_look_at() -> String:
 	return preload("res://tests/helpers/look.gd").with_look(true, func() -> String:
 		var problem: String = ""
-		for path: String in [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE]:
+		for path: String in SceneSwitcher.HUB_SCENES:
 			var hub: PhobosHub = _open(path)
 			var pad := hub.get_node("Pad") as Node3D
-			if pad.position != Vector3(-14.0, 0.0, 1.0) or pad.scene_file_path != ShuttleModel.CUTE_PAD:
+			if pad.position != Vector3(hub.shuttle.position.x, 0.0, hub.shuttle.position.z) or pad.scene_file_path != ShuttleModel.CUTE_PAD:
 				problem = "%s: the pad model is not under the shuttle." % path
 			elif hub.has_node("PadRim") or hub.has_node("PadDetail"):
 				problem = "%s: the classic pad shows through the model." % path
@@ -120,6 +120,8 @@ func test_the_cute_pad_is_flat_and_only_to_look_at() -> String:
 				problem = "%s: the pad has no lamps." % path
 			for node: Node in pad.find_children("*", "MeshInstance3D", true, false):
 				var part := node as MeshInstance3D
+				if pad.get_node("Drift").is_ancestor_of(part) or pad.get_node("Pips").is_ancestor_of(part):
+					continue
 				var box: AABB = part.transform * part.get_aabb()
 				var wide: float = MoonLook.CUTE_PAD_RADIUS_M + 0.01
 				if box.end.y > 0.37 or maxf(box.end.x, box.end.z) > wide or minf(box.position.x, box.position.z) < -wide:
@@ -133,6 +135,96 @@ func test_the_cute_pad_is_flat_and_only_to_look_at() -> String:
 							problem = "%s: something stands up on the pad's floor at %s." % [path, at]
 			_drop(hub)
 		return problem) as String
+
+
+## The drift on the cute pad's rim: the place's own colour, low, and only where nobody walks. The
+## trail is not told of it, so it must keep clear of every dash.
+func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
+	return preload("res://tests/helpers/look.gd").with_look(true, func() -> String:
+		var problem: String = ""
+		var colors: Array[Color] = []
+		for path: String in SceneSwitcher.HUB_SCENES:
+			var hub: PhobosHub = _open(path)
+			var drift := hub.get_node_or_null("Pad/Drift") as Node3D
+			if drift == null or drift.scene_file_path != ShuttleModel.CUTE_DRIFT or not drift.find_children("*", "CollisionObject3D", true, false).is_empty() \
+					or not drift.find_children("*", "Light3D", true, false).is_empty():
+				problem = "%s: no drift, or one you can bump into, or one that shines." % path
+				_drop(hub)
+				continue
+			colors.append(hub.shuttle.dust_col)
+			for node: Node in drift.find_children("*", "MeshInstance3D", true, false):
+				var part := node as MeshInstance3D
+				for surface: int in part.mesh.get_surface_count():
+					if (part.get_active_material(surface) as BaseMaterial3D).albedo_color != hub.shuttle.dust_col:
+						problem = "%s: the drift is what the shuttle blows up." % path
+					for point: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+						var at: Vector3 = part.transform * point
+						if at.y > 0.45 or not _in_drift(Vector2(at.x, at.z)):
+							problem = "%s: the drift is in the way at %s." % [path, at]
+			var trail := hub.get_node("ZoneTrail") as MultiMeshInstance3D
+			for dash: Transform3D in trail.get_meta(ZoneTrail.PLACED_META, []):
+				var off: Vector3 = dash.origin - drift.global_position
+				if _in_drift(Vector2(off.x, off.z)):
+					problem = "%s: the drift buries the trail at %s." % [path, dash.origin]
+			_drop(hub)
+		for i: int in colors.size():
+			if colors.find(colors[i]) != i:
+				problem = "Each place has its own dust: %s" % [colors]
+		return problem) as String
+
+
+## Each stop's pad has its own paint and its own number of dots, flat on the floor and clear of
+## the trail and the drift, so the stops are told apart from the pad alone.
+func test_each_pad_has_its_own_paint_and_number() -> String:
+	return preload("res://tests/helpers/look.gd").with_look(true, func() -> String:
+		var problem: String = ""
+		var plates: Array[Color] = []
+		var marks: Array[Color] = []
+		var numbers: Array[int] = []
+		for path: String in SceneSwitcher.HUB_SCENES:
+			var hub: PhobosHub = _open(path)
+			var pad := hub.get_node("Pad") as Node3D
+			plates.append(_paint_of(pad, "44646A"))
+			marks.append(_paint_of(pad, "EE6941"))
+			var pips: Array[Node] = pad.get_node("Pips").get_children()
+			numbers.append(pips.size())
+			var trail := hub.get_node("ZoneTrail") as MultiMeshInstance3D
+			for node: Node in pips:
+				var pip := node as MeshInstance3D
+				var top: float = (pip.transform * pip.get_aabb()).end.y
+				if top <= MoonLook.CUTE_PAD_TOP_M or top > MoonLook.CUTE_PAD_TOP_M + 0.02:
+					problem = "%s: a dot is painted on the floor, not %s m up." % [path, top]
+				var out := Vector2(pip.position.x, pip.position.z)
+				if out.length() + MoonLook.PIP_RADIUS_M > MoonLook.CUTE_PAD_RADIUS_M or _in_drift(out):
+					problem = "%s: a dot is off the pad, or under the drift, at %s." % [path, out]
+				for dash: Transform3D in trail.get_meta(ZoneTrail.PLACED_META, []):
+					var off: Vector3 = dash.origin - pad.global_position
+					if Vector2(off.x, off.z).distance_to(out) < MoonLook.PIP_RADIUS_M + 0.6:
+						problem = "%s: a dot is under the trail at %s." % [path, out]
+			_drop(hub)
+		for i: int in numbers.size():
+			if numbers.find(numbers[i]) != i or plates.find(plates[i]) != i or marks.find(marks[i]) != i:
+				problem = "Each stop has its own number and paint: %s %s %s" % [numbers, plates, marks]
+		return problem) as String
+
+
+## The colour the pad's `material` (named in the model by the colour it was made in) is seen in.
+func _paint_of(pad: Node3D, material: String) -> Color:
+	for node: Node in pad.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		for surface: int in part.mesh.get_surface_count():
+			if part.mesh.surface_get_material(surface) != null and part.mesh.surface_get_material(surface).resource_name == material:
+				return (part.get_active_material(surface) as BaseMaterial3D).albedo_color
+	return Color.BLACK
+
+
+## True where the drift's three crescents may lie, seen from the pad's middle: past the door's step
+## at the nearest, and off the side the paths leave by.
+func _in_drift(at: Vector2) -> bool:
+	var angle: float = fposmod(rad_to_deg(at.angle()), 360.0)
+	var there: bool = [Vector2(92.0, 118.0), Vector2(150.0, 222.0), Vector2(254.0, 300.0)].any(func(arc: Vector2) -> bool:
+		return angle >= arc.x - 3.0 and angle <= arc.y + 3.0)
+	return there and at.length() >= 6.8 and at.length() <= 10.1
 
 
 ## The hull's collision is where it has been since the hubs were made, and the classic look

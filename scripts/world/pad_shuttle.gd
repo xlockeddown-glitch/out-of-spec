@@ -62,10 +62,10 @@ func _process(delta: float) -> void:
 		_look_s = 0.0
 
 
-## Seats the ship on the slab as it is now (digging near it moves the slab, laid stone hides
+## Seats the ship on its pad as it is now (digging near it moves the slab, laid stone hides
 ## it), and says where it should be: gone, out of the way, or parked.
 func _look(passed_s: float) -> void:
-	position = Vector3(LandingDressing.SLAB_AT.x, landing.slab_top_now(), LandingDressing.SLAB_AT.y)
+	position = landing.deck_now()
 	visible = landing.shown()["slab"]
 	ship.lit = landing.is_lit()
 	ship.follow = rider()

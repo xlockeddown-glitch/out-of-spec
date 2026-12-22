@@ -210,7 +210,7 @@ func _go_home() -> void:
 	if change_scene.is_valid():
 		change_scene.call(SceneSwitcher.FARM_SCENE)
 	elif await SceneSwitcher.fly_out(shuttle, walker):
-		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
+		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE, func() -> void: _leaving = false)
 
 
 ## No trip has come for this player in GRACE_S. On the host that is final: the trip is
@@ -267,7 +267,7 @@ func _build_world() -> void:
 	for i: int in pits.size():
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
 	MoonLook.add_outer_rocks(self, 101, MoonLook.PHOBOS_BOULDER, MoonLook.PHOBOS_RIM, false)
-	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false)
+	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false, MoonLook.PHOBOS_PAD)
 	MoonLook.add_pad_edge_lights(self, Vector3(-14.0, 0.0, 1.0), false)
 	# Mars: a big flat-shaded sphere low on the horizon, behind the station, with sky stars and faint horizon glow.
 	MoonLook.add_starfield(self, MoonLook.STAR_SEED_PHOBOS, MoonLook.STAR_COUNT_PHOBOS)
@@ -275,6 +275,7 @@ func _build_world() -> void:
 	MoonLook.add_mars(self, Vector3(-75.0, 12.0, -90.0), 60.0, MoonLook.PHOBOS_MARS)
 	# The parked shuttle: solid collision boxes, and the ship that flies.
 	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
+	shuttle.dust_col = MoonLook.PHOBOS_PAD["grit"]
 	# The station module, its door, and visual facade dressing.
 	add_child(_part("Station", Vector3(2.0, 2.2, -14.0), Vector3(22.0, 4.4, 7.0), MoonLook.PHOBOS_STATION, true))
 	add_child(_part("StationDoor", Vector3(2.0, 1.4, -10.45), Vector3(2.2, 2.8, 0.2), MoonLook.DARK_METAL))

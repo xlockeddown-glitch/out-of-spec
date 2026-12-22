@@ -91,8 +91,8 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 		for cell: Vector2i in cells:
 			if blocked.has(cell) or BiomeMarkers.is_blocked_cell(cell) or not cell in p.cells:
 				return "Reserved or untracked cell %s at %s" % [cell, at]
-		if p.site == "downlink" and at.y - r <= LandingDressing.GANTRY_Z_M:
-			return "Downlink must be beyond the gantry at %s" % at
+		if p.site == "downlink" and at.y - r <= LandingDressing.SLAB_AT.y + LandingDressing.SLAB_HALF_M + 1.0:
+			return "Downlink must be beyond the shuttle's slab at %s" % at
 		if p.site != "":
 			counts[p.site] = int(counts.get(p.site, 0)) + 1
 		elif list[p.cluster].site != "":

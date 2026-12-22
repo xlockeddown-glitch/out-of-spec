@@ -18,6 +18,7 @@ CORAL, GOLD, TEAL, VISOR = "#EE6941", "#FFBD50", "#59EAD4", "#1F4A60"
 INK, LEATHER, HONEY, SILVER = "#364869", "#8A5238", "#E0A458", "#C8D6DC"
 RUBBER, SEAM, TRIM, WARM = "#413A42", "#D3B990", "#FFCF91", "#FFD27A"
 PANEL = "#E6D0A4"
+PEARL = "#EAFBCE"
 X, Y, Z = np.eye(3)
 H, D, C, L = "hull", "door", "cabin", "level"
 
@@ -40,14 +41,13 @@ def outline(w, h, r, steps=4, nx=1, ny=1):
 
 class Hopper(MeshModel):
     def write_glb(self, path):
-        # Roughness is normally shared by all parts. Keep the windshield
-        # opaque and glossy without making the rest of the hull transparent.
+        # Keep the windshield and bubble glossy without changing the hull.
         super().write_glb(path)
         data = path.read_bytes()
         size, = struct.unpack_from("<I", data, 12)
         doc = json.loads(data[20:20+size])
         for mat in doc["materials"]:
-            if mat["name"] == VISOR[1:]:
+            if mat["name"] in (VISOR[1:], PEARL[1:]):
                 mat["pbrMetallicRoughness"]["roughnessFactor"] = .17
         chunk = json.dumps(doc, separators=(",", ":")).encode()
         chunk += b" " * (-len(chunk) % 4)
@@ -69,6 +69,9 @@ class Hopper(MeshModel):
         along = np.vstack([along[:1], along[:-1]+along[1:], along[-1:]])
         edge = unit(np.roll(p, -1, axis=1)-p)
         n = sign*unit(np.cross(edge + np.roll(edge, 1, axis=1), along))
+        if np.all(p[-1] == p[-1, 0]):
+            # A dome closing to a point has no edge tangent at the pole.
+            n[-1] = unit(n[-2].mean(0))
         if ends:
             for j, direction in ((0, -1), (-1, 1)):
                 n[j] = direction*sign*unit(np.cross(edge[j], np.roll(edge[j], -1, axis=0)).sum(0))
@@ -280,6 +283,75 @@ def panels(m):
     m.disc(H, "#94E6C8", (-2.95, 2.681, width(2.681)), (-.07, .156, 1), .218, .07, 28)
 
 
+def sheet(m, part, color, p):
+    """Smooth open grid, with no closing strip between the two sides."""
+    rows, cols = p.shape[:2]
+    n = unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
+    k = np.arange((rows-1)*cols).reshape(-1, cols)[:, :-1]
+    faces = k[..., None] + [0, cols, 1, 1, cols, cols+1]
+    m.add(part, color, (p.reshape(-1, 3), n.reshape(-1, 3), faces))
+
+
+def stickers(m):
+    # Local +v points up the roof. Slightly offset the ink layers along Y
+    # so they follow the riveted plate even across the bends in its surface.
+    def badge(x, z, angle, height, background, peel=False):
+        def project(uv, layer):
+            u, v = uv.T
+            a = x + u*cos(angle) - v*sin(angle)
+            b = z - .94*(v*cos(angle) + u*sin(angle))
+            return np.c_[a, roof(a, b)+height+.005*layer, b]
+
+        def paint(color, uv, layer, center=(0, 0), steps=1):
+            uv = np.array(uv)
+            # Subdivide the long sides of the peak to follow the curve.
+            uv = np.linspace(uv, np.roll(uv, -1, axis=0), steps,
+                             axis=1, endpoint=False).reshape(-1, 2)
+            m.skin(H, color, [project(center + t*(uv-center), layer)
+                              for t in (1, .75, .5, .25, 0)])
+
+        def spot(color, x, y, rx, ry, layer):
+            a = np.arange(20)*tau/20
+            paint(color, np.c_[x+rx*np.cos(a), y+ry*np.sin(a)], layer, (x, y))
+
+        a = np.arange(36)*tau/36
+        edge = np.c_[np.cos(a), np.sin(a)]
+        rows = []
+        for r in (.312, .293, .275, .26, .19, .12, .06, 0):
+            row = project(r*edge, 0)
+            if peel:
+                # Curl the lower right lip back, exposing the paper underneath.
+                fold = np.maximum(0, r*np.cos(a+1.13)-.23)
+                row += fold[:, None]**2 * (-11*X + 15*Y - 3*Z)
+            rows.append(row)
+        m.skin(H, [(3, MILK), (7, background)], rows)
+        if peel:
+            m.skin(H, PANEL, rows[:4], -1)
+        return paint, spot, project
+
+    # Cratered moon.
+    _, spot, _ = badge(-.132, 1.13, .23, .087, INK)
+    spot(SILVER, 0, 0, .213, .213, 1)
+    for x, y, r in ((-.078, .06, .084), (.098, -.054, .057), (-.046, -.119, .035)):
+        spot("#74818E", x, y, r, r*.88, 2)
+
+    # Snow cap over a blue shadow.
+    paint, _, _ = badge(.85, 1.12, .62, .087, "#8CCCE4", True)
+    paint("#FFFFFF", [(-.217, -.091), (.185, -.091), (-.012, .215)], 1, steps=6)
+    paint("#4887B7", [(-.021, -.091), (.185, -.091), (.091, .055), (.037, .012)],
+          2, (.064, -.015), steps=3)
+
+    # A potato with a tilted orbit, on top of both neighbours.
+    paint, _, project = badge(.36, 1.205, .27, .104, "#315F6B")
+    a = np.linspace(0, pi, 17)
+    for side, layer in ((1, 1), (-1, 3)):
+        arc = project(np.c_[.246*np.cos(a), side*.114*np.sin(a)], layer)
+        inner = project(np.c_[.202*np.cos(a), side*.051*np.sin(a)], layer)
+        sheet(m, H, GOLD, np.array([inner, arc] if side == 1 else [arc, inner]))
+    paint("#AB5C39", [(-.152, -.083), (-.105, -.156), (-.018, -.18), (.126, -.091),
+                     (.17, .027), (.123, .134), (.031, .166), (-.131, .102), (-.17, .028)], 2)
+
+
 def canopy(m):
     # Unroll the screen into (arc length, height), then curl the rolled rim
     # and painted reflections around the very same nose sections.
@@ -438,6 +510,29 @@ def fins_and_engines(m):
     m.oval("emit_lamp_b", CORAL, (-3.53, 4.052, 0), (.237, .215, .237), .67, lon=16)
 
 
+def bubble(m, center, axis, up):
+    # Wrap the rim onto the tube and bow the centre out towards the viewer.
+    normal = unit(up+Z)
+    tangent = np.cross(normal, axis)
+    a = np.arange(36)*tau/36
+    rows = []
+    for scale, radius in ((1, .242), (1, .295), (.92, .317), (.83, .331),
+                          (.74, .344), (.54, .36), (.29, .372), (0, .377)):
+        u = .49*scale*np.cos(a)
+        v = .218*scale*np.sin(a)
+        h = np.sqrt(radius**2-v*v)
+        rows.append(center + u[:, None]*axis + v[:, None]*tangent + h[:, None]*normal)
+    m.skin("bubble", [(2, "#427D35"), (3, "#91C855"), (7, PEARL)], rows)
+    # A streak of reflected light follows the upper shoulder of the dome.
+    glint = []
+    for t in (1, .5, 0):
+        u = -.11 + .149*t*np.cos(a)
+        v = .085 + .026*t*np.sin(a) - .36*u**2
+        h = .382 - .26*u**2 - 2.7*v**2
+        glint.append(center + u[:, None]*axis + v[:, None]*tangent + h[:, None]*normal)
+    m.skin("bubble", "#FFFFFF", glint)
+
+
 def level(m):
     # Work in the tilted beam frame until the webbing meets the roof.
     angle = -pi/60
@@ -448,26 +543,30 @@ def level(m):
         m.box(L, col, origin+rot@at, size, r, .075 if col == RUBBER else .055, rot,
               steps=6 if col == RUBBER else 4, roll=4 if col == RUBBER else 1)
 
-    beam("#FFB31E", (0, -.08, -.208), (3.48, .621, .392))
-    beam("#345A1C", (0, .047, -.027), (3.33, .562, .158))
-    beam("#537F1C", (0, -.141, .195), (3.34, .112, .36), .05)
-    beam(GOLD, (0, .23, -.224), (3.46, .32, .351))
-    beam(GOLD, (0, -.27, .23), (3.46, .27, .35))
+    # Recess the tail stop towards its strap for the full half metre of travel.
+    beam("#FFB31E", (-.12, -.08, -.208), (3.72, .621, .392))
+    beam("#345A1C", (-.12, .047, -.027), (3.57, .562, .158))
+    beam("#537F1C", (-.12, -.141, .195), (3.58, .112, .36), .05)
+    beam(GOLD, (-.12, .23, -.224), (3.70, .32, .351))
+    beam(GOLD, (-.12, -.27, .23), (3.70, .27, .35))
+    beam(GOLD, (-2.24, 0, 0), (.80, .798, .821))
+    beam(GOLD, (2.12, 0, 0), (1.04, .798, .821))
     for s in (-1, 1):
-        beam(GOLD, (2.12*s, .0, 0), (1.04, .798, .821))
         beam(RUBBER, (2.676*s, 0, 0), (.31, .818, .855), .12)
     vial = origin+rot@[0, .093, .22]
     axis = rot@X
     m.glass_parts.add("emit_vial")
-    m.oval("emit_vial", "#A6E22E", vial, (.268, 1.715, .268), .29,
+    m.oval("emit_vial", "#A6E22E", vial-.12*axis, (.268, 1.835, .268), .29,
            axis=axis, lat=8, lon=20)
     for s in (-1, 1):
-        m.add(L, "#242733", _turned([(.25, -.041), (.279, -.041), (.288, -.032),
-                                    (.288, .032), (.279, .041), (.25, .041)], 24,
-                                    vial+s*.197*axis, axis))
-        m.disc(L, "#BD771B", vial+s*1.592*axis, axis, .29, .156, 20)
-    m.oval("bubble", "#FFFAED", vial-.859*axis+[0, .041, .046],
-           (.18, .371, .18), .89, axis=axis, lat=8, lon=16)
+        m.add(L, "#242733", _turned([(.25, -.0615), (.279, -.0615), (.288, -.048),
+                                    (.288, .048), (.279, .0615), (.25, .0615)], 24,
+                                    vial+s*.17*axis, axis))
+    m.disc(L, "#BD771B", vial+1.592*axis, axis, .29, .156, 20)
+    m.disc(L, "#BD771B", vial-1.84*axis, axis, .29, .07, 20)
+    # The window runs from -1.805 to -.2315 along the beam. Centre the
+    # .98 m bubble in that span, leaving .047 m at each travel limit.
+    bubble(m, vial-1.018*axis, axis, rot@Y)
 
     for x in (-2.01, 2.01):
         base = origin+rot@[x, -.42, 0]
@@ -567,16 +666,56 @@ def pantry(m):
 
 def dock():
     m = Hopper("env_shuttle_dock")
-    m.deck("step", DEEP, (1, .177, 3.83), (3.86, .354, 2.391), .24, .09)
-    m.deck("step", OLIVE, (1, .39, 3.638), (3.962, .322, 2.032), .24, .073)
-    m.deck("step", CREAM, (1, .513, 3.645), (3.98, .15, 2.064), .21, .062)
-    m.deck("step", RUBBER, (1, .563, 3.481), (3.756, .114, 1.583), .16)
-    m.deck("step", INK, (1, .559, 4.098), (3.695, .11, .78), .13)
-    m.deck("step", RUBBER, (1, .565, 4.393), (3.597, .11, .147), .072)
-    m.deck("step", CORAL, (1, .277, 4.797), (3.97, .187, .593), .187, .066)
-    m.deck("step", RUBBER, (1, .361, 4.857), (3.23, .085, .37), .164)
-    for x in (-.74, 2.74):
-        m.disc("emit_step", TEAL, (x, .375, 4.866), Y, .129, .088, 12)
+
+    # Roll the cream cushion under itself above the olive foot. The .581 m
+    # shoulder still spans all four corners of the leaf's resting area.
+    rows = []
+    for y, inset, radius in ((0, .25, .38), (.035, .16, .45), (.12, .105, .48),
+                             (.24, .10, .48), (.29, .14, .45), (.31, .09, .49),
+                             (.36, .033, .52), (.43, 0, .54), (.50, 0, .54),
+                             (.581, .022, .50), (.603, .10, .42), (.586, .19, .33)):
+        x, z = outline(4.02-2*inset, 2.02-2*inset, radius, 8).T
+        rows.append(np.c_[1+x, np.full_like(x, y), 3.62-z])
+    m.skin("step", [(2, DEEP), (4, OLIVE), (11, CREAM)], rows, ends=True)
+
+    # Each board has a toasted edge and two plugs just proud of the grain.
+    for i in range(4):
+        color = HONEY if i % 2 == 0 else "#F8C473"
+        length = 3.22 if i in (0, 3) else 3.58
+        z = 3.02+.4*i
+        rows = []
+        for y, inset in ((.56, 0), (.592, 0), (.611, .027), (.616, .056)):
+            u, v = outline(length-2*inset, .36-2*inset, .175-inset, 4).T
+            rows.append(np.c_[1+u, np.full_like(u, y), z-v])
+        m.skin("step", [(2, "#C87D40"), (3, color)], rows, ends=True)
+        for side in (-1, 1):
+            at = (1+side*(length/2-.21), .62, z)
+            m.add("step", "#AF693C", _turned([(.077, -.01), (.068, 0), (0, 0)], 10, at))
+
+    # Only the lower tread leans up on the shim. Its lamps follow the tilt.
+    tilt = pi/120
+    rot = np.array([[cos(tilt), -sin(tilt), 0], [sin(tilt), cos(tilt), 0], Z])
+    center = np.array([1, .235, 4.55])
+    m.box("step", CORAL, center, (3.82, 1.1, .25), .535, .12,
+          rot @ np.array([X, -Z, Y]).T, steps=6, roll=3)
+    m.deck("step", OLIVE, (-.26, .06, 4.55), (.83, .12, .86), .40, .05)
+    up = rot @ Y
+    for x in (-.75, 0, .75):
+        m.deck("step", "#FF9961", center + rot @ [x, .13, .275],
+               (.62, .042, .17), .084, .02, 2, rot)
+    for side in (-1, 1):
+        at = center + rot @ [side*1.42, .125, .29]
+        m.add("step", LEATHER, _turned([(.215, -.069), (.225, .013), (.21, .048),
+                                        (.175, .05)], 16, at, up))
+        m.add("emit_step", TEAL, _turned([(.186, .033), (.18, .072), (.131, .112),
+                                          (0, .128)], 16, at, up))
+
+    # The cut end of the shim shows a stripe of pale grain.
+    rows = []
+    for t, inset in ((0, .024), (.12, 0), (.36, 0), (.55, 0), (.86, 0), (1, .031)):
+        x, v = outline(.59-2*inset, .68-2*inset, .064-inset, 2).T
+        rows.append(np.c_[2.66+x-.45*v, t*(.16-.19*v), 4.9-v])
+    m.skin("step", [(2, LEATHER), (3, HONEY), (4, LEATHER), (5, "#B7754E")], rows, ends=True)
 
     part = "cargo"
     for x in (-.578, .905, 2.39):
@@ -713,16 +852,49 @@ def pad():
     return m
 
 
+def drift():
+    m = Hopper("env_shuttle_drift")
+
+    def crescent(start, end, steps, size, waves):
+        t = np.linspace(0, 1, steps+1)[:, None]
+        angle = (start+(end-start)*t)*pi/180
+        phase = waves*t*tau
+        taper = np.sin(pi*t).clip(0)**.93
+        inner = taper*size*(.87+.15*np.sin(phase+.4)+.08*np.sin(1.7*phase-.8))
+        outer = taper*size*(.92+.09*np.sin(phase-.8)+.055*np.cos(1.5*phase))
+        crest = taper**.68*(.85+.13*np.sin(phase)+.073*np.cos(1.7*phase))
+        # Sweep an arched section across the band, down through the ground.
+        # The high line meanders separately from the two rolled edges.
+        u = np.linspace(-pi/2, pi/2, 19)
+        width = np.where(u < 0, inner, outer)
+        r = 8.4 + .15*taper*np.cos(phase)*np.cos(u)**2 + (.012+1.44*width)*np.sin(u)
+        y = .055 + .365*crest/crest.max()*np.cos(u)**.68 - .10*np.maximum(0, np.sin(u))**3
+        p = np.stack([r*np.cos(angle), y, r*np.sin(angle)], axis=-1)
+        sheet(m, "drift", "#FAFAFA", p)
+
+    crescent(150, 222, 66, 1, 4.5)
+    crescent(254, 300, 44, .91, 3.5)
+    crescent(92, 118, 28, .73, 2.3)
+    for degrees, r, y, size in ((157, 9.01, 0, .21), (160, 9.36, 0, .14),
+                                (185, 7.17, .17, .22), (213, 9.08, 0, .24),
+                                (265, 9.39, 0, .18), (286, 7.29, .11, .215),
+                                (290, 7.45, .11, .135), (112, 9.13, 0, .20)):
+        a = degrees*pi/180
+        m.oval("stones", "#CDCDCD", (r*cos(a), y, r*sin(a)),
+               size*np.array([1, .79, .87]), .78, .84, (.26*cos(a), 1, .26*sin(a)))
+    return m
+
+
 def shuttle():
     m = Hopper("env_shuttle")
-    for build in (body, panels, canopy, doorway, landing_gear, fins_and_engines, level, pantry):
+    for build in (body, panels, canopy, doorway, landing_gear, fins_and_engines, level, pantry, stickers):
         build(m)
     return m
 
 
 if __name__ == "__main__":
     folder = Path(__file__).resolve().parents[2] / "assets" / "voxels_cute"
-    for model in (shuttle(), dock(), pad()):
+    for model in (shuttle(), dock(), pad(), drift()):
         path = folder / (model.name + ".glb")
         model.write_glb(path)
         total = 0

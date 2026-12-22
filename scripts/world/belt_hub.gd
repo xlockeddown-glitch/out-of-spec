@@ -410,9 +410,10 @@ func _build_drifters() -> void:
 func _build_dock() -> void:
 	var at: Vector3 = _spots()["Dock"]
 	# The same marked pad and shuttle as Phobos and Deimos.
-	MoonLook.add_lander_pad(self, at, false)
+	MoonLook.add_lander_pad(self, at, false, _pad_look())
 	MoonLook.add_pad_edge_lights(self, at, false)
 	shuttle = ShuttleModel.add(self, at, HULL, HULL_WING)
+	shuttle.dust_col = _pad_look()["grit"]
 	# Past the end of the ship the camera sees least of, so it frames the ship and hides none of it.
 	add_child(_part("DockGantry", at + GANTRY_OFFSET, Vector3(0.6, 4.0, 5.0), HAB, true))
 	if CuteLook.enabled():
@@ -525,3 +526,8 @@ func _deck_color() -> Color:
 
 func _plate_color() -> Color:
 	return DECK_PLATE
+
+
+## The landing pad's own colours and number here.
+func _pad_look() -> Dictionary:
+	return MoonLook.BELT_PAD

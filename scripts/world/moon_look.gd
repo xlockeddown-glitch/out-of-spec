@@ -49,6 +49,14 @@ const WINDOW_GLOW: Color = ScopeTheme.AMBER
 const DARK_METAL: Color = ScopeTheme.SHADOW
 const STEEL: Color = ScopeTheme.INK_DIM
 const CREAM: Color = ScopeTheme.ENAMEL_TOP
+# What tells the stops' landing pads apart [PLACEHOLDER]: `grit` is what lies over the rim and is
+# blown up by the shuttle, `plates` and `marks` are the cute pad's paint (Phobos has it as
+# modelled), and `number` is the stop's own, painted as that many dots. Home has none.
+const PHOBOS_PAD := { "grit": Color(0.43, 0.41, 0.39), "plates": Color("#44646A"), "marks": Color("#EE6941"), "number": 1 }
+const DEIMOS_PAD := { "grit": Color(0.80, 0.68, 0.52), "plates": Color("#75506A"), "marks": Color("#F0A92F"), "number": 2 }
+const BELT_PAD := { "grit": Color(0.62, 0.50, 0.40), "plates": Color("#7A5138"), "marks": Color("#2FA79A"), "number": 3 }
+const FROST_PAD := { "grit": Color(0.88, 0.96, 1.0), "plates": Color("#3D5C91"), "marks": Color("#4FA9DC"), "number": 4 }
+const FARM_PAD := { "plates": Color("#5F7A46"), "marks": Color("#EE6941"), "number": 0 }
 const BOARD_WOOD: Color = ScopeTheme.CARD_INK_MUTED
 const SKIN_PALE: Color = ScopeTheme.ENAMEL
 const HATCH_RIM := Color(0.52, 0.42, 0.16)
@@ -240,6 +248,25 @@ static func add_outer_rocks(parent: Node3D, moon_salt: int, boulder_col: Color, 
 	return group
 
 
+## The drift on the cute pad's rim, away from every way off it. The pad's ground meta speaks for
+## what is under the pad node, so the painted trails take no notice of it.
+static func _add_drift(pad: Node3D, grit: Color) -> void:
+	var drift: Node3D = ShuttleModel.cute(ShuttleModel.CUTE_DRIFT)
+	if drift == null:
+		return
+	drift.name = "Drift"
+	for node: Node in drift.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		for surface: int in part.mesh.get_surface_count():
+			var source := part.get_active_material(surface) as BaseMaterial3D
+			if source == null:
+				continue
+			var tinted := source.duplicate() as BaseMaterial3D
+			tinted.albedo_color = grit
+			part.set_surface_override_material(surface, tinted)
+	pad.add_child(drift)
+
+
 ## The cute look's pad model: its flat floor, and the four bumpers on its edge (x, z, radius).
 const CUTE_PAD_RADIUS_M: float = 8.56
 const CUTE_PAD_TOP_M: float = 0.108
@@ -247,17 +274,67 @@ const CUTE_PAD_BUMPERS: Array[Vector3] = [Vector3(4.13, 6.61, 0.5), Vector3(-5.5
 		Vector3(-4.13, -6.61, 0.5), Vector3(5.52, -5.52, 0.5)]
 
 
+## The dots of a cute pad's number lie in a row round its rim, on the camera's side, clear of the
+## paths and of the painted marks: their size, how far out, the row's middle and their spacing.
+const PIP_RADIUS_M: float = 0.33
+const PIP_OUT_M: float = 6.88
+const PIP_MIDDLE_DEG: float = 32.5
+const PIP_STEP_DEG: float = 7.5
+const PIP_LIFT_M: float = 0.012
+
+
+## The cute look's round pad in a place's own paint (`look` is one of the *_PAD), or null in the classic look. The model's
+## materials are named by their colours: the plates, the one that was replaced, the joints
+## between them, and the marks on the rim.
+static func cute_pad(look: Dictionary) -> Node3D:
+	var pad: Node3D = ShuttleModel.cute(ShuttleModel.CUTE_PAD)
+	if pad == null:
+		return null
+	var plates: Color = look["plates"]
+	var marks: Color = look["marks"]
+	var colors: Dictionary[String, Color] = {
+		"44646A": plates, "537478": plates.lightened(0.1), "2E464E": plates.darkened(0.32), "EE6941": marks,
+	}
+	for node: Node in pad.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		for surface: int in part.mesh.get_surface_count():
+			var source := part.get_active_material(surface) as BaseMaterial3D
+			if source == null or not colors.has(source.resource_name):
+				continue
+			var painted := source.duplicate() as BaseMaterial3D
+			painted.albedo_color = colors[source.resource_name]
+			part.set_surface_override_material(surface, painted)
+	ModelSlot.apply_emission(pad)
+	var number: int = look["number"]
+	if number > 0:
+		pad.add_child(_pips(number))
+	return pad
+
+
+static func _pips(number: int) -> Node3D:
+	var pips := Node3D.new()
+	pips.name = "Pips"
+	var paint: Material = TunnelLook.flat_mat(CREAM)
+	for i: int in number:
+		var angle: float = deg_to_rad(PIP_MIDDLE_DEG + PIP_STEP_DEG * (float(i) - float(number - 1) * 0.5))
+		var at := Vector3(cos(angle) * PIP_OUT_M, CUTE_PAD_TOP_M, sin(angle) * PIP_OUT_M)
+		pips.add_child(TunnelLook.part(drum_mesh(PIP_RADIUS_M, PIP_LIFT_M * 2.0, 24), at, paint))
+	return pips
+
+
 ## The lander pad under the shuttle (visual only): one model in the cute look; in the classic
 ## look a drum with a rim, markings, corner bollards and teal approach strips [PLACEHOLDER].
-static func add_lander_pad(parent: Node3D, at: Vector3, hex_style: bool) -> Node3D:
-	var cute_pad: Node3D = ShuttleModel.cute(ShuttleModel.CUTE_PAD)
-	if cute_pad != null:
-		cute_pad.name = "Pad"
-		cute_pad.position = Vector3(at.x, 0.0, at.z)
-		cute_pad.set_meta(ZoneTrailsOpen.GROUND_META, { "radius": CUTE_PAD_RADIUS_M, "top": CUTE_PAD_TOP_M, "stands": CUTE_PAD_BUMPERS })
-		ModelSlot.apply_emission(cute_pad)
-		parent.add_child(cute_pad)
-		return cute_pad
+## `look` is the place's own (one of the *_PAD).
+static func add_lander_pad(parent: Node3D, at: Vector3, hex_style: bool, look: Dictionary) -> Node3D:
+	var round_pad: Node3D = cute_pad(look)
+	if round_pad != null:
+		round_pad.name = "Pad"
+		round_pad.position = Vector3(at.x, 0.0, at.z)
+		round_pad.set_meta(ZoneTrailsOpen.GROUND_META, { "radius": CUTE_PAD_RADIUS_M, "top": CUTE_PAD_TOP_M, "stands": CUTE_PAD_BUMPERS })
+		parent.add_child(round_pad)
+		var grit: Color = look["grit"]
+		_add_drift(round_pad, grit)
+		return round_pad
 	var sides: int = 6 if hex_style else 8
 	var pad := MeshInstance3D.new()
 	pad.name = "Pad"
