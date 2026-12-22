@@ -14,7 +14,7 @@ extends RefCounted
 
 ## "pillars": rock left standing in the side rooms, one more a level. "timber": the cells a timber set
 ## spans. "rail": the cells an old track runs along. "sign": a stencil sign against the rock north of
-## it. "nooks": where the landing's find lies instead, on plans with dead ends worth a look.
+## it. "nooks": dead ends and far pockets; the open find always lies in one of them.
 const PLANS: Array[Dictionary] = [
 	{
 		"id": &"cavern",
@@ -28,9 +28,9 @@ const PLANS: Array[Dictionary] = [
 			"######............######",
 			"#####..............#####",
 			"#####...#.....##...#####",
-			"####............#....###",
-			"####.....##..........###",
-			"####.....###........####",
+			"####............#......#",
+			"##.......##............#",
+			"##.......###........####",
 			"#####...............####",
 			"####.............,.#####",
 			"####..###.....###..#####",
@@ -46,7 +46,7 @@ const PLANS: Array[Dictionary] = [
 		"timber": [Rect2i(11, 14, 2, 1), Rect2i(11, 4, 2, 1), Rect2i(4, 14, 2, 1)],
 		"rail": Rect2i(12, 7, 2, 5),
 		"sign": Vector2i(5, 7), "title": "ROUND ROOM", "line": "ROUND TO TWO DECIMAL PLACES",
-		"nooks": [],
+		"nooks": [Vector2i(2, 10), Vector2i(2, 11), Vector2i(22, 9), Vector2i(22, 10)],
 	},
 	{
 		"id": &"seam",
@@ -55,12 +55,12 @@ const PLANS: Array[Dictionary] = [
 			"#222222#########.....###",
 			"#222222z..............##",
 			"#222222z......,.......##",
-			"##2222######,######...##",
+			"##2222##..##,######...##",
 			"####################...#",
 			"######.........#......##",
 			"###..................###",
-			"##.............##..#####",
-			"##....##########1yy1####",
+			"#..............##..#####",
+			"#.....##########1yy1####",
 			"###........####1111111##",
 			"###..........##1111111##",
 			"###..##.......##111111##",
@@ -78,7 +78,7 @@ const PLANS: Array[Dictionary] = [
 		"timber": [Rect2i(11, 14, 2, 1), Rect2i(3, 12, 2, 1), Rect2i(20, 5, 2, 1)],
 		"rail": Rect2i(8, 6, 6, 2),
 		"sign": Vector2i(20, 1), "title": "LONG SEAM", "line": "STRAIGHT, ON AVERAGE",
-		"nooks": [],
+		"nooks": [Vector2i(8, 4), Vector2i(9, 4), Vector2i(1, 8), Vector2i(1, 9)],
 	},
 	{
 		"id": &"ring",
@@ -92,8 +92,8 @@ const PLANS: Array[Dictionary] = [
 			"######.............#####",
 			"######...######.....####",
 			"#000##..#########...####",
-			"#0000#..##########..####",
-			"#0000x..##########..####",
+			"#0000#....########....##",
+			"#0000x....########....##",
 			"#0000x..#########...####",
 			"#0000##..######....#####",
 			"##000##............#####",
@@ -110,7 +110,7 @@ const PLANS: Array[Dictionary] = [
 		"timber": [Rect2i(11, 14, 2, 1), Rect2i(6, 9, 2, 1), Rect2i(18, 9, 2, 1)],
 		"rail": Rect2i(9, 5, 5, 2),
 		"sign": Vector2i(8, 5), "title": "RING ROAD", "line": "THE MIDDLE IS OUT OF SPEC",
-		"nooks": [],
+		"nooks": [Vector2i(9, 9), Vector2i(9, 10), Vector2i(21, 9), Vector2i(21, 10)],
 	},
 	{
 		"id": &"comb",
@@ -174,7 +174,7 @@ const PLANS: Array[Dictionary] = [
 		"timber": [Rect2i(11, 14, 2, 1), Rect2i(3, 12, 2, 1), Rect2i(10, 6, 2, 1), Rect2i(16, 6, 2, 1)],
 		"rail": Rect2i(9, 8, 5, 2),
 		"sign": Vector2i(11, 1), "title": "THE POCKETS", "line": "EACH ONE THE WRONG SIZE",
-		"nooks": [],
+		"nooks": [Vector2i(2, 8), Vector2i(2, 9), Vector2i(20, 12), Vector2i(19, 13)],
 	},
 	{
 		"id": &"split",
@@ -206,7 +206,7 @@ const PLANS: Array[Dictionary] = [
 		"timber": [Rect2i(11, 14, 2, 1), Rect2i(3, 10, 2, 1), Rect2i(17, 10, 2, 1)],
 		"rail": Rect2i(10, 6, 8, 2),
 		"sign": Vector2i(2, 11), "title": "TWO CROSSINGS", "line": "TOLERANCE: ONE CROSSING",
-		"nooks": [],
+		"nooks": [Vector2i(1, 6), Vector2i(1, 7), Vector2i(1, 12), Vector2i(1, 13), Vector2i(21, 7), Vector2i(21, 12), Vector2i(21, 13)],
 	},
 	{
 		"id": &"crooked",

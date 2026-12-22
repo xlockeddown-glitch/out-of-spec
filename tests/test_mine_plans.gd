@@ -143,7 +143,7 @@ func test_a_broken_plan_falls_back_to_the_old_floor() -> String:
 
 
 func test_dead_ends_hold_the_open_find() -> String:
-	var checked: int = 0
+	var checked: Dictionary = {}
 	for depth: int in range(2, 7):
 		for day: int in DAYS:
 			var data: Dictionary = MineDepth.layout(SEED, depth, day)
@@ -151,13 +151,12 @@ func test_dead_ends_hold_the_open_find() -> String:
 			var at: Vector2i = data["finds"][-1]["cell"]
 			if int(data["finds"][-1]["room"]) != -1:
 				return "The last find is not the open one."
-			if not nooks.is_empty():
-				checked += 1
-				if not at in nooks:
-					return "Depth %d day %d: the open find is at %s, not in a dead end." % [depth, day, at]
-			elif not MineDepth.LANDING.has_point(at):
-				return "Depth %d day %d: the open find left the landing." % [depth, day]
-	return "" if checked > 10 else "Only %d floors with dead ends." % checked
+			if nooks.is_empty():
+				return "Plan %s has no dead end worth a look." % data["plan"]
+			checked[data["plan"]] = true
+			if not at in nooks or MineDepth.LANDING.has_point(at):
+				return "Depth %d day %d: the open find is at %s, not in a dead end." % [depth, day, at]
+	return "" if checked.size() == MinePlans.PLANS.size() else "Only the plans %s came up." % [checked.keys()]
 
 
 func test_timber_track_and_sign_stand_on_floor() -> String:

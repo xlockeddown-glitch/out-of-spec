@@ -36,6 +36,7 @@ const DAY_STEP_TAG: int = 902
 const PLAIN_TAG: int = 903
 const LIGHT_TAG: int = 904
 
+const CLOCK_S: float = 3600.0
 const SPOT_WIDTH_M: float = 4.5
 const LAMP_WIDTH_M: float = 7.0
 const PERSON_WIDTH_M: float = 3.5
@@ -64,8 +65,10 @@ var _clock: float = 0.0
 var _reduced: bool = false
 
 
-## The mood of `depth` on `day`, or &"" for a plain floor. Like MinePlans.plan_index: no two depths
-## share a mood on one day and no floor has the same one two days running.
+## The mood of `depth` on `day`, or &"" for a plain floor. Below depth 1, as in MinePlans.plan_index:
+## no two depths share a mood on one day and no floor has the same one two days running. Every
+## KINDS.size() days the cycle slips by one more step, so a floor plan does not always bring the same
+## mood. Depth 1 is a draw of its own.
 static func pick(zone: String, world_seed: int, depth: int, day: int) -> StringName:
 	if depth <= 0:
 		return &""
@@ -78,7 +81,8 @@ static func pick(zone: String, world_seed: int, depth: int, day: int) -> StringN
 	var base: int = ZoneDepth.stream(world_seed, zone, 0, 0)
 	var depth_step: int = 1 + ZoneDepth.draw(base, DEPTH_STEP_TAG, count - 1)
 	var day_step: int = 1 + ZoneDepth.draw(base, DAY_STEP_TAG, count - 1)
-	return KINDS[posmod(ZoneDepth.draw(base, START_TAG, count) + depth * depth_step + posmod(day, count) * day_step, count)]
+	var turn: int = posmod(day, count) + posmod(floori(float(day) / count), count)
+	return KINDS[posmod(ZoneDepth.draw(base, START_TAG, count) + depth * depth_step + turn * day_step, count)]
 
 
 static func line_for(kind: StringName) -> String:
@@ -112,10 +116,15 @@ static func add_to(camera: Camera3D, kind: StringName, depth: int, follow: Node3
 	out._material.render_priority = -126  # after the cute look's picture (-127), before every label
 	out.material_override = out._material
 	out._material.set_shader_parameter(&"kind", KINDS.find(kind) + 1)
-	out._put(&"spots", &"spot_count", spots, MAX_SPOTS, SPOT_WIDTH_M)
+	out.set_spots(spots)
 	out._put(&"lamps", &"lamp_count", lamps, MAX_LAMPS, LAMP_WIDTH_M)
 	camera.add_child(out)
 	return out
+
+
+## The places that must stay easy to see, for when one of them is gone (a find that was taken).
+func set_spots(spots: Array[Vector3]) -> void:
+	_put(&"spots", &"spot_count", spots, MAX_SPOTS, SPOT_WIDTH_M)
 
 
 func _put(list: StringName, count: StringName, places: Array[Vector3], most: int, width_m: float) -> void:
@@ -149,13 +158,15 @@ func set_reduced_effects(enabled: bool) -> void:
 
 func _process(delta: float) -> void:
 	if not _reduced:
-		_clock = fmod(_clock + delta, 3600.0)
+		_clock += delta
 	_show()
 
 
 func _show() -> void:
-	_material.set_shader_parameter(&"clock", _clock)
-	_material.set_shader_parameter(&"lamp", 1.0 if _reduced else flicker_at(_clock))
+	# Runs forward for an hour, then back: the smoke never jumps and the shader's numbers stay small.
+	var seconds: float = pingpong(_clock, CLOCK_S)
+	_material.set_shader_parameter(&"clock", seconds)
+	_material.set_shader_parameter(&"lamp", 1.0 if _reduced else flicker_at(seconds))
 	if is_instance_valid(_follow) and _follow.is_inside_tree():
 		_material.set_shader_parameter(&"rover", _follow.global_position)
 		_material.set_shader_parameter(&"ahead", -_follow.global_basis.z)

@@ -105,6 +105,53 @@ func test_a_mood_is_not_next_door_or_back_tomorrow() -> String:
 	return ""
 
 
+func test_a_floor_plan_does_not_always_bring_the_same_mood() -> String:
+	for world_seed: int in SEEDS:
+		for depth: int in range(2, MineDepth.MAX_DEPTH + 1):
+			var seen: Dictionary = {}
+			for day: int in range(1, 200):
+				var mood: StringName = ZoneMood.pick(MineDepth.ZONE, world_seed, depth, day)
+				if mood != &"":
+					(seen.get_or_add(MinePlans.plan_index(world_seed, depth, day), {}) as Dictionary)[mood] = true
+			for plan: int in MinePlans.PLANS.size():
+				if (seen.get(plan, {}) as Dictionary).size() < 4:
+					return "seed %d depth %d: plan %d only ever has the moods %s" % [world_seed, depth, plan, seen.get(plan, {}).keys()]
+	return ""
+
+
+func test_the_clock_never_jumps() -> String:
+	var camera := Camera3D.new()
+	_root().add_child(camera)
+	var mood: ZoneMood = ZoneMood.add_to(camera, ZoneMood.SMOKY, 3, null)
+	mood.set_reduced_effects(false)
+	var problem: String = ""
+	for turn: int in [1, 2]:
+		mood._clock = ZoneMood.CLOCK_S * turn - 0.05
+		mood._process(0.0)
+		var before: float = _setting(mood, &"clock")
+		mood._process(0.1)
+		if absf(float(_setting(mood, &"clock")) - before) > 0.11:
+			problem = "the smoke jumps after %d hours" % turn
+	_free(camera)
+	return problem
+
+
+func test_a_taken_find_loses_its_clear_spot() -> String:
+	var kept: Dictionary = _keep()
+	var taken: Dictionary = GameState.finds_taken
+	var scene: ColonyMine = _mine(_seed_with(4, true), 4)
+	var mood: ZoneMood = _mood_of(scene)
+	var before: int = _setting(mood, &"spot_count")
+	var find_id: String = ZoneDepth.local_layout["finds"][0]["id"]
+	GameState.finds_taken = ZoneDepth.with_taken(taken, MineDepth.ZONE, GameClock.get_day_index(), find_id)
+	GameState.finds_changed.emit()
+	var after: int = _setting(mood, &"spot_count")
+	_free(scene)
+	GameState.finds_taken = taken
+	_put_back(kept)
+	return "" if after == before - 1 else "%d clear spots before the find was taken, %d after" % [before, after]
+
+
 func test_depth_1_has_a_light_mood_now_and_then_and_the_yard_none() -> String:
 	var moody: int = 0
 	for world_seed: int in SEEDS:

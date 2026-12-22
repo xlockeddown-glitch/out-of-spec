@@ -129,7 +129,13 @@ func _build_mood() -> void:
 	_mood = ZoneMood.add_to(camera, mood, _built_depth, _rover, _mood_spots(), _hung_lamps())
 
 
-## What a mood must leave easy to see: finds, hazards, the way up, the way down and the lift.
+func _on_finds_changed() -> void:
+	super()
+	if _mood != null:
+		_mood.set_spots(_mood_spots())
+
+
+## What a mood must leave easy to see: finds not yet taken, hazards, the way up, the way down and the lift.
 func _mood_spots() -> Array[Vector3]:
 	var data: Dictionary = ZoneDepth.local_layout
 	var spots: Array[Vector3] = [ZoneDepth.ascent_position()]
@@ -137,7 +143,8 @@ func _mood_spots() -> Array[Vector3]:
 		spots.append(ZoneDepth.descent_position(_built_depth))
 	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()):
 		spots.append(ZoneDepth.lift_position(_built_depth))
-	var things: Array = (data["finds"] as Array) + data.get("rockfalls", []) + data.get("charges", [])
+	var taken: Array = _taken_today()
+	var things: Array = (data["finds"] as Array).filter(func(find: Dictionary) -> bool: return not find["id"] in taken) + data.get("rockfalls", []) + data.get("charges", [])
 	if not (data.get("bad_air", {}) as Dictionary).is_empty():
 		things.append(data["bad_air"])
 	for thing: Dictionary in things:
