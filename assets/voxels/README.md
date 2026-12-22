@@ -18,7 +18,7 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `substrate_frontier_moss.glb` | Damp frontier moss & slate, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.2 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `substrate_rust_sand.glb` | Dry rust sand & shale, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.1 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `curlyhair.glb` | Earlier spider model, replaced in the terrarium by `live_tarantula.glb` (not placed in the game; still in the dev model gallery) | Center origin. |
-| `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | OuterFill in Landing Field (cute look). |
+| `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | OuterFill in Landing Field (cute look). Also the laundry pod of the Groundfall camp (`GroundfallCamp`, slice 416). |
 | `lab_quarter_antenna.glb` | Comms antennas on the Lab Quarter relay-road pads (`LabQuarterDressing`) | |
 | `lab_quarter_pad.glb` | Pale equipment pads beside the Lab Quarter relay road (`LabQuarterDressing`) | |
 | `maybe_shed.glb` | The Maybe, Lab Quarter shed | 0.1 m voxels, 7.0 × 5.0 × 6.2 m, origin at ground level, door facing −Z. The game adds the sign text and smoke. Built by `tools/voxgen/build_maybe.py` (slice 376). |

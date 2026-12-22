@@ -255,6 +255,9 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var pump_site: RiverPumpSite = RiverPumpSite.build()  # slice 389
 	_scene_colliders(result, pump_site, Transform3D.IDENTITY)
 	pump_site.free()
+	var camp: GroundfallCamp = GroundfallCamp.build()  # slice 416
+	_scene_colliders(result, camp, Transform3D.IDENTITY)
+	camp.free()
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
@@ -298,6 +301,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 		result[pad] = _xz((world.get_node(pad) as Node3D).position)
 	result["The Maybe"] = MaybeShed.PARK_AT
 	result["Marmalade sighting mark"] = ClaimCase.MARK_AT  # slice 381
+	result["laundry pod hatch"] = GroundfallCase.HATCH_AT  # slice 416
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.

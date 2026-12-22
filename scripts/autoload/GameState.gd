@@ -23,6 +23,7 @@ signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
+signal groundfall_changed  # The laundry pod (slice 416)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -527,6 +528,11 @@ var door_secret: Dictionary = {}
 var door_stage: String:
 	get:
 		return DoorGrease.stage_of(self)
+## The laundry pod and its Air Card (slice 416). Nothing in it is secret.
+var groundfall_state: Dictionary = {}
+var groundfall_stage: String:
+	get:
+		return GroundfallCase.stage_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -1376,7 +1382,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1388,7 +1394,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder", "claim_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
+	"maybe_holder", "claim_stage", "barrel_stage", "door_stage", "groundfall_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1725,6 +1731,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DoorGrease.problem(data["door_state"])
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
 		return DoorGrease.secret_problem(data["door_secret"])
+	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
+		return GroundfallCase.problem(data["groundfall_state"])
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
@@ -2161,6 +2169,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	door_changed.emit()
+	groundfall_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	deimos_crates_changed.emit()
@@ -14261,6 +14270,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
+	if GroundfallCamp.on_footprint(at):  # slice 416
+		return GroundfallCamp.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -14318,6 +14329,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
+	if GroundfallCamp.on_footprint(at):  # slice 416
+		return GroundfallCamp.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -16506,6 +16519,15 @@ func door_grease(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictiona
 
 func door_wipe(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return DoorGrease.wipe(self, player_id, step)
+
+
+## The laundry pod's Air Card (slice 416): one job at the hatch, or one answer.
+func groundfall_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return GroundfallCase.do_step(self, player_id, job, step)
+
+
+func groundfall_answer(question: String, choice: String, ppm: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return GroundfallCase.answer(self, player_id, question, choice, ppm, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
