@@ -75,6 +75,8 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			if step.is_empty():
 				continue
 			row["step"] = QuestEngine.step_text(step)
+			if step.get(QuestEngine.PROMPT_KEY) is String:
+				row["prompt"] = str(step[QuestEngine.PROMPT_KEY])
 			var count: Array[int] = step_count(step, entry, kept)
 			row["have"] = count[0]
 			row["need"] = count[1]
@@ -193,11 +195,16 @@ static func title_text(row: Dictionary) -> String:
 	return title + ("  -  " + str(row["pay"]) if row.has("pay") else "")
 
 
-## An open row's second line: its step, and "2 of 3" when it counts.
+## An open row's second line: its step, the key it names (as on the farm's board) and "2 of 3"
+## when it counts. For showing only: the key is this player's own.
 static func step_text(row: Dictionary) -> String:
+	var step: String = str(row.get("step", ""))
+	var key: String = Controls.prompt(StringName(str(row["prompt"]))) if row.has("prompt") else ""
+	if key != "":
+		step += " [%s]" % key
 	if int(row.get("need", 0)) <= 0:
-		return str(row.get("step", ""))
-	return "%s  %s of %s" % [row.get("step", ""), SP811.integer(int(row["have"])), SP811.integer(int(row["need"]))]
+		return step
+	return "%s  %s of %s" % [step, SP811.integer(int(row["have"])), SP811.integer(int(row["need"]))]
 
 
 ## Short words for what a quest paid, joined with ", ", for the DONE list.
@@ -244,7 +251,7 @@ const JOB_TITLE: String = "Earn the tractor  -  no pay"
 const JOB_GUEST_LINE: String = "This is the host's job."
 const JOB_GUEST_STEPS: Dictionary = {
 	GameState.TRACTOR_JOB_WALK: "The host is walking.",
-	GameState.TRACTOR_JOB_RUN: "The host is running to %s." % GameState.TRACTOR_ERRAND_NAME,
+	GameState.TRACTOR_JOB_RUN: "The host is on the way to %s." % GameState.TRACTOR_ERRAND_NAME,
 	GameState.TRACTOR_JOB_PICK_UP: "The host is picking up the %s." % GameState.TRACTOR_PART_NAME,
 	GameState.TRACTOR_JOB_INVENTORY: "The host is checking the inventory.",
 	GameState.TRACTOR_JOB_FIT: "The host is fitting the part.",

@@ -81,6 +81,10 @@ func _moon() -> String:
 	return BeltDepth.ZONE
 
 
+func _room() -> String:
+	return CoopWalkers.moon_room(BeltDepth.ZONE, local_depth)
+
+
 func _title() -> String:
 	return Shuttle.text("belt_hub_title")
 
@@ -108,7 +112,6 @@ func _build_walker() -> void:
 	add_child(drift)
 	_suit = WalkerModel.new(GameState.local_player_id)
 	drift.add_child(_suit)
-	_suit.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	drift.missed.connect(_on_missed)
@@ -116,12 +119,14 @@ func _build_walker() -> void:
 	camera.target = drift
 	add_child(camera)
 	camera.current = true
+	MoonWalkers.join(self, _room, drift, _suit)
 	GameState.belt_finds_changed.connect(_show_samples)
 	GameState.floaters_changed.connect(_show_hazards)
 	GameState.lifts_changed.connect(_show_hazards)
 
 
 func _dress_walker() -> void:
+	_suit.dress_suit(GameState.local_player_id)
 	_suit.set_loadout(GameState.loadout_of()["parts"])
 	drift.anchored = GameState.has_gear(BeltHazards.ANCHOR_LINE, GameState.local_player_id)  # the line caps a miss's cost
 

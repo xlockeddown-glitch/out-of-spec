@@ -26,6 +26,11 @@ const LAMP_CLEAR_M: float = 1.0
 const APPROACH_HALF_M: float = 3.5
 const APPROACH_LENGTH_M: float = 12.0
 const ROCK_COLOR := Color(0.82, 0.9, 0.96)
+## The classic look's cubes: across a rock, and the side of a pool's or heave's square in metres [PLACEHOLDER].
+const ROCK_CELLS: int = 12
+const PATCH_CELL_M: float = 0.2
+## How far down the edge squares reach, into the ground.
+const PATCH_SKIRT_M: float = 0.3
 
 enum Kind { ROCK, HEAVE, RIDGE, POOL, VENT, BOULDERS }
 
@@ -136,6 +141,7 @@ static func _blockers(world_seed: int) -> Dictionary:
 	for plant: HillDressing.Placed in HillDressing.plants(world_seed):
 		feet.append(LandmarkDressing.footprint(Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m()))
 	feet.append_array(landmark_footprints().values())
+	feet.append(QuillShip.footprint())  # slice 408: nothing frozen where the Quills land
 	for signpost: Dictionary in ExitSignposts.signs():
 		var half: float = maxf(ExitSignposts.FOOTPRINT_HALF_M, ExitSignposts.BOARD_SIZE.x * 0.5)
 		feet.append(LandmarkDressing.footprint(signpost["at"], Vector2.ONE * half))
@@ -239,17 +245,13 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = ROCK_COLOR
 	material.roughness = 0.85
-	var mesh := SphereMesh.new()
-	mesh.radius = 1.0
-	mesh.height = 2.0
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	mesh.material = material
+	var mesh: Mesh = _rock_mesh()
 	var index: int = 0
 	for rock: Vector4 in _built.rocks:
 		var node := MeshInstance3D.new()
 		node.name = "Rock_%d" % index
 		node.mesh = mesh
+		node.material_override = material
 		# A different turn for each, so they do not look stamped.
 		node.rotation.y = float(index) * 1.7
 		node.position = Vector3(rock.x, 0.0, rock.y)
@@ -264,6 +266,18 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 	else:
 		LandmarkDressing.release_hover(_landmarks)
 	_landmarks.settle(dug)
+
+
+## A ball 2 m across: cubes in the classic look, round in the cute one.
+static func _rock_mesh() -> Mesh:
+	if not CuteLook.enabled():
+		return VoxelShapes.ball(2.0, ROCK_CELLS)
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	mesh.radial_segments = 20
+	mesh.rings = 10
+	return mesh
 
 
 func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
@@ -281,12 +295,10 @@ func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
 			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var material := StandardMaterial3D.new()
 			var pool: bool = feature["kind"] == Kind.POOL
-			material.albedo_color = Color(0.33, 0.58, 0.69) if pool else Color(0.87, 0.94, 0.97)
 			material.roughness = 0.16 if pool else 0.92
+			material.vertex_color_use_as_albedo = true
+			material.vertex_color_is_srgb = true
 			if CuteLook.enabled():
-				material.albedo_color = Color.WHITE
-				material.vertex_color_use_as_albedo = true
-				material.vertex_color_is_srgb = true
 				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			patch.material_override = material
 			node.add_child(patch)
@@ -359,6 +371,11 @@ func _seat_feature(node: Node3D, feature: Dictionary, dug: Dictionary[Vector2i, 
 	var kind: int = feature["kind"]
 	if kind == Kind.HEAVE or kind == Kind.POOL:
 		var patch := node.get_child(0) as MeshInstance3D
+		# Shaping one takes milliseconds, so digging elsewhere leaves it alone.
+		var under: PackedInt32Array = _dug_under(shape, dug)
+		if patch.mesh != null and patch.get_meta(&"dug_under") == under:
+			return
+		patch.set_meta(&"dug_under", under)
 		patch.mesh = _ground_patch(shape, feature["roll"], kind == Kind.POOL, dug)
 		return
 	if kind == Kind.VENT:
@@ -368,6 +385,18 @@ func _seat_feature(node: Node3D, feature: Dictionary, dug: Dictionary[Vector2i, 
 	for prop: Node3D in node.get_children():
 		var point := at + Vector2(prop.position.x, prop.position.z)
 		prop.position.y = Terrain.height(point, dug) - sink
+
+
+## How deep each cell under a patch is dug, and the cells next to them, which slope its edge.
+static func _dug_under(shape: Vector4, dug: Dictionary[Vector2i, int]) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var reach: Vector2 = Vector2.ONE * (shape.z + Terrain.CELL_M)
+	var first: Vector2i = Terrain.cell_at(Vector2(shape.x, shape.y) - reach)
+	var last: Vector2i = Terrain.cell_at(Vector2(shape.x, shape.y) + reach)
+	for x: int in range(first.x, last.x + 1):
+		for z: int in range(first.y, last.y + 1):
+			out.append(dug.get(Vector2i(x, z), 0))
+	return out
 
 
 ## A shallow polygon sampled against the terrain, including any digging.
@@ -381,24 +410,43 @@ static func _ground_patch(shape: Vector4, roll: int, pool: bool, dug: Dictionary
 	var at := Vector2(shape.x, shape.y)
 	if CuteLook.enabled():
 		return _soft_patch(at, outline, pool, dug)
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rim: Array[Vector3] = []
-	var inner: Array[Vector3] = []
-	var middle := Vector3(0, Terrain.height(at, dug) + (0.06 if pool else 0.13), 0)
-	for offset: Vector2 in outline:
-		var edge: Vector3 = _offset(offset)
-		edge.y = Terrain.height(at + offset, dug) + 0.026
-		rim.append(edge)
-		var point: Vector3 = _offset(offset * 0.5)
-		point.y = Terrain.height(at + offset * 0.5, dug) + (0.045 if pool else 0.09)
-		inner.append(point)
-	for i: int in SIDES:
-		var next: int = (i + 1) % SIDES
-		for vertex: Vector3 in [middle, inner[i], inner[next], inner[i], rim[i], rim[next], inner[i], rim[next], inner[next]]:
-			surface.add_vertex(vertex)
-	surface.generate_normals()
-	return surface.commit()
+	return _stepped_patch(at, outline, pool, dug)
+
+
+## The same outline in square steps: a heave rises in three, and a pool lies inside a white rim.
+static func _stepped_patch(at: Vector2, outline: PackedVector2Array, pool: bool, dug: Dictionary[Vector2i, int]) -> ArrayMesh:
+	const ICE := Color(0.33, 0.58, 0.69)
+	const PALE_ICE := Color(0.45, 0.69, 0.79)
+	const SNOW := Color(0.87, 0.94, 0.97)
+	const SHADED_SNOW := Color(0.77, 0.86, 0.92)
+	var tops: Dictionary[Vector2i, float] = {}
+	var tints: Dictionary[Vector2i, Color] = {}
+	var cache: Dictionary[Vector2i, float] = {}
+	var reach: float = 0.0
+	for corner: Vector2 in outline:
+		reach = maxf(reach, corner.length())
+	var cells: int = ceili(reach / PATCH_CELL_M)
+	for x: int in range(-cells, cells):
+		for z: int in range(-cells, cells):
+			var middle: Vector2 = (Vector2(x, z) + Vector2.ONE * 0.5) * PATCH_CELL_M
+			# How far out this square is, as a share of the way to the edge.
+			var turn: float = fposmod(middle.angle(), TAU) / TAU * outline.size()
+			var side: int = int(turn) % outline.size()
+			var edge: float = lerpf(outline[side].length(), outline[(side + 1) % outline.size()].length(), turn - floorf(turn))
+			var share: float = middle.length() / edge
+			if share > 1.0:
+				continue
+			var cell := Vector2i(x, z)
+			var lift: float
+			if pool:
+				var rim: bool = share > 0.82
+				lift = 0.12 if rim else 0.06
+				tints[cell] = SNOW if rim else (PALE_ICE if SurfaceScatter.cell_hash(0, x, z, LAYOUT_SALT) % 8 == 0 else ICE)
+			else:
+				lift = 0.18 if share < 0.45 else (0.12 if share < 0.76 else 0.06)
+				tints[cell] = SNOW if share < 0.76 else SHADED_SNOW
+			tops[cell] = RoadSurface.ground_m(at + middle, dug, cache) + lift
+	return VoxelShapes.columns(tops, tints, PATCH_CELL_M, PATCH_SKIRT_M)
 
 
 ## Round each seeded corner with a quadratic arc between the adjacent midpoints.

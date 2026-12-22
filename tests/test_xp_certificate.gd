@@ -48,7 +48,7 @@ func _farm() -> GameStateScript:
 
 ## A quest done as soon as the farm has 100 CR, paying a certificate of `xp`.
 func _quest(id: String, xp: int) -> Dictionary:
-	return { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "gates": {},
+	return { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "queue": false, "gates": {},
 		"steps": [{ "id": "pay", "text": "Have 100 CR.", "check": "stat_at_least", "stat": "credits", "at_least": 100 }],
 		"rewards": { "xp_certificate": xp } }
 
@@ -343,6 +343,9 @@ func _sell(gs: GameStateScript, crop_id: String, in_spec: bool) -> void:
 func _check_s1(gs: GameStateScript) -> String:
 	var quest: Dictionary = DataManager.get_record(&"quests", S1, "quests")
 	var rewards: Dictionary = quest.get("rewards", {})
+	# S1 waits for Lin's First Water and First Calibration (QuestQueue).
+	for id: String in ["first_water", "first_calibration"]:
+		gs.quest_state[id] = { "accepted": 1, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 1 }
 	if quest.is_empty() or int(rewards.get("credits", 0)) != 150 or int(rewards.get("quest_points", 0)) != 1 \
 			or int(rewards.get("xp_certificate", 0)) != S1_XP or quest.get("kind") != "story" or quest.get("giver") != "lin" \
 			or not (quest.get("gates", {}) as Dictionary).is_empty():
@@ -362,7 +365,7 @@ func _check_s1(gs: GameStateScript) -> String:
 		return "S1 is offered the morning of day 2, the kit already owned: %s" % [entry]
 	# The sale above moved Lin's mood, and her prices move with it.
 	var scale: float = gs.npc_price_scale("lin")
-	if _lines(gs, "LIN: New quest, The Thirsty Probe. Your irrigation thinks the bed is at 40 %%. Your turnip disagrees. I trust the turnip. Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
+	if _lines(gs, "LIN: New quest, The Thirsty Probe. Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil. Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
 		return "Lin offers it in her own words: %s" % [gs.phone_log]
 	# A turnip sold before the probe is calibrated is not the quest's crate: the
 	# sale counts from when the calibration step is done.
@@ -431,7 +434,7 @@ func _check_s1(gs: GameStateScript) -> String:
 func _two_steps(id: String, extra: Dictionary = {}, sell_extra: Dictionary = {}) -> Dictionary:
 	var sell: Dictionary = { "id": "sell", "text": "Sell 2.", "check": "counter", "counter": "crops_sold_in_spec", "at_least": 2 }
 	sell.merge(sell_extra)
-	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "gates": {},
+	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "queue": false, "gates": {},
 		"steps": [{ "id": "pay", "text": "Have 100 CR.", "check": "stat_at_least", "stat": "credits", "at_least": 100 }, sell],
 		"rewards": {} }
 	quest.merge(extra)
@@ -506,7 +509,7 @@ func test_the_skills_view_opens_the_picker_and_a_second_click_spends() -> String
 	var view: SkillsUI = SkillsUI.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.open()
-	var out: String = _check_view(view, me)
+	var out: String = await _check_view(view, me)
 	view.free()
 	var back: String = SaveGame.restore(kept)
 	return out if out != "" else back
@@ -522,6 +525,12 @@ func _row(picker: XpCertificateUI, row: String) -> Button:
 
 func _focus(view: Control) -> Control:
 	return view.get_viewport().gui_get_focus_owner()
+
+
+## The views show a change of the farm in the next frame.
+func _shown() -> void:
+	for i: int in 2:
+		await (Engine.get_main_loop() as SceneTree).process_frame
 
 
 func _check_view(view: SkillsUI, me: String) -> String:
@@ -571,11 +580,13 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	picker._spent.assign(["lump#1"])
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if not picker.spendable().is_empty() or not _buttons(picker._rows).is_empty() or picker._spent != ["lump#1"]:
 		return "A spent certificate is not listed again from a stale copy."
 	# Once the farm no longer lists it, it is forgotten here.
 	GameState.xp_certificates = {}
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if not picker._spent.is_empty():
 		return "A spent certificate the farm no longer lists is forgotten."
 	# Another farm (a save loaded, a host joined) may hold the same id: it shows.
@@ -583,28 +594,34 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	GameState.farm_loaded.emit()
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if not picker._spent.is_empty() or picker.spendable() != { "lump#1": 200 } or _buttons(picker._rows).is_empty():
 		return "A certificate of another farm is not hidden by one spent on the last."
-	# The rows are built again while one has focus: focus stays on that row.
+	# The rows are brought up to date while one has focus: focus stays on that row.
 	var agronomy: Button = _row(picker, "skill agronomy")
 	agronomy.grab_focus()
 	GameState.xp_certificates_changed.emit()
-	if _focus(view) == agronomy or _focus(view) != _row(picker, "skill agronomy") or agronomy.get_parent() != null:
-		return "Focus stays on the same row when the rows are built again."
+	await _shown()
+	if _focus(view) != _row(picker, "skill agronomy"):
+		return "Focus stays on the same row when the certificates change."
 	# A second certificate: its pick row has focus, then it is gone, so BACK has it.
 	GameState.xp_certificates = { me: { "lump#1": 200, "lump#2": 50 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	_row(picker, "certificate lump#2").grab_focus()
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if _row(picker, "certificate lump#2") != null or _focus(view) != picker._close_button:
 		return "Focus goes to BACK when its row is gone."
 	# Focus elsewhere is left where it is.
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	if _focus(view) != picker._close_button:
 		return "Focus on BACK stays on BACK."
 	GameState.xp_certificates = {}
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	# BACK closes the picker and hands focus to the skills view's CLOSE.
 	picker._close_button.pressed.emit()
 	if picker.visible or view._close_button.focus_mode != Control.FOCUS_ALL or _focus(view) != view._close_button:
@@ -614,6 +631,7 @@ func _check_view(view: SkillsUI, me: String) -> String:
 	# Another certificate: Esc steps back from the question, then out, then closes.
 	GameState.xp_certificates = { me: { "lump#2": 50 } }
 	GameState.xp_certificates_changed.emit()
+	await _shown()
 	open = _buttons(view._spend_row)
 	if open.size() != 1:
 		return "A new certificate brings the button back."

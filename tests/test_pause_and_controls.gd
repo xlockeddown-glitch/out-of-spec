@@ -189,11 +189,11 @@ func test_up_from_resume_reaches_reduced_effects() -> String:
 	await _tree().process_frame
 	_tree().root.push_input(_press(KEY_UP))
 	var owner: Control = _tree().root.gui_get_focus_owner()
-	var problem: String = "" if owner == pause._reduced_effects_button else "Up from RESUME must reach Reduced effects, reached %s." % owner
+	var problem: String = "" if owner == pause._rows.reduced_effects else "Up from RESUME must reach Reduced effects, reached %s." % owner
 	# One more reaches the look switch, so a pad can change it too.
 	_tree().root.push_input(_press(KEY_UP))
 	owner = _tree().root.gui_get_focus_owner()
-	if problem == "" and owner != pause._classic_look_button:
+	if problem == "" and owner != pause._rows.classic_look:
 		problem = "Up from Reduced effects must reach the look switch, reached %s." % owner
 	pause.close()
 	pause.free()
@@ -465,7 +465,7 @@ func test_e_with_nothing_in_reach_says_so_now_and_then() -> String:
 		problem = "E while riding must say the riding refusal, not the nothing-to-use line."
 	CoopWalkers.riding.erase("player_1")
 	# On foot: E keeps the on-foot refusal.
-	var foot_at: Vector3 = rover.global_position + Vector3(3.0, 0.0, 0.0)
+	var foot_at: Vector3 = rover.global_position + Vector3(-3.0, 0.0, 0.0)  # the side away from where Bram may stand
 	CoopWalkers.out["player_1"] = [foot_at.x, foot_at.y, foot_at.z, 0.0, 0.0]
 	_forget_last_log(farm)
 	_tree().root.push_input(_press(KEY_E))

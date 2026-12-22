@@ -117,7 +117,7 @@ func test_a_guest_waits_for_the_host() -> String:
 	var lab_build: Dictionary = commands.state.lab_build
 	var asked: int = _asked.size()
 	_free(commands)
-	if got != ["Still waiting for the host.", "Not enough credits.", "The host gave no answer."] or asked != 2 or not lab_build.is_empty():
+	if got != ["Still waiting for the host.", "Not enough credits.", FarmCommands.MAYBE_DONE_TEXT] or asked != 2 or not lab_build.is_empty():
 		return "Got %s after %d requests" % [got, asked]
 	return ""
 
@@ -133,7 +133,7 @@ func test_guest_dip_accepts_readings_or_a_refusal() -> String:
 		ask.call()
 		answered.emit(answer)
 	_free(commands)
-	if got != [readings, "Stand beside the rover.", "The host gave no answer."]:
+	if got != [readings, "Stand beside the rover.", FarmCommands.MAYBE_DONE_TEXT]:
 		return "Unexpected dip answers: %s" % [got]
 	return ""
 

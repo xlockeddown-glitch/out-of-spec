@@ -9,6 +9,8 @@ const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd
 const HOST := "player_1"
 const GUEST := "player_2"
 const IDS: Array[String] = ["first_water", "read_the_probe", "first_calibration"]
+## Those of day 1; First Calibration is day 2's.
+const FIRST: Array[String] = ["first_water", "read_the_probe"]
 const CELL := Vector3i(3, 0, 3)
 
 
@@ -114,16 +116,16 @@ func test_a_board_quest_must_be_a_farm_quest_and_not_a_daily_ask() -> String:
 	return ""
 
 
-func test_the_jobs_are_offered_on_day_one_of_a_new_farm() -> String:
+func test_the_jobs_are_offered_on_the_first_two_days_of_a_new_farm() -> String:
 	return _run(func(gs: GameStateScript) -> String:
-		var missing: Array[String] = []
-		for id: String in IDS:
-			if not gs.quest_state.has(id):
-				missing.append(id)
-		return "" if missing.is_empty() else "Not offered on day 1: %s" % [missing])
+		if _held(gs) != FIRST:
+			return "Day 1 offered %s" % [_held(gs)]
+		GameClock.elapsed_days = 1.0
+		gs.update_quests()
+		return "" if _held(gs) == IDS else "Day 2 left the farm with %s" % [_held(gs)])
 
 
-func test_day_two_offers_the_jobs_even_with_the_thirsty_probe() -> String:
+func test_day_two_offers_the_jobs_before_the_thirsty_probe() -> String:
 	return _at_day(1.0, func() -> String:
 		var gs: GameStateScript = _new_farm()
 		var held: Array[String] = _held(gs)
@@ -131,7 +133,7 @@ func test_day_two_offers_the_jobs_even_with_the_thirsty_probe() -> String:
 		gs.free()
 		if held != IDS:
 			return "Day 2 offered %s" % [held]
-		return "" if probe else "The Thirsty Probe was not offered on day 2 beside them.")
+		return "" if not probe else "The Thirsty Probe came while First Calibration was open.")
 
 
 func test_day_three_offers_nothing() -> String:
@@ -144,6 +146,8 @@ func test_day_three_offers_nothing() -> String:
 
 func test_jobs_taken_on_day_one_stay_open_and_finish_on_day_three() -> String:
 	return _run(func(gs: GameStateScript) -> String:
+		GameClock.elapsed_days = 1.0
+		gs.update_quests()
 		GameClock.elapsed_days = 2.0
 		gs.update_quests()
 		if _held(gs) != IDS or _done(gs, "first_water"):
@@ -175,6 +179,7 @@ func test_each_step_completes_by_its_check() -> String:
 		gs.update_quests()
 		if read != "" or not _done(gs, "read_the_probe"):
 			return "A read of the probe on foot did not finish read_the_probe: '%s'" % [read]
+		GameClock.elapsed_days = 1.0
 		gs.cal_log.append({ "instrument_id": "hygrometer", "traceable": true, "day": 1, "performed_by": HOST })
 		gs.update_quests()
 		return "" if _done(gs, "first_calibration") else "A bench calibration did not finish first_calibration.")
@@ -197,6 +202,8 @@ func test_first_water_finishes_on_a_fully_tilled_plot() -> String:
 
 func test_zero_steering_and_the_grace_row_are_not_a_calibration() -> String:
 	return _run(func(gs: GameStateScript) -> String:
+		GameClock.elapsed_days = 1.0
+		gs.update_quests()
 		var before: int = gs.cal_log.size()
 		gs.zero_steering(HOST)
 		gs.update_quests()
@@ -302,7 +309,7 @@ func test_using_the_board_mid_day_offers_only_the_starter_jobs() -> String:
 		gs.read_farm_board(HOST)
 		var keys: Array = gs.quest_state.keys()
 		keys.sort()
-		var want: Array = IDS.duplicate()
+		var want: Array = FIRST.duplicate()
 		want.sort()
 		gs.free()
 		if not empty:
@@ -391,7 +398,7 @@ func test_a_guests_interact_goes_through_farm_commands() -> String:
 		gs.free()
 		if "" in bad or good != ["", ""]:
 			return "Arguments were checked wrongly: bad %s, good %s" % [bad, good]
-		if not answer is String or not answer.begins_with("BOARD:") or "refus" in answer or held != IDS:
+		if not answer is String or not answer.begins_with("BOARD:") or "refus" in answer or held != FIRST:
 			return "The guest's board read gave '%s' and the farm holds %s." % [answer, held]
 		if probe != "" or count != 1:
 			return "The guest's probe read gave '%s' and counted %d." % [probe, count]
@@ -399,9 +406,101 @@ func test_a_guests_interact_goes_through_farm_commands() -> String:
 			else "A guest in the dome was not refused: '%s' '%s'" % [dome, dome_probe])
 
 
-func test_a_guest_may_read_the_probe_on_foot() -> String:
-	return "" if &"read_probe" in CoopWalkers.ON_FOOT and not &"read_farm_board" in CoopWalkers.ON_FOOT \
-		else "read_probe is a look, the board is a rover action."
+func test_the_probe_and_the_board_may_be_read_on_foot() -> String:
+	return "" if &"read_probe" in CoopWalkers.ON_FOOT and &"read_farm_board" in CoopWalkers.ON_FOOT \
+		else "Both are a look, no rover needed."
+
+
+## On foot the walker's own place counts, for the host and for a guest, wherever the rover is.
+func test_a_player_on_foot_reads_the_board_where_they_stand() -> String:
+	return _at_day(0.0, func() -> String:
+		var gs: GameStateScript = _fresh_with_rover(Vector3(0.0, 0.0, 2.0))
+		gs.rover_transforms[gs.rover_for(GUEST)] = Transform3D(Basis.IDENTITY, NoticeBoard.FARM_POSITION)
+		var commands: Node = _commander(gs)
+		var spot: Vector3 = NoticeBoard.FARM_POSITION + Vector3(0.0, 0.0, -2.0)
+		var near: Dictionary = {}
+		var far: Dictionary = {}
+		var elsewhere: Dictionary = {}
+		var held: Dictionary = CoopWalkers.out.duplicate(true)
+		var places: Dictionary = CoopWalkers.in_area.duplicate(true)
+		for who: String in [HOST, GUEST]:
+			# On foot in a walk area, at the same numbers and with the rover left at the board; then in a zone.
+			var away: Array[String] = []
+			CoopWalkers.in_area[who] = { "area": "b_shift", "pose": [spot.x, 0.0, spot.z, 0.0, 0.0] }
+			away.append(str(commands.execute(who, &"read_farm_board", [])))
+			CoopWalkers.in_area.erase(who)
+			gs.player_places[who] = ["ice_caves", 0]
+			away.append(str(commands.execute(who, &"read_farm_board", [])))
+			gs.player_places.erase(who)
+			elsewhere[who] = away
+			CoopWalkers.out[who] = [spot.x, 0.0, spot.z, 0.0, 0.0]
+			near[who] = str(commands.execute(who, &"read_farm_board", []))
+			CoopWalkers.out[who] = [spot.x, 0.0, spot.z - 12.0, 0.0, 0.0]
+			far[who] = str(commands.execute(who, &"read_farm_board", []))
+			CoopWalkers.out.erase(who)
+		CoopWalkers.out = held
+		CoopWalkers.in_area = places
+		var jobs: Array[String] = _held(gs)
+		commands.free()
+		gs.free()
+		for who: String in near:
+			for said: String in elsewhere[who]:
+				if said.begins_with("BOARD:") or said == "":
+					return "%s in another area read '%s'." % [who, said]
+			if not near[who].begins_with("BOARD:") or far[who].begins_with("BOARD:") or far[who] == "":
+				return "%s read '%s' near and '%s' far." % [who, near[who], far[who]]
+		return "" if jobs == FIRST else "The board on foot offered %s" % [jobs])
+
+
+## The farm's prompt and E: on foot beside it, on foot out of reach, and in the rover on the pad.
+func test_the_farm_offers_the_board_on_foot_and_from_the_rover() -> String:
+	var farm_held: Dictionary = SaveGame.snapshot()
+	var saved: Array = [GameState.local_player_id, FarmCommands.guest, Controls.last_device, Controls.pad_present_override]
+	GameState.local_player_id = HOST
+	FarmCommands.guest = false
+	Controls.last_device = Controls.Device.KEY
+	Controls.pad_present_override = false
+	GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+	GameState.ensure_player_rover(HOST)
+	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var at: Vector3 = NoticeBoard.FARM_POSITION
+	var got: Array[bool] = []
+	for away_m: float in [2.0, 3.4, 3.7, 6.0]:
+		CoopWalkers.out[HOST] = [at.x - 0.2, 0.05, at.z + away_m, 0.0, 0.0]
+		(farm.get(&"_walkers") as FarmWalkers)._physics_process(0.016)
+		got.append(farm.verb_target().has("board"))
+		got.append(_board_said(farm))
+	CoopWalkers.out.erase(HOST)
+	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+	(farm.get(&"_rover") as RoverController).global_position = at + Vector3(0.0, 0.05, -3.0)
+	GameState.rover_transforms[GameState.ROVER] = Transform3D(Basis.IDENTITY, at + Vector3(0.0, 0.05, -3.0))
+	(farm.get(&"_notice_pad") as ParkingPad).rover_inside = true
+	got.append(farm.verb_target().get("verb", "") == "Read notices")
+	got.append(_board_said(farm))
+	(Engine.get_main_loop() as SceneTree).root.remove_child(farm)
+	farm.free()
+	CoopWalkers.forget()
+	var back: String = SaveGame.restore(farm_held)
+	GameState.local_player_id = saved[0]
+	FarmCommands.guest = saved[1]
+	Controls.last_device = saved[2]
+	Controls.pad_present_override = saved[3]
+	if got != ([true, true, true, true, false, false, false, false, true, true] as Array[bool]):
+		return "Prompt and answer at 2, 3.4, 3.7 and 6 m on foot, then in the rover: %s" % [got]
+	return back
+
+
+## Whether E on the farm puts the board's lines on the phone.
+func _board_said(farm: Node) -> bool:
+	var hud: FieldPhoneHUD = farm.get(&"_hud")
+	hud._log_lines.clear()
+	var event := InputEventKey.new()
+	event.keycode = KEY_E
+	event.physical_keycode = KEY_E
+	event.pressed = true
+	farm._unhandled_input(event)
+	return Array(hud._log_lines).any(func(line: String) -> bool: return line.begins_with("BOARD:"))
 
 
 func test_quest_state_reaches_a_guest_the_existing_way() -> String:
@@ -483,3 +582,25 @@ func test_the_jobs_name_no_key() -> String:
 		if text == "" or spot.search(text) != null:
 			return "A job's text is empty or names a key: '%s'" % text
 	return ""
+
+
+## "Mass: Approx." has its stop already, and "Whose Meter?" its mark.
+func test_a_title_that_ends_in_a_mark_gets_no_second_one() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		for title: String in ["Mass: Approx.", "Whose Meter?", "First Water"]:
+			var quest: Dictionary = (_starters()[0] as Dictionary).duplicate(true)
+			quest["title"] = title
+			quest["offer"] = { "when": "always" }
+			var id: String = quest["id"]
+			var steps: Array = quest["steps"].map(func(step: Dictionary) -> String: return str(step["id"]))
+			var held: Dictionary = { "accepted": 0, "steps_done": [] }
+			var said: Array[String] = []
+			for state: Dictionary in [{}, { id: held }, { id: { "accepted": 0, "steps_done": steps, "done": 0 } }]:
+				said.append_array(NoticeBoard.farm_lines([quest], state, {}))
+			var start: String = "BOARD: " + (title + "." if title == "First Water" else title)
+			if said.size() != 3:
+				return "The board should have a line for each state, got %s" % [said]
+			for i: int in 3:
+				if not said[i].begins_with(start + [" Not offered yet", " Accepted. Next: ", " Done."][i]):
+					return "The board reads '%s'" % said[i]
+		return "")

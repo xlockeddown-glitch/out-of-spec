@@ -52,6 +52,7 @@ func _ready() -> void:
 	GameState.loadouts_changed.connect(_dress_walker)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	add_child(PlaceSounds.build(self))
 	dusty = true
 	# The dust hint only on a real trip: a bare scene load is not a first contact.
 	var tip: String = HazardHints.tell(&"dust", GameState.local_player_id) if _seen_trip else ""
@@ -391,12 +392,13 @@ func _build_walker() -> void:
 	_dress_walker()
 	camera.target = walker
 	camera.current = true
+	MoonWalkers.join(self, func() -> String: return CoopWalkers.MOON_STORES, walker, walker.model)
 
 
 func _dress_walker() -> void:
 	if walker == null or walker.model == null:
 		return
-	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
+	walker.model.dress_suit(GameState.local_player_id)
 	walker.model.set_loadout(GameState.loadout_of()["parts"])
 
 
@@ -418,6 +420,7 @@ func _build_hud() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_hint)
+	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
 
 
 # --- Use ------------------------------------------------------------------------

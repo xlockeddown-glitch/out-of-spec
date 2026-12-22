@@ -273,7 +273,8 @@ func test_branch_roads_refuse_digging_and_stone() -> String:
 
 func test_an_old_save_with_digging_and_stone_on_a_branch_loads_and_can_be_put_right() -> String:
 	for zone: StringName in ZONES:
-		var cells: Array[Vector2i] = _diggable_cells(zone)
+		# Slice 425: old digging and stone on the coffee truck's way are cleared on a load.
+		var cells: Array[Vector2i] = _diggable_cells(zone).filter(func(cell: Vector2i) -> bool: return not CoffeeTruck.on_lane(cell))
 		if cells.size() < 2:
 			return "%s has %d diggable road cells, need 2" % [zone, cells.size()]
 		var dug_at: Vector2i = cells.front()

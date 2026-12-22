@@ -61,11 +61,36 @@ static func piece_reach_m() -> float:
 	return most * EDGE_VOXEL_M * 0.5
 
 
+## pieces() for the latest farm only, by `slide`.
+static var _kept: Dictionary[bool, Array] = {}
+static var _kept_key: Array = []
+
+
 ## Every piece for a seed as {kind, at (x, z), yaw, foot (Rect2), why ("bend" or "slope"),
 ## road (index in BiomeData.road_lines()), on (the road line point it was laid from), along}.
 ## `slide` false skips the sliding of a blocked bend's switchback, for tests that compare
 ## against the layout without it.
+## The pieces are shared by every caller and read-only; the list is the caller's own.
 static func pieces(world_seed: int, slide: bool = true) -> Array[Dictionary]:
+	# _taken asks for the active farm's rocks, vents and plants, and plants stand on its pads.
+	var key: Array = [world_seed, GameState.world_seed, Terrain.level_points]
+	if key != _kept_key:
+		_kept.clear()
+		_kept_key = key.duplicate(true)
+	if not _kept.has(slide):
+		var found: Array[Dictionary] = _work_out(world_seed, slide)
+		for piece: Dictionary in found:
+			piece.make_read_only()
+		_kept[slide] = found
+	return _kept[slide].duplicate()
+
+
+## Forgets the pieces; SurfaceScatter.reset() and EnvScatter.reset() ask for it.
+static func reset() -> void:
+	_kept.clear()
+
+
+static func _work_out(world_seed: int, slide: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var taken: Array[Rect2] = _taken(world_seed)
 	var lines: Array[Array] = BiomeData.road_lines()
@@ -288,7 +313,9 @@ static func _taken(world_seed: int) -> Array[Rect2]:
 			LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
 			BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
-			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
+			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
+			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot)
 	out.append_array(FrostDressing.feature_footprints(world_seed).values())

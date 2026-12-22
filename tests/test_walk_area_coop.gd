@@ -322,6 +322,8 @@ func test_the_scene_shows_a_friend_in_the_area() -> String:
 		problem = "A friend in the area must be shown."
 	elif (scene.friends[GUEST_ID] as Node3D).position.distance_to(Vector3(3.0, 0.0, 4.0)) > 0.1:
 		problem = "The friend must stand at their pose."
+	elif (scene.friends[GUEST_ID] as WalkerModel).name_tag_text() != Cosmetics.name_tag_text(GameState, GUEST_ID) or GUEST_ID in (scene.friends[GUEST_ID] as WalkerModel).name_tag_text():
+		problem = "The tag must name the friend as the farm does, not by id: %s" % (scene.friends[GUEST_ID] as WalkerModel).name_tag_text()
 	if problem == "":
 		CoopWalkers.leave_area(GUEST_ID)
 		scene._show_friends(0.1)
@@ -330,6 +332,23 @@ func test_the_scene_shows_a_friend_in_the_area() -> String:
 	scene.free()
 	CoopWalkers.forget()
 	return problem
+
+
+func test_a_friends_tag_follows_their_new_name_in_the_area() -> String:
+	WalkAreaScene.begin(MineCrawl.ID, Transform3D.IDENTITY)
+	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	var loadouts: Dictionary = GameState.player_loadouts.duplicate(true)
+	CoopWalkers.enter_area(GUEST_ID, MineCrawl.ID, [3.0, 0.0, 4.0, 0.0, 0.0])
+	scene._show_friends(0.1)
+	GameState.player_loadouts[GUEST_ID] = { "name": "Zed", "parts": {} }
+	GameState.loadouts_changed.emit()
+	scene._show_friends(0.1)
+	var tag: String = (scene.friends[GUEST_ID] as WalkerModel).name_tag_text()
+	scene.free()
+	GameState.player_loadouts = loadouts
+	CoopWalkers.forget()
+	return "" if tag.begins_with("Zed") else "The tag still says %s" % tag
 
 
 func test_guest_enters_both_service_hatches_and_operates_nearby_pieces() -> String:

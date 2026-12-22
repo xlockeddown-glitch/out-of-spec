@@ -102,6 +102,7 @@ const REWARDS: Dictionary = {
 	"ore": { "crystal_ore": 2 },
 	"mineral": { "credits": 12 },
 	"sample": { "crystal_ore": 1, "credits": 4 },
+	"vent_sample": { "credits": 4 },
 }
 ## What the deep depths add to a find's pay [PLACEHOLDER]: per level below depth 3, a
 ## crystal ore on an ore find, 8 credits on a mineral, and on a sample a crystal ore every
@@ -109,7 +110,7 @@ const REWARDS: Dictionary = {
 const DEEP_ORE_PER_LEVEL: int = 1
 const DEEP_CREDITS_PER_LEVEL: int = 8
 const DEEP_SAMPLE_CREDITS_PER_LEVEL: int = 4
-const NAMES: Dictionary = { "ore": "crystal ore", "mineral": "a mineral", "sample": "a rock sample" }
+const NAMES: Dictionary = { "ore": "crystal ore", "mineral": "a mineral", "sample": "a rock sample", "vent_sample": "a vent sample" }
 ## What repairing a broken lift costs, from the farm's shared wallet and stock
 ## [PLACEHOLDER]. Taken once: the repair is for good.
 const LIFT_COST_CREDITS: int = 100
@@ -890,7 +891,7 @@ static func _is_find_id(text: String, zone: String = ZONE) -> bool:
 		for index: int in find_count(depth):
 			if text == find_id(index, depth):
 				return true
-	return false
+	return zone == ZONE and ZoneHazards.is_sample_id(text)
 
 
 # --- The saved lifts and deepest depths ------------------------------------------
@@ -940,16 +941,6 @@ static func deepest_text(deepest: Dictionary, zone: String) -> String:
 	return "Deepest: %s, depth %d" % [named, depth]
 
 
-## One phone line per zone the rover has been below in (in the zones' own order), joined.
-static func deepest_lines(deepest: Dictionary) -> String:
-	var lines: PackedStringArray = []
-	for zone: StringName in ZoneData.ids():
-		var line: String = deepest_text(deepest, String(zone))
-		if line != "":
-			lines.append(line)
-	return "\n".join(lines)
-
-
 # --- Loose basalt (slice 188, [ASSUMPTION]) -------------------------------------
 
 static func basalt_storage_id(depth: int) -> String:
@@ -964,8 +955,9 @@ static func basalt_knock_id(depth: int, player_id: String) -> String:
 	return "d%d_%s" % [depth, player_id]
 
 
-static func basalt_knock_line(player_id: String) -> String:
-	return "Loose basalt: %s's steering takes a knock." % player_id
+## `driver` is a name to show (CoopUI.player_name), or "" for somebody who plays alone.
+static func basalt_knock_line(driver: String = "") -> String:
+	return "Loose basalt: %s steering takes a knock." % ("your" if driver == "" else driver + "'s")
 
 
 static func basalt_knocked_today(knocked: Dictionary, day: int, depth: int, player_id: String) -> bool:

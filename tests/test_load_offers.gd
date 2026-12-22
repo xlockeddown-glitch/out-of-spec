@@ -1,0 +1,211 @@
+extends RefCounted
+## Closing and reopening a farm offers nothing early (slice 450): hygro_quests, old_std_quests,
+## chet_quests, hut_quests and claim_quests used to run inside farm_from_dict and offered their quest
+## ahead of the morning queue. A load now moves known quests on and offers only what the save never knew.
+
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Hygro: GDScript = preload("res://tests/test_hygrometer_case.gd")
+const OldStd: GDScript = preload("res://tests/test_old_standards.gd")
+
+
+static func _done(farm: Node, id: String) -> void:
+	farm.quest_state[id] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [farm.local_player_id], "done": 2 }
+
+
+## The farm just before the offer: what the quest waits for is done, and the quest was never offered.
+static func _before_hygro(farm: Node) -> void:
+	Hygro.moved_in(farm)
+
+
+static func _before_chet(farm: Node) -> void:
+	for id: String in ChetCase.AFTER:
+		_done(farm, id)
+
+
+static func _before_hut(farm: Node) -> void:
+	_done(farm, HutCase.AFTER)
+
+
+static func _before_second(farm: Node) -> void:
+	_done(farm, SurveyCase.QUEST_ID)
+
+
+static func _before_star(farm: Node) -> void:
+	_done(farm, SecondCase.QUEST_ID)
+
+
+static func _before_rings(farm: Node) -> void:
+	_done(farm, StarCase.QUEST_ID)
+
+
+static func _before_liar(farm: Node) -> void:
+	_done(farm, PingCase.QUEST_ID)
+
+
+static func _before_line(farm: Node) -> void:
+	# The clutch hatched on day 1 and has had time to grow; _with() puts the clock back.
+	GameClock.elapsed_days = 1.0
+	SpiderLine.hatched(farm, "curlyhair", 1.0)
+	GameClock.elapsed_days = 1.0 + 2.0 * SpiderLine.num("grow_days")
+
+
+static func _before_nana(farm: Node) -> void:
+	_done(farm, LiarCase.QUEST_ID)
+
+
+static func _before_old_std(farm: Node) -> void:
+	OldStd.found(farm, ["mass"], ["lab_terminal"])
+
+
+static func _before_cave(farm: Node) -> void:
+	_done(farm, NanaCase.QUEST_ID)
+
+
+func _cases() -> Array:
+	return [
+		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],
+		["calibrating_chet", _before_chet, "chet_stage"],
+		["three_shifts_as_chet", _before_hut, "hut_stage"],
+		["r1_reads_light", _before_old_std, "old_std_stage"],
+		# Slice 408 has no *_quests() of its own: the quest engine offers it, and its stage is "" until hello.
+		[SecondCase.QUEST_ID, _before_second, "second_stage", ""],
+		# Slice 453 the same: its stage is "" until the scope is lent.
+		[StarCase.QUEST_ID, _before_star, "star_stage", ""],
+		[PingCase.QUEST_ID, _before_rings, "ping_stage", ""],
+		# Slice 456 the same: its stage is "" until Ballast hands over a page.
+		[LiarCase.QUEST_ID, _before_liar, "liar_stage", ""],
+		# Slice 459: one of the clutch has grown up, and the morning has not come yet.
+		["standard_bearer", _before_line, "line_stage", "raised"],
+		# Slice 460 the same: its stage is "" until somebody answers the radio.
+		[NanaCase.QUEST_ID, _before_nana, "nana_stage", ""],
+		# Slice 462: asked for the first time, nobody has been in the cave.
+		[EchoCase.QUEST_ID, _before_cave, "echo_stage", "door"],
+	]
+
+
+func _farm() -> Node:
+	var farm: Node = GameStateScript.new()
+	farm._set_up_farm(77)
+	return farm
+
+
+func _open(farm: Node) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in farm.quest_state:
+		if int(farm.quest_state[id]["done"]) < 0:
+			out.append(id)
+	out.sort()
+	return out
+
+
+## A save of `farm`, as the file holds it.
+func _saved(farm: Node) -> Dictionary:
+	return bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+
+
+func _with(body: Callable) -> String:
+	var elapsed: float = GameClock.elapsed_days
+	var guest: bool = FarmCommands.guest
+	GameClock.elapsed_days = 5.0
+	FarmCommands.guest = false
+	var out: String = body.call()
+	FarmCommands.guest = guest
+	GameClock.elapsed_days = elapsed
+	return out
+
+
+func test_a_reload_just_before_the_offer_offers_nothing_early() -> String:
+	return _with(func() -> String:
+		for entry: Array in _cases():
+			var id: String = entry[0]
+			var farm: Node = _farm()
+			entry[1].call(farm)
+			if farm.get(entry[2]) != (entry[3] if entry.size() > 3 else "ready") or farm.quest_state.has(id):
+				farm.free()
+				return "%s: the setup should be ready and not yet offered (stage %s)." % [id, farm.get(entry[2])]
+			farm.quests_known.assign(QuestEngine.all_ids())
+			var open_before: Array[String] = _open(farm)
+			var loaded: Node = _farm()
+			var why: String = loaded.farm_from_dict(_saved(farm))
+			if why == "":
+				loaded.update_quests_on_load()
+			var out: String = why
+			if out == "" and (loaded.quest_state.has(id) or _open(loaded) != open_before):
+				out = "%s was offered by the load." % id
+			farm.free()
+			loaded.free()
+			if out != "":
+				return out
+		return "")
+
+
+func test_the_quest_still_comes_at_its_morning_after_a_reload() -> String:
+	return _with(func() -> String:
+		for entry: Array in _cases():
+			var id: String = entry[0]
+			var farm: Node = _farm()
+			entry[1].call(farm)
+			farm.quests_known.assign(QuestEngine.all_ids())
+			var loaded: Node = _farm()
+			var why: String = loaded.farm_from_dict(_saved(farm))
+			if why == "":
+				loaded.update_quests_on_load()
+			for _day: int in 8:
+				if loaded.quest_state.has(id):
+					break
+				GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0
+				loaded._on_day_started(GameClock.get_day_index())
+			var out: String = why
+			if out == "" and not loaded.quest_state.has(id):
+				out = "%s never came after the reload." % id
+			farm.free()
+			loaded.free()
+			GameClock.elapsed_days = 5.0
+			if out != "":
+				return out
+		return "")
+
+
+func test_a_save_that_never_knew_the_quest_is_offered_it_on_load() -> String:
+	return _with(func() -> String:
+		for entry: Array in _cases():
+			var id: String = entry[0]
+			var farm: Node = _farm()
+			entry[1].call(farm)
+			farm.quests_known.assign(QuestEngine.all_ids())
+			var saved: Dictionary = _saved(farm)
+			(saved["quests_known"] as Array).erase(id)
+			var loaded: Node = _farm()
+			var why: String = loaded.farm_from_dict(saved)
+			if why == "":
+				loaded.update_quests_on_load()
+			var out: String = why
+			if out == "" and not loaded.quest_state.has(id):
+				out = "%s should be offered to a save that never knew it." % id
+			farm.free()
+			loaded.free()
+			if out != "":
+				return out
+		return "")
+
+
+func test_a_guest_taking_the_shared_farm_is_offered_and_changes_nothing() -> String:
+	return _with(func() -> String:
+		for entry: Array in _cases():
+			var id: String = entry[0]
+			var host: Node = _farm()
+			entry[1].call(host)
+			host.quests_known.assign(QuestEngine.all_ids())
+			var saved: Dictionary = _saved(host)
+			FarmCommands.guest = true
+			var guest: Node = _farm()
+			var why: String = guest.farm_from_dict(saved)
+			var out: String = why
+			if out == "" and (guest.quest_state != saved["quest_state"] or guest.quest_state.has(id)):
+				out = "%s: a guest's copy is the host's, not its own look." % id
+			FarmCommands.guest = false
+			host.free()
+			guest.free()
+			if out != "":
+				return out
+		return "")

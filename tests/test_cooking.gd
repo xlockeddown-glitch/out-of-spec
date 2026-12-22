@@ -391,6 +391,27 @@ func test_loading_three_veins_backfills_its_recipe_once() -> String:
 	return problem
 
 
+func test_a_friend_who_joins_later_learns_a_finished_farm_quests_recipe() -> String:
+	var gs: GameStateScript = _state()
+	var present: Array[String] = [ME]
+	var problem := ""
+	var early: String = gs.let_in_guest("a".repeat(32), {}, present)
+	if Cooking.is_known(gs, early, QUEST_RECIPE):
+		problem = "A guest must not know the recipe before Three Veins is done."
+	elif not QuestEngine.complete_now(gs, "three_veins", present):
+		problem = "Three Veins did not complete through the farm quest engine."
+	var late: String = gs.let_in_guest("b".repeat(32), {}, present)
+	if problem == "" and not Cooking.is_known(gs, late, QUEST_RECIPE):
+		problem = "A guest who joins after Three Veins must learn Thin Air Broth on the way in."
+	var lines: int = gs.phone_log.size()
+	if problem == "" and gs.let_in_guest("b".repeat(32), {}, present) != late:
+		problem = "The same guest must come back as the same player."
+	elif problem == "" and gs.phone_log.size() != lines:
+		problem = "Coming back must not tell the recipe again."
+	gs.free()
+	return problem
+
+
 func test_player_scope_backfill_teaches_each_owner_from_the_whole_map() -> String:
 	var gs: GameStateScript = _state()
 	var third := "player_3"
@@ -707,4 +728,59 @@ func test_crawl_cache_recipe_rewards_teach_every_present_player() -> String:
 	if problem == "" and gs.recipes_known.has("player_3"):
 		problem = "The cache taught a player who was absent."
 	gs.free()
+	return problem
+
+
+## Slice 452: a pad keeps a real focus when the friend list opens, closes or a dish is given, and
+## back closes only the list while it is open.
+func test_kitchen_friend_list_keeps_a_pad_focus_and_back_closes_only_the_list() -> String:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var held: Array = [CoopSession.players.duplicate(), GameState.local_player_id, GameState.player_places.duplicate(), GameState.dishes_held.duplicate(true)]
+	CoopSession.players.assign([ME, GUEST])
+	GameState.local_player_id = ME
+	GameState.player_places = { ME: [ZonePresence.DOME, 0], GUEST: [ZonePresence.DOME, 0] }
+	GameState.dishes_held = { ME: { "reed_porridge": 1, "reed_stew": 1 } }
+	var ui := CookingUI.new()
+	tree.root.add_child(ui)
+	ui.open()
+	await tree.process_frame
+	var problem := ""
+	var give: Button = ui._body.find_child("Give_reed_porridge", true, false) as Button
+	if give == null:
+		problem = "No GIVE button for the dish."
+	else:
+		give.pressed.emit()
+		await tree.process_frame
+		var hands: Node = ui._body.find_child("Friends", true, false)
+		var owner: Control = tree.root.gui_get_focus_owner()
+		if hands == null or owner == null or not hands.is_ancestor_of(owner):
+			problem = "The pad is not on a friend when the list opens."
+		else:
+			var back := InputEventAction.new()
+			back.action = &"ui_cancel"
+			back.pressed = true
+			ui._unhandled_input(back)
+			await tree.process_frame
+			owner = tree.root.gui_get_focus_owner()
+			if not ui.visible or ui._giving != "" or ui._body.find_child("Friends", true, false) != null:
+				problem = "Back should close only the friend list."
+			elif owner == null or not ui.is_ancestor_of(owner) or owner.is_queued_for_deletion():
+				problem = "The pad lost its focus when the list closed."
+			else:
+				ui._pick_friend("reed_porridge")
+				await tree.process_frame
+				await ui._give("reed_porridge", GUEST)
+				await tree.process_frame
+				owner = tree.root.gui_get_focus_owner()
+				if not ui.visible or owner == null or not ui.is_ancestor_of(owner) or owner.is_queued_for_deletion() or (owner is BaseButton and (owner as BaseButton).disabled):
+					problem = "The pad lost its focus after a dish was given."
+				elif ui._giving != "":
+					problem = "The friend list stayed open after the gift."
+	ui.hide()
+	tree.root.remove_child(ui)
+	ui.free()
+	CoopSession.players.assign(held[0])
+	GameState.local_player_id = held[1]
+	GameState.player_places = held[2]
+	GameState.dishes_held = held[3]
 	return problem

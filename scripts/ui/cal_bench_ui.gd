@@ -24,6 +24,8 @@ const BIG_VALUE_SIZE: int = 52
 ## [PLACEHOLDER] over 14 characters the number drops to 38.
 const LONG_VALUE_CHARS: int = 14
 const LONG_VALUE_SIZE: int = 38
+## A screen lower than this has a larger text size (GameSettings.TEXT_SIZES), and the panel closes up.
+const ROOMY_PX: float = 1000.0
 
 var _ids: Array[String] = []
 ## Set by the Loom for the visit it starts: the instruments only, no accepted-job rows
@@ -43,17 +45,24 @@ var _visit: int = 0
 var _has_reference: bool = false
 ## _away_text() as shown.
 var _away: String = ""
+## _risk_text() as shown.
+var _risk: String = ""
 ## Budget and acceptance limit of the selected instrument against its standard.
 var _budget: Dictionary = {}
 var _limit: float = 0.0
 ## Standards only: sends the selected one to OIRM.
 var _send_button := Button.new()
+## The same trip with Chet (ChetErrands), while he is a courier.
+var _chet_button := Button.new()
 ## Sends a held ice core sample from the cold box on the OIRM pod.
 var _send_core_button := Button.new()
 ## Requests the OIRM two-morning master audit (lab 52, Trusted, 3 clean audits in a row).
 var _master_audit_button := Button.new()
 var _larder_crate_button := Button.new()
 var _larder_busy: bool = false
+## Opens the Long Recal over the bench, while there is one to take on or under way.
+var _recal_button := Button.new()
+var _recal := LongRecalUI.new()
 
 ## After the U and TUR of a record a Hold the Reading score made smaller.
 const STEADY_HOLD_NOTE: String = "U and TUR with your steady hold"
@@ -91,13 +100,17 @@ var _game_name_day: int = -1
 var _played_game: String = MinigameScore.SET_THE_ZERO
 ## The co-op helper decided when the real bench round started, or "".
 var _round_helper: String = ""
+## Glitch Pack B: rain and webs on this bench.
+var _glitch_layer := BenchGlitchLayer.new()
 
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	# On the panel, not the root: the two minigames beside it keep their own look.
 	($Panel as Control).theme = ScopeTheme.theme()
+	($Panel/Content as Control).theme = ScopeTheme.calibration_fonts()
 	_dress()
+	get_viewport().size_changed.connect(_fit_room)
 	hide()
 	_rebuild_list()
 	_instrument_option.item_selected.connect(_on_row_picked)
@@ -110,6 +123,11 @@ func _ready() -> void:
 	_send_core_button.custom_minimum_size = _calibrate_button.custom_minimum_size
 	_send_core_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
 	_send_core_button.hide()
+	_chet_button.custom_minimum_size = _calibrate_button.custom_minimum_size
+	_chet_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_chet_button.hide()
+	_calibrate_button.get_parent().add_sibling(_chet_button)  # Under the row, which is full at 1280 px.
+	_chet_button.pressed.connect(_on_send_pressed.bind(true))
 	_send_button.add_sibling(_send_core_button)
 	_send_core_button.pressed.connect(_on_send_core_pressed)
 	_master_audit_button.custom_minimum_size = _calibrate_button.custom_minimum_size
@@ -122,6 +140,15 @@ func _ready() -> void:
 	_larder_crate_button.hide()
 	_master_audit_button.add_sibling(_larder_crate_button)
 	_larder_crate_button.pressed.connect(_on_larder_crate_pressed)
+	_recal_button.custom_minimum_size = _calibrate_button.custom_minimum_size
+	_recal_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
+	_recal_button.text = RecoveryChain.line("ui_button")
+	_recal_button.hide()
+	_larder_crate_button.add_sibling(_recal_button)
+	_recal_button.pressed.connect(_on_recal_pressed)
+	_recal.closed.connect(_on_recal_closed)
+	add_child(_recal)
+	GameState.recal_changed.connect(_on_recal_changed)
 	_close_button.pressed.connect(close)
 	for mode: int in MinigameSettings.MODE_NAMES:
 		_game_option.add_item(MinigameSettings.MODE_NAMES[mode], mode)
@@ -133,8 +160,10 @@ func _ready() -> void:
 	_game_option.add_sibling(_game_name_label)
 	_careful_check.toggled.connect(MinigameSettings.set_careful)
 	_careful_check.toggled.connect(_on_careful_toggled)
+	_careful_check.toggled.connect(func(on: bool) -> void: _careful_check.text = ScopeTheme.switch_text("CAREFUL", on))
 	GameState.drop_pod_changed.connect(_on_pod_or_oirm_changed.unbind(1))
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
+	GameState.certainty_changed.connect(_on_pod_or_oirm_changed)  # Chet's crate is out, or home.
 	GameState.lab_xp_changed.connect(_on_master_audit_state_changed)
 	GameState.credibility_changed.connect(_on_master_audit_state_changed.unbind(1))
 	GameState.larder_changed.connect(_on_master_audit_state_changed)
@@ -143,6 +172,24 @@ func _ready() -> void:
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
 	GameClock.guest_time_shown.connect(_on_time_advanced)
+	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game])
+	_glitch_layer.web_gone.connect(_web_went)
+	_fit_room()  # Again: the other keys have taken the first one's size by now.
+
+
+## With a larger text size the screen has less room than the panel was drawn for. It takes
+## the whole width, and its gaps, the two meters and the big keys give way; its texts keep their size. Decided by the room alone,
+## not by the panel's own height, so it can't go back and forth.
+func _fit_room() -> void:
+	var tight: bool = get_viewport_rect().size.y < ROOMY_PX
+	# Wider, so that its long lines wrap less.
+	($Panel as Control).custom_minimum_size.x = get_viewport_rect().size.x - 40.0 if tight else 0.0
+	($Panel/Content as Control).add_theme_constant_override(&"separation", 6 if tight else 14)
+	(%ResultPlate.get_parent() as Control).add_theme_constant_override(&"separation", 6 if tight else 12)
+	for meter: Control in [%FoundMeter, %LeftMeter]:
+		meter.custom_minimum_size.y = 40.0 if tight else 52.0
+	for key: Button in [_calibrate_button, _close_button, _send_button, _send_core_button, _chet_button, _master_audit_button, _larder_crate_button, _recal_button]:
+		key.custom_minimum_size.y = 48.0 if tight else 64.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -218,7 +265,7 @@ func _dress() -> void:
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_seal.add_child(stamp)
 	_seal.pivot_offset = _seal.custom_minimum_size * 0.5
-	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"]]:
+	for pair: Array in [[_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_chet_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"], [_recal_button, &"ui_accept"]]:
 		var glyph: Label = ScopeTheme.badge(pair[1])
 		(pair[0] as Button).add_child(glyph)
 		_glyphs.append(glyph)
@@ -272,11 +319,11 @@ func _show_chain(instrument_id: String) -> void:
 	var good: bool = chain["traceable"]
 	var edge: Color = ScopeTheme.TEAL if good else ScopeTheme.AMBER
 	_chain_row.add_child(ScopeTheme.chip("Chain" if good else "Chain BROKEN", edge, edge, 16))
-	var links: PackedStringArray = str(chain["text"]).split(" ← ")
+	var links: PackedStringArray = str(chain["text"]).split(" <- ")
 	for i: int in links.size():
 		if i > 0:
 			var arrow := Label.new()
-			arrow.text = "←"
+			arrow.text = "<-"
 			arrow.add_theme_color_override(&"font_color", ScopeTheme.INK_MUTED)
 			_chain_row.add_child(arrow)
 		var last: bool = i == links.size() - 1 and links.size() > 1
@@ -286,7 +333,7 @@ func _show_chain(instrument_id: String) -> void:
 ## The bench's own controls take focus, except while a game is up.
 func _bench_focus(on: bool) -> void:
 	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
-	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _send_core_button, _close_button]:
+	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
 		control.focus_mode = mode
 		if not on and control.has_focus():
 			control.release_focus()
@@ -302,7 +349,7 @@ func _bench_focus(on: bool) -> void:
 ## to the pickers. Never points at a hidden button or a gated-shut master audit button.
 func _wire_focus() -> void:
 	var row: Array[Control] = []
-	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _larder_crate_button, _close_button]:
+	for button: Button in [_calibrate_button, _send_button, _send_core_button, _master_audit_button, _larder_crate_button, _recal_button, _close_button]:
 		if button.visible and (button != _master_audit_button or not button.disabled):
 			row.append(button)
 	for i: int in row.size():
@@ -310,7 +357,10 @@ func _wire_focus() -> void:
 		at.focus_neighbor_left = at.get_path_to(row[maxi(i - 1, 0)])
 		at.focus_neighbor_right = at.get_path_to(row[mini(i + 1, row.size() - 1)])
 		at.focus_neighbor_top = at.get_path_to(_game_option if at == _close_button else _instrument_option)
-		at.focus_neighbor_bottom = at.get_path_to(at)
+		at.focus_neighbor_bottom = at.get_path_to(_chet_button if _chet_button.visible else at)
+	for side: Side in [SIDE_LEFT, SIDE_RIGHT, SIDE_BOTTOM]:
+		_chet_button.set_focus_neighbor(side, ^".")
+	_chet_button.focus_neighbor_top = _chet_button.get_path_to(_send_button)
 	for top: Control in [_instrument_option, _careful_check]:
 		top.focus_neighbor_bottom = top.get_path_to(row[0])
 	_game_option.focus_neighbor_bottom = _game_option.get_path_to(_close_button)
@@ -334,6 +384,7 @@ func close() -> void:
 	_visit += 1
 	# A game left open ends with no score, and nothing is calibrated.
 	_skip_games()
+	_recal.hide()
 	# A visit from the Loom is for that visit only, however it ends.
 	instruments_only = false
 	hide()
@@ -347,7 +398,7 @@ func _show_game_choices() -> void:
 	var level: int = int(DataManager.get_record(GameState.SKILLS_TABLE, MinigameScore.CAREFUL_UNLOCK, "unlocks").get("level", 0))
 	_careful_check.disabled = not unlocked
 	_careful_check.set_pressed_no_signal(unlocked and MinigameSettings.careful())
-	_careful_check.text = "CAREFUL" if unlocked else "CAREFUL (Calibration %d)" % level
+	_careful_check.text = ScopeTheme.switch_text("CAREFUL", _careful_check.button_pressed) if unlocked else "CAREFUL (Calibration %d)" % level
 	_careful_check.tooltip_text = "Play the bench game on every bench calibration. Today's game is named beside this: a smaller as-left residual for Set the Zero, Fixed Points and Pump to Points, a smaller operator uncertainty for Hold the Reading."
 	_game_option.select(_game_option.get_item_index(MinigameSettings.mode()))
 
@@ -393,7 +444,11 @@ func _on_pod_or_oirm_changed() -> void:
 	var standard: bool = _is_standard(_current_id)
 	# With no reference there is no reading to keep.
 	if not _calibrated and (_away_text() != _away or (standard and (not _has_reference or not GameState.has_bench_reference(_current_id)))):
+		var had: Control = get_viewport().gui_get_focus_owner()
 		_on_instrument_selected(index)
+		# A redraw that somebody else caused must not lose a pad's place.
+		if had != null and is_ancestor_of(had) and get_viewport().gui_get_focus_owner() == null:
+			(had if had.is_visible_in_tree() and had.focus_mode != Control.FOCUS_NONE else _close_button).grab_focus()
 	else:
 		if standard:
 			if _calibrated:
@@ -458,6 +513,9 @@ func _on_time_advanced() -> void:
 	# A new day can be another game.
 	if visible and _game_name_day != GameClock.get_day_index():
 		_show_game_name()
+	# What the row is calibrated against can fall due with the bench open.
+	if visible and not _calibrated and not _current_id.begins_with(JOB_PREFIX) and _risk_text() != _risk and not _game_is_up():
+		_on_instrument_selected(_ids.find(_current_id))
 	if not visible or not _current_id.begins_with(JOB_PREFIX):
 		return
 	var job: Dictionary = GameState.active_job(_current_id.trim_prefix(JOB_PREFIX))
@@ -482,15 +540,19 @@ func _on_instrument_selected(index: int) -> void:
 
 func _select(index: int) -> void:
 	_current_id = _ids[index]
+	_glitch_layer.web_id = ""
 	_game_name_label.hide()
 	_calibrated = false
+	_risk = ""
 	_away = _away_text()
 	_has_reference = GameState.has_bench_reference(_current_id)
 	_calibrate_button.show()
 	_send_button.hide()
+	_chet_button.hide()
 	_show_send_core()
 	_show_master_audit()
 	_show_larder_crate()
+	_recal_button.visible = GameState.recal_stage in ["offered", "running", "clean", "asked"]
 	if _current_id.begins_with(JOB_PREFIX):
 		_show_job(GameState.active_job(_current_id.trim_prefix(JOB_PREFIX)))
 		return
@@ -514,7 +576,10 @@ func _select(index: int) -> void:
 	_show_chain(_current_id)
 	# What the bench would read: the unit's error seen through the standard's.
 	var standard: DriftingSensor = GameState.get_sensor(_budget.get("standard_id", ""))
-	_show_as_found(sensor, sensor.error - (standard.error if standard else 0.0))
+	if BenchGlitchLayer.covers(GameState, GameClock.get_day_index(), _current_id):
+		_show_webbed()
+	else:
+		_show_as_found(sensor, sensor.error - (standard.error if standard else 0.0))
 	_left_value.text = "--"
 	_fit(_left_value)
 	_left_band.text = ""
@@ -522,6 +587,8 @@ func _select(index: int) -> void:
 	_left_meter.show_needle = false
 	_calibrate_button.disabled = false
 	_result_label.text = _last_record_text(_current_id)
+	if _glitch_layer.web_id != "":
+		_result_label.text = "%s\n%s" % [BenchGlitchLayer.WEB_TEXT, _result_label.text]
 	var standard_id: String = _budget.get("standard_id", "")
 	if GameState.at_oirm.has(standard_id):
 		_found_value.text = "--"
@@ -533,6 +600,62 @@ func _select(index: int) -> void:
 		_calibrate_button.disabled = true
 		_result_label.text = "%s is at OIRM until day %d. %s" % [
 			GameState.instrument_name(standard_id, true), GameState.at_oirm[standard_id], _result_label.text]
+	# The Long Recal's order. Said here, so no game is played for a calibration that is refused.
+	var first: String = RecoveryChain.refusal(GameState, _current_id)
+	if first != "":
+		_calibrate_button.disabled = true
+		_result_label.text = "%s\n%s" % [first, _result_label.text]
+	_risk = _risk_text()
+	if _risk != "":
+		_result_label.text = "%s\n%s" % [_risk, _result_label.text]
+		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
+
+
+## Before a standard, or a robot's own sensor, is adjusted against a standard that isn't good: what
+## that costs, or "". It goes by dates and papers only, never by what the instrument reads. Not where
+## the bench refuses it anyway, not once the evidence is gone, and not for a robot that has
+## calibrated nothing since that sensor was last good.
+func _risk_text() -> String:
+	var id: String = _current_id
+	var robot: String = GameState.robot_of(id)
+	if (robot == "" and not _is_standard(id)) or GameState._untraceable_since_cal.has(id):
+		return ""
+	var papers: Dictionary = GameState.certificates.get(id, {}) if robot == "" else GameState._last_traceable_record(id)
+	var reference: String = GameState.get_sensor(id).calibrated_by
+	if papers.is_empty() or not GameState.owned_standards.has(reference):
+		return ""
+	var fault: String = GameState.standard_problem(reference)
+	if fault == "" or not GameState._calibration_refusal(id, GameState.local_player_id, false).is_empty() \
+			or (robot != "" and GameState._robot_suspect_cals_since_good(robot, id).is_empty()):
+		return ""
+	return RecoveryChain.line("at_risk" if robot == "" else "at_risk_robot") % [GameState.instrument_name(id),
+		SP811.integer(int(papers["day"])), GameState.instrument_name(reference), fault, GameState.instrument_name(reference)]
+
+
+func _on_recal_pressed() -> void:
+	_bench_focus(false)
+	_recal.open()
+
+
+func _on_recal_closed() -> void:
+	_bench_focus(true)
+	(_recal_button if _recal_button.visible else _close_button).grab_focus()
+
+
+## Taken on, sent up, booked or over: what the shown row allows may have changed. A finished
+## result stays as it was.
+func _on_recal_changed() -> void:
+	if not visible:
+		return
+	if _calibrated:
+		_recal_button.visible = GameState.recal_stage in ["offered", "running", "clean", "asked"]
+		_wire_focus()
+	elif _ids.has(_current_id) and not _game_is_up():
+		_on_instrument_selected(_ids.find(_current_id))
+
+
+func _game_is_up() -> bool:
+	return [_zero_game, _hold_game, _fixed_game, _pump_game].any(func(game: Control) -> bool: return game.visible)
 
 
 func _show_send() -> void:
@@ -542,6 +665,13 @@ func _show_send() -> void:
 	_send_button.text = ("SEND TO OIRM (%s CR)" % SP811.integer(GameState.oirm_fee()) if GameState.drop_pod_present
 		else "SEND BY COURIER (%s CR)" % SP811.integer(GameState.oirm_fee() + GameState.oirm_courier_surcharge()))
 	_send_button.disabled = GameState.at_oirm.has(_current_id)
+	_chet_button.visible = GameState.errands_stage != ""
+	if not _chet_button.visible:
+		return
+	var out_until: int = ChetErrands.back_day(GameState)
+	_chet_button.text = ChetErrands.line("button_out", { "day": SP811.integer(out_until) }) if out_until > 0 else ChetErrands.line("button", {
+		"fee": SP811.integer(ChetErrands.fee(GameState)), "day": SP811.integer(ChetErrands.return_day(GameState)) })
+	_chet_button.disabled = _send_button.disabled or out_until > 0
 
 
 func _show_send_core() -> void:
@@ -616,6 +746,8 @@ func _show_standard(sensor: DriftingSensor) -> void:
 			else "No line of sight to the relay: in holdover. %s" % _due_text(sensor, today))
 	elif GameState.at_oirm.has(_current_id):
 		_result_label.text = "At OIRM. Back on day %d." % GameState.at_oirm[_current_id]
+		if ChetErrands.state_of(GameState).get("out", "") == _current_id:
+			_result_label.text = ChetErrands.line("bench_out", { "day": SP811.integer(GameState.at_oirm[_current_id]) })
 	elif not GameState.drop_pod_present:
 		_result_label.text = "No drop pod today. By courier it is back on day %d (fee + %s CR surcharge), or wait for the day %d pod (fee only). %s" % [
 			today + GameState.oirm_courier_days(), SP811.integer(GameState.oirm_courier_surcharge()),
@@ -664,8 +796,7 @@ func _show_job(job: Dictionary) -> void:
 func _due_text(sensor: DriftingSensor, today: int) -> String:
 	if sensor.role == "standard" and not GameState.certificates.has(_current_id):
 		return "Work done with it is not traceable until OIRM has certified it."
-	return (DriftingSensor.overdue_text(sensor.cal_due_day) + "." if sensor.is_overdue(today)
-		else "Due day %d." % sensor.cal_due_day)
+	return (sensor.overdue_words(today) if sensor.is_overdue(today) else "Due " + sensor.due_words()) + "."
 
 
 ## "Certificate OIRM-0003, day 10: as-found +0.012° (in tolerance), U ±0.020° (k = 2)"
@@ -681,6 +812,8 @@ func _certificate_text(instrument_id: String) -> String:
 	var out: String = "Certificate %s, day %d: %s, U ±%s (k = %s)" % [
 		cert["id"], cert["day"], found, _unsigned_precise(sensor, cert["expanded_uncertainty"]),
 		SP811.number(cert["k"], 0)]
+	if sensor.certified_at > 0.0:
+		out += " at %s" % sensor.format_value(sensor.certified_at).trim_prefix("+")
 	if str(cert.get("cal_initials", "")) != "":
 		out += ", by %s" % str(cert["cal_initials"])
 	if str(cert.get("cert_title", "")) != "":
@@ -689,10 +822,28 @@ func _certificate_text(instrument_id: String) -> String:
 		out += ", " + MinigameScore.grade_line(cert)
 	if bool(cert.get("gold_border", false)):
 		out += " (gold border)"
+	if cert.has("returned_to_spec"):
+		out += ", " + RecoveryChain.certificate_text(int(cert["returned_to_spec"]))
 	return out
 
 
+## What a calibration that didn't fail did to the interval. A pass can leave it where it is
+## (at the longest the unit's drift allows) or cut it (an older save let it grow past that).
+static func interval_verdict(record: Dictionary) -> String:
+	var change: int = int(record["interval_days"]) - int(record["previous_interval_days"])
+	if change > 0:
+		return "Interval lengthened."
+	if change < 0:
+		return "Interval cut to the longest its drift and your driving allow." if record.has("due_distance_m") else "Interval cut to the longest its drift allows."
+	if not record["on_time"] or record["result"] != CalUncertainty.PASS:
+		return "Interval unchanged."
+	return ("Interval already at its longest for how far you drive." if record.has("due_distance_m") else "Interval already at its longest.") if record["interval_evidence"] else "Too soon after the last calibration to change the interval."
+
+
 func _on_calibrate_pressed() -> void:
+	if _glitch_layer.web_id != "":
+		_brush_web()
+		return
 	var id: String = _current_id
 	var visit: int = _visit
 	if _current_id.begins_with(JOB_PREFIX):
@@ -746,6 +897,7 @@ func _on_calibrate_pressed() -> void:
 		if score != MinigameScore.SKIPPED:
 			arguments.append(score)
 			arguments.append(_round_helper)
+	var was_adjusted: bool = GameState._untraceable_since_cal.has(id)
 	var record: Dictionary = await FarmCommands.request(&"calibrate_at_bench", arguments)
 	if record.is_empty() or _visit != visit:
 		return
@@ -776,36 +928,37 @@ func _on_calibrate_pressed() -> void:
 	_left_meter.value = as_left
 	_left_meter.show_needle = true
 	var result: String = record["result"]
-	var interval_note: String = "Interval %d d → %d d, due day %d. Bench time %d min." % [
-		record["previous_interval_days"], record["interval_days"], record["due_day"],
+	var interval_note: String = "Interval %d d -> %d d, due %s. Bench time %d min." % [
+		record["previous_interval_days"], record["interval_days"], DriftingSensor.record_due_words(record),
 		roundi(record.get("bench_minutes", 0.0))]
 	var band: int = DriftingSensor.Band.IN_BAND
 	if record.get("standard_overdue", false):
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "STANDARD OVERDUE: unit adjusted, NOT TRACEABLE. Not a calibration; still due day %d. Send the standard to OIRM." % record["due_day"]
+		_result_label.text = "STANDARD OVERDUE: unit adjusted, NOT TRACEABLE. Not a calibration; still due %s. Send the standard to OIRM." % DriftingSensor.record_due_words(record)
 	elif record.get("standard_problem", "") != "":
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "STANDARD %s: unit adjusted, NOT TRACEABLE. Not a calibration; still due day %d." % [
-			str(record["standard_problem"]).to_upper(), record["due_day"]]
+		_result_label.text = "STANDARD %s: unit adjusted, NOT TRACEABLE. Not a calibration; still due %s." % [
+			str(record["standard_problem"]).to_upper(), DriftingSensor.record_due_words(record)]
 	elif sensor.role == "standard":
 		band = (DriftingSensor.Band.OUT_OF_TOLERANCE if result == CalUncertainty.FAIL
 			else DriftingSensor.Band.GUARDBAND if result == CalUncertainty.INDETERMINATE else DriftingSensor.Band.IN_BAND)
 		_result_label.text = "AS-FOUND: %s. In-house certificate %s.%s Due day %d. Bench time %d min." % [
 			result.to_upper(), record.get("certificate", "?"),
-			" Work done with it is recalled; see the phone." if result == CalUncertainty.FAIL else "",
+			RecoveryChain.line("lost_before") if was_adjusted
+				else " Work done with it is recalled; see the phone." if result == CalUncertainty.FAIL else "",
 			record["due_day"], roundi(record.get("bench_minutes", 0.0))]
 	elif result == CalUncertainty.FAIL:
 		band = DriftingSensor.Band.OUT_OF_TOLERANCE
 		_result_label.text = "AS-FOUND OUT OF TOLERANCE: FAIL. Interval shortened, logged for audit. " + interval_note
 	elif result == CalUncertainty.INDETERMINATE:
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "AS-FOUND INSIDE MPE BUT OUTSIDE THE ACCEPTANCE LIMIT: INDETERMINATE. Counts as a pass; interval unchanged. " + interval_note
+		_result_label.text = "AS-FOUND INSIDE MPE BUT OUTSIDE THE ACCEPTANCE LIMIT: INDETERMINATE. Counts as a pass. %s " % interval_verdict(record) + interval_note
 	elif record["on_time"] and record["interval_evidence"]:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, ON TIME: PASS. Interval lengthened. " + interval_note
+		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, ON TIME: PASS. %s " % interval_verdict(record) + interval_note
 	elif record["on_time"]:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT: PASS. Too soon after the last calibration to change the interval. " + interval_note
+		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT: PASS. %s " % interval_verdict(record) + interval_note
 	else:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, LATE: PASS. Interval unchanged. " + interval_note
+		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, LATE: PASS. %s " % interval_verdict(record) + interval_note
 	if str(record.get("cal_initials", "")) != "":
 		_result_label.text += " Calibrated by %s." % str(record["cal_initials"])
 	if MinigameScore.grade_line(record) != "":
@@ -872,18 +1025,25 @@ func _show_finished() -> void:
 	_show_chain(_current_id)
 
 
-func _on_send_pressed() -> void:
+func _on_send_pressed(chet: bool = false) -> void:
 	var visit: int = _visit
-	var sent: Dictionary = await FarmCommands.request(&"send_to_oirm", [_current_id])
+	var sent: Dictionary
+	if chet:
+		sent = await FarmCommands.request(&"send_with_chet", [_current_id])
+	else:
+		sent = await FarmCommands.request(&"send_to_oirm", [_current_id])
 	if _visit != visit:
 		return
 	if sent["ok"] and _calibrated:
 		_show_finished()
 		# A guest's count of what is away may lag.
 		_send_button.disabled = true
+		_chet_button.disabled = true
 		return
 	if sent["ok"]:
 		_on_instrument_selected(_ids.find(_current_id))
+		if get_viewport().gui_get_focus_owner() == null:
+			_instrument_option.grab_focus()  # The button that sent it was hidden and shut on the way.
 		return
 	_show_refusal("NOT SENT: ", sent)
 
@@ -961,6 +1121,44 @@ func _show_as_found(sensor: DriftingSensor, value: float) -> void:
 	_found_meter.show_needle = true
 
 
+## Glitch Pack B: a web over the as-found, so none of it shows: not the number, the band,
+## the card's edge or the needle.
+func _show_webbed() -> void:
+	_glitch_layer.web_id = _current_id
+	_found_value.text = "--"
+	_fit(_found_value)
+	_found_band.text = "WEBBED" # [PLACEHOLDER]
+	_found_band.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
+	_tint_card(_found_col, ScopeTheme.GLASS_LINE)
+	_found_meter.show_needle = false
+	_found_meter.value = 0.0
+	_calibrate_button.text = BenchGlitchLayer.BRUSH_TEXT
+
+
+## Brushing is no adjustment and is logged nowhere: the row is read again, that is all.
+func _brush_web() -> void:
+	BenchGlitchLayer.brush(GameState, GameClock.get_day_index(), _current_id)
+	_pick_again()
+	_result_label.text = "%s\n%s" % [BenchGlitchLayer.BRUSHED_TEXT, _result_label.text]
+
+
+## A web went away by itself (someone else calibrated the row): the row is read again, and
+## what the result said stays above the new reading, so it can still be read.
+func _web_went() -> void:
+	var said: String = _result_label.text
+	var color: Color = _result_label.get_theme_color(&"font_color")
+	_pick_again()
+	if said != "" and not said.contains(BenchGlitchLayer.WEB_TEXT):
+		_result_label.text = "%s\n%s" % [said, _result_label.text]
+		_paint_result(color)
+
+
+func _pick_again() -> void:
+	var index: int = _ids.find(_current_id)
+	if index >= 0:
+		_on_row_picked(index)
+
+
 ## Bench colours follow the RSS acceptance limit, not the HUD's fixed ratio.
 func _bench_band(sensor: DriftingSensor, value: float) -> int:
 	match CalUncertainty.classify(value, sensor.mpe, _limit):
@@ -975,8 +1173,11 @@ func _last_record_text(instrument_id: String) -> String:
 	_paint_result(ScopeTheme.INK)
 	var sensor: DriftingSensor = GameState.get_sensor(instrument_id)
 	var today: int = GameClock.get_day_index()
-	var due: String = (DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today)
-		else "Due day %d (interval %d d)" % [sensor.cal_due_day, sensor.cal_interval_days])
+	var due: String = (sensor.overdue_words(today) if sensor.is_overdue(today)
+		else "Due %s (interval %d d%s)" % [sensor.due_words(), sensor.cal_interval_days,
+			"" if sensor.driven_words() == "" else ", " + sensor.driven_words()])
+	if GameState.is_tagged(instrument_id):
+		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG
 	var record: Dictionary = GameState.last_cal_records.get(instrument_id, {})
 	if record.is_empty():
 		return "No calibration on record. " + due
@@ -990,8 +1191,9 @@ func _last_record_text(instrument_id: String) -> String:
 	elif not record.get("traceable", true):
 		verdict += ", NO STANDARD"
 	var grade: String = MinigameScore.grade_line(record)
-	return "Last cal: day %d by %s, as-found %s (%s).%s %s" % [
-		record["day"], GameState.performer_name(record.get("performed_by", "")), sensor.format_value(record["as_found"] as float),
+	return "Last cal: day %d by %s%s, as-found %s (%s).%s %s" % [
+		record["day"], GameState.record_performer_name(record),
+		FormC1.signed_text(GameState, record, "bench_signed"), sensor.format_value(record["as_found"] as float),
 		verdict, " " + grade + "." if grade != "" else "", due]
 
 

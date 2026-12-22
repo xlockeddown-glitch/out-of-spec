@@ -46,7 +46,7 @@ static func equipment(root: Node3D, area: WalkArea) -> void:
 	if not area.blast.is_empty():
 		var cells: Array = area.blast.cells
 		var middle: Vector3 = area.cell_to_world(cells.front()).lerp(area.cell_to_world(cells.back()), 0.5)
-		root.add_child(TunnelLook.label("VENT BLAST", middle + LABEL_UP, WARN))
+		root.add_child(TunnelLook.warning("VENT BLAST", middle + LABEL_UP, WARN))
 	for cell: Vector2i in area.air_refills:
 		var at: Vector3 = area.cell_to_world(cell)
 		root.add_child(TunnelLook.part(TunnelLook.box(TANK_SIZE), at + Vector3.UP * TANK_SIZE.y / 2.0, TunnelLook.flat_mat(TANK)))
@@ -55,7 +55,7 @@ static func equipment(root: Node3D, area: WalkArea) -> void:
 		var at: Vector3 = area.cell_to_world(piece.cell)
 		match piece.kind:
 			"thin_air":
-				root.add_child(TunnelLook.label("THIN AIR", at + LABEL_UP, THIN.lightened(0.4)))
+				root.add_child(TunnelLook.warning("THIN AIR", at + LABEL_UP, THIN.lightened(0.4)))
 			"map":
 				root.add_child(TunnelLook.part(TunnelLook.box(SCREEN_SIZE), at + Vector3.UP * SCREEN_SIZE.y / 2.0, TunnelLook.flat_mat(TERMINAL)))
 				root.add_child(TunnelLook.label("MAP TERMINAL", at + LABEL_UP, TERMINAL))

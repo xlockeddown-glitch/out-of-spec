@@ -15,6 +15,10 @@ const LIGHT_ENERGY: float = 0.9
 ## The floor footprint of the tent's ground, which the trail (ZoneTrails) routes round [PLACEHOLDER].
 const FOOTPRINT_M := Vector2(3.0, 3.0)
 
+## [PLACEHOLDER] The tent's sign, in the phone's own word for it.
+const SIGN: String = "CAMP"
+const SIGN_AT := Vector3(0.0, 1.15, 0.0)
+
 var _zone: String = ""
 var _camp: Node3D
 var _tent_body: StaticBody3D
@@ -43,6 +47,7 @@ func _ready() -> void:
 	light.omni_range = LIGHT_RANGE_M
 	light.light_energy = LIGHT_ENERGY
 	_camp.add_child(light)
+	_camp.add_child(TunnelLook.label(SIGN, SIGN_AT, CANVAS))
 	show_open(GameState.camps_open.has(_zone))
 	GameState.camps_changed.connect(_on_camps_changed)
 

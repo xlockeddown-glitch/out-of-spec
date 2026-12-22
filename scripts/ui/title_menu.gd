@@ -2,22 +2,60 @@ extends Control
 ## Title screen: continue the saved farm, start a new one or join a friend's. The clock is
 ## stopped here; it runs once a farm opens.
 
-const FONT_TITLE: int = 72
+const FONT_TITLE: int = 75
 const FONT_TEXT: int = 22
 const BUTTON_SIZE := Vector2(420.0, 56.0)
 const NOTE_WIDTH: float = 720.0
 ## Putty shell width around the title card [PLACEHOLDER].
 const SHELL_WIDTH: float = 780.0
+## After a lost connection the farm is asked this many times, this long apart
+## [PLACEHOLDER]. Together the waits are longer than CoopSession.QUIET_MS, so the last
+## try comes after the host has given the old link up.
+const REJOIN_TRIES: int = 3
+const REJOIN_WAIT_S: float = 5.0
+## [PLACEHOLDER] The words of the way back.
+const BACK_BUTTON: String = "BACK TO THE FARM"
+const STOP_BUTTON: String = "STOP TRYING"
+const TRYING_LINE: String = "The connection was lost. Asking to come back, try %d of %d."
+const WAITING_LINE: String = "%s\nTrying again in %d s."
+const GAVE_UP_LINE: String = "%s\nTried %d times. %s asks again."
+const HERE_LINE: String = "The farm still holds your old connection open."
+const STOPPED_LINE: String = "Stopped trying. %s asks again."
+## [PLACEHOLDER] What NEW FARM says first when there is a farm.
+const NEW_FARM_LINE: String = "Your other farms stay as they are, under %s. Continue will open the new one."
+const NEW_PLAYTEST_LINE: String = "The saved farm will be set aside, and Continue will open the new farm instead."
+## [PLACEHOLDER] The settings, also in the pause menu.
+const SETTINGS_BUTTON: String = "SETTINGS"
+const SETTINGS_LINE: String = "Kept on this PC, for every farm you play here."
 
 ## The save checked when the menu opened (SaveGame.check()).
 var _save: Dictionary = {}
 var _starting: bool = false
 var _note: Label
+## Why the player was sent back here, kept in view while the way back is tried.
+var _ended: String = ""
 var _main_buttons: VBoxContainer
 var _confirm_buttons: VBoxContainer
 var _join_buttons: VBoxContainer
 var _address: LineEdit
 var _join_button: Button
+var _recent: VBoxContainer
+var _rejoin_buttons: VBoxContainer
+var _settings_button: Button
+var _settings_box: VBoxContainer
+var _settings: SettingsRows
+## The address last asked.
+var _asked: String = ""
+## The farm this player was cut off from, or "".
+var _way_back: String = ""
+## Tries begun of REJOIN_TRIES, or 0 when none are under way.
+var _tries: int = 0
+## Until the next try; 0 while one is being answered.
+var _wait_s: float = 0.0
+## Why the last try did not work.
+var _why: String = ""
+## Only tests set another.
+var ask: Callable = func(address: String) -> String: return CoopSession.join(address)
 
 
 func _ready() -> void:
@@ -26,15 +64,33 @@ func _ready() -> void:
 	PickerUI.offer_next = false
 	GameClock.seconds_per_day = GameClock.DEFAULT_SECONDS_PER_DAY
 	GameClock.paused = true
+	KeyBindings.load_saved()
+	GameSettings.apply_text_size()
+	GameSettings.start_screen()
 	CoopSession.joined.connect(_on_joined.unbind(1))
 	CoopSession.refused.connect(_on_refused)
 	CoopSync.farm_ready.connect(_on_farm_ready)
 	_save = SaveGame.check()
+	_way_back = CoopScenes.take_way_back()
 	_build()
 	_show_main()
 	var note: String = CoopScenes.take_note()
 	if note != "":
 		_note.text = note
+		_ended = note
+	if _way_back != "":
+		_start_rejoin()
+
+
+func _process(delta: float) -> void:
+	if _wait_s <= 0.0:
+		return
+	var shown: int = ceili(_wait_s)
+	_wait_s -= delta
+	if _wait_s <= 0.0:
+		_try_rejoin()
+	elif ceili(_wait_s) != shown:
+		_note.text = _with_ended(WAITING_LINE % [_why, ceili(_wait_s)])
 
 
 func _build() -> void:
@@ -73,10 +129,16 @@ func _build() -> void:
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inner.add_child(_note)
 	_main_buttons = _button_box(inner)
+	if _way_back != "":
+		_button(_main_buttons, BACK_BUTTON, _start_rejoin)
 	if _save.has("data"):
-		_button(_main_buttons, "CONTINUE (DAY %d)" % SaveGame.day_of(_save["data"]), _on_continue)
+		_button(_main_buttons, _continue_text(), _on_continue)
 	_button(_main_buttons, "NEW FARM", _on_new_farm)
+	if not SaveGame.playtest() and SaveGame.exists():
+		_button(_main_buttons, FarmShelfUI.TITLE, _show_farms)
 	_button(_main_buttons, CoopUI.JOIN_BUTTON, _show_join)
+	_button(_main_buttons, SETTINGS_BUTTON, _show_settings)
+	_settings_button = _main_buttons.get_child(-1) as Button
 	_button(_main_buttons, "QUIT", get_tree().quit)
 	_confirm_buttons = _button_box(inner)
 	_button(_confirm_buttons, "START A NEW FARM", _start_new)
@@ -92,6 +154,17 @@ func _build() -> void:
 	_button(_join_buttons, "JOIN", _on_join)
 	_join_button = _join_buttons.get_child(1) as Button
 	_button(_join_buttons, "BACK", _on_join_back)
+	_recent = _button_box(_join_buttons)
+	_join_buttons.move_child(_recent, 1)
+	_rejoin_buttons = _button_box(inner)
+	_button(_rejoin_buttons, STOP_BUTTON, _on_stop_rejoin)
+	_settings_box = _button_box(inner)
+	_settings = SettingsRows.new()
+	_settings_box.add_child(_settings)
+	_button(_settings_box, "BACK", _on_settings_back)
+	var back := _settings_box.get_child(1) as Button
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_settings.lead_down_to(back)
 
 
 func _button_box(parent: Node) -> VBoxContainer:
@@ -115,8 +188,18 @@ func _show_main() -> void:
 	_main_buttons.visible = true
 	_confirm_buttons.visible = false
 	_join_buttons.visible = false
+	_rejoin_buttons.visible = false
+	_settings_box.visible = false
 	_note.text = note_for(_save)
 	(_main_buttons.get_child(0) as Button).grab_focus()
+
+
+## Continue's words. With more than one farm they say which it opens.
+func _continue_text() -> String:
+	var day: int = SaveGame.day_of(_save["data"])
+	if SaveGame.playtest() or SaveGame.shelf.ids().size() < 2:
+		return "CONTINUE (DAY %d)" % day
+	return "CONTINUE: %s (DAY %d)" % [SaveGame.shelf.known(SaveGame.shelf.id_of(SaveGame.farm_path()))["name"], day]
 
 
 ## What the menu says about the save; "" when there is nothing to say.
@@ -139,9 +222,12 @@ func _on_new_farm() -> void:
 	if not SaveGame.exists():
 		_start_new()
 		return
+	if SaveGame.new_farm_problem() != "":
+		_note.text = SaveGame.new_farm_problem()
+		return
 	_main_buttons.visible = false
 	_confirm_buttons.visible = true
-	_note.text = "The saved farm will be set aside, and Continue will open the new farm instead."
+	_note.text = NEW_PLAYTEST_LINE if SaveGame.playtest() else NEW_FARM_LINE % FarmShelfUI.TITLE
 	(_confirm_buttons.get_child(1) as Button).grab_focus()
 
 
@@ -153,12 +239,67 @@ func _start_new() -> void:
 	_open(problem)
 
 
+func _show_farms() -> void:
+	if _starting:
+		return
+	var farms := FarmShelfUI.new()
+	farms.opened.connect(_open)
+	farms.new_farm.connect(_start_new)
+	# Built again: Continue's farm may have been renamed or removed.
+	farms.closed.connect(_rebuild)
+	_main_buttons.visible = false  # or the arrow keys would reach them from there
+	add_child(farms)
+
+
+func _show_settings() -> void:
+	if _starting:
+		return
+	_main_buttons.visible = false
+	_settings_box.visible = true
+	_note.text = SETTINGS_LINE
+	_settings.refresh()
+	_settings.full_screen.grab_focus()
+
+
+func _on_settings_back() -> void:
+	_settings.keep()
+	_show_main()
+	_settings_button.grab_focus()
+
+
+## Esc and the pad's B leave the settings.
+func _unhandled_input(event: InputEvent) -> void:
+	if _settings_box.visible and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_settings_back()
+
+
 func _show_join() -> void:
 	_main_buttons.visible = false
 	_join_buttons.visible = true
 	_note.text = "Your friend opens their farm, presses %s and hosts it. Your own saved farm is not touched." % Controls.key_label(&"open_coop")
+	_show_recent()
 	_set_joining(false)
 	_address.grab_focus()
+
+
+## The box starts with the farm last joined. With more than one, each has a button.
+func _show_recent() -> void:
+	var kept: PackedStringArray = CoopAddresses.recent()
+	if _address.text == "" and not kept.is_empty():
+		_address.text = kept[0]
+	for button: Node in _recent.get_children():
+		_recent.remove_child(button)
+		button.queue_free()
+	_recent.visible = kept.size() > 1
+	for address: String in (kept if kept.size() > 1 else PackedStringArray()):
+		_button(_recent, address, _pick_recent.bind(address))
+
+
+func _pick_recent(address: String) -> void:
+	if not _join_button.disabled:
+		_address.text = address
+		_join_button.grab_focus()
 
 
 func _set_joining(joining: bool) -> void:
@@ -169,7 +310,8 @@ func _set_joining(joining: bool) -> void:
 func _on_join() -> void:
 	if _starting or _join_button.disabled:
 		return
-	var problem: String = CoopSession.join(_address.text.strip_edges())
+	_asked = _address.text.strip_edges()
+	var problem: String = str(ask.call(_asked))
 	_set_joining(problem == "")
 	_note.text = problem if problem != "" else "Asking to join."
 
@@ -181,12 +323,70 @@ func _on_join_back() -> void:
 	_show_main()
 
 
+## Asks to be let back in to the farm this player was cut off from, a few times.
+func _start_rejoin() -> void:
+	if _starting or _way_back == "":
+		return
+	_main_buttons.visible = false
+	_rejoin_buttons.visible = true
+	(_rejoin_buttons.get_child(0) as Button).grab_focus()
+	_tries = 0
+	_try_rejoin()
+
+
+## The line, under the reason this player was sent back, when there is one.
+func _with_ended(line: String) -> String:
+	return line if _ended == "" else "%s\n%s" % [_ended, line]
+
+
+func _try_rejoin() -> void:
+	_wait_s = 0.0
+	_tries += 1
+	_asked = _way_back
+	_note.text = _with_ended(TRYING_LINE % [_tries, REJOIN_TRIES])
+	var problem: String = str(ask.call(_asked))
+	if problem != "":
+		_rejoin_failed(problem)
+
+
+## `reason` is why this try did not work. A full farm or another version stays so.
+func _rejoin_failed(reason: String) -> void:
+	if reason in [CoopSession.REASONS["full"], CoopSession.REASONS["version"]]:
+		_stop_rejoin(reason)
+	elif _tries >= REJOIN_TRIES:
+		_stop_rejoin(GAVE_UP_LINE % [reason, REJOIN_TRIES, BACK_BUTTON])
+	else:
+		_why = HERE_LINE if reason == CoopSession.REASONS["here"] else reason
+		_wait_s = REJOIN_WAIT_S
+		_note.text = _with_ended(WAITING_LINE % [_why, ceili(_wait_s)])
+
+
+func _on_stop_rejoin() -> void:
+	if _starting:
+		return
+	CoopSession.leave()
+	_stop_rejoin(STOPPED_LINE % BACK_BUTTON)
+
+
+func _stop_rejoin(note: String) -> void:
+	_ended = ""
+	_tries = 0
+	_wait_s = 0.0
+	_show_main()
+	_note.text = note
+
+
 func _on_joined() -> void:
+	CoopAddresses.remember(_asked)
+	CoopScenes.joined_at(_asked)
 	_note.text = "Joined. Getting the farm."
 
 
 func _on_refused(reason: String) -> void:
 	CoopSession.leave()
+	if _tries > 0:
+		_rejoin_failed(reason)
+		return
 	_set_joining(false)
 	_note.text = reason
 
@@ -200,14 +400,18 @@ func _on_farm_ready() -> void:
 func _open(problem: String) -> void:
 	if problem != "":
 		# Built again: the saved farm may not be what it was.
-		for child: Node in get_children():
-			remove_child(child)
-			child.queue_free()
-		_save = SaveGame.check()
-		_build()
-		_show_main()
+		_rebuild()
 		_note.text = problem
 		return
 	_starting = true
 	GameClock.paused = false
 	SceneSwitcher.go_to(SaveGame.open_scene)
+
+
+func _rebuild() -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	_save = SaveGame.check()
+	_build()
+	_show_main()

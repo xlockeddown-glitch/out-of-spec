@@ -188,7 +188,7 @@ func test_new_display_formats() -> String:
 	var problem: String = ""
 	var cases: Dictionary = {
 		THERMO: [" °C", "temperature"],
-		"relay_timebase": [" × 10⁻⁶", "fractional frequency"],
+		"relay_timebase": [" × 1e-6", "fractional frequency"],
 		"dome_pressure": [" kPa", "pressure"],
 		FM3: [" V", "DC voltage"],
 	}

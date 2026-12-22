@@ -1,5 +1,5 @@
 extends RefCounted
-## The molt runs on game time, not real seconds (co-op groundwork).
+## Webbing (the saved molt_progress) runs on game time, not real seconds (co-op groundwork).
 ## Clocks and GameStates made here are private and freed.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")

@@ -126,9 +126,11 @@ func test_species_pick_is_deterministic_prefers_low_g_and_uses_catch_species_wit
 		var line: String = gs.enclosure_text(LOW_G)
 		if not line.ends_with(GameStateScript.CACHE_LINE):
 			return "Enclosure line must say smuggled stock: '%s'" % line
-		gs._tick_enclosures(500.0)
-		if float(gs.enclosures[LOW_G]["molt_progress"]) != 0.0:
-			return "A Deimos species with no dome tank yet must not molt."
+		gs.hygrometer.error = 0.0
+		gs.get_sensor(GameState.THERMOMETER_ID).error = 0.0
+		gs._tick_enclosures(gs.molt_days() * 0.5)
+		if not is_equal_approx(float(gs.enclosures[LOW_G]["molt_progress"]), 0.5):
+			return "A Deimos species lives in the dome, so it must molt: %s" % [gs.enclosures[LOW_G]]
 		var second_pick: String = GameStateScript.pick_deimos_cache_species(707070, gs.enclosures)
 		if second_pick != BRASS:
 			return "Next unheld Deimos species must be %s, got '%s'" % [BRASS, second_pick]

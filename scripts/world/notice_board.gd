@@ -17,12 +17,20 @@ const ROVER_HALF_DIAGONAL_M: float = 1.44
 ## pad's corners (4.95 m from the middle) plus the rover's half-diagonal, so a rover
 ## touching a corner (6.39 m out) is in reach.
 const REACH_M: float = 6.5
+## How near a walker must stand to read the board, in metres [PLACEHOLDER]: in front of it,
+## inside the pad (3.5 m from the middle to an edge). The host adds HOST_REACH_SLACK_M.
+const FOOT_REACH_M: float = 3.5
 ## What the host allows beyond REACH_M [PLACEHOLDER]: a guest's pose lags a little
 ## (unreliable drive poses) and a passenger's runs ahead, so a fair press is kept.
 const HOST_REACH_SLACK_M: float = 1.5
 ## The pad round the board that shows the prompt: centred on the board, so a rover
 ## drives up to it from the farm side as well as from behind.
 const PAD_SIZE := Vector3(7.0, 3.0, 7.0)
+
+
+## True if a walker at `at` (x, z) stands near enough in front of the board to read it, with `slack` m to spare.
+static func foot_near(at: Vector2, slack: float = 0.0) -> bool:
+	return at.is_finite() and Vector2(FARM_POSITION.x, FARM_POSITION.z).distance_to(at) <= FOOT_REACH_M + slack
 
 
 ## True if a rover at `at` is near enough to the farm board to read it.
@@ -42,18 +50,23 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 	for quest: Variant in quests:
 		if not quest is Dictionary or str(quest.get(key, "")) != value:
 			continue
-		var title: String = str(quest.get("title", ""))
+		var title: String = QuestEngine.title_sentence(str(quest.get("title", "")))
 		var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
 		var entry: Variant = (own_state if own else farm_state).get(str(quest.get("id", "")))
+		# A daily ask is up only on its day, for the player who holds it.
+		if QuestEngine.is_daily(quest) and not (entry is Dictionary and int(entry.get("accepted", -1)) == GameClock.get_day_index()):
+			continue
 		if not entry is Dictionary or not entry.get("steps_done") is Array:
 			var offer: Variant = quest.get("offer", {})
 			if offer is Dictionary and QuestEngine.offer_lapsed(offer, farm_state):
 				continue
 			var gates: Variant = quest.get("gates", {})
 			var level: int = int(gates.get("lab_level", 0)) if gates is Dictionary else 0
-			out.append("BOARD: %s. Not offered yet%s." % [title, " (lab level %d)" % level if level > 0 else ""])
+			if level == 0 and gates is Dictionary and gates.has("lab_gate"):
+				level = GameState.lab_gate_level(str(gates["lab_gate"]))  # a permit is a lab level too
+			out.append("BOARD: %s Not offered yet%s." % [title, " (lab level %d)" % level if level > 0 else ""])
 		elif int(entry.get("done", -1)) >= 0:
-			out.append("BOARD: %s. Done." % title)
+			out.append("BOARD: %s Done." % title)
 		else:
 			var step: Dictionary = QuestLog.open_step(quest, entry)
 			var count: String = ""
@@ -62,7 +75,7 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			var press: String = ""
 			if prompts and step.get("prompt") is String and Controls.prompt(StringName(step["prompt"])) != "":
 				press = " [%s]" % Controls.prompt(StringName(step["prompt"]))
-			out.append("BOARD: %s. Accepted. Next: %s%s%s" % [title, QuestEngine.step_text(step), press, count])
+			out.append("BOARD: %s Accepted. Next: %s%s%s" % [title, QuestEngine.step_text(step), press, count])
 	if out.is_empty():
 		out.append("BOARD: no notices.")
 	return out

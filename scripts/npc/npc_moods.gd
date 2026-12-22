@@ -2,12 +2,15 @@ class_name NpcMoods
 extends RefCounted
 ## Farm-wide moods and each player's bond. All writes are on the host.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana"]
 const PLAYER_EVENTS: Array[String] = ["talk", "choice", "gift", "trade", "sale", "repair", "purchase", "calibration", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
 const WORLD_EVENTS: Array[String] = ["storm", "flare", "season", "harvest", "rescue", "npc_mood"]
 const TARGETED: Array[String] = ["talk", "choice", "gift", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
 const MEMORY_KINDS: Array[String] = ["gift_liked", "gift_disliked", "quest_done", "quest_declined", "quest_ignored"]
 const GIFTS: Array[String] = ["liked", "neutral", "disliked"]
+## A bond's "fired" stamp for a thing this player has given this character: this and its id, with
+## the day of the last time. It is how the gift list can say how it went.
+const GAVE: String = "gave:"
 const MAX_GAIN: int = 10
 const MAX_MEMORY: int = 6
 
@@ -49,13 +52,19 @@ static func _lines(raw: Variant) -> bool:
 
 ## A writer-facing error, or an empty string for a valid character file.
 static func problem(character: Variant) -> String:
-	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line"])
+	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line", "errand_lines"])
 	if issue != "":
 		return issue
 	if character.has("leaving_line") and not _text(character["leaving_line"]):
 		return "leaving_line must be non-empty text"
+	if character.has("errand_lines"):
+		issue = _fields(character["errand_lines"], ["fetch", "fit"])
+		if issue != "":
+			return "errand_lines: " + issue
+		if not _text(character["errand_lines"]["fetch"]) or not _text(character["errand_lines"]["fit"]):
+			return "errand_lines: fetch and fit must be non-empty text"
 	if character["id"] not in IDS:
-		return "id must be bram, lin, kestrel, tibby, roz or rill"
+		return "id must be bram, lin, kestrel, tibby, roz, rill, ondine or nana"
 	for field: String in ["name", "role", "normal_mood"]:
 		if not _text(character[field]):
 			return "%s must be non-empty text" % field
@@ -125,7 +134,7 @@ static func problem(character: Variant) -> String:
 			issue = _trigger_problem(row, character["id"], choice_ids)
 		if issue != "":
 			return "trigger '%s': %s" % [row["on"], issue]
-	issue = _fields(character["gifts"], ["liked", "disliked", "replies"])
+	issue = _fields(character["gifts"], ["liked", "disliked", "replies"], ["dishes"])
 	if issue != "":
 		return "gifts: " + issue
 	var gifts: Dictionary = character["gifts"]
@@ -140,6 +149,9 @@ static func problem(character: Variant) -> String:
 	issue = _text_map_problem(gifts["replies"], GIFTS)
 	if issue != "":
 		return "gifts/replies: " + issue
+	issue = _dishes_problem(gifts.get("dishes", { "liked": {}, "disliked": {}, "neutral": "None" }))
+	if issue != "":
+		return "gifts/dishes: " + issue
 	issue = _text_map_problem(character["memory_lines"], MEMORY_KINDS)
 	if issue != "":
 		return "memory_lines: " + issue
@@ -222,6 +234,24 @@ static func _text_map_problem(raw: Variant, keys: Array) -> String:
 	return ""
 
 
+## Cooked dishes: { "liked": { recipe id: reply }, "disliked": the same, "neutral": reply to any other }.
+static func _dishes_problem(raw: Variant) -> String:
+	var issue: String = _fields(raw, ["liked", "disliked", "neutral"])
+	if issue != "":
+		return issue
+	if not _text(raw["neutral"]):
+		return "neutral must be non-empty text"
+	for kind: String in ["liked", "disliked"]:
+		if not raw[kind] is Dictionary:
+			return "%s must map recipe ids to replies" % kind
+		for id: Variant in raw[kind]:
+			if not _text(id) or Cooking.recipe(id).is_empty() or (kind == "disliked" and raw["liked"].has(id)):
+				return "%s: unknown or repeated recipe id '%s'" % [kind, id]
+			if not _text(raw[kind][id]):
+				return "%s: '%s' needs a reply" % [kind, id]
+	return ""
+
+
 static func _mood_change_problem(row: Dictionary, moods: Dictionary) -> String:
 	if not moods.has(row["mood"]):
 		return "unknown mood '%s'" % str(row["mood"])
@@ -296,9 +326,19 @@ static func available_choices(farm: Node, npc_id: String, player_id: String) -> 
 	return choices
 
 
-## Read the first currently available explicit quest for this character.
+## Slice 443: what this character says instead of small talk while this player's own tractor will
+## not start: where the part is, then what to do with it. "" once it runs, or with no such lines.
+static func errand_line(farm: Node, npc_id: String, who: String) -> String:
+	var lines: Dictionary = definition(npc_id).get("errand_lines", {})
+	if lines.is_empty() or farm.tractor_lock_for(who) == "":
+		return ""
+	return str(lines["fetch" if farm.tractor_job <= GameState.TRACTOR_JOB_PICK_UP else "fit"])
+
+
+## Read the first currently available explicit quest for this character. None while their errand
+## line is up: one thing at a time, and the first quests need the dome, which needs the tractor.
 static func offer(farm: Node, npc_id: String, who: String) -> Dictionary:
-	if npc_id not in IDS or who == "" or who == GameState.MANAGER_ID or farm.robots.has(who):
+	if npc_id not in IDS or who == "" or who == GameState.MANAGER_ID or farm.robots.has(who) or errand_line(farm, npc_id, who) != "":
 		return {}
 	for quest: Dictionary in QuestEngine.quests():
 		if quest.get("giver") == npc_id and quest.get("accept", false) and _offer_holds(farm, quest, who, GameClock.get_day_index()):
@@ -367,17 +407,37 @@ static func gifted_today(farm: Node, npc_id: String, player_id: String) -> bool:
 	return int(bond(farm, npc_id, player_id)["fired"].get("gift", -1)) == GameClock.get_day_index()
 
 
-static func record_gift(farm: Node, npc_id: String, crop_id: String, player_id: String) -> void:
+## What this character makes of a crop or a dish: "liked", "neutral" or "disliked".
+static func gift_kind(npc_id: String, item_id: String) -> String:
+	var gifts: Dictionary = definition(npc_id)["gifts"]
+	var dishes: Dictionary = gifts.get("dishes", {})
+	for kind: String in ["liked", "disliked"]:
+		if item_id in gifts[kind] or item_id in dishes.get(kind, {}):
+			return kind
+	return "neutral"
+
+
+## What they say to it. A dish has a line of its own.
+static func gift_reply(npc_id: String, item_id: String) -> String:
+	var gifts: Dictionary = definition(npc_id)["gifts"]
+	var kind: String = gift_kind(npc_id, item_id)
+	if gifts.has("dishes") and not Cooking.recipe(item_id).is_empty():
+		return gifts["dishes"]["neutral"] if kind == "neutral" else gifts["dishes"][kind][item_id]
+	return gifts["replies"][kind]
+
+
+## How it went when this player gave them this before, or "" if they never have.
+static func gift_known(farm: Node, npc_id: String, item_id: String, player_id: String) -> String:
+	return gift_kind(npc_id, item_id) if bond(farm, npc_id, player_id)["fired"].has(GAVE + item_id) else ""
+
+
+static func record_gift(farm: Node, npc_id: String, item_id: String, player_id: String) -> void:
 	if FarmCommands.guest:
 		return
-	var gifts: Dictionary = definition(npc_id)["gifts"]
-	var kind: String = "neutral"
-	if crop_id in gifts["liked"]:
-		kind = "liked"
-	elif crop_id in gifts["disliked"]:
-		kind = "disliked"
-	bond(farm, npc_id, player_id, true)["fired"]["gift"] = GameClock.get_day_index()
-	if not event(farm, "gift", kind, player_id, npc_id):
+	var fired: Dictionary = bond(farm, npc_id, player_id, true)["fired"]
+	fired["gift"] = GameClock.get_day_index()
+	fired[GAVE + item_id] = GameClock.get_day_index()
+	if not event(farm, "gift", gift_kind(npc_id, item_id), player_id, npc_id):
 		# Even a gift without a matching trigger must sync the daily stamp.
 		farm.npc_moods_changed.emit()
 
@@ -420,7 +480,7 @@ static func _apply_trigger(farm: Node, character: Dictionary, row: Dictionary, k
 	var state: Dictionary = farm.npc_moods.get_or_add(npc_id, _normal(character))
 	var changed: bool = false
 	# Both episodes can happen today. Only the mood follows each turn (slice 376; Roz's stakes, slice 381).
-	var turns: Array = {"tibby": ["case_wrong", "quest_done"], "roz": ["stake_off", "quest_done"], "rill": ["quest_done"]}.get(npc_id, [])
+	var turns: Array = {"tibby": ["case_wrong", "quest_done"], "roz": ["stake_off", "quest_done"], "rill": ["quest_done"], "ondine": ["quest_done"], "nana": ["quest_done"]}.get(npc_id, [])
 	var case_change: bool = row["on"] in turns and state["mood"] != row["mood"]
 	if case_change or int(state["fired"].get(key, -1)) != day:
 		state["fired"][key] = day

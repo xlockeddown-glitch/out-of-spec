@@ -151,51 +151,20 @@ static func zone_sweep(seeds: Array[int], days: Array[int]) -> Dictionary:
 	return {"fallback": fallback, "scatter": scatter}
 
 
-## Replays the connectivity decision with the original stream, carve and finds.
+## True when a floor that should come from a drawn plan (Mine, Ice, Aquifer) fell back to its old carve.
 static func fell_back(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> bool:
 	if depth < 2 or depth > FALLBACK_DEPTHS.get(zone, 0):
 		return false
-	if zone == AquiferDepth.ZONE:
-		return not layout_data.has("basins")
-	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
-	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL]
-	var rooms: Array[Rect2i] = layout_data["rooms"]
-	var grid: PackedStringArray = candidate_grid(zone, depth, world_seed, day, layout_data)
-	if zone == MineDepth.ZONE:
-		var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
-		var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-		var mouths: Array[Vector2i] = [Vector2i(8, west_y), Vector2i(15, east_y), Vector2i(11, 5)]
-		used.append_array(ZoneDepth._kept_clear(depth))
-		for fall: Dictionary in layout_data["rockfalls"]:
-			used.append(fall["cell"])
-		var finds: Array = MineDepth._finds(base, grid, rooms, used, depth)
-		return not MineDepth._shafts_connected(grid, used, mouths, finds)
-	if IceDepth.has_way_down(depth):
-		used.append(ZoneDepth.HATCH_CELL)
-	var cavern_finds: Array = IceDepth._finds(base, grid, rooms, used, depth)
-	return not IceDepth._caverns_connected(grid, used, cavern_finds)
+	return not layout_data.has("plan")
 
 
-## The grid the new carve (Mine shafts, Ice caverns) would give; empty for other zones.
+## The grid the drawn plan (Mine, Ice) would give; empty for other zones.
 static func candidate_grid(zone: String, depth: int, world_seed: int, day: int, layout_data: Dictionary) -> PackedStringArray:
 	var base: int = ZoneDepth.stream(world_seed, zone, depth, day)
 	if zone == MineDepth.ZONE:
-		var rooms: Array[Rect2i] = layout_data["rooms"]
-		var cells: Array = MineDepth._blank_cells()
-		for room: Rect2i in rooms:
-			MineDepth._carve(cells, room)
-		for area: Rect2i in MineDepth.CARVES:
-			MineDepth._carve(cells, area)
-		var west_y: int = 9 + ZoneDepth.draw(base, 30, 2)
-		var east_y: int = 9 + ZoneDepth.draw(base, 31, 2)
-		MineDepth._carve(cells, Rect2i(8, west_y, 5, 2))
-		MineDepth._carve(cells, Rect2i(11, east_y, 5, 2))
-		MineDepth._carve_shafts(cells, base, depth)
-		return MineDepth._join(cells)
+		return MinePlans.floor_for(world_seed, depth, day)["grid"]
 	if zone == IceDepth.ZONE:
-		var cavern_cells: Array = IceDepth._blank_cells()
-		IceDepth._carve_caverns(cavern_cells, base)
-		return IceDepth._join(cavern_cells)
+		return MinePlans.build(IcePlans.plan_for(world_seed, depth, day), base, depth)["grid"]
 	return PackedStringArray()
 
 
@@ -255,6 +224,27 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var pump_site: RiverPumpSite = RiverPumpSite.build()  # slice 389
 	_scene_colliders(result, pump_site, Transform3D.IDENTITY)
 	pump_site.free()
+	var meter: BuyingMeter = BuyingMeter.build()  # slice 407, with its bench out
+	meter.refresh("quiet", { "ending": "quiet", "bench_day": 0 }, 0)
+	_scene_colliders(result, meter, Transform3D.IDENTITY)
+	meter.free()
+	var camp: GroundfallCamp = GroundfallCamp.build()  # slice 416
+	_scene_colliders(result, camp, Transform3D.IDENTITY)
+	camp.free()
+	var b_shift: BShiftHatch = BShiftHatch.build()  # slice 420
+	_scene_colliders(result, b_shift, Transform3D.IDENTITY)
+	b_shift.free()
+	var cold_bridge: SticksBridge = SticksBridge.build()  # slice 421
+	_scene_colliders(result, cold_bridge, Transform3D.IDENTITY)
+	cold_bridge.free()
+	var quiet_house: QuietHouseDoor = QuietHouseDoor.build()  # slice 422
+	_scene_colliders(result, quiet_house, Transform3D.IDENTITY)
+	quiet_house.free()
+	var quill_ship: QuillShip = QuillShip.build()  # slice 408
+	_scene_colliders(result, quill_ship, Transform3D.IDENTITY)
+	quill_ship.free()
+	for prop: Rect2 in WonkyColony.footprints():  # the collapse: not solid, but nobody wants them in a lane
+		_box(result, prop.get_center(), prop.size * 0.5, "wonky colony")
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
@@ -298,6 +288,12 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 		result[pad] = _xz((world.get_node(pad) as Node3D).position)
 	result["The Maybe"] = MaybeShed.PARK_AT
 	result["Marmalade sighting mark"] = ClaimCase.MARK_AT  # slice 381
+	result["laundry pod hatch"] = GroundfallCase.HATCH_AT  # slice 416
+	result["camp table"] = VoteCase.TABLE_AT + Vector2(-4.75, 3.0)  # slice 418: where a rover parks for it
+	result["B Shift hatch"] = SticksCase.HATCH_AT  # slice 420
+	result["long table"] = SticksBridge.TABLE_STAND_AT  # slice 421
+	result["Quiet House door"] = QuietCase.DOOR_AT  # slice 422: a player on foot goes the last 2 m
+	result["Quill ship"] = SecondCase.spot(SecondCase.CLOCK_KEEPER) + Vector2(0.0, 1.5)  # in front of Ballast, not inside it  # slice 408: a player on foot goes the last 2 m
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.

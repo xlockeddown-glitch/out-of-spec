@@ -143,6 +143,16 @@ static func reset() -> void:
 	_occupied.clear()
 
 
+## The cells this look has dressed on `world_seed`, or {} when it hasn't been laid out.
+static func laid_out(world_seed: int) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	if _ready_grid and world_seed == _seed:
+		for piece: Dictionary in _pieces:
+			for cell: Vector2i in _cells(piece.at, piece.radius):
+				out[cell] = true
+	return out
+
+
 ## File lookup is confined to rendering and the asset completeness test.
 static func model_path(kind: StringName) -> String:
 	return ROOT + String(kind) + ".glb"
@@ -199,7 +209,9 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 	SurfaceScatter._mark_biomes(_blocked)
 	# Reopening the farm circle opened these too.
 	for feet: Dictionary in [FarmYard.landmark_footprints(), MaybeShed.landmark_footprints(),
-			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
+			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
+			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints()]:
 		SurfaceScatter._mark_footprints(_blocked, feet)
 	for box: Vector4 in BiomeData.spots(world_seed):
 		SurfaceScatter._mark_box(_blocked, Vector2(box.x, box.y), Vector2(box.z, box.w))
@@ -565,6 +577,8 @@ var _members: Array[Array] = []
 var _patch_data: Dictionary[int, Color] = {}
 var _poses: Array[Transform3D] = []
 var _by_cell: Dictionary[Vector2i, Array] = {}
+## Where Nana Bea's pod stands, so no bed grows through it.
+var _pod_cells: Array[Vector2i] = []
 
 
 func _ready() -> void:
@@ -572,7 +586,13 @@ func _ready() -> void:
 	GameState.terrain_changed.connect(_refresh)
 	GameState.stone_changed.connect(_refresh)
 	GameState.structures_changed.connect(_refresh)
+	GameState.second_changed.connect(_on_second_changed)
 	GameState.world_seed_changed.connect(_rebuild, CONNECT_DEFERRED)
+
+
+func _on_second_changed() -> void:
+	if PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)) != _pod_cells:
+		_refresh()
 
 
 func _rebuild() -> void:
@@ -670,10 +690,19 @@ func build(world_seed: int) -> void:
 ## Repack visible instances on edits only. Patches share the same footprint index.
 func _refresh() -> void:
 	var hidden: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, GameState.structures]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:
 		for cell: Vector2i in edits:
 			for index: int in _by_cell.get(cell, []):
 				hidden[index] = true
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
+			for index: int in _by_cell.get(cell, []):
+				hidden[index] = true
+	_pod_cells = PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state))
+	for cell: Vector2i in _pod_cells:
+		for index: int in _by_cell.get(cell, []):
+			hidden[index] = true
 	for group: int in _batches.size():
 		var multi := _batches[group]
 		var shown := 0

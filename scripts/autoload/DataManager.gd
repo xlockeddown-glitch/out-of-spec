@@ -26,10 +26,13 @@ const DATA_FILES: Dictionary = {
 	&"character_tibby": "res://data/character_tibby.json",
 	&"character_roz": "res://data/character_roz.json",
 	&"character_rill": "res://data/character_rill.json",
+	&"character_ondine": "res://data/character_ondine.json",
+	&"character_nana": "res://data/character_nana.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
 	&"sensor_drift_config": "res://data/sensor_drift_config.json",
+	&"lab_handbook": "res://data/lab_handbook.json",
 	&"glitches": "res://data/glitches.json",
 	&"day_night": "res://data/day_night.json",
 	&"dialogue_dispatches": "res://data/dialogue_dispatches.json",
@@ -42,15 +45,42 @@ const DATA_FILES: Dictionary = {
 	&"props": "res://data/props.json",
 	&"skills": "res://data/skills.json",
 	&"robots": "res://data/robots.json",
+	&"jig_lines": "res://data/jig_lines.json",
 	&"quests": "res://data/quests.json",
 	&"maybe_cases": "res://data/maybe_cases.json",
+	&"hygrometer_case": "res://data/hygrometer_case.json",
+	&"survey_case": "res://data/survey_case.json",
+	&"second_opinion": "res://data/second_opinion.json",
+	&"who_is_lost": "res://data/who_is_lost.json",
+	&"three_rings": "res://data/three_rings.json",
+	&"kindest_liar": "res://data/kindest_liar.json",
+	&"nana_at_large": "res://data/nana_at_large.json",
+	&"singing_cave": "res://data/singing_cave.json",
 	&"claim_case": "res://data/claim_case.json",
 	&"well_rig": "res://data/well_rig.json",
 	&"river_pump": "res://data/river_pump.json",
 	&"water_plant": "res://data/water_plant.json",
 	&"downstream": "res://data/downstream.json",
+	&"old_standards": "res://data/old_standards.json",
+	&"line": "res://data/line.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
 	&"door_grease": "res://data/door_grease.json",
+	&"orange_seal": "res://data/orange_seal.json",
+	&"short_measure": "res://data/short_measure.json",
+	&"give_or_take": "res://data/give_or_take.json",
+	&"chet_shifts": "res://data/chet_shifts.json",
+	&"form_t4": "res://data/form_t4.json",
+	&"form_c1": "res://data/form_c1.json",
+	&"groundfall": "res://data/groundfall.json",
+	&"sticks": "res://data/sticks.json",
+	&"quiet_house": "res://data/quiet_house.json",
+	&"beds": "res://data/beds.json",
+	&"ring": "res://data/ring.json",
+	&"bridge": "res://data/bridge.json",
+	&"vote": "res://data/vote.json",
+	&"certainty": "res://data/certainty.json",
+	&"on_behalf": "res://data/on_behalf.json",
+	&"chet_errands": "res://data/chet_errands.json",
 	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
@@ -58,13 +88,20 @@ const DATA_FILES: Dictionary = {
 	&"npc_rounds": "res://data/npc_rounds.json",
 	&"fish": "res://data/fish.json",
 	&"substrates": "res://data/substrates.json",
+	&"pairing": "res://data/pairing.json",
+	&"spider_care": "res://data/spider_care.json",
 	&"decor": "res://data/decor.json",
+	&"finishes": "res://data/finishes.json",
+	&"quest_places": "res://data/quest_places.json",
+	&"coffee_truck": "res://data/coffee_truck.json",
+	&"showpieces": "res://data/showpieces.json",
+	&"show_tarantulas": "res://data/show_tarantulas.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
 ## Records missing a required field are skipped with a warning.
 const RECORD_SECTIONS: Dictionary = {
-	&"pets": { "species": ["name", "min_level", "trust", "cost", "source_animals", "speech"] },
+	&"pets": { "species": ["name", "speech"] },
 	# Alien morphs carry nulls for values the art bible hasn't defined yet, so
 	# numeric fields are checked where they are used, not here.
 	&"tarantula_species": {
@@ -78,6 +115,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"audit_fines": ["title", "credit_penalty"],
 	},
 	&"sensor_drift_config": {},
+	&"lab_handbook": { "entries": ["word", "plain", "more", "see", "farm"] },
 	&"glitches": {},
 	&"day_night": {},
 	&"items": {},
@@ -104,6 +142,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"effects": ["display_name", "skill", "full"],
 		"unlocks": ["display_name", "skill", "level"],
 	},
+	&"jig_lines": {},
 	&"robots": {
 		"frames": ["display_name", "id_prefix", "required_standard", "sensors"],
 		"jobs": ["skill_gate"],
@@ -127,7 +166,10 @@ const RECORD_SECTIONS: Dictionary = {
 		"": ["name", "position"],
 	},
 	&"substrates": { "substrates": ["name", "price", "likes"] },
+	&"finishes": { "finishes": ["kind", "name", "price", "line"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
+	&"showpieces": { "pieces": ["name", "price", "wide", "deep", "height", "blurb", "press", "verb"] },
+	&"show_tarantulas": { "species": ["name", "scientific", "card", "from", "price", "habit", "inside_m", "home", "fact", "source"] },
 	&"fish": {
 		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],
 		"spots": ["name", "min_level", "xp_source"],
@@ -277,6 +319,11 @@ func _load_table(table: StringName, path: String) -> bool:
 		var ending_problem: String = MaybeCase.ending_problem(get_value(table, "ending"))
 		if ending_problem != "":
 			push_warning("DataManager[maybe_cases] %s: %s" % [path, ending_problem])
+
+	if table == QuestEngine.TABLE:
+		var pace_problem: String = QuestQueue.pace_problem(get_value(table, QuestQueue.PACE))
+		if pace_problem != "":
+			all_ok = _fail(table, "%s: %s" % [path, pace_problem]) and all_ok
 
 	print_verbose("DataManager: %s loaded." % table)
 	return all_ok

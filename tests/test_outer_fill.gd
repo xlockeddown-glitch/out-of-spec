@@ -3,6 +3,7 @@ extends RefCounted
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
+const PINNED: Array = [[1, 381, 2679182240], [2, 324, 2262243276], [4, 372, 2098460485], [357, 334, 34924787]]  # [seed, pieces, hash]; recorded again for slice 408, whose landing ground is kept clear of small rocks and road edges, which the fill lays itself round (before: 383, 334, 374, 328 pieces)
 
 func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()
@@ -23,7 +24,7 @@ func test_seeded_clearance_and_spaced_clumps() -> String:
 	return problem
 
 
-func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
+func _check_layout(list: Array[Dictionary], world_seed: int, clumps_needed: bool = true) -> String:
 	var blocked := SurfaceScatter.keep_clear(world_seed, true)
 	blocked.merge(BigScatter.keep_clear(world_seed, true, true))
 	for rock: Dictionary in BigScatter.props(world_seed):
@@ -91,8 +92,8 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 		for cell: Vector2i in cells:
 			if blocked.has(cell) or BiomeMarkers.is_blocked_cell(cell) or not cell in p.cells:
 				return "Reserved or untracked cell %s at %s" % [cell, at]
-		if p.site == "downlink" and at.y - r <= LandingDressing.GANTRY_Z_M:
-			return "Downlink must be beyond the gantry at %s" % at
+		if p.site == "downlink" and at.y - r <= LandingDressing.SLAB_AT.y + LandingDressing.SLAB_HALF_M + 1.0:
+			return "Downlink must be beyond the shuttle's slab at %s" % at
 		if p.site != "":
 			counts[p.site] = int(counts.get(p.site, 0)) + 1
 		elif list[p.cluster].site != "":
@@ -111,7 +112,7 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 		for start: int in clumps:
 			if list[start].biome == biome:
 				groups += 1
-		if groups < (6 if biome == OuterFill.L else 2):
+		if clumps_needed and groups < (6 if biome == OuterFill.L else 2):
 			return "Too few clumps in %s: %d" % [biome, groups]
 	for start: int in clumps:
 		var centre: Vector2 = list[start].at
@@ -172,7 +173,7 @@ func test_live_seed_and_stale_masks() -> String:
 				break
 		if not found:
 			return "Missing full-size ridge landmark near %s" % target
-	# A site beside the windsock leaves the far side of the gantry looking empty.
+	# A site beside the windsock leaves the far side of the slab looking empty.
 	var downlink: Vector2 = OuterFill.SITES[OuterFill.P]["downlink"]
 	for p: Dictionary in clean:
 		if p.site == "downlink" and p.model == "relay_mast" and p.at.distance_to(downlink) <= 2.0:
@@ -290,3 +291,33 @@ func _visible(fill: OuterFill) -> int:
 	for node: MultiMeshInstance3D in fill.find_children("*", "MultiMeshInstance3D", true, false):
 		count += node.multimesh.visible_instance_count
 	return count
+
+## Seeds that once gave up on a landmark (salvage 3, 9, 23; pond 20, 122; pond 42) and a few more.
+func test_every_landmark_finds_a_site_on_every_seed() -> String:
+	var fill := OuterFill.new()
+	var problem := ""
+	for world_seed: int in [3, 9, 20, 23, 42, 122, 5, 11, 77, 2025]:
+		fill.layout(world_seed)
+		problem = _check_layout(fill.pieces, world_seed, false)  # a seed that needed the sweep may be short of clumps
+		if problem != "":
+			problem = "%d: %s" % [world_seed, problem]
+			break
+	fill.free()
+	return problem
+
+
+## Seeds that always worked are laid out exactly as before: saved worlds depend on it.
+func test_seeds_that_worked_are_unchanged() -> String:
+	var fill := OuterFill.new()
+	var problem := ""
+	for pin: Array in PINNED:
+		fill.layout(pin[0])
+		# Not the exact positions: the last decimals of a sine differ between Windows and Linux.
+		var kept: Array = []
+		for piece: Dictionary in fill.pieces:
+			kept.append([str(piece.model), str(piece.site), piece.cells])
+		if fill.pieces.size() != pin[1] or str(kept).hash() != pin[2]:
+			problem = "Seed %d was laid out differently: %d pieces, hash %d" % [pin[0], fill.pieces.size(), str(kept).hash()]
+			break
+	fill.free()
+	return problem

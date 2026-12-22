@@ -211,12 +211,26 @@
       "liked": "[PLACEHOLDER] Biscuit reed! Good solid crunch. You can eat it over a parts tray and hear where the crumbs land.",
       "neutral": "[PLACEHOLDER] Thanks, Doc. I'll clear a bit of bench for that.",
       "disliked": "[PLACEHOLDER] Oh, bubble pods. I'd have to eat those with a drip tray under my chin. Thanks all the same."
+    },
+    "dishes": {
+      "liked": {
+        "squash_slices": "[PLACEHOLDER] Not hungry, me. I'll just see if they stack level. No. Better have the top one. And that one.",
+        "reed_loaf": "[PLACEHOLDER] I've eaten, Doc. I'll only tidy the crust off for you. And the other crust. And what's holding them apart."
+      },
+      "disliked": {
+        "pod_mash": "[PLACEHOLDER] Pod mash. So somebody's already popped them. That's worse, somehow. Thanks all the same."
+      },
+      "neutral": "[PLACEHOLDER] A whole dish? Not that I'm hungry. Set it down there, mind the tray of screws."
     }
+  },
+  "errand_lines": {
+    "fetch": "[PLACEHOLDER] Your tractor's fine, Doc. It's missing a drive coupling, that's all, and I left the good one on the field cal pad. Follow the lights, it's no distance.",
+    "fit": "[PLACEHOLDER] That's the one, Doc. On the tractor with it. Push till it clicks, then get in and stop being polite to it."
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] Still thinking about that biscuit reed. Best lunch this bay has seen in a while.",
-    "gift_disliked": "[PLACEHOLDER] If you bring me bubble pods again, I'll fetch the rag first. Saves reaching with both hands full.",
+    "gift_liked": "[PLACEHOLDER] Still thinking about what you brought me. Best lunch this bay has seen in a while.",
+    "gift_disliked": "[PLACEHOLDER] If you bring me pods again, I'll fetch the rag first. Saves reaching with both hands full.",
     "quest_done": "[PLACEHOLDER] Good of you to do that job, Doc. I gave the bench a thump in your honor.",
     "quest_declined": "[PLACEHOLDER] That favor I asked about? I've put the sheet under the wrench, out of the way.",
     "quest_ignored": "[PLACEHOLDER] The little favor slip's curled up at the corners. I'll put a fresh one out when I need it."

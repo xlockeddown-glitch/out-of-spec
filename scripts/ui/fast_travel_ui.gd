@@ -1,19 +1,20 @@
 class_name FastTravelUI
 extends Control
 ## The dome console's panel (docs/design/zones.md section 8.1, build step 7):
-## the zones a player can go to, each with a button. It looks like QuestsUI. The
+## the zones a player can go to, each with a button. Its frame is DomeShell. The
 ## soft gate (section 7.1) is one more press: a place the lab level is under says
 ## why, and the second press goes. The command is the host's (`fast_travel`); the
 ## screen then changes to the zone's scene. Esc closes it.
 
-const TEAL: Color = SkillsUI.TEAL
-const TEXT: Color = SkillsUI.TEXT
-const DIM: Color = SkillsUI.DIM
 ## How long a guest waits for the host's farm to show the new place.
 const WAIT_S: float = 3.0
+## How wide a "Go" is, so it is easy to hit [PLACEHOLDER].
+const GO_WIDE: float = 90.0
 
 var _rows: VBoxContainer
 var _status: Label
+var _shell: DomeShell
+var _sitter_chip: PanelContainer
 ## The lab sitter's line and button (zones section 9, build step 11).
 var _sitter_label: Label
 var _sitter_button: Button
@@ -34,52 +35,34 @@ var _shown: Array[Dictionary] = []
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(760, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label(FastTravel.text("title"), TEAL, 30))
-	column.add_child(PlanBoardUI._label(FastTravel.text("hint"), DIM, 18))
+	_shell = DomeShell.new(self, FastTravel.text("title"), DomeShell.WIDE)
+	var places: VBoxContainer = DomeShell.card(_shell.body)
+	places.add_child(ScopeTheme.label(FastTravel.text("hint"), ScopeTheme.INK_MUTED, 18))
 	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override(&"separation", 8)
-	column.add_child(_rows)
-	column.add_child(PlanBoardUI._label(LabSitter.text("title"), TEAL, 20))
-	var sitter := HBoxContainer.new()
-	_sitter_label = PlanBoardUI._label("", TEXT, 18)
-	_sitter_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sitter_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sitter.add_child(_sitter_label)
+	_rows.add_theme_constant_override(&"separation", 6)
+	places.add_child(_rows)
+	var sitter: VBoxContainer = DomeShell.card(_shell.body)
+	_sitter_chip = DomeShell.chip("", DomeShell.OFF)
+	sitter.add_child(DomeShell.row(DomeShell.head(LabSitter.text("title")), [_sitter_chip]))
+	_sitter_label = ScopeTheme.label("", ScopeTheme.INK, 18)
+	var days_label: Label = ScopeTheme.label(LabSitter.text("days_label"), ScopeTheme.INK, 18)
 	# "Days" sits beside an expanding line. Autowrap would collapse it to one letter wide.
-	var days_label: Label = PlanBoardUI._label(LabSitter.text("days_label"), TEXT, 18)
 	days_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	sitter.add_child(days_label)
 	_sitter_days = OptionButton.new()
 	for count: int in range(1, LabSitter.max_days() + 1):
 		_sitter_days.add_item(SP811.integer(count))
 	_sitter_days.item_selected.connect(func(_index: int) -> void: _refresh_sitter())
-	sitter.add_child(_sitter_days)
-	_cancel_button = PlanBoardUI._button(LabSitter.text("cancel"))
+	_cancel_button = DomeShell.key(LabSitter.text("cancel"))
 	_cancel_button.pressed.connect(_on_cancel_sitter)
-	sitter.add_child(_cancel_button)
-	_sitter_button = PlanBoardUI._button(LabSitter.text("book"))
+	_sitter_button = DomeShell.key(LabSitter.text("book"))
 	_sitter_button.pressed.connect(_on_book_sitter)
-	sitter.add_child(_sitter_button)
-	column.add_child(sitter)
-	_status = PlanBoardUI._label("", TEXT, 18)
-	column.add_child(_status)
-	_close_button = PlanBoardUI._button("%s  (%s)" % [FastTravel.text("close"), Controls.key_label(&"ui_cancel")])
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	sitter.add_child(DomeShell.row(_sitter_label, [days_label, _sitter_days, _cancel_button, _sitter_button]))
+	_status = ScopeTheme.label("", ScopeTheme.INK, 18)
+	_shell.body.add_child(_status)
+	_close_button = _shell.close
 	_close_button.pressed.connect(close)
-	column.add_child(_close_button)
 	GameState.rover_place_changed.connect(_on_place_changed)
+	GameState.lifts_changed.connect(_on_place_changed)  # A friend went deeper.
 	GameState.lab_sitter_changed.connect(_on_sitter_changed)
 	GameState.one_use_changed.connect(_refresh_sitter)
 	GameClock.day_started.connect(_on_day_started)
@@ -95,7 +78,10 @@ func _on_place_changed() -> void:
 
 
 func _places() -> Array[Dictionary]:
-	return FastTravel.destinations(GameState.lab_level(), GameState.zones_unlocked)
+	var places: Array[Dictionary] = FastTravel.destinations(GameState.lab_level(), GameState.zones_unlocked)
+	for place: Dictionary in places:
+		place["deepest"] = int(GameState.deepest_depth.get(place["id"], 0))
+	return places
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -113,6 +99,7 @@ func open() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
 	_warned = ""
 	_status.text = ""
+	_shell.fit()
 	_refresh()
 	_refresh_sitter()
 	show()
@@ -142,20 +129,20 @@ func _refresh() -> void:
 		child.queue_free()
 	_shown = _places()
 	if _shown.is_empty():
-		_rows.add_child(PlanBoardUI._label(FastTravel.text("none"), DIM, 20))
+		_rows.add_child(ScopeTheme.label(FastTravel.text("none"), ScopeTheme.INK_MUTED, 20))
 		if focused >= 0:
 			_close_button.grab_focus()
 		return
 	var buttons: Array[Button] = []
 	for place: Dictionary in _shown:
-		var row := HBoxContainer.new()
-		var name_label: Label = PlanBoardUI._label(str(place["name"]), TEXT, 22)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name_label)
-		var go: Button = PlanBoardUI._button(FastTravel.text("go"))
+		var go: Button = DomeShell.key(FastTravel.text("go"))
+		go.custom_minimum_size.x = GO_WIDE
 		go.pressed.connect(_on_go.bind(place))
-		row.add_child(go)
-		_rows.add_child(row)
+		var state: PanelContainer = DomeShell.chip("READY", DomeShell.GOOD) if place["warning"] == "" else DomeShell.chip("LAB LEVEL LOW", DomeShell.CARE)
+		var after: Array[Control] = [state, go]
+		if place["deepest"] > 0:
+			after.push_front(DomeShell.chip("DEEPEST: %d" % place["deepest"], DomeShell.OFF))
+		_rows.add_child(DomeShell.row(ScopeTheme.label(str(place["name"]), ScopeTheme.INK, 22), after))
 		buttons.append(go)
 	if focused >= 0:
 		buttons[mini(focused, buttons.size() - 1)].grab_focus()
@@ -241,6 +228,7 @@ func _refresh_sitter() -> void:
 		var price: String = LabSitter.text("free_text") if free else LabSitter.text("total_text") % SP811.integer(LabSitter.total_fee(days))
 		var first: Dictionary = LabSitter.new_booking(_sitter_day(), days)
 		_sitter_label.text = LabSitter.text("offer_text") % [LabSitter.sitter_name(), LabSitter.days_text(first), price]
+	DomeShell.set_chip(_sitter_chip, "BOOKED" if booked else "NOT BOOKED", DomeShell.GOOD if booked else DomeShell.OFF)
 	_sitter_button.disabled = booked or _booking or _going
 	_sitter_days.disabled = booked or _booking or _going
 	_cancel_button.disabled = not booked or _booking or _going or LabSitter.future_days(booking, GameClock.get_day_index()) <= 0

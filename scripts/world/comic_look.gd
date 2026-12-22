@@ -17,15 +17,25 @@ const AMBIENT := Color("#B9A6E0")
 const AMBIENT_ENERGY: float = 0.42
 ## No soft edge: the engine's is grainy, and the bands would turn the grain into sparkle.
 const SHADOW_BLUR: float = 0.0
-## A hard shadow edge specks the ground and round corners with their own shadow. More normal bias
-## clears the ground; round corners need shadows cast by the far side of things (see _turn).
-const SHADOW_NORMAL_BIAS: float = 5.0
+## A hard shadow edge specks the ground and round corners with their own shadow, so shadows are
+## cast by the far side of things (see _turn). That needs little normal bias. More lifts the ground
+## into the sliver of shade under a rounded foot, thinner than the shadow map can draw: at 5 it
+## came out as dots along the sunny side.
+const SHADOW_NORMAL_BIAS: float = 1.0
+const RIM: Shader = preload("res://assets/shaders/comic_rim.gdshader")
+const SPRITE_RIM: Shader = preload("res://assets/shaders/comic_sprite_rim.gdshader")
+## See-through things that get a line of their own while the look is on (see outline).
+const OUTLINED: StringName = &"comic_outlined"
 const HATCH: float = 0.38
 const HALFTONE: float = 0.03
 const ENTER_S: float = 0.8
 const LEAVE_S: float = 0.4
 
 var _camera: Camera3D
+var _scope: Node
+## The things given a line now, and the overlay each had before.
+var _rimmed: Dictionary[GeometryInstance3D, Material] = {}
+var _rims: Array[ShaderMaterial] = []
 var _ink := ShaderMaterial.new()
 var _amount: float = 1.0
 var _ramp: Tween
@@ -75,6 +85,19 @@ static func leave(camera: Camera3D, ramp_s: float = 0.0) -> void:
 		look._remove()
 
 
+## Marks water, glass or a picture for a quiet outline, since they are drawn after the ink. Call it
+## before enter(). For a box or a flat square (MeshInstance3D), or a Sprite3D with one still picture.
+static func outline(thing: GeometryInstance3D) -> void:
+	thing.add_to_group(OUTLINED)
+
+
+## Only cameras that see these layers get the look.
+func show_on(seen: int) -> void:
+	layers = seen
+	for rim: ShaderMaterial in _rims:
+		rim.set_shader_parameter(&"seen_on", seen)
+
+
 ## How much of the look shows, 0 to 1. At 0 the place looks as it does with the setting off.
 ## Only Full fades; Light and Off change at once.
 func set_amount(to: float, ramp_s: float = 0.0) -> void:
@@ -93,6 +116,7 @@ func _set_up(camera: Camera3D, scope: Node) -> void:
 	name = NODE_NAME
 	visible = false
 	_camera = camera
+	_scope = scope
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	mesh = quad
@@ -155,7 +179,8 @@ func _apply() -> void:
 	_turn(now != Level.OFF and _amount > 0.0)
 	if not _on:
 		return
-	_ink.set_shader_parameter(&"amount", _amount)
+	for paint: ShaderMaterial in _rims + ([_ink] as Array[ShaderMaterial]):
+		paint.set_shader_parameter(&"amount", _amount)
 	# Light never gets the hatch or the dots: their settings are taken off, not set to 0.
 	var full: bool = now == Level.FULL
 	_ink.set_shader_parameter(&"depth_pairs", 4 if full else 2)
@@ -169,6 +194,7 @@ func _turn(on: bool) -> void:
 	if on == _on:
 		return
 	_on = on
+	_draw_rims(on)
 	if is_instance_valid(_camera):
 		var cute := _camera.get_node_or_null(^"CutePost") as Node3D
 		if cute != null:
@@ -189,6 +215,45 @@ func _turn(on: bool) -> void:
 		_sun.shadow_blur = SHADOW_BLUR if on else _sun_blur_before
 		_sun.shadow_reverse_cull_face = on or _sun_reversed_before
 		_sun.shadow_normal_bias = SHADOW_NORMAL_BIAS if on else _sun_normal_bias_before
+
+
+func _draw_rims(on: bool) -> void:
+	for thing: Variant in _rimmed:
+		if is_instance_valid(thing):
+			(thing as GeometryInstance3D).material_overlay = _rimmed[thing]
+	_rimmed.clear()
+	_rims.clear()
+	if not on or not is_instance_valid(_scope) or not is_inside_tree():
+		return
+	for node: Node in get_tree().get_nodes_in_group(OUTLINED):
+		var thing := node as GeometryInstance3D
+		if thing == null or not _scope.is_ancestor_of(thing):
+			continue
+		var rim: ShaderMaterial = _rim_for(thing)
+		if rim == null:
+			continue
+		rim.set_shader_parameter(&"seen_on", layers)
+		# Over the thing itself: both lie at the same depth.
+		rim.render_priority = 1
+		_rimmed[thing] = thing.material_overlay
+		thing.material_overlay = rim
+		_rims.append(rim)
+
+
+static func _rim_for(thing: GeometryInstance3D) -> ShaderMaterial:
+	var rim := ShaderMaterial.new()
+	if thing is Sprite3D:
+		rim.shader = SPRITE_RIM
+		rim.set_shader_parameter(&"picture", (thing as Sprite3D).texture)
+		rim.set_shader_parameter(&"billboard", (thing as Sprite3D).billboard == BaseMaterial3D.BILLBOARD_ENABLED)
+		return rim
+	if not thing is MeshInstance3D or (thing as MeshInstance3D).mesh == null:
+		return null
+	var box: AABB = (thing as MeshInstance3D).mesh.get_aabb()
+	rim.shader = RIM
+	rim.set_shader_parameter(&"middle", box.get_center())
+	rim.set_shader_parameter(&"half_size", box.size * 0.5)
+	return rim
 
 
 ## Whatever takes this node out of the tree, a shared sun or environment is put back.

@@ -2,7 +2,8 @@ extends RefCounted
 ## Slice 426: the inked comic look. It comes and goes without leaving a trace on the scene, only
 ## Full hatches, and its setting stays on this computer.
 
-const SHADERS: Array[String] = ["res://assets/shaders/comic_post.gdshader", "res://assets/shaders/comic_sky.gdshader"]
+const SHADERS: Array[String] = ["res://assets/shaders/comic_post.gdshader", "res://assets/shaders/comic_sky.gdshader",
+	"res://assets/shaders/comic_rim.gdshader", "res://assets/shaders/comic_sprite_rim.gdshader"]
 ## Everything that saves or sends game state.
 const SHARED: Array[String] = ["SaveGame", "FarmSync", "GameState", "CoopSync"]
 
@@ -150,7 +151,10 @@ func test_only_full_hatches() -> String:
 
 func test_reduced_effects_hold_it_at_light() -> String:
 	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+		GameSettings.set_comic_look(2)
 		var look: ComicLook = ComicLook.enter(camera, place, 0.0)
+		if (look.material_override as ShaderMaterial).get_shader_parameter(&"hatch") == null:
+			return "Full does not hatch, so there is nothing to hold back"
 		GameSettings.set_reduced_effects(true)
 		if ComicLook.level() != ComicLook.Level.LIGHT or GameSettings.comic_look() != 2:
 			return "Reduced effects do not hold Full at Light and keep the pick"
@@ -164,6 +168,7 @@ func test_reduced_effects_hold_it_at_light() -> String:
 
 func test_leaving_full_in_mid_fade_finishes_the_fade() -> String:
 	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+		GameSettings.set_comic_look(2)
 		var look: ComicLook = ComicLook.enter(camera, place, 5.0)
 		if look.visible:
 			return "The fade in did not start at nothing"
@@ -192,8 +197,20 @@ func test_the_world_lands_on_whole_pixels() -> String:
 
 func test_the_setting_is_kept_here_and_nowhere_else() -> String:
 	return _with_settings(func() -> String:
-		if GameSettings.comic_look() != 2:
-			return "A new player does not start on Full"
+		if GameSettings.comic_look() != 1:
+			return "A new player does not start on Light"
+		var older := ConfigFile.new()
+		older.set_value("screen", "vsync", false)
+		older.save(GameSettings.path)
+		GameSettings.reset()
+		if GameSettings.comic_look() != 1:
+			return "A settings file from before the look does not start on Light"
+		# Light is written down when it is picked, though it is also what it starts on.
+		GameSettings.set_comic_look(1)
+		var kept := ConfigFile.new()
+		kept.load(GameSettings.path)
+		if kept.get_value("look", "comic", -1) != 1:
+			return "Picking Light was not written down"
 		for picked: int in [0, 1, 2]:
 			GameSettings.set_comic_look(picked)
 			GameSettings.reset()
@@ -202,13 +219,13 @@ func test_the_setting_is_kept_here_and_nowhere_else() -> String:
 		GameSettings.set_comic_look(9)
 		if GameSettings.comic_look() != 2:
 			return "A level that does not exist was kept"
-		for saved: Array in [[7, 2], [-3, 0]]:
+		for saved: Array in [[7, 2], [-3, 0], ["full", 1], [true, 1], [2.0, 1]]:
 			var file := ConfigFile.new()
 			file.set_value("look", "comic", saved[0])
 			file.save(GameSettings.path)
 			GameSettings.reset()
 			if GameSettings.comic_look() != saved[1]:
-				return "A saved %d read as %d, not %d" % [saved[0], GameSettings.comic_look(), saved[1]]
+				return "A saved %s read as %d, not %d" % [saved[0], GameSettings.comic_look(), saved[1]]
 		for file: String in SHARED:
 			var text: String = FileAccess.get_file_as_string("res://scripts/autoload/%s.gd" % file)
 			if text == "":
@@ -218,37 +235,85 @@ func test_the_setting_is_kept_here_and_nowhere_else() -> String:
 		return "")
 
 
-func test_the_pause_menu_goes_round_the_levels() -> String:
+func test_the_settings_row_picks_each_level() -> String:
 	return _with_settings(func() -> String:
-		var pause := PauseUI.new()
-		(Engine.get_main_loop() as SceneTree).root.add_child(pause)
-		var body := VBoxContainer.new()
-		pause.add_child(body)
-		pause._add_brochure_row(body)
-		var button := body.find_child("BrochureStyleButton", true, false) as Button
-		var seen: Array[String] = []
-		if button != null:
-			for i: int in 3:
-				seen.append(button.text)
-				button.pressed.emit()
-			GameSettings.set_reduced_effects(true)
-			button.pressed.emit()
-			button.pressed.emit()
-			button.pressed.emit()
-			seen.append(button.text)
-		pause.free()
-		var wanted: Array[String] = ["Brochure Style: Full", "Brochure Style: Off", "Brochure Style: Light",
-			"Brochure Style: Full (Light while effects are reduced)"]
-		return "" if seen == wanted else "The button read %s" % [seen])
+		var rows := SettingsRows.new(true)
+		(Engine.get_main_loop() as SceneTree).root.add_child(rows)
+		rows.refresh()
+		var seen: Array[String] = [rows.brochure_label.text]
+		for which: int in [2, 0, 1, 2]:
+			rows.brochure_keys[which].pressed.emit()
+			seen.append(rows.brochure_label.text)
+			if GameSettings.comic_look() != which:
+				seen.append("%s was not picked" % ComicLook.NAMES[which])
+		rows.reduced_effects.button_pressed = true
+		seen.append(rows.brochure_label.text)
+		rows.free()
+		var wanted: Array[String] = ["Brochure Style: Light", "Brochure Style: Full", "Brochure Style: Off",
+			"Brochure Style: Light", "Brochure Style: Full", "Brochure Style: Full (Light while effects are reduced)"]
+		return "" if seen == wanted else "The row read %s" % [seen])
 
 
-func test_the_pause_menu_has_no_brochure_row_until_a_place_exists() -> String:
+func test_the_settings_have_no_brochure_row_until_a_place_exists() -> String:
 	return _with_settings(func() -> String:
-		var pause := PauseUI.new()
-		(Engine.get_main_loop() as SceneTree).root.add_child(pause)
-		var found: bool = pause.find_child("BrochureStyleButton", true, false) != null
-		pause.free()
-		return "" if found == ComicLook.PLACES_IN_BUILD else "The brochure button is %s with PLACES_IN_BUILD %s" % ["shown" if found else "hidden", ComicLook.PLACES_IN_BUILD])
+		var rows := SettingsRows.new()
+		var shown: bool = not rows.brochure_keys.is_empty() or rows.brochure_label != null
+		rows.free()
+		return "" if shown == ComicLook.PLACES_IN_BUILD else "The brochure row is %s with PLACES_IN_BUILD %s" % ["shown" if shown else "hidden", ComicLook.PLACES_IN_BUILD])
+
+
+func test_a_pad_reaches_the_brochure_row_and_leaves_it() -> String:
+	return _with_settings(func() -> String:
+		var box := VBoxContainer.new()
+		var rows := SettingsRows.new(true)
+		var below := Button.new()
+		box.add_child(rows)
+		box.add_child(below)
+		(Engine.get_main_loop() as SceneTree).root.add_child(box)
+		rows.lead_down_to(below)
+		var problem: String = ""
+		for key: Button in rows.sharpness_keys:
+			if key.get_node_or_null(key.focus_neighbor_bottom) != rows.brochure_keys[0]:
+				problem = "Down from sharpness does not reach the brochure row"
+		for key: Button in rows.brochure_keys:
+			if key.get_node_or_null(key.focus_neighbor_top) != rows.sharpness_keys[0] or key.get_node_or_null(key.focus_neighbor_bottom) != below:
+				problem = "Up or down from %s goes nowhere good" % key.text
+		box.free()
+		return problem)
+
+
+func test_see_through_things_get_a_line_only_while_the_look_is_on() -> String:
+	return _in_a_place(func(place: Node3D, camera: IsoCamera) -> String:
+		var water := MeshInstance3D.new()
+		water.mesh = BoxMesh.new()
+		var own := StandardMaterial3D.new()
+		water.material_overlay = own
+		var star := Sprite3D.new()
+		var dust := CPUParticles3D.new()
+		var plain := MeshInstance3D.new()
+		plain.mesh = BoxMesh.new()
+		for thing: GeometryInstance3D in [water, star, dust, plain]:
+			place.add_child(thing)
+		for thing: GeometryInstance3D in [water, star, dust]:
+			ComicLook.outline(thing)
+		var look: ComicLook = ComicLook.enter(camera, place, 0.0)
+		look.show_on(4)
+		for picked: int in [1, 0, 2, 1]:
+			GameSettings.set_comic_look(picked)
+			if picked == 0:
+				if water.material_overlay != own or star.material_overlay != null:
+					return "Off keeps a line"
+				continue
+			for thing: GeometryInstance3D in [water, star]:
+				var rim := thing.material_overlay as ShaderMaterial
+				if rim == null or rim.get_shader_parameter(&"seen_on") != 4 or rim.get_shader_parameter(&"amount") != 1.0:
+					return "%s: %s has no line, or not on this camera alone" % [ComicLook.NAMES[picked], thing.get_class()]
+			if dust.material_overlay != null or plain.material_overlay != null:
+				return "Dust, or something nobody marked, got a line"
+		# One that is gone by then must not stop the rest being put back.
+		star.free()
+		ComicLook.leave(camera)
+		return "" if water.material_overlay == own else "Leaving did not give the water its own overlay back")
 
 
 func test_the_patch_opens_and_its_keys_work() -> String:
@@ -266,9 +331,10 @@ func test_the_patch_opens_and_its_keys_work() -> String:
 func _press_all(patch: ComicPatch) -> String:
 	if _quads(patch.camera) != 1:
 		return "The patch does not open in the comic look"
-	_press(patch, KEY_F1)
-	if GameSettings.comic_look() != 0:
-		return "F1 does not go on from Full to Off"
+	for wanted: int in [2, 0]:
+		_press(patch, KEY_F1)
+		if GameSettings.comic_look() != wanted:
+			return "F1 does not go on to %s" % ComicLook.NAMES[wanted]
 	_press(patch, KEY_F2)
 	if patch._split == null:
 		return "F2 does not split the screen"

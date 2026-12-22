@@ -6,7 +6,7 @@ extends Node3D
 const RANGE_M: float = 105.0
 const PAINT_LIFT_M: float = 0.035
 
-static var _meshes: Dictionary[String, PrimitiveMesh] = {}
+static var _meshes: Dictionary[String, Mesh] = {}
 static var _paint_materials: Dictionary[Color, StandardMaterial3D] = {}
 static var _materials: Dictionary[Color, StandardMaterial3D] = {}
 
@@ -84,7 +84,10 @@ func _refresh() -> void:
 			click.enabled = shown
 
 
-static func _mesh(shape: String) -> PrimitiveMesh:
+static func _mesh(shape: String) -> Mesh:
+	# A rock is a cube-built ball beside the voxel models, and round beside the soft ones.
+	if shape == "rock":
+		shape = "sphere" if CuteLook.enabled() else "voxel_ball"
 	if not _meshes.has(shape):
 		match shape:
 			"cylinder":
@@ -99,11 +102,8 @@ static func _mesh(shape: String) -> PrimitiveMesh:
 				sphere.radial_segments = 20
 				sphere.rings = 10
 				_meshes[shape] = sphere
-			"rock":
-				var rock := SphereMesh.new()
-				rock.radial_segments = 6
-				rock.rings = 3
-				_meshes[shape] = rock
+			"voxel_ball":
+				_meshes[shape] = VoxelShapes.ball(1.0, 8)
 			_:
 				_meshes[shape] = BoxMesh.new()
 	return _meshes[shape]

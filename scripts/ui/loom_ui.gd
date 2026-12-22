@@ -6,19 +6,24 @@ const GATE: String = GameState.LOOM_GATE
 ## How often (seconds) the bench rows re-read their refusal reasons while open; the
 ## signals below refresh them at once on any change.
 const BENCH_REFRESH_S: float = 0.5
+## DRIVE and CALIBRATE are as wide as each other [PLACEHOLDER].
+const KEY_WIDE: float = 120.0
 
 var robots_ui: RobotsUI
 var bench_ui: CalBenchUI
 ## Set while the card editor or bench was opened from here and not yet closed.
 var _returning: bool = false
+var _shell: DomeShell
 var _rows: VBoxContainer
 var _bench_rows: VBoxContainer
 var _close_button: Button
 var _robots_button: Button
 var _drive_buttons: Dictionary[String, Button] = {}
 var _status_labels: Dictionary[String, Label] = {}
+var _status_chips: Dictionary[String, PanelContainer] = {}
 var _bench_buttons: Dictionary[String, Button] = {}
 var _bench_labels: Dictionary[String, Label] = {}
+var _bench_chips: Dictionary[String, PanelContainer] = {}
 var _bench_note: Label
 var _bench_age: float = 0.0
 ## The bench row handed to the bench; focus goes back to it on return.
@@ -33,79 +38,69 @@ var _route_note: Label
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(820, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("LOOM", SkillsUI.TEAL, 30))
-	column.add_child(PlanBoardUI._label("ROVERS", SkillsUI.TEAL, 20))
+	_shell = DomeShell.new(self, "LOOM", DomeShell.WIDE)
+	var rovers: VBoxContainer = DomeShell.card(_shell.body)
+	_route_note = _headed(rovers, "ROVERS")
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 8)
-	column.add_child(_rows)
-	_route_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 16)
-	column.add_child(_route_note)
-	column.add_child(PlanBoardUI._label("BENCHES", SkillsUI.TEAL, 20))
-	var bench_scroll := ScrollContainer.new()
-	bench_scroll.custom_minimum_size = Vector2(0, 180)
-	bench_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bench_scroll.follow_focus = true
-	column.add_child(bench_scroll)
-	_bench_rows = VBoxContainer.new()
-	_bench_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bench_rows.add_theme_constant_override(&"separation", 6)
-	bench_scroll.add_child(_bench_rows)
-	_bench_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 16)
-	column.add_child(_bench_note)
-	column.add_child(PlanBoardUI._label("ROBOTS", SkillsUI.TEAL, 20))
-	_robots_button = PlanBoardUI._button("PROGRAM ROBOTS")
+	rovers.add_child(_rows)
+	var benches: VBoxContainer = DomeShell.card(_shell.body)
+	_bench_note = _headed(benches, "BENCHES")
+	_bench_rows = _shell.list(benches, 0.18, 260.0)
+	_robots_button = DomeShell.key("PROGRAM ROBOTS")
 	_robots_button.pressed.connect(_open_robots)
-	column.add_child(_robots_button)
-	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	DomeShell.card(_shell.body).add_child(DomeShell.row(DomeShell.head("ROBOTS"), [_robots_button]))
+	_close_button = _shell.close
 	_close_button.pressed.connect(hide)
 	GameState.routes_changed.connect(_on_routes_changed)
 	GameState.calibration_recorded.connect(_on_benches_changed.unbind(1))  # carries the record
 	GameState.upgrades_changed.connect(_on_benches_changed)
 	GameState.oirm_changed.connect(_on_benches_changed)
+	GameState.drift_exposure_changed.connect(_on_benches_changed)
 	GameState.quests_changed.connect(_on_benches_changed)
 	GameState.robots_changed.connect(_on_benches_changed)
-	column.add_child(_close_button)
 	hide()
+
+
+## A card's heading with its note beside it: on a low screen there is no line to spare under the rows.
+func _headed(card: VBoxContainer, heading: String) -> Label:
+	var title: Label = DomeShell.head(heading)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var note: Label = ScopeTheme.label("", ScopeTheme.AMBER, 16)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 16)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	row.add_child(note)
+	card.add_child(row)
+	return note
 
 
 func open() -> void:
 	_returning = false
 	_route_note.text = ""
 	_bench_note.text = ""
+	_shell.fit()
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
 	_drive_buttons.clear()
 	_status_labels.clear()
+	_status_chips.clear()
 	_stop_buttons.clear()
 	_route_start_buttons.clear()
 	_route_clear_buttons.clear()
 	_route_draft_labels.clear()
 	for id: String in _rover_ids():
-		var row := HBoxContainer.new()
-		_rows.add_child(row)
-		var status: Label = PlanBoardUI._label("", SkillsUI.TEXT, 18)
-		status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(status)
-		_status_labels[id] = status
-		var drive: Button = PlanBoardUI._button("DRIVE")
-		drive.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if _rows.get_child_count() > 0:
+			_rows.add_child(HSeparator.new())
+		_status_labels[id] = ScopeTheme.label("", ScopeTheme.INK, 18)
+		_status_chips[id] = DomeShell.chip("", DomeShell.OFF)
+		var drive: Button = DomeShell.primary(DomeShell.key("DRIVE"))
+		drive.custom_minimum_size.x = KEY_WIDE
 		drive.pressed.connect(_drive.bind(id))
-		row.add_child(drive)
 		_drive_buttons[id] = drive
+		_rows.add_child(DomeShell.row(_status_labels[id], [_status_chips[id], drive]))
 		if id != GameState.TUNNEL_ROVER:
 			_add_route_controls(id)
 	_rebuild_benches()
@@ -216,6 +211,8 @@ func _refresh(with_benches: bool = true) -> void:
 		var status: Label = _status_labels[id]
 		var line: String = "%s  ·  %s  ·  %s  ·  Driver: %s  ·  Lag ×%s" % [
 			rover_name, zone, availability, driver_name, SP811.number(GameState.get_relay_lag_multiplier(), 2)]
+		if GameState.relay_silk_word() != "":
+			line += "  ·  Silk: %s" % GameState.relay_silk_word()
 		if not tunnel:
 			var route_parts: Array[String] = []
 			if GameState.rover_routes.has(id):
@@ -232,6 +229,14 @@ func _refresh(with_benches: bool = true) -> void:
 			line += "\n" + problem
 		if status.text != line:
 			status.text = line
+		if GameState.rover_is_away(id):
+			DomeShell.set_chip(_status_chips[id], "AWAY", DomeShell.OFF)
+		elif who != "":
+			DomeShell.set_chip(_status_chips[id], "IN USE", DomeShell.CARE)
+		elif GameState.rover_routes.has(id):
+			DomeShell.set_chip(_status_chips[id], "ON ROUTE", DomeShell.GOOD)
+		else:
+			DomeShell.set_chip(_status_chips[id], "READY" if problem == "" else "PARKED", DomeShell.GOOD if problem == "" else DomeShell.OFF)
 		var button: Button = _drive_buttons[id]
 		var had_focus: bool = button.has_focus()
 		button.disabled = problem != ""
@@ -255,18 +260,15 @@ func _rebuild_benches() -> void:
 		child.queue_free()
 	_bench_buttons.clear()
 	_bench_labels.clear()
+	_bench_chips.clear()
 	for id: String in bench_instrument_ids():
-		var row := HBoxContainer.new()
-		_bench_rows.add_child(row)
-		var label: Label = PlanBoardUI._label("", SkillsUI.TEXT, 16)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		_bench_labels[id] = label
-		var btn: Button = PlanBoardUI._button("CALIBRATE")
-		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_bench_labels[id] = ScopeTheme.label("", ScopeTheme.INK, 18)
+		_bench_chips[id] = DomeShell.chip("", DomeShell.OFF)
+		var btn: Button = DomeShell.key("CALIBRATE")
+		btn.custom_minimum_size.x = KEY_WIDE
 		btn.pressed.connect(_calibrate.bind(id))
-		row.add_child(btn)
 		_bench_buttons[id] = btn
+		_bench_rows.add_child(DomeShell.row(_bench_labels[id], [_bench_chips[id], btn]))
 
 
 func _refresh_benches() -> void:
@@ -277,13 +279,22 @@ func _refresh_benches() -> void:
 		var problem: String = GameState.bench_problem(id, GameState.local_player_id)
 		var due: String = ""
 		if sensor != null:
-			due = DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today) else "Due day %d" % sensor.cal_due_day
+			due = sensor.overdue_words(today) if sensor.is_overdue(today) else "Due " + sensor.due_words()
 		var line: String = "%s  ·  %s" % [GameState.instrument_name(id, true), due]
+		if GameState.is_tagged(id):
+			line += "  ·  tagged %s, calibrating takes the tag off" % TagOut.TAG
 		if problem != "":
 			line += "  ·  " + problem
 		var label: Label = _bench_labels[id]
 		if label.text != line:
 			label.text = line
+		var late: bool = sensor != null and sensor.is_overdue(today)
+		if GameState.is_tagged(id):
+			DomeShell.set_chip(_bench_chips[id], "TAGGED OUT", DomeShell.BAD)
+		elif problem != "":
+			DomeShell.set_chip(_bench_chips[id], "NOT NOW", DomeShell.OFF)
+		else:
+			DomeShell.set_chip(_bench_chips[id], "OVERDUE" if late else "READY", DomeShell.CARE if late else DomeShell.GOOD)
 		var btn: Button = _bench_buttons[id]
 		var had_focus: bool = btn.has_focus()
 		btn.disabled = problem != ""
@@ -330,32 +341,24 @@ func _add_route_controls(id: String) -> void:
 		if GameState.rover_routes.has(id):
 			initial.assign(GameState.rover_routes[id]["stops"])
 		_draft_stops[id] = initial
-	var stops_row := HBoxContainer.new()
-	stops_row.add_theme_constant_override(&"separation", 6)
+	var stops_row := HFlowContainer.new()
+	stops_row.add_theme_constant_override(&"h_separation", 6)
+	stops_row.add_theme_constant_override(&"v_separation", 6)
 	_rows.add_child(stops_row)
 	var per_stop: Dictionary = {}
 	for stop: Dictionary in RoverAutopilot.stops():
 		var stop_id: String = str(stop["id"])
-		var btn: Button = PlanBoardUI._button("+ %s" % str(stop["name"]))
+		var btn: Button = DomeShell.key("+ %s" % str(stop["name"]))
 		btn.pressed.connect(_pick_stop.bind(id, stop_id))
 		stops_row.add_child(btn)
 		per_stop[stop_id] = btn
 	_stop_buttons[id] = per_stop
-	var action_row := HBoxContainer.new()
-	action_row.add_theme_constant_override(&"separation", 8)
-	_rows.add_child(action_row)
-	var draft_label: Label = PlanBoardUI._label("", SkillsUI.DIM, 16)
-	draft_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_row.add_child(draft_label)
-	_route_draft_labels[id] = draft_label
-	var start_btn: Button = PlanBoardUI._button("START")
-	start_btn.pressed.connect(_start_route.bind(id))
-	action_row.add_child(start_btn)
-	_route_start_buttons[id] = start_btn
-	var clear_btn: Button = PlanBoardUI._button("CLEAR")
-	clear_btn.pressed.connect(_clear_route.bind(id))
-	action_row.add_child(clear_btn)
-	_route_clear_buttons[id] = clear_btn
+	_route_draft_labels[id] = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
+	_route_start_buttons[id] = DomeShell.key("START")
+	_route_start_buttons[id].pressed.connect(_start_route.bind(id))
+	_route_clear_buttons[id] = DomeShell.key("CLEAR")
+	_route_clear_buttons[id].pressed.connect(_clear_route.bind(id))
+	_rows.add_child(DomeShell.row(_route_draft_labels[id], [_route_start_buttons[id], _route_clear_buttons[id]]))
 
 
 func _refresh_route_controls(id: String, who: String) -> void:

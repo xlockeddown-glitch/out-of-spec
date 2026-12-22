@@ -47,6 +47,10 @@ var _npc_view: NpcView
 ## Odalys's mug on the bench (lab level 99, once only): reuses the mug-ring spot.
 var _odalys_mug: Node3D
 var _odalys_mug_click: Clickable
+## Form T-4, the night bench and Odalys (TransferSpot).
+var _transfer: TransferSpot
+## Once she is here her own mug has the ring, and the lab-99 one stands this far to your side.
+const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 
 @onready var _clock_label: Label = %ClockLabel
 @onready var _species_label: Label = %SpeciesLabel
@@ -68,6 +72,8 @@ var _toast_frame: int = -1
 var _holding_audit: bool = false
 ## Pad selection pointer for dome Clickables.
 var _pad_pointer: DomePadPointer
+## The closer look at a tank.
+var closeup: TankCloseup
 ## The clickable the pad has picked; delegates to DomePadPointer.
 var _pad_pick: Clickable:
 	get:
@@ -87,6 +93,9 @@ var _use_text: String = ""
 ## fast-travel consoles, the certificate wall, the keepsake shelf and the triple-point
 ## cell name their own (none reads "Use").
 const VERB_BENCH: String = "Calibrate"
+## [PLACEHOLDER] The bench's own sign, and where it hangs from the station: along the foot of its table.
+const BENCH_SIGN: String = "CALIBRATION BENCH"
+const BENCH_SIGN_AT := Vector3(0.12, -0.86, 0.9)
 const VERB_AIRLOCK: String = "Go outside"
 const VERB_PLAN_BOARD: String = "Plan the lab"
 const VERB_SPOOL: String = "Pick up"
@@ -114,13 +123,62 @@ func _on_npc_talk(npc_id: String) -> void:
 		NpcTalk.talk(self, npc_id)
 
 
+## A larger text size (GameSettings) grows the card with its words, over the signs of the
+## calibration station. So its spare room goes: it covers what it always did, or its words.
+const CARD_PX := Vector2(560.0, 306.0)
+
+
+func _fit_card() -> void:
+	var card: Control = $UI/StatusPanel
+	card.size = CARD_PX / get_window().content_scale_factor if _card_whole else Vector2.ZERO
+
+
+## Folded, the card keeps the day, the two readings with their due days, and the molt while its silk
+## waits. It is whole while the pointer or the pad is on the main tank. [PLACEHOLDER]
+var _card_whole: bool = true
+
+
+func _fold_card(whole: bool) -> void:
+	for part: Control in [$UI/StatusPanel/VBox/Title, _species_label, _molt_bar, _silk_label]:
+		part.visible = whole
+	_molt_label.visible = whole or _spool.enabled
+	if whole != _card_whole:
+		_card_whole = whole
+		_molt_label.autowrap_mode = TextServer.AUTOWRAP_OFF if whole else TextServer.AUTOWRAP_WORD_SMART
+		_fit_card()
+	elif not whole and not _card_fits():
+		_fit_card()
+
+
+## A folded card is no larger than its words, which come and go.
+func _card_fits() -> bool:
+	var card: Control = $UI/StatusPanel
+	return card.size.is_equal_approx(card.get_combined_minimum_size())
+
+
+func _on_main_tank() -> bool:
+	var picked: Clickable = _pad_pointer.active_selection()
+	return (picked if picked != null else Clickable.hovered) in [_terrarium_click, _spool]
+
+
+## [PLACEHOLDER] The airlock's sign, on the lintel of its door.
+const AIRLOCK_SIGN: String = "AIRLOCK"
+const AIRLOCK_SIGN_AT := Vector3(0.0, 2.72, -3.5)
+
+
 func _ready() -> void:
+	$UI/StatusPanel.add_to_group(ZoomLabel.COVER)
+	add_child(LabFloor.station_sign(AIRLOCK_SIGN, AIRLOCK_SIGN_AT, ScopeTheme.INK))
+	LabFloor.dress($PlanBoard/Title, LabFloor.TEAL)
+	_fit_card()
+	get_viewport().size_changed.connect(_fit_card)
 	get_viewport().physics_object_picking = true
 	# Others at the bench show their game over it.
 	var watch_board := WatchBoard.new()
 	watch_board.setup({CoopWatch.BENCH: [_bench, 0.9, WatchBoard.DOME_PIXEL]})
 	add_child(watch_board)
 	GlitchStickers.attach(self, self)
+	BenchRain.attach($CalStation)
 	_bench.verb = VERB_BENCH
 	_airlock.verb = VERB_AIRLOCK
 	_plan_board.verb = VERB_PLAN_BOARD
@@ -134,12 +192,14 @@ func _ready() -> void:
 	_kestrel_click.verb = VERB_KESTREL
 	_mug_ring_click.verb = VERB_LOOK
 	_build_fish_tank()
+	_build_pairing_tank()
 	_verb_prompt = VerbPrompt.new()
 	$UI.add_child(_verb_prompt)
 	_pad_pointer = DomePadPointer.new()
 	_pad_pointer.name = "DomePadPointer"
 	add_child(_pad_pointer)
 	_bench.clicked.connect(_bench_ui.open)
+	$CalStation.add_child(LabFloor.station_sign(BENCH_SIGN, BENCH_SIGN_AT, ScopeTheme.INK))
 	FabBenchUI.place_bench($CalStation, $UI)
 	HydroTrayUI.place_trays($CalStation, $UI)
 	TraderUI.place_stall($CalStation, $UI)
@@ -154,13 +214,18 @@ func _ready() -> void:
 	_npc_view.talk_requested.connect(_on_npc_talk)
 	_npc_view.sync(0.0)
 	$UI.add_child(SkillsUI.new())
+	$UI.add_child(TagOutUI.new())
+	GameState.drift_exposure_changed.connect(_refresh_status)
+	RedTag.hang($HygrometerModel, GameState.HYGROMETER_ID, Vector3(0.0, 0.2, -0.16), 0.7, 180.0)
 	$UI.add_child(ToolRollUI.new())
+	$UI.add_child(NotebookUI.new())
 	$UI.add_child(PickerUI.new())
 	$UI.add_child(ControlsGuideUI.new())
 	$UI.add_child(QuestsUI.new())
 	$UI.add_child(CoopUI.new())
 	var actions := ActionsMenuUI.PANEL_ACTIONS.duplicate()
 	actions.append(&"open_pets")
+	actions.append(NotebookUI.ACTION)
 	$UI.add_child(ActionsMenuUI.new(actions))
 	$UI.add_child(PetsUI.new(_enclosure_pet))
 	var travel_ui := FastTravelUI.new()
@@ -196,6 +261,16 @@ func _ready() -> void:
 	kitchen.position = Vector3(-2.3, 0, -2.4)
 	add_child(kitchen)
 	kitchen.clicked.connect(cooking_ui.open)
+	var old_standards := OldStandardsStand.new()
+	old_standards.name = "OldStandardsStand"
+	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
+	add_child(old_standards)
+	old_standards.clicked.connect(func() -> void: OldStandardsUI.open_for(self))
+	var chet_radio := ChetRadio.new()
+	chet_radio.name = "ChetRadio"
+	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
+	add_child(chet_radio)
+	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
@@ -204,6 +279,16 @@ func _ready() -> void:
 	add_child(house_wing)
 	house_ui.wing = house_wing
 	house_wing.opened.connect(house_ui.open)
+	var old_panel := HygrometerPanel.new()
+	old_panel.name = "HygrometerPanel"
+	old_panel.position = Vector3(-2.4, 2.45, -3.72)  # [PLACEHOLDER] spot, on the back wall left of the airlock
+	add_child(old_panel)
+	old_panel.clicked.connect(func() -> void: HygrometerCaseUI.open_for(self))
+	var cork_board := CorkBoard.new()
+	cork_board.name = "CorkBoard"
+	cork_board.position = Vector3(2.03, 2.72, -3.72)  # [PLACEHOLDER] spot, on the back wall between the airlock and the plan board
+	add_child(cork_board)
+	cork_board.clicked.connect(func() -> void: FormC1UI.open_for(self))
 	_airlock.clicked.connect(func() -> void:
 		if not FastTravel.pending:
 			SceneSwitcher.airlock_to(SceneSwitcher.exit_path()))
@@ -238,6 +323,7 @@ func _ready() -> void:
 	cell.rotation = ($KeepsakeShelf as Node3D).rotation
 	add_child(cell)
 	cell.inspected.connect(_toast)
+	add_child(DomeSounds.build(self))
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.phone_message.connect(_on_phone_message)
 	GameState.skill_leveled.connect(_on_skill_leveled)
@@ -249,7 +335,18 @@ func _ready() -> void:
 	var species: Dictionary = GameState.get_dome_species()
 	_species_label.text = "%s  (%s)" % [_field(species, "common_name", "Unknown"), _field(species, "scientific_name", "Unclassified")]
 	_build_odalys_mug()
+	_transfer = TransferSpot.new()
+	_transfer.name = "TransferSpot"
+	_transfer.ring_at = _mug_ring.position
+	add_child(_transfer)
+	_transfer.opened.connect(func() -> void: TransferUI.open_for(self))
+	_transfer.said.connect(_toast)
 	_show_mug_ring()
+	_watch_moods()
+	_hang_guest_tanks()
+	_build_feeder()
+	_watch_closeups()
+	ShowTanks.hang(self, _toast, closeup)
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -307,16 +404,17 @@ func _build_odalys_mug() -> void:
 	hit.size = Vector3(0.14, 0.12, 0.12)
 	shape.shape = hit
 	_odalys_mug_click.add_child(shape)
-	_odalys_mug_click.clicked.connect(func() -> void: _toast(Cosmetics.ODALYS_MUG_INSPECT))
+	_odalys_mug_click.clicked.connect(func() -> void: _toast(TransferCase.line("mug_inspect") if TransferCase.is_here(GameState) else Cosmetics.ODALYS_MUG_INSPECT))
 	_odalys_mug.add_child(_odalys_mug_click)
 	add_child(_odalys_mug)
 
 
-## Slice 326: the aquaponics tank you can fish in [PLACEHOLDER spot and look].
+## Slice 326: the aquaponics tank you can fish in [PLACEHOLDER spot and look]. It stands at the front of
+## the middle aisle, by itself (tests/test_dome_props.gd): nothing else is within 0.6 m of it.
 func _build_fish_tank() -> void:
 	var tank := Node3D.new()
 	tank.name = "FishTank"
-	tank.position = Vector3(-2.2, 0.0, -2.4)
+	tank.position = Vector3(0.1, 0.0, 3.08)
 	var body := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 0.6, 0.6)
@@ -325,10 +423,17 @@ func _build_fish_tank() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.30, 0.65, 0.95, 0.6)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Lit from inside, or it reads as a mat on the floor where Dr. Lin's shadow falls on it.
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	mat.emission_energy_multiplier = 0.35
 	body.material_override = mat
 	tank.add_child(body)
-	# Solid, so nobody walks through it (the nearest props, the loom at x -3.95 and the
-	# bench at z 0, are more than half a metre clear of its 1.0 x 0.6 m footprint).
+	var sign: Label3D = LabFloor.station_sign("FISH TANK", Vector3(0.0, 0.75, 0.0), ScopeTheme.INK)  # [PLACEHOLDER]
+	sign.pixel_size *= 0.7  # nearer to the camera than the others
+	tank.add_child(sign)
+	# Solid, so nobody walks through it. The nearest props, the feeder box and the Terracotta
+	# Knee's stand behind it, are 0.6 m clear of its 1.0 x 0.6 m footprint.
 	var solid := StaticBody3D.new()
 	solid.name = "FishTankSolid"
 	solid.collision_layer = 1
@@ -357,12 +462,44 @@ func _build_fish_tank() -> void:
 	add_child(tank)
 
 
+## The pairing tank under the plan board, clear of everyone's rounds, and its panel [PLACEHOLDER spot].
+func _build_pairing_tank() -> void:
+	var panel := PairingUI.new()
+	panel.name = "PairingUI"
+	$UI.add_child(panel)
+	var tank := PairingTank.new()
+	tank.name = "PairingTank"
+	tank.position = Vector3(2.55, 0.0, -3.2)
+	add_child(tank)
+	tank.clicked.connect(panel.open)
+	GameState.pairing_changed.connect(_show_who_is_home)
+	_show_who_is_home()
+
+
+## A tarantula in the pairing tank is not in its own.
+func _show_who_is_home() -> void:
+	var guests: Node = get_node_or_null(^"GuestTanks")
+	for tank: Node in get_children() + (guests.get_children() if guests != null else []):
+		if not tank is Terrarium or (tank as Terrarium).tarantula == null:
+			continue
+		var id: String = (tank as Terrarium).species_id
+		var away: bool = Pairing.in_tank(GameState, id if id != "" else String(GameState.dome_species_id))
+		for part: Node in (tank as Terrarium).tarantula.get_children():
+			if part is Node3D and away and (part as Node3D).visible:
+				(part as Node3D).visible = false
+				part.set_meta(&"away", true)
+			elif not away and part.has_meta(&"away"):
+				(part as Node3D).visible = true
+				part.remove_meta(&"away")
+
+
 ## The mug ring is on the bench, and can be inspected, once the audit's one-time
 ## warning has been used. A guest sees the host's farm, so the host's ring.
 ## Odalys's mug sits on the same bench spot once lab level 99 delivers it.
 func _show_mug_ring() -> void:
 	var mug_sent: bool = GameState.odalys_mug_sent
-	var ring_active: bool = GameState.audit_grace_used and not mug_sent
+	var she_is_here: bool = TransferCase.is_here(GameState)
+	var ring_active: bool = GameState.audit_grace_used and not mug_sent and not she_is_here
 	_mug_ring.visible = GameState.audit_grace_used
 	_mug_ring_click.visible = ring_active
 	_mug_ring_click.monitorable = ring_active
@@ -374,6 +511,7 @@ func _show_mug_ring() -> void:
 			Clickable.hovered = null
 	if _odalys_mug != null:
 		_odalys_mug.visible = mug_sent
+		_odalys_mug.position = _mug_ring.position + Vector3(0.0, 0.055, 0.0) + (YOUR_SIDE if she_is_here else Vector3.ZERO)
 		_odalys_mug_click.monitorable = mug_sent
 		_odalys_mug_click.input_ray_pickable = mug_sent
 		_odalys_mug_click.collision_layer = 8 if mug_sent else 0
@@ -384,6 +522,8 @@ func _show_mug_ring() -> void:
 
 
 func _process(delta: float) -> void:
+	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
+	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()
 	_kestrel.visible = GameState.kestrel_present()
 	if _kestrel_click.enabled != _kestrel.visible:
@@ -406,13 +546,24 @@ func _process(delta: float) -> void:
 		_holding_audit = false
 		var shown: Clickable = Clickable.hovered
 		if picked:
-			next_hint = pick_line
-		elif shown == null:
-			next_hint = _default_text
+			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
+		elif shown == null or (closeup != null and closeup.click_steps_back(shown)):
+			# With the cup in hand its own words win; up close the line says what a click does there.
+			if _feeder.carrying:
+				var cup: String = closeup.cup_hint() if closeup != null else ""
+				next_hint = cup if cup != "" else SpiderCare.line("taken")
+			else:
+				next_hint = _plain_hint()
 		else:
-			next_hint = shown.hint if shown.hint != "" else _default_text
+			next_hint = shown.hint if shown.hint != "" else _plain_hint()
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
+
+
+## The line when nothing else has it: the room's, or the closer look's while the lens is at a tank.
+func _plain_hint() -> String:
+	var close: String = closeup.hint_text() if closeup != null else ""
+	return close if close != "" else _default_text
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which
@@ -435,6 +586,7 @@ func _update_verb_prompt() -> void:
 	if active_pick == null or camera == null or (active_pick == _airlock and (FastTravel.pending or SceneSwitcher.is_airlock_pending())):
 		_verb_prompt.clear()
 		return
+	_verb_prompt.label_camera = camera
 	_verb_prompt.point_at(camera.unproject_position(_pad_pointer.pick_point(active_pick)), VerbPrompt.verb_of(active_pick))
 
 
@@ -483,8 +635,12 @@ func _refresh_status() -> void:
 			"TEMPERATURE", _temp_label, _temp_band_label)
 
 	_molt_bar.value = GameState.molt_progress
-	_molt_label.text = GameState.molt_text() + GameState.substrate_line("main")
+	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
+	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "SILK READY, silk shelf full: click the tank"
+	_molt_label.text = molt + (GameState.substrate_line("main") if _card_whole else "")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
+	if GameState.relay_silk_word() != "":
+		relay_text += ", " + GameState.relay_silk_word().to_upper()
 	var gossamer: String = GameState.gossamer_status_text()
 	if gossamer != "":
 		relay_text += " · " + gossamer
@@ -492,9 +648,14 @@ func _refresh_status() -> void:
 
 
 ## Writes "<TITLE>  <ideal + observed error>" and its band and due day. The
-## display shows what the instrument reads; the molt goes by the true error.
+## display shows what the instrument reads; the webbing goes by the true error.
 func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: String,
 		value_label: Label, band_label: Label) -> void:
+	if GameState.is_tagged(sensor.instrument_id):
+		value_label.text = "%s  %s" % [title, TagOut.NO_READING]
+		band_label.text = TagOut.TAG
+		band_label.add_theme_color_override("font_color", DriftingSensor.band_color(DriftingSensor.Band.OUT_OF_TOLERANCE))
+		return
 	var reading: String = "--"
 	if typeof(ideal) == TYPE_FLOAT or typeof(ideal) == TYPE_INT:
 		reading = SP811.number(float(ideal) + sensor.observed_error, 1) + unit
@@ -515,7 +676,7 @@ func _on_terrarium_clicked() -> void:
 	var species: Dictionary = GameState.get_dome_species()
 	var which: String = ("the thermometer and hygrometer" if GameState.is_in_service(GameState.THERMOMETER_ID)
 		else "the hygrometer")
-	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE to progress the molt." % [
+	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE and she keeps webbing." % [
 		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?"), which])
 
 
@@ -543,7 +704,8 @@ func _on_sentinel_clicked() -> void:
 	var reading: float = GameState.enclosure_humidity_reading(id)
 	_substrates.inspect(id, "%s: ideal relative humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		"not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
+		TagOut.NO_READING + " (hygrometer tagged %s)" % TagOut.TAG if GameState.is_tagged(GameState.HYGROMETER_ID)
+		else "not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
 
 
 func _enclosure_pet() -> String:
@@ -612,8 +774,8 @@ func _on_calibration_recorded(record: Dictionary) -> void:
 	if (id == GameState.HYGROMETER_ID or id == GameState.THERMOMETER_ID) 			and not record.get("as_found_in_tolerance", true):
 		var what: String = "Hygrometer" if id == GameState.HYGROMETER_ID else "Thermometer"
 		_toast("%s back in tolerance. %s" % [what,
-			"Molt resumes." if not GameState.is_molt_paused()
-			else "Molt still paused: " + GameState.molt_pause_reason() + "."])
+			"The webbing goes on." if not GameState.is_molt_paused()
+			else "Webbing still paused: " + GameState.shown_pause_reason() + "."])
 
 
 ## Dictionary.get() only falls back when the key is missing; alien morphs carry
@@ -651,7 +813,12 @@ func _show_audit(report: Dictionary) -> void:
 			report.get("day", 0), report.get("waived_names", "")])
 		return
 	if report.get("passed", true):
-		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0))
+		if report.has("stickered"):
+			_toast_fresh(CertaintyCase.line("toast") % [SP811.integer(int(report.get("day", 0))), CertaintyCase.counted("count", (report["stickered"] as Array).size())])
+			return
+		var tagged: int = (report.get("tagged", []) as Array).size()
+		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0) if tagged == 0
+			else "AUDIT DAY %d: PASS, with %d tagged %s. Not a clean audit." % [report.get("day", 0), tagged, TagOut.TAG]) # [PLACEHOLDER]
 		return
 	var failing: PackedStringArray = []
 	for line: Dictionary in report.get("lines", []):
@@ -669,7 +836,7 @@ func _show_audit(report: Dictionary) -> void:
 		failing.append("rover tires (AUD-1T)")
 	for finding: Dictionary in report.get("interlocks", []):
 		failing.append("%s (interlock overridden)" % GameState.robots.get(finding["robot_id"], {}).get("name", finding["robot_id"]))
-	_toast_fresh("AUDIT DAY %d: FINE %s CR. %s. Details on the phone log." % [
+	_toast_fresh("AUDIT DAY %d: FINE %s CR. %s. Details in the audit report." % [
 		report.get("day", 0), SP811.integer(int(report.get("total_fine", 0))), ", ".join(failing)])
 
 
@@ -691,3 +858,115 @@ func _toast(text: String) -> void:
 	_hint_label.text = _toast_text
 	_toast_frame = frame
 	_toast_left = maxf(TOAST_SECONDS, _toast_text.length() * TOAST_SECONDS_PER_CHAR)
+
+
+# --- The Spiders Notice First: a look at a sulking spider, and Lin's one line ---
+
+## Counted for the host in GameState.action_counts once Lin has said it, so a farm hears it once.
+const TWO_SULKING_COUNT: String = "lin_two_sulking"
+var _moody_tanks: Dictionary[Terrarium, Clickable] = {}
+
+
+func _watch_moods() -> void:
+	_moody_tanks = { $Terrarium: _terrarium_click, _sentinel_tank: _sentinel_click,
+		_spinner_tank: _spinner_tank.get_node("Inspect"), _terracotta_tank: _terracotta_click }
+	for tank: Terrarium in _kestrel_tanks:
+		_moody_tanks[tank] = tank.get_node("Inspect")
+	for tank: Terrarium in _moody_tanks:
+		_moody_tanks[tank].clicked.connect(_say_mood.bind(tank))
+		tank.sulk_changed.connect(_on_sulk_changed)
+
+
+## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
+func _say_mood(tank: Terrarium) -> void:
+	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
+	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
+	if text == "":
+		return
+	if _substrates.visible:
+		if not _substrates._description.ends_with(text):
+			_substrates._description += "\n" + text
+			_substrates._refresh_status()
+	elif _toast_left > 0.0 and _toast_frame == Engine.get_process_frames():
+		_toast(text)
+
+
+## The first time two spiders sulk at once, Lin calls. The host's phone goes to everyone.
+func _on_sulk_changed(sulking: bool) -> void:
+	if not sulking or FarmCommands.guest or GameState.action_count(TWO_SULKING_COUNT, GameState.local_player_id) > 0:
+		return
+	if _moody_tanks.keys().filter(func(tank: Terrarium) -> bool: return tank.is_sulking()).size() < 2:
+		return
+	GameState._count_quest_action(GameState.local_player_id, TWO_SULKING_COUNT)
+	GameState.post_phone("LIN: " + str(DataManager.get_value(&"dialogue_dispatches", "npcs/lin/two_sulking", "")))
+
+
+# --- A Home for Every Spider: the six caught away from the farm -------------------
+
+## Their tanks work as Kestrel's two do: the same panel, the same pickup and the same moods.
+func _hang_guest_tanks() -> void:
+	var guests := GuestTanks.new()
+	guests.name = "GuestTanks"
+	guests.position = Vector3(0.0, 3.52, -1.8)  # [PLACEHOLDER] over everyone's heads, above the plan board
+	add_child(guests)
+	for tank: Terrarium in guests.tanks.values():
+		var click: Clickable = GuestTanks.inspect_of(tank)
+		click.verb = VERB_INSPECT
+		tank.spool_pickup.verb = VERB_SPOOL
+		tank.spool_pickup.clicked.connect(_on_kestrel_spool_clicked.bind(tank.species_id))
+		click.clicked.connect(_on_kestrel_tank_clicked.bind(tank.species_id))
+		_moody_tanks[tank] = click
+		click.clicked.connect(_say_mood.bind(tank))
+		tank.sulk_changed.connect(_on_sulk_changed)
+	_show_who_is_home()
+
+
+# --- Food and water -----------------------------------------------------------------
+
+## The feeder box, the tap, and a dish in every tank (FeederBox).
+var _feeder: FeederBox
+
+
+func _build_feeder() -> void:
+	_feeder = FeederBox.new()
+	_feeder.name = "FeederBox"
+	for tank: Terrarium in _moody_tanks:
+		_feeder.clicks[SpiderCare.MAIN if tank.species_id == "" else tank.species_id] = _moody_tanks[tank]
+	for shown: DisplayTank in [$RedkneeTank, $BrazilianBlackTank]:
+		var click: Clickable = shown.get_node("Inspect")
+		_feeder.clicks[shown.species_id] = click
+		# Its own words come first, in the same frame, and this goes under them.
+		click.clicked.connect(func() -> void:
+			var care: String = SpiderCare.look_text(GameState, shown.species_id)
+			if care != "":
+				_toast(care))
+	add_child(_feeder)
+	_feeder.said.connect(_toast)
+
+
+## The lens's fov as the scene has it, for 16:9.
+var _room_fov: float = 0.0
+
+
+## A taller screen shows more of the floor and the roof, not less of the walls.
+func _fit_lens() -> void:
+	closeup.set_room_fov(GameSettings.fov_for(_room_fov))
+
+
+## A click on a tank also brings the camera up to its spider (TankCloseup). After everything
+## above, so the panel that the same click opens is up before the lens picks its place.
+func _watch_closeups() -> void:
+	closeup = TankCloseup.new()
+	closeup.name = "TankCloseup"
+	add_child(closeup)
+	closeup.setup($Camera3D, $UI, _pad_pointer, $UI/StatusPanel, %HintLabel)
+	_room_fov = $Camera3D.fov
+	_fit_lens()
+	get_viewport().size_changed.connect(_fit_lens)
+	for tank: Terrarium in _moody_tanks:
+		closeup.watch(_moody_tanks[tank], tank, [tank.tarantula, tank.exuvia], _substrates)
+	for node: Node in find_children("*", "Node3D", true, false):
+		if node is DisplayTank:
+			closeup.watch(node.get_node("Inspect"), node, [node.get_node("SpiderModel")])
+	var pairing: PairingTank = $PairingTank
+	closeup.watch(pairing.click, pairing, [pairing._pair, pairing._tray], $UI/PairingUI)

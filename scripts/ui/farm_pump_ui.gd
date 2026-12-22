@@ -3,10 +3,10 @@ extends Control
 ## The farm fuel pump's screen (slice 375). On foot within reach of the pump, the
 ## interact key opens it. Every button asks through FarmCommands, so guests work.
 
-const TEAL: Color = Color("38E1C6")
-const AMBER: Color = Color("F5A623")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
-const DIM: Color = Color(0.6, 0.68, 0.63)
+const TEAL: Color = ScopeTheme.TEAL
+const AMBER: Color = ScopeTheme.AMBER
+const TEXT: Color = ScopeTheme.INK
+const DIM: Color = ScopeTheme.INK_MUTED
 ## The on-foot verb at the pump.
 const VERB: String = "Use the fuel pump"
 const EXPLAIN: String = "Warm fuel takes up more room. The meter counts liters as they are now; the tank counts them at 15 °C, so the same load reads more at noon than at dawn."
@@ -16,6 +16,12 @@ const TANK_EMPTY: String = "The farm fuel tank is empty."
 const REFRESH_S: float = 0.5
 ## Button ids, in the order shown.
 const BUTTONS: Array[StringName] = [&"order", &"pour", &"tractor_10", &"tractor_fill", &"can_10", &"can_fill", &"prove", &"adjust"]
+
+## The buttons that spend credits at a press: the screen never opens on one.
+const COSTS_CREDITS: Array[StringName] = [&"order"]
+
+## [PLACEHOLDER] What each pair of buttons is about, in front of it.
+const PAIRS: Array[String] = ["FARM TANK", "TRACTOR", "CAN", "METER"]
 
 ## The props in the world, for the meter's last run. Null in tests: the meter reads 0.
 var station: FarmFuelStation = null
@@ -70,50 +76,47 @@ func _asker() -> Node:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1100, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("FARM FUEL PUMP", TEAL, 30))
-	_readings = PlanBoardUI._label("", TEXT, 18)
+	var shell: FieldPanel = FieldPanel.build(self, "FARM FUEL PUMP", 1180.0)
+	var top: HBoxContainer = FieldPanel.side_by_side(shell.body)
+	var readings: VBoxContainer = FieldPanel.card(top)
+	(readings.get_parent() as Control).size_flags_stretch_ratio = 2.0
+	_readings = ScopeTheme.label("", TEXT, FieldPanel.SMALL)
 	_readings.name = "Readings"
-	column.add_child(_readings)
-	var explain: Label = PlanBoardUI._label(EXPLAIN, DIM, 17)
+	readings.add_child(_readings)
+	var explain: Label = ScopeTheme.label(EXPLAIN, DIM, 17)
 	explain.name = "Explain"
-	column.add_child(explain)
+	FieldPanel.card(top).add_child(explain)
 	_grid = GridContainer.new()
-	_grid.columns = 2
-	_grid.add_theme_constant_override(&"h_separation", 8)
+	_grid.columns = 3
+	_grid.add_theme_constant_override(&"h_separation", 10)
 	_grid.add_theme_constant_override(&"v_separation", 6)
-	column.add_child(_grid)
-	for id: StringName in BUTTONS:
-		var button: Button = PlanBoardUI._button("")
+	shell.body.add_child(_grid)
+	for i: int in BUTTONS.size():
+		if i % 2 == 0:
+			var about: Label = FieldPanel.heading(PAIRS[i / 2])
+			about.autowrap_mode = TextServer.AUTOWRAP_OFF
+			_grid.add_child(about)
+		var id: StringName = BUTTONS[i]
+		var button: Button = ScopeTheme.button("", 18)
 		button.name = "Pump_" + String(id)
-		button.add_theme_font_size_override(&"font_size", 17)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size = Vector2(0, 52)
+		FieldPanel.says_why(button)
 		button.pressed.connect(_on_pressed.bind(id))
 		_grid.add_child(button)
 		_buttons[id] = button
-	_result = PlanBoardUI._label("", TEAL, 18)
+	FieldPanel.set_primary(_buttons[&"tractor_fill"])
+	_result = ScopeTheme.label("", TEAL, FieldPanel.SMALL)
 	_result.name = "Result"
-	column.add_child(_result)
-	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(hide)
-	column.add_child(_close_button)
+	shell.body.add_child(_result)
+	_close_button = shell.close_key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), hide)
 	hide()
 	var farm: Node = _state()
 	farm.farm_fuel_changed.connect(_on_farm_changed)
+	farm.drift_exposure_changed.connect(_on_farm_changed)
 	farm.fuel_changed.connect(_on_farm_changed)
 	farm.credits_changed.connect(_on_farm_changed.unbind(1))
 
@@ -163,7 +166,7 @@ func open() -> bool:
 	_result.text = ""
 	_refresh()
 	show()
-	_focus(BUTTONS[0])
+	_focus(_first_free())
 	return true
 
 
@@ -190,27 +193,31 @@ func _refresh() -> void:
 		button.text = str(state["label"]) if reason == "" else "%s: %s" % [state["label"], reason]
 	# A button that went grey under the pad's focus hands it on.
 	if visible and focused is Button and (focused as Button).disabled and _buttons.values().has(focused):
-		_focus(BUTTONS[0])
+		_focus(_first_free())
 
 
-## Keyboard and gamepad focus: the button `id`, else the first usable one, else Close.
+## The first usable button that spends no credits, or &"" when there is none.
+func _first_free() -> StringName:
+	for id: StringName in BUTTONS:
+		if not id in COSTS_CREDITS and not _buttons[id].disabled:
+			return id
+	return &""
+
+
+## Keyboard and gamepad focus: the button `id`, else the first usable one that spends no credits,
+## else Close. The player goes to a button that spends themselves: it is never handed to them.
 func _focus(id: StringName) -> void:
-	var target: Button = _close_button
-	if _buttons.has(id) and not _buttons[id].disabled:
-		target = _buttons[id]
-	else:
-		for other: StringName in BUTTONS:
-			if not _buttons[other].disabled:
-				target = _buttons[other]
-				break
-	target.grab_focus()
+	if not _buttons.has(id) or _buttons[id].disabled:
+		id = _first_free()
+	(_close_button if id == &"" else _buttons[id]).grab_focus()
 
 
 ## The readings, one plain line each.
 static func reading_lines(farm: Node, meter_l: float) -> PackedStringArray:
 	var status: Dictionary = farm.farm_fuel_status()
 	var lines: PackedStringArray = []
-	lines.append("Meter reading now: %s" % FarmFuelStation.meter_text(meter_l))
+	lines.append("Meter reading now: %s" % (TagOut.NO_READING + "  " + TagOut.TAG if farm.is_tagged(FarmFuel.METER_ID)
+		else FarmFuelStation.meter_text(meter_l)))
 	lines.append("Temperature now: %s °C" % SP811.number(float(status["temp_c"]), 1))
 	lines.append("Tank sight tube: about %s L (it reads in steps of %s L)" % [
 		SP811.integer(int(roundf(float(status["tube_l"])))), SP811.integer(int(FarmFuel.TUBE_STEP_L))])
@@ -238,6 +245,8 @@ static func _prover_line(farm: Node) -> String:
 	var due: String = "due day %d" % prover.cal_due_day
 	if prover.is_overdue(GameClock.get_day_index()):
 		due = "overdue since day %d" % prover.cal_due_day
+	if farm.is_tagged(FarmFuel.PROVER_ID):
+		return "Prover can: tagged %s." % TagOut.TAG
 	return "Prover can: %s, reads to %s L." % [due, SP811.number(prover.resolution, 2)]
 
 
@@ -279,7 +288,7 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	states[&"pour"] = { "label": "Pour my can into the tank", "reason": pour }
 	# Into my tractor.
 	var rover_id: String = tractor_for(farm, who)
-	var tractor: String = here
+	var tractor: String = here if here != "" else TagOut.refusal(farm, FarmFuel.METER_ID)
 	if tractor == "" and rover_id == "":
 		tractor = "Park your tractor beside the pump."
 	elif tractor == "" and empty != "":
@@ -289,7 +298,7 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	states[&"tractor_10"] = { "label": "Pump %s L into my tractor" % SP811.integer(int(FarmFuel.PRESET_L)), "reason": tractor }
 	states[&"tractor_fill"] = { "label": "Fill up my tractor", "reason": tractor }
 	# Into my can.
-	var into_can: String = here
+	var into_can: String = here if here != "" else TagOut.refusal(farm, FarmFuel.METER_ID)
 	if into_can == "" and empty != "":
 		into_can = empty
 	elif into_can == "" and RoverFuel.CAN_L - can <= FarmFuel.RESIDUE:
@@ -302,11 +311,15 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 		prove = "The prover can is not on the colony."
 	elif prove == "" and farm.at_oirm.has(FarmFuel.PROVER_ID):
 		prove = "The prover can is at OIRM until day %d." % farm.at_oirm[FarmFuel.PROVER_ID]
+	elif prove == "" and farm.is_tagged(FarmFuel.PROVER_ID):
+		prove = TagOut.refusal(farm, FarmFuel.PROVER_ID)
 	elif prove == "" and tank < FarmFuel.PROVER_MIN_TANK_L:
 		prove = "It needs %s L in the farm tank." % SP811.integer(int(FarmFuel.PROVER_MIN_TANK_L))
 	states[&"prove"] = { "label": "Prove the meter (%s L)" % SP811.integer(int(FarmFuel.PROVER_NOMINAL_L)), "reason": prove }
 	var adjust: String = here
 	var run: Dictionary = farm.farm_fuel_proving
+	if adjust == "":
+		adjust = TagOut.refusal(farm, FarmFuel.PROVER_ID)
 	if adjust == "" and (run.is_empty() or int(run.get("day", -1)) != GameClock.get_day_index()):
 		adjust = "Prove the meter first today."
 	states[&"adjust"] = { "label": "Adjust the meter", "reason": adjust }

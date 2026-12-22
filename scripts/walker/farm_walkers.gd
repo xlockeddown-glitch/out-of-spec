@@ -23,16 +23,23 @@ var other_rovers: Callable
 
 ## How the rover-distance caption starts (slice 349 drops it while an errand line shows a distance).
 const AWAY_PREFIX: String = "On foot. The rover is"
+## A driver's name over the middle of their rover, clear of its mast and under a signal
+## (PingMarkers.ROVER_M) [PLACEHOLDER].
+const DRIVER_TAG_M: float = 2.7
 
 var _own: Walker
 ## Player -> model (on foot).
 var _friends: Dictionary[String, WalkerModel] = {}
 ## Player -> model (seated as a passenger on a rover).
 var _riders: Dictionary[String, WalkerModel] = {}
+## Player -> the name over the rover they drive. Nobody is drawn at the wheel.
+var _drivers: Dictionary[String, NameTag] = {}
 ## Player -> their parts, coat color, and name tag, cached until loadouts/skills/farm change.
 var _parts: Dictionary = {}
 var _coat_colors: Dictionary = {}
 var _name_tags: Dictionary = {}
+## Who was in the session when those tags were made: a name shows (1) or (2) next to a twin.
+var _tag_roster: Array[String] = []
 
 
 func _ready() -> void:
@@ -69,6 +76,9 @@ func _coat_of(player_id: String) -> String:
 
 
 func _name_tag_of(player_id: String) -> String:
+	if _tag_roster != CoopSession.players:
+		_name_tags.clear()
+		_tag_roster = CoopSession.players.duplicate()
 	if not _name_tags.has(player_id):
 		_name_tags[player_id] = Cosmetics.name_tag_text(GameState, player_id)
 	return _name_tags[player_id]
@@ -124,7 +134,7 @@ func _physics_process(_delta: float) -> void:
 
 func _show_own(own: String) -> void:
 	_aim(_own)
-	_own.model.set_suit(WalkerModel.suit_for(own, CoopSession.players))
+	_own.model.dress_suit(own)
 	_own.model.set_loadout(_parts_of(own))
 	_own.model.set_coat_color(_coat_of(own))
 	_own.model.set_name_tag(_name_tag_of(own) if CoopSession.players.size() > 1 else "")
@@ -156,6 +166,36 @@ func _process(delta: float) -> void:
 		var ride_node: RoverController = _rover_node(rid)
 		if ride_node != null and not GameState.rover_is_away(rid):
 			_sync_rider(player_id, ride_node)
+	_name_drivers()
+
+
+## With company, everyone who sits in their own rover on this farm has their name over it.
+func _name_drivers() -> void:
+	for player_id: String in _drivers.keys():
+		if _driven_by(player_id) == null:
+			_drivers[player_id].queue_free()
+			_drivers.erase(player_id)
+	for player_id: String in CoopSession.players:
+		var driven: RoverController = _driven_by(player_id)
+		if driven == null:
+			continue
+		if not _drivers.has(player_id):
+			_drivers[player_id] = NameTag.make("")
+			_drivers[player_id].player_id = player_id
+			add_child(_drivers[player_id])
+		var tag: NameTag = _drivers[player_id]
+		tag.text = _name_tag_of(player_id)
+		tag.global_position = driven.global_position + Vector3.UP * (DRIVER_TAG_M + tag.lift_m)
+
+
+## The rover `player_id` drives here, or null: alone, on foot, riding, indoors or in a zone.
+func _driven_by(player_id: String) -> RoverController:
+	if CoopSession.players.size() < 2 or not player_id in CoopSession.players:
+		return null
+	if CoopWalkers.out.has(player_id) or CoopWalkers.is_riding(player_id) or GameState.place_of(player_id) != ZonePresence.FARM:
+		return null
+	var rid: String = GameState.rover_for(player_id)
+	return null if GameState.rover_is_away(rid) else _rover_node(rid)
 
 
 func pet_target(player_id: String) -> Node3D:
@@ -189,7 +229,7 @@ func _sync_rider(player_id: String, ride_node: RoverController) -> void:
 		add_child(made)
 		_riders[player_id] = made
 	var model: WalkerModel = _riders[player_id]
-	model.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
+	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	var show_tag: bool = player_id != GameState.local_player_id or CoopSession.players.size() > 1
@@ -218,7 +258,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		share = 1.0
 	var model: WalkerModel = _friends[player_id]
 	model.set_seated(false)
-	model.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
+	model.dress_suit(player_id)
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	model.set_name_tag(_name_tag_of(player_id))

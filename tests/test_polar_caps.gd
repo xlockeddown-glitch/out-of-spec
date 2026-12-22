@@ -588,6 +588,61 @@ func test_a_whiteout_hides_far_finds_but_never_the_hatch_or_the_way_out() -> Str
 	return ""
 
 
+## How much of the picture the fog covers (0 to 1) `depth` metres from the lens, as the engine mixes it.
+func _fog_share(env: Environment, depth: float) -> float:
+	if env.fog_mode == Environment.FOG_MODE_EXPONENTIAL:
+		return 1.0 - exp(-depth * env.fog_density)
+	return pow(smoothstep(env.fog_depth_begin, env.fog_depth_end, depth), env.fog_depth_curve) * env.fog_density
+
+
+## The camera stands 40 m off, so the fog is judged at the rover and at the far edge of the picture.
+## Both places with white-outs, which share IceLook.set_whiteout_fog.
+func test_a_whiteout_never_buries_the_rover_or_the_ground() -> String:
+	for place: Array in [[PolarDepth.ZONE, SceneSwitcher.POLAR_SCENE], [IceDepth.ZONE, "res://scenes/ice_caves.tscn"]]:
+		var problem: String = _whiteout_fog_problem(place[0], place[1])
+		if problem != "":
+			return "%s: %s" % [place[0], problem]
+	return ""
+
+
+func _whiteout_fog_problem(zone: String, path: String) -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var held_zone: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout]
+	GameState.player_places[GameState.local_player_id] = [zone, 0]
+	GameState.rover_zone = zone
+	GameState.rover_depth = 0
+	GameState.rover_lent = true
+	ZoneDepth.local_depth = 0
+	ZoneDepth.local_layout = {}
+	var tree := Engine.get_main_loop() as SceneTree
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	scene.call(&"_set_fog", true)
+	var world: Node = scene.get_node("WorldView/WorldViewport/World")
+	var env: Environment = (world.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var camera := world.get_node("IsoCamera") as IsoCamera
+	# Flat ground at the top edge of the picture lies this much farther along the view than the rover.
+	var edge: float = camera.size * 0.5 / tan(deg_to_rad(absf(camera.pitch_deg)))
+	var at_rover: float = _fog_share(env, camera.distance_m)
+	var at_edge: float = _fog_share(env, camera.distance_m + edge)
+	var on: bool = env.fog_enabled
+	scene.call(&"_set_fog", false)
+	var off: bool = not env.fog_enabled
+	tree.root.remove_child(scene)
+	scene.free()
+	ZoneDepth.local_zone = held_zone[0]
+	ZoneDepth.local_depth = held_zone[1]
+	ZoneDepth.local_layout = held_zone[2]
+	SaveGame.restore(held)
+	if not on or not off:
+		return "The white-out's fog does not switch on and off."
+	if at_rover > 0.1:
+		return "A white-out covers %.0f %% of the rover." % (at_rover * 100.0)
+	if at_edge < 0.4 or at_edge > 0.7:
+		return "The far ground should be hazy, not gone or clear: %.0f %% fog." % (at_edge * 100.0)
+	return ""
+
+
 func test_a_whiteout_does_not_stop_a_find_being_taken_by_a_player_who_is_by_it() -> String:
 	var day: int = _spell_day()
 	if day < 1:

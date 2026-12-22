@@ -45,11 +45,17 @@ const ENTRY_M: float = 2.1
 ## What a heat trip multiplies: the metres of driving that wear the rover's own
 ## instruments (the steering encoder and the tire gauge) [PLACEHOLDER].
 const DRIFT_MULTIPLIER: float = 2.0
+## A gas sample taken at a vent: one from each vent a day, a find like the others
+## (GameState.take_find), so whoever takes it takes it for the farm. The ask "Vent
+## samples" wants SAMPLE_ASK of them [PLACEHOLDER].
+const SAMPLE: String = "vent_sample"
+const SAMPLE_ASK: int = 3
 
 const WORDS: Dictionary = {
 	"hot": "VENT: hot. It cools in %d min. Wait, or go round.",
 	"warm": "VENT: cool, but it heats in %d min. Pass now.",
 	"cool": "VENT: cool for %d min. Pass now.",
+	"spoiled": "VENT: it was hot for a moment while the rover was in it, so that pass did not count [PLACEHOLDER]. Try again on its cool half.",
 	"struck": "HEAT: the vent's blast reached the pack. The rover's instruments drift ×2 until this trip is over. The lab checks them as found.",
 }
 
@@ -97,6 +103,106 @@ static func trunk_for(depth: int) -> Rect2i:
 
 static func vent_id(index: int) -> String:
 	return "v%d" % index
+
+
+# --- The vent samples ------------------------------------------------------------
+
+static func sample_id(depth: int, id: String) -> String:
+	return "d%d_%s" % [depth, id]
+
+
+## The samples the vents of `zone` at `depth` give on `day`, shaped as a layout's finds
+## ({ "id", "kind", "cell" }): one a vent, in the vent's own cell.
+static func samples_for(world_seed: int, zone: String, depth: int, day: int) -> Array:
+	var out: Array = []
+	for vent: Dictionary in vents_for(world_seed, zone, depth, day):
+		out.append({ "id": sample_id(depth, str(vent["id"])), "kind": SAMPLE, "cell": vent["cell"] })
+	return out
+
+
+## Whether `text` can be a sample's id in a saved `finds_taken` (its canonical spelling).
+static func is_sample_id(text: String) -> bool:
+	for depth: int in VENT_DEPTHS:
+		for index: int in MAX_VENTS:
+			if text == sample_id(depth, vent_id(index)):
+				return true
+	return false
+
+
+## How many of `day`'s samples are not in `taken` (the ids taken in the zone today).
+static func samples_left(world_seed: int, day: int, taken: Array) -> int:
+	var left: int = 0
+	for depth: int in VENT_DEPTHS:
+		for sample: Dictionary in samples_for(world_seed, ZONE, depth, day):
+			if not str(sample["id"]) in taken:
+				left += 1
+	return left
+
+
+# --- Passing a vent on its cool half ---------------------------------------------
+
+## Follows the rover through the vents, one position at a time, and says when it has
+## just passed one cleanly: into the vent's cell from a cell beside it and out by
+## another one, the vent cool all the way, no blast on the trip so far (`heat`) and the
+## same player driving. Positions can be far apart in time (a parked rover sends none),
+## so the time of the last one is kept and a pass fails if the vent was hot at any
+## moment since it. `state` is what is kept between two positions and is changed
+## here; `floor_key` names the depth and day `vents` belong to, and another one starts
+## it afresh. `state["spoiled"]` is set when a pass by the same driver, in and out by the
+## book, fails for heat (the caller says so and clears it). Pure: the clock and the rest
+## are the caller's.
+static func passed_cool(state: Dictionary, floor_key: String, vents: Array, cell: Vector2i, elapsed_days: float, heat: bool, player_id: String) -> bool:
+	if state.get("floor", "") != floor_key:
+		state.clear()
+		state["floor"] = floor_key
+	var last: Vector2i = state.get("last", cell)
+	var checked: float = state.get("checked", elapsed_days)
+	state["last"] = cell
+	state["checked"] = elapsed_days
+	var here: Dictionary = vent_at(vents, cell)
+	var inside: String = state.get("vent", "")
+	if inside != "" and hot_between(vent_in(vents, inside), checked, elapsed_days):
+		state["clean"] = false
+		state["heated"] = true
+	if inside != "" and str(here.get("id", "")) != inside:
+		state["vent"] = ""
+		if state["player"] == player_id and cell != state["from"] and _beside(last, cell):
+			if state["clean"] and not heat:
+				return true
+			if state.get("heated", false) or heat:
+				state["spoiled"] = true
+		inside = ""
+	if here.is_empty():
+		return false
+	if inside == "":
+		# A rover first seen in the vent (a load, a new driver's first word) did not drive in.
+		state["vent"] = str(here["id"])
+		state["from"] = last
+		state["player"] = player_id
+		state["clean"] = last != cell and _beside(last, cell)
+		state["heated"] = false
+	if heat or is_hot(here, elapsed_days) or state["player"] != player_id:
+		state["clean"] = false
+		state["heated"] = true
+	return false
+
+
+## Whether `vent` was hot in any game minute from the clock's `from_days` to `to_days`.
+static func hot_between(vent: Dictionary, from_days: float, to_days: float) -> bool:
+	if vent.is_empty():
+		return false
+	var first: int = minute_of(from_days)
+	var last: int = minute_of(to_days)
+	if last - first >= PERIOD:
+		return true
+	for minute: int in range(first, last + 1):
+		if posmod(minute + int(vent.get("phase", 0)), PERIOD) < HOT_MINUTES:
+			return true
+	return false
+
+
+static func _beside(a: Vector2i, b: Vector2i) -> bool:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y)) == 1
 
 
 static func _row_gap_ok(cell: Vector2i, others: Array) -> bool:

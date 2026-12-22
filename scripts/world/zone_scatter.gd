@@ -42,16 +42,31 @@ extends RefCounted
 ## zone_props answers [] for any zone not in ZONES.
 
 ## The zones wired in ZoneScatter (slice 93: four underground; slice 96: moons & far sites;
-## slice 104: Polar Caps).
+## slice 104: Polar Caps; the Belt's outpost deck last).
 const ZONES: Array[String] = [
 	"lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves",
-	"phobos", "deimos", "valles_marineris", "olympus_caves", PolarDepth.ZONE,
+	"phobos", "deimos", "valles_marineris", "olympus_caves", PolarDepth.ZONE, BeltDepth.ZONE,
 ]
 ## The depth grid every underground/far zone uses (ZoneDepth.WIDTH by ZoneDepth.HEIGHT, TunnelRock.CELL_M).
 const GRID_SIZE := Vector2i(24, 22)
 const CELL_M: float = TunnelRock.CELL_M
 ## The moon hub deck grid (22 x 22 at 3 m = 66 x 66 m, inside the 72 m DeckPlate and PhobosWalker.EDGE_M).
 const MOON_GRID_SIZE := Vector2i(22, 22)
+## The Belt's outpost deck uses the moon grid's cells that lie wholly inside this half width (m): the
+## rim's inner face is at 24.4 (BeltHub.HALF_M less half a rim rock) [PLACEHOLDER].
+const BELT_HALF_M: float = 21.0
+## The Belt has no density row in data/zones.json, so its grade is here; its kinds are
+## ZoneEnvDressing's [PLACEHOLDER].
+const BELT_GRADE: int = 5
+const BELT_ROLLS: int = 2
+## Kept clear on the Belt deck (m) [PLACEHOLDER]: round each site and the way in, round the dock's
+## pad (8.6 m across its rim) and hab, and to each side of the straight walk from the dock to a site.
+const BELT_SITE_CLEAR_M: float = 3.0
+const BELT_DOCK_CLEAR_M: float = 9.0
+const BELT_HAB_CLEAR_M: float = 5.0
+const BELT_WALK_CLEAR_M: float = 1.0
+## Room for one of the deck's hand-placed props.
+const BELT_PROP_CLEAR_M: float = 1.2
 ## Most small instances in a zone depth or hub (section 6). A test ceiling, not a cutoff.
 const BUDGET: int = 300
 ## Cells kept clear round a fixture, so the rover's way stays visibly clear.
@@ -96,6 +111,8 @@ const AQUIFER_DEPTH_DECOR: Array[Vector2i] = [
 	Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(17, 8), Vector2i(18, 8), Vector2i(19, 8),
 	Vector2i(9, 1), Vector2i(10, 1), Vector2i(11, 1), Vector2i(12, 1),
 ]
+## How many of AQUIFER_DEPTH_DECOR's cells are the landing's own (a drawn plan keeps only those).
+const AQUIFER_LANDING_DECOR: int = 3
 const MINE_HUB_DECOR: Array[Vector2i] = [
 	Vector2i(10, 19), Vector2i(11, 19), Vector2i(12, 19), Vector2i(7, 14), Vector2i(8, 14),
 	Vector2i(9, 14), Vector2i(8, 15), Vector2i(12, 18),
@@ -173,6 +190,7 @@ const RECIPES: Dictionary[StringName, Array] = {
 	&"zone_polar_co2_slab": [Shape.BOX, ZoneEnvDressing.KINDS[&"zone_polar_co2_slab"], Color(0.90, 0.93, 0.96), "res://assets/voxels/zone_polar_co2_slab.glb"],
 	&"zone_salt_crust": [Shape.BOX, ZoneEnvDressing.KINDS[&"zone_salt_crust"], Color(0.90, 0.88, 0.82), "res://assets/voxels/zone_salt_crust.glb"],
 	&"zone_valles_layered_slab": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_valles_layered_slab"], Color(0.62, 0.44, 0.32), "res://assets/voxels/zone_valles_layered_slab.glb"],
+	&"zone_belt_ore_chunk": [Shape.PRISM, ZoneEnvDressing.KINDS[&"zone_belt_ore_chunk"], Color(0.38, 0.34, 0.32), "res://assets/voxels/zone_belt_ore_chunk.glb"],
 }
 
 ## Model kind -> imported mesh, or null if the primitive fallback is needed.
@@ -403,6 +421,22 @@ static func zone_props(zone_id: String, depth: int, world_seed: int, day: int, l
 			return out
 		var moon_keep: Dictionary[Vector2i, bool] = zone_keep_clear(zone_id, 0, {}, world_seed, 0)
 		return props(zone_id, 0, moon_cells(), moon_keep, stream_seed(world_seed, zone_id, 0, 0))
+	if zone_id == BeltDepth.ZONE:
+		if depth != 0:
+			return out  # the claims are rocks in the open, not a deck
+		var belt_grades: Dictionary[Vector2i, int] = {}
+		for cell: Vector2i in belt_cells():
+			belt_grades[cell] = BELT_GRADE
+		# So little of the deck is free that one roll leaves some farms' decks bare: the later rolls
+		# fill cells the earlier ones left empty.
+		var taken: Dictionary[Vector2i, bool] = belt_keep_clear(world_seed)
+		for roll: int in BELT_ROLLS:
+			var on: int = ZoneDepth.mix(stream_seed(world_seed, zone_id, 0, 0), roll)
+			var more: Array[Dictionary] = props(zone_id, 0, belt_cells(), taken, on, belt_grades)
+			for prop: Dictionary in more:
+				taken[prop["cell"]] = true
+			out.append_array(more)
+		return out
 	var data: Dictionary = {}
 	var grid: PackedStringArray
 	var on_day: int = 0
@@ -427,6 +461,56 @@ static func moon_cells() -> Array[Vector2i]:
 		for x: int in MOON_GRID_SIZE.x:
 			out.append(Vector2i(x, y))
 	return out
+
+
+## The cells of MOON_GRID_SIZE wholly on the Belt's smaller deck, in reading order.
+static func belt_cells() -> Array[Vector2i]:
+	return moon_cells().filter(func(cell: Vector2i) -> bool:
+		var middle: Vector2 = _moon_cell_middle(cell).abs()
+		return maxf(middle.x, middle.y) + CELL_M * 0.5 <= BELT_HALF_M)
+
+
+## The world (x, z) of the middle of a moon grid cell.
+static func _moon_cell_middle(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) - Vector2(MOON_GRID_SIZE - Vector2i.ONE) * 0.5) * CELL_M
+
+
+## The Belt deck's cells no prop may sit on: every site, the way in, the walks from the dock to the
+## sites, the dock, the hab, the camp, the crater pits and what BeltHub already dresses the deck with.
+static func belt_keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
+	var clear: Dictionary[Vector2i, bool] = {}
+	var cells: Array[Vector2i] = belt_cells()
+	var from := Vector2(BeltHub.DOCK_ARRIVE_AT.x, BeltHub.DOCK_ARRIVE_AT.z)
+	_add_belt_circle(clear, cells, from, BELT_SITE_CLEAR_M)
+	var out_at: Vector3 = BeltHub.BELT_SPOTS["Hatch"] + PhobosHub.HATCH_ARRIVE_OFFSET
+	_add_belt_circle(clear, cells, Vector2(out_at.x, out_at.z), BELT_SITE_CLEAR_M)
+	var spots: Array = BeltHub.BELT_SPOTS.values()
+	spots.append(Camp.position(BeltDepth.ZONE))
+	for spot: Vector3 in spots:
+		var at := Vector2(spot.x, spot.z)
+		_add_belt_circle(clear, cells, at, BELT_SITE_CLEAR_M)
+		for step: int in ceili(from.distance_to(at)) + 1:
+			_add_belt_circle(clear, cells, from.move_toward(at, float(step)), BELT_WALK_CLEAR_M)
+	var dock: Vector3 = BeltHub.BELT_SPOTS["Dock"]
+	_add_belt_circle(clear, cells, Vector2(dock.x, dock.z), BELT_DOCK_CLEAR_M)
+	_add_belt_circle(clear, cells, Vector2(BeltHub.HAB_AT.x, BeltHub.HAB_AT.z), BELT_HAB_CLEAR_M)
+	var pits: Array[Vector3] = MoonPlans.craters(BeltDepth.ZONE, world_seed)
+	for pit: Vector3 in pits:
+		_add_belt_circle(clear, cells, Vector2(pit.x, pit.y), pit.z + MoonPlans.RIM_REACH_M)
+	for prop: Array in BeltHub.DRESS_PROPS:
+		_add_belt_circle(clear, cells, Vector2(float(prop[1]), float(prop[2])), BELT_PROP_CLEAR_M)
+	for rock: Dictionary in BeltHub.deck_rocks(pits):
+		_add_belt_circle(clear, cells, Vector2(rock["at"].x, rock["at"].z), float(rock["wide"]) * 0.5)
+	return clear
+
+
+## Marks those of `cells` any part of which is within `radius_m` of `center`. A prop's footprint stays inside its own
+## cell, so none ends up nearer than that.
+static func _add_belt_circle(into: Dictionary[Vector2i, bool], cells: Array[Vector2i], center: Vector2, radius_m: float) -> void:
+	for cell: Vector2i in cells:
+		var gap: Vector2 = ((center - _moon_cell_middle(cell)).abs() - Vector2.ONE * CELL_M * 0.5).max(Vector2.ZERO)
+		if gap.length() <= radius_m:
+			into[cell] = true
 
 
 ## Converts a world (x, z) position on a moon hub deck to its cell in MOON_GRID_SIZE.
@@ -491,6 +575,8 @@ const MOON_CRATER_CLEAR_M: Dictionary[String, float] = { "phobos": 4.5, "deimos"
 ## the camp and each hub's fixtures, all with MARGIN round them; and the existing decor and
 ## slick patches, without one. Water and rock are never floor, so floor_cells leaves them out.
 static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary, world_seed: int, day: int) -> Dictionary[Vector2i, bool]:
+	if zone_id == BeltDepth.ZONE:
+		return belt_keep_clear(world_seed)
 	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
 		var moon_fixtures: Array[Vector2i] = [moon_cell_of(PhobosHub.ARRIVE_AT)]
 		var moon_plain: Array[Vector2i] = []
@@ -614,9 +700,19 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 					if blocked is Vector2i:
 						fixtures.append(blocked)
 		elif zone_id == AquiferDepth.ZONE:
-			plain.append_array(AQUIFER_DEPTH_DECOR)
+			var shore: Dictionary = AquiferPlans.plan_of(layout_data)
+			if shore.is_empty():
+				plain.append_array(AQUIFER_DEPTH_DECOR)
+			else:
+				plain.append_array(AQUIFER_DEPTH_DECOR.slice(0, AQUIFER_LANDING_DECOR))
+				plain.append_array(AquiferPlans.decor_cells(shore))
 		elif zone_id == MineDepth.ZONE:
-			plain.append_array(MINE_DEPTH_DECOR)
+			var plan: Dictionary = MinePlans.plan_of(layout_data)
+			if plan.is_empty():
+				plain.append_array(MINE_DEPTH_DECOR)
+			else:
+				plain.append_array(MinePlans.decor_cells(plan))
+				plain.append(Vector2i(14, 15))  # the landing's stencil sign
 		elif zone_id == IceDepth.ZONE:
 			plain.append_array(IceSlick.slick_cells(world_seed, depth, day))
 			plain.append_array(ICE_DEPTH_DECOR)
@@ -637,10 +733,10 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 
 ## Slice 286: the cells round the lift, hatch (WAY DOWN), comms tower (beacon) and landing pad that
 ## no scatter or dressing goes on, RING_HUB cells out in a hub and RING_DEPTH in a depth. Empty for
-## the moon hubs, which have their own fixtures.
+## the moon hubs and the Belt's, which have their own fixtures.
 static func keep_ring(zone_id: String, depth: int, layout_data: Dictionary = {}, world_seed: Variant = null) -> Dictionary[Vector2i, bool]:
 	var out: Dictionary[Vector2i, bool] = {}
-	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS:
+	if zone_id == Shuttle.PHOBOS or zone_id == Shuttle.DEIMOS or zone_id == BeltDepth.ZONE:
 		return out
 	var anchors: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, BEACON_CELL]
 	if depth <= 0:

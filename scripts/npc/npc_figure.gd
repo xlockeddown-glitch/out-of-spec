@@ -5,8 +5,11 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart"}
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea",
+	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
+	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
+	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -21,7 +24,28 @@ const PEACH := Color("#ffbb8c")
 const RILL_SKIN := Color("#c8754b")
 const RAINCOAT := Color("#f6ab1e")
 const RUBBER := Color("#338880")
+const OVERALL := Color("#4f79a6")
+const QUILL_COAT := Color("#2f3d6b")
+const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
+## The four from the laundry pod (slice 416), one plain body in their own colours until
+## slice 419 draws them. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
+const CAMPERS := {
+	"tamsin": {"scale": 0.72, "width": 2.4, "cloth": Color("#e0a23a"), "pants": Color("#39506b"), "boots": Color("#5b3a2a"), "skin": Color("#7a4a30"), "hair": Color("#241a1c"), "trim": Color("#fff1d3")},
+	"ferro": {"scale": 0.76, "width": 2.7, "cloth": Color("#3f8f86"), "pants": Color("#6b5a48"), "boots": Color("#2f2b33"), "skin": Color("#c98a5e"), "hair": Color("#a5482a"), "trim": Color("#e8603c")},
+	"posy": {"scale": 0.64, "width": 2.6, "cloth": Color("#e58aa0"), "pants": Color("#5f8a4e"), "boots": Color("#7a4a33"), "skin": Color("#f2c3a0"), "hair": Color("#e9c46a"), "trim": Color("#80c856")},
+	"dov": {"scale": 0.8, "width": 2.4, "cloth": Color("#6c6f8f"), "pants": Color("#3a3d4c"), "boots": Color("#24232e"), "skin": Color("#e0ab84"), "hair": Color("#4a3a34"), "trim": Color("#b9c4d6")},
+	"quade": {"scale": 0.78, "width": 2.6, "cloth": Color("#4a5d7c"), "pants": Color("#39465c"), "boots": Color("#2f2b33"), "skin": Color("#b97f5a"), "hair": Color("#d8d4ca"), "trim": Color("#e6b34a")},
+	# B Shift (slice 420): one overall colour between them, a "B" on the pocket, and one thing each.
+	"aggie": {"scale": 0.76, "width": 2.9, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#2f2b33"), "skin": Color("#d9a07c"), "hair": Color("#b9b4ae"), "trim": Color("#d9705f")},
+	"wendell": {"scale": 0.8, "width": 2.5, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#5b3a2a"), "skin": Color("#8a5a3c"), "hair": Color("#e8e2d8"), "trim": Color("#fff1d3")},
+	"juniper": {"scale": 0.72, "width": 2.4, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#7a4a33"), "skin": Color("#e6b48c"), "hair": Color("#2a2028"), "trim": Color("#f0c04a")},
+	# The Quiet House (slice 422).
+	"philippa": {"scale": 0.72, "width": 2.6, "cloth": Color("#8f6fa8"), "pants": Color("#5b4a6b"), "boots": Color("#8a3f3a"), "skin": Color("#f0c8a8"), "hair": Color("#d9d6dc"), "trim": Color("#f3dccb")},
+	"bertram": {"scale": 0.78, "width": 3.0, "cloth": Color("#4f6f78"), "pants": Color("#3a3d4c"), "boots": Color("#2f2b33"), "skin": Color("#c98f63"), "hair": Color("#2a2028"), "trim": Color("#fff6e6")},
+	# Three Shifts as Chet (slice 437) [PLACEHOLDER].
+	"chet": {"scale": 0.76, "width": 2.7, "cloth": Color("#c8ec3c"), "pants": Color("#4a5670"), "boots": Color("#5b3a2a"), "skin": Color("#eab48e"), "hair": Color("#9a5a2c"), "trim": Color("#ff8a2a")},
+}
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
 	"neutral": [".........",".........",".........","##.##.##.","##.##.##.",".........",".........",".........","........."],
@@ -30,6 +54,10 @@ const SYMBOLS := {
 	"worried": ["..#####..",".#######.",".##...##.",".....###.","...####..","...##....",".........","...##....","...##...."],
 	"excited": ["....#....","...###...","...###...","#########",".#######.","..#####..","..#####..",".###.###.",".##...##."],
 }
+
+## Off the dome the name is bigger, so it stands this much higher, and the mood this far over it.
+const FAR_TAG_M: float = 0.14
+const FAR_ICON_M: float = 0.42
 
 static var body_builder: Callable
 
@@ -41,6 +69,7 @@ var _head: Node3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _cup: Node3D
+var _knitting: bool = false
 var _icon: Sprite3D
 var _mood: String = ""
 var _time: float = 0.0
@@ -48,7 +77,8 @@ var _phase: float = 0.0
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
-static func make(npc_id: String) -> NpcFigure:
+## `close` is for the dome's view, where the farm's names are far too big.
+static func make(npc_id: String, close: bool = false) -> NpcFigure:
 	var figure := NpcFigure.new()
 	figure.npc_id = npc_id
 	if body_builder.is_valid():
@@ -57,7 +87,7 @@ static func make(npc_id: String) -> NpcFigure:
 		figure._build()
 	else:
 		figure.add_child(figure._body)
-	figure._billboards()
+	figure._billboards(close)
 	figure.set_mood("neutral")
 	return figure
 
@@ -107,6 +137,9 @@ func advance(delta: float) -> void:
 	if npc_id == "rill":
 		# The bent arm keeps the clipboard against the chest.
 		_arms[0].rotation = Vector3(-0.05 * front, 0, 0)
+	if _knitting:  # Slice 462: both hands stay on the needles, whatever she thinks of you.
+		for i: int in 2:
+			_arms[i].rotation = Vector3(0.85 + 0.07 * sin(_time * 5.0 + i * PI), 0, -SIDES[i] * 0.42)
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
@@ -132,26 +165,29 @@ func icon_mood() -> String:
 	return _icon.texture.resource_name
 
 
-func _billboards() -> void:
-	var tag := Label3D.new()
-	tag.name = "NameTag"
-	tag.text = NAMES.get(npc_id, npc_id)
-	tag.pixel_size = 0.004
-	tag.font_size = 28
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.modulate = ScopeTheme.INK
+func _billboards(close: bool) -> void:
+	var tag := NameTag.make(NAMES.get(npc_id, npc_id), close)
+	tag.yields = true
 	tag.position.y = 2.04 if npc_id == "tibby" else 2.46
 	if npc_id == "roz":
 		tag.position.y = 2.02
 	elif npc_id == "rill":
 		tag.position.y = 2.06
+	elif npc_id == "ondine":
+		tag.position.y = 2.3
+	elif npc_id == "nana":
+		tag.position.y = 2.06
+	elif CAMPERS.has(npc_id):
+		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
+	if not close:
+		tag.position.y += FAR_TAG_M
 	add_child(tag)
 	_icon = Sprite3D.new()
 	_icon.name = "MoodIcon"
 	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_icon.pixel_size = 0.024
-	_icon.position.y = tag.position.y + 0.31
+	_icon.position.y = tag.position.y + (0.31 if close else FAR_ICON_M)
 	add_child(_icon)
 
 
@@ -200,6 +236,9 @@ func _build() -> void:
 	_body = _joint(self, "Body", Vector3.ZERO)
 	_upper = _joint(_body, "Upper", Vector3(0, 3, 0))
 	_head = _joint(_upper, "Head", Vector3(0, 2.2, 0))
+	if npc_id == "nana":  # slice 462: round all over in the cute look, so she is built apart.
+		_nana()
+		return
 	var width: float = 2.9 if npc_id == "bram" else 2.0 if npc_id == "lin" else 2.5
 	var cloth: Color = NAVY if npc_id == "bram" else COAT if npc_id == "lin" else CLOAK
 	var hand: Color = Color("#d99b78") if npc_id == "bram" else DARK
@@ -219,6 +258,21 @@ func _build() -> void:
 		hand = RILL_SKIN
 		pants = Color("#777458")
 		boots = RUBBER
+	elif npc_id == "ondine":  # slice 408: a long navy coat over olive trousers
+		_body.scale = Vector3.ONE * 0.84
+		width = 2.5
+		cloth = QUILL_COAT
+		hand = QUILL_SKIN
+		pants = Color("#6f7a45")
+		boots = BOOTS
+	elif CAMPERS.has(npc_id):
+		var look: Dictionary = CAMPERS[npc_id]
+		_body.scale = Vector3.ONE * float(look["scale"])
+		width = look["width"]
+		cloth = look["cloth"]
+		hand = look["skin"]
+		pants = look["pants"]
+		boots = look["boots"]
 	_box(_upper, Vector3(0, 1, 0), Vector3(width, 2.4, 1.6), cloth)
 	for side: float in SIDES:
 		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * width * 0.27, 0, 0))
@@ -248,6 +302,90 @@ func _build() -> void:
 			_roz()
 		"rill":
 			_rill()
+		"ondine":
+			_ondine()
+		"tamsin", "ferro", "posy", "dov", "quade", "aggie", "wendell", "juniper":
+			_camper(CAMPERS[npc_id])
+		"philippa", "bertram", "chet":
+			_camper(CAMPERS[npc_id])
+
+
+## A head, hair and one thing each that tells them apart from across the camp.
+func _camper(look: Dictionary) -> void:
+	var hair: Color = look["hair"]
+	var trim: Color = look["trim"]
+	_box(_head, Vector3(0, 1.16, 0), Vector3(2.5, 2.32, 2.32), look["skin"])
+	_box(_head, Vector3(0, 2.36, 0.04), Vector3(2.76, 0.72, 2.5), hair)
+	_box(_head, Vector3(0, 1.62, 0.98), Vector3(2.68, 1.5, 0.72), hair)
+	_box(_upper, Vector3(0, 2.1, 0), Vector3(1.7, 0.34, 1.72), trim)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 0.62, 1.0, -1.2), Vector3(0.32, 0.5, 0.1), DARK)
+	match npc_id:
+		"tamsin":  # A high bun, and the list on her clipboard.
+			_box(_head, Vector3(0, 3.0, 0.5), Vector3(1.3, 0.9, 1.3), hair)
+			var list := _joint(_arms[0], "List", Vector3(0.2, -1.8, -0.75))
+			_box(list, Vector3.ZERO, Vector3(1.3, 1.7, 0.14), BOOTS)
+			_box(list, Vector3(0, -0.06, -0.1), Vector3(1.06, 1.36, 0.08), trim)
+		"ferro":  # A bandana, and a spanner through the belt.
+			_box(_head, Vector3(0, 2.02, -0.04), Vector3(2.84, 0.4, 2.62), trim)
+			_box(_upper, Vector3(1.0, 0.1, -0.92), Vector3(0.3, 1.5, 0.2), Color("#a3afbb"))
+		"posy":  # Two bunches, and a sprig in one of them.
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 1.62, 1.5, 0.3), Vector3(0.8, 1.3, 0.9), hair)
+			_box(_head, Vector3(1.0, 2.96, -0.2), Vector3(0.34, 0.7, 0.34), trim)
+			_box(_head, Vector3(1.24, 3.24, -0.2), Vector3(0.6, 0.26, 0.4), trim)
+		"dov":  # Glasses pushed up, and brows that doubt it.
+			_box(_head, Vector3(0, 2.3, -1.3), Vector3(2.3, 0.5, 0.16), trim)
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 0.62, 1.5, -1.22), Vector3(0.7, 0.16, 0.12), hair).rotation.z = side * 0.2
+		"quade":  # A steward's peaked cap, on straight, and a bun under it.
+			_box(_head, Vector3(0, 2.66, 0), Vector3(2.9, 0.6, 2.66), look["cloth"])
+			_box(_head, Vector3(0, 2.4, -1.5), Vector3(2.3, 0.18, 0.7), DARK)
+			_box(_head, Vector3(0, 2.68, -1.36), Vector3(0.6, 0.4, 0.1), trim)
+			_box(_head, Vector3(0, 1.3, 1.6), Vector3(1.2, 1.2, 0.8), hair)
+		"aggie":  # A headscarf with a knot, and brows that have seen your boots.
+			_box(_head, Vector3(0, 2.5, 0.02), Vector3(2.9, 0.62, 2.66), trim)
+			_box(_head, Vector3(0.9, 2.95, -0.7), Vector3(0.8, 0.5, 0.6), trim)
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 0.62, 1.52, -1.22), Vector3(0.8, 0.2, 0.12), hair).rotation.z = side * 0.24
+		"wendell":  # Round glasses, a moustache, and a pen in the pocket.
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 0.62, 1.0, -1.17), Vector3(0.86, 0.86, 0.08), trim)
+			_box(_head, Vector3(0, 0.44, -1.24), Vector3(1.4, 0.32, 0.18), hair)
+			_box(_upper, Vector3(0.75, 1.5, -0.86), Vector3(0.14, 0.6, 0.12), DARK)
+		"juniper":  # A long plait and a yellow band.
+			_box(_head, Vector3(0, 2.1, -0.04), Vector3(2.84, 0.34, 2.62), trim)
+			_box(_head, Vector3(0, 0.0, 1.5), Vector3(0.7, 2.6, 0.6), hair)
+			_box(_head, Vector3(0, -1.3, 1.5), Vector3(0.76, 0.3, 0.66), trim)
+		"philippa":  # Silver hair piled up, a long shawl, and a red pencil through the bun.
+			_box(_head, Vector3(0, 3.0, 0.5), Vector3(1.7, 1.0, 1.6), hair)
+			_box(_head, Vector3(0.2, 3.1, 0.5), Vector3(2.6, 0.18, 0.18), Color("#b23a2e")).rotation.z = 0.3
+			_box(_upper, Vector3(0, 1.5, 0.1), Vector3(3.1, 1.0, 2.1), trim)
+			for side: float in SIDES:
+				_box(_upper, Vector3(side * 0.7, 0.6, -0.95), Vector3(0.6, 1.8, 0.16), trim)
+		"bertram":  # A tall cook's hat, an apron, and eyebrows that worry.
+			_box(_head, Vector3(0, 2.7, 0), Vector3(2.8, 0.6, 2.6), trim)
+			_box(_head, Vector3(0, 3.5, 0), Vector3(3.1, 1.2, 2.8), trim)
+			_box(_upper, Vector3(0, 0.6, -0.95), Vector3(2.2, 2.4, 0.16), trim)
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 0.62, 1.55, -1.22), Vector3(0.8, 0.18, 0.12), hair).rotation.z = -side * 0.3
+		"chet":  # A neon vest with bright bands, a big moustache, and a pencil he hasn't needed.
+			for up: float in [0.35, 1.25]:
+				_box(_upper, Vector3(0, up, 0), Vector3(2.8, 0.32, 1.72), Color("#f4f6ea"))
+			_box(_upper, Vector3(0, 0.9, -0.84), Vector3(0.2, 2.2, 0.08), trim)
+			_box(_head, Vector3(0, 0.5, -1.26), Vector3(1.7, 0.4, 0.22), hair)
+			_box(_head, Vector3(1.36, 1.5, -0.3), Vector3(0.18, 0.2, 1.5), Color("#ffca70"))
+	if look["cloth"] == OVERALL:
+		var patch := Label3D.new()
+		patch.name = "PocketB"
+		patch.text = "B"
+		patch.font_size = 48
+		patch.pixel_size = 0.026 * V
+		patch.outline_size = 0
+		patch.modulate = CREAM
+		patch.position = Vector3(-0.62, 1.3, -0.96) * V
+		patch.rotation.y = PI
+		_upper.add_child(patch)
 
 
 func _bram() -> void:
@@ -563,3 +701,104 @@ func _rill() -> void:
 	_box(end, Vector3(0, -0.84, 0), Vector3(0.52, 0.43, 0.52), BRASS)
 	_box(end, Vector3(0, -1.24, 0), Vector3(0.61, 0.44, 0.61), RUBBER)
 	_box(end, Vector3(0, -1.46, 0), Vector3(0.36, 0.11, 0.36), DARK)
+
+
+## Captain Ondine Quill (slice 408): tall, a big bun, a pencil behind each ear and a chart in hand.
+func _ondine() -> void:
+	var hair := Color("#4a2e22")
+	var curl := Color("#6a4230")
+	var pencil := Color("#f2d24b")
+	_box(_head, Vector3(0, 1.16, 0), Vector3(2.5, 2.32, 2.32), QUILL_SKIN)
+	_box(_head, Vector3(0, 2.36, 0.04), Vector3(2.76, 0.72, 2.5), hair)
+	_box(_head, Vector3(0, 1.62, 0.98), Vector3(2.68, 1.5, 0.72), hair)
+	_box(_head, Vector3(0, 3.1, 0.5), Vector3(1.9, 1.3, 1.8), hair)
+	_box(_head, Vector3(0.3, 3.5, 0.3), Vector3(1.1, 0.9, 1.1), curl)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 0.62, 1.0, -1.2), Vector3(0.32, 0.5, 0.1), DARK)
+		_box(_head, Vector3(side * 0.62, 1.5, -1.22), Vector3(0.8, 0.16, 0.12), hair).rotation.z = -side * 0.12
+		_box(_head, Vector3(side * 1.3, 0.9, 0.2), Vector3(0.36, 0.6, 0.5), QUILL_SKIN)
+		# The coat's skirt, its cream cuffs and its brass buttons.
+		_box(_upper, Vector3(side * 0.72, -0.9, 0.1), Vector3(1.24, 1.9, 1.8), QUILL_COAT)
+		_box(_arms[0 if side < 0 else 1], Vector3(0, -1.3, 0), Vector3(0.94, 0.4, 1.34), CREAM)
+		for up: float in [0.4, 1.2]:
+			_box(_upper, Vector3(side * 0.5, up, -0.84), Vector3(0.28, 0.28, 0.1), BRASS)
+	_box(_upper, Vector3(0, 2.05, 0), Vector3(1.8, 0.5, 1.74), CREAM)
+	_box(_upper, Vector3(0, -0.2, -0.82), Vector3(2.56, 0.3, 0.1), BOOTS)
+	var pencils := _joint(_head, "Pencils", Vector3(0, 1.75, -0.1))
+	for side: float in SIDES:
+		_box(pencils, Vector3(side * 1.42, 0, 0), Vector3(0.2, 0.2, 2.0), pencil).rotation.x = 0.2
+		_box(pencils, Vector3(side * 1.42, 0.22, -1.08), Vector3(0.16, 0.16, 0.3), DARK).rotation.x = 0.2
+	var chart := _joint(_arms[1], "Chart", Vector3(-0.3, -1.8, -0.75))
+	_box(chart, Vector3.ZERO, Vector3(1.9, 1.4, 0.1), CREAM).rotation.x = -0.3
+
+
+## A soft shape in the cute look, a plain block in the classic one, `size` across either way.
+func _soft(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+	var part: MeshInstance3D = _box(parent, at, size, tint)
+	if CuteLook.enabled():
+		var ball := SphereMesh.new()
+		ball.radius = 0.5
+		ball.height = 1.0
+		ball.radial_segments = 24
+		ball.rings = 12
+		ball.material = _materials[tint]
+		part.mesh = ball
+		part.scale = size * V
+	return part
+
+
+## Gives Nana Bea her needles, and whatever is on them today, to hold in front of her.
+func knit() -> void:
+	if _upper == null or _knitting:
+		return
+	_knitting = true
+	var work := _joint(_upper, "Knitting", Vector3(0, 0.35, -2.5))
+	for side: float in SIDES:
+		_box(work, Vector3(side * 0.6, 0.35, 0), Vector3(0.12, 1.9, 0.12), BRASS).rotation.z = side * 0.95
+	for row: int in 5:
+		_box(work, Vector3(0, -0.15 - row * 0.42, 0), Vector3(1.3, 0.42, 0.24), Color("#5f9a6a") if row % 2 == 0 else CREAM)
+	advance(0.0)
+
+
+## Nana Bea (slice 462): small and round, a silver bun, a big knitted cardigan with cream
+## bands, and driving goggles pushed up where she can find them.
+func _nana() -> void:
+	var skin := Color("#e3ab87")
+	var wool := Color("#c2577a")
+	var cream := Color("#f6e9cf")
+	var silver := Color("#d9dce3")
+	var strap := Color("#6b4632")
+	_body.scale = Vector3.ONE * 0.69
+	for side: float in SIDES:
+		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * 0.85, 0, 0))
+		_legs.append(leg)
+		_soft(leg, Vector3(0, 1.6, 0), Vector3(1.4, 2.6, 1.4), Color("#4d5a7c"))
+		_soft(leg, Vector3(0, 0.5, -0.15), Vector3(1.4, 1.0, 1.8), strap)
+		var arm := _joint(_upper, "ArmL" if side < 0 else "ArmR", Vector3(side * 1.95, 1.75, 0))
+		_arms.append(arm)
+		_soft(arm, Vector3(0, -0.65, 0), Vector3(1.3, 2.4, 1.5), wool)
+		_soft(arm, Vector3(0, -1.55, 0), Vector3(1.24, 0.6, 1.44), cream)
+		_soft(arm, Vector3(0, -2.0, -0.06), Vector3(0.84, 0.8, 0.94), skin)
+	# The cardigan: her size and a half, with two cream bands and three brass buttons.
+	_soft(_upper, Vector3(0, 0.75, 0), Vector3(4.1, 3.7, 3.2), wool)
+	for band: Array in [[0.0, 3.86, 3.0], [1.0, 4.16, 3.26]]:
+		_soft(_upper, Vector3(0, band[0], 0), Vector3(band[1], 0.42, band[2]), cream)
+	for up: float in [0.5, 1.45]:
+		_soft(_upper, Vector3(0, up, -1.6), Vector3(0.34, 0.34, 0.2), BRASS)
+	_soft(_upper, Vector3(0, 2.25, 0), Vector3(2.7, 0.7, 2.4), cream)
+	# Her head, and hair that has been up since five this morning.
+	_soft(_head, Vector3(0, 1.2, 0), Vector3(2.7, 2.5, 2.5), skin)
+	_soft(_head, Vector3(0, 1.8, 0.35), Vector3(2.94, 2.0, 2.56), silver)
+	_soft(_head, Vector3(0, 3.05, 0.5), Vector3(1.6, 1.35, 1.6), silver)
+	for side: float in SIDES:
+		_soft(_head, Vector3(side * 1.2, 1.5, -0.4), Vector3(0.7, 1.1, 1.1), silver)
+		_soft(_head, Vector3(side * 0.56, 1.08, -1.2), Vector3(0.32, 0.46, 0.2), DARK)
+		_soft(_head, Vector3(side * 0.56, 1.52, -1.16), Vector3(0.62, 0.15, 0.2), silver).rotation.z = side * 0.14
+		_soft(_head, Vector3(side * 0.92, 0.7, -1.02), Vector3(0.52, 0.34, 0.24), Color("#dd8877"))
+	_soft(_head, Vector3(0, 0.84, -1.28), Vector3(0.36, 0.3, 0.3), Color("#d3946f"))
+	_soft(_head, Vector3(0, 0.42, -1.14), Vector3(0.7, 0.13, 0.16), Color("#9a4a42"))
+	var goggles := _joint(_head, "Goggles", Vector3(0, 2.2, 0))
+	_soft(goggles, Vector3(0, 0, 0.2), Vector3(3.0, 0.4, 2.76), strap)
+	for side: float in SIDES:
+		_soft(goggles, Vector3(side * 0.62, 0.06, -1.12), Vector3(1.16, 0.96, 0.5), BRASS)
+		_soft(goggles, Vector3(side * 0.62, 0.06, -1.3), Vector3(0.84, 0.66, 0.34), Color("#a9d8e6"))

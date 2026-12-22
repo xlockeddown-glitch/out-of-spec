@@ -60,9 +60,12 @@ extends RefCounted
 ## however often it is asked. Its entry is a player's own quest's, in
 ## player_quest_state, and `accepted` is its day: an entry of another day is
 ## taken out on the next look, done or not, with nothing paid and nothing lost,
-## so the same ask can come again. A daily ask stays on its farm: it is not in
+## so the same ask can come again, though not from the same giver two asks running
+## while anyone else has one open. A daily ask stays on its farm: it is not in
 ## what travels in a guest's file (travelling, take_brought), and neither is
 ## its certificate, which can be given as often as the ask is done.
+## A daily ask with a `zone` the shuttle flies to is of the people there: it is given on
+## landing (landed), and in the morning only to a player who wakes there and stays the day.
 ##
 ## A player's own quest may pay "keepsake" (section 5.4): the id of one in the
 ## data's `keepsakes`. A keepsake is for show and gives no power. Nothing is
@@ -76,6 +79,9 @@ extends RefCounted
 ## sells, a free refit of one lab area. A reward of "holder" player is given to
 ## each player the quest pays and is for a player's own quest; one of holder farm
 ## is the farm's and is for a farm quest. A daily ask pays none.
+##
+## A quest that opens by the calendar alone waits its turn, and one about an act another
+## giver asks for first waits for that (QuestQueue: `queue`, `after`).
 ##
 ## Quests with accept true wait for an explicit conversation answer. Other
 ## quests are accepted at once. All pay when the last step holds.
@@ -100,9 +106,9 @@ const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", 
 ## What `flag` may read; `oirm_account` is has_oirm_account().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
-const STATES: Array[String] = ["contract_state", "claim_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice"]
+const STATES: Array[String] = ["contract_state", "line_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "claim_stage", "barrel_stage", "door_stage", "short_stage", "transfer_stage", "credential_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "chet_stage", "sticks_stage", "ring_stage", "hygro_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice", "certainty_stage", "quiet_stage", "recal_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan", "hut_stage"]
 ## The logs `count` may read, by the design's names.
-const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips" }
+const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips", "certainty_log": "certainty_log" }
 ## Checks that count from the day the quest was accepted, unless `ever`.
 const COUNTING: Array[String] = ["count", "counter"]
 ## Slice 380: a `counter` step on ROVER_COUNTER may carry "rover": "own". It then counts the
@@ -119,7 +125,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
+const CHECKS: Array[String] = ["field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -177,7 +183,7 @@ const FARM_ONLY_USES: Array[String] = ["free_lab_refit", "lab_sitter"]
 ## An entry's one key that is not always there: step id -> the score kept.
 const SCORES: String = "scores"
 ## On a quest: its endings (section 8, S2), a list of { id, when and that check's
-## fields, phone }. See ending_line().
+## fields, phone }, and a keepsake if that ending leaves one. See ending_line().
 const ENDINGS: String = "endings"
 ## On a mini-game step: what the giver says when the quest is paid and the game
 ## was played to the best grade. A path in dialogue_dispatches.json or the line.
@@ -192,6 +198,10 @@ const JOB: String = "job"
 ## What the giver says when the quest's job is handed out again: a path in
 ## dialogue_dispatches.json or the line itself.
 const JOB_AGAIN_LINE: String = "job_again_line"
+## On a quest: what the giver says in place of the offer_line when an `ever` step was already
+## done as it was offered. With every step done the giver says it, and
+## the quest is paid. A path in dialogue_dispatches.json or the line itself.
+const OFFER_LINE_AHEAD: String = "offer_line_ahead"
 ## What a quest's job must say in text.
 const JOB_TEXTS: Array[String] = ["id", "customer", "item", "discipline"]
 
@@ -205,7 +215,8 @@ static func quests() -> Array[Dictionary]:
 ## caller sees to that. A quest whose data is wrong (data_problem) is left alone.
 ## `played` is a mini-game the command before this look was played with
 ## (played_game), or nothing.
-## `only_offer`: when not empty, a new quest is offered only if its id is in it.
+## `only_offer`: when not empty, a new quest is offered only if its id is in it. Such a look
+## follows a player's act or a load, so it knows no queue (QuestQueue).
 static func update(farm: Node, present: Array[String], offers: bool = true, played: Dictionary = {}, only_offer: Array[String] = []) -> bool:
 	var changed: bool = false
 	var all: Array[Dictionary] = []
@@ -216,13 +227,14 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 	# so an owner finishing in a later round still does not repeat another owner's line.
 	var posted_by_quest: Dictionary = {}
 	# A quest finished here can open one listed before it, so go round again.
-	for _round: int in all.size() + 1:
+	var paced: bool = offers and only_offer.is_empty()
+	for _round: int in all.size() * 2 + 1:
 		var moved: bool = false
 		for quest: Dictionary in all:
 			var scope: String = str(quest.get("scope", SCOPE_FARM))
 			if is_daily(quest):
 				continue
-			var may_offer: bool = offers and (only_offer.is_empty() or str(quest["id"]) in only_offer)
+			var may_offer: bool = not QuestQueue.is_queued(quest) if paced else offers and str(quest["id"]) in only_offer
 			if scope == SCOPE_FARM:
 				if _update_one(farm, quest, farm.quest_state, present, may_offer, "", played):
 					moved = true
@@ -237,6 +249,11 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 					if _update_one(farm, quest, own, alone, may_offer, player, played, posted):
 						farm.player_quest_state[player] = own
 						moved = true
+		# Once nothing else moves: one from the queue, and round again. One that something else
+		# still holds back must not hold up those behind it.
+		if not moved and paced:
+			moved = QuestQueue.ready(farm, all, present).any(func(quest: Dictionary) -> bool:
+				return _update_one(farm, quest, farm.quest_state, present, true, "", played))
 		if not moved:
 			break
 		changed = true
@@ -306,8 +323,8 @@ static func daily_quests() -> Array[Dictionary]:
 	return out
 
 
-## Host: the daily asks of the players in `present`. An ask of another day is
-## taken out, done or not: nothing is paid for it and nothing is lost. Today's
+## Host: the daily asks of the players in `present`. An ask of another day is not
+## moved on, and with `offers` it is taken out, done or not: nothing is paid for it and nothing is lost. Today's
 ## is moved on and paid as any player's own quest is. With `offers`, a player who
 ## holds none of today's is given one (pick_daily). True if anything changed.
 static func _update_dailies(farm: Node, all: Array[Dictionary], present: Array[String], offers: bool, played: Dictionary = {}) -> bool:
@@ -322,18 +339,23 @@ static func _update_dailies(farm: Node, all: Array[Dictionary], present: Array[S
 	for player: String in present:
 		var own: Dictionary = farm.player_quest_state.get(player, {})
 		var held: Dictionary = {}
+		var last: String = ""  # who gave the ask that goes now
 		var moved: bool = false
 		for quest: Dictionary in dailies:
 			var id: String = str(quest["id"])
 			if not own.has(id):
 				continue
 			if int((own[id] as Dictionary).get("accepted", -1)) != today:
-				own.erase(id)
-				moved = true
+				# A look without offers leaves it for the one that gives the next: who asked
+				# yesterday is known from this entry alone.
+				if offers:
+					own.erase(id)
+					last = str(quest.get("giver", ""))
+					moved = true
 			elif held.is_empty():
 				held = quest
 		if held.is_empty() and offers:
-			held = pick_daily(farm, dailies, player, today)
+			held = pick_daily(farm, dailies, player, today, last)
 		var alone: Array[String] = [player]
 		if not held.is_empty() and _update_one(farm, held, own, alone, offers, player, played):
 			moved = true
@@ -359,16 +381,50 @@ static func update_daily_of(farm: Node, player_id: String) -> bool:
 ## which asks are open when it is made: a player who comes in later in the day
 ## (after a block is dug up, say) may roll among other asks than one who was
 ## there in the morning. An ask once given is held for its day and is not picked
-## again, whatever opens or closes after.
-static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int) -> Dictionary:
+## again, whatever opens or closes after. `last_giver` gave the ask before this one and is
+## passed over while someone else has one: known from the entry that is taken out, so nothing
+## more is saved. A player who is on an expedition all day, or who has just come down at
+## `landing`, is asked by the people of that place alone, and nobody else gets those asks.
+static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int, last_giver: String = "", landing: String = "") -> Dictionary:
+	var there: String = landing
+	if there == "" and DailyOffers.away_all_day(farm, player_id, day):
+		there = farm.place_of(player_id)
 	var alone: Array[String] = [player_id]
 	var open: Array[Dictionary] = []
 	for quest: Dictionary in dailies:
-		if is_offered(farm, quest, alone, player_id):
+		if DailyOffers.landing_zone(quest) == there and is_offered(farm, quest, alone, player_id):
 			open.append(quest)
 	if open.is_empty():
 		return {}
+	var others: Array[Dictionary] = open.filter(func(quest: Dictionary) -> bool: return str(quest.get("giver", "")) != last_giver)
+	if not others.is_empty():
+		open = others
 	return open[daily_roll(int(farm.world_seed), day, player_id) % open.size()]
+
+
+## Host: `player_id` says they are at `place` (GameState.report_place). At a moon or outpost
+## with an ask they can do there today, that ask becomes today's. One ask a day all the same:
+## nothing is given once today's is done, and one not done makes room only if it is of
+## somewhere else and nothing of it is done yet, so no work is lost. Saying it again, or
+## landing twice, changes nothing.
+static func landed(farm: Node, player_id: String, place: String) -> void:
+	if FarmCommands.guest or player_id == farm.MANAGER_ID or not Shuttle.is_away_place(place):
+		return
+	var own: Dictionary = farm.player_quest_state.get(player_id, {})
+	var held: Dictionary = daily_ask(farm, player_id)
+	if not held.is_empty():
+		var entry: Dictionary = own[str(held["id"])]
+		if int(entry["done"]) >= 0 or DailyOffers.landing_zone(held) == place or not (entry["shown"] as Dictionary).is_empty() or not (entry["steps_done"] as Array).is_empty():
+			return
+	var next: Dictionary = pick_daily(farm, daily_quests(), player_id, GameClock.get_day_index(), "", place)
+	if next.is_empty():
+		return
+	own.erase(str(held.get("id", "")))
+	own.erase(str(next["id"]))  # another day's, if no morning has taken it out yet
+	farm.player_quest_state[player_id] = own
+	var alone: Array[String] = [player_id]
+	_update_one(farm, next, own, alone, true, player_id)
+	farm.quests_changed.emit()
 
 
 ## A whole number from the farm's seed, the day and the player, the same on any
@@ -417,6 +473,8 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 				closed["done"] = closed["accepted"]
 				state[id] = closed
 				return true
+			return false
+		if owner == "" and giver_is_busy(farm, quest, state, present):
 			return false
 		state[id] = _accepted(farm, quest, present, owner)
 		if owner == "" and id == "terracotta_knee":
@@ -480,12 +538,14 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		if in_order:
 			break
 	if done.size() >= steps.size():
+		if is_new and _is_ahead(quest, done):
+			_post_phone(farm, "%s: %s" % [giver_name(quest), phone_line(str(quest[OFFER_LINE_AHEAD]))], posted, owner)
 		_finish(farm, quest, entry, present, owner, posted)
 		return true
 	var next: String = current_step_text(quest, entry)
 	if is_new:
 		# `offer_line`: what the giver says with the offer, a path or the words.
-		var said: String = phone_line(str(quest.get("offer_line", "")))
+		var said: String = phone_line(str(quest.get(OFFER_LINE_AHEAD if _is_ahead(quest, done) else "offer_line", "")))
 		if quest.get("id") in ["thirsty_probe", "masa_as_found"]:
 			var quote: String = farm.lin_base_quote("dust_turnip")
 			said = said.trim_suffix(MASA_TAIL) + " " + quote + (MASA_TAIL if said.ends_with(MASA_TAIL) else "")
@@ -502,6 +562,39 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 	elif not finished.is_empty():
 		_post_phone(farm, "QUEST %s: step done. Next: %s" % [title, next], posted, owner)
 	return moved
+
+
+## On a load: a step's `base` is never more than leaves what the step has shown, out of the count
+## now. An older save can hold a larger one, from when the step also counted rows it no longer does
+## (a robot's, the Manager's), and the player would have to make up the difference before anything
+## more showed. The farm's quests, and each player's own.
+static func settle_bases(farm: Node, present: Array[String]) -> void:
+	for quest: Dictionary in quests():
+		var id: String = str(quest.get("id", ""))
+		if data_problem(quest) != "":
+			continue
+		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM:
+			_settle_entry(farm, quest, farm.quest_state.get(id, {}), present, "")
+			continue
+		for player: String in farm.player_quest_state:
+			_settle_entry(farm, quest, farm.player_quest_state[player].get(id, {}), [player] as Array[String], player)
+
+
+static func _settle_entry(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String) -> void:
+	if entry.is_empty() or int(entry["done"]) >= 0:
+		return
+	for step: Variant in quest["steps"]:
+		var step_id: String = str(step.get("id", ""))
+		if (entry["base"] as Dictionary).has(step_id) and str(step.get("check", "")) in COUNTING:
+			# What a player brought from another farm (`carried`) was never in the count here.
+			var shown_here: int = int(entry["shown"].get(step_id, 0)) - int((entry.get("carried", {}) as Dictionary).get(step_id, 0))
+			entry["base"][step_id] = clampi(check_value(farm, step, present, owner) - maxi(shown_here, 0), 0, int(entry["base"][step_id]))
+
+
+## Whether a quest that has just been offered finds an `ever` step done and has words for it.
+static func _is_ahead(quest: Dictionary, done: Array) -> bool:
+	return quest.has(OFFER_LINE_AHEAD) and (quest["steps"] as Array).any(func(step: Dictionary) -> bool:
+		return bool(step.get("ever", false)) and str(step.get("id", "")) in done)
 
 
 static func _accepted(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> Dictionary:
@@ -603,7 +696,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 	# Before anything is paid: a reward must not change which ending it is.
 	var line: String = phone_line(ending_line(farm, quest, present, owner))
 	var reward: String = reward_text(quest)
-	_post_phone(farm, "QUEST DONE: %s.%s" % [str(quest["title"]), "" if reward == "" else " Reward: %s." % reward], posted, owner)
+	_post_phone(farm, "QUEST DONE: %s%s" % [title_sentence(str(quest["title"])), "" if reward == "" else " Reward: %s." % reward], posted, owner)
 	var rewards: Dictionary = quest.get("rewards", {})
 	var known: Array[String] = farm._known_players()
 	var participants: Array[String] = _reward_participants(entry, known, present)
@@ -722,10 +815,11 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 static func _post_phone(farm: Node, line: String, posted: Dictionary, owner: String) -> void:
 	if owner != "":
 		if posted.has(line) and str(posted[line]) != owner:
+			Letters.keep(farm, TransferCase.signed_off(farm, PlayerText.clean(line)), owner)  # theirs to read again too
 			return
 		if not posted.has(line):
 			posted[line] = owner
-	farm.post_phone(line)
+	farm.post_phone(line, owner)
 
 
 ## "250 lab XP, 1 quest point": what the quest pays, for the phone.
@@ -841,14 +935,40 @@ static func _one_use_text(reward_id: String, key: String) -> String:
 
 
 ## The keepsakes a player holds: those of their own quests that are done, here
-## or brought done from another farm. Ids, in the data's order. For show only.
+## or brought done from another farm. A done quest also gives the keepsake of the
+## first of its endings that holds. Ids, in the data's order, then the camp's own
+## (slice 418). For show only.
 static func keepsakes_of(farm: Node, player_id: String) -> Array[String]:
 	var out: Array[String] = []
 	for quest: Dictionary in quests():
 		var keepsake: String = str((quest.get("rewards", {}) as Dictionary).get(KEEPSAKE, ""))
 		if keepsake != "" and data_problem(quest) == "" and not keepsake in out and is_done(farm, str(quest["id"]), player_id):
 			out.append(keepsake)
+		var ending_keepsake: String = _ending_keepsake(farm, quest, player_id)
+		if ending_keepsake != "" and not ending_keepsake in out:
+			out.append(ending_keepsake)
+	# Slice 418: the vote's keepsake goes by its ending, and everyone on the farm holds it.
+	var settled: String = VoteCase.keepsake(farm)
+	if settled != "" and settled not in out:
+		out.append(settled)
+	# Slice 437: Chet's notebook, for everyone on the farm too.
+	var page: String = HutCase.keepsake(farm)
+	if page != "" and page not in out:
+		out.append(page)
 	return out
+
+
+## The keepsake of the ending a done quest had, or "".
+static func _ending_keepsake(farm: Node, quest: Dictionary, player_id: String) -> String:
+	var endings: Variant = quest.get(ENDINGS, [])
+	if not endings is Array or not endings.any(func(ending: Variant) -> bool: return ending is Dictionary and ending.has(KEEPSAKE)):
+		return ""
+	if data_problem(quest) != "" or not is_done(farm, str(quest["id"]), player_id):
+		return ""
+	for ending: Dictionary in endings:
+		if offer_holds(farm, ending, [], player_id):
+			return str(ending.get(KEEPSAKE, ""))
+	return ""
 
 
 ## The skill a reward key names, or "" (the certificate names none).
@@ -881,7 +1001,10 @@ static func dialogue_notices() -> Dictionary:
 			lines.append(str(step.get(MINIGAME_LINE, "")))
 		for path: String in lines:
 			if path != "":
-				notices[PlayerText.clean("%s: %s" % [giver_name(quest), phone_line(path)])] = true
+				var notice: String = PlayerText.clean("%s: %s" % [giver_name(quest), phone_line(path)])
+				notices[notice] = true
+				if quest.get("giver") == "odalys":
+					notices[TransferCase.hers(notice)] = true  # Form T-4 changes how she signs.
 		var held: String = one_use_held_line(str(rewards.get(ONE_USE, "")))
 		if held != "":
 			notices[PlayerText.clean(held)] = true
@@ -893,8 +1016,9 @@ static func dialogue_notices() -> Dictionary:
 ## reward's own `phone` when it has no endings or none holds. _finish() asks
 ## before it pays, so the quest's own reward (its credits, its lab XP) is not
 ## in what an ending's check reads.
-## An ending changes the words only; every ending pays the same. Which one it
-## was is not kept: the line is on the phone, and nothing reads it later.
+## An ending changes the words, and may name its own keepsake (keepsakes_of); every
+## ending pays the same. Which one it was is not kept, so a check that names a
+## keepsake has to stay true for good.
 static func ending_line(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> String:
 	var endings: Variant = quest.get(ENDINGS, [])
 	if endings is Array:
@@ -912,7 +1036,10 @@ static func giver_name(quest: Dictionary) -> String:
 
 
 ## Givers whose phone name is not their id in capitals.
-const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK" }
+const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK", "ondine": "ONDINE QUILL",
+	# The people where the shuttle lands [PLACEHOLDER].
+	"phobos_desk": "PHOBOS DESK", "phobos_stores": "PHOBOS STORES", "deimos_stores": "DEIMOS STORES",
+	"deimos_watch": "DEIMOS WATCH", "belt_kitchen": "BELT KITCHEN", "belt_dock": "BELT DOCK" }
 const MASA_TAIL: String = " - Desk 4, MASA"
 
 
@@ -928,13 +1055,19 @@ static func daily_ask_line(giver: String, said: String, step: String) -> String:
 	return line
 
 
+## A title at the end of a sentence: with a full stop, unless it ends in a mark of its own
+## ("Mass: Approx.", "Whose Meter?").
+static func title_sentence(title: String) -> String:
+	return title if title.right(1) in [".", "?", "!", "…"] else title + "."
+
+
 ## Append the objective unless it is already in the offer, then sign off.
 static func new_quest_line(giver: String, title: String, said: String, step: String) -> String:
 	var body: String = said.strip_edges()
 	var signed: bool = body.ends_with(MASA_TAIL)
 	if signed:
 		body = body.trim_suffix(MASA_TAIL)
-	var line: String = "%s: New quest, %s." % [giver, title]
+	var line: String = "%s: New quest, %s" % [giver, title_sentence(title)]
 	if body != "":
 		line += " " + body
 	if step != "" and not body.contains(step):
@@ -1087,6 +1220,10 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 	for key: String in ["gates", "offer", "closed_when", "rewards"]:
 		if quest.has(key) and not quest[key] is Dictionary:
 			return "'%s' is not a dictionary." % key
+	if QuestQueue.problem(quest) != "":
+		return QuestQueue.problem(quest)
+	if quest.has(OFFER_LINE_AHEAD) and (not quest[OFFER_LINE_AHEAD] is String or quest[OFFER_LINE_AHEAD] == ""):
+		return "'offer_line_ahead' is not text."
 	var offer: Dictionary = quest.get("offer", {})
 	if str(offer.get("when", "")).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(offer):
 		return "its offer checks lift_repaired for a lift nobody can repair."
@@ -1152,6 +1289,10 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 			return "a daily ask pays no one-use reward."
 		if one_use_of_farm(one_use) != (str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM):
 			return "a one-use reward of a player is for a player's own quest, and one of the farm's for a farm quest."
+	if DailyOffers.problem(offer) != "":
+		return DailyOffers.problem(offer)
+	if str(offer.get("when", "")) in DailyOffers.CHECKS and not is_daily(quest):
+		return "its offer is a daily ask's, and it is not one."
 	if is_daily(quest):
 		if str(quest.get("scope", SCOPE_FARM)) != SCOPE_PLAYER:
 			return "a daily ask is not a player's own (scope player)."
@@ -1193,6 +1334,8 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 				return "ending '%s' has no check (when) or no line (phone)." % ending_id
 			if not when_known(ending["when"]):
 				return "ending '%s' has a check (when) this build does not have." % ending_id
+			if ending.has(KEEPSAKE) and (not ending[KEEPSAKE] is String or not DataManager.has_record(TABLE, ending[KEEPSAKE], KEEPSAKES)):
+				return "ending '%s' names a keepsake the data does not have." % ending_id
 			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "lift_repaired" and not _names_repairable_lift(ending):
 				return "ending '%s' checks lift_repaired for a lift nobody can repair." % ending_id
 			if str(ending["when"]).trim_prefix(NOT_PREFIX) == "probe_read" and not _names_probe_read(ending):
@@ -1223,6 +1366,43 @@ static func npc_gate_problem(key: String, gate: Variant, character: Dictionary =
 	return ""
 
 
+## Givers who hand out one story quest at a time.
+const ONE_AT_A_TIME: Array[String] = ["bram"]
+
+
+## True when this farm story quest must wait: its giver gives one at a time, and has another story
+## quest under way, or one listed before it (the older) that is offered and not yet taken. The
+## older one is taken first, and this one on the next offering look after it is done. A story the
+## player has already begun never waits: its quest is what tells them how it goes on.
+static func giver_is_busy(farm: Node, quest: Dictionary, state: Dictionary, present: Array[String]) -> bool:
+	var giver: String = str(quest.get("giver", ""))
+	if not giver in ONE_AT_A_TIME or str(quest.get("kind", "")) != "story" or is_begun(farm, quest):
+		return false
+	var older: bool = true
+	for other: Dictionary in quests():
+		if str(other["id"]) == str(quest["id"]):
+			older = false
+			continue
+		if str(other.get("giver", "")) != giver or str(other.get("kind", "")) != "story" \
+				or str(other.get("scope", SCOPE_FARM)) != SCOPE_FARM or other.get("accept", false) or data_problem(other) != "":
+			continue
+		if state.has(str(other["id"])):
+			if int((state[str(other["id"])] as Dictionary)["done"]) < 0:
+				return true
+		elif older and is_offered(farm, other, present, ""):
+			return true
+	return false
+
+
+## True when a quest offered on a story's stage is past the first stage of its `is` list. At the
+## first one the giver only has something to say; every later one is something a player did.
+static func is_begun(farm: Node, quest: Dictionary) -> bool:
+	var offer: Dictionary = quest.get("offer", {})
+	if str(offer.get("when", "")) != "state_is" or not offer.get("is") is Array or not str(offer.get("state", "")) in STATES:
+		return false
+	return (offer["is"] as Array).find(str(farm.get(str(offer["state"])))) > 0
+
+
 ## Host: start a validated explicit offer with the usual counting baselines.
 static func accept_offer(farm: Node, quest: Dictionary, owner: String) -> void:
 	var present: Array[String] = [owner]
@@ -1234,9 +1414,9 @@ static func accept_offer(farm: Node, quest: Dictionary, owner: String) -> void:
 
 # --- Offering -----------------------------------------------------------------
 
-## Whether the quest's own gates and its offer hold.
+## Whether the quest's own gates and its offer hold, and no other quest goes first.
 static func is_offered(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> bool:
-	return gates_hold(farm, quest.get("gates", {}), present, owner) and any_gate_holds(farm, quest, present, owner) \
+	return not QuestQueue.waits(farm, quest) and gates_hold(farm, quest.get("gates", {}), present, owner) and any_gate_holds(farm, quest, present, owner) \
 			and offer_holds(farm, quest.get("offer", {}), present, owner)
 
 
@@ -1317,7 +1497,7 @@ static func _closed(farm: Node, quest: Dictionary, present: Array[String], owner
 
 ## Whether a `when` is one offer_holds() can read: always, a day, or a step check.
 static func when_known(when: String) -> bool:
-	return when in WHENS or when in CHECKS
+	return when in WHENS or when in CHECKS or when in DailyOffers.CHECKS
 
 
 ## `offer`: always (or nothing), a day, or any step check that holds now.
@@ -1328,10 +1508,13 @@ static func offer_holds(farm: Node, offer: Dictionary, present: Array[String], o
 	if when == "day_at_least":
 		return GameClock.get_day_index() >= int(offer.get("day", 0))
 	# A young farm only, and not once the quest named in `unless_taken` is under way.
+	# `from` is its first day, if that is not day 1.
 	if when == "day_at_most":
-		return not offer_lapsed(offer, farm.quest_state)
+		return GameClock.get_day_index() >= int(offer.get("from", 1)) and not offer_lapsed(offer, farm.quest_state)
 	var as_step: Dictionary = offer.duplicate()
 	as_step["check"] = when
+	if when in DailyOffers.CHECKS:
+		return owner != "" and DailyOffers.value(farm, as_step, owner) >= step_need(as_step)
 	return check_value(farm, as_step, present, owner) >= step_need(as_step)
 
 
@@ -1481,6 +1664,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 			return farm.untilled_cells()
 		"fissures_open":
 			return farm.open_fissures()
+		"vent_samples_left":
+			return farm.vent_samples_left()
 		"wheels_due":
 			return int(farm.wheels_due())
 		"beacons_placed":
@@ -1648,7 +1833,7 @@ static func progress_text(farm: Node, step: Dictionary, owner: String = "") -> S
 			var where_made: String = "out in a zone" if zone == "" else "in %s" % zone_label
 			if check_value(farm, step, [], owner) >= 1:
 				return "Field calibration made %s before the next %s window" % [where_made.trim_prefix("out "), moon_name]
-			return "Calibrate a gauge %s before the next %s window. %s" % [where_made, moon_name, Shuttle.window_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
+			return "Calibrate a gauge %s before the next %s window. %s" % [where_made, moon_name, Shuttle.timetable_line(str(step.get("before_window", "")), GameClock.elapsed_days)]
 		"probe_read":
 			var read: bool = check_value(farm, step, [], owner) >= 1
 			var spot: String = "depth %s of %s" % [SP811.integer(int(step.get("depth", 0))), zone_label]
@@ -1706,7 +1891,8 @@ static func _count_rows(farm: Node, log_name: String, where: Variant) -> int:
 			# A key that starts with not_ wants the row's value to differ.
 			var negated: bool = str(key).begins_with(NOT_PREFIX)
 			var field: String = str(key).trim_prefix(NOT_PREFIX) if negated else str(key)
-			if matches and _same((row as Dictionary).get(field), where[key]) == negated:
+			# A row from before robots calibrated names no programmer: nobody's robot did it.
+			if matches and _same((row as Dictionary).get(field, "" if field == "programmed_by" else null), where[key]) == negated:
 				matches = false
 		if matches:
 			count += 1

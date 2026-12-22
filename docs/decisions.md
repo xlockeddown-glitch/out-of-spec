@@ -2,6 +2,17 @@
 
 Short log of calls that shape code and data. Newest first.
 
+## 2026-12-22: Alien spiders have an ideal climate
+
+- **Decided (Ryan):** the alien morphs keep the ideal climates they have in the game, and `docs/canon.md` now lists them. The question came up with the Crystal Weaver, (24 ± 1.5) °C and (68 ± 4) %, and the Basalt Thermal-Vent, (34 ± 0.4) °C and (22 ± 1.5) %. No number changed.
+- **Where the numbers come from:** the tolerances are the Worldbuilding bible's. The set points are the game's own playtest values, except the Cobalt Sentinel's, which comes from real care sheets (see its `_source`). They may still be tuned in `data/tarantula_species.json`; change canon's table with them.
+- **What no longer holds:** "ideal set points stay `null`" in the 2026-11-21 entry on the morphs, and the notes in `docs/design/larder.md` that the Orbital Silk-Spinner has no climate numbers.
+
+## 2026-12-22: Older notes that no longer hold
+
+- **Every spider has a dome tank.** `NO_DOME_TANK` is empty since the ceiling tanks (`GuestTanks`): the Runner, the Brass Glint Reticle and the Low-G Titan Carapace now molt, give silk and are on the lab sitter's round. The older entries that keep them or the Spinner out no longer hold. The list stays, for a species that is caught before its tank is built.
+- **Going to bed** is END THE DAY, first in the actions menu of every scene, and takes a second press on its own page. The F7 panel is no longer the only way.
+
 ## 2026-12-21: Slice 391 follow-up: Rick Stewart, and pay for letting the Old One go
 
 - **The keeper is Rick Stewart** (Ryan). This replaces the placeholder name everywhere a player sees it, and phone messages are signed RICK. The id stays `rill` in saves, data and code, so farms that already started the quests carry on.
@@ -87,7 +98,7 @@ Short log of calls that shape code and data. Newest first.
 - **Honest clues.** The dial shows the gauge's reading (true + offset + trim), but every clue (listening, a burp or crack under a green needle) follows the TRUE pressure, so a lying gauge can always be found out, with or without the WD-1.
 - **Listen costs time.** Listen is the fallback when there is no WD-1 and costs 0.5 h, so the gauge is the fast way. It is refused late in the day like the other timed jobs. The offset (21-30 kPa) is wider than the 20 kPa band.
 - **Secret is not cheat-proof.** The offset is host-only on the wire and in guest saves, but it comes from the world seed, and a guest could also compute it from the shared well_state (dial - trim - true pressure). Co-op here is friends, not anti-cheat; accepted.
-- **Stale-state guard.** `well_push` and `well_reset` carry what the screen showed, `[valve, pipes, depth]`. If the host's well differs, the job is refused (`moved_on`) and spends no time. The argument is optional when the rules are called directly.
+- **Stale-state guard.** `well_push` and `well_reset` carry what the screen showed, `[valve, pipes, depth]`. A push also carries whether a crewed section was under way, so a finish pressed as the other hand leaves never drills alone, and `well_listen` carries whether both hands were on the rig, so a free feel never turns into a paid listen. If the host's well differs, the job is refused (`moved_on`) and spends no time. The argument is optional when the rules are called directly.
 - **Reuse.** `GaugeRules` and `PressureDial` know nothing of the well, so slice 389 (river pump and pipes) can use them as they are. Slice 385 (pump, tank, selling) may read a done `well_state` and its `hours`. The two-player split (one drills, one works the valve) is a later slice.
 
 
@@ -1949,7 +1960,7 @@ Agent's notes (flagged for Ryan, not his words):
 
 - The host's game writes one farm file, `user://farm.save`. The save before it is kept beside it as `.bak`, and loading falls back to it if the newer file is missing or won't load. A file the game can't read is set aside as `.unreadable` (numbered if there is one already), not deleted.
 - The file is Godot's binary form without objects, not JSON, because Godot's JSON rounds numbers and a loaded farm must continue exactly as the saved one would. It carries a format version and a SHA-256 check of its contents.
-- One save slot for now. Open for Ryan: more slots.
+- One save slot for now. (Since 2026-12-22 Ryan chose several farms: up to five, each in its own file.)
 - This change only adds the save code. Nothing in the game saves or loads yet.
 
 ## 2026-11-22: The game opens on a title menu
@@ -2142,6 +2153,7 @@ Agent's notes (flagged for Ryan, not his words):
 - Pacing, flagged for Ryan: a molt is 40 min [PLACEHOLDER, set for playtests], so a robot can collect about 36 spools a day. That puts its grip and encoder out of tolerance in about 5 days, and earns about 36 Robotics XP a day while idle, which undercuts CALIBRATE's Robotics 4 gate. A longer molt fixes all three.
 - Collecting isn't posted to the phone, which it would flood.
 - Not built: damage to the spool from a bad grip (§3.4).
+- Note, 2026-12-22 (slice 452, after #740): a robot collects one spool a tank a day, not each spool as it is ready. The wording above is the first plan.
 
 ## 2026-11-23: Damaged silk spools
 

@@ -123,6 +123,25 @@ func test_bad_walking_is_not_taken() -> String:
 	return _end_with("" if _until(func() -> bool: return all[0].players.size() == 1) else "A bad message must drop its sender")
 
 
+## The line is gone and not the walker: they stand where they were until it is back or given up.
+func test_a_walker_stays_out_while_their_line_is_quiet() -> String:
+	var all: Array = _pair()
+	var mine: Node = all[2]
+	var link: Dictionary = all[0]._links.values()[0]
+	mine.get_out("player_2", 2.0, 0.0, 1000)
+	for second: int in range(1, 10):
+		link["quiet"] = second * 1000
+		mine.tick(1000 + second * 1000)
+	if not mine.is_out("player_2"):
+		return _end_with("Nine quiet seconds on the line must not put a walker in the rover")
+	link["quiet"] = 0
+	mine.tick(10500)
+	if not mine.is_out("player_2"):
+		return _end_with("The line is back: the walker must get a moment to speak")
+	mine.tick(10001 + WalkersScript.SILENT_MS)
+	return _end_with("" if not mine.is_out("player_2") else "A walker who says nothing on a good line is in the rover")
+
+
 func test_a_guest_who_goes_is_in_the_rover() -> String:
 	var all: Array = _pair()
 	var mine: Node = all[2]

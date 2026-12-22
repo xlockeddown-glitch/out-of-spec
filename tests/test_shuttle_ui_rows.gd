@@ -98,6 +98,14 @@ func _texts(box: Node) -> Array[String]:
 			out.append((child as Label).text)
 	return out
 
+## What the day trips say: each moon's card, then the fare, the party and the license.
+func _day_texts(ui: ShuttleUI) -> Array[String]:
+	var out: Array[String] = []
+	for moon: String in Shuttle.MOONS:
+		out.append_array(_texts(ui._moon_cards[moon].lines))
+	out.append_array(_texts(ui._lines))
+	return out
+
 
 func _book_button(ui: ShuttleUI, key: String) -> Button:
 	return ui.find_child("Book_" + key, true, false) as Button
@@ -162,14 +170,15 @@ func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -
 
 	var ui: ShuttleUI = _open_panel()
 	# Day trips: window lines, licensed line, and enabled Book buttons with their text.
-	var day_lines: Array[String] = _texts(ui._lines)
+	var day_lines: Array[String] = _day_texts(ui)
 	for moon: String in Shuttle.MOONS:
 		var win: String = Shuttle.window_line(moon, exp_day)
 		if not day_lines.has(win):
 			problems.append("Day trips missing window line for %s: %s" % [moon, day_lines])
 		var btn: Button = _book_button(ui, moon)
-		if btn == null or not btn.visible or btn.disabled:
-			problems.append("Book_%s should be visible and enabled" % moon)
+		# Slice 444: a day trip is lit only while its window is open; a closed one is grey and says why.
+		if btn == null or not btn.visible or btn.disabled == Shuttle.is_open(moon, exp_day):
+			problems.append("Book_%s should be visible, enabled only while its window is open" % moon)
 		elif btn.text != Shuttle.text("terminal_book") % Shuttle.moon_name(moon):
 			problems.append("Book_%s text mismatch: '%s'" % [moon, btn.text])
 	if not day_lines.has(Shuttle.text("terminal_licensed")):
@@ -213,7 +222,7 @@ func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -
 	GameState.lab_xp = GameState.xp_for_level(5)
 	GameState.lab_gates_kept.clear()
 	ui._refresh()
-	var unlic_day_lines: Array[String] = _texts(ui._lines)
+	var unlic_day_lines: Array[String] = _day_texts(ui)
 	if not unlic_day_lines.has(Shuttle.text("terminal_unlicensed")) or unlic_day_lines.has(Shuttle.text("terminal_licensed")):
 		problems.append("Unlicensed day trips should show terminal_unlicensed: %s" % [unlic_day_lines])
 	var lic_prob: String = Shuttle.license_problem(5, false)
@@ -501,7 +510,7 @@ func test_warnings_show_once_on_the_right_row_and_vanish_when_cleared() -> Strin
 	var ui: ShuttleUI = _open_panel()
 	var phobos_warn: String = ZoneData.warning_text(&"phobos", 20)
 	var deimos_warn: String = ZoneData.warning_text(&"deimos", 20)
-	if _texts(ui._lines).count(phobos_warn) != 1 or _texts(ui._lines).count(deimos_warn) != 1:
+	if _day_texts(ui).count(phobos_warn) != 1 or _day_texts(ui).count(deimos_warn) != 1:
 		problems.append("At lab 20, Phobos and Deimos warnings should appear once each in _lines")
 	if _texts(ui._exp_lines).has(deimos_warn):
 		problems.append("Deimos warning must not repeat in _exp_lines")
@@ -515,18 +524,18 @@ func test_warnings_show_once_on_the_right_row_and_vanish_when_cleared() -> Strin
 	var deimos_warn_21: String = ZoneData.warning_text(&"deimos", 21)
 	if ZoneData.warning_text(&"phobos", 21) != "" or deimos_warn_21 == "":
 		problems.append("Precondition: Phobos should need no warning at lab 21 and Deimos still should")
-	if _texts(ui._lines).has(phobos_warn) or _texts(ui._lines).count(deimos_warn_21) != 1:
+	if _day_texts(ui).has(phobos_warn) or _day_texts(ui).count(deimos_warn_21) != 1:
 		problems.append("At lab 21, Phobos warning should vanish and Deimos should remain")
-	if _texts(ui._lines) != ShuttleUI.lines(GameClock.elapsed_days, true, []):
-		problems.append("At lab 21, the day-trip lines should equal the view: %s" % [_texts(ui._lines)])
+	if _day_texts(ui) != ShuttleUI.lines(GameClock.elapsed_days, true, []):
+		problems.append("At lab 21, the day-trip lines should equal the view: %s" % [_day_texts(ui)])
 
 	# Raise lab level to 26 (Deimos band): Deimos warning vanishes.
 	GameState.lab_xp = GameState.xp_for_level(26)
 	ui._refresh()
 	if ZoneData.warning_text(&"deimos", 26) != "" or ZoneData.warning_text(&"deimos", 25) == "":
 		problems.append("Precondition: Deimos warning should end exactly at lab 26")
-	if _texts(ui._lines).has(ZoneData.warning_text(&"deimos", 25)) or _texts(ui._lines).has(deimos_warn_21) or _texts(ui._lines) != ShuttleUI.lines(GameClock.elapsed_days, true, []):
-		problems.append("At lab 26, Deimos warning should vanish: %s" % [_texts(ui._lines)])
+	if _day_texts(ui).has(ZoneData.warning_text(&"deimos", 25)) or _day_texts(ui).has(deimos_warn_21) or _day_texts(ui) != ShuttleUI.lines(GameClock.elapsed_days, true, []):
+		problems.append("At lab 26, Deimos warning should vanish: %s" % [_day_texts(ui)])
 
 	# Haul zone lab-level warnings and sitter warnings: show once on the right row, vanish when cleared.
 	for place: String in Shuttle.HAULS:
@@ -551,9 +560,9 @@ func test_warnings_show_once_on_the_right_row_and_vanish_when_cleared() -> Strin
 			problems.append("%s should show its level warning once, got %d" % [place, row_lines.count(zone_warn)])
 		if row_lines.count(sitter_warn) != 1:
 			problems.append("%s should show its sitter warning once, got %d" % [place, row_lines.count(sitter_warn)])
-		if _texts(ui._lines).has(zone_warn) or _texts(ui._exp_lines).has(zone_warn) or _texts(ui._haul_rows[other].lines).has(zone_warn):
+		if _day_texts(ui).has(zone_warn) or _texts(ui._exp_lines).has(zone_warn) or _texts(ui._haul_rows[other].lines).has(zone_warn):
 			problems.append("%s level warning leaked onto another row" % place)
-		if _texts(ui._lines).has(sitter_warn) or _texts(ui._exp_lines).has(sitter_warn):
+		if _day_texts(ui).has(sitter_warn) or _texts(ui._exp_lines).has(sitter_warn):
 			problems.append("%s sitter warning leaked onto day trips or expedition" % place)
 
 		# Clear level warning by raising lab level to the zone's band start.
@@ -598,12 +607,12 @@ func test_panel_refreshes_when_shuttle_license_changes() -> String:
 
 	var ui: ShuttleUI = _open_panel()
 	var deimos_warn: String = ZoneData.warning_text(&"deimos", 20)
-	if not _texts(ui._lines).has(Shuttle.text("terminal_unlicensed")) or _texts(ui._lines).has(deimos_warn) or not ui._exp_book.disabled:
+	if not _day_texts(ui).has(Shuttle.text("terminal_unlicensed")) or _day_texts(ui).has(deimos_warn) or not ui._exp_book.disabled:
 		problems.append("Before license: expected unlicensed line, no warning, and disabled expedition Book")
 
 	# Grant license without manually calling _refresh(): shuttle_license_changed must refresh the open panel.
 	GameState.grant_shuttle_license()
-	var after_lines: Array[String] = _texts(ui._lines)
+	var after_lines: Array[String] = _day_texts(ui)
 	if not after_lines.has(Shuttle.text("terminal_licensed")) or after_lines.has(Shuttle.text("terminal_unlicensed")):
 		problems.append("After license change: _lines did not switch to terminal_licensed: %s" % [after_lines])
 	if after_lines.count(deimos_warn) != 1:
@@ -619,7 +628,7 @@ func test_panel_refreshes_when_shuttle_license_changes() -> String:
 	if ui.visible:
 		problems.append("A closed panel must stay hidden on shuttle_license_changed")
 	ui.open()
-	if not _texts(ui._lines).has(Shuttle.text("terminal_unlicensed")) or not ui._exp_book.disabled:
+	if not _day_texts(ui).has(Shuttle.text("terminal_unlicensed")) or not ui._exp_book.disabled:
 		problems.append("Reopened panel should show the unlicensed state")
 
 	_close_panel(ui)
@@ -630,3 +639,30 @@ func test_panel_refreshes_when_shuttle_license_changes() -> String:
 ## An open (taken, not finished) quest entry in the shape QuestEngine writes.
 func _open_entry() -> Dictionary:
 	return { "accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1, "carried": {} }
+
+
+## The moon is up, but the trip would run past the recall: Book is grey and gives that reason.
+func test_a_window_that_is_open_too_late_greys_the_book_button_with_the_reason() -> String:
+	var held: Dictionary = _globals()
+	var problems: Array[String] = []
+	GameState.lab_xp = GameState.xp_for_level(30)
+	for moon: String in Shuttle.MOONS:
+		var late: float = -1.0
+		for i: int in 24 * 14:
+			if Shuttle.is_open(moon, i * HOUR) and Shuttle.recall_problem(moon, i * HOUR) != "" and not TunnelRecall.closed(i * HOUR):
+				late = i * HOUR
+				break
+		if late < 0.0:
+			problems.append("No late window for %s" % moon)
+			continue
+		GameClock.elapsed_days = late
+		var ui: ShuttleUI = _open_panel()
+		var why: String = Shuttle.trip_problem(moon, GameState.lab_level(), true, 100000, 1, late, true)
+		var button: Button = _book_button(ui, moon)
+		if button == null or not button.disabled or button.tooltip_text != why or why == "":
+			problems.append("Book_%s must be grey and say '%s'" % [moon, why])
+		if not ui.find_children("*", "Label", true, false).any(func(label: Node) -> bool: return (label as Label).text == why):
+			problems.append("The panel must show why %s can't be booked" % moon)
+		_close_panel(ui)
+	_put_back(held)
+	return "\n".join(problems)

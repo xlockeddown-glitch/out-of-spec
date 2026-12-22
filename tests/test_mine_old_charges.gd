@@ -85,11 +85,8 @@ func test_charge_determinism_counts_and_placement() -> String:
 					# Corridor fallback: only when no side room is open, on carved floor off the landing.
 					if blocked_rooms.size() < MineDepth.ROOMS.size() and depth < MineDepth.ALL_BLOCKED_AT:
 						return "Depth %d day %d used a corridor with a side room free." % [depth, day]
-					var in_carve: bool = false
-					for area: Rect2i in MineDepth.CARVES:
-						if area != MineDepth.LANDING and area.has_point(cell):
-							in_carve = true
-					for room_rect: Rect2i in MineDepth.ROOMS:
+					var in_carve: bool = a["grid"][cell.y][cell.x] == "."
+					for room_rect: Rect2i in a["rooms"]:
 						if room_rect.has_point(cell):
 							return "Depth %d day %d corridor charge cell %s is inside a room rect." % [depth, day, str(cell)]
 					for fall: Dictionary in a["rockfalls"]:
@@ -101,7 +98,7 @@ func test_charge_determinism_counts_and_placement() -> String:
 				else:
 					if room in blocked_rooms:
 						return "Depth %d day %d charge landed in rockfall room %d." % [depth, day, room]
-					if not MineDepth.ROOMS[room].has_point(cell):
+					if not (a["rooms"][room] as Rect2i).has_point(cell):
 						return "Depth %d day %d charge cell %s is outside room %d." % [depth, day, str(cell), room]
 				if cell == pocket_cell:
 					return "Depth %d day %d charge sits on the bad-air pocket cell." % [depth, day]
@@ -531,7 +528,7 @@ func test_charge_and_fan_prompts_both_reachable_in_the_pocket_room() -> String:
 			var pocket: Dictionary = data["bad_air"]
 			if pocket.is_empty() or (data["charges"] as Array).is_empty():
 				continue
-			var rect: Rect2i = MineDepth.ROOMS[int(pocket["room"])]
+			var rect: Rect2i = data["rooms"][int(pocket["room"])]
 			var kinds: Dictionary = {}
 			for cell: Vector2i in ZoneDepth._floor_cells(data["grid"], rect):
 				var at: Vector3 = TunnelRock.at_in(data["grid"], cell)

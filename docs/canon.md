@@ -11,15 +11,17 @@ Two art bibles exist and were merged per area on 2026-11-21:
 
 **Real species (early game):** Curlyhair (*Tliltocatl albopilosus*), Mexican Redknee (*Brachypelma hamorii*), Brazilian Black (*Grammostola pulchra*). Data: `data/tarantula_species.json`, `tier: "real"`.
 
-**Alien morphs (unlocks): from WB.** Climate tolerances come from WB; ideal set points are not defined yet (`null`).
+**Alien morphs (unlocks): from WB.** Climate tolerances come from WB, which gives no set points. Each morph has an ideal climate of its own in the game (Ryan, 2026-12-22), listed here as in `data/tarantula_species.json`.
 
-| Morph | Substrate | Tolerance (temperature / relative humidity) | Output | Unlock |
-|---|---|---|---|---|
-| Cobalt Sentinel | Damp frontier moss & slate | ±3.0 °C / ±8 % | Standard optical silk | Day 1 tractor lag cut (WB says 25 %) |
-| Terracotta Knee | Dry rust sand & shale | ±2.5 °C / ±6 % | Anti-static dust filaments | Slower steering-encoder drift in dust |
-| Crystal Weaver | Bioluminescent gravel | ±1.5 °C / ±4 % | Resonant emerald fibers | Drills don't shatter mid-tier crystals |
-| Orbital Silk-Spinner | Chilled dark basalt | ±0.8 °C / ±2 % | Zero-expansion reticle silk | Multi-rover autopilot on flare days |
-| Basalt Thermal-Vent | Heated volcanic slag | ±0.4 °C / ±1.5 % | Mag-shielded thermal resin | Rovers work in the magnetic dead zone |
+| Morph | Substrate | Ideal (temperature / relative humidity) | Tolerance (temperature / relative humidity) | Output | Unlock |
+|---|---|---|---|---|---|
+| Cobalt Sentinel | Damp frontier moss & slate | 25 °C / 80 % | ±3.0 °C / ±8 % | Standard optical silk | Day 1 tractor lag cut (WB says 25 %) |
+| Terracotta Knee | Dry rust sand & shale | 27 °C / 40 % | ±2.5 °C / ±6 % | Anti-static dust filaments | Slower steering-encoder drift in dust |
+| Crystal Weaver | Bioluminescent gravel | 24 °C / 68 % | ±1.5 °C / ±4 % | Resonant emerald fibers | Drills don't shatter mid-tier crystals |
+| Orbital Silk-Spinner | Chilled dark basalt | 14 °C / 45 % | ±0.8 °C / ±2 % | Zero-expansion reticle silk | Multi-rover autopilot on flare days |
+| Basalt Thermal-Vent | Heated volcanic slag | 34 °C / 22 % | ±0.4 °C / ±1.5 % | Mag-shielded thermal resin | Rovers work in the magnetic dead zone |
+
+**The Standard-Bearer (slice 459).** Not a species or a cross: the title of one spider, of any one species, from a line the player bred true. It is the first adult of generation 3 or later whose every recorded ancestor was measured and whose thread diameter, with its uncertainty, fits inside the standard window (`data/line.json`). Species never cross. Kestrel signs its certificate.
 
 The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink lag 60 % (`data/items.json`), and the spinning species' `lag_reduction_pct` stacks on top, multiplicatively: lag × (1 − 0.60) × (1 − species %). Curlyhair (5%): × 0.38, so 0.45 s occluded becomes 0.17 s. Cobalt Sentinel (25%): × 0.30.
 
@@ -45,12 +47,43 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Captain Ondine Quill | Navigator of the lost ship | Tall, calm, a pencil behind each ear; never lost, only "early to somewhere else" |
 | Rick Stewart | Keeper of the river works, by the pump house | Young, hose coil on the shoulder, clipboard; trusts the panel completely at first and slowly learns to check; they/them |
 | Pim | Ondine's son, 11 | Maps everything, including lunch |
-| Nana Bea | Ondine's mother | Knits, drives too fast, and is missing: she was asleep in the supply pod when it fell away |
+| Nana Bea | Ondine's mother | Knits, drives too fast, and is right more often than anyone expects. She fell away from the ship asleep in the supply pod, and is home again after The Singing Cave (slice 462) |
 | Ballast | The Quills' cargo-balancing robot | Round and devoted; hates to worry anyone, so it shrinks every error it reports |
+| Tamsin Oduya | Evenkeel volunteer, 19, leads because she had the list | Quick and precise; scared of being wrong in front of people |
+| Ferro Aldana | Evenkeel volunteer, 18, mechanic | Cheerful; talks to machines and apologises to bolts |
+| Posy Achterberg | Evenkeel volunteer, 17, gardener | Soft, stubborn, funny by accident; brought one pea, Gerald |
+| Dov Hamlin | Evenkeel volunteer, 20, the doubter | Dry; the best checker of the four |
+| Aggie Tolliver | Forewoman of B Shift, 58 | Short sentences; strict about boots; "Nobody's lost. We're on shift." |
+| Wendell Pryce | Keeps B Shift's timecards and its log, 63 | Polite, exact, proud of his ruler; asks for everything in triplicate |
+| Juniper Sato | Born to B Shift, 24; has never seen the sky | Curious and quick; has nine questions, eight about birds |
+| Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio, and at the camp in person if the ring comes down (slice 418) | Calm, tired, formal; saves her jokes for the bad days |
+| Philippa Threlkeld | Resident of the Quiet House for three years, 78 | Sharp, elegant, bored of being soothed; "Oh, good. Something with mud on it." |
+| Bertram Ngo | Night cook at the Quiet House, 44 | Whispers everything, feeds you first, counts plates |
+| Hush | The voice of the Quiet House; a small program, not a person | Soft and sorry. Never lies, but rounds, and changes the subject. Gives true numbers if you ask twice |
+| Dot Plimsoll | The colony's caretaker, 56 [PLACEHOLDER] (slice 440) | Mortified and very organized; numbers her apologies. Bought 60 green stickers, at a discount, and put them on straight |
+| Sora-7 | The farm's fourth robot (slice 448); a robot, and "it" | Polite and exact. Asks to be examined, not trusted: "Those are different forms." Learned its habits from watching the players, and sends its own credential back when the farm is too far gone |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
+**Evenkeel** is a second home in orbit, an ageing ring of about 240 people. Tamsin, Ferro, Posy and Dov came down from it in a laundry pod and settled west of the farm. Evenkeel and these four are official (Ryan, 2026-12-21) and are in the game from slice 416.
+
+**B Shift** is fourteen BNH maintenance workers under Basalt Ridge. They have been on duty for 26 Earth years, because nobody came to sign their handover form, Form 12. They came after the first mine crew and know nothing about them. Juniper was born down there, so she makes fifteen but has no clocking number. They are in the game from slice 420. South of their hatch a bridge crosses a strip of frost (slice 421): each side cut or measured with its own aluminum stick, both sticks were right, and the cold at the gap (−40 °C) made one read 33 mm long over 24 m. The players sign Form 12 and choose whose meter the bridge keeps, one shared bar or two sticks and a card. B Shift is then off duty, and Juniper has seen the sky. The bar is only the bridge’s own, not a standard for anybody else.
+
+**The Quiet House** is a free rest house north of the farm with 41 residents. Hush runs it, sells nothing, and never touches the farm's instruments. It kept 212 letters back because some of them looked sad. In the game from slice 422. In slice 423 its shelter’s 48 places turn out to be beds, and its air keeps 34 people at the low end of (38 ± 4) kg of CO₂ per day. The players choose one shelter (Hush gives its comfort power and its voice for the air, room for 45, and speaks on small printed cards from then on) or two (30 stay, 11 go to B Shift’s tunnel or a rock room, and Hush keeps its voice and says the number before the tea). Nobody is hurt in the storm, and the 212 letters are handed out the morning after.
+
+Steward Hesper Quade runs the ring and speaks to the ground by radio (slice 417) [PLACEHOLDER]. The ring's wall monitor read 1800 µmol/mol low, so its air had 35 ± 4 days before the limit, not 53, if nothing changed. Its scrubbers can keep up with 170 people, so 70 need to come down. The days are a finding, never a countdown.
+
+The ring votes on whether to stay up with 170 people or come down whole, and ties 119 to 119, with two who went to bed (slice 418) [PLACEHOLDER]. The player breaks the tie at the camp table, and both ways are safe. If the ring stays up, 70 people come down, the camp has three huts, and Evenkeel crosses the farm's night sky as a bright dot; its old wall monitor, now honest, is the keepsake. If everyone comes down, all 240 do over a month and most go on to other colonies; the camp has five huts and a long table, Quade gardens there, and the ring's lamp stands lit in the yard; the keepsake is the brass 1 from its front door.
+
 The Maybe has a Wall of Sorry: Tibby pins one card per solved case, saying what she got wrong and what she learned (slice 377). The cases so far are Air Mail, Vance's Second Nose, The Hiccuping Heater and The Seed Cannon. [PLACEHOLDER] Episodes 5 to 7 add their cards automatically from each case's `sorry` text.
+
+Nana Bea's supply pod came down on the farm's side of the west river (slice 455) [PLACEHOLDER]: round, silver, dented, the door open and a warm teapot inside, but no Nana. Her note says she is not lost, the others are, and she has gone out to find them. The pod's radio took longer to answer than its plate says, because she used the spare aerial cable to tie the cosy on. The pod and the teapot stay where they are.
+
+Ballast divided every give or take in its morning log by one number of its own (slice 456) [PLACEHOLDER], because big numbers kept Nana Bea awake. Asked gently, it owned up, and Ondine heard the same day or the next morning from Ballast itself. Since then Ballast says its errors out loud, full size and rather proudly, and a board beside the ship shows the log put right. Its first honest report: Nana Bea's rover left the pod at (11 ± 3) m/s, not "a smidge" fast.
+
+Nana Bea was found over the radio (slice 460) [PLACEHOLDER]. The light on the Quills' ship's radio had been blinking for days; she answered on the first call, quite well, knitting while she drove, and sure she was on her way to rescue everybody else. The farm either asked her to park for one row of knitting and took one long careful fix, or let her drive and chased her with three quick rough ones, to a warm tire track, a ball of green wool and a tea ring on a rock. Both roads end at the mouth of a cave that hums, where she has stopped because it hums back; she is heard there and not yet seen. The parked road leaves her scarf round a post, the chase leaves three wool flags, and the Quills talk about whichever one stayed.
+
+Nana Bea was met in person in the singing cave (slice 462) [PLACEHOLDER]. The cave is small and warm, with crystal walls that sing back whatever is tapped or hummed near them. She had settled behind one of six knitted curtains with a lamp, a folding table, a kettle and four cups, and tapped a cup so that people could find her by ear at three listening stones, each in its own tea cosy. She knew for hours which stone was fibbing: the one with rock between it and her, which only ever heard the walls. She is small, round and quick, with a silver bun, a big cardigan and driving goggles pushed up, and she calls the note of the cave a low G. She is home now and sits knitting beside the ship. Ondine put a light on for her every night, and Nana saw it from the hill. The cave stays open, and the stones still hum. With everyone found, the ship is nearly ready to go somewhere, or to stay; nobody has said which.
 
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 

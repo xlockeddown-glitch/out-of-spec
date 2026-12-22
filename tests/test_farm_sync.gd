@@ -8,14 +8,26 @@ const NO_SIGNAL: Array[String] = [
 	# walk_areas stays here: a guest is sent each changed area by CoopSync (slice 343), not shown by a farm signal.
 	# npc_rounds (slice 372): whoever draws a figure asks GameState.npc_pose each frame.
 	"npc_rounds", "maybe_invited",
+	# coffee_truck (slice 425): whoever draws it asks GameState.coffee_truck_pose each frame; it emits no signal.
+	"coffee_truck",
+	# rejection_paid (PR 661): the host's bookkeeping of paid rejections; no panel shows it.
+	"rejection_paid",
 	# claim_secret (slice 381): the host's seams; FarmSync.capture leaves it out.
 	"claim_secret",
 	# well_secret (slice 384): the gauge's hidden offset, the host's alone; FarmSync.capture leaves it out.
 	"well_secret",
 	# river_secret (slice 389): the river gauge's and flow meter's hidden errors, the host's alone.
 	"river_secret",
+	"old_std_secret",  # The old standards' true errors stay on the host.
+	"line_secret",  # Each spider's true thread stays on the host (slice 459).
+	"chet_secret",  # How far off Chet's eye is stays on the host.
+	"credential_secret",  # What the sealed capsule really is stays on the host (slice 448).
+	"hut_secret",  # What nobody has measured yet in his hut stays there too (slice 437).
 	"barrel_secret",  # The span error and true mass stay on the host (slice 385).
 	"marmalade_secret",  # Only the host sees the true pressure shift and drum contents (slice 394).
+	"hygro_secret",  # The old hygrometer's true errors and the true night stay on the host.
+	"survey_secret",  # Where Orin's pins really stand is the host's alone (slice 406).
+	"second_secret",  # The ship clock's true error and tick scatter stay on the host (slice 408).
 	"door_secret",  # Only the host knows the dome door's true leak (slice 405).
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
@@ -77,6 +89,16 @@ func _worn() -> GameStateScript:
 	gs.optical_silk_spools = 1
 	gs.substrate_stock = { "frontier_moss": 2 }
 	gs.tank_substrates = { "main": "rust_sand" }
+	gs.hygro_state.merge({ "opened": true, "lin": true, "points": { "50": 62.1 } }, true)
+	gs.short_state = ShortCase.clean().merged({ "heard": true, "own": ["check", "half"], "bnh": ["check"] }, true)
+	gs.transfer_state = TransferCase.begin()
+	gs.transfer_state.signed.append(gs.local_player_id)
+	gs.robots["TR-1"] = { "frame": "trellis", "name": "Sora-7 (TR-1)", "state": "assembling", "done_day": 900, "ordered_by": gs.local_player_id }
+	gs.credential_state = FormC1.begin("TR-1").merged({ "worked": 1 }, true)
+	gs.certainty_state = CertaintyCase.begin(1).merged({ "heard": true, "ever": { "hygrometer": 1 } }, true)
+	gs.old_std_state.merge({ "heard": true, "runs": { "mass": { "a": -0.26 }, "block": {}, "thermometer": {} } }, true)
+	gs.chet_state.merge({ "heard": true, "guesses": { "can": 13.0 } }, true)
+	gs.hut_state.merge({ "begun": true, "scale": 0.3, "looked": true }, true)
 	_play(gs, 1, 6)
 	return gs
 
@@ -133,6 +155,8 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	var gs: GameStateScript = GameStateScript.new()
 	var expected: Array[String] = gs.SAVED_FIELDS + gs.SAVED_LATER
 	expected.append("maybe_holder")  # Guests only (slice 376).
+	expected.append("hut_holder")
+	expected.append("well_crew")  # Guests only: who is on the drill rig.
 	gs.free()
 	for field: String in expected:
 		if shown.count(field) != 1:
@@ -164,6 +188,26 @@ func test_guest_has_the_hosts_farm_after_join_and_update() -> String:
 			problem = "The guest must be on the host's day."
 		if problem == "" and (guest.local_player_id != "guest_2" or id == "guest_2"):
 			problem = "The guest's own player id must stay."
+		return problem)
+
+
+## The two standards that wait for their instruments get their due day with no new certificate too.
+func test_a_waiting_standards_certificate_matches_the_hosts() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, _bytes: PackedByteArray) -> String:
+		FarmCommands.guest = false
+		GameClock.elapsed_days += 40.0
+		host._hold_waiting_standards()
+		var bytes: PackedByteArray = FarmSync.capture(host)
+		FarmCommands.guest = true
+		var id: String = host.MASS_SET_ID
+		if not host.standard_awaits_service(id) or host.certificates[id]["due_day"] != GameClock.get_day_index() + host.sensors[id].cal_interval_days:
+			return "While it waits its due day moves on: %s" % host.certificates[id]
+		var problem: String = FarmSync.join(bytes, guest)
+		if problem == "" and guest.certificates != host.certificates:
+			problem = "It must reach a guest who joins."
+		problem += FarmSync.update(bytes, guest)
+		if problem == "" and guest.certificates != host.certificates:
+			problem = "It must reach a guest who plays."
 		return problem)
 
 
@@ -288,7 +332,8 @@ func test_bad_bytes_change_nothing() -> String:
 			data["farm"][field] = "no"
 			bad[field] = SaveGame.to_bytes(data)
 		for report: Dictionary in [{ "lines": [{ "violation": true }] }, { "lines": 3 }, { "interlocks": [{}] },
-				{ "total_fine": "no" }, { "tire_check": 1 }]:
+				{ "total_fine": "no" }, { "tire_check": 1 }, { "tire_check": {} },
+				{ "tire_check": { "offset_kpa": 0.0, "limit_kpa": 6.9, "fine": 0, "violation": 1 } }]:
 			var data: Dictionary = whole.duplicate(true)
 			data["farm"]["audit_log"].append(report)
 			bad[str(report)] = SaveGame.to_bytes(data)

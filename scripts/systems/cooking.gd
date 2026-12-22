@@ -11,6 +11,9 @@ const INGREDIENTS_PATH: String = "res://data/ingredients.json"
 const SKILL: String = "cooking"
 ## An experiment holds at most this many ingredients (a recipe may use fewer).
 const MAX_PICKS: int = 8
+## A save holds no more players' books or dishes than this. Every friend the farm knows can have
+## one, and an older save may still hold some of friends it has forgotten.
+const MAX_PLAYERS_SAVED: int = GameState.MAX_KNOWN_GUESTS * 2
 const FAIL_SOURCE: String = "cook_fail"
 const EXPERIMENT_SOURCE: String = "cook_experiment"
 const CARD_SOURCE: String = "cook_card"
@@ -155,6 +158,39 @@ static func is_known(farm: Node, pid: String, id: String) -> bool:
 	if (farm.recipes_known.get(pid, {}) as Dictionary).has(id):
 		return true
 	return str(r["how_learned"]) == "start" and level(farm, pid) >= int(r["min_level"])
+
+
+## The recipes a cache's reward teaches. A card comes as "recipes" or, in the colony ruin, as
+## an item ("recipe_card_<recipe id>").
+static func reward_recipes(reward: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id: Variant in reward.get("recipes", []):
+		out.append(str(id))
+	for item_id: Variant in reward.get("items", {}):
+		if str(item_id).begins_with(GameState.RECIPE_CARD_PREFIX):
+			out.append(str(item_id).trim_prefix(GameState.RECIPE_CARD_PREFIX))
+	return out
+
+
+## The recipe cards in every cache this farm has opened, from its saved walk areas. An area or
+## a cache this build no longer has is skipped.
+static func found_recipes(farm: Node) -> Array[String]:
+	var out: Array[String] = []
+	for area_id: String in farm.walk_areas:
+		var area: WalkArea = WalkArea.get_area(area_id)
+		if area == null:
+			continue
+		for cache_id: Variant in (farm.walk_areas[area_id] as Dictionary).get("looted", []):
+			for id: String in reward_recipes(area.cache_in(str(cache_id)).get("reward", {})):
+				if not id in out:
+					out.append(id)
+	return out
+
+
+## Everybody on the farm reads the same phone, so the line has to be true for all of them [PLACEHOLDER].
+static func caught_up_line(count: int) -> String:
+	return "COOKBOOK: %s %s this farm found earlier, now shared with the friend who just came in." % [
+		SP811.integer(count), "recipe" if count == 1 else "recipes"]
 
 
 ## "known", "locked" (known or start-recipe, but the level is short) or "unknown".
@@ -308,12 +344,14 @@ static func consume(farm: Node, pid: String, picks: Dictionary) -> bool:
 		elif src == "crop":
 			for n: int in count:
 				var best: int = -1
+				var worst: int = -1
 				for index: int in farm.harvest_bin.size():
 					var entry: Dictionary = farm.harvest_bin[index]
-					if str(entry.get("crop_id", "")) == str(id) and (best < 0 or not bool(entry.get("in_spec", true))):
+					# The one Lin pays least for goes first: square, then off spec, then in spec.
+					var bad: int = 2 if entry.get("square", false) else 0 if bool(entry.get("in_spec", true)) else 1
+					if str(entry.get("crop_id", "")) == str(id) and bad > worst:
 						best = index
-						if not bool(entry.get("in_spec", true)):
-							break
+						worst = bad
 				if best >= 0:
 					farm.harvest_bin.remove_at(best)
 		else:
@@ -468,7 +506,7 @@ static func dishes_problem(raw: Variant) -> String:
 
 
 static func _nested_problem(raw: Variant, label: String) -> String:
-	if not raw is Dictionary or (raw as Dictionary).size() > 16:
+	if not raw is Dictionary or (raw as Dictionary).size() > MAX_PLAYERS_SAVED:
 		return "'%s' is not a small dictionary." % label
 	for pid: Variant in raw:
 		if not pid is String or not raw[pid] is Dictionary or (raw[pid] as Dictionary).size() > 200:

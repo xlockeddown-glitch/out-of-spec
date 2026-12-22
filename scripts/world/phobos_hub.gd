@@ -39,6 +39,10 @@ const DESK_HINT: String = "Old research desk"
 const DESK_LOG: String = "Station log, last entry: The tunnel grille is holding, but the count in the warm tunnel is higher than the sheet says, and tonight I am going to"
 const VERB_DOWN: String = "Go down"
 const VERB_LOOK: String = "Look"
+## The signs over what can be used here, in the words of its hint. [PLACEHOLDER]
+const SIGN_BOARD: String = "NOTICE BOARD"
+const SIGN_DESK: String = "RESEARCH DESK"
+const SIGN_HATCH: String = "SERVICE TUNNEL"
 const VERB_CAMP: String = "Camp"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
@@ -54,6 +58,7 @@ const SPOTS: Dictionary[String, Vector3] = {
 
 var walker: PhobosWalker
 var camera: IsoCamera
+var shuttle: ShuttleModel
 var console_click: Clickable
 var board_click: Clickable
 var hatch_click: Clickable
@@ -83,9 +88,17 @@ func _ready() -> void:
 	_build_world()
 	_build_walker()
 	_build_hud()
+	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
+	# scene), so no later hub shows a landing for it.
+	var inbound: bool = SceneSwitcher.take_flight_inbound()
+	if shuttle != null:
+		shuttle.follow = walker
+		if inbound:
+			shuttle.land()  # only a show: the walker is out and free at once
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	add_child(PlaceSounds.build(self))
 
 
 func _process(delta: float) -> void:
@@ -104,7 +117,7 @@ func _process(delta: float) -> void:
 		else:
 			var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
 			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
-	if not _seen_trip and not _asking:
+	if not _seen_trip and not _asking and not SceneSwitcher.swap_pending():
 		_since_s += delta
 		if _since_s > GRACE_S:
 			_trip_not_seen()
@@ -155,7 +168,33 @@ func _spots() -> Dictionary[String, Vector3]:
 
 
 func _board_text() -> String:
-	return Shuttle.text("hub_board_log")
+	return "\n".join([Shuttle.text("hub_board_log")] + _board_lines())
+
+
+## What every moon's board says under its own notice, read fresh each time: this place's
+## quests (data/quests.json, `zone`), each with its next step, then the line of the day.
+## Reading only, and a guest's copy of the farm says the same as the host's.
+func _board_lines() -> Array[String]:
+	var own: Dictionary = GameState.player_quest_state.get(GameState.local_player_id, {})
+	var out: Array[String] = NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state, own, "zone", _moon())
+	var said: String = board_news(_news_key(), _moon(), GameState.world_seed, GameClock.get_day_index())
+	if said != "":
+		out.append(Shuttle.text("hub_board_today") % said)
+	return out
+
+
+## The line of the day on a moon's board, by the farm's seed, the day and the moon: gossip,
+## never a task, and never the line of the day before.
+static func board_news(key: String, moon: String, world_seed: int, day: int) -> String:
+	var all: Variant = DataManager.get_value(Shuttle.TABLE, Shuttle.PATH + key, [])
+	if not all is Array or (all as Array).is_empty():
+		return ""
+	var start: int = QuestEngine.daily_roll(world_seed, 0, moon) % all.size()
+	return str(all[(start + day) % all.size()])
+
+
+func _news_key() -> String:
+	return "phobos_board_news"
 
 
 ## The words on the console's screen and under the cursor. BeltHub says its own (its console
@@ -179,7 +218,7 @@ func _console_hint() -> String:
 ## What the board panel shows, painted once: short and unchanging. The toast says
 ## `_board_text()`, which may carry things that change (a shuttle window).
 func _board_painted() -> String:
-	return _board_text()
+	return Shuttle.text("hub_board_log")
 
 
 ## True while the host has this player on a trip to THIS moon.
@@ -196,15 +235,31 @@ func _on_trips_changed() -> void:
 
 
 ## The trip is over (the console, the clock, the 02:00 straggler sweep): the farm opens,
-## where the host has put this player beside the landing pad's terminal.
+## where the host has put this player beside the landing pad's terminal. The trip has already
+## ended, so the take-off in front of it is only a show, and any press skips it.
 func _go_home() -> void:
 	if _leaving:
 		return
 	_leaving = true
 	if change_scene.is_valid():
 		change_scene.call(SceneSwitcher.FARM_SCENE)
+		return
+	var flown: bool = await SceneSwitcher.fly_out(shuttle, walker)
+	if not is_inside_tree():
+		return  # another swap took this scene away meanwhile
+	if flown:
+		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE, _still_here)
 	else:
-		SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE)
+		_still_here()
+
+
+## The way home came to nothing: another swap overtook the take-off, or the farm did not open.
+## If that other swap takes the player elsewhere, this scene is gone and that place sends them
+## home. If they are still here after another grace, `_trip_not_seen` does.
+func _still_here() -> void:
+	_leaving = false
+	_seen_trip = _has_trip()
+	_since_s = 0.0
 
 
 ## No trip has come for this player in GRACE_S. On the host that is final: the trip is
@@ -244,6 +299,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-50.0, 30.0, 0.0)
 	sun.light_energy = 1.1
+	sun.shadow_enabled = CuteLook.enabled()
 	add_child(sun)
 	# The deck: one flat slab to stand on, with shallow cratered basins and outer ridges.
 	var floor_body := StaticBody3D.new()
@@ -261,18 +317,15 @@ func _build_world() -> void:
 	for i: int in pits.size():
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.PHOBOS_CRATER, MoonLook.PHOBOS_RIM, 11 + i)
 	MoonLook.add_outer_rocks(self, 101, MoonLook.PHOBOS_BOULDER, MoonLook.PHOBOS_RIM, false)
-	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false)
+	MoonLook.add_lander_pad(self, Vector3(-14.0, 0.0, 1.0), false, MoonLook.PHOBOS_PAD)
 	MoonLook.add_pad_edge_lights(self, Vector3(-14.0, 0.0, 1.0), false)
 	# Mars: a big flat-shaded sphere low on the horizon, behind the station, with sky stars and faint horizon glow.
 	MoonLook.add_starfield(self, MoonLook.STAR_SEED_PHOBOS, MoonLook.STAR_COUNT_PHOBOS)
 	MoonLook.add_mars_horizon_glow(self, Vector3(-75.0, 12.0, -90.0), 60.0, MoonLook.MARS_GLOW_PHOBOS, MoonLook.MARS_GLOW_ALPHA_PHOBOS)
 	MoonLook.add_mars(self, Vector3(-75.0, 12.0, -90.0), 60.0, MoonLook.PHOBOS_MARS)
-	# The parked shuttle: solid collision boxes + visual details.
-	add_child(_part("ShuttleBody", Vector3(-14.0, 1.6, 1.0), Vector3(9.0, 3.2, 3.6), MoonLook.PHOBOS_HULL, true))
-	add_child(_part("ShuttleCockpit", Vector3(-19.2, 1.9, 1.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
-	add_child(_part("ShuttleWingA", Vector3(-13.0, 0.5, -2.6), Vector3(4.0, 0.3, 3.0), MoonLook.PHOBOS_WING, true))
-	add_child(_part("ShuttleWingB", Vector3(-13.0, 0.5, 4.6), Vector3(4.0, 0.3, 3.0), MoonLook.PHOBOS_WING, true))
-	MoonLook.add_shuttle_detail(self, MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
+	# The parked shuttle: solid collision boxes, and the ship that flies.
+	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
+	shuttle.suit(MoonLook.PHOBOS_PAD)
 	# The station module, its door, and visual facade dressing.
 	add_child(_part("Station", Vector3(2.0, 2.2, -14.0), Vector3(22.0, 4.4, 7.0), MoonLook.PHOBOS_STATION, true))
 	add_child(_part("StationDoor", Vector3(2.0, 1.4, -10.45), Vector3(2.2, 2.8, 0.2), MoonLook.DARK_METAL))
@@ -332,15 +385,22 @@ func _build_walker() -> void:
 		walker.position = SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET
 	else:
 		walker.position = ARRIVE_AT
-	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	camera.target = walker
 	camera.current = true
+	MoonWalkers.join(self, _room, walker, walker.model)
+
+
+## The room of the moon this is, as CoopWalkers.moon_rooms has it: who else is in it shows here.
+## A cave and a claim (built on this scene) each say their own.
+func _room() -> String:
+	return _moon()
 
 
 ## The walker wears the parts this player picked (the picker opens here too).
 func _dress_walker() -> void:
+	walker.model.dress_suit(GameState.local_player_id)
 	walker.model.set_loadout(GameState.loadout_of()["parts"])
 
 
@@ -358,6 +418,7 @@ func _build_hud() -> void:
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint.offset_top = -64.0
 	_hint.offset_left = 16.0
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN  # a board with many lines grows up, not off the screen
 	_hint.add_theme_font_size_override(&"font_size", 20)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -371,12 +432,13 @@ func _build_hud() -> void:
 		_verb_prompt.floor_px = -_hint.offset_top
 		ui.add_child(_verb_prompt)
 	ui.add_child(SkillsUI.new())
+	ui.add_child(TagOutUI.new())
 	ui.add_child(ToolRollUI.new())
 	ui.add_child(PickerUI.new())
 	ui.add_child(ControlsGuideUI.new())
 	ui.add_child(QuestsUI.new())
 	ui.add_child(CoopUI.new())
-	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS))
+	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS + ActionsMenuUI.SIGNAL_ACTIONS))
 
 
 ## A coloured box. `solid` also stops the walker (layer 1).
@@ -425,17 +487,9 @@ func _clickable(click: Clickable, at: Vector3, size: Vector3, hint_text: String,
 	return click
 
 
-func _label(text: String, at: Vector3, size: int, colour: Color) -> Label3D:
-	var label := ZoomLabel.new()
-	label.text = text
-	label.pixel_size = 0.01
-	label.font_size = size
-	label.modulate = colour
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = at
-	label.width = 400.0
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
+## A sign over a part of the deck, in the look and the size of every place sign.
+func _label(text: String, at: Vector3, colour: Color = MoonLook.SCREEN_GLOW) -> Label3D:
+	return TunnelLook.label(text, at, colour)
 
 
 func _make_console() -> Clickable:
@@ -449,9 +503,7 @@ func _make_console() -> Clickable:
 	root.add_child(screen)
 	MoonLook.add_console_detail(root)
 	# Above the desk, not on the screen: a billboard on the glass is cut by the screen from the camera's angle.
-	var name_tag: Label3D = _label(_console_label(), Vector3(0.0, 2.1, 0.0), 40, MoonLook.SCREEN_GLOW)
-	name_tag.no_depth_test = true
-	root.add_child(name_tag)
+	root.add_child(_label(_console_label(), Vector3(0.0, 2.1, 0.0)))
 	add_child(root)
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint(), _console_verb(), _can_prompt_console)
 	click.name = "Console"
@@ -465,11 +517,16 @@ func _make_board() -> Clickable:
 	# Painted on the panel face, not a camera-turning billboard: a billboard's ends swing through the flat
 	# panel, and drawing it without depth showed it over a player standing in front. Fixed flat and just proud
 	# of the front face (z +0.06) and the note card (+0.095), it is depth-tested, so a player in front hides it. Keep it inside the 3 m.
-	var painted: Label3D = _label(_board_painted(), at + Vector3(0.0, 1.6, 0.1), 24, MoonLook.CREAM)
-	painted.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	painted.no_depth_test = false
+	var painted := Label3D.new()
+	painted.text = _board_painted()
+	painted.position = at + Vector3(0.0, 1.6, 0.1)
+	painted.pixel_size = 0.01
+	painted.font_size = 24
+	painted.modulate = MoonLook.CREAM
 	painted.width = 270.0
+	painted.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(painted)
+	add_child(_label(SIGN_BOARD, at + Vector3(0.0, 3.8, 0.0)))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.5, 0.0), Vector3(3.2, 2.2, 0.8), Shuttle.text("hub_hint_board"), VERB_READ, _in_reach.bind("Board"))
 	click.name = "Board"
 	return click
@@ -494,6 +551,7 @@ func _make_desk() -> Clickable:
 	# The station's old research desk, still powered: a dark screen with a faint line of text.
 	add_child(_part("ResearchDesk", at + Vector3(0.0, 0.45, 0.0), Vector3(1.6, 0.9, 0.8), MoonLook.PHOBOS_STATION_TRIM, true))
 	add_child(_part("ResearchScreen", at + Vector3(0.0, 1.25, -0.2), Vector3(1.0, 0.6, 0.06), MoonLook.DARK_METAL))
+	add_child(_label(SIGN_DESK, at + Vector3(0.0, 2.1, 0.0)))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.8, 0.0), Vector3(1.8, 1.6, 1.0), DESK_HINT, VERB_READ, _in_reach.bind("Desk"))
 	click.name = "ResearchDeskClick"
 	return click
@@ -504,6 +562,7 @@ func _make_hatch() -> Clickable:
 	add_child(_part("HatchPlate", at + Vector3(0.0, 0.06, 0.0), Vector3(2.4, 0.12, 2.4), MoonLook.HATCH_RIM))
 	add_child(_part("HatchLid", at + Vector3(0.0, 0.14, 0.0), Vector3(2.0, 0.06, 2.0), MoonLook.PHOBOS_BOULDER))
 	MoonLook.add_hatch_detail(self, at)
+	add_child(_label(SIGN_HATCH, at + Vector3(0.0, 1.3, 0.0)))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.3, 0.0), Vector3(2.6, 0.8, 2.6), Shuttle.text("hub_hint_hatch"), VERB_DOWN,
 		func() -> bool: return not _busy and not _entering_deep and _in_reach("Hatch"))
 	click.name = "Hatch"

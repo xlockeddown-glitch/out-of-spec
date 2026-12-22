@@ -21,6 +21,8 @@ var _told_heat_step: int = -1
 var _told_warn: bool = false
 var _decor: Node3D
 var _beacons: Node3D
+## Where this depth's skylight is, taken at the build.
+var _skylight: Vector3
 
 
 func _zone_id() -> String:
@@ -48,6 +50,7 @@ func _build_zone() -> void:
 		_rover.get_parent().add_child(_beacons)
 		GameState.olympus_changed.connect(_draw_markers)
 		_draw_markers()
+		_skylight = TunnelRock.at(ZoneDepth.local_layout["skylight"])
 		var sky: Vector3 = skylight_position()
 		OlympusLook.add_skylight(_decor, sky)
 		for block: Rect2i in ZoneDepth.local_layout["blocks"]:
@@ -59,14 +62,14 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		OlympusCrawl.build_hub_hatch(_decor)
+		_rover.get_parent().add_child(CampProps.new(OlympusDepth.ZONE))
 	_add_scatter()
 
 
 ## Where the skylight is on the screen the rover is on: the hall's, or the depth's own.
+## Kept from the build: leaving for the title clears the layout while this scene still fades out.
 func skylight_position() -> Vector3:
-	if not _below:
-		return OlympusDepth.hub_skylight_position()
-	return TunnelRock.at(ZoneDepth.local_layout["skylight"])
+	return _skylight if _below else OlympusDepth.hub_skylight_position()
 
 
 ## The shaft of light and the huge breakdown blocks (visual only, zero collision, the stem and the
@@ -144,7 +147,7 @@ func _olympus_near() -> Dictionary:
 		return { "kind": SIGN, "id": "" }
 	if OlympusCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
-	return {}
+	return _camp_near()
 
 
 ## The suit's cooling, told in the log when the player comes in, every HEAT_STEP percent, and when
@@ -180,6 +183,8 @@ func _tell_hub() -> void:
 		CRAWL:
 			var shut_crawl: String = _crawl_problem()
 			_hud.push_log("VENT CRAWL: press %s to climb in on foot (it takes your suit's air)." % Controls.prompt(&"interact") if shut_crawl == "" else "VENT CRAWL: " + shut_crawl)
+		CAMP:
+			_tell_camp()
 
 
 func _unhandled_input(event: InputEvent) -> void:

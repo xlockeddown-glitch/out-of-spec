@@ -33,6 +33,11 @@ const BLOB_LIFT_M: float = 0.05
 ## the tyres and boots stand (the voxel tiles' tops are 0.15 m up).
 const SOIL_DROP_M: float = 0.12
 
+## The sun's shadow blur in each look [PLACEHOLDER]. The default shadow filter takes few samples, so a
+## wider blur breaks up into dots (it was 2.5 cute and 1.0 classic).
+const SHADOW_BLUR: float = 0.6
+const CLASSIC_SHADOW_BLUR: float = 0.5
+
 ## `-- cute_look=1` or `-- cute_look=0` picks the look for this run, over the setting.
 ## 1 is cute, 0 is classic, -1 leaves it to the setting.
 static var _forced: int = _look_in(OS.get_cmdline_user_args())
@@ -224,7 +229,12 @@ static func _blob_texture() -> GradientTexture2D:
 
 ## Install once per camera, after its projection has been chosen.
 static func install(camera: Camera3D) -> void:
-	if not enabled() or camera.has_meta(&"cute_look_installed"):
+	if camera.has_meta(&"cute_look_installed"):
+		return
+	if not enabled():
+		var sun := _around(camera, "DirectionalLight3D") as DirectionalLight3D
+		if sun != null:
+			sun.shadow_blur = CLASSIC_SHADOW_BLUR
 		return
 	camera.set_meta(&"cute_look_installed", true)
 	var quad := QuadMesh.new()
@@ -239,15 +249,8 @@ static func install(camera: Camera3D) -> void:
 	post.extra_cull_margin = 16384.0
 	post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	camera.add_child(post)
-	var scope: Node = camera.get_parent()
-	var environment: WorldEnvironment = _nearby(scope, "WorldEnvironment") as WorldEnvironment
-	var light: DirectionalLight3D = _nearby(scope, "DirectionalLight3D") as DirectionalLight3D
-	if camera.is_inside_tree():
-		var scene: Node = camera.get_tree().current_scene
-		if environment == null:
-			environment = _nearby(scene, "WorldEnvironment") as WorldEnvironment
-		if light == null:
-			light = _nearby(scene, "DirectionalLight3D") as DirectionalLight3D
+	var environment := _around(camera, "WorldEnvironment") as WorldEnvironment
+	var light := _around(camera, "DirectionalLight3D") as DirectionalLight3D
 	if environment != null and environment.environment != null:
 		environment.environment = environment.environment.duplicate() as Environment
 		var env: Environment = environment.environment
@@ -282,8 +285,16 @@ static func install(camera: Camera3D) -> void:
 		env.ssao_intensity = 1.0
 		env.ssao_power = 1.2
 	if light != null:
-		light.shadow_blur = 2.5
+		light.shadow_blur = SHADOW_BLUR
 		light.light_color = SUN
+
+
+## The first node of `type` in the camera's own world, or else in the running scene.
+static func _around(camera: Camera3D, type: String) -> Node:
+	var found: Node = _nearby(camera.get_parent(), type)
+	if found == null and camera.is_inside_tree():
+		found = _nearby(camera.get_tree().current_scene, type)
+	return found
 
 
 ## Prefer the camera's own world, including scenes still entering the tree.

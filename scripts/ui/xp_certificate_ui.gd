@@ -30,6 +30,10 @@ var _asked: String = ""
 var _spent: Array[String] = []
 ## A spend has been asked of the host and its answer has not come.
 var _waiting: bool = false
+## The certificates changed since the rows were last built.
+var _changed: bool = false
+## How often the rows were built (for tests).
+var refreshes: int = 0
 
 
 ## What the picker lists for one of `player_id`'s certificates ("" = the local
@@ -68,10 +72,13 @@ static func confirm_text(row: Dictionary) -> String:
 	return "Spend on %s?  CONFIRM" % row["name"]
 
 
-## "Calibration: level 1, to level 4" for one row of choices().
+## "Calibration: level 1, to level 4" for one row of choices(), or "Calibration: stays at level 36"
+## [PLACEHOLDER] when the XP is not enough for the next.
 static func choice_text(row: Dictionary) -> String:
 	if row["problem"] != "":
 		return "%s: level %s, top level" % [row["name"], SP811.integer(int(row["level"]))]
+	if int(row["level"]) == int(row["level_after"]):
+		return "%s: stays at level %s" % [row["name"], SP811.integer(int(row["level"]))]
 	return "%s: level %s, to level %s" % [row["name"], SP811.integer(int(row["level"])), SP811.integer(int(row["level_after"]))]
 
 
@@ -95,7 +102,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "XP CERTIFICATES"
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 30)
+	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
 	column.add_child(header)
 	var glass := PanelContainer.new()
@@ -132,6 +139,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		ScopeTheme.refresh_badge(_glyph)
+		if _changed:
+			_refresh()
 
 
 func open() -> void:
@@ -175,13 +184,15 @@ func _on_farm_loaded() -> void:
 	_spent.clear()
 
 
+## However many change in a frame, they are shown once (_process).
 func _on_changed() -> void:
-	if visible:
-		_refresh()
+	_changed = visible
 
 
 func _refresh() -> void:
-	# The row that has focus is about to be freed: remember which it is.
+	_changed = false
+	refreshes += 1
+	# The row that has focus may be freed: remember which it is.
 	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	var was: String = str(focused.get_meta(&"row", "")) if focused != null and focused.get_parent() == _rows else ""
 	_build_rows()
@@ -190,44 +201,65 @@ func _refresh() -> void:
 	# Focus goes to the same row if it is still there, else to BACK.
 	for child: Node in _rows.get_children():
 		if child is Button and str(child.get_meta(&"row", "")) == was and not (child as Button).disabled:
-			(child as Button).grab_focus()
+			if child != focused:
+				(child as Button).grab_focus()
 			return
 	_close_button.grab_focus()
 
 
 func _build_rows() -> void:
-	for child: Node in _rows.get_children():
-		_rows.remove_child(child)
-		child.queue_free()
 	var held: Dictionary = spendable()
 	if held.is_empty():
 		_asked = ""
-		_rows.add_child(ScopeTheme.label("You hold no XP certificate.", TEXT, 20))
+		_show_rows([{ "row": "none", "text": "You hold no XP certificate." }])
 		return
 	if not held.has(_picked):
 		_picked = str(held.keys()[0])
 		_asked = ""
+	var wanted: Array[Dictionary] = []
 	# More than one held: pick which to spend.
 	if held.size() > 1:
 		for id: String in held:
-			var pick: Button = ScopeTheme.button(("> " if id == _picked else "") + certificate_text(id, int(held[id])), 20)
-			pick.set_meta(&"row", "certificate " + id)
-			pick.pressed.connect(_pick.bind(id))
-			_rows.add_child(pick)
-	_rows.add_child(ScopeTheme.label("Spend %s on one skill:" % certificate_text(_picked, int(held[_picked])), TEXT, 20))
+			wanted.append({ "row": "certificate " + id, "text": ("> " if id == _picked else "") + certificate_text(id, int(held[id])), "act": _pick.bind(id) })
+	wanted.append({ "row": "head", "text": "Spend %s on one skill:" % certificate_text(_picked, int(held[_picked])) })
 	for row: Dictionary in choices(GameState, _picked):
 		var skill: String = str(row["skill"])
 		var asked: bool = skill == _asked and row["problem"] == ""
-		var spend: Button = ScopeTheme.button(confirm_text(row) if asked else choice_text(row), 20)
-		spend.disabled = row["problem"] != ""
-		spend.set_meta(&"row", "skill " + skill)
-		if asked:
-			spend.pressed.connect(_spend.bind(_picked, skill))
-		else:
-			spend.pressed.connect(_ask.bind(skill))
-		_rows.add_child(spend)
-		if asked and visible:
-			spend.grab_focus()
+		wanted.append({ "row": "skill " + skill, "text": confirm_text(row) if asked else choice_text(row), "off": row["problem"] != "",
+			"act": _spend.bind(_picked, skill) if asked else _ask.bind(skill), "asked": asked })
+	_show_rows(wanted)
+
+
+## A dictionary for each row: "row" (its name), "text", and for a button "act", with "off" and
+## "asked" if they are so. The same rows as before stay, with new words; else all are built again.
+func _show_rows(wanted: Array[Dictionary]) -> void:
+	var same: bool = wanted.size() == _rows.get_child_count()
+	for i: int in wanted.size():
+		same = same and str(_rows.get_child(i).get_meta(&"row")) == wanted[i]["row"]
+	if not same:
+		for child: Node in _rows.get_children():
+			_rows.remove_child(child)
+			child.queue_free()
+	for i: int in wanted.size():
+		var spec: Dictionary = wanted[i]
+		if not same:
+			var made: Control = ScopeTheme.button("", 20) if spec.has("act") else ScopeTheme.label("", TEXT, 20)
+			made.set_meta(&"row", spec["row"])
+			if made is Button:
+				(made as Button).pressed.connect(_act.bind(made))
+			_rows.add_child(made)
+		var row: Control = _rows.get_child(i)
+		row.set(&"text", spec["text"])
+		if row is Button:
+			(row as Button).disabled = spec.get("off", false)
+			row.set_meta(&"act", spec["act"])
+			if spec.get("asked", false) and visible:
+				row.grab_focus()
+
+
+## A row's button does what the row says now.
+func _act(button: Button) -> void:
+	(button.get_meta(&"act") as Callable).call()
 
 
 func _pick(certificate_id: String) -> void:

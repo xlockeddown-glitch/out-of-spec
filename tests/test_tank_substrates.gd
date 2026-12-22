@@ -171,7 +171,7 @@ func test_main_and_caught_molts_use_their_own_bed_and_keep_it_after_pickup() -> 
 		farm.tank_substrates = {"main": SAND, SENTINEL: MOSS}
 		if farm.tank_molt_days("main") != base * 0.9 or farm.tank_molt_days(SENTINEL) != base * 0.9 or farm.molt_days() != base:
 			return "Liked beds must multiply the normal Husbandry time by 0.9."
-		if not farm.enclosure_text(SENTINEL).contains("Frontier moss - molts 10 % sooner"):
+		if not farm.enclosure_text(SENTINEL).contains("Frontier moss - webs 10 % sooner"):
 			return "Missing bed and bonus on the caught tank."
 		farm._tick_molt(base * 0.68)
 		if not farm.is_spool_ready() or not farm.is_enclosure_spool_ready(SENTINEL):
@@ -340,6 +340,7 @@ func _check_dome() -> String:
 	var blocked: bool = RoverController.input_blocked
 	GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
 	GameState.enclosures = {}
+	GameState.last_molts = {}
 	GameState.tank_substrates = {}
 	GameState.substrate_stock = {}
 	GameState.molt_stage = GameState.MoltStage.ACTIVE
@@ -374,7 +375,7 @@ func _check_dome() -> String:
 	var moss := helper._find_button(panel, "Lay frontier moss (you have 2)")
 	var sand := helper._find_button(panel, "Lay rust sand")
 	if moss == null or sand == null or not moss.has_focus() or not RoverController.input_blocked \
-			or not moss.text.contains(PlayerText.glue("Cobalt Sentinel likes this: molts 10 % sooner")) or not sand.text.contains("No bonus for Cobalt Sentinel"):
+			or not moss.text.contains(PlayerText.glue("Cobalt Sentinel likes this: webs 10 % sooner")) or not sand.text.contains("No bonus for Cobalt Sentinel"):
 		problems.append("Expected two focused, explained choices and a movement lock.")
 	else:
 		# A partner buys sand and then uses up the moss while this player is choosing.
@@ -393,7 +394,7 @@ func _check_dome() -> String:
 		moss = helper._find_button(panel, "Lay frontier moss (you have 2)")
 		sand = helper._find_button(panel, "Lay rust sand (you have 1)")
 		moss.grab_focus()
-		if not panel._status.text.contains("MOLT"):
+		if not panel._status.text.contains("WEBBING"):
 			problems.append("The panel does not show the molt.")
 		await tree.process_frame
 		await tree.process_frame
@@ -494,8 +495,11 @@ func _check_dome() -> String:
 	GameState.tank_substrates["main"] = SAND
 	GameState.substrate_stock = {MOSS: 1}
 	GameState.substrates_changed.emit()
+	# The card has the bed while it is open, at the main tank.
+	Clickable.hovered = dome._terrarium_click
 	dome._process(0.0)
-	if not dome._molt_label.text.contains("Rust sand"):
+	Clickable.hovered = null
+	if not dome._molt_label.visible or not dome._molt_label.text.contains("Rust sand"):
 		problems.append("The dome readout does not name the main tank's bed.")
 	main.activate()
 	if not panel.visible or not RoverController.input_blocked:
@@ -547,3 +551,52 @@ func _check_shop() -> String:
 		screen.close()
 		await tree.process_frame
 	return "\n".join(problems)
+
+
+## The line about the full silk shelf comes and goes while the panel is open, and the pad stays put.
+func test_the_open_panel_hears_the_silk_shelf() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var blocked: bool = RoverController.input_blocked
+		var held: Dictionary = {"beds": GameState.tank_substrates, "stock": GameState.substrate_stock, "robots": GameState.robots, "tanks": GameState.enclosures.duplicate(true),
+			"spools": GameState.optical_silk_spools, "of": GameState._spool_species.duplicate(), "bad": GameState._spool_damaged.duplicate()}
+		var panel := SubstratePanel.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+		var problem: String = _shelf_fills_and_empties(panel)
+		panel.free()
+		RoverController.input_blocked = blocked
+		GameState.tank_substrates = held["beds"]
+		GameState.substrate_stock = held["stock"]
+		GameState.robots = held["robots"]
+		GameState.enclosures = held["tanks"]
+		GameState.optical_silk_spools = held["spools"]
+		GameState._spool_species.assign(held["of"])
+		GameState._spool_damaged.assign(held["bad"])
+		return problem)
+
+
+func _shelf_fills_and_empties(panel: SubstratePanel) -> String:
+	const FULL: String = "The silk shelf is full"
+	GameState.tank_substrates = {}
+	GameState.substrate_stock = {MOSS: 1}
+	GameState.robots = {"TR-1": {"state": "released", "cards": [{"job": GameState.JOB_COLLECT}]}}
+	GameState.catch_species(SENTINEL)
+	GameState.enclosures[SENTINEL]["molt_progress"] = 1.0
+	GameState.enclosures[SENTINEL]["molt_stage"] = int(GameState.MoltStage.MOLTED)
+	GameState.optical_silk_spools = 0
+	GameState._spool_species.clear()
+	GameState._spool_damaged.clear()
+	for i: int in GameState.SILK_SHELF - 1:
+		GameState._add_spool(StringName(SENTINEL))
+	panel.inspect(SENTINEL, "The tank.")
+	if not panel.visible or panel._status.text.contains(FULL):
+		return "Test setup: the panel is open and the shelf has room for one."
+	var focused: Control = panel.get_viewport().gui_get_focus_owner()
+	GameState._add_spool(StringName(SENTINEL))
+	GameState.silk_changed.emit(GameState.optical_silk_spools)
+	if not PlayerText.glue(FULL) in panel._status.text:
+		return "The shelf filled and the open panel doesn't say so: %s" % panel._status.text
+	GameState._take_spool_at(0)
+	GameState.silk_changed.emit(GameState.optical_silk_spools)
+	if PlayerText.glue(FULL) in panel._status.text:
+		return "A spool was used and the open panel still says the shelf is full."
+	return "" if panel.get_viewport().gui_get_focus_owner() == focused else "The focus moved."

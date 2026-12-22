@@ -221,7 +221,8 @@ func _check_steps_and_payout(gs: GameStateScript) -> String:
 	var cr_after: int = gs.credits
 	var done_lines: int = _lines(gs, "QUEST DONE: The Gossamer Link.")
 	gs.cal_log.append(_cal_row())
-	gs.update_quests()
+	# This quest's own look: MASA may thank for calibrations on record on a full one (QuestQueue).
+	QuestEngine.update(gs, gs.players_present(), true, {}, [QUEST_ID] as Array[String])
 	if gs.lab_xp != xp_after or gs.credits != cr_after or _lines(gs, "QUEST DONE: The Gossamer Link.") != done_lines:
 		return "Completed quest must pay once and post no second QUEST DONE."
 	return ""

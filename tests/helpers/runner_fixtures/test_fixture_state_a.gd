@@ -9,4 +9,23 @@ func test_leaves_state_behind() -> String:
 	GameClock._host_limit = 6.5
 	CoopWalkers.out["player_1"] = []
 	CoopWalkers._heard_at["player_1"] = 1
+	CoopWalkers._was_guest = true
+	CoopWatch._was_guest = true
+	GameState.rover_transforms["rover_fixture"] = Transform3D.IDENTITY
+	GameState.player_places["player_1"] = [ZoneDepth.ZONE, 0]
+	GameState.odalys_mug_sent = true
+	# What a morning on the live farm can bring: a camp, skill experience, a calibration, money.
+	GameState.camps_open.append(ZoneDepth.ZONE)
+	GameState.player_skill_xp["player_1"] = { "uncertainty": 100 }
+	GameState.last_cal_records["hygrometer"] = { "standard_uncertainty": 0.4 }
+	GameState.credits += 12345
+	GameState.steering.error += 3.0
+	ZoneDepth.arrive_pending = true
+	var press := InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_DPAD_UP
+	press.pressed = true
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	if not Input.is_action_pressed(&"ui_up"):
+		return "the pad's up button must press ui_up, or the next file checks nothing"
 	return ""

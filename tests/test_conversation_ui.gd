@@ -53,6 +53,17 @@ func _check_screen() -> String:
 			CoopWalkers.stand(GameState.local_player_id, Vector3(ClaimCase.ROZ_AT.x, 0.0, ClaimCase.ROZ_AT.y))
 		if id == "rill":  # Rick is by the pump house (slice 391).
 			CoopWalkers.stand(GameState.local_player_id, Vector3(DownstreamCase.RILL_AT.x, 0.0, DownstreamCase.RILL_AT.y))
+		if id == SecondCase.NPC:  # the captain has landed and been met (slice 408)
+			GameState.quest_state[SecondCase.QUEST_ID] = {"accepted": 5, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+			GameState.second_state.met = [SecondCase.NPC]
+			var by_ship: Vector2 = SecondCase.spot(SecondCase.NPC)
+			CoopWalkers.stand(GameState.local_player_id, Vector3(by_ship.x, 0.0, by_ship.y))
+		if id == EchoCase.NANA:  # Nana Bea has been found, and knits by the ship (slice 462)
+			GameState.quest_state[EchoCase.QUEST_ID] = GameState.quest_state[SecondCase.QUEST_ID].duplicate(true)
+			var found: Dictionary = EchoCase.clean()
+			found.merge({ "entered": true, "found": 0, "met": true, "home": true }, true)
+			GameState.second_state["echo"] = found
+			CoopWalkers.stand(GameState.local_player_id, Vector3(EchoCase.NANA_AT.x, 0.0, EchoCase.NANA_AT.y))
 		if not ConversationUI.open_for(holder, id):
 			problems.append("Could not open " + id)
 			continue
@@ -95,6 +106,7 @@ func _check_screen() -> String:
 				problems.append("Givable crop was missing.")
 			else:
 				gift.pressed.emit()
+				screen._choices[0].pressed.emit()  # The list's one thing to give.
 				if not GameState.harvest_bin.is_empty() or not NpcMoods.gifted_today(GameState, id, GameState.local_player_id):
 					problems.append("Gift did not consume one crop.")
 			var xp: int = GameState.skill_xp("relationships", GameState.local_player_id)

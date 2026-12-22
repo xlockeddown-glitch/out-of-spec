@@ -3,10 +3,21 @@ extends Node
 ## guest is out. Autoloaded as `CoopScenes`.
 
 const ENDED: String = "The host closed the farm or the connection was lost."
+## Said on everyone's screen, the newcomer's own apart [PLACEHOLDER].
+const JOINED_LINE: String = "%s joined."
+const LEFT_LINE: String = "%s left."
+## How long the join line waits for the newcomer's name [PLACEHOLDER].
+const JOIN_NAME_WAIT_S: float = 2.0
 
+## Join lines waiting for a name: player -> what says it now.
+var _joining: Dictionary = {}
 var _note: String = ""
 ## On the way to the title menu.
 var _leaving: bool = false
+## Guest: where the farm this player is on is hosted, and, once cut off from it, the
+## way back. Kept only while the game runs.
+var _farm_address: String = ""
+var _way_back: String = ""
 
 
 ## A guest's report of its place is tried again this many times when the host
@@ -36,8 +47,52 @@ func start(with_session: Node, with_farm: Node) -> void:
 	farm = with_farm
 	# The host forgets a player who leaves or drops (zones doc section 12.3).
 	session.player_left.connect(farm.forget_place)
+	session.player_joined.connect(_say_joined)
+	session.player_left.connect(_say_left)
 	# Guest: the host's 02:00 recall of this player (zones doc section 6.1).
 	session.recalled.connect(_on_recalled)
+
+
+## Who came or went, as a line on this screen only.
+func _say(player_id: String, line: String) -> void:
+	farm.phone_message.emit(line % CoopUI.player_name(player_id, farm))
+
+
+## Says who joined. A newcomer's name reaches the farm a moment after they do, so when it
+## is not known yet this waits for it (JOIN_NAME_WAIT_S at most) and says PLAYER n only then.
+func _say_joined(player_id: String) -> void:
+	if _name_known(player_id):
+		_say(player_id, JOINED_LINE)
+		return
+	var held: Array = [true, Callable()]  # still waiting, and the listener to drop
+	var say: Callable = func(leaving: bool) -> void:
+		if not held[0]:
+			return
+		held[0] = false
+		_joining.erase(player_id)
+		if farm.loadouts_changed.is_connected(held[1]):
+			farm.loadouts_changed.disconnect(held[1])
+		if leaving or session.players.has(player_id):  # co-op may have closed meanwhile
+			_say(player_id, JOINED_LINE)
+	held[1] = func() -> void:
+		if _name_known(player_id):
+			say.call(false)
+	farm.loadouts_changed.connect(held[1])
+	_joining[player_id] = say
+	if is_inside_tree():
+		get_tree().create_timer(JOIN_NAME_WAIT_S).timeout.connect(say.bind(false))
+
+
+## Says who left; a join still waiting for its name is said first, so the two lines keep their order.
+func _say_left(player_id: String) -> void:
+	if _joining.has(player_id):
+		(_joining[player_id] as Callable).call(true)
+	_say(player_id, LEFT_LINE)
+
+
+## True once the player has picked a name that is shown (not the PLAYER n stand-in).
+func _name_known(player_id: String) -> bool:
+	return CoopUI.player_name(player_id, farm) != player_id.replace("_", " ").to_upper()
 
 
 ## This screen's player is in the place `path` is (nothing is said for a menu).
@@ -81,9 +136,15 @@ func _scene_path() -> String:
 
 
 func _on_lost() -> void:
+	_note_lost()
+	leave_farm()
+
+
+func _note_lost() -> void:
 	if _note == "" and not _leaving:
 		_note = ENDED
-	leave_farm()
+		# Not after leaving, nor when the farm could not be shown: it would not be now.
+		_way_back = _farm_address
 
 
 ## Guest: out of the host's farm. The title menu ends the session, so the copy
@@ -93,6 +154,19 @@ func leave_farm() -> void:
 		return
 	_leaving = true
 	SceneSwitcher.go_to(SceneSwitcher.TITLE_SCENE)
+
+
+## Guest: the host at `address` let this player in.
+func joined_at(address: String) -> void:
+	_farm_address = address
+
+
+## The address of the farm this player was cut off from, once; "" after leaving it.
+func take_way_back() -> String:
+	var address: String = _way_back
+	_way_back = ""
+	_farm_address = ""
+	return address
 
 
 ## Why the last farm was left, once; "" when the player chose to.

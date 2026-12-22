@@ -6,33 +6,59 @@ extends Node
 ## What a screen may ask for. Each is a GameState function; its own types are
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
+	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
+	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"echo_listen", &"echo_mark", &"echo_look", &"echo_tea", &"echo_home",
+	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
-	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset",
+	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
 	&"plant_filter_check", &"plant_filter_service", &"plant_feed", &"plant_set_range", &"plant_dip", &"plant_zero_level",
 	&"plant_balance", &"plant_deliver",
 	&"downstream_talk", &"downstream_water", &"downstream_old_one",
+	&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure", &"chet_notch", &"chet_lever",
+	&"hut_start", &"hut_leave", &"hut_lever", &"hut_scale", &"hut_odd", &"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door",
+	&"old_std_hear", &"old_std_run", &"old_std_call", &"old_std_effect", &"old_std_file",
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
 	&"door_hold", &"door_grease", &"door_wipe",
+	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
+	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
+	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
+	&"credential_sponsor", &"credential_lock", &"credential_measure", &"credential_submit", &"credential_retake", &"credential_keep",
+	&"groundfall_step", &"groundfall_answer", &"sticks_step",
+	&"ring_step", &"ring_answer",
+	&"bridge_step", &"bridge_answer", &"bridge_choose",
+	&"vote_step", &"vote_choose",
+	&"certainty_step",
+	&"quiet_step", &"quiet_answer",
+	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
-	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider",
-	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house",
+	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
+	&"start_pairing", &"sell_slings", &"line_measure", &"line_plan", &"line_name",
+	&"feed_spider", &"fill_dishes",
+	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
+	&"sell_fish",
+	&"give_dish",
 	&"fish_bite", &"fish_reel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
-	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log",
+	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
+	&"answer_jig_proposal", &"set_robot_card_signing",
 	&"adjust_pump_meter", &"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_fuel_can", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads", &"calibrate_fuel_gauge", &"dip_fuel_tank", &"order_bulk_fuel", &"pour_fuel", &"pour_into_farm_tank", &"prove_pump_meter", &"pump_into_can", &"pump_into_tractor", &"stow_fuel_can", &"take_fuel_can",
 	&"calibrate_at_bench", &"call_recovery_flight", &"cancel_lab_sitter", &"catch_sentinel", &"catch_stray", &"change_depth", &"check_rover_battery", &"check_with_block", &"clear_lab_area", &"collect_animal_find", &"collect_animal_gifts", &"collect_enclosure_spool", &"collect_spool", &"complete_job", &"dig", &"enter_deimos_deep", &"enter_phobos_deep", &"enter_vent", &"fast_travel", &"feed_animals", &"fill", &"fit_lab_area", &"get_into_rover", &"get_out_of_rover", &"get_up", &"go_to_bed",
 	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
-	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
-	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export",
+	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"send_with_chet", &"service_wheels", &"set_interlock_override", &"set_loadout", &"buy_finish", &"wear_finish", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export", &"larder_seal",
+	&"catch_vent_spider", &"wrap_rover_pack",
+	&"buy_showpiece",
+	&"buy_pet",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report_place", &"set_loadout", &"spend_xp_certificate", &"set_lab_coat_color"]
+const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
@@ -40,6 +66,7 @@ const BELOW_ONLY: Array[StringName] = [
 	&"change_belt_depth", &"catch_belt_spider", &"take_prestige_spider", &"take_prestige_cell", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"drop_item", &"fetch_floater", &"buy_zone_gear",
 	&"buy_camp_supplies", &"buy_heater", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"catch_sentinel", &"change_depth", &"enter_vent", &"hit_boulder", &"leave_zone", &"mine_fissure",
 	&"open_test_pod", &"place_beacon", &"place_marker", &"read_cave_probe", &"repair_lift", &"set_interlock_override", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"survey_ore", &"take_find", &"take_find_result", &"use_lift", &"use_pump",
+	&"catch_vent_spider", &"wrap_rover_pack",
 ]
 ## What is done at a cell of the farm's ground: the cell in front of the rover, or
 ## under it. The cell's middle is within this far of the rover [PLACEHOLDER]: the
@@ -48,6 +75,10 @@ const BELOW_ONLY: Array[StringName] = [
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
 const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
+## A press the host may have acted on though no answer came in time. What only repeats itself (a place
+## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
+## off with the connection.
+const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host; try again."
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
 ## tunnels, lent out) has no farm to build on, so these are refused with AWAY_REFUSAL.
@@ -60,7 +91,7 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
-const ON_A_MOON: Array[StringName] = [&"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence"]
+const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."
 const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## Actions that may carry a mini-game's score (and optional helper id) after
@@ -70,6 +101,9 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## pays only the helper validated and recorded when the round started via
 ## start_minigame (MinigameHelper.host_allows).
 const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels"]
+
+## Actions done here and not by the farm: they change nothing on it but the sender's XP.
+const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
 
 ## True while a guest: nothing is done here, only asked for.
 var guest: bool = false
@@ -95,17 +129,32 @@ var _waiting: bool = false
 ## a timed-out request never clears a newer request's wait flag.
 var _waiting_id: int = 0
 ## Commands sent on their own, not by a press: the automatic place report, and
-## the once-a-day talk to an NPC that goes with opening a shop or a bay. Each has
+## the once-a-day talk to an NPC that goes with opening a shop or a bay, and the word that
+## air or a map was used in a cave (the guest has it already). Each has
 ## a wait flag of its own (_waiting_side), so it never blocks a gameplay command
 ## (a trade) and a gameplay command never blocks it.
-const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen"]
+## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
+## never held back, not even by another one: the host takes commands in the order they were sent, so
+## it can't pass the take it follows, and it does nothing for a player who has no seat.
+const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
 var _round_helpers: Dictionary = {}
 
 
+## The functions of each script a farm or this node has had: script instance id to
+## { name: the engine's record of it }. By script, because tests give other farms, and by
+## id, so that no script is kept alive. The records are read-only: every command shares them.
+static var _method_tables: Dictionary = {}
+## How many tables were built; only the tests read it.
+static var _tables_built: int = 0
+
+
 func _ready() -> void:
+	# While the game starts, so that the first press doesn't wait for them.
+	_methods_of(get_script() as GDScript)
+	_methods_of(_farm().get_script() as GDScript)
 	CoopSession.player_left.connect(clear_round_helpers)
 	GameState.farm_loaded.connect(clear_round_helpers.bind(""))
 
@@ -127,14 +176,14 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	var presence: bool = action in SIDE_ACTIONS
 	var my_id: int = 0
 	if presence:
-		_waiting_side[action] = true
+		_waiting_side[_side_key(action, arguments)] = true
 	else:
 		_waiting = true
 		_waiting_id += 1
 		my_id = _waiting_id
 	var answer: Variant = await remote.call(action, arguments)
 	if presence:
-		_waiting_side.erase(action)
+		_waiting_side.erase(_side_key(action, arguments))
 	elif _waiting_id == my_id:
 		_waiting = false
 	# A tank dip returns both readings on success and plain text on refusal.
@@ -144,8 +193,14 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	if not valid:
 		if _newest.get(action, 0) == number:
 			_no_answer[action] = true
-		return refusal(action, "The host gave no answer.")
+		return refusal(action, ZonePresence.NO_ANSWER if asks_again(action) or not remote.is_valid() else MAYBE_DONE_TEXT)
 	return answer
+
+
+## What has its own way on from no answer: a place is said again until the host takes it, and the airlock
+## says where its player still is (SceneSwitcher). Any other press is not sent twice (CoopSession._ask).
+static func asks_again(action: StringName) -> bool:
+	return action in SIDE_ACTIONS or action == &"use_airlock"
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
@@ -156,10 +211,20 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
+	if action == &"hut_leave":
+		return ""
 	# A second press before the answer must not act twice.
-	if _waiting_side.has(action) if action in SIDE_ACTIONS else _waiting:
+	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
 		return "Still waiting for the host."
 	return ""
+
+
+## What a side request waits on: its action, and for a walk aid also which one, so a second air
+## station used before the first answer returns still reaches the host.
+func _side_key(action: StringName, arguments: Array) -> StringName:
+	if action == &"use_walk_aid" and arguments.size() > 1:
+		return StringName("%s:%s" % [action, arguments[1]])
+	return action
 
 
 ## What a guest is told when a sale answer is 0 (the host's reason is not sent).
@@ -186,22 +251,46 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, HygrometerCase.line("not_here"))
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the fabrication bench in the dome."
 	if reason == "" and action in [&"hydro_plant", &"hydro_tend", &"hydro_harvest"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the hydroponic trays in the dome."
+	if reason == "" and str(action).begins_with("transfer_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, TransferCase.line("not_here"))
+	if reason == "" and str(action).begins_with("credential_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, FormC1.line("not_here"))
+	if reason == "" and str(action).begins_with("old_std_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, OldStandards.line("not_here"))
+	if reason == "" and str(action).begins_with("line_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, SpiderLine.line("not_here"))
+	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, ChetCase.line("not_here"))
+	if reason == "" and str(action).begins_with("hut_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, HutCase.line("not_here"))
+	if reason == "" and action == &"certainty_step" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, CertaintyCase.line("not_here"))
+	if reason == "" and str(action).begins_with("recal_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, RecoveryChain.line("not_here"))
 	if reason == "" and action == &"lay_substrate" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Lay substrate in a tank in the dome."
-	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house"] and _farm().place_of(player_id) != ZonePresence.DOME:
+	if reason == "" and action == &"start_pairing" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return "Use the pairing tank in the dome."
+	if reason == "" and action == &"sell_slings" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return "Kestrel takes slings at the dome airlock."
+	if reason == "" and action in [&"feed_spider", &"fill_dishes"] and _farm().place_of(player_id) != ZonePresence.DOME:
+		return SpiderCare.line("not_here")
+	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the house in the dome."
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		var quote := TradeRules.sell_quote(_farm(), arguments[0], player_id) if action == &"trade_sell" else ""
 		return ("Use the trader in the dome. " + quote).strip_edges()
-	if reason == "" and action in WalkPuzzles.AREA_ACTIONS:
+	if reason == "" and (action in WalkPuzzles.AREA_ACTIONS or action == &"use_walk_aid"):
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
 			return "You are outside that area."
-		var target := WalkPuzzles.target(area, action, arguments[1])
+		var target := WalkAreaXp.aid(area, arguments[1]) if action == &"use_walk_aid" else WalkPuzzles.target(area, action, arguments[1])
 		var walk: WalkAreaState = _farm().walk_area_state(area.id)
 		if target.is_empty():
 			return "There is no such object here."
@@ -306,7 +395,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		passed.append(score)
 	if bench:
 		MinigameScore.arm(_farm(), str(passed[0]), score)
-	var result: Variant = _farm().callv(action, passed)
+	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
+	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
+	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action in [&"report_place", &"use_airlock"]:
 		# Only where someone is or is heading: nothing for the quests to look at.
 		return result
@@ -345,6 +436,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if verified_helper != "" and round_counted:
 		MinigameHelper.award_helper_xp(_farm(), player_id, verified_helper, before_xp, MinigameHelper.skills_for_action(action))
 	return result
+
+
+## Host: a guest used an air station, an air tank or the vent map (WalkAreaXp.aid). The air and the
+## map are the guest's own screen's; this only pays, once a visit for each. execute() has checked
+## that they stand by it. "" also when it was paid before: there is nothing to tell them.
+func use_walk_aid(area_id: String, object_id: String, player_id: String) -> String:
+	WalkAreaXp.aid_used(_farm(), player_id, WalkArea.get_area(area_id), object_id, Time.get_ticks_msec())
+	return ""
 
 
 ## True unless `action` acts at a cell farther from the player's farm rover than a
@@ -438,7 +537,8 @@ func bad_argument_text(argument: String) -> String:
 
 ## What someone on foot reads for `action` when the farm does not take it from them. The pump
 ## and Bram's standards say what is needed and the price; the rest use the on-foot line,
-## or the tractor's errand while the host's tractor is still locked.
+## or the tractor's errand while the host's tractor is still locked. The farm's keys ask here
+## too: the dome's says it takes the rover, and E with nothing in reach needs no tractor.
 func on_foot_line(action: StringName, arguments: Array, player_id: String) -> String:
 	if _walkers().is_in_zone(player_id):
 		return CoopWalkers.REFUSAL
@@ -452,6 +552,11 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			var id: String = str(arguments[0]) if not arguments.is_empty() else ""
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is bought with the rover in his bay. %s" % [" (%s)" % price if price != "" else "", need]
+		&"swap_scene":
+			return "On foot. The dome's airlock takes the %s, not a walker. %s" % ["tractor" if errand != "" else "rover", need]  # [PLACEHOLDER]
+		&"interact":
+			if errand != "":
+				return "On foot. There is nothing to use here. Walk up to a person, a board or a machine."  # [PLACEHOLDER]
 	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 
 
@@ -521,6 +626,7 @@ func rover_parked(rover_id: String, at: Transform3D) -> void:
 func rover_at(rover_id: String, at: Vector3, speed_mps: float) -> void:
 	if not guest:
 		_farm().watch_sentinel(rover_id, at, speed_mps)
+		_farm().watch_vents(rover_id, at, _farm().local_player_id)
 
 
 ## Where the player goes among the action's arguments, or -1. Anything after it
@@ -539,10 +645,25 @@ func _own_count(action: StringName) -> int:
 
 
 func _method(action: StringName) -> Dictionary:
-	for method: Dictionary in (_farm().get_script() as GDScript).get_script_method_list():
-		if method["name"] == action:
-			return method
-	return {}
+	var doer: Node = self if action in DONE_HERE else _farm()
+	return _methods_of(doer.get_script() as GDScript).get(action, {})
+
+
+## `script`'s own functions by name. The engine builds a new list of them each time it is
+## asked, and GameState's is long, so every script is asked once.
+static func _methods_of(script: GDScript) -> Dictionary:
+	var id: int = script.get_instance_id()
+	if not _method_tables.has(id):
+		_tables_built += 1
+		var table: Dictionary = {}
+		for method: Dictionary in script.get_script_method_list():
+			var called := StringName(method["name"])
+			if not table.has(called): # the first is the script's own, before its parents'
+				(method["args"] as Array).make_read_only()
+				method.make_read_only()
+				table[called] = method
+		_method_tables[id] = table
+	return _method_tables[id]
 
 
 func _farm() -> Node:

@@ -20,6 +20,8 @@ signal refused(reason: String)
 signal lost
 ## Guest: what the host gave send_state(). Plain data, but unchecked otherwise.
 signal state_received(data: Dictionary)
+## Host: a part of the farm did not fit this guest's copy. See CoopSync.
+signal farm_wanted(player_id: String)
 ## Host: a guest drives a rover. Guest: the host says who does, or "". See CoopRovers.
 signal rover_driven(player_id: String, rover_id: String, pose: Array)
 signal rover_told(rover_id: String, driver_id: String, pose: Array)
@@ -37,17 +39,21 @@ signal watchers_told(entries: Dictionary)
 ## Guest: the host says the 02:00 recall is warning this player or carrying them out
 ## ("warn" or "rescue", see TunnelRecall). Said to the one player it is about.
 signal recalled(step: String)
+## Host: a guest signals (a spot, help, wait, a wave). Guest: the host says who
+## signalled, and where. See CoopPing.
+signal pinged(player_id: String, entry: Array)
+signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 147
+const PROTOCOL: int = 167
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
-	"here": "You are already in this farm. If your connection was lost, try again in a minute.",
+	"here": "You are already in this farm. If your connection was lost, try again in a few seconds.",
 	"version": "The host has another version of the game.",
 }
 const NO_HOST: String = "The host did not answer."
@@ -72,6 +78,50 @@ const RATE: float = 10.0
 ## And its rover poses, which come on their own, maybe late, bunched or not at all.
 const DRIVE_BURST: int = 100
 const DRIVE_RATE: float = 40.0
+## Host: a guest's link has gone quiet when nothing has come from its game for this
+## long [PLACEHOLDER]. Its own game coming back may then take its place at once,
+## where ENet may take up to 30 s to give the old link up. A link's pulse can stand
+## still for PULSE_MS on a good link, so this must be well over that.
+const QUIET_MS: int = 8000
+## Guest: the host has gone quiet, and the connection counts as lost [PLACEHOLDER].
+## The host sends the clock three times a second, but a guest who only listens can
+## take ENet over 30 s to give up. Longer than QUIET_MS, so that the host is ready to
+## let this guest back in at the first try.
+const HOST_QUIET_MS: int = 10000
+## ENet notes an answer in PEER_PACKET_THROTTLE_EPOCH no more often than this (5 s, if it isn't told),
+## and asks an idle link for one every 0.5 s.
+const ENET_THROTTLE_MS: int = 500
+const PULSE_MS: int = 1500
+## Host: a link that has been quiet for this long gets no farm and no clock until it is heard again
+## [PLACEHOLDER]. ENet goes on sending each piece, less and less often, and hands over nothing until the
+## oldest is there. Twenty-five clocks sent into a gap of 8 s held the friend up for 10 s more.
+const HOLD_BACK_MS: int = 1500
+## ENet takes answers that come later than the last ones for a full line, and holds back: it throws
+## poses away before they are sent and lets one packet of the rest out at a time. On Wi-Fi that is only
+## uneven, or after a farm that took a moment to load, it did so for many seconds, and a walker
+## was put back in the rover. So it never holds back (OPEN_UP a step up, NEVER_DOWN down).
+## What may be sent has limits of its own: the rates here, FARM_MS and BYTES_PER_SECOND in CoopSync.
+const OPEN_UP: int = 32
+const NEVER_DOWN: int = 0
+## ENet gives a link up when a lost piece, sent again five times, has been away this long. Each time it
+## waits twice as long as before, so after a gap of 9 s the next try may be 10 s off. At its own 5 s it
+## hung up on a friend whose line had been back for seconds, and the friend played on alone until their
+## own game noticed. Now that last try is waited for [PLACEHOLDER]. A line that stays dead is given up
+## after about 20 s, where it was 10 to 15; a friend who comes back sooner has their place at QUIET_MS.
+const ENET_TRIES: int = 32
+const GIVE_UP_MS: int = 20000
+const GIVE_UP_AT_LAST_MS: int = 30000
+## ENet sends what was lost again after the trip it reckons with and four times its spread. A game that
+## stood still for a moment (a farm loading) takes that for the trip, and for 10 to 15 s after a lost
+## press went again only after 5 to 9 s. Over RESEND_MS [PLACEHOLDER] it is asked for the trip anew, with
+## a ping of its own every LOOK_MS, and knows better within a few seconds.
+const RESEND_MS: int = 1000
+const LOOK_MS: int = 100
+## And a quiet link this often, so that it is heard as soon as it is back.
+const QUIET_LOOK_MS: int = 500
+## One poll adds no more silence than this: a game that stood still itself (a farm
+## loading) has not been listening, and must not blame the other end.
+const QUIET_STEP_MS: int = 100
 ## A guest's refused position or command is logged this often [PLACEHOLDER].
 const NOTE_MS: int = 5000
 
@@ -82,6 +132,9 @@ var _noted_at: Dictionary = {}
 ## A connection gets this long to be let in, and a command to be answered.
 var join_timeout_ms: int = 10000
 var answer_timeout_ms: int = 10000
+## See QUIET_MS and HOST_QUIET_MS.
+var quiet_ms: int = QUIET_MS
+var host_quiet_ms: int = HOST_QUIET_MS
 ## Only tests set others.
 var commands: Node
 var profile: Node
@@ -96,13 +149,22 @@ var _hello_sent: bool = false
 var _join_by: int = 0
 ## Guest: who this player was before joining, until leave().
 var _own_id: String = ""
-## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up) }.
+## Host: peer -> { player ("" until let in), join_by, tokens, drive_tokens, at, gone (hung up),
+## key (a hash, once let in), pulse, quiet (ms with nothing heard) }.
 var _links: Dictionary = {}
+## Guest: the link to the host: { quiet, pulse }, as in _links.
+var _host_link: Dictionary = {}
+## When the links were last listened to.
+var _listened_at: int = 0
 ## Host: [peer, came or went], in order, noted while polling.
 var _events: Array = []
 ## Guest: request number -> Ask.
 var _asks: Dictionary = {}
 var _last_number: int = 0
+## Guest: the newest press the host hasn't answered yet, also once nobody waits for it: its number (0:
+## none) and [action, arguments]. See _ask().
+var _pressed: int = 0
+var _pressed_what: Array = []
 
 
 class Ask extends RefCounted:
@@ -201,7 +263,7 @@ func port() -> int:
 
 
 ## Host: sends `data`, for CoopSync, to one guest or ("") to all.
-## It arrives in order with answers. False if it can't be sent.
+## It arrives in order with answers. False if it can't be sent, or the link is quiet (HOLD_BACK_MS).
 func send_state(data: Dictionary, player_id: String = "") -> bool:
 	if not _hosting or not is_plain([STATE, data]):
 		return false
@@ -211,9 +273,15 @@ func send_state(data: Dictionary, player_id: String = "") -> bool:
 	var sent: bool = false
 	for id: int in _links:
 		var to: String = _links[id]["player"]
-		if to != "" and not _links[id].get("gone", false) and player_id in ["", to]:
+		if to != "" and not _links[id].get("gone", false) and player_id in ["", to] and _links[id]["quiet"] < HOLD_BACK_MS:
 			sent = _put(id, message) or sent
 	return sent
+
+
+## Guest: asks for the whole farm, for CoopSync.
+func want_farm() -> void:
+	if _accepted:
+		_send(1, [FARM_WANTED])
 
 
 ## Guest: tells the host where the rover it drives is. It may not arrive, and
@@ -267,6 +335,17 @@ func tell_watchers(entries: Dictionary, reliable: bool = false) -> void:
 	for id: int in _links:
 		if _links[id]["player"] != "" and not _links[id].get("gone", false):
 			_put(id, message, reliable)
+
+
+## Guest: tells the host this player's signal (a CoopPing entry). Once each, reliably.
+func ping(entry: Array) -> void:
+	if _accepted:
+		_send(1, [PING, entry])
+
+
+## Host: tells every guest who signalled, the one who did too.
+func tell_ping(player_id: String, told: Array) -> void:
+	_tell_guests([PING_TOLD, player_id, told])
 
 
 ## Host: tells one guest the recall is warning them or carrying them out (`step` is
@@ -335,16 +414,88 @@ func _poll_host() -> void:
 			return
 		if event[1]:
 			# The other end picks its peer id. One Godot wouldn't pick is never let in.
-			_links[id] = { "player": "", "join_by": now + (join_timeout_ms if id > 1 else -1), "tokens": float(BURST), "drive_tokens": float(DRIVE_BURST), "at": now }
+			_links[id] = { "player": "", "join_by": now + (join_timeout_ms if id > 1 else -1), "tokens": float(BURST), "drive_tokens": float(DRIVE_BURST), "at": now, "quiet": 0 }
+			_keep_open(id)
 	for id: int in _links.keys():
 		if _links.has(id) and _links[id]["player"] == "" and now > _links[id]["join_by"]:
 			_drop(id)
+	_listen(now)
 	while _peer != null and _peer.get_available_packet_count() > 0:
 		var from: int = _peer.get_packet_peer()
 		var reliable: bool = _peer.get_packet_mode() == MultiplayerPeer.TRANSFER_MODE_RELIABLE
 		var packet: PackedByteArray = _peer.get_packet()
 		if _links.has(from) and not _host_read(from, packet, now, reliable):
 			_drop(from)
+
+
+## ENet doesn't hold back on this link and is not too quick to give it up. Both ends say so.
+func _keep_open(id: int) -> void:
+	var enet := _peer as ENetMultiplayerPeer
+	var end: ENetPacketPeer = enet.get_peer(id) if enet != null else null
+	if end != null:
+		end.throttle_configure(ENET_THROTTLE_MS, OPEN_UP, NEVER_DOWN)
+		end.set_timeout(ENET_TRIES, GIVE_UP_MS, GIVE_UP_AT_LAST_MS)
+
+
+## Host: nothing has come from this guest's game for a while, not even what ENet answers by itself.
+func is_quiet(player_id: String, for_ms: int) -> bool:
+	for id: int in _links:
+		if _links[id]["player"] == player_id and player_id != "":
+			return _links[id]["quiet"] >= for_ms
+	return false
+
+
+## Host: how long nothing has been heard on each link. It is the transport that is
+## listened to, not the player: the game of a guest who stands still, reads a menu or
+## is away from the keys still answers the host's pings.
+func _listen(now: int) -> void:
+	var step: int = _step(now)
+	for id: int in _links:
+		if _links[id]["player"] != "" and not _links[id].get("gone", false):
+			_listen_to(id, _links[id], step)
+
+
+## How long it is since the last poll, as far as it counts.
+func _step(now: int) -> int:
+	var step: int = clampi(now - _listened_at, 0, QUIET_STEP_MS)
+	_listened_at = now
+	return step
+
+
+func _listen_to(id: int, link: Dictionary, step: int) -> void:
+	var pulse: Array = _pulse(id)
+	var is_quiet_now: bool = link.get("quiet", 0) >= HOLD_BACK_MS
+	if not pulse.is_empty() and (is_quiet_now or pulse[1] + 4.0 * pulse[2] > RESEND_MS):
+		var every: int = QUIET_LOOK_MS if is_quiet_now else LOOK_MS
+		if _listened_at - link.get("looked_at", -every) >= every:
+			link["looked_at"] = _listened_at
+			(_peer as ENetMultiplayerPeer).get_peer(id).ping()
+	if pulse.is_empty() or pulse != link.get("pulse"):
+		link["pulse"] = pulse
+		link["quiet"] = 0
+	else:
+		link["quiet"] += step
+
+
+## What changes only when the other end answers. [] if the transport can't say:
+## then its links are never called quiet, and only the transport ends them.
+func _pulse(id: int) -> Array:
+	var enet := _peer as ENetMultiplayerPeer
+	if enet == null:
+		return []
+	var end: ENetPacketPeer = enet.get_peer(id)
+	if end == null:
+		return []
+	return [end.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_EPOCH), end.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+		end.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE)]
+
+
+## Host: the link of the guest whose key has this hash, or 0.
+func _link_with(key_hash: String) -> int:
+	for id: int in _links:
+		if _links[id]["player"] != "" and _links[id].get("key", "") == key_hash:
+			return id
+	return 0
 
 
 ## True if a guest's command `arguments` are plain: a few booleans, numbers (finite),
@@ -377,6 +528,7 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 	link["tokens"] = minf(BURST, link["tokens"] + (now - link["at"]) * RATE / 1000.0)
 	link["drive_tokens"] = minf(DRIVE_BURST, link["drive_tokens"] + (now - link["at"]) * DRIVE_RATE / 1000.0)
 	link["at"] = now
+	link["quiet"] = 0
 	link["tokens" if reliable else "drive_tokens"] -= 1.0
 	if link["tokens"] < 0.0 or link["drive_tokens"] < 0.0 or packet.size() > (MAX_HELLO_BYTES if link["player"] == "" else MAX_GUEST_BYTES):
 		return false
@@ -399,6 +551,15 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 		if not CoopWatch.is_shape(message[1]):
 			return false
 		watched.emit(link["player"], message[1])
+		return true
+	if reliable and _is_shape(message, [PING, TYPE_ARRAY]):
+		# Only the types are the sender's to get right: what it says is judged by CoopPing.
+		if not CoopPing.is_shape(message[1]):
+			return false
+		pinged.emit(link["player"], message[1])
+		return true
+	if reliable and _is_shape(message, [FARM_WANTED]):
+		farm_wanted.emit(link["player"])
 		return true
 	if not reliable and _is_shape(message, [WALK, TYPE_ARRAY]):
 		# The shape is the sender's to get right; where it says it is, is judged later.
@@ -428,6 +589,19 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 
 
 func _let_in(id: int, key: String, skills: Dictionary, record: Dictionary) -> void:
+	# The same guest again? Whoever has the key may be a second game, so a link that
+	# still answers stays, however idle its player is. Only one that has gone quiet
+	# makes way. Asked before "full": a guest's own old place is not someone else's.
+	var key_hash: String = key.sha256_text()
+	var old: int = _link_with(key_hash)
+	if old != 0:
+		if _links[old]["quiet"] < quiet_ms:
+			_send(id, [REFUSED, "here"])
+			return
+		_drop(old)
+		# Who heard of it may have ended the session.
+		if not _links.has(id):
+			return
 	var reason: String = "full" if players.size() >= MAX_PLAYERS else ""
 	var player_id: String = ""
 	if reason == "":
@@ -440,6 +614,7 @@ func _let_in(id: int, key: String, skills: Dictionary, record: Dictionary) -> vo
 	_send(id, [WELCOME, player_id, players])
 	_tell_guests([JOINED, player_id])
 	_links[id]["player"] = player_id
+	_links[id]["key"] = key_hash
 	players.append(player_id)
 	player_joined.emit(player_id)
 
@@ -472,17 +647,22 @@ func _poll_guest() -> void:
 		_end(NO_HOST)
 		return
 	_expire(now)
+	var step: int = _step(now)
+	if _accepted and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_listen_to(1, _host_link, step)
 	while _peer != null and _peer.get_available_packet_count() > 0:
+		_host_link["quiet"] = 0
 		if not _guest_read(_peer.get_packet()):
 			_end(NO_HOST)
 	if _peer == null:
 		return
 	var status: MultiplayerPeer.ConnectionStatus = _peer.get_connection_status()
-	if status == MultiplayerPeer.CONNECTION_DISCONNECTED:
+	if status == MultiplayerPeer.CONNECTION_DISCONNECTED or (_accepted and _host_link.get("quiet", 0) >= host_quiet_ms):
 		_end(NO_HOST)
 		return
 	if not _hello_sent and status == MultiplayerPeer.CONNECTION_CONNECTED:
 		_hello_sent = true
+		_keep_open(1)
 		var mine: Node = profile if profile != null else CoopProfile
 		_send(1, hello(mine.card(), mine.record()))
 
@@ -562,7 +742,14 @@ func _guest_read(packet: PackedByteArray) -> bool:
 			return false
 		recalled.emit(message[1])
 		return true
+	if _is_shape(message, [PING_TOLD, TYPE_STRING, TYPE_ARRAY]):
+		if not _is_player_id(message[1]) or not CoopPing.is_told(message[2]):
+			return false
+		ping_told.emit(message[1], message[2])
+		return true
 	if _is_shape(message, [ANSWER, TYPE_INT, TYPE_MAX]):
+		if message[1] == _pressed:
+			_pressed = 0
 		_answer(message[1], message[2])
 	elif _is_shape(message, [STATE, TYPE_DICTIONARY]):
 		state_received.emit(message[1])
@@ -577,17 +764,27 @@ func _guest_read(packet: PackedByteArray) -> bool:
 	return true
 
 
-## FarmCommands' way to the host. Null when no answer comes.
+## FarmCommands' way to the host. Null when no answer comes in time.
+## The host's answer still comes later, as long as the link holds. So the same press again, with nothing
+## else pressed in between, waits on for that answer and is not sent: the host would buy or pay twice.
 func _ask(action: StringName, arguments: Array) -> Variant:
-	_last_number += 1
 	# The host takes only a list that names no type.
 	var plain: Array = []
 	plain.append_array(arguments)
+	if _pressed != 0 and _pressed_what == [action, plain]:
+		if not _asks.has(_pressed):
+			_asks[_pressed] = Ask.new()
+		_asks[_pressed].answer_by = Time.get_ticks_msec() + answer_timeout_ms
+		return await _asks[_pressed].answered
+	_last_number += 1
 	if not _send(1, [COMMAND, _last_number, String(action), plain]):
 		return null
 	var ask := Ask.new()
 	ask.answer_by = Time.get_ticks_msec() + answer_timeout_ms
 	_asks[_last_number] = ask
+	if not FarmCommands.asks_again(action):
+		_pressed = _last_number
+		_pressed_what = [action, plain]
 	return await ask.answered
 
 
@@ -661,7 +858,9 @@ func _close() -> void:
 	_hosting = false
 	_port = 0
 	_accepted = false
+	_pressed = 0
 	_links.clear()
+	_host_link.clear()
 	_events.clear()
 	players.clear()
 	_forget_places()

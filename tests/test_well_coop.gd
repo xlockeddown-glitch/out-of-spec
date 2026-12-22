@@ -54,10 +54,10 @@ func test_protocol_and_sync_lists() -> String:
 	for changed: StringName in FarmSync.SHOWN_BY:
 		if (FarmSync.SHOWN_BY[changed] as Array).has("well_secret"):
 			return "%s sends the well's secret." % changed
-	if FarmSync.SHOWN_BY.get(&"well_changed") != ["well_state"]:
-		return "well_changed should show well_state alone."
+	if FarmSync.SHOWN_BY.get(&"well_changed") != ["well_state", "well_crew"]:
+		return "well_changed should show well_state and who is on the rig, and nothing else."
 	for action: StringName in [&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen",
-			&"well_push", &"well_pipe", &"well_reset"]:
+			&"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean"]:
 		if not FarmCommands.ACTIONS.has(action):
 			return "%s is not a command a screen may ask for." % action
 	return ""
@@ -91,8 +91,8 @@ func test_guest_works_the_rig_through_the_host() -> String:
 		why = _works(guest, &"well_bolt")
 		if why != "" or not _same(guest) or copy.well_state.stage != "bolted":
 			return "The guest couldn't bolt: " + why
-		for step: Array in [[&"well_valve", [_valve_near(farm, 120.0)]], [&"well_listen", []], [&"well_check", []],
-				[&"well_trim", []], [&"well_push", [_valve_near(farm, 120.0), 0, 0]], [&"well_pipe", []]]:
+		for step: Array in [[&"well_valve", [_valve_near(farm, 120.0)]], [&"well_listen", [false]], [&"well_check", []],
+				[&"well_trim", []], [&"well_push", [_valve_near(farm, 120.0), 0, 0, false]], [&"well_pipe", []]]:
 			why = _works(guest, step[0], step[1])
 			if why != "":
 				return "The guest's %s failed: %s" % [step[0], why]
@@ -100,12 +100,12 @@ func test_guest_works_the_rig_through_the_host() -> String:
 			return "The guest should see the same rig as the host."
 		# A stale press is refused by the host; a malformed `seen` never leaves the guest's own check.
 		var state_now: Dictionary = farm.well_state.duplicate(true)
-		why = _works(guest, &"well_push", [0, 0, 0])
+		why = _works(guest, &"well_push", [0, 0, 0, false])
 		if why != WellRig.line("moved_on") or farm.well_state != state_now:
 			return "A stale push from a guest should be refused by moved_on: %s" % why
 		for bad: Array in [["1", 0, 0], [1.5, 0, 0], [null, 0, 0], [[1], 0, 0]]:
 			for action: StringName in [&"well_push", &"well_reset"]:
-				var answer: String = _works(guest, action, bad)
+				var answer: String = _works(guest, action, bad + [false] if action == &"well_push" else bad)
 				if answer == "" or farm.well_state != state_now:
 					return "A malformed seen %s should be rejected for %s: %s" % [bad, action, answer]
 		if not _same(guest):
@@ -136,7 +136,7 @@ func test_the_guests_own_call_is_refused_and_a_late_guest_sees_the_rig() -> Stri
 		if not _same(guest):
 			return "The guest should catch up."
 		FarmCommands.guest = true
-		var refused: Dictionary = copy.well_push(-1, -1, -1, copy.local_player_id)
+		var refused: Dictionary = copy.well_push(-1, -1, -1, false, copy.local_player_id)
 		FarmCommands.guest = false
 		if refused.ok or refused.line != WellRig.line("not_host") or copy.well_state != before:
 			return "A guest's own direct call should be refused with the not_host line: %s" % [refused.line]

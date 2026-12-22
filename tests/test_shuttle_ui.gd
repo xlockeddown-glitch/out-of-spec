@@ -104,6 +104,14 @@ func _texts(box: Node) -> Array[String]:
 			out.append((child as Label).text)
 	return out
 
+## What the day trips say: each moon's card, then the fare, the party and the license.
+func _day_texts(ui: ShuttleUI) -> Array[String]:
+	var out: Array[String] = []
+	for moon: String in Shuttle.MOONS:
+		out.append_array(_texts(ui._moon_cards[moon].lines))
+	out.append_array(_texts(ui._lines))
+	return out
+
 
 func test_day_trip_lines_show_warning_under_band_and_hide_when_unlicensed() -> String:
 	var held: Dictionary = _globals()
@@ -190,8 +198,11 @@ func test_book_buttons_stay_enabled_with_warning_and_trip_problem_is_unchanged()
 	var ui: ShuttleUI = _open_panel()
 	var book_phobos: Button = ui.find_child("Book_" + Shuttle.PHOBOS, true, false) as Button
 	var book_deimos: Button = ui.find_child("Book_" + Shuttle.DEIMOS, true, false) as Button
-	if book_phobos == null or book_phobos.disabled or book_deimos == null or book_deimos.disabled:
-		problems.append("Day-trip Book buttons must stay enabled with only a warning")
+	# Only a closed window greys a button (slice 444); a warning never does.
+	if book_phobos == null or book_deimos == null:
+		problems.append("Day-trip Book buttons are missing")
+	elif book_phobos.disabled != not Shuttle.is_open(Shuttle.PHOBOS, GameClock.elapsed_days) or book_deimos.disabled != not Shuttle.is_open(Shuttle.DEIMOS, GameClock.elapsed_days):
+		problems.append("Day-trip Book buttons must be grey only while their window is closed, never for a warning")
 	_close_panel(ui)
 	_put_back(held)
 	return "\n".join(problems)
@@ -215,7 +226,7 @@ func test_expedition_warning_shows_exactly_once_when_it_can_be_booked() -> Strin
 	if (view["lines"] as Array).has(warning):
 		problems.append("expedition_view must not repeat the Deimos warning (lines() shows it): %s" % [view["lines"]])
 	var ui: ShuttleUI = _open_panel()
-	var shown: int = _texts(ui._lines).count(warning) + _texts(ui._exp_lines).count(warning)
+	var shown: int = _day_texts(ui).count(warning) + _texts(ui._exp_lines).count(warning)
 	if shown != 1:
 		problems.append("Licensed: the Deimos warning should render exactly once, got %d" % shown)
 	if ui._exp_book.disabled:
@@ -228,7 +239,7 @@ func test_expedition_warning_shows_exactly_once_when_it_can_be_booked() -> Strin
 	if String(unlicensed["problem"]) == "":
 		problems.append("An unlicensed player must have an expedition problem")
 	var ui2: ShuttleUI = _open_panel()
-	var shown2: int = _texts(ui2._lines).count(warning) + _texts(ui2._exp_lines).count(warning)
+	var shown2: int = _day_texts(ui2).count(warning) + _texts(ui2._exp_lines).count(warning)
 	if shown2 != 0 or not ui2._exp_book.disabled:
 		problems.append("Unlicensed: no warning and Book disabled, got %d" % shown2)
 	_close_panel(ui2)

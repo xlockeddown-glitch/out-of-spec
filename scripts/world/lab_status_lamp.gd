@@ -61,7 +61,7 @@ func refresh() -> void:
 			return
 		good = pad_free(_pad.rover_inside)
 	else:
-		good = climate_in_band(GameState.molt_pause_causes())
+		good = GameState.climate_tag_reason() == "" and climate_in_band(SpiderMood.display_band(""))
 	if _applied and good == _good:
 		return
 	_good = good
@@ -80,9 +80,10 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 	refresh()
 
 
-## The dome's temperature and humidity are in band when nothing holds the molt back.
-static func climate_in_band(pause_causes: PackedStringArray) -> bool:
-	return pause_causes.is_empty()
+## In band by what the climate instruments read, right or wrong, as the tanks' lights are
+## (SpiderMood): the lamp must not give a hidden error away.
+static func climate_in_band(display: DriftingSensor.Band) -> bool:
+	return display != DriftingSensor.Band.OUT_OF_TOLERANCE
 
 
 ## The field cal pad is free while no rover sits on it.

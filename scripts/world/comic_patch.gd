@@ -106,7 +106,7 @@ func _build_stage() -> void:
 	_stage.add_child(camera)
 	camera.make_current()
 	look = ComicLook.enter(camera, _stage)
-	look.layers = MAIN_LAYER
+	look.show_on(MAIN_LAYER)
 	var cute := camera.get_node_or_null(^"CutePost") as VisualInstance3D
 	if cute != null:
 		cute.layers = MAIN_LAYER
@@ -169,12 +169,13 @@ func _add_things() -> void:
 		(lamp.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
-## One of each thing the depth picture misses, to judge by eye.
+## One of each thing the depth picture misses, to judge by eye. Dust gets no outline.
 func _add_risks() -> void:
 	var water: MeshInstance3D = _box("Water", Vector3(-9.0, 0.06, 9.0), Vector3(3.0, 0.1, 3.0), Color(0.15, 0.55, 0.85, 0.7), false, false)
 	var glass: MeshInstance3D = _box("Glass", Vector3(9.5, 1.0, 8.5), Vector3(2.2, 2.0, 0.1), Color(0.75, 0.95, 1.0, 0.35), false, false)
 	for clear: MeshInstance3D in [water, glass]:
 		(clear.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ComicLook.outline(clear)
 	var dust := CPUParticles3D.new()
 	dust.name = "Dust"
 	var puff := SphereMesh.new()
@@ -200,6 +201,7 @@ func _add_risks() -> void:
 	star.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	star.pixel_size = 0.02
 	star.position = Vector3(-5.5, 1.4, -1.5)
+	ComicLook.outline(star)
 	_stage.add_child(star)
 
 

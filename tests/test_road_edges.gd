@@ -113,7 +113,8 @@ func test_pieces_keep_off_pads_lamps_signs_doors_and_props() -> String:
 				LandingDressing.landmark_footprints(), BasaltDressing.landmark_footprints(),
 				BasaltDressing.landmark_footprints(SurfaceScatter.SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
 				RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
-				ClaimPatch.landmark_footprints()]
+				ClaimPatch.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
+			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints()]
 		for i: int in landmarks.size():
 			for label: String in landmarks[i]:
 				others["landmark %d %s" % [i, label]] = landmarks[i][label]

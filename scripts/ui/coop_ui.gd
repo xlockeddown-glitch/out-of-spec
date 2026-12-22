@@ -3,10 +3,10 @@ extends Control
 ## Co-op on the farm and in the dome: a line saying who is in, and a panel to
 ## host, stop hosting or leave. F7 opens and closes the panel.
 
-const TEAL: Color = Color("38E1C6")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
+const TEAL: Color = ScopeTheme.TEAL
+const TEXT: Color = ScopeTheme.INK
 const STRIP_TOP: float = 8.0
-const PANEL_WIDTH: float = 820.0
+const PANEL_WIDTH: float = 1040.0
 ## The title screen's button for joining a friend; the title menu uses these words too.
 const JOIN_BUTTON: String = "JOIN A FRIEND"
 ## [PLACEHOLDER] The one outside lookup: HTTPS, a plain GET carrying no game data.
@@ -14,6 +14,8 @@ const PUBLIC_IP_URL: String = "https://api.ipify.org"
 const PUBLIC_IP_TIMEOUT_S: float = 4.0
 const MAX_ADDRESS_LINES: int = 4
 const SHARED_CREDITS_LINE: String = "Everyone here spends the same shared credits."
+## [PLACEHOLDER] The bed button's second press, alone. The actions menu has the same verb (EndDayPage).
+const BED_AGAIN: String = "PRESS AGAIN TO END THE DAY"
 ## [PLACEHOLDER] Said when the public address could not be looked up.
 const PUBLIC_HOW_TO: String = "search \"what is my IP\""
 ## [PLACEHOLDER] Said to a host or a player on their own: the title screen is reached by quitting.
@@ -21,7 +23,14 @@ const JOIN_LINE: String = "To join a friend's farm instead, use SAVE AND QUIT, t
 
 var _strip: Label
 var _panel: Control
+## What hosting or being a guest means now, with the addresses while hosting.
 var _about: Label
+## Who is on the farm, in a card that shows only in co-op.
+var _who: Label
+## What the bed button does, and what it last said.
+var _night: Label
+## In the header: alone, hosting, a guest, or no farm open.
+var _state_chip: PanelContainer
 var _action: Button
 var _bed: Button
 var _close_button: Button
@@ -36,12 +45,14 @@ var _lookup_id: int = 0
 var public_ip_fetcher: Callable = Callable()
 ## What the bed button last said, shown as its own line.
 var _bed_note: String = ""
+## Alone the bed button ends the day at once, so it is pressed twice: true after the first.
+var _bed_armed: bool = false
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_strip = PlanBoardUI._label("", TEAL, 18)
+	_strip = ScopeTheme.label("", TEAL, 18)
 	_strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_strip.offset_top = STRIP_TOP
 	_strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -53,33 +64,26 @@ func _ready() -> void:
 	## Only the panel counts as a modal, not the always-shown strip.
 	_panel.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_panel)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_panel.add_child(center)
-	var box := PanelContainer.new()
-	box.custom_minimum_size.x = PANEL_WIDTH
-	box.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(box)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	box.add_child(column)
-	column.add_child(PlanBoardUI._label("CO-OP", TEAL, 30))
-	_about = PlanBoardUI._label("", TEXT, 20)
-	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_about)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_END
-	buttons.add_theme_constant_override(&"separation", 12)
-	column.add_child(buttons)
-	_bed = PlanBoardUI._button("")
-	_bed.pressed.connect(_on_bed)
-	buttons.add_child(_bed)
-	_action = PlanBoardUI._button("")
-	_action.pressed.connect(_on_action)
-	buttons.add_child(_action)
-	_close_button = PlanBoardUI._button("CLOSE  (%s or %s)" % [Controls.key_label(&"open_coop"), Controls.key_label(&"ui_cancel")])
-	_close_button.pressed.connect(_panel.hide)
-	buttons.add_child(_close_button)
+	var shell: FieldPanel = FieldPanel.build(_panel, "CO-OP", PANEL_WIDTH)
+	_state_chip = ScopeTheme.chip("", TEAL, TEAL, 20)
+	_state_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shell.header.add_child(_state_chip)
+	_about = ScopeTheme.label("", TEXT, FieldPanel.BODY)
+	FieldPanel.card(shell.body).add_child(_about)
+	var below: HBoxContainer = FieldPanel.side_by_side(shell.body)
+	var here: VBoxContainer = FieldPanel.card(below)
+	here.add_child(FieldPanel.heading("WHO IS HERE")) # [PLACEHOLDER]
+	_who = ScopeTheme.label("", TEXT, FieldPanel.BODY)
+	here.add_child(_who)
+	(here.get_parent() as Control).size_flags_stretch_ratio = 1.4
+	var bed: VBoxContainer = FieldPanel.card(below)
+	bed.add_child(FieldPanel.heading("THE NIGHT")) # [PLACEHOLDER]
+	_night = ScopeTheme.label("", TEXT, FieldPanel.BODY)
+	bed.add_child(_night)
+	_bed = shell.key("", _on_bed)
+	_bed.focus_exited.connect(func() -> void: _bed_armed = false)
+	_action = shell.key("", _on_action)
+	_close_button = shell.close_key("CLOSE  (%s or %s)" % [Controls.key_label(&"open_coop"), Controls.key_label(&"ui_cancel")], _panel.hide)
 	_panel.hide()
 
 
@@ -116,6 +120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	_problem = ""
 	_bed_note = ""
+	_bed_armed = false
 	_addresses = local_addresses()
 	_refresh()
 	_panel.show()
@@ -123,35 +128,55 @@ func open() -> void:
 
 
 func _refresh() -> void:
-	var who: String = players_text(CoopSession.players, GameState.local_player_id, GameState.player_places, true, GameState, _rover_here())
+	var about: String = ""
 	if FarmCommands.guest:
 		_action.text = "LEAVE THIS FARM"
-		_about.text = "You are on a friend's farm. It is saved on the host's PC, not on this one.\n\n" + who + "\n" + SHARED_CREDITS_LINE
+		about = "You are on a friend's farm. It is saved on the host's PC, not on this one."
+		FieldPanel.set_chip(_state_chip, "GUEST", TEAL) # [PLACEHOLDER], as the other three
 	elif CoopSession.is_hosting():
 		_action.text = "STOP HOSTING"
-		_about.text = host_text(CoopSession.port(), _addresses, _public_ip) + "\n" + who + "\n" + SHARED_CREDITS_LINE
+		about = host_text(CoopSession.port(), _addresses, _public_ip)
+		FieldPanel.set_chip(_state_chip, "HOSTING", TEAL)
 	else:
 		_action.text = "HOST THIS FARM"
-		_about.text = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
+		about = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
+		FieldPanel.set_chip(_state_chip, "ON YOUR OWN" if SaveGame.farm_open else "NO FARM OPEN", ScopeTheme.ENAMEL_TOP)
 	if not FarmCommands.guest:
-		_about.text += "\n\n" + JOIN_LINE % JOIN_BUTTON
-	_bed.visible = true
-	_bed.text = "GET UP" if GameState.local_player_id in CoopBeds.in_bed else "GO TO BED"
+		about += "\n\n" + JOIN_LINE % JOIN_BUTTON
+	_say(_about, about)
+	var together: bool = FarmCommands.guest or CoopSession.is_hosting()
+	(_who.get_parent().get_parent() as Control).visible = together
+	if together:
+		_say(_who, players_text(CoopSession.players, GameState.local_player_id, GameState.player_places, true, GameState, _rover_here())
+			+ "\n" + SHARED_CREDITS_LINE)
+	_bed.text = "GET UP" if GameState.local_player_id in CoopBeds.in_bed else (BED_AGAIN if _bed_armed else "GO TO BED")
 	var here: String = CoopBeds.here_refusal()
 	_bed.disabled = here != "" and not GameState.local_player_id in CoopBeds.in_bed
-	_about.text += "\n\n" + bed_text(FarmCommands.guest or CoopBeds.together(), CoopSession.is_hosting())
+	var night: String = bed_text(FarmCommands.guest or CoopBeds.together(), CoopSession.is_hosting())
 	if _bed.disabled:
-		_about.text += " " + here
+		night += " " + here
 	if _bed_note != "":
-		_about.text += "\n\n" + _bed_note
+		night += "\n\n" + _bed_note
+	_say(_night, night)
+	# Hosting is what an only player comes here for. Stopping and leaving are not to be urged.
+	FieldPanel.set_primary(_action, not together)
 	# A farm run on its own, not from the title menu, is nobody's to share.
 	_action.disabled = not FarmCommands.guest and not SaveGame.farm_open
+
+
+## The panel looks again every frame: only new words are set.
+static func _say(label: Label, words: String) -> void:
+	if label.text != words:
+		label.text = words
 
 
 func _on_bed() -> void:
 	if GameState.local_player_id in CoopBeds.in_bed:
 		_bed_note = str(await FarmCommands.request(&"get_up"))
+	elif not _bed_armed and not FarmCommands.guest and not CoopBeds.together():
+		_bed_armed = true
 	else:
+		_bed_armed = false
 		_bed_note = str(await FarmCommands.request(&"go_to_bed"))
 	if _panel.visible:
 		_refresh()
@@ -208,8 +233,25 @@ func _fetch_public_ip() -> String:
 	return (done[3] as PackedByteArray).get_string_from_utf8()
 
 
-static func player_name(player_id: String) -> String:
-	return player_id.replace("_", " ").to_upper()
+## What to call a player: the name on their character screen (GameState.player_loadouts,
+## which the farm already keeps and sends), or PLAYER 2 while they have none. It is only
+## ever for show: everything else goes by the id. It was typed by someone else, so it is
+## cleaned again here, and callers pass it to a format as a value, never as the format.
+static func player_name(player_id: String, farm: Node = GameState) -> String:
+	var number: String = player_id.replace("_", " ").to_upper()
+	var chosen: String = _chosen_name(player_id, farm)
+	# "Player 1" typed by player 3 would point at someone else.
+	if chosen == "" or (chosen.to_upper().begins_with("PLAYER") and chosen.substr(6).replace("_", " ").strip_edges().is_valid_int()):
+		return number
+	for other: String in CoopSession.players:
+		if other != player_id and _chosen_name(other, farm).nocasecmp_to(chosen) == 0:
+			return "%s (%s)" % [chosen, player_id.get_slice("_", 1)]
+	return chosen
+
+
+static func _chosen_name(player_id: String, farm: Node) -> String:
+	var kept: Variant = farm.player_loadouts.get(player_id)
+	return Loadout.clean_name(kept.get("name", "")) if kept is Dictionary else ""
 
 
 ## The line at the top of the screen; "" when playing alone.
@@ -224,10 +266,10 @@ static func strip_text(players: Array[String], own_id: String, hosting: bool, to
 		var up: PackedStringArray = []
 		for player_id: String in players:
 			if not player_id in in_bed:
-				up.append(player_name(player_id))
+				up.append(player_name(player_id).to_upper())
 		return "CO-OP  %d OF %d IN BED, STILL UP: %s  (%s)" % [players.size() - up.size(), players.size(), ", ".join(up), Controls.prompt(&"open_coop")]
-	var driving: String = ", %s IS DRIVING" % player_name(driver) if driver in players and driver != own_id else ""
-	return "CO-OP  %d PLAYERS, YOU ARE %s%s  (%s)" % [players.size(), player_name(own_id), driving, Controls.prompt(&"open_coop")]
+	var driving: String = ", %s IS DRIVING" % player_name(driver).to_upper() if driver in players and driver != own_id else ""
+	return "CO-OP  %d PLAYERS, YOU ARE %s%s  (%s)" % [players.size(), player_name(own_id).to_upper(), driving, Controls.prompt(&"open_coop")]
 
 
 ## The host is first. With `show_places`, each line also says where that player is
@@ -236,7 +278,7 @@ static func strip_text(players: Array[String], own_id: String, hosting: bool, to
 static func players_text(players: Array[String], own_id: String, places: Dictionary = {}, show_places: bool = false, farm: Node = GameState, own_rover: String = "") -> String:
 	var lines: PackedStringArray = []
 	for index: int in players.size():
-		var line: String = player_name(players[index])
+		var line: String = player_name(players[index], farm if farm != null else GameState).to_upper()
 		if farm != null:
 			var title: String = Cosmetics.player_title(farm, players[index])
 			if title != "":

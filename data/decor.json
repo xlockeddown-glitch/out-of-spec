@@ -880,6 +880,176 @@
       "price": 0,
       "theme": "crystal",
       "tier": 3
+    },
+    {
+      "id": "decor_dear_jars",
+      "name": "Marmalade shelf",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 300,
+      "theme": "home",
+      "tier": 0,
+      "about": "Forty jars, all labeled"
+    },
+    {
+      "id": "decor_dear_globe",
+      "name": "Globe of Mars",
+      "kind": "keepsake",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 450,
+      "theme": "stone",
+      "tier": 0,
+      "about": "Phobos and Deimos on their wires"
+    },
+    {
+      "id": "decor_dear_rug",
+      "name": "Tarantula rug",
+      "kind": "floor",
+      "size": [
+        3,
+        2
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 600,
+      "theme": "silk",
+      "tier": 0,
+      "about": "Eight legs, woven to size"
+    },
+    {
+      "id": "decor_dear_tree",
+      "name": "Orange tree",
+      "kind": "plant",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 700,
+      "theme": "green",
+      "tier": 0,
+      "about": "Grown indoors, in a tub"
+    },
+    {
+      "id": "decor_dear_certificates",
+      "name": "Framed certificates",
+      "kind": "wall",
+      "size": [
+        3,
+        1
+      ],
+      "surface": "wall",
+      "slots": 3,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 800,
+      "theme": "colony",
+      "tier": 0,
+      "about": "Fills as your lab earns them"
+    },
+    {
+      "id": "decor_dear_clock",
+      "name": "Grandfather clock",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 900,
+      "theme": "home",
+      "tier": 0,
+      "about": "Shows the farm's time"
+    },
+    {
+      "id": "decor_dear_telescope",
+      "name": "Brass telescope",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 1200,
+      "theme": "crystal",
+      "tier": 0,
+      "about": "Pointed at Earth"
+    },
+    {
+      "id": "decor_dear_fireplace",
+      "name": "Fireplace",
+      "kind": "light",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 1500,
+      "theme": "stone",
+      "tier": 0,
+      "about": "Electric, and warm all the same"
+    },
+    {
+      "id": "decor_dear_model",
+      "name": "Model of the farm",
+      "kind": "keepsake",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 2000,
+      "theme": "colony",
+      "tier": 0,
+      "about": "Shows what you have built"
+    },
+    {
+      "id": "decor_dear_piano",
+      "name": "Grand piano",
+      "kind": "furniture",
+      "size": [
+        2,
+        2
+      ],
+      "surface": "floor",
+      "slots": 3,
+      "min_decorating_level": 1,
+      "source": "shop",
+      "price": 2500,
+      "theme": "home",
+      "tier": 0,
+      "about": "Tuned to A4 = 440 Hz"
     }
   ]
 }

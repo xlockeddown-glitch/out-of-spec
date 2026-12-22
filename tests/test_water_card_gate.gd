@@ -93,7 +93,7 @@ func test_robots_ui_shows_water_gate_reason_when_gauge_missing() -> String:
 	ui.open()
 	var found_reason: bool = false
 	var found_water_button: bool = false
-	for child: Node in ui._rows.get_children():
+	for child: Node in ui._rows.find_children("*", "", true, false):
 		if child is Label and (child as Label).text.contains(expected):
 			found_reason = true
 		if child is Button and (child as Button).text.contains("ADD CARD: WATER"):

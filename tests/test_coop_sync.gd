@@ -91,10 +91,13 @@ func test_the_host_s_changes_and_clock_come_in_time() -> String:
 
 
 func test_a_bad_farm_ends_the_connection() -> String:
-	for bad: Dictionary in [{}, { "clock": 1 }, { "too_big": true }, { "farm": PackedByteArray(), "size": 3 }, { "clock": {} }, { "farm": PackedByteArray([1]), "size": 0 },
-			{ "farm": PackedByteArray([1]), "size": FarmSync.MAX_BYTES + 1 }, { "farm": PackedByteArray([1]), "size": 1.0 },
-			{ "farm": PackedByteArray([1, 2, 3]).compress(FileAccess.COMPRESSION_ZSTD), "size": 3 },
-			{ "farm": PackedByteArray([1, 2, 3]), "size": 3, "more": 1 }]:
+	for bad: Dictionary in [{}, { "clock": 1 }, { "too_big": true }, { "farm": PackedByteArray(), "size": 3, "number": 2 }, { "clock": {} }, { "farm": PackedByteArray([1]), "size": 0, "number": 2 },
+			{ "farm": PackedByteArray([1]), "size": FarmSync.MAX_BYTES + 1, "number": 2 }, { "farm": PackedByteArray([1]), "size": 1.0, "number": 2 },
+			{ "farm": PackedByteArray([1, 2, 3]).compress(FileAccess.COMPRESSION_ZSTD), "size": 3, "number": 2 },
+			{ "farm": PackedByteArray([1, 2, 3]), "size": 3 }, { "farm": PackedByteArray([1, 2, 3]), "size": 3, "number": 2.0 },
+			{ "part": PackedByteArray(), "size": 3, "number": 2 }, { "part": PackedByteArray([1]), "size": FarmSync.MAX_BYTES + 1, "number": 2 },
+			{ "part": PackedByteArray([1, 2, 3]).compress(FileAccess.COMPRESSION_ZSTD), "size": 3, "number": 2 },
+			{ "farm": PackedByteArray([1, 2, 3]), "size": 3, "number": 2, "more": 1 }]:
 		var problem: String = _play_together(func(host: Node, guest: Node, _host_sync: Node, _guest_sync: Node) -> String:
 			host.send_state(bad)
 			if not _until(func() -> bool: return _got(guest, "lost")):

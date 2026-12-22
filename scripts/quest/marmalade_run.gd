@@ -178,6 +178,8 @@ static func check(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	var why: String = _fill_problem(farm, who, "check")
 	if why == "" and not WellRig.owns_wd1(farm):
 		why = WellRig.line("no_wd1")
+	if why == "":
+		why = TagOut.refusal(farm, WellRig.WD1_ID)
 	if why != "":
 		return _reply(farm, false, why)
 	var state: Dictionary = farm.marmalade_state
@@ -344,6 +346,7 @@ static func sell(farm: Node, who: String, seen: Array = []) -> Dictionary:
 	secret.erase("drum_dial_step")
 	farm.add_credits(state.sheet.paid)
 	NpcMoods.event(farm, "sale", "", who, "bram")
+	OrangeSeal.announce(farm)
 	return _done(farm, "sold", sheet_line(state.sheet) + " " + limits())
 
 

@@ -62,7 +62,7 @@ An agent may merge a PR once all five hold and nothing in it waits on Ryan. Othe
 
 ## Run
 
-Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and when the window closes, to `user://farm.save`; a scene run on its own (F6) never saves. Main scene: `scenes/title_menu.tscn` (continue or new farm); farm: `scenes/main_farm.tscn`; dome: `scenes/dome_interior.tscn`.
+Open `project.godot` in Godot 4.7 and press F5. Up to five farms are kept, listed under MY FARMS on the title menu. The open farm saves each morning and when the window closes, to its own file (`user://farm.save`, `user://farm_2.save` and so on); a scene run on its own (F6) never saves. Main scene: `scenes/title_menu.tscn` (continue or new farm); farm: `scenes/main_farm.tscn`; dome: `scenes/dome_interior.tscn`.
 
 | Input | Action |
 |---|---|
@@ -73,7 +73,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | [ / ] | Lower / raise the irrigation set point of the planting under the rover; with nothing planted, the starting offset of new plantings |
 | G / H | Dig / fill the ground in front of the stopped rover, off the level farm (also in the tunnels) |
 | B / N | Build or take up a stone piece in front of the stopped rover / next piece kind |
-| U / X / Z / Backspace | Building: farm structures. U toggles build mode, X cycles the kind, Z rotates, Backspace takes one down (Shift+Backspace repairs); B places it |
+| U / X / Z / Backspace | Building: farm structures. U toggles build mode, X cycles the kind, Z rotates, Backspace takes one down (Shift+Backspace repairs); B places it. What the farm bought from Kestrel's Long List (in the actions menu) comes after them |
 | M | Check the rover battery with the FM-3 field meter (needs the FM-3 in service; the pad uses the actions menu) |
 | V | Ore survey from the stopped rover: bearing to the nearest ore pocket |
 | Q | Check the stopped rover's steering encoder (or the dish, at the relay) against a block |
@@ -96,13 +96,15 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | P | Character and tractor: name your character and pick its six parts (offered once on a new farm) |
 | O | Quests panel |
 | F7 | Co-op panel (host or see who is here) |
+| Middle mouse (co-op, on the farm) | Show friends the spot under the pointer. LOOK HERE, HELP, WAIT and WAVE are also rows in the actions menu while a friend is in |
 | F1 | Controls guide: every verb in plain English, grouped, with its key and its pad button. F1 or Esc closes it. On a pad: LB + RB, then CONTROLS |
-| F2 | F2, or LB + RB together on a pad, opens the actions menu: the verbs that have no button of their own. F2 or Esc closes it |
+| F2 | F2, or LB + RB together on a pad, opens the actions menu: END THE DAY first (it has no key), then the verbs that have no button of their own. F2 or Esc closes it |
 | PageUp / PageDown | Scroll the field phone's dispatch log (right stick up / down on a pad) |
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
 | F11 | Open a playtest note. Enter saves, Esc or F11 cancels |
+| F12 | Tag out an instrument: hang a DO NOT USE tag on it, or take the tag off. F12 or Esc goes back, then closes it |
 | Tab, airlock, or ENTER DOME | Swap farm <-> dome |
 | Click (dome) | Bench calibration, terrarium info, collect silk spool |
 | F3 or INSTALL SILK SPOOL (phone) | Slot a spool into the relay (cuts uplink lag); a whole one may replace a damaged one |
@@ -112,7 +114,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 
 The on-screen prompts name the key, or the Xbox button once you use a pad (read from the Input Map, so they follow it). The game tells you about F1 once when the farm opens.
 
-Week 2 loop: dome hygrometer starts out of tolerance -> calibrate at the bench -> molt fills (20 s) -> collect spool -> farm -> install spool -> lower lag.
+Week 2 loop: dome hygrometer starts out of tolerance -> calibrate at the bench -> the spider webs (20 s) -> collect spool -> farm -> install spool -> lower lag.
 
 ## Layout
 
@@ -134,7 +136,7 @@ docs/art/          voxel model spec and art sources
 docs/playtest.md   first playtest script
 docs/design/equipment_skills_robots.md  test equipment, OIRM, skills, robots
 tests/             headless tests (run_tests.gd finds test_*.gd)
-tools/             check_sp811.py, voxgen/ (voxel model generator)
+tools/             gate.sh (the full test gate), check_sp811.py, voxgen/ (voxel model generator)
 ```
 
 ## Playtest notes (F11)
@@ -153,7 +155,23 @@ Before pushing: open the project in Godot 4.7 with no errors or warnings in Outp
 
 Tests: `godot --headless --path . --script res://tests/run_tests.gd` (on Windows, use the `Godot_v4.7.2-stable_win64_console.exe` build so the command waits and returns the exit code). On a fresh clone, open the project once in the editor or run `godot --headless --path . --editor --import` first so Godot discovers the script classes.
 
+**Full gate:** `tools/gate.sh` runs every check in one go, on Linux and in Git Bash on Windows: import, all tests and a boot check in both looks (cute and classic), and the SP 811 check. It needs bash, Python 3.9 or later and Godot 4.7: set `GODOT` to the Godot executable, or have `godot` on your PATH.
+
+```bash
+GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64 tools/gate.sh
+GODOT="C:/Godot/Godot_v4.7.2-stable_win64_console.exe" tools/gate.sh --jobs=2
+```
+
+- The last lines give the full commit and `tree clean` or `N changed files`, then the result. Exit codes: `0` `GATE GREEN` (a full gate, all passed, clean tree); `1` `GATE RED` (something failed); `2` it could not start (for example, Godot not found); `3` `GATE INCOMPLETE` (a test run stopped before its `Tests:` line, or not every test file ran); `4` `SUBSET PASSED` (`--only` was used, so this is not a full gate); `5` `GATE PASSED ON A CHANGED TREE` (nothing failed, but tracked files, or new `.gd`, `.tscn`, `.tres`, `.json` or `.gdshader` files, differ from the commit, at the start or at the end). Other new files are counted but do not block.
+- On Windows the gate waits before each test process until 4 GB of memory is free and fewer than two other test runs are going (it prints `waiting for memory`), and starts them 6 s apart. `--no-wait` turns that off, `--wait` turns it on elsewhere.
+- The screen shows one line per step and the names of failing tests. The full output is in the log folder it names.
+- Every run uses its own empty user data folder, never your saves.
+- It splits the test files over up to 4 processes. Use `--jobs=<n>` to change that; `--jobs=1` runs all files in one process, in name order.
+- `--only=<pattern>` runs only some test files, with the patterns below. It says that it is not a full gate, and does not replace one.
+
 To run only some test files, add `-- --only=<pattern>`, for example `godot --headless --path . --script res://tests/run_tests.gd -- --only=gauge`. A pattern is a file name or part of one, or a glob on the whole name (`--only="test_belt_*.gd"`); separate several with commas or repeat the option. A pattern that matches no file, or an argument the runner does not know, fails the run. A subset run says so in its output and does not replace the full run.
+
+To find tests that lean on each other, add `--shuffle=7` (any whole number) to run the files in a mixed order, or `--shuffle=reverse` for last name first. It runs in one process and takes about half an hour. The same word gives the same order again, and `--only` leaves files out without moving the rest. So when a file fails only in a mixed run, repeat that run with `--only=<half of the files before it>,<the file>` and keep halving until one is left. Mend that one: it must put back what it changed. `tools/gate.sh` never mixes.
 
 ## Data
 

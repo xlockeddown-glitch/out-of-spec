@@ -124,10 +124,13 @@ func test_big_scatter_matches_network_layout() -> String:
 	# Seed-history fix retook 7, 99 and 424242: pinned with their own rocks, not seed 0's.
 	# Slice 381 retook seeds 0, 7 and 99: one block each stood on the Marmalade Patch.
 	# Slice 388 retook seeds 0 and 7: one block each stood by the west river.
+	# Slice 406 retook seeds 0 and 99: one block each stood on Orin's survey pins.
+	# Slice 420 retook seed 0: one block stood on the B Shift hatch.
+	# Slice 418 retook seed 99: one block stood on the Groundfall camp's yard.
 	var expected: Dictionary[int, String] = {
-		0: "ef97d390a8e715b86e0f1e67696fc80a0942030c04fe38f2d0bca20ed9c3c501",
+		0: "ea2406560c89938850d86927cd23913fccc4d79fbfdd8003658057d4934e6200",
 		7: "609a1fc0455d319353e2c7c7b65287ba649400e3698770caa4aebdea505866e2",
-		99: "c34c74c0adeaf37af9d5de342b1a6ba14815e5ef13ccc22f528ab46a9f9435b3",
+		99: "6cc0288e37a28070af5c0e0b618235d4e1949f75a82c4cf83822a3e1062a1840",
 		424242: "55eb53fa366a091e0de0d418a870bf60fd3c95652ebd6eee7d81db56a77e6150",
 	}
 	var changed: Array[String] = []

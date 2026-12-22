@@ -149,6 +149,9 @@ static func _ensure() -> void:
 static func _build() -> void:
 	_registry[MineCrawl.ID] = MineCrawl.build()
 	_registry[MaybeShed.ID] = MaybeShed.build()
+	_registry[BShift.ID] = BShift.build()
+	_registry[QuietHouse.ID] = QuietHouse.build()
+	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -157,6 +160,7 @@ static func _build() -> void:
 	_registry[IceCrawl.ID] = IceCrawl.build()
 	_registry[VallesCrawl.ID] = VallesCrawl.build()
 	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
+	_registry[PolarCrawl.ID] = PolarCrawl.build()
 	for area_id: String in Fishing.AREA_SPOT_CELLS:
 		var found: Array = Fishing.AREA_SPOT_CELLS[area_id]
 		if _registry.has(area_id):
@@ -313,6 +317,17 @@ func targets() -> Array:
 	if id == MaybeShed.ID:
 		for station: String in MaybeRoom.CELLS:
 			out.append(["maybe", station, MaybeRoom.CELLS[station]])
+	if id == BShift.ID:
+		for station: String in BShift.CELLS:
+			out.append(["b_shift", station, BShift.CELLS[station]])
+	if id == QuietHouse.ID:
+		for station: String in QuietHouse.CELLS:
+			out.append(["quiet_house", station, QuietHouse.CELLS[station]])
+	if id == SingingCave.ID:
+		for stone: int in SingingCave.STONES.size():
+			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])
+		for nook: int in SingingCave.NOOKS.size():
+			out.append(["echo_nook", str(nook), SingingCave.front(nook)])
 	for pair: Array in [["lever", levers], ["cache", caches], ["breaker", breakers], ["keypad", keypads], ["bulkhead", bulkheads], ["log", logs], ["stairs", stairs]]:
 		for entry: Dictionary in pair[1]:
 			out.append([pair[0], str(entry["id"]), entry["cell"]])

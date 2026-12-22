@@ -18,6 +18,12 @@ func _tree() -> SceneTree:
 	return Engine.get_main_loop() as SceneTree
 
 
+## The view shows a change of the farm in the next frame.
+func _shown() -> void:
+	await _tree().process_frame
+	await _tree().process_frame
+
+
 func _action(name: StringName) -> InputEventAction:
 	var event := InputEventAction.new()
 	event.action = name
@@ -195,6 +201,7 @@ func _check_skill_cards(view: SkillsUI) -> String:
 	var cal_card_before: String = cards[1][0]
 	var lab_card_before: String = cards[0][0]
 	GameState.give_skill_xp("calibration", 300, me)
+	await _shown()
 	cards = _cards(view)
 	if cards[1][0] == cal_card_before or cards[1][0] != GameState.skill_text("calibration"):
 		return "Calibration card must refresh on skill_xp_changed alone: %s" % [cards[1]]
@@ -202,6 +209,7 @@ func _check_skill_cards(view: SkillsUI) -> String:
 		return "Total level label must refresh on skill_xp_changed."
 	GameState.lab_xp += 500
 	GameState.lab_xp_changed.emit()
+	await _shown()
 	cards = _cards(view)
 	if cards[0][0] == lab_card_before or cards[0][0] != GameState.lab_text():
 		return "Lab card must refresh on lab_xp_changed."

@@ -23,7 +23,7 @@ signal accept_job_pressed(index: int)
 const PHONE_SCALE: float = 0.8 # [PLACEHOLDER] Ryan: 20 % smaller
 ## The phone's width on the screen before PHONE_SCALE (0.32 of the screen).
 const BASE_WIDTH_FRACTION: float = 0.32
-## Where the phone starts, as a fraction of the screen width. Panels beside it end here.
+## Where the phone starts, as a fraction of the width of a 16:9 screen (left_anchor() for others).
 const LEFT_ANCHOR: float = 1.0 - BASE_WIDTH_FRACTION * PHONE_SCALE
 const MAX_LOG_LINES: int = 8
 ## [PLACEHOLDER] What the phone's terms mean, for a tooltip (a mouse) and the controls
@@ -35,13 +35,19 @@ const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contra
 ## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
 ## that counts towards it. So a host's phone and a joining guest's say the same.
 const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
-	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed"]
+	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
+## [PLACEHOLDER] Before an opening quest that is guided with nothing pinned, where a pin says PINNED.
+const NEXT: String = "NEXT"
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
-## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
-const LOG_MIN_HEIGHT: float = 80.0
-const SCROLL_MIN_HEIGHT: float = 40.0 # before PHONE_SCALE
+## The dispatch log keeps room for six lines while the job list can still shrink, px (before PHONE_SCALE).
+const LOG_MIN_HEIGHT: float = 153.0 # [PLACEHOLDER]
+## Where everything has shrunk and the phone is still too tall (a larger text size), these go, in this
+## order: what says nothing about the farm, then the Loom's key, which the keyboard and the actions menu have too.
+const TRIMMINGS: Array[NodePath] = [^"Title", ^"RelayLabel", ^"Sep1", ^"Sep2", ^"LoomButton"]
+## Two whole lines of the job list, px (before PHONE_SCALE).
+const SCROLL_MIN_HEIGHT: float = 44.0
 ## [PLACEHOLDER] A full right-stick push scrolls the dispatch log this fast, px per second.
 const LOG_STICK_SPEED: float = 600.0
 const TIGHT_SEPARATION: int = 4
@@ -69,6 +75,10 @@ var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
 var _exposure_label: Label
+## What Certainty Plus says, over the exposure line and never in place of it.
+var _certainty_label: Label
+## The Long Recal's one line (RecoveryChain.phone_text), under Drift Exposure; hidden with none.
+var _recal_label: Label
 ## The pinned open quest's title and current step under the clock row; hidden when none.
 var _pinned_label: Label
 ## The molt, once Husbandry shows it on the phone; hidden until then.
@@ -92,11 +102,18 @@ var _jobs_scroll: ScrollContainer
 var _jobs_cap: float = INF
 var _fit_queued: bool = false
 var _fit_passes: int = 0
+## Far more than a settling phone needs (a handful); only an endless one gets here.
+const MAX_FITS_A_FRAME: int = 24
+## Under this height, a larger text size, Bram's shop has the steering drift's place too.
+const ROOMY_PX: float = 1000.0
+var _fit_frame: int = -1
+var _fits_this_frame: int = 0
 var _fit_runs: int = 0 # for tests: how often the fit has run
 var _log_scroll: ScrollContainer
 var _last_fit_height: float = 0.0
 @onready var _bezel: Control = $Bezel
 ## The state chip on the drift card, and its three styles (one per band colour), built once.
+var _drift_card: Control
 var _status_chip: PanelContainer
 var _status_color: Color = COLOR_OK
 var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
@@ -107,6 +124,8 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _lag_label: Label = %LagLabel
 @onready var _speed_label: Label = %SpeedLabel
 @onready var _drift_value: Label = %DriftValue
+## What set_drift was last given, so a tag coming off shows it again.
+var _drift_shown: Array = []
 @onready var _tolerance_label: Label = %ToleranceLabel
 @onready var _status_label: Label = %StatusLabel
 @onready var _zero_button: Button = %ZeroButton
@@ -170,6 +189,7 @@ func _refresh_keys() -> void:
 	_slot_spool_button.text = "INSTALL SILK SPOOL  [%s]" % Controls.short_prompt(&"install_spool")
 	_wrap_encoder_button.text = "WRAP ENCODER  [%s]" % Controls.short_prompt(&"wrap_encoder")
 	set_loom(_loom_problem)
+	_refresh_pinned()
 	if _jobs_told:
 		show_jobs(_jobs_active, _jobs_offers, _jobs_note, _jobs_slot_note)
 	# The drift tooltip names the zero key, so it follows the device with the buttons.
@@ -182,13 +202,33 @@ func _refresh_keys() -> void:
 		_draw_fuel_can()
 
 
+## Where the phone starts on a screen of `view` units, and panels beside it end. It is never wider
+## than on a 16:9 screen of that height: the rest of a wide screen is for the world.
+static func left_anchor(view: Vector2) -> float:
+	var drawn: Vector2 = GameSettings.drawn_size()
+	return 1.0 - (1.0 - LEFT_ANCHOR) * minf(1.0, view.y * drawn.x / maxf(1.0, view.x * drawn.y))
+
+
+func _keep_width() -> void:
+	anchor_left = left_anchor(get_viewport_rect().size)
+
+
 ## A font size at the phone's scale.
 static func scaled_font(base: int) -> int:
 	return roundi(base * PHONE_SCALE)
 
 
+## Gives a key its text size at the phone's scale. The keys' pixel font draws nothing this
+## small, so such a key takes the plain font instead.
+static func _size_key(key: Button, base: int) -> void:
+	key.add_theme_font_size_override(&"font_size", scaled_font(base))
+	if not ScopeTheme.display_font_shows(scaled_font(base)):
+		key.add_theme_font_override(&"font", ScopeTheme.body_font())
+
+
 func _ready() -> void:
-	anchor_left = LEFT_ANCHOR
+	_keep_width()
+	get_viewport().size_changed.connect(_keep_width)
 	theme = ScopeTheme.theme()
 	_style_case()
 	_refresh_keys()
@@ -205,6 +245,10 @@ func _ready() -> void:
 	_slot_spool_button.size_flags_stretch_ratio = 1.35
 	for button: Button in [_slot_spool_button, _wrap_encoder_button]:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# The pixel font is too wide for the spool and dome keys to share a row on one
+	# line each, so that pair keeps the plain font.
+	for button: Button in [_slot_spool_button, _dome_button]:
+		button.add_theme_font_override(&"font", ThemeDB.fallback_font)
 	_drift_value.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tolerance_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tolerance_label.tooltip_text = MPE_TERM + "\n" + ACCEPT_TERM
@@ -217,19 +261,23 @@ func _ready() -> void:
 	_loom_button.focus_mode = Control.FOCUS_NONE
 	_loom_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_loom_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_loom_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_loom_button, 15)
 	_loom_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loom_button.pressed.connect(func() -> void: loom_pressed.emit())
 	var action_row: Node = _dome_button.get_parent()
 	action_row.get_parent().add_child(_loom_button)
 	action_row.get_parent().move_child(_loom_button, action_row.get_index() + 1)
 	_trade_button.pressed.connect(func() -> void: trade_pressed.emit())
+	# It wraps like the other keys here: one that can't would push the phone wider whenever
+	# the shop's scroll bar shows.
+	_trade_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wheels_button = Button.new()
 	_wheels_button.name = "WheelServiceButton"
 	_wheels_button.focus_mode = Control.FOCUS_NONE
 	_wheels_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_wheels_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_wheels_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_wheels_button, 15)
+	_wheels_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wheels_button.pressed.connect(func() -> void: wheel_service_pressed.emit())
 	_bram_panel.add_child(_wheels_button)
 	_fuel_can_button = Button.new()
@@ -237,7 +285,7 @@ func _ready() -> void:
 	_fuel_can_button.focus_mode = Control.FOCUS_NONE
 	_fuel_can_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_fuel_can_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_fuel_can_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_fuel_can_button, 15)
 	_fuel_can_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fuel_can_button.pressed.connect(func() -> void: fuel_can_pressed.emit())
 	_fuel_can_button.hide()
@@ -248,7 +296,7 @@ func _ready() -> void:
 		talk.text = "Talk to " + str(NpcMoods.definition(npc_id)["name"])
 		talk.theme_type_variation = ScopeTheme.PHONE_KEY
 		talk.custom_minimum_size.y = scaled(40.0)
-		talk.add_theme_font_size_override("font_size", scaled_font(15))
+		_size_key(talk, 15)
 		talk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		talk.focus_mode = Control.FOCUS_NONE
 		talk.pressed.connect(func() -> void: ConversationUI.open_for(self, npc_id))
@@ -289,6 +337,9 @@ func _ready() -> void:
 	_fuel_label.name = "FuelLabel"
 	_fuel_label.text = "FUEL  --"
 	_battery_label.add_sibling(_fuel_label)
+	var reading_font: Font = ScopeTheme.display_font()
+	for reading: Label in [_drift_value, _lag_label, _speed_label, _battery_label, _fuel_label]:
+		reading.add_theme_font_override(&"font", reading_font)
 	_lights_label = _credibility_label.duplicate()
 	_lights_label.name = "LightsLabel"
 	_lights_label.hide()
@@ -305,6 +356,17 @@ func _ready() -> void:
 	_exposure_label.name = "ExposureLabel"
 	_exposure_label.tooltip_text = EXPOSURE_TERM
 	_credibility_label.add_sibling(_exposure_label)
+	_certainty_label = _credibility_label.duplicate()
+	_certainty_label.name = "CertaintyLabel"
+	_certainty_label.tooltip_text = CertaintyCase.line("phone_term")
+	_certainty_label.add_theme_color_override(&"font_color", CertaintyUI.GREEN)
+	_certainty_label.hide()
+	_credibility_label.add_sibling(_certainty_label)
+	_recal_label = _credibility_label.duplicate()
+	_recal_label.name = "LongRecalLabel"
+	_recal_label.tooltip_text = ""
+	_recal_label.hide()
+	_exposure_label.add_sibling(_recal_label)
 	_jobs_box = VBoxContainer.new()
 	_jobs_box.name = "JobsBox"
 	_jobs_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -316,6 +378,7 @@ func _ready() -> void:
 	clock_row.get_parent().move_child(_jobs_scroll, _gauge_label.get_index() + 1)
 	_jobs_box.minimum_size_changed.connect(_fit_jobs_scroll)
 	_bram_panel.minimum_size_changed.connect(_queue_fit_to_viewport)
+	resized.connect(_make_room_for_bram)
 	resized.connect(_queue_fit_to_viewport)
 	_bezel.get_node("Screen/Content").minimum_size_changed.connect(_queue_fit_to_viewport)
 	_link_label.add_theme_color_override("font_color", ScopeTheme.INK_MUTED)
@@ -328,8 +391,10 @@ func _ready() -> void:
 	GameState.credibility_changed.connect(_on_credibility_changed)
 	for shown: StringName in EXPOSURE_SIGNALS:
 		GameState.connect(shown, _refresh_exposure)
+	GameState.recal_changed.connect(_refresh_exposure)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.farm_loaded.connect(_refresh_pinned)
+	GameState.tractor_job_changed.connect(_refresh_pinned)
 	GameState.farm_loaded.connect(_refresh_loom)
 	QuestPin.add_listener(_refresh_pinned)
 	_refresh_pinned()
@@ -350,10 +415,14 @@ func _exit_tree() -> void:
 	for shown: StringName in EXPOSURE_SIGNALS:
 		if GameState.is_connected(shown, _refresh_exposure):
 			GameState.disconnect(shown, _refresh_exposure)
+	if GameState.recal_changed.is_connected(_refresh_exposure):
+		GameState.recal_changed.disconnect(_refresh_exposure)
 	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
 		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
 	if GameState.farm_loaded.is_connected(_refresh_pinned):
 		GameState.farm_loaded.disconnect(_refresh_pinned)
+	if GameState.tractor_job_changed.is_connected(_refresh_pinned):
+		GameState.tractor_job_changed.disconnect(_refresh_pinned)
 	if GameState.farm_loaded.is_connected(_refresh_loom):
 		GameState.farm_loaded.disconnect(_refresh_loom)
 
@@ -374,12 +443,12 @@ func _on_credibility_changed(_points: int) -> void:
 	_refresh_pinned()
 
 
-## Shows the locally pinned quest's title and current step under the clock row,
-## or hides the line when nothing is pinned or it is not in the player's OPEN list.
+## Shows the locally pinned quest's title and current step under the clock row, or in the first
+## days the next opening quest's (QuestGuide.suggested), or hides the line when there is neither.
 func _refresh_pinned() -> void:
 	if _pinned_label == null:
 		return
-	var pinned_id: String = QuestPin.pinned()
+	var pinned_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
 	if pinned_id == "":
 		_pinned_label.hide()
 		return
@@ -387,7 +456,7 @@ func _refresh_pinned() -> void:
 	for row: Dictionary in lists.get(QuestLog.OPEN, []):
 		if str(row.get("id", "")) == pinned_id:
 			var step: String = QuestLog.step_text(row)
-			_pinned_label.text = PlayerText.glue("PINNED: %s%s" % [str(row.get("title", "")), "" if step == "" else " - " + step])
+			_pinned_label.text = PlayerText.glue("%s: %s%s" % ["PINNED" if pinned_id == QuestPin.pinned() else NEXT, str(row.get("title", "")), "" if step == "" else " - " + step])
 			_pinned_label.show()
 			return
 	_pinned_label.hide()
@@ -440,12 +509,13 @@ func _card_the_drift() -> void:
 	var first: Node = content.get_node("DriftCaption")
 	var rows := _make_card("DriftCard")
 	var card: Node = rows.get_parent()
+	_drift_card = card as Control
 	content.add_child(card)
 	content.move_child(card, first.get_index())
 	var chip := PanelContainer.new()
 	chip.name = "StatusChip"
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for state_color: Color in [COLOR_OK, COLOR_WARN, COLOR_FAIL]:
+	for state_color: Color in [COLOR_OK, COLOR_WARN, COLOR_FAIL, ScopeTheme.INK_MUTED]:
 		_chip_styles[state_color] = _chip_style(state_color)
 	chip.add_theme_stylebox_override(&"panel", _chip_styles[COLOR_OK])
 	for node: Node in [first, _drift_value, _status_label, _tolerance_label, _zero_button]:
@@ -573,6 +643,12 @@ func set_battery(charge: float) -> void:
 	_battery_label.show()
 
 
+## Slice 443: ENTER DOME is gray while the airlock would refuse, as for someone on foot.
+func set_dome_usable(usable: bool) -> void:
+	if _dome_button.disabled == usable:
+		_dome_button.disabled = not usable
+
+
 ## No rover here to read.
 func set_battery_away() -> void:
 	_battery_label.text = "BATTERY  --"
@@ -580,6 +656,10 @@ func set_battery_away() -> void:
 
 
 func set_fuel(liters: float, with_can: bool = false) -> void:
+	if GameState.is_tagged(GameState.FUEL_GAUGE_ID):
+		set_fuel_away()
+		_fuel_label.show()
+		return
 	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
 	if gauge != null and gauge.is_overdue(GameClock.get_day_index()):
@@ -613,6 +693,11 @@ func set_rover_away() -> void:
 
 ## band is a DriftingSensor.Band value.
 func set_drift(drift_deg: float, band: int) -> void:
+	_drift_shown = [drift_deg, band]
+	if GameState.is_tagged(GameState.STEERING_ID):
+		_drift_value.text = TagOut.NO_READING
+		_set_status(TagOut.TAG, ScopeTheme.INK_MUTED)
+		return
 	_drift_value.text = SP811.signed(drift_deg) + "°"
 	match band:
 		DriftingSensor.Band.IN_BAND:
@@ -623,9 +708,12 @@ func set_drift(drift_deg: float, band: int) -> void:
 			_set_status("OUT OF TOLERANCE", COLOR_FAIL)
 
 
-func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gossamer: String = "", gossamer_up: bool = true) -> void:
+func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gossamer: String = "", gossamer_up: bool = true, silk_word: String = "") -> void:
 	var base: String = "RELAY: STOCK TRANSCEIVER" if not slotted \
 			else "RELAY: DAMAGED SILK" if damaged else "RELAY: OPTICAL SILK"
+	# The same word the dome's panel and the loom use: "tired" or "nearly spent" once it has faded.
+	if slotted and silk_word in ["tired", "nearly spent"]:
+		base += ", " + silk_word.to_upper()
 	_relay_status_label.text = base if gossamer == "" else "%s · %s" % [base, gossamer]
 	var color: Color = ScopeTheme.INK_MUTED if not slotted else COLOR_WARN if damaged else ScopeTheme.TEAL
 	if gossamer != "" and not gossamer_up:
@@ -697,7 +785,17 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 
 func _refresh_exposure() -> void:
+	_certainty_label.visible = GameState.certainty_stage == "subscribed"
+	if _certainty_label.visible:
+		_certainty_label.text = PlayerText.glue(CertaintyCase.line("phone_label") % [
+			CertaintyCase.counted("count", CertaintyCase.stickered(GameState).size()), SP811.integer(CertaintyCase.price())])
 	set_exposure(GameState.exposure_text())
+	var recal: String = RecoveryChain.phone_text(GameState)
+	_recal_label.visible = recal != ""
+	_recal_label.text = PlayerText.glue(recal)
+	# The same signal brings a tag going on or off.
+	if not _drift_shown.is_empty():
+		set_drift(_drift_shown[0], _drift_shown[1])
 
 
 ## Drift Exposure's tier and number (GameState.exposure_text()), under the credibility band.
@@ -757,6 +855,7 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_bram_scroll.show()
 	# The job list steps aside for his shop so the dispatch log stays on screen.
 	_jobs_scroll.visible = false
+	_make_room_for_bram()
 	# His stock needs the room; the log gives way as it did before jobs.
 	_log_scroll.custom_minimum_size.y = scaled(SCROLL_MIN_HEIGHT)
 	_bram_label.text = PlayerText.glue("BRAM: " + line)
@@ -765,6 +864,14 @@ func show_bram(line: String, cost: int, ore: int, owned: bool) -> void:
 	_trade_told = true
 	_draw_trade()
 	_trade_button.disabled = owned or ore < cost
+
+
+## With a larger text size his shop would be left with a line and a half beside the steering
+## drift. In his bay the shop is what the player came for, so the drift steps aside until the
+## rover leaves. The key that zeroes the steering works all the same.
+func _make_room_for_bram() -> void:
+	if _drift_card != null:
+		_drift_card.visible = not _bram_scroll.visible or get_viewport_rect().size.y >= ROOMY_PX
 
 
 func _draw_trade() -> void:
@@ -832,7 +939,7 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.custom_minimum_size = Vector2(0, scaled(40.0))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", scaled_font(15))
+		_size_key(button, 15)
 		var id: String = str(offer["id"])
 		button.pressed.connect(func() -> void: buy_standard_pressed.emit(id))
 		_standards_box.add_child(button)
@@ -879,7 +986,7 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 		button.focus_mode = Control.FOCUS_NONE
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", scaled_font(13))
+		_size_key(button, 13)
 		var index: int = i
 		button.pressed.connect(func() -> void: accept_job_pressed.emit(index))
 		_jobs_box.add_child(button)
@@ -900,7 +1007,7 @@ func _add_jobs_label(text: String, muted: bool) -> void:
 
 ## As tall as the job list, up to JOBS_MAX_HEIGHT; it scrolls beyond that.
 func _fit_jobs_scroll() -> void:
-	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, minf(scaled(JOBS_MAX_HEIGHT), _jobs_cap))
+	_jobs_scroll.custom_minimum_size.y = _whole_rows(_jobs_box, minf(scaled(JOBS_MAX_HEIGHT), _jobs_cap))
 	_queue_fit_to_viewport()
 
 
@@ -909,6 +1016,15 @@ func _fit_jobs_scroll() -> void:
 func _queue_fit_to_viewport() -> void:
 	if _fit_queued or not is_inside_tree():
 		return
+	var frame: int = Engine.get_process_frames()
+	if frame != _fit_frame:
+		_fit_frame = frame
+		_fits_this_frame = 0
+	# A fit changes sizes, and a changed size asks for a fit. Where the two never agree the
+	# last fit stands: asked again and again within one frame, the game would never draw another.
+	if _fits_this_frame >= MAX_FITS_A_FRAME:
+		return
+	_fits_this_frame += 1
 	_fit_queued = true
 	_fit_to_viewport.call_deferred()
 
@@ -918,6 +1034,10 @@ func _fit_to_viewport() -> void:
 	if not is_inside_tree() or _bezel == null:
 		return
 	_fit_once()
+	# The fit makes the rows tall, then cuts them: where the glass ends up as low as before,
+	# the engine sees no change and leaves the rows as tall as they were in between, with the
+	# log out of the case's foot. So the glass lays them out again.
+	(_bezel.get_node("Screen") as Container).queue_sort()
 	# Wrapped text settles over a frame or two after a width change; measure again.
 	var settled: float = _bezel.get_combined_minimum_size().y
 	if absf(settled - _last_fit_height) > 1.0 and _fit_passes < 4:
@@ -934,7 +1054,9 @@ func _fit_once() -> void:
 	_jobs_cap = INF
 	var roomy: VBoxContainer = _bezel.get_node("Screen/Content")
 	roomy.add_theme_constant_override("separation", roundi(scaled(14.0)))
-	_jobs_scroll.custom_minimum_size.y = minf(_jobs_box.get_combined_minimum_size().y, scaled(JOBS_MAX_HEIGHT))
+	for path: NodePath in TRIMMINGS:
+		(roomy.get_node(path) as Control).show()
+	_jobs_scroll.custom_minimum_size.y = _whole_rows(_jobs_box, scaled(JOBS_MAX_HEIGHT))
 	if _bram_scroll.visible:
 		_bram_scroll.custom_minimum_size.y = _bram_panel.get_combined_minimum_size().y
 	# Bram's stock needs the room, so the log starts at its floor beside his shop.
@@ -953,10 +1075,13 @@ func _fit_once() -> void:
 		return
 	# Then the job list or Bram's shop (whichever is open), then the log: each gives up
 	# only what is still over, down to SCROLL_MIN_HEIGHT. All three scroll.
+	# The first of them ends after a whole line or key, so nothing in it is cut through.
 	var scroll_min: float = scaled(SCROLL_MIN_HEIGHT)
 	for scroll: ScrollContainer in [_bram_scroll if _bram_scroll.visible else _jobs_scroll, _log_scroll]:
 		var scroll_now: float = scroll.custom_minimum_size.y
 		var cut: float = minf(over, maxf(scroll_now - scroll_min, 0.0))
+		if cut > 0.0 and scroll != _log_scroll:
+			cut = scroll_now - _whole_rows(scroll.get_child(0) as VBoxContainer, scroll_now - cut)
 		if cut <= 0.0:
 			continue
 		scroll.custom_minimum_size.y = scroll_now - cut
@@ -967,11 +1092,51 @@ func _fit_once() -> void:
 			return
 	# Every optional line at once on the smallest screen: the last gaps go too.
 	content.add_theme_constant_override("separation", 0)
+	for path: NodePath in TRIMMINGS:
+		if _bezel.get_combined_minimum_size().y <= avail:
+			return
+		(content.get_node(path) as Control).hide()
+
+
+## How much of `box` fits in `room` px from its top with no line of text and no key cut through: all of
+## it, or as many whole lines and keys as there is room for. At least the first one.
+static func _whole_rows(box: VBoxContainer, room: float) -> float:
+	var all: float = box.get_combined_minimum_size().y
+	if all <= room:
+		return all
+	var fits: float = 0.0
+	for end: float in _row_ends(box, 0.0):
+		if fits > 0.0 and end > room:
+			break
+		fits = end
+	return fits
+
+
+## Where each line and key in `box` ends, px from the top that `box` has at `top`.
+static func _row_ends(box: VBoxContainer, top: float) -> Array[float]:
+	var ends: Array[float] = []
+	for child: Node in box.get_children():
+		var part := child as Control
+		if part == null or not part.visible:
+			continue
+		var height: float = part.get_combined_minimum_size().y
+		if part is VBoxContainer:
+			ends.append_array(_row_ends(part as VBoxContainer, top))
+		elif part is Label and (part as Label).get_line_count() > 1:
+			var lines: int = (part as Label).get_line_count()
+			var gap: float = part.get_theme_constant(&"line_spacing")
+			for i: int in lines:
+				ends.append(top + ceilf((height + gap) / lines * (i + 1) - gap))
+		else:
+			ends.append(top + height)
+		top += height + box.get_theme_constant(&"separation")
+	return ends
 
 
 func hide_bram() -> void:
 	_bram_panel.hide()
 	_bram_scroll.hide()
+	_make_room_for_bram()
 	_jobs_scroll.visible = true
 	_log_scroll.custom_minimum_size.y = scaled(LOG_MIN_HEIGHT)
 	_queue_fit_to_viewport()

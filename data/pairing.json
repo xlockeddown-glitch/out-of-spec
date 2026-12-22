@@ -1,0 +1,35 @@
+{
+  "_note": "The pairing tank, after real tarantulas (scripts/dome/pairing.gd). Days are game days from the start; one stands for about 25 real ones, so the 3 d to the sac are about 2.5 months and the 2 d in it about 7 weeks. Every number without a source here is [PLACEHOLDER].",
+  "_sources": {
+    "costa_2002": "Costa and Perez-Miles 2002, Reproductive Biology of Uruguayan Theraphosids, Journal of Arachnology 30: 571-587. Drumming and vibrating before contact; mating 0.4 to 16.7 min on average by species; no sexual cannibalism seen; laying to emergence 37 to 41 d (O. argentinense), about 49 d (P. longisternale); mostly one sac a year; adult males lived from about 7 to 48 months in the laboratory by species, females about 20 years as adults (G. mollicoma).",
+    "costa_1992": "Costa and Perez-Miles 1992, Notes on Mating and Reproductive Success of Ceropelma longisternalis, Journal of Arachnology 20: 129-133. He clasps her fangs with his foreleg spurs; five insertions in 5.3 min; sac 160 d after mating; young out 49 d later; a female that molts is a virgin again; she molted 85 d after the young came out.",
+    "ferretti": "livescience.com/54283-animal-sex-tarantulas.html, with N. Ferretti and F. Perez-Miles: palp drumming and body vibrations tell her his species; she taps back; his spurs hold her fangs; being eaten is rare.",
+    "curlyhair": "en.wikipedia.org/wiki/Tliltocatl_albopilosus, after Baxter 1993, Keeping and Breeding Tarantulas: a sac of 300 to 500 eggs, 7 to 8 weeks at 24 to 27 C. Keepers' dates (arachnoboards.com/threads/brachypelma-albopilosum.45776) put the sac 2 to 5 months after mating in most reports, and one pairing ended with a molt and no sac.",
+    "sac_care": "minibeastwildlife.com.au/breeding-australian-tarantulas/4: about 60 d in the sac; the mother turns it; from about day 30 the eggs are 'eggs with legs'; some mothers eat their eggs. birdspiders.ch/how-do-tarantulas-mate-and-breed, after Prentice 1997: guarding females were never seen without a front leg on the sac.",
+    "loan": "spidershoppe.com/blogs/news/breeding-loan-etiquette: a mature male is lent to the female's owner; his best breeding time is about 1 to 3 months."
+  },
+  "court_days": 0.25,
+  "sac_days": 3.0,
+  "legs_days": 4.0,
+  "hatch_days": 5.0,
+  "rest_days": 2.0,
+  "_climate_note": "What her eggs need. sac_temp_c gives a species' own sourced range; the others get temp_share of her band's width around its middle, the same 3/8 that the Curlyhair's 24 to 27 is of her 20 to 28. No source gives a humidity range that keepers agree on, so humidity_share is the game's own [PLACEHOLDER], narrow enough that calibration matters. The two leasts keep the choosiest species possible for a careful lab.",
+  "sac_temp_c": { "curlyhair": [24.0, 27.0] },
+  "sac_humidity_pct": {},
+  "humidity_share": 0.15,
+  "humidity_least": 1.6,
+  "temp_share": 0.375,
+  "temp_least": 0.6,
+  "_clutch_note": "A real sac holds hundreds. These are the ones the farm keeps; the rest go to other keepers.",
+  "clutch": 6,
+  "max_slings": 30,
+  "sling_credits": 12,
+  "spool_worth_credits": 15,
+  "_worth_note": "[PLACEHOLDER] No shop buys silk spools, so this says what one is worth when slings are priced: a clutch must pay less than one spool a day from the mother for the days she is in the tank (tests/test_pairing.gd). The tanks can spin far faster than that.",
+  "facts": {
+    "before": "She needs a mate of her own kind. A female can live for decades. A grown male has had his last molt and often has only months, so keepers lend him out.",
+    "courting": "He drums on the ground so she knows what he is. Hooks on his front legs hold her fangs while they mate, and it is over in minutes.",
+    "gravid": "She keeps his sperm until she lays, for months in real life. A molt would shed it, so hers waits.",
+    "sac": "A real sac takes about 7 weeks and holds hundreds of eggs. She guards it and turns it, and the eggs grow legs before they are spiders."
+  }
+}

@@ -9,6 +9,8 @@ Each character has a separate text file in the `data` folder. You can edit your 
 | `character_kestrel.json` | Kestrel, orbital trader |
 | `character_tibby.json` | Dr. Tibby Overton, test engineer in The Maybe |
 | `character_rill.json` | Rick Stewart, keeper of the river works |
+| `character_ondine.json` | Captain Ondine Quill, navigator of the lost ship |
+| `character_nana.json` | Nana Bea, Ondine's mother, who drives too fast |
 
 Keep dialogue short, in the fine-print comedy tone of Out of Spec. Check [canon](../canon.md) before adding facts. Mark provisional dialogue and tuning `[PLACEHOLDER]`. All dialogue is written here in advance. Moods never prevent story progress, existing quests or shopping.
 
@@ -21,7 +23,7 @@ Text goes inside straight double quotes. Lists use square brackets `[]`, and gro
 | Field | What to put there |
 |---|---|
 | `_note` | Optional writer note, including the link to this guide. |
-| `id` | The character's fixed ID, `bram`, `lin`, `kestrel`, `tibby` or `rill`. |
+| `id` | The character's fixed ID, `bram`, `lin`, `kestrel`, `tibby`, `rill`, `ondine` or `nana`. |
 | `name` | Name the player sees. |
 | `role` | Short description of the character's work. |
 | `normal_mood` | ID of the character's ordinary mood. It must appear in `moods`. |
@@ -30,9 +32,10 @@ Text goes inside straight double quotes. Lists use square brackets `[]`, and gro
 | `daily` | List of possible moods when the character is normal at dawn. |
 | `triggers` | List of reactions to things that happen in the game. |
 | `choices` | List of conversation choices. |
-| `gifts` | Crop preferences and replies. |
+| `gifts` | Crop and dish preferences, and replies. |
 | `friend_at` | Whole number from 0 to 100. From this friendship onward, the character uses `friend_lines`. |
 | `memory_lines` | Short remarks recalling recent gifts and quest outcomes. |
+| `errand_lines` | Optional. What the character says in place of a mood line, and before any offer, while the host's tractor is still locked: `fetch` until the drive coupling is picked up, then `fit`. |
 | `quests` | List of mood quest objects in the `data/quests.json` format. Use unique IDs across all quest files. See [quest design](quests_levels_story.md) for quest fields. |
 
 ## Moods
@@ -99,7 +102,7 @@ Friendship belongs to the acting player. Managers and robots earn no friendship.
 |---|---|---|---|
 | `talk` | omit | Talk to a character | Targeted |
 | `choice` | A choice ID from this file, e.g. `ask_day` | Select a conversation choice | Targeted |
-| `gift` | `liked`, `neutral`, `disliked` | Give a crop to a character | Targeted |
+| `gift` | `liked`, `neutral`, `disliked` | Give a crop or a cooked dish to a character | Targeted |
 | `trade` | omit | Successfully buy, sell or barter in trade | Broadcast |
 | `sale` | omit | Sell at least one harvest entry to Lin | Broadcast |
 | `repair` | omit | Successful mechanical repair | Broadcast |
@@ -150,7 +153,19 @@ The conversation displays up to three choices, including the gift button when th
 
 `gifts.liked` and `gifts.disliked` are lists of crop IDs. The lists may be empty, and a crop can appear only once between them. The current IDs from `data/crops.json` are `biscuit_reed`, `dust_turnip`, `bubble_pods`, `suncatch_squash` and `lensberry`. Crops absent from both lists are neutral.
 
-`gifts.replies` must contain short texts for each of `liked`, `neutral` and `disliked`. The gift is one eligible crop from the player's farm harvest bin, once per player per character per day. Use a gift trigger to set the mood and friendship changes.
+`gifts.replies` must contain short texts for each of `liked`, `neutral` and `disliked`. The gift is one eligible crop from the farm's harvest bin or one cooked dish from the player's own hands, once per player per character per day. Use a gift trigger to set the mood and friendship changes. A dish and a crop use the same triggers.
+
+`gifts.dishes` is optional and covers cooked dishes. `liked` and `disliked` map recipe IDs from `data/recipes.json` to a reply of their own, and `neutral` is the reply to every other dish. Without `dishes`, every dish is neutral and gets the ordinary neutral reply. The shipped characters each like two dishes and dislike one.
+
+```json
+"dishes": {
+  "liked": {"reed_loaf": "[PLACEHOLDER] I've eaten, Doc. I'll only tidy the crust off for you."},
+  "disliked": {"pod_mash": "[PLACEHOLDER] So somebody's already popped them."},
+  "neutral": "[PLACEHOLDER] A whole dish? Set it down there."
+}
+```
+
+The gift list says how a gift went only after this player has given this character that same thing once.
 
 `memory_lines` must contain one line for each of these keys.
 

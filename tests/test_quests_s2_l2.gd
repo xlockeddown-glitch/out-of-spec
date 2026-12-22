@@ -141,7 +141,7 @@ func test_odalys_signs_warmly_dispatch() -> String:
 # --- S2 -------------------------------------------------------------------------
 
 func test_s2_is_offered_at_the_start_with_odalys_note() -> String:
-	return _run(_check_s2_offer)
+	return _run(_check_s2_offer, [_shipped(S2)])
 
 
 func _check_s2_offer(gs: GameStateScript) -> String:
@@ -461,6 +461,8 @@ func _check_save_mid_quest(gs: GameStateScript) -> String:
 	gs.crystal_ore = 100
 	gs.tier1_unlocked = true
 	gs.give_lab_xp(gs.xp_for_level(12))
+	# At once: with every lab gate open, S2 would wait its turn (QuestQueue).
+	QuestEngine.update(gs, gs.players_present(), true, {}, [S2] as Array[String])
 	gs.update_quests()
 	gs.buy_standard(FM3)
 	gs.send_to_oirm(FM3)

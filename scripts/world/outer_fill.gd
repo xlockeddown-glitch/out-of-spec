@@ -20,8 +20,10 @@ const SITES := {
 }
 # Fit these into remaining gaps after clumping, preserving the other biomes' layouts.
 const RIDGE_INFILL := ["organ", "arch"]
-# Groups on the open ground round the gantry (south and west), placed just before the field clumps.
+# Groups on the open ground round the slab (south and west), placed just before the field clumps.
 const GANTRY_GROUPS := ["downlink", "depot", "touchdown", "salvage"]
+## The downlink stands past the far side of the shuttle's slab.
+const DOWNLINK_FROM_Z_M: float = LandingDressing.SLAB_AT.y + LandingDressing.SLAB_HALF_M + 1.0
 # Model, radius, local x and z. The first piece is the centre.
 const RECIPES := {
 	"chimneys": [["basalt_column_cluster", 1.45, 0, 0], ["steam_vent", 0.82, 2.4, 0],
@@ -87,7 +89,9 @@ var _seed: int
 var _roll: int
 var _groups: Dictionary = {}
 var _steam: Dictionary = {}
-var _clay := StandardMaterial3D.new()
+static var _clay := StandardMaterial3D.new()
+## _model_info for each model, kept: the GLBs never change, and the farm opens many times a game.
+static var _infos: Dictionary[String, Dictionary] = {}
 
 
 ## The shared drawn-path check (DrawnPaths, slice 364), plus every pad and target floor.
@@ -117,10 +121,8 @@ static func on_drawn_path(at: Vector2, margin: float) -> bool:
 
 
 func _reserve() -> void:
-	# The shared masks are cached from whichever world seed was live when first
-	# asked for. Rebuild them, so a farm loaded earlier cannot move a miniature.
-	SurfaceScatter.reset()
-	EnvScatter.reset()
+	# The shared masks follow the seed they are asked for (test_scatter_seed_history),
+	# so what the farm's rocks and roads already worked out serves here too.
 	# Use the drive-limit versions of both masks. The default planting slope
 	# vetoes whole cells on the ridge, including tiny level shelves.
 	_blocked = SurfaceScatter.keep_clear(_seed, true)
@@ -199,7 +201,7 @@ func _random() -> float:
 
 func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: float,
 		site: String, start: int) -> bool:
-	if site == "downlink" and at.y - r <= LandingDressing.GANTRY_Z_M:
+	if site == "downlink" and at.y - r <= DOWNLINK_FROM_Z_M:
 		return false
 	if maxf(absf(at.x), absf(at.y)) + r >= Terrain.HALF_M:
 		return false
@@ -276,35 +278,60 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 			radius = attempt * (33.0 / 1800.0)
 			var step := attempt % 9
 			factor = 1.0 if step < 5 else (0.8 if step < 8 else 0.63)
-		var centre: Vector2 = target + Vector2.from_angle(angle) * radius
-		for item: Array in recipe:
-			var offset := Vector2(item[2], item[3]).rotated(angle) * factor
-			var at := centre + offset
-			var r: float = item[1] * factor
-			if item[0] == "harvest_crate" or (item[0] == "env_old_lander_debris" and offset == Vector2.ZERO):
-				# Nested in the crater or sitting on the preceding pallet.
-				var base: Dictionary = pieces.back()
-				var top := base.duplicate()
-				top.model = item[0]
-				top.radius = r
-				top.support = pieces.size() - 1
-				_add(top)
-			elif not _try_piece(biome, at, item[0], r, -angle, site, start):
-				if offset == Vector2.ZERO:
-					break
-				# Fan companions around the centre to adapt to existing rocks.
-				var found := false
-				for turn: int in range(1, 12):
-					at = centre + offset.rotated(turn * 2.399963)
-					if _try_piece(biome, at, item[0], r, -angle, site, start):
-						found = true
-						break
-				if not found:
-					break
-		if pieces.size() - start == recipe.size():
+		if _try_landmark(biome, site, recipe, target + Vector2.from_angle(angle) * radius, angle, factor, start):
 			return
-		_truncate(start)
+	# Nothing within about 33 m took it. Sweep the whole biome instead, nearest the chosen
+	# spot first, each footprint size in turn. No random draws, and only seeds that got
+	# here (they would have had no landmark) ever run it.
+	var reach := BiomeData.reach(biome)
+	var home := BiomeData.centre(biome)
+	var spots: Array[Vector2] = []
+	for z: int in range(-int(reach), int(reach) + 1, 2):
+		for x: int in range(-int(reach), int(reach) + 1, 2):
+			var spot := home + Vector2(x, z)
+			if spot.distance_to(home) <= reach:
+				spots.append(spot)
+	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(target) < b.distance_squared_to(target))
+	for factor: float in [1.0, 0.8, 0.63, 0.5]:
+		for spot: Vector2 in spots:
+			for turn: int in 6:
+				var angle := TAU * turn / 6.0
+				if _try_landmark(biome, site, recipe, spot, angle, factor, start):
+					return
 	push_warning("No clear site for " + site)
+
+
+## One try at the whole recipe, centred on `centre`. True if it all fits; else nothing is kept.
+func _try_landmark(biome: StringName, site: String, recipe: Array, centre: Vector2, angle: float,
+		factor: float, start: int) -> bool:
+	for item: Array in recipe:
+		var offset := Vector2(item[2], item[3]).rotated(angle) * factor
+		var at := centre + offset
+		var r: float = item[1] * factor
+		if item[0] == "harvest_crate" or (item[0] == "env_old_lander_debris" and offset == Vector2.ZERO):
+			# Nested in the crater or sitting on the preceding pallet.
+			var base: Dictionary = pieces.back()
+			var top := base.duplicate()
+			top.model = item[0]
+			top.radius = r
+			top.support = pieces.size() - 1
+			_add(top)
+		elif not _try_piece(biome, at, item[0], r, -angle, site, start):
+			if offset == Vector2.ZERO:
+				break
+			# Fan companions around the centre to adapt to existing rocks.
+			var found := false
+			for turn: int in range(1, 12):
+				at = centre + offset.rotated(turn * 2.399963)
+				if _try_piece(biome, at, item[0], r, -angle, site, start):
+					found = true
+					break
+			if not found:
+				break
+	if pieces.size() - start == recipe.size():
+		return true
+	_truncate(start)
+	return false
 
 
 func _filler(biome: StringName, centre: Vector2, count: int, start: int) -> void:
@@ -372,7 +399,7 @@ func layout(world_seed: int) -> void:
 		if biome == B:
 			ridge_roll = _roll
 	for biome: StringName in SITES:
-		# Reserve the ground behind the gantry before scattering field
+		# Reserve the ground behind the slab before scattering field
 		# clumps, without changing the earlier biomes' random sequence.
 		if biome == P:
 			for site: String in GANTRY_GROUPS:
@@ -431,6 +458,12 @@ func _queue_refresh() -> void:
 # The GLBs use voxel units, sometimes with an asymmetric origin (windsock).
 # Fit the furthest actual vertex to the reserved circle, including emit parts.
 func _model_info(model: String) -> Dictionary:
+	if not _infos.has(model):
+		_infos[model] = _read_model(model)
+	return _infos[model].duplicate()
+
+
+func _read_model(model: String) -> Dictionary:
 	var path := ROOT + model + ".glb"
 	if not ResourceLoader.exists(path):
 		push_warning("OuterFill: missing model " + path)

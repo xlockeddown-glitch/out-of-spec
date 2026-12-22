@@ -272,8 +272,9 @@ func _check_recall(gs: GameStateScript) -> String:
 	if gs.suspect_units.keys() != [TARGET]:
 		return "Only the one not redone is suspect now: %s" % gs.suspect_units
 	var flagged: int = gs.cal_log.filter(func(r: Dictionary) -> bool: return r["suspect"]).size()
-	if flagged != 2 or not str(gs.phone_log.back()).contains("RECALL: 2 "):
-		return "Both records are flagged, %d were: %s" % [flagged, gs.phone_log.back()]
+	var said: String = str(gs.phone_log.back())
+	if flagged != 2 or not said.begins_with("RECALL: 2 calibrations ") or not said.contains(" are suspect: ") or not said.ends_with(". Redo them before the next audit."):
+		return "Both records are flagged, %d were: %s" % [flagged, said]
 	gs.calibrate(TARGET)
 	if not gs.suspect_units.is_empty():
 		return "Redone, it is good again."
@@ -309,7 +310,9 @@ func _check_recall_partial(gs: GameStateScript) -> String:
 	for row: Dictionary in gs.cal_log:
 		if not row.has("day") and row.get("suspect", false):
 			return "A row with no day must not be marked suspect: %s" % [row]
-	return "" if str(gs.phone_log.back()).contains("RECALL: 1 ") else "Only the whole record counts: %s" % gs.phone_log.back()
+	var said: String = str(gs.phone_log.back())
+	return "" if said.begins_with("RECALL: 1 calibration ") and said.contains(" is suspect: ") and said.ends_with(". Redo it before the next audit.") \
+		else "Only the whole record counts, and it is one: %s" % said
 
 
 func test_suspect_list_skips_partial_rows() -> String:

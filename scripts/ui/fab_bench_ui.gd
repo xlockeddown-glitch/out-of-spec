@@ -4,15 +4,22 @@ extends Control
 
 var _recipes := OptionButton.new()
 var _tabs := TabContainer.new()
-var _details := Label.new()
-var _craft := Button.new()
+## What the recipe takes, beside what is held, and why it can't be made.
+var _details := GridContainer.new()
+var _craft_why: Label
+var _craft: Button
 var _equipment := OptionButton.new()
 var _jobs := OptionButton.new()
-var _service := Button.new()
-var _condition := Label.new()
-var _cost := Label.new()
-var _result := Label.new()
+var _service: Button
+var _condition: Label
+## The job's name, then its parts and credits beside what is held, and why it can't be done.
+var _job_name: Label
+var _cost := GridContainer.new()
+var _service_why: Label
+var _result: Label
+var _close: Button
 var _busy: bool = false
+var _focus_before: Control
 
 
 static func place_bench(station: Node3D, ui_layer: CanvasLayer) -> void:
@@ -38,7 +45,7 @@ static func place_bench(station: Node3D, ui_layer: CanvasLayer) -> void:
 	mesh.mesh = body
 	mesh.material_override = material
 	click.add_child(mesh)
-	click.add_child(TunnelLook.label("FAB", Vector3(0, 0.24, 0), Color("f5d599")))
+	click.add_child(LabFloor.station_sign("FAB", Vector3(0, -0.73, 0.24), Color("f5d599")))
 	station.add_child(click)
 	click.clicked.connect(ui.open)
 
@@ -46,52 +53,47 @@ static func place_bench(station: Node3D, ui_layer: CanvasLayer) -> void:
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.55)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	panel.custom_minimum_size.x = 530
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("Fabrication bench", Color("e0eddb"), 26))
-	column.add_child(_tabs)
-	var fabrication := VBoxContainer.new()
+	var shell: FieldPanel = FieldPanel.build(self, "FABRICATION BENCH", 900.0, true)
+	FieldPanel.dress_tabs(_tabs)
+	shell.body.add_child(_tabs)
+	var fabrication: VBoxContainer = FieldPanel.stack(_tabs, 12)
 	fabrication.name = "Fabrication"
-	_tabs.add_child(fabrication)
+	fabrication.add_child(_gap())
 	fabrication.add_child(_recipes)
-	fabrication.add_child(_details)
-	_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fabrication.add_child(_craft)
-	_craft.text = "Craft"
-	_craft.pressed.connect(_make)
+	FieldPanel.card(fabrication).add_child(_details)
+	_craft_why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.BODY)
+	fabrication.add_child(_craft_why)
 	for recipe: Dictionary in DataManager.get_records(&"fab_recipes", "recipes"):
 		_recipes.add_item("%s · Level %d" % [recipe.display_name, int(recipe.min_level)])
 		_recipes.set_item_metadata(_recipes.item_count - 1, recipe)
 
-	var mechanics := VBoxContainer.new()
+	var mechanics: VBoxContainer = FieldPanel.stack(_tabs, 12)
 	mechanics.name = "Mechanics"
-	_tabs.add_child(mechanics)
+	mechanics.add_child(_gap())
 	mechanics.add_child(_equipment)
+	_condition = ScopeTheme.label("", ScopeTheme.INK, FieldPanel.BODY)
 	mechanics.add_child(_condition)
 	mechanics.add_child(_jobs)
-	mechanics.add_child(_cost)
-	_cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mechanics.add_child(_service)
+	var job_card: VBoxContainer = FieldPanel.card(mechanics)
+	_job_name = ScopeTheme.label("", ScopeTheme.INK, FieldPanel.BODY)
+	job_card.add_child(_job_name)
+	job_card.add_child(_cost)
+	_service_why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.BODY)
+	mechanics.add_child(_service_why)
+	for pick: OptionButton in [_recipes, _equipment, _jobs]:
+		pick.add_theme_font_size_override(&"font_size", 22)
+	_result = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.BODY)
+	shell.body.add_child(_result)
+	# Each tab has its own main key, and only that one shows.
+	_craft = shell.key("Craft", _make)
+	_service = shell.key("", _work)
+	for main: Button in [_craft, _service]:
+		main.custom_minimum_size.x = 260
+		FieldPanel.set_primary(main)
+	_close = shell.close_key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
 	_list_equipment()
-	_service.pressed.connect(_work)
-	column.add_child(_result)
-	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(hide)
-	column.add_child(close)
+	for row: Array in [[_recipes, "recipe"], [_craft, "craft"], [_equipment, "equipment"], [_jobs, "job"], [_service, "service"]]:
+		PadPlace.tag(row[0], row[1])
 	_recipes.item_selected.connect(_refresh.unbind(1))
 	_jobs.item_selected.connect(_refresh.unbind(1))
 	_equipment.item_selected.connect(_select_equipment.unbind(1))
@@ -106,10 +108,19 @@ func _ready() -> void:
 func open() -> void:
 	if QuestsUI.other_panel_open(get_tree(), self):
 		return
+	_focus_before = get_viewport().gui_get_focus_owner()
 	_result.text = ""
 	_list_equipment()
 	_refresh()
 	show()
+	(_recipes if _tabs.current_tab == 0 else _equipment).grab_focus()
+
+
+## Air under the tabs.
+static func _gap() -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	return gap
 
 
 ## The equipment rows (slice 380): one per rover, the player's own first, then the shared
@@ -161,9 +172,22 @@ func _add_equipment(text: String, target: String, rover_id: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+	if not visible:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+	# No key or pad press reaches the dome, or the way out of it, behind the panel.
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		get_viewport().set_input_as_handled()
-		hide()
+
+
+## Gives the focus back to what had it before open().
+func close() -> void:
+	hide()
+	var before: Control = _focus_before
+	_focus_before = null
+	if is_instance_valid(before) and before.is_inside_tree() and before.is_visible_in_tree():
+		before.grab_focus()
 
 
 func _select_equipment() -> void:
@@ -189,34 +213,42 @@ func _refresh() -> void:
 	var player: String = GameState.local_player_id
 	if _recipes.selected >= 0:
 		var recipe: Dictionary = _recipes.get_selected_metadata()
-		var inputs: PackedStringArray = []
+		var needs: Array = []
 		for id: String in recipe.inputs:
-			inputs.append("%d %s (%d held)" % [int(recipe.inputs[id]), FabRules.material_name(id), FabRules.stock(GameState, id)])
+			var held: int = FabRules.stock(GameState, id)
+			needs.append([FabRules.material_name(id), SP811.integer(int(recipe.inputs[id])), SP811.integer(held), held >= int(recipe.inputs[id])])
+		FieldPanel.fill_needs(_details, needs)
 		var refusal := FabRules.problem(GameState, recipe, player)
-		_details.text = "Materials · " + ", ".join(inputs)
-		if refusal != "":
-			_details.text += "\n" + refusal
+		_craft_why.text = refusal
 		_craft.disabled = _busy or refusal != ""
+	_craft.visible = _tabs.current_tab == 0
+	_service.visible = not _craft.visible
 	if _jobs.selected < 0:
 		return
 	var condition: float = MechRules.condition(GameState, _target(), _rover())
 	_condition.text = "Condition · %.1f %%" % condition
+	_condition.add_theme_color_override(&"font_color", ScopeTheme.AMBER if condition < MechRules.WARN_AT else ScopeTheme.INK)
 	if condition < MechRules.WARN_AT:
 		_condition.text += " · Service recommended"
 	var repair: bool = _jobs.selected == 0
 	var job: Dictionary = MechRules.service(GameState, _target(), player, _rover()) if repair else _jobs.get_selected_metadata()
 	var reason := MechRules.problem(GameState, job, player, repair, _rover())
-	_cost.text = reason
+	_service_why.text = reason
+	_job_name.text = str(job.get("display_name", ""))
+	(_cost.get_parent().get_parent() as Control).visible = not job.is_empty()
 	if not job.is_empty():
-		var parts: PackedStringArray = []
+		var needs: Array = []
 		for id: String in job.parts:
-			parts.append("%d %s (%d held)" % [int(job.parts[id]), FabRules.material_name(id), int(GameState.parts.get(id, 0))])
-		_cost.text = "%s · %s + %d CR (%d held)" % [job.display_name, ", ".join(parts), MechRules.credit_cost(GameState, job, player, repair), GameState.credits]
-		if reason != "":
-			_cost.text += "\n" + reason
+			var held: int = int(GameState.parts.get(id, 0))
+			needs.append([FabRules.material_name(id), SP811.integer(int(job.parts[id])), SP811.integer(held), held >= int(job.parts[id])])
+		var price: int = MechRules.credit_cost(GameState, job, player, repair)
+		needs.append(["credits", "%s CR" % SP811.integer(price), "%s CR" % SP811.integer(GameState.credits), GameState.credits >= price])
+		FieldPanel.fill_needs(_cost, needs)
 	_service.text = "Repair" if repair else "Install upgrade"
 	# Repair stops at good shape, the same line MechRules.problem uses, not at FULL.
 	_service.disabled = _busy or reason != "" or (repair and condition >= MechRules.GOOD_AT)
+	if not _busy:
+		PadPlace.off_grey(self, _close)
 
 
 func _make() -> void:
@@ -238,4 +270,5 @@ func _request(action: Callable, success: String) -> void:
 	var reply: Variant = await action.call()
 	_busy = false
 	_result.text = success if reply == "" else str(reply)
+	_result.add_theme_color_override(&"font_color", ScopeTheme.TEAL if reply == "" else ScopeTheme.AMBER)
 	_refresh()

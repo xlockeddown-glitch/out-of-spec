@@ -353,6 +353,14 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 		return ClaimPatch.DIG_REFUSAL
 	if not pad_ok and RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if not pad_ok and GroundfallCamp.on_footprint(cell):  # slice 416
+		return GroundfallCamp.DIG_REFUSAL
+	if not pad_ok and BShiftHatch.on_footprint(cell):  # slice 420
+		return BShiftHatch.DIG_REFUSAL
+	if not pad_ok and QuietHouseDoor.on_footprint(cell):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
+	if QuillShip.on_footprint(cell):  # slice 408: not even an ore pocket, or the hole is filled at every load
+		return QuillShip.dig_refusal()
 	if not pad_ok and (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)):
 		return BiomeMarkers.BLOCKED_TEXT
 	if not pad_ok and BiomeData.is_road_cell(cell):
@@ -363,6 +371,8 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 	# A plaza (slice 334) is checked after the clutter, so a boulder standing on one is still named.
 	if not pad_ok and BiomeData.is_plaza_cell(cell):
 		return BiomeData.PLAZA_TEXT
+	if not pad_ok and CoffeeTruck.on_lane(cell):  # slice 425
+		return CoffeeTruck.LANE_TEXT
 	if is_near_water(cell):
 		return "Too near the water to dig."
 	var steps: int = dug.get(cell, 0)

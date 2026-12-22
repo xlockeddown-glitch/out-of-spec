@@ -261,6 +261,9 @@ func _check_fail_and_cooldown(gs: GameStateScript) -> String:
 		return "Expected cooldown status after fail, got %s" % [gs.master_audit]
 	if not _has_line(gs, "Conservatory climate out of band"):
 		return "Report must name conservatory climate finding: %s" % [gs.phone_log]
+	var count: int = gs.phone_log.filter(func(line: String) -> bool: return line.begins_with("Finding: ")).size()
+	if count < 1 or not _has_line(gs, "OIRM MASTER AUDIT FAILED (%d finding%s). " % [count, "" if count == 1 else "s"]):
+		return "The verdict must count its %d findings in words: %s" % [count, gs.phone_log]
 	# Refused during 7-day cooldown (day 11 + 7 = day 18).
 	GameClock.elapsed_days = 16.0
 	if not gs.ask_master_audit(HOST).contains("cooldown"):
@@ -308,7 +311,7 @@ func _check_jig3_beat(gs: GameStateScript) -> String:
 	_advance_morning(gs, 11)
 	if str(gs.master_audit.get("status", "")) != "running":
 		return "Jig-3 OOT sensor must NOT fail morning 1: %s / %s" % [gs.master_audit, gs.phone_log]
-	if not _has_line(gs, "JIG-3 SELF-QUARANTINE") or not _has_line(gs, "Steering"):
+	if not _has_line(gs, "robot quarantined 1 calibration as suspect: ") or not _has_line(gs, "Steering"):
 		return "Report must list Jig-3 self-quarantine and suspect Steering calibration: %s" % [gs.phone_log]
 	_advance_morning(gs, 12)
 	if not gs.master_audit_passed:
@@ -357,7 +360,7 @@ func _check_intrinsic_silk(gs: GameStateScript) -> String:
 		return "intrinsic_silk must not be offered before master_audit_passed."
 	# Before intrinsic_standard, traceability_chain ends at OIRM.
 	var before_chain: Dictionary = gs.traceability_chain(gs.STEERING_ID)
-	if not before_chain["traceable"] or not str(before_chain["text"]).ends_with("← OIRM"):
+	if not before_chain["traceable"] or not str(before_chain["text"]).ends_with("<- OIRM"):
 		return "Before intrinsic_standard, chain must end at OIRM: '%s'" % str(before_chain["text"])
 	# With master_audit_passed at lab 55 -> still not offered.
 	gs.master_audit_passed = true
@@ -416,9 +419,9 @@ func _check_intrinsic_silk(gs: GameStateScript) -> String:
 	# Traceability chain now ends at the conservatory.
 	var after_unit: Dictionary = gs.traceability_chain(gs.STEERING_ID)
 	var after_std: Dictionary = gs.traceability_chain("rotary_table")
-	if not str(after_unit["text"]).ends_with("← " + GameStateScript.INTRINSIC_CHAIN_ROOT):
+	if not str(after_unit["text"]).ends_with("<- " + GameStateScript.INTRINSIC_CHAIN_ROOT):
 		return "Unit chain must end at conservatory: '%s'" % str(after_unit["text"])
-	if not str(after_std["text"]).ends_with("← " + GameStateScript.INTRINSIC_CHAIN_ROOT):
+	if not str(after_std["text"]).ends_with("<- " + GameStateScript.INTRINSIC_CHAIN_ROOT):
 		return "Standard chain must end at conservatory: '%s'" % str(after_std["text"])
 	return ""
 
@@ -562,6 +565,7 @@ func test_lab_99_gold_border_excludes_oirm_quests_keeps_other_lab_quests() -> St
 func _check_lab_99_gold_border(gs: GameStateScript) -> String:
 	gs.lab_xp = gs.xp_for_level(99)
 	gs.tier1_unlocked = true
+	gs.audit_log.append({ "day": 5 })  # The clean audit behind tier 1, on file.
 	gs.update_quests()
 	var err: String = gs.ask_master_audit(HOST)
 	if err != "":
@@ -1051,3 +1055,28 @@ func _check_guest_gate(gs: GameStateScript) -> String:
 	gs.clean_audit_streak = GameStateScript.MASTER_AUDIT_CLEAN_STREAK
 	var booked: String = str(FarmCommands.execute(GUEST, &"ask_master_audit", []))
 	return "" if booked == "" and gs.master_audit.get("status") == "booked" else "A guest's ask must book by the same rules: '%s'" % booked
+
+
+## One, many and none, as a person would write them.
+func test_the_phone_counts_in_words() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		var standard: String = gs.get_sensor(gs.STEERING_ID).calibrated_by
+		var name: String = gs.instrument_name(standard, true)
+		var unit: String = gs.instrument_name(gs.STEERING_ID)
+		gs._recall_and_post(standard, 0.0, 0)
+		if gs.phone_log.back() != "RECALL: no further calibration made with the %s is suspect." % name:
+			return "None: %s" % gs.phone_log.back()
+		var mpe: float = gs.get_sensor(gs.STEERING_ID).mpe
+		for wanted: String in [
+				"RECALL: 1 calibration made with the %s is suspect: %s (day 10). Redo it before the next audit." % [name, unit],
+				"RECALL: 2 calibrations made with the %s are suspect: %s (day 10), %s (day 10). Redo them before the next audit." % [name, unit, unit]]:
+			gs.cal_log.clear()
+			for i: int in wanted.count("(day 10)"):
+				gs.cal_log.append(_cal_row(gs.STEERING_ID, 10, { "standard_id": standard, "as_found": 0.0 }))
+			gs._recall_and_post(standard, mpe * 1000.0, 0)
+			if gs.phone_log.back() != wanted:
+				return "Wanted '%s', got '%s'" % [wanted, gs.phone_log.back()]
+		for line: String in gs.phone_log:
+			if line.contains("(s)"):
+				return line
+		return "")

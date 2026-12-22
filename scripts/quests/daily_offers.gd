@@ -1,0 +1,161 @@
+class_name DailyOffers
+extends RefCounted
+## What the daily asks look at before they ask (data/quests.json, kind "daily"): each check
+## reads a number a player can use up today, so an ask is made only when it can be done.
+## They are `offer` checks (QuestEngine.offer_holds), beside the ones QuestEngine reads
+## itself. Host only, and reading only: nothing here changes the farm.
+##
+## Nothing here reads an instrument's hidden error. An ask that came, or stayed away,
+## because a gauge is out would give its drift away: `due_ahead` goes by due days,
+## certificates and what the bench would answer.
+
+const CHECKS: Array[String] = ["due_ahead", "feed_for", "animal_gifts", "dishes_ready", "people_to_greet", "own_rover_repair", "deposit_open", "strays_loose", "landing_finds", "cache_shut"]
+## Who can be talked to on any day, from the farm: they walk its rounds.
+const ALWAYS_ABOUT: Array[String] = ["bram", "lin"]
+
+
+## One check's reading for `player_id`, 0 for a check that is not here.
+static func value(farm: Node, offer: Dictionary, player_id: String) -> int:
+	match str(offer.get("check", "")):
+		"due_ahead":
+			return due_ahead(farm, player_id)
+		"feed_for":
+			return feed_for(farm, str(offer.get("group", "")), player_id)
+		"animal_gifts":
+			var waiting: int = 0
+			for group_id: String in farm.animal_group_ids():
+				waiting += int(int(farm.animal_state(group_id).get("gifts", 0)) > 0)
+			return waiting
+		"dishes_ready":
+			return dishes_ready(farm, player_id)
+		"people_to_greet":
+			return ALWAYS_ABOUT.filter(func(id: String) -> bool: return not farm.talked_today(id, player_id)).size()
+		"own_rover_repair":
+			return int(own_rover_repair(farm, player_id))
+		"deposit_open":
+			return int(deposit_open(farm, str(offer.get("area", "")), str(offer.get("deposit", "")), player_id))
+		"strays_loose":
+			var caught: Array[int] = farm.strays_caught_today()
+			return PhobosServiceTunnel.stray_indices_for_day(GameClock.get_day_index()).filter(func(index: int) -> bool: return not index in caught).size()
+		"landing_finds":
+			return landing_finds(farm, str(offer.get("zone", "")), str(offer.get("kind", "")), player_id)
+		"cache_shut":
+			return int(farm.has_kestrel_proof(player_id) and not farm.deimos_cache_opened_today())
+	return 0
+
+
+## "" or what is wrong with an offer that uses one of these checks.
+static func problem(offer: Dictionary) -> String:
+	match str(offer.get("when", "")):
+		"feed_for":
+			if Pets.for_animal(str(offer.get("group", ""))) == "":
+				return "its offer looks at feed for a group no feeding counts for."
+		"deposit_open":
+			var nodes: Array[Dictionary] = HandMining.nodes_for(str(offer.get("area", "")))
+			if not nodes.any(func(node: Dictionary) -> bool: return node["id"] == offer.get("deposit")):
+				return "its offer looks at a deposit there is none of."
+		"landing_finds":
+			if not str(offer.get("zone", "")) in [PhobosDepth.ZONE, DeimosDepth.ZONE, BeltDepth.ZONE]:
+				return "its offer looks for finds at a landing that has none."
+			if str(offer.get("zone", "")) == PhobosDepth.ZONE and not str(offer.get("kind", "")) in PhobosDepth.KINDS:
+				return "its offer looks for a kind of find the station decks do not have."
+	return ""
+
+
+## How many instruments can be calibrated today ahead of their due day so that it counts as
+## evidence for the interval (GameState.calibrate, `interval_evidence`): half the interval or
+## more has run, not overdue, a traceable standard, and the bench would take it.
+static func due_ahead(farm: Node, player_id: String) -> int:
+	var today: int = GameClock.get_day_index()
+	var count: int = 0
+	for id: String in farm.unit_ids():
+		var sensor: DriftingSensor = farm.get_sensor(id)
+		# After an untraceable zero the next calibration is no evidence.
+		if sensor.is_overdue(today) or farm._untraceable_since_cal.has(id):
+			continue
+		# One never calibrated here has its whole interval behind it, as calibrate() counts it.
+		if sensor.last_cal_day >= 0 and not sensor.has_run_half(today - sensor.last_cal_day):
+			continue
+		if farm.standard_problem(sensor.calibrated_by) == "" and farm.bench_problem(id, player_id) == "":
+			count += 1
+	return count
+
+
+## The feed in the shared bin while `group_id` is not fed today, else 0. 0 too for a player
+## whose Taming is too low for the feeding to count.
+static func feed_for(farm: Node, group_id: String, player_id: String) -> int:
+	var pet: String = Pets.for_animal(group_id)
+	if pet == "" or farm.animal_fed_today(group_id) or farm.skill_level("taming", player_id) < Pets.training_level(Pets.source("feed", pet)):
+		return 0
+	return farm.feed_bin_total()
+
+
+## How many dishes the player knows and has everything for.
+static func dishes_ready(farm: Node, player_id: String) -> int:
+	return Cooking.recipe_ids().filter(func(id: String) -> bool:
+		return Cooking.status(farm, player_id, id) == "known" and not Cooking.plan(farm, player_id, Cooking.recipe(id)).is_empty()).size()
+
+
+## True when the bench would repair the player's own farm rover now, parts and credits in hand.
+static func own_rover_repair(farm: Node, player_id: String) -> bool:
+	var rover: String = farm.rover_for(player_id)
+	return rover in farm.farm_rover_ids() and MechRules.problem(farm, MechRules.service(farm, MechRules.ROVER_TARGET, player_id, rover), player_id, true, rover) == ""
+
+
+## True when a deposit of a crawlspace has grown back and the player can work it.
+static func deposit_open(farm: Node, area_id: String, deposit_id: String, player_id: String) -> bool:
+	var state: WalkAreaState = farm.walk_area_state(area_id)
+	if state == null:
+		return false
+	var node: Dictionary = state.area.node_in(deposit_id)
+	return not node.is_empty() and state.reachable(state.area.spawn_cell).has(node["cell"]) \
+		and HandMining.available(state, node, floori(GameClock.elapsed_days)) \
+		and farm.skill_level("hand_mining", player_id) >= int(node["min_level"]) \
+		and (str(node["tool"]) == "" or HandMining.has_pickaxe(farm.tools, node["tool"]))
+
+
+## True for a player on an expedition that does not come home today: nothing on the farm can
+## be done from there, so only the people where they are ask (QuestEngine.pick_daily).
+static func away_all_day(farm: Node, player_id: String, day: int) -> bool:
+	var trip: Variant = farm.shuttle_trips.get(player_id)
+	return trip is Dictionary and Shuttle.is_expedition(trip) and floori(float(trip.get("ends_at", 0.0))) + 1 > day
+
+
+# --- Asks given on landing (QuestEngine.landed) -----------------------------------
+
+## The moon or outpost whose people give `quest` to whoever lands there, or "" for an ask of
+## the farm's: a daily ask with a `zone` the shuttle flies to.
+static func landing_zone(quest: Dictionary) -> String:
+	var zone: String = str(quest.get("zone", ""))
+	return zone if Shuttle.is_away_place(zone) else ""
+
+
+## How many of today's finds the player can still take at a landing: those of `kind` on the
+## Phobos station decks, the crates of Deimos' Deep stores they have the proof to open, the metal
+## samples of the belt claims they may enter. Finds are shared, so what a friend took is gone;
+## a hatch the lab level keeps shut counts none.
+static func landing_finds(farm: Node, zone: String, kind: String, player_id: String) -> int:
+	var day: int = GameClock.get_day_index()
+	var left: int = 0
+	match zone:
+		PhobosDepth.ZONE:
+			if farm.phobos_deep_problem() != "":
+				return 0
+			var taken: Array[String] = farm.phobos_finds_taken_today()
+			for deck: Dictionary in [PhobosDepth.layout(farm.world_seed, day), PhobosDepth2.layout(farm.world_seed, day)]:
+				for find: Dictionary in deck["finds"]:
+					left += int(str(find["kind"]) == kind and not str(find["id"]) in taken)
+		DeimosDepth.ZONE:
+			if farm.deimos_deep_problem() != "":
+				return 0
+			var opened: Array[String] = farm.deimos_crates_opened_today()
+			for crate: Dictionary in DeimosDepth.layout(farm.world_seed, day)["crates"]:
+				left += int(not str(crate["id"]) in opened and (not bool(crate["locked"]) or farm.has_kestrel_proof(player_id)))
+		BeltDepth.ZONE:
+			var gone: Array[String] = farm.belt_finds_taken_today()
+			for depth: int in range(1, BeltDepth.MAX_DEPTH + 1):
+				if BeltDepth.deep_gate_problem(depth, farm.lab_level(), farm.is_lift_repaired(BeltDepth.ZONE, BeltHazards.STATION_DEPTH)) != "":
+					break
+				for find: Dictionary in BeltDepth.layout(farm.world_seed, depth, day)["finds"]:
+					left += int(not str(find["id"]) in gone)
+	return left

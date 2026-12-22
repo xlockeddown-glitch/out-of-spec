@@ -2,7 +2,8 @@ class_name ControlsGuideUI
 extends Control
 ## The controls guide: every verb in plain English, grouped, with its key and its
 ## pad button, read from the InputMap (Controls). F1 opens and closes it, or the
-## pad's actions menu (LB + RB, then CONTROLS). It copies the look of the skills view.
+## pad's actions menu (LB + RB, then CONTROLS). The keys of the device in use are the
+## bright ones.
 ## It never opens over another panel (the minigames too), and while it is open no
 ## key or pad press reaches the farm behind it, and the rover and the walker stand
 ## still. The pad scrolls it with the D-pad or stick.
@@ -24,8 +25,10 @@ const SNAP_SETTLE_S: float = 0.2
 ## row at a time (a multiple of 3, so it stays whole at 1280x720 too: the UI is
 ## drawn at 1920x1080 and scaled).
 const ROW_H: int = 30
-## Rows shown at once. The list's visible height is VISIBLE_ROWS * ROW_H.
-const VISIBLE_ROWS: int = 15
+## Rows shown at once: as many whole ones as the screen has room for, up to this.
+const VISIBLE_ROWS: int = 20
+## [PLACEHOLDER] What the guide needs beside its list, and the edge it keeps clear, px.
+const CHROME_PX: float = 330.0
 ## [PLACEHOLDER] The groups, in the order shown. Each line is a verb and its action;
 ## "actions" is a run of actions shown as one line (the buy keys).
 const GROUPS: Array[Dictionary] = [
@@ -37,7 +40,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Re-zero the steering", "action": &"rover_zero_steering" },
 		{ "verb": "Lights low or on (tunnels; automatic on the farm)", "action": &"rover_lights" },
 		{ "verb": "Swap farm and dome", "action": &"swap_scene" },
-		{ "verb": "Use what is in front of you (Bram's bay; on foot, the farm fuel pump)", "action": &"interact" },
+		{ "verb": "Use what is in front of you", "action": &"interact" },
 	] },
 	{ "title": "ON FOOT", "lines": [
 		{ "verb": "Get out of the rover, or back in", "action": &"get_out_in" },
@@ -64,14 +67,18 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Next stone piece", "action": &"stone_kind" },
 		{ "verb": "Build mode (farm structures)", "action": &"build_mode" },
 		{ "verb": "Next structure", "action": &"build_next" },
-		{ "verb": "Rotate a structure (Z; R zeroes the steering)", "action": &"build_rotate" },
+		{ "verb": "Rotate a structure (in build mode)", "action": &"build_rotate" },
 		{ "verb": "Take down a structure (Shift repairs)", "action": &"build_remove" },
 	] },
 	{ "title": "MENUS", "lines": [
 		{ "verb": "Pause", "action": &"open_pause" },
+		{ "verb": "End the day (go to bed)", "action": &"end_day" },
 		{ "verb": "Quests", "action": &"open_quests" },
+		{ "verb": "Field notebook (what you have found)", "action": &"open_notebook" },
 		{ "verb": "Skills", "action": &"open_skills" },
 		{ "verb": "Pets", "action": &"open_pets" },
+		{ "verb": "Kestrel's Long List (big things for the yard)", "action": &"open_long_list" },
+		{ "verb": "Tag out an instrument (DO NOT USE)", "action": &"open_tags" },
 		{ "verb": "Inventory (your tool roll)", "action": &"inventory" },
 		{ "verb": "Character and tractor (name, looks, parts)", "action": &"open_picker" },
 		{ "verb": "Co-op", "action": &"open_coop" },
@@ -79,8 +86,16 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Playtest note", "action": &"playtest_note", "pad": "Keyboard only" },
 		{ "verb": "This guide", "action": &"open_controls" },
 		{ "verb": "Actions menu", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
+		{ "verb": "Audit report (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
+		{ "verb": "Take a picture (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
 		{ "verb": "Close a panel", "action": &"ui_cancel" },
+	] },
+	{ "title": "CO-OP SIGNALS", "lines": [
+		{ "verb": "Show friends a spot (on the farm)", "action": &"ping_here", "key": "Middle mouse" },
+		{ "verb": "Ask friends for help", "action": &"ping_help" },
+		{ "verb": "Ask friends to wait", "action": &"ping_wait" },
+		{ "verb": "Wave to friends", "action": &"ping_wave" },
 	] },
 	{ "title": "SHOPPING", "lines": [
 		{ "verb": "Sell the harvest to Lin (at Bram's bay)", "action": &"sell_lin" },
@@ -112,6 +127,9 @@ const KEY_WIDTH: float = 150.0
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
 var _close_button: Button
+## The bottom row, CLOSE last: another button goes in before it.
+var _buttons: HBoxContainer
+var _chord_line: Label
 ## What had the focus when the guide opened: it gets it back.
 var _focus_before: Control
 ## The rover's input block as it was when the guide opened: it goes back to that.
@@ -133,31 +151,30 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(980, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label(TITLE, TEAL, 30))
-	column.add_child(PlanBoardUI._label(CHORD_LINE % [Controls.key_label(&"open_actions"), ActionsMenuUI.CHORD_TEXT], DIM, 18))
+	var shell: FieldPanel = FieldPanel.build(self, TITLE, 1000.0)
+	_chord_line = ScopeTheme.label("", DIM, 18)
+	shell.body.add_child(_chord_line)
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(0, VISIBLE_ROWS * ROW_H)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(_scroll)
+	shell.body.add_child(_scroll)
+	resized.connect(_fit)
+	_fit()
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 0)
 	_scroll.add_child(_rows)
-	_close_button = PlanBoardUI._button("CLOSE  (%s or %s)" % [Controls.key_label(Controls.CONTROLS_ACTION), Controls.key_label(&"ui_cancel")])
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(close)
-	column.add_child(_close_button)
+	# Left and right move between the buttons; up and down scroll the list.
+	# The handbook is first in the row, so left from CLOSE is still CHANGE KEYS.
+	_buttons = shell.footer
+	shell.key(HandbookUI.TITLE, HandbookUI.open_from.bind(self))
+	shell.key(KeyBindingsUI.TITLE, KeyBindingsUI.open_from.bind(self))
+	_close_button = shell.close_key("", close)
 	hide()
+
+
+## The list is a whole number of rows tall, as many as fit.
+func _fit() -> void:
+	_scroll.custom_minimum_size.y = clampi(floori((size.y - CHROME_PX) / ROW_H), 4, VISIBLE_ROWS) * ROW_H
 
 
 ## The D-pad, the stick and the arrow keys scroll it smoothly while held.
@@ -306,17 +323,24 @@ static func listed_actions() -> Array[StringName]:
 	return all
 
 
-## The key text of a line: a run of actions shows its first and last ("1 to 9").
+## The key text of a line: its own "key" text (a mouse button), a run of actions shows its first and last ("1 to 9").
 static func key_text(line: Dictionary) -> String:
+	if line.has("key"):
+		return line["key"]
 	if line.has("actions"):
 		var run: Array = line["actions"]
+		# Every key, once the player has changed one of them.
+		if run.any(func(action: StringName) -> bool: return KeyBindings.is_changed(KeyBindings.Kind.KEY, action)):
+			return " ".join(run.map(func(action: StringName) -> String: return Controls.key_label(action)))
 		return "%s to %s" % [Controls.key_label(run[0]), Controls.key_label(run[run.size() - 1])]
 	if line.has("move"):
 		var keys: PackedStringArray = []
 		for action: StringName in line["move"]:
 			keys.append(Controls.key_label(action))
 		return " ".join(keys)
-	return Controls.key_labels(line["action"])
+	var keys: String = Controls.key_labels(line["action"])
+	# A verb with no key at all: the actions menu's key is the way to it.
+	return keys if keys != "" else "%s menu" % Controls.key_label(&"open_actions")
 
 
 ## The pad text of a line: "menu" for the verbs the actions menu carries, or the
@@ -332,6 +356,9 @@ static func pad_text(line: Dictionary) -> String:
 
 
 func _refresh() -> void:
+	# The player may have changed the keys since the last time (KeyBindingsUI).
+	_chord_line.text = CHORD_LINE % [Controls.key_label(&"open_actions"), ActionsMenuUI.CHORD_TEXT]
+	_close_button.text = "CLOSE  (%s or %s)" % [Controls.key_label(Controls.CONTROLS_ACTION), Controls.key_label(&"ui_cancel")]
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -361,21 +388,31 @@ func _line(verb: String, key: String, pad: String, color: Color, size: int) -> H
 	row.custom_minimum_size.y = ROW_H
 	row.add_theme_constant_override(&"separation", 12)
 	var words: Label = _cell("    " + verb if verb != "" else "", color, size)
-	words.custom_minimum_size.x = VERB_WIDTH
+	_keep_in_column(words, VERB_WIDTH)
 	row.add_child(words)
-	var keys: Label = _cell(key, color, size)
-	keys.custom_minimum_size.x = KEY_WIDTH
+	var on_pad: bool = Controls.using_pad()
+	var keys: Label = _cell(key, DIM if on_pad else color, size)
+	_keep_in_column(keys, KEY_WIDTH)
 	row.add_child(keys)
-	var pads: Label = _cell(pad, color, size)
-	pads.custom_minimum_size.x = KEY_WIDTH
-	pads.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pads: Label = _cell(pad, color if on_pad else DIM, size)
+	_keep_in_column(pads, KEY_WIDTH)
 	row.add_child(pads)
 	return row
 
 
-## One line of text, centred in its row, never wrapped (a wrap would make the row taller).
+## A text too long for its column goes on under itself, so a pad player can read all of it, and
+## never makes the column wider: every key and pad stays in line. The cell is then two or more
+## whole rows tall, and the list still scrolls by whole rows.
+func _keep_in_column(label: Label, width: float) -> void:
+	var font_size: int = label.get_theme_font_size(&"font_size")
+	var tall: float = label.get_theme_font(&"font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(width, maxi(1, ceili(tall / ROW_H)) * ROW_H)
+
+
+## One line of text, centred in its row, not wrapped (_keep_in_column wraps the ones in a column).
 func _cell(text: String, color: Color, size: int) -> Label:
-	var label: Label = PlanBoardUI._label(text, color, size)
+	var label: Label = ScopeTheme.label(text, color, size)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return label

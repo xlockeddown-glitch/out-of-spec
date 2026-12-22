@@ -39,10 +39,12 @@ static func flat_line() -> String:
 static var input_blocked: bool = false
 
 
-## With a pad connected and a panel open, the stick moves the panel's focus and
-## drives nothing. Keyboard play, with no pad, is as it was.
+## While any panel is open (the MODAL_GROUP ones), its keys and the pad's stick move its
+## focus and drive nothing: W does not walk the player behind it. Nothing is saved or
+## restored: the hold ends the moment the panel is hidden, however it closes, and two
+## panels at once cannot leave the player stuck (slice 444).
 static func panel_has_stick(tree: SceneTree) -> bool:
-	return tree != null and not Input.get_connected_joypads().is_empty() and QuestsUI.other_panel_open(tree)
+	return tree != null and QuestsUI.other_panel_open(tree)
 ## A panel is open on this screen, so the D-pad and A move its focus, not the rover.
 func _panel_open() -> bool:
 	return is_inside_tree() and QuestsUI.other_panel_open(get_tree())
@@ -204,6 +206,8 @@ var _dip_timer: Timer
 var _look_of: String = ""
 var _look_parts: Dictionary = Loadout.default_parts()
 var _look_node: Node3D
+## The paint this tractor has on (FinishLook).
+var _finish: String = ""
 var _trim_node: MeshInstance3D
 var _factors: Dictionary = Loadout.drive(Loadout.default_parts())
 var _loadouts_dirty: bool = true
@@ -922,17 +926,7 @@ func cell_under() -> Vector3i:
 
 ## True if a fissure in reach was tried, so the ground is not tilled.
 func _try_mine() -> bool:
-	if ore_fissures_root == null:
-		return false
-	var nearest: OreFissure = null
-	var best: float = INF
-	for child: Node in ore_fissures_root.get_children():
-		var fissure := child as OreFissure
-		if fissure and fissure.is_available() and fissure.is_in_reach(global_position):
-			var d: float = fissure.global_position.distance_squared_to(global_position)
-			if d < best:
-				best = d
-				nearest = fissure
+	var nearest: OreFissure = _fissure_in_reach()
 	if nearest == null:
 		return false
 	var id: StringName = nearest.fissure_id
@@ -946,22 +940,55 @@ func _try_mine() -> bool:
 	return true
 
 
+## The fissure Space would drill from here, or null.
+func _fissure_in_reach() -> OreFissure:
+	if ore_fissures_root == null:
+		return null
+	var nearest: OreFissure = null
+	var best: float = INF
+	for child: Node in ore_fissures_root.get_children():
+		var fissure := child as OreFissure
+		if fissure and fissure.is_available() and fissure.is_in_reach(global_position):
+			var d: float = fissure.global_position.distance_squared_to(global_position)
+			if d < best:
+				best = d
+				nearest = fissure
+	return nearest
+
+
 ## True if a boulder close in front was tried, so the ground is not tilled.
 func _try_boulder() -> bool:
-	if boulders_root == null:
+	var boulder: Boulder = _boulder_in_reach()
+	if boulder == null:
 		return false
+	var hits: int = await FarmCommands.request(&"hit_boulder", [boulder.name])
+	if is_inside_tree():
+		if hits > 0:
+			boulder_hit.emit(hits)
+		else:
+			till_rejected.emit("The boulder was not drilled.")
+	return true
+
+
+## The boulder Space would drill from here, or null.
+func _boulder_in_reach() -> Boulder:
+	if boulders_root == null:
+		return null
 	for child: Node in boulders_root.get_children():
 		var boulder := child as Boulder
-		if boulder == null or not boulder.is_in_reach(to_global(Vector3.FORWARD * half_length_m)):
-			continue
-		var hits: int = await FarmCommands.request(&"hit_boulder", [boulder.name])
-		if is_inside_tree():
-			if hits > 0:
-				boulder_hit.emit(hits)
-			else:
-				till_rejected.emit("The boulder was not drilled.")
-		return true
-	return false
+		if boulder != null and boulder.is_in_reach(to_global(Vector3.FORWARD * half_length_m)):
+			return boulder
+	return null
+
+
+## Whether Space, pressed now, works the soil of cell_under(): tills it, plants it or
+## harvests it, in the order _till_under_rover() asks. False when it would drill instead,
+## on rock, over a crop still growing, or when this player isn't at the wheel. The till
+## outline shows on it. It looks at every fissure and boulder, so don't ask in every frame.
+func space_works_soil() -> bool:
+	if not visible or not is_local_rover() or soil_grid == null or CoopWalkers.away_from_own_rover() or GameState.rover_is_away(rover_id):
+		return false
+	return soil_grid.takes_work(cell_under()) and _fissure_in_reach() == null and _boulder_in_reach() == null
 
 
 ## Whose parts the rover wears and drives with: for a guest's own farm rover, its
@@ -1119,6 +1146,7 @@ func _refresh_loadout() -> void:
 	if who == _look_of and not _loadouts_dirty:
 		return
 	_loadouts_dirty = false
+	_paint(GameState.finish_worn(FinishLook.TRACTOR, who))
 	var parts: Dictionary = GameState.loadout_of(who)["parts"]
 	if who == _look_of and parts == _look_parts:
 		return
@@ -1138,6 +1166,19 @@ func _refresh_loadout() -> void:
 	(_visual if _visual != null else self).add_child(_look_node)
 
 
+## Paints the model in `finish_id`. Also after another model took its place.
+func _paint(finish_id: String, again: bool = false) -> void:
+	if finish_id == _finish and not again:
+		return
+	_finish = finish_id
+	FinishLook.paint_tractor(get_node_or_null("VisualRoot"), finish_id)
+
+
+## The finish the rover is drawn with now.
+func finish() -> String:
+	return _finish
+
+
 func _apply_upgrades() -> void:
 	var width: float = wide_wheel_width_m if GameState.has_wide_treads else wheel_width_m
 	var visual: Node = get_node_or_null("VisualRoot")
@@ -1146,6 +1187,7 @@ func _apply_upgrades() -> void:
 	var slot := visual as ModelSlot
 	if GameState.has_wide_treads and slot and slot.has_model() and slot.model_path != wide_tread_model_path:
 		slot.swap_model(wide_tread_model_path)
+		_paint(_finish, true)
 		_place_cargo()
 	for child: Node in visual.get_children():
 		if child is CSGCylinder3D and child.name.begins_with("Wheel"):

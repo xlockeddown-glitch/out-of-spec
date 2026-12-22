@@ -401,8 +401,13 @@ func test_oldest_line_goes_and_no_crossing_is_said() -> String:
 		var spots: Array[Vector2] = _spots(seam)
 		_shoot(farm, walkers, spots[0])
 		_shoot(farm, walkers, spots[1])
-		# A third spot 8 m nearer the seam than the second, the same way: the first goes, and these can't cross.
-		var near: Vector2 = seam + (spots[1] - seam) * 0.6
+		# A third spot nearer the seam than the second, the same way: the first goes, and these can't cross.
+		# The seam is a random draw, so this keeps off the check post (as _spots does), which reads something else.
+		var near: Vector2 = seam
+		for part: float in [0.6, 0.4, 0.2]:
+			near = seam + (spots[1] - seam) * part
+			if near.distance_to(ClaimCase.MARK_AT) > ClaimCase.MARK_M + 0.5:
+				break
 		var third: Dictionary = _shoot(farm, walkers, near)
 		if third.replaced != 0 or third.problem == "" or farm.claim_state.lines.size() != 2:
 			return "The oldest line should go, and the lines shouldn't cross: %s" % third
@@ -440,12 +445,17 @@ func test_day_four_invite_comes_once() -> String:
 		if farm.claim_state.called:
 			return "Roz called before day 4."
 		for day: int in [4, 5, 6]:
+			GameClock.elapsed_days = float(day - 1)
 			farm._on_day_started(day)
 		var calls: int = farm.phone_log.count(ClaimCase.invitation())
 		if calls != 1 or not farm.claim_state.called or farm.claim_stage != "called":
 			return "Expected one call, got %d." % calls
+		# Its quest waits its turn (QuestQueue).
+		for day: int in range(7, 20):
+			GameClock.elapsed_days = float(day - 1)
+			farm._on_day_started(day)
 		if not farm.quest_state.has("something_orange"):
-			return "The call should offer Something Orange."
+			return "The call should bring Something Orange: %s" % [farm.quest_state.keys()]
 		if not farm.is_quest_or_job_notice(ClaimCase.invitation()):
 			return "The call should be a quest notice."
 		var met: GameStateScript = GameStateScript.new()

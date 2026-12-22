@@ -1,5 +1,5 @@
 {
-  "_note": "Inspect text for placed props (Ryan, 2026-11-22: \"Inspect on click\"). Hover shows display_name; a click shows display_name and description. No specs here: any spec a description needs stays [PLACEHOLDER].",
+  "_note": "Inspect text for placed props (Ryan, 2026-11-22: \"Inspect on click\"). Hover shows display_name; a click, or the interact key on foot beside it, shows display_name and description. No specs here: any spec a description needs stays [PLACEHOLDER].",
   "field_survey_tripod": {
     "display_name": "Field Survey Tripod",
     "description": "Holds a sighting target beside the field calibration pad."

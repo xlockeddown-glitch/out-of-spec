@@ -84,14 +84,14 @@ func _shots(look: String) -> void:
 		await create_timer(1.0).timeout
 		await _settle()
 		await _save(title)
-		_camera().size = 8.0
+		_camera().call("show_height", 8.0)
 		await _settle()
 		await _save(title + "_near")
 		walker.position = Vector3(5.0, 0.1, -4.5)
 		await _settle()
 		await _save(title + "_shade")
 		walker.position = Vector3(-17.5, 1.3, -17.5)
-		_camera().size = 22.0
+		_camera().call("show_height", 22.0)
 		await _settle()
 		await _save(title + "_edge")
 		walker.position = start

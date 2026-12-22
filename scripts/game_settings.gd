@@ -69,23 +69,29 @@ static func set_cute_look(enabled: bool) -> void:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
 
 
+## Light, for a new player and for a settings file that has no pick yet.
+const COMIC_LOOK_FIRST: int = 1
+
+
 ## "Brochure Style": how much of the inked look the comic places get. 0 off, 1 light, 2 full.
 ## This is what the player picked; ComicLook.level() is what to draw.
 static func comic_look() -> int:
-	var kept: Variant = _config().get_value("look", "comic", 2)
-	return clampi(kept, 0, 2) if kept is int else 2
+	var kept: Variant = _config().get_value("look", "comic", COMIC_LOOK_FIRST)
+	return clampi(kept, 0, 2) if kept is int else COMIC_LOOK_FIRST
 
 
 static func set_comic_look(level: int) -> void:
 	var before: int = comic_look()
 	level = clampi(level, 0, 2)
-	if level == before:
+	# A pick of what it starts on is written down too: it is the player's own from then on.
+	if level == before and _config().has_section_key("look", "comic"):
 		return
 	_config().set_value("look", "comic", level)
 	var err: Error = _config().save(path)
 	if err != OK:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
-	bus().comic_look_changed.emit(level)
+	if level != before:
+		bus().comic_look_changed.emit(level)
 
 
 ## How loud the game is, 0 (silent) to 1 (full). Anything unusable in the file counts as full.
@@ -114,3 +120,303 @@ static func apply_sound_volume() -> void:
 	AudioServer.set_bus_mute(0, volume <= 0.0)
 	if volume > 0.0:
 		AudioServer.set_bus_volume_linear(0, volume)
+
+
+## Whether a pinned quest shows its arrow (QuestGuide). On unless this player turned it off
+## on the quests view. Local to this PC.
+static func show_the_way() -> bool:
+	return bool(_config().get_value("quests", "show_the_way", true))
+
+
+static func set_show_the_way(enabled: bool) -> void:
+	_config().set_value("quests", "show_the_way", enabled)
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+## [PLACEHOLDER] How large the texts and panels can be, as a multiple of the drawn size. The
+## panels have to fit 1920 x 1080 divided by it, so nothing above 1.25 without new layouts.
+const TEXT_SIZES: Array[float] = [1.0, 1.15, 1.25]
+
+
+## How large this player wants the texts, one of TEXT_SIZES. Anything else in the file counts as 1.
+static func text_size() -> float:
+	var kept: Variant = _config().get_value("screen", "text_size", 1.0)
+	if kept is float or kept is int:
+		for size: float in TEXT_SIZES:
+			if is_equal_approx(size, kept):
+				return size
+	return 1.0
+
+
+## Seen at once and kept on this PC.
+static func set_text_size(size: float) -> void:
+	_config().set_value("screen", "text_size", size)
+	apply_text_size()
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+## Everything flat on the main window grows by it. The 3D pictures do not.
+static func apply_text_size() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not is_equal_approx(tree.root.content_scale_factor, text_size()):
+		tree.root.content_scale_factor = text_size()
+
+
+# --- The screen: full screen, vsync and how sharp the 3D picture is ---------------------------
+
+## [PLACEHOLDER] How much of the full picture the world is drawn at. Panels and the phone stay
+## sharp; the signs that stand in the world do not.
+const SHARPNESSES: Array[float] = [1.0, 0.75, 0.5]
+## [PLACEHOLDER] Frames a second with vsync off, so that a menu does not heat the PC.
+const FREE_FPS: int = 120
+## A window takes at most this much of the screen, so its title bar stays in sight.
+const WINDOW_SHARE: float = 0.9
+
+## The real screen. Tests put a stand-in here.
+static var screen: Screen = Screen.new()
+static var _screen_keys: ScreenKeys
+
+
+## The game's own window, and what the settings do to it.
+class Screen extends RefCounted:
+	## Full screen was switched, in a menu or with Alt+Enter.
+	signal switched
+
+	## Whether the settings may touch the window. Tests, captures and other tools run the game
+	## with a script of their own and keep the window they asked for; so does the editor's Game tab.
+	func is_ours() -> bool:
+		return DisplayServer.get_name() != "headless" and _root() != null \
+			and Engine.get_main_loop().get_script() == null and not Engine.is_embedded_in_editor()
+
+	func show_full(full: bool) -> void:
+		if not is_ours():
+			return
+		var root: Window = _root()
+		if full:
+			root.mode = Window.MODE_FULLSCREEN
+			return
+		if root.mode == Window.MODE_FULLSCREEN or root.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+			root.mode = Window.MODE_WINDOWED
+			_fit(root)
+
+	## A window too large for the screen is made to fit. One that fits stays as it is.
+	func fit_window() -> void:
+		if not is_ours():
+			return
+		var root: Window = _root()
+		var most: Vector2i = GameSettings.window_size(DisplayServer.screen_get_usable_rect(root.current_screen).size)
+		if root.mode == Window.MODE_WINDOWED and (root.size.x > most.x or root.size.y > most.y):
+			_fit(root)
+
+	## The picture fills the window, whatever its shape (GameSettings.fill).
+	func fit_shape() -> void:
+		if is_ours():
+			GameSettings.fill(_root())
+
+	func set_vsync(on: bool) -> void:
+		if not is_ours():
+			return
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0 if on else FREE_FPS
+
+	func _root() -> Window:
+		var tree := Engine.get_main_loop() as SceneTree
+		return tree.root if tree != null else null
+
+	## In the middle of the usable screen, title bar and all.
+	func _fit(root: Window) -> void:
+		var usable: Rect2i = DisplayServer.screen_get_usable_rect(root.current_screen)
+		root.size = GameSettings.window_size(usable.size)
+		var bar: Vector2i = root.position - root.get_position_with_decorations()
+		var edges: Vector2i = root.get_size_with_decorations() - root.size
+		root.position = usable.position + (usable.size - root.size - edges) / 2 + bar
+
+
+## Lives as long as the game runs, beside the scenes. It hears Alt+Enter before any screen
+## does, and gives each scene's view of the world the sharpness picked.
+class ScreenKeys extends Node:
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		get_parent().child_entered_tree.connect(_on_root_child)
+		(get_parent() as Window).size_changed.connect(_on_resized)
+
+	func _on_resized() -> void:
+		GameSettings.screen.fit_shape()
+
+	func _input(event: InputEvent) -> void:
+		var key := event as InputEventKey
+		if key == null or not key.alt_pressed or not (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER):
+			return
+		# Never on to the button that is picked, a talk or a key being chosen.
+		get_viewport().set_input_as_handled()
+		if key.pressed and not key.echo:
+			GameSettings.set_full_screen(not GameSettings.full_screen())
+
+	func _on_root_child(node: Node) -> void:
+		GameSettings.sharpen(node)
+		if node != self:
+			keep_last.call_deferred()
+
+	## The last child hears a key first. Only the Controls observer, which never takes one, comes after.
+	func keep_last() -> void:
+		var root: Node = get_parent()
+		if root == null:
+			return
+		var watcher: Node = root.get_node_or_null(^"ControlsObserver")
+		root.move_child(self, -1)
+		if watcher != null:
+			root.move_child(watcher, -1)
+
+
+## Called when the title opens, before it is seen. The first time it sets the window up.
+static func start_screen() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or is_instance_valid(_screen_keys):
+		return
+	_screen_keys = ScreenKeys.new()
+	_screen_keys.name = "ScreenKeys"
+	tree.root.add_child.call_deferred(_screen_keys)
+	if screen.is_ours() and not FileAccess.file_exists(path):
+		# A new player starts full screen. Written down, or the first other setting kept would undo it.
+		_keep_screen("full", true)
+	if full_screen():
+		screen.show_full(true)
+	else:
+		screen.fit_window()
+	screen.fit_shape()
+	screen.set_vsync(vsync())
+	apply_sharpness()
+
+
+## [PLACEHOLDER] On for somebody with no settings file. A player who has one keeps the window
+## until they choose.
+static func full_screen() -> bool:
+	var kept: Variant = _config().get_value("screen", "full", "")
+	return kept if kept is bool else not FileAccess.file_exists(path)
+
+
+## Seen at once and kept on this PC, like the two below.
+static func set_full_screen(full: bool) -> void:
+	_keep_screen("full", full)
+	screen.show_full(full)
+	screen.switched.emit()
+
+
+static func vsync() -> bool:
+	var kept: Variant = _config().get_value("screen", "vsync", true)
+	return kept if kept is bool else true
+
+
+static func set_vsync(on: bool) -> void:
+	_keep_screen("vsync", on)
+	screen.set_vsync(on)
+
+
+## One of SHARPNESSES. Anything else in the file counts as full.
+static func sharpness() -> float:
+	var kept: Variant = _config().get_value("screen", "sharpness", 1.0)
+	if kept is float or kept is int:
+		for share: float in SHARPNESSES:
+			if is_equal_approx(share, kept):
+				return share
+	return 1.0
+
+
+static func set_sharpness(share: float) -> void:
+	_keep_screen("sharpness", share)
+	apply_sharpness()
+
+
+## On every view that shows the world now: the dome, the moons and the areas on foot draw it in
+## the main window, the farm and the rover zones in a view of their own.
+static func apply_sharpness() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	tree.root.scaling_3d_scale = sharpness()
+	for scene: Node in tree.root.get_children():
+		sharpen(scene)
+
+
+## The same for the view of its own that `scene` may have.
+static func sharpen(scene: Node) -> void:
+	var view := scene.get_node_or_null(^"WorldView/WorldViewport") as SubViewport
+	if view != null:
+		view.scaling_3d_scale = sharpness()
+
+
+## The window's size on a screen with this much room: as drawn, or smaller in the same shape.
+static func window_size(room: Vector2i) -> Vector2i:
+	var drawn := Vector2(drawn_size())
+	var most: Vector2 = Vector2(room) * WINDOW_SHARE / drawn
+	return Vector2i((drawn * minf(1.0, minf(most.x, most.y))).floor())
+
+
+static func _keep_screen(key: String, value: Variant) -> void:
+	_config().set_value("screen", key, value)
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+# --- The shape of the screen --------------------------------------------------------------------
+
+## [PLACEHOLDER] The picture fills a screen between these shapes, width over height: 16:10, and
+## 21:9 as it is sold (3840 x 1600). A narrower or wider one shows the nearest of the two, with
+## bars for the rest: the panels need the width, and past 21:9 the edge of a scene would show.
+const NARROWEST: float = 1.6
+const WIDEST: float = 2.4
+
+
+## The game is drawn for this many units.
+static func drawn_size() -> Vector2i:
+	return Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+
+
+## The units a window of `size` pixels shows at normal text size: never fewer than drawn_size()
+## either way, and more the way that it has room.
+static func units_for(size: Vector2i) -> Vector2i:
+	var drawn: Vector2i = drawn_size()
+	if size.x <= 0 or size.y <= 0:
+		return drawn
+	var shape: float = clampf(size.x / float(size.y), NARROWEST, WIDEST)
+	if shape >= drawn.x / float(drawn.y):
+		return Vector2i(roundi(drawn.y * shape), drawn.y)
+	return Vector2i(drawn.x, roundi(drawn.x / shape))
+
+
+## Lets `root` show them. Within the limits Godot widens the picture to the last pixel; outside
+## it keeps the nearest shape and paints the bars.
+static func fill(root: Window) -> void:
+	var shape: float = root.size.x / maxf(1.0, root.size.y)
+	var within: bool = shape >= NARROWEST and shape <= WIDEST
+	var aspect: Window.ContentScaleAspect = Window.CONTENT_SCALE_ASPECT_EXPAND if within else Window.CONTENT_SCALE_ASPECT_KEEP
+	var units: Vector2i = drawn_size() if within else units_for(root.size)
+	# Each of these tells everybody of a new size, and this is called then.
+	if root.content_scale_size != units:
+		root.content_scale_size = units
+	if root.content_scale_aspect != aspect:
+		root.content_scale_aspect = aspect
+
+
+## How much taller than drawn the picture is, 1 on 16:9 and wider. A camera keeps its height when
+## the shape changes, so on a taller screen it has to see this much more of it, or both sides of
+## the world would be cut off.
+static func taller() -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return 1.0
+	var seen: Vector2 = tree.root.get_visible_rect().size
+	var drawn: Vector2 = drawn_size()
+	var by: float = seen.y * drawn.x / maxf(1.0, seen.x * drawn.y)
+	return by if by > 1.005 else 1.0  # a rounded pixel is no other shape
+
+
+## `fov` (degrees, up and down) for a camera placed for 16:9, so that a taller screen shows as much
+## to the sides.
+static func fov_for(fov: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * taller()))

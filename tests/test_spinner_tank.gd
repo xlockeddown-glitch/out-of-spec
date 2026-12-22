@@ -4,7 +4,6 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const SPINNER: String = "rime_carapace_spinner"
-const SPINNER_NAME: StringName = &"rime_carapace_spinner"
 
 
 func _make_state() -> GameStateScript:
@@ -16,15 +15,8 @@ func _make_state() -> GameStateScript:
 	return gs
 
 
-func test_no_dome_tank_drops_spinner_and_keeps_the_other_three() -> String:
-	if SPINNER_NAME in GameStateScript.NO_DOME_TANK:
-		return "NO_DOME_TANK must no longer include rime_carapace_spinner."
-	for expected: StringName in [&"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace"]:
-		if not expected in GameStateScript.NO_DOME_TANK:
-			return "NO_DOME_TANK must still include %s." % expected
-	if GameStateScript.NO_DOME_TANK.size() != 3:
-		return "NO_DOME_TANK should have 3 entries, got %d." % GameStateScript.NO_DOME_TANK.size()
-	return ""
+func test_no_caught_tarantula_is_left_without_a_dome_tank() -> String:
+	return "" if GameStateScript.NO_DOME_TANK.is_empty() else "Still without a tank: %s." % [GameStateScript.NO_DOME_TANK]
 
 
 func test_caught_spinner_molts_and_spool_can_be_collected_by_pickup_and_sitter() -> String:

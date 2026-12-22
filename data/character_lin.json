@@ -222,12 +222,22 @@
       "liked": "[PLACEHOLDER] A suncatch squash. Even color, no soft spots, sound stem. I am giving it a label with my good pen.",
       "neutral": "[PLACEHOLDER] Thank you. It is in good order. I will log it under \"received, kindly\".",
       "disliked": "[PLACEHOLDER] A dust turnip. It is dusty. I know that is the name. I had hoped the name was a joke."
+    },
+    "dishes": {
+      "liked": {
+        "nominal_salad": "[PLACEHOLDER] A salad with everything within limits. I counted the leaves. I would like to shake the hand that arranged them.",
+        "sweet_squash_cake": "[PLACEHOLDER] There is a suncatch squash in this cake. I cut it into eight. Seven match. I will eat the other one first."
+      },
+      "disliked": {
+        "roast_turnip": "[PLACEHOLDER] You have roasted the dust turnip. It is now a warm dust turnip. Thank you for trying to help it."
+      },
+      "neutral": "[PLACEHOLDER] You cooked this. I will log it under \"received, on a plate\". I have had to add the column."
     }
   },
   "leaving_line": "I have to get back up to the farm. We can finish this later.",
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] That suncatch squash is still on its own shelf. I check on it in the mornings.",
+    "gift_liked": "[PLACEHOLDER] I kept the label from your present. It has its own shelf. I check on it in the mornings.",
     "gift_disliked": "[PLACEHOLDER] The dust turnip is in a sealed box. The box has a label. The label says \"no\".",
     "quest_done": "[PLACEHOLDER] I filed your work under \"done properly\". The folder is thin. You are in it.",
     "quest_declined": "[PLACEHOLDER] You said no, clearly and on time. I can work with a clear no.",
@@ -398,7 +408,8 @@
           "log": "cal_log",
           "where": {
             "instrument_id": "soil_probe",
-            "traceable": true
+            "traceable": true,
+            "not_performed_by": "Manager"
           },
           "at_least": 1
         }
