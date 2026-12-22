@@ -274,6 +274,7 @@ func _ready() -> void:
 	_transfer.opened.connect(func() -> void: TransferUI.open_for(self))
 	_transfer.said.connect(_toast)
 	_show_mug_ring()
+	_watch_moods()
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -725,3 +726,43 @@ func _toast(text: String) -> void:
 	_hint_label.text = _toast_text
 	_toast_frame = frame
 	_toast_left = maxf(TOAST_SECONDS, _toast_text.length() * TOAST_SECONDS_PER_CHAR)
+
+
+# --- The Spiders Notice First: a look at a sulking spider, and Lin's one line ---
+
+## Counted for the host in GameState.action_counts once Lin has said it, so a farm hears it once.
+const TWO_SULKING_COUNT: String = "lin_two_sulking"
+var _moody_tanks: Dictionary[Terrarium, Clickable] = {}
+
+
+func _watch_moods() -> void:
+	_moody_tanks = { $Terrarium: _terrarium_click, _sentinel_tank: _sentinel_click,
+		_spinner_tank: _spinner_tank.get_node("Inspect"), _terracotta_tank: _terracotta_click }
+	for tank: Terrarium in _kestrel_tanks:
+		_moody_tanks[tank] = tank.get_node("Inspect")
+	for tank: Terrarium in _moody_tanks:
+		_moody_tanks[tank].clicked.connect(_say_mood.bind(tank))
+		tank.sulk_changed.connect(_on_sulk_changed)
+
+
+## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
+func _say_mood(tank: Terrarium) -> void:
+	var text: String = tank.mood_text()
+	if text == "":
+		return
+	if _substrates.visible:
+		if not _substrates._description.ends_with(text):
+			_substrates._description += "\n" + text
+			_substrates._refresh_status()
+	elif _toast_left > 0.0 and _toast_frame == Engine.get_process_frames():
+		_toast(text)
+
+
+## The first time two spiders sulk at once, Lin calls. The host's phone goes to everyone.
+func _on_sulk_changed(sulking: bool) -> void:
+	if not sulking or FarmCommands.guest or GameState.action_count(TWO_SULKING_COUNT, GameState.local_player_id) > 0:
+		return
+	if _moody_tanks.keys().filter(func(tank: Terrarium) -> bool: return tank.is_sulking()).size() < 2:
+		return
+	GameState._count_quest_action(GameState.local_player_id, TWO_SULKING_COUNT)
+	GameState.post_phone("LIN: " + str(DataManager.get_value(&"dialogue_dispatches", "npcs/lin/two_sulking", "")))

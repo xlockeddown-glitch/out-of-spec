@@ -249,7 +249,8 @@
         "thirsty_probe_reference": "I checked your zero against my own scale. Twice. I found nothing to complain about. I did look.",
         "daily_reeds_offer": "Three Biscuit Reeds, in spec.",
         "daily_reeds_done": "Three. In spec. I weighed them anyway."
-      }
+      },
+      "two_sulking": "[PLACEHOLDER] More than one of your spiders is facing the wall. One is a mood. Two is a second opinion."
     },
     "vance": {
       "name": "Inspector Vance",
