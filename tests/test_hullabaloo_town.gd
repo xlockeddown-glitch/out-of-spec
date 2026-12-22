@@ -238,6 +238,13 @@ func test_the_ink_comes_on_arrival_and_goes_with_the_place() -> String:
 				GameSettings.set_comic_look(level)
 				if ComicLook.level() != level or hub.look._on != (level != ComicLook.Level.OFF):
 					return "The settings switch it to %s at once." % level
+			# A night slept on the farm goes by up here as well: one look, still on.
+			GameClock.elapsed_days += 1.0
+			GameState.shuttle_trips[ME]["ends_at"] = GameClock.elapsed_days + HOUR
+			GameClock.guest_time_shown.emit()
+			await _frames()
+			if _inked() != 1 or not hub.look._on or not left.is_empty():
+				return "A new day changes nothing about it."
 			# The recall: the trip ends while one stands in town.
 			GameState.shuttle_trips.erase(ME)
 			GameState.shuttle_trips_changed.emit()
@@ -248,7 +255,12 @@ func test_the_ink_comes_on_arrival_and_goes_with_the_place() -> String:
 			return problem
 		if shown != [true]:
 			return "The recall opens the farm."
-		return "" if _inked() == 0 else "The ink stays behind after the town.")
+		var farm: Node = (load(SceneSwitcher.FARM_SCENE) as PackedScene).instantiate()
+		_tree().root.add_child(farm)
+		await _frames(3)
+		var many: int = _inked()
+		farm.free()
+		return "" if many == 0 else "The ink comes home from the town.")
 
 
 func test_reduced_effects_have_no_ramp_and_no_full() -> String:

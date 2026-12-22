@@ -818,7 +818,7 @@ func _bunting() -> void:
 	var magenta := Color("#c62f78")
 	var teal := Color("#22a79c")
 	var mustard := Color("#f5b921")
-	_body.scale = Vector3.ONE * 0.98
+	_body.scale = Vector3.ONE * 0.94
 	for side: float in SIDES:
 		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * 0.95, 0, 0))
 		_legs.append(leg)

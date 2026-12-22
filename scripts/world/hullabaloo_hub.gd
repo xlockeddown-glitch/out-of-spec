@@ -10,6 +10,8 @@ extends PhobosHub
 ## The Brochure Field makes this one place look printed (ComicLook). It is this player's own picture:
 ## their "Brochure Style" setting picks it, and it is neither saved with the farm nor sent to anybody.
 
+## The pad's own paint and number, and the hat Deimos lends it [PLACEHOLDER].
+const PAD_LOOK := { "grit": HullabalooTown.GROUND_HIGH, "plates": Color("#1F7F78"), "marks": Color("#C62F78"), "number": 5, "hat": "deimos", "drifts": "a" }
 ## Where things stand, as (right, away) in the picture (HullabalooTown.spot).
 const PAD_AT := Vector2(30.0, 0.0)
 const ARRIVE_FLAT := Vector2(20.6, -0.4)
@@ -83,10 +85,9 @@ func _build_world() -> void:
 	_build_sky()
 	HullabalooTown.build(self)
 	var pad: Vector3 = HullabalooTown.spot(PAD_AT)
-	MoonLook.add_lander_pad(self, pad, false, MoonLook.DEIMOS_PAD)
+	MoonLook.add_lander_pad(self, pad, false, PAD_LOOK)
 	shuttle = ShuttleModel.add(self, pad, MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
-	shuttle.suit(MoonLook.DEIMOS_PAD)
-	shuttle.dust_col = HullabalooTown.GROUND_HIGH
+	shuttle.suit(PAD_LOOK)
 	console_click = _make_console()
 	console_click.clicked.connect(_on_console)
 	board_click = _make_board()
@@ -119,7 +120,7 @@ func _build_sky() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = SUN_DEG
 	sun.light_energy = 1.25
-	sun.shadow_enabled = true
+	sun.shadow_enabled = CuteLook.enabled()
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = FAR_M
 	sun.directional_shadow_fade_start = 1.0

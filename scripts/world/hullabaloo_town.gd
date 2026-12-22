@@ -563,6 +563,7 @@ func _mars() -> void:
 	var at := Vector3(-5.0, -5.0, -43.0)
 	var mars: MeshInstance3D = _ball(at, Vector3.ONE * 11.0, Color("#D86438"))
 	mars.name = "Mars"
+	mars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(mars.mesh as SphereMesh).radial_segments = 64
 	(mars.mesh as SphereMesh).rings = 32
 	# What faces the camera: its up line, and its near side.

@@ -7,7 +7,7 @@ extends RefCounted
 const HUB: String = SceneSwitcher.PHOBOS_SCENE
 const FAR_OFF: float = 1.0e9
 const LOOPS: Array[StringName] = [&"rumble", &"timber", &"ice", &"wind", &"draught", &"snow", &"suit", &"hum"]
-const ONE_SHOTS: Array[StringName] = [&"thump", &"take", &"shuttle", &"step", &"lever", &"door", &"horn"]
+const ONE_SHOTS: Array[StringName] = [&"thump", &"take", &"shuttle", &"step", &"lever", &"door"]
 const SHARED: Array[StringName] = [&"no", &"phone", &"spool", &"stamp"]
 ## Each rover zone's scene, and its background.
 const ZONES: Dictionary[String, StringName] = {

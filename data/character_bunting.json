@@ -1,7 +1,7 @@
 {
   "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 427. Every line of theirs ends in an exclamation mark.",
   "id": "bunting",
-  "name": "Bunting",
+  "name": "Bunting Okafor-Lund",
   "role": "Town crier of Ta-Dah, and most of its volume",
   "normal_mood": "beaming",
   "drift": 40,
@@ -73,7 +73,7 @@
     },
     {
       "on": "choice",
-      "is": "ask_megaphone",
+      "is": "ask_about_megaphone",
       "mood": "beaming",
       "strength": 0,
       "friendship": 2,
@@ -117,7 +117,7 @@
       "min_friendship": 0
     },
     {
-      "id": "ask_megaphone",
+      "id": "ask_about_megaphone",
       "text": "Is that megaphone your arm?",
       "replies": {
         "beaming": "From the elbow! I lost the old one to a printing press! The press was SORRY! This one's better, the old one never carried past the kitchen!",
@@ -151,7 +151,7 @@
     "dishes": {
       "liked": {
         "two_berry_trifle": "[PLACEHOLDER] IT HAS LAYERS! It's a dish with a SECOND HALF! I'm going to announce every single spoon!",
-        "sweet_squash_cake": "[PLACEHOLDER] CAKE! The town now has a cake! That's one more thing than it had this morning!"
+        "squash_slices": "[PLACEHOLDER] SQUASH! In SLICES! The town now has a hot kitchen smell! That's one more thing than it had this morning!"
       },
       "neutral": "[PLACEHOLDER] HOT FOOD! From a VISITOR! I'll eat it slowly, so that the others can watch!",
       "disliked": {

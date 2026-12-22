@@ -102,6 +102,8 @@ func _texts(box: Node) -> Array[String]:
 func _day_texts(ui: ShuttleUI) -> Array[String]:
 	var out: Array[String] = []
 	for moon: String in Shuttle.MOONS:
+		if moon == Shuttle.HULLABALOO and not GameState.has_reached(Shuttle.PHOBOS):  # its card is hidden
+			continue
 		out.append_array(_texts(ui._moon_cards[moon].lines))
 	out.append_array(_texts(ui._lines))
 	return out
@@ -172,6 +174,8 @@ func test_trip_rows_show_available_text_and_hide_or_disable_when_unavailable() -
 	# Day trips: window lines, licensed line, and enabled Book buttons with their text.
 	var day_lines: Array[String] = _day_texts(ui)
 	for moon: String in Shuttle.MOONS:
+		if moon == Shuttle.HULLABALOO:  # hidden until Phobos is reached (test_hullabaloo_town.gd)
+			continue
 		var win: String = Shuttle.window_line(moon, exp_day)
 		if not day_lines.has(win):
 			problems.append("Day trips missing window line for %s: %s" % [moon, day_lines])
@@ -647,6 +651,8 @@ func test_a_window_that_is_open_too_late_greys_the_book_button_with_the_reason()
 	var problems: Array[String] = []
 	GameState.lab_xp = GameState.xp_for_level(30)
 	for moon: String in Shuttle.MOONS:
+		if moon == Shuttle.HULLABALOO:  # its window shuts at 13:00, so no trip there is too late (slice 427)
+			continue
 		var late: float = -1.0
 		for i: int in 24 * 14:
 			if Shuttle.is_open(moon, i * HOUR) and Shuttle.recall_problem(moon, i * HOUR) != "" and not TunnelRecall.closed(i * HOUR):

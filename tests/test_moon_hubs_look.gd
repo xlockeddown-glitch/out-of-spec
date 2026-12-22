@@ -173,8 +173,8 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 			if lying == "" or shapes.has(lying):
 				problem = "%s: no drift, or the same ones as another place: '%s'." % [path, lying]
 			shapes.append(lying)
-			var trail := hub.get_node("ZoneTrail") as MultiMeshInstance3D
-			for dash: Transform3D in trail.get_meta(ZoneTrail.PLACED_META, []):
+			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D  # none in Ta-Dah, which has streets
+			for dash: Transform3D in (trail.get_meta(ZoneTrail.PLACED_META, []) if trail != null else []):
 				var off: Vector3 = dash.origin - drift.global_position
 				if _in_drift(Vector2(off.x, off.z)):
 					problem = "%s: the drift buries the trail at %s." % [path, dash.origin]
@@ -200,7 +200,7 @@ func test_each_pad_has_its_own_paint_and_number() -> String:
 			marks.append(_paint_of(pad, "EE6941"))
 			var pips: Array[Node] = pad.get_node("Pips").get_children()
 			numbers.append(pips.size())
-			var trail := hub.get_node("ZoneTrail") as MultiMeshInstance3D
+			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D  # none in Ta-Dah, which has streets
 			for node: Node in pips:
 				var pip := node as MeshInstance3D
 				var top: float = (pip.transform * pip.get_aabb()).end.y
@@ -209,7 +209,7 @@ func test_each_pad_has_its_own_paint_and_number() -> String:
 				var out := Vector2(pip.position.x, pip.position.z)
 				if out.length() + MoonLook.PIP_RADIUS_M > MoonLook.CUTE_PAD_RADIUS_M or _in_drift(out):
 					problem = "%s: a dot is off the pad, or under the drift, at %s." % [path, out]
-				for dash: Transform3D in trail.get_meta(ZoneTrail.PLACED_META, []):
+				for dash: Transform3D in (trail.get_meta(ZoneTrail.PLACED_META, []) if trail != null else []):
 					var off: Vector3 = dash.origin - pad.global_position
 					if Vector2(off.x, off.z).distance_to(out) < MoonLook.PIP_RADIUS_M + 0.6:
 						problem = "%s: a dot is under the trail at %s." % [path, out]

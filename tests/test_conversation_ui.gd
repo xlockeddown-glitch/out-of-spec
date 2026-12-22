@@ -64,7 +64,14 @@ func _check_screen() -> String:
 			found.merge({ "entered": true, "found": 0, "met": true, "home": true }, true)
 			GameState.second_state["echo"] = found
 			CoopWalkers.stand(GameState.local_player_id, Vector3(EchoCase.NANA_AT.x, 0.0, EchoCase.NANA_AT.y))
-		if not ConversationUI.open_for(holder, id):
+		if id == Hullabaloo.BUNTING:  # they are only met in their own town (slice 427)
+			GameState.shuttle_trips[GameState.local_player_id] = { "moon": Shuttle.HULLABALOO, "ends_at": GameClock.elapsed_days + 0.25 }
+			GameState.player_places[GameState.local_player_id] = [Shuttle.HULLABALOO, 0]
+		var opened: bool = ConversationUI.open_for(holder, id)
+		if id == Hullabaloo.BUNTING:
+			GameState.shuttle_trips.erase(GameState.local_player_id)
+			GameState.player_places.erase(GameState.local_player_id)
+		if not opened:
 			problems.append("Could not open " + id)
 			continue
 		var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
