@@ -1238,3 +1238,40 @@ func test_a_tagged_wd1_cannot_check_the_marmalade_line() -> String:
 	)
 
 
+# --- The glitches (slice 411) ---------------------------------------------------------------------
+
+func test_a_tag_stops_an_instruments_glitch_and_its_sticker() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		for id: String in farm.sensors:
+			farm.get_sensor(id).cal_due_day = 1000
+			farm.get_sensor(id).cal_interval_days = 4
+		farm.suspect_units.clear()
+		var clock_id: String = str(Glitches.of(farm, 20)["clock"])
+		if clock_id != "":
+			return "Setup: an in-date farm already hedges the clock on '%s'." % clock_id
+		var parts: Dictionary = { farm.STEERING_ID: "rover", "relay_timebase": "clock" }
+		for id: String in parts:
+			farm.get_sensor(id).cal_due_day = 12
+			farm.owned_standards[farm.get_sensor(id).calibrated_by] = 0
+		for id: String in parts:
+			var part: String = parts[id]
+			farm.exposure_tier = 2
+			var now: Dictionary = Glitches.of(farm, 20)
+			if now[part] != id or not id in now["stickers"]:
+				return "Setup: %s, long overdue, should glitch: %s" % [id, now]
+			var why: String = _tag(farm, id)
+			if why != "":
+				return why
+			farm.exposure_tier = 2 # the tag may lower the tier itself; hold it to test the tag alone
+			now = Glitches.of(farm, 20)
+			if now[part] == id or id in now["stickers"]:
+				return "%s is tagged and still glitches: %s" % [id, now]
+			why = _untag(farm, id)
+			if why != "":
+				return why
+			farm.exposure_tier = 2
+			now = Glitches.of(farm, 20)
+			if now[part] != id or not id in now["stickers"]:
+				return "%s has its tag off and should glitch again: %s" % [id, now]
+		return ""
+	)
