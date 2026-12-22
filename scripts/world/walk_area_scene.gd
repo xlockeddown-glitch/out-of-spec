@@ -14,13 +14,9 @@ const TOAST_SECONDS: float = 3.0
 ## A hazard hint is a longer read, so it stays up by its length [PLACEHOLDER], as in the moon hubs.
 const TIP_SECONDS_PER_CHAR: float = 0.04
 ## Vent visit rewards and map unlock [PLACEHOLDER].
-const EXPLORE_CELLS: int = 20
-const EXPLORE_XP: int = 1
 const MAP_LEVEL: int = 5
 const MAP_XP: int = 3
 const REFILL_XP: int = 1
-const FAN_XP: int = 2
-const FAR_XP: int = 5
 ## How fast a walker's speed eases on ice, m/s^2: low, so it slides on [PLACEHOLDER].
 const SLICK_ACCEL: float = 3.0
 const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
@@ -306,9 +302,8 @@ func tick_hazards(delta: float) -> void:
 	_tell_tips()
 	state.air_use_mult = MealBuffs.factor(MealBuffs.SUIT_AIR, GameState.local_player_id)
 	state.tick_air_at(delta, cell)
-	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % EXPLORE_CELLS == 0:
-		_skill_xp("navigation", EXPLORE_XP)
-		_skill_xp("spelunking", EXPLORE_XP)
+	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % WalkAreaXp.EXPLORE_CELLS == 0:
+		_xp_for("explored")
 	if not area.blast.is_empty():
 		_vents.phase(state.blast_phase())
 		if state.blast_hits(cell):
@@ -568,7 +563,6 @@ func _on_lever(lever_id: String) -> void:
 		return
 	refresh()
 	if str(problem) == "" and _is_fan(lever.door):
-		_skill_xp("suit_ops", FAN_XP)
 		_toast("Fan shut off.")
 		return
 	_toast(str(problem) if str(problem) != "" else "A door grinds open somewhere.")
@@ -592,11 +586,6 @@ func _on_cache(cache_id: String) -> void:
 		_toast("Collected " + ", ".join(cache.reward.items.keys()).replace("_", " ") + ".")
 	else:
 		_toast(WalkPuzzles.reward_text(cache["reward"]))
-		# No scavenging XP here: GameState.loot_walk_cache awards it once (WalkAreaXp), for guests too.
-		if not (cache["reward"] as Dictionary).get("standards", []).is_empty() or not (cache["reward"] as Dictionary).get("decor", []).is_empty():
-			_skill_xp("archaeology", 1)  # slice 319 skill: a rare standard or decor found.
-		if area.id == VentMaze.ID and cache_id == "c4":
-			_skill_xp("scavenging", FAR_XP)  # the far cache pays more
 
 
 func _on_deposit(node: Dictionary) -> void:
@@ -908,8 +897,6 @@ func _on_valve(valve_id: String) -> void:
 		_toast(str(problem))
 		return
 	_toast("Steam door open." if state.solved.size() > was_open.size() else "Valve at %d." % int(state.valve_pos.get(valve_id, 0)))
-	if state.solved.size() > was_open.size():
-		_skill_xp("electrics", 1)  # slice 319 skill: a valve door solved.
 
 
 func _on_switch(switch_id: String) -> void:
@@ -928,8 +915,6 @@ func _on_switch(switch_id: String) -> void:
 		return
 	var solved: bool = state.solved.size() > was_open.size()
 	_toast("Both switches held. The door opens for good." if solved else "Switch held for %d s. Pull the other one." % int(WalkPuzzles.HOLD_S))
-	if solved:
-		_skill_xp("bypass", 1)  # slice 319 skill: a switch door solved.
 
 
 ## A step onto a plate cell (called as the walker moves): the host checks the order.
@@ -947,7 +932,6 @@ func _on_plate(plate_id: String) -> void:
 		_toast(str(problem))
 	elif state.solved.size() > was_open.size():
 		_toast("The plates lock. A door opens.")
-		_skill_xp("bypass", 1)  # slice 319 skill: a plate door solved.
 	else:
 		_toast("Click.")
 
@@ -965,9 +949,9 @@ func track_cell() -> void:
 	if level >= 0 and not level in _levels_seen:
 		_levels_seen.append(level)
 		_toast(str(area.levels[level]["name"]))
-		_skill_xp("spelunking", 1)  # slice 319 skill: each level entered.
+		_xp_for("level")
 		if _levels_seen.size() > 1:
-			_skill_xp("navigation", 1)  # slice 319 skill: a new level by ladder.
+			_xp_for("next_level")
 	for plate: Dictionary in area.plates:
 		if plate["cell"] == cell:
 			_on_plate(str(plate["id"]))
@@ -1010,11 +994,19 @@ func _refresh_valves() -> void:
 		(valve_labels[valve_id] as Label3D).text = "VALVE %d/%d" % [int(state.valve_pos.get(valve_id, 0)), int(area.valve_in(valve_id)["states"]) - 1]
 
 
-## One small XP call through slice 319's hook (WalkAreaXp, the one helper); skips a skill id that is missing, so a rename never crashes.
+## XP for what no command tells the host: levels, cells, air refills and the map. What a command solves is
+## paid by the host to whoever sent it (WalkAreaXp.pay), and a guest's levels and cells from its poses
+## (WalkAreaXp.walked), so on a guest's screen this does nothing. Skips a skill id that is missing.
 func _skill_xp(skill_id: String, points: int) -> void:
-	if CoopSession.is_guest():  # the host owns skills; a guest's XP for its own solves is a follow-up
+	if CoopSession.is_guest():  # the host owns skills; a guest's air refills and map pick-up still pay nothing
 		return
 	WalkAreaXp.award(skill_id, points, GameState.local_player_id, GameState)
+
+
+## The same for an entry of WalkAreaXp.PAYS.
+func _xp_for(what: String) -> void:
+	for skill_id: String in WalkAreaXp.PAYS[what]:
+		_skill_xp(skill_id, WalkAreaXp.PAYS[what][skill_id])
 
 
 # --- Co-op ------------------------------------------------------------------------
