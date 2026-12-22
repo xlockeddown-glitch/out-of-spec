@@ -7,6 +7,8 @@ func test_starts_clean() -> String:
 		return "the clock kept the last file's time"
 	if not CoopWalkers.out.is_empty() or not CoopWalkers._heard_at.is_empty():
 		return "a player from the last file is still on foot"
+	if CoopWalkers._was_guest or CoopWatch._was_guest:
+		return "this machine still counts as a guest that just left a host"
 	if GameState.rover_transforms.has("rover_fixture"):
 		return "a rover from the last file is still parked"
 	if not GameState.player_places.is_empty():

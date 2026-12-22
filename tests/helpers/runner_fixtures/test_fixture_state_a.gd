@@ -9,6 +9,8 @@ func test_leaves_state_behind() -> String:
 	GameClock._host_limit = 6.5
 	CoopWalkers.out["player_1"] = []
 	CoopWalkers._heard_at["player_1"] = 1
+	CoopWalkers._was_guest = true
+	CoopWatch._was_guest = true
 	GameState.rover_transforms["rover_fixture"] = Transform3D.IDENTITY
 	GameState.player_places["player_1"] = [ZoneDepth.ZONE, 0]
 	GameState.odalys_mug_sent = true

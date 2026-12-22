@@ -20,7 +20,9 @@ const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 ## left. `--shuffle` mixes the order to look for a result that depends on it.
 const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
-	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
+	# A test that waits a frame as a guest leaves _was_guest on, and the next tick then forgets everybody.
+	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at", &"_was_guest"],
+	"CoopWatch": [&"_was_guest"],
 	"res://scripts/world/zone_depth.gd": [&"arrive_pending"],
 }
 
