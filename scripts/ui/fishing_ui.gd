@@ -9,6 +9,7 @@ extends Control
 const BAR_SIZE: Vector2 = Vector2(640, 44)
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
 const MOST_ROWS: int = 60
+const OUT_OF_DATE: String = "Your fish or their price changed. Look again before you sell."  # [PLACEHOLDER]
 
 var _spot: String = ""
 var _log_mode: bool = false
@@ -23,14 +24,19 @@ var _playing: bool = false
 var _skip_input: bool = false
 ## The log or the bag opened from this panel: while it is up, a press is its own.
 var _over: FishingUI
-## The bag: its rows, the SELL button of each and the row the pad goes to, the "sell the
-## rest" button that was pressed once and its words before, the day the prices are for, and
-## whether a sale waits on the host.
+## The bag: its rows, the SELL button of each, every button by what it sells (a fish id, or a
+## species id for the rest of a kind), the button the pad goes to or else its row, the "sell the
+## rest" button that was pressed once, its words before and the sale it showed, the day the
+## prices are for, and whether a sale waits on the host.
 var _rows: VBoxContainer
 var _sells: Array[Button] = []
+var _sellers: Dictionary = {}
+var _focus_on: String = ""
 var _focus_at: int = 0
 var _armed: Button
 var _armed_text: String = ""
+var _armed_species: String = ""
+var _armed_deal: Dictionary = {}
 var _bag_day: int = 0
 var _busy: bool = false
 
@@ -134,8 +140,9 @@ func _market_text(order: String, at_rick: bool) -> String:
 	return "\n".join(lines)
 
 
-## Draws the bag again, with `said` as its last line and the pad on row `at`.
-func _fill_bag(said: String = "", at: int = 0) -> void:
+## Draws the bag again, with `said` as its last line. The pad stays on CLOSE, or goes to the
+## button that sells `on`, or without one to row `at`.
+func _fill_bag(said: String = "", at: int = 0, on: String = "") -> void:
 	var player: String = GameState.local_player_id
 	var fish: Array[Dictionary] = Fishing.fish_items(GameState, player)
 	var order: String = Fishing.todays_order(GameState, player)
@@ -147,28 +154,35 @@ func _fill_bag(said: String = "", at: int = 0) -> void:
 		_rows.remove_child(old)
 		old.queue_free()
 	_sells.clear()
+	_sellers.clear()
 	_armed = null
 	var sold: Dictionary = Fishing.sold_today(GameState, player)
 	var count: Dictionary = {}
 	for row: Dictionary in fish:
-		count[row["species"]] = int(count.get(row["species"], 0)) + 1
+		if not Fishing.is_old_one(GameState, row["id"]):
+			count[row["species"]] = int(count.get(row["species"], 0)) + 1
 	for row: Dictionary in fish.slice(0, MOST_ROWS):
 		var id: String = row["species"]
-		_add_fish(row, Fishing.price(id, int(row["value"]), int(sold.get(id, 0)), order, at_rick), order, int(count.get(id, 0)) > 1)
-		count.erase(id)
+		var alone: bool = Fishing.is_old_one(GameState, row["id"])
+		_add_fish(row, Fishing.price(id, int(row["value"]), int(sold.get(id, 0)), order, at_rick), order, not alone and int(count.get(id, 0)) > 1)
+		if not alone:
+			count.erase(id)
 	if fish.is_empty():
 		_rows.add_child(ScopeTheme.label("No fish yet. Cast a line at any water.", ScopeTheme.CARD_INK_MUTED, 18))
 	elif fish.size() > MOST_ROWS:
 		_rows.add_child(ScopeTheme.label("%s more fish." % SP811.integer(fish.size() - MOST_ROWS), ScopeTheme.CARD_INK_MUTED, 18))
 	_focus_at = at
-	if not get_tree().process_frame.is_connected(_focus_row):
+	_focus_on = on
+	if not _close.has_focus() and not get_tree().process_frame.is_connected(_focus_row):
 		get_tree().process_frame.connect(_focus_row, CONNECT_ONE_SHOT)
 
 
 ## Puts the pad on its row, a frame after the new rows got their places, so the list scrolls to it.
 func _focus_row() -> void:
-	if is_inside_tree():
-		(_close if _sells.is_empty() else _sells[clampi(_focus_at, 0, _sells.size() - 1)]).grab_focus()
+	if not is_inside_tree():
+		return
+	var row: Button = _close if _sells.is_empty() else _sells[clampi(_focus_at, 0, _sells.size() - 1)]
+	(_sellers.get(_focus_on, row) as Button).grab_focus()
 
 
 ## One fish: what it is, SELL with today's price, and on the best of a kind with `others` a
@@ -192,34 +206,45 @@ func _add_fish(row: Dictionary, credits_now: int, order: String, others: bool) -
 		var count: String = SP811.integer(size_sold)
 		var credits: String = SP811.integer(int(rest["credits"]))
 		var rest_button: Button = ScopeTheme.button("SELL THE OTHER %s  %s CR" % ["ONE" if size_sold == 1 else count, credits], 18)
-		rest_button.pressed.connect(_sell_others.bind(rest_button, species_id, _sells.size(), "PRESS AGAIN: SELL %s FOR %s CR" % [count, credits]))
+		rest_button.pressed.connect(_sell_others.bind(rest_button, species_id, rest, _sells.size(), "PRESS AGAIN: SELL %s FOR %s CR" % [count, credits]))
 		line.add_child(rest_button)
+		_sellers[species_id] = rest_button
 	var sell: Button = ScopeTheme.button("SELL  %s CR" % SP811.integer(credits_now), 18)
-	sell.pressed.connect(_sell.bind(species_id, row["id"], _sells.size()))
+	sell.pressed.connect(_sell.bind(species_id, row["id"], 1, _sells.size()))
 	if Fishing.sale_hold(GameState, row["id"]) != "":
 		# It can still be pressed, and then the farm says why not.
 		sell.text = "NOT NOW"
 	line.add_child(sell)
 	_sells.append(sell)
+	_sellers[row["id"]] = sell
 
 
-func _sell_others(button: Button, species_id: String, at: int, again: String) -> void:
+## `deal` is the sale the button shows. If the farm would make another one now, nothing is sold
+## and the list is drawn again.
+func _sell_others(button: Button, species_id: String, deal: Dictionary, at: int, again: String) -> void:
+	if _busy:
+		return
+	if Fishing.quote(GameState, GameState.local_player_id, species_id) != deal:
+		_refill(OUT_OF_DATE)
+		return
 	if _armed != button:
 		if _armed != null:
 			_armed.text = _armed_text
 		_armed = button
 		_armed_text = button.text
+		_armed_species = species_id
+		_armed_deal = deal
 		button.text = again
 		return
-	_sell(species_id, "", at)
+	_sell(species_id, "", (deal["sold"] as Array).size(), at)
 
 
-func _sell(species_id: String, fish_id: String, at: int) -> void:
+func _sell(species_id: String, fish_id: String, expected: int, at: int) -> void:
 	if _busy:
 		return
 	_busy = true
 	_armed = null
-	var answer: Variant = await FarmCommands.request(&"sell_fish", [species_id, fish_id])
+	var answer: Variant = await FarmCommands.request(&"sell_fish", [species_id, fish_id, expected])
 	_busy = false
 	var said: String = "No sale."
 	if answer is Dictionary:
@@ -239,13 +264,18 @@ func _on_market_changed() -> void:
 		_refill()
 
 
-func _refill() -> void:
+## Draws the bag again with the pad where it was: on the same button, or else on that row.
+func _refill(said: String = "") -> void:
 	var held: Control = get_viewport().gui_get_focus_owner()
+	if held == null and get_tree().process_frame.is_connected(_focus_row):
+		_fill_bag(said, _focus_at, _focus_on)  # the pad was still on its way
+		return
 	var at: int = 0
 	for i: int in _sells.size():
 		if held != null and held.get_parent() == _sells[i].get_parent():
 			at = i
-	_fill_bag("", at)
+	var on: Variant = _sellers.find_key(held)
+	_fill_bag(said, at, on if on is String else "")
 
 
 func _build_bar(column: VBoxContainer) -> void:
@@ -292,6 +322,8 @@ func _cast() -> void:
 func _process(delta: float) -> void:
 	if _bag_mode and not _busy and GameClock.get_day_index() != _bag_day:
 		_refill()  # dawn: full prices and a new order
+	if _armed != null and not _busy and Fishing.quote(GameState, GameState.local_player_id, _armed_species) != _armed_deal:
+		_refill(OUT_OF_DATE)  # what the second press would sell is not what it says
 	if not _playing or _bar == null:
 		return
 	# The press that cast the line (or answered the last catch) must not stop the marker.

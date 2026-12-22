@@ -1112,12 +1112,13 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 
 
 ## Host: sells one fish from the player's own bag, or with no `fish_id` every one of that kind but
-## the best. Returns { ok, reason, credits, sold }; a guest takes the `sold` ids out of its own copy
+## the best. `expected` is how many fish the player was shown: any other number is refused.
+## Returns { ok, reason, credits, sold }; a guest takes the `sold` ids out of its own copy
 ## (Fishing.apply_sale). By kind, since a guest may not send a long list (CoopSession.plain_arguments).
-func sell_fish(species_id: String, fish_id: String, player_id: String = "") -> Dictionary:
+func sell_fish(species_id: String, fish_id: String, expected: int, player_id: String = "") -> Dictionary:
 	if FarmCommands.guest:
 		return { "ok": false, "reason": "Only the host sells fish.", "credits": 0, "sold": [] }
-	return Fishing.sell(self, _player(player_id), species_id, fish_id)
+	return Fishing.sell(self, _player(player_id), species_id, fish_id, expected)
 
 
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
