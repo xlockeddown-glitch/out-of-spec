@@ -464,6 +464,10 @@ func _ready() -> void:
 	_shuttle_ui = ShuttleUI.new()
 	_hud.get_parent().add_child(_shuttle_ui)
 	_landing = landing
+	var export_launch := ExportLaunch.new()  # the first silk export's rocket, on the live change only
+	export_launch.camera = _world_camera as IsoCamera
+	export_launch.said.connect(_hud.push_log)
+	$WorldView/WorldViewport/World.add_child(export_launch)
 	landing.terminal_click.clicked.connect(_open_shuttle_terminal)
 	landing.terminal_click.verb = VERB_TERMINAL
 	_robots_ui = RobotsUI.new()
