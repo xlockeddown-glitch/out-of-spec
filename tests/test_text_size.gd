@@ -13,6 +13,7 @@ class Ear extends Node:
 
 const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
+const PairingTest := preload("res://tests/test_pairing_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 const LARGEST: float = 1.25
@@ -177,6 +178,28 @@ func test_every_panel_fits_at_each_size() -> String:
 		if said != "":
 			problems.append(said)
 	return "\n".join(problems)
+
+
+## The pairing panel at its fullest: a choosy mother, both windows, when to calibrate again, and a refusal.
+func test_the_pairing_panel_fits_at_its_fullest() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		var said: String = PairingTest.new()._calibrated()
+		if said != "":
+			return said
+		GameState.catch_species(PairingTest.COBALT)
+		var panel := PairingUI.new()
+		holder.add_child(panel)
+		panel.open()
+		PairingTest.new()._pick(panel, PairingTest.COBALT)
+		PairingTest.new()._slider(panel, Pairing.HUMIDITY).value = 80.0
+		panel._result.text = "A refusal of two lines that goes on and on. ".repeat(3)
+		await _frames(3)
+		var words: String = PairingTest.new()._all_text(panel)
+		var box: Rect2 = panel._panel.get_global_rect()
+		print("pairing panel at its fullest: ", box, " on ", panel.get_viewport_rect().size)
+		var problem: String = _outside(panel) if words.contains("drifts about") else "The drift line must show: " + words
+		panel.free()
+		return problem)
 
 
 ## The fullest the bench gets: a web to brush off, the Long Recal's and the Master Audit's keys,
