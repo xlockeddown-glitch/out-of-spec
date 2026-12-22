@@ -9,6 +9,8 @@ signal molt_changed(progress: float, stage: int)
 signal silk_changed(spools: int)
 ## A tarantula was caught, or one in a tank of its own molted or gave its spool.
 signal enclosures_changed
+## The pairing tank started, moved on, ended or sold its slings, or a parent is rested (Pairing).
+signal pairing_changed
 signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
@@ -396,6 +398,9 @@ const BED_XP_TODAY: String = "today:lay_substrate"
 ## (STATION_ORIGIN). Kept beside `enclosures` because a tank is exactly three fields.
 ## Saved, shown to guests; a save without it has none.
 var enclosure_origins: Dictionary = {}
+## The pairing tank, who rests after it and the slings in stock (Pairing.clean). It holds the set
+## points and nothing of the true climate.
+var pairing_state: Dictionary = Pairing.clean()
 ## The Phobos service-tunnel strays caught today: { "day": int, "ids": Array of the
 ## stray spot indices (PhobosServiceTunnel) }. Only today's count; another day's
 ## record is dropped. Host-run, saved, shown to guests.
@@ -1370,7 +1375,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "pairing_state", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1679,6 +1684,12 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var stray_problem: String = _stray_problem(data.get("strays_caught", {}), data.get("enclosure_origins", {}), tanks)
 	if stray_problem != "":
 		return stray_problem
+	if data.has("pairing_state"):
+		var kept: Array[String] = [str(data["dome_species_id"])]
+		kept.append_array(tanks.keys())
+		var pairing_problem: String = Pairing.problem(data["pairing_state"], kept)
+		if pairing_problem != "":
+			return pairing_problem
 	if data.has("prestige_cell_owned") and not data["prestige_cell_owned"] is bool:
 		return "'prestige_cell_owned' is not a yes or no."
 	if data.has("larder_state") and larder_dict_problem(data["larder_state"]) != "":
@@ -2124,6 +2135,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	loadouts_changed.emit()
 	molt_changed.emit(molt_progress, molt_stage)
 	enclosures_changed.emit()
+	pairing_changed.emit()
 	substrates_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
@@ -2854,6 +2866,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_certify_on_bench(record)
 	_recall_after_robot_failure(record)
 	calibration_recorded.emit(record)
+	Pairing.after_calibration(self, record)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
@@ -3360,9 +3373,11 @@ func _on_time_advanced(delta_days: float) -> void:
 		return
 	_hold_relay_lock()
 	_post_storm_forecast()
+	var errors_before: Dictionary = Pairing.errors(self)
 	for id: Variant in sensors:
 		if is_in_service(str(id)) and not is_relay_locked(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
+	Pairing.tick(self, delta_days, errors_before)
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
 	_seep_pits(delta_days)
@@ -10867,7 +10882,8 @@ func _award_bed_xp(who: String) -> void:
 
 ## "MOLT  40 %", what pauses it, or that the spool is ready.
 func molt_text() -> String:
-	return _molt_line(molt_progress, molt_stage, molt_pause_reason())
+	var away: String = Pairing.busy_reason(self, String(dome_species_id))
+	return _molt_line(molt_progress, molt_stage, away if away != "" else molt_pause_reason())
 
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
@@ -11014,7 +11030,7 @@ func npc_pose(id: String) -> Dictionary:
 
 func _tick_molt(delta_days: float) -> void:
 	_tick_enclosures(delta_days)
-	if molt_stage == MoltStage.MOLTED or is_molt_paused():
+	if molt_stage == MoltStage.MOLTED or is_molt_paused() or Pairing.is_busy(self, String(dome_species_id)):
 		return
 	molt_progress = minf(1.0, molt_progress + delta_days / tank_molt_days("main"))
 	molt_stage = _molt_stage_at(molt_progress)
@@ -12725,8 +12741,9 @@ func is_enclosure_exuvia_visible(species_id: String) -> bool:
 func enclosure_text(species_id: String) -> String:
 	if not is_caught(species_id):
 		return ""
+	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
-		enclosure_pause_reason(species_id))
+		away if away != "" else enclosure_pause_reason(species_id))
 	var bed: String = substrate_line(species_id)
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
@@ -12750,7 +12767,7 @@ func enclosure_text(species_id: String) -> String:
 func _tick_enclosures(delta_days: float) -> void:
 	for id: String in enclosures:
 		var tank: Dictionary = enclosures[id]
-		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "":
+		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "" or Pairing.is_busy(self, id):
 			continue
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
@@ -12772,6 +12789,21 @@ func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool
 	silk_changed.emit(optical_silk_spools)
 	enclosures_changed.emit()
 	return true
+
+
+## Host: puts two tarantulas in the pairing tank and holds its readings at these set points. "" when
+## done, otherwise why not (Pairing).
+func start_pairing(first: String, second: String, temp_c: float, humidity_pct: float) -> String:
+	if FarmCommands.guest:
+		return "Only the host starts a pairing."
+	return Pairing.start(self, first, second, temp_c, humidity_pct)
+
+
+## Host: sells every sling in stock to Kestrel, their only buyer. "" when done, otherwise why not.
+func sell_slings() -> String:
+	if FarmCommands.guest:
+		return "Only the host sells slings."
+	return Pairing.sell(self)
 
 
 ## Whether the wrap is the farm's next step. Used by the rover's phone.

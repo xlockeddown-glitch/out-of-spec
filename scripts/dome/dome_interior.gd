@@ -133,6 +133,7 @@ func _ready() -> void:
 	_kestrel_click.verb = VERB_KESTREL
 	_mug_ring_click.verb = VERB_LOOK
 	_build_fish_tank()
+	_build_pairing_tank()
 	_verb_prompt = VerbPrompt.new()
 	$UI.add_child(_verb_prompt)
 	_pad_pointer = DomePadPointer.new()
@@ -354,6 +355,36 @@ func _build_fish_tank() -> void:
 	click.clicked.connect(func() -> void: FishingUI.open_fishing($UI, "farm_tank"))
 	tank.add_child(click)
 	add_child(tank)
+
+
+## The pairing tank under the plan board, clear of everyone's rounds, and its panel [PLACEHOLDER spot].
+func _build_pairing_tank() -> void:
+	var panel := PairingUI.new()
+	panel.name = "PairingUI"
+	$UI.add_child(panel)
+	var tank := PairingTank.new()
+	tank.name = "PairingTank"
+	tank.position = Vector3(2.55, 0.0, -3.2)
+	add_child(tank)
+	tank.clicked.connect(panel.open)
+	GameState.pairing_changed.connect(_show_who_is_home)
+	_show_who_is_home()
+
+
+## A tarantula in the pairing tank is not in its own.
+func _show_who_is_home() -> void:
+	for tank: Node in get_children():
+		if not tank is Terrarium or (tank as Terrarium).tarantula == null:
+			continue
+		var id: String = (tank as Terrarium).species_id
+		var away: bool = Pairing.in_tank(GameState, id if id != "" else String(GameState.dome_species_id))
+		for part: Node in (tank as Terrarium).tarantula.get_children():
+			if part is Node3D and away and (part as Node3D).visible:
+				(part as Node3D).visible = false
+				part.set_meta(&"away", true)
+			elif not away and part.has_meta(&"away"):
+				(part as Node3D).visible = true
+				part.remove_meta(&"away")
 
 
 ## The mug ring is on the bench, and can be inspected, once the audit's one-time
