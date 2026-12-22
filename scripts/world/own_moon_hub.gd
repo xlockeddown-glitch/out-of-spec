@@ -123,8 +123,8 @@ func _build_sky() -> void:
 			round_one.set(&"radial_segments", 72)
 			round_one.set(&"rings", 36 if round_one is SphereMesh else 1)
 		if round_one is CylinderMesh and (round_one as CylinderMesh).top_radius > MARS_M:
-			(round_one as CylinderMesh).cap_top = false  # the band's lids would show at the limb
-			(round_one as CylinderMesh).cap_bottom = false
+			(part as MeshInstance3D).mesh = _belt()  # the band's lids would show at the limb
+			(part as MeshInstance3D).position = Vector3.ZERO
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6303
 	for color: Color in [MoonLook.STAR_WHITE, MoonLook.STAR_WARM, MoonLook.STAR_COOL]:
@@ -174,6 +174,19 @@ static func _is_free(at: Vector2) -> bool:
 		if at.distance_to(OwnMoonGround.LEVELS[spot][0]) < float(OwnMoonGround.LEVELS[spot][1]) + 1.6:
 			return false
 	return at.distance_to(FLAG_AT) > 3.4 and at.distance_to(PEBBLE_AT) > 2.0 and at.distance_to(ARRIVE_FLAT) > 2.0
+
+
+## Mars' dark band as a strip of a ball a hair bigger than Mars, so its edges lie on the ground there.
+static func _belt() -> ArrayMesh:
+	var strip := SurfaceTool.new()
+	strip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var on := func(turn: int, up: int) -> Vector3:
+		return Vector3(0.0, 0.0, MARS_M * 1.004).rotated(Vector3.RIGHT, deg_to_rad(10.0 - 3.5 * up)).rotated(Vector3.UP, TAU * turn / 72.0)
+	for turn: int in 72:
+		for up: int in 4:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
+				strip.add_vertex(on.call(turn + corner.x, up + corner.y))
+	return strip.commit()
 
 
 func _build_flag() -> void:
