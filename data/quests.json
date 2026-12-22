@@ -561,6 +561,24 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/wrong_address_done" }
     },
     {
+      "_note": "[PLACEHOLDER] Who Is Lost? (slice 453), part 2 of The Second Opinion. The steps read GameState.star_stage (scripts/quest/star_case.gd). No credits. Nothing in the offer or the steps may say who is in the wrong place.",
+      "id": "who_is_lost", "kind": "story", "giver": "orin", "title": "Who Is Lost?", "scope": "farm",
+      "gates": { "quest_done": "wrong_address" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/orin/quests/who_is_lost_offer",
+      "steps": [
+        { "id": "borrow", "text": "Ask for Captain Quill's star scope at the stand beside her ship.",
+          "check": "state_is", "state": "star_stage", "is": ["lent", "ship", "datum", "sighted", "done"] },
+        { "id": "ship", "text": "After dark, sight two east stars and two west stars from the stand by the ship.",
+          "check": "state_is", "state": "star_stage", "is": ["ship", "sighted", "done"] },
+        { "id": "datum", "text": "After dark, sight two east stars and two west stars from the stand on the colony's datum.",
+          "check": "state_is", "state": "star_stage", "is": ["datum", "sighted", "done"] },
+        { "id": "answer", "text": "At the scope, tell Captain Quill what the sky says.",
+          "check": "state_is", "state": "star_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/who_is_lost_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

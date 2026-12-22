@@ -127,6 +127,7 @@ var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
 var _quiet_house_door: QuietHouseDoor  # slice 422
 var _quill_ship: QuillShip  # slice 408
+var _star_scope: StarScope  # slice 453
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -301,6 +302,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
 	_quill_ship = QuillShip.build()  # slice 408: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_quill_ship)
+	_star_scope = StarScope.build()  # slice 453: refreshes itself on second_changed and load
+	$WorldView/WorldViewport/World.add_child(_star_scope)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -863,7 +866,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _second_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _second_target(), _star_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1155,6 +1158,41 @@ func _use_second(use: Dictionary) -> void:
 			var answer: Variant = await FarmCommands.request(&"second_meet", [str(use["who"])])
 			if is_inside_tree():
 				_hud.push_log(WellUI.said_by(answer))
+
+
+## Slice 453: E at a stand of the star scope, or at Pim's sign once it is up.
+func _star_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not StarCase.open(GameState):
+		return {}
+	var use: Dictionary = StarCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "star": use["star"]}
+
+
+func _use_star(use: Dictionary) -> void:
+	match str(use["star"]):
+		"scope":
+			StarUI.open_for(self)
+		"sign":
+			_hud.push_log(StarCase.read_sign(GameState.second_state))
+		_:
+			var answer: Variant = await FarmCommands.request(&"star_borrow", [])
+			if is_inside_tree():
+				_hud.push_log(WellUI.said_by(answer))
+
+
+## Which way the scope's next stand is, for whoever is near it on foot or in their rover.
+func _star_hint() -> String:
+	if not StarCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = StarCase.next_spot(GameState.second_state, me)
+	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M or me.distance_to(next["at"]) <= StarCase.REACH_M:
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
 
 
 ## Which way the Quills' ship is, for whoever is near it on foot or in their rover.
@@ -1550,7 +1588,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -2551,6 +2589,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
+	elif event.is_action_pressed(&"interact") and str(verb_target().get("star", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 453: the star scope and Pim's sign
+		_use_star(verb_target())
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("second", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 408: the Quills and their clock
 		_use_second(verb_target())

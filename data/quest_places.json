@@ -31,6 +31,8 @@
     "on_behalf_next": { "name": "Dot Plimsoll’s list" },
     "quiet_house_door": { "name": "The Quiet House" },
     "quill_ship": { "name": "The Quills' ship" },
+    "star_stand": { "name": "The scope's stand by the ship" },
+    "colony_datum": { "name": "The colony's datum" },
     "roz": { "name": "Roz", "person": "roz" },
     "rick": { "name": "Rick", "person": "rill" },
     "kestrel": { "name": "Kestrel", "person": "kestrel" }
@@ -89,6 +91,7 @@
     "cool_hand": { "pass": "tunnel_pad" },
     "everybodys_map_is_wrong": { "tell": "tunnel_pad" },
     "wrong_address": { "meet": "quill_ship", "ticks": "quill_ship", "ping": "quill_ship", "answer": "quill_ship" },
+    "who_is_lost": { "borrow": "star_stand", "ship": "star_stand", "datum": "colony_datum", "answer": "star_stand" },
     "short_measure": { "ask": "buying_meter", "check": "buying_meter", "weigh": "buying_meter", "name": "buying_meter", "settle": "buying_meter" },
     "old_props": { "shore": "mine_pad", "lift": "mine_pad" },
     "colonists_set": { "cases": "mine_pad" },

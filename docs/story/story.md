@@ -104,7 +104,7 @@ The lab is a supply closet off the conservatory. Everything is by hand: carry th
 
 **Chet.** Rival, then secret client, then Certainty Plus's corporate mascot. After it folds he runs errands for the farm, humbler; he still guesses first, now checks (Gemini).
 
-**Old Orin.** He signed the colony's original site survey with an instrument he knew was overdue, and the colony sits some distance from where it should (distance [PLACEHOLDER]); that is why the water and the good crystal are deep and far. The beacons are his penance. He confesses in the tunnels, to you and to the logbook (Fable).
+**Old Orin.** He signed the colony's original site survey with an instrument he knew was overdue, and the colony sits a small, harmless distance west of where its papers say (40 m [PLACEHOLDER], the length of a greenhouse; "Who Is Lost?", slice 453). That distance is the whole error. Orin **believed** for years that it was why the water and the good crystal are deep and far; it is not, and nobody was hurt by it. Three independent measurements (his own pins, the Quills' ship clock, and the stars) agree on it, nothing has to move except a line on a map, and he takes his hat off. The beacons were his penance for a harm that was never there. He confesses in the tunnels, to you and to the logbook (Fable).
 
 **Odalys Brandt.** §1. Her arc ends with a transfer request she has had in drafts for two years, and she walks into the lab she once fixed in the dark.
 
