@@ -14,11 +14,16 @@ const METER_SIZE := Vector3(1.6, 2.2, 1.0)
 const SCALE_SIZE := Vector3(1.4, 1.6, 1.2)
 const WEIGHT_SIZE := Vector3(0.3, 0.4, 0.3)
 const DRUM_SIZE := Vector3(0.7, 1.0, 0.7)
-const BENCH_SIZE := Vector3(1.8, 1.0, 0.7)
+const BENCH_SIZE := Vector3(1.8, 1.2, 0.7)
 const STICKER_SIZE := Vector3(1.4, 1.2, 0.04)
 const STICKER_AT := Vector3(0, 1.0, -0.53)
+const BORDER_SIZE := Vector3(1.5, 1.28, 0.04)
+const BORDER_AT := Vector3(0, 1.0, -0.52)
 const CREAM := Color("#fff1d3")
 const INK := Color("#3a2414")
+const PLAQUE_SIZE := Vector3(1.36, 0.31, 0.02)
+const PLAQUE_AT := Vector3(0, 0.9, 0.09)
+const STICKER_RED := Color("#c8321f")
 ## No player building goes here, whether or not the meter has come yet. Figures and players
 ## may walk in it: only solid_rects() is solid.
 const FOOTPRINT := Rect2(-9.0, 12.6, 3.9, 7.0)
@@ -38,7 +43,14 @@ static func build() -> BuyingMeter:
 	site._meter.name = "Bay"
 	site.add_child(site._meter)
 	var meter: Node3D = _piece(site._meter, "Meter", METER_AT, "buying_meter", METER_SIZE)
-	var sticker: MeshInstance3D = TunnelLook.part(TunnelLook.box(STICKER_SIZE), STICKER_AT, TunnelLook.flat_mat(CREAM))
+	var border: MeshInstance3D = TunnelLook.part(TunnelLook.box(BORDER_SIZE), BORDER_AT, TunnelLook.flat_mat(STICKER_RED))
+	border.name = "StickerBorder"
+	meter.add_child(border)
+	var paper: StandardMaterial3D = TunnelLook.flat_mat_unique(CREAM)
+	paper.emission_enabled = true  # The front is in shade for most of the day, and would look grey.
+	paper.emission = CREAM
+	paper.emission_energy_multiplier = 0.35
+	var sticker: MeshInstance3D = TunnelLook.part(TunnelLook.box(STICKER_SIZE), STICKER_AT, paper)
 	sticker.name = "Sticker"
 	meter.add_child(sticker)
 	_label(meter, "Name", ShortCase.line("mark_meter"), Vector3(0, 1.8, -0.53), 0.006)
@@ -49,7 +61,10 @@ static func build() -> BuyingMeter:
 	for at: Vector2 in RACK_AT:
 		_piece(site._meter, "RackDrum", at, "river_plant_drum", DRUM_SIZE)
 	site._bench = _piece(site, "Bench", BENCH_AT, "bram_bench", BENCH_SIZE)
-	_label(site._bench, "Plaque", ShortCase.line("mark_plaque"), Vector3(0, 0.8, 0.07), 0.0025)
+	var plate: MeshInstance3D = TunnelLook.part(TunnelLook.box(PLAQUE_SIZE), PLAQUE_AT, paper)
+	plate.name = "PlaquePlate"
+	site._bench.add_child(plate)
+	_label(site._bench, "Plaque", ShortCase.line("mark_plaque"), PLAQUE_AT + Vector3(0, 0, -0.02), 0.0028, INK)
 	site.refresh("", {}, 0)
 	return site
 
