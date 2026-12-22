@@ -77,6 +77,9 @@ func _process(delta: float) -> void:
 	if species_id != "":
 		band = DriftingSensor.Band.OUT_OF_TOLERANCE if climate_bad else DriftingSensor.Band.IN_BAND
 	var color: Color = DriftingSensor.band_color(band)
+	if GameState.climate_tag_reason() != "":
+		band = DriftingSensor.Band.IN_BAND  # steady, and in no band's color
+		color = Color.DIM_GRAY
 	var lit: bool = band != DriftingSensor.Band.OUT_OF_TOLERANCE or fmod(_time * BLINK_HZ, 1.0) < 0.5
 	_led_mat.albedo_color = color
 	_led_mat.emission = color if lit else Color.BLACK

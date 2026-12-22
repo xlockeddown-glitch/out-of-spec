@@ -103,6 +103,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | F9 (debug builds) | Skip to the next morning |
 | F8 (debug builds) | Colour the ground by biome (press again to turn it off) |
 | F11 | Open a playtest note. Enter saves, Esc or F11 cancels |
+| F12 | Tag out an instrument: hang a DO NOT USE tag on it, or take the tag off. F12 or Esc goes back, then closes it |
 | Tab, airlock, or ENTER DOME | Swap farm <-> dome |
 | Click (dome) | Bench calibration, terrarium info, collect silk spool |
 | F3 or INSTALL SILK SPOOL (phone) | Slot a spool into the relay (cuts uplink lag); a whole one may replace a damaged one |

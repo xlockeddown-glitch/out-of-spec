@@ -30,6 +30,8 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 }
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
+## The outpost hab's middle.
+const HAB_AT := Vector3(10.0, 0.0, -12.0)
 ## The deck's half width (m): the rim stands here so nobody walks off the rock.
 const HALF_M: float = 25.0
 
@@ -177,6 +179,10 @@ func _build_world() -> void:
 	camp_click.clicked.connect(_on_camp)
 	GameState.camps_changed.connect(_refresh_camp_hint)
 	_refresh_camp_hint()
+	# Small clutter with no collision (ZoneScatter); the Outer Moons deck, built from this one, gets none.
+	var clutter: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
+	if not clutter.is_empty():
+		ZoneScatter.build_scatter(self, clutter, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 
@@ -238,34 +244,20 @@ func _build_ground_dressing() -> void:
 	var group := Node3D.new()
 	group.name = "DeckDressing"
 	add_child(group)
-	var keep: Array[Vector3] = [DOCK_ARRIVE_AT, Camp.position(_moon())]
-	for spot: Vector3 in BELT_SPOTS.values():
-		keep.append(spot)
 	var pits: Array[Vector3] = MoonPlans.craters(_moon(), GameState.world_seed)
 	for i: int in pits.size():
 		var crater: Vector3 = pits[i]
 		MoonLook.add_crater(group, Vector3(crater.x, 0.0, crater.y), crater.z, DECK_ROCK_DARK, DECK_ROCK.lightened(0.15), 31 + i)
-	var dock: Vector3 = BELT_SPOTS["Dock"]
-	var placed: int = 0
-	var step: int = 0
-	while placed < DRESS_ROCKS and step < 400:
-		var h: int = MoonLook.hash_int(step, 17, 91)
-		step += 1
-		# A ring of ground 4.5 to 8 m in from the rim (the deck's edge band), all the way round.
-		var angle: float = float(h % 360) * TAU / 360.0
-		var reach: float = HALF_M - 1.8 - float((h >> 9) % 40) * 0.1
-		var at := Vector3(cos(angle), 0.0, sin(angle)) * reach
-		at.x = clampf(at.x * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
-		at.z = clampf(at.z * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
-		if _dressing_blocked(at, keep, dock, pits):
-			continue
-		var w: float = 0.7 + float((h >> 12) % 6) * 0.28
+	var rocks: Array[Dictionary] = deck_rocks(pits)
+	for i: int in rocks.size():
+		var entry: Dictionary = rocks[i]
+		var w: float = entry["wide"]
+		var h: int = entry["hash"]
 		var rock: Node3D = VoxelRock.rock(Vector3(w, w * 0.6, w * 0.85), [DECK_ROCK.lightened(0.2), DECK_ROCK, DECK_ROCK_DARK], h, VoxelRock.Style.ASTEROID, 0.15)
-		rock.name = "DeckRock%d" % placed
-		rock.position = at + Vector3(0.0, w * 0.3, 0.0)
+		rock.name = "DeckRock%d" % i
+		rock.position = entry["at"] + Vector3(0.0, w * 0.3, 0.0)
 		rock.rotation_degrees.y = float(h % 90)
 		group.add_child(rock)
-		placed += 1
 	for i: int in DRESS_PROPS.size():
 		var entry: Array = DRESS_PROPS[i]
 		var scene: PackedScene = load(CuteLook.model_path("res://assets/voxels/%s.glb" % String(entry[0]))) as PackedScene
@@ -279,7 +271,32 @@ func _build_ground_dressing() -> void:
 		group.add_child(prop)
 
 
-func _dressing_blocked(at: Vector3, keep: Array[Vector3], dock: Vector3, pits: Array[Vector3]) -> bool:
+## The loose rocks round the deck's edge, off its `pits`: { "at": Vector3, "wide": float (m), "hash": int }.
+## The camp stands in the same place on the Belt and the Outer Moons (Camp.MOON_SPOTS), so both decks share these.
+static func deck_rocks(pits: Array[Vector3]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var keep: Array[Vector3] = [DOCK_ARRIVE_AT, Camp.position(BELT)]
+	for spot: Vector3 in BELT_SPOTS.values():
+		keep.append(spot)
+	var dock: Vector3 = BELT_SPOTS["Dock"]
+	var step: int = 0
+	while out.size() < DRESS_ROCKS and step < 400:
+		var h: int = MoonLook.hash_int(step, 17, 91)
+		step += 1
+		# A ring of ground 4.5 to 8 m in from the rim (the deck's edge band), all the way round.
+		var angle: float = float(h % 360) * TAU / 360.0
+		var reach: float = HALF_M - 1.8 - float((h >> 9) % 40) * 0.1
+		var at := Vector3(cos(angle), 0.0, sin(angle)) * reach
+		at.x = clampf(at.x * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
+		at.z = clampf(at.z * 1.0, -HALF_M + 1.8, HALF_M - 1.8)
+		if _dressing_blocked(at, keep, dock, pits):
+			continue
+		var w: float = 0.7 + float((h >> 12) % 6) * 0.28
+		out.append({ "at": at, "wide": w, "hash": h })
+	return out
+
+
+static func _dressing_blocked(at: Vector3, keep: Array[Vector3], dock: Vector3, pits: Array[Vector3]) -> bool:
 	# A loose rock never sits in a pit or on its rim (slice 309).
 	for pit: Vector3 in pits:
 		if Vector2(at.x - pit.x, at.z - pit.y).length() < pit.z + MoonPlans.RIM_REACH_M + 1.0:
@@ -319,6 +336,8 @@ func _build_balance() -> void:
 		func() -> bool: return not _busy and _in_reach("Balance"))
 	scale_click.name = "ScaleClick"
 	scale_click.clicked.connect(_on_balance.bind(GameState.HANGING_SCALE_ID))
+	RedTag.hang(self, GameState.INERTIAL_BALANCE_ID, at + Vector3(0.3, 1.25, 0.26), 1.2)
+	RedTag.hang(self, GameState.HANGING_SCALE_ID, at + Vector3(-0.5, 1.35, 0.12), 1.2)
 
 
 func _on_balance(instrument_id: String) -> void:
@@ -425,7 +444,7 @@ func _build_dock() -> void:
 
 ## The outpost hab: a flat grey box with a door, a window and a dish, tucked behind the camp.
 func _build_hab() -> void:
-	var hab := Vector3(10.0, 0.0, -12.0)
+	var hab: Vector3 = HAB_AT
 	add_child(_part("HabBody", hab + Vector3(0.0, 1.6, 0.0), Vector3(7.0, 3.2, 5.0), HAB, true))
 	add_child(_part("HabRoof", hab + Vector3(0.0, 3.3, 0.0), Vector3(7.4, 0.3, 5.4), DECK_ROCK_DARK))
 	add_child(_part("HabDoor", hab + Vector3(-1.6, 1.1, 2.55), Vector3(1.1, 2.2, 0.15), DECK_ROCK_DARK))
