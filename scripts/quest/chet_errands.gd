@@ -70,9 +70,9 @@ static func return_day(farm: Node) -> int:
 
 static func send(farm: Node, who: String, standard_id: String) -> Dictionary:
 	if FarmCommands.guest:
-		return _no(FarmCommands.fallback(&"not_host"))
+		return _no(CertaintyCase.line("not_host"))
 	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
-		return _no(FarmCommands.fallback(&"players_only"))
+		return _no(CertaintyCase.line("players_only"))
 	var state: Dictionary = state_of(farm)
 	if state.is_empty():
 		return _no(line("no_yet"))

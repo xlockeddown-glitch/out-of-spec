@@ -1000,6 +1000,8 @@ func _on_send_pressed(command: StringName = &"send_to_oirm") -> void:
 		return
 	if sent["ok"]:
 		_on_instrument_selected(_ids.find(_current_id))
+		if get_viewport().gui_get_focus_owner() == null:
+			_instrument_option.grab_focus()  # The button that sent it was hidden and shut on the way.
 		return
 	_show_refusal("NOT SENT: ", sent)
 
