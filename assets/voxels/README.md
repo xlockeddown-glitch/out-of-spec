@@ -18,7 +18,7 @@ First-pass models are generated: run `python tools/voxgen/build_models.py`, whic
 | `substrate_frontier_moss.glb` | Damp frontier moss & slate, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.2 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `substrate_rust_sand.glb` | Dry rust sand & shale, placed in the dome tanks when a player lays it | 0.05 m voxels, 1.2 × 0.1 × 0.8 m, same origin as `terrarium.glb`. Built by `tools/voxgen/build_substrates.py`. |
 | `curlyhair.glb` | Earlier spider model, replaced in the terrarium by `live_tarantula.glb` (not placed in the game; still in the dev model gallery) | Center origin. |
-| `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | OuterFill in Landing Field (cute look). |
+| `drop_pod.glb` | Pod hull, nose, hatch (`DropPod/PodModel`) | OuterFill in Landing Field (cute look). Also the laundry pod of the Groundfall camp (`GroundfallCamp`, slice 416). |
 | `lab_quarter_antenna.glb` | Comms antennas on the Lab Quarter relay-road pads (`LabQuarterDressing`) | |
 | `lab_quarter_pad.glb` | Pale equipment pads beside the Lab Quarter relay road (`LabQuarterDressing`) | |
 | `maybe_shed.glb` | The Maybe, Lab Quarter shed | 0.1 m voxels, 7.0 × 5.0 × 6.2 m, origin at ground level, door facing −Z. The game adds the sign text and smoke. Built by `tools/voxgen/build_maybe.py` (slice 376). |
@@ -188,12 +188,12 @@ Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and buil
 | `env_wind_sock_mast.glb` | Wind-sock mast | 1.4 × 2.0 × 0.6 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Lab Quarter and Landing Field (cute look). |
 | `env_ice_cliff_chunk.glb` | Chunk of ice cliff | 1.6 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Frost Flats (cute look). |
 | `env_basalt_rubble_variant.glb` | Basalt rubble pile, variant of the basalt cluster | 1.4 × 0.6 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py`. OuterFill in Basalt Ridge (cute look). |
-| `zone_ice_stalactite.glb` | Ice-cave stalactite cluster (hangs from a rock plate) | 1.0 × 1.6 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Not placed: needs a ceiling height (stalactite) / belt wired into ZoneScatter (belt chunk). |
+| `zone_ice_stalactite.glb` | Ice-cave stalactite cluster (hangs from a rock plate) | 1.0 × 1.6 × 0.8 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Not placed: needs a ceiling height. |
 | `zone_lava_glass_shard.glb` | Lava-tube volcanic glass shards | 1.0 × 1.2 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_basalt_pillar_stub.glb` | Broken basalt column stub | 1.6 × 1.6 × 1.6 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_aquifer_mineral_crust.glb` | Aquifer mineral crust on a rock lip | 1.4 × 0.5 × 1.2 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_moon_regolith_boulder.glb` | Phobos / Deimos regolith boulder | 1.6 × 1.2 × 1.6 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
-| `zone_belt_ore_chunk.glb` | Belt ore chunk | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed: one on each belt claim hold's rock (`BeltClaim._add_ore_chunk`, slice 291). |
+| `zone_belt_ore_chunk.glb` | Belt ore chunk | 1.0 × 0.8 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed: one on each belt claim hold's rock (`BeltClaim._add_ore_chunk`, slice 291), and in the Belt outpost deck's clutter (ZoneEnvDressing, zone scatter). |
 | `zone_phobos_grooved_rock.glb` | Phobos grooved rock | 1.6 × 1.0 × 1.2 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_valles_layered_slab.glb` | Valles layered sedimentary slab | 1.6 × 1.2 × 1.2 m | 0.2 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |
 | `zone_olympus_lava_bomb.glb` | Olympus lava bomb | 1.2 × 0.9 × 1.0 m | 0.1 m voxels, built by `build_new_sheets.py` (slice 281). Placed by slice 282 (ZoneEnvDressing, zone scatter). |

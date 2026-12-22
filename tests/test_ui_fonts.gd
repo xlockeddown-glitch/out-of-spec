@@ -15,9 +15,12 @@ func test_every_shown_character_has_a_glyph() -> String:
 		var missing: String = _missing(font, used)
 		if missing != "":
 			return "%s has no glyph for %s" % [font, missing]
-	for font: Font in [ScopeTheme.display_font(), ScopeTheme.body_font()]:
-		if _missing(font, String.chr(0xE000)) == "":
-			return "the check does not see a glyph missing from %s" % font
+	# Without the machine's own fonts: one of those can have any character.
+	var alone: FontFile = (ScopeTheme.display_font() as FontVariation).base_font.duplicate() as FontFile
+	alone.allow_system_fallback = false
+	alone.fallbacks = []
+	if _missing(alone, "A") != "" or _missing(alone, String.chr(0xE000)) == "":
+		return "the check does not see a missing glyph"
 	return ""
 
 

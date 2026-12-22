@@ -322,6 +322,8 @@ func test_the_scene_shows_a_friend_in_the_area() -> String:
 		problem = "A friend in the area must be shown."
 	elif (scene.friends[GUEST_ID] as Node3D).position.distance_to(Vector3(3.0, 0.0, 4.0)) > 0.1:
 		problem = "The friend must stand at their pose."
+	elif (scene.friends[GUEST_ID] as WalkerModel).name_tag_text() != Cosmetics.name_tag_text(GameState, GUEST_ID) or GUEST_ID in (scene.friends[GUEST_ID] as WalkerModel).name_tag_text():
+		problem = "The tag must name the friend as the farm does, not by id: %s" % (scene.friends[GUEST_ID] as WalkerModel).name_tag_text()
 	if problem == "":
 		CoopWalkers.leave_area(GUEST_ID)
 		scene._show_friends(0.1)

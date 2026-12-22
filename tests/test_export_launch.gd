@@ -1,0 +1,334 @@
+extends "res://tests/coop_net.gd"
+## The Launch You Never See (ExportLaunch): the first silk export's rocket plays once on the
+## live step to stage 7, for the host and for a guest, and never on a load or a join. It
+## leaves nothing behind, collides with nothing, gives the view back on a key press, and the
+## export still pays once. Every node is freed.
+
+const HOST: String = GameState.HOST_PLAYER_ID
+const SHIPPED: Dictionary = {
+	"stage": 6, "crate": "consumed", "crate_count": 6, "calibrated": ["gauge", "thermometer", "scale"],
+	"released_day": 3, "harvests_taken": 1, "harvest_announced": true,
+}
+## A player at the shuttle terminal, and one on the farm, 100 m from the pad.
+const AT_TERMINAL := Vector3(7.5, 0.0, 100.0)
+const ON_FARM := Vector3(0.0, 0.0, 6.0)
+const TEMP_SETTINGS: String = "user://test_export_launch_settings.cfg"
+
+var _said: Array[String] = []
+
+
+## `body` gets a farm at stage 6, its commands, and a launch in the tree whose camera
+## follows a player at the terminal.
+func _with_launch(body: Callable) -> String:
+	var held: float = GameClock.elapsed_days
+	var held_guest: bool = FarmCommands.guest
+	var held_settings: String = GameSettings.path
+	GameSettings.path = TEMP_SETTINGS
+	GameSettings.reset()
+	GameClock.elapsed_days = 9.25
+	FarmCommands.guest = false
+	var commands: Node = CommandsScript.new()
+	var farm: GameStateScript = _farm_at_six()
+	commands.state = farm
+	var player := Node3D.new()
+	_root().add_child(player)
+	player.global_position = AT_TERMINAL
+	var camera := IsoCamera.new()
+	camera.target = player
+	_root().add_child(camera)
+	var launch: ExportLaunch = _launch_for(farm, camera)
+	var result: String = body.call(farm, commands, launch)
+	for action: StringName in InputMap.get_actions():
+		Input.action_release(action)
+	launch.free()
+	camera.free()
+	player.free()
+	CoopWalkers.out.clear()
+	commands.free()
+	farm.free()
+	GameSettings.path = held_settings
+	GameSettings.reset()
+	if FileAccess.file_exists(TEMP_SETTINGS):
+		DirAccess.remove_absolute(TEMP_SETTINGS)
+	FarmCommands.guest = held_guest
+	GameClock.elapsed_days = held
+	return result
+
+
+func _root() -> Node:
+	return (Engine.get_main_loop() as SceneTree).root
+
+
+func _farm_at_six() -> GameStateScript:
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	farm.local_player_id = HOST
+	farm.set_world_seed(646464)
+	farm.reset_credibility()
+	farm.larder_state = SHIPPED.duplicate(true)
+	return farm
+
+
+func _launch_for(farm: Node, camera: IsoCamera) -> ExportLaunch:
+	var launch := ExportLaunch.new()
+	launch.farm = farm
+	launch.camera = camera
+	_said.clear()
+	launch.said.connect(func(line: String) -> void: _said.append(line))
+	_root().add_child(launch)
+	launch.set_process(false)
+	return launch
+
+
+func _export(farm: GameStateScript, commands: Node) -> String:
+	farm.park_rover(farm.rover_for(HOST), Transform3D(Basis.IDENTITY, Vector3(Shuttle.TERMINAL_AT.x, 0.05, Shuttle.TERMINAL_AT.y)))
+	return commands.execute(HOST, &"larder_export", [])
+
+
+func _run_to(launch: ExportLaunch, seconds: float) -> void:
+	while launch.playing() and launch._t < seconds:
+		launch.step(0.05)
+
+
+func _left(launch: ExportLaunch) -> int:
+	return launch.get_children().filter(func(child: Node) -> bool: return not child.is_queued_for_deletion()).size()
+
+
+func test_the_live_export_plays_once_and_pays_once() -> String:
+	return _with_launch(func(farm: GameStateScript, commands: Node, launch: ExportLaunch) -> String:
+		farm.larder_changed.emit()
+		if launch.playing():
+			return "A change that stays at stage 6 must not launch."
+		var credits: int = farm.credits
+		var problem: String = _export(farm, commands)
+		if problem != "":
+			return "Setup: the export must go: " + problem
+		if not launch.playing():
+			return "The live step from 6 to 7 must launch."
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 1.0)
+		if launch._rocket.position.y < launch._pad().y + 1.0:
+			return "The rocket must be climbing a second after lift-off."
+		farm.larder_changed.emit()
+		if launch._t < ExportLaunch.LIFTOFF_AT_S:
+			return "Another change at stage 7 must not start it over."
+		_run_to(launch, INF)
+		if launch.playing() or _left(launch) != 0:
+			return "The launch must end and take its %d parts away." % _left(launch)
+		farm.larder_changed.emit()
+		if launch.playing():
+			return "Stage 7 must not launch again."
+		var keys: Array[String] = ["count", "hold", "lin", "kestrel"]
+		if _said != keys.map(func(key: String) -> String: return ExportLaunch.line(key)):
+			return "The four lines must be said once each, in order: %s" % [_said]
+		if _export(farm, commands) == "" or farm.credits != credits + GameState.LARDER_EXPORT_CREDITS:
+			return "The export must pay exactly once, paid %d CR." % (farm.credits - credits)
+		return ""
+	)
+
+
+func test_a_guest_sees_it_from_the_same_change() -> String:
+	return _with_launch(func(farm: GameStateScript, commands: Node, _launch: ExportLaunch) -> String:
+		var other: GameStateScript = _farm_at_six()
+		var camera := IsoCamera.new()
+		_root().add_child(camera)
+		var launch: ExportLaunch = _launch_for(other, camera)
+		var problem: String = _export(farm, commands)
+		if problem == "":
+			FarmCommands.guest = true
+			problem = FarmSync.update(FarmSync.capture(farm), other)
+			if problem == "" and not launch.playing():
+				problem = "A guest on the farm must see the launch."
+			if problem == "":
+				_run_to(launch, INF)
+				problem = FarmSync.update(FarmSync.capture(farm), other)
+				if problem == "" and launch.playing():
+					problem = "The guest's next update must not launch it again."
+			FarmCommands.guest = false
+		launch.free()
+		camera.free()
+		other.free()
+		return problem
+	)
+
+
+func test_loading_and_joining_at_seven_play_nothing() -> String:
+	return _with_launch(func(farm: GameStateScript, commands: Node, launch: ExportLaunch) -> String:
+		var host: GameStateScript = _farm_at_six()
+		commands.state = host
+		var problem: String = _export(host, commands)
+		if problem == "":
+			problem = farm.farm_from_dict(host.farm_to_dict())
+		if problem == "" and (int(farm.larder_state["stage"]) != 7 or launch.playing()):
+			problem = "Loading a farm at stage 7 must play nothing."
+		if problem == "":
+			# The first sync of a join, onto a farm this machine had open at stage 6.
+			farm.larder_state = SHIPPED.duplicate(true)
+			launch._stage = 6
+			FarmCommands.guest = true
+			var held_open: bool = SaveGame.farm_open
+			problem = FarmSync.join(FarmSync.capture(host), farm)
+			SaveGame.farm_open = held_open
+			FarmCommands.guest = false
+			if problem == "" and launch.playing():
+				problem = "Joining a farm at stage 7 must play nothing."
+		if problem == "":
+			var late := ExportLaunch.new()
+			late.farm = farm
+			_root().add_child(late)
+			farm.larder_changed.emit()
+			if late.playing():
+				problem = "Coming back to the farm at stage 7 must play nothing."
+			late.free()
+		host.free()
+		return problem
+	)
+
+
+func test_leaving_mid_launch_leaves_nothing_behind() -> String:
+	return _with_launch(func(farm: GameStateScript, commands: Node, launch: ExportLaunch) -> String:
+		if _export(farm, commands) != "":
+			return "Setup: the export must go."
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 2.0)
+		var camera: IsoCamera = launch.camera
+		if camera.v_offset < 1.0:
+			return "Setup: the view should be up."
+		_root().remove_child(launch)
+		if launch.playing() or _left(launch) != 0 or not is_zero_approx(camera.v_offset):
+			return "Leaving must end the launch and put the view back (%.3f m)." % camera.v_offset
+		_root().add_child(launch)
+		farm.larder_changed.emit()
+		return "" if not launch.playing() else "Coming back must not start it again."
+	)
+
+
+func test_a_load_mid_launch_ends_it() -> String:
+	return _with_launch(func(farm: GameStateScript, commands: Node, launch: ExportLaunch) -> String:
+		if _export(farm, commands) != "":
+			return "Setup: the export must go."
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S)
+		farm.farm_loaded.emit()
+		return "" if not launch.playing() and _left(launch) == 0 else "A load must end the launch."
+	)
+
+
+func test_the_view_looks_up_and_a_key_brings_it_back() -> String:
+	return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
+		launch.play()
+		_run_to(launch, ExportLaunch.IGNITION_AT_S - 0.1)
+		if not is_zero_approx(launch.camera.v_offset):
+			return "The view must hold still through the count."
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 2.0)
+		if absf(launch.camera.v_offset - ExportLaunch.LOOK_UP_M) > 0.01:
+			return "The view should be %.1f m up, is %.3f." % [ExportLaunch.LOOK_UP_M, launch.camera.v_offset]
+		var pressed: float = launch._t
+		Input.action_press(&"rover_forward")
+		_run_to(launch, pressed + ExportLaunch.LOOK_RETURN_S + 0.1)
+		Input.action_release(&"rover_forward")
+		if launch.camera.v_offset != 0.0:
+			return "A key press must bring the view back, still %.3f m up." % launch.camera.v_offset
+		_run_to(launch, pressed + 1.0)
+		if launch.camera.v_offset != 0.0:
+			return "The view must stay with the player once a key was pressed."
+		if not launch.playing():
+			return "A key press moves the view only; the rocket flies on."
+		# Untouched, the view comes back by itself.
+		launch.play()
+		_run_to(launch, ExportLaunch.DONE_AT_S - 0.1)
+		if launch.camera.v_offset != 0.0:
+			return "The view must come back once the rocket is gone."
+		# Someone already on the move is left alone.
+		launch.play()
+		Input.action_press(&"rover_forward")
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 1.0)
+		Input.action_release(&"rover_forward")
+		return "" if launch.camera.v_offset == 0.0 else "The view must not move for a player who is driving."
+	)
+
+
+func test_far_from_the_pad_the_climb_passes_the_screen_and_the_view_stays() -> String:
+	return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
+		if not launch.pad_in_view():
+			return "The slab must be in view from the terminal."
+		launch.camera.target.global_position = ON_FARM
+		if launch.pad_in_view():
+			return "The slab must be out of view from the farm."
+		launch.play()
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 0.1)
+		if launch._far == null:
+			return "A far player should see the climb go past."
+		var half := Vector2(launch.camera.size * 16.0 / 9.0, launch.camera.size) * 0.5
+		var seen: int = 0
+		while launch._t < ExportLaunch.GONE_AT_S - 0.05:
+			launch.step(0.05)
+			var away: Vector3 = launch._far.global_position - ON_FARM
+			var at := Vector2(away.dot(launch.camera.global_basis.x), away.dot(launch.camera.global_basis.y))
+			if at.length() < 5.0:
+				return "The far rocket must keep off the player, came to %s." % at
+			seen += int(absf(at.x) < half.x and absf(at.y) < half.y)
+		if seen < 30:
+			return "The far rocket was on screen for only %d of its steps." % seen
+		return "" if launch.camera.v_offset == 0.0 else "The view must not move for a far player."
+	)
+
+
+func test_nothing_collides_and_reduced_effects_calm_it() -> String:
+	return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
+		launch.play()
+		_run_to(launch, ExportLaunch.LIFTOFF_AT_S + 0.5)
+		if not launch.find_children("*", "CollisionObject3D", true, false).is_empty():
+			return "The rocket must not collide with anything."
+		var trail: int = launch._trail.amount
+		var dust: int = launch._dust.amount
+		GameSettings.set_reduced_effects(true)
+		launch.play()
+		if launch._trail.amount >= trail or launch._dust.amount >= dust:
+			return "Reduced effects must mean less dust and trail."
+		# With no shake the view only ever rises.
+		var last: float = 0.0
+		while launch._t < ExportLaunch.GONE_AT_S - 0.1:
+			launch.step(0.02)
+			if launch.camera.v_offset < last:
+				return "Reduced effects must not shake the view."
+			last = launch.camera.v_offset
+		return "" if last > 1.0 else "Reduced effects should still look up."
+	)
+
+
+func test_the_count_holds_at_one_second_and_states_its_uncertainty() -> String:
+	var shown: Array[String] = []
+	for i: int in int(ExportLaunch.DONE_AT_S * 20.0):
+		var text: String = ExportLaunch.count_text(i * 0.05)
+		if text != "" and (shown.is_empty() or shown[-1] != text):
+			shown.append(text)
+	if shown != ["5 s", "4 s", "3 s", "2 s", ExportLaunch.HOLD_READING]:
+		return "The count reads %s" % [shown]
+	for key: String in ["count", "hold", "lin", "kestrel"]:
+		var line: String = ExportLaunch.line(key)
+		if line == "" or line.contains("{") or line.contains("PLACEHOLDER"):
+			return "The %s line is not ready to show: '%s'" % [key, line]
+	if not ExportLaunch.line("hold").contains(ExportLaunch.HOLD_READING):
+		return "SPACEFLUX-SI must state the reading the sign shows."
+	return ""
+
+
+func test_the_farm_scene_has_it_wired_to_the_phone_and_camera() -> String:
+	var held: Dictionary = GameState.larder_state
+	GameState.larder_state = SHIPPED.duplicate(true)
+	var scene: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	_root().add_child(scene)
+	var launch := scene.find_child("ExportLaunch", true, false) as ExportLaunch
+	var problem: String = ""
+	if launch == null or launch.camera == null:
+		problem = "The farm must hold an ExportLaunch with its camera."
+	else:
+		GameState.larder_state["stage"] = 7
+		GameState.larder_changed.emit()
+		var hud: FieldPhoneHUD = scene.get_node("%FieldPhoneHUD") as FieldPhoneHUD
+		if not launch.playing():
+			problem = "The farm's launch must follow GameState."
+		elif not ExportLaunch.line("count") in Array(hud._log_lines):
+			problem = "The phone must show the count line."
+	_root().remove_child(scene)
+	scene.free()
+	GameState.larder_state = held
+	return problem
