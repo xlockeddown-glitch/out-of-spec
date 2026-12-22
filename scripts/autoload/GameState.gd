@@ -31,6 +31,7 @@ signal debris_judged_changed
 signal phobos_finds_changed  # a Phobos depth-1 find was taken today
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
+signal fish_market_changed  # fish_market changed: a catch was sold
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
 signal prospecting_changed  # prospect_log changed (slice 328B)
 ## Slice 331 hook: a dish chosen to show off at home (display_dish). Nothing places it yet.
@@ -1016,6 +1017,9 @@ var fish_bags: Dictionary = {}
 ## the once-only XP sources each player was paid { player: { source: true } }. Saved.
 var fish_next_id: int = 0
 var fish_paid: Dictionary = {}
+## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
+## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
+var fish_market: Dictionary = {}
 ## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
 ## (t = when, in msec), and when each player last had one.
 var _fish_bites: Dictionary = {}
@@ -1056,6 +1060,17 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
 	return got
+
+
+## Host: sells one fish from the player's own bag, or with no `fish_id` every one of that kind but
+## the best. Returns { ok, reason, credits, sold }; a guest takes the `sold` ids out of its own copy
+## (Fishing.apply_sale). By kind, since a guest may not send a long list (CoopSession.plain_arguments).
+func sell_fish(species_id: String, fish_id: String, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "reason": "Only the host sells fish.", "credits": 0, "sold": [] }
+	return Fishing.sell(self, _player(player_id), species_id, fish_id)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -1359,7 +1374,8 @@ const MAX_KEPT_GATES: int = 64
 const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
-const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+const SAVED_LATER: Array[String] = ["fish_market",
+	"traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
@@ -4027,6 +4043,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_skill_xp.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
 			fish_paid.erase(player_id)
