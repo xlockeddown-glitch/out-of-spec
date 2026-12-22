@@ -1,0 +1,100 @@
+class_name QuestQueue
+extends RefCounted
+## Paces the quests that open by the calendar alone, so a new farm gets one or two things to
+## do at a time. Pure rules: QuestEngine.update() asks, on a full offering look (a morning, or
+## a farm being started).
+##
+## Queued: a farm quest that no act of a player opens. It has no gates, its offer is `always`
+## or `day_at_least`, it closes on nothing, and it answers no other quest (`after`). A quest
+## may say it itself with "queue": true (Roz calls on a day of her own) or false (the word
+## about the first audit, which must come the evening before). Everything else is never held
+## back: quests a gate or an act opens, those with a last day, daily asks, players' own.
+##
+## A morning offers queued quests in the file's order while there is room (has_room). The
+## rest wait, and nothing is saved for it: the farm's entries say what came when.
+##
+## `after` on a quest, { quest id: step id or "" }: two givers want the same act, so this one
+## waits until the first has had it: that step done, or with "" the whole quest. It never
+## waits for a quest that can't come any more.
+
+const FLAG: String = "queue"
+const AFTER: String = "after"
+## New quests with something left to do, a morning, whatever opened them [PLACEHOLDER].
+const NEW_A_MORNING: int = 2
+## With this many of the farm's quests open, the queue stands still [PLACEHOLDER].
+const FULL_AT: int = 5
+## A farm that stays full still gets the next one this many days after the last, so the
+## queue empties for a player who does nothing [PLACEHOLDER].
+const FULL_WAIT_DAYS: int = 4
+
+
+static func is_queued(quest: Dictionary) -> bool:
+	if str(quest.get("scope", QuestEngine.SCOPE_FARM)) != QuestEngine.SCOPE_FARM or QuestEngine.is_daily(quest) \
+			or quest.get("accept", false):
+		return false
+	if quest.has(FLAG):
+		return bool(quest[FLAG])
+	return (quest.get("gates", {}) as Dictionary).is_empty() and not quest.has(QuestEngine.ANY_GATE) \
+			and not quest.has(AFTER) and not quest.has("closed_when") \
+			and str((quest.get("offer", {}) as Dictionary).get("when", "always")) in ["always", "day_at_least"]
+
+
+## The queued quest the farm is offered now, of `all` in the file's order, or {}.
+static func next(farm: Node, all: Array[Dictionary], present: Array[String]) -> Dictionary:
+	if not has_room(farm, all):
+		return {}
+	for quest: Dictionary in all:
+		if is_queued(quest) and not farm.quest_state.has(str(quest["id"])) and QuestEngine.is_offered(farm, quest, present):
+			return quest
+	return {}
+
+
+## Counts the farm's own quests alone: a player's own are nobody else's business.
+static func has_room(farm: Node, all: Array[Dictionary]) -> bool:
+	var today: int = GameClock.get_day_index()
+	var open: int = 0
+	var fresh: int = 0
+	var last: int = -FULL_WAIT_DAYS
+	for quest: Dictionary in all:
+		var entry: Variant = farm.quest_state.get(str(quest["id"]))
+		if not entry is Dictionary:
+			continue
+		if is_queued(quest):
+			last = maxi(last, int(entry["accepted"]))
+		if int(entry["done"]) < 0:
+			open += 1
+			if int(entry["accepted"]) == today:
+				fresh += 1
+	return fresh < NEW_A_MORNING and (open < FULL_AT or today - last >= FULL_WAIT_DAYS)
+
+
+## Whether another giver's quest still has to have the act this one is about.
+static func waits(farm: Node, quest: Dictionary) -> bool:
+	var after: Dictionary = quest.get(AFTER, {})
+	for id: String in after:
+		var first: Dictionary = DataManager.get_record(QuestEngine.TABLE, id, QuestEngine.SECTION)
+		var entry: Variant = farm.quest_state.get(id)
+		if entry is Dictionary:
+			if int(entry["done"]) < 0 and not str(after[id]) in entry["steps_done"]:
+				return true
+		elif not first.is_empty() and not QuestEngine.offer_lapsed(first.get("offer", {}), farm.quest_state):
+			return true
+	return false
+
+
+## "" or what is wrong with a quest's `queue` or `after`, for QuestEngine.data_problem().
+static func problem(quest: Dictionary) -> String:
+	if quest.has(FLAG) and not quest[FLAG] is bool:
+		return "'queue' must be true or false."
+	if not quest.has(AFTER):
+		return ""
+	if not quest[AFTER] is Dictionary or (quest[AFTER] as Dictionary).is_empty():
+		return "'after' is not a dictionary of quests, or is empty."
+	for id: Variant in quest[AFTER]:
+		var first: Dictionary = DataManager.get_record(QuestEngine.TABLE, str(id), QuestEngine.SECTION)
+		if first.is_empty() or str(id) == str(quest.get("id", "")) or str(first.get("scope", QuestEngine.SCOPE_FARM)) != QuestEngine.SCOPE_FARM:
+			return "'after' names '%s', which is not another quest of the farm's." % str(id)
+		var step: Variant = quest[AFTER][id]
+		if not step is String or (step != "" and not (first["steps"] as Array).any(func(row: Dictionary) -> bool: return row.get("id") == step)):
+			return "'after' names a step of '%s' that it does not have." % str(id)
+	return ""

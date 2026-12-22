@@ -231,6 +231,9 @@ static func refusal(farm: Node, id: String) -> String:
 static func offer(farm: Node, day: int) -> void:
 	var state: Dictionary = farm.recal_state
 	var tier: int = int(num("offer_tier", 2.0))
+	# A way back is for a farm that has been somewhere: one whose players have calibrated.
+	if not (farm.cal_log as Array).any(func(row: Dictionary) -> bool: return bool(row.get("traceable", false)) and str(row.get("performed_by", "")) != farm.MANAGER_ID):
+		return
 	if FarmCommands.guest or state["offered"] or is_running(farm) or farm.exposure_tier < tier \
 			or DriftExposure.tier_for(DriftExposure.of(farm, day)["pct"]) < tier:
 		return
