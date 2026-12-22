@@ -148,7 +148,7 @@ func test_the_farms_e_finds_them() -> String:
 		var person: Vector2 = CollapseCase.spot(GameState)
 		var door: Vector2 = DoorGrease.spot()
 		for near: Vector2 in [person, door]:
-			var at: Vector2 = near.lerp(person if near == door else door, 0.2)
+			var at: Vector2 = near.lerp(person if near == door else door, 0.42)
 			CoopWalkers.out[me] = [at.x, 0.0, at.y, 0.0, 0.0]
 			if DoorGreaseUI.reach_problem() != "":
 				_problem("The door should be in reach from %s." % at)

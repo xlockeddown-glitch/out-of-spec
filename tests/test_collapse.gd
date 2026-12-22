@@ -181,11 +181,13 @@ func test_all_calibrated_in_time_and_an_older_recall() -> String:
 		if not farm.suspect_units.is_empty() or not _said(farm, from, CollapseCase.line("collapse_redone")):
 			return "Nothing to redo: %s" % [Base.lines_since(farm, from)]
 		farm.certainty_state = {}
-		Base.set_day(6)
+		Base.set_day(7)
 		Rules.reach(farm, "subscribed")
 		Rules.let_go(farm, HYGRO)
 		CertaintyCase._put_on(farm, today())
 		farm.suspect_units[HYGRO] = 3
+		if CertaintyCase.touched(farm) != [HYGRO]:
+			return "The hygrometer should be among the recalled."
 		wonky(farm)
 		return "" if farm.suspect_units == { HYGRO: 3 } else "An older recall keeps its day: %s" % farm.suspect_units)
 
@@ -394,7 +396,7 @@ func test_who_may_and_from_where() -> String:
 			return "Not from over there."
 		walk_up(farm)
 		for who: String in [farm.MANAGER_ID, "player_9", ""]:
-			if farm.walk_in_step("take", 12, who).ok:
+			if farm.walk_in_step("take", 12, who).line != CollapseCase.line("players_only"):
 				return "'%s' isn't a player here." % who
 		FarmCommands.guest = true
 		var guest: Dictionary = farm.walk_in_step("take", 12)

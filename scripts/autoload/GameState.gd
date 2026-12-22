@@ -3177,7 +3177,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	elif _untraceable_since_cal.has(instrument_id):
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
-	var wore_sticker: bool = traceable and CollapseCase.still_suspect(self).has(instrument_id)
+	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
 	if traceable:
 		suspect_units.erase(instrument_id)  # redone after a recall
 		# A standard's interval stays as it is, as at OIRM [ASSUMPTION].
