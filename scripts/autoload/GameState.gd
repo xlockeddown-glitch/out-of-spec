@@ -24,6 +24,7 @@ signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal marmalade_changed  # Repeat barrels (slice 394)
+signal door_changed  # The dome door test (slice 405)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -525,6 +526,12 @@ var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
 var marmalade_state: Dictionary = {}
 var marmalade_secret: Dictionary = {}
+## The dome door test (slice 405). The secret is the true leak, for the host only.
+var door_state: Dictionary = {}
+var door_secret: Dictionary = {}
+var door_stage: String:
+	get:
+		return DoorGrease.stage_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -682,7 +689,7 @@ var _untraceable_since_cal: Dictionary = {}
 var certificates: Dictionary = {}
 ## Every certificate issued, oldest first, founding stock included.
 var certificate_log: Array[Dictionary] = []
-## True once the farm has passed the OIRM master audit (lab 52, Accredited).
+## True once the farm has passed the OIRM master audit (lab 52, Trusted, 3 clean audits in a row).
 var master_audit_passed: bool = false
 ## Active or recent master audit state: {} when idle, else { status, start_day, days_done, cooldown_until, passed_day }.
 var master_audit: Dictionary = {}
@@ -1374,7 +1381,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1387,7 +1394,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder", "claim_stage", "barrel_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
+	"maybe_holder", "claim_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1726,6 +1733,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var run_problem: String = MarmaladeRun.save_problem(data)
 	if run_problem != "":
 		return run_problem
+	if data.has("door_state") and DoorGrease.problem(data["door_state"]) != "":
+		return DoorGrease.problem(data["door_state"])
+	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
+		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
@@ -2162,6 +2173,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	downstream_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
+	door_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	deimos_crates_changed.emit()
@@ -2267,6 +2279,8 @@ func put_farm(data: Dictionary) -> void:
 				BarrelCase.ensure_secret(self)
 		elif field == "marmalade_secret" and FarmCommands.guest:
 			marmalade_secret = {}
+		elif field == "door_secret" and FarmCommands.guest:
+			door_secret = {}
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -6905,6 +6919,11 @@ static func _mid_sentence(name: String) -> String:
 
 const MASTER_AUDIT_GATE: String = "master_audit"
 const MASTER_AUDIT_MORNINGS: int = 2  # [PLACEHOLDER]
+## Asking takes this band and this many clean audits in a row; passing awards MASTER_AUDIT_AWARD_BAND
+## (Ryan, 2026-12-05: the audit awards Accredited instead of requiring it).
+const MASTER_AUDIT_BAND: String = "Trusted"
+const MASTER_AUDIT_AWARD_BAND: String = "Accredited"
+const MASTER_AUDIT_CLEAN_STREAK: int = 3  # [PLACEHOLDER]
 const MASTER_AUDIT_COOLDOWN_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_INTERLOCK_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_LAB_XP: int = 1500  # [PLACEHOLDER]
@@ -6956,8 +6975,11 @@ func master_audit_problem() -> String:
 	var gate: String = lab_gate_problem(MASTER_AUDIT_GATE, "The master audit")
 	if gate != "":
 		return gate
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "The master audit needs Accredited credibility (currently %s)." % credibility_band()
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "The master audit needs %s credibility (currently %s)." % [MASTER_AUDIT_BAND, credibility_band()]
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "The master audit needs %s clean audits in a row (%s so far)." % [  # [PLACEHOLDER] wording
+			SP811.integer(MASTER_AUDIT_CLEAN_STREAK), SP811.integer(clean_audit_streak)]
 	var status: String = str(master_audit.get("status", ""))
 	if status == "booked" or status == "running":
 		return "A master audit is already %s." % status
@@ -6991,8 +7013,11 @@ func master_audit_button_text() -> String:
 		return "MASTER AUDIT (day %s)" % SP811.integer(int(master_audit.get("start_day", 0)))
 	if status == "running":
 		return "MASTER AUDIT (in progress)"
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "MASTER AUDIT (needs Accredited)"
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "MASTER AUDIT (needs %s)" % MASTER_AUDIT_BAND
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "MASTER AUDIT (%s of %s clean audits)" % [  # [PLACEHOLDER] wording
+			SP811.integer(clean_audit_streak), SP811.integer(MASTER_AUDIT_CLEAN_STREAK)]
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
@@ -7154,7 +7179,20 @@ func _run_master_audit(day: int) -> void:
 		give_lab_xp(MASTER_AUDIT_LAB_XP)
 	post_phone("OIRM MASTER AUDIT PASSED: Both mornings clean. Credited %s CR and %s lab XP." % [
 		SP811.integer(MASTER_AUDIT_CREDITS), SP811.integer(MASTER_AUDIT_LAB_XP)])
+	if first_pass:
+		_award_master_audit_band()
 	oirm_changed.emit()
+
+
+## Passing lifts credibility to the award band's own minimum (data/economy.json) and never lowers it.
+func _award_master_audit_band() -> void:
+	var index: int = _band_index_named(MASTER_AUDIT_AWARD_BAND)
+	var bands: Array[Dictionary] = _cred_bands()
+	if index >= bands.size():
+		return  # no such band in the data
+	var short_by: int = int(bands[index].get("min_points", 0)) - credibility
+	if short_by > 0:
+		change_credibility(short_by, "master audit passed")  # [PLACEHOLDER] wording
 
 
 ## Traceability check for a unit during the master audit: excuses overdue when
@@ -11273,6 +11311,8 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
 	_prospect_xp(who, ProspectRules.find_activity(PhobosDepth.ZONE, str(find["kind"]), false, false, skill_level("prospecting", who)), find_id)
+	if find_id == PhobosDepth.block_find_id(world_seed, today):
+		_find_moon_block(Shuttle.PHOBOS, who)
 	phobos_finds_changed.emit()
 	return ""
 
@@ -12049,6 +12089,8 @@ func open_deimos_crate(crate_id: String, layout_day: int, player_id: String = ""
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.DEIMOS + ":" + str(crate["kind"]))
+	if crate_id == DeimosDepth.block_crate_id(world_seed, today):
+		_find_moon_block(Shuttle.DEIMOS, who)
 	deimos_crates_changed.emit()
 	return ""
 
@@ -14227,6 +14269,14 @@ func _find_block_at(at: Vector2i, player_id: String = "") -> bool:
 	_award_xp("find_block", player_id)
 	blocks_changed.emit()
 	return true
+
+
+## Records the low-expansion block that a moon's find holds, beside the find's own pay.
+## Nothing once the 81-piece set is full, as in the other zones' caches.
+func _find_moon_block(moon: String, player_id: String) -> void:
+	var cell: Variant = LowExpansionBlocks.next_cell(world_seed, moon, found_blocks)
+	if cell is Vector2i:
+		_find_block_at(cell, player_id)
 
 
 const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
@@ -16472,7 +16522,23 @@ func marmalade_load(batch: int = -1, player_id: String = HOST_PLAYER_ID) -> Dict
 
 
 func marmalade_sell(batch: int = -1, carrier: String = "", player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
+	var sold: Dictionary = MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
+	if sold.ok:
+		claim_quests()  # The first drum is what makes Bram ask about the door (slice 405).
+	return sold
+
+
+## The dome door test (slice 405).
+func door_hold(hours: float, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.hold(self, player_id, hours, step)
+
+
+func door_grease(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.grease(self, player_id, step)
+
+
+func door_wipe(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.wipe(self, player_id, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
