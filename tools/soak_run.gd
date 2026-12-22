@@ -83,6 +83,7 @@ func make_farmer(who: String, kind: String) -> RefCounted:
 	var made: RefCounted = Farmer.new()
 	made.start(who, kind, commands, words, world_seed)
 	made.due_dates_only = options.has("stickers")
+	made.odd_jobs = 60 if options.has("odds") else 0
 	made.after = _after
 	made.run_clock = run_clock
 	made.set_scene = set_scene
@@ -238,6 +239,8 @@ func replay_check() -> void:
 	GameState.update_quests_on_load()
 	GameClock.skip_to_next_morning()
 	for row: String in Checks.differences(went, GameState.farm_to_dict(), "", 12):
+		if row.begins_with("/rover_transforms/"):
+			continue  # nudged off a rock, as in morning()
 		fault("a loaded farm goes on differently", row)
 	problem = SaveGame.restore(before)
 	GameState.update_quests_on_load()

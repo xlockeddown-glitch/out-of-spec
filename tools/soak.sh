@@ -66,7 +66,7 @@ case "$kind" in
 		for seed in 1 2 3; do for farmer in careful forgetful random; do
 			room; play "$repo" soak.gd "$farmer-$seed" "farmer=$farmer" "seed=$seed" days=100 views &
 		done; done
-		for farmer in careful random; do room; play "$repo" soak.gd "$farmer-open-4" "farmer=$farmer" seed=4 days=100 unlocked views & done
+		for farmer in careful random; do room; play "$repo" soak.gd "$farmer-open-4" "farmer=$farmer" seed=4 days=100 unlocked odds views & done
 		room; play "$repo" soak.gd stickers-1 farmer=careful stickers seed=1 days=100 &
 		wait
 		with_guest coop-1 farmer=careful guest=careful seed=1 days=20 &

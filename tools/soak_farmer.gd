@@ -17,6 +17,8 @@ const Stories: GDScript = preload("res://tools/soak_stories.gd")
 var stories: Dictionary = {}
 
 var who: String = ""
+## Each day it also asks this many times, on the farm and in the dome, for something it has never got done.
+var odd_jobs: int = 0
 ## A careful farmer who goes by the stickers alone and does nothing extra before an audit.
 var due_dates_only: bool = false
 var kind: String = CAREFUL
@@ -252,6 +254,8 @@ func play_day(day: int) -> void:
 		return
 	await fields()
 	wait(30.0)
+	if odd_jobs > 0:
+		await try_the_rest()
 	if kind == CAREFUL:
 		await calibrate_what_is_due()
 	await jobs()
@@ -935,6 +939,17 @@ func random_day() -> void:
 		await act(action, random_arguments(action))
 		if GameClock.get_day_index() != day:
 			return
+
+
+## What this farmer never got done so far, with the random farmer's words: twice for each, here and in the dome.
+func try_the_rest() -> void:
+	for here: int in 2:
+		if here == 1 and not await to_dome():
+			return
+		for i: int in odd_jobs:
+			var action: StringName = _one(commands.ACTIONS)
+			if int(tally.get(action, [0, 0])[1]) == 0 and not action in [&"book_shuttle", &"book_expedition", &"book_long_haul", &"go_to_bed"]:
+				await act(action, random_arguments(action))
 
 
 func wander() -> void:
