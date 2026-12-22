@@ -323,7 +323,7 @@ static func withdrawn_by(farm: Node, proposal: Dictionary) -> String:
 		return "withdrawn_standard"
 	# Accepting calibrates against the unit's standard as it is now: a proposal that names another kit is stale.
 	if proposal["state"] == OPEN and farm.get_sensor(target).calibrated_by != proposal["standard_id"]:
-		return "withdrawn_standard"
+		return "withdrawn_changed"
 	return ""
 
 

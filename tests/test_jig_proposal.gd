@@ -690,7 +690,7 @@ func test_a_proposal_naming_a_standard_the_unit_no_longer_uses_is_withdrawn() ->
 		if other == "":
 			return "The test needs a second standard."
 		gs.get_sensor(TARGET).calibrated_by = other  # as a save from before the standards changed loads
-		if not JigProposal.open_one(gs, ROBOT).is_empty() or JigProposal.withdrawn_by(gs, gs.robot_proposals[ROBOT]) != "withdrawn_standard":
+		if not JigProposal.open_one(gs, ROBOT).is_empty() or JigProposal.withdrawn_by(gs, gs.robot_proposals[ROBOT]) != "withdrawn_changed":
 			return "A card naming the old kit must not stand."
 		_tick(gs, 7.04)
 		return "" if gs.robot_proposals.is_empty() else "It is dropped, not signed against the new standard.")
