@@ -38,7 +38,7 @@ const LENS_M: float = 3.5
 ## The right end of what stands at the back left of each tank model, in its voxels from the middle.
 const HIDE_ENDS: Dictionary[String, float] = { "terrarium.glb": -1.0, "sentinel_crib.glb": -0.75 }
 ## From her middle to the glass or the hide beside her, in her leg spans: she stands with her legs askew.
-const BESIDE: float = 0.4
+const BESIDE: float = 0.44
 const TURN_DAY: float = -14.0
 ## Where a ground one stands first when she comes out, in shares of the inside, as TankRoom.STANDS_AT.
 const DUSK_AT := Vector2(0.0, 0.06)
