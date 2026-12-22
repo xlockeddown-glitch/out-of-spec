@@ -110,6 +110,7 @@
     "three_veins": { "veins": "olympus_pad" },
     "dry_boots": { "cross": "aquifer_pad" },
     "calibrating_chet": { "call": "cal_lab", "guesses": "cal_lab", "name": "cal_lab", "judge": "cal_lab", "measure": "cal_lab", "settle": "cal_lab" },
+    "three_shifts_as_chet": { "start": "cal_lab", "soup": "cal_lab", "air": "cal_lab", "dish": "cal_lab", "door": "cal_lab" },
     "r1_reads_light": { "ask": "cal_lab", "mass": "cal_lab", "rest": "cal_lab", "effect": "cal_lab", "file": "cal_lab" },
     "form_t4": { "sign": "cal_lab", "as_found": "cal_lab", "kettle": "cal_lab" },
     "bad_air_good_ground": { "meet": "laundry_pod", "read": "laundry_pod", "bottles": "laundry_pod", "correct": "laundry_pod", "why": "laundry_pod", "sign": "laundry_pod" },

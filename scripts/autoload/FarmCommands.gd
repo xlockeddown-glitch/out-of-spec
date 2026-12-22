@@ -15,6 +15,7 @@ const ACTIONS: Array[StringName] = [
 	&"plant_balance", &"plant_deliver",
 	&"downstream_talk", &"downstream_water", &"downstream_old_one",
 	&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure", &"chet_notch", &"chet_lever",
+	&"hut_start", &"hut_leave", &"hut_lever", &"hut_scale", &"hut_odd", &"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door",
 	&"old_std_hear", &"old_std_run", &"old_std_call", &"old_std_effect", &"old_std_file",
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
@@ -120,7 +121,10 @@ var _waiting_id: int = 0
 ## air or a map was used in a cave (the guest has it already). Each has
 ## a wait flag of its own (_waiting_side), so it never blocks a gameplay command
 ## (a trade) and a gameplay command never blocks it.
-const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid"]
+## hut_leave goes with closing the hut's screen, also while a job there is still being answered. It is
+## never held back, not even by another one: the host takes commands in the order they were sent, so
+## it can't pass the take it follows, and it does nothing for a player who has no seat.
+const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid", &"hut_leave"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -178,6 +182,8 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return _bad_request(action, checked)
 	if not remote.is_valid():
 		return "Not connected to the host."
+	if action == &"hut_leave":
+		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
 		return "Still waiting for the host."
@@ -228,6 +234,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return refusal(action, OldStandards.line("not_here"))
 	if reason == "" and str(action).begins_with("chet_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, ChetCase.line("not_here"))
+	if reason == "" and str(action).begins_with("hut_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, HutCase.line("not_here"))
 	if reason == "" and action == &"certainty_step" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, CertaintyCase.line("not_here"))
 	if reason == "" and str(action).begins_with("recal_") and _farm().place_of(player_id) != ZonePresence.DOME:

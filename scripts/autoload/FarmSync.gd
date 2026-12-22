@@ -98,6 +98,7 @@ const SHOWN_BY: Dictionary = {
 	&"short_changed": ["short_state"],
 	&"old_std_changed": ["old_std_state"],
 	&"chet_changed": ["chet_state"],
+	&"hut_changed": ["hut_state", "hut_holder"],
 	&"recal_changed": ["recal_state"],
 	&"marmalade_changed": ["marmalade_state"],
 	&"door_changed": ["door_state"],
@@ -112,7 +113,7 @@ const SHOWN_BY: Dictionary = {
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder"]
 ## These also show the day.
 const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed"]
 ## The variables some of them carry.
@@ -131,6 +132,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	SaveGame.saving.emit()  # rovers say where they are
 	var snapshot: Dictionary = farm.farm_to_dict()
 	snapshot["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
+	snapshot["hut_holder"] = farm.hut_holder
 	snapshot["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
 	snapshot.erase("claim_secret")
@@ -141,6 +143,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot.erase("marmalade_secret")
 	snapshot.erase("old_std_secret")  # The old standards' true errors are the host's alone.
 	snapshot.erase("chet_secret")  # How far off Chet's eye is, and what is in his drum, are the host's alone.
+	snapshot.erase("hut_secret")  # So is everything in his hut that nobody has measured yet.
 	snapshot.erase("door_secret")  # The dome door's true leak is the host's alone (slice 405).
 	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
@@ -217,6 +220,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 		return got["problem"]
 	var before: Dictionary = farm.farm_to_dict()
 	before["maybe_holder"] = farm.maybe_holder
+	before["hut_holder"] = farm.hut_holder
 	before["well_crew"] = (farm.well_crew as Dictionary).duplicate()
 	# Compare the guest's live table even if a clock packet already advanced its day.
 	before["_debris_judged"] = farm.get("_debris_judged")
@@ -251,6 +255,8 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 		return { "problem": CoopSession.REASONS["version"] }
 	if not got["data"]["farm"].get("maybe_holder", "") is String:
 		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
+	if not got["data"]["farm"].get("hut_holder", "") is String:
+		return { "problem": "The host sent a bad hut shift." }  # [PLACEHOLDER]
 	var problem: String = _clock_problem(got["data"]["clock"])
 	if problem == "":
 		problem = WellRig.crew_problem(got["data"]["farm"].get("well_crew", {}))

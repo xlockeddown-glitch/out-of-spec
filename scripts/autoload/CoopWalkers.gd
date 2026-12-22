@@ -1189,6 +1189,8 @@ func _on_player_left(player_id: String) -> void:
 			drop_passengers(owned_rover)
 		if farm.get("well_crew"):
 			WellRig.tidy(farm)
+		if farm.get("hut_holder") == player_id:
+			HutCase.free_seat(farm)
 
 
 func _on_player_joined(_player_id: String) -> void:
