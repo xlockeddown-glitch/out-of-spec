@@ -176,6 +176,7 @@ func test_kestrels_sell_button() -> String:
 		var credits: int = GameState.credits
 		if not case_ui._sell_button.visible or case_ui._sell_button.text != "SELL 6 SLINGS FROM YOUR PAIRING TANK  (120 CR)":
 			return "The slings must be on offer: '%s'." % case_ui._sell_button.text
+		case_ui._sell_button.grab_focus()  # as a click or a pad does
 		var refused: String = await helper._press(case_ui._sell_button)
 		if refused != "" or GameState.credits != credits or not case_ui._sell_button.text.begins_with("PRESS AGAIN") or not case_ui._sell_button.has_focus():
 			return "The first press only arms it: %s '%s'." % [refused, case_ui._sell_button.text]
