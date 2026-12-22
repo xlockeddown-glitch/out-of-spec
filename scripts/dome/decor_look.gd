@@ -12,20 +12,20 @@ const HEIGHTS: Dictionary = {
 	"decor_dear_certificates": 1.1, "decor_dear_clock": 2.0, "decor_dear_telescope": 1.6,
 	"decor_dear_fireplace": 1.5, "decor_dear_model": 1.0, "decor_dear_piano": 1.35,
 }
-const WOOD := Color("8a5a38")
-const WOOD_DARK := Color("54331f")
-const WOOD_PALE := Color("b98a5e")
-const BRASS := Color("c9a24c")
-const CREAM := Color("ece0c6")
-const PAPER := Color("f6f1e4")
-const INK := Color("2a2622")
-const STONE := Color("8b8680")
-const STONE_DARK := Color("5e5a57")
-const MARS := Color("b0623c")
-const MARS_DARK := Color("8c4a2d")
-const LEAF := Color("4d7a3e")
-const ORANGE := Color("d9803a")
-const LAMP := Color("ffe2ad")
+const WOOD := Color("#8A5A38")
+const WOOD_DARK := Color("#54331F")
+const WOOD_PALE := Color("#B98A5E")
+const BRASS := Color("#C9A24C")
+const CREAM := Color("#ECE0C6")
+const PAPER := Color("#F6F1E4")
+const INK := Color("#2A2622")
+const STONE := Color("#8B8680")
+const STONE_DARK := Color("#5E5A57")
+const MARS := Color("#B0623C")
+const MARS_DARK := Color("#8C4A2D")
+const LEAF := Color("#4D7A3E")
+const ORANGE := Color("#D9803B")
+const LAMP := Color("#FFE2AD")
 const FRAMES: int = 12
 
 
@@ -147,7 +147,7 @@ class SmallFarm extends Node3D:
 			var ground: Rect2 = one[0]
 			var flat: bool = Structures.family_of(one[1]) == "path"
 			var tall: float = 0.008 if flat else maxf(LEAST_SIZE, Structures.height_of(one[1]) * scale_by * 2.0)
-			var color: Color = { "greenhouse": Color("cfe0d2"), "path": STONE, "planter": LEAF, "light": LAMP }.get(Structures.family_of(one[1]), WOOD_PALE)
+			var color: Color = { "greenhouse": Color("#CFE0D2"), "path": STONE, "planter": LEAF, "light": LAMP }.get(Structures.family_of(one[1]), WOOD_PALE)
 			shapes.box(place.call(ground.get_center(), tall * 0.5), Vector3(maxf(LEAST_SIZE, ground.size.x * 0.85 * scale_by), tall, maxf(LEAST_SIZE, ground.size.y * 0.85 * scale_by)), color)
 		for rover: Variant in GameState.rover_transforms:
 			var stands: Variant = GameState.rover_transforms[rover]
@@ -214,7 +214,7 @@ static func _jars(shapes: Shapes) -> void:
 		shapes.box(Vector3(0, y, 0), Vector3(1.24, 0.04, 0.36), WOOD_DARK)
 		for jar: int in 10:
 			var x: float = -0.53 + jar * 0.118
-			shapes.rod(Vector3(x, y + 0.11, 0.05), 0.045, 0.17, Color("c9762a") if (jar + shelf) % 3 != 0 else Color("a85a22"))
+			shapes.rod(Vector3(x, y + 0.11, 0.05), 0.045, 0.17, Color("#C9762B") if (jar + shelf) % 3 != 0 else Color("#A85A22"))
 			shapes.rod(Vector3(x, y + 0.21, 0.05), 0.047, 0.03, BRASS)
 			shapes.box(Vector3(x, y + 0.11, 0.094), Vector3(0.05, 0.06, 0.01), PAPER)
 	shapes.box(Vector3(0, 1.49, 0), Vector3(1.32, 0.05, 0.4), WOOD_DARK)
@@ -239,10 +239,10 @@ static func _globe(shapes: Shapes) -> void:
 static func _rug(shapes: Shapes) -> void:
 	shapes.box(Vector3(0, 0.008, 0), Vector3(2.0, 0.016, 1.3), WOOD_DARK)
 	shapes.box(Vector3(0, 0.012, 0), Vector3(1.88, 0.018, 1.18), CREAM)
-	shapes.box(Vector3(0, 0.014, 0), Vector3(1.76, 0.02, 1.06), Color("cdb896"))
-	var dark := Color("37251d")
+	shapes.box(Vector3(0, 0.014, 0), Vector3(1.76, 0.02, 1.06), Color("#CDB896"))
+	var dark := Color("#37251D")
 	shapes.rod(Vector3(0, 0.018, -0.2), 0.17, 0.024, dark)
-	shapes.rod(Vector3(0, 0.018, 0.1), 0.13, 0.026, Color("5a3a28"))
+	shapes.rod(Vector3(0, 0.018, 0.1), 0.13, 0.026, Color("#5A3A28"))
 	for side: float in [-1.0, 1.0]:
 		for leg: int in 4:
 			var lean: float = [-0.75, -0.25, 0.25, 0.75][leg]
@@ -265,13 +265,13 @@ static func _strip(shapes: Shapes, from: Vector3, to: Vector3, wide: float, colo
 
 
 static func _tree(shapes: Shapes) -> void:
-	shapes.rod(Vector3(0, 0.22, 0), 0.32, 0.44, Color("a8623f"))
-	shapes.rod(Vector3(0, 0.43, 0), 0.36, 0.06, Color("8c4a2d"))
+	shapes.rod(Vector3(0, 0.22, 0), 0.32, 0.44, Color("#A8623F"))
+	shapes.rod(Vector3(0, 0.43, 0), 0.36, 0.06, Color("#8C4A2D"))
 	shapes.rod(Vector3(0, 0.45, 0), 0.31, 0.05, INK)
 	shapes.rod(Vector3(0, 0.8, 0), 0.045, 0.75, WOOD_DARK)
 	var crown: Array[Vector3] = [Vector3(0, 1.45, 0), Vector3(0.28, 1.3, 0.1), Vector3(-0.27, 1.32, 0.08), Vector3(0.05, 1.3, 0.28), Vector3(-0.05, 1.35, -0.26)]
 	for i: int in crown.size():
-		shapes.ball(crown[i], Vector3.ONE * (0.72 if i == 0 else 0.5), LEAF if i % 2 == 0 else Color("5f8f4a"))
+		shapes.ball(crown[i], Vector3.ONE * (0.72 if i == 0 else 0.5), LEAF if i % 2 == 0 else Color("#5F8F4B"))
 	for i: int in 14:
 		var around: float = i * 2.4
 		var up: float = 1.2 + fmod(i * 0.37, 1.0) * 0.45
@@ -284,7 +284,7 @@ static func _certificates(shapes: Shapes) -> void:
 	for i: int in FRAMES:
 		var at := Vector3(-0.78 + (i % 4) * 0.52, 0.36 - (i / 4) * 0.36, 0.03)
 		shapes.box(at, Vector3(0.46, 0.31, 0.04), BRASS if i % 5 == 0 else WOOD_DARK)
-		shapes.box(at + Vector3(0, 0, 0.015), Vector3(0.39, 0.24, 0.02), PAPER if i < earned else Color("7d6a55"))
+		shapes.box(at + Vector3(0, 0, 0.015), Vector3(0.39, 0.24, 0.02), PAPER if i < earned else Color("#7D6A55"))
 		if i < earned:
 			for line: int in 3:
 				shapes.box(at + Vector3(-0.02, 0.06 - line * 0.045, 0.026), Vector3(0.26 - line * 0.05, 0.012, 0.004), INK)
@@ -340,8 +340,8 @@ static func _fireplace(root: Node3D, shapes: Shapes) -> void:
 		shapes.rod(Vector3(x, 1.24, 0.05), 0.04, 0.1, BRASS)
 	# Lit from inside, in the color of every lamp in the house. It does not flicker.
 	for flame: Array in [[-0.14, 0.26], [0.0, 0.38], [0.15, 0.22]]:
-		glow(root, Vector3(flame[0], 0.14 + float(flame[1]) * 0.5, 0.02), Vector3(0.13, flame[1], 0.08), Color("ffc777"))
-	light(root, Vector3(0, 0.45, 0.45), 1.6, 3.0, Color("ffb56b"))
+		glow(root, Vector3(flame[0], 0.14 + float(flame[1]) * 0.5, 0.02), Vector3(0.13, flame[1], 0.08), Color("#FFC777"))
+	light(root, Vector3(0, 0.45, 0.45), 1.6, 3.0, Color("#FFB56B"))
 
 
 static func _table(shapes: Shapes) -> void:
@@ -353,7 +353,7 @@ static func _table(shapes: Shapes) -> void:
 
 
 static func _piano(shapes: Shapes) -> void:
-	var black := Color("241d1b")
+	var black := Color("#241D1B")
 	for foot: Vector3 in [Vector3(-0.5, 0.3, 0.3), Vector3(0.5, 0.3, 0.3), Vector3(-0.3, 0.3, -0.45)]:
 		shapes.rod(foot, 0.04, 0.6, black)
 	# The case, shorter on the treble side.
@@ -410,8 +410,8 @@ static func room(room_id: String, cells: Vector2i, cell_m: float, tall: float) -
 	var w: float = cells.x * cell_m
 	var d: float = cells.y * cell_m
 	var tones: Array = {
-		"sun_room": [Color("d9c3a0"), Color("cdb38c")], "cellar": [Color("6f6a66"), Color("625d5a")],
-		"long_room": [Color("8f6240"), Color("845837")],
+		"sun_room": [Color("#D9C3A0"), Color("#CDB38C")], "cellar": [Color("#6F6A66"), Color("#625D5B")],
+		"long_room": [Color("#8F6240"), Color("#845837")],
 	}.get(room_id, [WOOD, WOOD_DARK])
 	shapes.box(Vector3(w * 0.5, -0.1, d * 0.5), Vector3(w + 0.24, 0.16, d + 0.24), STONE_DARK if room_id == "cellar" else WOOD_DARK)
 	for x: int in cells.x:
@@ -426,16 +426,16 @@ static func room(room_id: String, cells: Vector2i, cell_m: float, tall: float) -
 			_long_room(root, shapes, w, d, tall)
 	shapes.draw(root)
 	# From where you look, so what stands there has a lit front.
-	light(root, Vector3(w * 0.5, tall * 0.7, d + 2.5), 0.7, w + 4.0, Color("ffeedd"))
+	light(root, Vector3(w * 0.5, tall * 0.7, d + 2.5), 0.7, w + 4.0, Color("#FFEEDD"))
 	return root
 
 
 ## Glass above a low sill, with the desert behind it.
 static func _sun_room(root: Node3D, shapes: Shapes, w: float, d: float, tall: float) -> void:
-	var white := Color("f1ebdf")
-	glow(root, Vector3(w * 0.5, tall * 0.47, -0.3), Vector3(w, tall * 0.9, 0.02), Color("d9a87c"))
-	shapes.ball(Vector3(w * 0.3, 0.3, -0.27), Vector3(w * 0.56, 1.5, 0.02), Color("bd7a52"))
-	shapes.ball(Vector3(w * 0.69, 0.3, -0.26), Vector3(w * 0.6, 1.1, 0.02), Color("a8623f"))
+	var white := Color("#F1EBDF")
+	glow(root, Vector3(w * 0.5, tall * 0.47, -0.3), Vector3(w, tall * 0.9, 0.02), Color("#D9A87C"))
+	shapes.ball(Vector3(w * 0.3, 0.3, -0.27), Vector3(w * 0.56, 1.5, 0.02), Color("#BD7A52"))
+	shapes.ball(Vector3(w * 0.69, 0.3, -0.26), Vector3(w * 0.6, 1.1, 0.02), Color("#A8623F"))
 	glow(root, Vector3(w * 0.7, tall * 0.76, -0.27), Vector3(0.2, 0.2, 0.02), PAPER)
 	shapes.box(Vector3(w * 0.5, 0.22, -0.08), Vector3(w + 0.24, 0.44, 0.16), white)
 	shapes.box(Vector3(w * 0.5, tall, -0.08), Vector3(w + 0.24, 0.12, 0.16), white)
@@ -448,7 +448,7 @@ static func _sun_room(root: Node3D, shapes: Shapes, w: float, d: float, tall: fl
 		for post: int in 3:
 			shapes.box(Vector3(x, tall * 0.5, d * (post + 1) / 3.0 - 0.05), Vector3(0.08, tall, 0.08), white)
 		shapes.box(Vector3(x, tall, d * 0.5), Vector3(0.08, 0.08, d), white)
-	light(root, Vector3(w * 0.5, tall + 0.6, d * 0.6), 1.7, 9.0, Color("fff1d8"))
+	light(root, Vector3(w * 0.5, tall + 0.6, d * 0.6), 1.7, 9.0, Color("#FFF1D8"))
 
 
 ## Courses of stone, two heavy posts, and a lamp between them.
@@ -472,12 +472,12 @@ static func _cellar(root: Node3D, shapes: Shapes, w: float, d: float, tall: floa
 		var x: float = w * (lamp + 0.5) / 3.0
 		shapes.box(Vector3(x, tall - 0.32, 0.08), Vector3(0.04, 0.2, 0.04), INK)
 		glow(root, Vector3(x, tall - 0.48, 0.1), Vector3(0.14, 0.18, 0.14))
-		light(root, Vector3(x, tall - 0.5, 0.75), 1.1, 5.0, Color("ffcf94"))
+		light(root, Vector3(x, tall - 0.5, 0.75), 1.1, 5.0, Color("#FFCF94"))
 
 
 ## Wood panels below, a plain wall above for whatever hangs there, and a row of picture lights.
 static func _long_room(root: Node3D, shapes: Shapes, w: float, d: float, tall: float) -> void:
-	shapes.box(Vector3(w * 0.5, tall * 0.5, -0.09), Vector3(w + 0.24, tall, 0.14), Color("ddccab"))
+	shapes.box(Vector3(w * 0.5, tall * 0.5, -0.09), Vector3(w + 0.24, tall, 0.14), Color("#DDCCAB"))
 	shapes.box(Vector3(w * 0.5, 0.36, -0.01), Vector3(w, 0.72, 0.04), WOOD)
 	shapes.box(Vector3(w * 0.5, 0.74, 0.0), Vector3(w, 0.06, 0.08), WOOD_DARK)
 	shapes.box(Vector3(w * 0.5, 0.06, 0.0), Vector3(w, 0.12, 0.06), WOOD_DARK)

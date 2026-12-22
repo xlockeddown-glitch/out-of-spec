@@ -188,6 +188,10 @@ func test_bought_rooms_make_no_award_harder_or_easier() -> String:
 	_fixtures._level(full, "decorating", 66)
 	_fixtures._expect(problems, full.place_decor(CHAIR, Vector3i(7, 4, 0), 0, ME), "")
 	_fixtures._expect(problems, "decor_fill_room" in full.house_state["xp"][ME]["paid"], true)
+	# With the old house full, a friend's piece in a bought room is no full house for them.
+	_fixtures._level(full, "decorating", 66, OTHER)
+	_fixtures._expect(problems, full.place_decor(CHAIR, Vector3i(3, 3, _floor(_rooms()[0])), 0, OTHER), "")
+	_fixtures._expect(problems, "decor_fill_room" in full.house_state["xp"][OTHER]["paid"], false)
 	_fixtures._done(full)
 	return "\n".join(problems)
 
@@ -375,7 +379,14 @@ func test_a_dear_piece_is_pressed_twice_too() -> String:
 				await _stays._frames()
 				if GameState.decor_stock(id) != before + 1:
 					return "Two presses should buy one %s." % id
-		return "")
+		var dear: String = str(_dear()[0]["id"])
+		var held: int = GameState.decor_stock(dear)
+		_press(house, "buy " + dear)
+		_press(house, "buy " + CHAIR)
+		await _stays._frames()
+		_press(house, "buy " + dear)
+		await _stays._frames()
+		return "" if GameState.decor_stock(dear) == held else "A chair in between takes the first press back.")
 
 
 ## The floor stays picked over a placement, and a floor this farm lacks can't be picked.
