@@ -141,20 +141,33 @@ func _ask_for_it(farm: GameStateScript) -> void:
 		farm.quests_changed.emit()
 
 
-## The guest holds no secret, and nothing the host sends names it or holds one of its numbers.
+func _sent(farm: GameStateScript) -> String:
+	return var_to_str(SaveGame.from_bytes(FarmSync.capture(farm), "sync"))
+
+
+## The guest holds no secret, the host sends the same farm wherever the pins really are, and
+## the mark is only what the shared readings give. (Looking for the pins' numbers in the sync
+## fails by chance: a good mark is within metres of the pin and can share a coordinate.)
 func _secret_hidden(farm: GameStateScript, guest: Node) -> String:
 	if not (guest.commands.state as GameStateScript).survey_secret.is_empty():
 		return "The guest's copy holds the pins."
 	if farm.survey_secret.is_empty():
 		return "The host should have drawn the pins by now."
-	var sent: String = var_to_str(SaveGame.from_bytes(FarmSync.capture(farm), "sync"))
+	var sent: String = _sent(farm)
 	if sent.contains("survey_secret") or not sent.contains("survey_state"):
 		return "The sync sends the secret, or not the survey."
-	for pin: int in range(1, SurveyCase.CROSSES.size() + 1):
-		var truth: Vector2 = SurveyCase.true_pin(farm.survey_secret, pin)
-		for part: float in [truth.x, truth.y]:
-			if sent.contains(var_to_str(part)):
-				return "The sync holds where pin %d really is." % pin
+	var real: Dictionary = farm.survey_secret
+	farm.survey_secret = SurveyCase.draw_secret(SEED)
+	var elsewhere: String = _sent(farm)
+	var moved: bool = farm.survey_secret != real
+	farm.survey_secret = real
+	if not moved or elsewhere != sent:
+		return "What the host sends should be the same wherever the pins really are."
+	var state: Dictionary = guest.commands.state.survey_state
+	if not (state.answer as Dictionary).is_empty():
+		var given: Dictionary = SurveyCase.fit(state.answer.kind, SurveyCase.kept(state))
+		if state.answer.at != given.at or state.answer.radius != given.radius:
+			return "The mark should come from the shared readings alone."
 	return ""
 
 

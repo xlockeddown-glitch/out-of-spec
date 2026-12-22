@@ -51,6 +51,7 @@ const DATA_FILES: Dictionary = {
 	&"water_plant": "res://data/water_plant.json",
 	&"downstream": "res://data/downstream.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
+	&"door_grease": "res://data/door_grease.json",
 	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
@@ -94,7 +95,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"repairs": ["display_name", "target", "parts", "credits", "min_level", "source"],
 		"upgrades": ["display_name", "target", "parts", "credits", "min_level", "source", "wear_factor"],
 	},
-	&"economy": {},
+	&"economy": { "kestrel_spiders": ["lab_gate", "price_credits", "price_ore"] },
 	&"props": {},
 	&"skills": {
 		"skills": ["display_name", "scope"],

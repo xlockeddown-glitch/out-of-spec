@@ -116,20 +116,13 @@ static func draw_secret(seed_value: int) -> Dictionary:
 	return { "pins": pins, "roz": _pair(moved) }
 
 
-## A draw nobody can work out from the farm's seed, which guests know.
-static func _salted(world_seed: int) -> int:
-	var host_dice := RandomNumberGenerator.new()
-	host_dice.randomize()
-	return hash([world_seed, host_dice.randi()])
-
-
 ## The host draws it at the first sighting. A guest never has one. Readings with no secret
 ## are from a damaged save: a new draw suits them, since each reading keeps its own numbers.
 static func ensure_secret(farm: Node) -> Dictionary:
 	if FarmCommands.guest:
 		return {}
 	if (farm.survey_secret as Dictionary).is_empty():
-		farm.survey_secret = draw_secret(_salted(farm.world_seed))
+		farm.survey_secret = draw_secret(ClaimCase.host_salted(farm.world_seed))
 	return farm.survey_secret
 
 
