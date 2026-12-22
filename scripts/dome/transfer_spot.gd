@@ -134,7 +134,7 @@ func _bring_her() -> void:
 	odalys.rotation.y = ODALYS_YAW
 	odalys.set_suit(SUIT)
 	odalys.set_loadout({ Loadout.UPPER: &"calibration_lab_coat" })
-	odalys.set_name_tag(line("tag"))
+	odalys.set_name_tag(line("tag"), true)
 	add_child(odalys)
 	odalys_click = _clickable(odalys, "OdalysClick", Vector3(0.7, 1.9, 0.6), Vector3(0.0, 0.95, 0.0))
 	odalys_click.clicked.connect(_on_odalys)

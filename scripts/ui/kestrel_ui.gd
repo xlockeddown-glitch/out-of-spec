@@ -103,12 +103,11 @@ func _on_farm_changed() -> void:
 		_refresh()
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
-	var row: String = str(focused.get_meta(&"standard", "")) if focused != null else ""
-	var on_close: bool = focused == _close_button
+	# Only a row that is built again, or hidden, loses the focus. Talk and CLOSE keep it.
+	var on_row: bool = focused != null and focused.has_meta(&"standard") and is_ancestor_of(focused)
+	var row: String = str(focused.get_meta(&"standard")) if on_row else ""
 	_refresh()
-	if on_close:
-		_close_button.grab_focus()
-	else:
+	if on_row:
 		_focus_row(row)
 
 

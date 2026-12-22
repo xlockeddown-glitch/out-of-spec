@@ -20,6 +20,9 @@ const TANK_MODEL: String = "res://assets/voxels/terrarium.glb"
 const EXUVIA_MODEL: String = "res://assets/voxels/tarantula_exuvia.glb"
 const SKEIN_MODEL: String = "res://assets/voxels/tarantula_silk_skein.glb"
 const VOXEL: float = 0.05
+## The spider and her old skin, against the tank's voxels: at full size they reach through the glass.
+const SPIDER_VOXEL: float = 0.04
+const HUSK_VOXEL: float = 0.045
 const BOARD_SIZE := Vector3(0.8, 0.04, 0.8)
 ## How far the board sits toward the room, so that a finished spool has a place in front.
 const BOARD_Z: float = 0.12
@@ -73,17 +76,21 @@ func _tank(guest: Dictionary) -> Terrarium:
 	tank.add_child(glass)
 	var spider := Node3D.new()
 	spider.name = "Tarantula"
-	spider.position = Vector3(0.0, 0.15, 0.09)
+	spider.position = Vector3(0.0, 0.15, 0.0)
 	# Terrarium itself adds a rare look, so nothing else may stand in that tank.
 	if not RareSpiderLook.has_look(id):
-		spider.add_child(PairingTank.spider(id))
+		var look: Node3D = PairingTank.spider(id)
+		look.scale *= SPIDER_VOXEL / VOXEL
+		spider.add_child(look)
 	tank.add_child(spider)
 	tank.tarantula = spider
 	var husk := Node3D.new()
 	husk.name = "Exuvia"
-	husk.position = Vector3(0.1, 0.15, -0.025)
+	husk.position = Vector3(0.03, 0.15, 0.0)
 	husk.visible = false
-	husk.add_child(_model(EXUVIA_MODEL))
+	var skin: ModelSlot = _model(EXUVIA_MODEL)
+	skin.model_scale = HUSK_VOXEL
+	husk.add_child(skin)
 	tank.add_child(husk)
 	tank.exuvia = husk
 	var led := MeshInstance3D.new()
