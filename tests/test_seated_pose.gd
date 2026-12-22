@@ -27,13 +27,13 @@ func test_seated_pose_ignores_steps_and_restores_standing() -> String:
 	model.set_coat_color("teal")
 	model.set_name_tag("Passenger")
 	var standing: Array[Transform3D] = _pose(model)
-	model.step(1.0)
-	model.set_seated(true)
-	var seated: Array[Transform3D] = _pose(model)
-	model.step(-1.0)
+	# Sit down in the middle of a step.
 	model.speed_mps = 5.0
 	model._process(0.3)
-	var problem: String = ""
+	var problem: String = "" if _pose(model) != standing else "Walking must change the pose."
+	model.set_seated(true)
+	var seated: Array[Transform3D] = _pose(model)
+	model._process(0.3)
 	if _pose(model) != seated:
 		problem = "Steps and speed must leave the seated pose fixed."
 	model.set_seated(false)

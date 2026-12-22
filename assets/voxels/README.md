@@ -229,6 +229,18 @@ Season variants (`_mossy`, `_overrun`, `_rain`, `_snow`) of the farm's rocks, sh
 | `bitterberry_shrub_mossy.glb`, `bitterberry_shrub_overrun.glb`, `bitterberry_shrub_rain.glb`, `bitterberry_shrub_snow.glb` | `bitterberry_shrub.glb` | 0.1 m |
 | `basalt_column_cluster_mossy.glb`, `basalt_column_cluster_overrun.glb`, `basalt_column_cluster_rain.glb`, `basalt_column_cluster_snow.glb` | `basalt_column_cluster.glb` | 0.2 m |
 
+## The player character (slice 414)
+
+The Remote Operator in the cute look is two models in `assets/voxels_cute/`, both in meters, facing −Z, feet at the origin. The classic look still builds it from simple shapes in code. The rounded fuel can it carries is there too.
+
+| File | What it is | Notes |
+| --- | --- | --- |
+| `remote_operator.glb` | The scruffy field tech: hooded suit, face, scarf, calibration tags on the chest, a backpack with a bedroll, a big gauge and a wrench, a crash-test marker on the hood, meter | Built by `tools/voxgen/cute414_operator.py`. Every moving part is its own node, placed on its joint. Suit cloth is a part of its own, so `set_suit` can recolour it for guests. Hats hide `goggles` (which also holds the hood's marker) and `hair_out`. |
+| `operator_wear.glb` | The loadout clothes, and the panels and sleeves of the lab coat in a player's colour | Built by `tools/voxgen/cute414_operator_wear.py`. One node a piece, named after the loadout part's id (`_l` and `_r` for legs, `_sleeve_l`, `_sleeve_r`, `_cuff_l` and `_cuff_r` for upper and lower arms, `_roll` for the blanket on the pack). |
+| `fuel_can.glb` | The fuel can in the hand and on the rover's rack | Built by `tools/voxgen/cute414_fuel_can.py` in the same 0.05 m units, size and origin as the voxel can it stands in for. |
+
+`OperatorArt` (`scripts/walker/operator_art.gd`) reads both, and `WalkerModel` puts the parts together. Keep the node names when you change a model. `tools/voxgen/glb_joints.py` moves parts onto their joints and lights the face a little, so it stays readable under the hood; both generators run it.
+
 ## Upgrade visuals
 
 Wide treads widen the greybox `Wheel*` cylinders, or swap `tractor.glb` for
