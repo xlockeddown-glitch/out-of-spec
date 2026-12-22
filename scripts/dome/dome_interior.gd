@@ -521,7 +521,8 @@ func _show_mug_ring() -> void:
 
 
 func _process(delta: float) -> void:
-	_fold_card(_on_main_tank())
+	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
+	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()
 	_kestrel.visible = GameState.kestrel_present()
 	if _kestrel_click.enabled != _kestrel.visible:
