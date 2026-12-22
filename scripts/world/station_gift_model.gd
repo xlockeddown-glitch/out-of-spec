@@ -15,6 +15,7 @@ var scaffold: bool = false
 var farm: String = ""
 var _hands: Array[Dictionary] = []
 var _heads: Array[MeshInstance3D] = []
+var _dials: Array[MeshInstance3D] = []
 var _glow: OmniLight3D
 var _glowing: bool = false
 var _sway: Array[Node3D] = []
@@ -84,6 +85,8 @@ func _light(on: bool) -> void:
 	_glowing = on
 	for head: MeshInstance3D in _heads:
 		head.material_override = RoadLamps.head_material(on)
+	for dial: MeshInstance3D in _dials:  # lit from inside, or nobody could read it after dark
+		dial.material_override = TunnelLook.glow_mat(LAMP_LIGHT, 0.7) if on else TunnelLook.flat_mat(CREAM)
 	if _glow != null:
 		_glow.visible = on
 
@@ -193,6 +196,7 @@ func _build_town_clock(size: Vector2, tall: float) -> void:
 		head.add_child(face)
 		var dial := _drum(Vector3(0.0, 0.0, 0.52), 0.44, 0.04, CREAM, 28, face)
 		dial.rotation_degrees.x = 90.0
+		_dials.append(dial)
 		for i: int in 12:
 			var way := Vector2.from_angle(TAU * i / 12.0)
 			_box(Vector3(way.x * 0.37, way.y * 0.37, 0.545), Vector3.ONE * (0.07 if i % 3 == 0 else 0.035) * Vector3(1.0, 1.0, 0.3), INK, 0.0, face)
@@ -250,7 +254,7 @@ func _build_shelter(size: Vector2, tall: float) -> void:
 	_box(shelf + Vector3(0.0, 0.84, 0.0), Vector3(0.7, 0.08, 0.7), CREAM)
 	var kettle := ModelSlot.new()
 	kettle.model_path = KETTLE
-	kettle.model_scale = 0.035
+	kettle.model_scale = 0.028
 	kettle.position = shelf + Vector3(0.0, 0.88, 0.0)
 	kettle.rotation.y = -0.6
 	add_child(kettle)

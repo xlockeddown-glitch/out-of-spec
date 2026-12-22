@@ -531,3 +531,16 @@ func test_the_clock_is_right() -> String:
 		var said: String = StationGifts.press_text(GameState.station_gifts, StationGifts.CLOCK, 5)
 		model.free()
 		return problem if problem != "" or said.contains("14:20") else "It reads out the same: '%s'." % said)
+
+
+## Its faces are lit when the station's own lamps are, so it can be read at night too.
+func test_the_clock_can_be_read_at_night() -> String:
+	return await _live(5, 23.0, func() -> String:
+		var model := StationGiftModel.of(StationGifts.parts(StationGifts.CLOCK)[0])
+		_tree().root.add_child(model)
+		var night: bool = model._dials.size() == 4 and model._dials.all(func(dial: MeshInstance3D) -> bool: return (dial.material_override as StandardMaterial3D).emission_enabled)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(6, 12.0)
+		model._move(0.1)
+		var day: bool = model._dials.any(func(dial: MeshInstance3D) -> bool: return (dial.material_override as StandardMaterial3D).emission_enabled)
+		model.free()
+		return "" if night and not day else "Lit by night (%s) and not by day (%s)." % [night, day])
