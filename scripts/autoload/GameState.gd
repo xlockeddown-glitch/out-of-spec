@@ -17,6 +17,7 @@ signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
+signal survey_changed  # Orin's five survey pins (slice 406)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
@@ -486,6 +487,11 @@ var maybe_ending: String = ""  # "" until the form is signed, then a choice id (
 var maybe_holder: String = ""  # Just for this visit (slice 376).
 ## Roz's claim (slice 381): shown to everyone. The secret is the host's alone:
 ## FarmSync never sends it to a guest.
+var survey_state: Dictionary = SurveyCase.clean()
+var survey_secret: Dictionary = {}
+var survey_stage: String:
+	get:
+		return SurveyCase.stage(survey_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1360,7 +1366,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1371,7 +1377,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder", "claim_stage", "barrel_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
+	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1688,6 +1694,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var ending_problem := MaybeCase.ending_save_problem(data["maybe_ending"], data.get("maybe_state", MaybeCase.clean()))
 		if ending_problem != "":
 			return ending_problem
+	if data.has("survey_state") and SurveyCase.problem(data["survey_state"]) != "":
+		return SurveyCase.problem(data["survey_state"])
+	if data.has("survey_secret") and SurveyCase.secret_problem(data["survey_secret"]) != "":
+		return SurveyCase.secret_problem(data["survey_secret"])
 	if data.has("claim_state") and ClaimCase.problem(data["claim_state"]) != "":
 		return ClaimCase.problem(data["claim_state"])
 	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
@@ -2127,6 +2137,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
 	maybe_changed.emit()
+	survey_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
 	river_changed.emit()
@@ -2238,6 +2249,8 @@ func put_farm(data: Dictionary) -> void:
 				BarrelCase.ensure_secret(self)
 		elif field == "marmalade_secret" and FarmCommands.guest:
 			marmalade_secret = {}
+		elif field == "survey_secret" and FarmCommands.guest:
+			survey_secret = {}
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -7934,6 +7947,7 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
+	SurveyCase.arrived(self, place)  # slice 406: Orin's call
 	if place != MineDepth.ZONE and not FarmCommands.guest and bad_air_until.erase(player_id):
 		mine_changed.emit()
 	if place == Shuttle.OUTER_MOONS and depth == 0:
@@ -16109,6 +16123,28 @@ func downstream_water(dest: String, player_id: String = "") -> String:
 
 func downstream_old_one(choice: String, player_id: String = "") -> String:
 	return DownstreamCase.choose_ending(self, choice, _player(player_id))
+
+
+# --- Orin's five survey pins (slice 406) ----------------------------------------
+
+func survey_sight(player_id: String = "") -> Dictionary:
+	return SurveyCase.sight(self, _player(player_id))
+
+
+func survey_look(player_id: String = "") -> Dictionary:
+	return SurveyCase.look(self, _player(player_id))
+
+
+func survey_leave_out(pin: int, out: bool, player_id: String = "") -> Dictionary:
+	return SurveyCase.leave_out(self, pin, out, _player(player_id))
+
+
+func survey_answer(kind: String, player_id: String = "") -> Dictionary:
+	return SurveyCase.answer(self, kind, _player(player_id))
+
+
+func survey_dig(player_id: String = "") -> Dictionary:
+	return SurveyCase.dig(self, _player(player_id))
 
 
 # --- The Marmalade Patch (slice 381) ------------------------------------------

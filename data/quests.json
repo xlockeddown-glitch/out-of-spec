@@ -378,6 +378,23 @@
       "rewards": { "quest_points": 1, "xp_certificate": 50, "phone": "npcs/orin/quests/beacon_run_done" }
     },
     {
+      "id": "everybodys_map_is_wrong", "kind": "story", "giver": "orin", "title": "Everybody's Map Is Wrong", "scope": "farm",
+      "gates": { "quest_done": "beacon_run" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/orin/quests/everybodys_map_is_wrong_offer",
+      "steps": [
+        { "id": "sight", "text": "Sight the flagged pin from each cross. From the farm: 1 is 135 m NW, 2 is 112 m NE, 3 is 129 m SW, 4 is 100 m S.",
+          "check": "state_is", "state": "survey_stage", "is": ["sighted", "marked", "found", "told"] },
+        { "id": "mark", "text": "On the survey board, name the kind of error. The board marks where that puts pin 5.",
+          "check": "state_is", "state": "survey_stage", "is": ["marked", "found", "told"] },
+        { "id": "dig", "text": "Dig at the mark, by cross 5, 101 m SE of the farm. If the hole is empty, ask the board again.",
+          "check": "state_is", "state": "survey_stage", "is": ["found", "told"] },
+        { "id": "tell", "text": "Take the log page into the Lava Tubes, where Orin's beacons carry a call.",
+          "check": "state_is", "state": "survey_stage", "is": ["told"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/everybodys_map_is_wrong_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },
