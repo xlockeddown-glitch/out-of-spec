@@ -100,7 +100,11 @@ func _play(body: Callable) -> String:
 	return problem
 
 
+## The host hangs up on a guest that sends faster than a hand could (CoopSession.BURST, then RATE a
+## second). These tests do, so each request starts from a full allowance.
 func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
+	for link: Dictionary in _host_end._links.values():
+		link["tokens"] = float(SessionScript.BURST)
 	var got: Array = _request(end, action, args)
 	if not _both(func() -> bool: return not got.is_empty()):
 		return "No answer to %s." % action

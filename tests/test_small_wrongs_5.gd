@@ -11,8 +11,9 @@ const HOST: String = GameState.HOST_PLAYER_ID
 
 func test_bram_offers_one_story_quest_at_a_time_the_older_first() -> String:
 	return Long.new()._first._with_farm(func(farm: Node, _walkers: Node) -> String:
-		farm.marmalade_state["sheet"] = { "cloudy_grade": "A" }
-		farm.short_state["heard"] = true
+		farm.marmalade_state = { "sheet": { "cloudy_grade": "A" }, "phase": "rest", "round": 2 }
+		if farm.door_stage != "ask" or farm.short_stage != "ready":
+			return "Both should be waiting to be asked about, not %s and %s." % [farm.door_stage, farm.short_stage]
 		QuestEngine.update(farm, [HOST])
 		var taken: Array[String] = []
 		for id: String in ["door_grease", "short_measure"]:
@@ -23,6 +24,19 @@ func test_bram_offers_one_story_quest_at_a_time_the_older_first() -> String:
 		farm.quest_state["door_grease"]["done"] = 1
 		QuestEngine.update(farm, [HOST])
 		return "" if farm.quest_state.has("short_measure") else "The second one never came after the first was done.")
+
+
+## Asking Bram about the meter while his door errand is open: that story is under way, and its quest
+## is what tells the player how it goes on.
+func test_a_story_the_player_began_brings_its_quest_at_once() -> String:
+	return Long.new()._first._with_farm(func(farm: Node, _walkers: Node) -> String:
+		farm.marmalade_state = { "sheet": { "cloudy_grade": "A" }, "phase": "rest", "round": 2 }
+		QuestEngine.update(farm, [HOST])
+		if not farm.quest_state.has("door_grease") or farm.quest_state.has("short_measure"):
+			return "Only the door errand should be open before the player asks about the meter."
+		farm.short_state["heard"] = true
+		QuestEngine.update(farm, [HOST])
+		return "" if farm.quest_state.has("short_measure") else "The player asked about the meter and its quest never came.")
 
 
 # --- 6: a friend who left ---------------------------------------------------------------------
