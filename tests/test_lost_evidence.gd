@@ -310,6 +310,103 @@ func test_robots() -> String:
 		return "" if said.contains("suspect") else "The gauge is suspect, so it refuses: '%s'" % said)
 
 
+const ENCODER: String = "robot_joint_encoder@" + RobotCal.ROBOT
+const TABLE_ID: String = "rotary_table"
+
+
+static func _by_robot(farm: Node, unit: String, robot: String = RobotCal.ROBOT) -> Dictionary:
+	return farm.calibrate(unit, farm.local_player_id, true, 0.0, robot)
+
+
+## The encoder is out while the robot works, then found by a good table, or adjusted against an
+## overdue one first.
+func test_a_robots_sensor_loses_it_too() -> String:
+	for wiped: bool in [false, true]:
+		var why: String = RobotCal.new()._run(func(farm: Node) -> String:
+			var encoder: DriftingSensor = farm.get_sensor(ENCODER)
+			var early: Dictionary = _by_robot(farm, DOME)
+			farm.calibrate(ENCODER)
+			var done: Dictionary = _by_robot(farm, TIRE)
+			var by_hand: Dictionary = farm.calibrate("soil_probe")
+			encoder.error = encoder.max_error
+			if wiped:
+				_wipe(farm, ENCODER)
+				if not farm.suspect_units.is_empty():
+					return "The adjustment recalls nothing yet."
+			var posts: int = farm.phone_log.size()
+			var last: Dictionary = farm.calibrate(ENCODER)
+			if (last.result == CalUncertainty.FAIL) == wiped:
+				return "Setup: only the wiped as-found passes: %s" % last
+			if _ids(farm) != [TIRE] or not done["suspect"] or done["recalled_by"] != ENCODER or early["suspect"] or by_hand["suspect"]:
+				return "Its work since the encoder was last good (wiped %s): %s" % [wiped, _ids(farm)]
+			var said: Array = farm.phone_log.slice(posts).filter(func(line: Variant) -> bool: return str(line).contains("RECALL"))
+			return "" if said.size() == 1 and str(said[0]).contains(farm.instrument_name(TIRE)) and not str(said[0]).contains("%") else "One line: %s" % [said])
+		if why != "":
+			return why
+	return ""
+
+
+func test_a_robots_work_after_the_adjustment_is_covered() -> String:
+	return RobotCal.new()._run(func(farm: Node) -> String:
+		farm.calibrate(ENCODER)
+		_by_robot(farm, TIRE)
+		_wipe(farm, ENCODER)
+		_by_robot(farm, DOME)
+		farm.calibrate(ENCODER)
+		if _ids(farm) != [TIRE]:
+			return "The new as-found speaks for the dome, not for the tire gauge: %s" % [_ids(farm)]
+		_by_robot(farm, TIRE)
+		farm.calibrate(ENCODER)
+		return "" if farm.suspect_units.is_empty() and _posts(farm, "as-found is lost") == 1 else "Done again, it is clear, and nothing is told twice.")
+
+
+func test_a_robots_failed_as_found_recalls_all_of_it_in_one_line() -> String:
+	return RobotCal.new()._run(func(farm: Node) -> String:
+		farm.calibrate(ENCODER)
+		_by_robot(farm, TIRE)
+		_wipe(farm, ENCODER)
+		_by_robot(farm, DOME)
+		farm.get_sensor(ENCODER).error = farm.get_sensor(ENCODER).max_error
+		farm.calibrate(ENCODER)
+		return "" if _ids(farm) == [DOME, TIRE] and _posts(farm, "RECALL") == 1 else "Both, once: %s" % [_ids(farm)])
+
+
+## Twelve robots that all lost the evidence, and calibrate each other's encoders in one go.
+func test_many_robots_are_one_line() -> String:
+	return RobotCal.new()._run(func(farm: Node) -> String:
+		var robots: Array[String] = [RobotCal.ROBOT]
+		for i: int in range(2, 13):
+			robots.append("TR-%d" % i)
+			farm.robots[robots[-1]] = (farm.robots[RobotCal.ROBOT] as Dictionary).duplicate(true)
+			farm.robots[robots[-1]]["name"] = robots[-1]
+		farm._sync_robot_sensors(farm.robots)
+		var encoder_of: Callable = func(robot: String) -> String: return "robot_joint_encoder@" + robot
+		for robot: String in robots:
+			for id: String in farm.robot_sensor_ids(robot):
+				farm.calibrate(id)
+		for i: int in robots.size():
+			# Each one's work: the grip of the next robot.
+			if not _by_robot(farm, "robot_grip_torque@" + robots[(i + 1) % robots.size()], robots[i]).get("traceable", false):
+				return "Setup: %s should work." % robots[i]
+		for robot: String in robots:
+			_wipe(farm, encoder_of.call(robot))
+		for i: int in robots.size():
+			farm.robots[robots[i]]["cards"] = []
+			var why: String = farm.add_robot_calibrate_card(robots[i], encoder_of.call(robots[(i + 1) % robots.size()]), "clock", 12)
+			if why != "":
+				return "Setup: %s" % why
+		var posts: int = farm.phone_count
+		RobotCal.new()._tick(farm, 7.26)
+		if farm.suspect_units.size() != robots.size():
+			return "All twelve grips are suspect: %s" % farm.suspect_units
+		var said: Array = farm.phone_log.filter(func(line: Variant) -> bool: return str(line).contains("RECALL"))
+		if said.size() != 1 or farm.phone_count != posts + robots.size() + 1:
+			return "One line beside each robot's own report: %s" % [farm.phone_log.slice(-15)]
+		if not str(said[0]).contains("and 8 more") or str(said[0]).length() > 420 or str(said[0]).contains("%"):
+			return "Some by name, the rest counted: %s" % said[0]
+		return "" if farm._lost_robot_work.is_empty() and not farm._cards_running else "Nothing is left to say.")
+
+
 # --- Saves and guests -------------------------------------------------------------------
 
 func test_a_save_between_the_two_calibrations() -> String:
@@ -427,3 +524,31 @@ func test_the_warning_does_not_follow_to_the_controller() -> String:
 		if redrawn[0] != 0 or not bench._send_button.has_focus():
 			return "SEND TO OIRM was hidden and shown %d times." % redrawn[0]
 		return "")
+
+
+func test_the_bench_warns_for_a_robots_sensor() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		var robot: String = RobotCal.ROBOT
+		GameState.robots[robot] = { "name": robot, "frame": "trellis", "state": "released", "ready_day": 0, "ordered_by": GameState.local_player_id, "cards": [], "holding": false }
+		GameState._sync_robot_sensors(GameState.robots)
+		GameState.calibrate(ENCODER)
+		GameState.get_sensor(TABLE_ID).cal_due_day = Recal.today() - 1
+		bench.open(ENCODER)
+		if bench._result_label.text.contains(WARNING):
+			return "The robot has done nothing with it yet."
+		GameState.get_sensor(TABLE_ID).cal_due_day = Recal.today() + 9
+		_by_robot(GameState, TIRE)
+		bench.open(ENCODER)
+		if bench._result_label.text.contains(WARNING):
+			return "The table is good."
+		GameState.get_sensor(TABLE_ID).cal_due_day = Recal.today() - 1
+		var said: Array[String] = []
+		for error: float in [0.0, GameState.get_sensor(ENCODER).max_error]:
+			GameState.get_sensor(ENCODER).error = error
+			bench.open(ENCODER)
+			said.append(bench._result_label.text.get_slice("\n", 0))
+		if not said[0].contains(WARNING) or not said[0].contains("the robot calibrated") or said[0] != said[1] or said[0].contains("%"):
+			return "It is warned, whatever it reads: %s" % [said]
+		await bench._on_calibrate_pressed()
+		bench.open(ENCODER)
+		return "" if not bench._result_label.text.contains(WARNING) else "Gone already.")
