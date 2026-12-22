@@ -363,6 +363,37 @@ func test_a_pad_changes_the_bench_tab_and_closes() -> String:
 		return problem)
 
 
+## The ruin's keypad took typed digits only, so a pad could never open its door.
+func test_a_pad_enters_a_keypad_code() -> String:
+	return await _on_a_farm(func(holder: Node) -> String:
+		var had_pad: bool = Controls.pad_present_override
+		var device: Controls.Device = Controls.last_device
+		Controls.pad_present_override = true
+		Controls.last_device = Controls.Device.PAD
+		var scene := WalkAreaScene.new()  # Not in the tree: only its keypad is built.
+		scene._build_keypad_panel(holder)
+		scene.open_keypad("kp_test")
+		Controls.pad_present_override = had_pad
+		Controls.last_device = device
+		var problem: String = await _reaches_all(scene.keypad_panel, "Keypad")
+		if problem == "":
+			scene.keypad_digits[0].grab_focus()
+			_pad(JOY_BUTTON_A)
+			_pad(JOY_BUTTON_DPAD_RIGHT)
+			_pad(JOY_BUTTON_A)
+			_pad(JOY_BUTTON_DPAD_DOWN)
+			_pad(JOY_BUTTON_A)
+			if scene.keypad_entry.text != "127":
+				problem = "A on 1, 2 and 7 must enter 127, got '%s'." % scene.keypad_entry.text
+			for i: int in 3:
+				_pad(JOY_BUTTON_A)
+			if problem == "" and scene.keypad_entry.text != "1277":
+				problem = "A code holds four digits, got '%s'." % scene.keypad_entry.text
+		scene.close_keypad()
+		scene.free()
+		return problem)
+
+
 ## While a line is out A must only stop the marker, so no button may hold the focus.
 func test_fishing_gives_the_focus_only_between_casts() -> String:
 	return await _on_a_farm(func(holder: Node) -> String:

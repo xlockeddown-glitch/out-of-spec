@@ -91,6 +91,7 @@ var log_nodes: Dictionary = {}
 var keypad_open: String = ""
 var keypad_panel: PanelContainer
 var keypad_entry: LineEdit
+var keypad_digits: Array[Button] = []
 var log_panel: PanelContainer
 var log_label: Label
 var vent_map: VentMap
@@ -231,6 +232,10 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
+		return
+	if keypad_open != "" and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close_keypad()
 		return
 	if event.is_action_pressed(&"interact") and not RoverController.input_blocked and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
@@ -698,7 +703,8 @@ func open_keypad(keypad_id: String) -> void:
 	keypad_open = keypad_id
 	keypad_entry.text = ""
 	keypad_panel.visible = true
-	keypad_entry.grab_focus()
+	# Keys type the code; a pad presses the digits.
+	(keypad_digits[0] if Controls.using_pad() else keypad_entry).grab_focus()
 
 
 func close_keypad() -> void:
@@ -1397,7 +1403,7 @@ func _build_hud() -> void:
 	ui.add_child(log_panel)
 
 
-## The keypad's small panel: four digits, Enter and Close. In the modal group, so E is not
+## The keypad's small panel: four digits, typed or pressed, Enter, Clear and Close. In the modal group, so E is not
 ## taken for the world while it is up.
 func _build_keypad_panel(ui: CanvasLayer) -> void:
 	keypad_panel = PanelContainer.new()
@@ -1417,12 +1423,27 @@ func _build_keypad_panel(ui: CanvasLayer) -> void:
 	keypad_entry.custom_minimum_size = Vector2(160.0, 0.0)
 	keypad_entry.text_submitted.connect(func(text: String) -> void: submit_code(text))
 	column.add_child(keypad_entry)
+	var digits := GridContainer.new()
+	digits.columns = 5
+	column.add_child(digits)
+	keypad_digits.clear()
+	for digit: String in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]:
+		var button := Button.new()
+		button.text = digit
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(func() -> void: keypad_entry.text = (keypad_entry.text + digit).left(keypad_entry.max_length))
+		digits.add_child(button)
+		keypad_digits.append(button)
 	var row := HBoxContainer.new()
 	column.add_child(row)
 	var enter := Button.new()
 	enter.text = "Enter"
 	enter.pressed.connect(func() -> void: submit_code(keypad_entry.text))
 	row.add_child(enter)
+	var clear := Button.new()
+	clear.text = "Clear"
+	clear.pressed.connect(func() -> void: keypad_entry.text = "")
+	row.add_child(clear)
 	var close := Button.new()
 	close.text = "Close"
 	close.pressed.connect(close_keypad)
