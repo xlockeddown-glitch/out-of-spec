@@ -11,8 +11,10 @@ const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
-## What every test file starts from: the runner notes these once and puts them back before
-## each file. An autoload's variables, or a script's static ones by its path.
+## State the runner puts back before each file: it notes these once and restores them. An
+## autoload's variables, or a script's static ones by its path. Only these four groups are
+## reset, so a file can still be affected by other state an earlier file left (credits,
+## quests, the phone log and more); no test result depended on those in the runs so far.
 const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
 	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
@@ -144,8 +146,8 @@ func _run_tests() -> void:
 		return
 	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
 	# Some tests move the game clock, tie it to a pretend host or leave a player on foot.
-	# Every file starts from the same state, so its results don't depend on which files
-	# ran before it (the gate runs them in groups).
+	# These few values (RESET_PER_FILE, and held input actions) are put back before each file.
+	# Other state is not reset, so a result can still depend on which files ran before it.
 	var start: Dictionary = {}
 	for owner_name: String in RESET_PER_FILE:
 		for property: StringName in RESET_PER_FILE[owner_name]:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The full test gate, for Linux and Git Bash on Windows. Run it from anywhere:
 #
-#   tools/gate.sh [--jobs=<n>] [--only=<pattern>]
+#   tools/gate.sh [--jobs=<n>] [--only=<pattern>] [--wait | --no-wait]
 #
 # Steps: import, all tests and a boot check in both looks, and the SP 811 check. The screen
 # gets one line per step plus the names of failing tests; everything else goes to log files.
@@ -11,13 +11,32 @@
 #   --jobs=<n>       test processes side by side (default: the CPU count, at most 4). Each
 #                    needs up to a few GB of memory, so give a small PC fewer.
 #   --only=<pattern> run only some test files, as in run_tests.gd. NOT a full gate.
+#   --wait           before each test process starts, wait until at least 4 GB of memory is
+#                    free and fewer than two other test runs are going, and start the test
+#                    processes 6 s apart. Prints "waiting for memory". On by default in Git
+#                    Bash on Windows, where one PC often does other work; off on Linux.
+#   --no-wait        turn that off, for a PC that is yours alone.
 #
-# Exit codes: 0 green, 1 something failed, 2 the gate could not start, 3 a test run stopped
-# before its "Tests:" line, or not every test file ran.
+# The last lines repeat the full commit and say "tree clean" or "N changed files". Changed
+# tracked files, or new .gd/.tscn/.tres/.json/.gdshader files, are checked at the start and
+# at the end; other new files are counted and listed but do not block.
+#
+# Exit codes (the last line says which):
+#   0  GATE GREEN: a full gate, all passed, on a clean tree
+#   1  GATE RED: something failed
+#   2  the gate could not start (no Godot, wrong version, no Python, waited too long)
+#   3  GATE INCOMPLETE: a test run stopped before its "Tests:" line, or not every file ran
+#   4  SUBSET PASSED: --only was used, so this is NOT a full gate, even though nothing failed
+#   5  GATE PASSED ON A CHANGED TREE: nothing failed, but the tree was not the commit shown
+#      (an exit 1 or 3 on a changed tree keeps 1 or 3, and also prints the changes)
 set -u
 
 TEST_LIMIT_S=3600   # for one test process; the runner has its own, shorter watchdog
 STEP_LIMIT_S=600    # for the import and for each boot
+MIN_FREE_KB=4194304 # --wait: memory that must be free before a test process starts (4 GB)
+MAX_OTHER_RUNS=1    # --wait: other test runs allowed to be going (fewer than two)
+SPACING_S=6         # --wait: seconds between the starts of test processes
+WAIT_LIMIT_S=7200   # --wait: give up after this long for one process
 MAX_NAMES=40        # failing tests listed on screen
 
 stop() { echo "gate.sh: $1" >&2; exit 2; }
@@ -26,12 +45,15 @@ stop() { echo "gate.sh: $1" >&2; exit 2; }
 
 only=""
 jobs=""
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) wait_for_memory=1 ;; *) wait_for_memory=0 ;; esac
 for arg in "$@"; do
 	case "$arg" in
 		--only=?*) only="${only:+$only,}${arg#--only=}" ;;
 		--jobs=*) jobs=${arg#--jobs=} ;;
+		--wait) wait_for_memory=1 ;;
+		--no-wait) wait_for_memory=0 ;;
 		-h | --help) sed -n '2,/^set -u/{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
-		*) stop "unknown or empty option '$arg'. Usage: tools/gate.sh [--jobs=<n>] [--only=<pattern>]" ;;
+		*) stop "unknown or empty option '$arg'. Usage: tools/gate.sh [--jobs=<n>] [--only=<pattern>] [--wait | --no-wait]" ;;
 	esac
 done
 if [ -z "$jobs" ]; then
@@ -93,10 +115,13 @@ run_godot() {
 	exec timeout "$limit" "$godot" --headless --path . "$@" >"$run/$name.log" 2>&1 </dev/null
 }
 
-pids=()
+# Only jobs of this script that are still running are killed: a process id of a part that
+# ended long ago may belong to someone else's program by now.
 clean_up() {
 	trap - EXIT INT TERM
-	[ ${#pids[@]} -eq 0 ] || kill "${pids[@]}" 2>/dev/null
+	local left
+	left=$(jobs -rp)
+	[ -z "$left" ] || kill $left 2>/dev/null
 	wait
 	rm -rf "${run:?}/user"
 }
@@ -110,17 +135,54 @@ incomplete=0
 line() { printf '%-15s %-10s %s\n' "$1" "$2" "$3"; }
 
 declare -A pid_of
-running() {
-	local pid n=0
-	for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && n=$((n + 1)); done
-	echo $n
+running() { jobs -rp | wc -l | tr -d ' '; }
+
+# memory_state: "<free kB> <test runs going>" from Windows, or nothing if it cannot be read.
+memory_state() {
+	powershell.exe -NoProfile -NonInteractive -Command '$m = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; $n = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like "Godot*" -and $_.CommandLine -like "*run_tests.gd*" }).Count; Write-Output ($m.ToString() + " " + $n)' \
+		2>/dev/null </dev/null | tr -d '\r' | tail -n 1
 }
+tests_started=0
+told_blind=0
+# throttle: with --wait, until memory and other test runs allow one more test process.
+throttle() {
+	[ $wait_for_memory = 1 ] || return 0
+	local waited=0 state free others mine told=0
+	while :; do
+		state=$(memory_state)
+		read -r free others <<<"$state"
+		case "$free$others" in
+			"" | *[!0-9]*)
+				if [ $told_blind = 0 ]; then
+					echo "waiting for memory: cannot read free memory or other test runs here, so not waiting (--no-wait hides this)"
+					told_blind=1
+				fi
+				break ;;
+		esac
+		mine=$(running)
+		others=$((others - mine))
+		[ $others -ge 0 ] || others=0
+		if [ "$free" -ge $MIN_FREE_KB ] && [ "$others" -le $MAX_OTHER_RUNS ]; then break; fi
+		if [ $waited -ge $WAIT_LIMIT_S ]; then
+			stop "gave up after $WAIT_LIMIT_S s waiting for memory ($((free / 1024)) MB free, $others other test runs). Use --no-wait to start anyway."
+		fi
+		if [ $told = 0 ] || [ $((waited % 60)) -eq 0 ]; then
+			echo "waiting for memory: $((free / 1024)) MB free (need $((MIN_FREE_KB / 1024))), $others other test run(s) going (at most $MAX_OTHER_RUNS)"
+			told=1
+		fi
+		sleep 5
+		waited=$((waited + 5))
+	done
+	[ $tests_started = 0 ] || sleep $SPACING_S
+	tests_started=1
+}
+
 # start <name> <seconds> <argument>...: run_godot in the background, once a job is free.
 start() {
 	while [ "$(running)" -ge "$jobs" ]; do sleep 0.5; done
+	case "$1" in tests-*) throttle ;; esac
 	run_godot "$@" &
 	pid_of[$1]=$!
-	pids+=($!)
 }
 
 # start_tests <name> <look> [<--only=...>]: one test process. Godot also writes its own log,
@@ -138,16 +200,40 @@ problems() { grep -E "$2" "$1" | tr -d '\r' | cut -c1-300 | head -n 8 | sed 's/^
 
 # ---- steps -----------------------------------------------------------------------------
 
-head=$(git rev-parse --short HEAD 2>/dev/null) || head="unknown"
-changed=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+# tree_check: sets head (full hash), t_ok, t_tracked (changed tracked files), t_loadable (new
+# files Godot would load), t_other (other new files), t_block (the two that block) and
+# t_text (what to print).
+tree_check() {
+	local out
+	head=$(git rev-parse HEAD 2>/dev/null) || head="unknown"
+	t_ok=1 t_tracked=0 t_loadable=0 t_other=0
+	out=$(git status --porcelain --untracked-files=all 2>/dev/null) || t_ok=0
+	if [ $t_ok = 1 ]; then
+		t_tracked=$(printf '%s\n' "$out" | grep -v '^??' | grep -c .)
+		t_loadable=$(printf '%s\n' "$out" | grep -ciE '^\?\? .*\.(gd|tscn|tres|json|gdshader)"?$')
+		t_other=$(($(printf '%s\n' "$out" | grep -c '^??') - t_loadable))
+	fi
+	t_block=$((t_tracked + t_loadable))
+	if [ $t_ok = 0 ] || [ "$head" = unknown ]; then
+		t_text="tree state unknown (git did not answer)"
+	elif [ $((t_block + t_other)) -eq 0 ]; then
+		t_text="tree clean"
+	else
+		t_text="$((t_block + t_other)) changed file$([ $((t_block + t_other)) -eq 1 ] || echo s) ($t_tracked tracked, $t_loadable new files Godot loads, $t_other other new files)"
+	fi
+}
+
+tree_check
+start_head=$head start_text=$t_text start_block=$t_block start_ok=$t_ok
 total=$(ls tests/test_*.gd | wc -l | tr -d ' ')
 [ -z "$only" ] || echo "SUBSET, NOT A FULL GATE: only test files matching $only"
-echo "commit $head, $changed uncommitted file(s), Godot $version, $jobs job(s)"
+echo "commit $head, $t_text, Godot $version, $jobs job(s)$([ $wait_for_memory = 1 ] && echo ', waiting for memory on')"
 echo "logs in $run"
 
 start import "$STEP_LIMIT_S" --editor --import
 wait "${pid_of[import]}"
 code=$?
+unset "pid_of[import]"
 if [ $code -ne 0 ] || grep -qE 'ERROR|WARNING' "$run/import.log"; then
 	line import FAILED "exit $code, see import.log"
 	problems "$run/import.log" 'ERROR|WARNING'
@@ -187,6 +273,7 @@ for look in "${looks[@]}"; do
 	log="$run/boot-$look.log"
 	wait "${pid_of[boot-$look]}"
 	code=$?
+	unset "pid_of[boot-$look]"
 	if [ $code -eq 0 ] && ! grep -qiE 'error|warning' "$log"; then
 		line "boot, $look" ok ""
 	else
@@ -211,6 +298,7 @@ for look in "${looks[@]}"; do
 		log="$run/$name.own.log"
 		wait "${pid_of[$name]}" 2>/dev/null
 		code=$?
+		unset "pid_of[$name]"
 		[ -f "$log" ] || : >"$log"
 		tr -d '\r' <"$log" | grep '^FAIL ' >>"$run/failed-$look.txt"
 		# "Tests: <n> passed, <n> failed", and "SUBSET RUN: <n> of <n> test files".
@@ -242,8 +330,22 @@ done
 # ---- result ----------------------------------------------------------------------------
 
 echo "took $((SECONDS / 60)) min $((SECONDS % 60)) s, logs in $run"
+tree_check
+echo "commit $head"
+echo "$t_text"
+tree_bad=0
+if [ $start_ok = 0 ] || [ $t_ok = 0 ] || [ "$head" = unknown ] || [ $t_block -ne 0 ] || [ "$head" != "$start_head" ]; then
+	tree_bad=1
+	[ "$head" = "$start_head" ] || echo "the commit changed during the run (it started at $start_head)"
+	[ "$t_text" = "$start_text" ] || echo "the tree changed during the run (it started as: $start_text)"
+	git status --porcelain --untracked-files=all 2>/dev/null | cut -c1-200 | head -n 10 | sed 's/^/    /'
+fi
 subset="${only:+ (SUBSET, NOT A FULL GATE)}"
 if [ $incomplete -ne 0 ]; then echo "GATE INCOMPLETE$subset"; exit 3; fi
 if [ $failed -ne 0 ]; then echo "GATE RED$subset"; exit 1; fi
-if [ -n "$only" ]; then echo "SUBSET PASSED. THIS IS NOT A FULL GATE."; exit 0; fi
+if [ $tree_bad -ne 0 ]; then
+	echo "GATE PASSED ON A CHANGED TREE$subset. Nothing failed, but this is not the commit above. Exit 5."
+	exit 5
+fi
+if [ -n "$only" ]; then echo "SUBSET PASSED. THIS IS NOT A FULL GATE. Exit 4, not 0."; exit 4; fi
 echo "GATE GREEN"

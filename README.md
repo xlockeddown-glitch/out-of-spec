@@ -160,7 +160,8 @@ GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64 tools/gate.sh
 GODOT="C:/Godot/Godot_v4.7.2-stable_win64_console.exe" tools/gate.sh --jobs=2
 ```
 
-- The last line is `GATE GREEN` (exit 0), `GATE RED` (exit 1: something failed) or `GATE INCOMPLETE` (exit 3: a test run stopped before its `Tests:` line, or not every test file ran). Exit 2 means it could not start, for example because Godot was not found.
+- The last lines give the full commit and `tree clean` or `N changed files`, then the result. Exit codes: `0` `GATE GREEN` (a full gate, all passed, clean tree); `1` `GATE RED` (something failed); `2` it could not start (for example, Godot not found); `3` `GATE INCOMPLETE` (a test run stopped before its `Tests:` line, or not every test file ran); `4` `SUBSET PASSED` (`--only` was used, so this is not a full gate); `5` `GATE PASSED ON A CHANGED TREE` (nothing failed, but tracked files, or new `.gd`, `.tscn`, `.tres`, `.json` or `.gdshader` files, differ from the commit, at the start or at the end). Other new files are counted but do not block.
+- On Windows the gate waits before each test process until 4 GB of memory is free and fewer than two other test runs are going (it prints `waiting for memory`), and starts them 6 s apart. `--no-wait` turns that off, `--wait` turns it on elsewhere.
 - The screen shows one line per step and the names of failing tests. The full output is in the log folder it names.
 - Every run uses its own empty user data folder, never your saves.
 - It splits the test files over up to 4 processes. Use `--jobs=<n>` to change that; `--jobs=1` runs all files in one process, in name order.
