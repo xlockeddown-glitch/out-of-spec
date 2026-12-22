@@ -413,6 +413,31 @@ func test_a_part_that_makes_no_sense_ends_the_connection() -> String:
 	return ""
 
 
+## A farm too big to send whole ends the game only for the guest who needs all of it.
+func test_a_farm_too_big_to_send_whole_leaves_the_other_guests_in() -> String:
+	return _play_together(func(host: Node, guest: Node, host_sync: Node, _guest_sync: Node) -> String:
+		var other: Node = _session()
+		var other_sync: Node = _sync(other)
+		other.join(LOCAL, host.port())
+		if not _until(func() -> bool: return other_sync.has_farm()):
+			return "The second guest must have the farm: %s" % [_events]
+		_log.clear()
+		host.commands.state.walk_areas["big"] = "x".repeat(FarmSync.MAX_BYTES)
+		var marks: Dictionary = FarmSync.marks_of(FarmSync.snapshot(host.commands.state))
+		host_sync._sent["player_2"] = { "number": 1 }  # it asked for all of it
+		host_sync._sent["player_3"]["marks"] = marks  # it has the big thing already
+		host.commands.state.credits = 555
+		host_sync.send_farm()
+		if not _until(func() -> bool: return other.commands.state.credits == 555):
+			return "Who has the farm must still get what changed: %s" % [_events]
+		if not _until(func() -> bool: return _came(guest, "too_big").size() == 1) or not _came(other, "too_big").is_empty():
+			return "Only who needs the whole farm must be told it is too big"
+		if not host_sync.is_too_big():
+			return "The host must be shown it"
+		host.commands.state.walk_areas.erase("big")
+		return "")
+
+
 func test_a_guest_who_comes_later_or_comes_back_gets_a_whole_farm() -> String:
 	return _play_together(func(host: Node, guest: Node, host_sync: Node, _guest_sync: Node) -> String:
 		host.commands.state.credits = 321

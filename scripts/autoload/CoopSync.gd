@@ -21,8 +21,8 @@ const CLOCK_MS: int = 300
 ## from the farm each guest's command brings [PLACEHOLDER].
 const BYTES_PER_SECOND: int = 64 * 1024
 ## Each second's part also brings a few variables that did not change, in turn, this many bytes or one
-## bigger one [PLACEHOLDER]. So a copy that went wrong is right again in about half a minute. A log that
-## grows only has its length checked.
+## bigger one [PLACEHOLDER]. So a copy that went wrong is right again in about half a minute on a young
+## farm, and in a minute or two on an old one. A log that grows only has its length checked.
 const CHECK_BYTES: int = 8 * 1024
 
 ## Only tests set others.
@@ -94,6 +94,8 @@ func send_farm(player_id: String = "", check: bool = false) -> int:
 	var taken: Dictionary = FarmSync.snapshot(farm)
 	var now: Dictionary = FarmSync.marks_of(taken)
 	var whole: PackedByteArray = []
+	var whole_made: bool = false
+	var dropped: bool = false
 	var again: Array[String] = []
 	if check:
 		again = _next_to_check(taken)
@@ -101,21 +103,24 @@ func send_farm(player_id: String = "", check: bool = false) -> int:
 	for guest: String in ([player_id] if player_id != "" else session.players.slice(1)):  # the first is the host
 		var had: Dictionary = _sent.get(guest, {})
 		var number: int = had.get("number", 0) + 1
-		var message: Dictionary
+		var bytes: PackedByteArray
 		if had.has("marks"):
-			message = _packed("part", FarmSync.part(taken, now, had["marks"], again, farm), number)
+			bytes = FarmSync.part(taken, now, had["marks"], again, farm)
 		else:
-			if whole.is_empty():
+			if not whole_made:
 				whole = FarmSync.whole(taken, farm)
-			if whole.is_empty():
-				_say_too_big(player_id)
-				return 0
-			message = _packed("farm", whole, number)
+				whole_made = true
+			bytes = whole
+		if bytes.is_empty() or bytes.size() > FarmSync.MAX_BYTES:
+			_say_too_big(guest)  # this guest alone: who has the farm can still take parts
+			dropped = true
+			continue
+		var message: Dictionary = _packed("part" if had.has("marks") else "farm", bytes, number)
 		# What could not be sent is still owed.
 		if session.send_state(message, guest):
 			_sent[guest] = { "number": number, "marks": now }
 			most = maxi(most, (message.values()[0] as PackedByteArray).size())
-	_was_too_big = false
+	_was_too_big = dropped
 	return most
 
 
