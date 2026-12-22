@@ -78,6 +78,7 @@ func _worn() -> GameStateScript:
 	gs.optical_silk_spools = 1
 	gs.substrate_stock = { "frontier_moss": 2 }
 	gs.tank_substrates = { "main": "rust_sand" }
+	gs.short_state = ShortCase.clean().merged({ "heard": true, "own": ["check", "half"], "bnh": ["check"] }, true)
 	_play(gs, 1, 6)
 	return gs
 

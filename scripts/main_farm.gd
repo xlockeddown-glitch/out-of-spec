@@ -111,6 +111,7 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _barrel_site: BarrelSite  # slice 385
+var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
 const SURVEY_HINT_M: float = 60.0  # [PLACEHOLDER] how near the survey's next spot shows in the hint line
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
@@ -260,6 +261,8 @@ func _ready() -> void:
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
+	_buying_meter = BuyingMeter.build()  # slice 407: BNH's meter by the notice board
+	$WorldView/WorldViewport/World.add_child(_buying_meter)
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	$WorldView/WorldViewport/World.add_child(SurveyPins.new())  # slice 406: refreshes itself
@@ -737,7 +740,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -967,6 +970,16 @@ func _survey_hint() -> String:
 	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 407: E at BNH's buying meter by the notice board.
+func _short_target() -> Dictionary:
+	if _buying_meter == null or not CoopWalkers.on_foot():
+		return {}
+	var use: Dictionary = BuyingMeter.use_at(GameState.short_stage, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "short": true}
 
 
 ## Slice 405: E on foot at the dome door, once Bram has asked about it.
@@ -2128,6 +2141,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("survey", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 406: Orin's survey pins
 		_use_survey(str(verb_target()["survey"]))
+	elif event.is_action_pressed(&"interact") and verb_target().has("short") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 407: BNH's buying meter
+		ShortUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
