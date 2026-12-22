@@ -103,11 +103,12 @@ func _goes_before(other: NameTag, camera: Camera3D) -> bool:
 	return not yields or _away_m(camera) - KEEP_M < other._away_m(camera) - (KEEP_M if other._shows else 0.0)
 
 
-## Metres from who the camera follows, or from the camera where it follows nobody.
+## Metres over the ground from who the camera follows, or from the camera where it follows nobody.
 func _away_m(camera: Camera3D) -> float:
 	var iso := camera as IsoCamera
 	var from: Node3D = iso.target if iso != null and is_instance_valid(iso.target) and iso.target.is_inside_tree() else camera
-	return global_position.distance_to(from.global_position)
+	var way: Vector3 = global_position - from.global_position
+	return Vector2(way.x, way.z).length()
 
 
 func _is_up(view: Viewport) -> bool:
