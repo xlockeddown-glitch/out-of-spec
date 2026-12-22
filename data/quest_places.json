@@ -94,6 +94,7 @@
     "wrong_address": { "meet": "quill_ship", "ticks": "quill_ship", "ping": "quill_ship", "answer": "quill_ship" },
     "who_is_lost": { "borrow": "star_stand", "ship": "star_stand", "datum": "colony_datum", "answer": "star_stand" },
     "three_rings": { "borrow": "ping_case" },
+    "kindest_liar": { "page": "quill_ship", "count": "quill_ship", "times": "quill_ship", "ask": "quill_ship", "choose": "quill_ship", "told": "quill_ship" },
     "short_measure": { "ask": "buying_meter", "check": "buying_meter", "weigh": "buying_meter", "name": "buying_meter", "settle": "buying_meter" },
     "old_props": { "shore": "mine_pad", "lift": "mine_pad" },
     "colonists_set": { "cases": "mine_pad" },

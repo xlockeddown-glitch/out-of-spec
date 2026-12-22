@@ -129,6 +129,7 @@ var _quiet_house_door: QuietHouseDoor  # slice 422
 var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
+var _liar_world: LiarWorld  # slice 456
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -307,6 +308,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_star_scope)
 	_ping_world = PingWorld.build()  # slice 455: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_ping_world)
+	_liar_world = LiarWorld.build()  # slice 456: the board that stays, by the road taken
+	$WorldView/WorldViewport/World.add_child(_liar_world)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -869,7 +872,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _second_target(), _star_target(), _ping_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _second_target(), _star_target(), _ping_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1194,6 +1197,30 @@ func _star_hint() -> String:
 		me = Vector2(_rover.global_position.x, _rover.global_position.z)
 	var next: Dictionary = StarCase.next_spot(GameState.second_state, me)
 	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M or me.distance_to(next["at"]) <= StarCase.REACH_M:
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 456: E at Ballast while its log is the errand and ever after, or at the board that
+## stays. Before the Second Opinion's own targets, so Ballast's log wins at Ballast.
+func _liar_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not LiarCase.open(GameState):
+		return {}
+	var use: Dictionary = LiarCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "liar": use["liar"]}
+
+
+## Which way Ballast is while its log is the errand, for whoever is near the ship.
+func _liar_hint() -> String:
+	if not LiarCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = LiarCase.next_spot(GameState.second_state)
+	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M or me.distance_to(next["at"]) <= LiarCase.REACH_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
 
@@ -1639,7 +1666,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -2643,6 +2670,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("star", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 453: the star scope and Pim's sign
 		_use_star(verb_target())
+	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
+		LiarUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("ping", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 455: the ping set, the marked spot and the pod
 		_use_ping(str(verb_target()["ping"]))
