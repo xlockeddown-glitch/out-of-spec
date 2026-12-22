@@ -1045,6 +1045,7 @@ func test_a_tagged_robot_sensor_holds_the_collect_card() -> String:
 			var out: Dictionary = {"why": "", "ran_tagged": false, "card_kept": false, "ran_after": false}
 			GameClock.elapsed_days = 7.0
 			_clear_cards(g)
+			g._post_robot_silk()  # Each try is a new morning: robots take one spool a tank a day.
 			g.molt_progress = 1.0
 			g.molt_stage = g.MoltStage.MOLTED
 			out.why = g.add_robot_collect_card(ROBOT)
