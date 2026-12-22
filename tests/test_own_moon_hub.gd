@@ -409,7 +409,7 @@ func test_the_terminal_has_a_row_from_the_day_it_is_there() -> String:
 	return await _terminal(SIGNED, func(ui: ShuttleUI, seen: Array[String]) -> String:
 		var card: ShuttleUI.PlaceCard = ui._own_card
 		if not card.book.is_visible_in_tree() or card.book.disabled or not card.title.text.contains("Crumb") or not card.book.text.contains("Crumb") \
-				or card.price.text != "%d CR" % OwnMoon.fare() or not _said(ui).contains("02:00") or not _said(ui).contains("Nobody") or _said(ui).contains("PLACEHOLDER"):
+				or card.price.text != "%d CR" % OwnMoon.fare() or not _said(ui).contains("02:00") or not _said(ui).contains("no flag on it yet") or _said(ui).contains("PLACEHOLDER"):
 			return "The row has its name, its price and when one is home: '%s', '%s'." % [card.title.text, _said(ui)]
 		GameState.credits = OwnMoon.fare() - 1
 		card.book.grab_focus()
@@ -424,8 +424,8 @@ func test_the_terminal_has_a_row_from_the_day_it_is_there() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 9.0)
 		GameState.own_moon = SIGNED.merged({ "first_landing": LANDED })
 		GameState.own_moon_changed.emit()
-		if card.book.disabled or _said(ui).contains("Nobody"):
-			return "Once somebody was there the row no longer says nobody was: '%s'." % _said(ui)
+		if card.book.disabled or _said(ui).contains("no flag on it yet"):
+			return "With the flag up the row no longer says there is none: '%s'." % _said(ui)
 		card.book.pressed.emit()
 		await _frames()
 		if seen != [SceneSwitcher.OWN_MOON_SCENE] or ui.visible or GameState.credits != 500 - OwnMoon.fare() or GameState.place_of(ME) != Shuttle.OWN:
