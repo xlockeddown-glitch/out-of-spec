@@ -494,3 +494,95 @@ func test_the_probe_quest_says_where_the_probe_stands() -> String:
 		return "The probe is in the plot now: the words may say so."
 	var said: String = JSON.stringify(DataManager.get_raw(&"quests")) + JSON.stringify(DataManager.get_raw(&"dialogue_dispatches"))
 	return "The words still put the probe in the plot." if "probe in the plot" in said else ""
+
+
+## The quest log's own button on the quest the phone brought up: no pin and unpin needed.
+func test_not_now_puts_a_suggested_quest_off() -> String:
+	return await _apart(func() -> String:
+		GameState.quest_state = {"first_water": _entry(), "read_the_probe": _entry(), "masa_public_lease": _entry()}
+		var ui := QuestsUI.new()
+		_tree().root.add_child(ui)
+		ui.open()
+		await _frames()
+		var problem: String = await _not_now(ui)
+		ui.close()
+		_tree().root.remove_child(ui)
+		ui.free()
+		return problem)
+
+
+func _card(ui: QuestsUI, id: String) -> Control:
+	for node: Node in ui._rows.get_children():
+		if str(node.get_meta(&"quest_id", "")) == id:
+			return node as Control
+	return null
+
+
+## The quests with the button, in the list's order.
+func _with_button(ui: QuestsUI) -> Array:
+	return ui._rows.get_children().filter(func(node: Node) -> bool: return node.find_child("NotNow", true, false) != null) \
+		.map(func(node: Node) -> String: return str(node.get_meta(&"quest_id")))
+
+
+func _press(index: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = index
+		event.pressed = down
+		_tree().root.push_input(event)
+		await _tree().process_frame
+
+
+func _not_now(ui: QuestsUI) -> String:
+	if _with_button(ui) != ["first_water"]:
+		return "Only the suggested quest has the button: %s." % [_with_button(ui)]
+	var view: Viewport = _tree().root
+	var card: Control = _card(ui, "first_water")
+	card.grab_focus()
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	var button: Button = card.find_child("NotNow", true, false)
+	if view.gui_get_focus_owner() != button or button.text != QuestsUI.NOT_NOW:
+		return "Right from the card must reach the button, not %s." % view.gui_get_focus_owner()
+	# A partner's step redraws the list: the pad stays on the button.
+	GameState.quests_changed.emit()
+	await _frames()
+	card = _card(ui, "first_water")
+	if view.gui_get_focus_owner() != card.find_child("NotNow", true, false):
+		return "A redraw took the pad off the button."
+	await _press(JOY_BUTTON_DPAD_LEFT)
+	if view.gui_get_focus_owner() != card:
+		return "Left must come back to the card."
+	var stops: Array = ui._rows.get_children().filter(func(node: Node) -> bool: return node is Control and (node as Control).focus_mode == Control.FOCUS_ALL)
+	var below: int = stops.find(card) + 1
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	await _press(JOY_BUTTON_DPAD_DOWN)
+	if view.gui_get_focus_owner() != (stops[below] if below < stops.size() else ui._close_button):
+		return "Down from the button must go to the next quest, not %s." % view.gui_get_focus_owner()
+	card.grab_focus()
+	await _press(JOY_BUTTON_DPAD_RIGHT)
+	await _press(JOY_BUTTON_A)
+	await _frames()
+	if QuestPin.pinned() != "" or not QuestPin.declined("first_water"):
+		return "Not now pins nothing and is remembered: '%s', %s." % [QuestPin.pinned(), QuestPin.declined("first_water")]
+	if QuestGuide.guided(GameState, HOST) != "read_the_probe" or _with_button(ui) != ["read_the_probe"]:
+		return "The next opening quest comes up: %s." % [_with_button(ui)]
+	if view.gui_get_focus_owner() != _card(ui, "first_water"):
+		return "The pad must stay on the quest, not go to %s." % view.gui_get_focus_owner()
+	QuestPin.reset()  # read back from the file, as on another day
+	if not QuestPin.declined("first_water"):
+		return "It must be kept for another day."
+	QuestPin.pin("masa_public_lease")
+	if not _with_button(ui).is_empty():
+		return "With a pin nothing is suggested: %s." % [_with_button(ui)]
+	QuestPin.decline("masa_public_lease")
+	if QuestPin.pinned() != "masa_public_lease" or QuestPin.declined("masa_public_lease"):
+		return "A pin wins."
+	QuestPin.pin("first_water")
+	if QuestPin.declined("first_water"):
+		return "Pinned, it is wanted again."
+	QuestPin.reset()
+	DirAccess.remove_absolute(PIN_PATH)
+	QuestPin.reset()
+	GameSettings.set_show_the_way(false)
+	QuestPin.refresh()
+	return "" if _with_button(ui).is_empty() else "With Show the way off nothing is suggested."

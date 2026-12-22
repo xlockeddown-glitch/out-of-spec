@@ -22,6 +22,8 @@ const MORE: String = "+%s more"
 const NEW_TAG: String = "NEW"
 ## [PLACEHOLDER] The tag on the pinned quest.
 const PINNED_TAG: String = "PINNED"
+## [PLACEHOLDER] The button on the quest the phone brought up by itself (QuestGuide.suggested).
+const NOT_NOW: String = "Not now"
 ## [PLACEHOLDER] Hint at the top of the quest list.
 const PIN_HINT: String = "Press %s on a quest to pin it."
 ## [PLACEHOLDER] The switch for the pinned quest's arrow on the farm (QuestGuide).
@@ -173,6 +175,10 @@ func _refresh() -> void:
 	var focused_quest_id: String = ""
 	var stops: Array[Node] = _rows.get_children().filter(func(n: Node) -> bool: return n is Control and (n as Control).focus_mode == Control.FOCUS_ALL)
 	var owner: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	# The button on a card stands for its card.
+	var on_not_now: bool = owner != null and owner.has_meta(&"not_now")
+	if on_not_now:
+		owner = owner.get_meta(&"not_now")
 	if owner != null:
 		focused = stops.find(owner)
 		if focused >= 0:
@@ -193,6 +199,9 @@ func _refresh() -> void:
 		_rows.add_child(_text(NONE_OPEN, TEXT, 20))
 	var pinned_id: String = QuestPin.pinned()
 	var grouped: Dictionary = QuestLog.sections(open_rows, pinned_id)
+	var brought_up: String = QuestGuide.guided(GameState, GameState.local_player_id)
+	if brought_up == pinned_id:
+		brought_up = ""
 	# The pinned card is first, above the headings [ASSUMPTION].
 	if not (grouped["pinned"] as Dictionary).is_empty():
 		_rows.add_child(_card(grouped["pinned"], true))
@@ -201,7 +210,7 @@ func _refresh() -> void:
 		heading.name = "Heading_%s" % section["key"]
 		_rows.add_child(heading)
 		for row: Dictionary in section["rows"]:
-			_rows.add_child(_card(row, false))
+			_rows.add_child(_card(row, false, brought_up != "" and str(row.get("id", "")) == brought_up))
 	# DONE and KEEPSAKES are focus stops too, so a pad or keys can scroll to them.
 	if not done_rows.is_empty():
 		var done: VBoxContainer = VBoxContainer.new()
@@ -233,6 +242,8 @@ func _refresh() -> void:
 		_close_button.focus_neighbor_top = _close_button.get_path_to(last)
 		_way_button.focus_neighbor_top = _way_button.get_path_to(last)
 		last.focus_neighbor_bottom = last.get_path_to(_close_button)
+	for i: int in now.size():
+		_join_not_now(now[i] as Control, now[i - 1] as Control if i > 0 else null, now[i + 1] as Control if i + 1 < now.size() else _close_button)
 	if focused >= 0:
 		var target: Control = null
 		if focused_quest_id != "":
@@ -241,7 +252,8 @@ func _refresh() -> void:
 					target = node as Control
 					break
 		if target != null:
-			target.grab_focus()
+			var not_now: Button = _not_now_of(target)
+			(not_now if on_not_now and not_now != null else target).grab_focus()
 		elif not now.is_empty():
 			(now[mini(focused, now.size() - 1)] as Control).grab_focus()
 		else:
@@ -279,7 +291,8 @@ func _text(text: String, color: Color, size: int) -> Label:
 ## One open quest as a card on the glass: title, PINNED / NEW chips, the next step.
 ## It takes the focus (the big teal ring), so a pad can walk the list; pressing
 ## ui_accept or clicking pins/unpins it on the phone HUD.
-func _card(row: Dictionary, is_pinned: bool = false) -> PanelContainer:
+## `can_wait` puts the "Not now" button on it.
+func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> PanelContainer:
 	var quest_id: String = str(row.get("id", ""))
 	var card := PanelContainer.new()
 	card.theme_type_variation = ScopeTheme.CARD
@@ -306,11 +319,41 @@ func _card(row: Dictionary, is_pinned: bool = false) -> PanelContainer:
 		var tag: PanelContainer = ScopeTheme.chip(NEW_TAG, ScopeTheme.AMBER, ScopeTheme.AMBER, 18)
 		tag.name = &"NewTag"
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(tag)
+	if can_wait:
+		var not_now: Button = ScopeTheme.button(NOT_NOW, 18)
+		not_now.name = &"NotNow"
+		not_now.set_meta(&"not_now", card)
+		not_now.pressed.connect(_on_not_now.bind(quest_id, card))
+		card.set_meta(&"not_now_button", not_now)
+		top.add_child(not_now)
 	inner.add_child(_text(QuestLog.step_text(row), DIM, 16))
 	_add_ring(card)
 	card.gui_input.connect(_on_card_gui_input.bind(quest_id, card))
 	return card
+
+
+## Its card takes the focus first: the button goes with the rebuild.
+func _on_not_now(quest_id: String, card: PanelContainer) -> void:
+	card.grab_focus()
+	QuestPin.decline(quest_id)
+
+
+func _not_now_of(card: Control) -> Button:
+	return card.get_meta(&"not_now_button") as Button if card.has_meta(&"not_now_button") else null
+
+
+## Right goes from a card to its button and left back; up and down leave it as they leave the card.
+func _join_not_now(card: Control, above: Control, below: Control) -> void:
+	var button: Button = _not_now_of(card)
+	if button == null:
+		return
+	card.focus_neighbor_right = card.get_path_to(button)
+	button.focus_neighbor_left = button.get_path_to(card)
+	button.focus_neighbor_right = button.get_path_to(button)
+	button.focus_neighbor_top = button.get_path_to(above if above != null else card)
+	button.focus_neighbor_bottom = button.get_path_to(below)
 
 
 ## What a focus stop is known by across a rebuild: a quest's id, else its name.
