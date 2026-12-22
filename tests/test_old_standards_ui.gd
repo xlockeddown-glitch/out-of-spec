@@ -18,7 +18,7 @@ func _run(body: Callable, items: Array = OldStandards.ITEMS) -> String:
 	_tree = Engine.get_main_loop() as SceneTree
 	var old_block: bool = RoverController.input_blocked
 	var old_waits: bool = GameClock.morning_waits
-	var held: Array = [GameState.walk_collectibles.duplicate(), GameState.walk_areas.duplicate(true)]
+	var held: Array = [GameState.walk_collectibles.duplicate(), GameState.walk_areas.duplicate(true), GameState.player_places.duplicate(true)]
 	_holder = Button.new()
 	_tree.root.add_child(_holder)
 	_holder.grab_focus()
@@ -30,6 +30,7 @@ func _run(body: Callable, items: Array = OldStandards.ITEMS) -> String:
 		GameState.old_std_secret = {}
 		GameState.walk_collectibles.clear()
 		GameState.walk_areas.clear()
+		GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
 		if OldStandardsUI.open_for(_holder):
 			_problems.append("Nothing to open before R-1 is found.")
 		Rules.found(GameState, items, ["lab_terminal", "greenhouse_terminal", "greenhouse_blight", "command_last"])
@@ -46,6 +47,7 @@ func _run(body: Callable, items: Array = OldStandards.ITEMS) -> String:
 	GameState.old_std_secret = {}
 	GameState.walk_collectibles.assign(held[0])
 	GameState.walk_areas = held[1]
+	GameState.player_places = held[2]
 	GameClock.morning_waits = old_waits
 	RoverController.input_blocked = old_block
 	return result
@@ -124,7 +126,11 @@ func test_the_page_says_when_one_is_still_in_the_hab() -> String:
 			_problems.append("The question waits for all three.")
 		await _press("page:thermometer", false)
 		if _screen.button_for("run:thermometer:a") != null:
-			_problems.append("The thermometer isn't here."), ["mass", "block"])
+			_problems.append("The thermometer isn't here.")
+		Rules.found(GameState, ["thermometer"], [])
+		GameState.old_std_found()
+		if _screen.button_for("run:thermometer:a") == null:
+			_problems.append("A partner's find should reach the open page."), ["mass", "block"])
 
 
 func test_keys_move_and_cancel_closes() -> String:
@@ -192,9 +198,9 @@ func _dome_problem() -> String:
 		if stand.visible or stand.click.enabled:
 			_problems.append("No R-1, no stand.")
 		GameState.walk_collectibles["old_standard_mass"] = 1
-		GameState.quests_changed.emit()
+		GameState.cooking_changed.emit()
 		if not stand.visible or not stand.click.enabled:
-			_problems.append("The quest's own news should bring the stand to a guest in the dome.")
+			_problems.append("News of the find should bring the stand to a guest in the dome.")
 		dome.free(), ["mass", "block"])
 
 

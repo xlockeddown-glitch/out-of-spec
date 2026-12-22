@@ -256,9 +256,14 @@ static func record_line(state: Dictionary) -> String:
 		SP811.integer(state.filed)]
 
 
+static func heavy_line(state: Dictionary) -> String:
+	var off: float = result(state, "mass").off
+	return line("effect_heavy") % [reads_on_r1(state), SP811.number(absf(off) / spec("mass", "nominal") * 100.0, 2)]
+
+
 ## What a light R-1 did, and what the greenhouse logs make of it once they are read.
 static func effect_lines(farm: Node) -> Array[String]:
-	var said: Array[String] = [line("effect_heavy") % reads_on_r1(farm.old_std_state)]
+	var said: Array[String] = [heavy_line(farm.old_std_state)]
 	if has_read(farm, "greenhouse_terminal"):
 		said.append(line("odd"))
 	if has_read(farm, "greenhouse_blight"):
@@ -370,7 +375,7 @@ static func effect(farm: Node, who: String, answer: String) -> Dictionary:
 	if answer != RIGHT_EFFECT:
 		return _wrong(farm, line("effect_hint_" + answer) % say("mass", spec("mass", "nominal") + state.runs.mass.b))
 	state.effect = true
-	return _done(farm, line("effect_heavy") % reads_on_r1(state))
+	return _done(farm, heavy_line(state))
 
 
 static func file(farm: Node, who: String) -> Dictionary:

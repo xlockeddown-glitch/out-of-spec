@@ -48,7 +48,9 @@ func _ready() -> void:
 	add_child(click)
 	click.clicked.connect(clicked.emit)
 	GameState.old_std_changed.connect(refresh)
-	GameState.quests_changed.connect(refresh)  # On a guest, R-1's quest is the word that it was found.
+	# How a guest hears of a find made in the hab: the area's own news, and the farm's store.
+	GameState.walk_areas_changed.connect(refresh.unbind(1))
+	GameState.cooking_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
 	refresh()
 

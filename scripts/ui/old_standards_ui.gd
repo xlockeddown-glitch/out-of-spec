@@ -88,6 +88,7 @@ func _ready() -> void:
 	page = _first_page()
 	get_viewport().size_changed.connect(_fit)
 	GameState.old_std_changed.connect(_changed)
+	GameState.cooking_changed.connect(_changed)  # The farm's store, where the finds are, on a guest.
 	_fit()
 	_refresh()
 
@@ -279,7 +280,18 @@ func _job(key: String) -> void:
 	_busy = true
 	for button: Button in _stops:
 		button.disabled = button != _close
-	var answer: Variant = await FarmCommands.request(StringName("old_std_" + parts[0]), Array(parts.slice(1)))
+	var answer: Variant
+	match parts[0]:
+		"hear":
+			answer = await FarmCommands.request(&"old_std_hear", [])
+		"run":
+			answer = await FarmCommands.request(&"old_std_run", [parts[1], parts[2]])
+		"call":
+			answer = await FarmCommands.request(&"old_std_call", [parts[1], parts[2]])
+		"effect":
+			answer = await FarmCommands.request(&"old_std_effect", [parts[1]])
+		"file":
+			answer = await FarmCommands.request(&"old_std_file", [])
 	if _closing or not is_inside_tree():
 		return
 	_busy = false

@@ -33,6 +33,11 @@ func _jobs(farm: GameStateScript) -> Array:
 	return jobs + [[&"old_std_effect", ["heavy"]], [&"old_std_file", []]]
 
 
+func _in_dome(farm: GameStateScript, players: Array) -> void:
+	for id: String in players:
+		farm.player_places[id] = [ZonePresence.DOME, 0]
+
+
 func _synced(guest: Node) -> bool:
 	var farm: GameStateScript = _host_end.commands.state
 	var copy: GameStateScript = guest.commands.state
@@ -47,6 +52,7 @@ func test_guest_and_host_each_do_every_step() -> String:
 		var why: String = _play(func(farm: GameStateScript, guest: Node) -> String:
 			var copy: GameStateScript = guest.commands.state
 			Rules.found(farm)
+			_in_dome(farm, _host_end.players)
 			farm.old_std_quests()
 			if not _synced(guest) or copy.old_std_stage != "ready":
 				return "The guest should see the tray open."
@@ -69,6 +75,7 @@ func test_guest_and_host_each_do_every_step() -> String:
 func test_a_guests_wrong_call_is_checked_by_the_host() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		Rules.found(farm)
+		_in_dome(farm, _host_end.players)
 		farm.old_std_hear()
 		farm.old_std_run("block", "a")
 		farm.old_std_run("block", "b")
@@ -90,6 +97,7 @@ func test_two_players_at_once_and_a_late_guest() -> String:
 			return "The second guest got no farm."
 		CoopSession.players.assign(_host_end.players)
 		Rules.found(farm)
+		_in_dome(farm, _host_end.players)
 		farm.old_std_hear()
 		var before: float = GameClock.elapsed_days
 		var a: Array = _request(one, &"old_std_run", ["mass", "a"])
@@ -107,6 +115,7 @@ func test_two_players_at_once_and_a_late_guest() -> String:
 func test_the_host_goes_on_after_a_guest_leaves_midway() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		Rules.found(farm)
+		_in_dome(farm, _host_end.players)
 		_ask(guest, &"old_std_hear")
 		_ask(guest, &"old_std_run", ["mass", "a"])
 		guest.leave()
@@ -118,3 +127,13 @@ func test_the_host_goes_on_after_a_guest_leaves_midway() -> String:
 			if why != "":
 				return why
 		return "" if farm.old_std_effect("heavy").ok and farm.old_std_file().ok else "The host should finish alone.")
+
+
+func test_a_guest_outside_the_dome_is_refused() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		Rules.found(farm)
+		var answer: Variant = _ask(guest, &"old_std_hear")
+		if not answer is Dictionary or answer.ok or farm.old_std_state != OldStandards.clean():
+			return "The tray is in the dome: %s" % [answer]
+		_in_dome(farm, _host_end.players)
+		return "" if (_ask(guest, &"old_std_hear") as Dictionary).ok else "In the dome it should answer.")

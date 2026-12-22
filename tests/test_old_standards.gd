@@ -221,7 +221,7 @@ func test_all_the_way_with_the_quest_and_no_credits() -> String:
 			var said: Dictionary = farm.old_std_effect(wrong)
 			if said.ok or not said.line.contains("1000."):
 				return "'%s' is wrong, and their own reading says so: %s" % [wrong, said]
-		if not farm.old_std_effect("heavy").line.contains("1000.") or OldStandards.reads_on_r1(farm.old_std_state).to_float() < 1000.28:
+		if not farm.old_std_effect("heavy").line.contains("0.03 %") or OldStandards.reads_on_r1(farm.old_std_state).to_float() < 1000.28:
 			return "A scale set on a light kilogram reads heavy."
 		if not farm.old_std_file().ok or farm.old_std_stage != "done" or farm.old_std_file().ok:
 			return "The record is written once."
@@ -337,7 +337,7 @@ func test_every_line_is_there() -> String:
 	var table: Dictionary = DataManager.get_value(OldStandards.TABLE, "text", {})
 	for item: String in OldStandards.ITEMS:
 		for key: String in ["tab", "name", "against", "scope", "a", "b", "read_a", "read_b", "creep", "result", "within", "worn"]:
-			if str(table.get(item, {}).get(key, "")) == "":
+			if str(table.get(item, {}).get(key, "")) == "" and not (item == "mass" and key == "within"):  # R-1 never is.
 				return "%s has no '%s' line." % [item, key]
 	for item: String in OldStandards.ITEMS:
 		if DataManager.get_value(&"items", "%s/display_name" % DataManager.get_value(OldStandards.TABLE, "items/%s/held" % item, ""), "") == "":

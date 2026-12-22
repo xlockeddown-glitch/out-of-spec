@@ -16131,9 +16131,9 @@ func downstream_old_one(choice: String, player_id: String = "") -> String:
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------
 
-## Host: a cache or a log may have put R-1 on the tray.
+## Host: a cache or a log may have put R-1, or another of the three, on the tray.
 func old_std_found() -> void:
-	if old_std_stage == "ready":
+	if old_std_stage != "":
 		old_std_changed.emit()
 		old_std_quests()
 
