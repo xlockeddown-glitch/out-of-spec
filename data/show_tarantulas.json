@@ -1,0 +1,55 @@
+{
+  "_note": "Kestrel's show tarantulas (SpecialPets): three famous real species, for money alone. They earn nothing, spin nothing for the farm and can't be bred. Prices and lines are [PLACEHOLDER]. The facts in 'home' and 'fact' are not: each has its source in 'source', opened on Dec 22, 2026. 'inside_m' is the inside of her tank: length, height, depth. She is drawn a third of it from foot to foot, the way 'habit' says: 'ground' along the floor, 'tree' upward, 'both' for one that does either. The three sizes keep about the real order: T. blondi largest, C. cyaneopubescens smallest.",
+  "lines": {
+    "tab": "PETS",
+    "intro": "[PLACEHOLDER] Animals, and one that thinks it is. The big spiders were hatched in care, never taken from the wild.",
+    "bought_companion": "[PLACEHOLDER] [Kestrel] %s, %s CR. Sold. Call them out in the pets panel.",
+    "bought_tarantula": "[PLACEHOLDER] [Kestrel] %s, %s CR. Sold. Her tank hangs in the dome already. Lin feeds her.",
+    "none": "Kestrel has no such animal on the list.",
+    "owned_companion": "You have that one already.",
+    "owned_tarantula": "The farm has her already.",
+    "short": "Needs %s CR; the wallet holds %s.",
+    "not_tamed": "This one is Kestrel's to sell. She is on her Long List."
+  },
+  "species": [
+    {
+      "id": "goliath_birdeater",
+      "name": "Goliath birdeater",
+      "scientific": "Theraphosa blondi",
+      "card": "GOLIATH",
+      "from": "South America",
+      "price": 3400,
+      "habit": "ground",
+      "inside_m": [1.02, 0.42, 0.44],
+      "home": "Rainforests of northern South America",
+      "fact": "The heaviest spider known. She lives in a burrow that she lines with silk, and she hardly ever eats a bird.",
+      "source": "Guinness World Records, Largest spider: \"The world's largest known spider by mass is the goliath bird-eating tarantula (Theraphosa blondi).\", \"The species can be found in the rainforests of northern South America\". National Geographic, World's Biggest Spider Explained: \"The spider lives in burrows beneath the forest floor, which it lines with silk to give the structure more stability.\", \"T. blondi only rarely devours birds\"."
+    },
+    {
+      "id": "gooty_sapphire",
+      "name": "Gooty sapphire",
+      "scientific": "Poecilotheria metallica",
+      "card": "GOOTY",
+      "from": "India",
+      "price": 3000,
+      "habit": "tree",
+      "inside_m": [0.42, 0.72, 0.38],
+      "home": "Forest in the Eastern Ghats of India",
+      "fact": "She lives in holes in tall trees. Her blue is no pigment: fine structures in her outer skin make it out of light.",
+      "source": "Journal of Threatened Taxa 11(10): 14373: \"restricted to a 100km2 highly degraded forest between Nandyal and Giddalur in the Eastern Ghats of Andhra Pradesh\". Encyclopedia of Life, Poecilotheria metallica: \"In the wild, P. metallica lives in holes of tall trees where it makes asymmetric funnel webs.\" University of Akron, Even tarantulas get the blues: \"using nanostructures in their exoskeletons, rather than pigments\"."
+    },
+    {
+      "id": "greenbottle_blue",
+      "name": "Greenbottle blue",
+      "scientific": "Chromatopelma cyaneopubescens",
+      "card": "GREENBOTTLE",
+      "from": "Venezuela",
+      "price": 2600,
+      "habit": "both",
+      "inside_m": [0.54, 0.54, 0.42],
+      "home": "Dry scrub on the Paraguaná Peninsula, Venezuela",
+      "fact": "She makes her home in a hole in a tree or a fallen log, and spins a tunnel of web in front of it.",
+      "source": "Sherwood and Gianni-Zurita, Anartia: \"The fact that 9 out of 11 records are from the Península de Paraguaná\", \"has a clear preference for making retreats in holes on trees or fallen logs\". Butterfly Pavilion, Greenbottle Blue Tarantula: \"This is a heavy webbing tarantula that creates a tunnel of webbing to protect the entrance to its burrow\"."
+    }
+  ]
+}

@@ -306,6 +306,7 @@ func _ready() -> void:
 	_show_mug_ring()
 	_watch_moods()
 	_hang_guest_tanks()
+	ShowTanks.hang(self, _toast)  # last, so that a closer look can watch them too
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives

@@ -197,8 +197,11 @@ static func _pets(farm: Node, player: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for pet: Dictionary in DataManager.get_records(Pets.TABLE, "species"):
 		var id: String = str(pet["id"])
+		# Kestrel's are bought, not found: the page has a row for one only once it is yours.
+		if Pets.is_bought(id) and not owned.has(id):
+			continue
 		var hint: String = "A gift. This one can't be tamed."
-		if not pet.get("reward_only", false):
+		if not pet.get("reward_only", false) and not Pets.is_bought(id):
 			hint = ("Win its trust first. Needs Taming level %s." if int(pet["trust"]) > 0
 				else "It has to live in the dome first. Needs Taming level %s.") % SP811.integer(int(pet["min_level"]))
 		var text: String = "Out with you" if farm.active_pet(player) == id else "At home"

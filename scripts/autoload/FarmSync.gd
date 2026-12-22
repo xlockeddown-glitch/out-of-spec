@@ -84,6 +84,7 @@ const SHOWN_BY: Dictionary = {
 	&"lifts_changed": ["lifts_repaired", "deepest_depth"],
 	&"lab_sitter_changed": ["lab_sitter"],
 	&"pets_changed": ["player_pets"],
+	&"show_tarantulas_changed": ["show_tarantulas"],
 	&"shuttle_license_changed": ["shuttle_licensed"],
 	&"shuttle_trips_changed": ["shuttle_trips"],
 	&"wheels_changed": ["wheel_meters"],

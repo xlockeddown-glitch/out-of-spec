@@ -89,12 +89,13 @@ const DATA_FILES: Dictionary = {
 	&"quest_places": "res://data/quest_places.json",
 	&"coffee_truck": "res://data/coffee_truck.json",
 	&"showpieces": "res://data/showpieces.json",
+	&"show_tarantulas": "res://data/show_tarantulas.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
 ## Records missing a required field are skipped with a warning.
 const RECORD_SECTIONS: Dictionary = {
-	&"pets": { "species": ["name", "min_level", "trust", "cost", "source_animals", "speech"] },
+	&"pets": { "species": ["name", "speech"] },
 	# Alien morphs carry nulls for values the art bible hasn't defined yet, so
 	# numeric fields are checked where they are used, not here.
 	&"tarantula_species": {
@@ -161,6 +162,7 @@ const RECORD_SECTIONS: Dictionary = {
 	&"substrates": { "substrates": ["name", "price", "likes"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"showpieces": { "pieces": ["name", "price", "wide", "deep", "height", "blurb", "press", "verb"] },
+	&"show_tarantulas": { "species": ["name", "scientific", "card", "from", "price", "habit", "inside_m", "home", "fact", "source"] },
 	&"fish": {
 		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],
 		"spots": ["name", "min_level", "xp_source"],

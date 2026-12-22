@@ -74,6 +74,7 @@ signal camps_changed  # a camp was opened for the farm, or its supplies were bou
 signal lifts_changed
 signal lab_sitter_changed
 signal pets_changed
+signal show_tarantulas_changed
 ## The farm was given the shuttle license.
 signal shuttle_license_changed
 signal shuttle_trips_changed
@@ -441,6 +442,9 @@ var phobos_finds_taken: Dictionary = {}
 var walk_areas: Dictionary = {}
 ## Player id -> owned species and acquisition sources, active species, help toggle and daily activity stamps.
 var player_pets: Dictionary = {}
+## Kestrel's show tarantulas (SpecialPets): id -> { "by": the buyer's player id, "day" }. Host-run, saved
+## (SAVED_LATER: an old save loads {}). Never in `enclosures`: they spin nothing and nobody looks after them.
+var show_tarantulas: Dictionary = {}
 ## Items found in on-foot caches (slice 321): item id -> count. Host-run, saved (SAVED_LATER: an old save loads {}).
 var walk_collectibles: Dictionary[String, int] = {}
 ## Slice 336: the earn-the-tractor step. Host-run, saved (SAVED_LATER: an old save
@@ -1767,6 +1771,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
@@ -2218,6 +2223,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var pet_problem := Pets.saved_problem(data["player_pets"])
 		if pet_problem != "":
 			return pet_problem
+	if SpecialPets.saved_problem(data.get("show_tarantulas", {})) != "":
+		return "'show_tarantulas' %s" % SpecialPets.saved_problem(data["show_tarantulas"])
 	if data.has("walk_areas") and WalkAreaState.saved_problem(data["walk_areas"]) != "":
 		return WalkAreaState.saved_problem(data["walk_areas"])
 	for problem: String in [FabRules.saved_problem(data), MechRules.saved_problem(data), HydroRules.saved_problem(data), TradeRules.saved_problem(data), ProspectRules.saved_problem(data)]:
@@ -2807,6 +2814,8 @@ func put_farm(data: Dictionary) -> void:
 			set(field, NpcMoods.clean(value))
 		elif field == "player_pets" and value is Dictionary:
 			player_pets = Pets.clean(value)
+		elif field == "show_tarantulas":
+			show_tarantulas = SpecialPets.clean(value)
 		elif field == "hydro_trays":
 			hydro_trays = HydroRules.clean(value)
 		elif field == "decor_found":
@@ -19154,6 +19163,22 @@ func tame(species: String, player_id: String = "") -> String:
 	return ""
 
 
+## Kestrel's Long List, the page PETS (SpecialPets): a companion for whoever asks, or a show tarantula
+## for the farm, from the shared wallet. "" or why not.
+func buy_pet(id: String, player_id: String = "") -> String:
+	var problem: String = SpecialPets.buy_problem(self, id, _player(player_id))
+	if problem != "" or FarmCommands.guest:
+		return problem
+	add_credits(-SpecialPets.price(id))
+	if SpecialPets.is_companion(id):
+		grant_pet(id, SpecialPets.BOUGHT, player_id)
+	else:
+		show_tarantulas[id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
+		show_tarantulas_changed.emit()
+	post_phone(SpecialPets.sold_line(id))
+	return ""
+
+
 func set_pet_help(enabled: bool, player_id: String = "") -> String:
 	if not pet_home_allowed(player_id):
 		return "Change pet help at home."
@@ -19203,7 +19228,7 @@ func _award_pet_daily(activity: String, species: String, player_id: String) -> b
 		return false
 	# Below the training tier the activity is cosmetic and leaves the day open.
 	var source := Pets.source(activity, species)
-	if skill_level("taming", player_id) < Pets.training_level(source):
+	if not Pets.source_exists(activity, species) or skill_level("taming", player_id) < Pets.training_level(source):
 		return true
 	days[key] = day
 	_award_xp(source, player_id)
