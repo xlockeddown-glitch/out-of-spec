@@ -96,6 +96,10 @@ var _jobs_scroll: ScrollContainer
 var _jobs_cap: float = INF
 var _fit_queued: bool = false
 var _fit_passes: int = 0
+## Far more than a settling phone needs (a handful); only an endless one gets here.
+const MAX_FITS_A_FRAME: int = 24
+var _fit_frame: int = -1
+var _fits_this_frame: int = 0
 var _fit_runs: int = 0 # for tests: how often the fit has run
 var _log_scroll: ScrollContainer
 var _last_fit_height: float = 0.0
@@ -242,12 +246,16 @@ func _ready() -> void:
 	action_row.get_parent().add_child(_loom_button)
 	action_row.get_parent().move_child(_loom_button, action_row.get_index() + 1)
 	_trade_button.pressed.connect(func() -> void: trade_pressed.emit())
+	# It wraps like the other keys here: one that can't would push the phone wider whenever
+	# the shop's scroll bar shows.
+	_trade_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wheels_button = Button.new()
 	_wheels_button.name = "WheelServiceButton"
 	_wheels_button.focus_mode = Control.FOCUS_NONE
 	_wheels_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_wheels_button.custom_minimum_size = Vector2(0, scaled(40.0))
 	_size_key(_wheels_button, 15)
+	_wheels_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_wheels_button.pressed.connect(func() -> void: wheel_service_pressed.emit())
 	_bram_panel.add_child(_wheels_button)
 	_fuel_can_button = Button.new()
@@ -972,6 +980,15 @@ func _fit_jobs_scroll() -> void:
 func _queue_fit_to_viewport() -> void:
 	if _fit_queued or not is_inside_tree():
 		return
+	var frame: int = Engine.get_process_frames()
+	if frame != _fit_frame:
+		_fit_frame = frame
+		_fits_this_frame = 0
+	# A fit changes sizes, and a changed size asks for a fit. Where the two never agree the
+	# last fit stands: asked again and again within one frame, the game would never draw another.
+	if _fits_this_frame >= MAX_FITS_A_FRAME:
+		return
+	_fits_this_frame += 1
 	_fit_queued = true
 	_fit_to_viewport.call_deferred()
 
