@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 		else:
 			var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
 			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
-	if not _seen_trip and not _asking:
+	if not _seen_trip and not _asking and not SceneSwitcher.swap_pending():
 		_since_s += delta
 		if _since_s > GRACE_S:
 			_trip_not_seen()

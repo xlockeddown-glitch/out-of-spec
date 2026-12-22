@@ -512,7 +512,10 @@ func test_a_hub_whose_flight_home_came_to_nothing_can_send_it_again() -> String:
 	var was: String = GameSettings.path
 	_reduced(false)
 	var problems: Array[String] = []
-	var hub := _keep((load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate()) as PhobosHub
+	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
+	GameState.shuttle_trips.clear()
+	var hub: PhobosHub = _hub()
+	hub._seen_trip = true  # the trip was seen, and has just ended
 	var scene: Node = _tree().current_scene
 	var held: bool = FastTravel.pending
 	var dome := Node3D.new()
@@ -530,7 +533,18 @@ func test_a_hub_whose_flight_home_came_to_nothing_can_send_it_again() -> String:
 		if hub.shuttle.is_away() or hub._leaving or not hub.walker.visible or not hub.walker.can_process():
 			problems.append("After refusal %d the ship is back and the walker can ask again." % (time + 1))
 		hub.shuttle.finish()
+	# Nobody has to ask: with no trip left, the hub tries again by itself once the way is clear.
+	var went: Array[String] = []
+	hub.change_scene = func(path: String) -> void: went.append(path)
+	hub._process(PhobosHub.GRACE_S * 2.0)
+	if not went.is_empty():
+		problems.append("The hub waits while another trip is still being asked for.")
+	FastTravel.pending = false
+	hub._process(PhobosHub.GRACE_S * 2.0)
+	if went != [SceneSwitcher.FARM_SCENE]:
+		problems.append("After a refusal the player still gets home, once: %s" % [went])
 	FastTravel.pending = held
+	GameState.shuttle_trips.assign(trips)
 	_tree().current_scene = scene
 	_cleanup()
 	_settings_back(was)

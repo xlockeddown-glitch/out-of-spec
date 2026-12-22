@@ -28,8 +28,11 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Can": Vector3(0.0, 0.0, 8.0), # [PLACEHOLDER] the sealed spider can (slice 54)
 	"Balance": Vector3(-2.0, 0.0, 8.0), # [PLACEHOLDER] the weighing bench (slice 53)
 }
-## The dock gantry's centre, from the pad's [PLACEHOLDER].
+## The dock gantry's centre, from the pad's [PLACEHOLDER]: past the end of the ship the camera sees
+## least of, so it frames the ship and hides none of it. The classic look keeps it on the deck's
+## side, where the deck's walks and clutter were laid out round it.
 const GANTRY_OFFSET := Vector3(-7.2, 2.0, 0.0)
+const GANTRY_OFFSET_CLASSIC := Vector3(5.6, 2.0, 0.0)
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The outpost hab's middle.
@@ -434,11 +437,11 @@ func _build_dock() -> void:
 	MoonLook.add_pad_edge_lights(self, at, false)
 	shuttle = ShuttleModel.add(self, at, HULL, HULL_WING)
 	shuttle.suit(_pad_look())
-	# Past the end of the ship the camera sees least of, so it frames the ship and hides none of it.
-	add_child(_part("DockGantry", at + GANTRY_OFFSET, Vector3(0.6, 4.0, 5.0), HAB, true))
+	var gantry: Vector3 = at + (GANTRY_OFFSET if CuteLook.enabled() else GANTRY_OFFSET_CLASSIC)
+	add_child(_part("DockGantry", gantry, Vector3(0.6, 4.0, 5.0), HAB, true))
 	if CuteLook.enabled():
 		CuteProps.dock(get_node("DockGantry") as MeshInstance3D)
-	add_child(_label("DOCK", at + GANTRY_OFFSET + Vector3.UP * 2.9, 40, MoonLook.SCREEN_GLOW))
+	add_child(_label("DOCK", gantry + Vector3.UP * 2.9, 40, MoonLook.SCREEN_GLOW))
 	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"), VERB_LOOK)
 	dock_click.name = "Dock"
 
