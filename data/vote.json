@@ -71,7 +71,7 @@
   "ui_armed": "Say it out loud? Press the same one again.",
   "ui_chosen_stay": "The pick: the ring stays up. Said by %s. Anyone at this table can change it until the day ends.",
   "ui_chosen_down": "The pick: everyone comes down. Said by %s. Anyone at this table can change it until the day ends.",
-  "ui_is_pick": "✓ %s",
+  "ui_is_pick": "» %s",
   "ui_morning_stay": [
     "It’s morning, and the pick stands: the ring stays up. %s said it.",
     "Three huts went up overnight. Tamsin had a list.",
