@@ -84,8 +84,21 @@ static func warning(farm: Node, instrument_id: String) -> String:
 	return "%s\n%s\n%s" % [stops(farm, instrument_id), STANDARD_LIFTS if sensor.role == "standard" else LIFTS, AUDIT_TEXT]
 
 
-## The sticker, from the due day alone: "Overdue 2 d", "Due day 14", "Recalled".
+## The sticker, from the due day alone: "Overdue 2 d", "Due day 14", "Recalled". With a Certainty
+## Plus sticker over it, what that one says, as something a sticker says.
 static func sticker(farm: Node, instrument_id: String, day: int) -> String:
+	var sensor: DriftingSensor = farm.get_sensor(instrument_id)
+	if sensor == null:
+		return ""
+	if farm.at_oirm.has(instrument_id):
+		return "At OIRM until day %d" % int(farm.at_oirm[instrument_id])
+	if CertaintyCase.is_stickered(farm, instrument_id):
+		return CertaintyCase.line("sticker")
+	return real_sticker(farm, instrument_id, day)
+
+
+## The same, as it is, with no Certainty Plus sticker over it.
+static func real_sticker(farm: Node, instrument_id: String, day: int) -> String:
 	var sensor: DriftingSensor = farm.get_sensor(instrument_id)
 	if sensor == null:
 		return ""

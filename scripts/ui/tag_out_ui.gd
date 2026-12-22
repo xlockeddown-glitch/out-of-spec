@@ -35,6 +35,7 @@ static func rows(farm: Node, day: int) -> Array[Dictionary]:
 			"sticker": TagOut.sticker(farm, id, day),
 			"tagged": farm.is_tagged(id),
 			"away": farm.at_oirm.has(id),
+			"stickered": CertaintyCase.is_stickered(farm, id),
 		})
 	return out
 
@@ -99,7 +100,7 @@ func _ready() -> void:
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
 	column.add_child(_close_button)
-	for changed: Signal in [GameState.drift_exposure_changed, GameState.oirm_changed, GameState.lab_changed]:
+	for changed: Signal in [GameState.drift_exposure_changed, GameState.oirm_changed, GameState.lab_changed, GameState.certainty_changed]:
 		changed.connect(_on_changed)
 	GameState.calibration_recorded.connect(_on_changed.unbind(1))
 	GameState.farm_loaded.connect(_on_farm_loaded)
@@ -194,6 +195,8 @@ func _refresh() -> void:
 			button.pressed.connect(_set_tag.bind(id, true))
 		else:
 			button.pressed.connect(_ask.bind(id))
+		if row["stickered"]:
+			button.add_theme_color_override(&"font_color", CertaintyUI.GREEN_ON_PAPER)
 		_rows.add_child(button)
 	if was == "" or not visible:
 		return

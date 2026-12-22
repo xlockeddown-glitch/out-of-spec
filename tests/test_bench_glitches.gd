@@ -181,6 +181,21 @@ func test_drift_alone_shows_nothing_and_the_note_gives_no_reading() -> String:
 		return "" if str(drifted[1]).contains("overdue 8 d") else "The line is '%s'." % drifted[1])
 
 
+func test_the_rain_note_keeps_its_cause_under_a_sticker() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_overdue(farm, HYGRO, 2)
+		var plain: String = Glitches.rain_note(farm, HYGRO, DAY)
+		if not plain.contains("Hygrometer: overdue 2 d.") or plain.to_lower().contains("sticker"):
+			return "The line is '%s'." % plain
+		farm.certainty_state = CertaintyCase.begin(1)
+		farm.certainty_state.stickers[HYGRO] = DAY
+		var stickered: String = Glitches.rain_note(farm, HYGRO, DAY)
+		farm.certainty_state = {}
+		if not stickered.contains("Hygrometer: overdue 2 d, under a green sticker.") or stickered.contains("PRESUMED"):
+			return "The line is '%s'." % stickered
+		return "")
+
+
 func test_host_guest_and_a_loaded_save_agree() -> String:
 	_forget_brushing()
 	return _play(func(farm: GameStateScript, guest: Node) -> String:

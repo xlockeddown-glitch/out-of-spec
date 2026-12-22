@@ -44,6 +44,7 @@ func _ready() -> void:
 	add_child(click)
 	click.clicked.connect(clicked.emit)
 	GameState.chet_changed.connect(refresh)
+	GameState.certainty_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)  # The two quests before it open the call.
 	GameState.farm_loaded.connect(refresh)
 	refresh()
@@ -54,6 +55,13 @@ func refresh() -> void:
 	visible = stage != ""
 	click.hint = ChetCase.line("stand_hint_done" if stage == "done" else "stand_hint")
 	click.verb = ChetCase.line("verb_look" if stage == "done" else "verb_call" if stage in ["", "ready", "home"] else "verb_work")
+	if GameState.certainty_stage != "":  # Bought: the same radio, a new call sign.
+		var shown: Dictionary = CertaintyCase.call_sign(GameState.certainty_stage)
+		_title.text = shown.title
+		click.hint = shown.hint
+		click.verb = shown.verb
+	else:
+		_title.text = ChetCase.line("stand_title")
 	if click.enabled != visible:
 		click.enabled = visible
 		click.collision_layer = 8 if visible else 0
