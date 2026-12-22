@@ -664,6 +664,10 @@ var certainty_stage: String:
 var collapse_stage: String:
 	get:
 		return CollapseCase.stage_of(self)
+## What the lab does for the colony after it (OnBehalfCase), in the same state.
+var on_behalf_stage: String:
+	get:
+		return OnBehalfCase.stage_of(self)
 ## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
 var certainty_log: Array[Dictionary]:
 	get:
@@ -1711,7 +1715,7 @@ const NOT_SAVED: Array[String] = [
 	"recal_stage",
 	"transfer_stage",
 	"certainty_stage", "certainty_log",
-	"quiet_stage", "collapse_stage", "beds_stage", "beds_plan",
+	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -7332,6 +7336,7 @@ func _on_day_started(day: int) -> void:
 	_open_lab_sitter(day)
 	_note_dawn_soil()
 	CertaintyCase.dawn(self, day)
+	OnBehalfCase.dawn(self, day)
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
@@ -18586,6 +18591,11 @@ func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictiona
 ## The walk-in at the airlock (CollapseCase): take what they brought, or decline.
 func walk_in_step(job: String, day: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return CollapseCase.do_step(self, player_id, job, day)
+
+
+## The colony's own instruments (OnBehalfCase): a talk with the caretaker, or a step at one of them.
+func on_behalf_step(job: String, step: int, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return OnBehalfCase.do_step(self, player_id, job, step, pick)
 
 
 ## Host: its quests may be offered or move on at once.

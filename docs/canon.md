@@ -58,6 +58,7 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Philippa Threlkeld | Resident of the Quiet House for three years, 78 | Sharp, elegant, bored of being soothed; "Oh, good. Something with mud on it." |
 | Bertram Ngo | Night cook at the Quiet House, 44 | Whispers everything, feeds you first, counts plates |
 | Hush | The voice of the Quiet House; a small program, not a person | Soft and sorry. Never lies, but rounds, and changes the subject. Gives true numbers if you ask twice |
+| Dot Plimsoll | The colony's caretaker, 56 [PLACEHOLDER] (slice 440) | Mortified and very organized; numbers her apologies. Bought 60 green stickers, at a discount, and put them on straight |
 | Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio | Calm, tired, formal; saves her jokes for the bad days |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
