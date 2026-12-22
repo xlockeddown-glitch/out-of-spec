@@ -27,6 +27,7 @@ func _ready() -> void:
 	cover(GameState.stone_pieces)
 	GameState.terrain_changed.connect(func() -> void: settle(GameState.dug))
 	GameState.stone_changed.connect(func() -> void: cover(GameState.stone_pieces))
+	GameState.world_seed_changed.connect(_refresh, CONNECT_DEFERRED)
 
 
 func build(dug: Dictionary[Vector2i, int]) -> void:
@@ -44,6 +45,19 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		paint(bay, Vector2(0, side * (BAY_HALF.y - stripe)), Vector2(BAY_HALF.x, stripe), BAY_PAINT)
 		paint(bay, Vector2(side * (BAY_HALF.x - stripe), 0), Vector2(stripe, BAY_HALF.y - stripe * 2.0), BAY_PAINT)
 	settle(dug)
+
+
+## The seed can stand a boulder here. The boulder stays, since saved farms are built round it, and
+## a crate or rack it would cut through is put away. The bay is only paint, so it may run under one.
+func _refresh() -> void:
+	super()
+	var boulders: Dictionary[StringName, Vector2] = FarmBoulders.layout(GameState.world_seed)
+	for piece: Node3D in _feet:
+		if piece.name == &"RobotBay":
+			continue
+		for id: StringName in boulders:
+			if _feet[piece].intersects(footprint(boulders[id], FarmBoulders.half_size(id))):
+				piece.visible = false
 
 
 static var _hose: TorusMesh
