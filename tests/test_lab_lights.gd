@@ -28,15 +28,15 @@ func _lamp(model: String, source: LabStatusLamp.Source, part_name: String, paren
 
 
 func test_in_band_is_teal_and_out_of_band_is_amber() -> String:
-	if not LabStatusLamp.climate_in_band(PackedStringArray()):
-		return "No pause causes should read in band"
-	if LabStatusLamp.climate_in_band(PackedStringArray(["humidity"])):
-		return "A pause cause should read out of band"
+	if not LabStatusLamp.climate_in_band(DriftingSensor.Band.GUARDBAND):
+		return "A reading in the guard band is still in band"
+	if LabStatusLamp.climate_in_band(DriftingSensor.Band.OUT_OF_TOLERANCE):
+		return "A reading out of tolerance should read out of band"
 	if LabStatusLamp.lamp_color(true) != TEAL or LabStatusLamp.lamp_color(false) != AMBER:
 		return "Lamp colours should be teal (good) and amber (bad)"
 	var lamp: LabStatusLamp = _lamp("res://assets/voxels/dome_hvac_chiller.glb", LabStatusLamp.Source.CLIMATE, "emit_status_bar")
 	var got: Color = _emission(lamp, "emit_status_bar")
-	var want: Color = TEAL if not GameState.is_molt_paused() else AMBER
+	var want: Color = TEAL if SpiderMood.display_band("") != DriftingSensor.Band.OUT_OF_TOLERANCE else AMBER
 	lamp.queue_free()
 	return "" if got.is_equal_approx(want) else "Chiller bar glow %s, expected %s" % [got, want]
 

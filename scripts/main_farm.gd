@@ -758,13 +758,16 @@ func verb_target() -> Dictionary:
 		var tractor_target: Dictionary = _tractor_target()
 		if not tractor_target.is_empty():
 			return tractor_target
-		# A placed prop comes last, but the pump and the rovers reach 6 m: one of those further
-		# off than the prop at the walker's feet leaves E to it. Getting in keeps its own key.
-		var prop: Dictionary = _prop_target()
-		var prop_first: bool = not prop.is_empty() and not _rover_nearer_than(prop["at"])
+		# The pool, a person, or else a placed prop comes last, but the pump and the rovers reach
+		# 6 m: one of those further off than what is beside the walker leaves E to it. Getting in
+		# keeps its own key.
+		var beside: Dictionary = _frost_pool_or_npc()
+		if beside.is_empty():
+			beside = _prop_target()
+		var beside_first: bool = not beside.is_empty() and not _rover_nearer_than(_away_m(beside))
 		# Slice 375: at the farm pump, E opens its screen (FarmPumpUI answers the key).
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
-		if not pump_target.is_empty() and not (prop_first and _nearer_to_me(prop["at"], pump_target["at"])):
+		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
 		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target()]:
@@ -774,8 +777,8 @@ func verb_target() -> Dictionary:
 			return nearest
 		if not sale.is_empty():
 			return sale
-		if prop_first:
-			return prop
+		if beside_first:
+			return beside
 		# A locked tractor shows no get-in verb; the lock line is in the hint line.
 		if _walkers != null and _walkers.rover_in_reach() and not GameState.tractor_locked(_rover.rover_id):
 			return {"at": _rover.global_position, "verb": VERB_ROVER, "action": &"get_out_in"}
@@ -783,8 +786,7 @@ func verb_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(GameState.owner_of_rover(other.rover_id)), "action": &"get_out_in"}
-		var pool_or_npc: Dictionary = _frost_pool_or_npc()
-		return pool_or_npc if not pool_or_npc.is_empty() else prop
+		return beside
 	if GameState.rover_is_away(_rover.rover_id):
 		return _frost_pool_target()
 	# Each spot only when pressing the key there would do its verb (not be refused).
@@ -857,13 +859,25 @@ func _prop_target() -> Dictionary:
 	return {"at": best.global_position, "verb": VERB_LOOK, "action": &"interact", "prop": best}
 
 
-## Whether a rover this walker could get into is nearer to them than `at`.
-func _rover_nearer_than(at: Vector3) -> bool:
+## Whether a rover this walker could get into is less than `away_m` from them.
+func _rover_nearer_than(away_m: float) -> bool:
 	if _walkers == null:
 		return false
 	var other: RoverController = _walkers.nearby_other_rover()
-	return ((_walkers.rover_in_reach() and _nearer_to_me(_rover.global_position, at))
-			or (other != null and _nearer_to_me(other.global_position, at)))
+	return ((_walkers.rover_in_reach() and _away_m({"at": _rover.global_position}) < away_m)
+			or (other != null and _away_m({"at": other.global_position}) < away_m))
+
+
+## How far (x, z) this player stands from a verb target. Water says so itself ("away_m", to
+## its edge), since its mark is out in the middle.
+func _away_m(target: Dictionary) -> float:
+	if target.has("away_m"):
+		return target["away_m"]
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return INF
+	var at: Vector3 = target["at"]
+	return Vector2((standing as Vector3).x, (standing as Vector3).z).distance_to(Vector2(at.x, at.z))
 
 
 ## True while this player's rover sits on a pad whose interact press answers (or refuses).
@@ -1162,7 +1176,7 @@ func _frost_pool_target() -> Dictionary:
 	var frost_pool: Dictionary = _frost_pool_in_reach()
 	if frost_pool.is_empty():
 		return {}
-	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact"}
+	return {"at": frost_pool["at"], "verb": frost_pool["verb"], "action": &"interact", "away_m": frost_pool["away_m"]}
 
 
 ## True when the key would fish the frost pool: it is the verb verb_target settles on
@@ -2064,13 +2078,15 @@ func _frost_pool_in_reach() -> Dictionary:
 	var at: Variant = GameState.standing_at(GameState.local_player_id)
 	if not at is Vector3:
 		return {}
-	var pool: Dictionary = FrostDressing.pool_near(Vector2((at as Vector3).x, (at as Vector3).z), FROST_FISH_REACH_M)
+	var me := Vector2((at as Vector3).x, (at as Vector3).z)
+	var pool: Dictionary = FrostDressing.pool_near(me, FROST_FISH_REACH_M)
 	if pool.is_empty():
-		if Fishing.by_river(Vector2((at as Vector3).x, (at as Vector3).z)):
-			return {"at": at, "verb": "Fish", "spot": Fishing.WEST_RIVER}
+		if Fishing.by_river(me):
+			return {"at": at, "verb": "Fish", "spot": Fishing.WEST_RIVER, "away_m": maxf(0.0, WestRiver.shore_m(me))}
 		return {}
 	var shape: Vector4 = pool["shape"]
-	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole"}
+	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole",
+		"away_m": maxf(0.0, me.distance_to(Vector2(shape.x, shape.y)) - shape.z)}
 
 
 func _fish_frost_pool() -> void:

@@ -2697,12 +2697,12 @@ func instrument_name(instrument_id: String, full: bool = false) -> String:
 
 
 ## Name to show for a calibration record's `performed_by`: "You" for the local
-## player (and for records made before ids), otherwise the id itself.
-## Other players' display names come with co-op.
+## player (and for records made before ids), another player's own name (CoopUI.player_name),
+## or the id itself for the manager and the robots.
 func performer_name(performed_by: String) -> String:
 	if performed_by == "" or performed_by == local_player_id or performed_by == LEGACY_LOCAL_PERFORMER:
 		return LEGACY_LOCAL_PERFORMER
-	return performed_by
+	return CoopUI.player_name(performed_by, self) if performed_by.begins_with("player_") else performed_by
 
 
 ## Uncertainty budget for calibrating `instrument_id` against its standard
@@ -9705,6 +9705,8 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		return TunnelRecall.cost(0, 0)  # the host decides and applies it
 	var who: String = performer_name(_player(player_id))
 	var leaving: String = player_id if player_id != "" else local_player_id
+	if who == LEGACY_LOCAL_PERFORMER and CoopSession.players.size() > 1:
+		who = CoopUI.player_name(leaving, self)  # friends read this phone line too: to them "You" is wrong
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
@@ -9732,7 +9734,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	# rescue back down). While someone is still recorded or in transit there it stays.
 	if _nobody_on_the_trip():
 		bring_rover_home()  # lent: home; field: released with its scoped emit
-	post_phone(TunnelRecall.text("rescue_text") % who.to_lower())
+	post_phone(TunnelRecall.text("rescue_text") % (who.to_lower() if who == LEGACY_LOCAL_PERFORMER else who))
 	var line: String
 	if bill["credits"] == 0 and bill["ore"] == 0:
 		line = TunnelRecall.text("cost_none_text") % who
@@ -11053,6 +11055,10 @@ func molt_pause_causes() -> PackedStringArray:
 	return causes
 
 
+## What holds a molt when the displays read fine: no instrument, amount or direction.
+const UNSETTLED: String = "she isn't settled"  # [PLACEHOLDER]
+
+
 ## Why nothing molts while a climate instrument is tagged, or "". It comes before any climate
 ## check, so it says nothing about how the tagged one reads.
 func climate_tag_reason() -> String:
@@ -11067,8 +11073,30 @@ func climate_tag_reason() -> String:
 func molt_pause_reason() -> String:
 	if climate_tag_reason() != "":
 		return climate_tag_reason()
-	var causes: PackedStringArray = molt_pause_causes()
+	return _out_of_range(molt_pause_causes())
+
+
+static func _out_of_range(causes: PackedStringArray) -> String:
 	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
+
+
+## What a screen may say holds a tank's molt ("" is the main tank). molt_pause_reason() and
+## enclosure_pause_reason() go by the true climate; this names a cause only when that instrument's
+## display shows it too. Otherwise the spider is the clue (SpiderMood) and the words stay vague.
+func shown_pause_reason(species_id: String = "") -> String:
+	var main: bool = species_id == ""
+	var why: String = molt_pause_reason() if main else enclosure_pause_reason(species_id)
+	var causes: PackedStringArray = molt_pause_causes() if main else _enclosure_causes(species_id)
+	if why == "" or why != _out_of_range(causes):
+		return why  # nothing holds it, a tag, or a value not set
+	var shown: PackedStringArray = []
+	for row: Array in [["temperature", THERMOMETER_ID, "temp_tolerance_c"], ["humidity", HYGROMETER_ID, "humidity_tolerance_pct"]]:
+		var sensor: DriftingSensor = get_sensor(row[1])
+		var reads_out: bool = (sensor.get_observed_band() == DriftingSensor.Band.OUT_OF_TOLERANCE if main
+			else not _tolerates(species_id, row[2], sensor.observed_error))
+		if row[0] in causes and reads_out:
+			shown.append(row[0])
+	return UNSETTLED if shown.is_empty() else _out_of_range(shown)
 
 
 func is_spool_ready() -> bool:
@@ -11171,7 +11199,7 @@ func _award_bed_xp(who: String) -> void:
 ## "MOLT  40 %", what pauses it, or that the spool is ready.
 func molt_text() -> String:
 	var away: String = Pairing.busy_reason(self, String(dome_species_id))
-	return _molt_line(molt_progress, molt_stage, away if away != "" else molt_pause_reason())
+	return _molt_line(molt_progress, molt_stage, away if away != "" else shown_pause_reason())
 
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
@@ -13040,17 +13068,21 @@ func enclosure_humidity_reading(species_id: String) -> float:
 func enclosure_pause_reason(species_id: String) -> String:
 	if climate_tag_reason() != "":
 		return climate_tag_reason()
-	var causes: PackedStringArray = []
-	if is_in_service(THERMOMETER_ID):
-		if is_nan(_species_number(species_id, "ideal_temp_c")):
-			return "temperature not set"
-		if not _tolerates(species_id, "temp_tolerance_c", get_sensor(THERMOMETER_ID).error):
-			causes.append("temperature")
+	if is_in_service(THERMOMETER_ID) and is_nan(_species_number(species_id, "ideal_temp_c")):
+		return "temperature not set"
 	if is_nan(enclosure_humidity(species_id)):
 		return "humidity not set"
+	return _out_of_range(_enclosure_causes(species_id))
+
+
+## As molt_pause_causes(), by the species' own tolerances.
+func _enclosure_causes(species_id: String) -> PackedStringArray:
+	var causes: PackedStringArray = []
+	if is_in_service(THERMOMETER_ID) and not _tolerates(species_id, "temp_tolerance_c", get_sensor(THERMOMETER_ID).error):
+		causes.append("temperature")
 	if not _tolerates(species_id, "humidity_tolerance_pct", hygrometer.error):
 		causes.append("humidity")
-	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
+	return causes
 
 
 ## False too if the tolerance isn't set.
@@ -13079,7 +13111,7 @@ func enclosure_text(species_id: String) -> String:
 		return ""
 	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
-		away if away != "" else enclosure_pause_reason(species_id))
+		away if away != "" else shown_pause_reason(species_id))
 	var bed: String = substrate_line(species_id)
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
@@ -17201,7 +17233,9 @@ func larder_crate(player_id: String = "") -> String:
 	var held: int = whole_spools_of(LARDER_SPECIES)
 	if held < LARDER_COLONY_SIZE:
 		return "Lin needs %d Orbital Silk-Spinner spools to crate; the farm holds %d." % [LARDER_COLONY_SIZE, held]
-	var why: String = enclosure_pause_reason(String(LARDER_SPECIES))
+	var why: String = shown_pause_reason(String(LARDER_SPECIES))
+	if why == UNSETTLED:
+		return "Lin will not crate a colony that isn't settled."  # [PLACEHOLDER]
 	if why != "":
 		return "Lin will not crate a colony outside its climate band: %s." % why
 	larder_state["crate"] = "sealed"
