@@ -96,6 +96,29 @@ func test_a_night_brings_the_call_and_the_quest() -> String:
 		return "" if farm.errands_stage == "open" and calls == 1 else "Stage '%s', %d calls: %s" % [farm.errands_stage, calls, said])
 
 
+func test_the_screens_hear_of_every_step() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var heard: Array[int] = [0]
+		var count: Callable = func() -> void: heard[0] += 1
+		Behalf.folded(farm)
+		Base.set_day(24)
+		stock(farm)
+		farm.certainty_changed.connect(count)
+		var steps: Dictionary = {
+			"the call": func() -> void: ChetErrands.dawn(farm, 24),
+			"the send": func() -> void: farm.send_with_chet("rotary_table", HOST),
+			"the crate home": func() -> void: farm._receive_oirm_returns(ChetErrands.back_day(farm)),
+		}
+		var missed: Array[String] = []
+		for step: String in steps:
+			heard[0] = 0
+			steps[step].call()
+			if heard[0] == 0:
+				missed.append(step)
+		farm.certainty_changed.disconnect(count)
+		return "" if missed.is_empty() else "Nobody hears of %s." % [missed])
+
+
 # --- Sending -----------------------------------------------------------------------------------
 
 func test_the_usual_way_is_as_it_was() -> String:
