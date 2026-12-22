@@ -41,7 +41,7 @@ const SHOWN_BY: Dictionary = {
 	&"test_pod_changed": ["test_pod"],
 	&"deimos_crates_changed": ["deimos_crates_opened"],
 	&"silk_changed": ["optical_silk_spools", "_spool_species", "_spool_damaged"],
-	&"relay_changed": ["relay_slotted", "slotted_spool_species", "slotted_spool_damaged"],
+	&"relay_changed": ["relay_slotted", "slotted_spool_species", "slotted_spool_damaged", "slotted_spool_fade_pct"],
 	&"credits_changed": ["credits"],
 	&"drop_pod_changed": ["drop_pod_present"],
 	&"ore_changed": ["crystal_ore"],
