@@ -41,7 +41,7 @@ static func build() -> BuyingMeter:
 	var sticker: MeshInstance3D = TunnelLook.part(TunnelLook.box(STICKER_SIZE), STICKER_AT, TunnelLook.flat_mat(CREAM))
 	sticker.name = "Sticker"
 	meter.add_child(sticker)
-	_label(meter, "Name", ShortCase.line("mark_meter"), Vector3(0, 1.88, -0.53), 0.006)
+	_label(meter, "Name", ShortCase.line("mark_meter"), Vector3(0, 1.8, -0.53), 0.006)
 	site._big = _label(meter, "Big", "", STICKER_AT + Vector3(0, 0.12, -0.03), 0.0065, INK)
 	site._small = _label(meter, "Small", ShortCase.line("mark_small"), STICKER_AT + Vector3(0, -0.5, -0.03), 0.0022, INK)
 	_piece(site._meter, "BramScale", SCALE_AT, "maybe_scale", SCALE_SIZE)
@@ -49,7 +49,7 @@ static func build() -> BuyingMeter:
 	for at: Vector2 in RACK_AT:
 		_piece(site._meter, "RackDrum", at, "river_plant_drum", DRUM_SIZE)
 	site._bench = _piece(site, "Bench", BENCH_AT, "bram_bench", BENCH_SIZE)
-	_label(site._bench, "Plaque", ShortCase.line("mark_plaque"), Vector3(0, 0.78, -0.38), 0.0025)
+	_label(site._bench, "Plaque", ShortCase.line("mark_plaque"), Vector3(0, 0.8, 0.07), 0.0025)
 	site.refresh("", {}, 0)
 	return site
 
