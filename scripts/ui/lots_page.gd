@@ -113,8 +113,8 @@ func _build_shop(left: Control) -> void:
 	var hands := HBoxContainer.new()
 	hands.add_theme_constant_override(&"separation", 8)
 	_shop.add_child(hands)
-	_in = _careful("", "coin in", _on_coin.bind(&"put_in_moon_jar"))
-	_out = _careful("", "coin out", _on_coin.bind(&"take_from_moon_jar"))
+	_in = _careful("", "coin in", _on_put_in)
+	_out = _careful("", "coin out", _on_take_out)
 	for key: Button in [_in, _out]:
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hands.add_child(key)
@@ -292,21 +292,30 @@ func pick(id: String) -> void:
 	_refresh()
 
 
-func _on_coin(action: StringName) -> void:
+func _on_put_in() -> void:
 	if _waiting:
 		return
 	_armed = false
-	var had: int = OwnMoon.jar_of(GameState.own_moon)
 	_waiting = true
-	var answer: Variant = await FarmCommands.request(action, [])
+	_coin_answer(await FarmCommands.request(&"put_in_moon_jar"), true)
+
+
+func _on_take_out() -> void:
+	if _waiting:
+		return
+	_armed = false
+	_waiting = true
+	_coin_answer(await FarmCommands.request(&"take_from_moon_jar"), false)
+
+
+func _coin_answer(answer: Variant, put_in: bool) -> void:
 	_waiting = false
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	_note.text = str(answer)
 	if answer is String and answer == "":
-		_play(COIN_SOUND, 1.5 if action == &"put_in_moon_jar" else 1.15)
-		if action == &"put_in_moon_jar" and had < OwnMoon.price():
-			_drop_s = 0.0
+		_play(COIN_SOUND, 1.5 if put_in else 1.15)
+		_drop_s = 0.0 if put_in else INF
 	_refresh()
 	if _in.has_focus() and _in.disabled and _sign_box.visible:
 		_name.grab_focus()  # the jar has just been filled: the name comes next

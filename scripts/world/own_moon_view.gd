@@ -122,8 +122,8 @@ func _process(delta: float) -> void:
 ## Puts it where the clock says. `visible` is false between passes and for somebody below ground.
 func show_at(elapsed_days: float) -> void:
 	var share: float = OwnMoon.pass_share(_drawn, elapsed_days)
-	var me: String = GameState.local_player_id
-	var up: bool = share >= 0.0 and GameState.place_of(me) == ZonePresence.FARM and GameState.depth_of(me) == 0
+	var up: bool = share >= 0.0 and GameState.place_of(GameState.local_player_id) == ZonePresence.FARM \
+			and GameState.depth_of(GameState.local_player_id) == 0
 	_moon.visible = up
 	_shadow.visible = up
 	if not up:
