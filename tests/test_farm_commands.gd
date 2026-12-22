@@ -318,7 +318,7 @@ func test_screens_do_not_change_the_farm_directly() -> String:
 	var problems: PackedStringArray = []
 	var asked: Dictionary = {}
 	for dir: String in ["res://scripts", "res://scripts/camera", "res://scripts/dome", "res://scripts/metrology",
-			"res://scripts/rover", "res://scripts/ui", "res://scripts/world"]:
+			"res://scripts/quest", "res://scripts/rover", "res://scripts/ui", "res://scripts/world"]:
 		for file: String in DirAccess.get_files_at(dir):
 			if not file.ends_with(".gd"):
 				continue
