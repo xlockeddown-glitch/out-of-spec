@@ -14,6 +14,10 @@ const TOAST_SECONDS: float = 3.0
 ## Long messages (dispatches, audit lines) stay up longer.
 const TOAST_SECONDS_PER_CHAR: float = 0.04
 
+## The calibration bench has its own sign, low on its front edge so it clears the three station signs over it (slice 444) [PLACEHOLDER].
+const BENCH_SIGN: String = "CAL BENCH"
+const BENCH_SIGN_AT: Vector3 = Vector3(0.0, 0.0, 0.7)
+
 @onready var _bench: Clickable = %BenchClick
 @onready var _airlock: Clickable = %AirlockClick
 @onready var _terrarium_click: Clickable = %TerrariumClick
@@ -126,6 +130,7 @@ func _ready() -> void:
 	add_child(watch_board)
 	GlitchStickers.attach(self, self)
 	BenchRain.attach($CalStation)
+	$CalStation.add_child(TunnelLook.label(BENCH_SIGN, BENCH_SIGN_AT, Color(0.7, 0.95, 1.0)))
 	_bench.verb = VERB_BENCH
 	_airlock.verb = VERB_AIRLOCK
 	_plan_board.verb = VERB_PLAN_BOARD

@@ -327,6 +327,11 @@ static func _button_styles(t: Theme, kind: StringName, face: Color, edge: Color,
 	t.set_color(&"font_disabled_color", kind, text_off)
 
 
+## A switch's name with its state in words, as SHOW THE WAY does: the small dot alone is easy to misread.
+static func switch_text(name: String, on: bool) -> String:
+	return "%s: %s" % [name, "ON" if on else "OFF"]
+
+
 ## A word-wrapped Label in a ScopeTheme ink colour and font size.
 static func label(text: String, color: Color = INK, font_size: int = 18) -> Label:
 	var out := Label.new()

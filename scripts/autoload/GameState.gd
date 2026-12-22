@@ -16030,7 +16030,8 @@ func check_with_block(instrument_id: String, player_id: String = "") -> Dictiona
 
 ## A player reading the farm notice board (interact, on foot or with the rover by it).
 ## It is refused unless the player is on the farm and they, or the rover they are in
-## (which must not be away), are within NoticeBoard.REACH_M of the board: the answer is then the reason, which
+## (which must not be away), are near enough to the board (NoticeBoard.foot_near and
+## farm_near, with HOST_REACH_SLACK_M to spare): the answer is then the reason, which
 ## never starts with "BOARD:". Otherwise the host takes up the starter jobs offered
 ## and not yet taken (no other quest is offered by a command) and answers with the
 ## board's lines, one to a line and with no key names in them (the player's own
@@ -16039,9 +16040,11 @@ func read_farm_board(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != ZonePresence.FARM:
 		return "The farm notice board is on the farm."
-	if _walkers().is_out_on_farm(who):
-		if not NoticeBoard.farm_near(_walkers().spot(_walkers().out[who])):
-			return "Walk up to the farm notice board."  # [PLACEHOLDER]
+	var foot: Vector2 = ClaimCase.foot_of(self, who)
+	if foot.is_finite():
+		# On foot (slice 444): standing in front of the board does as well as the rover on its pad.
+		if not NoticeBoard.foot_near(foot, NoticeBoard.HOST_REACH_SLACK_M):
+			return "Walk up to the farm notice board."
 	else:
 		var rover_id: String = rover_for(who)
 		if rover_is_away(rover_id):

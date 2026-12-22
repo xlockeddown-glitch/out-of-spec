@@ -39,10 +39,12 @@ static func flat_line() -> String:
 static var input_blocked: bool = false
 
 
-## With a pad connected and a panel open, the stick moves the panel's focus and
-## drives nothing. Keyboard play, with no pad, is as it was.
+## While any panel is open (the MODAL_GROUP ones), its keys and the pad's stick move its
+## focus and drive nothing: W does not walk the player behind it. Nothing is saved or
+## restored: the hold ends the moment the panel is hidden, however it closes, and two
+## panels at once cannot leave the player stuck (slice 444).
 static func panel_has_stick(tree: SceneTree) -> bool:
-	return tree != null and not Input.get_connected_joypads().is_empty() and QuestsUI.other_panel_open(tree)
+	return tree != null and QuestsUI.other_panel_open(tree)
 ## A panel is open on this screen, so the D-pad and A move its focus, not the rover.
 func _panel_open() -> bool:
 	return is_inside_tree() and QuestsUI.other_panel_open(get_tree())

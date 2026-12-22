@@ -190,8 +190,11 @@ func test_book_buttons_stay_enabled_with_warning_and_trip_problem_is_unchanged()
 	var ui: ShuttleUI = _open_panel()
 	var book_phobos: Button = ui.find_child("Book_" + Shuttle.PHOBOS, true, false) as Button
 	var book_deimos: Button = ui.find_child("Book_" + Shuttle.DEIMOS, true, false) as Button
-	if book_phobos == null or book_phobos.disabled or book_deimos == null or book_deimos.disabled:
-		problems.append("Day-trip Book buttons must stay enabled with only a warning")
+	# Only a closed window greys a button (slice 444); a warning never does.
+	if book_phobos == null or book_deimos == null:
+		problems.append("Day-trip Book buttons are missing")
+	elif book_phobos.disabled != not Shuttle.is_open(Shuttle.PHOBOS, GameClock.elapsed_days) or book_deimos.disabled != not Shuttle.is_open(Shuttle.DEIMOS, GameClock.elapsed_days):
+		problems.append("Day-trip Book buttons must be grey only while their window is closed, never for a warning")
 	_close_panel(ui)
 	_put_back(held)
 	return "\n".join(problems)

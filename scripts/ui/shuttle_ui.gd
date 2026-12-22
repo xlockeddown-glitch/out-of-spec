@@ -23,6 +23,9 @@ var _watch: float = 0.0
 ## The expedition section (zones step 18): its lines, and the Book button with the total it shows.
 var _exp_lines: VBoxContainer
 var _exp_book: Button
+## The day-trip Book buttons by moon, and the lines saying why one is grey.
+var _moon_books: Dictionary[String, Button] = {}
+var _book_why: VBoxContainer
 ## The total the section last showed: what Book sends, so the host can refuse a changed price.
 var _exp_total: int = 0
 class HaulRow:
@@ -154,8 +157,12 @@ func _ready() -> void:
 		var book: Button = PlanBoardUI._button(Shuttle.text("terminal_book") % Shuttle.moon_name(moon))
 		book.name = "Book_" + moon
 		book.pressed.connect(_on_book.bind(moon))
+		_moon_books[moon] = book
 		books.add_child(book)
 	content.add_child(books)
+	_book_why = VBoxContainer.new()
+	_book_why.name = "BookWhy"
+	content.add_child(_book_why)
 	content.add_child(PlanBoardUI._label(Shuttle.text("terminal_exp_title"), TEAL, 24))
 	_exp_lines = VBoxContainer.new()
 	_exp_lines.name = "ExpeditionLines"
@@ -286,6 +293,7 @@ func _refresh() -> void:
 		var label: Label = PlanBoardUI._label(line, TEXT, 20)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_lines.add_child(label)
+	_refresh_moon_books()
 	_refresh_expedition(_party_ids.size())
 	for place: String in _haul_rows:
 		_refresh_haul(place, _party_ids.size())
@@ -316,6 +324,25 @@ func _keep_focus_from(part: Control) -> void:
 	var held: Control = get_viewport().gui_get_focus_owner()
 	if held != null and (held == part or part.is_ancestor_of(held)):
 		_close_button.grab_focus()
+
+
+## A day trip's Book button is grey while its window is closed, and a line says why (as the
+## expedition's does), instead of a lit button that only repeats the window line.
+func _refresh_moon_books() -> void:
+	for child: Node in _book_why.get_children():
+		_book_why.remove_child(child)
+		child.queue_free()
+	for moon: String in _moon_books:
+		var closed: bool = not Shuttle.is_open(moon, GameClock.elapsed_days)
+		var book: Button = _moon_books[moon]
+		book.disabled = closed
+		book.tooltip_text = Shuttle.window_line(moon, GameClock.elapsed_days) if closed else ""
+		if closed:
+			var label: Label = PlanBoardUI._label(PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon)), DIM, 18)
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_book_why.add_child(label)
+			if book.has_focus():
+				_close_button.grab_focus()
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.

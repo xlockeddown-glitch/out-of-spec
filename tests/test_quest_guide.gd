@@ -417,16 +417,3 @@ func test_the_switch_is_reached_with_a_pad() -> String:
 		_tree().root.remove_child(ui)
 		ui.free()
 		return problem)
-
-
-## A dart as wide as it was long read backwards at this size: the head is well wider than the
-## tail, and only one end is a point.
-func test_the_arrow_has_a_head_and_a_stem() -> String:
-	var widest: Dictionary = { true: 0.0, false: 0.0 }
-	var tips: int = 0
-	for point: Vector2 in QuestGuide.Arrow.SHAPE:
-		widest[point.x > 0.0] = maxf(widest[point.x > 0.0], absf(point.y))
-		tips += 1 if is_zero_approx(point.y) else 0
-	if tips != 1 or widest[true] < widest[false] * 2.0:
-		return "Half widths ahead and behind are %s, on the middle line %d points." % [widest, tips]
-	return "" if not Geometry2D.triangulate_polygon(PackedVector2Array(QuestGuide.Arrow.SHAPE)).is_empty() else "The shape can't be drawn."

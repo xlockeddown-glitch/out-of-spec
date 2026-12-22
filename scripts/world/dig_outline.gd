@@ -7,9 +7,14 @@ extends MeshInstance3D
 
 enum State { HIDDEN, DIGGABLE, BLOCKED }
 
-## How far above the ground, and how wide [PLACEHOLDER].
-const LIFT_M: float = 0.06
-const WIDTH_M: float = 0.08
+## How far above the ground, and how wide [PLACEHOLDER]. Slice 444: the dig target is the quiet
+## mark, four thin corner brackets, so it never reads as the cell Space works (WorkSquare, a bold
+## full frame with a tint). The shape differs, not only the colour.
+const LIFT_M: float = 0.2
+const WIDTH_M: float = 0.05
+## Each bracket arm is this long, metres; the rest of the side is left open.
+const ARM_M: float = 0.5
+const ALPHA: float = 0.6
 
 @export var rover: RoverController
 
@@ -35,7 +40,8 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_material.albedo_color = color_of(State.DIGGABLE)
+	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_material.albedo_color = Color(color_of(State.DIGGABLE), ALPHA)
 	GameState.terrain_changed.connect(_forget)
 
 
@@ -46,7 +52,7 @@ func _process(_delta: float) -> void:
 		return
 	if state != _state:
 		_state = state
-		_material.albedo_color = color_of(state)
+		_material.albedo_color = Color(color_of(state), ALPHA)
 	var cell: Vector2i = rover.dig_target()
 	if cell != _cell:
 		_cell = cell
@@ -66,9 +72,10 @@ func _draw() -> void:
 	for side: int in 4:
 		var along: Vector2i = (corners[(side + 1) % 4] - corners[side]) / size
 		var inward: Vector2 = Vector2(-along.y, along.x) * WIDTH_M
-		for step: int in size:
-			var from := Vector2(_cell * size + corners[side] + along * step)
-			var to: Vector2 = from + Vector2(along)
+		var pieces: int = int(float(size) / ARM_M)
+		for step: int in [0, pieces - 1]:
+			var from := Vector2(_cell * size + corners[side]) + Vector2(along) * (ARM_M * step)
+			var to: Vector2 = from + Vector2(along) * ARM_M
 			for point: Vector2 in [from, to, from + inward, to, to + inward, from + inward]:
 				_mesh.surface_add_vertex(Vector3(point.x, Terrain.height(point, GameState.dug) + LIFT_M, point.y))
 	_mesh.surface_end()

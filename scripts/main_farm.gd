@@ -30,9 +30,6 @@ const NOTHING_TO_USE: String = "Nothing to use here. Drive up to a pad or a buil
 const NPC_TALK_REACH_M: float = 2.5
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
-## How near (x, z) a walker stands to the farm notice board to read it [PLACEHOLDER]: half its
-## pad. The rover reaches further (NoticeBoard.REACH_M), which is also what the host allows.
-const BOARD_FOOT_REACH_M: float = 3.5
 ## This near the dome's door, E on foot answers for the door [PLACEHOLDER].
 const DOME_DOOR_REACH_M: float = 4.0
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
@@ -97,6 +94,7 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
+var _hint_plate := HintPlate.new()
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
@@ -562,6 +560,12 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
+	var work_square := WorkSquare.new()
+	work_square.name = "WorkSquare"
+	work_square.rover = _rover
+	$WorldView/WorldViewport/World.add_child(work_square)
+	_hover_hint.get_parent().add_child(_hint_plate)
+	_hover_hint.get_parent().move_child(_hint_plate, _hover_hint.get_index())
 	_cal_pad.verb = VERB_CAL_PAD
 	_tunnel_pad.verb = VERB_TUNNEL
 	_aquifer_pad.verb = VERB_SINKHOLE
@@ -859,7 +863,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _board_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -912,18 +916,6 @@ func verb_target() -> Dictionary:
 		var near: Dictionary = _frost_pool_or_npc()
 		return near if not near.is_empty() else _claim_sight_target()
 	return {"at": pad.global_position, "verb": VerbPrompt.verb_of(pad), "action": &"interact"}
-
-
-## The farm notice board for someone on foot beside it, as {at, verb, action, board}, or {}.
-## A person standing nearer keeps E.
-func _board_target() -> Dictionary:
-	if not CoopWalkers.on_foot():
-		return {}
-	var board: Dictionary = {"at": NoticeBoard.FARM_POSITION, "verb": VERB_NOTICE, "action": &"interact", "board": true}
-	var person: Dictionary = _npc_target()
-	if _away_m(board) > BOARD_FOOT_REACH_M or (not person.is_empty() and _away_m(person) < _away_m(board)):
-		return {}
-	return board
 
 
 ## What the fuel-can key will do. E's verb stays on verb_target.
@@ -1154,6 +1146,19 @@ func _survey_hint() -> String:
 	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 444: E on foot in front of the farm notice board reads it, as the tractor does on its
+## pad. A person standing nearer keeps E.
+func _board_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if not NoticeBoard.foot_near(foot):
+		return {}
+	var board: Dictionary = {"at": NoticeBoard.FARM_POSITION + Vector3.UP * 1.5, "verb": VERB_NOTICE, "action": &"interact", "board": true}
+	var person: Dictionary = _npc_target()
+	return board if person.is_empty() or _away_m(board) <= _away_m(person) else {}
 
 
 ## Slice 407: E at BNH's buying meter by the notice board.
@@ -1514,6 +1519,7 @@ func _process(delta: float) -> void:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
+	_hint_plate.fit(_hover_hint)
 
 
 ## The errand's hint, or "" for the host while something else on screen already names that
@@ -1569,6 +1575,7 @@ static func hint_color(text: String) -> Color:
 
 func _show_inspect(text: String) -> void:
 	_hover_hint.text = text
+	_hint_plate.fit(_hover_hint)
 	_hover_hint.add_theme_color_override(&"font_color", hint_color(text))
 	_inspect_left = maxf(INSPECT_SECONDS, text.length() * INSPECT_SECONDS_PER_CHAR)
 
@@ -2504,6 +2511,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("survey", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 406: Orin's survey pins
 		_use_survey(str(verb_target()["survey"]))
+	elif event.is_action_pressed(&"interact") and verb_target().has("board") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 444: the board read on foot
+		_read_notice_board()
 	elif event.is_action_pressed(&"interact") and verb_target().has("short") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 407: BNH's buying meter
 		ShortUI.open_for(self)
@@ -2548,9 +2558,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Before the on-foot swallow: a walker can raise a structure where they stand.
 		get_viewport().set_input_as_handled()
 		_handle_build(event)
-	elif event.is_action_pressed(&"interact") and verb_target().has("board") and not QuestsUI.other_panel_open(get_tree()):
-		get_viewport().set_input_as_handled()  # on foot at the farm notice board
-		_read_notice_board()
 	elif event.is_action_pressed(&"interact") and CoopWalkers.on_foot() and _npc_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		# Slice 372: before the on-foot swallow, after everything else a walker's E does.
 		get_viewport().set_input_as_handled()

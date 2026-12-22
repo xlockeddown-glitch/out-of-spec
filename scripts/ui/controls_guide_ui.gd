@@ -37,7 +37,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Re-zero the steering", "action": &"rover_zero_steering" },
 		{ "verb": "Lights low or on (tunnels; automatic on the farm)", "action": &"rover_lights" },
 		{ "verb": "Swap farm and dome", "action": &"swap_scene" },
-		{ "verb": "Use what is in front of you (Bram's bay; on foot, the farm fuel pump)", "action": &"interact" },
+		{ "verb": "Use what is in front of you", "action": &"interact" },
 	] },
 	{ "title": "ON FOOT", "lines": [
 		{ "verb": "Get out of the rover, or back in", "action": &"get_out_in" },
@@ -398,15 +398,27 @@ func _line(verb: String, key: String, pad: String, color: Color, size: int) -> H
 	row.add_theme_constant_override(&"separation", 12)
 	var words: Label = _cell("    " + verb if verb != "" else "", color, size)
 	words.custom_minimum_size.x = VERB_WIDTH
+	_keep_in_column(words)
 	row.add_child(words)
 	var keys: Label = _cell(key, color, size)
 	keys.custom_minimum_size.x = KEY_WIDTH
+	_keep_in_column(keys)
 	row.add_child(keys)
 	var pads: Label = _cell(pad, color, size)
 	pads.custom_minimum_size.x = KEY_WIDTH
+	_keep_in_column(pads)
 	pads.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(pads)
 	return row
+
+
+## A text too long for its column is cut with "..." (the whole text is the tooltip) and never
+## makes the column wider, so every key and pad stays in line however long a key name is.
+func _keep_in_column(label: Label) -> void:
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.tooltip_text = label.text.strip_edges()
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## One line of text, centred in its row, never wrapped (a wrap would make the row taller).

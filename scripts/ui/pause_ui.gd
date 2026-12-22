@@ -6,6 +6,10 @@ extends Control
 ## among its siblings so an open panel takes the Esc before it does, and it
 ## moves to the front while open so the HUD can't be clicked through it.
 
+## [PLACEHOLDER] The switches' names: ScopeTheme.switch_text adds ON or OFF in words.
+const REDUCED_TEXT: String = "Reduced effects"
+const CLASSIC_TEXT: String = "Classic look (from the next start)"
+
 var _title: Label
 var _text: Label
 var _note: Label
@@ -70,20 +74,23 @@ func _ready() -> void:
 	body.add_child(_note)
 	_reduced_effects_button = CheckButton.new()
 	_reduced_effects_button.name = "ReducedEffectsButton"
-	_reduced_effects_button.text = "Reduced effects"
+	_reduced_effects_button.text = ScopeTheme.switch_text(REDUCED_TEXT, GameSettings.reduced_effects())
 	_reduced_effects_button.add_theme_font_size_override(&"font_size", 18)
 	_reduced_effects_button.button_pressed = GameSettings.reduced_effects()
 	_reduced_effects_button.toggled.connect(GameSettings.set_reduced_effects)
+	_reduced_effects_button.toggled.connect(func(on: bool) -> void: _reduced_effects_button.text = ScopeTheme.switch_text(REDUCED_TEXT, on))
 	var notes: Button = ScopeTheme.button("Open playtest notes folder", 18)
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
 	body.add_child(_volume_row())
 	_classic_look_button = CheckButton.new()
 	_classic_look_button.name = "ClassicLookButton"
-	_classic_look_button.text = "Classic look (from the next start)"
+	_classic_look_button.text = ScopeTheme.switch_text(CLASSIC_TEXT, not GameSettings.cute_look())
 	_classic_look_button.add_theme_font_size_override(&"font_size", 18)
 	_classic_look_button.button_pressed = not GameSettings.cute_look()
-	_classic_look_button.toggled.connect(func(classic: bool) -> void: CuteLook.choose_for_next_start(not classic))
+	_classic_look_button.toggled.connect(func(classic: bool) -> void:
+		CuteLook.choose_for_next_start(not classic)
+		_classic_look_button.text = ScopeTheme.switch_text(CLASSIC_TEXT, classic))
 	body.add_child(_classic_look_button)
 	body.add_child(_reduced_effects_button)
 	_resume_button = ScopeTheme.button("RESUME  (%s)" % Controls.key_label(&"ui_cancel"), 20)
