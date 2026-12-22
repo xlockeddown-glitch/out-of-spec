@@ -184,8 +184,9 @@ func test_the_night_waits_and_moves_one_scene_a_press() -> String:
 ## The board and Hush give the same numbers, each with its own decimals, before and after both endings.
 func test_the_board_and_hush_give_each_endings_numbers() -> String:
 	return _with_farm(func(farm: Node, walkers: Node) -> String:
-		var full: Array = ["CO₂ in the air: 0.24 %", "Warmth: 21.37 °C", "Radiation today: 0.21 mSv"]
-		var plain: Array = ["CO₂ in the air: 0.18 %", "Warmth: 14 °C", "Radiation today: 0.21 mSv"]
+		# With the no-break spaces of the data before each unit.
+		var full: Array = ["CO₂ in the air: 0.24 %", "Warmth: 21.37 °C", "Radiation today: 0.21 mSv"]
+		var plain: Array = ["CO₂ in the air: 0.18 %", "Warmth: 14 °C", "Radiation today: 0.21 mSv"]
 		for case: Array in [["", full], ["one", plain], ["two", full]]:
 			_called(farm, walkers)
 			if case[0] != "":
