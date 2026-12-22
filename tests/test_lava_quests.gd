@@ -351,6 +351,52 @@ func test_a_vent_that_heats_a_new_driver_or_a_new_floor_in_the_middle_is_no_pass
 		return "\n".join(problems))
 
 
+func test_waiting_through_the_hot_half_in_a_vent_is_no_pass() -> String:
+	return _on_day(func() -> String:
+		var problems: PackedStringArray = []
+		var vent: Dictionary = _vent()
+		var in_it: Vector2i = vent["cell"]
+		var sides: Array[Vector2i] = _sides(1, vent)
+		var gs: GameStateScript = _farm()
+		_put(gs, 1)
+		GameClock.elapsed_days = _clock_at(vent, 95)  # cool, 5 minutes to go
+		_drive(gs, 1, [sides[0], in_it])
+		var told: int = gs.phone_log.size()
+		GameClock.elapsed_days += 50.0 / 1440.0  # the same rover, no word since: cool again, hot between
+		_drive(gs, 1, [in_it, sides[1]])
+		if _passes(gs) != 0:
+			problems.append("Parking through the hot half still counted")
+		if gs.phone_log.size() != told + 1:
+			problems.append("The spoiled pass said nothing")
+		# The control: the same wait kept cool, a word a minute later, counts.
+		GameClock.elapsed_days = _clock_at(vent, 45)
+		_drive(gs, 1, [sides[0], in_it])
+		GameClock.elapsed_days += 10.0 / 1440.0
+		_drive(gs, 1, [sides[1]])
+		if _passes(gs) != 1:
+			problems.append("A cool wait no longer counts: %d" % _passes(gs))
+		gs.free()
+		return "\n".join(problems))
+
+
+func test_the_day_changing_in_the_middle_of_a_pass_is_no_pass() -> String:
+	return _on_day(func() -> String:
+		var problems: PackedStringArray = []
+		var vent: Dictionary = _vent()
+		var in_it: Vector2i = vent["cell"]
+		var sides: Array[Vector2i] = _sides(1, vent)
+		var gs: GameStateScript = _farm()
+		_put(gs, 1)
+		GameClock.elapsed_days = _clock_at(vent, 45)
+		_drive(gs, 1, [sides[0], in_it])
+		GameClock.elapsed_days = float(DAY * 1440 + 30) / 1440.0  # past midnight into the next day
+		_drive(gs, 1, [sides[1]])
+		if _passes(gs) != 0:
+			problems.append("A pass begun on one day counted on the next")
+		gs.free()
+		return "\n".join(problems))
+
+
 # --- Cool Hand -------------------------------------------------------------------
 
 func test_cool_hand_from_offer_to_payout_and_paid_once() -> String:

@@ -46,7 +46,7 @@ const VERB_SPOT: String = "Set the beacon"
 const VERB_LIFT: String = "Ride the lift"
 const VERB_LIFT_REPAIR: String = "Repair the lift"
 const VERB_FIND: String = "Take the find"
-const VERB_SAMPLE: String = "Take a vent sample"
+const VERB_SAMPLE: String = "Take a vent sample"  # [PLACEHOLDER]
 const VERB_SIGN: String = "Read the sign"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
@@ -775,7 +775,7 @@ func _tell_hub() -> void:
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SAMPLE:
-			_hud.push_log("VENT: press " + Controls.prompt(&"interact") + " to take a sample.")
+			_hud.push_log("VENT: press " + Controls.prompt(&"interact") + " to take a sample.")  # [PLACEHOLDER]
 		BASALT:
 			_hud.push_log("LOOSE BASALT: press %s to drill it clear (%d crystal ore)." % [Controls.prompt(&"interact"), ZoneDepth.BASALT_CLEAR_ORE])
 		CAMP:

@@ -407,7 +407,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/orin/quests/cool_hand_offer",
       "steps": [
-        { "id": "pass", "text": "Drive the rover through a cool vent twice in the Lava Tubes, depths 1 to 3. If a hot vent catches it, leave the tubes and start a new trip before you try again.",
+        { "id": "pass", "text": "Drive the rover through a cool vent twice in the Lava Tubes, depths 1 to 3. If a hot vent catches the rover, drive it out of the Lava Tubes and send it in again (or wait for tomorrow) before you try again.",
           "check": "counter", "counter": "cool_vent_pass", "at_least": 2 }
       ],
       "rewards": { "xp_field_ops": 100, "phone": "npcs/orin/quests/cool_hand_done" }

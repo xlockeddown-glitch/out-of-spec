@@ -12567,6 +12567,11 @@ func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
 	if ZoneHazards.passed_cool(_vent_pass, floor_key, _vent_pass_vents, ZoneHazards.cell_of(at), GameClock.elapsed_days, zone_heat_trip, _player(player_id)):
 		_count_quest_action(_player(player_id), COOL_PASS_COUNT)
 		update_quests([], false)
+	elif _vent_pass.get("spoiled", false):
+		# The host's clock saw heat in the vent (a guest's clock may differ a little): the
+		# phone, which every player hears, says so rather than leaving the pass silent.
+		_vent_pass["spoiled"] = false
+		post_phone(ZoneHazards.WORDS["spoiled"])
 
 
 ## How many of today's vent samples nobody has taken yet.

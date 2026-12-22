@@ -55,6 +55,7 @@ const WORDS: Dictionary = {
 	"hot": "VENT: hot. It cools in %d min. Wait, or go round.",
 	"warm": "VENT: cool, but it heats in %d min. Pass now.",
 	"cool": "VENT: cool for %d min. Pass now.",
+	"spoiled": "VENT: it was hot for a moment while the rover was in it, so that pass did not count [PLACEHOLDER]. Try again on its cool half.",
 	"struck": "HEAT: the vent's blast reached the pack. The rover's instruments drift ×2 until this trip is over. The lab checks them as found.",
 }
 
@@ -143,21 +144,33 @@ static func samples_left(world_seed: int, day: int, taken: Array) -> int:
 ## Follows the rover through the vents, one position at a time, and says when it has
 ## just passed one cleanly: into the vent's cell from a cell beside it and out by
 ## another one, the vent cool all the way, no blast on the trip so far (`heat`) and the
-## same player driving. `state` is what is kept between two positions and is changed
+## same player driving. Positions can be far apart in time (a parked rover sends none),
+## so the time of the last one is kept and a pass fails if the vent was hot at any
+## moment since it. `state` is what is kept between two positions and is changed
 ## here; `floor_key` names the depth and day `vents` belong to, and another one starts
-## it afresh. Pure: the clock and the rest are the caller's.
+## it afresh. `state["spoiled"]` is set when a pass by the same driver, in and out by the
+## book, fails for heat (the caller says so and clears it). Pure: the clock and the rest
+## are the caller's.
 static func passed_cool(state: Dictionary, floor_key: String, vents: Array, cell: Vector2i, elapsed_days: float, heat: bool, player_id: String) -> bool:
 	if state.get("floor", "") != floor_key:
 		state.clear()
 		state["floor"] = floor_key
 	var last: Vector2i = state.get("last", cell)
+	var checked: float = state.get("checked", elapsed_days)
 	state["last"] = cell
+	state["checked"] = elapsed_days
 	var here: Dictionary = vent_at(vents, cell)
 	var inside: String = state.get("vent", "")
+	if inside != "" and hot_between(vent_in(vents, inside), checked, elapsed_days):
+		state["clean"] = false
+		state["heated"] = true
 	if inside != "" and str(here.get("id", "")) != inside:
 		state["vent"] = ""
-		if state["clean"] and not heat and state["player"] == player_id and cell != state["from"] and _beside(last, cell):
-			return true
+		if state["player"] == player_id and cell != state["from"] and _beside(last, cell):
+			if state["clean"] and not heat:
+				return true
+			if state.get("heated", false) or heat:
+				state["spoiled"] = true
 		inside = ""
 	if here.is_empty():
 		return false
@@ -167,8 +180,24 @@ static func passed_cool(state: Dictionary, floor_key: String, vents: Array, cell
 		state["from"] = last
 		state["player"] = player_id
 		state["clean"] = last != cell and _beside(last, cell)
+		state["heated"] = false
 	if heat or is_hot(here, elapsed_days) or state["player"] != player_id:
 		state["clean"] = false
+		state["heated"] = true
+	return false
+
+
+## Whether `vent` was hot in any game minute from the clock's `from_days` to `to_days`.
+static func hot_between(vent: Dictionary, from_days: float, to_days: float) -> bool:
+	if vent.is_empty():
+		return false
+	var first: int = minute_of(from_days)
+	var last: int = minute_of(to_days)
+	if last - first >= PERIOD:
+		return true
+	for minute: int in range(first, last + 1):
+		if posmod(minute + int(vent.get("phase", 0)), PERIOD) < HOT_MINUTES:
+			return true
 	return false
 
 
