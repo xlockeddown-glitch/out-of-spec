@@ -175,6 +175,8 @@ func test_key_and_pad_skip_without_taking_the_press() -> String:
 			_tree().root.push_input(event)
 			if card.visible or listener.presses != before + 1:
 				return "The press must skip and reach gameplay."
+			if not card.find_children("*", "SubViewport", true, false).is_empty():
+				return "The portrait's little view stayed behind."
 			GameSettings.reset()
 			if not GameSettings.seen_slam_cards(ME).has(record["id"]):
 				return "A skip was forgotten."
@@ -183,21 +185,32 @@ func test_key_and_pad_skip_without_taking_the_press() -> String:
 
 func test_walking_on_leaves_the_card_up() -> String:
 	return await _with_card(func(card: SlamCard) -> String:
+		var listener := Listener.new()
+		card.get_parent().add_child(listener)
 		card.offer(_bunting())
 		for action: StringName in SlamCard.WALKING:
 			var tried: int = 0
-			for event: InputEvent in InputMap.action_get_events(action):
+			# A key the player picks later counts as well as the ones the game starts with.
+			var picked := InputEventKey.new()
+			picked.keycode = KEY_F11
+			InputMap.action_add_event(action, picked)
+			var events: Array[InputEvent] = InputMap.action_get_events(action)
+			for event: InputEvent in events:
 				if not (event is InputEventKey or event is InputEventJoypadButton):
 					continue
 				var press: InputEvent = event.duplicate()
+				var before: int = listener.presses
 				press.pressed = true
 				_tree().root.push_input(press)
+				var heard: bool = listener.presses == before + 1
 				press.pressed = false
 				_tree().root.push_input(press)
 				tried += 1
-				if not card.visible:
-					return "%s took the card away." % action
-			if tried == 0:
+				if not card.visible or not heard:
+					InputMap.action_erase_event(action, picked)
+					return "%s took the card away." % action if heard else "%s never reached the game." % action
+			InputMap.action_erase_event(action, picked)
+			if tried < 2:
 				return "Setup: %s has no key or button." % action
 		return "")
 
