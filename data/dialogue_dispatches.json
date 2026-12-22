@@ -492,6 +492,48 @@
         "masa_gray_frequency_offer": "That wraps Desk 4's onboarding. Watch for solar flare nights, push your credibility to 30 for the Job Board, and aim for lab level 12 to open your OIRM account. Warmly, no, sorry. Regards. - Desk 4, MASA",
         "masa_gray_frequency_done": "Second audit on file. Desk 4 is closing your onboarding folder. Warmly, no, sorry. Regards. - Desk 4, MASA"
       }
+    },
+    "phobos_desk": {
+      "name": "The Phobos desk",
+      "quests": {
+        "daily_stray_offer": "[PLACEHOLDER] Welcome to Phobos. Mind the step, and mind the tarantulas. Could you catch one down in the service tunnel? The night shift has stopped going in, and we don't have a night shift.",
+        "daily_stray_done": "[PLACEHOLDER] That's one fewer in the tunnel. It had a name already. We're all very sorry, and we're naming the next one."
+      }
+    },
+    "phobos_stores": {
+      "name": "The Phobos stores",
+      "quests": {
+        "daily_data_offer": "[PLACEHOLDER] The old crew left their numbers lying about on the station decks. Could you pick up one set? We'd go ourselves, but we read the last one and we're still upset.",
+        "daily_data_done": "[PLACEHOLDER] Got it. Page one is a gauge reading. Page two is an apology for page one."
+      }
+    },
+    "deimos_stores": {
+      "name": "The Deimos stores",
+      "quests": {
+        "daily_crate_offer": "[PLACEHOLDER] You didn't see us. But our list is one crate short, so please open one down in Deep stores. Any you like. We'll write down whatever it turns out to be.",
+        "daily_crate_done": "[PLACEHOLDER] Thank you. The list now says \"crate, opened\". It's the best entry we've had all month."
+      }
+    },
+    "deimos_watch": {
+      "name": "The Deimos watch",
+      "quests": {
+        "daily_cache_offer": "[PLACEHOLDER] The warm crate by the outpost is humming again. You've got Kestrel's word, so the lock will let you. Open it, please, and tell us it was nothing.",
+        "daily_cache_done": "[PLACEHOLDER] Nothing, you say. Good. Then we can stop standing in front of it."
+      }
+    },
+    "belt_kitchen": {
+      "name": "The belt outpost's kitchen",
+      "quests": {
+        "daily_sample_offer": "[PLACEHOLDER] Dinner keeps leaving the table. Fetch one metal sample from the claims, would you? We want to put something heavy on the tablecloth.",
+        "daily_sample_done": "[PLACEHOLDER] It left with the tablecloth. We've learned something about \"heavy\". Thank you."
+      }
+    },
+    "belt_dock": {
+      "name": "The belt outpost's dock",
+      "quests": {
+        "daily_pair_offer": "[PLACEHOLDER] There's a buyer who wants two metal samples that match. Nothing out here matches. Take two from the claims and we'll stand well back and squint.",
+        "daily_pair_done": "[PLACEHOLDER] Two. From over here they look the same. We've told the buyer to stand over here."
+      }
     }
   },
   "export_launch": {

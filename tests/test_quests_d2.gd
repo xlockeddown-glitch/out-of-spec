@@ -220,8 +220,10 @@ func test_the_asks_are_shipped() -> String:
 		for path: String in [str(quest.get("offer_line", "")), str(rewards.get("phone", ""))]:
 			if path == "" or QuestEngine.phone_line(path) == path:
 				problems.append("%s: '%s' is a path with no text at it." % [id, path])
-	if QuestEngine.daily_quests().size() != ASKS.size() + LATER.size() + 1:
-		problems.append("There are 16 daily asks: %d." % QuestEngine.daily_quests().size())
+	# The six of the moons and the belt are given on landing: tests/test_landing_asks.gd.
+	var of_the_farm: int = QuestEngine.daily_quests().filter(func(quest: Dictionary) -> bool: return DailyOffers.landing_zone(quest) == "").size()
+	if of_the_farm != ASKS.size() + LATER.size() + 1:
+		problems.append("There are 16 daily asks of the farm's: %d." % of_the_farm)
 	# The engine holds a daily ask to its rules.
 	var on_farm: Dictionary = _shipped(ORIN).duplicate(true)
 	on_farm["scope"] = "farm"

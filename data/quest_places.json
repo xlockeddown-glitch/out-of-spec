@@ -141,7 +141,13 @@
     "presumed_innocent": { "folder": "cal_lab" },
     "mass_approx": { "walk_ins": "cal_lab" },
     "on_behalf_of": { "reference": "on_behalf_next", "stops": "on_behalf_next", "label": "on_behalf_next" },
-    "chet_delivers": { "crates": "cal_lab" }
+    "chet_delivers": { "crates": "cal_lab" },
+    "daily_phobos_stray": { "catch": "shuttle_terminal" },
+    "daily_phobos_data": { "take": "shuttle_terminal" },
+    "daily_deimos_crate": { "open": "shuttle_terminal" },
+    "daily_deimos_cache": { "open": "shuttle_terminal" },
+    "daily_belt_sample": { "take": "shuttle_terminal" },
+    "daily_belt_pair": { "take": "shuttle_terminal" }
   },
   "finds": {
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },

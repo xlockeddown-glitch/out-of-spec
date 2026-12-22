@@ -1366,7 +1366,68 @@
         {"id": "one", "when": "state_is", "state": "beds_plan", "is": ["one"], "phone": "npcs/odalys/quests/forty_eight_beds_done_one", "keepsake": "hush_first_card"},
         {"id": "two", "when": "state_is", "state": "beds_plan", "is": ["two"], "phone": "npcs/odalys/quests/forty_eight_beds_done_two", "keepsake": "alarm_bell"}
       ],
-      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/forty_eight_beds_done"}}
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/forty_eight_beds_done"}},
+    {
+      "_note": "[PLACEHOLDER] Landing asks: daily asks of the people where the shuttle lands. `zone` makes one: it is given when a player lands there (QuestEngine.landed), or in the morning to one who wakes there and stays the day, and never on the farm. Offer checks (DailyOffers): strays_loose (today's strays nobody has caught), landing_finds (zone, and kind on Phobos: today's finds the player can still take), cache_shut (they hold Kestrel's proof and today's cache is shut). All counters are the farm's, since the finds are shared. find:deimos:* also counts a new spider out of the smuggler cache. The belt's sample weighing is left out on purpose: whether the balance is in tolerance is its hidden error, so an ask could be impossible, or give it away. Pay is 30 to 50 CR beside a fare of 40 CR (Phobos, Deimos) or 150 CR (the belt), so an ask never pays for its flight. Givers, sizes, pay and lines are [PLACEHOLDER].",
+      "id": "daily_phobos_stray", "kind": "daily", "giver": "phobos_desk", "zone": "phobos", "title": "One for the Desk", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": {"when": "strays_loose"},
+      "offer_line": "npcs/phobos_desk/quests/daily_stray_offer",
+      "steps": [
+        {"id": "catch", "text": "Catch one stray in the service tunnel under the Phobos hub.", "check": "counter", "counter": "catch_stray", "whose": "farm"}
+      ],
+      "rewards": {"credits": 30, "xp_certificate": 25, "phone": "npcs/phobos_desk/quests/daily_stray_done"}
+    },
+    {
+      "id": "daily_phobos_data", "kind": "daily", "giver": "phobos_stores", "zone": "phobos", "title": "Somebody's Homework", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": {"when": "landing_finds", "zone": "phobos", "kind": "station_data"},
+      "offer_line": "npcs/phobos_stores/quests/daily_data_offer",
+      "steps": [
+        {"id": "take", "text": "Take one set of station data from the Phobos station decks.", "check": "counter", "counter": "find:phobos:station_data", "whose": "farm"}
+      ],
+      "rewards": {"credits": 30, "xp_certificate": 25, "phone": "npcs/phobos_stores/quests/daily_data_done"}
+    },
+    {
+      "id": "daily_deimos_crate", "kind": "daily", "giver": "deimos_stores", "zone": "deimos", "title": "One Crate Short", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": {"when": "landing_finds", "zone": "deimos"},
+      "offer_line": "npcs/deimos_stores/quests/daily_crate_offer",
+      "steps": [
+        {"id": "open", "text": "Open one crate in Deep stores, down the hatch on Deimos.", "check": "counter", "counter": "find:deimos:*", "whose": "farm"}
+      ],
+      "rewards": {"credits": 30, "xp_certificate": 25, "phone": "npcs/deimos_stores/quests/daily_crate_done"}
+    },
+    {
+      "id": "daily_deimos_cache", "kind": "daily", "giver": "deimos_watch", "zone": "deimos", "title": "It's Probably Nothing", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": {"when": "cache_shut"},
+      "offer_line": "npcs/deimos_watch/quests/daily_cache_offer",
+      "steps": [
+        {"id": "open", "text": "Open the smuggler cache beside the Deimos outpost.", "check": "counter", "counter": "open_cache", "whose": "farm"}
+      ],
+      "rewards": {"credits": 30, "xp_certificate": 25, "phone": "npcs/deimos_watch/quests/daily_cache_done"}
+    },
+    {
+      "id": "daily_belt_sample", "kind": "daily", "giver": "belt_kitchen", "zone": "asteroid_belt", "title": "Something for the Tablecloth", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": {"when": "landing_finds", "zone": "asteroid_belt"},
+      "offer_line": "npcs/belt_kitchen/quests/daily_sample_offer",
+      "steps": [
+        {"id": "take", "text": "Take one metal sample from the claims, out of the belt outpost's hatch.", "check": "counter", "counter": "find:asteroid_belt:metal_sample", "whose": "farm"}
+      ],
+      "rewards": {"credits": 30, "xp_certificate": 25, "phone": "npcs/belt_kitchen/quests/daily_sample_done"}
+    },
+    {
+      "id": "daily_belt_pair", "kind": "daily", "giver": "belt_dock", "zone": "asteroid_belt", "title": "Two of a Kind", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": {"when": "landing_finds", "zone": "asteroid_belt", "at_least": 2},
+      "offer_line": "npcs/belt_dock/quests/daily_pair_offer",
+      "steps": [
+        {"id": "take", "text": "Take two metal samples from the claims, out of the belt outpost's hatch.", "check": "counter", "counter": "find:asteroid_belt:metal_sample", "whose": "farm", "at_least": 2}
+      ],
+      "rewards": {"credits": 50, "xp_certificate": 25, "phone": "npcs/belt_dock/quests/daily_pair_done"}
+    }
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
