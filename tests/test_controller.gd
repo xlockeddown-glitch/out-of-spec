@@ -5,6 +5,8 @@ extends RefCounted
 
 ## Keyboard-only on purpose: the pad reaches these through the actions menu.
 const MENU_ONLY: Array[StringName] = [
+	&"end_day",
+	&"ping_here", &"ping_help", &"ping_wait", &"ping_wave",
 	&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery", &"fuel_can", &"fuel_can_rack", &"dip_fuel_tank", &"calibrate_fuel_gauge",
 	&"open_robots", &"open_quests", &"open_skills", &"open_pets", &"open_tags", &"inventory", &"open_picker", &"open_coop", &"open_controls",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9",
@@ -290,10 +292,10 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	menu._input(_shoulder(JOY_BUTTON_RIGHT_SHOULDER, true))
 	if not menu.visible or not RoverController.input_blocked:
 		problem = "LB and RB together must open it and hold the rover."
-	elif menu._rows.get_child_count() != ActionsMenuUI.ENTRIES.size() or not (menu._rows.get_child(0) as Button).has_focus():
+	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 1 or not menu.buttons()[0].has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
-		(menu._rows.get_child(7) as Button).pressed.emit()
+		menu.buttons()[8].pressed.emit()
 		if menu.visible or RoverController.input_blocked or sent != [&"survey"]:
 			problem = "A pick must close it, free the rover and send its action: %s" % [sent]
 	menu.free()
@@ -306,8 +308,8 @@ func test_the_dome_menu_has_only_the_panels_and_b_closes_it() -> String:
 	var menu: ActionsMenuUI = _menu(ActionsMenuUI.PANEL_ACTIONS, sent)
 	menu.open()
 	var problem: String = ""
-	if menu._rows.get_child_count() != ActionsMenuUI.PANEL_ACTIONS.size():
-		problem = "The dome offers the panels only: quests, skills, co-op and controls."
+	if menu.buttons().size() != ActionsMenuUI.PANEL_ACTIONS.size() + 1:
+		problem = "The dome offers the day's end and the panels only: quests, skills, co-op and controls."
 	var cancel := InputEventAction.new()
 	cancel.action = &"ui_cancel"
 	cancel.pressed = true

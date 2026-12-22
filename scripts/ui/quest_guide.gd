@@ -1,0 +1,248 @@
+class_name QuestGuide
+extends PanelContainer
+## Which Way: while a quest is pinned, a small arrow beside the phone's PINNED line that
+## points, on this screen, to where its current step is done, with the place and how far.
+## Where a step is done is data/quest_places.json; a step with no place has no arrow, and
+## one on the `finds` list, where finding it is the puzzle, never gets one.
+##
+## Farm only (main_farm.gd makes one). It is this player's own: the pin and the setting are
+## kept on this PC, and nothing here is saved in the farm or sent.
+
+const TABLE: StringName = &"quest_places"
+## The arrow hides this near the place [PLACEHOLDER]; a place's within_m overrides it.
+const WITHIN_M: float = 6.0
+## [PLACEHOLDER] The room between the arrow's box and the phone, and the box and the screen's edge, px.
+const GAP_PX: float = 12.0
+const ARROW_PX: float = 34.0
+const FONT_SIZE: int = 24
+## [PLACEHOLDER] Player-facing words.
+const NOT_HERE: String = "%s isn’t here now"
+const IN_DOME: String = "%s, in the dome"
+## Those who stand in one place: they are in no round of npc_rounds.json.
+const STANDING: Dictionary[String, Vector2] = {"roz": ClaimCase.ROZ_AT, "rill": DownstreamCase.RILL_AT}
+const DOME_DOOR: String = "cal_lab"
+
+var _hud: Control
+var _camera: IsoCamera
+var _pinned: Control
+var _arrow: Arrow
+var _label: Label
+## The place of the pinned quest's current step, or "".
+var _place: String = ""
+
+
+## The arrow itself, drawn pointing along `way` (screen: x right, y down).
+class Arrow extends Control:
+	var way: Vector2 = Vector2.UP:
+		set(value):
+			if not way.is_equal_approx(value):
+				way = value
+				queue_redraw()
+
+	func _draw() -> void:
+		var r: float = minf(size.x, size.y) * 0.5
+		var points := PackedVector2Array([Vector2(1.0, 0.0), Vector2(-0.7, -0.75), Vector2(-0.35, 0.0), Vector2(-0.7, 0.75)])
+		draw_set_transform(size * 0.5, way.angle(), Vector2(r, r))
+		draw_colored_polygon(points, ScopeTheme.INK)
+
+
+## The guide for a farm screen: `hud` is the phone it stands beside, `camera` the world's.
+static func make(hud: Control, camera: IsoCamera) -> QuestGuide:
+	var guide := QuestGuide.new()
+	guide.name = "QuestGuide"
+	guide._hud = hud
+	guide._camera = camera
+	return guide
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_stylebox_override(&"panel", ScopeTheme.chip_box(ScopeTheme.GLASS_LINE))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 8)
+	add_child(row)
+	_arrow = Arrow.new()
+	_arrow.name = "Arrow"
+	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrow.custom_minimum_size = Vector2(ARROW_PX, ARROW_PX)
+	_arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_arrow)
+	_label = Label.new()
+	_label.name = "Text"
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.add_theme_font_size_override(&"font_size", FONT_SIZE)
+	_label.add_theme_color_override(&"font_color", ScopeTheme.INK)
+	row.add_child(_label)
+	hide()
+	QuestPin.add_listener(_refresh_place)
+	GameState.quests_changed.connect(_refresh_place)
+	GameState.farm_loaded.connect(_refresh_place)
+	_refresh_place()
+
+
+func _exit_tree() -> void:
+	QuestPin.remove_listener(_refresh_place)
+
+
+func _process(_delta: float) -> void:
+	var seen: Dictionary = {}
+	if not VerbPrompt.screen_held(get_tree()):
+		seen = showing(_place, _me())
+	visible = not seen.is_empty()
+	if not visible:
+		return
+	_arrow.visible = seen.has("at")
+	if _arrow.visible:
+		_arrow.way = screen_way(_camera.global_basis, seen["from"], seen["at"])
+	_label.text = seen["text"]
+	_stand_by_phone()
+
+
+func _refresh_place() -> void:
+	_place = pinned_place(GameState, GameState.local_player_id)
+
+
+## Who this screen follows (the walker, the rover, or the rover ridden along in) as (x, z),
+## or Vector2.INF when that is not on the farm.
+func _me() -> Vector2:
+	if not is_instance_valid(_camera) or not is_instance_valid(_camera.target) or not _camera.target.is_inside_tree():
+		return Vector2.INF
+	var rover := _camera.target as RoverController
+	if rover != null and GameState.rover_is_away(rover.rover_id):
+		return Vector2.INF
+	return Vector2(_camera.target.global_position.x, _camera.target.global_position.z)
+
+
+## Left of the phone, level with its PINNED line.
+func _stand_by_phone() -> void:
+	reset_size()
+	if not is_instance_valid(_hud):
+		return
+	if not is_instance_valid(_pinned):
+		_pinned = _hud.find_child("PinnedQuestLabel", true, false) as Control
+	var middle: float = GAP_PX + size.y * 0.5
+	if _pinned != null and _pinned.is_visible_in_tree():
+		middle = maxf(middle, _pinned.get_global_rect().get_center().y)
+	global_position = Vector2(maxf(GAP_PX, _hud.global_position.x - GAP_PX - size.x), middle - size.y * 0.5)
+
+
+# --- What to show ------------------------------------------------------------------
+
+## What the guide shows for `place` to a player at `me`: { "text", "from", "at" }, with no
+## "at" (so no arrow) for a person who isn't here now. {} for nothing at all: no place, near
+## enough to see it, switched off, or the tractor errand's own line already gives a distance.
+static func showing(place: String, me: Vector2) -> Dictionary:
+	if place == "" or not me.is_finite() or not GameSettings.show_the_way() or _errand_shows(me):
+		return {}
+	var where: Dictionary = where_is(place)
+	if where.is_empty():
+		return {}
+	if not where.has("at"):
+		return {"text": NOT_HERE % where["name"]}
+	var at: Vector2 = where["at"]
+	var away_m: float = me.distance_to(at)
+	if away_m <= float(where["within_m"]):
+		return {}
+	return {"text": "%s  %s m" % [where["name"], SP811.integer(roundi(away_m))], "from": me, "at": at}
+
+
+## Where `place` is now: { "name", "at", "within_m" }, with no "at" for a person who isn't
+## here, or {} for a place nobody knows. Someone in the dome is shown by its airlock.
+static func where_is(place: String) -> Dictionary:
+	var row: Variant = DataManager.get_value(TABLE, "places/" + place)
+	if not row is Dictionary:
+		return {}
+	var out: Dictionary = {"name": str((row as Dictionary).get("name", "")), "within_m": float((row as Dictionary).get("within_m", WITHIN_M))}
+	var person: String = str((row as Dictionary).get("person", ""))
+	var at: Vector2 = Vector2.INF
+	if person == "":
+		at = StationLayout.site_at(place)
+	elif STANDING.has(person):
+		at = STANDING[person]
+	elif NpcRounds.has(person):
+		var pose: Dictionary = GameState.npc_pose(person)
+		if pose.is_empty():
+			return out
+		if pose["zone"] == NpcRounds.FARM:
+			at = pose["at"]
+		else:
+			out["name"] = IN_DOME % out["name"]
+			at = StationLayout.site_at(DOME_DOOR)
+	if not at.is_finite():
+		return {}
+	out["at"] = at
+	return out
+
+
+## The way from `from` to `to` (x, z) as it runs on the screen of a camera turned `basis`:
+## a unit vector, x right and y down. The ground is taken as level.
+static func screen_way(basis: Basis, from: Vector2, to: Vector2) -> Vector2:
+	var way := Vector3(to.x - from.x, 0.0, to.y - from.y)
+	return Vector2(way.dot(basis.x), -way.dot(basis.y)).normalized()
+
+
+## Whether the bottom hint has the tractor errand's own way and distance: one is enough.
+static func _errand_shows(me: Vector2) -> bool:
+	return PlaceBearing.errand_line(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID,
+		me if CoopWalkers.on_foot() else Vector2.INF, GameState.tractor_errand_at()) != ""
+
+
+# --- The pinned quest's step -------------------------------------------------------
+
+## The place of the step `player_id`'s pinned quest is at, as the PINNED line shows it, or "".
+static func pinned_place(farm: Node, player_id: String) -> String:
+	var id: String = QuestPin.pinned()
+	if id == "":
+		return ""
+	var open: Array = QuestLog.of(farm, player_id)[QuestLog.OPEN]
+	if not open.any(func(row: Dictionary) -> bool: return row["id"] == id):
+		return ""
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
+	var kept: Dictionary = farm.player_quest_state.get(player_id, {}) if own else farm.quest_state
+	return place_of(id, str(QuestLog.open_step(quest, kept[id]).get("id", "")))
+
+
+## The place data/quest_places.json gives a quest's step, or "". A step on the `finds` list
+## has none, whatever else the file says.
+static func place_of(quest_id: String, step_id: String) -> String:
+	if is_find(quest_id, step_id):
+		return ""
+	return str(DataManager.get_value(TABLE, "steps/%s/%s" % [quest_id, step_id], ""))
+
+
+## Whether finding it is what the step is about.
+static func is_find(quest_id: String, step_id: String) -> bool:
+	return DataManager.get_value(TABLE, "finds/%s/%s" % [quest_id, step_id]) != null
+
+
+## What is wrong in a quest_places table: an unknown quest, step, place, person or spot, or a
+## step that is both placed and a find. Empty when it is right.
+static func problems(table: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var places: Dictionary = table.get("places", {})
+	for id: String in places:
+		var row: Dictionary = places[id]
+		var person: String = str(row.get("person", ""))
+		if str(row.get("name", "")) == "":
+			out.append("place %s has no name" % id)
+		if person == "" and not StationLayout.site_at(id).is_finite():
+			out.append("place %s is nowhere" % id)
+		if person != "" and not STANDING.has(person) and not NpcRounds.has(person):
+			out.append("place %s: nobody is called %s" % [id, person])
+	for part: String in ["steps", "finds"]:
+		var quests: Dictionary = table.get(part, {})
+		for quest_id: String in quests:
+			var known: Array = (DataManager.get_record(&"quests", quest_id, "quests").get("steps", []) as Array).map(func(step: Dictionary) -> String: return str(step.get("id", "")))
+			if known.is_empty():
+				out.append("%s: no quest %s" % [part, quest_id])
+				continue
+			for step_id: String in quests[quest_id]:
+				if not step_id in known:
+					out.append("%s: %s has no step %s" % [part, quest_id, step_id])
+				if part == "steps" and not places.has(quests[quest_id][step_id]):
+					out.append("%s/%s: no place %s" % [quest_id, step_id, quests[quest_id][step_id]])
+				if part == "steps" and (table.get("finds", {}) as Dictionary).get(quest_id, {}).has(step_id):
+					out.append("%s/%s is a find and has a place" % [quest_id, step_id])
+	return out

@@ -69,6 +69,7 @@ const GROUPS: Array[Dictionary] = [
 	] },
 	{ "title": "MENUS", "lines": [
 		{ "verb": "Pause", "action": &"open_pause" },
+		{ "verb": "End the day (go to bed)", "action": &"end_day" },
 		{ "verb": "Quests", "action": &"open_quests" },
 		{ "verb": "Skills", "action": &"open_skills" },
 		{ "verb": "Pets", "action": &"open_pets" },
@@ -82,6 +83,12 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Actions menu", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
 		{ "verb": "Close a panel", "action": &"ui_cancel" },
+	] },
+	{ "title": "CO-OP SIGNALS", "lines": [
+		{ "verb": "Show friends a spot (on the farm)", "action": &"ping_here", "key": "Middle mouse" },
+		{ "verb": "Ask friends for help", "action": &"ping_help" },
+		{ "verb": "Ask friends to wait", "action": &"ping_wait" },
+		{ "verb": "Wave to friends", "action": &"ping_wave" },
 	] },
 	{ "title": "SHOPPING", "lines": [
 		{ "verb": "Sell the harvest to Lin (at Bram's bay)", "action": &"sell_lin" },
@@ -307,8 +314,10 @@ static func listed_actions() -> Array[StringName]:
 	return all
 
 
-## The key text of a line: a run of actions shows its first and last ("1 to 9").
+## The key text of a line: its own "key" text (a mouse button), a run of actions shows its first and last ("1 to 9").
 static func key_text(line: Dictionary) -> String:
+	if line.has("key"):
+		return line["key"]
 	if line.has("actions"):
 		var run: Array = line["actions"]
 		return "%s to %s" % [Controls.key_label(run[0]), Controls.key_label(run[run.size() - 1])]
@@ -317,7 +326,9 @@ static func key_text(line: Dictionary) -> String:
 		for action: StringName in line["move"]:
 			keys.append(Controls.key_label(action))
 		return " ".join(keys)
-	return Controls.key_labels(line["action"])
+	var keys: String = Controls.key_labels(line["action"])
+	# A verb with no key at all: the actions menu's key is the way to it.
+	return keys if keys != "" else "%s menu" % Controls.key_label(&"open_actions")
 
 
 ## The pad text of a line: "menu" for the verbs the actions menu carries, or the

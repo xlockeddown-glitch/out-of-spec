@@ -60,6 +60,10 @@ static var _delta: Dictionary[Vector2i, bool] = {}
 static var _delta_seed: int = 0
 static var _delta_ready: bool = false
 static var _weights_by_biome: Dictionary[StringName, Dictionary] = {}
+## props() for the latest seed only, forgotten with the masks it is worked out from.
+static var _kept: Array[Dictionary] = []
+static var _kept_seed: int = 0
+static var _kept_ready: bool = false
 
 var _meshes: Dictionary[StringName, Mesh] = {}
 var _props_at: Dictionary[Vector2i, PackedInt32Array] = {}
@@ -172,6 +176,16 @@ static func reset() -> void:
 	_delta_ready = false
 	_weights_by_biome.clear()
 	_anchor_ready = false
+	forget_props()
+
+
+## Drops every list worked out from the masks. EnvScatter.reset() asks for it too, as big props
+## keep off its spots and road edges keep off big props.
+static func forget_props() -> void:
+	_kept = []
+	_kept_ready = false
+	BigScatter.reset()
+	RoadEdges.reset()
 
 
 ## Small scatter clearance, including the Lab Quarter's visual dressing.
@@ -569,13 +583,21 @@ static func _footprint_cells(ticks: Vector2i, half: Vector2i) -> Array[Vector2i]
 	return cells
 
 
+## The props are shared by every caller and read-only; the list is the caller's own.
 static func props(world_seed: int) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var edge: int = _floor_div(Terrain.HALF_M, CELL_M)
-	for z: int in range(-edge, edge):
-		for x: int in range(-edge, edge):
-			out.append_array(cell_props(world_seed, x, z))
-	return out
+	if not _kept_ready or _kept_seed != world_seed:
+		var out: Array[Dictionary] = []
+		var edge: int = _floor_div(Terrain.HALF_M, CELL_M)
+		for z: int in range(-edge, edge):
+			for x: int in range(-edge, edge):
+				out.append_array(cell_props(world_seed, x, z))
+		for prop: Dictionary in out:
+			(prop["cells"] as Array).make_read_only()
+			prop.make_read_only()
+		_kept = out
+		_kept_seed = world_seed
+		_kept_ready = true
+	return _kept.duplicate()
 
 
 static func signature(list: Array[Dictionary]) -> int:
@@ -796,8 +818,13 @@ func _mesh_of(kind: StringName) -> Mesh:
 	if soft != null:
 		_meshes[kind] = soft
 		return soft
-	var mesh: PrimitiveMesh
+	var mesh: Mesh
 	match recipe[0]:
+		# Plants, dirt and ice are cubes like the models beside them. Glass keeps its sharp faces.
+		Shape.CYLINDER when kind == &"scrub" and not CuteLook.enabled():
+			mesh = VoxelShapes.stub(size, 0.6)
+		Shape.PRISM when kind != &"glass_shard" and not CuteLook.enabled():
+			mesh = VoxelShapes.ridge(size)
 		Shape.PRISM when cute_shard:
 			var pebble := SphereMesh.new()
 			pebble.radius = minf(size.x, size.z) * 0.5
@@ -825,7 +852,7 @@ func _mesh_of(kind: StringName) -> Mesh:
 	material.vertex_color_use_as_albedo = not cute_shard
 	if cute_shard:
 		material.albedo_color = Color("#A094C6")
-	mesh.material = material
+	mesh.surface_set_material(0, material)
 	_meshes[key] = mesh
 	return mesh
 
