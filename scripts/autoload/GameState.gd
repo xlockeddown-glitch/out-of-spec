@@ -772,6 +772,9 @@ var _spool_species: Array[StringName] = []
 var _spool_damaged: Array[bool] = []
 ## Whether the spool now in the relay is damaged.
 var slotted_spool_damaged: bool = false
+## How much of its effect the silk in the relay has lost, in % of fresh (Silk Fades When She
+## Sulks). Read it through relay_silk_fade_pct(). Shared by the farm.
+var slotted_spool_fade_pct: float = 0.0
 ## Every calibration event, oldest first. Week 3 audits read this, so a
 ## FAIL can't be erased by calibrating again.
 var cal_log: Array[Dictionary] = []
@@ -1636,6 +1639,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"certainty_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
@@ -7011,6 +7015,7 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	_fade_relay_silk()  # first: as the night left the climate, before anyone calibrates today
 	_post_storm_dawn(day)
 	NpcMoods.dawn(self, day)
 	_age_structures()
@@ -13545,9 +13550,10 @@ func gossamer_link_unlocked() -> bool:
 	return QuestEngine.is_done(self, GOSSAMER_QUEST_ID)
 
 
-## True when the Gossamer link is active: quest done AND a whole Silk-Spinner spool seated.
+## True when the Gossamer link is active: quest done AND a whole Silk-Spinner spool seated
+## that isn't nearly spent.
 func gossamer_link_up() -> bool:
-	return gossamer_link_unlocked() and has_relay_spool(GOSSAMER_SPECIES)
+	return gossamer_link_unlocked() and has_relay_spool(GOSSAMER_SPECIES) and relay_silk_fade_pct() < SILK_SPENT_PCT
 
 
 ## The lab gate the Loom console (and the phone Loom) sits behind.
@@ -13570,7 +13576,7 @@ func phone_loom_problem() -> String:
 func gossamer_status_text() -> String:
 	if not gossamer_link_unlocked():
 		return ""
-	return "Gossamer link: up" if has_relay_spool(GOSSAMER_SPECIES) else "Gossamer link: stuttering"
+	return "Gossamer link: up" if gossamer_link_up() else "Gossamer link: stuttering"
 
 
 func _wants_gossamer_spool() -> bool:
@@ -13605,16 +13611,23 @@ func _take_spool_at(index: int) -> Array:
 ## whole one whose resulting lag multiplier is strictly higher, which goes back into
 ## stock [ASSUMPTION]. While The Gossamer Link is open and its seat_silk step is not
 ## done yet, a whole Silk-Spinner spool may also be seated to complete that step.
+## The seated silk counts as faded as it is, so the same silk, fresh, may take its place, and a
+## damaged spool that has faded may make way for a better damaged one.
 func can_slot_spool() -> bool:
 	if not relay_slotted:
 		return optical_silk_spools > 0
 	if slotted_spool_damaged:
-		return optical_silk_spools > damaged_spools()
+		return optical_silk_spools > damaged_spools() or (relay_silk_fade_pct() > 0.0 and _has_stronger_spool(true))
 	if _wants_gossamer_spool() and _find_whole_spool(GOSSAMER_SPECIES) >= 0:
 		return true
-	var current_mult: float = _lag_mult_for(slotted_spool_species, false)
+	return _has_stronger_spool(false)
+
+
+## Is there a damaged (or a whole) spool in stock that cuts more lag than the relay's silk does now?
+func _has_stronger_spool(damaged: bool) -> bool:
+	var current_mult: float = get_relay_lag_multiplier()
 	for i: int in _spool_species.size():
-		if not _is_spool_damaged(i) and _lag_mult_for(_spool_species[i], false) < current_mult:
+		if _is_spool_damaged(i) == damaged and _lag_mult_for(_spool_species[i], damaged) < current_mult:
 			return true
 	return false
 
@@ -13622,16 +13635,18 @@ func can_slot_spool() -> bool:
 ## `score` is Thread the Spool's (MinigameScore.SKIPPED with no game). It is
 ## read in one place: the seat's own XP and the lab's XP for it are times
 ## MinigameScore.xp_factor(score), which is 1.0 for a skip and a poor try. Which
-## spool is taken, the lag and the relay do not see it.
+## spool is taken, the lag and the relay do not see it. A whole spool that has faded goes back
+## into stock damaged [ASSUMPTION], so taking it out never makes it fresh again.
 func slot_spool_into_relay(player_id: String = "", score: int = MinigameScore.SKIPPED) -> bool:
 	if not can_slot_spool():
 		return false
 	var gossamer_idx: int = _find_whole_spool(GOSSAMER_SPECIES) if _wants_gossamer_spool() else -1
 	var taken: Array = _take_spool_at(gossamer_idx) if gossamer_idx >= 0 else _take_spool(false)
 	if relay_slotted and not slotted_spool_damaged:
-		_add_spool(slotted_spool_species)
+		_add_spool(slotted_spool_species, relay_silk_fade_pct() > 0.0)
 	slotted_spool_species = taken[0]
 	slotted_spool_damaged = taken[1]
+	slotted_spool_fade_pct = 0.0
 	relay_slotted = true
 	var xp_scale: float = MinigameScore.xp_factor(score)
 	_award_xp("slot_spool", player_id, xp_scale)
@@ -13641,14 +13656,17 @@ func slot_spool_into_relay(player_id: String = "", score: int = MinigameScore.SK
 	return true
 
 
-## Resulting uplink lag multiplier if `species_id` (whole or damaged) is seated in the relay.
-func _lag_mult_for(species_id: StringName, damaged: bool) -> float:
+## Resulting uplink lag multiplier if `species_id` (whole or damaged) is seated in the relay,
+## with `fade_pct` of its silk's effect gone. The Gossamer link's own cut doesn't fade: it is
+## there until the silk is nearly spent, and then it isn't.
+func _lag_mult_for(species_id: StringName, damaged: bool, fade_pct: float = 0.0) -> float:
 	var spool_pct: float = DataManager.get_number(ITEMS_TABLE, "optical_silk_spool/relay_lag_reduction_pct", 0.0)
 	if damaged:
 		spool_pct *= DataManager.get_number(ITEMS_TABLE, "optical_silk_spool/damaged_reduction_share", 1.0)
 	var species_pct: float = _species_lag_pct(species_id)
 	var mult: float = (1.0 - spool_pct / 100.0) * (1.0 - species_pct / 100.0)
-	if gossamer_link_unlocked() and not damaged and species_id == GOSSAMER_SPECIES:
+	mult = lerpf(mult, 1.0, fade_pct / 100.0)
+	if gossamer_link_unlocked() and not damaged and species_id == GOSSAMER_SPECIES and fade_pct < SILK_SPENT_PCT:
 		mult *= (1.0 - GOSSAMER_LAG_CUT_PCT / 100.0)
 	return clampf(mult, 0.0, 1.0)
 
@@ -13659,10 +13677,73 @@ func _lag_mult_for(species_id: StringName, damaged: bool) -> float:
 ## Silk-Spinner: 0.40 * 0.70 = 0.28. A damaged spool gives only part of the
 ## base cut. Once The Gossamer Link is done and a whole Silk-Spinner spool
 ## stays seated, an extra 20 % cut stacks multiplicatively (0.28 * 0.80 = 0.224).
+## Silk that has faded cuts less: Curlyhair's at its weakest gives 1 - 0.62 * 0.5 = 0.69.
 func get_relay_lag_multiplier() -> float:
 	if not relay_slotted:
 		return 1.0
-	return _lag_mult_for(slotted_spool_species, slotted_spool_damaged)
+	return _lag_mult_for(slotted_spool_species, slotted_spool_damaged, relay_silk_fade_pct())
+
+
+# --- Silk Fades When She Sulks ---
+# The Fade of docs/design/story-acts/concept-fable.md: the relay's silk goes by how its spider
+# is, not by what the display says.
+
+## What one morning with its spider unwell takes from the relay silk, in % of a fresh spool's
+## effect, and the most it ever loses. [PLACEHOLDER]
+const SILK_FADE_PCT: float = 10.0
+const SILK_FADE_MAX_PCT: float = 50.0
+## From here on it is nearly spent, and the Gossamer link stutters. [PLACEHOLDER]
+const SILK_SPENT_PCT: float = 40.0
+## Said on a morning when it fades. No instrument, no amount and no direction. [PLACEHOLDER]
+const SILK_FADES_LINE: String = "The relay silk is losing its hold. She isn't herself either."
+
+
+## How much of its effect the relay's silk has lost, in % of fresh.
+func relay_silk_fade_pct() -> float:
+	return clampf(slotted_spool_fade_pct, 0.0, SILK_FADE_MAX_PCT) if relay_slotted else 0.0
+
+
+## The state of the relay's silk in a word or two: "fresh", "tired" or "nearly spent" [PLACEHOLDER].
+## "" with no silk in it, and for a damaged spool that hasn't faded: nobody would call that fresh.
+func relay_silk_word() -> String:
+	if relay_silk_fade_pct() >= SILK_SPENT_PCT:
+		return "nearly spent"
+	if relay_silk_fade_pct() > 0.0:
+		return "tired"
+	return "fresh" if relay_slotted and not slotted_spool_damaged else ""
+
+
+## Host, each morning: silk whose spider is unwell loses a little more. It stops when she is
+## content again, and only a fresh spool brings the effect back.
+func _fade_relay_silk() -> void:
+	if FarmCommands.guest or not relay_slotted or not _is_relay_spider_unwell():
+		return
+	var faded: float = minf(relay_silk_fade_pct() + SILK_FADE_PCT, SILK_FADE_MAX_PCT)
+	if faded <= relay_silk_fade_pct():
+		return
+	slotted_spool_fade_pct = faded
+	_rescue_notes.append(SILK_FADES_LINE)  # posted after the audit's lines
+	relay_changed.emit(relay_slotted)
+
+
+## Is the true climate more than the spider that spun the relay's silk stands? The same limits as
+## SpiderMood.climate_out(), read from this farm's own sensors. A tag stops the reading and not the
+## weather. A spider with no tank on this farm, or away in the pairing tank, is never unwell here.
+func _is_relay_spider_unwell() -> bool:
+	var species: String = String(slotted_spool_species)
+	var main: bool = slotted_spool_species == dome_species_id
+	if not main and (not is_caught(species) or slotted_spool_species in NO_DOME_TANK) or Pairing.in_tank(self, species):
+		return false
+	for row: Array in [[THERMOMETER_ID, "ideal_temp_c", "temp_tolerance_c"], [HYGROMETER_ID, "ideal_humidity_pct", "humidity_tolerance_pct"]]:
+		if not is_in_service(row[0]):
+			continue
+		var sensor: DriftingSensor = get_sensor(row[0])
+		var limit: float = sensor.mpe
+		if not main:
+			limit = NAN if is_nan(_species_number(species, row[1])) else _species_number(species, row[2])
+		if absf(sensor.error) > limit:  # never true for a limit that isn't set
+			return true
+	return false
 
 
 ## The species' own cut. One not set (an undesigned morph) cuts nothing.
