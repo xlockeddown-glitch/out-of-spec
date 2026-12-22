@@ -12,7 +12,10 @@ const KEEP_CR: int = 250
 const TRAIL: int = 14
 ## The beds a farmer works, in cells round the middle of the plot.
 const BEDS: Vector2i = Vector2i(6, 6)
+## Where someone on foot stands to get into the rover, from its middle.
+const BESIDE: Array[Vector2] = [Vector2(2.4, 0), Vector2(-2.4, 0), Vector2(0, 2.8), Vector2(0, -2.8)]
 const Stories: GDScript = preload("res://tools/soak_stories.gd")
+const Late: GDScript = preload("res://tools/soak_late.gd")
 ## Stories by the first word of their commands, and where on the farm they are played ("dome" for the dome).
 var stories: Dictionary = {}
 
@@ -21,6 +24,8 @@ var who: String = ""
 var odd_jobs: int = 0
 ## A careful farmer who goes by the stickers alone and does nothing extra before an audit.
 var due_dates_only: bool = false
+## From this day on nothing is calibrated until the farm is offered the way back (the Long Recal). -1: never.
+var slides_from: int = -1
 var kind: String = CAREFUL
 var commands: Node
 var words: RefCounted
@@ -33,6 +38,14 @@ var run_clock: Callable = Callable()
 var stand_at: Callable = Callable()
 ## Says which scene is open, for the beds that ask.
 var set_scene: Callable = Callable()
+## Called down in a zone, now and then: the run closes the farm there and opens it again.
+var down_there: Callable = Callable()
+## Command -> [credits it brought, credits it cost].
+var books: Dictionary = {}
+## Each time the farmer stood on the farm and couldn't get into the rover.
+var stuck: Array[String] = []
+## What the farmer wrote down for the report, a line each.
+var notes: Array[String] = []
 
 ## Action -> [times asked, times done, the last refusal].
 var tally: Dictionary = {}
@@ -64,7 +77,7 @@ func start(for_player: String, of_kind: String, with_commands: Node, with_words:
 		"quiet_": [QuietCase.HATCH_AT, QuietHouse.ID],
 		"maybe_": [MaybeCase.AREA],
 		"door_": [DoorGrease.spot()],
-		"walk_in_": CollapseCase.SPOTS.duplicate(),
+		"walk_in_": [], "on_behalf_": [], "second_": [], "star_": [], "hut_": [], "credential_": [],
 		"hygro_": ["dome"], "transfer_": ["dome"], "old_std_": ["dome"], "chet_": ["dome"], "certainty_": ["dome"], "recal_": ["dome"],
 	}
 
@@ -78,10 +91,14 @@ func act(action: StringName, arguments: Array = []) -> bool:
 
 ## The farm's own answer.
 func ask(action: StringName, arguments: Array = []) -> Variant:
+	var had: int = GameState.credits
 	var answer: Variant = await commands.request(action, arguments)
+	if GameState.credits != had:  # with a friend in the farm, theirs can fall in between
+		var book: Array = books.get_or_add(action, [0, 0])
+		book[int(GameState.credits < had)] += absi(GameState.credits - had)
 	var row: Array = tally.get_or_add(action, [0, 0, ""])
 	row[0] += 1
-	if did(answer):
+	if did(answer) or action == &"read_farm_board" and str(answer).begins_with("BOARD:"):
 		row[1] += 1
 		trail.append("%s %s%s" % [GameClock.format_now(), action, var_to_str(arguments).replace("\n", " ")])
 		if trail.size() > TRAIL:
@@ -177,7 +194,7 @@ func on_foot(at: Vector2) -> bool:
 		return false
 	if not CoopWalkers.is_out(who):
 		var beside: Vector3 = GameState.parked_rover_transform(GameState.rover_for(who)).origin
-		for side: Vector2 in [Vector2(2.4, 0), Vector2(-2.4, 0), Vector2(0, 2.8), Vector2(0, -2.8)]:
+		for side: Vector2 in BESIDE:
 			if await act(&"get_out_of_rover", [beside.x + side.x, beside.z + side.y]):
 				break
 	stand_at.call(who, at)
@@ -189,8 +206,13 @@ func in_rover() -> bool:
 	if not CoopWalkers.is_out(who):
 		return true
 	var parked: Vector3 = GameState.parked_rover_transform(GameState.rover_for(who)).origin
-	stand_at.call(who, Vector2(parked.x + 2.4, parked.z))
-	return await act(&"get_into_rover")
+	for side: Vector2 in BESIDE:  # on one side there may be a pit or a wall
+		stand_at.call(who, Vector2(parked.x, parked.z) + side)
+		if await act(&"get_into_rover"):
+			return true
+	stuck.append("day %d %s: %s, the rover is in %s; before that: %s" % [GameClock.get_day_index(), GameClock.format_now(), tally[&"get_into_rover"][2],
+		GameState.rover_zone if GameState.rover_is_away(GameState.rover_for(who)) else "reach", " > ".join(trail.slice(-8))])
+	return false
 
 
 ## Drives the farmer's rover to `at`, wearing it and burning its fuel as the metres do.
@@ -272,9 +294,9 @@ func play_day(day: int) -> void:
 		return
 	if GameState.sentinel_out:
 		await below(0)
-	elif day % 5 == 3:
+	elif day % 5 == 3 or Late.errand_moon() != "" and day % 2 == 0:
 		await fly()
-	elif day % 2 == 0:
+	elif day % 2 == 0 or Late.errand_zone() != "":
 		await below(day)
 	elif day % 7 == 3:
 		await walk_areas_round()
@@ -348,6 +370,9 @@ func fields() -> void:
 			var crop: String = words.ids["crops"][(x * 7 + z * 3 + GameClock.get_day_index()) % (words.ids["crops"] as Array).size()] if money() > KEEP_CR else "dust_turnip"
 			await act(&"plant_crop", [cell, crop, 0])
 	await act(&"read_probe")
+	if not GameState.harvest_bin.is_empty():
+		await Late.gift(self, "lin")
+		await Late.kitchen(self)
 	for group: String in words.ids["animals"]:
 		await act(&"feed_animals", [group])
 		await act(&"collect_animal_gifts", [group])
@@ -364,7 +389,7 @@ func in_or_drive(at: Vector2) -> bool:
 
 
 func calibrate_what_is_due(all: bool = false) -> void:
-	if not await to_dome():
+	if _sliding() or not await to_dome():
 		return
 	var today: int = GameClock.get_day_index()
 	# Standards first: a unit is only traceable to one in date.
@@ -376,26 +401,45 @@ func calibrate_what_is_due(all: bool = false) -> void:
 			continue
 		if id in [GameState.PUMP_METER_ID, GameState.FUEL_GAUGE_ID]:
 			continue
-		if sensor.role == "standard" and await act(&"send_to_oirm", [id]):
+		if sensor.role == "standard" and (ChetErrands.stage_of(GameState) != "" and await act(&"send_with_chet", [id]) or await act(&"send_to_oirm", [id])):
 			continue
-		await act(&"calibrate_at_bench", [id])
+		await calibrate_one(id)
 	if not GameState.block_in_hand().is_empty() and today % 5 == 1:
 		await act(&"check_with_block", [GameState.STEERING_ID])
-	for id: Variant in GameState.tagged_instruments.duplicate():
+	for id: Variant in GameState.tagged_instruments.duplicate() if not RecoveryChain.is_running(GameState) else []:
 		await act(&"set_tag_out", [str(id), false])
-	if all or _is_due(GameState.PUMP_METER_ID, today):
+	for id: String in [GameState.PUMP_METER_ID, GameState.FUEL_GAUGE_ID]:
+		if all or _is_due(id, today):
+			await calibrate_one(id)
+
+
+## One instrument, where it is calibrated: at the bench, at the pump, or beside the rover.
+func calibrate_one(id: String) -> void:
+	if id == GameState.PUMP_METER_ID:
 		await drive(Vector2(GameState.PUMP_SPOT.x + 4.0, GameState.PUMP_SPOT.z))
 		await on_foot(Vector2(GameState.PUMP_SPOT.x + 1.0, GameState.PUMP_SPOT.z))
 		if GameState.farm_fuel_tank < 20.0:
 			await act(&"order_bulk_fuel")
 		await act(&"prove_pump_meter")
 		await act(&"adjust_pump_meter")
-	if all or _is_due(GameState.FUEL_GAUGE_ID, today):
+	elif id == GameState.FUEL_GAUGE_ID:
 		var rover: String = GameState.rover_for(who)
 		var parked: Vector3 = GameState.parked_rover_transform(rover).origin
 		await on_foot(Vector2(parked.x + 2.0, parked.z))
 		await act(&"dip_fuel_tank", [rover])
 		await act(&"calibrate_fuel_gauge", [rover])
+	elif await to_dome():
+		await act(&"calibrate_at_bench", [id])
+
+
+## A farmer who lets it slide does so until the way back is open, and only once.
+func _sliding() -> bool:
+	if slides_from < 0 or GameClock.get_day_index() < slides_from:
+		return false
+	if RecoveryChain.stage_of(GameState) != "":
+		slides_from = -1
+		return false
+	return true
 
 
 func _is_due(id: String, today: int) -> bool:
@@ -427,46 +471,26 @@ func dome_round() -> void:
 	if GameState.optical_silk_spools > 0 and (not GameState.relay_slotted or GameState.slotted_spool_damaged or GameClock.get_day_index() % 5 == 0):
 		await act(&"slot_spool_into_relay")
 	await act(&"wrap_steering_filaments")
-	for slot: int in 6:
-		if not await act(&"hydro_harvest", [slot]):
-			await act(&"hydro_plant", [slot, _one(["hydro_greens", "hydro_herb", "hydro_beans"])])
-			for treatment: String in ["top_up_solution", "check_ph", "aerate_roots"]:
-				await act(&"hydro_tend", [slot, treatment])
-	var known: Dictionary = GameState.recipes_known.get(who, {})
-	for recipe: String in known.keys():
-		await act(&"cook_dish", [recipe])
+	await Late.trays(self)
 	var larder: Array = GameState.walk_collectibles.keys()
 	if not larder.is_empty():
 		await act(&"experiment_dish", [[str(_one(larder)), str(_one(larder))]])
-	for dish: Variant in (GameState.dishes_held.get(who, {}) as Dictionary).keys():
-		await act(&"eat_dish", [str(dish)])
+	await Late.plates(self)
 	for recipe: String in words.ids["fab_recipes"]:
 		await act(&"fab_craft", [recipe])
-	for id: String in words.ids["upgrades"]:
-		if id.begins_with("repair_") or id.begins_with("service_"):
-			await act(&"mech_repair", [id, GameState.rover_for(who) if id.contains("rover") else ""])
-		else:
-			await act(&"mech_upgrade", [id.get_slice("_", 0), id])
-	for line: String in words.ids["trade_rates"]:
-		await act(&"trade_barter" if line.begins_with("barter") else (&"trade_buy" if line.begins_with("buy") else &"trade_sell"), [line, 1])
-	if GameState.optical_silk_spools > 0:
-		if GameState.robots.size() < 2:
-			await act(&"build_robot", ["trellis"])
-		for robot: String in GameState.robots.keys():
-			if str(GameState.robots[robot]["state"]) != "released":
-				for sensor: Variant in GameState.robot_sensor_ids(robot) if GameState.has_method("robot_sensor_ids") else []:
-					await act(&"calibrate_at_bench", [str(sensor)])
-				await act(&"release_robot", [robot])
-			await act(&"add_robot_card", [robot, "clock", 6, 1])
+	await Late.workshop(self)
+	await Late.trader(self)
+	await Late.house(self)
+	await Late.robots(self)
+	for robot: String in GameState.robots.keys() if GameState.robots.size() > 0 else []:
+		if GameState.robot_cards(robot).size() < 3:
 			await act(&"add_robot_collect_card", [robot])
-			await act(&"add_robot_calibrate_card", [robot, "soil_probe", "due", 6, 1])
 	await Stories.home(self, words)
 	for proposal: Array in _proposals():
 		await act(&"answer_jig_proposal", proposal)
 	await act(&"sell_slings")
-	var tanks: Array = GameState.enclosures.keys()
-	if tanks.size() > 0:
-		await act(&"start_pairing", [str(tanks[0]), 26.0, 65.0])
+	await Late.pair_up(self)
+	await Late.odds_and_ends(self)
 
 
 func _proposals() -> Array:
@@ -492,21 +516,20 @@ func people(day: int) -> void:
 			await on_foot(spot[1])
 			await _chat(spot[0])
 	await Stories.coffee(self)
-	await Stories.larder(self)
-	await on_foot(_river_bank())
+	await Late.larder(self)
+	if day % 3 == 1:
+		await Late.building(self)
+	elif day % 3 == 2:
+		await Late.cans(self)
+	await Late.pets(self)
+	await Late.ride(self)
+	if not await to_farm():
+		return
+	await on_foot(_lake_shore() if DownstreamCase.old_one_bites(GameState) else _river_bank())
 	for i: int in 3:
 		await fish(Fishing.WEST_RIVER)
 	await drive(Vector2(NoticeBoard.FARM_POSITION.x + 2.0, NoticeBoard.FARM_POSITION.z + 3.0))
 	await act(&"read_farm_board")
-	for quest: String in words.ids["quests"]:
-		if str(GameState.npc_moods).contains(quest):
-			await act(&"accept_mood_quest", [quest])
-	if GameState.pet_home_allowed(who):
-		for pet: String in words.ids["pets"]:
-			await act(&"tame", [pet])
-			await act(&"set_active_pet", [pet])
-		await act(&"pet_companion")
-		await act(&"set_pet_help", [true])
 
 
 ## Somewhere at the water's edge.
@@ -518,6 +541,15 @@ func _river_bank() -> Vector2:
 	return StationLayout.RIVER_BANK_AT
 
 
+## Somewhere at the lake's edge, where the Old One is.
+func _lake_shore() -> Vector2:
+	for x: int in range(-140, 141, 4):
+		for z: int in range(-140, 141, 4):
+			if WestRiver.is_lake(Vector2(x, z)) and Fishing.by_river(Vector2(x, z)):
+				return Vector2(x, z)
+	return StationLayout.RIVER_BANK_AT
+
+
 func _chat(npc: String) -> void:
 	if not await act(&"talk_to_npc", [npc]):
 		return
@@ -525,6 +557,11 @@ func _chat(npc: String) -> void:
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc, who):
 		if await act(&"npc_choose", [npc, str(choice["id"])]):
 			break
+	var asked: String = str(NpcMoods.offer(GameState, npc, who).get("id", ""))
+	if asked != "":
+		await act(&"decline_mood_quest" if GameClock.get_day_index() % 4 == 0 else &"accept_mood_quest", [asked])
+	if kind != RANDOM:
+		await Late.gift(self, npc)
 
 
 func shopping() -> void:
@@ -573,7 +610,10 @@ func shopping() -> void:
 # --- Stories ----------------------------------------------------------------------
 
 func stories_round() -> void:
-	# A long story eats the evening, so each day starts with another one.
+	# The Long Recal is a race with the due dates, so it comes before everything. A long story eats the
+	# evening, so each day starts with another one.
+	if RecoveryChain.is_running(GameState) or RecoveryChain.stage_of(GameState) == "offered":
+		await story("recal_")
 	var order: Array = stories.keys()
 	for i: int in order.size():
 		var prefix: String = order[(i + GameClock.get_day_index() * 5) % order.size()]
@@ -604,6 +644,9 @@ func story(prefix: String) -> int:
 		await _claim_lines()
 	if prefix == "survey_" and kind != RANDOM:
 		return await Stories.survey(self)
+	if prefix in Late.STORIES and kind != RANDOM:
+		await Late.story(prefix, self)
+		return 0
 	if prefix == "well_" and kind != RANDOM:
 		await Stories.well(self)
 	elif prefix == "barrel_" and kind != RANDOM:
@@ -647,7 +690,8 @@ func story(prefix: String) -> int:
 
 ## Two sight lines from the rover, and the stake where they cross.
 func _claim_lines() -> void:
-	await act(&"zero_steering")  # the lines are only as straight as it is
+	if int(tally.get(&"claim_plant", [0, 0])[1]) > 0:
+		await act(&"zero_steering")  # the lines are only as straight as it is: learnt from the first stake
 	var old: Variant = GameState.claim_state.get("stake")
 	if old is Dictionary and not old.is_empty():
 		await on_foot(ClaimCase._v(old["at"]))
@@ -679,7 +723,7 @@ const ZONES: Array[String] = ["lava_tubes", "flooded_aquifer", "colony_mine", "i
 
 ## Down into one zone and as deep as it lets the farmer, then home.
 func below(day: int) -> void:
-	var zone: String = ZONES[(day / 2) % ZONES.size()]
+	var zone: String = Late.errand_zone() if day > 0 and Late.errand_zone() != "" else ZONES[(day / 2) % ZONES.size()]
 	if GameState.zones_unlocked.has(zone) and await to_dome() and await act(&"fast_travel", [zone]):
 		pass
 	else:
@@ -692,6 +736,11 @@ func below(day: int) -> void:
 	await act(&"report_place", [zone, 0])
 	been["%s 0" % zone] = true
 	await zone_floor(zone, 0)
+	var lift: int = GameState.repaired_lift_depth(zone)
+	if lift > 0 and day % 4 == 0:
+		_move_rover_to(GameState.TUNNEL_ROVER, ZoneDepth.lift_position(0), 20.0)
+		if await act(&"use_lift", [lift]):
+			await act(&"use_lift", [0])
 	for depth: int in range(1, ZoneDepth.max_depth_of(zone) + 1):
 		if TunnelRecall.closed(GameClock.elapsed_days) or GameClock.get_hour() > 23.0:
 			break
@@ -701,6 +750,10 @@ func below(day: int) -> void:
 		await act(&"report_place", [zone, depth])
 		been["%s %d" % [zone, depth]] = true
 		await zone_floor(zone, depth)
+		if zone == ZoneDepth.ZONE and depth == VentSpider.DEPTH:
+			await Late.vent_spider(self)
+		if depth == 1 and day % 4 == 0 and down_there.is_valid():
+			down_there.call(zone)
 	if day % 6 == 0 and GameState.camp_supplies > 0:
 		await camp_night(zone)
 	await to_farm()
@@ -790,10 +843,9 @@ func zone_floor(zone: String, depth: int) -> void:
 	for thing: Array in things_in(today):
 		if today.has("grid") and thing[1] is Vector2i:
 			_move_rover_to(GameState.TUNNEL_ROVER, TunnelRock.at_in(today["grid"], thing[1]), 12.0)
-		for action: StringName in also + [&"take_find"]:
+		for action: StringName in also + [&"take_find" if day % 4 != 2 else &"take_find_result"]:
 			if await act(action, [day] if action == &"clear_loose_basalt" else [thing[0], day]):
 				break
-		await act(&"catch_vent_spider", [GameState.sensors["terrarium_thermometer"].error + 40.0])
 
 
 ## The shallow end of a pool, where the pump reaches.
@@ -821,16 +873,24 @@ static func things_in(value: Variant, depth: int = 0) -> Array:
 
 func fly() -> void:
 	var moons: Array[String] = ["phobos", "deimos", "asteroid_belt", "outer_moons"]
+	var wanted: String = Late.errand_moon()
 	await drive(Shuttle.TERMINAL_AT + Vector2(0, 2))
 	var party: Array = [who]
 	var moon: String = ""
 	for i: int in 4:
-		var next: String = moons[(GameClock.get_day_index() / 5 + i) % 4]
+		var next: String = wanted if i == 0 and wanted != "" else moons[(GameClock.get_day_index() / 5 + i) % 4]
 		var flown: bool = false
 		if Shuttle.is_long_haul(next):
 			flown = await act(&"book_long_haul", [next, party, int(Shuttle.haul_cost(next, 1, GameState.camp_supplies).get("total", 0))])
 		else:
 			flown = next == "deimos" and await act(&"book_expedition", [next, party, int(GameState.expedition_cost(1).get("total", 0))]) or await act(&"book_shuttle", [next, party])
+		for half_hour: int in 24 if next == wanted and not flown else 0:  # an errand waits for its window
+			if GameClock.get_hour() >= 21.0:
+				break
+			wait(30.0)
+			flown = await act(&"book_shuttle", [next, party])
+			if flown:
+				break
 		if flown:
 			moon = next
 			break
@@ -844,10 +904,9 @@ func fly() -> void:
 func moon_visit(moon: String) -> void:
 	var day: int = GameClock.get_day_index()
 	var world: int = GameState.world_seed
-	for action: StringName in [&"read_station_log", &"open_cache", &"repair_lift", &"log_dose_badge", &"catch_belt_spider", &"take_prestige_spider", &"take_prestige_cell", &"larder_dock"]:
+	await act(&"report_place", [moon, 0])  # as the hub's own screen does, and then its people ask for something
+	for action: StringName in [&"read_station_log", &"open_cache", &"repair_lift", &"catch_belt_spider"]:
 		await act(action)
-	for gear: Array in words.lines[&"buy_zone_gear"]:
-		await act(&"buy_zone_gear", gear)
 	match moon:
 		"phobos":
 			await act(&"enter_phobos_deep")
@@ -856,6 +915,7 @@ func moon_visit(moon: String) -> void:
 				await act(&"take_phobos_find", [thing[0], day])
 			for i: int in 3:
 				await act(&"catch_stray", [i, day])
+			await Late.larder_wing(self)
 			await act(&"leave_phobos_deep")
 		"deimos":
 			await act(&"enter_deimos_deep")
@@ -872,10 +932,8 @@ func moon_visit(moon: String) -> void:
 				been["moon %s %d" % [moon, depth]] = true
 				for thing: Array in things_in(BeltDepth.layout(world, depth, day)):
 					await act(&"take_belt_find", [thing[0], day])
-					await act(&"fetch_floater", [thing[0]])
-				await act(&"catch_belt_spider")
-				await act(&"take_prestige_spider")
-				await act(&"take_prestige_cell")
+				await act(&"repair_lift")
+				await Late.belt_drift(self)
 			while GameState.depth_of(who) > 0 and await act(&"change_belt_depth", [GameState.depth_of(who) - 1]):
 				pass
 		"outer_moons":
@@ -883,11 +941,17 @@ func moon_visit(moon: String) -> void:
 				if not await act(&"report_place", [moon, depth]):
 					break
 				been["moon %s %d" % [moon, depth]] = true
+				await act(&"repair_lift")
+				if depth == MoonDepth.MAX_DEPTH:
+					await act(&"take_prestige_spider")
+					await act(&"take_prestige_cell")
 				for thing: Array in things_in(MoonDepth.layout(world, depth, day)):
 					await act(&"take_moon_find", [thing[0], day])
 			while GameState.depth_of(who) > 0 and await act(&"report_place", [moon, GameState.depth_of(who) - 1]):
 				pass
 			await act(&"log_dose_badge")
+			await act(&"buy_heater")
+	await Late.hub_shop(self)
 
 
 ## Every on-foot place, each thing in it tried from where it can be reached.
@@ -919,6 +983,9 @@ func area_floor(area: WalkArea) -> void:
 				done += int(await act(action, arguments))
 		if done == 0:
 			break
+	for air: Vector2i in area.air_refills.slice(0, 1):
+		_stand_in(area, air)
+		await act(&"use_walk_aid", [area.id, WalkAreaXp.tank_id(air)])
 	for spot: Dictionary in area.fishing_spots:
 		await fish(str(spot.get("id", "")))
 

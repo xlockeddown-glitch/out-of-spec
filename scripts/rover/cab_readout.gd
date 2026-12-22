@@ -5,7 +5,8 @@ extends MeshInstance3D
 ## (see docs/art/voxel_models.md), so this mesh sits outside the ModelSlot and
 ## moves to the roof that is showing: the voxel roof or the greybox cab roof. Colored by GameState.steering:
 ## teal in tolerance, amber in the guard band, red blinking when out of tolerance
-## (same rule as the terrarium LED).
+## (same rule as the terrarium LED). With reduced effects the red is steady: the
+## phone says OUT OF TOLERANCE in words.
 
 const BLINK_HZ: float = 2.5
 ## Measured, not from a spec: in sunlight on the farm (Filmic tonemap) 0.5 renders
@@ -45,6 +46,6 @@ func _refresh() -> void:
 	if GameState.is_tagged(GameState.STEERING_ID):
 		band = DriftingSensor.Band.IN_BAND  # steady, and in no band's color
 		color = Color.DIM_GRAY
-	var lit: bool = band != DriftingSensor.Band.OUT_OF_TOLERANCE or fmod(_time * BLINK_HZ, 1.0) < 0.5
+	var lit: bool = band != DriftingSensor.Band.OUT_OF_TOLERANCE or GameSettings.reduced_effects() or fmod(_time * BLINK_HZ, 1.0) < 0.5
 	_mat.albedo_color = color
 	_mat.emission = color if lit else Color.BLACK

@@ -664,13 +664,13 @@ func _purchase_problems() -> String:
 
 
 func _kestrel_row(case_ui: KestrelUI, id: String) -> Button:
-	return _find_meta(case_ui._rows, &"standard", id)
+	return _find_meta(case_ui._rows, PadPlace.KEY, id)
 
 
 func _row_ids(case_ui: KestrelUI) -> Array[String]:
 	var ids: Array[String] = []
 	for child: Node in case_ui._rows.get_children():
-		ids.append(str(child.get_meta(&"standard", "")))
+		ids.append(str(child.get_meta(PadPlace.KEY, "")))
 	return ids
 
 
@@ -950,7 +950,7 @@ func _check_kestrel_credits_changed(case_ui: KestrelUI) -> String:
 			enabled.append(button)
 	if enabled.size() < 2:
 		return "The test needs two rows that can be pressed."
-	var id: String = str(enabled[1].get_meta(&"standard"))
+	var id: String = str(enabled[1].get_meta(PadPlace.KEY))
 	enabled[1].grab_focus()
 	GameState.credits += 123
 	GameState.credits_changed.emit(GameState.credits)
@@ -958,7 +958,7 @@ func _check_kestrel_credits_changed(case_ui: KestrelUI) -> String:
 	if case_ui._funds.text != funds:
 		return "credits_changed should refresh the funds to '%s', got '%s'." % [funds, case_ui._funds.text]
 	var now: Control = _focused(case_ui)
-	if now == null or not case_ui._rows.is_ancestor_of(now) or str(now.get_meta(&"standard", "")) != id:
+	if now == null or not case_ui._rows.is_ancestor_of(now) or str(now.get_meta(PadPlace.KEY, "")) != id:
 		return "credits_changed should keep focus on the %s row." % id
 	case_ui._close_button.grab_focus()
 	GameState.credits += 1
@@ -993,7 +993,7 @@ func _check_kestrel_open_focus(case_ui: KestrelUI) -> String:
 	GameState.owned_standards[catalog[0]] = GameClock.get_day_index()
 	case_ui.open()
 	var now: Button = _enabled_rows(case_ui)[0] if not _enabled_rows(case_ui).is_empty() else null
-	if now == null or now.get_meta(&"standard") == catalog[0] or _focused(case_ui) != now:
+	if now == null or now.get_meta(PadPlace.KEY) == catalog[0] or _focused(case_ui) != now:
 		return "With the first standard owned, open() should focus the first enabled row, not the owned one."
 	case_ui.hide()
 	for id: String in catalog:
@@ -1013,7 +1013,7 @@ func _check_kestrel_open_focus(case_ui: KestrelUI) -> String:
 
 
 func _sling_row(case_ui: KestrelUI, id: String) -> Button:
-	return _find_meta(case_ui._spider_rows, &"standard", id)
+	return _find_meta(case_ui._spider_rows, PadPlace.KEY, id)
 
 
 func test_kestrel_ui_sells_a_sling_with_two_presses() -> String:
@@ -1074,7 +1074,7 @@ func _check_kestrel_focus_after_buy(case_ui: KestrelUI) -> String:
 	var button: Button = now as Button
 	if button == null or button.disabled:
 		return "After a purchase, focus should be on an enabled control, not the bought row."
-	if button != case_ui._close_button and (not case_ui._rows.is_ancestor_of(button) or str(button.get_meta(&"standard", "")) == id):
+	if button != case_ui._close_button and (not case_ui._rows.is_ancestor_of(button) or str(button.get_meta(PadPlace.KEY, "")) == id):
 		return "After a purchase, focus should be on another row or CLOSE."
 	return ""
 

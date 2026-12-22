@@ -111,6 +111,8 @@ const AQUIFER_DEPTH_DECOR: Array[Vector2i] = [
 	Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(17, 8), Vector2i(18, 8), Vector2i(19, 8),
 	Vector2i(9, 1), Vector2i(10, 1), Vector2i(11, 1), Vector2i(12, 1),
 ]
+## How many of AQUIFER_DEPTH_DECOR's cells are the landing's own (a drawn plan keeps only those).
+const AQUIFER_LANDING_DECOR: int = 3
 const MINE_HUB_DECOR: Array[Vector2i] = [
 	Vector2i(10, 19), Vector2i(11, 19), Vector2i(12, 19), Vector2i(7, 14), Vector2i(8, 14),
 	Vector2i(9, 14), Vector2i(8, 15), Vector2i(12, 18),
@@ -698,7 +700,12 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 					if blocked is Vector2i:
 						fixtures.append(blocked)
 		elif zone_id == AquiferDepth.ZONE:
-			plain.append_array(AQUIFER_DEPTH_DECOR)
+			var shore: Dictionary = AquiferPlans.plan_of(layout_data)
+			if shore.is_empty():
+				plain.append_array(AQUIFER_DEPTH_DECOR)
+			else:
+				plain.append_array(AQUIFER_DEPTH_DECOR.slice(0, AQUIFER_LANDING_DECOR))
+				plain.append_array(AquiferPlans.decor_cells(shore))
 		elif zone_id == MineDepth.ZONE:
 			var plan: Dictionary = MinePlans.plan_of(layout_data)
 			if plan.is_empty():

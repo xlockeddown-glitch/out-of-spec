@@ -14,6 +14,7 @@ class Ear extends Node:
 const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
 const PairingTest := preload("res://tests/test_pairing_ui.gd")
+const LiarUiTest := preload("res://tests/test_liar_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 const LARGEST: float = 1.25
@@ -154,6 +155,7 @@ func test_every_panel_fits_at_each_size() -> String:
 			GameState.lab_xp = 900000
 			for id: String in GameState.all_standard_ids():
 				GameState.owned_standards[id] = GameClock.get_day_index()
+			GameState._run_audit(GameClock.get_day_index())
 			var out: PackedStringArray = []
 			for kind: GDScript in [TraderUI, FabBenchUI, PlanBoardUI, RobotsUI, HouseUI, CookingUI, LoomUI, ShuttleUI,
 					FastTravelUI, CatchCupUI, QuestsUI, SkillsUI, PickerUI, PauseUI, ControlsGuideUI, CoopUI, ToolRollUI,
@@ -174,6 +176,30 @@ func test_every_panel_fits_at_each_size() -> String:
 			if _outside(menu) != "":
 				out.append("ActionsMenuUI at %s: %s" % [size, _outside(menu)])
 			menu.free()
+			# The audit report is a layer of its own.
+			var report := AuditReportUI.new()
+			report.index = GameState.audit_log.size() - 1
+			holder.add_child(report)
+			await _frames(3)
+			if report.shown()["sections"].is_empty() or _outside(report) != "":
+				out.append("AuditReportUI at %s: %s" % [size, _outside(report)])
+			report.free()
+			# Ballast's log is a layer of its own, shown at its fullest: twelve readings and a hint.
+			var liar := LiarUiTest.new()
+			GameState.quest_state[LiarCase.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+			liar._stand(LiarUiTest.BY_BALLAST)
+			liar._at("readings", "now", "times_high", LiarCase.READS_MAX)
+			var log := LiarUI.new()
+			holder.add_child(log)
+			await _frames(3)
+			var log_problem: String = _outside(log) if is_instance_valid(log) else "it did not stay open: " + LiarUI.reach_problem()
+			if log_problem != "":
+				out.append("LiarUI at %s: %s" % [size, log_problem])
+			if is_instance_valid(log):
+				log.free()
+			GameState.quest_state.erase(LiarCase.QUEST_ID)
+			GameState.second_state.erase(LiarCase.KEY)
+			GameState.second_secret.erase(LiarCase.KEY)
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)

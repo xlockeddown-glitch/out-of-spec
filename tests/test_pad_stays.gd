@@ -8,6 +8,7 @@ extends RefCounted
 ## conversation and the job sites (they move the focus around a ring themselves).
 
 const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
+const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const RobotsPanel: GDScript = preload("res://tests/test_robots_ui.gd")
 const FRIEND: String = "player_2"
 const ROBOT: String = "TR-1"
@@ -405,6 +406,42 @@ func test_removing_pieces_never_lands_on_remove_or_buy() -> String:
 			if left > 1 and not (_key().begins_with("piece ") and _key().ends_with("move")):
 				return "While pieces are left the pad goes to a MOVE, went to '%s'." % _key()
 		return "")
+
+
+## Kestrel's: once a standard is bought, by this player or a friend, the pad is on nothing that
+## buys or sells. Before that, each press leaves it on the same row.
+func test_kestrels_case_never_lands_on_a_buy() -> String:
+	return await _on_a_late_farm(func(holder: Node) -> String:
+		StateHelper.new()._kestrel_setup()
+		GameState.pairing_state = Pairing.clean()
+		GameState.pairing_state["slings"] = { "cobalt_sentinel+curlyhair": 6 }
+		var case_ui: Control = await _open("Kestrel's case", holder)
+		var ids: Array[String] = GameState.kestrel_catalog().filter(func(id: String) -> bool: return GameState.kestrel_purchase_problem(id) == "")
+		if ids.size() < 2:
+			return "Precondition: two standards can be bought."
+		await _press(case_ui, ids[1])
+		if _key() != ids[1] or not (_focus() as Button).text.begins_with("PRESS AGAIN"):
+			return "The first press stays on its row, went to '%s'." % _key()
+		await _press(case_ui, ids[1])
+		if not GameState.owned_standards.has(ids[1]) or not _spends_nothing(case_ui):
+			return "After a purchase the pad went to '%s'." % _focus().get(&"text")
+		_keyed(case_ui, ids[0]).grab_focus()
+		GameState.add_credits(5)
+		if _key() != ids[0]:
+			return "A sale moved the pad to '%s'." % _key()
+		if GameState.buy_from_kestrel(ids[0]) != "":
+			return "Precondition: a friend buys the other one."
+		GameState.add_credits(5)
+		if not _spends_nothing(case_ui):
+			return "After a friend's purchase the pad went to '%s'." % _focus().get(&"text")
+		for i: int in 2:
+			await _press(case_ui, KestrelUI.SELL_SLINGS)
+		return "" if Pairing.sling_count(GameState) == 0 and _spends_nothing(case_ui) else "After the slings the pad went to '%s'." % _focus().get(&"text"))
+
+
+func _spends_nothing(panel: Control) -> bool:
+	var words: String = str(_focus().get(&"text")) if _focus() != null else ""
+	return _lost(panel) == "" and not ["BUY ", "SELL ", "PRESS AGAIN"].any(func(start: String) -> bool: return words.begins_with(start))
 
 
 func test_a_friends_sale_leaves_the_house_alone() -> String:
