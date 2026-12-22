@@ -47,6 +47,10 @@ var _npc_view: NpcView
 ## Odalys's mug on the bench (lab level 99, once only): reuses the mug-ring spot.
 var _odalys_mug: Node3D
 var _odalys_mug_click: Clickable
+## Form T-4, the night bench and Odalys (TransferSpot).
+var _transfer: TransferSpot
+## Once she is here her own mug has the ring, and the lab-99 one stands this far to your side.
+const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 
 @onready var _clock_label: Label = %ClockLabel
 @onready var _species_label: Label = %SpeciesLabel
@@ -252,6 +256,12 @@ func _ready() -> void:
 	var species: Dictionary = GameState.get_dome_species()
 	_species_label.text = "%s  (%s)" % [_field(species, "common_name", "Unknown"), _field(species, "scientific_name", "Unclassified")]
 	_build_odalys_mug()
+	_transfer = TransferSpot.new()
+	_transfer.name = "TransferSpot"
+	_transfer.ring_at = _mug_ring.position
+	add_child(_transfer)
+	_transfer.opened.connect(func() -> void: TransferUI.open_for(self))
+	_transfer.said.connect(_toast)
 	_show_mug_ring()
 
 
@@ -310,7 +320,7 @@ func _build_odalys_mug() -> void:
 	hit.size = Vector3(0.14, 0.12, 0.12)
 	shape.shape = hit
 	_odalys_mug_click.add_child(shape)
-	_odalys_mug_click.clicked.connect(func() -> void: _toast(Cosmetics.ODALYS_MUG_INSPECT))
+	_odalys_mug_click.clicked.connect(func() -> void: _toast(TransferCase.line("mug_inspect") if TransferCase.is_here(GameState) else Cosmetics.ODALYS_MUG_INSPECT))
 	_odalys_mug.add_child(_odalys_mug_click)
 	add_child(_odalys_mug)
 
@@ -365,7 +375,8 @@ func _build_fish_tank() -> void:
 ## Odalys's mug sits on the same bench spot once lab level 99 delivers it.
 func _show_mug_ring() -> void:
 	var mug_sent: bool = GameState.odalys_mug_sent
-	var ring_active: bool = GameState.audit_grace_used and not mug_sent
+	var she_is_here: bool = TransferCase.is_here(GameState)
+	var ring_active: bool = GameState.audit_grace_used and not mug_sent and not she_is_here
 	_mug_ring.visible = GameState.audit_grace_used
 	_mug_ring_click.visible = ring_active
 	_mug_ring_click.monitorable = ring_active
@@ -377,6 +388,7 @@ func _show_mug_ring() -> void:
 			Clickable.hovered = null
 	if _odalys_mug != null:
 		_odalys_mug.visible = mug_sent
+		_odalys_mug.position = _mug_ring.position + Vector3(0.0, 0.055, 0.0) + (YOUR_SIDE if she_is_here else Vector3.ZERO)
 		_odalys_mug_click.monitorable = mug_sent
 		_odalys_mug_click.input_ray_pickable = mug_sent
 		_odalys_mug_click.collision_layer = 8 if mug_sent else 0
