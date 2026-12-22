@@ -448,33 +448,20 @@ def pipework(m):
                                           (3.35, 17.9), (3.01, 19.35), (2, 20.45), (0, 21.1)], 20)
 
 
-def pressure_gauge(m):
-    # Tilt the dial towards the overhead camera and offset it away from the wheel.
+def bearing_badge(m):
+    # Repeat the gable's enamel drop on the tilted drive cover.
     center = np.array((.94, 19.45, -8.8))
     face = unit(np.array([0, .44, -1]))
     vertical = np.cross((1, 0, 0), face)
-    m.turn("bearing", [HONEY, HONEY, GOLD, DEEP, INK, DEEP, MILK], center, face,
+    m.turn("bearing", [HONEY, HONEY, GOLD, DEEP, INK, DEEP, DEEP], center, face,
            [(0, -3.85), (4.3, -3.85), (7.3, -2.3), (7.65, -.8), (7.6, .36),
             (6.95, 1.14), (6.25, .87), (0, .87)], 32)
-
-    def point(x, y, z):
-        return center + (x, 0, 0) + vertical*y + face*z
-
-    # On the -Z face the positive X end of the scale is on the left.
-    for color, start, end, steps in ((JADE, -.13, 2.14, 16), (RED, 2.21, pi+.13, 8)):
-        marks = [point(r*cos(a), r*sin(a), .95)
-                 for a in np.linspace(start, end, steps+1) for r in (3.74, 5.65)]
-        m.add("bearing", color, (marks, [face]*len(marks),
-                                 [(i, i+1, i+2) for i in range(2*steps)]))
-    for a in (.14, .85, pi/2, 2.86):
-        marks = [point(r*cos(t), r*sin(t), 1.02)
-                 for r in (4.57, 5.83) for t in (a-.067, a+.067)]
-        m.add("bearing", MILK, (marks, [face]*4, [(0, 1, 2), (2, 1, 3)]))
-    pointer = point(-1.98, 4.73, 1.36) - point(0, -1, 1.36)
-    m.turn("bearing", INK, point(0, -1, 1.36), pointer,
-           [(.81, 0), (.42, 5.65), (0, 6.27)], 12)
-    m.disc("bearing", INK, point(0, -1, 1.35), face, -.5, .78, 1.68, .31, 16)
-    m.disc("bearing", GOLD, point(0, -1, 1.35), face, .63, 1, .76, .16, 12)
+    drop = center + .82*face - .92*vertical
+    m.turn("bearing", SEA, drop, vertical,
+           [(0, -4), (1.5, -3.73), (2.8, -2.96), (3.61, -1.78), (3.86, -.51),
+            (3.61, .77), (2.92, 1.98), (1.6, 3.66), (.56, 5.64), (0, 6.05)], 24)
+    m.oval("bearing", MILK, drop + (1.65, 0, 0) + .56*vertical + 3.24*face,
+           (.83, 1.22, .53), rot=rotation_to(vertical))
 
 
 def pump(m):
@@ -500,7 +487,7 @@ def pump(m):
     m.turn("bearing", [DEEP, HONEY, GOLD, CREAM, CREAM],
            at, FRONT, [(5.65, -2.55), (5.65, -1.3), (5, -.5), (4.6, .5),
                        (3.84, 1.2), (3.84, 7.15)], 16)
-    pressure_gauge(m)
+    bearing_badge(m)
     wx, wy, wz = MOUNT
     axle = (0, wy, wz)
     m.turn("bearing", [DEEP, GOLD, GOLD, PINE], axle, (1, 0, 0),

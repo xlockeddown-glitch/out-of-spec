@@ -24,6 +24,8 @@ const STAND_SIZE := Vector3(1.7, 0.75, 0.8)
 const TANK_SCALE: float = 0.075
 ## The most slings the tray shows.
 const TRAY: int = 6
+## Seconds between looks at the clock.
+const LOOK_S: float = 0.5
 
 var click: Clickable
 var _pair := Node3D.new()
@@ -31,6 +33,7 @@ var _sac := MeshInstance3D.new()
 var _tray := Node3D.new()
 var _led_mat := StandardMaterial3D.new()
 var _shown: Array = []
+var _until_look: float = 0.0
 
 
 func _ready() -> void:
@@ -108,19 +111,30 @@ func _ready() -> void:
 	click.clicked.connect(clicked.emit)
 	GameState.pairing_changed.connect(refresh)
 	GameState.calibration_recorded.connect(refresh.unbind(1))
-	GameClock.day_started.connect(refresh.unbind(1))
 	refresh()
 
 
-func refresh() -> void:
-	var state: Dictionary = GameState.pairing_state
-	_sac.visible = state["stage"] == Pairing.SAC
+## The days left and the due dates move with the clock, on a guest's screen too.
+func _process(delta: float) -> void:
+	_until_look -= delta
+	if _until_look <= 0.0:
+		_until_look = LOOK_S
+		_show_time()
+
+
+func _show_time() -> void:
 	var progress: String = Pairing.progress_text(GameState)
 	click.hint = HINT if progress == "" else "%s: %s" % [HINT, progress]
 	var in_date: bool = Pairing.judged(GameState).all(func(quantity: String) -> bool: return Pairing.instrument_problem(GameState, quantity) == "")
 	var color: Color = DriftingSensor.COLOR_IN_BAND if in_date else DriftingSensor.COLOR_GUARDBAND
 	_led_mat.albedo_color = color
 	_led_mat.emission = color
+
+
+func refresh() -> void:
+	var state: Dictionary = GameState.pairing_state
+	_sac.visible = state["stage"] == Pairing.SAC
+	_show_time()
 	var babies: Array[String] = []
 	for key: Variant in state["slings"]:
 		for i: int in int(state["slings"][key]):
