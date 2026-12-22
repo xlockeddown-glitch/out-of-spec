@@ -369,7 +369,7 @@ func _summary(view: Dictionary) -> void:
 	_text(card, line("ui_summary") % [SP811.number(float(plant.get("made", 0.0)), 0), str(int(plant.get("eff", 0))),
 		SP811.number(float(view.get("level_shown", 0.0)), 1), SP811.number(float(view.get("tank_cap_l", 0.0)), 0),
 		SP811.number(float(plant.get("sent", 0.0)), 0), SP811.number(float(plant.get("sold", 0.0)), 0)], SMALL)
-	# Slice 391: alone on the farm, Rill reads the panel out while you work at the filter or the tank.
+	# Slice 391: alone on the farm, Rick reads the panel out while you work at the filter or the tank.
 	var read_out: String = DownstreamCase.solo_line(GameState) if _page != "panel" else ""
 	if read_out != "":
 		_text(card, read_out, SMALL)

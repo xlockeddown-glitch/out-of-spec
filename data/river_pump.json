@@ -51,7 +51,7 @@
   "bad_speed": "Choose a pump speed from 0 to %s notches.",
   "bad_gauge": "Choose the before or after gauge.",
   "bad_score": "That pump test score was not accepted.",
-  "no_wd1": "The gauges need a reference to check against. Rill has a WD-1 to lend once you're working on the pump together, and Bram sells them.",
+  "no_wd1": "The gauges need a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.",
   "power_on": "Pump on.",
   "power_off": "Pump off. Both gauges should stand at the same pressure.",
   "speed": "Speed %s notches. Before reads %s kPa; after reads %s kPa.",
