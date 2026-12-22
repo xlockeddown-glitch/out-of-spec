@@ -80,6 +80,7 @@
   "ui_home": "Chet is home. His van isn't. He'll be going back for it.",
   "ui_back": "Call him at the hut again",
   "ui_done": "The storm is still going. Chet is warm, and he knows how long for. He still guesses first. Now he checks.",
+  "ui_done_called": "The storm has blown out. The notebook is still his, and he still checks.",
   "ui_lever": "Red lever",
   "ui_close": "Close",
   "stand_title": "RADIO",

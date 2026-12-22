@@ -72,10 +72,14 @@ static func _bench_reads(farm: Node, id: String) -> bool:
 	return sensor.role != "standard" or farm.has_bench_reference(id)
 
 
-## Why it rains, from the instrument's own sticker: "Hygrometer: overdue 2 d."
+## Why it rains, from the real state: "Hygrometer: overdue 2 d." With a Certainty Plus sticker on
+## it, that is said too and the cause stays: "Hygrometer: overdue 2 d, under a green sticker."
 static func rain_note(farm: Node, id: String, day: int) -> String:
+	var why: String = TagOut.real_sticker(farm, id, day).to_lower()
+	if CertaintyCase.is_stickered(farm, id):
+		why += ", " + CertaintyCase.line("rain_sticker")
 	return "It is raining on the bench, and only on the bench. %s: %s." % [ # [PLACEHOLDER]
-		farm.instrument_name(id), TagOut.sticker(farm, id, day).to_lower()]
+		farm.instrument_name(id), why]
 
 
 ## The phone's timebase, or else the worst of them once enough are due.
