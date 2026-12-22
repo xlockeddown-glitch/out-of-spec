@@ -69,6 +69,12 @@
     "refit_days": 1,
     "_note": "Upgradeable lab (Ryan, 2026-11-22). The lab has a number of spaces for its size; each space is given to a discipline at the dome plan board. A discipline's spaces are its area: it can have that many jobs in progress at once, and its size (area_sizes, by spaces) decides which jobs fit. Growing to the next size costs credits and crystal ore and finishes build_days later, in the morning; the new spaces are then fitted out for free. Clearing a space for another discipline costs refit_credits and refit_ore and the space is down for refit_days. The lab starts small with a space for each discipline the founding standards cover. Every number here is [PLACEHOLDER]."
   },
+  "kestrel_spiders": [
+    { "id": "orbital_silk_spinner", "lab_gate": "relay_dish", "price_credits": 900, "price_ore": 4,
+      "_note": "[PLACEHOLDER] Live slings Kestrel sells on flare nights (docs/canon.md, 'rare slings'): the only source of this silk. The price is the HM-3's, the cheaper of Kestrel's two standards. The lab gate is that of the first quest that asks for the silk: The Gossamer Link." },
+    { "id": "crystal_weaver", "lab_gate": "intrinsic_silk_contract", "price_credits": 900, "price_ore": 4,
+      "_note": "[PLACEHOLDER] The same price. The lab gate is The Intrinsic Silk Standard's, the only quest that asks for this silk." }
+  ],
   "tunnel_recall": {
     "warn_hour": 0.0,
     "rescue_hour": 2.0,

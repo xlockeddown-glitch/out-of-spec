@@ -22,6 +22,7 @@ signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal marmalade_changed  # Repeat barrels (slice 394)
+signal door_changed  # The dome door test (slice 405)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -270,7 +271,7 @@ const PRE_MOLT_AT: float = 0.8
 ## burrow (hidden) until then, since the two can't share the tank floor.
 const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
 const ORIN_ORIGIN: String = "orin_plateau"
 const ORIN_LINE: String = "Found by Old Orin on the plateau"
@@ -308,6 +309,9 @@ const PRESTIGE_ORIGIN: String = "prestige_find"
 const PRESTIGE_LINE: String = "Found at the bottom of the moon's ice"
 const BELT_LINE: String = "Bred in a sealed can at the belt outpost"
 const TEST_POD_SPECIES: StringName = &"rime_carapace_spinner"
+## Kestrel's slings (docs/canon.md): the species in data/economy.json kestrel_spiders.
+const KESTREL_ORIGIN: String = "kestrel"
+const KESTREL_LINE: String = "Bought from Kestrel, no papers" # [PLACEHOLDER]
 const TEST_POD_ORIGIN: String = "test_pod"
 const TEST_POD_LINE: String = "A heated terraform test pod under the polar ice"
 const TEST_POD_FALLBACK_CREDITS: int = 30
@@ -518,6 +522,12 @@ var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
 var marmalade_state: Dictionary = {}
 var marmalade_secret: Dictionary = {}
+## The dome door test (slice 405). The secret is the true leak, for the host only.
+var door_state: Dictionary = {}
+var door_secret: Dictionary = {}
+var door_stage: String:
+	get:
+		return DoorGrease.stage_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -675,7 +685,7 @@ var _untraceable_since_cal: Dictionary = {}
 var certificates: Dictionary = {}
 ## Every certificate issued, oldest first, founding stock included.
 var certificate_log: Array[Dictionary] = []
-## True once the farm has passed the OIRM master audit (lab 52, Accredited).
+## True once the farm has passed the OIRM master audit (lab 52, Trusted, 3 clean audits in a row).
 var master_audit_passed: bool = false
 ## Active or recent master audit state: {} when idle, else { status, start_day, days_done, cooldown_until, passed_day }.
 var master_audit: Dictionary = {}
@@ -1381,7 +1391,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
@@ -1394,7 +1404,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder", "claim_stage", "barrel_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
+	"maybe_holder", "claim_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
@@ -1727,6 +1737,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var run_problem: String = MarmaladeRun.save_problem(data)
 	if run_problem != "":
 		return run_problem
+	if data.has("door_state") and DoorGrease.problem(data["door_state"]) != "":
+		return DoorGrease.problem(data["door_state"])
+	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
+		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
@@ -2029,7 +2043,8 @@ static func _stray_problem(strays: Variant, origins: Variant, tanks: Dictionary)
 		var ok_belt: bool = id is String and StringName(id) == BELT_MORPH and origins[id] is String and origins[id] == BELT_ORIGIN
 		var ok_prestige: bool = id is String and StringName(id) == PRESTIGE_MORPH and origins[id] is String and origins[id] == PRESTIGE_ORIGIN
 		var ok_orin: bool = id is String and id == TERRACOTTA_KNEE and origins[id] is String and origins[id] == ORIN_ORIGIN
-		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige or ok_orin) or not tanks.has(id):
+		var ok_kestrel: bool = id is String and DataManager.has_record(ECONOMY_TABLE, StringName(id), "kestrel_spiders") and origins[id] is String and origins[id] == KESTREL_ORIGIN
+		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige or ok_orin or ok_kestrel) or not tanks.has(id):
 			return "'enclosure_origins' has an entry that is not a caught tarantula's origin."
 	return ""
 
@@ -2161,6 +2176,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	downstream_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
+	door_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	deimos_crates_changed.emit()
@@ -2266,6 +2282,8 @@ func put_farm(data: Dictionary) -> void:
 				BarrelCase.ensure_secret(self)
 		elif field == "marmalade_secret" and FarmCommands.guest:
 			marmalade_secret = {}
+		elif field == "door_secret" and FarmCommands.guest:
+			door_secret = {}
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -3501,6 +3519,73 @@ func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
+
+
+## The live slings in Kestrel's case, in data order (ones the farm holds included). They are the
+## only source of the silk that The Gossamer Link, The Larder and The Intrinsic Silk Standard ask for.
+func kestrel_spiders() -> Array[String]:
+	var ids: Array[String] = []
+	for id: StringName in DataManager.get_ids(ECONOMY_TABLE, "kestrel_spiders"):
+		ids.append(String(id))
+	return ids
+
+
+## A sling's price in credits, moved by Kestrel's mood as the standards' prices are.
+func kestrel_spider_credits(species_id: String) -> int:
+	return roundi(float(_kestrel_spider(species_id).get("price_credits", 0)) * npc_price_scale("kestrel"))
+
+
+func kestrel_spider_price_text(species_id: String) -> String:
+	return "%s CR + %s crystal ore" % [SP811.integer(kestrel_spider_credits(species_id)),
+		SP811.integer(int(_kestrel_spider(species_id).get("price_ore", 0)))]
+
+
+## "needs lab level 48" while the sling's lab gate is shut, or "".
+func kestrel_spider_note(species_id: String) -> String:
+	return lab_gate_note(str(_kestrel_spider(species_id).get("lab_gate", "")))
+
+
+## Why Kestrel can't sell this sling right now, or "" if it's for sale. Its lines are [PLACEHOLDER].
+func kestrel_spider_problem(species_id: String) -> String:
+	if not kestrel_present():
+		return "Kestrel only comes on solar flare nights."
+	var row: Dictionary = _kestrel_spider(species_id)
+	if row.is_empty():
+		return "Kestrel doesn't have that."
+	var label: String = Substrates.species_name(species_id)
+	if is_caught(species_id):
+		return "The %s already has its tank in the dome." % label
+	var gate: String = lab_gate_problem(str(row["lab_gate"]), "The " + label)
+	if gate != "":
+		return gate
+	if credits < kestrel_spider_credits(species_id) or crystal_ore < int(row["price_ore"]):
+		return "Costs %s; you have %s CR and %s crystal ore." % [
+			kestrel_spider_price_text(species_id), SP811.integer(credits), SP811.integer(crystal_ore)]
+	return ""
+
+
+## Host: buys a live sling from Kestrel. It goes to its own dome tank through catch_species, like any
+## caught tarantula, so each species is sold once. Returns "" or why not. Not a standard, so it counts
+## for none of the quests that ask for one.
+func buy_kestrel_spider(species_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can buy a tarantula."
+	var problem: String = kestrel_spider_problem(species_id)
+	if problem != "":
+		return problem
+	var price: int = kestrel_spider_credits(species_id)
+	if not catch_species(species_id, KESTREL_ORIGIN):
+		return "Kestrel doesn't have that."
+	add_credits(-price)
+	crystal_ore -= int(_kestrel_spider(species_id)["price_ore"])
+	ore_changed.emit(crystal_ore)
+	post_phone("KESTREL: One %s. No papers. It bites, so that part is genuine." % Substrates.species_name(species_id)) # [PLACEHOLDER]
+	NpcMoods.event(self, "purchase", "", _player(player_id))
+	return ""
+
+
+func _kestrel_spider(species_id: String) -> Dictionary:
+	return DataManager.get_record(ECONOMY_TABLE, StringName(species_id), "kestrel_spiders")
 
 
 # --- Skills (section 2) -------------------------------------------------------
@@ -6835,6 +6920,11 @@ static func _mid_sentence(name: String) -> String:
 
 const MASTER_AUDIT_GATE: String = "master_audit"
 const MASTER_AUDIT_MORNINGS: int = 2  # [PLACEHOLDER]
+## Asking takes this band and this many clean audits in a row; passing awards MASTER_AUDIT_AWARD_BAND
+## (Ryan, 2026-12-05: the audit awards Accredited instead of requiring it).
+const MASTER_AUDIT_BAND: String = "Trusted"
+const MASTER_AUDIT_AWARD_BAND: String = "Accredited"
+const MASTER_AUDIT_CLEAN_STREAK: int = 3  # [PLACEHOLDER]
 const MASTER_AUDIT_COOLDOWN_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_INTERLOCK_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_LAB_XP: int = 1500  # [PLACEHOLDER]
@@ -6886,8 +6976,11 @@ func master_audit_problem() -> String:
 	var gate: String = lab_gate_problem(MASTER_AUDIT_GATE, "The master audit")
 	if gate != "":
 		return gate
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "The master audit needs Accredited credibility (currently %s)." % credibility_band()
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "The master audit needs %s credibility (currently %s)." % [MASTER_AUDIT_BAND, credibility_band()]
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "The master audit needs %s clean audits in a row (%s so far)." % [  # [PLACEHOLDER] wording
+			SP811.integer(MASTER_AUDIT_CLEAN_STREAK), SP811.integer(clean_audit_streak)]
 	var status: String = str(master_audit.get("status", ""))
 	if status == "booked" or status == "running":
 		return "A master audit is already %s." % status
@@ -6921,8 +7014,11 @@ func master_audit_button_text() -> String:
 		return "MASTER AUDIT (day %s)" % SP811.integer(int(master_audit.get("start_day", 0)))
 	if status == "running":
 		return "MASTER AUDIT (in progress)"
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "MASTER AUDIT (needs Accredited)"
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "MASTER AUDIT (needs %s)" % MASTER_AUDIT_BAND
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "MASTER AUDIT (%s of %s clean audits)" % [  # [PLACEHOLDER] wording
+			SP811.integer(clean_audit_streak), SP811.integer(MASTER_AUDIT_CLEAN_STREAK)]
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
@@ -7084,7 +7180,20 @@ func _run_master_audit(day: int) -> void:
 		give_lab_xp(MASTER_AUDIT_LAB_XP)
 	post_phone("OIRM MASTER AUDIT PASSED: Both mornings clean. Credited %s CR and %s lab XP." % [
 		SP811.integer(MASTER_AUDIT_CREDITS), SP811.integer(MASTER_AUDIT_LAB_XP)])
+	if first_pass:
+		_award_master_audit_band()
 	oirm_changed.emit()
+
+
+## Passing lifts credibility to the award band's own minimum (data/economy.json) and never lowers it.
+func _award_master_audit_band() -> void:
+	var index: int = _band_index_named(MASTER_AUDIT_AWARD_BAND)
+	var bands: Array[Dictionary] = _cred_bands()
+	if index >= bands.size():
+		return  # no such band in the data
+	var short_by: int = int(bands[index].get("min_points", 0)) - credibility
+	if short_by > 0:
+		change_credibility(short_by, "master audit passed")  # [PLACEHOLDER] wording
 
 
 ## Traceability check for a unit during the master audit: excuses overdue when
@@ -11061,7 +11170,7 @@ func catch_species(species_id: String, origin: String = "") -> bool:
 	if FarmCommands.guest or not StringName(species_id) in CATCHABLE or is_caught(species_id):
 		return false
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE), "exuvia_until_day": 0 }
-	if species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN:
+	if (species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN) or origin == KESTREL_ORIGIN:
 		enclosure_origins[species_id] = origin
 	enclosures_changed.emit()
 	return true
@@ -11202,6 +11311,8 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
 	_prospect_xp(who, ProspectRules.find_activity(PhobosDepth.ZONE, str(find["kind"]), false, false, skill_level("prospecting", who)), find_id)
+	if find_id == PhobosDepth.block_find_id(world_seed, today):
+		_find_moon_block(Shuttle.PHOBOS, who)
 	phobos_finds_changed.emit()
 	return ""
 
@@ -11978,6 +12089,8 @@ func open_deimos_crate(crate_id: String, layout_day: int, player_id: String = ""
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.DEIMOS + ":" + str(crate["kind"]))
+	if crate_id == DeimosDepth.block_crate_id(world_seed, today):
+		_find_moon_block(Shuttle.DEIMOS, who)
 	deimos_crates_changed.emit()
 	return ""
 
@@ -12703,6 +12816,8 @@ func enclosure_text(species_id: String) -> String:
 		return line + ". " + BELT_LINE + bed
 	if origin == PRESTIGE_ORIGIN:
 		return line + ". " + PRESTIGE_LINE + bed
+	if origin == KESTREL_ORIGIN:
+		return line + ". " + KESTREL_LINE + bed
 	return line + bed
 
 
@@ -14138,6 +14253,14 @@ func _find_block_at(at: Vector2i, player_id: String = "") -> bool:
 	_award_xp("find_block", player_id)
 	blocks_changed.emit()
 	return true
+
+
+## Records the low-expansion block that a moon's find holds, beside the find's own pay.
+## Nothing once the 81-piece set is full, as in the other zones' caches.
+func _find_moon_block(moon: String, player_id: String) -> void:
+	var cell: Variant = LowExpansionBlocks.next_cell(world_seed, moon, found_blocks)
+	if cell is Vector2i:
+		_find_block_at(cell, player_id)
 
 
 const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
@@ -16383,7 +16506,23 @@ func marmalade_load(batch: int = -1, player_id: String = HOST_PLAYER_ID) -> Dict
 
 
 func marmalade_sell(batch: int = -1, carrier: String = "", player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
+	var sold: Dictionary = MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
+	if sold.ok:
+		claim_quests()  # The first drum is what makes Bram ask about the door (slice 405).
+	return sold
+
+
+## The dome door test (slice 405).
+func door_hold(hours: float, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.hold(self, player_id, hours, step)
+
+
+func door_grease(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.grease(self, player_id, step)
+
+
+func door_wipe(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.wipe(self, player_id, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
@@ -16510,8 +16649,8 @@ func larder_colony_in_tolerance(species_id: StringName = LARDER_SPECIES) -> bool
 	return larder_colony_held(species_id) and enclosure_pause_reason(String(species_id)) == ""
 
 
-## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The Silk-Spinner is not
-## a catchable tank species, so the spools are the only sign of a colony.)
+## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The one Silk-Spinner
+## Kestrel sells spins them all, so the spools stand for the colony's size.)
 func larder_colony_held(species_id: StringName = LARDER_SPECIES) -> bool:
 	return whole_spools_of(species_id) >= LARDER_COLONY_SIZE
 
