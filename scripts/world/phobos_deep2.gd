@@ -301,7 +301,7 @@ func _build_walker() -> void:
 func _dress_walker() -> void:
 	if walker == null or walker.model == null:
 		return
-	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
+	walker.model.dress_suit(GameState.local_player_id)
 	walker.model.set_loadout(GameState.loadout_of()["parts"])
 
 

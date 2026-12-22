@@ -380,7 +380,6 @@ func _build_walker() -> void:
 		walker.position = SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET
 	else:
 		walker.position = ARRIVE_AT
-	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	camera.target = walker
@@ -396,6 +395,7 @@ func _room() -> String:
 
 ## The walker wears the parts this player picked (the picker opens here too).
 func _dress_walker() -> void:
+	walker.model.dress_suit(GameState.local_player_id)
 	walker.model.set_loadout(GameState.loadout_of()["parts"])
 
 

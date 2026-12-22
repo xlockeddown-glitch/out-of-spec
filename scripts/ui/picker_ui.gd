@@ -17,6 +17,18 @@ const RENAME_TEXT: String = "PAD"
 const APPLY_TEXT: String = "APPLY"
 const BACK_TEXT: String = "CLOSE"
 const NO_TRADE_OFF: String = "A look only. It does not change driving."
+const FINISH_TITLES: Dictionary[StringName, String] = { FinishLook.TRACTOR: "TRACTOR FINISH", FinishLook.SUIT: "SUIT FINISH" }
+const BUY_TEXT: String = "BUY  %s CR"
+const SURE_TEXT: String = "SURE?  %s CR"
+const WEAR_TEXT: String = "WEAR"
+const WORN_TEXT: String = "ON"
+const SURE_NOTE: String = "%s costs %s CR from the farm's wallet, which holds %s. Press again to buy it."
+const BOUGHT_NOTE: String = "%s is yours. Press WEAR to put it on."
+const FINISH_BUTTON_WIDTH: float = 190.0
+const FINISH_LINE_HEIGHT: float = 48.0
+const NOTE_HEIGHT: float = 52.0
+## Kept free above and below the panel. Where the rows don't fit, they scroll.
+const SCREEN_EDGE: float = 12.0
 const SLOT_WIDTH: float = 190.0
 const PART_WIDTH: float = 330.0
 const PANEL_WIDTH: float = 1220.0
@@ -42,6 +54,16 @@ var _part_labels: Dictionary[StringName, Label] = {}
 var _trade_labels: Dictionary[StringName, Label] = {}
 var _prev_buttons: Dictionary[StringName, Button] = {}
 var _next_buttons: Dictionary[StringName, Button] = {}
+var _finish_shown: Dictionary[StringName, String] = {}
+var _finish_labels: Dictionary[StringName, Label] = {}
+var _finish_lines: Dictionary[StringName, Label] = {}
+var _finish_buttons: Dictionary[StringName, Button] = {}
+## The finish whose BUY was pressed once: the next press buys it.
+var _sure_of: String = ""
+var _finish_asked: bool = false
+var _scroll: ScrollContainer
+var _rows: VBoxContainer
+var _panel: PanelContainer
 var _preview: PickerPreview
 var _note: Label
 var _apply_button: Button
@@ -85,9 +107,19 @@ func _ready() -> void:
 	body.add_child(card)
 	_preview = PickerPreview.new()
 	body.add_child(_preview)
+	_scroll = ScrollContainer.new()
+	_scroll.name = &"Rows"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	card.add_child(_scroll)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override(&"separation", 10)
-	card.add_child(rows)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(rows)
+	_rows = rows
+	_panel = panel
+	rows.minimum_size_changed.connect(_fit)
+	resized.connect(_fit)
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override(&"separation", 12)
 	rows.add_child(name_row)
@@ -112,14 +144,22 @@ func _ready() -> void:
 	name_row.add_child(_rename_button)
 	for slot: StringName in Loadout.SLOTS:
 		_add_row(rows, slot)
-	_add_coat_row(rows)
+		if slot == Loadout.LOWER:
+			_add_finish_row(rows, FinishLook.SUIT)
+			_add_coat_row(rows)
+	_add_finish_row(rows, FinishLook.TRACTOR)
+	GameState.loadouts_changed.connect(_show_finishes)
 	_note = PlanBoardUI._label("", ScopeTheme.CARD_INK_MUTED, 18)
 	_note.name = &"Note"
-	rows.add_child(_note)
+	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# Room for two lines, so that an answer never makes the panel jump.
+	_note.custom_minimum_size = Vector2(0, NOTE_HEIGHT)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override(&"separation", 12)
 	column.add_child(buttons)
+	buttons.add_child(_note)
 	_apply_button = Button.new()
 	_apply_button.name = &"Apply"
 	_apply_button.text = APPLY_TEXT
@@ -143,6 +183,14 @@ func _ready() -> void:
 	if offer_next:
 		offer_next = false
 		open.call_deferred()
+
+
+## The rows take the height they need, or what the screen leaves them.
+func _fit() -> void:
+	var card := _scroll.get_parent() as Control
+	var around: float = _panel.get_combined_minimum_size().y - (card.get_parent() as Control).get_combined_minimum_size().y \
+			+ card.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = maxf(minf(_rows.get_combined_minimum_size().y, size.y - 2.0 * SCREEN_EDGE - around), 0.0)
 
 
 func _add_row(rows: VBoxContainer, slot: StringName) -> void:
@@ -180,6 +228,106 @@ func _add_row(rows: VBoxContainer, slot: StringName) -> void:
 	_trade_labels[slot] = trade
 	_prev_buttons[slot] = prev
 	_next_buttons[slot] = next
+
+
+## Turns through every finish of a kind, bought or not, and buys or wears the one shown.
+func _add_finish_row(rows: VBoxContainer, kind: StringName) -> void:
+	var row := HBoxContainer.new()
+	row.name = "Row_finish_%s" % kind
+	row.add_theme_constant_override(&"separation", 12)
+	rows.add_child(row)
+	var title: Label = PlanBoardUI._label(FINISH_TITLES[kind], ScopeTheme.CARD_INK, 20)
+	title.custom_minimum_size = Vector2(SLOT_WIDTH, 0)
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(title)
+	for step: int in [-1, 1]:
+		var turn := Button.new()
+		turn.name = "%s_finish_%s" % ["Prev" if step < 0 else "Next", kind]
+		turn.text = "<" if step < 0 else ">"
+		turn.add_theme_font_size_override(&"font_size", 22)
+		turn.pressed.connect(cycle_finish.bind(kind, step))
+		row.add_child(turn)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	row.move_child(words, 2)
+	_finish_labels[kind] = PlanBoardUI._label("", ScopeTheme.CARD_INK, 22)
+	_finish_lines[kind] = PlanBoardUI._label("", ScopeTheme.CARD_INK_MUTED, 16)
+	# Room for two lines, so that turning through them never moves the rows below.
+	_finish_lines[kind].custom_minimum_size = Vector2(0, FINISH_LINE_HEIGHT)
+	words.add_child(_finish_labels[kind])
+	words.add_child(_finish_lines[kind])
+	var button := Button.new()
+	button.name = "Get_finish_%s" % kind
+	button.custom_minimum_size = Vector2(FINISH_BUTTON_WIDTH, 0)
+	button.add_theme_font_size_override(&"font_size", 20)
+	button.pressed.connect(press_finish.bind(kind))
+	row.add_child(button)
+	_finish_buttons[kind] = button
+
+
+func cycle_finish(kind: StringName, step: int) -> void:
+	if _keyboard != null and _keyboard.visible:
+		return
+	var ids: Array[String] = FinishLook.ids_of(kind)
+	_finish_shown[kind] = ids[posmod(ids.find(_finish_shown.get(kind, "")) + step, ids.size())]
+	_sure_of = ""
+	_note.text = ""
+	_show_finishes()
+
+
+func shown_finish(kind: StringName) -> String:
+	return _finish_shown.get(kind, FinishLook.PLAIN[kind])
+
+
+## BUY asks once more with the price, the second press buys, and WEAR puts it on.
+func press_finish(kind: StringName) -> void:
+	var id: String = shown_finish(kind)
+	if _finish_asked or (_keyboard != null and _keyboard.visible) or GameState.finish_worn(kind, GameState.local_player_id) == id:
+		return
+	var title: String = FinishLook.shown_name(id)
+	var cost: String = SP811.integer(FinishLook.price(id))
+	if _has_finish(kind, id):
+		_note.text = await _ask_finish(id)
+	elif GameState.credits < FinishLook.price(id):
+		_sure_of = ""
+		_note.text = FinishLook.SHORT_TEXT % [title, cost, SP811.integer(GameState.credits)]
+	elif _sure_of != id:
+		_sure_of = id
+		_note.text = SURE_NOTE % [title, cost, SP811.integer(GameState.credits)]
+	else:
+		_sure_of = ""
+		var refusal: String = await _ask_finish(id, true)
+		_note.text = refusal if refusal != "" else BOUGHT_NOTE % title
+	_show_finishes()
+
+
+func _ask_finish(id: String, buy: bool = false) -> String:
+	_finish_asked = true
+	var answer: Variant = await FarmCommands.request(&"buy_finish", [id]) if buy else await FarmCommands.request(&"wear_finish", [id])
+	_finish_asked = false
+	return answer if answer is String else ""
+
+
+func _has_finish(kind: StringName, id: String) -> bool:
+	return id == FinishLook.PLAIN[kind] or id in GameState.finishes_of(GameState.local_player_id)
+
+
+func _show_finishes() -> void:
+	if not is_node_ready():
+		return
+	for kind: StringName in FinishLook.KINDS:
+		var id: String = shown_finish(kind)
+		_finish_labels[kind].text = FinishLook.shown_name(id)
+		_finish_lines[kind].text = FinishLook.line(id)
+		var cost: String = SP811.integer(FinishLook.price(id))
+		if GameState.finish_worn(kind, GameState.local_player_id) == id:
+			_finish_buttons[kind].text = WORN_TEXT
+		elif _has_finish(kind, id):
+			_finish_buttons[kind].text = WEAR_TEXT
+		else:
+			_finish_buttons[kind].text = (SURE_TEXT if _sure_of == id else BUY_TEXT) % cost
+	_preview.show_finishes(shown_finish(FinishLook.SUIT), shown_finish(FinishLook.TRACTOR))
 
 
 func _add_coat_row(rows: VBoxContainer) -> void:
@@ -254,6 +402,10 @@ func open() -> void:
 	_coat_color = str(own.get("coat_color", ""))
 	_name_field.text = String(own["name"])
 	_note.text = ""
+	_sure_of = ""
+	for kind: StringName in FinishLook.KINDS:
+		_finish_shown[kind] = GameState.finish_worn(kind, GameState.local_player_id)
+	_show_finishes()
 	_show_parts()
 	show()
 	_next_buttons[Loadout.SLOTS[0]].grab_focus()
@@ -362,6 +514,11 @@ func apply() -> String:
 		var coat_answer: Variant = await FarmCommands.request(&"set_lab_coat_color", [_coat_color])
 		if coat_answer is String:
 			reason = coat_answer
+	# A finish they own and left on show goes on with the rest. One they don't own was only a look.
+	for kind: StringName in FinishLook.KINDS:
+		if reason == "" and is_instance_valid(self) and _has_finish(kind, shown_finish(kind)) \
+				and shown_finish(kind) != GameState.finish_worn(kind, GameState.local_player_id):
+			reason = await _ask_finish(shown_finish(kind))
 	if reason != "":
 		if is_instance_valid(_note):
 			_note.text = reason
