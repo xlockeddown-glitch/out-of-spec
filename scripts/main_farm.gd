@@ -381,6 +381,8 @@ func _ready() -> void:
 	_structures_view = StructuresView.new()
 	_structures_view.name = "Structures"
 	$WorldView/WorldViewport/World.add_child(_structures_view)
+	# Worn tracks from the roads to the story places that are open. Only drawn: it refreshes itself.
+	$WorldView/WorldViewport/World.add_child(StoryTracks.new())
 	_stone_told = GameState.stone
 	_pieces_told = GameState.stone_pieces.size()
 	GameState.stone_changed.connect(_on_stone_changed)
