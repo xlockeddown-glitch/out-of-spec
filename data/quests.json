@@ -636,6 +636,25 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/nana_at_large_done" }
     },
     {
+      "id": "singing_cave", "kind": "story", "giver": "ondine", "title": "The Singing Cave", "scope": "farm",
+      "gates": { "quest_done": "nana_at_large" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/ondine/quests/singing_cave_offer",
+      "steps": [
+        { "id": "enter", "text": "Go into the cave that hums, on foot.", "prompt": "interact",
+          "check": "state_is", "state": "echo_stage", "is": ["stones", "curtains", "tea", "home", "done"] },
+        { "id": "listen", "text": "Listen to Nana's tap at all three stones, and mark the ping to believe at each.", "prompt": "interact",
+          "check": "state_is", "state": "echo_stage", "is": ["curtains", "tea", "home", "done"] },
+        { "id": "find", "text": "Unlace the curtain your stones agree on.", "prompt": "interact",
+          "check": "state_is", "state": "echo_stage", "is": ["tea", "home", "done"] },
+        { "id": "tea", "text": "Have tea with Nana Bea.", "prompt": "interact",
+          "check": "state_is", "state": "echo_stage", "is": ["home", "done"] },
+        { "id": "home", "text": "See Nana Bea home to the ship.", "prompt": "interact",
+          "check": "state_is", "state": "echo_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/singing_cave_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

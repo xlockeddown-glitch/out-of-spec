@@ -566,6 +566,10 @@ var liar_stage: String:
 var nana_stage: String:
 	get:
 		return NanaCase.stage(second_state)
+## Where The Singing Cave is (slice 462), for quest steps. Read-only.
+var echo_stage: String:
+	get:
+		return EchoCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1795,7 +1799,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage",
@@ -4578,6 +4582,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return rill_reach_problem(player_id)
 	if npc_id == SecondCase.NPC:
 		return SecondCase.talk_problem(self, _player(player_id))
+	if npc_id == EchoCase.NANA:
+		return EchoCase.talk_problem(self, _player(player_id))
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -5438,6 +5444,7 @@ func update_quests_on_load() -> void:
 	PingCase.mend(self)
 	LiarCase.mend(self)
 	NanaCase.mend(self)
+	EchoCase.mend(self)
 	if quests_known.is_empty():
 		update_quests()
 		return
@@ -18448,6 +18455,34 @@ func nana_aim(ahead_m: int, give_m: int, player_id: String = "") -> Dictionary:
 
 func nana_look(player_id: String = "") -> Dictionary:
 	return NanaCase.look(self, _player(player_id))
+
+
+# --- The Singing Cave (slice 462) ---------------------------------------------------
+
+## Each is checked by EchoCase on the host: who, where they stand, which step, and every value.
+func echo_enter(player_id: String = "") -> Dictionary:
+	return EchoCase.enter(self, _player(player_id))
+
+
+func echo_listen(stone: int, player_id: String = "") -> Dictionary:
+	return EchoCase.listen(self, stone, _player(player_id))
+
+
+## `peak`: which ping to believe, or EchoCase.TOO_FAR for none of them.
+func echo_mark(stone: int, peak: int, player_id: String = "") -> Dictionary:
+	return EchoCase.mark(self, stone, peak, _player(player_id))
+
+
+func echo_look(nook: int, player_id: String = "") -> Dictionary:
+	return EchoCase.look(self, nook, _player(player_id))
+
+
+func echo_tea(player_id: String = "") -> Dictionary:
+	return EchoCase.tea(self, _player(player_id))
+
+
+func echo_home(player_id: String = "") -> Dictionary:
+	return EchoCase.home(self, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------

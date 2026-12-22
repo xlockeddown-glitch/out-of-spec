@@ -283,19 +283,19 @@ func _physics_process(_delta: float) -> void:
 		_settling -= 1
 		return
 	for body: StaticBody3D in _waiting.duplicate():
-		if _is_clear(body):
+		if is_clear(body):
 			body.collision_layer = 1
 			_waiting.erase(body)
 	set_physics_process(not _waiting.is_empty())
 
 
-func _is_clear(body: StaticBody3D) -> bool:
+static func is_clear(body: StaticBody3D) -> bool:
 	var shape: CollisionShape3D = body.get_child(0)
 	var ask := PhysicsShapeQueryParameters3D.new()
 	ask.shape = shape.shape
 	ask.transform = shape.global_transform
 	ask.exclude = [body.get_rid()]
-	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask):
+	for hit: Dictionary in body.get_world_3d().direct_space_state.intersect_shape(ask):
 		if not hit["collider"] is StaticBody3D:
 			return false
 	return true
