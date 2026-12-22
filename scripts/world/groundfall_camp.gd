@@ -38,6 +38,9 @@ var _before: Node3D  # Only until the camp is down: the cross, the fallen sheets
 var _after: Node3D  # The camp's own things.
 var _label: Label3D
 var _hatch: MeshInstance3D
+## Physics frames before the first look for a rover: a farm that has just opened can't feel one yet.
+const SETTLE_FRAMES: int = 5
+var _settling: int = SETTLE_FRAMES
 ## Solids waiting for a rover or player to leave before they turn on.
 var _waiting: Array[StaticBody3D] = []
 var _solids: Dictionary[StaticBody3D, Node3D] = {}
@@ -130,7 +133,9 @@ static func _piece(parent: Node3D, node_name: String, at: Vector2, bearing: floa
 
 
 func _solid(group: Node3D, piece: Node3D, size: Vector3) -> void:
-	_solids[ClaimPatch.solid(piece, size)] = group
+	var body: StaticBody3D = ClaimPatch.solid(piece, size)
+	body.collision_layer = 0  # refresh() asks for it and _physics_process() turns it on.
+	_solids[body] = group
 
 
 ## A cute-look prop in metres, or a plain box in the classic look and when it is missing.
@@ -228,11 +233,14 @@ func refresh() -> void:
 			body.collision_layer = 0
 		elif body.collision_layer == 0:
 			_waiting.append(body)
-	set_physics_process(not _waiting.is_empty())
+	set_physics_process(_settling > 0 or not _waiting.is_empty())
 
 
 ## A solid turns on once no rover or player is inside it, so the pod can't trap anyone.
 func _physics_process(_delta: float) -> void:
+	if _settling > 0:
+		_settling -= 1
+		return
 	for body: StaticBody3D in _waiting.duplicate():
 		if _is_clear(body):
 			body.collision_layer = 1

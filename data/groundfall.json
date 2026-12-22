@@ -90,6 +90,7 @@
   "ui_met": "Find out what the monitor does with air you know.",
   "ui_spanned": "Choose what kind of error it is, then correct the shelter reading.",
   "ui_solved": "The number is good. Now say why it was wrong.",
+  "ui_solved_unread": "The number is good. To say why it was wrong, read both pressures.",
   "ui_explained": "Every line is filled in. It needs two names.",
   "ui_landed": [
     "The hatch swings open, and four people climb out as if the ground might mind.",

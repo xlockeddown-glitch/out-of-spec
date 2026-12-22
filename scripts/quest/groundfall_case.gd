@@ -8,7 +8,7 @@ extends RefCounted
 
 const TABLE: StringName = &"groundfall"
 const QUEST: String = "bad_air_good_ground"
-## Flat open ground west of the farm, off the roads and 44 m from the next quest site.
+## Flat open ground west of the farm, off the roads and clear of every other quest site (test_groundfall_camp.gd).
 const CENTER := Vector2(-84.0, -4.0)
 const FOOTPRINT := Vector2(6.0, 6.0)  # Half sizes, m. West of the old land, where no ore is drawn.
 const HATCH_AT := Vector2(-84.0, -3.5)
@@ -22,6 +22,7 @@ const WHYS: Array[String] = ["pressure", "battery", "ground"]
 const DEFAULTS: Dictionary = { "TRUE_PPM": 4000, "SPAN_PPM": 2000, "LIMIT_PPM": 5000, "STEP_PPM": 10,
 	"SETUP_KPA": 70, "HERE_KPA": 100, "U_READ_PPM": 120, "U_ZERO_PPM": 30, "U_BOTTLE_PCT": 2,
 	"NEAR_PPM": 50, "WRONG_H": 1, "REACH_M": 4.5 }
+const AIR_MOST: int = 1000000  # A million molecules in a million.
 
 
 static func num(key: String) -> float:
@@ -184,7 +185,8 @@ static func do_step(farm: Node, who: String, job: String, step: int = -1) -> Dic
 
 
 ## An answer on the card: "fit" (offset or gain, with the corrected ppm) or "why" (one of
-## WHYS). A wrong one costs WRONG_H of the day and earns a hint, never a dead end.
+## WHYS). A wrong one costs WRONG_H of the day and earns a hint, never a dead end. It moves
+## the card's step on too, so the same answer sent twice is only charged once.
 static func answer(farm: Node, who: String, question: String, choice: String, ppm: int, step: int = -1) -> Dictionary:
 	var why: String = _guard(farm, who, step)
 	var state: Dictionary = farm.groundfall_state
@@ -212,6 +214,8 @@ static func answer(farm: Node, who: String, question: String, choice: String, pp
 		return _reply(farm, false, why)
 	var hint: String = _fit_hint(state, choice, ppm) if question == "fit" else ("" if choice == "pressure" else line("why_" + choice))
 	if hint != "":
+		state.step += 1
+		farm.groundfall_changed.emit()
 		GameClock.advance(hours / GameClock.HOURS_PER_DAY)
 		var wrong: Dictionary = _reply(farm, false, hint)
 		wrong["sound"] = "bad"
@@ -259,7 +263,9 @@ static func problem(raw: Variant) -> String:
 			return "'groundfall_state' has a bad reading."
 		seen.append(what)
 	var solved: bool = state.air != 0
-	if solved and (absf(state.air - float(as_gain().air)) > num("NEAR_PPM") or not "shelter" in seen or not "zero" in seen or not "span" in seen):
+	if state.air < 0 or state.air > AIR_MOST:  # Not against today's numbers: those may be tuned.
+		return "'groundfall_state' has an impossible result."
+	if solved and (not "shelter" in seen or not "zero" in seen or not "span" in seen):
 		return "'groundfall_state' has a result with no readings behind it."
 	if (state.why and (not solved or not "here" in seen or not "card" in seen)) or (state.day >= 0 and not state.why):
 		return "'groundfall_state' has its steps out of order."

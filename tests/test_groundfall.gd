@@ -120,8 +120,8 @@ func test_wrong_answers_cost_an_hour_and_give_a_hint_and_never_a_dead_end() -> S
 			var spent_h: float = (GameClock.elapsed_days - before) * GameClock.HOURS_PER_DAY
 			if answer.ok or answer.line != case[3] or answer.get("sound") != "bad":
 				return "%s should give its own hint: %s" % [case, answer]
-			if absf(spent_h - 1.0) > 1e-4 or farm.groundfall_state.step != step:
-				return "A wrong answer costs 1 h and changes nothing else, not %s h." % spent_h
+			if absf(spent_h - 1.0) > 1e-4 or farm.groundfall_state.step != step + 1 or farm.groundfall_state.air != 0:
+				return "A wrong answer costs 1 h and only moves the card's step on, not %s h." % spent_h
 			if case[4] != "":
 				why = _reads(farm, [case[4]])
 				if why != "":
@@ -268,13 +268,16 @@ func test_saves_keep_the_camp_and_refuse_nonsense() -> String:
 				state.merged({ "extra": 1 }), state.merged({ "reads": "zero" }, true), state.merged({ "reads": ["zero", "zero"] }, true),
 				state.merged({ "reads": ["lunch"] }, true), state.merged({ "reads": ["shelter", "span"] }, true),
 				state.merged({ "reads": ["shelter", "zero", "span"] }, true), state.merged({ "air": 0 }, true),
-				state.merged({ "air": 4850 }, true), state.merged({ "why": false }, true), state.merged({ "day": -2 }, true),
+				state.merged({ "air": -10 }, true), state.merged({ "air": 1000001 }, true), state.merged({ "why": false }, true), state.merged({ "day": -2 }, true),
 				state.merged({ "day": NAN }, true)]:
 			var data: Dictionary = saved.duplicate(true)
 			data["groundfall_state"] = bad
 			if farm.farm_from_dict(data) == "":
 				return "Loaded a bad state: %s" % [bad]
-		return ""
+		var tuned: Dictionary = saved.duplicate(true)
+		tuned["groundfall_state"] = state.merged({ "air": 4850 }, true)
+		why = farm.farm_from_dict(tuned)
+		return "" if why == "" and farm.groundfall_stage == "landed" else "Tuning the numbers later must not lose a farm: " + why
 	)
 
 

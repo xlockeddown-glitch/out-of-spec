@@ -32,6 +32,28 @@ func test_two_guests_at_once_count_once() -> String:
 	)
 
 
+func test_the_same_wrong_answer_twice_costs_one_hour() -> String:
+	return _net._play(func(farm: GameStateScript, one: Node) -> String:
+		var two: Node = _net._join()
+		if two == null:
+			return "The second guest got no farm."
+		CoopSession.players.assign(_net._host_end.players)
+		_call(farm)
+		for end: Node in [one, two]:
+			_net._walk((end.commands.state as GameStateScript).local_player_id, HATCH)
+		for job: Array in [["meet"], ["shelter"], ["zero"], ["span"], ["fit", "offset", 4850], ["fit", "gain", 3990], ["here"], ["card"], ["why", "battery", 0]]:
+			var step: int = int(farm.groundfall_state.get("step", 0))
+			var before: float = GameClock.elapsed_days
+			var answers: Array = _net._race(one, two, _action(job), job + [step])
+			var spent_h: float = (GameClock.elapsed_days - before) * GameClock.HOURS_PER_DAY
+			var wrong: bool = "offset" in job or "battery" in job
+			var late: Array = answers.filter(func(answer: Dictionary) -> bool: return answer.line == GroundfallCase.line("moved_on"))
+			if answers.size() != 2 or late.size() != 1 or absf(spent_h - (1.0 if wrong else 0.0)) > 1e-4:
+				return "%s from both cost %s h: %s" % [job, spent_h, answers]
+		return "" if _same(one) and _same(two) else "Both guests should see the same card."
+	)
+
+
 func _call(farm: GameStateScript) -> void:
 	farm.quest_state[GroundfallCase.QUEST] = { "accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
 	farm.quests_changed.emit()

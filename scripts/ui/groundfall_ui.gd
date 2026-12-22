@@ -267,6 +267,8 @@ static func _opening() -> String:
 			return ""
 		"read":
 			return line("ui_met")
+		"solved" when not GroundfallCase.has_read(GameState.groundfall_state, "here") or not GroundfallCase.has_read(GameState.groundfall_state, "card"):
+			return line("ui_solved_unread")
 	return line("ui_" + GameState.groundfall_stage)
 
 

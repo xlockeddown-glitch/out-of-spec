@@ -7,7 +7,8 @@ const READS: Array[String] = ["shelter", "zero", "span", "here", "card"]
 const FIT: Array[String] = ["offset", "gain", "ppm_-1000", "ppm_-100", "ppm_-10", "ppm_10", "ppm_100", "ppm_1000"]
 
 
-func _on_the_farm(body: Callable) -> String:
+## `before` runs just before the farm scene opens, as a load does.
+func _on_the_farm(body: Callable, before: Callable = Callable()) -> String:
 	var world: ClaimWorld = ClaimWorld.new()
 	var saved: Dictionary = world._saved()
 	var waits: bool = GameClock.morning_waits
@@ -15,6 +16,8 @@ func _on_the_farm(body: Callable) -> String:
 	GameClock.morning_waits = false
 	GameState.groundfall_state = {}
 	GameState.quest_state.erase(GroundfallCase.QUEST)
+	if before.is_valid():
+		before.call()
 	var farm: Node = await world._open_farm()
 	var problem: String = await body.call(world, farm)
 	for screen: Node in world._tree().get_nodes_in_group(GroundfallUI.GROUP):
@@ -220,3 +223,33 @@ func test_solids_wait_for_a_rover_to_leave() -> String:
 			await tree.physics_frame
 		return "" if planter.collision_layer == BigScatter.WORLD_LAYER else "Gerald's planter should be solid at the camp."
 	)
+
+
+## An old save, or one made while the pod waited: the quest is called before the scene is there.
+func test_a_rover_on_the_spot_is_safe_when_a_called_farm_opens() -> String:
+	var at: Vector2 = GroundfallCamp.POD_AT
+	var kept: Dictionary = GameState.rover_transforms.duplicate()
+	var ground: float = Terrain.height(at, GameState.dug)
+	var before: Callable = func() -> void:
+		GameState.ensure_player_rover("player_1")
+		GameState.rover_transforms[GameState.ROVER] = Transform3D(Basis.IDENTITY, Vector3(at.x, ground + 0.4, at.y))
+		_call()
+	var problem: String = await _on_the_farm(func(world: ClaimWorld, farm: Node) -> String:
+		var tree: SceneTree = world._tree()
+		var rover: RoverController = farm.get(&"_rover")
+		var pod: StaticBody3D = farm._groundfall_camp._called.get_node("LaundryPod/Solid")
+		var shelter: StaticBody3D = farm._groundfall_camp._called.get_node("Shelter/Solid")
+		for i: int in 60:
+			await tree.physics_frame
+		var now := Vector2(rover.global_position.x, rover.global_position.z)
+		if now.distance_to(at) > 0.2 or rover.global_position.y < ground or not rover.is_on_floor():
+			return "The rover should stay where it was parked, not go to %s (ground %s)." % [rover.global_position, ground]
+		if pod.collision_layer != 0 or shelter.collision_layer != BigScatter.WORLD_LAYER:
+			return "Only the pod should wait for the rover."
+		await world._park(farm, at + Vector2(30, 20))
+		for i: int in 6:
+			await tree.physics_frame
+		return "" if pod.collision_layer == BigScatter.WORLD_LAYER else "The pod should be solid once the rover has gone."
+	, before)
+	GameState.rover_transforms = kept
+	return problem
