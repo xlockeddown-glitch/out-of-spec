@@ -46,6 +46,9 @@ const ALBUM_SHOWN: int = 6
 const THUMB_PX := Vector2i(412, 282)
 ## A view asked for in one frame is drawn at its end; this is a frame to spare.
 const DRAW_FRAMES: int = 2
+## How large a kept card is shown, of its own pixels, and what stays free of the screen round it.
+const CARD_SHARE: float = 0.66
+const CARD_EDGE_PX: float = 12.0
 const FAR_OFF := Vector2(0.0, -100000.0)
 ## The dome's camera is about this far from the benches, m.
 const DOME_DEPTH_M: float = 6.0
@@ -480,7 +483,7 @@ func _build() -> void:
 	column.add_child(_panel_title)
 	_shown_card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shown_card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_shown_card.custom_minimum_size = Vector2(Postcard.CARD_PX) * 0.66
+	get_viewport().size_changed.connect(_fit_card)
 	column.add_child(_shown_card)
 	_grid.columns = ALBUM_COLUMNS
 	_grid.add_theme_constant_override(&"h_separation", 14)
@@ -488,6 +491,8 @@ func _build() -> void:
 	column.add_child(_grid)
 	_panel_note = PlanBoardUI._label("", SkillsUI.TEXT, 20)
 	column.add_child(_panel_note)
+	for words: Label in [_panel_title, _panel_note]:
+		words.autowrap_mode = TextServer.AUTOWRAP_OFF  # one line each, so _fit_card() knows their height
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override(&"separation", 12)
@@ -560,12 +565,28 @@ func _show_page(which: Page) -> void:
 			focused.release_focus()
 		return
 	_panel_title.text = TITLE if page == Page.CARD else ALBUM
+	_fit_card()
 	var first: Control = _again_button
 	if page == Page.ALBUM:
 		_fill_album()
 		if _grid.get_child_count() > 0:
 			first = _grid.get_child(0) as Control
 	first.grab_focus()
+
+
+## The card as large as it is shown on 16:9 at normal text size, or as the words and the buttons
+## leave room for: a larger text size and a wide screen leave less.
+func _fit_card() -> void:
+	if not _shown_card.visible or _shown_card.texture == null:
+		return
+	_shown_card.custom_minimum_size = Vector2.ZERO
+	var card: Vector2 = _shown_card.texture.get_size()
+	var room: Vector2 = _root.get_viewport_rect().size - Vector2.ONE * 2.0 * CARD_EDGE_PX
+	room.x -= _panel.get_theme_stylebox(&"panel").get_minimum_size().x
+	room.y -= _panel.get_combined_minimum_size().y
+	room = room.min(Vector2(Postcard.CARD_PX) * CARD_SHARE)
+	_shown_card.custom_minimum_size = card * minf(room.x / card.x, room.y / card.y)
+	_panel.reset_size()
 
 
 ## The last few, newest first. A file that is no picture any more is passed over.

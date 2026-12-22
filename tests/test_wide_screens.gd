@@ -23,6 +23,7 @@ const SHAPES: Array[Array] = [
 const TALL := Vector2i(1280, 800)
 const WIDE := Vector2i(2560, 1072)  # a hair wider than 21:9 monitors are
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
+const PhotoTest: GDScript = preload("res://tests/test_photo_mode.gd")
 const DomeScene: PackedScene = preload("res://scenes/dome_interior.tscn")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 
@@ -319,6 +320,38 @@ func test_a_photo_has_the_shape_of_the_screen() -> String:
 		var thumb: Vector2i = PhotoMode.thumb_px(Postcard.card_px(picture))
 		if problem == "" and (thumb.x > PhotoMode.THUMB_PX.x or thumb.y > PhotoMode.THUMB_PX.y or (thumb.x < PhotoMode.THUMB_PX.x and thumb.y < PhotoMode.THUMB_PX.y)):
 			problem = "In the album it is %s." % thumb
+		if problem != "":
+			return problem
+	return ""
+
+
+## On a large text size the kept card ran past the screen's foot, with its buttons.
+func test_a_kept_card_and_its_buttons_stay_on_the_screen() -> String:
+	for shape: Array in [SHAPES[1], SHAPES[2], SHAPES[4]]:
+		var problem: String = await _shaped(shape[1], func() -> String:
+			var root: Window = _tree().root
+			var photos: Object = PhotoTest.new()
+			var size: float = root.content_scale_factor
+			var card: Vector2i = Postcard.card_px(Postcard.picture_px(shape[2]))
+			var said: String = ""
+			for text: float in GameSettings.TEXT_SIZES:
+				root.content_scale_factor = text
+				var here: String = await photos._in_scene(PhotoTest.PHOBOS, func(scene: Node) -> String:
+					var mode: PhotoMode = PhotoMode.open_from(photos._menu(scene))
+					mode.folder = photos._folder()
+					mode._keep(photos._image(card))
+					await _frames(3)
+					var out: String = TextSize.new()._outside(mode._root)
+					var shown: Vector2 = mode._shown_card.custom_minimum_size
+					if out == "" and (shown.y < 400.0 or absf(shown.x / shown.y - card.x / float(card.y)) > 0.01):
+						out = "The card is shown %s, and is %s." % [shown, card]
+					photos._remove(mode.folder)
+					mode.close()
+					return out)
+				if said == "" and here != "":
+					said = "%s at %s: %s" % [shape[0], text, here]
+			root.content_scale_factor = size
+			return said)
 		if problem != "":
 			return problem
 	return ""
