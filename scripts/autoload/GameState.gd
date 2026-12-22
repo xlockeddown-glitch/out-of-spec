@@ -270,7 +270,7 @@ const PRE_MOLT_AT: float = 0.8
 ## burrow (hidden) until then, since the two can't share the tank floor.
 const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
 const ORIN_ORIGIN: String = "orin_plateau"
 const ORIN_LINE: String = "Found by Old Orin on the plateau"
@@ -308,6 +308,9 @@ const PRESTIGE_ORIGIN: String = "prestige_find"
 const PRESTIGE_LINE: String = "Found at the bottom of the moon's ice"
 const BELT_LINE: String = "Bred in a sealed can at the belt outpost"
 const TEST_POD_SPECIES: StringName = &"rime_carapace_spinner"
+## Kestrel's slings (docs/canon.md): the species in data/economy.json kestrel_spiders.
+const KESTREL_ORIGIN: String = "kestrel"
+const KESTREL_LINE: String = "Bought from Kestrel, no papers" # [PLACEHOLDER]
 const TEST_POD_ORIGIN: String = "test_pod"
 const TEST_POD_LINE: String = "A heated terraform test pod under the polar ice"
 const TEST_POD_FALLBACK_CREDITS: int = 30
@@ -2024,7 +2027,8 @@ static func _stray_problem(strays: Variant, origins: Variant, tanks: Dictionary)
 		var ok_belt: bool = id is String and StringName(id) == BELT_MORPH and origins[id] is String and origins[id] == BELT_ORIGIN
 		var ok_prestige: bool = id is String and StringName(id) == PRESTIGE_MORPH and origins[id] is String and origins[id] == PRESTIGE_ORIGIN
 		var ok_orin: bool = id is String and id == TERRACOTTA_KNEE and origins[id] is String and origins[id] == ORIN_ORIGIN
-		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige or ok_orin) or not tanks.has(id):
+		var ok_kestrel: bool = id is String and DataManager.has_record(ECONOMY_TABLE, StringName(id), "kestrel_spiders") and origins[id] is String and origins[id] == KESTREL_ORIGIN
+		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige or ok_orin or ok_kestrel) or not tanks.has(id):
 			return "'enclosure_origins' has an entry that is not a caught tarantula's origin."
 	return ""
 
@@ -3499,6 +3503,73 @@ func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
+
+
+## The live slings in Kestrel's case, in data order (ones the farm holds included). They are the
+## only source of the silk that The Gossamer Link, The Larder and The Intrinsic Silk Standard ask for.
+func kestrel_spiders() -> Array[String]:
+	var ids: Array[String] = []
+	for id: StringName in DataManager.get_ids(ECONOMY_TABLE, "kestrel_spiders"):
+		ids.append(String(id))
+	return ids
+
+
+## A sling's price in credits, moved by Kestrel's mood as the standards' prices are.
+func kestrel_spider_credits(species_id: String) -> int:
+	return roundi(float(_kestrel_spider(species_id).get("price_credits", 0)) * npc_price_scale("kestrel"))
+
+
+func kestrel_spider_price_text(species_id: String) -> String:
+	return "%s CR + %s crystal ore" % [SP811.integer(kestrel_spider_credits(species_id)),
+		SP811.integer(int(_kestrel_spider(species_id).get("price_ore", 0)))]
+
+
+## "needs lab level 48" while the sling's lab gate is shut, or "".
+func kestrel_spider_note(species_id: String) -> String:
+	return lab_gate_note(str(_kestrel_spider(species_id).get("lab_gate", "")))
+
+
+## Why Kestrel can't sell this sling right now, or "" if it's for sale. Its lines are [PLACEHOLDER].
+func kestrel_spider_problem(species_id: String) -> String:
+	if not kestrel_present():
+		return "Kestrel only comes on solar flare nights."
+	var row: Dictionary = _kestrel_spider(species_id)
+	if row.is_empty():
+		return "Kestrel doesn't have that."
+	var label: String = Substrates.species_name(species_id)
+	if is_caught(species_id):
+		return "The %s already has its tank in the dome." % label
+	var gate: String = lab_gate_problem(str(row["lab_gate"]), "The " + label)
+	if gate != "":
+		return gate
+	if credits < kestrel_spider_credits(species_id) or crystal_ore < int(row["price_ore"]):
+		return "Costs %s; you have %s CR and %s crystal ore." % [
+			kestrel_spider_price_text(species_id), SP811.integer(credits), SP811.integer(crystal_ore)]
+	return ""
+
+
+## Host: buys a live sling from Kestrel. It goes to its own dome tank through catch_species, like any
+## caught tarantula, so each species is sold once. Returns "" or why not. Not a standard, so it counts
+## for none of the quests that ask for one.
+func buy_kestrel_spider(species_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can buy a tarantula."
+	var problem: String = kestrel_spider_problem(species_id)
+	if problem != "":
+		return problem
+	var price: int = kestrel_spider_credits(species_id)
+	if not catch_species(species_id, KESTREL_ORIGIN):
+		return "Kestrel doesn't have that."
+	add_credits(-price)
+	crystal_ore -= int(_kestrel_spider(species_id)["price_ore"])
+	ore_changed.emit(crystal_ore)
+	post_phone("KESTREL: One %s. No papers. It bites, so that part is genuine." % Substrates.species_name(species_id)) # [PLACEHOLDER]
+	NpcMoods.event(self, "purchase", "", _player(player_id))
+	return ""
+
+
+func _kestrel_spider(species_id: String) -> Dictionary:
+	return DataManager.get_record(ECONOMY_TABLE, StringName(species_id), "kestrel_spiders")
 
 
 # --- Skills (section 2) -------------------------------------------------------
@@ -11058,7 +11129,7 @@ func catch_species(species_id: String, origin: String = "") -> bool:
 	if FarmCommands.guest or not StringName(species_id) in CATCHABLE or is_caught(species_id):
 		return false
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE), "exuvia_until_day": 0 }
-	if species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN:
+	if (species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN) or origin == KESTREL_ORIGIN:
 		enclosure_origins[species_id] = origin
 	enclosures_changed.emit()
 	return true
@@ -12700,6 +12771,8 @@ func enclosure_text(species_id: String) -> String:
 		return line + ". " + BELT_LINE + bed
 	if origin == PRESTIGE_ORIGIN:
 		return line + ". " + PRESTIGE_LINE + bed
+	if origin == KESTREL_ORIGIN:
+		return line + ". " + KESTREL_LINE + bed
 	return line + bed
 
 
@@ -16523,8 +16596,8 @@ func larder_colony_in_tolerance(species_id: StringName = LARDER_SPECIES) -> bool
 	return larder_colony_held(species_id) and enclosure_pause_reason(String(species_id)) == ""
 
 
-## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The Silk-Spinner is not
-## a catchable tank species, so the spools are the only sign of a colony.)
+## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The one Silk-Spinner
+## Kestrel sells spins them all, so the spools stand for the colony's size.)
 func larder_colony_held(species_id: StringName = LARDER_SPECIES) -> bool:
 	return whole_spools_of(species_id) >= LARDER_COLONY_SIZE
 
