@@ -8,7 +8,7 @@ extends Node
 const ACTIONS: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
-	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset",
+	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
 	&"plant_filter_check", &"plant_filter_service", &"plant_feed", &"plant_set_range", &"plant_dip", &"plant_zero_level",
 	&"plant_balance", &"plant_deliver",
@@ -20,7 +20,8 @@ const ACTIONS: Array[StringName] = [
 	&"door_hold", &"door_grease", &"door_wipe",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
-	&"groundfall_step", &"groundfall_answer",
+	&"groundfall_step", &"groundfall_answer", &"sticks_step",
+	&"ring_step", &"ring_answer",
 	&"certainty_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",

@@ -300,6 +300,23 @@ func test_a_sticker_put_on_at_dawn_counts_at_that_mornings_audit() -> String:
 		return "" if report.day == 10 and report.passed and report.get("stickered", []) == [HYGRO] else "Day 10: %s" % report)
 
 
+## AUD-1T measures the tires, not the gauge that filled them: a sticker puts no air in a tire.
+func test_the_tires_are_still_measured() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		for id: String in farm.all_standard_ids():
+			if not farm.owned_standards.has(id):
+				farm._grant_found_standard(id)
+		reach(farm, "subscribed")
+		farm.audit_grace_used = true
+		_in_date(farm)
+		let_go(farm, farm.TIRE_ID)
+		farm.get_sensor(farm.TIRE_ID).error = 20.0
+		CertaintyCase._put_on(farm, GameClock.get_day_index())
+		farm._run_audit(GameClock.get_day_index())
+		var report: Dictionary = farm.audit_log[-1]
+		return "" if report.get("stickered", []) == [farm.TIRE_ID] and not report.passed and report.total_fine == report.tire_check.fine and report.tire_check.fine > 0 else str(report))
+
+
 func test_the_master_audit_sees_through_it() -> String:
 	return _with_farm(func(farm: Node) -> String:
 		reach(farm, "subscribed")
@@ -352,7 +369,7 @@ func test_one_offer_is_withdrawn_and_a_better_one_takes_its_place() -> String:
 					return "Day %d: %s CR for %s CR." % [day, new.pay, old.pay]
 				if farm.job_accept_problem(old) == "" and farm.job_accept_problem(new) != "":
 					return "Day %d: the lab could do the first and not the second." % day
-				if new.id != old.id and not _said(farm, from, "WITHDRAWN: %s" % old.customer):
+				if new.id != old.id and not (_said(farm, from, "WITHDRAWN: %s" % old.customer) and GameState.is_quest_or_job_notice("WITHDRAWN: x")):
 					return "Day %d: the phone should say who withdrew." % day
 				if now.map(func(job: Dictionary) -> String: return job.id).count(new.id) != 1:
 					return "Day %d: the same job twice." % day

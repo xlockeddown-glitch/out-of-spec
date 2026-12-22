@@ -58,7 +58,7 @@ const ON_FOOT: Array[StringName] = [
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_plant", &"claim_pull",
-	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset",
+	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
 	&"plant_filter_check", &"plant_filter_service", &"plant_feed", &"plant_set_range", &"plant_dip", &"plant_zero_level",
 	&"plant_balance", &"plant_deliver",
@@ -67,7 +67,8 @@ const ON_FOOT: Array[StringName] = [
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
 	&"door_hold", &"door_grease", &"door_wipe",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
-	&"groundfall_step", &"groundfall_answer",
+	&"groundfall_step", &"groundfall_answer", &"sticks_step",
+	&"ring_step", &"ring_answer",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
@@ -128,6 +129,9 @@ var _reach: Dictionary = {}
 var _area_at: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
+## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
+## out or leave the game (slice 420). A load keeps it: somebody may be standing down there.
+var _hatch_pass: Dictionary = {}
 
 
 func _ready() -> void:
@@ -795,11 +799,37 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 
 func leave_area(player_id: String) -> void:
 	WalkPuzzles.forget_player(player_id)
+	var from_b_shift: bool = is_in_area(player_id, BShift.ID)
 	if in_area.erase(player_id):
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
+		if from_b_shift:
+			_up_the_ladder(player_id)
 		if player_id == farm.local_player_id and _is_guest():
 			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, ""])
+
+
+## Host: a guest who climbs out of B Shift stands by the hatch, on foot. Their own screen does
+## the same. The long clock covers their farm scene loading.
+func _up_the_ladder(player_id: String) -> void:
+	if _is_guest() or player_id == farm.local_player_id or player_id not in farm.players_present():
+		return
+	if farm.place_of(player_id) == ZonePresence.FARM:
+		stand(player_id, BShift.door_spot(farm.dug), Time.get_ticks_msec() + ARRIVAL_MS)
+
+
+## Host: `player_id` asked at the hatch and may climb down to B Shift. Their first word from the
+## room comes once their screen has changed.
+func open_hatch(player_id: String) -> void:
+	_hatch_pass[player_id] = true
+
+
+## Host: B Shift is entered on foot, so unlike the other areas the walker may still be out on
+## the farm by the hatch. Any floor cell will do: a guest dropped for silence down there
+## comes back where they stand, and there is nothing in the room to skip.
+func _may_enter_b_shift(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	return _hatch_pass.has(player_id) and SticksCase.is_open(farm) \
+		and farm.place_of(player_id) == ZonePresence.FARM and BShift.on_floor(area, at)
 
 
 ## The bench end goes back to Tibby when its holder leaves (slice 376).
@@ -841,6 +871,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		return
 	var area_id: String = pose[5]
 	if area_id == "":
+		_hatch_pass.erase(player_id)
 		leave_area(player_id)
 		return
 	var area: WalkArea = WalkArea.get_area(area_id)
@@ -907,6 +938,8 @@ func _area_entries() -> Dictionary:
 ## screen checks that it stopped; the host checks the place only, see below); the
 ## entry is at the airlock start or where a stair from the other floor lands.
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	if area.id == BShift.ID:  # slice 420
+		return _may_enter_b_shift(player_id, area, at)
 	if is_out(player_id):
 		return false
 	var entry: Array = _area_entries().get(area.id, [])
@@ -1099,6 +1132,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 
 func _on_player_left(player_id: String) -> void:
+	_hatch_pass.erase(player_id)
 	leave_area(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):
@@ -1107,6 +1141,8 @@ func _on_player_left(player_id: String) -> void:
 		var owned_rover: String = farm.rover_for(player_id)
 		if owned_rover != "" and not passengers_of(owned_rover).is_empty():
 			drop_passengers(owned_rover)
+		if farm.get("well_crew"):
+			WellRig.tidy(farm)
 
 
 func _on_player_joined(_player_id: String) -> void:

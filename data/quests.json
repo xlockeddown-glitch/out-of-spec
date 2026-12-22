@@ -1019,6 +1019,21 @@
         {"id": "sign", "text": "Sign the Air Card with Tamsin.", "check": "state_is", "state": "groundfall_stage", "is": ["landed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/bad_air_good_ground_done"}},
+    {"id": "the_wall_says_53", "kind": "story", "giver": "odalys", "title": "The Wall Says 53", "scope": "farm", "gates": {"quest_done": "bad_air_good_ground"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/the_wall_says_53_offer",
+      "steps": [
+        {"id": "ring_read", "text": "Answer the radio at the Groundfall camp.", "check": "state_is", "state": "ring_stage", "is": ["ring_read", "swapped", "sorted", "wall_wrong", "days_given", "scrubber_known", "places_known", "told"]},
+        {"id": "swapped", "text": "The ring’s two monitors disagree. Ask for the one thing that tells rooms from monitors.", "check": "state_is", "state": "ring_stage", "is": ["swapped", "sorted", "wall_wrong", "days_given", "scrubber_known", "places_known", "told"]},
+        {"id": "wall_wrong", "text": "Say what makes each difference, then have both monitors checked on span gas.", "check": "state_is", "state": "ring_stage", "is": ["wall_wrong", "days_given", "scrubber_known", "places_known", "told"]},
+        {"id": "days_given", "text": "Lay a line through the last 20 days. Tell Quade how many are left, give or take.", "check": "state_is", "state": "ring_stage", "is": ["days_given", "scrubber_known", "places_known", "told"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_wall_says_53_done"}},
+    {"id": "how_many_can_stay", "kind": "story", "giver": "odalys", "title": "How Many Can Stay", "scope": "farm", "gates": {"quest_done": "the_wall_says_53"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/how_many_can_stay_offer",
+      "steps": [
+        {"id": "scrubber_known", "text": "At the camp radio, work out how much CO2 the ring’s scrubbers take out.", "check": "state_is", "state": "ring_stage", "is": ["scrubber_known", "places_known", "told"]},
+        {"id": "places_known", "text": "Choose how many people can safely stay on the ring.", "check": "state_is", "state": "ring_stage", "is": ["places_known", "told"]},
+        {"id": "told", "text": "Stand beside Tamsin while she tells the ring.", "check": "state_is", "state": "ring_stage", "is": ["told"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/how_many_can_stay_done"}},
     {"id": "r1_reads_light", "kind": "story", "giver": "bram", "title": "R-1 Reads Light", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "old_std_stage", "is": ["ready", "heard", "mass", "judged", "effect", "done"]}, "offer_line": "You found R-1? The old hab's kilogram? Put it on the tray in your dome and give me a shout. I've a weight that's in date. [PLACEHOLDER]", "steps": [{"id": "ask", "text": "At the old standards tray in the dome, ask Bram about R-1.", "check": "state_is", "state": "old_std_stage", "is": ["heard", "mass", "judged", "effect", "done"]}, {"id": "mass", "text": "Compare R-1 with Bram's weight both ways round, then say if it's inside its limit.", "check": "state_is", "state": "old_std_stage", "is": ["mass", "judged", "effect", "done"]}, {"id": "rest", "text": "Do the same for the old gauge block and the old thermometer. The thermometer was in the hab's command room.", "check": "state_is", "state": "old_std_stage", "is": ["judged", "effect", "done"]}, {"id": "effect", "text": "Work out what a light R-1 did to the old lab's scale.", "check": "state_is", "state": "old_std_stage", "is": ["effect", "done"]}, {"id": "file", "text": "Write R-1's record and put it on the shelf.", "check": "state_is", "state": "old_std_stage", "is": ["done"]}], "rewards": {"lab_xp": 90, "phone": "Keep the case another week, Doc. I don't weigh much I haven't already lifted. [PLACEHOLDER]"}},
     {"id": "form_t4", "kind": "story", "giver": "odalys", "title": "Form T-4", "scope": "farm", "gates": {"quest_done": "larder_export"},
       "_note": "Slice 21 (docs/design/story-acts). TransferCase brings the form on the first morning after the audit that follows the export. [PLACEHOLDER] words and pay.",
@@ -1032,6 +1047,35 @@
         {"id": "kettle", "text": "The bench light in the dome is on. Go and see.", "check": "state_is", "state": "transfer_stage", "is": ["resident"]}
       ],
       "rewards": {"quest_points": 1, "lab_xp": 1500} },
+    {
+      "id": "a_night_in_the_wind", "kind": "personal", "giver": "vance", "title": "A Night in the Wind", "scope": "player", "zone": "valles_marineris", "camp": "valles_marineris",
+      "gates": { "lab_level": 50 },
+      "offer": { "when": "counter", "counter": "reached_valles_marineris", "at_least": 1 },
+      "offer_line": "npcs/vance/quests/a_night_in_the_wind_offer",
+      "steps": [
+        { "id": "night", "text": "Park the rover at the Valles Marineris camp and go to bed there.",
+          "check": "counter", "counter": "camp_night_valles_marineris" }
+      ],
+      "rewards": { "xp_certificate": 50, "phone": "npcs/vance/quests/a_night_in_the_wind_done" }
+    },
+    {
+      "id": "stars_through_the_roof", "kind": "personal", "giver": "bram", "title": "Stars Through the Roof", "scope": "player", "zone": "olympus_caves", "camp": "olympus_caves",
+      "gates": { "lab_level": 55 },
+      "offer": { "when": "counter", "counter": "reached_olympus_caves", "at_least": 1 },
+      "offer_line": "npcs/bram/quests/stars_through_the_roof_offer",
+      "steps": [
+        { "id": "night", "text": "Park the rover at the Olympus Mons camp and go to bed there.",
+          "check": "counter", "counter": "camp_night_olympus_caves" }
+      ],
+      "rewards": { "xp_certificate": 55, "phone": "npcs/bram/quests/stars_through_the_roof_done" }
+    },
+    {"id": "something_knocks_back", "kind": "story", "giver": "odalys", "title": "Something Knocks Back", "scope": "farm", "gates": {"quest_done": "beacon_run", "lab_level": 12, "band": "Trusted"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/something_knocks_back_offer",
+      "steps": [
+        {"id": "knock", "text": "Find the knocking pipe under Basalt Ridge, east of the farm. Knock back.", "check": "state_is", "state": "sticks_stage", "is": ["knocked", "met", "greeted"]},
+        {"id": "meet", "text": "Climb down, wipe your boots and meet Aggie.", "check": "state_is", "state": "sticks_stage", "is": ["met", "greeted"]},
+        {"id": "greet", "text": "Read the shift log on the desk, then choose what to say to Wendell.", "check": "state_is", "state": "sticks_stage", "is": ["greeted"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/something_knocks_back_done"}},
     {"id": "all_gauges_are_fine", "kind": "story", "giver": "chet", "title": "All Gauges Are Fine", "scope": "farm", "gates": {"quest_done": "calibrating_chet"},
       "_note": "Certainty Plus (docs/design/story-acts, slice 11). CertaintyCase brings the call. Hearing it is the whole quest: subscribing is not asked for. [PLACEHOLDER] words and pay, here and in presumed_innocent.",
       "offer": {"when": "state_is", "state": "certainty_stage", "is": ["called", "heard", "subscribed"]},

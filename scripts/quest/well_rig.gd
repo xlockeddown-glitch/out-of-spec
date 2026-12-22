@@ -24,13 +24,27 @@ const CELL_LIMIT: int = 512
 const PAD_HALF: int = 1  # PAD_CELLS / 2, rounded down
 ## How near the rig (or the seam, to set it up) a player stands to work it [PLACEHOLDER].
 const REACH_M: float = 3.5
+## Two-player drilling. Two stations at a standing rig, each a player's: the drill hand feels
+## the TRUE line (free, told to them alone) but sees no dial, the valve hand has the dial, the
+## valve and the WD-1. `well_crew` is {} or CREW_KEYS, just for this visit: sent to guests, never
+## saved, so a section under way is simply not started after a load. While `run` is true the line
+## has kicked by the host's `well_kick` notches, and `dial` is what the gauge shows with it.
+const DRILL: String = "drill"
+const VALVE: String = "valve"
+const CREW_KEYS: Array[String] = ["drill", "valve", "run", "dial"]
+## The jobs a held station keeps for its holder. The rest (set up, bolt) are anyone's.
+const STATION_OF: Dictionary = { "listen": DRILL, "lean": DRILL, "push": DRILL, "pipe": DRILL, "reset": DRILL,
+	"valve": VALVE, "check": VALVE, "trim": VALVE }
+## A step aside doesn't lose a station, as it doesn't shut the screen [PLACEHOLDER].
+const CREW_SLACK_M: float = 1.0
 ## The WD-1, whose own small error is what a check carries.
 const WD1_ID: String = "reference_gauge"
 const PAD_REFUSAL: String = "Leave the ground under the drill rig clear."  # [PLACEHOLDER]
 const DEFAULTS: Dictionary = { "BASE_KPA": 60.0, "STEP_KPA": 5.0, "VALVE_MAX": 20, "PIPE_KPA": 6.0, "BAND_LO": 110.0,
 	"BAND_HI": 130.0, "SECTIONS": 3, "MUD_MAX": 6, "CRACK_MUD": 3, "OFFSET_MIN": 21.0, "OFFSET_MAX": 30.0,
-	"AGREE_KPA": 3.0, "DIAL_STEP": 1.0 }
-const HOURS: Dictionary = { "bolt": 1.0, "check": 0.25, "trim": 0.25, "push": 1.0, "pipe": 0.5, "reset": 1.0, "listen": 0.5 }
+	"AGREE_KPA": 3.0, "DIAL_STEP": 1.0, "KICK_MIN": 3, "KICK_MAX": 4 }
+const HOURS: Dictionary = { "bolt": 1.0, "check": 0.25, "trim": 0.25, "push": 1.0, "pipe": 0.5, "reset": 1.0, "listen": 0.5,
+	"crew_push": 0.5, "crew_pipe": 0.25 }
 
 
 static func num(key: String) -> float:
@@ -81,7 +95,10 @@ static func dial_for(state: Dictionary, offset: float) -> float:
 
 
 static func dial_in_band(state: Dictionary) -> bool:
-	var shown: float = float(state.get("dial", 0.0))
+	return _green(float(state.get("dial", 0.0)))
+
+
+static func _green(shown: float) -> bool:
 	return shown >= band_lo() and shown <= band_hi()
 
 
@@ -119,6 +136,183 @@ static func secret_problem(raw: Variant) -> String:
 	var size: float = absf(float(secret.offset))
 	if size < num("OFFSET_MIN") - 0.051 or size > num("OFFSET_MAX") + 0.051:
 		return "'well_secret' has a bad offset."
+	return ""
+
+
+# --- The crew -----------------------------------------------------------------
+
+## Who holds `station`, or "".
+static func holder(farm: Node, station: String) -> String:
+	return str((farm.well_crew as Dictionary).get(station, ""))
+
+
+## The station `who` holds, or "".
+static func station_held(farm: Node, who: String) -> String:
+	for station: String in [DRILL, VALVE]:
+		if who != "" and holder(farm, station) == who:
+			return station
+	return ""
+
+
+## True with a player on the drill and another on the valve.
+static func crewed(farm: Node) -> bool:
+	return holder(farm, DRILL) != "" and holder(farm, VALVE) != ""
+
+
+## True while a crewed section is being drilled.
+static func running(farm: Node) -> bool:
+	return bool((farm.well_crew as Dictionary).get("run", false))
+
+
+## The line's true pressure now, with the kick of a section under way. Host only.
+static func line_kpa(farm: Node) -> float:
+	return true_kpa(farm.well_state) + (int(farm.well_kick) * num("STEP_KPA") if running(farm) else 0.0)
+
+
+## What the gauge shows now.
+static func shown_dial(farm: Node) -> float:
+	return float(farm.well_crew.dial) if running(farm) else float(farm.well_state.get("dial", 0.0))
+
+
+## The kick for the next section: KICK_MIN to KICK_MAX notches either way, one the valve can
+## answer. Drawn from the host's secret, the tries and the pipes, so letting go and starting
+## again gives the same kick, not a new throw.
+static func draw_kick(farm: Node) -> int:
+	var state: Dictionary = farm.well_state
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:%s:%d:%d:kick" % [farm.world_seed, ensure_secret(farm).get("offset", 0.0), state.tries, state.pipes])
+	var kick: int = rng.randi_range(whole("KICK_MIN"), whole("KICK_MAX"))
+	if rng.randf() < 0.5:
+		kick = -kick
+	for way: int in [kick, -kick]:
+		var probe: Dictionary = state.duplicate()
+		for notch: int in whole("VALVE_MAX") + 1:
+			probe.valve = notch
+			if GaugeRules.band_state(true_kpa(probe) + way * num("STEP_KPA"), band_lo(), band_hi()) == GaugeRules.IN:
+				return way
+	return 0
+
+
+## Why `who` can't do `job` because of who stands where, or "".
+static func _crew_problem_for(farm: Node, who: String, job: String) -> String:
+	tidy(farm)
+	var at: String = holder(farm, STATION_OF.get(job, ""))
+	if at != "" and at != who:
+		return line("station_taken_" + str(STATION_OF[job])) % CoopUI.player_name(at)
+	if running(farm) and job not in ["valve", "listen", "push"]:
+		return line("run_first")
+	if job == "push" and crewed(farm) and not running(farm):
+		return line("lean_first")
+	return ""
+
+
+## Ends a section under way: the kick is gone, and nothing was drilled or spent by it.
+static func _end_run(farm: Node) -> void:
+	farm.well_kick = 0
+	if not (farm.well_crew as Dictionary).is_empty():
+		farm.well_crew.run = false
+		farm.well_crew.dial = 0.0
+
+
+## Host: lets go for anyone who left the game, walked off or climbed in, and ends a section
+## that lost a hand. Called before each job and as the clock runs.
+static func tidy(farm: Node) -> void:
+	var crew: Dictionary = farm.well_crew
+	if FarmCommands.guest or crew.is_empty():
+		return
+	var state: Dictionary = farm.well_state
+	var before: Dictionary = crew.duplicate()
+	var here: Array[String] = farm.players_present()
+	var open: bool = has_rig(state) and str(state.stage) != "done" and here.size() > 1
+	for station: String in [DRILL, VALVE]:
+		var who: String = str(crew[station])
+		if who != "" and not (open and who in here \
+				and ClaimCase.foot_of(farm, who).distance_to(_v(state.site)) <= REACH_M + CREW_SLACK_M):
+			crew[station] = ""
+	if not crewed(farm):
+		_end_run(farm)
+	if crew[DRILL] == "" and crew[VALVE] == "":
+		farm.well_crew = {}
+	if farm.well_crew != before:
+		_changed(farm)
+
+
+## Host: `who` takes `station` (DRILL or VALVE), or lets go of theirs ("").
+static func take_station(farm: Node, station: String, who: String) -> Dictionary:
+	var why: String = _guard(farm, who)
+	if why == "" and station not in [DRILL, VALVE, ""]:
+		why = line("no_station")
+	tidy(farm)
+	var mine: String = station_held(farm, who)
+	if why == "" and station != "":
+		why = _rig_problem(farm, who)
+		if why == "" and farm.players_present().size() < 2:
+			why = line("crew_alone")
+		if why == "" and holder(farm, station) not in ["", who]:
+			why = line("station_taken_" + station) % CoopUI.player_name(holder(farm, station))
+	if why != "":
+		return _no(farm, why)
+	if mine == station:
+		return reply(farm, true, line("took_" + station) if station != "" else "")
+	var cut: bool = running(farm)
+	if farm.well_crew.is_empty():
+		farm.well_crew = { DRILL: "", VALVE: "", "run": false, "dial": 0.0 }
+	if mine != "":
+		farm.well_crew[mine] = ""
+		_end_run(farm)
+	if station != "":
+		farm.well_crew[station] = who
+	elif holder(farm, DRILL) == "" and holder(farm, VALVE) == "":
+		farm.well_crew = {}
+	_changed(farm)
+	if station == "":
+		return reply(farm, true, line("let_go_run") if cut else line("let_go"))
+	return reply(farm, true, line("took_" + station))
+
+
+## Host: the drill hand starts a crewed section. The bit bites, the line kicks, and nothing is
+## spent or judged until push().
+static func lean(farm: Node, who: String, seen: Array = []) -> Dictionary:
+	var why: String = _rig_problem(farm, who)
+	if why == "":
+		why = _crew_problem_for(farm, who, "lean")
+	var state: Dictionary = farm.well_state
+	if why == "":
+		why = _stale(farm, seen)
+	if why == "" and not crewed(farm):
+		why = line("need_crew")
+	if why == "" and str(state.stage) == "set":
+		why = line("need_bolted")
+	if why == "" and int(state.depth) > int(state.pipes):
+		why = line("pipe_first")
+	if why == "":
+		why = _time_problem("crew_push")
+	if why != "":
+		return _no(farm, why)
+	farm.well_kick = draw_kick(farm)
+	farm.well_crew.run = true
+	state.ref = -1.0  # The line moved: the last WD-1 reading is stale.
+	_redial(farm)
+	_changed(farm)
+	return reply(farm, true, line("leaned"))
+
+
+## "" or why the crew the host sent can't be.
+static func crew_problem(raw: Variant) -> String:
+	if not raw is Dictionary:
+		return "'well_crew' is not a dictionary."
+	var crew: Dictionary = raw
+	if crew.is_empty():
+		return ""
+	if crew.size() != CREW_KEYS.size() or not crew.has_all(CREW_KEYS):
+		return "'well_crew' has the wrong keys."
+	for station: String in [DRILL, VALVE]:
+		if not crew[station] is String or str(crew[station]).length() > CoopSession.MAX_TEXT:
+			return "'well_crew' has a bad player."
+	if not crew.run is bool or not _num(crew.dial) or float(crew.dial) < 0.0 or float(crew.dial) > GaugeRules.FULL_SCALE_KPA:
+		return "'well_crew' has a bad section or dial."
+	if crew[DRILL] == crew[VALVE] or (crew.run and (crew[DRILL] == "" or crew[VALVE] == "")):
+		return "'well_crew' has the wrong hands."
 	return ""
 
 
@@ -232,8 +426,28 @@ static func owns_wd1(farm: Node) -> bool:
 	return (farm.owned_standards as Dictionary).has(WD1_ID)
 
 
-## The jobs legal now, whoever asks and wherever they stand (reach is checked when asked).
-static func legal(farm: Node) -> Array[String]:
+## The jobs legal now for `who` with the crew as it is, and the stations they may take or leave.
+## "" is no one in particular: only the rig's own rules.
+static func legal(farm: Node, who: String = "") -> Array[String]:
+	var jobs: Array[String] = []
+	jobs.assign(_legal_alone(farm))
+	if who == "" or not has_rig(farm.well_state) or str(farm.well_state.stage) == "done":
+		return jobs
+	var out: Array[String] = []
+	for job: String in jobs:
+		if holder(farm, STATION_OF.get(job, "")) in ["", who] and (not running(farm) or job in ["valve", "listen", "push"]):
+			out.append("lean" if job == "push" and crewed(farm) and not running(farm) else job)
+	if station_held(farm, who) != "":
+		out.append("let_go")
+	elif farm.players_present().size() > 1:
+		for station: String in [DRILL, VALVE]:
+			if holder(farm, station) == "":
+				out.append("take_" + station)
+	return out
+
+
+## The jobs the rig itself allows, wherever anyone stands (reach is checked when asked).
+static func _legal_alone(farm: Node) -> Array[String]:
 	var state: Dictionary = farm.well_state
 	if not has_rig(state):
 		return ["setup"] if ClaimCase.is_good(farm.claim_state) else []
@@ -254,16 +468,18 @@ static func legal(farm: Node) -> Array[String]:
 	return out
 
 
-## Everything the screen may show, from the shared state alone (never the offset).
-static func view(farm: Node) -> Dictionary:
+## Everything the screen may show `who`, from the shared state alone (never the offset or the kick).
+static func view(farm: Node, who: String = "") -> Dictionary:
 	var state: Dictionary = farm.well_state
 	var out: Dictionary = { "rig": has_rig(state), "stage": str(state.get("stage", "")), "band_lo": band_lo(),
-		"band_hi": band_hi(), "full_scale": GaugeRules.FULL_SCALE_KPA, "dial": float(state.get("dial", 0.0)),
+		"band_hi": band_hi(), "full_scale": GaugeRules.FULL_SCALE_KPA, "dial": shown_dial(farm),
 		"ref": float(state.get("ref", -1.0)), "valve": int(state.get("valve", 0)), "valve_max": whole("VALVE_MAX"),
 		"pipes": int(state.get("pipes", 0)), "depth": int(state.get("depth", 0)), "sections": whole("SECTIONS"),
 		"mud": int(state.get("mud", whole("MUD_MAX"))), "mud_max": whole("MUD_MAX"), "tries": int(state.get("tries", 0)),
 		"burps": int(state.get("burps", 0)), "cracks": int(state.get("cracks", 0)), "last": str(state.get("last", "")),
-		"hours": float(state.get("hours", 0.0)), "wd1": owns_wd1(farm), "legal": legal(farm), "site": [] }
+		"hours": float(state.get("hours", 0.0)), "wd1": owns_wd1(farm), "legal": legal(farm, who), "site": [],
+		"drill": holder(farm, DRILL), "valve_hand": holder(farm, VALVE), "station": station_held(farm, who),
+		"crewed": crewed(farm), "run": running(farm), "friends": farm.players_present().size() > 1 }
 	if has_rig(state):
 		out.site = (state.site as Array).duplicate()
 	return out
@@ -288,8 +504,9 @@ static func _near(farm: Node, who: String, spot: Vector2) -> String:
 	return ""
 
 
-## The common checks for a job on a standing rig: who, a rig not done, near it.
-static func _rig_problem(farm: Node, who: String) -> String:
+## The common checks for a job on a standing rig: who, a rig not done, near it, and with
+## `job` that nobody else holds its station.
+static func _rig_problem(farm: Node, who: String, job: String = "") -> String:
 	var why: String = _guard(farm, who)
 	var state: Dictionary = farm.well_state
 	if why == "" and not has_rig(state):
@@ -298,6 +515,8 @@ static func _rig_problem(farm: Node, who: String) -> String:
 		why = line("done_already")
 	if why == "":
 		why = _near(farm, who, _v(state.site))
+	if why == "" and job != "":
+		why = _crew_problem_for(farm, who, job)
 	return why
 
 
@@ -342,7 +561,10 @@ static func _spend(farm: Node, job: String) -> void:
 
 static func _redial(farm: Node) -> void:
 	var state: Dictionary = farm.well_state
-	state.dial = dial_for(state, float(ensure_secret(farm).get("offset", 0.0)))
+	var offset: float = float(ensure_secret(farm).get("offset", 0.0))
+	state.dial = dial_for(state, offset)
+	if running(farm):  # The kick is never in the saved state.
+		farm.well_crew.dial = GaugeRules.shown(line_kpa(farm), offset + float(state.trim), num("DIAL_STEP"))
 
 
 static func setup(farm: Node, who: String) -> Dictionary:
@@ -399,7 +621,7 @@ static func reference_at(farm: Node, kpa: float) -> float:
 
 
 static func check_gauge(farm: Node, who: String) -> Dictionary:
-	var why: String = _rig_problem(farm, who)
+	var why: String = _rig_problem(farm, who, "check")
 	if why == "" and not owns_wd1(farm):
 		why = line("no_wd1")
 	if why == "":
@@ -425,7 +647,7 @@ static func check_line(shown: float, ref: float) -> String:
 
 
 static func trim_gauge(farm: Node, who: String) -> Dictionary:
-	var why: String = _rig_problem(farm, who)
+	var why: String = _rig_problem(farm, who, "trim")
 	var state: Dictionary = farm.well_state
 	if why == "" and (not owns_wd1(farm) or float(state.ref) < 0.0):
 		why = line("check_first")
@@ -442,7 +664,7 @@ static func trim_gauge(farm: Node, who: String) -> Dictionary:
 
 
 static func set_valve(farm: Node, notch: int, who: String) -> Dictionary:
-	var why: String = _rig_problem(farm, who)
+	var why: String = _rig_problem(farm, who, "valve")
 	if why != "":
 		return _no(farm, why)
 	var state: Dictionary = farm.well_state
@@ -452,12 +674,18 @@ static func set_valve(farm: Node, notch: int, who: String) -> Dictionary:
 		state.ref = -1.0  # The line changed: the last WD-1 reading is stale.
 	_redial(farm)
 	_changed(farm)
-	return reply(farm, true, line("valve") % [str(to), SP811.number(float(state.dial), 0)])
+	return reply(farm, true, line("valve") % [str(to), SP811.number(shown_dial(farm), 0)])
 
 
-## A clue by the TRUE pressure, whatever the dial shows.
-static func listen(farm: Node, who: String) -> Dictionary:
-	var why: String = _rig_problem(farm, who)
+## A clue by the TRUE pressure, whatever the dial shows. `crew` is whether the screen showed both hands
+## on the rig: with one gone, the press for the free feel must not pay for a listen alone.
+static func listen(farm: Node, who: String, crew: bool = false) -> Dictionary:
+	var why: String = _rig_problem(farm, who, "listen")
+	if why == "" and crew and not crewed(farm):
+		why = line("moved_on")
+	if why == "" and crewed(farm):
+		# The drill hand feels it through the rod: free, and told to them alone (not kept in `last`).
+		return reply(farm, true, line("feel_" + str(GaugeRules.band_state(line_kpa(farm), band_lo(), band_hi()))))
 	if why == "":
 		why = _time_problem("listen")
 	if why != "":
@@ -469,23 +697,30 @@ static func listen(farm: Node, who: String) -> Dictionary:
 	return reply(farm, true, line(key))
 
 
-static func push(farm: Node, who: String, seen: Array = []) -> Dictionary:
-	var why: String = _rig_problem(farm, who)
+## `run` is whether the screen showed a crewed section under way: with a hand gone, the press that
+## was going to finish it must not drill one alone.
+static func push(farm: Node, who: String, seen: Array = [], run: bool = false) -> Dictionary:
+	var why: String = _rig_problem(farm, who, "push")
 	var state: Dictionary = farm.well_state
 	if why == "":
 		why = _stale(farm, seen)
+	if why == "" and not seen.is_empty() and run != running(farm):
+		why = line("moved_on")
 	if why == "" and str(state.stage) == "set":
 		why = line("need_bolted")
 	if why == "" and int(state.depth) > int(state.pipes):
 		why = line("pipe_first")
+	var hours: String = "crew_push" if running(farm) else "push"
 	if why == "":
-		why = _time_problem("push")
+		why = _time_problem(hours)
 	if why != "":
 		return _no(farm, why)
 	_redial(farm)
-	var green: bool = dial_in_band(state)
+	var green: bool = _green(shown_dial(farm))
 	var said: String
-	match band(state):
+	var truly: StringName = GaugeRules.band_state(line_kpa(farm), band_lo(), band_hi())
+	_end_run(farm)  # Judged: the line settles.
+	match truly:
 		GaugeRules.LOW:
 			state.tries = int(state.tries) + 1
 			state.burps = int(state.burps) + 1
@@ -513,18 +748,19 @@ static func push(farm: Node, who: String, seen: Array = []) -> Dictionary:
 			state.last = "ok"
 			said = line("drilled")
 	_redial(farm)
-	_spend(farm, "push")
+	_spend(farm, hours)
 	_changed(farm)
 	return reply(farm, true, said)
 
 
 static func add_pipe(farm: Node, who: String) -> Dictionary:
-	var why: String = _rig_problem(farm, who)
+	var why: String = _rig_problem(farm, who, "pipe")
 	var state: Dictionary = farm.well_state
 	if why == "" and int(state.depth) <= int(state.pipes):
 		why = line("need_drilled")
+	var hours: String = "crew_pipe" if crewed(farm) else "pipe"
 	if why == "":
-		why = _time_problem("pipe")
+		why = _time_problem(hours)
 	if why != "":
 		return _no(farm, why)
 	state.pipes = int(state.pipes) + 1
@@ -532,9 +768,10 @@ static func add_pipe(farm: Node, who: String) -> Dictionary:
 	var said: String = line("piped")
 	if int(state.pipes) >= whole("SECTIONS"):
 		state.stage = "done"
+		farm.well_crew = {}
 		said = line("done")
 	_redial(farm)
-	_spend(farm, "pipe")
+	_spend(farm, hours)
 	_changed(farm)
 	if state.stage == "done":
 		farm.claim_quests()
@@ -543,7 +780,7 @@ static func add_pipe(farm: Node, who: String) -> Dictionary:
 
 ## Pull the rig down and try again: fresh mud, valve shut, no sections. The gauge keeps its trim.
 static func reset(farm: Node, who: String, seen: Array = []) -> Dictionary:
-	var why: String = _rig_problem(farm, who)
+	var why: String = _rig_problem(farm, who, "reset")
 	var state: Dictionary = farm.well_state
 	if why == "":
 		why = _stale(farm, seen)

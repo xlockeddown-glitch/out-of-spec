@@ -12,6 +12,7 @@ const MENU_ONLY: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9",
 	# Slice 355: the phone's own buttons.
 	&"install_spool", &"wrap_encoder", &"open_loom",
+	&"open_notebook",
 	&"accept_job_1", &"accept_job_2", &"accept_job_3", &"accept_job_4", &"accept_job_5"]
 
 
