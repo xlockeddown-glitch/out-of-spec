@@ -1,0 +1,13 @@
+# card: accessibility.md
+--- a/accessibility.md
++++ b/accessibility.md
+@@ -27,4 +27,8 @@
+ - Report only what the run showed; mark guesses as guesses.
+ ## Learned notes
+ <!-- Only this section is edited after runs. Cap 1500 characters. -->
+-(none yet)
++Round 3. Cloud runs draw about one picture a second, so use playtest-cloud/play.sh, which counts game frames, or a held key moves nobody. Set RES=1920x1080 and measure contrast in the picture.
++open_pause has volume, Classic look and Reduced effects, and no text size. CHANGE KEYS is behind open_controls and names a clash before it swaps.
++Hints on the bottom line stay until the step is done: waited 60 s, nothing went away.
++Weak spots so far: orange on cream in the truck's timetable (2.2 to 1), directions given only as compass words, prop texts over grass.
++Next: the timed coffee pour, the 90 s ticket, catch-the-spider and steering games with Reduced effects on, night on the farm, and the classic look (LOOK=0).
