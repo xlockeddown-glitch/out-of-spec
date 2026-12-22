@@ -494,8 +494,11 @@ func _check_dome() -> String:
 	GameState.tank_substrates["main"] = SAND
 	GameState.substrate_stock = {MOSS: 1}
 	GameState.substrates_changed.emit()
+	# The card has the bed while it is open, at the main tank.
+	Clickable.hovered = dome._terrarium_click
 	dome._process(0.0)
-	if not dome._molt_label.text.contains("Rust sand"):
+	Clickable.hovered = null
+	if not dome._molt_label.visible or not dome._molt_label.text.contains("Rust sand"):
 		problems.append("The dome readout does not name the main tank's bed.")
 	main.activate()
 	if not panel.visible or not RoverController.input_blocked:

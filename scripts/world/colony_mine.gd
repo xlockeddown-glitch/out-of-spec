@@ -238,7 +238,7 @@ func _draw_fan_crate(at: Vector3) -> void:
 	crate.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.78, 0.06, 0.66)), Vector3(0.0, 0.44, 0.0), MineLook.flat_mat(MineLook.RUST_IRON)))
 	var fan_ring := TunnelLook.cylinder(0.20, 0.14)
 	crate.add_child(TunnelLook.part(fan_ring, Vector3(0.0, 0.56, 0.0), MineLook.flat_mat(MineLook.LAMP_BRASS), Vector3(90.0, 0.0, 0.0)))
-	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.35, 0.0), MineLook.CRATE_LABEL))
+	crate.add_child(TunnelLook.label("FAN CRATE", Vector3(0.0, 1.75, 0.0), MineLook.CRATE_LABEL))
 	_depth_props.add_child(crate)
 
 

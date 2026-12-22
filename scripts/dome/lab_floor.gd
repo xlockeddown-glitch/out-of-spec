@@ -14,16 +14,19 @@ const SPACE_STEP: float = 1.25
 const FIRST_X: float = -1.95
 const BACK_Z: float = -3.25
 
-## [PLACEHOLDER] The signs' letters: an area's name, its size under it, and a station's sign.
-const PIXEL: float = 0.004
-const NAME_FONT: int = 52
-const SIZE_FONT: int = 40
-const NAME_Y: float = 1.74
-const SIZE_Y: float = 1.43
+## [PLACEHOLDER] The names over the spaces. How large an area is stands on the plan board alone.
 ## Left of the airlock they hang between the status panel and the consoles' own signs; right of
 ## it a little higher, over the pairing tank's.
-const RIGHT_UP: float = 0.14
-const STATION_PIXEL: float = 0.0062
+const NAME_Y: float = 1.62
+const RIGHT_UP: float = 0.17
+## Two names that would touch hang this far apart in height, half of it up and half down.
+const ROWS_M: float = 0.28
+const APART_M: float = 0.06
+## A sign's letters before ZoomLabel sizes them by the screen, and about how tall they come out
+## at the back wall, m.
+const PIXEL: float = 0.004
+const FONT: int = 48
+const WALL_EM_M: float = 0.242
 ## [PLACEHOLDER] The areas whose names are wider than their space at that size, as the wall has
 ## them; the plan board has them in full.
 const SHORT_NAMES: Dictionary[String, String] = {"soil moisture": "SOIL", "temperature": "TEMP"}
@@ -32,6 +35,7 @@ var _body_material: StandardMaterial3D
 var _pad_material: StandardMaterial3D
 var _teal_material: StandardMaterial3D
 var _amber_material: StandardMaterial3D
+var _hung_at: float = 1.0
 
 
 func _ready() -> void:
@@ -75,8 +79,39 @@ func rebuild() -> void:
 		var target: Dictionary = GameState.lab_size_record(int(GameState.lab_build.get("size", 0)))
 		for i: int in maxi(int(target.get("areas", 0)) - GameState.lab_spaces(), 0):
 			slots.append({ "kind": "building" })
+	var names: Array[ZoomLabel] = []
 	for i: int in slots.size():
-		_add_space(slots[i], Vector3(space_x(i, _layout_count(slots.size())), 0.0, BACK_Z))
+		_add_space(slots[i], Vector3(space_x(i, _layout_count(slots.size())), 0.0, BACK_Z), names)
+	_hang(names)
+
+
+## A larger text size needs the names further apart.
+func _process(_delta: float) -> void:
+	if not is_equal_approx(GameSettings.text_size(), _hung_at):
+		rebuild()
+
+
+## One row where the names have room beside each other, and up and down in turn where not.
+func _hang(names: Array[ZoomLabel]) -> void:
+	_hung_at = GameSettings.text_size()
+	var side: Array[ZoomLabel] = []
+	for i: int in names.size():
+		side.append(names[i])
+		if i + 1 == names.size() or signf(names[i + 1].position.x) != signf(names[i].position.x):
+			_hang_side(side)
+			side.clear()
+
+
+func _hang_side(side: Array[ZoomLabel]) -> void:
+	var wide: Callable = func(label: ZoomLabel) -> float:
+		return ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x / FONT * WALL_EM_M * _hung_at
+	var tight: bool = false
+	for i: int in range(1, side.size()):
+		var gap: float = side[i].position.x - side[i - 1].position.x
+		tight = tight or gap < (wide.call(side[i]) + wide.call(side[i - 1])) / 2.0 + APART_M
+	if tight:
+		for i: int in side.size():
+			side[i].position.y += ROWS_M * _hung_at * (0.5 if i % 2 == 0 else -0.5)
 
 
 ## Spaces are laid out as in the largest lab, so a space never moves as the
@@ -88,23 +123,21 @@ func _layout_count(drawn: int) -> int:
 	return most
 
 
-func _add_space(slot: Dictionary, at: Vector3) -> void:
+func _add_space(slot: Dictionary, at: Vector3, names: Array[ZoomLabel]) -> void:
 	var kind: String = slot["kind"]
+	var name_at: Vector3 = at + Vector3(0.0, NAME_Y + (RIGHT_UP if at.x > 0.0 else 0.0), 0.2)
 	if kind == "area":
 		_box(at + Vector3(0, 0.45, 0), Vector3(SPACE_WIDTH, 0.9, 0.7), _body_material)
 		_box(at + Vector3(0, 0.92, 0.2), Vector3(SPACE_WIDTH - 0.1, 0.04, 0.2), _teal_material)
 		if slot["first"]:
-			var size: String = GameState.lab_area_size(int(slot["spaces"])).to_upper()
-			var up := Vector3.UP * (RIGHT_UP if at.x > 0.0 else 0.0)
-			_label(at + up + Vector3(0, NAME_Y, 0.2), area_name(str(slot["discipline"])), TEAL, NAME_FONT)
-			_label(at + up + Vector3(0, SIZE_Y, 0.2), "%s AREA" % size, ScopeTheme.INK, SIZE_FONT)
+			names.append(_name(name_at, area_name(str(slot["discipline"])), TEAL))
 		return
 	var material: StandardMaterial3D = _pad_material if kind == "free" else _amber_material
 	# Free spaces are bare pads; work under way is a low amber frame.
 	var height: float = 0.04 if kind == "free" else 0.3
 	_box(at + Vector3(0, height / 2.0, 0), Vector3(SPACE_WIDTH, height, 0.7), material)
 	var text: String = { "free": "FREE", "refit": "CLEARING", "building": "BUILDING" }[kind]
-	_label(at + Vector3(0, 1.0, 0.2), text, Color(0.75, 0.78, 0.76) if kind == "free" else AMBER)
+	names.append(_name(name_at, text, Color(0.75, 0.78, 0.76) if kind == "free" else AMBER))
 
 
 func _box(at: Vector3, size: Vector3, material: StandardMaterial3D) -> void:
@@ -120,27 +153,28 @@ static func area_name(discipline: String) -> String:
 	return SHORT_NAMES.get(discipline, discipline.to_upper())
 
 
-## A station's sign, facing the camera: TunnelLook's label, small enough for a table of them.
+## A station's sign, facing the camera.
 static func station_sign(text: String, at: Vector3, color: Color) -> Label3D:
-	var made: Label3D = TunnelLook.label(text, at, color)
-	made.pixel_size = STATION_PIXEL
+	var made := ZoomLabel.new()
+	made.text = text
+	made.position = at
+	dress(made, color)
 	return made
 
 
-func _label(at: Vector3, text: String, color: Color, font_size: int = SIZE_FONT) -> void:
-	var label := Label3D.new()
-	label.text = text
-	label.position = at
-	label.pixel_size = PIXEL
-	label.font_size = font_size
-	# Drawn over the benches and terrarium in front, so every area reads.
-	label.no_depth_test = true
-	label.render_priority = 1
-	label.outline_render_priority = 0
-	label.outline_size = 10
-	label.modulate = color
-	label.outline_modulate = Color(0, 0, 0, 1)
-	add_child(label)
+## The dome's signs: ZoomLabel's one look, as large at the back wall as on the nearest table.
+static func dress(sign: ZoomLabel, color: Color) -> void:
+	sign.pixel_size = PIXEL
+	sign.font_size = FONT
+	sign.by_screen = true
+	ZoomLabel.dress(sign, color)
+	sign.add_to_group(ZoomLabel.GROUP)
+
+
+func _name(at: Vector3, text: String, color: Color) -> ZoomLabel:
+	var made: ZoomLabel = station_sign(text, at, color) as ZoomLabel
+	add_child(made)
+	return made
 
 
 static func _material(color: Color, glow: float = 0.0) -> StandardMaterial3D:

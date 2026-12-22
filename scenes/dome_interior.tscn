@@ -1,4 +1,4 @@
-[gd_scene load_steps=46 format=3]
+[gd_scene load_steps=47 format=3]
 
 [ext_resource type="Script" path="res://scripts/dome/dome_interior.gd" id="1_dome"]
 [ext_resource type="Script" path="res://scripts/dome/terrarium.gd" id="2_terr"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/cal_bench_ui.tscn" id="4_bench"]
 [ext_resource type="Script" path="res://scripts/world/model_slot.gd" id="5_slot"]
 [ext_resource type="Script" path="res://scripts/dome/lab_floor.gd" id="6_lab"]
+[ext_resource type="Script" path="res://scripts/world/zoom_label.gd" id="6_sign"]
 [ext_resource type="Script" path="res://scripts/ui/plan_board_ui.gd" id="7_plan"]
 [ext_resource type="Script" path="res://scripts/ui/kestrel_ui.gd" id="8_kestrel"]
 [ext_resource type="Script" path="res://scripts/world/inspectable.gd" id="30_inspect"]
@@ -393,6 +394,7 @@ modulate = Color(0.22, 0.88, 0.78, 1)
 text = "DOME PLAN BOARD"
 font_size = 64
 outline_size = 10
+script = ExtResource("6_sign")
 
 [node name="Sub" type="Label3D" parent="PlanBoard"]
 position = Vector3(0, -0.15, 0.08)
