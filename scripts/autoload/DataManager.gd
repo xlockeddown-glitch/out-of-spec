@@ -61,6 +61,7 @@ const DATA_FILES: Dictionary = {
 	&"form_t4": "res://data/form_t4.json",
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
+	&"quiet_house": "res://data/quiet_house.json",
 	&"ring": "res://data/ring.json",
 	&"bridge": "res://data/bridge.json",
 	&"vote": "res://data/vote.json",

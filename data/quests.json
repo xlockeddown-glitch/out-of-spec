@@ -1139,7 +1139,23 @@
       "steps": [
         {"id": "folder", "text": "Take 8 traceable as-founds from under Certainty Plus stickers. Your own instruments count, and so do customers' items from the job board.", "check": "count", "log": "certainty_log", "where": {"traceable": true}, "at_least": 8, "ever": true}
       ],
-      "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask. [PLACEHOLDER]"} }
+      "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask. [PLACEHOLDER]"} },
+    {"id": "everything_is_lovely", "kind": "story", "giver": "odalys", "title": "Everything Is Lovely", "scope": "farm", "gates": {"quest_done": "read_the_probe", "lab_level": 24, "band": "Trusted"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/everything_is_lovely_offer",
+      "steps": [
+        {"id": "arrive", "text": "Walk to the Quiet House, north of the farm. Go in and read the green displays.", "check": "state_is", "state": "quiet_stage", "is": ["arrived", "letters", "asked", "watch", "tested", "fitted", "solved", "alarm_set"]},
+        {"id": "letters", "text": "Talk to Philippa and to Bertram, then count the letters in the post room.", "check": "state_is", "state": "quiet_stage", "is": ["letters", "asked", "watch", "tested", "fitted", "solved", "alarm_set"]},
+        {"id": "ask", "text": "Ask Hush for the real numbers. Then ask again.", "check": "state_is", "state": "quiet_stage", "is": ["asked", "watch", "tested", "fitted", "solved", "alarm_set"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/everything_is_lovely_done"}},
+    {"id": "the_meter_that_cant_shout", "kind": "story", "giver": "odalys", "title": "The Meter That Can’t Shout", "scope": "farm", "gates": {"quest_done": "everything_is_lovely"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/the_meter_that_cant_shout_offer",
+      "steps": [
+        {"id": "watch", "text": "Look at the radiation meter in the Quiet House and open its case.", "check": "state_is", "state": "quiet_stage", "is": ["watch", "tested", "fitted", "solved", "alarm_set"]},
+        {"id": "test", "text": "Put the source at 4 m, 2 m and 1 m, and read the dial each time.", "check": "state_is", "state": "quiet_stage", "is": ["tested", "fitted", "solved", "alarm_set"]},
+        {"id": "dead", "text": "Work out how long the meter is deaf after each click.", "check": "state_is", "state": "quiet_stage", "is": ["fitted", "solved", "alarm_set"]},
+        {"id": "most", "text": "Work out the most the meter can ever show.", "check": "state_is", "state": "quiet_stage", "is": ["solved", "alarm_set"]},
+        {"id": "alarm", "text": "Set the bell so that it rings at the shelter call.", "check": "state_is", "state": "quiet_stage", "is": ["alarm_set"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}}
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",

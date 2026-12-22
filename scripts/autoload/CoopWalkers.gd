@@ -72,6 +72,7 @@ const ON_FOOT: Array[StringName] = [
 	&"ring_step", &"ring_answer",
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",
+	&"quiet_step", &"quiet_answer",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
@@ -135,6 +136,8 @@ var _zone_day: int = 0
 ## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
 ## out or leave the game (slice 420). A load keeps it: somebody may be standing down there.
 var _hatch_pass: Dictionary = {}
+## Host: the same for the Quiet House and its front door (slice 422).
+var _house_pass: Dictionary = {}
 
 
 func _ready() -> void:
@@ -807,11 +810,14 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 func leave_area(player_id: String) -> void:
 	WalkPuzzles.forget_player(player_id)
 	var from_b_shift: bool = is_in_area(player_id, BShift.ID)
+	var from_quiet_house: bool = is_in_area(player_id, QuietHouse.ID)
 	if in_area.erase(player_id):
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
 		if from_b_shift:
 			_up_the_ladder(player_id)
+		if from_quiet_house:
+			_out_of_the_house(player_id)
 		if player_id == farm.local_player_id and _is_guest():
 			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, ""])
 
@@ -837,6 +843,26 @@ func open_hatch(player_id: String) -> void:
 func _may_enter_b_shift(player_id: String, area: WalkArea, at: Vector3) -> bool:
 	return _hatch_pass.has(player_id) and SticksCase.is_open(farm) \
 		and farm.place_of(player_id) == ZonePresence.FARM and BShift.on_floor(area, at)
+
+
+## Host: a guest who leaves the Quiet House stands in front of its door, on foot, in the same
+## way (slice 422).
+func _out_of_the_house(player_id: String) -> void:
+	if _is_guest() or player_id == farm.local_player_id or player_id not in farm.players_present():
+		return
+	if farm.place_of(player_id) == ZonePresence.FARM:
+		stand(player_id, QuietHouse.door_spot(farm.dug), Time.get_ticks_msec() + ARRIVAL_MS)
+
+
+## Host: `player_id` asked at the front door and may go into the Quiet House.
+func open_quiet_door(player_id: String) -> void:
+	_house_pass[player_id] = true
+
+
+## Host: the Quiet House is entered on foot, and any floor cell will do, as in B Shift.
+func _may_enter_quiet_house(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	return _house_pass.has(player_id) and QuietCase.stage_of(farm) != "" \
+		and farm.place_of(player_id) == ZonePresence.FARM and QuietHouse.on_floor(area, at)
 
 
 ## The bench end goes back to Tibby when its holder leaves (slice 376).
@@ -879,6 +905,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	var area_id: String = pose[5]
 	if area_id == "":
 		_hatch_pass.erase(player_id)
+		_house_pass.erase(player_id)
 		leave_area(player_id)
 		return
 	var area: WalkArea = WalkArea.get_area(area_id)
@@ -948,6 +975,8 @@ func _area_entries() -> Dictionary:
 func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
 	if area.id == BShift.ID:  # slice 420
 		return _may_enter_b_shift(player_id, area, at)
+	if area.id == QuietHouse.ID:  # slice 422
+		return _may_enter_quiet_house(player_id, area, at)
 	if is_out(player_id):
 		return false
 	var entry: Array = _area_entries().get(area.id, [])
@@ -1147,6 +1176,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 func _on_player_left(player_id: String) -> void:
 	_hatch_pass.erase(player_id)
+	_house_pass.erase(player_id)
 	leave_area(player_id)
 	on_moon.erase(player_id)
 	_go_in(player_id)

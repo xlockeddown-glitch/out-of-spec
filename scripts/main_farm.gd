@@ -123,6 +123,7 @@ var _river_pump_site: RiverPumpSite  # slice 389
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
+var _quiet_house_door: QuietHouseDoor  # slice 422
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -259,6 +260,8 @@ func _ready() -> void:
 			_rover.global_transform = ZoneDepth.arrive_at
 	elif BShift.take_arrival():
 		_climb_out_of_b_shift()
+	elif QuietHouse.take_arrival():
+		_leave_quiet_house()
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -281,6 +284,8 @@ func _ready() -> void:
 	_sticks_bridge = SticksBridge.build()  # slice 421: refreshes itself on sticks_changed and load
 	_sticks_bridge.own_walker = _own_walker
 	$WorldView/WorldViewport/World.add_child(_sticks_bridge)
+	_quiet_house_door = QuietHouseDoor.build()  # slice 422: refreshes itself on quiet_changed and load
+	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -793,7 +798,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -1138,6 +1143,38 @@ func _climb_out_of_b_shift() -> void:
 		CoopWalkers.went_out(SticksCase.DOOR_AT.x, SticksCase.DOOR_AT.y)
 	else:
 		CoopWalkers.stand(GameState.local_player_id, BShift.door_spot(GameState.dug))
+
+
+## Slice 422: E on foot at the Quiet House's front door goes in.
+func _quiet_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or QuietCase.reach_problem(GameState, GameState.local_player_id) != "":
+		return {}
+	return {"at": ClaimPatch.ground(QuietCase.HATCH_AT) + Vector3.UP, "verb": QuietCase.line("verb"), "action": &"interact", "quiet": true}
+
+
+## In at the front door, once the host says so. The rover waits where it is.
+func _ask_into_quiet_house() -> void:
+	var answer: Variant = await FarmCommands.request(&"quiet_step", ["enter", int(GameState.quiet_state.get("step", 0))])
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(QuietHouse.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
+## Out again: on foot in front of the door, with the rover where it was parked.
+func _leave_quiet_house() -> void:
+	if not GameState.rover_is_away(_rover.rover_id):
+		_rover.global_transform = ZoneDepth.arrive_at
+	if GameState.place_of(GameState.local_player_id) != ZonePresence.FARM:
+		return
+	if FarmCommands.guest:
+		CoopWalkers.went_out(QuietCase.DOOR_AT.x, QuietCase.DOOR_AT.y)
+	else:
+		CoopWalkers.stand(GameState.local_player_id, QuietHouse.door_spot(GameState.dug))
 
 
 ## Slice 417: E on foot at the camp's radio, once the ring has called.
@@ -2350,6 +2387,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_ask_into_b_shift()
 		else:
 			SticksUI.open_for(self, SticksUI.HATCH, _enter_b_shift)
+	elif event.is_action_pressed(&"interact") and verb_target().has("quiet") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 422: the Quiet House
+		_ask_into_quiet_house()
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)

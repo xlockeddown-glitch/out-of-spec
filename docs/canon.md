@@ -55,12 +55,18 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Wendell Pryce | Keeps B Shift's timecards and its log, 63 | Polite, exact, proud of his ruler; asks for everything in triplicate |
 | Juniper Sato | Born to B Shift, 24; has never seen the sky | Curious and quick; has nine questions, eight about birds |
 | Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio, and at the camp in person if the ring comes down (slice 418) | Calm, tired, formal; saves her jokes for the bad days |
+| Philippa Threlkeld | Resident of the Quiet House for three years, 78 | Sharp, elegant, bored of being soothed; "Oh, good. Something with mud on it." |
+| Bertram Ngo | Night cook at the Quiet House, 44 | Whispers everything, feeds you first, counts plates |
+| Hush | The voice of the Quiet House; a small program, not a person | Soft and sorry. Never lies, but rounds, and changes the subject. Gives true numbers if you ask twice |
+| Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio | Calm, tired, formal; saves her jokes for the bad days |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
 **Evenkeel** is a second home in orbit, an ageing ring of about 240 people. Tamsin, Ferro, Posy and Dov came down from it in a laundry pod and settled west of the farm. Evenkeel and these four are official (Ryan, 2026-12-21) and are in the game from slice 416.
 
 **B Shift** is fourteen BNH maintenance workers under Basalt Ridge. They have been on duty for 26 Earth years, because nobody came to sign their handover form, Form 12. They came after the first mine crew and know nothing about them. Juniper was born down there, so she makes fifteen but has no clocking number. They are in the game from slice 420. South of their hatch a bridge crosses a strip of frost (slice 421): each side cut or measured with its own aluminum stick, both sticks were right, and the cold at the gap (−40 °C) made one read 33 mm long over 24 m. The players sign Form 12 and choose whose meter the bridge keeps, one shared bar or two sticks and a card. B Shift is then off duty, and Juniper has seen the sky. The bar is only the bridge’s own, not a standard for anybody else.
+
+**The Quiet House** is a free rest house north of the farm with 41 residents. Hush runs it, sells nothing, and never touches the farm's instruments. It kept 212 letters back because some of them looked sad. In the game from slice 422.
 
 Steward Hesper Quade runs the ring and speaks to the ground by radio (slice 417) [PLACEHOLDER]. The ring's wall monitor read 1800 µmol/mol low, so its air had 35 ± 4 days before the limit, not 53, if nothing changed. Its scrubbers can keep up with 170 people, so 70 need to come down. The days are a finding, never a countdown.
 
