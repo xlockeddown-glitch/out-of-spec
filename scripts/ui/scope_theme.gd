@@ -58,9 +58,13 @@ const FOCUS_GLOW: int = 12
 ## Opening a panel [PLACEHOLDER]: at most 150 ms.
 const OPEN_SECONDS: float = 0.12
 
-## The font files of the two roles [PLACEHOLDER]. Change one, then call reset().
-static var display_font_path: String = ""
+## The font files of the two roles: VT323 for the bench, readings, keys and headings
+## (assets/fonts/vt323/OFL.txt); "" is the engine's font. Change one, then call reset().
+static var display_font_path: String = "res://assets/fonts/vt323/VT323-Regular.ttf"
 static var body_font_path: String = ""
+## Each file's pixel design size: text is drawn at whole multiples of it. 0 is off.
+static var display_pixel_size: int = 25
+static var body_pixel_size: int = 0
 
 static var _theme: Theme
 static var _calibration_theme: Theme
@@ -74,7 +78,7 @@ static func theme() -> Theme:
 	return _theme
 
 
-## The same look with the display font throughout: the bench and its games.
+## The same look with the display font throughout: the games built on BenchGame.
 static func calibration_theme() -> Theme:
 	if _calibration_theme == null:
 		_calibration_theme = theme().duplicate() as Theme
@@ -82,7 +86,7 @@ static func calibration_theme() -> Theme:
 	return _calibration_theme
 
 
-## Only the display font, for the games that keep the engine's own styles.
+## Only the display font: laid over the bench and the games that keep their own styles.
 static func calibration_fonts() -> Theme:
 	if _calibration_fonts == null:
 		_calibration_fonts = Theme.new()
@@ -90,12 +94,20 @@ static func calibration_fonts() -> Theme:
 	return _calibration_fonts
 
 
+## A heading's size: the next whole multiple of the pixel size, so it never draws
+## smaller than asked. The pixel font's letters are short for their size.
+static func title_size(base: int) -> int:
+	if display_pixel_size <= 0:
+		return base
+	return ceili(float(base) / display_pixel_size) * display_pixel_size
+
+
 static func display_font() -> Font:
-	return _role_font(display_font_path)
+	return _role_font(display_font_path, display_pixel_size)
 
 
 static func body_font() -> Font:
-	return _role_font(body_font_path)
+	return _role_font(body_font_path, body_pixel_size)
 
 
 ## Forgets the built themes, so the next call reads the font paths again.
@@ -107,7 +119,7 @@ static func reset() -> void:
 
 
 ## A role's font, with the engine's font behind it for characters it lacks.
-static func _role_font(path: String) -> Font:
+static func _role_font(path: String, pixel_size: int) -> Font:
 	if path == "":
 		return ThemeDB.fallback_font
 	var file: FontFile = (load(path) as FontFile).duplicate() as FontFile
@@ -115,7 +127,12 @@ static func _role_font(path: String) -> Font:
 	file.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	file.hinting = TextServer.HINTING_NONE
 	file.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	if pixel_size > 0:
+		file.fixed_size = pixel_size
+		file.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_INTEGER_ONLY
 	var out := FontVariation.new()
+	# Equal-width digits, so a changing reading does not jump about.
+	out.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 	out.base_font = file
 	out.fallbacks = [ThemeDB.fallback_font]
 	return out

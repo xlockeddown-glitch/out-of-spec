@@ -56,6 +56,18 @@ func test_keyboard_key_labels_fit_their_keys() -> String:
 	return problem
 
 
+func test_keys_and_headings_are_pixel_and_long_text_plain() -> String:
+	var theme: Theme = ScopeTheme.theme()
+	for type: StringName in [&"Button", &"OptionButton", &"CheckButton", ScopeTheme.TITLE, ScopeTheme.PHONE_KEY]:
+		if not theme.has_font(&"font", type) or theme.get_font(&"font", type).get_font_name() != "VT323":
+			return "%s is not drawn in the pixel font" % type
+	if theme.default_font.get_font_name() == "VT323":
+		return "long text is drawn in the pixel font"
+	if ScopeTheme.calibration_theme().default_font.get_font_name() != "VT323":
+		return "the bench is not drawn in the pixel font"
+	return ""
+
+
 ## The non-ASCII characters in the data, the scripts' strings and the scenes.
 func _used_characters() -> String:
 	var seen: Dictionary = {}

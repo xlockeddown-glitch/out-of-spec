@@ -194,6 +194,10 @@ func _ready() -> void:
 	_slot_spool_button.size_flags_stretch_ratio = 1.35
 	for button: Button in [_slot_spool_button, _wrap_encoder_button]:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# The pixel font is too wide for the spool and dome keys to share a row on one
+	# line each, so that pair keeps the plain font.
+	for button: Button in [_slot_spool_button, _dome_button]:
+		button.add_theme_font_override(&"font", ThemeDB.fallback_font)
 	_drift_value.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tolerance_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tolerance_label.tooltip_text = MPE_TERM + "\n" + ACCEPT_TERM
@@ -278,6 +282,9 @@ func _ready() -> void:
 	_fuel_label.name = "FuelLabel"
 	_fuel_label.text = "FUEL  --"
 	_battery_label.add_sibling(_fuel_label)
+	var reading_font: Font = ScopeTheme.display_font()
+	for reading: Label in [_drift_value, _lag_label, _speed_label, _battery_label, _fuel_label]:
+		reading.add_theme_font_override(&"font", reading_font)
 	_lights_label = _credibility_label.duplicate()
 	_lights_label.name = "LightsLabel"
 	_lights_label.hide()

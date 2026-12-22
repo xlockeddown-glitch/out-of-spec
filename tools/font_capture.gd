@@ -3,7 +3,7 @@ extends SceneTree
 ## Needs a window and its own user folder, so no save is touched:
 ##   APPDATA=<dir> LOCALAPPDATA=<dir> godot --path . --resolution 1920x1080 \
 ##     --script res://tools/font_capture.gd -- out=<abs dir> cute_look=1 \
-##     [font=res://... body_font=res://...]
+##     [font=res://... size=<design px> body_font=res://... body_size=<design px>]
 ## Game classes are loaded in _run: autoloads do not exist while this script compiles.
 
 const QUESTS: int = 6
@@ -26,8 +26,14 @@ func _run() -> void:
 			_out = arg.substr(4)
 		elif arg.begins_with("font="):
 			theme_script.set(&"display_font_path", arg.substr(5))
+		elif arg.begins_with("size="):
+			theme_script.set(&"display_pixel_size", int(arg.substr(5)))
+		elif arg.begins_with("body_size="):
+			theme_script.set(&"body_pixel_size", int(arg.substr(10)))
 		elif arg.begins_with("body_font="):
 			theme_script.set(&"body_font_path", arg.substr(10))
+	# An autoload has already built the theme: build it again with these fonts.
+	theme_script.call("reset")
 	if _out == "":
 		printerr("font_capture: need out=<abs dir>")
 		quit(1)

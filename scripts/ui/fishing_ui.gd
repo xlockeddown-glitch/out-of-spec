@@ -50,6 +50,7 @@ func _ready() -> void:
 	panel.add_child(column)
 	_title = Label.new()
 	_title.theme_type_variation = ScopeTheme.TITLE
+	_title.add_theme_font_size_override(&"font_size", 50)
 	column.add_child(_title)
 	if _log_mode:
 		_build_log(column)
