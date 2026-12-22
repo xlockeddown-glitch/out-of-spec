@@ -14,7 +14,7 @@ const FINDS: Dictionary = {
 	"daily_bram_ore": ["mine"],
 	"brams_ore_run": ["mine"],
 	"strays": ["catch"],
-	"beacon_run": ["place"],
+	"everybodys_map_is_wrong": ["sight", "mark", "dig"],
 	"two_lines_and_a_stake": ["stake"],
 	"first_barrel": ["setup", "sell"],
 }

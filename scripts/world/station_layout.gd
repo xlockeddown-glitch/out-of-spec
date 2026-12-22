@@ -155,6 +155,8 @@ static func site_at(id: String) -> Vector2:
 			return ClaimCase.PUDDLE_AT
 		"claim_board":
 			return ClaimCase.BOARD_AT
+		"buying_meter":
+			return ShortCase.SPOT
 		"river_bank":
 			return RIVER_BANK_AT
 		"lake_shore":

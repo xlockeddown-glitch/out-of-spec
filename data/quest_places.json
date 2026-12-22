@@ -16,6 +16,7 @@
     "claim_puddle": { "name": "Roz's rover" },
     "claim_board": { "name": "Claim board" },
     "roz_claim": { "name": "Roz's claim" },
+    "buying_meter": { "name": "Buying meter" },
     "river_bank": { "name": "West River" },
     "lake_shore": { "name": "Lake shore" },
     "river_pump": { "name": "River pump" },
@@ -74,6 +75,11 @@
     "intrinsic_silk": { "calibrations": "cal_lab" },
     "the_gate_key": { "prove": "tunnel_pad" },
     "two_sunsets": { "night": "tunnel_pad" },
+    "beacon_run": { "place": "tunnel_pad" },
+    "daily_orin_vents": { "samples": "tunnel_pad" },
+    "cool_hand": { "pass": "tunnel_pad" },
+    "everybodys_map_is_wrong": { "tell": "tunnel_pad" },
+    "short_measure": { "ask": "buying_meter", "check": "buying_meter", "weigh": "buying_meter", "name": "buying_meter", "settle": "buying_meter" },
     "old_props": { "shore": "mine_pad", "lift": "mine_pad" },
     "colonists_set": { "cases": "mine_pad" },
     "night_shift_in_the_mine": { "night": "mine_pad", "find": "mine_pad" },
@@ -103,7 +109,7 @@
     "daily_bram_ore": { "mine": "Buried ore." },
     "brams_ore_run": { "mine": "Buried ore." },
     "strays": { "catch": "A stray tarantula." },
-    "beacon_run": { "place": "Orin's stations." },
+    "everybodys_map_is_wrong": { "sight": "Orin's stations: the quest gives the bearings, walking them is the survey.", "mark": "The survey says where.", "dig": "The survey board says where, right or wrong." },
     "two_lines_and_a_stake": { "stake": "The seam: your two survey lines say where." },
     "first_barrel": { "setup": "A well: where it was drilled came from your own survey.", "sell": "The same well." }
   }
