@@ -454,6 +454,13 @@ func test_a_job_with_an_overdue_standard_is_no_evidence() -> String:
 		return "" if CertaintyCase.records(farm).is_empty() and QuestEngine.check_value(farm, step, [HOST] as Array[String]) == 0 else "It counted.")
 
 
+func test_an_as_found_shows_every_step_of_its_resolution() -> String:
+	for row: Array in [[1.0, 0], [0.5, 1], [0.1, 1], [0.25, 2], [0.05, 2], [0.01, 2], [0.001, 3]]:
+		if CertaintyCase.places_for(row[0]) != row[1]:
+			return "%s takes %d decimals." % [row[0], CertaintyCase.places_for(row[0])]
+	return ""
+
+
 # --- For the collapse, and saves --------------------------------------------------------
 
 func test_touched_is_what_nobody_has_calibrated_since() -> String:

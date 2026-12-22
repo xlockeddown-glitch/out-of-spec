@@ -196,7 +196,7 @@ func _refresh() -> void:
 		else:
 			button.pressed.connect(_ask.bind(id))
 		if row["stickered"]:
-			button.add_theme_color_override(&"font_color", CertaintyUI.GREEN)
+			button.add_theme_color_override(&"font_color", CertaintyUI.GREEN_ON_PAPER)
 		_rows.add_child(button)
 	if was == "" or not visible:
 		return

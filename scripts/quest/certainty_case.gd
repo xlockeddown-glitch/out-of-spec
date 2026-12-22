@@ -311,6 +311,14 @@ static func swap_offer(farm: Node, eligible: Array[Dictionary], day: int) -> Str
 	return ""
 
 
+## The decimals that show every step of `resolution`: two for 0.25, one for 0.1.
+static func places_for(resolution: float) -> int:
+	var places: int = 0
+	while places < 6 and not is_equal_approx(snappedf(resolution, pow(10.0, -places)), resolution):
+		places += 1
+	return places
+
+
 ## A customer's item with a sticker was calibrated: puts its as-found on the job's row. Drawn now
 ## and not before, so there is nothing to give away. Judged by the bench's own budget and rule.
 static func note_job(farm: Node, job: Dictionary, result: Dictionary) -> void:
@@ -331,7 +339,7 @@ static func note_job(farm: Node, job: Dictionary, result: Dictionary) -> void:
 	result["as_found"] = found
 	result["mpe"] = item.mpe
 	result["unit"] = " percentage points" if raw.contains("%") or raw.begins_with("percentage") else raw if raw == "°" else " " + raw
-	result["places"] = step_decimals(item.resolution)
+	result["places"] = places_for(item.resolution)
 	result["as_found_result"] = CalUncertainty.classify(found, item.mpe, limit)
 
 
