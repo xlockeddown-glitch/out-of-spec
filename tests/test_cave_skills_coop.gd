@@ -193,6 +193,59 @@ func test_a_load_forgets_the_visits_and_heaters_of_the_farm_before() -> String:
 	return "" if left else "A loaded farm kept the last one's guest visits or paid heaters."
 
 
+## The area's saved state with every door open, so every cache can be walked to.
+func _all_open(area: WalkArea) -> Dictionary:
+	var pry: Dictionary = {}
+	for bulkhead: Dictionary in area.bulkheads:
+		pry[str(bulkhead["id"])] = int(bulkhead["presses"])
+	var ids := func(entries: Array) -> Array: return entries.map(func(entry: Dictionary) -> String: return str(entry["id"]))
+	return { "levers": ids.call(area.levers), "solved": ids.call(area.doors) + ids.call(area.pieces),
+		"breakers": ids.call(area.breakers), "keypads": ids.call(area.keypads), "pry": pry }
+
+
+## The Scavenging and Archaeology in a gain (walking in for the first time pays other skills).
+func _finds(gain: Dictionary) -> Vector2i:
+	return Vector2i(gain.get("scavenging", 0), gain.get("archaeology", 0))
+
+
+## Every cache there is: 1 Scavenging, 1 Archaeology on top for a standard or decor in it whatever
+## else it holds, and the vent maze's far cache as before. Once, to the one who opened it.
+func test_every_cache_pays_for_its_rare_find_once() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var problems: Array[String] = []
+	var mixed: int = 0  # caches with a rare find and items: the ones that paid nothing
+	for area_id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(area_id)
+		for cache: Dictionary in area.caches:
+			var id: String = str(cache["id"])
+			var reward: Dictionary = cache["reward"]
+			var rare: bool = not reward.get("standards", []).is_empty() or not reward.get("decor", []).is_empty()
+			mixed += int(rare and reward.has("items"))
+			var expected := Vector2i(6 if area_id == VentMaze.ID and id == "c4" else 1, int(rare))
+			for player_id: String in [HOST_ID, GUEST_ID]:
+				var other: String = GUEST_ID if player_id == HOST_ID else HOST_ID
+				_set_row(mine, ["", area_id, _all_open(area)], player_id)
+				var was: Dictionary = _xp(farm, player_id)
+				var others: Dictionary = _xp(farm, other)
+				var answer: String = _do(host, mine, player_id, area, [&"loot_walk_cache", id])
+				if answer != "":
+					problems.append("%s %s: %s could not open it: %s" % [area_id, id, player_id, answer])
+				var got: Vector2i = _finds(_gain(farm, player_id, was))
+				if got != expected:
+					problems.append("%s %s: %s got %s Scavenging and Archaeology, not %s." % [area_id, id, player_id, got, expected])
+				for again: String in [player_id, other]:
+					if _do(host, mine, again, area, [&"loot_walk_cache", id]) == "":
+						problems.append("%s %s: opened twice." % [area_id, id])
+				if _finds(_gain(farm, player_id, was)) != got or _finds(_gain(farm, other, others)) != Vector2i.ZERO:
+					problems.append("%s %s: paid again, or to a friend." % [area_id, id])
+	if mixed != 14:
+		problems.append("%d caches hold a rare find and items, not 14." % mixed)
+	return _end_with("\n".join(problems))
+
+
 func test_a_guest_far_off_or_outside_earns_nothing() -> String:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)
@@ -380,6 +433,159 @@ func test_a_guest_s_explored_cells_pay_as_the_host_s_map_does() -> String:
 		return _end_with("The maze must be big enough to test: %d cells." % cells.size())
 	var got: Dictionary = _gain(farm, GUEST_ID, was)
 	return _end_with("" if got == { "navigation": expected, "spelunking": expected } else "%d cells pay %d each, not %s." % [cells.size(), expected, got])
+
+
+# --- Air and the vent map: used on the presser's own screen, so the guest says so and the host checks. ---
+
+## Every air station, air tank and map there is: [area id, object id, cell, the XP it pays].
+func _aids() -> Array[Array]:
+	var out: Array[Array] = []
+	for area_id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(area_id)
+		for refill: Dictionary in area.refills:
+			out.append([area_id, str(refill["id"]), refill["cell"], { "suit_ops": 1 }])
+		for cell: Vector2i in area.air_refills:
+			out.append([area_id, WalkAreaXp.tank_id(cell), cell, { "suit_ops": 1 }])
+		for piece: Dictionary in area.pieces:
+			if piece["kind"] == "map":
+				out.append([area_id, str(piece["id"]), piece["cell"], { "navigation": 3 }])
+	return out
+
+
+func _use(host: Node, player_id: String, area_id: String, object_id: String) -> String:
+	return str(host.commands.execute(player_id, &"use_walk_aid", [area_id, object_id]))
+
+
+func test_a_friend_is_paid_for_air_and_the_map_once_a_visit() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var problems: Array[String] = []
+	var kinds: Dictionary = {}
+	for aid: Array in _aids():
+		var area: WalkArea = WalkArea.get_area(aid[0])
+		WalkAreaXp.forget()
+		_set_row(mine, ["", aid[0], _all_open(area)], GUEST_ID)
+		_stand(mine, GUEST_ID, area, _beside(farm.walk_area_state(area.id), aid[2]))
+		var was: Dictionary = _xp(farm, GUEST_ID)
+		var others: Dictionary = _xp(farm, HOST_ID)
+		var answer: String = _use(host, GUEST_ID, aid[0], aid[1])
+		if answer != "" or _gain(farm, GUEST_ID, was) != aid[3]:
+			problems.append("%s %s: \"%s\", earned %s, not %s." % [aid[0], aid[1], answer, _gain(farm, GUEST_ID, was), aid[3]])
+		for turn: int in 5:
+			_use(host, GUEST_ID, aid[0], aid[1])
+		if _gain(farm, GUEST_ID, was) != aid[3]:
+			problems.append("%s %s: paid again in one visit: %s" % [aid[0], aid[1], _gain(farm, GUEST_ID, was)])
+		if not _gain(farm, HOST_ID, others).is_empty():
+			problems.append("%s %s: the host was paid for it." % [aid[0], aid[1]])
+		kinds[aid[0] + str(aid[3])] = true
+	if kinds.size() != 3:
+		problems.append("Olympus has air, the vent maze air and a map: found %s." % [kinds.keys()])
+	return _end_with("\n".join(problems))
+
+
+func test_air_and_map_from_afar_outside_or_made_up_pay_nothing() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var problems: Array[String] = []
+	for aid: Array in _aids():
+		var area: WalkArea = WalkArea.get_area(aid[0])
+		_set_row(mine, ["", aid[0], _all_open(area)], GUEST_ID)
+		var state: WalkAreaState = farm.walk_area_state(area.id)
+		var far: Vector2i = aid[2]
+		for cell: Vector2i in state.reachable(area.spawn_cell):
+			if (cell - aid[2]).length_squared() > (far - aid[2]).length_squared():
+				far = cell
+		_stand(mine, GUEST_ID, area, far)
+		var was: Dictionary = _xp(farm, GUEST_ID)
+		if _use(host, GUEST_ID, aid[0], aid[1]) != "Too far.":
+			problems.append("%s %s: used from %s." % [aid[0], aid[1], far])
+		_stand(mine, GUEST_ID, area, _beside(state, aid[2]))
+		for wrong: String in ["", "nothing", "air:(0, 0)", "c0", "l0"]:
+			if _use(host, GUEST_ID, aid[0], wrong) == "":
+				problems.append("%s: \"%s\" is no air or map." % [aid[0], wrong])
+		if _use(host, GUEST_ID, "no_such_area", aid[1]) == "" or _use(host, GUEST_ID, IceCrawl.ID, aid[1]) == "":
+			problems.append("%s: used in another area." % aid[1])
+		mine.leave_area(GUEST_ID)
+		if _use(host, GUEST_ID, aid[0], aid[1]) == "":
+			problems.append("%s %s: used from outside." % [aid[0], aid[1]])
+		if not _gain(farm, GUEST_ID, was).is_empty():
+			problems.append("%s %s: paid %s." % [aid[0], aid[1], _gain(farm, GUEST_ID, was)])
+	return _end_with("\n".join(problems))
+
+
+## The same visit that levels and cells count by: in and out at once does not start another.
+func test_air_pays_again_on_a_new_visit_only() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var area: WalkArea = WalkArea.get_area(OlympusCrawl.ID)
+	farm.walk_areas[area.id] = _all_open(area)
+	var refill: Dictionary = area.refills[0]
+	var beside: Vector2i = _beside(farm.walk_area_state(area.id), refill["cell"])
+	var paid: Array[int] = []
+	for began: int in [1000000, 1000000 + WalkAreaXp.SAME_VISIT_MS - 1, 1000000 + LATER_MS]:
+		mine.leave_area(GUEST_ID)
+		_at_hatch(mine, area.id, began)
+		_walk(mine, area, area.spawn_cell, began)
+		_stand(mine, GUEST_ID, area, beside)
+		_use(host, GUEST_ID, area.id, str(refill["id"]))
+		paid.append(int(_xp(farm, GUEST_ID).get("suit_ops", 0)))
+	return _end_with("" if paid == [1, 1, 2] else "Once a visit: 1, 1, 2, not %s." % [paid])
+
+
+## A guest's screen asks the host, whatever the host says keeps the air and the map, and earns nothing here.
+func test_a_guest_s_screen_asks_and_keeps_its_air_and_map() -> String:
+	var held: Dictionary = { "walk_areas": GameState.walk_areas.duplicate(true), "player_skill_xp": GameState.player_skill_xp.duplicate(true) }
+	var held_link: Array = [FarmCommands.guest, FarmCommands.remote, CoopSession._accepted]
+	var asked: Array = []
+	var problems: Array[String] = []
+	GameState.walk_areas = {}
+	GameState.player_skill_xp = {}
+	for area_id: String in [OlympusCrawl.ID, VentMaze.ID]:
+		var scene: WalkAreaScene = _scene(area_id)
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			asked.append([action, arguments])
+			return "Too far."
+		CoopSession._accepted = true
+		if area_id == OlympusCrawl.ID:
+			var refill: Dictionary = scene.area.refills[0]
+			scene.walker.global_position = scene.area.cell_to_world(refill["cell"])
+			scene.state.air_used_s = 50.0
+			scene._on_refill(str(refill["id"]))
+			if asked != [[&"use_walk_aid", [area_id, str(refill["id"])]]] or scene.state.air_used_s != 0.0 or not "Air refilled" in scene._hint.text:
+				problems.append("Air station: asked %s, %.0f s used, said \"%s\"." % [asked, scene.state.air_used_s, scene._hint.text])
+		else:
+			var tank: Vector2i = scene.area.air_refills[0]
+			scene.walker.global_position = scene.area.cell_to_world(tank)
+			var press: Array = scene._interactions["air:%s" % tank]
+			(press[0] as Callable).call()
+			if not asked.is_empty():
+				problems.append("A full suit takes no air, so nothing is asked: %s" % [asked])
+			scene.state.air_used_s = 20.0
+			(press[0] as Callable).call()
+			var pieces: Array = scene.area.pieces.filter(func(piece: Dictionary) -> bool: return piece["kind"] == "map")
+			for turn: int in 2:
+				scene._reveal_map()
+			if asked != [[&"use_walk_aid", [area_id, WalkAreaXp.tank_id(tank)]], [&"use_walk_aid", [area_id, str(pieces[0]["id"])]]] \
+					or scene.state.air_used_s != 0.0 or not scene.mapped:
+				problems.append("Tank and map: asked %s, %.0f s used, mapped %s." % [asked, scene.state.air_used_s, scene.mapped])
+		asked.clear()
+		CoopSession._accepted = held_link[2]
+		FarmCommands.guest = held_link[0]
+		FarmCommands.remote = held_link[1]
+		scene.free()
+	if not GameState.player_skill_xp.is_empty():
+		problems.append("A guest's screen gives no XP itself: %s" % [GameState.player_skill_xp])
+	for field: String in held:
+		GameState.set(field, held[field])
+	CoopWalkers.forget()
+	return "\n".join(problems)
 
 
 # --- The host's own run, through the scene, pays what it always did. --------------
