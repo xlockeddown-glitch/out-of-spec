@@ -72,6 +72,17 @@ func _press(world: ClaimWorld, screen: GroundfallUI, key: String, live: Array, s
 	return ""
 
 
+## The same wrong answer pressed again shows its hint again and costs nothing.
+func _again(world: ClaimWorld, screen: GroundfallUI, key: String, live: Array) -> String:
+	var hint: String = screen._message.text
+	var hour: float = GameClock.elapsed_days
+	screen._message.text = ""
+	var why: String = await _press(world, screen, key, live, "bad")
+	if why == "" and (GameClock.elapsed_days - hour) * GameClock.HOURS_PER_DAY > 0.5:
+		why = "'%s' pressed again should not cost another hour." % key
+	return why if why != "" or screen._message.text == hint else "'%s' pressed again should give the same hint." % key
+
+
 func test_e_at_the_hatch_opens_the_card_and_plays_it_through() -> String:
 	return await _on_the_farm(_play)
 
@@ -113,6 +124,8 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 	if why == "" and (GameClock.elapsed_days <= hour or screen._message.text == ""):
 		why = "A wrong answer should cost time and say why."
 	if why == "":
+		why = await _again(world, screen, "send", ["zero", "send"] + FIT)
+	if why == "":
 		why = await _press(world, screen, "zero", ["send"] + FIT, "read")
 	if why == "" and screen._ppm != 5710:
 		why = "The sum should start from the monitor's reading, not %d." % screen._ppm
@@ -127,6 +140,8 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 		why = "The card should show the corrected reading: %s" % GroundfallUI.true_text("shelter")
 	if why == "":
 		why = await _press(world, screen, "battery", GroundfallCase.WHYS, "bad")
+	if why == "":
+		why = await _again(world, screen, "battery", GroundfallCase.WHYS)
 	if why == "":
 		why = await _press(world, screen, "pressure", ["sign"], "good")
 	if why == "":

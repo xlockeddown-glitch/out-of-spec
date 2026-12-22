@@ -24,6 +24,8 @@ var _blocked_before: bool
 var _focus_before: Control
 var _closing: bool = false
 var _busy: bool = false
+## Wrong answers this player has paid for, with what was said. Pressing one again is free.
+var _wrong: Dictionary[String, Dictionary] = {}
 ## Already camped when the screen opened, so it greets instead of showing the landing.
 var _camped_before: bool = false
 var _choice: String = ""
@@ -381,11 +383,18 @@ func _step(job: String) -> void:
 
 
 func _send_fit() -> void:
-	_ask(FarmCommands.request.bind(&"groundfall_answer", ["fit", _choice, _ppm, _card_step()]))
+	_answer("fit", _choice, _ppm)
 
 
-func _answer(question: String, choice: String) -> void:
-	_ask(FarmCommands.request.bind(&"groundfall_answer", [question, choice, 0, _card_step()]))
+## The count of readings is part of the answer, since a new reading can change the hint.
+func _answer(question: String, choice: String, ppm: int = 0) -> void:
+	if _busy or _closing:
+		return
+	var tried: String = "%s %s %d %d" % [question, choice, ppm, GameState.groundfall_state.get("reads", []).size()]
+	if _wrong.has(tried):
+		_show_answer(_wrong[tried])
+	else:
+		_ask(FarmCommands.request.bind(&"groundfall_answer", [question, choice, ppm, _card_step()]), tried)
 
 
 ## Which card the player acted on: the host refuses a press on an older one.
@@ -394,7 +403,7 @@ func _card_step() -> int:
 
 
 ## The jobs wait while the host answers.
-func _ask(request: Callable) -> void:
+func _ask(request: Callable, tried: String = "") -> void:
 	if _busy or _closing:
 		return
 	_busy = true
@@ -404,11 +413,17 @@ func _ask(request: Callable) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
+	if tried != "" and answer is Dictionary and answer.get("sound", "") == "bad":
+		_wrong[tried] = answer
+	_show_answer(answer)
+	_refresh()
+
+
+func _show_answer(answer: Variant) -> void:
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
 		_sound.stream = SOUNDS[answer.sound]
 		_sound.play()
-	_refresh()
 
 
 func _input(event: InputEvent) -> void:
