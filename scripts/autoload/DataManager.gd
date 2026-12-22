@@ -89,6 +89,7 @@ const DATA_FILES: Dictionary = {
 	&"pairing": "res://data/pairing.json",
 	&"spider_care": "res://data/spider_care.json",
 	&"decor": "res://data/decor.json",
+	&"finishes": "res://data/finishes.json",
 	&"quest_places": "res://data/quest_places.json",
 	&"coffee_truck": "res://data/coffee_truck.json",
 }
@@ -161,6 +162,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"": ["name", "position"],
 	},
 	&"substrates": { "substrates": ["name", "price", "likes"] },
+	&"finishes": { "finishes": ["kind", "name", "price", "line"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"fish": {
 		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],
