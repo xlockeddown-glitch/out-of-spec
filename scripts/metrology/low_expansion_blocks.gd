@@ -74,7 +74,7 @@ static func count_in(found: Array) -> int:
 
 
 ## The calibration interval in days of the block in `cell`, where an ordinary block's
-## is `ordinary_days`. No gauge block comes due yet, so nothing calls this but tests.
+## is `ordinary_days`. No gauge block comes due (Ryan: keep them as they are), so only tests call this.
 static func interval_days(cell: Vector2i, ordinary_days: int) -> int:
 	return roundi(ordinary_days * number("interval_multiplier")) if is_low_expansion(cell) else ordinary_days
 
