@@ -14,6 +14,8 @@ const PUBLIC_IP_URL: String = "https://api.ipify.org"
 const PUBLIC_IP_TIMEOUT_S: float = 4.0
 const MAX_ADDRESS_LINES: int = 4
 const SHARED_CREDITS_LINE: String = "Everyone here spends the same shared credits."
+## [PLACEHOLDER] The bed button's second press, alone. The actions menu has the same verb (EndDayPage).
+const BED_AGAIN: String = "PRESS AGAIN TO END THE DAY"
 ## [PLACEHOLDER] Said when the public address could not be looked up.
 const PUBLIC_HOW_TO: String = "search \"what is my IP\""
 ## [PLACEHOLDER] Said to a host or a player on their own: the title screen is reached by quitting.
@@ -36,6 +38,8 @@ var _lookup_id: int = 0
 var public_ip_fetcher: Callable = Callable()
 ## What the bed button last said, shown as its own line.
 var _bed_note: String = ""
+## Alone the bed button ends the day at once, so it is pressed twice: true after the first.
+var _bed_armed: bool = false
 
 
 func _ready() -> void:
@@ -73,6 +77,7 @@ func _ready() -> void:
 	column.add_child(buttons)
 	_bed = PlanBoardUI._button("")
 	_bed.pressed.connect(_on_bed)
+	_bed.focus_exited.connect(func() -> void: _bed_armed = false)
 	buttons.add_child(_bed)
 	_action = PlanBoardUI._button("")
 	_action.pressed.connect(_on_action)
@@ -116,6 +121,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	_problem = ""
 	_bed_note = ""
+	_bed_armed = false
 	_addresses = local_addresses()
 	_refresh()
 	_panel.show()
@@ -136,7 +142,7 @@ func _refresh() -> void:
 	if not FarmCommands.guest:
 		_about.text += "\n\n" + JOIN_LINE % JOIN_BUTTON
 	_bed.visible = true
-	_bed.text = "GET UP" if GameState.local_player_id in CoopBeds.in_bed else "GO TO BED"
+	_bed.text = "GET UP" if GameState.local_player_id in CoopBeds.in_bed else (BED_AGAIN if _bed_armed else "GO TO BED")
 	var here: String = CoopBeds.here_refusal()
 	_bed.disabled = here != "" and not GameState.local_player_id in CoopBeds.in_bed
 	_about.text += "\n\n" + bed_text(FarmCommands.guest or CoopBeds.together(), CoopSession.is_hosting())
@@ -151,7 +157,10 @@ func _refresh() -> void:
 func _on_bed() -> void:
 	if GameState.local_player_id in CoopBeds.in_bed:
 		_bed_note = str(await FarmCommands.request(&"get_up"))
+	elif not _bed_armed and not FarmCommands.guest and not CoopBeds.together():
+		_bed_armed = true
 	else:
+		_bed_armed = false
 		_bed_note = str(await FarmCommands.request(&"go_to_bed"))
 	if _panel.visible:
 		_refresh()
