@@ -9,7 +9,7 @@ extends RefCounted
 ## because a gauge is out would give its drift away: `due_ahead` goes by due days,
 ## certificates and what the bench would answer.
 
-const CHECKS: Array[String] = ["due_ahead", "feed_for", "animal_gifts", "dishes_ready", "people_to_greet", "own_rover_repair", "deposit_open"]
+const CHECKS: Array[String] = ["due_ahead", "feed_for", "animal_gifts", "dishes_ready", "people_to_greet", "own_rover_repair", "deposit_open", "strays_loose", "landing_finds", "cache_shut"]
 ## Who can be talked to on any day, from the farm: they walk its rounds.
 const ALWAYS_ABOUT: Array[String] = ["bram", "lin"]
 
@@ -34,6 +34,13 @@ static func value(farm: Node, offer: Dictionary, player_id: String) -> int:
 			return int(own_rover_repair(farm, player_id))
 		"deposit_open":
 			return int(deposit_open(farm, str(offer.get("area", "")), str(offer.get("deposit", "")), player_id))
+		"strays_loose":
+			var caught: Array[int] = farm.strays_caught_today()
+			return PhobosServiceTunnel.stray_indices_for_day(GameClock.get_day_index()).filter(func(index: int) -> bool: return not index in caught).size()
+		"landing_finds":
+			return landing_finds(farm, str(offer.get("zone", "")), str(offer.get("kind", "")), player_id)
+		"cache_shut":
+			return int(farm.has_kestrel_proof(player_id) and not farm.deimos_cache_opened_today())
 	return 0
 
 
@@ -47,6 +54,11 @@ static func problem(offer: Dictionary) -> String:
 			var nodes: Array[Dictionary] = HandMining.nodes_for(str(offer.get("area", "")))
 			if not nodes.any(func(node: Dictionary) -> bool: return node["id"] == offer.get("deposit")):
 				return "its offer looks at a deposit there is none of."
+		"landing_finds":
+			if not str(offer.get("zone", "")) in [PhobosDepth.ZONE, DeimosDepth.ZONE, BeltDepth.ZONE]:
+				return "its offer looks for finds at a landing that has none."
+			if str(offer.get("zone", "")) == PhobosDepth.ZONE and not str(offer.get("kind", "")) in PhobosDepth.KINDS:
+				return "its offer looks for a kind of find the station decks do not have."
 	return ""
 
 
@@ -103,7 +115,47 @@ static func deposit_open(farm: Node, area_id: String, deposit_id: String, player
 
 
 ## True for a player on an expedition that does not come home today: nothing on the farm can
-## be done from there, so no ask is made (QuestEngine.pick_daily).
+## be done from there, so only the people where they are ask (QuestEngine.pick_daily).
 static func away_all_day(farm: Node, player_id: String, day: int) -> bool:
 	var trip: Variant = farm.shuttle_trips.get(player_id)
 	return trip is Dictionary and Shuttle.is_expedition(trip) and floori(float(trip.get("ends_at", 0.0))) + 1 > day
+
+
+# --- Asks given on landing (QuestEngine.landed) -----------------------------------
+
+## The moon or outpost whose people give `quest` to whoever lands there, or "" for an ask of
+## the farm's: a daily ask with a `zone` the shuttle flies to.
+static func landing_zone(quest: Dictionary) -> String:
+	var zone: String = str(quest.get("zone", ""))
+	return zone if Shuttle.is_away_place(zone) else ""
+
+
+## How many of today's finds the player can still take at a landing: those of `kind` on the
+## Phobos station decks, the crates of Deimos' Deep stores they have the proof to open, the metal
+## samples of the belt claims they may enter. Finds are shared, so what a friend took is gone;
+## a hatch the lab level keeps shut counts none.
+static func landing_finds(farm: Node, zone: String, kind: String, player_id: String) -> int:
+	var day: int = GameClock.get_day_index()
+	var left: int = 0
+	match zone:
+		PhobosDepth.ZONE:
+			if farm.phobos_deep_problem() != "":
+				return 0
+			var taken: Array[String] = farm.phobos_finds_taken_today()
+			for deck: Dictionary in [PhobosDepth.layout(farm.world_seed, day), PhobosDepth2.layout(farm.world_seed, day)]:
+				for find: Dictionary in deck["finds"]:
+					left += int(str(find["kind"]) == kind and not str(find["id"]) in taken)
+		DeimosDepth.ZONE:
+			if farm.deimos_deep_problem() != "":
+				return 0
+			var opened: Array[String] = farm.deimos_crates_opened_today()
+			for crate: Dictionary in DeimosDepth.layout(farm.world_seed, day)["crates"]:
+				left += int(not str(crate["id"]) in opened and (not bool(crate["locked"]) or farm.has_kestrel_proof(player_id)))
+		BeltDepth.ZONE:
+			var gone: Array[String] = farm.belt_finds_taken_today()
+			for depth: int in range(1, BeltDepth.MAX_DEPTH + 1):
+				if BeltDepth.deep_gate_problem(depth, farm.lab_level(), farm.is_lift_repaired(BeltDepth.ZONE, BeltHazards.STATION_DEPTH)) != "":
+					break
+				for find: Dictionary in BeltDepth.layout(farm.world_seed, depth, day)["finds"]:
+					left += int(not str(find["id"]) in gone)
+	return left

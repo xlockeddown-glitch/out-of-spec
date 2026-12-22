@@ -64,6 +64,8 @@ extends RefCounted
 ## while anyone else has one open. A daily ask stays on its farm: it is not in
 ## what travels in a guest's file (travelling, take_brought), and neither is
 ## its certificate, which can be given as often as the ask is done.
+## A daily ask with a `zone` the shuttle flies to is of the people there: it is given on
+## landing (landed), and in the morning only to a player who wakes there and stays the day.
 ##
 ## A player's own quest may pay "keepsake" (section 5.4): the id of one in the
 ## data's `keepsakes`. A keepsake is for show and gives no power. Nothing is
@@ -381,14 +383,16 @@ static func update_daily_of(farm: Node, player_id: String) -> bool:
 ## there in the morning. An ask once given is held for its day and is not picked
 ## again, whatever opens or closes after. `last_giver` gave the ask before this one and is
 ## passed over while someone else has one: known from the entry that is taken out, so nothing
-## more is saved. A player who is on an expedition all day is asked nothing.
-static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int, last_giver: String = "") -> Dictionary:
-	if DailyOffers.away_all_day(farm, player_id, day):
-		return {}
+## more is saved. A player who is on an expedition all day, or who has just come down at
+## `landing`, is asked by the people of that place alone, and nobody else gets those asks.
+static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int, last_giver: String = "", landing: String = "") -> Dictionary:
+	var there: String = landing
+	if there == "" and DailyOffers.away_all_day(farm, player_id, day):
+		there = farm.place_of(player_id)
 	var alone: Array[String] = [player_id]
 	var open: Array[Dictionary] = []
 	for quest: Dictionary in dailies:
-		if is_offered(farm, quest, alone, player_id):
+		if DailyOffers.landing_zone(quest) == there and is_offered(farm, quest, alone, player_id):
 			open.append(quest)
 	if open.is_empty():
 		return {}
@@ -396,6 +400,31 @@ static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String
 	if not others.is_empty():
 		open = others
 	return open[daily_roll(int(farm.world_seed), day, player_id) % open.size()]
+
+
+## Host: `player_id` says they are at `place` (GameState.report_place). At a moon or outpost
+## with an ask they can do there today, that ask becomes today's. One ask a day all the same:
+## nothing is given once today's is done, and one not done makes room only if it is of
+## somewhere else and nothing of it is done yet, so no work is lost. Saying it again, or
+## landing twice, changes nothing.
+static func landed(farm: Node, player_id: String, place: String) -> void:
+	if FarmCommands.guest or player_id == farm.MANAGER_ID or not Shuttle.is_away_place(place):
+		return
+	var own: Dictionary = farm.player_quest_state.get(player_id, {})
+	var held: Dictionary = daily_ask(farm, player_id)
+	if not held.is_empty():
+		var entry: Dictionary = own[str(held["id"])]
+		if int(entry["done"]) >= 0 or DailyOffers.landing_zone(held) == place or not (entry["shown"] as Dictionary).is_empty() or not (entry["steps_done"] as Array).is_empty():
+			return
+	var next: Dictionary = pick_daily(farm, daily_quests(), player_id, GameClock.get_day_index(), "", place)
+	if next.is_empty():
+		return
+	own.erase(str(held.get("id", "")))
+	own.erase(str(next["id"]))  # another day's, if no morning has taken it out yet
+	farm.player_quest_state[player_id] = own
+	var alone: Array[String] = [player_id]
+	_update_one(farm, next, own, alone, true, player_id)
+	farm.quests_changed.emit()
 
 
 ## A whole number from the farm's seed, the day and the player, the same on any
@@ -993,7 +1022,10 @@ static func giver_name(quest: Dictionary) -> String:
 
 
 ## Givers whose phone name is not their id in capitals.
-const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK" }
+const GIVER_NAMES: Dictionary = { "aud1t": "AUD-1T", "rill": "RICK",
+	# The people where the shuttle lands [PLACEHOLDER].
+	"phobos_desk": "PHOBOS DESK", "phobos_stores": "PHOBOS STORES", "deimos_stores": "DEIMOS STORES",
+	"deimos_watch": "DEIMOS WATCH", "belt_kitchen": "BELT KITCHEN", "belt_dock": "BELT DOCK" }
 const MASA_TAIL: String = " - Desk 4, MASA"
 
 

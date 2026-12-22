@@ -8994,6 +8994,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
 	_set_place(player_id, place, depth)
+	QuestEngine.landed(self, _player(player_id), place)
 	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME and _report_is_credible(place, depth):
 		# Everyone who arrives (the driver, a passenger, a walk-in) gets the visit and the depth,
 		# but only for a place the farm has really opened and a depth the rover has really reached.
