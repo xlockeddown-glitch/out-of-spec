@@ -200,7 +200,6 @@ func play() -> void:
 	add_child(_dust)
 	_trail = _puffs("Trail", trail_amount(reduced), SMOKE, 0.5)
 	add_child(_trail)
-	said.emit(line("count"))
 	_show()
 
 
@@ -226,6 +225,9 @@ func stop() -> void:
 func step(delta: float) -> void:
 	var before: float = _t
 	_t += delta
+	# SPACEFLUX-SI speaks as the sign starts its count, not while the rocket is still coming down.
+	if _crossed(before, LAND_S):
+		said.emit(line("count"))
 	if _crossed(before, HOLD_AT_S):
 		said.emit(line("hold"))
 	if _crossed(before, IGNITION_AT_S):

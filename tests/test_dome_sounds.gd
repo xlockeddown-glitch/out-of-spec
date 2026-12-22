@@ -213,6 +213,23 @@ func test_the_airlock_is_heard_coming_in_and_every_way_out() -> String:
 		return "" if _heard.is_empty() else "Coming in was heard again as %s" % [_heard])
 
 
+func test_a_load_that_moves_the_screen_is_not_the_airlock() -> String:
+	return _in(DOME, func(_dome: Node, sounds: SceneSounds) -> String:
+		var here: PackedByteArray = SaveGame.to_bytes(SaveGame.snapshot())
+		var problems: Array[String] = []
+		var heard: Array[StringName] = _hear(sounds, func() -> void:
+			var loaded: Dictionary = SaveGame.from_bytes(here, "Test")
+			problems.append(loaded["problem"] if loaded.has("problem") else SaveGame.restore(loaded["data"]))
+			SceneSwitcher._busy = true)  # the load's own swap to the scene it saved
+		SceneSwitcher._busy = false
+		if problems != [""] or _door() != null and _door().playing:
+			return "The load did not work, or the door sounded: %s %s" % [problems, heard]
+		if not heard.is_empty():
+			return "A load's swap was heard as %s" % [heard]
+		heard = _hear(sounds, func() -> void: SceneSwitcher._busy = true)
+		return "" if heard == [&"airlock"] else "A real way out after the load was heard as %s" % [heard])
+
+
 ## As a guest with no host to answer: the real SceneSwitcher says so on the phone.
 func test_an_airlock_that_stays_shut_is_a_refusal_and_not_a_call() -> String:
 	return _in(DOME, func(_dome: Node, sounds: SceneSounds) -> String:

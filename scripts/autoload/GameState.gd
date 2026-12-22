@@ -2116,6 +2116,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'cal_log' has an entry with a field missing."
 		if record.has("cal_initials") and not record["cal_initials"] is String:
 			return "'cal_log' has a bad cal_initials."
+		if record.has("signed_by") and not record["signed_by"] is String:
+			return "'cal_log' has a bad signed_by."
 		if record.has("grade") and not (record["grade"] is String and record["grade"] in MinigameScore.grade_names()):
 			return "'cal_log' has a bad grade."
 	for cert: Dictionary in data["certificate_log"]:
@@ -2415,6 +2417,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_on_deimos_deck.clear()
 	_settle_trips_on_load()
 	WalkPuzzles.forget()  # half-done plates and switches are one visit's, never a save's
+	WalkAreaXp.forget()  # nor the guests' visits and paid heaters of the farm before
 	_recall_warned_day = 0
 	_recall_rescued_day = 0
 	_guest_warned_day.clear()

@@ -31,6 +31,8 @@ const SAME_VISIT_MS: int = 10000
 
 ## The host's memory of its guests' visits: player id -> area id -> { "began": ms, "levels": Array, "cells": Dictionary }.
 static var _visits: Dictionary = {}
+## The heaters each player has been paid for: player id -> { "area id/piece id": true }.
+static var _heaters: Dictionary = {}
 
 
 static func award(skill_id: String, points: int, player_id: String = "", farm: Node = GameState) -> void:
@@ -61,6 +63,12 @@ static func pay(farm: Node, player_id: String, action: StringName, arguments: Ar
 	var state: WalkAreaState = farm.walk_area_state(arguments[0])
 	var opened: bool = state.solved.size() > (was["solved"] as Array).size()
 	for what: String in _solved(state.area, action, str(arguments[1]), opened, was["carrying"]):
+		if what == "heater":
+			var found: Dictionary = _heaters.get_or_add(player_id, {})
+			var key: String = "%s/%s" % [state.area.id, arguments[1]]
+			if found.has(key):
+				continue  # a heater picked up again, after it thawed a door, is not a new find
+			found[key] = true
 		award_for(what, player_id, farm)
 
 
@@ -132,6 +140,7 @@ static func walked(farm: Node, player_id: String, area: WalkArea, at: Vector3, e
 			award_for("explored", player_id, farm)
 
 
-## Forgets every guest's visit.
+## Forgets every guest's visit and every heater paid for.
 static func forget() -> void:
 	_visits.clear()
+	_heaters.clear()
