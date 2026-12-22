@@ -114,8 +114,13 @@ func _board_painted() -> String:
 
 
 ## The notice, then when the flight home lands for the local player, read fresh at each click.
+## Then the quests here and the line of the day.
 func _board_text() -> String:
-	return "%s %s" % [_board_painted(), return_line()]
+	return "\n".join(["%s %s" % [_board_painted(), return_line()]] + _board_lines())
+
+
+func _news_key() -> String:
+	return "belt_board_news"
 
 
 ## When this player's flight home lands (their row's end), or that none is booked.

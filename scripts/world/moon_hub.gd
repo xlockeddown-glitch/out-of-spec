@@ -25,6 +25,10 @@ func _board_painted() -> String:
 	return Shuttle.text("moon_board_notice")
 
 
+func _news_key() -> String:
+	return "moon_board_news"
+
+
 func _deck_color() -> Color:
 	return ICE
 

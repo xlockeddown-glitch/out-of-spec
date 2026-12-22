@@ -60,7 +60,8 @@ extends RefCounted
 ## however often it is asked. Its entry is a player's own quest's, in
 ## player_quest_state, and `accepted` is its day: an entry of another day is
 ## taken out on the next look, done or not, with nothing paid and nothing lost,
-## so the same ask can come again. A daily ask stays on its farm: it is not in
+## so the same ask can come again, though not from the same giver two asks running
+## while anyone else has one open. A daily ask stays on its farm: it is not in
 ## what travels in a guest's file (travelling, take_brought), and neither is
 ## its certificate, which can be given as often as the ask is done.
 ##
@@ -322,6 +323,7 @@ static func _update_dailies(farm: Node, all: Array[Dictionary], present: Array[S
 	for player: String in present:
 		var own: Dictionary = farm.player_quest_state.get(player, {})
 		var held: Dictionary = {}
+		var last: String = ""  # who gave the ask that goes now
 		var moved: bool = false
 		for quest: Dictionary in dailies:
 			var id: String = str(quest["id"])
@@ -329,11 +331,12 @@ static func _update_dailies(farm: Node, all: Array[Dictionary], present: Array[S
 				continue
 			if int((own[id] as Dictionary).get("accepted", -1)) != today:
 				own.erase(id)
+				last = str(quest.get("giver", ""))
 				moved = true
 			elif held.is_empty():
 				held = quest
 		if held.is_empty() and offers:
-			held = pick_daily(farm, dailies, player, today)
+			held = pick_daily(farm, dailies, player, today, last)
 		var alone: Array[String] = [player]
 		if not held.is_empty() and _update_one(farm, held, own, alone, offers, player, played):
 			moved = true
@@ -359,8 +362,12 @@ static func update_daily_of(farm: Node, player_id: String) -> bool:
 ## which asks are open when it is made: a player who comes in later in the day
 ## (after a block is dug up, say) may roll among other asks than one who was
 ## there in the morning. An ask once given is held for its day and is not picked
-## again, whatever opens or closes after.
-static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int) -> Dictionary:
+## again, whatever opens or closes after. `last_giver` gave the ask before this one and is
+## passed over while someone else has one: known from the entry that is taken out, so nothing
+## more is saved. A player who is on an expedition all day is asked nothing.
+static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String, day: int, last_giver: String = "") -> Dictionary:
+	if DailyOffers.away_all_day(farm, player_id, day):
+		return {}
 	var alone: Array[String] = [player_id]
 	var open: Array[Dictionary] = []
 	for quest: Dictionary in dailies:
@@ -368,6 +375,9 @@ static func pick_daily(farm: Node, dailies: Array[Dictionary], player_id: String
 			open.append(quest)
 	if open.is_empty():
 		return {}
+	var others: Array[Dictionary] = open.filter(func(quest: Dictionary) -> bool: return str(quest.get("giver", "")) != last_giver)
+	if not others.is_empty():
+		open = others
 	return open[daily_roll(int(farm.world_seed), day, player_id) % open.size()]
 
 
@@ -1155,6 +1165,10 @@ static func data_problem(quest: Dictionary, character: Dictionary = {}) -> Strin
 			return "a daily ask pays no one-use reward."
 		if one_use_of_farm(one_use) != (str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM):
 			return "a one-use reward of a player is for a player's own quest, and one of the farm's for a farm quest."
+	if DailyOffers.problem(offer) != "":
+		return DailyOffers.problem(offer)
+	if str(offer.get("when", "")) in DailyOffers.CHECKS and not is_daily(quest):
+		return "its offer is a daily ask's, and it is not one."
 	if is_daily(quest):
 		if str(quest.get("scope", SCOPE_FARM)) != SCOPE_PLAYER:
 			return "a daily ask is not a player's own (scope player)."
@@ -1320,7 +1334,7 @@ static func _closed(farm: Node, quest: Dictionary, present: Array[String], owner
 
 ## Whether a `when` is one offer_holds() can read: always, a day, or a step check.
 static func when_known(when: String) -> bool:
-	return when in WHENS or when in CHECKS
+	return when in WHENS or when in CHECKS or when in DailyOffers.CHECKS
 
 
 ## `offer`: always (or nothing), a day, or any step check that holds now.
@@ -1335,6 +1349,8 @@ static func offer_holds(farm: Node, offer: Dictionary, present: Array[String], o
 		return not offer_lapsed(offer, farm.quest_state)
 	var as_step: Dictionary = offer.duplicate()
 	as_step["check"] = when
+	if when in DailyOffers.CHECKS:
+		return owner != "" and DailyOffers.value(farm, as_step, owner) >= step_need(as_step)
 	return check_value(farm, as_step, present, owner) >= step_need(as_step)
 
 

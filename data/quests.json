@@ -247,6 +247,117 @@
       "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/orin/quests/daily_vents_done" }
     },
     {
+      "_note": "[PLACEHOLDER] Ten more daily asks: their sizes, pay and lines. Offer checks of their own (DailyOffers): due_ahead (instruments that can be calibrated today ahead of the due day so that it counts as interval evidence; it goes by due days and certificates, never by an instrument's hidden error), feed_for (group: the feed in the bin while that group is not fed; 3 asked for, so one is left for the hens when a friend feeds the other two groups), animal_gifts (groups with something waiting), dishes_ready (dishes the player knows and has everything for), people_to_greet (Bram and Dr. Lin, not talked to today), own_rover_repair (the bench would repair the player's rover now), deposit_open (area, deposit: grown back and workable). The givers who come with a quest of their own ask only after it. cook_* counts cook_fail too. daily_vance_due counts anyone's calibration, a robot's too, since the instruments are shared.",
+      "id": "daily_rill_river", "kind": "daily", "giver": "rill", "title": "Two from the River", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "somethings_biting" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/rill/quests/daily_river_offer",
+      "steps": [
+        { "id": "catch", "text": "Catch two fish in the West River.",
+          "check": "counter", "counter": "fish_west_river", "at_least": 2 }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/rill/quests/daily_river_done" }
+    },
+    {
+      "id": "daily_tibby_hello", "kind": "daily", "giver": "tibby", "title": "A Test of Hello", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "people_to_greet", "at_least": 2 },
+      "offer_line": "npcs/tibby/quests/daily_hello_offer",
+      "steps": [
+        { "id": "talk", "text": "Talk to two different people today.",
+          "check": "counter", "counter": "talk_npc", "at_least": 2 }
+      ],
+      "rewards": { "credits": 30, "xp_certificate": 25, "phone": "npcs/tibby/quests/daily_hello_done" }
+    },
+    {
+      "id": "daily_tibby_dish", "kind": "daily", "giver": "tibby", "title": "Any Dish at All", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "dishes_ready" },
+      "offer_line": "npcs/tibby/quests/daily_dish_offer",
+      "steps": [
+        { "id": "cook", "text": "Cook one dish in the dome. One that goes wrong counts.",
+          "check": "counter", "counter": "cook_*", "whose": "farm" }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/tibby/quests/daily_dish_done" }
+    },
+    {
+      "id": "daily_roz_holes", "kind": "daily", "giver": "roz", "title": "Three Fresh Holes", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "something_orange" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/roz/quests/daily_holes_offer",
+      "steps": [
+        { "id": "dig", "text": "Dig new ground three times.",
+          "check": "counter", "counter": "dig", "at_least": 3 }
+      ],
+      "rewards": { "credits": 30, "xp_certificate": 25, "phone": "npcs/roz/quests/daily_holes_done" }
+    },
+    {
+      "id": "daily_roz_rover", "kind": "daily", "giver": "roz", "title": "Before the Puddle", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "something_orange" },
+      "offer": { "when": "own_rover_repair" },
+      "offer_line": "npcs/roz/quests/daily_rover_offer",
+      "steps": [
+        { "id": "repair", "text": "Repair your own rover at the fabrication bench in the dome.",
+          "check": "counter", "counter": "repair_rover", "rover": "own" }
+      ],
+      "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/roz/quests/daily_rover_done" }
+    },
+    {
+      "id": "daily_roz_seam", "kind": "daily", "giver": "roz", "title": "A Rock That Is a Rock", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": ["something_orange", "the_gate_key"] },
+      "offer": { "when": "deposit_open", "area": "mine_crawl", "deposit": "stone_seam" },
+      "offer_line": "npcs/roz/quests/daily_seam_offer",
+      "steps": [
+        { "id": "mine", "text": "Mine the Stone Seam in the Colony Mine's crawlspace.",
+          "check": "counter", "counter": "mine_stone_seam", "whose": "farm" }
+      ],
+      "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/roz/quests/daily_seam_done" }
+    },
+    {
+      "id": "daily_lin_hens", "kind": "daily", "giver": "lin", "title": "The Hens Are Staring", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "feed_for", "group": "dome_hen", "at_least": 3 },
+      "offer_line": "npcs/lin/quests/daily_hens_offer",
+      "steps": [
+        { "id": "feed", "text": "Leave feed for the hens.",
+          "check": "counter", "counter": "pet_feed_hen", "whose": "farm" }
+      ],
+      "rewards": { "credits": 30, "xp_certificate": 25, "phone": "npcs/lin/quests/daily_hens_done" }
+    },
+    {
+      "id": "daily_bram_wheels", "kind": "daily", "giver": "bram", "title": "Five Nuts, Again", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "to_the_click" },
+      "offer": { "when": "wheels_due" },
+      "offer_line": "npcs/bram/quests/daily_wheels_offer",
+      "steps": [
+        { "id": "torque", "text": "Re-torque the rover's wheel nuts in Bram's bay.",
+          "check": "counter", "counter": "service_wheels", "whose": "farm" }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/bram/quests/daily_wheels_done" }
+    },
+    {
+      "id": "daily_vance_due", "kind": "daily", "giver": "vance", "title": "Ahead of the Sticker", "scope": "player",
+      "gates": { "lab_level": 3 },
+      "offer": { "when": "due_ahead" },
+      "offer_line": "npcs/vance/quests/daily_due_offer",
+      "steps": [
+        { "id": "calibrate", "text": "Calibrate an instrument that is at least halfway through its interval and not overdue, against a standard that is in date.",
+          "check": "count", "log": "cal_log", "where": { "traceable": true, "on_time": true, "interval_evidence": true } }
+      ],
+      "rewards": { "credits": 50, "xp_certificate": 25, "phone": "npcs/vance/quests/daily_due_done" }
+    },
+    {
+      "id": "daily_kestrel_gifts", "kind": "daily", "giver": "kestrel", "title": "Before the Wind Does", "scope": "player",
+      "gates": { "lab_level": 3, "quest_done": "first_flare_night" },
+      "offer": { "when": "animal_gifts" },
+      "offer_line": "npcs/kestrel/quests/daily_gifts_offer",
+      "steps": [
+        { "id": "collect", "text": "Collect what one group of animals left for you.",
+          "check": "counter", "counter": "collect_animal_gift", "whose": "farm" }
+      ],
+      "rewards": { "credits": 40, "xp_certificate": 25, "phone": "npcs/kestrel/quests/daily_gifts_done" }
+    },
+    {
       "id": "missing_blocks", "kind": "personal", "giver": "orin", "title": "The Missing Blocks", "scope": "player",
       "any_gate": [ { "skill": { "id": "earthworks", "level": 5 } }, { "found_blocks": 2 } ],
       "offer_line": "npcs/orin/quests/missing_blocks_offer",
@@ -431,7 +542,7 @@
       "rewards": { "xp_field_ops": 100, "phone": "npcs/orin/quests/cool_hand_done" }
     },
     {
-      "id": "strays", "kind": "personal", "giver": "odalys", "title": "Strays", "scope": "player",
+      "id": "strays", "kind": "personal", "giver": "odalys", "title": "Strays", "scope": "player", "zone": "phobos",
       "gates": {},
       "offer": { "when": "counter", "counter": "reached_phobos", "at_least": 1 },
       "offer_line": "npcs/odalys/quests/strays_offer",
@@ -465,7 +576,7 @@
       "rewards": { "xp_husbandry": 150, "phone": "npcs/kestrel/quests/a_quiet_crate_done" }
     },
     {
-      "id": "deimos_survey", "kind": "personal", "giver": "vance", "title": "Deimos Survey", "scope": "player", "camp": "deimos",
+      "id": "deimos_survey", "kind": "personal", "giver": "vance", "title": "Deimos Survey", "scope": "player", "zone": "deimos", "camp": "deimos",
       "gates": { "lab_gate": "expedition_permit" },
       "offer": { "when": "always" },
       "offer_line": "npcs/vance/quests/deimos_survey_offer",
