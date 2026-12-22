@@ -286,6 +286,7 @@ static func reset() -> void:
 	_spots_seed = 0
 	_spots.clear()
 	_reserved.clear()
+	SurfaceScatter.forget_props()
 
 
 ## Season name for a 1-based game day (GameClock.get_day_index()).

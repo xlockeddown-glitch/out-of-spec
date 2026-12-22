@@ -52,6 +52,11 @@ const FALLBACK_SHADOW: float = 0.20 # [PLACEHOLDER]
 static var _stone_scenes: Dictionary[String, PackedScene] = {}
 static var _stone_meshes: Dictionary[String, ArrayMesh] = {}
 
+## props() for the latest seed only, by `raw`. SurfaceScatter.reset() and EnvScatter.reset()
+## forget it with the masks it is worked out from.
+static var _kept: Dictionary[bool, Array] = {}
+static var _kept_seed: int = 0
+
 var _bodies: Array[StaticBody3D] = []
 var _shapes: Array[CollisionShape3D] = []
 var _props_at: Dictionary[Vector2i, PackedInt32Array] = {}
@@ -60,7 +65,25 @@ var _hidden: Dictionary[int, bool] = {}
 
 ## `raw` leaves out the two checks that read small scatter or the env props (the small-prop veto and
 ## the mast/beacon reservation): the basalt anchor asks which cells a big prop could take, and must not loop back.
+## The props are shared by every caller and read-only; the list is the caller's own.
 static func props(world_seed: int, raw: bool = false) -> Array[Dictionary]:
+	if _kept_seed != world_seed:
+		_kept.clear()
+		_kept_seed = world_seed
+	if not _kept.has(raw):
+		var found: Array[Dictionary] = _work_out(world_seed, raw)
+		for prop: Dictionary in found:
+			(prop["cells"] as Array).make_read_only()
+			prop.make_read_only()
+		_kept[raw] = found
+	return _kept[raw].duplicate()
+
+
+static func reset() -> void:
+	_kept.clear()
+
+
+static func _work_out(world_seed: int, raw: bool) -> Array[Dictionary]:
 	var blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed, false, not raw)
 	var packed_blocked: Dictionary[Vector2i, bool] = keep_clear(world_seed, true, not raw)
 	var weights: Dictionary[StringName, Dictionary] = {}
