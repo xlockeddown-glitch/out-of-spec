@@ -8059,9 +8059,6 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 	post_phone("OIRM: %s returned with certificate %s. As-found %s (%s). Due day %d." % [
 		instrument_name(standard_id, true), cert["id"], sensor.format_value(zeroed["as_found"], 3),
 		"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE", cert["due_day"]])
-	# Zeroed against an overdue standard in between: what rests on it has lost its as-found, as the Long
-	# Recal's start finds, so it is suspect before this certificate clears the mark.
-	RecoveryChain.lose_evidence(self, standard_id)
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
 	_untraceable_since_cal.erase(standard_id)

@@ -1,35 +1,10 @@
 extends RefCounted
-## Small wrongs, part five (slice 442): the long recal's lost evidence, a giver with two quests, a friend who
+## Small wrongs, part five (slice 442): a giver with two quests, a friend who
 ## left, the walk-in zones' once-a-day pay, a postcard file far too big, and notebook pages for a late joiner.
 
 const Long: GDScript = preload("res://tests/test_long_recal.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
-
-
-# --- 4: zeroing a standard against an overdue one ---------------------------------------------
-
-## The Long Recal finds what rests on such a standard suspect when it starts. A standard that goes to OIRM
-## on its own does the same when it comes back, before that certificate clears the mark.
-func test_oirm_returning_a_standard_zeroed_against_an_overdue_one_marks_what_rests_on_it() -> String:
-	return Long.new()._with_farm(func(farm: Node) -> String:
-		var meter: String = "field_meter_dc"
-		var top: String = farm.get_sensor(meter).calibrated_by
-		var unit: String = "terrarium_thermometer"
-		for id: String in [top, meter]:
-			farm.owned_standards[id] = Long.today()
-		Long.in_order(farm)
-		farm.calibrate(unit)
-		farm.get_sensor(meter).error = farm.get_sensor(meter).mpe * 2.0
-		farm.get_sensor(top).cal_due_day = Long.today() - 1
-		if farm.calibrate(meter).traceable or not farm._untraceable_since_cal.has(meter):
-			return "The meter should be adjusted, not calibrated."
-		if farm.suspect_units.has(unit):
-			return "Nothing is recalled by the adjustment itself."
-		farm.oirm_calibrate(meter, Long.today())
-		if not farm.suspect_units.has(unit):
-			return "OIRM cleared the mark and what rests on the meter kept no as-found evidence."
-		return "")
 
 
 # --- 5: a giver with two quests ---------------------------------------------------------------
