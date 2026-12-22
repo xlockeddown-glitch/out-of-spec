@@ -93,7 +93,8 @@ func _fit() -> void:
 
 
 static func _opening() -> String:
-	return { "draft": line("ui_draft"), "signed": line("ui_signed"), "case": line("ui_case_first") }.get(GameState.transfer_stage, "")
+	var mine: bool = GameState.local_player_id in GameState.transfer_state.get("signed", [])
+	return { "draft": line("ui_waiting_on" if mine else "ui_draft"), "signed": line("ui_signed"), "case": line("ui_case_first") }.get(GameState.transfer_stage, "")
 
 
 # --- Building -----------------------------------------------------------------

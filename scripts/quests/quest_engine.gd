@@ -881,7 +881,10 @@ static func dialogue_notices() -> Dictionary:
 			lines.append(str(step.get(MINIGAME_LINE, "")))
 		for path: String in lines:
 			if path != "":
-				notices[PlayerText.clean("%s: %s" % [giver_name(quest), phone_line(path)])] = true
+				var notice: String = PlayerText.clean("%s: %s" % [giver_name(quest), phone_line(path)])
+				notices[notice] = true
+				if quest.get("giver") == "odalys":
+					notices[TransferCase.hers(notice)] = true  # Form T-4 changes how she signs.
 		var held: String = one_use_held_line(str(rewards.get(ONE_USE, "")))
 		if held != "":
 			notices[PlayerText.clean(held)] = true

@@ -354,6 +354,20 @@ func test_a_bad_standard_stops_her_too() -> String:
 		return "" if said.any(func(t: String) -> bool: return t.contains("not done") and t.contains("overdue")) else "She should say why: %s" % [said])
 
 
+## Inside the limit and past the guard band: she says that it is too close to call.
+func test_a_close_one_is_not_called_done() -> String:
+	return _resident(func(farm: Node) -> String:
+		var id: String = farm.HYGROMETER_ID
+		_overdue(farm, id)
+		var sensor: DriftingSensor = farm.get_sensor(id)
+		sensor.error = sensor.mpe * 0.999 + farm.get_sensor(sensor.calibrated_by).error * sensor.standard_sensitivity
+		farm.transfer_leave_out(id)
+		var said: Array[String] = TransferCase.dawn(farm, GameClock.get_day_index())  # No drift overnight.
+		if farm.cal_log[-1].result != CalUncertainty.INDETERMINATE:
+			return "The test needs an indeterminate row: %s" % farm.cal_log[-1]
+		return "" if said.any(func(t: String) -> bool: return t.contains("too close to it to call")) else "%s" % [said])
+
+
 func test_what_is_out_of_tolerance_is_said() -> String:
 	return _resident(func(farm: Node) -> String:
 		var id: String = farm.HYGROMETER_ID
@@ -433,6 +447,39 @@ func test_dispatch_is_automated_only_once_she_lives_here() -> String:
 					if farm.next_audit_day(GameClock.get_day_index()) != GameClock.get_day_index() + 1:
 						return "The reminder is for the day before an audit."
 		return "" if seen.size() == 2 else "Two audits, two different reminders: %s" % seen)
+
+
+## The log hides a quest's done line when a scene reloads, whichever way she signed it.
+func test_her_signed_lines_are_not_replayed() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var why: String = reach(farm, "arrived")
+		if why != "":
+			return why
+		var line: String = ""
+		for notice: String in QuestEngine.dialogue_notices():
+			if notice.begins_with("ODALYS:") and notice.contains(TransferCase.SIGN_OFF):
+				line = notice
+		if line == "":
+			return "No quest line of hers has the old sign-off: check this test."
+		for resident: bool in [false, true]:
+			if resident:
+				farm.transfer_kettle()
+			farm.post_phone(line)
+			farm.phone_mark_shown(farm.phone_count)
+			if farm.phone_log[-1].ends_with("O.") != resident or farm.phone_log[-1] in farm.phone_replay_lines(6):
+				return "Resident %s, it is replayed: %s" % [resident, farm.phone_log[-1]]
+		return "")
+
+
+## Lines shown without the phone log are signed the same way.
+func test_the_tunnel_lines_are_signed_the_same() -> String:
+	var held: Dictionary = GameState.transfer_state
+	GameState.transfer_state = {}
+	var before: String = TunnelRecall.text("closed_text")
+	GameState.transfer_state = TransferCase.begin().merged({ "stage": "resident" }, true)
+	var after: String = TunnelRecall.text("closed_text")
+	GameState.transfer_state = held
+	return "" if before.begins_with(TransferCase.SENDER) and after.begins_with(TransferCase.line("auto_sender")) and after.ends_with(TransferCase.line("auto_sign")) else "%s / %s" % [before, after]
 
 
 func test_the_lab_99_mug_changes_only_its_words() -> String:

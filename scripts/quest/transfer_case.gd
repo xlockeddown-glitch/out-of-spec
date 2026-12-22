@@ -332,9 +332,10 @@ static func _night(farm: Node) -> String:
 		return line("night_refused") % [name, why]
 	record["cal_initials"] = INITIALS
 	state.nights += 1
-	if record.as_found_in_tolerance:
+	if record.result == CalUncertainty.PASS:
 		return line("night_done") % name
-	return line("night_found_out") % [name, farm.get_sensor(id).format_value(record.as_found)]
+	return line("night_close" if record.result == CalUncertainty.INDETERMINATE else "night_found_out") % [
+		name, farm.get_sensor(id).format_value(record.as_found)]
 
 
 # --- Dispatch without her -----------------------------------------------------
@@ -345,10 +346,15 @@ static func signed_off(farm: Node, text: String) -> String:
 	if stage_of(farm) != "resident":
 		return text
 	if text.begins_with("ODALYS:"):
-		return text.replace(SIGN_OFF, "O.")
+		return hers(text)
 	if text.begins_with(SENDER) or text.begins_with("DAY "):
 		return text.replace(SENDER, line("auto_sender")).replace(SIGN_OFF, line("auto_sign"))
 	return text
+
+
+## A quest line of hers with her own sign-off.
+static func hers(text: String) -> String:
+	return text.replace(SIGN_OFF, "O.")
 
 
 ## Her line at the bench: one a day, the same for everyone.
