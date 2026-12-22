@@ -91,7 +91,7 @@ func test_uncaught_rare_species_add_no_enclosures_and_build_looks() -> String:
 		var look := spider_root.get_node_or_null("RareSpider") as Node3D
 		if look == null:
 			problem = "Terrarium did not build RareSpider look for '%s'." % id
-		elif look.get_node_or_null("Mark") == null and not (look is PlushSpider and not (look as PlushSpider).build().marks.is_empty()):
+		elif look.get_node_or_null("Mark") == null and not (look is PlushSpider and _plush_paint(look as PlushSpider) >= 200):
 			problem = "RareSpider for '%s' is missing its Mark node." % id
 		elif spider_root.visible:
 			problem = "Uncaught rare species '%s' must stay hidden in its terrarium." % id
@@ -107,3 +107,18 @@ func test_uncaught_rare_species_add_no_enclosures_and_build_looks() -> String:
 	if problem != "":
 		return problem
 	return "" if titan_scale > base_scale else "Low-G Titan Carapace should scale larger than the other rare species."
+
+
+## How many points of a plush spider's coat are a colour that the plain plush coat has none of: its marks,
+## as its mesh holds them.
+func _plush_paint(her: PlushSpider) -> int:
+	var plain: PlushSpider = PlushSpider.make("")
+	var seen: Dictionary = {}
+	for colour: Color in plain.build().mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		seen[Color(colour, 1.0).to_html(false)] = true
+	plain.free()
+	var own: int = 0
+	for colour: Color in her.build().mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		if not seen.has(Color(colour, 1.0).to_html(false)):
+			own += 1
+	return own

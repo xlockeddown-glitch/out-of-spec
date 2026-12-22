@@ -103,7 +103,34 @@ func test_each_is_a_tarantula_within_its_triangles() -> String:
 	return ""
 
 
+## What each rare one's mark is made of in its mesh: [what, colour, kind (-1 for any), at least so many points].
+func _paint() -> Dictionary:
+	var terra: Color = ScopeTheme.TERRA
+	return {
+		"banded_regolith_runner": [["amber band, collar and leg bands", ScopeTheme.AMBER, -1.0, 150]],
+		"rime_carapace_spinner": [["frost cap", ScopeTheme.INK, -1.0, 300], ["frost ridge", Color(0.62, 0.8, 0.92), -1.0, 16],
+			["ice", Color(0.75, 0.93, 1.0), PlushMesh.GEM, 24]],
+		"brass_glint_reticle": [["brass plate and reticle", ScopeTheme.AMBER, PlushMesh.METAL, 300]],
+		"low_g_titan_carapace": [["dorsal plate", terra, -1.0, 60], ["plate rim", terra.darkened(0.3), -1.0, 16]],
+		"basalt_thermal_vent": [["cracks and slag", terra.lightened(0.1), -1.0, 200]],
+	}
+
+
 func test_species_keep_their_marks_and_sizes() -> String:
+	# The names are a list written by hand: the paint is what the mesh really holds.
+	var plain: PlushSpider = PlushSpider.make("")
+	var paint: Dictionary = _paint()
+	for id: String in paint:
+		var rare: PlushSpider = PlushSpider.make(id)
+		var lost: String = ""
+		for row: Array in paint[id]:
+			if rare.painted(row[1], row[2]) < int(row[3]) or plain.painted(row[1], row[2]) >= int(row[3]):
+				lost = row[0]
+		rare.free()
+		if lost != "":
+			plain.free()
+			return "%s has lost its %s." % [id, lost]
+	plain.free()
 	for id: String in MARKS:
 		var her: PlushSpider = PlushSpider.make(id)
 		var missing: String = ""
@@ -191,6 +218,60 @@ func test_moods_move_the_pose() -> String:
 	_root().remove_child(her)
 	her.free()
 	return why
+
+
+## A meal and a drink are not a still picture: she chews, laps and breathes, though she may not look about.
+func test_she_keeps_moving_over_a_meal_and_at_her_dish() -> String:
+	var settings: String = GameSettings.path
+	GameSettings.path = "user://test_plush_spiders_settings.cfg"
+	var her: PlushSpider = PlushSpider.make("curlyhair")
+	_root().add_child(her)
+	her._alive = true
+	her._look_left = 1.0e6
+	var why: String = ""
+	for reduced: bool in [false, true]:
+		GameSettings.set_reduced_effects(reduced)
+		for meal: bool in [true, false]:
+			PlushSpider.walk(her, 0.0, false, not meal, meal)
+			for step: int in 40:
+				her._process(0.05)
+			var then: Array[Transform3D] = _bone_poses(her)
+			for step: int in 4:
+				her._process(0.05)
+			var moved: int = _moved(then, _bone_poses(her), 0, PlushLooks.BONES)
+			if moved == 0 and not reduced:
+				why = "She is frozen %s." % ("over her meal" if meal else "at her dish")
+			elif moved != 0 and reduced:
+				why = "With reduced effects she still moves %s." % ("over her meal" if meal else "at her dish")
+	GameSettings.set_reduced_effects(false)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameSettings.path))
+	GameSettings.path = settings
+	_root().remove_child(her)
+	her.free()
+	return why
+
+
+## Out of sight (not caught yet, or away) her bones are left alone.
+func test_a_hidden_one_is_not_posed() -> String:
+	var her: PlushSpider = PlushSpider.make("curlyhair")
+	_root().add_child(her)
+	her._alive = true
+	her._look_left = 1.0e6
+	her._process(0.05)
+	her.visible = false
+	var then: Array[Transform3D] = _bone_poses(her)
+	PlushSpider.walk(her, 1.0, true)
+	for step: int in 8:
+		her._process(0.05)
+	var hidden: int = _moved(then, _bone_poses(her), 0, PlushLooks.BONES)
+	her.visible = true
+	her._process(0.05)
+	var shown: int = _moved(then, _bone_poses(her), 0, PlushLooks.BONES)
+	_root().remove_child(her)
+	her.free()
+	if hidden != 0:
+		return "A hidden spider is still posed."
+	return "" if shown > 0 else "Shown again, she does not catch up."
 
 
 func test_spiders_share_what_they_are_drawn_with() -> String:

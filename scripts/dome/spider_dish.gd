@@ -360,4 +360,5 @@ func _walks(speed: float, idles: bool) -> void:
 	if rig != null:
 		rig.pace = speed
 		rig.idles = idles and not _sulks()
-	PlushSpider.walk(_body, speed, idles and not _sulks())
+	# A plush one is told plainly: her sulk stops her looking about by itself, and ends by itself.
+	PlushSpider.walk(_body, speed, idles)

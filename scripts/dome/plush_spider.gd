@@ -293,6 +293,21 @@ func has_mark(mark: String) -> bool:
 	return _made != null and _made.marks.has(mark)
 
 
+## How many points of her coat are painted `colour` (of `kind`, if one is given): what a mark is made of.
+func painted(colour: Color, kind: float = -1.0) -> int:
+	var arrays: Array = _made.mesh.surface_get_arrays(0)
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var kinds: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+	var found: int = 0
+	colour = colour.srgb_to_linear()
+	for at: int in colours.size():
+		var here: Color = colours[at]
+		if absf(here.r - colour.r) + absf(here.g - colour.g) + absf(here.b - colour.b) < 0.03 \
+				and (kind < 0.0 or is_equal_approx(kinds[at * 4 + 3], kind)):
+			found += 1
+	return found
+
+
 func _assemble() -> void:
 	name = &"PlushHusk" if husk else &"RareSpider" if RareSpiderLook.has_look(species) else &"PlushSpider"
 	_made = PlushLooks.build(species, form, material())
@@ -342,22 +357,30 @@ func _process(delta: float) -> void:
 	if _look_left <= 0.0 or (_near and _coat.material_overlay != null):
 		_look_left = LOOK_S
 		_look()
-	var busy: bool = pace > 0.0 or _walk > 0.0 or _eat != float(eating) or _drink != float(drinking) or eating or drinking
+	var busy: bool = pace > 0.0 or _walk > 0.0 or _eat != float(eating) or _drink != float(drinking)
 	_walk = move_toward(_walk, minf(pace, 1.0), delta * 4.0)
 	_eat = move_toward(_eat, float(eating), delta * 3.0)
 	_drink = move_toward(_drink, float(drinking), delta * 2.0)
 	_gait += delta * STEP_RATE * maxf(pace, 0.0)
-	var fidgets: bool = idles and _alive and not GameSettings.reduced_effects() and sulk == 0.0 and curl == 0.0
-	if fidgets:
+	# She chews, laps and breathes over a meal or at her dish too, where she may not look about.
+	var lively: bool = _alive and not GameSettings.reduced_effects() and curl == 0.0 and is_visible_in_tree()
+	var fidgets: bool = lively and idles and sulk == 0.0
+	lively = lively and (fidgets or eating or drinking)
+	if lively:
 		_clock += delta
+		_turn += 1
+	if fidgets:
 		_tilt_left -= delta
 		if _tilt_left <= 0.0:
 			_tilt_left = randf_range(4.0, 9.0)
 			_tilt_to = -_tilt_to
 		_tilt = move_toward(_tilt, _tilt_to, delta * 2.5)
-		_turn += 1
+	# Out of sight nothing is posed until she shows again.
+	if not is_visible_in_tree():
+		_stale = _stale or busy
+		return
 	# Far off, a fidget is drawn every fourth frame: nobody can tell.
-	if busy or _stale or (fidgets and (_near or _turn % 4 == 0)):
+	if busy or _stale or (lively and (_near or _turn % 4 == 0)):
 		_pose()
 
 

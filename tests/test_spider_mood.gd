@@ -155,6 +155,48 @@ func test_a_hidden_error_leaves_the_light_calm_and_the_spider_sulking() -> Strin
 		return "", [SENTINEL, KNEE])
 
 
+## In the cute look: a sulk that starts while she is at her dish must not leave her stiff afterwards.
+func test_a_plush_one_breathes_again_after_a_sulk_at_her_dish() -> String:
+	var look: int = CuteLook._forced
+	CuteLook._forced = 1
+	var said: String = await _dome(func(dome: Node) -> String:
+		var main: Terrarium = dome.get_node("Terrarium")
+		var dish: SpiderDish = main.get_node_or_null("SpiderDish")
+		var her: PlushSpider = main._model as PlushSpider
+		if dish == null or her == null or dish._body != her:
+			return "The main tank has no plush spider at a dish."
+		her._alive = true
+		her._look_left = 1.0e6
+		dish._by_dish = true
+		dish._dish_way = 1.0
+		dish._move_her(0.0)
+		if not her.drinking:
+			return "She is not at her dish."
+		_hidden(GameState.HYGROMETER_ID, 9.0)
+		_settle(dome)
+		dish._move_her(100.0)
+		if not main.is_sulking() or her.sulk != 1.0 or her.drinking:
+			return "She should have left her dish to sulk."
+		dish._by_dish = false
+		_hidden(GameState.HYGROMETER_ID, 0.0)
+		_settle(dome)
+		dish._move_her(0.1)
+		if main.is_sulking() or her.sulk != 0.0:
+			return "With the climate right she should be content."
+		her._process(0.05)
+		var then: Array[Transform3D] = []
+		for bone: int in her.bones().get_bone_count():
+			then.append(her.bones().get_bone_pose(bone))
+		for step: int in 8:
+			her._process(0.05)
+		for bone: int in her.bones().get_bone_count():
+			if not then[bone].is_equal_approx(her.bones().get_bone_pose(bone)):
+				return ""
+		return "After a sulk at her dish she stays stiff.")
+	CuteLook._forced = look
+	return said
+
+
 func test_a_shown_error_turns_the_light_red_and_a_wrong_alarm_leaves_her_content() -> String:
 	return await _dome(func(dome: Node) -> String:
 		for tank: Terrarium in [dome.get_node("Terrarium"), dome._sentinel_tank]:
