@@ -290,6 +290,7 @@ func test_the_picker_shows_first_asks_twice_and_wears() -> String:
 		await picker.press_finish(FinishLook.TRACTOR)
 		if GameState.credits != 20000:
 			steps.append("turning away forgets the first press")
+		picker._sure_at -= 500
 		await picker.press_finish(FinishLook.TRACTOR)
 		if GameState.credits != 18200 or button.text != PickerUI.WEAR_TEXT:
 			steps.append("the second press buys")
@@ -307,9 +308,50 @@ func test_the_picker_shows_first_asks_twice_and_wears() -> String:
 		picker.open()
 		picker.cycle_finish(FinishLook.SUIT, 1)
 		await picker.press_finish(FinishLook.SUIT)
+		picker._sure_at -= 500
 		await picker.press_finish(FinishLook.SUIT)
 		if GameState.credits != 10 or not picker._note.text.contains("holds 10"):
 			steps.append("too poor")
+		picker.close()
+		picker.get_parent().remove_child(picker)
+		picker.free()
+		return "" if steps.is_empty() else "Wrong: %s." % ", ".join(steps))
+
+
+## A first BUY press lapses: on moving focus, after about 5 s; and a second press under 0.4 s buys nothing.
+func test_sure_lapses_and_a_double_tap_buys_nothing() -> String:
+	return await _on_own_farm(func() -> String:
+		var picker := PickerUI.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(picker)
+		picker.open()
+		var button: Button = picker._finish_buttons[FinishLook.TRACTOR]
+		while picker.shown_finish(FinishLook.TRACTOR) != KNEE:
+			picker.cycle_finish(FinishLook.TRACTOR, 1)
+		var steps: Array[String] = []
+		await picker.press_finish(FinishLook.TRACTOR)
+		await picker.press_finish(FinishLook.TRACTOR)
+		if GameState.credits != 20000 or not button.text.begins_with("SURE"):
+			steps.append("a double tap bought, or disarmed")
+		picker._sure_at -= 500
+		picker.disarm_finish()
+		if button.text.begins_with("SURE"):
+			steps.append("moving focus clears SURE?")
+		await picker.press_finish(FinishLook.TRACTOR)
+		picker._sure_at -= PickerUI.SURE_LAPSE_MSEC + 100
+		picker._process(0.0)
+		if button.text.begins_with("SURE") or picker._note.text != "":
+			steps.append("SURE? clears itself after about 5 s")
+		await picker.press_finish(FinishLook.TRACTOR)
+		picker._sure_at -= PickerUI.SURE_LAPSE_MSEC + 100
+		await picker.press_finish(FinishLook.TRACTOR)
+		if GameState.credits != 20000 or not button.text.begins_with("SURE"):
+			steps.append("a late second press buys; it should ask again")
+		# Focus moving off the button (to another row) clears it for real.
+		picker._next_buttons[Loadout.HEAD].grab_focus()
+		button.grab_focus()
+		picker._next_buttons[Loadout.HEAD].grab_focus()
+		if button.text.begins_with("SURE"):
+			steps.append("focus on another row clears SURE?")
 		picker.close()
 		picker.get_parent().remove_child(picker)
 		picker.free()
@@ -356,6 +398,7 @@ func test_it_fits_at_the_largest_text_and_a_pad_buys() -> String:
 				if not picker._scroll.get_global_rect().grow(1.0).encloses(button.get_global_rect()):
 					return "The button of the %s must scroll into view: %s in %s." % [kind, button.get_global_rect(), picker._scroll.get_global_rect()]
 				for i: int in 3:
+					picker._sure_at -= 500
 					pad._pad(JOY_BUTTON_A)
 					await sizes._frames()
 				if GameState.finish_worn(kind, GameState.local_player_id) != picker.shown_finish(kind) or pad._focus() != button:

@@ -60,6 +60,10 @@ var _finish_lines: Dictionary[StringName, Label] = {}
 var _finish_buttons: Dictionary[StringName, Button] = {}
 ## The finish whose BUY was pressed once: the next press buys it.
 var _sure_of: String = ""
+## When that press was, in ticks (ms). It lapses after SURE_LAPSE_MSEC, and a press sooner than SURE_DELAY_MSEC after it is a double tap and buys nothing.
+var _sure_at: int = 0
+const SURE_LAPSE_MSEC: int = 5000
+const SURE_DELAY_MSEC: int = 400
 var _finish_asked: bool = false
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
@@ -262,6 +266,7 @@ func _add_finish_row(rows: VBoxContainer, kind: StringName) -> void:
 	button.custom_minimum_size = Vector2(FINISH_BUTTON_WIDTH, 0)
 	button.add_theme_font_size_override(&"font_size", 20)
 	button.pressed.connect(press_finish.bind(kind))
+	button.focus_exited.connect(disarm_finish)
 	row.add_child(button)
 	_finish_buttons[kind] = button
 
@@ -271,6 +276,15 @@ func cycle_finish(kind: StringName, step: int) -> void:
 		return
 	var ids: Array[String] = FinishLook.ids_of(kind)
 	_finish_shown[kind] = ids[posmod(ids.find(_finish_shown.get(kind, "")) + step, ids.size())]
+	_sure_of = ""
+	_note.text = ""
+	_show_finishes()
+
+
+## Forgets a first BUY press: focus went to another row, or time ran out.
+func disarm_finish() -> void:
+	if _sure_of == "":
+		return
 	_sure_of = ""
 	_note.text = ""
 	_show_finishes()
@@ -292,9 +306,12 @@ func press_finish(kind: StringName) -> void:
 	elif GameState.credits < FinishLook.price(id):
 		_sure_of = ""
 		_note.text = FinishLook.SHORT_TEXT % [title, cost, SP811.integer(GameState.credits)]
-	elif _sure_of != id:
+	elif _sure_of != id or Time.get_ticks_msec() - _sure_at > SURE_LAPSE_MSEC:
 		_sure_of = id
+		_sure_at = Time.get_ticks_msec()
 		_note.text = SURE_NOTE % [title, cost, SP811.integer(GameState.credits)]
+	elif Time.get_ticks_msec() - _sure_at < SURE_DELAY_MSEC:
+		return  # a double tap: the first press stands, and nothing is bought
 	else:
 		_sure_of = ""
 		var refusal: String = await _ask_finish(id, true)
@@ -369,6 +386,8 @@ func cycle_coat_color(step: int) -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		ScopeTheme.refresh_badge(_glyph)
+		if _sure_of != "" and Time.get_ticks_msec() - _sure_at > SURE_LAPSE_MSEC:
+			disarm_finish()
 
 
 func _unhandled_input(event: InputEvent) -> void:
