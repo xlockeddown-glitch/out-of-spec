@@ -65,7 +65,12 @@ func test_it_calls_a_trusted_farm_some_mornings_after_chet() -> String:
 		if farm.certainty_stage != "":
 			return "The farm isn't Trusted."
 		farm.credibility = 40
+		Base.sleep(farm, 7)
+		if farm.certainty_stage != "":
+			return "Chet's storm lasts to day %d, and it called on day %d." % [7 + int(ChetCase.storm("MAX")), GameClock.get_day_index()]
 		var said: Array[String] = Base.sleep(farm)
+		if int(CertaintyCase.num("DAYS_AFTER")) <= int(ChetCase.storm("MAX")):
+			return "It should call after the storm is over."
 		if farm.certainty_stage != "called" or int(farm.certainty_state.called) != GameClock.get_day_index():
 			return "It should call now: %s" % farm.certainty_state
 		return "" if said.any(func(text: String) -> bool: return text.contains("I've been bought")) else "The phone should say so: %s" % [said])
@@ -341,7 +346,7 @@ func _board(farm: Node, day: int) -> Array:
 	return farm.job_board.duplicate(true)
 
 
-func test_one_offer_is_withdrawn_and_a_better_one_takes_its_place() -> String:
+func test_one_offer_is_withdrawn_and_one_for_the_same_pay_takes_its_place() -> String:
 	return _with_farm(func(farm: Node) -> String:
 		for id: String in farm.all_standard_ids():
 			if not farm.owned_standards.has(id):
@@ -365,7 +370,7 @@ func test_one_offer_is_withdrawn_and_a_better_one_takes_its_place() -> String:
 				var new: Dictionary = now[changed[0]]
 				if new.get("sticker", "") != CertaintyCase.SOURCE or not str(new.item).contains("sticker"):
 					return "Day %d: %s" % [day, new]
-				if int(new.pay) <= int(old.pay) or float(new.pay) / new.bench_minutes < float(old.pay) / old.bench_minutes:
+				if int(new.pay) != int(old.pay) or float(new.bench_minutes) > float(old.bench_minutes):
 					return "Day %d: %s CR for %s CR." % [day, new.pay, old.pay]
 				if farm.job_accept_problem(old) == "" and farm.job_accept_problem(new) != "":
 					return "Day %d: the lab could do the first and not the second." % day
@@ -375,6 +380,46 @@ func test_one_offer_is_withdrawn_and_a_better_one_takes_its_place() -> String:
 					return "Day %d: the same job twice." % day
 				gone += int(new.id != old.id)
 		return "" if gone >= 60 else "Only %d of 80 mornings had something withdrawn." % gone)
+
+
+func test_the_board_pays_the_same_with_and_without_the_call() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		for id: String in farm.all_standard_ids():
+			if not farm.owned_standards.has(id):
+				farm._grant_found_standard(id)
+		_in_date(farm)
+		var plain_total: int = 0
+		var called_total: int = 0
+		var same: int = 0
+		for trust: int in [40, 100]:
+			farm.credibility = trust
+			for day: int in range(7, 57):
+				farm.certainty_state = {}
+				plain_total += _board(farm, day).reduce(func(sum: int, job: Dictionary) -> int: return sum + int(job.pay), 0)
+				farm.certainty_state = CertaintyCase.begin(6)
+				var now: Array = _board(farm, day)
+				called_total += now.reduce(func(sum: int, job: Dictionary) -> int: return sum + int(job.pay), 0)
+				same += int(now.any(func(job: Dictionary) -> bool: return job.has("sticker")))
+		if plain_total != called_total:
+			return "The board offered %d CR, and %d CR with the call." % [plain_total, called_total]
+		return "" if same == 100 else "Only %d of 100 mornings had a stickered offer." % same)
+
+
+func test_a_job_that_comes_back_with_a_sticker_is_the_same_job_for_the_same_pay() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		reach(farm, "heard")
+		var day: int = GameClock.get_day_index()
+		farm.certainty_state = {}
+		var plain: Array = _board(farm, day)
+		farm.certainty_state = CertaintyCase.begin(6)
+		var eligible: Array[Dictionary] = []
+		# Nothing spare to put in its place: the first job the lab can do returns with a sticker.
+		CertaintyCase.swap_offer(farm, eligible, day)
+		var back: Array = farm.job_board.filter(func(job: Dictionary) -> bool: return job.has("sticker"))
+		if back.size() != 1 or plain.is_empty():
+			return "One job should come back with a sticker: %s" % [back]
+		var was: Dictionary = plain.filter(func(job: Dictionary) -> bool: return job.id == back[0].id)[0]
+		return "" if int(was.pay) == int(back[0].pay) and was.bench_minutes == back[0].bench_minutes else "%s for %s." % [back[0].pay, was.pay])
 
 
 func test_a_new_farms_standards_still_find_a_stickered_job() -> String:
@@ -419,7 +464,7 @@ func test_the_folder_fills_without_ever_subscribing() -> String:
 			farm.update_quests()
 			var row: Dictionary = farm.job_log[-1]
 			var limit: String = SP811.number(row.mpe, row.places)
-			if row.sticker != CertaintyCase.SOURCE or not farm.job_result_text(row).contains("Sticker: IN SPEC. As-found: ") \
+			if row.sticker != CertaintyCase.SOURCE or not farm.job_result_text(row).contains("Sticker: PRESUMED IN TOLERANCE. As-found: ") \
 					or not farm.job_result_text(row).contains("±" + limit):
 				return "The row: %s" % farm.job_result_text(row)
 			var over: bool = absf(row.as_found) > row.mpe
@@ -447,7 +492,7 @@ func test_own_as_founds_count_once_and_only_from_under_a_sticker() -> String:
 		farm.calibrate(HYGRO)
 		if CertaintyCase.records(farm) != ([row] as Array[Dictionary]) or farm.certainty_log != CertaintyCase.records(farm):
 			return "It counts once: %s" % [CertaintyCase.records(farm)]
-		if not _said(farm, from, "Sticker: IN SPEC. As-found: %s" % farm.hygrometer.format_value(row.as_found)) or not _said(farm, from, "Out of tolerance."):
+		if not _said(farm, from, "Sticker: PRESUMED IN TOLERANCE. As-found: %s" % farm.hygrometer.format_value(row.as_found)) or not _said(farm, from, "Out of tolerance."):
 			return "The phone should put both side by side: %s" % [Base.lines_since(farm, from)]
 		return "" if row.as_found_in_tolerance == false else "It had drifted to twice its limit.")
 

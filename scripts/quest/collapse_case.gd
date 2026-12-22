@@ -21,10 +21,11 @@ const KEYS: Array[String] = ["day", "folded", "at_door"]
 const DOOR_KEYS: Array[String] = ["day", "who", "job"]
 const WALK_IN: String = "walk_in_"
 const JOBS: Array[String] = ["take", "decline"]
-const DEFAULTS: Dictionary = { "DAYS_AFTER_CALL": 10.0, "AUDIT_LEAD": 3.0, "WALK_INS": 4.0, "MORNINGS": 10.0 }
+const DEFAULTS: Dictionary = { "DAYS_AFTER_CALL": 10.0, "AUDIT_LEAD": 3.0, "WALK_INS": 4.0, "MORNINGS": 10.0, "PAY_FACTOR": 1.1 }
 ## Where a walk-in stands (x, z), beside the dome's airlock. The first spot nobody built or dug on.
 const SPOTS: Array[Vector2] = [Vector2(23.2, 15.2), Vector2(28.6, 12.4), Vector2(20.6, 15.0)]
 const REACH_M: float = 2.6
+const PAY_STEP: int = 5
 
 
 static func num(key: String) -> float:
@@ -176,10 +177,15 @@ static func at_door(farm: Node) -> Dictionary:
 			continue
 		for template: Dictionary in farm._job_templates():
 			if str(template.get("id", "")) == here.job:
-				var job: Dictionary = CertaintyCase._with_sticker(template)
+				var job: Dictionary = CertaintyCase._with_sticker(template, pay(int(template.pay)))
 				job["customer"] = person.name
 				return { "day": int(here.day), "name": person.name, "line": person.line, "job": job }
 	return {}
+
+
+## A little better than the board's.
+static func pay(board_pay: int) -> int:
+	return ceili(board_pay * num("PAY_FACTOR") / PAY_STEP - 1.0e-6) * PAY_STEP
 
 
 static func spot(farm: Node) -> Vector2:

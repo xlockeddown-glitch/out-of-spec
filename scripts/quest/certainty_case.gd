@@ -24,9 +24,8 @@ const JOBS: Array[String] = ["hear", "subscribe", "cancel"]
 const KEYS: Array[String] = ["called", "heard", "subscribed", "warned", "stickers", "ever"]
 ## Not there until they mean something (CollapseCase).
 const LATER_KEYS: Array[String] = [CollapseCase.HEARD_KEY, CollapseCase.KEY]
-const DEFAULTS: Dictionary = { "PRICE": 40.0, "DAYS_AFTER": 2.0, "WARN_TIER": 2.0, "PAY_FACTOR": 1.25, "SPREAD": 0.9 }
+const DEFAULTS: Dictionary = { "PRICE": 40.0, "DAYS_AFTER": 12.0, "WARN_TIER": 2.0, "SPREAD": 0.9 }
 const DAY_MAX: int = 1000000000
-const PAY_STEP: int = 5
 
 
 static func num(key: String) -> float:
@@ -255,7 +254,7 @@ static func records(farm: Node) -> Array[Dictionary]:
 		return row.get("sticker", "") == SOURCE and bool(row.get("traceable", false)))
 
 
-## "Sticker: IN SPEC. As-found: +6.10 percentage points, limit ±5.00 percentage points. Out of tolerance."
+## "Sticker: PRESUMED IN TOLERANCE. As-found: +6.10 percentage points, limit ±5.00 percentage points. Out of tolerance."
 static func record_text(farm: Node, row: Dictionary) -> String:
 	var found: String
 	var limit: String
@@ -277,22 +276,18 @@ static func _spec(job_id: String) -> Dictionary:
 	return found if found is Dictionary else {}
 
 
-## What a customer pays for an item that came with a sticker: the board's pay and a quarter more.
-static func sticker_pay(pay: int) -> int:
-	return ceili(pay * num("PAY_FACTOR") / PAY_STEP - 1e-6) * PAY_STEP
-
-
-static func _with_sticker(template: Dictionary) -> Dictionary:
+## The offer as a customer brings it with a sticker, for exactly the pay it was given.
+static func _with_sticker(template: Dictionary, pay: int) -> Dictionary:
 	var job: Dictionary = template.duplicate(true)
 	job["item"] = line("job_item") % job.item
-	job["pay"] = sticker_pay(int(job.pay))
+	job["pay"] = pay
 	job["sticker"] = SOURCE
 	return job
 
 
-## One offer a day has been withdrawn, and another customer's takes its place, for more than the
-## first one paid and at least as much for each minute at the bench. If the lab can do the first it
-## can do the second. With nothing to put in its place, a customer on the board has the sticker.
+## One offer a day has been withdrawn, and another customer's takes its place, for exactly what
+## the first one paid and in no more bench minutes. If the lab can do the first it can do the
+## second. With nothing to put in its place, the same job comes back with a sticker on it.
 ## Nobody withdraws anything once the company has collapsed. A customer still has the sticker until
 ## the folder is full, so it can always be filled.
 ## Returns the phone's line, or "".
@@ -309,17 +304,15 @@ static func swap_offer(farm: Node, eligible: Array[Dictionary], day: int) -> Str
 		var gone: Dictionary = board[slot]
 		var can_do: bool = farm.job_accept_problem(gone) == ""
 		var fits: Array[Dictionary] = spare.filter(func(job: Dictionary) -> bool:
-			var pay: int = sticker_pay(int(job.pay))
-			return pay > int(gone.pay) and pay * float(gone.bench_minutes) >= int(gone.pay) * float(job.bench_minutes) \
-				and (not can_do or farm.job_accept_problem(job) == ""))
+			return float(job.bench_minutes) <= float(gone.bench_minutes) and (not can_do or farm.job_accept_problem(job) == ""))
 		if not fits.is_empty():
-			board[slot] = _with_sticker(fits[posmod(day, fits.size())])
+			board[slot] = _with_sticker(fits[posmod(day, fits.size())], int(gone.pay))
 			return line("job_withdrawn") % [gone.customer, gone.item, SP811.integer(int(gone.pay)),
 				board[slot].customer, board[slot].item, SP811.integer(int(board[slot].pay))]
 	for i: int in board.size():
 		var slot: int = posmod(day + i, board.size())
 		if not _spec(str(board[slot].id)).is_empty() and farm.job_accept_problem(board[slot]) == "":
-			board[slot] = _with_sticker(board[slot])
+			board[slot] = _with_sticker(board[slot], int(board[slot].pay))
 			break
 	return ""
 

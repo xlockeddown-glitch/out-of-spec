@@ -234,7 +234,7 @@ func _build_step(card: VBoxContainer, stage: String) -> void:
 			_text(card, line("ui_home"))
 			_button(card, "hear", line("ui_back"))
 		"done":
-			_text(card, line("ui_done"))
+			_text(card, line("ui_done" if CertaintyCase.stage_of(GameState) == "" else "ui_done_called"))
 
 
 # --- Doing --------------------------------------------------------------------------

@@ -202,6 +202,34 @@ func test_the_same_radio_and_his_notebook_behind_it() -> String:
 		GameState.chet_state = ChetCase.clean())
 
 
+func test_his_notebook_says_the_storm_is_over_once_the_company_has_called() -> String:
+	return await _with_state(func() -> void:
+		GameState.chet_state = ChetCase.clean()
+		GameState.chet_state.done = 5
+		GameState.certainty_state = {}
+		var dome: Node = DOME.instantiate()
+		_tree.root.add_child(dome)
+		var texts: Array[String] = []
+		for called: bool in [false, true]:
+			if called:
+				Rules.reach(GameState, "called")
+			ChetRadioUI.open_for(dome)
+			var book: Node = _tree.get_first_node_in_group(ChetRadioUI.GROUP)
+			if book == null:
+				_problems.append("His notebook should open (called: %s)." % called)
+				continue
+			var said: String = ""
+			for label: Label in book.find_children("*", "Label", true, false):
+				said += label.text + "\n"
+			texts.append(said)
+			book.free()
+		if texts.size() == 2:
+			if not texts[0].contains("storm is still going") or texts[1].contains("still going") or not texts[1].contains(ChetCase.line("ui_done_called")):
+				_problems.append("The notebook says: %s" % [texts])
+		dome.free()
+		GameState.chet_state = ChetCase.clean())
+
+
 func test_the_phone_and_the_tag_panel() -> String:
 	return await _with_state(func() -> void:
 		var hud: Node = HUD.instantiate()
