@@ -79,6 +79,40 @@ func test_new_pads_work_the_plants_out_again() -> String:
 		return "The plants kept the ground from before the pad")
 
 
+## Another farm has its own layouts, and coming back to the first gives what it had.
+func test_another_farm_gets_its_own_layouts() -> String:
+	return _on_seed(func() -> String:
+		var lists: Dictionary[String, Callable] = {
+			"big props": func(farm: int) -> Array: return BigScatter.props(farm),
+			"small props": func(farm: int) -> Array: return SurfaceScatter.props(farm),
+			"road edges": func(farm: int) -> Array: return RoadEdges.pieces(farm),
+		}
+		for part: String in lists:
+			var first: Array = lists[part].call(SEED)
+			GameState.world_seed = SEED + 1
+			var other: Array = lists[part].call(SEED + 1)
+			GameState.world_seed = SEED
+			if other == first:
+				return "Two farms share their %s" % part
+			if lists[part].call(SEED) != first:
+				return "The %s changed after a visit to another farm" % part
+		return "")
+
+
+## The road edges keep clear of the active farm's rocks and of plants, which stand on its pads.
+func test_road_edges_follow_the_farm_and_its_pads() -> String:
+	return _on_seed(func() -> String:
+		var levels: Dictionary[Vector2i, float] = {}
+		Terrain.level_points = levels
+		var first: Dictionary = RoadEdges.pieces(SEED)[0]
+		levels[Vector2i(30, 30)] = 4.0
+		var padded: Dictionary = RoadEdges.pieces(SEED)[0]
+		if is_same(first, padded):
+			return "A new pad left the old road edges in place"
+		GameState.world_seed = SEED + 1
+		return "The road edges ignored a change of farm" if is_same(padded, RoadEdges.pieces(SEED)[0]) else "")
+
+
 ## The far fill comes last and reads what the scatter and the road edges left.
 func test_outer_fill_keeps_the_shared_masks() -> String:
 	return _on_seed(func() -> String:
