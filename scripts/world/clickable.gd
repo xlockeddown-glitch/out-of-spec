@@ -18,6 +18,9 @@ signal clicked
 		if not value:
 			set_hover(false)
 
+## While set, a click does this and not the usual thing (FeederBox: with the cup in hand a tank is fed).
+var instead: Callable
+
 static var hovered: Clickable = null
 
 
@@ -39,7 +42,11 @@ func set_hover(on: bool) -> void:
 ## Activates this Clickable as if clicked. Both mouse clicks and pad accept
 ## go through here.
 func activate() -> void:
-	if enabled:
+	if not enabled:
+		return
+	if instead.is_valid():
+		instead.call()
+	else:
 		clicked.emit()
 
 

@@ -1,5 +1,5 @@
 {
-  "_note": "The Lab Handbook (scripts/ui/handbook_ui.gd), opened from the controls guide. Definitions are in our own words, checked against how the bench computes them (scripts/metrology/cal_uncertainty.gd). bench: the words of cal_bench_ui that this page explains. see: ids of other pages. farm: the line filled in from the newest calibration record that has every {token}; record says which records may be used (calibration, adjusted, passed, pair, recalled). {k}, {clean} and {floor} come from sensor_drift_config. Every text is a [PLACEHOLDER] until Ryan approves it.",
+  "_note": "The Lab Handbook (scripts/ui/handbook_ui.gd), opened from the controls guide. Definitions are in our own words, checked against how the bench computes them (scripts/metrology/cal_uncertainty.gd). bench: the words of cal_bench_ui that this page explains. see: ids of other pages. farm: the line filled in from the newest calibration record that has every {token}; record says which records may be used (calibration, adjusted, passed, pair, recalled; care: a page on the tarantulas, whose line comes from SpiderCare.book_line and whose facts are sourced in data/spider_care.json). {k}, {clean} and {floor} come from sensor_drift_config. Every text is a [PLACEHOLDER] until Ryan approves it.",
   "farm_none": "[PLACEHOLDER] Nothing to show yet. Pick an instrument at the calibration bench in the dome and press {calibrate}.",
   "entries": [
     {
@@ -379,6 +379,59 @@
         "by": "bram",
         "text": "[PLACEHOLDER] Five digits on the front of this one. Two of them are only there for company."
       }
+    },
+    {
+      "id": "tarantula_feeding",
+      "word": "Tarantula: feeding",
+      "plain": "[PLACEHOLDER] One roach or cricket now and then. She hunts at dusk, waits, and feels it through her feet.",
+      "more": "[PLACEHOLDER] A grown tarantula eats every two or three weeks, and a well fed one can go more than a month without. A growing one eats every week or so. The food is an insect about the size of her body. Meat and mice are bad for her. By day she may sit beside the roach and do nothing: she is waiting for dusk. If she isn't hungry, take the roach out again and try another day. The farm's calendar runs faster than a real one, so here a round comes about once a week.",
+      "see": [
+        "tarantula_water",
+        "tarantula_molting",
+        "tarantula_handling"
+      ],
+      "farm": "[PLACEHOLDER] Who is hungry.",
+      "record": "care",
+      "note": {
+        "by": "lin",
+        "text": "[PLACEHOLDER] She isn't being rude to you. She just isn't hungry. I wish more guests were that clear."
+      }
+    },
+    {
+      "id": "tarantula_handling",
+      "word": "Tarantula: hairs and handling",
+      "plain": "[PLACEHOLDER] Look, don't hold. She gets nothing out of being picked up, and a fall can kill her.",
+      "more": "[PLACEHOLDER] A tarantula doesn't come to know you the way a pet rat does. Being held only worries her, and her abdomen breaks easily in a fall. Many kinds from the Americas have a patch of tiny barbed hairs there and flick them when they are upset. The hairs itch on the skin and are bad for the eyes and lungs, so wash your hands and keep your face away from the tank. A bald patch says that she has been upset lately. If she has to be moved, she walks into a cup. She lives alone, because another tarantula in the same tank is food.",
+      "see": [
+        "tarantula_feeding",
+        "tarantula_molting"
+      ],
+      "farm": "[PLACEHOLDER] Who lives here.",
+      "record": "care"
+    },
+    {
+      "id": "tarantula_molting",
+      "word": "Tarantula: molting",
+      "plain": "[PLACEHOLDER] To grow, she climbs out of her old skin. On her back she is molting, not dead.",
+      "more": "[PLACEHOLDER] Days or weeks before it she stops eating, sits still, and her colours go dull. Then she lies on her back, often for hours, and pulls every leg out of the old skin. Never turn her over and never help. Afterwards she is soft, fangs and all, so food waits a week or more, until the fangs are black again. Never leave a live roach with her at such a time: it could hurt her. Young ones molt every few weeks or months, grown ones about once a year.",
+      "see": [
+        "tarantula_feeding",
+        "tarantula_water"
+      ],
+      "farm": "[PLACEHOLDER] Who is off her food.",
+      "record": "care"
+    },
+    {
+      "id": "tarantula_water",
+      "word": "Tarantula: water",
+      "plain": "[PLACEHOLDER] A shallow dish of clean water, always. She drinks from it, and it matters more than food.",
+      "more": "[PLACEHOLDER] Change the water about twice a week, and sooner if there is anything in it. No sponge and no cotton wool in the dish: they only grow germs. She can't drown in a shallow dish, because her hairs keep the water off. A spider who sits by her dish for days may be telling you something. The dish is for drinking. The dampness of the air is a separate matter, and the hygrometer looks after that.",
+      "see": [
+        "tarantula_feeding",
+        "tarantula_molting"
+      ],
+      "farm": "[PLACEHOLDER] When the dishes were filled.",
+      "record": "care"
     },
     {
       "id": "tur",
