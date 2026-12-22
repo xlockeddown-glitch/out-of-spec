@@ -57,8 +57,8 @@ func test_a_dropped_guest_folds_their_dose_and_offline_time_is_never_dosed() -> 
 	gs.let_in_guest("key", {}, players)
 	if gs.place_of(GUEST) != MOON or gs.depth_of(GUEST) != 0 or not gs.shuttle_trips.has(GUEST):
 		problems.append("A reconnecting guest is back in the camp: %s %d" % [gs.place_of(GUEST), gs.depth_of(GUEST)])
-	if gs.dose_of(GUEST) != 0.0:
-		problems.append("The camp clears the dose; it does not build there: %f" % gs.dose_of(GUEST))
+	if absf(gs.dose_of(GUEST) - want) > 0.0001:
+		problems.append("Dropping is no way to clear the dose, and it does not build at the hub: %f, want %f" % [gs.dose_of(GUEST), want])
 	_done(gs)
 	return "\n".join(problems)
 

@@ -81,6 +81,14 @@ var cal_interval_days: int = 5
 var cal_due_day: int = 0
 ## Day of the last calibration (-1 = never).
 var last_cal_day: int = -1
+## True for a unit whose calibration also comes due by distance (`due_by_distance` in the data):
+## the tire gauge and the fuel gauge. Whichever comes first, the day or the distance.
+var due_by_distance: bool = false
+## The days that keep their share of the guard band in distance_limit(), however short the interval:
+## the interval the unit starts at.
+var distance_share_days: int = 5
+## Usage since the last calibration, in the usage unit (metres). Counted by add_usage().
+var usage_since_cal: float = 0.0
 
 var error: float = 0.0:
 	set(value):
@@ -177,6 +185,9 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 	sensor.certificate_k = DataManager.get_number(CONFIG_TABLE, base + "/certificate_k", 2.0)
 	sensor.certified_at = DataManager.get_number(CONFIG_TABLE, base + "/certified_at", 0.0)
 	sensor.initial_interval_days = int(DataManager.get_number(CONFIG_TABLE, base + "/initial_interval_days", 0.0))
+	sensor.due_by_distance = DataManager.get_value(CONFIG_TABLE, base + "/due_by_distance", false) == true
+	sensor.distance_share_days = sensor.initial_interval_days if sensor.initial_interval_days > 0 \
+		else int(DataManager.get_number(CONFIG_TABLE, "calibration_interval/initial_days", 5.0))
 	sensor.tier = int(DataManager.get_number(CONFIG_TABLE, base + "/tier", 0.0))
 	sensor.standard_sensitivity = DataManager.get_number(CONFIG_TABLE, base + "/standard_sensitivity", 1.0)
 	sensor.display_decimals = int(DataManager.get_number(CONFIG_TABLE, base + "/display_decimals", -1.0))
@@ -207,6 +218,7 @@ func to_dict() -> Dictionary:
 		"cal_interval_days": cal_interval_days,
 		"cal_due_day": cal_due_day,
 		"last_cal_day": last_cal_day,
+		"usage_since_cal": usage_since_cal,
 		"calibrated_by": calibrated_by,
 		"usage_drift_rate": usage_drift_rate,
 		"sign": _sign,
@@ -223,7 +235,7 @@ func apply_dict(data: Dictionary) -> bool:
 		push_warning("DriftingSensor: state for '%s' can't load into '%s'." % [data.get("instrument_id"), instrument_id])
 		return false
 	for key: String in ["error", "reference_offset", "cal_interval_days", "cal_due_day", "last_cal_day",
-			"usage_drift_rate", "sign"]:
+			"usage_drift_rate", "sign", "usage_since_cal"]:
 		if data.has(key) and not (typeof(data[key]) in [TYPE_FLOAT, TYPE_INT] and is_finite(data[key])):
 			push_warning("DriftingSensor: %s state has a bad '%s'; not loaded." % [instrument_id, key])
 			return false
@@ -244,6 +256,8 @@ func apply_dict(data: Dictionary) -> bool:
 	cal_interval_days = int(data.get("cal_interval_days", cal_interval_days))
 	cal_due_day = int(data.get("cal_due_day", cal_due_day))
 	last_cal_day = int(data.get("last_cal_day", last_cal_day))
+	# A save from before the count has none: its distance starts at the load.
+	usage_since_cal = maxf(float(data.get("usage_since_cal", usage_since_cal)), 0.0)
 	# A save from before the instrument had a standard keeps the one in the data.
 	if data.get("calibrated_by", "") != "":
 		calibrated_by = data["calibrated_by"]
@@ -266,6 +280,8 @@ func advance_days(days: float) -> void:
 
 func add_usage(amount: float) -> void:
 	if amount > 0.0 and usage_drift_rate > 0.0:
+		if due_by_distance:
+			usage_since_cal += amount
 		error += _sign * usage_drift_rate * amount
 
 
@@ -304,19 +320,94 @@ func zero(reference_error: float = 0.0, residual_scale: float = 1.0) -> Dictiona
 ## largest as-left residual, to reach the guard band (acceptance_ratio of the MPE).
 ## Drift with time only: wear from use is not in it, because days can't bound metres
 ## driven or liters pumped. Never under `shortest`, and `longest` without any drift.
-func interval_limit_days(shortest: int, longest: int) -> int:
-	if daily_drift_rate <= 0.0:
+## A unit that is also due by distance has its wear in it, at the pace it was driven (`usage_per_day`):
+## a longer interval leaves fewer metres (distance_limit), so it only grows while those would last.
+## It never goes under distance_share_days for that, because from there on the distance bounds the wear.
+func interval_limit_days(shortest: int, longest: int, usage_per_day: float = 0.0) -> int:
+	var per_day: float = daily_drift_rate
+	if due_by_distance:
+		per_day += usage_drift_rate * maxf(usage_per_day, 0.0)
+		shortest = clampi(distance_share_days, shortest, longest)
+	if per_day <= 0.0:
 		return longest
 	# The scale (3) and the dish (6) land on a whole day: a hair of float error must not lose or gain one.
-	var days: float = (acceptance_ratio * mpe - as_left_residual) / daily_drift_rate
+	var days: float = (acceptance_ratio * mpe - as_left_residual) / per_day
 	return clampi(floori(days + 1e-6), shortest, longest)
 
 
+## The sticker's distance is rounded down to this many metres.
+const DISTANCE_STEP_M: float = 50.0
+
+
+## The distance this calibration is good for, in metres (INF: not due by distance). Drift with time
+## and wear push the same way, so they share the guard band: what the interval's days leave of it,
+## from the largest as-left residual, is for the metres. Both used up together end at the guard band.
+## An interval cut short after a failure gives no metres back: distance_share_days still counts.
+func distance_limit() -> float:
+	if not due_by_distance or usage_drift_rate <= 0.0:
+		return INF
+	var days: int = maxi(cal_interval_days, distance_share_days)
+	var left: float = acceptance_ratio * mpe - as_left_residual - daily_drift_rate * days
+	return maxf(floorf(left / usage_drift_rate / DISTANCE_STEP_M + 1e-6), 1.0) * DISTANCE_STEP_M
+
+
+## Metres driven a day since the last calibration.
+func usage_per_day(today: int) -> float:
+	return usage_since_cal / maxi(today - maxi(last_cal_day, 0), 1)
+
+
+## True once half the interval has run since the last calibration, in days or in distance.
+func has_run_half(days: int) -> bool:
+	return days >= ceili(cal_interval_days / 2.0) or usage_since_cal >= distance_limit() / 2.0
+
+
+func is_past_distance() -> bool:
+	return usage_since_cal > distance_limit()
+
+
+## Overdue by the day or by the distance, whichever came first.
 func is_overdue(day: int) -> bool:
-	return day > cal_due_day
+	return day > cal_due_day or is_past_distance()
 
 
-## The one overdue wording: the first day it is late (the day after the due day),
+## True when `today` is the last day this calibration holds, or it is past it: its due day, or a
+## distance that another day like those since the last calibration would use up.
+func runs_out_today(today: int) -> bool:
+	return cal_due_day <= today or usage_since_cal + usage_per_day(today) > distance_limit()
+
+
+## "day 12", or "day 12 or after 2 850 m" for a unit that is also due by distance.
+func due_words() -> String:
+	return due_words_for(cal_due_day, distance_limit())
+
+
+static func due_words_for(due_day: int, metres: float) -> String:
+	return "day %d" % due_day + (" or after %s m" % SP811.integer(roundi(metres)) if is_finite(metres) else "")
+
+
+## The same from a calibration record: "due_distance_m" is only on those of a unit due by distance.
+static func record_due_words(record: Dictionary) -> String:
+	return due_words_for(int(record.get("due_day", 0)), float(record.get("due_distance_m", INF)))
+
+
+## "1 200 m driven", or "" for a unit that is not due by distance.
+func driven_words() -> String:
+	return "" if is_inf(distance_limit()) else "%s m driven" % SP811.integer(floori(usage_since_cal))
+
+
+## Metres past the distance on the sticker, at least 1 once it is past.
+func metres_over() -> int:
+	return ceili(usage_since_cal - distance_limit()) if is_past_distance() else 0
+
+
+## The overdue wording of this sensor on `day`: by the day when that has passed, else by the distance.
+func overdue_words(day: int) -> String:
+	if day <= cal_due_day and is_past_distance():
+		return "OVERDUE by %s m" % SP811.integer(metres_over())
+	return overdue_text(cal_due_day)
+
+
+## The overdue wording for a day: the first day it is late (the day after the due day),
 ## never "day 0".
 static func overdue_text(due_day: int) -> String:
 	return "OVERDUE since day %d" % (due_day + 1)

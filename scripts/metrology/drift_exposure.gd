@@ -45,7 +45,9 @@ static func of(farm: Node, day: int, tagged_out: Array[String] = []) -> Dictiona
 
 ## 0 = verified, 1 = a whole interval overdue or recalled, up to the cap.
 static func severity_of(sensor: DriftingSensor, day: int, suspect: bool) -> float:
-	var overdue: float = float(day - sensor.cal_due_day) / maxi(sensor.cal_interval_days, 1) if sensor.is_overdue(day) else 0.0
+	var overdue: float = maxf(float(day - sensor.cal_due_day) / maxi(sensor.cal_interval_days, 1), 0.0)
+	if sensor.is_past_distance():  # a whole distance over counts as a whole interval does
+		overdue = maxf(overdue, sensor.usage_since_cal / sensor.distance_limit() - 1.0)
 	var recalled: float = _number("suspect_severity", 1.0) if suspect else 0.0
 	return clampf(maxf(overdue, recalled), 0.0, _number("severity_cap", 3.0))
 

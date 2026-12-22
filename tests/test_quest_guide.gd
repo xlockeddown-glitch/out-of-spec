@@ -417,3 +417,80 @@ func test_the_switch_is_reached_with_a_pad() -> String:
 		_tree().root.remove_child(ui)
 		ui.free()
 		return problem)
+
+
+# --- The first days: guided with nothing pinned ------------------------------------------
+
+func test_the_opening_quests_are_guided_in_order_with_nothing_pinned() -> String:
+	return await _apart(func() -> String:
+		var opening: Array = DataManager.get_value(QuestGuide.TABLE, "opening", [])
+		if opening.slice(0, 3) != ["first_water", "read_the_probe", "first_calibration"]:
+			return "The opening quests are %s." % [opening]
+		for who: String in [HOST, "player_2"]:
+			GameState.local_player_id = who
+			GameState.quest_state = {"masa_public_lease": _entry()}
+			if QuestGuide.guided(GameState, who) != "":
+				return "A later quest is guided only when pinned."
+			for id: Variant in opening:
+				GameState.quest_state[id] = _entry()
+			for id: Variant in opening:
+				if QuestGuide.guided(GameState, who) != id:
+					return "%s: %s is next, not '%s'." % [who, id, QuestGuide.guided(GameState, who)]
+				GameState.quest_state[id]["done"] = 1
+			if QuestGuide.guided(GameState, who) != "":
+				return "With the opening done, '%s' is guided." % QuestGuide.guided(GameState, who)
+			GameState.quest_state["read_the_probe"]["done"] = -1
+			if QuestGuide.pinned_place(GameState, who) != "soil_probe":
+				return "%s: Read the Probe leads to '%s'." % [who, QuestGuide.pinned_place(GameState, who)]
+		return "")
+
+
+func test_a_pin_wins_and_an_unpinned_quest_is_not_brought_up_again() -> String:
+	return await _apart(func() -> String:
+		GameState.quest_state = {"first_water": _entry(), "read_the_probe": _entry(), "masa_public_lease": _entry()}
+		QuestPin.pin("masa_public_lease")
+		if QuestGuide.guided(GameState, HOST) != "masa_public_lease":
+			return "The pin must win."
+		QuestPin.pin("first_water")
+		if QuestPin.declined("masa_public_lease"):
+			return "Pinning another quest is not unpinning this one."
+		QuestPin.unpin()
+		QuestPin.reset()  # read back from the file, as on another day
+		if not QuestPin.declined("first_water") or QuestGuide.guided(GameState, HOST) != "read_the_probe":
+			return "First Water was unpinned, and '%s' is guided." % QuestGuide.guided(GameState, HOST)
+		QuestPin.pin("first_water")
+		if QuestPin.declined("first_water") or QuestGuide.guided(GameState, HOST) != "first_water":
+			return "Pinned again, it is guided again."
+		QuestPin.unpin()
+		GameState.world_seed += 1
+		var other: bool = QuestPin.declined("first_water")
+		GameState.world_seed -= 1
+		return "Another farm has its own list." if other else "")
+
+
+func test_nothing_is_suggested_with_show_the_way_off_or_before_the_tractor_runs() -> String:
+	return await _apart(func() -> String:
+		GameState.quest_state = {"first_water": _entry()}
+		GameState.tractor_job = GameState.TRACTOR_JOB_WALK
+		if QuestGuide.guided(GameState, HOST) != "" or QuestGuide.guided(GameState, "player_2") != "first_water":
+			return "The tractor errand is the host's, and only the host's."
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		if QuestGuide.guided(GameState, HOST) != "first_water":
+			return "With the tractor running, First Water is next."
+		GameSettings.set_show_the_way(false)
+		return "" if QuestGuide.guided(GameState, HOST) == "" else "Show the way is off.")
+
+
+func test_the_arrow_shows_for_an_opening_quest_with_nothing_pinned() -> String:
+	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		GameState.quest_state = {"read_the_probe": _entry()}
+		GameState.quests_changed.emit()
+		await _walk_to(farm, Vector2(0.0, 40.0))
+		return "" if guide.visible and _text(guide) != "" else "No arrow to the soil probe.")
+
+
+func test_the_probe_quest_says_where_the_probe_stands() -> String:
+	if Rect2(GameState.PLOT).has_point(StationLayout.SOIL_PROBE_AT):
+		return "The probe is in the plot now: the words may say so."
+	var said: String = JSON.stringify(DataManager.get_raw(&"quests")) + JSON.stringify(DataManager.get_raw(&"dialogue_dispatches"))
+	return "The words still put the probe in the plot." if "probe in the plot" in said else ""

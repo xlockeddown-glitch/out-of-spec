@@ -108,9 +108,11 @@ func _is_free(id: String) -> bool:
 	for tail: String in _tails(id):
 		if not tail in NEVER_PLACED:
 			return false
-	for gone: String in DirAccess.get_directories_at(folder.path_join(REMOVED)):
-		if gone.begins_with(id + "_"):
-			return false
+	var removed: String = folder.path_join(REMOVED)
+	if DirAccess.dir_exists_absolute(removed):  # there is none until a farm is removed
+		for gone: String in DirAccess.get_directories_at(removed):
+			if gone.begins_with(id + "_"):
+				return false
 	# The first place shares its files' names with the farms once set aside from it.
 	return id != FIRST or EARLIER.keys().all(func(old: String) -> bool: return _tails(old).is_empty())
 

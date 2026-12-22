@@ -130,6 +130,29 @@ func _check_guest_build(gs: GameStateScript) -> String:
 	return problem
 
 
+func test_robotics_each_robot_needs() -> String:
+	return _run(_check_robot_levels)
+
+
+func _check_robot_levels(gs: GameStateScript) -> String:
+	var frame: Dictionary = gs.robot_frame("trellis")
+	gs.robots = {}
+	# The fourth comes sooner than the nine-a-robot rule (28); the rest keep it.
+	for needs: int in [1, 10, 19, 24, 37]:
+		var number: int = gs.robots.size() + 1
+		if gs.robot_level_needed(frame) != needs:
+			return "Robot %d needs Robotics %d, not %d." % [number, needs, gs.robot_level_needed(frame)]
+		gs.player_skill_xp = { "player_1": { "robotics": gs.xp_for_level(needs) } }
+		if gs._robot_skill_problem(frame, "player_1") != "":
+			return "Robotics %d is enough for robot %d." % [needs, number]
+		if needs > 1:
+			gs.player_skill_xp = { "player_1": { "robotics": gs.xp_for_level(needs - 1) } }
+			if gs._robot_skill_problem(frame, "player_1") != "Needs Robotics level %d." % needs:
+				return "Robot %d must name level %d: '%s'" % [number, needs, gs._robot_skill_problem(frame, "player_1")]
+		gs.robots["TR-%d" % number] = {}
+	return ""
+
+
 func test_assembly() -> String:
 	return _run(_check_assembly)
 

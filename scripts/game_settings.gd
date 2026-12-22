@@ -106,3 +106,34 @@ static func set_show_the_way(enabled: bool) -> void:
 	var err: Error = _config().save(path)
 	if err != OK:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+## [PLACEHOLDER] How large the texts and panels can be, as a multiple of the drawn size. The
+## panels have to fit 1920 x 1080 divided by it, so nothing above 1.25 without new layouts.
+const TEXT_SIZES: Array[float] = [1.0, 1.15, 1.25]
+
+
+## How large this player wants the texts, one of TEXT_SIZES. Anything else in the file counts as 1.
+static func text_size() -> float:
+	var kept: Variant = _config().get_value("screen", "text_size", 1.0)
+	if kept is float or kept is int:
+		for size: float in TEXT_SIZES:
+			if is_equal_approx(size, kept):
+				return size
+	return 1.0
+
+
+## Seen at once and kept on this PC.
+static func set_text_size(size: float) -> void:
+	_config().set_value("screen", "text_size", size)
+	apply_text_size()
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+## Everything flat on the main window grows by it. The 3D pictures do not.
+static func apply_text_size() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not is_equal_approx(tree.root.content_scale_factor, text_size()):
+		tree.root.content_scale_factor = text_size()

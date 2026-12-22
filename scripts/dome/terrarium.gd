@@ -43,6 +43,10 @@ var _model: Node3D
 var _home: Vector3
 ## Degrees the tarantula node is turned while content, so that it faces the room.
 var _content_turn: float = 0.0
+## Degrees she is tipped up while content: a tree spider sits on her cork.
+var _climb: float = 0.0
+## The corner she sulks in.
+var _corner: Vector3
 var _molt_scale: Vector3 = Vector3.ONE
 ## 0.0 content, 1.0 sulking.
 var _sulk: float = 0.0
@@ -54,13 +58,9 @@ var _hoard: Array[String] = []
 var _pile: Node3D
 var _hoard_wait: float = 0.0
 ## Where each one lies on the bed, and how it is turned. [PLACEHOLDER]
-const HOARD_SPOTS: Array[Array] = [[Vector3(-0.13, 0.36, 0.24), -22.0], [Vector3(0.14, 0.36, 0.2), 16.0]]
+const HOARD_SPOTS: Array[Array] = [[Vector3(-0.14, 0.36, 0.3), -22.0], [Vector3(0.56, 0.36, 0.24), 16.0]]
 const HOARD_STICKER_M: float = 0.2
 const HOARD_CHECK_S: float = 0.5
-## A rare look's size in a tank, where at full size its legs reach through the glass. The Titan is
-## still the biggest. [PLACEHOLDER]
-const RARE_FIT: float = 0.82
-const TITAN_FIT: float = 0.62
 
 
 func _ready() -> void:
@@ -79,9 +79,7 @@ func _ready() -> void:
 			for child: Node in tarantula.get_children():
 				if child is Node3D:  # the tank's own rig too, which is no GeometryInstance3D
 					(child as Node3D).visible = false
-			var look: Node3D = RareSpiderLook.build(species_id)
-			look.scale *= TITAN_FIT if species_id == RareSpiderLook.TITAN_ID else RARE_FIT
-			tarantula.add_child(look)
+			tarantula.add_child(RareSpiderLook.build(species_id))
 		else:
 			for child: Node in tarantula.get_children():
 				if child is GeometryInstance3D:
@@ -187,12 +185,37 @@ func _is_home() -> bool:
 
 func _find_model() -> void:
 	_home = tarantula.position
+	_corner = _home
 	for child: Node in tarantula.get_children():
 		if child is ModelSlot or child is TarantulaRig or child.name == &"RareSpider":
 			_model = child as Node3D  # the last: a rare look is added after the rig
 	# These two models are placed with their backs to the room.
 	if _model != null and is_zero_approx(_model.rotation.y):
 		_content_turn = 180.0
+	_settle_in()
+
+
+## Gives the spider the size and the place this tank has room for (TankRoom), and her old skin too.
+func _settle_in() -> void:
+	var tank := get_node_or_null("TankModel") as ModelSlot
+	if tank == null or _model == null:
+		return
+	var species: String = String(GameState.dome_species_id) if species_id == "" else species_id
+	_model.position = Vector3.ZERO
+	TankRoom.settle(_model, tank, species)
+	_home = TankRoom.home(tank, species)
+	_corner = TankRoom.corner(tank, TankRoom.leg_span(_model))
+	if TankRoom.habit_of(species) == TankRoom.Habit.TREE:
+		# Flat on the cork, head up, with her back to the room.
+		_model.rotation.y = 0.0
+		_content_turn = 0.0
+		_climb = 90.0
+		add_child(TankRoom.cork(tank))
+	if exuvia:
+		for skin: Node in exuvia.get_children():
+			if skin is ModelSlot:
+				TankRoom.settle(skin as ModelSlot, tank, species)
+		exuvia.position = TankRoom.on_the_floor(tank)
 
 
 ## Turns away in a sulk and back out of it. Reduced effects: straight to the pose, and no hop.
@@ -226,9 +249,9 @@ func _pose() -> void:
 	var sulk: Dictionary = SpiderMood.sulk_of(species_id)
 	var w: float = smoothstep(0.0, 1.0, _sulk)
 	var away: float = deg_to_rad(sulk["turn"]) - (_model.rotation.y if _model != null else 0.0)
-	tarantula.rotation.y = lerp_angle(deg_to_rad(_content_turn), away, w)
+	tarantula.rotation = Vector3(deg_to_rad(_climb) * (1.0 - w), lerp_angle(deg_to_rad(_content_turn), away, w), 0.0)
 	tarantula.scale = _molt_scale.lerp(sulk["size"], w)
-	tarantula.position = _home + (sulk["at"] as Vector3) * w \
+	tarantula.position = _home.lerp(_corner, float(sulk["into"]) * w if _climb == 0.0 else w) \
 		+ Vector3.UP * SpiderMood.HOP_M * sin(PI * _hop_left / SpiderMood.HOP_S)
 
 

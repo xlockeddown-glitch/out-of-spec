@@ -241,7 +241,7 @@ func _build_night() -> void:
 		_text(card, line("ui_night_held") % [GameState.instrument_name(held[0], true), TransferCase.night_problem(GameState, held[0], me)], SMALL, ScopeTheme.CARD_INK_MUTED)
 	for id: String in waiting.slice(0, ROWS):
 		_button(card, "leave:" + id, line("ui_night_row") % [GameState.instrument_name(id, true),
-			DriftingSensor.overdue_text(GameState.get_sensor(id).cal_due_day)])
+			GameState.get_sensor(id).overdue_words(GameClock.get_day_index())])
 
 
 # --- Doing --------------------------------------------------------------------
