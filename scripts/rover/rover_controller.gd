@@ -26,6 +26,8 @@ signal dig_rejected(reason: String)
 signal fill_rejected(reason: String)
 ## The local player's rover ran empty, or they tried to drive an empty one.
 signal fuel_refused(reason: String)
+## The steering glitch's warning or plain-text line for this screen; "" clears it.
+signal steer_glitch_changed(text: String)
 
 
 ## Names the get-out and fuel-can keys. Screens show this when the tank is empty.
@@ -185,6 +187,10 @@ var _till_presses: Array[Dictionary] = []
 var _start_transform: Transform3D
 ## Another player drives, or on a guest nobody does: it shows where it is told.
 var _following: bool = false
+var _glitch := SteerGlitch.new()
+var _glitch_on: bool = false
+var _glitch_wait: float = 0.0
+var _glitch_text: String = ""
 var _was_flat: bool = false
 var _visual: Node3D
 var _rack_can: ModelSlot
@@ -417,6 +423,7 @@ func _physics_process(delta: float) -> void:
 	_cancel_drifted_digs()
 	_deliver_uplink()
 	_refresh_loadout()
+	_step_glitch(delta, on_foot or not moves)
 	if moves:
 		_drive(delta)
 		CoopRovers.moved(rover_id, global_transform, _speed_mps, has_line_of_sight)
@@ -586,6 +593,48 @@ func _execute(cmd: UplinkCommand) -> void:
 			_change_ground(false)
 
 
+# --- Steering glitch --------------------------------------------------------
+
+## Slice 411: an overdue steering encoder swaps left and right for a moment, on the open
+## farm only, after a warning, and never near anything to hit or fall in.
+func _step_glitch(delta: float, out_of_seat: bool) -> void:
+	_glitch_wait -= delta
+	if _glitch_wait <= 0.0:
+		_glitch_wait = 0.5
+		_glitch_on = Glitches.of(GameState, GameClock.get_day_index())["rover"] != ""
+	var farm_rover: bool = ground != null and rover_id != GameState.TUNNEL_ROVER
+	var reduced: bool = GameSettings.reduced_effects()
+	var active: bool = _glitch_on and farm_rover and not reduced
+	var safe: bool = active and not GameState.rover_routes.has(rover_id) and not input_blocked \
+			and not panel_has_stick(get_tree()) and not PlaytestNotes.is_typing() and not near_hazard()
+	_glitch.step(delta, GameState.world_seed, GameClock.get_day_index(), active, not out_of_seat,
+			not is_stopped(), safe)
+	var text: String = ""
+	if _glitch_on and farm_rover and not out_of_seat:
+		text = SteerGlitch.line(GameState.instrument_name(GameState.STEERING_ID), _glitch.phase, reduced)
+	if text != _glitch_text:
+		_glitch_text = text
+		steer_glitch_changed.emit(text)
+
+
+## Deep water, a rock, a wall, a building or the land's edge within reach.
+func near_hazard() -> bool:
+	var reach: float = Glitches.number("rover/hazard_m", 4.0)
+	var at := Vector2(global_position.x, global_position.z)
+	if maxf(absf(at.x), absf(at.y)) > Terrain.HALF_M - wheelbase_m - reach:
+		return true
+	var lifted: Transform3D = global_transform.translated(Vector3.UP * 0.4)
+	for way: int in 8:
+		var aim: Vector2 = Vector2.from_angle(TAU * way / 8.0)
+		if test_move(lifted, Vector3(aim.x, 0.0, aim.y) * reach):
+			return true
+		for along: float in [0.5, 1.0]:
+			var spot: Vector2 = at + aim * reach * along
+			if Terrain.is_deep(spot) or PitWater.is_deep(spot) or HillDressing.clear_of_rocks(spot) != spot:
+				return true
+	return false
+
+
 # --- Drive & drift ----------------------------------------------------------
 
 func _drive(delta: float) -> void:
@@ -598,7 +647,8 @@ func _drive(delta: float) -> void:
 	var target_speed: float = 0.0 if is_flat() else _applied_throttle * top_speed  # a dry rover only brakes
 	var rate: float = acceleration_mps2 * _factors[&"accel"] if absf(target_speed) > absf(_speed_mps) else braking_mps2 * _factors[&"brake"]
 	_speed_mps = move_toward(_speed_mps, target_speed, rate * delta)
-	_steer_now = move_toward(_steer_now, _applied_steer, steer_rate_per_s * delta)
+	var flip: float = -1.0 if _glitch.phase == SteerGlitch.Phase.FLIPPING else 1.0
+	_steer_now = move_toward(_steer_now, _applied_steer * flip, steer_rate_per_s * delta)
 
 	if absf(_speed_mps) > 0.01:
 		# Kinematic bicycle model: yaw rate = v / L * tan(steer angle).
