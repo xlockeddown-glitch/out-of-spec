@@ -103,7 +103,7 @@ func _story(farm: GameStateScript, until: String) -> String:
 func test_the_quests_are_sound_and_every_line_is_there() -> String:
 	var seen: Array[String] = []
 	for quest: Dictionary in QuestEngine.quests():
-		if quest.get("giver", "") != DownstreamCase.NPC:
+		if quest.get("giver", "") != DownstreamCase.NPC or QuestEngine.is_daily(quest):
 			continue
 		seen.append(quest["id"])
 		if QuestEngine.data_problem(quest) != "":

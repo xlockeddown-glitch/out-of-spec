@@ -190,8 +190,6 @@ static func pair_problem(farm: Node, first: String, second: String) -> String:
 		var left: float = rest_left(farm, id)
 		if left > 0.0:
 			return "The %s is resting for another %s d." % [Substrates.species_name(id), SP811.number(ceilf(left * 10.0) / 10.0, 1)]
-	if not spins(first) and not spins(second):
-		return "Neither of them spins silk here, and Kestrel only takes slings from a silk line."
 	for quantity: String in [HUMIDITY, TEMPERATURE]:
 		for id: String in [first, second]:
 			if species_band(id, quantity).is_empty():

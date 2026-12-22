@@ -19,6 +19,18 @@ const VANCE: String = "daily_vance_core"
 const ASKS: Array[String] = [LIN, BRAM, ODALYS, ORIN, VANCE]
 ## Orin's vent samples need the Lava Tubes below: tests/test_lava_quests.gd plays them.
 const VENTS: String = "daily_orin_vents"
+## The ten that came later, from people who had none yet beside those who did.
+const RIVER: String = "daily_rill_river"
+const HELLO: String = "daily_tibby_hello"
+const DISH: String = "daily_tibby_dish"
+const HOLES: String = "daily_roz_holes"
+const MEND: String = "daily_roz_rover"
+const SEAM: String = "daily_roz_seam"
+const HENS: String = "daily_lin_hens"
+const WHEELS: String = "daily_bram_wheels"
+const DUE: String = "daily_vance_due"
+const GIFTS: String = "daily_kestrel_gifts"
+const LATER: Array[String] = [RIVER, HELLO, DISH, HOLES, MEND, SEAM, HENS, WHEELS, DUE, GIFTS]
 const ASK: String = "Today's ask:"
 const DONE: String = "QUEST DONE:"
 const CERTIFICATE: int = 25
@@ -109,7 +121,7 @@ func _lines(gs: Node, part: String) -> int:
 func _held(gs: Node, player: String = HOST) -> Array[String]:
 	var out: Array[String] = []
 	for id: Variant in (gs.player_quest_state.get(player, {}) as Dictionary):
-		if str(id) in ASKS:
+		if str(id) in ASKS or str(id) in LATER:
 			out.append(str(id))
 	return out
 
@@ -193,9 +205,9 @@ func _open_valles(gs: Node, player: String = HOST) -> void:
 
 # --- The data ---------------------------------------------------------------------
 
-func test_the_four_asks_are_shipped() -> String:
+func test_the_asks_are_shipped() -> String:
 	var problems: PackedStringArray = []
-	for id: String in ASKS + ([VENTS] as Array[String]):
+	for id: String in ASKS + LATER + ([VENTS] as Array[String]):
 		var quest: Dictionary = _shipped(id)
 		if quest.is_empty() or QuestEngine.data_problem(quest) != "":
 			problems.append("%s: %s" % [id, QuestEngine.data_problem(quest) if not quest.is_empty() else "not shipped."])
@@ -208,8 +220,8 @@ func test_the_four_asks_are_shipped() -> String:
 		for path: String in [str(quest.get("offer_line", "")), str(rewards.get("phone", ""))]:
 			if path == "" or QuestEngine.phone_line(path) == path:
 				problems.append("%s: '%s' is a path with no text at it." % [id, path])
-	if QuestEngine.daily_quests().size() != ASKS.size() + 1:
-		problems.append("There are six daily asks: %d." % QuestEngine.daily_quests().size())
+	if QuestEngine.daily_quests().size() != ASKS.size() + LATER.size() + 1:
+		problems.append("There are 16 daily asks: %d." % QuestEngine.daily_quests().size())
 	# The engine holds a daily ask to its rules.
 	var on_farm: Dictionary = _shipped(ORIN).duplicate(true)
 	on_farm["scope"] = "farm"
@@ -655,10 +667,13 @@ func test_two_players_asks_are_picked_apart() -> String:
 		var id: String = host.let_in_guest(KEY, {}, [HOST] as Array[String], ProfileScript.no_record())
 		var dailies: Array[Dictionary] = QuestEngine.daily_quests()
 		var apart: int = 0
+		var last: Dictionary = {}
 		for day: int in range(1, 13):
+			for player: String in _both(id):
+				last[player] = "" if _held(host, player).is_empty() or int(_entry(host, _held(host, player)[0], player)["accepted"]) == day else str(_shipped(_held(host, player)[0])["giver"])
 			_morning(host, day, _both(id))
 			for player: String in _both(id):
-				if _held(host, player) != [str(QuestEngine.pick_daily(host, dailies, player, day)["id"])]:
+				if _held(host, player) != [str(QuestEngine.pick_daily(host, dailies, player, day, last[player])["id"])]:
 					return "Day %d: %s holds the pick of their own roll: %s" % [day, player, host.player_quest_state]
 			if _held(host) != _held(host, id):
 				apart += 1
@@ -879,3 +894,373 @@ func test_a_held_ask_is_not_picked_again_when_the_pool_changes() -> String:
 			if _held(farm) != held or _entry(farm, held[0]) != given or str(QuestEngine.daily_ask(farm, HOST)["id"]) != held[0]:
 				return "The ask given in the morning stays: %s, was %s" % [farm.player_quest_state, held]
 		return "" if _lines(gs, ASK) == 1 else "And nothing new is asked.")
+
+
+# --- The later asks (DailyOffers) ---------------------------------------------------
+
+func _finish_quest(gs: Node, id: String) -> void:
+	gs.quest_state[id] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [HOST], "done": 1 }
+
+
+## An instrument the bench can take, half its interval run and `left` days to its due day.
+func _gauge(gs: Node, left: int = 1) -> DriftingSensor:
+	for id: String in gs.unit_ids():
+		var sensor: DriftingSensor = gs.get_sensor(id)
+		if gs.robot_of(id) == "" and gs.standard_problem(sensor.calibrated_by) == "" and gs.bench_problem(id, HOST) == "":
+			var today: int = GameClock.get_day_index()
+			sensor.cal_interval_days = 6
+			sensor.cal_due_day = today + left
+			sensor.last_cal_day = sensor.cal_due_day - 6
+			return sensor
+	return null
+
+
+## Every instrument as calibrated today, so none is halfway through its interval.
+func _all_fresh(gs: Node) -> void:
+	for id: String in gs.unit_ids():
+		var sensor: DriftingSensor = gs.get_sensor(id)
+		sensor.last_cal_day = GameClock.get_day_index()
+		sensor.cal_due_day = sensor.last_cal_day + sensor.cal_interval_days
+
+
+## The quests the asks wait for, done, and nothing an ask looks for there yet.
+func _late_farm() -> GameStateScript:
+	var gs: GameStateScript = _farm()
+	gs.ensure_player_rover(HOST)
+	for id: String in ["somethings_biting", "something_orange", "the_gate_key", "to_the_click", "first_flare_night"]:
+		_finish_quest(gs, id)
+	return gs
+
+
+## Puts on the farm what `ask` looks for this morning.
+func _ready_for(gs: Node, ask: String) -> void:
+	match ask:
+		DISH:
+			for i: int in 2:
+				gs.harvest_bin.append({ "crop_id": "dust_turnip", "in_spec": true, "out_of_band_days": 0, "advance": 0 })
+		MEND:
+			gs.rover_condition[gs.rover_for(HOST)] = 60.0
+			gs.parts["service_bracket"] = 1
+			gs.credits = maxi(gs.credits, 100)
+		HENS:
+			gs.feed_bin = { "turnip_tops": 3 }
+			gs._ensure_animal_state("dome_hen")["fed_today"] = false
+		WHEELS:
+			gs.wheel_meters = gs.wheel_service_due_m()
+		DUE:
+			_gauge(gs)
+		GIFTS:
+			gs._ensure_animal_state("dome_goat")["gifts"] = 1
+
+
+## `player` does all of what a later ask asks for, as the game's own actions.
+func _do_later(gs: Node, ask: String, player: String = HOST) -> void:
+	match ask:
+		RIVER:
+			for i: int in 2:
+				Fishing.reel(gs, player, { "ok": true, "spot": Fishing.WEST_RIVER, "species": "red_mud_minnow" }, 700)
+		HELLO:
+			gs.talk_to_npc("bram", player)
+			gs.talk_to_npc("lin", player)
+		DISH:
+			gs.cook_dish("roast_turnip", player)
+		HOLES:
+			var dug: int = 0
+			for x: int in range(-40, 40):
+				for z: int in range(-40, 40):
+					if dug < 3 and not gs.dug.has(Vector2i(x, z)) and gs.dig(Vector3i(x, 0, z), player) == "":
+						dug += 1
+		MEND:
+			gs.mech_repair(MechRules.ROVER_TARGET, "", player)
+		SEAM:
+			gs.walk_mine_node("mine_crawl", "stone_seam", player)
+		HENS:
+			gs.feed_animals("dome_hen", player)
+		WHEELS:
+			gs.service_wheels(player)
+		DUE:
+			for id: String in gs.unit_ids():
+				var sensor: DriftingSensor = gs.get_sensor(id)
+				if not sensor.is_overdue(GameClock.get_day_index()) and (sensor.last_cal_day < 0 or GameClock.get_day_index() - sensor.last_cal_day >= ceili(sensor.cal_interval_days / 2.0)) \
+						and gs.bench_problem(id, player) == "" and gs.standard_problem(sensor.calibrated_by) == "":
+					gs.calibrate(id, player)
+					return
+		GIFTS:
+			gs.collect_animal_gifts("dome_goat", player)
+		_:
+			_do(gs, ask, player)
+
+
+func test_each_later_ask_waits_until_it_can_be_done_and_is_paid_once() -> String:
+	var problems: PackedStringArray = []
+	for ask: String in LATER:
+		var problem: String = _run(_check_later.bind(ask), _only([ask] as Array[String]))
+		if problem != "":
+			problems.append("%s: %s" % [ask, problem])
+	return "\n".join(problems)
+
+
+func _check_later(_unused: GameStateScript, ask: String) -> String:
+	var alone: Array[String] = [HOST]
+	var quest: Dictionary = _shipped(ask)
+	# Everything it looks for is there, but not the quest that brings its giver.
+	if quest["gates"].has("quest_done"):
+		var early: GameStateScript = _farm()
+		early.ensure_player_rover(HOST)
+		_ready_for(early, ask)
+		if QuestEngine.is_offered(early, quest, alone, HOST):
+			return "It waits for its giver's own quest."
+	var gs: GameStateScript = _late_farm()
+	_all_fresh(gs)
+	if ask in [DISH, MEND, HENS, WHEELS, DUE, GIFTS]:
+		_morning(gs, 1)
+		if not _held(gs).is_empty():
+			return "Nothing to do it with, and it is asked: %s" % [gs.player_quest_state]
+	_ready_for(gs, ask)
+	_morning(gs, 1)
+	if _held(gs) != [ask] or QuestEngine.daily_done(gs, HOST):
+		return "With all it needs there it is asked, not done: %s" % [gs.player_quest_state]
+	_do_later(gs, ask)
+	var credits: int = gs.credits
+	_after(gs)
+	if not QuestEngine.daily_done(gs, HOST) or gs.credits != credits + int(quest["rewards"]["credits"]) or _lines(gs, DONE) != 1 or gs.held_xp_certificates(HOST).size() != 1:
+		return "Done, it pays: %d CR, %s" % [gs.credits - credits, gs.phone_log]
+	if _lines(gs, QuestEngine.phone_line(str(quest["rewards"]["phone"]))) != 1:
+		return "Its giver says so: %s" % [gs.phone_log]
+	_ready_for(gs, ask)
+	_do_later(gs, ask)
+	credits = gs.credits
+	_after(gs)
+	gs.update_quests()
+	if gs.credits != credits or gs.held_xp_certificates(HOST).size() != 1:
+		return "It pays once a day."
+	return gs.farm_dict_problem(gs.farm_to_dict())
+
+
+## What is used up when the ask would be given is not asked for: a friend who comes in at noon.
+func test_a_later_ask_is_not_made_once_its_work_is_used_up() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		var alone: Array[String] = [HOST]
+		var problems: PackedStringArray = []
+		for ask: String in [HELLO, DISH, MEND, SEAM, HENS, WHEELS, DUE, GIFTS]:
+			var gs: GameStateScript = _late_farm()
+			_all_fresh(gs)
+			_ready_for(gs, ask)
+			if not QuestEngine.is_offered(gs, _shipped(ask), alone, HOST):
+				problems.append("%s should be open." % ask)
+			_do_later(gs, ask)
+			if QuestEngine.is_offered(gs, _shipped(ask), alone, HOST):
+				problems.append("%s is used up and still open." % ask)
+		# Two scoops: a friend may give both to the others, so the hens are not asked for.
+		var short: GameStateScript = _late_farm()
+		short.feed_bin = { "turnip_tops": 2 }
+		if QuestEngine.is_offered(short, _shipped(HENS), alone, HOST):
+			problems.append("The hens need a scoop left whatever a friend feeds.")
+		return "\n".join(problems),
+		_only(ASKS + LATER))
+
+
+## By due days and certificates alone: an ask that came, or didn't, because of an instrument's
+## hidden error would give its drift away.
+func test_the_early_calibration_ask_goes_by_the_due_day_only() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		var open: Callable = func(farm: Node) -> bool:
+			return QuestEngine.is_offered(farm, _shipped(DUE), [HOST] as Array[String], HOST)
+		GameClock.elapsed_days = 9.0
+		var gs: GameStateScript = _late_farm()
+		_all_fresh(gs)
+		if open.call(gs):
+			return "Nothing halfway through its interval: not asked."
+		var gauge: DriftingSensor = _gauge(gs)
+		if gauge == null:
+			return "The test needs an instrument the bench can take."
+		for error: float in [0.0, gauge.mpe * 0.95, gauge.mpe * 4.0, -gauge.mpe * 4.0]:
+			gauge.error = error
+			if not open.call(gs):
+				return "In or out of tolerance, it is asked the same: error %f." % error
+		_gauge(gs, 0)
+		if not open.call(gs):
+			return "On its due day it is still ahead of overdue."
+		_gauge(gs, -1)
+		if open.call(gs):
+			return "An overdue instrument can't be done on time."
+		_gauge(gs, 4)
+		if open.call(gs):
+			return "Two of six days run is under half the interval: it would be no evidence."
+		_gauge(gs)
+		gs.get_sensor(gauge.calibrated_by).cal_due_day = GameClock.get_day_index() - 1
+		if open.call(gs):
+			return "With the standard overdue nothing is traceable: not asked."
+		return "",
+		_only([DUE] as Array[String]))
+
+
+func test_a_friend_who_does_the_shared_work_moves_a_later_ask_on() -> String:
+	var problems: PackedStringArray = []
+	for ask: String in [DISH, SEAM, HENS, WHEELS, DUE, GIFTS]:
+		var problem: String = _run(func(_unused: GameStateScript) -> String:
+			var host: GameStateScript = _late_farm()
+			_all_fresh(host)
+			_ready_for(host, ask)
+			host.update_quests([HOST] as Array[String])
+			var id: String = host.let_in_guest(KEY, {}, [HOST] as Array[String], ProfileScript.no_record())
+			if _held(host) != [ask]:
+				return "The host is asked: %s" % [host.player_quest_state]
+			if ask == HENS:
+				host.feed_animals("dome_goat", id)
+				host.feed_animals("dome_rabbit", id)
+			_do_later(host, ask, id)
+			_after(host, _both(id))
+			return "" if QuestEngine.daily_done(host, HOST) else "The friend used it up and the host's ask is stuck: %s" % [host.player_quest_state],
+			_only([ask] as Array[String]))
+		if problem != "":
+			problems.append("%s: %s" % [ask, problem])
+	return "\n".join(problems)
+
+
+## Every shipped ask over many farms: the first week of a young one and six weeks of a late one.
+## Each is done the day it is given, and nobody asks twice running while another could.
+func test_no_shipped_ask_is_out_of_reach_or_from_the_same_giver_twice() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		var young: Dictionary = {}
+		for seed: int in range(1, 41):
+			var gs: GameStateScript = _farm(3, false)
+			gs.set_world_seed(seed)
+			gs.ensure_player_rover(HOST)
+			var problem: String = _play_days(gs, 7, "Seed %d" % seed, young, false)
+			if problem != "":
+				return problem
+		var late: Dictionary = {}
+		for seed: int in range(1, 5):
+			var gs: GameStateScript = _late_farm()
+			gs.set_world_seed(seed)
+			_open_valles(gs)
+			_find_block(gs)
+			var problem: String = _play_days(gs, 42, "Late farm %d" % seed, late, true)
+			if problem != "":
+				return problem
+		for id: String in ASKS + LATER:
+			if not late.has(id):
+				return "%s never came up on a late farm: %s" % [id, late.keys()]
+		return "" if young.size() >= 4 and young.has(HELLO) else "A young farm has more than ore and rows: %s" % [young.keys()],
+		_only(ASKS + LATER))
+
+
+func _play_days(gs: GameStateScript, days: int, name: String, seen: Dictionary, late: bool) -> String:
+	var before: String = ""
+	for day: int in range(1, days + 1):
+		GameClock.elapsed_days = float(day - 1)
+		if late:
+			for ask: String in LATER:
+				_ready_for(gs, ask)
+			gs.rover_zone = ""  # home from yesterday's canyon
+			gs.rover_lent = false
+			gs.player_places.erase(HOST)
+			if gs.untilled_cells() < 6:
+				gs.tilled_cells.clear()
+		_morning(gs, day)
+		var held: Array[String] = _held(gs)
+		if held.size() != 1:
+			return "%s day %d: one ask, got %s" % [name, day, held]
+		var giver: String = str(_shipped(held[0])["giver"])
+		if giver == before:
+			var other: bool = QuestEngine.daily_quests().any(func(quest: Dictionary) -> bool:
+				return quest["giver"] != giver and QuestEngine.is_offered(gs, quest, [HOST] as Array[String], HOST))
+			if other:
+				return "%s day %d: %s asks twice running." % [name, day, giver]
+		before = giver
+		seen[held[0]] = true
+		_do_later(gs, held[0])
+		_after(gs)
+		if not QuestEngine.daily_done(gs, HOST):
+			return "%s day %d: %s can't be done with what is on the farm." % [name, day, held[0]]
+	return ""
+
+
+## A look without offers that comes first on a new day (a camp night is counted before the
+## morning's look) pays nothing for yesterday's ask and keeps who gave it.
+func test_a_look_before_the_mornings_keeps_who_asked_yesterday() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		for seed: int in range(1, 13):
+			var given: Array = []
+			for early: bool in [false, true]:
+				var gs: GameStateScript = _farm(3, false)
+				gs.set_world_seed(seed)
+				gs.ensure_player_rover(HOST)
+				var asked: Array[String] = []
+				for day: int in range(1, 8):
+					GameClock.elapsed_days = float(day - 1)
+					if early:
+						var paid: int = gs.credits
+						gs.update_quests([], false)
+						if gs.credits != paid:
+							return "Seed %d day %d: the early look paid." % [seed, day]
+					_morning(gs, day)
+					asked.append(str(_held(gs)))
+				given.append(asked)
+			if given[0] != given[1]:
+				return "Seed %d: %s without an early look, %s with one." % [seed, given[0], given[1]]
+		return "",
+		_only(ASKS + LATER))
+
+
+## The list grew: an ask given by the build before is held and done as it was.
+func test_an_ask_of_the_build_before_survives_the_longer_list() -> String:
+	var saved: Array = []
+	var problem: String = _run(func(gs: GameStateScript) -> String:
+		_morning(gs, 3)
+		_till(gs, HOST, 2)
+		_after(gs)
+		gs.quests_known.assign(QuestEngine.all_ids())
+		saved.append(str_to_var(var_to_str(gs.farm_to_dict())))
+		return "" if _held(gs) == [ORIN] else "The test needs Orin's row.",
+		_only([ORIN] as Array[String]))
+	if problem != "":
+		return problem
+	return _run(func(_unused: GameStateScript) -> String:
+		GameClock.elapsed_days = 2.0
+		var back: GameStateScript = _farm(1)
+		if back.farm_from_dict(saved[0]) != "":
+			return "The save must load."
+		var lines: int = back.phone_log.size()
+		back.update_quests_on_load()
+		back.update_quests()
+		if _held(back) != [ORIN] or int((_entry(back, ORIN)["shown"] as Dictionary).get("till", 0)) != 2 or back.phone_log.size() != lines:
+			return "The ask held today stays as it was: %s" % [back.player_quest_state]
+		_till(back, HOST, 4)
+		_after(back)
+		return "" if QuestEngine.daily_done(back, HOST) else "And it can still be done.",
+		_only(ASKS + LATER))
+
+
+func test_a_player_out_on_an_expedition_is_asked_nothing() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.shuttle_trips = { HOST: { "moon": "asteroid_belt", "expedition": true, "ends_at": 3.0 } }
+		_morning(gs, 2)
+		if not _held(gs).is_empty():
+			return "Nothing on the farm can be done from the belt: %s" % [gs.player_quest_state]
+		_morning(gs, 3)
+		if not _held(gs).is_empty():
+			return "The flight home lands the morning after day 3."
+		# The trip is over with day 4's first light; one that lands later that day is asked too.
+		gs.shuttle_trips[HOST]["ends_at"] = 3.5
+		_morning(gs, 4)
+		if _held(gs).size() != 1:
+			return "Home the same day: asked as ever."
+		# A day trip comes home whenever they like.
+		gs.shuttle_trips = { HOST: { "moon": "phobos", "ends_at": 4.6 } }
+		_morning(gs, 5)
+		return "" if _held(gs).size() == 1 else "A day trip changes nothing.")
+
+
+func test_the_offer_checks_refuse_wrong_data() -> String:
+	var hens: Dictionary = _shipped(HENS).duplicate(true)
+	hens["offer"]["group"] = "dome_yak"
+	var seam: Dictionary = _shipped(SEAM).duplicate(true)
+	seam["offer"]["deposit"] = "cheese_seam"
+	var lab: Dictionary = _shipped(DUE).duplicate(true)
+	lab["kind"] = "lab"
+	for quest: Dictionary in [hens, seam, lab]:
+		if QuestEngine.data_problem(quest) == "":
+			return "%s must be refused: %s" % [quest["id"], quest["offer"]]
+	return ""

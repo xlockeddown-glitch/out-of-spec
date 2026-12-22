@@ -1,5 +1,5 @@
 extends "res://tests/coop_net.gd"
-## A Home for Every Spider: the five tarantulas caught away from the farm live in the dome, each in a
+## A Home for Every Spider: the six tarantulas caught away from the farm live in the dome, each in a
 ## small hanging tank (GuestTanks) that is there only once she is caught.
 
 const Mood: GDScript = preload("res://tests/test_spider_mood.gd")
@@ -8,7 +8,7 @@ const HOST: String = GameState.HOST_PLAYER_ID
 const GUEST: String = "player_2"
 const RUNNER: String = "banded_regolith_runner"
 const DRIFTER: String = "tin_can_drifter"
-const FIVE: Array[String] = [RUNNER, "brass_glint_reticle", "low_g_titan_carapace", DRIFTER, "frostline_ember_knee"]
+const SIX: Array[String] = ["basalt_thermal_vent", RUNNER, "brass_glint_reticle", "low_g_titan_carapace", DRIFTER, "frostline_ember_knee"]
 const COLLECT: StringName = &"collect_enclosure_spool"
 
 
@@ -35,7 +35,7 @@ func _with_farm(body: Callable) -> String:
 
 
 ## The real dome over a farm that holds `caught`.
-func _dome(body: Callable, caught: Array[String] = FIVE) -> String:
+func _dome(body: Callable, caught: Array[String] = SIX) -> String:
 	var paused: bool = GameClock.paused
 	GameClock.paused = true
 	var problem: String = await Mood.new()._dome(body, caught)
@@ -70,8 +70,8 @@ func test_every_tarantula_you_can_catch_has_a_tank_in_the_dome() -> String:
 		return "")
 
 
-func test_each_of_the_five_molts_in_band_and_gives_one_spool_to_host_and_to_guest() -> String:
-	for species: String in FIVE:
+func test_each_of_the_six_molts_in_band_and_gives_one_spool_to_host_and_to_guest() -> String:
+	for species: String in SIX:
 		var problem: String = _with_farm(func(farm: GameStateScript, commands: Node) -> String:
 			if commands.execute(HOST, COLLECT, [species]) != false or not farm.catch_species(species):
 				return "Before the catch there is nothing to collect."
@@ -139,7 +139,7 @@ func test_a_tank_is_there_only_once_its_spider_is_caught() -> String:
 	return await _dome(func(dome: Node) -> String:
 		await _frame()
 		var usable: Array[Clickable] = dome.call("usable_clickables")
-		for species: String in FIVE:
+		for species: String in SIX:
 			var tank: Terrarium = _tanks(dome)[species]
 			for click: Clickable in tank.find_children("*", "Clickable", true, false):
 				if click.enabled or click.input_ray_pickable or click in usable:
@@ -156,7 +156,7 @@ func test_a_tank_is_there_only_once_its_spider_is_caught() -> String:
 
 func test_each_spider_looks_like_herself_and_faces_the_room() -> String:
 	return await _dome(func(dome: Node) -> String:
-		for species: String in FIVE:
+		for species: String in SIX:
 			var tank: Terrarium = _tanks(dome)[species]
 			var parts: Array[Node] = tank.tarantula.get_children()
 			if parts.size() != 1 or tank._model != parts[0]:
@@ -171,11 +171,11 @@ func test_each_spider_looks_like_herself_and_faces_the_room() -> String:
 func test_a_look_and_a_pickup_from_the_dome() -> String:
 	return await _dome(func(dome: Node) -> String:
 		var hint: Label = dome.get_node("%HintLabel")
-		for species: String in FIVE:
+		for species: String in SIX:
 			var tank: Terrarium = _tanks(dome)[species]
 			var said: Array[String] = []
 			# An error inside her tolerance, hidden by a bad standard, changes no word.
-			for error: float in [0.0, 3.0]:
+			for error: float in [0.0, 1.4]:
 				Mood.new()._hidden(GameState.HYGROMETER_ID, error)
 				await _frame()  # two toasts in one frame would stack
 				GuestTanks.inspect_of(tank).activate()
@@ -204,7 +204,7 @@ func test_they_sulk_with_the_rest_and_reduced_effects_go_straight_to_the_pose() 
 		var most: float = GameState.hygrometer.max_error
 		GameState.hygrometer.max_error = 50.0  # past what the hardiest of them stands
 		Mood.new()._hidden(GameState.HYGROMETER_ID, 25.0)
-		for species: String in FIVE:
+		for species: String in SIX:
 			var tank: Terrarium = _tanks(dome)[species]
 			tank._process(0.01)
 			if not tank.is_sulking() or tank._sulk != 1.0:
@@ -214,7 +214,7 @@ func test_they_sulk_with_the_rest_and_reduced_effects_go_straight_to_the_pose() 
 			if problem == "" and not (dome.get_node("%HintLabel") as Label).text.contains(SpiderMood.DISPLAY_FINE):
 				problem = "%s: a look must say how she is." % species
 		Mood.new()._hidden(GameState.HYGROMETER_ID, 0.0)
-		for species: String in FIVE:
+		for species: String in SIX:
 			var tank: Terrarium = _tanks(dome)[species]
 			tank._process(0.01)
 			if problem == "" and (tank.is_sulking() or tank._sulk != 0.0 or tank._hop_left != 0.0):
@@ -226,7 +226,7 @@ func test_they_sulk_with_the_rest_and_reduced_effects_go_straight_to_the_pose() 
 
 func test_a_parent_is_away_while_in_the_pairing_tank() -> String:
 	return await _dome(func(dome: Node) -> String:
-		for species: String in FIVE:
+		for species: String in SIX:
 			var spider: Node3D = _tanks(dome)[species].tarantula.get_child(0)
 			GameState.pairing_state["parents"] = [species, "curlyhair"]
 			GameState.pairing_changed.emit()
@@ -257,17 +257,17 @@ func test_the_pad_reaches_every_tank_and_every_spool() -> String:
 	return await _dome(func(dome: Node) -> String:
 		for ready: bool in [false, true]:
 			if ready:
-				for species: String in FIVE:
+				for species: String in SIX:
 					_molted(species)
 			await _frame()
 			var reached: Array[Clickable] = LabPad.new()._reach(dome)
-			for species: String in FIVE:
+			for species: String in SIX:
 				var tank: Terrarium = _tanks(dome)[species]
 				if not GuestTanks.inspect_of(tank) in reached or (tank.spool_pickup in reached) != ready:
 					return "%s: with spools %s the pad does not reach the right things." % [species, ready]
 			for item: Clickable in dome.call("usable_clickables"):
 				if not item in reached:
-					return "With the five in, the pad no longer reaches %s." % item.name
+					return "With the six in, the pad no longer reaches %s." % item.name
 		return "", all)
 
 
@@ -292,9 +292,9 @@ func test_no_tank_hides_another_thing_to_click_or_stands_in_anyones_way() -> Str
 		var camera: Camera3D = dome.get_node("Camera3D")
 		var panel: Control = dome.get_node("UI/StatusPanel")
 		var screen := Rect2(0.0, 0.0, 1920.0, 1080.0)
-		for species: String in FIVE:
+		for species: String in SIX:
 			_molted(species)
-		for species: String in FIVE:
+		for species: String in SIX:
 			var tank: Terrarium = _tanks(dome)[species]
 			if tank.global_position.y - GuestTanks.CARD_HEIGHT < 2.4:
 				return "%s hangs at head height." % species

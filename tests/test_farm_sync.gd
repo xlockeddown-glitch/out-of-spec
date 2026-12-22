@@ -183,6 +183,26 @@ func test_guest_has_the_hosts_farm_after_join_and_update() -> String:
 		return problem)
 
 
+## The two standards that wait for their instruments get their due day with no new certificate too.
+func test_a_waiting_standards_certificate_matches_the_hosts() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, _bytes: PackedByteArray) -> String:
+		FarmCommands.guest = false
+		GameClock.elapsed_days += 40.0
+		host._hold_waiting_standards()
+		var bytes: PackedByteArray = FarmSync.capture(host)
+		FarmCommands.guest = true
+		var id: String = host.MASS_SET_ID
+		if not host.standard_awaits_service(id) or host.certificates[id]["due_day"] != GameClock.get_day_index() + host.sensors[id].cal_interval_days:
+			return "While it waits its due day moves on: %s" % host.certificates[id]
+		var problem: String = FarmSync.join(bytes, guest)
+		if problem == "" and guest.certificates != host.certificates:
+			problem = "It must reach a guest who joins."
+		problem += FarmSync.update(bytes, guest)
+		if problem == "" and guest.certificates != host.certificates:
+			problem = "It must reach a guest who plays."
+		return problem)
+
+
 func test_relay_renewed_certificate_matches_the_hosts() -> String:
 	return _as_guest(func(host: GameStateScript, guest: GameStateScript, _bytes: PackedByteArray) -> String:
 		for id: String in host.all_standard_ids():

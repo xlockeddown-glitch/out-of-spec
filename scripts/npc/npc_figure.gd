@@ -8,7 +8,8 @@ extends Node3D
 const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
 const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
-	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato"}
+	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
+	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -37,6 +38,9 @@ const CAMPERS := {
 	"aggie": {"scale": 0.76, "width": 2.9, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#2f2b33"), "skin": Color("#d9a07c"), "hair": Color("#b9b4ae"), "trim": Color("#d9705f")},
 	"wendell": {"scale": 0.8, "width": 2.5, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#5b3a2a"), "skin": Color("#8a5a3c"), "hair": Color("#e8e2d8"), "trim": Color("#fff1d3")},
 	"juniper": {"scale": 0.72, "width": 2.4, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#7a4a33"), "skin": Color("#e6b48c"), "hair": Color("#2a2028"), "trim": Color("#f0c04a")},
+	# The Quiet House (slice 422).
+	"philippa": {"scale": 0.72, "width": 2.6, "cloth": Color("#8f6fa8"), "pants": Color("#5b4a6b"), "boots": Color("#8a3f3a"), "skin": Color("#f0c8a8"), "hair": Color("#d9d6dc"), "trim": Color("#f3dccb")},
+	"bertram": {"scale": 0.78, "width": 3.0, "cloth": Color("#4f6f78"), "pants": Color("#3a3d4c"), "boots": Color("#2f2b33"), "skin": Color("#c98f63"), "hair": Color("#2a2028"), "trim": Color("#fff6e6")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -276,6 +280,8 @@ func _build() -> void:
 			_rill()
 		"tamsin", "ferro", "posy", "dov", "quade", "aggie", "wendell", "juniper":
 			_camper(CAMPERS[npc_id])
+		"philippa", "bertram":
+			_camper(CAMPERS[npc_id])
 
 
 ## A head, hair and one thing each that tells them apart from across the camp.
@@ -325,6 +331,18 @@ func _camper(look: Dictionary) -> void:
 			_box(_head, Vector3(0, 2.1, -0.04), Vector3(2.84, 0.34, 2.62), trim)
 			_box(_head, Vector3(0, 0.0, 1.5), Vector3(0.7, 2.6, 0.6), hair)
 			_box(_head, Vector3(0, -1.3, 1.5), Vector3(0.76, 0.3, 0.66), trim)
+		"philippa":  # Silver hair piled up, a long shawl, and a red pencil through the bun.
+			_box(_head, Vector3(0, 3.0, 0.5), Vector3(1.7, 1.0, 1.6), hair)
+			_box(_head, Vector3(0.2, 3.1, 0.5), Vector3(2.6, 0.18, 0.18), Color("#b23a2e")).rotation.z = 0.3
+			_box(_upper, Vector3(0, 1.5, 0.1), Vector3(3.1, 1.0, 2.1), trim)
+			for side: float in SIDES:
+				_box(_upper, Vector3(side * 0.7, 0.6, -0.95), Vector3(0.6, 1.8, 0.16), trim)
+		"bertram":  # A tall cook's hat, an apron, and eyebrows that worry.
+			_box(_head, Vector3(0, 2.7, 0), Vector3(2.8, 0.6, 2.6), trim)
+			_box(_head, Vector3(0, 3.5, 0), Vector3(3.1, 1.2, 2.8), trim)
+			_box(_upper, Vector3(0, 0.6, -0.95), Vector3(2.2, 2.4, 0.16), trim)
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 0.62, 1.55, -1.22), Vector3(0.8, 0.18, 0.12), hair).rotation.z = -side * 0.3
 	if look["cloth"] == OVERALL:
 		var patch := Label3D.new()
 		patch.name = "PocketB"

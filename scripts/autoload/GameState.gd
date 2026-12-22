@@ -14,6 +14,7 @@ signal pairing_changed
 signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
+signal vent_spider_changed  # the vent spider hides for today, or her resin wraps the pack
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
@@ -35,6 +36,7 @@ signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
 signal sticks_changed  # B Shift (slice 420)
 signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
+signal quiet_changed  # The Quiet House (slice 422)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -241,6 +243,9 @@ const OLD_LAB_SKILL: String = "instrumentation"
 const MOST_SKILL_XP: int = 1000000000
 const SOIL_PROBE_ID: String = "soil_probe"
 const HANGING_SCALE_ID: String = "field_hanging_scale"
+## The standards of the three instruments that wait for a quest (see standard_awaits_service).
+const MASS_SET_ID: String = "reference_mass_set"
+const DOSE_SOURCE_ID: String = "dose_reference_source"
 const WILDLIFE_SURVEY_QUEST: String = "colony_wildlife_survey"
 ## Slice 53 (belt calibration twist): the inertial balance weighs without weight, timed against
 ## the relay timebase; the belt quest that offers it.
@@ -283,7 +288,7 @@ const PRE_MOLT_AT: float = 0.8
 ## burrow (hidden) until then, since the two can't share the tank floor.
 const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
 const ORIN_ORIGIN: String = "orin_plateau"
 const ORIN_LINE: String = "Found by Old Orin on the plateau"
@@ -603,6 +608,12 @@ var sticks_state: Dictionary = {}
 var sticks_stage: String:
 	get:
 		return SticksCase.stage_of(self)
+## The Quiet House (slice 422, QuietCase): what has been done there. What nobody has worked out
+## yet about its meter is not in it.
+var quiet_state: Dictionary = {}
+var quiet_stage: String:
+	get:
+		return QuietCase.stage_of(self)
 ## How far the ring's two quests are (slice 417). Its card is in groundfall_state.
 var ring_stage: String:
 	get:
@@ -670,6 +681,12 @@ var sentinel_days_unseen: int = 0
 var sentinel_sighted: bool = false
 ## Past this the chance is certain anyway.
 const SENTINEL_DAYS_MAX: int = 10
+## The Spider in the Vent (VentSpider): the last day a wrong cup sent her down, 0 for never, and
+## whether the farm's rover pack is wrapped in her resin.
+var vent_spider_lost_day: int = 0
+var pack_wrapped: bool = false
+## The day her rules were told (host only, not saved).
+var _vent_spider_told_day: int = 0
 var rover_lights: bool = true
 ## The Lava Tubes beacon spots (LavaHub.SPOTS) that have one, in the order they
 ## were placed. Shared by the farm.
@@ -1636,6 +1653,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"certainty_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"quiet_state",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
@@ -1646,7 +1664,8 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"vent_spider_lost_day", "pack_wrapped"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1656,6 +1675,7 @@ const NOT_SAVED: Array[String] = [
 	"chet_stage",
 	"transfer_stage",
 	"certainty_stage", "certainty_log",
+	"quiet_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -1666,6 +1686,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_vent_spider_told_day",
 ]
 
 
@@ -1970,6 +1991,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'sentinel_days_unseen' is out of range."
 	if data.get("sentinel_out", false) and data.get("enclosures", {}).has(String(SENTINEL)):
 		return "'sentinel_out' is set for a caught Sentinel."
+	var lost_day: Variant = data.get("vent_spider_lost_day", 0)
+	if not lost_day is int or lost_day < 0 or lost_day > BELT_SPIDER_DAY_MAX:  # a day, as belt_spider_day is
+		return "'vent_spider_lost_day' is out of range."
 	var tanks: Dictionary = data.get("enclosures", {})
 	for id: Variant in tanks:
 		if not id is String or not StringName(id) in CATCHABLE or not _is_tank(tanks[id]):
@@ -2028,6 +2052,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return GroundfallCase.problem(data["groundfall_state"])
 	if data.has("sticks_state") and SticksCase.problem(data["sticks_state"]) != "":
 		return SticksCase.problem(data["sticks_state"])
+	if data.has("quiet_state") and QuietCase.problem(data["quiet_state"]) != "":
+		return QuietCase.problem(data["quiet_state"])
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
@@ -2418,6 +2444,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, GameClock.get_day_index())
 	settle_rover_depth(false)
 	sentinel_sighted = false
+	_vent_spider_told_day = 0
 	player_places.clear()
 	_fish_bites.clear()
 	_coffee_tickets.clear()
@@ -2474,6 +2501,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	test_pod_changed.emit()
 	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
 	_announce_larder_harvest(GameClock.get_day_index())
+	OrangeSeal.announce(self)
 	larder_changed.emit()
 	maybe_changed.emit()
 	hygro_changed.emit()
@@ -2493,6 +2521,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	groundfall_changed.emit()
 	sticks_changed.emit()
 	certainty_changed.emit()
+	quiet_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	old_std_quests()
@@ -2534,6 +2563,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	fuel_changed.emit()
 	farm_fuel_changed.emit()
 	sentinel_changed.emit()
+	vent_spider_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
 	lava_changed.emit()
@@ -2701,6 +2731,19 @@ func put_farm(data: Dictionary) -> void:
 		prover.last_cal_day = today
 		prover.cal_due_day = today + prover.cal_interval_days
 		_issue_certificate(PROVER_ID, today, null, null, true)
+	# The two scales and the dose badge left the gravimetric kit for standards of their own. An older
+	# save gets both, like the dipstick, and its three instruments move over; their records stay.
+	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
+		var standard: DriftingSensor = get_sensor(id)
+		if standard != null and not data["sensors"].has(id):
+			owned_standards[id] = today
+			standard.last_cal_day = today
+			standard.cal_due_day = today + standard.cal_interval_days
+			_issue_certificate(id, today, null, null, true)
+	for id: String in [HANGING_SCALE_ID, INERTIAL_BALANCE_ID, DOSE_BADGE_ID]:
+		var unit: DriftingSensor = get_sensor(id)
+		if unit != null and DataManager.get_value(DRIFT_TABLE, "instruments/%s/former_standards/%s" % [id, unit.calibrated_by]) != null:
+			unit.calibrated_by = str(DataManager.get_value(DRIFT_TABLE, "instruments/%s/calibrated_by" % id))
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -2863,13 +2906,49 @@ func bench_unit_ids() -> Array[String]:
 	return all_unit_ids().filter(is_in_service)
 
 
-## Ids of the reference standards on the colony, in data order.
+## Ids of the reference standards in service on the colony, in data order.
 func standard_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in all_standard_ids():
-		if owned_standards.has(id):
+		if owned_standards.has(id) and not standard_awaits_service(id):
 			ids.append(id)
 	return ids
+
+
+## True for a standard whose only instruments are not in service yet: each waits for its quest and its
+## first calibration (unit_ids). The bench can calibrate against it, but it is not audited, not on the
+## bench's list and not in Drift Exposure, just as those instruments are not audited.
+func standard_awaits_service(standard_id: String) -> bool:
+	match standard_id:
+		MASS_SET_ID:
+			return not (hanging_scale_in_service() or inertial_balance_in_service())
+		DOSE_SOURCE_ID:
+			return not dose_badge_in_service()
+	return false
+
+
+## Until then it does not wear, and its interval starts the day it goes into service: without this, a
+## farm that gets the quest after day 30 would find the certificate lapsed. A calibration of its
+## instrument before the quest does not start the interval [ASSUMPTION].
+func _hold_waiting_standards() -> void:
+	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
+		var standard: DriftingSensor = get_sensor(id)
+		if standard != null and owned_standards.has(id) and not at_oirm.has(id) and standard_awaits_service(id):
+			standard.error = 0.0
+			standard.cal_due_day = GameClock.get_day_index() + standard.cal_interval_days
+			if certificates.has(id):  # the log's own entry, so a save and a guest have the same day
+				certificates[id]["due_day"] = standard.cal_due_day
+
+
+## How much of `standard_id`'s error went into `instrument` when it was calibrated against it: its
+## standard_sensitivity, or the one an older version used with a standard it has since left.
+func _sensitivity_to(instrument: DriftingSensor, standard_id: String) -> float:
+	if instrument == null:
+		return 1.0
+	if instrument.calibrated_by != standard_id:
+		return DataManager.get_number(DRIFT_TABLE, "%s/former_standards/%s" % [
+			DriftingSensor.config_path(instrument.instrument_id), standard_id], instrument.standard_sensitivity)
+	return instrument.standard_sensitivity
 
 
 ## Every unit in the data, in service or not.
@@ -3747,10 +3826,11 @@ func _on_time_advanced(delta_days: float) -> void:
 	if FarmCommands.guest:
 		return
 	_hold_relay_lock()
+	_hold_waiting_standards()
 	_post_storm_forecast()
 	var errors_before: Dictionary = Pairing.errors(self)
 	for id: Variant in sensors:
-		if is_in_service(str(id)) and not is_relay_locked(str(id)):
+		if is_in_service(str(id)) and not is_relay_locked(str(id)) and not standard_awaits_service(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
 	Pairing.tick(self, delta_days, errors_before)
 	_draw_cistern(delta_days)
@@ -7091,6 +7171,7 @@ func _on_day_started(day: int) -> void:
 	refresh_job_board(day)
 	update_quests()
 	_announce_larder_harvest(day)
+	OrangeSeal.announce(self)
 	for note: String in _rescue_notes:
 		post_phone(note)
 	_rescue_notes.clear()
@@ -7679,9 +7760,10 @@ func _issue_founding_certificates() -> void:
 	oirm_trips.clear()
 	suspect_units.clear()
 	_next_certificate_number = 1
-	for id: String in standard_ids():
-		sensors[id].last_cal_day = 0
-		_issue_certificate(id, 0, null, null, true)
+	for id: String in all_standard_ids():
+		if owned_standards.has(id):
+			sensors[id].last_cal_day = 0
+			_issue_certificate(id, 0, null, null, true)
 
 
 ## Records a new certificate for `standard_id` from its current due day: OIRM's,
@@ -8103,7 +8185,7 @@ func recall(standard_id: String, standard_error: float, since_day: int, certific
 			continue
 		# The standard's error in the unit's own quantity (section 1.5).
 		var instrument: DriftingSensor = get_sensor(record["instrument_id"])
-		var carried: float = standard_error * (instrument.standard_sensitivity if instrument else 1.0)
+		var carried: float = standard_error * _sensitivity_to(instrument, standard_id)
 		var corrected: float = float(record["as_found"]) + carried
 		var rejudged: String = CalUncertainty.classify(corrected, record["mpe"], record["acceptance_limit"])
 		if rejudged == record["result"]:
@@ -8321,7 +8403,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# Only the rover that is in the zone feels it: the field rover, or the farm rover while
 	# lent. The farm rover on the farm never does.
 	var zone_rover: bool = rover_id == TUNNEL_ROVER or (rover_lent and rover_id == lent_rover())
-	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and zone_rover else 1.0
+	# The vent spider's resin around the pack keeps the heat out (wrap_rover_pack).
+	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and zone_rover and not pack_wrapped else 1.0
 	# The Ice Caves' cold multiplies it the same way, for the driver, once the pack is past the threshold.
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
@@ -13262,7 +13345,7 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 		return reason
 	if not zone_heat_trip:
 		zone_heat_trip = true
-		post_phone(ZoneHazards.WORDS["struck"])
+		post_phone(VentSpider.WORDS["held"] if pack_wrapped else ZoneHazards.WORDS["struck"])
 	return ""
 
 
@@ -13276,6 +13359,7 @@ func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
 	if rover_zone != ZoneHazards.ZONE or not rover_depth in ZoneHazards.VENT_DEPTHS:
 		_vent_pass = {}
 		return
+	_tell_vent_spider(at)
 	var day: int = GameClock.get_day_index()
 	var floor_key: String = "%d:%d:%d" % [world_seed, rover_depth, day]
 	if _vent_pass.get("floor", "") != floor_key:
@@ -13364,6 +13448,101 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 	return ""
 
 
+# --- The Spider in the Vent (VentSpider) -------------------------------------------
+
+## The vent she keeps to today, or {}: not one of her days, the lab is not far enough, a wrong cup
+## sent her down, or she is caught. Worked out from what every player has.
+func vent_spider_vent() -> Dictionary:
+	var day: int = GameClock.get_day_index()
+	if vent_spider_lost_day == day or is_caught(VentSpider.SPECIES) or not lab_gate_open(VentSpider.GATE):
+		return {}
+	return VentSpider.vent_on(world_seed, day)
+
+
+## Game minutes she still sits on the rim, or 0 while she is not there.
+func vent_spider_minutes() -> int:
+	return VentSpider.minutes_up(vent_spider_vent(), GameClock.elapsed_days)
+
+
+## True if the cup reaches her from the rover's place, on her own level.
+func vent_spider_in_reach(at: Vector3) -> bool:
+	return vent_spider_minutes() > 0 and VentSpider.reaches(vent_spider_vent(), at)
+
+
+## Her rules, once a day, when the rover first comes near her vent, whether or not she is up.
+func _tell_vent_spider(at: Vector3) -> void:
+	var day: int = GameClock.get_day_index()
+	if rover_depth != VentSpider.DEPTH or _vent_spider_told_day == day:
+		return
+	var vent: Dictionary = vent_spider_vent()
+	if not vent.is_empty() and at.distance_to(vent["at"]) <= VentSpider.SEES_M:
+		_vent_spider_told_day = day
+		post_phone(VentSpider.WORDS["rules"])
+
+
+## Why the thermometer can't set the cup, or "".
+func vent_cup_problem() -> String:
+	if not is_in_service(THERMOMETER_ID):
+		return VentSpider.WORDS["no_thermometer"] + _bench_problem(THERMOMETER_ID)
+	return TagOut.refusal(self, THERMOMETER_ID)
+
+
+## Closes the cup over her with its air at `reading_c` as the thermometer shows it. What the air
+## really is decides, and it must be inside her own limit: the thermometer's MPE is wider. Returns
+## "" or why nothing was tried.
+func catch_vent_spider(reading_c: float, player_id: String = "") -> String:
+	if not is_finite(reading_c) or reading_c < VentSpider.CUP_MIN_C or reading_c > VentSpider.CUP_MAX_C:
+		return "The cup can't hold that."
+	if not rover_in_tunnels:
+		return "The rover is not in the tunnels."
+	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+		return "Someone else is driving the rover."
+	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	if _not_with_rover(player_id) or rover_zone != TUNNELS_ZONE or rover_depth != VentSpider.DEPTH \
+			or at == null or not vent_spider_in_reach(at as Vector3):
+		return "Nothing is in the cup's reach."
+	var problem: String = vent_cup_problem()
+	if problem != "":
+		return problem
+	var ideal: float = _species_number(VentSpider.SPECIES, "ideal_temp_c")
+	var limit: float = _species_number(VentSpider.SPECIES, "temp_tolerance_c") + 1.0e-6
+	var off: float = reading_c - get_sensor(THERMOMETER_ID).error - ideal
+	if absf(off) <= limit:
+		catch_species(VentSpider.SPECIES)
+		_count_quest_action(_player(player_id), FIND_PREFIX + TUNNELS_ZONE + ":" + VentSpider.SPECIES)
+		post_phone(VentSpider.WORDS["caught"])
+	else:
+		vent_spider_lost_day = GameClock.get_day_index()
+		# The display was inside her limit: say where the fault is.
+		var doubt: String = VentSpider.WORDS["doubt"] % SP811.number(reading_c, 1) if absf(reading_c - ideal) <= limit else ""
+		post_phone(VentSpider.WORDS["lost"] % ("hot" if off > 0.0 else "cool") + doubt)
+	vent_spider_changed.emit()
+	return ""
+
+
+## Spends one whole spool of her resin on the pack that rides the rover in the zones. For good.
+func wrap_rover_pack(player_id: String = "") -> String:
+	if pack_wrapped:
+		return "The pack is already wrapped."
+	if not rover_in_tunnels:
+		return "The rover is not in the tunnels."
+	if rover_zone != TUNNELS_ZONE:
+		return "The pack is wrapped in the Lava Tubes."  # a guest's request from another zone spends nothing
+	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+		return "Someone else is driving the rover."
+	if _not_with_rover(player_id):
+		return "The rover is not where you are."
+	var index: int = _find_whole_spool(StringName(VentSpider.SPECIES))
+	if index < 0:
+		return "The pack needs one whole Basalt Thermal-Vent spool."
+	_take_spool_at(index)
+	pack_wrapped = true
+	silk_changed.emit(optical_silk_spools)
+	vent_spider_changed.emit()
+	post_phone(VentSpider.WORDS["wrapped"])
+	return ""
+
+
 ## enclosure_humidity() as the hygrometer shows it.
 func enclosure_humidity_reading(species_id: String) -> float:
 	return _species_number(species_id, "ideal_humidity_pct") + hygrometer.observed_error
@@ -13420,6 +13599,8 @@ func enclosure_text(species_id: String) -> String:
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		away if away != "" else shown_pause_reason(species_id))
 	var bed: String = substrate_line(species_id)
+	if species_id == VentSpider.SPECIES:
+		return line + ". " + VentSpider.WORDS["tank"] + bed
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
 	if origin == ORIN_ORIGIN:
@@ -13457,6 +13638,8 @@ func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool
 	if species_id == TERRACOTTA_KNEE:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
+	if species_id == VentSpider.SPECIES and not pack_wrapped:
+		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
 	_award_xp("collect_spool", player_id)
@@ -14957,6 +15140,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(at):  # slice 420
 		return BShiftHatch.DIG_REFUSAL
+	if QuietHouseDoor.on_footprint(at):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -15018,6 +15203,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return GroundfallCamp.DIG_REFUSAL
 	if BShiftHatch.on_footprint(at):  # slice 420
 		return BShiftHatch.DIG_REFUSAL
+	if QuietHouseDoor.on_footprint(at):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -17448,6 +17635,16 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 	return SticksCase.do_step(self, player_id, job, step)
 
 
+## One job in the Quiet House (slice 422).
+func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return QuietCase.do_step(self, player_id, job, step)
+
+
+## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
+func quiet_answer(question: String, value: int, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return QuietCase.answer(self, player_id, question, value, step)
+
+
 ## The camp radio and the ring (slice 417): one job, or one answer.
 func ring_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return RingCase.do_step(self, player_id, job, step)
@@ -17558,7 +17755,8 @@ func larder_dict_problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	# harvest_announced is optional: a slice 62-63 save has only the six keys.
 	var required: Array[String] = ["stage", "crate", "crate_count", "calibrated", "released_day", "harvests_taken"]
-	if state.size() != required.size() + (1 if state.has("harvest_announced") else 0):
+	var extras: int = ["harvest_announced", "seal", "seal_told"].filter(func(key: String) -> bool: return state.has(key)).size()
+	if state.size() != required.size() + extras:
 		return "'larder_state' has the wrong keys."
 	for key: String in required:
 		if not state.has(key):
@@ -17597,7 +17795,7 @@ func larder_dict_problem(raw: Variant) -> String:
 		return "'larder_state' harvests_taken requires stage >= 6."
 	if state.get("harvest_announced", false) and int(state["released_day"]) < 0:
 		return "'larder_state' harvest_announced requires released_day."
-	return ""
+	return OrangeSeal.state_problem(state)
 
 
 ## True while the colony's climate is inside the species' own band: the dome's thermometer and hygrometer
@@ -17791,6 +17989,7 @@ func larder_harvest(player_id: String = "") -> String:
 	silk_changed.emit(optical_silk_spools)
 	post_phone(LarderWing.HARVESTED)
 	larder_changed.emit()
+	OrangeSeal.announce(self)
 	return ""
 
 
@@ -17814,8 +18013,10 @@ func larder_export(player_id: String = "") -> String:
 	add_credits(LARDER_EXPORT_CREDITS)
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 7)
 	var with_crops: String = " with the crops on the same rocket" if crops_sold > 0 else ""
-	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s." % [
-		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT])
+	var wax: String = OrangeSeal.sealed_with(larder_state)
+	var keepsake: String = OrangeSeal.line("keepsake") % wax if wax != "" else ""
+	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s.%s" % [
+		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT, keepsake])
 	larder_changed.emit()
 	# One source for Odalys's Sunsetting call: the larder_export quest's reward. If the quest chain did not
 	# complete it in that pass (never offered, or not yet in quest_state), complete it through the engine
@@ -17824,6 +18025,17 @@ func larder_export(player_id: String = "") -> String:
 	if QuestEngine.complete_now(self, QUEST_LARDER_EXPORT, players_present()):
 		quests_changed.emit()
 	return ""
+
+
+## Host: seals the first silk crate at the landing pad terminal with `wax` and the label beside it.
+## Returns "" when sealed, Lin's kind answer when the label is the wrong one, else why not.
+func larder_seal(wax: String, label: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return LarderWing.HOST_ONLY
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or not Shuttle.terminal_near(standing_at(who), Shuttle.HOST_SLACK_M):
+		return LarderWing.AT_PAD
+	return OrangeSeal.seal(self, wax, label)
 
 
 # --- Pets --------------------------------------------------------------------

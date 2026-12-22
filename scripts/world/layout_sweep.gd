@@ -250,6 +250,9 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var cold_bridge: SticksBridge = SticksBridge.build()  # slice 421
 	_scene_colliders(result, cold_bridge, Transform3D.IDENTITY)
 	cold_bridge.free()
+	var quiet_house: QuietHouseDoor = QuietHouseDoor.build()  # slice 422
+	_scene_colliders(result, quiet_house, Transform3D.IDENTITY)
+	quiet_house.free()
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
@@ -297,6 +300,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	result["camp table"] = VoteCase.TABLE_AT + Vector2(-4.75, 3.0)  # slice 418: where a rover parks for it
 	result["B Shift hatch"] = SticksCase.HATCH_AT  # slice 420
 	result["long table"] = SticksBridge.TABLE_STAND_AT  # slice 421
+	result["Quiet House door"] = QuietCase.DOOR_AT  # slice 422: a player on foot goes the last 2 m
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.

@@ -8,6 +8,8 @@ const SENTINEL: String = "cobalt_sentinel"
 const KNEE: String = "terracotta_knee"
 const WEAVER: String = "crystal_weaver"
 const SPINNER: String = "orbital_silk_spinner"
+const VENT: String = "basalt_thermal_vent"
+const Unset: GDScript = preload("res://tests/helpers/unset_species.gd")
 const SETTINGS_PATH: String = "user://test_spider_mood.cfg"
 const TEAL: Color = Color("#38E1C6")
 const RED: Color = Color("#FF5A5F")
@@ -91,7 +93,8 @@ func test_the_true_error_makes_a_sulk_whatever_the_display_says() -> String:
 				["", thermo, 0.5, false], ["", thermo, -0.51, true],
 				[SENTINEL, hygro, 8.0, false], [SENTINEL, hygro, -8.1, true], [SENTINEL, thermo, 0.51, false],
 				[SPINNER, hygro, 2.1, true], [SPINNER, thermo, 0.8, false], [SPINNER, thermo, 0.81, true],
-				["basalt_thermal_vent", hygro, 9.0, false]]:
+				[VENT, hygro, 1.5, false], [VENT, hygro, -1.6, true], [VENT, thermo, 0.4, false], [VENT, thermo, 0.41, true],
+				[Unset.ID, hygro, 9.0, false]]:
 			_hidden(hygro, 0.0)
 			_hidden(thermo, 0.0)
 			for bad_standard: bool in [true, false]:
@@ -99,11 +102,14 @@ func test_the_true_error_makes_a_sulk_whatever_the_display_says() -> String:
 					_hidden(row[1], row[2])
 				else:
 					_shown(row[1], row[2])
-				if SpiderMood.climate_out(row[0]) != row[3]:
+				Unset.add()
+				var out: bool = SpiderMood.climate_out(row[0])
+				Unset.remove()
+				if out != row[3]:
 					return "%s with %s off by %s, hidden %s: expected sulk %s." % [row[0], row[1], row[2], bad_standard, row[3]]
 				# Wherever the data sets the limits, a sulk is just what holds the molt.
 				var held: bool = GameState.is_molt_paused() if row[0] == "" else GameState.enclosure_pause_reason(row[0]) != ""
-				if row[0] != "basalt_thermal_vent" and held != row[3]:
+				if row[0] != Unset.ID and held != row[3]:
 					return "%s: the sulk and the molt disagree." % [row]
 		_hidden(hygro, 0.0)
 		GameState.owned_standards.erase(GameState.get_sensor(thermo).calibrated_by)

@@ -36,11 +36,18 @@ func _finish_layer_by_layer(gs: GameStateScript, player: String = HOST) -> void:
 	}
 
 
+## The first day whose morning gives Vance's core. The clock stands at each morning in turn,
+## since what else can be asked goes by the day too (a gauge falls due), and is put back.
 func _pick_day_for_vance(gs: GameStateScript, dailies: Array[Dictionary], player: String = HOST) -> int:
+	var saved_day: float = GameClock.elapsed_days
+	var found: int = 0
 	for day: int in range(1, 121):
+		GameClock.elapsed_days = float(day - 1)
 		if str(QuestEngine.pick_daily(gs, dailies, player, day).get("id", "")) == ASK_ID:
-			return day
-	return 0
+			found = day
+			break
+	GameClock.elapsed_days = saved_day
+	return found
 
 
 func _take_valles_find(gs: GameStateScript, day: int, want_sediment: bool, player: String = HOST) -> String:
