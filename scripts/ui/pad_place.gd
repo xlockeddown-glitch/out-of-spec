@@ -9,7 +9,7 @@ extends RefCounted
 ##   3. If there is none: the fallback, which is the panel's tab or its CLOSE.
 ## The D-pad also stops on grey buttons. Somebody who went to one stays there: only a button
 ## that goes grey under the pad is left.
-## A button marked CAREFUL (it takes something away, spends or signs) is never landed on in
+## A button marked CAREFUL (it takes something away, spends, signs or lets a robot sign) is never landed on in
 ## step 2, so a second press by habit can't do it to the neighbour.
 ## Nothing happens when the focus was not on one of the rows: a friend's act never pulls it out
 ## of another panel.

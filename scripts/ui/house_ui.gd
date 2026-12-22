@@ -179,7 +179,7 @@ func _refresh() -> void:
 	for fish: Dictionary in Fishing.fish_items(GameState, GameState.local_player_id):
 		var summary: String = "%s — %s cm, %s kg, %d stars" % [fish["name"], fish["length_cm"], fish["weight_kg"], int(fish["stars"])]
 		if mounts.is_empty():
-			_add_row("", summary, "Needs a mount in stock", Callable(), false)
+			_add_row("mount %s" % fish["id"], summary, "Needs a mount in stock", Callable(), false)
 		for mount: Dictionary in mounts:
 			_add_row("mount %s %s" % [fish["id"], mount["id"]], "%s — %s" % [summary, mount["name"]], "MOUNT", _mount.bind(fish["id"], mount["id"]))
 	_add_heading("DISHES TO DISPLAY")
@@ -189,7 +189,7 @@ func _refresh() -> void:
 			continue
 		var summary: String = "%s ×%d" % [Cooking.dish_name(dish_id), int(held[dish_id])]
 		if stands.is_empty():
-			_add_row("", summary, "Needs a stand in stock", Callable(), false)
+			_add_row("display " + dish_id, summary, "Needs a stand in stock", Callable(), false)
 		for stand: Dictionary in stands:
 			_add_row("display %s %s" % [dish_id, stand["id"]], "%s — %s" % [summary, stand["name"]], "DISPLAY", _display.bind(dish_id, stand["id"]))
 	PadPlace.put_back(_rows, place, _floor_pick)
@@ -198,7 +198,7 @@ func _refresh() -> void:
 func _add_pets() -> void:
 	var owned: Dictionary = GameState.owned_pets(GameState.local_player_id)
 	if not GameState.pet_bed_placed():
-		_add_row("", "Pets", "Place a pet bed first", Callable(), false)
+		_add_row("pet", "Pets", "Place a pet bed first", Callable(), false)
 		return
 	var row := HBoxContainer.new()
 	_rows.add_child(row)
