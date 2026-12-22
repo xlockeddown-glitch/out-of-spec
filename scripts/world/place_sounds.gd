@@ -21,7 +21,7 @@ const DB: Dictionary[StringName, float] = {
 	&"rumble": -26.0, &"timber": -25.0, &"ice": -24.0, &"wind": -26.0, &"draught": -30.0,
 	&"snow": -28.0, &"drips": -24.0, &"suit": -26.0, &"hum": -27.0,
 	# What happens.
-	&"take": -17.0, &"shuttle": -21.0, &"thump": -12.0, &"land": -18.0,
+	&"horn": -16.0, &"take": -17.0, &"shuttle": -21.0, &"thump": -12.0, &"land": -18.0,
 	&"step": -24.0, &"lever": -12.0, &"door": -12.0,
 	# Heard in the dome and on the farm too.
 	&"no": -15.0, &"phone": -19.0, &"spool": -17.0, &"stamp": -9.0,
@@ -74,6 +74,7 @@ const CRAWL: Dictionary[StringName, Array] = {
 const MOONS: Dictionary[StringName, Array] = {
 	&"take": [preload("res://assets/sounds/place_take.wav"), DB[&"take"], 0.3, false],
 	&"shuttle": [preload("res://assets/sounds/place_shuttle.wav"), DB[&"shuttle"], 3.0, false],
+	&"horn": [preload("res://assets/sounds/door_better.wav"), DB[&"horn"], 6.0, false],  # Bunting, who has seen you [PLACEHOLDER]
 	&"thump": [preload("res://assets/sounds/place_thump.wav"), DB[&"thump"], 0.5, false],
 	&"land": [preload("res://assets/sounds/place_thump.wav"), DB[&"land"], 0.5, true],
 	&"no": [preload("res://assets/sounds/farm_no.wav"), DB[&"no"], 0.6, false],
@@ -167,7 +168,8 @@ static func with_lever(scene: WalkAreaScene, key: String, click: Clickable, act:
 static func air_of(place: Node) -> StringName:
 	if place is WalkAreaScene:
 		return AREA_AIRS.get((place as WalkAreaScene).area.id, &"")
-	return &"suit" if place is PhobosHub else &"hum"
+	# Ta-Dah has air of its own, more or less, and machines that make it.
+	return &"suit" if place is PhobosHub and not place is HullabalooHub else &"hum"
 
 
 func _ready() -> void:

@@ -11,7 +11,8 @@ const TABLE: StringName = &"economy"
 const PATH: String = "shuttle/"
 const PHOBOS: String = "phobos"
 const DEIMOS: String = "deimos"
-const MOONS: Array[String] = [PHOBOS, DEIMOS]
+const HULLABALOO: String = "hullabaloo"
+const MOONS: Array[String] = [PHOBOS, DEIMOS, HULLABALOO]
 ## The long hauls (docs/design/belt_and_outer_moons.md section 3): zone ids of data/zones.json.
 ## Not moons: is_moon() stays the day trips' and Deimos's, so nothing that asks "is this a
 ## moon" starts to answer yes for a place with no hub.
@@ -164,8 +165,8 @@ static func window_line(moon: String, elapsed_days: float) -> String:
 		return timetable_line(moon, elapsed_days)
 	if is_open(moon, elapsed_days):
 		var wait: Array = [clock_text(start), span_text((start - elapsed_days) * 24.0)]
-		if moon == PHOBOS:
-			return text("phobos_late_text") % wait
+		if moon != DEIMOS:
+			return text(moon + "_late_text") % wait
 		return text("deimos_late_text") % ([span_text((closes_at(moon, elapsed_days) - elapsed_days) * 24.0)] + wait)
 	return _next_line(moon, start, elapsed_days)
 
@@ -179,12 +180,12 @@ static func timetable_line(moon: String, elapsed_days: float) -> String:
 		return _next_line(moon, float(next_window(moon, elapsed_days)["start"]), elapsed_days)
 	var end: float = closes_at(moon, elapsed_days)
 	var left: String = span_text((end - elapsed_days) * 24.0)
-	return text("phobos_open_text") % [clock_text(end), left] if moon == PHOBOS else text("deimos_open_text") % left
+	return text(moon + "_open_text") % [clock_text(end), left] if moon != DEIMOS else text("deimos_open_text") % left
 
 
 static func _next_line(moon: String, start: float, elapsed_days: float) -> String:
-	if moon == PHOBOS:
-		return text("phobos_next_text") % [clock_text(start), span_text((start - elapsed_days) * 24.0)]
+	if moon != DEIMOS:
+		return text(moon + "_next_text") % [clock_text(start), span_text((start - elapsed_days) * 24.0)]
 	return text("deimos_next_text") % [span_text((start - elapsed_days) * 24.0), SP811.integer(floori(start) + 1), clock_text(start)]
 
 

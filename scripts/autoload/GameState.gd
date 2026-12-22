@@ -477,6 +477,10 @@ var station_gifts: Dictionary = {}
 ## and the day it comes, and who stood on it first. Host-run, saved (SAVED_LATER: an old save loads {}), sent with own_moon_changed.
 signal own_moon_changed
 var own_moon: Dictionary = {}
+## The leaflet's voucher for Hullabaloo (Hullabaloo.VOUCHERS): the farm gets one, once, and the
+## first party that books flies on it.
+signal hullabaloo_voucher_changed
+var hullabaloo_voucher: String = Hullabaloo.NONE
 
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
@@ -1800,6 +1804,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
+	"hullabaloo_voucher",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -2085,6 +2090,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return "'station_gifts' %s" % StationGifts.saved_problem(data["station_gifts"])
 	if OwnMoon.saved_problem(data.get("own_moon", {})) != "":
 		return "'own_moon' %s" % OwnMoon.saved_problem(data["own_moon"])
+	if Hullabaloo.saved_problem(data.get("hullabaloo_voucher", "")) != "":
+		return "'hullabaloo_voucher' %s" % Hullabaloo.saved_problem(data["hullabaloo_voucher"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
 		return House.saved_problem(data["house_state"])
 	var hits: Dictionary = data.get("boulder_hits", {})
@@ -4609,6 +4616,13 @@ func talked_today(npc_id: String, player_id: String = "") -> bool:
 
 ## Shared reachability checks for conversation actions.
 func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
+	var at: String = place_of(_player(player_id))
+	if npc_id == Hullabaloo.BUNTING:
+		if robots.has(_player(player_id)):
+			return "Only players can talk to characters."
+		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line("bunting_far")
+	if Shuttle.is_away_place(at):
+		return FarmCommands.MOON_REFUSAL
 	if npc_id == "tibby":
 		return maybe_reach_problem(player_id)
 	if npc_id == "roz":
@@ -5206,9 +5220,9 @@ func _keep_open_gates() -> void:
 		"calibrate_card": _had_robot_job(JOB_CALIBRATE),
 	}
 	# Shuttle visits are recorded per player, but access to the decks is farm-wide.
+	if has_reached(Shuttle.PHOBOS):
+		had[PhobosDepth.DEEP_GATE] = true
 	for player: String in action_counts:
-		if action_count(REACHED_PREFIX + Shuttle.PHOBOS, player) > 0:
-			had[PhobosDepth.DEEP_GATE] = true
 		if action_count(REACHED_PREFIX + Shuttle.DEIMOS, player) > 0:
 			had[DeimosDepth.DEEP_GATE] = true
 	for id: String in all_standard_ids():
@@ -7162,10 +7176,20 @@ func book_shuttle(moon: String, party_ids: Array, player_id: String = "") -> Str
 		return problem
 	var party: Array[String] = shuttle_party(id)
 	var hub_ready: bool = Shuttle.is_moon(moon) and ZoneData.is_playable(StringName(moon))
-	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days, hub_ready)
+	if moon == Shuttle.HULLABALOO and not has_reached(Shuttle.PHOBOS):
+		return Hullabaloo.line("phobos_first")
+	var total: int = Shuttle.fare() * party.size()
+	# The leaflet's voucher pays for everyone. Two who press at once stand in one party, so the
+	# second press finds them gone from the farm: nobody pays for a trip they thought was free.
+	var free: bool = moon == Shuttle.HULLABALOO and hullabaloo_voucher == Hullabaloo.HELD
+	var purse: int = maxi(credits, total) if free else credits
+	var reason: String = Shuttle.trip_problem(moon, lab_level(), shuttle_licensed, purse, party.size(), GameClock.elapsed_days, hub_ready)
 	if reason != "":
 		return reason
-	var total: int = Shuttle.fare() * party.size()
+	if free:
+		total = 0
+		hullabaloo_voucher = Hullabaloo.USED
+		hullabaloo_voucher_changed.emit()
 	add_credits(-total)
 	var ends_at: float = Shuttle.trip_end(GameClock.elapsed_days)
 	_fly_party(party, moon, ends_at, false)
@@ -7174,6 +7198,21 @@ func book_shuttle(moon: String, party_ids: Array, player_id: String = "") -> Str
 	post_phone(Shuttle.text("booked_text") % [Shuttle.moon_name(moon), Shuttle.clock_text(GameClock.elapsed_days),
 		SP811.integer(party.size()), SP811.integer(total), Shuttle.clock_text(ends_at)])
 	return ""
+
+
+## True once anybody on this farm has been to `zone`.
+func has_reached(zone: String) -> bool:
+	return action_counts.keys().any(func(player: String) -> bool: return action_count(REACHED_PREFIX + zone, player) > 0)
+
+
+## Host, each morning: the leaflet from Hullabaloo, with its voucher. A farm that qualified long
+## before there was a leaflet gets it the next morning like anybody else.
+func _deliver_leaflet() -> void:
+	if not Hullabaloo.leaflet_due(hullabaloo_voucher, shuttle_licensed, has_reached(Shuttle.PHOBOS)):
+		return
+	hullabaloo_voucher = Hullabaloo.HELD
+	hullabaloo_voucher_changed.emit()
+	post_phone(Hullabaloo.line("leaflet"))
 
 
 ## Host: "" or why the sender `id` and the `party_ids` they named can't book at the terminal
@@ -7743,6 +7782,7 @@ func _on_day_started(day: int) -> void:
 	_post_morning_dispatch(day)
 	if OwnMoon.morning_line(own_moon, day) != "":
 		post_phone(OwnMoon.morning_line(own_moon, day))
+	_deliver_leaflet()
 	if day >= 2:  # [PLACEHOLDER] slice 376
 		MaybeCase.invite(self)
 	if day >= ClaimCase.INVITE_DAY:  # [PLACEHOLDER] slice 381

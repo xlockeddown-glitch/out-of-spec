@@ -230,8 +230,8 @@ static func beacon_audit() -> Dictionary:
 	GameState.local_player_id = me
 	for id: StringName in ZoneData.ids():
 		var zone := String(id)
-		if zone == Shuttle.OWN:
-			continue  # solid all through
+		if zone in [Shuttle.OWN, Shuttle.HULLABALOO]:
+			continue  # solid all through, and a town with nothing under it
 		if depth_count(id) < 1:
 			problems.append("%s: no depths known, so its beacons cannot be checked" % zone)
 		var walker: String = walker_scene(zone)
