@@ -22,6 +22,13 @@ var _result: Label
 var _start: Button
 var _close: Button
 ## Per quantity: { "box", "strip", "slider", "note" }.
+## The panel's width, and how wide it gets where larger text leaves a lower screen: fewer lines wrap.
+const WIDE: float = 900.0
+const WIDER: float = 1240.0
+const LOW_SCREEN: float = 1000.0
+
+var _panel: PanelContainer
+var _column: VBoxContainer
 var _gauges: Dictionary = {}
 var _busy: bool = false
 var _shown_progress: String = ""
@@ -35,11 +42,11 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(900, 0)
+	_panel = panel
 	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
+	_column = column
 	panel.add_child(column)
 	column.add_child(PlanBoardUI._label("PAIRING TANK", TEAL, 30))
 	_hint = PlanBoardUI._label("", DIM, 18)
@@ -99,6 +106,9 @@ func open() -> void:
 	_result.text = ""
 	_fill_picker()
 	_put_sliders()
+	var low: bool = get_viewport_rect().size.y < LOW_SCREEN
+	_panel.custom_minimum_size.x = WIDER if low else WIDE
+	_column.add_theme_constant_override(&"separation", 4 if low else 10)
 	show()
 	_refresh()
 	(_close if _mother.disabled else _mother).grab_focus()

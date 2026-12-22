@@ -190,7 +190,7 @@ func _hide(id: String) -> void:
 func _figure(id: String) -> NpcFigure:
 	if _figures.has(id):
 		return _figures[id]
-	var made: NpcFigure = NpcFigure.make(id)
+	var made: NpcFigure = NpcFigure.make(id, zone == NpcRounds.DOME)
 	made.name = "Npc_" + id
 	add_child(made)
 	_figures[id] = made

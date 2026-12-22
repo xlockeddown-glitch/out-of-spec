@@ -72,7 +72,7 @@ func inspect(tank: String, description: String) -> void:
 	_description = description
 	if not Substrates.has_tank(tank, GameState.enclosures) or _options().is_empty():
 		if tank == "main" or tank == String(GameState.TEST_POD_SPECIES):
-			inspected.emit(description + GameState.substrate_line(tank))
+			inspected.emit(description + GameState.substrate_line(tank) + (GameState.silk_shelf_line(tank) if tank == "main" else ""))
 		else:
 			inspected.emit(description + " " + GameState.enclosure_text(tank) + ".")
 		return
@@ -86,7 +86,7 @@ func inspect(tank: String, description: String) -> void:
 ## Progress can change while a player is choosing. Keep the focused button in place.
 func _refresh_status() -> void:
 	if visible:
-		var status: String = GameState.molt_text() + GameState.substrate_line(_tank) if _tank == "main" else GameState.enclosure_text(_tank)
+		var status: String = GameState.molt_text() + GameState.substrate_line(_tank) + GameState.silk_shelf_line(_tank) if _tank == "main" else GameState.enclosure_text(_tank)
 		_status.text = PlayerText.glue(_description + "\n" + status)
 
 

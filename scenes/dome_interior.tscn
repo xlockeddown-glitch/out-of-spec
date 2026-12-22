@@ -455,10 +455,12 @@ offset_left = 24.0
 offset_top = 24.0
 offset_right = 584.0
 offset_bottom = 330.0
+mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_status")
 
 [node name="VBox" type="VBoxContainer" parent="UI/StatusPanel"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 1
 
 [node name="Title" type="Label" parent="UI/StatusPanel/VBox"]
@@ -513,6 +515,7 @@ theme_override_font_sizes/font_size = 18
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
+mouse_filter = 2
 max_value = 1.0
 step = 0.001
 show_percentage = false

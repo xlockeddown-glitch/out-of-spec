@@ -326,19 +326,20 @@ func _keep_focus_from(part: Control) -> void:
 		_close_button.grab_focus()
 
 
-## A day trip's Book button is grey while its window is closed, and a line says why (as the
-## expedition's does), instead of a lit button that only repeats the window line.
+## A day trip's Book button is grey while its window is closed or the trip would run past the
+## recall, and a line says why (as the expedition's does), instead of a lit button that only repeats the window line.
 func _refresh_moon_books() -> void:
 	for child: Node in _book_why.get_children():
 		_book_why.remove_child(child)
 		child.queue_free()
 	for moon: String in _moon_books:
 		var closed: bool = not Shuttle.is_open(moon, GameClock.elapsed_days)
+		var late: String = "" if closed else Shuttle.recall_problem(moon, GameClock.elapsed_days)
 		var book: Button = _moon_books[moon]
-		book.disabled = closed
-		book.tooltip_text = Shuttle.window_line(moon, GameClock.elapsed_days) if closed else ""
-		if closed:
-			var label: Label = PlanBoardUI._label(PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon)), DIM, 18)
+		book.disabled = closed or late != ""
+		book.tooltip_text = PlayerText.clean(Shuttle.window_line(moon, GameClock.elapsed_days)) if closed else late
+		if book.disabled:
+			var label: Label = PlanBoardUI._label(late if late != "" else PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon)), DIM, 18)
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_book_why.add_child(label)
 			if book.has_focus():
