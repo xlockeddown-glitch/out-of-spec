@@ -24,6 +24,7 @@ signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
+signal chet_changed  # Give or Take, part 1: Chet on the radio
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal groundfall_changed  # The laundry pod (slice 416)
@@ -538,6 +539,13 @@ var old_std_secret: Dictionary = {}
 var old_std_stage: String:
 	get:
 		return OldStandards.stage_of(self)
+## Give or Take, part 1: what Chet guessed and what was answered and measured, shown to everyone.
+## How far off his eye is, and what is in the drum, are the host's alone: FarmSync never sends chet_secret.
+var chet_state: Dictionary = ChetCase.clean()
+var chet_secret: Dictionary = {}
+var chet_stage: String:
+	get:
+		return ChetCase.stage_of(self)
 ## The dome door test (slice 405). The secret is the true leak, for the host only.
 var door_state: Dictionary = {}
 var door_secret: Dictionary = {}
@@ -1416,6 +1424,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
+	"chet_state", "chet_secret",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
@@ -1430,6 +1439,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"short_stage",
+	"chet_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -1795,6 +1805,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return OldStandards.problem(data["old_std_state"])
 	if data.has("old_std_secret") and OldStandards.secret_problem(data["old_std_secret"]) != "":
 		return OldStandards.secret_problem(data["old_std_secret"])
+	if data.has("chet_state") and ChetCase.problem(data["chet_state"]) != "":
+		return ChetCase.problem(data["chet_state"])
+	if data.has("chet_secret") and ChetCase.secret_problem(data["chet_secret"]) != "":
+		return ChetCase.secret_problem(data["chet_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2232,12 +2246,14 @@ func farm_from_dict(data: Dictionary) -> String:
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
+	chet_changed.emit()
 	door_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	old_std_quests()
+	chet_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2343,6 +2359,8 @@ func put_farm(data: Dictionary) -> void:
 			marmalade_secret = {}
 		elif field == "survey_secret" and FarmCommands.guest:
 			survey_secret = {}
+		elif field == "chet_secret" and FarmCommands.guest:
+			chet_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
 			door_secret = {}
 		elif field == "substrate_stock":
@@ -16639,6 +16657,48 @@ func old_std_effect(answer: String, player_id: String = "") -> Dictionary:
 
 func old_std_file(player_id: String = "") -> Dictionary:
 	return OldStandards.file(self, _player(player_id))
+
+
+# --- Give or Take, part 1: Calibrating Chet (slice 409) --------------------------
+
+## Host: its quest may be offered or move on at once.
+func chet_quests() -> void:
+	if FarmCommands.guest or chet_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, ChetCase.QUESTS):
+		quests_changed.emit()
+
+
+func chet_hear(player_id: String = "") -> Dictionary:
+	return ChetCase.hear(self, _player(player_id))
+
+
+func chet_guess(thing: String, player_id: String = "") -> Dictionary:
+	return ChetCase.guess(self, _player(player_id), thing)
+
+
+func chet_name(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.name_it(self, _player(player_id), answer)
+
+
+func chet_use(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.use(self, _player(player_id), answer)
+
+
+func chet_judge(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.judge(self, _player(player_id), answer)
+
+
+func chet_measure(player_id: String = "") -> Dictionary:
+	return ChetCase.measure(self, _player(player_id))
+
+
+func chet_notch(player_id: String = "") -> Dictionary:
+	return ChetCase.notch(self, _player(player_id))
+
+
+func chet_lever(player_id: String = "") -> Dictionary:
+	return ChetCase.lever(self, _player(player_id))
 
 
 # --- The Marmalade Patch (slice 381) ------------------------------------------
