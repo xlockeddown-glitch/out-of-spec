@@ -142,7 +142,7 @@ func test_the_long_lists_lots() -> String:
 			var list := LongListUI.new()
 			holder.add_child(list)
 			list.open()
-			list.show_page("lots")
+			list.turn_to(1 + list._pages.find_custom(func(page: LongListPage) -> bool: return page is LotsPage))
 			return await _reaches_all(list, "Lots, %s" % moon))
 		if problem != "":
 			return problem

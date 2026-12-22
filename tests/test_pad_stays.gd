@@ -164,7 +164,7 @@ func _panels() -> Dictionary:
 			var panel := LongListUI.new()
 			holder.add_child(panel)
 			panel.open()
-			panel.show_page("lots")
+			panel.turn_to(1 + panel._pages.find_custom(func(page: LongListPage) -> bool: return page is LotsPage))
 			return panel
 	out["Catch log"] = func(holder: Node) -> Control:
 		return FishingUI.open_log(holder)

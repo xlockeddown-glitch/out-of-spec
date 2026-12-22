@@ -1,13 +1,10 @@
 class_name LotsPage
-extends PanelContainer
+extends LongListPage
 ## The page LOTS of Kestrel's Long List: three small moons, and the jar the farm saves up in. The rocks
 ## and the jar are on the left, what is picked turns on the stand on the right over a plate that takes
 ## its name while it is typed. With a full jar the host names it and signs, in two presses; the second
 ## can't be taken back and the page says so before it. Then a bill of sale takes the left side.
 ## Everybody may put in and take out until then. The words are in data/own_moon.json [PLACEHOLDER].
-
-## Nothing on the page can be pressed any more: the Long List takes the pad to BACK.
-signal left_shop
 
 ## [PLACEHOLDER] sizes, px. All of it fits 1280 by 720 at the largest text size.
 const LIST_WIDTH: float = 400.0
@@ -57,14 +54,11 @@ var _waiting: bool = false
 
 func _ready() -> void:
 	name = "Lots"
-	theme_type_variation = ScopeTheme.GLASS
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override(&"separation", 8)
-	add_child(inner)
-	inner.add_child(ScopeTheme.label(OwnMoon.line("intro"), ScopeTheme.INK_MUTED, 16))
+	add_theme_constant_override(&"separation", 8)
+	add_child(ScopeTheme.label(OwnMoon.line("intro"), ScopeTheme.INK_MUTED, 16))
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override(&"separation", 16)
-	inner.add_child(sides)
+	add_child(sides)
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = LIST_WIDTH
 	sides.add_child(left)
@@ -82,9 +76,7 @@ func _ready() -> void:
 	_keyboard.finished.connect(func(_text: String) -> void: _name.grab_focus())
 	_keyboard.cancelled.connect(func() -> void: _name.grab_focus())
 	add_child(_keyboard)
-	GameState.credits_changed.connect(_on_changed.unbind(1))
-	GameState.own_moon_changed.connect(_on_changed)
-	GameState.farm_loaded.connect(_on_changed)
+	GameState.own_moon_changed.connect(refresh)
 
 
 func _build_shop(left: Control) -> void:
@@ -246,28 +238,34 @@ func _build_stand(sides: Control) -> void:
 
 # --- What the Long List asks of a page -------------------------------------------
 
-func page_shows() -> bool:
+func tab() -> String:
+	return OwnMoon.line("tab")
+
+
+func is_there() -> bool:
 	return GameState.shuttle_licensed or OwnMoon.is_signed(GameState.own_moon)
 
 
-func open() -> void:
+func open_page() -> void:
 	_armed = false
 	_waiting = false
 	_note.text = ""
 	_drop_s = INF
 	_stamp_s = INF
-	show()
 	if not _rows.has(rock):
 		rock = OwnMoon.rocks()[0]
 	_refresh()
-	_take_focus()
 
 
-func close() -> void:
+func close_page() -> void:
 	_keyboard.close()
 	_armed = false
 	_show_rock("")
-	hide()
+
+
+## A rock, or BACK once the shop has closed: a deed has nothing to press.
+func first_focus() -> Control:
+	return _rows[rock] if _shop.visible else find_next_valid_focus()
 
 
 ## Esc and BACK. True when there was something here to take back.
@@ -360,7 +358,7 @@ func _on_sign() -> void:
 	if OwnMoon.is_signed(GameState.own_moon):
 		_play(STAMP_SOUND, 0.8)
 		_stamp_s = 0.0
-		_take_focus()
+		first_focus().grab_focus()
 
 
 func _named() -> String:
@@ -373,17 +371,6 @@ func _play(stream: AudioStream, pitch: float) -> void:
 	_voice.play()
 
 
-## Where the pad starts, and where it goes when what it was on is gone: a rock, or BACK's neighbours
-## (the tab) once the shop has closed.
-func _take_focus() -> void:
-	if _shop.visible:
-		_rows[rock].grab_focus()
-		return
-	var tab: Control = get_tree().root.gui_get_focus_owner()
-	if tab == null or not tab.is_visible_in_tree() or is_ancestor_of(tab):
-		left_shop.emit()
-
-
 func _off_grey() -> void:
 	if _shop.visible:
 		PadPlace.off_grey(_shop, _rows[rock])
@@ -391,7 +378,8 @@ func _off_grey() -> void:
 
 # --- Showing it ------------------------------------------------------------------
 
-func _on_changed() -> void:
+## The wallet, the jar or the farm has changed.
+func refresh() -> void:
 	if not is_visible_in_tree():
 		return
 	var signed_before: bool = not _shop.visible
@@ -399,7 +387,7 @@ func _on_changed() -> void:
 	if not signed_before and not _shop.visible and not _waiting:
 		_stamp_s = 0.0  # a friend sees the host sign
 		_play(STAMP_SOUND, 0.8)
-		_take_focus()
+		first_focus().grab_focus()
 	elif not _waiting:
 		_off_grey()
 

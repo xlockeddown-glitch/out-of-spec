@@ -16,6 +16,12 @@ func _frames(count: int = 2) -> void:
 		await _tree().process_frame
 
 
+## Turns `list` to the page and gives it.
+func _turn(list: LongListUI) -> LotsPage:
+	list.turn_to(1 + list._pages.find_custom(func(page: LongListPage) -> bool: return page is LotsPage))
+	return list._pages[list.page - 1]
+
+
 ## Runs `body(page, list)` with the page open on a licensed farm with 100,000 CR and `moon`.
 func _open(moon: Dictionary, body: Callable) -> String:
 	var held: bool = RoverController.input_blocked
@@ -30,9 +36,9 @@ func _open(moon: Dictionary, body: Callable) -> String:
 		var list := LongListUI.new()
 		holder.add_child(list)
 		list.open()
-		list.show_page("lots")
+		var page: LotsPage = _turn(list)
 		await _frames()
-		return await body.call(list._pages["lots"], list))
+		return await body.call(page, list))
 	holder.free()
 	RoverController.input_blocked = held
 	return problem
@@ -44,18 +50,17 @@ func _focus() -> Control:
 
 func test_the_page_is_there_once_the_farm_can_fly() -> String:
 	return await _open({}, func(page: LotsPage, list: LongListUI) -> String:
-		if not page.visible or list._pages["yard"].visible or not list._tabs.visible:
+		if not page.visible or list._yard.visible or not list._tabs.visible:
 			return "The tab shows the page and puts the yard away."
 		list.close()
-		if page.visible or RoverController.input_blocked:
+		if page.is_visible_in_tree() or page._turntable.get_child_count() > 0 or RoverController.input_blocked:
 			return "Closing the list closes the page."
 		GameState.shuttle_licensed = false
 		list.open()
-		list.show_page("lots")
-		if page.visible or list._tabs.visible or not list._pages["yard"].visible:
+		if page.visible or list._tabs.visible or not list._yard.visible:
 			return "Without the license there is one page and no tab."
 		GameState.own_moon = SIGNED
-		list._refresh()
+		list._refresh_tabs()
 		return "" if list._tabs.visible else "A farm that has its moon always has the page.")
 
 
@@ -167,8 +172,7 @@ func test_the_page_fits_at_each_text_size() -> String:
 				var list := LongListUI.new()
 				holder.add_child(list)
 				list.open()
-				list.show_page("lots")
-				var page: LotsPage = list._pages["lots"]
+				var page: LotsPage = _turn(list)
 				page._name.text = "WWWWWWWWWWWWWWWW"
 				if page._sign_box.visible:
 					page._on_sign()

@@ -4,10 +4,8 @@ extends Control
 ## a stand on the right with its price, what it does and one button: BUY (pressed twice, with the
 ## price the second time), then PUT IT UP, which closes the list and hands it to build mode.
 ## It opens on the farm from the actions menu. Its words are in data/showpieces.json [PLACEHOLDER].
-##
-## More pages: each is a control of its own with open(), close(), step_back() -> bool (true when it
-## took something back itself) and page_shows() -> bool, added with one add_page() in _ready(). The
-## yard is the first page. With only one page to show there are no tabs.
+## All of that is its first page, the yard's. more_pages() has the others, and a row of tabs over
+## the pages is there as soon as there is more than one.
 
 ## PUT IT UP was pressed for this showpiece. The farm's build mode takes it from here.
 signal put_up(id: String)
@@ -16,9 +14,7 @@ const ACTION: StringName = &"open_long_list"
 ## [PLACEHOLDER] sizes, px. All of it fits 1280 by 720 at the largest text size.
 const PANEL_WIDTH: float = 960.0
 const LIST_WIDTH: float = 400.0
-const VIEW_SIZE := Vector2i(480, 220)
-const TURN_RAD_S: float = 0.5
-const YARD: String = "yard"
+const YARD_TAB: String = "FOR THE YARD"  # [PLACEHOLDER]
 
 var picked: String = ""
 var _rows: Dictionary[String, Button] = {}
@@ -31,18 +27,24 @@ var _act: Button
 var _note: Label
 var _close_button: Button
 var _glyph: Label
-var _turntable: Node3D
-var _camera: Camera3D
+var _stand: LongListStand
+var _yard: VBoxContainer
+var _tabs: HBoxContainer
+var _pages: Array[LongListPage] = []
+## Which page is up: 0 is the yard's, 1 the first of _pages.
+var page: int = 0
 var _model: ShowpieceModel
 ## BUY has been pressed once for what is picked.
 var _armed: bool = false
 var _waiting: bool = false
-## Page id -> what is shown for it, and its tab in the header.
-var _pages: Dictionary[String, Control] = {}
-var _tab_buttons: Dictionary[String, Button] = {}
-var _tabs: HBoxContainer
-var _page: String = YARD
 var _blocked_before: bool = false
+
+
+## The pages after the yard's, in the order of their tabs, one to a line.
+static func more_pages() -> Array[LongListPage]:
+	return [
+		LotsPage.new(),
+	]
 
 
 func _ready() -> void:
@@ -61,16 +63,25 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 8)
 	panel.add_child(column)
 	column.add_child(_header())
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override(&"separation", 8)
+	column.add_child(_tabs)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
 	column.add_child(glass)
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override(&"separation", 8)
-	glass.add_child(inner)
-	inner.add_child(ScopeTheme.label(Showpieces.line("intro"), ScopeTheme.INK_MUTED, 16))
+	_yard = VBoxContainer.new()
+	_yard.add_theme_constant_override(&"separation", 8)
+	glass.add_child(_yard)
+	_add_tab(YARD_TAB)
+	_pages = more_pages()
+	for more: LongListPage in _pages:
+		more.hide()
+		glass.add_child(more)
+		_add_tab(more.tab())
+	_yard.add_child(ScopeTheme.label(Showpieces.line("intro"), ScopeTheme.INK_MUTED, 16))
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override(&"separation", 16)
-	inner.add_child(sides)
+	_yard.add_child(sides)
 	_list = VBoxContainer.new()
 	_list.custom_minimum_size.x = LIST_WIDTH
 	_list.add_theme_constant_override(&"separation", 6)
@@ -90,10 +101,6 @@ func _ready() -> void:
 	_close_button.pressed.connect(step_back)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
-	add_page(YARD, "YARD", glass)  # [PLACEHOLDER]
-	var lots := LotsPage.new()
-	lots.left_shop.connect(func() -> void: _close_button.grab_focus())
-	add_page("lots", OwnMoon.line("tab"), lots)
 	column.add_child(_close_button)
 	GameState.credits_changed.connect(_on_changed.unbind(1))
 	GameState.structures_changed.connect(_on_changed)
@@ -112,64 +119,11 @@ func _header() -> PanelContainer:
 	title.add_theme_font_size_override(&"font_size", 28)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
-	_tabs = HBoxContainer.new()
-	_tabs.add_theme_constant_override(&"separation", 6)
-	line.add_child(_tabs)
 	_funds = Label.new()
 	_funds.theme_type_variation = ScopeTheme.TITLE
 	_funds.add_theme_font_size_override(&"font_size", 22)
-	_funds.custom_minimum_size.x = 130.0
-	_funds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	line.add_child(_funds)
 	return header
-
-
-## Adds a page and its tab. See the top of this file for what a page can do.
-func add_page(id: String, words: String, page: Control) -> void:
-	_pages[id] = page
-	if page.get_parent() == null:
-		_pages[YARD].get_parent().add_child(page)
-		page.hide()
-	var tab: Button = ScopeTheme.button(words, 16)
-	tab.name = "Tab" + id.to_pascal_case()
-	tab.pressed.connect(show_page.bind(id))
-	PadPlace.tag(tab, "tab:" + id)
-	_tab_buttons[id] = tab
-	_tabs.add_child(tab)
-
-
-func show_page(id: String) -> void:
-	if id == _page or not _can_show(id):
-		return
-	_armed = false
-	_leave_page()
-	_page = id
-	for other: String in _pages:
-		_pages[other].visible = other == id
-	_refresh()
-	if id == YARD:
-		_rows[picked].grab_focus()
-	else:
-		_pages[id].call(&"open")
-
-
-func _leave_page() -> void:
-	if _page != YARD:
-		_pages[_page].call(&"close")
-
-
-func _can_show(id: String) -> bool:
-	return id == YARD or _pages[id].call(&"page_shows")
-
-
-## The page that shows has its tab grey. A page that can't be shown has none.
-func _refresh_tabs() -> void:
-	var many: int = 0
-	for id: String in _pages:
-		_tab_buttons[id].visible = _can_show(id)
-		_tab_buttons[id].disabled = id == _page
-		many += 1 if _can_show(id) else 0
-	_tabs.visible = many > 1
 
 
 ## The right side: the stand, then the name, what it is, whose it is, and the one button.
@@ -177,35 +131,8 @@ func _detail() -> VBoxContainer:
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override(&"separation", 6)
-	var holder := SubViewportContainer.new()
-	holder.stretch = true
-	holder.custom_minimum_size = Vector2(VIEW_SIZE)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	side.add_child(holder)
-	var view := SubViewport.new()
-	view.size = VIEW_SIZE
-	view.own_world_3d = true
-	view.msaa_3d = Viewport.MSAA_4X
-	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	holder.add_child(view)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = ScopeTheme.SHADOW
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = ScopeTheme.ENAMEL_TOP
-	env.ambient_light_energy = 0.55
-	var world := WorldEnvironment.new()
-	world.environment = env
-	view.add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, 35.0, 0.0)
-	sun.light_energy = 1.1
-	view.add_child(sun)
-	_camera = Camera3D.new()
-	_camera.fov = 32.0
-	view.add_child(_camera)
-	_turntable = Node3D.new()
-	view.add_child(_turntable)
+	_stand = LongListStand.new()
+	side.add_child(_stand)
 	_title = ScopeTheme.label("", ScopeTheme.INK, 22)
 	side.add_child(_title)
 	_blurb = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
@@ -228,9 +155,8 @@ func _exit_tree() -> void:
 		RoverController.input_blocked = _blocked_before
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if visible:
-		_turntable.rotation.y += TURN_RAD_S * delta
 		ScopeTheme.refresh_badge(_glyph)
 
 
@@ -256,21 +182,55 @@ func open() -> void:
 		return
 	_blocked_before = RoverController.input_blocked
 	RoverController.input_blocked = true
-	_note.text = ""
 	_waiting = false
 	show()
-	_page = YARD
-	for id: String in _pages:
-		_pages[id].visible = id == YARD
+	turn_to(page if page == 0 or _pages[page - 1].is_there() else 0)
+
+
+## Shows page `to`: 0 is the yard's, then _pages in order.
+func turn_to(to: int) -> void:
+	if page > 0:
+		_pages[page - 1].close_page()
+	page = to
+	_yard.visible = page == 0
+	for i: int in _pages.size():
+		_pages[i].visible = i == page - 1
+	_note.text = ""
+	_armed = false
+	_refresh_tabs()
+	if page > 0:
+		_show_model("")
+		_refresh()
+		_pages[page - 1].open_page()
+		_pages[page - 1].first_focus().grab_focus()
+		return
 	var first: String = picked if _rows.has(picked) else Showpieces.ids()[0]
 	picked = ""
 	pick(first)
 	_rows[first].grab_focus()
 
 
+func _add_tab(text: String) -> void:
+	var tab: Button = ScopeTheme.button(text, 18)
+	tab.toggle_mode = true
+	tab.pressed.connect(turn_to.bind(_tabs.get_child_count()))
+	PadPlace.tag(tab, "tab " + text)
+	_tabs.add_child(tab)
+
+
+## A page that isn't there today has no tab, and one page alone needs none.
+func _refresh_tabs() -> void:
+	for i: int in _tabs.get_child_count():
+		var tab := _tabs.get_child(i) as Button
+		tab.visible = i == 0 or _pages[i - 1].is_there()
+		tab.set_pressed_no_signal(i == page)
+	_tabs.visible = _tabs.get_children().filter(func(tab: Button) -> bool: return tab.visible).size() > 1
+
+
 func close() -> void:
 	if visible:
-		_leave_page()
+		if page > 0:
+			_pages[page - 1].close_page()
 		hide()
 		RoverController.input_blocked = _blocked_before
 		_show_model("")
@@ -278,11 +238,10 @@ func close() -> void:
 
 ## Esc and BACK: takes back a BUY that waits for its second press, else closes.
 func step_back() -> void:
-	if _page != YARD:
-		if not _pages[_page].call(&"step_back"):
+	if page > 0:
+		if not _pages[page - 1].step_back():
 			close()
-		return
-	if _armed:
+	elif _armed:
 		_armed = false
 		_refresh()
 		_rows[picked].grab_focus()
@@ -302,34 +261,24 @@ func pick(id: String) -> void:
 
 
 func _show_model(id: String) -> void:
-	if _model != null:
-		_model.free()
-		_model = null
-	if id == "":
-		return
-	_model = ShowpieceModel.make(id)
-	_turntable.add_child(_model)
-	_turntable.rotation.y = 0.35
-	# The widest side and the height, as seen from a little above.
+	_model = ShowpieceModel.make(id) if id != "" else null
 	var spec: Dictionary = Showpieces.spec(id)
-	var across: float = maxf(maxi(spec["wide"], spec["deep"]) * Terrain.CELL_M * 0.62, float(spec["height"]) * 1.55)
-	var middle := Vector3(0.0, float(spec["height"]) * 0.46, 0.0)
-	var back: float = across / (2.0 * tan(deg_to_rad(_camera.fov) / 2.0)) + 1.0
-	_camera.position = middle + Vector3(0.0, 0.38, 1.0).normalized() * back
-	_camera.look_at_from_position(_camera.position, middle, Vector3.UP)
+	_stand.put(_model, maxi(int(spec.get("wide", 1)), int(spec.get("deep", 1))) * Terrain.CELL_M, float(spec.get("height", 1.0)))
 
 
 func _on_changed() -> void:
 	if visible:
+		_refresh_tabs()
 		_refresh()
+		if page > 0:
+			_pages[page - 1].refresh()
 
 
 func _refresh() -> void:
 	_funds.text = "%s CR" % SP811.integer(GameState.credits)
-	_refresh_tabs()
 	for id: String in _rows:
 		_rows[id].text = "%s   %s" % [Showpieces.title(id), _short_state(id)]
-	if picked == "":
+	if picked == "" or page > 0:
 		return
 	_title.text = Showpieces.title(picked)
 	_blurb.text = str(Showpieces.row(picked)["blurb"])
@@ -345,7 +294,7 @@ func _refresh() -> void:
 	else:
 		_act.text = ("PRESS AGAIN TO PAY %s CR" if _armed else "BUY  %s CR") % SP811.integer(price)
 		_act.disabled = GameState.credits < price
-	if had_focus and _act.disabled and not _waiting and _page == YARD:
+	if had_focus and _act.disabled and not _waiting:
 		_rows[picked].grab_focus()
 
 
