@@ -137,7 +137,7 @@ func test_the_named_spider_has_its_case_and_bands_in_both_looks() -> String:
 			if bands.size() != 2:
 				_problems.append("A pale band on each front leg (%s): %d." % [look, bands.size()])
 			for band: Node in bands:
-				var size: Vector3 = (band as MeshInstance3D).mesh.get_aabb().size
+				var size: Vector3 = (band as MeshInstance3D).mesh.get_aabb().size * (tank._bearer.global_transform.affine_inverse() * (band as MeshInstance3D).global_transform).basis.get_scale()
 				if size.y < 0.008 or size.y > 0.04 or minf(size.x, size.z) < 0.012 or maxf(size.x, size.z) > 0.1 or size.y >= minf(size.x, size.z):
 					_problems.append("A band is a slim ring around its leg (%s): %s." % [look, size])
 			if tank.find_children("*", "Clickable", true, false).size() != 1:

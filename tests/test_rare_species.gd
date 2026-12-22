@@ -91,7 +91,7 @@ func test_uncaught_rare_species_add_no_enclosures_and_build_looks() -> String:
 		var look := spider_root.get_node_or_null("RareSpider") as Node3D
 		if look == null:
 			problem = "Terrarium did not build RareSpider look for '%s'." % id
-		elif look.get_node_or_null("Mark") == null:
+		elif look.get_node_or_null("Mark") == null and not (look is PlushSpider and not (look as PlushSpider).build().marks.is_empty()):
 			problem = "RareSpider for '%s' is missing its Mark node." % id
 		elif spider_root.visible:
 			problem = "Uncaught rare species '%s' must stay hidden in its terrarium." % id

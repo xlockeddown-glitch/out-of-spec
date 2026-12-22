@@ -62,6 +62,9 @@ func _in_dome(dome: Node) -> String:
 	var tank: PairingTank = dome.get_node("PairingTank")
 	var panel: PairingUI = dome.get_node("UI/PairingUI")
 	var rig: Node3D = dome.get_node("SentinelTank/Tarantula/Rig")
+	# In the cute look the plush stands in for the rig.
+	if dome.has_node("SentinelTank/Tarantula/PlushSpider"):
+		rig = dome.get_node("SentinelTank/Tarantula/PlushSpider")
 	if panel.visible or tank._sac.visible or tank._pair.get_child_count() != 0 or not rig.visible:
 		return "An empty tank shows nobody."
 	tank.click.activate()
