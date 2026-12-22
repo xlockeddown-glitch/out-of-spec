@@ -86,5 +86,12 @@
   "hydro_peppers": { "display_name": "Tray Peppers", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
   "hydro_melon": { "display_name": "Tray Melon", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
   "nutrient_pack": { "display_name": "Nutrient Pack", "kind": "trade_good", "_note": "Slice 328B: the trader's stock [PLACEHOLDER]." },
-  "seed_stock": { "display_name": "Seed Stock", "kind": "trade_good", "_note": "Slice 328B: the trader's stock [PLACEHOLDER]." }
+  "seed_stock": { "display_name": "Seed Stock", "kind": "trade_good", "_note": "Slice 328B: the trader's stock [PLACEHOLDER]." },
+  "pond_cress": { "display_name": "Pond Cress", "kind": "spice", "_note": "Found on foot, then grown in the dome trays [PLACEHOLDER]." },
+  "aqua_greens": { "display_name": "Aqua Greens", "kind": "spice", "_note": "Found on foot, then grown in the dome trays [PLACEHOLDER]." },
+  "mine_cumin": { "display_name": "Mine Cumin", "kind": "spice", "_note": "Found on foot, then grown in the dome trays [PLACEHOLDER]." },
+  "vent_pepper": { "display_name": "Vent Pepper", "kind": "spice", "_note": "Found on foot, then grown in the dome trays [PLACEHOLDER]." },
+  "canyon_saffron": { "display_name": "Canyon Saffron", "kind": "spice", "_note": "Found on foot, then grown in the dome trays [PLACEHOLDER]." },
+  "aquifer_moss": { "display_name": "Aquifer Moss", "kind": "spice", "_note": "Found on foot, then grown in the dome trays [PLACEHOLDER]." },
+  "olympus_truffle": { "display_name": "Olympus Truffle", "kind": "spice", "_note": "Found on foot, then grown in the dome trays [PLACEHOLDER]." }
 }

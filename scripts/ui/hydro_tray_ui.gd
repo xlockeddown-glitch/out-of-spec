@@ -7,6 +7,8 @@ var _slots := OptionButton.new()
 var _crops := OptionButton.new()
 var _treatments := OptionButton.new()
 var _status := Label.new()
+var _planting := Label.new()
+var _treating := Label.new()
 var _plant := Button.new()
 var _tend := Button.new()
 var _harvest := Button.new()
@@ -64,10 +66,14 @@ func _ready() -> void:
 	column.add_child(_status)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_crops)
+	column.add_child(_planting)
+	_planting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_plant)
 	_plant.text = "Plant"
 	_plant.pressed.connect(_do_plant)
 	column.add_child(_treatments)
+	column.add_child(_treating)
+	_treating.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_tend)
 	_tend.text = "Tend"
 	_tend.pressed.connect(_do_tend)
@@ -83,7 +89,7 @@ func _ready() -> void:
 	for index: int in HydroRules.SLOT_LEVELS.size():
 		_slots.add_item("Tray %d" % (index + 1))
 	for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
-		_crops.add_item("%s · Level %d · %d CR" % [crop.display_name, int(crop.min_level), int(crop.solution_cost)])
+		_crops.add_item(_crop_line(crop))
 		_crops.set_item_metadata(_crops.item_count - 1, crop)
 	for treatment: Dictionary in DataManager.get_records(&"hydro_crops", "treatments"):
 		_treatments.add_item("%s · Level %d" % [treatment.display_name, int(treatment.min_level)])
@@ -93,6 +99,7 @@ func _ready() -> void:
 	_treatments.item_selected.connect(_refresh.unbind(1))
 	GameState.hydro_changed.connect(_refresh)
 	GameState.credits_changed.connect(_refresh.unbind(1))
+	GameState.cooking_changed.connect(_refresh)  # A guest hears of item changes through this one.
 	hide()
 
 
@@ -100,8 +107,9 @@ func open() -> void:
 	if QuestsUI.other_panel_open(get_tree(), self):
 		return
 	_result.text = ""
-	_refresh()
 	show()
+	_refresh()
+	_slots.grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,8 +118,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		hide()
 
 
+func _crop_line(crop: Dictionary) -> String:
+	return "%s · Level %d · %d CR" % [HydroRules.shown_name(GameState, crop), int(crop.min_level), int(crop.solution_cost)]
+
+
 func _refresh() -> void:
-	if _slots.selected < 0:
+	if not visible or _slots.selected < 0:
 		return
 	var player: String = GameState.local_player_id
 	var level: int = GameState.skill_level("hydroponics", player)
@@ -130,6 +142,12 @@ func _refresh() -> void:
 	else:
 		_status.text = "%s ready in %d days. Treatments done: %d." % [
 			crop_name, int(record.get("ready_day", day)) - day, HydroRules.tended(record).size()]
+	for index: int in _crops.item_count:
+		_crops.set_item_text(index, _crop_line(_crops.get_item_metadata(index)))
+	if _crops.selected >= 0:
+		_planting.text = HydroRules.planting_text(GameState, _crops.get_selected_metadata(), level)
+	if _treatments.selected >= 0:
+		_treating.text = HydroRules.treatment_text(GameState, _treatments.get_selected_metadata())
 	var is_open: bool = slot < HydroRules.slot_count(level)
 	_plant.disabled = _busy or not is_open or not record.is_empty() or _crops.selected < 0
 	_tend.disabled = _busy or record.is_empty() or is_ready or _treatments.selected < 0
