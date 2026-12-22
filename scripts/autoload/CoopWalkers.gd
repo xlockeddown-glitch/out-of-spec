@@ -44,6 +44,9 @@ const SNAP_M: float = 17.0
 const HEIGHT_M: float = 5.0
 ## A guest silent this long is back in the rover [PLACEHOLDER].
 const SILENT_MS: int = 5000
+## Host: while a guest's whole link is quiet for this long, it is the link that is silent and not the
+## walker, who stays where they are. Back again, they have half of SILENT_MS to say a word [PLACEHOLDER].
+const LINK_QUIET_MS: int = 1500
 ## A returned traveller's screen has this long to load the farm and say a word before
 ## the silence clock counts: the host's send, the fade and the load come first
 ## [PLACEHOLDER].
@@ -669,6 +672,7 @@ func tick(now: int) -> void:
 	prune_zone()
 	if guest:
 		return
+	_hold_for_quiet_links(now)
 	for player_id: String in out.keys() + in_zone.keys():
 		if player_id == farm.local_player_id:
 			continue
@@ -704,6 +708,16 @@ func tick(now: int) -> void:
 			session.tell_walkers(poses)
 		if _is_crew_due(riding, now):
 			_send_crew(false)
+
+
+## Host: see LINK_QUIET_MS.
+func _hold_for_quiet_links(now: int) -> void:
+	if not session.has_method(&"is_quiet"):
+		return
+	for player_id: String in _heard_at:
+		if session.is_quiet(player_id, LINK_QUIET_MS):
+			@warning_ignore("integer_division")
+			_heard_at[player_id] = maxi(_heard_at[player_id], now - SILENT_MS / 2)
 
 
 ## A field rover starting or going leaves those on foot at the farm where they are.
