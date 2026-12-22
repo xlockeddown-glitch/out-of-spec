@@ -286,7 +286,7 @@ func _ready() -> void:
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
 	_buying_meter = BuyingMeter.build()  # slice 407: BNH's meter by the notice board
 	$WorldView/WorldViewport/World.add_child(_buying_meter)
-	$WorldView/WorldViewport/World.add_child(WonkyColony.new())  # the collapse: refreshes itself
+	$WorldView/WorldViewport/World.add_child(WonkyColony.build(_show_inspect))  # the collapse: refreshes itself
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	$WorldView/WorldViewport/World.add_child(SurveyPins.new())  # slice 406: refreshes itself
@@ -370,7 +370,7 @@ func _ready() -> void:
 		elif prop.prop_id == CISTERN_PROP:
 			prop.inspected.connect(func(text: String) -> void:
 				_show_inspect(text + " " + GameState.cistern_text()))
-		else:
+		elif not prop.inspected.is_connected(_show_inspect):  # WonkyColony's come with it.
 			prop.inspected.connect(_show_inspect)
 	# Bound methods so the autoload drops them when this scene is freed.
 	GameState.silk_changed.connect(_on_silk_changed)

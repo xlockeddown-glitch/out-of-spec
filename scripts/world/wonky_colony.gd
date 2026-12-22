@@ -12,8 +12,8 @@ const ROVER_AT := Vector2(-14.0, 92.0)
 const ROVER_RING_M: float = 1.3
 const ROVER_HALF_M: float = 0.96
 const TURNS_PER_DAY: float = 90.0
-## Station Square and the Works Yard, off their roads, lamps and signs.
-const SCALE_AT := Vector2(1.0, 34.5)
+## Station Square and the Works Yard, off their roads, lamps and signs, and 3 m from anyone's stop.
+const SCALE_AT := Vector2(3.5, 37.0)
 const SCALE_SIZE := Vector3(0.8, 1.6, 0.6)
 const DOOR_AT := Vector2(1.0, -40.5)
 const DOOR_SIZE := Vector3(1.96, 2.24, 1.68)
@@ -56,7 +56,6 @@ class Look extends Inspectable:
 		add_child(shape)
 
 	func _ready() -> void:
-		add_to_group(GROUP)
 		hint = said("name")
 		clicked.connect(func() -> void: inspected.emit("%s: %s" % [said("name"), text()]))
 
@@ -67,8 +66,13 @@ class Look extends Inspectable:
 		var words: String = said("text")
 		return words % SP811.integer(CollapseCase.began(GameState)) if words.contains("%s") else words
 
+	## In the group of props to look at only while it is there.
 	func show_it(on: bool) -> void:
 		visible = on
+		if on:
+			add_to_group(GROUP)
+		elif is_in_group(GROUP):
+			remove_from_group(GROUP)
 		if enabled != on:
 			enabled = on
 
@@ -89,7 +93,6 @@ class WalkIn extends Look:
 		ClaimPatch.model(cart, "fm3_field_meter_case", 0.1, Vector3(0.6, 0.5, 0.4))
 
 	func _ready() -> void:
-		add_to_group(GROUP)
 		clicked.connect(_talk)
 
 	func _talk() -> void:
@@ -126,6 +129,14 @@ static func rover_pose(days: float, still: bool = false) -> Dictionary:
 	var angle: float = 0.0 if still else -TAU * fposmod(days * TURNS_PER_DAY, 1.0)
 	var ahead := Vector2(sin(angle), -cos(angle))
 	return { "at": ROVER_AT + Vector2(cos(angle), sin(angle)) * ROVER_RING_M, "yaw": atan2(-ahead.x, -ahead.y) }
+
+
+## `read_out`: shows what a prop says.
+static func build(read_out: Callable) -> WonkyColony:
+	var colony := WonkyColony.new()
+	for prop: Look in colony.props.values() + [colony.visitor]:
+		prop.inspected.connect(read_out)
+	return colony
 
 
 func _init() -> void:
