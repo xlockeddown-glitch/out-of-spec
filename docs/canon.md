@@ -79,6 +79,8 @@ Nana Bea's supply pod came down on the farm's side of the west river (slice 455)
 
 Ballast divided every give or take in its morning log by one number of its own (slice 456) [PLACEHOLDER], because big numbers kept Nana Bea awake. Asked gently, it owned up, and Ondine heard the same day or the next morning from Ballast itself. Since then Ballast says its errors out loud, full size and rather proudly, and a board beside the ship shows the log put right. Its first honest report: Nana Bea's rover left the pod at (11 ± 3) m/s, not "a smidge" fast.
 
+Nana Bea was found over the radio (slice 460) [PLACEHOLDER]. The light on the Quills' ship's radio had been blinking for days; she answered on the first call, quite well, knitting while she drove, and sure she was on her way to rescue everybody else. The farm either asked her to park for one row of knitting and took one long careful fix, or let her drive and chased her with three quick rough ones, to a warm tire track, a ball of green wool and a tea ring on a rock. Both roads end at the mouth of a cave that hums, where she has stopped because it hums back; she is heard there and not yet seen. The parked road leaves her scarf round a post, the chase leaves three wool flags, and the Quills talk about whichever one stayed.
+
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 
 ## Status palette

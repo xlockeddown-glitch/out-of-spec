@@ -42,6 +42,10 @@ static func _before_liar(farm: Node) -> void:
 	_done(farm, PingCase.QUEST_ID)
 
 
+static func _before_nana(farm: Node) -> void:
+	_done(farm, LiarCase.QUEST_ID)
+
+
 static func _before_old_std(farm: Node) -> void:
 	OldStd.found(farm, ["mass"], ["lab_terminal"])
 
@@ -59,6 +63,8 @@ func _cases() -> Array:
 		[PingCase.QUEST_ID, _before_rings, "ping_stage", ""],
 		# Slice 456 the same: its stage is "" until Ballast hands over a page.
 		[LiarCase.QUEST_ID, _before_liar, "liar_stage", ""],
+		# Slice 460 the same: its stage is "" until somebody answers the radio.
+		[NanaCase.QUEST_ID, _before_nana, "nana_stage", ""],
 	]
 
 

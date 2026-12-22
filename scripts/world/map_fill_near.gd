@@ -591,7 +591,7 @@ func _ready() -> void:
 
 
 func _on_second_changed() -> void:
-	if PingCase.pod_cells(PingCase.of(GameState.second_state)) != _pod_cells:
+	if PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)) != _pod_cells:
 		_refresh()
 
 
@@ -694,7 +694,7 @@ func _refresh() -> void:
 		for cell: Vector2i in edits:
 			for index: int in _by_cell.get(cell, []):
 				hidden[index] = true
-	_pod_cells = PingCase.pod_cells(PingCase.of(GameState.second_state))
+	_pod_cells = PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state))
 	for cell: Vector2i in _pod_cells:
 		for index: int in _by_cell.get(cell, []):
 			hidden[index] = true

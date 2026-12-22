@@ -446,8 +446,12 @@ static func problem(raw: Variant) -> String:
 	var rings: bool = raw is Dictionary and (raw as Dictionary).has(PingCase.KEY)
 	# And part 4 (slice 456).
 	var log: bool = raw is Dictionary and (raw as Dictionary).has(LiarCase.KEY)
-	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0) + (1 if rings else 0) + (1 if log else 0):
+	# And part 5 (slice 460).
+	var radio: bool = raw is Dictionary and (raw as Dictionary).has(NanaCase.KEY)
+	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0) + (1 if rings else 0) + (1 if log else 0) + (1 if radio else 0):
 		return "'second_state' has the wrong keys or types."
+	if radio and NanaCase.problem(raw[NanaCase.KEY]) != "":
+		return NanaCase.problem(raw[NanaCase.KEY])
 	if log and LiarCase.problem(raw[LiarCase.KEY]) != "":
 		return LiarCase.problem(raw[LiarCase.KEY])
 	if stars and StarCase.problem(raw[StarCase.KEY]) != "":
@@ -506,6 +510,11 @@ static func secret_problem(raw: Variant) -> String:
 			return LiarCase.secret_problem(secret[LiarCase.KEY])
 		secret = secret.duplicate()
 		secret.erase(LiarCase.KEY)
+	if secret.has(NanaCase.KEY):
+		if NanaCase.secret_problem(secret[NanaCase.KEY]) != "":
+			return NanaCase.secret_problem(secret[NanaCase.KEY])
+		secret = secret.duplicate()
+		secret.erase(NanaCase.KEY)
 	if secret.size() != 2 or not ClaimCase._num(secret.get("error")) or not secret.get("noise") is Array \
 			or (secret.noise as Array).size() != TICKS:
 		return "'second_secret' has the wrong keys or types."

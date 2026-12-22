@@ -15,6 +15,7 @@ const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
 const PairingTest := preload("res://tests/test_pairing_ui.gd")
 const LiarUiTest := preload("res://tests/test_liar_ui.gd")
+const NanaUiTest := preload("res://tests/test_nana_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 const LARGEST: float = 1.25
@@ -200,6 +201,23 @@ func test_every_panel_fits_at_each_size() -> String:
 			GameState.quest_state.erase(LiarCase.QUEST_ID)
 			GameState.second_state.erase(LiarCase.KEY)
 			GameState.second_secret.erase(LiarCase.KEY)
+			# The ship's radio is a layer of its own too, shown at its fullest on each road: the row
+			# she drove off from, and the two dials with a hint.
+			var nana := NanaUiTest.new()
+			GameState.quest_state[NanaCase.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+			for face: String in ["park_gone", "aim_short"]:
+				nana._to(face)
+				var radio := NanaUI.new()
+				holder.add_child(radio)
+				await _frames(3)
+				var radio_problem: String = _outside(radio) if is_instance_valid(radio) else "it did not stay open: " + NanaUI.reach_problem()
+				if radio_problem != "" or not nana._problems.is_empty():
+					out.append("NanaUI %s at %s: %s %s" % [face, size, radio_problem, nana._problems])
+				if is_instance_valid(radio):
+					radio.free()
+			GameState.quest_state.erase(NanaCase.QUEST_ID)
+			GameState.second_state.erase(NanaCase.KEY)
+			GameState.second_secret.erase(NanaCase.KEY)
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)
