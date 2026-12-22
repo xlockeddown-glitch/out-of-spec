@@ -144,8 +144,8 @@ func test_the_whole_story_alone_with_the_water_to_the_farm() -> String:
 		var fish: int = Fishing.fish_items(farm, HOST).size()
 		var before: int = farm.credits
 		why = farm.downstream_old_one("release", HOST)
-		if farm.credits != before + 2000:
-			return "Letting it go should pay 2000 CR at once, not %d." % (farm.credits - before)
+		if DownstreamCase.release_pay() <= 0 or farm.credits != before + DownstreamCase.release_pay():
+			return "Letting it go should pay %d CR at once, not %d." % [DownstreamCase.release_pay(), farm.credits - before]
 		farm.update_quests()
 		if why != "" or Fishing.fish_items(farm, HOST).size() != fish - 1 or DownstreamCase.still_held(farm):
 			return "Letting it go should take that one fish: '%s'" % why
@@ -265,9 +265,14 @@ func test_a_guest_plays_it_through_the_host_and_lets_the_fish_go() -> String:
 		if not DownstreamCase.old_one_choices(farm, HOST).is_empty() or farm.downstream_old_one("release", HOST) != DownstreamCase.line("not_now"):
 			return "Only the one who caught it may let it go."
 		_to_rill(gid)
+		var before: int = farm.credits
 		if _works(guest, &"downstream_old_one", ["release"]) != "" or not Fishing.fish_items(farm, gid).is_empty():
 			return "The guest should let it go through the host."
 		_same(guest)
+		# The quest ends with it, so its own reward comes at the same time.
+		var reward: int = int(DataManager.get_record(&"quests", "the_old_one", "quests")["rewards"]["credits"])
+		if farm.credits != before + DownstreamCase.release_pay() + reward or copy.credits != farm.credits:
+			return "The farm should be paid once and the guest should see it: %d, %d, %d" % [before, farm.credits, copy.credits]
 		FarmCommands.guest = true
 		DownstreamCase.guest_synced(copy)
 		var refused: String = copy.downstream_talk("smell", gid)

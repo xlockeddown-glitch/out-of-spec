@@ -219,11 +219,12 @@ static func choose_ending(farm: Node, choice: String, who: String) -> String:
 		return why
 	if not choice in old_one_choices(farm, who):
 		return line("not_now")
+	# Marked before anything is paid, so nothing that hears the pay can choose again.
+	farm.downstream_state.ending = choice
+	farm.downstream_state.marks.append("ending")
 	if choice == "release":
 		Fishing.take_fish(farm, who, str(farm.downstream_state.old_one.fish))
 		farm.add_credits(release_pay())
-	farm.downstream_state.ending = choice
-	farm.downstream_state.marks.append("ending")
 	farm.downstream_changed.emit()
 	return ""
 
