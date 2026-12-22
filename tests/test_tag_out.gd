@@ -360,6 +360,34 @@ func test_the_cab_light_shows_no_band_for_tagged_steering() -> String:
 		return "" if light._mat.albedo_color != Color.DIM_GRAY else "It did not come back.")
 
 
+## Out of tolerance the light blinks. With reduced effects it is red and never goes dark, and a
+## change of the setting counts at once.
+func test_the_cab_light_is_steady_with_reduced_effects() -> String:
+	var held_path: String = GameSettings.path
+	GameSettings.path = "user://test_cab_light_settings.cfg"
+	var out: String = await _panel(func(view: TagOutUI) -> String:
+		var light := CabReadout.new()
+		view.add_child(light)
+		light.set_process(false)
+		GameState.set_tag_out(STEERING, false)
+		GameState.steering.error = GameState.steering.mpe * 2.0
+		for calm: bool in [false, true, false]:
+			GameSettings.set_reduced_effects(calm)
+			var dark: int = 0
+			for step: int in 20:
+				light._process(1.0 / CabReadout.BLINK_HZ / 10.0)
+				if light._mat.emission == Color.BLACK:
+					dark += 1
+				elif light._mat.emission != DriftingSensor.band_color(DriftingSensor.Band.OUT_OF_TOLERANCE):
+					return "It should be red, shows %s." % light._mat.emission
+			if (dark == 0) != calm:
+				return "Reduced effects %s: dark in %d of 20 looks." % [calm, dark]
+		return "")
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = held_path
+	return out
+
+
 func test_the_pump_and_the_tool_roll_say_an_instrument_is_tagged() -> String:
 	return await _panel(func(_view: TagOutUI) -> String:
 		GameState.set_tag_out(GameState.PUMP_METER_ID, true)

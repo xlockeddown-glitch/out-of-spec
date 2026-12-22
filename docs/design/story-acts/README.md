@@ -136,8 +136,8 @@ Fable's 20 slices, with Neon's additions folded in and one added slice (13).
 | 13 | Master audit gate | TRUSTED plus streak gates it; passing awards ACCREDITED (decided) (Neon) | Code plus data | N |
 | 14 | Chet's errands | Courier jobs, guess log, the uncertainty payoff | Data, small code | N |
 | 15 | Breeding core | Trait mask on spider instances, pairing tank, guard-banded window, sac | Code | Y |
-| 16 | Lineage | Midpoint-and-shrink, hybrid spools, pedigree in chain view | Code | Y |
-| 17 | Standard-Bearer | Final cross, unique look, `lineage_traits` check | Code plus data | Y |
+| 16 | Lineage | One species bred true: a card per raised spider, hidden thread diameter inherited (midparent, pulled to the middle, plus chance), measured with (value ± U), pedigree in chain view | Code | Y |
+| 17 | Standard-Bearer | First adult of generation 3 or later with its whole line measured and its thread inside the window by a guard-banded decision; code-made look; `line_stage` check | Code plus data | Y |
 | 18 | Frames and vignettes | Scene controller (Neon), four certificates, triggers, Silk Standard and Ultimate Breed scenes | Code plus data | Y |
 | 19 | Breeder and wildlife zone | Dealer agreement, zone state with fines off, Lin's note | Code plus data | Y |
 | 20 | Sora-7's credential | Form, En exam, reverse review, suspension | Code | Y |

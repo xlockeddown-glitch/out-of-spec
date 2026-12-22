@@ -555,7 +555,10 @@ func test_the_cavern_floors_have_reachable_finds_hatches_and_lift() -> String:
 			if ZoneDepth.is_lift_depth(depth, ZoneDepth.ZONE):
 				kept.append(ZoneDepth.LIFT_CELL)
 				kept.append(ZoneDepth.LIFT_CELL + Vector2i.DOWN)
-			if not IceDepth._caverns_connected(grid, kept, finds):
+			var need: Array[Vector2i] = kept.duplicate()
+			for find: Dictionary in finds:
+				need.append(find["cell"])
+			if finds.size() != IceDepth.find_count() or not MinePlans.joined(grid, need):
 				return "Depth %d on day %d has an unreachable floor cell or missing find." % [depth, day]
 			for find: Dictionary in finds:
 				if find["cell"] in kept or not find["kind"] in IceDepth.DEEP_KINDS:

@@ -11,7 +11,8 @@ extends Node3D
 ##
 ## Read-only: no new save fields, commands, or protocol changes. Guests see the
 ## same wall from the synced `audit_log`, `quest_state`, and `lab_xp`.
-## Click or hover a frame to read its name and the day it was earned.
+## Click or hover a frame to read its name and the day it was earned. A click on a clean
+## audit's frame opens its report (AuditReportUI).
 
 signal inspected(text: String)
 
@@ -68,6 +69,7 @@ func _ready() -> void:
 	farm.audit_completed.connect(_on_audit_completed)
 	farm.recal_changed.connect(refresh)
 	farm.certainty_changed.connect(refresh)
+	farm.line_changed.connect(refresh)
 	refresh()
 
 
@@ -168,6 +170,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 	var crates: Dictionary = ChetErrands.wall(farm)
 	if not crates.is_empty():
 		entries.append({ "id": "stamp_chet_crates", "kind": "stamp", "title": crates.title, "day": crates.day, "_order": 2, "_index": stamps.size() + 1 })
+	var bearer: Dictionary = SpiderLine.wall(farm)
+	if not bearer.is_empty():
+		entries.append({ "id": "stamp_standard_bearer", "kind": "stamp", "title": bearer.title, "day": bearer.day, "_order": 2, "_index": stamps.size() + 2 })
 	var island: Dictionary = CollapseCase.wall(farm)
 	if not island.is_empty():
 		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })
@@ -211,6 +216,12 @@ static func certificate_text(cert: Dictionary, extra: int = 0) -> String:
 	if extra > 0:
 		return "%s (+%s more)" % [base, SP811.integer(extra)]
 	return base
+
+
+## Which of audit_log a certificate is for (its id is "audit_<day>_<index>"), or -1.
+static func audit_index(cert: Dictionary) -> int:
+	var id: String = str(cert.get("id", ""))
+	return int(id.get_slice("_", 2)) if id.begins_with("audit_") else -1
 
 
 ## Rebuilds the wall when unlock status or the earned certificates change.
@@ -419,6 +430,10 @@ func _add_certificate(cert: Dictionary, at: Vector3, extra: int) -> void:
 	shape.shape = hit
 	click.add_child(shape)
 	click.clicked.connect(func() -> void: inspected.emit(text))
+	# A clean audit's certificate opens its report [PLACEHOLDER].
+	var audit: int = audit_index(cert)
+	if audit >= 0 and _farm == null:
+		click.clicked.connect(func() -> void: AuditReportUI.open_for(self, audit))
 	item.add_child(click)
 	add_child(item)
 

@@ -38,6 +38,17 @@ static func _before_rings(farm: Node) -> void:
 	_done(farm, StarCase.QUEST_ID)
 
 
+static func _before_liar(farm: Node) -> void:
+	_done(farm, PingCase.QUEST_ID)
+
+
+static func _before_line(farm: Node) -> void:
+	# The clutch hatched on day 1 and has had time to grow; _with() puts the clock back.
+	GameClock.elapsed_days = 1.0
+	SpiderLine.hatched(farm, "curlyhair", 1.0)
+	GameClock.elapsed_days = 1.0 + 2.0 * SpiderLine.num("grow_days")
+
+
 static func _before_old_std(farm: Node) -> void:
 	OldStd.found(farm, ["mass"], ["lab_terminal"])
 
@@ -53,6 +64,10 @@ func _cases() -> Array:
 		# Slice 453 the same: its stage is "" until the scope is lent.
 		[StarCase.QUEST_ID, _before_star, "star_stage", ""],
 		[PingCase.QUEST_ID, _before_rings, "ping_stage", ""],
+		# Slice 456 the same: its stage is "" until Ballast hands over a page.
+		[LiarCase.QUEST_ID, _before_liar, "liar_stage", ""],
+		# Slice 459: one of the clutch has grown up, and the morning has not come yet.
+		["standard_bearer", _before_line, "line_stage", "raised"],
 	]
 
 

@@ -14,8 +14,10 @@ class Ear extends Node:
 const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
 const PairingTest := preload("res://tests/test_pairing_ui.gd")
+const LiarUiTest := preload("res://tests/test_liar_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
+const LineTest := preload("res://tests/test_line_ui.gd")
 const LARGEST: float = 1.25
 const TEMP: String = "user://test_text_size.cfg"
 
@@ -154,6 +156,7 @@ func test_every_panel_fits_at_each_size() -> String:
 			GameState.lab_xp = 900000
 			for id: String in GameState.all_standard_ids():
 				GameState.owned_standards[id] = GameClock.get_day_index()
+			GameState._run_audit(GameClock.get_day_index())
 			var out: PackedStringArray = []
 			for kind: GDScript in [TraderUI, FabBenchUI, PlanBoardUI, RobotsUI, HouseUI, CookingUI, LoomUI, ShuttleUI,
 					FastTravelUI, CatchCupUI, QuestsUI, SkillsUI, PickerUI, PauseUI, ControlsGuideUI, CoopUI, ToolRollUI,
@@ -174,6 +177,30 @@ func test_every_panel_fits_at_each_size() -> String:
 			if _outside(menu) != "":
 				out.append("ActionsMenuUI at %s: %s" % [size, _outside(menu)])
 			menu.free()
+			# The audit report is a layer of its own.
+			var report := AuditReportUI.new()
+			report.index = GameState.audit_log.size() - 1
+			holder.add_child(report)
+			await _frames(3)
+			if report.shown()["sections"].is_empty() or _outside(report) != "":
+				out.append("AuditReportUI at %s: %s" % [size, _outside(report)])
+			report.free()
+			# Ballast's log is a layer of its own, shown at its fullest: twelve readings and a hint.
+			var liar := LiarUiTest.new()
+			GameState.quest_state[LiarCase.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+			liar._stand(LiarUiTest.BY_BALLAST)
+			liar._at("readings", "now", "times_high", LiarCase.READS_MAX)
+			var log := LiarUI.new()
+			holder.add_child(log)
+			await _frames(3)
+			var log_problem: String = _outside(log) if is_instance_valid(log) else "it did not stay open: " + LiarUI.reach_problem()
+			if log_problem != "":
+				out.append("LiarUI at %s: %s" % [size, log_problem])
+			if is_instance_valid(log):
+				log.free()
+			GameState.quest_state.erase(LiarCase.QUEST_ID)
+			GameState.second_state.erase(LiarCase.KEY)
+			GameState.second_secret.erase(LiarCase.KEY)
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)
@@ -181,6 +208,43 @@ func test_every_panel_fits_at_each_size() -> String:
 
 
 ## The pairing panel at its fullest: a choosy mother, both windows, when to calibrate again, and a refusal.
+## A line of your own (slice 459): each page of the cards with three generations, a planned pair
+## and a named spider. At the larger sizes a page scrolls inside the panel and follows the focus.
+func test_the_line_cards_fit_at_each_size() -> String:
+	for size: float in [1.0, 1.15, LARGEST]:
+		var problem: String = await _on_a_farm(size, func(holder: Node) -> String:
+			var held: Array = [GameState.line_state, GameState.line_secret, GameClock.elapsed_days, GameState.player_places.duplicate(true)]
+			var cards: LineTest = LineTest.new()
+			var said: String = cards.full_line()
+			LineUI.open_for(holder)
+			var screen: LineUI = holder.get_tree().get_first_node_in_group(LineUI.GROUP) as LineUI
+			if screen == null:
+				said = "The cards did not open."
+			for page: String in LineUI.PAGES if said == "" else []:
+				screen.page = page
+				screen._refresh()
+				screen.say("A reply of three lines that goes on and on and on. ".repeat(5))
+				await _frames(3)
+				var seen: Control = holder.get_viewport().gui_get_focus_owner()
+				if said == "" and (not seen in screen._stops or not screen._scroll.get_global_rect().grow(1.0).intersects(seen.get_global_rect())):
+					said = "The focus is out of sight on %s." % page
+				if said == "":
+					said = _outside(screen.get_child(0))
+				if said == "" and screen._panel.get_global_rect().size.y > screen.get_viewport().get_visible_rect().size.y:
+					said = "The panel is taller than the screen on %s." % page
+			if screen != null:
+				screen.free()
+			cards.table_back()
+			GameState.line_state = held[0]
+			GameState.line_secret = held[1]
+			GameClock.elapsed_days = held[2]
+			GameState.player_places = held[3]
+			return said)
+		if problem != "":
+			return "At %s: %s" % [size, problem]
+	return ""
+
+
 func test_the_pairing_panel_fits_at_its_fullest() -> String:
 	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
 		var said: String = PairingTest.new()._calibrated()
@@ -426,3 +490,107 @@ func test_at_normal_the_panels_are_as_drawn() -> String:
 		book.free()
 		var keys: KeyBindingsUI = KeyBindingsUI.open_from(guide)
 		return "" if keys._scroll.custom_minimum_size.y == KeyBindingsUI.LIST_HEIGHT else "The key list must keep its height.")
+
+
+## A page too long for its room, with a pad: the right stick scrolls it, and on SEE ALSO the D-pad
+## goes down it before it leaves. The arrow keys show its end at once and go straight on, as before.
+func test_a_pad_reads_a_long_handbook_page() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		var book := HandbookUI.new()
+		holder.add_child(book)
+		await _frames()
+		var problem: String = await _read_with_a_pad(book)
+		for action: StringName in [&"phone_scroll_down", &"phone_scroll_up"]:
+			Input.action_release(action)
+		book.free()
+		return problem)
+
+
+func _press(event: InputEvent) -> void:
+	event.set(&"pressed", true)
+	_tree().root.push_input(event)
+	await _frames(2)
+	event = event.duplicate()
+	event.set(&"pressed", false)
+	_tree().root.push_input(event)
+	await _frames(2)
+
+
+func _pad(index: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = index
+	await _press(event)
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	await _press(event)
+
+
+func _read_with_a_pad(book: HandbookUI) -> String:
+	var view: Viewport = _tree().root
+	var row: Button = null
+	var over: float = 0.0
+	for one: Button in book._rows:
+		one.grab_focus()
+		await _frames(3)
+		var more: float = book._page.size.y - book._page_scroll.size.y
+		if more > over and not book._see_buttons.is_empty():
+			row = one
+			over = more
+	if row == null:
+		return "Test setup: no page was long enough to scroll."
+	row.grab_focus()
+	await _frames(3)
+	over = floorf(over)
+	Input.action_press(&"phone_scroll_down")
+	await _frames(3)
+	if book._page_scroll.scroll_vertical <= 0:
+		return "The right stick must scroll the page down."
+	Input.action_release(&"phone_scroll_down")
+	var there: int = book._page_scroll.scroll_vertical
+	await _frames(3)
+	if book._page_scroll.scroll_vertical != there or view.gui_get_focus_owner() != row:
+		return "Let go, the page stands still and the word keeps the focus."
+	Input.action_press(&"phone_scroll_up")
+	for i: int in 200:
+		if book._page_scroll.scroll_vertical == 0:
+			break
+		await _frames(1)
+	Input.action_release(&"phone_scroll_up")
+	if book._page_scroll.scroll_vertical != 0:
+		return "The right stick must scroll it up again."
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	var link: Button = book._see_buttons[0]
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical != 0:
+		return "Right goes to SEE ALSO with the page still at its top, not at %d." % book._page_scroll.scroll_vertical
+	var presses: int = 0
+	while view.gui_get_focus_owner() == link and presses < 20:
+		if book._page_scroll.scroll_vertical >= over:
+			break
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+		presses += 1
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical < over:
+		return "Down must go to the page's end before it leaves: at %d of %d." % [book._page_scroll.scroll_vertical, over]
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	if view.gui_get_focus_owner() != book._close_button:
+		return "From the end, down goes on to BACK."
+	link.grab_focus()
+	book._page_scroll.scroll_vertical = ceili(over)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical >= over:
+		return "Up must go back up the page first."
+	for i: int in 20:
+		if view.gui_get_focus_owner() != link:
+			break
+		await _pad(JOY_BUTTON_DPAD_UP)
+	if view.gui_get_focus_owner() != row or book._page_scroll.scroll_vertical != 0:
+		return "From the top, up goes back to the word."
+	await _key(KEY_RIGHT)
+	if view.gui_get_focus_owner() != link or book._page_scroll.scroll_vertical < over:
+		return "The right arrow key must show the end, as before."
+	book._page_scroll.scroll_vertical = 0
+	await _key(KEY_DOWN)
+	return "" if view.gui_get_focus_owner() == book._close_button else "The down arrow key must go straight on, as before."

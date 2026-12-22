@@ -86,7 +86,7 @@ static func days_since_water(farm: Node) -> int:
 	return _days_since(farm.spider_care.get("water"))
 
 
-## Nobody counts as hungry who wouldn't eat.
+## Never while she is off her food: around a molt she wants nothing, however long it has been.
 static func is_hungry(farm: Node, tank: String) -> bool:
 	return not is_away(farm, tank) and not is_off_her_food(farm, tank) and days_since_fed(farm, tank) >= int(num("feed_days"))
 
@@ -377,9 +377,10 @@ static func book_line(farm: Node, page: String) -> String:
 				return line("book_hungry") % ("the " + _names(farm, now))
 			var next: String = MAIN
 			for tank: String in tanks(farm):
-				if not is_away(farm, tank) and days_since_fed(farm, tank) > days_since_fed(farm, next):
+				if not is_away(farm, tank) and not is_off_her_food(farm, tank) \
+						and (is_off_her_food(farm, next) or days_since_fed(farm, tank) > days_since_fed(farm, next)):
 					next = tank
-			return line("book_fed") % [name_of(farm, next), SP811.integer(GameClock.get_day_index() + int(num("feed_days")) - days_since_fed(farm, next))]
+			return line("book_fed") % [name_of(farm, next), SP811.integer(GameClock.get_day_index() + maxi(int(num("feed_days")) - days_since_fed(farm, next), 1))]
 		"tarantula_water":
 			var filled: int = GameClock.get_day_index() - days_since_water(farm)
 			if water_is_due(farm):

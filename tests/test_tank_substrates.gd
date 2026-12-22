@@ -548,3 +548,52 @@ func _check_shop() -> String:
 		screen.close()
 		await tree.process_frame
 	return "\n".join(problems)
+
+
+## The line about the full silk shelf comes and goes while the panel is open, and the pad stays put.
+func test_the_open_panel_hears_the_silk_shelf() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var blocked: bool = RoverController.input_blocked
+		var held: Dictionary = {"beds": GameState.tank_substrates, "stock": GameState.substrate_stock, "robots": GameState.robots, "tanks": GameState.enclosures.duplicate(true),
+			"spools": GameState.optical_silk_spools, "of": GameState._spool_species.duplicate(), "bad": GameState._spool_damaged.duplicate()}
+		var panel := SubstratePanel.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+		var problem: String = _shelf_fills_and_empties(panel)
+		panel.free()
+		RoverController.input_blocked = blocked
+		GameState.tank_substrates = held["beds"]
+		GameState.substrate_stock = held["stock"]
+		GameState.robots = held["robots"]
+		GameState.enclosures = held["tanks"]
+		GameState.optical_silk_spools = held["spools"]
+		GameState._spool_species.assign(held["of"])
+		GameState._spool_damaged.assign(held["bad"])
+		return problem)
+
+
+func _shelf_fills_and_empties(panel: SubstratePanel) -> String:
+	const FULL: String = "The silk shelf is full"
+	GameState.tank_substrates = {}
+	GameState.substrate_stock = {MOSS: 1}
+	GameState.robots = {"TR-1": {"state": "released", "cards": [{"job": GameState.JOB_COLLECT}]}}
+	GameState.catch_species(SENTINEL)
+	GameState.enclosures[SENTINEL]["molt_progress"] = 1.0
+	GameState.enclosures[SENTINEL]["molt_stage"] = int(GameState.MoltStage.MOLTED)
+	GameState.optical_silk_spools = 0
+	GameState._spool_species.clear()
+	GameState._spool_damaged.clear()
+	for i: int in GameState.SILK_SHELF - 1:
+		GameState._add_spool(StringName(SENTINEL))
+	panel.inspect(SENTINEL, "The tank.")
+	if not panel.visible or panel._status.text.contains(FULL):
+		return "Test setup: the panel is open and the shelf has room for one."
+	var focused: Control = panel.get_viewport().gui_get_focus_owner()
+	GameState._add_spool(StringName(SENTINEL))
+	GameState.silk_changed.emit(GameState.optical_silk_spools)
+	if not PlayerText.glue(FULL) in panel._status.text:
+		return "The shelf filled and the open panel doesn't say so: %s" % panel._status.text
+	GameState._take_spool_at(0)
+	GameState.silk_changed.emit(GameState.optical_silk_spools)
+	if PlayerText.glue(FULL) in panel._status.text:
+		return "A spool was used and the open panel still says the shelf is full."
+	return "" if panel.get_viewport().gui_get_focus_owner() == focused else "The focus moved."

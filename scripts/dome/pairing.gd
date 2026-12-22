@@ -209,7 +209,8 @@ static func start(farm: Node, mother: String, temp_c: float, humidity_pct: float
 	state["set_humidity_pct"] = humidity_pct
 	state["set_temp_c"] = temp_c if state["with_temp"] else 0.0
 	state["started"] = GameClock.elapsed_days
-	farm.post_phone("PAIRING TANK: The %s is in, and so is a male %s on loan from another keeper. He is drumming. Give them %s h." % [
+	var own: String = SpiderLine.pairing_started(farm, mother)
+	farm.post_phone(own if own != "" else "PAIRING TANK: The %s is in, and so is a male %s on loan from another keeper. He is drumming. Give them %s h." % [
 		mother_name(state), mother_name(state), SP811.number(num("court_days") * 24.0, 0)])
 	farm.pairing_changed.emit()
 	return ""
@@ -282,6 +283,7 @@ static func _hatch(farm: Node, at: float) -> void:
 		SP811.integer(clutch), mother_name(state), _days(num("rest_days"))])
 	farm.post_phone("LIN: " + line("lin/pairing/hatched"))
 	_go_home(state, at)
+	SpiderLine.hatched(farm, mother, at)
 
 
 ## Whoever is in the tank goes home, and rests from `at`.
@@ -304,6 +306,7 @@ static func _lose(farm: Node, quantity: String, at: float) -> void:
 		what, mother_name(state), _days(num("rest_days")), instrument_label(QUANTITIES[quantity]["instrument"]), value_text(display, quantity)])
 	state["suspect"] = { "quantity": quantity, "display": display, "low": band[0], "high": band[1], "at": snappedf(at, 0.001) }
 	_go_home(state, at)
+	SpiderLine.pairing_lost(farm)
 
 
 static func _drop_rested(state: Dictionary, now: float) -> bool:

@@ -144,10 +144,14 @@ func _check_audit(gs: GameStateScript) -> String:
 	gs.buy_from_kestrel(HM3)
 	GameClock.elapsed_days += 1.0
 	gs._run_audit(GameClock.get_day_index())
-	for line: String in gs.phone_log:
-		if line.contains("HM-3") and line.contains("certificate missing") and line.contains("OVERDUE"):
-			return ""
-	return "The audit must flag it: %s" % "\n".join(gs.phone_log)
+	# The report's page has every standard's line. The phone names only the first few that failed.
+	var page: Dictionary = AuditReport.page(gs, gs.audit_log.size() - 1)
+	for section: Dictionary in page["sections"]:
+		for row: Dictionary in section["rows"]:
+			var text: String = " ".join(row["cells"])
+			if section["id"] == "standards" and text.contains("HM-3") and text.contains("missing") and text.contains("OVERDUE"):
+				return ""
+	return "The audit must flag it: %s" % [page]
 
 
 func test_contract_closes_when_bought() -> String:

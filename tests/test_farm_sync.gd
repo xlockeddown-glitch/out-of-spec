@@ -19,6 +19,7 @@ const NO_SIGNAL: Array[String] = [
 	# river_secret (slice 389): the river gauge's and flow meter's hidden errors, the host's alone.
 	"river_secret",
 	"old_std_secret",  # The old standards' true errors stay on the host.
+	"line_secret",  # Each spider's true thread stays on the host (slice 459).
 	"chet_secret",  # How far off Chet's eye is stays on the host.
 	"credential_secret",  # What the sealed capsule really is stays on the host (slice 448).
 	"hut_secret",  # What nobody has measured yet in his hut stays there too (slice 437).
@@ -331,7 +332,8 @@ func test_bad_bytes_change_nothing() -> String:
 			data["farm"][field] = "no"
 			bad[field] = SaveGame.to_bytes(data)
 		for report: Dictionary in [{ "lines": [{ "violation": true }] }, { "lines": 3 }, { "interlocks": [{}] },
-				{ "total_fine": "no" }, { "tire_check": 1 }]:
+				{ "total_fine": "no" }, { "tire_check": 1 }, { "tire_check": {} },
+				{ "tire_check": { "offset_kpa": 0.0, "limit_kpa": 6.9, "fine": 0, "violation": 1 } }]:
 			var data: Dictionary = whole.duplicate(true)
 			data["farm"]["audit_log"].append(report)
 			bad[str(report)] = SaveGame.to_bytes(data)

@@ -220,7 +220,12 @@ func test_off_her_food_she_is_not_late_for_it() -> String:
 		if SpiderCare.pace(farm, COBALT) >= 1.0:
 			return "Late, she is slower."
 		farm.last_molts[COBALT] = GameClock.elapsed_days - Molts.length(COBALT) + 1.0
-		return "" if SpiderCare.pace(farm, COBALT) == 1.0 else "She won't eat now, so nobody is late.")
+		if SpiderCare.pace(farm, COBALT) != 1.0:
+			return "She won't eat now, so nobody is late."
+		if SpiderCare.is_hungry(farm, COBALT) or COBALT in SpiderCare.hungry(farm):
+			return "Near a molt she is off her food, so no sign may call her hungry."
+		farm.last_molts[COBALT] = GameClock.elapsed_days - 3.0
+		return "" if SpiderCare.is_hungry(farm, COBALT) else "Hard again, she is hungry.")
 
 
 ## One who was off her food on the morning she fell due is named on the first one she would eat.

@@ -965,8 +965,9 @@ static func basalt_knock_id(depth: int, player_id: String) -> String:
 	return "d%d_%s" % [depth, player_id]
 
 
-static func basalt_knock_line(player_id: String) -> String:
-	return "Loose basalt: %s's steering takes a knock." % player_id
+## `driver` is a name to show (CoopUI.player_name), or "" for somebody who plays alone.
+static func basalt_knock_line(driver: String = "") -> String:
+	return "Loose basalt: %s steering takes a knock." % ("your" if driver == "" else driver + "'s")
 
 
 static func basalt_knocked_today(knocked: Dictionary, day: int, depth: int, player_id: String) -> bool:

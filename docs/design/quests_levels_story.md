@@ -277,7 +277,7 @@ Built mostly from things that exist or are already designed in `docs/design/equi
 | 56 | The intrinsic silk standard contract | master audit passed | built (lab quest + conservatory chain root) |
 | 60 | The Larder (design proposal: `docs/design/larder.md`) | | NEW |
 | 65 | Third robot; job board shows 5 jobs | | NEW |
-| 75 | Fourth robot | | NEW |
+| 68 | Fourth robot | | NEW |
 | 85 | Robot paint and nameplates | | built (cosmetic) |
 | 92 | A plaque for the wall: "HALFWAY THERE" | | built (cosmetic) |
 | 99 | Gold border on every certificate the lab prints; Odalys sends her mug | | built (cosmetic) |
