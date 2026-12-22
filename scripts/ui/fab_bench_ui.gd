@@ -13,6 +13,7 @@ var _condition := Label.new()
 var _cost := Label.new()
 var _result := Label.new()
 var _busy: bool = false
+var _focus_before: Control
 
 
 static func place_bench(station: Node3D, ui_layer: CanvasLayer) -> void:
@@ -88,10 +89,10 @@ func _ready() -> void:
 	_service.pressed.connect(_work)
 	column.add_child(_result)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(hide)
-	column.add_child(close)
+	var close_button := Button.new()
+	close_button.text = "Close"
+	close_button.pressed.connect(close)
+	column.add_child(close_button)
 	_recipes.item_selected.connect(_refresh.unbind(1))
 	_jobs.item_selected.connect(_refresh.unbind(1))
 	_equipment.item_selected.connect(_select_equipment.unbind(1))
@@ -106,10 +107,12 @@ func _ready() -> void:
 func open() -> void:
 	if QuestsUI.other_panel_open(get_tree(), self):
 		return
+	_focus_before = get_viewport().gui_get_focus_owner()
 	_result.text = ""
 	_list_equipment()
 	_refresh()
 	show()
+	(_recipes if _tabs.current_tab == 0 else _equipment).grab_focus()
 
 
 ## The equipment rows (slice 380): one per rover, the player's own first, then the shared
@@ -161,9 +164,22 @@ func _add_equipment(text: String, target: String, rover_id: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
+	if not visible:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+	# No key or pad press reaches the dome, or the way out of it, behind the panel.
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		get_viewport().set_input_as_handled()
-		hide()
+
+
+## Gives the focus back to what had it before open().
+func close() -> void:
+	hide()
+	var before: Control = _focus_before
+	_focus_before = null
+	if is_instance_valid(before) and before.is_inside_tree() and before.is_visible_in_tree():
+		before.grab_focus()
 
 
 func _select_equipment() -> void:

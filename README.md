@@ -97,7 +97,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | O | Quests panel |
 | F7 | Co-op panel (host or see who is here) |
 | F1 | Controls guide: every verb in plain English, grouped, with its key and its pad button. F1 or Esc closes it. On a pad: LB + RB, then CONTROLS |
-| F2 | F2, or LB + RB together on a pad, opens the actions menu: the verbs that have no button of their own. F2 or Esc closes it |
+| F2 | F2, or LB + RB together on a pad, opens the actions menu: END THE DAY first (it has no key), then the verbs that have no button of their own. F2 or Esc closes it |
 | PageUp / PageDown | Scroll the field phone's dispatch log (right stick up / down on a pad) |
 | Esc | Close a panel |
 | F9 (debug builds) | Skip to the next morning |
@@ -135,7 +135,7 @@ docs/art/          voxel model spec and art sources
 docs/playtest.md   first playtest script
 docs/design/equipment_skills_robots.md  test equipment, OIRM, skills, robots
 tests/             headless tests (run_tests.gd finds test_*.gd)
-tools/             check_sp811.py, voxgen/ (voxel model generator)
+tools/             gate.sh (the full test gate), check_sp811.py, voxgen/ (voxel model generator)
 ```
 
 ## Playtest notes (F11)
@@ -153,6 +153,20 @@ In a debug build, F10 applies the same unlock to whichever farm is open. That ch
 Before pushing: open the project in Godot 4.7 with no errors or warnings in Output, and run `python tools/check_sp811.py` (NIST SP 811 text rules, see `docs/sp811.md`).
 
 Tests: `godot --headless --path . --script res://tests/run_tests.gd` (on Windows, use the `Godot_v4.7.2-stable_win64_console.exe` build so the command waits and returns the exit code). On a fresh clone, open the project once in the editor or run `godot --headless --path . --editor --import` first so Godot discovers the script classes.
+
+**Full gate:** `tools/gate.sh` runs every check in one go, on Linux and in Git Bash on Windows: import, all tests and a boot check in both looks (cute and classic), and the SP 811 check. It needs bash, Python 3.9 or later and Godot 4.7: set `GODOT` to the Godot executable, or have `godot` on your PATH.
+
+```bash
+GODOT=/path/to/Godot_v4.7.2-stable_linux.x86_64 tools/gate.sh
+GODOT="C:/Godot/Godot_v4.7.2-stable_win64_console.exe" tools/gate.sh --jobs=2
+```
+
+- The last lines give the full commit and `tree clean` or `N changed files`, then the result. Exit codes: `0` `GATE GREEN` (a full gate, all passed, clean tree); `1` `GATE RED` (something failed); `2` it could not start (for example, Godot not found); `3` `GATE INCOMPLETE` (a test run stopped before its `Tests:` line, or not every test file ran); `4` `SUBSET PASSED` (`--only` was used, so this is not a full gate); `5` `GATE PASSED ON A CHANGED TREE` (nothing failed, but tracked files, or new `.gd`, `.tscn`, `.tres`, `.json` or `.gdshader` files, differ from the commit, at the start or at the end). Other new files are counted but do not block.
+- On Windows the gate waits before each test process until 4 GB of memory is free and fewer than two other test runs are going (it prints `waiting for memory`), and starts them 6 s apart. `--no-wait` turns that off, `--wait` turns it on elsewhere.
+- The screen shows one line per step and the names of failing tests. The full output is in the log folder it names.
+- Every run uses its own empty user data folder, never your saves.
+- It splits the test files over up to 4 processes. Use `--jobs=<n>` to change that; `--jobs=1` runs all files in one process, in name order.
+- `--only=<pattern>` runs only some test files, with the patterns below. It says that it is not a full gate, and does not replace one.
 
 To run only some test files, add `-- --only=<pattern>`, for example `godot --headless --path . --script res://tests/run_tests.gd -- --only=gauge`. A pattern is a file name or part of one, or a glob on the whole name (`--only="test_belt_*.gd"`); separate several with commas or repeat the option. A pattern that matches no file, or an argument the runner does not know, fails the run. A subset run says so in its output and does not replace the full run.
 

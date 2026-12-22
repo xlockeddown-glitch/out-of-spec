@@ -102,7 +102,7 @@ The lab is a supply closet off the conservatory. Everything is by hand: carry th
 
 **Bram.** Percussive maintenance, no respect for torque specs, until Jig-2's arm, which he tightened by feel, falls off in front of Vance. He brings you his torque wrench in a rag like a sick pet. He builds every Jig hull, Sora-7 and the rocket cradle.
 
-**Chet.** Rival, then secret client, then Certainty Plus's corporate mascot. After it folds he runs errands for the farm, humbler, still guessing measurements by eye and still wrong (Gemini).
+**Chet.** Rival, then secret client, then Certainty Plus's corporate mascot. After it folds he runs errands for the farm, humbler; he still guesses first, now checks (Gemini).
 
 **Old Orin.** He signed the colony's original site survey with an instrument he knew was overdue, and the colony sits some distance from where it should (distance [PLACEHOLDER]); that is why the water and the good crystal are deep and far. The beacons are his penance. He confesses in the tunnels, to you and to the logbook (Fable).
 
