@@ -387,38 +387,13 @@ func _build_finds(day: int) -> void:
 	var group := Node3D.new()
 	group.name = "Finds"
 	_deck_root.add_child(group)
-	var data_mat: Material = TunnelLook.flat_mat(MoonLook.PHOBOS_STATION)
-	var screen_mat: Material = TunnelLook.glow_mat(MoonLook.SCREEN_GLOW, 0.9)
-	var crate_mat: Material = TunnelLook.flat_mat(MoonLook.CRATE_PHOBOS)
-	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-
 	for find: Dictionary in layout_data.get("finds", []):
 		var fid: String = str(find["id"])
 		var kind: String = str(find["kind"])
 		var at: Vector3 = PhobosDepth.cell_to_world(find["cell"])
-
-		var prop := Node3D.new()
-		prop.name = "Find_%s" % fid
-		prop.position = at
-		if kind == "station_data":
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.85, 0.65)), Vector3(0.0, 0.425, 0.0), data_mat))
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.34, 0.08)), Vector3(0.0, 0.62, 0.34), screen_mat))
-		else:
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.62, 0.85)), Vector3(0.0, 0.31, 0.0), crate_mat))
-			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.10, 0.90)), Vector3(0.0, 0.64, 0.0), trim_mat))
+		var prop: Node3D = find_prop(fid, kind, at)
 		group.add_child(prop)
-
-		var click := Clickable.new()
-		click.name = "FindClick_%s" % fid
-		click.collision_layer = 8
-		click.collision_mask = 0
-		click.hint = "Take %s" % str(PhobosDepth.NAMES.get(kind, kind))
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(1.2, 1.1, 1.2)
-		shape.shape = box
-		click.add_child(shape)
-		click.position = at + Vector3(0.0, 0.55, 0.0)
+		var click: Clickable = find_click(fid, kind, at)
 		click.clicked.connect(_on_find_clicked.bind(at, fid, kind, day))
 		group.add_child(click)
 
@@ -427,6 +402,36 @@ func _build_finds(day: int) -> void:
 		find_ids.append(fid)
 		find_kinds.append(kind)
 	_show_finds()
+
+
+## The box-built prop of a find of `kind`; Station deck 2 uses it too.
+static func find_prop(find_id: String, kind: String, at: Vector3) -> Node3D:
+	var prop := Node3D.new()
+	prop.name = "Find_%s" % find_id
+	prop.position = at
+	if kind == "station_data":
+		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.85, 0.65)), Vector3(0.0, 0.425, 0.0), TunnelLook.flat_mat(MoonLook.PHOBOS_STATION)))
+		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.68, 0.34, 0.08)), Vector3(0.0, 0.62, 0.34), TunnelLook.glow_mat(MoonLook.SCREEN_GLOW, 0.9)))
+	else:
+		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.62, 0.85)), Vector3(0.0, 0.31, 0.0), TunnelLook.flat_mat(MoonLook.CRATE_PHOBOS)))
+		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.10, 0.90)), Vector3(0.0, 0.64, 0.0), TunnelLook.flat_mat(MoonLook.PAD_STRIPE)))
+	return prop
+
+
+## The click area over a find; the caller connects it. Station deck 2 uses it too.
+static func find_click(find_id: String, kind: String, at: Vector3) -> Clickable:
+	var click := Clickable.new()
+	click.name = "FindClick_%s" % find_id
+	click.collision_layer = 8
+	click.collision_mask = 0
+	click.hint = "Take %s" % str(PhobosDepth.NAMES.get(kind, kind))
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.2, 1.1, 1.2)
+	shape.shape = box
+	click.add_child(shape)
+	click.position = at + Vector3(0.0, 0.55, 0.0)
+	return click
 
 
 ## Station labels show only when the walker is within LABEL_SHOW_M [PLACEHOLDER]. The way up and
