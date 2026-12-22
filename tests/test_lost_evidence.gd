@@ -404,3 +404,26 @@ func test_the_warning_comes_when_the_controller_falls_due() -> String:
 		GameState.recal_start([])
 		bench.open(GAUGE)
 		return "" if not bench._result_label.text.contains(WARNING) and bench._calibrate_button.disabled else "The Long Recal refuses it, with its own words.")
+
+
+## A standard only OIRM can certify shows no warning. The one from the gauge must not stay behind:
+## it would redraw the screen on every tick of the clock, and SEND TO OIRM could never be pressed.
+func test_the_warning_does_not_follow_to_the_controller() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.get_sensor(CONTROLLER).cal_due_day = Recal.today() - 1
+		bench.open(GAUGE)
+		if not bench._result_label.text.contains(WARNING):
+			return "The gauge should warn."
+		bench._on_row_picked(bench._ids.find(CONTROLLER))
+		if bench._current_id != CONTROLLER or not bench._send_button.visible or bench._send_button.disabled:
+			return "The controller should offer SEND TO OIRM."
+		bench._send_button.grab_focus()
+		var redrawn: Array[int] = [0]
+		var count := func() -> void: redrawn[0] += 1
+		bench._send_button.visibility_changed.connect(count)
+		for tick: int in 3:
+			bench._on_time_advanced()
+		bench._send_button.visibility_changed.disconnect(count)
+		if redrawn[0] != 0 or not bench._send_button.has_focus():
+			return "SEND TO OIRM was hidden and shown %d times." % redrawn[0]
+		return "")

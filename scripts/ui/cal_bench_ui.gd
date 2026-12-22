@@ -508,6 +508,7 @@ func _select(index: int) -> void:
 	_glitch_layer.web_id = ""
 	_game_name_label.hide()
 	_calibrated = false
+	_risk = ""
 	_away = _away_text()
 	_has_reference = GameState.has_bench_reference(_current_id)
 	_calibrate_button.show()
