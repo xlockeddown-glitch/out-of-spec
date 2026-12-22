@@ -462,6 +462,15 @@ func test_guest_joins_and_follows_each_update() -> String:
 			if problem == "" and (told != [job[1]] or guest.marmalade_state != farm.marmalade_state \
 					or not guest.marmalade_secret.is_empty() or not guest.barrel_secret.is_empty()):
 				problem = "After %s the guest heard %s and had %s." % [job[0], told, guest.marmalade_state]
+			if problem == "" and job[0] == &"marmalade_load":
+				# A guest never moves the drum itself, whoever it thinks is here.
+				CoopSession.players.assign([HOST])
+				FarmCommands.guest = true
+				problem = FarmSync.update(FarmSync.capture(farm), guest)
+				FarmCommands.guest = false
+				CoopSession.players.assign([HOST, who])
+				if problem == "" and guest.marmalade_state.drum_at != rid:
+					problem = "A guest sync moved the drum off its tractor."
 			told.clear()
 		if problem == "" and guest.credits != farm.credits:
 			problem = "The guest missed Bram's pay."
