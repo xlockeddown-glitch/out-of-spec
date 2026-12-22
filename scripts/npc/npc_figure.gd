@@ -5,8 +5,8 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart",
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
@@ -25,6 +25,8 @@ const RILL_SKIN := Color("#c8754b")
 const RAINCOAT := Color("#f6ab1e")
 const RUBBER := Color("#338880")
 const OVERALL := Color("#4f79a6")
+const QUILL_COAT := Color("#2f3d6b")
+const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
 ## The four from the laundry pod (slice 416), one plain body in their own colours until
 ## slice 419 draws them. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
@@ -167,6 +169,8 @@ func _billboards() -> void:
 		tag.position.y = 2.02
 	elif npc_id == "rill":
 		tag.position.y = 2.06
+	elif npc_id == "ondine":
+		tag.position.y = 2.3
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	add_child(tag)
@@ -243,6 +247,13 @@ func _build() -> void:
 		hand = RILL_SKIN
 		pants = Color("#777458")
 		boots = RUBBER
+	elif npc_id == "ondine":  # slice 408: a long navy coat over olive trousers
+		_body.scale = Vector3.ONE * 0.84
+		width = 2.5
+		cloth = QUILL_COAT
+		hand = QUILL_SKIN
+		pants = Color("#6f7a45")
+		boots = BOOTS
 	elif CAMPERS.has(npc_id):
 		var look: Dictionary = CAMPERS[npc_id]
 		_body.scale = Vector3.ONE * float(look["scale"])
@@ -280,6 +291,8 @@ func _build() -> void:
 			_roz()
 		"rill":
 			_rill()
+		"ondine":
+			_ondine()
 		"tamsin", "ferro", "posy", "dov", "quade", "aggie", "wendell", "juniper":
 			_camper(CAMPERS[npc_id])
 		"philippa", "bertram", "chet":
@@ -677,3 +690,32 @@ func _rill() -> void:
 	_box(end, Vector3(0, -0.84, 0), Vector3(0.52, 0.43, 0.52), BRASS)
 	_box(end, Vector3(0, -1.24, 0), Vector3(0.61, 0.44, 0.61), RUBBER)
 	_box(end, Vector3(0, -1.46, 0), Vector3(0.36, 0.11, 0.36), DARK)
+
+
+## Captain Ondine Quill (slice 408): tall, a big bun, a pencil behind each ear and a chart in hand.
+func _ondine() -> void:
+	var hair := Color("#4a2e22")
+	var curl := Color("#6a4230")
+	var pencil := Color("#f2d24b")
+	_box(_head, Vector3(0, 1.16, 0), Vector3(2.5, 2.32, 2.32), QUILL_SKIN)
+	_box(_head, Vector3(0, 2.36, 0.04), Vector3(2.76, 0.72, 2.5), hair)
+	_box(_head, Vector3(0, 1.62, 0.98), Vector3(2.68, 1.5, 0.72), hair)
+	_box(_head, Vector3(0, 3.1, 0.5), Vector3(1.9, 1.3, 1.8), hair)
+	_box(_head, Vector3(0.3, 3.5, 0.3), Vector3(1.1, 0.9, 1.1), curl)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 0.62, 1.0, -1.2), Vector3(0.32, 0.5, 0.1), DARK)
+		_box(_head, Vector3(side * 0.62, 1.5, -1.22), Vector3(0.8, 0.16, 0.12), hair).rotation.z = -side * 0.12
+		_box(_head, Vector3(side * 1.3, 0.9, 0.2), Vector3(0.36, 0.6, 0.5), QUILL_SKIN)
+		# The coat's skirt, its cream cuffs and its brass buttons.
+		_box(_upper, Vector3(side * 0.72, -0.9, 0.1), Vector3(1.24, 1.9, 1.8), QUILL_COAT)
+		_box(_arms[0 if side < 0 else 1], Vector3(0, -1.3, 0), Vector3(0.94, 0.4, 1.34), CREAM)
+		for up: float in [0.4, 1.2]:
+			_box(_upper, Vector3(side * 0.5, up, -0.84), Vector3(0.28, 0.28, 0.1), BRASS)
+	_box(_upper, Vector3(0, 2.05, 0), Vector3(1.8, 0.5, 1.74), CREAM)
+	_box(_upper, Vector3(0, -0.2, -0.82), Vector3(2.56, 0.3, 0.1), BOOTS)
+	var pencils := _joint(_head, "Pencils", Vector3(0, 1.75, -0.1))
+	for side: float in SIDES:
+		_box(pencils, Vector3(side * 1.42, 0, 0), Vector3(0.2, 0.2, 2.0), pencil).rotation.x = 0.2
+		_box(pencils, Vector3(side * 1.42, 0.22, -1.08), Vector3(0.16, 0.16, 0.3), DARK).rotation.x = 0.2
+	var chart := _joint(_arms[1], "Chart", Vector3(-0.3, -1.8, -0.75))
+	_box(chart, Vector3.ZERO, Vector3(1.9, 1.4, 0.1), CREAM).rotation.x = -0.3

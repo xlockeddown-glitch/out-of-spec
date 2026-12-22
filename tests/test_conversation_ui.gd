@@ -53,6 +53,11 @@ func _check_screen() -> String:
 			CoopWalkers.stand(GameState.local_player_id, Vector3(ClaimCase.ROZ_AT.x, 0.0, ClaimCase.ROZ_AT.y))
 		if id == "rill":  # Rick is by the pump house (slice 391).
 			CoopWalkers.stand(GameState.local_player_id, Vector3(DownstreamCase.RILL_AT.x, 0.0, DownstreamCase.RILL_AT.y))
+		if id == SecondCase.NPC:  # the captain has landed and been met (slice 408)
+			GameState.quest_state[SecondCase.QUEST_ID] = {"accepted": 5, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+			GameState.second_state.met = [SecondCase.NPC]
+			var by_ship: Vector2 = SecondCase.spot(SecondCase.NPC)
+			CoopWalkers.stand(GameState.local_player_id, Vector3(by_ship.x, 0.0, by_ship.y))
 		if not ConversationUI.open_for(holder, id):
 			problems.append("Could not open " + id)
 			continue

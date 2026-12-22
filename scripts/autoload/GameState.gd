@@ -22,6 +22,7 @@ signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
+signal second_changed  # the Quills' ship and its clock (slice 408)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
@@ -535,6 +536,12 @@ var survey_secret: Dictionary = {}
 var survey_stage: String:
 	get:
 		return SurveyCase.stage(survey_state)
+## Wrong Address (slice 408): the clock check at the Quills' ship. The secret is the host's.
+var second_state: Dictionary = SecondCase.clean()
+var second_secret: Dictionary = {}
+var second_stage: String:
+	get:
+		return SecondCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1706,7 +1713,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"credential_state", "credential_secret",
 	"certainty_state",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1733,7 +1740,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage",
@@ -2084,6 +2091,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return SurveyCase.problem(data["survey_state"])
 	if data.has("survey_secret") and SurveyCase.secret_problem(data["survey_secret"]) != "":
 		return SurveyCase.secret_problem(data["survey_secret"])
+	if data.has("second_state") and SecondCase.problem(data["second_state"]) != "":
+		return SecondCase.problem(data["second_state"])
+	if data.has("second_secret") and SecondCase.secret_problem(data["second_secret"]) != "":
+		return SecondCase.secret_problem(data["second_secret"])
 	if data.has("claim_state") and ClaimCase.problem(data["claim_state"]) != "":
 		return ClaimCase.problem(data["claim_state"])
 	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
@@ -2582,6 +2593,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	hygro_changed.emit()
 	hygro_quests()
 	survey_changed.emit()
+	second_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
 	river_changed.emit()
@@ -2718,6 +2730,8 @@ func put_farm(data: Dictionary) -> void:
 			marmalade_secret = {}
 		elif field == "survey_secret" and FarmCommands.guest:
 			survey_secret = {}
+		elif field == "second_secret" and FarmCommands.guest:
+			second_secret = {}
 		elif field == "chet_secret" and FarmCommands.guest:
 			chet_secret = {}
 		elif field == "hut_secret" and FarmCommands.guest:
@@ -4421,6 +4435,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return claim_reach_problem(player_id)
 	if npc_id == "rill":
 		return rill_reach_problem(player_id)
+	if npc_id == SecondCase.NPC:
+		return SecondCase.talk_problem(self, _player(player_id))
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -15613,6 +15629,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if QuillShip.on_footprint(at):  # slice 408
+		return QuillShip.dig_refusal()
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -15676,6 +15694,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if QuillShip.on_footprint(at):  # slice 408
+		return QuillShip.dig_refusal()
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -17737,6 +17757,20 @@ func survey_answer(kind: String, player_id: String = "") -> Dictionary:
 
 func survey_dig(player_id: String = "") -> Dictionary:
 	return SurveyCase.dig(self, _player(player_id))
+
+
+# --- The Quills' ship and its clock (slice 408) ---------------------------------
+
+func second_meet(crew: String, player_id: String = "") -> Dictionary:
+	return SecondCase.meet(self, crew, _player(player_id))
+
+
+func second_ask(what: String, player_id: String = "") -> Dictionary:
+	return SecondCase.ask(self, what, _player(player_id))
+
+
+func second_answer(pick: String, player_id: String = "") -> Dictionary:
+	return SecondCase.answer(self, pick, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------

@@ -1,0 +1,265 @@
+class_name QuillShip
+extends Node3D
+## The Quills' ship, where the colony's published position says the colony is: 40 m due east of
+## the datum (SecondCase.LANDING). The ground under it is kept clear in every save; the ship and
+## its crew show once "Wrong Address" is asked for. One landing leg is bent and stays bent.
+## Sizes and tints are [PLACEHOLDER].
+
+## Half the ground kept clear, east-west and north-south.
+const FOOTPRINT := Vector2(6.0, 5.0)
+const FACE_VIEW_DEG: float = 135.0  # south-east, where the farm camera looks from
+const SHIP_SIZE := Vector3(4.4, 3.6, 4.0)
+const SHIP_VOXEL_M: float = 0.1
+const CREW_VOXEL_M: float = 0.05
+## The bent leg lets that side down: the hull leans this much [PLACEHOLDER].
+const LEAN_DEG: float = 6.0
+const CREW_SIZES := {
+	"ondine": Vector3(0.8, 1.95, 0.7),
+	"pim": Vector3(0.7, 1.35, 0.7),
+	"ballast": Vector3(1.1, 1.2, 1.1),
+}
+const CREW_FILES := { "ondine": "quill_ondine", "pim": "quill_pim", "ballast": "quill_ballast" }
+const HULL := Color("#f1e3c4")
+const HULL_SHADE := Color("#cdb891")
+const SAGE := Color("#8fa77a")
+const GLASS := Color("#35506e")
+const STEEL := Color("#8d8f99")
+const COAT := Color("#2f3d6b")
+const OLIVE := Color("#6f7a45")
+const SKIN := Color("#b9773f")
+const HAIR := Color("#4a2e22")
+const SHIRT := Color("#5f8fb5")
+const BIB := Color("#e6c44f")
+const BRASS := Color("#c9a13c")
+const EYE := Color("#bfe6ff")
+const DARK := Color("#20242e")
+const PENCIL := Color("#f2d24b")
+const SETTLE_FRAMES: int = 5
+
+var ondine: NpcFigure
+var _ondine_piece: Node3D
+var _look_left_s: float = 0.0
+var _look_at: Variant = null
+var _site: Node3D  # Shown once the quest is asked for.
+var _settling: int = SETTLE_FRAMES
+var _waiting: Array[StaticBody3D] = []
+var _solids: Array[StaticBody3D] = []
+
+
+## Why nothing is dug or built here.
+static func dig_refusal() -> String:
+	return SecondCase.line("dig_refusal")
+
+
+static func footprint() -> Rect2:
+	return LandmarkDressing.footprint(SecondCase.LANDING, FOOTPRINT)
+
+
+static func landmark_footprints() -> Dictionary[String, Rect2]:
+	return {"QuillShip": footprint()}
+
+
+static func covers(at: Vector2, grow: float = 0.0) -> bool:
+	return footprint().grow(grow).has_point(at)
+
+
+static func on_footprint(cell: Vector2i) -> bool:
+	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(footprint())
+
+
+## The whole site, with its solids on (LayoutSweep reads it so). In the tree it shows only once
+## the farm's quest is asked for.
+static func build() -> QuillShip:
+	var root := QuillShip.new()
+	root.name = "QuillShip"
+	root._site = Node3D.new()
+	root._site.name = "Landed"
+	root.add_child(root._site)
+	var ship: Node3D = _piece(root._site, "Ship", SecondCase.LANDING, FACE_VIEW_DEG)
+	if _model(ship, "quill_ship", SHIP_VOXEL_M) == null:
+		_plain_ship(ship)
+	root._solid(ship, SHIP_SIZE)
+	for who: String in SecondCase.CREW:
+		var figure: Node3D = _piece(root._site, who.capitalize(), SecondCase.spot(who), FACE_VIEW_DEG)
+		var model: Node3D = _model(figure, CREW_FILES[who], CREW_VOXEL_M)
+		if who == SecondCase.NPC:
+			# The captain is a full character: her name, her mood and her turn to whoever comes by.
+			root.ondine = NpcFigure.make(who)
+			root.ondine.name = "Figure"
+			figure.add_child(root.ondine)
+			root._ondine_piece = figure
+			if model != null and root.ondine._body != null:
+				root.ondine._body.visible = false
+		elif model == null:
+			_plain_crew(figure, who)
+		if CuteLook.enabled():
+			var size: Vector3 = CREW_SIZES[who]
+			CuteLook.add_blob_shadow(figure, Vector2(size.x, size.z) * 0.75)
+		root._solid(figure, CREW_SIZES[who] * Vector3(0.7, 1.0, 0.7))
+	var label: Label3D = TunnelLook.label(SecondCase.line("map_label"), ClaimPatch.ground(SecondCase.LANDING) + Vector3.UP * 5.6, HULL)
+	root._site.add_child(label)
+	return root
+
+
+## The rounded model in the cute look. The classic look and a missing file get plain shapes.
+static func _model(piece: Node3D, file: String, voxel_m: float) -> Node3D:
+	var path: String = "res://assets/voxels_cute/" + file + ".glb"
+	if not CuteLook.enabled() or not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	var instance: Node3D = scene.instantiate() as Node3D if scene != null else null
+	if instance == null:
+		return null
+	instance.name = "Model"
+	instance.scale = Vector3.ONE * voxel_m
+	for node: Node in instance.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).visibility_range_end = LandmarkDressing.RANGE_M
+	piece.add_child(instance)
+	return instance
+
+
+static func _piece(parent: Node3D, node_name: String, at: Vector2, bearing: float) -> Node3D:
+	var piece := Node3D.new()
+	piece.name = node_name
+	piece.position = ClaimPatch.ground(at)
+	piece.rotation.y = ClaimPatch.yaw_for(bearing)
+	parent.add_child(piece)
+	return piece
+
+
+func _solid(piece: Node3D, size: Vector3) -> void:
+	var body: StaticBody3D = ClaimPatch.solid(piece, size)
+	body.collision_layer = 0  # refresh() asks for it and _physics_process() turns it on.
+	_solids.append(body)
+
+
+static func _block(parent: Node3D, size: Vector3, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var part: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
+	parent.add_child(part)
+	return part
+
+
+static func _round(parent: Node3D, radius: float, height: float, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var part: MeshInstance3D = TunnelLook.part(TunnelLook.cylinder(radius, height), at, TunnelLook.flat_mat(tint), turn_deg)
+	parent.add_child(part)
+	return part
+
+
+## Plain shapes: a pod on three legs, the front-left one bent, so the pod leans that way.
+static func _plain_ship(ship: Node3D) -> void:
+	var fallback := Node3D.new()
+	fallback.name = "Fallback"
+	ship.add_child(fallback)
+	var pod := Node3D.new()
+	pod.name = "Pod"
+	pod.position = Vector3(0, 1.5, 0)
+	pod.rotation_degrees = Vector3(-LEAN_DEG * 0.6, 0, LEAN_DEG)
+	fallback.add_child(pod)
+	_block(pod, Vector3(4.0, 1.5, 3.4), Vector3(0, 0.75, 0), HULL)
+	_block(pod, Vector3(3.2, 0.5, 2.8), Vector3(0, -0.2, 0), HULL_SHADE)
+	_block(pod, Vector3(2.6, 0.9, 2.2), Vector3(0, 1.9, 0), HULL)
+	_block(pod, Vector3(2.0, 1.0, 0.5), Vector3(0, 1.35, -1.6), GLASS)
+	_block(pod, Vector3(0.3, 1.5, 1.4), Vector3(0, 2.6, 1.2), SAGE)
+	_block(pod, Vector3(0.9, 0.9, 0.5), Vector3(-2.0, 0.6, 0.6), SAGE)
+	_block(pod, Vector3(0.9, 0.9, 0.5), Vector3(2.0, 0.6, 0.6), SAGE)
+	_round(pod, 0.08, 0.9, Vector3(0.6, 2.8, -0.4), STEEL)
+	_block(pod, Vector3(0.3, 0.3, 0.3), Vector3(0.6, 3.3, -0.4), EYE)
+	# Two straight legs and the bent one: its knee has folded outwards.
+	for at: Vector3 in [Vector3(1.5, 0, -1.0), Vector3(0, 0, 1.4)]:
+		_round(fallback, 0.14, 1.5, at + Vector3(0, 0.8, 0), STEEL)
+		_round(fallback, 0.5, 0.14, at + Vector3(0, 0.07, 0), STEEL)
+	var bent := Node3D.new()
+	bent.name = "BentLeg"
+	bent.position = Vector3(-1.5, 0, -1.0)
+	fallback.add_child(bent)
+	_round(bent, 0.14, 0.9, Vector3(-0.3, 0.95, 0), STEEL, Vector3(0, 0, -38))
+	_round(bent, 0.14, 0.8, Vector3(-0.35, 0.4, 0), STEEL, Vector3(0, 0, 36))
+	_round(bent, 0.5, 0.14, Vector3(-0.1, 0.07, 0), STEEL, Vector3(0, 0, 8))
+
+
+## Plain shapes: a tall navy coat with two pencils, a small boy in a yellow bib, a round robot.
+static func _plain_crew(figure: Node3D, who: String) -> void:
+	var fallback := Node3D.new()
+	fallback.name = "Fallback"
+	figure.add_child(fallback)
+	if who == "ballast":
+		_block(fallback, Vector3(1.0, 0.95, 1.0), Vector3(0, 0.65, 0), HULL)
+		_block(fallback, Vector3(0.8, 0.2, 0.8), Vector3(0, 1.2, 0), SAGE)
+		_block(fallback, Vector3(0.7, 0.36, 0.1), Vector3(0, 0.82, -0.5), DARK)
+		for x: float in [-0.17, 0.17]:
+			_block(fallback, Vector3(0.12, 0.14, 0.06), Vector3(x, 0.83, -0.55), EYE)
+			_block(fallback, Vector3(0.22, 0.26, 0.22), Vector3(x * 1.5, 0.42, -0.56), BRASS)
+			_block(fallback, Vector3(0.3, 0.18, 0.4), Vector3(x * 1.8, 0.09, -0.05), DARK)
+		return
+	var tall: float = 1.0 if who == "ondine" else 0.68
+	var coat: Color = COAT if who == "ondine" else BIB
+	_block(fallback, Vector3(0.5, 0.75 * tall, 0.34), Vector3(0, 0.4 * tall, 0), OLIVE if who == "ondine" else BIB)
+	_block(fallback, Vector3(0.66, 0.75 * tall, 0.42), Vector3(0, 1.05 * tall, 0), coat if who == "ondine" else SHIRT)
+	if who == "pim":
+		_block(fallback, Vector3(0.44, 0.34, 0.06), Vector3(0, 0.82, -0.22), BIB)
+	var head_y: float = 1.42 * tall + 0.26
+	_block(fallback, Vector3(0.56, 0.52, 0.52), Vector3(0, head_y, 0), SKIN)
+	_block(fallback, Vector3(0.62, 0.24, 0.58), Vector3(0, head_y + 0.3, 0.02), HAIR)
+	for x: float in [-0.13, 0.13]:
+		_block(fallback, Vector3(0.07, 0.09, 0.04), Vector3(x, head_y + 0.02, -0.27), DARK)
+	if who == "ondine":
+		_block(fallback, Vector3(0.4, 0.36, 0.4), Vector3(0, head_y + 0.52, 0.12), HAIR)
+		for x: float in [-0.31, 0.31]:
+			_block(fallback, Vector3(0.05, 0.05, 0.42), Vector3(x, head_y + 0.12, -0.04), PENCIL)
+
+
+func _ready() -> void:
+	GameState.npc_moods_changed.connect(_mood)
+	_mood()
+	GameState.second_changed.connect(refresh)
+	GameState.quests_changed.connect(refresh)
+	refresh()
+
+
+func _mood() -> void:
+	ondine.set_mood(NpcTalk.mood_of(SecondCase.NPC))
+
+
+func _process(delta: float) -> void:
+	if not _site.visible:
+		return
+	_look_left_s -= delta
+	if _look_left_s <= 0.0:
+		_look_left_s = ClaimPatch.LOOK_EVERY_S
+		_look_at = ClaimPatch.nearest_player(SecondCase.spot(SecondCase.NPC))
+	ClaimPatch.turn_to(_ondine_piece, _look_at, delta)
+
+
+func refresh() -> void:
+	_site.visible = SecondCase.open(GameState)
+	_waiting.clear()
+	for body: StaticBody3D in _solids:
+		if not _site.visible:
+			body.collision_layer = 0
+		elif body.collision_layer == 0:
+			_waiting.append(body)
+	set_physics_process(_settling > 0 or not _waiting.is_empty())
+
+
+## A solid turns on once no rover or player is inside it, so the ship can't land on anyone.
+func _physics_process(_delta: float) -> void:
+	if _settling > 0:
+		_settling -= 1
+		return
+	for body: StaticBody3D in _waiting.duplicate():
+		if _is_clear(body):
+			body.collision_layer = 1
+			_waiting.erase(body)
+	set_physics_process(not _waiting.is_empty())
+
+
+func _is_clear(body: StaticBody3D) -> bool:
+	var shape: CollisionShape3D = body.get_child(0)
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = shape.shape
+	ask.transform = shape.global_transform
+	ask.exclude = [body.get_rid()]
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask):
+		if not hit["collider"] is StaticBody3D:
+			return false
+	return true

@@ -91,6 +91,7 @@ const SHOWN_BY: Dictionary = {
 	&"maybe_changed": ["maybe_state", "maybe_ending", "maybe_holder"],
 	&"hygro_changed": ["hygro_state"],
 	&"survey_changed": ["survey_state"],
+	&"second_changed": ["second_state"],
 	&"claim_changed": ["claim_state"],
 	&"well_changed": ["well_state", "well_crew"],
 	&"river_changed": ["river_state"],
@@ -139,6 +140,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot.erase("claim_secret")
 	snapshot.erase("hygro_secret")  # What the old hygrometer hides is the host's alone.
 	snapshot.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
+	snapshot.erase("second_secret")  # The ship clock's true error and each tick's scatter are host-only (slice 408).
 	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
 	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	snapshot.erase("marmalade_secret")
