@@ -26,6 +26,8 @@ var _keyboard_field: LineEdit = null
 var _keyboard_robot_id: String = ""
 ## The frame whose order button has been pressed once.
 var _armed_id: String = ""
+## The robot whose proposal has its HOW? line open.
+var _how_id: String = ""
 
 
 func _ready() -> void:
@@ -99,6 +101,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	_armed_id = ""
+	_how_id = ""
 	_result.text = ""
 	_refresh()
 	show()
@@ -292,7 +295,15 @@ func _on_interlock_pressed(id: String, row: String, on: bool) -> void:
 ## A released robot's job cards, top to bottom, then the cards it can be given.
 func _add_card_rows(id: String) -> void:
 	var cards: Array = GameState.robot_cards(id)
+	_add_proposal_rows(id)
+	if not cards.is_empty():
+		_rows.add_child(PlanBoardUI._label("    " + JigProposal.grade_text(JigProposal.grade(cards)), DIM, 18))
 	for i: int in cards.size():
+		if cards[i]["job"] == GameState.JOB_CALIBRATE:
+			var asks: bool = cards[i].get("ask", false)
+			_add_card_button("CARD %s: %s" % [SP811.integer(i + 1), "LET IT SIGN BY ITSELF" if asks else "MAKE IT ASK YOU FIRST"],
+				"%s ask %d" % [id, i], FarmCommands.request.bind(&"set_robot_card_ask", [id, i, not asks]),
+				"It calibrates by itself." if asks else "It asks you first.")
 		_add_card_button("REMOVE CARD %s: %s" % [SP811.integer(i + 1), GameState.robot_card_text(cards[i])],
 			"%s remove %d" % [id, i], FarmCommands.request.bind(&"remove_robot_card", [id, i]), "Card removed.")
 	if cards.size() >= GameState.robot_card_slots():
@@ -330,6 +341,35 @@ func _add_card_rows(id: String) -> void:
 	for reason: String in gaps:
 		var names: Array = gaps[reason].map(func(unit: String) -> String: return GameState.instrument_name(unit, true))
 		_rows.add_child(PlanBoardUI._label("    No CALIBRATE card for %s. %s" % [", ".join(names), reason], DIM, 18))
+
+
+## The calibration a robot proposes, with its answers (JigProposal).
+func _add_proposal_rows(id: String) -> void:
+	if str(GameState.robot_proposals.get(id, {}).get("state", "")) == JigProposal.READING:
+		_rows.add_child(PlanBoardUI._label("    Reading the %s again." % GameState.instrument_name(GameState.robot_proposals[id]["target"], true), DIM, 18))
+		return
+	var proposal: Dictionary = JigProposal.open_one(GameState, id)
+	if proposal.is_empty():
+		return
+	_rows.add_child(JigCardUI.make(GameState, proposal))
+	var number: int = proposal["number"]
+	# HOW? comes first: what gets the focus when a card arrives must not sign it.
+	var how: Button = PlanBoardUI._button("HOW?")
+	how.set_meta(&"row", id + " how")
+	how.pressed.connect(_on_how_pressed.bind(id))
+	_rows.add_child(how)
+	if _how_id == id:
+		_rows.add_child(PlanBoardUI._label(JigProposal.line("how"), TEXT, 18))
+	_add_card_button("ACCEPT AND SIGN", id + " accept",
+		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, true]), "Signed. The record is in the log.")
+	_add_card_button("REJECT AND READ AGAIN", id + " reject",
+		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, false]), "Rejected. It reads again.")
+
+
+func _on_how_pressed(id: String) -> void:
+	_how_id = "" if _how_id == id else id
+	_refresh()
+	_focus_row(id + " how", id + " ")
 
 
 func _add_card_button(text: String, row: String, action: Callable, done: String) -> void:
