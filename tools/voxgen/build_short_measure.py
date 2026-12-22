@@ -6,16 +6,18 @@ import sys
 from math import cos, hypot, radians, sin
 from pathlib import Path
 
-from build_marmalade import BARK, BRASS, BRONZE, CREAM, GOLD, INK, MILK, SEA
-from build_maybe import TEAL, WALNUT, disc, preview, stack
+from build_marmalade import BARK, BRASS, CREAM, GOLD, INK, MILK, SEA
+from build_maybe import TEAL, preview, stack
 from build_models import OUT
 from voxlib import Model, hex_rgb
 
 # Vermilion enamel with a darker return on the underside of each casting.
 ENAMEL, EDGE, OXBLOOD = "#E53719", "#FF5927", "#96202A"
-PETROL, AQUA = "#124453", "#64C6B2"
-HONEY, AMBER, GRAIN = "#F7BE64", "#CE7935", "#FFE19A"
-ESPRESSO, POLISH = "#412434", "#905038"
+PETROL = "#124453"
+
+# Oiled timber, with a lighter lip on the front of the seat.
+CHESTNUT, CEDAR, APRICOT = "#B15A35", "#D46B30", "#FF9E4C"
+PIPE = "#19656B"
 
 
 def weighing_pan(m):
@@ -124,77 +126,66 @@ def buying_meter() -> Model:
 
 
 def seat(m):
-    # Two deep boards, a shadow in the joint and a rounded honey-coloured nose.
-    m.box("seat", -17, 16, 6, 7, -6, 4, AMBER)
-    m.box("seat", -17, 16, 7, 8, -7, -3, HONEY)
-    m.box("seat", -17, 16, 8, 8, -1, 4, HONEY)
-    m.box("seat", -16, 15, 8, 8, -7, -7, GRAIN)
-    for x, z, length in ((-9, -5, 8), (5, -4, 6), (-5, 0, 4), (1, 1, 9)):
-        m.box("grain", x, x + length - 1, 8, 8, z, z, GRAIN)
+    # Three planks with open joints at z = -4 and 0. Shade the two
+    # recessed edges so the seams survive the high front camera.
+    for z in (-7, -3, 1):
+        m.box("seat", -18, 17, 7, 7, z, z + 2, CHESTNUT)
+        m.box("seat", -18, 17, 8, 8, z, z, CHESTNUT)
+        m.box("seat", -18, 17, 8, 8, z + 1, z + 2, CEDAR)
+    # Roll the front edge under and ease the corners.
+    m.clear_box(-18, 17, 7, 8, -7, -7)
+    m.box("seat", -17, 16, 8, 8, -7, -7, APRICOT)
+    for x in (-18, 17):
+        m.clear_box(x, x, 7, 8, -6, -6)
 
 
 def arm_gear(m, x):
-    # Recess the seat under the wheel so all eight teeth show.
-    m.clear_box(x - 4, x + 3, 7, 8, -7, -7)
-    m.box("saddle", x - 4, x + 3, 7, 8, -6, -6, SEA)
-    disc(m, "gear", x, 12, 3.7, -6, -6, BRONZE)
-    disc(m, "gear", x, 12, 3.7, -7, -7, GOLD)
-    for dx, dy in ((-4, 0), (4, 0), (0, -4), (0, 4),
-                   (-3, -3), (-3, 3), (3, -3), (3, 3)):
-        u, v = x + dx, 12 + dy
-        m.box("gear", u - 1, u, v - 1, v, -6, -6, BRONZE)
-        m.box("gear", u - 1, u, v - 1, v - 1, -7, -7, BRASS)
-        m.box("gear", u - 1, u, v, v, -7, -7, GOLD)
-    disc(m, "hub", x, 12, 2.6, -7, -7, PETROL)
-    m.box("hub", x - 1, x, 11, 11, -7, -7, BRASS)
-    m.box("hub", x - 1, x, 12, 12, -7, -7, MILK)
+    # Six teeth cut from one flat casting, with the timber axle showing.
+    profile = ("...##...", "##.##.##", "########", ".##++##.")
+    for y, row in enumerate(profile + profile[::-1], 9):
+        for u, cell in enumerate(row, x - 4):
+            if cell != ".":
+                m.put("gear", u, y, -6, GOLD if cell == "#" else CHESTNUT)
 
 
-def pipe_frame(m, x):
-    # Flared cast feet and thick pipe elbows at either end of the timber.
-    for z in (-3.5, 3.5):
-        stack(m, "legs", x, z, 0, [(1, 3.8, SEA), (1, 3.8, TEAL), (3, 2.9, PETROL)])
-    m.box("saddle", x - 3, x + 2, 5, 5, -6, 5, TEAL)
-    m.box("saddle", x - 3, x + 2, 6, 6, -6, 5, SEA)
-    m.box("posts", x - 2, x + 1, 6, 17, 3, 6, PETROL)
-    m.box("arms", x - 2, x + 1, 9, 12, -5, -2, SEA)
-    disc(m, "arms", x, 12, 2.3, -5, 0, TEAL)
-    m.box("arms", x - 1, x, 13, 13, -5, 0, AQUA)
-    m.box("arms", x - 2, x + 1, 10, 12, 1, 2, PETROL)
-    arm_gear(m, x)
+def pipe_frame(m, side):
+    # Stagger the legs so the rear pair shows between the front pipes.
+    front, rear = 14 * side, 9 * side
+    for x, z, radius in ((front, -5, 2.05), (rear, 1.5, 2.25)):
+        stack(m, "legs", x, z, 0, [(2, radius, PIPE), (5, radius, TEAL)])
+    m.box("support", front - 1, front, 6, 6, -5, 3, PIPE)
+    m.box("support", min(front, rear) - 1, max(front, rear), 6, 6, 1, 3, PIPE)
+
+    arm = 15 * side
+    m.box("arms", front - 1, front, 9, 11, -5, -4, CHESTNUT)
+    m.box("arms", arm - 2, arm + 1, 12, 13, -5, 3, CHESTNUT)
+    m.box("arms", arm - 2, arm + 1, 14, 14, -4, 2, CEDAR)
+    arm_gear(m, front)
 
 
 def backrest(m):
-    # A thick walnut rail with clipped corners and a polished crown.
-    for x in range(-18, 18):
-        u = abs(x + .5)
-        top = 23 - (u > 14) - (u > 16)
-        m.box("back", x, x, 12, top, 3, 6, WALNUT)
-        m.box("back", x, x, top, top, 4, 6, POLISH)
-    m.box("rail", -14, 13, 14, 14, 6, 6, ESPRESSO)
-    m.box("rail", -14, 13, 20, 20, 6, 6, POLISH)
-    for s in (-1, 1):
-        x = 16*s
-        m.box("straps", x - 2, x + 1, 12, 20, 6, 6, SEA)
-        m.box("straps", x - 2, x + 1, 20, 21, 6, 6, BRASS)
-        for y in (14, 20):
-            m.box("bolts", x - 1, x, y, y, 2, 2, BRASS)
-            m.box("bolts", x - 1, x, y + 1, y + 1, 2, 2, GOLD)
-            m.box("bolts", x - 1, x, y, y + 1, 6, 6, BRASS)
+    # A shallow arched rail between two posts, open below the plaque.
+    for x, outer in ((-18, -18), (15, 17)):
+        m.box("posts", x, x + 2, 7, 22, 3, 6, CHESTNUT)
+        m.clear_box(outer, outer, 22, 22, 3, 6)
+        m.clear_box(outer, outer, 7, 21, 6, 6)
+    m.box("back", -15, 14, 14, 20, 3, 4, CHESTNUT)
+    m.box("back", -15, 14, 21, 22, 3, 5, CHESTNUT)
+    m.box("back", -11, 10, 23, 23, 3, 5, CHESTNUT)
 
     # A seven-voxel plate needs a half-step up to centre it at y = 18.
     # The border sits flush with it, clear of the armrests.
     for x in range(-15, 15):
         for y in range(13, 22):
             rim = x in (-15, 14) or y in (13, 21)
-            m.voxels[x, y + .5, 2] = ("mount", ESPRESSO) if rim else ("plaque", MILK)
+            m.voxels[x, y + .5, 2] = ("mount", BRASS) if rim else ("plaque", MILK)
 
 
 def bram_bench() -> Model:
     m = Model("bram_bench")
     seat(m)
-    for x in (-13, 13):
-        pipe_frame(m, x)
+    for side in (-1, 1):
+        pipe_frame(m, side)
     backrest(m)
     return m
 
