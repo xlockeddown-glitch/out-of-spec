@@ -491,3 +491,186 @@ func test_an_expired_standard_cannot_take_a_job() -> String:
 	if taken != 0 or problem.find("traceable") < 0:
 		return "A lapsed standard must block the job, got '%s' with %d active." % [problem, taken]
 	return ""
+
+
+# --- Who the jobs come from (feat/job-customers) --------------------------------
+
+## How many customers a Trusted lab saw before the board had these rows.
+const OLD_TRUSTED_CUSTOMERS: int = 6
+
+
+## A lab as it is on the day it turns Trusted: small, and only the founding standards.
+func _fresh_trusted() -> GameStateScript:
+	var gs: GameStateScript = _make_state(30)
+	gs.reset_lab()
+	return gs
+
+
+func test_every_row_on_the_board_is_complete() -> String:
+	var gs: GameStateScript = _make_state()
+	var bands: Array = []
+	for band: Dictionary in gs._cred_bands():
+		bands.append(band["name"])
+	var areas: Array = [""]
+	for size: Dictionary in gs._lab_list("area_sizes"):
+		areas.append(size["id"])
+	var ids: Dictionary = {}
+	var problem: String = ""
+	for row: Dictionary in gs._job_templates():
+		var id: String = str(row.get("id", ""))
+		if id == "" or ids.has(id):
+			problem = "A row has no id of its own: '%s'." % id
+		ids[id] = true
+		if str(row.get("customer", "")) == "" or not str(row.get("item", "")).begins_with("a"):
+			problem = "'%s' needs a customer and an item such as 'a soil probe'." % id
+		if not gs.job_disciplines().has(row.get("discipline", "")) or not row.get("min_band", "") in bands \
+				or not row.get("area", "") in areas:
+			problem = "'%s' names a discipline, band or area the lab doesn't have." % id
+		for key: String in ["pay", "due_in_days", "bench_minutes"]:
+			if int(row.get(key, 0)) <= 0:
+				problem = "'%s' needs a %s above 0." % [id, key]
+		if (row.get("min_band", "") == "Accredited") != str(row.get("item", "")).ends_with("(tight tolerance)"):
+			problem = "'%s': the Accredited jobs, and only they, say tight tolerance." % id
+		if str(row["customer"]).contains("Kestrel") or str(row["customer"]).contains("Chet"):
+			problem = "'%s' comes from %s, who is no customer of the board." % [id, row["customer"]]
+	_done(gs)
+	return problem
+
+
+## Each row, in a lab of its own band with what that band can buy: accepted, done
+## on time, traceable and paid in full.
+func test_every_job_can_be_finished_at_its_band() -> String:
+	var problem: String = ""
+	var probe: GameStateScript = _make_state()
+	var rows: Array[Dictionary] = probe._job_templates()
+	_done(probe)
+	for row: Dictionary in rows:
+		var gs: GameStateScript = _make_state()
+		for band: Dictionary in gs._cred_bands():
+			if band["name"] == row["min_band"]:
+				gs.credibility = int(band["min_points"])
+		var trusted: bool = row["min_band"] == "Trusted"
+		if gs.job_standards(row).is_empty():
+			for id: String in gs.job_disciplines()[row["discipline"]]:
+				var sensor: DriftingSensor = gs.get_sensor(id)
+				# Tier 2 and up wait for more than the band: an OIRM account and a sign-off.
+				if sensor.tier >= int(row["min_tier"]) and sensor.seller != "" and sensor.price_credits > 0 \
+						and (not trusted or sensor.tier <= 1):
+					gs.tier1_unlocked = true
+					gs._take_standard(id)
+					sensor.cal_due_day = GameClock.get_day_index() + sensor.cal_interval_days
+					gs._issue_certificate(id, GameClock.get_day_index(), null, 0.0, false, sensor.maker, "MKR")
+					break
+		# A Trusted lab may still be small: one space is all it can count on.
+		if trusted:
+			gs.lab_areas[row["discipline"]] = 1
+		gs.credits = 0
+		var job_id: String = _take(gs, row["id"])
+		if job_id == "":
+			problem = "'%s' can't be accepted: %s" % [row["id"], gs.job_accept_problem(row)]
+		else:
+			var result: Dictionary = gs.complete_job(job_id)
+			if not result.get("ok", false) or not result["on_time"] or not result["traceable"] or gs.credits != int(row["pay"]):
+				problem = "'%s' must end clean and pay %d CR: %s" % [row["id"], row["pay"], result]
+		_done(gs)
+		if problem != "":
+			return problem
+	return ""
+
+
+## The instrument behind each newer job, by the bench's own uncertainty budget:
+## a TUR of 4:1 or better with the lowest standard that can take the job.
+func test_the_tolerances_suit_the_standards() -> String:
+	var gs: GameStateScript = _make_state()
+	var instruments: Variant = DataManager.get_value(gs.ECONOMY_TABLE, "jobs/instruments", {})
+	var problem: String = ""
+	var checked: int = 0
+	for id: String in instruments:
+		if id.begins_with("_"):
+			continue
+		checked += 1
+		var row: Dictionary = _template(gs, id)
+		var spec: Dictionary = instruments[id]
+		if row.is_empty():
+			problem = "'%s' has an instrument but no job." % id
+			break
+		var lowest: DriftingSensor = null
+		for standard: String in gs.job_disciplines()[row["discipline"]]:
+			var sensor: DriftingSensor = gs.get_sensor(standard)
+			if sensor.tier >= int(row["min_tier"]) and (lowest == null or sensor.tier < lowest.tier):
+				lowest = sensor
+		var unit: DriftingSensor = DriftingSensor.new()
+		unit.mpe = float(spec["tolerance"])
+		unit.resolution = float(spec["resolution"])
+		unit.standard_sensitivity = float(spec["standard_sensitivity"])
+		var u_op: float = unit.mpe * DataManager.get_number(gs.DRIFT_TABLE, "calibration_uncertainty/operator_fraction_of_mpe", 0.0)
+		var budget: Dictionary = CalUncertainty.budget(unit, lowest, u_op)
+		if not budget["clean"]:
+			problem = "'%s': ±%s against the %s is a TUR of only %.2f:1." % [id, spec["tolerance"], lowest.short_name, budget["tur"]]
+		var span: Array = spec["range"]
+		if float(span[0]) >= float(span[1]) or unit.mpe >= (float(span[1]) - float(span[0])) / 4.0 or str(spec["why"]) == "":
+			problem = "'%s' needs a range wider than its tolerance, and a reason." % id
+	_done(gs)
+	if problem == "" and checked < 8:
+		problem = "The newer jobs each say what the instrument is; only %d do." % checked
+	return problem
+
+
+func test_a_trusted_lab_meets_twice_as_many_customers() -> String:
+	var gs: GameStateScript = _fresh_trusted()
+	var seen: Dictionary = {}
+	for day: int in range(1, 31):
+		gs.refresh_job_board(day)
+		for job: Dictionary in gs.job_board:
+			seen[job["customer"]] = true
+	_done(gs)
+	if seen.size() < 2 * OLD_TRUSTED_CUSTOMERS:
+		return "In 30 days a Trusted lab must meet %d customers or more, met %d: %s." % [
+			2 * OLD_TRUSTED_CUSTOMERS, seen.size(), seen.keys()]
+	return ""
+
+
+## The jobs a new lab can't do yet never crowd out the ones it can.
+func test_a_fresh_trusted_lab_can_do_two_offers_a_day() -> String:
+	var gs: GameStateScript = _fresh_trusted()
+	var problem: String = ""
+	for day: int in range(1, 31):
+		gs.refresh_job_board(day)
+		var can: Dictionary = {}
+		for job: Dictionary in gs.job_board:
+			if gs.job_accept_problem(job) == "":
+				can[job["discipline"]] = true
+		# By discipline: a small lab has one space for each.
+		if can.size() < 2:
+			problem = "Day %d: a fresh Trusted lab can take only %d of %d offers side by side." % [day, can.size(), gs.job_board.size()]
+	_done(gs)
+	return problem
+
+
+## A job accepted before the crew was renamed keeps its old words and still ends.
+func test_a_saved_job_with_the_old_crew_name_still_finishes() -> String:
+	var gs: GameStateScript = _make_state()
+	gs.owned_standards["reference_gauge"] = 0
+	gs.get_sensor("reference_gauge").cal_due_day = GameClock.get_day_index() + 5
+	gs._issue_certificate("reference_gauge", GameClock.get_day_index(), null, 0.0, false, "the maker", "MKR")
+	var job_id: String = _take(gs, "kestrel_tire_gauge")
+	gs.active_job(job_id)["customer"] = "Rover crew Kestrel"
+	var loaded: GameStateScript = _make_state()
+	var read: String = loaded.farm_from_dict(gs.farm_to_dict())
+	loaded.refresh_job_board(1)
+	var offered_twice: bool = false
+	for day: int in range(1, 8):
+		loaded.refresh_job_board(day)
+		for job: Dictionary in loaded.job_board:
+			offered_twice = offered_twice or job["id"] == "kestrel_tire_gauge"
+	var result: Dictionary = loaded.complete_job(job_id)
+	# The clock is put back from the first state, whose saved time is the real one.
+	loaded.free()
+	_done(gs)
+	if job_id == "" or read != "":
+		return "The save must load: '%s'." % read
+	if offered_twice:
+		return "The row keeps its id, so a job in progress is not offered again."
+	if not result.get("ok", false) or result["customer"] != "Rover crew Kestrel" or not result["on_time"]:
+		return "A job saved under the old name must finish: %s." % result
+	return ""
