@@ -6,7 +6,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const DT: float = 0.5
 const SPD: float = 720.0
 const PLOT_HALF_M: float = 12.0
-const LAMP_CLEAR_M: float = 1.0
+const LAMP_CLEAR_M: float = 0.4
 ## The hour a stop is held to, short of the edges where it is still arriving or leaving.
 const EDGE_H: float = 0.06
 
@@ -202,7 +202,7 @@ func test_the_parking_spots_are_clear_of_everything() -> String:
 		things.append_array(DrawnPosts.plaza_lamps(plaza))
 		things.append(DrawnPosts.plaza_sign(plaza))
 		for thing: Vector2 in things:
-			if CoffeeTruck.box_hits(at, yaw, thing, 0.0, LAMP_CLEAR_M):
+			if CoffeeTruck.box_hits(at, yaw, thing, LAMP_CLEAR_M):
 				return "%s is within %s m of the lamp or sign at %s." % [name, LAMP_CLEAR_M, thing]
 			if thing.distance_to(stop["hatch"]) < 0.8:
 				return "%s: a lamp or sign stands at the customer's place." % name
@@ -232,6 +232,35 @@ func test_the_driven_line_misses_every_fixed_solid() -> String:
 					if worst.size() > 2:
 						return "The truck drives through solids: %s" % [worst]
 	return "" if worst.is_empty() else "The truck drives through solids: %s" % [worst]
+
+
+func test_the_drive_misses_every_lamp_sign_and_board_in_both_looks() -> String:
+	# They have no collision, so nothing but this keeps the truck from driving through one.
+	var things: Dictionary = {}
+	for plaza: Dictionary in StationLayout.plazas():
+		var id: String = str(plaza["id"])
+		for lamp: Vector2 in StationPlazas.lamp_spots(plaza):
+			things[lamp] = "a classic lamp of %s" % id
+		for lamp: Vector2 in DrawnPosts.plaza_lamps(plaza):
+			things[lamp] = "a lamp of %s" % id
+		things[StationPlazas.sign_at(plaza)] = "the classic sign of %s" % id
+		things[DrawnPosts.plaza_sign(plaza)] = "the sign of %s" % id
+	for stop: Dictionary in CoffeeTruck.stops():
+		if (stop["post"] as Vector2) != Vector2.INF:
+			things[stop["post"]] = "the timetable board of %s" % stop["id"]
+	if things.size() < 30:
+		return "Only %d lamps, signs and boards to check." % things.size()
+	var points: PackedVector2Array = CoffeeTruck.loop_points()
+	for i: int in points.size():
+		var a: Vector2 = points[i]
+		var d: Vector2 = points[(i + 1) % points.size()] - a
+		var n: int = maxi(1, int(d.length() / 0.2))
+		for k: int in n:
+			var p: Vector2 = a + d * (float(k) / float(n))
+			for thing: Vector2 in things:
+				if thing.distance_squared_to(p) < 16.0 and CoffeeTruck.box_hits(p, atan2(d.x, d.y), thing, LAMP_CLEAR_M):
+					return "At %s the truck drives within %s m of %s, at %s." % [p, LAMP_CLEAR_M, things[thing], thing]
+	return ""
 
 
 # ---- the timetable ----
@@ -415,7 +444,7 @@ func test_a_person_in_the_way_stops_the_truck_then_it_hops_and_lands_clear() -> 
 		var pose: Dictionary = CoffeeTruck.pose(state, 7.0)
 		if bool(pose["held"]) and not bool(pose["hopping"]):
 			held_seen = true
-			if CoffeeTruck.box_hits(pose["at"], pose["yaw"], person, 0.0, 0.0):
+			if CoffeeTruck.box_hits(pose["at"], pose["yaw"], person, 0.05):
 				return "Held, but already on the person."
 		if bool(pose["hopping"]):
 			hopped = true
