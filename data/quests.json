@@ -976,7 +976,7 @@
       "offer_line": "npcs/masa/quests/masa_as_found_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the soil probe at the bench. Freeze the as-found reading first.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true }, "ever": true }
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true, "not_performed_by": "Manager" }, "ever": true }
       ],
       "rewards": { "credits": 60, "lab_xp": 0, "phone": "npcs/masa/quests/masa_as_found_done" }
     },
@@ -989,7 +989,7 @@
       "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the hygrometer at the bench with the humidity generator.",
-          "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true }, "ever": true },
+          "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager" }, "ever": true },
         { "id": "catch", "text": "The catch cup is in the tunnels. With lights off, move slowly so the Cobalt Sentinel doesn't bolt. Close the cup at the humidity the hygrometer reads.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],

@@ -196,8 +196,8 @@ const JOB: String = "job"
 ## What the giver says when the quest's job is handed out again: a path in
 ## dialogue_dispatches.json or the line itself.
 const JOB_AGAIN_LINE: String = "job_again_line"
-## On a quest: what the giver says in place of the offer_line when a step was already done
-## as it was offered (an `ever` step, mostly). With every step done the giver says it, and
+## On a quest: what the giver says in place of the offer_line when an `ever` step was already
+## done as it was offered. With every step done the giver says it, and
 ## the quest is paid. A path in dialogue_dispatches.json or the line itself.
 const OFFER_LINE_AHEAD: String = "offer_line_ahead"
 ## What a quest's job must say in text.
@@ -506,14 +506,14 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 		if in_order:
 			break
 	if done.size() >= steps.size():
-		if is_new and quest.has(OFFER_LINE_AHEAD):
+		if is_new and _is_ahead(quest, done):
 			_post_phone(farm, "%s: %s" % [giver_name(quest), phone_line(str(quest[OFFER_LINE_AHEAD]))], posted, owner)
 		_finish(farm, quest, entry, present, owner, posted)
 		return true
 	var next: String = current_step_text(quest, entry)
 	if is_new:
 		# `offer_line`: what the giver says with the offer, a path or the words.
-		var said: String = phone_line(str(quest.get(OFFER_LINE_AHEAD if not done.is_empty() and quest.has(OFFER_LINE_AHEAD) else "offer_line", "")))
+		var said: String = phone_line(str(quest.get(OFFER_LINE_AHEAD if _is_ahead(quest, done) else "offer_line", "")))
 		if quest.get("id") in ["thirsty_probe", "masa_as_found"]:
 			var quote: String = farm.lin_base_quote("dust_turnip")
 			said = said.trim_suffix(MASA_TAIL) + " " + quote + (MASA_TAIL if said.ends_with(MASA_TAIL) else "")
@@ -530,6 +530,12 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 	elif not finished.is_empty():
 		_post_phone(farm, "QUEST %s: step done. Next: %s" % [title, next], posted, owner)
 	return moved
+
+
+## Whether a quest that has just been offered finds an `ever` step done and has words for it.
+static func _is_ahead(quest: Dictionary, done: Array) -> bool:
+	return quest.has(OFFER_LINE_AHEAD) and (quest["steps"] as Array).any(func(step: Dictionary) -> bool:
+		return bool(step.get("ever", false)) and str(step.get("id", "")) in done)
 
 
 static func _accepted(farm: Node, quest: Dictionary, present: Array[String], owner: String = "") -> Dictionary:

@@ -9,6 +9,8 @@ const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd
 const HOST := "player_1"
 const GUEST := "player_2"
 const IDS: Array[String] = ["first_water", "read_the_probe", "first_calibration"]
+## Those of day 1; First Calibration is day 2's.
+const FIRST: Array[String] = ["first_water", "read_the_probe"]
 const CELL := Vector3i(3, 0, 3)
 
 
@@ -114,16 +116,16 @@ func test_a_board_quest_must_be_a_farm_quest_and_not_a_daily_ask() -> String:
 	return ""
 
 
-func test_the_jobs_are_offered_on_day_one_of_a_new_farm() -> String:
+func test_the_jobs_are_offered_on_the_first_two_days_of_a_new_farm() -> String:
 	return _run(func(gs: GameStateScript) -> String:
-		var missing: Array[String] = []
-		for id: String in IDS:
-			if not gs.quest_state.has(id):
-				missing.append(id)
-		return "" if missing.is_empty() else "Not offered on day 1: %s" % [missing])
+		if _held(gs) != FIRST:
+			return "Day 1 offered %s" % [_held(gs)]
+		GameClock.elapsed_days = 1.0
+		gs.update_quests()
+		return "" if _held(gs) == IDS else "Day 2 left the farm with %s" % [_held(gs)])
 
 
-func test_day_two_offers_the_jobs_even_with_the_thirsty_probe() -> String:
+func test_day_two_offers_the_jobs_before_the_thirsty_probe() -> String:
 	return _at_day(1.0, func() -> String:
 		var gs: GameStateScript = _new_farm()
 		var held: Array[String] = _held(gs)
@@ -131,7 +133,7 @@ func test_day_two_offers_the_jobs_even_with_the_thirsty_probe() -> String:
 		gs.free()
 		if held != IDS:
 			return "Day 2 offered %s" % [held]
-		return "" if probe else "The Thirsty Probe was not offered on day 2 beside them.")
+		return "" if not probe else "The Thirsty Probe came while First Calibration was open.")
 
 
 func test_day_three_offers_nothing() -> String:
@@ -144,6 +146,8 @@ func test_day_three_offers_nothing() -> String:
 
 func test_jobs_taken_on_day_one_stay_open_and_finish_on_day_three() -> String:
 	return _run(func(gs: GameStateScript) -> String:
+		GameClock.elapsed_days = 1.0
+		gs.update_quests()
 		GameClock.elapsed_days = 2.0
 		gs.update_quests()
 		if _held(gs) != IDS or _done(gs, "first_water"):
@@ -175,6 +179,7 @@ func test_each_step_completes_by_its_check() -> String:
 		gs.update_quests()
 		if read != "" or not _done(gs, "read_the_probe"):
 			return "A read of the probe on foot did not finish read_the_probe: '%s'" % [read]
+		GameClock.elapsed_days = 1.0
 		gs.cal_log.append({ "instrument_id": "hygrometer", "traceable": true, "day": 1, "performed_by": HOST })
 		gs.update_quests()
 		return "" if _done(gs, "first_calibration") else "A bench calibration did not finish first_calibration.")
@@ -197,6 +202,8 @@ func test_first_water_finishes_on_a_fully_tilled_plot() -> String:
 
 func test_zero_steering_and_the_grace_row_are_not_a_calibration() -> String:
 	return _run(func(gs: GameStateScript) -> String:
+		GameClock.elapsed_days = 1.0
+		gs.update_quests()
 		var before: int = gs.cal_log.size()
 		gs.zero_steering(HOST)
 		gs.update_quests()
@@ -302,7 +309,7 @@ func test_using_the_board_mid_day_offers_only_the_starter_jobs() -> String:
 		gs.read_farm_board(HOST)
 		var keys: Array = gs.quest_state.keys()
 		keys.sort()
-		var want: Array = IDS.duplicate()
+		var want: Array = FIRST.duplicate()
 		want.sort()
 		gs.free()
 		if not empty:
@@ -391,7 +398,7 @@ func test_a_guests_interact_goes_through_farm_commands() -> String:
 		gs.free()
 		if "" in bad or good != ["", ""]:
 			return "Arguments were checked wrongly: bad %s, good %s" % [bad, good]
-		if not answer is String or not answer.begins_with("BOARD:") or "refus" in answer or held != IDS:
+		if not answer is String or not answer.begins_with("BOARD:") or "refus" in answer or held != FIRST:
 			return "The guest's board read gave '%s' and the farm holds %s." % [answer, held]
 		if probe != "" or count != 1:
 			return "The guest's probe read gave '%s' and counted %d." % [probe, count]

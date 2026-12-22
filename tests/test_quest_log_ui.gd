@@ -150,6 +150,7 @@ func _quest(id: String, kind: String, scope: String, steps: Array, rewards: Dict
 		"giver": giver,
 		"title": "Title " + id,
 		"scope": scope,
+		"queue": false,
 		"gates": {},
 		"offer": { "when": "always" },
 		"steps": steps,

@@ -39,14 +39,21 @@ static func is_queued(quest: Dictionary) -> bool:
 			and str((quest.get("offer", {}) as Dictionary).get("when", "always")) in ["always", "day_at_least"]
 
 
-## The queued quest the farm is offered now, of `all` in the file's order, or {}.
+## The queued quest the farm is offered now, of `all` in the file's order, or {}. One that is
+## done already asks for nothing, so it needs no room: it is paid and thanked for at once.
 static func next(farm: Node, all: Array[Dictionary], present: Array[String]) -> Dictionary:
-	if not has_room(farm, all):
-		return {}
+	var room: bool = has_room(farm, all)
 	for quest: Dictionary in all:
-		if is_queued(quest) and not farm.quest_state.has(str(quest["id"])) and QuestEngine.is_offered(farm, quest, present):
+		if is_queued(quest) and not farm.quest_state.has(str(quest["id"])) and (room or _is_done_already(farm, quest, present)) \
+				and QuestEngine.is_offered(farm, quest, present):
 			return quest
 	return {}
+
+
+static func _is_done_already(farm: Node, quest: Dictionary, present: Array[String]) -> bool:
+	return (quest["steps"] as Array).all(func(step: Dictionary) -> bool:
+		return (not str(step.get("check", "")) in QuestEngine.COUNTING or bool(step.get("ever", false))) \
+				and QuestEngine.check_value(farm, step, present) >= QuestEngine.step_need(step))
 
 
 ## Counts the farm's own quests alone: a player's own are nobody else's business.
@@ -60,10 +67,10 @@ static func has_room(farm: Node, all: Array[Dictionary]) -> bool:
 		if not entry is Dictionary:
 			continue
 		if is_queued(quest):
-			last = maxi(last, int(entry["accepted"]))
-		if int(entry["done"]) < 0:
+			last = maxi(last, int(entry.get("accepted", 0)))
+		if int(entry.get("done", -1)) < 0:
 			open += 1
-			if int(entry["accepted"]) == today:
+			if int(entry.get("accepted", 0)) == today:
 				fresh += 1
 	return fresh < NEW_A_MORNING and (open < FULL_AT or today - last >= FULL_WAIT_DAYS)
 
@@ -75,7 +82,7 @@ static func waits(farm: Node, quest: Dictionary) -> bool:
 		var first: Dictionary = DataManager.get_record(QuestEngine.TABLE, id, QuestEngine.SECTION)
 		var entry: Variant = farm.quest_state.get(id)
 		if entry is Dictionary:
-			if int(entry["done"]) < 0 and not str(after[id]) in entry["steps_done"]:
+			if int(entry.get("done", -1)) < 0 and not str(after[id]) in entry.get("steps_done", []):
 				return true
 		elif not first.is_empty() and not QuestEngine.offer_lapsed(first.get("offer", {}), farm.quest_state):
 			return true

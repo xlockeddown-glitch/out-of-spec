@@ -53,6 +53,10 @@ func _farm() -> GameStateScript:
 	gs.build_registry()
 	gs.set_world_seed(77)
 	gs.reset_credibility()
+	# S1 waits for Lin's First Calibration, and MASA pays for the same calibration after S1's
+	# (QuestQueue): both are over here, so what a test counts is S1's.
+	for id: String in ["first_calibration", "masa_as_found"]:
+		gs.quest_state[id] = { "accepted": 1, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 1 }
 	return gs
 
 
@@ -323,7 +327,7 @@ func _check_own_quest(commands: Node) -> String:
 	gs.update_quests()
 	var hosts: Dictionary = (gs.player_quest_state.get(HOST, {}) as Dictionary).get("own", {})
 	var guests: Dictionary = (gs.player_quest_state.get(GUEST, {}) as Dictionary).get("own", {})
-	if hosts.is_empty() or guests.is_empty() or not gs.quest_state.is_empty():
+	if hosts.is_empty() or guests.is_empty() or gs.quest_state.has("own"):
 		return "Each player has the quest as their own: %s" % [gs.player_quest_state]
 	if not QuestEngine.has_minigame_step(gs, GAME, unit, GUEST) or not MinigameScore.may_count(gs, unit, GUEST):
 		return "The guest's own open step is a key moment for the guest."

@@ -1,0 +1,406 @@
+extends RefCounted
+## The first weeks' pace (QuestQueue): at most two new things a morning, no act asked for
+## twice, nothing open ever closed, and every quest still within reach. A farm is played by
+## its real mornings (_on_day_started), by someone who does nothing or who does each job the
+## day it comes.
+
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const HOST: String = "player_1"
+const GUEST: String = "player_2"
+const STARTERS: Array[String] = ["first_water", "read_the_probe"]
+
+
+func _farm(body: Callable) -> String:
+	var saved: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0
+	var farm: GameStateScript = GameStateScript.new()
+	farm._set_up_farm(77)
+	farm.update_quests()
+	var out: Variant = body.call(farm)
+	farm.free()
+	GameClock.elapsed_days = saved
+	return out if out is String else "The test did not return a String."
+
+
+func _morning(farm: GameStateScript) -> void:
+	GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0
+	farm._on_day_started(GameClock.get_day_index())
+
+
+func _to_day(farm: GameStateScript, day: int) -> void:
+	while GameClock.get_day_index() < day:
+		_morning(farm)
+
+
+func _open(farm: GameStateScript) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in farm.quest_state:
+		if int(farm.quest_state[id]["done"]) < 0:
+			out.append(id)
+	return out
+
+
+## The farm's quests that came this morning and still ask for something.
+func _fresh(farm: GameStateScript) -> Array[String]:
+	return _open(farm).filter(func(id: String) -> bool: return int(farm.quest_state[id]["accepted"]) == GameClock.get_day_index())
+
+
+func _calibrated(farm: GameStateScript, id: String, by: String = HOST) -> void:
+	farm.cal_log.append({ "instrument_id": id, "traceable": true, "performed_by": by, "day": GameClock.get_day_index() })
+
+
+func _count(farm: GameStateScript, counter: String, times: int = 1, who: String = HOST) -> void:
+	for _i: int in times:
+		farm._count_quest_action(who, counter)
+
+
+## Does one step as a player would leave it on record. False for one a test can't do.
+func _do(farm: GameStateScript, step: Dictionary) -> bool:
+	match str(step["check"]):
+		"counter":
+			if step["counter"] == QuestEngine.SOLD_IN_SPEC:
+				farm.crops_sold_in_spec["dust_turnip"] = int(farm.crops_sold_in_spec.get("dust_turnip", 0)) + 1
+				return true
+			if step["counter"] == "plant_crop":
+				_count(farm, "till")
+			_count(farm, step["counter"], int(step.get("at_least", 1)))
+			return true
+		"count":
+			if step["log"] != "cal_log":
+				return false
+			var where: Dictionary = step["where"]
+			if where.get("traceable") == false:
+				farm.zero_steering(HOST)
+			else:
+				for i: int in int(step.get("at_least", 1)):
+					_calibrated(farm, str(where.get("instrument_id", "hygrometer")))
+			return true
+		"caught_species":
+			farm.catch_species(step["species"], "wild")
+			return true
+	return false
+
+
+## Does every open job of the farm it can. What it did is added to `asked`: act -> how often.
+func _work(farm: GameStateScript, asked: Dictionary) -> void:
+	for _round: int in 10:
+		var did: bool = false
+		for id: String in _open(farm):
+			var entry: Dictionary = farm.quest_state[id]
+			for step: Dictionary in DataManager.get_record(&"quests", id, "quests")["steps"]:
+				if step["id"] in entry["steps_done"]:
+					continue
+				if _do(farm, step):
+					did = true
+					var act: String = str(step.get("counter", (step.get("where", {}) as Dictionary).get("instrument_id", step["check"])))
+					asked[act] = int(asked.get(act, 0)) + 1
+				break
+			farm.update_quests([], false)
+		if not did:
+			return
+
+
+# --- The table ------------------------------------------------------------------
+
+func test_a_farm_where_nobody_does_anything() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		if _open(farm) != STARTERS:
+			return "Day 1 must ask to plant and to read the probe, in that order: %s" % [_open(farm)]
+		var before: Array[String] = _open(farm)
+		var most: Dictionary = { 1: 2, 2: 4, 3: 5, 4: 6, 5: 7, 8: 7 }
+		for day: int in range(2, 31):
+			_morning(farm)
+			if _fresh(farm).size() > QuestQueue.NEW_A_MORNING:
+				return "Day %d brought %s." % [day, _fresh(farm)]
+			if day == 2 and _fresh(farm) != (["first_calibration", "warmly_dispatch"] as Array[String]):
+				return "Day 2 brought %s." % [_fresh(farm)]
+			for id: String in before:
+				if not farm.quest_state.has(id):
+					return "%s was taken away on day %d." % [id, day]
+			before.assign(farm.quest_state.keys())
+			if _open(farm).size() > int(most.get(day, 12)):
+				return "Day %d has %d open: %s" % [day, _open(farm).size(), _open(farm)]
+		for quest: Dictionary in QuestEngine.quests():
+			if QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
+				return "%s was still waiting on day 30." % quest["id"]
+		if farm.quest_state.has(RecoveryChain.QUEST) or farm.recal_state["offered"]:
+			return "The Long Recal came to a farm that never calibrated anything."
+		return "")
+
+
+func test_a_farm_that_does_each_job_the_day_it_comes() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var asked: Dictionary = {}
+		_work(farm, asked)
+		for day: int in range(2, 31):
+			_morning(farm)
+			# From day 5 the lab's level opens quests of its own, which nothing holds back.
+			if day <= 4 and (_fresh(farm).size() > QuestQueue.NEW_A_MORNING or _open(farm).size() > 3):
+				return "Day %d brought %s, with %s open." % [day, _fresh(farm), _open(farm)]
+			_work(farm, asked)
+		for act: String in ["read_probe", "soil_probe", "hygrometer"]:
+			# The hygrometer is the test's pick for "any instrument": First Calibration, and Audit Eve's own.
+			var most: int = 2 if act == "hygrometer" else 1
+			if int(asked.get(act, 0)) > most:
+				return "%s was asked for %d times." % [act, asked[act]]
+		if asked.has("till"):
+			return "A plot already tilled was asked for again."
+		for quest: Dictionary in QuestEngine.quests():
+			if (QuestQueue.is_queued(quest) or quest.has("after")) and not farm.quest_state.has(quest["id"]):
+				return "%s never came." % quest["id"]
+		for id: String in ["first_water", "read_the_probe", "first_calibration", "thirsty_probe", "masa_public_lease", "masa_as_found", "masa_sticky_catch", "masa_audit_eve", "warmly_dispatch"]:
+			if not QuestEngine.is_done(farm, id):
+				return "%s was not done by day 30." % id
+		return "")
+
+
+# --- One job, one ask -------------------------------------------------------------
+
+func test_masa_thanks_for_what_lin_asked_first() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_morning(farm)
+		if farm.quest_state.has("masa_public_lease"):
+			return "MASA asked for the probe while Lin's ask was open."
+		_count(farm, "till")
+		_count(farm, "plant_crop")
+		_count(farm, "read_probe")
+		farm.update_quests([], false)
+		var credits: int = farm.credits
+		_morning(farm)
+		var lines: String = "\n".join(farm.phone_log)
+		if not QuestEngine.is_done(farm, "masa_public_lease") or farm.credits < credits + 40:
+			return "MASA did not file what was done."
+		if not "MASA: Welcome to Pavonis Shelf." in lines or "New quest, Public-Lease Orientation" in lines:
+			return "MASA must welcome and thank, and ask for nothing:\n%s" % lines
+		return "")
+
+
+func test_masa_takes_the_soil_probe_calibration_lin_asked_for() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_morning(farm)
+		_calibrated(farm, "hygrometer")
+		farm.update_quests([], false)
+		_morning(farm)
+		_calibrated(farm, "soil_probe")
+		farm.update_quests([], false)
+		if QuestEngine.is_done(farm, "thirsty_probe") or farm.quest_state["thirsty_probe"]["steps_done"] != ["kit", "cal"]:
+			return "The test needs Lin's quest at its last step: %s" % [farm.quest_state["thirsty_probe"]]
+		_morning(farm)
+		var lines: String = "\n".join(farm.phone_log)
+		if not QuestEngine.is_done(farm, "masa_as_found") or not "MASA: Saw your soil-probe calibration" in lines:
+			return "MASA did not take the calibration on record."
+		return "" if not "New quest, As-Found" in lines else "MASA asked for it again.")
+
+
+func test_an_ordinary_thirsty_probe_keeps_its_own_words() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_morning(farm)
+		_calibrated(farm, "hygrometer")
+		farm.update_quests([], false)
+		_morning(farm)
+		if farm.quest_state["thirsty_probe"]["steps_done"] != ["kit"] or not "New quest, The Thirsty Probe. Your irrigation" in "\n".join(farm.phone_log):
+			return "Owning the kit is not having calibrated: %s" % [farm.quest_state["thirsty_probe"]]
+		if farm.quest_state.has("masa_as_found"):
+			return "MASA asked for the soil probe while Lin's ask was open."
+		# The hygrometer was the first calibration, so MASA starts at the catch.
+		if farm.quest_state["masa_sticky_catch"]["steps_done"] != ["calibrate"] or not "You have calibrated it since" in "\n".join(farm.phone_log):
+			return "The Sticky Catch asked for the hygrometer again: %s" % [farm.quest_state["masa_sticky_catch"]]
+		return "")
+
+
+func test_the_managers_calibration_is_nobodys_answer() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_morning(farm)
+		_calibrated(farm, "hygrometer", farm.MANAGER_ID)
+		_calibrated(farm, "soil_probe", farm.MANAGER_ID)
+		_morning(farm)
+		return "" if not farm.quest_state.has("thirsty_probe") and not farm.quest_state.has("masa_sticky_catch") else "The Manager's rows moved the player's quests.")
+
+
+func test_a_first_quest_that_can_not_come_is_not_waited_for() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		farm.quest_state.clear()
+		GameClock.elapsed_days = 5.0
+		farm.update_quests()
+		_morning(farm)
+		_morning(farm)
+		for id: String in ["thirsty_probe", "masa_public_lease", "masa_sticky_catch"]:
+			if not farm.quest_state.has(id):
+				return "%s waits for a quest whose day is past." % id
+		return "" if not farm.quest_state.has("masa_as_found") else "As-Found must still wait for Lin's calibration.")
+
+
+# --- The queue's edges ------------------------------------------------------------
+
+func test_the_word_about_the_audit_is_never_held_back() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		# Seven open already, all from today.
+		_to_day(farm, 3)
+		for id: String in ["beacon_run", "to_the_click", "a_clean_line"]:
+			farm.quest_state[id] = QuestEngine._accepted(farm, DataManager.get_record(&"quests", id, "quests"), [HOST] as Array[String])
+		_morning(farm)
+		return "" if farm.quest_state.has("masa_audit_eve") else "Audit Eve was held back on the eve of the audit.")
+
+
+func test_what_is_done_already_needs_no_room() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		farm.quest_state.erase("warmly_dispatch")
+		for id: String in ["beacon_run", "to_the_click", "a_clean_line", "gossamer_link"]:
+			farm.quest_state[id] = QuestEngine._accepted(farm, DataManager.get_record(&"quests", id, "quests"), [HOST] as Array[String])
+		farm.update_quests()
+		if farm.quest_state.has("warmly_dispatch"):
+			return "The test needs a full farm."
+		farm.audit_log.append({ "day": 1 })
+		farm.update_quests()
+		return "" if QuestEngine.is_done(farm, "warmly_dispatch") else "Odalys must not wait to say that the audit is on file.")
+
+
+func test_a_second_look_the_same_morning_brings_nothing_more() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		for _day: int in 4:
+			var before: Dictionary = farm.quest_state.duplicate(true)
+			farm.update_quests()
+			farm.update_quests()
+			if farm.quest_state != before:
+				return "Looking again on day %d changed the quests." % GameClock.get_day_index()
+			_morning(farm)
+		return "")
+
+
+func test_meeting_roz_opens_her_quest_whatever_waits() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_to_day(farm, 4)
+		if farm.quest_state.has("something_orange"):
+			return "The farm was full, so Roz's quest should wait."
+		farm.claim_quests()
+		return "" if farm.quest_state.has("something_orange") else "A player at the claim must get the quest at once.")
+
+
+func test_first_calibration_comes_on_day_two_and_not_from_the_board_before() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		QuestEngine.offer_board(farm, [HOST] as Array[String])
+		if farm.quest_state.has("first_calibration"):
+			return "The board gave First Calibration on day 1."
+		_calibrated(farm, "field_scale")
+		_morning(farm)
+		return "" if QuestEngine.is_done(farm, "first_calibration") else "A calibration made on day 1 must count on day 2.")
+
+
+func test_the_long_recal_waits_for_a_first_calibration() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_to_day(farm, 12)
+		farm.exposure_tier = 3
+		if DriftExposure.tier_for(DriftExposure.of(farm, 12)["pct"]) < 2:
+			return "The test needs a farm that has slid."
+		RecoveryChain.offer(farm, 12)
+		_calibrated(farm, "hygrometer", farm.MANAGER_ID)
+		RecoveryChain.offer(farm, 12)
+		if farm.recal_state["offered"]:
+			return "It was offered to a farm whose players never calibrated."
+		_calibrated(farm, "hygrometer")
+		RecoveryChain.offer(farm, 12)
+		return "" if farm.recal_state["offered"] else "It must be offered once there is something to come back to.")
+
+
+# --- Older saves and friends ------------------------------------------------------
+
+## Fourteen open, as a day-4 farm had them before the queue. The day-5 audit settles two.
+func test_an_older_save_keeps_every_quest_it_has() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		GameClock.elapsed_days = 3.0
+		var had: Array[String] = ["every_sticker_counts", "first_water", "read_the_probe", "first_calibration", "warmly_dispatch",
+			"masa_public_lease", "thirsty_probe", "masa_as_found", "masa_sticky_catch", "masa_pulling_to_starboard",
+			"masa_silk_in_the_uplink", "masa_audit_eve", "something_orange", "somethings_biting"]
+		farm.quest_state.clear()
+		for id: String in had:
+			farm.quest_state[id] = QuestEngine._accepted(farm, DataManager.get_record(&"quests", id, "quests"), [HOST] as Array[String])
+		farm.quests_known = QuestEngine.all_ids()
+		var loaded: GameStateScript = GameStateScript.new()
+		var problem: String = loaded.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+		loaded.update_quests_on_load()
+		var out: String = problem
+		if out == "" and _open(loaded) != had:
+			out = "The load left %s open." % [_open(loaded)]
+		for _day: int in 6:
+			_morning(loaded)
+		for id: String in had:
+			if out == "" and not id in ["warmly_dispatch", "every_sticker_counts"] and not id in _open(loaded):
+				out = "%s closed by itself." % id
+		if out == "":
+			var asked: Dictionary = {}
+			_work(loaded, asked)
+			for id: String in ["masa_public_lease", "masa_as_found", "masa_sticky_catch", "thirsty_probe"]:
+				if not QuestEngine.is_done(loaded, id):
+					out = "%s could not be finished on an older save." % id
+		loaded.free()
+		return out)
+
+
+func test_a_friend_who_joins_on_day_three_changes_nothing_of_the_queue() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var both: Array[String] = [HOST, GUEST]
+		_to_day(farm, 3)
+		farm.action_counts[GUEST] = {}
+		farm.guest_ids["x".sha256_text()] = GUEST
+		var before: Array[String] = _open(farm)
+		farm.update_quests(both)
+		if _open(farm) != before:
+			return "A second player brought more farm quests."
+		_count(farm, "till", 1, GUEST)
+		_count(farm, "plant_crop", 1, GUEST)
+		_count(farm, "read_probe", 1, GUEST)
+		farm.update_quests(both)
+		if not QuestEngine.is_done(farm, "read_the_probe") or not QuestEngine.is_done(farm, "masa_public_lease"):
+			return "What the friend did must count for the farm's quests."
+		if _fresh(farm).size() > QuestQueue.NEW_A_MORNING:
+			return "Two players got %s in a morning." % [_fresh(farm)]
+		return "")
+
+
+# --- The data ----------------------------------------------------------------------
+
+## Walks the whole tree: gates on quests and `after` both, from a new farm.
+func test_every_quest_can_still_be_reached() -> String:
+	var within: Dictionary = {}
+	var left: Array[Dictionary] = QuestEngine.quests()
+	var moved: bool = true
+	while moved:
+		moved = false
+		for quest: Dictionary in left.duplicate():
+			var first: Array = (quest.get("after", {}) as Dictionary).keys()
+			var gate: Variant = (quest.get("gates", {}) as Dictionary).get("quest_done", [])
+			first.append_array(gate if gate is Array else [gate])
+			if first.all(func(id: String) -> bool: return within.has(id)):
+				within[quest["id"]] = true
+				left.erase(quest)
+				moved = true
+	return "" if left.is_empty() else "Out of reach: %s" % [left.map(func(quest: Dictionary) -> String: return quest["id"])]
+
+
+func test_what_waits_and_what_does_not() -> String:
+	var queued: Array[String] = []
+	for quest: Dictionary in QuestEngine.quests():
+		if QuestQueue.is_queued(quest):
+			queued.append(quest["id"])
+			if not (quest.get("gates", {}) as Dictionary).is_empty():
+				return "%s has gates and is queued." % quest["id"]
+	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
+		if not id in queued:
+			return "%s opens by its day alone and must wait its turn." % id
+	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run"]:
+		if id in queued:
+			return "%s must never be held back." % id
+	return ""
+
+
+func test_wrong_data_is_refused() -> String:
+	var good: Dictionary = DataManager.get_record(&"quests", "masa_as_found", "quests").duplicate(true)
+	if QuestEngine.data_problem(good) != "":
+		return QuestEngine.data_problem(good)
+	for row: Array in [["queue", 1], ["after", []], ["after", {}], ["after", { "nobody": "" }], ["after", { "masa_as_found": "" }],
+			["after", { "thirsty_probe": "nothing" }], ["after", { "missing_blocks": "" }], ["offer_line_ahead", ""]]:
+		var bad: Dictionary = good.duplicate(true)
+		bad[row[0]] = row[1]
+		if not str(row[0]) in QuestEngine.data_problem(bad):
+			return "%s = %s passed: '%s'" % [row[0], row[1], QuestEngine.data_problem(bad)]
+	return ""
