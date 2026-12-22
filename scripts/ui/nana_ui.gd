@@ -21,6 +21,9 @@ const REACH_SLACK: float = 1.0
 const BODY: int = 24
 const SMALL: int = 22
 const SCROLL_PX: int = 120
+const WIDTH: float = 1040.0
+## The header, the keys and the shell's own edges: what the cards can't have of the screen.
+const FRAME_PX: float = 250.0
 const STRIP_H: float = 92.0
 const KNIT_H: float = 30.0
 ## Half of what the strip of pings shows, in meters.
@@ -35,11 +38,9 @@ var _focus_before: Control
 var _closing := false
 var _busy := false
 var _pushed: Dictionary[int, int] = {}  # stick axis -> the way it is held: -1, 0 or 1
-var _panel := PanelContainer.new()
-var _header := VBoxContainer.new()
+var _panel: PanelContainer
 var _title: Label
-var _body := HBoxContainer.new()
-var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label
 var _stops: Array[Button] = []
 var _close: Button
 var _side: ScrollContainer
@@ -102,54 +103,35 @@ func _ready() -> void:
 	_blocked_before = RoverController.input_blocked
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.05, 0.1, 0.68)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
-	add_child(shade)
-	var style := PlanBoardUI._panel_style()
-	style.bg_color = Color("#232937")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
-	_panel.add_theme_stylebox_override(&"panel", style)
-	shade.add_child(_panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	_panel.add_child(column)
-	_header.add_theme_constant_override(&"separation", 0)
-	column.add_child(_header)
-	# One line: text that wraps asks for a very tall panel before it has a width.
-	_title = _text(_header, line("ui_title"), 30, ScopeTheme.INK, false)
-	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override(&"separation", 18)
-	column.add_child(_body)
+	var host := Control.new()
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.add_to_group(QuestsUI.MODAL_GROUP)
+	add_child(host)
+	var shell: FieldPanel = FieldPanel.build(host, line("ui_title"), WIDTH, true)
+	_panel = shell.panel
+	_title = shell.title
 	_side = ScrollContainer.new()
 	_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_body.add_child(_side)
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override(&"separation", 12)
-	column.add_child(footer)
-	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	footer.add_child(_message)
-	_close = PlanBoardUI._button(line("ui_close"))
-	_close.add_theme_font_size_override(&"font_size", BODY)
-	_close.custom_minimum_size = Vector2(170, 52)
+	shell.body.add_child(_side)
+	_message = shell.note
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_close = shell.close_key(line("ui_close"), close)
 	_close.set_meta(&"station_key", "close")
-	_close.pressed.connect(close)
-	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.second_changed.connect(_changed)
 	_fit()
 	_refresh()
 
 
+## The panel is as tall as what it shows, and scrolls only when the screen is too short.
 func _fit() -> void:
+	if _closing or not is_inside_tree() or _side.get_child_count() == 0:
+		return
 	var extent := get_viewport().get_visible_rect().size
-	_panel.size = Vector2(minf(1240, extent.x - 24), minf(960, extent.y - 24))
-	_panel.position = (extent - _panel.size) * 0.5
+	_panel.custom_minimum_size.x = minf(WIDTH, extent.x - 24.0)
+	var notes: Control = _side.get_child(_side.get_child_count() - 1)
+	_side.custom_minimum_size.y = minf(notes.get_combined_minimum_size().y, maxf(120.0, extent.y - FRAME_PX))
 
 
 func _exit_tree() -> void:
@@ -213,6 +195,7 @@ func _refresh() -> void:
 	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notes.add_theme_constant_override(&"separation", 8)
 	_side.add_child(notes)
+	notes.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
 	var now: String = str(view.step)
 	if now in ["listen", "aim"] and not at_work(REACH_SLACK):
 		now = "away"
@@ -262,6 +245,7 @@ func _refresh() -> void:
 	_stops.append(_close)
 	target.grab_focus()
 	_side.set_deferred(&"scroll_vertical", scrolled)
+	_fit.call_deferred()
 
 
 func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:

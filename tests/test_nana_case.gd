@@ -174,21 +174,21 @@ func test_the_numbers_are_honest_on_forty_seeds() -> String:
 			var row: int = int(secret.row)
 			var reads: Array = []
 			for index: int in NanaCase.park_most(row):
-				reads.append(NanaCase.park_reading(secret, 0, index))
-			if absf(NanaCase.mean_m(reads) - NanaCase.hop_m(secret, 0)) <= NanaCase.fix_give(reads.size()):
+				reads.append(NanaCase.park_reading(farm, secret, 0, index))
+			if absf(NanaCase.mean_m(reads) - NanaCase.hop_m(farm, secret, 0)) <= NanaCase.fix_give(reads.size()):
 				parked += 1
 			# Hearing her leave drags the average after her.
 			var dragged: Array = reads.duplicate()
 			for index: int in range(reads.size(), reads.size() + 2 * NanaCase.STITCH_PINGS):
-				dragged.append(NanaCase.park_reading(secret, 0, index))
-			if NanaCase.mean_m(dragged) - NanaCase.hop_m(secret, 0) > NanaCase.PARK_GIVE_M:
+				dragged.append(NanaCase.park_reading(farm, secret, 0, index))
+			if NanaCase.mean_m(dragged) - NanaCase.hop_m(farm, secret, 0) > NanaCase.PARK_GIVE_M:
 				late += 1
 			for fix: int in NanaCase.FIXES:
-				var gone_s: int = NanaCase.gone_for(NanaCase.hop_m(secret, fix))
-				var quick: Array = [NanaCase.chase_reading(secret, fix, 0), NanaCase.chase_reading(secret, fix, 1)]
+				var gone_s: int = NanaCase.gone_for(NanaCase.hop_m(farm, secret, fix))
+				var quick: Array = [NanaCase.chase_reading(farm, secret, fix, 0), NanaCase.chase_reading(farm, secret, fix, 1)]
 				if quick[0] <= 0.0 or quick[1] <= 0.0:
 					return "Seed %d: a ping can't say she is behind the dish." % world_seed
-				var out: float = absf(NanaCase.mean_m(quick) + NanaCase.right_ahead(gone_s) - NanaCase.hop_m(secret, fix))
+				var out: float = absf(NanaCase.mean_m(quick) + NanaCase.right_ahead(gone_s) - NanaCase.hop_m(farm, secret, fix))
 				if out <= float(roundi(NanaCase.right_give(gone_s))):
 					held += 1
 				speeds += float(secret.speeds[fix])
@@ -345,7 +345,8 @@ func _through(road: String) -> String:
 			return "It is over, and the choice was made once."
 		var keys: Array[String] = ["nana_hello", "nana_where", "chose_%s_nana" % road, "nana_echo", "nana_cave", "nana_kettle", "ondine_cave"]
 		for who: String in ["ondine", "pim", "ballast"]:
-			keys.append("%s_%s" % [road, who])
+			var said: String = "%s_%s" % [road, who]
+			keys.append("%s_%d" % [said, int(state.held)] if said in NanaCase.COUNTED else said)
 		for key: String in keys:
 			if _phoned(farm, key) != 1:
 				return "The phone should say '%s' once." % key
@@ -682,6 +683,11 @@ func test_every_line_named_in_the_scripts_exists() -> String:
 			names.append(key % road)
 		for day: int in NanaCase.AFTER_LINES:
 			names.append("after_%s_%d" % [road, day])
+	for key: String in NanaCase.COUNTED:
+		names.erase(key)
+		for count: int in NanaCase.FIXES + 1:
+			names.append("%s_%d" % [key, count])
+	names.append_array(["fixed_chase", "fixed_chase_out", "chase_out_ballast"])
 	for name: String in names:
 		if NanaCase.line(name) == "":
 			return "No line " + name
@@ -779,3 +785,90 @@ func test_the_looks_keep_their_dressing_off_her_places() -> String:
 	if not kept.has(Terrain.cell_at(Vector2(40.0, 60.0))) or not kept.has(Terrain.cell_at(Vector2(90.0, 20.0))):
 		return "Both the post and the cave's mouth are kept clear."
 	return "" if kept.size() == 9 + 25 else "The cave's mouth keeps more ground than the post."
+
+
+## Sets the quick fix everybody has heard so that the honest circle holds her, or just misses.
+func _nudge(farm: GameStateScript, inside: bool) -> void:
+	var state: Dictionary = _book(farm)
+	var hop: float = NanaCase.hop_m(farm, farm.second_secret[NanaCase.KEY], int(state.fixes))
+	var mean: float = hop - NanaCase.right_ahead(int(state.gone)) + (0.0 if inside else _circle(farm) + 3.0)
+	state.reads = [mean - 1.0, mean + 1.0]
+
+
+func test_an_honest_circle_that_misses_is_a_pass_and_is_said_so() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		farm.nana_call(HOST)
+		farm.nana_choose("chase", HOST)
+		for fix: int in NanaCase.FIXES:
+			_here(farm, walkers)
+			farm.nana_listen(HOST)
+			_nudge(farm, fix != 1)
+			var secret: Dictionary = farm.second_secret[NanaCase.KEY]
+			var holds: bool = NanaCase.circle_holds(farm, secret, _book(farm), NanaCase.right_ahead(int(_book(farm).gone)), _circle(farm))
+			if holds != (fix != 1):
+				return "Fix %d: the host should work out whether the circle holds her." % fix
+			var said: Dictionary = farm.nana_aim(NanaCase.right_ahead(int(_book(farm).gone)), _circle(farm), HOST)
+			var name: String = NanaCase.name_of(fix, "chase")
+			if not said.ok or str(_book(farm).miss) != "" or int(_book(farm).fixes) != fix + 1:
+				return "Fix %d: an honest circle is a pass, in or out: %s" % [fix, said.line]
+			if said.line != PlayerText.clean(NanaCase.line("fixed_chase" if holds else "fixed_chase_out") % name) and said.line != NanaCase.line("fixed_chase" if holds else "fixed_chase_out") % name:
+				return "Fix %d: the reply should say whether she was in it: %s" % [fix, said.line]
+			if int(_book(farm).held) != (fix + 1 if fix < 1 else fix) or _phoned(farm, "chase_out_ballast") != (0 if fix < 1 else 1):
+				return "Fix %d: the count of circles that held her should be true." % fix
+			_here(farm, walkers)
+			farm.nana_look(HOST)
+		_here(farm, walkers)
+		if not farm.nana_look(HOST).ok or not NanaCase.done(farm):
+			return "Two circles in three still finds her."
+		var state: Dictionary = _book(farm)
+		if not NanaCase.done_lines(state).has(NanaCase.line("chase_ondine_2")) or NanaCase.said_after(state, 2) != NanaCase.line("after_chase_2_2"):
+			return "The Quills should say two of the three."
+		var bad: Dictionary = state.duplicate(true)
+		bad.held = 4
+		var none: Dictionary = NanaCase.clean()
+		none.called = true
+		none.held = 1
+		if NanaCase.problem(state) != "" or NanaCase.problem(bad) == "" or NanaCase.problem(none) == "":
+			return "A save can't hold more circles than were sent."
+		return "" if NanaCase.line("chase_ondine_3") != NanaCase.line("chase_ondine_2") else "The lines should differ by the count."
+	)
+
+
+func test_a_hint_with_no_secret_is_dropped_so_the_save_loads_again() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		farm.nana_call(HOST)
+		farm.nana_choose("chase", HOST)
+		farm.nana_listen(HOST)
+		farm.nana_aim(0, _circle(farm), HOST)
+		if str(_book(farm).miss) != "ahead_short":
+			return "Aiming at where she was should be a hint."
+		farm.second_secret.erase(NanaCase.KEY)
+		farm.update_quests_on_load()
+		var state: Dictionary = _book(farm)
+		if str(state.miss) != "" or not (state.reads as Array).is_empty() or NanaCase.problem(state) != "":
+			return "With the pings gone the hint goes too, and the farm loads again: " + NanaCase.problem(state)
+		return "" if farm.nana_listen(HOST).ok else "She can be heard again."
+	)
+
+
+func test_a_fix_is_measured_from_where_the_place_before_really_is() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		farm.nana_call(HOST)
+		farm.nana_choose("chase", HOST)
+		farm.nana_listen(HOST)
+		farm.nana_aim(NanaCase.right_ahead(int(_book(farm).gone)), _circle(farm), HOST)
+		var state: Dictionary = _book(farm)
+		var secret: Dictionary = farm.second_secret[NanaCase.KEY]
+		# Somebody had built on it, so it went on the map a little way off.
+		var moved: Vector2 = NanaCase.spot(state, 0) + Vector2(9.0, -6.0)
+		state.spots[0] = [moved.x, moved.y]
+		var hop: float = moved.distance_to(NanaCase.place_now(farm, secret, 1))
+		if absf(NanaCase.hop_m(farm, secret, 1) - hop) > 0.001 or NanaCase.listened_from(farm, secret, 1) != moved:
+			return "The next fix is taken from where the place is on the map."
+		_here(farm, walkers)
+		farm.nana_look(HOST)
+		_here(farm, walkers)
+		farm.nana_listen(HOST)
+		var out: float = absf(NanaCase.mean_m(state.reads) + NanaCase.right_ahead(int(state.gone)) - hop)
+		return "" if out <= NanaCase.right_give(int(state.gone)) * 2.0 else "The pings should be of the real distance: %f m out." % out
+	)

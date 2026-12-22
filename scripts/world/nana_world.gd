@@ -21,12 +21,15 @@ const TRACK := Color("#5e3b2e")
 const TEA := Color("#6b4a2c")
 const LABEL_FONT: int = 20
 const BLINK_S: float = 0.6
+## A place's name steps aside this close, so it never sits over the face of whoever stands there.
+const NAME_HIDE_M: float = 3.0
 
 var _radio: Node3D
 var _light: MeshInstance3D
 var _places: Node3D
 var _shown: String = "-"
 var _clock: float = 0.0
+var _names: Array[Label3D] = []
 
 
 static func build() -> NanaWorld:
@@ -74,6 +77,10 @@ func _process(delta: float) -> void:
 		_light.visible = _clock < BLINK_S
 	else:
 		_light.visible = false
+	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	for label: Label3D in _names:
+		var piece: Node3D = label.get_parent()
+		label.visible = not foot.is_finite() or foot.distance_to(Vector2(piece.position.x, piece.position.z)) > NAME_HIDE_M
 
 
 func refresh() -> void:
@@ -84,6 +91,7 @@ func refresh() -> void:
 	if stamp == _shown:
 		return
 	_shown = stamp
+	_names.clear()
 	for old: Node in _places.get_children():
 		_places.remove_child(old)
 		old.queue_free()
@@ -97,10 +105,10 @@ func refresh() -> void:
 			continue
 		var piece: Node3D = QuillShip._piece(_places, "Place%d" % index, at, FACE_VIEW_DEG)
 		var looked: bool = index < int(state.seen) or bool(state.done)
-		var tall: float = 2.2
+		var tall: float = 2.7
 		if index >= NanaCase.stops(road):
 			_cave(piece, bool(state.done))
-			tall = 3.6
+			tall = 3.9
 		elif road == "park":
 			_post(piece, looked)
 		else:
@@ -111,6 +119,7 @@ func refresh() -> void:
 		var label: Label3D = TunnelLook.label(said.left(1).to_upper() + said.substr(1), Vector3.UP * tall, QuillShip.HULL)
 		label.font_size = LABEL_FONT
 		piece.add_child(label)
+		_names.append(label)
 		if CuteLook.enabled():
 			CuteLook.add_blob_shadow(piece, Vector2(3.4, 2.4) if index >= NanaCase.stops(road) else Vector2(1.0, 0.8))
 
@@ -171,13 +180,26 @@ static func _flag(piece: Node3D, tint: Color) -> void:
 ## A hump of rock with a dark way in. Once she has been found there is a warm light inside,
 ## and steam: the kettle is on.
 static func _cave(piece: Node3D, kettle: bool) -> void:
-	for lump: Array in [[Vector3(0, 0.9, 0.9), 2.0, ROCK], [Vector3(-1.5, 0.5, 0.7), 1.3, ROCK_SHADE], [Vector3(1.5, 0.6, 0.6), 1.4, ROCK_SHADE], [Vector3(0.3, 1.5, 1.3), 1.5, ROCK]]:
-		var rock: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(float(lump[1])), lump[0], TunnelLook.flat_mat(lump[2]))
-		rock.scale = Vector3(1.0, 0.85, 0.8)
-		piece.add_child(rock)
-	# The way in: an arch, seen from the front, and darker the further in.
-	QuillShip._round(piece, 0.95, 0.5, Vector3(0, 1.0, -0.55), HOLLOW, Vector3(90, 0, 0))
-	QuillShip._block(piece, Vector3(1.9, 1.0, 0.5), Vector3(0, 0.5, -0.55), HOLLOW)
+	if CuteLook.enabled():
+		for lump: Array in [[Vector3(0, 0.9, 0.9), 2.0, ROCK], [Vector3(-1.5, 0.5, 0.7), 1.3, ROCK_SHADE], [Vector3(1.5, 0.6, 0.6), 1.4, ROCK_SHADE], [Vector3(0.3, 1.5, 1.3), 1.5, ROCK]]:
+			var rock: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(float(lump[1])), lump[0], TunnelLook.flat_mat(lump[2]))
+			rock.scale = Vector3(1.0, 0.85, 0.8)
+			piece.add_child(rock)
+		# The way in: an arch, seen from the front, and darker the further in.
+		QuillShip._round(piece, 0.95, 0.5, Vector3(0, 1.0, -0.55), HOLLOW, Vector3(90, 0, 0))
+	else:
+		# The classic look: a stepped heap of blocks, like everything else out here.
+		for slab: Array in [
+			[Vector3(4.4, 0.9, 2.4), Vector3(0, 0.45, 0.8), ROCK_SHADE],
+			[Vector3(3.6, 0.9, 2.2), Vector3(0, 1.35, 0.8), ROCK],
+			[Vector3(2.6, 0.8, 1.8), Vector3(0.2, 2.2, 0.9), ROCK_SHADE],
+			[Vector3(1.4, 0.6, 1.2), Vector3(0.4, 2.9, 1.0), ROCK],
+			[Vector3(1.0, 0.7, 1.0), Vector3(-2.3, 0.35, 0.3), ROCK],
+			[Vector3(0.8, 0.5, 0.8), Vector3(2.4, 0.25, 0.1), ROCK],
+		]:
+			QuillShip._block(piece, slab[0], slab[1], slab[2])
+		# The way in, squared off: a tall dark doorway with a notch each side at the top.
+		QuillShip._block(piece, Vector3(1.3, 0.5, 0.5), Vector3(0, 1.25, -0.55), HOLLOW)
 	for side: float in [-1.0, 1.0]:
 		QuillShip._block(piece, Vector3(0.34, 1.5, 0.5), Vector3(side * 1.08, 0.72, -0.7), ROCK_SHADE, Vector3(0, 0, -side * 7.0))
 	QuillShip._block(piece, Vector3(2.3, 0.36, 0.5), Vector3(0, 1.98, -0.68), ROCK_SHADE)

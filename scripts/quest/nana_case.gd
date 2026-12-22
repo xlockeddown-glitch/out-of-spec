@@ -83,10 +83,12 @@ const STAGES: Array[String] = ["", "talk", "park", "chase", "cave", "done"]
 const STEPS: Array[String] = ["call", "choose", "listen", "aim", "look", "cave", "done"]
 const ODD: Array[String] = ["track", "wool", "tea"]
 const AFTER_LINES: int = 3
+## Lines that say how many of the three circles really held her.
+const COUNTED: Array[String] = ["chase_ondine", "after_chase_2"]
 
 
 static func clean() -> Dictionary:
-	return { "called": false, "road": "", "row": 0, "reads": [], "left": 0, "gone": 0, "fixes": 0, "spots": [], "seen": 0,
+	return { "called": false, "road": "", "row": 0, "reads": [], "left": 0, "gone": 0, "fixes": 0, "spots": [], "seen": 0, "held": 0,
 		"done": false, "miss": "", "tries": 0 }
 
 
@@ -392,8 +394,7 @@ static func mend(farm: Node) -> bool:
 		return false
 	(state.reads as Array).clear()
 	state.gone = 0
-	if str(state.miss) in ["gone", "short"]:
-		state.miss = ""
+	state.miss = ""  # every hint is about pings, and there are none now
 	farm.post_phone(line("pim_again"))
 	farm.second_changed.emit()
 	return true
@@ -407,22 +408,42 @@ static func _noise(secret: Dictionary, tag: String, first: int, second: int) -> 
 
 ## Host only: where the `index`th listening is done from, and how far it really is to where
 ## she will be found.
-static func hop_m(secret: Dictionary, index: int) -> float:
-	var from: Vector2 = RADIO_AT if index == 0 else _at(secret.places[index - 1])
-	return from.distance_to(_at(secret.places[index]))
+static func hop_m(farm: Node, secret: Dictionary, index: int) -> float:
+	return listened_from(farm, secret, index).distance_to(place_now(farm, secret, index))
+
+
+## Host only: where place `index` goes on the map today: her own ground, or the nearest bare
+## ground when somebody has built or dug there since.
+static func place_now(farm: Node, secret: Dictionary, index: int) -> Vector2:
+	return PingCase._clear_place(farm, _at(secret.places[index]))
+
+
+## Where listening `index` is done from: the radio, then the place before as it stands on
+## everybody's map (which may have been moved off something built).
+static func listened_from(farm: Node, secret: Dictionary, index: int) -> Vector2:
+	if index == 0:
+		return RADIO_AT
+	var state: Dictionary = of(farm.second_state)
+	return spot(state, index - 1) if (state.spots as Array).size() >= index else place_now(farm, secret, index - 1)
+
+
+## Host only: whether the circle sent really has her in it. The middle is the quick fix's
+## average moved `ahead_m` on; she is where the next place really is.
+static func circle_holds(farm: Node, secret: Dictionary, state: Dictionary, ahead_m: int, give_m: int) -> bool:
+	return absf(mean_m(state.reads) + float(ahead_m) - hop_m(farm, secret, int(state.fixes))) <= float(give_m)
 
 
 ## Host only: what stitch `index` of row `row` pings, in meters from the radio. After the
 ## row's last stitch she is driving away.
-static func park_reading(secret: Dictionary, row: int, index: int) -> float:
+static func park_reading(farm: Node, secret: Dictionary, row: int, index: int) -> float:
 	var driven: float = float(secret.speeds[0]) * float(maxi(0, index + 1 - int(secret.row)))
-	return snappedf(hop_m(secret, 0) + driven + _noise(secret, "park", row, index), READ_STEP_M)
+	return snappedf(hop_m(farm, secret, 0) + driven + _noise(secret, "park", row, index), READ_STEP_M)
 
 
 ## Host only: ping `index` of quick fix `fix`. She was this far off when it was taken, and has
 ## driven on at her own speed for the time gone since.
-static func chase_reading(secret: Dictionary, fix: int, index: int) -> float:
-	var hop: float = hop_m(secret, fix)
+static func chase_reading(farm: Node, secret: Dictionary, fix: int, index: int) -> float:
+	var hop: float = hop_m(farm, secret, fix)
 	return snappedf(hop - float(secret.speeds[fix]) * gone_for(hop) + _noise(secret, "chase", fix, index), READ_STEP_M)
 
 
@@ -454,17 +475,22 @@ static func name_of(index: int, road: String) -> String:
 
 
 ## What is said when it is over, by the road taken.
+## Some lines count the circles she was really in: those come in four, `key_0` to `key_3`.
+static func _counted(state: Dictionary, key: String) -> String:
+	return "%s_%d" % [key, int(state.held)] if key in COUNTED else key
+
+
 static func done_lines(state: Dictionary) -> Array[String]:
 	var out: Array[String] = [line("nana_cave"), line("nana_kettle")]
 	for who: String in ["ondine", "pim", "ballast"]:
-		out.append(line("%s_%s" % [str(state.road), who]))
+		out.append(line(_counted(state, "%s_%s" % [str(state.road), who])))
 	out.append(line("ondine_cave"))
 	return out
 
 
 ## What the radio says today, once it is over: a different line each day, by the road taken.
 static func said_after(state: Dictionary, day: int) -> String:
-	return line("after_%s_%d" % [str(state.road), posmod(day, AFTER_LINES)])
+	return line(_counted(state, "after_%s_%d" % [str(state.road), posmod(day, AFTER_LINES)]))
 
 
 ## What is written on what stays: the scarf's post, a wool flag, or the cave's mouth.
@@ -540,7 +566,7 @@ static func use_at(second: Dictionary, at: Vector2) -> Dictionary:
 		elif now in ["listen", "aim"] and where == here(state):
 			best = { "nana": "radio", "at": where, "verb": line("verb_set") }
 		else:
-			best = { "nana": "sign", "at": where, "verb": line("verb_sign"), "index": index }
+			best = { "nana": "sign", "at": where, "verb": line("verb_cave" if index >= stops(str(state.road)) else "verb_sign"), "index": index }
 	if best.is_empty() and at.distance_to(RADIO_AT) <= REACH_M:
 		best = { "nana": "radio", "at": RADIO_AT, "verb": line("verb_answer" if now == "call" else "verb_radio") }
 	return best
@@ -604,7 +630,7 @@ static func _wrong(farm: Node, state: Dictionary, miss: String) -> Dictionary:
 ## The place found next goes on everybody's map: her own, or the nearest bare ground when
 ## somebody has built or dug there since.
 static func _reveal(farm: Node, state: Dictionary, index: int) -> void:
-	var at: Vector2 = PingCase._clear_place(farm, _at(ensure_secret(farm).places[index]))
+	var at: Vector2 = place_now(farm, ensure_secret(farm), index)
 	(state.spots as Array).append([at.x, at.y])
 
 
@@ -648,8 +674,8 @@ static func listen(farm: Node, who: String) -> Dictionary:
 	if str(state.road) == "chase":
 		var fix: int = int(state.fixes)
 		for index: int in QUICK_PINGS:
-			reads.append(chase_reading(secret, fix, index))
-		state.gone = gone_for(hop_m(secret, fix))
+			reads.append(chase_reading(farm, secret, fix, index))
+		state.gone = gone_for(hop_m(farm, secret, fix))
 		state.miss = ""
 		_changed(farm)
 		return _reply(true, line("heard_quick") % SP811.integer(int(state.gone)))
@@ -659,7 +685,7 @@ static func listen(farm: Node, who: String) -> Dictionary:
 		state.row = int(state.row) + 1
 	var heard: int = reads.size()
 	for index: int in range(heard, heard + STITCH_PINGS):
-		reads.append(park_reading(secret, int(state.row), index))
+		reads.append(park_reading(farm, secret, int(state.row), index))
 	if heard + STITCH_PINGS > int(secret.row):
 		state.left = int(secret.row)
 		farm.post_phone(line("nana_off"))
@@ -710,14 +736,21 @@ static func aim(farm: Node, ahead_m: int, give_m: int, who: String) -> Dictionar
 	if not give_ok(float(give_m), gone_s):
 		return _wrong(farm, state, "give_small" if float(give_m) < right_give(gone_s) else "give_big")
 	var fix: int = int(state.fixes)
+	# The dials were right, so the circle is an honest one. Whether she was in it is another
+	# matter: about one honest circle in twenty misses, and that is nobody's mistake.
+	var holds_her: bool = circle_holds(farm, ensure_secret(farm), state, ahead_m, give_m)
 	(state.reads as Array).clear()
 	state.gone = 0
 	state.miss = ""
 	state.fixes = fix + 1
+	if holds_her:
+		state.held = int(state.held) + 1
+	else:
+		farm.post_phone(line("chase_out_ballast"))
 	_reveal(farm, state, fix)
 	farm.post_phone(line("chase_fixed_%d" % fix))
 	_changed(farm)
-	return _reply(true, line("fixed_chase") % name_of(fix, "chase"))
+	return _reply(true, line("fixed_chase" if holds_her else "fixed_chase_out") % name_of(fix, "chase"))
 
 
 ## Looks at the place just found, or into the cave's mouth.
@@ -769,7 +802,7 @@ static func problem(raw: Variant) -> String:
 		return BAD
 	for key: String in blank:
 		var value: Variant = (raw as Dictionary).get(key)
-		if key in ["row", "left", "gone", "fixes", "seen", "tries"]:
+		if key in ["row", "left", "gone", "fixes", "seen", "held", "tries"]:
 			if not _whole(value, 1.0e9):
 				return BAD
 		elif typeof(value) != typeof(blank[key]):
@@ -793,11 +826,13 @@ static func problem(raw: Variant) -> String:
 	if not bool(state.called) and (road != "" or int(state.tries) > 0 or str(state.miss) != "" or bool(state.done)):
 		return ORDER
 	if road == "" and (int(state.row) > 0 or not reads.is_empty() or left > 0 or int(state.gone) > 0 or fixes > 0 or not spots.is_empty()
-			or seen > 0 or bool(state.done) or str(state.miss) != "" or int(state.tries) > 0):
+			or seen > 0 or int(state.held) > 0 or bool(state.done) or str(state.miss) != "" or int(state.tries) > 0):
 		return ORDER
 	if road == "":
 		return ""
 	var most: int = stops(road)
+	if int(state.held) > (fixes if road == "chase" else 0):
+		return ORDER
 	if fixes > most or seen > fixes or spots.size() != fixes + (1 if seen == most else 0):
 		return ORDER
 	if bool(state.done) and seen < most:
