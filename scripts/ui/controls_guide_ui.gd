@@ -83,6 +83,12 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
 		{ "verb": "Close a panel", "action": &"ui_cancel" },
 	] },
+	{ "title": "CO-OP SIGNALS", "lines": [
+		{ "verb": "Show friends a spot (on the farm)", "action": &"ping_here", "key": "Middle mouse" },
+		{ "verb": "Ask friends for help", "action": &"ping_help" },
+		{ "verb": "Ask friends to wait", "action": &"ping_wait" },
+		{ "verb": "Wave to friends", "action": &"ping_wave" },
+	] },
 	{ "title": "SHOPPING", "lines": [
 		{ "verb": "Sell the harvest to Lin (at Bram's bay)", "action": &"sell_lin" },
 		{ "verb": "Check the rover battery (FM-3 meter)", "action": &"check_battery" },
@@ -307,8 +313,10 @@ static func listed_actions() -> Array[StringName]:
 	return all
 
 
-## The key text of a line: a run of actions shows its first and last ("1 to 9").
+## The key text of a line: its own "key" text (a mouse button), a run of actions shows its first and last ("1 to 9").
 static func key_text(line: Dictionary) -> String:
+	if line.has("key"):
+		return line["key"]
 	if line.has("actions"):
 		var run: Array = line["actions"]
 		return "%s to %s" % [Controls.key_label(run[0]), Controls.key_label(run[run.size() - 1])]
