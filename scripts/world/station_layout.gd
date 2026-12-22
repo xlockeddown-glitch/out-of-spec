@@ -171,6 +171,10 @@ static func site_at(id: String) -> Vector2:
 			return QuietCase.HATCH_AT
 		"quill_ship":
 			return SecondCase.spot(SecondCase.CLOCK_KEEPER)
+		"star_stand":
+			return StarCase.SHIP_STAND
+		"colony_datum":
+			return StarCase.DATUM_STAND
 		"on_behalf_next":
 			return OnBehalfCase.next_spot(GameState)
 		"river_bank":

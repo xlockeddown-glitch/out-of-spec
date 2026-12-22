@@ -543,6 +543,10 @@ var second_secret: Dictionary = {}
 var second_stage: String:
 	get:
 		return SecondCase.stage(second_state)
+## Who Is Lost? (slice 453): the star sights, kept in second_state.
+var star_stage: String:
+	get:
+		return StarCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1761,7 +1765,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage",
@@ -17927,6 +17931,20 @@ func second_ask(what: String, player_id: String = "") -> Dictionary:
 
 func second_answer(pick: String, player_id: String = "") -> Dictionary:
 	return SecondCase.answer(self, pick, _player(player_id))
+
+
+# --- Captain Quill's star scope (slice 453) -------------------------------------
+
+func star_borrow(player_id: String = "") -> Dictionary:
+	return StarCase.borrow(self, _player(player_id))
+
+
+func star_sight(side: String, player_id: String = "") -> Dictionary:
+	return StarCase.sight(self, side, _player(player_id))
+
+
+func star_answer(pick: String, player_id: String = "") -> Dictionary:
+	return StarCase.answer(self, pick, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------
