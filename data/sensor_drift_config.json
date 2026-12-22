@@ -43,7 +43,7 @@
       "short_name": "Tire gauge",
       "error_unit": "kPa",
       "daily_drift_rate": 0.138,
-      "usage_drift_rate": 0.00069,
+      "usage_drift_rate": 0.000345,
       "usage_unit": "metre_driven",
       "due_by_distance": true,
       "max_permissible_error": 3.45,
@@ -52,7 +52,7 @@
       "display_decimals": 1,
       "calibrated_by": "reference_gauge",
       "bench_minutes": 20,
-      "_note": "M3a, researched 2026-11-22 then [PLACEHOLDER] until playtest: MPE ±0.5 % of a 100 psi span (3.45 kPa) and 0.1 psi steps (0.69 kPa), from the JACO Elite 100 PSI digital tire gauge. Drift is a game pace (MPE in about 25 days; usage drift scaled with the MPE), much faster than the stability a Honeywell ABP 100PG class sensor is specified for. AUD-1T's tire checks are the canon hook."
+      "_note": "M3a, researched 2026-11-22 then [PLACEHOLDER] until playtest: MPE ±0.5 % of a 100 psi span (3.45 kPa) and 0.1 psi steps (0.69 kPa), from the JACO Elite 100 PSI digital tire gauge. Drift is a game pace (MPE in about 25 days; usage drift first scaled with the MPE, then halved by Ryan, 2026-12-22, so that a heavy driver calibrates it less often), much faster than the stability a Honeywell ABP 100PG class sensor is specified for. AUD-1T's tire checks are the canon hook."
     },
     "dome_pressure": {
       "role": "unit",

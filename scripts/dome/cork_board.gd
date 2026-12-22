@@ -14,7 +14,7 @@ const TITLE := Color(0.95, 0.80, 0.45)
 
 var click: Clickable
 var form: Node3D
-var _title := Label3D.new()
+var _title := ZoomLabel.new()
 var _stamp: MeshInstance3D
 
 
@@ -26,12 +26,9 @@ func _ready() -> void:
 	_note(self, Vector3(0.24, -0.31, 0.035), Vector2(0.15, 0.15), Color(0.95, 0.76, 0.76), 5.0, ScopeTheme.TEAL)
 	form = _note(self, Vector3(0.08, 0.08, 0.04), Vector2(0.42, 0.56), PAPER, -1.5, ScopeTheme.AMBER)
 	_stamp = _box(form, Vector3(0.1, 0.1, 0.01), Vector3(0.11, -0.19, 0.012), ScopeTheme.TEAL)
-	_title.pixel_size = 0.004
-	_title.font_size = 36
-	_title.outline_size = 12
-	_title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_title.modulate = TITLE
-	_title.position = Vector3(0.0, BOARD_SIZE.y / 2.0 + 0.2, 0.12)
+	LabFloor.dress(_title, TITLE)
+	# Under it, clear of the tanks that hang over it and of the plan board's own name.
+	_title.position = Vector3(-0.35, BOARD_SIZE.y / 2.0 - 0.95, 0.12)
 	add_child(_title)
 	click = Clickable.new()
 	click.collision_mask = 0

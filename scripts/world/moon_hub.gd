@@ -9,6 +9,7 @@ const ICE := Color(0.67, 0.81, 0.88)
 const ICE_PLATE := Color(0.39, 0.57, 0.66)
 
 const VERB_CHECK_DOSE: String = "Check dose" # [PLACEHOLDER]
+const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 
 var shelter_click: Clickable
 
@@ -50,6 +51,7 @@ func _build_hatch() -> void:
 	var hatch_at: Vector3 = BELT_SPOTS["Hatch"] + Vector3.UP
 	var hatch_size := Vector3(2.6, 2.0, 1.4) # [PLACEHOLDER]
 	add_child(_part("DepthHatch", hatch_at, hatch_size, HAB, true))
+	add_child(_label(SIGN_ICE, hatch_at + Vector3.UP * 1.6))
 	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("moon_depth_hatch"), VERB_DOWN, _can_prompt_hatch)
 	hatch_click.clicked.connect(_on_hatch)
 
@@ -58,7 +60,7 @@ func _build_hatch() -> void:
 func _build_shop() -> void:
 	var at: Vector3 = BELT_SPOTS["Shop"]
 	add_child(_part("ShopCounter", at + Vector3(0.0, 0.5, 0.0), Vector3(5.4, 1.0, 1.2), HULL_WING, true)) # [PLACEHOLDER]
-	add_child(_label(Shuttle.text("belt_hint_shop").to_upper(), at + Vector3(0.0, 2.2, 0.0), 40, MoonLook.SCREEN_GLOW))
+	add_child(_label(Shuttle.text("belt_hint_shop").to_upper(), at + Vector3(0.0, 2.2, 0.0)))
 	var ids: Array[String] = [BeltHazards.SHIELDED_BAG, BeltHazards.ICE_CLEATS]
 	for i: int in ids.size():
 		var id: String = ids[i]
@@ -120,7 +122,7 @@ func _build_hab() -> void:
 	add_child(_part("ShelterWest", SHELTER_AT + Vector3(-2.7, 1.5, 0), Vector3(0.4, 3, 4.4), HAB, true))
 	add_child(_part("ShelterEast", SHELTER_AT + Vector3(2.7, 1.5, 0), Vector3(0.4, 3, 4.4), HAB, true))
 	add_child(_part("ShelterLintel", SHELTER_AT + Vector3(0, 3.1, 2.2), Vector3(5.8, 0.2, 0.6), ICE_PLATE))
-	add_child(_label(Shuttle.text("moon_shelter_label"), SHELTER_AT + Vector3(0, 3.5, 2.3), 32, MoonLook.SCREEN_GLOW))
+	add_child(_label(Shuttle.text("moon_shelter_label"), SHELTER_AT + Vector3(0, 3.5, 2.3)))
 	shelter_click = _clickable(Clickable.new(), SHELTER_AT + Vector3(0, 0.1, 0), Vector3(5, 0.2, 4), Shuttle.text("moon_shelter_hint"), VERB_CHECK_DOSE, _can_prompt_shelter)
 	shelter_click.name = "Shelter"
 	shelter_click.clicked.connect(_on_shelter)

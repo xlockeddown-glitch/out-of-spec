@@ -351,7 +351,7 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if npc_id == "lin":
 		for row: Dictionary in Substrates.all():
 			var id: String = row["id"]
-			_add_action("Buy %s (%d CR) - %s likes it. You have %d." % [row["name"].to_lower(), row["price"],
+			_add_action("Buy %s (%s CR) - %s likes it. You have %d." % [row["name"].to_lower(), SP811.integer(int(row["price"])),
 				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
 				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
 

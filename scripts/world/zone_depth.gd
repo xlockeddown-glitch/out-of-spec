@@ -941,16 +941,6 @@ static func deepest_text(deepest: Dictionary, zone: String) -> String:
 	return "Deepest: %s, depth %d" % [named, depth]
 
 
-## One phone line per zone the rover has been below in (in the zones' own order), joined.
-static func deepest_lines(deepest: Dictionary) -> String:
-	var lines: PackedStringArray = []
-	for zone: StringName in ZoneData.ids():
-		var line: String = deepest_text(deepest, String(zone))
-		if line != "":
-			lines.append(line)
-	return "\n".join(lines)
-
-
 # --- Loose basalt (slice 188, [ASSUMPTION]) -------------------------------------
 
 static func basalt_storage_id(depth: int) -> String:

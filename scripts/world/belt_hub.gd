@@ -72,6 +72,9 @@ const VERB_RECOVERY: String = "Call recovery"
 const VERB_TRADE: String = "Trade"
 const VERB_WEIGH: String = "Weigh"
 const VERB_CHECK_SCALE: String = "Check scale"
+## Its signs, in the words of the hints. [PLACEHOLDER]
+const SIGN_CLAIMS: String = "CLAIMS"
+const SIGN_BENCH: String = "BALANCE AND SCALE"
 
 var camp_click: Clickable
 var dock_click: Clickable
@@ -203,6 +206,7 @@ func _build_hatch() -> void:
 	var hatch_at: Vector3 = BELT_SPOTS["Hatch"] + Vector3.UP
 	var hatch_size := Vector3(2.6, 2.0, 1.4) # [PLACEHOLDER]
 	add_child(_voxel_part("ClaimHatch", "gate", hatch_at, hatch_size, HAB, true))
+	add_child(_label(SIGN_CLAIMS, hatch_at + Vector3.UP * 1.6))
 	hatch_click = _clickable(Clickable.new(), hatch_at, hatch_size, Shuttle.text("belt_claim_hatch"), VERB_DOWN, _can_prompt_hatch)
 	hatch_click.clicked.connect(_on_hatch)
 	# A hub freed mid-request never resumes its coroutine: the flag must not outlive it.
@@ -221,7 +225,7 @@ func _can_prompt_hatch() -> bool:
 func _build_shop() -> void:
 	var at: Vector3 = BELT_SPOTS["Shop"]
 	add_child(_voxel_part("ShopCounter", "counter", at + Vector3(0.0, 0.5, 0.0), Vector3(5.4, 1.0, 1.2), HULL_WING, true)) # [PLACEHOLDER]
-	add_child(_label(Shuttle.text("belt_hint_shop").to_upper(), at + Vector3(0.0, 2.2, 0.0), 40, MoonLook.SCREEN_GLOW))
+	add_child(_label(Shuttle.text("belt_hint_shop").to_upper(), at + Vector3(0.0, 2.2, 0.0)))
 	for i: int in Loadout.GEAR_IDS.size():
 		var id: String = Loadout.GEAR_IDS[i]
 		var spot: Vector3 = at + Vector3(-1.8 + 1.8 * float(i), 1.3, 0.0)
@@ -329,6 +333,7 @@ func _build_can() -> void:
 	add_child(_part("CanWindow", at + Vector3(0.0, 1.3, 0.85), Vector3(0.8, 0.5, 0.1), MoonLook.WINDOW_GLOW))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.2, 0.0), Vector3(2.0, 1.6, 2.0), Shuttle.text("belt_can_hint"), VERB_LOOK, _in_reach.bind("Can"))
 	click.name = "CanClick"
+	add_child(_label(Shuttle.text("belt_can_hint").to_upper(), at + Vector3(0.0, 2.4, 0.0)))
 	click.clicked.connect(_on_can)
 
 ## The weighing bench (slice 53): a table with a spring and a mass, boxes only. Two ways to weigh
@@ -347,6 +352,7 @@ func _build_balance() -> void:
 		func() -> bool: return not _busy and _in_reach("Balance"))
 	scale_click.name = "ScaleClick"
 	scale_click.clicked.connect(_on_balance.bind(GameState.HANGING_SCALE_ID))
+	add_child(_label(SIGN_BENCH, at + Vector3(0.0, 2.7, 0.0)))
 	RedTag.hang(self, GameState.INERTIAL_BALANCE_ID, at + Vector3(0.3, 1.25, 0.26), 1.2)
 	RedTag.hang(self, GameState.HANGING_SCALE_ID, at + Vector3(-0.5, 1.35, 0.12), 1.2)
 
@@ -446,7 +452,7 @@ func _build_dock() -> void:
 	add_child(_part("DockGantry", gantry, Vector3(0.6, 4.0, 5.0), HAB, true))
 	if CuteLook.enabled():
 		CuteProps.dock(get_node("DockGantry") as MeshInstance3D)
-	add_child(_label("DOCK", gantry + Vector3.UP * 2.9, 40, MoonLook.SCREEN_GLOW))
+	add_child(_label("DOCK", gantry + Vector3.UP * 2.9))
 	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"), VERB_LOOK)
 	dock_click.name = "Dock"
 

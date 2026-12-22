@@ -50,7 +50,7 @@ func test_station_label_distance_rule() -> String:
 func test_hub_labels_face_the_camera() -> String:
 	for script: GDScript in [PhobosHub, DeimosHub, BeltHub, BeltClaim]:
 		var hub: Node = script.new()
-		var label: Label3D = hub.call("_label", "X", Vector3.ZERO, 24, Color.WHITE)
+		var label: Label3D = hub.call("_label", "X", Vector3.ZERO, Color.WHITE)
 		var ok: bool = label.billboard == BaseMaterial3D.BILLBOARD_ENABLED
 		label.free()
 		hub.free()

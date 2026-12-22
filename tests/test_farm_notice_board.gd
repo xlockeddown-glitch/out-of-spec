@@ -582,3 +582,25 @@ func test_the_jobs_name_no_key() -> String:
 		if text == "" or spot.search(text) != null:
 			return "A job's text is empty or names a key: '%s'" % text
 	return ""
+
+
+## "Mass: Approx." has its stop already, and "Whose Meter?" its mark.
+func test_a_title_that_ends_in_a_mark_gets_no_second_one() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		for title: String in ["Mass: Approx.", "Whose Meter?", "First Water"]:
+			var quest: Dictionary = (_starters()[0] as Dictionary).duplicate(true)
+			quest["title"] = title
+			quest["offer"] = { "when": "always" }
+			var id: String = quest["id"]
+			var steps: Array = quest["steps"].map(func(step: Dictionary) -> String: return str(step["id"]))
+			var held: Dictionary = { "accepted": 0, "steps_done": [] }
+			var said: Array[String] = []
+			for state: Dictionary in [{}, { id: held }, { id: { "accepted": 0, "steps_done": steps, "done": 0 } }]:
+				said.append_array(NoticeBoard.farm_lines([quest], state, {}))
+			var start: String = "BOARD: " + (title + "." if title == "First Water" else title)
+			if said.size() != 3:
+				return "The board should have a line for each state, got %s" % [said]
+			for i: int in 3:
+				if not said[i].begins_with(start + [" Not offered yet", " Accepted. Next: ", " Done."][i]):
+					return "The board reads '%s'" % said[i]
+		return "")

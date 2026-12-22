@@ -85,7 +85,7 @@ static func warning(farm: Node, instrument_id: String) -> String:
 
 
 ## The sticker, from the due day (and distance) alone: "Overdue 2 d", "Due day 14", "Due day 14 or
-## after 2 850 m", "Recalled". With a Certainty
+## after 5 700 m", "Recalled". With a Certainty
 ## Plus sticker over it, what that one says, as something a sticker says.
 static func sticker(farm: Node, instrument_id: String, day: int) -> String:
 	var sensor: DriftingSensor = farm.get_sensor(instrument_id)

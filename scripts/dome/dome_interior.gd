@@ -130,10 +130,46 @@ const CARD_PX := Vector2(560.0, 306.0)
 
 func _fit_card() -> void:
 	var card: Control = $UI/StatusPanel
-	card.size = CARD_PX / get_window().content_scale_factor
+	card.size = CARD_PX / get_window().content_scale_factor if _card_whole else Vector2.ZERO
+
+
+## Folded, the card keeps the day, the two readings with their due days, and the molt while its silk
+## waits. It is whole while the pointer or the pad is on the main tank. [PLACEHOLDER]
+var _card_whole: bool = true
+
+
+func _fold_card(whole: bool) -> void:
+	for part: Control in [$UI/StatusPanel/VBox/Title, _species_label, _molt_bar, _silk_label]:
+		part.visible = whole
+	_molt_label.visible = whole or _spool.enabled
+	if whole != _card_whole:
+		_card_whole = whole
+		_molt_label.autowrap_mode = TextServer.AUTOWRAP_OFF if whole else TextServer.AUTOWRAP_WORD_SMART
+		_fit_card()
+	elif not whole and not _card_fits():
+		_fit_card()
+
+
+## A folded card is no larger than its words, which come and go.
+func _card_fits() -> bool:
+	var card: Control = $UI/StatusPanel
+	return card.size.is_equal_approx(card.get_combined_minimum_size())
+
+
+func _on_main_tank() -> bool:
+	var picked: Clickable = _pad_pointer.active_selection()
+	return (picked if picked != null else Clickable.hovered) in [_terrarium_click, _spool]
+
+
+## [PLACEHOLDER] The airlock's sign, on the lintel of its door.
+const AIRLOCK_SIGN: String = "AIRLOCK"
+const AIRLOCK_SIGN_AT := Vector3(0.0, 2.72, -3.5)
 
 
 func _ready() -> void:
+	$UI/StatusPanel.add_to_group(ZoomLabel.COVER)
+	add_child(LabFloor.station_sign(AIRLOCK_SIGN, AIRLOCK_SIGN_AT, ScopeTheme.INK))
+	LabFloor.dress($PlanBoard/Title, LabFloor.TEAL)
 	_fit_card()
 	get_viewport().size_changed.connect(_fit_card)
 	get_viewport().physics_object_picking = true
@@ -372,11 +408,12 @@ func _build_odalys_mug() -> void:
 	add_child(_odalys_mug)
 
 
-## Slice 326: the aquaponics tank you can fish in [PLACEHOLDER spot and look].
+## Slice 326: the aquaponics tank you can fish in [PLACEHOLDER spot and look]. It stands at the front of
+## the middle aisle, by itself (tests/test_dome_props.gd): nothing else is within 0.6 m of it.
 func _build_fish_tank() -> void:
 	var tank := Node3D.new()
 	tank.name = "FishTank"
-	tank.position = Vector3(-2.2, 0.0, -2.4)
+	tank.position = Vector3(0.1, 0.0, 3.08)
 	var body := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 0.6, 0.6)
@@ -385,10 +422,17 @@ func _build_fish_tank() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.30, 0.65, 0.95, 0.6)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Lit from inside, or it reads as a mat on the floor where Dr. Lin's shadow falls on it.
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	mat.emission_energy_multiplier = 0.35
 	body.material_override = mat
 	tank.add_child(body)
-	# Solid, so nobody walks through it (the nearest props, the loom at x -3.95 and the
-	# bench at z 0, are more than half a metre clear of its 1.0 x 0.6 m footprint).
+	var sign: Label3D = LabFloor.station_sign("FISH TANK", Vector3(0.0, 0.75, 0.0), ScopeTheme.INK)  # [PLACEHOLDER]
+	sign.pixel_size *= 0.7  # nearer to the camera than the others
+	tank.add_child(sign)
+	# Solid, so nobody walks through it. The nearest props, the feeder box and the Terracotta
+	# Knee's stand behind it, are 0.6 m clear of its 1.0 x 0.6 m footprint.
 	var solid := StaticBody3D.new()
 	solid.name = "FishTankSolid"
 	solid.collision_layer = 1
@@ -477,6 +521,8 @@ func _show_mug_ring() -> void:
 
 
 func _process(delta: float) -> void:
+	# Close to a tank the card stays as it was: the lens frames her beside it, so a change nudges the lens.
+	_fold_card(_card_whole if closeup != null and closeup.tank_shown() != null else _on_main_tank())
 	_refresh_status()
 	_kestrel.visible = GameState.kestrel_present()
 	if _kestrel_click.enabled != _kestrel.visible:
@@ -539,6 +585,7 @@ func _update_verb_prompt() -> void:
 	if active_pick == null or camera == null or (active_pick == _airlock and (FastTravel.pending or SceneSwitcher.is_airlock_pending())):
 		_verb_prompt.clear()
 		return
+	_verb_prompt.label_camera = camera
 	_verb_prompt.point_at(camera.unproject_position(_pad_pointer.pick_point(active_pick)), VerbPrompt.verb_of(active_pick))
 
 
@@ -589,7 +636,7 @@ func _refresh_status() -> void:
 	_molt_bar.value = GameState.molt_progress
 	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
 	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "MOLTED: spool ready, silk shelf full, click the tank"
-	_molt_label.text = molt + GameState.substrate_line("main")
+	_molt_label.text = molt + (GameState.substrate_line("main") if _card_whole else "")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	if GameState.relay_silk_word() != "":
 		relay_text += ", " + GameState.relay_silk_word().to_upper()

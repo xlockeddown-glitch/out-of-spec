@@ -33,7 +33,8 @@ const BROKEN_RED: Color = ScopeTheme.RED
 
 ## Shared material defaults [PLACEHOLDER].
 const MATTE_ROUGHNESS: float = 0.9
-const LABEL_PIXEL_SIZE: float = 0.01
+## A sign's letters are ZoomLabel.SCREEN_EM_PX px tall at LabelZoom's own view height.
+const LABEL_PIXEL_SIZE: float = 0.0145
 const LABEL_FONT_SIZE: int = 32
 ## Support-beam arch default proportions, in metres [PLACEHOLDER].
 const ARCH_POST_W: float = 0.24
@@ -123,16 +124,22 @@ static func part(mesh: Mesh, at: Vector3, material: Material, rot_deg: Vector3 =
 	return node
 
 
+## A place sign (ZoomLabel): `color` is the place's own, kept as a tint of the letters.
 static func label(text: String, at: Vector3, color: Color = CRYSTAL) -> Label3D:
 	var node := ZoomLabel.new()
 	node.text = text
 	node.position = at
 	node.pixel_size = LABEL_PIXEL_SIZE
 	node.font_size = LABEL_FONT_SIZE
-	node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	node.no_depth_test = true
-	node.modulate = color
-	node.add_to_group(&"place_label")
+	ZoomLabel.dress(node, color)
+	node.add_to_group(ZoomLabel.GROUP)
+	return node
+
+
+## A sign for a danger or a countdown: no place sign takes its room.
+static func warning(text: String, at: Vector3, color: Color) -> Label3D:
+	var node := label(text, at, color) as ZoomLabel
+	node.warns = true
 	return node
 
 

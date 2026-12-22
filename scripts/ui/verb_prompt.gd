@@ -13,8 +13,8 @@ const FONT_SIZE: int = 28
 const OUTLINE_PX: int = 8
 ## [PLACEHOLDER] The label is never closer than this to the screen edge.
 const EDGE_PX: float = 24.0
-## Place labels (TunnelLook.label) join this group so a prompt can move them aside.
-const PLACE_LABEL_GROUP: StringName = &"place_label"
+## Place signs (ZoomLabel) join this group so a prompt can move them aside.
+const PLACE_LABEL_GROUP: StringName = ZoomLabel.GROUP
 ## [PLACEHOLDER] How far past the prompt's box a label still counts as under it, px.
 const LABEL_CLEAR_PX: float = 12.0
 
@@ -94,19 +94,13 @@ func _clear_labels_under() -> void:
 	if label_camera != null and is_instance_valid(label_camera) and is_inside_tree():
 		var box := Rect2(position, size)
 		for node: Node in get_tree().get_nodes_in_group(PLACE_LABEL_GROUP):
-			var label := node as Label3D
+			var label := node as ZoomLabel
 			if label == null or not label.is_inside_tree() or not (label.visible or _hidden_labels.has(label)):
 				continue
-			var at: Vector3 = label.global_position
-			if label_camera.is_position_behind(at):
+			if label_camera.is_position_behind(label.global_position):
 				continue
-			var px: Vector2 = label_origin + label_camera.unproject_position(at)
-			var lines: PackedStringArray = label.text.split("\n")
-			var width: float = 0.0
-			for line: String in lines:
-				width = maxf(width, line.length() * label.font_size * 0.6)
-			var label_size := Vector2(width, lines.size() * label.font_size * 1.2) * label.pixel_size / metres_per_px()
-			if label_under(box, px, label_size):
+			var words: Rect2 = label.box_on(label_camera)
+			if label_under(box, label_origin + words.get_center(), words.size):
 				now.append(label)
 	for label: Label3D in _hidden_labels:
 		if is_instance_valid(label) and not now.has(label):
@@ -114,17 +108,6 @@ func _clear_labels_under() -> void:
 	for label: Label3D in now:
 		label.visible = false
 	_hidden_labels = now
-
-
-## Metres per screen pixel of the world camera's view (orthographic size is the view
-## height in metres).
-func metres_per_px() -> float:
-	if label_camera == null:
-		return 1.0
-	var view_h: float = limit.y if limit != Vector2.ZERO else get_parent_area_size().y
-	if label_camera.projection == Camera3D.PROJECTION_ORTHOGONAL and view_h > 0.0:
-		return label_camera.size / view_h
-	return 0.02
 
 
 ## Marks `screen` (pixels, in this label's parent) with the prompt. Hidden while
