@@ -5,6 +5,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
@@ -427,8 +428,8 @@ func test_the_pump_commands_are_on_the_list_and_the_protocol_moved() -> String:
 	for action: StringName in [&"buy_pump", &"use_pump", &"move_rover_aquifer"]:
 		if not action in FarmCommands.ACTIONS:
 			return "%s is not a command." % action
-	if CoopSession.PROTOCOL != 145:
-		return "The protocol is %d, not 145." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 	var gs: GameStateScript = _state()
 	gs.credits = 500
 	_at_crate(gs)

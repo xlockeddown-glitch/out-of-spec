@@ -2,12 +2,14 @@ extends RefCounted
 ## ZoneScatter 2 (slice 96): small clutter with no collision in the Phobos, Deimos,
 ## Valles Marineris and Olympus Mons hubs, plus Valles depths from 2 down.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const SEEDS: Array[int] = [7, 99, 424242]
 const DAYS: Array[int] = [0, 5]
 const ZONES: Array[String] = ["phobos", "deimos", "valles_marineris", "olympus_caves"]
 const FAR_ZONES: Array[String] = ["valles_marineris", "olympus_caves"]
 const MOON_ZONES: Array[String] = ["phobos", "deimos"]
-const PROTOCOL: int = 145
+const PROTOCOL: int = ProtocolPin.EXPECTED
 const SCENES: Array[String] = [
 	"res://scripts/world/phobos_hub.gd",
 	"res://scripts/world/deimos_hub.gd",

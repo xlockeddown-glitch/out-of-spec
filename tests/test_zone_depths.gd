@@ -3,6 +3,7 @@ extends RefCounted
 ## (docs/design/zones.md section 13, build step 9). Every number is a [PLACEHOLDER].
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
@@ -328,8 +329,8 @@ func test_a_repaired_lift_and_the_deepest_depth_are_saved_and_checked() -> Strin
 		junk["deepest_depth"] = bad
 		if gs.farm_dict_problem(junk) == "":
 			problems.append("A bad deepest_depth was accepted: %s" % [bad])
-	if CoopSession.PROTOCOL != 145:
-		problems.append("The protocol is %d, not 145." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED])
 	gs.free()
 	back.free()
 	old.free()

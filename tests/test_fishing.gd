@@ -5,6 +5,7 @@ extends RefCounted
 ## and the clock is put back.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const ME: String = "player_1"
 const AREAS: Array[String] = ["aquifer_crawl", "ice_crawl", "lava_crawl", "mine_crawl"]
 
@@ -454,7 +455,7 @@ func test_fish_ids_stay_with_their_fish_after_another_is_taken() -> String:
 
 
 func test_the_protocol_is_120() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d, expected 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, expected %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 func test_a_guest_keeps_the_reply_and_json_round_trips_the_log() -> String:

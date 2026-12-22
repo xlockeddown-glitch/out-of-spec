@@ -5,6 +5,7 @@ extends RefCounted
 ## Every number is a [PLACEHOLDER].
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const SEED := 424242
 const ZONE: String = "flooded_aquifer"
@@ -794,6 +795,6 @@ func test_each_depth_is_a_little_darker_with_no_new_lights() -> String:
 # --- Nothing new on the wire ------------------------------------------------------------
 
 func test_the_protocol_did_not_move_for_depths_two_to_six() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "Expected protocol 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	return ""
