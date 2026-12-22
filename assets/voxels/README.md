@@ -163,6 +163,18 @@ Rocks: each rock is a `StaticBody3D` on `collision_layer = 5` (world + signal_oc
 | `polar_ice_spire.glb` | Frost Flats pond and ridge |
 | `polar_frost_drift.glb` | Frost Flats snow banks |
 
+## The shuttle (slice 413)
+
+The Tubby Hopper, cute look only: the classic look draws `ShuttleModel.BOXES` instead. All five are smooth meshes, not voxels, written straight to `assets/voxels_cute/` by `python tools/voxgen/cute413_shuttle.py`. Their unit is 1 m, their origin is the middle of the pad at ground level, the nose is +X and the door is on +Z.
+
+| File | What | Notes |
+|---|---|---|
+| `env_shuttle.glb` | The ship (`ShuttleModel`): at Phobos, Deimos, the Belt and Frostline Base, and at 0.7 size on the farm's Landing Field (`PadShuttle`) | Parts that move, each by its own node name: `door`, `legs`, `bubble` (in the level on the roof), `pod_a` / `pod_b` with `emit_thruster_a` / `_b` and `emit_flame_a` / `_b`, and the eyelids `lid_a` / `lid_b` over the headlamps. Lamps: the `emit_*` parts. |
+| `env_shuttle_dock.glb` | The step under the door and the cargo behind the ship, on the hubs' pads | Fills the wings' two collision boxes, so nothing solid is unseen. |
+| `env_shuttle_hats.glb` | What the ship wears: a different hat at each of its five stops (`ShuttleModel.suit`) | One part `hat_<stop>` for each, in the ship's own frame; only the stop's own is shown (`"hat"` in `MoonLook.*_PAD`). `emit_hat_phobos` is the hard hat's lamp. |
+| `env_shuttle_pad.glb` | The hubs' landing pad (`MoonLook.add_lander_pad`), and small on the farm's slab (`LandingDressing`) | The deck's top is 0.1 m up, as the classic drum's is. Its materials are named by their colours; `MoonLook.cute_pad` repaints the plates and marks per place (`*_PAD`) and adds the stop's number as dots. No collision. |
+| `env_shuttle_drift.glb` | What the thrusters blew up against the pad's rim, at the hubs (`MoonLook._add_drift`) | Three drifts, `drift_a` to `drift_c`, each with its `stones_*`; a place has its own pick of them (`"drifts"` in `MoonLook.*_PAD`). Pale in the file and tinted per place: grit on the moons and the Belt, snow at Frostline Base. It keeps off the trails and the door side. No collision. |
+
 ## Environment props and season variants (slice 263)
 
 Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and built with `python tools/voxgen/build_new_sheets.py <name>[:<voxel_m>]` (0.1 m voxels unless noted; origin at ground level, front facing −Z). No grid needed fixes: every one has even rows and a single connected body. Slice 264 places them.

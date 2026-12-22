@@ -68,7 +68,16 @@ func _world_xz_rect(mi: MeshInstance3D) -> Rect2:
 	return Rect2(min_x, min_z, max_x - min_x, max_z - min_z)
 
 
+## Both looks: only the cute pad, with lamps of its own, leaves the row of small lit boxes out.
 func test_starfield_and_second_pass_props_are_deterministic() -> String:
+	for cute: bool in [false, true]:
+		var problem: String = preload("res://tests/helpers/look.gd").with_look(cute, _second_pass_problem.bind(cute))
+		if problem != "":
+			return "%s look: %s" % ["Cute" if cute else "Classic", problem]
+	return ""
+
+
+func _second_pass_problem(cute: bool) -> String:
 	var checks: Array[Dictionary] = [
 		{
 			"scene": SceneSwitcher.PHOBOS_SCENE,
@@ -107,8 +116,8 @@ func test_starfield_and_second_pass_props_are_deterministic() -> String:
 					break
 				var snap_a: Array[String] = _snapshot_node(a)
 				var snap_b: Array[String] = _snapshot_node(b)
-				if snap_a.is_empty():
-					problem = "%s node '%s' produced no meshes." % [scene_path, node_name]
+				if snap_a.is_empty() != (cute and node_name == "PadEdgeLights"):
+					problem = "%s node '%s' has the wrong number of meshes." % [scene_path, node_name]
 					break
 				if snap_a != snap_b:
 					problem = "%s node '%s' was not deterministic across builds." % [scene_path, node_name]
@@ -283,7 +292,46 @@ func test_new_props_keep_clear_of_spots_and_camp_footprint() -> String:
 	return problem
 
 
+## The outposts' suns throw shadows in the cute look only, and never one from a star or from Mars.
+func test_the_sun_throws_shadows_but_the_sky_does_not() -> String:
+	for cute: bool in [false, true]:
+		var problem: String = preload("res://tests/helpers/look.gd").with_look(cute, _shadow_problem.bind(cute))
+		if problem != "":
+			return "%s look: %s" % ["Cute" if cute else "Classic", problem]
+	return ""
+
+
+func _shadow_problem(cute: bool) -> String:
+	for path: String in SceneSwitcher.HUB_SCENES:
+		var hub: Node = _open(path)
+		var problem: String = ""
+		if (hub.get_node("Sun") as DirectionalLight3D).shadow_enabled != cute:
+			problem = "%s: the sun's shadows are wrong." % path
+		var sky: Array[MeshInstance3D] = []
+		for sky_name: String in ["Starfield", "MarsHorizonGlow", "Mars"]:
+			if hub.has_node(sky_name):
+				_collect_meshes(hub.get_node(sky_name), sky)
+		if sky.is_empty():
+			problem = "%s has no sky." % path
+		for mesh: MeshInstance3D in sky:
+			if mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				problem = "%s: '%s' throws a shadow on the deck." % [path, mesh.get_parent().name]
+		_drop(hub)
+		if problem != "":
+			return problem
+	return ""
+
+
+## Both looks: the classic pad has its row of small lit boxes, the cute one lamps of its own instead.
 func test_light_budget_and_pad_edge_lights_have_no_omnilights() -> String:
+	for cute: bool in [false, true]:
+		var problem: String = preload("res://tests/helpers/look.gd").with_look(cute, _light_problem.bind(cute))
+		if problem != "":
+			return "%s look: %s" % ["Cute" if cute else "Classic", problem]
+	return ""
+
+
+func _light_problem(cute: bool) -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
 	var p_lights: int = _count_type(phobos, "OmniLight3D")
@@ -302,8 +350,10 @@ func test_light_budget_and_pad_edge_lights_have_no_omnilights() -> String:
 				var mat := mi.material_override as StandardMaterial3D
 				if mat != null and mat.emission_enabled:
 					emissive_count += 1
-			if emissive_count != 8:
-				problem = "PhobosHub PadEdgeLights expected 8 emissive boxes, got %d." % emissive_count
+			if emissive_count != (0 if cute else 8):
+				problem = "PhobosHub PadEdgeLights has the wrong number of emissive boxes: %d." % emissive_count
+			elif cute and phobos.find_child("emit_pad", true, false) == null:
+				problem = "PhobosHub's pad has no lamps."
 	_drop(phobos)
 	if problem != "":
 		return problem
@@ -325,8 +375,10 @@ func test_light_budget_and_pad_edge_lights_have_no_omnilights() -> String:
 				var mat := mi.material_override as StandardMaterial3D
 				if mat != null and mat.emission_enabled:
 					emissive_count += 1
-			if emissive_count != 6:
-				problem = "DeimosHub PadEdgeLights expected 6 emissive boxes, got %d." % emissive_count
+			if emissive_count != (0 if cute else 6):
+				problem = "DeimosHub PadEdgeLights has the wrong number of emissive boxes: %d." % emissive_count
+			elif cute and deimos.find_child("emit_pad", true, false) == null:
+				problem = "DeimosHub's pad has no lamps."
 	_drop(deimos)
 	if problem != "":
 		return problem
