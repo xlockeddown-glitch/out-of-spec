@@ -127,7 +127,18 @@ var _waiting_side: Dictionary = {}
 var _round_helpers: Dictionary = {}
 
 
+## The functions of each script a farm or this node has had: script instance id to
+## { name: the engine's record of it }. By script, because tests give other farms, and by
+## id, so that no script is kept alive. The records are read-only: every command shares them.
+static var _method_tables: Dictionary = {}
+## How many tables were built; only the tests read it.
+static var _tables_built: int = 0
+
+
 func _ready() -> void:
+	# While the game starts, so that the first press doesn't wait for them.
+	_methods_of(get_script() as GDScript)
+	_methods_of(_farm().get_script() as GDScript)
 	CoopSession.player_left.connect(clear_round_helpers)
 	GameState.farm_loaded.connect(clear_round_helpers.bind(""))
 
@@ -597,10 +608,24 @@ func _own_count(action: StringName) -> int:
 
 func _method(action: StringName) -> Dictionary:
 	var doer: Node = self if action in DONE_HERE else _farm()
-	for method: Dictionary in (doer.get_script() as GDScript).get_script_method_list():
-		if method["name"] == action:
-			return method
-	return {}
+	return _methods_of(doer.get_script() as GDScript).get(action, {})
+
+
+## `script`'s own functions by name. The engine builds a new list of them each time it is
+## asked, and GameState's is long, so every script is asked once.
+static func _methods_of(script: GDScript) -> Dictionary:
+	var id: int = script.get_instance_id()
+	if not _method_tables.has(id):
+		_tables_built += 1
+		var table: Dictionary = {}
+		for method: Dictionary in script.get_script_method_list():
+			var called := StringName(method["name"])
+			if not table.has(called): # the first is the script's own, before its parents'
+				(method["args"] as Array).make_read_only()
+				method.make_read_only()
+				table[called] = method
+		_method_tables[id] = table
+	return _method_tables[id]
 
 
 func _farm() -> Node:
