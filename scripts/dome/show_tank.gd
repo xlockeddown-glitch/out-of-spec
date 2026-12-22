@@ -62,6 +62,7 @@ static func make(species_id: String) -> ShowTank:
 	var size: Array = SpecialPets.row(species_id)["inside_m"]
 	made.inside = Vector3(float(size[0]), float(size[1]), float(size[2]))
 	made._build()
+	made._set_places()
 	return made
 
 
@@ -121,6 +122,18 @@ func _keep_habits(delta: float) -> void:
 			hip.rotation.x = 0.0
 
 
+## Her two places, once the tank is furnished.
+func _set_places() -> void:
+	_by_night = spider.transform
+	_by_day = _by_night
+	match id:
+		"goliath_birdeater":
+			# Under the slab, in the mouth of her burrow, with her front legs out.
+			_by_day = Transform3D(Basis(Vector3.UP, 0.25).scaled_local(spider.scale), _on_floor(-0.27, 0.05))
+		"gooty_sapphire":
+			_by_day.origin.y = floor_y() + inside.y * 0.7  # over the hole, in her web
+
+
 # --- The tank ------------------------------------------------------------------
 
 func _build() -> void:
@@ -159,14 +172,6 @@ func _build() -> void:
 			_furnish_trunk()
 		"greenbottle_blue":
 			_furnish_log()
-	_by_night = spider.transform
-	_by_day = _by_night
-	match id:
-		"goliath_birdeater":
-			# Under the slab, in the mouth of her burrow, with her front legs out.
-			_by_day = Transform3D(Basis(Vector3.UP, 0.25).scaled_local(spider.scale), _on_floor(-0.27, 0.05))
-		"gooty_sapphire":
-			_by_day.origin.y = floor_y() + inside.y * 0.7  # over the hole, in her web
 
 
 func _on_floor(x: float, z: float) -> Vector3:
