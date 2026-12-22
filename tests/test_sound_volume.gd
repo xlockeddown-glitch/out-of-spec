@@ -39,19 +39,19 @@ func _loud() -> float:
 func test_the_slider_is_heard_at_once_and_kept_for_the_next_start() -> String:
 	return await _with_settings(func(pause: PauseUI) -> String:
 		pause.open()
-		if pause._volume.value != 100.0 or pause._volume_label.text != "100 %":
-			return "A new player does not start at full volume: %s" % pause._volume.value
+		if pause._rows.volume.value != 100.0 or pause._rows.volume_label.text != "100 %":
+			return "A new player does not start at full volume: %s" % pause._rows.volume.value
 		for step: Array in [[40.0, "40 %"], [0.0, "Off"], [65.0, "65 %"]]:
-			pause._volume.value = step[0]
+			pause._rows.volume.value = step[0]
 			if not is_equal_approx(_loud(), step[0] / 100.0):
 				return "At %s the game plays at %s" % [step[0], _loud()]
-			if pause._volume_label.text != step[1]:
-				return "At %s the label says %s" % [step[0], pause._volume_label.text]
+			if pause._rows.volume_label.text != step[1]:
+				return "At %s the label says %s" % [step[0], pause._rows.volume_label.text]
 		await _tree().process_frame
 		await _tree().process_frame
-		var row: Control = pause._volume.get_parent()
-		if row.size.y > 40.0 or pause._volume.size.x < 150.0:
-			return "The row is squashed: %s, slider %s" % [row.size, pause._volume.size]
+		var row: Control = pause._rows.volume.get_parent()
+		if row.size.y > 40.0 or pause._rows.volume.size.x < 150.0:
+			return "The row is squashed: %s, slider %s" % [row.size, pause._rows.volume.size]
 		if FileAccess.file_exists(FILE):
 			return "The slider wrote the file before the menu closed"
 		pause.close()
@@ -62,13 +62,13 @@ func test_the_slider_is_heard_at_once_and_kept_for_the_next_start() -> String:
 		if not is_equal_approx(_loud(), 0.65):
 			return "The next start plays at %s, not 0.65" % _loud()
 		pause.open()
-		return "" if pause._volume.value == 65.0 else "The menu reopened at %s" % pause._volume.value)
+		return "" if pause._rows.volume.value == 65.0 else "The menu reopened at %s" % pause._rows.volume.value)
 
 
 func test_quitting_from_the_open_menu_keeps_the_volume() -> String:
 	return await _with_settings(func(pause: PauseUI) -> String:
 		pause.open()
-		pause._volume.value = 30.0
+		pause._rows.volume.value = 30.0
 		_tree().root.remove_child(pause)
 		GameSettings.reset()
 		return "" if is_equal_approx(GameSettings.sound_volume(), 0.3) else "Quitting lost the volume: %s" % GameSettings.sound_volume())
@@ -77,26 +77,26 @@ func test_quitting_from_the_open_menu_keeps_the_volume() -> String:
 func test_a_sample_plays_per_key_step_but_only_on_release_of_a_drag() -> String:
 	return await _with_settings(func(pause: PauseUI) -> String:
 		pause.open()
-		pause._volume.drag_started.emit()
-		pause._volume.value = 50.0
-		if pause._sample.playing:
+		pause._rows.volume.drag_started.emit()
+		pause._rows.volume.value = 50.0
+		if pause._rows.sample.playing:
 			return "The sample plays during the drag"
-		pause._volume.drag_ended.emit(true)
-		if not pause._sample.playing:
+		pause._rows.volume.drag_ended.emit(true)
+		if not pause._rows.sample.playing:
 			return "No sample on release"
-		pause._sample.stop()
-		pause._volume.grab_focus()
+		pause._rows.sample.stop()
+		pause._rows.volume.grab_focus()
 		for action: StringName in [&"ui_left", &"ui_right"]:
-			var before: float = pause._volume.value
+			var before: float = pause._rows.volume.value
 			var event := InputEventAction.new()
 			event.action = action
 			event.pressed = true
 			_tree().root.push_input(event)
-			if pause._volume.value == before:
+			if pause._rows.volume.value == before:
 				return "%s does not move the focused slider" % action
-			if not pause._sample.playing:
+			if not pause._rows.sample.playing:
 				return "No sample after %s" % action
-			pause._sample.stop()
+			pause._rows.sample.stop()
 		return "")
 
 

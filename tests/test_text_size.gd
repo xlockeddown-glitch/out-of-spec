@@ -118,13 +118,13 @@ func test_a_pad_picks_it_in_the_pause_menu() -> String:
 		holder.add_child(panel)
 		panel.open()
 		await _frames()
-		if panel._text_size_label.text != "Text size: Normal" or not panel._text_size_buttons[0].button_pressed:
-			return "It must say Normal at first, got '%s'." % panel._text_size_label.text
-		panel._volume.grab_focus()
+		if panel._rows.text_size_label.text != "Text size: Normal" or not panel._rows.text_size_keys[0].button_pressed:
+			return "It must say Normal at first, got '%s'." % panel._rows.text_size_label.text
+		panel._rows.volume.grab_focus()
 		pad._pad(JOY_BUTTON_DPAD_DOWN)
-		if not pad._focus() in panel._text_size_buttons:
+		if not pad._focus() in panel._rows.text_size_keys:
 			return "Down from the volume must go to the text size, went to %s." % pad._focus()
-		var largest: Button = panel._text_size_buttons.back()
+		var largest: Button = panel._rows.text_size_keys.back()
 		for i: int in 3:
 			if pad._focus() != largest:
 				pad._pad(JOY_BUTTON_DPAD_RIGHT)
@@ -132,8 +132,8 @@ func test_a_pad_picks_it_in_the_pause_menu() -> String:
 		await _frames()
 		if not is_equal_approx(_tree().root.content_scale_factor, LARGEST) or GameSettings.text_size() != LARGEST:
 			return "A on Largest must make it %s." % LARGEST
-		if pad._focus() != largest or not largest.button_pressed or panel._text_size_label.text != "Text size: Largest":
-			return "The key must keep the focus and the row must say Largest, got '%s'." % panel._text_size_label.text
+		if pad._focus() != largest or not largest.button_pressed or panel._rows.text_size_label.text != "Text size: Largest":
+			return "The key must keep the focus and the row must say Largest, got '%s'." % panel._rows.text_size_label.text
 		var out: String = _outside(panel)
 		if out != "":
 			return out
@@ -143,7 +143,7 @@ func test_a_pad_picks_it_in_the_pause_menu() -> String:
 		panel.close()
 		GameSettings.set_text_size(1.15)
 		panel.open()
-		return "" if panel._text_size_label.text == "Text size: Larger" else "Opened again it must say what is kept.")
+		return "" if panel._rows.text_size_label.text == "Text size: Larger" else "Opened again it must say what is kept.")
 	_tree().paused = false
 	return problem
 
