@@ -108,6 +108,12 @@ static func body_font() -> Font:
 	return _body_font
 
 
+## Whether the display font draws anything at `font_size`. A pixel font is drawn at whole
+## multiples of its design size, and half of that or less rounds to none: blank text.
+static func display_font_shows(font_size: int) -> bool:
+	return display_pixel_size <= 0 or font_size * 2 > display_pixel_size
+
+
 ## Forgets the built themes, so the next call reads the font paths again.
 ## Panels already themed keep their old one.
 static func reset() -> void:
