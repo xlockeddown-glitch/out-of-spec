@@ -13,6 +13,10 @@ func test_starts_clean() -> String:
 		return "a player from the last file is still away in a zone"
 	if GameState.odalys_mug_sent:
 		return "the last file's mug is still in the dome"
+	if not GameState.camps_open.is_empty() or not GameState.player_skill_xp.is_empty() or not GameState.last_cal_records.is_empty():
+		return "the live farm kept the last file's camp, skill experience or calibration"
+	if GameState.credits >= 12345:
+		return "the live farm kept the last file's money: %d CR" % GameState.credits
 	if GameState.steering.error != 0.0:
 		return "the steering kept the last file's drift of %.2f" % GameState.steering.error
 	if ZoneDepth.arrive_pending:

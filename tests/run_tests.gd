@@ -14,15 +14,13 @@ const TestFilter: GDScript = preload("res://tests/helpers/test_filter.gd")
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
-## State the runner puts back before each file: it notes these once and restores them. An
-## autoload's variables, or a script's static ones by its path. Only these four groups are
-## reset, so a file can still be affected by other state an earlier file left (credits,
-## quests, the phone log and more); no test result depended on those in the runs so far.
-## `--shuffle` mixes the order to look for one that does.
+## State the runner puts back before each file, beside the live farm (GameState, see _farm_values):
+## it notes these once and restores them. An autoload's variables, or a script's static ones by
+## its path. Other state is not reset, so a file can still be affected by what an earlier one
+## left. `--shuffle` mixes the order to look for a result that depends on it.
 const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
 	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
-	"GameState": [&"rover_transforms", &"player_places", &"odalys_mug_sent", &"quest_state", &"player_quest_state", &"camps_open", &"hut_state", &"hut_secret", &"hut_holder", &"credential_state", &"credential_secret", &"second_state", &"second_secret"],
 	"res://scripts/world/zone_depth.gd": [&"arrive_pending"],
 }
 
@@ -158,8 +156,9 @@ func _run_tests() -> void:
 		return
 	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
 	# Some tests move the game clock, tie it to a pretend host or leave a player on foot.
-	# Moving the clock past a morning also hands the live farm its new quests, and a quest can open a camp.
-	# These few values (RESET_PER_FILE, and held input actions) are put back before each file.
+	# Moving the clock past a morning also hands the live farm its new quests, camps, jobs and
+	# skill experience, so the whole farm goes back to a new one, as when the file runs alone.
+	# That, the few values in RESET_PER_FILE and held input actions are put back before each file.
 	# Other state is not reset, so a result can still depend on which files ran before it.
 	var start: Dictionary = {}
 	for owner_name: String in RESET_PER_FILE:
@@ -171,15 +170,20 @@ func _run_tests() -> void:
 				failed += 1
 				continue
 			var value: Variant = holder.get(property)
-			start[[holder, property]] = value.duplicate(true) if value is Dictionary or value is Array else value
+			start[[holder, property]] = _copy(value)
+	var farm: Node = root.get_node(^"GameState")
+	var farm_values: Dictionary = _farm_values(farm)
+	if farm_values.is_empty():
+		print("FAIL the runner cannot reset GameState: it found no variables")
+		failed += 1
+	for property: StringName in farm_values:
+		start[[farm, property]] = farm_values[property]
 	# The instruments are objects, so their state goes back through their own dictionaries.
 	# Steering drift that one file left behind turned the rover in the next.
-	var farm: Node = root.get_node(^"GameState")
 	var start_sensors: Dictionary = farm.call(&"sensors_to_dict")
 	for file: String in files:
 		for key: Array in start:
-			var value: Variant = start[key]
-			(key[0] as Object).set(key[1], value.duplicate(true) if value is Dictionary or value is Array else value)
+			(key[0] as Object).set(key[1], _copy(start[key]))
 		farm.call(&"sensors_from_dict", start_sensors)
 		# A test that pressed a button and never let go would steer the next file's menus.
 		for action: StringName in InputMap.get_actions():
@@ -259,6 +263,31 @@ func _run_tests() -> void:
 	if not shuffle.is_empty():
 		print("MIXED ORDER: --shuffle=%s gives this order again." % shuffle)
 	_finish(1 if failed > 0 else 0)
+
+
+## Every variable of the live farm that is plain data, copied. Those that hold an object (the
+## instruments, the random generator, other autoloads) are left alone.
+func _farm_values(farm: Node) -> Dictionary:
+	var values: Dictionary = {}
+	for property: Dictionary in farm.get_property_list():
+		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+			continue
+		var name: StringName = StringName(property["name"])
+		if _is_plain(farm.get(name)):
+			values[name] = _copy(farm.get(name))
+	return values
+
+
+static func _is_plain(value: Variant) -> bool:
+	if value is Dictionary:
+		return _is_plain(value.keys()) and _is_plain(value.values())
+	if value is Array:
+		return value.all(_is_plain)
+	return not typeof(value) in [TYPE_OBJECT, TYPE_CALLABLE, TYPE_SIGNAL]
+
+
+static func _copy(value: Variant) -> Variant:
+	return value.duplicate(true) if value is Dictionary or value is Array else value
 
 
 ## Runs one test method. Returns "" on a pass, else the reason it failed. A test fails if
