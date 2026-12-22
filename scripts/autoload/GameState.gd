@@ -593,6 +593,10 @@ var certainty_state: Dictionary = {}
 var certainty_stage: String:
 	get:
 		return CertaintyCase.stage_of(self)
+## Its collapse (CollapseCase): "", then wonky, then folded.
+var collapse_stage: String:
+	get:
+		return CollapseCase.stage_of(self)
 ## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
 var certainty_log: Array[Dictionary]:
 	get:
@@ -1481,7 +1485,7 @@ const NOT_SAVED: Array[String] = [
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
-	"certainty_stage", "certainty_log",
+	"certainty_stage", "certainty_log", "collapse_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -7410,6 +7414,9 @@ func _run_master_audit(day: int) -> void:
 			SP811.integer(morning), SP811.integer(MASTER_AUDIT_MORNINGS)])
 		oirm_changed.emit()
 		return
+	var peeled: String = CollapseCase.vance(self)
+	if peeled != "":
+		post_phone(peeled)
 	var first_pass: bool = not master_audit_passed
 	master_audit_passed = true
 	master_audit = {
@@ -17640,6 +17647,11 @@ func pet_quest_complete(player_id: String) -> void:
 ## Certainty Plus, by the dome's radio (CertaintyCase): hear, subscribe or cancel.
 func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return CertaintyCase.do_step(self, player_id, job)
+
+
+## The walk-in at the airlock (CollapseCase): take what they brought, or decline.
+func walk_in_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return CollapseCase.do_step(self, player_id, job)
 
 
 ## Host: its quests may be offered or move on at once.

@@ -1090,7 +1090,15 @@
       "steps": [
         {"id": "folder", "text": "Take 8 traceable as-founds from under Certainty Plus stickers. Your own instruments count, and so do customers' items from the job board.", "check": "count", "log": "certainty_log", "where": {"traceable": true}, "at_least": 8, "ever": true}
       ],
-      "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask. [PLACEHOLDER]"} }
+      "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask. [PLACEHOLDER]"} },
+    {"id": "mass_approx", "kind": "story", "giver": "odalys", "title": "Mass: Approx.", "scope": "farm", "gates": {"quest_done": "all_gauges_are_fine"},
+      "_note": "The collapse (docs/design/story-acts, slice 12). CollapseCase brings it and ends it: after some walk-ins, or after some mornings with none, so it can't get stuck. [PLACEHOLDER] words and pay.",
+      "offer": {"when": "state_is", "state": "collapse_stage", "is": ["wonky"]},
+      "offer_line": "People are walking to your airlock with their instruments, one a day. You may help them or not. I would, but I'm in orbit, and I'm biased. [PLACEHOLDER]",
+      "steps": [
+        {"id": "walk_ins", "text": "Until Certainty Plus folds, take in what the walk-ins bring to the airlock and give it a traceable calibration. Nobody has to be helped.", "check": "state_is", "state": "collapse_stage", "is": ["folded"]}
+      ],
+      "rewards": {"lab_xp": 120, "quest_points": 1, "phone": "They've taken the sign down. Someone has written 'approx.' on the wall where it was. I have asked that it stay. [PLACEHOLDER]"} }
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",

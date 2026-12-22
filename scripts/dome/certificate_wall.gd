@@ -156,6 +156,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 			"_order": 0,
 			"_index": audits.size(),
 		})
+	var island: Dictionary = CollapseCase.wall(farm)
+	if not island.is_empty():
+		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })
 	entries.sort_custom(_sort_oldest_first)
 	var out: Array[Dictionary] = []
 	for item: Dictionary in entries:

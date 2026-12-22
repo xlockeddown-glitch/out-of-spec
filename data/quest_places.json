@@ -115,7 +115,8 @@
     "larder": { "colony": "cal_lab", "tolerance": "cal_lab", "crate": "cal_lab", "fly": "shuttle_terminal", "dock": "shuttle_terminal", "calibrate": "shuttle_terminal", "release": "shuttle_terminal" },
     "larder_export": { "harvest": "shuttle_terminal", "export": "shuttle_terminal" },
     "all_gauges_are_fine": { "answer": "cal_lab" },
-    "presumed_innocent": { "folder": "cal_lab" }
+    "presumed_innocent": { "folder": "cal_lab" },
+    "mass_approx": { "walk_ins": "cal_lab" }
   },
   "finds": {
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },

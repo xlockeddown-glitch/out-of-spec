@@ -1,6 +1,8 @@
 {
   "_note": "Certainty Plus, the Stickers (docs/design/story-acts, slice 11). An invented company that sells green stickers. Every number and every line is [PLACEHOLDER]. model: PRICE is CR a morning. DAYS_AFTER is how many mornings after Calibrating Chet it calls, once the lab is BAND. WARN_TIER is the Drift Exposure tier Dr. Lin speaks up at (2 is WONKY, the first past WOBBLY). PAY_FACTOR is what a customer pays over the board for an item that came with a sticker. SPREAD is how far those items' as-founds spread: one standard deviation, as a share of the tolerance. The company may claim what it likes, in quotation marks. No line in the game's own voice may say that a sticker changes an instrument, an error, an uncertainty or a due day.",
   "model": { "PRICE": 40, "DAYS_AFTER": 2, "WARN_TIER": 2, "PAY_FACTOR": 1.25, "SPREAD": 0.9 },
+  "collapse": { "DAYS_AFTER_CALL": 10, "AUDIT_LEAD": 3, "WALK_INS": 4, "MORNINGS": 10 },
+  "_collapse_note": "The collapse (slice 12). Every number and every line is [PLACEHOLDER]. DAYS_AFTER_CALL: mornings from the answered call to the collapse. AUDIT_LEAD: the next audit is at least this many days off that morning, so there is time to redo what is recalled. It ends the morning after WALK_INS walk-ins have a traceable calibration, or after MORNINGS mornings. walk_ins: who may stand at the airlock, one a day in this order; what they carry is a job from economy.json, so no line may name an instrument.",
   "band": "Trusted",
   "sticker": "Sticker says “PRESUMED IN TOLERANCE. Next due: N/A”",
   "not_host": "Only the host’s farm can do that.",
@@ -76,5 +78,57 @@
   "ui_folder_row": "Day %s, %s. %s",
   "ui_folder_more": "And %s before these.",
   "found_one": "1 as-found",
-  "found_many": "%s as-founds"
+  "found_many": "%s as-founds",
+  "collapse_dispatch": "DISPATCH: Good morning! Every instrument Certainty Plus ever put a sticker on is suspect as of 06:00, all over the colony. Doors, scales, rovers. Please enjoy your approximate Tuesday. Warmly, Dispatch.",
+  "collapse_company": "CERTAINTY PLUS: “We are experiencing a high volume of certainty.” Subscriptions are closed.",
+  "collapse_recall": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since: suspect. Redo it before the audit on day %s and nothing is fined for the recall.",
+  "collapse_recall_many": "RECALL: %s wore Certainty Plus stickers and nobody has calibrated them since: suspect. Redo them before the audit on day %s and nothing is fined for the recall.",
+  "collapse_redone": "LIN: I went through your stickers. Each one came off for a real calibration, so none of yours is suspect. I checked twice, I enjoyed it.",
+  "collapse_island": "LIN: None of yours ever wore one, and none of yours is overdue. From orbit we must be one small green dot.",
+  "collapse_never": "LIN: None of yours ever wore one, so nothing of yours was recalled. What is overdue here was overdue honestly.",
+  "door_arrived": "AT THE AIRLOCK: %s, with %s. They saw your lights on. They leave at 06:00, and nobody minds if you’re busy.",
+  "door_verb": "Talk to %s",
+  "door_title": "At the airlock",
+  "door_offer": "%s: %s CR, by day %s. It’s a job like the board’s, for a little more. The as-found goes in the folder.",
+  "door_problem": "The lab can’t take it today: %s",
+  "door_take": "Take it in",
+  "door_decline": "Not today",
+  "door_nobody": "Nobody is waiting.",
+  "door_declined": "“No harm done. I’ll look at it and guess, like everybody else.”",
+  "door_far": "Walk up to them first.",
+  "door_on_foot": "Get out and walk up to them.",
+  "folded": "CERTAINTY PLUS: This number is no longer certain.",
+  "folded_count_one": "DISPATCH: Certainty Plus has folded. The doors work, the scales commit to a number, and 1 instrument in the colony is right because you checked it. Warmly, Dispatch.",
+  "folded_count_many": "DISPATCH: Certainty Plus has folded. The doors work, the scales commit to a number, and %s instruments in the colony are right because you checked them. Warmly, Dispatch.",
+  "folded_none": "DISPATCH: Certainty Plus has folded. The doors work and the scales commit to a number. Orbit sent people. Warmly, Dispatch.",
+  "wall_one": "The Green Island: 1 walk-in, traceable",
+  "wall_many": "The Green Island: %s walk-ins, all traceable",
+  "vance_folder": "VANCE: BNH instructs me to accept this sticker. I accept it. As evidence. He peels it off, and reads from your folder: %s. %s",
+  "vance_plain": "VANCE: BNH instructs me to accept this sticker. I accept it. As evidence. He peels it off the light switch and puts it in a bag.",
+  "stand_hint_wonky": "A recorded message, on repeat",
+  "stand_hint_folded": "The line is dead",
+  "verb_listen": "Listen",
+  "ui_recording": "The radio",
+  "ui_wonky": [
+    "“You’ve reached Certainty Plus. All our gauges are fine. All gauges are fine. Please hold.” Then a tune, a little flat. Then it starts again.",
+    "Nobody picks up. The subscription is closed and nothing more is charged."
+  ],
+  "ui_folded": [
+    "No recording and no tune, only the hum of an open line. One corner of the card in its window has come unstuck, and there is an older card behind it."
+  ],
+  "ui_suspect": "Yours that wore a sticker and are still suspect",
+  "ui_suspect_none": "Nothing of yours is suspect because of a sticker.",
+  "ui_suspect_row": "%s: recalled day %s",
+  "wonky": {
+    "rover": { "name": "Somebody’s rover", "text": "It was told to turn right on the morning of day %s. It is still turning left. The driver waves each time round." },
+    "scale": { "name": "The canteen scale", "mark": "Mass: approx.", "text": "The display reads “Mass: approx.” Under it, smaller: “Please enjoy your approx. stew.”" },
+    "door": { "name": "Airlock 2, out for repair", "mark": "After you", "text": "“After you,” it says, and slides open on the wrong side. That side is the mop cupboard. It is very polite about it." }
+  },
+  "walk_ins": [
+    { "id": "nell", "name": "Nell Farrow", "line": "“I run the canteen. I asked for three hundred grams and got ‘approx.’ I’ve brought you the thing I need most.”" },
+    { "id": "imre", "name": "Imre Vass", "line": "“I fix the doors. I’ve been through eleven airlocks this morning and nine of them were cupboards. Would you check this one? Take your time, I’m not going back out there.”" },
+    { "id": "hattie", "name": "Hattie Quill", "line": "“Laundry. The sticker says it’s fine. So did the sticker on the dryer.”" },
+    { "id": "oskar", "name": "Oskar Lund", "line": "“Night shift. I’d have come sooner, but the rover only does left.”" },
+    { "id": "teodor", "name": "Teodor Sol", "line": "“I kept the old certificate. It’s from before. I thought you might like to see one.”" }
+  ]
 }

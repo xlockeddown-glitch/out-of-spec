@@ -10,18 +10,20 @@ extends RefCounted
 ## text (TagOut.sticker) and the phone's own line.
 ##
 ## The as-founds taken under a sticker are kept on the rows of cal_log and job_log themselves
-## (`sticker`: SOURCE), so each counts once: records() gives them. For the collapse (slice 12),
+## (`sticker`: SOURCE), so each counts once: records() gives them. For the collapse (CollapseCase),
 ## touched() gives the instruments that have not been calibrated since they last wore one.
 ## Numbers and lines: data/certainty.json.
 
 const TABLE: StringName = &"certainty"
 ## Chet's call and the folder.
-const QUESTS: Array[String] = ["all_gauges_are_fine", "presumed_innocent"]
+const QUESTS: Array[String] = ["all_gauges_are_fine", "presumed_innocent", "mass_approx"]
 const AFTER: String = "calibrating_chet"
 ## What a cal_log or job_log row says in `sticker` when one was on the instrument.
 const SOURCE: String = "certainty_plus"
 const JOBS: Array[String] = ["hear", "subscribe", "cancel"]
 const KEYS: Array[String] = ["called", "heard", "subscribed", "warned", "stickers", "ever"]
+## Not there until they mean something (CollapseCase).
+const LATER_KEYS: Array[String] = [CollapseCase.HEARD_KEY, CollapseCase.KEY]
 const DEFAULTS: Dictionary = { "PRICE": 40.0, "DAYS_AFTER": 2.0, "WARN_TIER": 2.0, "PAY_FACTOR": 1.25, "SPREAD": 0.9 }
 const DAY_MAX: int = 1000000000
 const PAY_STEP: int = 5
@@ -94,7 +96,7 @@ static func is_due(farm: Node, day: int) -> bool:
 
 ## One morning, before the audit: the first call, or the day's charge and stickers.
 static func dawn(farm: Node, day: int) -> void:
-	if FarmCommands.guest:
+	if FarmCommands.guest or CollapseCase.dawn(farm, day):
 		return
 	match stage_of(farm):
 		"":
@@ -153,6 +155,7 @@ static func do_step(farm: Node, who: String, job: String) -> Dictionary:
 	if job == "hear":
 		if not state.heard:
 			state.heard = true
+			state[CollapseCase.HEARD_KEY] = GameClock.get_day_index()
 			_changed(farm)
 		return _reply(true, line("heard"))
 	if stage == "called":
@@ -164,6 +167,8 @@ static func do_step(farm: Node, who: String, job: String) -> Dictionary:
 		return _reply(true, line("cancelled"))
 	if stage == "subscribed":
 		return _reply(true, line("already_on"))
+	if CollapseCase.stage_of(farm) != "":
+		return _reply(false, line("collapse_company"))
 	if farm.credits < price():
 		return _reply(false, line("no_money") % SP811.integer(price()))
 	state.subscribed = true
@@ -288,15 +293,18 @@ static func _with_sticker(template: Dictionary) -> Dictionary:
 ## One offer a day has been withdrawn, and another customer's takes its place, for more than the
 ## first one paid and at least as much for each minute at the bench. If the lab can do the first it
 ## can do the second. With nothing to put in its place, a customer on the board has the sticker.
+## Nobody withdraws anything once the company has collapsed. A customer still has the sticker until
+## the folder is full, so it can always be filled.
 ## Returns the phone's line, or "".
 static func swap_offer(farm: Node, eligible: Array[Dictionary], day: int) -> String:
 	var board: Array = farm.job_board
-	if stage_of(farm) == "" or board.is_empty():
+	var over: bool = CollapseCase.stage_of(farm) != ""
+	if stage_of(farm) == "" or board.is_empty() or over and QuestEngine.is_done(farm, QUESTS[1]):
 		return ""
 	var on_board: Array = board.map(func(job: Dictionary) -> String: return str(job.id))
 	var spare: Array[Dictionary] = eligible.filter(func(job: Dictionary) -> bool:
 		return str(job.id) not in on_board and not _spec(str(job.id)).is_empty())
-	for i: int in board.size():
+	for i: int in 0 if over else board.size():
 		var slot: int = posmod(day + i, board.size())
 		var gone: Dictionary = board[slot]
 		var can_do: bool = farm.job_accept_problem(gone) == ""
@@ -366,7 +374,8 @@ static func problem(raw: Variant) -> String:
 		return BAD
 	if raw.is_empty():
 		return ""
-	if raw.size() != KEYS.size() or not raw.has_all(KEYS) or not raw.called is int or raw.called < 1 or raw.called > DAY_MAX:
+	var later: Array[String] = LATER_KEYS.filter(func(key: String) -> bool: return raw.has(key))
+	if raw.size() != KEYS.size() + later.size() or not raw.has_all(KEYS) or not raw.called is int or raw.called < 1 or raw.called > DAY_MAX:
 		return BAD
 	for key: String in ["heard", "subscribed", "warned"]:
 		if not raw[key] is bool:
@@ -374,5 +383,9 @@ static func problem(raw: Variant) -> String:
 	if not _days_ok(raw.stickers) or not _days_ok(raw.ever):
 		return BAD
 	if raw.subscribed and not raw.heard or not raw.subscribed and not raw.stickers.is_empty():
+		return BAD
+	if raw.has(CollapseCase.HEARD_KEY) and (not raw.heard or not CollapseCase._day_ok(raw[CollapseCase.HEARD_KEY], raw.called)):
+		return BAD
+	if raw.has(CollapseCase.KEY) and not CollapseCase.is_ok(raw[CollapseCase.KEY], raw):
 		return BAD
 	return "" if raw.ever.has_all(raw.stickers.keys()) else BAD

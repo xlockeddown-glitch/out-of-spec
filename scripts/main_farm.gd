@@ -278,6 +278,7 @@ func _ready() -> void:
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
 	_buying_meter = BuyingMeter.build()  # slice 407: BNH's meter by the notice board
 	$WorldView/WorldViewport/World.add_child(_buying_meter)
+	$WorldView/WorldViewport/World.add_child(WonkyColony.new())  # the collapse: refreshes itself
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	$WorldView/WorldViewport/World.add_child(SurveyPins.new())  # slice 406: refreshes itself
@@ -866,7 +867,7 @@ func _prop_target() -> Dictionary:
 			best_m = away_m
 	if best == null:
 		return {}
-	return {"at": best.global_position, "verb": VERB_LOOK, "action": &"interact", "prop": best}
+	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best}
 
 
 ## Whether a rover this walker could get into is nearer to them than `at`.

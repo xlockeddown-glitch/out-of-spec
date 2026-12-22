@@ -247,6 +247,8 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var b_shift: BShiftHatch = BShiftHatch.build()  # slice 420
 	_scene_colliders(result, b_shift, Transform3D.IDENTITY)
 	b_shift.free()
+	for prop: Rect2 in WonkyColony.footprints():  # the collapse: not solid, but nobody wants them in a lane
+		_box(result, prop.get_center(), prop.size * 0.5, "wonky colony")
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 
