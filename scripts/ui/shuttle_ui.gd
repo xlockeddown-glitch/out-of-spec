@@ -290,14 +290,32 @@ func _refresh() -> void:
 	for place: String in _haul_rows:
 		_refresh_haul(place, _party_ids.size())
 	if _larder_export_button != null:
-		_larder_export_button.visible = int(GameState.larder_state.get("stage", 0)) == 6
+		var ready_to_fly: bool = int(GameState.larder_state.get("stage", 0)) == 6
+		if not ready_to_fly:
+			_keep_focus_from(_larder_export_button)
+		_larder_export_button.visible = ready_to_fly
 		_larder_export_button.disabled = _busy
 	if _seal_button != null:
 		var offered: bool = OrangeSeal.opens(GameState)
+		if not offered:
+			_keep_focus_from(_seal_button)
+			_keep_focus_from(_seal_box)
 		_seal_button.visible = offered and not _seal_box.visible
 		_seal_button.disabled = _busy
 		if not offered and _seal_box.visible:
 			_seal_box.hide()
+			if not _busy:  # our own press gets its own answer
+				_status.text = PlayerText.clean(OrangeSeal.why_closed(GameState))
+
+
+## `part` is about to be hidden, because somebody else sealed or launched the crate: a pad
+## whose focus is on it moves to Close instead of being left with nothing to steer.
+func _keep_focus_from(part: Control) -> void:
+	if not is_visible_in_tree():
+		return
+	var held: Control = get_viewport().gui_get_focus_owner()
+	if held != null and (held == part or part.is_ancestor_of(held)):
+		_close_button.grab_focus()
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
@@ -477,8 +495,8 @@ func _on_seal_label(label: String) -> void:
 	_busy = true
 	var problem: String = str(await FarmCommands.request(&"larder_seal", [_seal_wax, label]))
 	_busy = false
-	if not is_inside_tree():
-		return
+	if not is_inside_tree() or not visible:
+		return  # closed before the host answered: leave the focus where the player is now
 	if problem == "":
 		_status.text = PlayerText.clean(OrangeSeal.line("ui_sealed"))
 		_seal_box.hide()

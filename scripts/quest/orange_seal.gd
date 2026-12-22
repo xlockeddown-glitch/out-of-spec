@@ -44,10 +44,20 @@ static func opens(farm: Node) -> bool:
 	return int(farm.larder_state.get("stage", 0)) == READY_STAGE and has_wax(farm) and sealed_with(farm.larder_state) == ""
 
 
+## Why the seal is no longer on offer, for a screen that was open when that happened.
+static func why_closed(farm: Node) -> String:
+	if int(farm.larder_state.get("stage", 0)) > READY_STAGE:
+		return line("flown")
+	return line("already") if sealed_with(farm.larder_state) != "" else line("need_silk")
+
+
 ## Why `wax` and `label` cannot seal the crate, or "". A wrong label is not a refusal of
 ## the player but Lin's kind answer: the same text, and nothing changes.
 static func problem(farm: Node, wax: String, label: String) -> String:
-	if int(farm.larder_state.get("stage", 0)) != READY_STAGE:
+	var stage: int = int(farm.larder_state.get("stage", 0))
+	if stage > READY_STAGE:
+		return line("flown")
+	if stage != READY_STAGE:
 		return line("need_silk")
 	if not has_wax(farm):
 		return line("need_wax")

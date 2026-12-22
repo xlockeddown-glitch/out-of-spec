@@ -293,6 +293,23 @@ func test_the_terminal_screen_offers_the_labels_with_the_pad_focus() -> String:
 				for button: Node in ui.find_children("*", "Button", true, false):
 					if (button as Button).visible and (button as Button).text.length() > 60:
 						problem = "A button reads too long for 1280 x 720: %s." % (button as Button).text
+				# A friend seals the crate while this screen is on the labels.
+				label.grab_focus()
+				GameState.larder_state["seal"] = "clear"
+				ui._refresh()
+				var held_by: Control = root.get_viewport().gui_get_focus_owner()
+				if problem == "" and (ui._seal_box.visible or held_by != ui._close_button):
+					problem = "When a friend seals the crate the pad focus must move to Close."
+				if problem == "" and ui._status.text != PlayerText.clean(OrangeSeal.line("already")):
+					problem = "The screen must say why the labels went away."
+				# And a friend sends it off while the focus is on the launch button.
+				ui._larder_export_button.grab_focus()
+				GameState.larder_state["stage"] = 7
+				ui._refresh()
+				if problem == "" and root.get_viewport().gui_get_focus_owner() != ui._close_button:
+					problem = "When a friend launches the crate the pad focus must move to Close."
+				if problem == "" and OrangeSeal.problem(GameState, "clear", "untouched") != OrangeSeal.line("flown"):
+					problem = "After the launch the answer is that it has flown, not that there is none yet."
 	ui.hide()
 	root.remove_child(ui)
 	ui.free()
