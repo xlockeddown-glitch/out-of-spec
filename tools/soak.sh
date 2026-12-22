@@ -38,6 +38,8 @@ play() {
 		user_root="$home" out="$out" name="$run" commit="$commit" "$@") >"$out/$run.log" 2>&1
 	code=$?
 	rm -rf "$home"
+	# A script that breaks half way still ends with 0, so a run counts only when it says that it got to its end.
+	if [ $code -eq 0 ] && ! grep -q '^SOAK DONE\|^SOAK OLD: day\|^SOAK GUEST DONE' "$out/$run.log"; then code=9; fi
 	echo "$run: exit $code, $(grep -c '^FAULT' "$out/$run.log") fault(s)"
 	[ $code -eq 0 ] || echo "$run" >>"$out/died"
 }
@@ -56,7 +58,7 @@ with_guest() {
 room() { while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n; done; }
 
 rm -f "$out/died"
-[ -d .godot/imported ] || "$godot" --headless --path . --import >"$out/import.log" 2>&1
+"$godot" --headless --path . --import >"$out/import.log" 2>&1 || { echo "soak.sh: the import failed, see $out/import.log" >&2; exit 2; }
 case "$kind" in
 	quick)
 		for farmer in careful forgetful random; do room; play "$repo" soak.gd "$farmer-1" "farmer=$farmer" seed=1 days=5 & done

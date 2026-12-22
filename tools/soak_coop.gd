@@ -223,6 +223,7 @@ func join() -> int:
 		if message.has("stop"):
 			for i: int in 30:
 				await tree.process_frame
+			print("SOAK GUEST DONE")
 			return 0
 	return 0
 
