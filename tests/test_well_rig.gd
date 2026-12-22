@@ -929,3 +929,65 @@ func test_reset_then_push_late_in_the_day() -> String:
 			return "With nobody waiting, a late push works after the reset."
 		return ""
 	)
+
+
+# --- The salt (slice 398) ------------------------------------------------------
+
+func test_setting_up_the_rig_salts_the_offset() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var seen: Dictionary = {}
+		var start: float = GameClock.elapsed_days
+		for i: int in 8:
+			GameClock.elapsed_days = start
+			farm.well_state = WellRig.clean()
+			farm.well_secret = {}
+			var why: String = _up(farm, walkers)
+			if why != "":
+				return why
+			if WellRig.secret_problem(farm.well_secret) != "":
+				return "Set-up drew a bad offset."
+			seen[farm.well_secret.offset] = true
+		# Offsets are tenths, so two farms can match; the seed alone would give one value.
+		if seen.size() < 4:
+			return "Farms with one seed should not share one offset."
+		return ""
+	)
+
+
+func test_saved_and_older_rigs_keep_their_offset() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		for old: bool in [false, true]:
+			farm.well_state = WellRig.clean()
+			farm.well_secret = WellRig.draw_secret(SEED) if old else {}
+			var why: String = _up(farm, walkers)
+			if why != "":
+				return why
+			if old and farm.well_secret != WellRig.draw_secret(SEED):
+				return "Set-up should not redraw a saved offset."
+			var kept: Dictionary = farm.well_secret.duplicate()
+			var dial: float = farm.well_state.dial
+			farm.claim_state = ClaimCase.clean()  # the faked stake has no lines behind it
+			why = farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+			WellRig._redial(farm)
+			if why != "" or farm.well_secret != kept or farm.well_state.dial != dial:
+				return "A rig mid-quest should load with the same offset: " + why
+		farm.well_secret = {}
+		if WellRig.ensure_secret(farm) != WellRig.draw_secret(SEED):
+			return "A standing rig with a lost offset should not get a new answer."
+		return ""
+	)
+
+
+func test_a_guest_is_sent_nothing_of_the_offset() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _up(farm, walkers)
+		if why != "":
+			return why
+		farm.claim_state = ClaimCase.clean()  # the faked stake has no lines behind it
+		var first: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync").data.farm
+		farm.well_secret = { "offset": -farm.well_secret.offset }
+		var second: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync").data.farm
+		if first.has("well_secret") or var_to_bytes(first) != var_to_bytes(second):
+			return "What a guest gets should not depend on the offset."
+		return ""
+	)
