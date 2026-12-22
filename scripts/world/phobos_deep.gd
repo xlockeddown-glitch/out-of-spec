@@ -697,6 +697,7 @@ func _on_find_clicked(at: Vector3, find_id: String, kind: String, layout_day: in
 		return
 	_busy = true
 	var before_cr: int = GameState.credits
+	var before_blocks: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
 	var problem: Variant = await FarmCommands.request(&"take_phobos_find", [find_id, layout_day])
 	_busy = false
 	if not is_inside_tree():
@@ -718,6 +719,9 @@ func _on_find_clicked(at: Vector3, find_id: String, kind: String, layout_day: in
 		_toast(PhobosDepth.reward_text(kind, false))
 	else:
 		_toast("Took %s." % str(PhobosDepth.NAMES.get(kind, kind)))
+	if find_id == PhobosDepth.block_find_id(GameState.world_seed, PhobosDepth.layout(GameState.world_seed, layout_day)) \
+			and LowExpansionBlocks.count_in(GameState.found_blocks.keys()) > before_blocks:
+		_toast("%s %s" % [_hint.text, LowExpansionBlocks.FOUND_TEXT])
 
 
 func _show_finds() -> void:

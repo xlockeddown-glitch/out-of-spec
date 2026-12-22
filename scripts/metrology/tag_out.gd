@@ -20,7 +20,7 @@ const NO_READING: String = "--"
 const STOPS: Dictionary = {
 	"hygrometer": "Molting stops in the dome and in every tank. No Sentinel can be caught. Spiders are safe and carry on when the tag is off.",
 	"terrarium_thermometer": "Molting stops in the dome and in every tank. Spiders are safe and carry on when the tag is off. The Larder cannot use it as a reference.",
-	"dome_pressure": "The Larder cannot use it as a reference. Nothing else waits.",
+	"dome_pressure": "No pressure holds on the dome door. The Larder cannot use it as a reference.",
 	"rover_steering_encoder": "No ore surveys and no claim lines. The heading readout goes blank. The rover still drives, and still pulls to one side if it did before.",
 	"rover_tire_pressure": "No tire pressure reading and no tire check. The rover still drives.",
 	"relay_dish_azimuth": "The autopilot waits out flare days, even with a relay spool. Other days are as usual.",

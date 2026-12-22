@@ -66,3 +66,30 @@ static func set_cute_look(enabled: bool) -> void:
 	var err: Error = _config().save(path)
 	if err != OK:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+## How loud the game is, 0 (silent) to 1 (full). Anything unusable in the file counts as full.
+static func sound_volume() -> float:
+	var kept: Variant = _config().get_value("sound", "volume", 1.0)
+	if not (kept is float or kept is int) or not is_finite(kept):
+		return 1.0
+	return clampf(kept, 0.0, 1.0)
+
+
+## Heard at once, but only written by save_sound_volume(): a slider being dragged calls this many times.
+static func set_sound_volume(volume: float) -> void:
+	_config().set_value("sound", "volume", clampf(volume, 0.0, 1.0))
+	apply_sound_volume()
+
+
+static func save_sound_volume() -> void:
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+## Sets the Master bus, which every sound plays through.
+static func apply_sound_volume() -> void:
+	var volume: float = sound_volume()
+	AudioServer.set_bus_mute(0, volume <= 0.0)
+	if volume > 0.0:
+		AudioServer.set_bus_volume_linear(0, volume)

@@ -56,7 +56,7 @@ const WEIGH_KINDS: Array[String] = ["shown", "minus", "plus"]
 const RIGHT_WEIGH: String = "minus"
 const CAUSES: Array[String] = ["planted", "mixed", "shallow", "encoder"]
 const STAGES: Array[String] = ["", "called", "met", "scooped", "weighed", "lined", "staked"]
-const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel"]
+const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel", "door_grease"]
 
 
 static func clean() -> Dictionary:

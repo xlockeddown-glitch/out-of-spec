@@ -1238,6 +1238,27 @@ func test_a_tagged_wd1_cannot_check_the_marmalade_line() -> String:
 	)
 
 
+func test_a_tagged_dome_gauge_cannot_time_the_door() -> String:
+	var door: RefCounted = preload("res://tests/test_door_grease.gd").new()
+	return door._first._with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		door._asked(farm, walkers)
+		var why: String = _tag(farm, DoorGrease.GAUGE_ID)
+		if why != "":
+			return why
+		var now: float = GameClock.elapsed_days
+		var said: Dictionary = farm.door_hold(1.0)
+		if said.ok or not str(said.line).contains(TagOut.TAG):
+			return "Tagged, the hold should be refused and say why: '%s'" % [said]
+		if GameClock.elapsed_days != now or not farm.door_state.is_empty():
+			return "A refused hold should take no time and leave no reading."
+		why = _untag(farm, DoorGrease.GAUGE_ID)
+		if why != "":
+			return why
+		said = farm.door_hold(1.0)
+		return "" if said.ok else "With the tag off the hold should run: '%s'" % [said]
+	)
+
+
 # --- The glitches (slice 411) ---------------------------------------------------------------------
 
 func test_a_tag_stops_an_instruments_glitch_and_its_sticker() -> String:

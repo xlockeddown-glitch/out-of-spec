@@ -50,7 +50,7 @@ var _limit: float = 0.0
 var _send_button := Button.new()
 ## Sends a held ice core sample from the cold box on the OIRM pod.
 var _send_core_button := Button.new()
-## Requests the OIRM two-morning master audit (lab 52, Accredited).
+## Requests the OIRM two-morning master audit (lab 52, Trusted, 3 clean audits in a row).
 var _master_audit_button := Button.new()
 var _larder_crate_button := Button.new()
 var _larder_busy: bool = false

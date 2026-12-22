@@ -464,6 +464,7 @@ func _on_crate_clicked(at: Vector3, crate_id: String, kind: String, locked: bool
 		return
 	_busy = true
 	var before_cr: int = GameState.credits
+	var before_blocks: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
 	var problem: Variant = await FarmCommands.request(&"open_deimos_crate", [crate_id, layout_day])
 	_busy = false
 	if not is_inside_tree():
@@ -487,6 +488,9 @@ func _on_crate_clicked(at: Vector3, crate_id: String, kind: String, locked: bool
 		# The wallet moved by something else too: claim no amount the host
 		# did not confirm.
 		_toast("Crate opened.")
+	if crate_id == DeimosDepth.block_crate_id(GameState.world_seed, DeimosDepth.layout(GameState.world_seed, layout_day)) \
+			and LowExpansionBlocks.count_in(GameState.found_blocks.keys()) > before_blocks:
+		_toast("%s %s" % [_hint.text, LowExpansionBlocks.FOUND_TEXT])
 
 
 func _show_crates() -> void:
