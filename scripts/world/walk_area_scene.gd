@@ -11,6 +11,8 @@ extends Node3D
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
 const TOAST_SECONDS: float = 3.0
+## A hazard hint is a longer read, so it stays up by its length [PLACEHOLDER], as in the moon hubs.
+const TIP_SECONDS_PER_CHAR: float = 0.04
 ## Vent visit rewards and map unlock [PLACEHOLDER].
 const EXPLORE_CELLS: int = 20
 const EXPLORE_XP: int = 1
@@ -131,6 +133,9 @@ var _mats: Dictionary = {}
 var _env: Environment
 var _cell: Vector2i = Vector2i(-1, -1)
 var _levels_seen: Array[int] = []
+## Hazard kinds met here whose first-contact hint (HazardHints) waits for the toast line to be free.
+var _tips_due: Array[StringName] = []
+var _tips_told: int = 0
 
 
 ## Called by the place that opens an area: remembers which, and the rover's parked pose, which
@@ -291,6 +296,8 @@ func tick_hazards(delta: float) -> void:
 		return
 	var cell: Vector2i = area.world_to_cell(walker.global_position)
 	state.tick_clock(delta)
+	_meet_hazards(cell)
+	_tell_tips()
 	state.air_use_mult = MealBuffs.factor(MealBuffs.SUIT_AIR, GameState.local_player_id)
 	state.tick_air_at(delta, cell)
 	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % EXPLORE_CELLS == 0:
@@ -302,6 +309,7 @@ func tick_hazards(delta: float) -> void:
 			walker.global_position = area.cell_to_world(area.blast.reset)
 			walker.velocity = Vector3.ZERO
 			_toast("Vent blast! Blown back out of the corridor.")
+			_meet(&"crawl_blast")
 	state.tick_cold(delta)
 	if state.air_out():
 		_toast("Out of air. You climb back up.")
@@ -313,6 +321,32 @@ func tick_hazards(delta: float) -> void:
 		walker.global_position = area.cell_to_world(area.spawn_cell)
 		walker.velocity = Vector3.ZERO
 		_toast("You fell and landed back at the start.")
+
+
+## The area's own hazards, met on the way in; thin air in patches is met in a patch.
+func _meet_hazards(cell: Vector2i) -> void:
+	if area.has_hazard("air") and (area.thin_air.is_empty() or area.thin_air.has(cell)):
+		_meet(&"crawl_air")
+	if area.has_hazard("cold"):
+		_meet(&"crawl_cold")
+	if area.has_hazard("falls"):
+		_meet(&"crawl_fall")
+
+
+func _meet(kind: StringName) -> void:
+	if not kind in _tips_due:
+		_tips_due.append(kind)
+
+
+## Shows the next hint this player has not been told, once no other toast is up. A told kind
+## stays in the list, so it is asked for once a visit.
+func _tell_tips() -> void:
+	while _toast_left <= 0.0 and _tips_told < _tips_due.size():
+		var tip: String = HazardHints.tell(_tips_due[_tips_told], GameState.local_player_id)
+		_tips_told += 1
+		if tip != "":
+			_toast(tip)
+			_toast_left = maxf(TOAST_SECONDS, tip.length() * TIP_SECONDS_PER_CHAR)
 
 
 func readout_text() -> String:

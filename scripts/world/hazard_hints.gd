@@ -19,6 +19,20 @@ const WORDS: Dictionary = {
 	&"rockfall": "TIP: a rockfall shuts a side room. Shore it with a prop from the crate.",
 	&"dust": "TIP: dust clogs the lens and cuts what finds and crates pay. The wipe stop by the hatch clears it.",
 	&"drift": "TIP: a missed catch puts you on the tether and costs time. The anchor line from the outpost shop cuts that cost.",
+	&"basalt": "TIP: loose basalt shuts a passage and knocks the steering. Drill it clear with crystal ore, or take the other way round.",
+	&"bad_air": "TIP: bad air dims the lamp and turns you back from the finds in its room. A fan from the hub crate clears it for the day.",
+	&"charge": "TIP: an old charge guards the finds beside it. Make it safe first. That is free, and the spent detonator pays.",
+	&"suit_heat": "TIP: the hot tube uses up the suit's cooling, and with none left you lose this trip's finds. Drive out to the farm before then to keep them.",
+	&"thin_air": "TIP: thin air drains the suit faster, and an empty suit takes no more finds. Time out at the farm fills it again.",
+	&"polar_cold": "TIP: the cold uses up the pack's warmth, and a cold pack takes no more finds. Time out at the farm warms it again.",
+	&"belt_air": "TIP: the claims use up your suit air, and an empty suit takes no more finds. The outpost refills it.",
+	&"debris": "TIP: a debris pass can knock an instrument in your pack. The shielded bag from the outpost shop stops it.",
+	&"moon_cold": "TIP: the ice uses up the suit's heat, and a cold suit takes no more finds. The base warms you, and its shop sells heater cartridges.",
+	&"dose": "TIP: radiation adds to your dose and drifts the pack, most of all near the surface. It is lower further down, and the base shelter clears it.",
+	&"crawl_air": "TIP: watch the AIR count. With none left you climb back up. An air tank or station fills it.",
+	&"crawl_cold": "TIP: the cold uses up your suit's warmth, and with none left you climb back up. Doors you have opened stay open for the next try.",
+	&"crawl_fall": "TIP: a ledge drops you back at the start. Go round it, or work a winch or ladder to cross.",
+	&"crawl_blast": "TIP: a vent blast throws you out of its corridor. Wait for one to end, then cross before the next.",
 }
 
 ## Overridable so a test writes elsewhere.

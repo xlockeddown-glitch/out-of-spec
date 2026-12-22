@@ -567,6 +567,16 @@ func _on_hatch() -> void:
 		SceneSwitcher.go_to(PhobosServiceTunnel.SCENE_PATH)
 
 
+## A hazard's first-contact hint (HazardHints), told on a real trip once no other toast is up,
+## so neither hides the other. Safe to ask every frame while the hazard is met.
+func _tell_tip(kind: StringName) -> void:
+	if _toast_left > 0.0 or not _seen_trip:
+		return
+	var tip: String = HazardHints.tell(kind, GameState.local_player_id)
+	if tip != "":
+		_toast(tip)
+
+
 func _toast(text: String) -> void:
 	if _hint == null:
 		return

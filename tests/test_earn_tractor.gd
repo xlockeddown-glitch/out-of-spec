@@ -613,3 +613,63 @@ func test_execute_refuses_move_rover_from_the_host_in_the_locked_rover() -> Stri
 	if state.rover_zone != zone_before:
 		return _end_with("A refused move_rover changed the rover's zone.")
 	return _end_with("")
+
+
+## Playtest F1-graphics-10: on the errand's pick-up, fit and get-in steps the floating label and
+## the bottom hint named the same key. One prompt for one action, on the keyboard and on a pad.
+func test_each_errand_step_shows_one_key_prompt() -> String:
+	return _with_live(func() -> String:
+		var saved: Array = [GameState.local_player_id, FarmCommands.guest, Controls.last_device, Controls.pad_present_override]
+		GameState.local_player_id = HOST
+		FarmCommands.guest = false
+		GameState.ensure_player_rover(HOST)
+		GameState.park_rover(GameState.ROVER, Transform3D(Basis.IDENTITY, Vector3(-20.0, 0.05, 0.0)))
+		var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+		var problem: String = ""
+		for device: Controls.Device in [Controls.Device.KEY, Controls.Device.PAD]:
+			Controls.last_device = device
+			Controls.pad_present_override = device == Controls.Device.PAD
+			for step: int in [GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT, GameState.TRACTOR_JOB_BOARD]:
+				if problem == "":
+					problem = _one_prompt_problem(farm, step)
+		(Engine.get_main_loop() as SceneTree).root.remove_child(farm)
+		farm.free()
+		CoopWalkers.forget()
+		GameState.local_player_id = saved[0]
+		FarmCommands.guest = saved[1]
+		Controls.last_device = saved[2]
+		Controls.pad_present_override = saved[3]
+		return problem)
+
+
+func _one_prompt_problem(farm: Node, step: int) -> String:
+	GameState.tractor_job = step
+	var action: StringName = &"get_out_in" if step == GameState.TRACTOR_JOB_BOARD else &"interact"
+	var key: String = Controls.prompt(action)
+	var walkers: FarmWalkers = farm.get(&"_walkers") as FarmWalkers
+	var prompt: VerbPrompt = farm.get(&"_verb_prompt") as VerbPrompt
+	var line: Label = farm.get(&"_hover_hint") as Label
+	var site: Vector2 = GameState.tractor_errand_at()
+	var beside := Vector3(-19.0, 0.05, 0.0)
+	var there: Vector3 = Vector3(site.x, 0.05, site.y) if step == GameState.TRACTOR_JOB_PICK_UP else beside
+	CoopWalkers.out[HOST] = [there.x, there.y, there.z, 0.0, 0.0]
+	walkers._physics_process(0.016)
+	var target: Dictionary = farm.call(&"verb_target")
+	if target.get("action", &"") != action:
+		return "Step %d in reach should offer %s, got %s." % [step, action, target]
+	prompt.point_at(Vector2(400.0, 300.0), str(target["verb"]), action)
+	farm.set(&"_inspect_left", 0.0)
+	farm.call(&"_process", 0.0)
+	var shown: String = prompt.text + "\n" + line.text
+	var with_label: String = line.text
+	prompt.hide()
+	farm.call(&"_process", 0.0)
+	var without: String = line.text
+	if not "[%s]" % key in prompt.text:
+		return "Step %d: the floating label should name %s, got '%s'." % [step, key, prompt.text]
+	if with_label.contains("Press %s " % key) or with_label.contains("%s: " % key):
+		return "Step %d on %s: one action should have one prompt, got '%s'." % [step, key, shown]
+	if without.count("Press %s " % key) + without.count("%s: " % key) != 1:
+		return "Step %d: with no floating label the hint must say once what to press, got '%s'." % [step, without]
+	return ""
