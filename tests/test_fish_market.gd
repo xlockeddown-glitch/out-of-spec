@@ -103,6 +103,37 @@ func test_selling_the_rest_keeps_the_best_and_other_kinds() -> String:
 	return _done(gs, problems)
 
 
+## Average credits for `hours` of fishing at 5 fish an hour, by day and outside the lake,
+## with the game's own rolls and the falling price, and no wanted kind.
+func _day_pay(spot_id: String, level: int, hours: int) -> float:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = SEED
+	var total: int = 0
+	for day: int in 60:
+		var sold: Dictionary = {}
+		for n: int in hours * 5:
+			var kind: String = Fishing.pick_species(spot_id, level, rng, { "night": false, "lake": false })
+			var got: Dictionary = Fishing.roll_catch(kind, 0.6, level, rng)
+			total += Fishing.price(kind, int(got["value"]), int(sold.get(kind, 0)), "", false)
+			sold[kind] = int(sold.get(kind, 0)) + 1
+	return float(total) / 60.0
+
+
+## Ryan, 2026-12-22: high-level fishing paid too much (about 2000 CR for 8 hours at the ice hole).
+func test_a_long_day_of_fishing_pays_well_but_not_wildly() -> String:
+	var problems: Array[String] = []
+	var last: float = 0.0
+	# Water, level, and the most 8 hours there may pay.
+	for row: Array in [["farm_tank", 1, 300.0], ["ice_hole", 40, 1300.0], ["lava_pool", 60, 2600.0], ["lava_pool", 85, 5500.0]]:
+		var pay: float = _day_pay(row[0], row[1], 8)
+		if pay > float(row[2]):
+			problems.append("8 hours at %s at level %d pays %.0f CR, over %.0f." % [row[0], row[1], pay, row[2]])
+		if pay <= last:
+			problems.append("%s at level %d should pay more than the water before it: %.0f CR." % [row[0], row[1], pay])
+		last = pay
+	return "\n".join(problems)
+
+
 func test_the_price_falls_with_each_sale_and_is_back_at_dawn() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _farm()
