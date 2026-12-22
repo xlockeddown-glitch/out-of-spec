@@ -41,7 +41,8 @@ func _in(path: String, check: Callable, area: String = "") -> String:
 	var kept: Dictionary = SaveGame.snapshot()
 	var held: Array = [FarmCommands.guest, GameState.local_player_id, RoverController.input_blocked, WalkAreaScene.area_id,
 		WalkAreaScene.arrive_cell, BeltClaim.local_depth, MoonCave.local_depth, GameState._on_phobos_deck.duplicate(),
-		GameState._on_deimos_deck.duplicate(), ZoneDepth.local_depth, ZoneDepth.local_layout, SceneSwitcher._flight_inbound]
+		GameState._on_deimos_deck.duplicate(), ZoneDepth.local_depth, ZoneDepth.local_layout, SceneSwitcher._flight_inbound,
+		ZoneDepth.local_zone, ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
 	FarmCommands.guest = false
 	GameState.local_player_id = "player_1"
 	SceneSwitcher._flight_inbound = false
@@ -81,6 +82,10 @@ func _in(path: String, check: Callable, area: String = "") -> String:
 	ZoneDepth.local_depth = held[9]
 	ZoneDepth.local_layout = held[10]
 	SceneSwitcher._flight_inbound = held[11]
+	ZoneDepth.local_zone = held[12]
+	ZoneDepth.arrive_at = held[13]
+	ZoneDepth.arrive_pending = held[14]
+	ZoneDepth.arrive_from = held[15]
 	var back: String = SaveGame.restore(kept)
 	if not problem is String:
 		return "The check did not finish in %s." % path
