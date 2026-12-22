@@ -71,7 +71,10 @@ static func ensure_secret(farm: Node) -> Dictionary:
 		return {}
 	var state: Dictionary = farm.barrel_state
 	if farm.barrel_secret.is_empty() or secret_problem(farm.barrel_secret) != "":
-		var secret: Dictionary = draw_secret(farm.world_seed)
+		# A tank with no usable secret is from a damaged save: give back the draw by seed alone,
+		# which older farms had, not a new answer.
+		var secret: Dictionary = draw_secret(farm.world_seed if has_barrel(state)
+				else ClaimCase.host_salted(farm.world_seed))
 		if has_barrel(state):
 			var scale: float = factor(secret.error, state.span)
 			secret.kg = minf(num("BRIM_KG"), float(state.reads) / scale)
@@ -192,7 +195,7 @@ static func setup(farm: Node, who: String) -> Dictionary:
 	if why != "":
 		return reply(farm, false, why)
 	farm.barrel_state = new_tank(0)
-	farm.barrel_secret = draw_secret(farm.world_seed)
+	farm.barrel_secret = draw_secret(ClaimCase.host_salted(farm.world_seed))
 	_spend(farm, "setup")
 	_changed(farm)
 	return reply(farm, true, line("set_up"))
