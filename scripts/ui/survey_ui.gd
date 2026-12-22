@@ -174,7 +174,9 @@ func _refresh() -> void:
 		_question(notes, str(view.kind))
 	_readings(notes, view)
 	var target: Button = _close
-	if focused != _close and not _stops.is_empty():
+	# Once an answer is marked there is digging to do: Close, unless the player was on another key.
+	var on_answer: bool = str(view.kind) != "" and key in ["", str(view.kind)]
+	if focused != _close and not on_answer and not _stops.is_empty():
 		target = _stops[clampi(index, 0, _stops.size() - 1)]
 	for button: Button in _stops:
 		if button.get_meta(&"station_key", "") == key:
@@ -212,6 +214,8 @@ func _button(parent: Control, key: String, caption: String, action: Callable, lo
 	button.custom_minimum_size.y = 52
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_color_override(&"font_disabled_color", GREEN if locked else ScopeTheme.CARD_INK_MUTED)
+	if locked:  # the answer that is marked
+		button.add_theme_stylebox_override(&"disabled", ScopeTheme.box(MINT, GREEN, 3, 10, 14))
 	button.set_meta(&"station_key", key)
 	parent.add_child(button)
 	button.disabled = locked

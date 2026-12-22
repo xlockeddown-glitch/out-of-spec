@@ -198,8 +198,8 @@ func test_the_draw_is_salted_and_only_the_hosts() -> String:
 		if seen.size() < 4 or seen.has(str(SurveyCase.draw_secret(farm.world_seed))):
 			return "The draw can be worked out from the farm's seed."
 		farm.survey_secret = {}  # a damaged save: begun, with no draw
-		if SurveyCase.ensure_secret(farm) != SurveyCase.draw_secret(farm.world_seed):
-			return "A begun survey with no draw should get the same one every time."
+		if SurveyCase.ensure_secret(farm) in [{}, SurveyCase.draw_secret(farm.world_seed)]:
+			return "A begun survey with no draw should get a new one that is salted too."
 		farm.survey_secret = {}
 		FarmCommands.guest = true
 		var guests: Dictionary = SurveyCase.ensure_secret(farm)
@@ -234,6 +234,9 @@ func test_the_quest_plays_through_and_pays_no_credits() -> String:
 		_walk(walkers, SurveyCase.cross_at(SurveyCase.BURIED))
 		farm.survey_leave_out(SurveyCase.ROZ_PIN, true, HOST)
 		farm.survey_answer(SurveyCase.RIGHT_KIND, HOST)
+		var mark: Vector2 = SurveyCase.cross_at(SurveyCase.BURIED) + SurveyCase.SHIFT
+		if not SurveyCase.verdict(farm.survey_state).contains(" m %s of the farm" % PlaceBearing.bearing_word(Vector2.ZERO, mark)):
+			return "The board should say where the mark is: " + SurveyCase.verdict(farm.survey_state)
 		if farm.survey_stage != "marked":
 			return "The answer should mark the ground."
 		var before: float = GameClock.elapsed_days
@@ -520,9 +523,11 @@ func test_the_quest_text_matches_the_crosses() -> String:
 	for row: Dictionary in DataManager.get_value(&"quests", "quests", []):
 		if row.id == SurveyCase.QUEST_ID:
 			quest = row
-	for pin: int in range(1, 6):
+	if str(quest.steps[2].text).contains("cross"):
+		return "The dig step should name no cross: the wrong answers land by cross 5, the right one doesn't."
+	for pin: int in SurveyCase.FLAGGED:
 		var cross: Vector2 = SurveyCase.cross_at(pin)
 		var want: String = "%d m %s" % [roundi(cross.length()), PlaceBearing.bearing_word(Vector2.ZERO, cross)]
-		if not str(quest.steps[2 if pin == SurveyCase.BURIED else 0].text).contains(want):
+		if not str(quest.steps[0].text).contains(want):
 			return "The quest should say cross %d is %s." % [pin, want]
 	return ""

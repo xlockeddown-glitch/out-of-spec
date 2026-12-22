@@ -212,6 +212,11 @@ func _answering() -> void:
 		_problems.append("A wrong answer is marked like any other, and doesn't say it's wrong: '%s'" % _screen._message.text)
 	if _button("scale") == null or not _button("scale").disabled or _button("scale") in _screen._stops:
 		_problems.append("The answer that is marked should be locked.")
+	if not _screen._close.has_focus():
+		_problems.append("With an answer marked, no other answer should be lit up.")
+	_open()
+	if not _screen._close.has_focus():
+		_problems.append("Opened again with an answer marked, no other answer should be lit up.")
 	await _go("pin_3", true)
 	if not (state.left_out as Array).is_empty() or _screen._message.text != PlayerText.glue(SurveyCase.line("need_reason") % "3"):
 		_problems.append("Leaving a pin out needs a look at its foot: '%s'" % _screen._message.text)

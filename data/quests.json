@@ -387,7 +387,7 @@
           "check": "state_is", "state": "survey_stage", "is": ["sighted", "marked", "found", "told"] },
         { "id": "mark", "text": "On the survey board, name the kind of error. The board marks where that puts pin 5.",
           "check": "state_is", "state": "survey_stage", "is": ["marked", "found", "told"] },
-        { "id": "dig", "text": "Dig at the mark, by cross 5, 101 m SE of the farm. If the hole is empty, ask the board again.",
+        { "id": "dig", "text": "Dig at the mark. The survey board shows where it is. If the hole is empty, ask the board again.",
           "check": "state_is", "state": "survey_stage", "is": ["found", "told"] },
         { "id": "tell", "text": "Take the log page into the Lava Tubes, where Orin's beacons carry a call.",
           "check": "state_is", "state": "survey_stage", "is": ["told"] }

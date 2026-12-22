@@ -124,13 +124,12 @@ static func _salted(world_seed: int) -> int:
 
 
 ## The host draws it at the first sighting. A guest never has one. Readings with no secret
-## are from a damaged save: those get the draw by seed alone, the same every time.
+## are from a damaged save: a new draw suits them, since each reading keeps its own numbers.
 static func ensure_secret(farm: Node) -> Dictionary:
 	if FarmCommands.guest:
 		return {}
 	if (farm.survey_secret as Dictionary).is_empty():
-		var begun: bool = not (farm.survey_state.sights as Array).is_empty()
-		farm.survey_secret = draw_secret(farm.world_seed if begun else _salted(farm.world_seed))
+		farm.survey_secret = draw_secret(_salted(farm.world_seed))
 	return farm.survey_secret
 
 
@@ -206,8 +205,9 @@ static func verdict(state: Dictionary) -> String:
 		var both: Vector2 = mean_arrow(kept(state))
 		return line("verdict_found") % [SP811.number(both.length(), 0), PlaceBearing.bearing_word(Vector2.ZERO, both)]
 	if not (state.answer as Dictionary).is_empty():
+		var mark: Vector2 = _v(state.answer.at)
 		return line("verdict_marked_wide" if float(state.answer.radius) > HOLE_M else "verdict_marked") \
-			% [SP811.number(float(state.answer.radius), 1), SP811.number(HOLE_M, 1)]
+			% [SP811.number(mark.length(), 0), PlaceBearing.bearing_word(Vector2.ZERO, mark), SP811.number(float(state.answer.radius), 1), SP811.number(HOLE_M, 1)]
 	if str(state.miss) != "":
 		return line("miss_" + str(state.miss))
 	if rows.size() >= FLAGGED.size():
