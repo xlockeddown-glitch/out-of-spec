@@ -45,6 +45,7 @@ static func more_pages() -> Array[LongListPage]:
 	return [
 		PetsPage.new(),
 		LongListGifts.new(),
+		LotsPage.new(),
 	]
 
 

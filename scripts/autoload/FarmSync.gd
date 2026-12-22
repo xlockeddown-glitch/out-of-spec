@@ -90,6 +90,7 @@ const SHOWN_BY: Dictionary = {
 	&"stone_changed": ["stone", "stone_pieces"],
 	&"structures_changed": ["structures", "showpieces"],
 	&"station_gifts_changed": ["station_gifts"],
+	&"own_moon_changed": ["own_moon"],
 	&"house_changed": ["house_state", "decor_found"],
 	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],

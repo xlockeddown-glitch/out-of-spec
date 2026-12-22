@@ -1,0 +1,64 @@
+{
+  "_note": "Your own moon, part 1 (OwnMoon): saving up for it, signing, and its arrival. Every price, day, hour, name and line here is a [PLACEHOLDER].",
+  "price": 25000,
+  "step": 1000,
+  "days_to_come": 3,
+  "_hours_note": "Hours of the day it is over the farm: from, and for how long. On the day it arrives the tug brings it in by daylight, when everybody is up; then it goes over once a night.",
+  "tow_from": 7.0,
+  "tow_hours": 5.0,
+  "night_from": 18.5,
+  "night_hours": 5.0,
+  "lines": {
+    "tab": "LOTS",
+    "intro": "[PLACEHOLDER] Small moons, one owner or none. I know somebody with a tug.",
+    "heard": "[PLACEHOLDER] [Kestrel] You can fly now, so I can show you the back page. My Long List, under LOTS. Bring a jar.",
+    "none": "Kestrel has no such rock.",
+    "signed_already": "The farm has its moon. One is plenty.",
+    "short": "A coin is %s CR; the wallet holds %s.",
+    "jar_full": "The jar is full. Sign for a moon.",
+    "jar_empty": "The jar is empty.",
+    "not_full": "The jar needs %s CR more.",
+    "host_only": "Only the host signs for the farm.",
+    "no_name": "A moon needs a name first.",
+    "jar": "%s of %s CR in the jar",
+    "jar_note": "[PLACEHOLDER] What is in the jar is not in the wallet. Take it out any time before you sign.",
+    "wait_host": "[PLACEHOLDER] The jar is full. Waiting for the host to sign.",
+    "sign_hint": "[PLACEHOLDER] The jar is full. Pick your rock, name it and sign.",
+    "last_word": "[PLACEHOLDER] No way back after this. The jar goes to Kestrel, and %s is yours for good.",
+    "name_hint": "Its name",
+    "full": "[PLACEHOLDER] [Kestrel] The jar is full. I have sharpened a pen. Long List, LOTS.",
+    "sold": "[PLACEHOLDER] [Kestrel] Signed, and I have bitten every coin. The tug leaves tonight. %s is on your farm the morning of day %s.",
+    "deed_title": "BILL OF SALE",
+    "deed_item": "One moon, small, as found",
+    "deed_by": "Signed by %s on day %s",
+    "deed_comes": "Comes on day %s, in the morning",
+    "deed_here": "Here since day %s",
+    "deed_when": "[PLACEHOLDER] It goes over your farm every night, over the plot at about %s. No tickets.",
+    "deed_wait": "[PLACEHOLDER] The tug has it. There is a line on the phone each morning.",
+    "post_wait": "[PLACEHOLDER] An empty hook. The tag says: reserved for %s, day %s.",
+    "post": "[PLACEHOLDER] %s, to scale. The scale is not given.",
+    "card": "YOUR MOON"
+  },
+  "on_its_way": [
+    "[PLACEHOLDER] [Tug] We have the rope round %s. It took three tries and one apology.",
+    "[PLACEHOLDER] [Tug] %s is halfway to you. It was told to keep left. It is keeping left."
+  ],
+  "arrived": "[PLACEHOLDER] [Tug] %s is at your door! We come over your plot at about %s. Go outside and look up.",
+  "rocks": [
+    {
+      "id": "snowball",
+      "name": "The round one",
+      "blurb": "[PLACEHOLDER] Ice, nearly all of it. Rounder than most things I sell as round."
+    },
+    {
+      "id": "potato",
+      "name": "The long one",
+      "blurb": "[PLACEHOLDER] Rust, right through. It turns end over end and does not mind."
+    },
+    {
+      "id": "thimble",
+      "name": "The dark one, with a dent",
+      "blurb": "[PLACEHOLDER] Something hit it once. It has not said what. The dent is included."
+    }
+  ]
+}

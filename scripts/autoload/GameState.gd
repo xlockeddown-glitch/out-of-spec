@@ -473,6 +473,11 @@ var showpieces: Dictionary = {}
 ## name on the plate }. Host-run, saved (SAVED_LATER: an old save loads {}).
 var station_gifts: Dictionary = {}
 
+## The farm's own moon (OwnMoon): {} or the jar it is saved up in, then who signed for which rock, its name
+## and the day it comes. Host-run, saved (SAVED_LATER: an old save loads {}), sent with own_moon_changed.
+signal own_moon_changed
+var own_moon: Dictionary = {}
+
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
 
@@ -1794,6 +1799,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
+	"own_moon",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -2077,6 +2083,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return "'showpieces' %s" % Showpieces.saved_problem(data["showpieces"])
 	if StationGifts.saved_problem(data.get("station_gifts", {})) != "":
 		return "'station_gifts' %s" % StationGifts.saved_problem(data["station_gifts"])
+	if OwnMoon.saved_problem(data.get("own_moon", {})) != "":
+		return "'own_moon' %s" % OwnMoon.saved_problem(data["own_moon"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
 		return House.saved_problem(data["house_state"])
 	var hits: Dictionary = data.get("boulder_hits", {})
@@ -2945,6 +2953,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	Structures.clamp_records(structures)
 	showpieces = Showpieces.clean(showpieces, structures)
 	station_gifts = StationGifts.clean(station_gifts)
+	credits += OwnMoon.over(own_moon)  # the price came down since: the rest was never spent
+	own_moon = OwnMoon.clean(own_moon)
 	for rid: Variant in rover_battery.keys():
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	for rid: Variant in rover_fuel:
@@ -7087,6 +7097,7 @@ func grant_shuttle_license() -> void:
 	shuttle_licensed = true
 	shuttle_license_changed.emit()
 	post_phone(Shuttle.text("granted_text") % SP811.integer(Shuttle.fare()))
+	post_phone(OwnMoon.line("heard"))
 
 
 ## Who would fly if `player_id` booked now: the booker, then every other player here
@@ -7719,6 +7730,8 @@ func _on_day_started(day: int) -> void:
 		WaterPlant.day_started(self)
 	_deliver_farm_fuel()
 	_post_morning_dispatch(day)
+	if OwnMoon.morning_line(own_moon, day) != "":
+		post_phone(OwnMoon.morning_line(own_moon, day))
 	if day >= 2:  # [PLACEHOLDER] slice 376
 		MaybeCase.invite(self)
 	if day >= ClaimCase.INVITE_DAY:  # [PLACEHOLDER] slice 381
@@ -16319,6 +16332,60 @@ func name_station_gifts(farm_name: String) -> void:
 	for id: String in station_gifts:
 		station_gifts[id]["farm"] = text
 	station_gifts_changed.emit()
+
+
+# --- Your own moon (OwnMoon) ---------------------------------------------------
+
+## Puts one coin (OwnMoon.step(), or what is left to go) from the wallet into the jar, for whoever asks.
+## "" or why not.
+func put_in_moon_jar(player_id: String = "") -> String:
+	var problem: String = _moon_page_problem()
+	if problem == "":
+		problem = OwnMoon.in_problem(own_moon, credits)
+	if problem != "":
+		return problem
+	var coin: int = OwnMoon.next_in(own_moon)
+	own_moon = { "jar": OwnMoon.jar_of(own_moon) + coin }
+	add_credits(-coin)
+	own_moon_changed.emit()
+	if OwnMoon.next_in(own_moon) == 0:
+		post_phone(OwnMoon.line("full"))
+	return ""
+
+
+## Takes one coin back out of the jar, into the wallet. "" or why not.
+func take_from_moon_jar(player_id: String = "") -> String:
+	var problem: String = _moon_page_problem()
+	if problem == "":
+		problem = OwnMoon.out_problem(own_moon)
+	if problem != "":
+		return problem
+	var coin: int = OwnMoon.next_out(own_moon)
+	var left: int = OwnMoon.jar_of(own_moon) - coin
+	own_moon = { "jar": left } if left > 0 else {}
+	add_credits(coin)
+	own_moon_changed.emit()
+	return ""
+
+
+## The host signs for `rock` and names it, with a full jar. For good. "" or why not.
+func sign_moon(rock: String, moon_name: String, player_id: String = "") -> String:
+	var named: String = Loadout.clean_name(moon_name)
+	var problem: String = _moon_page_problem()
+	if problem == "":
+		problem = OwnMoon.sign_problem(own_moon, rock, named, _player(player_id) == HOST_PLAYER_ID)
+	if problem != "":
+		return problem
+	var today: int = GameClock.get_day_index()
+	own_moon = { "jar": 0, "rock": rock, "name": named, "by": _player(player_id), "signed_day": today, "arrives_day": today + OwnMoon.days_to_come() }
+	own_moon_changed.emit()
+	post_phone(OwnMoon.line("sold") % [named, SP811.integer(int(own_moon["arrives_day"]))])
+	return ""
+
+
+## Kestrel shows nobody the page before the farm can fly.
+func _moon_page_problem() -> String:
+	return "" if shuttle_licensed else OwnMoon.line("none")
 
 
 # --- House (slice 331) ---------------------------------------------------------
