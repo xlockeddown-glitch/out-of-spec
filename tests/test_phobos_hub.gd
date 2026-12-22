@@ -7,6 +7,7 @@ extends "res://tests/coop_net.gd"
 ## walkers are put back.
 
 const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const HOUR: float = 1.0 / 24.0
@@ -393,8 +394,8 @@ func test_shuttle_home_is_a_host_command_allowed_on_foot_in_phobos_only() -> Str
 	var till: Variant = commands.execute(HOST, &"till", [Vector3i(1, 0, 1)])
 	if till != false:
 		problems.append("A traveller on Phobos cannot till the farm.")
-	if CoopSession.PROTOCOL != 145:
-		problems.append("The protocol is %d, not 145." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED])
 	if not FarmSync.SHOWN_BY.has(&"shuttle_trips_changed"):
 		problems.append("The trips are shown to a guest.")
 	commands.free()

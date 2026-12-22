@@ -6,6 +6,7 @@ extends "res://tests/coop_net.gd"
 
 const BedsScript: GDScript = preload("res://scripts/autoload/CoopBeds.gd")
 const ClockScript: GDScript = preload("res://scripts/autoload/GameClock.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 const AQUIFER: String = "flooded_aquifer"
 const ICE: String = "ice_caves"
@@ -371,7 +372,7 @@ func test_the_new_camps_save_and_an_old_save_loads() -> String:
 
 
 func test_the_protocol_is_48_after_deimos_deep() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "Expected protocol 145, got %d" % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Expected protocol %d, got %d" % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 
 
 # --- The counters and a whole run -------------------------------------------------------

@@ -4,6 +4,8 @@ extends RefCounted
 ## and the land hashes (test_hills, test_land_240) stay as they are. No digging or
 ## stone on a road, but an old save with a dug road cell still loads.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 ## These read the classic look's road colours off the ground; the cute look paints its own. The digging rules in this file run in both looks.
 const CLASSIC_TESTS: Array[String] = [
 	"test_a_road_is_painted_and_ground_off_it_is_not",
@@ -371,4 +373,4 @@ func test_an_old_save_with_digging_and_stone_on_a_road_loads_and_can_be_put_righ
 
 
 func test_the_protocol_is_38() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "The protocol is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]

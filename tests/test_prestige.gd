@@ -2,6 +2,8 @@ extends "res://tests/coop_net.gd"
 ## Slice 60: the prestige tarantula (a Frostline Ember-Knee, a redknee morph) and the water
 ## triple-point cell, both found at the lowest moon depth through host-run commands.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const MOON: String = MoonDepth.ZONE
@@ -316,4 +318,4 @@ func test_the_cell_display_hides_and_disables_its_click_until_owned() -> String:
 
 
 func test_the_protocol_is_77() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d, expected 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, expected %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]

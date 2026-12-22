@@ -5,6 +5,8 @@ extends "res://tests/coop_net.gd"
 ## catch_species, the one-time credit fallback, the empty line, daily pruning, save, old saves,
 ## co-op sync, the quest (done by the pod or by a Kestrel purchase) and what stays unchanged.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const SPINNER: String = "rime_carapace_spinner"
@@ -194,8 +196,8 @@ func test_registration_protocol_and_guest_loopback_cannot_spoof_a_player() -> St
 		return "open_test_pod must not be allowed on a moon."
 	if FarmCommands.problem(&"open_test_pod", []) != "" or FarmCommands.problem(&"open_test_pod", ["player_1"]) == "":
 		return "open_test_pod takes no client arguments: a guest cannot name another player."
-	if CoopSession.PROTOCOL != 145:
-		return "PROTOCOL must be 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "PROTOCOL must be %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	var held: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 5.2
 	var host: Node = _host()

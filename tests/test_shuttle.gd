@@ -7,6 +7,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const HOUR: float = 1.0 / 24.0
@@ -323,8 +324,8 @@ func test_the_license_is_saved_and_an_old_save_loads_unlicensed() -> String:
 	junk["shuttle_licensed"] = 1
 	if gs.farm_dict_problem(junk) == "":
 		problems.append("A license that is no bool was accepted.")
-	if CoopSession.PROTOCOL != 145:
-		problems.append("The protocol is %d, not 145." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED])
 	back.free()
 	old.free()
 	_done(gs)

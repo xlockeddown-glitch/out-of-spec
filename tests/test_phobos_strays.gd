@@ -2,6 +2,8 @@ extends "res://tests/coop_net.gd"
 ## Phobos part 2 (docs/design/zones.md, build step 17): catching a stray in the service tunnel,
 ## Odalys's Strays quest, and the station-stock marker on the caught Banded Regolith Runner.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const RUNNER: String = "banded_regolith_runner"
@@ -111,8 +113,8 @@ func test_it_is_a_farm_command_a_moon_player_may_use() -> String:
 		return "catch_stray must be a command, and one a player on a moon may use."
 	if FarmCommands.problem(&"catch_stray", [1, 5]) != "" or FarmCommands.problem(&"catch_stray", []) == "":
 		return "catch_stray takes the stray and the day."
-	if CoopSession.PROTOCOL != 145:
-		return "Expected protocol 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	return ""
 
 

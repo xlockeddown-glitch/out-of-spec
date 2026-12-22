@@ -6,6 +6,7 @@ extends "res://tests/coop_net.gd"
 ## on arrival report, player_left, farm_loaded, and day change.
 
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 const ZONE: String = "lava_tubes"
 const HOME: Vector3 = Vector3(3.0, 0.0, 3.0)
@@ -51,8 +52,8 @@ func _guest_id(host: Node) -> String:
 
 func test_protocol_command_and_not_saved() -> String:
 	var problems: Array[String] = []
-	if SessionScript.PROTOCOL != 145:
-		problems.append("Expected CoopSession.PROTOCOL == 145, got %d." % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("Expected CoopSession.PROTOCOL == %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL])
 	if not &"use_airlock" in FarmCommands.ACTIONS:
 		problems.append("use_airlock must be registered in FarmCommands.ACTIONS.")
 	if not "_in_transit" in GameStateScript.NOT_SAVED:

@@ -9,6 +9,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
 const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const GAME_SCENE: String = "res://ui/minigames/thread_the_spool.tscn"
 const KEY: String = "abcdef0123456789abcdef0123456789"
 const HOST: String = "player_1"
@@ -552,8 +553,8 @@ func test_a_guest_s_seat_is_graded_like_the_host_s() -> String:
 
 
 func test_no_save_or_message_changed() -> String:
-	if SessionScript.PROTOCOL != 145:
-		return "Expected protocol 145, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL]
 	if SaveGame.VERSION != 1:
 		return "Nothing new is saved: the save version is still 1."
 	if not SEAT in CommandsScript.SCORED:

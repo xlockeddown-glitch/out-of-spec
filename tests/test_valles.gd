@@ -3,6 +3,8 @@ extends "res://tests/coop_net.gd"
 ## seed, wind, thin air, the long first drive, the layered-cores quest, the deep gate, the saved fields and
 ## the co-op sync. Every number is a [PLACEHOLDER].
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
@@ -104,7 +106,7 @@ func test_fast_travel_is_listed_only_after_the_first_visit() -> String:
 func test_the_command_is_on_the_list_and_the_protocol_moved() -> String:
 	if not &"move_rover_valles" in FarmCommands.ACTIONS:
 		return "move_rover_valles is not a farm command."
-	return "" if SessionScript.PROTOCOL == 145 else "The protocol is %d, not 145." % SessionScript.PROTOCOL
+	return "" if SessionScript.PROTOCOL == ProtocolPin.EXPECTED else "The protocol is %d, not %d." % [SessionScript.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 # --- The depths ----------------------------------------------------------------------
