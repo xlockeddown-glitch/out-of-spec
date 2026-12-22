@@ -34,7 +34,7 @@ const BOT_LEAD: float = 0.008
 const SLOPPY_LEAD: float = 0.1
 ## The saved farm fields a graded score may change: the XP, the quest's pay and
 ## kept score, and the phone's lines about them.
-const SCORE_MOVES: Array[String] = ["action_counts", "credits", "lab_xp", "phone_count", "phone_log", "player_skill_xp", "quest_state"]
+const SCORE_MOVES: Array[String] = ["action_counts", "credits", "lab_xp", "letters", "phone_count", "phone_log", "player_skill_xp", "quest_state"]
 
 var _scores: Array[int] = []
 var _nodes: Array[Node] = []

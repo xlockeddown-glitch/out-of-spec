@@ -15,6 +15,7 @@ const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
 const PairingTest := preload("res://tests/test_pairing_ui.gd")
 const LiarUiTest := preload("res://tests/test_liar_ui.gd")
+const NanaUiTest := preload("res://tests/test_nana_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 const LineTest := preload("res://tests/test_line_ui.gd")
@@ -119,13 +120,13 @@ func test_a_pad_picks_it_in_the_pause_menu() -> String:
 		holder.add_child(panel)
 		panel.open()
 		await _frames()
-		if panel._text_size_label.text != "Text size: Normal" or not panel._text_size_buttons[0].button_pressed:
-			return "It must say Normal at first, got '%s'." % panel._text_size_label.text
-		panel._volume.grab_focus()
+		if panel._rows.text_size_label.text != "Text size: Normal" or not panel._rows.text_size_keys[0].button_pressed:
+			return "It must say Normal at first, got '%s'." % panel._rows.text_size_label.text
+		panel._rows.volume.grab_focus()
 		pad._pad(JOY_BUTTON_DPAD_DOWN)
-		if not pad._focus() in panel._text_size_buttons:
+		if not pad._focus() in panel._rows.text_size_keys:
 			return "Down from the volume must go to the text size, went to %s." % pad._focus()
-		var largest: Button = panel._text_size_buttons.back()
+		var largest: Button = panel._rows.text_size_keys.back()
 		for i: int in 3:
 			if pad._focus() != largest:
 				pad._pad(JOY_BUTTON_DPAD_RIGHT)
@@ -133,8 +134,8 @@ func test_a_pad_picks_it_in_the_pause_menu() -> String:
 		await _frames()
 		if not is_equal_approx(_tree().root.content_scale_factor, LARGEST) or GameSettings.text_size() != LARGEST:
 			return "A on Largest must make it %s." % LARGEST
-		if pad._focus() != largest or not largest.button_pressed or panel._text_size_label.text != "Text size: Largest":
-			return "The key must keep the focus and the row must say Largest, got '%s'." % panel._text_size_label.text
+		if pad._focus() != largest or not largest.button_pressed or panel._rows.text_size_label.text != "Text size: Largest":
+			return "The key must keep the focus and the row must say Largest, got '%s'." % panel._rows.text_size_label.text
 		var out: String = _outside(panel)
 		if out != "":
 			return out
@@ -144,7 +145,7 @@ func test_a_pad_picks_it_in_the_pause_menu() -> String:
 		panel.close()
 		GameSettings.set_text_size(1.15)
 		panel.open()
-		return "" if panel._text_size_label.text == "Text size: Larger" else "Opened again it must say what is kept.")
+		return "" if panel._rows.text_size_label.text == "Text size: Larger" else "Opened again it must say what is kept.")
 	_tree().paused = false
 	return problem
 
@@ -160,7 +161,7 @@ func test_every_panel_fits_at_each_size() -> String:
 			var out: PackedStringArray = []
 			for kind: GDScript in [TraderUI, FabBenchUI, PlanBoardUI, RobotsUI, HouseUI, CookingUI, LoomUI, ShuttleUI,
 					FastTravelUI, CatchCupUI, QuestsUI, SkillsUI, PickerUI, PauseUI, ControlsGuideUI, CoopUI, ToolRollUI,
-					XpCertificateUI, NotebookUI, PairingUI, HydroTrayUI, PadKeyboard]:
+					XpCertificateUI, NotebookUI, PairingUI, HydroTrayUI, PadKeyboard, LongListUI]:
 				var panel: Control = kind.new()
 				holder.add_child(panel)
 				panel.call(&"open")
@@ -201,6 +202,23 @@ func test_every_panel_fits_at_each_size() -> String:
 			GameState.quest_state.erase(LiarCase.QUEST_ID)
 			GameState.second_state.erase(LiarCase.KEY)
 			GameState.second_secret.erase(LiarCase.KEY)
+			# The ship's radio is a layer of its own too, shown at its fullest on each road: the row
+			# she drove off from, and the two dials with a hint.
+			var nana := NanaUiTest.new()
+			GameState.quest_state[NanaCase.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+			for face: String in ["park_gone", "aim_short"]:
+				nana._to(face)
+				var radio := NanaUI.new()
+				holder.add_child(radio)
+				await _frames(3)
+				var radio_problem: String = _outside(radio) if is_instance_valid(radio) else "it did not stay open: " + NanaUI.reach_problem()
+				if radio_problem != "" or not nana._problems.is_empty():
+					out.append("NanaUI %s at %s: %s %s" % [face, size, radio_problem, nana._problems])
+				if is_instance_valid(radio):
+					radio.free()
+			GameState.quest_state.erase(NanaCase.QUEST_ID)
+			GameState.second_state.erase(NanaCase.KEY)
+			GameState.second_secret.erase(NanaCase.KEY)
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)

@@ -474,7 +474,9 @@
         "three_rings_offer": "[PLACEHOLDER] You there with the clocks. My mother is in our supply pod, and the pod is somewhere on your farm. It answers when I call. It says 'here'. PIM: It's not lost, it's shy! Come to the ship and I will lend you something to time it with.",
         "three_rings_done": "[PLACEHOLDER] An empty pod and a warm teapot. She has gone out to rescue us. Thank you. Pim says the three rings are going on the wall, and I am to say where the wall is.",
         "kindest_liar_offer": "[PLACEHOLDER] Before we go looking for Mother's rover I want to know how far to trust the ranges we plan by. Ballast checks its range eye every morning against a brass stud in the hold, and writes it all down. Ask it for a page, would you? It adores being asked.",
-        "kindest_liar_done": "[PLACEHOLDER] A log I can plan by, and a robot that says its errors out loud. Wide rings, then, and an honest search. Ballast says it knows how fast Mother's rover left, to a real number. I think we had better hear it."
+        "kindest_liar_done": "[PLACEHOLDER] A log I can plan by, and a robot that says its errors out loud. Wide rings, then, and an honest search. Ballast says it knows how fast Mother's rover left, to a real number. I think we had better hear it.",
+        "nana_at_large_offer": "[PLACEHOLDER] The radio has been blinking at us for days. I think it's Mother. Ballast thinks it's a fault. Would you answer it? She likes a new voice, and she has heard all of ours.",
+        "nana_at_large_done": "[PLACEHOLDER] Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today."
       }
     },
     "masa": {

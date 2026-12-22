@@ -571,7 +571,7 @@ static func build_seal_valve(at: Vector3, seal_id: String, room_centre: Vector2)
 	spray.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.09, 0.07, 1.25)), Vector3(0.0, -0.14, 0.82), jet_mat, Vector3(14.0, 0.0, 0.0)))
 	spray.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, 0.03, 0.34)), Vector3(0.0, -0.44, 1.42), splash_mat))
 
-	valve.add_child(TunnelLook.label("%s OPEN SEAL" % seal_id.to_upper(), Vector3(0.0, 1.55, 0.0), LABEL_WARN))
+	valve.add_child(TunnelLook.warning("%s OPEN SEAL" % seal_id.to_upper(), Vector3(0.0, 1.55, 0.0), LABEL_WARN))
 	return valve
 
 

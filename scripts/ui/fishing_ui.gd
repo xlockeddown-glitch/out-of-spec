@@ -356,8 +356,8 @@ func _process(delta: float) -> void:
 		_refill(OUT_OF_DATE)  # what the second press would sell is not what it says
 	if not _playing or _bar == null:
 		return
-	# The press that cast the line (or answered the last catch) must not stop the marker.
-	var pressed: bool = not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not _skip_input and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
+	# The press that cast the line (or answered the last catch) must not stop the marker, nor Alt+Enter.
+	var pressed: bool = not is_instance_valid(_over) and not PlaytestNotes.is_typing() and not _skip_input and not Input.is_key_pressed(KEY_ALT) and (Input.is_action_just_pressed(&"interact") or Input.is_action_just_pressed(&"ui_accept"))
 	_skip_input = false
 	_step(delta, pressed)
 

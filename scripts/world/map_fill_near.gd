@@ -591,7 +591,7 @@ func _ready() -> void:
 
 
 func _on_second_changed() -> void:
-	if PingCase.pod_cells(PingCase.of(GameState.second_state)) != _pod_cells:
+	if PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)) != _pod_cells:
 		_refresh()
 
 
@@ -690,11 +690,16 @@ func build(world_seed: int) -> void:
 ## Repack visible instances on edits only. Patches share the same footprint index.
 func _refresh() -> void:
 	var hidden: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, GameState.structures]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces]:
 		for cell: Vector2i in edits:
 			for index: int in _by_cell.get(cell, []):
 				hidden[index] = true
-	_pod_cells = PingCase.pod_cells(PingCase.of(GameState.second_state))
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
+			for index: int in _by_cell.get(cell, []):
+				hidden[index] = true
+	_pod_cells = PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state))
 	for cell: Vector2i in _pod_cells:
 		for index: int in _by_cell.get(cell, []):
 			hidden[index] = true

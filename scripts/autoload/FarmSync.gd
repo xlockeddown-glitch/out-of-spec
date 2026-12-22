@@ -87,7 +87,7 @@ const SHOWN_BY: Dictionary = {
 	&"blocks_changed": ["found_blocks"],
 	&"pockets_changed": ["found_pockets", "new_pockets", "pocket_pending"],
 	&"stone_changed": ["stone", "stone_pieces"],
-	&"structures_changed": ["structures"],
+	&"structures_changed": ["structures", "showpieces"],
 	&"house_changed": ["house_state", "decor_found"],
 	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],
@@ -140,6 +140,7 @@ const SHOWN_BY: Dictionary = {
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
 	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
+	&"letters_changed": ["letters"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder"]

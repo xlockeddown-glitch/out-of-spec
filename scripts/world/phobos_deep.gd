@@ -69,6 +69,7 @@ func _ready() -> void:
 	GameState.loadouts_changed.connect(_dress_walker)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	add_child(PlaceSounds.build(self))
 	if _from_deck2:
 		dusty = carried_dusty if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
 		return
@@ -620,7 +621,7 @@ func _build_walker() -> void:
 func _dress_walker() -> void:
 	if walker == null or walker.model == null:
 		return
-	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
+	walker.model.dress_suit(GameState.local_player_id)
 	walker.model.set_loadout(GameState.loadout_of()["parts"])
 
 

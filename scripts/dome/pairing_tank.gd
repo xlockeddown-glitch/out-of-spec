@@ -114,14 +114,9 @@ func _ready() -> void:
 	lamp.omni_range = 1.4
 	lamp.position = _tank.position + Vector3(0.0, 0.62, 0.14)
 	add_child(lamp)
-	var title := Label3D.new()
-	title.name = "Title"
-	title.text = "PAIRING TANK"
-	title.pixel_size = 0.004
-	title.font_size = 48
-	title.modulate = Color(1.0, 0.86, 0.62)
 	# Over the sling tray: the stand's front is behind the bench from the dome's camera.
-	title.position = Vector3(1.25, STAND_SIZE.y + 0.42, -0.3)
+	var title: Label3D = LabFloor.station_sign("PAIRING TANK", Vector3(1.25, STAND_SIZE.y + 0.2, -0.3), Color(1.0, 0.86, 0.62))
+	title.name = "Title"
 	add_child(title)
 	click = Clickable.new()
 	click.name = "PairingTankClick"

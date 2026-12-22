@@ -16,7 +16,7 @@ const STICKER := Color(0.85, 0.72, 0.36)
 const TITLE := Color(0.95, 0.80, 0.45)
 
 var click: Clickable
-var _title := Label3D.new()
+var _title := ZoomLabel.new()
 var _cover: Node3D
 var _behind: Node3D
 var _tag: MeshInstance3D
@@ -38,12 +38,9 @@ func _ready() -> void:
 	_sticker = _box(_behind, Vector3(0.1, 0.06, 0.015), Vector3(0.09, -0.06, 0.135), STICKER)
 	# Red is earned: this one really was out of tolerance.
 	_tag = _box(_behind, Vector3(0.3, 0.07, 0.015), Vector3(0.0, -0.06, 0.138), ScopeTheme.RED)
-	_title.pixel_size = 0.004
-	_title.font_size = 36
-	_title.outline_size = 12
-	_title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_title.modulate = TITLE
-	_title.position = Vector3(0.0, PANEL_SIZE.y / 2.0 + 0.2, 0.12)
+	LabFloor.dress(_title, TITLE)
+	# To the left, clear of the tanks that hang beside it.
+	_title.position = Vector3(-0.62, PANEL_SIZE.y / 2.0 + 0.2, 0.12)
 	add_child(_title)
 	click = Clickable.new()
 	click.collision_layer = 8

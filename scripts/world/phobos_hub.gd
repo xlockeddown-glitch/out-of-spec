@@ -39,6 +39,10 @@ const DESK_HINT: String = "Old research desk"
 const DESK_LOG: String = "Station log, last entry: The tunnel grille is holding, but the count in the warm tunnel is higher than the sheet says, and tonight I am going to"
 const VERB_DOWN: String = "Go down"
 const VERB_LOOK: String = "Look"
+## The signs over what can be used here, in the words of its hint. [PLACEHOLDER]
+const SIGN_BOARD: String = "NOTICE BOARD"
+const SIGN_DESK: String = "RESEARCH DESK"
+const SIGN_HATCH: String = "SERVICE TUNNEL"
 const VERB_CAMP: String = "Camp"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
@@ -94,6 +98,7 @@ func _ready() -> void:
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	add_child(PlaceSounds.build(self))
 
 
 func _process(delta: float) -> void:
@@ -380,7 +385,6 @@ func _build_walker() -> void:
 		walker.position = SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET
 	else:
 		walker.position = ARRIVE_AT
-	walker.model.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	camera.target = walker
@@ -396,6 +400,7 @@ func _room() -> String:
 
 ## The walker wears the parts this player picked (the picker opens here too).
 func _dress_walker() -> void:
+	walker.model.dress_suit(GameState.local_player_id)
 	walker.model.set_loadout(GameState.loadout_of()["parts"])
 
 
@@ -482,17 +487,9 @@ func _clickable(click: Clickable, at: Vector3, size: Vector3, hint_text: String,
 	return click
 
 
-func _label(text: String, at: Vector3, size: int, colour: Color) -> Label3D:
-	var label := ZoomLabel.new()
-	label.text = text
-	label.pixel_size = 0.01
-	label.font_size = size
-	label.modulate = colour
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = at
-	label.width = 400.0
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
+## A sign over a part of the deck, in the look and the size of every place sign.
+func _label(text: String, at: Vector3, colour: Color = MoonLook.SCREEN_GLOW) -> Label3D:
+	return TunnelLook.label(text, at, colour)
 
 
 func _make_console() -> Clickable:
@@ -506,9 +503,7 @@ func _make_console() -> Clickable:
 	root.add_child(screen)
 	MoonLook.add_console_detail(root)
 	# Above the desk, not on the screen: a billboard on the glass is cut by the screen from the camera's angle.
-	var name_tag: Label3D = _label(_console_label(), Vector3(0.0, 2.1, 0.0), 40, MoonLook.SCREEN_GLOW)
-	name_tag.no_depth_test = true
-	root.add_child(name_tag)
+	root.add_child(_label(_console_label(), Vector3(0.0, 2.1, 0.0)))
 	add_child(root)
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint(), _console_verb(), _can_prompt_console)
 	click.name = "Console"
@@ -522,11 +517,16 @@ func _make_board() -> Clickable:
 	# Painted on the panel face, not a camera-turning billboard: a billboard's ends swing through the flat
 	# panel, and drawing it without depth showed it over a player standing in front. Fixed flat and just proud
 	# of the front face (z +0.06) and the note card (+0.095), it is depth-tested, so a player in front hides it. Keep it inside the 3 m.
-	var painted: Label3D = _label(_board_painted(), at + Vector3(0.0, 1.6, 0.1), 24, MoonLook.CREAM)
-	painted.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	painted.no_depth_test = false
+	var painted := Label3D.new()
+	painted.text = _board_painted()
+	painted.position = at + Vector3(0.0, 1.6, 0.1)
+	painted.pixel_size = 0.01
+	painted.font_size = 24
+	painted.modulate = MoonLook.CREAM
 	painted.width = 270.0
+	painted.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(painted)
+	add_child(_label(SIGN_BOARD, at + Vector3(0.0, 3.8, 0.0)))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.5, 0.0), Vector3(3.2, 2.2, 0.8), Shuttle.text("hub_hint_board"), VERB_READ, _in_reach.bind("Board"))
 	click.name = "Board"
 	return click
@@ -551,6 +551,7 @@ func _make_desk() -> Clickable:
 	# The station's old research desk, still powered: a dark screen with a faint line of text.
 	add_child(_part("ResearchDesk", at + Vector3(0.0, 0.45, 0.0), Vector3(1.6, 0.9, 0.8), MoonLook.PHOBOS_STATION_TRIM, true))
 	add_child(_part("ResearchScreen", at + Vector3(0.0, 1.25, -0.2), Vector3(1.0, 0.6, 0.06), MoonLook.DARK_METAL))
+	add_child(_label(SIGN_DESK, at + Vector3(0.0, 2.1, 0.0)))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.8, 0.0), Vector3(1.8, 1.6, 1.0), DESK_HINT, VERB_READ, _in_reach.bind("Desk"))
 	click.name = "ResearchDeskClick"
 	return click
@@ -561,6 +562,7 @@ func _make_hatch() -> Clickable:
 	add_child(_part("HatchPlate", at + Vector3(0.0, 0.06, 0.0), Vector3(2.4, 0.12, 2.4), MoonLook.HATCH_RIM))
 	add_child(_part("HatchLid", at + Vector3(0.0, 0.14, 0.0), Vector3(2.0, 0.06, 2.0), MoonLook.PHOBOS_BOULDER))
 	MoonLook.add_hatch_detail(self, at)
+	add_child(_label(SIGN_HATCH, at + Vector3(0.0, 1.3, 0.0)))
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.3, 0.0), Vector3(2.6, 0.8, 2.6), Shuttle.text("hub_hint_hatch"), VERB_DOWN,
 		func() -> bool: return not _busy and not _entering_deep and _in_reach("Hatch"))
 	click.name = "Hatch"

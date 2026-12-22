@@ -191,7 +191,7 @@ func test_a_guest_can_place_a_structure_with_its_near_edge_in_reach() -> String:
 
 func test_structures_changed_mirrors_to_a_guest() -> String:
 	var shown: Array = FarmSync.SHOWN_BY.get(&"structures_changed", [])
-	if shown != ["structures"]:
+	if not shown.has("structures"):
 		return "FarmSync must show structures on structures_changed."
 	var host: Node = _make()
 	var guest: Node = _make()

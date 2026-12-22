@@ -128,6 +128,10 @@ func test_the_trader() -> String:
 	return await _open_and_walk(TraderUI.new(), "Trader")
 
 
+func test_the_long_list() -> String:
+	return await _open_and_walk(LongListUI.new(), "Long List")
+
+
 func test_the_fabrication_bench() -> String:
 	return await _open_and_walk(FabBenchUI.new(), "Fabrication bench")
 

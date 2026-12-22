@@ -26,13 +26,7 @@ func _ready() -> void:
 	glow.emission_energy_multiplier = 0.5
 	hob.material = glow
 	add_child(hob)
-	var title := Label3D.new()
-	title.text = "KITCHEN"
-	title.pixel_size = 0.004
-	title.font_size = 48
-	title.modulate = Color(0.95, 0.6, 0.3)
-	title.position = Vector3(0, 1.35, 0)
-	add_child(title)
+	add_child(LabFloor.station_sign("KITCHEN", Vector3(0, 1.12, 0), Color(0.95, 0.6, 0.3)))
 	click = Clickable.new()
 	click.collision_layer = 8
 	click.collision_mask = 0

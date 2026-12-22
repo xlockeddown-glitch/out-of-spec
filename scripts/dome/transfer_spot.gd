@@ -36,7 +36,7 @@ var _tray := Node3D.new()
 var _form := Node3D.new()
 var _case := Node3D.new()
 var _light := OmniLight3D.new()
-var _title := Label3D.new()
+var _title := ZoomLabel.new()
 var _shown_stage: String = ""
 var _busy: bool = false
 
@@ -59,11 +59,7 @@ func _ready() -> void:
 	_box(_case, Vector3(0.42, 0.12, 0.22), Vector3(0.0, 0.06, 0.0), CASE)
 	_box(_case, Vector3(0.43, 0.012, 0.23), Vector3(0.0, 0.08, 0.0), ScopeTheme.ENAMEL_LIP)
 	_box(_case, Vector3(0.06, 0.05, 0.02), Vector3(0.0, 0.075, 0.115), ScopeTheme.ENAMEL_LIP)
-	_title.pixel_size = 0.0026
-	_title.font_size = 48
-	_title.outline_size = 12
-	_title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_title.modulate = Color(0.95, 0.88, 0.72)
+	LabFloor.dress(_title, Color(0.95, 0.88, 0.72))
 	_title.position.y = TRAY_SIZE.y + 0.26
 	_tray.add_child(_title)
 	tray_click = _clickable(_tray, "TrayClick", Vector3(TRAY_SIZE.x, 0.95, TRAY_SIZE.z), Vector3(0.0, 0.475, 0.0))

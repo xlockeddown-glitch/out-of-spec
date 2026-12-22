@@ -130,6 +130,7 @@ var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
 var _liar_world: LiarWorld  # slice 456
+var _nana_world: NanaWorld  # slice 460
 var _barrel_site: BarrelSite  # slice 385
 var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
@@ -310,6 +311,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_ping_world)
 	_liar_world = LiarWorld.build()  # slice 456: the board that stays, by the road taken
 	$WorldView/WorldViewport/World.add_child(_liar_world)
+	_nana_world = NanaWorld.build()  # slice 460: the radio, the places Nana left and the cave's mouth
+	$WorldView/WorldViewport/World.add_child(_nana_world)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -380,7 +383,12 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(stone_view)
 	_structures_view = StructuresView.new()
 	_structures_view.name = "Structures"
+	_structures_view.said.connect(_show_inspect)
 	$WorldView/WorldViewport/World.add_child(_structures_view)
+	# Worn tracks from the roads to the story places that are open. Only drawn: it refreshes itself.
+	$WorldView/WorldViewport/World.add_child(StoryTracks.new())
+	GameState.structures_changed.connect(_paint_farm_sign)
+	_paint_farm_sign()
 	_stone_told = GameState.stone
 	_pieces_told = GameState.stone_pieces.size()
 	GameState.stone_changed.connect(_on_stone_changed)
@@ -518,6 +526,9 @@ func _ready() -> void:
 	_hud.get_parent().add_child(CoopUI.new())
 	_hud.get_parent().add_child(ActionsMenuUI.new(ActionsMenuUI.farm_actions()))
 	_hud.get_parent().add_child(PetsUI.new(_nearby_tame_species))
+	var long_list := LongListUI.new()
+	long_list.put_up.connect(_put_up_showpiece)
+	_hud.get_parent().add_child(long_list)
 	_say_if_away()
 	_shuttle_ui = ShuttleUI.new()
 	_hud.get_parent().add_child(_shuttle_ui)
@@ -872,7 +883,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _second_target(), _star_target(), _ping_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _nana_target(), _second_target(), _star_target(), _ping_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -953,13 +964,13 @@ func _prop_target() -> Dictionary:
 	var best: Inspectable = null
 	var best_m: float = PROP_REACH_M
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
-		var away_m: float = me.distance_to(Vector2(prop.global_position.x, prop.global_position.z))
+		var away_m: float = prop.away_from(me)
 		if prop.enabled and prop.is_visible_in_tree() and is_ancestor_of(prop) and away_m <= best_m:
 			best = prop
 			best_m = away_m
 	if best == null:
 		return {}
-	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best}
+	return {"at": best.global_position, "verb": best.verb if best.verb != "" else VERB_LOOK, "action": &"interact", "prop": best, "away_m": best_m}
 
 
 ## Whether a rover this walker could get into is less than `away_m` from them.
@@ -1221,6 +1232,42 @@ func _liar_hint() -> String:
 		me = Vector2(_rover.global_position.x, _rover.global_position.z)
 	var next: Dictionary = LiarCase.next_spot(GameState.second_state)
 	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M or me.distance_to(next["at"]) <= LiarCase.REACH_M:
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 460: E at the ship's radio, at the place the hand set listens from, at a place Nana
+## has just left, at the cave's mouth, or at what stays.
+func _nana_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not NanaCase.open(GameState):
+		return {}
+	var use: Dictionary = NanaCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "nana": use["nana"], "index": int(use.get("index", -1))}
+
+
+func _use_nana(target: Dictionary) -> void:
+	match str(target.get("nana", "")):
+		"radio":
+			NanaUI.open_for(self)
+		"sign":
+			_hud.push_log(NanaCase.stays_line(NanaCase.of(GameState.second_state), int(target.get("index", -1))))
+		_:
+			var answer: Variant = await FarmCommands.request(&"nana_look", [])
+			if is_inside_tree():
+				_hud.push_log(WellUI.said_by(answer))
+
+
+## Which way the radio, or the next place Nana has left, is.
+func _nana_hint() -> String:
+	if not NanaCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = NanaCase.next_spot(GameState.second_state)
+	if next.is_empty() or me.distance_to(next["at"]) > NanaCase.HINT_M or me.distance_to(next["at"]) <= NanaCase.REACH_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
 
@@ -1666,7 +1713,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -2089,6 +2136,8 @@ func _build_hud(kind: String, why: String) -> String:
 	var spec: Dictionary = Structures.spec_of(kind)
 	var name: String = str(spec.get("name", kind))
 	var line: String = "BUILD MODE: %s  ·  %s  ·  Building %s" % [name, Structures.cost_text(Structures.cost_of(kind)), SP811.integer(Structures.level_of(kind))]
+	if Showpieces.has_kind(kind):
+		line = "BUILD MODE: %s, paid for" % name  # [PLACEHOLDER]
 	if _build_carrying:
 		line = "BUILD MODE: moving %s" % name
 	if why != "":
@@ -2119,7 +2168,9 @@ func _handle_build(event: InputEvent) -> void:
 		_update_build_preview()
 		return
 	if event.is_action_pressed(&"build_next"):
-		_build_kind = Structures.next_kind(_build_kind)
+		# What Kestrel sold and stands nowhere comes after what can be built.
+		var order: Array[String] = Structures.kinds() + Showpieces.in_the_shed(GameState.showpieces, GameState.structures)
+		_build_kind = order[(order.find(_build_kind) + 1) % order.size()]
 		_build_rot = 0
 		_build_carrying = false
 		_update_build_preview()
@@ -2206,9 +2257,33 @@ func _build_place() -> void:
 		return
 	if problem != "":
 		_hud.push_log("BUILD REFUSED: %s" % problem)
+	elif Showpieces.has_kind(_build_kind):
+		_hud.push_log("BUILD: %s is up. Press it." % Showpieces.title(_build_kind))  # [PLACEHOLDER]
+		_build_on = false  # there is only one of it
+		_build_kind = Structures.kinds()[0]
 	else:
 		_hud.push_log("BUILD: placed a %s." % Structures.spec_of(_build_kind).get("name", _build_kind))
 	_update_build_preview()
+
+
+## The Long List's PUT IT UP: build mode with that showpiece in hand.
+func _put_up_showpiece(id: String) -> void:
+	if _rover.away_text() != "" and not CoopWalkers.on_foot():
+		_say_if_away()
+		return
+	_build_on = true
+	_build_carrying = false
+	_build_kind = id
+	_build_rot = 0
+	_hud.push_log("BUILD: %s. %s puts it up, %s turns it." % [Showpieces.title(id), Controls.prompt(&"place_stone"), Controls.prompt(&"build_rotate")])  # [PLACEHOLDER]
+	_update_build_preview()
+
+
+## The farm sign says what this PC's shelf calls the farm. The host paints it, and friends are sent it.
+func _paint_farm_sign() -> void:
+	if FarmCommands.guest or not GameState.showpieces.has(Showpieces.SIGN) or SaveGame.open_path == "" or SaveGame.playtest():
+		return
+	GameState.paint_farm_sign(str(SaveGame.shelf.known(SaveGame.shelf.id_of(SaveGame.open_path))["name"]))
 
 
 ## B: builds the chosen piece on the cell in front of the stopped rover, or takes
@@ -2673,6 +2748,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and str(verb_target().get("nana", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 460: the radio, the places Nana left and the cave
+		_use_nana(verb_target())
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("ping", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 455: the ping set, the marked spot and the pod
 		_use_ping(str(verb_target()["ping"]))

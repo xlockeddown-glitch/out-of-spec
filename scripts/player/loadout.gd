@@ -302,4 +302,4 @@ static func entry_problem(entry: Variant) -> String:
 		return "a loadout with a bad coat_color"
 	if (entry as Dictionary).has("gear") and BeltHazards.gear_problem((entry as Dictionary)["gear"]) != "":
 		return BeltHazards.gear_problem((entry as Dictionary)["gear"])
-	return ""
+	return FinishLook.problem(entry as Dictionary)

@@ -3,7 +3,10 @@ extends Node3D
 ## Draws GameState.structures as plain boxes on the ground. One child per
 ## structure, named by its origin cell, so a change can replace that child
 ## alone. A ghost shows the cell under the build cursor. Numbers and colours
-## are [PLACEHOLDER]. No new art.
+## are [PLACEHOLDER]. No new art. A showpiece (Showpieces) is drawn by its own ShowpieceModel,
+## and pressing it says something (`said`).
+
+signal said(text: String)
 
 ## Family colours [PLACEHOLDER].
 const PALETTE: Dictionary = {
@@ -51,6 +54,12 @@ func _process(delta: float) -> void:
 		_cap_lights()
 
 
+## A showpiece's own click target: a placed prop with no entry in data/props.json.
+class Press extends Inspectable:
+	func _ready() -> void:
+		add_to_group(GROUP)
+
+
 ## Draws what changed. Gone structures are freed at once.
 func refresh(terrain_changed: bool = false) -> void:
 	var gone: Array[Vector2i] = []
@@ -65,7 +74,9 @@ func refresh(terrain_changed: bool = false) -> void:
 		var rot := int(rec.get("rot", 0))
 		var wear := int(rec.get("wear", 0))
 		var sig := "%s|%d|%d" % [kind, rot, wear]
-		if _shown.get(origin, "") == sig and _nodes.has(origin):
+		# A showpiece stands on its highest ground and sinks by the fall, so after a dig it is rebuilt.
+		var rebuild: bool = terrain_changed and Showpieces.has_kind(kind)
+		if _shown.get(origin, "") == sig and _nodes.has(origin) and not rebuild:
 			if terrain_changed:
 				var node: Node3D = _nodes[origin]
 				node.position.y = Terrain.height(Vector2(node.position.x, node.position.z), GameState.dug) + Structures.height_of(kind) * 0.5
@@ -113,6 +124,16 @@ func _center(origin: Vector2i, size: Vector2i) -> Vector2:
 	return (Vector2(origin) + Vector2(size) * 0.5) * Terrain.CELL_M
 
 
+## The lowest (x) and highest (y) ground under a footprint, m, at the cells' corners.
+func _low_and_high(origin: Vector2i, size: Vector2i) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for x: int in size.x + 1:
+		for z: int in size.y + 1:
+			var here: float = Terrain.height(Vector2(origin + Vector2i(x, z)) * Terrain.CELL_M, GameState.dug)
+			out = Vector2(minf(out.x, here), maxf(out.y, here))
+	return out
+
+
 func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok: bool) -> Node3D:
 	if not Structures.has_kind(kind):
 		return null
@@ -122,6 +143,11 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	var height: float = Structures.height_of(kind)
 	var center := _center(origin, size)
 	var ground: float = Terrain.height(center, GameState.dug)
+	var sink: float = 0.0
+	if Showpieces.has_kind(kind):  # wide and flat: it stands on its highest ground
+		var fall: Vector2 = _low_and_high(origin, size)
+		ground = fall.y
+		sink = fall.y - fall.x
 	var node := Node3D.new()
 	node.position = Vector3(center.x, ground + height * 0.5, center.y)
 	var mesh_instance := MeshInstance3D.new()
@@ -129,7 +155,11 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	box.size = Vector3(wide * 0.92, height, deep * 0.92)
 	mesh_instance.mesh = box
 	mesh_instance.material_override = _material(kind, wear, ghost, ok)
-	node.add_child(mesh_instance)
+	if Showpieces.has_kind(kind) and not ghost:
+		mesh_instance.free()
+		_add_showpiece(node, kind, rot, box.size, sink)
+	else:
+		node.add_child(mesh_instance)
 	if Structures.is_light(kind) and not ghost:
 		var lamp := OmniLight3D.new()
 		lamp.name = "Lamp"
@@ -147,10 +177,37 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 		var shape := CollisionShape3D.new()
 		var box_shape := BoxShape3D.new()
 		box_shape.size = box.size
+		box_shape.size.y += sink  # the stone footing is solid down to the lowest ground
+		shape.position.y = -sink * 0.5
 		shape.shape = box_shape
 		body.add_child(shape)
 		node.add_child(body)
 	return node
+
+
+## The model, and what a click or E on foot beside it does. `node` is at the middle of its box.
+func _add_showpiece(node: Node3D, kind: String, rot: int, size: Vector3, sink: float) -> void:
+	var model := ShowpieceModel.make(kind)
+	model.sink_m = sink
+	model.position.y = -size.y * 0.5
+	model.rotation.y = PI * 0.5 if rot == 1 else 0.0
+	node.add_child(model)
+	var press := Press.new()
+	press.name = "Press"
+	press.hint = Showpieces.title(kind)
+	press.half_m = Vector2(size.x, size.z) * 0.5
+	press.collision_layer = 8
+	press.collision_mask = 0
+	press.verb = str(Showpieces.row(kind)["verb"])
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	press.add_child(shape)
+	node.add_child(press)
+	press.clicked.connect(func() -> void:
+		model.press()
+		said.emit(Showpieces.press_text(GameState, kind)))
 
 
 func _material(kind: String, wear: int, ghost: bool, ok: bool) -> StandardMaterial3D:

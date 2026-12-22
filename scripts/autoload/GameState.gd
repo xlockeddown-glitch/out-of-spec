@@ -458,6 +458,11 @@ var _tractor_start: Vector3 = Vector3.INF
 ## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
 var walk_heaters: Dictionary = {}
 
+## Kestrel's Long List (Showpieces): showpiece id -> { "by": the buyer's player id, "day", and for the
+## farm sign "text" }. Where one stands is in `structures`. Host-run, saved (SAVED_LATER: an old save
+## loads {}), sent with structures_changed.
+var showpieces: Dictionary = {}
+
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
 
@@ -558,6 +563,9 @@ var ping_stage: String:
 var liar_stage: String:
 	get:
 		return LiarCase.stage(second_state)
+var nana_stage: String:
+	get:
+		return NanaCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1772,8 +1780,9 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "line_state", "line_secret", "spider_care",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
-	"vent_spider_lost_day", "pack_wrapped"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"vent_spider_lost_day", "pack_wrapped",
+	"letters"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1786,13 +1795,13 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2048,6 +2057,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		var struct_problem: String = Structures.saved_problem(data["structures"])
 		if struct_problem != "":
 			return "'structures' %s" % struct_problem
+	if Showpieces.saved_problem(data.get("showpieces", {})) != "":
+		return "'showpieces' %s" % Showpieces.saved_problem(data["showpieces"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
 		return House.saved_problem(data["house_state"])
 	var hits: Dictionary = data.get("boulder_hits", {})
@@ -2648,12 +2659,14 @@ func farm_from_dict(data: Dictionary) -> String:
 	_expedition_rescued_day.clear()
 	_console_arrivals.clear()
 	_trip_players.clear()
+	_left_below.clear()
 	_campers.clear()
 	_rescue_notes.clear()
 	_ore_at_entry = -1
 	zone_heat_trip = false
 	if not FarmCommands.guest:
 		QuestEngine.backfill_recipe_rewards(self)
+		_teach_found_recipes(local_player_id)
 	farm_loaded.emit()
 	npc_moods_changed.emit()
 	lab_xp_changed.emit()
@@ -2786,8 +2799,16 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		if states.has(id):
 			var rate: float = states[id]["usage_drift_rate"]
 			(states[id] as Dictionary).merge(data["sensors"][id], true)
-			# Nothing changes a robot's wear rate, and early saves hold 0.
+			# Nothing changes a robot's wear rate, and early saves hold 0. The tire gauge's was halved
+			# on 2026-12-22, and a save from before holds the old one.
 			if str(id).contains("@"):
+				states[id]["usage_drift_rate"] = rate
+			elif id == TIRE_ID:
+				# Metres driven at the old rate count for the wear they did, so the sticker still ends in time.
+				# Left alone at the same rate: a load must give back the very number that was saved.
+				var share: float = float(states[id]["usage_drift_rate"]) / rate if rate > 0.0 else 1.0
+				if share > 0.0 and absf(share - 1.0) > 0.001:
+					states[id]["usage_since_cal"] = float(states[id]["usage_since_cal"]) * share
 				states[id]["usage_drift_rate"] = rate
 		else:
 			push_warning("GameState: saved sensor '%s' is not in %s; skipped." % [id, DRIFT_TABLE])
@@ -2831,6 +2852,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			hygro_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
 			door_secret = {}
+		elif field == "letters":
+			letters = Letters.clean(value)
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -2876,6 +2899,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			set(field, (value as Dictionary).duplicate(true))
 		else:
 			set(field, value)
+	for piece_id: String in House.homeless(data.get("house_state")):
+		decor_found[piece_id] = decor_stock(piece_id) + 1
 	# Older ruins and crawlspaces awarded these pieces as walk collectibles.
 	for piece_id: String in ColonyRuin.DECOR_ITEMS + ["decor_crate_lamp", "decor_old_plaque", "decor_silk_throw"]:
 		var count: int = int(walk_collectibles.get(piece_id, 0))
@@ -2891,6 +2916,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		StationLayout.migrate_poses(rover_transforms, rover_routes, from_layout, dug)
 	layout_version = StationLayout.VERSION
 	Structures.clamp_records(structures)
+	showpieces = Showpieces.clean(showpieces, structures)
 	for rid: Variant in rover_battery.keys():
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	for rid: Variant in rover_fuel:
@@ -2935,6 +2961,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		var unit: DriftingSensor = get_sensor(id)
 		if unit != null and DataManager.get_value(DRIFT_TABLE, "instruments/%s/former_standards/%s" % [id, unit.calibrated_by]) != null:
 			unit.calibrated_by = str(DataManager.get_value(DRIFT_TABLE, "instruments/%s/calibrated_by" % id))
+	if not data.has("letters") and not part:
+		letters = Letters.from_log(phone_log)
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -4729,6 +4757,9 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 	QuestEngine.backfill_recipe_rewards(self)
 	# Each player gets their own farm rover on first join (Ryan, 2026-11-28).
 	ensure_player_rover(player_id)
+	var caught_up: int = _teach_found_recipes(player_id)
+	if caught_up > 0:
+		post_phone(Cooking.caught_up_line(caught_up))
 	# Today's ask, if they hold none: a friend who drops in need not wait for the
 	# morning (docs/design/quests_levels_story.md section 6, D2).
 	if QuestEngine.update_daily_of(self, player_id):
@@ -4876,6 +4907,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_loadouts.erase(player_id)
 			# Pets belong to this farm. Drop the leaving guest's pet record.
 			player_pets.erase(player_id)
+			recipes_known.erase(player_id)
+			dishes_held.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
 			for rid: String in rover_owners.keys():
@@ -5076,6 +5109,7 @@ func set_lab_coat_color(color_id: String, player_id: String = "") -> String:
 	var gear: Array[String] = gear_of(player_id)
 	if not gear.is_empty():
 		entry["gear"] = gear
+	_keep_finishes(entry, player_id)
 	player_loadouts[player_id] = entry
 	loadouts_changed.emit()
 	return ""
@@ -5403,6 +5437,7 @@ func update_quests_on_load() -> void:
 	QuestEngine.settle_bases(self, players_present())
 	PingCase.mend(self)
 	LiarCase.mend(self)
+	NanaCase.mend(self)
 	if quests_known.is_empty():
 		update_quests()
 		return
@@ -5636,6 +5671,7 @@ func set_loadout(character_name: String, choice: String, player_id: String = "")
 	var gear: Array[String] = gear_of(player_id)
 	if not gear.is_empty():
 		entry["gear"] = gear  # the shop's gear is not the picker's to take back
+	_keep_finishes(entry, player_id)
 	if player_loadouts.get(player_id, {}) == entry:
 		return ""
 	player_loadouts[player_id] = entry
@@ -6837,8 +6873,16 @@ func _note_holdover_lapses(day: int) -> void:
 
 # --- Phone, dispatches, audits ------------------------------------------------
 
-func post_phone(text_in: String) -> void:
+## What people said (Letters), a list beside the log. Host-run, saved (SAVED_LATER: an old save is given
+## what its phone_log still holds).
+var letters: Array[Dictionary] = []
+signal letters_changed
+
+
+## `owner_id` is the player whose personal quest the line is about, "" for everybody's.
+func post_phone(text_in: String, owner_id: String = "") -> void:
 	var text: String = TransferCase.signed_off(self, PlayerText.clean(text_in))
+	Letters.keep(self, text, owner_id)
 	phone_log.append(text)
 	phone_count += 1
 	while phone_log.size() > PHONE_LOG_MAX:
@@ -9249,6 +9293,8 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
+	if _left_below.get(player_id, place) != place:
+		_left_below.erase(player_id)
 	if player_id == local_player_id and _cold_opened_in != "":
 		if place != _cold_opened_in:
 			_cold_kept.erase(player_id)  # the farm opened somewhere else: nothing to go on from
@@ -9520,6 +9566,7 @@ func forget_place(player_id: String) -> void:
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
+	_left_below.erase(player_id)
 	_phobos_wiped.erase(player_id)
 	_on_phobos_deck.erase(player_id)
 	_deimos_wiped.erase(player_id)
@@ -10217,6 +10264,7 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		if zone != "" and who != MANAGER_ID:
 			_count_quest_action(who, REACHED_PREFIX + zone)
 	rover_zone = zone if into_tunnels else ""
+	var riders: Array[String] = []
 	if into_tunnels:
 		rover_lent_from = lender_rover
 	rover_lent = into_tunnels
@@ -10230,8 +10278,13 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 			kept.origin = at as Vector3
 			rover_transforms[lender_rover] = kept
 	else:
-		_in_transit.erase(who)
-		_set_place(who, ZonePresence.FARM, 0)
+		riders = _riders_out(zone, who)
+		for id: Variant in player_places:
+			if str(id) != who and not str(id) in riders and place_of(str(id)) == zone:
+				_left_below[str(id)] = zone
+		for gone: String in [who] + riders:
+			_in_transit.erase(gone)
+			_set_place(gone, ZonePresence.FARM, 0)
 		_console_arrivals.clear()  # the trip is over
 		_trip_players.clear()
 		_ore_at_entry = -1  # no trip: a late rescue has nothing to take ore for
@@ -10239,8 +10292,24 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 	var line: String = _crossing_line(zone, into_tunnels)
 	if line != "":
 		post_phone(line)
+	for rider: String in riders:
+		post_phone(TunnelRecall.text("rode_out_text") % CoopUI.player_name(rider, self))
 	rover_place_changed.emit()
 	return ""
+
+
+## Host: who else rides home when `driver_id` drives the farm's rover out of `zone`: everyone there,
+## at whatever depth the host last heard of, as every change of the rover's depth takes them all
+## along. Not a player on foot in a crawlspace nor one asleep at the camp: they stay, and get home
+## by E or by a free recall (rescue_from_tunnels).
+func _riders_out(zone: String, driver_id: String) -> Array[String]:
+	var riders: Array[String] = []
+	for who: Variant in player_places.keys() + _in_transit.keys():
+		var id: String = str(who)
+		if id != driver_id and not id in riders and _effective_place(id) == zone and not is_camping(id) and not _walkers().is_in_area(id):
+			riders.append(id)
+	riders.sort()
+	return riders
 
 
 ## The one phone line for the mouth: the zone's name going in, the surface biome
@@ -10456,6 +10525,9 @@ var _console_arrivals: Dictionary = {}
 ## console, until they leave the zone or the trip ends. A guest who steps into the dome
 ## from the tunnels is still on it. Not saved.
 var _trip_players: Dictionary = {}
+## Host: player -> the zone the farm's rover drove out of without them (_riders_out). Their recall
+## is free while no rover is there and until they are anywhere else.
+var _left_below: Dictionary = {}
 ## Only tests set it: where the local player is (true: in the tunnels).
 var recall_in_tunnels: Callable = Callable()
 ## Only tests set it: stands in for CoopBeds, and makes the rescue run at once.
@@ -10601,8 +10673,6 @@ func _tick_recall() -> void:
 			# fade-in arriving after their earlier rescue today or after the rover went home.
 			out.append(guest_id)
 			continue
-		if not rover_in_tunnels:
-			continue
 		if TunnelRecall.phase(GameClock.elapsed_days, int(_guest_warned_day.get(guest_id, 0)), int(_guest_rescued_day.get(guest_id, 0))) == TunnelRecall.WARN:
 			_guest_warned_day[guest_id] = day
 			# On their own phone: the shared log is everyone's. The host's own line
@@ -10719,6 +10789,8 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	var leaving: String = player_id if player_id != "" else local_player_id
 	if who == LEGACY_LOCAL_PERFORMER and CoopSession.players.size() > 1:
 		who = CoopUI.player_name(leaving, self)  # friends read this phone line too: to them "You" is wrong
+	# A friend drove the rover off and none has come since: that was not their doing, so it is free.
+	var left_behind: bool = _left_below.get(leaving, rover_zone) != rover_zone
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
@@ -10731,7 +10803,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		CoopRovers.release(leaving)
 	_walkers().leave_riding(leaving)
 	_walkers().drop_passengers(rover_for(leaving))
-	var bill: Dictionary = TunnelRecall.cost(credits, ore)
+	var bill: Dictionary = TunnelRecall.cost(0, 0) if left_behind else TunnelRecall.cost(credits, ore)
 	if bill["credits"] > 0:
 		add_credits(-int(bill["credits"]))
 	if bill["ore"] > 0:
@@ -12165,7 +12237,7 @@ func buy_substrate(id: String, player_id: String = "") -> String:
 		return "Lin does not sell that substrate."
 	var price: int = int(row["price"])
 	if credits < price:
-		return "Needs %d CR; the wallet holds %d." % [price, credits]
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	substrate_stock[id] = substrate_stock.get(id, 0) + 1
 	substrates_changed.emit()
@@ -13024,15 +13096,12 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 
 
 ## Slice 323: the rest of a cache's reward: rare standards, decor and the rare-find hook.
-## Recipe cards from one-time caches are shared with every present player.
+## Recipe cards from one-time caches are shared with every present player. Whoever is not
+## there gets them the next time they come in (let_in_guest).
 func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 	for player: String in players_present():
-		for recipe_id: Variant in reward.get("recipes", []):
-			learn_recipe(player, str(recipe_id))
-		# The colony ruin hands the card over as an item ("recipe_card_<recipe id>").
-		for item_id: Variant in reward.get("items", {}):
-			if str(item_id).begins_with(RECIPE_CARD_PREFIX):
-				learn_recipe(player, str(item_id).trim_prefix(RECIPE_CARD_PREFIX))
+		for recipe_id: String in Cooking.reward_recipes(reward):
+			learn_recipe(player, recipe_id)
 	for standard_id: Variant in reward.get("standards", []):
 		_grant_found_standard(str(standard_id))
 	var decor: Array = reward.get("decor", [])
@@ -13047,16 +13116,34 @@ func _grant_walk_reward(reward: Dictionary, player_id: String = "") -> void:
 
 ## Teaches `player_id` a recipe from a cache or quest. False when unknown or already learned.
 func learn_recipe(player_id: String, recipe_id: String) -> bool:
+	if not _write_recipe(_player(player_id), recipe_id):
+		return false
+	post_phone("RECIPE: %s." % Cooking.dish_name(recipe_id))
+	cooking_changed.emit()
+	return true
+
+
+## Host: puts a recipe in a player's book, with no word on the phone. False when unknown or already there.
+func _write_recipe(player: String, recipe_id: String) -> bool:
 	if FarmCommands.guest or Cooking.recipe(recipe_id).is_empty():
 		return false
-	var player: String = _player(player_id)
 	var book: Dictionary = recipes_known.get_or_add(player, {})
 	if book.has(recipe_id):
 		return false
 	book[recipe_id] = 0
-	post_phone("RECIPE: %s." % Cooking.dish_name(recipe_id))
-	cooking_changed.emit()
 	return true
+
+
+## Host: a cache opens once for the whole farm, so whoever was away that day, or joined later,
+## gets the recipe cards of the opened ones here. Returns how many were new to `player`.
+func _teach_found_recipes(player: String) -> int:
+	var taught: int = 0
+	for recipe_id: String in Cooking.found_recipes(self):
+		if _write_recipe(player, recipe_id):
+			taught += 1
+	if taught > 0:
+		cooking_changed.emit()
+	return taught
 
 
 ## Host: cooks a recipe at the station for the player. { "ok", "text", ... } (Cooking.cook).
@@ -14881,10 +14968,10 @@ func _credibility_after_calibration(record: Dictionary) -> void:
 		credibility_changed.emit(credibility)
 
 
-## The phone's contract row with the deepest depth reached under it (a line of its own
-## once the rover has been below, ZoneDepth.deepest_text).
-func contract_phone_text() -> String:
-	var deepest: String = ZoneDepth.deepest_lines(deepest_depth)
+## The phone's contract row. In a `zone`, the deepest depth reached there under it (ZoneDepth.deepest_text);
+## on the farm none, where the dome's fast travel panel has them all.
+func contract_phone_text(zone: String = "") -> String:
+	var deepest: String = ZoneDepth.deepest_text(deepest_depth, zone)
 	var contract: String = contract_text()
 	return contract if deepest == "" else (deepest if contract == "" else contract + "
 " + deepest)
@@ -16107,7 +16194,8 @@ func place_structure(cell: Vector3i, kind: String, rot: int, player_id: String =
 	}
 	structures[origin] = record
 	_spend_structure(cost)
-	_pay_building("struct:%s:%d,%d" % [kind, origin.x, origin.y], player_id, Structures.source_of(kind))
+	if not Showpieces.has_kind(kind):  # money bought it: it is no practice in building
+		_pay_building("struct:%s:%d,%d" % [kind, origin.x, origin.y], player_id, Structures.source_of(kind))
 	structures_changed.emit()
 	return ""
 
@@ -16152,6 +16240,31 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 	return ""
 
 
+# --- Kestrel's Long List (Showpieces) ------------------------------------------
+
+## Buys showpiece `id` for the farm from the shared wallet, for whoever asks. It goes to the shed;
+## place_structure puts it up. "" or why not.
+func buy_showpiece(id: String, player_id: String = "") -> String:
+	var problem: String = Showpieces.buy_problem(id, showpieces, credits)
+	if problem != "":
+		return problem
+	add_credits(-Showpieces.price(id))
+	showpieces[id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
+	structures_changed.emit()
+	post_phone(Showpieces.line("bought") % [Showpieces.title(id), SP811.integer(Showpieces.price(id))])
+	return ""
+
+
+## Host: paints the farm's name on its sign, once the farm has one. The name is the host's
+## (FarmShelf), so it is sent with the sign.
+func paint_farm_sign(farm_name: String) -> void:
+	var text: String = Loadout.clean_name(farm_name)
+	if FarmCommands.guest or not showpieces.has(Showpieces.SIGN) or str(showpieces[Showpieces.SIGN].get("text", "")) == text:
+		return
+	showpieces[Showpieces.SIGN]["text"] = text
+	structures_changed.emit()
+
+
 # --- House (slice 331) ---------------------------------------------------------
 
 ## The house state with the checker's view House.problem() needs for `player_id`.
@@ -16177,7 +16290,7 @@ func buy_decor(piece_id: String, player_id: String = "") -> String:
 		return "That is not sold in the house shop."
 	var price: int = int(row.get("price", 0))
 	if credits < price:
-		return "Needs %d CR; the wallet holds %d." % [price, credits]
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	decor_found[piece_id] = decor_stock(piece_id) + 1
 	house_changed.emit()
@@ -16370,9 +16483,28 @@ func upgrade_house(tier: int, player_id: String = "") -> String:
 		return "Needs %s." % BuildingGate.level_text(requires)
 	var price: int = House.TIER_PRICES[tier]
 	if credits < price:
-		return "Needs %d CR; the wallet holds %d." % [price, credits]
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	house_state["tier"] = tier
+	house_changed.emit()
+	return ""
+
+
+## Host: buys one of the rooms that cost credits alone (House.BOUGHT_ROOMS), in any order and at
+## any level. It keeps who bought it and when. "" or why not.
+func buy_house_room(room_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host buys rooms for the house."
+	var room: Dictionary = House.BOUGHT_ROOMS.get(room_id, {})
+	if room.is_empty():
+		return "That room is not for sale."
+	if House.bought(house_state).has(room_id):
+		return "The house has that already."
+	var price: int = int(room["price"])
+	if credits < price:
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
+	add_credits(-price)
+	(house_state.get_or_add("rooms", {}) as Dictionary)[room_id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
 	house_changed.emit()
 	return ""
 
@@ -16452,11 +16584,14 @@ func _award_house_xp(entry: Dictionary, player_id: String, level: int) -> void:
 		sources.append("decor_room_set")
 	if themes.size() >= 3:
 		sources.append("decor_three_themes")
-	var built_floors: int = House.rooms(int(house_state.get("tier", 0))).size()
-	if built_floors > 1 and floors_seen.size() >= built_floors:
-		sources.append("decor_all_floors")
-	if House.slots_used(house_state) >= House.slot_cap(level):
-		sources.append("decor_fill_room")
+	# "Every floor" and "a full house" are about the tier's floors. A bought room makes them
+	# neither harder nor easier.
+	if House.bought_room(int(entry.get("floor", 0))) == "":
+		var built: Dictionary = House.rooms(int(house_state.get("tier", 0)))
+		if built.size() > 1 and floors_seen.has_all(built.keys()):
+			sources.append("decor_all_floors")
+		if House.slots_used(house_state) >= House.slot_cap(level):
+			sources.append("decor_fill_room")
 	var ledger: Dictionary = (house_state.get("xp", {}) as Dictionary).get_or_add(who, {})
 	if int(ledger.get("day", -1)) != GameClock.get_day_index():
 		ledger.clear()
@@ -16532,6 +16667,8 @@ func upgrade_structure(cell: Vector3i, player_id: String = "") -> String:
 
 
 func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: String, skip: Vector2i = Structures.NO_ORIGIN) -> String:
+	if Showpieces.has_kind(kind) and Showpieces.place_problem(kind, showpieces, structures, skip) != "":
+		return Showpieces.place_problem(kind, showpieces, structures, skip)
 	if Structures.has_kind(kind) and (rot == 0 or rot == 1):
 		for cell: Vector2i in Structures.footprint(origin, kind, rot):
 			if WellRig.on_pad(well_state, cell):  # slice 384
@@ -17883,6 +18020,89 @@ func buy_zone_gear(gear_id: String, player_id: String = "") -> String:
 	return ""
 
 
+# --- Finishes for the tractor and the suit (FinishLook) -------------------------
+
+## The finishes `player_id` owns, in the order they are sold. They live in the player's loadout
+## record, so a save from before them has none. One this game doesn't know is not listed.
+func finishes_of(player_id: String = "") -> Array[String]:
+	var kept: Variant = player_loadouts.get(_player(player_id), {})
+	var listed: Variant = (kept as Dictionary).get(FinishLook.OWNED_KEY, []) if kept is Dictionary else []
+	var out: Array[String] = []
+	if listed is Array:
+		for one: Dictionary in FinishLook.all():
+			if str(one["id"]) in (listed as Array):
+				out.append(str(one["id"]))
+	return out
+
+
+## The finish `player_id` has on their tractor or suit (FinishLook.KINDS), FinishLook.PLAIN for none.
+func finish_worn(kind: StringName, player_id: String = "") -> String:
+	var kept: Variant = player_loadouts.get(_player(player_id), {})
+	var worn: String = str((kept as Dictionary).get(FinishLook.WORN_KEYS[kind], "")) if kept is Dictionary else ""
+	return worn if worn != "" and FinishLook.kind_of(worn) == kind and worn in finishes_of(player_id) else FinishLook.PLAIN[kind]
+
+
+## Host: buys a finish for the player who asks, from the farm's wallet. It is theirs for good, and
+## putting it on is a step of its own. Allowed anywhere, like the rest of the picker.
+func buy_finish(finish_id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if FinishLook.entry(finish_id).is_empty():
+		return FinishLook.UNKNOWN_TEXT
+	if finish_id in finishes_of(who):
+		return FinishLook.OWNED_TEXT
+	if not player_loadouts.has(who) and player_loadouts.size() > MAX_KNOWN_GUESTS:
+		return "The farm knows too many players."
+	var cost: int = FinishLook.price(finish_id)
+	var title: String = FinishLook.shown_name(finish_id)
+	if credits < cost:
+		return FinishLook.SHORT_TEXT % [title, SP811.integer(cost), SP811.integer(credits)]
+	add_credits(-cost)
+	var entry: Dictionary = _loadout_record(who)
+	var owned: Array = (entry.get(FinishLook.OWNED_KEY, []) as Array).duplicate()
+	owned.append(finish_id)
+	entry[FinishLook.OWNED_KEY] = owned
+	player_loadouts[who] = entry
+	loadouts_changed.emit()
+	post_phone(FinishLook.BOUGHT_TEXT % [Loadout.shown_name(str(loadout_of(who)["name"])), title, FinishLook.kind_of(finish_id), SP811.integer(cost)])
+	return ""
+
+
+## Host: puts on a finish the player owns, or takes one off again (FinishLook.PLAIN). Free.
+func wear_finish(finish_id: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var kind: StringName = FinishLook.kind_of(finish_id)
+	if kind == &"":
+		return FinishLook.UNKNOWN_TEXT
+	var plain: bool = finish_id == FinishLook.PLAIN[kind]
+	if not plain and not finish_id in finishes_of(who):
+		return FinishLook.NOT_OWNED_TEXT
+	if finish_worn(kind, who) == finish_id:
+		return ""
+	var entry: Dictionary = _loadout_record(who)
+	if plain:
+		entry.erase(FinishLook.WORN_KEYS[kind])
+	else:
+		entry[FinishLook.WORN_KEYS[kind]] = finish_id
+	player_loadouts[who] = entry
+	loadouts_changed.emit()
+	return ""
+
+
+## A copy of a player's record to change, or a new one.
+func _loadout_record(player_id: String) -> Dictionary:
+	var kept: Variant = player_loadouts.get(player_id, {})
+	return (kept as Dictionary).duplicate(true) if kept is Dictionary and not (kept as Dictionary).is_empty() else { "name": "", "parts": {} }
+
+
+## Carries a player's finishes into a record made anew, those this game doesn't know too.
+func _keep_finishes(entry: Dictionary, player_id: String) -> void:
+	var kept: Variant = player_loadouts.get(player_id, {})
+	if kept is Dictionary:
+		for key: String in [FinishLook.OWNED_KEY] + FinishLook.WORN_KEYS.values():
+			if (kept as Dictionary).has(key):
+				entry[key] = kept[key]
+
+
 func _carried_count(item_id: String) -> int:
 	return crystal_ore if item_id == "crystal_ore" else 0
 
@@ -18199,6 +18419,35 @@ func liar_ask(player_id: String = "") -> Dictionary:
 ## `pick`: one of LiarCase.CHOICES.
 func liar_choose(pick: String, player_id: String = "") -> Dictionary:
 	return LiarCase.choose(self, pick, _player(player_id))
+
+
+# --- Nana at Large (slice 460) ------------------------------------------------------
+
+## Each is checked by NanaCase on the host: who, where they stand, which step, and every value.
+func nana_call(player_id: String = "") -> Dictionary:
+	return NanaCase.call_her(self, _player(player_id))
+
+
+## `pick`: one of NanaCase.ROADS.
+func nana_choose(pick: String, player_id: String = "") -> Dictionary:
+	return NanaCase.choose(self, pick, _player(player_id))
+
+
+func nana_listen(player_id: String = "") -> Dictionary:
+	return NanaCase.listen(self, _player(player_id))
+
+
+func nana_fix(player_id: String = "") -> Dictionary:
+	return NanaCase.call_fix(self, _player(player_id))
+
+
+## Whole meters: how far past the quick fix to aim, and how wide a circle to draw.
+func nana_aim(ahead_m: int, give_m: int, player_id: String = "") -> Dictionary:
+	return NanaCase.aim(self, ahead_m, give_m, _player(player_id))
+
+
+func nana_look(player_id: String = "") -> Dictionary:
+	return NanaCase.look(self, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------
