@@ -65,27 +65,28 @@ func _say_joined(player_id: String) -> void:
 		_say(player_id, JOINED_LINE)
 		return
 	var held: Array = [true, Callable()]  # still waiting, and the listener to drop
-	var say: Callable = func() -> void:
+	var say: Callable = func(leaving: bool) -> void:
 		if not held[0]:
 			return
 		held[0] = false
 		_joining.erase(player_id)
 		if farm.loadouts_changed.is_connected(held[1]):
 			farm.loadouts_changed.disconnect(held[1])
-		_say(player_id, JOINED_LINE)
+		if leaving or session.players.has(player_id):  # co-op may have closed meanwhile
+			_say(player_id, JOINED_LINE)
 	held[1] = func() -> void:
 		if _name_known(player_id):
-			say.call()
+			say.call(false)
 	farm.loadouts_changed.connect(held[1])
 	_joining[player_id] = say
 	if is_inside_tree():
-		get_tree().create_timer(JOIN_NAME_WAIT_S).timeout.connect(say)
+		get_tree().create_timer(JOIN_NAME_WAIT_S).timeout.connect(say.bind(false))
 
 
 ## Says who left; a join still waiting for its name is said first, so the two lines keep their order.
 func _say_left(player_id: String) -> void:
 	if _joining.has(player_id):
-		(_joining[player_id] as Callable).call()
+		(_joining[player_id] as Callable).call(true)
 	_say(player_id, LEFT_LINE)
 
 

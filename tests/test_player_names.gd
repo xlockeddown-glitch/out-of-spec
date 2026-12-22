@@ -91,6 +91,16 @@ func test_a_cached_tag_follows_the_roster() -> String:
 
 ## The join line waits for the newcomer's name when it is not known yet.
 func test_the_join_line_uses_the_name_once_it_arrives() -> String:
+	return _join_lines(["player_1", "player_2"], ["Bo joined."])
+
+
+## Co-op closed while the line was waiting: nobody is said to have joined.
+func test_no_join_line_after_co_op_closed() -> String:
+	return _join_lines([], [])
+
+
+## player_2 joins without a name, `still` are the players when the name arrives; `wanted` is what was said.
+func _join_lines(still: Array[String], wanted: Array[String]) -> String:
 	return _named({ "player_1": "Ada", "player_2": "" }, func() -> String:
 		var farm: Node = GameStateScript.new()
 		farm.build_registry()
@@ -99,13 +109,17 @@ func test_the_join_line_uses_the_name_once_it_arrives() -> String:
 		farm.phone_message.connect(func(text: String) -> void: said.append(text))
 		var scenes: Node = load("res://scripts/autoload/CoopScenes.gd").new()
 		scenes.farm = farm
+		scenes.session = load("res://scripts/autoload/CoopSession.gd").new()
 		scenes._say_joined("player_2")
 		var early: int = said.size()
+		scenes.session.players.assign(still)
 		GameState.player_loadouts["player_2"] = { "name": "Bo", "parts": {} }
 		farm.loadouts_changed.emit()
+		var waiting: int = scenes._joining.size()
+		scenes.session.free()
 		scenes.free()
 		farm.free()
-		return "" if early == 0 and said == (["Bo joined."] as Array[String]) else "Got %s (%d early)" % [said, early])
+		return "" if early == 0 and waiting == 0 and said == wanted else "Got %s (%d early, %d waiting)" % [said, early, waiting])
 
 
 func test_the_farm_gives_the_name_and_a_returning_friend_keeps_it() -> String:

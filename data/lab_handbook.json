@@ -382,7 +382,7 @@
         "uncertainty",
         "recall"
       ],
-      "farm": "[PLACEHOLDER] {unit}, day {day}: its result ← {standard} ← certificate {certificate}, and on from there to the reference.",
+      "farm": "[PLACEHOLDER] {unit}, day {day}: its result <- {standard} <- certificate {certificate}, and on from there to the reference.",
       "note": {
         "by": "vance",
         "text": "[PLACEHOLDER] I followed one chain all the way back to a drawer. The drawer had no certificate."
