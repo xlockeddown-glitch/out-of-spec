@@ -343,7 +343,7 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 	for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
 			BasaltDressing.landmark_footprints(SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
-			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints()]:
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints()]:
 		_mark_footprints(blocked, feet)
 	for box: Vector4 in LandingDressing.parts().values():
 		_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)

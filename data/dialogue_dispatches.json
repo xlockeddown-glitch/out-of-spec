@@ -307,6 +307,8 @@
         "warmly_dispatch_grace": "Your first audit is on file. The form says warning, so that is what I filed. Someone sat up with your paperwork so that it would say no more than that, and left a mug on your bench. I am told the ring comes out. I would not hurry. Warmly, Dispatch.",
         "bad_air_good_ground_offer": "[PLACEHOLDER] A laundry pod has asked me for permission to land. I don’t have a form for that. I gave it the flat ground west of your farm, and it has painted its own cross. Would you look? Warmly, Dispatch.",
         "bad_air_good_ground_done": "[PLACEHOLDER] I have filed four people under Laundry, Incoming. It was the only form with room for a pea. Thank you for looking. Warmly, Dispatch.",
+        "something_knocks_back_offer": "[PLACEHOLDER] An old pipe under Basalt Ridge is knocking. Three knocks, then a wait, then three more. I have no form for a pipe. It is a short walk east of your farm. Would you knock back? Warmly, Dispatch.",
+        "something_knocks_back_done": "[PLACEHOLDER] I looked up B Shift. BNH has them down as “due back shortly”. That was twenty-six years ago. I have asked who signs Form 12. Nobody has said “not me” yet, but I can hear them thinking it. Warmly, Dispatch.",
         "daily_block_offer": "Check the rover's steering encoder against a block for me.",
         "daily_block_done": "The steering check is on file. Warmly, Dispatch.",
         "a_clean_line_offer": "Dispatch again. Your uplink reaches my desk a little late and a little chewed. I am told you have a silk spool on the shelf. Seat it in the relay, and take your time lowering it. The slot is narrower than it looks.",
