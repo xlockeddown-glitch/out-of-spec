@@ -23,6 +23,7 @@
   "lapsed": "Proposal {number} lapsed. {unit}. Nobody tapped. I have stopped waiting.",
   "withdrawn_unit": "Proposal {number} withdrawn. A human calibrated the {unit} first. I saw.",
   "withdrawn_standard": "Proposal {number} withdrawn. The {standard} has a new certificate, so my reading is history.",
+  "withdrawn_changed": "Proposal {number} withdrawn. The {unit} is calibrated against another standard now, so my reading is history.",
   "withdrawn_tagged": "Proposal {number} withdrawn. The {unit} is tagged DO NOT USE. I did not use it.",
   "withdrawn_gone": "Proposal {number} withdrawn. The unit is no longer in service.",
   "declined": "I decline to propose. This is the safest I have ever been.",

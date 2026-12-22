@@ -1991,7 +1991,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'sentinel_days_unseen' is out of range."
 	if data.get("sentinel_out", false) and data.get("enclosures", {}).has(String(SENTINEL)):
 		return "'sentinel_out' is set for a caught Sentinel."
-	if data.get("vent_spider_lost_day", 0) < 0:
+	var lost_day: Variant = data.get("vent_spider_lost_day", 0)
+	if not lost_day is int or lost_day < 0 or lost_day > BELT_SPIDER_DAY_MAX:  # a day, as belt_spider_day is
 		return "'vent_spider_lost_day' is out of range."
 	var tanks: Dictionary = data.get("enclosures", {})
 	for id: Variant in tanks:
@@ -13523,6 +13524,8 @@ func wrap_rover_pack(player_id: String = "") -> String:
 		return "The pack is already wrapped."
 	if not rover_in_tunnels:
 		return "The rover is not in the tunnels."
+	if rover_zone != TUNNELS_ZONE:
+		return "The pack is wrapped in the Lava Tubes."  # a guest's request from another zone spends nothing
 	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
 		return "Someone else is driving the rover."
 	if _not_with_rover(player_id):

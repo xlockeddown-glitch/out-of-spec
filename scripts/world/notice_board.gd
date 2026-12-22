@@ -51,6 +51,8 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 				continue
 			var gates: Variant = quest.get("gates", {})
 			var level: int = int(gates.get("lab_level", 0)) if gates is Dictionary else 0
+			if level == 0 and gates is Dictionary and gates.has("lab_gate"):
+				level = GameState.lab_gate_level(str(gates["lab_gate"]))  # a permit is a lab level too
 			out.append("BOARD: %s. Not offered yet%s." % [title, " (lab level %d)" % level if level > 0 else ""])
 		elif int(entry.get("done", -1)) >= 0:
 			out.append("BOARD: %s. Done." % title)

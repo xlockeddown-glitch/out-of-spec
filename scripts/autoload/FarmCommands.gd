@@ -148,14 +148,14 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	var presence: bool = action in SIDE_ACTIONS
 	var my_id: int = 0
 	if presence:
-		_waiting_side[action] = true
+		_waiting_side[_side_key(action, arguments)] = true
 	else:
 		_waiting = true
 		_waiting_id += 1
 		my_id = _waiting_id
 	var answer: Variant = await remote.call(action, arguments)
 	if presence:
-		_waiting_side.erase(action)
+		_waiting_side.erase(_side_key(action, arguments))
 	elif _waiting_id == my_id:
 		_waiting = false
 	# A tank dip returns both readings on success and plain text on refusal.
@@ -178,9 +178,17 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 	if not remote.is_valid():
 		return "Not connected to the host."
 	# A second press before the answer must not act twice.
-	if _waiting_side.has(action) if action in SIDE_ACTIONS else _waiting:
+	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
 		return "Still waiting for the host."
 	return ""
+
+
+## What a side request waits on: its action, and for a walk aid also which one, so a second air
+## station used before the first answer returns still reaches the host.
+func _side_key(action: StringName, arguments: Array) -> StringName:
+	if action == &"use_walk_aid" and arguments.size() > 1:
+		return StringName("%s:%s" % [action, arguments[1]])
+	return action
 
 
 ## What a guest is told when a sale answer is 0 (the host's reason is not sent).

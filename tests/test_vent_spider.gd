@@ -481,3 +481,30 @@ func test_she_is_seen_the_key_opens_the_cup_and_the_wrap_waits_its_turn() -> Str
 			if not GameState.pack_wrapped or scene.verb_target().get("verb", "") == "Wrap the pack in resin":
 				problem = "The key must wrap the pack, once."
 	return stage._finish(problem)
+
+
+func test_a_wrap_asked_for_from_another_zone_spends_nothing() -> String:
+	return _run(func(farm: GameStateScript) -> String:
+		farm._add_spool(StringName(SPIDER))
+		var spools: int = farm.optical_silk_spools
+		farm.rover_zone = AquiferDepth.ZONE  # a guest's odd request: the rover is not in the Lava Tubes
+		var answer: String = farm.wrap_rover_pack(HOST)
+		if answer == "" or farm.pack_wrapped or farm.optical_silk_spools != spools:
+			return "Outside the Lava Tubes: said \"%s\", wrapped %s, %d spools of %d." % [answer, farm.pack_wrapped, farm.optical_silk_spools, spools]
+		farm.rover_zone = farm.TUNNELS_ZONE
+		if farm.wrap_rover_pack(HOST) != "" or not farm.pack_wrapped or farm.optical_silk_spools != spools - 1:
+			return "In the Lava Tubes it still wraps."
+		return "")
+
+
+func test_a_saved_loss_day_must_be_a_real_day() -> String:
+	return _run(func(farm: GameStateScript) -> String:
+		var saved: Dictionary = farm.farm_to_dict()
+		for wrong: Variant in [GameState.BELT_SPIDER_DAY_MAX + 1, 4.5, 1.0e12]:
+			var bad: Dictionary = saved.duplicate(true)
+			bad["vent_spider_lost_day"] = wrong
+			if farm.farm_dict_problem(bad) == "":
+				return "A loss day of %s must be refused." % [wrong]
+		var good: Dictionary = saved.duplicate(true)
+		good["vent_spider_lost_day"] = 12
+		return farm.farm_dict_problem(good))
