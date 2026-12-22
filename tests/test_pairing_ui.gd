@@ -5,7 +5,7 @@ extends RefCounted
 const StateHelper = preload("res://tests/test_planboard_kestrel_ui.gd")
 const CURLY: String = "curlyhair"
 const COBALT: String = "cobalt_sentinel"
-const RUNNER: String = "banded_regolith_runner"
+const WEAVER: String = "crystal_weaver"
 
 
 func _calibrated() -> String:
@@ -33,6 +33,13 @@ func _all_text(node: Node) -> String:
 	return out.replace(PlayerText.NO_BREAK_SPACE, " ")
 
 
+func _pick(panel: PairingUI, id: String) -> void:
+	for i: int in panel._mother.item_count:
+		if panel._mother.get_item_metadata(i) == id:
+			panel._mother.select(i)
+	panel._on_picked()
+
+
 func test_the_tank_and_its_panel_from_click_to_sac() -> String:
 	return await StateHelper.new()._with_state(_check_dome)
 
@@ -42,7 +49,7 @@ func _check_dome() -> String:
 	if problem != "":
 		return problem
 	GameState.catch_species(COBALT)
-	GameState.catch_species(RUNNER)
+	GameState.catch_species(WEAVER)
 	var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(dome)
 	var out: String = await _in_dome(dome)
@@ -58,10 +65,12 @@ func _in_dome(dome: Node) -> String:
 	if panel.visible or tank._sac.visible or tank._pair.get_child_count() != 0 or not rig.visible:
 		return "An empty tank shows nobody."
 	tank.click.activate()
-	if not panel.visible or panel._pair() != [CURLY, COBALT] or not panel._first.has_focus():
-		return "The click opens the panel on the first pair to try, got %s." % [panel._pair()]
-	if not _all_text(panel).contains("Dr. Lin: Start with the Curlyhair") or not _all_text(panel).contains("Window (75.9 to 78.1) %"):
+	if not panel.visible or panel._picked() != CURLY or not panel._mother.has_focus():
+		return "The click opens the panel on the dome's own tarantula, got %s." % panel._picked()
+	if not _all_text(panel).contains("Dr. Lin: Yours are all girls") or not _all_text(panel).contains("Window (66.8 to 69.2) %") or not _all_text(panel).contains("Window (24.2 to 26.8) °C"):
 		return "The panel must show Dr. Lin's word and the window: %s" % _all_text(panel)
+	if not _all_text(panel).contains("a mate of her own kind") or not _all_text(panel).contains("with a male on loan"):
+		return "It says how real ones do it: %s" % _all_text(panel)
 	# The true climate is nowhere on it: a hidden error changes no word.
 	var before: String = _all_text(panel)
 	GameState.hygrometer.error += 1.4
@@ -76,40 +85,43 @@ func _in_dome(dome: Node) -> String:
 	panel._start.pressed.emit()
 	if GameState.pairing_state["stage"] != "" or not panel._result.text.contains("inside its window"):
 		return "The sliders start outside the window, so the first press must be refused: '%s'." % panel._result.text
-	(panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).value = 77.0
-	(panel._gauges[Pairing.TEMPERATURE]["slider"] as HSlider).value = 25.0
+	(panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).value = 68.0
+	(panel._gauges[Pairing.TEMPERATURE]["slider"] as HSlider).value = 25.5
 	if (panel._gauges[Pairing.HUMIDITY]["title"] as Label).get_theme_color(&"font_color") != PairingUI.TEAL:
 		return "A reading inside the window turns teal."
-	# No window: the Sentinel and the Banded Runner on a plain calibration.
-	panel._second.select(range(panel._second.item_count).filter(func(i: int) -> bool: return panel._second.get_item_metadata(i) == RUNNER)[0])
-	panel._first.select(range(panel._first.item_count).filter(func(i: int) -> bool: return panel._first.get_item_metadata(i) == COBALT)[0])
-	panel._on_pair_picked()
+	# No window: the Crystal Weaver on a plain calibration.
+	_pick(panel, WEAVER)
 	if not _all_text(panel).contains("No window is left. A better calibration opens one."):
-		return "A pair without a window must say what would open one."
-	panel._first.select(0)
-	panel._second.select(range(panel._second.item_count).filter(func(i: int) -> bool: return panel._second.get_item_metadata(i) == COBALT)[0])
-	panel._on_pair_picked()
-	(panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).value = 77.0
-	(panel._gauges[Pairing.TEMPERATURE]["slider"] as HSlider).value = 25.0
+		return "One without a window must say what would open it."
+	_pick(panel, CURLY)
+	(panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).value = 68.0
+	(panel._gauges[Pairing.TEMPERATURE]["slider"] as HSlider).value = 25.5
 	panel._start.pressed.emit()
 	await tree.process_frame
-	if GameState.pairing_state["stage"] != Pairing.COURTING or GameState.pairing_state["set_humidity_pct"] != 77.0:
+	if GameState.pairing_state["stage"] != Pairing.COURTING or GameState.pairing_state["set_humidity_pct"] != 68.0:
 		return "Inside both windows the press starts it: '%s' %s." % [panel._result.text, GameState.pairing_state]
-	if panel._start.visible or not panel._first.disabled or (panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).editable or not _all_text(panel).contains("Egg sac in 2.0 d"):
+	if panel._start.visible or not panel._mother.disabled or (panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).editable or not _all_text(panel).contains("Mating, 6 h left"):
 		return "A running pairing can't be changed, and shows the days left."
-	if rig.visible or tank._pair.get_child_count() != 2 or not tank.click.hint.contains("Egg sac in"):
-		return "The two are in the pairing tank and not at home."
+	if not rig.visible or tank._pair.get_child_count() != 2 or not tank.click.hint.contains("Mating"):
+		return "She and the male on loan are in the pairing tank, and the farm's Sentinel is at home."
+	var him: Node3D = tank._pair.get_child(1)
+	if him.scale.x >= (tank._pair.get_child(0) as Node3D).scale.x:
+		return "A grown male is the slighter one."
 	var main_spider: Node3D = dome.get_node("Terrarium").get(&"tarantula")
 	if main_spider.get_children().any(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible):
 		return "The Curlyhair is not in its own tank either."
+	GameState.pairing_state["stage"] = Pairing.GRAVID
+	GameState.pairing_changed.emit()
+	if tank._pair.get_child_count() != 1 or tank._sac.visible or not _all_text(panel).contains("he has gone home") or not _all_text(panel).contains("A molt would shed it"):
+		return "Once they have mated he leaves, and she has the tank: %s" % _all_text(panel)
 	GameState.pairing_state["stage"] = Pairing.SAC
 	GameState.pairing_changed.emit()
-	if not tank._sac.visible:
+	if not tank._sac.visible or tank._pair.get_child_count() != 1 or not _all_text(panel).contains("She guards it and turns it"):
 		return "The egg sac must show."
-	GameState.pairing_state.merge({ "stage": "", "parents": [], "slings": { "cobalt_sentinel+curlyhair": 6 } }, true)
+	GameState.pairing_state.merge({ "stage": "", "parents": [], "slings": { CURLY: 2, "cobalt_sentinel+curlyhair": 4 } }, true)
 	GameState.pairing_changed.emit()
 	if tank._sac.visible or tank._pair.get_child_count() != 0 or tank._tray.get_child_count() != 6 or not rig.visible:
-		return "After the hatching everyone is home and six slings are in the tray."
+		return "After the hatching she is home and six slings are in the tray."
 	if not main_spider.get_children().any(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible):
 		return "The Curlyhair must be back in its own tank."
 	var esc := InputEventAction.new()
@@ -119,14 +131,15 @@ func _in_dome(dome: Node) -> String:
 	return "" if not panel.visible else "Esc closes the panel."
 
 
-func test_the_panel_without_a_second_tarantula() -> String:
+## Nobody needs a second tarantula: the first one is enough.
+func test_the_panel_with_the_first_tarantula_alone() -> String:
 	return await StateHelper.new()._with_state(func() -> String:
 		var problem: String = _calibrated()
 		var panel := PairingUI.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(panel)
 		panel.open()
-		if problem == "" and (not panel._start.disabled or not _all_text(panel).contains("can't do this alone") or not _all_text(panel).contains("Pick two different")):
-			problem = "One tarantula can't pair, and Dr. Lin says where to find another: %s" % _all_text(panel)
+		if problem == "" and (panel._start.disabled or panel._mother.item_count != 1):
+			problem = "The Curlyhair can have a clutch from the start: %s" % _all_text(panel)
 		panel.free()
 		return problem)
 
@@ -171,15 +184,15 @@ func test_kestrels_sell_button() -> String:
 		case_ui.open()
 		if case_ui._sell_button.visible:
 			return "With no slings there is nothing to sell."
-		GameState.pairing_state["slings"] = { "cobalt_sentinel+curlyhair": 6 }
+		GameState.pairing_state["slings"] = { CURLY: 6 }
 		GameState.pairing_changed.emit()
 		var credits: int = GameState.credits
-		if not case_ui._sell_button.visible or case_ui._sell_button.text != "SELL 6 SLINGS FROM YOUR PAIRING TANK  (120 CR)":
+		if not case_ui._sell_button.visible or case_ui._sell_button.text != "SELL 6 SLINGS FROM YOUR PAIRING TANK  (72 CR)":
 			return "The slings must be on offer: '%s'." % case_ui._sell_button.text
 		var refused: String = await helper._press(case_ui._sell_button)
 		if refused != "" or GameState.credits != credits or not case_ui._sell_button.text.begins_with("PRESS AGAIN") or not case_ui._sell_button.has_focus():
 			return "The first press only arms it: %s '%s'." % [refused, case_ui._sell_button.text]
 		refused = await helper._press(case_ui._sell_button)
-		if refused != "" or GameState.credits != credits + 120 or case_ui._sell_button.visible or Pairing.sling_count(GameState) != 0:
+		if refused != "" or GameState.credits != credits + 72 or case_ui._sell_button.visible or Pairing.sling_count(GameState) != 0:
 			return "The second press sells them all: %s, %d CR." % [refused, GameState.credits - credits]
 		return "")

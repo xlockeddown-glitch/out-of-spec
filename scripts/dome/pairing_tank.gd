@@ -1,14 +1,14 @@
 class_name PairingTank
 extends Node3D
-## The pairing tank in the dome, drawn from GameState.pairing_state alone: the two parents while they
-## are in it, their egg sac, and a tray of slings waiting for Kestrel. Built from models the dome
+## The pairing tank in the dome, drawn from GameState.pairing_state alone: the mother, the male on
+## loan while they court, her egg sac, and a tray of slings waiting for Kestrel. Built from models the dome
 ## already has and plain shapes. Its light goes by the calibration dates, never by the true climate.
 ## Sizes and places are [PLACEHOLDER].
 
 signal clicked
 
 const HINT: String = "Pairing tank"
-const VERB: String = "Pair tarantulas"
+const VERB: String = "Raise a clutch"
 const TANK_MODEL: String = "res://assets/voxels/terrarium.glb"
 const RIG: Script = preload("res://scripts/world/tarantula_rig.gd")
 ## The dome's own models for each species' tank; the rare ones have RareSpiderLook, the rest the rig.
@@ -24,6 +24,8 @@ const STAND_SIZE := Vector3(1.7, 0.75, 0.8)
 const TANK_SCALE: float = 0.075
 ## The most slings the tray shows.
 const TRAY: int = 6
+## A grown male is the slighter of the two.
+const MALE_SCALE: float = 0.8
 ## Seconds between looks at the clock.
 const LOOK_S: float = 0.5
 
@@ -138,23 +140,27 @@ func refresh() -> void:
 	_show_time()
 	var babies: Array[String] = []
 	for key: Variant in state["slings"]:
+		var line_of: PackedStringArray = str(key).split("+")
 		for i: int in int(state["slings"][key]):
 			if babies.size() < TRAY:
-				babies.append(str(key).get_slice("+", i % 2))
-	var now: Array = [state["parents"].duplicate(), babies]
+				babies.append(line_of[i % line_of.size()])
+	var courting: bool = state["stage"] == Pairing.COURTING
+	var now: Array = [state["parents"].duplicate(), courting, babies]
 	if now == _shown:
 		return
 	_shown = now
 	for old: Node in _pair.get_children() + _tray.get_children():
 		old.get_parent().remove_child(old)
 		old.queue_free()
-	for i: int in (state["parents"] as Array).size():
-		var parent: Node3D = spider(str(state["parents"][i]))
-		# Side by side, turned toward each other.
-		parent.position = Vector3(-0.17 if i == 0 else 0.17, 0.0, 0.0)
-		parent.rotation.y = PI + (-0.5 if i == 0 else 0.5)
-		parent.scale *= 0.8
-		_pair.add_child(parent)
+	if not (state["parents"] as Array).is_empty():
+		var mother: String = str(state["parents"][0])
+		for i: int in 2 if courting else 1:
+			var one: Node3D = spider(mother)
+			# Side by side and turned toward each other while they court; then she has it to herself.
+			one.position = Vector3((-0.17 if i == 0 else 0.17) if courting else -0.05, 0.0, 0.0)
+			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
+			one.scale *= 0.8 * (MALE_SCALE if i == 1 else 1.0)
+			_pair.add_child(one)
 	for i: int in babies.size():
 		var baby: Node3D = spider(babies[i])
 		@warning_ignore("integer_division")

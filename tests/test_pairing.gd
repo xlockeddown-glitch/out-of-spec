@@ -1,5 +1,5 @@
 extends RefCounted
-## The pairing tank (Pairing, PairingUI, PairingTank): the shared band, the window the uncertainty
+## The pairing tank (Pairing, PairingUI, PairingTank): what her eggs need, the window the uncertainty
 ## leaves, the days, what a drifted instrument does to it, co-op, saves and the sale to Kestrel.
 
 const Unset: GDScript = preload("res://tests/helpers/unset_species.gd")
@@ -16,6 +16,8 @@ const KNEE: String = "terracotta_knee"
 const GLINT: String = "brass_glint_reticle"
 const RUNNER: String = "banded_regolith_runner"
 const SILK: String = "orbital_silk_spinner"
+## A cross, from a save made while two species could still share the tank.
+const OLD_CROSS: String = "cobalt_sentinel+curlyhair"
 const START_DAYS: float = 20.25
 
 
@@ -30,7 +32,7 @@ func _farm() -> GameStateScript:
 
 
 ## A farm on day 21 with both climate instruments in service and freshly calibrated on standards in date,
-## and with the Curlyhair's likely partners caught.
+## and with seven more tarantulas caught.
 func _with_farm(body: Callable) -> String:
 	var held: float = GameClock.elapsed_days
 	var held_guest: bool = FarmCommands.guest
@@ -72,13 +74,13 @@ func _set_error(farm: GameStateScript, id: String, error: float, sign_to: float 
 	farm.get_sensor(id)._sign = sign_to
 
 
-func _middle(first: String, second: String, quantity: String) -> float:
-	var band: Array[float] = Pairing.band_for(first, second, quantity)
+func _middle(mother: String, quantity: String) -> float:
+	var band: Array[float] = Pairing.band_for(mother, quantity)
 	return snappedf((band[0] + band[1]) / 2.0, 0.1)
 
 
-func _start(farm: GameStateScript, first: String = CURLY, second: String = COBALT) -> String:
-	return farm.start_pairing(first, second, _middle(first, second, Pairing.TEMPERATURE), _middle(first, second, Pairing.HUMIDITY))
+func _start(farm: GameStateScript, mother: String = CURLY) -> String:
+	return farm.start_pairing(mother, _middle(mother, Pairing.TEMPERATURE), _middle(mother, Pairing.HUMIDITY))
 
 
 func _said(farm: GameStateScript, words: String) -> bool:
@@ -91,35 +93,44 @@ func _near(a: float, b: float, within: float = 0.0001) -> bool:
 
 # --- The rule ----------------------------------------------------------------------
 
-## Widths from the species file: degrees Celsius, then percentage points of relative humidity.
-func test_the_overlap_table_both_ways_round() -> String:
-	for row: Array in [[CURLY, COBALT, 6.0, 10.0], [CURLY, RIME, 5.0, 24.0], [CURLY, WEAVER, 3.0, 8.0], [COBALT, RIME, 3.0, 16.0],
-			[KNEE, GLINT, 5.0, 12.0], [KNEE, RUNNER, 4.0, 6.0]]:
-		for pair: Array in [[row[0], row[1]], [row[1], row[0]]]:
-			for i: int in 2:
-				var quantity: String = [Pairing.TEMPERATURE, Pairing.HUMIDITY][i]
-				var shared: Array[float] = Pairing.overlap(Pairing.species_band(pair[0], quantity), Pairing.species_band(pair[1], quantity))
-				if shared.is_empty() or not _near(shared[1] - shared[0], row[2 + i]):
-					return "%s with %s should share %s of %s, got %s." % [pair[0], pair[1], row[2 + i], quantity, shared]
-	return ""
-
-
-func test_pairs_that_share_nothing_are_refused_with_the_reason() -> String:
+## The Curlyhair's eggs have a sourced temperature; the rest is a share of what she lives in.
+func test_what_her_eggs_need() -> String:
+	for row: Array in [[CURLY, Pairing.TEMPERATURE, 24.0, 27.0], [CURLY, Pairing.HUMIDITY, 65.9, 70.1], [COBALT, Pairing.TEMPERATURE, 23.875, 26.125],
+			[COBALT, Pairing.HUMIDITY, 78.8, 81.2], [WEAVER, Pairing.HUMIDITY, 67.2, 68.8], [SILK, Pairing.TEMPERATURE, 13.7, 14.3]]:
+		var band: Array[float] = Pairing.band_for(row[0], row[1])
+		if band.size() != 2 or not _near(band[0], row[2]) or not _near(band[1], row[3]):
+			return "%s %s: %s to %s, got %s." % [row[0], row[1], row[2], row[3], band]
 	return _with_farm(func(farm: GameStateScript) -> String:
-		for pair: Array in [[COBALT, KNEE], [WEAVER, SILK], [KNEE, COBALT], [SILK, WEAVER]]:
-			var why: String = farm.start_pairing(pair[0], pair[1], 24.0, 60.0)
-			if not why.contains("share no") or farm.pairing_state != Pairing.clean():
-				return "%s with %s must be refused for want of a shared climate: '%s'." % [pair[0], pair[1], why]
-		for id: String in Pairing.parents(farm):
-			if id != SILK and Pairing.pair_problem(farm, SILK, id) == "":
-				return "The Silk-Spinner shares a climate with nobody, but %s would do." % id
+		for id: String in Pairing.mothers(farm):
+			for quantity: String in Pairing.QUANTITIES:
+				var own: Array[float] = Pairing.species_band(id, quantity)
+				var band: Array[float] = Pairing.band_for(id, quantity)
+				if band[0] < own[0] - 0.0001 or band[1] > own[1] + 0.0001 or band[1] - band[0] < 0.5:
+					return "%s: her eggs' %s must lie inside her own %s, got %s." % [id, quantity, own, band]
+		return "")
+
+
+## Real tarantulas breed with their own species, so there is no second one to choose anywhere.
+func test_only_her_own_species() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		for mother: String in [CURLY, COBALT, RIME]:
+			farm.pairing_state = Pairing.clean()
+			for sensor: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+				_set_error(farm, sensor, 0.0)
+			if _start(farm, mother) != "" or farm.pairing_state["parents"] != [mother]:
+				return "The %s alone goes in: the male is not one of the farm's. %s" % [mother, farm.pairing_state]
+			for day: int in 5:
+				_pass(farm, 1.0)
+				_set_error(farm, GameState.HYGROMETER_ID, 0.0)
+			if farm.pairing_state["slings"] != { mother: 6 }:
+				return "Her young are her own kind: %s." % farm.pairing_state["slings"]
 		return "")
 
 
 func test_the_window_is_the_band_less_the_uncertainty_on_each_side() -> String:
 	var band: Array[float] = [75.0, 79.0]
-	if Pairing.pair_band([72.0, 82.0] as Array[float], 0.4) != band:
-		return "A 0.4 share of 72 to 82 is 75 to 79, got %s." % [Pairing.pair_band([72.0, 82.0] as Array[float], 0.4)]
+	if Pairing.middle_of([72.0, 82.0] as Array[float], 0.4) != band:
+		return "A 0.4 share of 72 to 82 is 75 to 79, got %s." % [Pairing.middle_of([72.0, 82.0] as Array[float], 0.4)]
 	var open: Array[float] = Pairing.window(band, 0.82)
 	if open.size() != 2 or not _near(open[0], 75.9) or not _near(open[1], 78.1):
 		return "U = 0.82 leaves 75.9 to 78.1, rounded inward to the display's step. Got %s." % [open]
@@ -135,46 +146,47 @@ func test_the_window_is_the_band_less_the_uncertainty_on_each_side() -> String:
 	return ""
 
 
-func test_the_young_sit_midway_in_a_narrower_band() -> String:
-	var band: Dictionary = Pairing.offspring_band(CURLY, COBALT, Pairing.HUMIDITY)
-	if not _near(band["ideal"], 74.0) or not _near(band["tolerance"], 6.4) or band != Pairing.offspring_band(COBALT, CURLY, Pairing.HUMIDITY):
-		return "Midway between 68 and 80, 80 %% of the narrower ± 8: got %s." % band
+func test_the_middle_is_never_wider_than_the_band() -> String:
+	for row: Array in [[0.15, 1.6, 67.2, 68.8], [0.5, 1.6, 66.0, 70.0], [0.15, 20.0, 64.0, 72.0], [3.0, 0.0, 64.0, 72.0]]:
+		var band: Array[float] = Pairing.middle_of([64.0, 72.0] as Array[float], row[0], row[1])
+		if not _near(band[0], row[2]) or not _near(band[1], row[3]):
+			return "Share %s, at least %s: got %s." % [row[0], row[1], band]
 	Unset.add()
-	var unset: Dictionary = Pairing.offspring_band(CURLY, Unset.ID, Pairing.HUMIDITY)
+	var unset: Array[float] = Pairing.band_for(Unset.ID, Pairing.HUMIDITY)
 	Unset.remove()
-	return "" if unset.is_empty() else "An unset species has no offspring band."
+	return "" if unset.is_empty() else "An unset species has no band."
 
 
 # --- Starting ----------------------------------------------------------------------
 
-## Cobalt Sentinel x Banded Runner is the pair a plain calibration can't do and a careful one can.
+## The Crystal Weaver is one a plain calibration can't do and a careful one can.
 func test_the_window_closes_when_uncertainty_grows_and_opens_after_a_better_calibration() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
-		if not _start(farm, COBALT, RUNNER).contains("window is left"):
-			return "An unskilled calibration must leave no window: '%s'." % _start(farm, COBALT, RUNNER)
+		if not _start(farm, WEAVER).contains("window is left"):
+			return "An unskilled calibration must leave no window: '%s'." % _start(farm, WEAVER)
 		farm.hygrometer.next_operator_scale = 0.0  # a steady Hold the Reading
 		farm.calibrate(GameState.HYGROMETER_ID, HOST)
 		farm.hygrometer.cal_due_day = 60
-		if _start(farm, COBALT, RUNNER) != "":
-			return "A better calibration must open the window: '%s'." % _start(farm, COBALT, RUNNER)
+		if _start(farm, WEAVER) != "":
+			return "A better calibration must open the window: '%s'." % _start(farm, WEAVER)
 		return "")
 
 
 func test_the_reading_must_stand_in_the_window() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
-		var temp: float = _middle(CURLY, COBALT, Pairing.TEMPERATURE)
-		var open: Array[float] = Pairing.window(Pairing.band_for(CURLY, COBALT, Pairing.HUMIDITY), Pairing.uncertainty(farm, Pairing.HUMIDITY))
+		var temp: float = _middle(CURLY, Pairing.TEMPERATURE)
+		var open: Array[float] = Pairing.window(Pairing.band_for(CURLY, Pairing.HUMIDITY), Pairing.uncertainty(farm, Pairing.HUMIDITY))
 		for reading: float in [open[0] - 0.1, open[1] + 0.1, NAN, INF, -5.0]:
-			if not farm.start_pairing(CURLY, COBALT, temp, reading).contains("inside its window"):
+			if not farm.start_pairing(CURLY, temp, reading).contains("inside its window"):
 				return "A reading of %s must be refused." % reading
-		if not farm.start_pairing(CURLY, COBALT, temp + 2.0, open[0]).contains("temperature inside its window"):
+		if not farm.start_pairing(CURLY, temp + 2.0, open[0]).contains("temperature inside its window"):
 			return "The temperature must stand in its window too."
 		if farm.pairing_state != Pairing.clean():
 			return "A refusal changes nothing."
-		if farm.start_pairing(CURLY, COBALT, temp, open[0]) != "":
+		if farm.start_pairing(CURLY, temp, open[0]) != "":
 			return "The window's edge counts as inside."
-		if not _start(farm, CURLY, RIME).contains("One pairing at a time"):
-			return "The tank holds one pairing."
+		if not _start(farm, RIME).contains("One clutch at a time"):
+			return "The tank holds one mother."
 		return "")
 
 
@@ -209,38 +221,32 @@ func test_a_tagged_instrument_starts_nothing_and_one_under_way_goes_on() -> Stri
 			farm.set_tag_out(id, false)
 			_set_error(farm, id, 0.0)
 		if _start(farm) != "" or farm.set_tag_out(GameState.HYGROMETER_ID, true) != "":
-			return "Setup: the pair must start, and then the tag goes on."
+			return "Setup: she must start, and then the tag goes on."
 		_pass(farm, 5.0, 5)
-		return "" if farm.pairing_state["hatched"] == 1 else "A tag is no harm to a pair under way: %s." % farm.pairing_state)
+		return "" if farm.pairing_state["hatched"] == 1 else "A tag is no harm to a clutch under way: %s." % farm.pairing_state)
 
 
 func test_the_temperature_counts_only_with_the_thermometer_in_service() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		farm.owned_standards.erase("field_meter_dc")
-		if farm.start_pairing(CURLY, COBALT, NAN, _middle(CURLY, COBALT, Pairing.HUMIDITY)) != "" or farm.pairing_state["with_temp"]:
+		if farm.start_pairing(CURLY, NAN, _middle(CURLY, Pairing.HUMIDITY)) != "" or farm.pairing_state["with_temp"]:
 			return "Without the thermometer only the humidity is judged, as in the other tanks."
-		# It comes into service, uncalibrated and far out, while the pair is in: not theirs to pay for.
+		# It comes into service, uncalibrated and far out, while she is in: not hers to pay for.
 		farm.owned_standards["field_meter_dc"] = 1
 		_set_error(farm, GameState.THERMOMETER_ID, 1.4)
 		_set_error(farm, GameState.HYGROMETER_ID, 0.0)
 		_pass(farm, 5.0, 5)
-		return "" if farm.pairing_state["hatched"] == 1 else "The pair started without a thermometer and must be judged without it."
+		return "" if farm.pairing_state["hatched"] == 1 else "She started without a thermometer and must be judged without it."
 	)
 
 
-func test_who_can_pair() -> String:
+func test_who_can_be_a_mother() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
-		if not _start(farm, CURLY, CURLY).contains("two different"):
-			return "One tarantula is not a pair."
-		if not farm.start_pairing(CURLY, "mexican_redknee", 25.0, 60.0).contains("doesn't keep"):
+		if not farm.start_pairing("mexican_redknee", 25.0, 60.0).contains("doesn't keep"):
 			return "The Redknee is a prop, not the farm's."
-		if not farm.start_pairing(CURLY, "nobody", 25.0, 60.0).contains("doesn't keep"):
+		if not farm.start_pairing("nobody", 25.0, 60.0).contains("doesn't keep"):
 			return "An unknown id must be refused."
-		# Two that spin nothing here would cost nothing to pair, so Kestrel's money would be free.
-		for id: String in Pairing.parents(farm):
-			if not Pairing.spins(id):
-				return "%s spins nothing in the dome." % id
-		farm.pairing_state["slings"] = { Pairing.pair_key(CURLY, RIME): int(Pairing.num("max_slings")) - 1 }
+		farm.pairing_state["slings"] = { CURLY: int(Pairing.num("max_slings")) - 1 }
 		if not _start(farm).contains("rack is full"):
 			return "The rack holds only so many slings."
 		return "")
@@ -248,67 +254,92 @@ func test_who_can_pair() -> String:
 
 # --- Holding it ----------------------------------------------------------------------
 
-func test_two_days_to_the_sac_and_three_more_to_the_slings() -> String:
+## Six hours with him, three days to the sac, two in it.
+func test_the_steps_in_order() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		_set_error(farm, GameState.HYGROMETER_ID, 0.0)
 		_set_error(farm, GameState.THERMOMETER_ID, 0.0)
-		if _start(farm) != "" or farm.pairing_state["stage"] != Pairing.COURTING:
-			return "Setup: the first pair must start."
-		_pass(farm, 1.9)
-		if farm.pairing_state["stage"] != Pairing.COURTING or Pairing.progress_text(farm) != "Egg sac in 0.1 d":
-			return "No sac before 2 days: %s, '%s'." % [farm.pairing_state["stage"], Pairing.progress_text(farm)]
-		_pass(farm, 0.2)
-		if farm.pairing_state["stage"] != Pairing.SAC or Pairing.progress_text(farm) != "Hatching in 2.9 d":
-			return "An egg sac at 2 days: %s, '%s'." % [farm.pairing_state["stage"], Pairing.progress_text(farm)]
-		_pass(farm, 2.95)
-		if farm.pairing_state["hatched"] != 1 or farm.pairing_state["stage"] != "" or farm.pairing_state["slings"] != { "cobalt_sentinel+curlyhair": 6 }:
+		if _start(farm) != "" or farm.pairing_state["stage"] != Pairing.COURTING or Pairing.progress_text(farm) != "Mating, 6 h left":
+			return "They court first: %s, '%s'." % [farm.pairing_state["stage"], Pairing.progress_text(farm)]
+		var steps: Array = [[0.2, Pairing.COURTING, "Mating, 2 h left", "on loan from another keeper"], [0.1, Pairing.GRAVID, "Laying in 2.7 d", "on his way home"],
+			[2.6, Pairing.GRAVID, "Laying in 0.1 d", ""], [0.2, Pairing.SAC, "Hatching in 1.9 d", "has laid"], [0.8, Pairing.SAC, "Hatching in 1.1 d", ""],
+			[0.2, Pairing.SAC, "Hatching in 0.9 d", "grown legs"]]
+		for step: Array in steps:
+			_pass(farm, step[0])
+			if farm.pairing_state["stage"] != step[1] or Pairing.progress_text(farm) != step[2] or (step[3] != "" and not _said(farm, step[3])):
+				return "Expected %s: got %s, '%s', %s." % [step, farm.pairing_state["stage"], Pairing.progress_text(farm), farm.phone_log.slice(-2)]
+		_pass(farm, 0.95)
+		if farm.pairing_state["hatched"] != 1 or farm.pairing_state["stage"] != "" or farm.pairing_state["slings"] != { CURLY: 6 }:
 			return "Slings at 5 days: %s." % farm.pairing_state
-		if not farm.pairing_state["rest"].is_empty() or not _said(farm, "LIN: They hatched!"):
-			return "After a hatching nobody needs rest, and Dr. Lin has a word."
+		if not _said(farm, "Hundreds of slings hatched. 6 are on your rack") or not _said(farm, "LIN: They hatched!"):
+			return "The farm keeps six of hundreds, and Dr. Lin has a word."
+		if farm.phone_log.filter(func(text: String) -> bool: return text.contains("grown legs")).size() != 1:
+			return "Each step is told once."
 		return "")
 
 
-func test_parents_spin_no_silk_while_they_are_away() -> String:
+## One sac, then food and rest: a real mother has about one a year.
+func test_a_mother_rests_after_her_sac() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+			_set_error(farm, id, 0.0)
+		_start(farm)
+		_pass(farm, 5.5)
+		if not _near(farm.pairing_state["rest"].get(CURLY, 0.0), START_DAYS + 7.0) or not _start(farm).contains("resting for another 1.5 d"):
+			return "She rests 2 days from the hatching: %s, '%s'." % [farm.pairing_state["rest"], _start(farm)]
+		_pass(farm, 1.6)
+		for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+			_set_error(farm, id, 0.0)
+		return "" if _start(farm) == "" else "Rested, she can go again: '%s'." % _start(farm))
+
+
+## A molt would shed what the male left, so hers waits until the young are out.
+func test_she_does_not_molt_until_her_sac_is_done() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
 			_set_error(farm, id, 0.0)
 		_start(farm)
 		farm._tick_molt(farm.molt_days() * 0.5)
-		if farm.molt_progress != 0.0 or farm.enclosures[COBALT]["molt_progress"] != 0.0 or not farm.enclosures[RIME]["molt_progress"] > 0.0:
-			return "The two in the tank must not molt, and the others must."
-		if not farm.molt_text().contains("in the pairing tank") or not farm.enclosure_text(COBALT).contains("in the pairing tank"):
-			return "Their own tanks must say where they are: '%s'." % farm.molt_text()
+		if farm.molt_progress != 0.0 or not farm.enclosures[RIME]["molt_progress"] > 0.0:
+			return "The one in the tank must not molt, and the others must."
+		if not farm.molt_text().contains("in the pairing tank"):
+			return "Her own tank must say where she is: '%s'." % farm.molt_text()
 		_pass(farm, 5.0, 5)
+		_pass(farm, 2.1)
 		farm._tick_molt(farm.molt_days() * 0.5)
-		return "" if farm.molt_progress > 0.0 and farm.enclosures[COBALT]["molt_progress"] > 0.0 else "Back home, they molt again.")
+		if not farm.molt_progress > 0.0:
+			return "Home and rested, she molts again."
+		_start(farm, COBALT)
+		farm.enclosures[COBALT].merge({ "molt_progress": 0.0, "molt_stage": int(GameState.MoltStage.ACTIVE) }, true)
+		farm._tick_molt(farm.molt_days() * 0.5)
+		return "" if farm.enclosures[COBALT]["molt_progress"] == 0.0 and farm.enclosure_text(COBALT).contains("in the pairing tank") else "A caught one too: '%s'." % farm.enclosure_text(COBALT))
 
 
 ## The heart of it. The display never moves; the hygrometer does.
 func test_a_drifted_hygrometer_loses_the_sac_while_the_display_reads_fine() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		_set_error(farm, GameState.THERMOMETER_ID, 0.0)
-		_set_error(farm, GameState.HYGROMETER_ID, 1.2)  # 1.2 + 0.3 a day passes the band's 2.0 after 2.67 days
+		_set_error(farm, GameState.HYGROMETER_ID, 1.0)  # 1.0 + 0.3 a day passes the band's 2.1 after 3.67 days
 		if _start(farm) != "":
 			return "The error is hidden, so the start must be allowed: '%s'." % _start(farm)
-		_pass(farm, 2.5)
+		_pass(farm, 3.5)
 		if farm.pairing_state["stage"] != Pairing.SAC:
-			return "Still inside at 2.5 days: %s." % farm.pairing_state
+			return "Still inside at 3.5 days: %s." % farm.pairing_state
 		var before: Dictionary = farm.pairing_state.duplicate(true)
 		for key: String in before:
-			if before[key] is float and _near(before[key], 1.95, 0.2):
+			if before[key] is float and _near(before[key], 2.05, 0.2):
 				return "The farm's shared state must not hold the true error: %s." % before
 		_pass(farm, 0.5)
 		if farm.pairing_state["stage"] != "" or farm.pairing_state["hatched"] != 0 or not farm.pairing_state["slings"].is_empty():
 			return "Past the band the sac is lost: %s." % farm.pairing_state
-		if not _said(farm, "The egg sac didn't make it.") or not _said(farm, "The hygrometer read 77.0 % the whole time") or not _said(farm, "Calibrate it to see its as-found error"):
+		if not _said(farm, "The egg sac didn't make it, and she has cleared it away") or not _said(farm, "The hygrometer read 68.0 % the whole time") or not _said(farm, "Calibrate it to see its as-found error"):
 			return "The loss must name the instrument and what it read: %s." % [farm.phone_log.slice(-3)]
 		if farm.enclosures.size() != 7 or not farm.is_caught(COBALT):
 			return "Nothing else is lost."
-		for id: String in [CURLY, COBALT]:
-			if not _near(farm.pairing_state["rest"][id], START_DAYS + 0.8 / 0.3 + 2.0, 0.001):
-				return "The parents rest 2 days from the moment it was lost: %s." % farm.pairing_state["rest"]
-		if not _start(farm).contains("resting") or _start(farm, RIME, WEAVER).contains("resting"):
-			return "Only the parents rest."
+		if not _near(farm.pairing_state["rest"][CURLY], START_DAYS + 1.1 / 0.3 + 2.0, 0.001):
+			return "She rests 2 days from the moment it was lost: %s." % farm.pairing_state["rest"]
+		if not _start(farm).contains("resting") or _start(farm, RIME).contains("resting"):
+			return "Only the mother rests."
 		return "")
 
 
@@ -319,14 +350,14 @@ func test_the_next_calibration_says_what_the_as_found_error_was() -> String:
 		_set_error(farm, GameState.HYGROMETER_ID, 1.9)
 		_start(farm)
 		_pass(farm, 1.0)
-		if not _said(farm, "They never settled."):
+		if not _said(farm, "She never laid."):
 			return "Before the sac there is none to lose: %s." % [farm.phone_log.slice(-2)]
 		farm.calibrate(GameState.THERMOMETER_ID, HOST)
 		if farm.pairing_state["suspect"].is_empty() or _said(farm, "as-found error was"):
 			return "The thermometer has nothing to do with it."
 		farm.get_sensor("humidity_generator").error = 0.0
 		farm.calibrate(GameState.HYGROMETER_ID, HOST)
-		if not _said(farm, "The hygrometer's as-found error was +2.20 percentage points (U = 0.82, k = 2). It drifts about 0.30 a day, so it was nearer +2.00 percentage points when the pair gave up, 0.7 d ago. While it read 77.0 %, the air got to about 75.0 %. The pair needed (75.0 to 79.0) %."):
+		if not _said(farm, "The hygrometer's as-found error was +2.20 percentage points (U = 0.82, k = 2). It drifts about 0.30 a day, so it was nearer +2.10 percentage points when she gave up, 0.3 d ago. While it read 68.0 %, the air got to about 65.9 %. Her eggs needed (65.9 to 70.1) %."):
 			return "The as-found error explains it: %s." % [farm.phone_log.slice(-3)]
 		if _said(farm, "doesn't explain it") or not farm.pairing_state["suspect"].is_empty():
 			return "It is explained, once."
@@ -346,10 +377,10 @@ func test_a_late_calibration_takes_off_the_drift_since_the_loss() -> String:
 		_pass(farm, 9.0)
 		farm.get_sensor("humidity_generator").error = 0.0
 		farm.calibrate(GameState.HYGROMETER_ID, HOST)
-		if not _said(farm, "as-found error was +4.90 percentage points") or not _said(farm, "nearer +2.00 percentage points when the pair gave up, 9.7 d ago"):
+		if not _said(farm, "as-found error was +4.90 percentage points") or not _said(farm, "nearer +2.10 percentage points when she gave up, 9.3 d ago"):
 			return "The error then, not the error now: %s." % [farm.phone_log.slice(-3)]
-		if not _said(farm, "the air got to about 75.0 %") or _said(farm, "doesn't explain it"):
-			return "They left when the air reached the edge: %s." % [farm.phone_log.slice(-3)]
+		if not _said(farm, "the air got to about 65.9 %") or _said(farm, "doesn't explain it"):
+			return "She gave up when the air reached the edge: %s." % [farm.phone_log.slice(-3)]
 		return "")
 
 
@@ -373,8 +404,8 @@ func test_a_hygrometer_that_reads_high_leaves_the_air_dry() -> String:
 		var problem: String = _with_farm(func(farm: GameStateScript) -> String:
 			_set_error(farm, GameState.THERMOMETER_ID, 0.0)
 			_set_error(farm, GameState.HYGROMETER_ID, 1.4)
-			var open: Array[float] = Pairing.window(Pairing.band_for(CURLY, COBALT, Pairing.HUMIDITY), Pairing.uncertainty(farm, Pairing.HUMIDITY))
-			if farm.start_pairing(CURLY, COBALT, _middle(CURLY, COBALT, Pairing.TEMPERATURE), open[1 if at_top else 0]) != "":
+			var open: Array[float] = Pairing.window(Pairing.band_for(CURLY, Pairing.HUMIDITY), Pairing.uncertainty(farm, Pairing.HUMIDITY))
+			if farm.start_pairing(CURLY, _middle(CURLY, Pairing.TEMPERATURE), open[1 if at_top else 0]) != "":
 				return "Setup: both edges must start."
 			_pass(farm, 5.0, 3)
 			if (farm.pairing_state["hatched"] == 1) != at_top:
@@ -399,16 +430,16 @@ func test_a_calibration_halfway_saves_it() -> String:
 func test_the_temperature_can_lose_it_too_and_is_named() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		_set_error(farm, GameState.HYGROMETER_ID, 0.0)
-		_set_error(farm, GameState.THERMOMETER_ID, -0.44, -1.0)
-		_start(farm)
+		_set_error(farm, GameState.THERMOMETER_ID, -0.19, -1.0)
+		farm.start_pairing(CURLY, 26.8, 68.0)  # the window's top: the air is 0.01 °C from too warm
 		_pass(farm, 1.0)
-		if farm.pairing_state["stage"] != "" or not _said(farm, "The thermometer read 25.0 °C the whole time"):
+		if farm.pairing_state["stage"] != "" or not _said(farm, "The thermometer read 26.8 °C the whole time"):
 			return "The thermometer went out first: %s." % [farm.phone_log.slice(-2)]
 		return "")
 
 
 func test_one_long_jump_ends_as_many_short_ones() -> String:
-	for start_error: float in [0.0, 0.7, 1.2, 1.6, 1.95]:
+	for start_error: float in [0.0, 0.7, 1.0, 1.6, 1.95, 2.05]:
 		var ends: Array = []
 		for steps: int in [1, 7, 700]:
 			var problem: String = _with_farm(func(farm: GameStateScript) -> String:
@@ -456,18 +487,18 @@ func test_a_skip_through_the_clock_hatches_too() -> String:
 
 func test_kestrel_alone_buys_the_slings() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
-		farm.pairing_state["slings"] = { Pairing.pair_key(CURLY, COBALT): 6, Pairing.pair_key(KNEE, GLINT): 6 }
+		farm.pairing_state["slings"] = { CURLY: 6, OLD_CROSS: 6 }
 		var credits: int = farm.credits
 		if farm.kestrel_present() or not farm.sell_slings().contains("flare nights") or farm.credits != credits:
 			return "No flare, no Kestrel, no sale."
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(int(DataManager.get_number(&"sensor_drift_config", "flares/first_day", 0.0)),
 			DataManager.get_number(&"sensor_drift_config", "flares/start_hour", 0.0) + 1.0)
 		var pay: int = Pairing.slings_credits(farm)
-		if pay != 6 * 20 + 6 * 20 or farm.sell_slings() != "" or farm.credits != credits + pay or not farm.pairing_state["slings"].is_empty():
-			return "She pays by the spinning parent, once: %d, %s." % [pay, farm.pairing_state["slings"]]
+		if pay != 6 * 12 + 6 * 24 or farm.sell_slings() != "" or farm.credits != credits + pay or not farm.pairing_state["slings"].is_empty():
+			return "She pays 12 CR each, and an old save's crosses at both parents' price, once: %d, %s." % [pay, farm.pairing_state["slings"]]
 		if farm.sell_slings() == "" or farm.credits != credits + pay:
 			return "There is nothing left to sell."
-		farm.pairing_state["slings"] = { Pairing.pair_key(CURLY, COBALT): 6 }
+		farm.pairing_state["slings"] = { CURLY: 6 }
 		var commands: Node = CommandsScript.new()
 		commands.state = farm
 		farm.player_places[GUEST] = [ZonePresence.FARM, 0]
@@ -475,28 +506,20 @@ func test_kestrel_alone_buys_the_slings() -> String:
 		farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 		var inside: Variant = commands.execute(GUEST, &"sell_slings", [])
 		commands.free()
-		if not str(outside).contains("dome airlock") or inside != "" or farm.credits != credits + pay + 120:
+		if not str(outside).contains("dome airlock") or inside != "" or farm.credits != credits + pay + 72:
 			return "A guest sells for the farm, but only at the dome door: '%s', '%s'." % [outside, inside]
 		return "")
 
 
-## The least the parents' tanks give up is one spool a day each, for a player who looks in once a day.
-func test_slings_never_beat_the_parents_spools() -> String:
-	var days: float = Pairing.num("sac_days") + Pairing.num("hatch_days")
+## The least her own tank gives up is one spool a day, for a player who looks in once a day.
+func test_slings_never_beat_the_mothers_spools() -> String:
 	if Pairing.num("spool_worth_credits") <= 0.0 or GameState.molt_days() > 1.0:
 		return "A tank must spin at least a spool a day for this to hold."
-	return _with_farm(func(farm: GameStateScript) -> String:
-		var checked: int = 0
-		for first: String in Pairing.parents(farm):
-			for second: String in Pairing.parents(farm):
-				if Pairing.pair_problem(farm, first, second) != "":
-					continue
-				checked += 1
-				var spools: float = days * (int(Pairing.spins(first)) + int(Pairing.spins(second)))
-				var pay: float = Pairing.num("clutch") * Pairing.sling_credits(Pairing.pair_key(first, second))
-				if pay <= 0.0 or pay >= spools * Pairing.num("spool_worth_credits"):
-					return "%s with %s pays %s CR for %s spools not spun." % [first, second, pay, spools]
-		return "" if checked >= 12 else "Only %d pairs were checked." % checked)
+	var pay: float = Pairing.num("clutch") * Pairing.sling_credits(CURLY)
+	var worth: float = Pairing.num("hatch_days") * Pairing.num("spool_worth_credits")
+	if not GameState.NO_DOME_TANK.is_empty():
+		return "One that spins nothing in the dome would cost nothing, so Kestrel's money would be free."
+	return "" if pay > 0.0 and pay < worth else "A clutch pays %s CR for %s CR of spools not spun." % [pay, worth]
 
 
 # --- Saves and co-op ------------------------------------------------------------------
@@ -508,8 +531,8 @@ func test_a_save_with_a_sac_goes_on_and_an_old_save_has_an_empty_tank() -> Strin
 		var old: Dictionary = farm.farm_to_dict()
 		old.erase("pairing_state")
 		_start(farm)
-		_pass(farm, 3.0)
-		farm.pairing_state["slings"] = { Pairing.pair_key(CURLY, RIME): 6 }
+		_pass(farm, 3.5)
+		farm.pairing_state["slings"] = { RIME: 6 }
 		farm.pairing_state["rest"] = { RIME: GameClock.elapsed_days + 1.0 }
 		farm.pairing_state["suspect"] = { "quantity": Pairing.HUMIDITY, "display": 70.0, "low": 65.0, "high": 75.0, "at": START_DAYS }
 		var now: float = GameClock.elapsed_days
@@ -536,9 +559,9 @@ func test_a_bad_save_is_refused() -> String:
 		var save: Dictionary = farm.farm_to_dict()
 		if farm.farm_dict_problem(save) != "":
 			return "Setup: the save must be good."
-		for change: Array in [["stage", "hatching"], ["stage", ""], ["stage", 2], ["parents", [CURLY]], ["parents", [CURLY, CURLY]], ["parents", [CURLY, "mexican_redknee"]],
-				["parents", [COBALT, KNEE]], ["started", -1.0], ["started", 3], ["set_humidity_pct", "77"], ["with_temp", 1], ["hatched", -1], ["rest", []],
-				["rest", { "nobody": 3.0 }], ["rest", { CURLY: "3" }], ["slings", { "curlyhair": 6 }], ["slings", { "curlyhair+cobalt_sentinel": 6 }],
+		for change: Array in [["stage", "hatching"], ["stage", ""], ["stage", 2], ["parents", []], ["parents", [CURLY, CURLY]], ["parents", [CURLY, COBALT, RIME]], ["parents", [CURLY, "mexican_redknee"]],
+				["started", -1.0], ["started", 3], ["set_humidity_pct", "77"], ["with_temp", 1], ["hatched", -1], ["rest", []],
+				["rest", { "nobody": 3.0 }], ["rest", { CURLY: "3" }], ["slings", { "nobody": 6 }], ["slings", { "curlyhair+curlyhair": 6 }], ["slings", { "cobalt_sentinel+curlyhair+terracotta_knee": 6 }], ["slings", { "": 6 }], ["slings", { "curlyhair+cobalt_sentinel": 6 }],
 				["slings", { "cobalt_sentinel+curlyhair": 0 }], ["slings", { "cobalt_sentinel+curlyhair": 100000 }], ["suspect", { "quantity": "pressure", "display": 1.0, "low": 0.0, "high": 2.0 }],
 				["suspect", { "quantity": "humidity" }], ["extra", 1]]:
 			var bad: Dictionary = save.duplicate(true)
@@ -548,6 +571,27 @@ func test_a_bad_save_is_refused() -> String:
 		var short: Dictionary = save.duplicate(true)
 		short["pairing_state"].erase("rest")
 		return "" if farm.farm_dict_problem(short) != "" else "A missing field must be refused.")
+
+
+## Two species could share the tank before. Theirs loads: they go home, and the slings are on the rack.
+func test_an_old_saves_cross_goes_home_with_its_slings() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var save: Dictionary = farm.farm_to_dict()
+		var other: GameStateScript = _farm()
+		var problem: String = ""
+		for case: Array in [[Pairing.COURTING, {}, { OLD_CROSS: 6 }], [Pairing.SAC, { OLD_CROSS: 6 }, { OLD_CROSS: 12 }], [Pairing.SAC, { OLD_CROSS: 26 }, { OLD_CROSS: 30 }], [Pairing.SAC, { OLD_CROSS: 30 }, { OLD_CROSS: 30 }]]:
+			save["pairing_state"].merge({ "stage": case[0], "parents": [CURLY, COBALT], "started": START_DAYS - 1.0, "slings": case[1] }, true)
+			problem = other.farm_from_dict(save.duplicate(true))
+			if problem == "" and (other.pairing_state["stage"] != "" or other.pairing_state["parents"] != [] or other.pairing_state["slings"] != case[2]):
+				problem = "%s: got %s." % [case, other.pairing_state]
+			if problem == "":
+				problem = other.farm_dict_problem(other.farm_to_dict())
+			if problem != "":
+				break
+		if problem == "" and Pairing.sling_credits(OLD_CROSS) != 24:
+			problem = "Theirs sell at both parents' price."
+		other.free()
+		return problem)
 
 
 ## A guest asks, the host decides, and a third player sees it.
@@ -573,14 +617,14 @@ func test_a_guest_starts_it_the_host_decides_and_a_third_player_sees_it() -> Str
 		var problem: String = ""
 		for copy: GameStateScript in [guest, third]:
 			problem += FarmSync.join(FarmSync.capture(host), copy)
-		var ask: Array = [CURLY, COBALT, _middle(CURLY, COBALT, Pairing.TEMPERATURE), _middle(CURLY, COBALT, Pairing.HUMIDITY)]
+		var ask: Array = [CURLY, _middle(CURLY, Pairing.TEMPERATURE), _middle(CURLY, Pairing.HUMIDITY)]
 		host.player_places[GUEST] = [ZonePresence.FARM, 0]
 		if problem == "" and not str(await client.request(&"start_pairing", ask)).contains("in the dome"):
 			problem = "A guest on the farm can't reach the tank."
 		host.player_places[GUEST] = [ZonePresence.DOME, 0]
-		if problem == "" and not str(await client.request(&"start_pairing", [CURLY, COBALT, ask[2], 60.0])).contains("inside its window"):
+		if problem == "" and not str(await client.request(&"start_pairing", [CURLY, ask[1], 60.0])).contains("inside its window"):
 			problem = "The host must judge the guest's set point."
-		if problem == "" and (guest.start_pairing(ask[0], ask[1], ask[2], ask[3]) == "" or guest.sell_slings() == ""):
+		if problem == "" and (guest.start_pairing(ask[0], ask[1], ask[2]) == "" or guest.sell_slings() == ""):
 			problem = "A guest's own copy decides nothing."
 		if problem == "" and (await client.request(&"start_pairing", ask) != "" or host.pairing_state["stage"] != Pairing.COURTING):
 			problem = "The guest's pairing must start on the host: %s." % host.pairing_state
@@ -588,7 +632,7 @@ func test_a_guest_starts_it_the_host_decides_and_a_third_player_sees_it() -> Str
 			problem = "The guest's copy waits for the host's word."
 		var seen: Array[String] = []
 		third.pairing_changed.connect(func() -> void: seen.append(third.pairing_state["stage"]))
-		for step: Array in [[0.0, Pairing.COURTING], [2.5, Pairing.SAC], [2.6, ""]]:
+		for step: Array in [[0.0, Pairing.COURTING], [2.5, Pairing.GRAVID], [0.6, Pairing.SAC], [2.0, ""]]:
 			FarmCommands.guest = false
 			if step[0] > 0.0:
 				_pass(host, step[0])
@@ -598,7 +642,7 @@ func test_a_guest_starts_it_the_host_decides_and_a_third_player_sees_it() -> Str
 					problem = FarmSync.update(FarmSync.capture(host), copy)
 				if problem == "" and (copy.pairing_state != host.pairing_state or copy.pairing_state["stage"] != step[1]):
 					problem = "Everyone sees the host's tank: %s." % copy.pairing_state
-		if problem == "" and seen != [Pairing.COURTING, Pairing.SAC, ""]:
+		if problem == "" and seen != [Pairing.COURTING, Pairing.GRAVID, Pairing.SAC, ""]:
 			problem = "The third player's screen must be told each time: %s." % [seen]
 		if problem == "" and Pairing.sling_count(third) != 6:
 			problem = "The slings are everyone's."

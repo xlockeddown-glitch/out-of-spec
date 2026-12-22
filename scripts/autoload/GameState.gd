@@ -2518,6 +2518,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
 	put_farm(data)
+	pairing_state = Pairing.from_save(pairing_state)
 	# Treat a loaded or joined farm's history as read. The quests view still
 	# shows the open steps. A guest's later updates go through
 	# put_farm alone, so lines a toast-only scene received stay unheard for the phone.
@@ -14135,12 +14136,12 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	return true
 
 
-## Host: puts two tarantulas in the pairing tank and holds its readings at these set points. "" when
-## done, otherwise why not (Pairing).
-func start_pairing(first: String, second: String, temp_c: float, humidity_pct: float) -> String:
+## Host: puts a tarantula in the pairing tank, with a male on loan, and holds its readings at these set
+## points. "" when done, otherwise why not (Pairing).
+func start_pairing(mother: String, temp_c: float, humidity_pct: float) -> String:
 	if FarmCommands.guest:
 		return "Only the host starts a pairing."
-	return Pairing.start(self, first, second, temp_c, humidity_pct)
+	return Pairing.start(self, mother, temp_c, humidity_pct)
 
 
 ## Host: sells every sling in stock to Kestrel, their only buyer. "" when done, otherwise why not.

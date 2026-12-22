@@ -242,9 +242,8 @@
     "lin": {
       "name": "Dr. Lin",
       "pairing": {
-        "first_pair": "[PLACEHOLDER] Start with the Curlyhair and the Cobalt Sentinel. The one likes it dry, the other likes it damp, and there is a narrow bit in the middle where they get on.",
-        "no_second": "[PLACEHOLDER] The Curlyhair can't do this alone. A Cobalt Sentinel comes out by the sump in the thermal tunnels, some days.",
-        "hatched": "[PLACEHOLDER] They hatched! Tiny, all legs, and very sure of themselves. I counted the legs twice. I will probably count them again."
+        "first": "[PLACEHOLDER] Yours are all girls, so I borrow a gentleman of the same species from another keeper. Start with the Curlyhair. She forgives a lot.",
+        "hatched": "[PLACEHOLDER] They hatched! Hundreds of them, all legs, and very sure of themselves. I counted the legs on one. Eight. I feel good about the rest."
       },
       "quests": {
         "thirsty_probe_offer": "[PLACEHOLDER] Your irrigation believes whatever the soil probe tells it. Nobody has asked the soil. Set the probe's zero for me. I trust soil.",
