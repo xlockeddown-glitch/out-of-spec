@@ -170,6 +170,7 @@ func test_each_is_a_few_meshes_and_casts_no_shadow() -> String:
 		return "")
 
 
+## The plush one moves by herself (PlushSpider): her tank lifts nothing.
 func test_she_still_lifts_each_front_leg_and_nothing_else() -> String:
 	var kept: bool = GameSettings.reduced_effects()
 	GameSettings.set_reduced_effects(false)
@@ -186,7 +187,10 @@ func test_she_still_lifts_each_front_leg_and_nothing_else() -> String:
 				tank._clock_s = beat * ShowTank.LIFT_EVERY_S + ShowTank.LIFT_S / 2.0
 				tank._process(0.0)
 				var moved: Array = before.keys().filter(func(part: Node) -> bool: return not _box_of(tank, part).is_equal_approx(before[part]))
-				if moved.size() != 1 or not tank.spider.is_ancestor_of(moved[0]):
+				if CuteLook.enabled():
+					if not moved.is_empty():
+						return "%s: her tank moves %d meshes of a plush one." % [id, moved.size()]
+				elif moved.size() != 1 or not tank.spider.is_ancestor_of(moved[0]):
 					return "%s: %d meshes move when she lifts a leg." % [id, moved.size()]
 		return "")
 	GameSettings.set_reduced_effects(kept)

@@ -37,6 +37,8 @@ const LEG_WAYS: Array[Vector2] = [Vector2(32.0, 1.0), Vector2(68.0, 0.9), Vector
 const LIFT_EVERY_S: float = 7.0
 const LIFT_S: float = 1.6
 const LIFT_DEG: float = 26.0
+## A plush one stays this far off the glass, m.
+const OFF_GLASS_M: float = 0.012
 
 var id: String = ""
 ## Length, headroom over the bed, depth, m.
@@ -127,7 +129,7 @@ func _build() -> void:
 	JoinedParts.clear(self, pane, "Glass")  # all three of one color, so which is drawn first is all the same
 	# The back is painted, so she stands out from whatever the tank hangs before.
 	_sheet("Back", Vector3(0.0, TRAY_M + high / 2.0, -inside.z / 2.0 - 0.004), Vector3(inside.x, high, 0.008), TunnelLook.flat_mat((paint["bed"] as Color).darkened(0.45)))
-	spider = tarantula(id)
+	spider = _plush(id) if CuteLook.enabled() else tarantula(id)
 	spider.name = "Tarantula"
 	add_child(spider)
 	spider.scale = Vector3.ONE * span_m() / TankRoom.leg_span(spider)
@@ -138,6 +140,7 @@ func _build() -> void:
 			_furnish_trunk()
 		"greenbottle_blue":
 			_furnish_log()
+	_keep_in()
 	_join()
 
 
@@ -145,7 +148,8 @@ func _build() -> void:
 func _join() -> void:
 	for hip: Node3D in _lifts:
 		JoinedParts.solid(hip)
-	JoinedParts.solid(spider, _lifts)
+	if not _lifts.is_empty():  # a plush one is one coat already
+		JoinedParts.solid(spider, _lifts)
 	for group: Node3D in [_frame, _floor, _water, _home]:
 		JoinedParts.solid(group)
 	if _strand != null:
@@ -276,6 +280,31 @@ func tarantula(species_id: String) -> Node3D:
 		for side: float in [-1.0, 1.0]:
 			_leg(her, pair, side, paint, stout)
 	return her
+
+
+## Her as a plush toy (the cute look), in the same colours: she stands on y 0 and faces +Z too,
+## and moves by herself (PlushSpider).
+func _plush(species_id: String) -> Node3D:
+	var her := Node3D.new()
+	var toy: PlushSpider = PlushSpider.make(species_id)
+	toy.rotation.y = PI  # a plush faces -Z
+	# No shadow, like the rest of her tank.
+	for layer: Node in toy.find_children("*", "GeometryInstance3D", true, false):
+		(layer as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	her.add_child(toy)
+	return her
+
+
+## A plush one is longer from nose to tail than the plain model: she moves over until none of her
+## is in the glass.
+func _keep_in() -> void:
+	var toy := spider.get_child(0) as PlushSpider
+	if toy == null:
+		return
+	var box: AABB = spider.transform * toy.transform * toy.build().mesh.get_aabb()
+	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		var half: float = inside[axis] / 2.0 - OFF_GLASS_M
+		spider.position[axis] += maxf(-half - box.position[axis], 0.0) - maxf(box.end[axis] - half, 0.0)
 
 
 func _leg(her: Node3D, pair: int, side: float, paint: Dictionary, stout: float) -> void:
