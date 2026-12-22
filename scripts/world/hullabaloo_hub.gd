@@ -50,7 +50,7 @@ func _title() -> String:
 
 func _spots() -> Dictionary[String, Vector3]:
 	if _where.is_empty():
-		_where = { "Console": HullabalooTown.spot(Vector2(20.8, 3.6)), "Board": HullabalooTown.spot(Vector2(13.4, 3.2)),
+		_where = { "Console": HullabalooTown.spot(Vector2(20.4, -3.4)), "Board": HullabalooTown.spot(Vector2(13.6, 4.6)),
 			"Arrive": HullabalooTown.spot(ARRIVE_FLAT), "Bunting": HullabalooTown.spot(BUNTING_AT) }
 		for key: String in PLACES:
 			_where[key] = HullabalooTown.spot(READ_AT.get(key, PLACES[key]))

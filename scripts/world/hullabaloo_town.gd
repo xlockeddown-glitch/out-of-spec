@@ -17,6 +17,9 @@ const ROAD_M := Vector2(7.8, 10.2)
 ## The ways through the wall, in degrees from the right, and half of how wide they are.
 const GATES: Array[float] = [0.0, 115.0]
 const GATE_HALF_DEG: float = 7.5
+## The lamps along the road, in degrees from the right.
+const LAMPS: Array[float] = [18.0, 58.0, 98.0, 145.0, 190.0, 222.0, 262.0, 302.0, 340.0]
+const LAMP_M: float = 11.0
 
 const GROUND := Color("#D98F80")
 const GROUND_HIGH := Color("#E6AC94")
@@ -45,8 +48,9 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._wall()
 	town._gantry(Vector2(0.0, 0.0))
 	town._field_house(HullabalooHub.PLACES["FieldHouse"])
-	for home: Array in [[Vector2(-2.6, 13.6), TEAL], [Vector2(-10.0, 9.8), MAGENTA], [Vector2(-14.0, 4.4), PLUM], [Vector2(12.6, 7.0), MAGENTA]]:
+	for home: Array in [[Vector2(-2.6, 13.6), TEAL], [Vector2(-10.0, 9.8), MAGENTA], [Vector2(-14.0, 4.4), PLUM], [Vector2(10.4, 9.6), MAGENTA], [Vector2(0.6, -14.6), TEAL]]:
 		town._home(home[0], home[1])
+	town._yard()
 	town._bench(HullabalooHub.PLACES["Bench"])
 	town._pen(HullabalooHub.PLACES["Goat"])
 	town._junk(HullabalooHub.PLACES["Junk"])
@@ -407,6 +411,37 @@ func _junk(at: Vector2) -> void:
 	_stop(at, 2.7, 3.0)
 
 
+## What fills the corners: parasols to sit under, crates that came with the fruit, and flags between the lamps.
+func _yard() -> void:
+	for seat: Array in [[Vector2(5.0, -13.0), MAGENTA], [Vector2(-3.6, -12.6), MUSTARD], [Vector2(-14.6, 0.9), MAGENTA]]:
+		var set_out: Node3D = _group("Parasol", seat[0])
+		_can(Vector3(0.0, 0.62, 0.0), 0.7, 0.7, 0.12, CREAM, set_out)
+		_can(Vector3(0.0, 1.1, 0.0), 0.08, 0.08, 2.2, WOOD, set_out)
+		_can(Vector3(0.0, 2.2, 0.0), 1.35, 0.08, 0.62, seat[1], set_out)
+		_can(Vector3(0.0, 2.27, 0.0), 0.82, 0.08, 0.56, CREAM, set_out)
+		for side: float in [-1.0, 1.0]:
+			_can(Vector3(side * 1.05, 0.24, 0.3), 0.3, 0.3, 0.48, TEAL, set_out)
+		_stop(seat[0], 0.7, 2.0)
+	for crate: Array in [[Vector2(12.6, -1.0), ORANGE, 1.0], [Vector2(-10.6, -4.6), ORANGE, 0.8], [Vector2(-10.0, -5.3), TEAL, 0.7], [Vector2(1.0, 11.6), PLUM, 0.8],
+			[Vector2(12.0, -8.4), MUSTARD, 0.7], [Vector2(-13.6, -6.6), MAGENTA, 0.8], [Vector2(7.4, 9.4), ORANGE, 0.7]]:
+		var box: Node3D = _group("Crate", crate[0], fmod(crate[0].x * 37.0, 40.0) - 20.0)
+		var wide: float = crate[2]
+		_box(Vector3(0.0, wide * 0.4, 0.0), Vector3(wide, wide * 0.8, wide), crate[1], box)
+		_box(Vector3(0.0, wide * 0.8, 0.0), Vector3(wide * 1.1, wide * 0.14, wide * 1.1), CREAM, box)
+		_stop(crate[0], wide * 0.6, 1.4)
+	# Flags, from lamp to lamp round the front of the road, and none across it at head height.
+	var flags: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
+	for i: int in range(1, LAMPS.size()):
+		var a: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i - 1])) * LAMP_M
+		var b: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i])) * LAMP_M
+		var many: int = 9
+		for j: int in many:
+			var share: float = (j + 0.5) / many
+			var at: Vector2 = a.lerp(b, share)
+			_flat(PackedVector2Array([Vector2(-0.22, 0.12), Vector2(0.0, -0.36), Vector2(0.22, 0.12)]),
+				Vector3(at.x, 2.45 - 1.5 * share * (1.0 - share), -at.y), flags[j % 4], self)
+
+
 # --- Billboards ---------------------------------------------------------------------
 
 func _billboards() -> void:
@@ -421,7 +456,7 @@ func _billboards() -> void:
 		_box(Vector3(x, 1.7, 0.0), Vector3(0.24, 3.4, 0.24), CREAM, sign_at)
 	_box(Vector3(0.0, 3.5, 0.0), Vector3(4.4, 1.4, 0.24), MAGENTA, sign_at)
 	_box(Vector3(0.0, 3.5, 0.08), Vector3(4.0, 1.05, 0.14), CREAM, sign_at)
-	_words(Hullabaloo.line("town_sign"), Vector3(0.0, 3.5, 0.17), 92, MAGENTA.darkened(0.15), sign_at)
+	_words(Hullabaloo.line("town_sign"), Vector3(0.0, 3.5, 0.17), 112, MAGENTA.darkened(0.35), sign_at)
 	_bulbs(sign_at, Vector3(0.0, 3.5, 0.14), Vector2(4.4, 1.4), 9)
 
 
@@ -452,7 +487,7 @@ func _billboard(at: Vector2, text: String, art: String, color: Color) -> void:
 			for row: int in 3:
 				for i: int in 3:
 					_flat(_oval(Vector2(0.34, 0.34), 0.0, PI), face + Vector3(-0.66 + i * 0.66, 0.4 - row * 0.5, 0.01 * row), TEAL if row % 2 == 0 else PLUM, board)
-	_words(text, middle + Vector3(1.0, 0.0, 0.14), 50, ink, board, 2.9)
+	_words(text, middle + Vector3(1.02, 0.0, 0.14), 37, ink, board, 3.0)
 	_bulbs(board, middle + Vector3(0.0, 0.0, 0.1), size, 8)
 
 
@@ -464,11 +499,11 @@ func _bulbs(parent: Node3D, middle: Vector3, size: Vector2, across: int) -> void
 
 
 func _lamps() -> void:
-	for deg: float in [18.0, 62.0, 98.0, 150.0, 198.0, 250.0, 290.0, 336.0]:
-		var at: Vector2 = Vector2.from_angle(deg_to_rad(deg)) * 11.0
+	for deg: float in LAMPS:
+		var at: Vector2 = Vector2.from_angle(deg_to_rad(deg)) * LAMP_M
 		var post: Node3D = _group("Lamp", at)
-		_can(Vector3(0.0, 0.8, 0.0), 0.12, 0.08, 1.6, CREAM, post)
-		_ball(Vector3(0.0, 1.75, 0.0), Vector3.ONE * 0.5, GLOW, post)
+		_can(Vector3(0.0, 1.25, 0.0), 0.12, 0.08, 2.5, CREAM, post)
+		_ball(Vector3(0.0, 2.65, 0.0), Vector3.ONE * 0.5, GLOW, post)
 
 
 # --- Outside the wall ---------------------------------------------------------------------
@@ -480,7 +515,7 @@ func _outside() -> void:
 		_box(Vector3(0.0, 0.7, 0.0), Vector3(0.18, 1.4, 0.18), WOOD, post)
 		var plate: MeshInstance3D = _box(Vector3(0.0, 1.5, 0.05), Vector3(2.3, 0.9, 0.14), CREAM, post)
 		plate.rotation_degrees.z = 3.0
-		var words: Label3D = _words(str(Hullabaloo.place(key).get("sign", "")), Vector3(0.0, 1.5, 0.14), 38, INK, post, 2.2)
+		var words: Label3D = _words(str(Hullabaloo.place(key).get("sign", "")), Vector3(0.0, 1.5, 0.14), 30, INK, post)
 		words.rotation_degrees.z = 3.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4270
@@ -525,7 +560,7 @@ func _rock(at: Vector2, size: float, paints: Array[Color], rng: RandomNumberGene
 
 ## Low behind the far rim. It is not theirs, but the view is.
 func _mars() -> void:
-	var at := Vector3(-5.0, 0.4, -43.0)
+	var at := Vector3(-5.0, -5.0, -43.0)
 	var mars: MeshInstance3D = _ball(at, Vector3.ONE * 11.0, Color("#D8643A"))
 	mars.name = "Mars"
 	(mars.mesh as SphereMesh).radial_segments = 64

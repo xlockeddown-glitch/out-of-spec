@@ -178,7 +178,7 @@ func _billboards(close: bool) -> void:
 	elif npc_id == "nana":
 		tag.position.y = 2.06
 	elif npc_id == "bunting":
-		tag.position.y = 2.86
+		tag.position.y = 2.36
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:
@@ -818,7 +818,7 @@ func _bunting() -> void:
 	var magenta := Color("#c62f78")
 	var teal := Color("#22a79c")
 	var mustard := Color("#f5b921")
-	_body.scale = Vector3.ONE * 0.8
+	_body.scale = Vector3.ONE * 0.98
 	for side: float in SIDES:
 		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * 0.95, 0, 0))
 		_legs.append(leg)
@@ -828,16 +828,16 @@ func _bunting() -> void:
 		for up: float in [0.7, 1.1]:
 			_soft(leg, Vector3(side * 0.55, up, -0.45), Vector3(0.26, 0.26, 0.26), BRASS)
 	# The shirt and the vest: striped, and buttoned at the second try.
-	_soft(_upper, Vector3(0, 0.9, 0), Vector3(4.5, 4.1, 3.6), teal)
+	_soft(_upper, Vector3(0, 0.9, 0), Vector3(5.1, 4.3, 4.2), teal)
 	for stripe: float in [-1.35, -0.72, 0.72, 1.35]:
-		_soft(_upper, Vector3(stripe, 0.85, -1.34 if absf(stripe) < 1.0 else -1.02), Vector3(0.32, 2.7, 0.7), mustard)
-	_soft(_upper, Vector3(0, 0.9, -1.5), Vector3(0.7, 3.0, 0.62), CREAM)
+		_soft(_upper, Vector3(stripe, 0.85, -1.66 if absf(stripe) < 1.0 else -1.36), Vector3(0.34, 2.8, 0.7), mustard)
+	_soft(_upper, Vector3(0, 0.9, -1.8), Vector3(0.7, 3.1, 0.62), CREAM)
 	for up: float in [0.1, 0.9, 1.7]:
-		_soft(_upper, Vector3(0, up, -1.86), Vector3(0.44, 0.44, 0.26), BRASS)
+		_soft(_upper, Vector3(0, up, -2.16), Vector3(0.44, 0.44, 0.26), BRASS)
 	_soft(_upper, Vector3(0, 2.4, -0.2), Vector3(2.9, 0.7, 2.6), CREAM)
-	_soft(_upper, Vector3(0, 2.0, -1.55), Vector3(1.1, 0.9, 0.5), CREAM)
+	_soft(_upper, Vector3(0, 2.1, -1.6), Vector3(1.1, 0.9, 0.5), CREAM)
 	# The one arm is open to everybody.
-	var wide := _joint(_upper, "ArmL", Vector3(-1.9, 1.8, 0))
+	var wide := _joint(_upper, "ArmL", Vector3(-2.15, 1.8, 0))
 	_arms.append(wide)
 	var out := _joint(wide, "Wide", Vector3.ZERO)
 	out.rotation.z = -1.15
@@ -846,7 +846,7 @@ func _bunting() -> void:
 	_soft(out, Vector3(0, -2.35, 0), Vector3(1.3, 0.4, 1.4), CREAM)
 	_soft(out, Vector3(0, -2.85, 0), Vector3(0.95, 1.0, 0.9), skin)
 	# The other ends in the megaphone, held forward.
-	var loud := _joint(_upper, "ArmR", Vector3(1.9, 1.8, 0))
+	var loud := _joint(_upper, "ArmR", Vector3(2.15, 1.8, 0))
 	_arms.append(loud)
 	_soft(loud, Vector3(0, -0.6, 0), Vector3(1.7, 1.9, 1.8), CREAM)
 	_soft(loud, Vector3(0.05, -1.4, -0.2), Vector3(1.2, 0.5, 1.3), BRASS.darkened(0.3))
