@@ -549,6 +549,10 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
+	var work_square := WorkSquare.new()
+	work_square.name = "WorkSquare"
+	work_square.rover = _rover
+	$WorldView/WorldViewport/World.add_child(work_square)
 	_hover_hint.get_parent().add_child(_hint_plate)
 	_hover_hint.get_parent().move_child(_hint_plate, _hover_hint.get_index())
 	_cal_pad.verb = VERB_CAL_PAD
