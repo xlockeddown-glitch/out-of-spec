@@ -1,5 +1,6 @@
 extends RefCounted
 ## LD7b coverage for the permanent chamber basins.
+## Since the drawn plans (AquiferPlans) these chambers are only the fallback: the tests read AquiferDepth.old_layout.
 
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
@@ -16,7 +17,7 @@ func _water_count(grid: PackedStringArray) -> int:
 
 func test_depth_one_matches_the_original_layout_hashes() -> String:
 	for sample: Array in [[1, 7, 7265224], [99, 100, 2438048273], [424242, 333, 2501604597]]:
-		var data: Dictionary = AquiferDepth.layout(sample[0], 1, sample[1])
+		var data: Dictionary = AquiferDepth.old_layout(sample[0], 1, sample[1])
 		if str(data).hash() != sample[2]:
 			return "Depth 1 layout changed for seed %d day %d." % [sample[0], sample[1]]
 	return ""
@@ -28,9 +29,9 @@ func test_chambers_are_deterministic_and_reachable_after_pumping() -> String:
 		for depth: int in range(2, AquiferDepth.MAX_DEPTH + 1):
 			for day: int in DAYS:
 				var where: String = "seed %d depth %d day %d" % [seed_value, depth, day]
-				var wet: Dictionary = AquiferDepth.layout(seed_value, depth, day)
-				var dry: Dictionary = AquiferDepth.layout(seed_value, depth, day, all_drained)
-				if wet != AquiferDepth.layout(seed_value, depth, day):
+				var wet: Dictionary = AquiferDepth.old_layout(seed_value, depth, day)
+				var dry: Dictionary = AquiferDepth.old_layout(seed_value, depth, day, all_drained)
+				if wet != AquiferDepth.old_layout(seed_value, depth, day):
 					return "Chambers differ on repeat generation for %s." % where
 				if wet["finds"] != dry["finds"] or wet["basins"] != dry["basins"]:
 					return "Pumping moved finds or basins for %s." % where
@@ -58,7 +59,7 @@ func test_every_room_has_permanent_water_and_drained_pools_stay_dry() -> String:
 		for depth: int in range(2, AquiferDepth.MAX_DEPTH + 1):
 			for day: int in DAYS:
 				var where: String = "seed %d depth %d day %d" % [seed_value, depth, day]
-				var dry: Dictionary = AquiferDepth.layout(seed_value, depth, day, all_drained)
+				var dry: Dictionary = AquiferDepth.old_layout(seed_value, depth, day, all_drained)
 				var grid: PackedStringArray = dry["grid"]
 				var basins: Array = dry.get("basins", [])
 				if dry["rooms"] != AquiferDepth.ROOMS or basins.size() != AquiferDepth.ROOMS.size():
@@ -81,7 +82,7 @@ func test_every_room_has_permanent_water_and_drained_pools_stay_dry() -> String:
 
 func test_chamber_guard_rejects_a_flooded_required_cell() -> String:
 	var depth: int = 3
-	var data: Dictionary = AquiferDepth.layout(424242, depth, 1, AquiferDepth.storage_ids(AquiferDepth.POOL_IDS))
+	var data: Dictionary = AquiferDepth.old_layout(424242, depth, 1, AquiferDepth.storage_ids(AquiferDepth.POOL_IDS))
 	for cell: Vector2i in [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneDepth.LIFT_CELL, ZoneDepth.HATCH_CELL,
 			AquiferDepth.LANDING.position, data["finds"][0]["cell"]]:
 		var grid: PackedStringArray = data["grid"].duplicate()

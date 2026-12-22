@@ -257,8 +257,14 @@ const MOUTH_MARKS: String = "xyz"
 ## on one day, and no depth repeats its plan the next day; the steps differ, so a day is never
 ## yesterday's plans moved one depth along.
 static func plan_index(world_seed: int, depth: int, day: int) -> int:
-	var count: int = PLANS.size()
-	var base: int = ZoneDepth.stream(world_seed, MineDepth.ZONE, 0, 0)
+	return index_for(MineDepth.ZONE, PLANS.size(), world_seed, depth, day)
+
+
+## Which of `count` plans `zone` has at `depth` on `day` (the Ice Caves and the Aquifer pick theirs
+## here too). With a prime `count`, depths side by side differ, a depth differs from itself the
+## day before, and tomorrow is not today moved one depth along.
+static func index_for(zone: String, count: int, world_seed: int, depth: int, day: int) -> int:
+	var base: int = ZoneDepth.stream(world_seed, zone, 0, 0)
 	var depth_step: int = 1 + ZoneDepth.draw(base, DEPTH_STEP_TAG, count - 1)
 	var day_steps: Array[int] = []
 	for step: int in range(1, count):
@@ -266,6 +272,47 @@ static func plan_index(world_seed: int, depth: int, day: int) -> int:
 			day_steps.append(step)
 	var day_step: int = day_steps[ZoneDepth.draw(base, DAY_STEP_TAG, day_steps.size())]
 	return posmod(ZoneDepth.draw(base, START_TAG, count) + depth * depth_step + posmod(day, count) * day_step, count)
+
+
+## True when every floor cell of `grid` can be walked to from the start and every cell of `need`
+## is one of them. Anything but "." is a wall (rock, and the Aquifer's standing water).
+static func joined(grid: PackedStringArray, need: Array[Vector2i]) -> bool:
+	var width: int = ZoneDepth.WIDTH
+	var floor_count: int = 0
+	for row: String in grid:
+		floor_count += row.count(".")
+	var start: int = ZoneDepth.START_CELL.y * width + ZoneDepth.START_CELL.x
+	if grid[ZoneDepth.START_CELL.y][ZoneDepth.START_CELL.x] != ".":
+		return false
+	var seen := PackedByteArray()
+	seen.resize(width * ZoneDepth.HEIGHT)
+	seen[start] = 1
+	var todo := PackedInt32Array([start])
+	var head: int = 0
+	while head < todo.size():
+		var at: int = todo[head]
+		head += 1
+		var x: int = at % width
+		@warning_ignore("integer_division")
+		var y: int = at / width
+		if x > 0 and seen[at - 1] == 0 and grid[y][x - 1] == ".":
+			seen[at - 1] = 1
+			todo.append(at - 1)
+		if x < width - 1 and seen[at + 1] == 0 and grid[y][x + 1] == ".":
+			seen[at + 1] = 1
+			todo.append(at + 1)
+		if y > 0 and seen[at - width] == 0 and grid[y - 1][x] == ".":
+			seen[at - width] = 1
+			todo.append(at - width)
+		if y < ZoneDepth.HEIGHT - 1 and seen[at + width] == 0 and grid[y + 1][x] == ".":
+			seen[at + width] = 1
+			todo.append(at + width)
+	if todo.size() != floor_count:
+		return false
+	for cell: Vector2i in need:
+		if cell.x < 0 or cell.y < 0 or cell.x >= width or cell.y >= ZoneDepth.HEIGHT or seen[cell.y * width + cell.x] == 0:
+			return false
+	return true
 
 
 ## The floor of `depth` on `day`: { "plan", "grid", "rooms", "mouths", "across", "nooks" }. "mouths" has
