@@ -196,3 +196,51 @@ func test_kestrels_sell_button() -> String:
 		if refused != "" or GameState.credits != credits + 72 or case_ui._sell_button.visible or Pairing.sling_count(GameState) != 0:
 			return "The second press sells them all: %s, %d CR." % [refused, GameState.credits - credits]
 		return "")
+
+
+## Ryan, Dec 22: three times her leg span, along the ground for one that lives on it, upward for a climber.
+func test_every_mother_has_room_for_three_leg_spans() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var tank := PairingTank.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(tank)
+		var glass: Node3D = tank.get_node("TankModel")
+		var problem: String = ""
+		for species: Dictionary in DataManager.get_records(GameState.SPECIES_TABLE):
+			for stage: String in [Pairing.COURTING, Pairing.SAC]:
+				GameState.pairing_state.merge({ "stage": stage, "parents": [species["id"]] }, true)
+				tank.refresh()
+				var walls: AABB = _box(glass, ["glass"])
+				var bed: float = _box(glass, ["substrate"]).end.y
+				var climbs: bool = PairingTank.climbs(species["id"])
+				var room: float = walls.end.y - bed if climbs else _box(glass, ["substrate"]).size.x
+				if tank.room() > room + 0.001:
+					problem = "%s: the tank says %.3f m of room and has %.3f m." % [species["id"], tank.room(), room]
+				for i: int in tank._pair.get_child_count():
+					var one: Node3D = tank._pair.get_child(i)
+					var span: float = PairingTank.leg_span(one)
+					if span <= 0.1 or room < span * 3.0 - 0.001:
+						problem = "%s, %s: %.2f leg spans of room." % [species["id"], "she" if i == 0 else "he", room / span]
+					var body: AABB = _box(one)
+					if not walls.grow(0.001).encloses(AABB(Vector3(body.position.x, walls.position.y, body.position.z), Vector3(body.size.x, 0.01, body.size.z))):
+						problem = "%s reaches out of the tank: %s in %s." % [species["id"], body, walls]
+					if absf(body.position.y - bed) > 0.005:
+						problem = "%s must stand on the bed: her feet are at %.3f m, the bed at %.3f m." % [species["id"], body.position.y, bed]
+				if tank._pair.get_child_count() == 2 and _box(tank._pair.get_child(0)).intersects(_box(tank._pair.get_child(1)).grow(-0.02)):
+					problem = "%s: the two stand in each other." % species["id"]
+		tank.free()
+		return problem)
+
+
+## The box around what `node` draws, in the world: every part, or the ones named.
+func _box(node: Node3D, only: Array[String] = []) -> AABB:
+	var out := AABB()
+	var first: bool = true
+	for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+		if (part as MeshInstance3D).mesh == null or not (only.is_empty() or String(part.name) in only):
+			continue
+		# Its own corners: a model's stored box can be larger than what it draws.
+		for corner: Vector3 in (part as MeshInstance3D).mesh.get_faces():
+			var at: Vector3 = (part as MeshInstance3D).global_transform * corner
+			out = AABB(at, Vector3.ZERO) if first else out.expand(at)
+			first = false
+	return out

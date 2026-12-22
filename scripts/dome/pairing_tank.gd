@@ -27,9 +27,11 @@ const TANK_SCALE: float = 0.075
 const ROOM_SPANS: float = 3.0
 ## How far the dome's own tank model is stretched: longer for the ground, taller for a climber.
 const LONG := Vector3(1.2, 1.0, 1.0)
-## The model's bed, in its own voxels: 12 long, and its top 3 up.
+const TALL := Vector3(1.0, 1.35, 1.0)
+## The model's room in its own voxels: a bed 12 long with its top 3 up, and glass to 11 up.
 const BED_LONG: float = 12.0
 const BED_TOP: float = 3.0
+const GLASS_TOP: float = 11.0
 ## The most slings the tray shows.
 const TRAY: int = 6
 ## A grown male is the slighter of the two.
@@ -64,7 +66,6 @@ func _ready() -> void:
 	_tank.scale = LONG
 	add_child(_tank)
 	_pair.name = "Pair"
-	_pair.position = _tank.position + Vector3(0.0, BED_TOP * TANK_SCALE, 0.04)
 	add_child(_pair)
 	_sac.name = "EggSac"
 	var ball := SphereMesh.new()
@@ -75,7 +76,6 @@ func _ready() -> void:
 	silk.albedo_color = Color(0.95, 0.93, 0.86)
 	silk.roughness = 0.95
 	_sac.material_override = silk
-	_sac.position = _pair.position + Vector3(0.2, 0.05, 0.17)
 	add_child(_sac)
 	_tray.name = "SlingTray"
 	_tray.position = Vector3(0.68, STAND_SIZE.y, 0.12)
@@ -96,7 +96,7 @@ func _ready() -> void:
 	lamp.light_color = Terrarium.LAMP_WARM
 	lamp.light_energy = 0.4
 	lamp.omni_range = 1.4
-	lamp.position = _pair.position + Vector3(0.0, 0.4, 0.1)
+	lamp.position = _tank.position + Vector3(0.0, 0.62, 0.14)
 	add_child(lamp)
 	var title := Label3D.new()
 	title.name = "Title"
@@ -161,8 +161,9 @@ func refresh() -> void:
 	for old: Node in _pair.get_children() + _tray.get_children():
 		old.get_parent().remove_child(old)
 		old.queue_free()
-	if not (state["parents"] as Array).is_empty():
-		var mother: String = str(state["parents"][0])
+	var mother: String = "" if (state["parents"] as Array).is_empty() else str(state["parents"][0])
+	_furnish(climbs(mother))
+	if mother != "":
 		for i: int in 2 if courting else 1:
 			var one: Node3D = spider(mother)
 			# Clear of the rocks on the left. Side by side and turned toward each other while they court; then she has it to herself.
@@ -170,6 +171,7 @@ func refresh() -> void:
 			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
 			_pair.add_child(one)
 			one.scale *= fit(one, room()) * (MALE_SCALE if i == 1 else 1.0)
+			one.global_position.y += _pair.global_position.y - _feet(one)
 	for i: int in babies.size():
 		var baby: Node3D = spider(babies[i])
 		@warning_ignore("integer_division")
@@ -179,9 +181,23 @@ func refresh() -> void:
 		_tray.add_child(baby)
 
 
+## A long tank for one that lives on the ground or in it, a tall one for a climber.
+func _furnish(tall: bool) -> void:
+	_tank.scale = TALL if tall else LONG
+	_pair.position = _tank.position + Vector3(0.0, BED_TOP * TANK_SCALE * _tank.scale.y, 0.04)
+	_sac.position = _pair.position + Vector3(0.2, 0.05, 0.17)
+
+
+## STUB
+static func climbs(species_id: String) -> bool:
+	return species_id == "crystal_weaver"
+
+
 ## The room she has the way she needs it, in metres.
 func room() -> float:
-	return BED_LONG * TANK_SCALE * _tank.scale.x
+	if _tank.scale == TALL:
+		return (GLASS_TOP - BED_TOP) * TANK_SCALE * TALL.y
+	return BED_LONG * TANK_SCALE * LONG.x
 
 
 ## What to scale a spider in the tree by, so that `room_m` is at least three of her leg spans.
@@ -193,18 +209,32 @@ static func fit(look: Node3D, room_m: float) -> float:
 ## Her leg span as she stands: the farthest two points of her are apart, seen from above. In metres.
 static func leg_span(look: Node3D) -> float:
 	var points := PackedVector2Array()
-	for part: Node in look.find_children("*", "MeshInstance3D", true, false):
-		var mesh := part as MeshInstance3D
-		if mesh.mesh != null:
-			for corner: Vector3 in mesh.mesh.get_faces():
-				var at: Vector3 = mesh.global_transform * corner
-				points.append(Vector2(at.x, at.z))
+	for corner: Vector3 in _corners(look):
+		points.append(Vector2(corner.x, corner.z))
 	var hull: PackedVector2Array = Geometry2D.convex_hull(points)
 	var span: float = 0.0
 	for a: Vector2 in hull:
 		for b: Vector2 in hull:
 			span = maxf(span, a.distance_to(b))
 	return span
+
+
+## How high her feet are: some of the models have their middle at the origin.
+static func _feet(look: Node3D) -> float:
+	var low: float = INF
+	for corner: Vector3 in _corners(look):
+		low = minf(low, corner.y)
+	return low if is_finite(low) else look.global_position.y
+
+
+## Every corner she is drawn with, in the world.
+static func _corners(look: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for part: Node in look.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part as MeshInstance3D
+		if mesh.mesh != null:
+			out.append_array(mesh.global_transform * mesh.mesh.get_faces())
+	return out
 
 
 ## A species as its own tank shows it.
