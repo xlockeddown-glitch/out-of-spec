@@ -575,6 +575,7 @@ func test_a_quest_that_is_not_repeatable_stays_completed_the_next_morning() -> S
 			if str(quest["id"]) == id and bool(quest.get("repeatable", false)):
 				return "The test quest must not be repeatable."
 		farm.tier1_unlocked = true
+		farm.audit_log.append({ "day": 1 })  # It comes with the first audit.
 		farm.update_quests()
 		if not QuestEngine.is_done(farm, id):
 			return "The quest should be done once its flag is set."

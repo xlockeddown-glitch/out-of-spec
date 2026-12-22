@@ -218,7 +218,8 @@ func _check_progress_and_payout(gs: GameStateScript) -> String:
 	var done_lines: int = _lines(gs, "QUEST DONE: The Second Contract.")
 	for _i: int in NEED:
 		gs.cal_log.append(_cal_row())
-	gs.update_quests()
+	# This quest's own look: MASA may thank for calibrations on record on a full one (QuestQueue).
+	QuestEngine.update(gs, gs.players_present(), true, {}, [QUEST_ID] as Array[String])
 	if gs.lab_xp != xp_after or gs.credits != cr_after or _lines(gs, "QUEST DONE: The Second Contract.") != done_lines:
 		return "Second completion must pay nothing and post no second QUEST DONE."
 	return ""
