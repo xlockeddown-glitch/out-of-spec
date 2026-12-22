@@ -89,13 +89,22 @@ func _hush() -> void:
 
 func _on_terrain_changed() -> void:
 	var ear: Vector3 = _ear()
-	for cells: Dictionary[Vector2i, int] in [GameState.dug, _dug]:
-		for cell: Vector2i in cells:
-			if GameState.dug.get(cell, 0) == _dug.get(cell, 0):
-				continue
-			if ((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M).distance_to(Vector2(ear.x, ear.z)) <= DIG_NEAR_M:
-				ask(&"dig")
+	# Each cell once: those dug now, then those that were dug and are filled in.
+	var heard: bool = false
+	for cell: Vector2i in GameState.dug:
+		heard = heard or _dug_by_ear(cell, ear)
+	for cell: Vector2i in _dug:
+		heard = heard or (not GameState.dug.has(cell) and _dug_by_ear(cell, ear))
+	if heard:
+		ask(&"dig")
 	_dug = GameState.dug.duplicate()
+
+
+## Whether `cell` changed since last looked at, near enough to the ear to hear.
+func _dug_by_ear(cell: Vector2i, ear: Vector3) -> bool:
+	if GameState.dug.get(cell, 0) == _dug.get(cell, 0):
+		return false
+	return ((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M).distance_to(Vector2(ear.x, ear.z)) <= DIG_NEAR_M
 
 
 func _step_loops(delta: float) -> void:

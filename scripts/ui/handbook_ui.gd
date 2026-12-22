@@ -388,7 +388,8 @@ static func _is_number(value: Variant) -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if PlaytestNotes.is_typing():
 		return
-	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(Controls.CONTROLS_ACTION):
+	# A letter bound to "This guide" jumps to its words here; Esc and the pad still close the book.
+	if event.is_action_pressed(&"ui_cancel") or (not _is_letter(event) and event.is_action_pressed(Controls.CONTROLS_ACTION)):
 		get_viewport().set_input_as_handled()
 		close()
 	# As in the guide: no key or pad press reaches the farm behind the view.
@@ -400,6 +401,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## On to the next word that starts with the letter, round to the first again.
+## Whether `event` is a press of a letter key, the kind that jumps to a word.
+static func _is_letter(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	return key != null and key.keycode >= KEY_A and key.keycode <= KEY_Z
+
+
 func _jump(letter: String) -> void:
 	if letter.length() != 1:
 		return

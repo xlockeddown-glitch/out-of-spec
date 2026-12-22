@@ -24,6 +24,7 @@ const BACK: String = "BACK"
 const DONE: String = "DONE"
 const SAVED: String = "Kept as %s in your postcards folder."
 const EMPTY: String = "No postcards yet. The mail is slow out here."
+const NO_VIEW: String = "There is nothing here to point the camera at. It stays in its case."
 const PUT_AWAY: String = "The camera went back in its case. Something wants you."
 
 ## How far the view moves from where the game holds it, m, by the kind of place.
@@ -127,7 +128,8 @@ class Eye extends IsoCamera:
 			distance_m = (camera as IsoCamera).distance_m
 
 
-## Opens it over the scene `from` is in. Null where there is no view to take a picture of.
+## Opens it over the scene `from` is in. Null where there is no view to take a picture of;
+## then a scene with no camera at all says so on the phone.
 static func open_from(from: Node) -> PhotoMode:
 	var top: Node = from
 	while top.get_parent() != null and top.get_parent() != from.get_tree().root:
@@ -138,7 +140,10 @@ static func open_from(from: Node) -> PhotoMode:
 	if inner != null:
 		view = inner
 	var camera: Camera3D = view.get_camera_3d()
-	if camera == null or camera is Eye:
+	if camera == null:
+		GameState.phone_message.emit(NO_VIEW)
+		return null
+	if camera is Eye:
 		return null
 	var mode := PhotoMode.new()
 	mode.name = "PhotoMode"

@@ -295,6 +295,21 @@ func test_nothing_collides_and_reduced_effects_calm_it() -> String:
 	)
 
 
+func test_the_count_line_is_said_when_the_count_starts() -> String:
+	return _with_launch(func(_farm: GameStateScript, _commands: Node, launch: ExportLaunch) -> String:
+		launch.play()
+		_run_to(launch, ExportLaunch.LAND_S - 0.1)
+		if not _said.is_empty():
+			return "The count line must wait for the sign: %s" % [_said]
+		_run_to(launch, ExportLaunch.LAND_S + 0.2)
+		if _said != ([ExportLaunch.line("count")] as Array[String]):
+			return "The count line must come as the sign starts to count: %s" % [_said]
+		if ExportLaunch.count_text(ExportLaunch.LAND_S + 0.01) != "%d s" % ExportLaunch.COUNT_FROM:
+			return "The words and the sign must give the same first number."
+		return ""
+	)
+
+
 func test_the_count_holds_at_one_second_and_states_its_uncertainty() -> String:
 	var shown: Array[String] = []
 	for i: int in int(ExportLaunch.DONE_AT_S * 20.0):
@@ -462,6 +477,8 @@ func test_the_farm_scene_has_it_wired_to_the_phone_and_camera() -> String:
 		GameState.larder_state["stage"] = 7
 		GameState.larder_changed.emit()
 		var hud: FieldPhoneHUD = scene.get_node("%FieldPhoneHUD") as FieldPhoneHUD
+		if launch.playing():
+			launch.step(ExportLaunch.LAND_S + 0.05)
 		if not launch.playing():
 			problem = "The farm's launch must follow GameState."
 		elif not ExportLaunch.line("count") in Array(hud._log_lines):

@@ -119,6 +119,7 @@ func _set_row(walkers: Node, row: Array, player_id: String) -> void:
 	farm.walk_areas[row[1]] = (row[2] as Dictionary).duplicate(true)
 	farm.walk_heaters.clear()
 	WalkPuzzles.forget()
+	WalkAreaXp.forget()
 	for other: String in [HOST_ID, GUEST_ID]:
 		walkers.leave_area(other)
 	_stand(walkers, player_id, WalkArea.get_area(row[1]), WalkArea.get_area(row[1]).spawn_cell)
@@ -157,6 +158,39 @@ func test_a_friend_and_the_host_earn_the_same_for_every_solve_once() -> String:
 			if not _gain(farm, other, others).is_empty():
 				problems.append("%s: %s was paid for a friend's solve." % [row[0], other])
 	return _end_with("\n".join(problems))
+
+
+func test_a_heater_is_paid_once_each_however_often_it_is_picked_up() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var area: WalkArea = WalkArea.get_area(IceCrawl.ID)
+	var problems: Array[String] = []
+	for player_id: String in [HOST_ID, GUEST_ID]:
+		_set_row(mine, ["", area.id, {}], player_id)
+		var was: Dictionary = _xp(farm, player_id)
+		for step: Array in [[&"pull_walk_lever", "heater"], [&"pull_walk_lever", "d_frost"], [&"pull_walk_lever", "heater"],
+				[&"pull_walk_lever", "heater"]]:
+			var answer: String = _do(host, mine, player_id, area, step)
+			if answer != "":
+				problems.append("%s could not do %s: %s" % [player_id, step, answer])
+		var got: Dictionary = _gain(farm, player_id, was)
+		if got != { "suit_ops": 1, "bypass": 2 }:
+			problems.append("%s earned %s for one heater picked up three times." % [player_id, got])
+	return _end_with("\n".join(problems))
+
+
+func test_a_load_forgets_the_visits_and_heaters_of_the_farm_before() -> String:
+	var kept: Dictionary = SaveGame.snapshot()
+	WalkAreaXp._visits["player_2"] = { IceCrawl.ID: { "began": 0, "levels": [], "cells": {} } }
+	WalkAreaXp._heaters["player_2"] = { "%s/heater" % IceCrawl.ID: true }
+	var back: String = SaveGame.restore(kept)
+	var left: bool = WalkAreaXp._visits.is_empty() and WalkAreaXp._heaters.is_empty()
+	WalkAreaXp.forget()
+	if back != "":
+		return "The farm did not come back: " + back
+	return "" if left else "A loaded farm kept the last one's guest visits or paid heaters."
 
 
 func test_a_guest_far_off_or_outside_earns_nothing() -> String:

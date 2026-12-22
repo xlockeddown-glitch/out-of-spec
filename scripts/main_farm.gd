@@ -3374,8 +3374,9 @@ func _refresh_mine_gate() -> void:
 ## out that it is, on every phone, and never where. The farm says it, at dawn or when the
 ## host is next on it: the day in the line is what keeps it to one.
 func _tell_sentinel() -> void:
-	if FarmCommands.guest or not GameState.sentinel_out or not GameState.quest_state.has(SENTINEL_QUEST) \
-			or QuestEngine.is_done(GameState, SENTINEL_QUEST):
+	# Not once it has been seen: the player knows by then, and the tunnels' hint has said what to do.
+	if FarmCommands.guest or not GameState.sentinel_out or GameState.sentinel_sighted \
+			or not GameState.quest_state.has(SENTINEL_QUEST) or QuestEngine.is_done(GameState, SENTINEL_QUEST):
 		return
 	var line: String = PlayerText.clean("DAY %d  [MASA] %s" % [GameClock.get_day_index(), QuestEngine.phone_line(SENTINEL_LINE)])
 	var told: String = "%d %s" % [GameState.world_seed, line]
