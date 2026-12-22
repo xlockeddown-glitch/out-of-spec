@@ -101,7 +101,7 @@ func pool(action: StringName, argument: String, farm: Node) -> Array:
 		"instrument_id", "target":
 			return farm.sensors.keys()
 		"standard_id":
-			return farm.standard_ids() + farm.owned_standards.keys() + farm.sensors.keys().filter(func(id: Variant) -> bool: return farm.sensors[id].role == "standard")
+			return farm.all_standard_ids() if farm.has_method("all_standard_ids") else farm.owned_standards.keys()
 		"crop_id":
 			return ids["hydro_crops"].filter(func(id: String) -> bool: return id.begins_with("hydro") or id.begins_with("tray")) if verb.begins_with("hydro") else ids["crops"]
 		"species_id", "species", "first", "second":

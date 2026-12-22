@@ -277,8 +277,8 @@ func play_day(day: int) -> void:
 		await below(day)
 	elif day % 7 == 3:
 		await walk_areas_round()
-	await stories_round()
 	await flare_night()
+	await stories_round()
 	wait(60.0)
 	await fields()
 	wait(60.0)
@@ -288,7 +288,9 @@ func play_day(day: int) -> void:
 
 ## Kestrel sells by the light of a solar flare, so on some nights the farmer stays up for her.
 func flare_night() -> void:
-	for i: int in 8:
+	if not GameState.is_flare_day(GameClock.get_day_index()):
+		return
+	for i: int in 40:
 		if GameState.kestrel_present() or GameClock.get_hour() < GameClock.DAY_START_HOUR:
 			break
 		wait(30.0)
@@ -396,6 +398,11 @@ func _is_due(id: String, today: int) -> bool:
 
 
 func jobs() -> void:
+	if not GameState.has_oirm_account() and money() > KEEP_CR * 4:
+		# The first bought standard sent up opens the account that later gear needs.
+		for id: String in GameState.standard_ids():
+			if GameState.get_sensor(id).tier > 0 and await act(&"send_to_oirm", [id]):
+				break
 	if GameState.ice_cores_held + GameState.deep_ice_cores_held > 0 and money() > KEEP_CR * 2:
 		await act(&"send_ice_core")
 	for i: int in range(GameState.job_board.size() - 1, -1, -1):
@@ -440,6 +447,10 @@ func dome_round() -> void:
 		if GameState.robots.size() < 2:
 			await act(&"build_robot", ["trellis"])
 		for robot: String in GameState.robots.keys():
+			if str(GameState.robots[robot]["state"]) != "released":
+				for sensor: Variant in GameState.robot_sensor_ids(robot) if GameState.has_method("robot_sensor_ids") else []:
+					await act(&"calibrate_at_bench", [str(sensor)])
+				await act(&"release_robot", [robot])
 			await act(&"add_robot_card", [robot, "clock", 6, 1])
 			await act(&"add_robot_collect_card", [robot])
 			await act(&"add_robot_calibrate_card", [robot, "soil_probe", "due", 6, 1])
