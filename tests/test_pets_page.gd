@@ -131,3 +131,33 @@ func test_every_row_fits_at_each_text_size() -> String:
 		if problem != "":
 			return "At %s: %s" % [size, problem]
 	return ""
+
+
+## The pets panel of somebody who has every pet there is: it scrolls to the last row.
+func test_the_pets_panel_fits_with_every_pet() -> String:
+	for size: float in GameSettings.TEXT_SIZES:
+		var sizes: RefCounted = TextSize.new()
+		var problem: String = await sizes._on_a_farm(size, func(holder: Node) -> String:
+			var kept: Dictionary = GameState.player_pets
+			var owned: Dictionary = {}
+			for row: Dictionary in DataManager.get_records(Pets.TABLE, "species"):
+				owned[row["id"]] = "taming"
+			GameState.player_pets = { GameState.local_player_id: { "owned": owned, "active": "curlyhair", "help": true, "days": {} } }
+			var panel := PetsUI.new()
+			holder.add_child(panel)
+			var press := InputEventAction.new()
+			press.action = &"open_pets"
+			press.pressed = true
+			panel._input(press)
+			await sizes._frames()
+			var said: String = "The panel must open." if not panel.visible else sizes._outside(panel)
+			var last: Button = panel._rows.get_child(panel._rows.get_child_count() - 1)
+			last.grab_focus()
+			await sizes._frames(2)
+			if said == "" and not panel._scroll.get_global_rect().grow(1.0).encloses(last.get_global_rect()):
+				said = "The last row, %s, must scroll into sight." % last.text
+			GameState.player_pets = kept
+			return said)
+		if problem != "":
+			return "At %s: %s" % [size, problem]
+	return ""

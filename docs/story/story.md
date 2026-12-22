@@ -152,7 +152,7 @@ BNH's contract is for "one (1) certified contractor", so 2 to 4 players are one 
 The farm runs on after any ending; these are where the arc lands.
 
 1. **The Silk Standard (main).** The Larder's first harvest comes down, and the first OIRM-passed Mars export goes up: certified silk, with the crops beside it. Project Sunsetting is cancelled. Kestrel takes the first crate of slings off-world. Odalys walks into the lab.
-2. **The Ultimate Breed.** For players who master both spiders and metrology: a late breeding chain crosses all five alien morphs into one line with every silk trait (name proposed: the **Standard-Bearer**). Its climate band is the tightest in the game, so only a fully calibrated dome can hold it.
+2. **The Ultimate Breed.** For players who master both spiders and metrology: a line of one species is bred true for three generations, every spider on it measured, until one spins thread inside a narrow window with its doubt counted: the **Standard-Bearer**. Species do not cross. Only a keeper who measures well gets there.
 3. **The Breeder.** You let metrology slide to TRUSTED and become Mars's tarantula breeder. The colony gets by; Kestrel sells your slings across the system.
 4. **The Spiders Run the Dome (rogue).** Out-of-band climate lets the spiders take over: webs over every sensor, stickers hoarded in their hides, and BNH certifies the dome as a "wildlife compliance zone". The last note is from Lin. Then the game offers the Long Recal, always.
 

@@ -5,10 +5,10 @@ extends Control
 ## tarantulas do at each step. It shows readings and
 ## their uncertainty, never the true climate. Every line is [PLACEHOLDER].
 
-const TEAL: Color = Color("38E1C6")
-const AMBER: Color = Color("F5A623")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
-const DIM: Color = Color(0.6, 0.68, 0.63)
+const TEAL: Color = ScopeTheme.TEAL
+const AMBER: Color = ScopeTheme.AMBER
+const TEXT: Color = ScopeTheme.INK
+const DIM: Color = ScopeTheme.INK_MUTED
 const TITLES: Dictionary = { Pairing.HUMIDITY: "RELATIVE HUMIDITY", Pairing.TEMPERATURE: "TEMPERATURE" }
 ## How far each side of her own band the scale runs, as a share of its width.
 const MARGIN: float = 0.1
@@ -21,14 +21,12 @@ var _fact: Label
 var _result: Label
 var _start: Button
 var _close: Button
-## Per quantity: { "box", "strip", "slider", "note" }.
-## The panel's width, and how wide it gets where larger text leaves a lower screen: fewer lines wrap.
-const WIDE: float = 900.0
-const WIDER: float = 1240.0
-const LOW_SCREEN: float = 1000.0
-
+## Opens the cards of the player's own line (LineUI).
+var _line: Button
 var _panel: PanelContainer
-var _column: VBoxContainer
+var _shell: DomeShell
+var _chip: PanelContainer
+## Per quantity: { "box", "title", "chip", "strip", "slider", "note" }.
 var _gauges: Dictionary = {}
 var _busy: bool = false
 var _shown_progress: String = ""
@@ -36,46 +34,49 @@ var _shown_progress: String = ""
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	_panel = panel
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	_column = column
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("PAIRING TANK", TEAL, 30))
-	_hint = PlanBoardUI._label("", DIM, 18)
-	column.add_child(_hint)
-	var pick := HBoxContainer.new()
-	pick.add_theme_constant_override(&"separation", 12)
-	column.add_child(pick)
+	_shell = DomeShell.new(self, "PAIRING TANK", DomeShell.WIDER)
+	_shell.stand_low()
+	_panel = _shell.panel
+	var tank: VBoxContainer = DomeShell.card(_shell.body)
+	_hint = ScopeTheme.label("", DIM, 18)
+	tank.add_child(_hint)
 	_mother.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mother.add_theme_font_size_override(&"font_size", 20)
 	_mother.item_selected.connect(_on_picked.unbind(1))
+	_male = ScopeTheme.label("", TEXT, 20)
+	_chip = DomeShell.chip("", DomeShell.OFF)
+	var pick: HBoxContainer = DomeShell.row(_male, [_chip])
 	pick.add_child(_mother)
-	_male = PlanBoardUI._label("", TEXT, 20)
-	_male.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick.add_child(_male)
-	_status = PlanBoardUI._label("", TEXT, 20)
-	column.add_child(_status)
-	for quantity: String in Pairing.QUANTITIES:
-		column.add_child(_gauge(quantity))
-	_fact = PlanBoardUI._label("", DIM, 18)
-	column.add_child(_fact)
-	_start = PlanBoardUI._button("LET THEM MEET")
+	pick.move_child(_mother, 0)
+	tank.add_child(pick)
+	_status = ScopeTheme.label("", TEXT, 18)
+	tank.add_child(_status)
+	# The two gauges stand side by side: one above the other they don't fit a low screen.
+	var gauges := HBoxContainer.new()
+	gauges.add_theme_constant_override(&"separation", 10)
+	_shell.body.add_child(gauges)
+	_start = DomeShell.primary(ScopeTheme.button("LET THEM MEET"))
 	_start.pressed.connect(_on_start)
-	column.add_child(_start)
-	_result = PlanBoardUI._label("", AMBER, 20)
-	column.add_child(_result)
-	_close = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_line = DomeShell.key(SpiderLine.line("ui_open"))
+	_line.pressed.connect(_on_line)
+	_shell.act(_line)
+	_shell.act(_start)
+	var above: Control = _mother
+	for quantity: String in Pairing.QUANTITIES:
+		gauges.add_child(_gauge(quantity))
+		# Left and right move a slider, so down and up lead a pad from one to the other.
+		var slider: HSlider = _gauges[quantity]["slider"]
+		above.focus_neighbor_bottom = above.get_path_to(slider)
+		slider.focus_neighbor_top = slider.get_path_to(above)
+		above = slider
+	above.focus_neighbor_bottom = above.get_path_to(_start)
+	_start.focus_neighbor_top = _start.get_path_to(above)
+	_fact = ScopeTheme.label("", DIM, 18)
+	_shell.body.add_child(_fact)
+	_result = ScopeTheme.label("", AMBER, 20)
+	_shell.body.add_child(_result)
+	_close = _shell.close
 	_close.pressed.connect(hide)
-	column.add_child(_close)
 	hide()
 	GameState.pairing_changed.connect(_on_farm_changed)
 	GameState.enclosures_changed.connect(_on_farm_changed)
@@ -84,20 +85,25 @@ func _ready() -> void:
 	GameState.drift_exposure_changed.connect(_on_farm_changed)  # a tag went on or came off
 
 
-func _gauge(quantity: String) -> VBoxContainer:
+func _gauge(quantity: String) -> PanelContainer:
+	var holder := PanelContainer.new()
+	holder.theme_type_variation = ScopeTheme.CARD
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := VBoxContainer.new()
-	var title: Label = PlanBoardUI._label("", TEXT, 20)
+	holder.add_child(box)
+	var title: Label = ScopeTheme.label("", TEXT, 20)
+	var chip: PanelContainer = DomeShell.chip("", DomeShell.OFF)
 	var strip := ClimateStrip.new()
 	strip.custom_minimum_size = Vector2(0, 84)
 	var slider := HSlider.new()
 	slider.step = Pairing.STEP
 	slider.custom_minimum_size = Vector2(0, 28)
 	slider.value_changed.connect(_refresh.unbind(1))
-	var note: Label = PlanBoardUI._label("", DIM, 18)
-	for part: Control in [title, strip, slider, note]:
+	var note: Label = ScopeTheme.label("", DIM, 18)
+	for part: Control in [DomeShell.row(title, [chip]), strip, slider, note]:
 		box.add_child(part)
-	_gauges[quantity] = { "box": box, "title": title, "strip": strip, "slider": slider, "note": note }
-	return box
+	_gauges[quantity] = { "box": holder, "title": title, "chip": chip, "strip": strip, "slider": slider, "note": note }
+	return holder
 
 
 func open() -> void:
@@ -106,12 +112,26 @@ func open() -> void:
 	_result.text = ""
 	_fill_picker()
 	_put_sliders()
-	var low: bool = get_viewport_rect().size.y < LOW_SCREEN
-	_panel.custom_minimum_size.x = WIDER if low else WIDE
-	_column.add_theme_constant_override(&"separation", 4 if low else 10)
+	_shell.fit()
 	show()
 	_refresh()
 	(_close if _mother.disabled else _mother).grab_focus()
+
+
+## The line's cards take the screen; this panel comes back when they close.
+func _on_line() -> void:
+	hide()
+	if not LineUI.open_for(self):
+		open()
+		return
+	var cards: Node = get_tree().get_first_node_in_group(LineUI.GROUP)
+	cards.tree_exited.connect(_back_from_line)
+
+
+func _back_from_line() -> void:
+	if is_inside_tree():
+		open()
+		_line.grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -128,6 +148,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if visible and Pairing.progress_text(GameState) != _shown_progress:
 		_refresh()
+	if visible:
+		_shell.fit()  # the status card may have grown a line
 
 
 ## Another player may start a pairing, or calibrate, while this is open.
@@ -201,7 +223,16 @@ func _refresh() -> void:
 			Substrates.species_name(mother), _shown_progress]
 	else:
 		_status.text = problem if problem != "" else "Stand each reading in the teal window. The amber is the guard band: her eggs could do well there, but your instrument can't promise it."
+	if running:
+		DomeShell.set_chip(_chip, "IN USE", DomeShell.GOOD)
+	else:
+		DomeShell.set_chip(_chip, "READY" if problem == "" else "NOT NOW", DomeShell.GOOD if problem == "" else DomeShell.CARE)
 	_male.text = "with a male on loan" if not running or state["stage"] == Pairing.COURTING else "on her own: he has gone home"
+	# Her own line's cards say who goes in: the planned pair, or the two already in the tank.
+	var own: Array = GameState.line_state["cur"] if running else SpiderLine.pair_for(GameState.line_state, mother, GameClock.elapsed_days)
+	if own.size() == 2 and mother == GameState.line_state["species"] and (not running or state["stage"] == Pairing.COURTING):
+		_male.text = SpiderLine.line("ui_tank_pair") % SpiderLine.pair_text(GameState.line_state, own)
+	_line.visible = GameState.line_state["species"] != ""
 	var judged: Array[String] = Pairing._running(state) if running else Pairing.judged(GameState)
 	for quantity: String in _gauges:
 		_refresh_gauge(quantity, mother, running, problem == "" and quantity in judged)
@@ -233,6 +264,10 @@ func _refresh_gauge(quantity: String, mother: String, running: bool, shown: bool
 	title.text = PlayerText.glue("%s   reading %s" % [TITLES[quantity],
 		TagOut.NO_READING if GameState.is_tagged(id) else Pairing.value_text(_reading(quantity), quantity)])
 	title.add_theme_color_override(&"font_color", TEAL if inside else AMBER)
+	if trouble != "" or open.is_empty():
+		DomeShell.set_chip(gauge["chip"], "NO READING" if GameState.is_tagged(id) else "NO WINDOW", DomeShell.CARE)
+	else:
+		DomeShell.set_chip(gauge["chip"], "IN THE WINDOW" if inside else "OUTSIDE", DomeShell.GOOD if inside else DomeShell.CARE)
 	var note: Label = gauge["note"]
 	if trouble != "":
 		note.text = trouble
@@ -245,23 +280,27 @@ func _refresh_gauge(quantity: String, mother: String, running: bool, shown: bool
 	note.add_theme_color_override(&"font_color", DIM if trouble == "" and not open.is_empty() else AMBER)
 
 
-## Only for a clutch the drift can end: how many days of drift take the reading from where it stands
-## to the edge of her eggs' band, and so by when to calibrate again. "" when it would not get that far.
+## Only for a clutch the drift can end: the game day by which the drift since the last calibration takes
+## the reading from where it stands to the edge of her eggs' band. "" when the clutch hatches first.
 func _drift_line(quantity: String, mother: String, running: bool, sensor: DriftingSensor) -> String:
-	if quantity != Pairing.HUMIDITY or sensor == null or sensor.daily_drift_rate <= 0.0:
+	if quantity != Pairing.HUMIDITY or sensor == null or sensor.daily_drift_rate <= 0.0 or sensor.last_cal_day < 0:
 		return ""
 	var band: Array[float] = Pairing.band_for(mother, quantity)
 	if band.is_empty():
 		return ""
-	var at: float = float(GameState.pairing_state[Pairing.QUANTITIES[quantity]["set"]]) if running else _reading(quantity)
+	var state: Dictionary = GameState.pairing_state
+	var at: float = float(state[Pairing.QUANTITIES[quantity]["set"]]) if running else _reading(quantity)
 	var room: float = minf(at - band[0], band[1] - at)
 	if room <= 0.0:
 		room = (band[1] - band[0]) / 2.0
-	var days: float = room / sensor.daily_drift_rate
-	if days >= Pairing.num("hatch_days"):
+	# Day 1 begins at 0.0 elapsed days. Only the day of a calibration is kept, so count from its start.
+	var by: float = sensor.last_cal_day - 1 + room / sensor.daily_drift_rate
+	var began: float = float(state["started"]) if running else GameClock.elapsed_days
+	if by >= began + Pairing.num("hatch_days"):
 		return ""
-	return " It drifts about %s a day, so calibrate it again before about day %s of this clutch." % [
-		sensor.format_value(sensor.daily_drift_rate, 2).trim_prefix("+"), Pairing._days(days)]
+	return " It drifts about %s a day, so calibrate it again %s." % [
+		sensor.format_value(sensor.daily_drift_rate, 2).trim_prefix("+"),
+		"by about day %d" % (floori(by) + 1) if by > GameClock.elapsed_days else "now"]
 
 
 ## Dr. Lin's word until the first hatching.

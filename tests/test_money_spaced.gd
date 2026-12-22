@@ -34,7 +34,7 @@ func test_the_fabrication_bench_and_the_trader() -> String:
 		for job: int in bench._jobs.item_count:
 			bench._jobs.select(job)
 			bench._refresh()
-			var problem: String = _spaced("The bench", bench._cost.text)
+			var problem: String = _spaced("The bench", " ".join(bench._cost.get_children().map(func(cell: Label) -> String: return cell.text)))
 			if problem != "":
 				return problem
 		bench.close()
@@ -48,7 +48,7 @@ func test_the_fabrication_bench_and_the_trader() -> String:
 			var kind: String = trader._lines.get_selected_metadata().kind
 			kinds.append(kind)
 			if kind == "buy":
-				var problem: String = _spaced("The trader", trader._quote.text)
+				var problem: String = _spaced("The trader", trader._quote.text + " " + trader._held.text)
 				if problem != "":
 					return problem
 		var row: int = kinds.find("sell")

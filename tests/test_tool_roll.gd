@@ -178,6 +178,31 @@ func test_supplies_match_the_state_and_zero_is_left_out() -> String:
 	return ""
 
 
+## The silk slot's note goes by the spools in the stack, not by which species the line is.
+func test_only_the_lines_own_spools_say_proven_line() -> String:
+	var snap: Dictionary = _snapshot()
+	var held: Array = [GameState.line_state, GameState._spool_species]
+	GameState.line_state = SpiderLine.clean()
+	GameState.line_state["species"] = "curlyhair"
+	GameState.line_state["bearer"] = 1
+	var seen: Array[String] = []
+	var stacks: Array = [[&"cobalt_sentinel", &"cobalt_sentinel"], [&"curlyhair", &"curlyhair"], [&"curlyhair", &"cobalt_sentinel", &"cobalt_sentinel"]]
+	for stack: Array in stacks:
+		var typed: Array[StringName] = []
+		typed.assign(stack)
+		GameState._spool_species = typed
+		GameState.optical_silk_spools = typed.size()
+		seen.append(str(_slot(ToolRollUI.TAB_SUPPLIES, "silk").get("detail", "?")))
+	GameState.line_state = held[0]
+	GameState._spool_species = held[1]
+	_restore(snap)
+	if seen[0] != "":
+		return "Cobalt spools aren't from the curlyhair line: '%s'." % seen[0]
+	if seen[1] != "from a proven line" or seen[2] != "1 from a proven line":
+		return "The line's own spools say so, and a mixed stack says how many: '%s', '%s'." % [seen[1], seen[2]]
+	return ""
+
+
 func test_crops_count_the_bin_and_name_the_seed() -> String:
 	var snap: Dictionary = _snapshot()
 	GameState.harvest_bin = []
