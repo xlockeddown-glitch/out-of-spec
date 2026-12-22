@@ -63,8 +63,8 @@ static func add_water(parent: Node3D, is_soft: bool) -> void:
 	for tile: int in area.size.y / TILE_M:
 		var part := Rect2i(area.position.x, area.position.y + tile * TILE_M, area.size.x, TILE_M)
 		if is_soft:
-			_add_sheet(parent, part)
-			_add_bank(parent, part)
+			_tile(parent, part, "SoftWater", _sheet.bind(part))
+			_tile(parent, part, "Bank", _bank.bind(part))
 			continue
 		var water := VoxelWater.new()
 		water.name = "Water"
@@ -73,6 +73,18 @@ static func add_water(parent: Node3D, is_soft: bool) -> void:
 			func(at: Vector2) -> float: return WestRiver.level_m(at) if WestRiver.shore_m(at) < 0.0 else -INF,
 			func(at: Vector2) -> float: return _ground(at) if WestRiver.shore_m(at) < 0.5 else INF,
 			func(at: Vector2) -> Color: return Color(fposmod(WestRiver.along_m(at), PATTERN_M), WestRiver.shore_m(at), WestRiver.current(at), shallow(at)))
+
+
+## The river's drawn tiles, kept: the river is the same on every farm, digging or not.
+static var _tiles: Dictionary[String, ArrayMesh] = {}
+
+
+## Draws the tile `part`, making its mesh and its material the first time only.
+static func _tile(parent: Node3D, part: Rect2i, called: String, make: Callable) -> void:
+	var key: String = "%s %s" % [called, part]
+	if not _tiles.has(key):
+		_tiles[key] = make.call()
+	_drawn(parent, _tiles[key], called)
 
 
 ## One mesh of the squares of `part` with a corner nearer the shore than `out_m` and one
@@ -112,10 +124,15 @@ static func _grid(part: Rect2i, in_m: float, out_m: float, point: Callable) -> A
 	return tool.commit() if not index_of.is_empty() else null
 
 
-static func _drawn(parent: Node3D, mesh: ArrayMesh, look: Material, called: String) -> void:
+static func _with_material(mesh: ArrayMesh, look: Material) -> ArrayMesh:
+	if mesh != null:
+		mesh.surface_set_material(0, look)
+	return mesh
+
+
+static func _drawn(parent: Node3D, mesh: ArrayMesh, called: String) -> void:
 	if mesh == null:
 		return
-	mesh.surface_set_material(0, look)
 	var drawing := MeshInstance3D.new()
 	drawing.name = called
 	drawing.mesh = mesh
@@ -123,15 +140,15 @@ static func _drawn(parent: Node3D, mesh: ArrayMesh, look: Material, called: Stri
 	parent.add_child(drawing, true)
 
 
-static func _add_sheet(parent: Node3D, part: Rect2i) -> void:
+static func _sheet(part: Rect2i) -> ArrayMesh:
 	var look := ShaderMaterial.new()
 	look.shader = SOFT
 	# It runs on under the banks, which hide its square edge.
-	_drawn(parent, _grid(part, -INF, 0.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
+	return _with_material(_grid(part, -INF, 0.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
 		tool.set_color(SHALLOW.lerp(DEEP, smoothstep(0.2, 2.2, -shore)).srgb_to_linear())
 		tool.set_uv(Vector2(-shore, WestRiver.along_m(at)))
 		tool.set_uv2(Vector2(WestRiver.current(at), shallow(at)))
-		return WestRiver.level_m(at) + WATER_LIFT_M), look, "SoftWater")
+		return WestRiver.level_m(at) + WATER_LIFT_M), look)
 
 
 ## How solid the bank's strip is at a point: 1 where it hides the water's edge under it.
@@ -139,17 +156,17 @@ static func bank_cover(at: Vector2, shore: float) -> float:
 	return 0.0 if WestRiver.on_bridge(at, 0.8) else smoothstep(-1.0, -0.6, shore) * (1.0 - smoothstep(0.8, 1.5, shore))
 
 
-static func _add_bank(parent: Node3D, part: Rect2i) -> void:
+static func _bank(part: Rect2i) -> ArrayMesh:
 	var look := StandardMaterial3D.new()
 	look.vertex_color_use_as_albedo = true
 	look.vertex_color_is_srgb = true
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.roughness = 1.0
-	_drawn(parent, _grid(part, -1.0, 1.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
+	return _with_material(_grid(part, -1.0, 1.6, func(tool: SurfaceTool, at: Vector2, shore: float) -> float:
 		var color: Color = WET.lerp(SAND, smoothstep(0.0, 0.4, shore)).lerp(GROUND, smoothstep(0.6, 1.4, shore))
 		color.a = bank_cover(at, shore)
 		tool.set_color(color)
-		return _ground(at) + BANK_LIFT_M), look, "Bank")
+		return _ground(at) + BANK_LIFT_M), look)
 
 
 # --- Reeds and stones ------------------------------------------------------------------

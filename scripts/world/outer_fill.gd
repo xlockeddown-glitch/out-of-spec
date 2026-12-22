@@ -89,7 +89,9 @@ var _seed: int
 var _roll: int
 var _groups: Dictionary = {}
 var _steam: Dictionary = {}
-var _clay := StandardMaterial3D.new()
+static var _clay := StandardMaterial3D.new()
+## _model_info for each model, kept: the GLBs never change, and the farm opens many times a game.
+static var _infos: Dictionary[String, Dictionary] = {}
 
 
 ## The shared drawn-path check (DrawnPaths, slice 364), plus every pad and target floor.
@@ -119,10 +121,8 @@ static func on_drawn_path(at: Vector2, margin: float) -> bool:
 
 
 func _reserve() -> void:
-	# The shared masks are cached from whichever world seed was live when first
-	# asked for. Rebuild them, so a farm loaded earlier cannot move a miniature.
-	SurfaceScatter.reset()
-	EnvScatter.reset()
+	# The shared masks follow the seed they are asked for (test_scatter_seed_history),
+	# so what the farm's rocks and roads already worked out serves here too.
 	# Use the drive-limit versions of both masks. The default planting slope
 	# vetoes whole cells on the ridge, including tiny level shelves.
 	_blocked = SurfaceScatter.keep_clear(_seed, true)
@@ -433,6 +433,12 @@ func _queue_refresh() -> void:
 # The GLBs use voxel units, sometimes with an asymmetric origin (windsock).
 # Fit the furthest actual vertex to the reserved circle, including emit parts.
 func _model_info(model: String) -> Dictionary:
+	if not _infos.has(model):
+		_infos[model] = _read_model(model)
+	return _infos[model].duplicate()
+
+
+func _read_model(model: String) -> Dictionary:
 	var path := ROOT + model + ".glb"
 	if not ResourceLoader.exists(path):
 		push_warning("OuterFill: missing model " + path)
