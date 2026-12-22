@@ -61,7 +61,7 @@ func refresh() -> void:
 			return
 		good = pad_free(_pad.rover_inside)
 	else:
-		good = climate_in_band(GameState.molt_pause_causes())
+		good = GameState.climate_tag_reason() == "" and climate_in_band(GameState.molt_pause_causes())
 	if _applied and good == _good:
 		return
 	_good = good

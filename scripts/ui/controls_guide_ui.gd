@@ -73,6 +73,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Quests", "action": &"open_quests" },
 		{ "verb": "Skills", "action": &"open_skills" },
 		{ "verb": "Pets", "action": &"open_pets" },
+		{ "verb": "Tag out an instrument (DO NOT USE)", "action": &"open_tags" },
 		{ "verb": "Inventory (your tool roll)", "action": &"inventory" },
 		{ "verb": "Character and tractor (name, looks, parts)", "action": &"open_picker" },
 		{ "verb": "Co-op", "action": &"open_coop" },

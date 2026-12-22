@@ -48,6 +48,7 @@ func _ready() -> void:
 	_add(row, "VENT", _change.bind(-VENT_PCT))
 	_add(row, "CLOSE THE CUP", _on_close)
 	_add(row, "LEAVE  (%s)" % Controls.key_label(&"ui_cancel"), hide)
+	GameState.drift_exposure_changed.connect(_refresh)  # another player may tag it with the cup open
 	hide()
 
 
@@ -90,6 +91,11 @@ func _refresh() -> void:
 	var species: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, GameState.SENTINEL)
 	_ideal.text = "Ideal relative humidity (%s ± %s) %%" % [
 		SP811.number(float(species["ideal_humidity_pct"]), 0), SP811.number(GameState.CUP_TOLERANCE_PCT, 0)]
+	if GameState.is_tagged(GameState.HYGROMETER_ID):
+		_reading.text = "Hygrometer reads %s" % TagOut.NO_READING
+		_band.text = TagOut.TAG
+		_band.add_theme_color_override(&"font_color", DIM)
+		return
 	_reading.text = "Hygrometer reads %s %%" % SP811.number(reading_pct, 0)
 	var band: int = sensor.get_observed_band()
 	_band.text = "%s  ·  %s" % [DriftingSensor.band_label(band),

@@ -66,7 +66,7 @@ theme_override_constants/separation = 16
 [node name="Title" type="Label" parent="Panel/Content/TitleRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 1, 0.6, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 50
 text = "TORQUE TO SPEC"
 
 [node name="SubjectLabel" type="Label" parent="Panel/Content/TitleRow"]

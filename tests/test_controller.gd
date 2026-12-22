@@ -8,7 +8,7 @@ const MENU_ONLY: Array[StringName] = [
 	&"end_day",
 	&"ping_here", &"ping_help", &"ping_wait", &"ping_wave",
 	&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery", &"fuel_can", &"fuel_can_rack", &"dip_fuel_tank", &"calibrate_fuel_gauge",
-	&"open_robots", &"open_quests", &"open_skills", &"open_pets", &"inventory", &"open_picker", &"open_coop", &"open_controls",
+	&"open_robots", &"open_quests", &"open_skills", &"open_pets", &"open_tags", &"inventory", &"open_picker", &"open_coop", &"open_controls",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9",
 	# Slice 355: the phone's own buttons.
 	&"install_spool", &"wrap_encoder", &"open_loom",
@@ -130,7 +130,7 @@ func test_the_actions_keep_the_old_keys() -> String:
 		&"dip_fuel_tank": KEY_MINUS, &"calibrate_fuel_gauge": KEY_0,
 		&"open_robots": KEY_T, &"setpoint_down": KEY_BRACKETLEFT, &"setpoint_up": KEY_BRACKETRIGHT,
 		&"open_quests": KEY_O, &"open_skills": KEY_K, &"inventory": KEY_I, &"open_picker": KEY_P, &"open_coop": KEY_F7, &"open_pause": KEY_ESCAPE,
-		&"open_pets": KEY_F6, &"open_actions": KEY_F2, &"open_controls": KEY_F1, &"build_mode": KEY_U,
+		&"open_pets": KEY_F6, &"open_tags": KEY_F12, &"open_actions": KEY_F2, &"open_controls": KEY_F1, &"build_mode": KEY_U,
 		&"interact": KEY_E, &"swap_scene": KEY_TAB, &"rover_forward": KEY_W, &"rover_reverse": KEY_S,
 		&"rover_steer_left": KEY_A, &"rover_steer_right": KEY_D, &"rover_till": KEY_SPACE,
 		&"rover_zero_steering": KEY_R, &"rover_dig": KEY_G, &"rover_lights": KEY_L, &"rover_fill": KEY_H }

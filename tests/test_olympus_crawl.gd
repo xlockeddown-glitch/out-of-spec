@@ -96,6 +96,10 @@ func test_the_hatch_goes_in_and_back_out() -> String:
 	var held_pending: bool = ZoneDepth.arrive_pending
 	var held_zone: String = ZoneDepth.local_zone
 	var held_id: String = WalkAreaScene.area_id
+	# Building the hub puts this player in its zone; later tests measure ground from there.
+	var held_zone: String = ZoneDepth.local_zone
+	var held_depth: int = ZoneDepth.local_depth
+	var held_layout: Dictionary = ZoneDepth.local_layout.duplicate(true)
 	GameState.walk_areas = {}
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var hub := (load(SceneSwitcher.OLYMPUS_SCENE) as PackedScene).instantiate() as OlympusHub
@@ -131,6 +135,9 @@ func test_the_hatch_goes_in_and_back_out() -> String:
 	ZoneDepth.arrive_pending = held_pending
 	ZoneDepth.local_zone = held_zone
 	WalkAreaScene.area_id = held_id
+	ZoneDepth.local_zone = held_zone
+	ZoneDepth.local_depth = held_depth
+	ZoneDepth.local_layout = held_layout
 	return problem
 
 
