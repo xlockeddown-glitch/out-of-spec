@@ -3,7 +3,7 @@ extends RefCounted
 
 const LookProbe := preload("res://tests/look_probe.gd")
 
-## The cute figure has a big round head and a mast bulb over it.
+## The cute figure is not made of boxes; test_walker_motion.gd keeps its hats under the name tag.
 const CLASSIC_TESTS: Array[String] = ["test_height_unchanged"]
 
 
@@ -86,37 +86,68 @@ func test_colors_are_safe() -> String:
 			var gap: float = absf(color.r - ban.r) + absf(color.g - ban.g) + absf(color.b - ban.b)
 			if gap < 0.5:
 				return "%s is too near a HUD color" % color.to_html(false)
-	# Lightness apart, for color-blind players.
-	for i: int in all.size():
-		for j: int in range(i + 1, all.size()):
-			if absf(_lightness(all[i]) - _lightness(all[j])) < 0.08:
-				return "suits %d and %d are alike in lightness" % [i, j]
+	# Lightness apart, for color-blind players: as listed, and as the model wears them.
+	var drawn: Array[Color] = []
+	for color: Color in all:
+		var model := WalkerModel.new()
+		model.set_suit(color)
+		drawn.append(model._suit_materials[0].albedo_color)
+		model.free()
+	for suits: Array[Color] in [all, drawn]:
+		for i: int in suits.size():
+			for j: int in range(i + 1, suits.size()):
+				if absf(_lightness(suits[i]) - _lightness(suits[j])) < 0.08:
+					return "suits %d and %d are alike in lightness" % [i, j]
 	return ""
 
 
 func test_set_suit_recolors_the_suit_only() -> String:
 	var model := WalkerModel.new()
-	model.set_suit(Color("#2b4fb0"))
-	var suits: int = 0
-	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var color: Color = LookProbe.material_of(mesh).albedo_color
-		if color == Color("#2b4fb0"):
-			suits += 1
-		if color == WalkerModel.SUIT:
-			return "an orange part is left"
-	# Two legs, two arms, torso, head, and the shoulder pads are darker.
-	if suits != 6:
-		return "%d suit parts, expected 6" % suits
-	var visor: bool = false
-	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		visor = visor or LookProbe.material_of(mesh).albedo_color == WalkerModel.VISOR
+	var blue := Color("#2b4fb0")
+	var before: Array[Color] = _drawn_colors(model)
+	model.set_suit(blue)
+	var after: Array[Color] = _drawn_colors(model)
 	model.free()
-	return "" if visor else "the visor changed"
+	var suits: int = 0
+	var problem: String = ""
+	for i: int in before.size():
+		if before[i] == WalkerModel.SUIT and after[i] == blue:
+			suits += 1
+		elif after[i].is_equal_approx(WalkerModel.SUIT):
+			problem = "an orange part is left"
+		elif before[i] == WalkerModel.SUIT.darkened(0.25) and after[i] == blue.darkened(0.25):
+			continue  # The classic shoulder pads.
+		elif after[i] != before[i]:
+			problem = "a part that is not the suit changed color"
+	if problem != "":
+		return problem
+	# Two legs, two arms, torso and head. The cute figure also has two forearms.
+	var expected: int = 8 if CuteLook.enabled() else 6
+	return "" if suits == expected else "%d suit parts, expected %d" % [suits, expected]
+
+
+## What every surface of the model is drawn in.
+func _drawn_colors(model: WalkerModel) -> Array[Color]:
+	var out: Array[Color] = []
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for surface: int in mesh.mesh.get_surface_count():
+			var material := mesh.get_active_material(surface) as StandardMaterial3D
+			if material != null:
+				out.append(material.albedo_color)
+	return out
 
 
 func test_arms_swing_against_legs() -> String:
 	var model := WalkerModel.new()
-	model.step(1.0)
+	model.speed_mps = Walker.SPEED_MPS
+	var furthest: float = 0.0
+	# Walk until leg 0 is as far forward as it goes.
+	for frame: int in 240:
+		var was: float = model._legs[0].position.z
+		model._process(1.0 / 60.0)
+		furthest = minf(furthest, model._legs[0].position.z)
+		if frame > 60 and was <= furthest + 0.001 and model._legs[0].position.z > was:
+			break
 	var legs: Array[MeshInstance3D] = model._legs
 	var arms: Array[Node3D] = model._arms
 	var problem: String = ""
@@ -125,8 +156,10 @@ func test_arms_swing_against_legs() -> String:
 		problem = "arm 0 is not against leg 0"
 	if (arms[1].transform * Vector3(0.0, -0.4, 0.0)).z >= 0.0:
 		problem = "arm 1 is not against leg 1"
-	model.step(0.0)
-	if arms[0].rotation.x != 0.0 or arms[1].rotation.x != 0.0:
+	model.speed_mps = 0.0
+	for _frame: int in 180:
+		model._process(1.0 / 60.0)
+	if absf(arms[0].rotation.x) > 0.05 or absf(arms[1].rotation.x) > 0.05:
 		problem = "arms do not rest when standing"
 	model.free()
 	return problem
@@ -178,15 +211,19 @@ func test_players_getting_out_together_try_different_spots() -> String:
 
 func test_boots_are_lighter_than_the_old_dark_ones() -> String:
 	var old_boots := Color("#1d222b")
-	if WalkerModel.BOOT.get_luminance() < old_boots.get_luminance() + 0.1:
+	var boot: Color = WalkerModel.CUTE_BOOT if CuteLook.enabled() else WalkerModel.BOOT
+	if boot.get_luminance() < old_boots.get_luminance() + 0.1:
 		return "The boots must be clearly lighter than #1d222b"
 	var boots: int = 0
 	var model := WalkerModel.new()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if LookProbe.material_of(mesh).albedo_color == WalkerModel.BOOT:
+		# The cute figure's knee patches share the boot color, so its boots go by name.
+		if CuteLook.enabled() and not String(mesh.name) in ["BootL", "BootR"]:
+			continue
+		if LookProbe.material_of(mesh).albedo_color.is_equal_approx(boot):
 			boots += 1
 	model.free()
-	return "" if boots == 2 else "Two boots must be drawn in BOOT, found %d" % boots
+	return "" if boots == 2 else "Two boots must be drawn in the boot color, found %d" % boots
 
 
 func test_two_players_are_told_apart_at_a_distance() -> String:
