@@ -5,12 +5,13 @@ extends RefCounted
 
 ## Keyboard-only on purpose: the pad reaches these through the actions menu.
 const MENU_ONLY: Array[StringName] = [
-	&"end_day", &"open_notebook",
+	&"end_day",
 	&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery", &"fuel_can", &"fuel_can_rack", &"dip_fuel_tank", &"calibrate_fuel_gauge",
 	&"open_robots", &"open_quests", &"open_skills", &"open_pets", &"open_tags", &"inventory", &"open_picker", &"open_coop", &"open_controls",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9",
 	# Slice 355: the phone's own buttons.
 	&"install_spool", &"wrap_encoder", &"open_loom",
+	&"open_notebook",
 	&"accept_job_1", &"accept_job_2", &"accept_job_3", &"accept_job_4", &"accept_job_5"]
 
 
