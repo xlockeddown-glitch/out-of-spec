@@ -92,6 +92,7 @@ var _other_rovers: Dictionary = {}
 @onready var _hover_hint: Label = %HoverHint
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
+var _hint_plate := HintPlate.new()
 ## The fuel-can key's own verb. It never replaces E.
 var _fuel_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
@@ -548,6 +549,8 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
+	_hover_hint.get_parent().add_child(_hint_plate)
+	_hover_hint.get_parent().move_child(_hint_plate, _hover_hint.get_index())
 	_cal_pad.verb = VERB_CAL_PAD
 	_tunnel_pad.verb = VERB_TUNNEL
 	_aquifer_pad.verb = VERB_SINKHOLE
@@ -1437,6 +1440,7 @@ func _process(delta: float) -> void:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
+	_hint_plate.fit(_hover_hint)
 
 
 ## The errand's hint, or "" for the host while something else on screen already names that
@@ -1484,6 +1488,7 @@ static func hint_color(text: String) -> Color:
 
 func _show_inspect(text: String) -> void:
 	_hover_hint.text = text
+	_hint_plate.fit(_hover_hint)
 	_hover_hint.add_theme_color_override(&"font_color", hint_color(text))
 	_inspect_left = maxf(INSPECT_SECONDS, text.length() * INSPECT_SECONDS_PER_CHAR)
 
