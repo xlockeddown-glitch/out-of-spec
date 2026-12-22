@@ -397,31 +397,28 @@ func _line(verb: String, key: String, pad: String, color: Color, size: int) -> H
 	row.custom_minimum_size.y = ROW_H
 	row.add_theme_constant_override(&"separation", 12)
 	var words: Label = _cell("    " + verb if verb != "" else "", color, size)
-	words.custom_minimum_size.x = VERB_WIDTH
-	_keep_in_column(words)
+	_keep_in_column(words, VERB_WIDTH)
 	row.add_child(words)
 	var keys: Label = _cell(key, color, size)
-	keys.custom_minimum_size.x = KEY_WIDTH
-	_keep_in_column(keys)
+	_keep_in_column(keys, KEY_WIDTH)
 	row.add_child(keys)
 	var pads: Label = _cell(pad, color, size)
-	pads.custom_minimum_size.x = KEY_WIDTH
-	_keep_in_column(pads)
-	pads.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_keep_in_column(pads, KEY_WIDTH)
 	row.add_child(pads)
 	return row
 
 
-## A text too long for its column is cut with "..." (the whole text is the tooltip) and never
-## makes the column wider, so every key and pad stays in line however long a key name is.
-func _keep_in_column(label: Label) -> void:
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.tooltip_text = label.text.strip_edges()
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
+## A text too long for its column goes on under itself, so a pad player can read all of it, and
+## never makes the column wider: every key and pad stays in line. The cell is then two or more
+## whole rows tall, and the list still scrolls by whole rows.
+func _keep_in_column(label: Label, width: float) -> void:
+	var font_size: int = label.get_theme_font_size(&"font_size")
+	var tall: float = label.get_theme_font(&"font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(width, maxi(1, ceili(tall / ROW_H)) * ROW_H)
 
 
-## One line of text, centred in its row, never wrapped (a wrap would make the row taller).
+## One line of text, centred in its row, not wrapped (_keep_in_column wraps the ones in a column).
 func _cell(text: String, color: Color, size: int) -> Label:
 	var label: Label = PlanBoardUI._label(text, color, size)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF

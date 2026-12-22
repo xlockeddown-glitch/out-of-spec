@@ -413,18 +413,33 @@ func test_a_player_on_foot_reads_the_board_where_they_stand() -> String:
 		var spot: Vector3 = NoticeBoard.FARM_POSITION + Vector3(0.0, 0.0, -2.0)
 		var near: Dictionary = {}
 		var far: Dictionary = {}
+		var elsewhere: Dictionary = {}
 		var held: Dictionary = CoopWalkers.out.duplicate(true)
+		var places: Dictionary = CoopWalkers.in_area.duplicate(true)
 		for who: String in [HOST, GUEST]:
+			# On foot in a walk area, at the same numbers and with the rover left at the board; then in a zone.
+			var away: Array[String] = []
+			CoopWalkers.in_area[who] = { "area": "b_shift", "pose": [spot.x, 0.0, spot.z, 0.0, 0.0] }
+			away.append(str(commands.execute(who, &"read_farm_board", [])))
+			CoopWalkers.in_area.erase(who)
+			gs.player_places[who] = ["ice_caves", 0]
+			away.append(str(commands.execute(who, &"read_farm_board", [])))
+			gs.player_places.erase(who)
+			elsewhere[who] = away
 			CoopWalkers.out[who] = [spot.x, 0.0, spot.z, 0.0, 0.0]
 			near[who] = str(commands.execute(who, &"read_farm_board", []))
 			CoopWalkers.out[who] = [spot.x, 0.0, spot.z - 12.0, 0.0, 0.0]
 			far[who] = str(commands.execute(who, &"read_farm_board", []))
 			CoopWalkers.out.erase(who)
 		CoopWalkers.out = held
+		CoopWalkers.in_area = places
 		var jobs: Array[String] = _held(gs)
 		commands.free()
 		gs.free()
 		for who: String in near:
+			for said: String in elsewhere[who]:
+				if said.begins_with("BOARD:") or said == "":
+					return "%s in another area read '%s'." % [who, said]
 			if not near[who].begins_with("BOARD:") or far[who].begins_with("BOARD:") or far[who] == "":
 				return "%s read '%s' near and '%s' far." % [who, near[who], far[who]]
 		return "" if jobs == IDS else "The board on foot offered %s" % [jobs])

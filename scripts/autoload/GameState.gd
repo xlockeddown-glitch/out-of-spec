@@ -16038,7 +16038,7 @@ func check_with_block(instrument_id: String, player_id: String = "") -> Dictiona
 ## screen adds those). On the host only: the quests are the host's.
 func read_farm_board(player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	if place_of(who) != ZonePresence.FARM:
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who):
 		return "The farm notice board is on the farm."
 	var foot: Vector2 = ClaimCase.foot_of(self, who)
 	if foot.is_finite():

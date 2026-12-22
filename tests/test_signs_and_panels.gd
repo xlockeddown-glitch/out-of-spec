@@ -85,10 +85,18 @@ func test_a_controls_row_keeps_its_key_in_line_even_with_the_longest_key_names()
 	if not is_equal_approx(short.get_combined_minimum_size().x, long.get_combined_minimum_size().x):
 		problem = "A long key name widens its row (%.0f against %.0f)" % [long.get_combined_minimum_size().x, short.get_combined_minimum_size().x]
 	for row: HBoxContainer in [short, long]:
+		_root().add_child(row)
+		row.size = row.get_combined_minimum_size()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	for row: HBoxContainer in [short, long]:
 		for i: int in row.get_child_count():
 			var label := row.get_child(i) as Label
-			if not label.clip_text:
-				problem = "Cell %d does not clip its text" % i
+			if label.clip_text or label.get_visible_line_count() < label.get_line_count() or label.get_minimum_size().y > label.size.y:
+				problem = "Cell %d does not show all of '%s'" % [i, label.text]
+		if fmod(row.size.y, ControlsGuideUI.ROW_H) != 0.0:
+			problem = "A row is %.0f px tall, not whole rows: the list would stop on half a line" % row.size.y
+	if problem == "" and short.size.y != ControlsGuideUI.ROW_H:
+		problem = "A short row is %.0f px tall" % short.size.y
 	short.free()
 	long.free()
 	guide.free()
