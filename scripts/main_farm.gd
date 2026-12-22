@@ -960,7 +960,7 @@ func _prop_target() -> Dictionary:
 	var best: Inspectable = null
 	var best_m: float = PROP_REACH_M
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
-		var away_m: float = maxf(me.distance_to(Vector2(prop.global_position.x, prop.global_position.z)) - prop.reach_m, 0.0)
+		var away_m: float = prop.away_from(me)
 		if prop.enabled and prop.is_visible_in_tree() and is_ancestor_of(prop) and away_m <= best_m:
 			best = prop
 			best_m = away_m
