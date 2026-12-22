@@ -710,3 +710,62 @@ func test_more_bad_saves_are_refused() -> String:
 		saved.claim_secret = secret
 		return farm.farm_dict_problem(saved)
 	)
+
+
+# --- The salt (slice 398) ------------------------------------------------------
+
+func test_the_host_salts_the_claim_draw() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		var seen: Dictionary = {}
+		for i: int in 8:
+			farm.claim_secret = {}
+			var drawn: Dictionary = ClaimCase.ensure_secret(farm)
+			if ClaimCase.secret_problem(drawn) != "" or drawn == ClaimCase.draw_secret(SEED):
+				return "A new claim should not be drawn from the seed alone."
+			if ClaimCase.ensure_secret(farm) != drawn:
+				return "A saved draw should not be redrawn."
+			seen[var_to_str(drawn)] = true
+		if seen.size() != 8:
+			return "Farms with one seed should hide different claims."
+		return ""
+	)
+
+
+func test_saved_and_older_claims_keep_their_draw() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		# A fresh salted draw, then the seed-only draw an older farm saved.
+		for old: bool in [false, true]:
+			farm.claim_secret = ClaimCase.draw_secret(SEED) if old else {}
+			var kept: Dictionary = ClaimCase.ensure_secret(farm).duplicate(true)
+			farm.claim_state.merge({ "met": true, "scooped": true, "hook": ["empty"],
+				"readings": { "empty": kept.hook_offset_kg } }, true)
+			var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+			var why: String = farm.farm_from_dict(saved)
+			if why != "" or farm.claim_secret != kept or ClaimCase.ensure_secret(farm) != kept:
+				return "A claim mid-quest should load with the same draw: " + why
+		return ""
+	)
+
+
+func test_a_begun_claim_with_no_secret_gets_the_seed_draw_back() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		for begun: Dictionary in [{ "hook": ["empty"] }, { "lines": [{}] }, { "stake": { "good": false } }, { "tries": 1 }]:
+			farm.claim_state = ClaimCase.clean()
+			farm.claim_state.merge(begun, true)
+			farm.claim_secret = {}
+			if ClaimCase.ensure_secret(farm) != ClaimCase.draw_secret(SEED):
+				return "A lost secret should not become a new answer: %s" % [begun]
+		return ""
+	)
+
+
+func test_a_guest_is_sent_nothing_of_the_claim_draw() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		ClaimCase.ensure_secret(farm)
+		var first: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync").data.farm
+		farm.claim_secret = ClaimCase.draw_secret(SEED + 1)
+		var second: Dictionary = SaveGame.from_bytes(FarmSync.capture(farm), "sync").data.farm
+		if first.has("claim_secret") or var_to_bytes(first) != var_to_bytes(second):
+			return "What a guest gets should not depend on the claim draw."
+		return ""
+	)
