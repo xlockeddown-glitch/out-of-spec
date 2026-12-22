@@ -186,6 +186,16 @@ static func find_in(layout_data: Dictionary, find_id_text: String) -> Dictionary
 	return {}
 
 
+## The id of the find of this layout that also holds a low-expansion gauge block
+## today, or "" (LowExpansionBlocks). Not part of the layout and never shown before
+## the find is taken.
+static func block_find_id(world_seed: int, layout_data: Dictionary) -> String:
+	var ids: Array[String] = []
+	for find: Dictionary in layout_data["finds"]:
+		ids.append(str(find["id"]))
+	return LowExpansionBlocks.holder(world_seed, ZONE, DEPTH, int(layout_data["day"]), ids)
+
+
 static func is_valid_find_id(text: String) -> bool:
 	for index: int in MAX_FINDS:
 		if text == find_id(index):

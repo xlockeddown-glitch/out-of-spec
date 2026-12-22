@@ -56,7 +56,7 @@ const WEIGH_KINDS: Array[String] = ["shown", "minus", "plus"]
 const RIGHT_WEIGH: String = "minus"
 const CAUSES: Array[String] = ["planted", "mixed", "shallow", "encoder"]
 const STAGES: Array[String] = ["", "called", "met", "scooped", "weighed", "lined", "staked"]
-const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel"]
+const QUESTS: Array[String] = ["something_orange", "two_lines_and_a_stake", "first_barrel", "door_grease"]
 
 
 static func clean() -> Dictionary:
@@ -228,12 +228,26 @@ static func draw_secret(seed_value: int) -> Dictionary:
 		"wax_kg": _kg(rng.randf_range(WAX_MIN, WAX_MAX)) }
 
 
+## A seed for a quest secret. The world seed goes to guests, so this mixes in host-only
+## randomness (slices 393 and 398). The salt is never stored; save what is drawn from it.
+## A generator of its own: the shared one may have been seeded.
+static func host_salted(world_seed: int) -> int:
+	var host_dice := RandomNumberGenerator.new()
+	host_dice.randomize()
+	return hash([world_seed, host_dice.randi()])
+
+
 ## The host draws it the first time it is needed. A guest never has one.
 static func ensure_secret(farm: Node) -> Dictionary:
 	if FarmCommands.guest:
 		return {}
 	if (farm.claim_secret as Dictionary).is_empty():
-		farm.claim_secret = draw_secret(farm.world_seed)
+		var state: Dictionary = farm.claim_state
+		# A claim already measured with no secret is from a damaged save: give back the draw by
+		# seed alone, which older farms had, not a new answer.
+		var begun: bool = not (state.hook as Array).is_empty() or not (state.lines as Array).is_empty() \
+				or not (state.stake as Dictionary).is_empty() or int(state.tries) > 0
+		farm.claim_secret = draw_secret(farm.world_seed if begun else host_salted(farm.world_seed))
 	return farm.claim_secret
 
 

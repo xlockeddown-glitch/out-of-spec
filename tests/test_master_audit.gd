@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 34: the OIRM master audit (lab 52, Accredited) and the intrinsic silk
+## Slice 34: the OIRM master audit (lab 52, Trusted plus a clean streak; awards Accredited) and the intrinsic silk
 ## standard (lab 56, needs master_audit_passed).
 ## Tests gates, guest anti-spoofing, two-morning audit pass/fail/cooldown,
 ## Jig-3 self-quarantine beat, co-op auditor names (1/2/4 players), intrinsic
@@ -44,6 +44,7 @@ func _clean_farm() -> GameStateScript:
 	gs.reset_credibility()
 	gs.credits = 5000
 	gs.credibility = 80
+	gs.clean_audit_streak = GameStateScript.MASTER_AUDIT_CLEAN_STREAK
 	gs.lab_xp = gs.xp_for_level(52)
 	# Ensure every in-service unit and standard is traceable, in date, and in tolerance.
 	var today: int = GameClock.get_day_index()
@@ -95,6 +96,15 @@ func _cal_row(instrument_id: String, day: int, overrides: Dictionary = {}) -> Di
 	}
 	row.merge(overrides, true)
 	return row
+
+
+## A credibility band's lowest points, from data/economy.json.
+func _band_min(gs: Node, band_name: String) -> int:
+	return int(gs._cred_bands()[gs._band_index_named(band_name)]["min_points"])
+
+
+func _count_text(streak: int) -> String:
+	return "MASTER AUDIT (%d of %d clean audits)" % [streak, GameStateScript.MASTER_AUDIT_CLEAN_STREAK]
 
 
 func _advance_morning(gs: GameStateScript, day: int) -> void:
@@ -152,12 +162,14 @@ func _check_gates(gs: GameStateScript) -> String:
 	var below_lvl: String = gs.ask_master_audit(HOST)
 	if not below_lvl.contains("lab level 52"):
 		return "Below lab 52 must be refused with lab level 52: '%s'" % below_lvl
-	# At lab 52, below Accredited -> refused.
+	# At lab 52, below Trusted -> refused, naming the band held now.
 	gs.lab_xp = gs.xp_for_level(52)
-	gs.credibility = 40
+	gs.credibility = _band_min(gs, "Trusted") - 1
 	var below_band: String = gs.ask_master_audit(HOST)
-	if not below_band.contains("Accredited"):
-		return "Below Accredited must be refused: '%s'" % below_band
+	if below_band != "The master audit needs Trusted credibility (currently Provisional).":
+		return "Below Trusted must be refused: '%s'" % below_band
+	if gs.master_audit_button_text() != "MASTER AUDIT (needs Trusted)":
+		return "The button must name the band: '%s'" % gs.master_audit_button_text()
 	# Guest spoofing another player id via command payload -> refused by FarmCommands.
 	gs.credibility = 80
 	var spoof_problem: String = FarmCommands.problem(&"ask_master_audit", [HOST])
@@ -195,7 +207,7 @@ func _check_clean_pass(gs: GameStateScript) -> String:
 	var xp_before: int = gs.lab_xp
 	gs.update_quests()
 	if not gs.quest_state.has("master_audit"):
-		return "master_audit quest must be offered at lab 52 + Accredited."
+		return "master_audit quest must be offered at lab 52 + Trusted."
 	var err: String = gs.ask_master_audit(HOST)
 	if err != "":
 		return "ask_master_audit failed: %s" % err
@@ -485,12 +497,14 @@ func test_bench_master_audit_button_shows_gate_note() -> String:
 	var saved_cred: int = GameState.credibility
 	var saved_passed: bool = GameState.master_audit_passed
 	var saved_ma: Dictionary = GameState.master_audit.duplicate(true)
+	var saved_streak: int = GameState.clean_audit_streak
 	var saved_kept: Array[String] = GameState.lab_gates_kept.duplicate()
 	GameState.lab_gates_kept.clear()
 	GameState.master_audit_passed = false
 	GameState.master_audit = {}
 	GameState.lab_xp = GameState.xp_for_level(10)
-	GameState.credibility = 80
+	GameState.credibility = _band_min(GameState, "Trusted")
+	GameState.clean_audit_streak = 1
 	var bench: CalBenchUI = BENCH_SCENE.instantiate() as CalBenchUI
 	(Engine.get_main_loop() as SceneTree).root.add_child(bench)
 	bench.open(GameState.STEERING_ID)
@@ -501,12 +515,18 @@ func test_bench_master_audit_button_shows_gate_note() -> String:
 			bench._master_audit_button.visible, bench._master_audit_button.disabled, bench._master_audit_button.text]
 	GameState.lab_xp = GameState.xp_for_level(52)
 	bench._show_master_audit()
+	if problem == "" and (not bench._master_audit_button.disabled
+			or bench._master_audit_button.text != _count_text(1)):
+		problem = "A short streak must shut the button and show the count: text='%s'" % bench._master_audit_button.text
+	GameState.clean_audit_streak = GameState.MASTER_AUDIT_CLEAN_STREAK
+	bench._show_master_audit()
 	if problem == "" and (not bench._master_audit_button.visible or bench._master_audit_button.disabled):
-		problem = "At lab 52 + Accredited, master audit button must be enabled: text='%s'" % bench._master_audit_button.text
+		problem = "At lab 52 + Trusted + a full streak, master audit button must be enabled: text='%s'" % bench._master_audit_button.text
 	bench.get_parent().remove_child(bench)
 	bench.free()
 	GameState.lab_xp = saved_xp
 	GameState.credibility = saved_cred
+	GameState.clean_audit_streak = saved_streak
 	GameState.master_audit_passed = saved_passed
 	GameState.master_audit = saved_ma
 	GameState.lab_gates_kept.assign(saved_kept)
@@ -894,3 +914,140 @@ func _check_silk_step_persists_after_sale(gs: GameStateScript) -> String:
 	if not QuestEngine.is_done(gs, "intrinsic_silk") or not gs.intrinsic_standard:
 		return "intrinsic_silk must still complete after crystal_silk was recorded done and spools were later sold."
 	return ""
+
+
+func test_trusted_needs_a_full_clean_streak() -> String:
+	return _run(_check_streak_gate)
+
+
+func _check_streak_gate(gs: GameStateScript) -> String:
+	gs.credibility = _band_min(gs, "Trusted")
+	for streak: int in GameStateScript.MASTER_AUDIT_CLEAN_STREAK:
+		gs.clean_audit_streak = streak
+		var short: String = gs.ask_master_audit(HOST)
+		if short != "The master audit needs %d clean audits in a row (%d so far)." % [
+				GameStateScript.MASTER_AUDIT_CLEAN_STREAK, streak]:
+			return "Trusted with %d clean audits must be refused with the count: '%s'" % [streak, short]
+		if gs.master_audit_button_text() != _count_text(streak):
+			return "The button must show the count: '%s'" % gs.master_audit_button_text()
+	# The next ordinary clean audit opens it; a failed one shuts it again.
+	gs._update_clean_audit_gate({ "passed": true })
+	if gs.master_audit_problem() != "" or gs.master_audit_button_text() != "ASK MASTER AUDIT":
+		return "Trusted with a full streak must open: '%s'" % gs.master_audit_problem()
+	gs._update_clean_audit_gate({ "passed": false })
+	if gs.clean_audit_streak != 0 or not gs.ask_master_audit(HOST).contains("(0 so far)"):
+		return "A failed audit must reset the streak and shut the gate: '%s'" % gs.master_audit_problem()
+	# A full streak is not enough below Trusted.
+	gs.clean_audit_streak = GameStateScript.MASTER_AUDIT_CLEAN_STREAK
+	gs.credibility = _band_min(gs, "Trusted") - 1
+	if gs.ask_master_audit(HOST) == "":
+		return "Below Trusted must be refused even with a full streak."
+	gs.credibility = _band_min(gs, "Trusted")
+	var booked: String = gs.ask_master_audit(HOST)
+	return "" if booked == "" and gs.master_audit.get("status") == "booked" else "Trusted with a full streak must book: '%s'" % booked
+
+
+func test_quest_is_offered_at_trusted() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.credibility = _band_min(gs, "Trusted") - 1
+		gs.update_quests()
+		if gs.quest_state.has("master_audit"):
+			return "The quest must wait for Trusted."
+		gs.credibility = _band_min(gs, "Trusted")
+		gs.update_quests()
+		return "" if gs.quest_state.has("master_audit") else "The quest must be offered at Trusted.")
+
+
+func test_passing_from_trusted_awards_accredited_once() -> String:
+	return _run(_check_award)
+
+
+func _check_award(gs: GameStateScript) -> String:
+	var goal: int = _band_min(gs, "Accredited")
+	gs.credibility = _band_min(gs, "Trusted")
+	gs._best_band = gs.credibility_band_index()
+	gs.contract_state = "complete"  # else Trusted's first contract is offered on the same change
+	var err: String = gs.ask_master_audit(HOST)
+	if err != "":
+		return "Booking from Trusted failed: %s" % err
+	_advance_morning(gs, 11)
+	if gs.credibility != _band_min(gs, "Trusted"):
+		return "One clean morning must award nothing, got %d." % gs.credibility
+	var seen: Array[int] = []
+	gs.credibility_changed.connect(func(points: int) -> void: seen.append(points))
+	_advance_morning(gs, 12)
+	if not gs.master_audit_passed or gs.credibility != goal or gs.credibility_band() != "Accredited":
+		return "Passing must give exactly the Accredited minimum %d, got %d." % [goal, gs.credibility]
+	if seen != ([goal] as Array[int]) or gs._best_band != gs._band_index_named("Accredited"):
+		return "The band change must be announced once: %s, best band %d." % [seen, gs._best_band]
+	var raised: int = gs.phone_log.filter(func(line: String) -> bool: return line.contains("credibility raised to ACCREDITED")).size()
+	if raised != 1:
+		return "OIRM must announce Accredited once, got %d: %s" % [raised, gs.phone_log]
+	# Trust lost later stays lost: no second award.
+	gs.change_credibility(-10)
+	_advance_morning(gs, 13)
+	return "" if gs.credibility == goal - 10 else "Later mornings must not award again, got %d." % gs.credibility
+
+
+func test_passing_above_accredited_changes_no_credibility() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		for points: int in [_band_min(gs, "Accredited"), 80, 100]:
+			gs.master_audit_passed = false
+			gs.master_audit = { "status": "running", "start_day": 11, "days_done": 1, "cooldown_until": 0, "passed_day": -1 }
+			gs.credibility = points
+			gs._run_master_audit(12)
+			if not gs.master_audit_passed or gs.credibility != points:
+				return "Passing at %d must leave it, got %d." % [points, gs.credibility]
+		return "")
+
+
+func test_old_passed_save_loads_unchanged() -> String:
+	return _run(_check_old_passed_save)
+
+
+func _check_old_passed_save(gs: GameStateScript) -> String:
+	# Passed under the old rule, then trust and the streak fell.
+	gs.master_audit_passed = true
+	gs.master_audit = { "status": "passed", "start_day": 5, "days_done": 2, "cooldown_until": 0, "passed_day": 6 }
+	gs.credibility = 45
+	gs.clean_audit_streak = 0
+	var loaded: GameStateScript = _clean_farm()
+	var err: String = loaded.farm_from_dict(gs.farm_to_dict())
+	_advance_morning(loaded, 11)
+	var ok: bool = err == "" and loaded.master_audit_passed and loaded.credibility == 45 \
+			and loaded.master_audit == gs.master_audit
+	var got: String = "err='%s' credibility=%d audit=%s" % [err, loaded.credibility, loaded.master_audit]
+	loaded.free()
+	return "" if ok else "A save that already passed must load unchanged: %s" % got
+
+
+func test_guest_request_and_count_follow_the_host() -> String:
+	return _run(_check_guest_gate)
+
+
+func _check_guest_gate(gs: GameStateScript) -> String:
+	gs.credibility = _band_min(gs, "Trusted")
+	var held: int = GameStateScript.MASTER_AUDIT_CLEAN_STREAK - 1
+	gs.clean_audit_streak = held
+	var refused: String = str(FarmCommands.execute(GUEST, &"ask_master_audit", []))
+	if not refused.contains("(%d so far)" % held) or not gs.master_audit.is_empty():
+		return "The host must refuse a guest's early ask with the count: '%s'" % refused
+	# The guest's farm carries the host's streak, on joining and on every update.
+	var joined: GameStateScript = _clean_farm()
+	var updated: GameStateScript = _clean_farm()
+	var first: PackedByteArray = FarmSync.capture(gs)
+	gs.clean_audit_streak = 0
+	var second: PackedByteArray = FarmSync.capture(gs)
+	FarmCommands.guest = true
+	var problem: String = FarmSync.join(first, joined) + FarmSync.update(first, updated)
+	var texts: Array[String] = [joined.master_audit_button_text(), updated.master_audit_button_text()]
+	problem += FarmSync.update(second, updated)
+	texts.append(updated.master_audit_button_text())
+	FarmCommands.guest = false
+	joined.free()
+	updated.free()
+	if problem != "" or texts != ([_count_text(held), _count_text(held), _count_text(0)] as Array[String]):
+		return "A guest's button must show the host's count: '%s' %s" % [problem, texts]
+	gs.clean_audit_streak = GameStateScript.MASTER_AUDIT_CLEAN_STREAK
+	var booked: String = str(FarmCommands.execute(GUEST, &"ask_master_audit", []))
+	return "" if booked == "" and gs.master_audit.get("status") == "booked" else "A guest's ask must book by the same rules: '%s'" % booked
