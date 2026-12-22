@@ -161,6 +161,18 @@ func test_the_pads_keys_type_the_name() -> String:
 		return "" if not page._keyboard.visible else "Signed, the keys go away.")
 
 
+## The bill of sale has a line more once there is a flag up there, also while it is open.
+func test_the_bill_of_sale_tells_the_first_landing() -> String:
+	return await _open(SIGNED, func(page: LotsPage, _list: LongListUI) -> String:
+		if page._deed_lines["landing"].visible:
+			return "Nobody has been there yet."
+		GameState.own_moon = SIGNED.merged({ "first_landing": { "day": 66, "who": ["Ada"] } })
+		GameState.own_moon_changed.emit()
+		if not page._deed_lines["landing"].visible or not page._deed_lines["landing"].text.contains("66"):
+			return "The day of the first landing: '%s'." % page._deed_lines["landing"].text
+		return "")
+
+
 func test_the_page_fits_at_each_text_size() -> String:
 	var problems: PackedStringArray = []
 	for size: float in GameSettings.TEXT_SIZES:

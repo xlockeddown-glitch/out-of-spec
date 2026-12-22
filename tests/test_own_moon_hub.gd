@@ -102,6 +102,8 @@ func test_every_spot_is_level_and_has_room() -> String:
 	for need: String in ["Ship", "Console", "Hut", "Garden", "Hall", "Observatory"]:
 		if not OwnMoonGround.LEVELS.has(need):
 			return "%s has no place." % need
+		if float(OwnMoonGround.LEVELS[need][1]) < (1.2 if need == "Console" else 2.0):
+			return "%s has no room to build on." % need
 	return ""
 
 
@@ -349,6 +351,8 @@ func test_nothing_floats_and_only_two_things_are_solid() -> String:
 					return "%s is at %s." % [spot, at]
 			if not is_equal_approx(hub.shuttle.position.y, hub._spots()["Ship"].y):
 				return "The shuttle stands on it."
+			if not is_equal_approx(hub.flag.position.y, hub._spots()["Flag"].y):
+				return "The flag stands on it."
 			for body: Node in hub.find_children("*", "StaticBody3D", true, false):
 				if body.name != "Ground" and not hub.shuttle.is_ancestor_of(body) and not hub.get_node("ConsoleDesk").is_ancestor_of(body):
 					return "%s is solid." % hub.get_path_to(body)

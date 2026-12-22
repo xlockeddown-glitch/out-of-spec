@@ -321,6 +321,13 @@ func test_a_save_up_there_opens_up_there() -> String:
 	return problem
 
 
+## Both ways are a flight on the screen, with a landing at the end, as to the other moons.
+func test_the_way_there_and_back_is_a_flight() -> String:
+	if not SceneSwitcher.is_flight(SceneSwitcher.FARM_SCENE, SceneSwitcher.OWN_MOON_SCENE) or not SceneSwitcher.is_flight(SceneSwitcher.OWN_MOON_SCENE, SceneSwitcher.FARM_SCENE):
+		return "The shuttle lands at both ends."
+	return ""
+
+
 func test_a_wrong_row_is_no_trip() -> String:
 	for bad: Dictionary in [{ "moon": Shuttle.OWN, "ends_at": 9.0, "expedition": true }, { "moon": Shuttle.OWN }, { "moon": Shuttle.OWN, "ends_at": -1.0 }]:
 		if Shuttle.trip_shape_problem(bad) == "":
