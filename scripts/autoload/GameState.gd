@@ -790,6 +790,8 @@ var olympus_markers: Dictionary = {}
 ## Host only, not saved or synced: the cold of players who left the caves, kept for the grace
 ## (IceDepth.COLD_GRACE_HOURS): player id -> [their cold_since stamp, the elapsed_days they left].
 var _cold_kept: Dictionary = {}
+## Host only, not saved: the cold zone a farm was opened in, until the host's first place is heard ("" = none).
+var _cold_opened_in: String = ""
 ## Host: player id -> Time.get_ticks_msec() of their last accepted belt miss (not saved).
 var _belt_miss_at: Dictionary = {}
 ## Host-run, saved and synced: player id -> { claim depth: last debris pass judged today }.
@@ -1758,7 +1760,7 @@ const NOT_SAVED: Array[String] = [
 	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2547,8 +2549,10 @@ func farm_from_dict(data: Dictionary) -> String:
 	_coffee_tickets.clear()
 	_fish_last_bite.clear()
 	_in_transit.clear()
+	var cold_left: Array = _cold_left_with()
 	_prune_cold()
 	_cold_kept.clear()
+	_keep_cold_on_opening(cold_left)
 	_belt_miss_at.clear()
 	_tractor_walked_m = 0.0
 	_tractor_start = Vector3.INF
@@ -9029,6 +9033,10 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
+	if player_id == local_player_id and _cold_opened_in != "":
+		if place != _cold_opened_in:
+			_cold_kept.erase(player_id)  # the farm opened somewhere else: nothing to go on from
+		_cold_opened_in = ""
 	_track_cold(player_id, was_place)
 	SurveyCase.arrived(self, place)  # slice 406: Orin's call
 	HutCase.tidy(self)
@@ -9128,6 +9136,33 @@ func _track_cold(player_id: String, was_place: String) -> void:
 		_cold_kept[player_id] = [float(cold_since[player_id]), now, was_place]
 		cold_since.erase(player_id)
 		ice_changed.emit()
+
+
+## Host, as a farm opens: the stamp the host's own player was saved with, as _cold_kept holds one
+## ([stamp, now, zone]), or []. The save has a stamp only for someone who was down there, so a rover
+## that waits below while its player is home gives none. Nor does one of another day, or to come.
+func _cold_left_with() -> Array:
+	if FarmCommands.guest or not cold_since.has(local_player_id):
+		return []
+	var zone: String = rover_zone if rover_in_tunnels else ""
+	if shuttle_trips.has(local_player_id):
+		zone = str(shuttle_trips[local_player_id]["moon"])
+	var since: float = cold_since[local_player_id]
+	var now: float = GameClock.elapsed_days
+	return [since, now, zone] if _is_cold_place(zone) and since <= now and floori(since) == floori(now) else []
+
+
+## Host, as a farm opens: no time passes while the game is closed, so if the host's first place is the
+## zone they were saved in, their cold goes on from where it was (_track_cold), as after a hop out.
+## A trip's Olympus finds are not saved, so heat that runs out after this takes nothing back.
+func _keep_cold_on_opening(left: Array) -> void:
+	_cold_opened_in = ""
+	if left.is_empty():
+		return
+	_cold_kept[local_player_id] = left
+	_cold_opened_in = left[2]
+	_olympus_overloaded.erase(local_player_id)
+	_olympus_trip_finds.erase(local_player_id)
 
 
 ## Host: checks every player currently in the Olympus Mons caves for heat overload (100 %).
