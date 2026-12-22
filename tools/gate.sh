@@ -138,8 +138,9 @@ declare -A pid_of
 running() { jobs -rp | wc -l | tr -d ' '; }
 
 # memory_state: "<free kB> <test runs going>" from Windows, or nothing if it cannot be read.
+# The Windows console build of Godot starts a second Godot process, so a run counts once, by its parent.
 memory_state() {
-	powershell.exe -NoProfile -NonInteractive -Command '$m = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; $n = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like "Godot*" -and $_.CommandLine -like "*run_tests.gd*" }).Count; Write-Output ($m.ToString() + " " + $n)' \
+	powershell.exe -NoProfile -NonInteractive -Command '$m = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory; $p = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like "Godot*" -and $_.CommandLine -like "*run_tests.gd*" }); $ids = @($p | ForEach-Object { $_.ProcessId }); $n = @($p | Where-Object { $ids -notcontains $_.ParentProcessId }).Count; Write-Output ($m.ToString() + " " + $n)' \
 		2>/dev/null </dev/null | tr -d '\r' | tail -n 1
 }
 tests_started=0
@@ -210,7 +211,7 @@ tree_check() {
 	out=$(git status --porcelain --untracked-files=all 2>/dev/null) || t_ok=0
 	if [ $t_ok = 1 ]; then
 		t_tracked=$(printf '%s\n' "$out" | grep -v '^??' | grep -c .)
-		t_loadable=$(printf '%s\n' "$out" | grep -ciE '^\?\? .*\.(gd|tscn|tres|json|gdshader)"?$')
+		t_loadable=$(printf '%s\n' "$out" | grep -ciE '^\?\? .*\.(gd|tscn|tres|res|scn|json|csv|cfg|gdshader|gdshaderinc|png|jpg|jpeg|webp|svg|glb|gltf|obj|ogg|wav|mp3|ttf|otf|woff2?)"?$')
 		t_other=$(($(printf '%s\n' "$out" | grep -c '^??') - t_loadable))
 	fi
 	t_block=$((t_tracked + t_loadable))
@@ -333,12 +334,12 @@ echo "took $((SECONDS / 60)) min $((SECONDS % 60)) s, logs in $run"
 tree_check
 echo "commit $head"
 echo "$t_text"
+git status --porcelain --untracked-files=all 2>/dev/null | cut -c1-200 | head -n 10 | sed 's/^/    /'
 tree_bad=0
 if [ $start_ok = 0 ] || [ $t_ok = 0 ] || [ "$head" = unknown ] || [ $t_block -ne 0 ] || [ "$head" != "$start_head" ]; then
 	tree_bad=1
 	[ "$head" = "$start_head" ] || echo "the commit changed during the run (it started at $start_head)"
 	[ "$t_text" = "$start_text" ] || echo "the tree changed during the run (it started as: $start_text)"
-	git status --porcelain --untracked-files=all 2>/dev/null | cut -c1-200 | head -n 10 | sed 's/^/    /'
 fi
 subset="${only:+ (SUBSET, NOT A FULL GATE)}"
 if [ $incomplete -ne 0 ]; then echo "GATE INCOMPLETE$subset"; exit 3; fi
