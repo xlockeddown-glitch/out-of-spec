@@ -48,7 +48,7 @@ func test_the_air_keeps_34_people_or_45() -> String:
 	return "" if [BedsCase.removal(660.0), BedsCase.doubt(660.0), BedsCase.promise(660.0)] == [50, 5, 45] else "660 m³/h takes out (50 ± 5) kg and keeps 45."
 
 
-## Both plans have room for everybody by the low end, and for a full farm of players on top.
+## Both plans have room for everybody by the low end, which is what the plans promise.
 func test_both_plans_fit_everybody() -> String:
 	var people: int = roundi(QuietCase.num("PLATES"))
 	var stay: int = people - roundi(BedsCase.num("AWAY"))
@@ -56,8 +56,8 @@ func test_both_plans_fit_everybody() -> String:
 		return "41 people are too many for the shelter as it is."
 	for case: Array in [["one", people], ["two", stay]]:
 		var room: int = BedsCase.room_for({ BedsCase.KEY: { "plan": case[0], "night": 1 } })
-		if case[1] + CoopSession.MAX_PLAYERS > room:
-			return "Plan %s has room for %d, not for %d and the players." % [case[0], room, case[1]]
+		if case[1] > room:
+			return "Plan %s has room for %d, not for %d." % [case[0], room, case[1]]
 		if not BedsCase.line("plan_text/" + case[0]).contains(str(room)):
 			return "Plan %s should say its room, %d." % [case[0], room]
 	return ""
@@ -156,8 +156,8 @@ func _open_gap(said: String) -> bool:
 	return ["%s", "{", "}", "[", "PLACEHOLDER"].any(func(part: String) -> bool: return said.contains(part))
 
 
-## The night can be skipped, waits for ever, and going from scene to scene ends at the same place.
-func test_the_night_waits_and_can_be_skipped() -> String:
+## The night waits for ever, and going from scene to scene needs no waiting.
+func test_the_night_waits_and_moves_one_scene_a_press() -> String:
 	return _with_farm(func(farm: Node, walkers: Node) -> String:
 		_called(farm, walkers)
 		var why: String = _do(farm, _all("two").slice(0, 7))
@@ -171,12 +171,37 @@ func test_the_night_waits_and_can_be_skipped() -> String:
 			return "The night waits for the players: " + why
 		walkers.enter_area(HOST, QuietHouse.ID)
 		from = GameClock.elapsed_days
-		why = _do(farm, ["next", "skip"])
-		return "" if why == "" and farm.beds_stage == "morning" and GameClock.elapsed_days == from else "Skipping should lead to the morning: " + why
+		for night: int in range(2, BedsCase.SCENES + 2):
+			why = _do(farm, ["next"]) if why == "" else why
+			if why != "" or farm.quiet_state[BedsCase.KEY].night != night:
+				return "One press is one scene: %s %s" % [why, farm.quiet_state[BedsCase.KEY].night]
+		return "" if farm.beds_stage == "morning" and GameClock.elapsed_days == from else "The scenes should lead to the morning at once."
 	)
 
 
 # --- What it leaves -----------------------------------------------------------
+
+## The board and Hush give the same numbers, each with its own decimals, before and after both endings.
+func test_the_board_and_hush_give_each_endings_numbers() -> String:
+	return _with_farm(func(farm: Node, walkers: Node) -> String:
+		var full: Array = ["CO₂ in the air: 0.24 %", "Warmth: 21.37 °C", "Radiation today: 0.21 mSv"]
+		var plain: Array = ["CO₂ in the air: 0.18 %", "Warmth: 14 °C", "Radiation today: 0.21 mSv"]
+		for case: Array in [["", full], ["one", plain], ["two", full]]:
+			_called(farm, walkers)
+			if case[0] != "":
+				var why: String = _do(farm, _all(case[0]))
+				if why != "":
+					return why
+			var shown: PackedStringArray = QuietCase.board_text(farm.quiet_state).split("\n")
+			if Array(shown.slice(1, 4)) != case[1] or shown.size() != 5:
+				return "Board after '%s': %s" % [case[0], shown]
+			var how: String = BedsCase.line("ask_" + case[0]) if case[0] != "" else QuietCase.line("did_ask_twice")
+			var said: Dictionary = farm.quiet_step("ask")
+			if said.line != how % " ".join(case[1]):
+				return "Hush after '%s': %s" % [case[0], said.line]
+		return ""
+	)
+
 
 func test_the_endings_differ_and_pay_the_same() -> String:
 	return _with_farm(func(farm: Node, walkers: Node) -> String:

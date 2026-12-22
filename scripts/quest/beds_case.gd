@@ -18,7 +18,7 @@ const KEYS: Array[String] = ["places", "philippa", "bertram", "hush", "plan", "b
 const STAGES: Array[String] = ["", "called", "counted", "placed", "heard", "chosen", "night", "morning", "settled"]
 ## The stage each job is done at.
 const JOBS: Dictionary[String, String] = { "beds": "called", "hear_philippa": "placed", "hear_bertram": "placed", "hear_hush": "placed",
-	"plan_one": "heard", "plan_two": "heard", "ready": "chosen", "next": "night", "skip": "night", "hand_out": "morning" }
+	"plan_one": "heard", "plan_two": "heard", "ready": "chosen", "next": "night", "hand_out": "morning" }
 const QUESTION: String = "places"
 ## The night's scenes. `night` counts them from 1, and one more is the morning.
 const SCENES: int = 5
@@ -143,9 +143,7 @@ static func page(farm: Node, station: String, day: int) -> Dictionary:
 	var stage: String = stage_of(farm)
 	var jobs: Array[String] = []
 	if stage == "night":
-		jobs.append("next")
-		if int(card_of(state).night) < SCENES:
-			jobs.append("skip")
+		jobs.append("next")  # One scene for everybody. No press jumps the whole night for the others.
 		return { "said": scene_text(state), "jobs": jobs }
 	var said: String = _by_plan("pages/%s/%s" % [stage, station], state)
 	if stage == "settled" and said == "":
@@ -208,8 +206,8 @@ static func do_step(farm: Node, job: String) -> Dictionary:
 		"ready":
 			card.night = 1
 			return QuietCase._done(farm, line("did_ready"), "ring")
-		"next", "skip":
-			card.night = int(card.night) + 1 if job == "next" else SCENES + 1
+		"next":
+			card.night = int(card.night) + 1
 			return QuietCase._done(farm, line("did_morning" if int(card.night) > SCENES else "did_next"), "good" if int(card.night) > SCENES else "page")
 		"hand_out":
 			card.given = true

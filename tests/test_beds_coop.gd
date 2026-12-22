@@ -54,7 +54,7 @@ func test_two_at_once_make_one_choice() -> String:
 		if answers.filter(func(answer: Dictionary) -> bool: return answer.line == QuietCase.line("moved_on")).size() != 1:
 			return "The other should hear that it moved on: %s" % [answers]
 		var plan: String = farm.beds_plan
-		for job: String in ["ready", "next", "skip", "hand_out"]:
+		for job: String in ["ready", "next", "next", "next", "next", "next", "hand_out"]:
 			step = farm.quiet_state.step
 			answers = net._race(one, two, &"quiet_step", [job, step])
 			if answers.filter(func(answer: Dictionary) -> bool: return answer.ok).size() != 1 or farm.quiet_state.step != step + 1:
@@ -102,7 +102,10 @@ func test_a_player_outside_or_gone_is_neither_harmed_nor_stuck() -> String:
 		CoopSession.players.assign(net._host_end.players)
 		_quiet._host_walkers().forget()
 		_quiet._host_walkers().enter_area(host, QuietHouse.ID)
-		why = _case._do(farm, ["skip", "hand_out"])
+		while why == "" and farm.beds_stage == "night":
+			why = _case._do(farm, ["next"])
+		if why == "":
+			why = _case._do(farm, ["hand_out"])
 		return "" if why == "" and farm.beds_stage == "settled" else "The host should finish alone: " + why
 	)
 

@@ -62,12 +62,12 @@ func test_the_quest_can_be_played_with_the_buttons() -> String:
 		why = await _ui._press(world, screen, "plan_two", ["ready"])
 		if why != "" or GameState.beds_plan != "two":
 			return "Two presses choose: " + why
-		why = await _ui._press(world, screen, "ready", ["next", "skip"])
+		why = await _ui._press(world, screen, "ready", ["next"])
 		for scene_no: int in range(2, BedsCase.SCENES + 1):
 			if why == "" and (not screen._said.text.length() > 20 or not room._shelter.visible):
 				why = "The night should show."
 			if why == "":
-				why = await _ui._press(world, screen, "next", ["next", "skip"] if scene_no < BedsCase.SCENES else ["next"])
+				why = await _ui._press(world, screen, "next", ["next"])
 		if why == "":
 			why = await _ui._press(world, screen, "next", [])
 		if why != "" or GameState.beds_stage != "morning" or room._shelter.visible:
@@ -182,7 +182,9 @@ func test_a_day_may_end_in_the_night() -> String:
 		await world._frames(3)
 		if GameClock.get_day_index() == day or GameState.quiet_state != held or not room._shelter.visible or not is_instance_valid(screen):
 			return "The night should wait through the morning."
-		var why: String = await _ui._press(world, screen, "skip", [])
+		var why: String = await _ui._press(world, screen, "next", ["next"])
+		while why == "" and GameState.beds_stage == "night":
+			why = await _ui._press(world, screen, "next", ["next"] if GameState.quiet_state[BedsCase.KEY].night < BedsCase.SCENES else [])
 		if why != "" or GameState.beds_stage != "morning":
 			return "The player goes on from there: " + why
 		screen.close()

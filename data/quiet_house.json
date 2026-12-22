@@ -44,7 +44,7 @@
       "text": "Warmth: %s °C",
       "value": 21.37,
       "lived_one": 14.0,
-      "lived_decimals": 0
+      "lived_one_decimals": 0
     },
     {
       "text": "Radiation today: %s mSv",

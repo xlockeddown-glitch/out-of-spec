@@ -137,9 +137,9 @@ static func board_text(state: Dictionary) -> String:
 ## The numbers themselves. A house that has been through the storm may have its own.
 static func _board_rows(state: Dictionary, decimals: int) -> String:
 	var rows: PackedStringArray = []
+	var own: String = "lived_" + BedsCase.lived(state)
 	for row: Dictionary in DataManager.get_value(TABLE, "board", []):
-		var plan: String = BedsCase.lived(state)
-		rows.append(str(row.text) % say(float(row.get("lived_" + plan, row.value)), int(row.get("lived_decimals", decimals)) if plan != "" else decimals))
+		rows.append(str(row.text) % say(float(row.get(own, row.value)), int(row.get(own + "_decimals", decimals))))
 	return "\n".join(rows)
 
 
