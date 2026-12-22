@@ -363,6 +363,8 @@ static func _boulder_hit(cell: Vector2i, world_seed: int) -> bool:
 
 static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
 	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
+	if rect.intersects(BuyingMeter.FOOTPRINT):  # slice 407
+		return true
 	for solid: Rect2 in _yard_solids(world_seed):
 		if rect.intersects(solid):
 			return true
@@ -377,6 +379,7 @@ static func _yard_solids(world_seed: int) -> Array[Rect2]:
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append_array(FarmYard.landmark_footprints().values())
 	out.append(RiverPumpSite.STATION)  # slice 389
+	out.append_array(BuyingMeter.solid_rects())  # slice 407
 	for sign_data: Dictionary in ExitSignposts.signs():
 		out.append(_box_rect(sign_data["at"], Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M))
 	for id: StringName in RoadLamps.lamp_ids():

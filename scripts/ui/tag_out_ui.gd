@@ -1,0 +1,231 @@
+class_name TagOutUI
+extends Control
+## Tag Out (story acts, slice 410): every instrument in service with its sticker, to hang
+## the red DO NOT USE tag on or take it off. The first click on an untagged one says what
+## will wait while it is tagged; a second click on that row tags it. Taking a tag off is
+## one click. Esc or BACK takes the question back, then closes.
+##
+## It shows due days and tags only, never whether an instrument has drifted.
+
+const TEXT: Color = ScopeTheme.INK
+const DIM: Color = ScopeTheme.INK_MUTED
+## The scroll's height, as a share of the screen's [PLACEHOLDER].
+const SCROLL_SHARE: float = 0.4
+
+var _rows: VBoxContainer
+var _scroll: ScrollContainer
+var _note: Label
+var _close_button: Button
+var _glyph: Label
+## The instrument clicked once and not yet confirmed, or "".
+var _asked: String = ""
+## A tag has been asked of the host and its answer has not come.
+var _waiting: bool = false
+var _blocked_before: bool = false
+
+
+## The rows: every instrument and standard in service. A row: id, name, sticker, tagged,
+## and away (at OIRM, so there is nothing here to hang a tag on).
+static func rows(farm: Node, day: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in farm.bench_unit_ids() + farm.standard_ids():
+		out.append({
+			"id": id,
+			"name": farm.instrument_name(id, true),
+			"sticker": TagOut.sticker(farm, id, day),
+			"tagged": farm.is_tagged(id),
+			"away": farm.at_oirm.has(id),
+		})
+	return out
+
+
+## One row's button, as it is before any click [PLACEHOLDER wording].
+static func row_text(row: Dictionary) -> String:
+	if row["tagged"]:
+		return "%s: %s. %s.  TAKE THE TAG OFF" % [row["name"], TagOut.TAG, row["sticker"]]
+	return "%s: %s.%s" % [row["name"], row["sticker"], "" if row["away"] else "  TAG OUT"]
+
+
+## The row the player has clicked once.
+static func confirm_text(row: Dictionary) -> String:
+	return "Tag %s %s?  CONFIRM" % [row["name"], TagOut.TAG]
+
+
+func _ready() -> void:
+	add_to_group(QuestsUI.MODAL_GROUP)
+	theme = ScopeTheme.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = ScopeTheme.SHELL
+	panel.custom_minimum_size = Vector2(760, 0)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 12)
+	panel.add_child(column)
+	var header := PanelContainer.new()
+	header.theme_type_variation = ScopeTheme.HEADER
+	var title := Label.new()
+	title.text = "TAG OUT"
+	title.theme_type_variation = ScopeTheme.TITLE
+	title.add_theme_font_size_override(&"font_size", 30)
+	header.add_child(title)
+	column.add_child(header)
+	var glass := PanelContainer.new()
+	glass.theme_type_variation = ScopeTheme.GLASS
+	column.add_child(glass)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override(&"separation", 8)
+	glass.add_child(inner)
+	inner.add_child(ScopeTheme.label("A tagged instrument is out of use: it adds nothing to Drift Exposure, and what reads it waits.", DIM, 16)) # [PLACEHOLDER]
+	_scroll = ScrollContainer.new()
+	_scroll.name = &"InstrumentsScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	inner.add_child(_scroll)
+	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override(&"separation", 6)
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_rows)
+	_note = ScopeTheme.label("", TEXT, 18)
+	_note.name = &"Note"
+	inner.add_child(_note)
+	_close_button = ScopeTheme.button("BACK  (%s)" % Controls.key_label(&"ui_cancel"), 20)
+	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_close_button.pressed.connect(step_back)
+	_glyph = ScopeTheme.badge(&"ui_cancel")
+	_close_button.add_child(_glyph)
+	column.add_child(_close_button)
+	for changed: Signal in [GameState.drift_exposure_changed, GameState.oirm_changed, GameState.lab_changed]:
+		changed.connect(_on_changed)
+	GameState.calibration_recorded.connect(_on_changed.unbind(1))
+	GameState.farm_loaded.connect(_on_farm_loaded)
+	hide()
+
+
+func _exit_tree() -> void:
+	if visible:
+		RoverController.input_blocked = _blocked_before
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		ScopeTheme.refresh_badge(_glyph)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if PlaytestNotes.is_typing():
+		return
+	var toggled: bool = event.is_action_pressed(&"open_tags")
+	if not visible:
+		if toggled and not QuestsUI.other_panel_open(get_tree(), self):
+			get_viewport().set_input_as_handled()
+			open()
+		return
+	if toggled or event.is_action_pressed(&"ui_cancel"):
+		step_back()
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	_asked = ""
+	_note.text = ""
+	if not visible:
+		_blocked_before = RoverController.input_blocked
+		RoverController.input_blocked = true
+	if is_inside_tree():
+		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
+	_refresh()
+	show()
+	_scroll.scroll_vertical = 0
+	_close_button.grab_focus()
+
+
+## Esc and BACK: takes back a tag that waits for its second click, else closes.
+func step_back() -> void:
+	if _asked != "":
+		_asked = ""
+		_note.text = ""
+		_refresh()
+		_close_button.grab_focus()
+	elif visible:
+		hide()
+		RoverController.input_blocked = _blocked_before
+
+
+func _on_farm_loaded() -> void:
+	_asked = ""
+	_note.text = ""
+	_on_changed()
+
+
+func _on_changed() -> void:
+	if visible:
+		_refresh()
+
+
+func _refresh() -> void:
+	# The row that has focus is about to be freed: remember which it is.
+	var focused: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var was: String = str(focused.get_meta(&"row", "")) if focused != null and focused.get_parent() == _rows else ""
+	for child: Node in _rows.get_children():
+		_rows.remove_child(child)
+		child.queue_free()
+	var listed: Array[Dictionary] = rows(GameState, GameClock.get_day_index())
+	# Tagged by the other player, or sent to OIRM, since the first click: nothing to confirm.
+	if _asked != "" and not listed.any(func(row: Dictionary) -> bool:
+			return row["id"] == _asked and not row["tagged"] and not row["away"]):
+		_asked = ""
+		_note.text = ""
+	for row: Dictionary in listed:
+		var id: String = row["id"]
+		var button: Button = ScopeTheme.button(confirm_text(row) if id == _asked else row_text(row), 18)
+		button.disabled = row["away"] and not row["tagged"]
+		button.set_meta(&"row", id)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if row["tagged"]:
+			button.add_theme_color_override(&"font_color", ScopeTheme.CARD_ALERT)
+			button.pressed.connect(_set_tag.bind(id, false))
+		elif id == _asked:
+			button.pressed.connect(_set_tag.bind(id, true))
+		else:
+			button.pressed.connect(_ask.bind(id))
+		_rows.add_child(button)
+	if was == "" or not visible:
+		return
+	for child: Node in _rows.get_children():
+		if str(child.get_meta(&"row", "")) == was and not (child as Button).disabled:
+			(child as Button).grab_focus()
+			return
+	_close_button.grab_focus()
+
+
+## The first click: says what will wait. Nothing is tagged until the second.
+func _ask(instrument_id: String) -> void:
+	if _waiting:
+		return
+	_asked = instrument_id
+	_note.text = "While it is tagged: " + TagOut.warning(GameState, instrument_id)
+	_refresh()
+
+
+func _set_tag(instrument_id: String, on: bool) -> void:
+	if _waiting:
+		return
+	_waiting = true
+	_asked = ""
+	var problem: Variant = await FarmCommands.request(&"set_tag_out", [instrument_id, on])
+	_waiting = false
+	if not problem is String:
+		_note.text = "The host gave no answer."
+	elif problem != "":
+		_note.text = problem
+	elif on:
+		_note.text = "Tagged. %s" % TagOut.tag_text(GameState, instrument_id, GameClock.get_day_index())
+	else:
+		_note.text = "The tag is off. %s is back in use." % GameState.instrument_name(instrument_id, true)
+	_refresh()

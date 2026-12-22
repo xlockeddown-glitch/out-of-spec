@@ -42,6 +42,9 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	var band: int = GameState.steering.get_observed_band() if GameState.steering else DriftingSensor.Band.IN_BAND
 	var color: Color = DriftingSensor.band_color(band)
+	if GameState.is_tagged(GameState.STEERING_ID):
+		band = DriftingSensor.Band.IN_BAND  # steady, and in no band's color
+		color = Color.DIM_GRAY
 	var lit: bool = band != DriftingSensor.Band.OUT_OF_TOLERANCE or fmod(_time * BLINK_HZ, 1.0) < 0.5
 	_mat.albedo_color = color
 	_mat.emission = color if lit else Color.BLACK

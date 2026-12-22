@@ -342,6 +342,7 @@ func _on_driven(player_id: String, rover_id: String, pose: Array, now: int = Tim
 	farm.park_rover(rover_id, to)
 	_sample_biome(rover_id, to.origin, pose[4])
 	farm.watch_sentinel(rover_id, to.origin, pose[4])
+	farm.watch_vents(rover_id, to.origin, player_id)
 	# A rover in the host's own scene looks for the relay itself.
 	if now - _here_at.get(rover_id, -STILL_MS) >= STILL_MS:
 		farm.set_rover_uplink(rover_id, pose[5])

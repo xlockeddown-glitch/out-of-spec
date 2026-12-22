@@ -48,9 +48,14 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
+	# The title sits on the terracotta header strip, as on the other panels: its light ink would vanish on the cream shell.
+	var header := PanelContainer.new()
+	header.theme_type_variation = ScopeTheme.HEADER
 	_title = Label.new()
 	_title.theme_type_variation = ScopeTheme.TITLE
-	column.add_child(_title)
+	_title.add_theme_font_size_override(&"font_size", 50)
+	header.add_child(_title)
+	column.add_child(header)
 	if _log_mode:
 		_build_log(column)
 	else:
@@ -72,13 +77,13 @@ func _build_log(column: VBoxContainer) -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
 	for line: Dictionary in Fishing.log_lines(GameState, player):
-		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if bool(line["known"]) else "???", ScopeTheme.INK if bool(line["known"]) else ScopeTheme.INK_MUTED, 18)
+		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if bool(line["known"]) else "???", ScopeTheme.CARD_INK if bool(line["known"]) else ScopeTheme.CARD_INK_MUTED, 18)
 		rows.add_child(label)
 
 
 func _build_bar(column: VBoxContainer) -> void:
 	_title.text = Fishing.spot_name(_spot).to_upper()
-	_info = ScopeTheme.label("Casting...", ScopeTheme.INK, 20)
+	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
 	column.add_child(_info)
 	_track = Control.new()
 	_track.custom_minimum_size = BAR_SIZE

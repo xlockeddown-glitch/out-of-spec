@@ -75,6 +75,7 @@ func _ready() -> void:
 	GameState.calibration_recorded.connect(_on_benches_changed.unbind(1))  # carries the record
 	GameState.upgrades_changed.connect(_on_benches_changed)
 	GameState.oirm_changed.connect(_on_benches_changed)
+	GameState.drift_exposure_changed.connect(_on_benches_changed)
 	GameState.quests_changed.connect(_on_benches_changed)
 	GameState.robots_changed.connect(_on_benches_changed)
 	column.add_child(_close_button)
@@ -279,6 +280,8 @@ func _refresh_benches() -> void:
 		if sensor != null:
 			due = DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today) else "Due day %d" % sensor.cal_due_day
 		var line: String = "%s  ·  %s" % [GameState.instrument_name(id, true), due]
+		if GameState.is_tagged(id):
+			line += "  ·  tagged %s, calibrating takes the tag off" % TagOut.TAG
 		if problem != "":
 			line += "  ·  " + problem
 		var label: Label = _bench_labels[id]

@@ -111,7 +111,9 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _barrel_site: BarrelSite  # slice 385
+var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
+const SURVEY_HINT_M: float = 60.0  # [PLACEHOLDER] how near the survey's next spot shows in the hint line
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
 var _claim_used: String = ""
 var _claim_asking: bool = false
@@ -259,8 +261,11 @@ func _ready() -> void:
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
+	_buying_meter = BuyingMeter.build()  # slice 407: BNH's meter by the notice board
+	$WorldView/WorldViewport/World.add_child(_buying_meter)
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
+	$WorldView/WorldViewport/World.add_child(SurveyPins.new())  # slice 406: refreshes itself
 	_build_ice_ramp()
 	_build_valles_road()
 	_build_olympus_track()
@@ -439,6 +444,11 @@ func _ready() -> void:
 	_hud.get_parent().add_child(pause)
 	_hud.get_parent().move_child(pause, 0)
 	_hud.get_parent().add_child(SkillsUI.new())
+	_hud.get_parent().add_child(TagOutUI.new())
+	# The red tags, on the instruments that stand on the farm [PLACEHOLDER spots].
+	RedTag.hang($WorldView/WorldViewport/World/SoilProbeModel, GameState.SOIL_PROBE_ID, Vector3(0.0, 1.3, -0.25), 1.6)
+	RedTag.hang($WorldView/WorldViewport/World/HangingFieldScalePost, GameState.HANGING_SCALE_ID, Vector3(0.18, 1.0, 0.2), 1.4)
+	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, Vector3(1.92, 2.35, 1.92), 4.0, 45.0)
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
@@ -730,7 +740,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _door_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target(), _short_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -918,6 +928,58 @@ func _barrel_target() -> Dictionary:
 		use.barrel = "load"
 		use.verb = MarmaladeRun.line("verb_load")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
+
+
+## Slice 406: E at one of Orin's crosses, a pin's foot, the mark or the open tin.
+func _survey_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not SurveyCase.open(GameState):
+		return {}
+	var use: Dictionary = SurveyCase.use_at(GameState.survey_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "survey": use["survey"]}
+
+
+func _use_survey(job: String) -> void:
+	var answer: Variant
+	match job:
+		"sight":
+			answer = await FarmCommands.request(&"survey_sight")
+		"foot":
+			answer = await FarmCommands.request(&"survey_look")
+		"dig":
+			answer = await FarmCommands.request(&"survey_dig")
+		_:
+			SurveyUI.open_for(self)
+			return
+	if not is_inside_tree():
+		return
+	_hud.push_log(WellUI.said_by(answer))
+	if job == "dig" and bool(GameState.survey_state.found):
+		SurveyUI.open_for(self)  # the page is worth reading at once
+
+
+## Which way the next cross or the mark is, for whoever is near it on foot or in their rover.
+func _survey_hint() -> String:
+	if not SurveyCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = SurveyCase.next_spot(GameState.survey_state, me)
+	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M:
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Slice 407: E at BNH's buying meter by the notice board.
+func _short_target() -> Dictionary:
+	if _buying_meter == null or not CoopWalkers.on_foot():
+		return {}
+	var use: Dictionary = BuyingMeter.use_at(GameState.short_stage, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "short": true}
 
 
 ## Slice 405: E on foot at the dome door, once Bram has asked about it.
@@ -1120,7 +1182,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(errand, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _survey_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -1185,6 +1247,9 @@ func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
 
 func _on_drift_changed(drift_deg: float, band: int) -> void:
 	_hud.set_drift(drift_deg, band)
+	if GameState.is_tagged(GameState.STEERING_ID):
+		_last_band = DriftingSensor.Band.IN_BAND  # so it is said afresh once the tag is off
+		return
 	if band == DriftingSensor.Band.OUT_OF_TOLERANCE and _last_band != band:
 		_hud.push_log("SYS: steering exceeds MPE ±%.2f°" % _rover.steering.mpe)
 	_last_band = band
@@ -2073,6 +2138,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
+	elif event.is_action_pressed(&"interact") and str(verb_target().get("survey", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 406: Orin's survey pins
+		_use_survey(str(verb_target()["survey"]))
+	elif event.is_action_pressed(&"interact") and verb_target().has("short") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 407: BNH's buying meter
+		ShortUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()
