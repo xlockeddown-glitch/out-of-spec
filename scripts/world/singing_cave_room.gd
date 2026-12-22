@@ -344,7 +344,7 @@ func _find(nook: int) -> void:
 
 ## The kettle, the folding table and four cups, and Nana Bea until she goes home.
 func _tea_table(gone: bool) -> void:
-	var at := Vector3(0.42, 0, -0.32)
+	var at := Vector3(0.4, 0, 0.22)  # out past the curtain, or its right half hides the cups
 	_part(TunnelLook.cylinder(0.46, 0.05), at + Vector3.UP * 0.62, WOOD)
 	for side: float in [-1.0, 1.0]:
 		_box(at + Vector3(side * 0.02, 0.31, 0), Vector3(0.05, 0.72, 0.05), WOOD, Vector3(0, 45, side * 28.0))
@@ -366,12 +366,13 @@ func _tea_table(gone: bool) -> void:
 		steam.add_puff(Vector3.ZERO, CREAM)
 	_into.add_child(steam)
 	nana = NpcFigure.make(EchoCase.NANA)
-	nana.position = Vector3(-0.42, 0, -0.3)
+	nana.position = Vector3(-0.36, 0, -0.3)
 	nana.rotation.y = PI
 	_into.add_child(nana)
 	var tag := nana.get_node("NameTag") as Label3D
 	tag.pixel_size = 0.01
 	tag.position.y = 1.62
+	tag.no_depth_test = true  # her curtain hangs in front of both ends of it
 	(nana.get_node("MoodIcon") as Node3D).visible = false
 
 

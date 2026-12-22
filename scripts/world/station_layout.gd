@@ -182,7 +182,8 @@ static func site_at(id: String) -> Vector2:
 		"nana_next":
 			return NanaCase.here(NanaCase.of(GameState.second_state))
 		"nana_cave":
-			return EchoCase.mouth(GameState.second_state)
+			var mouth: Vector2 = EchoCase.mouth(GameState.second_state)
+			return mouth if mouth.is_finite() else NanaCase.RADIO_AT  # until she is traced, her set
 		"nana_home":
 			return EchoCase.NANA_AT
 		"on_behalf_next":
