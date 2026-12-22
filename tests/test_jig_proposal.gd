@@ -547,9 +547,9 @@ func test_a_guest_sees_the_same_card_and_no_more() -> String:
 
 func test_the_card_on_the_robots_panel() -> String:
 	var panel: RefCounted = PanelTest.new()
+	# The whole farm goes back: a signed calibration also earns lab XP, which can send Odalys's mug.
+	var kept: Dictionary = SaveGame.snapshot()
 	var held: Dictionary = panel._globals()
-	var kept: Dictionary = { "proposals": GameState.robot_proposals.duplicate(true), "log": GameState.cal_log.size(),
-		"gear": GameState.gear_condition.duplicate(true) }
 	var problem: String = panel._make_released_robot()
 	var ui: RobotsUI = null
 	if problem == "":
@@ -596,8 +596,6 @@ func test_the_card_on_the_robots_panel() -> String:
 			problem = "Accepted, it is signed and gone: %s" % ui._result.text
 	if ui != null:
 		panel._close_ui(ui)
-	GameState.robot_proposals = kept["proposals"]
-	GameState.cal_log.resize(kept["log"])
-	GameState.gear_condition = kept["gear"]
 	panel._put_back(held)
-	return problem
+	var back: String = SaveGame.restore(kept)
+	return problem if problem != "" else back
