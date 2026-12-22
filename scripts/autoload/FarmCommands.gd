@@ -30,7 +30,7 @@ const ACTIONS: Array[StringName] = [
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
 	&"fish_bite", &"fish_reel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
-	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log",
+	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
 	&"answer_jig_proposal", &"set_robot_card_ask",
 	&"adjust_pump_meter", &"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_fuel_can", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads", &"calibrate_fuel_gauge", &"dip_fuel_tank", &"order_bulk_fuel", &"pour_fuel", &"pour_into_farm_tank", &"prove_pump_meter", &"pump_into_can", &"pump_into_tractor", &"stow_fuel_can", &"take_fuel_can",
@@ -80,6 +80,9 @@ const PLAYER_ARGUMENTS: Array[String] = ["player_id", "performed_by"]
 ## start_minigame (MinigameHelper.host_allows).
 const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels"]
 
+## Actions done here and not by the farm: they change nothing on it but the sender's XP.
+const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
+
 ## True while a guest: nothing is done here, only asked for.
 var guest: bool = false
 ## Per action: the host gave no usable reply to its last request (other
@@ -104,10 +107,11 @@ var _waiting: bool = false
 ## a timed-out request never clears a newer request's wait flag.
 var _waiting_id: int = 0
 ## Commands sent on their own, not by a press: the automatic place report, and
-## the once-a-day talk to an NPC that goes with opening a shop or a bay. Each has
+## the once-a-day talk to an NPC that goes with opening a shop or a bay, and the word that
+## air or a map was used in a cave (the guest has it already). Each has
 ## a wait flag of its own (_waiting_side), so it never blocks a gameplay command
 ## (a trade) and a gameplay command never blocks it.
-const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen"]
+const SIDE_ACTIONS: Array[StringName] = [&"report_place", &"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"use_walk_aid"]
 var _waiting_side: Dictionary = {}
 ## Host-side validated helper recorded when a real mini-game round starts,
 ## keyed by "player_id|place". Consumed when the round's command arrives.
@@ -216,11 +220,11 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		var quote := TradeRules.sell_quote(_farm(), arguments[0], player_id) if action == &"trade_sell" else ""
 		return ("Use the trader in the dome. " + quote).strip_edges()
-	if reason == "" and action in WalkPuzzles.AREA_ACTIONS:
+	if reason == "" and (action in WalkPuzzles.AREA_ACTIONS or action == &"use_walk_aid"):
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
 			return "You are outside that area."
-		var target := WalkPuzzles.target(area, action, arguments[1])
+		var target := WalkAreaXp.aid(area, arguments[1]) if action == &"use_walk_aid" else WalkPuzzles.target(area, action, arguments[1])
 		var walk: WalkAreaState = _farm().walk_area_state(area.id)
 		if target.is_empty():
 			return "There is no such object here."
@@ -326,7 +330,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if bench:
 		MinigameScore.arm(_farm(), str(passed[0]), score)
 	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
-	var result: Variant = _farm().callv(action, passed)
+	var result: Variant = (self if action in DONE_HERE else _farm()).callv(action, passed)
 	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action in [&"report_place", &"use_airlock"]:
 		# Only where someone is or is heading: nothing for the quests to look at.
@@ -366,6 +370,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if verified_helper != "" and round_counted:
 		MinigameHelper.award_helper_xp(_farm(), player_id, verified_helper, before_xp, MinigameHelper.skills_for_action(action))
 	return result
+
+
+## Host: a guest used an air station, an air tank or the vent map (WalkAreaXp.aid). The air and the
+## map are the guest's own screen's; this only pays, once a visit for each. execute() has checked
+## that they stand by it. "" also when it was paid before: there is nothing to tell them.
+func use_walk_aid(area_id: String, object_id: String, player_id: String) -> String:
+	WalkAreaXp.aid_used(_farm(), player_id, WalkArea.get_area(area_id), object_id, Time.get_ticks_msec())
+	return ""
 
 
 ## True unless `action` acts at a cell farther from the player's farm rover than a
@@ -561,7 +573,8 @@ func _own_count(action: StringName) -> int:
 
 
 func _method(action: StringName) -> Dictionary:
-	for method: Dictionary in (_farm().get_script() as GDScript).get_script_method_list():
+	var doer: Node = self if action in DONE_HERE else _farm()
+	for method: Dictionary in (doer.get_script() as GDScript).get_script_method_list():
 		if method["name"] == action:
 			return method
 	return {}

@@ -15,8 +15,6 @@ const TOAST_SECONDS: float = 3.0
 const TIP_SECONDS_PER_CHAR: float = 0.04
 ## Vent visit rewards and map unlock [PLACEHOLDER].
 const MAP_LEVEL: int = 5
-const MAP_XP: int = 3
-const REFILL_XP: int = 1
 ## How fast a walker's speed eases on ice, m/s^2: low, so it slides on [PLACEHOLDER].
 const SLICK_ACCEL: float = 3.0
 const FLOOR_COLOR := Color(0.55, 0.42, 0.33)
@@ -525,9 +523,9 @@ func _fish_at(spot_id: String) -> void:
 	FishingUI.open_fishing(ui_layer if ui_layer != null else self, spot_id)  # the panel is a Control: in the UI layer, not under the Node3D
 
 
-func _refill() -> void:
+func _refill(tank: Vector2i) -> void:
 	if state.air_used_s > 0.0:
-		_skill_xp("suit_ops", REFILL_XP)
+		_xp_for_aid(WalkAreaXp.tank_id(tank))
 	state.refill_air()
 	_toast("Suit air topped up.")
 
@@ -539,7 +537,7 @@ func _reveal_map(pickup: bool = true) -> void:
 	vent_map.mapped = true
 	vent_map.queue_redraw()
 	if pickup:
-		_skill_xp("navigation", MAP_XP)
+		_xp_for_aid(WalkAreaXp.VENT_MAP)
 		_toast("Vent map revealed.")
 
 
@@ -881,7 +879,7 @@ func _on_refill(refill_id: String) -> void:
 		_toast(problem)
 		return
 	_toast("Air refilled. %d refills left here." % state.refills_left())
-	_skill_xp("suit_ops", 1)  # slice 319 skill: a refill used.
+	_xp_for_aid(refill_id)
 
 
 func _on_valve(valve_id: String) -> void:
@@ -1000,7 +998,7 @@ func _refresh_valves() -> void:
 ## paid by the host to whoever sent it (WalkAreaXp.pay), and a guest's levels and cells from its poses
 ## (WalkAreaXp.walked), so on a guest's screen this does nothing. Skips a skill id that is missing.
 func _skill_xp(skill_id: String, points: int) -> void:
-	if CoopSession.is_guest():  # the host owns skills; a guest's air refills and map pick-up still pay nothing
+	if CoopSession.is_guest():  # the host owns skills
 		return
 	WalkAreaXp.award(skill_id, points, GameState.local_player_id, GameState)
 
@@ -1009,6 +1007,15 @@ func _skill_xp(skill_id: String, points: int) -> void:
 func _xp_for(what: String) -> void:
 	for skill_id: String in WalkAreaXp.PAYS[what]:
 		_skill_xp(skill_id, WalkAreaXp.PAYS[what][skill_id])
+
+
+## Air or the map, used on this screen: the host's own player is paid here, and a guest asks the
+## host. The answer changes nothing: the air and the map are had already.
+func _xp_for_aid(object_id: String) -> void:
+	if CoopSession.is_guest():
+		FarmCommands.request(&"use_walk_aid", [area.id, object_id])
+	else:
+		_xp_for(WalkAreaXp.aid(area, object_id)["pays"])
 
 
 # --- Co-op ------------------------------------------------------------------------
@@ -1176,7 +1183,7 @@ func _build_props() -> void:
 	VentLook.equipment(_root, area)
 	for cell: Vector2i in area.air_refills:
 		var at: Vector3 = area.cell_to_world(cell)
-		_click(at, "Air tank: press %s to refill your air." % Controls.prompt(&"interact"), _refill, "air:%s" % cell, true)
+		_click(at, "Air tank: press %s to refill your air." % Controls.prompt(&"interact"), _refill.bind(cell), WalkAreaXp.tank_id(cell), true)
 	for piece: Dictionary in area.pieces:
 		if piece.kind == "map":
 			var at: Vector3 = area.cell_to_world(piece.cell)
