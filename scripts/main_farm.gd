@@ -816,7 +816,7 @@ func _npc_target() -> Dictionary:
 			or at.distance_to(ClaimCase.ROZ_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
 		id = "roz"
 		figure = _claim_patch.roz
-	# Slice 391: Rill stands by the pump house.
+	# Slice 391: Rick stands by the pump house.
 	if _river_pump_site != null and at.distance_to(DownstreamCase.RILL_AT) <= DownstreamCase.TALK_M and (figure == null
 			or at.distance_to(DownstreamCase.RILL_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
 		id = "rill"
@@ -882,7 +882,7 @@ func _river_target() -> Dictionary:
 	var use: Dictionary = RiverPumpSite.use_at(at)
 	if use.is_empty():
 		return {}
-	# Slice 391: Rill stands close by. Nearer to them than to the spot, E talks to them instead.
+	# Slice 391: Rick stands close by. Nearer to them than to the spot, E talks to them instead.
 	var to_rill: float = at.distance_to(DownstreamCase.RILL_AT)
 	if to_rill <= DownstreamCase.TALK_M and to_rill < at.distance_to(use["at"]):
 		return {}

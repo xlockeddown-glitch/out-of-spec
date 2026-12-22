@@ -1,5 +1,5 @@
 extends "res://tests/coop_farm.gd"
-## Downstream: Rill Mabry and the seven river quests (slice 391).
+## Downstream: Rick Stewart and the seven river quests (slice 391).
 
 const HOST: String = GameState.HOST_PLAYER_ID
 const WD1: String = "reference_gauge"
@@ -108,7 +108,7 @@ func test_the_quests_are_sound_and_every_line_is_there() -> String:
 		if QuestEngine.data_problem(quest) != "":
 			return "%s: %s" % [quest["id"], QuestEngine.data_problem(quest)]
 	if seen != DownstreamCase.QUESTS:
-		return "Rill should give the seven quests in order: %s" % [seen]
+		return "Rick should give the seven quests in order: %s" % [seen]
 	var keys: Array[String] = ["not_host", "not_now", "too_far", "players_only", "now_done", "reply_tap_running", "ask_read", "read_line", "read_trust", "read_check"]
 	for mark: String in DownstreamCase.ORDER:
 		keys.append("now_" + mark)
@@ -133,7 +133,7 @@ func test_the_whole_story_alone_with_the_water_to_the_farm() -> String:
 		if why != "":
 			return why
 		if not farm.downstream_state.lent or not RiverPump.owns_wd1(farm) or farm.owned_standards.has(WD1):
-			return "Rill's WD-1 should work at the pump without becoming the farm's own."
+			return "Rick's WD-1 should work at the pump without becoming the farm's own."
 		var got: Dictionary = _land(farm, HOST)
 		if got.get("species", "") != DownstreamCase.OLD_ONE or farm.downstream_stage != "old_one" or not DownstreamCase.still_held(farm):
 			return "The landed fish should be the Old One in the bag: %s, %s" % [got, farm.downstream_state]
@@ -142,12 +142,18 @@ func test_the_whole_story_alone_with_the_water_to_the_farm() -> String:
 			return "There is only one Old One."
 		_to_rill(HOST)
 		var fish: int = Fishing.fish_items(farm, HOST).size()
+		var before: int = farm.credits
 		why = farm.downstream_old_one("release", HOST)
+		if farm.credits != before + 2000:
+			return "Letting it go should pay 2000 CR at once, not %d." % (farm.credits - before)
 		farm.update_quests()
 		if why != "" or Fishing.fish_items(farm, HOST).size() != fish - 1 or DownstreamCase.still_held(farm):
 			return "Letting it go should take that one fish: '%s'" % why
 		if not QuestEngine.is_done(farm, "the_old_one") or farm.downstream_old_one("keep", HOST) != DownstreamCase.line("not_now"):
 			return "The last quest should be over, once."
+		var paid: int = farm.credits
+		if farm.downstream_old_one("release", HOST) != DownstreamCase.line("not_now") or farm.credits != paid:
+			return "It is let go, and paid for, only once."
 		return ""
 	)
 
@@ -209,17 +215,17 @@ func test_rill_waits_for_the_right_beat_place_and_player() -> String:
 		_log_fish(farm, HOST)
 		farm.update_quests([], false)
 		if farm.downstream_talk("smell", HOST) != DownstreamCase.line("not_now") or DownstreamCase.now_line(farm) != "":
-			return "Rill's story should wait for its quest."
+			return "Rick's story should wait for its quest."
 		_begin(farm)
 		for mark: String in ["panel", "gauge", "fish", "nonsense"]:
 			if farm.downstream_talk(mark, HOST) != DownstreamCase.line("not_now"):
 				return "%s should not be tellable yet." % mark
 		_walk(HOST, DownstreamCase.RILL_AT + Vector2(DownstreamCase.TALK_M + 0.5, 0.0))
 		if farm.downstream_talk("smell", HOST) != DownstreamCase.line("too_far"):
-			return "Too far from Rill should be refused."
+			return "Too far from Rick should be refused."
 		_to_rill(HOST)
 		if farm.downstream_talk("smell", GameStateScript.MANAGER_ID) != DownstreamCase.line("players_only"):
-			return "Robots don't talk to Rill."
+			return "Robots don't talk to Rick."
 		if farm.downstream_talk("smell", HOST) != "" or farm.downstream_talk("smell", HOST) != DownstreamCase.line("not_now"):
 			return "The smell should be told once."
 		return ""
@@ -274,6 +280,18 @@ func test_a_guest_plays_it_through_the_host_and_lets_the_fish_go() -> String:
 	)
 
 
+func test_the_keeper_is_rick_and_the_pay_is_named() -> String:
+	var quest: Dictionary = DataManager.get_record(&"quests", "the_old_one", "quests")
+	if QuestEngine.giver_name(quest) != "RICK" or str(DataManager.get_value(&"character_rill", "name", "")) != "Rick Stewart" \
+			or NpcFigure.NAMES["rill"] != "Rick Stewart":
+		return "The keeper should be Rick Stewart everywhere."
+	var pay: String = "%d CR" % DownstreamCase.release_pay()
+	for ending: Dictionary in quest["endings"]:
+		if (pay in str(ending["phone"])) != (ending["id"] == "release"):
+			return "Only the ending that pays should name %s: %s" % [pay, ending]
+	return "" if pay in DownstreamCase.line("now_ending") and pay in DownstreamCase.line("reply_release") else "The keeper should say what letting it go pays, before and after."
+
+
 func test_commands_are_shared_and_on_foot() -> String:
 	for action: StringName in [&"downstream_talk", &"downstream_water", &"downstream_old_one"]:
 		if not FarmCommands.ACTIONS.has(action) or not WalkersOnFoot.ON_FOOT.has(action):
@@ -295,8 +313,9 @@ func test_an_old_one_sold_or_left_behind_never_blocks_the_end() -> String:
 		if DownstreamCase.old_one_choices(farm, HOST) != (["keep"] as Array[String]):
 			return "Anyone may keep it for a player who is away."
 		farm.update_quests()
-		if farm.downstream_old_one("keep", HOST) != "":
-			return "Keeping it should end the story."
+		var before: int = farm.credits
+		if farm.downstream_old_one("keep", HOST) != "" or farm.credits != before:
+			return "Keeping it should end the story and pay nothing extra."
 		farm.update_quests()
 		return "" if QuestEngine.is_done(farm, "the_old_one") else "The story should be over."
 	)
@@ -349,7 +368,7 @@ func test_rill_reads_the_panel_only_as_the_panel_shows_it() -> String:
 		farm.river_secret["plant"]["gain"] = 0.2
 		farm.river_secret["meter"] = 1.3
 		if DownstreamCase.panel_line(farm) != before or not before.ends_with(DownstreamCase.line("read_trust")):
-			return "Rill's reading must come from the instruments alone: %s" % before
+			return "Rick's reading must come from the instruments alone: %s" % before
 		var held: Array[String] = CoopSession.players.duplicate()
 		CoopSession.players.assign([HOST])
 		var alone: String = DownstreamCase.solo_line(farm)
@@ -357,18 +376,18 @@ func test_rill_reads_the_panel_only_as_the_panel_shows_it() -> String:
 		var company: String = DownstreamCase.solo_line(farm)
 		CoopSession.players.assign(held)
 		if alone != before or company != "":
-			return "Rill reads out only to a player alone: '%s' / '%s'" % [alone, company]
+			return "Rick reads out only to a player alone: '%s' / '%s'" % [alone, company]
 		return ""
 	)
 
 
 func test_rill_stands_clear_and_answers_e() -> String:
 	if RiverPumpSite.use_at(DownstreamCase.RILL_AT + Vector2(0.0, 0.8)).get("spot", "") == "meter":
-		return "Rill should be clear of the meter's spot."
+		return "Rick should be clear of the meter's spot."
 	var site: RiverPumpSite = RiverPumpSite.build()
 	var problem: String = ""
 	if site.rill == null or site.rill.npc_id != "rill" or Vector2(site.rill.position.x, site.rill.position.z) != DownstreamCase.RILL_AT:
-		problem = "Rill should stand by the pump house."
+		problem = "Rick should stand by the pump house."
 	var farm: Node = load("res://scripts/main_farm.gd").new()
 	farm._river_pump_site = site
 	var saved: Dictionary = CoopWalkers.out.duplicate(true)
@@ -377,7 +396,7 @@ func test_rill_stands_clear_and_answers_e() -> String:
 		CoopWalkers.stand(GameState.local_player_id, Vector3(at.x, 0.0, at.y))
 		var river: Dictionary = farm._river_target()
 		if problem == "" and river.is_empty() != spot[1]:
-			problem = "At %s the pump's E should %s." % [at, "give way to Rill" if spot[1] else "win"]
+			problem = "At %s the pump's E should %s." % [at, "give way to Rick" if spot[1] else "win"]
 	CoopWalkers.out = saved
 	farm._river_pump_site = null
 	farm.free()
@@ -405,11 +424,11 @@ func test_the_loan_works_at_the_pump_and_the_plant_only() -> String:
 		farm.downstream_state.lent = true
 		var tested: Dictionary = farm.river_test("before", MinigameScore.SKIPPED, HOST)
 		if not tested.ok:
-			return "Rill's WD-1 should test the pump's gauge: %s" % tested.line
+			return "Rick's WD-1 should test the pump's gauge: %s" % tested.line
 		_walk(HOST, WaterPlant.FILTER_AT)
 		var checked: Dictionary = farm.plant_filter_check(HOST)
 		if not checked.ok:
-			return "Rill's WD-1 should check the filter: %s" % checked.line
+			return "Rick's WD-1 should check the filter: %s" % checked.line
 		return "The loan is for the river alone." if WellRig.owns_wd1(farm) else ""
 	)
 

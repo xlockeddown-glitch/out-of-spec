@@ -1,14 +1,15 @@
 class_name DownstreamCase
 extends RefCounted
-## "Downstream" (slice 391): seven farm quests given by Rill Mabry, who keeps the river pump and the
+## "Downstream" (slice 391): seven farm quests given by Rick Stewart, who keeps the river pump and the
 ## water plant. The machines' own work stays in RiverPump and WaterPlant; this only remembers which
 ## beats have happened. A beat, once marked, stays marked, so a gauge that drifts again never takes a
-## quest back, and a farm that did the work before Rill turned up has those beats marked at once.
+## quest back, and a farm that did the work before Rick turned up has those beats marked at once.
 ## Rules only, run on the host. Every line is [PLACEHOLDER] in data/downstream.json.
 
 const TABLE: StringName = &"downstream"
+## The keeper is Rick Stewart. The id is from before they had that name, and stays: saves use it.
 const NPC: String = "rill"
-## Where Rill stands: south of the pump house, clear of the pump's and the meter's own spots.
+## Where Rick stands: south of the pump house, clear of the pump's and the meter's own spots.
 const RILL_AT: Vector2 = Vector2(-35.0, 14.5)
 const TALK_M: float = 3.0
 const QUESTS: Array[String] = ["somethings_biting", "says_its_fine", "two_gauges_one_pipe", "bucket_and_stopwatch",
@@ -16,7 +17,7 @@ const QUESTS: Array[String] = ["somethings_biting", "says_its_fine", "two_gauges
 ## The beats, in story order. The names are saved: never rename one.
 const ORDER: Array[String] = ["fish", "smell", "panel", "tap", "gauge", "pump", "pump_told", "meter", "meter_told",
 	"range", "range_told", "balance", "first_water", "delivered", "old_one", "ending"]
-## Beats that happen in a talk with Rill, and the quest each belongs to.
+## Beats that happen in a talk with Rick, and the quest each belongs to.
 const TOLD: Dictionary = {"smell": "somethings_biting", "panel": "says_its_fine", "tap": "says_its_fine",
 	"gauge": "two_gauges_one_pipe", "pump_told": "two_gauges_one_pipe", "meter_told": "bucket_and_stopwatch",
 	"range_told": "what_the_panel_heard"}
@@ -123,7 +124,7 @@ static func next_quest(farm: Node) -> Array[String]:
 	return []
 
 
-# --- Talking to Rill ----------------------------------------------------------
+# --- Talking to Rick ----------------------------------------------------------
 
 static func _guard(farm: Node, who: String) -> String:
 	if FarmCommands.guest:
@@ -136,7 +137,7 @@ static func can_tell(farm: Node, mark: String) -> bool:
 	return TOLD.has(mark) and is_open(farm, TOLD[mark]) and next_mark(farm) == mark
 
 
-## Host: a talk beat. "gauge" is Rill lending the WD-1.
+## Host: a talk beat. "gauge" is Rick lending the WD-1.
 static func tell(farm: Node, mark: String, who: String) -> String:
 	var why: String = _guard(farm, who)
 	if why != "":
@@ -206,7 +207,12 @@ static func old_one_choices(farm: Node, who: String) -> Array[String]:
 	return [] if catcher in farm.players_present() else ["keep"]
 
 
-## Host: keep the Old One or let it go.
+## What the colony pays for letting the Old One go, on top of the quest's own reward (CR). The lines that name it repeat the amount.
+static func release_pay() -> int:
+	return int(DataManager.get_value(TABLE, "release_cr", 0))
+
+
+## Host: keep the Old One or let it go. A choice is made once, so letting it go is paid once.
 static func choose_ending(farm: Node, choice: String, who: String) -> String:
 	var why: String = _guard(farm, who)
 	if why != "":
@@ -215,6 +221,7 @@ static func choose_ending(farm: Node, choice: String, who: String) -> String:
 		return line("not_now")
 	if choice == "release":
 		Fishing.take_fish(farm, who, str(farm.downstream_state.old_one.fish))
+		farm.add_credits(release_pay())
 	farm.downstream_state.ending = choice
 	farm.downstream_state.marks.append("ending")
 	farm.downstream_changed.emit()
@@ -229,7 +236,7 @@ static func guest_synced(farm: Node) -> void:
 
 # --- What the talk shows ------------------------------------------------------
 
-## Rill's line for where the story is: "" before the first quest is offered.
+## Rick's line for where the story is: "" before the first quest is offered.
 static func now_line(farm: Node) -> String:
 	if not farm.quest_state.has(QUESTS[0]):
 		return ""
@@ -237,8 +244,8 @@ static func now_line(farm: Node) -> String:
 	return line("now_done") if next == "" else line("now_" + next)
 
 
-## What `who` can say to Rill now, as rows {id, text, reply, action, args}. A row with no action
-## asks nothing of the farm: Rill only reads the panel out.
+## What `who` can say to Rick now, as rows {id, text, reply, action, args}. A row with no action
+## asks nothing of the farm: Rick only reads the panel out.
 static func topics(farm: Node, who: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for mark: String in TOLD:
@@ -260,7 +267,7 @@ static func _row(id: String, text: String, said: String, action: StringName, arg
 	return {"id": id, "text": text, "reply": said, "action": action, "args": args}
 
 
-## Rill reads the panel out: only what anyone at the panel can see.
+## Rick reads the panel out: only what anyone at the panel can see.
 static func panel_line(farm: Node) -> String:
 	var plant: Dictionary = WaterPlant.view(farm).plant
 	var said: String = line("read_line") % [SP811.number(maxf(RiverPump.meter_lpm(farm), 0.0), 1),
@@ -270,7 +277,7 @@ static func panel_line(farm: Node) -> String:
 
 
 ## The line for the pump's and plant's screens: with nobody else on the farm to stand at the
-## panel, Rill does. "" with company, or before Rill's quests.
+## panel, Rick does. "" with company, or before Rick's quests.
 static func solo_line(farm: Node) -> String:
 	if farm.players_present().size() > 1 or not farm.quest_state.has(QUESTS[1]):
 		return ""
