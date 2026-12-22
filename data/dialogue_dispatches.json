@@ -468,6 +468,13 @@
         "daily_dish_done": "[PLACEHOLDER] You cooked, and the pan's still a pan. I'm calling that a pass."
       }
     },
+    "ondine": {
+      "name": "Captain Ondine Quill",
+      "quests": {
+        "three_rings_offer": "[PLACEHOLDER] You there with the clocks. My mother is in our supply pod, and the pod is somewhere on your farm. It answers when I call. It says 'here'. PIM: It's not lost, it's shy! Come to the ship and I will lend you something to time it with.",
+        "three_rings_done": "[PLACEHOLDER] An empty pod and a warm teapot. She has gone out to rescue us. Thank you. Pim says the three rings are going on the wall, and I am to say where the wall is."
+      }
+    },
     "masa": {
       "name": "MASA",
       "quests": {

@@ -579,6 +579,25 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/who_is_lost_done" }
     },
     {
+      "id": "three_rings", "kind": "story", "giver": "ondine", "title": "Three Rings", "scope": "farm",
+      "gates": { "quest_done": "who_is_lost" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/ondine/quests/three_rings_offer",
+      "steps": [
+        { "id": "borrow", "text": "Take the ping set from its case beside the Quills' ship.",
+          "check": "state_is", "state": "ping_stage", "is": ["lent", "rings", "marked", "found", "done"] },
+        { "id": "posts", "text": "On foot, a few steps away from any rover, open the ping set's map. Put three posts down with it, well apart. Each one calls Nana Bea's pod and draws a ring.", "prompt": "interact",
+          "check": "state_is", "state": "ping_stage", "is": ["rings", "marked", "found", "done"] },
+        { "id": "mark", "text": "On foot, away from any rover, open the ping set's map. Turn the knob to the smallest miss and mark where the rings cross.", "prompt": "interact",
+          "check": "state_is", "state": "ping_stage", "is": ["marked", "found", "done"] },
+        { "id": "look", "text": "Walk to your mark and look for the pod.", "prompt": "interact",
+          "check": "state_is", "state": "ping_stage", "is": ["found", "done"] },
+        { "id": "note", "text": "Read the note on the pod's door.",
+          "check": "state_is", "state": "ping_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/three_rings_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

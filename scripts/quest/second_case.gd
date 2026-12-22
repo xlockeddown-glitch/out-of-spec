@@ -442,10 +442,14 @@ static func problem(raw: Variant) -> String:
 	var blank: Dictionary = clean()
 	# Part 2 (slice 453) keeps its own steps under one more key, in saves that got that far.
 	var stars: bool = raw is Dictionary and (raw as Dictionary).has(StarCase.KEY)
-	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0):
+	# So does part 3 (slice 455).
+	var rings: bool = raw is Dictionary and (raw as Dictionary).has(PingCase.KEY)
+	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0) + (1 if rings else 0):
 		return "'second_state' has the wrong keys or types."
 	if stars and StarCase.problem(raw[StarCase.KEY]) != "":
 		return StarCase.problem(raw[StarCase.KEY])
+	if rings and PingCase.problem(raw[PingCase.KEY]) != "":
+		return PingCase.problem(raw[PingCase.KEY])
 	for key: String in blank:
 		var value: Variant = (raw as Dictionary).get(key)
 		if key == "summary":
@@ -488,6 +492,11 @@ static func secret_problem(raw: Variant) -> String:
 			return StarCase.secret_problem(secret[StarCase.KEY])
 		secret = secret.duplicate()
 		secret.erase(StarCase.KEY)
+	if secret.has(PingCase.KEY):
+		if PingCase.secret_problem(secret[PingCase.KEY]) != "":
+			return PingCase.secret_problem(secret[PingCase.KEY])
+		secret = secret.duplicate()
+		secret.erase(PingCase.KEY)
 	if secret.size() != 2 or not ClaimCase._num(secret.get("error")) or not secret.get("noise") is Array \
 			or (secret.noise as Array).size() != TICKS:
 		return "'second_secret' has the wrong keys or types."
