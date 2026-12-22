@@ -91,7 +91,7 @@ const SHOWN_BY: Dictionary = {
 	&"maybe_changed": ["maybe_state", "maybe_ending", "maybe_holder"],
 	&"survey_changed": ["survey_state"],
 	&"claim_changed": ["claim_state"],
-	&"well_changed": ["well_state"],
+	&"well_changed": ["well_state", "well_crew"],
 	&"river_changed": ["river_state"],
 	&"downstream_changed": ["downstream_state"],
 	&"short_changed": ["short_state"],
@@ -106,7 +106,7 @@ const SHOWN_BY: Dictionary = {
 	&"tractor_job_changed": ["tractor_job"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew"]
 ## These also show the day.
 const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", "sticks_changed"]
 ## The variables some of them carry.
@@ -125,6 +125,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	SaveGame.saving.emit()  # rovers say where they are
 	var snapshot: Dictionary = farm.farm_to_dict()
 	snapshot["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
+	snapshot["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
 	snapshot.erase("claim_secret")
 	snapshot.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
@@ -209,6 +210,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 		return got["problem"]
 	var before: Dictionary = farm.farm_to_dict()
 	before["maybe_holder"] = farm.maybe_holder
+	before["well_crew"] = (farm.well_crew as Dictionary).duplicate()
 	# Compare the guest's live table even if a clock packet already advanced its day.
 	before["_debris_judged"] = farm.get("_debris_judged")
 	var bad_air_before: Dictionary = farm.bad_air_until.duplicate(true)
@@ -243,6 +245,8 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 	if not got["data"]["farm"].get("maybe_holder", "") is String:
 		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
 	var problem: String = _clock_problem(got["data"]["clock"])
+	if problem == "":
+		problem = WellRig.crew_problem(got["data"]["farm"].get("well_crew", {}))
 	return got if problem == "" else { "problem": problem }
 
 

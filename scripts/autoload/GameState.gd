@@ -519,6 +519,10 @@ var claim_stage: String:
 ## (the well gauge's hidden offset) is the host's alone: FarmSync never sends it to a guest.
 var well_state: Dictionary = WellRig.clean()
 var well_secret: Dictionary = {}
+## Two-player drilling, just for this visit: who is on the drill and the valve (WellRig.CREW_KEYS),
+## shown to everyone, and the notches the line kicked by, which are the host's alone.
+var well_crew: Dictionary = {}
+var well_kick: int = 0
 ## Slice 389: the river pump readings are shown to everyone. Its gauge and flow meter
 ## errors are held by the host alone; FarmSync never sends river_secret.
 var river_state: Dictionary = RiverPump.clean()
@@ -1457,6 +1461,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
@@ -2349,6 +2354,8 @@ func _nudge_surface_rovers() -> void:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
+	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
+	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
@@ -3536,6 +3543,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
 	TransferCase.tick(self)
+	WellRig.tidy(self)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
 	# At 06:00 the cards wait for _on_day_started, so what they change counts
@@ -16847,6 +16855,16 @@ func well_pipe(player_id: String = "") -> Dictionary:
 ## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
 func well_reset(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
 	return WellRig.reset(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+
+
+## Two-player drilling: take the "drill" or the "valve", or let go ("").
+func well_station(station: String, player_id: String = "") -> Dictionary:
+	return WellRig.take_station(self, station, _player(player_id))
+
+
+## The drill hand starts a crewed section; well_push finishes it.
+func well_lean(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
+	return WellRig.lean(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
 
 
 
