@@ -435,6 +435,11 @@ func _ready() -> void:
 	_hud.get_parent().add_child(pause)
 	_hud.get_parent().move_child(pause, 0)
 	_hud.get_parent().add_child(SkillsUI.new())
+	_hud.get_parent().add_child(TagOutUI.new())
+	# The red tags, on the instruments that stand on the farm [PLACEHOLDER spots].
+	RedTag.hang($WorldView/WorldViewport/World/SoilProbeModel, GameState.SOIL_PROBE_ID, Vector3(0.0, 1.3, -0.25), 1.6)
+	RedTag.hang($WorldView/WorldViewport/World/HangingFieldScalePost, GameState.HANGING_SCALE_ID, Vector3(0.18, 1.0, 0.2), 1.4)
+	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, Vector3(1.92, 2.35, 1.92), 4.0, 45.0)
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
@@ -1158,6 +1163,8 @@ func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
 
 func _on_drift_changed(drift_deg: float, band: int) -> void:
 	_hud.set_drift(drift_deg, band)
+	if GameState.is_tagged(GameState.STEERING_ID):
+		return
 	if band == DriftingSensor.Band.OUT_OF_TOLERANCE and _last_band != band:
 		_hud.push_log("SYS: steering exceeds MPE ±%.2f°" % _rover.steering.mpe)
 	_last_band = band

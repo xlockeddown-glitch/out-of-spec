@@ -151,6 +151,7 @@ const READ_PROBE_COUNT: String = "read_probe"
 const BATTERY_CHECK_COUNT: String = "battery_check"
 ## Slice 374: the shared tractor fuel gauge and its dipstick standard.
 const FUEL_GAUGE_ID: String = "rover_fuel_gauge"
+const DISH_ID: String = "relay_dish_azimuth"
 const DIPSTICK_ID: String = "fuel_dipstick"
 ## A dip of the tank is counted under this in action_counts. Kept in saves.
 const FUEL_DIP_COUNT: String = "fuel_dip"
@@ -956,6 +957,8 @@ var _best_band: int = 0
 ## under it. Saved and synced; the score itself is worked out each time and never saved.
 var exposure_tier: int = 0
 var exposure_calm_mornings: int = 0
+## Instruments with a red DO NOT USE tag on (TagOut). What reads one waits. Saved and synced.
+var tagged_instruments: Array[String] = []
 ## First OIRM contract: "" (not offered), "active" (counting the run),
 ## "complete" (its standard is for sale), "fulfilled" (bought) or "waived" (the standard was
 ## already owned when the contract would have been offered: no run, no L3 reward, but the
@@ -1373,7 +1376,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"exposure_tier", "exposure_calm_mornings",
+	"exposure_tier", "exposure_calm_mornings", "tagged_instruments",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
@@ -1500,6 +1503,16 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'exposure_tier' is out of range."
 	if data.has("exposure_calm_mornings") and int(data["exposure_calm_mornings"]) < 0:
 		return "'exposure_calm_mornings' is out of range."
+	if data.has("tagged_instruments"):
+		if not data["tagged_instruments"] is Array:
+			return "'tagged_instruments' is out of range."
+		var seen_tags: Array[String] = []
+		for tagged: Variant in data["tagged_instruments"]:
+			if not tagged is String:
+				return "'tagged_instruments' holds an instrument that does not exist."
+			if seen_tags.has(tagged):
+				return "'tagged_instruments' holds an instrument twice."
+			seen_tags.append(tagged)
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
 		var ma_problem: String = master_audit_dict_problem(data.get("master_audit", {}), data.get("master_audit_passed", false))
 		if ma_problem != "":
@@ -1942,6 +1955,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		# Instruments no longer in the data are skipped on load, not refused.
 		if (sensors.has(str(id)) or str(id) in robot_sensors) and not DriftingSensor.from_config(str(id)).apply_dict(state):
 			return "Sensor '%s' can't load." % id
+	for id: String in data.get("tagged_instruments", []):
+		# As above: an instrument no longer in the data still has its sensor in the save.
+		if not (sensors.has(id) or id in robot_sensors or data["sensors"].has(id)):
+			return "'tagged_instruments' holds an instrument that does not exist."
 	return ""
 
 
@@ -2298,6 +2315,7 @@ func put_farm(data: Dictionary) -> void:
 			decor_found[piece_id] = decor_stock(piece_id) + count
 		walk_collectibles.erase(piece_id)
 	fresh.free()
+	tagged_instruments.assign(tagged_instruments.filter(func(id: String) -> bool: return get_sensor(id) != null))
 	# Slice 334 moved the flooded aquifer's pad: a rover parked at the old one goes to the new one.
 	# Host only: a guest is sent the host's farm, which is already on the current layout.
 	if not FarmCommands.guest:
@@ -2654,6 +2672,14 @@ func _calibration_refusal(instrument_id: String, performed_by: String, by_robot:
 			"reason": "%s is at OIRM until day %d." % [
 				instrument_name(budget["standard_id"], true), at_oirm[budget["standard_id"]]],
 		}
+	if not budget.is_empty() and is_tagged(budget["standard_id"]):
+		return {
+			"instrument_id": instrument_id,
+			"refused": true,
+			"standard_id": budget["standard_id"],
+			"tur": budget["tur"],
+			"reason": TagOut.refusal(self, budget["standard_id"]),
+		}
 	return {}
 
 
@@ -2861,6 +2887,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_note_field_calibration(performed_by)
 	if sensor.role == "standard" and traceable:
 		_certify_on_bench(record)
+	if traceable:
+		_lift_tag(instrument_id, "Calibrated")
 	_recall_after_robot_failure(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
@@ -5075,6 +5103,8 @@ func robot_build_problem(frame_id: String, player_id: String = "") -> String:
 		var fault: String = standard_problem(standard)
 		if fault != "":
 			return "The %s is %s." % [title, fault]
+		if is_tagged(standard):
+			return TagOut.refusal(self, standard)
 	# Without all of them the robot could never be released.
 	for model: Variant in frame.get("sensors", []):
 		var by: String = str(DataManager.get_value(DRIFT_TABLE, "robot_sensors/%s/calibrated_by" % model, ""))
@@ -5446,7 +5476,7 @@ func _run_robot_cards() -> void:
 		if is_robot_holding(str(id)):
 			continue
 		for card: Dictionary in robot_cards(str(id)):
-			if not _card_is_due(str(id), card):
+			if _robot_job_tagged(str(id), card["job"]) or not _card_is_due(str(id), card):
 				continue
 			card["last_day"] = _latest_day_at(card["hour"])
 			match card["job"]:
@@ -5458,6 +5488,11 @@ func _run_robot_cards() -> void:
 					_robot_water(str(id), card["added_by"])
 			_update_interlock(str(id))
 			break
+
+
+## Whether one of the sensors `job` uses is tagged: its cards wait, and are not used up.
+func _robot_job_tagged(robot_id: String, job: String) -> bool:
+	return (JOB_WEARS.get(job, []) as Array).any(func(model: String) -> bool: return is_tagged("%s@%s" % [model, robot_id]))
 
 
 func _card_is_due(robot_id: String, card: Dictionary) -> bool:
@@ -5633,7 +5668,7 @@ func _robot_dose(robot_id: String) -> float:
 ## The robot's sensors that are out of tolerance, in data order.
 func robot_out_of_tolerance(robot_id: String) -> Array[String]:
 	return robot_sensor_ids(robot_id).filter(func(id: String) -> bool:
-		return get_sensor(id).get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE)
+		return not is_tagged(id) and get_sensor(id).get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE)
 
 
 ## True while the interlock keeps a released robot from working.
@@ -5663,7 +5698,8 @@ func _update_interlock(robot_id: String) -> void:
 		if was_stopped:
 			robot["holding"] = false
 			robot["override"] = false
-			post_phone("ROBOT: %s: all sensors in tolerance. Interlock armed." % robot["name"])
+			post_phone("ROBOT: %s: all sensors in %stolerance. Interlock armed." % [robot["name"],
+				"use in " if robot_sensor_ids(robot_id).any(is_tagged) else ""])
 			robots_changed.emit()
 	elif not was_stopped:
 		robot["holding"] = true
@@ -6446,7 +6482,8 @@ func _sitter_tend() -> void:
 			continue
 		var setpoint: float = plantings[cell]["setpoint"]
 		var target: float = float(crop(plantings[cell]["crop_id"]).get("soil_moisture_target", 0.0))
-		var steps: int = LabSitter.trim_steps(target, soil_probe_reading(cell), setpoint, SETPOINT_STEP)
+		var steps: int = 0 if is_tagged(SOIL_PROBE_ID) \
+				else LabSitter.trim_steps(target, soil_probe_reading(cell), setpoint, SETPOINT_STEP)
 		if steps != 0 and adjust_setpoint(cell, steps) != setpoint:
 			watered += 1
 	if collect_spool(MANAGER_ID):
@@ -6615,18 +6652,22 @@ func _run_audit(day: int) -> void:
 	_receive_oirm_returns(day)
 	# Units and standards; a standard away at OIRM is not here to inspect.
 	var audited: Dictionary = {}
+	var tagged: Array[String] = []  # not in use, so not judged
 	for id: String in unit_ids() + standard_ids():
-		if not at_oirm.has(id):
+		if is_tagged(id):
+			tagged.append(id)
+		elif not at_oirm.has(id):
 			audited[id] = sensors[id]
 	# A recall found on this pod gives the player until the next audit to redo it.
 	var fineable_suspects: Dictionary = {}
 	for id: Variant in suspect_units:
-		if int(suspect_units[id]) < day and not is_commissioning(str(id)):
+		if int(suspect_units[id]) < day and not is_commissioning(str(id)) and not is_tagged(str(id)):
 			fineable_suspects[id] = suspect_units[id]
 	var excused: Dictionary = _excused_units(day)
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
+	report["tagged"] = tagged
 	# AUD-1T measures the rover tires once the WD-1 has the tire gauge in service.
-	if is_in_service(TIRE_ID):
+	if is_in_service(TIRE_ID) and not is_tagged(TIRE_ID):
 		var tire: Dictionary = AuditEngine.tire_check(get_sensor(TIRE_ID).error, aud1t_gauge_bias_kpa())
 		report["tire_check"] = tire
 		if tire["violation"]:
@@ -6683,7 +6724,11 @@ func _run_audit(day: int) -> void:
 		post_phone(label)
 	post_phone("Traceability: %d calibration record(s) since last audit, %d found out of tolerance." % [
 		report["cal_records"], report["cal_fails_found"]])
+	for id: String in tagged:
+		post_phone("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
 	for id: String in unit_ids():
+		if is_tagged(id):
+			continue
 		var chain: Dictionary = traceability_chain(id)
 		post_phone(("Chain: %s" if chain["traceable"] else "Chain BROKEN: %s") % chain["text"])
 	for finding: Dictionary in report["interlocks"]:
@@ -6695,6 +6740,9 @@ func _run_audit(day: int) -> void:
 	if report.get("warning", false):
 		post_phone("MANAGER: Caught it before Vance got in: %s. One-time favor. Don't make it a habit." % report["waived_names"])
 		post_phone("VANCE: Warning issued. Next time it's a fine.")
+	elif report["passed"] and not tagged.is_empty():
+		post_phone("VANCE: Nothing to fine, but %s tagged out. It passes. It does not count as a clean audit." % ( # [PLACEHOLDER]
+			"one instrument is" if tagged.size() == 1 else "%s instruments are" % SP811.integer(tagged.size())))
 	elif report["passed"]:
 		# A fully clean audit wipes the repeat-offence history.
 		offence_counts.clear()
@@ -6746,6 +6794,9 @@ func _tire_check_line(tire: Dictionary) -> String:
 func _update_clean_audit_gate(report: Dictionary) -> void:
 	if not report["passed"]:
 		clean_audit_streak = 0
+		return
+	# With a tag on there was less to judge: the streak neither grows nor breaks.
+	if not report.get("tagged", []).is_empty():
 		return
 	clean_audit_streak += 1
 	report["clean"] = true
@@ -6972,7 +7023,13 @@ func _run_master_audit(day: int) -> void:
 	#    skipping standards at OIRM and excusing units overdue only because their
 	#    standard was at OIRM. A released robot sensor out of tolerance triggers the
 	#    Jig-3 self-quarantine beat.
+	# A tagged instrument is not in use: it is a note, not a finding, but the morning does not count.
+	var tagged: Array[String] = (unit_ids() + standard_ids()).filter(is_tagged)
+	for id: String in tagged:
+		notes.append("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
 	for id: String in unit_ids():
+		if is_tagged(id):
+			continue
 		var sensor: DriftingSensor = get_sensor(id)
 		var robot_id: String = robot_of(id)
 		if robot_id != "":
@@ -7006,7 +7063,7 @@ func _run_master_audit(day: int) -> void:
 			findings.append("Finding: %s out of tolerance (%s × MPE)." % [
 				instrument_name(id), SP811.number(sensor.get_error_ratio(), 3)])
 	for id: String in standard_ids():
-		if at_oirm.has(id):
+		if at_oirm.has(id) or is_tagged(id):
 			continue
 		var s_chain: Dictionary = traceability_chain(id)
 		if not s_chain["traceable"]:
@@ -7045,6 +7102,10 @@ func _run_master_audit(day: int) -> void:
 		}
 		post_phone("OIRM MASTER AUDIT FAILED (%s finding(s)). You may ask again on day %s." % [
 			SP811.integer(findings.size()), SP811.integer(until)])
+		oirm_changed.emit()
+		return
+	if not tagged.is_empty():
+		post_phone("OIRM MASTER AUDIT: A tag is on, so this morning does not count. Returning tomorrow at 06:00.") # [PLACEHOLDER]
 		oirm_changed.emit()
 		return
 	master_audit["days_done"] = morning
@@ -7285,6 +7346,7 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
 	_untraceable_since_cal.erase(standard_id)
+	_lift_tag(standard_id, "Certified at OIRM")
 	if not cert["as_found_in_tolerance"]:
 		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
@@ -9696,8 +9758,11 @@ func buy_fuel_can(player_id: String = "") -> String:
 		return "Bram already gave you the small can today. Sell a crop, then come back tomorrow."
 	if RoverFuel.holding(fuel_can_on_rover(rid)):
 		return "There is already a can on your rover. Pour that in. The free can is for when you have nothing."
-	# A needle near empty is as good as an empty tank to Bram.
-	if minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
+	# A needle near empty is as good as an empty tank to Bram. A tagged gauge has no say.
+	if is_tagged(FUEL_GAUGE_ID):
+		if rover_fuel_liters(rid) >= RoverFuel.KIND_BELOW_L:
+			return "The free can is for a tractor under 1 L, and Bram heard yours slosh. Sell a crop and buy a full can." # [PLACEHOLDER]
+	elif minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
 		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
@@ -9747,7 +9812,7 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 	# A constant offset can be invisible mid-tank. Compare both the needle's
 	# travel and the room it promised with what actually left the can.
 	var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
-	if gauge != null and gauge.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
+	if gauge != null and not is_tagged(FUEL_GAUGE_ID) and gauge.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
 		var rise: float = rover_fuel_reading(rover_id) - before
 		var room: float = RoverFuel.TANK_L - before
 		var expected: float = room if split["tank"] == RoverFuel.TANK_L else minf(can, room)
@@ -9856,6 +9921,8 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 		problem = "The dipstick is not on the colony."
 	if problem == "" and at_oirm.has(DIPSTICK_ID):
 		problem = "The dipstick is at OIRM until day %d." % at_oirm[DIPSTICK_ID]
+	if problem == "":
+		problem = TagOut.refusal(self, DIPSTICK_ID)
 	if problem == "" and GameClock.waits_within(FUEL_DIP_MINUTES / 1440.0):
 		problem = NO_TIME_TONIGHT
 	if problem != "":
@@ -9864,11 +9931,13 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	var liters: float = rover_fuel_liters(rover_id)
 	var dip: DriftingSensor = get_sensor(DIPSTICK_ID)
 	var dipped: float = snappedf(clampf(liters + dip.error, 0.0, RoverFuel.TANK_L), dip.resolution)
-	var gauge: float = rover_fuel_reading(rover_id)
+	var gauge: float = NAN if is_tagged(FUEL_GAUGE_ID) else rover_fuel_reading(rover_id)
 	_fuel_dips[_tank_id(rover_id)] = GameClock.get_day_index()
 	var off: float = gauge - dipped
 	var line: String = "DIPSTICK: %s. The gauge says %s." % [SP811.number(dipped, 2) + " L", RoverFuel.text(gauge)]
-	if is_zero_approx(off):
+	if is_nan(gauge):
+		line = "DIPSTICK: %s. The gauge is tagged %s and has no opinion." % [SP811.number(dipped, 2) + " L", TagOut.TAG] # [PLACEHOLDER]
+	elif is_zero_approx(off):
 		line += " They agree."
 	else:
 		line += " It reads %s %s." % [SP811.number(absf(off), 2) + " L", "high" if off > 0.0 else "low"]
@@ -10014,6 +10083,8 @@ func pump_into_tractor(rover_id: String, fill_up: bool, player_id: String = "") 
 	var who: String = _player(player_id)
 	if not farm_fuel_tractor_near_pump(rover_id, who):
 		return { "ok": false, "reason": "Park the tractor beside the pump." }
+	if is_tagged(PUMP_METER_ID):
+		return { "ok": false, "reason": TagOut.refusal(self, PUMP_METER_ID) }
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if absf(rovers.speed(rover_id)) >= CoopWalkers.STOPPED_MPS or is_autopilot_moving(rover_id):
 		return { "ok": false, "reason": "Wait for the tractor to stand still." }
@@ -10052,6 +10123,8 @@ func pump_into_can(fill_up: bool, player_id: String = "") -> Dictionary:
 	var who: String = _player(player_id)
 	if not farm_fuel_actor_near_pump(who):
 		return { "ok": false, "reason": "Stand on foot beside the pump." }
+	if is_tagged(PUMP_METER_ID):
+		return { "ok": false, "reason": TagOut.refusal(self, PUMP_METER_ID) }
 	if farm_fuel_tank <= FarmFuel.RESIDUE:
 		return { "ok": false, "reason": "The farm fuel tank is empty." }
 	var before_15: float = fuel_can_in_hand(who)
@@ -10088,6 +10161,8 @@ func prove_pump_meter(player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "The prover can is not on the colony." }
 	if at_oirm.has(PROVER_ID):
 		return { "ok": false, "reason": "The prover can is at OIRM until day %d." % at_oirm[PROVER_ID] }
+	if is_tagged(PROVER_ID):
+		return { "ok": false, "reason": TagOut.refusal(self, PROVER_ID) }
 	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
 	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
 	var meter_err: float = meter.error if meter != null else 0.0
@@ -10167,7 +10242,8 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 	rover_fuel[tank] = after
 	var reading: float = rover_fuel_reading(rover_id)
 	var band: int = RoverFuel.band(reading)
-	var changed: bool = band != RoverFuel.band(previous)
+	var tagged: bool = is_tagged(FUEL_GAUGE_ID)  # then nothing below may quote or judge the gauge
+	var changed: bool = band != RoverFuel.band(previous) and not tagged
 	if changed:
 		if band == RoverFuel.WARN:
 			post_phone("TRACTOR: Fuel low. Less than a quarter tank left.")
@@ -10178,11 +10254,11 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 		if after <= RoverFuel.COUGH_L and not (heard & FUEL_COUGH):
 			heard |= FUEL_COUGH
 			_fuel_clues[tank] = heard
-			if reading > RoverFuel.COUGH_L:
+			if reading > RoverFuel.COUGH_L and not tagged:
 				post_phone("TRACTOR: The engine coughed. The gauge says %s. One of them is wrong." % RoverFuel.text(reading))
 			else:
 				post_phone("TRACTOR: The engine coughed. Time to find a can.")
-		if RoverFuel.is_empty(reading) and not (heard & FUEL_ZERO):
+		if RoverFuel.is_empty(reading) and not tagged and not (heard & FUEL_ZERO):
 			_fuel_clues[tank] = heard | FUEL_ZERO
 			post_phone("TRACTOR: The gauge says empty. The engine has declined to comment.")
 	if previous != reading or RoverFuel.is_empty(after):
@@ -10197,13 +10273,16 @@ func _zone_rover_empty() -> bool:
 ## True when solar-flare interference holds farm autopilot routes.
 ## A whole Orbital Silk-Spinner spool seated in the relay lifts the hold.
 func autopilot_holding() -> bool:
-	return is_flare_day(GameClock.get_day_index()) and not has_relay_spool(AUTOPILOT_FLARE_SPECIES)
+	return is_flare_day(GameClock.get_day_index()) \
+			and (is_tagged(DISH_ID) or not has_relay_spool(AUTOPILOT_FLARE_SPECIES))
 
 
 ## Reason shown in the Loom roster on flare days, or "" on normal days.
 func autopilot_flare_reason() -> String:
 	if not is_flare_day(GameClock.get_day_index()):
 		return ""
+	if is_tagged(DISH_ID):
+		return "Flare: autopilot holding, relay dish tagged %s" % TagOut.TAG # [PLACEHOLDER]
 	return "Silk-Spinner link: autopilot on" if has_relay_spool(AUTOPILOT_FLARE_SPECIES) else "Flare: autopilot holding"
 
 
@@ -10246,6 +10325,8 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 		target.y = here.y
 		metres += here.distance_to(target)
 		here = target
+	if is_tagged(FUEL_GAUGE_ID):
+		return TagOut.refusal(self, FUEL_GAUGE_ID)
 	var needed: float = RoverFuel.liters_for(metres, rover_capacity(rover_id))
 	var reading: float = rover_fuel_reading(rover_id)
 	if reading < needed:
@@ -10691,23 +10772,35 @@ func _schedule(key: String, fallback: float) -> float:
 ## and, once the FM-3 puts it in service, the terrarium thermometer too
 ## (Ryan, 2026-11-22: "Like humidity"). Both use the true error, not the display.
 func is_molt_paused() -> bool:
-	return not molt_pause_causes().is_empty()
+	return climate_tag_reason() != "" or not molt_pause_causes().is_empty()
 
 
 ## The quantities holding the molt back, in display order: "temperature",
 ## "relative humidity". Empty while the molt can advance.
 func molt_pause_causes() -> PackedStringArray:
 	var causes: PackedStringArray = []
-	if is_in_service(THERMOMETER_ID) \
+	if is_in_service(THERMOMETER_ID) and not is_tagged(THERMOMETER_ID) \
 			and get_sensor(THERMOMETER_ID).get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
 		causes.append("temperature")
-	if hygrometer.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
+	if not is_tagged(HYGROMETER_ID) and hygrometer.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
 		causes.append("humidity")
 	return causes
 
 
+## Why nothing molts while a climate instrument is tagged, or "". It comes before any climate
+## check, so it says nothing about how the tagged one reads.
+func climate_tag_reason() -> String:
+	var tagged: PackedStringArray = []
+	for id: String in [THERMOMETER_ID, HYGROMETER_ID]:
+		if is_in_service(id) and is_tagged(id):
+			tagged.append(_mid_sentence(instrument_name(id)))
+	return "" if tagged.is_empty() else "%s tagged %s" % [" and ".join(tagged), TagOut.TAG] # [PLACEHOLDER]
+
+
 ## "temperature and humidity out of range", or "" while the molt can advance.
 func molt_pause_reason() -> String:
+	if climate_tag_reason() != "":
+		return climate_tag_reason()
 	var causes: PackedStringArray = molt_pause_causes()
 	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
 
@@ -12606,6 +12699,8 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 		watch_sentinel(TUNNEL_ROVER, at, 0.0)
 	if is_caught(SENTINEL) or at == null or not sentinel_in_reach(at as Vector3):
 		return "Nothing is in the cup's reach."
+	if is_tagged(HYGROMETER_ID):
+		return TagOut.refusal(self, HYGROMETER_ID)
 	var off: float = reading_pct - hygrometer.error - _species_number(SENTINEL, "ideal_humidity_pct")
 	if absf(off) <= CUP_TOLERANCE_PCT:
 		sentinel_out = false
@@ -12632,6 +12727,8 @@ func enclosure_humidity_reading(species_id: String) -> float:
 ## own tolerance, temperature too once the thermometer is in service [ASSUMPTION]. A
 ## value the data leaves unset holds it. Held back it only gives no silk: it never dies.
 func enclosure_pause_reason(species_id: String) -> String:
+	if climate_tag_reason() != "":
+		return climate_tag_reason()
 	var causes: PackedStringArray = []
 	if is_in_service(THERMOMETER_ID):
 		if is_nan(_species_number(species_id, "ideal_temp_c")):
@@ -12981,10 +13078,42 @@ func _note_exposure(morning: bool, day: int) -> void:
 	drift_exposure_changed.emit()
 
 
-## Instruments taken out of use, which count as zero in Drift Exposure. None can be yet:
-## the tag-out slice answers this from its own state.
+## Instruments taken out of use, which count as zero in Drift Exposure.
 func tagged_out() -> Array[String]:
-	return []
+	return tagged_instruments
+
+
+func is_tagged(instrument_id: String) -> bool:
+	return tagged_instruments.has(instrument_id)
+
+
+## Hangs the red tag on an instrument in service, or takes it off. Any player may, from
+## anywhere. Returns "" or why not. The phone names the instrument, never the player.
+func set_tag_out(instrument_id: String, on: bool) -> String:
+	if get_sensor(instrument_id) == null:
+		return "No such instrument."
+	if on == is_tagged(instrument_id):
+		return "%s %s." % [instrument_name(instrument_id, true), "is already tagged" if on else "has no tag on it"]
+	if on and not instrument_id in bench_unit_ids() + standard_ids():
+		return "%s is not in use." % instrument_name(instrument_id, true)
+	if on and at_oirm.has(instrument_id):
+		return "%s is at OIRM until day %d." % [instrument_name(instrument_id, true), at_oirm[instrument_id]]
+	if on:
+		tagged_instruments.append(instrument_id)
+		post_phone("TAG: %s tagged %s. %s" % [instrument_name(instrument_id, true), TagOut.TAG, TagOut.stops(self, instrument_id)])
+		_note_exposure(false, GameClock.get_day_index())
+	else:
+		_lift_tag(instrument_id, "Back in use")
+	return ""
+
+
+## Takes the tag off, if there is one, and says so on the phone.
+func _lift_tag(instrument_id: String, why: String) -> void:
+	if not is_tagged(instrument_id):
+		return
+	tagged_instruments.erase(instrument_id)
+	post_phone("TAG: %s. The tag is off the %s." % [why, instrument_name(instrument_id, true)]) # [PLACEHOLDER]
+	_note_exposure(false, GameClock.get_day_index())
 
 
 ## "DRIFT: IN SPEC. Unverified dependence: 0 %" for the phone.
@@ -13019,7 +13148,8 @@ func _credibility_after_audit(report: Dictionary) -> void:
 	if report.get("warning", false):
 		change_credibility(int(_cred_number("warning_audit_points", -5.0)), "audit warning")
 	elif report["passed"]:
-		change_credibility(int(_cred_number("clean_audit_points", 10.0)), "clean audit")
+		if report.get("tagged", []).is_empty():
+			change_credibility(int(_cred_number("clean_audit_points", 10.0)), "clean audit")
 	else:
 		change_credibility(int(_cred_number("failed_audit_points", -10.0)), "failed audit")
 
@@ -13331,7 +13461,7 @@ func quest_job_text(job: Dictionary) -> String:
 ## OIRM, or "" if there is none.
 func job_bench_standard(job: Dictionary) -> String:
 	for id: String in job_standards(job):
-		if not at_oirm.has(id):
+		if not at_oirm.has(id) and not is_tagged(id):
 			return id
 	return ""
 
@@ -13356,6 +13486,9 @@ func job_bench_problem(job: Dictionary, player_id: String = "") -> String:
 	var owned: Array[String] = job_standards(job)
 	if owned.is_empty():
 		return job_standard_needed_text(job)
+	for id: String in owned:
+		if is_tagged(id):
+			return TagOut.refusal(self, id)
 	return "The %s is at OIRM until day %s." % [instrument_name(owned[0], true), SP811.integer(int(at_oirm[owned[0]]))]
 
 
@@ -14774,6 +14907,8 @@ func check_with_block(instrument_id: String, player_id: String = "") -> Dictiona
 	var block: Dictionary = block_in_hand()
 	if block.is_empty():
 		return { "refused": true, "reason": "No reference block yet. Dig for one." }
+	if is_tagged(instrument_id):
+		return { "refused": true, "reason": TagOut.refusal(self, instrument_id) }
 	var result: Dictionary = ReferenceBlock.check(get_sensor(instrument_id), block)
 	if not result.get("refused", false) and _player(player_id) != MANAGER_ID:
 		var done: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(BLOCK_CHECK_COUNT + instrument_id, { "count": 0, "xp": 0 })
@@ -14813,6 +14948,8 @@ func read_probe(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != ZonePresence.FARM:
 		return "The soil probe is on the farm."
+	if is_tagged(SOIL_PROBE_ID):
+		return TagOut.refusal(self, SOIL_PROBE_ID)
 	_count_quest_action(who, READ_PROBE_COUNT)
 	return ""
 
@@ -14838,6 +14975,8 @@ func check_rover_battery(player_id: String = "") -> Dictionary:
 		return { "refused": true, "reason": "No FM-3 field meter on the colony yet." }
 	if not is_in_service(FM3_ID):
 		return { "refused": true, "reason": "The FM-3 is not in service right now." }
+	if is_tagged(FM3_ID):
+		return { "refused": true, "reason": TagOut.refusal(self, FM3_ID) }
 	if place_of(who) != ZonePresence.FARM:
 		return { "refused": true, "reason": "The rover battery check is done on the farm." }
 	var rover_id: String = rover_for(who)
@@ -14873,6 +15012,8 @@ func read_cave_probe(player_id: String = "") -> Dictionary:
 		reason = "Take the soil probe below ground in the Ice Caves, with the rover."
 	elif not is_in_service(SOIL_PROBE_ID):
 		reason = "The soil probe is out of service."
+	elif is_tagged(SOIL_PROBE_ID):
+		reason = TagOut.refusal(self, SOIL_PROBE_ID)
 	if reason != "":
 		return { "ok": false, "reason": reason }
 	var place: String = "%s:%d" % [zone, depth]
@@ -14939,6 +15080,8 @@ func survey_ore(player_id: String = "") -> Dictionary:
 	SaveGame.saving.emit()  # it says where it is
 	if not rover_transforms.has(rover_id):
 		return { "refused": true, "reason": "The rover's place is not known." }
+	if is_tagged(STEERING_ID):
+		return { "refused": true, "reason": TagOut.refusal(self, STEERING_ID) }
 	var at: Vector3 = parked_rover_transform(rover_id).origin
 	var who: String = _player(player_id)
 	var level: int = skill_level("prospecting", who)
@@ -15043,6 +15186,8 @@ const SOIL_PROBE_TEXT_CELLS: int = 4
 ## calibration due day.
 ## "Reads beans (1, 2) 32.0 %. Drift +1.30 %, IN TOLERANCE. Cal due day 9."
 func soil_probe_text() -> String:
+	if is_tagged(SOIL_PROBE_ID):
+		return TagOut.refusal(self, SOIL_PROBE_ID)
 	var readings: PackedStringArray = []
 	for cell: Vector3i in plantings:
 		if readings.size() == SOIL_PROBE_TEXT_CELLS:
@@ -15077,6 +15222,8 @@ func is_soil_in_band(cell: Vector3i) -> bool:
 ## an excursion between mornings still counts against that day. Signals
 ## crops_changed when it marks a crop, unless `notify` is false.
 func _note_soil_excursions(notify: bool = true) -> void:
+	if is_tagged(SOIL_PROBE_ID):
+		return
 	var changed: bool = false
 	for cell: Variant in plantings:
 		var planting: Dictionary = plantings[cell]
@@ -15096,6 +15243,8 @@ func _note_soil_excursions(notify: bool = true) -> void:
 func _grow_crops(water: bool = true, dawn: bool = true) -> void:
 	if plantings.is_empty():
 		return
+	# With the soil probe tagged nothing is watered: the day adds no growth, and no new mark either.
+	water = water and not is_tagged(SOIL_PROBE_ID)
 	_note_soil_excursions()
 	for cell: Variant in plantings:
 		if is_crop_ready(cell):
@@ -15590,6 +15739,8 @@ func weigh_animal(group_id: String, player_id: String = "") -> Dictionary:
 	var today: int = GameClock.get_day_index()
 	if animal_weighed_day == today:
 		return { "ok": false, "accepted": false, "reason": "Already logged a weighing today." }
+	if is_tagged(HANGING_SCALE_ID):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, HANGING_SCALE_ID) }
 	var spec: Dictionary = animal_group(group_id)
 	var base_kg: float = float(spec.get("weight_kg", 1.0))
 	var spread: float = DataManager.get_number(ANIMALS_TABLE, "survey/weight_spread_frac", 0.1)
@@ -15662,6 +15813,8 @@ func weigh_belt_sample(instrument_id: String, player_id: String = "") -> Diction
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_wrong") }
 	if not instrument_id in [HANGING_SCALE_ID, INERTIAL_BALANCE_ID]:
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_unknown") }
+	if is_tagged(instrument_id):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, instrument_id) }
 	var today: int = GameClock.get_day_index()
 	var true_kg: float = belt_sample_true_kg(world_seed, today)
 	var sensor: DriftingSensor = get_sensor(instrument_id)
@@ -15671,6 +15824,8 @@ func weigh_belt_sample(instrument_id: String, player_id: String = "") -> Diction
 			"true_kg": true_kg, "reason": Shuttle.text("belt_weigh_no_weight") }
 	if belt_weigh_day == today:
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_done") }
+	if is_in_service(TIMEBASE_ID) and is_tagged(TIMEBASE_ID):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, TIMEBASE_ID) }
 	var timebase: DriftingSensor = get_sensor(TIMEBASE_ID)
 	var timed: bool = timebase != null and is_in_service(TIMEBASE_ID)
 	var reading_kg: float = balance_reading_kg(true_kg, sensor.error if sensor != null else 0.0,
@@ -15708,6 +15863,8 @@ func log_dose_badge(player_id: String = "") -> Dictionary:
 	var reference: float = float(badge_dose.get(who, 0.0))
 	if reference <= 0.0:
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("moon_badge_none") }
+	if is_tagged(DOSE_BADGE_ID):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, DOSE_BADGE_ID) }
 	var sensor: DriftingSensor = get_sensor(DOSE_BADGE_ID)
 	var shown: float = badge_reading(reference, sensor.error if sensor != null else 0.0)
 	var today: int = GameClock.get_day_index()
@@ -16607,7 +16764,7 @@ func _larder_reference_ready(kinds: Array) -> bool:
 	var day: int = GameClock.get_day_index()
 	for id: String in unit_ids():
 		var unit: DriftingSensor = sensors[id]
-		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day):
+		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day) and not is_tagged(id):
 			return true
 	return false
 

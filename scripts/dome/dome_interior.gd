@@ -148,6 +148,9 @@ func _ready() -> void:
 	_npc_view.talk_requested.connect(_on_npc_talk)
 	_npc_view.sync(0.0)
 	$UI.add_child(SkillsUI.new())
+	$UI.add_child(TagOutUI.new())
+	GameState.drift_exposure_changed.connect(_refresh_status)
+	RedTag.hang($HygrometerModel, GameState.HYGROMETER_ID, Vector3(0.0, 0.2, -0.16), 0.7, 180.0)
 	$UI.add_child(ToolRollUI.new())
 	$UI.add_child(PickerUI.new())
 	$UI.add_child(ControlsGuideUI.new())
@@ -482,6 +485,11 @@ func _refresh_status() -> void:
 ## display shows what the instrument reads; the molt goes by the true error.
 func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: String,
 		value_label: Label, band_label: Label) -> void:
+	if GameState.is_tagged(sensor.instrument_id):
+		value_label.text = "%s  %s" % [title, TagOut.NO_READING]
+		band_label.text = TagOut.TAG
+		band_label.add_theme_color_override("font_color", DriftingSensor.band_color(DriftingSensor.Band.OUT_OF_TOLERANCE))
+		return
 	var reading: String = "--"
 	if typeof(ideal) == TYPE_FLOAT or typeof(ideal) == TYPE_INT:
 		reading = SP811.number(float(ideal) + sensor.observed_error, 1) + unit
@@ -530,7 +538,8 @@ func _on_sentinel_clicked() -> void:
 	var reading: float = GameState.enclosure_humidity_reading(id)
 	_substrates.inspect(id, "%s: ideal relative humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		"not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
+		TagOut.NO_READING + " (hygrometer tagged %s)" % TagOut.TAG if GameState.is_tagged(GameState.HYGROMETER_ID)
+		else "not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
 
 
 func _enclosure_pet() -> String:
@@ -617,7 +626,9 @@ func _show_audit(report: Dictionary) -> void:
 			report.get("day", 0), report.get("waived_names", "")])
 		return
 	if report.get("passed", true):
-		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0))
+		var tagged: int = (report.get("tagged", []) as Array).size()
+		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0) if tagged == 0
+			else "AUDIT DAY %d: PASS, with %d tagged %s. Not a clean audit." % [report.get("day", 0), tagged, TagOut.TAG]) # [PLACEHOLDER]
 		return
 	var failing: PackedStringArray = []
 	for line: Dictionary in report.get("lines", []):

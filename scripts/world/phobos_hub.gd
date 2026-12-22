@@ -366,6 +366,7 @@ func _build_hud() -> void:
 		_verb_prompt.floor_px = -_hint.offset_top
 		ui.add_child(_verb_prompt)
 	ui.add_child(SkillsUI.new())
+	ui.add_child(TagOutUI.new())
 	ui.add_child(ToolRollUI.new())
 	ui.add_child(PickerUI.new())
 	ui.add_child(ControlsGuideUI.new())
