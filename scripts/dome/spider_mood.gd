@@ -30,6 +30,8 @@ const SULKS: Dictionary[String, Dictionary] = {
 		"says": "She has put down her silk and is studying the back wall." },
 	"crystal_weaver": { "at": Vector3(0.05, 0.0, -0.1), "turn": -30.0, "size": Vector3(0.7, 0.5, 0.7),
 		"says": "She's folded up small with her back to you." },
+	"basalt_thermal_vent": { "at": Vector3(0.05, 0.0, -0.12), "turn": 25.0, "size": Vector3(0.8, 0.5, 0.8),
+		"says": "She's flat on the slag with her back to you." },
 }
 const ANY_SULK: Dictionary = { "at": Vector3(0.05, 0.0, -0.1), "turn": 0.0, "size": Vector3(0.75, 0.6, 0.75),
 	"says": "She's facing the wall." }

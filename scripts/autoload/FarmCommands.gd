@@ -37,6 +37,7 @@ const ACTIONS: Array[StringName] = [
 	&"harvest_crop", &"hit_boulder", &"hop_off_rover", &"leave_deimos_deep", &"leave_phobos_deep", &"leave_zone", &"mine_fissure", &"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_mine", &"move_rover_olympus", &"move_rover_polar", &"move_rover_valles", &"open_cache", &"open_deimos_crate", &"open_test_pod", &"place_beacon", &"place_marker", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"read_farm_board", &"read_cave_probe", &"read_probe", &"read_station_log", &"release_robot", &"remove_robot_card", &"repair_lift", &"report_place", &"ride_rover",
 	&"sell_harvest_to_lin", &"send_ice_core", &"send_to_oirm", &"service_wheels", &"set_interlock_override", &"set_loadout", &"set_rover_lights", &"set_rover_route", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"shuttle_home", &"slot_spool_into_relay", &"spend_xp_certificate", &"talk_to_npc", &"npc_choose", &"npc_gift", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export",
+	&"catch_vent_spider", &"wrap_rover_pack",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
@@ -48,6 +49,7 @@ const BELOW_ONLY: Array[StringName] = [
 	&"change_belt_depth", &"catch_belt_spider", &"take_prestige_spider", &"take_prestige_cell", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"drop_item", &"fetch_floater", &"buy_zone_gear",
 	&"buy_camp_supplies", &"buy_heater", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"catch_sentinel", &"change_depth", &"enter_vent", &"hit_boulder", &"leave_zone", &"mine_fissure",
 	&"open_test_pod", &"place_beacon", &"place_marker", &"read_cave_probe", &"repair_lift", &"set_interlock_override", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"survey_ore", &"take_find", &"take_find_result", &"use_lift", &"use_pump",
+	&"catch_vent_spider", &"wrap_rover_pack",
 ]
 ## What is done at a cell of the farm's ground: the cell in front of the rover, or
 ## under it. The cell's middle is within this far of the rover [PLACEHOLDER]: the

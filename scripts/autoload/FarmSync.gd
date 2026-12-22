@@ -103,6 +103,7 @@ const SHOWN_BY: Dictionary = {
 	&"groundfall_changed": ["groundfall_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
+	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder"]

@@ -14,6 +14,7 @@ signal pairing_changed
 signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
+signal vent_spider_changed  # the vent spider hides for today, or her resin wraps the pack
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
@@ -279,7 +280,7 @@ const PRE_MOLT_AT: float = 0.8
 ## burrow (hidden) until then, since the two can't share the tank floor.
 const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
 const ORIN_ORIGIN: String = "orin_plateau"
 const ORIN_LINE: String = "Found by Old Orin on the plateau"
@@ -614,6 +615,12 @@ var sentinel_days_unseen: int = 0
 var sentinel_sighted: bool = false
 ## Past this the chance is certain anyway.
 const SENTINEL_DAYS_MAX: int = 10
+## The Spider in the Vent (VentSpider): the last day a wrong cup sent her down, 0 for never, and
+## whether the farm's rover pack is wrapped in her resin.
+var vent_spider_lost_day: int = 0
+var pack_wrapped: bool = false
+## The day her rules were told (host only, not saved).
+var _vent_spider_told_day: int = 0
 var rover_lights: bool = true
 ## The Lava Tubes beacon spots (LavaHub.SPOTS) that have one, in the order they
 ## were placed. Shared by the farm.
@@ -1448,7 +1455,8 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments",
 	"pairing_state",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"vent_spider_lost_day", "pack_wrapped"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -1464,6 +1472,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
 	"_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_vent_spider_told_day",
 ]
 
 
@@ -1768,6 +1777,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'sentinel_days_unseen' is out of range."
 	if data.get("sentinel_out", false) and data.get("enclosures", {}).has(String(SENTINEL)):
 		return "'sentinel_out' is set for a caught Sentinel."
+	if data.get("vent_spider_lost_day", 0) < 0:
+		return "'vent_spider_lost_day' is out of range."
 	var tanks: Dictionary = data.get("enclosures", {})
 	for id: Variant in tanks:
 		if not id is String or not StringName(id) in CATCHABLE or not _is_tank(tanks[id]):
@@ -2206,6 +2217,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, GameClock.get_day_index())
 	settle_rover_depth(false)
 	sentinel_sighted = false
+	_vent_spider_told_day = 0
 	player_places.clear()
 	_fish_bites.clear()
 	_fish_last_bite.clear()
@@ -2316,6 +2328,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	fuel_changed.emit()
 	farm_fuel_changed.emit()
 	sentinel_changed.emit()
+	vent_spider_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
 	lava_changed.emit()
@@ -8084,7 +8097,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# Only the rover that is in the zone feels it: the field rover, or the farm rover while
 	# lent. The farm rover on the farm never does.
 	var zone_rover: bool = rover_id == TUNNEL_ROVER or (rover_lent and rover_id == lent_rover())
-	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and zone_rover else 1.0
+	# The vent spider's resin around the pack keeps the heat out (wrap_rover_pack).
+	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and zone_rover and not pack_wrapped else 1.0
 	# The Ice Caves' cold multiplies it the same way, for the driver, once the pack is past the threshold.
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
@@ -12928,7 +12942,7 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 		return reason
 	if not zone_heat_trip:
 		zone_heat_trip = true
-		post_phone(ZoneHazards.WORDS["struck"])
+		post_phone(VentSpider.WORDS["held"] if pack_wrapped else ZoneHazards.WORDS["struck"])
 	return ""
 
 
@@ -12942,6 +12956,7 @@ func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
 	if rover_zone != ZoneHazards.ZONE or not rover_depth in ZoneHazards.VENT_DEPTHS:
 		_vent_pass = {}
 		return
+	_tell_vent_spider(at)
 	var day: int = GameClock.get_day_index()
 	var floor_key: String = "%d:%d:%d" % [world_seed, rover_depth, day]
 	if _vent_pass.get("floor", "") != floor_key:
@@ -13030,6 +13045,99 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 	return ""
 
 
+# --- The Spider in the Vent (VentSpider) -------------------------------------------
+
+## The vent she keeps to today, or {}: not one of her days, the lab is not far enough, a wrong cup
+## sent her down, or she is caught. Worked out from what every player has.
+func vent_spider_vent() -> Dictionary:
+	var day: int = GameClock.get_day_index()
+	if vent_spider_lost_day == day or is_caught(VentSpider.SPECIES) or not lab_gate_open(VentSpider.GATE):
+		return {}
+	return VentSpider.vent_on(world_seed, day)
+
+
+## Game minutes she still sits on the rim, or 0 while she is not there.
+func vent_spider_minutes() -> int:
+	return VentSpider.minutes_up(vent_spider_vent(), GameClock.elapsed_days)
+
+
+## True if the cup reaches her from the rover's place, on her own level.
+func vent_spider_in_reach(at: Vector3) -> bool:
+	return vent_spider_minutes() > 0 and VentSpider.reaches(vent_spider_vent(), at)
+
+
+## Her rules, once a day, when the rover first comes near her vent, whether or not she is up.
+func _tell_vent_spider(at: Vector3) -> void:
+	var day: int = GameClock.get_day_index()
+	if rover_depth != VentSpider.DEPTH or _vent_spider_told_day == day:
+		return
+	var vent: Dictionary = vent_spider_vent()
+	if not vent.is_empty() and at.distance_to(vent["at"]) <= VentSpider.SEES_M:
+		_vent_spider_told_day = day
+		post_phone(VentSpider.WORDS["rules"])
+
+
+## Why the thermometer can't set the cup, or "".
+func vent_cup_problem() -> String:
+	if not is_in_service(THERMOMETER_ID):
+		return VentSpider.WORDS["no_thermometer"] + _bench_problem(THERMOMETER_ID)
+	return TagOut.refusal(self, THERMOMETER_ID)
+
+
+## Closes the cup over her with its air at `reading_c` as the thermometer shows it. What the air
+## really is decides, and it must be inside her own limit: the thermometer's MPE is wider. Returns
+## "" or why nothing was tried.
+func catch_vent_spider(reading_c: float, player_id: String = "") -> String:
+	if not is_finite(reading_c) or reading_c < VentSpider.CUP_MIN_C or reading_c > VentSpider.CUP_MAX_C:
+		return "The cup can't hold that."
+	if not rover_in_tunnels:
+		return "The rover is not in the tunnels."
+	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+		return "Someone else is driving the rover."
+	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	if _not_with_rover(player_id) or rover_zone != TUNNELS_ZONE or rover_depth != VentSpider.DEPTH \
+			or at == null or not vent_spider_in_reach(at as Vector3):
+		return "Nothing is in the cup's reach."
+	var problem: String = vent_cup_problem()
+	if problem != "":
+		return problem
+	var ideal: float = _species_number(VentSpider.SPECIES, "ideal_temp_c")
+	var limit: float = _species_number(VentSpider.SPECIES, "temp_tolerance_c") + 1.0e-6
+	var off: float = reading_c - get_sensor(THERMOMETER_ID).error - ideal
+	if absf(off) <= limit:
+		catch_species(VentSpider.SPECIES)
+		_count_quest_action(_player(player_id), FIND_PREFIX + TUNNELS_ZONE + ":" + VentSpider.SPECIES)
+		post_phone(VentSpider.WORDS["caught"])
+	else:
+		vent_spider_lost_day = GameClock.get_day_index()
+		# The display was inside her limit: say where the fault is.
+		var doubt: String = VentSpider.WORDS["doubt"] % SP811.number(reading_c, 1) if absf(reading_c - ideal) <= limit else ""
+		post_phone(VentSpider.WORDS["lost"] % ("hot" if off > 0.0 else "cool") + doubt)
+	vent_spider_changed.emit()
+	return ""
+
+
+## Spends one whole spool of her resin on the pack that rides the rover in the zones. For good.
+func wrap_rover_pack(player_id: String = "") -> String:
+	if pack_wrapped:
+		return "The pack is already wrapped."
+	if not rover_in_tunnels:
+		return "The rover is not in the tunnels."
+	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+		return "Someone else is driving the rover."
+	if _not_with_rover(player_id):
+		return "The rover is not where you are."
+	var index: int = _find_whole_spool(StringName(VentSpider.SPECIES))
+	if index < 0:
+		return "The pack needs one whole Basalt Thermal-Vent spool."
+	_take_spool_at(index)
+	pack_wrapped = true
+	silk_changed.emit(optical_silk_spools)
+	vent_spider_changed.emit()
+	post_phone(VentSpider.WORDS["wrapped"])
+	return ""
+
+
 ## enclosure_humidity() as the hygrometer shows it.
 func enclosure_humidity_reading(species_id: String) -> float:
 	return _species_number(species_id, "ideal_humidity_pct") + hygrometer.observed_error
@@ -13082,6 +13190,8 @@ func enclosure_text(species_id: String) -> String:
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
 		away if away != "" else enclosure_pause_reason(species_id))
 	var bed: String = substrate_line(species_id)
+	if species_id == VentSpider.SPECIES:
+		return line + ". " + VentSpider.WORDS["tank"] + bed
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
 	if origin == ORIN_ORIGIN:
@@ -13119,6 +13229,8 @@ func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool
 	if species_id == TERRACOTTA_KNEE:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
+	if species_id == VentSpider.SPECIES and not pack_wrapped:
+		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
 	_award_xp("collect_spool", player_id)

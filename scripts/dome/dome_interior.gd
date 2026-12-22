@@ -801,7 +801,7 @@ func _on_sulk_changed(sulking: bool) -> void:
 	GameState.post_phone("LIN: " + str(DataManager.get_value(&"dialogue_dispatches", "npcs/lin/two_sulking", "")))
 
 
-# --- A Home for Every Spider: the five caught away from the farm -------------------
+# --- A Home for Every Spider: the six caught away from the farm -------------------
 
 ## Their tanks work as Kestrel's two do: the same panel, the same pickup and the same moods.
 func _hang_guest_tanks() -> void:
