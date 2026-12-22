@@ -8,7 +8,7 @@ extends Control
 ## key does, refusals included. On a keyboard it lists them with no need to
 ## remember the keys. The rows stand under small headings in a list that scrolls
 ## with the focus. END THE DAY is first in every scene: it has no key, and opens
-## its own page here (EndDayPage).
+## its own page here (EndDayPage). TAKE A PICTURE has no key either (PhotoMode).
 
 ## [PLACEHOLDER] Opened by LB and RB together (pad buttons 9 and 10).
 const CHORD_TEXT: String = "LB + RB"
@@ -51,6 +51,8 @@ const ENTRIES: Array[Dictionary] = [
 ]
 ## Ends the day, from the first row. No key is free for it, so the menu is its only way in.
 const END_DAY: StringName = &"end_day"
+## Opens the photo mode (PhotoMode), from the last row under the panels, in every scene. No key is free for it either.
+const PICTURE: StringName = &"take_picture"
 ## [PLACEHOLDER] headings. Each one starts at its action in ENTRIES and runs to the next.
 const DAY_HEADING: String = "THE DAY"
 const ROVER_HEADING: String = "ROVER AND FUEL"
@@ -203,6 +205,7 @@ func rows() -> Array[Dictionary]:
 			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 		if offered.has(entry["action"]):
 			group.append(entry)
+	groups[heading].append({ "action": PICTURE, "label": PhotoMode.TITLE })
 	if offered.has(&"buy_1") and GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
 		for i: int in mini(catalog.size(), BUY_ACTIONS.size()):
@@ -392,6 +395,9 @@ func _pick(action: StringName) -> void:
 		_show_end_day()
 		return
 	close()
+	if action == PICTURE:
+		PhotoMode.open_from(self)
+		return
 	sender.call(action)
 
 
