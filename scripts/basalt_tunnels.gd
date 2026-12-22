@@ -105,6 +105,9 @@ var _notice_at: int = 0
 var _rebuilding: bool = false
 ## This scene waits for the host's answer to getting out or in.
 var _asked: bool = false
+## The player came up a crawlspace's hatch and has not seen a rover here since.
+var _climbed_out: bool = false
+var _riding_home: bool = false
 
 
 func _ready() -> void:
@@ -116,6 +119,7 @@ func _ready() -> void:
 	_rover.fill_rejected.connect(_on_fill_rejected)
 	_exit_pad.rover_entered.connect(_on_rover_entered_exit)
 	if ZoneDepth.arrive_pending:
+		_climbed_out = ZoneDepth.arrive_from != ""
 		_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
 	_build_zone()
@@ -1145,6 +1149,7 @@ func _rebuild_for_depth() -> void:
 		_rover.global_transform = _rover_pose_for_rebuild()
 		ZoneDepth.arrive_at = _rover.global_transform
 		ZoneDepth.arrive_pending = true
+		ZoneDepth.arrive_from = ""
 	_rebuilding = true
 	SceneSwitcher.swap_to(SceneSwitcher.scene_for_zone(_zone_id()), func() -> void: _rebuilding = false)
 
@@ -1163,10 +1168,24 @@ func _rover_pose_for_rebuild() -> Transform3D:
 	return ZoneDepth.rebuild_pose(known, GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_id(), GameState.basalt_cleared)
 
 
+## A friend drove the rover home: whoever was aboard is on the farm with it (GameState._riders_out),
+## and this screen follows. Not one asleep at the camp until they are up, nor one who climbed out of
+## a crawlspace to find it gone (E takes them home), nor one whose own way out is under way.
+func _ride_home() -> void:
+	if _rover.away_text() == "":
+		_climbed_out = false
+		return
+	if _riding_home or _moving or _climbed_out or SceneSwitcher.is_busy() or get_tree().current_scene != self or GameState.local_player_id in CoopBeds.in_bed:
+		return
+	_riding_home = true
+	SceneSwitcher.go_to(SceneSwitcher.FARM_SCENE, func() -> void: _riding_home = false)
+
+
 ## Not left to a signal, which a busy swap can swallow and a later snapshot with the
 ## same depth does not send again: if this scene is not the rover's depth, or the day
 ## its finds were drawn for, it is built again. Each frame, and when a swap is done.
 func _resync_depth() -> void:
+	_ride_home()
 	if SceneSwitcher.is_busy() or GameState.rover_zone != _zone_id() or _rover.away_text() != "":
 		return
 	if ZoneDepth.needs_rebuild(_built_depth, _built_day, GameState.rover_depth, GameClock.get_day_index()):

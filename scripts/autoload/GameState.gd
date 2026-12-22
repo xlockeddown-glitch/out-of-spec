@@ -1795,7 +1795,7 @@ const NOT_SAVED: Array[String] = [
 	"hygro_stage", "line_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2651,6 +2651,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_expedition_rescued_day.clear()
 	_console_arrivals.clear()
 	_trip_players.clear()
+	_left_below.clear()
 	_campers.clear()
 	_rescue_notes.clear()
 	_ore_at_entry = -1
@@ -9269,6 +9270,8 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
+	if _left_below.get(player_id, place) != place:
+		_left_below.erase(player_id)
 	if player_id == local_player_id and _cold_opened_in != "":
 		if place != _cold_opened_in:
 			_cold_kept.erase(player_id)  # the farm opened somewhere else: nothing to go on from
@@ -9540,6 +9543,7 @@ func forget_place(player_id: String) -> void:
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
+	_left_below.erase(player_id)
 	_phobos_wiped.erase(player_id)
 	_on_phobos_deck.erase(player_id)
 	_deimos_wiped.erase(player_id)
@@ -10237,6 +10241,7 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 		if zone != "" and who != MANAGER_ID:
 			_count_quest_action(who, REACHED_PREFIX + zone)
 	rover_zone = zone if into_tunnels else ""
+	var riders: Array[String] = []
 	if into_tunnels:
 		rover_lent_from = lender_rover
 	rover_lent = into_tunnels
@@ -10250,8 +10255,13 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 			kept.origin = at as Vector3
 			rover_transforms[lender_rover] = kept
 	else:
-		_in_transit.erase(who)
-		_set_place(who, ZonePresence.FARM, 0)
+		riders = _riders_out(zone, who)
+		for id: Variant in player_places:
+			if str(id) != who and not str(id) in riders and place_of(str(id)) == zone:
+				_left_below[str(id)] = zone
+		for gone: String in [who] + riders:
+			_in_transit.erase(gone)
+			_set_place(gone, ZonePresence.FARM, 0)
 		_console_arrivals.clear()  # the trip is over
 		_trip_players.clear()
 		_ore_at_entry = -1  # no trip: a late rescue has nothing to take ore for
@@ -10259,8 +10269,24 @@ func _move_rover(zone: String, into_tunnels: bool, player_id: String) -> String:
 	var line: String = _crossing_line(zone, into_tunnels)
 	if line != "":
 		post_phone(line)
+	for rider: String in riders:
+		post_phone(TunnelRecall.text("rode_out_text") % CoopUI.player_name(rider, self))
 	rover_place_changed.emit()
 	return ""
+
+
+## Host: who else rides home when `driver_id` drives the farm's rover out of `zone`: everyone there,
+## at whatever depth the host last heard of, as every change of the rover's depth takes them all
+## along. Not a player on foot in a crawlspace nor one asleep at the camp: they stay, and get home
+## by E or by a free recall (rescue_from_tunnels).
+func _riders_out(zone: String, driver_id: String) -> Array[String]:
+	var riders: Array[String] = []
+	for who: Variant in player_places.keys() + _in_transit.keys():
+		var id: String = str(who)
+		if id != driver_id and not id in riders and _effective_place(id) == zone and not is_camping(id) and not _walkers().is_in_area(id):
+			riders.append(id)
+	riders.sort()
+	return riders
 
 
 ## The one phone line for the mouth: the zone's name going in, the surface biome
@@ -10476,6 +10502,9 @@ var _console_arrivals: Dictionary = {}
 ## console, until they leave the zone or the trip ends. A guest who steps into the dome
 ## from the tunnels is still on it. Not saved.
 var _trip_players: Dictionary = {}
+## Host: player -> the zone the farm's rover drove out of without them (_riders_out). Their recall
+## is free while no rover is there and until they are anywhere else.
+var _left_below: Dictionary = {}
 ## Only tests set it: where the local player is (true: in the tunnels).
 var recall_in_tunnels: Callable = Callable()
 ## Only tests set it: stands in for CoopBeds, and makes the rescue run at once.
@@ -10621,8 +10650,6 @@ func _tick_recall() -> void:
 			# fade-in arriving after their earlier rescue today or after the rover went home.
 			out.append(guest_id)
 			continue
-		if not rover_in_tunnels:
-			continue
 		if TunnelRecall.phase(GameClock.elapsed_days, int(_guest_warned_day.get(guest_id, 0)), int(_guest_rescued_day.get(guest_id, 0))) == TunnelRecall.WARN:
 			_guest_warned_day[guest_id] = day
 			# On their own phone: the shared log is everyone's. The host's own line
@@ -10739,6 +10766,8 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	var leaving: String = player_id if player_id != "" else local_player_id
 	if who == LEGACY_LOCAL_PERFORMER and CoopSession.players.size() > 1:
 		who = CoopUI.player_name(leaving, self)  # friends read this phone line too: to them "You" is wrong
+	# A friend drove the rover off and none has come since: that was not their doing, so it is free.
+	var left_behind: bool = _left_below.get(leaving, rover_zone) != rover_zone
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
@@ -10751,7 +10780,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		CoopRovers.release(leaving)
 	_walkers().leave_riding(leaving)
 	_walkers().drop_passengers(rover_for(leaving))
-	var bill: Dictionary = TunnelRecall.cost(credits, ore)
+	var bill: Dictionary = TunnelRecall.cost(0, 0) if left_behind else TunnelRecall.cost(credits, ore)
 	if bill["credits"] > 0:
 		add_credits(-int(bill["credits"]))
 	if bill["ore"] > 0:
