@@ -977,6 +977,8 @@ func _last_record_text(instrument_id: String) -> String:
 	var today: int = GameClock.get_day_index()
 	var due: String = (DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(today)
 		else "Due day %d (interval %d d)" % [sensor.cal_due_day, sensor.cal_interval_days])
+	if GameState.is_tagged(instrument_id):
+		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG
 	var record: Dictionary = GameState.last_cal_records.get(instrument_id, {})
 	if record.is_empty():
 		return "No calibration on record. " + due

@@ -107,6 +107,8 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _lag_label: Label = %LagLabel
 @onready var _speed_label: Label = %SpeedLabel
 @onready var _drift_value: Label = %DriftValue
+## What set_drift was last given, so a tag coming off shows it again.
+var _drift_shown: Array = []
 @onready var _tolerance_label: Label = %ToleranceLabel
 @onready var _status_label: Label = %StatusLabel
 @onready var _zero_button: Button = %ZeroButton
@@ -445,7 +447,7 @@ func _card_the_drift() -> void:
 	var chip := PanelContainer.new()
 	chip.name = "StatusChip"
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for state_color: Color in [COLOR_OK, COLOR_WARN, COLOR_FAIL]:
+	for state_color: Color in [COLOR_OK, COLOR_WARN, COLOR_FAIL, ScopeTheme.INK_MUTED]:
 		_chip_styles[state_color] = _chip_style(state_color)
 	chip.add_theme_stylebox_override(&"panel", _chip_styles[COLOR_OK])
 	for node: Node in [first, _drift_value, _status_label, _tolerance_label, _zero_button]:
@@ -580,6 +582,10 @@ func set_battery_away() -> void:
 
 
 func set_fuel(liters: float, with_can: bool = false) -> void:
+	if GameState.is_tagged(GameState.FUEL_GAUGE_ID):
+		set_fuel_away()
+		_fuel_label.show()
+		return
 	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
 	if gauge != null and gauge.is_overdue(GameClock.get_day_index()):
@@ -613,6 +619,11 @@ func set_rover_away() -> void:
 
 ## band is a DriftingSensor.Band value.
 func set_drift(drift_deg: float, band: int) -> void:
+	_drift_shown = [drift_deg, band]
+	if GameState.is_tagged(GameState.STEERING_ID):
+		_drift_value.text = TagOut.NO_READING
+		_set_status(TagOut.TAG, ScopeTheme.INK_MUTED)
+		return
 	_drift_value.text = SP811.signed(drift_deg) + "°"
 	match band:
 		DriftingSensor.Band.IN_BAND:
@@ -698,6 +709,9 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 func _refresh_exposure() -> void:
 	set_exposure(GameState.exposure_text())
+	# The same signal brings a tag going on or off.
+	if not _drift_shown.is_empty():
+		set_drift(_drift_shown[0], _drift_shown[1])
 
 
 ## Drift Exposure's tier and number (GameState.exposure_text()), under the credibility band.

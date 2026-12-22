@@ -160,6 +160,7 @@ func _ready() -> void:
 	_hud.set_ore(GameState.crystal_ore)
 	_on_credibility_changed(0)
 	_hud.get_parent().add_child(SkillsUI.new())
+	_hud.get_parent().add_child(TagOutUI.new())
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
@@ -637,6 +638,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave_tunnels()
 	elif event.is_action_pressed(&"interact") and _in_reach:
 		get_viewport().set_input_as_handled()
+		if GameState.is_tagged(GameState.HYGROMETER_ID):
+			_hud.push_log(TagOut.refusal(GameState, GameState.HYGROMETER_ID))
+			return
 		_cup.open()
 	elif event.is_action_pressed(&"interact") and not _hub_near.is_empty():
 		get_viewport().set_input_as_handled()
@@ -1122,6 +1126,9 @@ func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
 
 func _on_drift_changed(drift_deg: float, band: int) -> void:
 	_hud.set_drift(drift_deg, band)
+	if GameState.is_tagged(GameState.STEERING_ID):
+		_last_band = DriftingSensor.Band.IN_BAND  # so it is said afresh once the tag is off
+		return
 	if band == DriftingSensor.Band.OUT_OF_TOLERANCE and _last_band != band:
 		_hud.push_log("SYS: steering exceeds MPE ±%.2f°" % _rover.steering.mpe)
 	_last_band = band
