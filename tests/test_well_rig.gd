@@ -201,7 +201,7 @@ func test_who_may_work_it() -> String:
 			func(who: String) -> Dictionary: return farm.well_check(who),
 			func(who: String) -> Dictionary: return farm.well_trim(who),
 			func(who: String) -> Dictionary: return farm.well_valve(3, who),
-			func(who: String) -> Dictionary: return farm.well_listen(who),
+			func(who: String) -> Dictionary: return farm.well_listen(false, who),
 			func(who: String) -> Dictionary: return farm.well_push(-1, -1, -1, false, who),
 			func(who: String) -> Dictionary: return farm.well_pipe(who),
 			func(who: String) -> Dictionary: return farm.well_reset(-1, -1, -1, who)]
@@ -227,11 +227,11 @@ func test_distance_and_foot_rule_after_setup() -> String:
 			return why
 		var site := Vector2(farm.well_state.site[0], farm.well_state.site[1])
 		_walk(walkers, HOST, site + Vector2(WellRig.REACH_M + 1.0, 0.0))
-		for job: Dictionary in [farm.well_bolt(HOST), farm.well_listen(HOST), farm.well_valve(2, HOST)]:
+		for job: Dictionary in [farm.well_bolt(HOST), farm.well_listen(false, HOST), farm.well_valve(2, HOST)]:
 			if job.ok or job.line != WellRig.line("too_far"):
 				return "Too far from the rig should be refused: %s" % [job.line]
 		walkers.out.erase(HOST)
-		if farm.well_listen(HOST).line != WellRig.line("on_foot"):
+		if farm.well_listen(false, HOST).line != WellRig.line("on_foot"):
 			return "Not on foot should be refused."
 		if farm.well_state.stage != "set" or farm.well_state.valve != 0:
 			return "Refused jobs should change nothing."
@@ -251,7 +251,7 @@ func test_push_needs_the_rig_bolted_first() -> String:
 		var legal: Array = WellRig.legal(farm)
 		if legal != ["bolt", "valve", "listen"]:
 			return "A set rig can bolt, turn the valve and listen: %s" % [legal]
-		if not farm.well_valve(4, HOST).ok or not farm.well_listen(HOST).ok:
+		if not farm.well_valve(4, HOST).ok or not farm.well_listen(false, HOST).ok:
 			return "The valve and listening work before bolting."
 		var said: Dictionary = farm.well_bolt(HOST)
 		if not said.ok or farm.well_state.stage != "bolted" or said.line != WellRig.line("bolted"):
@@ -400,7 +400,7 @@ func test_listening_follows_the_true_band() -> String:
 		var seen: Dictionary = {}
 		for notch: int in WellRig.whole("VALVE_MAX") + 1:
 			_turn_to(farm, notch)
-			var said: Dictionary = farm.well_listen(HOST)
+			var said: Dictionary = farm.well_listen(false, HOST)
 			var want: String = "listen_" + str(WellRig.band(farm.well_state))
 			if not said.ok or farm.well_state.last != want or said.line != WellRig.line(want):
 				return "Notch %d should sound %s: %s" % [notch, want, said.line]
@@ -495,7 +495,7 @@ func test_a_full_run_to_done() -> String:
 			return "The jobs should add up to %s h, got %s." % [want_hours, state.hours]
 		if not (WellRig.legal(farm) as Array).is_empty():
 			return "A done well has no jobs: %s" % [WellRig.legal(farm)]
-		for answer: Dictionary in [farm.well_push(-1, -1, -1, false, HOST), farm.well_valve(3, HOST), farm.well_listen(HOST), farm.well_reset(-1, -1, -1, HOST),
+		for answer: Dictionary in [farm.well_push(-1, -1, -1, false, HOST), farm.well_valve(3, HOST), farm.well_listen(false, HOST), farm.well_reset(-1, -1, -1, HOST),
 				farm.well_bolt(HOST), farm.well_pipe(HOST)]:
 			if answer.ok or answer.line != WellRig.line("done_already"):
 				return "A done well stays capped: %s" % [answer.line]
@@ -563,7 +563,7 @@ func test_hours_are_spent_and_a_late_day_refuses() -> String:
 		if absf(spent - WellRig.hours_for("bolt")) > 0.001:
 			return "Bolting took %s h." % spent
 		var steps: Array = [["check", farm.well_check], ["trim", farm.well_trim], ["push", func(who: String) -> Dictionary: return farm.well_push(-1, -1, -1, false, who)], ["pipe", farm.well_pipe],
-			["listen", farm.well_listen]]
+			["listen", func(who: String) -> Dictionary: return farm.well_listen(false, who)]]
 		for step: Array in steps:
 			var before: float = GameClock.elapsed_days
 			var answer: Dictionary = (step[1] as Callable).call(HOST)
@@ -588,7 +588,7 @@ func test_hours_are_spent_and_a_late_day_refuses() -> String:
 		var snapshot: Dictionary = farm.well_state.duplicate(true)
 		farm.well_valve(farm.well_state.valve, HOST)
 		snapshot.dial = farm.well_state.dial
-		for job: Dictionary in [farm.well_push(-1, -1, -1, false, HOST), farm.well_reset(-1, -1, -1, HOST), farm.well_listen(HOST)]:
+		for job: Dictionary in [farm.well_push(-1, -1, -1, false, HOST), farm.well_reset(-1, -1, -1, HOST), farm.well_listen(false, HOST)]:
 			if job.ok or job.line != GameState.NO_TIME_TONIGHT:
 				return "A job the night can't take should be refused with NO_TIME_TONIGHT: %s" % [job.line]
 		if farm.well_state != snapshot or GameClock.elapsed_days != late:
@@ -599,7 +599,7 @@ func test_hours_are_spent_and_a_late_day_refuses() -> String:
 		# With nobody waiting for the morning, listening works late and costs its half hour.
 		GameClock.morning_waits = false
 		var hours_before: float = farm.well_state.hours
-		if not farm.well_listen(HOST).ok or absf(farm.well_state.hours - hours_before - 0.5) > 0.001:
+		if not farm.well_listen(false, HOST).ok or absf(farm.well_state.hours - hours_before - 0.5) > 0.001:
 			return "Listening late with no morning waiting should work and cost 0.5 h."
 		return ""
 	)
@@ -646,7 +646,7 @@ func test_there_is_never_a_dead_end() -> String:
 				match job:
 					"bolt": answer = farm.well_bolt(HOST)
 					"valve": answer = farm.well_valve(rng.randi_range(0, 20), HOST)
-					"listen": answer = farm.well_listen(HOST)
+					"listen": answer = farm.well_listen(false, HOST)
 					"check": answer = farm.well_check(HOST)
 					"trim": answer = farm.well_trim(HOST)
 					"push": answer = farm.well_push(-1, -1, -1, false, HOST)
@@ -795,7 +795,7 @@ func test_well_changed_fires_on_each_job() -> String:
 		if why != "" or count[0] != 2:
 			return "Set-up and bolting should each say the rig changed (%d)." % count[0]
 		farm.well_valve(5, HOST)
-		farm.well_listen(HOST)
+		farm.well_listen(false, HOST)
 		farm.well_push(-1, -1, -1, false, HOST)
 		if count[0] != 5:
 			return "Every successful job emits well_changed (%d)." % count[0]

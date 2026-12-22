@@ -151,7 +151,9 @@ func _dial_side() -> float:
 ## `taking`: the host may not have given the station yet, so an empty hand here proves nothing.
 static func _let_go(tree: SceneTree, taking: bool = false) -> void:
 	for i: int in LET_GO_TRIES:
-		if tree.get_first_node_in_group(GROUP) != null:
+		var open := tree.get_first_node_in_group(GROUP) as WellUI
+		if open != null:
+			open._taking = open._taking or taking  # Back at the rig: that screen lets go when it closes.
 			return
 		if not taking and WellRig.station_held(GameState, GameState.local_player_id) == "":
 			return
@@ -252,9 +254,13 @@ func _refresh() -> void:
 		key = "let_go"  # Not Finish or Feel, which now drill alone and cost more: the valve hand is gone.
 	elif key.begins_with("take_") and view.station != "":
 		key = str(_stops[0].get_meta(&"station_key"))  # Not Let go, which now stands in its place.
+	elif key == "let_go" and view.station == "":
+		key = "take_drill" if "take_drill" in legal else "take_valve"  # Not a job, which could now stand in its place.
 	var target: Button = _close
 	if focused != _close and not _stops.is_empty():
 		target = _stops[clampi(index, 0, _stops.size() - 1)]
+		if target.get_meta(&"station_key", "") == "reset":
+			target = _close  # Only a finger already on Reset stays there: it throws the hole away.
 	for button: Button in _stops:
 		if button.get_meta(&"station_key", "") == key:
 			target = button
@@ -412,7 +418,7 @@ func _job(key: String) -> void:
 		"trim":
 			answer = await FarmCommands.request(&"well_trim", [])
 		"listen":
-			answer = await FarmCommands.request(&"well_listen", [])
+			answer = await FarmCommands.request(&"well_listen", [bool(shown.get("crewed", false))])
 		"push":
 			answer = await FarmCommands.request(&"well_push", _seen() + [bool(shown.get("run", false))])
 		"pipe":

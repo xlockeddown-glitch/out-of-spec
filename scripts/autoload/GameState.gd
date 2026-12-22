@@ -16844,8 +16844,9 @@ func well_valve(notch: int, player_id: String = "") -> Dictionary:
 	return WellRig.set_valve(self, notch, _player(player_id))
 
 
-func well_listen(player_id: String = "") -> Dictionary:
-	return WellRig.listen(self, _player(player_id))
+## `crew` is whether the screen showed both hands on the rig.
+func well_listen(crew: bool = false, player_id: String = "") -> Dictionary:
+	return WellRig.listen(self, _player(player_id), crew)
 
 
 ## `valve`, `pipes`, `depth` and `run` (a crewed section under way) are what the screen showed (a

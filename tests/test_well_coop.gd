@@ -91,7 +91,7 @@ func test_guest_works_the_rig_through_the_host() -> String:
 		why = _works(guest, &"well_bolt")
 		if why != "" or not _same(guest) or copy.well_state.stage != "bolted":
 			return "The guest couldn't bolt: " + why
-		for step: Array in [[&"well_valve", [_valve_near(farm, 120.0)]], [&"well_listen", []], [&"well_check", []],
+		for step: Array in [[&"well_valve", [_valve_near(farm, 120.0)]], [&"well_listen", [false]], [&"well_check", []],
 				[&"well_trim", []], [&"well_push", [_valve_near(farm, 120.0), 0, 0, false]], [&"well_pipe", []]]:
 			why = _works(guest, step[0], step[1])
 			if why != "":

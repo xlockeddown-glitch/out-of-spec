@@ -317,6 +317,69 @@ func test_losing_the_valve_hand_takes_the_finish_from_under_the_finger() -> Stri
 	)
 
 
+func test_letting_go_never_leaves_the_finger_on_reset() -> String:
+	return await _with_crew(func() -> void:
+		var focus := func() -> Control: return _screen.get_viewport().gui_get_focus_owner()
+		for take: String in ["take_drill", "take_valve"]:
+			var other: String = "valve" if take == "take_drill" else "drill"
+			GameState.well_station("", PAL)
+			_open()
+			await _press(take)
+			GameState.well_station(other, PAL)
+			GameState.well_lean(-1, -1, -1, GameState.HOST_PLAYER_ID if take == "take_drill" else PAL)
+			_want(WellRig.running(GameState), "The bit should be turning (%s)." % take)
+			GameState.well_state.pipes = 2
+			GameState.well_state.depth = 2
+			_screen._refresh()
+			var hours: float = GameState.well_state.hours
+			_screen.button_for("let_go").grab_focus()
+			await _press("let_go")
+			_want(focus.call() == _screen.button_for(take), "After letting go the finger should be on taking it back (%s)." % take)
+			(focus.call() as Button).pressed.emit()
+			await _tree.process_frame
+			_want(GameState.well_state.pipes == 2 and GameState.well_state.hours == hours, "Let go pressed twice must cost nothing (%s): %s" % [take, GameState.well_state])
+		# Whatever goes from under the finger, Reset is not what takes its place.
+		GameState.well_station("", PAL)
+		_open()
+		_screen.button_for("take_drill").grab_focus()
+		CoopSession.players.assign([GameState.HOST_PLAYER_ID])
+		GameState.well_crew = {}
+		_screen._refresh()
+		_want(_screen.button_for("reset") != null and focus.call() == _screen.button_for("close"), "Close, not Reset, should take the place of a button that went.")
+		_screen.button_for("reset").grab_focus()
+		_screen._refresh()
+		_want(focus.call() == _screen.button_for("reset"), "A finger already on Reset should stay there.")
+	)
+
+
+func test_a_station_asked_for_on_an_earlier_screen_is_let_go_by_the_next() -> String:
+	return await _with_crew(func() -> void:
+		_open()
+		var held_remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			await _tree.create_timer(WellUI.LET_GO_S * 3.0).timeout
+			FarmCommands.guest = false
+			var answer: Variant = GameState.callv(action, arguments)
+			FarmCommands.guest = true
+			return answer
+		_screen.button_for("take_drill").pressed.emit()
+		_screen.close()
+		await _tree.process_frame
+		await _tree.process_frame
+		_open()
+		await _tree.create_timer(WellUI.LET_GO_S * 1.5).timeout
+		var early: bool = WellRig.holder(GameState, "drill") == ""
+		_screen.close()  # Still no answer, so this screen has never seen the station.
+		await _tree.create_timer(WellUI.LET_GO_S * 3.0).timeout
+		var given: bool = WellRig.holder(GameState, "drill") != ""
+		await _tree.create_timer(WellUI.LET_GO_S * 6.0).timeout
+		FarmCommands.guest = false
+		FarmCommands.remote = held_remote
+		_want(early and given and WellRig.holder(GameState, "drill") == "", "The second screen should let the station go: %s, %s, %s" % [early, given, GameState.well_crew])
+	)
+
+
 func test_closing_before_the_station_is_given_still_lets_go() -> String:
 	return await _with_crew(func() -> void:
 		_open()

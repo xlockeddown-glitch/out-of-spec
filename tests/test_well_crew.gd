@@ -93,7 +93,7 @@ func test_alone_there_are_no_stations_and_the_rig_is_as_it_was() -> String:
 		said = farm.well_push(-1, -1, -1, false, HOST)
 		if not said.ok or farm.well_state.last != "ok" or farm.well_state.depth != 1 or farm.well_state.hours - hours != WellRig.hours_for("push"):
 			return "One press should still drill alone, for the full hour: %s" % [farm.well_state]
-		farm.well_listen(HOST)
+		farm.well_listen(false, HOST)
 		if farm.well_state.last != "listen_in" or farm.well_state.hours - hours != WellRig.hours_for("push") + WellRig.hours_for("listen"):
 			return "Listening alone should still take its time."
 		farm.well_pipe(HOST)
@@ -125,7 +125,7 @@ func test_a_held_station_keeps_its_jobs_and_names_its_holder() -> String:
 		var on_drill: String = WellRig.line("station_taken_drill") % CoopUI.player_name(HOST)
 		var on_valve: String = WellRig.line("station_taken_valve") % CoopUI.player_name(PAL)
 		for who: String in [PAL, THIRD]:
-			for said: Dictionary in [farm.well_listen(who), farm.well_push(-1, -1, -1, false, who), farm.well_lean(-1, -1, -1, who),
+			for said: Dictionary in [farm.well_listen(false, who), farm.well_push(-1, -1, -1, false, who), farm.well_lean(-1, -1, -1, who),
 					farm.well_pipe(who), farm.well_reset(-1, -1, -1, who)]:
 				if said.ok or said.line != on_drill:
 					return "%s should be told who is on the drill: %s" % [who, said.line]
@@ -158,7 +158,7 @@ func test_the_drill_hand_feels_the_truth_free_and_only_they_are_told() -> String
 				return "The test's lying dial is off at notch %d." % row[0]
 			var before: Dictionary = farm.well_state.duplicate(true)
 			var day: float = GameClock.elapsed_days
-			var said: Dictionary = farm.well_listen(HOST)
+			var said: Dictionary = farm.well_listen(false, HOST)
 			if said.line != WellRig.line(row[1]):
 				return "At notch %d the rod said: %s" % [row[0], said.line]
 			if farm.well_state != before or GameClock.elapsed_days != day:
@@ -188,12 +188,12 @@ func test_a_crewed_section_kicks_and_two_hands_bring_it_back() -> String:
 			return "The valve hand's dial should jump with the line: %s" % jump
 		if farm.well_lean(-1, -1, -1, HOST).ok or farm.well_check(PAL).ok or farm.well_reset(-1, -1, -1, HOST).ok:
 			return "While the bit turns there is only the valve, the feel and the finish."
-		if farm.well_listen(HOST).line == WellRig.line("feel_in"):
+		if farm.well_listen(false, HOST).line == WellRig.line("feel_in"):
 			return "From the middle of the band, the kick should throw the line out."
 		if farm.well_push(12, 1, 0, true, HOST).line != WellRig.line("moved_on"):
 			return "A finish from an old screen should be refused."
 		farm.well_valve(_right(farm), PAL)
-		if farm.well_listen(HOST).line != WellRig.line("feel_in"):
+		if farm.well_listen(false, HOST).line != WellRig.line("feel_in"):
 			return "The valve should be able to answer the kick."
 		said = farm.well_push(-1, -1, -1, false, HOST)
 		if farm.well_state.last != "ok" or farm.well_state.depth != 1 or WellRig.running(farm) or farm.well_kick != 0:
@@ -236,10 +236,10 @@ func test_the_kick_is_always_answerable_and_never_rerolled() -> String:
 				farm.well_lean(-1, -1, -1, HOST)
 				var kick: int = farm.well_kick
 				ways[signi(kick)] = true
-				if farm.well_listen(HOST).line == WellRig.line("feel_in"):
+				if farm.well_listen(false, HOST).line == WellRig.line("feel_in"):
 					return "Seed %d, pipe %d: a kick of %d left the line in the band." % [seed_value, pipes, kick]
 				farm.well_valve(_right(farm), PAL)
-				if farm.well_listen(HOST).line != WellRig.line("feel_in"):
+				if farm.well_listen(false, HOST).line != WellRig.line("feel_in"):
 					return "Seed %d, pipe %d: no notch answers a kick of %d." % [seed_value, pipes, kick]
 				farm.well_station("", PAL)
 				if WellRig.running(farm) or farm.well_kick != 0:
@@ -254,6 +254,24 @@ func test_the_kick_is_always_answerable_and_never_rerolled() -> String:
 	)
 
 
+func test_a_feel_never_turns_into_a_paid_listen() -> String:
+	return _with_rig(func(farm: GameStateScript) -> String:
+		var why: String = _crew(farm)
+		if why != "":
+			return why
+		farm.well_lean(-1, -1, -1, HOST)
+		if not farm.well_listen(true, HOST).ok:
+			return "With both hands on, the feel should work."
+		farm.well_station("", PAL)
+		var before: Dictionary = farm.well_state.duplicate(true)
+		var said: Dictionary = farm.well_listen(true, HOST)
+		if said.ok or said.line != WellRig.line("moved_on") or farm.well_state != before:
+			return "A feel pressed as the valve hand left should cost nothing: %s" % [said]
+		said = farm.well_listen(false, HOST)
+		return "" if said.ok and farm.well_state.hours > before.hours else "A listen alone should still work and cost its time: %s" % [said]
+	)
+
+
 func test_two_hands_finish_the_well() -> String:
 	return _with_rig(func(farm: GameStateScript) -> String:
 		var why: String = _crew(farm)
@@ -263,8 +281,8 @@ func test_two_hands_finish_the_well() -> String:
 			farm.well_lean(-1, -1, -1, HOST)
 			# The valve hand knows only the dial, the drill hand only the feel: they talk it in.
 			var turns: int = 0
-			while farm.well_listen(HOST).line != WellRig.line("feel_in") and turns < 30:
-				var by: int = 1 if farm.well_listen(HOST).line == WellRig.line("feel_low") else -1
+			while farm.well_listen(false, HOST).line != WellRig.line("feel_in") and turns < 30:
+				var by: int = 1 if farm.well_listen(false, HOST).line == WellRig.line("feel_low") else -1
 				farm.well_valve(farm.well_state.valve + by, PAL)
 				turns += 1
 			if not farm.well_push(-1, -1, -1, false, HOST).ok or farm.well_state.last != "ok" or not farm.well_pipe(HOST).ok:
@@ -451,14 +469,14 @@ func test_a_guest_crews_with_the_host_and_a_third_player_watches() -> String:
 		if sent.contains("well_kick") or sent.contains("well_secret") or not sent.contains("well_crew"):
 			return "The sync should send who is on the rig, never the kick or the offset."
 		var state_now: Dictionary = farm.well_state.duplicate(true)
-		for step: Array in [[&"well_push", [12, 0, 0, true]], [&"well_valve", [3]], [&"well_listen", []], [&"well_station", ["drill"]]]:
+		for step: Array in [[&"well_push", [12, 0, 0, true]], [&"well_valve", [3]], [&"well_listen", [true]], [&"well_station", ["drill"]]]:
 			if _works(third, step[0], step[1]) == "" or farm.well_state != state_now:
 				return "The third player should not be able to interfere: %s" % step[0]
-		var felt: Variant = _ask(guest, &"well_listen")
+		var felt: Variant = _ask(guest, &"well_listen", [true])
 		if not felt is Dictionary or felt.line == WellRig.line("feel_in"):
 			return "The guest should feel the kick: %s" % [felt]
 		farm.well_valve(_right(farm), hid)
-		felt = _ask(guest, &"well_listen")
+		felt = _ask(guest, &"well_listen", [true])
 		if felt.line != WellRig.line("feel_in") or not _shown(guest):
 			return "The guest should feel it come right: %s" % [felt]
 		if _works(guest, &"well_push", [12, 0, 0, true]) != WellRig.line("moved_on"):

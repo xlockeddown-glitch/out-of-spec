@@ -677,9 +677,12 @@ static func set_valve(farm: Node, notch: int, who: String) -> Dictionary:
 	return reply(farm, true, line("valve") % [str(to), SP811.number(shown_dial(farm), 0)])
 
 
-## A clue by the TRUE pressure, whatever the dial shows.
-static func listen(farm: Node, who: String) -> Dictionary:
+## A clue by the TRUE pressure, whatever the dial shows. `crew` is whether the screen showed both hands
+## on the rig: with one gone, the press for the free feel must not pay for a listen alone.
+static func listen(farm: Node, who: String, crew: bool = false) -> Dictionary:
 	var why: String = _rig_problem(farm, who, "listen")
+	if why == "" and crew and not crewed(farm):
+		why = line("moved_on")
 	if why == "" and crewed(farm):
 		# The drill hand feels it through the rod: free, and told to them alone (not kept in `last`).
 		return reply(farm, true, line("feel_" + str(GaugeRules.band_state(line_kpa(farm), band_lo(), band_hi()))))
