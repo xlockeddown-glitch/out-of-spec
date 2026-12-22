@@ -44,6 +44,14 @@ var inside: Vector3
 var spider: Node3D
 var _lifts: Array[Node3D] = []
 var _clock_s: float = 0.0
+## What the strands of her web are drawn with.
+var _strand: StandardMaterial3D
+## Her tank's solid parts, by what the closer look (TankCloseup) does with them: the frame goes, for
+## it is all round her as the glass is, and the floor under her stays. Her dish is a little taller than the floor may be.
+var _frame := Node3D.new()
+var _floor := Node3D.new()
+var _water := Node3D.new()
+var _home := Node3D.new()
 
 
 static func make(species_id: String) -> ShowTank:
@@ -95,17 +103,18 @@ func _process(delta: float) -> void:
 func _build() -> void:
 	var paint: Dictionary = PAINT[id]
 	var out: Vector3 = outside()
-	PetModel._box(Vector3(0.0, TRAY_M / 2.0, 0.0), Vector3(out.x, TRAY_M, out.z), FRAME, self).name = "Tray"
-	PetModel._box(Vector3(0.0, TRAY_M + BED_M / 2.0, 0.0), Vector3(inside.x, BED_M, inside.z), paint["bed"], self).name = "Bed"
+	for group: Node3D in [_frame, _floor, _water, _home]:
+		add_child(group)
+	PetModel._box(Vector3(0.0, TRAY_M / 2.0, 0.0), Vector3(out.x, TRAY_M, out.z), FRAME, _floor)
+	PetModel._box(Vector3(0.0, TRAY_M + BED_M / 2.0, 0.0), Vector3(inside.x, BED_M, inside.z), paint["bed"], _floor)
 	var high: float = BED_M + inside.y
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			PetModel._box(Vector3(x * (inside.x + POST_M) / 2.0, TRAY_M + high / 2.0, z * (inside.z + POST_M) / 2.0),
-				Vector3(POST_M, high, POST_M), FRAME, self).name = "Post"
+				Vector3(POST_M, high, POST_M), FRAME, _frame)
 	var lid := Node3D.new()
-	lid.name = "Lid"
 	lid.position.y = TRAY_M + high + LID_M / 2.0
-	add_child(lid)
+	_frame.add_child(lid)
 	# A frame with a mesh in it, so that the dome's light still comes in.
 	for side: float in [-1.0, 1.0]:
 		PetModel._box(Vector3(0.0, 0.0, side * (out.z - 0.05) / 2.0), Vector3(out.x, LID_M, 0.05), FRAME, lid)
@@ -114,9 +123,10 @@ func _build() -> void:
 	var pane: StandardMaterial3D = _clear(GLASS)
 	_sheet("Glass", Vector3(0.0, TRAY_M + high / 2.0, inside.z / 2.0), Vector3(inside.x, high, 0.004), pane)
 	for x: float in [-1.0, 1.0]:
-		_sheet("GlassLeft" if x < 0.0 else "GlassRight", Vector3(x * inside.x / 2.0, TRAY_M + high / 2.0, 0.0), Vector3(0.004, high, inside.z), pane)
+		_sheet("Glass", Vector3(x * inside.x / 2.0, TRAY_M + high / 2.0, 0.0), Vector3(0.004, high, inside.z), pane)
+	JoinedParts.clear(self, pane, "Glass")  # all three of one color, so which is drawn first is all the same
 	# The back is painted, so she stands out from whatever the tank hangs before.
-	PetModel._box(Vector3(0.0, TRAY_M + high / 2.0, -inside.z / 2.0 - 0.004), Vector3(inside.x, high, 0.008), (paint["bed"] as Color).darkened(0.45), self).name = "Back"
+	_sheet("Back", Vector3(0.0, TRAY_M + high / 2.0, -inside.z / 2.0 - 0.004), Vector3(inside.x, high, 0.008), TunnelLook.flat_mat((paint["bed"] as Color).darkened(0.45)))
 	spider = tarantula(id)
 	spider.name = "Tarantula"
 	add_child(spider)
@@ -128,6 +138,18 @@ func _build() -> void:
 			_furnish_trunk()
 		"greenbottle_blue":
 			_furnish_log()
+	_join()
+
+
+## About 75 shapes become a handful of meshes. What lifts by itself stays a mesh of its own.
+func _join() -> void:
+	for hip: Node3D in _lifts:
+		JoinedParts.solid(hip)
+	JoinedParts.solid(spider, _lifts)
+	for group: Node3D in [_frame, _floor, _water, _home]:
+		JoinedParts.solid(group)
+	if _strand != null:
+		JoinedParts.clear(self, _strand, "Web")
 
 
 func _on_floor(x: float, z: float) -> Vector3:
@@ -138,13 +160,13 @@ func _on_floor(x: float, z: float) -> Vector3:
 func _furnish_burrow() -> void:
 	var soil: Color = PAINT[id]["bed"]
 	var at: Vector3 = _on_floor(-0.31, -0.12)
-	PetModel._ball(at, Vector3(0.36, 0.26, 0.28), soil.lightened(0.05), self)
-	PetModel._ball(at + Vector3(0.05, 0.03, 0.1), Vector3(0.2, 0.15, 0.13), HOLE, self)
-	var bark: MeshInstance3D = PetModel._box(at + Vector3(0.04, 0.13, 0.05), Vector3(0.28, 0.03, 0.2), WOOD, self)
+	PetModel._ball(at, Vector3(0.36, 0.26, 0.28), soil.lightened(0.05), _home)
+	PetModel._ball(at + Vector3(0.05, 0.03, 0.1), Vector3(0.2, 0.15, 0.13), HOLE, _home)
+	var bark: MeshInstance3D = PetModel._box(at + Vector3(0.04, 0.13, 0.05), Vector3(0.28, 0.03, 0.2), WOOD, _home)
 	bark.rotation = Vector3(0.25, 0.2, -0.12)
 	for i: int in 9:
 		var leaf: MeshInstance3D = PetModel._box(_on_floor([-0.42, -0.3, -0.2, -0.08, 0.02, 0.1, 0.38, 0.44, -0.12][i], [0.3, 0.4, 0.28, 0.4, -0.36, -0.42, -0.36, 0.36, -0.3][i]) + Vector3(0.0, 0.006, 0.0),
-			Vector3(0.075, 0.008, 0.045), LEAF_GREEN if i % 4 == 0 else LEAF, self)
+			Vector3(0.075, 0.008, 0.045), LEAF_GREEN if i % 4 == 0 else LEAF, _floor)
 		leaf.rotation.y = i * 1.3
 	_dish(_on_floor(0.4, -0.3))
 	spider.position = _on_floor(0.15, 0.08)
@@ -158,13 +180,13 @@ func _furnish_trunk() -> void:
 	for i: int in 3:
 		var tall: float = inside.y * [0.9, 0.97, 0.84][i]
 		var deep: float = inside.z * [0.3, 0.34, 0.27][i]
-		PetModel._box(Vector3(wide / 3.0 * (i - 1), floor_y() + tall / 2.0, front - deep / 2.0), Vector3(wide / 3.0, tall, deep), WOOD.darkened(0.12 * (i % 2)), self)
+		PetModel._box(Vector3(wide / 3.0 * (i - 1), floor_y() + tall / 2.0, front - deep / 2.0), Vector3(wide / 3.0, tall, deep), WOOD.darkened(0.12 * (i % 2)), _home)
 	var hole := Vector3(wide * 0.04, floor_y() + inside.y * 0.78, front)
-	PetModel._ball(hole, Vector3(0.1, 0.13, 0.02), HOLE, self)
+	PetModel._ball(hole, Vector3(0.1, 0.13, 0.02), HOLE, _home)
 	_sheet("Web", hole + Vector3(0.0, -0.01, 0.014), Vector3(0.12, 0.15, 0.002), _clear(WEB)).rotation.z = 0.5
-	var strand: StandardMaterial3D = _clear(STRAND)
+	_strand = _clear(STRAND)
 	for i: int in 7:
-		_sheet("Web", hole + Vector3(0.0, -0.01, 0.018), Vector3(0.21 - 0.012 * i, 0.0025, 0.002), strand).rotation.z = i * PI / 7.0 + 0.2
+		_sheet("Web", hole + Vector3(0.0, -0.01, 0.018), Vector3(0.21 - 0.012 * i, 0.0025, 0.002), _strand).rotation.z = i * PI / 7.0 + 0.2
 	_dish(_on_floor(0.3, 0.28))
 	spider.position = Vector3(0.0, floor_y() + inside.y * 0.4, front)
 	# Her back to the room and her head up: forward is up, and up is out of the bark.
@@ -176,9 +198,9 @@ func _furnish_log() -> void:
 	var lies: float = -inside.z * 0.22
 	var from := Vector3(-inside.x * 0.46, floor_y() + 0.08, lies)
 	var to := Vector3(inside.x * 0.4, floor_y() + 0.075, lies - 0.02)
-	PetModel._bar(from, to, 0.14, WOOD, self)
-	PetModel._bar(Vector3(0.05, floor_y() + 0.12, lies), Vector3(0.16, floor_y() + inside.y * 0.72, lies - 0.03), 0.045, WOOD.darkened(0.12), self)
-	PetModel._ball(Vector3(-inside.x * 0.2, floor_y() + 0.09, lies + 0.07), Vector3(0.09, 0.09, 0.02), HOLE, self)
+	PetModel._bar(from, to, 0.14, WOOD, _home)
+	PetModel._bar(Vector3(0.05, floor_y() + 0.12, lies), Vector3(0.16, floor_y() + inside.y * 0.72, lies - 0.03), 0.045, WOOD.darkened(0.12), _home)
+	PetModel._ball(Vector3(-inside.x * 0.2, floor_y() + 0.09, lies + 0.07), Vector3(0.09, 0.09, 0.02), HOLE, _home)
 	# A funnel of web out of the hole, and strands from the log up the branch and to the glass.
 	var silk: StandardMaterial3D = _clear(WEB)
 	for i: int in 3:
@@ -192,14 +214,14 @@ func _furnish_log() -> void:
 		var part: MeshInstance3D = _sheet("Web", Vector3(-inside.x * 0.2, floor_y() + 0.085, lies + 0.085 + 0.033 * i), Vector3.ONE, silk)
 		part.mesh = ring
 		part.rotation.x = PI / 2.0
-	var strand: StandardMaterial3D = _clear(STRAND)
+	_strand = _clear(STRAND)
 	for i: int in 9:
 		var low := Vector3(-inside.x * (0.44 - 0.07 * i), floor_y() + 0.15, lies + 0.02)
 		var high := Vector3(lerpf(-inside.x * 0.49, 0.13, i / 8.0), floor_y() + inside.y * (0.34 + 0.05 * (i % 3)), lies - 0.03)
-		var line: MeshInstance3D = _sheet("Web", (low + high) / 2.0, Vector3(0.0025, 0.0025, low.distance_to(high)), strand)
+		var line: MeshInstance3D = _sheet("Web", (low + high) / 2.0, Vector3(0.0025, 0.0025, low.distance_to(high)), _strand)
 		line.basis = Basis.looking_at((high - low).normalized(), Vector3.BACK)
 	for i: int in 3:
-		var across: MeshInstance3D = _sheet("Web", Vector3(-inside.x * 0.2, floor_y() + 0.2 + 0.045 * i, lies), Vector3(inside.x * (0.52 - 0.06 * i), 0.0025, 0.0025), strand)
+		var across: MeshInstance3D = _sheet("Web", Vector3(-inside.x * 0.2, floor_y() + 0.2 + 0.045 * i, lies), Vector3(inside.x * (0.52 - 0.06 * i), 0.0025, 0.0025), _strand)
 		across.rotation.z = 0.08 * (i - 1)
 	_dish(_on_floor(-0.34, 0.32))
 	spider.position = _on_floor(0.17, 0.17)
@@ -207,9 +229,8 @@ func _furnish_log() -> void:
 
 
 func _dish(at: Vector3) -> void:
-	var bowl: MeshInstance3D = PetModel._ball(at + Vector3(0.0, 0.006, 0.0), Vector3(0.085, 0.03, 0.085), ScopeTheme.ENAMEL_LIP, self)
-	bowl.name = "Dish"
-	PetModel._ball(at + Vector3(0.0, 0.017, 0.0), Vector3(0.066, 0.014, 0.066), WATER, self)
+	PetModel._ball(at + Vector3(0.0, 0.006, 0.0), Vector3(0.085, 0.03, 0.085), ScopeTheme.ENAMEL_LIP, _water)
+	PetModel._ball(at + Vector3(0.0, 0.017, 0.0), Vector3(0.066, 0.014, 0.066), WATER, _water)
 
 
 func _sheet(named: String, at: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
