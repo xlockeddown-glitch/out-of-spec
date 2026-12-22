@@ -310,3 +310,48 @@ func test_no_tank_hides_another_thing_to_click_or_stands_in_anyones_way() -> Str
 					if spot.intersection(theirs).get_area() > 0.1 * minf(spot.get_area(), theirs.get_area()):
 						return "%s: the %s covers %s." % [species, mine.name, dome.get_path_to(other)]
 		return "", all)
+
+
+# --- The cards -------------------------------------------------------------------
+
+## Each card's two lines are a dome sign's: light letters on a thick dark edge, as large as a sign
+## or as its board holds, at the normal and the largest text size, and never off the board.
+func test_every_card_can_be_read_and_stays_on_its_board() -> String:
+	var held: float = GameSettings.text_size()
+	var problem: String = ""
+	for size: float in [1.0, 1.25]:
+		if problem != "":
+			break
+		problem = await _dome(func(dome: Node) -> String:
+			GameSettings.set_text_size(size)
+			await _frame()
+			await _frame()
+			var camera: Camera3D = dome.get_viewport().get_camera_3d()
+			for guest: Dictionary in GuestTanks.GUESTS:
+				var tank: Terrarium = _tanks(dome)[guest["id"]]
+				var room: float = GuestTanks.BOARD_SIZE.x + 14.0 * GuestTanks.VOXEL * float(guest.get("long", GuestTanks.LONG))
+				var last_low: float = INF
+				for key: String in ["name", "from"]:
+					var line: ZoomLabel = null
+					for label: Node in tank.find_children("*", "Label3D", false, false):
+						if (label as Label3D).text == guest[key]:
+							line = label as ZoomLabel
+					if line == null:
+						return "%s has no line %s in the signs' look." % [guest["id"], guest[key]]
+					if line.modulate.get_luminance() < 0.5 or line.outline_modulate.get_luminance() > 0.1 or line.outline_size < 0.35 * line.font_size:
+						return "%s has no light letters on a thick dark edge." % line.text
+					var em: float = line.font_size * line.pixel_size * line.scale.y
+					var tall: float = em * GuestTanks.CardLine.TALL
+					var px: float = tall / ZoomLabel.view_height_m(camera, line.global_position) * 720.0
+					if px < (10.8 if key == "name" else 8.5):
+						return "%s is %.1f px tall." % [line.text, px]
+					if (line._words_px().x - line.outline_size * 0.5) * line.pixel_size * line.scale.x > room + 0.001:
+						return "%s is wider than its board." % line.text
+					var top: float = line.position.y + tall * 0.5
+					var low: float = line.position.y - tall * 0.5
+					if top > 0.01 or low < -GuestTanks.CARD_HEIGHT - 0.01 or top > last_low + 0.01:
+						return "%s is from %.3f to %.3f m, off its board or over the name." % [line.text, low, top]
+					last_low = low
+			return "")
+	GameSettings.set_text_size(held)
+	return problem

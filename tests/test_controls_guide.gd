@@ -328,6 +328,62 @@ func test_the_guide_does_not_open_over_another_panel() -> String:
 	return "The guide opened over another panel" if opened else ""
 
 
+## What has no key of its own but a row in the actions menu, each named once.
+func test_the_guide_names_the_menu_only_pages() -> String:
+	var verbs: String = ""
+	for group: Dictionary in ControlsGuideUI.GROUPS:
+		for line: Dictionary in group["lines"]:
+			if line.get("action") == &"open_actions":
+				verbs += str(line["verb"]) + "\n"
+	for word: String in ["Messages", "Audit report", "Reliability", "picture"]:
+		if verbs.count(word) != 1:
+			return "%s must stand there once: %s" % [word, verbs]
+	return ""
+
+
+func _colors(guide: ControlsGuideUI) -> Array[Color]:
+	var row: HBoxContainer = guide._rows.get_child(2)  # The first verb, after the heads and a title.
+	return [(row.get_child(1) as Label).get_theme_color(&"font_color"), (row.get_child(2) as Label).get_theme_color(&"font_color")]
+
+
+func test_the_bright_column_follows_the_device_while_the_guide_is_open() -> String:
+	_reset()
+	Controls.pad_present_override = true
+	var guide: ControlsGuideUI = _guide()
+	guide.open()
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var on_keys: Array[Color] = [ControlsGuideUI.TEXT, ControlsGuideUI.DIM]
+	var on_pad: Array[Color] = [ControlsGuideUI.DIM, ControlsGuideUI.TEXT]
+	guide._scroll.scroll_vertical = ControlsGuideUI.ROW_H * 5
+	guide._scroll_seen = guide._scroll.scroll_vertical
+	var at: int = guide._scroll.scroll_vertical
+	var first: Node = guide._rows.get_child(2)
+	var problem: String = "" if _colors(guide) == on_keys else "It must open with the keys bright."
+	var drift := InputEventJoypadMotion.new()
+	drift.axis = JOY_AXIS_LEFT_X
+	drift.axis_value = Controls.STICK_NOTICE - 0.05
+	# Each press, and the column that is bright after it.
+	for step: Array in [[drift, on_keys], [_pad_button(JOY_BUTTON_X), on_pad], [_key(KEY_H), on_keys], [_pad_button(JOY_BUTTON_X), on_pad]]:
+		Controls.note_event(step[0])
+		guide._process(0.016)
+		if problem == "" and _colors(guide) != step[1]:
+			problem = "After %s: %s." % [(step[0] as InputEvent).as_text(), _colors(guide)]
+	# Unplugged: the keys are back.
+	Controls.pad_present_override = false
+	guide._process(0.016)
+	if problem == "" and _colors(guide) != on_keys:
+		problem = "With the pad pulled out the keys must be bright."
+	if problem == "" and (at == 0 or guide._scroll.scroll_vertical != at or guide._rows.get_child(2) != first or not guide._close_button.has_focus()):
+		problem = "The list must stay where it is, and CLOSE keep the focus (scroll %d, was %d)." % [guide._scroll.scroll_vertical, at]
+	guide.close()
+	_root().remove_child(guide)
+	guide.free()
+	RoverController.input_blocked = false
+	_reset()
+	return problem
+
+
 func test_the_actions_menu_can_open_the_guide() -> String:
 	for entry: Dictionary in ActionsMenuUI.ENTRIES:
 		if entry["action"] == Controls.CONTROLS_ACTION:

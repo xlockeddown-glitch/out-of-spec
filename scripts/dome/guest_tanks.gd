@@ -29,6 +29,13 @@ const BOARD_SIZE := Vector3(0.01, 0.04, 0.8)
 ## How far the board sits toward the room, so that a finished spool has a place in front.
 const BOARD_Z: float = 0.12
 const CARD_HEIGHT: float = 0.24
+## What part of the card's height each of its two lines may fill, the name above, and how far
+## before the board they stand.
+const NAME_PART: float = 0.6
+const FROM_PART: float = 0.4
+const CARD_OFF: float = 0.06
+## The second line's letters, as a part of a sign's.
+const FROM_SIZE: float = 0.72
 ## The rods go up out of the picture, to the dome's ceiling.
 const ROD_LENGTH: float = 1.9
 const ROD_WIDTH: float = 0.025
@@ -143,19 +150,8 @@ func _hang_shelf(tank: Terrarium, guest: Dictionary) -> void:
 	var rod: float = ROD_LENGTH + float(guest.get("below", 0.0))
 	for side: float in [-1.0, 1.0]:
 		_box(tank, Vector3(ROD_WIDTH, rod, ROD_WIDTH), Vector3(side * (board.x - ROD_WIDTH) / 2.0, rod / 2.0, -0.26), metal)
-	_card_line(tank, guest["name"], 32, Vector3(0.0, -0.075, front + 0.02), Color(1.0, 0.86, 0.62))
-	_card_line(tank, guest["from"], 24, Vector3(0.0, -0.18, front + 0.02), Color(0.85, 0.8, 0.72))
-
-
-func _card_line(tank: Terrarium, text: String, font_size: int, at: Vector3, color: Color) -> void:
-	var line := Label3D.new()
-	line.text = text
-	line.pixel_size = 0.004
-	line.font_size = font_size
-	line.outline_size = 6
-	line.modulate = color
-	line.position = at
-	tank.add_child(line)
+	tank.add_child(CardLine.new(guest["name"], Vector2(board.x, CARD_HEIGHT * NAME_PART), 1.0, Color(1.0, 0.86, 0.62), Vector3(0.0, -CARD_HEIGHT * NAME_PART * 0.5, front + CARD_OFF)))
+	tank.add_child(CardLine.new(guest["from"], Vector2(board.x, CARD_HEIGHT * FROM_PART), FROM_SIZE, Color(0.85, 0.8, 0.72), Vector3(0.0, -CARD_HEIGHT * (1.0 - FROM_PART * 0.5), front + CARD_OFF)))
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
@@ -187,3 +183,27 @@ func _click(click_name: String, hint: String, shape: Shape3D, at: Vector3) -> Cl
 	collision.shape = shape
 	click.add_child(collision)
 	return click
+
+
+## A line on a tank's card: a dome sign's letters and size (LabFloor.station_sign), or as large as its
+## board holds. It lies on the board, so it isn't one of the signs that give way to each other.
+class CardLine extends ZoomLabel:
+	## A capital letter's height with its edge, as a part of the font's size.
+	const TALL: float = 0.71 + EDGE_PART * 0.5
+	var _room: Vector2
+	var _part: float
+
+	func _init(words: String, room: Vector2, part: float, color: Color, at: Vector3) -> void:
+		text = words
+		position = at
+		_room = room
+		_part = part
+		LabFloor.dress(self, color)
+		remove_from_group(GROUP)
+		no_depth_test = false  # What stands before the board hides it.
+
+	func _fit(camera: Camera3D) -> void:
+		super(camera)
+		# The letters fit the board; their dark edge may reach over its end.
+		var full: Vector2 = Vector2(_words_px().x - outline_size * 0.5, font_size * TALL) * pixel_size * _base_scale.x
+		scale = _base_scale * minf(scale.x / _base_scale.x * _part, minf(_room.x / full.x, _room.y / full.y))

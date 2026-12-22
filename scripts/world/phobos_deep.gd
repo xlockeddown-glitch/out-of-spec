@@ -73,11 +73,13 @@ func _ready() -> void:
 	if _from_deck2:
 		dusty = carried_dusty if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
 		return
-	dusty = true
-	# The dust hint only on a real trip: a bare scene load is not a first contact.
-	var tip: String = HazardHints.tell(&"dust", GameState.local_player_id) if _seen_trip else ""
-	_dust_tip = tip
-	_toast(PhobosDepth.DUSTY_START_TEXT + ("\n" + tip if tip != "" else ""))
+	# A farm opened down here keeps the wipe it was saved with (SaveGame.restore).
+	dusty = FarmCommands.guest or GameState.is_phobos_dusty(GameState.local_player_id)
+	if dusty:
+		# The dust hint only on a real trip: a bare scene load is not a first contact.
+		var tip: String = HazardHints.tell(&"dust", GameState.local_player_id) if _seen_trip else ""
+		_dust_tip = tip
+		_toast(PhobosDepth.DUSTY_START_TEXT + ("\n" + tip if tip != "" else ""))
 	if _seen_trip:
 		_notify_enter_deep()
 

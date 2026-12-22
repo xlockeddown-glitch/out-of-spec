@@ -85,7 +85,9 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Playtest note", "action": &"playtest_note", "pad": "Keyboard only" },
 		{ "verb": "This guide", "action": &"open_controls" },
 		{ "verb": "Actions menu", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
+		{ "verb": "Messages people wrote (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Audit report (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
+		{ "verb": "Reliability of your intervals (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Take a picture (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
 		{ "verb": "Close a panel", "action": &"ui_cancel" },
@@ -129,6 +131,9 @@ var _close_button: Button
 ## The bottom row, CLOSE last: another button goes in before it.
 var _buttons: HBoxContainer
 var _chord_line: Label
+## Each row's two cells: { keys, pads, color }, and whether the pad's are the bright ones now.
+var _cells: Array[Dictionary] = []
+var _pad_bright: bool = false
 ## What had the focus when the guide opened: it gets it back.
 var _focus_before: Control
 ## The rover's input block as it was when the guide opened: it goes back to that.
@@ -180,6 +185,8 @@ func _fit() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if Controls.shown_pad() != _pad_bright:
+		_light_device()
 	var axis: float = 0.0 if PlaytestNotes.is_typing() else Input.get_axis(&"ui_up", &"ui_down")
 	if is_zero_approx(axis):
 		_scroll_carry = 0.0
@@ -361,6 +368,7 @@ func _refresh() -> void:
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
+	_cells.clear()
 	_rows.add_child(_line("", "KEY", "PAD", DIM, 16))
 	for group: Dictionary in GROUPS:
 		var title: Label = _cell(group["title"], TEAL, 20)
@@ -375,6 +383,17 @@ func _refresh() -> void:
 		var label: Label = _cell("    " + term, TEXT, 18)
 		label.custom_minimum_size.y = ROW_H
 		_rows.add_child(label)
+	_light_device()
+
+
+## The column of the device in use is bright and the other dim. Only colors change, so the list
+## stays where it is and CLOSE keeps the focus. It follows the device as the phone's keys do.
+func _light_device() -> void:
+	_pad_bright = Controls.shown_pad()
+	for cell: Dictionary in _cells:
+		var color: Color = cell["color"]
+		(cell["keys"] as Label).add_theme_color_override(&"font_color", DIM if _pad_bright else color)
+		(cell["pads"] as Label).add_theme_color_override(&"font_color", color if _pad_bright else DIM)
 
 
 ## The term lines, with live key names.
@@ -389,13 +408,13 @@ func _line(verb: String, key: String, pad: String, color: Color, size: int) -> H
 	var words: Label = _cell("    " + verb if verb != "" else "", color, size)
 	_keep_in_column(words, VERB_WIDTH)
 	row.add_child(words)
-	var on_pad: bool = Controls.using_pad()
-	var keys: Label = _cell(key, DIM if on_pad else color, size)
+	var keys: Label = _cell(key, color, size)
 	_keep_in_column(keys, KEY_WIDTH)
 	row.add_child(keys)
-	var pads: Label = _cell(pad, color if on_pad else DIM, size)
+	var pads: Label = _cell(pad, color, size)
 	_keep_in_column(pads, KEY_WIDTH)
 	row.add_child(pads)
+	_cells.append({"keys": keys, "pads": pads, "color": color})
 	return row
 
 

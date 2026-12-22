@@ -12669,8 +12669,9 @@ func enter_phobos_deep(player_id: String = "") -> String:
 	var problem: String = phobos_deep_problem()
 	if problem != "":
 		return problem
+	if not _on_phobos_deck.has(who):  # the deck's scene asks again as it opens: no new trip, so a wipe stays
+		_phobos_wiped.erase(who)
 	_on_phobos_deck[who] = PhobosDepth.DEPTH
-	_phobos_wiped.erase(who)
 	return ""
 
 
@@ -13499,8 +13500,9 @@ func enter_deimos_deep(player_id: String = "") -> String:
 	var problem: String = deimos_deep_problem()
 	if problem != "":
 		return problem
+	if not _on_deimos_deck.has(who):  # the deck's scene asks again as it opens: no new trip, so a wipe stays
+		_deimos_wiped.erase(who)
 	_on_deimos_deck[who] = true
-	_deimos_wiped.erase(who)
 	return ""
 
 
