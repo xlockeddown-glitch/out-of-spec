@@ -363,3 +363,38 @@ func test_the_markers_show_who_and_an_arrow_when_out_of_view() -> String:
 		CoopPing.drop("player_2")
 		markers.show_marks(4002, false)
 		return "" if markers._shown.is_empty() else "A leaver's marker goes")
+
+
+func test_in_the_caves_a_signal_is_over_the_walker_or_the_trip_rover() -> String:
+	var held: Array[String] = CoopSession.players.duplicate()
+	var caves: Object = (load("res://tests/test_tunnel_walk_scene.gd") as GDScript).new()
+	var problem: String = ""
+	for zone: String in [ZoneDepth.ZONE, VallesDepth.ZONE]:
+		var scene: Node = await caves._open(0, zone)
+		CoopSession.players.assign(TWO)
+		CoopPing.forget()
+		var markers: PingMarkers = caves._rover().get_parent().get_node_or_null("PingMarkers")
+		if markers == null or markers.place != zone:
+			problem = "%s must show signals" % zone
+		else:
+			CoopPing.ping("here", Vector2.ONE)
+			CoopPing.ping("wait", Vector2.ZERO, Time.get_ticks_msec() + CoopPing.GAP_MS)
+			markers.show_marks(Time.get_ticks_msec(), false)
+			var shown: PingMarkers.Mark = markers._shown.get("player_1")
+			if shown == null or shown.kind != "wait" or shown.global_position.distance_to(caves._rover().global_position + Vector3.UP * PingMarkers.ROVER_M) > 0.1:
+				problem = "In the rover in %s, Wait is over the rover and there is no Here" % zone
+			elif not &"ping_help" in scene.call("_menu_actions") or &"ping_here" in scene.call("_menu_actions"):
+				problem = "The menu in %s has the three signals over the player" % zone
+			elif zone == ZoneDepth.ZONE:
+				caves._key(KEY_F)
+				await caves._settle()
+				markers.show_marks(Time.get_ticks_msec(), false)
+				var own: Walker = caves._walkers()._own
+				if own == null or shown.global_position.distance_to(own.global_position + Vector3.UP * PingMarkers.HEAD_M) > 0.1:
+					problem = "On foot it is over the walker"
+		caves._finish("")
+		if problem != "":
+			break
+	CoopPing.forget()
+	CoopSession.players.assign(held)
+	return problem
