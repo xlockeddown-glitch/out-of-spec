@@ -44,6 +44,7 @@ func _ready() -> void:
 	GameState.loadouts_changed.connect(_dress_walker)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	add_child(PlaceSounds.build(self))
 	dusty = PhobosDeep.carried_dusty if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
 	if dusty and _seen_trip:
 		_toast(PhobosDepth2.DUSTY_TEXT)
