@@ -1,0 +1,428 @@
+extends RefCounted
+## Larger text: the setting in the pause menu, and every panel at the largest size. The
+## main window is shared by all tests, so _at() always puts its size back.
+
+## Notes where a mouse event lands in the world's view, as the farm's own nodes hear it.
+class Ear extends Node:
+	var heard: Vector2 = Vector2.INF
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventMouse:
+			heard = (event as InputEventMouse).position
+
+
+const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
+const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
+const PairingTest := preload("res://tests/test_pairing_ui.gd")
+const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
+const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
+const LARGEST: float = 1.25
+const TEMP: String = "user://test_text_size.cfg"
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+func _frames(count: int = 4) -> void:
+	for i: int in count:
+		await _tree().process_frame
+
+
+## Runs `body` with a settings file of its own and the window at `size`.
+func _at(size: float, body: Callable) -> String:
+	var root: Window = _tree().root
+	var path_before: String = GameSettings.path
+	var size_before: float = root.content_scale_factor
+	GameSettings.path = TEMP
+	DirAccess.remove_absolute(TEMP)
+	GameSettings.reset()
+	root.content_scale_factor = size
+	var problem: String = await body.call()
+	root.content_scale_factor = size_before
+	GameSettings.path = path_before
+	GameSettings.reset()
+	DirAccess.remove_absolute(TEMP)
+	return problem
+
+
+## Opens things on the player's own farm, in a layer that is freed after.
+func _on_a_farm(size: float, body: Callable) -> String:
+	return await _at(size, func() -> String: return await PanelPad.new()._on_a_farm(body))
+
+
+## "" or what stands outside the screen. What a list scrolls to is left out, the list itself is not.
+func _outside(node: Node) -> String:
+	if node is CanvasItem and not (node as CanvasItem).visible:
+		return ""
+	if node is Control:
+		var control := node as Control
+		var view: Rect2 = control.get_viewport_rect().grow(1.0)
+		var at: Rect2 = control.get_global_rect()
+		if (control is BaseButton or control is Label or control is Range or control is LineEdit or control is ScrollContainer or control is PanelContainer) \
+				and at.has_area() and not view.encloses(at):
+			return "%s '%s' at %s, the screen is %s" % [control.get_class(), str(control.get("text")).left(30), at, view.size.round()]
+		if control is ScrollContainer or control.clip_contents:
+			return ""
+	for child: Node in node.get_children():
+		var problem: String = _outside(child)
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_a_wrong_or_old_file_counts_as_normal() -> String:
+	return await _at(1.0, func() -> String:
+		if GameSettings.text_size() != 1.0:
+			return "Without a file the size is normal."
+		for kept: Variant in ["big", 3.0, 0.0, -1.25, NAN, INF, true, Vector2.ONE, [1.25], 1.2]:
+			var file := ConfigFile.new()
+			file.set_value("screen", "text_size", kept)
+			file.save(TEMP)
+			GameSettings.reset()
+			GameSettings.apply_text_size()
+			if GameSettings.text_size() != 1.0 or _tree().root.content_scale_factor != 1.0:
+				return "%s in the file must count as normal, got %s." % [kept, GameSettings.text_size()]
+		return "")
+
+
+func test_it_is_seen_at_once_and_kept_for_the_next_start() -> String:
+	return await _at(1.0, func() -> String:
+		var root: Window = _tree().root
+		for size: float in GameSettings.TEXT_SIZES:
+			GameSettings.set_text_size(size)
+			if not is_equal_approx(root.content_scale_factor, size):
+				return "%s must be seen at once." % size
+			# Closed and opened again: a new window, and the file read afresh.
+			root.content_scale_factor = 1.0
+			GameSettings.reset()
+			var title: Control = (load("res://scenes/title_menu.tscn") as PackedScene).instantiate()
+			root.add_child(title)
+			var seen: float = root.content_scale_factor
+			await _frames()
+			var problem: String = _outside(title)
+			title.free()
+			if not is_equal_approx(seen, size):
+				return "The title menu must start at %s, got %s." % [size, seen]
+			if problem != "":
+				return "Title menu at %s: %s" % [size, problem]
+		return "")
+
+
+## With a real pad: down to the row, right to Largest, A. The key keeps the focus while it all grows.
+func test_a_pad_picks_it_in_the_pause_menu() -> String:
+	var problem: String = await _on_a_farm(1.0, func(holder: Node) -> String:
+		var pad: Object = PanelPad.new()
+		var panel := PauseUI.new()
+		holder.add_child(panel)
+		panel.open()
+		await _frames()
+		if panel._text_size_label.text != "Text size: Normal" or not panel._text_size_buttons[0].button_pressed:
+			return "It must say Normal at first, got '%s'." % panel._text_size_label.text
+		panel._volume.grab_focus()
+		pad._pad(JOY_BUTTON_DPAD_DOWN)
+		if not pad._focus() in panel._text_size_buttons:
+			return "Down from the volume must go to the text size, went to %s." % pad._focus()
+		var largest: Button = panel._text_size_buttons.back()
+		for i: int in 3:
+			if pad._focus() != largest:
+				pad._pad(JOY_BUTTON_DPAD_RIGHT)
+		pad._pad(JOY_BUTTON_A)
+		await _frames()
+		if not is_equal_approx(_tree().root.content_scale_factor, LARGEST) or GameSettings.text_size() != LARGEST:
+			return "A on Largest must make it %s." % LARGEST
+		if pad._focus() != largest or not largest.button_pressed or panel._text_size_label.text != "Text size: Largest":
+			return "The key must keep the focus and the row must say Largest, got '%s'." % panel._text_size_label.text
+		var out: String = _outside(panel)
+		if out != "":
+			return out
+		pad._pad(JOY_BUTTON_A)
+		if not largest.button_pressed or GameSettings.text_size() != LARGEST:
+			return "A second press must change nothing."
+		panel.close()
+		GameSettings.set_text_size(1.15)
+		panel.open()
+		return "" if panel._text_size_label.text == "Text size: Larger" else "Opened again it must say what is kept.")
+	_tree().paused = false
+	return problem
+
+
+func test_every_panel_fits_at_each_size() -> String:
+	var problems: PackedStringArray = []
+	for size: float in GameSettings.TEXT_SIZES:
+		var said: String = await _on_a_farm(size, func(holder: Node) -> String:
+			GameState.lab_xp = 900000
+			for id: String in GameState.all_standard_ids():
+				GameState.owned_standards[id] = GameClock.get_day_index()
+			var out: PackedStringArray = []
+			for kind: GDScript in [TraderUI, FabBenchUI, PlanBoardUI, RobotsUI, HouseUI, CookingUI, LoomUI, ShuttleUI,
+					FastTravelUI, CatchCupUI, QuestsUI, SkillsUI, PickerUI, PauseUI, ControlsGuideUI, CoopUI, ToolRollUI,
+					XpCertificateUI, NotebookUI, PairingUI, HydroTrayUI, PadKeyboard]:
+				var panel: Control = kind.new()
+				holder.add_child(panel)
+				panel.call(&"open")
+				await _frames(3)
+				var problem: String = _outside(panel) if panel.visible else "it did not open"
+				if problem != "":
+					out.append("%s at %s: %s" % [kind.get_global_name(), size, problem])
+				_tree().paused = false
+				panel.free()
+			var menu := ActionsMenuUI.new(ActionsMenuUI.farm_actions())
+			holder.add_child(menu)
+			menu.open()
+			await _frames(3)
+			if _outside(menu) != "":
+				out.append("ActionsMenuUI at %s: %s" % [size, _outside(menu)])
+			menu.free()
+			return "\n".join(out))
+		if said != "":
+			problems.append(said)
+	return "\n".join(problems)
+
+
+## The pairing panel at its fullest: a choosy mother, both windows, when to calibrate again, and a refusal.
+func test_the_pairing_panel_fits_at_its_fullest() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		var said: String = PairingTest.new()._calibrated()
+		if said != "":
+			return said
+		GameState.catch_species(PairingTest.COBALT)
+		var panel := PairingUI.new()
+		holder.add_child(panel)
+		panel.open()
+		PairingTest.new()._pick(panel, PairingTest.COBALT)
+		PairingTest.new()._slider(panel, Pairing.HUMIDITY).value = 80.0
+		panel._result.text = "A refusal of two lines that goes on and on. ".repeat(3)
+		await _frames(3)
+		var words: String = PairingTest.new()._all_text(panel)
+		var box: Rect2 = panel._panel.get_global_rect()
+		print("pairing panel at its fullest: ", box, " on ", panel.get_viewport_rect().size)
+		var problem: String = _outside(panel) if words.contains("drifts about") else "The drift line must show: " + words
+		panel.free()
+		return problem)
+
+
+## The fullest the bench gets: a web to brush off, the Long Recal's and the Master Audit's keys,
+## a verdict of several lines, and Chet's row under them all.
+func test_the_calibration_bench_fits_at_its_fullest() -> String:
+	return await _at(LARGEST, func() -> String:
+		return await LongRecal.new()._at_bench(func(bench: CalBenchUI) -> String:
+			bench._result_label.text = "A long verdict that goes on. ".repeat(12)
+			bench._chet_button.show()
+			bench._chet_button.text = "HAND IT TO CHET"
+			await _frames()
+			return _outside(bench)))
+
+
+func test_the_calibration_games_fit() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		for game_name: String in ["set_the_zero", "hold_the_reading", "fixed_points", "pump_to_points", "torque_to_spec", "thread_the_spool", "coffee_pour", "wring_the_blocks"]:
+			var game: Control = (load("res://ui/minigames/%s.tscn" % game_name) as PackedScene).instantiate()
+			holder.add_child(game)
+			game.show()
+			await _frames(3)
+			var problem: String = _outside(game)
+			game.free()
+			if problem != "":
+				return "%s: %s" % [game_name, problem]
+		return "")
+
+
+func test_the_long_recal_fits_at_every_stage() -> String:
+	for size: float in GameSettings.TEXT_SIZES:
+		var problem: String = await _at(size, func() -> String: return await LongRecal.new().test_the_panel_fits_at_every_stage())
+		if problem != "":
+			return "At %s: %s" % [size, problem]
+	return ""
+
+
+## Its longest pages don't fit, so the page scrolls: the word shows its top, SEE ALSO its end.
+func test_the_handbook_and_the_key_list_fit() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		var guide := ControlsGuideUI.new()
+		holder.add_child(guide)
+		guide.open()
+		var keys: KeyBindingsUI = KeyBindingsUI.open_from(guide)
+		await _frames()
+		var problem: String = _outside(keys)
+		keys.free()
+		if problem != "":
+			return "Key list: " + problem
+		var book: HandbookUI = HandbookUI.open_from(guide)
+		var scrolled: int = 0
+		for i: int in book._rows.size():
+			book._rows[i].grab_focus()
+			await _frames(3)
+			problem = _outside(book)
+			if problem != "":
+				return "Handbook, %s: %s" % [book._rows[i].text, problem]
+			if book._page_scroll.scroll_vertical != 0:
+				return "%s must start at its top." % book._rows[i].text
+			if book._page.size.y > book._page_scroll.size.y + 1.0 and not book._see_buttons.is_empty():
+				scrolled += 1
+				book._see_buttons[0].grab_focus()
+				await _frames(2)
+				if book._page_scroll.scroll_vertical + book._page_scroll.size.y < book._page.size.y - 1.0:
+					return "%s: SEE ALSO must show the end of the page." % book._rows[i].text
+		book.free()
+		return "" if scrolled > 0 else "Test setup: no page was long enough to scroll.")
+
+
+## The phone in Bram's bay. At this size it used to lay itself out again and again within one
+## frame until the game ran out of memory.
+func test_brams_shop_has_room_on_the_phone() -> String:
+	for size: float in GameSettings.TEXT_SIZES:
+		var problem: String = await _on_a_farm(size, func(holder: Node) -> String:
+			var hud: FieldPhoneHUD = HudScene.instantiate()
+			holder.add_child(hud)
+			await _frames()
+			hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2.", 6, 2, false)
+			hud.show_fuel_can()
+			hud.show_wheel_service("WHEEL NUTS OK: 0 m OF 1500 m", false)
+			await _frames(6)
+			if hud._fits_this_frame >= FieldPhoneHUD.MAX_FITS_A_FRAME:
+				return "The phone never settles."
+			if hud._bram_scroll.size.y < 120.0:
+				return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.size.y]
+			if hud._drift_card.visible != (size == 1.0):
+				return "The steering drift steps aside only where the room is short."
+			hud.hide_bram()
+			await _frames(6)
+			return "" if hud._drift_card.visible and _outside(hud) == "" else "Out of his bay the drift is back and the phone fits: %s" % _outside(hud))
+		if problem != "":
+			return "At %s: %s" % [size, problem]
+	return ""
+
+
+## On the real farm, where the log ran out of the phone's foot in Bram's bay at normal size too.
+func test_the_log_stays_in_the_phone_in_brams_bay() -> String:
+	for size: float in GameSettings.TEXT_SIZES:
+		var problem: String = await _on_a_farm(size, func(holder: Node) -> String:
+			var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+			holder.add_child(farm)
+			await _frames(6)
+			farm.get(&"_bram_bay").set(&"rover_inside", true)
+			farm.call(&"_on_rover_entered_bay")
+			await _frames(6)
+			var hud: FieldPhoneHUD = farm.get(&"_hud")
+			var glass: Rect2 = (hud._bezel.get_node("Screen") as Control).get_global_rect()
+			var log_end: float = hud._log_scroll.get_global_rect().end.y
+			farm.get(&"_bram_bay").set(&"rover_inside", false)
+			return "" if hud._bram_scroll.visible and log_end <= glass.end.y else "The log ends at %s, the glass at %s." % [log_end, glass.end.y])
+		if problem != "":
+			return "At %s: %s" % [size, problem]
+	return ""
+
+
+## The stop itself, with a key that can't wrap, which is what set it off.
+func test_a_phone_that_never_settles_still_draws() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		var hud: FieldPhoneHUD = HudScene.instantiate()
+		holder.add_child(hud)
+		await _frames()
+		hud._trade_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		hud.show_bram("Treads for ore.", 6, 2, false)
+		hud._drift_card.show()
+		var runs: int = hud._fit_runs
+		await _frames(1)
+		return "" if hud._fit_runs - runs <= 2 * FieldPhoneHUD.MAX_FITS_A_FRAME else "%d fits in one frame." % (hud._fit_runs - runs))
+
+
+## The farm's picture keeps its pixels, a place in the world stays where it was on the screen,
+## and back at normal everything is as the scene has it.
+func test_the_farm_view_keeps_its_pixels_and_places() -> String:
+	return await _at(1.0, func() -> String:
+		var root: Window = _tree().root
+		var host := Node.new()
+		root.add_child(host)
+		var view := PhoneWorldView.new()
+		view.name = "WorldView"
+		view.stretch = true
+		view.anchor_right = 1.0
+		view.anchor_bottom = 1.0
+		var viewport := SubViewport.new()
+		viewport.name = "WorldViewport"
+		view.add_child(viewport)
+		var camera := Camera3D.new()
+		camera.position = Vector3(0.0, 0.0, 10.0)
+		viewport.add_child(camera)
+		var ear := Ear.new()
+		viewport.add_child(ear)
+		host.add_child(view)
+		await _frames()
+		var place := Vector3(2.0, 1.0, 0.0)
+		var pixels: Vector2i = viewport.size
+		var share: Vector2 = camera.unproject_position(place) / view.clear_rect().size
+		var problem: String = ""
+		for size: float in [1.0, 1.15, LARGEST, 1.0]:
+			root.content_scale_factor = size
+			await _frames()
+			var screen: Vector2 = root.get_visible_rect().size
+			if viewport.size != pixels:
+				problem = "At %s the picture has %s pixels, not %s." % [size, viewport.size, pixels]
+			elif view.clear_rect().size.distance_to(screen) > 1.0 or view.get_global_rect().size.distance_to(screen) > 1.0:
+				problem = "At %s the view must fill the screen %s, got %s." % [size, screen, view.clear_rect().size]
+			elif (camera.unproject_position(place) / screen).distance_to(share) > 0.002:
+				problem = "At %s a place moved on the screen." % size
+			else:
+				# The way back, as a click goes: from the screen into the world.
+				var at: Vector2 = camera.unproject_position(place)
+				var hit: Variant = Plane(Vector3.BACK, 0.0).intersects_ray(camera.project_ray_origin(at), camera.project_ray_normal(at))
+				# As the view hands a click on, in its own units: the world must hear the screen's.
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.position = at / view.scale
+				viewport.push_input(click)
+				if hit == null or (hit as Vector3).distance_to(place) > 0.02:
+					problem = "At %s a point of the screen leads to %s, not %s." % [size, hit, place]
+				elif ear.heard.distance_to(at) > 1.0:
+					problem = "At %s the world hears the mouse at %s, not %s." % [size, ear.heard, at]
+			if problem != "":
+				break
+		if problem == "" and (not view.stretch or view.scale != Vector2.ONE or view.anchor_right != 1.0 or viewport.size_2d_override != Vector2i.ZERO):
+			problem = "Back at normal the view must be as the scene has it."
+		host.free()
+		return problem)
+
+
+func test_the_domes_card_covers_no_more_than_before() -> String:
+	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
+		var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
+		holder.add_child(dome)
+		await _frames()
+		var card := dome.get_node("UI/StatusPanel") as Control
+		var covers: Vector2 = card.size * LARGEST
+		var words: Vector2 = card.get_combined_minimum_size() * LARGEST
+		dome.free()
+		return "" if covers.x <= maxf(561.0, words.x) and covers.y <= maxf(307.0, words.y) else "It covers %s of the screen." % covers)
+
+
+## At the largest size the card lies over two tanks, so a click on it goes on to the tank.
+func test_the_domes_card_lets_clicks_through() -> String:
+	var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
+	var card := dome.get_node("UI/StatusPanel") as Control
+	var stops: Array[Control] = [card]
+	for part: Node in card.find_children("*", "Control", true, false):
+		stops.append(part as Control)
+	var wrong: String = ""
+	for part: Control in stops:
+		if part.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			wrong = "%s takes the click" % part.name
+	dome.free()
+	return wrong
+
+
+func test_at_normal_the_panels_are_as_drawn() -> String:
+	return await _on_a_farm(1.0, func(holder: Node) -> String:
+		var bench: CalBenchUI = BenchScene.instantiate()
+		holder.add_child(bench)
+		if (bench.get_node("Panel/Content") as Control).get_theme_constant(&"separation") != 14 or bench._calibrate_button.custom_minimum_size.y != 64.0:
+			return "The bench must keep its gaps and keys."
+		var guide := ControlsGuideUI.new()
+		holder.add_child(guide)
+		var book: HandbookUI = HandbookUI.open_from(guide)
+		if book._scroll.custom_minimum_size != Vector2(HandbookUI.LIST_WIDTH, HandbookUI.PAGE_HEIGHT):
+			return "The handbook must keep its page."
+		book.free()
+		var keys: KeyBindingsUI = KeyBindingsUI.open_from(guide)
+		return "" if keys._scroll.custom_minimum_size.y == KeyBindingsUI.LIST_HEIGHT else "The key list must keep its height.")

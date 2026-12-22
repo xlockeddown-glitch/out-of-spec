@@ -31,21 +31,11 @@ const CUTE_BOOT := Color("#7d5540")
 ## The middle of a glove, down from the shoulder or, on the cute figure, from the elbow.
 const PALM := Vector3(0.0, -2.0, 0.0)
 const CUTE_PALM := Vector3(0.0, -1.2, 0.0)
-## The name tag, the same on the farm, in a cave and on a moon: as big as the words of a signal,
-## and between the tallest hat and a signal (PingMarkers.HEAD_M). It never bobs [PLACEHOLDER].
+## The name tag's height (NameTag), the same on the farm, in a cave and on a moon: between the
+## tallest hat and a signal (PingMarkers.HEAD_M). It never bobs [PLACEHOLDER].
 const NAME_TAG_M: float = 2.3
-const NAME_TAG_PIXEL: float = WatchBoard.FARM_PIXEL
 ## The same for somebody in the dome, seen from a few metres off.
 const NAME_TAG_CLOSE_M: float = 1.92
-const NAME_TAG_CLOSE_PIXEL: float = WatchBoard.DOME_PIXEL
-const NAME_TAG_FONT: int = 28
-const NAME_TAG_OUTLINE: int = 10
-## Everyone with a name tag. Where two would cover each other on the screen, the later one in the
-## scene stands a row higher, and keeps it until they are this far clear [PLACEHOLDER].
-const NAMED: StringName = &"named_walkers"
-const ROW_M: float = 0.42
-const CLEAR_M: float = 0.3
-const LIFT_PER_S: float = 10.0
 ## The size of the pack on a seat, so it fits between the deck, the backrest and the fuel can.
 const SEATED_PACK := Vector3(0.49, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
@@ -89,11 +79,8 @@ var _coat_color_id: String = ""
 var _coat_root: Node3D = null
 ## The sleeves of the coat in a personal color, on the arms of the cute figure.
 var _coat_sleeves: Array[MeshInstance3D] = []
-var _name_tag: Label3D = null
+var _name_tag: NameTag = null
 var _seen_close: bool = false
-## How far the tag is up, and is going up, to clear the others.
-var _tag_lift_m: float = 0.0
-var _tag_row_m: float = 0.0
 var _carrier: String
 var _fuel_can: Node3D
 var _motion := WalkerMotion.new()
@@ -249,10 +236,7 @@ func _process(delta: float) -> void:
 		read_one = taken > _readings
 		_readings = taken
 	# A walker in a menu, another level or a vehicle is hidden, and rests until it shows again.
-	if is_inside_tree() and not is_visible_in_tree():
-		return
-	_clear_other_tags(delta)
-	if _seated:
+	if _seated or (is_inside_tree() and not is_visible_in_tree()):
 		return
 	if read_one:
 		_motion.read()
@@ -560,16 +544,9 @@ func set_name_tag(text: String, close: bool = false) -> void:
 		return
 	if _name_tag == null:
 		_seen_close = close
-		_name_tag = Label3D.new()
-		_name_tag.name = "NameTag"
-		_name_tag.pixel_size = NAME_TAG_CLOSE_PIXEL if close else NAME_TAG_PIXEL
-		_name_tag.font_size = NAME_TAG_FONT
-		_name_tag.outline_size = NAME_TAG_OUTLINE
-		_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_name_tag.modulate = ScopeTheme.INK
-		_name_tag.outline_modulate = Color.BLACK
+		_name_tag = NameTag.make(text, close)
+		_name_tag.player_id = _carrier
 		add_child(_name_tag)
-		add_to_group(NAMED)
 		_place_name_tag()
 	if _name_tag.text != text:
 		_name_tag.text = text
@@ -579,54 +556,7 @@ func set_name_tag(text: String, close: bool = false) -> void:
 ## Above the head, standing or seated. It hangs on the model itself, so it never bobs.
 func _place_name_tag() -> void:
 	if _name_tag != null:
-		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M if _seated else 0.0) + _tag_lift_m
-
-
-## Lifts the tag over the ones before it that it would cover. Someone whose signal is up over
-## their head gives way instead: a row up is where the signal is, and it says their name.
-func _clear_other_tags(delta: float) -> void:
-	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if name_tag_text() == "" or camera == null:
-		return
-	var own: Rect2 = _tag_on_screen(camera, 0.0)
-	if _tag_row_m > 0.0:
-		own = own.grow_individual(CLEAR_M, 0.0, CLEAR_M, CLEAR_M)
-	var signals: bool = _signals()
-	var others: Array[Rect2] = []
-	for node: Node in get_tree().get_nodes_in_group(NAMED):
-		if node == self:
-			if signals:
-				continue
-			break
-		var other := node as WalkerModel
-		if other.name_tag_text() != "" and other.is_visible_in_tree() and other.get_viewport() == get_viewport() and not other._signals():
-			others.append(other._tag_on_screen(camera, other._tag_row_m))
-	var gives_way: bool = signals and others.any(own.intersects)
-	_name_tag.modulate.a = 0.0 if gives_way else 1.0
-	_name_tag.outline_modulate.a = _name_tag.modulate.a
-	if gives_way:
-		return
-	# Each one it still covers puts it a row up, at most once for each.
-	var from: float = own.position.y
-	for i: int in others.size():
-		for other: Rect2 in others:
-			if own.intersects(other):
-				own.position.y = other.end.y
-	_tag_row_m = (own.position.y - from) / maxf(camera.global_basis.y.y, 0.3)
-	_tag_lift_m = lerpf(_tag_lift_m, _tag_row_m, 1.0 - exp(-LIFT_PER_S * delta))
-	_place_name_tag()
-
-
-## True while a signal stands over this walker's head (Here is on the ground).
-func _signals() -> bool:
-	return CoopPing.marks.has(_carrier) and CoopPing.marks[_carrier]["kind"] != CoopPing.HERE
-
-
-## Where the tag is on the camera's own plane, in metres, y up, with the tag `lift_m` up.
-func _tag_on_screen(camera: Camera3D, lift_m: float) -> Rect2:
-	var at: Vector3 = _name_tag.global_position + Vector3.UP * (lift_m - _tag_lift_m)
-	var wide: float = _name_tag.get_aabb().size.x
-	return Rect2(at.dot(camera.global_basis.x) - wide / 2.0, at.dot(camera.global_basis.y) - ROW_M / 2.0, wide, ROW_M)
+		_name_tag.position.y = (NAME_TAG_CLOSE_M if _seen_close else NAME_TAG_M) - (_hip_voxels * VOXEL_M if _seated else 0.0) + _name_tag.lift_m
 
 
 func name_tag_text() -> String:

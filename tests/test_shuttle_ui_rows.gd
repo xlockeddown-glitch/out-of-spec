@@ -631,3 +631,30 @@ func test_panel_refreshes_when_shuttle_license_changes() -> String:
 ## An open (taken, not finished) quest entry in the shape QuestEngine writes.
 func _open_entry() -> Dictionary:
 	return { "accepted": GameClock.get_day_index(), "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1, "carried": {} }
+
+
+## The moon is up, but the trip would run past the recall: Book is grey and gives that reason.
+func test_a_window_that_is_open_too_late_greys_the_book_button_with_the_reason() -> String:
+	var held: Dictionary = _globals()
+	var problems: Array[String] = []
+	GameState.lab_xp = GameState.xp_for_level(30)
+	for moon: String in Shuttle.MOONS:
+		var late: float = -1.0
+		for i: int in 24 * 14:
+			if Shuttle.is_open(moon, i * HOUR) and Shuttle.recall_problem(moon, i * HOUR) != "" and not TunnelRecall.closed(i * HOUR):
+				late = i * HOUR
+				break
+		if late < 0.0:
+			problems.append("No late window for %s" % moon)
+			continue
+		GameClock.elapsed_days = late
+		var ui: ShuttleUI = _open_panel()
+		var why: String = Shuttle.trip_problem(moon, GameState.lab_level(), true, 100000, 1, late, true)
+		var button: Button = _book_button(ui, moon)
+		if button == null or not button.disabled or button.tooltip_text != why or why == "":
+			problems.append("Book_%s must be grey and say '%s'" % [moon, why])
+		if not ui.find_children("*", "Label", true, false).any(func(label: Node) -> bool: return (label as Label).text == why):
+			problems.append("The panel must show why %s can't be booked" % moon)
+		_close_panel(ui)
+	_put_back(held)
+	return "\n".join(problems)

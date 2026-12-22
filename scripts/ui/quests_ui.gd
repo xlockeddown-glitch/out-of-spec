@@ -164,6 +164,7 @@ func _on_changed() -> void:
 func _on_way_pressed() -> void:
 	GameSettings.set_show_the_way(not GameSettings.show_the_way())
 	_way_button.text = WAY_ON if GameSettings.show_the_way() else WAY_OFF
+	QuestPin.refresh()  # the opening quests are guided only while it is on
 
 
 func _refresh() -> void:
