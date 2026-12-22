@@ -110,6 +110,11 @@ func _panels() -> Dictionary:
 		panel._show_tab(CookingUI.TAB_EXPERIMENT)
 		panel._add_to_pot("pond_cress")
 		return panel
+	for section: int in range(1, HouseUI.TAB_NAMES.size()):
+		out["House, " + HouseUI.TAB_NAMES[section]] = func(holder: Node) -> Control:
+			var panel: HouseUI = out["House"].call(holder)
+			panel._show_tab(section)
+			return panel
 	out["Loom's card editor"] = func(holder: Node) -> Control:
 		var panel := RobotsUI.new()
 		panel.cards_only = true
@@ -390,7 +395,7 @@ func test_the_pot_keeps_the_pad() -> String:
 ## A second press by habit must not take another piece off the floor, or buy one.
 func test_removing_pieces_never_lands_on_remove_or_buy() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
-		var house: Control = await _open("House", holder)
+		var house: Control = await _open("House, IN THE HOUSE", holder)
 		for y: int in [2, 0, 1]:  # The last in the list first: only rows above it are left.
 			var left: int = (GameState.house_state["pieces"] as Array).size()
 			await _press(house, "piece 0,%d,0 remove" % y)
@@ -443,7 +448,7 @@ func test_a_friends_sale_leaves_the_house_alone() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
 		var house: HouseUI = await _open("House", holder)
 		var list: ScrollContainer = house._rows.get_parent()
-		_keyed(house, "piece 0,1,0 remove").grab_focus()
+		_keyed(house, "buy decor_shop_curtain").grab_focus()
 		await _frames()
 		list.scroll_vertical += 60  # The row now stands higher than the edge it came in at.
 		await _frames()
@@ -453,8 +458,9 @@ func test_a_friends_sale_leaves_the_house_alone() -> String:
 		for i: int in 3:
 			GameState.add_credits(50)
 			await _frames()
-		if _key() != "piece 0,1,0 remove" or list.scroll_vertical != at:
+		if _key() != "buy decor_shop_curtain" or list.scroll_vertical != at:
 			return "A sale moved the pad to '%s', the list from %d to %d." % [_key(), at, list.scroll_vertical]
+		house._show_tab(HouseUI.TAB_PETS)
 		var picker: OptionButton = house._pet_picker
 		picker.grab_focus()
 		_pads._pad(JOY_BUTTON_A)
@@ -471,7 +477,7 @@ func test_a_friends_sale_leaves_the_house_alone() -> String:
 		await _frames()
 		if picked == "hen" or str(house._pet_picker.get_selected_metadata()) != picked or _key() != "pet":
 			return "The picked pet must stay picked, got '%s', the pad on '%s'." % [house._pet_picker.get_selected_metadata(), _key()]
-		return "" if house._slots.text.contains("%d CR" % GameState.credits) else "The sale must show once the list is shut.")
+		return "" if house._cash.text == "%s CR" % SP811.integer(GameState.credits) else "The sale must show once the list is shut.")
 
 
 ## The focus is taken only from a row that is built again.
@@ -497,13 +503,13 @@ func test_the_mouse_player_sees_no_ring_and_no_jump() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
 		var house: HouseUI = await _open("House", holder)
 		var list: ScrollContainer = house._rows.get_parent()
-		_keyed(house, "piece 0,1,0 move").grab_focus(true)
+		_keyed(house, "buy decor_shop_chair").grab_focus(true)
 		await _frames()
 		list.scroll_vertical = 40  # The wheel, away from it.
 		await _frames()
 		GameState.add_credits(50)
 		await _frames()
-		if _key() != "piece 0,1,0 move" or _focus().has_focus(true):
+		if _key() != "buy decor_shop_chair" or _focus().has_focus(true):
 			return "The ring must stay hidden (the focus on '%s')." % _key()
 		return "" if list.scroll_vertical == 40 else "The list jumped from 40 to %d." % list.scroll_vertical)
 
@@ -634,7 +640,7 @@ func test_changing_who_signs_never_lands_on_a_looser_way() -> String:
 func test_a_row_that_needs_a_stand_keeps_the_pad() -> String:
 	return await _on_a_late_farm(func(holder: Node) -> String:
 		GameState.decor_found.erase("decor_dish_stand")
-		var house: HouseUI = await _open("House", holder)
+		var house: HouseUI = await _open("House, DISHES", holder)
 		var row: Control = _keyed(house, "display reed_stew")
 		if row == null or not (row as Button).disabled:
 			return "Precondition: the dish has a grey row."
