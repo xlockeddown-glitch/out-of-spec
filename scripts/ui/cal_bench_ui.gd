@@ -124,7 +124,7 @@ func _ready() -> void:
 	_chet_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_chet_button.hide()
 	_calibrate_button.get_parent().add_sibling(_chet_button)  # Under the row, which is full at 1280 px.
-	_chet_button.pressed.connect(_on_send_pressed.bind(&"send_with_chet"))
+	_chet_button.pressed.connect(_on_send_pressed.bind(true))
 	_send_button.add_sibling(_send_core_button)
 	_send_core_button.pressed.connect(_on_send_core_pressed)
 	_master_audit_button.custom_minimum_size = _calibrate_button.custom_minimum_size
@@ -987,9 +987,13 @@ func _show_finished() -> void:
 	_show_chain(_current_id)
 
 
-func _on_send_pressed(command: StringName = &"send_to_oirm") -> void:
+func _on_send_pressed(chet: bool = false) -> void:
 	var visit: int = _visit
-	var sent: Dictionary = await FarmCommands.request(command, [_current_id])
+	var sent: Dictionary
+	if chet:
+		sent = await FarmCommands.request(&"send_with_chet", [_current_id])
+	else:
+		sent = await FarmCommands.request(&"send_to_oirm", [_current_id])
 	if _visit != visit:
 		return
 	if sent["ok"] and _calibrated:
