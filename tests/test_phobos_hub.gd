@@ -561,6 +561,39 @@ func test_the_hub_gives_a_late_trip_its_grace_and_the_host_leaves_after_it() -> 
 	return "\n".join(problems)
 
 
+## The tunnel, the decks, the caves and a belt claim have no ship, and a trip can end with the
+## player inside one, or on the way in: each sends them home, once.
+func test_a_trip_that_ends_below_a_hub_brings_the_player_home() -> String:
+	var held: Dictionary = GameState.shuttle_trips.duplicate(true)
+	var me: String = GameState.local_player_id
+	var problems: Array[String] = []
+	var places: Dictionary[String, String] = {
+		PhobosServiceTunnel.SCENE_PATH: Shuttle.PHOBOS, PhobosDeep.SCENE_PATH: Shuttle.PHOBOS,
+		PhobosDeep2.SCENE_PATH: Shuttle.PHOBOS, DeimosDeep.SCENE_PATH: Shuttle.DEIMOS,
+		BeltClaim.SCENE_PATH: BeltDepth.ZONE, MoonCave.SCENE_PATH: MoonDepth.ZONE,
+	}
+	for path: String in places:
+		for ended_inside: bool in [true, false]:
+			GameState.shuttle_trips.erase(me)
+			if ended_inside:
+				GameState.shuttle_trips[me] = {"moon": places[path], "ends_at": TRIP_FAR}
+			var place: Node = (load(path) as PackedScene).instantiate()
+			(Engine.get_main_loop() as SceneTree).root.add_child(place)
+			var seen: Array[String] = []
+			place.set(&"change_scene", func(to: String) -> void: seen.append(to))
+			if ended_inside:
+				GameState.shuttle_trips.erase(me)
+				GameState.shuttle_trips_changed.emit()
+			else:
+				place.call(&"_process", PhobosHub.GRACE_S + 0.5)
+			if seen != [SceneSwitcher.FARM_SCENE]:
+				problems.append("%s, trip over %s: %s" % [path.get_file(), "inside" if ended_inside else "on the way in", seen])
+			place.get_parent().remove_child(place)
+			place.free()
+	GameState.shuttle_trips = held
+	return "\n".join(problems)
+
+
 ## Review A, scenario 2: the guest's hub is open but the farm send that carries the trip
 ## is later than the grace. The hub asks the host, and stays.
 func test_a_guests_hub_asks_the_host_after_the_grace_and_stays_while_the_host_has_them_away() -> String:
