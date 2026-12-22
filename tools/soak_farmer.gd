@@ -319,10 +319,10 @@ func earn_tractor() -> void:
 	var at: Vector3 = CoopWalkers.spot(CoopWalkers.pose_of(who)) if CoopWalkers.is_out(who) else Vector3.ZERO
 	for i: int in 12:
 		at += Vector3(1.5, 0, 0)
-		CoopWalkers.moved(at, 0.0, 5.0, Time.get_ticks_msec(), i > 5)
+		CoopWalkers.moved(at, 0.0, 5.0, Time.get_ticks_msec())
 	var errand: Vector2 = GameState.tractor_errand_at()
 	stand_at.call(who, errand - Vector2(2, 0))
-	CoopWalkers.moved(Vector3(errand.x, 0, errand.y), 0.0, 5.0, Time.get_ticks_msec(), true)
+	CoopWalkers.moved(Vector3(errand.x, 0, errand.y), 0.0, 5.0, Time.get_ticks_msec())
 	await act(&"tractor_pick_up", [errand.x, errand.y])
 	await act(&"tractor_inventory_opened")
 	var parked: Vector3 = GameState.parked_rover_transform(GameState.ROVER).origin
