@@ -1031,7 +1031,22 @@
         {"id": "audit", "text": "Keep the lab running until the night before the next audit.", "check": "state_is", "state": "transfer_stage", "is": ["arrived", "resident"]},
         {"id": "kettle", "text": "The bench light in the dome is on. Go and see.", "check": "state_is", "state": "transfer_stage", "is": ["resident"]}
       ],
-      "rewards": {"quest_points": 1, "lab_xp": 1500} }
+      "rewards": {"quest_points": 1, "lab_xp": 1500} },
+    {"id": "all_gauges_are_fine", "kind": "story", "giver": "chet", "title": "All Gauges Are Fine", "scope": "farm", "gates": {"quest_done": "calibrating_chet"},
+      "_note": "Certainty Plus (docs/design/story-acts, slice 11). CertaintyCase brings the call. Hearing it is the whole quest: subscribing is not asked for. [PLACEHOLDER] words and pay, here and in presumed_innocent.",
+      "offer": {"when": "state_is", "state": "certainty_stage", "is": ["called", "heard", "subscribed"]},
+      "offer_line": "Big news! I've been bought. I can't say by whom, but there are stickers. Pick up the radio in your dome, I've got a script. [PLACEHOLDER]",
+      "steps": [
+        {"id": "answer", "text": "Answer the radio in the dome. Hearing the offer costs nothing, and you don't have to take it.", "check": "state_is", "state": "certainty_stage", "is": ["heard", "subscribed"]}
+      ],
+      "rewards": {"lab_xp": 40, "phone": "Thanks for not hanging up. They count those. [PLACEHOLDER]"} },
+    {"id": "presumed_innocent", "kind": "story", "giver": "kestrel", "title": "Presumed Innocent", "scope": "farm", "gates": {"quest_done": "all_gauges_are_fine"},
+      "offer": {"when": "state_is", "state": "certainty_stage", "is": ["heard", "subscribed"]},
+      "offer_line": "Green stickers all over the colony. Start a folder. What the sticker said, what you found. Put the good ones in too, or it's just another sticker. [PLACEHOLDER]",
+      "steps": [
+        {"id": "folder", "text": "Take 8 traceable as-founds from under Certainty Plus stickers. Your own instruments count, and so do customers' items from the job board.", "check": "count", "log": "certainty_log", "where": {"traceable": true}, "at_least": 8, "ever": true}
+      ],
+      "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask. [PLACEHOLDER]"} }
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",

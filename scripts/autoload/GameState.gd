@@ -31,6 +31,7 @@ signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
 signal groundfall_changed  # The laundry pod (slice 416)
+signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
@@ -573,6 +574,15 @@ var groundfall_state: Dictionary = {}
 var groundfall_stage: String:
 	get:
 		return GroundfallCase.stage_of(self)
+## Certainty Plus (CertaintyCase): empty until the company calls. Nothing in it is a secret.
+var certainty_state: Dictionary = {}
+var certainty_stage: String:
+	get:
+		return CertaintyCase.stage_of(self)
+## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
+var certainty_log: Array[Dictionary]:
+	get:
+		return CertaintyCase.records(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -1437,6 +1447,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"short_state",
 	"chet_state", "chet_secret",
 	"transfer_state",
+	"certainty_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
@@ -1454,6 +1465,7 @@ const NOT_SAVED: Array[String] = [
 	"short_stage",
 	"chet_stage",
 	"transfer_stage",
+	"certainty_stage", "certainty_log",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -1811,6 +1823,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DoorGrease.problem(data["door_state"])
 	if data.has("transfer_state") and TransferCase.problem(data["transfer_state"]) != "":
 		return TransferCase.problem(data["transfer_state"])
+	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
+		return CertaintyCase.problem(data["certainty_state"])
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
 		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
@@ -2274,6 +2288,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	transfer_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
+	certainty_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	old_std_quests()
@@ -3009,6 +3024,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 		_certify_on_bench(record)
 	if traceable:
 		_lift_tag(instrument_id, "Calibrated")
+		CertaintyCase.peel(self, record)
 	_recall_after_robot_failure(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
@@ -6851,6 +6867,7 @@ func _on_day_started(day: int) -> void:
 	_close_lab_sitter(day)
 	_open_lab_sitter(day)
 	_note_dawn_soil()
+	CertaintyCase.dawn(self, day)
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
@@ -6902,9 +6919,12 @@ func _run_audit(day: int) -> void:
 	for id: Variant in suspect_units:
 		if int(suspect_units[id]) < day and not is_commissioning(str(id)) and not is_tagged(str(id)):
 			fineable_suspects[id] = suspect_units[id]
+	var stickered: Array[String] = CertaintyCase.accept(self, audited, fineable_suspects)
 	var excused: Dictionary = _excused_units(day)
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
 	report["tagged"] = tagged
+	if not stickered.is_empty():
+		report["stickered"] = stickered
 	# AUD-1T measures the rover tires once the WD-1 has the tire gauge in service.
 	if is_in_service(TIRE_ID) and not is_tagged(TIRE_ID):
 		var tire: Dictionary = AuditEngine.tire_check(get_sensor(TIRE_ID).error, aud1t_gauge_bias_kpa())
@@ -6965,6 +6985,8 @@ func _run_audit(day: int) -> void:
 		report["cal_records"], report["cal_fails_found"]])
 	for id: String in tagged:
 		post_phone("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
+	for id: String in stickered:
+		post_phone(CertaintyCase.line("audit_unit") % instrument_name(id))
 	for id: String in unit_ids():
 		if is_tagged(id):
 			continue
@@ -6979,6 +7001,8 @@ func _run_audit(day: int) -> void:
 	if report.get("warning", false):
 		post_phone("MANAGER: Caught it before Vance got in: %s. One-time favor. Don't make it a habit." % report["waived_names"])
 		post_phone("VANCE: Warning issued. Next time it's a fine.")
+	elif report["passed"] and not stickered.is_empty():
+		post_phone(CertaintyCase.line("audit_verdict"))
 	elif report["passed"] and not tagged.is_empty():
 		post_phone("VANCE: Nothing to fine, but %s tagged out. It passes. It does not count as a clean audit." % ( # [PLACEHOLDER]
 			"one instrument is" if tagged.size() == 1 else "%s instruments are" % SP811.integer(tagged.size())))
@@ -7034,8 +7058,8 @@ func _update_clean_audit_gate(report: Dictionary) -> void:
 	if not report["passed"]:
 		clean_audit_streak = 0
 		return
-	# With a tag on there was less to judge: the streak neither grows nor breaks.
-	if not report.get("tagged", []).is_empty():
+	# With a tag or a Certainty Plus sticker on there was less to judge: the streak neither grows nor breaks.
+	if CertaintyCase.left_unjudged(report):
 		return
 	clean_audit_streak += 1
 	report["clean"] = true
@@ -13405,6 +13429,7 @@ func _note_exposure(morning: bool, day: int) -> void:
 	exposure_tier = next[0]
 	exposure_calm_mornings = next[1]
 	drift_exposure_changed.emit()
+	CertaintyCase.warn(self)
 
 
 ## Instruments taken out of use, which count as zero in Drift Exposure.
@@ -13429,6 +13454,7 @@ func set_tag_out(instrument_id: String, on: bool) -> String:
 		return "%s is at OIRM until day %d." % [instrument_name(instrument_id, true), at_oirm[instrument_id]]
 	if on:
 		tagged_instruments.append(instrument_id)
+		CertaintyCase.tagged(self, instrument_id)
 		post_phone("TAG: %s tagged %s. %s" % [instrument_name(instrument_id, true), TagOut.TAG, TagOut.stops(self, instrument_id)])
 		_note_exposure(false, GameClock.get_day_index())
 	else:
@@ -13477,7 +13503,7 @@ func _credibility_after_audit(report: Dictionary) -> void:
 	if report.get("warning", false):
 		change_credibility(int(_cred_number("warning_audit_points", -5.0)), "audit warning")
 	elif report["passed"]:
-		if report.get("tagged", []).is_empty():
+		if not CertaintyCase.left_unjudged(report):
 			change_credibility(int(_cred_number("clean_audit_points", 10.0)), "clean audit")
 	else:
 		change_credibility(int(_cred_number("failed_audit_points", -10.0)), "failed audit")
@@ -13915,6 +13941,7 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 	# A quest's job says so on its row, and only such a row has the key.
 	if str(job.get(QUEST_JOB, "")) != "":
 		result[QUEST_JOB] = str(job[QUEST_JOB])
+	CertaintyCase.note_job(self, job, result)
 	job_log.append(result)
 	add_credits(result["pay"])
 	_xp_after_job(result, player_id)
@@ -13948,7 +13975,7 @@ func job_result_text(result: Dictionary) -> String:
 		result["job_id"], result["customer"], SP811.integer(result["pay"]),
 		", on time and traceable" if problems.is_empty()
 			else " of %s, %s" % [SP811.integer(result["offered"]), " and ".join(problems)],
-		bonus, trust]
+		bonus, trust + ("" if not result.has("as_found_result") else " " + CertaintyCase.record_text(self, result))]
 
 
 ## Jobs left past their grace days are cancelled without a trust penalty.
@@ -14033,6 +14060,9 @@ func refresh_job_board(day: int) -> void:
 		var start: int = posmod(day * count, eligible.size())
 		for i: int in count:
 			job_board.append(eligible[(start + i) % eligible.size()].duplicate(true))
+		var withdrawn: String = CertaintyCase.swap_offer(self, eligible, day)
+		if withdrawn != "":
+			post_phone(withdrawn)
 		post_phone("JOB BOARD: %s new calibration jobs from the domes and rover crews. Accept one on the phone." % SP811.integer(count))
 	jobs_changed.emit()
 
@@ -17550,3 +17580,16 @@ func pet_quest_complete(player_id: String) -> void:
 	var row := Pets.species(companion)
 	# [PLACEHOLDER] The companion celebrates in the quest's phone log.
 	post_phone("%s: %s" % [row["name"], row["speech"][0]])
+
+
+## Certainty Plus, by the dome's radio (CertaintyCase): hear, subscribe or cancel.
+func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return CertaintyCase.do_step(self, player_id, job)
+
+
+## Host: its quests may be offered or move on at once.
+func certainty_quests() -> void:
+	if FarmCommands.guest or certainty_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, CertaintyCase.QUESTS):
+		quests_changed.emit()
