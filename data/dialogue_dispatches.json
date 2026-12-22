@@ -405,5 +405,11 @@
         "masa_gray_frequency_done": "Second audit on file. Desk 4 is closing your onboarding folder. Warmly, no, sorry. Regards. - Desk 4, MASA"
       }
     }
+  },
+  "export_launch": {
+    "count": "[PLACEHOLDER] SPACEFLUX-SI: Crate seals verified. Ignition in {count}.",
+    "hold": "[PLACEHOLDER] SPACEFLUX-SI: Holding. Time to ignition is {reading}, k = 2. I do not launch on a bare number. Resuming.",
+    "lin": "[PLACEHOLDER] LIN: There it goes. I sealed those crates myself, and I checked the hygrometer first. Twice.",
+    "kestrel": "[PLACEHOLDER] KESTREL, calling: That manifest has my name on it. My own name, for the first time since Greenhouse Four. Thank your spiders for me."
   }
 }
