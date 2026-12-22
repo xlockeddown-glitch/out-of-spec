@@ -257,7 +257,9 @@
         "daily_reeds_offer": "Three Biscuit Reeds, in spec.",
         "daily_reeds_done": "Three. In spec. I weighed them anyway."
       },
-      "two_sulking": "[PLACEHOLDER] More than one of your spiders is facing the wall. One is a mood. Two is a second opinion."
+      "two_sulking": "[PLACEHOLDER] More than one of your spiders is facing the wall. One is a mood. Two is a second opinion.",
+      "corners_one": "[PLACEHOLDER] This turnip has corners.",
+      "corners_many": "[PLACEHOLDER] These turnips have corners. Eight each. I counted."
     },
     "vance": {
       "name": "Inspector Vance",

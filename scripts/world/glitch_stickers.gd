@@ -1,6 +1,7 @@
 class_name GlitchStickers
 extends Node
-## Puts a CalSticker over each instrument Glitches names, on the models under `root`.
+## Puts a CalSticker over each instrument Glitches names, on the models under `root`. One that the
+## Curlyhair has taken is gone from its instrument (Terrarium shows it).
 
 const CHECK_S: float = 0.5
 
@@ -26,7 +27,8 @@ func _process(delta: float) -> void:
 
 
 func refresh(farm: Node, day: int) -> void:
-	var due: Array[String] = Glitches.of(farm, day)["stickers"]
+	var now: Dictionary = Glitches.of(farm, day)
+	var due: Array[String] = now["stickers"].filter(func(id: String) -> bool: return not id in now["hoard"])
 	for id: String in _shown.keys():
 		# A swapped-out model takes its sticker with it: forget it and stick a new one.
 		if not is_instance_valid(_shown[id]):

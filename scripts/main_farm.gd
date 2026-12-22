@@ -253,6 +253,7 @@ func _ready() -> void:
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
 	_rover.steer_glitch_changed.connect(_hud.set_glitch)
 	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
+	_rover.soil_grid.corners_grew.connect(func(id: String) -> void: _hud.push_log(Glitches.corners_note(GameState, id, GameClock.get_day_index())))
 	# Back from the ruin or The Maybe, leave the rover where it was parked.
 	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
@@ -1645,7 +1646,8 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 		if not entry.has("crop_id"):
 			_hud.push_log("HARVEST FAILED: %s" % entry.get("reason", "Nothing is ready here."))
 			return
-		var grade: String = ("in spec" if entry["in_spec"]
+		var grade: String = ("square: %s" % Glitches.why(GameState, GameState.SOIL_PROBE_ID, GameClock.get_day_index()) if entry.get("square", false) # [PLACEHOLDER]
+			else "in spec" if entry["in_spec"]
 			else "OFF SPEC: the soil left its moisture band on %s days" % SP811.integer(entry["out_of_band_days"]))
 		# A guest's copy of the bin may lag the host's.
 		_hud.push_log("HARVESTED %s, %s.%s" % [GameState.crop_name(entry["crop_id"]), grade, "" if FarmCommands.guest
