@@ -3,6 +3,8 @@ extends RefCounted
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const CUTE_SCATTER: Array[StringName] = [&"scrub", &"dig_spoil", &"low_fence", &"survey_stake", &"instrument_case", &"cable_run", &"scrap"]
+## Built from cubes in the plain look (test_playtest_looks.gd checks them).
+const CUBED_SCATTER: Array[StringName] = [&"scrub", &"dig_spoil", &"ice_chip"]
 
 
 ## Runs `check` in one look, with the caches dropped on the way in and out.
@@ -158,7 +160,7 @@ func test_small_clutter_keeps_its_place_and_size() -> String:
 	for kind: StringName in SurfaceScatter.SMALL:
 		var plain: Mesh = _with_look(false, _scatter_mesh.bind(kind))
 		var cute: Mesh = _with_look(true, _scatter_mesh.bind(kind))
-		if not plain is PrimitiveMesh:
+		if not plain is PrimitiveMesh and not kind in CUBED_SCATTER:
 			return "%s changed in the plain look" % kind
 		if cute is PrimitiveMesh:
 			if kind in CUTE_SCATTER:
