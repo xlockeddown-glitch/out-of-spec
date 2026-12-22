@@ -50,6 +50,7 @@ const DATA_FILES: Dictionary = {
 	&"hygrometer_case": "res://data/hygrometer_case.json",
 	&"survey_case": "res://data/survey_case.json",
 	&"second_opinion": "res://data/second_opinion.json",
+	&"who_is_lost": "res://data/who_is_lost.json",
 	&"claim_case": "res://data/claim_case.json",
 	&"well_rig": "res://data/well_rig.json",
 	&"river_pump": "res://data/river_pump.json",

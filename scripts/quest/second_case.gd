@@ -440,8 +440,12 @@ static func answer(farm: Node, pick: String, who: String) -> Dictionary:
 ## "" or why a saved second_state can't be: wrong keys, or steps out of order.
 static func problem(raw: Variant) -> String:
 	var blank: Dictionary = clean()
-	if not raw is Dictionary or (raw as Dictionary).size() != blank.size():
+	# Part 2 (slice 453) keeps its own steps under one more key, in saves that got that far.
+	var stars: bool = raw is Dictionary and (raw as Dictionary).has(StarCase.KEY)
+	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0):
 		return "'second_state' has the wrong keys or types."
+	if stars and StarCase.problem(raw[StarCase.KEY]) != "":
+		return StarCase.problem(raw[StarCase.KEY])
 	for key: String in blank:
 		var value: Variant = (raw as Dictionary).get(key)
 		if key == "summary":
@@ -479,6 +483,11 @@ static func secret_problem(raw: Variant) -> String:
 	var secret: Dictionary = raw
 	if secret.is_empty():
 		return ""
+	if secret.has(StarCase.KEY):
+		if StarCase.secret_problem(secret[StarCase.KEY]) != "":
+			return StarCase.secret_problem(secret[StarCase.KEY])
+		secret = secret.duplicate()
+		secret.erase(StarCase.KEY)
 	if secret.size() != 2 or not ClaimCase._num(secret.get("error")) or not secret.get("noise") is Array \
 			or (secret.noise as Array).size() != TICKS:
 		return "'second_secret' has the wrong keys or types."

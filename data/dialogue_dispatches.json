@@ -395,6 +395,8 @@
         "everybodys_map_is_wrong_done": "Put it in the log. My name, spelled properly. [PLACEHOLDER]",
         "wrong_address_offer": "A ship has just set down north of you, out past the frost flats. Its captain says she has arrived and would like to know where we are. Go and say hello. Be polite. She was. [PLACEHOLDER]",
         "wrong_address_done": "So it isn't her clock. Two maps and now a ship, and still 40 m between them. I would like a third opinion that does not come from me. [PLACEHOLDER]",
+        "who_is_lost_offer": "Captain Quill takes her place from the stars. She says they have never been wrong about her. Borrow her scope. Sight from her ship and from our datum, after dark. I would like to be on the line while you do. I won't talk. [PLACEHOLDER]",
+        "who_is_lost_done": "Nobody moves a colony for the length of a greenhouse. The maps get a correction in the morning. My name on it, spelled properly. Then I may sit down for a while. [PLACEHOLDER]",
         "two_sunsets_offer": "The shaft looks different at dusk and at dawn, and I never stayed to see both. There is a camp by the hub now: a tent, a heater, a bedroll. Bring supplies, park the rover beside it and sleep the night there. Tell me what the rock does.",
         "two_sunsets_done": "One night, two sunsets, and you are still in one piece. The rock was kinder than I thought. Mind the supplies next time.",
         "cool_hand_offer": "[PLACEHOLDER] The vents down there breathe. Hot for a while, cool for a while. Drive through a hot one and no needle jumps, but every meter wears the encoder and the tire gauge like two until you are out, and you find that at the bench. Take the rover through on the cool half. Twice, so I know it was not luck.",
