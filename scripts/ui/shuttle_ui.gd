@@ -34,6 +34,12 @@ class HaulRow:
 
 var _haul_rows: Dictionary[String, HaulRow] = {}
 var _larder_export_button: Button
+## The Orange Seal (slice 436): the button, and the box it opens with a prompt and its choices.
+var _seal_button: Button
+var _seal_box: VBoxContainer
+var _seal_prompt: Label
+var _seal_choices: VBoxContainer
+var _seal_wax: String = ""
 ## Where a booked screen goes; only tests set it (the real swap would change the scene).
 var change_scene: Callable = Callable()
 
@@ -180,6 +186,24 @@ func _ready() -> void:
 	_larder_export_button.pressed.connect(_on_larder_export)
 	_larder_export_button.hide()
 	content.add_child(_larder_export_button)
+	_seal_button = PlanBoardUI._button(PlayerText.clean(OrangeSeal.line("ui_button")))
+	_seal_button.name = "SealCrate"
+	_seal_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_seal_button.pressed.connect(_on_seal_open)
+	_seal_button.hide()
+	content.add_child(_seal_button)
+	_seal_box = VBoxContainer.new()
+	_seal_box.name = "SealBox"
+	_seal_box.add_theme_constant_override(&"separation", 6)
+	_seal_box.hide()
+	content.add_child(_seal_box)
+	_seal_prompt = PlanBoardUI._label("", TEXT, 20)
+	_seal_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_seal_box.add_child(_seal_prompt)
+	_seal_choices = VBoxContainer.new()
+	_seal_choices.name = "SealChoices"
+	_seal_choices.add_theme_constant_override(&"separation", 6)
+	_seal_box.add_child(_seal_choices)
 	_status = PlanBoardUI._label("", TEXT, 18)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -217,6 +241,7 @@ func open() -> void:
 		return
 	_focus_before = get_viewport().gui_get_focus_owner()
 	_status.text = ""
+	_seal_box.hide()
 	_refresh()
 	show()
 	_close_button.grab_focus()
@@ -267,6 +292,12 @@ func _refresh() -> void:
 	if _larder_export_button != null:
 		_larder_export_button.visible = int(GameState.larder_state.get("stage", 0)) == 6
 		_larder_export_button.disabled = _busy
+	if _seal_button != null:
+		var offered: bool = OrangeSeal.opens(GameState)
+		_seal_button.visible = offered and not _seal_box.visible
+		_seal_button.disabled = _busy
+		if not offered and _seal_box.visible:
+			_seal_box.hide()
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
@@ -391,6 +422,71 @@ func _on_larder_export() -> void:
 	_refresh()
 	if problem == "":
 		close()
+
+
+## "Seal the crate": the jar first when the farm has known both waxes, else straight to the labels.
+func _on_seal_open() -> void:
+	_status.text = ""
+	var waxes: Array[String] = OrangeSeal.waxes(GameState)
+	_seal_wax = waxes[0] if waxes.size() == 1 else ""
+	_seal_button.hide()
+	_seal_box.show()
+	_seal_step(waxes)
+
+
+## Redraws the box's choices for the step it is on, and puts focus on the first.
+func _seal_step(waxes: Array[String]) -> void:
+	for child: Node in _seal_choices.get_children():
+		_seal_choices.remove_child(child)
+		child.queue_free()
+	if _seal_wax == "":
+		_seal_prompt.text = PlayerText.clean(OrangeSeal.line("ui_wax"))
+		for wax: String in waxes:
+			_seal_pick(OrangeSeal.line("ui_" + wax), "Wax_" + wax, _on_seal_wax.bind(wax))
+	else:
+		_seal_prompt.text = PlayerText.clean(OrangeSeal.line("ui_label"))
+		for label: String in OrangeSeal.LABELS:
+			_seal_pick(OrangeSeal.line("ui_" + label), "Label_" + label, _on_seal_label.bind(label))
+	_seal_pick(OrangeSeal.line("ui_back"), "SealBack", _on_seal_back)
+	(_seal_choices.get_child(0) as Control).grab_focus()
+
+
+func _seal_pick(text: String, node_name: String, pressed: Callable) -> void:
+	var button: Button = PlanBoardUI._button(PlayerText.clean(text))
+	button.name = node_name
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.pressed.connect(pressed)
+	_seal_choices.add_child(button)
+
+
+func _on_seal_wax(wax: String) -> void:
+	_seal_wax = wax
+	_seal_step([])
+
+
+func _on_seal_back() -> void:
+	_seal_box.hide()
+	_refresh()
+	_seal_button.grab_focus()
+
+
+## The host decides: "" seals it, Lin's kind answer for the wrong label leaves the box open to try again.
+func _on_seal_label(label: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var problem: String = str(await FarmCommands.request(&"larder_seal", [_seal_wax, label]))
+	_busy = false
+	if not is_inside_tree():
+		return
+	if problem == "":
+		_status.text = PlayerText.clean(OrangeSeal.line("ui_sealed"))
+		_seal_box.hide()
+		_refresh()
+		_close_button.grab_focus()
+	else:
+		_status.text = PlayerText.clean(problem)
+		_seal_step([])
 
 
 ## This screen goes to `moon`'s hub, unless it is there or on its way: a guest's screen
