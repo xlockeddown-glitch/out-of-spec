@@ -533,7 +533,8 @@ func test_with_the_cup_a_click_on_her_own_tank_feeds_her_and_stays_close() -> St
 		return _is_home(home, fov, "a click on her own tank"))
 
 
-## A spot of the picture that is on her, or (-1, -1).
+## A spot of the picture that is on her, or (-1, -1). One well inside her comes first: she
+## breathes and shuffles, so a spot on her very edge may be off her by the time of the click.
 func _her_spot(click: Clickable) -> Vector2:
 	var points: PackedVector3Array = _look.subject_points(click)
 	var free: Rect2 = _look.free_rect(click)
@@ -545,16 +546,24 @@ func _her_spot(click: Clickable) -> Vector2:
 		for column: int in 31:
 			spots.append(free.position + free.size * Vector2((column + 0.5) / 31.0, (row + 0.5) / 31.0))
 	var plain := Vector2(-1.0, -1.0)
+	var edge := Vector2(-1.0, -1.0)
+	var plain_inside: bool = false
 	for spot: Vector2 in spots:
 		if free.has_point(spot) and _look.on_her(spot) and not _look._back.get_global_rect().grow(8.0).has_point(spot) \
 				and not (_dome.get_node("UI/StatusPanel") as Control).get_global_rect().has_point(spot):
 			# The hard case first: a spot on her with another tank's box behind it.
 			var other: Clickable = _look._under(spot)
+			var inside: bool = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].all(
+					func(way: Vector2) -> bool: return _look.on_her(spot + way * 5.0))
 			if other != null and _look._watched.has(other):
-				return spot
-			if plain.x < 0.0:
+				if inside:
+					return spot
+				if edge.x < 0.0:
+					edge = spot
+			elif plain.x < 0.0 or (inside and not plain_inside):
 				plain = spot
-	return plain
+				plain_inside = inside
+	return edge if edge.x >= 0.0 else plain
 
 
 ## A click on the spider herself is for her, whatever tank stands behind her in the picture.
