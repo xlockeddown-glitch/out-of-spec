@@ -232,3 +232,49 @@ func test_stickers_appear_stop_and_hold_still_with_reduced_effects() -> String:
 		DirAccess.remove_absolute(GameSettings.path)
 		GameSettings.path = was
 		return problem)
+
+
+func test_the_rover_slows_and_only_the_flip_swaps() -> String:
+	var glitch := SteerGlitch.new()
+	var seen: Dictionary = {}
+	for i: int in 3000:
+		var now: SteerGlitch.Phase = glitch.step(0.1, 411, 3, true, true, true, true)
+		seen[now] = true
+		var slow: float = Glitches.number("rover/flip_speed_mps", 0.0)
+		if (glitch.top_speed(7.5) == 7.5) != (now == SteerGlitch.Phase.WAITING) or glitch.top_speed(7.5) < slow:
+			return "Top speed %.1f in phase %d." % [glitch.top_speed(7.5), now]
+		if (glitch.steer_sign() < 0.0) != (now == SteerGlitch.Phase.FLIPPING):
+			return "Steering sign %.0f in phase %d." % [glitch.steer_sign(), now]
+	# A flip at its capped speed cannot reach what the hazard check keeps clear.
+	if Glitches.number("rover/flip_speed_mps", 99.0) * Glitches.number("rover/flip_s", 99.0) >= Glitches.number("rover/hazard_m", 0.0):
+		return "A flip can cover the whole clear distance."
+	return "" if seen.size() == 3 else "Not every phase ran."
+
+
+func test_dug_cells_stonework_water_and_the_edge_are_hazards() -> String:
+	var dug: Dictionary = GameState.dug.duplicate()
+	var stones: Dictionary = GameState.stone_pieces.duplicate()
+	GameState.dug.clear()
+	GameState.stone_pieces.clear()
+	var rover := RoverController.new()
+	var clear := Vector2.INF
+	for x: int in range(-30, 31, 3):
+		for y: int in range(-30, 31, 3):
+			if clear == Vector2.INF and not rover.ground_hazard(Vector2(x, y)):
+				clear = Vector2(x, y)
+	var problem: String = "" if clear != Vector2.INF else "No clear ground anywhere."
+	if problem == "":
+		var near: Vector2i = Terrain.cell_at(clear + Vector2(5.0, 0.0))
+		GameState.dug[near] = 1
+		if not rover.ground_hazard(clear):
+			problem = "A dug cell 5 m off is not a hazard."
+		GameState.dug.clear()
+		GameState.stone_pieces[near] = 1
+		if problem == "" and not rover.ground_hazard(clear):
+			problem = "A stone piece 5 m off is not a hazard."
+		if problem == "" and not rover.ground_hazard(Vector2(Terrain.HALF_M - 4.0, clear.y)):
+			problem = "The land's edge is not a hazard."
+	rover.free()
+	GameState.dug.assign(dug)
+	GameState.stone_pieces.assign(stones)
+	return problem

@@ -28,7 +28,10 @@ func _process(delta: float) -> void:
 func refresh(farm: Node, day: int) -> void:
 	var due: Array[String] = Glitches.of(farm, day)["stickers"]
 	for id: String in _shown.keys():
-		if not id in due:
+		# A swapped-out model takes its sticker with it: forget it and stick a new one.
+		if not is_instance_valid(_shown[id]):
+			_shown.erase(id)
+		elif not id in due:
 			_shown[id].queue_free()
 			_shown.erase(id)
 	for id: String in due:

@@ -24,6 +24,21 @@ static func line(cause: String, at: Phase, reduced: bool) -> String:
 	return ""
 
 
+## A warning or a flip is running, or is about to: the time to look around.
+func due_soon() -> bool:
+	return phase != Phase.WAITING or _left <= 0.5
+
+
+## The rover slows from the warning until the flip is over.
+func top_speed(normal: float) -> float:
+	return normal if phase == Phase.WAITING else minf(normal, Glitches.number("rover/flip_speed_mps", 3.0))
+
+
+## Left stays left, except during the flip.
+func steer_sign() -> float:
+	return -1.0 if phase == Phase.FLIPPING else 1.0
+
+
 ## Each physics tick. `active`: the encoder glitch is on. `boarded`: the player is in the
 ## seat. `safe`: nothing nearby, no autopilot, nothing in the way of the keys.
 func step(delta: float, world_seed: int, day: int, active: bool, boarded: bool, moving: bool, safe: bool) -> Phase:

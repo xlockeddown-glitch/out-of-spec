@@ -29,6 +29,7 @@
     "gap_s": 40.0,
     "gap_jitter_s": 30.0,
     "boarding_grace_s": 8.0,
-    "hazard_m": 4.0
+    "hazard_m": 8.0,
+    "flip_speed_mps": 3.0
   }
 }

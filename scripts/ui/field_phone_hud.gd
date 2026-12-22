@@ -119,6 +119,7 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _clock_label: Label = %ClockLabel
 var _clock_cause: String = ""
 var _clock_check_msec: int = 0
+var _clock_noted_day: int = -1
 var _glitch_label: Label
 @onready var _clock_size: int = _clock_label.get_theme_font_size(&"font_size")
 @onready var _credits_label: Label = %CreditsLabel
@@ -657,7 +658,8 @@ func _hedge_for(cause: String) -> void:
 	_clock_label.tooltip_text = "" if cause == "" else Glitches.clock_note(GameState, cause)
 	# The hedge is long: smaller, so the credits keep their place.
 	_clock_label.add_theme_font_size_override(&"font_size", _clock_size if cause == "" else _clock_size - 5)
-	if cause != "":
+	if cause != "" and _clock_noted_day != GameClock.get_day_index():
+		_clock_noted_day = GameClock.get_day_index()
 		push_log(Glitches.clock_note(GameState, cause))
 
 
