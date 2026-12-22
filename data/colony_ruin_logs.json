@@ -1,5 +1,5 @@
 {
-	"_note": "Slice 324: crew logs of the collapsed first-colony habitat (ColonyRuin). Placeholder text [PLACEHOLDER]. The keypad code (ColonyRuin.KEYPAD_CODE) is given in lab_terminal.",
+	"_note": "Slice 324: crew logs of the collapsed first-colony habitat (ColonyRuin). Placeholder text [PLACEHOLDER]. The keypad code (ColonyRuin.KEYPAD_CODE) is given in lab_terminal. The hut_ notes are the Polar Caps drill hut's (PolarCrawl), here because the on-foot scene looks every note up in this file; PolarCrawl.READINGS repeats the figures in hut_string_log.",
 	"logs": {
 		"airlock_board": {
 			"title": "Airlock notice board",
@@ -36,6 +36,22 @@
 		"command_last": {
 			"title": "Commander's last entry",
 			"text": "Hollis was right about R-1. We built the whole colony a fraction of a gram short. Sealing command and moving everyone to the relay. Whoever reads this: weigh twice. Leave the plaque."
+		},
+		"hut_bunk_notice": {
+			"title": "Bunk room notice",
+			"text": "They called us home. Nothing is wrong with the hut, the ice or any of us. The money ran out, which is the quietest thing that can happen to a drill crew. Take your own mug. The heater stays: the generator room door has frozen shut again, and the heater is the only one it listens to."
+		},
+		"hut_generator_log": {
+			"title": "Generator room: last entry",
+			"text": "Generator serviced, breaker left off. Throw it and the core store unlocks and the keypad down the well wakes up. The good things are in the locker. The code is the tag of the one thermometer on the string that we stopped believing, all four digits. Dunn wanted to use a birthday. Dunn was outvoted."
+		},
+		"hut_core_store": {
+			"title": "Core store: about the string",
+			"text": "Eight thermometers hang in the borehole. That far down the seasons never arrive, and this ice gets warmer with depth, slowly and evenly. One of the eight didn't get the memo. Please don't write down how wrong it is. Its neighbors only tell us that it doesn't fit. Recalibrate it before anyone quotes it."
+		},
+		"hut_string_log": {
+			"title": "By the well: the string, last reading",
+			"text": "Tag, then reading. All eight taken together, a month after the drill stopped, so the hole had time to settle.\n0060 m: −52.4 °C\n0100 m: −52.0 °C\n0140 m: −51.6 °C\n0180 m: −51.3 °C\n0220 m: −50.8 °C\n0260 m: −51.2 °C\n0300 m: −50.0 °C\n0340 m: −49.7 °C"
 		}
 	}
 }

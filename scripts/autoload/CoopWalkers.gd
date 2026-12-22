@@ -896,6 +896,7 @@ func _area_entries() -> Dictionary:
 		VentMaze.ID: [MineDepth.ZONE, VentMaze.near_hub_hatch],
 		IceCrawl.ID: [IceDepth.ZONE, IceCrawl.near_hub_hatch],
 		VallesCrawl.ID: [VallesDepth.ZONE, VallesCrawl.near_hub_hatch],
+		PolarCrawl.ID: [PolarDepth.ZONE, PolarCrawl.near_hub_hatch],
 	}
 
 

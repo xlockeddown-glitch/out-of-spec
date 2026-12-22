@@ -83,6 +83,8 @@ func _worn() -> GameStateScript:
 	gs.substrate_stock = { "frontier_moss": 2 }
 	gs.tank_substrates = { "main": "rust_sand" }
 	gs.short_state = ShortCase.clean().merged({ "heard": true, "own": ["check", "half"], "bnh": ["check"] }, true)
+	gs.transfer_state = TransferCase.begin()
+	gs.transfer_state.signed.append(gs.local_player_id)
 	gs.old_std_state.merge({ "heard": true, "runs": { "mass": { "a": -0.26 }, "block": {}, "thermometer": {} } }, true)
 	gs.chet_state.merge({ "heard": true, "guesses": { "can": 13.0 } }, true)
 	_play(gs, 1, 6)

@@ -63,6 +63,16 @@ const HEADINGS: Dictionary[StringName, String] = {
 	&"install_spool": "SILK AND LOOM",
 	&"open_quests": "PANELS",
 }
+## [PLACEHOLDER] words. The co-op signals (CoopPing), with a heading of their own under the day's.
+const FRIENDS_HEADING: String = "TO YOUR FRIENDS"
+const FRIEND_ENTRIES: Array[Dictionary] = [
+	{ "action": &"ping_here", "label": "LOOK HERE (the spot in front of you)" },
+	{ "action": &"ping_help", "label": "HELP" },
+	{ "action": &"ping_wait", "label": "WAIT" },
+	{ "action": &"ping_wave", "label": "WAVE" },
+]
+## The signals over the player, for the zones: LOOK HERE is the farm's only.
+const SIGNAL_ACTIONS: Array[StringName] = [&"ping_help", &"ping_wait", &"ping_wave"]
 ## [PLACEHOLDER] What the menu needs beside its list, and the edge it keeps clear, px.
 const CHROME_PX: float = 260.0
 ## Bram's standards: one entry for each in his catalog, at the bay.
@@ -159,6 +169,8 @@ static func farm_actions() -> Array[StringName]:
 		all.append(entry["action"])
 	all.append_array(BUY_ACTIONS)
 	all.append_array(JOB_ACTIONS)
+	all.append(&"ping_here")
+	all.append_array(SIGNAL_ACTIONS)
 	return all
 
 
@@ -167,15 +179,22 @@ static func tunnel_actions() -> Array[StringName]:
 	var all: Array[StringName] = PHONE_ACTIONS.duplicate()
 	all.append_array(PANEL_ACTIONS)
 	all.append_array(JOB_ACTIONS)
+	all.append_array(SIGNAL_ACTIONS)
 	return all
 
 
 ## The rows, in order, each with the heading it stands under: the day's end (in every
-## scene, where it at least says why not), then the entries this scene offers, with
-## Bram's standards at his bay and the job offers last.
+## scene, where it at least says why not), the co-op signals while a friend is in
+## (CoopPing), then the entries this scene offers, with Bram's standards at his bay and
+## the job offers last.
 func rows() -> Array[Dictionary]:
 	var groups: Dictionary[String, Array] = {
 		DAY_HEADING: [{ "action": END_DAY, "label": EndDayPage.GET_UP if EndDayPage.asleep() else EndDayPage.TITLE }] }
+	# Alone there is nobody to signal to, so the rows are not there.
+	if CoopPing.together():
+		for entry: Dictionary in FRIEND_ENTRIES:
+			if offered.has(entry["action"]):
+				groups.get_or_add(FRIENDS_HEADING, []).append(entry)
 	var heading: String = DAY_HEADING
 	for entry: Dictionary in ENTRIES:
 		heading = HEADINGS.get(entry["action"], heading)

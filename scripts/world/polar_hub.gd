@@ -8,6 +8,8 @@ extends "res://scripts/basalt_tunnels.gd"
 ## and the shared clock: fog on, far finds hidden. A look [PLACEHOLDER]: no art yet.
 
 const SIGN: String = "sign"
+## The hatch down into the buried drill hut, on foot (PolarCrawl).
+const CRAWL: String = "crawl_hatch"
 
 ## The snow drift's offset from the hatch (ZoneScatter keeps its cell clear).
 const DRIFT_OFFSET := Vector3(2.4, 0.0, 1.0)
@@ -48,6 +50,7 @@ func _build_zone() -> void:
 		_depth_props.build_hatch(0, PolarDepth.ZONE)
 		_draw_sign()
 		_build_hub_decor()
+		PolarCrawl.build_hub_hatch(_decor)
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
 	_add_scatter()
 
@@ -159,6 +162,8 @@ func _polar_near() -> Dictionary:
 		return { "kind": HATCH, "id": "" }
 	if PolarDepth.near_sign(at):
 		return { "kind": SIGN, "id": "" }
+	if PolarCrawl.near_hub_hatch(at):
+		return { "kind": CRAWL, "id": "" }
 	return _camp_near()
 
 
@@ -193,6 +198,9 @@ func _tell_hub() -> void:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
+		CRAWL:
+			var shut_crawl: String = _crawl_problem()
+			_hud.push_log("DRILL HUT: press %s to climb down on foot (cold: it drains your suit)." % Controls.prompt(&"interact") if shut_crawl == "" else "DRILL HUT: " + shut_crawl)
 		CAMP:
 			_tell_camp()
 
@@ -200,11 +208,36 @@ func _tell_hub() -> void:
 func _hub_verb(target: Dictionary) -> String:
 	if target.get("kind", "") == HATCH and GameState.polar_depth_problem(_built_depth + 1) != "":
 		return ""
+	if target.get("kind", "") == CRAWL:
+		return "Climb down into the drill hut" if _crawl_problem() == "" else ""
 	return super._hub_verb(target)
+
+
+## "" or why the hut's hatch is shut: the rover must be parked at the hatch (stopped).
+func _crawl_problem() -> String:
+	if not _rover.is_stopped():
+		return "Park the rover first."
+	return ""
+
+
+## Climbs down on foot; the rover stays parked where it is and the hut's exit brings the scene back to it.
+func _go_crawl() -> void:
+	if _crawl_problem() != "":
+		_hud.push_log("DRILL HUT: " + _crawl_problem())
+		return
+	_prepare_crawl()
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
+func _prepare_crawl() -> void:
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(PolarCrawl.ID, _rover.global_transform)
 
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		CRAWL:
+			_go_crawl()
 		SIGN:
 			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
 					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", PolarDepth.ZONE):

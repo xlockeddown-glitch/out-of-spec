@@ -157,6 +157,7 @@ static func _build() -> void:
 	_registry[IceCrawl.ID] = IceCrawl.build()
 	_registry[VallesCrawl.ID] = VallesCrawl.build()
 	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
+	_registry[PolarCrawl.ID] = PolarCrawl.build()
 	for area_id: String in Fishing.AREA_SPOT_CELLS:
 		var found: Array = Fishing.AREA_SPOT_CELLS[area_id]
 		if _registry.has(area_id):

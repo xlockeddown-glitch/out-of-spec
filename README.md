@@ -96,6 +96,7 @@ Open `project.godot` in Godot 4.7 and press F5. The farm saves each morning and 
 | P | Character and tractor: name your character and pick its six parts (offered once on a new farm) |
 | O | Quests panel |
 | F7 | Co-op panel (host or see who is here) |
+| Middle mouse (co-op, on the farm) | Show friends the spot under the pointer. LOOK HERE, HELP, WAIT and WAVE are also rows in the actions menu while a friend is in |
 | F1 | Controls guide: every verb in plain English, grouped, with its key and its pad button. F1 or Esc closes it. On a pad: LB + RB, then CONTROLS |
 | F2 | F2, or LB + RB together on a pad, opens the actions menu: END THE DAY first (it has no key), then the verbs that have no button of their own. F2 or Esc closes it |
 | PageUp / PageDown | Scroll the field phone's dispatch log (right stick up / down on a pad) |

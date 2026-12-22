@@ -56,6 +56,7 @@ const DATA_FILES: Dictionary = {
 	&"door_grease": "res://data/door_grease.json",
 	&"short_measure": "res://data/short_measure.json",
 	&"give_or_take": "res://data/give_or_take.json",
+	&"form_t4": "res://data/form_t4.json",
 	&"groundfall": "res://data/groundfall.json",
 	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
@@ -64,7 +65,9 @@ const DATA_FILES: Dictionary = {
 	&"npc_rounds": "res://data/npc_rounds.json",
 	&"fish": "res://data/fish.json",
 	&"substrates": "res://data/substrates.json",
+	&"pairing": "res://data/pairing.json",
 	&"decor": "res://data/decor.json",
+	&"quest_places": "res://data/quest_places.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
