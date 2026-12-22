@@ -65,7 +65,10 @@ func _full_phone(window: Vector2i, gossamer: String, damaged: bool, at_bay: bool
 	var contract: String = "OIRM CONTRACT DONE: HB-700 pressure controller at Bram's" if at_bay \
 		else "OIRM CONTRACT: On-time calibrations 3/5"
 	hud.set_credibility("TRUSTED, 40 % to ACCREDITED", contract, "Lab bench certified, Tier 1 standards open")
-	hud.set_exposure("DRIFT: WOBBLY. Unverified dependence: 12 %, most from Steering encoder")
+	# The longest line there can be.
+	var names: Array = (GameState.all_unit_ids() + GameState.all_standard_ids()).map(GameState.instrument_name)
+	names.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	hud.set_exposure("DRIFT: IN SPEC. Unverified dependence: 100 %%, most from %s" % names[0])
 	hud.set_loom("")
 	hud.set_gauge_set("GAUGE SET 12/81, worst piece grade B")
 	hud.set_molt("MOLT  40 %")

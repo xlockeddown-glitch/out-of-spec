@@ -80,8 +80,14 @@ func test_a_standard_counts_the_calibrations_that_rest_on_it() -> String:
 
 func test_the_score_never_reads_an_error() -> String:
 	return _farm(func(farm: GameStateScript) -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 8.0)
+		_in_date(farm)
+		farm.hygrometer.cal_due_day = 1
+		farm.suspect_units["rover_steering_encoder"] = 2
 		var before: String = farm.exposure_text()
 		var parts: Dictionary = DriftExposure.of(farm, 3)
+		if parts["parts"][HYGRO]["severity"] <= 0.0 or parts["parts"]["rover_steering_encoder"]["severity"] != 1.0:
+			return "Nothing is overdue and recalled: %s" % parts
 		for id: String in _all(farm):
 			var s: DriftingSensor = farm.get_sensor(id)
 			s.error = s.mpe * 50.0
@@ -113,7 +119,8 @@ func test_tier_edges() -> String:
 
 func test_a_tier_rises_at_once_and_drops_one_step_after_two_mornings() -> String:
 	for row: Array in [[0, 0, 3, false, 3, 0], [2, 1, 2, true, 2, 0], [3, 0, 0, true, 3, 1],
-			[3, 1, 0, true, 2, 0], [3, 1, 0, false, 3, 1], [1, 1, 2, false, 2, 0]]:
+			[3, 1, 0, true, 2, 0], [3, 1, 0, false, 3, 1], [1, 1, 2, false, 2, 0],
+			[2, 1, 3, true, 3, 0], [9, 0, 0, true, 3, 1], [3, 9, 0, true, 2, 0]]:
 		var got: Array[int] = DriftExposure.step(row[0], row[1], row[2], row[3])
 		if got != ([row[4], row[5]] as Array[int]):
 			return "%s gave %s." % [row, got]
@@ -129,7 +136,7 @@ func test_mornings_and_calibrations_move_the_farms_tier() -> String:
 		if farm.exposure_tier != 3:
 			return "Everything long overdue is tier %d." % farm.exposure_tier
 		_in_date(farm)
-		farm._note_exposure(false)
+		farm._note_exposure(false, 1)
 		if farm.exposure_tier != 3 or farm.exposure_calm_mornings != 0:
 			return "A calibration dropped the tier."
 		for row: Array in [[2, 3, 1], [3, 2, 0], [4, 2, 1], [5, 1, 0]]:
@@ -187,11 +194,11 @@ func test_save_load_and_an_old_save() -> String:
 			problem = other.farm_from_dict(old)
 		if problem == "" and (other.exposure_tier != 0 or other.exposure_calm_mornings != 0):
 			problem = "An old save is not IN SPEC."
-		for bad: Array in [["exposure_tier", -1], ["exposure_tier", 4], ["exposure_calm_mornings", -1], ["exposure_calm_mornings", 2]]:
+		for bad: Array in [["exposure_tier", -1], ["exposure_tier", NAN], ["exposure_tier", "2"], ["exposure_calm_mornings", -1], ["exposure_calm_mornings", [1]]]:
 			var broken: Dictionary = saved.duplicate(true)
 			broken[bad[0]] = bad[1]
 			if problem == "" and farm.farm_dict_problem(broken) == "":
-				problem = "%s = %d loads." % bad
+				problem = "%s = %s loads." % bad
 		other.free()
 		return problem)
 
@@ -206,17 +213,86 @@ func test_a_guest_joins_with_the_tier_and_sees_the_hosts_line() -> String:
 		theirs.drift_exposure_changed.connect(func() -> void: told[0] += 1)
 		for id: String in _all(farm):
 			farm.get_sensor(id).cal_due_day = day - 100
-		farm._note_exposure(false)
+		farm._note_exposure(false, day)
 		if farm.exposure_tier != 3:
 			return "The host is not ROGUE."
 		_now += 1000000
 		_host_sync.tick(_now)
 		if not _both(func() -> bool: return theirs.exposure_tier == 3 and told[0] > 0):
 			return "The guest was not told of the new tier."
+		# No tier moves here: the calibration itself has to refresh the guest's phone.
+		var shown: Array[String] = [""]
+		theirs.calibration_recorded.connect(func(_record: Dictionary) -> void: shown[0] = theirs.exposure_text())
+		var before: String = farm.exposure_text()
+		farm.calibrate(HYGRO)
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return shown[0] != "") or farm.exposure_tier != 3:
+			return "The guest was not told of the calibration."
+		if shown[0] != farm.exposure_text() or DriftExposure.of(theirs, day) != DriftExposure.of(farm, day):
+			return "After a calibration: guest '%s', host '%s' (was '%s')." % [shown[0], farm.exposure_text(), before]
 		if theirs.exposure_text() != farm.exposure_text():
 			return "Guest '%s', host '%s'." % [theirs.exposure_text(), farm.exposure_text()]
 		FarmCommands.guest = true
 		theirs.exposure_tier = 1
-		theirs._note_exposure(true)
+		theirs._note_exposure(true, day)
 		FarmCommands.guest = false
 		return "" if theirs.exposure_tier == 1 else "A guest settled a tier of its own.")
+
+
+func test_a_score_on_an_edge_shows_the_number_its_tier_starts_at() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_in_date(farm)
+		var total: int = 0
+		for part: Dictionary in DriftExposure.of(farm, 0)["parts"].values():
+			total += part["dependents"]
+		# One unit with one dependent, overdue by just the part that makes 10 %.
+		farm.steering.cal_interval_days = 1000
+		farm.steering.cal_due_day = 0
+		var day: int = 100 * total
+		for row: Array in [[day, 1, "10 %"], [day - 1, 0, "9 %"]]:
+			var now: Dictionary = DriftExposure.of(farm, row[0])
+			if now["parts"]["rover_steering_encoder"]["dependents"] != 1 or DriftExposure.tier_for(now["pct"]) != row[1]:
+				return "Day %d: %s" % [row[0], now]
+			if not DriftExposure.text(farm, row[0], row[1]).contains("dependence: %s," % row[2]):
+				return DriftExposure.text(farm, row[0], row[1])
+		return "")
+
+
+func test_rovers_and_plots_are_counted_and_every_reader_is_a_real_unit() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var readers: Dictionary = DataManager.get_value(&"sensor_drift_config", "drift_exposure/readers", {})
+		var probe: String = ""
+		for id: String in readers:
+			if not id in farm.all_unit_ids() or not readers[id] in ["rovers", "tanks", "irrigation"]:
+				return "'%s': '%s' is not a unit and a known use." % [id, readers[id]]
+			if readers[id] == "irrigation":
+				probe = id
+		if DriftExposure._readers(farm, probe) != 0:
+			return "The probe serves %d zones with nothing growing." % DriftExposure._readers(farm, probe)
+		farm.rover_owners["rover_two"] = "two"
+		return "" if DriftExposure._readers(farm, "rover_steering_encoder") == 2 else "Two rovers count as %d." % DriftExposure._readers(farm, "rover_steering_encoder"))
+
+
+func test_work_at_dawn_waits_for_the_mornings_own_step() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		for id: String in _all(farm):
+			farm.get_sensor(id).cal_due_day = -100
+		farm._morning = true
+		farm.calibrate(HYGRO)
+		if farm.exposure_tier != 0:
+			return "A calibration at dawn moved the tier."
+		farm._on_day_started(1)
+		return "" if farm.exposure_tier == 3 else "The morning settled tier %d." % farm.exposure_tier)
+
+
+func test_a_standards_dependents_are_what_its_recall_would_flag() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		farm.hygrometer.error = 0.0  # so the calibration passes, and the recall overturns it
+		var record: Dictionary = farm.calibrate(HYGRO)
+		var standard: String = record.get("standard_id", "")
+		if standard == "" or not record["traceable"]:
+			return "The test needs a traceable calibration."
+		var counted: int = DriftExposure.of(farm, 0)["parts"][standard]["dependents"]
+		var flagged: int = farm.recall(standard, 1000.0, 0).size()
+		return "" if counted == flagged and counted == 1 else "%d dependents, %d recalled: %s" % [counted, flagged, record])

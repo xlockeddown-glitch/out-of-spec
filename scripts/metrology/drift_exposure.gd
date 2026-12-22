@@ -38,7 +38,9 @@ static func of(farm: Node, day: int, tagged_out: Array[String] = []) -> Dictiona
 		if severity * dependents > most:
 			most = severity * dependents
 			top = id
-	return { "pct": 100.0 * sum / total if total > 0 else 0.0, "top": top, "parts": parts }
+	# Rounded far below what shows, so the tier and the phone's whole number agree at an edge.
+	var pct: float = roundf(1.0e6 * sum / total) / 1.0e4 if total > 0 else 0.0
+	return { "pct": pct, "top": top, "parts": parts }
 
 
 ## 0 = verified, 1 = a whole interval overdue or recalled, up to the cap.
@@ -77,6 +79,7 @@ static func drop_mornings() -> int:
 ## The next [tier, calm mornings] when the score is in `target`. A rise is at once. Only a
 ## morning counts towards a drop, and a drop is one tier.
 static func step(tier: int, calm: int, target: int, morning: bool) -> Array[int]:
+	tier = mini(tier, tiers().size() - 1)
 	if target >= tier:
 		return [target, 0]
 	if not morning:
@@ -87,10 +90,10 @@ static func step(tier: int, calm: int, target: int, morning: bool) -> Array[int]
 
 
 ## "DRIFT: WOBBLY. Unverified dependence: 12 %, most from Hygrometer". Rounded down, so
-## the number never reaches a limit its tier has not, and it stops at 100 %.
+## a score just under a tier's start never shows that number, and it stops at 100 %.
 static func text(farm: Node, day: int, tier: int, tagged_out: Array[String] = []) -> String:
 	var now: Dictionary = of(farm, day, tagged_out)
-	var shown: int = mini(floori(now["pct"] + 1.0e-6), 100)
+	var shown: int = mini(floori(now["pct"]), 100)
 	var line: String = "DRIFT: %s. Unverified dependence: %s %%" % [tier_name(tier), SP811.integer(shown)]
 	return line if shown == 0 else line + ", most from %s" % farm.instrument_name(now["top"])
 

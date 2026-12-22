@@ -1495,9 +1495,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'last_interlock_override_day' is out of range."
 	if data.has("audit_held_day") and (typeof(data["audit_held_day"]) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(data["audit_held_day"]))):
 		return "'audit_held_day' is out of range."
-	if data.has("exposure_tier") and (int(data["exposure_tier"]) < 0 or int(data["exposure_tier"]) >= DriftExposure.tiers().size()):
+	# No upper limit: the tiers are data, and DriftExposure.step() brings a tier past the last one back.
+	if data.has("exposure_tier") and int(data["exposure_tier"]) < 0:
 		return "'exposure_tier' is out of range."
-	if data.has("exposure_calm_mornings") and (int(data["exposure_calm_mornings"]) < 0 or int(data["exposure_calm_mornings"]) >= DriftExposure.drop_mornings()):
+	if data.has("exposure_calm_mornings") and int(data["exposure_calm_mornings"]) < 0:
 		return "'exposure_calm_mornings' is out of range."
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
 		var ma_problem: String = master_audit_dict_problem(data.get("master_audit", {}), data.get("master_audit_passed", false))
@@ -2860,7 +2861,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if sensor.role == "standard" and traceable:
 		_certify_on_bench(record)
 	_recall_after_robot_failure(record)
-	_note_exposure(false)
+	_note_exposure(false, today)
 	calibration_recorded.emit(record)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
@@ -6577,7 +6578,7 @@ func _on_day_started(day: int) -> void:
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
 	_morning = false
-	_note_exposure(true)
+	_note_exposure(true, day)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
@@ -12969,10 +12970,10 @@ func credibility_text() -> String:
 
 ## Settles the Drift Exposure tier. The host's alone: a guest is sent it. A robot's work at
 ## dawn waits for the morning's own step, so a round half done does not raise the tier.
-func _note_exposure(morning: bool) -> void:
+func _note_exposure(morning: bool, day: int) -> void:
 	if FarmCommands.guest or _morning:
 		return
-	var target: int = DriftExposure.tier_for(DriftExposure.of(self, GameClock.get_day_index(), tagged_out())["pct"])
+	var target: int = DriftExposure.tier_for(DriftExposure.of(self, day, tagged_out())["pct"])
 	var next: Array[int] = DriftExposure.step(exposure_tier, exposure_calm_mornings, target, morning)
 	exposure_tier = next[0]
 	exposure_calm_mornings = next[1]
