@@ -67,13 +67,15 @@ func _clear() -> void:
 			DirAccess.remove_absolute(FILE + ending)
 
 
-## A farm at lab level 3.
-func _farm(level: int = 3) -> GameStateScript:
+## A farm at lab level 3, and one that has sold Lin the reeds her ask waits for.
+func _farm(level: int = 3, sold_reeds: bool = true) -> GameStateScript:
 	var gs: GameStateScript = GameStateScript.new()
 	gs.build_registry()
 	gs.set_world_seed(SEED)
 	gs.reset_credibility()
 	gs.lab_xp = gs.xp_for_level(level)
+	if sold_reeds:
+		gs.crops_sold_in_spec = { "biscuit_reed": 3 }
 	_nodes.append(gs)
 	return gs
 
@@ -318,6 +320,54 @@ func test_an_ask_that_can_t_be_done_is_not_picked() -> String:
 		var tilled: Dictionary = picks.call(gs)
 		if gs.untilled_cells() != 5 or tilled.has(ORIN) or tilled.size() != 3:
 			return "With %d cells left the row is not asked for: %s" % [gs.untilled_cells(), tilled.keys()]
+		return "")
+
+
+func test_every_ask_of_the_first_week_can_be_done_that_day() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		var seen: Dictionary = {}
+		for seed: int in range(1, 13):
+			var gs: GameStateScript = _farm(3, false)
+			gs.set_world_seed(seed)
+			for day: int in range(1, 8):
+				_morning(gs, day)
+				var held: Array[String] = _held(gs)
+				if held.size() != 1:
+					return "Seed %d day %d: one ask, got %s" % [seed, day, held]
+				seen[held[0]] = true
+				if held[0] == LIN:
+					return "Seed %d day %d: Lin asks for reeds on a farm that has never sold one." % [seed, day]
+				_do(gs, held[0])
+				_after(gs)
+				if not QuestEngine.daily_done(gs, HOST):
+					return "Seed %d day %d: %s can't be done with what is on the farm." % [seed, day, held[0]]
+		return "" if seen.has(BRAM) and seen.has(ORIN) else "The first week should ask for ore and rows: %s" % [seen.keys()])
+
+
+func test_lin_asks_for_reeds_only_after_the_farm_s_first_three() -> String:
+	return _run(func(_unused: GameStateScript) -> String:
+		var gs: GameStateScript = _farm(3, false)
+		var reeds: Dictionary = _shipped(LIN)
+		var alone: Array[String] = [HOST]
+		var growth: int = int(gs.crop("biscuit_reed")["growth_days"])
+		_till(gs, HOST, 3)
+		for cell: Vector3i in gs.tilled_cells:
+			gs.plant_crop(cell, "biscuit_reed", 0, HOST)
+		if gs.plantings.size() != 3:
+			return "Setup: three reeds planted on day 1, got %d." % gs.plantings.size()
+		for day: int in range(1, 8):
+			GameClock.elapsed_days = float(day - 1)
+			gs._grow_crops()
+			for cell: Vector3i in gs.plantings.keys():
+				if gs.is_crop_ready(cell):
+					if day <= growth:
+						return "Setup: a reed ripe on day %d." % day
+					gs.plantings[cell]["out_of_band_days"] = 0
+					gs.harvest_crop(cell, HOST)
+			if QuestEngine.is_offered(gs, reeds, alone, HOST) != (day > growth + 1):
+				return "Day %d: the reeds should be asked for from day %d." % [day, growth + 2]
+			if day > growth:
+				gs.sell_harvest_to_lin(HOST)
 		return "")
 
 
