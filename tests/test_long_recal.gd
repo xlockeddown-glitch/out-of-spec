@@ -125,6 +125,8 @@ func test_an_old_save_at_rogue_is_offered_it() -> String:
 		var why: String = reload(farm, func(saved: Dictionary) -> void: saved.erase("recal_state"))
 		if why != "":
 			return "An old save should load: %s" % why
+		farm.quests_known.erase(RecoveryChain.QUEST)
+		farm.update_quests_on_load()  # As SaveGame does.
 		return "" if farm.recal_stage == "offered" and farm.quest_state.has(RecoveryChain.QUEST) else "It should be open on load, not '%s'." % farm.recal_stage)
 
 

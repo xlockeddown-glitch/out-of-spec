@@ -2302,7 +2302,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	marmalade_changed.emit()
 	old_std_changed.emit()
 	chet_changed.emit()
-	RecoveryChain.offer(self, GameClock.get_day_index())  # A save from before it, already WONKY.
+	RecoveryChain.offer(self, GameClock.get_day_index())  # A save from before it, already WONKY. Its quest: update_quests_on_load().
 	recal_changed.emit()
 	door_changed.emit()
 	transfer_changed.emit()
@@ -2313,7 +2313,6 @@ func farm_from_dict(data: Dictionary) -> String:
 		claim_quests()
 	old_std_quests()
 	chet_quests()
-	recal_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
