@@ -8,6 +8,8 @@ const NO_SIGNAL: Array[String] = [
 	# walk_areas stays here: a guest is sent each changed area by CoopSync (slice 343), not shown by a farm signal.
 	# npc_rounds (slice 372): whoever draws a figure asks GameState.npc_pose each frame.
 	"npc_rounds", "maybe_invited",
+	# coffee_truck (slice 425): whoever draws it asks GameState.coffee_truck_pose each frame; it emits no signal.
+	"coffee_truck",
 	# rejection_paid (PR 661): the host's bookkeeping of paid rejections; no panel shows it.
 	"rejection_paid",
 	# claim_secret (slice 381): the host's seams; FarmSync.capture leaves it out.
@@ -20,6 +22,7 @@ const NO_SIGNAL: Array[String] = [
 	"chet_secret",  # How far off Chet's eye is stays on the host.
 	"barrel_secret",  # The span error and true mass stay on the host (slice 385).
 	"marmalade_secret",  # Only the host sees the true pressure shift and drum contents (slice 394).
+	"hygro_secret",  # The old hygrometer's true errors and the true night stay on the host.
 	"survey_secret",  # Where Orin's pins really stand is the host's alone (slice 406).
 	"door_secret",  # Only the host knows the dome door's true leak (slice 405).
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
@@ -82,6 +85,7 @@ func _worn() -> GameStateScript:
 	gs.optical_silk_spools = 1
 	gs.substrate_stock = { "frontier_moss": 2 }
 	gs.tank_substrates = { "main": "rust_sand" }
+	gs.hygro_state.merge({ "opened": true, "lin": true, "points": { "50": 62.1 } }, true)
 	gs.short_state = ShortCase.clean().merged({ "heard": true, "own": ["check", "half"], "bnh": ["check"] }, true)
 	gs.transfer_state = TransferCase.begin()
 	gs.transfer_state.signed.append(gs.local_player_id)

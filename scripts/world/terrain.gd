@@ -367,6 +367,8 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 	# A plaza (slice 334) is checked after the clutter, so a boulder standing on one is still named.
 	if not pad_ok and BiomeData.is_plaza_cell(cell):
 		return BiomeData.PLAZA_TEXT
+	if not pad_ok and CoffeeTruck.on_lane(cell):  # slice 425
+		return CoffeeTruck.LANE_TEXT
 	if is_near_water(cell):
 		return "Too near the water to dig."
 	var steps: int = dug.get(cell, 0)

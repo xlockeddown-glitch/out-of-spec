@@ -156,16 +156,17 @@ LOOPS = [motor, river, drips]
 SOUNDS = [motor, drill, till, dig, no, phone, spool, stamp, river, drips]
 
 
-def main():
+def write(sounds, loops, prefix, seed):
+    """Makes each sound with its own seed and writes prefix_name.wav."""
     global rng
     OUT.mkdir(parents=True, exist_ok=True)
-    for number, make in enumerate(SOUNDS):
-        rng = np.random.default_rng(4200 + number)
+    for number, make in enumerate(sounds):
+        rng = np.random.default_rng(seed + number)
         out = make()
-        if make not in LOOPS:  # a loop must keep its ends
+        if make not in loops:  # a loop must keep its ends
             out = out * np.minimum(1, np.arange(out.size)[::-1] / (0.02 * RATE))
         out = out * (PEAK / np.abs(out).max())
-        path = OUT / f"farm_{make.__name__}.wav"
+        path = OUT / f"{prefix}_{make.__name__}.wav"
         with wave.open(str(path), "wb") as file:
             file.setnchannels(1)
             file.setsampwidth(2)
@@ -175,4 +176,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    write(SOUNDS, LOOPS, "farm", 4200)

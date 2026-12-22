@@ -82,6 +82,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Playtest note", "action": &"playtest_note", "pad": "Keyboard only" },
 		{ "verb": "This guide", "action": &"open_controls" },
 		{ "verb": "Actions menu", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
+		{ "verb": "Take a picture (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
 		{ "verb": "Close a panel", "action": &"ui_cancel" },
 	] },
@@ -176,6 +177,10 @@ func _ready() -> void:
 	# Left and right move between the buttons; up and down scroll the list.
 	var change_keys: Button = PlanBoardUI._button(KeyBindingsUI.TITLE)
 	change_keys.pressed.connect(KeyBindingsUI.open_from.bind(self))
+	# First in the row, so left from CLOSE is still CHANGE KEYS.
+	var handbook: Button = PlanBoardUI._button(HandbookUI.TITLE)
+	handbook.pressed.connect(HandbookUI.open_from.bind(self))
+	_buttons.add_child(handbook)
 	_buttons.add_child(change_keys)
 	_buttons.add_child(_close_button)
 	hide()

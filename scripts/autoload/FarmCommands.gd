@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
+	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_survey", &"claim_plant", &"claim_pull",
 	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
@@ -18,6 +19,7 @@ const ACTIONS: Array[StringName] = [
 	&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell",
 	&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell",
 	&"door_hold", &"door_grease", &"door_wipe",
+	&"coffee_take_order", &"coffee_serve", &"coffee_buy",
 	&"short_hear", &"short_weigh", &"short_read", &"short_name", &"short_settle",
 	&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out",
 	&"groundfall_step", &"groundfall_answer", &"sticks_step",
@@ -195,6 +197,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
 		reason = _bad_request(action, reason)
+	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
+		return refusal(action, HygrometerCase.line("not_here"))
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Use the fabrication bench in the dome."
 	if reason == "" and action in [&"hydro_plant", &"hydro_tend", &"hydro_harvest"] and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -325,7 +329,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		passed.append(score)
 	if bench:
 		MinigameScore.arm(_farm(), str(passed[0]), score)
+	var walk_before: Dictionary = WalkAreaXp.before(_farm(), player_id, action, arguments)
 	var result: Variant = _farm().callv(action, passed)
+	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action in [&"report_place", &"use_airlock"]:
 		# Only where someone is or is heading: nothing for the quests to look at.
 		return result

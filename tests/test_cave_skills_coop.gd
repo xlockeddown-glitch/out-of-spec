@@ -1,0 +1,485 @@
+extends "res://tests/coop_net.gd"
+## A friend earns the skill XP for what they solve in a cave, as the host does: the host pays
+## whoever sent the command (WalkAreaXp), once, and counts a guest's levels and cells from the
+## poses it accepts. The host's own run pays what it always did.
+
+const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
+const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
+const PeerSession = preload("res://tests/test_coop_any_peer.gd").FakeSession
+const HOST_ID: String = "player_1"
+const GUEST_ID: String = "player_2"
+## Longer than any gap WalkAreaXp holds a visit open for, ms.
+const LATER_MS: int = 600000
+const DRILL_HUT_OPEN: Dictionary = { "solved": ["d_frost"], "breakers": ["generator"], "keypads": ["kp_locker"] }
+
+var _made: Array[Node] = []
+
+
+func _new_session() -> Node:
+	return PeerSession.new()
+
+
+func _guest(host: Node) -> Node:
+	var session := _session()
+	session.to = host
+	session.id = 100 + _sessions.size()
+	session.join("cave skills")
+	_until(func() -> bool: return _got(session, "joined"))
+	return session
+
+
+func _walkers(session: Node) -> Node:
+	var state: Node = session.commands.state
+	var rovers: Node = RoversScript.new()
+	rovers.start(session, state)
+	var walkers: Node = WalkersScript.new()
+	walkers.start(session, state, rovers)
+	session.commands.walkers = walkers
+	_made.append_array([walkers, rovers])
+	return walkers
+
+
+func _end_with(problem: String) -> String:
+	for node: Node in _made:
+		node.free()
+	_made.clear()
+	CoopWalkers.forget()
+	WalkPuzzles.forget()
+	WalkAreaXp.forget()
+	return _finish(problem)
+
+
+func _xp(farm: Node, player_id: String) -> Dictionary:
+	return (farm.player_skill_xp.get(player_id, {}) as Dictionary).duplicate()
+
+
+## What `player_id` gained since `was`: skill -> XP, only the skills that moved.
+func _gain(farm: Node, player_id: String, was: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var now: Dictionary = _xp(farm, player_id)
+	for skill: String in now:
+		if int(now[skill]) != int(was.get(skill, 0)):
+			out[skill] = int(now[skill]) - int(was.get(skill, 0))
+	return out
+
+
+## The cell a walker can stand in now, nearest to `target`.
+func _beside(state: WalkAreaState, target: Vector2i) -> Vector2i:
+	var best: Vector2i = state.area.spawn_cell
+	for cell: Vector2i in state.reachable(state.area.spawn_cell):
+		if (cell - target).length_squared() < (best - target).length_squared():
+			best = cell
+	return best
+
+
+## Where the thing a command works on is.
+func _cell_of(area: WalkArea, action: StringName, object_id: String) -> Vector2i:
+	return WalkPuzzles.target(area, action, object_id)["cell"]
+
+
+func _stand(walkers: Node, player_id: String, area: WalkArea, cell: Vector2i) -> void:
+	var at: Vector3 = area.cell_to_world(cell)
+	walkers.enter_area(player_id, area.id, [at.x, at.y, at.z, 0.0, 0.0])
+
+
+## Every solve the host pays for: [what, area id, the saved state it starts from, the commands in
+## order, all the XP they give]. The XP includes what GameState gave already (a lever's own).
+func _rows() -> Array[Array]:
+	var olympus: Array = ["d_steam", "d_plate", "d_pair"]
+	var maze: WalkArea = WalkArea.get_area(VentMaze.ID)
+	var fresh := WalkAreaState.new(maze)
+	var fan: String = ""
+	var all_fans: Array[String] = []
+	for lever: Dictionary in maze.levers:
+		all_fans.append(str(lever["id"]))
+		if fan == "" and fresh.reachable(maze.spawn_cell).has(lever["cell"]):
+			fan = str(lever["id"])
+	var but := func(door_id: String) -> Array: return olympus.filter(func(id: String) -> bool: return id != door_id)
+	return [
+		["valve door", OlympusCrawl.ID, { "levers": ["l0"], "solved": but.call("d_steam"), "valves": { "v1": 2, "v2": 1, "v3": 2 } },
+			[[&"turn_walk_valve", "v3"]], { "electrics": 1 }],
+		["plate door", OlympusCrawl.ID, { "levers": ["l0"], "solved": but.call("d_plate") },
+			[[&"step_walk_plate", "pc"], [&"step_walk_plate", "pa"], [&"step_walk_plate", "pd"], [&"step_walk_plate", "pb"]], { "bypass": 1 }],
+		["switch door", OlympusCrawl.ID, { "levers": ["l0"], "solved": but.call("d_pair") },
+			[[&"pull_walk_switch", "s1"], [&"pull_walk_switch", "s2"]], { "bypass": 1 }],
+		["fan", VentMaze.ID, {}, [[&"pull_walk_lever", fan]], { "spelunking": 1, "bypass": 1, "suit_ops": 2 }],
+		["far cache", VentMaze.ID, { "levers": all_fans }, [[&"loot_walk_cache", "c4"]], { "scavenging": 6 }],
+		["rare find", PolarCrawl.ID, DRILL_HUT_OPEN, [[&"loot_walk_cache", "c2"]], { "scavenging": 1, "archaeology": 1 }],
+		["heater", IceCrawl.ID, {}, [[&"pull_walk_lever", "heater"]], { "suit_ops": 1 }],
+		["frozen door", IceCrawl.ID, {}, [[&"pull_walk_lever", "heater"], [&"pull_walk_lever", "d_frost"]], { "suit_ops": 1, "bypass": 2 }],
+		["mirror", IceCrawl.ID, { "solved": ["d_frost"], "counters": { "m1": 2, "m2": 0 } }, [[&"pull_walk_lever", "m2"]], { "electrics": 1, "navigation": 2 }],
+		["winch", VallesCrawl.ID, { "counters": { "winch": 3 } }, [[&"pull_walk_lever", "winch"], [&"pull_walk_lever", "winch"]], { "spelunking": 2 }],
+		["ladder", VallesCrawl.ID, { "solved": ["winch"] }, [[&"pull_walk_lever", "ladder"]], { "climbing": 2 }],
+	]
+
+
+## Puts the area at the row's start with `player_id` in it, and no XP moved yet.
+func _set_row(walkers: Node, row: Array, player_id: String) -> void:
+	var farm: Node = walkers.farm
+	farm.walk_areas[row[1]] = (row[2] as Dictionary).duplicate(true)
+	farm.walk_heaters.clear()
+	WalkPuzzles.forget()
+	for other: String in [HOST_ID, GUEST_ID]:
+		walkers.leave_area(other)
+	_stand(walkers, player_id, WalkArea.get_area(row[1]), WalkArea.get_area(row[1]).spawn_cell)
+
+
+## Sends one command as `player_id`, standing beside what it works on.
+func _do(host: Node, walkers: Node, player_id: String, area: WalkArea, step: Array) -> String:
+	_stand(walkers, player_id, area, _beside(walkers.farm.walk_area_state(area.id), _cell_of(area, step[0], step[1])))
+	return str(host.commands.execute(player_id, step[0], [area.id, step[1]]))
+
+
+func test_a_friend_and_the_host_earn_the_same_for_every_solve_once() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var problems: Array[String] = []
+	for row: Array in _rows():
+		var area: WalkArea = WalkArea.get_area(row[1])
+		for player_id: String in [HOST_ID, GUEST_ID]:
+			var other: String = GUEST_ID if player_id == HOST_ID else HOST_ID
+			_set_row(mine, row, player_id)
+			var was: Dictionary = _xp(farm, player_id)
+			var others: Dictionary = _xp(farm, other)
+			for step: Array in row[3]:
+				var answer: String = _do(host, mine, player_id, area, step)
+				if answer != "":
+					problems.append("%s: %s could not do %s: %s" % [row[0], player_id, step, answer])
+			var got: Dictionary = _gain(farm, player_id, was)
+			if got != row[4]:
+				problems.append("%s: %s earned %s, not %s." % [row[0], player_id, got, row[4]])
+			# The same command once more: whatever it answers, it pays nothing.
+			_do(host, mine, player_id, area, (row[3] as Array).back())
+			if _gain(farm, player_id, was) != got:
+				problems.append("%s: %s was paid again for it: %s" % [row[0], player_id, _gain(farm, player_id, was)])
+			if not _gain(farm, other, others).is_empty():
+				problems.append("%s: %s was paid for a friend's solve." % [row[0], other])
+	return _end_with("\n".join(problems))
+
+
+func test_a_guest_far_off_or_outside_earns_nothing() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var problems: Array[String] = []
+	for row: Array in _rows():
+		var area: WalkArea = WalkArea.get_area(row[1])
+		_set_row(mine, row, GUEST_ID)
+		var was: Dictionary = _xp(farm, GUEST_ID)
+		var step: Array = (row[3] as Array).back()
+		# In the area and on its floor, but as far from the thing as the way goes now.
+		var target: Vector2i = _cell_of(area, step[0], step[1])
+		var far: Vector2i = target
+		for cell: Vector2i in farm.walk_area_state(area.id).reachable(area.spawn_cell):
+			if (cell - target).length_squared() > (far - target).length_squared():
+				far = cell
+		_stand(mine, GUEST_ID, area, far)
+		was = _xp(farm, GUEST_ID)
+		var answer: String = str(host.commands.execute(GUEST_ID, step[0], [area.id, step[1]]))
+		if answer != "Too far.":
+			problems.append("%s: from %s, not \"Too far.\" but \"%s\"." % [row[0], far, answer])
+		mine.leave_area(GUEST_ID)
+		if str(host.commands.execute(GUEST_ID, step[0], [area.id, step[1]])) == "":
+			problems.append("%s: done from outside." % row[0])
+		if not _gain(farm, GUEST_ID, was).is_empty():
+			problems.append("%s: paid from afar: %s" % [row[0], _gain(farm, GUEST_ID, was)])
+	return _end_with("\n".join(problems))
+
+
+func test_the_one_whose_pull_opens_a_two_switch_door_is_paid() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var area: WalkArea = WalkArea.get_area(OlympusCrawl.ID)
+	for order: Array in [[HOST_ID, GUEST_ID], [GUEST_ID, HOST_ID]]:
+		_set_row(mine, ["", area.id, { "levers": ["l0"], "solved": ["d_steam", "d_plate"] }], GUEST_ID)
+		var first: Dictionary = _xp(farm, order[0])
+		var second: Dictionary = _xp(farm, order[1])
+		if _do(host, mine, order[0], area, [&"pull_walk_switch", "s1"]) != "" or _do(host, mine, order[1], area, [&"pull_walk_switch", "s2"]) != "":
+			return _end_with("Both switches must be pulled.")
+		if not farm.walk_area_state(area.id).door_open("d_pair"):
+			return _end_with("The pair must open the door.")
+		if not _gain(farm, order[0], first).is_empty() or _gain(farm, order[1], second) != { "bypass": 1 }:
+			return _end_with("%s opened it: got %s and %s." % [order[1], _gain(farm, order[0], first), _gain(farm, order[1], second)])
+	return _end_with("")
+
+
+## The whole way: the guest asks over the link, and sees the gain on their own copy of the farm.
+func test_a_guest_sees_the_gain_on_their_own_screen() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	var guest: Node = _guest(host)
+	_walkers(guest)
+	var area: WalkArea = WalkArea.get_area(VallesCrawl.ID)
+	_set_row(mine, ["", area.id, { "solved": ["winch"] }], GUEST_ID)
+	_stand(mine, GUEST_ID, area, _beside(mine.farm.walk_area_state(area.id), _cell_of(area, &"pull_walk_lever", "ladder")))
+	var theirs: Node = guest.commands.state
+	if _take_farm(theirs, mine.farm) != "":
+		return _end_with("The guest must have the farm.")
+	var was: int = theirs.skill_xp("climbing", GUEST_ID)
+	var heard: Array[String] = []
+	theirs.skill_xp_changed.connect(func(who: String, skill: String) -> void: heard.append(who + " " + skill))
+	var answer: Array = _request(guest, &"pull_walk_lever", [area.id, "ladder"])
+	if not _until(func() -> bool: return not answer.is_empty()) or str(answer[0]) != "":
+		return _end_with("The guest's pull must be answered: %s" % [answer])
+	# CoopSync sends the farm after each command a guest asks for.
+	if _take_farm(theirs, mine.farm) != "":
+		return _end_with("The guest must take the farm's news.")
+	var got: int = theirs.skill_xp("climbing", GUEST_ID) - was
+	return _end_with("" if got == 2 and heard == ["player_2 climbing"] else "The guest's own screen must show 2 Climbing XP and say so, not %d: %s" % [got, heard])
+
+
+## The guest's copy takes the host's farm, as CoopSync has it do.
+func _take_farm(theirs: Node, hosts: Node) -> String:
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var bytes: PackedByteArray = FarmSync.capture(hosts)
+	FarmCommands.guest = true
+	theirs.local_player_id = GUEST_ID
+	var problem: String = FarmSync.update(bytes, theirs)
+	FarmCommands.guest = held_guest
+	return problem
+
+
+# --- Levels and cells, from the poses the host accepts. ---------------------------
+
+## The guest at the Olympus or vent hatch, ready to go in.
+func _at_hatch(mine: Node, area_id: String, now: int) -> void:
+	var hatch: Vector3 = OlympusCrawl.hub_position() if area_id == OlympusCrawl.ID else VentMaze.hub_position()
+	mine.farm.player_places[GUEST_ID] = [OlympusDepth.ZONE if area_id == OlympusCrawl.ID else MineDepth.ZONE, 0]
+	mine.rovers._poses[GameState.TUNNEL_ROVER] = [[hatch.x, hatch.y, hatch.z, 0.0, 0.0, true], now]
+
+
+func _walk(mine: Node, area: WalkArea, cell: Vector2i, now: int) -> bool:
+	var at: Vector3 = area.cell_to_world(cell)
+	mine.area_walked(GUEST_ID, [at.x, at.y, at.z, 0.0, 0.0, area.id], now)
+	return mine.is_in_area(GUEST_ID, area.id) and mine.spot(mine.in_area[GUEST_ID].pose) == at
+
+
+## A walkable cell on level `level` of the area as it is now, or (-1, -1).
+func _on_level(state: WalkAreaState, level: int) -> Vector2i:
+	for cell: Vector2i in state.reachable(state.area.spawn_cell):
+		if state.area.level_of(cell) == level:
+			return cell
+	return Vector2i(-1, -1)
+
+
+func test_a_guest_s_new_level_counts_once_a_visit() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var area: WalkArea = WalkArea.get_area(OlympusCrawl.ID)
+	farm.walk_areas[area.id] = { "levers": ["l0"], "solved": ["d_steam", "d_plate", "d_pair"] }
+	var state: WalkAreaState = farm.walk_area_state(area.id)
+	var now: int = 1000000
+	_at_hatch(mine, area.id, now)
+	var was: Dictionary = _xp(farm, GUEST_ID)
+	if not _walk(mine, area, area.spawn_cell, now):
+		return _end_with("The guest must get in.")
+	if _gain(farm, GUEST_ID, was) != { "spelunking": 1 }:
+		return _end_with("The first level gives the host 1 Spelunking, so the guest too: %s" % [_gain(farm, GUEST_ID, was)])
+	for level: int in [1, 2, 1, 0, 2]:
+		now += 60000
+		if not _walk(mine, area, _on_level(state, level), now):
+			return _end_with("The walk to level %d must be taken." % level)
+	if _gain(farm, GUEST_ID, was) != { "spelunking": 3, "navigation": 2 }:
+		return _end_with("Three levels, once each: %s" % [_gain(farm, GUEST_ID, was)])
+	# In and out at once is the same visit, however often.
+	for turn: int in 20:
+		mine.leave_area(GUEST_ID)
+		_walk(mine, area, area.spawn_cell, now + turn * 50)
+	var quick: Dictionary = _gain(farm, GUEST_ID, was)
+	mine.leave_area(GUEST_ID)
+	_walk(mine, area, area.spawn_cell, now + LATER_MS)
+	var later: Dictionary = _gain(farm, GUEST_ID, was)
+	if int(quick["spelunking"]) > 4:
+		return _end_with("Going in and out must not be an XP farm: %s" % [quick])
+	if int(later["spelunking"]) != int(quick["spelunking"]) + 1:
+		return _end_with("A new visit later counts its first level again, as the host's does: %s then %s" % [quick, later])
+	return _end_with("")
+
+
+func test_a_level_behind_a_closed_door_gives_a_guest_nothing() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var area: WalkArea = WalkArea.get_area(OlympusCrawl.ID)
+	farm.walk_areas[area.id] = { "levers": ["l0"], "solved": ["d_steam", "d_plate", "d_pair"] }
+	var deep: Vector2i = _on_level(farm.walk_area_state(area.id), 2)
+	farm.walk_areas[area.id] = {}
+	var now: int = 1000000
+	_at_hatch(mine, area.id, now)
+	_walk(mine, area, area.spawn_cell, now)
+	var was: Dictionary = _xp(farm, GUEST_ID)
+	_walk(mine, area, deep, now + 60000)
+	return _end_with("" if _gain(farm, GUEST_ID, was).is_empty() else "The way there is shut, so nobody walked it: %s" % [_gain(farm, GUEST_ID, was)])
+
+
+func test_a_guest_s_explored_cells_pay_as_the_host_s_map_does() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var area: WalkArea = WalkArea.get_area(VentMaze.ID)
+	var map := VentMap.new(area)
+	var expected: int = 0
+	var now: int = 1000000
+	_at_hatch(mine, area.id, now)
+	_walk(mine, area, area.spawn_cell, now)
+	var was: Dictionary = _xp(farm, GUEST_ID)
+	var cells: Array = farm.walk_area_state(area.id).reachable(area.spawn_cell).keys()
+	for cell: Vector2i in cells + cells: # the second round is old ground
+		now += 60000
+		if not _walk(mine, area, cell, now):
+			map.free()
+			return _end_with("A step to %s must be taken." % [cell])
+		if map.visit(cell) and map.visited.size() % 20 == 0:
+			expected += 1
+	map.free()
+	if expected < 1:
+		return _end_with("The maze must be big enough to test: %d cells." % cells.size())
+	var got: Dictionary = _gain(farm, GUEST_ID, was)
+	return _end_with("" if got == { "navigation": expected, "spelunking": expected } else "%d cells pay %d each, not %s." % [cells.size(), expected, got])
+
+
+# --- The host's own run, through the scene, pays what it always did. --------------
+
+func _scene(area_id: String) -> WalkAreaScene:
+	WalkAreaScene.begin(area_id, Transform3D.IDENTITY)
+	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.set_physics_process(false)
+	scene.set_process(false)
+	return scene
+
+
+## The host walks to `cell` in the scene; where the host's checks look follows.
+func _go(scene: WalkAreaScene, cell: Vector2i) -> void:
+	scene.walker.global_position = scene.area.cell_to_world(cell)
+	_stand(CoopWalkers, GameState.local_player_id, scene.area, cell)
+	scene.track_cell()
+
+
+func _host_runs(problems: Array[String]) -> void:
+	var me: String = GameState.local_player_id
+	# Olympus, top to bottom: the lever, valves, plates, switches, all three levels and one air station.
+	GameState.walk_areas = {}
+	WalkPuzzles.forget()
+	var was: Dictionary = _xp(GameState, me)
+	var scene: WalkAreaScene = _scene(OlympusCrawl.ID)
+	var area: WalkArea = scene.area
+	_go(scene, area.spawn_cell)
+	_go(scene, area.lever_in("l0")["cell"])
+	scene._on_lever("l0")
+	for valve_id: String in (area.valve_doors[0]["want"] as Dictionary):
+		for turn: int in int(area.valve_doors[0]["want"][valve_id]):
+			_go(scene, area.valve_in(valve_id)["cell"])
+			scene._on_valve(valve_id)
+	_go(scene, area.refills[0]["cell"])
+	scene._on_refill(str(area.refills[0]["id"]))
+	for plate_id: String in area.plate_doors[0]["sequence"]:
+		_go(scene, area.plate_in(plate_id)["cell"])
+	for switch_id: String in ["s1", "s2"]:
+		_go(scene, area.switch_in(switch_id)["cell"])
+		scene._on_switch(switch_id)
+	for door_id: String in ["d_lever", "d_steam", "d_plate", "d_pair"]:
+		if not scene.state.door_open(door_id):
+			problems.append("Olympus: %s is still shut." % door_id)
+	_go(scene, _on_level(scene.state, 2))
+	scene.free()
+	CoopWalkers.leave_area(me)
+	# Lever 1 + 1, valve door 1, refill 1, plate door 1, switch door 1, three levels 3 + 2.
+	var got: Dictionary = _gain(GameState, me, was)
+	if got != { "spelunking": 4, "bypass": 3, "electrics": 1, "suit_ops": 1, "navigation": 2 }:
+		problems.append("Olympus gave the host %s." % [got])
+	# The ice crawl: heater, frozen door, both mirrors.
+	GameState.walk_heaters = {}
+	scene = _scene(IceCrawl.ID)
+	CoopWalkers.enter_area(me, IceCrawl.ID)
+	was = _xp(GameState, me)
+	_go(scene, scene.area.piece_in("heater")["cell"])
+	scene.pieces.use("heater")
+	_go(scene, _beside(scene.state, scene.area.door_in("d_frost")["cell"]))
+	scene.pieces.tick(WalkAreaState.THAW_S + 0.1)
+	for mirror_id: String in ["m1", "m1", "m2", "m2"]:
+		_go(scene, scene.area.piece_in(mirror_id)["cell"])
+		scene.pieces.use(mirror_id)
+	if not scene.state.door_open("d_beam"):
+		problems.append("Ice: the beam door is still shut.")
+	scene.free()
+	CoopWalkers.leave_area(me)
+	got = _gain(GameState, me, was)
+	if got != { "suit_ops": 1, "bypass": 2, "electrics": 1, "navigation": 2 }:
+		problems.append("The ice crawl gave the host %s." % [got])
+	# Valles: the winch (five cranks) and the ladder.
+	scene = _scene(VallesCrawl.ID)
+	CoopWalkers.enter_area(me, VallesCrawl.ID)
+	was = _xp(GameState, me)
+	for turn: int in 5:
+		_go(scene, _beside(scene.state, scene.area.piece_in("winch")["cell"]))
+		scene.pieces.use("winch")
+	_go(scene, _beside(scene.state, scene.area.piece_in("ladder")["cell"]))
+	scene.pieces.use("ladder")
+	scene.free()
+	CoopWalkers.leave_area(me)
+	got = _gain(GameState, me, was)
+	if got != { "spelunking": 5, "climbing": 2 }:
+		problems.append("Valles gave the host %s." % [got])
+	# The vent maze: every fan the way opens to, the map, and the far cache.
+	scene = _scene(VentMaze.ID)
+	area = scene.area
+	CoopWalkers.enter_area(me, VentMaze.ID)
+	was = _xp(GameState, me)
+	var fans: int = 0
+	for round_left: int in area.levers.size():
+		for lever: Dictionary in area.levers:
+			if not str(lever["id"]) in scene.state.levers and scene.state.reachable(area.spawn_cell).has(lever["cell"]):
+				_go(scene, lever["cell"])
+				scene._on_lever(str(lever["id"]))
+				fans += 1
+	scene._reveal_map()
+	_go(scene, area.cache_in("c4")["cell"])
+	scene._on_cache("c4")
+	scene.free()
+	CoopWalkers.leave_area(me)
+	got = _gain(GameState, me, was)
+	var from_map: int = 0 if fans == 0 else 3
+	if fans != area.levers.size() or got != { "spelunking": fans, "bypass": fans, "suit_ops": fans * 2, "navigation": from_map, "scavenging": 6 }:
+		problems.append("The vent maze (%d fans of %d) gave the host %s." % [fans, area.levers.size(), got])
+	# The drill hut's old standard: a rare find.
+	GameState.walk_areas[PolarCrawl.ID] = DRILL_HUT_OPEN.duplicate(true)
+	scene = _scene(PolarCrawl.ID)
+	CoopWalkers.enter_area(me, PolarCrawl.ID)
+	was = _xp(GameState, me)
+	_go(scene, scene.area.cache_in("c2")["cell"])
+	scene._on_cache("c2")
+	scene.free()
+	CoopWalkers.leave_area(me)
+	got = _gain(GameState, me, was)
+	if got != { "scavenging": 1, "archaeology": 1 }:
+		problems.append("The drill hut's rare find gave the host %s." % [got])
+
+
+func test_the_host_s_own_runs_pay_what_they_always_did() -> String:
+	# Everything a save holds goes back as it was.
+	var held: Dictionary = {}
+	for field: String in GameState.SAVED_FIELDS + GameState.SAVED_LATER + (["walk_heaters"] as Array[String]):
+		var value: Variant = GameState.get(field)
+		held[field] = value.duplicate(true) if value is Array or value is Dictionary else value
+	var held_guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	GameState.player_skill_xp = {}
+	var problems: Array[String] = []
+	_host_runs(problems)
+	for field: String in held:
+		GameState.set(field, held[field])
+	FarmCommands.guest = held_guest
+	CoopWalkers.forget()
+	WalkPuzzles.forget()
+	return "\n".join(problems)

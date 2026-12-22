@@ -19,6 +19,7 @@ signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
+signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
@@ -30,6 +31,7 @@ signal chet_changed  # Give or Take, part 1: Chet on the radio
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
 signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
+signal coffee_book_changed  # The Ice Point's orders book (slice 425)
 signal groundfall_changed  # The laundry pod (slice 416)
 signal sticks_changed  # B Shift (slice 420)
 signal barrel_changed  # First Barrel (slice 385)
@@ -471,6 +473,11 @@ var prospect_log: Dictionary = {}
 ## { "s", "side", "held", "yaw", "day" } (NpcRounds.step). Only the host changes it
 ## (tick_npc_rounds); guests get it in the farm snapshot. Kestrel is in it only at the dome.
 var npc_rounds: Dictionary = {}
+## The iced coffee truck's drive: { "s", "held", "yaw", "clock", "hop_from", "hop_to" }
+## (CoffeeTruck.step). Only the host changes it (tick_coffee_truck); guests get it in the farm snapshot.
+var coffee_truck: Dictionary = {}
+var _truck_people: Array[Vector2] = []
+var _truck_vehicles: Array[Vector2] = []
 ## The rovers and walkers the figures step round, looked up every NPC_SCAN_S and not each frame.
 var _npc_vehicles: Array[Vector2] = []
 var _npc_people: Array[Vector2] = []
@@ -503,6 +510,13 @@ var maybe_state: Dictionary = MaybeCase.clean()
 var maybe_invited: bool = false
 var maybe_ending: String = ""  # "" until the form is signed, then a choice id (slice 379).
 var maybe_holder: String = ""  # Just for this visit (slice 376).
+## What the Hygrometer Said: what the players read, asked and settled, shown to everyone. The true
+## errors and the true night are the host's alone: FarmSync never sends hygro_secret.
+var hygro_state: Dictionary = HygrometerCase.clean()
+var hygro_secret: Dictionary = {}
+var hygro_stage: String:
+	get:
+		return HygrometerCase.stage_of(self)
 ## Roz's claim (slice 381): shown to everyone. The secret is the host's alone:
 ## FarmSync never sends it to a guest.
 var survey_state: Dictionary = SurveyCase.clean()
@@ -565,6 +579,10 @@ var transfer_state: Dictionary = {}
 var transfer_stage: String:
 	get:
 		return TransferCase.stage_of(self)
+## The Ice Point's book of the day (slice 425): { day, next, served: { player: n } }. Host-run, saved.
+var coffee_book: Dictionary = {}
+## Host only, not saved: open tickets { number: { player, day, taken_ms, until_ms } }.
+var _coffee_tickets: Dictionary = {}
 var door_stage: String:
 	get:
 		return DoorGrease.stage_of(self)
@@ -1138,6 +1156,145 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
 	return got
+
+
+# --- The Ice Point (slice 425): the host decides every order and every sale ---------------
+
+## Why `who` cannot use the hatch now, or "". With `needs_truck` (a new order, a coffee) the
+## truck must be serving and `who` on foot at its hatch; handing in an order taken before
+## needs neither, so walking off or the truck leaving never costs anybody their pay.
+func _coffee_hatch_problem(who: String, needs_truck: bool) -> String:
+	if FarmCommands.guest:
+		return "Only the host decides what Posy pours."
+	if who == MANAGER_ID or robots.has(who) or who not in players_present():
+		return CoffeeOrders.say("closed")
+	var pose: Dictionary = coffee_truck_pose()
+	if needs_truck and not bool(pose.get("serving", false)):
+		return CoffeeOrders.say("closed")
+	if needs_truck:
+		var walkers: Node = _walkers()
+		if walkers != null:
+			if not walkers.is_out_on_farm(who):
+				return CoffeeOrders.say("far")
+			var spot: Vector3 = walkers.spot(walkers.out[who])
+			if Vector2(spot.x, spot.z).distance_to(pose.get("hatch", Vector2.ZERO)) > CoffeeOrders.reach_m():
+				return CoffeeOrders.say("far")
+	return ""
+
+
+## Starts a new day's book and drops tickets from other days or past their time.
+func _coffee_sweep() -> void:
+	var today: int = GameClock.get_day_index()
+	if int(coffee_book.get("day", -1)) != today:
+		coffee_book = { "day": today, "next": int(coffee_book.get("next", 1)), "served": {} }
+		coffee_book_changed.emit()
+	var now: int = Time.get_ticks_msec()
+	for number: Variant in _coffee_tickets.keys():
+		var ticket: Dictionary = _coffee_tickets[number]
+		if int(ticket["day"]) != today or now >= int(ticket["until_ms"]):
+			_coffee_tickets.erase(number)
+
+
+func _coffee_forget(player_id: String) -> void:
+	for number: Variant in _coffee_tickets.keys():
+		if str(_coffee_tickets[number]["player"]) == player_id:
+			_coffee_tickets.erase(number)
+
+
+func _coffee_served_by(who: String) -> int:
+	return int((coffee_book.get("served", {}) as Dictionary).get(who, 0))
+
+
+func _coffee_served_all() -> int:
+	var total: int = 0
+	for count: Variant in (coffee_book.get("served", {}) as Dictionary).values():
+		total += int(count)
+	return total
+
+
+## Whether any ticket is open now (the truck waits for it, a little: CoffeeTruck's order_hold_s).
+func coffee_order_open() -> bool:
+	if FarmCommands.guest:
+		return false
+	_coffee_sweep()
+	return not _coffee_tickets.is_empty()
+
+
+## Host: `player_id` asks Posy for the next customer. { ok, number, day, left } (left = paid
+## orders still open to them today after this one) or { ok: false, reason }. One open ticket per
+## player: asking again hands back the same one. A number goes to one player and is never used again.
+func coffee_take_order(player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var why: String = _coffee_hatch_problem(who, true)
+	if why != "":
+		return { "ok": false, "reason": why }
+	_coffee_sweep()
+	var today: int = int(coffee_book["day"])
+	for number: Variant in _coffee_tickets.keys():
+		if str(_coffee_tickets[number]["player"]) == who:
+			return { "ok": true, "number": int(number), "day": today, "left": _coffee_room(who) }
+	if _coffee_room(who) <= 0:
+		return { "ok": false, "reason": CoffeeOrders.say("limit") }
+	var number: int = int(coffee_book["next"])
+	coffee_book["next"] = number + 1
+	var now: int = Time.get_ticks_msec()
+	_coffee_tickets[number] = { "player": who, "day": today, "taken_ms": now, "until_ms": now + int(CoffeeOrders.ticket_s() * 1000.0) }
+	coffee_book_changed.emit()
+	return { "ok": true, "number": number, "day": today, "left": _coffee_room(who) }
+
+
+## How many more orders `who` may take today: the player's and the farm's limits, each open
+## ticket counted as if paid (so a payment is never refused by a limit).
+func _coffee_room(who: String) -> int:
+	var mine: int = _coffee_served_by(who)
+	for ticket: Dictionary in _coffee_tickets.values():
+		if str(ticket["player"]) == who:
+			mine += 1
+	return mini(CoffeeOrders.per_player_day() - mine, CoffeeOrders.per_farm_day() - _coffee_served_all() - _coffee_tickets.size())
+
+
+## Host: `player_id` hands in the pour for ticket `number`. `poured` is the level after each step,
+## in mL, as text ("100,300": CoffeeOrders.pour_text; a command carries no lists of numbers). { ok, pay, tip, in_spec } or { ok: false, reason }. The ticket is gone before anything is
+## paid, so one order pays once; a second hand-in, another player's number or a bad pour pays nothing.
+func coffee_serve(number: int, day: int, poured: String, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var why: String = _coffee_hatch_problem(who, false)
+	if why != "":
+		return { "ok": false, "reason": why }
+	_coffee_sweep()
+	var ticket: Dictionary = _coffee_tickets.get(number, {})
+	if ticket.is_empty() or str(ticket["player"]) != who or int(ticket["day"]) != day or day != int(coffee_book["day"]):
+		return { "ok": false, "reason": "That order is not yours to serve." }
+	_coffee_tickets.erase(number)
+	var ordered: Dictionary = CoffeeOrders.order(world_seed, day, number)
+	var levels: Array = CoffeeOrders.parse_pour(poured)
+	if not CoffeeOrders.poured_ok(ordered, levels):
+		return { "ok": false, "reason": "That pour did not make sense." }
+	if float(Time.get_ticks_msec() - int(ticket["taken_ms"])) < CoffeeOrders.min_serve_s() * 1000.0:
+		return { "ok": false, "reason": "Posy is still pouring." }
+	if _coffee_served_by(who) >= CoffeeOrders.per_player_day() or _coffee_served_all() >= CoffeeOrders.per_farm_day():
+		return { "ok": false, "reason": CoffeeOrders.say("limit") }
+	var paid: Dictionary = CoffeeOrders.pay(ordered, levels)
+	(coffee_book["served"] as Dictionary)[who] = _coffee_served_by(who) + 1
+	add_credits(int(paid["pay"]))
+	coffee_book_changed.emit()
+	return { "ok": true, "pay": int(paid["pay"]), "tip": int(paid["tip"]), "in_spec": bool(paid["in_spec"]) }
+
+
+## Host: `player_id` buys an iced coffee. "" if it is sold (the price is taken; the buyer's own
+## machine adds the speed buff), else why not.
+func coffee_buy(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why: String = _coffee_hatch_problem(who, true)
+	if why != "":
+		return why
+	var price: int = CoffeeOrders.iced_price()
+	if credits < price:
+		return CoffeeOrders.say("poor")
+	add_credits(-price)
+	return ""
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -1275,6 +1432,7 @@ func _ready() -> void:
 	GameClock.time_advanced.connect(_on_time_advanced)
 	GameClock.clock_ran.connect(_tick_molt)
 	GameClock.clock_ran.connect(_on_clock_ran_npc_rounds)
+	GameClock.clock_ran.connect(_on_clock_ran_coffee_truck)
 	GameClock.day_started.connect(_on_day_started)
 	GameClock.night_passing.connect(_post_bedtime_forecast)
 	GameClock.day_started.connect(_on_day_started_regrow.unbind(1))
@@ -1453,13 +1611,14 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
+	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"exposure_tier", "exposure_calm_mornings", "tagged_instruments",
+	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
@@ -1471,14 +1630,15 @@ const NOT_SAVED: Array[String] = [
 	"chet_stage",
 	"transfer_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
+	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
-	"_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 ]
 
 
@@ -1808,6 +1968,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var ending_problem := MaybeCase.ending_save_problem(data["maybe_ending"], data.get("maybe_state", MaybeCase.clean()))
 		if ending_problem != "":
 			return ending_problem
+	if data.has("hygro_state") and HygrometerCase.problem(data["hygro_state"]) != "":
+		return HygrometerCase.problem(data["hygro_state"])
+	if data.has("hygro_secret") and HygrometerCase.secret_problem(data["hygro_secret"]) != "":
+		return HygrometerCase.secret_problem(data["hygro_secret"])
 	if data.has("survey_state") and SurveyCase.problem(data["survey_state"]) != "":
 		return SurveyCase.problem(data["survey_state"])
 	if data.has("survey_secret") and SurveyCase.secret_problem(data["survey_secret"]) != "":
@@ -1827,6 +1991,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return DoorGrease.problem(data["door_state"])
 	if data.has("transfer_state") and TransferCase.problem(data["transfer_state"]) != "":
 		return TransferCase.problem(data["transfer_state"])
+	if data.has("coffee_book") and CoffeeOrders.book_problem(data["coffee_book"]) != "":
+		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
 		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
@@ -2225,6 +2391,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	sentinel_sighted = false
 	player_places.clear()
 	_fish_bites.clear()
+	_coffee_tickets.clear()
 	_fish_last_bite.clear()
 	_in_transit.clear()
 	_prune_cold()
@@ -2279,6 +2446,8 @@ func farm_from_dict(data: Dictionary) -> String:
 	_announce_larder_harvest(GameClock.get_day_index())
 	larder_changed.emit()
 	maybe_changed.emit()
+	hygro_changed.emit()
+	hygro_quests()
 	survey_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
@@ -2406,6 +2575,8 @@ func put_farm(data: Dictionary) -> void:
 			survey_secret = {}
 		elif field == "chet_secret" and FarmCommands.guest:
 			chet_secret = {}
+		elif field == "hygro_secret" and FarmCommands.guest:
+			hygro_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
 			door_secret = {}
 		elif field == "substrate_stock":
@@ -2439,6 +2610,8 @@ func put_farm(data: Dictionary) -> void:
 			trade_log = TradeRules.clean_log(value)
 		elif field == "npc_rounds":
 			npc_rounds = NpcRounds.clean(value)
+		elif field == "coffee_truck":
+			coffee_truck = CoffeeTruck.clean(value)
 		elif field == "prospect_log":
 			prospect_log = TradeRules.clean_log(value)
 		elif field == "trade_day":
@@ -2718,12 +2891,12 @@ func instrument_name(instrument_id: String, full: bool = false) -> String:
 
 
 ## Name to show for a calibration record's `performed_by`: "You" for the local
-## player (and for records made before ids), otherwise the id itself.
-## Other players' display names come with co-op.
+## player (and for records made before ids), another player's own name (CoopUI.player_name),
+## or the id itself for the manager and the robots.
 func performer_name(performed_by: String) -> String:
 	if performed_by == "" or performed_by == local_player_id or performed_by == LEGACY_LOCAL_PERFORMER:
 		return LEGACY_LOCAL_PERFORMER
-	return performed_by
+	return CoopUI.player_name(performed_by, self) if performed_by.begins_with("player_") else performed_by
 
 
 ## Uncertainty budget for calibrating `instrument_id` against its standard
@@ -8531,6 +8704,7 @@ func forget_place(player_id: String) -> void:
 	_track_cold(player_id, was)
 	if not FarmCommands.guest and bad_air_until.erase(player_id):
 		mine_changed.emit()
+	_coffee_forget(player_id)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
@@ -9730,6 +9904,8 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		return TunnelRecall.cost(0, 0)  # the host decides and applies it
 	var who: String = performer_name(_player(player_id))
 	var leaving: String = player_id if player_id != "" else local_player_id
+	if who == LEGACY_LOCAL_PERFORMER and CoopSession.players.size() > 1:
+		who = CoopUI.player_name(leaving, self)  # friends read this phone line too: to them "You" is wrong
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
@@ -9757,7 +9933,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	# rescue back down). While someone is still recorded or in transit there it stays.
 	if _nobody_on_the_trip():
 		bring_rover_home()  # lent: home; field: released with its scoped emit
-	post_phone(TunnelRecall.text("rescue_text") % who.to_lower())
+	post_phone(TunnelRecall.text("rescue_text") % (who.to_lower() if who == LEGACY_LOCAL_PERFORMER else who))
 	var line: String
 	if bill["credits"] == 0 and bill["ore"] == 0:
 		line = TunnelRecall.text("cost_none_text") % who
@@ -11078,6 +11254,10 @@ func molt_pause_causes() -> PackedStringArray:
 	return causes
 
 
+## What holds a molt when the displays read fine: no instrument, amount or direction.
+const UNSETTLED: String = "she isn't settled"  # [PLACEHOLDER]
+
+
 ## Why nothing molts while a climate instrument is tagged, or "". It comes before any climate
 ## check, so it says nothing about how the tagged one reads.
 func climate_tag_reason() -> String:
@@ -11092,8 +11272,30 @@ func climate_tag_reason() -> String:
 func molt_pause_reason() -> String:
 	if climate_tag_reason() != "":
 		return climate_tag_reason()
-	var causes: PackedStringArray = molt_pause_causes()
+	return _out_of_range(molt_pause_causes())
+
+
+static func _out_of_range(causes: PackedStringArray) -> String:
 	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
+
+
+## What a screen may say holds a tank's molt ("" is the main tank). molt_pause_reason() and
+## enclosure_pause_reason() go by the true climate; this names a cause only when that instrument's
+## display shows it too. Otherwise the spider is the clue (SpiderMood) and the words stay vague.
+func shown_pause_reason(species_id: String = "") -> String:
+	var main: bool = species_id == ""
+	var why: String = molt_pause_reason() if main else enclosure_pause_reason(species_id)
+	var causes: PackedStringArray = molt_pause_causes() if main else _enclosure_causes(species_id)
+	if why == "" or why != _out_of_range(causes):
+		return why  # nothing holds it, a tag, or a value not set
+	var shown: PackedStringArray = []
+	for row: Array in [["temperature", THERMOMETER_ID, "temp_tolerance_c"], ["humidity", HYGROMETER_ID, "humidity_tolerance_pct"]]:
+		var sensor: DriftingSensor = get_sensor(row[1])
+		var reads_out: bool = (sensor.get_observed_band() == DriftingSensor.Band.OUT_OF_TOLERANCE if main
+			else not _tolerates(species_id, row[2], sensor.observed_error))
+		if row[0] in causes and reads_out:
+			shown.append(row[0])
+	return UNSETTLED if shown.is_empty() else _out_of_range(shown)
 
 
 func is_spool_ready() -> bool:
@@ -11196,7 +11398,7 @@ func _award_bed_xp(who: String) -> void:
 ## "MOLT  40 %", what pauses it, or that the spool is ready.
 func molt_text() -> String:
 	var away: String = Pairing.busy_reason(self, String(dome_species_id))
-	return _molt_line(molt_progress, molt_stage, away if away != "" else molt_pause_reason())
+	return _molt_line(molt_progress, molt_stage, away if away != "" else shown_pause_reason())
 
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
@@ -11339,6 +11541,71 @@ func npc_pose(id: String) -> Dictionary:
 	# The detour first: a change of detour remaps the state it then reads.
 	var detour: Dictionary = npc_detour(id)
 	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
+
+
+func _on_clock_ran_coffee_truck(delta_days: float) -> void:
+	tick_coffee_truck(delta_days * GameClock.seconds_per_day)
+
+
+## Host: drives the iced coffee truck on by `seconds` of the running clock. Guests never do:
+## theirs comes in the farm snapshot. A jump of the clock (sleep) is caught by the next tick.
+func tick_coffee_truck(seconds: float) -> void:
+	if FarmCommands.guest or not is_finite(seconds) or seconds <= 0.0:
+		return
+	# Read every tick: a place half a second old is up to 2 m behind the truck.
+	_truck_people.clear()
+	_truck_vehicles.clear()
+	for rover_id: String in farm_rover_ids():
+		if rover_is_away(rover_id):
+			continue
+		var at: Variant = _rover_pose_now(rover_id)
+		if at is Vector3 and (at as Vector3).is_finite():
+			_truck_vehicles.append(Vector2((at as Vector3).x, (at as Vector3).z))
+	var out: Variant = _walkers().get("out")
+	if out is Dictionary:
+		for pose: Variant in (out as Dictionary).values():
+			if pose is Array and (pose as Array).size() >= 3 and (pose[0] is float or pose[0] is int) and (pose[2] is float or pose[2] is int) \
+					and is_finite(float(pose[0])) and is_finite(float(pose[2])):
+				_truck_people.append(Vector2(float(pose[0]), float(pose[2])))
+	coffee_truck = CoffeeTruck.step(coffee_truck, GameClock.elapsed_days, seconds, _truck_people, _truck_vehicles, _npc_farm_places(), coffee_order_open(), GameClock.seconds_per_day)
+
+
+## Where the truck is: { "at": Vector2, "yaw", "s", "lift", "driving", "held", "hopping", "stop",
+## "serving": bool, "hatch": Vector2 } (CoffeeTruck.pose); {} when the route cannot be built.
+func coffee_truck_pose() -> Dictionary:
+	return CoffeeTruck.pose(coffee_truck, GameClock.get_hour())
+
+
+## { "now": text, "next": text } for the timetable posts and the hatch sign.
+func coffee_truck_status() -> Dictionary:
+	var pose: Dictionary = coffee_truck_pose()
+	var list: Array[Dictionary] = CoffeeTruck.stops()
+	if pose.is_empty() or list.is_empty():
+		return { "now": "", "next": "" }
+	var here: Dictionary = {}
+	var ahead: Dictionary = {}
+	var day_now: float = CoffeeTruck.day_hour(GameClock.elapsed_days)
+	for stop: Dictionary in list:
+		if stop["id"] == pose["stop"]:
+			here = stop
+	# Held up or hopping on the road it is still on its way to the stop its pose names.
+	var parked: bool = bool(pose["serving"]) or not (bool(pose["driving"]) or bool(pose["held"]) or bool(pose["hopping"]))
+	for i: int in list.size():
+		if list[i]["id"] == pose["stop"]:
+			ahead = list[(i + 1) % list.size()] if parked else list[i]
+	var now_text: String = "Driving to %s" % str(here.get("name", ""))
+	if here.get("id", "") == CoffeeTruck.HOME and parked:
+		now_text = "Home for the night at %s" % str(here.get("name", ""))
+	elif bool(pose["serving"]):
+		now_text = "Parked at %s until %s" % [str(here["name"]), _truck_clock(float(here["until"]))]
+	elif bool(pose["hopping"]):
+		now_text = "Hopping out of the way"
+	var next_text: String = "Next: %s, about %s" % [str(ahead.get("name", "")), _truck_clock(float(ahead.get("arrive", 0.0)))] if not ahead.is_empty() and day_now >= 0.0 else ""
+	return { "now": now_text, "next": next_text }
+
+
+static func _truck_clock(hour: float) -> String:
+	return CoffeeTruck.clock_text(hour)
 
 
 func _tick_molt(delta_days: float) -> void:
@@ -13065,17 +13332,21 @@ func enclosure_humidity_reading(species_id: String) -> float:
 func enclosure_pause_reason(species_id: String) -> String:
 	if climate_tag_reason() != "":
 		return climate_tag_reason()
-	var causes: PackedStringArray = []
-	if is_in_service(THERMOMETER_ID):
-		if is_nan(_species_number(species_id, "ideal_temp_c")):
-			return "temperature not set"
-		if not _tolerates(species_id, "temp_tolerance_c", get_sensor(THERMOMETER_ID).error):
-			causes.append("temperature")
+	if is_in_service(THERMOMETER_ID) and is_nan(_species_number(species_id, "ideal_temp_c")):
+		return "temperature not set"
 	if is_nan(enclosure_humidity(species_id)):
 		return "humidity not set"
+	return _out_of_range(_enclosure_causes(species_id))
+
+
+## As molt_pause_causes(), by the species' own tolerances.
+func _enclosure_causes(species_id: String) -> PackedStringArray:
+	var causes: PackedStringArray = []
+	if is_in_service(THERMOMETER_ID) and not _tolerates(species_id, "temp_tolerance_c", get_sensor(THERMOMETER_ID).error):
+		causes.append("temperature")
 	if not _tolerates(species_id, "humidity_tolerance_pct", hygrometer.error):
 		causes.append("humidity")
-	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
+	return causes
 
 
 ## False too if the tolerance isn't set.
@@ -13104,7 +13375,7 @@ func enclosure_text(species_id: String) -> String:
 		return ""
 	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
-		away if away != "" else enclosure_pause_reason(species_id))
+		away if away != "" else shown_pause_reason(species_id))
 	var bed: String = substrate_line(species_id)
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
@@ -16676,6 +16947,44 @@ func downstream_old_one(choice: String, player_id: String = "") -> String:
 	return DownstreamCase.choose_ending(self, choice, _player(player_id))
 
 
+# --- What the Hygrometer Said: Greenhouse Four --------------------------------------
+
+## Host: its quest may be offered or move on at once.
+func hygro_quests() -> void:
+	if FarmCommands.guest or hygro_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, HygrometerCase.QUESTS):
+		quests_changed.emit()
+
+
+func hygro_open(player_id: String = "") -> Dictionary:
+	return HygrometerCase.open(self, _player(player_id))
+
+
+func hygro_clue(id: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.clue(self, _player(player_id), id)
+
+
+func hygro_check(point: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.check(self, _player(player_id), point)
+
+
+func hygro_tie(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.tie(self, _player(player_id), answer)
+
+
+func hygro_fix(way: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.fix(self, _player(player_id), way)
+
+
+func hygro_cause(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.name_cause(self, _player(player_id), answer)
+
+
+func hygro_catch(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.catch_it(self, _player(player_id), answer)
+
+
 # --- Orin's five survey pins (slice 406) ----------------------------------------
 
 func survey_sight(player_id: String = "") -> Dictionary:
@@ -17256,7 +17565,9 @@ func larder_crate(player_id: String = "") -> String:
 	var held: int = whole_spools_of(LARDER_SPECIES)
 	if held < LARDER_COLONY_SIZE:
 		return "Lin needs %d Orbital Silk-Spinner spools to crate; the farm holds %d." % [LARDER_COLONY_SIZE, held]
-	var why: String = enclosure_pause_reason(String(LARDER_SPECIES))
+	var why: String = shown_pause_reason(String(LARDER_SPECIES))
+	if why == UNSETTLED:
+		return "Lin will not crate a colony that isn't settled."  # [PLACEHOLDER]
 	if why != "":
 		return "Lin will not crate a colony outside its climate band: %s." % why
 	larder_state["crate"] = "sealed"
