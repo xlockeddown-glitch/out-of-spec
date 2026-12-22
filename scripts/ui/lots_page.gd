@@ -155,7 +155,7 @@ func _build_deed(left: Control) -> void:
 	var paper := VBoxContainer.new()
 	paper.add_theme_constant_override(&"separation", 8)
 	_deed.add_child(paper)
-	for row: Array in [["title", 24], ["item", 16], ["name", 46], ["by", 18], ["comes", 18], ["more", 16]]:
+	for row: Array in [["title", 24], ["item", 16], ["name", 46], ["by", 18], ["comes", 18], ["landing", 18], ["more", 16]]:
 		var words: Label = ScopeTheme.label("", ScopeTheme.CARD_INK if row[0] != "more" else ScopeTheme.CARD_INK_MUTED, row[1])
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if row[0] in ["title", "name"]:
@@ -441,6 +441,9 @@ func _show_deed(record: Dictionary) -> void:
 	_deed_lines["name"].text = record["name"]
 	_deed_lines["by"].text = OwnMoon.signed_text(GameState, record)
 	_deed_lines["comes"].text = OwnMoon.line("deed_here" if here else "deed_comes") % SP811.integer(int(record["arrives_day"]))
+	var first: Dictionary = OwnMoon.first_landing(record)
+	_deed_lines["landing"].visible = not first.is_empty()
+	_deed_lines["landing"].text = OwnMoon.line("deed_landing") % SP811.integer(int(first.get("day", 0)))
 	_deed_lines["more"].text = OwnMoon.line("deed_when") % OwnMoon.clock_text(OwnMoon.overhead_hour(false)) if here else OwnMoon.line("deed_wait")
 	_show_rock(record["rock"])
 	_set_plate(record["name"])

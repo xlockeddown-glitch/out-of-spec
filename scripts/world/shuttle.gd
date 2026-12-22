@@ -18,6 +18,9 @@ const MOONS: Array[String] = [PHOBOS, DEIMOS]
 const BELT: String = "asteroid_belt"
 const OUTER_MOONS: String = "outer_moons"
 const HAULS: Array[String] = [BELT, OUTER_MOONS]
+## The farm's own moon (OwnMoon, part 2): a zone id as well. No moon of the timetable and no long haul:
+## it has a booking of its own (GameState.book_own_moon), and only is_away_place() says yes to it.
+const OWN: String = "own_moon"
 ## A window counts as open from its start to just before its end, whatever a
 ## float did to the clock on the way (in game hours).
 const EPSILON_H: float = 0.000001
@@ -67,10 +70,10 @@ static func is_moon(moon: String) -> bool:
 	return moon in MOONS
 
 
-## True for a moon or a long haul's place: anywhere the shuttle takes a traveller who is then away
+## True for a moon, a long haul's place or the farm's own moon: anywhere the shuttle takes a traveller who is then away
 ## from the farm (the moon-only guards cover moons alone; a haul's place is not a moon).
 static func is_away_place(place: String) -> bool:
-	return is_moon(place) or is_long_haul(place)
+	return is_moon(place) or is_long_haul(place) or place == OWN
 
 
 ## The ZoneData id a day trip to `place` (a moon) goes to, or &"" when `place` is not
@@ -235,6 +238,9 @@ static func trip_shape_problem(trip: Variant) -> String:
 			return "has a long haul that is not an expedition"
 		if not ZoneData.has_zone(StringName(place)):
 			return "has a long haul to a place with no zone"
+	elif place == OWN:
+		if row.has("expedition") or not ZoneData.is_playable(StringName(place)):
+			return "has a trip to the farm's own moon that is no day trip"
 	elif not is_moon(place) or not ZoneData.is_playable(StringName(place)):
 		return "has a moon with no hub"
 	elif row.get("expedition") == true and place != DEIMOS:

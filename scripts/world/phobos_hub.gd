@@ -371,7 +371,7 @@ func _add_scatter() -> void:
 
 
 func _build_walker() -> void:
-	camera = IsoCamera.new()
+	camera = _new_camera()
 	camera.name = "IsoCamera"
 	camera.ortho_size_m = 24.0
 	add_child(camera)
@@ -390,6 +390,11 @@ func _build_walker() -> void:
 	camera.target = walker
 	camera.current = true
 	MoonWalkers.join(self, _room, walker, walker.model)
+
+
+## The farm's own moon has one that shows the whole of it (OwnMoonHub).
+func _new_camera() -> IsoCamera:
+	return IsoCamera.new()
 
 
 ## The room of the moon this is, as CoopWalkers.moon_rooms has it: who else is in it shows here.
