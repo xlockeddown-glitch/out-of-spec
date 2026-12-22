@@ -417,7 +417,7 @@ static func _dish(shapes: DecorLook.Shapes, at: Vector3, dish_id: String) -> voi
 				var out: float = 0.03 * sqrt(bit + 0.3)
 				shapes.ball(at + Vector3(cos(around) * out, 0.095 - out * 0.5, sin(around) * out), Vector3.ONE * 0.075, [WOOD_PALE, MARS_DARK, LEAF_PALE][bit % 3])
 		_:
-			var broth: Color = { "soup": OCHRE, "stew": MARS_DARK, "curry": Color("#B9893A") }.get(tier, CREAM)
+			var broth: Color = { "soup": OCHRE, "stew": MARS_DARK, "curry": Color("#B9893B") }.get(tier, CREAM)
 			shapes.rod(at + Vector3(0, 0.05, 0), 0.13, 0.08, BLUE)
 			shapes.rod(at + Vector3(0, 0.088, 0), 0.118, 0.012, broth)
 			for bit: int in 5:

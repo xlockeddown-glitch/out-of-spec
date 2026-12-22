@@ -16,7 +16,7 @@ const MARS := DecorLook.MARS
 const MARS_DARK := DecorLook.MARS_DARK
 const LEAF := DecorLook.LEAF
 const LAMP := DecorLook.LAMP
-const LEAF_PALE := Color("#7FA35A")
+const LEAF_PALE := Color("#7FA35B")
 const CLAY := Color("#A8623F")
 const PLUM := Color("#6E4358")
 const PLUM_PALE := Color("#94677C")
@@ -36,7 +36,7 @@ const STEEL_DARK := Color("#6F7780")
 ## Backs of books, in the order they stand.
 const BOOKS: Array[Color] = [PLUM, OCHRE, BLUE, CREAM, MARS_DARK, LEAF, BLUE_PALE, WOOD_PALE, PLUM_PALE, STONE]
 ## What a mounted fish is painted in, by its place in the fish list.
-const FISH: Array[Color] = [Color("#7E8E9C"), Color("#A9875C"), Color("#B9A9C4"), Color("#8F9A6B"), Color("#C9B79A"), Color("#6C7FA3"), Color("#B0785A")]
+const FISH: Array[Color] = [Color("#7E8E9C"), Color("#A9875C"), Color("#B9A9C4"), Color("#8F9A6B"), Color("#C9B79B"), Color("#6C7FA3"), Color("#B0785B")]
 ## A rod with this turn has its end toward you, and one with ALONG lies from left to right.
 const FACING := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
 const ALONG := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))

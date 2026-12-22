@@ -183,7 +183,7 @@ static func _divider(shapes: DecorLook.Shapes) -> void:
 ## It hangs from the ceiling, and a round of light on the floor shows where nothing else can stand.
 static func _chandelier(shapes: DecorLook.Shapes) -> void:
 	for ring: int in 3:
-		shapes.rod(Vector3(0, 0.003 + ring * 0.002, 0), 0.64 - ring * 0.13, 0.006, [Color("#9A7A55"), Color("#B08E65"), Color("#C6A47A")][ring])
+		shapes.rod(Vector3(0, 0.003 + ring * 0.002, 0), 0.64 - ring * 0.13, 0.006, [Color("#9A7A55"), Color("#B08E65"), Color("#C6A47B")][ring])
 	shapes.rod(Vector3(0, 2.3, 0), 0.015, 0.5, BRASS)
 	shapes.rod(Vector3(0, 2.53, 0), 0.09, 0.04, BRASS)
 	shapes.ball(Vector3(0, 2.02, 0), Vector3(0.16, 0.2, 0.16), BRASS)
@@ -354,7 +354,7 @@ static func _throw(shapes: DecorLook.Shapes) -> void:
 static func _steam_gauges(shapes: DecorLook.Shapes) -> void:
 	for pipe: Array in [[Vector3(-0.64, -0.3, 0.05), Vector3(0.64, -0.3, 0.05)], [Vector3(-0.45, -0.3, 0.05), Vector3(-0.45, 0.42, 0.05)],
 			[Vector3(0.02, -0.44, 0.05), Vector3(0.02, 0.1, 0.05)], [Vector3(0.46, -0.3, 0.05), Vector3(0.46, 0.2, 0.05)], [Vector3(-0.45, 0.38, 0.05), Vector3(0.24, 0.38, 0.05)]]:
-		_bar(shapes, pipe[0], pipe[1], 0.03, Color("#A8714A"))
+		_bar(shapes, pipe[0], pipe[1], 0.03, Color("#A8714B"))
 	for joint: Vector3 in [Vector3(-0.45, -0.3, 0.05), Vector3(0.02, -0.3, 0.05), Vector3(0.46, -0.3, 0.05), Vector3(-0.45, 0.38, 0.05), Vector3(0.24, 0.38, 0.05)]:
 		shapes.ball(joint, Vector3.ONE * 0.1, BRASS)
 	_dial(shapes, Vector3(-0.4, 0.1, 0.09), 0.23, -0.9)
@@ -475,7 +475,7 @@ static func _hearth(shapes: DecorLook.Shapes) -> void:
 		shapes.rod(Vector3(0, 0.11 + log * 0.035, 0), 0.045, 0.66, WOOD_DARK, Basis(Vector3.UP, around) * FACING)
 	for flame: Array in [[0.0, 0.0, 0.44, 0.15], [0.14, 0.05, 0.3, 0.12], [-0.13, 0.08, 0.32, 0.12], [0.03, -0.15, 0.27, 0.11], [-0.04, 0.17, 0.22, 0.1]]:
 		_crystal(shapes.lit(), Vector3(flame[0], 0.13, flame[1]), flame[2], flame[3], Color("#FFC777"))
-	shapes.lit().rod(Vector3(0, 0.1, 0), 0.32, 0.03, Color("#E0935A"))
+	shapes.lit().rod(Vector3(0, 0.1, 0), 0.32, 0.03, Color("#E0935B"))
 	var top := Vector3(0, 1.08, 0)
 	for leg: int in 3:
 		var around: float = leg * TAU / 3.0 - PI * 0.5
