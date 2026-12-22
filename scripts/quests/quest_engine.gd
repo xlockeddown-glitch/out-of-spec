@@ -535,18 +535,31 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 	return moved
 
 
-## On a load: a step's `base` is never more than the farm's own count now. An older save can hold a
-## larger one, from when the step also counted rows it no longer does (a robot's), and the player
-## would have to make up the difference before anything showed.
+## On a load: a step's `base` is never more than leaves what the step has shown, out of the count
+## now. An older save can hold a larger one, from when the step also counted rows it no longer does
+## (a robot's, the Manager's), and the player would have to make up the difference before anything
+## more showed. The farm's quests, and each player's own.
 static func settle_bases(farm: Node, present: Array[String]) -> void:
 	for quest: Dictionary in quests():
-		var entry: Dictionary = farm.quest_state.get(str(quest.get("id", "")), {})
-		if entry.is_empty() or int(entry["done"]) >= 0 or data_problem(quest) != "":
+		var id: String = str(quest.get("id", ""))
+		if data_problem(quest) != "":
 			continue
-		for step: Variant in quest["steps"]:
-			var step_id: String = str(step.get("id", ""))
-			if (entry["base"] as Dictionary).has(step_id) and str(step.get("check", "")) in COUNTING:
-				entry["base"][step_id] = mini(int(entry["base"][step_id]), check_value(farm, step, present))
+		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM:
+			_settle_entry(farm, quest, farm.quest_state.get(id, {}), present, "")
+			continue
+		for player: String in farm.player_quest_state:
+			_settle_entry(farm, quest, farm.player_quest_state[player].get(id, {}), [player] as Array[String], player)
+
+
+static func _settle_entry(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String) -> void:
+	if entry.is_empty() or int(entry["done"]) >= 0:
+		return
+	for step: Variant in quest["steps"]:
+		var step_id: String = str(step.get("id", ""))
+		if (entry["base"] as Dictionary).has(step_id) and str(step.get("check", "")) in COUNTING:
+			# What a player brought from another farm (`carried`) was never in the count here.
+			var shown_here: int = int(entry["shown"].get(step_id, 0)) - int((entry.get("carried", {}) as Dictionary).get(step_id, 0))
+			entry["base"][step_id] = clampi(check_value(farm, step, present, owner) - maxi(shown_here, 0), 0, int(entry["base"][step_id]))
 
 
 ## Whether a quest that has just been offered finds an `ever` step done and has words for it.
