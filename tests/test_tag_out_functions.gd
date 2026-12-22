@@ -191,6 +191,8 @@ func test_the_larder_reference_needs_an_untagged_unit() -> String:
 				_tag(farm, id)
 			if farm._larder_reference_ready(kinds):
 				return "%s: a tagged unit must not serve as the reference." % kind
+			if not farm._larder_reference(kinds, true) in ids:
+				return "%s: Odalys should name the tagged unit." % kind
 			for id: String in ids:
 				_untag(farm, id)
 			if not farm._larder_reference_ready(kinds):
@@ -332,6 +334,8 @@ func test_a_tagged_fuel_gauge_blanks_the_dip_comparison_and_the_warnings() -> St
 		dipped = farm.dip_fuel_tank(rid, HOST)
 		if not dipped is Dictionary or not is_nan(float(dipped["gauge"])) or not str(dipped["text"]).contains(TagOut.TAG):
 			return "Tagged, the dip should still read the tank but give the gauge no opinion: '%s'" % [dipped]
+		if dipped["band"] != -1:
+			return "Tagged, the dip still answers with the gauge's band."
 		if absf(float(dipped["liters"]) - 9.25) > 0.01:
 			return "The dipstick should still read the tank: %s" % dipped["liters"]
 		why = _untag(farm, farm.FUEL_GAUGE_ID)

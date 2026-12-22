@@ -333,6 +333,19 @@ func test_the_dome_shows_no_reading_and_no_band_for_a_tagged_hygrometer() -> Str
 		return "" if value.text == live else "Off again it reads '%s', not '%s'." % [value.text, live])
 
 
+func test_an_open_catch_cup_blanks_when_someone_tags_the_hygrometer() -> String:
+	return await _panel(func(view: TagOutUI) -> String:
+		var cup := CatchCupUI.new()
+		view.add_child(cup)
+		cup.open()
+		var live: String = cup._reading.text
+		GameState.set_tag_out(HYGRO, true)
+		if not cup._reading.text.ends_with(TagOut.NO_READING) or cup._band.text != TagOut.TAG:
+			return "Tagged, the open cup shows '%s', '%s'." % [cup._reading.text, cup._band.text]
+		GameState.set_tag_out(HYGRO, false)
+		return "" if cup._reading.text == live else "Off again it shows '%s'." % cup._reading.text)
+
+
 func test_the_cab_light_shows_no_band_for_tagged_steering() -> String:
 	return await _panel(func(view: TagOutUI) -> String:
 		var light := CabReadout.new()

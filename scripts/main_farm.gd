@@ -1164,6 +1164,7 @@ func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
 func _on_drift_changed(drift_deg: float, band: int) -> void:
 	_hud.set_drift(drift_deg, band)
 	if GameState.is_tagged(GameState.STEERING_ID):
+		_last_band = DriftingSensor.Band.IN_BAND  # so it is said afresh once the tag is off
 		return
 	if band == DriftingSensor.Band.OUT_OF_TOLERANCE and _last_band != band:
 		_hud.push_log("SYS: steering exceeds MPE ±%.2f°" % _rover.steering.mpe)

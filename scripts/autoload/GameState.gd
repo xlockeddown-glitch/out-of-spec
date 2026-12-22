@@ -9941,7 +9941,7 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 		line += " They agree."
 	else:
 		line += " It reads %s %s." % [SP811.number(absf(off), 2) + " L", "high" if off > 0.0 else "low"]
-	var band: int = get_sensor(FUEL_GAUGE_ID).get_observed_band()
+	var band: int = -1 if is_nan(gauge) else get_sensor(FUEL_GAUGE_ID).get_observed_band()
 	_count_quest_action(who, FUEL_DIP_COUNT)
 	post_phone(line)
 	return { "liters": dipped, "gauge": gauge, "text": line, "band": band }
@@ -16742,6 +16742,9 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 		return problem
 	var kinds: Array = LARDER_REFERENCE_KINDS[instrument]
 	if not _larder_reference_ready(kinds):
+		var tagged: String = _larder_reference(kinds, true)
+		if tagged != "":
+			return TagOut.refusal(self, tagged)
 		var names: Array[String] = []
 		for kind: String in kinds:
 			names.append(instrument_name(kind))
@@ -16761,12 +16764,17 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 
 
 func _larder_reference_ready(kinds: Array) -> bool:
+	return _larder_reference(kinds, false) != ""
+
+
+## The first calibrated unit of these kinds that is (or is not) tagged, or "".
+func _larder_reference(kinds: Array, tagged: bool) -> String:
 	var day: int = GameClock.get_day_index()
 	for id: String in unit_ids():
 		var unit: DriftingSensor = sensors[id]
-		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day) and not is_tagged(id):
-			return true
-	return false
+		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day) and is_tagged(id) == tagged:
+			return id
+	return ""
 
 
 func larder_all_calibrated() -> bool:
