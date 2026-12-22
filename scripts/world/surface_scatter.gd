@@ -796,8 +796,13 @@ func _mesh_of(kind: StringName) -> Mesh:
 	if soft != null:
 		_meshes[kind] = soft
 		return soft
-	var mesh: PrimitiveMesh
+	var mesh: Mesh
 	match recipe[0]:
+		# Plants, dirt and ice are cubes like the models beside them. Glass keeps its sharp faces.
+		Shape.CYLINDER when kind == &"scrub" and not CuteLook.enabled():
+			mesh = VoxelShapes.stub(size, 0.6)
+		Shape.PRISM when kind != &"glass_shard" and not CuteLook.enabled():
+			mesh = VoxelShapes.ridge(size)
 		Shape.PRISM when cute_shard:
 			var pebble := SphereMesh.new()
 			pebble.radius = minf(size.x, size.z) * 0.5
@@ -825,7 +830,7 @@ func _mesh_of(kind: StringName) -> Mesh:
 	material.vertex_color_use_as_albedo = not cute_shard
 	if cute_shard:
 		material.albedo_color = Color("#A094C6")
-	mesh.material = material
+	mesh.surface_set_material(0, material)
 	_meshes[key] = mesh
 	return mesh
 

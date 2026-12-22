@@ -19,6 +19,8 @@ const SKIRT_M: float = 0.5
 
 
 static func lift(world: Node3D) -> void:
+	# Both looks: the ground rises under the sinkhole and used to bury half of its flat discs.
+	_lift_sinkhole(world)
 	if not CuteLook.enabled():
 		return
 	_raise(world.get_node_or_null("BramBay/Visual"), BAY_LIFT_M)
@@ -31,7 +33,6 @@ static func lift(world: Node3D) -> void:
 		_raise(world.get_node_or_null("LabQuarterDressing/Pad_%d" % i), LAB_STEP_M * i)
 		_raise(world.get_node_or_null("LabQuarterDressing/Antenna_%d" % i), LAB_STEP_M * i)
 	_lift_maybe_base(world.get_node_or_null("MaybeShedEntrance"))
-	_lift_sinkhole(world)
 	_lift_ice_ramp(world.get_node_or_null("IceRamp"))
 
 
