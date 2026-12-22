@@ -36,6 +36,8 @@ const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contra
 ## that counts towards it. So a host's phone and a joining guest's say the same.
 const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
 	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
+## [PLACEHOLDER] Before an opening quest that is guided with nothing pinned, where a pin says PINNED.
+const NEXT: String = "NEXT"
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
@@ -376,6 +378,7 @@ func _ready() -> void:
 	GameState.recal_changed.connect(_refresh_exposure)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.farm_loaded.connect(_refresh_pinned)
+	GameState.tractor_job_changed.connect(_refresh_pinned)
 	GameState.farm_loaded.connect(_refresh_loom)
 	QuestPin.add_listener(_refresh_pinned)
 	_refresh_pinned()
@@ -402,6 +405,8 @@ func _exit_tree() -> void:
 		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
 	if GameState.farm_loaded.is_connected(_refresh_pinned):
 		GameState.farm_loaded.disconnect(_refresh_pinned)
+	if GameState.tractor_job_changed.is_connected(_refresh_pinned):
+		GameState.tractor_job_changed.disconnect(_refresh_pinned)
 	if GameState.farm_loaded.is_connected(_refresh_loom):
 		GameState.farm_loaded.disconnect(_refresh_loom)
 
@@ -422,12 +427,12 @@ func _on_credibility_changed(_points: int) -> void:
 	_refresh_pinned()
 
 
-## Shows the locally pinned quest's title and current step under the clock row,
-## or hides the line when nothing is pinned or it is not in the player's OPEN list.
+## Shows the locally pinned quest's title and current step under the clock row, or in the first
+## days the next opening quest's (QuestGuide.suggested), or hides the line when there is neither.
 func _refresh_pinned() -> void:
 	if _pinned_label == null:
 		return
-	var pinned_id: String = QuestPin.pinned()
+	var pinned_id: String = QuestGuide.guided(GameState, GameState.local_player_id)
 	if pinned_id == "":
 		_pinned_label.hide()
 		return
@@ -435,7 +440,7 @@ func _refresh_pinned() -> void:
 	for row: Dictionary in lists.get(QuestLog.OPEN, []):
 		if str(row.get("id", "")) == pinned_id:
 			var step: String = QuestLog.step_text(row)
-			_pinned_label.text = PlayerText.glue("PINNED: %s%s" % [str(row.get("title", "")), "" if step == "" else " - " + step])
+			_pinned_label.text = PlayerText.glue("%s: %s%s" % ["PINNED" if pinned_id == QuestPin.pinned() else NEXT, str(row.get("title", "")), "" if step == "" else " - " + step])
 			_pinned_label.show()
 			return
 	_pinned_label.hide()

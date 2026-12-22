@@ -80,7 +80,7 @@
       "offer": { "when": "day_at_most", "day": 2, "unless_taken": "thirsty_probe" },
       "offer_line": "npcs/lin/quests/read_the_probe_offer",
       "steps": [
-        { "id": "read", "text": "On foot, walk up to the soil probe in the plot and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "[PLACEHOLDER] On foot, walk up to the soil probe just outside the plot, on its south side, and look at what it says.", "prompt": "interact",
           "check": "counter", "counter": "read_probe" }
       ],
       "rewards": { "credits": 25, "lab_xp": 25, "phone": "npcs/lin/quests/read_the_probe_done" }
@@ -1020,7 +1020,7 @@
       "steps": [
         { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
           "check": "counter", "counter": "till", "ever": true },
-        { "id": "read", "text": "On foot, walk up to the soil probe in the plot and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "[PLACEHOLDER] On foot, walk up to the soil probe just outside the plot, on its south side, and look at what it says.", "prompt": "interact",
           "check": "counter", "counter": "read_probe", "ever": true }
       ],
       "rewards": { "credits": 40, "lab_xp": 0, "phone": "npcs/masa/quests/masa_public_lease_done" }

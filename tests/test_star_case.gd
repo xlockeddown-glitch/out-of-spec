@@ -706,3 +706,18 @@ func test_the_map_knows_both_stands() -> String:
 		return "The quest's places should be the two stands."
 	var steps: Dictionary = DataManager.get_value(&"quest_places", "steps/" + StarCase.QUEST_ID, {})
 	return "" if steps.get("ship") == "star_stand" and steps.get("datum") == "colony_datum" and steps.size() == 4 else "Each step should have its place: %s" % [steps]
+
+
+## Gil lends the scope until the answer, not for one night: the words say so, and so does the next day.
+func test_the_scope_is_lent_for_as_long_as_it_takes() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var why: String = _borrow(farm, walkers)
+		if why != "":
+			return why
+		GameClock.elapsed_days += 2.0
+		if not bool(StarCase.view(farm).lent):
+			return "Two days on, the scope is no longer lent."
+		for text: Variant in DataManager.get_raw(&"who_is_lost").values():
+			if "for the night" in str(text):
+				return "A line lends it for one night: %s" % text
+		return "")

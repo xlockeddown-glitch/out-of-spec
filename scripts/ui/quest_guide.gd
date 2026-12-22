@@ -2,6 +2,7 @@ class_name QuestGuide
 extends PanelContainer
 ## Which Way: while a quest is pinned, a small arrow beside the phone's PINNED line that
 ## points, on this screen, to where its current step is done, with the place and how far.
+## With nothing pinned, the first days' quests are guided by themselves (`suggested`).
 ## Where a step is done is data/quest_places.json; a step with no place has no arrow, and
 ## one on the `finds` list, where finding it is the puzzle, never gets one.
 ##
@@ -86,6 +87,7 @@ func _ready() -> void:
 	QuestPin.add_listener(_refresh_place)
 	GameState.quests_changed.connect(_refresh_place)
 	GameState.farm_loaded.connect(_refresh_place)
+	GameState.tractor_job_changed.connect(_refresh_place)
 	_refresh_place()
 
 
@@ -210,13 +212,31 @@ static func _errand(me: Vector2) -> Dictionary:
 
 # --- The pinned quest's step -------------------------------------------------------
 
-## The place of the step `player_id`'s pinned quest is at, as the PINNED line shows it, or "".
-static func pinned_place(farm: Node, player_id: String) -> String:
+## The quest `player_id` is guided through: the one they pinned while it is open, else `suggested`.
+static func guided(farm: Node, player_id: String) -> String:
 	var id: String = QuestPin.pinned()
-	if id == "":
+	return id if id != "" and _is_open(farm, player_id, id) else suggested(farm, player_id)
+
+
+## The first of the opening quests (data/quest_places.json) that is open and that the player has not
+## unpinned, or "". Off with "Show the way", and not before the host's tractor runs: that errand has its own arrow.
+static func suggested(farm: Node, player_id: String) -> String:
+	if not GameSettings.show_the_way() or (farm.tractor_job < GameState.TRACTOR_JOB_DONE and player_id == GameState.HOST_PLAYER_ID):
 		return ""
-	var open: Array = QuestLog.of(farm, player_id)[QuestLog.OPEN]
-	if not open.any(func(row: Dictionary) -> bool: return row["id"] == id):
+	for id: Variant in DataManager.get_value(TABLE, "opening", []):
+		if not QuestPin.declined(str(id)) and _is_open(farm, player_id, str(id)):
+			return str(id)
+	return ""
+
+
+static func _is_open(farm: Node, player_id: String, id: String) -> bool:
+	return (QuestLog.of(farm, player_id)[QuestLog.OPEN] as Array).any(func(row: Dictionary) -> bool: return row["id"] == id)
+
+
+## The place of the step `player_id`'s guided quest is at, as the phone's quest line shows it, or "".
+static func pinned_place(farm: Node, player_id: String) -> String:
+	var id: String = guided(farm, player_id)
+	if id == "":
 		return ""
 	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
 	var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
@@ -251,6 +271,9 @@ static func problems(table: Dictionary) -> Array[String]:
 			out.append("place %s is nowhere" % id)
 		if person != "" and not STANDING.has(person) and not NpcRounds.has(person):
 			out.append("place %s: nobody is called %s" % [id, person])
+	for id: Variant in table.get("opening", []):
+		if not DataManager.has_record(&"quests", str(id), "quests"):
+			out.append("opening: no quest %s" % id)
 	for part: String in ["steps", "finds"]:
 		var quests: Dictionary = table.get(part, {})
 		for quest_id: String in quests:
