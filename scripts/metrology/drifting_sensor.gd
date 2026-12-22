@@ -46,6 +46,8 @@ var spec_confidence_pct: float = 0.0
 ## Standards only: expanded uncertainty on the standard's certificate, and its k.
 var certificate_uncertainty: float = 0.0
 var certificate_k: float = 2.0
+## Standards only: the value the certificate is stated at, in `error_unit` (0 = the data gives none).
+var certified_at: float = 0.0
 ## Starting calibration interval in days (0 = the global initial interval).
 var initial_interval_days: int = 0
 ## Standards only: 0 = owned from the start; 1+ = bought from Bram (section 1.7).
@@ -173,6 +175,7 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 		sensor.spec_confidence_pct = float(confidence)
 	sensor.certificate_uncertainty = DataManager.get_number(CONFIG_TABLE, base + "/certificate_uncertainty", 0.0)
 	sensor.certificate_k = DataManager.get_number(CONFIG_TABLE, base + "/certificate_k", 2.0)
+	sensor.certified_at = DataManager.get_number(CONFIG_TABLE, base + "/certified_at", 0.0)
 	sensor.initial_interval_days = int(DataManager.get_number(CONFIG_TABLE, base + "/initial_interval_days", 0.0))
 	sensor.tier = int(DataManager.get_number(CONFIG_TABLE, base + "/tier", 0.0))
 	sensor.standard_sensitivity = DataManager.get_number(CONFIG_TABLE, base + "/standard_sensitivity", 1.0)

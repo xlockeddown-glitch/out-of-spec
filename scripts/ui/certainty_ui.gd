@@ -87,7 +87,7 @@ func _ready() -> void:
 		button.custom_minimum_size = Vector2(150, 52)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.set_meta(&"station_key", key)
-		button.pressed.connect({ "folder": _turn_page, "notebook": _open_notebook, "close": close }[key])
+		button.pressed.connect({ "folder": _turn_page, "notebook": _open_notebook, "crates": _open_crates, "radio": _open_radio, "close": close }[key])
 		footer.add_child(button)
 		_footer.append(button)
 	get_viewport().size_changed.connect(_fit)
@@ -104,6 +104,8 @@ func _title() -> String:
 
 ## The footer's buttons. Focus starts on one only when there is nothing else.
 func _footer_keys() -> Array[String]:
+	if GameState.errands_stage != "":
+		return ["folder", "notebook", "crates", "close"]
 	return ["folder", "notebook", "close"]
 
 
@@ -296,6 +298,19 @@ func _open_notebook() -> void:
 	var scene: Node = get_parent()
 	free_now()
 	ChetRadioUI.open_for(scene)
+
+
+## Chet's guesses, once he is a courier; and back from them.
+func _open_crates() -> void:
+	var scene: Node = get_parent()
+	free_now()
+	ChetErrandsUI.open_for(scene)
+
+
+func _open_radio() -> void:
+	var scene: Node = get_parent()
+	free_now()
+	CertaintyUI.open_for(scene)
 
 
 ## Out of the tree at once, so another panel can open in its place.

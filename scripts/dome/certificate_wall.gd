@@ -165,6 +165,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 	var behalf: Dictionary = OnBehalfCase.wall(farm)
 	if not behalf.is_empty():
 		entries.append({ "id": "stamp_on_behalf", "kind": "stamp", "title": behalf.title, "day": behalf.day, "_order": 2, "_index": stamps.size() })
+	var crates: Dictionary = ChetErrands.wall(farm)
+	if not crates.is_empty():
+		entries.append({ "id": "stamp_chet_crates", "kind": "stamp", "title": crates.title, "day": crates.day, "_order": 2, "_index": stamps.size() + 1 })
 	var island: Dictionary = CollapseCase.wall(farm)
 	if not island.is_empty():
 		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })

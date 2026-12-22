@@ -127,6 +127,16 @@ func test_the_totals_come_from_the_data() -> String:
 		return "" if shown == logs and logs > 0 else "%d crew logs shown of %d." % [shown, logs])
 
 
+## A fish that bites only at some times says when, or the page sends a player to an empty river.
+func test_a_fish_hint_says_when_it_bites() -> String:
+	return await _on_a_new_farm(func() -> String:
+		for want: Array in [["long_night_burbot", "in winter, after dark"], ["stormglass_eel", "in a dust storm"], ["silt_sturgeon", "in the lake"]]:
+			var hint: String = str(_row(Notebook.FISH, want[0])["text"])
+			if not hint.ends_with(", %s." % want[1]):
+				return "The hint for %s should end with '%s': %s" % [want[0], want[1], hint]
+		return "" if not str(_row(Notebook.FISH, "canal_chub")["text"]).contains(",") else "A fish that always bites needs no time.")
+
+
 ## A hint may name a place. It must not name anything the notebook still hides.
 func test_no_hint_names_what_it_hides() -> String:
 	return await _on_a_new_farm(func() -> String:

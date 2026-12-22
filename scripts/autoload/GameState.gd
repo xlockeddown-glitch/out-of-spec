@@ -49,6 +49,7 @@ signal debris_judged_changed
 signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 or 2
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
+signal fish_market_changed  # fish_market changed: a catch was sold
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
 signal prospecting_changed  # prospect_log changed (slice 328B)
 ## Slice 331 hook: a dish chosen to show off at home (display_dish). Nothing places it yet.
@@ -676,6 +677,10 @@ var collapse_stage: String:
 var on_behalf_stage: String:
 	get:
 		return OnBehalfCase.stage_of(self)
+## Chet's crates to OIRM and back (ChetErrands), in the same state.
+var errands_stage: String:
+	get:
+		return ChetErrands.stage_of(self)
 ## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
 var certainty_log: Array[Dictionary]:
 	get:
@@ -1208,6 +1213,9 @@ var fish_bags: Dictionary = {}
 ## the once-only XP sources each player was paid { player: { source: true } }. Saved.
 var fish_next_id: int = 0
 var fish_paid: Dictionary = {}
+## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
+## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
+var fish_market: Dictionary = {}
 ## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
 ## (t = when, in msec), and when each player last had one.
 var _fish_bites: Dictionary = {}
@@ -1385,6 +1393,16 @@ func coffee_buy(player_id: String = "") -> String:
 		return CoffeeOrders.say("poor")
 	add_credits(-price)
 	return ""
+
+
+## Host: sells one fish from the player's own bag, or with no `fish_id` every one of that kind but
+## the best. `expected` is how many fish the player was shown: any other number is refused.
+## Returns { ok, reason, credits, sold }; a guest takes the `sold` ids out of its own copy
+## (Fishing.apply_sale). By kind, since a guest may not send a long list (CoopSession.plain_arguments).
+func sell_fish(species_id: String, fish_id: String, expected: int, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "reason": "Only the host sells fish.", "credits": 0, "sold": [] }
+	return Fishing.sell(self, _player(player_id), species_id, fish_id, expected)
 
 
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
@@ -1714,6 +1732,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
+	"fish_market",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
@@ -1732,7 +1751,7 @@ const NOT_SAVED: Array[String] = [
 	"transfer_stage",
 	"credential_stage",
 	"certainty_stage", "certainty_log",
-	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
+	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
@@ -2107,6 +2126,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
 		return CertaintyCase.problem(data["certainty_state"])
+	if ChetErrands.trip_problem(data) != "":
+		return ChetErrands.trip_problem(data)
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
 		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
@@ -4510,7 +4531,9 @@ func _answer_mood_quest(quest_id: String, player_id: String, accept: bool) -> St
 	return NpcMoods.answer_offer(self, quest_id, _player(player_id), accept)
 
 
-func npc_gift(npc_id: String, crop_id: String, player_id: String = "") -> String:
+## Host: one gift a day to a character: a crop from the farm's bin, or a dish from the giver's
+## own hands. No id is both, so looking `item_id` up tells which. "" or why not.
+func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can give gifts."
 	var problem: String = npc_reach_problem(npc_id, player_id)
@@ -4521,14 +4544,21 @@ func npc_gift(npc_id: String, crop_id: String, player_id: String = "") -> String
 		return "Only players can give gifts."
 	if NpcMoods.gifted_today(self, npc_id, who):
 		return "You have already given a gift today."
-	if crop(crop_id).is_empty():
+	if not Cooking.recipe(item_id).is_empty():
+		if not _take_dish(item_id, who):
+			return "You have no %s." % Cooking.dish_name(item_id)
+		NpcMoods.record_gift(self, npc_id, item_id, who)
+		_award_xp("gift_npc", who)
+		cooking_changed.emit()
+		return ""
+	if crop(item_id).is_empty():
 		return "Unknown crop."
 	for index: int in harvest_bin.size():
 		var entry: Dictionary = harvest_bin[index]
-		if entry.has("gift_id") or entry.get("crop_id", "") != crop_id or int(entry.get("advance", 0)) > 0:
+		if entry.has("gift_id") or entry.get("crop_id", "") != item_id or int(entry.get("advance", 0)) > 0:
 			continue
 		harvest_bin.remove_at(index)
-		NpcMoods.record_gift(self, npc_id, crop_id, who)
+		NpcMoods.record_gift(self, npc_id, item_id, who)
 		_award_xp("gift_npc", who)
 		crops_changed.emit()
 		return ""
@@ -4714,6 +4744,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_skill_xp.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
 			fish_paid.erase(player_id)
@@ -7441,6 +7472,7 @@ func _on_day_started(day: int) -> void:
 	_note_dawn_soil()
 	CertaintyCase.dawn(self, day)
 	OnBehalfCase.dawn(self, day)
+	ChetErrands.dawn(self, day)
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
@@ -8176,11 +8208,30 @@ func _trip_is_open(index: int) -> bool:
 	return true
 
 
+## What OIRM charges to take a standard today, and the day it would be back.
+func oirm_trip_fee() -> int:
+	return oirm_fee() + (0 if drop_pod_present else oirm_courier_surcharge())
+
+
+func oirm_trip_back() -> int:
+	var today: int = GameClock.get_day_index()
+	return next_audit_day(today) if drop_pod_present else today + oirm_courier_days()
+
+
 ## Sends a standard to OIRM. With the drop pod on the pad it rides the pod
 ## for the fee and comes back on the next audit pod. On any other day it goes
 ## by courier for the fee plus a surcharge and comes back a fixed number of
 ## days later. Returns { "ok", "reason", "return_day", "courier", "fee" }.
 func send_to_oirm(standard_id: String) -> Dictionary:
+	return _send_to_oirm(standard_id, false)
+
+
+## The same with Chet (ChetErrands): sooner, for a little more, one crate at a time.
+func send_with_chet(standard_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ChetErrands.send(self, player_id, standard_id)
+
+
+func _send_to_oirm(standard_id: String, chet: bool) -> Dictionary:
 	var sensor: DriftingSensor = get_sensor(standard_id)
 	if sensor == null or sensor.role != "standard":
 		return { "ok": false, "reason": "Only reference standards go to OIRM." }
@@ -8195,15 +8246,19 @@ func send_to_oirm(standard_id: String) -> Dictionary:
 		return { "ok": false, "reason": lab_gate_problem("oirm_account", "An OIRM account") }
 	# No pod on the pad: it goes by courier for a surcharge (Ryan, 2026-11-22).
 	var courier: bool = not drop_pod_present
-	var fee: int = oirm_fee() + (oirm_courier_surcharge() if courier else 0)
+	var fee: int = ChetErrands.fee(self) if chet else oirm_trip_fee()
+	if credits < fee and chet:
+		return { "ok": false, "reason": ChetErrands.line("no_fee", { "fee": SP811.integer(fee), "balance": SP811.integer(credits) }) }
 	if credits < fee:
 		return { "ok": false, "reason": "OIRM charges %s CR; balance %s CR." % [SP811.integer(fee), SP811.integer(credits)] }
 	add_credits(-fee)
 	var today: int = GameClock.get_day_index()
-	var return_day: int = today + oirm_courier_days() if courier else next_audit_day(today)
+	var return_day: int = ChetErrands.return_day(self) if chet else oirm_trip_back()
 	at_oirm[standard_id] = return_day
 	oirm_trips.append({ "standard_id": standard_id, "sent_day": today, "return_day": return_day, "courier": courier })
-	if courier:
+	if chet:
+		pass  # He says it at the bench, and has one line when he is back.
+	elif courier:
 		post_phone("OIRM: %s collected by courier. Fee %s CR (%s CR + %s CR courier). Back on day %d; nothing can be calibrated against it until then." % [
 			instrument_name(standard_id, true), SP811.integer(fee), SP811.integer(oirm_fee()),
 			SP811.integer(oirm_courier_surcharge()), return_day])
@@ -8218,6 +8273,7 @@ func _receive_oirm_returns(day: int) -> void:
 	for id: Variant in at_oirm.keys():
 		if int(at_oirm[id]) <= day:
 			oirm_calibrate(str(id), day)
+	ChetErrands.landed(self, day)
 	_receive_ice_core_returns(day)
 
 
@@ -12773,12 +12829,51 @@ func experiment_dish(ingredients: Array, player_id: String = "") -> Dictionary:
 func eat_dish(dish_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides what is eaten."
-	var held: Dictionary = dishes_held.get(_player(player_id), {})
-	if int(held.get(dish_id, 0)) <= 0:
+	if not _take_dish(dish_id, _player(player_id)):
 		return "You have no %s." % Cooking.dish_name(dish_id)
+	cooking_changed.emit()
+	return ""
+
+
+## Host: takes one dish from `who`'s hands. False when they hold none. The caller emits cooking_changed.
+func _take_dish(dish_id: String, who: String) -> bool:
+	var held: Dictionary = dishes_held.get(who, {})
+	if int(held.get(dish_id, 0)) <= 0:
+		return false
 	held[dish_id] = int(held[dish_id]) - 1
 	if int(held[dish_id]) <= 0:
 		held.erase(dish_id)
+	return true
+
+
+## The players who can take a plate from this one: with them in the dome, where the kitchen is.
+## The host has nobody's spot inside the dome, so being in there is within reach [PLACEHOLDER].
+func plate_friends(player_id: String = "") -> Array[String]:
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.DOME:
+		return []
+	var near: Array[String] = players_in(ZonePresence.DOME, players_present())
+	near.erase(who)
+	return near
+
+
+## Host: hands one dish to a friend within reach. Everyone reads the line. "" or why not,
+## and then the giver still has it.
+func give_dish(dish_id: String, friend_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host passes plates."
+	var who: String = _player(player_id)
+	if Cooking.recipe(dish_id).is_empty():
+		return "There is no such dish."
+	if friend_id == who:
+		return "You already have it."
+	if not friend_id in plate_friends(who):
+		return "They are not in the dome with you. You keep the plate." # [PLACEHOLDER]
+	if not _take_dish(dish_id, who):
+		return "You have no %s." % Cooking.dish_name(dish_id)
+	var theirs: Dictionary = dishes_held.get_or_add(friend_id, {})
+	theirs[dish_id] = int(theirs.get(dish_id, 0)) + 1
+	post_phone("%s hands %s a plate: %s." % [CoopUI.player_name(who, self), CoopUI.player_name(friend_id, self), Cooking.dish_name(dish_id)]) # [PLACEHOLDER]
 	cooking_changed.emit()
 	return ""
 

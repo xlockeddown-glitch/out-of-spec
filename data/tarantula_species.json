@@ -140,7 +140,7 @@
     "lag_reduction_pct": null,
     "output": "Mag-shielded thermal resin",
     "unlock": "Lets rovers operate inside the deep magnetic dead-zone cavern.",
-    "_climate_note": "[PLACEHOLDER] The set point of 34 C and 22 % RH is a playtest value, hot and dry like her vent; docs/canon.md leaves it open. The tolerances are the art bible's, and both are tighter than the dome instruments' own (0.5 C and 5 %).",
+    "_climate_note": "[PLACEHOLDER] The set point of 34 C and 22 % RH is a playtest value, hot and dry like her vent, kept by Ryan 2026-12-22. The tolerances are the art bible's, and both are tighter than the dome instruments' own (0.5 C and 5 %).",
     "_resin_note": "[PLACEHOLDER] The magnetic dead zone is not on the map. Until it is, one spool wraps the rover's pack against vent heat (GameState.wrap_rover_pack)."
   },
   {
