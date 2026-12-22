@@ -9501,7 +9501,8 @@ func _apply_basalt_knock(depth: int, player_id: String) -> void:
 	basalt_knocked = ZoneDepth.with_taken(basalt_knocked, ZoneDepth.ZONE, day, ZoneDepth.basalt_knock_id(depth, who))
 	if steering != null:
 		steering.add_usage(ZoneDepth.BASALT_KNOCK_M)
-	post_phone(ZoneDepth.basalt_knock_line(who))
+	var alone: bool = who == local_player_id and CoopSession.players.size() <= 1
+	post_phone(ZoneDepth.basalt_knock_line("" if alone else CoopUI.player_name(who, self)))  # friends read it too: to them "your" is wrong
 	lava_changed.emit()
 
 
