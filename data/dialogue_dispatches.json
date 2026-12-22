@@ -237,6 +237,11 @@
     },
     "lin": {
       "name": "Dr. Lin",
+      "pairing": {
+        "first_pair": "[PLACEHOLDER] Start with the Curlyhair and the Cobalt Sentinel. The one likes it dry, the other likes it damp, and there is a narrow bit in the middle where they get on.",
+        "no_second": "[PLACEHOLDER] The Curlyhair can't do this alone. A Cobalt Sentinel comes out by the sump in the thermal tunnels, some days.",
+        "hatched": "[PLACEHOLDER] They hatched! Tiny, all legs, and very sure of themselves. I counted the legs twice. I will probably count them again."
+      },
       "quests": {
         "thirsty_probe_offer": "Your irrigation thinks the bed is at 40 %. Your turnip disagrees. I trust the turnip.",
         "thirsty_probe_done": "Your probe is lying to you. Was. Better.",
@@ -384,6 +389,9 @@
     },
     "kestrel": {
       "name": "Kestrel",
+      "pairing": {
+        "bought": "[PLACEHOLDER] Good legs, good temper, and I know a warm place for every one. I was never here. Neither were they."
+      },
       "quests": {
         "a_quiet_crate_offer": "[PLACEHOLDER] So you made it out to Deimos. There is a warm crate on the pad that does not belong to OIRM and does not open for polite knocking. Take my proof, pop the latch, and keep whatever has eight legs inside. No certificate.",
         "a_quiet_crate_done": "[PLACEHOLDER] Latch off, stock moved, nobody filed a form. Keep the dome warm for it. We are square.",

@@ -65,6 +65,7 @@ const DATA_FILES: Dictionary = {
 	&"npc_rounds": "res://data/npc_rounds.json",
 	&"fish": "res://data/fish.json",
 	&"substrates": "res://data/substrates.json",
+	&"pairing": "res://data/pairing.json",
 	&"decor": "res://data/decor.json",
 	&"quest_places": "res://data/quest_places.json",
 }

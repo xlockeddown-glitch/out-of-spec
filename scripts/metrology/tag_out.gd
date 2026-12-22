@@ -18,8 +18,8 @@ const NO_READING: String = "--"
 ## What a player reads before and after tagging it: what waits, and that it comes back.
 ## Robot sensors are listed by their model [PLACEHOLDER wording].
 const STOPS: Dictionary = {
-	"hygrometer": "Molting stops in the dome and in every tank. No Sentinel can be caught. Spiders are safe and carry on when the tag is off.",
-	"terrarium_thermometer": "Molting stops in the dome and in every tank. Spiders are safe and carry on when the tag is off. The Larder cannot use it as a reference.",
+	"hygrometer": "Molting stops in the dome and in every tank. No Sentinel can be caught. No pairing can start; one under way goes on unread. Spiders are safe and carry on when the tag is off.",
+	"terrarium_thermometer": "Molting stops in the dome and in every tank. No pairing can start; one under way goes on unread. Spiders are safe and carry on when the tag is off. The Larder cannot use it as a reference.",
 	"dome_pressure": "No pressure holds on the dome door. The Larder cannot use it as a reference.",
 	"rover_steering_encoder": "No ore surveys and no claim lines. The heading readout goes blank. The rover still drives, and still pulls to one side if it did before.",
 	"rover_tire_pressure": "No tire pressure reading and no tire check. The rover still drives.",
