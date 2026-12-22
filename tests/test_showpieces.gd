@@ -171,13 +171,30 @@ func test_a_guest_buys_and_puts_up_through_the_host() -> String:
 	elif commands.execute("player_2", &"place_structure", [at, "fountain", 0]) != "":
 		problem = "A guest puts it up."
 	else:
-		# What the host sends when structures change is what the guest's list reads.
-		var sent: Array = FarmSync.SHOWN_BY[&"structures_changed"]
-		if not sent.has("showpieces"):
-			problem = "showpieces must be sent with structures_changed."
+		problem = _mirrored(gs, guest)
 	guest.free()
 	gs.free()
 	commands.free()
+	return problem
+
+
+## The guest's farm after the host's news: the same showpieces, and the panel is told of a sale.
+func _mirrored(gs: Node, guest: Node) -> String:
+	var was_guest: bool = FarmCommands.guest
+	var open: bool = SaveGame.farm_open
+	FarmCommands.guest = true
+	var problem: String = FarmSync.join(FarmSync.capture(gs), guest)
+	if problem == "" and (guest.showpieces != gs.showpieces or Showpieces.standing_at("fountain", guest.structures) == Structures.NO_ORIGIN):
+		problem = "Joining brings the host's showpieces: %s." % guest.showpieces
+	var told: Array[int] = [0]
+	guest.structures_changed.connect(func() -> void: told[0] += 1)
+	gs.buy_showpiece("the_click", ME)
+	if problem == "":
+		problem = FarmSync.update(FarmSync.capture(gs), guest)
+	if problem == "" and (not guest.showpieces.has("the_click") or told[0] != 1):
+		problem = "A sale alone reaches the guest and shows, told %d times: %s." % [told[0], guest.showpieces]
+	FarmCommands.guest = was_guest
+	SaveGame.farm_open = open
 	return problem
 
 
