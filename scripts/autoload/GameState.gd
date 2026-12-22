@@ -7607,7 +7607,22 @@ func _run_audit(day: int) -> void:
 	if lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		report["gold_border"] = true
 	audit_log.append(report)
+	shorten_old_audits()
 	audit_completed.emit(report)
+
+
+## How many of the newest audits keep every line [PLACEHOLDER].
+const WHOLE_AUDITS: int = 2
+## What only the day of an audit reads: the dome's toast and the phone. Most of a report's size.
+const AUDIT_DAY_ONLY: Array[String] = ["lines", "interlocks", "tire_check"]
+
+
+## Drops the line-by-line part of every audit but the newest WHOLE_AUDITS. The report stays,
+## with its day, verdict and total: they are counted, and hang on the certificate wall.
+func shorten_old_audits() -> void:
+	for i: int in audit_log.size() - WHOLE_AUDITS:
+		for key: String in AUDIT_DAY_ONLY:
+			audit_log[i].erase(key)
 
 
 ## True once AUD-1T's own tire gauge has been calibrated: the quest aud1t_gauge is done
