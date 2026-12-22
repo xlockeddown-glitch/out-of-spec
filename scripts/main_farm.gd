@@ -112,6 +112,7 @@ var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _barrel_site: BarrelSite  # slice 385
 var _claim_lines: ClaimLines
+const SURVEY_HINT_M: float = 60.0  # [PLACEHOLDER] how near the survey's next spot shows in the hint line
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
 var _claim_used: String = ""
 var _claim_asking: bool = false
@@ -261,6 +262,7 @@ func _ready() -> void:
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
+	$WorldView/WorldViewport/World.add_child(SurveyPins.new())  # slice 406: refreshes itself
 	_build_ice_ramp()
 	_build_valles_road()
 	_build_olympus_track()
@@ -735,7 +737,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _door_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _survey_target(), _door_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -923,6 +925,48 @@ func _barrel_target() -> Dictionary:
 		use.barrel = "load"
 		use.verb = MarmaladeRun.line("verb_load")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
+
+
+## Slice 406: E at one of Orin's crosses, a pin's foot, the mark or the open tin.
+func _survey_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not SurveyCase.open(GameState):
+		return {}
+	var use: Dictionary = SurveyCase.use_at(GameState.survey_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "survey": use["survey"]}
+
+
+func _use_survey(job: String) -> void:
+	var answer: Variant
+	match job:
+		"sight":
+			answer = await FarmCommands.request(&"survey_sight")
+		"foot":
+			answer = await FarmCommands.request(&"survey_look")
+		"dig":
+			answer = await FarmCommands.request(&"survey_dig")
+		_:
+			SurveyUI.open_for(self)
+			return
+	if not is_inside_tree():
+		return
+	_hud.push_log(WellUI.said_by(answer))
+	if job == "dig" and bool(GameState.survey_state.found):
+		SurveyUI.open_for(self)  # the page is worth reading at once
+
+
+## Which way the next cross or the mark is, for whoever is near it on foot or in their rover.
+func _survey_hint() -> String:
+	if not SurveyCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = SurveyCase.next_spot(GameState.survey_state, me)
+	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M:
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
 
 
 ## Slice 405: E on foot at the dome door, once Bram has asked about it.
@@ -1125,7 +1169,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(errand, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _survey_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -2081,6 +2125,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
+	elif event.is_action_pressed(&"interact") and str(verb_target().get("survey", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 406: Orin's survey pins
+		_use_survey(str(verb_target()["survey"]))
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()

@@ -16,6 +16,7 @@ const NO_SIGNAL: Array[String] = [
 	"river_secret",
 	"barrel_secret",  # The span error and true mass stay on the host (slice 385).
 	"marmalade_secret",  # Only the host sees the true pressure shift and drum contents (slice 394).
+	"survey_secret",  # Where Orin's pins really stand is the host's alone (slice 406).
 	"door_secret",  # Only the host knows the dome door's true leak (slice 405).
 	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
