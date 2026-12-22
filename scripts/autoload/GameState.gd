@@ -8065,8 +8065,8 @@ func _run_master_audit(day: int) -> void:
 						notes.append("JIG-3 SELF-QUARANTINE (credited, not a finding): %s %s out of tolerance; robot quarantined itself (no calibrations performed since last good check)." % [
 							robots[robot_id]["name"], s_name])
 					else:
-						notes.append("JIG-3 SELF-QUARANTINE (credited, not a finding): %s %s out of tolerance; robot quarantined %s calibration(s) as suspect: %s." % [
-							robots[robot_id]["name"], s_name, SP811.integer(suspect_list.size()), ", ".join(suspect_list)])
+						notes.append("JIG-3 SELF-QUARANTINE (credited, not a finding): %s %s out of tolerance; robot quarantined %s as suspect: %s." % [
+							robots[robot_id]["name"], s_name, _counted(suspect_list.size(), "calibration"), ", ".join(suspect_list)])
 				else:
 					findings.append("Finding: %s out of tolerance (%s × MPE)." % [
 						instrument_name(id), SP811.number(sensor.get_error_ratio(), 3)])
@@ -8118,8 +8118,8 @@ func _run_master_audit(day: int) -> void:
 			"cooldown_until": until,
 			"passed_day": -1,
 		}
-		post_phone("OIRM MASTER AUDIT FAILED (%s finding(s)). You may ask again on day %s." % [
-			SP811.integer(findings.size()), SP811.integer(until)])
+		post_phone("OIRM MASTER AUDIT FAILED (%s). You may ask again on day %s." % [
+			_counted(findings.size(), "finding"), SP811.integer(until)])
 		oirm_changed.emit()
 		return
 	if not tagged.is_empty():
@@ -8613,8 +8613,20 @@ func _recall_and_post(standard_id: String, standard_error: float, since_day: int
 	var names: PackedStringArray = []
 	for record: Dictionary in flagged:
 		names.append("%s (day %d)" % [instrument_name(record["instrument_id"]), record["day"]])
-	post_phone("RECALL: %d calibration(s) made with the %s are suspect%s. Redo them before the next audit." % [
-		flagged.size(), instrument_name(standard_id, true), (": " + ", ".join(names)) if not names.is_empty() else ""])
+	if names.is_empty():
+		post_phone("RECALL: no further calibration made with the %s is suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
+		return
+	post_phone("RECALL: %s made with the %s %s" % [_counted(names.size(), "calibration"), instrument_name(standard_id, true), _redo(names)])
+
+
+## "1 calibration", "3 calibrations".
+static func _counted(count: int, thing: String) -> String:
+	return "%s %s%s" % [SP811.integer(count), thing, "" if count == 1 else "s"]
+
+
+## The end of a recall line: which calibrations are suspect, and what to do.
+static func _redo(names: PackedStringArray) -> String:
+	return "%s suspect: %s. Redo %s before the next audit." % ["is" if names.size() == 1 else "are", ", ".join(names), "it" if names.size() == 1 else "them"]
 
 
 ## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
@@ -8661,8 +8673,8 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 		names.append("%s (day %s)" % [instrument_name(done["instrument_id"]), SP811.integer(done["day"])])
 	if names.is_empty():
 		return
-	post_phone("RECALL: %d calibration(s) %s did since the last good one of its %s are suspect: %s. Redo them before the next audit." % [
-		names.size(), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), ", ".join(names)])
+	post_phone("RECALL: %s %s did since the last good one of its %s %s" % [
+		_counted(names.size(), "calibration"), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), _redo(names)])
 	robots_changed.emit()
 
 
@@ -9601,7 +9613,8 @@ func _apply_basalt_knock(depth: int, player_id: String) -> void:
 	basalt_knocked = ZoneDepth.with_taken(basalt_knocked, ZoneDepth.ZONE, day, ZoneDepth.basalt_knock_id(depth, who))
 	if steering != null:
 		steering.add_usage(ZoneDepth.BASALT_KNOCK_M)
-	post_phone(ZoneDepth.basalt_knock_line(who))
+	var alone: bool = who == local_player_id and CoopSession.players.size() <= 1
+	post_phone(ZoneDepth.basalt_knock_line("" if alone else CoopUI.player_name(who, self)))  # friends read it too: to them "your" is wrong
 	lava_changed.emit()
 
 
@@ -17027,7 +17040,7 @@ func lin_crop_quote(crop_id: String, player_id: String = "") -> String:
 	var entry := { "crop_id": crop_id, "in_spec": true }
 	var full := lin_pays(entry, player_id)
 	entry["in_spec"] = false
-	return "%s: %d CR each in spec, %d CR off spec." % [crop(crop_id).name, full, lin_pays(entry, player_id)]
+	return "%s: %s CR each in spec, %s CR off spec." % [crop(crop_id).name, SP811.integer(full), SP811.integer(lin_pays(entry, player_id))]
 
 
 ## The base price, before any Agronomy bonus: what a quote may promise to a
@@ -17036,7 +17049,7 @@ func lin_base_quote(crop_id: String) -> String:
 	var entry := { "crop_id": crop_id, "in_spec": true }
 	var full := _lin_adjusted_price(entry)
 	entry["in_spec"] = false
-	return "%s: from %d CR each in spec, %d CR off spec (more with Agronomy)." % [crop(crop_id).name, full, _lin_adjusted_price(entry)]
+	return "%s: from %s CR each in spec, %s CR off spec (more with Agronomy)." % [crop(crop_id).name, SP811.integer(full), SP811.integer(_lin_adjusted_price(entry))]
 
 
 ## What Lin pays for one bin entry after taking out its seed advance.
@@ -17064,9 +17077,9 @@ func lin_bin_quote(player_id: String = "") -> String:
 			item += " (square)" if entry.get("square", false) else " (off spec)"
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
-		var line := "%s %d CR each" % [item, lin_net_pays(entry, player_id)]
+		var line := "%s %s CR each" % [item, SP811.integer(lin_net_pays(entry, player_id))]
 		if advance > 0:
-			line += " after the %d CR seed advance" % advance
+			line += " after the %s CR seed advance" % SP811.integer(advance)
 		if not prices.has(line):
 			prices.append(line)
 	return ", ".join(prices) + "."
