@@ -102,6 +102,7 @@ const REWARDS: Dictionary = {
 	"ore": { "crystal_ore": 2 },
 	"mineral": { "credits": 12 },
 	"sample": { "crystal_ore": 1, "credits": 4 },
+	"vent_sample": { "credits": 4 },
 }
 ## What the deep depths add to a find's pay [PLACEHOLDER]: per level below depth 3, a
 ## crystal ore on an ore find, 8 credits on a mineral, and on a sample a crystal ore every
@@ -109,7 +110,7 @@ const REWARDS: Dictionary = {
 const DEEP_ORE_PER_LEVEL: int = 1
 const DEEP_CREDITS_PER_LEVEL: int = 8
 const DEEP_SAMPLE_CREDITS_PER_LEVEL: int = 4
-const NAMES: Dictionary = { "ore": "crystal ore", "mineral": "a mineral", "sample": "a rock sample" }
+const NAMES: Dictionary = { "ore": "crystal ore", "mineral": "a mineral", "sample": "a rock sample", "vent_sample": "a vent sample" }
 ## What repairing a broken lift costs, from the farm's shared wallet and stock
 ## [PLACEHOLDER]. Taken once: the repair is for good.
 const LIFT_COST_CREDITS: int = 100
@@ -890,7 +891,7 @@ static func _is_find_id(text: String, zone: String = ZONE) -> bool:
 		for index: int in find_count(depth):
 			if text == find_id(index, depth):
 				return true
-	return false
+	return zone == ZONE and ZoneHazards.is_sample_id(text)
 
 
 # --- The saved lifts and deepest depths ------------------------------------------
