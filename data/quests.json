@@ -1031,7 +1031,29 @@
         {"id": "audit", "text": "Keep the lab running until the night before the next audit.", "check": "state_is", "state": "transfer_stage", "is": ["arrived", "resident"]},
         {"id": "kettle", "text": "The bench light in the dome is on. Go and see.", "check": "state_is", "state": "transfer_stage", "is": ["resident"]}
       ],
-      "rewards": {"quest_points": 1, "lab_xp": 1500} }
+      "rewards": {"quest_points": 1, "lab_xp": 1500} },
+    {
+      "id": "a_night_in_the_wind", "kind": "personal", "giver": "vance", "title": "A Night in the Wind", "scope": "player", "zone": "valles_marineris", "camp": "valles_marineris",
+      "gates": { "lab_level": 50 },
+      "offer": { "when": "counter", "counter": "reached_valles_marineris", "at_least": 1 },
+      "offer_line": "npcs/vance/quests/a_night_in_the_wind_offer",
+      "steps": [
+        { "id": "night", "text": "Park the rover at the Valles Marineris camp and go to bed there.",
+          "check": "counter", "counter": "camp_night_valles_marineris" }
+      ],
+      "rewards": { "xp_certificate": 50, "phone": "npcs/vance/quests/a_night_in_the_wind_done" }
+    },
+    {
+      "id": "stars_through_the_roof", "kind": "personal", "giver": "bram", "title": "Stars Through the Roof", "scope": "player", "zone": "olympus_caves", "camp": "olympus_caves",
+      "gates": { "lab_level": 55 },
+      "offer": { "when": "counter", "counter": "reached_olympus_caves", "at_least": 1 },
+      "offer_line": "npcs/bram/quests/stars_through_the_roof_offer",
+      "steps": [
+        { "id": "night", "text": "Park the rover at the Olympus Mons camp and go to bed there.",
+          "check": "counter", "counter": "camp_night_olympus_caves" }
+      ],
+      "rewards": { "xp_certificate": 55, "phone": "npcs/bram/quests/stars_through_the_roof_done" }
+    }
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
