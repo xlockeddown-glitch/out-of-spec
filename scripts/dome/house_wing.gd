@@ -14,6 +14,8 @@ signal opened
 
 ## Where the wing's ground floor starts, in dome space [PLACEHOLDER].
 const ORIGIN := Vector3(7.6, 0.0, -2.2)
+## The HOUSE sign sits this far west of the door, so the dome picture holds the whole word.
+const TITLE_X_M := -1.6
 ## One house grid cell, in metres [PLACEHOLDER].
 const CELL_M: float = 0.7
 ## Height of one storey, in metres [PLACEHOLDER].
@@ -149,6 +151,10 @@ func _apply_floor_visibility() -> void:
 	for root: Node3D in [_rooms_root, _pieces_root]:
 		for child: Node3D in root.get_children():
 			child.visible = not _viewing or int(child.get_meta(&"floor", 0)) <= _floor
+	# The room names belong to the top-down house view; from the dome they only peeked in at the edge.
+	for child: Node in _rooms_root.get_children():
+		if child is Label3D:
+			(child as Label3D).visible = _viewing and int(child.get_meta(&"floor", 0)) <= _floor
 
 
 ## Starts placing `piece_id` on `floor_idx` (the HOUSE panel's PLACE button).
@@ -316,7 +322,9 @@ func _build_door() -> void:
 	title.text = "HOUSE"
 	title.pixel_size = 0.004
 	title.font_size = 48
-	title.position = Vector3(-0.2, 2.7, 0)
+	# Slice 444: the door itself is east of the dome picture, so the sign hangs west of it, inside the picture.
+	title.position = Vector3(TITLE_X_M, 2.7, 0)
+	title.no_depth_test = true
 	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	door.add_child(title)
 	var click := Clickable.new()
