@@ -11,7 +11,8 @@ extends Node3D
 ##
 ## Read-only: no new save fields, commands, or protocol changes. Guests see the
 ## same wall from the synced `audit_log`, `quest_state`, and `lab_xp`.
-## Click or hover a frame to read its name and the day it was earned.
+## Click or hover a frame to read its name and the day it was earned. A click on a clean
+## audit's frame opens its report (AuditReportUI).
 
 signal inspected(text: String)
 
@@ -211,6 +212,12 @@ static func certificate_text(cert: Dictionary, extra: int = 0) -> String:
 	if extra > 0:
 		return "%s (+%s more)" % [base, SP811.integer(extra)]
 	return base
+
+
+## Which of audit_log a certificate is for (its id is "audit_<day>_<index>"), or -1.
+static func audit_index(cert: Dictionary) -> int:
+	var id: String = str(cert.get("id", ""))
+	return int(id.get_slice("_", 2)) if id.begins_with("audit_") else -1
 
 
 ## Rebuilds the wall when unlock status or the earned certificates change.
@@ -419,6 +426,10 @@ func _add_certificate(cert: Dictionary, at: Vector3, extra: int) -> void:
 	shape.shape = hit
 	click.add_child(shape)
 	click.clicked.connect(func() -> void: inspected.emit(text))
+	# A clean audit's certificate opens its report [PLACEHOLDER].
+	var audit: int = audit_index(cert)
+	if audit >= 0 and _farm == null:
+		click.clicked.connect(func() -> void: AuditReportUI.open_for(self, audit))
 	item.add_child(click)
 	add_child(item)
 

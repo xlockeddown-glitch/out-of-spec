@@ -83,6 +83,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Playtest note", "action": &"playtest_note", "pad": "Keyboard only" },
 		{ "verb": "This guide", "action": &"open_controls" },
 		{ "verb": "Actions menu", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
+		{ "verb": "Audit report (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Take a picture (in the actions menu)", "action": &"open_actions", "pad": ActionsMenuUI.CHORD_TEXT },
 		{ "verb": "Pick the button in focus", "action": &"ui_accept" },
 		{ "verb": "Close a panel", "action": &"ui_cancel" },

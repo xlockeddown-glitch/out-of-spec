@@ -136,6 +136,43 @@ static func _near(there: Vector3, at: Vector3) -> bool:
 static func layout(world_seed: int, depth: int, day: int) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
+	if depth >= DEEP_DEPTH:
+		var planned: Dictionary = planned_floor(IcePlans.plan_for(world_seed, depth, day), world_seed, depth, day)
+		if not planned.is_empty():
+			return planned
+	return old_layout(world_seed, depth, day)
+
+
+## `plan` (IcePlans) as depth `depth` on `day`, the layout with "plan" (its id) added, or {} when
+## the plan fails its check: every find placed, and the start, way up, hatch, lift, landing, chamber
+## middles and finds all on floor that joins up.
+static func planned_floor(plan: Dictionary, world_seed: int, depth: int, day: int) -> Dictionary:
+	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
+	var drawn: Dictionary = MinePlans.build(plan, base, depth)
+	var grid: PackedStringArray = drawn["grid"]
+	var rooms: Array[Rect2i] = drawn["rooms"]
+	var used: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, ZoneDepth.HATCH_CELL,
+			ZoneDepth.HATCH_CELL + Vector2i(0, 1), ZoneDepth.LIFT_CELL, ZoneDepth.LIFT_CELL + Vector2i(0, 1)]
+	var finds: Array = _finds(base, grid, rooms, used, depth)
+	if finds.size() != find_count():
+		return {}
+	var need: Array[Vector2i] = used.duplicate()
+	need.append(LANDING.get_center())
+	for room: Rect2i in rooms:
+		need.append(room.get_center())
+	for find: Dictionary in finds:
+		need.append(find["cell"])
+	if not MinePlans.joined(grid, need):
+		return {}
+	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
+			"finds": finds, "plan": drawn["plan"] }
+
+
+## The floor from before the plans: depth 1 as it always was, and below it the hash-carved caverns
+## (or the plain rooms when a cavern fails its check). Depths 2 to 4 only fall back to this.
+static func old_layout(world_seed: int, depth: int, day: int) -> Dictionary:
+	if depth < 1 or depth > MAX_DEPTH:
+		return {}
 	var deep: bool = depth >= DEEP_DEPTH
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
 	var cells: Array = _blank_cells()

@@ -8,7 +8,8 @@ extends Control
 ## key does, refusals included. On a keyboard it lists them with no need to
 ## remember the keys. The rows stand under small headings in a list that scrolls
 ## with the focus. END THE DAY is first in every scene: it has no key, and opens
-## its own page here (EndDayPage). TAKE A PICTURE has no key either (PhotoMode).
+## its own page here (EndDayPage). AUDIT REPORT and TAKE A PICTURE have no key either
+## (AuditReportUI, PhotoMode).
 
 ## [PLACEHOLDER] Opened by LB and RB together (pad buttons 9 and 10).
 const CHORD_TEXT: String = "LB + RB"
@@ -55,6 +56,8 @@ const ENTRIES: Array[Dictionary] = [
 const END_DAY: StringName = &"end_day"
 ## Opens the photo mode (PhotoMode), from the last row under the panels, in every scene. No key is free for it either.
 const PICTURE: StringName = &"take_picture"
+## Opens the page of the latest audit (AuditReportUI), from the row before the picture's, in every scene.
+const AUDIT_REPORT: StringName = &"audit_report"
 ## [PLACEHOLDER] headings. Each one starts at its action in ENTRIES and runs to the next.
 const DAY_HEADING: String = "THE DAY"
 const ROVER_HEADING: String = "ROVER AND FUEL"
@@ -207,6 +210,7 @@ func rows() -> Array[Dictionary]:
 			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 		if offered.has(entry["action"]):
 			group.append(entry)
+	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
 	groups[heading].append({ "action": PICTURE, "label": PhotoMode.TITLE })
 	if offered.has(&"buy_1") and GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
@@ -397,6 +401,9 @@ func _pick(action: StringName) -> void:
 		_show_end_day()
 		return
 	close()
+	if action == AUDIT_REPORT:
+		AuditReportUI.open_for(self)
+		return
 	if action == PICTURE:
 		PhotoMode.open_from(self)
 		return

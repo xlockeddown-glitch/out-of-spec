@@ -189,6 +189,61 @@ static func pool_choices(depth: int) -> Array[float]:
 static func layout(world_seed: int, depth: int, day: int, drained: Array = [], shut: Array = []) -> Dictionary:
 	if depth < 1 or depth > MAX_DEPTH:
 		return {}
+	if depth > 1:
+		var planned: Dictionary = planned_floor(AquiferPlans.plan_for(world_seed, depth, day), world_seed, depth, day, drained, shut)
+		if not planned.is_empty():
+			return planned
+	return old_layout(world_seed, depth, day, drained, shut)
+
+
+## `plan` (AquiferPlans) as depth `depth` on `day`, the layout with "plan" (its id) added, or {}
+## when the plan fails its check: every find placed, and with the pools dry the start, way up,
+## hatch, lift, room middles, valve and finds all on floor that joins up.
+static func planned_floor(plan: Dictionary, world_seed: int, depth: int, day: int, drained: Array = [], shut: Array = []) -> Dictionary:
+	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
+	var drawn: Dictionary = AquiferPlans.build(plan, base, depth)
+	var grid: PackedStringArray = drawn["grid"]
+	var rooms: Array[Rect2i] = drawn["rooms"]
+	var rects: Array[Rect2i] = drawn["pools"]
+	var choices: Array[float] = pool_choices(depth)
+	var pools: Array = []
+	for index: int in rects.size():
+		var metres: float = choices[ZoneDepth.draw(base, 40, DEEP_M.size())] if index == 0 \
+				else choices[ZoneDepth.draw(base, 40 + index, choices.size())]
+		pools.append({ "id": POOL_IDS[index], "rect": rects[index], "depth_m": metres,
+				"drained": storage_id(depth, POOL_IDS[index]) in drained })
+	var open_room: int = seal_room(base)
+	var mouth: Vector2i = drawn["mouths"][open_room]
+	var seals: Array = [{ "id": SEAL_IDS[open_room], "room": open_room, "cell": mouth, "shut": storage_id(depth, SEAL_IDS[open_room]) in shut }]
+	var finds: Array = _finds(base, grid, rooms, pools, seals, depth)
+	if finds.size() != find_count():
+		return {}
+	var need: Array[Vector2i] = [ZoneDepth.UP_CELL, ZoneDepth.HATCH_CELL, ZoneDepth.HATCH_CELL + Vector2i(0, 1),
+			ZoneDepth.LIFT_CELL, ZoneDepth.LIFT_CELL + Vector2i(0, 1), LANDING.get_center(), mouth]
+	for room: Rect2i in rooms:
+		need.append(room.get_center())
+	for find: Dictionary in finds:
+		need.append(find["cell"])
+	if not MinePlans.joined(grid, need):
+		return {}
+	# The water, as it stands: a deep pool that is not drained is `w`.
+	for pool: Dictionary in pools:
+		if is_deep(pool) and not bool(pool["drained"]):
+			var rect: Rect2i = pool["rect"]
+			for y: int in range(rect.position.y, rect.end.y):
+				var row: String = grid[y]
+				for x: int in range(rect.position.x, rect.end.x):
+					row[x] = "w"
+				grid[y] = row
+	return { "depth": depth, "day": day, "grid": grid, "start": ZoneDepth.START_CELL, "rooms": rooms,
+			"finds": finds, "pools": pools, "seals": seals, "basins": drawn["basins"], "plan": drawn["plan"] }
+
+
+## The floor from before the plans: depth 1 as it always was, and below it the three flooded
+## chambers (or the plain rooms when a chamber fails its check). Depths 2 to 6 only fall back to this.
+static func old_layout(world_seed: int, depth: int, day: int, drained: Array = [], shut: Array = []) -> Dictionary:
+	if depth < 1 or depth > MAX_DEPTH:
+		return {}
 	var base: int = ZoneDepth.stream(world_seed, ZONE, depth, day)
 	var cells: Array = _blank_cells()
 	for room: Rect2i in ROOMS:
@@ -480,8 +535,8 @@ static func seal_position(seal: Dictionary) -> Vector3:
 
 
 ## A side room's footprint in metres on the map the scene uses.
-static func room_metres(room_index: int) -> Rect2:
-	var rect: Rect2i = ROOMS[room_index]
+static func room_metres(room_index: int, layout_data: Dictionary = {}) -> Rect2:
+	var rect: Rect2i = layout_data["rooms"][room_index] if layout_data.has("rooms") else ROOMS[room_index]
 	var low: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), rect.position)
 	return Rect2(low.x - TunnelRock.CELL_M * 0.5, low.z - TunnelRock.CELL_M * 0.5, rect.size.x * TunnelRock.CELL_M, rect.size.y * TunnelRock.CELL_M)
 
