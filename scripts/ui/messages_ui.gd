@@ -70,7 +70,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_list = FieldPanel.stack(_scroll, 8)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_close = _shell.close_key("CLOSE", close)
+	_close = _shell.close_key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.letters_changed.connect(_refresh)
 	GameState.farm_loaded.connect(_refresh)

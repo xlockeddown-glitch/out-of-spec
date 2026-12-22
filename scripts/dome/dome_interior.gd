@@ -95,7 +95,7 @@ var _use_text: String = ""
 const VERB_BENCH: String = "Calibrate"
 ## [PLACEHOLDER] The bench's own sign, and where it hangs from the station: along the foot of its table.
 const BENCH_SIGN: String = "CALIBRATION BENCH"
-const BENCH_SIGN_AT := Vector3(0.12, -0.86, 0.9)
+const BENCH_SIGN_AT := Vector3(-0.2, 1.6, 0.5)
 const VERB_AIRLOCK: String = "Go outside"
 const VERB_PLAN_BOARD: String = "Plan the lab"
 const VERB_SPOOL: String = "Pick up"

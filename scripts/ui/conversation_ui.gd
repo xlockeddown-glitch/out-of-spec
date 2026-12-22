@@ -84,7 +84,7 @@ func _ready() -> void:
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 8)
 	scroll.add_child(_rows)
-	_close_button = _button("Close", close)
+	_close_button = _button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
 	column.add_child(_close_button)
 	_face_in_dome = npc_id == "lin" and GameState.beside_in_dome(npc_id, GameState.local_player_id)
 	get_viewport().size_changed.connect(_fit)

@@ -188,6 +188,48 @@ func test_the_wall_says_how_large_no_area_is() -> String:
 		return "")
 
 
+## A lab grown to every size, so the wall is full of benches of every kind.
+func _grow_the_lab() -> void:
+	for species: StringName in GameState.CATCHABLE:
+		GameState.catch_species(String(species))
+	GameState.lab_size = GameState.lab_sizes().size() - 1
+	GameState.lab_areas = { "electrical": 1, "pressure": 1, "temperature": 1, "humidity": 3, "soil moisture": 2, "angle": 3 }
+
+
+func test_a_group_of_like_benches_has_one_sign_on_each_side_of_the_airlock() -> String:
+	return await _in_each([DOME], 1.0, func(scene: Node, _camera: Camera3D) -> String:
+		_grow_the_lab()
+		var floor_: Node = scene.get_node("LabFloor")
+		floor_.rebuild()
+		await _frames()
+		var seen: Dictionary[String, int] = {}
+		for node: Node in floor_.find_children("*", "Label3D", true, false):
+			var sign := node as Label3D
+			if sign.text == "":
+				continue
+			var key: String = "%s %s" % ["right" if sign.position.x > 0.0 else "left", sign.text]
+			seen[key] = seen.get(key, 0) + 1
+		if seen.is_empty():
+			return "the wall has no signs at all"
+		for key: String in seen:
+			if seen[key] > 1:
+				return "%s stands %d times" % [key, seen[key]]
+		return "")
+
+
+func test_no_sign_of_a_bench_stands_in_front_of_a_tank() -> String:
+	return await _in_each([DOME], 1.0, func(scene: Node, camera: Camera3D) -> String:
+		var signs: Array[ZoomLabel] = _signs(scene, camera)
+		var benches: Array[ZoomLabel] = signs.filter(func(sign: ZoomLabel) -> bool: return sign.text in ["FAB", "TRAYS", "CALIBRATION BENCH"])
+		if benches.size() != 3:
+			return "expected the FAB, TRAYS and CALIBRATION BENCH signs, found %d" % benches.size()
+		for sign: ZoomLabel in benches:
+			# A sign on the floor in front of the bench lies on the tank beside it; these hang above the bench.
+			if sign.global_position.y < 0.9:
+				return "%s hangs at %.2f m, low enough to lie over a tank" % [sign.text, sign.global_position.y]
+		return "")
+
+
 # --- Who gives way ---------------------------------------------------------------------------
 
 ## A camera on its own world, 20 m high, with somebody to follow at the middle.
