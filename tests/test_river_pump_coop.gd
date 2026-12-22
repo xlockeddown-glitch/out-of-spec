@@ -1,12 +1,14 @@
 extends "res://tests/coop_farm.gd"
 ## The river pump over a real connection (slice 389).
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const WD1: String = "reference_gauge"
 
 
 func test_protocol_and_sync_lists_include_river_pump() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "The protocol should be 145 after slice 394, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "The protocol should be %d after slice 394, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	if FarmSync.SHOWN_BY.get(&"river_changed") != ["river_state"]:
 		return "river_changed should show river_state alone."
 	for action: StringName in [&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter"]:

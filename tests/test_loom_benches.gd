@@ -7,6 +7,7 @@ const PHONE_SCENE: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BENCH_SCENE: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 const FARM_SCENE: PackedScene = preload("res://scenes/main_farm.tscn")
 const TUNNELS_SCENE: PackedScene = preload("res://scenes/basalt_tunnels.tscn")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const SETTINGS_PATH: String = "user://test_loom_benches_settings.cfg"
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -140,8 +141,8 @@ func _second_contract_count() -> int:
 
 
 func test_protocol_unchanged() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "CoopSession.PROTOCOL is %d, expected 145." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "CoopSession.PROTOCOL is %d, expected %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 	return ""
 
 

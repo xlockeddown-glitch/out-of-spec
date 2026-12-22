@@ -9,6 +9,7 @@ const OTHER: String = "player_2"
 const SPECIES: StringName = &"orbital_silk_spinner"
 const QUEST_ID: String = "larder"
 const BENCH_SCENE: PackedScene = preload("res://ui/cal_bench_ui.tscn")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 
 func _with_farm(body: Callable) -> String:
@@ -301,7 +302,7 @@ func test_a_later_larder_change_is_shown_to_the_guest_and_an_unchanged_one_is_no
 
 
 func test_protocol_pin() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d, expected 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, expected %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 # --- The quest ------------------------------------------------------------------

@@ -2,13 +2,14 @@ extends RefCounted
 ## Multi-rover autopilot routes on the Loom (slice 69b).
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 
 func test_protocol_and_command_registered() -> String:
 	if not &"set_rover_route" in FarmCommands.ACTIONS:
 		return "set_rover_route must be in FarmCommands.ACTIONS."
-	if CoopSession.PROTOCOL != 145:
-		return "CoopSession.PROTOCOL is %d, expected 145." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "CoopSession.PROTOCOL is %d, expected %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 	return ""
 
 

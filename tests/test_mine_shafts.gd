@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const SEEDS: Array[int] = [0, 1, -17, 7919, 104729, 4294967311]
 const DAYS: Array[int] = [0, 1, 4, 17, 35, 66]
 const ORIGINAL_ROOMS: Array[Rect2i] = [
@@ -125,7 +127,7 @@ func _fall_cells(layout: Dictionary) -> Array[Vector2i]:
 
 
 func test_mine_shafts_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "Mine shafts require protocol 145."
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Mine shafts require protocol %d." % ProtocolPin.EXPECTED
 
 
 func _rock_count(grid: PackedStringArray) -> int:

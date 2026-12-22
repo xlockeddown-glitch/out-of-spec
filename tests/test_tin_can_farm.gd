@@ -1,6 +1,8 @@
 extends "res://tests/coop_net.gd"
 ## Slice 54: the belt's sealed tin-can farm. One Tin-Can Drifter a day for the farm, host-run.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const BELT: String = BeltDepth.ZONE
@@ -253,4 +255,4 @@ func test_a_guest_over_the_wire_takes_the_day_and_the_host_records_it_for_the_co
 
 
 func test_the_protocol_is_one_past_the_floaters() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d, expected 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, expected %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]

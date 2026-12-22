@@ -4,6 +4,7 @@ extends RefCounted
 ## number is a [PLACEHOLDER].
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
@@ -449,7 +450,7 @@ func test_a_host_who_joins_a_rover_already_in_the_caves_gets_a_cold_stamp() -> S
 
 
 func test_the_protocol_is_the_current_one() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "The protocol is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 # --- Presence and recall -------------------------------------------------------------

@@ -4,6 +4,7 @@ extends "res://tests/coop_net.gd"
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const KEY_A: String = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const KEY_B: String = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 const KEY_C: String = "cccccccccccccccccccccccccccccccc"
@@ -441,8 +442,8 @@ func test_prompts_and_seated_visual_in_farm_scene() -> String:
 
 
 func test_protocol_commands_and_bad_crew_packet() -> String:
-	if SessionScript.PROTOCOL != 145:
-		return "Expected CoopSession.PROTOCOL == 145, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected CoopSession.PROTOCOL == %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL]
 	if not &"ride_rover" in FarmCommands.ACTIONS or not &"hop_off_rover" in FarmCommands.ACTIONS:
 		return "ride_rover and hop_off_rover must be registered in FarmCommands.ACTIONS."
 	if not &"ride_rover" in WalkersScript.ON_FOOT:

@@ -7,6 +7,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
 const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const FILE: String = "user://test_quests_d2_player.json"
 const KEY: String = "abcdef0123456789abcdef0123456789"
 const HOST: String = "player_1"
@@ -217,8 +218,8 @@ func test_the_four_asks_are_shipped() -> String:
 	for id: Variant in QuestEngine.player_quests():
 		if QuestEngine.is_daily_id(str(id)) or str(id) in ASKS:
 			problems.append("%s is a daily ask among the quests that travel." % id)
-	if SessionScript.PROTOCOL != 145:
-		problems.append("Expected protocol 145, got %d." % SessionScript.PROTOCOL)
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL])
 	return "\n".join(problems)
 
 
