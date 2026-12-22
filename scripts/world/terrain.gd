@@ -359,7 +359,7 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 		return BShiftHatch.DIG_REFUSAL
 	if not pad_ok and QuietHouseDoor.on_footprint(cell):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
-	if not pad_ok and QuillShip.on_footprint(cell):  # slice 408
+	if QuillShip.on_footprint(cell):  # slice 408: not even an ore pocket, or the hole is filled at every load
 		return QuillShip.dig_refusal()
 	if not pad_ok and (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)):
 		return BiomeMarkers.BLOCKED_TEXT

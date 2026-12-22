@@ -78,13 +78,19 @@ def ship():
     m.bun(SAGE, (0, 14.2, 15.6), (1.3, 6.4, 4.6), .72, pitch(-.3))
     # Patches from other landings: one rose, one navy, each with its rivets.
     for u, color in (((-.62, .3, -.72), ROSE), ((.5, -.16, -.85), NAVY), ((-.9, -.1, .42), ROSE)):
-        at = skin(u, .14)
-        m.bun(color, at, (3.3, 3.3, 3.3), 1)
-        out = unit(np.array(u)*(1/r))
-        side = unit(np.cross(out, UP))
-        up = np.cross(side, out)
-        for a in (.8, 2.35, 3.95, 5.5):
-            m.bun(BRASS, skin(u)+(side*cos(a)+up*sin(a))*1.75+out*.25, (.42, .42, .42), 1)
+        out = unit(np.array(u)/r)
+        side = unit(np.cross(UP, out))
+        up = np.cross(out, side)
+        frame = np.column_stack([side, up, out])
+        at = skin(u) + out*.15
+        # A flat square plate with a paler rim, a rivet in each corner and a row of stitches.
+        m.bun(SHADE, at - out*.12, (3.5, 3.5, .4), .3, frame)
+        m.bun(color, at + out*.1, (3.05, 3.05, .4), .3, frame)
+        for a in (-1, 1):
+            for b in (-1, 1):
+                m.bun(BRASS, at + side*a*2.35 + up*b*2.35 + out*.5, (.42, .42, .3), 1)
+            for t in (-1.1, 0, 1.1):
+                m.bun(CREAM, at + side*t + up*a*2.4 + out*.5, (.36, .13, .12), .8, frame)
     m.pin(STEEL, (6.2, 28, 7), (7.4, 37.6, 8), .45)
     m.bun(BRASS, (6.3, 29.4, 7.1), (1, .7, 1), 1)
     m.bun(LIGHT, (7.5, 38.3, 8.1), (1.25, 1.25, 1.25), 1)
@@ -158,11 +164,12 @@ def ondine():
         m.bun(HAIR, on_face(c, r, power, s*2.9, 2.1, -.1), (1.3, .3, .35), .8, roll(-s*.12), "head")
         m.bun(SKIN, (s*7.3, 26.9, -.4), (1.1, 1.6, 1.4), .93, part="head")
         m.bun(BRASS, (s*7.6, 25.6, -.6), (.5, .5, .5), 1, part="head")
-        # Each pencil sticks well out past the brow, so it reads from the path.
-        m.pin(PENCIL, (s*8.25, 27.3, 3.6), (s*8.0, 29.9, -6.4), .8, "head", 8)
-        m.pin(ROSE, (s*8.27, 27.1, 4.4), (s*8.25, 27.3, 3.5), .85, "head", 8)
-        m.pin(CREAM, (s*8.0, 29.9, -6.3), (s*7.97, 30.2, -7.5), .62, "head", 8)
-        m.bun(DARK, (s*7.96, 30.35, -8), (.3, .3, .5), 1, part="head")
+        # Each pencil is as thick as her arm and sticks out past brow and bun, so it reads from the path.
+        m.pin(PENCIL, (s*8.7, 26.4, 5.4), (s*8.5, 31.3, -7.6), 1.2, "head", 8)
+        m.pin(ROSE, (s*8.72, 26.05, 6.5), (s*8.7, 26.4, 5.3), 1.28, "head", 8)
+        m.pin(BRASS, (s*8.7, 26.5, 5.4), (s*8.69, 26.75, 4.7), 1.3, "head", 8)
+        m.pin(CREAM, (s*8.5, 31.3, -7.5), (s*8.47, 31.75, -8.9), .85, "head", 8)
+        m.bun(DARK, (s*8.46, 31.95, -9.5), (.5, .5, .75), 1, part="head")
         m.bun(HAIR, (s*6.3, 29.2, .8), (1.9, 4.2, 4.8), .9, part="head")
     m.oval("head", HAIR, (0, 28.9, 1.5), (7.6, 5.9, 6.1), .85, .9, 14, 28)
     for i in range(-2, 3):
@@ -193,12 +200,14 @@ def pim():
     m.pin(BLUSH, (5.3, 8.6, -4), (5.5, 11.2, -4.8), .45, sides=8)
     m.bun(SHIRT, (-5.2, 10.2, -.9), (1.5, 2.6, 1.6), .8, pitch(.6))
     m.bun(SKIN, (-5.2, 8.9, -3.3), (1.3, 1.3, 1.3), .9)
-    sheet = pitch(-.35) @ yaw(.3)
-    at = np.array([-2.4, 9.3, -5.2])
-    m.bun(PAPER, at, (3.7, 2.9, .3), .45, sheet)
-    for dx, dy, color, size in ((-1.3, -.6, SAGE, (1.5, .9, .2)), (1.2, 1, DARK, (.75, .3, .2)), (1.75, .5, DARK, (.3, .6, .2)),
-            (1.3, -.1, DARK, (.3, .45, .2)), (1.3, -1.2, DARK, (.33, .33, .2))):
-        m.bun(color, at + np.array([dx, dy, -.36]) @ sheet.T, size, .9, sheet)
+    sheet = pitch(.75) @ yaw(.2)
+    at = np.array([-1.6, 9.9, -6.6])
+    m.bun(SHADE, at + np.array([0, 0, .2]) @ sheet.T, (5.3, 4.1, .3), .35, sheet)
+    m.bun(PAPER, at, (5, 3.8, .3), .35, sheet)
+    # One bold route across it, and a cross where the colony should be.
+    for dx, dy, color, size, turn in ((-1.4, -.3, DARK, (2.6, .42, .2), .35), (1.1, .5, DARK, (1.5, .42, .2), -.3),
+            (3, 1.3, BLUSH, (1.05, .36, .22), .8), (3, 1.3, BLUSH, (1.05, .36, .22), -.8)):
+        m.bun(color, at + np.array([dx, dy, -.36]) @ sheet.T, size, .8, sheet @ roll(turn))
     c, r, power = (0, 18.7, -.3), (7.9, 6.9, 6.9), .76
     m.oval("head", SKIN, c, r, power, power, 18, 36)
     face(m, c, r, power, 3.2, -.4, (1.1, 1.5))

@@ -148,6 +148,15 @@
     "disliked": [
       "biscuit_reed"
     ],
+    "dishes": {
+      "liked": {
+        "berry_broth": "[PLACEHOLDER] Hot, and it stays in the mug when the deck tilts. Ours always tilts. You have thought about this.",
+        "trail_bar": "[PLACEHOLDER] A ration that fits a coat pocket. I have nine pockets and now one of them has a purpose."
+      },
+      "disliked": {
+        "reed_porridge": "[PLACEHOLDER] Porridge. We ate porridge from one moon to the next. Ballast will be so pleased to see it again."
+      }
+    },
     "replies": {
       "liked": "Oh, well chosen. This goes in the tin marked 'Not for Pim'. He can read, so I shall also hide it.",
       "neutral": "For the ship? Thank you. I will log it under 'kindness, received'.",

@@ -262,7 +262,7 @@ static func use_at(state: Dictionary, at: Vector2) -> Dictionary:
 			continue
 		nearest = away
 		var use: String = "meet"
-		if who == CLOCK_KEEPER and stage(state) != "":
+		if who == CLOCK_KEEPER and stage(state) not in ["", "done"]:  # once it is settled he just talks
 			use = "clock"
 		elif who == "ondine" and who in state.met:
 			use = "talk"

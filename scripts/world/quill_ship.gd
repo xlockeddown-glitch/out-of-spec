@@ -36,6 +36,9 @@ const BRASS := Color("#c9a13c")
 const EYE := Color("#bfe6ff")
 const DARK := Color("#20242e")
 const PENCIL := Color("#f2d24b")
+const ROSE := Color("#c98478")
+const PAPER := Color("#fbf4df")
+const DOME := Color("#bfe3f2")
 const SETTLE_FRAMES: int = 5
 
 var ondine: NpcFigure
@@ -166,6 +169,13 @@ static func _plain_ship(ship: Node3D) -> void:
 	_block(pod, Vector3(0.9, 0.9, 0.5), Vector3(2.0, 0.6, 0.6), SAGE)
 	_round(pod, 0.08, 0.9, Vector3(0.6, 2.8, -0.4), STEEL)
 	_block(pod, Vector3(0.3, 0.3, 0.3), Vector3(0.6, 3.3, -0.4), EYE)
+	# A stepped glass dome, a sage belt, a brass window in the door and two flat patches.
+	_block(pod, Vector3(1.5, 0.5, 1.5), Vector3(0, 2.6, -0.2), DOME)
+	_block(pod, Vector3(1.0, 0.3, 1.0), Vector3(0, 3.0, -0.2), DOME)
+	_block(pod, Vector3(4.1, 0.22, 3.5), Vector3(0, 0.3, 0), SAGE)
+	_block(pod, Vector3(0.7, 0.5, 0.08), Vector3(0, 1.5, -1.86), BRASS)
+	_block(pod, Vector3(0.7, 0.7, 0.06), Vector3(-1.3, 1.0, -1.72), ROSE)
+	_block(pod, Vector3(0.06, 0.6, 0.6), Vector3(2.02, 1.05, -0.8), COAT)
 	# Two straight legs and the bent one: its knee has folded outwards.
 	for at: Vector3 in [Vector3(1.5, 0, -1.0), Vector3(0, 0, 1.4)]:
 		_round(fallback, 0.14, 1.5, at + Vector3(0, 0.8, 0), STEEL)
@@ -177,6 +187,9 @@ static func _plain_ship(ship: Node3D) -> void:
 	_round(bent, 0.14, 0.9, Vector3(-0.3, 0.95, 0), STEEL, Vector3(0, 0, -38))
 	_round(bent, 0.14, 0.8, Vector3(-0.35, 0.4, 0), STEEL, Vector3(0, 0, 36))
 	_round(bent, 0.5, 0.14, Vector3(-0.1, 0.07, 0), STEEL, Vector3(0, 0, 8))
+	# The knee is wrapped: a rose block with a pale band, so the bend reads from the path.
+	_block(bent, Vector3(0.42, 0.42, 0.42), Vector3(-0.58, 0.7, 0), ROSE)
+	_block(bent, Vector3(0.46, 0.12, 0.46), Vector3(-0.58, 0.7, 0), PAPER)
 
 
 ## Plain shapes: a tall navy coat with two pencils, a small boy in a yellow bib, a round robot.
@@ -192,6 +205,11 @@ static func _plain_crew(figure: Node3D, who: String) -> void:
 			_block(fallback, Vector3(0.12, 0.14, 0.06), Vector3(x, 0.83, -0.55), EYE)
 			_block(fallback, Vector3(0.22, 0.26, 0.22), Vector3(x * 1.5, 0.42, -0.56), BRASS)
 			_block(fallback, Vector3(0.3, 0.18, 0.4), Vector3(x * 1.8, 0.09, -0.05), DARK)
+			_block(fallback, Vector3(0.16, 0.4, 0.22), Vector3(x * 3.5, 0.62, 0), HULL_SHADE)
+		_block(fallback, Vector3(0.22, 0.26, 0.22), Vector3(0, 0.42, -0.56), BRASS)
+		_block(fallback, Vector3(1.04, 0.1, 1.04), Vector3(0, 0.6, 0), HAIR)
+		_block(fallback, Vector3(0.2, 0.14, 0.2), Vector3(0, 1.37, 0), BRASS)
+		_block(fallback, Vector3(0.12, 0.12, 0.12), Vector3(0, 1.5, 0), EYE)
 		return
 	var tall: float = 1.0 if who == "ondine" else 0.68
 	var coat: Color = COAT if who == "ondine" else BIB
@@ -199,11 +217,21 @@ static func _plain_crew(figure: Node3D, who: String) -> void:
 	_block(fallback, Vector3(0.66, 0.75 * tall, 0.42), Vector3(0, 1.05 * tall, 0), coat if who == "ondine" else SHIRT)
 	if who == "pim":
 		_block(fallback, Vector3(0.44, 0.34, 0.06), Vector3(0, 0.82, -0.22), BIB)
+		# His map, held out in front: a pale sheet with one bold line and a cross.
+		_block(fallback, Vector3(0.5, 0.04, 0.38), Vector3(-0.1, 0.78, -0.45), PAPER, Vector3(-30, 0, 0))
+		_block(fallback, Vector3(0.3, 0.05, 0.06), Vector3(-0.14, 0.8, -0.45), DARK, Vector3(-30, 25, 0))
+		_block(fallback, Vector3(0.09, 0.05, 0.09), Vector3(0.06, 0.84, -0.54), ROSE, Vector3(-30, 0, 0))
+		for x: float in [-0.4, 0.4]:
+			_block(fallback, Vector3(0.14, 0.4, 0.16), Vector3(x, 0.74, -0.08), SHIRT, Vector3(-35, 0, 0))
 	var head_y: float = 1.42 * tall + 0.26
 	_block(fallback, Vector3(0.56, 0.52, 0.52), Vector3(0, head_y, 0), SKIN)
 	_block(fallback, Vector3(0.62, 0.24, 0.58), Vector3(0, head_y + 0.3, 0.02), HAIR)
 	for x: float in [-0.13, 0.13]:
 		_block(fallback, Vector3(0.07, 0.09, 0.04), Vector3(x, head_y + 0.02, -0.27), DARK)
+	if who == "pim":
+		# Curls: a taller mop in two steps.
+		_block(fallback, Vector3(0.7, 0.2, 0.64), Vector3(0, head_y + 0.42, 0.04), HAIR)
+		_block(fallback, Vector3(0.46, 0.14, 0.42), Vector3(0.04, head_y + 0.58, 0.06), HAIR)
 	if who == "ondine":
 		_block(fallback, Vector3(0.4, 0.36, 0.4), Vector3(0, head_y + 0.52, 0.12), HAIR)
 		for x: float in [-0.31, 0.31]:
