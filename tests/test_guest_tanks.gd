@@ -183,14 +183,14 @@ func test_a_look_and_a_pickup_from_the_dome() -> String:
 			if not said[0].contains(Substrates.species_name(species)) or not said[0].contains("ideal (") or said[0] != said[1]:
 				return "%s: the look says '%s', then '%s'." % [species, said[0], said[1]]
 			_molted(species)
-			if not tank.spool_pickup.visible or not tank.spool_pickup.enabled or tank.tarantula.visible or not tank.exuvia.visible:
-				return "%s: a finished molt shows the spool and the husk." % species
+			if not tank.spool_pickup.visible or not tank.spool_pickup.enabled or not tank.tarantula.visible or tank.exuvia.visible:
+				return "%s: a finished web shows the spool, and she stays in sight, with no husk." % species
 			var before: int = GameState.optical_silk_spools
 			tank.spool_pickup.activate()
 			await _frame()
 			tank.spool_pickup.activate()
 			await _frame()
-			if GameState.optical_silk_spools != before + 1 or tank.spool_pickup.visible:
+			if GameState.optical_silk_spools != before + 1 or tank.spool_pickup.visible or not tank.tarantula.visible:
 				return "%s: the click must pick up one spool." % species
 			if not hint.text.contains(Substrates.species_name(species)):
 				return "%s: the pickup says '%s'." % [species, hint.text]

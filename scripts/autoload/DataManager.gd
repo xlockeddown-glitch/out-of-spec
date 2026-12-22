@@ -27,6 +27,7 @@ const DATA_FILES: Dictionary = {
 	&"character_roz": "res://data/character_roz.json",
 	&"character_rill": "res://data/character_rill.json",
 	&"character_ondine": "res://data/character_ondine.json",
+	&"character_nana": "res://data/character_nana.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
@@ -54,6 +55,7 @@ const DATA_FILES: Dictionary = {
 	&"three_rings": "res://data/three_rings.json",
 	&"kindest_liar": "res://data/kindest_liar.json",
 	&"nana_at_large": "res://data/nana_at_large.json",
+	&"singing_cave": "res://data/singing_cave.json",
 	&"claim_case": "res://data/claim_case.json",
 	&"well_rig": "res://data/well_rig.json",
 	&"river_pump": "res://data/river_pump.json",
@@ -93,12 +95,13 @@ const DATA_FILES: Dictionary = {
 	&"quest_places": "res://data/quest_places.json",
 	&"coffee_truck": "res://data/coffee_truck.json",
 	&"showpieces": "res://data/showpieces.json",
+	&"show_tarantulas": "res://data/show_tarantulas.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
 ## Records missing a required field are skipped with a warning.
 const RECORD_SECTIONS: Dictionary = {
-	&"pets": { "species": ["name", "min_level", "trust", "cost", "source_animals", "speech"] },
+	&"pets": { "species": ["name", "speech"] },
 	# Alien morphs carry nulls for values the art bible hasn't defined yet, so
 	# numeric fields are checked where they are used, not here.
 	&"tarantula_species": {
@@ -166,6 +169,7 @@ const RECORD_SECTIONS: Dictionary = {
 	&"finishes": { "finishes": ["kind", "name", "price", "line"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"showpieces": { "pieces": ["name", "price", "wide", "deep", "height", "blurb", "press", "verb"] },
+	&"show_tarantulas": { "species": ["name", "scientific", "card", "from", "price", "habit", "inside_m", "home", "fact", "source"] },
 	&"fish": {
 		"species": ["name", "spots", "min_fishing_level", "rarity", "length_cm", "weight_per_cm", "value", "difficulty"],
 		"spots": ["name", "min_level", "xp_source"],

@@ -26,6 +26,7 @@ func _dome(body: Callable, caught: Array[String] = [SENTINEL]) -> String:
 	RoverController.input_blocked = false
 	GameState.tagged_instruments.clear()
 	GameState.enclosures.clear()
+	GameState.last_molts.clear()
 	GameState.substrate_stock.clear()
 	GameState.action_counts.clear()
 	GameState.molt_stage = GameState.MoltStage.ACTIVE
@@ -229,27 +230,30 @@ func test_a_calibration_cheers_them_up_the_same_day() -> String:
 		return "" if GameClock.get_day_index() == day else "It took more than a day.")
 
 
-func test_empty_molted_and_pre_molt_tanks_show_no_sulk() -> String:
+## The silk's progress is no reason to stop sulking; her molt is (Molts).
+func test_empty_and_molting_tanks_show_no_sulk() -> String:
 	return await _dome(func(dome: Node) -> String:
 		var main: Terrarium = dome.get_node("Terrarium")
+		var id: String = String(GameState.dome_species_id)
 		_hidden(GameState.HYGROMETER_ID, 12.0)
 		_settle(dome)
 		if dome._sentinel_tank.is_sulking() or dome._sentinel_tank.mood_text() != "" or not main.is_sulking():
 			return "Only the main spider is here to sulk."
-		GameState.molt_stage = GameState.MoltStage.PRE_MOLT
-		GameState.molt_changed.emit(0.9, GameState.molt_stage)
-		_settle(dome)
-		if main.is_sulking() or main.tarantula.scale != Vector3(1.0, 0.7, 1.0) or main.tarantula.position != main._home:
-			return "Before a molt she must look as she always has."
-		GameState.molt_stage = GameState.MoltStage.MOLTED
-		GameState.molt_changed.emit(1.0, GameState.molt_stage)
-		_settle(dome)
-		if main.is_sulking() or main.mood_text() != "" or main.tarantula.visible or not main.exuvia.visible:
-			return "A molted tank must show the husk alone."
-		GameState.molt_stage = GameState.MoltStage.ACTIVE
-		GameState.molt_changed.emit(0.0, GameState.molt_stage)
-		main._process(0.0)
-		return "" if main.is_sulking() and main._sulk == 0.0 else "Out of the burrow, she should start to sulk again.", [])
+		for progress: float in [0.9, 1.0]:
+			GameState.molt_progress = progress
+			GameState.molt_stage = GameState._molt_stage_at(progress)
+			GameState.molt_changed.emit(progress, GameState.molt_stage)
+			_settle(dome)
+			if not main.is_sulking() or main.mood_text() == "" or not main.tarantula.visible or main.exuvia.visible:
+				return "With %.0f %% of her web spun she should sulk on, in sight and with no husk." % (progress * 100.0)
+		for ago: float in [Molts.length(id) - 1.0, Molts.length(id) - 0.01, 0.1]:
+			GameState.last_molts[id] = GameClock.elapsed_days - ago
+			_settle(dome)
+			if main.is_sulking() or main.mood_text() != "" or main._sulk != 0.0 or not main.tarantula.visible:
+				return "%.2f d after a molt she has other things to do than sulk." % ago
+		GameState.last_molts[id] = GameClock.elapsed_days - 3.0
+		main._process(1.0)
+		return "" if main.is_sulking() else "Hard again, she should start to sulk again.", [])
 
 
 func test_a_spider_away_in_the_pairing_tank_leaves_no_sulk_behind() -> String:

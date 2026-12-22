@@ -346,6 +346,7 @@ func _ready() -> void:
 	_hang_guest_tanks()
 	_build_feeder()
 	_watch_closeups()
+	ShowTanks.hang(self, _toast, closeup)
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -635,7 +636,7 @@ func _refresh_status() -> void:
 
 	_molt_bar.value = GameState.molt_progress
 	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
-	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "MOLTED: spool ready, silk shelf full, click the tank"
+	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "SILK READY, silk shelf full: click the tank"
 	_molt_label.text = molt + (GameState.substrate_line("main") if _card_whole else "")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	if GameState.relay_silk_word() != "":
@@ -647,7 +648,7 @@ func _refresh_status() -> void:
 
 
 ## Writes "<TITLE>  <ideal + observed error>" and its band and due day. The
-## display shows what the instrument reads; the molt goes by the true error.
+## display shows what the instrument reads; the webbing goes by the true error.
 func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: String,
 		value_label: Label, band_label: Label) -> void:
 	if GameState.is_tagged(sensor.instrument_id):
@@ -675,7 +676,7 @@ func _on_terrarium_clicked() -> void:
 	var species: Dictionary = GameState.get_dome_species()
 	var which: String = ("the thermometer and hygrometer" if GameState.is_in_service(GameState.THERMOMETER_ID)
 		else "the hygrometer")
-	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE to progress the molt." % [
+	_substrates.inspect("main", "%s: ideal %s °C, relative humidity %s %%. Keep %s within MPE and she keeps webbing." % [
 		_field(species, "common_name", "?"), _field(species, "ideal_temp_c", "?"), _field(species, "ideal_humidity_pct", "?"), which])
 
 
@@ -773,8 +774,8 @@ func _on_calibration_recorded(record: Dictionary) -> void:
 	if (id == GameState.HYGROMETER_ID or id == GameState.THERMOMETER_ID) 			and not record.get("as_found_in_tolerance", true):
 		var what: String = "Hygrometer" if id == GameState.HYGROMETER_ID else "Thermometer"
 		_toast("%s back in tolerance. %s" % [what,
-			"Molt resumes." if not GameState.is_molt_paused()
-			else "Molt still paused: " + GameState.shown_pause_reason() + "."])
+			"The webbing goes on." if not GameState.is_molt_paused()
+			else "Webbing still paused: " + GameState.shown_pause_reason() + "."])
 
 
 ## Dictionary.get() only falls back when the key is missing; alien morphs carry
@@ -879,7 +880,7 @@ func _watch_moods() -> void:
 ## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
 	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
-	var text: String = " ".join([tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
+	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:
@@ -943,6 +944,15 @@ func _build_feeder() -> void:
 	_feeder.said.connect(_toast)
 
 
+## The lens's fov as the scene has it, for 16:9.
+var _room_fov: float = 0.0
+
+
+## A taller screen shows more of the floor and the roof, not less of the walls.
+func _fit_lens() -> void:
+	closeup.set_room_fov(GameSettings.fov_for(_room_fov))
+
+
 ## A click on a tank also brings the camera up to its spider (TankCloseup). After everything
 ## above, so the panel that the same click opens is up before the lens picks its place.
 func _watch_closeups() -> void:
@@ -950,6 +960,9 @@ func _watch_closeups() -> void:
 	closeup.name = "TankCloseup"
 	add_child(closeup)
 	closeup.setup($Camera3D, $UI, _pad_pointer, $UI/StatusPanel, %HintLabel)
+	_room_fov = $Camera3D.fov
+	_fit_lens()
+	get_viewport().size_changed.connect(_fit_lens)
 	for tank: Terrarium in _moody_tanks:
 		closeup.watch(_moody_tanks[tank], tank, [tank.tarantula, tank.exuvia], _substrates)
 	for node: Node in find_children("*", "Node3D", true, false):

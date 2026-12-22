@@ -39,7 +39,7 @@ func build(scene: WalkAreaScene) -> void:
 	scene.camera.target = self
 	scene.camera.follow_smoothing = 0.0
 	scene.camera.v_offset = 1.4
-	scene.camera.size = 15.0
+	scene.camera.show_height(15.0)
 	_walls()
 	_timecards()
 	_tunnel()

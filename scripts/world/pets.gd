@@ -11,9 +11,14 @@ static func species(id: String) -> Dictionary:
 	return DataManager.get_record(TABLE, id, "species")
 
 
+## Kestrel sells it (SpecialPets): it has no wild animal, no level and no Taming XP.
+static func is_bought(id: String) -> bool:
+	return species(id).has("price")
+
+
 static func for_animal(animal_id: String) -> String:
 	for row: Dictionary in DataManager.get_records(TABLE, "species"):
-		if not row.get("reward_only", false) and animal_id in row["source_animals"]:
+		if not row.get("reward_only", false) and animal_id in row.get("source_animals", []):
 			return row["id"]
 	return ""
 
@@ -38,6 +43,8 @@ static func level_problem(id: String, level: int) -> String:
 	var row := species(id)
 	if row.is_empty():
 		return "Unknown pet species."
+	if is_bought(id):
+		return SpecialPets.line("not_tamed")
 	if row.get("reward_only", false):
 		return "This pet is available as a reward."
 	if level < int(row["min_level"]):

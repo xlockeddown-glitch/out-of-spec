@@ -61,7 +61,7 @@ const ON_FOOT: Array[StringName] = [
 	&"set_tag_out",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
-	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"echo_home",
 	&"claim_scoop", &"claim_hook", &"claim_weigh", &"claim_plant", &"claim_pull",
 	&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen", &"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean",
 	&"river_power", &"river_speed", &"river_listen", &"river_test", &"river_trim", &"river_prove", &"river_set_meter",
@@ -82,10 +82,10 @@ const ON_FOOT: Array[StringName] = [
 	&"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"sell_fish",
-	&"tame", &"buy_showpiece", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
+	&"tame", &"buy_showpiece", &"buy_pet", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"get_into_rover", &"ride_rover", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened", &"get_up", &"fish_bite", &"fish_reel", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"check_rover_battery", &"buy_fuel_can", &"pour_fuel", &"dip_fuel_tank", &"calibrate_fuel_gauge", &"stow_fuel_can", &"take_fuel_can", &"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter", &"collect_animal_find", &"collect_animal_gifts", &"feed_animals", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"weigh_animal", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen",
 ]
 ## What someone riding as a passenger may ask for [ASSUMPTION].
-const WHILE_RIDING: Array[StringName] = [&"set_tag_out", &"buy_showpiece", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen"]
+const WHILE_RIDING: Array[StringName] = [&"set_tag_out", &"buy_showpiece", &"buy_pet", &"marmalade_sell", &"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"hop_off_rover", &"get_up", &"go_to_bed", &"larder_export", &"larder_seal", &"larder_harvest", &"read_cave_probe", &"read_probe", &"check_rover_battery", &"buy_fuel_can", &"order_bulk_fuel", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"set_lab_coat_color", &"talk_to_npc", &"book_expedition", &"book_long_haul", &"book_shuttle", &"call_recovery_flight", &"npc_choose", &"npc_gift", &"buy_substrate", &"accept_mood_quest", &"decline_mood_quest", &"npc_offer_seen"]
 const REFUSAL: String = "On foot. Get in the rover first."
 const RIDING_REFUSAL: String = "Riding as a passenger. Hop off first."
 ## Zones where a player may walk beside the trip rover (slice 367: the Basalt Tunnels).
@@ -146,6 +146,8 @@ var _zone_day: int = 0
 var _hatch_pass: Dictionary = {}
 ## Host: the same for the Quiet House and its front door (slice 422).
 var _house_pass: Dictionary = {}
+## And who may go into the singing cave (slice 462).
+var _cave_pass: Dictionary = {}
 
 
 func _ready() -> void:
@@ -830,6 +832,7 @@ func leave_area(player_id: String) -> void:
 	WalkPuzzles.forget_player(player_id)
 	var from_b_shift: bool = is_in_area(player_id, BShift.ID)
 	var from_quiet_house: bool = is_in_area(player_id, QuietHouse.ID)
+	var from_cave: bool = is_in_area(player_id, SingingCave.ID)
 	if in_area.erase(player_id):
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
@@ -837,6 +840,8 @@ func leave_area(player_id: String) -> void:
 			_up_the_ladder(player_id)
 		if from_quiet_house:
 			_out_of_the_house(player_id)
+		if from_cave:
+			_out_of_the_cave(player_id)
 		if player_id == farm.local_player_id and _is_guest():
 			session.walk([0.0, 0.0, 0.0, 0.0, 0.0, ""])
 
@@ -884,6 +889,27 @@ func _may_enter_quiet_house(player_id: String, area: WalkArea, at: Vector3) -> b
 		and farm.place_of(player_id) == ZonePresence.FARM and QuietHouse.on_floor(area, at)
 
 
+## Host: a guest who leaves the singing cave stands at its mouth, on foot, in the same way
+## (slice 462).
+func _out_of_the_cave(player_id: String) -> void:
+	if _is_guest() or player_id == farm.local_player_id or player_id not in farm.players_present():
+		return
+	var mouth: Vector2 = EchoCase.mouth(farm.second_state)
+	if farm.place_of(player_id) == ZonePresence.FARM and mouth.is_finite():
+		stand(player_id, SingingCave.door_spot(farm.dug, mouth), Time.get_ticks_msec() + ARRIVAL_MS)
+
+
+## Host: `player_id` asked at the cave's mouth and may go in.
+func open_cave_door(player_id: String) -> void:
+	_cave_pass[player_id] = true
+
+
+## Host: the singing cave is entered on foot, and any floor cell will do, as in B Shift.
+func _may_enter_cave(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	return _cave_pass.has(player_id) and EchoCase.open(farm) \
+		and farm.place_of(player_id) == ZonePresence.FARM and SingingCave.on_floor(area, at)
+
+
 ## The bench end goes back to Tibby when its holder leaves (slice 376).
 func _release_bench(player_id: String) -> void:
 	if farm != null and farm.get("maybe_holder") == player_id and not _is_guest():
@@ -925,6 +951,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	if area_id == "":
 		_hatch_pass.erase(player_id)
 		_house_pass.erase(player_id)
+		_cave_pass.erase(player_id)
 		leave_area(player_id)
 		return
 	var area: WalkArea = WalkArea.get_area(area_id)
@@ -996,6 +1023,8 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
 		return _may_enter_b_shift(player_id, area, at)
 	if area.id == QuietHouse.ID:  # slice 422
 		return _may_enter_quiet_house(player_id, area, at)
+	if area.id == SingingCave.ID:  # slice 462
+		return _may_enter_cave(player_id, area, at)
 	if is_out(player_id):
 		return false
 	var entry: Array = _area_entries().get(area.id, [])
@@ -1195,6 +1224,7 @@ func _on_crew_told(riders: Dictionary, now: int = Time.get_ticks_msec()) -> void
 
 func _on_player_left(player_id: String) -> void:
 	_hatch_pass.erase(player_id)
+	_cave_pass.erase(player_id)
 	_house_pass.erase(player_id)
 	leave_area(player_id)
 	on_moon.erase(player_id)

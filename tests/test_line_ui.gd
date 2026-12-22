@@ -212,6 +212,34 @@ func test_before_a_line_it_says_how_one_starts() -> String:
 				_problems.append("CLOSE should hold the focus.")))
 
 
+## Near a molt the tank won't take her. Planning a pair then says so, and the days to wait can be read.
+func test_a_pair_planned_near_her_molt_says_how_long_to_wait() -> String:
+	return await _run(2, func() -> void:
+		var molts: Dictionary = GameState.last_molts.duplicate()
+		var rest: Dictionary = GameState.pairing_state["rest"]
+		GameState.pairing_state["rest"] = {}
+		GameState.last_molts[CURLY] = GameClock.elapsed_days - Molts.length(CURLY) + 1.0
+		var now: float = GameClock.elapsed_days
+		var dam: int = SpiderLine.pairable(GameState.line_state, SpiderLine.FEMALE, now)[0]
+		var sire: int = SpiderLine.pairable(GameState.line_state, SpiderLine.MALE, now)[0]
+		await _small_screen(func() -> void:
+			for large: float in [1.0, 1.25]:
+				_tree.root.content_scale_factor = large
+				_screen.page = "pair"
+				_screen._refresh()
+				_screen.say(GameState.line_plan(dam, sire).line)
+				for i: int in 4:
+					await _tree.process_frame
+				var wait: String = Pairing.mother_problem(GameState, CURLY)
+				if not wait.contains("molt") or not _screen._message.text.contains(wait):
+					_problems.append("The reply should give the wait (%s): %s" % [wait, _screen._message.text])
+				if _screen._message.get_line_count() > _screen._message.max_lines_visible:
+					_problems.append("At %.2f the wait is cut off: %d lines." % [large, _screen._message.get_line_count()])
+			_tree.root.content_scale_factor = 1.0)
+		GameState.pairing_state["rest"] = rest
+		GameState.last_molts = molts)
+
+
 func test_play_it_through_at_1280_by_720() -> String:
 	return await _run(1, func() -> void:
 		await _small_screen(func() -> void:

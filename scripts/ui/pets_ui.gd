@@ -2,7 +2,12 @@ class_name PetsUI
 extends Control
 ## The player's companion roster. Available at home through the shortcut or Actions.
 
+## What the panel holds beside its rows: title, status line, CLOSE and the edges. [PLACEHOLDER]
+const AROUND_PX: float = 300.0
+
 var _nearby_species: Callable
+## Somebody with every pet has more rows than the largest text size has room for.
+var _scroll: ScrollContainer
 var _rows: VBoxContainer
 var _status: Label
 var _close_button: Button
@@ -19,12 +24,24 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shell: FieldPanel = FieldPanel.build(self, "PETS", 720.0)
-	_rows = FieldPanel.stack(shell.body, 8)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	shell.body.add_child(_scroll)
+	_rows = FieldPanel.stack(FieldPanel.ring_room(_scroll), 8)
+	_rows.minimum_size_changed.connect(_fit)
+	resized.connect(_fit)
 	_status = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.BODY)
 	shell.body.add_child(_status)
 	_close_button = shell.close_key("CLOSE  (%s or %s)" % [Controls.key_label(&"open_pets"), Controls.key_label(&"ui_cancel")], _close)
 	GameState.pets_changed.connect(_on_pets_changed)
 	hide()
+
+
+## As tall as its rows, and no taller than the screen leaves it.
+func _fit() -> void:
+	var needs: float = (_scroll.get_child(0) as Control).get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = minf(needs, maxf(get_viewport_rect().size.y - AROUND_PX, 120.0))
 
 
 func _input(event: InputEvent) -> void:

@@ -130,6 +130,16 @@ func home() -> Transform3D:
 	return _home if _away else camera.global_transform
 
 
+## The room's own fov, for the shape the screen has now.
+func set_room_fov(fov: float) -> void:
+	if not _away:
+		camera.fov = fov
+		return
+	_home_fov = fov
+	if _at == null:
+		_goal_fov = fov
+
+
 func _on_clicked(click: Clickable) -> void:
 	if camera == null or not camera.is_inside_tree() or not camera.current:
 		return

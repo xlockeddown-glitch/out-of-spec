@@ -12,8 +12,8 @@ const FRIEND: String = "player_2"
 const SENTINEL: String = "cobalt_sentinel"
 const SPINNER: String = "orbital_silk_spinner"
 const RIME: String = "rime_carapace_spinner"
-const VAGUE: String = "MOLT PAUSED: she isn't settled"
-const HUMID: String = "MOLT PAUSED: humidity out of range"
+const VAGUE: String = "WEBBING PAUSED: she isn't settled"
+const HUMID: String = "WEBBING PAUSED: humidity out of range"
 const SIDES: Array[Vector2] = [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]
 
 
@@ -298,6 +298,7 @@ func _in_dome(body: Callable) -> String:
 	return await _in_scene(DomeScene, 11.0, func(dome: Node) -> String:
 		GameState.tagged_instruments.clear()
 		GameState.enclosures.clear()
+		GameState.last_molts.clear()
 		GameState.molt_stage = GameState.MoltStage.ACTIVE
 		GameState.molt_progress = 0.0
 		for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
@@ -329,9 +330,9 @@ func test_a_paused_molt_names_only_what_the_display_shows() -> String:
 		for tank: String in ["", SENTINEL]:
 			for side: float in [1.0, -1.0]:
 				# The hygrometer's error and whether it shows, the same for the thermometer, the words.
-				for row: Array in [[0.0, true, 0.0, true, "MOLT  0 %"], [9.0, true, 0.0, true, HUMID], [9.0, false, 0.0, true, VAGUE],
-						[0.0, true, 4.0, true, "MOLT PAUSED: temperature out of range"], [0.0, true, 4.0, false, VAGUE],
-						[9.0, true, 4.0, true, "MOLT PAUSED: temperature and humidity out of range"],
+				for row: Array in [[0.0, true, 0.0, true, "WEBBING  0 %"], [9.0, true, 0.0, true, HUMID], [9.0, false, 0.0, true, VAGUE],
+						[0.0, true, 4.0, true, "WEBBING PAUSED: temperature out of range"], [0.0, true, 4.0, false, VAGUE],
+						[9.0, true, 4.0, true, "WEBBING PAUSED: temperature and humidity out of range"],
 						[9.0, true, 4.0, false, HUMID], [9.0, false, 4.0, false, VAGUE]]:
 					_off(hygro, side * float(row[0]), row[1])
 					_off(thermo, side * float(row[2]), row[3])
@@ -341,7 +342,7 @@ func test_a_paused_molt_names_only_what_the_display_shows() -> String:
 			_off(thermo, 0.0, true)
 			_off(hygro, 0.0, true)
 			GameState.hygrometer.reference_offset = 9.0
-			if _line(tank) != "MOLT  0 %":
+			if _line(tank) != "WEBBING  0 %":
 				return "Tank '%s': a wrong alarm holds nothing, got '%s'." % [tank, _line(tank)]
 			# One reads out but is true, the other is out but hidden: neither may be named.
 			_off(thermo, 4.0, false)
@@ -350,7 +351,7 @@ func test_a_paused_molt_names_only_what_the_display_shows() -> String:
 			_off(thermo, 0.0, true)
 		# A caught spider goes by its own tolerance on the display too: 3 % is out for the Silk-Spinner.
 		_off(hygro, 3.0, true)
-		if _line(SPINNER) != HUMID or _line("") != "MOLT  0 %":
+		if _line(SPINNER) != HUMID or _line("") != "WEBBING  0 %":
 			return "The Silk-Spinner's own limit counts: '%s'." % _line(SPINNER)
 		# The words alone change: the molt still stops for the true climate.
 		_off(hygro, 9.0, false)
@@ -367,10 +368,10 @@ func test_a_tag_and_a_value_not_set_keep_their_own_words() -> String:
 		for shown: bool in [true, false]:
 			_off(GameState.HYGROMETER_ID, 9.0, shown)
 			GameState.set_tag_out(GameState.HYGROMETER_ID, true)
-			var tag: String = "MOLT PAUSED: " + GameState.climate_tag_reason()
+			var tag: String = "WEBBING PAUSED: " + GameState.climate_tag_reason()
 			var got: Array[String] = [_line(""), _line(SENTINEL)]
 			GameState.set_tag_out(GameState.HYGROMETER_ID, false)
-			if tag == "MOLT PAUSED: " or got != [tag, tag]:
+			if tag == "WEBBING PAUSED: " or got != [tag, tag]:
 				return "Tagged, both tanks should say '%s', got %s." % [tag, got]
 		Unset.add()
 		GameState.enclosures[Unset.ID] = GameState.enclosures[SENTINEL].duplicate()
@@ -402,7 +403,7 @@ func test_the_toast_and_the_chiller_lamp_keep_the_secret() -> String:
 		var lamp := LabStatusLamp.new()
 		lamp.model_path = "res://assets/voxels/dome_hvac_chiller.glb"
 		dome.add_child(lamp)
-		for row: Array in [[true, "Molt still paused: humidity out of range."], [false, "Molt still paused: she isn't settled."]]:
+		for row: Array in [[true, "Webbing still paused: humidity out of range."], [false, "Webbing still paused: she isn't settled."]]:
 			_off(GameState.HYGROMETER_ID, 9.0, row[0])
 			dome._toast_left = 0.0
 			dome._on_calibration_recorded({ "instrument_id": GameState.THERMOMETER_ID, "as_found_in_tolerance": false })

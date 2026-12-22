@@ -18,6 +18,7 @@ func _with_dome(body: Callable) -> String:
 	var guest: bool = FarmCommands.guest
 	FarmCommands.guest = false
 	GameState.enclosures.clear()
+	GameState.last_molts.clear()
 	GameState.tagged_instruments.clear()
 	GameState.molt_stage = GameState.MoltStage.ACTIVE
 	GameState.exuvia_until_day = 0

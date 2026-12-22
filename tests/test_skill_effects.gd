@@ -142,7 +142,7 @@ func _check_steering_and_molt(gs: GameStateScript) -> String:
 	if absf(gs.molt_days() - gs.PLAYTEST_MOLT_DAYS * gs.skill_factor("molt_time")) > EPS or gs.molt_days() >= gs.PLAYTEST_MOLT_DAYS:
 		return "Husbandry must shorten the molt."
 	gs.molt_stage = gs.MoltStage.MOLTED
-	return "" if gs.molt_text().begins_with("MOLTED") else gs.molt_text()
+	return "" if gs.molt_text().begins_with("SILK READY") else gs.molt_text()
 
 
 func test_skills_view_text() -> String:

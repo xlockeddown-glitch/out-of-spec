@@ -185,6 +185,11 @@ class Screen extends RefCounted:
 		if root.mode == Window.MODE_WINDOWED and (root.size.x > most.x or root.size.y > most.y):
 			_fit(root)
 
+	## The picture fills the window, whatever its shape (GameSettings.fill).
+	func fit_shape() -> void:
+		if is_ours():
+			GameSettings.fill(_root())
+
 	func set_vsync(on: bool) -> void:
 		if not is_ours():
 			return
@@ -210,6 +215,10 @@ class ScreenKeys extends Node:
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		get_parent().child_entered_tree.connect(_on_root_child)
+		(get_parent() as Window).size_changed.connect(_on_resized)
+
+	func _on_resized() -> void:
+		GameSettings.screen.fit_shape()
 
 	func _input(event: InputEvent) -> void:
 		var key := event as InputEventKey
@@ -251,6 +260,7 @@ static func start_screen() -> void:
 		screen.show_full(true)
 	else:
 		screen.fit_window()
+	screen.fit_shape()
 	screen.set_vsync(vsync())
 	apply_sharpness()
 
@@ -314,7 +324,7 @@ static func sharpen(scene: Node) -> void:
 
 ## The window's size on a screen with this much room: as drawn, or smaller in the same shape.
 static func window_size(room: Vector2i) -> Vector2i:
-	var drawn := Vector2(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var drawn := Vector2(drawn_size())
 	var most: Vector2 = Vector2(room) * WINDOW_SHARE / drawn
 	return Vector2i((drawn * minf(1.0, minf(most.x, most.y))).floor())
 
@@ -324,3 +334,62 @@ static func _keep_screen(key: String, value: Variant) -> void:
 	var err: Error = _config().save(path)
 	if err != OK:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+
+
+# --- The shape of the screen --------------------------------------------------------------------
+
+## [PLACEHOLDER] The picture fills a screen between these shapes, width over height: 16:10, and
+## 21:9 as it is sold (3840 x 1600). A narrower or wider one shows the nearest of the two, with
+## bars for the rest: the panels need the width, and past 21:9 the edge of a scene would show.
+const NARROWEST: float = 1.6
+const WIDEST: float = 2.4
+
+
+## The game is drawn for this many units.
+static func drawn_size() -> Vector2i:
+	return Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+
+
+## The units a window of `size` pixels shows at normal text size: never fewer than drawn_size()
+## either way, and more the way that it has room.
+static func units_for(size: Vector2i) -> Vector2i:
+	var drawn: Vector2i = drawn_size()
+	if size.x <= 0 or size.y <= 0:
+		return drawn
+	var shape: float = clampf(size.x / float(size.y), NARROWEST, WIDEST)
+	if shape >= drawn.x / float(drawn.y):
+		return Vector2i(roundi(drawn.y * shape), drawn.y)
+	return Vector2i(drawn.x, roundi(drawn.x / shape))
+
+
+## Lets `root` show them. Within the limits Godot widens the picture to the last pixel; outside
+## it keeps the nearest shape and paints the bars.
+static func fill(root: Window) -> void:
+	var shape: float = root.size.x / maxf(1.0, root.size.y)
+	var within: bool = shape >= NARROWEST and shape <= WIDEST
+	var aspect: Window.ContentScaleAspect = Window.CONTENT_SCALE_ASPECT_EXPAND if within else Window.CONTENT_SCALE_ASPECT_KEEP
+	var units: Vector2i = drawn_size() if within else units_for(root.size)
+	# Each of these tells everybody of a new size, and this is called then.
+	if root.content_scale_size != units:
+		root.content_scale_size = units
+	if root.content_scale_aspect != aspect:
+		root.content_scale_aspect = aspect
+
+
+## How much taller than drawn the picture is, 1 on 16:9 and wider. A camera keeps its height when
+## the shape changes, so on a taller screen it has to see this much more of it, or both sides of
+## the world would be cut off.
+static func taller() -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return 1.0
+	var seen: Vector2 = tree.root.get_visible_rect().size
+	var drawn: Vector2 = drawn_size()
+	var by: float = seen.y * drawn.x / maxf(1.0, seen.x * drawn.y)
+	return by if by > 1.005 else 1.0  # a rounded pixel is no other shape
+
+
+## `fov` (degrees, up and down) for a camera placed for 16:9, so that a taller screen shows as much
+## to the sides.
+static func fov_for(fov: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * taller()))

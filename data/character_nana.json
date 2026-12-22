@@ -1,0 +1,176 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 462. The story lines are in data/singing_cave.json and data/nana_at_large.json.",
+  "id": "nana",
+  "name": "Nana Bea",
+  "role": "Pim's Nana, and the fastest driver in the family",
+  "normal_mood": "cozy",
+  "drift": 40,
+  "moods": {
+    "cozy": {
+      "label": "Cozy",
+      "icon": "=",
+      "reason": "The kettle is on and nobody is lost.",
+      "price_scale": 1.0,
+      "lines": [
+        "I don't get lost, love. I get a bit ahead of the map.",
+        "That's a good hat you've got. It wants a pom-pom. Everything does.",
+        "I count stitches, not minutes. You get a scarf at the end of it."
+      ],
+      "friend_lines": [
+        "Sit down, love. You've been standing up at people all day.",
+        "I've measured you for a cardigan. You didn't notice. That's how good I am.",
+        "Ondine says you check everything twice. I said good, somebody has to."
+      ]
+    },
+    "delighted": {
+      "label": "Delighted",
+      "icon": "!",
+      "reason": "Somebody got here first, and it was the right one.",
+      "price_scale": 1.0,
+      "lines": [
+        "Ha! I said it would be that one. I say it about all of them, but still.",
+        "I did the hill in four minutes. Don't tell Ondine. Tell Pim it was three and a half.",
+        "Ballast laughed. It was a small one. I've written down the time."
+      ],
+      "friend_lines": [
+        "Come here, you clever thing. Mind the needles.",
+        "I told the whole ship you listen better than a cave does.",
+        "When I finish this, it's yours. I don't know what it is yet either."
+      ]
+    },
+    "sharp": {
+      "label": "Sharp",
+      "icon": "?",
+      "reason": "Something is a bit late, and it isn't me.",
+      "price_scale": 1.0,
+      "lines": [
+        "Two people told me the same thing today. One of them told it to the other. That's one person, love.",
+        "The loud answer and the right answer went for a walk. Only one came back on time.",
+        "Somebody has moved my wool. I'm not cross. I'm counting."
+      ],
+      "friend_lines": [
+        "You look tired. Who told you it had to be today?",
+        "Ask me what I heard, not what I think. I think all sorts of things.",
+        "If it sounds too far, love, it probably went round by the shops."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {
+      "on": "quest_done",
+      "mood": "delighted",
+      "strength": 40,
+      "friendship": 3,
+      "reason": "First to arrive, and it was true."
+    },
+    {
+      "on": "talk",
+      "mood": "cozy",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody stopped for a chat."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_goggles",
+      "mood": "cozy",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody asked about my goggles."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "cozy",
+      "strength": 0,
+      "friendship": 5,
+      "reason": "Something nice for the tea table."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "cozy",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A little something from the farm."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "cozy",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "A kind thought, that."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's your day going?",
+      "replies": {
+        "cozy": "Lovely. I've done a sleeve, and I've only been told to slow down once.",
+        "delighted": "Best one this week. And it isn't even lunch.",
+        "sharp": "Busy. Everybody is sure today. That's always a lot of work."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_goggles",
+      "text": "Why do you wear goggles?",
+      "replies": {
+        "cozy": "For driving, love. And onions. Mostly driving.",
+        "delighted": "So I'm ready! You never know when somebody will leave a rover running.",
+        "sharp": "So people ask about the goggles, and not about how fast I was going."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_cave",
+      "text": "How did you know which wall was fibbing?",
+      "replies": {
+        "cozy": "It was late, love. A thing that's true comes straight over. A fib has to go round and get its coat."
+      },
+      "moods": [
+        "cozy",
+        "delighted"
+      ],
+      "min_friendship": 10
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "biscuit_reed",
+      "lensberry"
+    ],
+    "disliked": [
+      "bubble_pods"
+    ],
+    "dishes": {
+      "liked": {
+        "reed_porridge": "[PLACEHOLDER] Porridge! Proper porridge, that a spoon can stand up in. Ondine pulls a face at it. All the more for us.",
+        "berry_broth": "[PLACEHOLDER] Oh, that's hot all the way down. I'll have it in the good cup. They're all the good cup."
+      },
+      "neutral": "[PLACEHOLDER] You cooked, love? For me? Sit down. We'll have half each, and I'll have the bigger half.",
+      "disliked": {
+        "trail_bar": "[PLACEHOLDER] A trail bar. I wedged a wheel with one of these once. It held for two days. Thank you, love."
+      }
+    },
+    "replies": {
+      "liked": "Oh, you clever thing. That's going in the tin. No, the other tin. Pim knows about that tin.",
+      "neutral": "For me? You shouldn't have. I'm very glad you did, mind.",
+      "disliked": "Well! Look at that. Ballast will love it. Ballast doesn't know yet, but he will."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I had your present with my tea. I didn't share. I'm telling you so somebody knows.",
+    "gift_disliked": "I've been thinking about that present, love. It was the walk over that I liked.",
+    "quest_done": "You did that well. I've knitted it into the hat. That bump there. That's you.",
+    "quest_declined": "No is a good answer, love. I use it on Ballast all the time.",
+    "quest_ignored": "That old job? I dropped the stitch. Nobody will ever see it."
+  },
+  "quests": []
+}

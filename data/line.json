@@ -45,6 +45,7 @@
   "table_away": "The PX-1 rotary table is away at OIRM for calibration until day %s. Readings wait until it is back.",
   "table_overdue": "The PX-1 rotary table has been past its calibration date since day %s. A reading on it would prove nothing. Send it to OIRM first; the spiders will wait.",
   "plan_set": "Planned: %s with %s. Start them at the pairing tank.",
+  "plan_wait": "Planned: %s with %s. Not today, though.",
   "plan_loan": "Planned: %s with a male on loan. He comes with no card, so nobody knows his thread.",
   "plan_clear": "No plan. The founder goes in with a male on loan.",
   "kin_siblings": "They are brother and sister. Keepers do pair those for a generation or two, and write it on the card. It is your call.",

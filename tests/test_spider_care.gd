@@ -117,14 +117,18 @@ func test_a_full_one_lets_it_walk_and_it_is_gone_in_the_morning() -> String:
 func test_near_a_molt_no_roach_goes_in() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		_pass(farm, _days("feed_days"))
-		farm.enclosures[COBALT]["molt_stage"] = GameState.MoltStage.PRE_MOLT
-		farm.molt_stage = GameState.MoltStage.PRE_MOLT
 		for tank: String in [COBALT, SpiderCare.MAIN]:
-			if farm.feed_spider(tank) != SpiderCare.line("off_food") % SpiderCare.name_of(farm, tank):
-				return "%s must be off her food." % tank
-			if SpiderCare.has_loose(farm, tank) or SpiderCare.has_meal(farm, tank) or farm.credits != 100:
-				return "No roach goes in with %s, and nothing is paid." % tank
-		farm.enclosures[COBALT]["molt_stage"] = GameState.MoltStage.ACTIVE
+			var id: String = SpiderCare.species_of(farm, tank)
+			# Near it, on her back, and soft after it.
+			for ago: float in [Molts.length(id) - 1.0, Molts.length(id) - 0.05, 0.4]:
+				farm.last_molts[id] = GameClock.elapsed_days - ago
+				if farm.feed_spider(tank) != SpiderCare.line("off_food") % SpiderCare.name_of(farm, tank):
+					return "%s must be off her food %.2f d after a molt." % [tank, ago]
+				if SpiderCare.has_loose(farm, tank) or SpiderCare.has_meal(farm, tank) or farm.credits != 100:
+					return "No roach goes in with %s, and nothing is paid." % tank
+				if tank in SpiderCare.hungry(farm):
+					return "%s wouldn't eat, so she is on nobody's round." % tank
+		farm.last_molts[COBALT] = GameClock.elapsed_days - 3.0
 		return "" if farm.feed_spider(COBALT) == "" else "After it she eats.")
 
 
@@ -215,20 +219,44 @@ func test_off_her_food_she_is_not_late_for_it() -> String:
 		farm.spider_care["fed"][COBALT] = GameClock.elapsed_days - 15.0
 		if SpiderCare.pace(farm, COBALT) >= 1.0:
 			return "Late, she is slower."
-		farm.enclosures[COBALT]["molt_stage"] = GameState.MoltStage.PRE_MOLT
+		farm.last_molts[COBALT] = GameClock.elapsed_days - Molts.length(COBALT) + 1.0
 		if SpiderCare.pace(farm, COBALT) != 1.0:
 			return "She won't eat now, so nobody is late."
 		if SpiderCare.is_hungry(farm, COBALT) or COBALT in SpiderCare.hungry(farm):
 			return "Near a molt she is off her food, so no sign may call her hungry."
-		if SpiderCare.look_text(farm, COBALT) != SpiderCare.line("look_off_food"):
-			return "Her tank says why: %s." % SpiderCare.look_text(farm, COBALT)
+		farm.last_molts[COBALT] = GameClock.elapsed_days - 3.0
+		return "" if SpiderCare.is_hungry(farm, COBALT) else "Hard again, she is hungry.")
+
+
+## One who was off her food on the morning she fell due is named on the first one she would eat.
+func test_the_round_names_her_once_she_eats_again() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
 		var since: int = farm.phone_count
-		farm.spider_care["fed"][COBALT] = GameClock.elapsed_days - SpiderCare.num("feed_days")
-		SpiderCare.dawn(farm, GameClock.get_day_index())
+		farm.spider_care["fed"][COBALT] = GameClock.elapsed_days - 5.0
+		farm.last_molts[COBALT] = GameClock.elapsed_days - Molts.length(COBALT) + 0.5
+		_pass(farm, 1.4)
 		if _round_lines(farm, since).any(func(text: String) -> bool: return text.contains("Cobalt")):
-			return "The morning line doesn't ask for a meal she would refuse."
-		farm.enclosures[COBALT]["molt_stage"] = GameState.MoltStage.ACTIVE
-		return "" if SpiderCare.is_hungry(farm, COBALT) else "Once that is over she is hungry again.")
+			return "Soft, she isn't hungry yet: %s" % [_round_lines(farm, since)]
+		for day: int in 4:
+			_pass(farm, 1.0)
+		var named: Array = _round_lines(farm, since).filter(func(text: String) -> bool: return text.contains("Cobalt"))
+		return "" if named.size() == 1 else "Hard again, she is named once: %s" % [named])
+
+
+## A dry dish moves nobody who is on her back or soft.
+func test_in_a_molt_she_does_not_go_to_her_dish() -> String:
+	return await _with_dome(func(dome: Node) -> String:
+		var dish: SpiderDish = dome.get_node("SentinelTank/SpiderDish")
+		GameClock.elapsed_days = NIGHT + _days("water_days") * _days("overdue_times")
+		var home: Transform3D = dish._body.transform
+		for ago: float in [Molts.length(COBALT) - 0.05, 0.4]:
+			GameState.last_molts[COBALT] = GameClock.elapsed_days - ago
+			for i: int in 30:
+				dish._process(0.1)
+			if SpiderCare.is_waiting_by_dish(GameState, COBALT) or not dish._body.transform.is_equal_approx(home):
+				return "%.2f d after a molt she got up for a drink." % ago
+		GameState.last_molts[COBALT] = GameClock.elapsed_days - 3.0
+		return "" if SpiderCare.is_waiting_by_dish(GameState, COBALT) else "Hard again, she waits by it.")
 
 
 # --- The phone and the sitter ---------------------------------------------------------
@@ -622,7 +650,7 @@ func test_the_cup_feeds_with_one_press_a_tank_and_goes_back_by_itself() -> Strin
 		redknee.activate()
 		if not hint.text.contains(SpiderCare.line("one_already")) or not box.carrying:
 			return "Offered again: %s" % hint.text
-		# One that hides after her molt is not there to watch.
+		# One that is out of sight is not there to watch.
 		GameState.spider_care["fed"][COBALT] = NIGHT - 8.0
 		(dome.get_node("%SentinelTank") as Terrarium).tarantula.visible = false
 		(dome.get_node("%SentinelClick") as Clickable).activate()
@@ -663,5 +691,5 @@ func test_the_four_pages_say_how_this_farm_stands() -> String:
 			return line_of.call("tarantula_water")
 		if line_of.call("tarantula_molting") != SpiderCare.line("book_molting_none") or not line_of.call("tarantula_handling").begins_with("14 tarantulas"):
 			return "%s | %s" % [line_of.call("tarantula_molting"), line_of.call("tarantula_handling")]
-		GameState.enclosures[COBALT]["molt_stage"] = GameState.MoltStage.PRE_MOLT
-		return "" if line_of.call("tarantula_molting") == "Off her food before a molt: the Cobalt Sentinel." else line_of.call("tarantula_molting"))
+		GameState.last_molts[COBALT] = GameClock.elapsed_days - 0.4
+		return "" if line_of.call("tarantula_molting") == "Off her food around a molt: the Cobalt Sentinel." else line_of.call("tarantula_molting"))
