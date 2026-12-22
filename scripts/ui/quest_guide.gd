@@ -41,11 +41,15 @@ class Arrow extends Control:
 
 	func _draw() -> void:
 		var r: float = minf(size.x, size.y) * 0.5
-		# A long stem and a clear head: the point is the only end that widens into a triangle.
-		var points := PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.15, -0.8), Vector2(0.15, -0.28), Vector2(-0.95, -0.28),
-			Vector2(-0.95, 0.28), Vector2(0.15, 0.28), Vector2(0.15, 0.8)])
+		var points: PackedVector2Array = QuestGuide.arrow_shape()
 		draw_set_transform(size * 0.5, way.angle(), Vector2(r, r))
 		draw_colored_polygon(points, ScopeTheme.INK)
+
+
+## The arrow's outline, pointing along +x. A long stem and a clear head: the point is the only end that widens into a triangle.
+static func arrow_shape() -> PackedVector2Array:
+	return PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.15, -0.8), Vector2(0.15, -0.28), Vector2(-0.95, -0.28),
+		Vector2(-0.95, 0.28), Vector2(0.15, 0.28), Vector2(0.15, 0.8)])
 
 
 ## The guide for a farm screen: `hud` is the phone it stands beside, `camera` the world's.
