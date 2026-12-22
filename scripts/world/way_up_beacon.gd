@@ -6,6 +6,10 @@ const MODEL_PATH := "res://assets/voxels/way_up_beacon_post.glb"
 const VOXEL_M := 0.1
 const EMISSION_ENERGY := 2.8  # [PLACEHOLDER]
 const PAD_OFFSET := Vector3(1.15, 0.04, 1.0)  # [PLACEHOLDER] Off centre, on top of the slab.
+## [PLACEHOLDER] The way home's sign on a hub's own pad, in the phone's words.
+const SIGN_HOME: String = "WAY HOME"
+const SIGN_LENT: String = "TUNNEL MOUTH"
+const SIGN_AT := Vector3(0.0, 1.0, 0.0)
 const HATCH_OFFSET := Vector3(1.32, 0.0, 1.0)  # [PLACEHOLDER] On the deck, just off a 2 m hatch rim.
 
 
@@ -18,6 +22,8 @@ static func add_to_pad(pad: Node3D, depth: int) -> void:
 		var beacon := make()
 		beacon.position = PAD_OFFSET
 		pad.add_child(beacon)
+	else:
+		pad.add_child(TunnelLook.label(SIGN_LENT if GameState.rover_lent else SIGN_HOME, SIGN_AT))
 
 
 ## For the walker depths with no exit pad: a beacon at `at` (the way up plus an offset) under `parent`.

@@ -316,15 +316,8 @@ func _build_door() -> void:
 	frame.size = Vector3(0.25, 2.4, 1.3)
 	frame.position = Vector3(0, 1.2, 0)
 	door.add_child(frame)
-	var title := Label3D.new()
+	var title: Label3D = LabFloor.station_sign("HOUSE", TITLE_AT, Color.WHITE)
 	title.name = "Title"
-	title.text = "HOUSE"
-	title.pixel_size = 0.004
-	title.font_size = 48
-	title.position = TITLE_AT
-	# The classic dome's wall steps in front of it.
-	title.no_depth_test = true
-	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	door.add_child(title)
 	var click := Clickable.new()
 	click.collision_layer = 8

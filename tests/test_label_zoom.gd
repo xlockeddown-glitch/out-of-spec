@@ -48,7 +48,7 @@ func test_label_uses_its_viewport_camera() -> String:
 func test_hub_label_factories() -> String:
 	var hub := PhobosHub.new()
 	var tunnel: Label3D = TunnelLook.label("Tunnel", Vector3.ZERO)
-	var deck: Label3D = hub._label("Deck", Vector3.ZERO, 24, Color.WHITE)
+	var deck: Label3D = hub._label("Deck", Vector3.ZERO, Color.WHITE)
 	var valid: bool = tunnel is ZoomLabel and tunnel.is_in_group(&"place_label") and deck is ZoomLabel
 	tunnel.free()
 	deck.free()
