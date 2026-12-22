@@ -355,7 +355,7 @@ static func look_text(farm: Node, tank: String) -> String:
 		return ""
 	var out: PackedStringArray = []
 	if has_meal(farm, tank):
-		out.append(line("look_waiting"))
+		out.append(line("look_waiting" if waits_for_dusk(tank, GameClock.get_day_index(), GameClock.get_hour()) else "look_meal"))
 	elif has_loose(farm, tank):
 		out.append(line("look_ignored"))
 	elif is_off_her_food(farm, tank):

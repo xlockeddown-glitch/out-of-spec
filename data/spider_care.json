@@ -47,6 +47,7 @@
     "waits": "The %s has seen it. She may wait for dusk.",
     "hides": "The %s is out of sight. She'll come for it when it's quiet.",
     "look_waiting": "There's a roach in with her. She's waiting for dusk.",
+    "look_meal": "There's a roach in with her. She has gone very still.",
     "look_ignored": "There's a roach in with her. She isn't hungry.",
     "look_off_food": "She's off her food. That's normal before a molt.",
     "look_hungry": "She's hungry. Her last meal was on day %s.",

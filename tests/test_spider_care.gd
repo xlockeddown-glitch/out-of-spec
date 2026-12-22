@@ -311,6 +311,27 @@ func test_a_save_in_the_middle_of_a_meal_keeps_it_and_bad_ones_are_refused() -> 
 		return problem)
 
 
+func test_a_look_says_what_is_in_there() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		if SpiderCare.look_text(farm, REDKNEE) != "":
+			return "With all well a look adds nothing."
+		farm.feed_spider(REDKNEE)
+		if SpiderCare.look_text(farm, REDKNEE) != SpiderCare.line("look_ignored"):
+			return SpiderCare.look_text(farm, REDKNEE)
+		farm.spider_care["loose"].clear()
+		farm.spider_care["eats"][REDKNEE] = GameClock.elapsed_days + 0.01
+		if SpiderCare.look_text(farm, REDKNEE) != SpiderCare.line("look_meal"):
+			return "At night she isn't waiting for dusk: " + SpiderCare.look_text(farm, REDKNEE)
+		for day: int in range(30, 60):
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
+			farm.spider_care["fed"][REDKNEE] = GameClock.elapsed_days
+			farm.spider_care["eats"][REDKNEE] = SpiderCare.eats_at(REDKNEE, GameClock.elapsed_days)
+			var waits: bool = float(farm.spider_care["eats"][REDKNEE]) > GameClock.elapsed_days + 0.1
+			if SpiderCare.look_text(farm, REDKNEE).begins_with(SpiderCare.line("look_waiting")) != waits:
+				return "Day %d, waiting %s: %s" % [day, waits, SpiderCare.look_text(farm, REDKNEE)]
+		return "")
+
+
 ## The pairing tank has its own rules. Home again, she is hungry, but nobody has been late.
 func test_one_in_the_pairing_tank_is_left_alone_and_comes_home_hungry() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
