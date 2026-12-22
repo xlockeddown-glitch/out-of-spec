@@ -308,7 +308,12 @@ func _shadow_problem(cute: bool) -> String:
 		if (hub.get_node("Sun") as DirectionalLight3D).shadow_enabled != cute:
 			problem = "%s: the sun's shadows are wrong." % path
 		var sky: Array[MeshInstance3D] = []
-		for sky_name: String in ["Starfield", "MarsHorizonGlow", "Mars", "Heavens"]:
+		var skies: Array[String] = ["Starfield", "MarsHorizonGlow", "Mars"]
+		if path == SceneSwitcher.OWN_MOON_SCENE:
+			skies = ["Heavens"]
+		elif path == SceneSwitcher.HULLABALOO_SCENE:
+			skies = ["Town/Mars"]
+		for sky_name: String in skies:
 			if hub.has_node(sky_name):
 				_collect_meshes(hub.get_node(sky_name), sky)
 		if sky.is_empty():

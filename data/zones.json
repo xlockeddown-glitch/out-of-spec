@@ -239,6 +239,18 @@
       "entrance": "A row of its own at the pad terminal, from the day the tug has brought it (OwnMoon). No windows: it is parked near.",
       "tarantula_hook": "",
       "notes": "The small moon the farm buys on Kestrel's Long List. A treat: nothing to find, nothing to earn, no level. The band is the shuttle license's level. Shuttle.is_moon() says no to it."
+    },
+    {
+      "id": "hullabaloo",
+      "name": "Hullabaloo",
+      "area": "moon",
+      "band": [22, 40],
+      "hazards": ["low_gravity", "launch_window"],
+      "finds": ["nothing"],
+      "hub_scene": "res://scenes/hullabaloo_hub.tscn",
+      "entrance": "The third day trip at the pad terminal, once somebody on the farm has been to Phobos. Open 09:00 to 13:00 every day [PLACEHOLDER].",
+      "tarantula_hook": "",
+      "notes": "Built in slice 427: the town of Ta-Dah and Bunting, in the inked brochure look. Quests and loot come later [PLACEHOLDER]."
     }
   ]
 }

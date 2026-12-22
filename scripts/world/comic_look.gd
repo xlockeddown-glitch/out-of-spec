@@ -9,8 +9,8 @@ enum Level { OFF, LIGHT, FULL }
 
 const NAMES: Array[String] = ["Off", "Light", "Full"]
 const NODE_NAME := "ComicPost"
-## False until a comic place can be reached; set it to true in the slice that adds the first one.
-const PLACES_IN_BUILD: bool = false
+## A comic place can be reached (Hullabaloo), so the setting shows.
+const PLACES_IN_BUILD: bool = true
 const POST: Shader = preload("res://assets/shaders/comic_post.gdshader")
 const SKY: Shader = preload("res://assets/shaders/comic_sky.gdshader")
 const AMBIENT := Color("#B9A6E0")

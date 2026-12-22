@@ -378,7 +378,7 @@ func _walk(pad: Object, title: Control) -> String:
 	# Down the left column to BACK, up the right one, and across.
 	var way: Array = [
 		[JOY_BUTTON_DPAD_DOWN, rows.vsync], [JOY_BUTTON_DPAD_DOWN, rows.sharpness_keys[0]], [JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[1]],
-		[JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[2]], [JOY_BUTTON_DPAD_DOWN, back], [JOY_BUTTON_DPAD_UP, rows.reduced_effects],
+		[JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[2]], [JOY_BUTTON_DPAD_DOWN, rows.brochure_keys[0]], [JOY_BUTTON_DPAD_DOWN, back], [JOY_BUTTON_DPAD_UP, rows.reduced_effects],
 		[JOY_BUTTON_DPAD_UP, rows.classic_look], [JOY_BUTTON_DPAD_UP, rows.text_size_keys[0]], [JOY_BUTTON_DPAD_RIGHT, rows.text_size_keys[1]],
 		[JOY_BUTTON_DPAD_RIGHT, rows.text_size_keys[2]], [JOY_BUTTON_DPAD_UP, rows.volume], [JOY_BUTTON_DPAD_DOWN, rows.text_size_keys[0]],
 		[JOY_BUTTON_DPAD_LEFT, rows.vsync], [JOY_BUTTON_DPAD_UP, rows.full_screen], [JOY_BUTTON_DPAD_RIGHT, rows.volume],

@@ -11,6 +11,7 @@ Each character has a separate text file in the `data` folder. You can edit your 
 | `character_rill.json` | Rick Stewart, keeper of the river works |
 | `character_ondine.json` | Captain Ondine Quill, navigator of the lost ship |
 | `character_nana.json` | Nana Bea, Ondine's mother, who drives too fast |
+| `character_bunting.json` | Bunting Okafor-Lund, town crier of Ta-Dah on Hullabaloo |
 
 Keep dialogue short, in the fine-print comedy tone of Out of Spec. Check [canon](../canon.md) before adding facts. Mark provisional dialogue and tuning `[PLACEHOLDER]`. All dialogue is written here in advance. Moods never prevent story progress, existing quests or shopping.
 
@@ -23,7 +24,7 @@ Text goes inside straight double quotes. Lists use square brackets `[]`, and gro
 | Field | What to put there |
 |---|---|
 | `_note` | Optional writer note, including the link to this guide. |
-| `id` | The character's fixed ID, `bram`, `lin`, `kestrel`, `tibby`, `rill`, `ondine` or `nana`. |
+| `id` | The character's fixed ID, `bram`, `lin`, `kestrel`, `tibby`, `rill`, `ondine`, `nana` or `bunting`. |
 | `name` | Name the player sees. |
 | `role` | Short description of the character's work. |
 | `normal_mood` | ID of the character's ordinary mood. It must appear in `moods`. |

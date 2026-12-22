@@ -28,6 +28,7 @@ const DATA_FILES: Dictionary = {
 	&"character_rill": "res://data/character_rill.json",
 	&"character_ondine": "res://data/character_ondine.json",
 	&"character_nana": "res://data/character_nana.json",
+	&"character_bunting": "res://data/character_bunting.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
@@ -98,6 +99,7 @@ const DATA_FILES: Dictionary = {
 	&"show_tarantulas": "res://data/show_tarantulas.json",
 	&"station_gifts": "res://data/station_gifts.json",
 	&"own_moon": "res://data/own_moon.json",
+	&"hullabaloo": "res://data/hullabaloo.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
