@@ -237,6 +237,13 @@ func _move_rover_to(rover: String, at: Vector3, meters: float) -> void:
 
 func _up_and_out() -> void:
 	var zone: String = place()
+	# A real screen follows the rover by itself: to its depth, or home when it has gone.
+	if GameState.rover_zone != zone:
+		await act(&"use_airlock", [ZonePresence.FARM])
+		await act(&"report_place", [ZonePresence.FARM, 0])
+		return
+	if GameState.rover_depth != GameState.depth_of(who):
+		await act(&"report_place", [zone, GameState.rover_depth])
 	while GameState.rover_zone == zone and GameState.rover_depth > 0:
 		_move_rover_to(GameState.TUNNEL_ROVER, ZoneDepth.ascent_position(), 40.0)
 		if not await act(&"change_depth", [GameState.rover_depth - 1]):
