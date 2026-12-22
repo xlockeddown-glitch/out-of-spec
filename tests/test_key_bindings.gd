@@ -655,6 +655,25 @@ class Ear extends Node:
 		heard.append(event.as_text())
 
 
+## Rows that can't change may name a key that can ("F2 menu" for ending the day).
+func test_a_row_that_names_the_menu_key_follows_it() -> String:
+	return await _safely(func() -> String:
+		var window: SubViewport = _window()
+		var guide := ControlsGuideUI.new()
+		window.add_child(guide)
+		guide.open()
+		var panel: KeyBindingsUI = KeyBindingsUI.open_from(guide)
+		var cell: Dictionary = _cell(panel, Kind.KEY, &"end_day")
+		if cell.is_empty() or (cell["button"] as Button).text != "%s menu" % Controls.key_label(&"open_actions"):
+			return "Setup: ending the day must be shown on the actions menu's key."
+		panel._listen(_cell(panel, Kind.KEY, &"open_actions"))
+		window.push_input(_press(KEY_INSERT))
+		if not _does(_press(KEY_INSERT), &"open_actions"):
+			return "Setup: the menu must now open with Insert."
+		var shown: String = (cell["button"] as Button).text
+		return "" if shown == "%s menu" % Controls.key_label(&"open_actions") else "The row still says \"%s\"." % shown)
+
+
 func test_a_key_being_listened_for_does_nothing_else() -> String:
 	return await _safely(func() -> String:
 		var window: SubViewport = _window()

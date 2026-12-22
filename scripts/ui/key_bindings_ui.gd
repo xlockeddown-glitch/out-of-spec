@@ -39,7 +39,7 @@ var _keep_button: Button
 var _reset_all: Button
 var _close_button: Button
 ## One for each key or button on the screen:
-## {"kind", "action", "button": Button, "reset": Button or null, "fixed": String}.
+## {"kind", "action", "button": Button, "reset": Button or null, "line": the guide's line}.
 var _cells: Array[Dictionary] = []
 ## The cell being listened for, {} when none is.
 var _listening: Dictionary = {}
@@ -170,15 +170,15 @@ func _add_rows(rows: VBoxContainer) -> void:
 				verb.clip_text = true
 				verb.tooltip_text = String(line["verb"])
 				row.add_child(verb)
-				_add_cell(row, Kind.KEY, action, ControlsGuideUI.key_text(line))
-				_add_cell(row, Kind.PAD, action, ControlsGuideUI.pad_text(line))
+				_add_cell(row, Kind.KEY, action, line)
+				_add_cell(row, Kind.PAD, action, line)
 				rows.add_child(row)
 
 
-func _add_cell(row: HBoxContainer, kind: Kind, action: StringName, fixed: String) -> void:
+func _add_cell(row: HBoxContainer, kind: Kind, action: StringName, line: Dictionary) -> void:
 	var button: Button = _small_button(CELL_WIDTH)
 	row.add_child(button)
-	var cell: Dictionary = {"kind": kind, "action": action, "button": button, "reset": null, "fixed": fixed}
+	var cell: Dictionary = {"kind": kind, "action": action, "button": button, "reset": null, "line": line}
 	if KeyBindings.can_change(kind, action):
 		button.pressed.connect(_listen.bind(cell))
 	else:
@@ -226,7 +226,8 @@ func _refresh() -> void:
 	for cell: Dictionary in _cells:
 		var button: Button = cell["button"]
 		if button.disabled:
-			button.text = cell["fixed"]
+			# Read each time: a row like "F2 menu" names a key that can change.
+			button.text = ControlsGuideUI.key_text(cell["line"]) if cell["kind"] == Kind.KEY else ControlsGuideUI.pad_text(cell["line"])
 			continue
 		var label: String = Controls.key_labels(cell["action"]) if cell["kind"] == Kind.KEY else Controls.pad_label(cell["action"])
 		button.text = "..." if cell == _listening else label if label != "" else NO_BUTTON
