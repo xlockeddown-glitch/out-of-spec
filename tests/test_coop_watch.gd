@@ -4,6 +4,7 @@ extends "res://tests/coop_net.gd"
 ## score or save is touched.
 
 const WatchScript: GDScript = preload("res://scripts/autoload/CoopWatch.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const ENTRY: Array = ["set_the_zero", "cal_bench", 0.5, "", false]
 
 var _made: Array[Node] = []
@@ -359,7 +360,7 @@ func test_a_freed_game_clears_the_own_entry() -> String:
 
 
 func test_the_protocol_is_56() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "The protocol is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 func test_the_label_words() -> String:

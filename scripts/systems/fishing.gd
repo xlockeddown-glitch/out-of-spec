@@ -396,7 +396,7 @@ static func record_catch(gs: Node, player: String, got: Dictionary) -> bool:
 	if bag.size() > BAG_CAP:
 		var worst: int = 0
 		for i: int in bag.size():
-			# The Old One of Rill's last quest (slice 391) stays, however full the bag is.
+			# The Old One of Rick's last quest (slice 391) stays, however full the bag is.
 			if id == DownstreamCase.OLD_ONE and i == bag.size() - 1 and DownstreamCase.old_one_bites(gs):
 				continue
 			if _fish_rank(bag[i]) < _fish_rank(bag[worst]):

@@ -6,6 +6,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const CELL: Vector3i = Vector3i(0, 0, 0)
@@ -444,8 +445,8 @@ func test_the_booking_is_saved_and_an_old_save_has_none() -> String:
 		junk["lab_sitter"] = bad
 		if gs.farm_dict_problem(junk) == "":
 			problems.append("A bad lab_sitter was accepted: %s" % [bad])
-	if CoopSession.PROTOCOL != 145:
-		problems.append("The protocol is %d, not 145." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED])
 	back.free()
 	old.free()
 	_done(gs)

@@ -1,6 +1,8 @@
 extends "res://tests/coop_farm.gd"
 ## The Marmalade Patch drill rig over a real connection (slice 384).
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const WD1: String = "reference_gauge"
 
 
@@ -47,8 +49,8 @@ func _secret_hidden(farm: GameStateScript, guest: Node) -> String:
 
 
 func test_protocol_and_sync_lists() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "The protocol should be 145 after slice 394, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "The protocol should be %d after slice 394, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	for changed: StringName in FarmSync.SHOWN_BY:
 		if (FarmSync.SHOWN_BY[changed] as Array).has("well_secret"):
 			return "%s sends the well's secret." % changed
