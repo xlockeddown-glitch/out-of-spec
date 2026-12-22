@@ -79,6 +79,8 @@ static func page(farm: Node, station: String, day: int) -> Dictionary:
 	var stage: String = stage_of(farm)
 	var jobs: Array[String] = []
 	var said: String = ""
+	if station in PEOPLE and BridgeCase.is_up(farm, station):  # Slice 421: they left a note.
+		return { "said": BridgeCase.note(farm, station), "jobs": jobs }
 	match station:
 		"hatch":
 			said = lines("hatch_called" if stage == "called" else "hatch_open")
@@ -216,7 +218,8 @@ static func problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	if state.is_empty():
 		return ""
-	if state.size() != KEYS.size() or not state.has_all(KEYS):
+	var bridge: bool = state.has(BridgeCase.KEY)  # Slice 421: farms from before it have no such key.
+	if state.size() != KEYS.size() + int(bridge) or not state.has_all(KEYS):
 		return "'sticks_state' has the wrong keys."
 	if not state.step is int or state.step < 1 or not state.day is int or state.day < -1 or not state.said is String:
 		return "'sticks_state' has a bad value."
@@ -226,4 +229,6 @@ static func problem(raw: Variant) -> String:
 		return "'sticks_state' has an unknown greeting."
 	if (state.met and not state.boots) or (state.read and not state.met) or (state.said != "" and not state.read) or (state.said != "") != (state.day >= 0):
 		return "'sticks_state' has its steps out of order."
-	return ""
+	if bridge and state.said == "":
+		return "'sticks_state' has a bridge before B Shift has met anybody."
+	return BridgeCase.problem(state[BridgeCase.KEY]) if bridge else ""

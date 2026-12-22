@@ -1274,7 +1274,7 @@ func _build_b_shift_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in BShift.CELLS:
-		var hint := "[%s] %s" % [Controls.prompt(&"interact"), SticksCase.line("stations/" + station)]
+		var hint := "[%s] %s" % [Controls.prompt(&"interact"), (BridgeCase.line("verb_note") if station in SticksCase.PEOPLE and BridgeCase.is_up(GameState, station) else SticksCase.line("stations/" + station))]
 		_click(area.cell_to_world(BShift.CELLS[station]), hint, SticksUI.open_for.bind(self, station), "b_shift:" + station, true)
 
 
