@@ -23,6 +23,8 @@
     "flow_meter": { "name": "Flow meter" },
     "plant_panel": { "name": "Plant panel" },
     "plant_tank": { "name": "Clean tank" },
+    "laundry_pod": { "name": "Laundry pod" },
+    "b_shift_hatch": { "name": "B Shift hatch" },
     "roz": { "name": "Roz", "person": "roz" },
     "rick": { "name": "Rick", "person": "rill" },
     "kestrel": { "name": "Kestrel", "person": "kestrel" }
@@ -89,10 +91,18 @@
     "test_pod": { "open": "ice_pad" },
     "a_night_on_the_ice": { "night": "ice_pad" },
     "a_night_at_the_pole": { "night": "polar_pad" },
+    "a_night_in_the_wind": { "night": "valles_pad" },
+    "stars_through_the_roof": { "night": "olympus_pad" },
     "under_the_cap": { "core": "polar_pad" },
     "daily_vance_core": { "core": "valles_pad" },
     "layer_by_layer": { "bands": "valles_pad" },
     "three_veins": { "veins": "olympus_pad" },
+    "dry_boots": { "cross": "aquifer_pad" },
+    "calibrating_chet": { "call": "cal_lab", "guesses": "cal_lab", "name": "cal_lab", "judge": "cal_lab", "measure": "cal_lab", "settle": "cal_lab" },
+    "r1_reads_light": { "ask": "cal_lab", "mass": "cal_lab", "rest": "cal_lab", "effect": "cal_lab", "file": "cal_lab" },
+    "form_t4": { "sign": "cal_lab", "as_found": "cal_lab", "kettle": "cal_lab" },
+    "bad_air_good_ground": { "meet": "laundry_pod", "read": "laundry_pod", "bottles": "laundry_pod", "correct": "laundry_pod", "why": "laundry_pod", "sign": "laundry_pod" },
+    "something_knocks_back": { "meet": "b_shift_hatch", "greet": "b_shift_hatch" },
     "stations_last_log": { "read": "shuttle_terminal" },
     "a_quiet_crate": { "open": "shuttle_terminal" },
     "deimos_survey": { "book": "shuttle_terminal", "nights": "shuttle_terminal" },
@@ -111,6 +121,7 @@
     "strays": { "catch": "A stray tarantula." },
     "everybodys_map_is_wrong": { "sight": "Orin's stations: the quest gives the bearings, walking them is the survey.", "mark": "The survey says where.", "dig": "The survey board says where, right or wrong." },
     "two_lines_and_a_stake": { "stake": "The seam: your two survey lines say where." },
+    "something_knocks_back": { "knock": "The knocking pipe: following the sound is the hunt." },
     "first_barrel": { "setup": "A well: where it was drilled came from your own survey.", "sell": "The same well." }
   }
 }

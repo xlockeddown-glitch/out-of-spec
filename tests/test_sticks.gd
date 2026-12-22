@@ -303,4 +303,3 @@ func test_the_log_names_nobody_from_the_first_crew() -> String:
 		if words.contains(name_or_secret):
 			return "The words should not say '%s'." % name_or_secret
 	return ""
-
