@@ -6,11 +6,11 @@ extends Node3D
 ## at the feet when standing and at the hips when seated. WalkerMotion moves its joints.
 
 const VOXEL_M: float = 0.2
-## The host's suit, and the solo one.
-const SUIT := Color("#d9772b")
+## The host's suit, and the solo one: blue, the opposite of the orange ground of Mars.
+const SUIT := Color("#4a86dc")
 ## Guests' suits, in order of preference [PLACEHOLDER]. They differ in lightness
 ## as well as hue, and none is teal, amber or red, which the HUD uses.
-const GUEST_SUITS: Array[Color] = [Color("#2b4fb0"), Color("#d9b8f2"), Color("#2f7a3a"), Color("#e8e6df")]
+const GUEST_SUITS: Array[Color] = [Color("#a62f78"), Color("#d9b8f2"), Color("#2f7a3a"), Color("#e8e6df")]
 const DARK := Color("#1d222b")
 ## Boots, lighter than the dark gear so they read against the ground [PLACEHOLDER].
 const BOOT := Color("#6b7686")
@@ -563,7 +563,7 @@ func name_tag_text() -> String:
 
 
 ## The suit for a player, from the roster as every screen has it (the host first,
-## the others in the order they joined). The host is orange. A guest has a
+## the others in the order they joined). The host is blue. A guest has a
 ## preferred color from the number in its id, and when an earlier player already
 ## has that one it takes the next free one. So a leaver changes nobody's color
 ## unless two had shared a preference.

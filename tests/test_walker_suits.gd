@@ -17,19 +17,19 @@ func _lightness(color: Color) -> float:
 	return 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
 
 
-func test_host_and_solo_stay_orange() -> String:
+func test_host_and_solo_wear_the_same_suit() -> String:
 	var roster: Array[String] = _roster(["player_1", "player_2"])
 	if WalkerModel.suit_for("player_1", roster) != WalkerModel.SUIT:
-		return "the host is not orange"
+		return "the host is not in the host's suit"
 	if WalkerModel.suit_for("player_1", _roster([])) != WalkerModel.SUIT:
-		return "solo is not orange"
+		return "solo is not in the host's suit"
 	var model := WalkerModel.new()
-	var orange: bool = model.suit() == WalkerModel.SUIT
+	var dressed: bool = model.suit() == WalkerModel.SUIT
 	model.free()
-	if not orange:
-		return "a new model is not orange"
+	if not dressed:
+		return "a new model is not in the host's suit"
 	if WalkerModel.suit_for("player_2", roster) == WalkerModel.SUIT:
-		return "a guest is orange"
+		return "a guest wears the host's suit"
 	return ""
 
 
@@ -80,8 +80,7 @@ func test_colors_are_safe() -> String:
 	var banned: Array[Color] = [Color("#38e1c6"), Color("#f5a623"), Color("#ff5a5f")]
 	var all: Array[Color] = [WalkerModel.SUIT]
 	all.append_array(WalkerModel.GUEST_SUITS)
-	# The host's orange is fixed by the brief; guests must keep clear of the HUD colors.
-	for color: Color in WalkerModel.GUEST_SUITS:
+	for color: Color in all:
 		for ban: Color in banned:
 			var gap: float = absf(color.r - ban.r) + absf(color.g - ban.g) + absf(color.b - ban.b)
 			if gap < 0.5:
@@ -114,7 +113,7 @@ func test_set_suit_recolors_the_suit_only() -> String:
 		if before[i] == WalkerModel.SUIT and after[i] == blue:
 			suits += 1
 		elif after[i].is_equal_approx(WalkerModel.SUIT):
-			problem = "an orange part is left"
+			problem = "a part is left in the old suit"
 		elif before[i] == WalkerModel.SUIT.darkened(0.25) and after[i] == blue.darkened(0.25):
 			continue  # The classic shoulder pads.
 		elif after[i] != before[i]:
@@ -230,6 +229,6 @@ func test_two_players_are_told_apart_at_a_distance() -> String:
 	var roster: Array[String] = _roster(["player_1", "player_2"])
 	var host: Color = WalkerModel.suit_for("player_1", roster)
 	var guest: Color = WalkerModel.suit_for("player_2", roster)
-	if absf(host.h - guest.h) < 0.1 and absf(host.get_luminance() - guest.get_luminance()) < 0.1:
+	if absf(wrapf(host.h - guest.h, -0.5, 0.5)) < 0.1 or absf(host.get_luminance() - guest.get_luminance()) < 0.1:
 		return "The host and the first guest look alike"
 	return ""

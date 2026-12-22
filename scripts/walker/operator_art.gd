@@ -33,7 +33,7 @@ static func made(part_name: String, from: Vector3 = Vector3.ZERO) -> MeshInstanc
 	return part
 
 
-## Gives `material` a light edge, so that the operator stands out from ground of its own color.
+## Gives `material` a light edge, so that the operator stands out from the ground.
 static func edged(material: StandardMaterial3D) -> StandardMaterial3D:
 	material.rim_enabled = true
 	material.rim = EDGE

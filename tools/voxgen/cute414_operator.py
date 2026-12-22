@@ -9,7 +9,7 @@ import numpy as np
 from cute_mesh_glb import MeshModel, rotation_to, sphere, superquadric, tube
 from glb_joints import _read, _write, lift, rejoint
 
-SUIT, BOOT, TOE, SOLE, GLOVE = "#D9772B", "#7D5540", "#8F6650", "#4A3429", "#5F4437"
+SUIT, BOOT, TOE, SOLE, GLOVE = "#4A86DC", "#7D5540", "#8F6650", "#4A3429", "#5F4437"
 DARK = "#51392F"
 CREAM, WHITE, WOOL = "#F1DFC0", "#FFF6DF", "#FFDCAC"
 CANVAS, FLAP, OLIVE = "#7A5E48", "#BC9668", "#7E8757"
