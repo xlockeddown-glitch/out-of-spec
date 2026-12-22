@@ -93,3 +93,16 @@ static func apply_sound_volume() -> void:
 	AudioServer.set_bus_mute(0, volume <= 0.0)
 	if volume > 0.0:
 		AudioServer.set_bus_volume_linear(0, volume)
+
+
+## Whether a pinned quest shows its arrow (QuestGuide). On unless this player turned it off
+## on the quests view. Local to this PC.
+static func show_the_way() -> bool:
+	return bool(_config().get_value("quests", "show_the_way", true))
+
+
+static func set_show_the_way(enabled: bool) -> void:
+	_config().set_value("quests", "show_the_way", enabled)
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])

@@ -65,6 +65,7 @@ const DATA_FILES: Dictionary = {
 	&"fish": "res://data/fish.json",
 	&"substrates": "res://data/substrates.json",
 	&"decor": "res://data/decor.json",
+	&"quest_places": "res://data/quest_places.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
