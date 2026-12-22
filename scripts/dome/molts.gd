@@ -85,7 +85,8 @@ static func pairing_problem(farm: Node, species_id: String) -> String:
 		why = "has just molted. Let her harden first"
 	elif not may_eat(farm, species_id):
 		over = _skin_gone_at(GameClock.elapsed_days - age(farm, species_id) + length(species_id))
-		why = "is about to molt, and would shed what he leaves with her. Let her molt and harden first"
+		why = "is molting. Let her harden first" if stage(farm, species_id) == Stage.MOLTING \
+			else "is about to molt, and would shed what he leaves with her. Let her molt and harden first"
 	if why == "":
 		return ""
 	return "The %s %s: %s d." % [Substrates.species_name(species_id), why,
@@ -153,8 +154,12 @@ static func tick(farm: Node, days: float) -> void:
 	var ids: Array[String] = Pairing.mothers(farm)
 	for id: String in ids:
 		if farm.last_molts.has(id):
-			farm.last_molts[id] += days if Pairing.in_tank(farm, id) \
+			var held: float = days if Pairing.in_tank(farm, id) \
 				else clampf(float(farm.pairing_state["rest"].get(id, 0.0)) - (now - days), 0.0, days)
+			# She is only paired once her old skin is gone. Held any younger than this, she would have it back
+			# for a part of every day.
+			if held > 0.0:
+				farm.last_molts[id] = minf(farm.last_molts[id] + held, now - SOFT_DAYS - 1.0)
 			var at: float = _molted_at(farm, id)
 			if at != farm.last_molts[id]:
 				farm.last_molts[id] = at

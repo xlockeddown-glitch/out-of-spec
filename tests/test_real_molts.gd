@@ -239,11 +239,25 @@ func test_a_molt_waits_for_a_clutch() -> String:
 		return "" if absf(Molts.age(farm, CURLY) - 5.5) < 0.001 else "Rested, her time runs again: %s d." % Molts.age(farm, CURLY))
 
 
+func test_an_old_skin_stays_gone_while_she_is_paired_and_rests() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var pair: RefCounted = Paired.new()
+		# Day 21, a quarter past the morning: her skin went at dawn, and she may be paired at once.
+		_put(farm, CURLY, 1.3)
+		if pair._start(farm) != "":
+			return "Setup: the pairing must start."
+		for step: int in 80:
+			_run(farm, 0.1, 1)
+			if Molts.skin_shows(farm, CURLY) or Molts.pairing_problem(farm, CURLY) != "":
+				return "Step %d, stage '%s': her old skin came back (%s d)." % [step, farm.pairing_state["stage"], Molts.age(farm, CURLY)]
+		return "" if farm.pairing_state["stage"] == "" else "Setup: her young and her rest must be over by now.")
+
+
 func test_nobody_pairs_one_that_is_about_to_molt_or_just_has() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		var pair: RefCounted = Paired.new()
 		# Day 21, a quarter past the morning. Days since her molt, words, and the days it says are left.
-		for row: Array in [[8.0, "about to molt", "2.8 d."], [Molts.length(CURLY) - 0.05, "about to molt", "1.8 d."], [0.5, "just molted", "0.8 d."], [1.1, "just molted", "0.8 d."]]:
+		for row: Array in [[8.0, "about to molt", "2.8 d."], [Molts.length(CURLY) - 0.05, "is molting", "1.8 d."], [0.5, "just molted", "0.8 d."], [1.1, "just molted", "0.8 d."]]:
 			_put(farm, CURLY, row[0])
 			var no: String = pair._start(farm)
 			if not no.contains(row[1]) or not no.ends_with(row[2]) or farm.pairing_state["stage"] != "":
