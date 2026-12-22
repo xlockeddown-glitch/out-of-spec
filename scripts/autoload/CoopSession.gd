@@ -20,6 +20,8 @@ signal refused(reason: String)
 signal lost
 ## Guest: what the host gave send_state(). Plain data, but unchecked otherwise.
 signal state_received(data: Dictionary)
+## Host: a part of the farm did not fit this guest's copy. See CoopSync.
+signal farm_wanted(player_id: String)
 ## Host: a guest drives a rover. Guest: the host says who does, or "". See CoopRovers.
 signal rover_driven(player_id: String, rover_id: String, pose: Array)
 signal rover_told(rover_id: String, driver_id: String, pose: Array)
@@ -47,7 +49,7 @@ const PROTOCOL: int = 165
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
-enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD }
+enum { HELLO, COMMAND, WELCOME, REFUSED, JOINED, LEFT, ANSWER, STATE, DRIVE, ROVER, WALK, WALKERS, RECALL, WATCH, WATCHERS, CREW, PING, PING_TOLD, FARM_WANTED }
 
 const REASONS: Dictionary = {
 	"full": "The farm is full.",
@@ -242,6 +244,12 @@ func send_state(data: Dictionary, player_id: String = "") -> bool:
 		if to != "" and not _links[id].get("gone", false) and player_id in ["", to]:
 			sent = _put(id, message) or sent
 	return sent
+
+
+## Guest: asks for the whole farm, for CoopSync.
+func want_farm() -> void:
+	if _accepted:
+		_send(1, [FARM_WANTED])
 
 
 ## Guest: tells the host where the rover it drives is. It may not arrive, and
@@ -493,6 +501,9 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 		if not CoopPing.is_shape(message[1]):
 			return false
 		pinged.emit(link["player"], message[1])
+		return true
+	if reliable and _is_shape(message, [FARM_WANTED]):
+		farm_wanted.emit(link["player"])
 		return true
 	if not reliable and _is_shape(message, [WALK, TYPE_ARRAY]):
 		# The shape is the sender's to get right; where it says it is, is judged later.
