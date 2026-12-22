@@ -510,6 +510,8 @@ static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
 			continue
 		if RiverPumpSite.covers(at, placed.half_m()):  # slice 389
 			continue
+		if GroundfallCamp.covers(at, placed.half_m()):  # slice 416
+			continue
 		if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + placed.half_m():
 			continue
 		var first: Vector2i = Terrain.cell_at(at - half)

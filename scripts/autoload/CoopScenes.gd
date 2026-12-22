@@ -3,10 +3,17 @@ extends Node
 ## guest is out. Autoloaded as `CoopScenes`.
 
 const ENDED: String = "The host closed the farm or the connection was lost."
+## Said on everyone's screen, the newcomer's own apart [PLACEHOLDER].
+const JOINED_LINE: String = "%s joined."
+const LEFT_LINE: String = "%s left."
 
 var _note: String = ""
 ## On the way to the title menu.
 var _leaving: bool = false
+## Guest: where the farm this player is on is hosted, and, once cut off from it, the
+## way back. Kept only while the game runs.
+var _farm_address: String = ""
+var _way_back: String = ""
 
 
 ## A guest's report of its place is tried again this many times when the host
@@ -36,8 +43,15 @@ func start(with_session: Node, with_farm: Node) -> void:
 	farm = with_farm
 	# The host forgets a player who leaves or drops (zones doc section 12.3).
 	session.player_left.connect(farm.forget_place)
+	session.player_joined.connect(_say.bind(JOINED_LINE))
+	session.player_left.connect(_say.bind(LEFT_LINE))
 	# Guest: the host's 02:00 recall of this player (zones doc section 6.1).
 	session.recalled.connect(_on_recalled)
+
+
+## Who came or went, as a line on this screen only.
+func _say(player_id: String, line: String) -> void:
+	farm.phone_message.emit(line % CoopUI.player_name(player_id, farm))
 
 
 ## This screen's player is in the place `path` is (nothing is said for a menu).
@@ -81,9 +95,15 @@ func _scene_path() -> String:
 
 
 func _on_lost() -> void:
+	_note_lost()
+	leave_farm()
+
+
+func _note_lost() -> void:
 	if _note == "" and not _leaving:
 		_note = ENDED
-	leave_farm()
+		# Not after leaving, nor when the farm could not be shown: it would not be now.
+		_way_back = _farm_address
 
 
 ## Guest: out of the host's farm. The title menu ends the session, so the copy
@@ -93,6 +113,19 @@ func leave_farm() -> void:
 		return
 	_leaving = true
 	SceneSwitcher.go_to(SceneSwitcher.TITLE_SCENE)
+
+
+## Guest: the host at `address` let this player in.
+func joined_at(address: String) -> void:
+	_farm_address = address
+
+
+## The address of the farm this player was cut off from, once; "" after leaving it.
+func take_way_back() -> String:
+	var address: String = _way_back
+	_way_back = ""
+	_farm_address = ""
+	return address
 
 
 ## Why the last farm was left, once; "" when the player chose to.

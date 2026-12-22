@@ -1033,7 +1033,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 		friends[player_id] = made
 		share = 1.0
 		made.set_suit(WalkerModel.suit_for(player_id, CoopSession.players))
-		made.set_name_tag(player_id)
+		made.set_name_tag(Cosmetics.name_tag_text(GameState, player_id))
 	var model: WalkerModel = friends[player_id]
 	if model.position.distance_to(at) > FarmWalkers.JUMP_M:
 		share = 1.0

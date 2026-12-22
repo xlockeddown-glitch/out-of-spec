@@ -199,6 +199,11 @@ func _ready() -> void:
 	kitchen.position = Vector3(-2.3, 0, -2.4)
 	add_child(kitchen)
 	kitchen.clicked.connect(cooking_ui.open)
+	var old_standards := OldStandardsStand.new()
+	old_standards.name = "OldStandardsStand"
+	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
+	add_child(old_standards)
+	old_standards.clicked.connect(func() -> void: OldStandardsUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)

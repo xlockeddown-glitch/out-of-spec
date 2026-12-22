@@ -76,7 +76,10 @@ func _ready() -> void:
 	var lines: Array[Dictionary] = DataManager.get_records(&"trade_rates", "lines")
 	lines.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.min_level) < int(b.min_level))
 	for line: Dictionary in lines:
-		_lines.add_item("%s · %s · Level %d" % [str(line.kind).capitalize(), TradeRules.good_name(line.good), int(line.min_level)])
+		var goods: String = TradeRules.good_name(line.good)
+		if line.kind == "barter":
+			goods += " for " + TradeRules.good_name(line["get"])
+		_lines.add_item("%s · %s · Level %d" % [str(line.kind).capitalize(), goods, int(line.min_level)])
 		_lines.set_item_metadata(_lines.item_count - 1, line)
 	_lines.item_selected.connect(_refresh.unbind(1))
 	_units.value_changed.connect(_refresh.unbind(1))

@@ -1,7 +1,8 @@
 extends "res://tests/coop_net.gd"
 ## Phobos deep, depth 2 (slice 270): a pure deterministic layout that is always
 ## reachable, a lit box-built scene with a lift up to deck 1, a lift down in deck 1
-## under the same lab gate, and no trip, presence, or save state set by deck 2.
+## under the same lab gate, and no trip or presence set by deck 2. Its finds are tested in
+## test_phobos_deck2_finds.gd.
 
 
 func _root() -> Window:
