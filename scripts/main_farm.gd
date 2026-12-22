@@ -524,6 +524,7 @@ func _ready() -> void:
 	var long_list := LongListUI.new()
 	long_list.put_up.connect(_put_up_showpiece)
 	_hud.get_parent().add_child(long_list)
+	OwnMoonView.install($WorldView/WorldViewport/World, _hud.get_parent(), _show_inspect)
 	_say_if_away()
 	_shuttle_ui = ShuttleUI.new()
 	_hud.get_parent().add_child(_shuttle_ui)

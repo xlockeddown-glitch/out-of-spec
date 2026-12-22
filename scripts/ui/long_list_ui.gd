@@ -4,6 +4,10 @@ extends Control
 ## a stand on the right with its price, what it does and one button: BUY (pressed twice, with the
 ## price the second time), then PUT IT UP, which closes the list and hands it to build mode.
 ## It opens on the farm from the actions menu. Its words are in data/showpieces.json [PLACEHOLDER].
+##
+## More pages: each is a control of its own with open(), close(), step_back() -> bool (true when it
+## took something back itself) and page_shows() -> bool, added with one add_page() in _ready(). The
+## yard is the first page. With only one page to show there are no tabs.
 
 ## PUT IT UP was pressed for this showpiece. The farm's build mode takes it from here.
 signal put_up(id: String)
@@ -14,6 +18,7 @@ const PANEL_WIDTH: float = 960.0
 const LIST_WIDTH: float = 400.0
 const VIEW_SIZE := Vector2i(480, 220)
 const TURN_RAD_S: float = 0.5
+const YARD: String = "yard"
 
 var picked: String = ""
 var _rows: Dictionary[String, Button] = {}
@@ -32,6 +37,11 @@ var _model: ShowpieceModel
 ## BUY has been pressed once for what is picked.
 var _armed: bool = false
 var _waiting: bool = false
+## Page id -> what is shown for it, and its tab in the header.
+var _pages: Dictionary[String, Control] = {}
+var _tab_buttons: Dictionary[String, Button] = {}
+var _tabs: HBoxContainer
+var _page: String = YARD
 var _blocked_before: bool = false
 
 
@@ -80,6 +90,10 @@ func _ready() -> void:
 	_close_button.pressed.connect(step_back)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
+	add_page(YARD, "YARD", glass)  # [PLACEHOLDER]
+	var lots := LotsPage.new()
+	lots.left_shop.connect(func() -> void: _close_button.grab_focus())
+	add_page("lots", OwnMoon.line("tab"), lots)
 	column.add_child(_close_button)
 	GameState.credits_changed.connect(_on_changed.unbind(1))
 	GameState.structures_changed.connect(_on_changed)
@@ -98,11 +112,64 @@ func _header() -> PanelContainer:
 	title.add_theme_font_size_override(&"font_size", 28)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override(&"separation", 6)
+	line.add_child(_tabs)
 	_funds = Label.new()
 	_funds.theme_type_variation = ScopeTheme.TITLE
 	_funds.add_theme_font_size_override(&"font_size", 22)
+	_funds.custom_minimum_size.x = 130.0
+	_funds.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	line.add_child(_funds)
 	return header
+
+
+## Adds a page and its tab. See the top of this file for what a page can do.
+func add_page(id: String, words: String, page: Control) -> void:
+	_pages[id] = page
+	if page.get_parent() == null:
+		_pages[YARD].get_parent().add_child(page)
+		page.hide()
+	var tab: Button = ScopeTheme.button(words, 16)
+	tab.name = "Tab" + id.to_pascal_case()
+	tab.pressed.connect(show_page.bind(id))
+	PadPlace.tag(tab, "tab:" + id)
+	_tab_buttons[id] = tab
+	_tabs.add_child(tab)
+
+
+func show_page(id: String) -> void:
+	if id == _page or not _can_show(id):
+		return
+	_armed = false
+	_leave_page()
+	_page = id
+	for other: String in _pages:
+		_pages[other].visible = other == id
+	_refresh()
+	if id == YARD:
+		_rows[picked].grab_focus()
+	else:
+		_pages[id].call(&"open")
+
+
+func _leave_page() -> void:
+	if _page != YARD:
+		_pages[_page].call(&"close")
+
+
+func _can_show(id: String) -> bool:
+	return id == YARD or _pages[id].call(&"page_shows")
+
+
+## The page that shows has its tab grey. A page that can't be shown has none.
+func _refresh_tabs() -> void:
+	var many: int = 0
+	for id: String in _pages:
+		_tab_buttons[id].visible = _can_show(id)
+		_tab_buttons[id].disabled = id == _page
+		many += 1 if _can_show(id) else 0
+	_tabs.visible = many > 1
 
 
 ## The right side: the stand, then the name, what it is, whose it is, and the one button.
@@ -192,6 +259,9 @@ func open() -> void:
 	_note.text = ""
 	_waiting = false
 	show()
+	_page = YARD
+	for id: String in _pages:
+		_pages[id].visible = id == YARD
 	var first: String = picked if _rows.has(picked) else Showpieces.ids()[0]
 	picked = ""
 	pick(first)
@@ -200,6 +270,7 @@ func open() -> void:
 
 func close() -> void:
 	if visible:
+		_leave_page()
 		hide()
 		RoverController.input_blocked = _blocked_before
 		_show_model("")
@@ -207,6 +278,10 @@ func close() -> void:
 
 ## Esc and BACK: takes back a BUY that waits for its second press, else closes.
 func step_back() -> void:
+	if _page != YARD:
+		if not _pages[_page].call(&"step_back"):
+			close()
+		return
 	if _armed:
 		_armed = false
 		_refresh()
@@ -251,6 +326,7 @@ func _on_changed() -> void:
 
 func _refresh() -> void:
 	_funds.text = "%s CR" % SP811.integer(GameState.credits)
+	_refresh_tabs()
 	for id: String in _rows:
 		_rows[id].text = "%s   %s" % [Showpieces.title(id), _short_state(id)]
 	if picked == "":
@@ -269,7 +345,7 @@ func _refresh() -> void:
 	else:
 		_act.text = ("PRESS AGAIN TO PAY %s CR" if _armed else "BUY  %s CR") % SP811.integer(price)
 		_act.disabled = GameState.credits < price
-	if had_focus and _act.disabled and not _waiting:
+	if had_focus and _act.disabled and not _waiting and _page == YARD:
 		_rows[picked].grab_focus()
 
 

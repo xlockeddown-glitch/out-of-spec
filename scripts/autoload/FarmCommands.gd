@@ -53,6 +53,7 @@ const ACTIONS: Array[StringName] = [
 	&"start_lab_grow", &"start_minigame", &"survey_ore", &"take_find", &"take_find_result", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"till", &"use_airlock", &"use_lift", &"use_pump", &"weigh_animal", &"wipe_deimos_dust", &"wipe_phobos_dust", &"wrap_steering_filaments", &"zero_steering", &"set_robot_cosmetic", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_crate", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"larder_harvest", &"larder_export", &"larder_seal",
 	&"catch_vent_spider", &"wrap_rover_pack",
 	&"buy_showpiece",
+	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.

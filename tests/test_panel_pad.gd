@@ -132,6 +132,23 @@ func test_the_long_list() -> String:
 	return await _open_and_walk(LongListUI.new(), "Long List")
 
 
+## Its page with the jar: while the farm saves up, with a full jar, and once it is signed.
+func test_the_long_lists_lots() -> String:
+	for moon: Dictionary in [{ "jar": 2000 }, { "jar": OwnMoon.price() },
+			{ "jar": 0, "rock": "potato", "name": "Crumb", "by": "player_1", "signed_day": 1, "arrives_day": 4 }]:
+		var problem: String = await _on_a_farm(func(holder: Node) -> String:
+			GameState.shuttle_licensed = true
+			GameState.own_moon = moon
+			var list := LongListUI.new()
+			holder.add_child(list)
+			list.open()
+			list.show_page("lots")
+			return await _reaches_all(list, "Lots, %s" % moon))
+		if problem != "":
+			return problem
+	return ""
+
+
 func test_the_fabrication_bench() -> String:
 	return await _open_and_walk(FabBenchUI.new(), "Fabrication bench")
 
