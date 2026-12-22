@@ -359,25 +359,13 @@ func _build_walker() -> void:
 	GameState.loadouts_changed.connect(_dress_walker)
 	camera.target = walker
 	camera.current = true
-	_add_friends()
+	MoonWalkers.join(self, _room, walker, walker.model)
 
 
-## The friends on this deck and their signals. MoonCave builds this walker too, but has no
-## hub console: a cave is not the deck, and nobody is shown there yet.
-func _add_friends() -> void:
-	if console_click == null:
-		return
-	var friends: MoonWalkers = MoonWalkers.make(_moon(), walker, _say_friend_is_here)
-	add_child(friends)
-	add_child(PingMarkers.make(_moon(), 0, camera, friends.shown_as))
-
-
-## Says it once the hint line is free, so it never cuts a tip or an answer short. False if not yet.
-func _say_friend_is_here(line: String) -> bool:
-	if _toast_left > 0.0 or _leaving or _hint == null:
-		return false
-	_toast(line)
-	return true
+## The room of the moon this is, as CoopWalkers.moon_rooms has it: who else is in it shows here.
+## A cave and a claim (built on this scene) each say their own.
+func _room() -> String:
+	return _moon()
 
 
 ## The walker wears the parts this player picked (the picker opens here too).
@@ -418,7 +406,7 @@ func _build_hud() -> void:
 	ui.add_child(ControlsGuideUI.new())
 	ui.add_child(QuestsUI.new())
 	ui.add_child(CoopUI.new())
-	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS))
+	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS + ActionsMenuUI.SIGNAL_ACTIONS))
 
 
 ## A coloured box. `solid` also stops the walker (layer 1).

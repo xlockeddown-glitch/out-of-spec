@@ -1,6 +1,7 @@
 extends "res://tests/coop_net.gd"
 ## Friends on a moon's deck: who is told where a moon walker stands, what the host takes,
-## when one goes, and what each of the four hubs draws. The autoloads are put back.
+## when one goes, and what each of the four hubs draws. The autoloads are put back. The
+## rooms below the decks are in test_moon_rooms.gd.
 
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
@@ -439,14 +440,3 @@ func test_two_off_one_flight_do_not_stand_in_each_other() -> String:
 		if problem != "":
 			return problem
 	return ""
-
-
-func test_a_cave_is_not_the_deck() -> String:
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	var cave: PhobosHub = (load(MoonCave.SCENE_PATH) as PackedScene).instantiate() as PhobosHub
-	cave.change_scene = func(_path: String) -> void: pass
-	tree.root.add_child(cave)
-	var found: bool = cave.has_node(^"MoonWalkers") or cave.has_node(^"PingMarkers")
-	tree.root.remove_child(cave)
-	cave.free()
-	return "" if not found else "Whoever is in the outer moon's cave is not shown on its deck"
