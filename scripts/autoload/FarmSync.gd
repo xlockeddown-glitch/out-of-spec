@@ -52,7 +52,7 @@ const SHOWN_BY: Dictionary = {
 	&"animals_changed": ["feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day"],
 	&"jobs_changed": ["job_board", "active_jobs", "job_log", "_board_day"],
 	&"lab_changed": ["lab_size", "lab_areas", "lab_areas_paid", "lab_build", "lab_layout"],
-	&"robots_changed": ["robots"],
+	&"robots_changed": ["robots", "robot_proposals"],
 	&"terrain_changed": ["dug"],
 	&"pit_seep_changed": ["pit_seep"],
 	&"boulders_changed": ["boulder_hits"],

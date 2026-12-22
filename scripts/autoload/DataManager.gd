@@ -41,6 +41,7 @@ const DATA_FILES: Dictionary = {
 	&"props": "res://data/props.json",
 	&"skills": "res://data/skills.json",
 	&"robots": "res://data/robots.json",
+	&"jig_lines": "res://data/jig_lines.json",
 	&"quests": "res://data/quests.json",
 	&"maybe_cases": "res://data/maybe_cases.json",
 	&"claim_case": "res://data/claim_case.json",
@@ -101,6 +102,7 @@ const RECORD_SECTIONS: Dictionary = {
 		"effects": ["display_name", "skill", "full"],
 		"unlocks": ["display_name", "skill", "level"],
 	},
+	&"jig_lines": {},
 	&"robots": {
 		"frames": ["display_name", "id_prefix", "required_standard", "sensors"],
 		"jobs": ["skill_gate"],
