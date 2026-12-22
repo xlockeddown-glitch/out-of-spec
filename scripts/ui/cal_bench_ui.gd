@@ -177,11 +177,13 @@ func _ready() -> void:
 	_fit_room()  # Again: the other keys have taken the first one's size by now.
 
 
-## With a larger text size the screen has less room than the panel was drawn for. Its gaps, the
-## two meters and the big keys give way; its texts keep their size. Decided by the room alone,
+## With a larger text size the screen has less room than the panel was drawn for. It takes
+## the whole width, and its gaps, the two meters and the big keys give way; its texts keep their size. Decided by the room alone,
 ## not by the panel's own height, so it can't go back and forth.
 func _fit_room() -> void:
 	var tight: bool = get_viewport_rect().size.y < ROOMY_PX
+	# Wider, so that its long lines wrap less.
+	($Panel as Control).custom_minimum_size.x = get_viewport_rect().size.x - 40.0 if tight else 0.0
 	($Panel/Content as Control).add_theme_constant_override(&"separation", 6 if tight else 14)
 	(%ResultPlate.get_parent() as Control).add_theme_constant_override(&"separation", 6 if tight else 12)
 	for meter: Control in [%FoundMeter, %LeftMeter]:

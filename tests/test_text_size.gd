@@ -179,26 +179,26 @@ func test_every_panel_fits_at_each_size() -> String:
 	return "\n".join(problems)
 
 
-func test_the_calibration_bench_and_its_games_fit() -> String:
+## The fullest the bench gets: a web to brush off, the Long Recal's and the Master Audit's keys,
+## a verdict of several lines, and Chet's row under them all.
+func test_the_calibration_bench_fits_at_its_fullest() -> String:
+	return await _at(LARGEST, func() -> String:
+		return await LongRecal.new()._at_bench(func(bench: CalBenchUI) -> String:
+			bench._result_label.text = "A long verdict that goes on. ".repeat(12)
+			bench._chet_button.show()
+			bench._chet_button.text = "HAND IT TO CHET"
+			await _frames()
+			return _outside(bench)))
+
+
+func test_the_calibration_games_fit() -> String:
 	return await _on_a_farm(LARGEST, func(holder: Node) -> String:
-		var bench: CalBenchUI = BenchScene.instantiate()
-		holder.add_child(bench)
-		bench.open()
-		# The most it can hold: long words, and Chet's row under the full one.
-		bench._result_label.text = "A long verdict that goes on. ".repeat(9)
-		bench._chet_button.show()
-		bench._chet_button.text = "HAND IT TO CHET"
-		await _frames()
-		var problem: String = _outside(bench)
-		bench.free()
-		if problem != "":
-			return "Bench: " + problem
 		for game_name: String in ["set_the_zero", "hold_the_reading", "fixed_points", "pump_to_points", "torque_to_spec", "thread_the_spool", "coffee_pour", "wring_the_blocks"]:
 			var game: Control = (load("res://ui/minigames/%s.tscn" % game_name) as PackedScene).instantiate()
 			holder.add_child(game)
 			game.show()
 			await _frames(3)
-			problem = _outside(game)
+			var problem: String = _outside(game)
 			game.free()
 			if problem != "":
 				return "%s: %s" % [game_name, problem]
@@ -261,14 +261,31 @@ func test_brams_shop_has_room_on_the_phone() -> String:
 				return "The phone never settles."
 			if hud._bram_scroll.size.y < 120.0:
 				return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.size.y]
-			var glass: Rect2 = (hud._bezel.get_node("Screen") as Control).get_global_rect()
-			if hud._log_scroll.get_global_rect().end.y > glass.end.y:
-				return "The log runs out of the glass: %s of %s." % [hud._log_scroll.get_global_rect().end.y, glass.end.y]
 			if hud._drift_card.visible != (size == 1.0):
 				return "The steering drift steps aside only where the room is short."
 			hud.hide_bram()
 			await _frames(6)
 			return "" if hud._drift_card.visible and _outside(hud) == "" else "Out of his bay the drift is back and the phone fits: %s" % _outside(hud))
+		if problem != "":
+			return "At %s: %s" % [size, problem]
+	return ""
+
+
+## On the real farm, where the log ran out of the phone's foot in Bram's bay at normal size too.
+func test_the_log_stays_in_the_phone_in_brams_bay() -> String:
+	for size: float in GameSettings.TEXT_SIZES:
+		var problem: String = await _on_a_farm(size, func(holder: Node) -> String:
+			var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+			holder.add_child(farm)
+			await _frames(6)
+			farm.get(&"_bram_bay").set(&"rover_inside", true)
+			farm.call(&"_on_rover_entered_bay")
+			await _frames(6)
+			var hud: FieldPhoneHUD = farm.get(&"_hud")
+			var glass: Rect2 = (hud._bezel.get_node("Screen") as Control).get_global_rect()
+			var log_end: float = hud._log_scroll.get_global_rect().end.y
+			farm.get(&"_bram_bay").set(&"rover_inside", false)
+			return "" if hud._bram_scroll.visible and log_end <= glass.end.y else "The log ends at %s, the glass at %s." % [log_end, glass.end.y])
 		if problem != "":
 			return "At %s: %s" % [size, problem]
 	return ""
