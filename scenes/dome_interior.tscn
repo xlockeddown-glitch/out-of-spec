@@ -450,14 +450,10 @@ shape = SubResource("KestrelShape")
 [node name="UI" type="CanvasLayer" parent="."]
 
 [node name="StatusPanel" type="PanelContainer" parent="UI"]
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
 offset_left = 24.0
-offset_top = -330.0
-offset_right = 384.0
-offset_bottom = -24.0
-grow_vertical = 0
+offset_top = 24.0
+offset_right = 584.0
+offset_bottom = 330.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_status")
 
 [node name="VBox" type="VBoxContainer" parent="UI/StatusPanel"]
@@ -469,34 +465,29 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 1, 0.6, 1)
 theme_override_font_sizes/font_size = 24
 text = "DOME // TERRARIUM 01"
-autowrap_mode = 3
 
 [node name="ClockLabel" type="Label" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.96, 0.65, 0.14, 1)
 theme_override_font_sizes/font_size = 18
-autowrap_mode = 3
 
 [node name="SpeciesLabel" type="Label" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.7, 0.45, 1)
 theme_override_font_sizes/font_size = 18
-autowrap_mode = 3
 
 [node name="HygroLabel" type="Label" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 1, 0.6, 1)
 theme_override_font_sizes/font_size = 20
-autowrap_mode = 3
 
 [node name="HygroBandLabel" type="Label" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-autowrap_mode = 3
 
 [node name="TempLabel" type="Label" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
@@ -504,21 +495,18 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 1, 0.6, 1)
 theme_override_font_sizes/font_size = 20
-autowrap_mode = 3
 
 [node name="TempBandLabel" type="Label" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-autowrap_mode = 3
 
 [node name="MoltLabel" type="Label" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 1, 0.6, 1)
 theme_override_font_sizes/font_size = 18
-autowrap_mode = 3
 
 [node name="MoltBar" type="ProgressBar" parent="UI/StatusPanel/VBox"]
 unique_name_in_owner = true
@@ -533,7 +521,6 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 18
-autowrap_mode = 3
 
 [node name="HintLabel" type="Label" parent="UI"]
 unique_name_in_owner = true
