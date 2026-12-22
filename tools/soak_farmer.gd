@@ -140,6 +140,7 @@ func to_farm() -> bool:
 			if not await act(&"shuttle_home"):
 				set_scene.call(SceneSwitcher.scene_for_zone(here))
 				await act(&"call_recovery_flight")
+				set_scene.call(SceneSwitcher.scene_for_zone(here))  # the game may have swapped it meanwhile
 				await act(&"go_to_bed")  # alone, this is the morning the flight lands
 				for i: int in 48 if CoopBeds.in_bed.is_empty() else 0:
 					if not Shuttle.is_away_place(place()):
@@ -308,7 +309,10 @@ func flare_night() -> void:
 
 
 func to_bed() -> bool:
-	return await to_farm() and await act(&"go_to_bed") or CoopBeds.in_bed.has(who)
+	if not await to_farm():
+		return CoopBeds.in_bed.has(who)
+	set_scene.call(SceneSwitcher.FARM_SCENE)
+	return await act(&"go_to_bed")
 
 
 func earn_tractor() -> void:
