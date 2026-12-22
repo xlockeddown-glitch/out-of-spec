@@ -213,6 +213,7 @@ func _refresh() -> void:
 	_dial = null
 	var was_run: bool = bool(shown.get("run", false))
 	var was_crewed: bool = bool(shown.get("crewed", false))
+	var held: String = shown.get("station", "")
 	var view: Dictionary = WellRig.view(GameState, GameState.local_player_id)
 	shown = view
 	var title := _text(_header, line("ui_title"), 30, ScopeTheme.INK)
@@ -254,10 +255,12 @@ func _refresh() -> void:
 		key = "let_go"  # Not Finish or Feel, which now drill alone and cost more: the valve hand is gone.
 	elif key.begins_with("take_") and view.station != "":
 		key = str(_stops[0].get_meta(&"station_key"))  # Not Let go, which now stands in its place.
-	elif key == "let_go" and view.station == "":
-		key = "take_drill" if "take_drill" in legal else "take_valve"  # Not a job, which could now stand in its place.
+	elif view.station == "" and focused != _close and (key == "let_go" or held != ""):
+		# Let go, walked off, or the friend left the game: not a job, which would now be done alone.
+		key = "take_drill" if "take_drill" in legal else "take_valve"
 	var target: Button = _close
-	if focused != _close and not _stops.is_empty():
+	var crewing: bool = key == "let_go" or key.begins_with("take_")  # Gone with the friends: Close, not a job.
+	if focused != _close and not _stops.is_empty() and not crewing:
 		target = _stops[clampi(index, 0, _stops.size() - 1)]
 		if target.get_meta(&"station_key", "") == "reset":
 			target = _close  # Only a finger already on Reset stays there: it throws the hole away.

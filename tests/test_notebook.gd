@@ -122,7 +122,7 @@ func test_the_totals_come_from_the_data() -> String:
 		for page: StringName in want:
 			if _count(page)[1] != want[page]:
 				return "The %s page has %d rows, the data %d." % [page, _count(page)[1], want[page]]
-		var logs: int = GameState.walk_logs_count(ColonyRuin.ID)[1]
+		var logs: int = ColonyRuin.logs_data()["logs"].size()  # Every place with logs, not only the ruin.
 		var shown: int = Notebook.sections(Notebook.COLONY, GameState, ME)[0]["rows"].size()
 		return "" if shown == logs and logs > 0 else "%d crew logs shown of %d." % [shown, logs])
 

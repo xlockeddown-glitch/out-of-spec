@@ -352,6 +352,36 @@ func test_letting_go_never_leaves_the_finger_on_reset() -> String:
 	)
 
 
+## The last friend leaves the game: both stations are cleared, and the jobs under the finger are
+## now done alone, for hours and with things to go wrong. The finger goes to Close.
+func test_the_last_friend_leaving_the_game_puts_the_finger_on_close() -> String:
+	return await _with_crew(func() -> void:
+		var focus := func() -> Control: return _screen.get_viewport().gui_get_focus_owner()
+		var friends: Array[String] = CoopSession.players.duplicate()
+		for case: Array in [["drill", "push"], ["drill", "listen"], ["drill", "let_go"], ["valve", "valve_up"],
+				["valve", "let_go"], ["", "take_drill"], ["", "take_valve"]]:
+			var mine: String = case[0]
+			CoopSession.players.assign(friends)
+			GameState.well_crew = {}
+			GameState.well_state.merge({ "pipes": 2, "depth": 2, "valve": 1 }, true)
+			_open()
+			if mine != "":
+				await _press("take_" + mine)
+				GameState.well_station("valve" if mine == "drill" else "drill", PAL)
+				GameState.well_lean(-1, -1, -1, GameState.HOST_PLAYER_ID if mine == "drill" else PAL)
+				_want(WellRig.running(GameState), "The bit should be turning (%s)." % [case])
+			_screen._refresh()
+			_screen.button_for(case[1]).grab_focus()
+			var before: String = str([GameState.well_state.pipes, GameState.well_state.depth, GameState.well_state.hours])
+			CoopSession.players.assign([GameState.HOST_PLAYER_ID])
+			WellRig.tidy(GameState)
+			_screen._refresh()
+			_want(GameState.well_crew.is_empty(), "Nobody should hold a station (%s)." % [case])
+			_want(focus.call() == _screen.button_for("close"), "The finger should be on Close, not on %s (%s)." % [focus.call(), case])
+			_want(before == str([GameState.well_state.pipes, GameState.well_state.depth, GameState.well_state.hours]), "A friend leaving must cost nothing (%s)." % [case])
+	)
+
+
 func test_a_station_asked_for_on_an_earlier_screen_is_let_go_by_the_next() -> String:
 	return await _with_crew(func() -> void:
 		_open()
