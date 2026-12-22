@@ -504,7 +504,8 @@ func _on_seal_label(label: String) -> void:
 		_close_button.grab_focus()
 	else:
 		_status.text = PlayerText.clean(problem)
-		_seal_step([])
+		if _seal_box.visible:  # not when a friend sealed it first, or after closing and opening again
+			_seal_step([])
 
 
 ## This screen goes to `moon`'s hub, unless it is there or on its way: a guest's screen
