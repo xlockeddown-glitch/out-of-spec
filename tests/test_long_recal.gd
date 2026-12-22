@@ -167,6 +167,32 @@ func test_one_can_be_left_in_use() -> String:
 		return "" if PROBE in RecoveryChain.members(farm) and not RecoveryChain.is_verified(farm, PROBE) else "Its papers still do not hold.")
 
 
+## More instruments than a command's list has places: none of them may get a tag, even for a moment.
+func test_all_of_them_can_be_left_in_use() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		let_slide(farm)
+		var all: Array[String] = RecoveryChain.to_tag(farm)
+		var packed: Array = RecoveryChain.pack(all)
+		if all.size() <= CoopSession.MAX_PLAYERS or not CoopSession.plain_arguments([packed]):
+			return "The list should be long, and still fit in a command: %s" % [packed]
+		if RecoveryChain.unpack(packed) != all:
+			return "Packing should lose none: %s" % [packed]
+		if not farm.recal_start(packed).ok:
+			return "It should start."
+		return "" if farm.tagged_out().is_empty() else "Nothing should be tagged: %s" % [farm.tagged_out()])
+
+
+func test_a_list_too_long_to_pack_is_cut_at_an_id() -> String:
+	var many: Array[String] = []
+	for i: int in 60:
+		many.append("instrument_%d" % i)
+	var packed: Array = RecoveryChain.pack(many)
+	if not CoopSession.plain_arguments([packed]):
+		return "It must still fit in a command."
+	var kept: Array[String] = RecoveryChain.unpack(packed)
+	return "" if kept.size() > CoopSession.MAX_PLAYERS and kept.all(func(id: String) -> bool: return id in many) else "Whole ids only: %s" % [kept]
+
+
 # --- Top down -----------------------------------------------------------------
 
 func test_the_wrong_order_is_refused_every_time() -> String:
@@ -666,7 +692,7 @@ func test_a_broken_state_is_turned_away() -> String:
 	if RecoveryChain.problem(good) != "":
 		return "One under way is fine: %s" % RecoveryChain.problem(good)
 	for bad: Array in [["began", "3"], ["began", -2], ["set", [1]], ["set", {}], ["audit", 1.5], ["offered", 1], ["stamps", [-1]], ["stamps", ["2"]],
-			["found", [{ "id": HYGRO }]], ["found", [{ "id": HYGRO, "text": "x", "fine": -1 }]], ["began", -1], ["one_fee_day", null]]:
+			["found", [{ "id": HYGRO }]], ["found", [{ "id": HYGRO, "text": "x", "fine": -1 }]], ["began", -1], ["one_fee_day", null], ["set", []]]:
 		var state: Dictionary = good.duplicate(true)
 		state[bad[0]] = bad[1]
 		if RecoveryChain.problem(state) == "":

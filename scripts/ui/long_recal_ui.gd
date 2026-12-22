@@ -238,11 +238,14 @@ func _job(job: String) -> void:
 	var answer: Variant
 	match job:
 		"start":
-			# A command's list holds MAX_PLAYERS names at most: a tag on any more comes off after.
-			answer = await FarmCommands.request(&"recal_start", [Array(_left.slice(0, CoopSession.MAX_PLAYERS), TYPE_NIL, &"", null)])
+			# Should they not all fit in a command's list, the tag comes off the rest after.
+			var left: Array[String] = _left.duplicate()
+			var packed: Array = RecoveryChain.pack(left)
+			answer = await FarmCommands.request(&"recal_start", [packed])
 			if answer is Dictionary and answer.get("ok", false):
-				for id: String in _left.slice(CoopSession.MAX_PLAYERS):
-					await FarmCommands.request(&"set_tag_out", [id, false])
+				for id: String in left:
+					if not id in RecoveryChain.unpack(packed):
+						await FarmCommands.request(&"set_tag_out", [id, false])
 		"send":
 			answer = await FarmCommands.request(&"recal_send", [])
 		"ask":

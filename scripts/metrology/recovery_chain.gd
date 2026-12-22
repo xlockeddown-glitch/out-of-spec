@@ -318,6 +318,26 @@ static func _yes(farm: Node, said: String) -> Dictionary:
 	return { "ok": true, "line": said }
 
 
+## `ids` as a command's list, which holds only MAX_PLAYERS texts of MAX_TEXT letters: several ids
+## share a text, with commas between. What does not fit is left out.
+static func pack(ids: Array[String]) -> Array:
+	var texts: Array = []
+	for id: String in ids:
+		if not texts.is_empty() and (texts[-1] as String).length() + 1 + id.length() <= CoopSession.MAX_TEXT:
+			texts[-1] += "," + id
+		elif texts.size() < CoopSession.MAX_PLAYERS:
+			texts.append(id)
+	return texts
+
+
+static func unpack(texts: Array) -> Array[String]:
+	var ids: Array[String] = []
+	for text: Variant in texts:
+		for id: String in str(text).split(",", false):
+			ids.append(id)
+	return ids
+
+
 ## Takes it on: everything overdue or suspect gets its tag at once, but for `left_in_use`.
 static func start(farm: Node, who: String, left_in_use: Array) -> Dictionary:
 	var why: String = _guard(farm, who)
@@ -325,7 +345,8 @@ static func start(farm: Node, who: String, left_in_use: Array) -> Dictionary:
 		why = line("not_offered")
 	if why != "":
 		return _no(why)
-	var tags: Array[String] = to_tag(farm).filter(func(id: String) -> bool: return not id in left_in_use)
+	var left: Array[String] = unpack(left_in_use)
+	var tags: Array[String] = to_tag(farm).filter(func(id: String) -> bool: return not id in left)
 	var lost: Array[String] = no_evidence(farm)
 	for id: String in lost:
 		farm.suspect_units[id] = GameClock.get_day_index()
@@ -564,4 +585,6 @@ static func problem(raw: Variant) -> String:
 			return "'recal_state' has a bad finding."
 	if state["began"] < 0 and (state["audit"] >= 0 or not (state["set"] as Array).is_empty()):
 		return "'recal_state' has an audit with nothing under way."
+	if state["began"] >= 0 and (state["set"] as Array).is_empty():
+		return "'recal_state' has a recal of nothing."
 	return ""
