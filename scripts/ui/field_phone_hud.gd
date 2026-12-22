@@ -32,6 +32,11 @@ const DRIFT_TERM: String = "Steering drift: how far the steering reads from true
 const MPE_TERM: String = "MPE: the maximum permissible error, the limit."
 const ACCEPT_TERM: String = "ACCEPT: the tighter limit a job needs to pass."
 const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contracts."
+## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
+## that counts towards it. So a host's phone and a joining guest's say the same.
+const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
+	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed"]
+const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
 ## The dispatch log always keeps room for this many lines, px (before PHONE_SCALE).
@@ -63,6 +68,7 @@ var _fuel_can_button: Button
 var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
+var _exposure_label: Label
 ## The pinned open quest's title and current step under the clock row; hidden when none.
 var _pinned_label: Label
 ## The molt, once Husbandry shows it on the phone; hidden until then.
@@ -111,6 +117,11 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _wrap_encoder_button: Button = %WrapEncoderButton
 @onready var _dome_button: Button = %DomeButton
 @onready var _clock_label: Label = %ClockLabel
+var _clock_cause: String = ""
+var _clock_check_msec: int = 0
+var _clock_noted_day: int = -1
+var _glitch_label: Label
+@onready var _clock_size: int = _clock_label.get_theme_font_size(&"font_size")
 @onready var _credits_label: Label = %CreditsLabel
 @onready var _ore_label: Label = %OreLabel
 @onready var _bram_scroll: ScrollContainer = %BramScroll
@@ -290,6 +301,10 @@ func _ready() -> void:
 	_pinned_label.name = "PinnedQuestLabel"
 	_pinned_label.hide()
 	_credibility_label.add_sibling(_pinned_label)
+	_exposure_label = _credibility_label.duplicate()
+	_exposure_label.name = "ExposureLabel"
+	_exposure_label.tooltip_text = EXPOSURE_TERM
+	_credibility_label.add_sibling(_exposure_label)
 	_jobs_box = VBoxContainer.new()
 	_jobs_box.name = "JobsBox"
 	_jobs_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -311,11 +326,15 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_refresh_loom)
 	GameState.lab_xp_changed.connect(_refresh_loom)
 	GameState.credibility_changed.connect(_on_credibility_changed)
+	for shown: StringName in EXPOSURE_SIGNALS:
+		GameState.connect(shown, _refresh_exposure)
+	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.farm_loaded.connect(_refresh_pinned)
 	GameState.farm_loaded.connect(_refresh_loom)
 	QuestPin.add_listener(_refresh_pinned)
 	_refresh_pinned()
 	_refresh_loom()
+	_refresh_exposure()
 
 
 func _exit_tree() -> void:
@@ -328,6 +347,11 @@ func _exit_tree() -> void:
 		GameState.lab_xp_changed.disconnect(_refresh_loom)
 	if GameState.credibility_changed.is_connected(_on_credibility_changed):
 		GameState.credibility_changed.disconnect(_on_credibility_changed)
+	for shown: StringName in EXPOSURE_SIGNALS:
+		if GameState.is_connected(shown, _refresh_exposure):
+			GameState.disconnect(shown, _refresh_exposure)
+	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
+		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
 	if GameState.farm_loaded.is_connected(_refresh_pinned):
 		GameState.farm_loaded.disconnect(_refresh_pinned)
 	if GameState.farm_loaded.is_connected(_refresh_loom):
@@ -617,8 +641,41 @@ func set_encoder_wrap(open: bool, has_spool: bool) -> void:
 	_wrap_encoder_button.disabled = not has_spool
 
 
+## Slice 411: with the timebase (or enough else) overdue, the clock hedges.
 func set_clock(text: String) -> void:
-	_clock_label.text = text
+	var now: int = Time.get_ticks_msec()
+	if now >= _clock_check_msec:
+		_clock_check_msec = now + 500
+		_hedge_for(str(Glitches.of(GameState, GameClock.get_day_index())["clock"]))
+	_clock_label.text = text if _clock_cause == "" else Glitches.hedge(text)
+
+
+func _hedge_for(cause: String) -> void:
+	if cause == _clock_cause:
+		return
+	_clock_cause = cause
+	_clock_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_clock_label.tooltip_text = "" if cause == "" else Glitches.clock_note(GameState, cause)
+	# The hedge is long: smaller, so the credits keep their place.
+	_clock_label.add_theme_font_size_override(&"font_size", _clock_size if cause == "" else _clock_size - 5)
+	if cause != "" and _clock_noted_day != GameClock.get_day_index():
+		_clock_noted_day = GameClock.get_day_index()
+		push_log(Glitches.clock_note(GameState, cause))
+
+
+## The steering glitch's line under the clock; "" hides it.
+func set_glitch(text: String) -> void:
+	if _glitch_label == null:
+		_glitch_label = Label.new()
+		_glitch_label.name = "GlitchLabel"
+		_glitch_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_glitch_label.add_theme_font_size_override(&"font_size", 20)
+		_glitch_label.add_theme_color_override(&"font_color", Color(0.72, 0.13, 0.1))
+		var row: Node = _clock_label.get_parent()
+		row.add_sibling(_glitch_label)
+	_glitch_label.text = text
+	_glitch_label.visible = text != ""
+	_queue_fit_to_viewport()
 
 
 func set_credits(credits: int) -> void:
@@ -632,6 +689,21 @@ func set_credits(credits: int) -> void:
 ## `lab` is the lab's level (GameState.lab_phone_text()), on a line between them.
 func set_credibility(text: String, contract: String = "", lab: String = "") -> void:
 	_credibility_label.text = PlayerText.glue("CRED: %s" % text + ("" if lab == "" else "\nLAB: " + lab) + ("" if contract == "" else "\n" + contract))
+
+
+## A guest hears of a calibration this way: its tier may not have moved.
+func _on_calibration_recorded(_record: Dictionary) -> void:
+	_refresh_exposure()
+
+
+func _refresh_exposure() -> void:
+	set_exposure(GameState.exposure_text())
+
+
+## Drift Exposure's tier and number (GameState.exposure_text()), under the credibility band.
+func set_exposure(text: String) -> void:
+	_exposure_label.text = PlayerText.glue(text)
+	_queue_fit_to_viewport()
 
 
 ## The gauge set's progress (GaugeSet.text), "" to hide the row.
@@ -893,6 +965,8 @@ func _fit_once() -> void:
 		over -= cut
 		if over <= 0.0:
 			return
+	# Every optional line at once on the smallest screen: the last gaps go too.
+	content.add_theme_constant_override("separation", 0)
 
 
 func hide_bram() -> void:

@@ -240,6 +240,10 @@ func _process(delta: float) -> void:
 	var stamp: float = float(GameState.cold_since.get(GameState.local_player_id, GameClock.elapsed_days))
 	var used: float = BeltDepth.air_used(stamp, GameClock.elapsed_days)
 	_clock.text += "   " + Shuttle.text("belt_claim_title") % [local_depth, "%d %%" % floori(used)]
+	if used > 0.0:
+		_tell_tip(&"belt_air")
+	if BeltHazards.in_pass(local_depth, GameClock.elapsed_days):
+		_tell_tip(&"debris")
 	if _toast_left <= 0.0 and (Clickable.hovered == null or Clickable.hovered.hint == ""):
 		_hint.text = Shuttle.text("belt_claim_controls")
 
