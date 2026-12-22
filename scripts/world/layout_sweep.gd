@@ -255,6 +255,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var pump_site: RiverPumpSite = RiverPumpSite.build()  # slice 389
 	_scene_colliders(result, pump_site, Transform3D.IDENTITY)
 	pump_site.free()
+	var meter: BuyingMeter = BuyingMeter.build()  # slice 407, with its bench out
+	meter.refresh("quiet", { "ending": "quiet", "bench_day": 0 }, 0)
+	_scene_colliders(result, meter, Transform3D.IDENTITY)
+	meter.free()
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
 	return result
 

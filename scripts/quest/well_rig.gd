@@ -403,6 +403,8 @@ static func check_gauge(farm: Node, who: String) -> Dictionary:
 	if why == "" and not owns_wd1(farm):
 		why = line("no_wd1")
 	if why == "":
+		why = TagOut.refusal(farm, WD1_ID)
+	if why == "":
 		why = _time_problem("check")
 	if why != "":
 		return _no(farm, why)
