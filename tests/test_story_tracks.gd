@@ -135,6 +135,24 @@ func test_nearly_every_farm_has_all_seven() -> String:
 	return "" if none.size() <= 2 else "No way for %d of %d: %s" % [none.size(), FARMS * 7, none]
 
 
+## The ground itself, where no way of these farms happens to be tried.
+func test_water_buildings_and_other_roads_are_never_free() -> String:
+	var ground := StoryTracks.Clear.new(7, _all_open())
+	var far := Vector2(500.0, 500.0)
+	for point: Vector3 in WestRiver.line_points():
+		var at := Vector2(point.x, point.y)
+		if Terrain.water_depth_m(at, true) > 0.0 and ground.is_free(at, far):
+			return "The river is free at %s." % at
+	for at: Vector2 in [Terrain.WASH_AT, ColonyRuin.ENTRANCE_AT + Vector2(1.5, 0.0), Vector2(5.0, 5.0), SticksBridge.footprint().get_center(),
+			QuietHouseDoor.HOUSE_AT, SecondCase.LANDING, WELL_AT, GroundfallCamp.POD_AT, PathNetwork.node_at("east_hub"), PathNetwork.leg("wash_fork", "east_hub")[1]]:
+		if ground.is_free(at, far):
+			return "%s is taken, and a track may lie there." % at
+	var road: Vector2 = PathNetwork.leg("wash_fork", "east_hub")[1]
+	if not ground.is_free(road, road):
+		return "A track must be able to leave its own road."
+	return ""
+
+
 ## On this farm an ice ridge lies right before the Quiet House's door. The track ends beside it.
 func test_a_blocked_door_is_reached_as_near_as_can_be() -> String:
 	var open: Dictionary[String, Vector2] = { "house": QuietCase.DOOR_AT }
