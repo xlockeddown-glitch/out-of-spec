@@ -100,7 +100,12 @@ func _set_fog(on: bool) -> void:
 		return
 	_environment.fog_enabled = on
 	_environment.fog_light_color = PolarLook.SNOW_WHITE
+	# Fog that thickens per metre from the lens would bury the rover too: the camera is 40 m off.
+	var camera := _rover.get_parent().get_node_or_null("IsoCamera") as IsoCamera
+	_environment.fog_mode = Environment.FOG_MODE_DEPTH  # first: changing the mode resets the density
 	_environment.fog_density = PolarDepth.FOG_DENSITY
+	_environment.fog_depth_begin = StormLook.fog_begin_for(camera.distance_m if camera != null else 0.0)
+	_environment.fog_depth_end = _environment.fog_depth_begin + PolarDepth.FOG_SPAN_M
 
 
 ## Fog by the synced clock and the seed (a pure function: every PC agrees); finds beyond
