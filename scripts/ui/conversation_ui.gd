@@ -15,6 +15,10 @@ var _choices: Array[Button] = []
 var _stops: Array[Button] = []
 var _reply: String = ""
 var _busy: bool = false
+## The gift list is open in place of the talk's choices.
+var _picking_gift: bool = false
+## The next refresh puts the focus on its first button: the rows are other ones now.
+var _focus_first: bool = false
 var _seen_offer: String = ""
 var _seen_day: int = -1
 var _drawn_day: int = -1
@@ -87,6 +91,7 @@ func _ready() -> void:
 	GameState.npc_moods_changed.connect(_changed)
 	GameState.quests_changed.connect(_changed)
 	GameState.crops_changed.connect(_changed)
+	GameState.cooking_changed.connect(_changed)
 	if npc_id == "lin":
 		GameState.substrates_changed.connect(_changed)
 	if npc_id == DownstreamCase.NPC:
@@ -190,14 +195,54 @@ func _button(line: String, action: Callable) -> Button:
 	return button
 
 
-func _gift_crop() -> String:
+## What this player can give today: [{ "id", "name", "count", "dish" }], the bin's crops in the
+## order they came in, then the dishes in their own hands. Empty once today's gift is given.
+func _gifts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	if NpcMoods.gifted_today(GameState, npc_id, GameState.local_player_id):
-		return ""
+		return out
+	var rows: Dictionary = {}
 	for entry: Dictionary in GameState.harvest_bin:
 		var crop_id: String = entry.get("crop_id", "")
-		if not entry.has("gift_id") and int(entry.get("advance", 0)) <= 0 and not GameState.crop(crop_id).is_empty():
-			return crop_id
+		if entry.has("gift_id") or int(entry.get("advance", 0)) > 0 or GameState.crop(crop_id).is_empty():
+			continue
+		if not rows.has(crop_id):
+			rows[crop_id] = { "id": crop_id, "name": GameState.crop_name(crop_id), "count": 0, "dish": false }
+			out.append(rows[crop_id])
+		rows[crop_id]["count"] += 1
+	for dish: Dictionary in Cooking.displayable_dishes(GameState, GameState.local_player_id):
+		out.append(dish.merged({ "dish": true }))
+	return out
+
+
+## The list that takes the choices' place: what there is, where it is, and how it went if
+## they have been given it before. Every text here is a [PLACEHOLDER].
+func _draw_gifts(gifts: Array[Dictionary]) -> void:
+	_label("What will you give?", SkillsUI.TEAL, 22)
+	for item: Dictionary in gifts:
+		var line: String = "%s, %s in %s" % [item["name"], SP811.integer(int(item["count"])), "your hands" if item["dish"] else "the bin"]
+		var known: String = NpcMoods.gift_known(GameState, npc_id, item["id"], GameState.local_player_id)
+		if known != "":
+			line += " (%s)" % { "liked": "they liked this", "neutral": "they were polite about this", "disliked": "they did not like this" }[known]
+		_add_choice(line, _give.bind(item["id"]), NpcMoods.gift_reply(npc_id, item["id"]))
+		_choices[-1].set_meta(&"gift", item["id"])
+	_add_action("Keep it all", _show_gifts.bind(false))
+
+
+func _show_gifts(open: bool) -> String:
+	_picking_gift = open
+	_focus_first = true
 	return ""
+
+
+func _give(item_id: String) -> String:
+	var problem: String = await FarmCommands.request(&"npc_gift", [npc_id, item_id])
+	if problem == "" and not _closing and is_inside_tree():
+		_picking_gift = false
+		# A second press must not answer whatever the talk goes on with.
+		if not PlaytestNotes.is_open():
+			_close_button.grab_focus()
+	return problem
 
 
 func _refresh() -> void:
@@ -205,6 +250,7 @@ func _refresh() -> void:
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var focus_index: int = _stops.find(focused) if focused is Button else -1
+	var on_gift: String = focused.get_meta(&"gift", "") if focus_index >= 0 else ""
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -243,35 +289,27 @@ func _refresh() -> void:
 	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
 		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
 	_label(_reply, SkillsUI.TEXT, 22)
-	var offer: Dictionary = GameState.npc_mood_quest(npc_id, GameState.local_player_id)
-	if not offer.is_empty():
-		_label(str(offer["title"]), SkillsUI.TEAL, 22)
-		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
-		_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 18)
-		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
-		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
-	if npc_id == DownstreamCase.NPC:
-		for topic: Dictionary in DownstreamCase.topics(GameState, who):
-			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
-	var crop_id: String = _gift_crop()
-	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
-		if _choices.size() >= (3 if crop_id == "" else 2):
-			break
-		var replies: Dictionary = choice["replies"]
-		_add_choice(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]]))
-	if crop_id != "":
-		var gifts: Dictionary = _character["gifts"]
-		var kind: String = "liked" if crop_id in gifts["liked"] else "disliked" if crop_id in gifts["disliked"] else "neutral"
-		_add_choice("Give a %s" % GameState.crop_name(crop_id), FarmCommands.request.bind(&"npc_gift", [npc_id, crop_id]), gifts["replies"][kind])
-	if npc_id == "lin":
-		for row: Dictionary in Substrates.all():
-			var id: String = row["id"]
-			_add_action("Buy %s (%d CR) - %s likes it. You have %d." % [row["name"].to_lower(), row["price"],
-				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
-				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
+	var gifts: Array[Dictionary] = _gifts()
+	if _picking_gift and gifts.is_empty():
+		_show_gifts(false)
+	var offer: Dictionary = {} if _picking_gift else GameState.npc_mood_quest(npc_id, GameState.local_player_id)
+	if _picking_gift:
+		_draw_gifts(gifts)
+	else:
+		_draw_talk(offer, gifts, mood, who)
 	_stops.append(_close_button)
 	for button: Button in _stops:
 		button.disabled = _busy and button != _close_button
+	if _focus_first and not _busy:
+		_focus_first = false
+		focused = null
+		focus_index = 0
+	elif _picking_gift and on_gift != "":
+		# A friend may have emptied the bin meanwhile: stay on the same thing, or on keeping it all.
+		focus_index = _choices.size()
+		for index: int in _choices.size():
+			if _choices[index].get_meta(&"gift", "") == on_gift:
+				focus_index = index
 	var target: Button = _close_button if focused == _close_button or _busy else _stops[clampi(focus_index, 0, _stops.size() - 1)]
 	if not PlaytestNotes.is_open():
 		target.grab_focus()
@@ -282,6 +320,32 @@ func _refresh() -> void:
 		_record_offer()
 	else:
 		_seen_day = day
+
+
+## The quest offer, the choices, the gift button and what they sell.
+func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, who: String) -> void:
+	if not offer.is_empty():
+		_label(str(offer["title"]), SkillsUI.TEAL, 22)
+		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
+		_label(str(offer["steps"][0]["text"]), SkillsUI.TEXT, 18)
+		_add_action("Accept", FarmCommands.request.bind(&"accept_mood_quest", [offer["id"]]))
+		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
+	if npc_id == DownstreamCase.NPC:
+		for topic: Dictionary in DownstreamCase.topics(GameState, who):
+			_add_action(topic["text"], _ask_topic.bind(topic), topic["reply"])
+	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
+		if _choices.size() >= (3 if gifts.is_empty() else 2):
+			break
+		var replies: Dictionary = choice["replies"]
+		_add_choice(choice["text"], FarmCommands.request.bind(&"npc_choose", [npc_id, choice["id"]]), replies.get(mood["mood"], replies[_character["normal_mood"]]))
+	if not gifts.is_empty():
+		_add_choice("Give a gift", _show_gifts.bind(true), "")
+	if npc_id == "lin":
+		for row: Dictionary in Substrates.all():
+			var id: String = row["id"]
+			_add_action("Buy %s (%d CR) - %s likes it. You have %d." % [row["name"].to_lower(), row["price"],
+				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
+				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
 
 
 ## Slice 391: what a topic asks of the farm. One with no action is only Rick talking.
@@ -341,13 +405,17 @@ func _input(event: InputEvent) -> void:
 	if _closing:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
-		close()
+		if _picking_gift and not _busy:
+			_show_gifts(false)
+			_refresh()
+		else:
+			close()
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
 		var code: int = key.keycode if key.keycode != 0 else key.physical_keycode
 		var index: int = code - KEY_1
-		if index >= 0 and index < _choices.size() and not _busy:
+		if index >= 0 and index < mini(_choices.size(), 9) and not _busy:
 			_choices[index].pressed.emit()
 			return
 	var direction: int = 0

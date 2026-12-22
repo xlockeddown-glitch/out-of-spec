@@ -152,6 +152,16 @@
       "liked": "Oh! These go in the top of the lunch tin, where they won't get squashed.",
       "neutral": "For me? Thank you. I'll have it on the step.",
       "disliked": "That's kind. It goes soft in river air, so I'll eat it quickly. Very quickly."
+    },
+    "dishes": {
+      "liked": {
+        "berry_broth": "[PLACEHOLDER] Oh, this goes in the good flask. The one that doesn't drip. I'll have it on the evening round.",
+        "fish_chowder": "[PLACEHOLDER] Chowder! I'm going to hold the bowl for a while first. My hands get cold out here."
+      },
+      "disliked": {
+        "reed_loaf": "[PLACEHOLDER] That's kind. A whole loaf. The river air will get to it by the gate, so I'll start now. Quickly."
+      },
+      "neutral": "[PLACEHOLDER] You cooked for me? I'll have it on the step, and I'll bring the dish back clean."
     }
   },
   "friend_at": 20,
