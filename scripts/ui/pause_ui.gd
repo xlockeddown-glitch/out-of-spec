@@ -6,6 +6,10 @@ extends Control
 ## among its siblings so an open panel takes the Esc before it does, and it
 ## moves to the front while open so the HUD can't be clicked through it.
 
+## [PLACEHOLDER] The two switches, each saying its state in words.
+const REDUCED_TEXT: String = "Reduced effects: %s"
+const CLASSIC_TEXT: String = "Classic look: %s (from the next start)"
+
 var _title: Label
 var _text: Label
 var _note: Label
@@ -70,20 +74,21 @@ func _ready() -> void:
 	body.add_child(_note)
 	_reduced_effects_button = CheckButton.new()
 	_reduced_effects_button.name = "ReducedEffectsButton"
-	_reduced_effects_button.text = "Reduced effects"
 	_reduced_effects_button.add_theme_font_size_override(&"font_size", 18)
 	_reduced_effects_button.button_pressed = GameSettings.reduced_effects()
 	_reduced_effects_button.toggled.connect(GameSettings.set_reduced_effects)
+	_reduced_effects_button.toggled.connect(_name_switches.unbind(1))
 	var notes: Button = ScopeTheme.button("Open playtest notes folder", 18)
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
 	body.add_child(_volume_row())
 	_classic_look_button = CheckButton.new()
 	_classic_look_button.name = "ClassicLookButton"
-	_classic_look_button.text = "Classic look (from the next start)"
 	_classic_look_button.add_theme_font_size_override(&"font_size", 18)
 	_classic_look_button.button_pressed = not GameSettings.cute_look()
 	_classic_look_button.toggled.connect(func(classic: bool) -> void: CuteLook.choose_for_next_start(not classic))
+	_classic_look_button.toggled.connect(_name_switches.unbind(1))
+	_name_switches()
 	body.add_child(_classic_look_button)
 	body.add_child(_reduced_effects_button)
 	_resume_button = ScopeTheme.button("RESUME  (%s)" % Controls.key_label(&"ui_cancel"), 20)
@@ -99,6 +104,14 @@ func _ready() -> void:
 	CoopSession.player_left.connect(_on_players_changed.unbind(1))
 	CoopSession.lost.connect(_on_lost)
 	hide()
+
+
+## ON or OFF in words, as SHOW THE WAY has it: the switch's own dot is small and grey.
+func _name_switches() -> void:
+	if _reduced_effects_button != null:
+		_reduced_effects_button.text = REDUCED_TEXT % ("ON" if _reduced_effects_button.button_pressed else "OFF")
+	if _classic_look_button != null:
+		_classic_look_button.text = CLASSIC_TEXT % ("ON" if _classic_look_button.button_pressed else "OFF")
 
 
 func _volume_row() -> HBoxContainer:
@@ -203,6 +216,7 @@ func open() -> void:
 		_reduced_effects_button.set_pressed_no_signal(GameSettings.reduced_effects())
 	if _classic_look_button != null:
 		_classic_look_button.set_pressed_no_signal(not GameSettings.cute_look())
+	_name_switches()
 	if _volume != null:
 		_show_volume()
 	var alone: bool = is_alone()

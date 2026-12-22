@@ -922,17 +922,7 @@ func cell_under() -> Vector3i:
 
 ## True if a fissure in reach was tried, so the ground is not tilled.
 func _try_mine() -> bool:
-	if ore_fissures_root == null:
-		return false
-	var nearest: OreFissure = null
-	var best: float = INF
-	for child: Node in ore_fissures_root.get_children():
-		var fissure := child as OreFissure
-		if fissure and fissure.is_available() and fissure.is_in_reach(global_position):
-			var d: float = fissure.global_position.distance_squared_to(global_position)
-			if d < best:
-				best = d
-				nearest = fissure
+	var nearest: OreFissure = _fissure_in_reach()
 	if nearest == null:
 		return false
 	var id: StringName = nearest.fissure_id
@@ -946,22 +936,55 @@ func _try_mine() -> bool:
 	return true
 
 
+## The fissure Space would drill from here, or null.
+func _fissure_in_reach() -> OreFissure:
+	if ore_fissures_root == null:
+		return null
+	var nearest: OreFissure = null
+	var best: float = INF
+	for child: Node in ore_fissures_root.get_children():
+		var fissure := child as OreFissure
+		if fissure and fissure.is_available() and fissure.is_in_reach(global_position):
+			var d: float = fissure.global_position.distance_squared_to(global_position)
+			if d < best:
+				best = d
+				nearest = fissure
+	return nearest
+
+
 ## True if a boulder close in front was tried, so the ground is not tilled.
 func _try_boulder() -> bool:
-	if boulders_root == null:
+	var boulder: Boulder = _boulder_in_reach()
+	if boulder == null:
 		return false
+	var hits: int = await FarmCommands.request(&"hit_boulder", [boulder.name])
+	if is_inside_tree():
+		if hits > 0:
+			boulder_hit.emit(hits)
+		else:
+			till_rejected.emit("The boulder was not drilled.")
+	return true
+
+
+## The boulder Space would drill from here, or null.
+func _boulder_in_reach() -> Boulder:
+	if boulders_root == null:
+		return null
 	for child: Node in boulders_root.get_children():
 		var boulder := child as Boulder
-		if boulder == null or not boulder.is_in_reach(to_global(Vector3.FORWARD * half_length_m)):
-			continue
-		var hits: int = await FarmCommands.request(&"hit_boulder", [boulder.name])
-		if is_inside_tree():
-			if hits > 0:
-				boulder_hit.emit(hits)
-			else:
-				till_rejected.emit("The boulder was not drilled.")
-		return true
-	return false
+		if boulder != null and boulder.is_in_reach(to_global(Vector3.FORWARD * half_length_m)):
+			return boulder
+	return null
+
+
+## Whether Space, pressed now, works the soil of cell_under(): tills it, plants it or
+## harvests it, in the order _till_under_rover() asks. False when it would drill instead,
+## on rock, over a crop still growing, or when this player isn't at the wheel. The till
+## outline shows on it. It looks at every fissure and boulder, so don't ask in every frame.
+func space_works_soil() -> bool:
+	if not visible or not is_local_rover() or soil_grid == null or CoopWalkers.away_from_own_rover() or GameState.rover_is_away(rover_id):
+		return false
+	return soil_grid.takes_work(cell_under()) and _fissure_in_reach() == null and _boulder_in_reach() == null
 
 
 ## Whose parts the rover wears and drives with: for a guest's own farm rover, its

@@ -541,6 +541,9 @@ func _ready() -> void:
 	var guide: QuestGuide = QuestGuide.make(_hud, _world_camera as IsoCamera)
 	_hud.get_parent().add_child(guide)
 	_hud.get_parent().move_child(guide, _hud.get_index())
+	var north: NorthMark = NorthMark.make(_hud, _world_camera as IsoCamera)
+	_hud.get_parent().add_child(north)
+	_hud.get_parent().move_child(north, _hud.get_index())
 
 
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
@@ -548,6 +551,7 @@ func _setup_hint_and_prompt() -> void:
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
+	HintChip.behind(_hover_hint)
 	_cal_pad.verb = VERB_CAL_PAD
 	_tunnel_pad.verb = VERB_TUNNEL
 	_aquifer_pad.verb = VERB_SINKHOLE

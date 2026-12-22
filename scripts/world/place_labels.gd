@@ -12,9 +12,12 @@ extends Node3D
 const HEIGHT_M: float = 2.5
 ## The gantry's label clears its 5 m beams.
 const GANTRY_HEIGHT_M: float = 6.5
-## The middle of the lab dome (main_farm.tscn's Airlock/Lab) and a height that clears its 7.6 m mast.
+## The middle of the lab dome (main_farm.tscn's Airlock/Lab), and its name's height.
 const DOME_AT := Vector2(18.5, 7.0)
-const DOME_HEIGHT_M: float = 8.4
+const DOME_HEIGHT_M: float = 8.1
+## The dome's name hangs before its front, over the door: on the picture it lies on the
+## glass, between the cap and the windows. Over the top it stood at Bram's feet, like a name tag.
+const DOME_FRONT := Vector2(4.0, 4.0)
 const DOME_NAME: String = "DOME"  # [PLACEHOLDER] as the phone's ENTER DOME button says it
 ## A plaza's name clears the iced coffee truck parked on it (slice 425).
 const PLAZA_HEIGHT_M: float = 6.0
@@ -32,7 +35,7 @@ static func entries() -> Array[Dictionary]:
 	out.append({"name": "LANDING GANTRY", "at": Vector2(0.0, LandingDressing.GANTRY_Z_M), "height_m": GANTRY_HEIGHT_M})
 	out.append({"name": "BRAM'S STALL", "at": StationLayout.site_at(StationLayout.BRAM_BAY_STOP), "height_m": HEIGHT_M})
 	out.append({"name": "RIVER PUMP", "at": RiverPumpSite.HOUSE_AT, "height_m": HEIGHT_M})
-	out.append({"name": DOME_NAME, "at": DOME_AT, "height_m": DOME_HEIGHT_M})
+	out.append({"name": DOME_NAME, "at": DOME_AT + DOME_FRONT, "height_m": DOME_HEIGHT_M})
 	# Over the plaza's middle, not its sign: the sign stands elsewhere in the cute look, the middle doesn't.
 	for plaza: Dictionary in StationLayout.plazas():
 		out.append({"name": String(plaza.get("name", "")).to_upper(), "at": StationLayout.point(plaza.get("at")), "height_m": PLAZA_HEIGHT_M})
