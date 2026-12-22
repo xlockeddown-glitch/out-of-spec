@@ -50,7 +50,7 @@
 ## [med] Path signs stay illegible at every crossing shot
 - kind: look; seen by 1: world-layout
 - ids: F2-world-layout-2
-- state: queued (slice 349 (PR 578) made the path signs readable; the market, lab and dome names wait for PR 650)
+- state: fixed (slice 349 (PR 578) made the path signs readable; PR 650 names the plazas and the dome in scripts/world/place_labels.gd)
 - Wide shots show sign boards at the station four-way, the badlands edge from the cab, and the landing approach. None of the faces resolve into words. Zone changes show up as dispatch lines only: Entering Badlands at 06:56 near rover (17, 28), Entering Landing Field at 07:20 near (-11, 92). The 07:32 landing shot (rover near (8, 110)) frames the lit gantry, pad lights, and yellow dashed road, and no place-name sign. This drive never showed a readable market, lab, dome, pad, or landing name. The dome shape and the gantry still work as landmarks once you are on them. Passing the pad also logged that the tire gauge needs the WD-1 reference gauge and that Bram sells it, with no place named for Bram.
 - evidence: world-layout/03_station_square.png, world-layout/05_square_from_cab.png, world-layout/06_market_square.png, world-layout/07_landing_sign.png, world-layout/08_end.png, world-layout/result.json
 

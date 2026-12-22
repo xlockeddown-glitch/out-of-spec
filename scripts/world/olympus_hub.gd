@@ -59,6 +59,7 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		OlympusCrawl.build_hub_hatch(_decor)
+		_rover.get_parent().add_child(CampProps.new(OlympusDepth.ZONE))
 	_add_scatter()
 
 
@@ -144,7 +145,7 @@ func _olympus_near() -> Dictionary:
 		return { "kind": SIGN, "id": "" }
 	if OlympusCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
-	return {}
+	return _camp_near()
 
 
 ## The suit's cooling, told in the log when the player comes in, every HEAT_STEP percent, and when
@@ -180,6 +181,8 @@ func _tell_hub() -> void:
 		CRAWL:
 			var shut_crawl: String = _crawl_problem()
 			_hud.push_log("VENT CRAWL: press %s to climb in on foot (it takes your suit's air)." % Controls.prompt(&"interact") if shut_crawl == "" else "VENT CRAWL: " + shut_crawl)
+		CAMP:
+			_tell_camp()
 
 
 func _unhandled_input(event: InputEvent) -> void:
