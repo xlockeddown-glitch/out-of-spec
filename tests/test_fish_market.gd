@@ -48,14 +48,14 @@ func test_a_sale_pays_once_and_takes_the_fish() -> String:
 	var worth: int = Fishing.bag_value(gs, HOST)
 	var before: int = gs.credits
 	var xp: int = gs.skill_xp("fishing", HOST)
-	var deal: Dictionary = gs.sell_fish(kind, id, HOST)
+	var deal: Dictionary = gs.sell_fish(kind, id, 1, HOST)
 	if not bool(deal["ok"]) or int(deal["credits"]) != worth or deal["sold"] != [id]:
 		problems.append("The first fish of the day should pay its full %d CR: %s" % [worth, deal])
 	if gs.credits != before + worth or not Fishing.fish_items(gs, HOST).is_empty():
 		problems.append("The credits should rise by the price and the fish should go.")
 	if gs.skill_xp("fishing", HOST) != xp:
 		problems.append("A sale should pay no XP.")
-	var again: Dictionary = gs.sell_fish(kind, id, HOST)
+	var again: Dictionary = gs.sell_fish(kind, id, 1, HOST)
 	if bool(again["ok"]) or str(again["reason"]) == "" or gs.credits != before + worth or int(Fishing.sold_today(gs, HOST)[kind]) != 1:
 		problems.append("The same sale sent again should pay nothing: %s" % again)
 	return _done(gs, problems)
@@ -69,7 +69,7 @@ func test_what_is_not_yours_is_refused_and_nothing_changes() -> String:
 	var bags: Dictionary = gs.fish_bags.duplicate(true)
 	var before: int = gs.credits
 	for ask: Array in [["tilapia", theirs], ["tilapia", "f999"], ["tilapia", "nope"], ["koi_carp", mine], ["nope", mine], ["nope", ""], ["", ""], ["tilapia", ""]]:
-		var deal: Dictionary = gs.sell_fish(ask[0], ask[1], HOST)
+		var deal: Dictionary = gs.sell_fish(ask[0], ask[1], 1, HOST)
 		if bool(deal["ok"]) or str(deal["reason"]) == "" or int(deal["credits"]) != 0:
 			problems.append("%s should be refused with a reason: %s" % [ask, deal])
 	if gs.fish_bags != bags or gs.credits != before or not gs.fish_market.is_empty():
@@ -91,7 +91,7 @@ func test_selling_the_rest_keeps_the_best_and_other_kinds() -> String:
 	for i: int in spare.size():
 		want += maxi(1, roundi(float(spare[i]["value"]) * _pct(i)))
 	var shown: Dictionary = Fishing.quote(gs, HOST, kind)
-	var deal: Dictionary = gs.sell_fish(kind, "", HOST)
+	var deal: Dictionary = gs.sell_fish(kind, "", 2, HOST)
 	if deal != shown or int(deal["credits"]) != want or (deal["sold"] as Array).size() != 2:
 		problems.append("Two spare fish should pay %d CR as quoted: %s, %s" % [want, shown, deal])
 	var left: Array = Fishing.fish_items(gs, HOST).map(func(row: Dictionary) -> String: return row["id"])
@@ -112,7 +112,7 @@ func test_the_price_falls_with_each_sale_and_is_back_at_dawn() -> String:
 		ids.append(_give(gs, HOST, kind))
 	var paid: Array[int] = []
 	for id: String in ids:
-		paid.append(int(gs.sell_fish(kind, id, HOST)["credits"]))
+		paid.append(int(gs.sell_fish(kind, id, 1, HOST)["credits"]))
 	for i: int in range(1, paid.size()):
 		if paid[i] > paid[i - 1] or (Fishing.repeat_pct(i) < Fishing.repeat_pct(i - 1) and paid[i] >= paid[i - 1]):
 			problems.append("The price should fall with each sale: %s" % [paid])
@@ -131,7 +131,7 @@ func test_the_price_falls_with_each_sale_and_is_back_at_dawn() -> String:
 	if int(Fishing.quote(gs, HOST, kind, id)["credits"]) != paid[-1]:
 		problems.append("The price should stay down until dawn.")
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 6.1)
-	if int(gs.sell_fish(kind, id, HOST)["credits"]) != paid[0] or int(Fishing.sold_today(gs, HOST)[kind]) != 1:
+	if int(gs.sell_fish(kind, id, 1, HOST)["credits"]) != paid[0] or int(Fishing.sold_today(gs, HOST)[kind]) != 1:
 		problems.append("The price should be back at dawn, and the count start again.")
 	return _done(gs, problems)
 
@@ -157,7 +157,7 @@ func test_todays_order_can_be_caught_pays_more_and_moves_on() -> String:
 	var id: String = _give(gs, HOST, wanted)
 	var worth: int = Fishing.bag_value(gs, HOST)
 	var more: float = DataManager.get_number(Fishing.TABLE, "market/order_pct", 0.0) / 100.0
-	if more <= 1.0 or int(gs.sell_fish(wanted, id, HOST)["credits"]) != roundi(worth * more):
+	if more <= 1.0 or int(gs.sell_fish(wanted, id, 1, HOST)["credits"]) != roundi(worth * more):
 		problems.append("The wanted fish should pay %s times its price." % more)
 	# A kind that lives only in a crawl is wanted once the player has caught one.
 	gs.player_skill_xp[HOST] = { "fishing": gs.xp_for_level(30) }
@@ -214,14 +214,14 @@ func test_the_old_one_waits_for_its_catchers_choice() -> String:
 		farm.downstream_state.old_one = {"player": HOST, "fish": id}
 		_walk(HOST, DownstreamCase.RILL_AT + Vector2(1.0, 1.0))
 		var before: int = farm.credits
-		var held: Dictionary = farm.sell_fish(DownstreamCase.OLD_ONE, id, HOST)
+		var held: Dictionary = farm.sell_fish(DownstreamCase.OLD_ONE, id, 1, HOST)
 		if bool(held["ok"]) or not "Old One" in str(held["reason"]) or farm.credits != before:
 			return "The Old One should wait, with a reason: %s" % held
-		if bool(farm.sell_fish(DownstreamCase.OLD_ONE, "", HOST)["ok"]):
+		if bool(farm.sell_fish(DownstreamCase.OLD_ONE, "", 1, HOST)["ok"]):
 			return "Selling the rest should not count the Old One as the best to keep."
 		if not DownstreamCase.still_held(farm) or DownstreamCase.old_one_choices(farm, HOST) != (["release", "keep"] as Array[String]):
 			return "Its catcher should still have both choices."
-		if not bool(farm.sell_fish(DownstreamCase.OLD_ONE, small, HOST)["ok"]):
+		if not bool(farm.sell_fish(DownstreamCase.OLD_ONE, small, 1, HOST)["ok"]):
 			return "Another canal king can be sold."
 		var why: String = farm.downstream_old_one("keep", HOST)
 		if why != "":
@@ -229,9 +229,48 @@ func test_the_old_one_waits_for_its_catchers_choice() -> String:
 		GameClock.elapsed_days += 1.0
 		var worth: int = Fishing.bag_value(farm, HOST)
 		before = farm.credits
-		var sold: Dictionary = farm.sell_fish(DownstreamCase.OLD_ONE, id, HOST)
+		var sold: Dictionary = farm.sell_fish(DownstreamCase.OLD_ONE, id, 1, HOST)
 		return "" if bool(sold["ok"]) and farm.credits == before + worth else "A kept Old One should sell for %d CR: %s" % [worth, sold]
 	)
+
+
+func test_a_kept_old_one_is_never_one_of_the_others() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		var kind: String = DownstreamCase.OLD_ONE
+		for stars: int in [1, 9]:  # the worst of its kind, and the best
+			farm.fish_bags.clear()
+			var old: String = _give(farm, HOST, kind, stars)
+			var best: String = _give(farm, HOST, kind, 6)
+			farm.downstream_state.marks = ["old_one", "ending"]
+			farm.downstream_state.old_one = {"player": HOST, "fish": old}
+			farm.downstream_state.ending = "keep"
+			if bool(farm.sell_fish(kind, "", 1, HOST)["ok"]):
+				return "With %d stars the Old One counted as one of two to sell or keep." % stars
+			var spare: String = _give(farm, HOST, kind, 3)
+			if farm.sell_fish(kind, "", 1, HOST)["sold"] != [spare]:
+				return "Only the spare fish should be sold."
+			var left: Array = Fishing.fish_items(farm, HOST).map(func(row: Dictionary) -> String: return row["id"])
+			if left.size() != 2 or not old in left or not best in left:
+				return "The Old One and the best of the others should stay: %s" % [left]
+			if farm.sell_fish(kind, old, 1, HOST)["sold"] != [old]:
+				return "A kept Old One can be sold by itself."
+		return ""
+	)
+
+
+func test_a_sale_of_another_number_than_shown_is_refused() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _farm()
+	var kind: String = _plain(gs, HOST)
+	for stars: int in [2, 9, 6]:
+		_give(gs, HOST, kind, stars)
+	var bags: Dictionary = gs.fish_bags.duplicate(true)
+	var before: int = gs.credits
+	for expected: int in [-1, 0, 1, 3]:
+		var deal: Dictionary = gs.sell_fish(kind, "", expected, HOST)
+		if bool(deal["ok"]) or str(deal["reason"]) == "" or gs.credits != before or gs.fish_bags != bags or not gs.fish_market.is_empty():
+			problems.append("Two spare fish were sold as %d: %s" % [expected, deal])
+	return _done(gs, problems)
 
 
 func test_a_mounted_or_cooked_fish_cannot_be_sold() -> String:
@@ -247,12 +286,12 @@ func test_a_mounted_or_cooked_fish_cannot_be_sold() -> String:
 	if why != "":
 		problems.append("The koi was not mounted: %s" % why)
 	var before: int = gs.credits
-	if bool(gs.sell_fish("koi_carp", id, HOST)["ok"]) or gs.credits != before:
+	if bool(gs.sell_fish("koi_carp", id, 1, HOST)["ok"]) or gs.credits != before:
 		problems.append("A trophy on the wall was sold.")
 	# Cooking takes the fish the same way (Fishing.take_fish, by hook_take).
 	var raw: String = _give(gs, HOST, "tilapia")
 	Fishing.take_fish(gs, HOST, raw)
-	if bool(gs.sell_fish("tilapia", raw, HOST)["ok"]) or gs.credits != before:
+	if bool(gs.sell_fish("tilapia", raw, 1, HOST)["ok"]) or gs.credits != before:
 		problems.append("A cooked fish was sold.")
 	return _done(gs, problems)
 
@@ -261,7 +300,7 @@ func test_the_days_sales_are_saved_and_checked() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _farm()
 	var kind: String = _plain(gs, HOST)
-	gs.sell_fish(kind, _give(gs, HOST, kind), HOST)
+	gs.sell_fish(kind, _give(gs, HOST, kind), 1, HOST)
 	var id: String = _give(gs, HOST, kind)
 	var next: int = int(Fishing.quote(gs, HOST, kind, id)["credits"])
 	var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
@@ -274,16 +313,18 @@ func test_the_days_sales_are_saved_and_checked() -> String:
 	var old: Dictionary = data.duplicate(true)
 	old.erase("fish_market")
 	why = again.farm_from_dict(old)
-	if why != "" or not again.fish_market.is_empty() or not bool(again.sell_fish(kind, id, HOST)["ok"]):
+	if why != "" or not again.fish_market.is_empty() or not bool(again.sell_fish(kind, id, 1, HOST)["ok"]):
 		problems.append("An older save should load with nothing sold: %s" % why)
-	for bad: Variant in [5, [], { "day": -1, "sold": {} }, { "day": "x" }, { "day": NAN }, { "sold": 3 }, { "sold": { HOST: 3 } }, { "sold": { 2: {} } },
-			{ "sold": { HOST: { "tilapia": -1 } } }, { "sold": { HOST: { "tilapia": "2" } } }, { "sold": { HOST: { 4: 1 } } }]:
+	# A day without its sales would take a fish and then stop before paying.
+	for bad: Variant in [5, [], { "day": 3 }, { "sold": {} }, { "day": -1, "sold": {} }, { "day": "x", "sold": {} }, { "day": NAN, "sold": {} }, { "day": 3, "sold": 3 },
+			{ "day": 3, "sold": { HOST: 3 } }, { "day": 3, "sold": { 2: {} } }, { "day": 3, "sold": { HOST: { "tilapia": -1 } } },
+			{ "day": 3, "sold": { HOST: { "tilapia": "2" } } }, { "day": 3, "sold": { HOST: { 4: 1 } } }]:
 		data["fish_market"] = bad
 		if gs.farm_dict_problem(data) == "":
 			problems.append("A save with fish_market %s should be refused." % [bad])
 	# A forgotten guest's sales go with them.
 	gs.guest_ids["h"] = OTHER
-	gs.sell_fish(kind, _give(gs, OTHER, kind), OTHER)
+	gs.sell_fish(kind, _give(gs, OTHER, kind), 1, OTHER)
 	gs._forget_a_guest([HOST] as Array[String])
 	if (gs.fish_market["sold"] as Dictionary).has(OTHER) or not (gs.fish_market["sold"] as Dictionary).has(HOST):
 		problems.append("Only the forgotten guest's sales should go.")
@@ -308,7 +349,7 @@ func test_a_guest_sells_many_fish_over_a_real_connection() -> String:
 			return "Host and guest read two orders."
 		var before: int = farm.credits
 		var shown: Dictionary = Fishing.quote(copy, who, kind)
-		var deal: Variant = _ask(guest, &"sell_fish", [kind, ""])
+		var deal: Variant = _ask(guest, &"sell_fish", [kind, "", SessionScript.MAX_PLAYERS + 2])
 		if not deal is Dictionary or not bool((deal as Dictionary).get("ok", false)) or (deal["sold"] as Array).size() != SessionScript.MAX_PLAYERS + 2:
 			return "The guest's sale failed: %s" % [deal]
 		if int(deal["credits"]) != int(shown["credits"]) or farm.credits != before + int(deal["credits"]):
@@ -322,9 +363,9 @@ func test_a_guest_sells_many_fish_over_a_real_connection() -> String:
 		if Fishing.sold_today(copy, who) != Fishing.sold_today(farm, who):
 			return "The guest counts %s, the host %s." % [Fishing.sold_today(copy, who), Fishing.sold_today(farm, who)]
 		before = farm.credits
-		if _works(guest, &"sell_fish", ["koi_carp", hosts]) == "" or farm.credits != before:
+		if _works(guest, &"sell_fish", ["koi_carp", hosts, 1]) == "" or farm.credits != before:
 			return "A guest sold the host's fish."
-		if _works(guest, &"sell_fish", ["koi_carp", one]) != "" or farm.credits <= before:
+		if _works(guest, &"sell_fish", ["koi_carp", one, 1]) != "" or farm.credits <= before:
 			return "The guest's own koi should sell."
 		if not _same(guest) or not _both(func() -> bool: return copy.fish_market == farm.fish_market and copy.credits == farm.credits and copy.fish_bags == farm.fish_bags):
 			return "The day's sales did not reach the guest."
@@ -341,11 +382,11 @@ func test_a_copy_that_only_applies_the_answer_matches_the_host() -> String:
 	var copy: GameStateScript = GameStateScript.new()
 	copy.build_registry()
 	copy.farm_from_dict(host.farm_to_dict())
-	var deal: Dictionary = host.sell_fish(kind, "", OTHER)
+	var deal: Dictionary = host.sell_fish(kind, "", 2, OTHER)
 	Fishing.apply_sale(copy, OTHER, deal)
 	if Fishing.fish_items(copy, OTHER) != Fishing.fish_items(host, OTHER) or copy.fish_market != host.fish_market:
 		problems.append("The answer alone should bring the guest's bag and prices up to date.")
-	Fishing.apply_sale(copy, OTHER, host.sell_fish(kind, "nope", OTHER))
+	Fishing.apply_sale(copy, OTHER, host.sell_fish(kind, "nope", 1, OTHER))
 	if copy.fish_bags != host.fish_bags:
 		problems.append("A refused sale should take nothing from the guest.")
 	copy.free()
@@ -367,16 +408,133 @@ func _buttons(node: Node) -> Array[Button]:
 	return out
 
 
+## Empties the real farm's bag for a screen, and returns what _put_back needs.
+func _empty_bag() -> Dictionary:
+	var held: Dictionary = {}
+	for field: String in ["fish_bags", "fish_log", "fish_market", "fish_next_id", "credits", "downstream_state"]:
+		var value: Variant = GameState.get(field)
+		held[field] = value.duplicate(true) if value is Dictionary else value
+	GameState.fish_bags = {}
+	GameState.fish_market = {}
+	return held
+
+
+func _put_back(held: Dictionary) -> void:
+	for field: String in held:
+		GameState.set(field, held[field])
+	GameState.credits_changed.emit(GameState.credits)
+
+
+func _frames(count: int) -> void:
+	for frame: int in count:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+## The bag's one button that sells the rest of a kind, or null.
+func _rest_button(ui: FishingUI) -> Button:
+	var found: Array[Button] = _buttons(ui).filter(func(b: Button) -> bool: return b.text.begins_with("SELL THE OTHER") or b.text.begins_with("PRESS AGAIN"))
+	return found[0] if found.size() == 1 else null
+
+
+func test_a_bag_that_changes_between_the_presses_asks_again() -> String:
+	var problems: Array[String] = []
+	var held: Dictionary = _empty_bag()
+	var me: String = GameState.local_player_id
+	var kind: String = _plain(GameState, me)
+	for stars: int in [3, 9, 6]:
+		_give(GameState, me, kind, stars)
+	var ui: FishingUI = FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+	await _frames(3)
+	var before: int = GameState.credits
+	# A fish lands: the second press comes before the screen could draw again.
+	_rest_button(ui).pressed.emit()
+	_give(GameState, me, kind, 5)
+	_rest_button(ui).pressed.emit()
+	await _frames(3)
+	if GameState.credits != before or Fishing.fish_items(GameState, me).size() != 4:
+		problems.append("The second press sold what the first did not show.")
+	if _rest_button(ui) == null or not _rest_button(ui).text.begins_with("SELL THE OTHER %s" % SP811.integer(3)):
+		problems.append("The list should show three others, not yet pressed.")
+	else:
+		# As many fish, but another one: the screen asks again by itself.
+		_rest_button(ui).pressed.emit()
+		var spare: String = str(Fishing.fish_items(GameState, me)[-1]["id"])
+		Fishing.take_fish(GameState, me, spare)
+		_give(GameState, me, kind, 1)
+		await _frames(3)
+		if ui._armed != null or not _rest_button(ui).text.begins_with("SELL THE OTHER") or not FishingUI.OUT_OF_DATE in ui._info.text:
+			problems.append("Another total should reset the confirm and say so.")
+		var pays: int = int(Fishing.quote(GameState, me, kind)["credits"])
+		_rest_button(ui).pressed.emit()
+		await _frames(1)
+		_rest_button(ui).pressed.emit()
+		await _frames(2)
+		if GameState.credits != before + pays or Fishing.fish_items(GameState, me).size() != 1:
+			problems.append("Two presses on an unchanged bag should sell.")
+	ui.free()
+	_put_back(held)
+	return "\n".join(problems)
+
+
+func test_the_old_ones_line_does_not_sell_the_others() -> String:
+	var problems: Array[String] = []
+	var held: Dictionary = _empty_bag()
+	var me: String = GameState.local_player_id
+	var old: String = _give(GameState, me, DownstreamCase.OLD_ONE, 9)
+	for stars: int in [6, 3]:
+		_give(GameState, me, DownstreamCase.OLD_ONE, stars)
+	GameState.downstream_state.marks = ["old_one", "ending"]
+	GameState.downstream_state.old_one = {"player": me, "fish": old}
+	var ui: FishingUI = FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+	await _frames(3)
+	var rest: Button = _rest_button(ui)
+	if rest == null or not rest.text.begins_with("SELL THE OTHER ONE") or rest.get_parent() != ui._sells[1].get_parent():
+		problems.append("The button for the other one belongs on the best fish that is not the Old One.")
+	ui.free()
+	_put_back(held)
+	return "\n".join(problems)
+
+
+func test_new_prices_leave_the_pad_where_it_was() -> String:
+	var problems: Array[String] = []
+	var held: Dictionary = _empty_bag()
+	var me: String = GameState.local_player_id
+	var kind: String = _plain(GameState, me)
+	var mine: String = ""
+	for stars: int in [9, 6, 3]:
+		mine = _give(GameState, me, kind, stars)
+	var ui: FishingUI = FishingUI.open_bag((Engine.get_main_loop() as SceneTree).root)
+	await _frames(3)
+	var view: Viewport = ui.get_viewport()
+	ui._close.grab_focus()
+	for time: int in 2:
+		GameState.fish_market_changed.emit()
+		await _frames(2)
+		if view.gui_get_focus_owner() != ui._close:
+			problems.append("New prices took the pad off CLOSE.")
+	_rest_button(ui).grab_focus()
+	GameState.fish_market_changed.emit()
+	await _frames(2)
+	if view.gui_get_focus_owner() != _rest_button(ui):
+		problems.append("New prices took the pad off the button for the others.")
+	# A better fish came in above: the pad stays on its own fish, twice in one frame too.
+	ui._sells[2].grab_focus()
+	_give(GameState, me, "gilded_koi", 7)
+	GameState.fish_market_changed.emit()
+	GameState.fish_market_changed.emit()
+	await _frames(2)
+	if view.gui_get_focus_owner() != ui._sells[3] or ui._sellers.get(mine) != ui._sells[3]:
+		problems.append("The pad should stay on the same fish.")
+	ui.free()
+	_put_back(held)
+	return "\n".join(problems)
+
+
 func test_the_bag_screen_sells_one_and_asks_twice_for_the_rest() -> String:
 	var problems: Array[String] = []
 	var tree: SceneTree = Engine.get_main_loop()
-	var held: Dictionary = {}
-	for field: String in ["fish_bags", "fish_log", "fish_market", "fish_next_id", "credits"]:
-		var value: Variant = GameState.get(field)
-		held[field] = value.duplicate(true) if value is Dictionary else value
+	var held: Dictionary = _empty_bag()
 	var me: String = GameState.local_player_id
-	GameState.fish_bags = {}
-	GameState.fish_market = {}
 	var kind: String = _plain(GameState, me)
 	for stars: int in [3, 9, 6]:
 		_give(GameState, me, kind, stars)
@@ -421,9 +579,7 @@ func test_the_bag_screen_sells_one_and_asks_twice_for_the_rest() -> String:
 			if not is_instance_valid(ui) or ui.get_viewport().gui_get_focus_owner() == null:
 				problems.append("The pad lost its place after a sale.")
 	ui.free()
-	for field: String in held:
-		GameState.set(field, held[field])
-	GameState.credits_changed.emit(GameState.credits)
+	_put_back(held)
 	return "\n".join(problems)
 
 
