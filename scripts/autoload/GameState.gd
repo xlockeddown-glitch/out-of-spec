@@ -718,6 +718,9 @@ var vent_spider_lost_day: int = 0
 var pack_wrapped: bool = false
 ## The day her rules were told (host only, not saved).
 var _vent_spider_told_day: int = 0
+## The farm day the square turnips' corners were last told (not saved): the farm scene loads again
+## the same day and must not say it twice.
+var corners_told_day: int = -1
 var rover_lights: bool = true
 ## The Lava Tubes beacon spots (LavaHub.SPOTS) that have one, in the order they
 ## were placed. Shared by the farm.
@@ -1726,7 +1729,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
-	"_vent_spider_told_day",
+	"_vent_spider_told_day", "corners_told_day",
 ]
 
 
@@ -2217,6 +2220,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for record: Dictionary in data["cal_log"]:
 		if not record.get("as_found_in_tolerance") is bool or not record.get("traceable", true) is bool or not record.get("performed_by", "") is String or not record.get("standard_problem", "") is String:
 			return "'cal_log' has an entry with a field missing."
+		if record.has("performed_name") and not (record["performed_name"] is String and (record["performed_name"] as String).length() <= 64):
+			return "'cal_log' has a bad performed_name."
 		if record.has("cal_initials") and not record["cal_initials"] is String:
 			return "'cal_log' has a bad cal_initials."
 		if record.has("signed_by") and not record["signed_by"] is String:
@@ -2497,6 +2502,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	settle_rover_depth(false)
 	sentinel_sighted = false
 	_vent_spider_told_day = 0
+	corners_told_day = -1
 	player_places.clear()
 	_fish_bites.clear()
 	_coffee_tickets.clear()
@@ -3071,6 +3077,17 @@ func performer_name(performed_by: String) -> String:
 	return CoopUI.player_name(performed_by, self) if performed_by.begins_with("player_") else performed_by
 
 
+## performer_name() for a calibration record: a friend goes by the name they had when they made it, which
+## the record keeps even after the farm forgets them. One from before they chose a name, or from before
+## records kept names, says what they are called now.
+func record_performer_name(record: Dictionary) -> String:
+	var by: String = str(record.get("performed_by", ""))
+	var written: String = str(record.get("performed_name", ""))
+	if by == local_player_id or written in ["", by.replace("_", " ").to_upper()]:
+		return performer_name(by)
+	return written
+
+
 ## Uncertainty budget for calibrating `instrument_id` against its standard
 ## right now (see CalUncertainty.budget). Empty if it has no standard.
 ## `player_id` is the operator; "" means the local player. With `by_robot` a
@@ -3370,6 +3387,9 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# Only a graded row has the key (Good or better), so any other row is as it was.
 	if MinigameScore.is_graded(played):
 		record["grade"] = MinigameScore.grade_name(played)
+	# The name they go by now, for when the farm has forgotten them.
+	if robot_id == "" and performed_by.begins_with("player_"):
+		record["performed_name"] = CoopUI.player_name(performed_by, self)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)
 	cal_log.append(record)
@@ -13853,7 +13873,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
-	if species_id == VentSpider.SPECIES and not pack_wrapped:
+	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot:
 		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
