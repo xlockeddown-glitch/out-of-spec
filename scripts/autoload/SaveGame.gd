@@ -1,5 +1,6 @@
 extends Node
 ## Writes the farm to one file and reads it back. Autoloaded as `SaveGame`.
+## Which file that is, of the farms on this PC: farm_path() and FarmShelf.
 ##
 ## The farm is shared, so in co-op the host saves. Values are stored in Godot's
 ## binary form without objects: Godot's JSON rounds floats, and a loaded farm
@@ -21,13 +22,25 @@ const DEFAULT_PATH: String = "user://farm.save"
 const HASH_BYTES: int = 32
 ## An earlier ".old", held until the new farm is in place.
 const PREVIOUS_OLD: String = ".old.prev"
+## The clear no to one farm too many [PLACEHOLDER].
+const SHELF_FULL: String = "Your shelf holds %d farms, and it is full. Remove one under MY FARMS to start another."
 
+## The farms on this PC. Only tests set another.
+var shelf: FarmShelf = FarmShelf.new()
+## The file of the farm that is open, or "". Set by start_new() and continue_farm().
+var open_path: String = ""
 ## True once a farm was opened from the title menu. A scene run on its own (the
 ## editor, tests) never autosaves over the player's farm.
-var farm_open: bool = false
+var farm_open: bool = false:
+	set(value):
+		farm_open = value
+		if not value:
+			open_path = ""
 ## The scene the farm opened from the title menu starts in.
 var open_scene: String = SceneSwitcher.FARM_SCENE
 var _autosave_queued: bool = false
+## Reads a file just written, to see that it is whole. Only tests set another.
+var read_back: Callable = FileAccess.get_file_as_bytes
 
 
 ## The user arguments of this launch. A test seam: tests set it to ask for
@@ -40,16 +53,73 @@ func playtest() -> bool:
 	return PlaytestUnlock.requested(user_args)
 
 
-## The file a save or load uses: `path`, or DEFAULT_PATH when none is given. When
-## the game was launched with `--playtest`, DEFAULT_PATH (and its ".new", ".old",
-## ".bak" and other siblings, even when a caller names them) is the playtest's
-## own file instead, so the real farm is never read, written or moved.
+## The file a save or load uses: `path`, or when none is given the open farm's, or with
+## none open the last one played (FarmShelf.last_path(): DEFAULT_PATH until there are more).
+## When the game was launched with `--playtest`, DEFAULT_PATH and every farm on the shelf
+## (and their ".new", ".old", ".bak" and other siblings, even when a caller names them) are
+## the playtest's own file instead, so a real farm is never read, written or moved.
 func farm_path(path: String = "") -> String:
+	if playtest():
+		if path == "" or path.begins_with(DEFAULT_PATH):
+			return PlaytestUnlock.save_path(DEFAULT_PATH, user_args) + path.substr(DEFAULT_PATH.length())
+		var id: String = shelf.id_of(path)
+		return PlaytestUnlock.save_path(DEFAULT_PATH, user_args) + path.substr(shelf.path_of(id).length()) if id != "" else path
 	if path == "":
-		path = DEFAULT_PATH
-	if playtest() and path.begins_with(DEFAULT_PATH):
-		return PlaytestUnlock.save_path(DEFAULT_PATH, user_args) + path.substr(DEFAULT_PATH.length())
+		return open_path if open_path != "" else shelf.last_path()
 	return path
+
+
+## Every farm on the shelf: { path, name, played, loads, problem }, and { day, level,
+## credits } as its save has them, or as last known when it won't load. Reads every farm
+## and changes nothing. A playtest has its own farm and no shelf.
+func farms() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if playtest():
+		return out
+	for id: String in shelf.ids():
+		var farm: Dictionary = shelf.known(id)
+		var found: Dictionary = check(shelf.path_of(id))
+		farm["path"] = shelf.path_of(id)
+		farm["loads"] = found.has("data")
+		farm["problem"] = found.get("problem", "")
+		if found.has("data"):
+			farm.merge(facts_of(found["data"]), true)
+		out.append(farm)
+	return out
+
+
+## What the shelf shows of a save's data.
+func facts_of(data: Dictionary) -> Dictionary:
+	var farm: Dictionary = data["farm"]
+	return { "day": day_of(data), "level": GameState._level_for_xp(int(farm.get("lab_xp", 0))), "credits": int(farm.get("credits", 0)) }
+
+
+## Takes a farm off the shelf (FarmShelf.remove). Returns "" or why not.
+func remove_farm(path: String) -> String:
+	if playtest() or not shelf.is_farm(path):
+		return "There is no such farm on the shelf."
+	if path == open_path:
+		return "That farm is open."
+	return shelf.remove(shelf.id_of(path))
+
+
+## Names a farm on the shelf. Returns "" or why not.
+func rename_farm(path: String, to: String) -> String:
+	if playtest() or not shelf.is_farm(path):
+		return "There is no such farm on the shelf."
+	return shelf.rename(shelf.id_of(path), to)
+
+
+## Why no new farm can be started, or "". A playtest's new farm replaces its old one.
+func new_farm_problem() -> String:
+	return SHELF_FULL % FarmShelf.MOST if not playtest() and shelf.full() else ""
+
+
+## The farm at `path` was just opened or saved as `data`. An index that can't be written
+## costs only a name or a date: the farm is safe, so nothing is said.
+func _note_farm(path: String, data: Dictionary, fresh: bool = false) -> void:
+	if shelf.is_farm(path):
+		shelf.note(shelf.id_of(path), facts_of(data), fresh)
 
 
 func _ready() -> void:
@@ -81,10 +151,15 @@ func _autosave() -> void:
 		saved.emit()
 
 
-## Starts a new farm and saves it. A saved farm already there is kept beside it
-## as ".old". Returns "" or why not; on a problem no farm opens and the saved
-## farm stays where it was.
+## Starts a new farm and saves it, in a free place on the shelf: no other farm is touched,
+## and a full shelf refuses. With a `path`, or in a playtest, it goes there, and a farm
+## already there is kept beside it as ".old". Returns "" or why not; on a problem no farm
+## opens and the saved farms stay where they were.
 func start_new(path: String = "") -> String:
+	if path == "" and not playtest():
+		if new_farm_problem() != "":
+			return new_farm_problem()
+		path = shelf.free_path()
 	path = farm_path(path)
 	farm_open = false
 	GameClock.elapsed_days = 0.0
@@ -100,8 +175,10 @@ func start_new(path: String = "") -> String:
 	if FileAccess.file_exists(fresh):
 		DirAccess.remove_absolute(fresh)
 	var problem: String = write(fresh)
+	var made: Dictionary = {}
 	if problem == "":
-		problem = read_file(fresh).get("problem", "")
+		made = read_file(fresh)
+		problem = made.get("problem", "")
 	var moved: Array[PackedStringArray] = []
 	if problem == "":
 		problem = _set_aside(path, moved)
@@ -124,14 +201,22 @@ func start_new(path: String = "") -> String:
 		if FileAccess.file_exists(leftover):
 			DirAccess.remove_absolute(leftover)
 	farm_open = true
+	if not playtest():
+		open_path = path
+	_note_farm(path, made["data"], true)
 	return ""
 
 
 ## Opens the saved farm. Returns "" or why not.
 func continue_farm(path: String = "") -> String:
 	path = farm_path(path)
-	var problem: String = read(path)
+	var found: Dictionary = check(path)
+	var problem: String = _restore_found(found)
 	farm_open = problem == ""
+	if farm_open:
+		if not playtest():
+			open_path = path
+		_note_farm(path, found["data"])
 	# A farm from before a quest existed is offered it now, not at a command; the rest
 	# of the offers wait for dawn (update_quests_on_load).
 	if farm_open:
@@ -234,7 +319,10 @@ func write(path: String = "") -> String:
 	var problem: String = data_problem(data)
 	if problem != "":
 		return "The farm can't be saved: " + problem
-	return _write_data(data, path)
+	problem = _write_data(data, path)
+	if problem == "":
+		_note_farm(path, data)
+	return problem
 
 
 func _write_data(data: Dictionary, path: String) -> String:
@@ -243,11 +331,15 @@ func _write_data(data: Dictionary, path: String) -> String:
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return "Could not write %s (error %d)." % [temp, FileAccess.get_open_error()]
-	file.store_buffer(to_bytes(data))
+	var bytes: PackedByteArray = to_bytes(data)
+	file.store_buffer(bytes)
 	var write_error: Error = file.get_error()
 	file.close()
 	if write_error != OK:
 		return "Could not write %s (error %d)." % [temp, write_error]
+	# A full disk may show only once the file is closed.
+	if read_back.call(temp) != bytes:
+		return "Could not write %s: it does not read back the same." % temp
 	if FileAccess.file_exists(path):
 		# A file this game can't read (damaged, or from a newer version) is set
 		# aside: it must not replace a good backup, or be lost.
@@ -307,8 +399,10 @@ func check(path: String = "") -> Dictionary:
 ## Loads what check() found. Returns "" or why it failed; on a problem nothing
 ## changes.
 func read(path: String = "") -> String:
-	path = farm_path(path)
-	var found: Dictionary = check(path)
+	return _restore_found(check(path))
+
+
+func _restore_found(found: Dictionary) -> String:
 	if found.has("data"):
 		return restore(found["data"])
 	return found.get("problem", "There is no saved farm.")
