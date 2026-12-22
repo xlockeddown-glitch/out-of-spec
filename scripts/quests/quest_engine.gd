@@ -100,7 +100,7 @@ const STATS: Array[String] = ["credits", "credibility", "crystal_ore", "stone", 
 ## What `flag` may read; `oirm_account` is has_oirm_account().
 const FLAGS: Array[String] = ["tier1_unlocked", "traceable_lab", "relay_slotted", "audit_grace_used"]
 ## What `state_is` may read.
-const STATES: Array[String] = ["contract_state", "claim_stage", "barrel_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice"]
+const STATES: Array[String] = ["contract_state", "claim_stage", "barrel_stage", "old_std_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice"]
 ## The logs `count` may read, by the design's names.
 const LOGS: Dictionary = { "cal_log": "cal_log", "job_log": "job_log", "audit_log": "audit_log", "certificates": "certificate_log", "oirm_trips": "oirm_trips" }
 ## Checks that count from the day the quest was accepted, unless `ever`.

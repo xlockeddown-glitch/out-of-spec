@@ -91,6 +91,7 @@ const SHOWN_BY: Dictionary = {
 	&"well_changed": ["well_state"],
 	&"river_changed": ["river_state"],
 	&"downstream_changed": ["downstream_state"],
+	&"old_std_changed": ["old_std_state", "walk_areas", "walk_collectibles"],
 	&"marmalade_changed": ["marmalade_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
@@ -120,6 +121,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
 	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	snapshot.erase("marmalade_secret")
+	snapshot.erase("old_std_secret")  # The old standards' true errors are the host's alone.
 	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
 	if bytes.size() > MAX_BYTES:
