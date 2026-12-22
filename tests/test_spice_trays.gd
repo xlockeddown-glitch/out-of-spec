@@ -186,10 +186,12 @@ func test_a_spice_found_once_and_used_up_can_still_be_grown() -> String:
 	return "\n".join(problems)
 
 
-func test_a_nutrient_pack_adds_one_and_leaves_the_day_cuts_alone() -> String:
+func test_a_nutrient_pack_adds_one_to_a_spice_and_leaves_the_day_cuts_alone() -> String:
 	var farm := _farm()
 	var problems: Array[String] = []
-	HydroRules.plant(farm, 0, "hydro_melon", ME, 10)
+	farm.walk_collectibles = { "mine_cumin": 1, "seed_stock": 1 }
+	if HydroRules.plant(farm, 0, "tray_mine_cumin", ME, 10) != "":
+		return "The spice should plant."
 	var ready: int = int(HydroRules.tray(farm, 0).ready_day)
 	var held: int = farm.skill_xp("hydroponics", ME)
 	if not HydroRules.tend(farm, 0, PACK, ME, 10).contains("Nutrient Pack") or str(HydroRules.tray(farm, 0).tends) != "":
@@ -206,9 +208,63 @@ func test_a_nutrient_pack_adds_one_and_leaves_the_day_cuts_alone() -> String:
 	# The bonus lives in the tray's own treatment list, so it survives a save.
 	var copy := _farm()
 	var why: String = copy.farm_from_dict(farm.farm_to_dict())
-	if why != "" or HydroRules.harvest(copy, 0, ME, 99) != "" or int(copy.walk_collectibles.get("hydro_melon", 0)) != int(_crop("hydro_melon").yield) + 1:
-		problems.append("The fed melon should give one more after a load: %s %s." % [why, copy.walk_collectibles])
+	if why != "" or HydroRules.harvest(copy, 0, ME, 99) != "" or int(copy.walk_collectibles.get("mine_cumin", 0)) != int(_crop("mine_cumin").yield) + 1:
+		problems.append("The fed spice should give one more after a load: %s %s." % [why, copy.walk_collectibles])
 	copy.free()
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_a_nutrient_pack_is_refused_on_a_sellable_crop_and_kept() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	for who: String in [ME, GUEST]:
+		for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
+			if HydroRules.is_spice(crop):
+				continue
+			farm.hydro_trays.clear()
+			farm.walk_collectibles = { "nutrient_pack": 3 }
+			farm.credits = 500
+			if HydroRules.plant(farm, 0, crop.id, who, 10) != "":
+				problems.append("%s should plant." % crop.id)
+				continue
+			if HydroRules.tend(farm, 0, PACK, who, 10) != HydroRules.SPICE_ONLY:
+				problems.append("%s should refuse the pack for %s." % [crop.id, who])
+			if farm.walk_collectibles != { "nutrient_pack": 3 } or str(HydroRules.tray(farm, 0).tends) != "":
+				problems.append("%s used up the pack: %s." % [crop.id, farm.walk_collectibles])
+			HydroRules.harvest(farm, 0, who, 99)
+			if int(farm.walk_collectibles.get(crop.item, 0)) != int(crop.yield):
+				problems.append("%s gave %s, not %d." % [crop.id, farm.walk_collectibles.get(crop.item, 0), int(crop.yield)])
+	# A tray an older build fed a pack must not pay the bonus on a sellable crop either.
+	farm.hydro_trays = { "0": { "crop": "hydro_melon", "planted_day": 1, "ready_day": 2, "player": ME, "tends": PACK } }
+	farm.walk_collectibles = {}
+	HydroRules.harvest(farm, 0, ME, 99)
+	if int(farm.walk_collectibles.get("hydro_melon", 0)) != int(_crop("hydro_melon").yield):
+		problems.append("An old fed melon still got the bonus.")
+	if not HydroRules.treatment_text(farm, DataManager.get_record(&"hydro_crops", PACK, "treatments")).contains("spice"):
+		problems.append("The pack's text should say it is for spice crops.")
+	farm.free()
+	return "\n".join(problems)
+
+
+func test_no_crop_earns_more_from_a_pack_than_the_pack_costs() -> String:
+	var farm := _farm()
+	var problems: Array[String] = []
+	var cost: int = TradeRules.value_of(GOOD + "nutrient_pack")
+	var bonus: int = int(DataManager.get_record(&"hydro_crops", PACK, "treatments").get("yield_bonus", 0))
+	for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
+		farm.hydro_trays.clear()
+		farm.walk_collectibles = { "nutrient_pack": 1, "seed_stock": 1, str(crop.item): 1 }
+		farm.credits = 500
+		HydroRules.plant(farm, 0, crop.id, ME, 10)
+		if HydroRules.tend(farm, 0, PACK, ME, 10) != "":
+			continue
+		var worth: int = bonus * TradeRules.value_of(GOOD + str(crop.item))
+		if worth > cost:
+			problems.append("%s: a pack adds %d CR, a pack costs %d CR." % [crop.id, worth, cost])
+		for line: Dictionary in DataManager.get_records(&"trade_rates", "lines"):
+			if str(line.get("good", "")) == GOOD + str(crop.item) or str(line.get("get", "")) == GOOD + str(crop.item):
+				problems.append("%s takes a pack and has trader line %s." % [crop.id, line.id])
 	farm.free()
 	return "\n".join(problems)
 
