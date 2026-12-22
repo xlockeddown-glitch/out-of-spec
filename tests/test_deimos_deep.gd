@@ -5,6 +5,8 @@ extends "res://tests/coop_net.gd"
 ## mislabelled paying less and revealed only once opened), dust penalty and wipe stop,
 ## co-op guest path and sync, save/load, and isolation from other zones/hubs.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 
@@ -601,6 +603,6 @@ func test_protocol_and_commands_registered() -> String:
 	for cmd: StringName in [&"enter_deimos_deep", &"leave_deimos_deep", &"open_deimos_crate", &"wipe_deimos_dust"]:
 		if not cmd in FarmCommands.ACTIONS or not cmd in FarmCommands.ON_A_MOON:
 			return "%s must be in FarmCommands.ACTIONS and ON_A_MOON." % cmd
-	if CoopSession.PROTOCOL != 145:
-		return "CoopSession.PROTOCOL must be 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "CoopSession.PROTOCOL must be %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	return ""

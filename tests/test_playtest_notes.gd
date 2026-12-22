@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Notes: GDScript = preload("res://scripts/autoload/PlaytestNotes.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 
 func test_format_note() -> String:
@@ -77,7 +78,7 @@ func test_typing_blocks_debug_keys() -> String:
 	notes._closing = false
 	if problem != "":
 		return problem
-	return "" if CoopSession.PROTOCOL == 145 else "Unexpected protocol"
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "Unexpected protocol"
 
 
 func test_focused_field_receives_text() -> String:

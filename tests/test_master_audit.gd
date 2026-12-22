@@ -9,6 +9,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const BENCH_SCENE: PackedScene = preload("res://ui/cal_bench_ui.tscn")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const THIRD: String = "player_3"
@@ -138,8 +139,8 @@ func test_protocol_gates_and_guest_spoof_refused() -> String:
 
 
 func _check_gates(gs: GameStateScript) -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "Expected CoopSession.PROTOCOL == 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected CoopSession.PROTOCOL == %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	if not (&"ask_master_audit" in FarmCommands.ACTIONS):
 		return "ask_master_audit must be registered in FarmCommands.ACTIONS."
 	if gs.lab_gate_level("master_audit") != 52:

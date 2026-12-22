@@ -1,6 +1,7 @@
 extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 # SHA-256 of the pipe-separated grid rows from the pre-pump-house layout rules.
 const DEPTH_ONE_GRIDS: Dictionary[Vector3i, String] = {
 	Vector3i(1, 1, 1): "83644f6e0425dbfc835739ce1f65dda87a0f62b0e45b46cb0ac6de16ddf2c0d3",
@@ -120,4 +121,4 @@ func test_aquifer_hub_loads_old_rover_parking() -> String:
 
 
 func test_pump_house_protocol() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "The pump-house hub requires protocol 145."
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "The pump-house hub requires protocol %d." % ProtocolPin.EXPECTED

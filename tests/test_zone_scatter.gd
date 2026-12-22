@@ -2,11 +2,13 @@ extends RefCounted
 ## ZoneScatter (slice 93): small clutter with no collision in the zone hubs and the depths
 ## from 2 down of the Lava Tubes, the Flooded Aquifer, the Colony Mine and the Ice Caves.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const SEEDS: Array[int] = [7, 99, 424242]
 const DAYS: Array[int] = [0, 5]
 const ZONES: Array[String] = ["lava_tubes", "flooded_aquifer", "colony_mine", "ice_caves"]
 const DEEPEST: int = 6
-const PROTOCOL: int = 145
+const PROTOCOL: int = ProtocolPin.EXPECTED
 const SCENES: Array[String] = [
 	"res://scripts/basalt_tunnels.gd", "res://scripts/world/flooded_aquifer.gd",
 	"res://scripts/world/colony_mine.gd", "res://scripts/world/ice_caves.gd",

@@ -2,6 +2,8 @@ extends "res://tests/coop_net.gd"
 ## Slice 58, the Outer Moons' depths 1 to 4: the seeded layout, the host's finds, a spent suit, the
 ## shielded bag's wear, the saved `moon_finds_taken`, the dose and cold by depth, and the cleats.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = GameState.HOST_PLAYER_ID
 const MOON: String = MoonDepth.ZONE
 const HOUR: float = 1.0 / 24.0
@@ -255,8 +257,8 @@ func test_cleats_stop_the_slide_on_slick_ice() -> String:
 
 
 func test_the_protocol_is_69_and_the_command_is_listed() -> String:
-	if SessionScript.PROTOCOL != 145:
-		return "Expected CoopSession.PROTOCOL == 145, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected CoopSession.PROTOCOL == %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL]
 	if not &"take_moon_find" in FarmCommands.ACTIONS or not &"take_moon_find" in FarmCommands.ON_A_MOON:
 		return "take_moon_find must be a farm command allowed on a moon."
 	return ""

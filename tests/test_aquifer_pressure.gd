@@ -5,6 +5,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const GUEST := "player_2"
 const SEED := 424242
@@ -363,8 +364,8 @@ func test_command_wiring_prefer_seal_and_open_seal_drawing() -> String:
 		return "shut_valve must be in FarmCommands.ACTIONS and BELOW_ONLY."
 	if not "valves_shut" in (FarmSync.SHOWN_BY.get(&"pump_changed", []) as Array):
 		return "valves_shut must be shown by FarmSync."
-	if CoopSession.PROTOCOL != 145:
-		return "CoopSession.PROTOCOL is %d, not 145." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "CoopSession.PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 	var day: int = 5
 	var layout_open: Dictionary = AquiferDepth.layout(SEED, 1, day)
