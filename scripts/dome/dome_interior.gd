@@ -539,7 +539,11 @@ func _process(delta: float) -> void:
 			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
 		elif shown == null or (closeup != null and closeup.click_steps_back(shown)):
 			# With the cup in hand its own words win; up close the line says what a click does there.
-			next_hint = SpiderCare.line("taken") if _feeder.carrying else _plain_hint()
+			if _feeder.carrying:
+				var cup: String = closeup.cup_hint() if closeup != null else ""
+				next_hint = cup if cup != "" else SpiderCare.line("taken")
+			else:
+				next_hint = _plain_hint()
 		else:
 			next_hint = shown.hint if shown.hint != "" else _plain_hint()
 	if _hint_label.text != next_hint:
