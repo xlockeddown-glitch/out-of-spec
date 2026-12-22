@@ -41,7 +41,9 @@ class Arrow extends Control:
 
 	func _draw() -> void:
 		var r: float = minf(size.x, size.y) * 0.5
-		var points := PackedVector2Array([Vector2(1.0, 0.0), Vector2(-0.7, -0.75), Vector2(-0.35, 0.0), Vector2(-0.7, 0.75)])
+		# A long stem and a clear head: the point is the only end that widens into a triangle.
+		var points := PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.15, -0.8), Vector2(0.15, -0.28), Vector2(-0.95, -0.28),
+			Vector2(-0.95, 0.28), Vector2(0.15, 0.28), Vector2(0.15, 0.8)])
 		draw_set_transform(size * 0.5, way.angle(), Vector2(r, r))
 		draw_colored_polygon(points, ScopeTheme.INK)
 
