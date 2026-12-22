@@ -28,15 +28,16 @@ func test_mine_shafts_connect_and_keep_find_slots() -> String:
 					return "%s still uses the original carve." % where
 				if grid != MineDepth.layout(seed_value, depth, day)["grid"]:
 					return "%s has a nondeterministic shaft grid." % where
-				if layout["rooms"] != ORIGINAL_ROOMS:
-					return "%s changed the room slots." % where
+				var rooms: Array[Rect2i] = layout["rooms"]
+				if rooms.size() != ORIGINAL_ROOMS.size():
+					return "%s has %d side rooms, not three." % [where, rooms.size()]
+				if rooms[0].intersects(rooms[1]) or rooms[0].intersects(rooms[2]) or rooms[1].intersects(rooms[2]):
+					return "%s has side rooms that overlap." % where
 				var seen: Dictionary = _reachable(grid)
 				if seen.size() + _rock_count(grid) != 24 * 22:
 					return "%s has an unreachable floor cell." % where
 				var keys: Array[Vector2i] = [ZoneDepth.START_CELL, ZoneDepth.UP_CELL, MineDepth.LANDING.get_center()]
 				keys.append_array(ZoneDepth._kept_clear(depth))
-				for room: Rect2i in ORIGINAL_ROOMS:
-					keys.append(room.get_center())
 				for fall: Dictionary in layout["rockfalls"]:
 					keys.append(fall["cell"])
 				for cell: Vector2i in keys:
@@ -52,6 +53,8 @@ func test_mine_shafts_connect_and_keep_find_slots() -> String:
 						return "%s changed the ID or room of find %d." % [where, index]
 					if not seen.has(find["cell"]):
 						return "%s cannot reach find %s." % [where, find["id"]]
+					if find_rooms[index] >= 0 and not rooms[find_rooms[index]].has_point(find["cell"]):
+						return "%s has find %s outside its room." % [where, find["id"]]
 	return ""
 
 
@@ -60,13 +63,14 @@ func test_mine_shafts_get_more_cluttered_with_depth() -> String:
 		for day: int in DAYS:
 			var last: int = -1
 			for depth: int in range(2, 7):
-				var grid: PackedStringArray = MineDepth.layout(seed_value, depth, day)["grid"]
+				var layout: Dictionary = MineDepth.layout(seed_value, depth, day)
+				var grid: PackedStringArray = layout["grid"]
+				var map: Array = MinePlans.plan_of(layout)["map"]
 				var pillars: int = 0
-				for room: Rect2i in ORIGINAL_ROOMS:
-					for y: int in range(room.position.y, room.end.y):
-						for x: int in range(room.position.x, room.end.x):
-							if grid[y][x] == "#":
-								pillars += 1
+				for y: int in map.size():
+					for x: int in (map[y] as String).length():
+						if map[y][x] in "012xyz" and grid[y][x] == "#":
+							pillars += 1
 				if pillars != depth + 1:
 					return "Depth %d has %d room pillars, not %d." % [depth, pillars, depth + 1]
 				if pillars <= last:
@@ -84,7 +88,7 @@ func test_mine_shafts_keep_rockfalls_sealing_rooms() -> String:
 				var grid: PackedStringArray = layout["grid"]
 				var seen: Dictionary = _reachable(grid, _fall_cells(layout))
 				for fall: Dictionary in layout["rockfalls"]:
-					var room: Rect2i = ORIGINAL_ROOMS[int(fall["room"])]
+					var room: Rect2i = layout["rooms"][int(fall["room"])]
 					for y: int in range(room.position.y, room.end.y):
 						for x: int in range(room.position.x, room.end.x):
 							if seen.has(Vector2i(x, y)):
@@ -100,17 +104,18 @@ func test_mine_shafts_check_rejects_disconnected_plan() -> String:
 	var mouths: Array[Vector2i] = []
 	for fall: Dictionary in layout["rockfalls"]:
 		mouths.append(fall["cell"])
-	if not MineDepth._shafts_connected(grid, kept, mouths, layout["finds"]):
+	var rooms: Array[Rect2i] = layout["rooms"]
+	if not MineDepth._shafts_connected(grid, kept, mouths, layout["finds"], rooms):
 		return "The check rejects a good plan."
 	var sealed: PackedStringArray = grid.duplicate()
 	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i.ZERO]:
 		var at: Vector2i = ZoneDepth.START_CELL + step
 		sealed[at.y] = sealed[at.y].substr(0, at.x) + "#" + sealed[at.y].substr(at.x + 1)
-	if MineDepth._shafts_connected(sealed, kept, mouths, layout["finds"]):
+	if MineDepth._shafts_connected(sealed, kept, mouths, layout["finds"], rooms):
 		return "The check accepts a plan with the start walled in."
 	var short_finds: Array = (layout["finds"] as Array).duplicate()
 	short_finds.pop_back()
-	if MineDepth._shafts_connected(grid, kept, mouths, short_finds):
+	if MineDepth._shafts_connected(grid, kept, mouths, short_finds, rooms):
 		return "The check accepts a plan with a find missing."
 	return ""
 
@@ -122,7 +127,7 @@ func _fall_cells(layout: Dictionary) -> Array[Vector2i]:
 			# A mouth is two cells wide: the marker's cell and its neighbour across the passage.
 			var cell: Vector2i = fall["cell"]
 			cells.append(cell)
-			cells.append(cell + (Vector2i.RIGHT if int(fall["room"]) == 2 else Vector2i.DOWN))
+			cells.append(cell + MineDepth.across_of(layout, int(fall["room"])))
 	return cells
 
 

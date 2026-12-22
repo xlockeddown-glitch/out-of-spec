@@ -114,6 +114,7 @@ func _ready() -> void:
 	hide()
 	var farm: Node = _state()
 	farm.farm_fuel_changed.connect(_on_farm_changed)
+	farm.drift_exposure_changed.connect(_on_farm_changed)
 	farm.fuel_changed.connect(_on_farm_changed)
 	farm.credits_changed.connect(_on_farm_changed.unbind(1))
 
@@ -210,7 +211,8 @@ func _focus(id: StringName) -> void:
 static func reading_lines(farm: Node, meter_l: float) -> PackedStringArray:
 	var status: Dictionary = farm.farm_fuel_status()
 	var lines: PackedStringArray = []
-	lines.append("Meter reading now: %s" % FarmFuelStation.meter_text(meter_l))
+	lines.append("Meter reading now: %s" % (TagOut.NO_READING + "  " + TagOut.TAG if farm.is_tagged(FarmFuel.METER_ID)
+		else FarmFuelStation.meter_text(meter_l)))
 	lines.append("Temperature now: %s °C" % SP811.number(float(status["temp_c"]), 1))
 	lines.append("Tank sight tube: about %s L (it reads in steps of %s L)" % [
 		SP811.integer(int(roundf(float(status["tube_l"])))), SP811.integer(int(FarmFuel.TUBE_STEP_L))])
@@ -238,6 +240,8 @@ static func _prover_line(farm: Node) -> String:
 	var due: String = "due day %d" % prover.cal_due_day
 	if prover.is_overdue(GameClock.get_day_index()):
 		due = "overdue since day %d" % prover.cal_due_day
+	if farm.is_tagged(FarmFuel.PROVER_ID):
+		return "Prover can: tagged %s." % TagOut.TAG
 	return "Prover can: %s, reads to %s L." % [due, SP811.number(prover.resolution, 2)]
 
 
@@ -279,7 +283,7 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	states[&"pour"] = { "label": "Pour my can into the tank", "reason": pour }
 	# Into my tractor.
 	var rover_id: String = tractor_for(farm, who)
-	var tractor: String = here
+	var tractor: String = here if here != "" else TagOut.refusal(farm, FarmFuel.METER_ID)
 	if tractor == "" and rover_id == "":
 		tractor = "Park your tractor beside the pump."
 	elif tractor == "" and empty != "":
@@ -289,7 +293,7 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	states[&"tractor_10"] = { "label": "Pump %s L into my tractor" % SP811.integer(int(FarmFuel.PRESET_L)), "reason": tractor }
 	states[&"tractor_fill"] = { "label": "Fill up my tractor", "reason": tractor }
 	# Into my can.
-	var into_can: String = here
+	var into_can: String = here if here != "" else TagOut.refusal(farm, FarmFuel.METER_ID)
 	if into_can == "" and empty != "":
 		into_can = empty
 	elif into_can == "" and RoverFuel.CAN_L - can <= FarmFuel.RESIDUE:
@@ -302,11 +306,15 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 		prove = "The prover can is not on the colony."
 	elif prove == "" and farm.at_oirm.has(FarmFuel.PROVER_ID):
 		prove = "The prover can is at OIRM until day %d." % farm.at_oirm[FarmFuel.PROVER_ID]
+	elif prove == "" and farm.is_tagged(FarmFuel.PROVER_ID):
+		prove = TagOut.refusal(farm, FarmFuel.PROVER_ID)
 	elif prove == "" and tank < FarmFuel.PROVER_MIN_TANK_L:
 		prove = "It needs %s L in the farm tank." % SP811.integer(int(FarmFuel.PROVER_MIN_TANK_L))
 	states[&"prove"] = { "label": "Prove the meter (%s L)" % SP811.integer(int(FarmFuel.PROVER_NOMINAL_L)), "reason": prove }
 	var adjust: String = here
 	var run: Dictionary = farm.farm_fuel_proving
+	if adjust == "":
+		adjust = TagOut.refusal(farm, FarmFuel.PROVER_ID)
 	if adjust == "" and (run.is_empty() or int(run.get("day", -1)) != GameClock.get_day_index()):
 		adjust = "Prove the meter first today."
 	states[&"adjust"] = { "label": "Adjust the meter", "reason": adjust }

@@ -11,6 +11,7 @@ extends RefCounted
 const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What you had built in its bed was taken up, and all of its stone and credits are back in your stock."
 const PUMP_PHONE_TEXT: String = "COLONY WORKS: We put a pump house on the west bank and cleared the ground round it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const TRUCK_PHONE_TEXT: String = "COLONY WORKS: An iced coffee truck now drives round the station. We filled in the holes on its way, and what you had built there is back in your stock."  # [PLACEHOLDER]
+const CAMP_PHONE_TEXT: String = "COLONY WORKS: We are keeping a patch of ground west of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 
 
 ## Returns how many things were taken up or moved.
@@ -35,13 +36,23 @@ static func settle(gs: Node) -> int:
 	way_taken += _fill_holes(gs, _truck_hole(gs))
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
-	return taken + moved + pump_taken + pump_moved + way_taken
+	return taken + moved + pump_taken + pump_moved + _settle_camp(gs) + way_taken
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
 static func _truck_hole(gs: Node) -> Callable:
 	var pockets: Array[Vector2i] = OrePocket.cells(gs.world_seed) + gs.new_pockets
 	return func(cell: Vector2i) -> bool: return CoffeeTruck.on_lane(cell) and not gs.found_pockets.has(cell) and not pockets.has(cell)
+
+
+## The laundry pod's ground (slice 416), kept free on every farm before it lands. A rover
+## parked there stays: GroundfallCamp turns no solid on round one.
+static func _settle_camp(gs: Node) -> int:
+	var mine: Callable = GroundfallCamp.on_footprint
+	var camp_taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if camp_taken > 0 and gs.is_inside_tree():
+		gs.post_phone(CAMP_PHONE_TEXT)
+	return camp_taken
 
 
 ## Whether a cell is the pump's. In a save from before the pump it is also one under a

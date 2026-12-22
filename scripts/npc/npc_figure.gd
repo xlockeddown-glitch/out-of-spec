@@ -6,7 +6,8 @@ extends Node3D
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
 const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart"}
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart",
+	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -22,6 +23,14 @@ const RILL_SKIN := Color("#c8754b")
 const RAINCOAT := Color("#f6ab1e")
 const RUBBER := Color("#338880")
 const SIDES: Array[float] = [-1.0, 1.0]
+## The four from the laundry pod (slice 416), one plain body in their own colours until
+## slice 419 draws them. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
+const CAMPERS := {
+	"tamsin": {"scale": 0.72, "width": 2.4, "cloth": Color("#e0a23a"), "pants": Color("#39506b"), "boots": Color("#5b3a2a"), "skin": Color("#7a4a30"), "hair": Color("#241a1c"), "trim": Color("#fff1d3")},
+	"ferro": {"scale": 0.76, "width": 2.7, "cloth": Color("#3f8f86"), "pants": Color("#6b5a48"), "boots": Color("#2f2b33"), "skin": Color("#c98a5e"), "hair": Color("#a5482a"), "trim": Color("#e8603c")},
+	"posy": {"scale": 0.64, "width": 2.6, "cloth": Color("#e58aa0"), "pants": Color("#5f8a4e"), "boots": Color("#7a4a33"), "skin": Color("#f2c3a0"), "hair": Color("#e9c46a"), "trim": Color("#80c856")},
+	"dov": {"scale": 0.8, "width": 2.4, "cloth": Color("#6c6f8f"), "pants": Color("#3a3d4c"), "boots": Color("#24232e"), "skin": Color("#e0ab84"), "hair": Color("#4a3a34"), "trim": Color("#b9c4d6")},
+}
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
 	"neutral": [".........",".........",".........","##.##.##.","##.##.##.",".........",".........",".........","........."],
@@ -145,6 +154,8 @@ func _billboards() -> void:
 		tag.position.y = 2.02
 	elif npc_id == "rill":
 		tag.position.y = 2.06
+	elif CAMPERS.has(npc_id):
+		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	add_child(tag)
 	_icon = Sprite3D.new()
 	_icon.name = "MoodIcon"
@@ -219,6 +230,14 @@ func _build() -> void:
 		hand = RILL_SKIN
 		pants = Color("#777458")
 		boots = RUBBER
+	elif CAMPERS.has(npc_id):
+		var look: Dictionary = CAMPERS[npc_id]
+		_body.scale = Vector3.ONE * float(look["scale"])
+		width = look["width"]
+		cloth = look["cloth"]
+		hand = look["skin"]
+		pants = look["pants"]
+		boots = look["boots"]
 	_box(_upper, Vector3(0, 1, 0), Vector3(width, 2.4, 1.6), cloth)
 	for side: float in SIDES:
 		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * width * 0.27, 0, 0))
@@ -248,6 +267,38 @@ func _build() -> void:
 			_roz()
 		"rill":
 			_rill()
+		"tamsin", "ferro", "posy", "dov":
+			_camper(CAMPERS[npc_id])
+
+
+## A head, hair and one thing each that tells them apart from across the camp.
+func _camper(look: Dictionary) -> void:
+	var hair: Color = look["hair"]
+	var trim: Color = look["trim"]
+	_box(_head, Vector3(0, 1.16, 0), Vector3(2.5, 2.32, 2.32), look["skin"])
+	_box(_head, Vector3(0, 2.36, 0.04), Vector3(2.76, 0.72, 2.5), hair)
+	_box(_head, Vector3(0, 1.62, 0.98), Vector3(2.68, 1.5, 0.72), hair)
+	_box(_upper, Vector3(0, 2.1, 0), Vector3(1.7, 0.34, 1.72), trim)
+	for side: float in SIDES:
+		_box(_head, Vector3(side * 0.62, 1.0, -1.2), Vector3(0.32, 0.5, 0.1), DARK)
+	match npc_id:
+		"tamsin":  # A high bun, and the list on her clipboard.
+			_box(_head, Vector3(0, 3.0, 0.5), Vector3(1.3, 0.9, 1.3), hair)
+			var list := _joint(_arms[0], "List", Vector3(0.2, -1.8, -0.75))
+			_box(list, Vector3.ZERO, Vector3(1.3, 1.7, 0.14), BOOTS)
+			_box(list, Vector3(0, -0.06, -0.1), Vector3(1.06, 1.36, 0.08), trim)
+		"ferro":  # A bandana, and a spanner through the belt.
+			_box(_head, Vector3(0, 2.02, -0.04), Vector3(2.84, 0.4, 2.62), trim)
+			_box(_upper, Vector3(1.0, 0.1, -0.92), Vector3(0.3, 1.5, 0.2), Color("#a3afbb"))
+		"posy":  # Two bunches, and a sprig in one of them.
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 1.62, 1.5, 0.3), Vector3(0.8, 1.3, 0.9), hair)
+			_box(_head, Vector3(1.0, 2.96, -0.2), Vector3(0.34, 0.7, 0.34), trim)
+			_box(_head, Vector3(1.24, 3.24, -0.2), Vector3(0.6, 0.26, 0.4), trim)
+		"dov":  # Glasses pushed up, and brows that doubt it.
+			_box(_head, Vector3(0, 2.3, -1.3), Vector3(2.3, 0.5, 0.16), trim)
+			for side: float in SIDES:
+				_box(_head, Vector3(side * 0.62, 1.5, -1.22), Vector3(0.7, 0.16, 0.12), hair).rotation.z = side * 0.2
 
 
 func _bram() -> void:

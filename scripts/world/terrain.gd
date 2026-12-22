@@ -353,6 +353,8 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 		return ClaimPatch.DIG_REFUSAL
 	if not pad_ok and RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
+	if not pad_ok and GroundfallCamp.on_footprint(cell):  # slice 416
+		return GroundfallCamp.DIG_REFUSAL
 	if not pad_ok and (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)):
 		return BiomeMarkers.BLOCKED_TEXT
 	if not pad_ok and BiomeData.is_road_cell(cell):

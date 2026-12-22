@@ -390,6 +390,8 @@ static func test_gauge(farm: Node, gauge: String, score: int, who: String) -> Di
 	var why: String = _problem(farm, who, PUMP_AT)
 	if why == "" and not owns_wd1(farm):
 		why = line("no_wd1")
+	if why == "":
+		why = TagOut.refusal(farm, WD1_ID)
 	if why == "" and gauge not in ["before", "after"]:
 		why = line("bad_gauge")
 	if why == "" and score != MinigameScore.SKIPPED and (score < 0 or score > MinigameScore.MAX_SCORE):

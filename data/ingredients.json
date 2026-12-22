@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 330 ingredients. source: crop (the harvest bin), aquaponics (no produce exists yet: held in GameState.walk_collectibles until the aquaponics slice feeds it, and found in the aquifer crawl), walk (GameState.walk_collectibles, from on-foot caches), fish (the fishing hook: Cooking.fish_ingredients; ids here are tags). Every text is a [PLACEHOLDER].",
+  "_note": "Slice 330 ingredients. source: crop (the harvest bin), aquaponics (held in GameState.walk_collectibles: found in the aquifer crawl, then grown in the dome trays), walk (GameState.walk_collectibles, from on-foot caches, then grown in the dome trays or swapped for at the trader), tray (GameState.walk_collectibles, grown in the dome trays), fish (the fishing hook: Cooking.fish_ingredients; ids here are tags). Every text is a [PLACEHOLDER].",
   "ingredients": [
     { "id": "biscuit_reed", "name": "Biscuit Reed", "source": "crop", "tags": ["grain"] },
     { "id": "dust_turnip", "name": "Dust Turnip", "source": "crop", "tags": ["root"] },
@@ -15,6 +15,13 @@
     { "id": "olympus_truffle", "name": "Olympus Truffle", "source": "walk", "tags": ["rare"] },
     { "id": "aquifer_moss", "name": "Aquifer Moss", "source": "walk", "tags": ["rare", "green"] },
     { "id": "mine_cumin", "name": "Mine Cumin", "source": "walk", "tags": ["rare", "spice"] },
-    { "id": "crisp_crumb", "name": "Crisp Crumb", "source": "walk", "tags": ["topping"] }
+    { "id": "crisp_crumb", "name": "Crisp Crumb", "source": "walk", "tags": ["topping"] },
+    { "id": "hydro_greens", "name": "Tray Greens", "source": "tray", "tags": ["green"] },
+    { "id": "hydro_herb", "name": "Tray Herb", "source": "tray", "tags": ["seasoning"] },
+    { "id": "hydro_beans", "name": "Tray Beans", "source": "tray", "tags": ["pod"] },
+    { "id": "hydro_tomato", "name": "Tray Tomato", "source": "tray", "tags": ["sweet"] },
+    { "id": "hydro_berries", "name": "Tray Berries", "source": "tray", "tags": ["berry", "sweet"] },
+    { "id": "hydro_peppers", "name": "Tray Peppers", "source": "tray", "tags": ["spice"] },
+    { "id": "hydro_melon", "name": "Tray Melon", "source": "tray", "tags": ["sweet"] }
   ]
 }

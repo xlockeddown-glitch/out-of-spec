@@ -48,12 +48,12 @@ const SHOWN_BY: Dictionary = {
 	&"upgrades_changed": ["has_wide_treads", "has_ice_studs", "owned_standards", "tier1_unlocked", "traceable_lab"],
 	&"oirm_changed": ["at_oirm", "oirm_trips", "certificate_log", "suspect_units", "_untraceable_since_cal", "ice_cores_held", "deep_ice_cores_held", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "audit_held_day"],
 	&"credibility_changed": ["credibility", "_best_band", "contract_state", "contract_run"],
-	&"drift_exposure_changed": ["exposure_tier", "exposure_calm_mornings"],
+	&"drift_exposure_changed": ["exposure_tier", "exposure_calm_mornings", "tagged_instruments"],
 	&"crops_changed": ["plantings", "harvest_bin"],
 	&"animals_changed": ["feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day"],
 	&"jobs_changed": ["job_board", "active_jobs", "job_log", "_board_day"],
 	&"lab_changed": ["lab_size", "lab_areas", "lab_areas_paid", "lab_build", "lab_layout"],
-	&"robots_changed": ["robots"],
+	&"robots_changed": ["robots", "robot_proposals"],
 	&"terrain_changed": ["dug"],
 	&"pit_seep_changed": ["pit_seep"],
 	&"boulders_changed": ["boulder_hits"],
@@ -88,20 +88,25 @@ const SHOWN_BY: Dictionary = {
 	&"loadouts_changed": ["player_loadouts"],
 	&"larder_changed": ["larder_state"],
 	&"maybe_changed": ["maybe_state", "maybe_ending", "maybe_holder"],
+	&"survey_changed": ["survey_state"],
 	&"claim_changed": ["claim_state"],
 	&"well_changed": ["well_state"],
 	&"river_changed": ["river_state"],
 	&"downstream_changed": ["downstream_state"],
+	&"short_changed": ["short_state"],
+	&"old_std_changed": ["old_std_state"],
+	&"chet_changed": ["chet_state"],
 	&"marmalade_changed": ["marmalade_state"],
 	&"door_changed": ["door_state"],
 	&"coffee_book_changed": ["coffee_book"],
+	&"groundfall_changed": ["groundfall_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -120,9 +125,12 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
 	snapshot.erase("claim_secret")
+	snapshot.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
 	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
 	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	snapshot.erase("marmalade_secret")
+	snapshot.erase("old_std_secret")  # The old standards' true errors are the host's alone.
+	snapshot.erase("chet_secret")  # How far off Chet's eye is, and what is in his drum, are the host's alone.
 	snapshot.erase("door_secret")  # The dome door's true leak is the host's alone (slice 405).
 	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })

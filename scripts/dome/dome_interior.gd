@@ -121,6 +121,7 @@ func _ready() -> void:
 	watch_board.setup({CoopWatch.BENCH: [_bench, 0.9, WatchBoard.DOME_PIXEL]})
 	add_child(watch_board)
 	GlitchStickers.attach(self, self)
+	BenchRain.attach($CalStation)
 	_bench.verb = VERB_BENCH
 	_airlock.verb = VERB_AIRLOCK
 	_plan_board.verb = VERB_PLAN_BOARD
@@ -154,6 +155,9 @@ func _ready() -> void:
 	_npc_view.talk_requested.connect(_on_npc_talk)
 	_npc_view.sync(0.0)
 	$UI.add_child(SkillsUI.new())
+	$UI.add_child(TagOutUI.new())
+	GameState.drift_exposure_changed.connect(_refresh_status)
+	RedTag.hang($HygrometerModel, GameState.HYGROMETER_ID, Vector3(0.0, 0.2, -0.16), 0.7, 180.0)
 	$UI.add_child(ToolRollUI.new())
 	$UI.add_child(PickerUI.new())
 	$UI.add_child(ControlsGuideUI.new())
@@ -196,6 +200,16 @@ func _ready() -> void:
 	kitchen.position = Vector3(-2.3, 0, -2.4)
 	add_child(kitchen)
 	kitchen.clicked.connect(cooking_ui.open)
+	var old_standards := OldStandardsStand.new()
+	old_standards.name = "OldStandardsStand"
+	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
+	add_child(old_standards)
+	old_standards.clicked.connect(func() -> void: OldStandardsUI.open_for(self))
+	var chet_radio := ChetRadio.new()
+	chet_radio.name = "ChetRadio"
+	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
+	add_child(chet_radio)
+	chet_radio.clicked.connect(func() -> void: ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
@@ -495,6 +509,11 @@ func _refresh_status() -> void:
 ## display shows what the instrument reads; the molt goes by the true error.
 func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: String,
 		value_label: Label, band_label: Label) -> void:
+	if GameState.is_tagged(sensor.instrument_id):
+		value_label.text = "%s  %s" % [title, TagOut.NO_READING]
+		band_label.text = TagOut.TAG
+		band_label.add_theme_color_override("font_color", DriftingSensor.band_color(DriftingSensor.Band.OUT_OF_TOLERANCE))
+		return
 	var reading: String = "--"
 	if typeof(ideal) == TYPE_FLOAT or typeof(ideal) == TYPE_INT:
 		reading = SP811.number(float(ideal) + sensor.observed_error, 1) + unit
@@ -543,7 +562,8 @@ func _on_sentinel_clicked() -> void:
 	var reading: float = GameState.enclosure_humidity_reading(id)
 	_substrates.inspect(id, "%s: ideal relative humidity (%s ± %s) %%, now %s." % [_sentinel_name(),
 		_field(species, "ideal_humidity_pct", "?"), _field(species, "humidity_tolerance_pct", "?"),
-		"not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
+		TagOut.NO_READING + " (hygrometer tagged %s)" % TagOut.TAG if GameState.is_tagged(GameState.HYGROMETER_ID)
+		else "not set" if is_nan(reading) else SP811.number(reading, 1) + " %"])
 
 
 func _enclosure_pet() -> String:
@@ -651,7 +671,9 @@ func _show_audit(report: Dictionary) -> void:
 			report.get("day", 0), report.get("waived_names", "")])
 		return
 	if report.get("passed", true):
-		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0))
+		var tagged: int = (report.get("tagged", []) as Array).size()
+		_toast_fresh("AUDIT DAY %d: PASS. Vance is disappointed." % report.get("day", 0) if tagged == 0
+			else "AUDIT DAY %d: PASS, with %d tagged %s. Not a clean audit." % [report.get("day", 0), tagged, TagOut.TAG]) # [PLACEHOLDER]
 		return
 	var failing: PackedStringArray = []
 	for line: Dictionary in report.get("lines", []):
