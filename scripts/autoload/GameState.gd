@@ -9,6 +9,8 @@ signal molt_changed(progress: float, stage: int)
 signal silk_changed(spools: int)
 ## A tarantula was caught, or one in a tank of its own molted or gave its spool.
 signal enclosures_changed
+## The pairing tank started, moved on, ended or sold its slings, or a parent is rested (Pairing).
+signal pairing_changed
 signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
@@ -25,8 +27,10 @@ signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
+signal chet_changed  # Give or Take, part 1: Chet on the radio
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal door_changed  # The dome door test (slice 405)
+signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
 signal groundfall_changed  # The laundry pod (slice 416)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
@@ -405,6 +409,9 @@ const BED_XP_TODAY: String = "today:lay_substrate"
 ## (STATION_ORIGIN). Kept beside `enclosures` because a tank is exactly three fields.
 ## Saved, shown to guests; a save without it has none.
 var enclosure_origins: Dictionary = {}
+## The pairing tank, who rests after it and the slings in stock (Pairing.clean). It holds the set
+## points and nothing of the true climate.
+var pairing_state: Dictionary = Pairing.clean()
 ## The Phobos service-tunnel strays caught today: { "day": int, "ids": Array of the
 ## stray spot indices (PhobosServiceTunnel) }. Only today's count; another day's
 ## record is dropped. Host-run, saved, shown to guests.
@@ -546,9 +553,21 @@ var old_std_secret: Dictionary = {}
 var old_std_stage: String:
 	get:
 		return OldStandards.stage_of(self)
+## Give or Take, part 1: what Chet guessed and what was answered and measured, shown to everyone.
+## How far off his eye is, and what is in the drum, are the host's alone: FarmSync never sends chet_secret.
+var chet_state: Dictionary = ChetCase.clean()
+var chet_secret: Dictionary = {}
+var chet_stage: String:
+	get:
+		return ChetCase.stage_of(self)
 ## The dome door test (slice 405). The secret is the true leak, for the host only.
 var door_state: Dictionary = {}
 var door_secret: Dictionary = {}
+## Form T-4 (TransferCase): empty until the form comes. Nothing in it is a secret.
+var transfer_state: Dictionary = {}
+var transfer_stage: String:
+	get:
+		return TransferCase.stage_of(self)
 var door_stage: String:
 	get:
 		return DoorGrease.stage_of(self)
@@ -1424,6 +1443,8 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
 	"short_state",
+	"chet_state", "chet_secret",
+	"transfer_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"hygro_state", "hygro_secret",
@@ -1434,11 +1455,14 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments",
+	"pairing_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"short_stage",
+	"chet_stage",
+	"transfer_stage",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -1760,6 +1784,12 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var stray_problem: String = _stray_problem(data.get("strays_caught", {}), data.get("enclosure_origins", {}), tanks)
 	if stray_problem != "":
 		return stray_problem
+	if data.has("pairing_state"):
+		var kept: Array[String] = [str(data["dome_species_id"])]
+		kept.append_array(tanks.keys())
+		var pairing_problem: String = Pairing.problem(data["pairing_state"], kept)
+		if pairing_problem != "":
+			return pairing_problem
 	if data.has("prestige_cell_owned") and not data["prestige_cell_owned"] is bool:
 		return "'prestige_cell_owned' is not a yes or no."
 	if data.has("larder_state") and larder_dict_problem(data["larder_state"]) != "":
@@ -1793,6 +1823,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return run_problem
 	if data.has("door_state") and DoorGrease.problem(data["door_state"]) != "":
 		return DoorGrease.problem(data["door_state"])
+	if data.has("transfer_state") and TransferCase.problem(data["transfer_state"]) != "":
+		return TransferCase.problem(data["transfer_state"])
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
 		return DoorGrease.secret_problem(data["door_secret"])
 	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
@@ -1809,6 +1841,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return OldStandards.problem(data["old_std_state"])
 	if data.has("old_std_secret") and OldStandards.secret_problem(data["old_std_secret"]) != "":
 		return OldStandards.secret_problem(data["old_std_secret"])
+	if data.has("chet_state") and ChetCase.problem(data["chet_state"]) != "":
+		return ChetCase.problem(data["chet_state"])
+	if data.has("chet_secret") and ChetCase.secret_problem(data["chet_secret"]) != "":
+		return ChetCase.secret_problem(data["chet_secret"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2231,6 +2267,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	loadouts_changed.emit()
 	molt_changed.emit(molt_progress, molt_stage)
 	enclosures_changed.emit()
+	pairing_changed.emit()
 	substrates_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
@@ -2248,12 +2285,15 @@ func farm_from_dict(data: Dictionary) -> String:
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
+	chet_changed.emit()
 	door_changed.emit()
+	transfer_changed.emit()
 	short_changed.emit()
 	groundfall_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	old_std_quests()
+	chet_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2359,6 +2399,8 @@ func put_farm(data: Dictionary) -> void:
 			marmalade_secret = {}
 		elif field == "survey_secret" and FarmCommands.guest:
 			survey_secret = {}
+		elif field == "chet_secret" and FarmCommands.guest:
+			chet_secret = {}
 		elif field == "door_secret" and FarmCommands.guest:
 			door_secret = {}
 		elif field == "substrate_stock":
@@ -2986,6 +3028,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	_recall_after_robot_failure(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
+	Pairing.after_calibration(self, record)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
@@ -3492,11 +3535,14 @@ func _on_time_advanced(delta_days: float) -> void:
 		return
 	_hold_relay_lock()
 	_post_storm_forecast()
+	var errors_before: Dictionary = Pairing.errors(self)
 	for id: Variant in sensors:
 		if is_in_service(str(id)) and not is_relay_locked(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
+	Pairing.tick(self, delta_days, errors_before)
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
+	TransferCase.tick(self)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
 	# At 06:00 the cards wait for _on_day_started, so what they change counts
@@ -4466,7 +4512,7 @@ func _deliver_odalys_mug_if_due() -> void:
 	if FarmCommands.guest or odalys_mug_sent or not lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		return
 	odalys_mug_sent = true
-	post_phone(Cosmetics.ODALYS_MUG_PHONE)
+	post_phone(TransferCase.line("mug_phone") if transfer_stage == "resident" else Cosmetics.ODALYS_MUG_PHONE)
 	lab_xp_changed.emit()
 
 
@@ -6021,7 +6067,7 @@ func _note_holdover_lapses(day: int) -> void:
 # --- Phone, dispatches, audits ------------------------------------------------
 
 func post_phone(text_in: String) -> void:
-	var text: String = PlayerText.clean(text_in)
+	var text: String = TransferCase.signed_off(self, PlayerText.clean(text_in))
 	phone_log.append(text)
 	phone_count += 1
 	while phone_log.size() > PHONE_LOG_MAX:
@@ -6808,6 +6854,8 @@ func _on_day_started(day: int) -> void:
 	_hold_relay_lock()
 	_note_holdover_lapses(day)
 	_morning = true
+	# Odalys's night bench is done before Vance lands; what it says comes after his lines.
+	_rescue_notes.append_array(TransferCase.dawn(self, day))
 	# Time alone costs no trust, even when equipment or jobs are overdue.
 	_expire_jobs(day)
 	# The day that ended is tallied and grown first. Then the robots, then the
@@ -11138,7 +11186,8 @@ func _award_bed_xp(who: String) -> void:
 
 ## "MOLT  40 %", what pauses it, or that the spool is ready.
 func molt_text() -> String:
-	return _molt_line(molt_progress, molt_stage, molt_pause_reason())
+	var away: String = Pairing.busy_reason(self, String(dome_species_id))
+	return _molt_line(molt_progress, molt_stage, away if away != "" else molt_pause_reason())
 
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
@@ -11285,7 +11334,7 @@ func npc_pose(id: String) -> Dictionary:
 
 func _tick_molt(delta_days: float) -> void:
 	_tick_enclosures(delta_days)
-	if molt_stage == MoltStage.MOLTED or is_molt_paused():
+	if molt_stage == MoltStage.MOLTED or is_molt_paused() or Pairing.is_busy(self, String(dome_species_id)):
 		return
 	molt_progress = minf(1.0, molt_progress + delta_days / tank_molt_days("main"))
 	molt_stage = _molt_stage_at(molt_progress)
@@ -13044,8 +13093,9 @@ func is_enclosure_exuvia_visible(species_id: String) -> bool:
 func enclosure_text(species_id: String) -> String:
 	if not is_caught(species_id):
 		return ""
+	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
-		enclosure_pause_reason(species_id))
+		away if away != "" else enclosure_pause_reason(species_id))
 	var bed: String = substrate_line(species_id)
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
@@ -13069,7 +13119,7 @@ func enclosure_text(species_id: String) -> String:
 func _tick_enclosures(delta_days: float) -> void:
 	for id: String in enclosures:
 		var tank: Dictionary = enclosures[id]
-		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "":
+		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "" or Pairing.is_busy(self, id):
 			continue
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
@@ -13091,6 +13141,21 @@ func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool
 	silk_changed.emit(optical_silk_spools)
 	enclosures_changed.emit()
 	return true
+
+
+## Host: puts two tarantulas in the pairing tank and holds its readings at these set points. "" when
+## done, otherwise why not (Pairing).
+func start_pairing(first: String, second: String, temp_c: float, humidity_pct: float) -> String:
+	if FarmCommands.guest:
+		return "Only the host starts a pairing."
+	return Pairing.start(self, first, second, temp_c, humidity_pct)
+
+
+## Host: sells every sling in stock to Kestrel, their only buyer. "" when done, otherwise why not.
+func sell_slings() -> String:
+	if FarmCommands.guest:
+		return "Only the host sells slings."
+	return Pairing.sell(self)
 
 
 ## Whether the wrap is the farm's next step. Used by the rover's phone.
@@ -16695,6 +16760,48 @@ func old_std_file(player_id: String = "") -> Dictionary:
 	return OldStandards.file(self, _player(player_id))
 
 
+# --- Give or Take, part 1: Calibrating Chet (slice 409) --------------------------
+
+## Host: its quest may be offered or move on at once.
+func chet_quests() -> void:
+	if FarmCommands.guest or chet_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, ChetCase.QUESTS):
+		quests_changed.emit()
+
+
+func chet_hear(player_id: String = "") -> Dictionary:
+	return ChetCase.hear(self, _player(player_id))
+
+
+func chet_guess(thing: String, player_id: String = "") -> Dictionary:
+	return ChetCase.guess(self, _player(player_id), thing)
+
+
+func chet_name(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.name_it(self, _player(player_id), answer)
+
+
+func chet_use(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.use(self, _player(player_id), answer)
+
+
+func chet_judge(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.judge(self, _player(player_id), answer)
+
+
+func chet_measure(player_id: String = "") -> Dictionary:
+	return ChetCase.measure(self, _player(player_id))
+
+
+func chet_notch(player_id: String = "") -> Dictionary:
+	return ChetCase.notch(self, _player(player_id))
+
+
+func chet_lever(player_id: String = "") -> Dictionary:
+	return ChetCase.lever(self, _player(player_id))
+
+
 # --- The Marmalade Patch (slice 381) ------------------------------------------
 
 ## Roz is talked to face to face: within ClaimCase.ROZ_TALK_M of her, on foot or in a rover.
@@ -16932,6 +17039,33 @@ func door_grease(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictiona
 
 func door_wipe(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return DoorGrease.wipe(self, player_id, step)
+
+
+## Form T-4, at the calibration bench in the dome (TransferCase).
+func transfer_sign(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.sign_form(self, player_id)
+
+
+func transfer_read(point: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.read_point(self, player_id, point)
+
+
+func transfer_call(answer: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.call_it(self, player_id, answer)
+
+
+func transfer_kettle(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.kettle(self, player_id)
+
+
+func transfer_leave_out(instrument_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.leave_out(self, player_id, instrument_id)
+
+
+## Host: its quest may move on at once. A new offer waits for the morning.
+func transfer_quests() -> void:
+	if not FarmCommands.guest and QuestEngine.update(self, players_present(), false):
+		quests_changed.emit()
 
 
 ## Short Measure (slice 407), at BNH's meter by the notice board.

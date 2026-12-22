@@ -4,15 +4,19 @@ extends RefCounted
 ## Exposure. Nothing here is saved or sent: it is worked out from the synced farm (tier,
 ## due days, recalls, tags) and the day, so host and guest agree.
 ##
+## Pack B, the bench half: rain over the calibration bench, and webs on the displays
+## nobody has looked after. BenchRain and BenchGlitchLayer show them.
+##
 ## Honesty: a glitch follows only DriftExposure's severity (overdue or recalled), never an
 ## instrument's error, so none can show a drift before a calibration does.
 
 const TABLE: StringName = &"glitches"
 
 
-## { "clock": instrument id or "", "stickers": ids, "rover": instrument id or "" }.
+## { "clock": instrument id or "", "stickers": ids, "rover": instrument id or "",
+## "rain": instrument id or "", "webs": ids, worst first }.
 static func of(farm: Node, day: int) -> Dictionary:
-	var out: Dictionary = { "clock": "", "stickers": [] as Array[String], "rover": "" }
+	var out: Dictionary = { "clock": "", "stickers": [] as Array[String], "rover": "", "rain": "", "webs": [] as Array[String] }
 	var tier: int = farm.exposure_tier
 	if tier < mini(mini(_int("clock/tier", 1), _int("stickers/tier", 1)), _int("rover/tier", 2)):
 		return out
@@ -29,7 +33,49 @@ static func of(farm: Node, day: int) -> Dictionary:
 	var encoder: String = str(DataManager.get_value(TABLE, "rover/instrument", "rover_steering_encoder"))
 	if tier >= _int("rover/tier", 2) and encoder in due and parts[encoder]["severity"] >= number("rover/min_severity", 1.0):
 		out["rover"] = encoder
+	if tier >= _int("rain/tier", 2):
+		out["rain"] = _rain_cause(due, parts)
+	if tier >= _int("webs/tier", 2):
+		out["webs"] = _webbed(farm, due, parts)
 	return out
+
+
+## The bench's own hygrometer, or else the humidity standard behind it.
+static func _rain_cause(due: Array[String], parts: Dictionary) -> String:
+	for id: String in DataManager.get_value(TABLE, "rain/instruments", []):
+		if id in due and parts[id]["severity"] >= number("rain/min_severity", 0.5):
+			return id
+	return ""
+
+
+## The worst displays the bench can read, a few at most. Equal ones go by id, so every
+## machine picks the same.
+static func _webbed(farm: Node, due: Array[String], parts: Dictionary) -> Array[String]:
+	var ids: Array[String] = due.filter(func(id: String) -> bool:
+		return parts[id]["severity"] >= number("webs/min_severity", 1.0) and _bench_reads(farm, id))
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var by: float = parts[a]["severity"] - parts[b]["severity"]
+		return a < b if is_zero_approx(by) else by > 0.0)
+	return ids.slice(0, webs_at_most())
+
+
+static func webs_at_most() -> int:
+	return _int("webs/at_most", 2)
+
+
+## Whether the bench shows an as-found for it: not for a standard that only OIRM can
+## measure, nor for anything while it or its reference is away.
+static func _bench_reads(farm: Node, id: String) -> bool:
+	var sensor: DriftingSensor = farm.get_sensor(id)
+	if farm.at_oirm.has(id) or farm.at_oirm.has(sensor.calibrated_by):
+		return false
+	return sensor.role != "standard" or farm.has_bench_reference(id)
+
+
+## Why it rains, from the instrument's own sticker: "Hygrometer: overdue 2 d."
+static func rain_note(farm: Node, id: String, day: int) -> String:
+	return "It is raining on the bench, and only on the bench. %s: %s." % [ # [PLACEHOLDER]
+		farm.instrument_name(id), TagOut.sticker(farm, id, day).to_lower()]
 
 
 ## The phone's timebase, or else the worst of them once enough are due.

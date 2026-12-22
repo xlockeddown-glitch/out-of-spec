@@ -6,7 +6,9 @@ extends Control
 ## which also closes it. D-pad, stick or arrows move; accept picks, cancel closes.
 ## A pick sends the same named action the key sends, so it does exactly what the
 ## key does, refusals included. On a keyboard it lists them with no need to
-## remember the keys.
+## remember the keys. The rows stand under small headings in a list that scrolls
+## with the focus. END THE DAY is first in every scene: it has no key, and opens
+## its own page here (EndDayPage).
 
 ## [PLACEHOLDER] Opened by LB and RB together (pad buttons 9 and 10).
 const CHORD_TEXT: String = "LB + RB"
@@ -47,6 +49,32 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"open_coop", "label": "CO-OP" },
 	{ "action": &"open_controls", "label": "CONTROLS" },
 ]
+## Ends the day, from the first row. No key is free for it, so the menu is its only way in.
+const END_DAY: StringName = &"end_day"
+## [PLACEHOLDER] headings. Each one starts at its action in ENTRIES and runs to the next.
+const DAY_HEADING: String = "THE DAY"
+const ROVER_HEADING: String = "ROVER AND FUEL"
+const BAY_HEADING: String = "BRAM'S BAY"
+const JOBS_HEADING: String = "JOB BOARD"
+const HEADINGS: Dictionary[StringName, String] = {
+	&"place_stone": "BUILD AND MEASURE",
+	&"check_battery": ROVER_HEADING,
+	&"sell_lin": BAY_HEADING,
+	&"install_spool": "SILK AND LOOM",
+	&"open_quests": "PANELS",
+}
+## [PLACEHOLDER] words. The co-op signals (CoopPing), with a heading of their own under the day's.
+const FRIENDS_HEADING: String = "TO YOUR FRIENDS"
+const FRIEND_ENTRIES: Array[Dictionary] = [
+	{ "action": &"ping_here", "label": "LOOK HERE (the spot in front of you)" },
+	{ "action": &"ping_help", "label": "HELP" },
+	{ "action": &"ping_wait", "label": "WAIT" },
+	{ "action": &"ping_wave", "label": "WAVE" },
+]
+## The signals over the player, for the zones: LOOK HERE is the farm's only.
+const SIGNAL_ACTIONS: Array[StringName] = [&"ping_help", &"ping_wait", &"ping_wave"]
+## [PLACEHOLDER] What the menu needs beside its list, and the edge it keeps clear, px.
+const CHROME_PX: float = 260.0
 ## Bram's standards: one entry for each in his catalog, at the bay.
 const BUY_ACTIONS: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
@@ -61,7 +89,10 @@ const PANEL_ACTIONS: Array[StringName] = [&"open_quests", &"open_skills", &"open
 var offered: Array[StringName] = []
 ## Sends one action. Replaceable in tests.
 var sender: Callable
+var _title: Label
+var _scroll: ScrollContainer
 var _rows: VBoxContainer
+var _end_day: EndDayPage
 var _close_button: Button
 ## "A picks, B closes.", with the keys of the device whose event opened the
 ## menu (the chord is the pad, F2 the keyboard), refreshed on a device switch
@@ -101,12 +132,23 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 10)
 	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("ACTIONS", TEAL, 30))
+	_title = PlanBoardUI._label("", TEAL, 30)
+	column.add_child(_title)
 	_hint = PlanBoardUI._label("", DIM, 18)
 	column.add_child(_hint)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
 	_rows = VBoxContainer.new()
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 6)
-	column.add_child(_rows)
+	_scroll.add_child(_rows)
+	resized.connect(_fit)
+	_end_day = EndDayPage.new()
+	_end_day.finished.connect(close)
+	column.add_child(_end_day)
+	GameClock.day_started.connect(_on_day_started.unbind(1))
 	_close_button = PlanBoardUI._button("")
 	_name_keys()
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -120,13 +162,15 @@ func _exit_tree() -> void:
 		RoverController.input_blocked = _blocked_before
 
 
-## Everything the farm offers: the entries, then Bram's standards.
+## Everything the farm offers: the day's end, the entries, then Bram's standards.
 static func farm_actions() -> Array[StringName]:
-	var all: Array[StringName] = []
+	var all: Array[StringName] = [END_DAY]
 	for entry: Dictionary in ENTRIES:
 		all.append(entry["action"])
 	all.append_array(BUY_ACTIONS)
 	all.append_array(JOB_ACTIONS)
+	all.append(&"ping_here")
+	all.append_array(SIGNAL_ACTIONS)
 	return all
 
 
@@ -135,28 +179,55 @@ static func tunnel_actions() -> Array[StringName]:
 	var all: Array[StringName] = PHONE_ACTIONS.duplicate()
 	all.append_array(PANEL_ACTIONS)
 	all.append_array(JOB_ACTIONS)
+	all.append_array(SIGNAL_ACTIONS)
 	return all
 
 
-## The action each row sends: the entries this scene offers, then Bram's standards.
+## The rows, in order, each with the heading it stands under: the day's end (in every
+## scene, where it at least says why not), the co-op signals while a friend is in
+## (CoopPing), then the entries this scene offers, with Bram's standards at his bay and
+## the job offers last.
 func rows() -> Array[Dictionary]:
-	var made: Array[Dictionary] = []
-	if offered.has(&"get_out_in"):
-		made.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
+	var groups: Dictionary[String, Array] = {
+		DAY_HEADING: [{ "action": END_DAY, "label": EndDayPage.GET_UP if EndDayPage.asleep() else EndDayPage.TITLE }] }
+	# Alone there is nobody to signal to, so the rows are not there.
+	if CoopPing.together():
+		for entry: Dictionary in FRIEND_ENTRIES:
+			if offered.has(entry["action"]):
+				groups.get_or_add(FRIENDS_HEADING, []).append(entry)
+	var heading: String = DAY_HEADING
 	for entry: Dictionary in ENTRIES:
+		heading = HEADINGS.get(entry["action"], heading)
+		var group: Array = groups.get_or_add(heading, [])
+		if heading == ROVER_HEADING and group.is_empty() and offered.has(&"get_out_in"):
+			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
 		if offered.has(entry["action"]):
-			made.append(entry)
+			group.append(entry)
 	if offered.has(&"buy_1") and GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()
 		for i: int in mini(catalog.size(), BUY_ACTIONS.size()):
-			made.append({ "action": BUY_ACTIONS[i],
+			groups[BAY_HEADING].append({ "action": BUY_ACTIONS[i],
 				"label": "BUY %s (at Bram's bay)" % GameState.instrument_name(catalog[i], true) })
+	groups[JOBS_HEADING] = []
 	if offered.has(JOB_ACTIONS[0]):
 		# One row for each offer on the board, in the board's order: the index the phone's button sends.
 		for i: int in mini(GameState.job_board.size(), JOB_ACTIONS.size()):
-			made.append({ "action": JOB_ACTIONS[i],
+			groups[JOBS_HEADING].append({ "action": JOB_ACTIONS[i],
 				"label": PlayerText.glue("ACCEPT JOB: " + GameState.job_offer_text(GameState.job_board[i])) })
+	var made: Array[Dictionary] = []
+	for title: String in groups:
+		for row: Dictionary in groups[title]:
+			made.append({ "action": row["action"], "label": row["label"], "heading": title })
 	return made
+
+
+## The rows' buttons, without the headings between them.
+func buttons() -> Array[Button]:
+	var found: Array[Button] = []
+	for child: Node in _rows.get_children():
+		if child is Button:
+			found.append(child)
+	return found
 
 
 ## The device an event speaks for: 1 pad, 0 keyboard, -1 neither (a release,
@@ -223,6 +294,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pad_keys = false
 			_pad_keys_from_event = true
 			open()
+		elif event.is_action_pressed(END_DAY) and not QuestsUI.other_panel_open(get_tree(), self):
+			get_viewport().set_input_as_handled()
+			open()
+			_show_end_day()
 		return
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"open_actions"):
 		close()
@@ -247,14 +322,24 @@ func open() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	var first: Button = null
+	var heading: String = ""
 	for row: Dictionary in rows():
+		if row["heading"] != heading:
+			heading = row["heading"]
+			_rows.add_child(PlanBoardUI._label(heading, TEAL, 18))
 		var button: Button = PlanBoardUI._button(row["label"])
 		button.set_meta(&"action", row["action"])
 		button.pressed.connect(_pick.bind(row["action"]))
 		_rows.add_child(button)
 		if first == null:
 			first = button
+	_title.text = "ACTIONS"
+	_end_day.hide()
+	_scroll.show()
+	_close_button.show()
+	_fit()
 	show()
+	_scroll.scroll_vertical = 0
 	(first if first != null else _close_button).grab_focus()
 
 
@@ -268,6 +353,25 @@ func close() -> void:
 		before.grab_focus()
 	elif _close_button.has_focus():
 		_close_button.release_focus()
+
+
+## The list is as tall as its rows, or as the window leaves room for: then it scrolls.
+func _fit() -> void:
+	_scroll.custom_minimum_size.y = minf(_rows.get_combined_minimum_size().y, maxf(120.0, size.y - CHROME_PX))
+
+
+## The page takes the list's place until the player picks, or the menu closes.
+func _show_end_day() -> void:
+	_title.text = EndDayPage.TITLE
+	_scroll.hide()
+	_close_button.hide()
+	_end_day.open()
+
+
+## The day it asked about is over.
+func _on_day_started() -> void:
+	if visible and _end_day.visible:
+		close()
 
 
 ## The pick and close keys of the menu's device: A and B on a pad, Space and
@@ -284,6 +388,9 @@ func _name_keys() -> void:
 
 
 func _pick(action: StringName) -> void:
+	if action == END_DAY:
+		_show_end_day()
+		return
 	close()
 	sender.call(action)
 

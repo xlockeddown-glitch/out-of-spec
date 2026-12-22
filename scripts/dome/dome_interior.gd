@@ -47,6 +47,10 @@ var _npc_view: NpcView
 ## Odalys's mug on the bench (lab level 99, once only): reuses the mug-ring spot.
 var _odalys_mug: Node3D
 var _odalys_mug_click: Clickable
+## Form T-4, the night bench and Odalys (TransferSpot).
+var _transfer: TransferSpot
+## Once she is here her own mug has the ring, and the lab-99 one stands this far to your side.
+const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 
 @onready var _clock_label: Label = %ClockLabel
 @onready var _species_label: Label = %SpeciesLabel
@@ -121,6 +125,7 @@ func _ready() -> void:
 	watch_board.setup({CoopWatch.BENCH: [_bench, 0.9, WatchBoard.DOME_PIXEL]})
 	add_child(watch_board)
 	GlitchStickers.attach(self, self)
+	BenchRain.attach($CalStation)
 	_bench.verb = VERB_BENCH
 	_airlock.verb = VERB_AIRLOCK
 	_plan_board.verb = VERB_PLAN_BOARD
@@ -134,6 +139,7 @@ func _ready() -> void:
 	_kestrel_click.verb = VERB_KESTREL
 	_mug_ring_click.verb = VERB_LOOK
 	_build_fish_tank()
+	_build_pairing_tank()
 	_verb_prompt = VerbPrompt.new()
 	$UI.add_child(_verb_prompt)
 	_pad_pointer = DomePadPointer.new()
@@ -204,6 +210,11 @@ func _ready() -> void:
 	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
 	add_child(old_standards)
 	old_standards.clicked.connect(func() -> void: OldStandardsUI.open_for(self))
+	var chet_radio := ChetRadio.new()
+	chet_radio.name = "ChetRadio"
+	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
+	add_child(chet_radio)
+	chet_radio.clicked.connect(func() -> void: ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
@@ -262,7 +273,14 @@ func _ready() -> void:
 	var species: Dictionary = GameState.get_dome_species()
 	_species_label.text = "%s  (%s)" % [_field(species, "common_name", "Unknown"), _field(species, "scientific_name", "Unclassified")]
 	_build_odalys_mug()
+	_transfer = TransferSpot.new()
+	_transfer.name = "TransferSpot"
+	_transfer.ring_at = _mug_ring.position
+	add_child(_transfer)
+	_transfer.opened.connect(func() -> void: TransferUI.open_for(self))
+	_transfer.said.connect(_toast)
 	_show_mug_ring()
+	_watch_moods()
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -320,7 +338,7 @@ func _build_odalys_mug() -> void:
 	hit.size = Vector3(0.14, 0.12, 0.12)
 	shape.shape = hit
 	_odalys_mug_click.add_child(shape)
-	_odalys_mug_click.clicked.connect(func() -> void: _toast(Cosmetics.ODALYS_MUG_INSPECT))
+	_odalys_mug_click.clicked.connect(func() -> void: _toast(TransferCase.line("mug_inspect") if TransferCase.is_here(GameState) else Cosmetics.ODALYS_MUG_INSPECT))
 	_odalys_mug.add_child(_odalys_mug_click)
 	add_child(_odalys_mug)
 
@@ -370,12 +388,43 @@ func _build_fish_tank() -> void:
 	add_child(tank)
 
 
+## The pairing tank under the plan board, clear of everyone's rounds, and its panel [PLACEHOLDER spot].
+func _build_pairing_tank() -> void:
+	var panel := PairingUI.new()
+	panel.name = "PairingUI"
+	$UI.add_child(panel)
+	var tank := PairingTank.new()
+	tank.name = "PairingTank"
+	tank.position = Vector3(2.55, 0.0, -3.2)
+	add_child(tank)
+	tank.clicked.connect(panel.open)
+	GameState.pairing_changed.connect(_show_who_is_home)
+	_show_who_is_home()
+
+
+## A tarantula in the pairing tank is not in its own.
+func _show_who_is_home() -> void:
+	for tank: Node in get_children():
+		if not tank is Terrarium or (tank as Terrarium).tarantula == null:
+			continue
+		var id: String = (tank as Terrarium).species_id
+		var away: bool = Pairing.in_tank(GameState, id if id != "" else String(GameState.dome_species_id))
+		for part: Node in (tank as Terrarium).tarantula.get_children():
+			if part is Node3D and away and (part as Node3D).visible:
+				(part as Node3D).visible = false
+				part.set_meta(&"away", true)
+			elif not away and part.has_meta(&"away"):
+				(part as Node3D).visible = true
+				part.remove_meta(&"away")
+
+
 ## The mug ring is on the bench, and can be inspected, once the audit's one-time
 ## warning has been used. A guest sees the host's farm, so the host's ring.
 ## Odalys's mug sits on the same bench spot once lab level 99 delivers it.
 func _show_mug_ring() -> void:
 	var mug_sent: bool = GameState.odalys_mug_sent
-	var ring_active: bool = GameState.audit_grace_used and not mug_sent
+	var she_is_here: bool = TransferCase.is_here(GameState)
+	var ring_active: bool = GameState.audit_grace_used and not mug_sent and not she_is_here
 	_mug_ring.visible = GameState.audit_grace_used
 	_mug_ring_click.visible = ring_active
 	_mug_ring_click.monitorable = ring_active
@@ -387,6 +436,7 @@ func _show_mug_ring() -> void:
 			Clickable.hovered = null
 	if _odalys_mug != null:
 		_odalys_mug.visible = mug_sent
+		_odalys_mug.position = _mug_ring.position + Vector3(0.0, 0.055, 0.0) + (YOUR_SIDE if she_is_here else Vector3.ZERO)
 		_odalys_mug_click.monitorable = mug_sent
 		_odalys_mug_click.input_ray_pickable = mug_sent
 		_odalys_mug_click.collision_layer = 8 if mug_sent else 0
@@ -712,3 +762,43 @@ func _toast(text: String) -> void:
 	_hint_label.text = _toast_text
 	_toast_frame = frame
 	_toast_left = maxf(TOAST_SECONDS, _toast_text.length() * TOAST_SECONDS_PER_CHAR)
+
+
+# --- The Spiders Notice First: a look at a sulking spider, and Lin's one line ---
+
+## Counted for the host in GameState.action_counts once Lin has said it, so a farm hears it once.
+const TWO_SULKING_COUNT: String = "lin_two_sulking"
+var _moody_tanks: Dictionary[Terrarium, Clickable] = {}
+
+
+func _watch_moods() -> void:
+	_moody_tanks = { $Terrarium: _terrarium_click, _sentinel_tank: _sentinel_click,
+		_spinner_tank: _spinner_tank.get_node("Inspect"), _terracotta_tank: _terracotta_click }
+	for tank: Terrarium in _kestrel_tanks:
+		_moody_tanks[tank] = tank.get_node("Inspect")
+	for tank: Terrarium in _moody_tanks:
+		_moody_tanks[tank].clicked.connect(_say_mood.bind(tank))
+		tank.sulk_changed.connect(_on_sulk_changed)
+
+
+## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
+func _say_mood(tank: Terrarium) -> void:
+	var text: String = tank.mood_text()
+	if text == "":
+		return
+	if _substrates.visible:
+		if not _substrates._description.ends_with(text):
+			_substrates._description += "\n" + text
+			_substrates._refresh_status()
+	elif _toast_left > 0.0 and _toast_frame == Engine.get_process_frames():
+		_toast(text)
+
+
+## The first time two spiders sulk at once, Lin calls. The host's phone goes to everyone.
+func _on_sulk_changed(sulking: bool) -> void:
+	if not sulking or FarmCommands.guest or GameState.action_count(TWO_SULKING_COUNT, GameState.local_player_id) > 0:
+		return
+	if _moody_tanks.keys().filter(func(tank: Terrarium) -> bool: return tank.is_sulking()).size() < 2:
+		return
+	GameState._count_quest_action(GameState.local_player_id, TWO_SULKING_COUNT)
+	GameState.post_phone("LIN: " + str(DataManager.get_value(&"dialogue_dispatches", "npcs/lin/two_sulking", "")))

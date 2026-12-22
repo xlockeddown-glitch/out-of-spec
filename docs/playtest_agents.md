@@ -98,7 +98,7 @@ this lock too, as the game's own `--playtest` start does.
 
 Host: `press open_coop` (F7) opens the co-op panel, then `button "HOST THIS FARM"`; the
 snapshot's `hosting` turns true. Sleep: `cmd go_to_bed` (or `button "GO TO BED"` in the same
-panel) skips to the next morning, and the game autosaves each morning (watch `save_mtime`).
+panel, then `button "PRESS AGAIN TO END THE DAY"`) skips to the next morning, and the game autosaves each morning (watch `save_mtime`).
 The driver stops hosting before it exits.
 
 ## Harness limits

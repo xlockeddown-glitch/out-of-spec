@@ -124,6 +124,7 @@ func _ready() -> void:
 		_walkers.depth = _built_depth
 		_walkers.grid = TunnelRock.grid()
 		_rover.get_parent().add_child(_walkers)
+	_rover.get_parent().add_child(PingMarkers.make(_zone_id(), _built_depth, _world_camera, _signaller))
 	_hud.set_lights(GameState.rover_lights)
 	GameState.rover_lights_changed.connect(_show_lights)
 	var pause := PauseUI.new()
@@ -207,6 +208,13 @@ func _ready() -> void:
 	CoopWalkers.carried_notice = {}
 	if not carried.is_empty() and carried["zone"] == _zone_id() and carried["depth"] == _built_depth:
 		_hud.push_log(carried["text"])
+
+
+## Where a co-op signal of this player shows (PingMarkers): on foot over them, else over the trip rover.
+func _signaller(player_id: String) -> Node3D:
+	if _walkers != null and CoopWalkers.is_in_zone(player_id, _zone_id()):
+		return _walkers.pet_target(player_id)
+	return _rover
 
 
 ## Builds this scene's depth and props. The Lava Tubes' are here; the Flooded Aquifer's

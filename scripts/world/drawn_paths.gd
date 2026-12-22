@@ -51,6 +51,8 @@ static var _stone: Image
 static var _cuts: Image
 static var _protected: Dictionary[Vector2i, bool] = {}
 static var _step_list: Array[Dictionary] = []
+## Each doorstep's place (x, z) and a bit more than its size, in _step_list's order.
+static var _step_reach := PackedVector3Array()
 static var _buckets: Dictionary[Vector2i, PackedInt32Array] = {}
 
 
@@ -317,8 +319,12 @@ static func inset_at(at: Vector2) -> float:
 		best = maxf(best, stroke_inset(at, piece[0], piece[1], piece[2], piece[3]))
 	for plaza: Dictionary in StationLayout.plazas():
 		best = maxf(best, plaza_m(plaza) - at.distance_to(StationLayout.point(plaza.at)))
-	for apron: Dictionary in _step_list:
-		best = maxf(best, apron_inset(apron, at))
+	for i: int in _step_list.size():
+		# Nowhere is further inside a doorstep than its size less the way to it, so most are
+		# passed over without measuring them.
+		var step: Vector3 = _step_reach[i]
+		if step.z - at.distance_to(Vector2(step.x, step.y)) > best:
+			best = maxf(best, apron_inset(_step_list[i], at))
 	return minf(best, -FIELD_REACH_M)
 
 
@@ -378,6 +384,9 @@ static func _bake() -> void:
 	_cuts = Image.create_empty(side, side, false, Image.FORMAT_R8)
 	_stone = Image.create_empty(side, side, false, Image.FORMAT_RG8)
 	_step_list = aprons()
+	_step_reach.clear()
+	for apron: Dictionary in _step_list:
+		_step_reach.append(Vector3(apron.at.x, apron.at.y, apron.half + apron.depth + apron.tuck + 0.01))
 	var pieces: Array[Array] = strokes()
 	for i: int in pieces.size():
 		var piece: Array = pieces[i]
