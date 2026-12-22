@@ -175,3 +175,145 @@ func test_status_lines_follow_the_view() -> String:
 	if lines.size() != 7:
 		return "Drilling with a WD-1 reading should give seven lines: %s" % [lines]
 	return ""
+
+
+# --- Two players at the rig --------------------------------------------------------
+
+const PAL: String = "player_2"
+const THIRD: String = "player_3"
+
+
+func _with_crew(body: Callable, players: Array[String] = [GameState.HOST_PLAYER_ID, PAL, THIRD]) -> String:
+	var held: Array[String] = CoopSession.players.duplicate()
+	var held_id: String = GameState.local_player_id
+	var crew: Dictionary = GameState.well_crew.duplicate()
+	var kick: int = GameState.well_kick
+	CoopSession.players.assign(players)
+	var result: String = await _run(func() -> void:
+		var cell0 := Vector2i(9, 9)
+		var site: Vector2 = WellRig.site_of(cell0)
+		GameState.well_state = { "stage": "bolted", "site": [site.x, site.y], "cell0": [cell0.x, cell0.y], "valve": 12, "pipes": 0,
+			"depth": 0, "mud": WellRig.whole("MUD_MAX"), "tries": 0, "burps": 0, "cracks": 0, "trim": 0.0, "dial": 0.0,
+			"ref": -1.0, "last": "", "hours": 0.0 }
+		GameState.well_secret = { "offset": 25.0 }
+		GameState.well_crew = {}
+		GameState.well_kick = 0
+		WellRig._redial(GameState)
+		for who: String in players:
+			CoopWalkers.stand(who, Vector3(site.x, 0.0, site.y))
+		await body.call())
+	GameState.local_player_id = held_id
+	CoopSession.players.assign(held)
+	GameState.well_crew = crew
+	GameState.well_kick = kick
+	return result
+
+
+func _want(ok: bool, what: String) -> void:
+	if not ok:
+		_problems.append(what)
+
+
+func test_alone_the_screen_has_no_stations() -> String:
+	return await _with_crew(func() -> void:
+		_open()
+		_expect(["valve_down", "valve_up", "listen", "push", "reset"], "alone at the rig")
+		_want(not _shows(WellUI.line("ui_crew_offer")), "Alone, nothing should be said of a crew.")
+	, [GameState.HOST_PLAYER_ID])
+
+
+func test_the_drill_hand_has_the_feel_and_no_dial() -> String:
+	return await _with_crew(func() -> void:
+		_open()
+		_want(_shows(WellUI.line("ui_crew_offer")), "With a friend here, the screen should offer the stations.")
+		_expect(["valve_down", "valve_up", "listen", "push", "reset", "take_drill", "take_valve"], "with a friend here")
+		await _press("take_drill")
+		_want(_screen._dial != null, "Until someone is on the valve, the drill hand still reads the dial.")
+		GameState.well_station("valve", PAL)
+		_expect(["listen", "lean", "reset", "let_go"], "on the drill in a crew")
+		_want(_screen._dial == null and _shows(WellUI.line("ui_back")), "The drill hand's back is to the gauge.")
+		await _press("lean")
+		_expect(["listen", "push", "let_go"], "with the bit turning")
+		_want(_screen.button_for("push").text == WellUI.line("ui_finish"), "The push should read as the finish.")
+		_want(_screen.get_viewport().gui_get_focus_owner() == _screen.button_for("listen"), "A second press of Start must not finish.")
+		await _press("listen")
+		_want(_shows(WellUI.line("feel_low")) or _shows(WellUI.line("feel_high")), "The rod should say how it feels.")
+		GameState.well_valve(11, PAL)
+		_want(_shows(WellUI.line("ui_feel_old")), "An old feel should not stand once the valve turns.")
+	)
+
+
+func test_the_valve_hand_has_the_dial_and_a_third_player_only_watches() -> String:
+	return await _with_crew(func() -> void:
+		_open()
+		await _press("take_valve")
+		GameState.well_station("drill", PAL)
+		_expect(["valve_down", "valve_up", "let_go"], "on the valve in a crew")
+		var before: float = _screen.shown.dial
+		GameState.well_lean(-1, -1, -1, PAL)
+		_want(_screen._dial != null and _screen.shown.dial != before, "The valve hand's dial should jump with the kick.")
+		_want(_shows(WellUI.line("ui_run_valve")), "The valve hand should be told the line kicked.")
+		_want(not _shows(WellUI.line("feel_low")) and not _shows(WellUI.line("feel_high")), "The feel is the drill hand's to tell.")
+		GameState.local_player_id = THIRD
+		_screen._refresh()
+		_expect([], "for a third player")
+		_want(_shows(WellUI.line("ui_run_watch")), "A third player should see that the bit is turning.")
+		GameState.local_player_id = GameState.HOST_PLAYER_ID
+	)
+
+
+func test_closing_the_screen_lets_go_even_with_a_job_still_out() -> String:
+	return await _with_crew(func() -> void:
+		_open()
+		await _press("take_valve")
+		GameState.well_station("drill", PAL)
+		GameState.well_lean(-1, -1, -1, PAL)
+		_screen.close()
+		await _tree.process_frame
+		await _tree.process_frame
+		_want(WellRig.holder(GameState, "valve") == "" and not WellRig.running(GameState), "Closing should let go: %s" % [GameState.well_crew])
+		_want(WellRig.holder(GameState, "drill") == PAL, "Only your own station is let go.")
+		# A guest whose last job is still out is refused at first, and must ask again.
+		_open()
+		await _press("take_valve")
+		var held_remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands._waiting = true
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			FarmCommands.guest = false
+			var answer: Variant = GameState.callv(action, arguments)
+			FarmCommands.guest = true
+			return answer
+		_screen.close()
+		await _tree.create_timer(WellUI.LET_GO_S * 0.5).timeout
+		var stuck: bool = WellRig.holder(GameState, "valve") != ""
+		FarmCommands._waiting = false
+		await _tree.create_timer(WellUI.LET_GO_S * 2.0).timeout
+		FarmCommands.guest = false
+		FarmCommands.remote = held_remote
+		_want(stuck and WellRig.holder(GameState, "valve") == "", "The let go should be asked again once the last job is back.")
+	)
+
+
+func test_the_rig_turns_its_rod_and_the_needle_jumps_while_drilling() -> String:
+	var site := WellSite.build()
+	var cell0 := Vector2i(9, 9)
+	var at: Vector2 = WellRig.site_of(cell0)
+	var state: Dictionary = { "stage": "bolted", "site": [at.x, at.y], "cell0": [9, 9], "valve": 12, "pipes": 0, "depth": 0,
+		"mud": 6, "tries": 0, "burps": 0, "cracks": 0, "trim": 0.0, "dial": 145.0, "ref": -1.0, "last": "", "hours": 0.0 }
+	site.refresh(state)
+	var why: String = ""
+	var up: float = site._rod.position.y
+	if site.is_processing():
+		why = "The rod should rest until a section is under way."
+	site.refresh(state, {}, { "drill": "a", "valve": "b", "run": true, "dial": 165.0 })
+	site._process(0.1)
+	if why == "" and (not site.is_processing() or site._rod.position.y >= up or site._rod.rotation.y == 0.0):
+		why = "The rod should sink and turn while a section is under way."
+	if why == "" and not is_equal_approx(site._needle.rotation.z, WellSite.needle_roll(165.0)):
+		why = "The needle should show the kick."
+	site.refresh(state)
+	if why == "" and (site.is_processing() or site._rod.position.y != up or not is_equal_approx(site._needle.rotation.z, WellSite.needle_roll(145.0))):
+		why = "The rod and needle should come back to rest."
+	site.free()
+	return why

@@ -22,7 +22,14 @@ const JOBS: Array = [
 	["push", "ui_push"],
 	["pipe", "ui_pipe"],
 	["reset", "ui_reset"],
+	["lean", "ui_lean"],
+	["take_drill", "ui_take_drill"],
+	["take_valve", "ui_take_valve"],
+	["let_go", "ui_let_go"],
 ]
+## Letting go is asked again this often, this many times, while an earlier job is still out [PLACEHOLDER].
+const LET_GO_S: float = 0.25
+const LET_GO_TRIES: int = 40
 
 var _blocked_before: bool
 var _focus_before: Control
@@ -35,6 +42,9 @@ var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
 var _dial: PressureDial
+## The valve's notch when the drill hand last felt the rod (-1: that isn't the line shown). The
+## feel is old once the valve turns.
+var _felt_at := -1
 ## The last view shown (tests read it).
 var shown: Dictionary = {}
 
@@ -116,6 +126,8 @@ func _ready() -> void:
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.well_changed.connect(_changed)
+	CoopSession.player_joined.connect(_changed.unbind(1))  # The stations come and go with friends.
+	CoopSession.player_left.connect(_changed.unbind(1), CONNECT_DEFERRED)
 	_fit()
 	_refresh()
 
@@ -132,7 +144,22 @@ func _dial_side() -> float:
 	return clampf(_panel.size.y - 200.0, 260.0, 560.0)
 
 
+## Two-player drilling: whoever leaves the screen lets go of their station. An earlier job may
+## still be out, so it is asked again until the host has it (or the player is back at the rig).
+static func _let_go(tree: SceneTree) -> void:
+	for i: int in LET_GO_TRIES:
+		if WellRig.station_held(GameState, GameState.local_player_id) == "" or tree.get_first_node_in_group(GROUP) != null:
+			return
+		var answer: Variant = await FarmCommands.request(&"well_station", [""])
+		if answer is Dictionary and answer.get("ok", false):
+			return
+		await tree.create_timer(LET_GO_S).timeout
+
+
 func _exit_tree() -> void:
+	remove_from_group(GROUP)
+	if WellRig.station_held(GameState, GameState.local_player_id) != "":
+		_let_go(get_tree())
 	RoverController.input_blocked = _blocked_before
 	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
 		_focus_before.grab_focus()
@@ -150,8 +177,12 @@ func _process(_delta: float) -> void:
 
 
 func _changed() -> void:
-	if not _busy:
-		_refresh()
+	if _busy:
+		return
+	if _felt_at >= 0 and _felt_at != int(GameState.well_state.get("valve", 0)):
+		_felt_at = -1
+		_message.text = PlayerText.glue(line("ui_feel_old"))
+	_refresh()
 
 
 func _clear(parent: Control) -> void:
@@ -170,16 +201,20 @@ func _refresh() -> void:
 	_clear(_body)
 	_stops.clear()
 	_dial = null
-	var view: Dictionary = WellRig.view(GameState)
+	var was_run: bool = bool(shown.get("run", false))
+	var view: Dictionary = WellRig.view(GameState, GameState.local_player_id)
 	shown = view
 	var title := _text(_header, line("ui_title"), 30, ScopeTheme.INK)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_dial = PressureDial.new()
-	_dial.name = "Dial"
-	_dial.unit = line("ui_kpa")
-	_dial.custom_minimum_size = Vector2.ONE * _dial_side()
-	_dial.set_reading(float(view.dial) if view.rig else 0.0, float(view.band_lo), float(view.band_hi), float(view.ref))
-	_body.add_child(_dial)
+	if bool(view.crewed) and view.station == WellRig.DRILL:
+		_text(_card(_body), line("ui_back")).name = "BackToGauge"
+	else:
+		_dial = PressureDial.new()
+		_dial.name = "Dial"
+		_dial.unit = line("ui_kpa")
+		_dial.custom_minimum_size = Vector2.ONE * _dial_side()
+		_dial.set_reading(float(view.dial) if view.rig else 0.0, float(view.band_lo), float(view.band_hi), float(view.ref))
+		_body.add_child(_dial)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override(&"separation", 10)
@@ -199,7 +234,9 @@ func _refresh() -> void:
 		_button(jobs, "valve_up", line("ui_valve_up"), _turn.bind(1), int(view.valve) >= int(view.valve_max))
 	for job: Array in JOBS:
 		if job[0] in legal:
-			_button(jobs, job[0], line(job[1]), _job.bind(job[0]))
+			_button(jobs, job[0], _caption(job, view), _job.bind(job[0]))
+	if bool(view.run) and not was_run and key == "lean":
+		key = "listen"  # Not Finish: a second press of Start must not end the section.
 	var target: Button = _close
 	if focused != _close and not _stops.is_empty():
 		target = _stops[clampi(index, 0, _stops.size() - 1)]
@@ -208,6 +245,33 @@ func _refresh() -> void:
 			target = button
 	_stops.append(_close)
 	target.grab_focus()
+
+
+## A job's button text. In a crew the drill hand feels the rod, and the push finishes the section.
+static func _caption(job: Array, view: Dictionary) -> String:
+	if bool(view.crewed) and job[0] == "listen":
+		return line("ui_feel")
+	if bool(view.run) and job[0] == "push":
+		return line("ui_finish")
+	return line(job[1])
+
+
+## Who stands where, or the offer when a friend is here. Nothing alone.
+static func crew_lines(view: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if not bool(view.get("friends", false)) or not bool(view.rig) or view.stage == "done":
+		return out
+	if view.drill == "" and view.valve_hand == "":
+		out.append(line("ui_crew_offer"))
+		return out
+	for at: Array in [["ui_on_drill", view.drill], ["ui_on_valve", view.valve_hand]]:
+		var who: String = line("ui_nobody")
+		if at[1] != "":
+			who = line("ui_you") if at[1] == GameState.local_player_id else CoopUI.player_name(at[1])
+		out.append(line(at[0]) % who)
+	if bool(view.run):
+		out.append(line({ WellRig.DRILL: "ui_run_drill", WellRig.VALVE: "ui_run_valve" }.get(view.station, "ui_run_watch")))
+	return out
 
 
 ## The status card's lines for `view`, in order.
@@ -226,6 +290,7 @@ static func status_lines(view: Dictionary) -> Array[String]:
 		out.append(line("ui_no_wd1"))
 	elif float(view.ref) >= 0.0:
 		out.append(line("ui_ref") % SP811.number(view.ref, 2))
+	out.append_array(crew_lines(view))
 	return out
 
 
@@ -303,6 +368,9 @@ func _settle(answer: Variant) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
+	_felt_at = -1
+	if said_by(answer) in [line("feel_low"), line("feel_in"), line("feel_high")]:
+		_felt_at = int(answer.view.valve)  # The host's notch: this screen's copy may be a moment behind.
 	_message.text = PlayerText.glue(said_by(answer))
 	_refresh()
 
@@ -334,6 +402,14 @@ func _job(key: String) -> void:
 			answer = await FarmCommands.request(&"well_pipe", [])
 		"reset":
 			answer = await FarmCommands.request(&"well_reset", _seen())
+		"lean":
+			answer = await FarmCommands.request(&"well_lean", _seen())
+		"take_drill":
+			answer = await FarmCommands.request(&"well_station", [WellRig.DRILL])
+		"take_valve":
+			answer = await FarmCommands.request(&"well_station", [WellRig.VALVE])
+		"let_go":
+			answer = await FarmCommands.request(&"well_station", [""])
 		_:
 			answer = "No such job."
 	_settle(answer)

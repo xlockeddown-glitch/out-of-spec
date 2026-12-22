@@ -54,10 +54,10 @@ func test_protocol_and_sync_lists() -> String:
 	for changed: StringName in FarmSync.SHOWN_BY:
 		if (FarmSync.SHOWN_BY[changed] as Array).has("well_secret"):
 			return "%s sends the well's secret." % changed
-	if FarmSync.SHOWN_BY.get(&"well_changed") != ["well_state"]:
-		return "well_changed should show well_state alone."
+	if FarmSync.SHOWN_BY.get(&"well_changed") != ["well_state", "well_crew"]:
+		return "well_changed should show well_state and who is on the rig, and nothing else."
 	for action: StringName in [&"well_setup", &"well_bolt", &"well_check", &"well_trim", &"well_valve", &"well_listen",
-			&"well_push", &"well_pipe", &"well_reset"]:
+			&"well_push", &"well_pipe", &"well_reset", &"well_station", &"well_lean"]:
 		if not FarmCommands.ACTIONS.has(action):
 			return "%s is not a command a screen may ask for." % action
 	return ""
