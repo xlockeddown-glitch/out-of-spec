@@ -26,6 +26,7 @@ func _ready() -> void:
 	PickerUI.offer_next = false
 	GameClock.seconds_per_day = GameClock.DEFAULT_SECONDS_PER_DAY
 	GameClock.paused = true
+	KeyBindings.load_saved()
 	CoopSession.joined.connect(_on_joined.unbind(1))
 	CoopSession.refused.connect(_on_refused)
 	CoopSync.farm_ready.connect(_on_farm_ready)

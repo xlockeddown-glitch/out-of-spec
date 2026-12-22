@@ -64,7 +64,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Next stone piece", "action": &"stone_kind" },
 		{ "verb": "Build mode (farm structures)", "action": &"build_mode" },
 		{ "verb": "Next structure", "action": &"build_next" },
-		{ "verb": "Rotate a structure (Z; R zeroes the steering)", "action": &"build_rotate" },
+		{ "verb": "Rotate a structure (in build mode)", "action": &"build_rotate" },
 		{ "verb": "Take down a structure (Shift repairs)", "action": &"build_remove" },
 	] },
 	{ "title": "MENUS", "lines": [
@@ -113,6 +113,9 @@ const KEY_WIDTH: float = 150.0
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
 var _close_button: Button
+## The bottom row, CLOSE last: another button goes in before it.
+var _buttons: HBoxContainer
+var _chord_line: Label
 ## What had the focus when the guide opened: it gets it back.
 var _focus_before: Control
 ## The rover's input block as it was when the guide opened: it goes back to that.
@@ -145,7 +148,8 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 10)
 	panel.add_child(column)
 	column.add_child(PlanBoardUI._label(TITLE, TEAL, 30))
-	column.add_child(PlanBoardUI._label(CHORD_LINE % [Controls.key_label(&"open_actions"), ActionsMenuUI.CHORD_TEXT], DIM, 18))
+	_chord_line = PlanBoardUI._label("", DIM, 18)
+	column.add_child(_chord_line)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(0, VISIBLE_ROWS * ROW_H)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -154,10 +158,18 @@ func _ready() -> void:
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 0)
 	_scroll.add_child(_rows)
-	_close_button = PlanBoardUI._button("CLOSE  (%s or %s)" % [Controls.key_label(Controls.CONTROLS_ACTION), Controls.key_label(&"ui_cancel")])
+	_close_button = PlanBoardUI._button("")
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(close)
-	column.add_child(_close_button)
+	_buttons = HBoxContainer.new()
+	_buttons.alignment = BoxContainer.ALIGNMENT_END
+	_buttons.add_theme_constant_override(&"separation", 12)
+	column.add_child(_buttons)
+	# Left and right move between the buttons; up and down scroll the list.
+	var change_keys: Button = PlanBoardUI._button(KeyBindingsUI.TITLE)
+	change_keys.pressed.connect(KeyBindingsUI.open_from.bind(self))
+	_buttons.add_child(change_keys)
+	_buttons.add_child(_close_button)
 	hide()
 
 
@@ -311,6 +323,9 @@ static func listed_actions() -> Array[StringName]:
 static func key_text(line: Dictionary) -> String:
 	if line.has("actions"):
 		var run: Array = line["actions"]
+		# Every key, once the player has changed one of them.
+		if run.any(func(action: StringName) -> bool: return KeyBindings.is_changed(KeyBindings.Kind.KEY, action)):
+			return " ".join(run.map(func(action: StringName) -> String: return Controls.key_label(action)))
 		return "%s to %s" % [Controls.key_label(run[0]), Controls.key_label(run[run.size() - 1])]
 	if line.has("move"):
 		var keys: PackedStringArray = []
@@ -333,6 +348,9 @@ static func pad_text(line: Dictionary) -> String:
 
 
 func _refresh() -> void:
+	# The player may have changed the keys since the last time (KeyBindingsUI).
+	_chord_line.text = CHORD_LINE % [Controls.key_label(&"open_actions"), ActionsMenuUI.CHORD_TEXT]
+	_close_button.text = "CLOSE  (%s or %s)" % [Controls.key_label(Controls.CONTROLS_ACTION), Controls.key_label(&"ui_cancel")]
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
