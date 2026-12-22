@@ -384,6 +384,12 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_structures_view)
 	GameState.structures_changed.connect(_paint_farm_sign)
 	_paint_farm_sign()
+	var gifts := StationGiftsView.new()
+	gifts.said.connect(_show_inspect)
+	gifts.local_spots = _coffee_truck_guard_spots
+	$WorldView/WorldViewport/World.add_child(gifts)
+	GameState.station_gifts_changed.connect(_name_station_gifts)
+	_name_station_gifts()
 	_stone_told = GameState.stone
 	_pieces_told = GameState.stone_pieces.size()
 	GameState.stone_changed.connect(_on_stone_changed)
@@ -2240,9 +2246,23 @@ func _put_up_showpiece(id: String) -> void:
 
 ## The farm sign says what this PC's shelf calls the farm. The host paints it, and friends are sent it.
 func _paint_farm_sign() -> void:
-	if FarmCommands.guest or not GameState.showpieces.has(Showpieces.SIGN) or SaveGame.open_path == "" or SaveGame.playtest():
-		return
-	GameState.paint_farm_sign(str(SaveGame.shelf.known(SaveGame.shelf.id_of(SaveGame.open_path))["name"]))
+	if GameState.showpieces.has(Showpieces.SIGN) and _farm_has_a_name():
+		GameState.paint_farm_sign(_farm_name())
+
+
+## The plates on what the farm gave the station carry the same name, sign or no sign.
+func _name_station_gifts() -> void:
+	if not GameState.station_gifts.is_empty() and _farm_has_a_name():
+		GameState.name_station_gifts(_farm_name())
+
+
+## Whether this PC keeps the farm on its shelf: a guest's doesn't.
+func _farm_has_a_name() -> bool:
+	return not FarmCommands.guest and SaveGame.open_path != "" and not SaveGame.playtest()
+
+
+func _farm_name() -> String:
+	return str(SaveGame.shelf.known(SaveGame.shelf.id_of(SaveGame.open_path))["name"])
 
 
 ## B: builds the chosen piece on the cell in front of the stopped rover, or takes

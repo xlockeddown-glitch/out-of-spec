@@ -43,6 +43,7 @@ var _blocked_before: bool = false
 ## The pages after the yard's, in the order of their tabs, one to a line.
 static func more_pages() -> Array[LongListPage]:
 	return [
+		LongListGifts.new(),
 	]
 
 
