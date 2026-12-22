@@ -21,6 +21,8 @@ Two art bibles exist and were merged per area on 2026-11-21:
 | Orbital Silk-Spinner | Chilled dark basalt | 14 °C / 45 % | ±0.8 °C / ±2 % | Zero-expansion reticle silk | Multi-rover autopilot on flare days |
 | Basalt Thermal-Vent | Heated volcanic slag | 34 °C / 22 % | ±0.4 °C / ±1.5 % | Mag-shielded thermal resin | Rovers work in the magnetic dead zone |
 
+**The Standard-Bearer (slice 459).** Not a species or a cross: the title of one spider, of any one species, from a line the player bred true. It is the first adult of generation 3 or later whose every recorded ancestor was measured and whose thread diameter, with its uncertainty, fits inside the standard window (`data/line.json`). Species never cross. Kestrel signs its certificate.
+
 The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink lag 60 % (`data/items.json`), and the spinning species' `lag_reduction_pct` stacks on top, multiplicatively: lag × (1 − 0.60) × (1 − species %). Curlyhair (5%): × 0.38, so 0.45 s occluded becomes 0.17 s. Cobalt Sentinel (25%): × 0.30.
 
 ## Mining biomes: from WE
