@@ -234,6 +234,8 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	_rover.steer_glitch_changed.connect(_hud.set_glitch)
+	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
 	# Back from the ruin or The Maybe, leave the rover where it was parked.
 	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
@@ -1114,10 +1116,26 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(errand, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), errand, caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
+
+
+## The errand's hint, or "" for the host while something else on screen already names that
+## step's key: one prompt for one action, on the keyboard and on a pad. Picking up and fitting
+## have the floating label. Getting in has the walkers' caption, which walker_caption() drops
+## in turn while the floating label says it.
+func tractor_hint_line() -> String:
+	var line: String = GameState.tractor_hint(GameState.local_player_id)
+	if line == "" or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+		return line
+	if GameState.tractor_job == GameState.TRACTOR_JOB_BOARD:
+		return "" if _walkers.hint() == "%s: %s" % [Controls.prompt(&"get_out_in"), FarmWalkers.GET_IN_CAPTION] else line
+	if _verb_prompt == null or not _verb_prompt.visible:
+		return line
+	var target: Dictionary = _tractor_target()
+	return "" if not target.is_empty() and target == verb_target() else line
 
 
 ## The walkers' caption line, or "" when the world prompt on screen already says the

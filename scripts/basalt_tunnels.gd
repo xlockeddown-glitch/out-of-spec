@@ -772,6 +772,7 @@ func _tell_hub() -> void:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		BASALT:
 			_hud.push_log("LOOSE BASALT: press %s to drill it clear (%d crystal ore)." % [Controls.prompt(&"interact"), ZoneDepth.BASALT_CLEAR_ORE])
+			_tell_tip(&"basalt")
 		CAMP:
 			_tell_camp()
 
