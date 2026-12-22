@@ -240,13 +240,54 @@ static func offer(farm: Node, day: int) -> void:
 	farm.recal_changed.emit()
 
 
-## What was calibrated with a standard that has since been adjusted without a traceable one. That
-## standard's next as-found says nothing about the time before the adjustment, so no recall
-## could ever clear or catch these: they are suspect as they stand.
+## The calibrations nothing can vouch for once `standard_id` has been adjusted without a traceable
+## one: those made with it on `certificate`, the one it held then, and what was made on the
+## certificates that came of them. Its next as-found says nothing about the time before the
+## adjustment, so no recall could ever clear or catch these: they are suspect as they stand.
+## A certificate comes before the work done on it, so one pass through the log follows the chain.
+static func unproven(farm: Node, standard_id: String, certificate: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if certificate.is_empty():
+		return out
+	var lost: Array[String] = [str(certificate["id"])]
+	for record: Dictionary in farm.cal_log:
+		if not farm._is_judgeable_cal_record(record) or not record.get("traceable", false):
+			continue
+		var on: String = str(record.get("standard_certificate", ""))
+		# A record too old to name its certificate goes by its day, as in GameState.recall().
+		if on in lost or (on == "" and record["standard_id"] == standard_id and int(record["day"]) >= int(certificate["day"])):
+			out.append(record)
+			if str(record.get("certificate", "")) != "":
+				lost.append(record["certificate"])
+	return out
+
+
+## The instruments whose present papers are one of these `records`, in service or not. One that
+## has been calibrated since is not among them.
+static func resting_on(farm: Node, records: Array[Dictionary]) -> Array[String]:
+	var latest: Dictionary = {}
+	for record: Dictionary in records:
+		latest[record["instrument_id"]] = record
+	var out: Array[String] = []
+	for id: String in latest:
+		var sensor: DriftingSensor = farm.get_sensor(id)
+		if sensor == null:
+			continue
+		if is_same(farm._last_traceable_record(id), latest[id]) if sensor.role != "standard" \
+				else (farm.certificates.get(id, {}) as Dictionary).get("id", "") == latest[id].get("certificate"):
+			out.append(id)
+	return out
+
+
+## What rests on a standard that is adjusted like that now, and is not suspect yet.
 static func no_evidence(farm: Node) -> Array[String]:
+	var lost: Array[Dictionary] = []
+	for id: String in farm.standard_ids():
+		if farm._untraceable_since_cal.has(id):
+			lost.append_array(unproven(farm, id, farm.certificates.get(id, {})))
+	var resting: Array[String] = resting_on(farm, lost)
 	return (farm.unit_ids() + farm.standard_ids()).filter(func(id: String) -> bool:
-		var above: String = rests_on(farm, id)
-		return above != "" and farm._untraceable_since_cal.has(above) and not farm.suspect_units.has(id))
+		return id in resting and not farm.suspect_units.has(id))
 
 
 ## What accepting hangs a tag on: everything overdue or suspect.

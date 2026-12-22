@@ -431,6 +431,8 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 				state[id] = closed
 				return true
 			return false
+		if owner == "" and giver_is_busy(farm, quest, state, present):
+			return false
 		state[id] = _accepted(farm, quest, present, owner)
 		if owner == "" and id == "terracotta_knee":
 			farm.catch_species(id, farm.ORIN_ORIGIN)
@@ -1273,6 +1275,33 @@ static func npc_gate_problem(key: String, gate: Variant, character: Dictionary =
 
 
 ## Host: start a validated explicit offer with the usual counting baselines.
+## Givers who hand out one story quest at a time.
+const ONE_AT_A_TIME: Array[String] = ["bram"]
+
+
+## True when this farm story quest must wait: its giver gives one at a time, and has another story
+## quest under way, or one listed before it (the older) that is offered and not yet taken. The
+## older one is taken first, and this one on the next offering look after it is done.
+static func giver_is_busy(farm: Node, quest: Dictionary, state: Dictionary, present: Array[String]) -> bool:
+	var giver: String = str(quest.get("giver", ""))
+	if not giver in ONE_AT_A_TIME or str(quest.get("kind", "")) != "story":
+		return false
+	var older: bool = true
+	for other: Dictionary in quests():
+		if str(other["id"]) == str(quest["id"]):
+			older = false
+			continue
+		if str(other.get("giver", "")) != giver or str(other.get("kind", "")) != "story" \
+				or str(other.get("scope", SCOPE_FARM)) != SCOPE_FARM or other.get("accept", false) or data_problem(other) != "":
+			continue
+		if state.has(str(other["id"])):
+			if int((state[str(other["id"])] as Dictionary)["done"]) < 0:
+				return true
+		elif older and is_offered(farm, other, present, ""):
+			return true
+	return false
+
+
 static func accept_offer(farm: Node, quest: Dictionary, owner: String) -> void:
 	var present: Array[String] = [owner]
 	var own: Dictionary = farm.player_quest_state.get_or_add(owner, {})

@@ -667,9 +667,12 @@ func set_drift(drift_deg: float, band: int) -> void:
 			_set_status("OUT OF TOLERANCE", COLOR_FAIL)
 
 
-func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gossamer: String = "", gossamer_up: bool = true) -> void:
+func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gossamer: String = "", gossamer_up: bool = true, silk_word: String = "") -> void:
 	var base: String = "RELAY: STOCK TRANSCEIVER" if not slotted \
 			else "RELAY: DAMAGED SILK" if damaged else "RELAY: OPTICAL SILK"
+	# The same word the dome's panel and the loom use: "tired" or "nearly spent" once it has faded.
+	if slotted and silk_word in ["tired", "nearly spent"]:
+		base += ", " + silk_word.to_upper()
 	_relay_status_label.text = base if gossamer == "" else "%s · %s" % [base, gossamer]
 	var color: Color = ScopeTheme.INK_MUTED if not slotted else COLOR_WARN if damaged else ScopeTheme.TEAL
 	if gossamer != "" and not gossamer_up:

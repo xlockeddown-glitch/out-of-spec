@@ -440,12 +440,28 @@ func _job(key: String) -> void:
 	var args: Array = []
 	if parts.size() > 1:
 		args = [int(parts[1]) if parts[0] in ["odd", "bag", "turn"] else parts[1]]
-	var answer: Variant = await FarmCommands.request(StringName("hut_" + parts[0]), args)
+	var answer: Variant = await _ask(parts[0], args)
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	_refresh()
+
+
+## Each job by its whole name, so that tests/test_farm_commands.gd can see that a screen asks for it.
+func _ask(job: String, args: Array) -> Variant:
+	match job:
+		"start": return await FarmCommands.request(&"hut_start", args)
+		"lever": return await FarmCommands.request(&"hut_lever", args)
+		"scale": return await FarmCommands.request(&"hut_scale", args)
+		"odd": return await FarmCommands.request(&"hut_odd", args)
+		"sum": return await FarmCommands.request(&"hut_sum", args)
+		"bag": return await FarmCommands.request(&"hut_bag", args)
+		"fan": return await FarmCommands.request(&"hut_fan", args)
+		"turn": return await FarmCommands.request(&"hut_turn", args)
+		"mark": return await FarmCommands.request(&"hut_mark", args)
+		"door": return await FarmCommands.request(&"hut_door", args)
+	return ""
 
 
 func _changed() -> void:

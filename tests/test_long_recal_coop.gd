@@ -105,3 +105,33 @@ func test_a_late_guest_sees_how_far_it_is() -> String:
 		var late: Node = _join()
 		return "" if late != null and late.commands.state.recal_state == farm.recal_state \
 			and RecoveryChain.phone_text(late.commands.state) == RecoveryChain.phone_text(farm) else "A late guest should see it.")
+
+
+## The guest zeroes the gauge against an overdue controller, then against a good one. Both see
+## what that costs, and the guest's bench has the papers its warning goes by.
+func test_a_guest_loses_a_standards_evidence() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var gauge: String = "reference_gauge"
+		var above: String = "pressure_controller"
+		var tire: String = "rover_tire_pressure"
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(Recal.DAY, 8.0)
+		for id: String in [gauge, above]:
+			farm.owned_standards[id] = Recal.today()
+		Recal.in_order(farm)
+		_in_dome(farm)
+		farm.get_sensor(above).cal_due_day = Recal.today() - 1
+		if not _synced(guest) or copy.standard_problem(above) != "overdue" or copy._untraceable_since_cal.has(gauge) \
+				or copy.certificates.get(gauge, {}).get("day") != Recal.today():
+			return "The guest should see the papers: '%s'" % copy.standard_problem(above)
+		var first: Variant = _ask(guest, &"calibrate_at_bench", [gauge])
+		if first.get("refused", false) or first.traceable or not _synced(guest) or not copy._untraceable_since_cal.has(gauge):
+			return "It is adjusted, and the guest knows: %s" % [first]
+		farm.oirm_calibrate(above, Recal.today())
+		if not _synced(guest) or not (_ask(guest, &"calibrate_at_bench", [gauge]) as Dictionary).get("traceable", false) or not _synced(guest):
+			return "Against a good controller it is a calibration."
+		if not farm.suspect_units.has(tire) or not _both(func() -> bool: return copy.suspect_units == farm.suspect_units):
+			return "Both see the suspects: %s, %s" % [farm.suspect_units, copy.suspect_units]
+		if not copy._last_traceable_record(tire).get("suspect", false):
+			return "And the record says so on the guest's screen."
+		return "" if copy.phone_log.any(func(said: Variant) -> bool: return str(said).contains("as-found is lost")) else "And the phone.")

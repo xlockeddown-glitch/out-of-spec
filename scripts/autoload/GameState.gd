@@ -725,6 +725,9 @@ var vent_spider_lost_day: int = 0
 var pack_wrapped: bool = false
 ## The day her rules were told (host only, not saved).
 var _vent_spider_told_day: int = 0
+## The farm day the square turnips' corners were last told (not saved): the farm scene loads again
+## the same day and must not say it twice.
+var corners_told_day: int = -1
 var rover_lights: bool = true
 ## The Lava Tubes beacon spots (LavaHub.SPOTS) that have one, in the order they
 ## were placed. Shared by the farm.
@@ -839,6 +842,10 @@ var last_cal_records: Dictionary = {}
 ## traceable calibration. The next bench pass then can't lengthen the interval,
 ## so a remote zero can't hide a FAIL from the interval logic.
 var _untraceable_since_cal: Dictionary = {}
+## Robot sensors whose lost as-found left work suspect just now, with the instruments to redo, until
+## one line has said so (_post_lost_robot_work). While the robots' cards run it waits for them all.
+var _lost_robot_work: Dictionary[String, Array] = {}
+var _cards_running: bool = false
 
 # --- OIRM and traceability (milestone 2) ---
 ## standard_id -> its current OIRM certificate (see _issue_certificate).
@@ -1727,7 +1734,7 @@ const NOT_SAVED: Array[String] = [
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
 	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_pad_problems", "_fuel_dips",
+	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
@@ -1735,7 +1742,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
-	"_vent_spider_told_day",
+	"_vent_spider_told_day", "corners_told_day",
 ]
 
 
@@ -2230,6 +2237,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for record: Dictionary in data["cal_log"]:
 		if not record.get("as_found_in_tolerance") is bool or not record.get("traceable", true) is bool or not record.get("performed_by", "") is String or not record.get("standard_problem", "") is String:
 			return "'cal_log' has an entry with a field missing."
+		if record.has("performed_name") and not (record["performed_name"] is String and (record["performed_name"] as String).length() <= 64):
+			return "'cal_log' has a bad performed_name."
 		if record.has("cal_initials") and not record["cal_initials"] is String:
 			return "'cal_log' has a bad cal_initials."
 		if record.has("signed_by") and not record["signed_by"] is String:
@@ -2510,6 +2519,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	settle_rover_depth(false)
 	sentinel_sighted = false
 	_vent_spider_told_day = 0
+	corners_told_day = -1
 	player_places.clear()
 	_fish_bites.clear()
 	_coffee_tickets.clear()
@@ -3085,6 +3095,17 @@ func performer_name(performed_by: String) -> String:
 	return CoopUI.player_name(performed_by, self) if performed_by.begins_with("player_") else performed_by
 
 
+## performer_name() for a calibration record: a friend goes by the name they had when they made it, which
+## the record keeps even after the farm forgets them. One from before they chose a name, or from before
+## records kept names, says what they are called now.
+func record_performer_name(record: Dictionary) -> String:
+	var by: String = str(record.get("performed_by", ""))
+	var written: String = str(record.get("performed_name", ""))
+	if by == local_player_id or written in ["", by.replace("_", " ").to_upper()]:
+		return performer_name(by)
+	return written
+
+
 ## Uncertainty budget for calibrating `instrument_id` against its standard
 ## right now (see CalUncertainty.budget). Empty if it has no standard.
 ## `player_id` is the operator; "" means the local player. With `by_robot` a
@@ -3324,9 +3345,10 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var previous_interval: int = sensor.cal_interval_days
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
 	var enough_service: bool = days_in_service >= ceili(previous_interval / 2.0)
+	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
 	if not traceable:
 		_untraceable_since_cal[instrument_id] = true
-	elif _untraceable_since_cal.has(instrument_id):
+	elif was_adjusted:
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
 	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
@@ -3384,6 +3406,9 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# Only a graded row has the key (Good or better), so any other row is as it was.
 	if MinigameScore.is_graded(played):
 		record["grade"] = MinigameScore.grade_name(played)
+	# The name they go by now, for when the farm has forgotten them.
+	if robot_id == "" and performed_by.begins_with("player_"):
+		record["performed_name"] = CoopUI.player_name(performed_by, self)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)
 	FormC1.calibrated(self, record, robot_id, tried)
@@ -3392,13 +3417,15 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	if use_standard and robot_id == "" and performed_by != MANAGER_ID:
 		_note_field_calibration(performed_by)
 	if sensor.role == "standard" and traceable:
-		_certify_on_bench(record)
+		_certify_on_bench(record, was_adjusted)
 	if traceable:
 		_lift_tag(instrument_id, "Calibrated")
 		CertaintyCase.peel(self, record)
 		if wore_sticker:
 			CollapseCase.redone(self, record)
 	_recall_after_robot_failure(record)
+	if was_adjusted:
+		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
 	Pairing.after_calibration(self, record)
@@ -3416,8 +3443,9 @@ func _note_field_calibration(who: String, depth: int = depth_of(who)) -> void:
 
 
 ## A traceable bench calibration of a standard: it gets an in-house certificate,
-## and an out-of-tolerance as-found starts a recall, as at OIRM.
-func _certify_on_bench(record: Dictionary) -> void:
+## and an out-of-tolerance as-found starts a recall, as at OIRM. `was_adjusted`: it had been
+## adjusted without a traceable standard since its last certificate.
+func _certify_on_bench(record: Dictionary, was_adjusted: bool) -> void:
 	var id: String = record["instrument_id"]
 	var previous: Dictionary = certificates.get(id, {})
 	var cert: Dictionary = _issue_certificate(id, record["day"], record["as_found"], record["as_left"], false, IN_HOUSE, "IH")
@@ -3435,7 +3463,9 @@ func _certify_on_bench(record: Dictionary) -> void:
 		if title != "":
 			cert["cert_title"] = title
 	record["certificate"] = cert["id"]
-	if not cert["as_found_in_tolerance"]:
+	if was_adjusted:
+		_recall_unproven(id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(id, record["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 
@@ -5820,6 +5850,8 @@ const JOB_WEARS: Dictionary[String, Array] = {
 ## A robot's silk is counted under this and the species in action_counts, for the player who
 ## added the card, until the next 06:00 (_post_robot_silk): saved with them, no XP, no quest.
 const ROBOT_SILK_COUNT: String = "robot_silk_today:"
+## The most spools the farm's robots take from one tank from one 06:00 to the next [PLACEHOLDER].
+const ROBOT_SPOOLS_A_TANK: int = 1
 ## How many tanks the morning's silk line names [PLACEHOLDER].
 const ROBOT_SILK_NAMES: int = 4
 ## A "due" card starts this many days before its instrument is due [PLACEHOLDER].
@@ -5905,8 +5937,8 @@ func add_robot_calibrate_card(robot_id: String, target: String, trigger: String 
 	return ""
 
 
-## Adds a COLLECT SPOOL card: the robot picks up the silk of every dome tank, each
-## spool once it is ready. Returns "" or why not.
+## Adds a COLLECT SPOOL card: each morning the robot goes round the dome's tanks, for
+## ROBOT_SPOOLS_A_TANK from each. Returns "" or why not.
 func add_robot_collect_card(robot_id: String, player_id: String = "") -> String:
 	if player_id == "":
 		player_id = local_player_id
@@ -6050,7 +6082,7 @@ func robot_card_text(card: Dictionary) -> String:
 		job = "COLLECT SPOOL"
 	match card["trigger"]:
 		"spool":
-			return job + " from any tank when it is ready"  # [PLACEHOLDER]
+			return job + " from each tank once a day, from 06:00"  # [PLACEHOLDER]
 		"soil":
 			return job + " when the soil reads off target"
 		"due":
@@ -6089,6 +6121,7 @@ func _latest_day_at(hour: int) -> int:
 ## Each released robot runs the first card whose trigger holds. It needs no
 ## line of sight for that.
 func _run_robot_cards() -> void:
+	_cards_running = true
 	for id: Variant in robots:
 		if robots[id]["state"] != "released":
 			continue
@@ -6113,6 +6146,8 @@ func _run_robot_cards() -> void:
 					_robot_water(str(id), card["added_by"])
 			_update_interlock(str(id))
 			break
+	_cards_running = false
+	_post_lost_robot_work()
 
 
 ## Just before 06:00: what a review plan left waiting and can wait no longer (JigProposal).
@@ -6302,20 +6337,30 @@ func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: 
 
 ## The tank a robot empties next: "main" for the dome's first tarantula, else the first
 ## caught one whose spool is ready, in the order they moved in. "" when there is none.
+## All robots share the day's round: a tank that has given its ROBOT_SPOOLS_A_TANK waits for
+## the next 06:00, and one with nothing ready at 06:00 is visited once it has.
 ## Orin's Terracotta Knee asks for a spool the player collects, so while that step is open
 ## robots leave her tank alone.
 func _robot_spool_tank() -> String:
-	if is_spool_ready():
+	if is_spool_ready() and _robot_silk_today(String(dome_species_id)) < ROBOT_SPOOLS_A_TANK:
 		return "main"
 	for id: Variant in enclosures:
-		if is_enclosure_spool_ready(str(id)) and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
+		if is_enclosure_spool_ready(str(id)) and _robot_silk_today(str(id)) < ROBOT_SPOOLS_A_TANK and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
 				and not "collect" in quest_state[TERRACOTTA_KNEE]["steps_done"]):
 			return str(id)
 	return ""
 
 
+## The spools all robots took from this spider's tank since 06:00.
+func _robot_silk_today(species: String) -> int:
+	var count: int = 0
+	for who: Variant in action_counts:
+		count += int((action_counts[who] as Dictionary).get(ROBOT_SILK_COUNT + species, {}).get("count", 0))
+	return count
+
+
 ## COLLECT SPOOL: the robot picks up one ready spool for the farm. Not reported one by
-## one: there can be many a day (_post_robot_silk says it once). A grip that is out of
+## one: there is one for every tank (_post_robot_silk says it once). A grip that is out of
 ## tolerance, which works only with the interlock overridden, may damage it (section 3.4).
 func _robot_collect(robot_id: String, player_id: String) -> void:
 	var tank: String = _robot_spool_tank()
@@ -6334,7 +6379,7 @@ func _robot_collect(robot_id: String, player_id: String) -> void:
 
 
 ## 06:00: one line on the silk the robots brought in during the day that ended, and from
-## whom, or nothing. The day's counts are then taken out, so they are never a lifetime's.
+## whom, or nothing. The day's counts are then taken out, which starts the next round.
 func _post_robot_silk() -> void:
 	var by_species: Dictionary[String, int] = {}
 	for who: Variant in action_counts:
@@ -8138,9 +8183,11 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE", cert["due_day"]])
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
-	_untraceable_since_cal.erase(standard_id)
+	var was_adjusted: bool = _untraceable_since_cal.erase(standard_id)
 	_lift_tag(standard_id, "Certified at OIRM")
-	if not cert["as_found_in_tolerance"]:
+	if was_adjusted:
+		_recall_unproven(standard_id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 	return cert
@@ -8343,6 +8390,25 @@ func _recall_and_post(standard_id: String, standard_error: float, since_day: int
 		flagged.size(), instrument_name(standard_id, true), (": " + ", ".join(names)) if not names.is_empty() else ""])
 
 
+## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
+## is of that adjustment, so it can neither clear nor recall what was calibrated with it on the
+## `previous` certificate: all of that is suspect (RecoveryChain.unproven), whatever the as-found.
+## What is suspect already keeps its day and is not told again.
+func _recall_unproven(standard_id: String, previous: Dictionary) -> void:
+	var records: Array[Dictionary] = RecoveryChain.unproven(self, standard_id, previous)
+	for record: Dictionary in records:
+		if not record.get("suspect", false):
+			record["suspect"] = true
+			record["recalled_by"] = standard_id
+	var names: PackedStringArray = []
+	for id: String in RecoveryChain.resting_on(self, records):
+		if not suspect_units.has(id):
+			suspect_units[id] = GameClock.get_day_index()
+			names.append(instrument_name(id))
+	if not names.is_empty():
+		post_phone(RecoveryChain.line("lost_evidence") % [instrument_name(standard_id), SP811.integer(int(previous["day"])), ", ".join(names)])
+
+
 ## A robot sensor found out of tolerance, by a traceable calibration, makes every
 ## traceable calibration its robot did since that sensor's last good one suspect
 ## (section 3.4), whether or not its result would change.
@@ -8371,6 +8437,61 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 	post_phone("RECALL: %d calibration(s) %s did since the last good one of its %s are suspect: %s. Redo them before the next audit." % [
 		names.size(), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), ", ".join(names)])
 	robots_changed.emit()
+
+
+## A robot sensor that was adjusted without a traceable standard is good again. Its as-found covers
+## the time since that adjustment and nothing before it, so what the robot calibrated between the
+## sensor's last good calibration and the adjustment is suspect. A failed one has recalled
+## all of it already (_recall_after_robot_failure).
+func _recall_lost_robot_work(record: Dictionary) -> void:
+	var sensor_id: String = record["instrument_id"]
+	var robot_id: String = robot_of(sensor_id)
+	if robot_id == "" or not record["traceable"] or record["result"] == CalUncertainty.FAIL:
+		return
+	var redo: Array[String] = []
+	var before: bool = false
+	# Newest first, from before this record back to the sensor's last good one.
+	for i: int in range(cal_log.size() - 2, -1, -1):
+		var done: Dictionary = cal_log[i]
+		if not _is_judgeable_cal_record(done):
+			continue
+		if done["instrument_id"] == sensor_id:
+			if done.get("traceable", false):
+				break
+			before = true
+			continue
+		if not before or done.get("suspect", false) or not done.get("traceable", false) \
+				or done.get("programmed_by", "") == "" or done.get("performed_by", "") != robot_id:
+			continue
+		done["suspect"] = true
+		done["recalled_by"] = sensor_id
+		if is_same(_last_traceable_record(done["instrument_id"]), done) and not suspect_units.has(done["instrument_id"]):
+			suspect_units[done["instrument_id"]] = record["day"]
+			redo.append(done["instrument_id"])
+	if redo.is_empty():
+		return
+	_lost_robot_work[sensor_id] = redo
+	if not _cards_running:
+		_post_lost_robot_work()
+	robots_changed.emit()
+
+
+## One line for all of them: the robots may calibrate each other's sensors in one go.
+func _post_lost_robot_work() -> void:
+	if _lost_robot_work.is_empty():
+		return
+	var sensor_ids: Array[String] = _lost_robot_work.keys()
+	var redo: Array[String] = []
+	for id: String in sensor_ids:
+		redo.append_array(_lost_robot_work[id])
+	_lost_robot_work.clear()
+	post_phone(RecoveryChain.line("lost_robot" if sensor_ids.size() == 1 else "lost_robots") % [_first_names(sensor_ids), _first_names(redo)])
+
+
+## "Tire gauge, Dome pressure, Steering, Soil probe and 7 more" [PLACEHOLDER].
+func _first_names(ids: Array[String], most: int = 4) -> String:
+	var text: String = ", ".join(ids.slice(0, most).map(func(id: String) -> String: return instrument_name(id)))
+	return text if ids.size() <= most else "%s and %s more" % [text, SP811.integer(ids.size() - most)]
 
 
 ## Reverse traceability (section 1.6). `standard_error` is the standard's as-found
@@ -13853,7 +13974,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
-	if species_id == VentSpider.SPECIES and not pack_wrapped:
+	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot:
 		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }

@@ -34,10 +34,9 @@ var _soil_drop_m: float = 0.0
 const SQUARE_M: float = 0.62
 const SQUARE_LEAVES_UP_M: float = 0.26
 const SQUARE_CHECK_S: float = 0.5
-## What Glitches.corners() last said here, and the farm day it was last told.
+## What Glitches.corners() last said here. The farm day it was last told is GameState.corners_told_day.
 var _corners: String = ""
 var _any_square: bool = false
-var _corners_told_day: int = -1
 
 
 func _ready() -> void:
@@ -65,8 +64,8 @@ func check_corners() -> void:
 	var day: int = GameClock.get_day_index()
 	if Glitches.corners(GameState, day) != _corners:
 		refresh_crops()
-	if _any_square and _corners_told_day != day:
-		_corners_told_day = day
+	if _any_square and GameState.corners_told_day != day:
+		GameState.corners_told_day = day
 		corners_grew.emit(_corners)
 
 

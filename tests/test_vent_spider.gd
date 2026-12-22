@@ -422,6 +422,15 @@ func test_her_first_spool_says_what_it_is_for() -> String:
 		return "")
 
 
+func test_a_robots_spool_does_not_tell_the_player_what_it_is_for() -> String:
+	return _run(func(farm: GameStateScript) -> String:
+		farm.catch_species(SPIDER)
+		farm._tick_enclosures(farm.tank_molt_days(SPIDER) + 0.0001)
+		if not farm.collect_enclosure_spool(SPIDER, "", true) or farm.phone_log.has(VentSpider.WORDS["resin"]):
+			return "A robot's spool said it: %s" % [farm.phone_log]
+		return "")
+
+
 # --- In the tunnels ----------------------------------------------------------------------
 
 ## The real scene, on her level on one of her days.

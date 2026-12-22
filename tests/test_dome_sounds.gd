@@ -370,6 +370,16 @@ func test_the_rover_is_heard_in_the_zones_without_the_farm_above() -> String:
 		return "")
 
 
+## The airlock's refusal sounds like a no below as well as in the dome, and any other phone message like the phone.
+func test_a_refused_airlock_below_is_a_no_and_other_messages_ring() -> String:
+	return _in(TUNNELS, func(_tunnels: Node, sounds: SceneSounds) -> String:
+		var heard: Array[StringName] = _hear(sounds, func() -> void: GameState.phone_message.emit(DomeSounds.AIRLOCK_REFUSED + "Not yet."))
+		if heard != [&"no"]:
+			return "A refused airlock below was heard as %s" % [heard]
+		heard = _hear(sounds, func() -> void: GameState.phone_message.emit("Dispatch: all quiet."))
+		return "" if heard == [&"phone"] else "An ordinary message below was heard as %s" % [heard])
+
+
 func test_every_wav_loads_is_mono_and_keeps_under_the_peak() -> String:
 	for sound: String in ONE_SHOTS + LOOPS:
 		var path: String = "res://assets/sounds/dome_%s.wav" % sound
