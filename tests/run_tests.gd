@@ -16,6 +16,7 @@ const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
 	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
+	"GameState": [&"quest_state", &"player_quest_state"],
 }
 
 ## The look given on the command line: 1 cute, 0 classic, -1 not given.
@@ -103,6 +104,7 @@ func _run_tests() -> void:
 	var failed: int = 0
 	# No suite may write the player's real hazard-hint file (slice 173); loaded at run time like Controls.
 	(load("res://scripts/world/hazard_hints.gd") as GDScript).set(&"path", "user://test_run_hazards_seen.cfg")
+	(load("res://scripts/ui/coop_addresses.gd") as GDScript).set(&"path", "user://test_run_coop_addresses.cfg")
 	# Nor the player's real settings file (slice 195).
 	(load("res://scripts/game_settings.gd") as GDScript).set(&"path", "user://test_run_settings.cfg")
 	DirAccess.remove_absolute("user://test_run_settings.cfg")
@@ -142,6 +144,7 @@ func _run_tests() -> void:
 		return
 	failed += await _guard_probe(OS.get_environment("RUNNER_SELFTEST") == "1")
 	# Some tests move the game clock, tie it to a pretend host or leave a player on foot.
+	# Moving the clock past a morning also hands the live farm its new quests.
 	# Every file starts from the same state, so its results don't depend on which files
 	# ran before it (the gate runs them in groups).
 	var start: Dictionary = {}

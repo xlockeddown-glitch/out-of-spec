@@ -59,7 +59,7 @@ Known limit: a co-op guest's ladder jump is 4 m at once, which the host's speed 
 ### Hooks left open
 
 - Slice 319 skills are wired: `WalkAreaScene._skill_xp` gives 1 XP each for Spelunking (a level entered), Navigation (a new level by ladder), Suit Ops (a refill), Electrics (a valve door), Bypass (a switch or plate door), Scavenging (a cache) and Archaeology (a rare standard or decor). Their training tables in `data/skills.json` are still empty (slice 319 leaves them to the on-foot slices) [PLACEHOLDER].
-- `TODO(327)`: `GameState._rare_find_hook` does nothing for a cache's `find` ("pet_rare") until the taming slice grants the pet.
+- Done in slice 327: `GameState._rare_find_hook` grants the pet for a cache's `find` ("pet_rare").
 
 ## Left for later slices
 

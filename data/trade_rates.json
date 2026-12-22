@@ -19,16 +19,21 @@
     { "id": "walk_collectibles/hydro_tomato", "display_name": "Tray Tomato", "value": 8 },
     { "id": "walk_collectibles/hydro_berries", "display_name": "Tray Berries", "value": 12 },
     { "id": "walk_collectibles/hydro_peppers", "display_name": "Tray Peppers", "value": 16 },
-    { "id": "walk_collectibles/hydro_melon", "display_name": "Tray Melon", "value": 22 }
+    { "id": "walk_collectibles/hydro_melon", "display_name": "Tray Melon", "value": 22 },
+    { "id": "walk_collectibles/ice_salt", "display_name": "Ice Salt", "value": 20 },
+    { "id": "walk_collectibles/crisp_crumb", "display_name": "Crisp Crumb", "value": 6 }
   ],
   "lines": [
     { "id": "sell_greens", "kind": "sell", "good": "walk_collectibles/hydro_greens", "min_level": 1, "source": "trade_sell_greens" },
     { "id": "buy_stone", "kind": "buy", "good": "stone", "min_level": 6, "source": "trade_buy_stone" },
     { "id": "sell_ore", "kind": "sell", "good": "crystal_ore", "min_level": 11, "source": "trade_sell_ore" },
     { "id": "barter_ore_ice", "kind": "barter", "good": "crystal_ore", "get": "walk_collectibles/ice_shard", "min_level": 16, "source": "trade_barter_ore_ice" },
+    { "id": "barter_ore_salt", "kind": "barter", "good": "crystal_ore", "get": "walk_collectibles/ice_salt", "min_level": 16, "source": "trade_barter_ore_ice" },
+    { "id": "barter_greens_seed", "kind": "barter", "good": "walk_collectibles/hydro_greens", "get": "walk_collectibles/seed_stock", "min_level": 16, "source": "trade_barter_ore_ice" },
     { "id": "sell_herb", "kind": "sell", "good": "walk_collectibles/hydro_herb", "min_level": 21, "source": "trade_sell_herb" },
     { "id": "buy_nutrient", "kind": "buy", "good": "walk_collectibles/nutrient_pack", "min_level": 26, "source": "trade_buy_nutrient" },
     { "id": "barter_greens_stone", "kind": "barter", "good": "walk_collectibles/hydro_greens", "get": "stone", "min_level": 31, "source": "trade_barter_greens_stone" },
+    { "id": "barter_greens_crumb", "kind": "barter", "good": "walk_collectibles/hydro_greens", "get": "walk_collectibles/crisp_crumb", "min_level": 31, "source": "trade_barter_greens_stone" },
     { "id": "sell_beans", "kind": "sell", "good": "walk_collectibles/hydro_beans", "min_level": 36, "source": "trade_sell_beans" },
     { "id": "buy_seed", "kind": "buy", "good": "walk_collectibles/seed_stock", "min_level": 41, "source": "trade_buy_seed" },
     { "id": "barter_herb_nutrient", "kind": "barter", "good": "walk_collectibles/hydro_herb", "get": "walk_collectibles/nutrient_pack", "min_level": 46, "source": "trade_barter_herb_nutrient" },

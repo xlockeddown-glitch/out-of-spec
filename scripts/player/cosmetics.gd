@@ -215,7 +215,6 @@ static func player_title(farm: Node, player_id: String = "") -> String:
 
 ## Formatted name tag text for co-op (character name or player id, plus title if reached).
 static func name_tag_text(farm: Node, player_id: String) -> String:
-	var chosen: String = str(farm.loadout_of(player_id).get("name", "")).strip_edges()
-	var base: String = chosen if chosen != "" else player_id.replace("_", " ").to_upper()
+	var base: String = CoopUI.player_name(player_id, farm)
 	var title: String = player_title(farm, player_id)
 	return "%s · %s" % [base, title] if title != "" else base

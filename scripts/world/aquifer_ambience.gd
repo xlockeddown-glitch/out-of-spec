@@ -1,7 +1,7 @@
 class_name AquiferAmbience
 extends Node3D
 ## Purely cosmetic, local-only atmosphere for the Flooded Aquifer (slice 174):
-## ceiling water drips near the player and a depth-scaled water-sound hook.
+## ceiling water drips near the player and a depth-scaled dripping sound.
 ## Never synced over co-op and never written to saves.
 
 ## [PLACEHOLDER] Ambience strength (0.0..1.0) by aquifer depth (0 = hub, 1..6 = depths).
@@ -14,7 +14,9 @@ const DRIP_CEILING_Y: float = 3.0
 const DRIP_EXTENTS := Vector3(7.0, 0.2, 7.0)
 const DRIP_LIFETIME_S: float = 0.7
 
-## [PLACEHOLDER] Water-sound hook tuning (AudioStreamPlayer stream left null until audio lands).
+## Made by tools/soundgen/build_farm_sounds.py.
+const DRIPS_LOOP: AudioStream = preload("res://assets/sounds/farm_drips.wav")
+## [PLACEHOLDER] Water-sound tuning.
 const MUTE_VOLUME_DB: float = -80.0
 const MIN_VOLUME_DB: float = -24.0
 const MAX_VOLUME_DB: float = -8.0
@@ -129,8 +131,7 @@ func _build_drips() -> void:
 func _build_audio() -> void:
 	_audio = AudioStreamPlayer.new()
 	_audio.name = "WaterAmbience"
-	# [PLACEHOLDER] No water ambient .ogg/.wav exists in assets/ yet; stream stays null as the hook.
-	_audio.stream = null
+	_audio.stream = DRIPS_LOOP
 	_audio.volume_db = MUTE_VOLUME_DB
 	_audio.pitch_scale = 1.0
 	add_child(_audio)
@@ -157,7 +158,7 @@ func refresh() -> void:
 		else:
 			_audio.volume_db = lerpf(MIN_VOLUME_DB, MAX_VOLUME_DB, strength)
 			_audio.pitch_scale = lerpf(MAX_PITCH_SCALE, MIN_PITCH_SCALE, strength)
-			if _audio.stream != null and not _audio.playing:
+			if _audio.is_inside_tree() and not _audio.playing:
 				_audio.play()
 
 
