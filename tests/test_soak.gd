@@ -211,6 +211,41 @@ func test_a_walk_ins_job_is_not_a_quest_that_went_missing() -> String:
 	return "" if not "active_jobs" in walk_in and "no_such_quest" in lost else "Got %s and %s" % [walk_in, lost]
 
 
+## The commands a farmer asked for, with nobody to carry them out.
+class Heard extends Node:
+	var asked: Array = []
+
+	func request(action: StringName, arguments: Array = []) -> Variant:
+		asked.append([action, arguments])
+		return ""
+
+
+## Without the round a machine's spiders wait by a dry dish and spin a tenth slower than a careful player's.
+func test_a_farmer_does_the_spider_round() -> String:
+	var care: Dictionary = GameState.spider_care
+	var days: float = GameClock.elapsed_days
+	var heard := Heard.new()
+	var farmer: RefCounted = Farmer.new()
+	farmer.start("host", Farmer.CAREFUL, heard, _words(), 1)
+	GameClock.elapsed_days = 40.0
+	var fresh: Dictionary = {}
+	for tank: String in SpiderCare.tanks(GameState):
+		fresh[tank] = 40.0
+	GameState.spider_care = { "fed": fresh.duplicate(), "water": 40.0, "eats": {}, "loose": {} }
+	await farmer.spider_round()
+	var problem: String = "" if heard.asked.is_empty() else "Nobody is hungry or thirsty, yet the farmer did %s." % [heard.asked]
+	fresh[SpiderCare.ON_SHOW[0]] = 40.0 - SpiderCare.num("feed_days")
+	GameState.spider_care = { "fed": fresh, "water": 40.0 - SpiderCare.num("water_days"), "eats": {}, "loose": {} }
+	await farmer.spider_round()
+	var want: Array = [[&"feed_spider", [SpiderCare.ON_SHOW[0]]], [&"fill_dishes", []]]
+	if problem == "" and heard.asked != want:
+		problem = "The hungry one gets a roach and the dishes are filled, got %s." % [heard.asked]
+	GameState.spider_care = care
+	GameClock.elapsed_days = days
+	heard.free()
+	return problem
+
+
 func _new_farm_data() -> Dictionary:
 	var farm: Node = _farm()
 	var data: Dictionary = farm.farm_to_dict()

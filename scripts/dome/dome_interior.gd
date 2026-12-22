@@ -369,11 +369,12 @@ func _build_odalys_mug() -> void:
 	add_child(_odalys_mug)
 
 
-## Slice 326: the aquaponics tank you can fish in [PLACEHOLDER spot and look].
+## Slice 326: the aquaponics tank you can fish in [PLACEHOLDER spot and look]. It stands at the front of
+## the middle aisle, by itself (tests/test_dome_props.gd): nothing else is within 0.6 m of it.
 func _build_fish_tank() -> void:
 	var tank := Node3D.new()
 	tank.name = "FishTank"
-	tank.position = Vector3(-2.2, 0.0, -2.4)
+	tank.position = Vector3(0.1, 0.0, 3.08)
 	var body := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 0.6, 0.6)
@@ -382,10 +383,17 @@ func _build_fish_tank() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.30, 0.65, 0.95, 0.6)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Lit from inside, or it reads as a mat on the floor where Dr. Lin's shadow falls on it.
+	mat.emission_enabled = true
+	mat.emission = mat.albedo_color
+	mat.emission_energy_multiplier = 0.35
 	body.material_override = mat
 	tank.add_child(body)
-	# Solid, so nobody walks through it (the nearest props, the loom at x -3.95 and the
-	# bench at z 0, are more than half a metre clear of its 1.0 x 0.6 m footprint).
+	var sign: Label3D = LabFloor.station_sign("FISH TANK", Vector3(0.0, 0.75, 0.0), ScopeTheme.INK)  # [PLACEHOLDER]
+	sign.pixel_size *= 0.7  # nearer to the camera than the others
+	tank.add_child(sign)
+	# Solid, so nobody walks through it. The nearest props, the feeder box and the Terracotta
+	# Knee's stand behind it, are 0.6 m clear of its 1.0 x 0.6 m footprint.
 	var solid := StaticBody3D.new()
 	solid.name = "FishTankSolid"
 	solid.collision_layer = 1

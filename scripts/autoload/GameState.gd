@@ -12150,7 +12150,7 @@ func buy_substrate(id: String, player_id: String = "") -> String:
 		return "Lin does not sell that substrate."
 	var price: int = int(row["price"])
 	if credits < price:
-		return "Needs %d CR; the wallet holds %d." % [price, credits]
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	substrate_stock[id] = substrate_stock.get(id, 0) + 1
 	substrates_changed.emit()
@@ -16162,7 +16162,7 @@ func buy_decor(piece_id: String, player_id: String = "") -> String:
 		return "That is not sold in the house shop."
 	var price: int = int(row.get("price", 0))
 	if credits < price:
-		return "Needs %d CR; the wallet holds %d." % [price, credits]
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	decor_found[piece_id] = decor_stock(piece_id) + 1
 	house_changed.emit()
@@ -16355,7 +16355,7 @@ func upgrade_house(tier: int, player_id: String = "") -> String:
 		return "Needs %s." % BuildingGate.level_text(requires)
 	var price: int = House.TIER_PRICES[tier]
 	if credits < price:
-		return "Needs %d CR; the wallet holds %d." % [price, credits]
+		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	house_state["tier"] = tier
 	house_changed.emit()
