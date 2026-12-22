@@ -34,7 +34,9 @@ func _with_farm(body: Callable, seed_value: int = SEED) -> String:
 
 
 func _stake(farm: GameStateScript) -> Vector2:
-	var seams: Array = ClaimCase.ensure_secret(farm).seams
+	# The seed's own draw, not a salted one, so each run tries the same ground.
+	farm.claim_secret = ClaimCase.draw_secret(farm.world_seed)
+	var seams: Array = farm.claim_secret.seams
 	var seam := Vector2(seams[0][0], seams[0][1])
 	farm.claim_state.stake = { "good": true, "seam": [seam.x, seam.y] }
 	return seam
@@ -263,7 +265,7 @@ func _nearest_in_ring(farm: GameStateScript, seam: Vector2, pad: Dictionary, see
 func test_a_pad_is_found_for_every_fresh_seed() -> String:
 	for seed_value: int in range(1, SWEEP_SEEDS + 1):
 		var check := func(farm: GameStateScript, _walkers: Node) -> String:
-			var seams: Array = ClaimCase.ensure_secret(farm).seams
+			var seams: Array = ClaimCase.draw_secret(seed_value).seams
 			for pair: Array in seams:
 				var seam := Vector2(pair[0], pair[1])
 				farm.claim_state.stake = { "good": true, "seam": [seam.x, seam.y] }
