@@ -6,6 +6,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 const HOST: String = "player_1"
 const GUEST_KEY: String = "abcdef0123456789abcdef0123456789"
@@ -195,8 +196,8 @@ func _count_type(node: Node, class_text: String) -> int:
 # --- Shipped data & repo checks -----------------------------------------------------
 
 func test_both_quests_keepsake_and_dialogue_load_and_validate() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "Expected protocol 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	var old_q: Dictionary = _shipped(OLD_PROPS)
 	var set_q: Dictionary = _shipped(COLONISTS_SET)
 	if old_q.is_empty() or set_q.is_empty():

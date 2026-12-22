@@ -11,6 +11,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
 const ProfileScript: GDScript = preload("res://scripts/autoload/CoopProfile.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const KEY: String = "abcdef0123456789abcdef0123456789"
 const HOST: String = "player_1"
 const ACTION: StringName = &"service_wheels"
@@ -272,7 +273,7 @@ func test_the_meters_are_saved() -> String:
 
 
 func test_no_save_version_or_message_changed() -> String:
-	if SessionScript.PROTOCOL != 145:
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
 		return "The service rides the command path: the protocol pin moved (now %d)." % SessionScript.PROTOCOL
 	if SaveGame.VERSION != 1:
 		return "The meters are a later field: the save version is still 1."

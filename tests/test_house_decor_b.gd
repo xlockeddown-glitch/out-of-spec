@@ -4,6 +4,7 @@ extends RefCounted
 const Fixtures = preload("res://tests/test_house_decor.gd")
 const GameStateScript = Fixtures.GameStateScript
 const CommandsScript = preload("res://scripts/autoload/FarmCommands.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const ME: String = Fixtures.ME
 const OTHER: String = Fixtures.OTHER
 
@@ -71,7 +72,7 @@ func test_guest_request_path_and_sync() -> String:
 	_fixtures._expect(problems, host.house_state, before)
 	_fixtures._expect(problems, Fishing.fish_items(guest_state, OTHER)[0]["id"], fish_id)
 	_fixtures._expect(problems, host.credits, 5000 - 400 - 750 - 1200 - 80 - 65 - int(House.piece("decor_shop_chair")["price"]))
-	_fixtures._expect(problems, CoopSession.PROTOCOL, 145)
+	_fixtures._expect(problems, CoopSession.PROTOCOL, ProtocolPin.EXPECTED)
 	FarmCommands.guest = good_guest
 	guest_cmd.free()
 	host_cmd.free()

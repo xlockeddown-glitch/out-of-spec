@@ -4,6 +4,7 @@ extends RefCounted
 ## Every number is a [PLACEHOLDER].
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST := "player_1"
 const SEED := 424242
 const DEEP: Array[int] = [4, 5, 6]
@@ -352,8 +353,8 @@ func test_a_deep_save_round_trips_and_an_old_save_loads() -> String:
 	var old: GameStateScript = _state(1, false)
 	if old.farm_from_dict(data) != "" or old.is_lift_repaired("lava_tubes", 6) or old.lava_deep_problem() == "":
 		problems.append("An old save was refused or let in below depth 3.")
-	if CoopSession.PROTOCOL != 145:
-		problems.append("The protocol is %d, not 145." % CoopSession.PROTOCOL)
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		problems.append("The protocol is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED])
 	gs.free()
 	back.free()
 	old.free()

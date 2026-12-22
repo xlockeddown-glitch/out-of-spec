@@ -5,6 +5,7 @@ extends "res://tests/coop_net.gd"
 const RoversScript: GDScript = preload("res://scripts/autoload/CoopRovers.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const PATH: String = "user://test_earn_tractor.save"
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -71,8 +72,8 @@ func _clean_files() -> void:
 
 
 func test_protocol_is_128_and_the_errand_route_is_real() -> String:
-	if CoopSession.PROTOCOL != 145:
-		return "CoopSession.PROTOCOL is %d, not 145." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "CoopSession.PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 	var gs: GameStateScript = _state()
 	var route: Array[Vector2] = gs.tractor_route()
 	if route.size() < 2:

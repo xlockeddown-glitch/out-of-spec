@@ -4,6 +4,8 @@ extends "res://tests/coop_net.gd"
 ## at 06:00, host-run finds (station data and robot parts), dust penalty and wipe
 ## stop, co-op guest path and sync, save/load, and isolation from other zones/strays.
 
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 
@@ -508,6 +510,6 @@ func test_protocol_and_commands_registered() -> String:
 	for cmd: StringName in [&"enter_phobos_deep", &"leave_phobos_deep", &"take_phobos_find", &"wipe_phobos_dust"]:
 		if not cmd in FarmCommands.ACTIONS or not cmd in FarmCommands.ON_A_MOON:
 			return "%s must be in FarmCommands.ACTIONS and ON_A_MOON." % cmd
-	if CoopSession.PROTOCOL != 145:
-		return "CoopSession.PROTOCOL must be 145, got %d." % CoopSession.PROTOCOL
+	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
+		return "CoopSession.PROTOCOL must be %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
 	return ""

@@ -7,6 +7,7 @@ extends "res://tests/coop_net.gd"
 
 const BedsScript: GDScript = preload("res://scripts/autoload/CoopBeds.gd")
 const ClockScript: GDScript = preload("res://scripts/autoload/GameClock.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -594,7 +595,7 @@ func test_book_expedition_is_a_host_run_command_a_moon_traveller_cannot_use() ->
 
 
 func test_the_protocol_is_48_for_the_new_command_and_row() -> String:
-	return "" if CoopSession.PROTOCOL == 145 else "PROTOCOL is %d, not 145." % CoopSession.PROTOCOL
+	return "" if CoopSession.PROTOCOL == ProtocolPin.EXPECTED else "PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 func test_an_expedition_and_the_open_camp_are_saved_and_an_old_save_loads() -> String:

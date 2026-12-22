@@ -8,6 +8,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
+const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const S1: String = "thirsty_probe"
@@ -149,8 +150,8 @@ func _check_old_farm(commands: Node) -> String:
 	late.free()
 	if not same:
 		return "A guest takes a snapshot with a kept score, and the game is no longer due there: %s %s" % [join_problem, late_entry]
-	if SessionScript.PROTOCOL != 145:
-		return "Expected protocol 145, got %d." % SessionScript.PROTOCOL
+	if SessionScript.PROTOCOL != ProtocolPin.EXPECTED:
+		return "Expected protocol %d, got %d." % [ProtocolPin.EXPECTED, SessionScript.PROTOCOL]
 	var stale: Variant = commands.execute(HOST, BENCH, [PROBE, 100])
 	if not stale is Dictionary or int(stale.get(MinigameScore.RECORD_KEY, 0)) != MinigameScore.SKIPPED or entry[QuestEngine.SCORES] != { "cal": 97 }:
 		return "A later calibration's score counts for nothing and changes no kept score: %s" % [stale]
