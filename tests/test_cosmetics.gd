@@ -480,8 +480,9 @@ func _coat_problem(color: String) -> String:
 		for panel: MeshInstance3D in panels:
 			if (panel.get_active_material(0) as StandardMaterial3D).albedo_color != ScopeTheme.TEAL:
 				problem = "WalkerModel coat panels must use ScopeTheme.TEAL."
-		var left_inner: float = panels[1].position.x + panels[1].mesh.get_aabb().size.x * 0.5
-		var right_inner: float = panels[2].position.x - panels[2].mesh.get_aabb().size.x * 0.5
+		# Real mesh edges: the modelled panels are not centred on their nodes.
+		var left_inner: float = (panels[1].transform * panels[1].mesh.get_aabb()).end.x
+		var right_inner: float = (panels[2].transform * panels[2].mesh.get_aabb()).position.x
 		if right_inner - left_inner < WalkerModel.VOXEL_M - 0.001:
 			problem = "Open-front lab coat must leave at least 1 voxel chest stripe visible."
 	walker.set_coat_color("")
