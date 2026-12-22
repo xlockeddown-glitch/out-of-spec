@@ -175,7 +175,7 @@ func build_vents(vents: Array) -> void:
 		# Dark iron grate slats over the warm glowing fissure [PLACEHOLDER].
 		for z_off: float in [-0.36, 0.0, 0.36]:
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.42, 0.04, 0.10)), Vector3(0.0, 0.10, z_off), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))
-		node.add_child(TunnelLook.label("VENT", Vector3(0.0, 1.5, 0.0)))
+		node.add_child(TunnelLook.warning("VENT", Vector3(0.0, 1.5, 0.0), TunnelLook.CRYSTAL))
 		_vents[str(vent["id"])] = { "vent": vent, "glow": grate }
 
 

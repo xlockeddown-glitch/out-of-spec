@@ -237,6 +237,37 @@ func test_the_nearer_sign_shows_and_keeps_its_place() -> String:
 		return "" if far.shows() else "A hidden sign must take no room.")
 
 
+## A warning keeps its room when a place sign stands nearer, and also when that one was up first.
+func test_a_warning_wins_over_a_nearer_place_sign() -> String:
+	return await _small_world(func(view: Node, _stand: Node3D) -> String:
+		var near := TunnelLook.label("NOTICE BOARD", Vector3(1.0, 0.0, 1.0)) as ZoomLabel
+		view.add_child(near)
+		await _frames(2)
+		if not near.shows():
+			return "With room to itself the place sign must show."
+		var danger := TunnelLook.warning("BAD AIR", Vector3(-1.4, -2.0, -1.4), TunnelLook.BRASS) as ZoomLabel
+		view.add_child(danger)
+		await _frames(2)
+		if not danger.shows() or near.shows():
+			return "A warning must win over a nearer place sign."
+		danger.text = ""
+		await _frames(2)
+		return "" if near.shows() else "A warning with no words must take no room.")
+
+
+## The dangers that carry a sign, and the export's countdown.
+func test_the_dangers_and_the_countdown_are_warnings() -> String:
+	var mine: String = FileAccess.get_file_as_string("res://scripts/world/colony_mine.gd")
+	for words: String in ["BAD AIR", "%s ROCKFALL", "OLD CHARGE"]:
+		if not "TunnelLook.warning(\"%s\"" % words in mine:
+			return "%s is no warning" % words
+	var vents: String = FileAccess.get_file_as_string("res://scripts/world/vent_look.gd")
+	for words: String in ["THIN AIR", "VENT BLAST"]:
+		if not "TunnelLook.warning(\"%s\"" % words in vents:
+			return "%s is no warning" % words
+	return "" if "_count = TunnelLook.warning(" in FileAccess.get_file_as_string("res://scripts/world/export_launch.gd") else "the countdown is no warning"
+
+
 func test_a_sign_follows_the_text_size_at_once() -> String:
 	return await TextSize.new()._at(1.0, func() -> String:
 		return await _small_world(func(view: Node, _stand: Node3D) -> String:

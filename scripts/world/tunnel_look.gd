@@ -136,6 +136,13 @@ static func label(text: String, at: Vector3, color: Color = CRYSTAL) -> Label3D:
 	return node
 
 
+## A sign for a danger or a countdown: no place sign takes its room.
+static func warning(text: String, at: Vector3, color: Color) -> Label3D:
+	var node := label(text, at, color) as ZoomLabel
+	node.warns = true
+	return node
+
+
 ## Builds a chunky steel-post, timber-lintel, stepped knee-brace and brass-gusset
 ## tunnel support arch (visual only, no collision) [PLACEHOLDER].
 static func add_support_arch(parent: Node3D, at: Vector3, span_m: float, height_m: float, rot_y_deg: float = 0.0) -> Node3D:
