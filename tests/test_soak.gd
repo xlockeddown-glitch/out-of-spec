@@ -7,6 +7,7 @@ const Words: GDScript = preload("res://tools/soak_words.gd")
 const Farmer: GDScript = preload("res://tools/soak_farmer.gd")
 const Coop: GDScript = preload("res://tools/soak_coop.gd")
 const Cached: GDScript = preload("res://tools/soak_commands.gd")
+const Late: GDScript = preload("res://tools/soak_late.gd")
 
 
 ## A farm whose save gains a credit each time it is written.
@@ -144,3 +145,74 @@ func test_the_cached_look_up_gives_the_games_own_records() -> String:
 				problem = "%s is looked up differently" % action
 	cached.free()
 	return problem
+
+
+## `late` lifts a farm through the game's own awards, so what it makes is a farm the game would load.
+func test_an_old_farm_made_by_hand_is_one_the_game_takes() -> String:
+	var farm: Node = GameState
+	var kept: Dictionary = farm.farm_to_dict()
+	var clock: float = GameClock.elapsed_days
+	farm.farm_from_dict(_new_farm_data())
+	var who: String = farm.local_player_id
+	var lifted: Dictionary = Late.dress(who)
+	var problem: String = farm.farm_dict_problem(farm.farm_to_dict())
+	var low: Array = Late.LATE_SKILLS.filter(func(skill: String) -> bool: return farm.skill_level(skill, who) < Late.LATE_SKILL)
+	var again: Dictionary = Late.dress(who)
+	var day: int = GameClock.get_day_index()
+	var lab: int = farm.lab_level()
+	farm.farm_from_dict(kept)
+	GameClock.elapsed_days = clock
+	if problem != "":
+		return "The game would refuse the old farm: %s" % problem
+	if not low.is_empty() or lab < Late.LATE_LAB or day < Late.LATE_DAY:
+		return "Not lifted: %s, lab level %d, day %d" % [low, lab, day]
+	if lifted.get("cooking", [0, 0])[0] >= lifted.get("cooking", [0, 0])[1]:
+		return "What was lifted must be told: %s" % [lifted]
+	return "" if again.is_empty() else "A farm that is old enough is left alone: %s" % [again]
+
+
+func test_the_shop_has_less_left_once_something_is_bought() -> String:
+	var kept: Dictionary = GameState.farm_to_dict()
+	GameState.farm_from_dict(_new_farm_data())
+	var who: String = GameState.local_player_id
+	var before: Dictionary = Late.left_to_buy(who)
+	GameState.house_state["tier"] = 1
+	GameState.has_ice_studs = true
+	var after: Dictionary = Late.left_to_buy(who)
+	GameState.farm_from_dict(kept)
+	var gone: Array = before.keys().filter(func(what: String) -> bool: return not after.has(what))
+	gone.sort()
+	var want: Array = ["house " + House.TIER_NAMES[1], "ice studs"]
+	want.sort()
+	return "" if gone == want and before["ice studs"] > 0 else "Gone from the list: %s, not %s" % [gone, want]
+
+
+func test_only_a_base_that_nobody_reads_may_settle_on_a_load() -> String:
+	# presumed_innocent counts its folder from ever, so its base is never taken off.
+	if not Checks.is_idle_base("/quest_state/presumed_innocent/base/folder: 1 -> 0"):
+		return "The base of a step that counts from ever means nothing"
+	for row: String in ["/quest_state/presumed_innocent/shown/folder: 1 -> 0", "/quest_state/no_such_quest/base/folder: 1 -> 0", "/credits: 1 -> 0"]:
+		if Checks.is_idle_base(row):
+			return "%s must count" % row
+	for quest: Dictionary in QuestEngine.quests():
+		for step: Dictionary in quest["steps"]:
+			if not bool(step.get("ever", false)) and Checks.is_idle_base("/quest_state/%s/base/%s: 1 -> 0" % [quest["id"], step["id"]]):
+				return "%s, %s counts from its base" % [quest["id"], step["id"]]
+	return ""
+
+
+func test_a_walk_ins_job_is_not_a_quest_that_went_missing() -> String:
+	var farm: Node = _farm()
+	farm.active_jobs.append({ "id": "x", "quest": CollapseCase.WALK_IN + "73" })
+	var walk_in: String = str(Checks.dangling(farm, _words()))
+	farm.active_jobs[-1]["quest"] = "no_such_quest"
+	var lost: String = str(Checks.dangling(farm, _words()))
+	farm.free()
+	return "" if not "active_jobs" in walk_in and "no_such_quest" in lost else "Got %s and %s" % [walk_in, lost]
+
+
+func _new_farm_data() -> Dictionary:
+	var farm: Node = _farm()
+	var data: Dictionary = farm.farm_to_dict()
+	farm.free()
+	return data
