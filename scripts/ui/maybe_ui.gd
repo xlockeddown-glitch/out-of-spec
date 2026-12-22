@@ -16,6 +16,9 @@ const NEW_CLUE: String = "New clue"  # [PLACEHOLDER]
 const TRY: String = "Try: %s"  # [PLACEHOLDER]
 const WRONG_COSTS: String = "A wrong guess costs an hour. Press again to confirm."  # [PLACEHOLDER]
 
+## Leads this player has read a test for, so their tags go (slice 402). Outlives the screen, but is never saved or sent.
+static var _followed: Array[String] = []
+
 var _view: String
 var _blocked_before: bool
 var _focus_before: Control
@@ -171,6 +174,7 @@ func _refresh() -> void:
 		# Only the board swaps its page; someone reading the wall or the bench keeps their place.
 		if _view == "board":
 			_scroll.scroll_vertical = 0
+	_forget_old_leads(state)
 	var story := MaybeCase.episode(_episode) if _episode != "" and _view != "wall" else {}
 	_heading(state, story)
 	if _view == "wall":
@@ -470,6 +474,33 @@ func _tube(story: Dictionary, book: Dictionary) -> void:
 			_text(card, witness.line, 22)
 
 
+## One wrong card's lead, on this farm, for this player (slice 402).
+static func _lead_key(card_id: String) -> String:
+	return "%d/%s/%s/%s" % [GameState.world_seed, GameState.local_player_id, GameState.maybe_state.open, card_id]
+
+
+## Leads from a closed case or another farm (slice 402).
+static func _forget_old_leads(state: Dictionary) -> void:
+	var current: Array = state.case.get("clues", []).map(_lead_key)
+	_followed.assign(_followed.filter(func(key: String) -> bool: return key in current))
+
+
+## Read a test. Once it works, the leads that pointed at it are followed (slice 402).
+static func _read(test_id: String) -> String:
+	var state: Dictionary = GameState.maybe_state
+	var story := MaybeCase.episode(state.open)
+	var leads: Array[String] = []
+	for id: String in state.case.get("clues", []):
+		if MaybeCase._find(story.causes + story.fixes, id).get("points_to", "") == test_id:
+			leads.append(_lead_key(id))
+	var problem: String = await FarmCommands.request(&"maybe_read", [test_id])
+	if problem == "":
+		for key: String in leads:
+			if key not in _followed:
+				_followed.append(key)
+	return problem
+
+
 func _machine(story: Dictionary, book: Dictionary) -> void:
 	var holder: String = GameState.maybe_holder
 	var other := "Tibby's holding the other end." if holder == "" else "%s is holding the other end." % CoopUI.player_name(holder)
@@ -480,13 +511,14 @@ func _machine(story: Dictionary, book: Dictionary) -> void:
 			_text(_body, _samples(MaybeCase.kinds_of(story, MaybeCase._find(story.tests, last.test)), last), 32, ScopeTheme.TEAL)
 	var leads: Array[String] = []
 	for id: String in book.clues:
-		var card := MaybeCase._find(story.causes + story.fixes, id)
-		leads.append(card.get("points_to", ""))
+		if _lead_key(id) not in _followed:
+			var card := MaybeCase._find(story.causes + story.fixes, id)
+			leads.append(card.get("points_to", ""))
 	for test: Dictionary in story.tests:
 		var row := HBoxContainer.new()
 		_body.add_child(row)
 		row.add_theme_constant_override(&"separation", 20)
-		var button := _button(row, test.id, test.label, _ask.bind(FarmCommands.request.bind(&"maybe_read", [test.id])))
+		var button := _button(row, test.id, test.label, _ask.bind(_read.bind(test.id)))
 		button.custom_minimum_size.x = 370
 		if test.id in leads:
 			var lead := _text(row, NEW_CLUE, 18, RUST)

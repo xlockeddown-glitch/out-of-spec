@@ -66,6 +66,7 @@ var _pad_pointer: DomePadPointer
 var _verb_prompt: VerbPrompt
 var _verb_checks: Dictionary[Clickable, Callable] = {}
 var _toast_left: float = 0.0
+var _tips: TipReturn = TipReturn.new()
 var _seen_trip: bool = false
 var _since_s: float = 0.0
 var _leaving: bool = false
@@ -97,8 +98,12 @@ func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
-		var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
-		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
+		var back: String = _tips.due()  # a toast cut a hint short: it comes back once
+		if back != "":
+			_toast(back)
+		else:
+			var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
+			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
 	if not _seen_trip and not _asking:
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -567,8 +572,24 @@ func _on_hatch() -> void:
 		SceneSwitcher.go_to(PhobosServiceTunnel.SCENE_PATH)
 
 
+## A hazard's first-contact hint (HazardHints), told on a real trip once no other toast is up,
+## so neither hides the other. Safe to ask every frame while the hazard is met.
+func _tell_tip(kind: StringName) -> void:
+	if _toast_left > 0.0 or not _seen_trip:
+		return
+	var back: String = _tips.due()  # a toast cut a hint short: it comes before a new one
+	if back != "":
+		_toast(back)
+		return
+	var tip: String = HazardHints.tell(kind, GameState.local_player_id)
+	if tip != "":
+		_toast(tip)
+		_tips.shown(tip)
+
+
 func _toast(text: String) -> void:
 	if _hint == null:
 		return
+	_tips.replacing(_hint.text, _toast_left, text)
 	_hint.text = text
 	_toast_left = maxf(TOAST_SECONDS, text.length() * 0.04)

@@ -1001,8 +1001,48 @@ func _check_kestrel_open_focus(case_ui: KestrelUI) -> String:
 	case_ui.open()
 	if not _enabled_rows(case_ui).is_empty():
 		return "With every standard owned, every row should be disabled."
+	if _focused(case_ui) != _sling_row(case_ui, GameState.kestrel_spiders()[0]):
+		return "With every standard owned, open() should focus the first sling."
+	case_ui.hide()
+	for id: String in GameState.kestrel_spiders():
+		GameState.catch_species(id)
+	case_ui.open()
 	if _focused(case_ui) != case_ui._close_button:
 		return "With every row disabled, open() should focus CLOSE."
+	return ""
+
+
+func _sling_row(case_ui: KestrelUI, id: String) -> Button:
+	return _find_meta(case_ui._spider_rows, &"standard", id)
+
+
+func test_kestrel_ui_sells_a_sling_with_two_presses() -> String:
+	return await _with_kestrel(_check_kestrel_sling)
+
+
+func _check_kestrel_sling(case_ui: KestrelUI) -> String:
+	var id: String = GameState.kestrel_spiders()[0]
+	GameState.enclosures.erase(id)
+	GameState.lab_gates_kept.clear()
+	GameState.lab_xp = 0
+	case_ui.open()
+	var note: String = GameState.kestrel_spider_note(id)
+	if note == "" or not _sling_row(case_ui, id).text.ends_with(note):
+		return "Below its lab level the sling's row should say so, got '%s'." % _sling_row(case_ui, id).text
+	var refused: String = await _press(_sling_row(case_ui, id))
+	if refused != "" or GameState.is_caught(id) or case_ui._result.text != GameState.kestrel_spider_problem(id):
+		return "Pressing it should give the reason and sell nothing: '%s' %s" % [case_ui._result.text, refused]
+	GameState.lab_gates_kept.assign(GameState.all_lab_gate_ids())
+	case_ui.open()
+	var left: int = GameState.credits - GameState.kestrel_spider_credits(id)  # the sale itself moves the next price
+	refused = await _press(_sling_row(case_ui, id))
+	if refused != "" or GameState.is_caught(id) or not _sling_row(case_ui, id).text.begins_with("PRESS AGAIN TO BUY"):
+		return "The first press should arm the row and buy nothing: '%s' %s" % [_sling_row(case_ui, id).text, refused]
+	refused = await _press(_sling_row(case_ui, id))
+	if refused != "" or not GameState.is_caught(id) or GameState.credits != left:
+		return "The second press should buy the sling: '%s' %s" % [case_ui._result.text, refused]
+	if not _sling_row(case_ui, id).disabled or _color(case_ui._result) != KestrelUI.TEAL or not case_ui._result.text.contains("tank"):
+		return "The bought sling's row should be disabled and the answer say where it is: '%s'." % case_ui._result.text
 	return ""
 
 

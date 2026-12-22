@@ -25,17 +25,19 @@ const VERDICT_UNCLEAR: String = "unclear"
 
 
 ## The block in `cell` of the farm with `world_seed`, or {}: { cell, certified,
-## u, k, true_value, size_index, grade } in degrees. true_value is hidden from the
+## u, k, true_value, size_index, grade } in degrees. A cell of a moon's column
+## (LowExpansionBlocks) always holds one, of the low-expansion material. true_value is hidden from the
 ## player. size_index and grade (0 is best) make it a piece of the GaugeSet; they
 ## are rolled after the angle, so the angle and its true value are as they were.
 ## size_index is the block's first choice only: GaugeSet.pieces moves it to a free size.
 static func at(world_seed: int, cell: Vector2i) -> Dictionary:
 	# Only the old land holds blocks, as it always did; the new ring holds none for now.
-	if not Terrain.in_old_land(cell) or not Terrain.can_dig(cell):
+	var on_moon: bool = LowExpansionBlocks.is_low_expansion(cell)
+	if not on_moon and (not Terrain.in_old_land(cell) or not Terrain.can_dig(cell)):
 		return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:block:%d:%d" % [world_seed, cell.x, cell.y])
-	if rng.randi() % ODDS != 0:
+	if not on_moon and rng.randi() % ODDS != 0:
 		return {}
 	var certified: float = ANGLES_DEG[rng.randi() % ANGLES_DEG.size()]
 	var off: float = clampf(rng.randfn(0.0, U_DEG / K), -U_DEG, U_DEG)

@@ -234,6 +234,7 @@ func _place_boulders() -> void:
 
 
 func _ready() -> void:
+	GameSettings.apply_sound_volume()
 	if CuteLook.enabled():
 		CuteProps.tunnel($WorldView/WorldViewport/World/TunnelMouth)
 		CuteProps.cal_pad(_cal_pad, false)
@@ -241,6 +242,8 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_place_boulders)
 	_place_boulders()
 	_rover.set_rover_id(GameState.rover_for(GameState.local_player_id))
+	_rover.steer_glitch_changed.connect(_hud.set_glitch)
+	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
 	# Back from the ruin or The Maybe, leave the rover where it was parked.
 	if ColonyRuin.take_arrival() or MaybeShed.take_arrival():
 		if not GameState.rover_is_away(_rover.rover_id):
@@ -262,6 +265,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
+	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	_build_ice_ramp()
@@ -740,7 +744,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty() and not (prop_first and _nearer_to_me(prop["at"], pump_target["at"])):
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _door_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -963,6 +967,13 @@ func _barrel_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
 
 
+## Slice 405: E on foot at the dome door, once Bram has asked about it.
+func _door_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or DoorGreaseUI.reach_problem() != "":
+		return {}
+	return {"at": ClaimPatch.ground(DoorGrease.spot()) + Vector3.UP, "verb": DoorGrease.line("verb_" + GameState.door_stage), "action": &"interact", "door": true}
+
+
 func _drum_sale_target() -> Dictionary:
 	var me: String = GameState.local_player_id
 	if not MarmaladeRun.at_bay(GameState, me):
@@ -1156,10 +1167,26 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(errand, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), GameState.tractor_hint(GameState.local_player_id), errand, caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
+
+
+## The errand's hint, or "" for the host while something else on screen already names that
+## step's key: one prompt for one action, on the keyboard and on a pad. Picking up and fitting
+## have the floating label. Getting in has the walkers' caption, which walker_caption() drops
+## in turn while the floating label says it.
+func tractor_hint_line() -> String:
+	var line: String = GameState.tractor_hint(GameState.local_player_id)
+	if line == "" or GameState.local_player_id != GameState.HOST_PLAYER_ID:
+		return line
+	if GameState.tractor_job == GameState.TRACTOR_JOB_BOARD:
+		return "" if _walkers.hint() == "%s: %s" % [Controls.prompt(&"get_out_in"), FarmWalkers.GET_IN_CAPTION] else line
+	if _verb_prompt == null or not _verb_prompt.visible:
+		return line
+	var target: Dictionary = _tractor_target()
+	return "" if not target.is_empty() and target == verb_target() else line
 
 
 ## The walkers' caption line, or "" when the world prompt on screen already says the
@@ -1462,8 +1489,8 @@ func _on_blocks_changed() -> void:
 			told.assign(_blocks_told)
 			told.append(cell)
 			var took: int = GaugeSet.size_taken(GameState.world_seed, told, cell)
-			_hud.push_log("GAUGE BLOCK %s in, grade %s: %s." % [SP811.number(GaugeSet.size_in(took), 4),
-					GaugeSet.GRADES[block["grade"]], GAUGE_KIND_TEXT[kind]])
+			_hud.push_log("%sGAUGE BLOCK %s in, grade %s: %s." % ["LOW-EXPANSION " if LowExpansionBlocks.is_low_expansion(cell) else "",
+					SP811.number(GaugeSet.size_in(took), 4), GaugeSet.GRADES[block["grade"]], GAUGE_KIND_TEXT[kind]])
 		_blocks_told.append(cell)
 	_hud.set_gauge_set(GaugeSet.text(GameState.gauge_pieces()))
 
@@ -2087,6 +2114,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			WaterPlantUI.open_for(self)
 		else:
 			RiverPumpUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("door") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 405: the dome door test
+		DoorGreaseUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
