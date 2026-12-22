@@ -375,6 +375,8 @@ func calibrate_what_is_due(all: bool = false) -> void:
 		if sensor.role == "standard" and await act(&"send_to_oirm", [id]):
 			continue
 		await act(&"calibrate_at_bench", [id])
+	if not GameState.block_in_hand().is_empty() and today % 5 == 1:
+		await act(&"check_with_block", [GameState.STEERING_ID])
 	for id: Variant in GameState.tagged_instruments.duplicate():
 		await act(&"set_tag_out", [str(id), false])
 	if all or _is_due(GameState.PUMP_METER_ID, today):

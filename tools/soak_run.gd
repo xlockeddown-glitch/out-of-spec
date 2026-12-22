@@ -204,6 +204,9 @@ func morning(day: int) -> void:
 	for path: String in Checks.not_finite(data):
 		fault("not a finite number", path)
 	var open: Dictionary = Checks.open_quests(GameState)
+	for id: Variant in open_since.keys():
+		if not open.has(id):
+			open_since.erase(id)  # a daily one or a repeat starts again
 	for id: String in open:
 		if not open_since.has(id) or open_since[id][0] != open[id][1]:
 			open_since[id] = [open[id][1], day]

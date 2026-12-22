@@ -7,7 +7,7 @@ const SAID: Dictionary[String, Array] = {
 	"claim_": [["scoop"], ["hook", "empty"], ["hook", "tin"], ["weigh", 0], ["weigh", 1], ["weigh", 2], ["weigh", 3]],
 	"river_": [["power", true], ["speed", 15], ["listen"], ["test", "before", 100], ["trim", "before"], ["test", "before", 100], ["test", "after", 100], ["trim", "after"], ["test", "after", 100], ["prove", 0.0], ["set_meter"], ["prove", 0.0]],
 	"downstream_": [["talk", "fish"], ["talk", "smell"], ["talk", "panel"], ["talk", "tap"], ["talk", "gauge"], ["talk", "pump_told"], ["talk", "meter_told"], ["talk", "range_told"], ["water", "farm"], ["water", "colony"], ["talk", "old_one"], ["old_one", "release"], ["old_one", "keep"]],
-	"plant_": [["filter_check"], ["filter_service"], ["filter_check"], ["feed", 4], ["feed", 8], ["feed", 12], ["feed", 16], ["feed", 20], ["set_range", 100], ["feed", 4], ["feed", 8], ["feed", 12], ["feed", 16], ["feed", 20], ["dip"], ["zero_level"], ["dip"], ["balance"], ["deliver", "farm", 200], ["deliver", "colony", 200]],
+	"plant_": [["filter_check"], ["filter_service"], ["filter_check"], ["feed", 4], ["feed", 8], ["feed", 12], ["feed", 16], ["feed", 20], ["set_range", 0], ["feed", 4], ["feed", 8], ["feed", 12], ["feed", 16], ["feed", 20], ["dip"], ["zero_level"], ["dip"], ["balance"], ["deliver", "farm", 200], ["deliver", "colony", 200]],
 	"short_": [["hear"], ["weigh", "own", "check"], ["weigh", "own", "half"], ["weigh", "own", "full"], ["weigh", "bnh", "check"], ["weigh", "bnh", "half"], ["weigh", "bnh", "full"], ["read"], ["name", "percent"], ["name", "fixed"], ["name", "step"], ["name", "scale"], ["name", "sticker"], ["settle", "quiet"]],
 	"groundfall_": [["step", "meet"], ["step", "shelter"], ["step", "zero"], ["step", "span"], ["answer", "fit", "gain", 3990], ["answer", "fit", "gain", 4000], ["step", "here"], ["step", "card"], ["answer", "why", "pressure"], ["step", "sign"]],
 	"ring_": [["step", "answer"], ["step", "swap"], ["answer", "sort", "room_unit"], ["step", "span"], ["answer", "days", "", 100, 4], ["answer", "scrub", "", 180], ["answer", "places", "", 170], ["step", "tell"]],
@@ -37,6 +37,8 @@ static func lines(prefix: String, commands: Node, words: RefCounted) -> Array:
 			if row == ["prove", 0.0]:  # long enough to fill most of the tank, as the meter tells a player
 				var liters_per_s: float = maxf(RiverPump.true_flow_lpm_state(GameState.river_state) / 60.0, 0.01)
 				row = ["prove", clampf(RiverPump.num("TANK_L") * 0.85 / liters_per_s, 1.0, RiverPump.num("PROVE_MAX_S"))]
+			elif row == ["set_range", 0]:  # what the flow meter's own plate says
+				row = ["set_range", int(WaterPlant.num("RANGE_HI_LPM"))]
 			var fitted: Variant = words.fit(commands, action, row.slice(1))
 			if fitted is Array:
 				out.append([action, fitted])
