@@ -86,6 +86,8 @@ func test_up_close_a_click_on_her_tank_takes_the_silk_and_stays() -> String:
 		_ripen(t._dome.get_node("Terrarium"))
 		await _frames()
 		var spot: Vector2 = t._glass_spot(click)
+		if not t._look.hint_text().contains("click her to take it"):
+			return "Up close the line tells of the silk: '%s'." % t._look.hint_text()
 		var before: int = GameState.optical_silk_spools
 		if spot.x < 0.0 or t._look.tank_shown() != click:
 			return "Setup: the lens must be at the main tank."
