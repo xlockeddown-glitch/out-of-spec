@@ -204,6 +204,11 @@ func _ready() -> void:
 	old_standards.position = Vector3(2.88, 0.0, 2.8)  # [PLACEHOLDER] spot, clear of the tanks and the rounds
 	add_child(old_standards)
 	old_standards.clicked.connect(func() -> void: OldStandardsUI.open_for(self))
+	var chet_radio := ChetRadio.new()
+	chet_radio.name = "ChetRadio"
+	chet_radio.position = Vector3(3.85, 0.0, 2.85)  # [PLACEHOLDER] spot, beside the old standards
+	add_child(chet_radio)
+	chet_radio.clicked.connect(func() -> void: ChetRadioUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
