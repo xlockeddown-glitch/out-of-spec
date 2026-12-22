@@ -109,6 +109,7 @@ var _hint: Label
 var _readout: Label
 var _bar: StaminaBar
 var _toast_left: float = 0.0
+var _tips: TipReturn = TipReturn.new()
 var _busy: bool = false
 var _leaving: bool = false
 ## Slice 333 safety net: how long `_leaving` has been set with no scene swap running, and
@@ -341,12 +342,18 @@ func _meet(kind: StringName) -> void:
 ## Shows the next hint this player has not been told, once no other toast is up. A told kind
 ## stays in the list, so it is asked for once a visit.
 func _tell_tips() -> void:
+	if _toast_left <= 0.0:
+		var back: String = _tips.due()  # a toast cut a hint short: it comes back once
+		if back != "":
+			_toast(back)
+			_toast_left = maxf(TOAST_SECONDS, back.length() * TIP_SECONDS_PER_CHAR)
 	while _toast_left <= 0.0 and _tips_told < _tips_due.size():
 		var tip: String = HazardHints.tell(_tips_due[_tips_told], GameState.local_player_id)
 		_tips_told += 1
 		if tip != "":
 			_toast(tip)
 			_toast_left = maxf(TOAST_SECONDS, tip.length() * TIP_SECONDS_PER_CHAR)
+			_tips.shown(tip)
 
 
 func readout_text() -> String:
@@ -1426,6 +1433,7 @@ func _build_keypad_panel(ui: CanvasLayer) -> void:
 func _toast(text: String) -> void:
 	if _hint == null:
 		return
+	_tips.replacing(_hint.text, _toast_left, text)
 	_hint.text = text
 	_toast_left = TOAST_SECONDS
 

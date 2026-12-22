@@ -130,8 +130,8 @@ func test_every_suit_clock_has_a_hint() -> String:
 func test_every_walk_area_hazard_has_a_hint_or_a_reason() -> String:
 	var hazards: Array = WalkArea.new().hazards.keys()
 	hazards.append("blast")
-	for area: WalkArea in [IceCrawl.build(), VallesCrawl.build(), OlympusCrawl.build(), AquiferCrawl.build(), MineCrawl.build(), VentMaze.for_seed(424242)]:
-		for hazard: Variant in area.hazards:
+	for area_id: String in WalkArea.ids():
+		for hazard: Variant in WalkArea.get_area(area_id).hazards:
 			if not hazard in hazards:
 				hazards.append(hazard)
 	for hazard: Variant in hazards:
@@ -261,24 +261,24 @@ func test_the_lava_tubes_tell_loose_basalt_once() -> String:
 func test_the_far_sites_tell_their_suit_clock_once() -> String:
 	var heat: String = _rover_zone_problem(SceneSwitcher.OLYMPUS_SCENE, OlympusDepth.ZONE, &"suit_heat", func(scene: Node) -> void:
 		scene.set("_told_heat_step", -1)
-		scene.call(&"_tell_heat"))
+		scene.call(&"_process", 0.0))
 	if heat != "":
 		return heat
 	var air: String = _rover_zone_problem(SceneSwitcher.VALLES_SCENE, VallesDepth.ZONE, &"thin_air", func(scene: Node) -> void:
 		scene.set("_told_air_step", -1)
-		scene.call(&"_tell_air"))
+		scene.call(&"_process", 0.0))
 	if air != "":
 		return air
 	return _rover_zone_problem(SceneSwitcher.POLAR_SCENE, PolarDepth.ZONE, &"polar_cold", func(scene: Node) -> void:
 		scene.set("_told_cold_step", -1)
-		scene.call(&"_tell_cold"))
+		scene.call(&"_process", 0.0))
 
 
 func test_a_fresh_suit_is_told_nothing() -> String:
 	return _in_place(OlympusDepth.ZONE, 0, func() -> String:
 		GameState.cold_since[GameState.local_player_id] = GameClock.elapsed_days
 		var scene: Node = _open(SceneSwitcher.OLYMPUS_SCENE)
-		scene.call(&"_tell_heat")
+		scene.call(&"_process", 0.0)
 		var told: int = _logged(scene, &"suit_heat")
 		_drop(scene)
 		return "" if told == 0 else "No cooling is used yet, so there is nothing to tell.")
@@ -362,6 +362,63 @@ func _walk_tips(area_id: String, before: Callable = Callable()) -> Array[String]
 			out.append(text)
 	_drop(scene)
 	return out
+
+
+## A tip that another toast lands on comes back once the toast is over, then not again.
+func test_a_hub_tip_cut_short_by_a_toast_comes_back_once() -> String:
+	return _in_place(MoonDepth.ZONE, 1, func() -> String:
+		var me: String = GameState.local_player_id
+		GameState.shuttle_trips[me] = { "moon": MoonDepth.ZONE, "ends_at": DAY + 3.0, "expedition": true }
+		GameState.dose_state[me] = [5.0, DAY]
+		MoonCave.local_depth = 1
+		var scene: Node = _open(MoonCave.SCENE_PATH)
+		var dose: String = str(HazardHints.WORDS[&"dose"])
+		var label: Label = scene.get("_hint") as Label
+		for step: int in 20:
+			if label.text == dose:
+				break
+			scene.call(&"_process", 0.5)
+		if label.text != dose:
+			_drop(scene)
+			return "The dose hint never showed."
+		GameState.phone_message.emit("Phone: a message.")
+		var cut: String = label.text
+		var back: Array[String] = _toasts_of(scene)
+		var again: Array[String] = _toasts_of(scene)
+		_drop(scene)
+		if cut != "Phone: a message.":
+			return "The message should replace the hint, got '%s'." % cut
+		if back != [dose, str(HazardHints.WORDS[&"moon_cold"])]:
+			return "The cut hint should come back once, then the next one, got %s." % [back]
+		return "" if again.is_empty() else "A hint that came back should not repeat, got %s." % [again])
+
+
+func test_a_walk_area_tip_cut_short_by_a_toast_comes_back_once() -> String:
+	return _in_place(MineDepth.ZONE, 0, func() -> String:
+		WalkAreaScene.area_id = OlympusCrawl.ID
+		var scene: Node = _open(WalkAreaScene.SCENE_PATH)
+		var label: Label = scene.get("_hint") as Label
+		var tip: String = str(HazardHints.WORDS[&"crawl_air"])
+		for step: int in 20:
+			if label.text == tip:
+				break
+			scene.call(&"_update_hint", 0.5)
+			scene.call(&"tick_hazards", 0.01)
+		if label.text != tip:
+			_drop(scene)
+			return "The air hint never showed."
+		scene.call(&"_toast", "Fan shut off.")
+		var cut: String = label.text
+		var back: Array[String] = []
+		for step: int in 60:
+			scene.call(&"_update_hint", 0.5)
+			scene.call(&"tick_hazards", 0.01)
+			if label.text.begins_with("TIP: ") and (back.is_empty() or back[-1] != label.text):
+				back.append(label.text)
+		_drop(scene)
+		if cut != "Fan shut off.":
+			return "The toast should replace the hint, got '%s'." % cut
+		return "" if back == [tip] else "The cut hint should come back once and stay done, got %s." % [back])
 
 
 func test_walk_areas_tell_their_hazards_once() -> String:
