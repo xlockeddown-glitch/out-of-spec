@@ -14,6 +14,7 @@ class Ear extends Node:
 const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const LongRecal: GDScript = preload("res://tests/test_long_recal_ui.gd")
 const PairingTest := preload("res://tests/test_pairing_ui.gd")
+const LiarUiTest := preload("res://tests/test_liar_ui.gd")
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
 const BenchScene: PackedScene = preload("res://ui/cal_bench_ui.tscn")
 const LARGEST: float = 1.25
@@ -174,6 +175,22 @@ func test_every_panel_fits_at_each_size() -> String:
 			if _outside(menu) != "":
 				out.append("ActionsMenuUI at %s: %s" % [size, _outside(menu)])
 			menu.free()
+			# Ballast's log is a layer of its own, shown at its fullest: twelve readings and a hint.
+			var liar := LiarUiTest.new()
+			GameState.quest_state[LiarCase.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1 }
+			liar._stand(LiarUiTest.BY_BALLAST)
+			liar._at("readings", "now", "times_high", LiarCase.READS_MAX)
+			var log := LiarUI.new()
+			holder.add_child(log)
+			await _frames(3)
+			var log_problem: String = _outside(log) if is_instance_valid(log) else "it did not stay open: " + LiarUI.reach_problem()
+			if log_problem != "":
+				out.append("LiarUI at %s: %s" % [size, log_problem])
+			if is_instance_valid(log):
+				log.free()
+			GameState.quest_state.erase(LiarCase.QUEST_ID)
+			GameState.second_state.erase(LiarCase.KEY)
+			GameState.second_secret.erase(LiarCase.KEY)
 			return "\n".join(out))
 		if said != "":
 			problems.append(said)

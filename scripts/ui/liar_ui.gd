@@ -26,11 +26,14 @@ const TRACK_HALF_M: float = 0.19
 ## The same for the page while its bars are still the small ones, so they are easy to count.
 const PAGE_HALF_M: float = 0.125
 const READS_H: float = 86.0
+const STICK_PUSH: float = 0.6
+const STICK_REST: float = 0.3
 
 var _blocked_before: bool
 var _focus_before: Control
 var _closing := false
 var _busy := false
+var _pushed: Dictionary[int, int] = {}  # stick axis -> the way it is held: -1, 0 or 1
 var _panel := PanelContainer.new()
 var _header := VBoxContainer.new()
 var _body := HBoxContainer.new()
@@ -448,6 +451,8 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _closing:
 		return
+	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
@@ -471,6 +476,20 @@ func _input(event: InputEvent) -> void:
 		_go_to(_stops[posmod(_stops.find(focused) + direction, _stops.size())])
 	elif event.is_action_pressed(&"ui_accept") and focused in _stops and not focused.disabled:
 		focused.pressed.emit()
+
+
+## A stick sends a run of events on its way out and back. Only the first one past
+## STICK_PUSH counts, and the stick must come back inside STICK_REST before it counts again:
+## one push is one click of a dial or one step along the buttons.
+func _fresh_push(motion: InputEventJoypadMotion) -> bool:
+	var held: int = _pushed.get(motion.axis, 0)
+	var way: int = held
+	if absf(motion.axis_value) < STICK_REST:
+		way = 0
+	elif absf(motion.axis_value) >= STICK_PUSH:
+		way = signi(int(signf(motion.axis_value)))
+	_pushed[motion.axis] = way
+	return way != 0 and way != held
 
 
 ## Moves on to a button and brings it into sight. The first one shows the top of the notes and

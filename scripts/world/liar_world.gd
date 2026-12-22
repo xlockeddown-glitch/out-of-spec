@@ -3,7 +3,8 @@ extends Node3D
 ## What The Kindest Liar leaves beside the Quills' ship (slice 456), by the road taken. Told
 ## today: the page of Ballast's log, put right in the captain's pencil and pinned to a post.
 ## Told by Ballast in the morning: its own chalk board, full size, with Pim's wool rosette.
-## Made of plain shapes in both looks; nothing here is solid and no ground is kept for it.
+## Made of plain shapes in both looks; nothing here is solid. It stands on the ground the ship
+## keeps, so nothing is built or dug under it.
 ## Sizes and tints are [PLACEHOLDER].
 
 const FACE_VIEW_DEG: float = QuillShip.FACE_VIEW_DEG
@@ -13,6 +14,8 @@ const CHALK := Color("#f3f1e6")
 const PENCIL := Color("#e2b23c")
 const WOOL := Color("#d9667a")
 const RIBBON := Color("#7b5a86")
+const LABEL_UP_M: float = 2.4
+const LABEL_FONT: int = 20  ## Smaller than a place's name: it is a caption, not a place.
 
 var _pinned: Node3D
 var _chalked: Node3D
@@ -31,7 +34,8 @@ static func build() -> LiarWorld:
 	root._chalked.name = "Chalked"
 	piece.add_child(root._chalked)
 	_chalk_board(root._chalked)
-	root._label = TunnelLook.label("", Vector3.UP * 2.75, QuillShip.HULL)
+	root._label = TunnelLook.label("", Vector3.UP * LABEL_UP_M, QuillShip.HULL)
+	root._label.font_size = LABEL_FONT
 	piece.add_child(root._label)
 	if CuteLook.enabled():
 		CuteLook.add_blob_shadow(piece, Vector2(1.5, 1.0))

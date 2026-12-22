@@ -25,7 +25,9 @@ const BEFORE: String = PingCase.QUEST_ID
 
 ## Ballast, where it always stands, and the board that goes up beside it at the end.
 const AT: Vector2 = SecondCase.LANDING + Vector2(0.5, 4.0)
-const BOARD_AT: Vector2 = SecondCase.LANDING + Vector2(2.0, 5.6)
+## East of Pim, clear of the hull: from the farm camera it stands to the right of the crew
+## and hides none of them.
+const BOARD_AT: Vector2 = SecondCase.LANDING + Vector2(5.6, 3.4)
 const REACH_M: float = SecondCase.REACH_M
 const BOARD_REACH_M: float = 1.6
 

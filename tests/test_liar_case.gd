@@ -267,7 +267,72 @@ func test_the_morning_comes_with_the_day_or_with_the_next_thing_done() -> String
 		farm.update_quests_on_load()
 		if farm.liar_stage != "done" or _phoned(farm, "morning_ballast") != 1:
 			return "A farm opened the next day should find Ballast has told her."
-		return "" if FileAccess.get_file_as_string("res://scripts/autoload/GameState.gd").contains("LiarCase.dawn(self, day)") else "Dawn should tell the log."
+		return ""
+	)
+
+
+## The board stands to one side on the ground the ship keeps, where nothing is built or dug
+## under it: clear of the hull and its legs, the crew, the scope's stand and the ping set's
+## case, and a walk from Ballast.
+func test_the_board_stands_clear_and_can_be_walked_to() -> String:
+	var fixed: Dictionary[Vector2i, String] = LayoutSweep.lane_context()["fixed"]
+	var goal: Vector2i = Terrain.cell_at(LiarCase.BOARD_AT)
+	var from: Vector2i = Terrain.cell_at(LiarCase.AT + Vector2(0.0, 1.0))
+	var farm: Node = GameStateScript.new()
+	farm.build_registry()
+	var kept: bool = farm.dig_problem(goal) == QuillShip.dig_refusal()
+	farm.free()
+	if not kept or not QuillShip.covers(LiarCase.BOARD_AT):
+		return "The board should stand on the ship's kept ground, so nothing is built or dug under it."
+	if fixed.get(goal, "QuillShip") != "QuillShip" or Terrain.is_near_water(goal):
+		return "Something is in the board's way at %s: %s" % [goal, fixed.get(goal, "water")]
+	# The hull is turned a quarter to the camera: its corners reach half its diagonal, the legs less.
+	var hull_m: float = Vector2(QuillShip.SHIP_SIZE.x, QuillShip.SHIP_SIZE.z).length() / 2.0
+	if LiarCase.BOARD_AT.distance_to(SecondCase.LANDING) < hull_m + 1.5:
+		return "The board touches the hull or a leg."
+	for who: String in SecondCase.SPOTS:
+		if LiarCase.BOARD_AT.distance_to(SecondCase.spot(who)) < 2.0:
+			return "The board crowds %s." % who
+	for spot: Vector2 in [StarCase.SHIP_STAND, PingCase.CASE_AT]:
+		if LiarCase.BOARD_AT.distance_to(spot) < 4.0:
+			return "The board crowds what the other parts left at %s." % spot
+	# From the farm camera (south-east) the board must not line up with any of the crew.
+	var across := Vector2(1.0, -1.0).normalized()
+	for who: String in SecondCase.SPOTS:
+		if absf((LiarCase.BOARD_AT - SecondCase.spot(who)).dot(across)) < 1.4:
+			return "Seen from the camera the board stands before or behind %s." % who
+	var queue: Array[Vector2i] = [from]
+	var seen: Dictionary[Vector2i, bool] = { from: true }
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		if cell == goal:
+			return ""
+		for by: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var next: Vector2i = cell + by
+			if seen.has(next) or fixed.get(next, "QuillShip") != "QuillShip" or Terrain.is_near_water(next) \
+					or Vector2(next - goal).length() * Terrain.CELL_M > 12.0:
+				continue
+			var step: float = Terrain.height(Vector2(next) * Terrain.CELL_M, {}, true) - Terrain.height(Vector2(cell) * Terrain.CELL_M, {}, true)
+			if absf(step) <= Terrain.CELL_M:
+				seen[next] = true
+				queue.append(next)
+	return "No way on foot from Ballast to the board."
+
+
+func test_a_real_day_start_is_the_morning() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		var why: String = _to(farm, "waiting", "morning")
+		if why != "":
+			return why
+		farm._on_day_started(GameClock.get_day_index())
+		if farm.liar_stage != "waiting" or _phoned(farm, "morning_ballast") != 0:
+			return "A day start on the day of the choice is not the morning yet."
+		GameClock.elapsed_days += 1.0
+		farm._on_day_started(GameClock.get_day_index())
+		if farm.liar_stage != "done" or _phoned(farm, "morning_ballast") != 1 or int(farm.quest_state[LiarCase.QUEST_ID].done) < 0:
+			return "The next day's start should find Ballast has told her: %s" % farm.liar_stage
+		farm._on_day_started(GameClock.get_day_index() + 1)
+		return "" if _phoned(farm, "morning_ballast") == 1 else "Ballast tells her once."
 	)
 
 

@@ -406,6 +406,68 @@ func _dials() -> void:
 		_problems.append("The dial should say how to turn it.")
 
 
+## One push of a stick and back to the centre, as a pad sends it: a run of small moves.
+func _stick(axis: JoyAxis, way: float) -> void:
+	for value: float in [0.2, 0.45, 0.62, 0.8, 0.95, 1.0, 1.0, 0.9, 0.7, 0.55, 0.4, 0.2, 0.0]:
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = axis
+		motion.axis_value = value * way
+		_tree.root.push_input(motion)
+
+
+func _focus_to(key: String) -> void:
+	for i: int in 14:
+		var focused: Control = _tree.root.gui_get_focus_owner()
+		if focused != null and str(focused.get_meta(&"station_key", "")) == key:
+			return
+		_pad(JOY_BUTTON_DPAD_DOWN)
+	_problems.append("Couldn't step to " + key)
+
+
+func test_one_push_of_the_stick_is_one_click() -> String:
+	return await _run(_sticks)
+
+
+func _sticks() -> void:
+	_at("page")
+	_open()
+	_focus_to("count_tell")
+	var start: int = _screen._count
+	_stick(JOY_AXIS_LEFT_X, 1.0)
+	if _screen._count != start + 1:
+		_problems.append("One push right should be one more line, got %d from %d." % [_screen._count, start])
+	_stick(JOY_AXIS_LEFT_X, 1.0)
+	_stick(JOY_AXIS_LEFT_X, -1.0)
+	_stick(JOY_AXIS_LEFT_X, -1.0)
+	_stick(JOY_AXIS_LEFT_X, -1.0)
+	if _screen._count != start - 1:
+		_problems.append("Two pushes right and three left should end one lower, got %d from %d." % [_screen._count, start])
+	# Straight through the centre to the other side, with no rest between: two clicks.
+	for value: float in [0.7, 1.0, 0.2, -0.7, -1.0, -0.8, 0.0]:
+		var motion := InputEventJoypadMotion.new()
+		motion.axis = JOY_AXIS_LEFT_X
+		motion.axis_value = value
+		_tree.root.push_input(motion)
+	if _screen._count != start - 1:
+		_problems.append("Right then left should end where it began, got %d." % (_screen._count - start + 1))
+	_at("readings", "now", "", LiarCase.READS_MIN)
+	_open()
+	_focus_to("times_tell")
+	var times: float = _screen._times
+	_stick(JOY_AXIS_LEFT_X, 1.0)
+	if not is_equal_approx(_screen._times, times + LiarCase.TIMES_STEP):
+		_problems.append("One push right should be one click of the times dial, got %s from %s." % [_screen._times, times])
+	# Up and down walk the buttons one at a time, and never turn a dial.
+	var stops: Array = _screen._stops
+	var at: int = stops.find(_tree.root.gui_get_focus_owner())
+	_stick(JOY_AXIS_LEFT_Y, 1.0)
+	if stops.find(_tree.root.gui_get_focus_owner()) != posmod(at + 1, stops.size()):
+		_problems.append("One push down should move on one button.")
+	_stick(JOY_AXIS_LEFT_Y, -1.0)
+	if stops.find(_tree.root.gui_get_focus_owner()) != at or not is_equal_approx(_screen._times, times + LiarCase.TIMES_STEP):
+		_problems.append("One push up should come back one button and leave the dial alone.")
+
+
 func test_texts_fit_and_everything_can_be_read() -> String:
 	return await _run(_fits)
 
