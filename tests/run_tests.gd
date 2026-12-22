@@ -12,10 +12,12 @@ const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 ## RUNNER_FIXTURES=1 runs the throwaway suites there instead, for test_runner_exit_code.gd.
 const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 ## What every test file starts from: the runner notes these once and puts them back before
-## each file.
+## each file. An autoload's variables, or a script's static ones by its path.
 const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
 	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
+	"GameState": [&"rover_transforms", &"odalys_mug_sent"],
+	"res://scripts/world/zone_depth.gd": [&"arrive_pending"],
 }
 
 ## The look given on the command line: 1 cute, 0 classic, -1 not given.
@@ -145,20 +147,28 @@ func _run_tests() -> void:
 	# Every file starts from the same state, so its results don't depend on which files
 	# ran before it (the gate runs them in groups).
 	var start: Dictionary = {}
-	for autoload: String in RESET_PER_FILE:
-		for property: StringName in RESET_PER_FILE[autoload]:
-			var node: Node = root.get_node_or_null(autoload)
-			if node == null or not property in node:
+	for owner_name: String in RESET_PER_FILE:
+		for property: StringName in RESET_PER_FILE[owner_name]:
+			var holder: Object = load(owner_name) if owner_name.begins_with("res://") else root.get_node_or_null(owner_name)
+			if holder == null or not property in holder:
 				# Skipping it quietly would let files affect each other again.
-				print("FAIL the runner cannot reset %s.%s: it no longer exists" % [autoload, property])
+				print("FAIL the runner cannot reset %s.%s: it no longer exists" % [owner_name, property])
 				failed += 1
 				continue
-			var value: Variant = node.get(property)
-			start[[node, property]] = value.duplicate(true) if value is Dictionary else value
+			var value: Variant = holder.get(property)
+			start[[holder, property]] = value.duplicate(true) if value is Dictionary else value
+	# The instruments are objects, so their state goes back through their own dictionaries.
+	# Steering drift that one file left behind turned the rover in the next.
+	var farm: Node = root.get_node(^"GameState")
+	var start_sensors: Dictionary = farm.call(&"sensors_to_dict")
 	for file: String in files:
 		for key: Array in start:
 			var value: Variant = start[key]
-			(key[0] as Node).set(key[1], value.duplicate(true) if value is Dictionary else value)
+			(key[0] as Object).set(key[1], value.duplicate(true) if value is Dictionary else value)
+		farm.call(&"sensors_from_dict", start_sensors)
+		# A test that pressed a button and never let go would steer the next file's menus.
+		for action: StringName in InputMap.get_actions():
+			Input.action_release(action)
 		var script: GDScript = load(dir.path_join(file)) as GDScript
 		if script == null or not script.can_instantiate() or script.get_instance_base_type() != &"RefCounted":
 			print("FAIL %s: expected a loadable RefCounted script" % file)

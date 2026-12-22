@@ -7,4 +7,14 @@ func test_starts_clean() -> String:
 		return "the clock kept the last file's time"
 	if not CoopWalkers.out.is_empty() or not CoopWalkers._heard_at.is_empty():
 		return "a player from the last file is still on foot"
+	if GameState.rover_transforms.has("rover_fixture"):
+		return "a rover from the last file is still parked"
+	if GameState.odalys_mug_sent:
+		return "the last file's mug is still in the dome"
+	if GameState.steering.error != 0.0:
+		return "the steering kept the last file's drift of %.2f" % GameState.steering.error
+	if ZoneDepth.arrive_pending:
+		return "the last file's rover is still due to arrive in a zone"
+	if Input.is_action_pressed(&"ui_up"):
+		return "a button the last file pressed is still held"
 	return ""
