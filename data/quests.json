@@ -1053,7 +1053,14 @@
           "check": "counter", "counter": "camp_night_olympus_caves" }
       ],
       "rewards": { "xp_certificate": 55, "phone": "npcs/bram/quests/stars_through_the_roof_done" }
-    }
+    },
+    {"id": "something_knocks_back", "kind": "story", "giver": "odalys", "title": "Something Knocks Back", "scope": "farm", "gates": {"quest_done": "beacon_run", "lab_level": 12, "band": "Trusted"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/something_knocks_back_offer",
+      "steps": [
+        {"id": "knock", "text": "Find the knocking pipe under Basalt Ridge, east of the farm. Knock back.", "check": "state_is", "state": "sticks_stage", "is": ["knocked", "met", "greeted"]},
+        {"id": "meet", "text": "Climb down, wipe your boots and meet Aggie.", "check": "state_is", "state": "sticks_stage", "is": ["met", "greeted"]},
+        {"id": "greet", "text": "Read the shift log on the desk, then choose what to say to Wendell.", "check": "state_is", "state": "sticks_stage", "is": ["greeted"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/something_knocks_back_done"}}
   ],
   "keepsakes": [
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
