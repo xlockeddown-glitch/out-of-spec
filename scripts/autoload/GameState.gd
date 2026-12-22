@@ -4663,6 +4663,8 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 			player_skill_xp[player_id][skill] = xp
 			skill_xp_changed.emit(player_id, skill)
 	_take_guest_record(player_id, record)
+	# The recipes of quests this farm finished before they came.
+	QuestEngine.backfill_recipe_rewards(self)
 	# Each player gets their own farm rover on first join (Ryan, 2026-11-28).
 	ensure_player_rover(player_id)
 	# Today's ask, if they hold none: a friend who drops in need not wait for the
