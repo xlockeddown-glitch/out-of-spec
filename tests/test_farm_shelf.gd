@@ -234,10 +234,13 @@ func test_five_farms_and_a_clear_no_to_the_sixth() -> String:
 			return "The sixth must be refused, and say why: %s" % problem
 		if _files() != before or GameState.world_seed != seed_now:
 			return "A refused farm changes nothing"
-		if SaveGame.remove_farm(THREE) != "" or SaveGame.start_new() != "" or not FileAccess.file_exists(THREE):
-			return "With one removed there is room again"
+		if SaveGame.remove_farm(THREE) != "" or SaveGame.start_new() != "" or FileAccess.file_exists(THREE):
+			return "With one removed there is room again, in a place of its own"
 		SaveGame.farm_open = false
-		return "" if _names() == FarmShelf.NAMES and SaveGame.farms()[2]["credits"] != 300 else "The new farm takes nothing of the removed one's")
+		var names: Array = FarmShelf.NAMES.duplicate()
+		names.remove_at(2)
+		names.append("Farm %d" % (FarmShelf.MOST + 1))
+		return "" if _names() == names and SaveGame.farms()[-1]["credits"] != 300 else "The new farm takes nothing of the removed one's: %s" % [_names()])
 
 
 func test_a_save_that_stops_halfway_leaves_every_farm_able_to_open() -> String:
@@ -405,10 +408,12 @@ func test_a_removed_farm_is_moved_whole_and_never_deleted() -> String:
 			var now: Array = after.keys().filter(func(at: String) -> bool: return at.get_file() == path.get_file())
 			if now.size() != 1 or after[now[0]] != before[path] or now[0].contains("/" + FarmShelf.REMOVED + "/") != path.begins_with(TWO):
 				return "%s must be whole, in the folder only if it was that farm's: %s" % [path, now]
-		if SaveGame.farm_path() == TWO or SaveGame.start_new() != "" or SaveGame.farms()[1]["name"] != FarmShelf.NAMES[1]:
-			return "A new farm in its place does not get its name"
+		# Another window may still have the removed farm open, so its place is not used again.
+		if SaveGame.farm_path() == TWO or SaveGame.start_new() != "" or FileAccess.file_exists(TWO) or _names() != [FarmShelf.NAMES[0], FarmShelf.NAMES[2], FarmShelf.NAMES[3], "Earlier farm"]:
+			return "A new farm takes neither the removed one's place nor its name: %s" % [_names()]
 		SaveGame.farm_open = false
-		# Removed again in the same second: a folder of its own.
+		# Put back by hand and removed again in the same second: a folder of its own.
+		_put_farm(TWO, 10, 40)
 		if SaveGame.remove_farm(TWO) != "" or DirAccess.get_directories_at(DIR + FarmShelf.REMOVED).size() != 2:
 			return "One removed farm must not land on another"
 		# The first farm goes without the one set aside from it.

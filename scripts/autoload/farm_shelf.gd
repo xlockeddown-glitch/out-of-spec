@@ -89,7 +89,8 @@ func full() -> bool:
 
 
 ## Where the next new farm goes, or "" when the shelf is full. Never a place that has any
-## file of another farm, not even one that can't be read.
+## file of another farm, not even one that can't be read, nor one a removed farm had: another
+## window may still have that farm open and save it there.
 func free_path() -> String:
 	if full():
 		return ""
@@ -106,6 +107,9 @@ static func _id(number: int) -> String:
 func _is_free(id: String) -> bool:
 	for tail: String in _tails(id):
 		if not tail in NEVER_PLACED:
+			return false
+	for gone: String in DirAccess.get_directories_at(folder.path_join(REMOVED)):
+		if gone.begins_with(id + "_"):
 			return false
 	# The first place shares its files' names with the farms once set aside from it.
 	return id != FIRST or EARLIER.keys().all(func(old: String) -> bool: return _tails(old).is_empty())
