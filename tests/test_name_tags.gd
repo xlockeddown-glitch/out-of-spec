@@ -117,6 +117,30 @@ func test_names_side_by_side_do_not_cover_each_other() -> String:
 		return "")
 
 
+func test_a_raised_name_does_not_flicker_at_the_edge() -> String:
+	return await _in_view(func(place: Node3D, camera: Camera3D) -> String:
+		var one: WalkerModel = _person(place, HOST, "Quill", Vector3.ZERO)
+		# Lower on the screen, or beside: the ways the later one stops covering the first.
+		var ways: Dictionary = { "below": Vector3(1.0, 0.0, 1.0).normalized() / sin(deg_to_rad(35.264)) * NameTag.ROW_M, "beside": Vector3(1.0, 0.0, -1.0).normalized() * 1.0 }
+		for way: String in ways:
+			var two: WalkerModel = _person(place, GUEST, "Quill", Vector3.ZERO)
+			await _settle([one, two])
+			var edge: Vector3 = ways[way] if way == "below" else ways[way] * (_drawn(one, camera).size.x / 2.0 + _drawn(two, camera).size.x / 2.0)
+			var rows: Array[float] = []
+			for i: int in 20:
+				two.position = edge * (1.04 if i % 2 == 0 else 0.96)
+				two._name_tag._process(0.05)
+				rows.append(two._name_tag._row_m)
+			if rows.min() <= 0.0:
+				return "Stepping to and fro at the edge (%s) must keep the name up." % way
+			two.position = edge * 3.0
+			await _settle([one, two])
+			if two._name_tag._row_m != 0.0:
+				return "Well clear (%s), it comes down." % way
+			two.free()
+		return "")
+
+
 func test_three_in_one_rover_can_all_be_read() -> String:
 	return await _in_view(func(place: Node3D, camera: Camera3D) -> String:
 		var people: Array = []

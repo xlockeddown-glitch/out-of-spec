@@ -54,7 +54,8 @@ func _process(delta: float) -> void:
 		_clear_the_rest(camera, delta)
 	elif camera.is_position_in_frustum(global_position):
 		_shows = _has_room(camera)
-		_fade_to(move_toward(modulate.a, 1.0 if _shows else 0.0, FADE_PER_S * delta))
+	modulate.a = move_toward(modulate.a, 1.0 if _shows else 0.0, FADE_PER_S * delta)
+	outline_modulate.a = modulate.a
 
 
 ## For one of the farm's people: true where no name that goes before theirs is in the way.
@@ -72,6 +73,8 @@ func _has_room(camera: Camera3D) -> bool:
 func _clear_the_rest(camera: Camera3D, delta: float) -> void:
 	var own: Rect2 = _on_screen(camera, 0.0)
 	if _row_m > 0.0:
+		# Kept to both sides and upward (y is up here): one who stands lower on the screen jumps
+		# over the other's name, and must not drop back at the first step away.
 		own = own.grow_individual(CLEAR_M, 0.0, CLEAR_M, CLEAR_M)
 	var signals: bool = _signals()
 	var taken: Array[Rect2] = []
@@ -83,7 +86,6 @@ func _clear_the_rest(camera: Camera3D, delta: float) -> void:
 		elif (before or signals) and not other.yields and other._is_up(get_viewport()) and not other._signals():
 			taken.append(other._on_screen(camera, other._row_m))
 	_shows = not (signals and taken.any(own.intersects))
-	_fade_to(1.0 if _shows else 0.0)
 	if not _shows:
 		return
 	# Each one it still covers puts it a row up, at most once for each.
@@ -118,11 +120,6 @@ func _is_up(view: Viewport) -> bool:
 ## True while a signal stands over this player's head (Here is on the ground).
 func _signals() -> bool:
 	return CoopPing.marks.has(player_id) and CoopPing.marks[player_id]["kind"] != CoopPing.HERE
-
-
-func _fade_to(alpha: float) -> void:
-	modulate.a = alpha
-	outline_modulate.a = alpha
 
 
 ## Where the tag is on the camera's own plane, in metres, y up, with the tag `up_m` up.
