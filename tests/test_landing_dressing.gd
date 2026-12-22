@@ -313,9 +313,15 @@ func test_the_pad_and_gantry_have_no_collision() -> String:
 
 # --- The terminal's panel text -----------------------------------------------------
 
-func test_the_panel_lines_show_both_moons_and_the_license_in_both_states() -> String:
+## Hullabaloo's line waits for the farm's first trip to Phobos.
+func test_the_panel_lines_show_every_moon_and_the_license_in_both_states() -> String:
 	var problems: Array[String] = []
 	var day: float = 0.5
+	var before: Dictionary = GameState.action_counts
+	GameState.action_counts = {}
+	if "\n".join(ShuttleUI.lines(day, true)).contains(Shuttle.window_line(Shuttle.HULLABALOO, day)):
+		problems.append("Hullabaloo is on the panel before anybody has been to Phobos")
+	GameState.action_counts = { HOST: { "reached_" + Shuttle.PHOBOS: { "count": 1, "xp": 0 } } }
 	for licensed: bool in [false, true]:
 		var text: String = "\n".join(ShuttleUI.lines(day, licensed))
 		for moon: String in Shuttle.MOONS:
@@ -326,6 +332,7 @@ func test_the_panel_lines_show_both_moons_and_the_license_in_both_states() -> St
 		var want: String = Shuttle.text("terminal_licensed") if licensed else "Pass Vance's exam at the bench to get a license."
 		if not text.contains(want):
 			problems.append("The license line '%s' is missing (licensed %s)" % [want, licensed])
+	GameState.action_counts = before
 	return "\n".join(problems)
 
 
