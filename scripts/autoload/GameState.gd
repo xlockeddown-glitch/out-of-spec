@@ -406,7 +406,7 @@ var enclosure_origins: Dictionary = {}
 ## stray spot indices (PhobosServiceTunnel) }. Only today's count; another day's
 ## record is dropped. Host-run, saved, shown to guests.
 var strays_caught: Dictionary = {}
-## Phobos depth-1 finds taken today: { "day": int, "ids": Array of find ids } (PhobosDepth).
+## Phobos finds taken today on both station decks: { "day": int, "ids": Array of find ids } (PhobosDepth, PhobosDepth2).
 ## Pruned to today on save and load; host-run, synced via phobos_finds_changed.
 var phobos_finds_taken: Dictionary = {}
 ## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
@@ -11395,25 +11395,29 @@ func wipe_phobos_dust(player_id: String = "") -> String:
 ## Host: takes one of today's finds on Phobos depth 1 (Station deck 1). Pays credits
 ## into the shared wallet (cut by PhobosDepth.DUST_CUT_PCT while dusty). One take per
 ## find per day, gone for everyone, pruned to today and synced via phobos_finds_changed.
+## Station deck 2's finds (d2_*) come through here too: presence stays at depth 1 down there,
+## so being on the deck stands for either one, and `today` is always deck 1's layout.
 func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides a find."
 	var who: String = _player(player_id)
 	var day: int = GameClock.get_day_index()
 	if place_of(who) != Shuttle.PHOBOS:
-		return "Finds lie in Phobos Station deck 1."
+		return "Finds lie in the Phobos station decks."
 	if not bool(_on_phobos_deck.get(who, false)):
 		return "Go down to Station deck 1 first."
 	if layout_day != day:
 		return "That was yesterday's deck. Look again."
 	var today: Dictionary = PhobosDepth.layout(world_seed, day)
-	var find: Dictionary = PhobosDepth.find_in(today, find_id)
+	var on_deck_2: bool = PhobosDepth2.is_valid_find_id(find_id)
+	var find: Dictionary = PhobosDepth.find_in(PhobosDepth2.layout(world_seed, day) if on_deck_2 else today, find_id)
 	if find.is_empty():
 		return "There is no '%s' here today." % find_id
 	if find_id in phobos_finds_taken_today():
 		return "That has been taken already."
 	phobos_finds_taken = PhobosDepth.with_taken(phobos_finds_taken, day, find_id)
-	var pay: int = PhobosDepth.reward_credits(str(find["kind"]), is_phobos_dusty(who))
+	var pay: int = PhobosDepth2.reward_credits(str(find["kind"]), is_phobos_dusty(who)) if on_deck_2 \
+			else PhobosDepth.reward_credits(str(find["kind"]), is_phobos_dusty(who))
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))

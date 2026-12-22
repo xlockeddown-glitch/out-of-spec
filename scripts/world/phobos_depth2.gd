@@ -2,8 +2,11 @@ class_name PhobosDepth2
 extends RefCounted
 ## Phobos depth 2 ("Station deck 2", slice 270): a second deck of rooms under Station
 ## deck 1, reached by the lift in deck 1's trunk. Pure layout from the integer hash of
-## (farm seed, "phobos", 2, day), reseeded at 06:00, always reachable on foot. Walkable
-## and lit only: no finds, no dust, no rewards, no save state. The 3D scene is PhobosDeep2.
+## (farm seed, "phobos", 2, day), reseeded at 06:00, always reachable on foot. A few daily
+## finds of deck 1's kinds, which pay a little more this far down, and the old crew's notes.
+## Finds are taken with GameState.take_phobos_find and kept in phobos_finds_taken beside
+## deck 1's, under ids of their own (d2_*). Dust from the trip down cuts their pay as on
+## deck 1; the wipe stop is up there. The 3D scene is PhobosDeep2.
 ## Every number, size, and line of text is a [PLACEHOLDER].
 
 const ZONE: String = Shuttle.PHOBOS
@@ -39,15 +42,44 @@ const PIECES: Array = [
 	["....", ".##.", "....", "...."],
 ]
 
+## Daily finds: 2 to 4 a day, of deck 1's kinds. The first is always station data, so every
+## day's deck holds at least one crew note [PLACEHOLDER].
+const MIN_FINDS: int = 2
+const MAX_FINDS: int = 4
+const NOTE_KIND: String = "station_data"
+## Added to deck 1's pay for the same kind, as the mine and the lava tubes add for each depth [PLACEHOLDER].
+const EXTRA_CREDITS: int = 8
+
+## What the old crew left in the station data: one note shown when a find is taken. The pages
+## turn by NOTES_PER_DAY each day, so 12 days in a row start on 12 different notes [PLACEHOLDER].
+const NOTES_PER_DAY: int = 5
+const NOTES: Array[String] = [
+	"The scale was calibrated on Mars. Up here it says I have lost weight. I have not.",
+	"Repeatability is excellent. We get the same wrong answer every time.",
+	"Dust in the lens, dust in the encoder, dust in the tea. Only the tea still reads right.",
+	"Stock count: one more tank than spiders. Checked the tanks. Then I checked my boots.",
+	"Missed the shuttle by four minutes. Next window in eleven hours. Taught the robot to play cards.",
+	"The torque wrench is a month overdue. Someone has turned its sticker to the wall.",
+	"Dropped a wrench. Had time to apologise to it before it landed.",
+	"Read the gauge three times and wrote down the one I liked. Crossed it out. Wrote down all three.",
+	"The robot wins at cards. It says it is not counting them. It is a counting robot.",
+	"The smallest gauge block is missing. It was very small. That was the whole problem.",
+	"Night shift says the hum is the pump. There is no pump on this deck.",
+	"Somebody rounded before the last step. We know who. They know who.",
+]
+
 ## UI & HUD lines [PLACEHOLDER].
 const TITLE_TEXT: String = "PHOBOS // STATION DECK 2"
 const LIFT_UP_HINT: String = "Lift up to Station deck 1"
-const AMBIENT_HINT: String = "Station deck 2. Nothing here yet; click the lift to go back up."
+const AMBIENT_HINT: String = "Station deck 2, the old crew's workrooms. Click a find to collect it, or the lift to go back up."
+const DUSTY_TEXT: String = "Still dusty from the way down (25 % less find pay). The wipe stop is up on deck 1."
+const NOTE_TEXT: String = "%s The old crew's note: \"%s\""
 const TOO_FAR_TEXT: String = "Move closer."
 
 
 ## Depth 2 layout for `world_seed` on `day`:
-## { "depth", "day", "grid" (PackedStringArray, WIDTH x HEIGHT), "start", "lift", "rooms" (Array[Rect2i]) }.
+## { "depth", "day", "grid" (PackedStringArray, WIDTH x HEIGHT), "start", "lift", "rooms" (Array[Rect2i]),
+##   "finds" (Array of { "id", "kind", "cell", "note" }) }.
 ## Pure integer hash (ZoneDepth.stream / ZoneDepth.draw), never Godot RNG.
 static func layout(world_seed: int, day: int) -> Dictionary:
 	var base: int = ZoneDepth.stream(world_seed, ZONE, DEPTH, day)
@@ -56,11 +88,14 @@ static func layout(world_seed: int, day: int) -> Dictionary:
 	for slot: int in ROOM_SLOTS.size():
 		picks.append(ZoneDepth.draw(base, 10 + slot, PIECES.size()))
 		flips.append(ZoneDepth.draw(base, 20 + slot, 2))
-	return layout_from(day, picks, flips, ZoneDepth.draw(base, 30, 2), ZoneDepth.draw(base, 31, 2))
+	var out: Dictionary = layout_from(day, picks, flips, ZoneDepth.draw(base, 30, 2), ZoneDepth.draw(base, 31, 2))
+	out["finds"] = _finds(world_seed, day, base, out["grid"], out["rooms"])
+	return out
 
 
 ## The layout for explicit draws: one PIECES index and one flip (0/1) per room slot, then the
-## west and east drop shifts (0/1). `layout` hashes these; tests enumerate every combination.
+## west and east drop shifts (0/1). `layout` hashes these and adds the finds; tests enumerate
+## every combination.
 static func layout_from(day: int, picks: Array[int], flips: Array[int], west_shift: int, east_shift: int) -> Dictionary:
 	var cells: Array = []
 	for y: int in HEIGHT:
@@ -128,3 +163,53 @@ static func cell_to_world(cell: Vector2i) -> Vector3:
 		0.0,
 		(float(cell.y) - float(HEIGHT - 1) * 0.5) * CELL_M
 	)
+
+
+## Today's finds, shared out over the three side rooms, so never on the lift or the start,
+## and never two on one cell. "note" is an index into NOTES, or -1 for a find with none.
+static func _finds(world_seed: int, day: int, base: int, grid: PackedStringArray, rooms: Array[Rect2i]) -> Array:
+	var count: int = MIN_FINDS + ZoneDepth.draw(base, 90, MAX_FINDS - MIN_FINDS + 1)
+	var first_room: int = ZoneDepth.draw(base, 95, rooms.size())
+	var page: int = ZoneDepth.draw(ZoneDepth.stream(world_seed, ZONE, DEPTH, 0), 40, NOTES.size()) + day * NOTES_PER_DAY
+	var used: Array[Vector2i] = []
+	var finds: Array = []
+	for index: int in count:
+		var free: Array[Vector2i] = []
+		for option: Vector2i in ZoneDepth.floor_cells(grid, rooms[(index + first_room) % rooms.size()]):
+			if not option in used:
+				free.append(option)
+		var cell: Vector2i = free[ZoneDepth.draw(base, 100 + index, free.size())]
+		used.append(cell)
+		var kind: String = NOTE_KIND if index == 0 else PhobosDepth.KINDS[ZoneDepth.draw(base, 200 + index, PhobosDepth.KINDS.size())]
+		var note: int = -1
+		if kind == NOTE_KIND:
+			note = page % NOTES.size()
+			page += 1
+		finds.append({ "id": find_id(index), "kind": kind, "cell": cell, "note": note })
+	return finds
+
+
+static func find_id(index: int) -> String:
+	return "d%d_f%d" % [DEPTH, index]
+
+
+static func is_valid_find_id(text: String) -> bool:
+	for index: int in MAX_FINDS:
+		if text == find_id(index):
+			return true
+	return false
+
+
+static func reward_credits(kind: String, dusty: bool = false) -> int:
+	return PhobosDepth.apply_dust(PhobosDepth.reward_credits(kind) + EXTRA_CREDITS, dusty)
+
+
+## What the taker is told: the pay (as PhobosDepth.reward_text, or no amount when `pay` is
+## not one this kind can give), then the find's crew note if it has one.
+static func taken_text(kind: String, pay: int, note: int) -> String:
+	var line: String = "Took %s." % str(PhobosDepth.NAMES.get(kind, kind))
+	if pay == reward_credits(kind, false):
+		line = "Took %s: %d credits." % [str(PhobosDepth.NAMES.get(kind, kind)), pay]
+	elif pay == reward_credits(kind, true):
+		line = "Took %s: %d credits (dusty, %d %% cut)." % [str(PhobosDepth.NAMES.get(kind, kind)), pay, PhobosDepth.DUST_CUT_PCT]
+	return line if note < 0 or note >= NOTES.size() else NOTE_TEXT % [line, NOTES[note]]
