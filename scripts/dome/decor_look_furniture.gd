@@ -12,7 +12,7 @@ const HEIGHTS: Dictionary = {
 	"decor_shop_crate": 0.56, "decor_shop_plant": 0.88, "decor_shop_print": 0.72, "decor_shop_curtain": 1.57,
 	"decor_shop_floor_lamp": 1.62, "decor_shop_bookshelf": 1.73, "decor_shop_armchair": 0.92,
 	"decor_shop_wardrobe": 1.95, "decor_shop_fern": 1.5, "decor_shop_wall_lamp": 0.57, "decor_trophy_mount": 0.64,
-	"decor_trophy_plaque": 0.64, "decor_dish_stand": 0.88, "decor_dish_cabinet": 1.68, "decor_pet_bed": 0.31,
+	"decor_trophy_plaque": 0.64, "decor_dish_stand": 0.88, "decor_dish_cabinet": 1.7, "decor_pet_bed": 0.31,
 	"decor_pet_bed_deluxe": 0.62,
 }
 ## The fish on a mount is as long as it was, up to what the board holds [PLACEHOLDER].
@@ -363,7 +363,7 @@ static func _dish_stand(shapes: DecorLook.Shapes, extra: Dictionary) -> void:
 
 
 static func _dish_cabinet(shapes: DecorLook.Shapes, extra: Dictionary) -> void:
-	shapes.box(Vector3(0, 0.36, 0), Vector3(1.3, 0.68, 0.56), WOOD)
+	shapes.box(Vector3(0, 0.35, 0), Vector3(1.3, 0.7, 0.56), WOOD)
 	for side: float in [-1.0, 1.0]:
 		shapes.box(Vector3(side * 0.31, 0.37, 0.285), Vector3(0.56, 0.54, 0.02), WOOD_PALE)
 		shapes.ball(Vector3(side * 0.08, 0.42, 0.305), Vector3.ONE * 0.04, BRASS)

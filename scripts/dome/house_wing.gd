@@ -115,8 +115,8 @@ func refresh() -> void:
 	for gone: Node in standing.values():
 		_pieces_root.remove_child(gone)
 		gone.queue_free()
-	_apply_floor_visibility()
 	_frame_floor()
+	_apply_floor_visibility()
 
 
 func view_floor(floor_idx: int, covered_width: float = 0.0) -> void:
