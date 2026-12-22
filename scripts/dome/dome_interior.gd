@@ -306,6 +306,7 @@ func _ready() -> void:
 	_show_mug_ring()
 	_watch_moods()
 	_hang_guest_tanks()
+	_build_feeder()
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -497,7 +498,7 @@ func _process(delta: float) -> void:
 		if picked:
 			next_hint = pick_line
 		elif shown == null:
-			next_hint = _default_text
+			next_hint = SpiderCare.line("taken") if _feeder.carrying else _default_text
 		else:
 			next_hint = shown.hint if shown.hint != "" else _default_text
 	if _hint_label.text != next_hint:
@@ -816,7 +817,8 @@ func _watch_moods() -> void:
 
 ## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
-	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.hoard_text()].filter(func(part: String) -> bool: return part != ""))
+	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
+	var text: String = " ".join([tank.molt_text(), tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:
@@ -855,3 +857,26 @@ func _hang_guest_tanks() -> void:
 		click.clicked.connect(_say_mood.bind(tank))
 		tank.sulk_changed.connect(_on_sulk_changed)
 	_show_who_is_home()
+
+
+# --- Food and water -----------------------------------------------------------------
+
+## The feeder box, the tap, and a dish in every tank (FeederBox).
+var _feeder: FeederBox
+
+
+func _build_feeder() -> void:
+	_feeder = FeederBox.new()
+	_feeder.name = "FeederBox"
+	for tank: Terrarium in _moody_tanks:
+		_feeder.clicks[SpiderCare.MAIN if tank.species_id == "" else tank.species_id] = _moody_tanks[tank]
+	for shown: DisplayTank in [$RedkneeTank, $BrazilianBlackTank]:
+		var click: Clickable = shown.get_node("Inspect")
+		_feeder.clicks[shown.species_id] = click
+		# Its own words come first, in the same frame, and this goes under them.
+		click.clicked.connect(func() -> void:
+			var care: String = SpiderCare.look_text(GameState, shown.species_id)
+			if care != "":
+				_toast(care))
+	add_child(_feeder)
+	_feeder.said.connect(_toast)
