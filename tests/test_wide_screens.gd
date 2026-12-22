@@ -24,6 +24,7 @@ const TALL := Vector2i(1280, 800)
 const WIDE := Vector2i(2560, 1072)  # a hair wider than 21:9 monitors are
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const PhotoTest: GDScript = preload("res://tests/test_photo_mode.gd")
+const SettingsTest: GDScript = preload("res://tests/test_screen_settings.gd")
 const DomeScene: PackedScene = preload("res://scenes/dome_interior.tscn")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 
@@ -99,6 +100,25 @@ class OurScreen extends GameSettings.Screen:
 		return true
 
 
+## At the start: before the title is seen, and once more when the listener comes in a moment later,
+## as the window may have changed in between.
+func test_the_start_fills_the_window() -> String:
+	return await _shaped(SHAPES[4][1], func() -> String:
+		var settings: Object = SettingsTest.new()
+		return await settings._apart(func(_fake: Object) -> String:
+			var root: Window = _tree().root
+			for step: int in 2:
+				root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+				root.content_scale_size = GameSettings.drawn_size()
+				if step == 0:
+					GameSettings.start_screen()
+				else:
+					await _frames(2)
+				if root.get_visible_rect().size.distance_to(SHAPES[4][2]) > 1.5:
+					return "%s it shows %s." % [["When it starts", "A moment later"][step], root.get_visible_rect().size]
+			return ""))
+
+
 ## A camera keeps its height by itself, so a tall screen would lose both sides of every place.
 func test_a_tall_screen_sees_as_much_to_the_sides() -> String:
 	var camera := IsoCamera.new()
@@ -139,6 +159,62 @@ func test_the_domes_signs_stay_in_the_picture() -> String:
 					problem = "%s is at %s of %s." % [sign.text, sign.box_on(camera), picture.size]
 		dome.free()
 		return problem if problem != "" or found >= 2 else "Test setup: %d signs." % found)
+
+
+## On 16:10 the words are as large as on 16:9, seen from afar on the hubs and up close in the dome.
+func test_words_in_the_world_are_as_large_on_each_shape() -> String:
+	var tall: Array[Vector2] = []
+	for shape: Array in [SHAPES[2], SHAPES[1], SHAPES[4]]:
+		await _shaped(shape[1], func() -> String:
+			var sizes: Array[float] = []
+			for near: bool in [false, true]:
+				var camera: Camera3D = Camera3D.new() if near else IsoCamera.new()
+				if not near:
+					(camera as IsoCamera).ortho_size_m = 24.0
+				_tree().root.add_child(camera)
+				if near:
+					camera.fov = GameSettings.fov_for(55.0)
+				var sign := ZoomLabel.new()
+				sign.by_screen = near
+				sign.text = "HOUSE"
+				_tree().root.add_child(sign)
+				sign.global_position = camera.global_position - camera.global_basis.z * 8.0
+				sign._fit(camera)
+				sizes.append(sign.box_on(camera).size.y)
+				sign.free()
+				camera.free()
+			tall.append(Vector2(sizes[0], sizes[1]))
+			return "")
+	return "" if tall[0].x > 5.0 and tall[0].distance_to(tall[1]) < 0.2 and tall[0].distance_to(tall[2]) < 0.2 else "16:9, 16:10 and 21:9 draw it %s high." % [tall]
+
+
+## The first export's rocket: what it takes for the farm's view is what the camera sees beside the phone.
+func test_the_rocket_knows_how_far_the_view_goes() -> String:
+	return await _both(func() -> String:
+		var farm: Node = FarmScene.instantiate()
+		_tree().root.add_child(farm)
+		await _frames(6)
+		var launch := farm.find_child("ExportLaunch", true, false) as ExportLaunch
+		if launch == null:
+			farm.free()
+			return "Test setup: no launch."
+		var camera: IsoCamera = launch.camera
+		var view := farm.get_node(^"WorldView") as PhoneWorldView
+		var half: Vector2 = launch.view_half()
+		var middle: Vector3 = camera.global_position - camera.global_basis.z * camera.distance_m
+		var problem: String = ""
+		var corner: Vector2 = camera.unproject_position(middle + camera.global_basis.x * half.x - camera.global_basis.y * half.y)
+		if corner.distance_to(view.clear_rect().size) > 2.0:
+			problem = "Its corner is at %s, the view's at %s." % [corner, view.clear_rect().size]
+		# The slab just inside the side of the picture, and just outside.
+		var held: Vector3 = camera.target.global_position
+		for past: float in [-0.5, 0.5]:
+			camera.target.global_position = launch._pad() - camera.global_basis.x * (half.x + past)
+			if problem == "" and launch.pad_in_view() != (past < 0.0):
+				problem = "The slab %s m past the edge counts as %s." % [past, "in view" if past > 0.0 else "out of view"]
+		camera.target.global_position = held
+		farm.free()
+		return problem)
 
 
 func test_the_lens_goes_home_to_the_shape_it_finds() -> String:
