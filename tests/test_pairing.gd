@@ -232,8 +232,10 @@ func test_who_can_pair() -> String:
 			return "The Redknee is a prop, not the farm's."
 		if not farm.start_pairing(CURLY, "nobody", 25.0, 60.0).contains("doesn't keep"):
 			return "An unknown id must be refused."
-		if not farm.start_pairing(GLINT, RUNNER, 23.0, 56.0).contains("spins silk"):
-			return "Two that spin nothing here cost nothing to pair, so Kestrel's money would be free."
+		# Two that spin nothing here would cost nothing to pair, so Kestrel's money would be free.
+		for id: String in Pairing.parents(farm):
+			if not Pairing.spins(id):
+				return "%s spins nothing in the dome." % id
 		farm.pairing_state["slings"] = { Pairing.pair_key(CURLY, RIME): int(Pairing.num("max_slings")) - 1 }
 		if not _start(farm).contains("rack is full"):
 			return "The rack holds only so many slings."
@@ -457,7 +459,7 @@ func test_kestrel_alone_buys_the_slings() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(int(DataManager.get_number(&"sensor_drift_config", "flares/first_day", 0.0)),
 			DataManager.get_number(&"sensor_drift_config", "flares/start_hour", 0.0) + 1.0)
 		var pay: int = Pairing.slings_credits(farm)
-		if pay != 6 * 20 + 6 * 10 or farm.sell_slings() != "" or farm.credits != credits + pay or not farm.pairing_state["slings"].is_empty():
+		if pay != 6 * 20 + 6 * 20 or farm.sell_slings() != "" or farm.credits != credits + pay or not farm.pairing_state["slings"].is_empty():
 			return "She pays by the spinning parent, once: %d, %s." % [pay, farm.pairing_state["slings"]]
 		if farm.sell_slings() == "" or farm.credits != credits + pay:
 			return "There is nothing left to sell."

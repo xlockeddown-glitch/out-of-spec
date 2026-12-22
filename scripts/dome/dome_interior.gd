@@ -276,6 +276,7 @@ func _ready() -> void:
 	_transfer.said.connect(_toast)
 	_show_mug_ring()
 	_watch_moods()
+	_hang_guest_tanks()
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -399,7 +400,8 @@ func _build_pairing_tank() -> void:
 
 ## A tarantula in the pairing tank is not in its own.
 func _show_who_is_home() -> void:
-	for tank: Node in get_children():
+	var guests: Node = get_node_or_null(^"GuestTanks")
+	for tank: Node in get_children() + (guests.get_children() if guests != null else []):
 		if not tank is Terrarium or (tank as Terrarium).tarantula == null:
 			continue
 		var id: String = (tank as Terrarium).species_id
@@ -797,3 +799,23 @@ func _on_sulk_changed(sulking: bool) -> void:
 		return
 	GameState._count_quest_action(GameState.local_player_id, TWO_SULKING_COUNT)
 	GameState.post_phone("LIN: " + str(DataManager.get_value(&"dialogue_dispatches", "npcs/lin/two_sulking", "")))
+
+
+# --- A Home for Every Spider: the five caught away from the farm -------------------
+
+## Their tanks work as Kestrel's two do: the same panel, the same pickup and the same moods.
+func _hang_guest_tanks() -> void:
+	var guests := GuestTanks.new()
+	guests.name = "GuestTanks"
+	guests.position = Vector3(0.0, 3.52, -1.8)  # [PLACEHOLDER] over everyone's heads, above the plan board
+	add_child(guests)
+	for tank: Terrarium in guests.tanks.values():
+		var click: Clickable = GuestTanks.inspect_of(tank)
+		click.verb = VERB_INSPECT
+		tank.spool_pickup.verb = VERB_SPOOL
+		tank.spool_pickup.clicked.connect(_on_kestrel_spool_clicked.bind(tank.species_id))
+		click.clicked.connect(_on_kestrel_tank_clicked.bind(tank.species_id))
+		_moody_tanks[tank] = click
+		click.clicked.connect(_say_mood.bind(tank))
+		tank.sulk_changed.connect(_on_sulk_changed)
+	_show_who_is_home()
