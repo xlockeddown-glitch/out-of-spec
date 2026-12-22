@@ -265,6 +265,7 @@ func test_alt_enter_is_never_taken_as_a_new_key() -> String:
 		_tree().root.add_child(keys)
 		await _frames()
 		keys._listening = { "kind": KeyBindings.Kind.KEY, "action": &"rover_dig" }
+		_enter(false, KEY_ALT)  # a real keyboard sends the Alt press first
 		_enter(true)
 		var problem: String = "" if not keys._listening.is_empty() and not GameSettings.full_screen() else "The key list took Alt+Enter."
 		keys._listening = {}
