@@ -159,7 +159,7 @@ func test_every_panel_fits_at_each_size() -> String:
 			var out: PackedStringArray = []
 			for kind: GDScript in [TraderUI, FabBenchUI, PlanBoardUI, RobotsUI, HouseUI, CookingUI, LoomUI, ShuttleUI,
 					FastTravelUI, CatchCupUI, QuestsUI, SkillsUI, PickerUI, PauseUI, ControlsGuideUI, CoopUI, ToolRollUI,
-					XpCertificateUI, NotebookUI, PairingUI, HydroTrayUI, PadKeyboard]:
+					XpCertificateUI, NotebookUI, PairingUI, HydroTrayUI, PadKeyboard, LongListUI]:
 				var panel: Control = kind.new()
 				holder.add_child(panel)
 				panel.call(&"open")

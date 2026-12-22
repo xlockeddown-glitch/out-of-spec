@@ -14,7 +14,7 @@ const DARK: Color = ScopeTheme.GLASS_LINE
 const BRASS: Color = ScopeTheme.GOLD
 const INK: Color = ScopeTheme.CARD_INK
 const STEEL := Color(0.68, 0.72, 0.77)
-const BRONZE := Color(0.52, 0.33, 0.17)
+const BRONZE := Color(0.70, 0.46, 0.24)
 const WATER := Color(0.50, 0.74, 0.88)
 const LAMP_LIGHT := Color(1.0, 0.85, 0.55)
 
@@ -36,6 +36,8 @@ const ARMS_M: Dictionary[String, float] = { "phobos": 0.58, "deimos": 0.92 }
 const SPIDER_SPAN_M: float = 1.75
 
 var id: String = ""
+## How far the ground falls away under it, m: its feet go down that much further.
+var sink_m: float = 0.0
 var _clock_s: float = 0.0
 ## Seconds since it was last pressed.
 var _pressed_s: float = INF
@@ -70,6 +72,8 @@ func _ready() -> void:
 			_build_spider()
 		"moon_clock":
 			_build_clock()
+	if sink_m > 0.01:
+		_build_footing()
 	set_process(id in ["farm_sign", "fountain", "the_click", "moon_clock"])
 	_move(0.0)
 
@@ -104,6 +108,26 @@ func _move(delta: float) -> void:
 		_lamp.visible = hour >= StructuresView.NIGHT_FROM or hour < StructuresView.NIGHT_UNTIL
 
 
+## Stone under the foot, down to the lowest ground, so nothing hangs over a slope.
+func _build_footing() -> void:
+	var down := Vector3(0.0, -sink_m / 2.0, 0.0)
+	match id:
+		"fountain":
+			_drum(down, 1.6, sink_m, STONE)
+		"bronze_spider":
+			_drum(down, 2.62, sink_m, STONE, 24)
+		"moon_clock":
+			_drum(down, 1.15, sink_m, STONE, 20)
+		"tall_stack":
+			_box(down, Vector3(1.2, sink_m, 0.6), STONE)
+		"farm_sign":
+			for side: float in [-2.35, 2.35]:
+				_box(down + Vector3(side, 0.0, 0.0), Vector3(0.6, sink_m, 0.6), STONE)
+		"the_click":
+			for x: float in [-1.75, 1.2]:
+				_box(down + Vector3(x, 0.0, 0.0), Vector3(0.8, sink_m, 1.1), STONE)
+
+
 # --- The six -------------------------------------------------------------------
 
 func _build_sign() -> void:
@@ -130,10 +154,10 @@ func _build_sign() -> void:
 	_lamp.light_energy = 1.2
 	_lamp.omni_range = 5.0
 	_lamp.shadow_enabled = false
-	_lamp.position = Vector3(0.0, 2.7, 1.1)
+	# It stands on the ground in front: hung over the board it would hide the name from above.
+	_lamp.position = Vector3(0.0, 0.5, 0.85)
 	add_child(_lamp)
-	_box(Vector3(0.0, 2.45, 0.45), Vector3(0.12, 0.12, 0.9), DARK)
-	_box(Vector3(0.0, 2.4, 0.9), Vector3(0.7, 0.14, 0.3), DARK)
+	_box(Vector3(0.0, 0.14, 0.8), Vector3(0.8, 0.28, 0.24), DARK)
 
 
 ## The letters as large as the board takes them.
@@ -253,7 +277,12 @@ func _build_spider() -> void:
 	var span: float = TankRoom.leg_span(_bronze)
 	if span > 0.0:
 		_bronze.scale = Vector3.ONE * SPIDER_SPAN_M / span
-	_bronze.position.y = 0.57
+	# Her feet on the plinth, wherever the model has its middle.
+	var feet: float = INF
+	for part: Node in _bronze.find_children("*", "MeshInstance3D", true, false):
+		var box: AABB = _bronze.global_transform.affine_inverse() * (part as MeshInstance3D).global_transform * (part as MeshInstance3D).get_aabb()
+		feet = minf(feet, box.position.y)
+	_bronze.position.y = 0.57 - (feet * _bronze.scale.y if is_finite(feet) else 0.0)
 	_bronze.rotation.y = PI + 0.35
 
 

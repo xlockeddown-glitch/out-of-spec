@@ -122,6 +122,16 @@ func _center(origin: Vector2i, size: Vector2i) -> Vector2:
 	return (Vector2(origin) + Vector2(size) * 0.5) * Terrain.CELL_M
 
 
+## The lowest (x) and highest (y) ground under a footprint, m, at the cells' corners.
+func _low_and_high(origin: Vector2i, size: Vector2i) -> Vector2:
+	var out := Vector2(INF, -INF)
+	for x: int in size.x + 1:
+		for z: int in size.y + 1:
+			var here: float = Terrain.height(Vector2(origin + Vector2i(x, z)) * Terrain.CELL_M, GameState.dug)
+			out = Vector2(minf(out.x, here), maxf(out.y, here))
+	return out
+
+
 func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok: bool) -> Node3D:
 	if not Structures.has_kind(kind):
 		return null
@@ -131,6 +141,11 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	var height: float = Structures.height_of(kind)
 	var center := _center(origin, size)
 	var ground: float = Terrain.height(center, GameState.dug)
+	var sink: float = 0.0
+	if Showpieces.has_kind(kind):  # wide and flat: it stands on its highest ground
+		var fall: Vector2 = _low_and_high(origin, size)
+		ground = fall.y
+		sink = fall.y - fall.x
 	var node := Node3D.new()
 	node.position = Vector3(center.x, ground + height * 0.5, center.y)
 	var mesh_instance := MeshInstance3D.new()
@@ -140,7 +155,7 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 	mesh_instance.material_override = _material(kind, wear, ghost, ok)
 	if Showpieces.has_kind(kind) and not ghost:
 		mesh_instance.free()
-		_add_showpiece(node, kind, rot, box.size)
+		_add_showpiece(node, kind, rot, box.size, sink)
 	else:
 		node.add_child(mesh_instance)
 	if Structures.is_light(kind) and not ghost:
@@ -167,8 +182,9 @@ func _build(origin: Vector2i, kind: String, rot: int, wear: int, ghost: bool, ok
 
 
 ## The model, and what a click or E on foot beside it does. `node` is at the middle of its box.
-func _add_showpiece(node: Node3D, kind: String, rot: int, size: Vector3) -> void:
+func _add_showpiece(node: Node3D, kind: String, rot: int, size: Vector3, sink: float) -> void:
 	var model := ShowpieceModel.make(kind)
+	model.sink_m = sink
 	model.position.y = -size.y * 0.5
 	model.rotation.y = PI * 0.5 if rot == 1 else 0.0
 	node.add_child(model)
