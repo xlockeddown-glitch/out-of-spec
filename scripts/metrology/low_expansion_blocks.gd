@@ -11,7 +11,7 @@ extends RefCounted
 ##
 ## Two things to keep apart:
 ## - A low expansion coefficient makes the block's length depend less on its
-##   temperature away from 20 °C, which shrinks the correction and its uncertainty.
+##   temperature away from 20 °C, which shrinks the correction to their own length.
 ## - How long a calibration interval can run also depends on wear and on long-term
 ##   stability. Low expansion alone does not stop drift.
 ## Nothing in the game models a block's temperature: Wring the Blocks adds exact
@@ -24,8 +24,8 @@ const PATH: String = "res://data/gauge_blocks.json"
 const COLUMNS: Dictionary[String, int] = { Shuttle.PHOBOS: 100000, Shuttle.DEIMOS: 100001 }
 
 ## Player-facing lines [PLACEHOLDER].
-const FOUND_TEXT: String = "In the case: a low-expansion gauge block."
-const ABOUT_TEXT: String = "Their length depends less on temperature away from 20 °C, so the correction and its uncertainty are smaller. The calibration interval also depends on wear and drift."
+const FOUND_TEXT: String = "With it: a low-expansion gauge block."
+const ABOUT_TEXT: String = "Their length depends less on temperature away from 20 °C, so the temperature correction to their own length, and its uncertainty, are smaller. The calibration interval also depends on wear and drift."
 const NAME_TEXT: String = "Low-expansion blocks"
 
 ## Tags for ZoneDepth.draw, clear of those the two moon layouts use.

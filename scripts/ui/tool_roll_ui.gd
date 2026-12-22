@@ -285,7 +285,7 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 					by_grade.append("grade %s: %s" % [GaugeSet.GRADES[g], SP811.integer(grades[g])])
 				out.append(_slot("gauge_set", "Gauge block set", SET_TEXT % [SP811.integer(pieces.size()), SP811.integer(GaugeSet.size_count())],
 					", ".join(by_grade), "gauge_block_set"))
-				out.append(_slot("blocks_found", "Blocks dug up", SP811.integer(GameState.found_blocks.size()),
+				out.append(_slot("blocks_found", "Blocks found", SP811.integer(GameState.found_blocks.size()),
 					"Each block fills the next free size", ""))
 				var low_expansion: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
 				if low_expansion > 0:
