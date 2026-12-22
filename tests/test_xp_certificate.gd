@@ -48,7 +48,7 @@ func _farm() -> GameStateScript:
 
 ## A quest done as soon as the farm has 100 CR, paying a certificate of `xp`.
 func _quest(id: String, xp: int) -> Dictionary:
-	return { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "gates": {},
+	return { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "queue": false, "gates": {},
 		"steps": [{ "id": "pay", "text": "Have 100 CR.", "check": "stat_at_least", "stat": "credits", "at_least": 100 }],
 		"rewards": { "xp_certificate": xp } }
 
@@ -343,6 +343,9 @@ func _sell(gs: GameStateScript, crop_id: String, in_spec: bool) -> void:
 func _check_s1(gs: GameStateScript) -> String:
 	var quest: Dictionary = DataManager.get_record(&"quests", S1, "quests")
 	var rewards: Dictionary = quest.get("rewards", {})
+	# S1 waits for Lin's First Water and First Calibration (QuestQueue).
+	for id: String in ["first_water", "first_calibration"]:
+		gs.quest_state[id] = { "accepted": 1, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 1 }
 	if quest.is_empty() or int(rewards.get("credits", 0)) != 150 or int(rewards.get("quest_points", 0)) != 1 \
 			or int(rewards.get("xp_certificate", 0)) != S1_XP or quest.get("kind") != "story" or quest.get("giver") != "lin" \
 			or not (quest.get("gates", {}) as Dictionary).is_empty():
@@ -431,7 +434,7 @@ func _check_s1(gs: GameStateScript) -> String:
 func _two_steps(id: String, extra: Dictionary = {}, sell_extra: Dictionary = {}) -> Dictionary:
 	var sell: Dictionary = { "id": "sell", "text": "Sell 2.", "check": "counter", "counter": "crops_sold_in_spec", "at_least": 2 }
 	sell.merge(sell_extra)
-	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "gates": {},
+	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "queue": false, "gates": {},
 		"steps": [{ "id": "pay", "text": "Have 100 CR.", "check": "stat_at_least", "stat": "credits", "at_least": 100 }, sell],
 		"rewards": {} }
 	quest.merge(extra)

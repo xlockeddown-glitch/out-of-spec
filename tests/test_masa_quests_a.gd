@@ -44,6 +44,17 @@ func _run(day: int, body: Callable) -> String:
 	return out if out is String else "The test stopped before returning a result."
 
 
+## Lin's own asks for the same acts are over, so MASA's may come (QuestQueue).
+func _lin_first(gs: GameStateScript) -> void:
+	for id: String in ["first_water", "read_the_probe", "first_calibration", "thirsty_probe"]:
+		gs.quest_state[id] = { "accepted": 1, "steps_done": ["kit", "cal"] if id == "thirsty_probe" else [], "base": {}, "shown": {}, "players": [], "done": 1 }
+
+
+## An offering look for `id` alone, so no other quest takes its turn.
+func _offer(gs: GameStateScript, id: String, present: Array[String] = [HOST]) -> void:
+	QuestEngine.update(gs, present, true, {}, [id] as Array[String])
+
+
 func test_masa_quest_data_and_phone_lines() -> String:
 	for id: String in CREDITS:
 		var quest: Dictionary = _quest(id)
@@ -74,24 +85,30 @@ func test_masa_offers_open_on_their_mornings() -> String:
 
 
 func _check_offer_days(gs: GameStateScript) -> String:
+	for id: String in OFFER_DAYS:
+		_offer(gs, id)
+	if not gs.quest_state.is_empty():
+		return "Nothing may come before Lin has asked first: %s" % [gs.quest_state.keys()]
+	_lin_first(gs)
 	for day: int in range(1, 4):
 		GameClock.elapsed_days = float(day - 1)
-		gs.update_quests([HOST])
 		for id: String in OFFER_DAYS:
+			_offer(gs, id)
 			if gs.quest_state.has(id) != (day >= int(OFFER_DAYS[id])):
 				return "%s has the wrong offer state on day %d." % [id, day]
 	return ""
 
 
-func test_as_found_needs_a_traceable_soil_probe_calibration_after_the_offer() -> String:
+func test_as_found_needs_a_traceable_soil_probe_calibration_by_a_player() -> String:
 	return _run(2, _check_as_found)
 
 
 func _check_as_found(gs: GameStateScript) -> String:
-	gs.cal_log.append({ "instrument_id": "soil_probe", "traceable": true, "day": 1 })
-	gs.update_quests([HOST])
+	_lin_first(gs)
+	gs.cal_log.append({ "instrument_id": "soil_probe", "traceable": true, "day": 1, "performed_by": gs.MANAGER_ID })
+	_offer(gs, AS_FOUND)
 	if gs.quest_state[AS_FOUND]["steps_done"] != []:
-		return "As-Found must wait for a calibration after the offer."
+		return "As-Found must not count the Manager's calibration."
 	_log_calibration(gs, "soil_probe", false)
 	if gs.quest_state[AS_FOUND]["steps_done"] != [] or QuestEngine.is_done(gs, AS_FOUND):
 		return "An untraceable soil-probe record must leave As-Found open."
@@ -106,7 +123,7 @@ func test_steering_needs_a_field_zero_then_a_traceable_calibration() -> String:
 
 
 func _check_steering(gs: GameStateScript) -> String:
-	gs.update_quests([HOST])
+	_offer(gs, STEERING)
 	var before: int = gs.cal_log.size()
 	var zeroed: Dictionary = gs.zero_steering(HOST)
 	gs.update_quests([HOST], false)
@@ -134,7 +151,8 @@ func test_sticky_catch_needs_a_traceable_hygrometer_calibration_then_the_catch()
 
 func _check_sticky_catch(gs: GameStateScript) -> String:
 	const QUEST: String = "masa_sticky_catch"
-	gs.update_quests([HOST])
+	_lin_first(gs)
+	_offer(gs, QUEST)
 	if gs.quest_state[QUEST]["steps_done"] != []:
 		return "The Sticky Catch must start with no steps done."
 	_log_calibration(gs, "hygrometer", false)
@@ -183,15 +201,30 @@ func _check_silk(gs: GameStateScript) -> String:
 	if gs.quest_state.has(QUEST):
 		return "Silk must not be offered before day 3."
 	GameClock.elapsed_days = 2.0
-	gs.update_quests([HOST])
-	if gs.quest_state[QUEST]["steps_done"] != [] or QuestEngine.is_done(gs, QUEST):
-		return "Spools handled on days 1 and 2 must not count once Silk is offered."
-	problem = _take_and_seat(gs, false)
+	# The relay refuses a second spool while a sound one is in it, so the silk seated before the
+	# offer has to count: a farm that did both is paid when the quest comes.
+	if gs.can_slot_spool():
+		return "The test needs a relay that takes no more silk."
+	_offer(gs, QUEST)
+	if gs.quest_state[QUEST]["steps_done"] != ["collect", "seat"] or not QuestEngine.is_done(gs, QUEST):
+		return "Silk collected and seated on days 1 and 2 must count once Silk is offered."
+	return ""
+
+
+func test_silk_in_the_uplink_counts_one_step_at_a_time() -> String:
+	return _run(3, _check_silk_in_order)
+
+
+func _check_silk_in_order(gs: GameStateScript) -> String:
+	const QUEST: String = "masa_silk_in_the_uplink"
+	_offer(gs, QUEST)
+	if gs.quest_state[QUEST]["steps_done"] != []:
+		return "A farm with no silk must have both steps to do."
+	var problem: String = _take_and_seat(gs, false)
 	if problem != "":
 		return problem
 	if gs.quest_state[QUEST]["steps_done"] != ["collect"] or QuestEngine.is_done(gs, QUEST):
 		return "Collecting after the offer must finish only the collect step."
-	gs.relay_slotted = false
 	if not gs.slot_spool_into_relay(HOST):
 		return "The collected spool must seat in an empty relay."
 	gs.update_quests([HOST], false)
@@ -207,7 +240,8 @@ func test_a_guest_finishes_a_farm_scope_masa_step_for_the_farm() -> String:
 func _check_guest_till(gs: GameStateScript) -> String:
 	const GUEST: String = "player_2"
 	var both: Array[String] = [HOST, GUEST]
-	gs.update_quests(both)
+	_lin_first(gs)
+	_offer(gs, ORIENTATION, both)
 	if not gs.till(Vector3i.ZERO, GUEST):
 		return "The guest must be able to till the test plot."
 	gs.update_quests(both, false)
@@ -223,7 +257,8 @@ func test_orientation_advances_with_tilling_then_reading_the_probe() -> String:
 
 
 func _check_orientation(gs: GameStateScript) -> String:
-	gs.update_quests([HOST])
+	_lin_first(gs)
+	_offer(gs, ORIENTATION)
 	if not gs.till(Vector3i.ZERO, HOST):
 		return "The rover must be able to till the test plot."
 	gs.update_quests([HOST], false)

@@ -214,9 +214,12 @@ func test_rill_waits_for_the_right_beat_place_and_player() -> String:
 		RiverPump.wake(farm)
 		_to_rill(HOST)
 		_log_fish(farm, HOST)
+		var today: float = GameClock.elapsed_days
+		GameClock.elapsed_days = 2.0
 		farm.update_quests([], false)
 		if farm.downstream_talk("smell", HOST) != DownstreamCase.line("not_now") or DownstreamCase.now_line(farm) != "":
 			return "Rick's story should wait for its quest."
+		GameClock.elapsed_days = today
 		_begin(farm)
 		for mark: String in ["panel", "gauge", "fish", "nonsense"]:
 			if farm.downstream_talk(mark, HOST) != DownstreamCase.line("not_now"):

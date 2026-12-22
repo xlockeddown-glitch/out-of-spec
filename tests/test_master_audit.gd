@@ -562,6 +562,7 @@ func test_lab_99_gold_border_excludes_oirm_quests_keeps_other_lab_quests() -> St
 func _check_lab_99_gold_border(gs: GameStateScript) -> String:
 	gs.lab_xp = gs.xp_for_level(99)
 	gs.tier1_unlocked = true
+	gs.audit_log.append({ "day": 5 })  # The clean audit behind tier 1, on file.
 	gs.update_quests()
 	var err: String = gs.ask_master_audit(HOST)
 	if err != "":

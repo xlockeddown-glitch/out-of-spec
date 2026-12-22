@@ -63,7 +63,7 @@ func _farm() -> GameStateScript:
 
 
 func _quest(id: String, steps: Array, rewards: Dictionary = {}, gates: Dictionary = {}, more: Dictionary = {}) -> Dictionary:
-	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm",
+	var quest: Dictionary = { "id": id, "kind": "story", "giver": "lin", "title": "Test " + id, "scope": "farm", "queue": false,
 		"gates": gates, "steps": steps, "rewards": rewards }
 	quest.merge(more, true)
 	return quest
@@ -121,14 +121,18 @@ func test_shipped_quests_are_readable() -> String:
 	return "" if L1 in ids and L3 in ids else "L1 and L3 must ship: %s" % [ids]
 
 
-func test_l1_is_offered_at_once_and_paid_by_a_clean_audit() -> String:
+func test_l1_comes_with_the_first_audit_and_is_paid_by_a_clean_one() -> String:
 	return _run(_check_l1, _shipped([L1, L3]))
 
 
 func _check_l1(gs: GameStateScript) -> String:
 	gs.update_quests()
+	if not gs.quest_state.is_empty():
+		return "A farm with no audit on file is offered neither: %s" % [gs.quest_state]
+	gs.audit_log.append({ "day": 5 })
+	gs.update_quests()
 	if not gs.quest_state.has(L1) or _is_done(gs, L1) or gs.quest_state.has(L3):
-		return "A new farm is offered L1 and not L3: %s" % [gs.quest_state]
+		return "The first audit brings L1 and not L3: %s" % [gs.quest_state]
 	if not _has_line(gs, "VANCE: New quest, Every Sticker Counts. Pass an audit with no findings."):
 		return "The offer must be a phone line: %s" % [gs.phone_log]
 	gs.update_quests()
@@ -241,6 +245,7 @@ func _check_old_save(gs: GameStateScript) -> String:
 	gs.tier1_unlocked = true
 	gs.contract_state = "fulfilled"
 	var old: Dictionary = gs.farm_to_dict()
+	old["audit_log"] = [{ "day": 5, "lines": [], "total_fine": 0, "passed": true, "warning": false, "phone_count": 0 }]
 	old.erase("quest_state")
 	old.erase("quest_points")
 	var problem: String = gs.farm_from_dict(old)
@@ -531,7 +536,8 @@ func test_the_morning_offers_and_pays_l1() -> String:
 
 
 func _check_morning(gs: GameStateScript) -> String:
-	# A morning with no audit (the cadence's day is not 2 or 3).
+	# A morning with no audit (the cadence's day is not 2 or 3), and one on file.
+	gs.audit_log.append({ "day": 1 })
 	gs._on_day_started(2)
 	if not gs.quest_state.has(L1) or _is_done(gs, L1) or _lines(gs, "VANCE: New quest, Every Sticker Counts.") != 1:
 		return "The morning offers L1: %s" % [gs.phone_log]
