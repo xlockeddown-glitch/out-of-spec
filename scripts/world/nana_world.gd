@@ -5,8 +5,8 @@ extends Node3D
 ## ground, as each is found: the post she parked by (and, once looked at, the scarf she left
 ## round it), or the odd places she had just left (a warm tire track, a ball of wool, a tea
 ## ring on a rock, each with a wool flag once looked at), and the mouth of a cave that hums.
-## Nana herself is heard, never seen. Made of plain shapes in both looks; nothing here is
-## solid and nobody can walk into the cave. Sizes and tints are [PLACEHOLDER].
+## Nana herself is heard, never seen, until she comes out (NanaHome). Made of plain shapes in
+## both looks; nothing here is solid. The way into the cave is SingingCave. Sizes and tints are [PLACEHOLDER].
 
 const FACE_VIEW_DEG: float = QuillShip.FACE_VIEW_DEG
 const WOOD := Color("#b08d62")

@@ -41,7 +41,7 @@
     "away": "The %s is in the pairing tank.",
     "short": "A feed is %s CR. The wallet holds %s.",
     "one_already": "There's a roach in there already.",
-    "off_food": "The %s is off her food: a molt is near. A live roach could hurt her, so it goes back in the box.",
+    "off_food": "The %s is off her food, as they are around a molt. A live roach could hurt her, so it goes back in the box.",
     "full": "The %s isn't hungry. She lets it walk past. It goes back in the box in the morning.",
     "pounce": "The %s feels it through her feet. Watch.",
     "waits": "The %s has seen it. She may wait for dusk.",
@@ -49,7 +49,6 @@
     "look_waiting": "There's a roach in with her. She's waiting for dusk.",
     "look_meal": "There's a roach in with her. She has gone very still.",
     "look_ignored": "There's a roach in with her. She isn't hungry.",
-    "look_off_food": "She's off her food. That's normal before a molt.",
     "look_hungry": "She's hungry. Her last meal was on day %s.",
     "look_thirsty": "Her dish is nearly dry.",
     "phone": "SPIDER ROUND: ",
@@ -64,7 +63,7 @@
     "book_fed": "Nobody is hungry. The next is the %s, on day %s.",
     "book_water": "The dishes were filled on day %s. They want filling again on day %s.",
     "book_water_due": "The dishes were filled on day %s. They want filling now.",
-    "book_molting": "Off her food before a molt: %s.",
+    "book_molting": "Off her food around a molt: %s.",
     "book_molting_none": "Nobody is off her food just now.",
     "book_handling": "%s tarantulas live in the dome, each in a tank of her own."
   }

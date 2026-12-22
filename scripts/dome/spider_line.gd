@@ -658,8 +658,13 @@ static func plan(farm: Node, who: String, dam: int, sire: int) -> Dictionary:
 	if sire != 0 and not sire in pairable(state, MALE, now):
 		return _reply(false, line("plan_sire"))
 	state["plan"] = [dam, sire]
+	# "Start them" only when the tank would take her: she may be resting, or near a molt (Molts).
+	var wait: String = Pairing.mother_problem(farm, state["species"])
 	if sire == 0:
-		return _done(farm, line("plan_loan") % name_of(state, dam))
+		return _done(farm, " ".join([line("plan_loan") % name_of(state, dam), wait]).strip_edges())
+	# The page says how they are related too, so the wait gets the room.
+	if wait != "":
+		return _done(farm, "%s %s" % [line("plan_wait") % [name_of(state, dam), name_of(state, sire)], wait])
 	var said: String = line("plan_set") % [name_of(state, dam), name_of(state, sire)]
 	var related: String = kin(state, dam, sire)
 	return _done(farm, said if related == "" else "%s %s" % [line("kin_" + related), said])

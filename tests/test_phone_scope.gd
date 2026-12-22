@@ -247,7 +247,7 @@ func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
 	hud.show_standards(standards, "")
 	hud.show_wheel_service("Wheel nuts due", true)
 	hud.show_jobs(PackedStringArray(["Dome seal check"]), offers, "")
-	hud.set_molt("MOLT: DUE")
+	hud.set_molt("SILK READY")
 	var problem: String = ""
 	var accept: Button = hud._jobs_box.get_child(1) as Button
 	if not hud._bram_panel.visible or hud._bram_label.text != "BRAM: Treads for ore.":
@@ -261,7 +261,7 @@ func test_bram_and_the_jobs_keep_their_rows_and_work() -> String:
 	elif hud._wheels_button.text != "Wheel nuts due  [%s]" % Controls.short_prompt(&"wheel_service") \
 			or hud._wheels_button.theme_type_variation != ScopeTheme.PHONE_KEY:
 		problem = "The wheel key changed: %s" % hud._wheels_button.text
-	elif not hud._molt_label.visible or hud._molt_label.text != "MOLT: DUE":
+	elif not hud._molt_label.visible or hud._molt_label.text != "SILK READY":
 		problem = "The molt row must show its text."
 	elif (hud._jobs_box.get_child(0) as Label).text != "Dome seal check" or accept.text != "ACCEPT Recal" + ("" if Controls.shown_pad() else "  [%s]" % Controls.key_label(&"accept_job_1")) \
 			or accept.theme_type_variation != ScopeTheme.PHONE_KEY:
@@ -307,7 +307,7 @@ func test_full_trusted_phone_fits_1080() -> String:
 	hud.set_encoder_wrap(true, true)
 	hud.set_credibility("TRUSTED (120)", "CONTRACT: Deliver 3 gauge sets to the Foundry by day 14", "Lab bench certified, Tier 1 standards open")
 	hud.set_gauge_set("GAUGE SET: 2 of 3 certified")
-	hud.set_molt("MOLTED: optical silk spool ready - click the tank")
+	hud.set_molt("SILK READY: click the tank")
 	hud.set_lights(true)
 	hud.set_ore(14)
 	hud.show_wheel_service("WHEELS: service due in 2 days", true)

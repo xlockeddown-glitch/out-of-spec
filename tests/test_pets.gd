@@ -310,6 +310,8 @@ func test_species_levels_agree_with_the_training_table() -> String:
 	var problems: Array[String] = []
 	for row: Dictionary in DataManager.get_records(&"pets", "species"):
 		var id: String = row["id"]
+		if Pets.is_bought(id):  # no level and no XP: tests/test_special_pets.gd
+			continue
 		var found := false
 		for activity: String in ["tame", "quest", "rare"]:
 			var source := Pets.source(activity, id)
@@ -326,6 +328,11 @@ func test_every_species_has_the_xp_sources_it_can_use() -> String:
 	var problems: Array[String] = []
 	for row: Dictionary in DataManager.get_records(&"pets", "species"):
 		var id: String = row["id"]
+		if Pets.is_bought(id):
+			continue
+		for field: String in ["min_level", "trust", "cost", "source_animals"]:
+			if not row.has(field):
+				problems.append("%s lacks its %s." % [id, field])
 		var needs: Array[String] = ["pet", "outing"]
 		if not row.get("reward_only", false):
 			needs.append("tame")

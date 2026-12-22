@@ -7,7 +7,8 @@ extends RefCounted
 
 const FOLDER: String = "user://postcards"
 const PREFIX: String = "postcard_"
-## The picture, in the shape of the game's view, and the card round it, px.
+## The picture on a 16:9 screen, and the card round it, px. On another shape the picture is as wide
+## and in that shape (picture_px).
 const PICTURE_PX := Vector2i(1536, 864)
 const MARGIN_PX: int = 56
 const FOOT_PX: int = 268
@@ -60,15 +61,30 @@ static func line_for(count: int) -> String:
 	return LINES[posmod(count, LINES.size())]
 
 
-## The whole card at CARD_PX, ready to be drawn.
+## A picture in the shape of a view of `view` units: what the player framed, all of it.
+static func picture_px(view: Vector2) -> Vector2i:
+	if view.x <= 0.0 or view.y <= 0.0:
+		return PICTURE_PX
+	var shape: float = clampf(view.x / view.y, GameSettings.NARROWEST, GameSettings.WIDEST)
+	return Vector2i(PICTURE_PX.x, roundi(PICTURE_PX.x / shape))
+
+
+## The card round a picture of `picture` px.
+static func card_px(picture: Vector2i) -> Vector2i:
+	return picture + CARD_PX - PICTURE_PX
+
+
+## The whole card at card_px(), ready to be drawn.
 static func card(picture: Texture2D, place: String, when: String, line: String) -> Control:
 	var root := Panel.new()
 	root.name = "Postcard"
-	root.size = CARD_PX
+	var shown: Vector2i = Vector2i(picture.get_size()) if picture != null else PICTURE_PX
+	var whole: Vector2i = card_px(shown)
+	root.size = whole
 	root.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.ENAMEL_LIP, 6, 0, 0))
 	var edge := Panel.new()
 	edge.position = Vector2.ONE * (MARGIN_PX - 6)
-	edge.size = Vector2(PICTURE_PX) + Vector2.ONE * 12.0
+	edge.size = Vector2(shown) + Vector2.ONE * 12.0
 	edge.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.TERRA, ScopeTheme.TERRA_DARK, 6, 0, 0))
 	root.add_child(edge)
 	var view := TextureRect.new()
@@ -76,18 +92,18 @@ static func card(picture: Texture2D, place: String, when: String, line: String) 
 	view.texture = picture
 	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	view.position = Vector2.ONE * MARGIN_PX
-	view.size = PICTURE_PX
+	view.size = shown
 	root.add_child(view)
 	var words := VBoxContainer.new()
-	words.position = Vector2(MARGIN_PX, MARGIN_PX + PICTURE_PX.y + 18)
-	words.size = Vector2(PICTURE_PX.x - STAMP_PX.x - 32.0, FOOT_PX - 40)
+	words.position = Vector2(MARGIN_PX, MARGIN_PX + shown.y + 18)
+	words.size = Vector2(shown.x - STAMP_PX.x - 32.0, FOOT_PX - 40)
 	# The game's font asks for more height than its letters use.
 	words.add_theme_constant_override(&"separation", -12)
 	root.add_child(words)
 	words.add_child(_text("Place", place, ScopeTheme.TERRA_DARK, 75))
 	words.add_child(_text("When", when, ScopeTheme.CARD_INK_MUTED, 50))
 	words.add_child(_text("Line", line, ScopeTheme.CARD_INK, 50))
-	root.add_child(_stamp(Vector2(CARD_PX.x - MARGIN_PX - STAMP_PX.x, MARGIN_PX + PICTURE_PX.y + 40)))
+	root.add_child(_stamp(Vector2(whole.x - MARGIN_PX - STAMP_PX.x, MARGIN_PX + shown.y + 40)))
 	return root
 
 

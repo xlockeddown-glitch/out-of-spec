@@ -81,7 +81,7 @@ Allow about 18 min. Use a fresh editor run or a **Windows debug export** so F9 c
 
 4. **Calibrate on day 1 · 2 min** — Press **Tab** to enter the dome. Left-click the bench, select **Terrarium Hygrometer**, then click **ZERO / CALIBRATE**. Expect a failed *as-found* reading, an in-band *as-left* reading, and a shortened interval with day 4 as the due day. Press **Esc** to close the bench. Leave that calibration on record for the audit. ☐ Pass ☐ Fail
 
-5. **Watch the molt and collect silk · 1 min** — Left-click the terrarium to identify the Curlyhair. Watch the molt bar for about 20 s. Once the molt finishes, left-click the spool beside the enclosure. Expect one spool in inventory and the next molt cycle to start. ☐ Pass ☐ Fail
+5. **Watch her web and collect silk · 1 min** — Left-click the terrarium to identify the Curlyhair. Watch the webbing bar for about 20 s. Once it says **SILK READY**, left-click the spool beside the enclosure. Expect one spool in inventory, the spider still in sight, and the bar to start over. ☐ Pass ☐ Fail
 
 6. **Install the spool · 2 min** — Press **Tab** to return to the farm. On the phone, left-click **INSTALL SILK SPOOL**. Expect the spool count to drop to zero and **RELAY: OPTICAL SILK** on the phone. (The mast’s fiber lights up too, but the mast is far off-screen to the northwest.) Drive behind the same boulder with **W/A/S/D**. With the link blocked, lag should now settle near 171 ms. ☐ Pass ☐ Fail
 

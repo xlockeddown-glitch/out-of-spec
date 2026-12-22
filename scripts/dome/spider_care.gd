@@ -86,7 +86,7 @@ static func days_since_water(farm: Node) -> int:
 	return _days_since(farm.spider_care.get("water"))
 
 
-## Never while she is off her food: near a molt she wants nothing, however long it has been.
+## Never while she is off her food: around a molt she wants nothing, however long it has been.
 static func is_hungry(farm: Node, tank: String) -> bool:
 	return not is_away(farm, tank) and not is_off_her_food(farm, tank) and days_since_fed(farm, tank) >= int(num("feed_days"))
 
@@ -107,19 +107,21 @@ static func water_level(farm: Node) -> float:
 	return clampf(1.0 - (GameClock.elapsed_days - float(filled)) / (num("water_days") * num("overdue_times")), 0.0, 1.0)
 
 
-## May she eat now? The one place that reads her molt. Before one she takes nothing, and a live roach
-## could hurt her. Today that is the PRE_MOLT stage alone: when the true molts come in, their "near a
-## molt", "molting" and "soft" stages join here.
+## May she eat now? Near a molt, in it and soft after it (Molts) she takes nothing, and a live roach
+## could hurt her. The two on show don't molt.
 static func is_off_her_food(farm: Node, tank: String) -> bool:
-	if tank in ON_SHOW:
-		return false
-	var stage: int = farm.molt_stage if tank == MAIN else int(farm.enclosures.get(tank, {}).get("molt_stage", GameState.MoltStage.ACTIVE))
-	return stage == GameState.MoltStage.PRE_MOLT
+	return not tank in ON_SHOW and not Molts.may_eat(farm, species_of(farm, tank))
 
 
-## Left well overdue, for food or for water: she waits by her dish.
+## Did she harden since yesterday's dawn? What she missed while she was off her food is due now.
+static func _is_back_on_it(farm: Node, tank: String) -> bool:
+	return not tank in ON_SHOW and not is_off_her_food(farm, tank) and Molts.age(farm, species_of(farm, tank)) < Molts.SOFT_DAYS + 1.0
+
+
+## Left well overdue, for food or for water: she waits by her dish. Not in a molt or soft after it: then
+## she stays where she is.
 static func is_waiting_by_dish(farm: Node, tank: String) -> bool:
-	if is_away(farm, tank):
+	if is_away(farm, tank) or (not tank in ON_SHOW and Molts.leave_her_be(farm, species_of(farm, tank))):
 		return false
 	return days_since_water(farm) >= int(num("water_days") * num("overdue_times")) \
 		or (days_since_fed(farm, tank) >= int(num("feed_days") * num("overdue_times")) and not is_off_her_food(farm, tank))
@@ -264,7 +266,7 @@ static func dawn(farm: Node, day: int) -> void:
 		if int(loose[tank]) < day:
 			loose.erase(tank)
 	var due: Array[String] = tanks(farm).filter(func(tank: String) -> bool:
-		return is_hungry(farm, tank) and days_since_fed(farm, tank) == int(num("feed_days")))
+		return is_hungry(farm, tank) and (days_since_fed(farm, tank) == int(num("feed_days")) or _is_back_on_it(farm, tank)))
 	var parts: PackedStringArray = []
 	if not due.is_empty():
 		parts.append(line("phone_one" if due.size() == 1 else "phone_many") % _names(farm, due, due.size() > 1))
@@ -350,7 +352,7 @@ static func fed_text(farm: Node, tank: String, hidden: bool = false) -> String:
 	return line("waits" if waits else "pounce") % name_of(farm, tank)
 
 
-## What a look at her tank adds, or "" when all is well.
+## What a look at her tank adds, or "" when all is well. Of a molt it is Molts that speaks.
 static func look_text(farm: Node, tank: String) -> String:
 	if not lives_here(farm, tank) or is_away(farm, tank):
 		return ""
@@ -359,8 +361,6 @@ static func look_text(farm: Node, tank: String) -> String:
 		out.append(line("look_waiting" if waits_for_dusk(tank, GameClock.get_day_index(), GameClock.get_hour()) else "look_meal"))
 	elif has_loose(farm, tank):
 		out.append(line("look_ignored"))
-	elif is_off_her_food(farm, tank):
-		out.append(line("look_off_food"))
 	elif is_hungry(farm, tank):
 		out.append(line("look_hungry") % SP811.integer(_day_of(float(_part(farm, "fed")[tank]))))
 	if water_level(farm) <= 0.0:

@@ -165,6 +165,9 @@ static func mother_problem(farm: Node, species_id: String) -> String:
 	var left: float = rest_left(farm, species_id)
 	if left > 0.0:
 		return "The %s is resting for another %s d." % [Substrates.species_name(species_id), SP811.number(ceilf(left * 10.0) / 10.0, 1)]
+	var molting: String = Molts.pairing_problem(farm, species_id)
+	if molting != "":
+		return molting
 	for quantity: String in [HUMIDITY, TEMPERATURE]:
 		if band_for(species_id, quantity).is_empty():
 			return "Nobody knows the right %s for the %s yet." % [QUANTITIES[quantity]["name"], Substrates.species_name(species_id)]

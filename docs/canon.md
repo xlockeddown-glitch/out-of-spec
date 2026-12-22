@@ -47,7 +47,7 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Captain Ondine Quill | Navigator of the lost ship | Tall, calm, a pencil behind each ear; never lost, only "early to somewhere else" |
 | Rick Stewart | Keeper of the river works, by the pump house | Young, hose coil on the shoulder, clipboard; trusts the panel completely at first and slowly learns to check; they/them |
 | Pim | Ondine's son, 11 | Maps everything, including lunch |
-| Nana Bea | Ondine's mother | Knits, drives too fast, and is missing: she was asleep in the supply pod when it fell away |
+| Nana Bea | Ondine's mother | Knits, drives too fast, and is right more often than anyone expects. She fell away from the ship asleep in the supply pod, and is home again after The Singing Cave (slice 462) |
 | Ballast | The Quills' cargo-balancing robot | Round and devoted; hates to worry anyone, so it shrinks every error it reports |
 | Tamsin Oduya | Evenkeel volunteer, 19, leads because she had the list | Quick and precise; scared of being wrong in front of people |
 | Ferro Aldana | Evenkeel volunteer, 18, mechanic | Cheerful; talks to machines and apologises to bolts |
@@ -82,6 +82,8 @@ Nana Bea's supply pod came down on the farm's side of the west river (slice 455)
 Ballast divided every give or take in its morning log by one number of its own (slice 456) [PLACEHOLDER], because big numbers kept Nana Bea awake. Asked gently, it owned up, and Ondine heard the same day or the next morning from Ballast itself. Since then Ballast says its errors out loud, full size and rather proudly, and a board beside the ship shows the log put right. Its first honest report: Nana Bea's rover left the pod at (11 ± 3) m/s, not "a smidge" fast.
 
 Nana Bea was found over the radio (slice 460) [PLACEHOLDER]. The light on the Quills' ship's radio had been blinking for days; she answered on the first call, quite well, knitting while she drove, and sure she was on her way to rescue everybody else. The farm either asked her to park for one row of knitting and took one long careful fix, or let her drive and chased her with three quick rough ones, to a warm tire track, a ball of green wool and a tea ring on a rock. Both roads end at the mouth of a cave that hums, where she has stopped because it hums back; she is heard there and not yet seen. The parked road leaves her scarf round a post, the chase leaves three wool flags, and the Quills talk about whichever one stayed.
+
+Nana Bea was met in person in the singing cave (slice 462) [PLACEHOLDER]. The cave is small and warm, with crystal walls that sing back whatever is tapped or hummed near them. She had settled behind one of six knitted curtains with a lamp, a folding table, a kettle and four cups, and tapped a cup so that people could find her by ear at three listening stones, each in its own tea cosy. She knew for hours which stone was fibbing: the one with rock between it and her, which only ever heard the walls. She is small, round and quick, with a silver bun, a big cardigan and driving goggles pushed up, and she calls the note of the cave a low G. She is home now and sits knitting beside the ship. Ondine put a light on for her every night, and Nana saw it from the hill. The cave stays open, and the stones still hum. With everyone found, the ship is nearly ready to go somewhere, or to stay; nobody has said which.
 
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 

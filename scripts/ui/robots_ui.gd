@@ -39,7 +39,8 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	_shell = DomeShell.new(self, "ROBOTS", DomeShell.WIDE)
 	# Centered in the area left of the phone, not the whole screen.
-	(get_child(0) as Control).anchor_right = 1.0 if cards_only else PHONE_LEFT_ANCHOR
+	_stay_beside_phone()
+	get_viewport().size_changed.connect(_stay_beside_phone)
 	if not cards_only:
 		_shell.body.add_child(ScopeTheme.label("A new robot's sensors are uncalibrated. Each needs a traceable, passing calibration at the bench before the robot is released.", DIM, 18))
 	_rows = _shell.list(_shell.body, 0.5, 560.0)
@@ -56,6 +57,10 @@ func _ready() -> void:
 	# The other player may calibrate a commissioning robot's sensor.
 	GameState.calibration_recorded.connect(_on_robots_changed.unbind(1))
 	hide()
+
+
+func _stay_beside_phone() -> void:
+	(get_child(0) as Control).anchor_right = 1.0 if cards_only else FieldPhoneHUD.left_anchor(get_viewport_rect().size)
 
 
 func _close() -> void:

@@ -57,6 +57,10 @@ static func _before_old_std(farm: Node) -> void:
 	OldStd.found(farm, ["mass"], ["lab_terminal"])
 
 
+static func _before_cave(farm: Node) -> void:
+	_done(farm, NanaCase.QUEST_ID)
+
+
 func _cases() -> Array:
 	return [
 		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],
@@ -74,6 +78,8 @@ func _cases() -> Array:
 		["standard_bearer", _before_line, "line_stage", "raised"],
 		# Slice 460 the same: its stage is "" until somebody answers the radio.
 		[NanaCase.QUEST_ID, _before_nana, "nana_stage", ""],
+		# Slice 462: asked for the first time, nobody has been in the cave.
+		[EchoCase.QUEST_ID, _before_cave, "echo_stage", "door"],
 	]
 
 

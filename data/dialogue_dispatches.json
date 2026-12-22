@@ -260,6 +260,7 @@
         "daily_hens_offer": "[PLACEHOLDER] The hens are at my window. They keep better time than your clock does. One scoop, please.",
         "daily_hens_done": "[PLACEHOLDER] Fed. They have stopped staring at me. I have checked twice."
       },
+      "first_molt": "[PLACEHOLDER] One of your spiders is lying on her back. She is not dead. She is molting, and she has done it before. Do not help.",
       "two_sulking": "[PLACEHOLDER] More than one of your spiders is facing the wall. One is a mood. Two is a second opinion.",
       "corners_one": "[PLACEHOLDER] This turnip has corners.",
       "corners_many": "[PLACEHOLDER] These turnips have corners. Eight each. I counted."
@@ -386,7 +387,7 @@
         "missing_blocks_reference": "You wrung that like someone who has done it ten thousand times. I have. I know the look of it.",
         "terracotta_knee_offer": "Found a Terracotta Knee in the shale up on the plateau. I left her in a tank in your dome. We used to wrap the beacon coils with her filaments. I still do. There are a few bends down there I owe a light.",
         "terracotta_knee_take": "Take in the Terracotta Knee I found on the plateau.",
-        "terracotta_knee_collect": "Collect a spool of filaments from her tank after she molts.",
+        "terracotta_knee_collect": "Collect a spool of filaments from her tank once her web is thick enough.",
         "terracotta_knee_wrap": "Wrap the rover's steering encoder with Terracotta Knee filaments. Use Wrap Encoder beside the relay spool button.",
         "terracotta_knee_done": "That should keep the dust off the encoder. The rover might hold a straight line through the bend now. I still have a beacon to plant there.",
         "beacon_run_offer": "The tunnels go dark past the first bend. There is a rack by the mouth with my beacons on it. Take one, set it down deeper in, and come back for the next. Three, if you would.",
@@ -476,7 +477,9 @@
         "kindest_liar_offer": "[PLACEHOLDER] Before we go looking for Mother's rover I want to know how far to trust the ranges we plan by. Ballast checks its range eye every morning against a brass stud in the hold, and writes it all down. Ask it for a page, would you? It adores being asked.",
         "kindest_liar_done": "[PLACEHOLDER] A log I can plan by, and a robot that says its errors out loud. Wide rings, then, and an honest search. Ballast says it knows how fast Mother's rover left, to a real number. I think we had better hear it.",
         "nana_at_large_offer": "[PLACEHOLDER] The radio has been blinking at us for days. I think it's Mother. Ballast thinks it's a fault. Would you answer it? She likes a new voice, and she has heard all of ours.",
-        "nana_at_large_done": "[PLACEHOLDER] Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today."
+        "nana_at_large_done": "[PLACEHOLDER] Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today.",
+        "singing_cave_offer": "[PLACEHOLDER] She has the kettle on in there, and she won't say where. She says we'll hear her. We do. From everywhere. Would you go in and find which one is her?",
+        "singing_cave_done": "[PLACEHOLDER] That's five chairs at our table, counting yours, and nobody is missing. I've checked twice. The ship is nearly ready to go somewhere. Or to stay. I'll need to think about that one."
       }
     },
     "masa": {
