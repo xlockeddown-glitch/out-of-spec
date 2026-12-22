@@ -70,8 +70,8 @@ func test_named_nodes_exist_on_both_hubs() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE)
 	var phobos_names: Array[String] = [
-		"Sky", "Sun", "Deck", "DeckPlate", "Crater", "OuterRocks", "Pad", "PadRim", "Mars",
-		"ShuttleBody", "ShuttleCockpit", "ShuttleWingA", "ShuttleWingB", "ShuttleDetail",
+		"Sky", "Sun", "Deck", "DeckPlate", "Crater", "OuterRocks", "Pad", "PadEdgeLights", "Mars",
+		"Shuttle/ShuttleBody", "Shuttle/ShuttleCockpit", "Shuttle/ShuttleWingA", "Shuttle/ShuttleWingB", "Shuttle/Flyer",
 		"Station", "StationDoor", "StationDome", "StationDetail",
 		"ConsoleDesk", "ConsoleDesk/Desk", "ConsoleDesk/Screen", "Console",
 		"BoardPanel", "BoardTrim", "Board", "Grille", "GrilleTear", "ShedSkin", "HookSign",
@@ -87,8 +87,8 @@ func test_named_nodes_exist_on_both_hubs() -> String:
 
 	var deimos: PhobosHub = _open(SceneSwitcher.DEIMOS_SCENE)
 	var deimos_names: Array[String] = [
-		"Sky", "Sun", "Deck", "DeckPlate", "Dust", "Crater", "OuterRocks", "Pad", "PadRim", "Mars",
-		"ShuttleBody", "ShuttleCockpit", "ShuttleWingA", "ShuttleWingB", "ShuttleDetail",
+		"Sky", "Sun", "Deck", "DeckPlate", "Dust", "Crater", "OuterRocks", "Pad", "PadEdgeLights", "Mars",
+		"Shuttle/ShuttleBody", "Shuttle/ShuttleCockpit", "Shuttle/ShuttleWingA", "Shuttle/ShuttleWingB", "Shuttle/Flyer",
 		"HabSkirt", "HabBody", "HabRoof", "HabDish", "HabDoor", "HabPortA", "HabDetail",
 		"ConsoleDesk", "ConsoleDesk/Desk", "ConsoleDesk/Screen", "Console",
 		"BoardPanel", "BoardTrim", "Board",
@@ -101,6 +101,69 @@ func test_named_nodes_exist_on_both_hubs() -> String:
 			break
 	_drop(deimos)
 	return problem
+
+
+## The cute look's pad is one model in the classic pad's room, and nobody can bump into it.
+func test_the_cute_pad_is_flat_and_only_to_look_at() -> String:
+	return preload("res://tests/helpers/look.gd").with_look(true, func() -> String:
+		var problem: String = ""
+		for path: String in [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE]:
+			var hub: PhobosHub = _open(path)
+			var pad := hub.get_node("Pad") as Node3D
+			if pad.position != Vector3(-14.0, 0.0, 1.0) or pad.scene_file_path != ShuttleModel.CUTE_PAD:
+				problem = "%s: the pad model is not under the shuttle." % path
+			elif hub.has_node("PadRim") or hub.has_node("PadDetail"):
+				problem = "%s: the classic pad shows through the model." % path
+			elif not pad.find_children("*", "CollisionObject3D", true, false).is_empty():
+				problem = "%s: the pad has collision." % path
+			elif pad.find_children("emit_*", "MeshInstance3D", true, false).is_empty():
+				problem = "%s: the pad has no lamps." % path
+			for node: Node in pad.find_children("*", "MeshInstance3D", true, false):
+				var part := node as MeshInstance3D
+				var box: AABB = part.transform * part.get_aabb()
+				var wide: float = MoonLook.CUTE_PAD_RADIUS_M + 0.01
+				if box.end.y > 0.37 or maxf(box.end.x, box.end.z) > wide or minf(box.position.x, box.position.z) < -wide:
+					problem = "%s: the pad is no taller and no wider than the drum with its bollards was: %s" % [path, box]
+				# Only the bumpers may stand up: all the rest is the flat floor the trail is told of.
+				for surface: int in part.mesh.get_surface_count():
+					for point: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+						var at: Vector3 = part.transform * point
+						if at.y > MoonLook.CUTE_PAD_TOP_M + 0.001 and not MoonLook.CUTE_PAD_BUMPERS.any(func(bumper: Vector3) -> bool:
+								return Vector2(at.x, at.z).distance_to(Vector2(bumper.x, bumper.y)) <= bumper.z):
+							problem = "%s: something stands up on the pad's floor at %s." % [path, at]
+			_drop(hub)
+		return problem) as String
+
+
+## The hull's collision is where it has been since the hubs were made, and the classic look
+## still draws those boxes and their detail (in the ship's own frame, under the Flyer), on the
+## same drum pad.
+func test_the_shuttle_keeps_its_boxes_and_its_classic_look() -> String:
+	var boxes: Dictionary[String, Array] = {
+		"ShuttleBody": [Vector3(-14.0, 1.6, 1.0), Vector3(9.0, 3.2, 3.6)],
+		"ShuttleCockpit": [Vector3(-19.2, 1.9, 1.0), Vector3(2.0, 2.0, 2.6)],
+		"ShuttleWingA": [Vector3(-13.0, 0.5, -2.6), Vector3(4.0, 0.3, 3.0)],
+		"ShuttleWingB": [Vector3(-13.0, 0.5, 4.6), Vector3(4.0, 0.3, 3.0)],
+	}
+	return preload("res://tests/helpers/look.gd").with_look(false, func() -> String:
+		var problem: String = ""
+		for path: String in [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE]:
+			var hub: PhobosHub = _open(path)
+			for part: String in boxes:
+				var body := hub.get_node("Shuttle/" + part) as StaticBody3D
+				var shape := (body.get_child(0) as CollisionShape3D).shape as BoxShape3D
+				var seen := hub.get_node("Shuttle/Flyer/" + part) as MeshInstance3D
+				if not body.global_position.is_equal_approx(boxes[part][0]) or shape.size != boxes[part][1] or body.collision_layer != 1:
+					problem = "%s: %s's collision is not where it was." % [path, part]
+				elif not seen.global_position.is_equal_approx(boxes[part][0]) or (seen.mesh as BoxMesh).size != boxes[part][1]:
+					problem = "%s: %s is not drawn where it was." % [path, part]
+			if hub.get_node("Shuttle/Flyer/ShuttleDetail").get_child_count() != 14:
+				problem = "%s: the classic detail changed." % path
+			var sides: int = 6 if path == SceneSwitcher.DEIMOS_SCENE else 8
+			if not hub.get_node("Pad") is MeshInstance3D or not hub.has_node("PadRim") or hub.get_node("PadDetail").get_child_count() != 2 + 2 * sides:
+				problem = "%s: the classic pad changed." % path
+			_drop(hub)
+		return problem) as String
 
 
 func test_collision_counts_lights_and_spots_are_unchanged() -> String:

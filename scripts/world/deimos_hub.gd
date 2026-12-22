@@ -121,12 +121,8 @@ func _build_world() -> void:
 	MoonLook.add_starfield(self, MoonLook.STAR_SEED_DEIMOS, MoonLook.STAR_COUNT_DEIMOS)
 	MoonLook.add_mars_horizon_glow(self, Vector3(60.0, 14.0, -95.0), 40.0, MoonLook.MARS_GLOW_DEIMOS, MoonLook.MARS_GLOW_ALPHA_DEIMOS)
 	MoonLook.add_mars(self, Vector3(60.0, 14.0, -95.0), 40.0, MoonLook.DEIMOS_MARS)
-	# The parked shuttle: solid collision boxes, paler than at Phobos, plus visual details.
-	add_child(_part("ShuttleBody", Vector3(-14.0, 1.6, 1.0), Vector3(9.0, 3.2, 3.6), MoonLook.DEIMOS_HULL, true))
-	add_child(_part("ShuttleCockpit", Vector3(-19.2, 1.9, 1.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
-	add_child(_part("ShuttleWingA", Vector3(-13.0, 0.5, -2.6), Vector3(4.0, 0.3, 3.0), MoonLook.DEIMOS_WING, true))
-	add_child(_part("ShuttleWingB", Vector3(-13.0, 0.5, 4.6), Vector3(4.0, 0.3, 3.0), MoonLook.DEIMOS_WING, true))
-	MoonLook.add_shuttle_detail(self, MoonLook.DEIMOS_HULL, MoonLook.DEIMOS_WING)
+	# The parked shuttle, paler than at Phobos.
+	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.DEIMOS_HULL, MoonLook.DEIMOS_WING)
 	# The outpost hab: a small cream drum with a terracotta skirt, structural ribs, a door and a dish.
 	var hab := Vector3(4.0, 0.0, -15.0)
 	add_child(_drum("HabSkirt", hab + Vector3(0.0, 0.7, 0.0), 4.6, 1.4, MoonLook.DEIMOS_HAB_SKIRT, 12, true))

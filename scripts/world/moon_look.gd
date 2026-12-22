@@ -240,8 +240,24 @@ static func add_outer_rocks(parent: Node3D, moon_salt: int, boulder_col: Color, 
 	return group
 
 
-## Lander pad markings, corner bollards, and teal approach strips under the shuttle (visual only) [PLACEHOLDER].
+## The cute look's pad model: its flat floor, and the four bumpers on its edge (x, z, radius).
+const CUTE_PAD_RADIUS_M: float = 8.56
+const CUTE_PAD_TOP_M: float = 0.108
+const CUTE_PAD_BUMPERS: Array[Vector3] = [Vector3(4.13, 6.61, 0.5), Vector3(-5.52, 5.52, 0.5),
+		Vector3(-4.13, -6.61, 0.5), Vector3(5.52, -5.52, 0.5)]
+
+
+## The lander pad under the shuttle (visual only): one model in the cute look; in the classic
+## look a drum with a rim, markings, corner bollards and teal approach strips [PLACEHOLDER].
 static func add_lander_pad(parent: Node3D, at: Vector3, hex_style: bool) -> Node3D:
+	var cute_pad: Node3D = ShuttleModel.cute(ShuttleModel.CUTE_PAD)
+	if cute_pad != null:
+		cute_pad.name = "Pad"
+		cute_pad.position = Vector3(at.x, 0.0, at.z)
+		cute_pad.set_meta(ZoneTrailsOpen.GROUND_META, { "radius": CUTE_PAD_RADIUS_M, "top": CUTE_PAD_TOP_M, "stands": CUTE_PAD_BUMPERS })
+		ModelSlot.apply_emission(cute_pad)
+		parent.add_child(cute_pad)
+		return cute_pad
 	var sides: int = 6 if hex_style else 8
 	var pad := MeshInstance3D.new()
 	pad.name = "Pad"
@@ -276,7 +292,8 @@ static func add_lander_pad(parent: Node3D, at: Vector3, hex_style: bool) -> Node
 	return detail
 
 
-## Visual detail around the parked shuttle's solid hull boxes (zero collision) [PLACEHOLDER].
+## Visual detail on the classic look's shuttle boxes (ShuttleModel), in the ship's own frame:
+## the origin is the pad's centre and the nose is -X (zero collision) [PLACEHOLDER].
 static func add_shuttle_detail(parent: Node3D, hull_col: Color, wing_col: Color) -> Node3D:
 	var detail := Node3D.new()
 	detail.name = "ShuttleDetail"
@@ -288,21 +305,21 @@ static func add_shuttle_detail(parent: Node3D, hull_col: Color, wing_col: Color)
 	var wing_mat: Material = TunnelLook.flat_mat(wing_col)
 	var glow_mat: Material = TunnelLook.glow_mat(SCREEN_GLOW, 0.6)
 
-	# Dorsal spine & comms fin on top of ShuttleBody (-14, 1.6, 1, size 9 x 3.2 x 3.6).
-	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(7.4, 0.42, 1.35)), Vector3(-13.6, 3.40, 1.0), wing_mat))
-	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.72, 0.28)), Vector3(-10.4, 3.82, 1.0), hull_mat))
-	# Twin rear thruster bells & glowing core rings at x = -9.4.
-	for z_off: float in [0.1, 1.9]:
-		detail.add_child(TunnelLook.part(TunnelLook.cylinder(0.68, 0.7), Vector3(-9.25, 1.55, z_off), steel_mat, Vector3(0.0, 0.0, 90.0)))
-		detail.add_child(TunnelLook.part(TunnelLook.cylinder(0.48, 0.16), Vector3(-8.88, 1.55, z_off), dark_mat, Vector3(0.0, 0.0, 90.0)))
+	# Dorsal spine & comms fin on top of ShuttleBody (0, 1.6, 0, size 9 x 3.2 x 3.6).
+	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(7.4, 0.42, 1.35)), Vector3(0.4, 3.40, 0.0), wing_mat))
+	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.8, 0.72, 0.28)), Vector3(3.6, 3.82, 0.0), hull_mat))
+	# Twin rear thruster bells & core rings behind the hull.
+	for z_off: float in [-0.9, 0.9]:
+		detail.add_child(TunnelLook.part(TunnelLook.cylinder(0.68, 0.7), Vector3(4.75, 1.55, z_off), steel_mat, Vector3(0.0, 0.0, 90.0)))
+		detail.add_child(TunnelLook.part(TunnelLook.cylinder(0.48, 0.16), Vector3(5.12, 1.55, z_off), dark_mat, Vector3(0.0, 0.0, 90.0)))
 	# Cockpit visor glare strip & nose bumper.
-	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.65, 2.25)), Vector3(-20.22, 2.15, 1.0), glow_mat))
-	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.55, 0.55, 2.75)), Vector3(-20.25, 1.05, 1.0), dark_mat))
+	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.16, 0.65, 2.25)), Vector3(-6.22, 2.15, 0.0), glow_mat))
+	detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.55, 0.55, 2.75)), Vector3(-6.25, 1.05, 0.0), dark_mat))
 	# Amber wingtip hazard bands + landing gear struts.
-	for wz: float in [-3.95, 5.95]:
-		detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(3.85, 0.34, 0.32)), Vector3(-13.0, 0.52, wz), trim_mat))
-	for sx: float in [-16.6, -11.4]:
-		for sz: float in [-0.7, 2.7]:
+	for wz: float in [-4.95, 4.95]:
+		detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(3.85, 0.34, 0.32)), Vector3(1.0, 0.52, wz), trim_mat))
+	for sx: float in [-2.6, 2.6]:
+		for sz: float in [-1.7, 1.7]:
 			detail.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.42, 0.22, 0.56)), Vector3(sx, 0.18, sz), dark_mat))
 	return detail
 

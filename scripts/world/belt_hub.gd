@@ -28,6 +28,8 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Can": Vector3(0.0, 0.0, 8.0), # [PLACEHOLDER] the sealed spider can (slice 54)
 	"Balance": Vector3(-2.0, 0.0, 8.0), # [PLACEHOLDER] the weighing bench (slice 53)
 }
+## The dock gantry's centre, from the pad's [PLACEHOLDER].
+const GANTRY_OFFSET := Vector3(-7.2, 2.0, 0.0)
 ## Where the walker steps off the shuttle: beside the dock, clear of its boxes [PLACEHOLDER].
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The deck's half width (m): the rim stands here so nobody walks off the rock.
@@ -404,21 +406,18 @@ func _build_drifters() -> void:
 		add_child(rock)
 
 
-## The dock: a landing square, the parked long-haul shuttle (solid boxes) and its gantry.
+## The dock: a landing square, the parked long-haul shuttle and its gantry.
 func _build_dock() -> void:
 	var at: Vector3 = _spots()["Dock"]
-	# The same marked pad and shuttle detail as Phobos and Deimos (the boxes below are the hull's collision).
+	# The same marked pad and shuttle as Phobos and Deimos.
 	MoonLook.add_lander_pad(self, at, false)
 	MoonLook.add_pad_edge_lights(self, at, false)
-	add_child(_part("ShuttleBody", at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.2, 3.6), HULL, true))
-	add_child(_part("ShuttleCockpit", at + Vector3(-5.2, 1.9, 0.0), Vector3(2.0, 2.0, 2.6), MoonLook.COCKPIT_GLASS, true))
-	add_child(_part("ShuttleWingA", at + Vector3(1.0, 0.5, -3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
-	add_child(_part("ShuttleWingB", at + Vector3(1.0, 0.5, 3.6), Vector3(4.0, 0.3, 3.0), HULL_WING, true))
-	MoonLook.add_shuttle_detail(self, HULL, HULL_WING)
-	add_child(_part("DockGantry", at + Vector3(5.6, 2.0, 0.0), Vector3(0.6, 4.0, 5.0), HAB, true))
+	shuttle = ShuttleModel.add(self, at, HULL, HULL_WING)
+	# Past the end of the ship the camera sees least of, so it frames the ship and hides none of it.
+	add_child(_part("DockGantry", at + GANTRY_OFFSET, Vector3(0.6, 4.0, 5.0), HAB, true))
 	if CuteLook.enabled():
 		CuteProps.dock(get_node("DockGantry") as MeshInstance3D)
-	add_child(_label("DOCK", at + Vector3(0.0, 4.2, 0.0), 40, MoonLook.SCREEN_GLOW))
+	add_child(_label("DOCK", at + GANTRY_OFFSET + Vector3.UP * 2.9, 40, MoonLook.SCREEN_GLOW))
 	dock_click = _clickable(Clickable.new(), at + Vector3(0.0, 1.6, 0.0), Vector3(9.0, 3.4, 4.0), Shuttle.text("belt_hint_dock"), VERB_LOOK)
 	dock_click.name = "Dock"
 

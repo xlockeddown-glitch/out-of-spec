@@ -18,6 +18,10 @@ const PHOBOS_SCENE: String = "res://scenes/phobos_hub.tscn"
 const DEIMOS_SCENE: String = "res://scenes/deimos_hub.tscn"
 const BELT_SCENE: String = "res://scenes/belt_hub.tscn"
 const MOON_HUB_SCENE: String = "res://scenes/moon_hub.tscn"
+## The moons' hubs, where the shuttle lands.
+const HUB_SCENES: Array[String] = [PHOBOS_SCENE, DEIMOS_SCENE, BELT_SCENE, MOON_HUB_SCENE]
+## The most real time a take-off may hold a swap back, however slow the frames [PLACEHOLDER].
+const TAKE_OFF_CAP_S: float = 2.5
 const FADE_SECONDS: float = 0.1  # each way; ~0.2 s total per the Week 2 board
 
 ## Where the dome's airlock leads: the farm or the tunnels, whichever was left.
@@ -27,6 +31,12 @@ var _fade: ColorRect
 var _busy: bool = false
 ## True while a guest waits for the host to acknowledge an airlock swap.
 var _airlock_pending: bool = false
+## The shuttle whose take-off a swap is waiting for, or null.
+var _departing: ShuttleModel = null
+## True from a swap that is a shuttle flight (farm or dome to a hub, or a hub to the farm)
+## until the scene it opens asks: that scene then shows the ship landing. A save opened at a
+## hub, a hatch and every other way in leave it false.
+var _flight_inbound: bool = false
 ## Bumped when an airlock wait is cancelled (e.g. leaving to title menu).
 var _airlock_token: int = 0
 ## How long a guest waits for an airlock ack [PLACEHOLDER]; tests may lower it.
@@ -42,6 +52,15 @@ func _ready() -> void:
 	add_child(_fade)
 	GameState.shuttle_trips_changed.connect(reconcile_trip)
 	scene_swapped.connect(func(_path: String) -> void: reconcile_trip())
+
+
+## Any press skips the take-off, and does nothing else.
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(_departing) or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
+		get_viewport().set_input_as_handled()
+		_departing.finish()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -171,7 +190,9 @@ func _follow_trip(to: String) -> void:
 		return
 	if swap_hook.is_valid():
 		swap_hook.call(to)
-	else:
+		return
+	to = await _shuttle_away(to)
+	if to != "":
 		swap_to(to)
 
 
@@ -183,7 +204,73 @@ func go_to(path: String) -> void:
 	var current: Node = get_tree().current_scene
 	if current != null and current.scene_file_path == path:
 		return
-	_commit_swap(path)
+	path = await _shuttle_away(path)
+	if path != "":
+		_commit_swap(path)
+
+
+## Before a swap from the farm to a hub, the shuttle on the farm's pad takes off. Returns the
+## scene to go to then, or "" when there is nothing left to go to: another ask's take-off is
+## under way and ends in the swap, the screen went elsewhere meanwhile, or the trip was taken
+## away. Any other swap, and a farm with no shuttle, gets its `path` back at once.
+func _shuttle_away(path: String) -> String:
+	if swap_hook.is_valid() or fake_scene_path != "" or not path in HUB_SCENES or _scene_path_now() != FARM_SCENE:
+		return path
+	if _departing != null:
+		return ""
+	var pad := get_tree().get_first_node_in_group(PadShuttle.GROUP) as PadShuttle
+	if pad == null:
+		return path
+	# A guest's go_to can come before their trip does: only a trip seen can be taken away.
+	var had_trip: bool = _trip_hub() != ""
+	var rider: Node3D = pad.rider()
+	if not await fly_out(pad.ship, rider):
+		return ""
+	var to: String = _trip_hub()
+	if to == "" and had_trip:
+		_hold(rider, false)  # the pad's shuttle comes back by itself
+		return ""
+	return to if to != "" else path
+
+
+## Plays `ship`'s take-off, with `rider` (who is aboard) out of sight and held still. Returns
+## when it is over: played out, skipped by a press, or out of time. True if the swap it was
+## for should go on, false if another swap or a scene change overtook it. It never holds
+## `_busy`, so the title and the airlock are not kept waiting.
+func fly_out(ship: ShuttleModel, rider: Node3D) -> bool:
+	if _departing != null:
+		return false
+	if ship == null or _busy:
+		return true  # no show; the swap itself waits its turn
+	ship.take_off()
+	if not ship.is_flying():
+		return true
+	_departing = ship
+	_hold(rider, true)
+	var stop_at: int = Time.get_ticks_msec() + int(TAKE_OFF_CAP_S * 1000.0)
+	while is_instance_valid(ship) and ship.is_flying() and not _busy and Time.get_ticks_msec() < stop_at:
+		await get_tree().process_frame
+	_departing = null
+	if is_instance_valid(ship) and ship.is_inside_tree() and not _busy:
+		ship.finish()
+		return true
+	_hold(rider, false)
+	return false
+
+
+## `rider` is untyped because it may have been freed during the flight (the host takes a
+## traveller's walker away), which a typed argument refuses.
+func _hold(rider: Variant, held: bool) -> void:
+	if is_instance_valid(rider):
+		rider.visible = not held
+		rider.process_mode = Node.PROCESS_MODE_DISABLED if held else Node.PROCESS_MODE_INHERIT
+
+
+## Whether the scene now opening was flown to, once: the scene that asks shows the landing.
+func take_flight_inbound() -> bool:
+	var inbound: bool = _flight_inbound
+	_flight_inbound = false
+	return inbound
 
 
 ## Intentionally rebuilds a scene even when its path is already current.
@@ -198,10 +285,10 @@ func is_busy() -> bool:
 	return _busy
 
 
-## True while a swap is running or on its way (busy, an airlock answer or a trip awaited),
-## so a caller's safety net does not undo a way out that is only slow.
+## True while a swap is running or on its way (busy, an airlock answer or a trip awaited, the
+## shuttle taking off), so a caller's safety net does not undo a way out that is only slow.
 func swap_pending() -> bool:
-	return _busy or _airlock_pending or FastTravel.pending
+	return _busy or _airlock_pending or FastTravel.pending or _departing != null
 
 
 ## Host-acknowledged airlock swap to `path`. On solo/host this acknowledges
@@ -270,6 +357,8 @@ func swap_to(path: String, on_failure: Callable = Callable()) -> void:
 	else:
 		# A zone shows the depth the one rover is at.
 		ZoneDepth.follow(GameState.rover_depth, GameState.world_seed, GameClock.get_day_index(), _zone_of_scene(path), GameState.basalt_cleared)
+	var from: String = current.scene_file_path if current != null else ""
+	_flight_inbound = path in HUB_SCENES if from in [FARM_SCENE, DOME_SCENE] else from in HUB_SCENES and path == FARM_SCENE
 	_note_outside(path)
 	note_arrival(path)
 	var tween: Tween = create_tween()
