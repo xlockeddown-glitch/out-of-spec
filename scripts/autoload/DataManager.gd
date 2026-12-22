@@ -44,6 +44,7 @@ const DATA_FILES: Dictionary = {
 	&"robots": "res://data/robots.json",
 	&"quests": "res://data/quests.json",
 	&"maybe_cases": "res://data/maybe_cases.json",
+	&"hygrometer_case": "res://data/hygrometer_case.json",
 	&"survey_case": "res://data/survey_case.json",
 	&"claim_case": "res://data/claim_case.json",
 	&"well_rig": "res://data/well_rig.json",
