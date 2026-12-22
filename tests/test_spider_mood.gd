@@ -111,21 +111,17 @@ func test_the_true_error_makes_a_sulk_whatever_the_display_says() -> String:
 		return "" if not SpiderMood.climate_out("") and SpiderMood.limits("").size() == 1 else "A thermometer not in service counted.")
 
 
-func test_a_small_swing_ends_no_sulk_but_a_calibration_starts_afresh() -> String:
+func test_the_mood_goes_by_the_limit_and_never_by_what_was_seen_before() -> String:
 	return await _dome(func(_dome_node: Node) -> String:
-		var mood := SpiderMood.new("")
-		var seen: Array[bool] = []
-		for error: float in [4.9, 5.1, 4.9, 5.1, 4.6, 4.4, 4.9]:
+		var host := SpiderMood.new("")
+		for error: float in [4.9, 5.1, 4.9, 5.1, 4.6, 4.4]:
 			_hidden(GameState.HYGROMETER_ID, error)
-			mood.update()
-			seen.append(mood.sulking)
-		if seen != ([false, true, true, true, true, false, false] as Array[bool]):
-			return "Swinging around the limit: %s" % [seen]
-		_hidden(GameState.HYGROMETER_ID, 5.1)
-		mood.update()
-		_hidden(GameState.HYGROMETER_ID, 4.9)
-		mood.start_afresh()
-		return "" if mood.update() and not mood.sulking else "Calibrated to just inside the limit, it still sulks: a guest who joins now would see it content.")
+			host.update()
+			var just_joined := SpiderMood.new("")
+			just_joined.update()
+			if host.sulking != (error > 5.0) or just_joined.sulking != host.sulking:
+				return "At an error of %.1f the host sees %s and a guest who has just joined %s." % [error, host.sulking, just_joined.sulking]
+		return "")
 
 
 # --- The tanks ---------------------------------------------------------------------

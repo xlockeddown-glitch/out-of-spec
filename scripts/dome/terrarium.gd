@@ -74,7 +74,6 @@ func _ready() -> void:
 					(child as GeometryInstance3D).material_override = _body_mat
 		_find_model()
 	_mood = SpiderMood.new(species_id)
-	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	if species_id == "":
 		GameState.molt_changed.connect(_on_molt_changed)
 	else:
@@ -121,11 +120,6 @@ func mood_text() -> String:
 ## Before a molt it is dim, flat and still already, and after one it hides: neither is a sulk.
 func _can_sulk() -> bool:
 	return tarantula != null and tarantula.visible and _molt_scale == Vector3.ONE
-
-
-func _on_calibration_recorded(record: Dictionary) -> void:
-	if record.get("instrument_id", "") in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
-		_mood.start_afresh()
 
 
 func _find_model() -> void:

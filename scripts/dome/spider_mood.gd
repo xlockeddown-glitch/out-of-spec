@@ -6,9 +6,6 @@ extends RefCounted
 ## A sulk says only "something is wrong": never which instrument, by how much or which way.
 ## View only: nothing here is saved or sent. Guests have both sensors' errors already.
 
-## How far inside the limit the true errors must be, all of them, before a sulk ends: small
-## swings around the limit don't make it twitch. A calibration starts afresh. [PLACEHOLDER]
-const LEAVE_AT: float = 0.9
 ## Seconds to turn away or back. [PLACEHOLDER]
 const TURN_S: float = 1.4
 ## The one small hop of a spider that perks up. [PLACEHOLDER]
@@ -45,27 +42,19 @@ const DISPLAY_TAGGED: String = "The display is tagged out, so it isn't saying."
 ## The tank: a caught species, or "" for the main terrarium (as Terrarium.species_id).
 var tank: String = ""
 var sulking: bool = false
-var _afresh: bool = true
 
 
 func _init(p_tank: String = "") -> void:
 	tank = p_tank
 
 
-## Works out the mood again. True if it changed.
+## Works out the mood again. True if it changed. Goes by the plain limit alone, never by what this
+## player saw before, so a guest who has just joined agrees with the host.
 func update() -> bool:
-	var margin: float = LEAVE_AT if sulking and not _afresh else 1.0
-	_afresh = false
-	var now: bool = climate_out(tank, margin)
+	var now: bool = climate_out(tank)
 	var changed: bool = now != sulking
 	sulking = now
 	return changed
-
-
-## A climate instrument was calibrated: the next update() goes by the plain limit, so nothing
-## depends on what this player saw before and a guest agrees with the host.
-func start_afresh() -> void:
-	_afresh = true
 
 
 ## The dome's climate instruments and how far each may be off for this tank, as [sensor, limit]:
@@ -87,11 +76,11 @@ static func limits(p_tank: String) -> Array[Array]:
 	return out
 
 
-## Is the true climate outside what this spider stands, at `margin` of the limit? A red tag stops
+## Is the true climate outside what this spider stands? A red tag stops
 ## the reading, not the weather, so it changes nothing here. A limit nobody has set is no reason to sulk.
-static func climate_out(p_tank: String, margin: float = 1.0) -> bool:
+static func climate_out(p_tank: String) -> bool:
 	return limits(p_tank).any(func(row: Array) -> bool:
-		return not is_nan(row[1]) and absf((row[0] as DriftingSensor).error) > float(row[1]) * margin)
+		return not is_nan(row[1]) and absf((row[0] as DriftingSensor).error) > float(row[1]))
 
 
 ## The band the tank's light shows: the worst that any climate instrument reads, right or wrong.
