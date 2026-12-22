@@ -321,11 +321,12 @@ func _add_card_rows(id: String) -> void:
 		if cards[i]["job"] == GameState.JOB_CALIBRATE:
 			var now: String = ReviewPlan.how_of(cards[i])
 			_rows.add_child(PlanBoardUI._label("    Card %s now: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + now)], TEXT, 18))
+			# HOWS goes from the strictest to the loosest. The pad never lands by itself on a looser one.
 			for how: String in ReviewPlan.HOWS:
 				if how != now:
 					_add_card_button("CARD %s, CHANGE TO: %s" % [SP811.integer(i + 1), JigProposal.line("signing/" + how)],
 						"%s signs %s %s" % [id, card_keys[i], how], FarmCommands.request.bind(&"set_robot_card_signing", [id, i, how]),
-						JigProposal.line("signing_done/" + how))
+						JigProposal.line("signing_done/" + how), ReviewPlan.HOWS.find(how) > ReviewPlan.HOWS.find(now))
 		_add_card_button("REMOVE CARD %s: %s" % [SP811.integer(i + 1), GameState.robot_card_text(cards[i])],
 			"%s remove %s" % [id, card_keys[i]], FarmCommands.request.bind(&"remove_robot_card", [id, i]), "Card removed.", true)
 	if cards.size() >= GameState.robot_card_slots():
@@ -382,9 +383,9 @@ func _add_proposal_rows(id: String) -> void:
 	_rows.add_child(how)
 	if _how_id == id:
 		_rows.add_child(PlanBoardUI._label(JigProposal.line("how"), TEXT, 18))
-	_add_card_button("ACCEPT AND SIGN", id + " accept",
+	_add_card_button("ACCEPT AND SIGN", "%s accept %s" % [id, number],
 		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, true]), "Signed. The record is in the log.", true)
-	_add_card_button("REJECT AND READ AGAIN", id + " reject",
+	_add_card_button("REJECT AND READ AGAIN", "%s reject %s" % [id, number],
 		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, false]), "Rejected. It reads again.", true)
 
 

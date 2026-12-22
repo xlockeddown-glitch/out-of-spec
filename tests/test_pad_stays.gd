@@ -563,3 +563,45 @@ func test_the_last_trade_and_the_last_bracket() -> String:
 				return "%s: went to '%s'." % [step[0], _key()]
 			panel.hide()
 		return "")
+
+
+## A second press by habit must not let a robot sign with fewer looks. HOWS goes from strict to loose.
+func test_changing_who_signs_never_lands_on_a_looser_way() -> String:
+	return await _on_a_late_farm(func(holder: Node) -> String:
+		var robots: Control = await _open("Robots", holder)
+		for now: String in ReviewPlan.HOWS:
+			for next: String in ReviewPlan.HOWS:
+				if next == now:
+					continue
+				var problem: String = GameState.set_robot_card_signing(ROBOT, 1, now)
+				if problem != "":
+					return "Precondition, %s: %s" % [now, problem]
+				GameState.robots_changed.emit()
+				await _frames()
+				var key: String = ""
+				for node: Node in robots.find_children("*", "Button", true, false):
+					var its: String = str(node.get_meta(PadPlace.KEY, ""))
+					if its.contains(" signs ") and its.ends_with(" " + next):
+						key = its
+				if key == "":
+					return "Precondition: no button changes %s to %s." % [now, next]
+				await _press(robots, key)
+				if ReviewPlan.how_of(GameState.robot_cards(ROBOT)[1]) != next:
+					return "The press must change %s to %s." % [now, next]
+				var looser: bool = _key().contains(" signs ") and ReviewPlan.HOWS.find(_key().get_slice(" ", _key().get_slice_count(" ") - 1)) > ReviewPlan.HOWS.find(next)
+				if looser or not _key().begins_with(ROBOT) or _lost(robots) != "":
+					return "From %s to %s the pad went to '%s'." % [now, next, _key()]
+		return "")
+
+
+func test_a_row_that_needs_a_stand_keeps_the_pad() -> String:
+	return await _on_a_late_farm(func(holder: Node) -> String:
+		GameState.decor_found.erase("decor_dish_stand")
+		var house: HouseUI = await _open("House", holder)
+		var row: Control = _keyed(house, "display reed_stew")
+		if row == null or not (row as Button).disabled:
+			return "Precondition: the dish has a grey row."
+		row.grab_focus()
+		GameState.add_credits(50)
+		await _frames()
+		return "" if _key() == "display reed_stew" else "A friend's sale moved the pad to '%s'." % _key())
