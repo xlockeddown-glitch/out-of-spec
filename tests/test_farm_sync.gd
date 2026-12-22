@@ -19,6 +19,7 @@ const NO_SIGNAL: Array[String] = [
 	# river_secret (slice 389): the river gauge's and flow meter's hidden errors, the host's alone.
 	"river_secret",
 	"old_std_secret",  # The old standards' true errors stay on the host.
+	"line_secret",  # Each spider's true thread stays on the host (slice 459).
 	"chet_secret",  # How far off Chet's eye is stays on the host.
 	"credential_secret",  # What the sealed capsule really is stays on the host (slice 448).
 	"hut_secret",  # What nobody has measured yet in his hut stays there too (slice 437).

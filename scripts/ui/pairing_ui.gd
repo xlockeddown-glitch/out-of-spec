@@ -21,6 +21,8 @@ var _fact: Label
 var _result: Label
 var _start: Button
 var _close: Button
+## Opens the cards of the player's own line (LineUI).
+var _line: Button
 ## Per quantity: { "box", "strip", "slider", "note" }.
 ## The panel's width, and how wide it gets where larger text leaves a lower screen: fewer lines wrap.
 const WIDE: float = 900.0
@@ -72,10 +74,16 @@ func _ready() -> void:
 	column.add_child(_start)
 	_result = PlanBoardUI._label("", AMBER, 20)
 	column.add_child(_result)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	foot.add_theme_constant_override(&"separation", 12)
+	column.add_child(foot)
+	_line = PlanBoardUI._button(SpiderLine.line("ui_open"))
+	_line.pressed.connect(_on_line)
+	foot.add_child(_line)
 	_close = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close.pressed.connect(hide)
-	column.add_child(_close)
+	foot.add_child(_close)
 	hide()
 	GameState.pairing_changed.connect(_on_farm_changed)
 	GameState.enclosures_changed.connect(_on_farm_changed)
@@ -112,6 +120,22 @@ func open() -> void:
 	show()
 	_refresh()
 	(_close if _mother.disabled else _mother).grab_focus()
+
+
+## The line's cards take the screen; this panel comes back when they close.
+func _on_line() -> void:
+	hide()
+	if not LineUI.open_for(self):
+		open()
+		return
+	var cards: Node = get_tree().get_first_node_in_group(LineUI.GROUP)
+	cards.tree_exited.connect(_back_from_line)
+
+
+func _back_from_line() -> void:
+	if is_inside_tree():
+		open()
+		_line.grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -202,6 +226,11 @@ func _refresh() -> void:
 	else:
 		_status.text = problem if problem != "" else "Stand each reading in the teal window. The amber is the guard band: her eggs could do well there, but your instrument can't promise it."
 	_male.text = "with a male on loan" if not running or state["stage"] == Pairing.COURTING else "on her own: he has gone home"
+	# Her own line's cards say who goes in: the planned pair, or the two already in the tank.
+	var own: Array = GameState.line_state["cur"] if running else SpiderLine.pair_for(GameState.line_state, mother, GameClock.elapsed_days)
+	if own.size() == 2 and mother == GameState.line_state["species"] and (not running or state["stage"] == Pairing.COURTING):
+		_male.text = SpiderLine.line("ui_tank_pair") % SpiderLine.pair_text(GameState.line_state, own)
+	_line.visible = GameState.line_state["species"] != ""
 	var judged: Array[String] = Pairing._running(state) if running else Pairing.judged(GameState)
 	for quantity: String in _gauges:
 		_refresh_gauge(quantity, mother, running, problem == "" and quantity in judged)

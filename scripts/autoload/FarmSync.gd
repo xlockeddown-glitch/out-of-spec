@@ -99,6 +99,7 @@ const SHOWN_BY: Dictionary = {
 	&"downstream_changed": ["downstream_state"],
 	&"short_changed": ["short_state"],
 	&"old_std_changed": ["old_std_state"],
+	&"line_changed": ["line_state"],
 	&"chet_changed": ["chet_state"],
 	&"hut_changed": ["hut_state", "hut_holder"],
 	&"recal_changed": ["recal_state"],
@@ -118,7 +119,7 @@ const SHOWN_BY: Dictionary = {
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -146,6 +147,7 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	snapshot.erase("marmalade_secret")
 	snapshot.erase("old_std_secret")  # The old standards' true errors are the host's alone.
+	snapshot.erase("line_secret")  # Each spider's true thread is the host's alone (slice 459).
 	snapshot.erase("chet_secret")  # How far off Chet's eye is, and what is in his drum, are the host's alone.
 	snapshot.erase("credential_secret")  # What Sora-7's torque capsule really is (slice 448).
 	snapshot.erase("hut_secret")  # So is everything in his hut that nobody has measured yet.

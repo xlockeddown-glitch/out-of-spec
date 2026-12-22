@@ -121,6 +121,7 @@
     "calibrating_chet": { "call": "cal_lab", "guesses": "cal_lab", "name": "cal_lab", "judge": "cal_lab", "measure": "cal_lab", "settle": "cal_lab" },
     "three_shifts_as_chet": { "start": "cal_lab", "soup": "cal_lab", "air": "cal_lab", "dish": "cal_lab", "door": "cal_lab" },
     "r1_reads_light": { "ask": "cal_lab", "mass": "cal_lab", "rest": "cal_lab", "effect": "cal_lab", "file": "cal_lab" },
+    "standard_bearer": {"measure": "cal_lab", "second": "cal_lab", "third": "cal_lab", "name": "cal_lab"},
     "form_t4": { "sign": "cal_lab", "as_found": "cal_lab", "kettle": "cal_lab" },
     "form_c1": { "answer": "cal_lab" },
     "blind_capsule": { "test": "cal_lab" },

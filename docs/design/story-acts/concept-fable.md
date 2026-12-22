@@ -314,35 +314,38 @@ This is the largest new system in the brief. The design below is deliberately sm
 
 **The metrology hook:** the usable window is the band overlap *minus the uncertainty of the tank's climate sensors on each side*. That is guard banding applied to biology. With a sloppy hygrometer the phone reports "No conformant window" and pairing cannot start. With a tight chain, a sliver opens. Better metrology literally makes room to breed.
 
-**Inheritance, with no genetics simulation**
+**Inheritance: one species, bred true (as built, slices 458 and 459)**
 
-- **Traits:** a sling carries the union of its parents' silk traits.
-- **Band:** the offspring's band centres on the midpoint of the parents' bands and is 80 % [PLACEHOLDER] of the narrower parent's width. Each generation is harder to hold.
-- **Pedigree:** stored as parent links and shown in the phone's existing traceability chain view. A spider's lineage reads exactly like an instrument's chain, and the story's "the chain ends in your spiders" becomes a screen.
+Species do not cross. Tarantula species do not interbreed in any useful way, so the pairing tank takes two of one species, and the Standard-Bearer is a **line of one species**, kept and measured over generations.
 
-**The crossing chain to the Standard-Bearer** takes four pairings (order proposed):
+- **The trait:** each spider has a true thread diameter, a few micrometers, that the game never shows. A sling's is the midpoint of its parents', pulled a little toward the species' middle, plus chance. Bought spiders vary the most.
+- **Pedigree:** every spider raised at the tank gets a card: mother, father, generation (bought stock is generation 0). The line page prints the family as a chain, `daughter <- mother × father`, exactly as an instrument's chain reads.
+- **Measuring:** thread is wound 100 turns [PLACEHOLDER] side by side on a pin and the pack is gauged on the dome's gauge-block comparator. The card shows the mean, (value ± U) µm at k = 2 and the number of readings. More readings shrink the scatter; they never touch the comparator's own error.
+- **Choosing:** the player picks which two adults go in next and sees both readings and whether they are brother and sister. That is warned about and allowed.
 
-- Cobalt Sentinel × Terracotta Knee
-- Crystal Weaver × Orbital Silk-Spinner
-- those two lines crossed
-- the result × Basalt Thermal-Vent
+**The route to the Standard-Bearer**
 
-That is roughly 30 d to 40 d [PLACEHOLDER] of game time across overlapping tanks. The final band is the tightest in the game, about 30 % [PLACEHOLDER] of a Curlyhair's width, so only a dome with fresh, low-uncertainty climate sensors holds it.
+- Raise a clutch, measure the adults, pair like with like. Three generations [PLACEHOLDER].
+- The first adult of generation 3 or later whose whole recorded line was measured, and whose reading **with all of its doubt** fits inside (4.00 ± 0.30) µm [PLACEHOLDER], can be named. That is the guard-banded decision again, applied to a pedigree.
+- A keeper who measures well narrows the line each generation. One who pairs by eye hardly moves it. Good metrology is what makes the line.
+
+That is roughly 36 d [PLACEHOLDER] of game time from the first pairing to a grown third generation.
+
+**Nothing is lost by a wrong pick.** No spider is culled or harmed. One that is off the standard is still a fine spider and still spins; extra ones go to other keepers with their cards.
 
 **Failure:** if the tank leaves the window, the sac is lost and the parents rest 2 d [PLACEHOLDER]. Nothing else is lost. Kestrel always sells replacement stock.
 
 **Payoff in play**
 
-- Hybrid spools carry several traits in one equipment slot.
-- A Standard-Bearer spool carries all five.
-- Slings are a sale good through Kestrel.
+- The Standard-Bearer sits in its own case by the pairing tank with a name plate and a pale band on two legs.
+- Spools of its species read "from a proven line".
+- Kestrel signs a certificate for the dome's certificate wall.
 
 **Cost**
 
-- **Code:** per-spider instance data (traits, band, parents, generation), pairing tank, window calculation, sac timer, hybrid spool traits, pedigree view (reuses the chain UI), and one new quest check, `lineage_traits` (proposed).
-- **Art:** hybrids reuse the dominant parent's mesh with one coloured leg band per trait.
-- **[NEW]:** pairing tank, egg sac prop, trait band materials, one unique Standard-Bearer look.
-- **PROTOCOL Y:** heavy. This is the largest save change in the plan.
+- **Code:** a card per raised spider (parents, generation, readings), the host-only true values, three commands (measure, plan a pair, name), the cards screen, one quest stage.
+- **Art:** none new. The case, plate and leg bands are made in code.
+- **PROTOCOL Y:** the cards are synced; the true values never leave the host.
 
 ### The endings: four frames on the lab wall
 
@@ -351,7 +354,7 @@ The endings are **Certificates of Record** (proposed), not exclusive branches. T
 | Ending | Trigger | Vignette | After |
 |---|---|---|---|
 | **The Silk Standard** | First Export quest done (exists) | Launch, Lin sealing crates, Kestrel with the sling crate; queues piece 7 | Export jobs repeat |
-| **The Ultimate Breed** | Adult Standard-Bearer held in band 5 d [PLACEHOLDER] across one audit, at ACCREDITED | CLADEUS reads the pedigree chain to its end and has no objection | Standard-Bearer slings become an OIRM-listed good |
+| **The Ultimate Breed** | A Standard-Bearer named: generation 3 or later of one species, every card behind it measured, inside the window with its doubt counted | CLADEUS reads the pedigree chain to its end and has no objection | Its species' spools read "from a proven line" |
 | **The Breeder** | At TRUSTED, before the master audit is passed: all five morphs bred and 40 slings [PLACEHOLDER] sold; Kestrel offers a dealer agreement to sign | Kestrel's pod leaves full; the colony gets by | Sling contracts on the job board; Act III stays available |
 | **The Spiders Run the Dome** | ROGUE with spider stage 4 for 5 d [PLACEHOLDER] | Webs over every sensor; BNH's certificate; Lin's note | See below |
 
@@ -375,7 +378,7 @@ The endings are **Certificates of Record** (proposed), not exclusive branches. T
 
 ### Risks
 
-- If the species' real bands do not overlap, the first pairings are impossible. The midpoint-and-shrink rule avoids needing a natural five-way intersection, but the first-generation overlaps still need tuning.
+- A player who never measures can still pair for ever and never narrow the line. The cards say why, and Kestrel's hint points at the comparator.
 - The wildlife zone could become the optimal lazy state. Keep novelty income below a clean TRUSTED farm's [PLACEHOLDER].
 
 ---

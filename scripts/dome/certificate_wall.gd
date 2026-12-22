@@ -68,6 +68,7 @@ func _ready() -> void:
 	farm.audit_completed.connect(_on_audit_completed)
 	farm.recal_changed.connect(refresh)
 	farm.certainty_changed.connect(refresh)
+	farm.line_changed.connect(refresh)
 	refresh()
 
 
@@ -168,6 +169,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 	var crates: Dictionary = ChetErrands.wall(farm)
 	if not crates.is_empty():
 		entries.append({ "id": "stamp_chet_crates", "kind": "stamp", "title": crates.title, "day": crates.day, "_order": 2, "_index": stamps.size() + 1 })
+	var bearer: Dictionary = SpiderLine.wall(farm)
+	if not bearer.is_empty():
+		entries.append({ "id": "stamp_standard_bearer", "kind": "stamp", "title": bearer.title, "day": bearer.day, "_order": 2, "_index": stamps.size() + 2 })
 	var island: Dictionary = CollapseCase.wall(farm)
 	if not island.is_empty():
 		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })
