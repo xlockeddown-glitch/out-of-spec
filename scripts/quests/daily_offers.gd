@@ -74,7 +74,7 @@ static func due_ahead(farm: Node, player_id: String) -> int:
 		if sensor.is_overdue(today) or farm._untraceable_since_cal.has(id):
 			continue
 		# One never calibrated here has its whole interval behind it, as calibrate() counts it.
-		if sensor.last_cal_day >= 0 and today - sensor.last_cal_day < ceili(sensor.cal_interval_days / 2.0):
+		if sensor.last_cal_day >= 0 and not sensor.has_run_half(today - sensor.last_cal_day):
 			continue
 		if farm.standard_problem(sensor.calibrated_by) == "" and farm.bench_problem(id, player_id) == "":
 			count += 1
