@@ -107,7 +107,7 @@ static func _soft(id: String) -> ArrayMesh:
 			var b: int = ring * SEGMENTS + next
 			var c: int = a + SEGMENTS
 			var d: int = b + SEGMENTS
-			for corner: int in [a, b, c, b, d, c]:
+			for corner: int in [a, c, b, b, c, d]:
 				surface.add_index(corner)
 	surface.generate_normals()
 	return surface.commit()
@@ -135,7 +135,7 @@ static func _cubes(id: String) -> ArrayMesh:
 				continue
 			surface.set_normal(Vector3(face["n"]))
 			surface.set_color(_tint(look, noise, Vector3(cell) * 0.7, filled[cell]))
-			for corner: int in [0, 1, 2, 0, 2, 3]:
+			for corner: int in [0, 2, 1, 0, 3, 2]:
 				surface.add_vertex((Vector3(cell) + face["q"][corner]) * cube - Vector3.ONE)
 	return surface.commit()
 

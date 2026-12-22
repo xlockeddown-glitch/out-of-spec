@@ -369,4 +369,12 @@ func test_each_rock_is_whole_in_this_look() -> String:
 			if not is_equal_approx(normal.length(), 1.0):
 				problems.append("%s has a normal of %s." % [id, normal])
 				break
+		# Its outside is what is drawn: Godot draws a triangle whose corners go clockwise.
+		var faces: PackedVector3Array = mesh.get_faces()
+		var inside_out: int = 0
+		for i: int in range(0, faces.size(), 3):
+			if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).dot(faces[i]) > 0.0:
+				inside_out += 1
+		if inside_out * 3 > faces.size() / 10.0:
+			problems.append("%s: %d of %d triangles show their inside." % [id, inside_out, faces.size() / 3.0])
 	return "\n".join(problems)
