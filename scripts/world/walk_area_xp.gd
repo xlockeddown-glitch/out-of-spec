@@ -92,12 +92,12 @@ static func _solved(area: WalkArea, action: StringName, object_id: String, opene
 	return []
 
 
-## A cache's own scavenging XP is GameState.loot_walk_cache's; this is what comes on top. A cache
-## with items or a pickup gives nothing more, as it always was.
+## A cache's own scavenging XP is GameState.loot_walk_cache's; this is what comes on top, whatever
+## else the cache holds. A pickup (the lava crawl's breaker) gives nothing more.
 static func _found(area: WalkArea, cache_id: String) -> Array[String]:
 	var out: Array[String] = []
 	var reward: Dictionary = area.cache_in(cache_id)["reward"]
-	if reward.has("pickup") or reward.has("items"):
+	if reward.has("pickup"):
 		return out
 	if not reward.get("standards", []).is_empty() or not reward.get("decor", []).is_empty():
 		out.append("rare_find")

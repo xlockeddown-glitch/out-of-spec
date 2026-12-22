@@ -584,10 +584,10 @@ func _on_cache(cache_id: String) -> void:
 		_toast(str(problem))
 	elif cache.reward.has("pickup"):
 		_toast("Spare breaker collected.")
-	elif cache.reward.has("items"):
-		_toast("Collected " + ", ".join(cache.reward.items.keys()).replace("_", " ") + ".")
 	else:
-		_toast(WalkPuzzles.reward_text(cache["reward"]))
+		var found: String = WalkPuzzles.reward_text(cache["reward"])
+		_toast(found)
+		_toast_left = maxf(TOAST_SECONDS, found.length() * TIP_SECONDS_PER_CHAR)  # up to ten parts to read
 
 
 func _on_deposit(node: Dictionary) -> void:

@@ -159,6 +159,59 @@ func test_a_friend_and_the_host_earn_the_same_for_every_solve_once() -> String:
 	return _end_with("\n".join(problems))
 
 
+## The area's saved state with every door open, so every cache can be walked to.
+func _all_open(area: WalkArea) -> Dictionary:
+	var pry: Dictionary = {}
+	for bulkhead: Dictionary in area.bulkheads:
+		pry[str(bulkhead["id"])] = int(bulkhead["presses"])
+	var ids := func(entries: Array) -> Array: return entries.map(func(entry: Dictionary) -> String: return str(entry["id"]))
+	return { "levers": ids.call(area.levers), "solved": ids.call(area.doors) + ids.call(area.pieces),
+		"breakers": ids.call(area.breakers), "keypads": ids.call(area.keypads), "pry": pry }
+
+
+## The Scavenging and Archaeology in a gain (walking in for the first time pays other skills).
+func _finds(gain: Dictionary) -> Vector2i:
+	return Vector2i(gain.get("scavenging", 0), gain.get("archaeology", 0))
+
+
+## Every cache there is: 1 Scavenging, 1 Archaeology on top for a standard or decor in it whatever
+## else it holds, and the vent maze's far cache as before. Once, to the one who opened it.
+func test_every_cache_pays_for_its_rare_find_once() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_walkers(_guest(host))
+	var farm: Node = mine.farm
+	var problems: Array[String] = []
+	var mixed: int = 0  # caches with a rare find and items: the ones that paid nothing
+	for area_id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(area_id)
+		for cache: Dictionary in area.caches:
+			var id: String = str(cache["id"])
+			var reward: Dictionary = cache["reward"]
+			var rare: bool = not reward.get("standards", []).is_empty() or not reward.get("decor", []).is_empty()
+			mixed += int(rare and reward.has("items"))
+			var expected := Vector2i(6 if area_id == VentMaze.ID and id == "c4" else 1, int(rare))
+			for player_id: String in [HOST_ID, GUEST_ID]:
+				var other: String = GUEST_ID if player_id == HOST_ID else HOST_ID
+				_set_row(mine, ["", area_id, _all_open(area)], player_id)
+				var was: Dictionary = _xp(farm, player_id)
+				var others: Dictionary = _xp(farm, other)
+				var answer: String = _do(host, mine, player_id, area, [&"loot_walk_cache", id])
+				if answer != "":
+					problems.append("%s %s: %s could not open it: %s" % [area_id, id, player_id, answer])
+				var got: Vector2i = _finds(_gain(farm, player_id, was))
+				if got != expected:
+					problems.append("%s %s: %s got %s Scavenging and Archaeology, not %s." % [area_id, id, player_id, got, expected])
+				for again: String in [player_id, other]:
+					if _do(host, mine, again, area, [&"loot_walk_cache", id]) == "":
+						problems.append("%s %s: opened twice." % [area_id, id])
+				if _finds(_gain(farm, player_id, was)) != got or _finds(_gain(farm, other, others)) != Vector2i.ZERO:
+					problems.append("%s %s: paid again, or to a friend." % [area_id, id])
+	if mixed != 14:
+		problems.append("%d caches hold a rare find and items, not 14." % mixed)
+	return _end_with("\n".join(problems))
+
+
 func test_a_guest_far_off_or_outside_earns_nothing() -> String:
 	var host: Node = _host()
 	var mine: Node = _walkers(host)
