@@ -102,6 +102,8 @@ func _show_tab(index: int) -> void:
 func _refresh() -> void:
 	if not visible or _body == null:
 		return
+	# The rows are built again, so a pad gets back the button it was on (PadPlace).
+	var place: Dictionary = PadPlace.note(_body)
 	for child: Node in _body.get_children():
 		_body.remove_child(child)
 		child.queue_free()
@@ -114,6 +116,7 @@ func _refresh() -> void:
 			_build_experiment()
 		_:
 			_build_book()
+	PadPlace.put_back(_body, place, _tab_buttons[tab], _busy)
 
 
 func _text(text: String, color: Color = SkillsUI.TEXT, size: int = 18) -> Label:
@@ -158,6 +161,7 @@ func _build_cook() -> void:
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.disabled = _busy or Cooking.plan(GameState, _pid(), r).is_empty()
 		button.pressed.connect(_cook.bind(id))
+		PadPlace.tag(button, "cook " + id)
 		row.add_child(button)
 	if not any:
 		_body.add_child(_text("You know no recipes yet. Reach a higher level, find recipe cards, or experiment."))
@@ -173,6 +177,7 @@ func _build_cook() -> void:
 		var eat: Button = PlanBoardUI._button("EAT")
 		eat.disabled = _busy
 		eat.pressed.connect(_eat.bind(str(dish["id"])))
+		PadPlace.tag(eat, "eat " + str(dish["id"]))
 		row.add_child(eat)
 		if GameState.players_present().size() > 1:
 			_add_give(row, str(dish["id"]))
@@ -187,6 +192,7 @@ func _add_give(row: HBoxContainer, dish_id: String) -> void:
 	var give: Button = PlanBoardUI._button("GIVE")
 	give.disabled = _busy
 	give.name = "Give_%s" % dish_id
+	PadPlace.tag(give, "give " + dish_id)
 	give.pressed.connect(_pick_friend.bind("" if _giving == dish_id else dish_id))
 	row.add_child(give)
 	if _giving != dish_id:
@@ -203,6 +209,7 @@ func _add_give(row: HBoxContainer, dish_id: String) -> void:
 		var to: Button = PlanBoardUI._button("TO %s" % CoopUI.player_name(friend_id))
 		to.disabled = _busy
 		to.pressed.connect(_give.bind(dish_id, friend_id))
+		PadPlace.tag(to, "to " + friend_id)
 		hands.add_child(to)
 
 
@@ -288,12 +295,14 @@ func _build_experiment() -> void:
 	var try_button: Button = PlanBoardUI._button("TRY IT")
 	try_button.disabled = _busy or _pot.is_empty()
 	try_button.pressed.connect(_try)
+	PadPlace.tag(try_button, "try", true)  # A wrong guess wastes what is in the pot.
 	actions.add_child(try_button)
 	var clear_button: Button = PlanBoardUI._button("CLEAR")
 	clear_button.disabled = _pot.is_empty()
 	clear_button.pressed.connect(func() -> void:
 		_pot.clear()
 		_refresh())
+	PadPlace.tag(clear_button, "clear")
 	actions.add_child(clear_button)
 	_body.add_child(_text("INGREDIENTS", SkillsUI.TEAL, 20))
 	var held: Array[String] = Cooking.held_ingredients(GameState, _pid())
@@ -305,6 +314,7 @@ func _build_experiment() -> void:
 		var add: Button = PlanBoardUI._button("%s  (%d)" % [Cooking.ingredient_name(id), left])
 		add.disabled = left <= 0 or _pot.size() >= Cooking.MAX_PICKS
 		add.pressed.connect(_add_to_pot.bind(id))
+		PadPlace.tag(add, "add " + id)
 		_body.add_child(add)
 
 

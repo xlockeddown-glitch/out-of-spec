@@ -13,6 +13,8 @@ var _plant := Button.new()
 var _tend := Button.new()
 var _harvest := Button.new()
 var _result := Label.new()
+var _column := VBoxContainer.new()
+var _close := Button.new()
 var _busy: bool = false
 
 
@@ -58,7 +60,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
 	panel.custom_minimum_size.x = 530
 	center.add_child(panel)
-	var column := VBoxContainer.new()
+	var column: VBoxContainer = _column
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
 	column.add_child(PlanBoardUI._label("Hydroponic trays", Color(0.88, 0.93, 0.86), 26))
@@ -82,10 +84,11 @@ func _ready() -> void:
 	_harvest.pressed.connect(_do_harvest)
 	column.add_child(_result)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close := Button.new()
-	close.text = "Close"
-	close.pressed.connect(hide)
-	column.add_child(close)
+	_close.text = "Close"
+	_close.pressed.connect(hide)
+	column.add_child(_close)
+	for row: Array in [[_slots, "tray"], [_crops, "crop"], [_plant, "plant"], [_treatments, "treatment"], [_tend, "tend"], [_harvest, "harvest"]]:
+		PadPlace.tag(row[0], row[1])
 	for index: int in HydroRules.SLOT_LEVELS.size():
 		_slots.add_item("Tray %d" % (index + 1))
 	for crop: Dictionary in DataManager.get_records(&"hydro_crops", "crops"):
@@ -152,6 +155,8 @@ func _refresh() -> void:
 	_plant.disabled = _busy or not is_open or not record.is_empty() or _crops.selected < 0
 	_tend.disabled = _busy or record.is_empty() or is_ready or _treatments.selected < 0
 	_harvest.disabled = _busy or not is_ready
+	if not _busy:
+		PadPlace.off_grey(_column, _close)
 
 
 func _do_plant() -> void:

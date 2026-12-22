@@ -101,3 +101,21 @@ func test_loading_twice_changes_nothing() -> String:
 	loaded.free()
 	state.free()
 	return "" if same else "A second load changed the quests"
+
+
+## Roz's quests come at once in play (claim_quests), but not because a farm was opened. The other four
+## that do so are in test_load_offers.gd.
+func test_a_reload_gives_first_barrel_no_earlier_than_dawn() -> String:
+	var barrel: RefCounted = (load("res://tests/test_barrel_case.gd") as GDScript).new()
+	return barrel._with_farm(func(farm: Node, walkers: Node) -> String:
+		barrel._up(farm, walkers)
+		farm.update_quests()
+		if not farm.quest_state.has("first_barrel"):
+			return "It could not be given at all, so the test shows nothing."
+		farm.quest_state.erase("first_barrel")
+		var why: String = farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+		farm.update_quests_on_load()
+		if why != "" or farm.quest_state.has("first_barrel"):
+			return "Opening the farm gave First Barrel before dawn. " + why
+		farm.update_quests()  # As each morning.
+		return "" if farm.quest_state.has("first_barrel") else "Dawn did not give First Barrel.")

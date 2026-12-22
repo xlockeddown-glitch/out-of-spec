@@ -30,6 +30,10 @@ static func _before_second(farm: Node) -> void:
 	_done(farm, SurveyCase.QUEST_ID)
 
 
+static func _before_star(farm: Node) -> void:
+	_done(farm, SecondCase.QUEST_ID)
+
+
 static func _before_old_std(farm: Node) -> void:
 	OldStd.found(farm, ["mass"], ["lab_terminal"])
 
@@ -42,6 +46,8 @@ func _cases() -> Array:
 		["r1_reads_light", _before_old_std, "old_std_stage"],
 		# Slice 408 has no *_quests() of its own: the quest engine offers it, and its stage is "" until hello.
 		[SecondCase.QUEST_ID, _before_second, "second_stage", ""],
+		# Slice 453 the same: its stage is "" until the scope is lent.
+		[StarCase.QUEST_ID, _before_star, "star_stage", ""],
 	]
 
 
