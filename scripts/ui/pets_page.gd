@@ -186,23 +186,21 @@ func _on_act() -> void:
 	if _waiting:
 		return
 	var asked: String = picked
-	var done: String = "Sold. She has already turned the page."
-	var command: StringName = &"buy_pet"
-	var with: Array = [asked]
-	if _owned(asked):
-		command = &"set_active_pet"
-		with = ["" if _is_out(asked) else asked]
-		done = ""
-	elif not _armed:
+	var owned: bool = _owned(asked)
+	if not owned and not _armed:
 		_armed = true
 		refresh()
 		return
 	_armed = false
 	_waiting = true
-	var answer: Variant = await FarmCommands.request(command, with)
+	var answer: Variant
+	if owned:
+		answer = await FarmCommands.request(&"set_active_pet", ["" if _is_out(asked) else asked])
+	else:
+		answer = await FarmCommands.request(&"buy_pet", [asked])
 	_waiting = false
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
 	refresh()
 	if asked == picked and answer is String:
-		_note.text = answer if answer != "" else done
+		_note.text = answer if answer != "" else "" if owned else "Sold. She has already turned the page."
