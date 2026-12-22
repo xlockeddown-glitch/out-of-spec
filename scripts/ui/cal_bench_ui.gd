@@ -147,7 +147,7 @@ func _ready() -> void:
 	GameClock.time_advanced.connect(_on_time_advanced.unbind(1))
 	GameClock.guest_time_shown.connect(_on_time_advanced)
 	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game])
-	_glitch_layer.web_gone.connect(_pick_again)
+	_glitch_layer.web_gone.connect(_web_went)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -277,11 +277,11 @@ func _show_chain(instrument_id: String) -> void:
 	var good: bool = chain["traceable"]
 	var edge: Color = ScopeTheme.TEAL if good else ScopeTheme.AMBER
 	_chain_row.add_child(ScopeTheme.chip("Chain" if good else "Chain BROKEN", edge, edge, 16))
-	var links: PackedStringArray = str(chain["text"]).split(" ← ")
+	var links: PackedStringArray = str(chain["text"]).split(" <- ")
 	for i: int in links.size():
 		if i > 0:
 			var arrow := Label.new()
-			arrow.text = "←"
+			arrow.text = "<-"
 			arrow.add_theme_color_override(&"font_color", ScopeTheme.INK_MUTED)
 			_chain_row.add_child(arrow)
 		var last: bool = i == links.size() - 1 and links.size() > 1
@@ -790,7 +790,7 @@ func _on_calibrate_pressed() -> void:
 	_left_meter.value = as_left
 	_left_meter.show_needle = true
 	var result: String = record["result"]
-	var interval_note: String = "Interval %d d → %d d, due day %d. Bench time %d min." % [
+	var interval_note: String = "Interval %d d -> %d d, due day %d. Bench time %d min." % [
 		record["previous_interval_days"], record["interval_days"], record["due_day"],
 		roundi(record.get("bench_minutes", 0.0))]
 	var band: int = DriftingSensor.Band.IN_BAND
@@ -994,6 +994,17 @@ func _brush_web() -> void:
 	BenchGlitchLayer.brush(GameState, GameClock.get_day_index(), _current_id)
 	_pick_again()
 	_result_label.text = "%s\n%s" % [BenchGlitchLayer.BRUSHED_TEXT, _result_label.text]
+
+
+## A web went away by itself (someone else calibrated the row): the row is read again, and
+## what the result said stays above the new reading, so it can still be read.
+func _web_went() -> void:
+	var said: String = _result_label.text
+	var color: Color = _result_label.get_theme_color(&"font_color")
+	_pick_again()
+	if said != "" and not said.contains(BenchGlitchLayer.WEB_TEXT):
+		_result_label.text = "%s\n%s" % [said, _result_label.text]
+		_paint_result(color)
 
 
 func _pick_again() -> void:

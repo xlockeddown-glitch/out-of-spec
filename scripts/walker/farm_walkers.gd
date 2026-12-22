@@ -33,6 +33,8 @@ var _riders: Dictionary[String, WalkerModel] = {}
 var _parts: Dictionary = {}
 var _coat_colors: Dictionary = {}
 var _name_tags: Dictionary = {}
+## Who was in the session when those tags were made: a name shows (1) or (2) next to a twin.
+var _tag_roster: Array[String] = []
 
 
 func _ready() -> void:
@@ -69,6 +71,9 @@ func _coat_of(player_id: String) -> String:
 
 
 func _name_tag_of(player_id: String) -> String:
+	if _tag_roster != CoopSession.players:
+		_name_tags.clear()
+		_tag_roster = CoopSession.players.duplicate()
 	if not _name_tags.has(player_id):
 		_name_tags[player_id] = Cosmetics.name_tag_text(GameState, player_id)
 	return _name_tags[player_id]

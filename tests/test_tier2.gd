@@ -113,7 +113,7 @@ func _check_certificate(gs: GameStateScript) -> String:
 	if absf(fm3.error - 0.00002) > 1e-9:
 		return "The HM-3's error must carry into the FM-3."
 	var chain: Dictionary = gs.traceability_chain(FM3)
-	for part: String in [cert["id"], "HM-3", gs.certificates[HM3]["id"], "← OIRM"]:
+	for part: String in [cert["id"], "HM-3", gs.certificates[HM3]["id"], "<- OIRM"]:
 		if not chain["traceable"] or not str(chain["text"]).contains(part):
 			return "The chain must run through the HM-3: %s" % chain
 	return ""

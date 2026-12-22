@@ -94,7 +94,7 @@
       "display_decimals": 2,
       "calibrated_by": "rubidium_reference",
       "bench_minutes": 60,
-      "_note": "M3a, researched 2026-11-22 then [PLACEHOLDER] until playtest: fractional frequency scaled by 10⁻⁶. The game MPE of ±1.0 × 10⁻⁶ and readout step of 0.01 × 10⁻⁶ are proposed limits for a Stratum 3 OCXO (CTS Model 137 class, ±0.5 × 10⁻⁶ annual aging) read on a reciprocal counter (Keysight 53230A class). Drift is a game pace. Its standard, the Rb-2D, is not sold yet; until the colony has one it is out of service: it does not drift and is not audited."
+      "_note": "M3a, researched 2026-11-22 then [PLACEHOLDER] until playtest: fractional frequency scaled by 1e-6. The game MPE of ±1.0 × 1e-6 and readout step of 0.01 × 1e-6 are proposed limits for a Stratum 3 OCXO (CTS Model 137 class, ±0.5 × 1e-6 annual aging) read on a reciprocal counter (Keysight 53230A class). Drift is a game pace. Its standard, the Rb-2D, is not sold yet; until the colony has one it is out of service: it does not drift and is not audited."
     },
     "rotary_table": {
       "role": "standard",
@@ -252,7 +252,7 @@
       "seller": "orin",
       "maker": "Qureshi & Hale",
       "certificate_prefix": "QH",
-      "_note": "Tier 3 (spec section 1.4 #4): calibrates the relay timebase. relay_disciplined: while some rover has line of sight to the relay it is locked to OIRM time and does not drift; otherwise it is in holdover, drifts at its aging rate, and its certificate lapses after initial_interval_days (3 [PLACEHOLDER]) until it locks again. It never goes to OIRM. Cited class spec: aging under 2 × 10⁻¹² per day (typical), and under 3 × 10⁻¹⁰ over 0 °C to 50 °C, used here as the MPE. Certificate uncertainty, resolution, display and price are [PLACEHOLDER]. Old Orin supplies it [ASSUMPTION]; Orin is not in the game, so it can't be bought yet."
+      "_note": "Tier 3 (spec section 1.4 #4): calibrates the relay timebase. relay_disciplined: while some rover has line of sight to the relay it is locked to OIRM time and does not drift; otherwise it is in holdover, drifts at its aging rate, and its certificate lapses after initial_interval_days (3 [PLACEHOLDER]) until it locks again. It never goes to OIRM. Cited class spec: aging under 2 × 10^-12 per day (typical), and under 3 × 10^-10 over 0 °C to 50 °C, used here as the MPE. Certificate uncertainty, resolution, display and price are [PLACEHOLDER]. Old Orin supplies it [ASSUMPTION]; Orin is not in the game, so it can't be bought yet."
     },
     "soil_probe": {
       "role": "unit",
