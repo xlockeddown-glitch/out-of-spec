@@ -29,7 +29,7 @@ const MAGENTA := Color("#E0307C")
 const MUSTARD := Color("#F5B921")
 const CREAM := Color("#FFE9C4")
 const PLUM := Color("#8E4A8C")
-const SAGE := Color("#8FB79A")
+const SAGE := Color("#8FB798")
 const ORANGE := Color("#E8743B")
 const RUST := Color("#B9502F")
 const WOOD := Color("#A86A3E")
@@ -374,11 +374,11 @@ func _pen(at: Vector2) -> void:
 	_box(Vector3(0.82, 1.32, 0.0), Vector3(0.36, 0.7, 0.42), coat, goat)
 	_box(Vector3(0.82, 1.16, 0.0), Vector3(0.44, 0.16, 0.5), MAGENTA, goat)
 	_box(Vector3(1.0, 1.7, 0.0), Vector3(0.72, 0.5, 0.52), coat, goat)
-	_box(Vector3(1.4, 1.62, 0.0), Vector3(0.2, 0.3, 0.4), Color("#E8B49A"), goat)
+	_box(Vector3(1.4, 1.62, 0.0), Vector3(0.2, 0.3, 0.4), Color("#E8B498"), goat)
 	_box(Vector3(1.14, 1.3, 0.0), Vector3(0.18, 0.34, 0.16), coat, goat)
 	for z: float in [-1.0, 1.0]:
 		_box(Vector3(1.1, 1.78, z * 0.27), Vector3(0.14, 0.14, 0.04), INK, goat)
-		_box(Vector3(0.78, 1.72, z * 0.42), Vector3(0.2, 0.14, 0.4), Color("#E8B49A"), goat)
+		_box(Vector3(0.78, 1.72, z * 0.42), Vector3(0.2, 0.14, 0.4), Color("#E8B498"), goat)
 		var horn: MeshInstance3D = _box(Vector3(0.72, 2.08, z * 0.16), Vector3(0.16, 0.5, 0.14), WOOD, goat)
 		horn.rotation_degrees.z = 28.0
 	_box(Vector3(-0.82, 1.22, 0.0), Vector3(0.24, 0.3, 0.2), coat, goat)
@@ -561,7 +561,7 @@ func _rock(at: Vector2, size: float, paints: Array[Color], rng: RandomNumberGene
 ## Low behind the far rim. It is not theirs, but the view is.
 func _mars() -> void:
 	var at := Vector3(-5.0, -5.0, -43.0)
-	var mars: MeshInstance3D = _ball(at, Vector3.ONE * 11.0, Color("#D8643A"))
+	var mars: MeshInstance3D = _ball(at, Vector3.ONE * 11.0, Color("#D86438"))
 	mars.name = "Mars"
 	(mars.mesh as SphereMesh).radial_segments = 64
 	(mars.mesh as SphereMesh).rings = 32
