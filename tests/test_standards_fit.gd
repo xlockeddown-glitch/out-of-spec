@@ -154,6 +154,22 @@ func test_what_the_bench_and_the_tag_say() -> String:
 		return "" if chain == { "traceable": true, "text": expected } else "Chain: %s" % chain)
 
 
+## Ryan, 2026-12-22: the source gives the badge 20 % of the limit.
+func test_the_sources_certificate_states_the_dose_it_delivers() -> String:
+	var source: DriftingSensor = GameState.get_sensor(GameState.DOSE_SOURCE_ID)
+	if source.certified_at != 20.0 or not is_equal_approx(source.certificate_uncertainty / source.certified_at, 0.015):
+		return "U is 1.5 %% of a dose of 20 %% of the limit, got %s at %s." % [source.certificate_uncertainty, source.certified_at]
+	if source.certified_at + GameState.get_sensor(GameState.DOSE_BADGE_ID).mpe > DoseRules.LIMIT:
+		return "The badge must be able to read the dose."
+	var bench: CalBenchUI = (load("res://ui/cal_bench_ui.tscn") as PackedScene).instantiate()
+	var dose: String = bench._certificate_text(GameState.DOSE_SOURCE_ID)
+	var masses: String = bench._certificate_text(GameState.MASS_SET_ID)
+	bench.free()
+	if not "U ±0.300 % of limit (k = 2) at 20.00 % of limit" in dose:
+		return "The source's certificate: %s" % dose
+	return "" if masses.ends_with("(k = 2)") else "A certificate stated at no value says none: %s" % masses
+
+
 func test_a_farm_without_the_three_has_no_new_chore() -> String:
 	return _with(func(gs: GameStateScript) -> String:
 		_live_to(gs, 95)

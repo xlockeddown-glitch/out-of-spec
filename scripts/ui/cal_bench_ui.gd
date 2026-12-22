@@ -794,6 +794,8 @@ func _certificate_text(instrument_id: String) -> String:
 	var out: String = "Certificate %s, day %d: %s, U ±%s (k = %s)" % [
 		cert["id"], cert["day"], found, _unsigned_precise(sensor, cert["expanded_uncertainty"]),
 		SP811.number(cert["k"], 0)]
+	if sensor.certified_at > 0.0:
+		out += " at %s" % sensor.format_value(sensor.certified_at).trim_prefix("+")
 	if str(cert.get("cal_initials", "")) != "":
 		out += ", by %s" % str(cert["cal_initials"])
 	if str(cert.get("cert_title", "")) != "":
