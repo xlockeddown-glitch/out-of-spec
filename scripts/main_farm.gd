@@ -255,6 +255,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
+	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	_build_ice_ramp()
@@ -726,7 +727,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _door_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -914,6 +915,13 @@ func _barrel_target() -> Dictionary:
 		use.barrel = "load"
 		use.verb = MarmaladeRun.line("verb_load")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
+
+
+## Slice 405: E on foot at the dome door, once Bram has asked about it.
+func _door_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or DoorGreaseUI.reach_problem() != "":
+		return {}
+	return {"at": ClaimPatch.ground(DoorGrease.spot()) + Vector3.UP, "verb": DoorGrease.line("verb_" + GameState.door_stage), "action": &"interact", "door": true}
 
 
 func _drum_sale_target() -> Dictionary:
@@ -2040,6 +2048,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			WaterPlantUI.open_for(self)
 		else:
 			RiverPumpUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("door") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 405: the dome door test
+		DoorGreaseUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
