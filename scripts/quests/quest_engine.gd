@@ -533,6 +533,20 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 	return moved
 
 
+## On a load: a step's `base` is never more than the farm's own count now. An older save can hold a
+## larger one, from when the step also counted rows it no longer does (a robot's), and the player
+## would have to make up the difference before anything showed.
+static func settle_bases(farm: Node, present: Array[String]) -> void:
+	for quest: Dictionary in quests():
+		var entry: Dictionary = farm.quest_state.get(str(quest.get("id", "")), {})
+		if entry.is_empty() or int(entry["done"]) >= 0 or data_problem(quest) != "":
+			continue
+		for step: Variant in quest["steps"]:
+			var step_id: String = str(step.get("id", ""))
+			if (entry["base"] as Dictionary).has(step_id) and str(step.get("check", "")) in COUNTING:
+				entry["base"][step_id] = mini(int(entry["base"][step_id]), check_value(farm, step, present))
+
+
 ## Whether a quest that has just been offered finds an `ever` step done and has words for it.
 static func _is_ahead(quest: Dictionary, done: Array) -> bool:
 	return quest.has(OFFER_LINE_AHEAD) and (quest["steps"] as Array).any(func(step: Dictionary) -> bool:

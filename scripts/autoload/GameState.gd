@@ -5158,6 +5158,7 @@ func update_quests_on_load() -> void:
 	if quests_known.is_empty():
 		update_quests()
 		return
+	QuestEngine.settle_bases(self, players_present())
 	var fresh: Array[String] = QuestEngine.unknown_ids(quests_known)
 	_downstream_notice()
 	# An empty `fresh` must not mean "offer all": no offers then.

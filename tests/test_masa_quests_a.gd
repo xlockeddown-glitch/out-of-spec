@@ -201,15 +201,30 @@ func _check_silk(gs: GameStateScript) -> String:
 	if gs.quest_state.has(QUEST):
 		return "Silk must not be offered before day 3."
 	GameClock.elapsed_days = 2.0
+	# The relay refuses a second spool while a sound one is in it, so the silk seated before the
+	# offer has to count: a farm that did both is paid when the quest comes.
+	if gs.can_slot_spool():
+		return "The test needs a relay that takes no more silk."
 	_offer(gs, QUEST)
-	if gs.quest_state[QUEST]["steps_done"] != [] or QuestEngine.is_done(gs, QUEST):
-		return "Spools handled on days 1 and 2 must not count once Silk is offered."
-	problem = _take_and_seat(gs, false)
+	if gs.quest_state[QUEST]["steps_done"] != ["collect", "seat"] or not QuestEngine.is_done(gs, QUEST):
+		return "Silk collected and seated on days 1 and 2 must count once Silk is offered."
+	return ""
+
+
+func test_silk_in_the_uplink_counts_one_step_at_a_time() -> String:
+	return _run(3, _check_silk_in_order)
+
+
+func _check_silk_in_order(gs: GameStateScript) -> String:
+	const QUEST: String = "masa_silk_in_the_uplink"
+	_offer(gs, QUEST)
+	if gs.quest_state[QUEST]["steps_done"] != []:
+		return "A farm with no silk must have both steps to do."
+	var problem: String = _take_and_seat(gs, false)
 	if problem != "":
 		return problem
 	if gs.quest_state[QUEST]["steps_done"] != ["collect"] or QuestEngine.is_done(gs, QUEST):
 		return "Collecting after the offer must finish only the collect step."
-	gs.relay_slotted = false
 	if not gs.slot_spool_into_relay(HOST):
 		return "The collected spool must seat in an empty relay."
 	gs.update_quests([HOST], false)
