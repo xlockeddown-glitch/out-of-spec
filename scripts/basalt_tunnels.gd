@@ -1191,7 +1191,11 @@ func _toggle_lights() -> void:
 
 
 func _on_cup_closed(reading: float) -> void:
-	var problem: String = await FarmCommands.request(&"catch_vent_spider" if _cup.by_temperature else &"catch_sentinel", [reading])
+	var problem: String = ""
+	if _cup.by_temperature:
+		problem = await FarmCommands.request(&"catch_vent_spider", [reading])
+	else:
+		problem = await FarmCommands.request(&"catch_sentinel", [reading])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("CATCH CUP: " + problem)
 
