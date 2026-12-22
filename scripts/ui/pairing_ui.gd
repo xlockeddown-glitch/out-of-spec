@@ -35,6 +35,7 @@ var _shown_progress: String = ""
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	_shell = DomeShell.new(self, "PAIRING TANK", DomeShell.WIDER)
+	_shell.stand_low()
 	_panel = _shell.panel
 	var tank: VBoxContainer = DomeShell.card(_shell.body)
 	_hint = ScopeTheme.label("", DIM, 18)
@@ -147,6 +148,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if visible and Pairing.progress_text(GameState) != _shown_progress:
 		_refresh()
+	if visible:
+		_shell.fit()  # the status card may have grown a line
 
 
 ## Another player may start a pairing, or calibrate, while this is open.
