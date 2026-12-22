@@ -358,6 +358,9 @@ func format_value(value: float, decimals: int = -1) -> String:
 			return number + " %"
 		"degC":
 			return number + " °C"
+		"%":
+			# The dose badge and its source: points of the dose limit, not a share of the reading.
+			return number + " % of limit"
 		"fractional_e6":
 			return number + " × 10⁻⁶"
 		_:
@@ -387,6 +390,8 @@ func quantity_name() -> String:
 			return "mass"
 		"L":
 			return "volume"
+		"%":
+			return "dose"
 		_:
 			return error_unit
 

@@ -35,13 +35,13 @@ func _all_in_band(gs: GameStateScript) -> void:
 func test_standards_start_with_founding_certificates() -> String:
 	var gs: GameStateScript = _make_state()
 	var problem: String = ""
-	for id: String in gs.standard_ids():
+	for id: String in gs.owned_standards:
 		var cert: Dictionary = gs.certificates.get(id, {})
 		if cert.is_empty() or not cert["founding"] or cert["day"] != 0:
 			problem = "%s needs a day-0 founding certificate, got %s." % [id, cert]
 		elif cert["due_day"] != gs.get_sensor(id).cal_due_day:
 			problem = "%s certificate due day %s must match the sensor's %s." % [id, cert["due_day"], gs.get_sensor(id).cal_due_day]
-	if problem == "" and gs.certificate_log.size() != gs.standard_ids().size():
+	if problem == "" and gs.certificate_log.size() != gs.owned_standards.size():
 		problem = "One founding certificate per standard, got %d." % gs.certificate_log.size()
 	gs.free()
 	return problem

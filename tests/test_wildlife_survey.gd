@@ -101,7 +101,7 @@ func test_drifted_scale_rejected_then_accepted_after_calibration() -> String:
 	elif absf(float(rejected.get("reading_kg", 0.0)) - (float(rejected.get("true_kg", 0.0)) + scale.error)) > 1e-4:
 		problem = "Reading must include scale error: %s." % [rejected]
 	else:
-		# Calibrate at bench against gravimetric_kit, then retry same day.
+		# Calibrate at bench against the reference mass set, then retry same day.
 		var cal_rec: Dictionary = gs.calibrate_at_bench(gs.HANGING_SCALE_ID, gs.local_player_id)
 		if cal_rec.get("refused", false):
 			problem = "Bench calibration of field_hanging_scale was refused: %s." % [cal_rec]

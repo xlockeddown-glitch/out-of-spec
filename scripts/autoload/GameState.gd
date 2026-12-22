@@ -237,6 +237,9 @@ const OLD_LAB_SKILL: String = "instrumentation"
 const MOST_SKILL_XP: int = 1000000000
 const SOIL_PROBE_ID: String = "soil_probe"
 const HANGING_SCALE_ID: String = "field_hanging_scale"
+## The standards of the three instruments that wait for a quest (see standard_awaits_service).
+const MASS_SET_ID: String = "reference_mass_set"
+const DOSE_SOURCE_ID: String = "dose_reference_source"
 const WILDLIFE_SURVEY_QUEST: String = "colony_wildlife_survey"
 ## Slice 53 (belt calibration twist): the inertial balance weighs without weight, timed against
 ## the relay timebase; the belt quest that offers it.
@@ -2473,6 +2476,19 @@ func put_farm(data: Dictionary) -> void:
 		prover.last_cal_day = today
 		prover.cal_due_day = today + prover.cal_interval_days
 		_issue_certificate(PROVER_ID, today, null, null, true)
+	# The two scales and the dose badge left the gravimetric kit for standards of their own. An older
+	# save gets both, like the dipstick, and its three instruments move over; their records stay.
+	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
+		var standard: DriftingSensor = get_sensor(id)
+		if standard != null and not data["sensors"].has(id):
+			owned_standards[id] = today
+			standard.last_cal_day = today
+			standard.cal_due_day = today + standard.cal_interval_days
+			_issue_certificate(id, today, null, null, true)
+	for id: String in [HANGING_SCALE_ID, INERTIAL_BALANCE_ID, DOSE_BADGE_ID]:
+		var unit: DriftingSensor = get_sensor(id)
+		if unit != null and DataManager.get_value(DRIFT_TABLE, "instruments/%s/former_standards/%s" % [id, unit.calibrated_by]) != null:
+			unit.calibrated_by = str(DataManager.get_value(DRIFT_TABLE, "instruments/%s/calibrated_by" % id))
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -2575,6 +2591,8 @@ func put_farm(data: Dictionary) -> void:
 	certificates.clear()
 	for cert: Dictionary in certificate_log:
 		certificates[cert["standard_id"]] = cert
+	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
+		_date_waiting_certificate(id)
 	# Last: the tiers' conditions read the rebuilt certificates and logs.
 	if not data.has("lab_gates_kept") and not FarmCommands.guest:
 		# From before the lab-level gates: what it had open stays open.
@@ -2635,13 +2653,56 @@ func bench_unit_ids() -> Array[String]:
 	return all_unit_ids().filter(is_in_service)
 
 
-## Ids of the reference standards on the colony, in data order.
+## Ids of the reference standards in service on the colony, in data order.
 func standard_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in all_standard_ids():
-		if owned_standards.has(id):
+		if owned_standards.has(id) and not standard_awaits_service(id):
 			ids.append(id)
 	return ids
+
+
+## True for a standard whose only instruments are not in service yet: each waits for its quest and its
+## first calibration (unit_ids). The bench can calibrate against it, but it is not audited, not on the
+## bench's list and not in Drift Exposure, just as those instruments are not audited.
+func standard_awaits_service(standard_id: String) -> bool:
+	match standard_id:
+		MASS_SET_ID:
+			return not (hanging_scale_in_service() or inertial_balance_in_service())
+		DOSE_SOURCE_ID:
+			return not dose_badge_in_service()
+	return false
+
+
+## Until then it does not wear, and its interval starts the day it goes into service: without this, a
+## farm that gets the quest after day 30 would find the certificate lapsed. A calibration of its
+## instrument before the quest does not start the interval [ASSUMPTION].
+func _hold_waiting_standards() -> void:
+	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
+		var standard: DriftingSensor = get_sensor(id)
+		if standard != null and owned_standards.has(id) and not at_oirm.has(id) and standard_awaits_service(id):
+			standard.error = 0.0
+			standard.cal_due_day = GameClock.get_day_index() + standard.cal_interval_days
+			_date_waiting_certificate(id)
+
+
+## The certificate shows the due day the sensor has. A copy: the log keeps the one that was issued.
+func _date_waiting_certificate(standard_id: String) -> void:
+	var standard: DriftingSensor = get_sensor(standard_id)
+	if standard != null and certificates.has(standard_id) and certificates[standard_id]["due_day"] != standard.cal_due_day:
+		certificates[standard_id] = certificates[standard_id].duplicate()
+		certificates[standard_id]["due_day"] = standard.cal_due_day
+
+
+## How much of `standard_id`'s error went into `instrument` when it was calibrated against it: its
+## standard_sensitivity, or the one an older version used with a standard it has since left.
+func _sensitivity_to(instrument: DriftingSensor, standard_id: String) -> float:
+	if instrument == null:
+		return 1.0
+	if instrument.calibrated_by != standard_id:
+		return DataManager.get_number(DRIFT_TABLE, "%s/former_standards/%s" % [
+			DriftingSensor.config_path(instrument.instrument_id), standard_id], instrument.standard_sensitivity)
+	return instrument.standard_sensitivity
 
 
 ## Every unit in the data, in service or not.
@@ -3518,10 +3579,11 @@ func _on_time_advanced(delta_days: float) -> void:
 	if FarmCommands.guest:
 		return
 	_hold_relay_lock()
+	_hold_waiting_standards()
 	_post_storm_forecast()
 	var errors_before: Dictionary = Pairing.errors(self)
 	for id: Variant in sensors:
-		if is_in_service(str(id)) and not is_relay_locked(str(id)):
+		if is_in_service(str(id)) and not is_relay_locked(str(id)) and not standard_awaits_service(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
 	Pairing.tick(self, delta_days, errors_before)
 	_draw_cistern(delta_days)
@@ -7441,9 +7503,10 @@ func _issue_founding_certificates() -> void:
 	oirm_trips.clear()
 	suspect_units.clear()
 	_next_certificate_number = 1
-	for id: String in standard_ids():
-		sensors[id].last_cal_day = 0
-		_issue_certificate(id, 0, null, null, true)
+	for id: String in all_standard_ids():
+		if owned_standards.has(id):
+			sensors[id].last_cal_day = 0
+			_issue_certificate(id, 0, null, null, true)
 
 
 ## Records a new certificate for `standard_id` from its current due day: OIRM's,
@@ -7865,7 +7928,7 @@ func recall(standard_id: String, standard_error: float, since_day: int, certific
 			continue
 		# The standard's error in the unit's own quantity (section 1.5).
 		var instrument: DriftingSensor = get_sensor(record["instrument_id"])
-		var carried: float = standard_error * (instrument.standard_sensitivity if instrument else 1.0)
+		var carried: float = standard_error * _sensitivity_to(instrument, standard_id)
 		var corrected: float = float(record["as_found"]) + carried
 		var rejudged: String = CalUncertainty.classify(corrected, record["mpe"], record["acceptance_limit"])
 		if rejudged == record["result"]:
