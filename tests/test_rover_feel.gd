@@ -90,6 +90,7 @@ func test_the_lean_rolls_into_a_turn_within_its_limit_and_leaves_the_body_alone(
 
 func test_steering_eases_toward_the_wheel_and_tightens_less_at_speed() -> String:
 	var rover: RoverController = _rover()
+	rover.steering = DriftingSensor.new()  # no drift: other tests leave some in GameState's
 	var guest: bool = FarmCommands.guest
 	FarmCommands.guest = true  # a guest's driving wears nothing
 	rover._applied_steer = 1.0
