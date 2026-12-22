@@ -4,6 +4,7 @@ extends RefCounted
 
 const First: GDScript = preload("res://tests/test_barrel_case.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 var _first: First = First.new()
 
 
@@ -272,12 +273,13 @@ func test_saved_batches_survive_retuned_numbers() -> String:
 		if not sale.ok:
 			return "Could not sell the first drum: %s" % [sale]
 		saved.append(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+		var said: String = MarmaladeRun.sheet_line(sale.view.sheet)
 		return _retuned(func() -> String:
 			for i: int in saved.size():
 				var why: String = farm.farm_dict_problem(saved[i])
 				if why != "":
 					return "Retuned numbers broke saved batch %d: %s" % [i, why]
-			if MarmaladeRun.sheet_line(saved[2].marmalade_state.sheet) != MarmaladeRun.sheet_line(sale.view.sheet) \
+			if MarmaladeRun.sheet_line(saved[2].marmalade_state.sheet) != said \
 					or saved[2].marmalade_state.sheet.price != 0.5:
 				return "The stored sheet must keep its grades and price."
 			return ""
@@ -287,7 +289,7 @@ func test_saved_batches_survive_retuned_numbers() -> String:
 
 func test_non_dictionary_state_or_secret_is_refused_and_host_needs_secrets() -> String:
 	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
-		var pad: Vector3 = _sold(farm, walkers)
+		_sold(farm, walkers)
 		farm.marmalade_next()
 		_full(farm)
 		farm.marmalade_seal()
@@ -338,4 +340,185 @@ func test_stale_check_listen_and_load_change_nothing() -> String:
 		if stale.ok or stale.line != WellRig.line("moved_on") or farm.marmalade_state != drum:
 			return "A stale load moved the drum."
 		return "" if farm.marmalade_load(farm.marmalade_state.round).ok else "A current load should work."
+	)
+
+
+## Seal a full drum on a round with no pressure shift, ready to haul.
+## `off` leaves the scale that many notches out, so the stamp depends on its steps.
+func _sealed(farm: Node, off: int = 0) -> void:
+	farm.marmalade_next()
+	farm.marmalade_secret.settle = 0
+	farm.marmalade_valve(8)
+	_first._trim(farm)
+	farm.barrel_state.span += off
+	farm.barrel_pump(true)
+	BarrelCase.fill(farm, 1.0)
+	farm.marmalade_seal()
+
+
+## Retune First Barrel's scale, run the body, and put the numbers back.
+func _rescaled(body: Callable) -> String:
+	var model: Dictionary = DataManager.get_value(BarrelCase.TABLE, "model")
+	var held: Dictionary = model.duplicate()
+	model["DIAL_STEP"] = 3
+	model["SPAN_STEP"] = 0.03
+	var result: String = body.call()
+	model.assign(held)
+	return result
+
+
+func _copy(farm: Node) -> Dictionary:
+	return bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+
+
+## A drum in transit must load after the scale's steps are retuned, both with
+## the steps recorded at the seal and in a slice 394 save without them.
+func test_sealed_drum_survives_a_retuned_scale() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		var pad: Vector3 = _sold(farm, walkers)
+		_sealed(farm, 1)
+		var rid: String = farm.ensure_player_rover(HOST)
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
+		farm.marmalade_load()
+		var saved: Dictionary = _copy(farm)
+		var old: Dictionary = saved.duplicate(true)
+		old.marmalade_secret.erase("drum_dial_step")
+		old.marmalade_secret.erase("drum_span_step")
+		var problem: String = _rescaled(func() -> String:
+			for data: Dictionary in [saved, old]:
+				var why: String = farm.farm_from_dict(data)
+				if why != "" or farm.marmalade_state.drum_at != rid or farm.marmalade_secret != data.marmalade_secret:
+					return "A retuned scale broke the drum in transit: " + why
+				for change: Dictionary in [{"drum_kg": 350.0}, {"drum_kg": 0.0}]:
+					if farm.farm_dict_problem(data.merged({"marmalade_secret": data.marmalade_secret.merged(change, true)}, true)) == "":
+						return "Accepted an impossible drum: %s" % [change]
+				for change: Dictionary in [{"stamp": data.marmalade_state.stamp + 1.0}, {"stamp": 0.0}, {"stamp": INF}]:
+					if farm.farm_dict_problem(data.merged({"marmalade_state": data.marmalade_state.merged(change, true)}, true)) == "":
+						return "Accepted an impossible stamp: %s" % [change]
+			for change: Dictionary in [{"drum_dial_step": 0.0}, {"drum_dial_step": 101.0}, {"drum_dial_step": 2},
+					{"drum_span_step": -0.02}, {"drum_span_step": 1.5}, {"drum_span_step": 0.04}]:
+				if farm.farm_dict_problem(saved.merged({"marmalade_secret": saved.marmalade_secret.merged(change, true)}, true)) == "":
+					return "Accepted bad recorded steps: %s" % [change]
+			var half: Dictionary = saved.duplicate(true)
+			half.marmalade_secret.erase("drum_span_step")
+			return "Accepted half a record of the scale." if farm.farm_dict_problem(half) == "" else "")
+		if problem != "":
+			return problem
+		# And one sealed under the retuned steps loads after they change back.
+		farm.marmalade_state = {}
+		farm.marmalade_secret = {}
+		problem = _rescaled(func() -> String:
+			_sealed(farm, 1)
+			saved = _copy(farm)
+			return "")
+		var why: String = farm.farm_from_dict(saved)
+		if why != "":
+			return "A drum sealed under other steps was refused: " + why
+		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+		farm.marmalade_load()
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, bay))
+		walkers.stand(HOST, bay)
+		if not farm.marmalade_sell().ok or farm.marmalade_secret.keys() != ["settle", "knock", "cloudy"]:
+			return "The sale should clear every drum secret."
+		return problem
+	)
+
+
+func test_guest_joins_and_follows_each_update() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		var pad: Vector3 = _sold(farm, walkers)
+		var who: String = "player_2"
+		CoopSession.players.assign([HOST, who])
+		walkers.stand(who, pad)
+		var rid: String = farm.ensure_player_rover(who)
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
+		var guest: Node = GameStateScript.new()
+		guest.build_registry()
+		guest.set_world_seed(farm.world_seed)
+		var told: Array = []
+		guest.marmalade_changed.connect(func() -> void: told.append(guest.marmalade_state.get("last", "")))
+		FarmCommands.guest = true
+		var problem: String = FarmSync.join(FarmSync.capture(farm), guest)
+		FarmCommands.guest = false
+		told.clear()
+		for job: Array in [[&"marmalade_next", "started"], [&"marmalade_valve", "valve", 8, 1, 10], [&"marmalade_seal", "sealed"],
+				[&"marmalade_load", "loaded", 1], [&"marmalade_sell", "sold", 1, rid]]:
+			if problem != "":
+				break
+			var args: Array = job.slice(2)
+			if job[0] == &"marmalade_seal":
+				_full(farm)
+				args = [1, 400.0, farm.barrel_state.span, false, false]
+			if job[0] == &"marmalade_sell":
+				var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+				farm.park_rover(rid, Transform3D(Basis.IDENTITY, bay))
+				walkers.stand(who, bay)
+			if not _first._commands.execute(who, job[0], args).ok:
+				problem = "The host refused %s." % job[0]
+				break
+			FarmCommands.guest = true
+			problem = FarmSync.update(FarmSync.capture(farm), guest)
+			FarmCommands.guest = false
+			if problem == "" and (told != [job[1]] or guest.marmalade_state != farm.marmalade_state \
+					or not guest.marmalade_secret.is_empty() or not guest.barrel_secret.is_empty()):
+				problem = "After %s the guest heard %s and had %s." % [job[0], told, guest.marmalade_state]
+			told.clear()
+		if problem == "" and guest.credits != farm.credits:
+			problem = "The guest missed Bram's pay."
+		guest.free()
+		return problem
+	)
+
+
+## A guest's tractor with the drum on it must give the drum back to the pad,
+## whether they drop or the farm is next opened without them.
+func test_absent_owner_returns_the_drum_to_the_pad() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		var pad: Vector3 = _sold(farm, walkers)
+		var who: String = "player_2"
+		CoopSession.players.assign([HOST, who])
+		_sealed(farm)
+		walkers.stand(who, pad)
+		var rid: String = farm.ensure_player_rover(who)
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
+		if not _first._commands.execute(who, &"marmalade_load", [farm.marmalade_state.round]).ok:
+			return "The guest could not load."
+		var kg: float = farm.marmalade_secret.drum_kg
+		var saved: Dictionary = _copy(farm)
+		if farm.farm_from_dict(saved) != "" or farm.marmalade_state.drum_at != rid:
+			return "A reload with the owner here must keep the load."
+		CoopSession.players.assign([HOST])
+		farm.forget_place(who)
+		if farm.marmalade_state.drum_at != "pad" or farm.marmalade_secret.drum_kg != kg or not farm.rover_transforms.has(rid):
+			return "A dropped guest must leave the drum on the pad and keep their tractor."
+		if farm.farm_from_dict(saved) != "" or farm.marmalade_state.drum_at != "pad" or farm.marmalade_secret.drum_kg != kg:
+			return "Opened without its owner, the drum stayed on their tractor."
+		var mine: String = farm.ensure_player_rover(HOST)
+		farm.park_rover(mine, Transform3D(Basis.IDENTITY, pad))
+		walkers.stand(HOST, pad)
+		return "" if farm.marmalade_load().ok else "The host could not take the drum over."
+	)
+
+
+func test_two_sales_at_once_pay_once() -> String:
+	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
+		var pad: Vector3 = _sold(farm, walkers)
+		var who: String = "player_2"
+		CoopSession.players.assign([HOST, who])
+		_sealed(farm)
+		var rid: String = farm.ensure_player_rover(HOST)
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))
+		farm.marmalade_load()
+		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
+		farm.park_rover(rid, Transform3D(Basis.IDENTITY, bay))
+		walkers.stand(HOST, bay)
+		walkers.stand(who, bay)
+		# Both pressed E on the same drum before either answer came back.
+		var args: Array = [farm.marmalade_state.round, rid]
+		var credits: int = farm.credits
+		var first: Dictionary = _first._commands.execute(who, &"marmalade_sell", args)
+		var second: Dictionary = _first._commands.execute(HOST, &"marmalade_sell", args)
+		if not first.ok or second.ok or farm.credits != credits + farm.marmalade_state.sheet.paid:
+			return "One drum must be paid once: %s %s" % [first, second]
+		return ""
 	)
