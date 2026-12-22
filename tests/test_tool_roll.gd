@@ -127,7 +127,7 @@ func test_gauge_set_progress_matches_the_state() -> String:
 	if set_slot.get("count", "") != want:
 		return "The set slot says '%s', not '%s'." % [set_slot.get("count", ""), want]
 	if found_slot.get("count", "") != "3":
-		return "Blocks dug up must be 3, not '%s'." % found_slot.get("count", "")
+		return "Blocks found must be 3, not '%s'." % found_slot.get("count", "")
 	return "" if want in texts and "3" in texts else "The slots on screen must show the counts (%s)." % ", ".join(texts)
 
 

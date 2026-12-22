@@ -207,6 +207,18 @@ static func crate_in(layout_data: Dictionary, crate_id_text: String) -> Dictiona
 	return {}
 
 
+## The id of the crate of this layout that also holds a low-expansion gauge block
+## today, or "" (LowExpansionBlocks): a lost standard's, and never one with a wrong
+## label, which holds scrap. Not part of the layout and never shown before the crate
+## is opened.
+static func block_crate_id(world_seed: int, layout_data: Dictionary) -> String:
+	var ids: Array[String] = []
+	for crate: Dictionary in layout_data["crates"]:
+		if str(crate["kind"]) == "lost_standard" and not bool(crate["mislabeled"]):
+			ids.append(str(crate["id"]))
+	return LowExpansionBlocks.holder(world_seed, ZONE, DEPTH, int(layout_data["day"]), ids)
+
+
 static func is_valid_crate_id(text: String) -> bool:
 	for index: int in MAX_CRATES:
 		if text == crate_id(index):
