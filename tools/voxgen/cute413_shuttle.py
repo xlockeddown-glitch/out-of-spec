@@ -369,12 +369,85 @@ def canopy(m):
     reflection("#6298A6", 1.7, 3.035, 1.61, .141, .07, -.6)
     reflection("#BEE8DD", 2.745, 3.01, .22, .16, .079)
     reflection("#78AFBD", -.41, 2.84, .286, .54, .141, -.57)
+
+
+# The far eye comes round the bow so its lens is visible past the curved screen.
+# Each hinge runs from the centre towards the viewer's right in the eye frame.
+EYES = (("lid_a", (4.37, 2.075, 1.65), .74), ("lid_b", (4.955, 1.93, -.365), .45))
+LID_REST = 17*pi/180
+# At 70 degrees the lip has passed the lowest ray of the lens
+# (17 degrees + atan(.303/.25)), leaving the lower bezel visible.
+LID_TRAVEL = 70*pi/180
+
+
+def eye_frame(lid, yaw):
+    right = sin(yaw)*X - cos(yaw)*Z
+    forward = unit(cos(yaw)*X + .58*Y + sin(yaw)*Z)
+    up = np.cross(forward, right)
+    roll = .24 if lid == "lid_a" else .045
+    hinge = cos(roll)*right + sin(roll)*up
+    return hinge, np.cross(forward, hinge), forward
+
+
+def eyes(m):
+    for lid, pivot, yaw in EYES:
+        right, up, forward = eye_frame(lid, yaw)
+        center = np.array(pivot)
+
+        def turn(part, color, profile, axis=forward, sides=24):
+            m.add(part, color, _turned(profile, sides, center, axis))
+
+        # Nest the gasket, cream bezel and amber lens within a .43 m sphere.
+        turn(H, RUBBER, [(.21, -.35), (.37, -.20), (.424, -.05), (.425, .038)])
+        turn(H, MILK, [(.425, .038), (.41, .115), (.37, .202), (.33, .254), (.312, .249)])
+        turn(H, LEATHER, [(.312, .249), (.298, .267), (.29, .245)])
+        turn("emit_headlight", WARM, [(.303, .25), (.27, .316), (.194, .373),
+                                      (.10, .408), (0, .42)])
+        gaze = unit(forward-.108*up)
+        m.disc(H, "#202C40", center+.404*gaze, gaze, .157, .041)
+        m.disc(H, MILK, center+.426*gaze+.054*up-.053*right, gaze, .054, .022, 10)
+
+        # The leading edge rolls in slightly. Even the inside of its chord
+        # stays outside the bezel throughout the turn about 'right'.
+        pole = cos(LID_REST)*up - sin(LID_REST)*forward
+        turn(lid, RUBBER, [(.455, 0), (.461, .007), (.462*cos(.115), .462*sin(.115))], pole, 28)
+        turn(lid, CORAL, [(.462*cos(a), .462*sin(a)) for a in
+                          np.linspace(.115, pi/2, 9)], pole, 28)
+
+    # A shallow smile let into the coral paint.
+    u = np.linspace(-.258, .258, 14)
+    line = bow(.755+u, 1.388+1.29*u*u, .015)
+    m.add(H, "#702F32", tube(line, .038, 8))
+
+
+def porthole(m):
+    # Follow the curved leaf. Taper the relief towards the top, where the
+    # clearance beneath the open door drops to just over a centimetre.
+    def relief(color, shape):
+        p, n, faces = shape
+        x, y, d = p.T
+        y = y+2.065
+        z = door_depth(y) + d*np.clip(.46-(y-2.065)*.66, .16, .77)
+        m.add(D, color, (np.c_[x+.6, y, z], n, faces))
+
+    def ring(color, profile):
+        relief(color, _turned(profile, 32, axis=Z))
+
+    ring(LEATHER, [(.49, -.015), (.493, .026), (.476, .048)])
+    ring(CORAL, [(.476, .048), (.446, .068), (.402, .068), (.377, .045), (.374, .019)])
+    ring(VISOR, [(.38, .018), (.26, .021), (.13, .023), (0, .024)])
+
+    def leaf(color, x, y, length, radius, angle, d):
+        rot = np.array([[cos(angle), -sin(angle), 0], [sin(angle), cos(angle), 0], Z])
+        relief(color, _oval((x, y, d), (length, radius, .009), .9, 1, rot, 6, 16))
+
+    leaf("#9DD64E", -.127, .109, .187, .086, -.46, .032)
+    leaf("#73BE41", .117, .134, .174, .094, .71, .032)
+    leaf("#FF4028", -.007, -.111, .20, .177, .05, .042)
     for s in (-1, 1):
-        center = bow(s*1.134, 1.455)
-        axis = unit(np.array([.87, -.064, s*.47]))
-        for part, col, d, r, t in ((H, LEATHER, .008, .298, .19), (H, TRIM, .093, .25, .16),
-                                   ("emit_headlight", WARM, .168, .196, .14)):
-            m.disc(part, col, center+axis*d, axis, r, t, 20)
+        leaf("#AAD941", s*.057, .044, .086, .033, -.34*s, .051)
+    leaf("#FFAD72", -.113, -.081, .046, .026, 1.12, .053)
+    leaf("#ACEDE3", -.145, .259, .086, .022, .48, .032)
 
 
 def doorway(m):
@@ -431,10 +504,7 @@ def doorway(m):
 
     m.patch(D, lambda v: CREAM if v > -.48 else OLIVE, shape(.072), leaf(door_depth))
     m.patch(D, "#784938", shape(.17), leaf(inner), -1)
-    for color, r, z, d in [(DEEP, .408, 2.179, .038), (OLIVE, .36, 2.195, .027),
-                            (DEEP, .255, 2.207, .022)]:
-        m.disc(D, color, (.6, 1.842, z), Z, r, d, 24)
-    m.box(D, MILK, (.6, 1.842, 2.22), (.477, .16, .028), .078)
+    porthole(m)
     for x in (-.978, 2.178):
         for y in (1.322, 2.828):
             m.disc(D, SILVER, (x, y, inner(y)), Z, .064, .064, 10)
@@ -855,7 +925,7 @@ def pad():
 def drift():
     m = Hopper("env_shuttle_drift")
 
-    def crescent(start, end, steps, size, waves):
+    def crescent(which, start, end, steps, size, waves):
         t = np.linspace(0, 1, steps+1)[:, None]
         angle = (start+(end-start)*t)*pi/180
         phase = waves*t*tau
@@ -870,31 +940,238 @@ def drift():
         r = 8.4 + .15*taper*np.cos(phase)*np.cos(u)**2 + (.012+1.44*width)*np.sin(u)
         y = .055 + .365*crest/crest.max()*np.cos(u)**.68 - .10*np.maximum(0, np.sin(u))**3
         p = np.stack([r*np.cos(angle), y, r*np.sin(angle)], axis=-1)
-        sheet(m, "drift", "#FAFAFA", p)
+        sheet(m, "drift_" + which, "#FAFAFA", p)
 
-    crescent(150, 222, 66, 1, 4.5)
-    crescent(254, 300, 44, .91, 3.5)
-    crescent(92, 118, 28, .73, 2.3)
+    crescent("a", 150, 222, 66, 1, 4.5)
+    crescent("b", 254, 300, 44, .91, 3.5)
+    crescent("c", 92, 118, 28, .73, 2.3)
     for degrees, r, y, size in ((157, 9.01, 0, .21), (160, 9.36, 0, .14),
                                 (185, 7.17, .17, .22), (213, 9.08, 0, .24),
                                 (265, 9.39, 0, .18), (286, 7.29, .11, .215),
                                 (290, 7.45, .11, .135), (112, 9.13, 0, .20)):
         a = degrees*pi/180
-        m.oval("stones", "#CDCDCD", (r*cos(a), y, r*sin(a)),
+        which = "c" if degrees < 120 else "a" if degrees < 230 else "b"
+        m.oval("stones_" + which, "#CDCDCD", (r*cos(a), y, r*sin(a)),
                size*np.array([1, .79, .87]), .78, .84, (.26*cos(a), 1, .26*sin(a)))
+    return m
+
+
+# A common tilted frame above the windscreen. Positive side points towards
+# the door. Sink the inside edge of each brim into the curved roof.
+HAT_UP = unit(.29*X + Y - .094*Z)
+SIDE = unit(np.cross(X+.55*Z, HAT_UP))
+FRONT = np.cross(HAT_UP, SIDE)
+CROWN = np.array([3.608, 3.883, .181])
+
+
+def hat_at(front, height, side=0):
+    return CROWN + front*FRONT + height*HAT_UP + side*SIDE
+
+
+def bow_top(x, z):
+    u = np.hypot(np.maximum(x-BOW, 0)/1.12, z)
+    return np.interp(u, WIDTH[:10:-1], HEIGHT[:10:-1])
+
+
+def brim(m, part, colors, profile, sides=36, shape=None):
+    a = np.arange(sides)*tau/sides
+    rows = []
+    for r, h in profile:
+        x, y, z = r*np.cos(a), np.full_like(a, h), -r*np.sin(a)
+        if shape:
+            x, y, z = shape(x, y, z, a, r, h)
+        p = hat_at(x[:, None], y[:, None], z[:, None])
+        if h < .19:
+            # Flatten the lower edge against the elliptical sections of the bow.
+            top = bow_top(p[:, 0], p[:, 2])
+            p[:, 1] += np.clip((.19-h)/.23, 0, 1)*(top-p[:, 1]+y)
+        rows.append(p)
+    m.skin(part, colors, rows)
+
+
+def hard_hat(m):
+    part = "hat_phobos"
+    yellow, amber = "#FFCF27", "#EA8C17"
+
+    def peak(x, y, z, a, r, h):
+        return x+.154*np.maximum(x, 0)**4, y, z
+
+    brim(m, part, [(2, amber), (5, yellow), (6, amber), (12, yellow)],
+         [(.64, -.13), (.86, -.035), (.966, .03), (.974, .103),
+          (.914, .15), (.795, .157), (.758, .235), (.74, .354), (.702, .563),
+          (.602, .723), (.435, .828), (.22, .88), (0, .9)], shape=peak)
+    # Raised spine along the crown.
+    rows = []
+    for a in np.linspace(-1.42, 1.29, 15):
+        x, z = outline(.267, .195, .068, 2).T
+        normal = sin(a)*FRONT + cos(a)*HAT_UP
+        rows.append(hat_at(.756*sin(a), .35+.615*cos(a)) + x[:, None]*SIDE + z[:, None]*normal)
+    m.skin(part, "#FFDF63", rows, -1, ends=True)
+    axis = unit(FRONT+.54*HAT_UP)
+    at = hat_at(.735, .533)
+    for color, profile in ((RUBBER, [(.222, -.18), (.282, -.058), (.284, .086), (.262, .13)]),
+                           (SILVER, [(.262, .13), (.23, .158), (.205, .15), (.198, .128)])):
+        m.add(part, color, _turned(profile, 24, at, axis))
+    m.add("emit_hat_phobos", WARM, _turned([(.205, .13), (.188, .17), (.122, .202),
+                                           (0, .216)], 24, at, axis))
+
+
+def disguise(m):
+    part = "hat_deimos"
+    plum = "#613957"
+
+    def pinch(x, y, z, a, r, h):
+        if r > .73:
+            y += .265*z*z-.089*x
+        elif h > .4:
+            z *= 1-.78*np.maximum(x, 0)
+            y += .135*np.cos(2*a)*r
+        return x, y, z
+
+    brim(m, part, [(3, "#3C253F"), (6, plum), (9, CREAM), (14, plum), (16, "#422843")],
+         [(.56, -.15), (.89, -.042), (1.07, .009), (1.11, .063),
+          (1.08, .125), (.95, .151), (.713, .155), (.705, .204), (.678, .376),
+          (.65, .392), (.625, .677), (.606, .824), (.552, .89), (.471, .902),
+          (.385, .852), (.292, .731), (0, .686)], 44, pinch)
+    # Fold the ribbon into a little bow at the side.
+    out = unit(SIDE+.5*FRONT)
+    across = np.cross(HAT_UP, out)
+    for s in (-1, 1):
+        m.oval(part, TRIM, hat_at(0, .276)+.69*out+.124*s*across,
+               (.112, .156, .085), .64, axis=across+.27*s*HAT_UP)
+    m.disc(part, GOLD, hat_at(0, .276)+.759*out, out, .082, .093)
+
+    # Two swept curls fastened to the chin with one strip of masking tape.
+    def chin(u, y, d):
+        return bow(.756+u, y, d)
+
+    for s in (-1, 1):
+        path = [(0, 1.535, .055), (.103, 1.545, .154), (.241, 1.495, .145),
+                (.362, 1.437, .105), (.491, 1.437, .079), (.567, 1.533, .055),
+                (.562, 1.626, .042), (.514, 1.667, .032), (.471, 1.657, .01)]
+        rows = []
+        a = np.arange(12)*tau/12
+        for (u, y, r), (du, dy) in zip(path, unit(np.gradient(np.array(path)[:, :2], axis=0))):
+            rows.append(chin(s*(u-r*dy*np.cos(a)), y+r*du*np.cos(a), .149+r*np.sin(a)))
+        m.skin(part, "#372436", rows, -s, ends=True)
+
+    def tape(u, v):
+        d = np.interp(v, [-.24, -.16, -.07, .04, .12, .24], [0, .254, .314, .314, .26, .047])
+        return chin(u-.24*v, 1.575+v, d)
+
+    m.patch(part, MILK, (.156, .48, .02, 2, 2, 12), tape, -1)
+
+
+def saucepan(m):
+    part = "hat_belt"
+    copper, rim = "#CF683C", "#FFAC66"
+
+    def dent(x, y, z, a, r, h):
+        y -= .182*np.exp(-((x-.22)**2+(z+.18)**2)/.052)
+        return x, y, z
+
+    brim(m, part, [(2, LEATHER), (5, rim), (8, copper), (10, rim), (18, copper)],
+         [(.64, -.16), (.825, -.057), (.9, .027), (.91, .114), (.86, .178),
+          (.804, .182), (.777, .218), (.764, .651), (.752, .72), (.725, .777),
+          (.661, .808), (.58, .82), (.49, .82), (.411, .82), (.345, .82),
+          (.274, .82), (.2, .82), (.12, .82), (0, .82)], shape=dent)
+    m.oval(part, "#697083", hat_at(.22, .786, -.18), (.177, .169, .202), .68, .72,
+           axis=HAT_UP+.41*SIDE, lat=5, lon=8)
+
+    axis = unit(SIDE+.29*HAT_UP+.083*FRONT)
+    at = hat_at(0, .376, .702)
+    for color, profile in ((LEATHER, [(.19, -.07), (.186, .104), (.116, .23), (.108, .396)]),
+                           (rim, [(.121, .286), (.146, .32), (.146, .431), (.12, .454)]),
+                           ("#914628", [(.114, .432), (.128, .62), (.175, 1.209),
+                                       (.175, 1.322), (.122, 1.393), (0, 1.419)])):
+        m.add(part, color, _turned(profile, 16, at, axis))
+    peg = unit(HAT_UP-axis*np.dot(axis, HAT_UP))
+    m.disc(part, GOLD, at+1.244*axis+.165*peg, peg, .086, .06)
+
+    def strap_x(z):
+        return 3.18-.37*(z-.88)
+
+    rows = []
+    for z in np.linspace(.88, 1.84, 14):
+        x, h = outline(.212, .093, .038, 2).T
+        x += strap_x(z)
+        y = bow_top(x, z)
+        rows.append(np.c_[x, y+h+.042, np.full_like(x, z)])
+    m.skin(part, LEATHER, rows, ends=True)
+    z = 1.655
+    x = strap_x(z)
+    m.disc(part, GOLD, (x, bow_top(x, z)+.103, z), (.12, 1, .91), .091, .083)
+
+
+def bobble_hat(m):
+    part = "hat_frostline"
+
+    def ribs(x, y, z, a, r, h):
+        k = 1+.022*np.cos(24*a) if h <= .338 else 1+.012*np.cos(12*a)
+        return x*k, y, z*k
+
+    brim(m, part, [(2, "#BA4131"), (6, CORAL), (9, MILK), (11, CORAL),
+                   (13, MILK), (15, CORAL)],
+         [(.61, -.18), (.848, -.051), (.941, .047), (.971, .166), (.946, .269),
+          (.872, .332), (.805, .338), (.811, .394), (.793, .464), (.755, .529),
+          (.716, .623), (.659, .68), (.563, .762), (.434, .824), (.27, .872), (0, .9)],
+         96, ribs)
+    at = hat_at(-.13, 1.035, -.135)
+    m.oval(part, MILK, at, (.296, .278, .29), .85)
+    for i in range(9):
+        a = tau*i/9
+        p = at+.223*(cos(a)*SIDE+sin(a)*FRONT)+.105*(-1)**i*HAT_UP
+        m.oval(part, MILK, p, (.133, .147, .137), .9, lat=5, lon=8)
+    for a, length in ((-.012, .501), (.388, .401)):
+        at = hat_at(.966*cos(a), .147, .966*sin(a))
+        m.add(part, "#8DE7FF", _turned([(.109, 0), (.114, .092), (.059, length*.76),
+                                         (.028, length), (0, length+.012)], 10, at, .54*FRONT-Y))
+
+
+def sun_hat(m):
+    part = "hat_farm"
+    straw, wheat = "#FCC365", "#FFE598"
+
+    def bite(x, y, z, a, r, h):
+        if r > .72:
+            # Three overlapping scallops interrupt the rolled straw edge.
+            cut = np.maximum.reduce([np.sqrt(np.maximum(0, radius**2-(a-t)**2))
+                                     for t, radius in ((.61, .198), (.885, .266), (1.195, .173))])
+            k = 1-cut*np.clip((r-.72)/.32, 0, 1)
+            return x*k, y+.062*np.sin(3*a)*r, z*k
+        return x, y, z
+
+    brim(m, part, [(3, HONEY), (5, wheat), (7, straw), (10, DEEP),
+                   (12, straw), (13, wheat), (15, straw)],
+         [(.555, -.143), (.921, -.03), (1.067, .017), (1.115, .062), (1.095, .109),
+          (1.035, .121), (.858, .125), (.649, .16), (.658, .229), (.642, .398),
+          (.618, .425), (.605, .508), (.546, .596), (.438, .661), (.282, .698),
+          (0, .714)], 64, bite)
+    root = hat_at(0, .665)
+    m.pipe(part, DEEP, [root, root+.21*Y, root+.326*Y+.077*SIDE], .048)
+    for s, color in ((1, "#76B739"), (-1, "#A1D744")):
+        axis = unit(s*SIDE+(.71+.265*s)*Y)
+        m.oval(part, color, root+.226*Y+.213*axis, (.138, .27, .112),
+               .91, axis=axis, lat=8, lon=12)
+
+
+def hats():
+    m = Hopper("env_shuttle_hats")
+    for build in (hard_hat, disguise, saucepan, bobble_hat, sun_hat):
+        build(m)
     return m
 
 
 def shuttle():
     m = Hopper("env_shuttle")
-    for build in (body, panels, canopy, doorway, landing_gear, fins_and_engines, level, pantry, stickers):
+    for build in (body, panels, canopy, eyes, doorway, landing_gear, fins_and_engines, level, pantry, stickers):
         build(m)
     return m
 
 
 if __name__ == "__main__":
     folder = Path(__file__).resolve().parents[2] / "assets" / "voxels_cute"
-    for model in (shuttle(), dock(), pad(), drift()):
+    for model in (shuttle(), hats(), dock(), pad(), drift()):
         path = folder / (model.name + ".glb")
         model.write_glb(path)
         total = 0

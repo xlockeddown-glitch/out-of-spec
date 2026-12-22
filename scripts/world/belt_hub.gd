@@ -142,6 +142,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-35.0, 40.0, 0.0)
 	sun.light_energy = 0.9
+	sun.shadow_enabled = CuteLook.enabled()
 	add_child(sun)
 	MoonLook.add_starfield(self, 4303, 110)
 	# The deck: one flat slab of rock with a plate of bolted panels on it, and a low rim.
@@ -413,7 +414,7 @@ func _build_dock() -> void:
 	MoonLook.add_lander_pad(self, at, false, _pad_look())
 	MoonLook.add_pad_edge_lights(self, at, false)
 	shuttle = ShuttleModel.add(self, at, HULL, HULL_WING)
-	shuttle.dust_col = _pad_look()["grit"]
+	shuttle.suit(_pad_look())
 	# Past the end of the ship the camera sees least of, so it frames the ship and hides none of it.
 	add_child(_part("DockGantry", at + GANTRY_OFFSET, Vector3(0.6, 4.0, 5.0), HAB, true))
 	if CuteLook.enabled():

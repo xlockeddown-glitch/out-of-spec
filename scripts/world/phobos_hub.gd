@@ -250,6 +250,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-50.0, 30.0, 0.0)
 	sun.light_energy = 1.1
+	sun.shadow_enabled = CuteLook.enabled()
 	add_child(sun)
 	# The deck: one flat slab to stand on, with shallow cratered basins and outer ridges.
 	var floor_body := StaticBody3D.new()
@@ -275,7 +276,7 @@ func _build_world() -> void:
 	MoonLook.add_mars(self, Vector3(-75.0, 12.0, -90.0), 60.0, MoonLook.PHOBOS_MARS)
 	# The parked shuttle: solid collision boxes, and the ship that flies.
 	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
-	shuttle.dust_col = MoonLook.PHOBOS_PAD["grit"]
+	shuttle.suit(MoonLook.PHOBOS_PAD)
 	# The station module, its door, and visual facade dressing.
 	add_child(_part("Station", Vector3(2.0, 2.2, -14.0), Vector3(22.0, 4.4, 7.0), MoonLook.PHOBOS_STATION, true))
 	add_child(_part("StationDoor", Vector3(2.0, 1.4, -10.45), Vector3(2.2, 2.8, 0.2), MoonLook.DARK_METAL))

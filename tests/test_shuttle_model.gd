@@ -2,7 +2,7 @@ extends RefCounted
 ## The shuttle at the hubs and on the farm's pad (slice 413): built the same every time and
 ## parked shut, collision that stays put while the ship flies, a door that opens for the
 ## walker, flights that can be cut short, and swaps that wait for a take-off without ever
-## losing the player. The model file is not needed: a stand-in with the same part names is used.
+## losing the player. The ship itself is mostly a stand-in with the same part names.
 
 const Look: GDScript = preload("res://tests/helpers/look.gd")
 const SETTINGS: String = "user://test_shuttle_model_settings.cfg"
@@ -41,7 +41,7 @@ func _ship(at: Vector3 = Vector3.ZERO, solid: bool = true) -> ShuttleModel:
 
 func _stand_in() -> Node3D:
 	var root := Node3D.new()
-	for part: String in ["hull", "door", "legs", "bubble", "pod_a", "pod_b", "emit_thruster_a", "emit_thruster_b", "emit_flame_a", "emit_flame_b", "emit_lamp_a", "emit_cabin"]:
+	for part: String in ["hull", "door", "legs", "bubble", "pod_a", "pod_b", "emit_thruster_a", "emit_thruster_b", "emit_flame_a", "emit_flame_b", "emit_lamp_a", "emit_cabin", "lid_a", "lid_b"]:
 		var mesh := MeshInstance3D.new()
 		mesh.name = part
 		mesh.mesh = BoxMesh.new()
@@ -249,6 +249,93 @@ func test_the_door_opens_onto_its_step_for_a_walker_and_shuts_behind_them() -> S
 	return "\n".join(problems)
 
 
+## The real model has every part that the stand-in has, or that part would never move or light up.
+func test_the_model_has_all_the_parts_that_move() -> String:
+	var ship: Node3D = Look.with_look(true, func() -> Node3D: return ShuttleModel.cute(ShuttleModel.CUTE_SHIP))
+	if ship == null:
+		return "There is no model."
+	var missing: Array[String] = []
+	var stand_in: Node3D = _stand_in()
+	for part: Node in stand_in.get_children():
+		if ship.find_child(part.name, true, false) == null:
+			missing.append(String(part.name))
+	stand_in.free()
+	ship.free()
+	return "" if missing.is_empty() else "The model lacks %s." % [missing]
+
+
+## The two headlamps are its eyes: a blink now and then, wide open in the air, drooping on a pad
+## with no power. Each lid turns in its own place.
+func test_its_eyes_blink_and_droop_on_a_pad_with_no_power() -> String:
+	var was: String = GameSettings.path
+	_reduced(false)
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _ship()
+	var rested: int = 0
+	var most: float = 0.0
+	var steps: int = roundi(ShuttleModel.LID_EVERY_S / 0.02)
+	for i: int in steps:
+		ship._process(0.02)
+		var turned: float = _part(ship, "lid_a").quaternion.get_angle()
+		rested += int(turned < 0.001)
+		most = maxf(most, turned)
+	if rested < steps * 0.9 or most < deg_to_rad(ShuttleModel.LID_SHUT_DEG) * 0.9:
+		problems.append("One short blink a turn, all the way shut: at rest %d of %d, %.2f rad." % [rested, steps, most])
+	ship.hover(5.0)
+	_run(ship, 1.0)
+	var wide: float = _part(ship, "lid_a").quaternion.get_angle()
+	if not is_equal_approx(wide, deg_to_rad(ShuttleModel.LID_WIDE_DEG)):
+		problems.append("Eyes wide open in the air: %.2f rad." % wide)
+	ship.hover(0.0)
+	_run(ship, 2.0)
+	ship.lit = false
+	_run(ship, 0.1)
+	for side: String in ShuttleModel.PODS:
+		var lid: Transform3D = _part(ship, "lid" + side).transform
+		var hinge: Vector3 = ShuttleModel.LID_AT[side]
+		if not (lid * hinge).is_equal_approx(hinge) or not is_equal_approx(lid.basis.get_rotation_quaternion().get_angle(), deg_to_rad(ShuttleModel.LID_DROOP_DEG)):
+			problems.append("With no power lid%s droops, turned in its place." % side)
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
+## Every place the shuttle stands has a hat of its own in the file, and the ship wears that
+## one only, lamp and all. It takes off with the ship. None in the classic look.
+func test_it_wears_the_hat_of_the_place_and_takes_it_along() -> String:
+	var problems: Array[String] = []
+	var hats: Array[String] = []
+	for look: Dictionary in [MoonLook.PHOBOS_PAD, MoonLook.DEIMOS_PAD, MoonLook.BELT_PAD, MoonLook.FROST_PAD, MoonLook.FARM_PAD]:
+		for cute: bool in [true, false]:
+			var holder: Node3D = _keep(Node3D.new())
+			var ship: ShuttleModel = Look.with_look(cute, func() -> ShuttleModel:
+				var made: ShuttleModel = ShuttleModel.add(holder, Vector3.ZERO, Color.WHITE, Color.GRAY)
+				made.suit(look)
+				return made)
+			var hat: Node = ship.flyer.get_node_or_null(^"Hat")
+			if not cute:
+				if hat != null:
+					problems.append("No hat in the classic look (%s)." % look["hat"])
+				continue
+			var worn: Array[String] = []
+			if hat != null:
+				for node: Node in hat.find_children("*", "MeshInstance3D", true, false):
+					if not String(node.name).begins_with(ModelSlot.EMIT_PREFIX):
+						worn.append(String(node.name))
+					elif not String(node.name).ends_with("hat_" + String(look["hat"])):
+						problems.append("At %s it wears the lamp %s." % [look["hat"], node.name])
+				if look == MoonLook.PHOBOS_PAD and hat.find_child(ModelSlot.EMIT_PREFIX + "hat_phobos", true, false) == null:
+					problems.append("The hard hat has lost its lamp.")
+			if worn != ["hat_" + String(look["hat"])]:
+				problems.append("At %s it wears %s." % [look["hat"], worn])
+			hats.append_array(worn)
+	for hat: String in hats:
+		if hats.count(hat) != 1:
+			problems.append("%s is worn at two places." % hat)
+	_cleanup()
+	return "\n".join(problems)
+
+
 func test_reduced_effects_leave_nothing_moving() -> String:
 	var was: String = GameSettings.path
 	_reduced(true)
@@ -264,8 +351,8 @@ func test_reduced_effects_leave_nothing_moving() -> String:
 	for i: int in 40:
 		ship._process(0.1)
 		lamps[_energy(ship, "emit_lamp_a")] = true
-		if ship.flyer.transform != Transform3D.IDENTITY or _part(ship, "bubble").position != Vector3.ZERO:
-			problems.append("It must not breathe or drift.")
+		if ship.flyer.transform != Transform3D.IDENTITY or _part(ship, "bubble").position != Vector3.ZERO or _part(ship, "lid_a").transform != Transform3D.IDENTITY:
+			problems.append("It must not breathe, drift or blink.")
 			break
 	if lamps.size() != 1:
 		problems.append("The lamps must not blink.")
@@ -591,6 +678,8 @@ func test_the_farm_shuttle_makes_way_and_flies_the_others() -> String:
 	GameState.shuttle_trips.clear()
 	CoopWalkers.out.clear()
 	var pad: PadShuttle = _farm()
+	if pad.ship.dust_col != ShuttleModel.DUST_FARM:
+		problems.append("The ship is fitted out for the farm.")
 	var on_slab := Vector3(LandingDressing.SLAB_AT.x, pad.landing.slab_top_now(), LandingDressing.SLAB_AT.y)
 	# In the cute look the hubs' round pad lies on the slab, and the ship stands on that.
 	var deck := pad.landing.get_node(^"Deck") as Node3D

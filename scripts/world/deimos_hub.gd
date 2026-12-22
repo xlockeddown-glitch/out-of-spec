@@ -92,6 +92,7 @@ func _build_world() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -25.0, 0.0)
 	sun.light_energy = 1.0
+	sun.shadow_enabled = CuteLook.enabled()
 	add_child(sun)
 	# The deck: one flat slab, smoother pale blue-grey, with tan dust drifts and subtle craters.
 	var floor_body := StaticBody3D.new()
@@ -123,7 +124,7 @@ func _build_world() -> void:
 	MoonLook.add_mars(self, Vector3(60.0, 14.0, -95.0), 40.0, MoonLook.DEIMOS_MARS)
 	# The parked shuttle, paler than at Phobos.
 	shuttle = ShuttleModel.add(self, Vector3(-14.0, 0.0, 1.0), MoonLook.DEIMOS_HULL, MoonLook.DEIMOS_WING)
-	shuttle.dust_col = MoonLook.DEIMOS_PAD["grit"]
+	shuttle.suit(MoonLook.DEIMOS_PAD)
 	# The outpost hab: a small cream drum with a terracotta skirt, structural ribs, a door and a dish.
 	var hab := Vector3(4.0, 0.0, -15.0)
 	add_child(_drum("HabSkirt", hab + Vector3(0.0, 0.7, 0.0), 4.6, 1.4, MoonLook.DEIMOS_HAB_SKIRT, 12, true))

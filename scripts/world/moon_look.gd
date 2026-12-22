@@ -51,12 +51,13 @@ const STEEL: Color = ScopeTheme.INK_DIM
 const CREAM: Color = ScopeTheme.ENAMEL_TOP
 # What tells the stops' landing pads apart [PLACEHOLDER]: `grit` is what lies over the rim and is
 # blown up by the shuttle, `plates` and `marks` are the cute pad's paint (Phobos has it as
-# modelled), and `number` is the stop's own, painted as that many dots. Home has none.
-const PHOBOS_PAD := { "grit": Color(0.43, 0.41, 0.39), "plates": Color("#44646A"), "marks": Color("#EE6941"), "number": 1 }
-const DEIMOS_PAD := { "grit": Color(0.80, 0.68, 0.52), "plates": Color("#75506A"), "marks": Color("#F0A92F"), "number": 2 }
-const BELT_PAD := { "grit": Color(0.62, 0.50, 0.40), "plates": Color("#7A5138"), "marks": Color("#2FA79A"), "number": 3 }
-const FROST_PAD := { "grit": Color(0.88, 0.96, 1.0), "plates": Color("#3D5C91"), "marks": Color("#4FA9DC"), "number": 4 }
-const FARM_PAD := { "plates": Color("#5F7A46"), "marks": Color("#EE6941"), "number": 0 }
+# modelled), `number` is the stop's own, painted as that many dots, and `hat` is what the
+# shuttle wears there. Home has no grit and no number.
+const PHOBOS_PAD := { "grit": Color(0.43, 0.41, 0.39), "plates": Color("#44646a"), "marks": Color("#EE6941"), "number": 1, "hat": "phobos", "drifts": "ab" }
+const DEIMOS_PAD := { "grit": Color(0.80, 0.68, 0.52), "plates": Color("#75506a"), "marks": Color("#F0A92F"), "number": 2, "hat": "deimos", "drifts": "ac" }
+const BELT_PAD := { "grit": Color(0.62, 0.50, 0.40), "plates": Color("#7A5138"), "marks": Color("#2fa79a"), "number": 3, "hat": "belt", "drifts": "bc" }
+const FROST_PAD := { "grit": Color(0.88, 0.96, 1.0), "plates": Color("#3D5C91"), "marks": Color("#4FA9DC"), "number": 4, "hat": "frostline", "drifts": "abc" }
+const FARM_PAD := { "plates": Color("#5F7A46"), "marks": Color("#EE6941"), "number": 0, "hat": "farm" }
 const BOARD_WOOD: Color = ScopeTheme.CARD_INK_MUTED
 const SKIN_PALE: Color = ScopeTheme.ENAMEL
 const HATCH_RIM := Color(0.52, 0.42, 0.16)
@@ -197,7 +198,16 @@ static func add_mars(parent: Node3D, at: Vector3, radius: float, base_color: Col
 	cap_mesh.height = radius * 0.14
 	cap_mesh.radial_segments = 16
 	mars.add_child(TunnelLook.part(cap_mesh, Vector3(0.0, radius * 0.90, 0.0), unshaded_mat(MARS_POLAR), Vector3(6.0, 0.0, -8.0)))
+	_cast_nothing(mars)
 	return mars
+
+
+## The sky is scenery: nothing in it may throw a shadow on the deck.
+static func _cast_nothing(root: Node) -> void:
+	if root is GeometryInstance3D:
+		(root as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child: Node in root.get_children():
+		_cast_nothing(child)
 
 
 ## Shallow crater basin with a deterministic segmented voxel rim (visual only) [PLACEHOLDER].
@@ -248,15 +258,20 @@ static func add_outer_rocks(parent: Node3D, moon_salt: int, boulder_col: Color, 
 	return group
 
 
-## The drift on the cute pad's rim, away from every way off it. The pad's ground meta speaks for
-## what is under the pad node, so the painted trails take no notice of it.
-static func _add_drift(pad: Node3D, grit: Color) -> void:
+## The drifts on the cute pad's rim, away from every way off it: those of the model's three that
+## the place has (`drifts` in its *_PAD). The pad's ground meta speaks for what is under the pad
+## node, so the painted trails take no notice of them.
+static func _add_drift(pad: Node3D, grit: Color, drifts: String) -> void:
 	var drift: Node3D = ShuttleModel.cute(ShuttleModel.CUTE_DRIFT)
 	if drift == null:
 		return
 	drift.name = "Drift"
 	for node: Node in drift.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
+		if not drifts.contains(String(part.name).right(1)):
+			part.get_parent().remove_child(part)
+			part.free()
+			continue
 		for surface: int in part.mesh.get_surface_count():
 			var source := part.get_active_material(surface) as BaseMaterial3D
 			if source == null:
@@ -293,16 +308,17 @@ static func cute_pad(look: Dictionary) -> Node3D:
 	var plates: Color = look["plates"]
 	var marks: Color = look["marks"]
 	var colors: Dictionary[String, Color] = {
-		"44646A": plates, "537478": plates.lightened(0.1), "2E464E": plates.darkened(0.32), "EE6941": marks,
+		"44646a": plates, "537478": plates.lightened(0.1), "2e464e": plates.darkened(0.32), "ee6941": marks,
 	}
 	for node: Node in pad.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
 		for surface: int in part.mesh.get_surface_count():
 			var source := part.get_active_material(surface) as BaseMaterial3D
-			if source == null or not colors.has(source.resource_name):
+			var paint: String = source.resource_name.to_lower() if source != null else ""
+			if not colors.has(paint):
 				continue
 			var painted := source.duplicate() as BaseMaterial3D
-			painted.albedo_color = colors[source.resource_name]
+			painted.albedo_color = colors[paint]
 			part.set_surface_override_material(surface, painted)
 	ModelSlot.apply_emission(pad)
 	var number: int = look["number"]
@@ -333,7 +349,7 @@ static func add_lander_pad(parent: Node3D, at: Vector3, hex_style: bool, look: D
 		round_pad.set_meta(ZoneTrailsOpen.GROUND_META, { "radius": CUTE_PAD_RADIUS_M, "top": CUTE_PAD_TOP_M, "stands": CUTE_PAD_BUMPERS })
 		parent.add_child(round_pad)
 		var grit: Color = look["grit"]
-		_add_drift(round_pad, grit)
+		_add_drift(round_pad, grit, look["drifts"])
 		return round_pad
 	var sides: int = 6 if hex_style else 8
 	var pad := MeshInstance3D.new()
@@ -644,6 +660,7 @@ static func add_starfield(parent: Node3D, seed_value: int, count: int) -> Node3D
 		var mat: Material = warm_mat if pick == 0 else (cool_mat if pick == 1 else white_mat)
 		var pos := Vector3(cos(elev) * cos(theta) * dist, sin(elev) * dist, cos(elev) * sin(theta) * dist)
 		sky.add_child(TunnelLook.part(TunnelLook.box(Vector3(size_m, size_m, size_m)), pos, mat))
+	_cast_nothing(sky)
 	return sky
 
 
@@ -667,15 +684,19 @@ static func add_mars_horizon_glow(parent: Node3D, mars_at: Vector3, mars_radius:
 			BaseMaterial3D.CULL_FRONT
 		)
 		group.add_child(TunnelLook.part(halo_mesh, mars_at, shell_mat))
+	_cast_nothing(group)
 	return group
 
 
 ## Small emissive pad edge lights around the lander pad rim (zero collision, no OmniLight3D) [PLACEHOLDER].
+## The cute look's pad has lamps of its own on its rim, so there the group stays empty.
 static func add_pad_edge_lights(parent: Node3D, at: Vector3, hex_style: bool) -> Node3D:
 	var group := Node3D.new()
 	group.name = "PadEdgeLights"
 	group.position = Vector3(at.x, 0.0, at.z)
 	parent.add_child(group)
+	if CuteLook.enabled() and ResourceLoader.exists(ShuttleModel.CUTE_PAD):
+		return group
 	var sides: int = 6 if hex_style else 8
 	var housing_mat: Material = TunnelLook.flat_mat(DARK_METAL)
 	var amber_glow: Material = TunnelLook.glow_mat(PAD_EDGE_AMBER, PAD_EDGE_LIGHT_ENERGY)

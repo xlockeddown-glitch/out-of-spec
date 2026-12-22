@@ -42,7 +42,7 @@ func _ready() -> void:
 	scale = Vector3.ONE * SCALE
 	ship = ShuttleModel.add(self, Vector3.ZERO, MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING, false)
 	ship.door_rest_m = ShuttleModel.DOOR_REST_FARM_M
-	ship.dust_col = ShuttleModel.DUST_FARM
+	ship.suit(MoonLook.FARM_PAD)
 	_flyers = GameState.shuttle_trips.keys()
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	_look(0.0)

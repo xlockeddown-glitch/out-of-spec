@@ -20,7 +20,7 @@ const SITES := {
 }
 # Fit these into remaining gaps after clumping, preserving the other biomes' layouts.
 const RIDGE_INFILL := ["organ", "arch"]
-# Groups on the open ground round the gantry (south and west), placed just before the field clumps.
+# Groups on the open ground round the slab (south and west), placed just before the field clumps.
 const GANTRY_GROUPS := ["downlink", "depot", "touchdown", "salvage"]
 ## The downlink stands past the far side of the shuttle's slab.
 const DOWNLINK_FROM_Z_M: float = LandingDressing.SLAB_AT.y + LandingDressing.SLAB_HALF_M + 1.0
@@ -374,7 +374,7 @@ func layout(world_seed: int) -> void:
 		if biome == B:
 			ridge_roll = _roll
 	for biome: StringName in SITES:
-		# Reserve the ground behind the gantry before scattering field
+		# Reserve the ground behind the slab before scattering field
 		# clumps, without changing the earlier biomes' random sequence.
 		if biome == P:
 			for site: String in GANTRY_GROUPS:

@@ -21,6 +21,8 @@ const CUTE_DOCK: String = "res://assets/voxels_cute/env_shuttle_dock.glb"
 const CUTE_PAD: String = "res://assets/voxels_cute/env_shuttle_pad.glb"
 ## What has blown over that pad's rim; pale, and tinted for the place it lies in.
 const CUTE_DRIFT: String = "res://assets/voxels_cute/env_shuttle_drift.glb"
+## What it wears at each stop: one part `hat_<stop>` for each, and what glows on it.
+const CUTE_HATS: String = "res://assets/voxels_cute/env_shuttle_hats.glb"
 
 # --- What the model's parts do. Metres in the ship's own frame; tune these to the art. ---
 ## The door: hinged along its foot, modelled shut, and folded out and down until its far
@@ -54,13 +56,26 @@ const THRUST_IDLE: float = 0.7
 const BREATH: float = 0.003
 const BREATH_S: float = 3.2
 ## Glow per part, where ModelSlot.EMIT_ENERGY is not right (amber goes yellow when too bright).
-const GLOW: Dictionary[String, float] = {}
+const GLOW: Dictionary[String, float] = {"emit_vial": 0.55}
 ## What is left of a lamp that is off: the wings' and the beacon's between blinks, and all of
 ## them while the ship is not `lit`.
 const LAMP_OFF: float = 0.15
 const BLINK_S: float = 1.8
-## The soft shadow on the pad: half the hull's length and width, and just over the pad's stripes.
-const SHADOW_HALF := Vector2(5.2, 2.4)
+## The eyelids turn about their lamp: shut now and then for a blink, wide open in flight, and
+## drooping on a pad with no power.
+const LID_AT: Dictionary[String, Vector3] = {"_a": Vector3(4.370, 2.075, 1.650), "_b": Vector3(4.955, 1.930, -0.365)}
+const LID_AXIS: Dictionary[String, Vector3] = {
+	"_a": Vector3(0.566892, 0.205620, -0.797718), "_b": Vector3(0.414202, 0.038913, -0.909353),
+}
+const LID_SHUT_DEG: float = 70.0
+const LID_WIDE_DEG: float = 16.0
+const LID_DROOP_DEG: float = 22.0
+const LID_EVERY_S: float = 4.3
+const LID_BLINK_S: float = 0.22
+## The soft shadow on the pad: half its length and width, a little past the hull's, how dark it
+## is, and just over the pad's stripes.
+const SHADOW_HALF := Vector2(6.0, 3.3)
+const SHADOW_ALPHA: float = 0.7
 const SHADOW_LIFT_M: float = 0.125
 
 # --- Flights ---
@@ -79,8 +94,9 @@ const LAND_DUST_AT: float = 0.6
 const STEP_MAX_S: float = 0.05
 const DUST_MOON := Color(0.78, 0.75, 0.70)
 const DUST_FARM := Color(0.95, 0.76, 0.60)
-## How bright the cute look's dust puffs are: they are drawn unlit, so they stay pale in the ship's own shadow.
-const DUST_GLOW: float = 0.8
+## How much darker the cute look's dust puffs are at their foot: they are drawn unlit, so they
+## stay pale in the ship's own shadow, with their roundness painted on.
+const DUST_SHADE: float = 0.45
 
 ## The hull's collision, and the classic look's boxes: name -> [centre, size].
 const BOXES: Dictionary[String, Array] = {
@@ -139,7 +155,7 @@ func _build(hull_col: Color, wing_col: Color, solid: bool) -> void:
 	flyer.name = "Flyer"
 	add_child(flyer)
 	if CuteLook.enabled():
-		_shadow = CuteLook.add_blob_shadow(self, SHADOW_HALF, 0.45, SHADOW_LIFT_M)
+		_shadow = CuteLook.add_blob_shadow(self, SHADOW_HALF, SHADOW_ALPHA, SHADOW_LIFT_M)
 	var ship: Node3D = cute(CUTE_SHIP)
 	if ship == null:
 		_build_classic(hull_col, wing_col)
@@ -182,6 +198,23 @@ func _build_classic(hull_col: Color, wing_col: Color) -> void:
 	MoonLook.add_shuttle_detail(flyer, hull_col, wing_col)
 
 
+## Fits it out for a stop, `look` being the place's own (one of MoonLook's *_PAD): the dust it
+## blows up and, in the cute look, its hat. The hat flies with it.
+func suit(look: Dictionary) -> void:
+	dust_col = look.get("grit", DUST_FARM)
+	var hats: Node3D = cute(CUTE_HATS)
+	if hats == null:
+		return
+	hats.name = "Hat"
+	for node: Node in hats.find_children("*", "MeshInstance3D", true, false):
+		if not String(node.name).ends_with("hat_" + String(look["hat"])):
+			node.get_parent().remove_child(node)
+			node.free()
+	ModelSlot.apply_emission(hats, GLOW)
+	_note_glows(hats)
+	flyer.add_child(hats)
+
+
 ## Shows `ship` in the Flyer and finds the parts that move. Every part is optional: one the
 ## model does not have just does nothing. (A test hands in a stand-in.)
 func use_model(ship: Node3D) -> void:
@@ -190,13 +223,18 @@ func use_model(ship: Node3D) -> void:
 	flyer.add_child(ship)
 	var moving: Array[String] = ["door", "legs", "bubble"]
 	for side: String in PODS:
-		moving.append_array(["pod" + side, "emit_thruster" + side, "emit_flame" + side])
+		moving.append_array(["pod" + side, "emit_thruster" + side, "emit_flame" + side, "lid" + side])
 	for part: String in moving:
 		var node := ship.find_child(part, true, false) as Node3D
 		if node != null:
 			_parts[part] = node
 			_rest[part] = node.transform
-	for node: Node in ship.find_children(ModelSlot.EMIT_PREFIX + "*", "MeshInstance3D", true, false):
+	_note_glows(ship)
+
+
+## Keeps the glowing materials of `model` at hand, for `_light`.
+func _note_glows(model: Node3D) -> void:
+	for node: Node in model.find_children(ModelSlot.EMIT_PREFIX + "*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
 		var glows: Array[BaseMaterial3D] = []
 		for i: int in mesh.get_surface_override_material_count():
@@ -318,6 +356,7 @@ func _pose() -> void:
 	_shift("bubble", Vector3.RIGHT * (0.0 if still else slosh))
 	for side: String in PODS:
 		_pose_pod(side, still)
+		_pose_lid(side, still)
 	_light(still)
 
 
@@ -332,6 +371,18 @@ func _pose_pod(side: String, still: bool) -> void:
 		_parts[flame].visible = _burn > 0.0
 		var length: float = maxf(_burn, 0.01) * (1.0 if still else 1.0 + FLAME_FLICKER * sin(_clock_s * 31.0))
 		_turn(flame, POD_AT * mirror, swivel * Basis.from_scale(Vector3.ONE * length))
+
+
+func _pose_lid(side: String, still: bool) -> void:
+	var since_s: float = fposmod(_clock_s, LID_EVERY_S) - (LID_EVERY_S - LID_BLINK_S)
+	var turn_deg: float = 0.0
+	if not lit:
+		turn_deg = LID_DROOP_DEG
+	elif _burn > 0.0:
+		turn_deg = -LID_WIDE_DEG * _burn
+	elif not still and since_s > 0.0:
+		turn_deg = LID_SHUT_DEG * sin(PI * since_s / LID_BLINK_S)
+	_turn("lid" + side, LID_AT[side], Basis(LID_AXIS[side].normalized(), deg_to_rad(turn_deg)))
 
 
 func _light(still: bool) -> void:
@@ -403,7 +454,7 @@ func _make_dust() -> CPUParticles3D:
 	if CuteLook.enabled():
 		var ball: SphereMesh = TunnelLook.sphere(0.45)
 		ball.height = 0.6
-		ball.material = TunnelLook.glow_mat(dust_col, DUST_GLOW)
+		ball.material = _puff_mat()
 		dust.mesh = ball
 	else:
 		var cube := BoxMesh.new()
@@ -411,3 +462,19 @@ func _make_dust() -> CPUParticles3D:
 		cube.material = TunnelLook.flat_mat(dust_col)
 		dust.mesh = cube
 	return dust
+
+
+## The dust's colour, unlit, and painted darker towards the foot of each puff to look round.
+func _puff_mat() -> StandardMaterial3D:
+	var shade := Gradient.new()
+	shade.set_color(0, Color.WHITE)
+	shade.set_color(1, Color.WHITE.darkened(DUST_SHADE))
+	var paint := GradientTexture2D.new()
+	paint.gradient = shade
+	paint.width = 4
+	paint.fill_to = Vector2(0.0, 1.0)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = dust_col
+	material.albedo_texture = paint
+	return material

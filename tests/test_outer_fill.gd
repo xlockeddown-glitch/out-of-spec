@@ -172,7 +172,7 @@ func test_live_seed_and_stale_masks() -> String:
 				break
 		if not found:
 			return "Missing full-size ridge landmark near %s" % target
-	# A site beside the windsock leaves the far side of the gantry looking empty.
+	# A site beside the windsock leaves the far side of the slab looking empty.
 	var downlink: Vector2 = OuterFill.SITES[OuterFill.P]["downlink"]
 	for p: Dictionary in clean:
 		if p.site == "downlink" and p.model == "relay_mast" and p.at.distance_to(downlink) <= 2.0:

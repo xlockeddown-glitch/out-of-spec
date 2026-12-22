@@ -143,6 +143,7 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 	return preload("res://tests/helpers/look.gd").with_look(true, func() -> String:
 		var problem: String = ""
 		var colors: Array[Color] = []
+		var shapes: Array[String] = []
 		for path: String in SceneSwitcher.HUB_SCENES:
 			var hub: PhobosHub = _open(path)
 			var drift := hub.get_node_or_null("Pad/Drift") as Node3D
@@ -152,8 +153,11 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 				_drop(hub)
 				continue
 			colors.append(hub.shuttle.dust_col)
+			var lying: String = ""
 			for node: Node in drift.find_children("*", "MeshInstance3D", true, false):
 				var part := node as MeshInstance3D
+				if String(part.name).begins_with("drift_"):
+					lying += String(part.name).right(1)
 				for surface: int in part.mesh.get_surface_count():
 					if (part.get_active_material(surface) as BaseMaterial3D).albedo_color != hub.shuttle.dust_col:
 						problem = "%s: the drift is what the shuttle blows up." % path
@@ -161,6 +165,9 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 						var at: Vector3 = part.transform * point
 						if at.y > 0.45 or not _in_drift(Vector2(at.x, at.z)):
 							problem = "%s: the drift is in the way at %s." % [path, at]
+			if lying == "" or shapes.has(lying):
+				problem = "%s: no drift, or the same ones as another place: '%s'." % [path, lying]
+			shapes.append(lying)
 			var trail := hub.get_node("ZoneTrail") as MultiMeshInstance3D
 			for dash: Transform3D in trail.get_meta(ZoneTrail.PLACED_META, []):
 				var off: Vector3 = dash.origin - drift.global_position
