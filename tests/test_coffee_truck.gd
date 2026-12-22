@@ -788,11 +788,21 @@ func test_a_new_farm_keeps_its_rover_on_the_ground_and_the_truck_watches_it() ->
 	var reach := Vector2.ZERO
 	for spot: Vector3 in scene.call("_coffee_truck_guard_spots") as Array[Vector3]:
 		var rel := Vector2(spot.x - rover.global_position.x, spot.y - rover.global_position.z)
-		if rel.length() < 1.0 and is_equal_approx(spot.z, StonePieces.ROVER_HALF.x):
+		if rel.length() < 1.5:
 			var along: float = absf(rel.dot(Vector2(nose.x, nose.z).normalized()))
 			reach = reach.max(Vector2(sqrt(maxf(rel.length_squared() - along * along, 0.0)) + spot.z, along + spot.z))
 	if problem == "" and reach.distance_to(StonePieces.ROVER_HALF) > 0.03:
 		problem = "The rover's guard reaches %s; its body reaches %s." % [reach, StonePieces.ROVER_HALF]
+	# And its corners are in one, or the solid could come on with a corner inside.
+	var ahead := Vector2(nose.x, nose.z).normalized()
+	for corner: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+		var tip: Vector2 = Vector2(rover.global_position.x, rover.global_position.z) + ahead * corner.y * StonePieces.ROVER_HALF.y \
+				+ Vector2(ahead.y, -ahead.x) * corner.x * StonePieces.ROVER_HALF.x
+		var gap: float = INF
+		for spot: Vector3 in scene.call("_coffee_truck_guard_spots") as Array[Vector3]:
+			gap = minf(gap, Vector2(spot.x, spot.y).distance_to(tip) - spot.z)
+		if problem == "" and gap > 0.07:
+			problem = "The guard misses the rover's corner %s by %.2f m." % [corner, gap]
 	scene.free()
 	var restored: String = SaveGame.restore(held)
 	SaveGame.farm_open = opened

@@ -101,7 +101,26 @@ static func _fill_holes(gs: Node, is_cell_mine: Callable) -> int:
 		gs.dug.erase(cell)
 		gs.pit_seep.erase(cell)
 		count += 1
+	if count > 0:
+		_ease_sides(gs.dug)
 	return count
+
+
+## A hole left beside one just filled can be more than a step below it, and a farm like that
+## can't be saved or joined (Terrain.dug_problem). It is filled up as far as it has to be, and
+## so are the holes beside it in turn.
+static func _ease_sides(dug: Dictionary[Vector2i, int]) -> void:
+	var queue: Array[Vector2i] = []
+	queue.assign(dug.keys())
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_back()
+		var steps: int = dug.get(cell, 0)
+		var most: int = steps
+		for side: Vector2i in Terrain.neighbors(cell):
+			most = mini(most, dug.get(side, 0) + 1)
+		if most < steps:
+			dug[cell] = most
+			queue.append_array(Terrain.neighbors(cell))
 
 
 ## The pockets a farm starts with are drawn round the river and pump (OrePocket.cells).

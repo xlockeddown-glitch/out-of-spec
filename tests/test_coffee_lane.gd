@@ -4,6 +4,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const SEED: int = 425
+const NOWHERE := Vector2i(9999, 9999)
 
 
 ## The cells only the truck's own rule keeps clear: on its way, not on a road or a plaza.
@@ -96,6 +97,86 @@ func _touches(at: Vector2, half: Vector2) -> bool:
 			if CoffeeTruck.on_lane(Vector2i(x, z)):
 				return true
 	return false
+
+
+## A pit two steps deep has a ring one step deep. When part of the ring is on ground that is
+## cleared, the middle has to come up too, or the farm can't be saved or joined again.
+func test_a_pit_across_the_edge_of_cleared_ground_still_leaves_a_farm_that_saves() -> String:
+	var guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var problem: String = ""
+	for is_cleared: Callable in [CoffeeTruck.on_lane, RiverPumpSite.on_footprint]:
+		var pit: Vector2i = _pit_beside(is_cleared)
+		if pit == NOWHERE:
+			problem = "No pit fits beside the ground of %s." % is_cleared.get_method()
+			break
+		var gs: Node = GameStateScript.new()
+		gs.build_registry()
+		gs.set_world_seed(SEED)
+		gs.dug[pit] = 2
+		for side: Vector2i in Terrain.neighbors(pit):
+			gs.dug[side] = 1
+		if gs.farm_dict_problem(gs.farm_to_dict()) != "":
+			problem = "The old farm should be a good one: %s" % gs.farm_dict_problem(gs.farm_to_dict())
+		elif RiverSave.settle(gs) == 0:
+			problem = "Part of the ring round %s should be filled." % pit
+		elif gs.farm_dict_problem(gs.farm_to_dict()) != "":
+			problem = "With the pit at %s the farm can't be saved: %s" % [pit, gs.farm_dict_problem(gs.farm_to_dict())]
+		elif int(gs.dug.get(pit, 0)) != 1:
+			problem = "The pit at %s should come up one step and no more, got %d." % [pit, int(gs.dug.get(pit, 0))]
+		for side: Vector2i in Terrain.neighbors(pit):
+			if problem == "" and int(gs.dug.get(side, 0)) != (0 if is_cleared.call(side) else 1):
+				problem = "Only the ring's cells on cleared ground should be filled, not %s." % side
+		if problem == "" and RiverSave.settle(gs) != 0:
+			problem = "Loading it again should change nothing more."
+		gs.free()
+		if problem != "":
+			break
+	FarmCommands.guest = guest
+	return problem
+
+
+## An ore pocket's own hole on the way is kept, so it has to come up when its ring is filled.
+func test_a_deep_ore_pocket_on_the_way_comes_up_a_step_and_the_farm_still_saves() -> String:
+	var guest: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var gs: Node = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	var pocket: Vector2i = NOWHERE
+	for cell: Vector2i in _pocket_cells():
+		if Terrain.neighbors(cell).all(Terrain.can_dig):
+			pocket = cell
+			break
+	var problem: String = "No room for a deep pocket on the way." if pocket == NOWHERE else ""
+	if problem == "":
+		gs.found_pockets[pocket] = true
+		gs.dug[pocket] = 2
+		for side: Vector2i in Terrain.neighbors(pocket):
+			gs.dug[side] = 1
+		RiverSave.settle(gs)
+		problem = gs.farm_dict_problem(gs.farm_to_dict())
+		if problem == "" and int(gs.dug.get(pocket, 0)) != 1:
+			problem = "The pocket's hole should be one step deep, got %d." % int(gs.dug.get(pocket, 0))
+	gs.free()
+	FarmCommands.guest = guest
+	return problem
+
+
+## A cell a pit two steps deep fits on, itself on ground that stays, with its ring partly on
+## ground that is cleared. NOWHERE when there is none.
+func _pit_beside(is_cleared: Callable) -> Vector2i:
+	var stays: Callable = func(cell: Vector2i) -> bool:
+		return not CoffeeTruck.on_lane(cell) and not RiverPumpSite.on_footprint(cell)
+	for x: int in range(-60, 61):
+		for z: int in range(-60, 61):
+			var cell := Vector2i(x, z)
+			var ring: Array[Vector2i] = Terrain.neighbors(cell)
+			if not stays.call(cell) or not Terrain.can_dig(cell) or not ring.all(Terrain.can_dig):
+				continue
+			if ring.any(is_cleared) and ring.any(stays):
+				return cell
+	return NOWHERE
 
 
 func test_an_old_save_has_the_way_cleared_once_with_everything_paid_back() -> String:

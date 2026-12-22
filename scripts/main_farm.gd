@@ -9,6 +9,9 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 const LOG_REPLAY_LINES: int = 6
 ## Slice 326: how far from a frozen pool's edge the player can fish [PLACEHOLDER].
 const FROST_FISH_REACH_M: float = 2.5
+## Slice 425: the circle in each corner of a rover for the coffee truck's guard. It is more than
+## CoffeeTruckView.INSIDE_M, or a corner inside the truck would never count.
+const ROVER_CORNER_M: float = 0.15
 ## A dig key press counts as this screen's own for this long, ms.
 const OWN_DIG_MS: int = 3000
 ## With the rover in the other scene, these only say where it is.
@@ -1089,8 +1092,9 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 
 
 ## The local player on foot and every rover in the scene, parked ones too, as circles the size
-## of their real bodies, Vector3(x, z, radius); a rover is three along its length. The iced
-## coffee truck's solid is switched off while it overlaps one, so it never pushes anybody.
+## of their real bodies, Vector3(x, z, radius); a rover is three along its length and a small
+## one in each corner. The iced coffee truck's solid is switched off while it overlaps one, so it
+## never pushes anybody.
 func _coffee_truck_guard_spots() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var me: String = GameState.local_player_id
@@ -1106,6 +1110,10 @@ func _coffee_truck_guard_spots() -> Array[Vector3]:
 		for along: float in [0.0, half.y - half.x, half.x - half.y]:
 			var spot: Vector3 = rover.global_position + ahead * along
 			out.append(Vector3(spot.x, spot.z, half.x))
+		var corner: Vector2 = half - Vector2.ONE * ROVER_CORNER_M
+		for side: Vector2 in [corner, -corner, Vector2(corner.x, -corner.y), Vector2(-corner.x, corner.y)]:
+			var spot: Vector3 = rover.global_position + ahead * side.y + Vector3(ahead.z, 0.0, -ahead.x) * side.x
+			out.append(Vector3(spot.x, spot.z, ROVER_CORNER_M))
 	return out
 
 func _process(delta: float) -> void:

@@ -348,24 +348,27 @@ func test_an_old_save_with_digging_and_stone_on_a_road_loads_and_can_be_put_righ
 	var cells: Array[Vector2i] = []
 	for at: Vector2 in _along(&"landing_field"):
 		var cell: Vector2i = _cell_at(at)
+		# Slice 425: old digging and stone on the coffee truck's way are cleared on a load.
+		if CoffeeTruck.on_lane(cell):
+			continue
 		if Terrain.can_dig(cell) and BiomeData.is_road_cell(cell) and not BiomeMarkers.is_blocked_cell(cell) and not HillDressing.is_at_rock(cell) and not cells.has(cell):
 			cells.append(cell)
-		if cells.size() == 8:
+		if cells.size() == 5:
 			break
-	if cells.size() < 8:
+	if cells.size() < 5:
 		gs.free()
 		return "Only %d road cells found" % cells.size()
 	gs.dug[cells[0]] = 1
-	gs.stone_pieces[cells[7]] = StonePieces.WALL
+	gs.stone_pieces[cells[4]] = StonePieces.WALL
 	gs.stone = 0
 	var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	var other: Node = _state()
 	var bad: String = other.farm_from_dict(data)
-	if bad == "" and (not other.dug.has(cells[0]) or not other.stone_pieces.has(cells[7])):
+	if bad == "" and (not other.dug.has(cells[0]) or not other.stone_pieces.has(cells[4])):
 		bad = "The old digging or stone on the road did not load"
 	if bad == "" and other.fill(Vector3i(cells[0].x, 0, cells[0].y)) != "":
 		bad = "An old dug road cell could not be filled"
-	if bad == "" and other.place_stone(Vector3i(cells[7].x, 0, cells[7].y), StonePieces.TAKE_UP) != "":
+	if bad == "" and other.place_stone(Vector3i(cells[4].x, 0, cells[4].y), StonePieces.TAKE_UP) != "":
 		bad = "An old stone piece on the road could not be taken up"
 	other.free()
 	gs.free()
