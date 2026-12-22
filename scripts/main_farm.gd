@@ -111,6 +111,7 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _barrel_site: BarrelSite  # slice 385
+var _buying_meter: BuyingMeter  # slice 407
 var _claim_lines: ClaimLines
 ## The claim use E last asked for ("scoop", "hook", "board", "plant", "pull"), for the tests.
 var _claim_used: String = ""
@@ -255,6 +256,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
+	_buying_meter = BuyingMeter.build()  # slice 407: BNH's meter by the notice board
+	$WorldView/WorldViewport/World.add_child(_buying_meter)
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	_build_ice_ramp()
@@ -726,7 +729,7 @@ func verb_target() -> Dictionary:
 		if not pump_target.is_empty():
 			return pump_target
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _river_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _river_target(), _short_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		if not nearest.is_empty():
@@ -914,6 +917,16 @@ func _barrel_target() -> Dictionary:
 		use.barrel = "load"
 		use.verb = MarmaladeRun.line("verb_load")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "barrel": use["barrel"]}
+
+
+## Slice 407: E at BNH's buying meter by the notice board.
+func _short_target() -> Dictionary:
+	if _buying_meter == null or not CoopWalkers.on_foot():
+		return {}
+	var use: Dictionary = BuyingMeter.use_at(GameState.short_stage, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "short": true}
 
 
 func _drum_sale_target() -> Dictionary:
@@ -2043,6 +2056,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and _barrel_chosen() != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 385: the tank scale and pump
 		_use_barrel(_barrel_chosen())
+	elif event.is_action_pressed(&"interact") and verb_target().has("short") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 407: BNH's buying meter
+		ShortUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and _frost_pool_chosen() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_fish_frost_pool()

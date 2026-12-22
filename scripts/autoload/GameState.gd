@@ -21,6 +21,7 @@ signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
+signal short_changed  # Short Measure (slice 407)
 signal marmalade_changed  # Repeat barrels (slice 394)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
@@ -517,6 +518,11 @@ var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
 var marmalade_state: Dictionary = {}
 var marmalade_secret: Dictionary = {}
+## Short Measure (slice 407): what was asked, weighed, read and settled. It has no secret.
+var short_state: Dictionary = ShortCase.clean()
+var short_stage: String:
+	get:
+		return ShortCase.stage_of(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -1366,6 +1372,7 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
+	"short_state",
 	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
@@ -1378,6 +1385,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"short_stage",
 	"maybe_holder", "claim_stage", "barrel_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips",
@@ -1717,6 +1725,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return RiverPump.secret_problem(data["river_secret"])
 	if data.has("downstream_state") and DownstreamCase.problem(data["downstream_state"]) != "":
 		return DownstreamCase.problem(data["downstream_state"])
+	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
+		return ShortCase.problem(data["short_state"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -2145,6 +2155,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	downstream_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
+	short_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
 	deimos_crates_changed.emit()
@@ -16367,6 +16378,27 @@ func marmalade_load(batch: int = -1, player_id: String = HOST_PLAYER_ID) -> Dict
 
 func marmalade_sell(batch: int = -1, carrier: String = "", player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
+
+
+## Short Measure (slice 407), at BNH's meter by Bram's bay.
+func short_hear(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.hear(self, player_id)
+
+
+func short_weigh(scale: String, load_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.weigh(self, player_id, scale, load_id)
+
+
+func short_read(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.read_print(self, player_id)
+
+
+func short_name(fault: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.name_fault(self, player_id, fault)
+
+
+func short_settle(way: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.settle(self, player_id, way)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
