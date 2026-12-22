@@ -160,12 +160,13 @@ func _timecards() -> void:
 
 ## The way on to where the other twelve work. It is only a picture of a tunnel: nobody walks in.
 func _tunnel() -> void:
-	const SCALE: float = 0.55
-	_box(Vector3(TUNNEL_X, 1.0, BACK_Z + 0.06), Vector3(2.4, 2.0, 0.06), DARK)
+	const SCALE: float = 0.45
 	var arch := Vector3(TUNNEL_X, 0, BACK_Z + 0.45)
 	if CuteLook.enabled() and ResourceLoader.exists("res://assets/voxels_cute/tunnel_mouth.glb"):
+		_box(Vector3(TUNNEL_X, 0.6, BACK_Z + 0.06), Vector3(1.2, 1.2, 0.06), DARK)
 		_model("tunnel_mouth", arch, Vector3.ONE, STEEL, SCALE)
 	else:
+		_box(Vector3(TUNNEL_X, 1.0, BACK_Z + 0.06), Vector3(2.4, 2.0, 0.06), DARK)
 		for side: int in [-1, 1]:
 			_box(arch + Vector3(side * 1.35, 1.05, -0.2), Vector3(0.35, 2.1, 0.5), STEEL)
 		_box(arch + Vector3(0, 2.2, -0.2), Vector3(3.1, 0.35, 0.5), STEEL)

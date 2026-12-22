@@ -324,10 +324,10 @@ func _camper(look: Dictionary) -> void:
 		patch.name = "PocketB"
 		patch.text = "B"
 		patch.font_size = 48
-		patch.pixel_size = 0.02 * V
+		patch.pixel_size = 0.026 * V
 		patch.outline_size = 0
 		patch.modulate = CREAM
-		patch.position = Vector3(-0.62, 1.3, -0.84) * V
+		patch.position = Vector3(-0.62, 1.3, -0.96) * V
 		patch.rotation.y = PI
 		_upper.add_child(patch)
 
