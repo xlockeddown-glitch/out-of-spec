@@ -95,6 +95,7 @@ func _ready() -> void:
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	add_child(PlaceSounds.build(self))
 
 
 func _exit_tree() -> void:

@@ -174,6 +174,7 @@ func _ready() -> void:
 	_bind_deposits()
 	_deposit_day = GameClock.get_day_index()
 	_refresh_deposits()
+	add_child(PlaceSounds.build(self))
 
 
 ## The farm's level-up line, here too. Deferred, so the toast of the press that earned it does not hide it.
@@ -1362,6 +1363,7 @@ func _click(at: Vector3, hint: String, on_click: Callable, target_key: String = 
 	shape.shape = box
 	click.add_child(shape)
 	click.position = at + Vector3(0.0, 1.0, 0.0)
+	on_click = PlaceSounds.with_lever(self, target_key, click, on_click)
 	if check_reach:
 		click.clicked.connect(func() -> void:
 			if _near(at):
