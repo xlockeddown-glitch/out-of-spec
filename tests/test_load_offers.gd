@@ -26,6 +26,10 @@ static func _before_hut(farm: Node) -> void:
 	_done(farm, HutCase.AFTER)
 
 
+static func _before_second(farm: Node) -> void:
+	_done(farm, SurveyCase.QUEST_ID)
+
+
 static func _before_old_std(farm: Node) -> void:
 	OldStd.found(farm, ["mass"], ["lab_terminal"])
 
@@ -36,6 +40,8 @@ func _cases() -> Array:
 		["calibrating_chet", _before_chet, "chet_stage"],
 		["three_shifts_as_chet", _before_hut, "hut_stage"],
 		["r1_reads_light", _before_old_std, "old_std_stage"],
+		# Slice 408 has no *_quests() of its own: the quest engine offers it, and its stage is "" until hello.
+		[SecondCase.QUEST_ID, _before_second, "second_stage", ""],
 	]
 
 
@@ -76,7 +82,7 @@ func test_a_reload_just_before_the_offer_offers_nothing_early() -> String:
 			var id: String = entry[0]
 			var farm: Node = _farm()
 			entry[1].call(farm)
-			if farm.get(entry[2]) != "ready" or farm.quest_state.has(id):
+			if farm.get(entry[2]) != (entry[3] if entry.size() > 3 else "ready") or farm.quest_state.has(id):
 				farm.free()
 				return "%s: the setup should be ready and not yet offered (stage %s)." % [id, farm.get(entry[2])]
 			farm.quests_known.assign(QuestEngine.all_ids())

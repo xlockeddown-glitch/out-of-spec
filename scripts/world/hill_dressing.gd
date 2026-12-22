@@ -534,6 +534,8 @@ static func _plants_for(world_seed: int) -> Array[Placed]:
 			continue
 		if QuietHouseDoor.covers(at, placed.half_m()):  # slice 422
 			continue
+		if QuillShip.covers(at, placed.half_m()):  # slice 408
+			continue
 		if BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + placed.half_m():
 			continue
 		var first: Vector2i = Terrain.cell_at(at - half)

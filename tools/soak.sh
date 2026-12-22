@@ -24,14 +24,14 @@ kind=${1:-quick}
 name=""
 if [ "$kind" = one ]; then name=${1:?a name for the run}; shift; fi
 out=${1:-}
-case "$out" in "" | *=*) out=$(mktemp -d) ;; *) shift ;; esac
+case "$out" in "" | *=*) out=$(mktemp -d) || exit 2 ;; *) shift ;; esac
 mkdir -p "$out" && out=$(cd "$out" && pwd) || exit 2
 
 # play <folder of the game> <script> <name> <words>...
 play() {
 	local where=$1 script=$2 run=$3 home code
 	shift 3
-	home=$(mktemp -d)
+	home=$(mktemp -d) || return 2
 	mkdir -p "$home"/{home,data,config,cache}
 	(cd "$where" && HOME="$home/home" XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" XDG_CACHE_HOME="$home/cache" \
 		timeout "${LIMIT_S:-3600}" "$godot" --headless --path . --script "res://tools/$script" -- \
@@ -48,7 +48,7 @@ play() {
 with_guest() {
 	local run=$1 mail
 	shift
-	mail=$(mktemp -d)
+	mail=$(mktemp -d) || return 2
 	play "$repo" soak.gd "$run-guest" join "mail=$mail" "$@" &
 	play "$repo" soak.gd "$run" host "mail=$mail" "$@"
 	wait $!
@@ -77,7 +77,9 @@ case "$kind" in
 	old)
 		# Each old build is checked out beside this one, plays ten days its own way and saves.
 		for old in "$@"; do
-			tree=$(mktemp -d)
+			tree=$(mktemp -d) || { echo "$old" >>"$out/died"; continue; }
+			trap 'git worktree remove --force "$tree/game" 2>/dev/null; rm -rf "$tree"' EXIT
+			trap 'exit 130' INT TERM
 			git worktree add -q --detach "$tree/game" "$old" || { echo "$old" >>"$out/died"; continue; }
 			cp tools/soak_old.gd tools/soak_old_play.gd tools/soak_words.gd "$tree/game/tools/"
 			(cd "$tree/game" && "$godot" --headless --path . --import) >"$out/import-$old.log" 2>&1
@@ -88,6 +90,7 @@ case "$kind" in
 			done
 			git worktree remove --force "$tree/game"
 			rm -rf "$tree"
+			trap - EXIT INT TERM
 		done ;;
 	one)
 		case " $* " in *" host "*) with_guest "$name" "${@/#host/}" ;; *) play "$repo" soak.gd "$name" "$@" ;; esac ;;

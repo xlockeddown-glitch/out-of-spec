@@ -18,7 +18,7 @@ const FIXTURE_DIR: String = "res://tests/helpers/runner_fixtures"
 const RESET_PER_FILE: Dictionary = {
 	"GameClock": [&"elapsed_days", &"seconds_per_day", &"paused", &"morning_waits", &"_host_days", &"_host_limit"],
 	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at"],
-	"GameState": [&"rover_transforms", &"player_places", &"odalys_mug_sent", &"quest_state", &"player_quest_state", &"hut_state", &"hut_secret", &"hut_holder", &"credential_state", &"credential_secret"],
+	"GameState": [&"rover_transforms", &"player_places", &"odalys_mug_sent", &"quest_state", &"player_quest_state", &"hut_state", &"hut_secret", &"hut_holder", &"credential_state", &"credential_secret", &"second_state", &"second_secret"],
 	"res://scripts/world/zone_depth.gd": [&"arrive_pending"],
 }
 

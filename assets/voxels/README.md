@@ -180,6 +180,17 @@ The Tubby Hopper, cute look only: the classic look draws `ShuttleModel.BOXES` in
 | `env_shuttle_pad.glb` | The hubs' landing pad (`MoonLook.add_lander_pad`), and small on the farm's slab (`LandingDressing`) | The deck's top is 0.1 m up, as the classic drum's is. Its materials are named by their colours; `MoonLook.cute_pad` repaints the plates and marks per place (`*_PAD`) and adds the stop's number as dots. No collision. |
 | `env_shuttle_drift.glb` | What the thrusters blew up against the pad's rim, at the hubs (`MoonLook._add_drift`) | Three drifts, `drift_a` to `drift_c`, each with its `stones_*`; a place has its own pick of them (`"drifts"` in `MoonLook.*_PAD`). Pale in the file and tinted per place: grit on the moons and the Belt, snow at Frostline Base. It keeps off the trails and the door side. No collision. |
 
+## The Quills (slice 408)
+
+The lost family at the landing spot 40 m east of the colony datum, cute look only: the classic look and a missing file get the plain shapes built in `QuillShip`. All four are smooth meshes, not voxels, written straight to `assets/voxels_cute/` by `python tools/voxgen/cute408_quills.py`. Each origin is on the ground under the middle and each front faces −Z.
+
+| File | What | Notes |
+|---|---|---|
+| `quill_ship.glb` | The Quills' ship: a cream pod with a glass dome, sage fins and three legs | Unit 0.1 m. The hull leans 7° over the front right leg, which is bent at a bandaged knee. The bent leg stays bent. |
+| `quill_ondine.glb` | Captain Ondine Quill, with a pencil behind each ear and a chart in her hand | Unit 0.056 m (`QuillShip.CAPTAIN_VOXEL_M`), so she stands taller than the others. Her name and mood come from her `NpcFigure`, whose body is hidden while this model shows. |
+| `quill_pim.glb` | Pim, 11, with his map and a crayon | Unit 0.05 m. |
+| `quill_ballast.glb` | Ballast, the round robot that keeps the ship's clock | Unit 0.05 m. Its eyes are pale sky blue, not the relay's teal. |
+
 ## Environment props and season variants (slice 263)
 
 Gemini Neon layer grids of 2026-12-09, copied to `tools/voxgen/sheets/` and built with `python tools/voxgen/build_new_sheets.py <name>[:<voxel_m>]` (0.1 m voxels unless noted; origin at ground level, front facing −Z). No grid needed fixes: every one has even rows and a single connected body. Slice 264 places them.
@@ -228,6 +239,18 @@ Season variants (`_mossy`, `_overrun`, `_rain`, `_snow`) of the farm's rocks, sh
 | `boulder_d_mossy.glb`, `boulder_d_overrun.glb`, `boulder_d_rain.glb`, `boulder_d_snow.glb` | `boulder_d.glb` | 0.2 m |
 | `bitterberry_shrub_mossy.glb`, `bitterberry_shrub_overrun.glb`, `bitterberry_shrub_rain.glb`, `bitterberry_shrub_snow.glb` | `bitterberry_shrub.glb` | 0.1 m |
 | `basalt_column_cluster_mossy.glb`, `basalt_column_cluster_overrun.glb`, `basalt_column_cluster_rain.glb`, `basalt_column_cluster_snow.glb` | `basalt_column_cluster.glb` | 0.2 m |
+
+## The player character (slice 414)
+
+The Remote Operator in the cute look is two models in `assets/voxels_cute/`, both in meters, facing −Z, feet at the origin. The classic look still builds it from simple shapes in code. The rounded fuel can it carries is there too.
+
+| File | What it is | Notes |
+| --- | --- | --- |
+| `remote_operator.glb` | The scruffy field tech: hooded suit, face, scarf, calibration tags on the chest, a backpack with a bedroll, a big gauge and a wrench, a crash-test marker on the hood, meter | Built by `tools/voxgen/cute414_operator.py`. Every moving part is its own node, placed on its joint. Suit cloth is a part of its own, so `set_suit` can recolour it for guests. Hats hide `goggles` (which also holds the hood's marker) and `hair_out`. |
+| `operator_wear.glb` | The loadout clothes, and the panels and sleeves of the lab coat in a player's colour | Built by `tools/voxgen/cute414_operator_wear.py`. One node a piece, named after the loadout part's id (`_l` and `_r` for legs, `_sleeve_l`, `_sleeve_r`, `_cuff_l` and `_cuff_r` for upper and lower arms, `_roll` for the blanket on the pack). |
+| `fuel_can.glb` | The fuel can in the hand and on the rover's rack | Built by `tools/voxgen/cute414_fuel_can.py` in the same 0.05 m units, size and origin as the voxel can it stands in for. |
+
+`OperatorArt` (`scripts/walker/operator_art.gd`) reads both, and `WalkerModel` puts the parts together. Keep the node names when you change a model. `tools/voxgen/glb_joints.py` moves parts onto their joints and lights the face a little, so it stays readable under the hood; both generators run it.
 
 ## Upgrade visuals
 

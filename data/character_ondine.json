@@ -1,0 +1,176 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 408. The story lines are in data/second_opinion.json.",
+  "id": "ondine",
+  "name": "Captain Ondine Quill",
+  "role": "Navigator of the Quills' ship",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "The chart is flat and the pencils are sharp.",
+      "price_scale": 1.0,
+      "lines": [
+        "I am never lost. Now and then I am early to somewhere else.",
+        "I keep a pencil behind each ear. One is for the chart. The other is for when Pim borrows the first.",
+        "A map is a promise somebody made about the ground. I like to see who kept theirs."
+      ],
+      "friend_lines": [
+        "You may look at the chart. Mind the corner, it has soup on it.",
+        "I have marked this spot with your name. In pencil, but I pressed hard.",
+        "Pim drew you on his map. You are taller than the dome. Take it as a compliment."
+      ]
+    },
+    "cheerful": {
+      "label": "Cheerful",
+      "icon": "!",
+      "reason": "A number came out the way numbers should.",
+      "price_scale": 1.0,
+      "lines": [
+        "I do like a sum that ends. So many only stop.",
+        "Ballast hummed all morning. It does that when nothing needs balancing.",
+        "I sharpened both pencils. I feel ready for anything up to long division."
+      ],
+      "friend_lines": [
+        "Come and check my working. I like it better with a second signature.",
+        "I put the kettle on the level part of the deck. There is one, you know.",
+        "When we find where we are going, I will send you its coordinates. Twice, to be sure."
+      ]
+    },
+    "wary": {
+      "label": "Wary",
+      "icon": "?",
+      "reason": "Two answers, and only one piece of ground.",
+      "price_scale": 1.0,
+      "lines": [
+        "I have added it up three ways. I got three numbers. That is two too many.",
+        "The bent leg is not the problem. The bent leg is honest about being bent.",
+        "I do not mind being wrong. I mind not knowing by how much."
+      ],
+      "friend_lines": [
+        "Would you read these back to me? I trust my hand. I am less sure of my sevens.",
+        "Pim keeps asking where his Nana is. I keep saying 'soon'. I would like it to be a number.",
+        "If I say I am sure, ask me what I measured. Please."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {
+      "on": "quest_done",
+      "mood": "cheerful",
+      "strength": 40,
+      "friendship": 3,
+      "reason": "Checked, and checked again."
+    },
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Company at the chart table."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_pencils",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody asked about my pencils."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 5,
+      "reason": "Something nice for the galley."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A little something from the farm."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "A kind thought."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's your day going?",
+      "replies": {
+        "steady": "Level. Mostly. The deck leans a little and so the tea does too.",
+        "cheerful": "Splendid. I have been right twice before lunch.",
+        "wary": "I have measured the same thing four times. I am waiting for it to settle."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_pencils",
+      "text": "Why two pencils?",
+      "replies": {
+        "steady": "One for what I know. One for what I only think. I try not to mix them up.",
+        "cheerful": "Because three fall out when I nod.",
+        "wary": "Today they both say different things. I am listening to each in turn."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_ship",
+      "text": "How did the leg get bent?",
+      "replies": {
+        "steady": "A rock was where the chart said sand. I have corrected the chart. The leg can stay as a reminder."
+      },
+      "moods": [
+        "steady",
+        "cheerful"
+      ],
+      "min_friendship": 10
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "bubble_pods",
+      "lensberry"
+    ],
+    "disliked": [
+      "biscuit_reed"
+    ],
+    "dishes": {
+      "liked": {
+        "berry_broth": "[PLACEHOLDER] Hot, and it stays in the mug when the deck tilts. Ours always tilts. You have thought about this.",
+        "trail_bar": "[PLACEHOLDER] A ration that fits a coat pocket. I have nine pockets and now one of them has a purpose."
+      },
+      "neutral": "[PLACEHOLDER] Cooked, and still warm. The galley thanks you. The galley is a shelf, but it thanks you.",
+      "disliked": {
+        "reed_porridge": "[PLACEHOLDER] Porridge. We ate porridge from one moon to the next. Ballast will be so pleased to see it again."
+      }
+    },
+    "replies": {
+      "liked": "Oh, well chosen. This goes in the tin marked 'Not for Pim'. He can read, so I shall also hide it.",
+      "neutral": "For the ship? Thank you. I will log it under 'kindness, received'.",
+      "disliked": "How thoughtful. Ballast will find the right place for it. Ballast finds a place for everything."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I finished your present at the chart table. There are crumbs on the equator.",
+    "gift_disliked": "I was just thinking how good of you it was to bring something.",
+    "quest_done": "I copied our sums into the log in ink. Ink is for things I have checked.",
+    "quest_declined": "Quite all right. The stars will be in the same place tomorrow, near enough.",
+    "quest_ignored": "I rubbed that old job out. It was only in pencil."
+  },
+  "quests": []
+}

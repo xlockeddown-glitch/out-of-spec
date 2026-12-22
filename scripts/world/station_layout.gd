@@ -169,6 +169,8 @@ static func site_at(id: String) -> Vector2:
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":
 			return QuietCase.HATCH_AT
+		"quill_ship":
+			return SecondCase.spot(SecondCase.CLOCK_KEEPER)
 		"on_behalf_next":
 			return OnBehalfCase.next_spot(GameState)
 		"river_bank":
