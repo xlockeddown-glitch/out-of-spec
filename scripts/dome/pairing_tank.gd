@@ -182,7 +182,7 @@ func refresh() -> void:
 	_furnish(climbs)
 	if mother != "":
 		for i: int in 2 if courting else 1:
-			var one: Node3D = spider(mother)
+			var one: Node3D = spider(mother, PlushLooks.Form.MALE if i == 1 else PlushLooks.Form.ADULT)
 			_pair.add_child(one)
 			TankRoom.settle(one, _tank, mother)
 			if i == 1:
@@ -198,11 +198,11 @@ func refresh() -> void:
 			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
 			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, -feet, 0.0)
 	for i: int in babies.size():
-		var baby: Node3D = spider(babies[i])
+		var baby: Node3D = spider(babies[i], PlushLooks.Form.YOUNG)
 		@warning_ignore("integer_division")
 		baby.position = Vector3(-0.09 + 0.18 * (i % 2), 0.01, -0.2 + 0.19 * (i / 2))
 		baby.rotation.y = PI + 0.7 * (i - 2)
-		baby.scale *= 0.22 if MODELS.has(babies[i]) else 0.33
+		baby.scale *= 0.22 if MODELS.has(babies[i]) and not baby is PlushSpider else 0.33
 		_tray.add_child(baby)
 
 
@@ -267,7 +267,7 @@ func _show_bearer() -> void:
 	paint.emission = BEARER_BAND
 	paint.emission_energy_multiplier = 0.2
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for side: float in [-1.0, 1.0]:
+	for side: float in ([] if PlushSpider.band_legs(holder, paint) else [-1.0, 1.0]):
 		var skin: ArrayMesh = _front_leg(holder, side)
 		if skin == null:
 			continue
@@ -434,8 +434,10 @@ static func _low(look: Node3D) -> float:
 	return low - look.global_position.y if is_finite(low) else 0.0
 
 
-## A species as its own tank shows it.
-static func spider(species_id: String) -> Node3D:
+## A species as its own tank shows it. The cute look's spiders differ by `form` too.
+static func spider(species_id: String, form: PlushLooks.Form = PlushLooks.Form.ADULT) -> Node3D:
+	if CuteLook.enabled():
+		return PlushSpider.make(species_id, form)
 	if RareSpiderLook.has_look(species_id):
 		return RareSpiderLook.build(species_id)
 	if not MODELS.has(species_id):
