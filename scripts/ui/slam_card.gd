@@ -31,7 +31,6 @@ func _ready() -> void:
 	size = PLATE
 	_headline = _label(ScopeTheme.display_font(), 75)
 	_line = _label(ScopeTheme.body_font(), 30)
-	_line.position = Vector2(WORDS_X, 122)
 	_dismiss()
 	set_process(false)
 
@@ -76,9 +75,11 @@ func _set_words(card: Dictionary) -> void:
 	_headline.text = card["name"]
 	_headline.add_theme_font_size_override(&"font_size", 100 if _headline.text.length() <= 14 else 75)
 	_headline.reset_size()
-	_headline.position = Vector2(WORDS_X, 69 - _headline.size.y * 0.5)
 	_line.text = card["line"]
 	_line.reset_size()
+	var top: float = (PLATE.y - _headline.size.y - _line.size.y) * 0.5
+	_headline.position = Vector2(WORDS_X, top)
+	_line.position = Vector2(WORDS_X, top + _headline.size.y)
 
 
 func _input(event: InputEvent) -> void:
