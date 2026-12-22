@@ -41,7 +41,7 @@ const KEY_SIZE := Vector2(64.0, 48.0)
 ## Wide action key minimum size, in pixels [PLACEHOLDER].
 const ACTION_KEY_SIZE := Vector2(180.0, 48.0)
 ## Title font size, in pixels [PLACEHOLDER].
-const TITLE_FONT_SIZE: int = 24
+const TITLE_FONT_SIZE: int = 50
 ## Buffer preview font size, in pixels [PLACEHOLDER].
 const BUFFER_FONT_SIZE: int = 26
 ## Counter and prompt font size, in pixels [PLACEHOLDER].

@@ -17,6 +17,8 @@ const ODALYS: String = "daily_odalys_block"
 const ORIN: String = "daily_orin_row"
 const VANCE: String = "daily_vance_core"
 const ASKS: Array[String] = [LIN, BRAM, ODALYS, ORIN, VANCE]
+## Orin's vent samples need the Lava Tubes below: tests/test_lava_quests.gd plays them.
+const VENTS: String = "daily_orin_vents"
 const ASK: String = "Today's ask:"
 const DONE: String = "QUEST DONE:"
 const CERTIFICATE: int = 25
@@ -191,7 +193,7 @@ func _open_valles(gs: Node, player: String = HOST) -> void:
 
 func test_the_four_asks_are_shipped() -> String:
 	var problems: PackedStringArray = []
-	for id: String in ASKS:
+	for id: String in ASKS + ([VENTS] as Array[String]):
 		var quest: Dictionary = _shipped(id)
 		if quest.is_empty() or QuestEngine.data_problem(quest) != "":
 			problems.append("%s: %s" % [id, QuestEngine.data_problem(quest) if not quest.is_empty() else "not shipped."])
@@ -204,8 +206,8 @@ func test_the_four_asks_are_shipped() -> String:
 		for path: String in [str(quest.get("offer_line", "")), str(rewards.get("phone", ""))]:
 			if path == "" or QuestEngine.phone_line(path) == path:
 				problems.append("%s: '%s' is a path with no text at it." % [id, path])
-	if QuestEngine.daily_quests().size() != ASKS.size():
-		problems.append("There are five daily asks: %d." % QuestEngine.daily_quests().size())
+	if QuestEngine.daily_quests().size() != ASKS.size() + 1:
+		problems.append("There are six daily asks: %d." % QuestEngine.daily_quests().size())
 	# The engine holds a daily ask to its rules.
 	var on_farm: Dictionary = _shipped(ORIN).duplicate(true)
 	on_farm["scope"] = "farm"

@@ -295,6 +295,8 @@ static func filter_check(farm: Node, who: String) -> Dictionary:
 	var why: String = _start(farm, who, FILTER_AT)
 	if why == "" and not RiverPump.owns_wd1(farm):
 		why = line("no_wd1")
+	if why == "":
+		why = TagOut.refusal(farm, RiverPump.WD1_ID)
 	if why == "" and RiverPump.true_flow_lpm_state(farm.river_state) <= 0.0:
 		why = line("no_flow")
 	if why == "":
