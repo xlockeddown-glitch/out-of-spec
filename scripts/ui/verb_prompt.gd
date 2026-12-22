@@ -95,7 +95,8 @@ func _clear_labels_under() -> void:
 		var box := Rect2(position, size)
 		for node: Node in get_tree().get_nodes_in_group(PLACE_LABEL_GROUP):
 			var label := node as ZoomLabel
-			if label == null or not label.is_inside_tree() or not (label.visible or _hidden_labels.has(label)):
+			# A sign with no words takes no room (its box would have a height below 0).
+			if label == null or label.text == "" or not label.is_inside_tree() or not (label.visible or _hidden_labels.has(label)):
 				continue
 			if label_camera.is_position_behind(label.global_position):
 				continue

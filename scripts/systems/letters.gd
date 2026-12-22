@@ -51,7 +51,7 @@ static func read(line: String) -> Array[String]:
 		var at: int = line.find("  [")
 		if at < 0 or not line.substr(4, at - 4).is_valid_int():
 			return nobody
-		return [DISPATCH, line.substr(at + 2)]
+		return _signed([DISPATCH, line.substr(at + 2)])
 	if line.begins_with("["):
 		var shut: int = line.find("] ")
 		if shut < 0 or _is_signed_receipt(line.substr(shut + 2)):
@@ -73,6 +73,17 @@ static func read(line: String) -> Array[String]:
 	if OFFICES.has(name) and _is_quests(line, words):
 		return [OFFICES[name], words]
 	return nobody
+
+
+## A morning line under the name in its brackets, where that is a person's: "[MASA] Good morning." is
+## Masa's, and "[Audit Division] ..." stays Dispatch's.
+static func _signed(row: Array[String]) -> Array[String]:
+	var shut: int = row[1].find("] ")
+	if row[0] == DISPATCH and row[1].begins_with("[") and shut > 0:
+		var name: String = row[1].substr(1, shut - 1).to_upper()
+		if PEOPLE.has(name):
+			return [PEOPLE[name], row[1].substr(shut + 2)]
+	return row
 
 
 static func _is_quests(line: String, words: String) -> bool:
@@ -141,7 +152,9 @@ static func clean(value: Variant) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for row: Variant in value if value is Array else []:
 		if row is Dictionary and row.get("day") is int and row.get("who") is String and row.get("text") is String and row.get("owner") is String:
-			rows.append({ "day": row["day"], "who": row["who"], "text": row["text"], "owner": row["owner"] })
+			# A list from before Masa's morning line had its own name is put right here.
+			var said: Array[String] = _signed([row["who"], row["text"]])
+			rows.append({ "day": row["day"], "who": said[0], "text": said[1], "owner": row["owner"] })
 	return rows.slice(maxi(rows.size() - MOST, 0))
 
 

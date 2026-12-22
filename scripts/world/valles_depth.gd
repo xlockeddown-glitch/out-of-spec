@@ -303,10 +303,10 @@ static func air_is_out(used: float) -> bool:
 
 static func air_text(used: float) -> String:
 	if air_is_out(used):
-		return "Air %d %% used: the suit is out of air. Go out to the farm and come back." % int(used)
+		return ZoneDepth.danger_line("THIN AIR", used, "suit's air") + " Go out to the farm and come back."
 	if used >= AIR_WARN:
-		return "Air %d %% used: the thin air is draining the suit %.1f times as fast. Head back soon." % [int(used), THIN_AIR_MULT]
-	return "Air %d %% used." % int(used)
+		return ZoneDepth.danger_line("THIN AIR", used, "suit's air") + " It drains %.1f times as fast in here. Head back soon." % THIN_AIR_MULT
+	return ZoneDepth.danger_line("THIN AIR", used, "suit's air")
 
 
 static func air_out_reply() -> String:

@@ -319,9 +319,9 @@ func test_play_it_through_at_1280_by_720() -> String:
 				_problems.append("A long list should turn its pages.")
 			_screen.picked = third
 			_screen._refresh()
-			await _press("name:%d" % third)
-			if int(state["bearer"]) != 0:
-				_problems.append("No name with no reading.")
+			if _screen.button_for("name:%d" % third) != null or not _text().contains(SpiderLine.name_wait(state, third)):
+				_problems.append("No name with no reading, and the foot says so.")
+			await _check_fit("not yet to be named")
 			for round: int in 3:
 				await _press("measure:%d:5" % third)
 				if GameClock.get_hour() > 18.0:

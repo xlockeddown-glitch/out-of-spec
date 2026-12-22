@@ -332,7 +332,7 @@ func _tell_hub() -> void:
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
 		CRATE:
-			_hud.push_log("HEATER CRATE: a heater cartridge costs %d credits and resets the cold. Press %s to buy one." % [
+			_hud.push_log("HEATER CRATE: a heater cartridge costs %d CR and resets the cold. Press %s to buy one." % [
 				IceDepth.HEATER_COST_CREDITS, Controls.prompt(&"interact")])
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
@@ -406,7 +406,7 @@ func _use_crate() -> void:
 		return
 	_told_hub = ""
 	_told_cold_step = -1
-	_hud.push_log("HEATER CRATE: " + (problem if problem != "" else "a heater cartridge warms the pack back up (%d credits)." % IceDepth.HEATER_COST_CREDITS))
+	_hud.push_log("HEATER CRATE: " + (problem if problem != "" else "a heater cartridge warms the pack back up (%d CR)." % IceDepth.HEATER_COST_CREDITS))
 
 
 func _taken_today() -> Array:
