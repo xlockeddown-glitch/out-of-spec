@@ -306,12 +306,13 @@ func test_a_guest_buys_from_the_dome_and_sees_the_same_house() -> String:
 
 # --- The panel and the view --------------------------------------------------------
 
-## Runs `body(house, wing)` with the panel open beside a wing of its own, 1920 by 1080.
-func _in_the_house(body: Callable) -> String:
+## Runs `body(house, wing)` with the panel open beside a wing of its own, on a 1920 by 1080 screen
+## at that text size, which leaves fewer units to lay things out in.
+func _in_the_house(body: Callable, text_size: float = 1.0) -> String:
 	return await _stays._on_a_late_farm(func(holder: Node) -> String:
 		GameState.player_places = { GameState.local_player_id: [ZonePresence.DOME, 0] }
 		var viewport := SubViewport.new()
-		viewport.size = Vector2i(1920, 1080)
+		viewport.size = Vector2i(Vector2(1920, 1080) / text_size)
 		viewport.own_world_3d = true
 		holder.add_child(viewport)
 		var wing := HouseWing.new()
@@ -333,6 +334,31 @@ func _press(house: HouseUI, key: String) -> Button:
 	return button
 
 
+## Waits out the time in which a second press doesn't count.
+func _wait(house: HouseUI) -> void:
+	house._armed_at -= HouseUI.SECOND_PRESS_MS
+
+
+func test_a_double_click_buys_nothing_dear() -> String:
+	return await _in_the_house(func(house: HouseUI, _wing: HouseWing) -> String:
+		var credits: int = GameState.credits
+		for row: Array in [[HouseUI.TAB_ROOMS, "room " + _rooms()[2]], [HouseUI.TAB_BUY, "buy " + str(_dear()[0]["id"])]]:
+			house._show_tab(row[0])
+			_wait(house)
+			for i: int in 5:
+				_press(house, row[1])
+			await _stays._frames()
+			if GameState.credits != credits or house._armed != row[1]:
+				return "Five quick presses on '%s' only ask: %d CR spent." % [row[1], credits - GameState.credits]
+			_wait(house)
+			_press(house, row[1])
+			await _stays._frames()
+			if GameState.credits == credits:
+				return "After the wait the next press on '%s' buys." % row[1]
+			credits = GameState.credits
+		return "")
+
+
 func test_rooms_are_pressed_twice_and_then_shown() -> String:
 	return await _in_the_house(func(house: HouseUI, wing: HouseWing) -> String:
 		house._show_tab(HouseUI.TAB_ROOMS)
@@ -341,7 +367,9 @@ func test_rooms_are_pressed_twice_and_then_shown() -> String:
 		var button: Button = _press(house, "room " + room)
 		if GameState.credits != credits or not SP811.integer(_price(room)) in button.text or not SP811.integer(_price(room)) in house._note.text:
 			return "The first press only asks, with the price: '%s', '%s'." % [button.text, house._note.text]
+		_wait(house)
 		_press(house, "room " + _rooms()[1])
+		_wait(house)
 		_press(house, "room " + room)
 		if GameState.credits != credits:
 			return "Another button takes the first press back."
@@ -350,6 +378,7 @@ func test_rooms_are_pressed_twice_and_then_shown() -> String:
 			return "The question goes with the section: '%s'." % house._note.text
 		house._show_tab(HouseUI.TAB_ROOMS)
 		_press(house, "room " + room)
+		_wait(house)
 		button = _press(house, "room " + room)
 		await _stays._frames()
 		if GameState.credits != credits - _price(room) or House.bought(GameState.house_state).keys() != [room]:
@@ -375,6 +404,7 @@ func test_a_dear_piece_is_pressed_twice_too() -> String:
 			if after_one != (0 if int(piece["price"]) >= HouseUI.DEAR_CR else 1):
 				return "One press on %s at %d CR bought %d." % [id, piece["price"], after_one]
 			if after_one == 0:
+				_wait(house)
 				_press(house, "buy " + id)
 				await _stays._frames()
 				if GameState.decor_stock(id) != before + 1:
@@ -384,6 +414,7 @@ func test_a_dear_piece_is_pressed_twice_too() -> String:
 		_press(house, "buy " + dear)
 		_press(house, "buy " + CHAIR)
 		await _stays._frames()
+		_wait(house)
 		_press(house, "buy " + dear)
 		await _stays._frames()
 		return "" if GameState.decor_stock(dear) == held else "A chair in between takes the first press back.")
@@ -416,9 +447,51 @@ func test_the_floor_list_knows_the_bought_rooms() -> String:
 		return "" if house._floor() == 0 else "On another farm it goes back to the ground floor.")
 
 
-## Every cell is in the picture beside the panel and under the pointer, and nothing else shows.
+## The ROOMS list at each text size: for sale, pressed once, and bought.
+func test_the_rooms_list_fits_each_text_size() -> String:
+	for text_size: float in GameSettings.TEXT_SIZES:
+		var problem: String = await _in_the_house(func(house: HouseUI, _wing: HouseWing) -> String:
+			GameState.credits = 100000
+			house._show_tab(HouseUI.TAB_ROOMS)
+			for step: String in ["for sale", "pressed once", "bought"]:
+				if step == "pressed once":
+					_press(house, "room " + _rooms()[2])
+				elif step == "bought":
+					for room: String in _rooms():
+						GameState.buy_house_room(room)
+				await _stays._frames(4)
+				var screen: Rect2 = house.get_viewport_rect()
+				var panel: Rect2 = (house.get_child(0).get_child(0) as Control).get_global_rect()
+				if not screen.encloses(panel):
+					return "%s: the panel stands at %s on %s." % [step, panel, screen.size]
+				for row: Control in house._rows.get_children():
+					for part: Control in row.get_children():
+						if part.get_global_rect().end.x > panel.end.x or part.size.x < part.get_minimum_size().x:
+							return "%s: '%s' is cut off." % [step, part.get("text")]
+				var list: Rect2 = house._scroll.get_global_rect()
+				for room: String in _rooms():
+					var button: Control = _stays._keyed(house, "room " + room)
+					if not list.encloses(button.get_global_rect()):
+						return "%s: the button of %s is out of the list without scrolling." % [step, room]
+			return "", text_size)
+		if problem != "":
+			return "Text size %.2f, %s" % [text_size, problem]
+	return ""
+
+
 func test_every_cell_of_a_bought_room_can_be_pointed_at() -> String:
+	for text_size: float in GameSettings.TEXT_SIZES:
+		var problem: String = await _every_cell(text_size)
+		if problem != "":
+			return "Text size %.2f, %s" % [text_size, problem]
+	return ""
+
+
+## Every cell is in the picture beside the panel and under the pointer, and nothing else shows.
+func _every_cell(text_size: float) -> String:
 	return await _in_the_house(func(house: HouseUI, wing: HouseWing) -> String:
+		var view: Vector2 = house.get_viewport_rect().size
+		var beside := Rect2(HouseUI.PANEL_WIDTH + HouseUI.PANEL_MARGIN, 0, view.x - HouseUI.PANEL_WIDTH - HouseUI.PANEL_MARGIN, view.y)
 		GameState.credits = 100000
 		for room: String in _rooms():
 			GameState.buy_house_room(room)
@@ -432,7 +505,7 @@ func test_every_cell_of_a_bought_room_can_be_pointed_at() -> String:
 				for y: int in int(size["h"]):
 					var middle: Vector3 = HouseWing._floor_at(at) + Vector3(x + 0.5, 0.0, y + 0.5) * HouseWing.CELL_M
 					var screen: Vector2 = camera.unproject_position(wing.to_global(middle))
-					if not Rect2(HouseUI.PANEL_WIDTH + HouseUI.PANEL_MARGIN, 0, 1920, 1080).has_point(screen) or screen.x > 1920 or wing.cell_at_screen(screen) != Vector2i(x, y):
+					if not beside.has_point(screen) or wing.cell_at_screen(screen) != Vector2i(x, y):
 						return "%s: cell %d,%d is out of reach at %s." % [room, x, y, screen]
 			# The top of the back wall is in the picture, and a wall piece may be pointed at up there.
 			for up: float in [0.3, HouseWing.WALL_Y, HouseWing.STOREY_M]:
@@ -449,7 +522,7 @@ func test_every_cell_of_a_bought_room_can_be_pointed_at() -> String:
 		for child: Node3D in wing._rooms_root.get_children():
 			if child.visible != (int(child.get_meta(&"floor")) == 0):
 				return "Back on the ground floor only that one shows."
-		return "")
+		return "", text_size)
 
 
 # --- The dear pieces ---------------------------------------------------------------
@@ -513,25 +586,25 @@ func test_the_clock_shows_the_farms_time() -> String:
 
 
 ## Shapes in one of a look's groups.
-func _count(piece: String, group: NodePath) -> int:
-	var look: Node3D = DecorLook.build(piece)
-	var count: int = (look.get_node(group) as MultiMeshInstance3D).multimesh.instance_count
-	look.free()
-	return count
+func _count(parent: Node, group: NodePath) -> int:
+	var node: MultiMeshInstance3D = parent.get_node_or_null(group)
+	return 0 if node == null else node.multimesh.instance_count
 
 
 func test_the_certificates_and_the_model_follow_the_farm() -> String:
 	return await _stays._on_a_late_farm(func(holder: Node) -> String:
-		var bare: int = _count("decor_dear_certificates", ^"Boxes")
+		var wall: Node3D = DecorLook.build("decor_dear_certificates")
+		holder.add_child(wall)
+		var frames: DecorLook.Certificates = wall.get_node(^"Certificates")
+		var bare: int = _count(frames, ^"Boxes")
 		GameState.audit_log.append({ "day": 3, "passed": true, "warning": false })
-		if CertificateWall.earned_from(GameState).size() < 1 or _count("decor_dear_certificates", ^"Boxes") <= bare:
-			return "An earned certificate should fill a frame."
+		GameState.audit_completed.emit(GameState.audit_log.back())
+		if CertificateWall.earned_from(GameState).size() < 1 or _count(frames, ^"Boxes") <= bare:
+			return "A certificate earned while the wall is up should fill a frame."
 		var look: Node3D = DecorLook.build("decor_dear_model")
 		holder.add_child(look)
 		var farm: DecorLook.SmallFarm = look.get_node(^"SmallFarm")
-		var boxes: Callable = func() -> int:
-			var node: MultiMeshInstance3D = farm._shown.get_node_or_null(^"Boxes")
-			return 0 if node == null else node.multimesh.instance_count
+		var boxes: Callable = func() -> int: return _count(farm._shown, ^"Boxes")
 		var before: int = boxes.call()
 		GameState.structures[Vector2i(4, 4)] = { "kind": "shed", "rot": 0, "day_built": 1, "wear": 0, "upgraded": false, "repaired_day": -1 }
 		GameState.structures[Vector2i(40, -40)] = { "kind": "fence", "rot": 0, "day_built": 1, "wear": 0, "upgraded": false, "repaired_day": -1 }
