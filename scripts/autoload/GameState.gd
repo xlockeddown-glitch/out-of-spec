@@ -8170,7 +8170,7 @@ func check_olympus_heat() -> void:
 		var who: String = str(raw_id)
 		if place_of(who) != OlympusDepth.ZONE:
 			continue
-		if _olympus_overloaded.has(who):
+		if _olympus_overloaded.has(who) or _campers.has(who):  # the camp cools a camper's suit (_warm_cold_campers)
 			continue
 		if not OlympusDepth.heat_is_out(cold_of(who)):
 			continue
@@ -8218,14 +8218,17 @@ func _prune_cold() -> void:
 
 
 ## Host: whoever slept at the Ice Caves or Polar Caps camp wakes warm, the camp's heater having run
-## all night (the cold starts again from the morning) [PLACEHOLDER].
+## all night (the cold starts again from the morning), and at the Valles or Olympus camp with a full
+## suit: a new trip, so yesterday's Olympus finds are banked [PLACEHOLDER].
 func _warm_cold_campers() -> void:
 	if FarmCommands.guest:
 		return
 	var warmed: bool = false
 	for who: Variant in _campers:
-		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE]:
+		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE]:
 			cold_since[who] = GameClock.elapsed_days
+			_olympus_overloaded.erase(who)
+			_olympus_trip_finds.erase(who)
 			warmed = true
 	if warmed:
 		ice_changed.emit()
