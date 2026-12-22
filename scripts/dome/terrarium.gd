@@ -333,6 +333,7 @@ func _pose() -> void:
 		if rig is TarantulaRig:
 			(rig as TarantulaRig).idles = _sulk == 0.0 and _molt == Molts.Stage.BRIGHT
 	PlushSpider.feel(_model, _sulk)
+	PlushSpider.molt(_model, _molt, _roll)
 	var sulk: Dictionary = SpiderMood.sulk_of(species_id)
 	var w: float = smoothstep(0.0, 1.0, _sulk)
 	var away: float = deg_to_rad(sulk["turn"]) - (_model.rotation.y if _model != null else 0.0)
@@ -388,8 +389,9 @@ func _apply_molt_visuals() -> void:
 			_sulk = 0.0
 		_pose()
 		# The voxel model's meshes (MeshInstance3D); the greybox CSG parts use _body_mat.
+		# A plush coat dulls and pales by itself (PlushSpider.molt), and keeps its fur.
 		for node: Node in tarantula.find_children("*", "MeshInstance3D", true, false):
-			(node as MeshInstance3D).material_overlay = _dim_mat if dull else _pale_mat if pale else null
+			(node as MeshInstance3D).material_overlay = null if PlushSpider.wears(node) else _dim_mat if dull else _pale_mat if pale else null
 	if exuvia:
 		exuvia.visible = _skin_shows()
 	if _mat != null:

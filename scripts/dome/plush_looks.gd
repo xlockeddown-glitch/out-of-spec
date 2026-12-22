@@ -316,6 +316,43 @@ static func _all() -> Dictionary[String, Look]:
 	ember.sock = white
 	ember.marks = ["frost knees", "ember"]
 	_looks["frostline_ember_knee"] = ember
+
+	# Kestrel's three show tarantulas, each in her own colours (ShowTank.PAINT).
+	for id: String in ShowTank.PAINT:
+		var paint: Dictionary = ShowTank.PAINT[id]
+		var mark: Color = paint["mark"]
+		var show := Look.new()
+		show.abdomen = paint["back"]
+		show.prosoma = paint["front"]
+		show.leg = paint["leg"]
+		show.knee = mark
+		show.muzzle = (paint["leg"] as Color).darkened(0.15)
+		match id:
+			"goliath_birdeater":
+				# The biggest there is: broad, thick-legged and shaggy.
+				show.abdomen_size = Vector3(1.2, 1.1, 1.12)
+				show.leg_thick = 1.25
+				show.fluff = 1.25
+				show.shin_bands = [[0.0, 0.2, mark]]
+				show.sock = mark.lightened(0.3)
+				show.marks = ["stout", "pale knees"]
+			"gooty_sapphire":
+				# Slim and long in the leg, banded pale, with the pale fern down her back.
+				show.leg_long = 1.12
+				show.leg_thick = 0.9
+				show.thigh_bands = [[0.5, 0.78, mark]]
+				show.shin_bands = [[0.0, 0.24, mark]]
+				show.sock = (paint["front"] as Color).lightened(0.5)
+				show.extra = &"fern"
+				show.extra_color = mark
+				show.marks = ["fern", "pale bands"]
+			"greenbottle_blue":
+				# Three colours: a teal front, a fluffy orange back and blue legs.
+				show.fluff = 1.35
+				show.spinneret = (paint["back"] as Color).darkened(0.2)
+				show.sock = (paint["back"] as Color).lightened(0.45)
+				show.marks = ["orange back", "blue legs"]
+		_looks[id] = show
 	return _looks
 
 
@@ -482,6 +519,13 @@ static func _extras(m: PlushMesh, look: Look, c: Vector3, r: Vector3) -> void:
 			for z: float in [-0.5, -0.1, 0.3, 0.66]:
 				var out: Vector3 = Vector3(0.0, sqrt(1.0 - z * z), z)
 				m.gem(c + out * r + out * 0.015, PlushMesh.facing(Vector3.ZERO, (out / r).normalized()), Vector3(0.022, 0.055 - absf(z) * 0.02, 0.022), look.extra_color)
+		&"fern":
+			# A pale stripe down her back with a leaf to each side of it, sewn on.
+			for i: int in 5:
+				var z: float = lerpf(-0.62, 0.62, float(i) / 4.0)
+				var out := Vector3(0.0, sqrt(1.0 - z * z), z)
+				var wide: float = 0.03 + 0.04 * float(i % 2)
+				m.ball(c + out * r + out * SEWN_ON * 0.4, Vector3(wide, 0.016, 0.034), look.extra_color, 8, 3, PlushMesh.facing(Vector3.ZERO, (out / r).normalized()))
 		&"cracks":
 			# Painted lines, one long and two across. They do not glow.
 			for line: Array in [[Vector2(0.0, -0.8), Vector2(0.06, 0.85)], [Vector2(-0.62, -0.2), Vector2(0.5, -0.36)], [Vector2(-0.45, 0.42), Vector2(0.6, 0.3)]]:

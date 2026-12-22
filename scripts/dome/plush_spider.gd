@@ -31,6 +31,10 @@ const LIFT: float = 0.05
 ## An old skin: pale, dry and a little see-through in colour only.
 const HUSK_WASH := Color(0.86, 0.74, 0.55, 0.8)
 const HUSK_SIZE: float = 0.94
+## A molt, as the coat shows it: dull and grey before and while she sheds, pale and new after.
+const DULL_WASH := Color(0.27, 0.26, 0.28, 0.68)
+const SOFT_WASH := Color(0.98, 0.9, 0.84, 0.55)
+const NO_WASH := Color(0.0, 0.0, 0.0, 0.0)
 ## A keeper's leg band: how far down the shin, how wide, and how far off the fur.
 const BAND_AT: float = 0.42
 const BAND_WIDE: float = 0.046
@@ -78,7 +82,8 @@ void fragment() {
 	} else if (k < 0.25) {
 		c *= 0.82 + 0.3 * grain(rest * 90.0);
 	}
-	c = mix(c, wash.rgb, wash.a);
+	// Her eyes keep their own colour under a wash; an old skin's are as dry as the rest of it.
+	c = mix(c, wash.rgb, wash.a * (k > 0.75 && k < 2.5 ? 0.0 : 1.0));
 	// A little bolder from across the room, where the fur is not drawn.
 	c *= 1.0 + 0.3 * smoothstep(2.5, 6.0, -VERTEX.z);
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
@@ -133,8 +138,13 @@ var curl: float = 0.0:
 ## A colour over the whole coat (its alpha is how much): pale after a molt, say.
 var wash := Color(0.0, 0.0, 0.0, 0.0):
 	set(value):
-		wash = value
-		_tint()
+		if value != wash:
+			wash = value
+			_tint()
+## True while a molt keeps her still: she does not look about, whatever else she may do.
+var resting: bool = false
+## True while she works her way out of her old skin: on her back, her legs stir.
+var shedding: bool = false
 
 var _made: PlushLooks.Build = null
 var _bones: Skeleton3D = null
@@ -232,6 +242,23 @@ static func feel(model: Node3D, sulking: float) -> void:
 	var her := model as PlushSpider
 	if her != null:
 		her.sulk = sulking
+
+
+## Tells a spider where in its molt it is and how far over on its back (0.0 to 1.0), if it is a
+## plush one: dull and flat-coated before, legs up and stirring while it sheds, pale and still after.
+static func molt(model: Node3D, stage: Molts.Stage, over: float) -> void:
+	var her := model as PlushSpider
+	if her == null:
+		return
+	her.resting = stage != Molts.Stage.BRIGHT
+	her.shedding = stage == Molts.Stage.MOLTING
+	her.curl = over
+	her.wash = SOFT_WASH if stage == Molts.Stage.SOFT else NO_WASH if stage == Molts.Stage.BRIGHT else DULL_WASH
+
+
+## True if `part` is a plush spider's own coat or fur, which shows a molt by itself.
+static func wears(part: Node) -> bool:
+	return part.get_parent() != null and part.get_parent().get_parent() is PlushSpider
 
 
 ## Tells a spider how it walks and what it is at, if it is a plush one.
@@ -363,9 +390,9 @@ func _process(delta: float) -> void:
 	_drink = move_toward(_drink, float(drinking), delta * 2.0)
 	_gait += delta * STEP_RATE * maxf(pace, 0.0)
 	# She chews, laps and breathes over a meal or at her dish too, where she may not look about.
-	var lively: bool = _alive and not GameSettings.reduced_effects() and curl == 0.0 and is_visible_in_tree()
-	var fidgets: bool = lively and idles and sulk == 0.0
-	lively = lively and (fidgets or eating or drinking)
+	var lively: bool = _alive and not GameSettings.reduced_effects() and (curl == 0.0 or shedding) and is_visible_in_tree()
+	var fidgets: bool = lively and idles and sulk == 0.0 and not resting
+	lively = lively and (fidgets or eating or drinking or shedding)
 	if lively:
 		_clock += delta
 		_turn += 1
@@ -390,7 +417,8 @@ func _look() -> void:
 	var away: float = camera.global_position.distance_to(global_position) if camera != null else INF
 	_alive = away < LIFE_M
 	# A coat that is dimmed or paled over (a molt) lies flat: the overlay cannot follow the fur.
-	var near: bool = away < (FAR_M if _near else NEAR_M) and is_visible_in_tree() and _coat.material_overlay == null
+	# An old skin is dry: it has no fur, and takes none from her beside it.
+	var near: bool = away < (FAR_M if _near else NEAR_M) and is_visible_in_tree() and _coat.material_overlay == null and not husk
 	# Fur is for the one being looked at (and her mate beside her), not for the neighbours.
 	if near:
 		_close[self] = away
@@ -460,6 +488,9 @@ func _pose() -> void:
 			ankle.y += LIFT * maxf(sin(step), 0.0) * _walk
 		if curl > 0.0:
 			var folded := Vector3(mirror * 0.13, -0.02, _made.hips[leg].z * 1.5 + 0.03)
+			if shedding:
+				# Each leg pushes slowly at the old skin, in its own time.
+				folded += Vector3(mirror * 0.035 * sin(t * 2.1 + float(leg) * 1.9), 0.03 * sin(t * 1.6 + float(leg) * 2.6), 0.0)
 			ankle = ankle.lerp(body * folded, curl)
 		var pole: Vector3 = body.basis.y.lerp(Vector3(mirror * 0.9, -0.45, 0.0), curl)
 		var knee: Vector3 = _knee(hip, ankle, _made.hips[leg].distance_to(_made.knees[leg]), _made.knees[leg].distance_to(rest), pole)
