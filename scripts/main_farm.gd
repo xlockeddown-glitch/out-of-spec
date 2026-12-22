@@ -1843,8 +1843,18 @@ func _build_hud(kind: String, why: String) -> String:
 	if why != "":
 		line += "  ·  " + why
 	else:
-		line += "  ·  Shift+Backspace repairs"
+		var repair: String = _repair_words()
+		if repair != "":
+			line += "  ·  " + repair
 	return line
+
+
+## The repair verb with the player's own key, as _build_remove_or_repair reads it: Shift held
+## with the take-down key. "" on a pad, which has no Shift, and with no key set.
+static func _repair_words() -> String:
+	if Controls.shown_pad() or Controls.key_label(&"build_remove") == "":
+		return ""
+	return "Shift+%s repairs" % Controls.prompt(&"build_remove")
 
 
 func _handle_build(event: InputEvent) -> void:
