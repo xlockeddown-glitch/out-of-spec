@@ -714,7 +714,7 @@ func test_the_controls_line_reads_the_keys_as_they_are_set() -> String:
 		InputMap.action_add_event(&"rover_till", event)
 	Controls.last_device = saved[0]
 	Controls.pad_present_override = saved[1]
-	if not plain.contains("Drive with W/A/S/D. Till the soil: Space. Get out: F. Tool roll: I."):
+	if not plain.contains("Drive with W, A, S and D. Till the soil: Space. Get out: F. Tool roll: I."):
 		return _end_with("With the usual keys the line is '%s'." % plain)
 	if not changed.contains("Till the soil: J.") or changed.contains("Space"):
 		return _end_with("With tilling on J the line is '%s'." % changed)

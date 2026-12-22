@@ -165,9 +165,14 @@ func test_the_dome_label_sits_on_the_dome_in_the_farm_scene() -> String:
 		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 			top = maxf(top, ((node as MeshInstance3D).transform * (node as MeshInstance3D).mesh.get_aabb()).end.y * scale_m)
 		model.free()
-		# Slice 444: on the glass, not above the top, where it hung under Bram's feet behind the dome.
-		if top < 5.0 or PlaceLabels.DOME_HEIGHT_M > top - 1.0 or PlaceLabels.DOME_HEIGHT_M < 2.0:
-			return "%s is %.1f m high and its label sits at %.1f m, not on the dome" % [file, top, PlaceLabels.DOME_HEIGHT_M]
+		# On the picture the name is on the glass, not above the top, where it hung under Bram's
+		# feet behind the dome. It hangs before the dome's front, so its own height says nothing.
+		var front: Vector2 = PlaceLabels.DOME_AT + PlaceLabels.DOME_FRONT
+		var seen: float = _on_screen(Vector3(front.x, PlaceLabels.DOME_HEIGHT_M, front.y)).y
+		var foot: float = _on_screen(Vector3(at.x, 0.0, at.z)).y
+		var cap: float = _on_screen(Vector3(at.x, top, at.z)).y
+		if top < 5.0 or seen > cap - 1.0 or seen < foot:
+			return "%s goes from %.1f to %.1f m on the picture and its label sits at %.1f m, not on the dome" % [file, foot, cap, seen]
 	return ""
 
 
