@@ -37,8 +37,8 @@ const SPELL_LENGTH_MIN: int = 60
 const SPELL_LENGTH_SPREAD: int = 61
 ## Finds farther than this from the rover are not shown in a white-out, in metres [PLACEHOLDER].
 const SEE_FINDS_M: float = 9.0
-## The fog's density in a white-out [PLACEHOLDER].
-const FOG_DENSITY: float = 0.06
+## How opaque a white-out's fog gets at its thickest, 0 to 1 (IceLook.set_whiteout_fog) [PLACEHOLDER].
+const FOG_DENSITY: float = 0.5
 const STUDS_PRICE_TEXT: String = "Ice studs"
 
 const WORDS: Dictionary = {
