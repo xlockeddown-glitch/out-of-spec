@@ -577,7 +577,7 @@ func _plain_hint() -> String:
 	if close != "":
 		return close
 	if _house_wing.placing():
-		return _house_wing._status.text
+		return _house_wing.words()
 	return "" if QuestsUI.other_panel_open(get_tree()) else _default_text
 
 

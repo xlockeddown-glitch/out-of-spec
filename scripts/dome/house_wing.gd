@@ -542,6 +542,9 @@ func _way_of(event: InputEvent) -> Vector2i:
 			return Vector2i.ZERO
 		var before: Vector2i = _stick_way
 		_stick_way = _way_of_stick()
+		# At rest for us is at rest: the action itself lets go later, and a worn stick may never get there.
+		if _stick_way == Vector2i.ZERO and _held_way == before:
+			_held_way = Vector2i.ZERO
 		return _stick_way if _stick_way != before else Vector2i.ZERO
 	for way: Vector2i in WAYS:
 		if event.is_action_pressed(WAYS[way]):

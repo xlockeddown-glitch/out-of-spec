@@ -261,7 +261,7 @@ func test_the_domes_bottom_line_rests_under_a_panel_and_speaks_for_the_house() -
 			Clickable.hovered = hovered
 			await _frames()
 			var wing: HouseWing = dome.get_node("HouseWing")
-			if not wing.placing() or label.text == "" or label.text != wing._status.text or label.text.contains("bench"):
+			if not wing.placing() or label.text == "" or label.text != wing.words() or label.text.contains("bench"):
 				return "While a piece is placed the line is the house's, got '%s'." % label.text
 		Clickable.hovered = null
 		(dome.get_node("HouseWing") as HouseWing).cancel_placement()

@@ -274,13 +274,14 @@ func test_a_held_way_goes_on() -> String:
 				button.pressed = false
 				Input.parse_input_event(button)
 			else:
-				_push(JOY_AXIS_LEFT_X, 0.0)
 				_push(JOY_AXIS_LEFT_Y, 0.0)
+				_push(JOY_AXIS_LEFT_X, 0.3)  # a worn stick rests a little off the middle
 			Input.flush_buffered_events()
 			wing._hold(HouseWing.HOLD_S * 2.0)
 			await _frames()
 			if wing._cell.x != from + 3:
 				return "%s: let go, it stops." % way
+		_push(JOY_AXIS_LEFT_X, 0.0)
 		return "")
 
 
