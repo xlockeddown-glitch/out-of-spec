@@ -96,6 +96,9 @@ func _ring_reaches_all(panel: Node, what: String) -> String:
 
 ## Runs `body` with the farm, the walkers and the rover's block put back after. `body` gets a holder node.
 func _on_a_farm(body: Callable) -> String:
+	# A press an earlier test never let go of would hide ours from the tab bar.
+	for action: StringName in [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_accept"]:
+		Input.action_release(action)
 	var held_out: Dictionary = CoopWalkers.out.duplicate(true)
 	var held_block: bool = RoverController.input_blocked
 	var holder := CanvasLayer.new()

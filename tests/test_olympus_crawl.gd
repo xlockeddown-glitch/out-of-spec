@@ -94,6 +94,7 @@ func test_the_hatch_goes_in_and_back_out() -> String:
 	var held_areas: Dictionary = GameState.walk_areas
 	var held_arrive: Transform3D = ZoneDepth.arrive_at
 	var held_pending: bool = ZoneDepth.arrive_pending
+	var held_zone: String = ZoneDepth.local_zone
 	var held_id: String = WalkAreaScene.area_id
 	GameState.walk_areas = {}
 	var root := (Engine.get_main_loop() as SceneTree).root
@@ -128,6 +129,7 @@ func test_the_hatch_goes_in_and_back_out() -> String:
 	GameState.walk_areas = held_areas
 	ZoneDepth.arrive_at = held_arrive
 	ZoneDepth.arrive_pending = held_pending
+	ZoneDepth.local_zone = held_zone
 	WalkAreaScene.area_id = held_id
 	return problem
 
