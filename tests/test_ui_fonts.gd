@@ -15,13 +15,18 @@ func test_every_shown_character_has_a_glyph() -> String:
 		var missing: String = _missing(font, used)
 		if missing != "":
 			return "%s has no glyph for %s" % [font, missing]
-	if _missing(ScopeTheme.body_font(), String.chr(0xE000)) == "":
-		return "the check does not see a missing glyph"
+	for font: Font in [ScopeTheme.display_font(), ScopeTheme.body_font()]:
+		if _missing(font, String.chr(0xE000)) == "":
+			return "the check does not see a glyph missing from %s" % font
 	return ""
 
 
 func test_readout_digits_are_one_width() -> String:
 	var font: Font = ScopeTheme.display_font()
+	# This font's digits are one width anyway: the feature is for one whose are not.
+	var tnum: int = TextServerManager.get_primary_interface().name_to_tag("tnum")
+	if (font as FontVariation).opentype_features.get(tnum, 0) != 1:
+		return "equal-width digits are not asked for"
 	for size: int in READOUT_SIZES:
 		var zero: float = font.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		for digit: int in range(1, 10):
@@ -29,6 +34,27 @@ func test_readout_digits_are_one_width() -> String:
 			if not is_equal_approx(width, zero):
 				return "digit %d is %s wide at size %d, 0 is %s" % [digit, width, size, zero]
 	return ""
+
+
+func test_the_pixel_font_is_drawn_unsmoothed_at_whole_sizes() -> String:
+	var file: FontFile = (ScopeTheme.display_font() as FontVariation).base_font as FontFile
+	if file.fixed_size != 25 or file.fixed_size_scale_mode != TextServer.FIXED_SIZE_SCALE_INTEGER_ONLY:
+		return "drawn at size %d, mode %d" % [file.fixed_size, file.fixed_size_scale_mode]
+	if file.antialiasing != TextServer.FONT_ANTIALIASING_NONE or file.hinting != TextServer.HINTING_NONE:
+		return "the pixel font is smoothed"
+	if file.subpixel_positioning != TextServer.SUBPIXEL_POSITIONING_DISABLED:
+		return "the pixel font sits between pixels"
+	return ""
+
+
+func test_a_missing_font_file_falls_back_to_the_engine_font() -> String:
+	var path: String = ScopeTheme.display_font_path
+	ScopeTheme.display_font_path = "res://assets/fonts/none.ttf"
+	ScopeTheme.reset()
+	var font: Font = ScopeTheme.display_font()
+	ScopeTheme.display_font_path = path
+	ScopeTheme.reset()
+	return "" if font == ThemeDB.fallback_font else "got %s" % font
 
 
 func test_keyboard_key_labels_fit_their_keys() -> String:

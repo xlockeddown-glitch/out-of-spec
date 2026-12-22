@@ -69,6 +69,8 @@ static var body_pixel_size: int = 0
 static var _theme: Theme
 static var _calibration_theme: Theme
 static var _calibration_fonts: Theme
+static var _display_font: Font
+static var _body_font: Font
 
 
 ## The shared theme, built on first use.
@@ -94,20 +96,16 @@ static func calibration_fonts() -> Theme:
 	return _calibration_fonts
 
 
-## A heading's size: the next whole multiple of the pixel size, so it never draws
-## smaller than asked. The pixel font's letters are short for their size.
-static func title_size(base: int) -> int:
-	if display_pixel_size <= 0:
-		return base
-	return ceili(float(base) / display_pixel_size) * display_pixel_size
-
-
 static func display_font() -> Font:
-	return _role_font(display_font_path, display_pixel_size)
+	if _display_font == null:
+		_display_font = _role_font(display_font_path, display_pixel_size)
+	return _display_font
 
 
 static func body_font() -> Font:
-	return _role_font(body_font_path, body_pixel_size)
+	if _body_font == null:
+		_body_font = _role_font(body_font_path, body_pixel_size)
+	return _body_font
 
 
 ## Forgets the built themes, so the next call reads the font paths again.
@@ -116,13 +114,19 @@ static func reset() -> void:
 	_theme = null
 	_calibration_theme = null
 	_calibration_fonts = null
+	_display_font = null
+	_body_font = null
 
 
 ## A role's font, with the engine's font behind it for characters it lacks.
 static func _role_font(path: String, pixel_size: int) -> Font:
 	if path == "":
 		return ThemeDB.fallback_font
-	var file: FontFile = (load(path) as FontFile).duplicate() as FontFile
+	var loaded: FontFile = (load(path) as FontFile) if ResourceLoader.exists(path) else null
+	if loaded == null:
+		push_warning("ScopeTheme: no font at %s, using the engine's" % path)
+		return ThemeDB.fallback_font
+	var file: FontFile = loaded.duplicate() as FontFile
 	# Pixel fonts stay sharp only unsmoothed.
 	file.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	file.hinting = TextServer.HINTING_NONE
