@@ -475,6 +475,101 @@ func test_the_same_for_a_lab_that_is_out_of_spec_itself() -> String:
 		return "" if go(farm, "label", "plain").ok and not OnBehalfCase.wall(farm).is_empty() else "The same end.")
 
 
+# --- The recovery jobs its stamp opens ------------------------------------------------------------------------
+
+## The label is on: the colony is returned to spec.
+static func finished(farm: Node) -> void:
+	offered(farm)
+	go(farm, "hear")
+	go(farm, "ref", "lab")
+	for id: String in RIGHT:
+		do_stop(farm, id)
+	go(farm, "label", "plain")
+
+
+static func recovery_ids() -> Array:
+	return (DataManager.get_value(&"economy", "jobs/recovery", []) as Array).map(func(one: Dictionary) -> String: return one.id)
+
+
+## The recovery jobs on the boards of the next `mornings`, each done on the day it is offered.
+static func recovery_round(farm: Node, mornings: int) -> Array:
+	var got: Array = []
+	for i: int in mornings:
+		GameClock.elapsed_days += 1.0
+		farm.refresh_job_board(today())
+		for offer: Dictionary in farm.job_board.filter(func(one: Dictionary) -> bool: return one.get("recovery", false)):
+			got.append(offer.id)
+			farm.job_log.append({ "recovery": offer.id })
+	return got
+
+
+func test_a_clean_lab_gets_the_recovery_jobs_once() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		offered(farm)
+		go(farm, "hear")
+		go(farm, "ref", "lab")
+		for id: String in RIGHT:
+			do_stop(farm, id)
+		if farm.on_behalf_stage != "worked" or not recovery_round(farm, 2).is_empty():
+			return "Not before the label is on."
+		go(farm, "label", "plain")
+		if RecoveryChain.stamp_day(farm) != -1 or RecoveryChain.certificate_day(farm) != -1 or farm.recal_stage != "":
+			return "The lab itself has returned from nowhere: %s" % farm.recal_state
+		var got: Array = recovery_round(farm, recovery_ids().size() + 3)
+		return "" if got == recovery_ids() and got.size() == 3 else "Each of them, one a morning, and then no more: %s" % [got])
+
+
+func test_the_long_recals_own_stamp_still_opens_them() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		offered(farm)
+		farm.recal_state.stamps = [9]
+		if farm.on_behalf_stage != "offered" or recovery_round(farm, 6) != recovery_ids():
+			return "With the lab's own stamp and nothing done for the colony."
+		return "")
+
+
+func test_both_stamps_give_one_round() -> String:
+	for own_first: bool in [true, false]:
+		var why: String = _with_farm(func(farm: Node) -> String:
+			var own: Callable = func() -> void: farm.recal_state.stamps = [today()]
+			offered(farm)
+			var got: Array = []
+			for first: bool in [true, false]:
+				if first == own_first:
+					own.call()
+				else:
+					finished(farm)
+				got.append_array(recovery_round(farm, 2 if first else 6))
+			return "" if got == recovery_ids() and farm.on_behalf_stage == "done" else "The lab's own first, %s: %s" % [own_first, got])
+		if why != "":
+			return why
+	return ""
+
+
+## Nobody came, so the colony isn't returned to spec by this lab.
+func test_a_tidied_end_opens_nothing() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		offered(farm)
+		OnBehalfCase.dawn(farm, 21 + int(OnBehalfCase.num("MORNINGS")))
+		return "" if farm.on_behalf_stage == "tidied" and recovery_round(farm, 3).is_empty() else "At '%s'." % farm.on_behalf_stage)
+
+
+## A save from before its stamp opened them has no more in it than the stamp.
+func test_an_old_save_already_done_gets_them_from_the_next_morning() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		finished(farm)
+		Base.set_day(60)
+		farm.job_board.clear()
+		var kept: Dictionary = farm.certainty_state.duplicate(true)
+		var why: String = Base.new()._reload(farm)
+		if why != "" or farm.certainty_state != kept or farm.on_behalf_stage != "done":
+			return "It loads as it was: %s" % why
+		if recovery_round(farm, 1) != [recovery_ids()[0]]:
+			return "The first is on the next morning's board."
+		why = Base.new()._reload(farm)
+		return "" if why == "" and recovery_round(farm, 6) == recovery_ids().slice(1) else "And after another load only the rest: %s" % why)
+
+
 # --- Saves and words -------------------------------------------------------------------------------------------
 
 func test_saves_at_every_stage_and_no_bad_ones() -> String:
