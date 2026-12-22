@@ -42,6 +42,8 @@ func test_a_look_says_who_she_is() -> String:
 			for word: String in [SpecialPets.title(id), str(SpecialPets.row(id)["scientific"]), str(SpecialPets.row(id)["home"]), "Bought by you on day 62."]:
 				if not hint.text.contains(word):
 					return "%s: '%s' lacks '%s'." % [id, hint.text, word]
+			if dome.closeup.tank_shown() != ShowTanks.inspect_of(row.tanks[id]):
+				return "%s: a click brings the camera up to her." % id
 		return "")
 
 

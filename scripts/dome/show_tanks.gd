@@ -26,18 +26,15 @@ const CEILING_Y: float = 6.2
 var tanks: Dictionary[String, Node3D] = {}
 
 
-## Hangs them in `dome`. A look says its words through `say`.
-static func hang(dome: Node3D, say: Callable) -> void:
+## Hangs them in `dome`. A look says its words through `say`, and brings the camera up to her.
+static func hang(dome: Node3D, say: Callable, closeup: TankCloseup) -> void:
 	var made := ShowTanks.new()
 	made.name = "ShowTanks"
 	dome.add_child(made)
 	made.said.connect(say)
-	# The closer look at a tank (TankCloseup), once the dome has one.
-	var closeup: Variant = dome.get(&"closeup")
-	if closeup is Object and (closeup as Object).has_method(&"watch"):
-		for id: String in made.tanks:
-			var tank: ShowTank = made.tanks[id].get_node("ShowTank")
-			closeup.call(&"watch", inspect_of(made.tanks[id]), tank, [tank.spider] as Array[Node3D])
+	for id: String in made.tanks:
+		var tank: ShowTank = made.tanks[id].get_node("ShowTank")
+		closeup.watch(inspect_of(made.tanks[id]), tank, [tank.spider])
 
 
 static func inspect_of(holder: Node3D) -> Clickable:
