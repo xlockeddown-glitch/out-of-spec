@@ -20,6 +20,7 @@ var _bag_mode: bool = false
 var _bar: FishingBar
 var _title: Label
 var _info: Label
+var _water: Label  # the river's season and storm; hidden at any other water
 var _track: Control
 var _again: Button
 var _close: Button
@@ -120,7 +121,7 @@ func _build_log(column: VBoxContainer) -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(rows)
 	for line: Dictionary in Fishing.log_lines(GameState, player):
-		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if bool(line["known"]) else "???", ScopeTheme.CARD_INK if bool(line["known"]) else ScopeTheme.CARD_INK_MUTED, 18)
+		var label := ScopeTheme.label("%s   %s" % [line["name"], line["text"]] if line["name"] != line["text"] else "???", ScopeTheme.CARD_INK if bool(line["known"]) else ScopeTheme.CARD_INK_MUTED, 18)
 		rows.add_child(label)
 
 
@@ -289,6 +290,8 @@ func _refill(said: String = "") -> void:
 
 func _build_bar(column: VBoxContainer) -> void:
 	_title.text = Fishing.spot_name(_spot).to_upper()
+	_water = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, 18)
+	column.add_child(_water)
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
 	column.add_child(_info)
 	_track = Control.new()
@@ -327,6 +330,8 @@ func _cast() -> void:
 	_again.visible = false
 	_playing = false
 	_info.text = "Waiting for a bite..."
+	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
+	_water.visible = _water.text != ""
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
 	if not is_inside_tree():
 		return
@@ -398,7 +403,6 @@ func _focus_next() -> void:
 		if node is FishingUI and ((node as FishingUI)._log_mode or (node as FishingUI)._bag_mode):
 			return  # The catch log or the bag is open over this panel.
 	(_again if _again.visible else _close).grab_focus()
-
 
 
 ## The log or the bag is up; when it closes the pad comes back here.

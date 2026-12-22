@@ -102,6 +102,38 @@
       "strength": 0,
       "friendship": 1,
       "reason": "A kind thought."
+    },
+    {
+      "on": "season",
+      "is": "spring",
+      "mood": "cheerful",
+      "strength": 40,
+      "friendship": 0,
+      "reason": "The melt came down overnight. New water, new fish."
+    },
+    {
+      "on": "season",
+      "is": "summer",
+      "mood": "cheerful",
+      "strength": 40,
+      "friendship": 0,
+      "reason": "The river warmed up. The fish have swapped over."
+    },
+    {
+      "on": "season",
+      "is": "autumn",
+      "mood": "cheerful",
+      "strength": 40,
+      "friendship": 0,
+      "reason": "The river turned this morning. Something copper went past."
+    },
+    {
+      "on": "season",
+      "is": "winter",
+      "mood": "cheerful",
+      "strength": 40,
+      "friendship": 0,
+      "reason": "The water went slow overnight. The winter fish are in."
     }
   ],
   "choices": [

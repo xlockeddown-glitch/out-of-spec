@@ -201,6 +201,34 @@ func test_todays_order_can_be_caught_pays_more_and_moves_on() -> String:
 	return _done(gs, problems)
 
 
+## Over a year on ten farms, at three levels: the kind asked for bites somewhere that day, whatever the weather.
+func test_todays_order_is_in_season_and_never_waits_for_a_storm() -> String:
+	var problems: Array[String] = []
+	var gs: GameStateScript = _farm()
+	var seasonal: Dictionary = {}
+	for level: int in [1, 10, 30]:
+		gs.player_skill_xp[HOST] = { "fishing": gs.xp_for_level(level) }
+		for world_seed: int in range(1, 11):
+			gs.set_world_seed(world_seed)
+			for day: int in range(1, 29):
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
+				var order: String = Fishing.todays_order(gs, HOST)
+				var today: Dictionary = { "season": String(Weather.season_for_day(day)), "storm": false }
+				if not Fishing.spot_ids().any(func(spot: StringName) -> bool: return order in Fishing.eligible(String(spot), level, today)):
+					problems.append("Day %d of seed %d wants '%s' from level %d." % [day, world_seed, order, level])
+				if Fishing.species(order).has("seasons"):
+					seasonal[order] = true
+	if seasonal.size() < 3:
+		problems.append("Seasonal fish are hardly ever wanted: %s" % [seasonal.keys()])
+	gs.player_skill_xp[HOST] = { "fishing": gs.xp_for_level(60) }
+	_give(gs, HOST, "dust_wake_skimmer")
+	for day: int in range(1, 29):
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
+		if Fishing.can_be_ordered(gs, HOST, "dust_wake_skimmer"):
+			problems.append("The order may never ask for a storm fish.")
+	return _done(gs, problems.slice(0, 6))
+
+
 func test_rick_pays_more_for_river_fish_at_the_pump_house() -> String:
 	var problems: Array[String] = []
 	var gs: GameStateScript = _farm()
