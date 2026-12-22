@@ -60,6 +60,10 @@ static var _delta: Dictionary[Vector2i, bool] = {}
 static var _delta_seed: int = 0
 static var _delta_ready: bool = false
 static var _weights_by_biome: Dictionary[StringName, Dictionary] = {}
+## props() for the latest seed only, forgotten with the masks it is worked out from.
+static var _kept: Array[Dictionary] = []
+static var _kept_seed: int = 0
+static var _kept_ready: bool = false
 
 var _meshes: Dictionary[StringName, Mesh] = {}
 var _props_at: Dictionary[Vector2i, PackedInt32Array] = {}
@@ -172,6 +176,16 @@ static func reset() -> void:
 	_delta_ready = false
 	_weights_by_biome.clear()
 	_anchor_ready = false
+	forget_props()
+
+
+## Drops every list worked out from the masks. EnvScatter.reset() asks for it too, as big props
+## keep off its spots and road edges keep off big props.
+static func forget_props() -> void:
+	_kept = []
+	_kept_ready = false
+	BigScatter.reset()
+	RoadEdges.reset()
 
 
 ## Small scatter clearance, including the Lab Quarter's visual dressing.
@@ -274,6 +288,7 @@ static func _seed_delta(world_seed: int) -> Dictionary[Vector2i, bool]:
 ## rough, `_drive_clear` only ground past the rover drive limit (a subset of it).
 ## Nothing here may read a world seed: the sets are built once (see `_layout_cells`).
 static func _build_fixed() -> void:
+	var truck_way: Dictionary[Vector2i, bool] = CoffeeTruck.lane_cells()  # slice 425
 	var blocked: Dictionary[Vector2i, bool] = {}
 	var plot: float = BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M
 	_mark_box(blocked, Vector2.ZERO, Vector2.ONE * plot)
@@ -290,8 +305,8 @@ static func _build_fixed() -> void:
 			if blocked.has(cell):
 				continue
 			# Slice 334: a station plaza is kept clear of props like a road.
-			# So are the river, its ford and the banks beside them.
-			if BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or WestRiver.is_near(cell):
+			# So are the river, its ford and the banks beside them, and the coffee truck's way.
+			if truck_way.has(cell) or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or WestRiver.is_near(cell):
 				blocked[cell] = true
 				drive[cell] = true
 			elif _rough_ground(cell):
@@ -343,7 +358,8 @@ static func _mark_dressings(blocked: Dictionary[Vector2i, bool]) -> void:
 	for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
 			BasaltDressing.landmark_footprints(SMALL_BASALT_LANE), FarmYard.landmark_footprints(),
 			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
-			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
+			QuietHouseDoor.landmark_footprints()]:
 		_mark_footprints(blocked, feet)
 	for box: Vector4 in LandingDressing.parts().values():
 		_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
@@ -569,13 +585,21 @@ static func _footprint_cells(ticks: Vector2i, half: Vector2i) -> Array[Vector2i]
 	return cells
 
 
+## The props are shared by every caller and read-only; the list is the caller's own.
 static func props(world_seed: int) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var edge: int = _floor_div(Terrain.HALF_M, CELL_M)
-	for z: int in range(-edge, edge):
-		for x: int in range(-edge, edge):
-			out.append_array(cell_props(world_seed, x, z))
-	return out
+	if not _kept_ready or _kept_seed != world_seed:
+		var out: Array[Dictionary] = []
+		var edge: int = _floor_div(Terrain.HALF_M, CELL_M)
+		for z: int in range(-edge, edge):
+			for x: int in range(-edge, edge):
+				out.append_array(cell_props(world_seed, x, z))
+		for prop: Dictionary in out:
+			(prop["cells"] as Array).make_read_only()
+			prop.make_read_only()
+		_kept = out
+		_kept_seed = world_seed
+		_kept_ready = true
+	return _kept.duplicate()
 
 
 static func signature(list: Array[Dictionary]) -> int:
@@ -796,8 +820,13 @@ func _mesh_of(kind: StringName) -> Mesh:
 	if soft != null:
 		_meshes[kind] = soft
 		return soft
-	var mesh: PrimitiveMesh
+	var mesh: Mesh
 	match recipe[0]:
+		# Plants, dirt and ice are cubes like the models beside them. Glass keeps its sharp faces.
+		Shape.CYLINDER when kind == &"scrub" and not CuteLook.enabled():
+			mesh = VoxelShapes.stub(size, 0.6)
+		Shape.PRISM when kind != &"glass_shard" and not CuteLook.enabled():
+			mesh = VoxelShapes.ridge(size)
 		Shape.PRISM when cute_shard:
 			var pebble := SphereMesh.new()
 			pebble.radius = minf(size.x, size.z) * 0.5
@@ -825,7 +854,7 @@ func _mesh_of(kind: StringName) -> Mesh:
 	material.vertex_color_use_as_albedo = not cute_shard
 	if cute_shard:
 		material.albedo_color = Color("#A094C6")
-	mesh.material = material
+	mesh.surface_set_material(0, material)
 	_meshes[key] = mesh
 	return mesh
 

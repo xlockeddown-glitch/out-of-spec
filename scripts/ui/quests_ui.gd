@@ -24,9 +24,13 @@ const NEW_TAG: String = "NEW"
 const PINNED_TAG: String = "PINNED"
 ## [PLACEHOLDER] Hint at the top of the quest list.
 const PIN_HINT: String = "Press %s on a quest to pin it."
+## [PLACEHOLDER] The switch for the pinned quest's arrow on the farm (QuestGuide).
+const WAY_ON: String = "SHOW THE WAY: ON"
+const WAY_OFF: String = "SHOW THE WAY: OFF"
 
 var _rows: VBoxContainer
 var _close_button: Button
+var _way_button: Button
 ## What had the focus when the view opened: it gets it back.
 var _focus_before: Control
 ## The open rows the list showed last.
@@ -54,7 +58,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 30)
+	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
 	column.add_child(header)
 	var glass := PanelContainer.new()
@@ -73,11 +77,22 @@ func _ready() -> void:
 	_close_button = Button.new()
 	_close_button.text = "CLOSE  (%s or %s)" % [Controls.key_label(&"open_quests"), Controls.key_label(&"ui_cancel")]
 	_close_button.add_theme_font_size_override(&"font_size", 22)
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
 	_close_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
-	column.add_child(_close_button)
+	var foot := HBoxContainer.new()
+	column.add_child(foot)
+	_way_button = Button.new()
+	_way_button.name = &"ShowTheWay"
+	_way_button.text = WAY_ON if GameSettings.show_the_way() else WAY_OFF
+	_way_button.add_theme_font_size_override(&"font_size", 22)
+	_way_button.pressed.connect(_on_way_pressed)
+	foot.add_child(_way_button)
+	foot.add_child(_close_button)
+	# By hand: the search by position finds a card of the list first.
+	_close_button.focus_neighbor_left = _close_button.get_path_to(_way_button)
+	_way_button.focus_neighbor_right = _way_button.get_path_to(_close_button)
 	GameState.quests_changed.connect(_on_changed)
 	GameState.tractor_job_changed.connect(_on_changed)
 	# The contract's run is a count the list shows.
@@ -146,6 +161,11 @@ func _on_changed() -> void:
 		_refresh()
 
 
+func _on_way_pressed() -> void:
+	GameSettings.set_show_the_way(not GameSettings.show_the_way())
+	_way_button.text = WAY_ON if GameSettings.show_the_way() else WAY_OFF
+
+
 func _refresh() -> void:
 	# A rebuild must not strand a pad: remember which stop had the focus.
 	var focused: int = -1
@@ -206,9 +226,11 @@ func _refresh() -> void:
 	# last stop) are joined by hand: the search by position would not find them.
 	if now.is_empty():
 		_close_button.focus_neighbor_top = NodePath()
+		_way_button.focus_neighbor_top = NodePath()
 	else:
 		var last: Control = now[now.size() - 1] as Control
 		_close_button.focus_neighbor_top = _close_button.get_path_to(last)
+		_way_button.focus_neighbor_top = _way_button.get_path_to(last)
 		last.focus_neighbor_bottom = last.get_path_to(_close_button)
 	if focused >= 0:
 		var target: Control = null

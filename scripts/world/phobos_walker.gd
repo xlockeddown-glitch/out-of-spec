@@ -1,11 +1,12 @@
 class_name PhobosWalker
 extends CharacterBody3D
 ## This screen's player on foot on a moon: a flat deck, so no terrain, no water and no
-## rover. It is not sent to the farm's walkers: nobody on the farm sees it (the farm
-## shows only those on the farm). On a moon it has the moon's low gravity (MoonGravity):
+## rover. Nobody on the farm sees it (the farm shows only those on the farm); on a moon
+## MoonWalkers says where it stands, so friends in the same room see it.
+## On a moon it has the moon's low gravity (MoonGravity):
 ## each step is a small hop, a jump carries it past its mark and in the air it steers
 ## only a little. With the tether on it walks flat steps, cannot jump and steers fully. All of that is
-## local to this screen; nothing here is saved or sent.
+## local to this screen; nothing here is saved, and this class sends nothing itself.
 
 const SPEED_MPS: float = Walker.SPEED_MPS
 ## The deck's edge, from its middle [PLACEHOLDER].

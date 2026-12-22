@@ -18,7 +18,7 @@
   "_taming_note": "[PLACEHOLDER] Taming XP amounts and activity tiers. Species have their own taming requirements, and each optional help unlocks at its training tier.",
   "skill_groups": ["Lab", "Farm", "Field", "On foot", "Craft", "Social"],
   "skills": [
-    { "id": "calibration", "display_name": "Calibration", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 50, "source": "calibrate_player" }, { "min_level": 1, "xp": 25, "source": "calibrate_found_oot" }, { "min_level": 1, "xp": 25, "source": "calibrate_robot_player" }, { "min_level": 1, "xp": 0.5, "source": "job_done" }, { "min_level": 1, "xp": 5, "source": "weigh_belt_sample" }, { "min_level": 1, "xp": 5, "source": "log_dose_badge" }, { "min_level": 1, "xp": 5, "source": "take_moon_core"  } ],
+    { "id": "calibration", "display_name": "Calibration", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 50, "source": "calibrate_player" }, { "min_level": 1, "xp": 25, "source": "calibrate_found_oot" }, { "min_level": 1, "xp": 25, "source": "calibrate_robot_player" }, { "min_level": 1, "xp": 25, "source": "reject_proposal" }, { "min_level": 1, "xp": 0.5, "source": "job_done" }, { "min_level": 1, "xp": 5, "source": "weigh_belt_sample" }, { "min_level": 1, "xp": 5, "source": "log_dose_badge" }, { "min_level": 1, "xp": 5, "source": "take_moon_core"  } ],
       "description": "Calibrating instruments on the bench: faster work and a smaller as-left error.",
       "milestones": [
         { "level": 10, "text": "Bench time −18 %, as-left error −11 %; the robots' CALIBRATE card needs Calibration 10." },
@@ -633,6 +633,7 @@
     { "id": "commission_robot", "skill": "robotics", "xp": 125, "how": "commission robots" },
     { "id": "robot_job", "skill": "robotics", "xp": 5, "how": "have robots do jobs" },
     { "id": "calibrate_robot", "skill": "robotics", "xp": 25, "how": "calibrate robots" },
+    { "id": "reject_proposal", "skill": "calibration", "xp": 25, "how": "reject a robot's bad calibration proposal" },
     { "id": "service_wheels", "skill": "robotics", "xp": 25, "how": "service the wheels" },
     { "id": "calibrate_robot_player", "skill": "calibration", "xp": 25, "how": "calibrate robots" },
     { "id": "job_done", "skill": "calibration", "xp": 0.5, "per": "credit paid", "how": "finish paid jobs" },
@@ -756,7 +757,7 @@
   ],
   "lab_level": { "size_xp": { "small": 1, "medium": 3, "large": 8 }, "provisional_gap_share": 0.75 },
   "lab_gates": [
-    { "id": "daily_asks", "level": 3, "opens": "Daily asks on the Kestrel", "needs": "set in data/quests.json, which must say the same level" },
+    { "id": "daily_asks", "level": 3, "opens": "Daily asks on the Kestrel" },
     { "id": "tier1", "level": 5, "opens": "Tier 1 standards", "needs": "one clean audit on file" },
     { "id": "lava_tubes_warning", "level": 5, "opens": "The Lava Tubes warning (the tunnels stay open to everyone)", "built": true },
     { "id": "certificate_wall", "level": 8, "opens": "Certificate wall", "built": true },
@@ -788,7 +789,7 @@
     { "id": "accredited_jobs", "level": 45, "opens": "Accredited jobs", "needs": "Accredited credibility", "band": "Accredited" },
     { "id": "deimos_deep", "level": 45, "opens": "Deimos deep stores", "needs": "a trip to Deimos", "built": true },
     { "id": "relay_dish", "level": 48, "opens": "The relay dish", "needs": "Orbital Silk-Spinner reticle silk", "built": true, "beat": true },
-    { "id": "master_audit", "level": 52, "opens": "The master audit", "needs": "Accredited credibility", "built": true, "beat": true },
+    { "id": "master_audit", "level": 52, "opens": "The master audit", "needs": "Trusted credibility and a run of clean audits", "built": true, "beat": true },
     { "id": "intrinsic_silk_contract", "level": 56, "opens": "The intrinsic silk contract", "needs": "the master audit passed", "built": true, "beat": true },
     { "id": "valles_deep", "level": 56, "opens": "Valles Marineris deep canyon", "needs": "the Valles Marineris hatch down from depth 2", "built": true },
     { "id": "larder", "level": 60, "opens": "The Larder", "needs": "an Orbital Silk-Spinner colony crated for Phobos", "built": true, "beat": true },

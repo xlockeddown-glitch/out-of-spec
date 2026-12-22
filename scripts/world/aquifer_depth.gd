@@ -17,9 +17,9 @@ extends RefCounted
 ## a hatch down from every depth but the last, lifts at depths 3 and 6 (`FloodedAquifer`),
 ## depths 4 to 6 behind `aquifer_deep`, and pools/valves stored by depth (`storage_id`), so
 ## draining a pool on depth 2 leaves depth 5 wet. The Aquifer camp (`Camp.CELLS`) and Vance's
-## `the_sump_sample` quest (`data/quests.json`) are built.
-## Not built here (later PRs): Vance's `dry_boots` quest, walkers in the Aquifer, and the
-## time cost of pressure drops or a find drifting to the floor.
+## `the_sump_sample` and `dry_boots` quests (`data/quests.json`) are built.
+## Not built here (later PRs): walkers in the Aquifer, and the time cost of pressure drops
+## or a find drifting to the floor.
 
 const ZONE: String = "flooded_aquifer"
 ## Six depths below the hub, as the Lava Tubes [PLACEHOLDER]: lifts at 3 and 6, and 4 to 6
@@ -77,6 +77,9 @@ const CASE: String = "case"
 const CASE_BLOCK_REPLY: String = "The case holds a gauge block your set was missing."
 const WET_PACK_SPOILED_TEXT: String = "Your pack got wet wading. One camp ration spoiled."
 const WET_PACK_TEXT: String = "Your pack got wet wading."
+## What a find taken from past a drained deep pool is counted under in
+## GameState.action_counts, for who took it (Vance's Dry Boots reads it, with no XP).
+const DRY_CROSSING_COUNT: String = "cross_drained_pool"
 ## What a find is, by kind, and what it pays [PLACEHOLDER].
 const KINDS: Array[String] = ["water", "water", "brine", "gear", "gear"]
 ## The deep depths (4 to 6) add the sealed gauge-block case (docs/design/zones.md) to the kinds.
@@ -561,7 +564,31 @@ static func wades_to(layout_data: Dictionary, from_cell: Vector2i, find_cell: Ve
 	return not find_cell in ZoneDepth.reachable(dry_grid, from_cell)
 
 
+## True when `find_cell` can be reached from the way in only because the pump drained a
+## deep pool today: reachable on `layout_data`'s grid as it stands, and not with the drained
+## deep pools full again. A drained shallow pool never counts: it could be waded.
+static func crosses_drained_pool(layout_data: Dictionary, find_cell: Vector2i) -> bool:
+	var grid: PackedStringArray = layout_data.get("grid", PackedStringArray())
+	var start: Vector2i = layout_data.get("start", ZoneDepth.START_CELL)
+	if grid.is_empty() or not find_cell in ZoneDepth.reachable(grid, start):
+		return false
+	var drained: Array[Dictionary] = []
+	for pool: Variant in layout_data.get("pools", []):
+		if pool is Dictionary and is_deep(pool) and bool(pool.get("drained", false)):
+			drained.append(pool)
+	return not find_cell in ZoneDepth.reachable(_with_water(grid, drained), start)
+
+
 static func _without_shallow_pools(grid: PackedStringArray, pools: Array) -> PackedStringArray:
+	var standing: Array[Dictionary] = []
+	for pool: Variant in pools:
+		if pool is Dictionary and is_shallow(pool) and not bool(pool.get("drained", false)):
+			standing.append(pool)
+	return _with_water(grid, standing)
+
+
+## `grid` with every cell of `pools` as water.
+static func _with_water(grid: PackedStringArray, pools: Array[Dictionary]) -> PackedStringArray:
 	var cells: Array = []
 	for y: int in grid.size():
 		var row: Array = []
@@ -569,13 +596,12 @@ static func _without_shallow_pools(grid: PackedStringArray, pools: Array) -> Pac
 		for x: int in grid[y].length():
 			row[x] = grid[y][x]
 		cells.append(row)
-	for pool: Variant in pools:
-		if pool is Dictionary and is_shallow(pool) and not bool(pool.get("drained", false)):
-			var rect: Rect2i = pool["rect"]
-			for y: int in range(rect.position.y, rect.end.y):
-				for x: int in range(rect.position.x, rect.end.x):
-					if y >= 0 and y < cells.size() and x >= 0 and x < (cells[y] as Array).size():
-						cells[y][x] = "w"
+	for pool: Dictionary in pools:
+		var rect: Rect2i = pool["rect"]
+		for y: int in range(rect.position.y, rect.end.y):
+			for x: int in range(rect.position.x, rect.end.x):
+				if y >= 0 and y < cells.size() and x >= 0 and x < (cells[y] as Array).size():
+					cells[y][x] = "w"
 	return _join(cells)
 
 

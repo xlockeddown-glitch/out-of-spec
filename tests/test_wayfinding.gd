@@ -62,17 +62,27 @@ func test_line_gives_name_distance_and_direction() -> String:
 	return ""
 
 
-func test_errand_line_only_on_run_and_pick_up_steps() -> String:
+func test_errand_line_only_on_the_way_out_with_show_the_way_off() -> String:
+	GameSettings.set_show_the_way(true)
+	if PlaceBearing.errand_line(GameState.TRACTOR_JOB_RUN, true, Vector2.ZERO, GameState.tractor_errand_at()) != "":
+		return "The arrow gives the distance: the line should be away"
+	GameSettings.set_show_the_way(false)
+	var problem: String = _errand_line_problem()
+	GameSettings.set_show_the_way(true)
+	return problem
+
+
+func _errand_line_problem() -> String:
 	var gs: Node = GameState
 	var from := Vector2.ZERO
 	var pad: Vector2 = gs.tractor_errand_at()
 	if pad != StationLayout.FIELD_CAL_PAD:
 		return "The errand place is %s, want the field cal pad" % pad
-	var want: String = PlaceBearing.line(PlaceBearing.ERRAND_LABEL, from, pad)
-	if not want.begins_with("Field cal pad: ") or not want.contains(" m "):
+	var want: String = "Field cal pad: %d m" % roundi(from.distance_to(pad))
+	if want == "Field cal pad: 0 m":
 		return "The errand line reads '%s'" % want
 	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE + 1):
-		var shows: bool = job == gs.TRACTOR_JOB_RUN or job == gs.TRACTOR_JOB_PICK_UP
+		var shows: bool = job <= gs.TRACTOR_JOB_PICK_UP
 		var got: String = PlaceBearing.errand_line(job, true, from, pad)
 		if got != (want if shows else ""):
 			return "Job step %d gives '%s', want '%s'" % [job, got, want if shows else ""]
@@ -89,23 +99,34 @@ func test_errand_line_replaces_only_the_rover_distance_caption() -> String:
 	var away: String = "%s 12 m away." % FarmWalkers.AWAY_PREFIX
 	if away != "On foot. The rover is 12 m away.":
 		return "The rover-distance caption changed: '%s'" % away
-	if not PlaceBearing.drops_caption("Field cal pad: 33 m NE", away):
-		return "The rover distance should step aside while the errand line shows"
-	if PlaceBearing.drops_caption("", away):
-		return "The rover distance should stay when no errand line shows"
-	if PlaceBearing.drops_caption("Field cal pad: 33 m NE", GameState.TRACTOR_LOCK_TEXT):
-		return "Only the rover-distance caption steps aside"
+	var gs: Node = GameState
+	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE):
+		if not PlaceBearing.drops_caption(job, true, away):
+			return "The rover distance should step aside at errand step %d" % job
+	if PlaceBearing.drops_caption(gs.TRACTOR_JOB_DONE, true, away) or PlaceBearing.drops_caption(gs.TRACTOR_JOB_RUN, false, away):
+		return "The rover distance should stay with no errand, and for a guest"
+	if PlaceBearing.drops_caption(gs.TRACTOR_JOB_RUN, true, gs.TRACTOR_LOCK_TEXT) or not PlaceBearing.drops_caption(gs.TRACTOR_JOB_FIT, true, gs.TRACTOR_LOCK_TEXT):
+		return "What the tractor lacks should be said until the part is in hand"
 	return ""
 
 
-func test_place_labels_name_the_five_landmarks_at_their_spots() -> String:
+func test_place_labels_name_every_landmark_plaza_and_the_dome_at_their_spots() -> String:
 	var want: Dictionary[String, Vector2] = {
 		"FIELD CAL PAD": StationLayout.FIELD_CAL_PAD,
 		"BADLANDS": BiomeData.marker(&"badlands"),
 		"LANDING GANTRY": Vector2(0.0, LandingDressing.GANTRY_Z_M),
 		"BRAM'S STALL": StationLayout.site_at("bram_bay"),
 		"RIVER PUMP": RiverPumpSite.HOUSE_AT,
+		"DOME": Vector2(22.5, 11.0),
+		"STATION SQUARE": Vector2(6.0, 32.0),
+		"SCIENCE PLAZA": Vector2(-40.0, -60.0),
+		"WORKS YARD": Vector2(6.0, -43.0),
+		"MARKET SQUARE": Vector2(-14.0, 88.0),
+		"EAST POST": Vector2(90.0, 28.0),
 	}
+	# A plaza added to the layout data gets its name without a change here.
+	for plaza: Dictionary in StationLayout.plazas():
+		want[str(plaza["name"]).to_upper()] = StationLayout.point(plaza["at"])
 	var entries: Array[Dictionary] = PlaceLabels.entries()
 	if entries.size() != want.size():
 		return "%d entries, want %d" % [entries.size(), want.size()]
@@ -125,6 +146,128 @@ func test_place_labels_name_the_five_landmarks_at_their_spots() -> String:
 	var bram: Vector2 = StationLayout.site_at("bram_bay")
 	if bram.distance_to(Vector2(16.0, -2.0)) > 8.0:
 		return "Bram's label at %s is not by his bay at (16, -2)" % bram
+	return ""
+
+
+func test_the_dome_label_sits_on_the_dome_in_the_farm_scene() -> String:
+	var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	var airlock := farm.get_node("WorldView/WorldViewport/World/Airlock") as Node3D
+	var lab := airlock.get_node("Lab") as Node3D
+	var at: Vector3 = airlock.transform * lab.position
+	var scale_m: float = float(lab.get(&"model_scale"))
+	var path: String = str(lab.get(&"model_path"))
+	farm.free()
+	if Vector2(at.x, at.z).distance_to(PlaceLabels.DOME_AT) > 0.1:
+		return "The dome stands at %s, its label at %s" % [at, PlaceLabels.DOME_AT]
+	for file: String in [path, "res://assets/voxels_cute/" + path.get_file()]:
+		var model: Node = (load(file) as PackedScene).instantiate()
+		var top: float = 0.0
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			top = maxf(top, ((node as MeshInstance3D).transform * (node as MeshInstance3D).mesh.get_aabb()).end.y * scale_m)
+		model.free()
+		# On the picture the name is on the glass, not above the top, where it hung under Bram's
+		# feet behind the dome. It hangs before the dome's front, so its own height says nothing.
+		var front: Vector2 = PlaceLabels.DOME_AT + PlaceLabels.DOME_FRONT
+		var seen: float = _on_screen(Vector3(front.x, PlaceLabels.DOME_HEIGHT_M, front.y)).y
+		var foot: float = _on_screen(Vector3(at.x, 0.0, at.z)).y
+		var cap: float = _on_screen(Vector3(at.x, top, at.z)).y
+		if top < 5.0 or seen > cap - 1.0 or seen < foot:
+			return "%s goes from %.1f to %.1f m on the picture and its label sits at %.1f m, not on the dome" % [file, foot, cap, seen]
+	return ""
+
+
+## Where `at` lands on the farm camera's picture (m right, m up): IsoCamera is orthographic at a fixed angle.
+func _on_screen(at: Vector3) -> Vector2:
+	var camera := IsoCamera.new()
+	var turned := Basis.from_euler(Vector3(deg_to_rad(camera.pitch_deg), deg_to_rad(camera.yaw_deg), 0.0))
+	camera.free()
+	return Vector2(at.dot(turned.x), at.dot(turned.y))
+
+
+## The box a floating label's `text` fills on that picture, sized as VerbPrompt sizes it.
+func _label_box(text: String, at: Vector3) -> Rect2:
+	var camera := IsoCamera.new()
+	var glyph_m: float = TunnelLook.LABEL_FONT_SIZE * TunnelLook.LABEL_PIXEL_SIZE * clampf(camera.ortho_size_m / LabelZoom.REF_ORTHO_M, 1.0, LabelZoom.MAX_SCALE)
+	camera.free()
+	var lines: PackedStringArray = text.split("\n")
+	var longest: int = 0
+	for line: String in lines:
+		longest = maxi(longest, line.length())
+	var size := Vector2(longest * 0.6, lines.size() * 1.2) * glyph_m
+	return Rect2(_on_screen(at) - size * 0.5, size)
+
+
+## The iced coffee truck's own shape is measured, parked at each plaza it stops at.
+func test_a_plaza_name_floats_clear_of_the_coffee_truck_parked_there() -> String:
+	var none: Dictionary[Vector2i, int] = {}
+	var model: Node = (load(CoffeeTruckView.TRUCK_MODEL) as PackedScene).instantiate()
+	var points: PackedVector3Array = []
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node := node as MeshInstance3D
+		for i: int in mesh_node.mesh.get_surface_count():
+			for corner: Vector3 in mesh_node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				points.append((mesh_node.transform * corner) * CoffeeTruckView.BODY_SCALE)
+	model.free()
+	if points.is_empty():
+		return "The truck's model has no shape to measure"
+	var checked: int = 0
+	for entry: Dictionary in PlaceLabels.entries():
+		for stop: Dictionary in CoffeeTruck.stops():
+			if str(stop["name"]).to_upper() != str(entry["name"]):
+				continue
+			checked += 1
+			var at: Vector2 = entry["at"]
+			var box: Rect2 = _label_box(entry["name"], Vector3(at.x, Terrain.height(at, none) + float(entry["height_m"]), at.y))
+			var park: Vector2 = stop["at"]
+			var stands := Transform3D(Basis(Vector3.UP, float(stop["yaw"]) + PI), Vector3(park.x, Terrain.height(park, none), park.y))
+			var top: float = -INF
+			for point: Vector3 in points:
+				var seen: Vector2 = _on_screen(stands * point)
+				if seen.x >= box.position.x and seen.x <= box.end.x:
+					top = maxf(top, seen.y)
+			if box.position.y < top:
+				return "%s covers the parked truck by %.2f m" % [entry["name"], top - box.position.y]
+	return "" if checked >= 5 else "Only %d plazas had the truck, want 5" % checked
+
+
+## The box a sign's board fills on that picture.
+func _board_box(foot: Vector3, yaw: float, post_m: float, board: Vector3) -> Rect2:
+	var middle: Vector3 = foot + Vector3.UP * (post_m - board.y * 0.5 - 0.05)
+	var out := Rect2(_on_screen(middle), Vector2.ZERO)
+	for x: float in [-0.5, 0.5]:
+		for y: float in [-0.5, 0.5]:
+			out = out.expand(_on_screen(middle + Basis(Vector3.UP, yaw) * Vector3(board.x * x, board.y * y, 0.0)))
+	return out
+
+
+## Both looks' signs are checked, whichever look the run has: the cute look stands them elsewhere.
+func test_new_place_labels_cover_no_sign_and_no_other_label() -> String:
+	var none: Dictionary[Vector2i, int] = {}
+	var ground := func(at: Vector2, up_m: float) -> Vector3: return Vector3(at.x, Terrain.height(at, none) + up_m, at.y)
+	var others: Array = [["FARM NOTICE BOARD", _label_box("FARM NOTICE BOARD", NoticeBoard.FARM_POSITION + Vector3.UP * PlaceLabels.HEIGHT_M)]]
+	for plaza: Dictionary in StationLayout.plazas():
+		var spots: Array = [[StationPlazas.sign_at(plaza), StationPlazas.sign_yaw(plaza)], [DrawnPosts.plaza_sign(plaza), DrawnPosts.plaza_sign_yaw(plaza)]]
+		for spot: Array in spots:
+			others.append(["the sign of %s" % plaza["name"], _board_box(ground.call(spot[0], 0.0), spot[1], StationPlazas.SIGN_POST_M, StationPlazas.BOARD_SIZE)])
+	for entry: Dictionary in ExitSignposts.signs():
+		var direction: Vector2 = entry["direction"]
+		for at: Vector2 in [entry["at"], DrawnPosts.exit_sign(entry)]:
+			others.append(["the road sign to %s" % entry["name"], _board_box(ground.call(at, 0.0), atan2(-direction.x, -direction.y), ExitSignposts.POST_HEIGHT_M, ExitSignposts.BOARD_SIZE)])
+			others.append(["the road sign's label for %s" % entry["name"],
+					_label_box(ExitSignposts.text_for(str(entry["name"]), entry["distance_m"]), ground.call(at, ExitSignposts.BILLBOARD_HEIGHT_M))])
+	var entries: Array[Dictionary] = PlaceLabels.entries()
+	var plazas: Array = StationLayout.plazas().map(func(plaza: Dictionary) -> String: return str(plaza["name"]).to_upper())
+	for i: int in entries.size():
+		var mine: String = entries[i]["name"]
+		if mine != PlaceLabels.DOME_NAME and not mine in plazas:
+			continue
+		var box: Rect2 = _label_box(mine, ground.call(entries[i]["at"], entries[i]["height_m"]))
+		for other: Array in others:
+			if box.intersects(other[1]):
+				return "%s covers %s" % [mine, other[0]]
+		for j: int in entries.size():
+			if i != j and box.intersects(_label_box(entries[j]["name"], ground.call(entries[j]["at"], entries[j]["height_m"]))):
+				return "%s covers %s" % [mine, entries[j]["name"]]
 	return ""
 
 

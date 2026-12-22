@@ -1,0 +1,419 @@
+extends RefCounted
+## Which Way: the pinned quest's arrow on the farm (scripts/ui/quest_guide.gd) and the places
+## it points to (data/quest_places.json). Every global touched is saved first and put back.
+
+const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
+const HOST: String = "player_1"
+const PIN_PATH: String = "user://test_quest_guide_pin.cfg"
+const SETTINGS_PATH: String = "user://test_quest_guide_settings.cfg"
+## Where finding it is the puzzle: no arrow, ever. Take one off only when the puzzle is gone.
+const FINDS: Dictionary = {
+	"masa_sticky_catch": ["catch"],
+	"masa_below_the_shelf": ["mine", "dig", "block"],
+	"missing_blocks": ["find"],
+	"daily_bram_ore": ["mine"],
+	"brams_ore_run": ["mine"],
+	"strays": ["catch"],
+	"everybodys_map_is_wrong": ["sight", "mark", "dig"],
+	"two_lines_and_a_stake": ["stake"],
+	"something_knocks_back": ["knock"],
+	"first_barrel": ["setup", "sell"],
+}
+const EIGHT: Array[Vector2] = [Vector2(0, -10), Vector2(10, -10), Vector2(10, 0), Vector2(10, 10),
+	Vector2(0, 10), Vector2(-10, 10), Vector2(-10, 0), Vector2(-10, -10)]
+
+
+func _tree() -> SceneTree:
+	return Engine.get_main_loop() as SceneTree
+
+
+func _frames(count: int = 2) -> void:
+	for i: int in count:
+		await _tree().process_frame
+
+
+func _entry(steps_done: Array = []) -> Dictionary:
+	return {"accepted": 1, "steps_done": steps_done, "base": {}, "shown": {}, "players": [], "done": -1}
+
+
+func _table() -> Dictionary:
+	return DataManager.get_raw(QuestGuide.TABLE)
+
+
+## Runs `body` with this file's own pin and settings files and nothing open or pinned.
+func _apart(body: Callable) -> String:
+	var held: Dictionary = {
+		"pin": QuestPin.path, "settings": GameSettings.path, "farm": GameState.quest_state, "own": GameState.player_quest_state,
+		"job": GameState.tractor_job, "local": GameState.local_player_id, "days": GameClock.elapsed_days, "rounds": GameState.npc_rounds,
+		"table": _table(), "out": CoopWalkers.out.duplicate(true), "riding": CoopWalkers.riding.duplicate(true),
+	}
+	for file: String in [PIN_PATH, SETTINGS_PATH]:
+		DirAccess.remove_absolute(file)
+	QuestPin.path = PIN_PATH
+	QuestPin.reset()
+	GameSettings.path = SETTINGS_PATH
+	GameSettings.reset()
+	GameState.quest_state = {}
+	GameState.player_quest_state = {}
+	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+	GameState.local_player_id = HOST
+	GameState.npc_rounds = {}
+	var out: Variant = await body.call()
+	for file: String in [PIN_PATH, SETTINGS_PATH]:
+		DirAccess.remove_absolute(file)
+	QuestPin.path = held["pin"]
+	GameSettings.path = held["settings"]
+	GameSettings.reset()
+	GameState.quest_state = held["farm"]
+	GameState.player_quest_state = held["own"]
+	GameState.tractor_job = held["job"]
+	GameState.local_player_id = held["local"]
+	GameState.npc_rounds = held["rounds"]
+	GameClock.elapsed_days = held["days"]
+	CoopWalkers.out = held["out"]
+	CoopWalkers.riding = held["riding"]
+	DataManager._raw[QuestGuide.TABLE] = held["table"]
+	QuestPin.reset()
+	return out if out is String else "The test stopped early or did not return a String."
+
+
+## Runs `body` on the farm scene with its guide, the host on foot at (0, 40) on day 1 at 11:00.
+func _on_farm(body: Callable) -> String:
+	return await _apart(func() -> Variant:
+		var held: Dictionary = SaveGame.snapshot()
+		var before: Dictionary = {"guest": FarmCommands.guest, "paused": GameClock.paused, "in_area": CoopWalkers.in_area.duplicate(true)}
+		FarmCommands.guest = false
+		GameClock.paused = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 11.0)
+		GameState.ensure_player_rover(HOST)
+		CoopWalkers.out.clear()
+		CoopWalkers.riding.clear()
+		CoopWalkers.in_area.clear()
+		_stand(Vector2(0.0, 40.0))
+		var farm: Node = FarmScene.instantiate()
+		_tree().root.add_child(farm)
+		await _tree().physics_frame
+		await _settle()
+		var guide: QuestGuide = farm.find_child("QuestGuide", true, false) as QuestGuide
+		var out: Variant = "The farm has no guide." if guide == null else await body.call(farm, guide)
+		farm.get_parent().remove_child(farm)
+		farm.free()
+		SaveGame.restore(held)
+		FarmCommands.guest = before["guest"]
+		GameClock.paused = before["paused"]
+		CoopWalkers.in_area = before["in_area"]
+		Clickable.hovered = null
+		return out)
+
+
+func _stand(at: Vector2) -> void:
+	CoopWalkers.out[HOST] = [at.x, Terrain.height(at, GameState.dug), at.y, 0.0, 0.0]
+
+
+func _settle() -> void:
+	await _tree().physics_frame
+	await _tree().physics_frame
+	await _frames()
+
+
+## Puts the walker's figure itself at `at` and lets the guide see it.
+func _walk_to(farm: Node, at: Vector2) -> void:
+	_stand(at)
+	var walkers: FarmWalkers = farm.get(&"_walkers")
+	(walkers.get(&"_own") as Node3D).global_position = Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
+	await _frames()
+
+
+func _pin(id: String, steps_done: Array = []) -> void:
+	GameState.quest_state[id] = _entry(steps_done)
+	QuestPin.pin(id)
+	GameState.quests_changed.emit()
+
+
+func _text(guide: QuestGuide) -> String:
+	return (guide.get(&"_label") as Label).text
+
+
+# --- The data ----------------------------------------------------------------------
+
+func test_every_place_is_a_real_spot_and_every_step_a_real_step() -> String:
+	var found: Array[String] = QuestGuide.problems(_table())
+	if not found.is_empty():
+		return "; ".join(found)
+	for id: String in _table()["places"]:
+		var where: Dictionary = QuestGuide.where_is(id)
+		if where.is_empty():
+			return "%s is not found." % id
+		if where.has("at") and (absf(where["at"].x) > Terrain.HALF_M or absf(where["at"].y) > Terrain.HALF_M or Terrain.is_deep(where["at"])):
+			return "%s is off the map or in deep water: %s." % [id, where["at"]]
+	return ""
+
+
+func test_a_wrong_table_is_refused() -> String:
+	var good: Dictionary = {"places": {"cal_lab": {"name": "Dome"}}, "steps": {"door_grease": {"before": "cal_lab"}}, "finds": {}}
+	if not QuestGuide.problems(good).is_empty():
+		return "A right table is refused: %s." % [QuestGuide.problems(good)]
+	var wrong: Dictionary = {
+		"an unknown quest": ["steps", {"no_such_quest": {"before": "cal_lab"}}],
+		"an unknown step": ["steps", {"door_grease": {"no_such_step": "cal_lab"}}],
+		"an unknown place": ["steps", {"door_grease": {"before": "no_such_place"}}],
+		"a place that is nowhere": ["places", {"cal_lab": {"name": "Dome"}, "no_such_site": {"name": "Nowhere"}}],
+		"an unknown person": ["places", {"cal_lab": {"name": "Dome"}, "x": {"name": "X", "person": "nobody"}}],
+		"a place with no name": ["places", {"cal_lab": {}}],
+		"a find that has a place": ["finds", {"door_grease": {"before": "It is a hunt."}}],
+		"an unknown find": ["finds", {"door_grease": {"no_such_step": "It is a hunt."}}],
+	}
+	for what: String in wrong:
+		var table: Dictionary = good.duplicate(true)
+		table[wrong[what][0]] = wrong[what][1]
+		if QuestGuide.problems(table).size() != 1:
+			return "%s should give one problem: %s." % [what, QuestGuide.problems(table)]
+	return ""
+
+
+func test_a_step_that_is_a_hunt_never_gets_an_arrow() -> String:
+	return await _apart(func() -> String:
+		var listed: Dictionary = {}
+		for quest_id: String in _table()["finds"]:
+			listed[quest_id] = (_table()["finds"][quest_id] as Dictionary).keys()
+		if listed != FINDS:
+			return "The finds list changed: %s." % [listed]
+		# Even with a place put in for every one of them.
+		var table: Dictionary = _table().duplicate(true)
+		for quest_id: String in FINDS:
+			for step_id: String in FINDS[quest_id]:
+				(table["steps"].get_or_add(quest_id, {}) as Dictionary)[step_id] = "cal_lab"
+		DataManager._raw[QuestGuide.TABLE] = table
+		for quest_id: String in FINDS:
+			for step_id: String in FINDS[quest_id]:
+				if QuestGuide.place_of(quest_id, step_id) != "":
+					return "%s/%s points somewhere." % [quest_id, step_id]
+		return "" if QuestGuide.place_of("door_grease", "before") == "cal_lab" else "Other steps lost their place.")
+
+
+func test_new_spots_are_where_the_things_are() -> String:
+	var farm: Node = FarmScene.instantiate()
+	var probe: Vector3 = (farm.get_node("WorldView/WorldViewport/World/SoilProbeModel") as Node3D).position
+	farm.free()
+	if not StationLayout.SOIL_PROBE_AT.is_equal_approx(Vector2(probe.x, probe.z)):
+		return "The soil probe stands at %s." % probe
+	if StationLayout.site_at("cal_lab").distance_to(DoorGrease.spot()) > 1.0:
+		return "The dome's door is not at the airlock."
+	for id: String in ["river_bank", "lake_shore"]:
+		var at: Vector2 = StationLayout.site_at(id)
+		if not Fishing.by_river(at) or WestRiver.shore_m(at) < 0.0 or WestRiver.is_lake(at) != (id == "lake_shore"):
+			return "Nobody can fish from %s." % id
+	return ""
+
+
+# --- The arrow's way ---------------------------------------------------------------
+
+func test_the_arrow_points_as_the_camera_sees_it() -> String:
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	var camera := IsoCamera.new()
+	view.add_child(camera)
+	_tree().root.add_child(view)
+	await _frames(1)
+	var problem: String = ""
+	for yaw: float in [45.0, 0.0, 100.0, 225.0]:
+		camera.rotation_degrees = Vector3(camera.pitch_deg, yaw, 0.0)
+		camera.global_position = camera.global_basis.z * 40.0
+		for way: Vector2 in EIGHT:
+			var from := Vector2(3.0, -4.0)
+			var to: Vector2 = from + way
+			var seen: Vector2 = camera.unproject_position(Vector3(to.x, 0.0, to.y)) - camera.unproject_position(Vector3(from.x, 0.0, from.y))
+			var got: Vector2 = QuestGuide.screen_way(camera.global_basis, from, to)
+			if got.distance_to(seen.normalized()) > 0.01:
+				problem = "Yaw %s, way %s: the arrow points %s, the place is %s." % [yaw, way, got, seen.normalized()]
+	# By hand: north (-z) is straight up for a camera facing north, and up-right on the farm.
+	camera.rotation_degrees = Vector3(camera.pitch_deg, 0.0, 0.0)
+	if QuestGuide.screen_way(camera.global_basis, Vector2.ZERO, Vector2(0, -5)).distance_to(Vector2.UP) > 0.001:
+		problem = "North is not up for a camera facing north."
+	camera.rotation_degrees = Vector3(camera.pitch_deg, 45.0, 0.0)
+	var north: Vector2 = QuestGuide.screen_way(camera.global_basis, Vector2.ZERO, Vector2(0, -5))
+	if north.x < 0.5 or north.y > -0.3:
+		problem = "North is not up-right on the farm: %s." % north
+	_tree().root.remove_child(view)
+	view.free()
+	return problem
+
+
+# --- Whose step, and where ---------------------------------------------------------
+
+func test_the_place_follows_the_pin_and_the_step() -> String:
+	return await _apart(func() -> String:
+		if QuestGuide.pinned_place(GameState, HOST) != "":
+			return "Nothing is pinned, and there is a place."
+		_pin("masa_public_lease")
+		if QuestGuide.pinned_place(GameState, HOST) != "farm":
+			return "The first step is on the plot."
+		_pin("masa_public_lease", ["till"])
+		if QuestGuide.pinned_place(GameState, HOST) != "soil_probe":
+			return "The second step is at the probe."
+		GameState.quest_state["masa_public_lease"]["done"] = 2
+		if QuestGuide.pinned_place(GameState, HOST) != "":
+			return "A done quest has no place."
+		QuestPin.pin("first_calibration")
+		if QuestGuide.pinned_place(GameState, HOST) != "":
+			return "A pinned quest that isn't open has no place."
+		# A player's own quest is read from that player's entries.
+		QuestPin.pin("two_sunsets")
+		GameState.player_quest_state = {"player_2": {"two_sunsets": _entry()}}
+		if QuestGuide.pinned_place(GameState, "player_2") != "tunnel_pad" or QuestGuide.pinned_place(GameState, HOST) != "":
+			return "Only player 2 has that quest."
+		return "")
+
+
+func test_a_person_is_where_they_stand_now() -> String:
+	return await _apart(func() -> String:
+		var table: Dictionary = _table().duplicate(true)
+		table["places"]["lin"] = {"name": "Dr. Lin", "person": "lin"}
+		DataManager._raw[QuestGuide.TABLE] = table
+		var spots: Array[Vector2] = []
+		for hour: float in [11.0, 18.5]:
+			GameState.npc_rounds = {}
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(1, hour)
+			var where: Dictionary = QuestGuide.where_is("lin")
+			if GameState.npc_pose("lin")["zone"] != "farm" or where.get("at") != GameState.npc_pose("lin")["at"] or where["name"] != "Dr. Lin":
+				return "At %s h Dr. Lin is on the farm at %s, the guide says %s." % [hour, GameState.npc_pose("lin"), where]
+			spots.append(where["at"])
+		if spots[0].distance_to(spots[1]) < 5.0:
+			return "Dr. Lin did not move."
+		GameState.npc_rounds = {}
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 7.0)
+		var inside: Dictionary = QuestGuide.where_is("lin")
+		if inside.get("at") != StationLayout.site_at("cal_lab") or inside["name"] != "Dr. Lin, in the dome":
+			return "In the dome, Dr. Lin is shown by the airlock: %s." % inside
+		if GameState.kestrel_present():
+			return "Kestrel should be away on day 1 in the morning."
+		var gone: Dictionary = QuestGuide.showing("kestrel", Vector2.ZERO)
+		if gone.has("at") or gone.get("text") != "Kestrel isn’t here now":
+			return "Kestrel is away: %s." % gone
+		for id: String in ["roz", "rick"]:
+			if not QuestGuide.where_is(id).has("at"):
+				return "%s always stands there." % id
+		return "")
+
+
+# --- On the farm -------------------------------------------------------------------
+
+func test_it_shows_on_the_farm_and_hides_when_it_should() -> String:
+	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		if guide.visible:
+			return "Nothing is pinned, and it shows."
+		_pin("masa_public_lease", ["till"])
+		await _walk_to(farm, Vector2(0.0, 40.0))
+		var arrow: QuestGuide.Arrow = guide.get(&"_arrow")
+		var camera: Camera3D = farm.get(&"_world_camera")
+		var probe: Vector2 = StationLayout.SOIL_PROBE_AT
+		var far_m: int = roundi(probe.distance_to(Vector2(0.0, 40.0)))
+		if not guide.visible or not arrow.visible or _text(guide) != "Soil probe  %d m" % far_m:
+			return "It should show the probe at %d m: '%s'." % [far_m, _text(guide)]
+		if arrow.way.distance_to(QuestGuide.screen_way(camera.global_basis, Vector2(0.0, 40.0), probe)) > 0.05:
+			return "The arrow points %s." % arrow.way
+		var phone: Control = farm.get(&"_hud")
+		if guide.get_global_rect().end.x > phone.global_position.x or guide.global_position.x < 0.0:
+			return "It should stand left of the phone: %s, phone at %s." % [guide.get_global_rect(), phone.global_position]
+		await _walk_to(farm, probe + Vector2(6.5, 0.0))
+		if not guide.visible:
+			return "6.5 m off it still shows."
+		await _walk_to(farm, probe + Vector2(5.5, 0.0))
+		if guide.visible:
+			return "5.5 m off it hides."
+		await _walk_to(farm, Vector2(0.0, 40.0))
+		if not guide.visible:
+			return "It comes back further off."
+		QuestPin.unpin()
+		await _frames()
+		if guide.visible:
+			return "Unpinned, it still shows."
+		# masa_sticky_catch: the bench first, then the hunt.
+		_pin("masa_sticky_catch")
+		await _frames()
+		if not guide.visible or not _text(guide).begins_with("Dome airlock  "):
+			return "The Sticky Catch starts at the bench: '%s'." % _text(guide)
+		_pin("masa_sticky_catch", ["calibrate"])
+		await _frames()
+		if guide.visible:
+			return "It points at the Sentinel: '%s'." % _text(guide)
+		return "")
+
+
+func test_it_hides_behind_panels_when_off_and_for_the_tractor_errand() -> String:
+	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		_pin("first_calibration")
+		await _walk_to(farm, Vector2(0.0, 40.0))
+		if not guide.visible:
+			return "It should show first."
+		var quests: QuestsUI = farm.find_children("*", "QuestsUI", true, false)[0]
+		quests.open()
+		await _frames()
+		if guide.visible:
+			return "It shows behind the quests view."
+		var way: Button = quests.find_child("ShowTheWay", true, false)
+		if way.text != QuestsUI.WAY_ON:
+			return "It is on at first: '%s'." % way.text
+		way.pressed.emit()
+		quests.close()
+		await _frames()
+		if guide.visible or way.text != QuestsUI.WAY_OFF:
+			return "Switched off, it still shows."
+		GameSettings.reset()
+		if GameSettings.show_the_way():
+			return "The choice was not kept on this PC."
+		way.pressed.emit()
+		await _frames()
+		if not guide.visible:
+			return "Switched on again, it stays away."
+		# Until the tractor runs the arrow is the errand's own (slice 443): never two distances.
+		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		await _frames()
+		var said: String = str(QuestGuide.showing("cal_lab", guide.call(&"_me")).get("text", ""))
+		if not guide.visible or not said.begins_with("Field cal pad  ") or (farm.get(&"_hover_hint") as Label).text.contains(" m"):
+			return "On the errand's run the arrow alone gives its distance: '%s'." % said
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		# The rover it follows is out in a zone: no way from here.
+		var rover: RoverController = farm.get(&"_rover")
+		(farm.get(&"_world_camera") as IsoCamera).target = rover
+		if not (guide.call(&"_me") as Vector2).is_finite():
+			return "In a rover on the farm it knows where it is."
+		GameState.rover_in_tunnels = true
+		var away: bool = GameState.rover_is_away(rover.rover_id)
+		var me: Vector2 = guide.call(&"_me")
+		GameState.rover_in_tunnels = false
+		if not away or me.is_finite():
+			return "Its rover is in a zone (%s), and it still gives a way from %s." % [away, me]
+		return "")
+
+
+func test_only_the_farm_makes_one() -> String:
+	var makers: Array[String] = []
+	var todo: Array[String] = ["res://scripts"]
+	while not todo.is_empty():
+		var dir: String = todo.pop_back()
+		for sub: String in DirAccess.get_directories_at(dir):
+			todo.append(dir.path_join(sub))
+		for file: String in DirAccess.get_files_at(dir):
+			if file.ends_with(".gd") and FileAccess.get_file_as_string(dir.path_join(file)).contains("QuestGuide.make("):
+				makers.append(file)
+	return "" if makers == ["main_farm.gd"] else "Made by %s." % [makers]
+
+
+func test_the_switch_is_reached_with_a_pad() -> String:
+	return await _apart(func() -> String:
+		GameState.quest_state = {"first_calibration": _entry()}
+		var ui := QuestsUI.new()
+		_tree().root.add_child(ui)
+		ui.open()
+		await _frames()
+		var way: Button = ui.find_child("ShowTheWay", true, false)
+		var close: Button = ui.get(&"_close_button")
+		var problem: String = ""
+		if close.find_valid_focus_neighbor(SIDE_LEFT) != way or way.find_valid_focus_neighbor(SIDE_RIGHT) != close:
+			problem = "CLOSE and the switch are not beside each other for a pad: %s, %s." % [close.find_valid_focus_neighbor(SIDE_LEFT), way.find_valid_focus_neighbor(SIDE_RIGHT)]
+		elif way.find_valid_focus_neighbor(SIDE_TOP) != close.find_valid_focus_neighbor(SIDE_TOP):
+			problem = "Up from the switch does not go to the list."
+		_tree().root.remove_child(ui)
+		ui.free()
+		return problem)

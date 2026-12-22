@@ -1,0 +1,365 @@
+class_name Notebook
+extends RefCounted
+## The field notebook's pages (NotebookUI draws them): what this farm and this player have
+## found, caught, cooked and tamed, and "???" with a small hint for the rest. It only reads
+## what the farm already keeps, and it adds nothing to a save. Totals come from the data
+## files, so a new fish or recipe counts by itself. A hint says where to look, never what is
+## there: no names, no coordinates. It is also the list behind the tool roll's FINDS tab
+## (held). Every word here is a [PLACEHOLDER].
+
+const FISH: StringName = &"fish"
+const SPIDERS: StringName = &"tarantulas"
+const RECIPES: StringName = &"recipes"
+const ANIMALS: StringName = &"animals"
+const COLONY: StringName = &"colony"
+const BLOCKS: StringName = &"blocks"
+## The pages, in order: id and the words on the tab.
+const PAGES: Array[Dictionary] = [
+	{ "id": FISH, "label": "FISH" },
+	{ "id": SPIDERS, "label": "TARANTULAS" },
+	{ "id": RECIPES, "label": "RECIPES" },
+	{ "id": ANIMALS, "label": "ANIMALS AND PETS" },
+	{ "id": COLONY, "label": "COLONY FINDS" },
+	{ "id": BLOCKS, "label": "GAUGE BLOCKS" },
+]
+const UNKNOWN: String = "???"
+## Whose list a section is. In co-op some are each player's and some the whole farm's.
+const YOURS: String = "yours alone"
+## A page filled by a friend: this player can't cook the dish or call the pet themself.
+const FARM_KNOWS: String = "A friend on this farm knows it"
+const FARM_GIVEN: String = "Given to a friend on this farm"
+const FARMS: String = "the whole farm's"
+
+## Where to look for a spider the data gives no place or seller for.
+const SPIDER_HINTS: Dictionary[String, String] = {
+	"cobalt_sentinel": "Something down in the warm tunnels does not like headlights.",
+	"terracotta_knee": "Someone who has walked the plateau for years may know.",
+}
+const SPIDER_FALLBACK: String = "Not met yet."
+const SPIDER_SOLD_HINT: String = "Sold by someone who only calls on flare nights."
+const PLACE_HINT: String = "Look around here: %s."
+const HOMES: Dictionary[String, String] = {
+	"scrub": "the scrub", "plateau_rim": "the plateau rim", "gulch": "the gulch",
+}
+const RECIPE_HINTS: Dictionary[String, String] = {
+	"experiment": "Try things together at the experiment bench.",
+	"card": "On a card in a cache, somewhere you go on foot.",
+	"quest": "Someone gives it as thanks.",
+}
+## Colony decor is what these sources give. Shop and workshop pieces are not finds.
+const FOUND_DECOR: Array[String] = ["ruin", "loot", "quest"]
+const OLD_STANDARD_PREFIX: String = "old_standard"
+const THANKS_HINT: String = "Someone gives it as thanks."
+
+
+# --- The pages --------------------------------------------------------------------
+
+## A page's sections: { title, whose, rows: [{ id, found, name, text }] }. A row that is not
+## found has UNKNOWN for a name and its hint for a text.
+static func sections(page: StringName, farm: Node, player: String) -> Array[Dictionary]:
+	match page:
+		FISH:
+			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
+		SPIDERS:
+			return [_section("MET AND KEPT", FARMS, _spiders(farm))]
+		RECIPES:
+			return [_section("COOKBOOK", YOURS, _recipes(farm, player))]
+		ANIMALS:
+			return [_section("WILD ANIMALS", FARMS, _animals(farm)), _section("COMPANIONS", YOURS, _pets(farm, player))]
+		COLONY:
+			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
+				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm))]
+		BLOCKS:
+			return [_section("THE %s-PIECE SET" % SP811.integer(GaugeSet.size_count()), FARMS, _blocks(farm))]
+	return []
+
+
+## [found, total] over a page's sections, or over one section in a list.
+static func tally(of: Array[Dictionary]) -> Array[int]:
+	var found: int = 0
+	var total: int = 0
+	for section: Dictionary in of:
+		for row: Dictionary in section["rows"]:
+			total += 1
+			found += 1 if row["found"] else 0
+	return [found, total]
+
+
+static func _section(title: String, whose: String, rows: Array[Dictionary]) -> Dictionary:
+	return { "title": title, "whose": whose, "rows": rows }
+
+
+static func _row(id: String, found: bool, name: String, text: String, hint: String) -> Dictionary:
+	return { "id": id, "found": found, "name": name if found else UNKNOWN, "text": text if found else hint }
+
+
+static func _fish(farm: Node, player: String) -> Array[Dictionary]:
+	var spots: Dictionary = {}
+	for spot: Dictionary in DataManager.get_records(&"fish", "spots"):
+		spots[str(spot["id"])] = str(spot["name"])
+	var out: Array[Dictionary] = []
+	for line: Dictionary in Fishing.log_lines(farm, player):
+		var fish: Dictionary = Fishing.species(line["id"])
+		var where: PackedStringArray = []
+		for spot_id: Variant in fish.get("spots", []):
+			where.append(spots.get(str(spot_id), "somewhere wet"))
+		var hint: String = PLACE_HINT % (" or ".join(where) + (", in the lake" if fish.get("lake", false) else "")
+			+ (", after dark" if fish.get("night", false) else ""))
+		out.append(_row(line["id"], line["known"], line["name"], line["text"], hint))
+	return out
+
+
+## The species a farm can keep: the one it starts with and those it can meet. The data also
+## has species no one can meet yet, and a page that can't be filled would not be fair.
+static func _spiders(farm: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for spider: Dictionary in DataManager.get_records(GameState.SPECIES_TABLE):
+		var id: String = str(spider["id"])
+		var starts: bool = StringName(id) == farm.dome_species_id
+		if not starts and not StringName(id) in farm.CATCHABLE:
+			continue
+		var text: String = str(spider.get("scientific_name", "In the farm's care"))
+		if str(farm.enclosure_origins.get(id, "")) == farm.ORIN_ORIGIN:
+			text = farm.ORIN_LINE
+		out.append(_row(id, starts or farm.is_caught(id), str(spider["common_name"]), text, _spider_hint(farm, spider)))
+	return out
+
+
+static func _spider_hint(farm: Node, spider: Dictionary) -> String:
+	var id: String = str(spider["id"])
+	if id in farm.kestrel_spiders():
+		return SPIDER_SOLD_HINT
+	var place: Variant = spider.get("found_in")
+	if place is String and place != "":
+		return PLACE_HINT % str(DataManager.get_record(&"zones", place, "zones").get("name", "a long way out"))
+	return SPIDER_HINTS.get(id, SPIDER_FALLBACK)
+
+
+static func _recipes(farm: Node, player: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in Cooking.recipe_ids():
+		var recipe: Dictionary = Cooking.recipe(id)
+		var needs: int = int(recipe["min_level"])
+		var cooked: int = Cooking.cooked_count(farm, player, id)
+		var text: String = "Not cooked yet"
+		if cooked > 0:
+			text = "Cooked once" if cooked == 1 else "Cooked %s times" % SP811.integer(cooked)
+		elif Cooking.level(farm, player) < needs:
+			text = "Learned. Needs Cooking level %s" % SP811.integer(needs)
+		var known: bool = Cooking.is_known(farm, player, id)
+		if not known and _farm_has_recipe(farm, recipe, id):
+			known = true
+			text = FARM_KNOWS
+		out.append(_row(id, known, Cooking.dish_name(id), text,
+			RECIPE_HINTS.get(str(recipe["how_learned"]), "Comes at Cooking level %s." % SP811.integer(needs))))
+	return out
+
+
+## A recipe from a cache or as thanks goes only to the players there when it is found, so a friend who joins
+## later could never fill that page: anyone on the farm knowing it fills it for all. One known from the
+## start, or found by experiment, stays each player's own.
+static func _farm_has_recipe(farm: Node, recipe: Dictionary, id: String) -> bool:
+	if not str(recipe["how_learned"]) in ["card", "quest"]:
+		return false
+	for player: Variant in farm.recipes_known:
+		if (farm.recipes_known[player] as Dictionary).has(id):
+			return true
+	return false
+
+
+static func _animals(farm: Node) -> Array[Dictionary]:
+	var most: int = int(farm.animal_trust_rule("max", 5.0))
+	var out: Array[Dictionary] = []
+	for id: String in farm.animal_group_ids():
+		var group: Dictionary = farm.animal_group(id)
+		out.append(_row(id, _knows_animal(farm, id), str(group["name"]),
+			"Trust %s of %s" % [SP811.integer(farm.animal_trust(id)), SP811.integer(most)],
+			"Leave feed by %s." % HOMES.get(str(group.get("home_kind", "")), "the farm's edge")))
+	return out
+
+
+## Fed, weighed or tamed. Trust alone can fall back to 0, so what is kept for good counts too.
+static func _knows_animal(farm: Node, id: String) -> bool:
+	if farm.animal_trust(id) > 0 or farm.animal_fed_today(id) or int(farm.survey_weighings.get(id, 0)) > 0:
+		return true
+	var pet: String = Pets.for_animal(id)
+	for player: Variant in farm.player_pets:
+		if farm.owned_pets(str(player)).has(pet):
+			return true
+	for player: Variant in farm.action_counts:
+		if (farm.action_counts[player] as Dictionary).has(Pets.source("feed", pet)):
+			return true
+	return false
+
+
+static func _pets(farm: Node, player: String) -> Array[Dictionary]:
+	var owned: Dictionary = farm.owned_pets(player)
+	var out: Array[Dictionary] = []
+	for pet: Dictionary in DataManager.get_records(Pets.TABLE, "species"):
+		var id: String = str(pet["id"])
+		var hint: String = "A gift. This one can't be tamed."
+		if not pet.get("reward_only", false):
+			hint = ("Win its trust first. Needs Taming level %s." if int(pet["trust"]) > 0
+				else "It has to live in the dome first. Needs Taming level %s.") % SP811.integer(int(pet["min_level"]))
+		var text: String = "Out with you" if farm.active_pet(player) == id else "At home"
+		var had: bool = owned.has(id)
+		if not had and pet.get("reward_only", false) and _farm_has_pet(farm, id):
+			had = true
+			text = FARM_GIVEN
+		out.append(_row(id, had, str(pet["name"]), text, hint))
+	return out
+
+
+## A gift pet goes only to the players there when it is given, so it fills the page for every player.
+static func _farm_has_pet(farm: Node, id: String) -> bool:
+	for player: Variant in farm.player_pets:
+		if farm.owned_pets(str(player)).has(id):
+			return true
+	return false
+
+
+static func _logs(farm: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for area_id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(area_id)
+		var read: Array = _area_saved(farm, area_id).get("logs", [])
+		for entry: Dictionary in area.logs:
+			var id: String = str(entry["id"])
+			out.append(_row(id, read.has(id), str(ColonyRuin.log_entry(id).get("title", "A crew log")),
+				"Read in the %s" % place_name(area), PLACE_HINT % place_name(area)))
+	return out
+
+
+static func _old_standards(farm: Node) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var givers: Dictionary = _givers("items")
+	for id: String in givers:
+		if id.begins_with(OLD_STANDARD_PREFIX):
+			out.append(_row(id, farm.colony_item_count(id) > 0 or _any_opened(farm, givers[id]), item_name(id),
+				"Found in the %s" % _giver_places(givers[id]), PLACE_HINT % _giver_places(givers[id])))
+	return out
+
+
+static func _decor(farm: Node) -> Array[Dictionary]:
+	var placed: Dictionary = {}
+	for entry: Variant in farm.house_state.get("pieces", []):
+		if entry is Dictionary:
+			placed[str((entry as Dictionary).get("piece", ""))] = true
+	var givers: Dictionary = _givers("decor")
+	var out: Array[Dictionary] = []
+	for piece: Dictionary in House.pieces():
+		if not str(piece.get("source", "")) in FOUND_DECOR:
+			continue
+		var id: String = str(piece["id"])
+		var from: Array = givers.get(id, [])
+		var stock: int = farm.decor_stock(id)
+		# A piece leaves the stock when it is put up, so the house and the opened caches count too.
+		out.append(_row(id, stock > 0 or placed.has(id) or _any_opened(farm, from), str(piece["name"]),
+			"Up in the house" if placed.has(id) else ("In the house store" if stock > 0 else "Found"),
+			PLACE_HINT % _giver_places(from) if not from.is_empty() else THANKS_HINT))
+	return out
+
+
+static func _blocks(farm: Node) -> Array[Dictionary]:
+	var held: Dictionary = farm.gauge_pieces()
+	var out: Array[Dictionary] = []
+	for index: int in GaugeSet.size_count():
+		var size: String = "%s in" % SP811.number(GaugeSet.size_in(index), 4)
+		out.append(_row(size, held.has(index), size,
+			"Grade %s" % GaugeSet.GRADES[held[index]] if held.has(index) else "", "%s, not found yet" % size))
+	return out
+
+
+# --- Where finds come from ----------------------------------------------------------
+
+## An on-foot area's name as a place: "ICE CAVES CRAWLSPACE" reads "Ice Caves Crawlspace",
+## and both decks of a ruin read the same.
+static func place_name(area: WalkArea) -> String:
+	var title: String = area.title.get_slice(" - ", 0)
+	return title.capitalize() if title == title.to_upper() else title
+
+
+## What the caches of every on-foot area hold of one `kind` ("items" or "decor"):
+## id -> [[area id, cache id], ...].
+static func _givers(kind: String) -> Dictionary:
+	var out: Dictionary = {}
+	for area_id: String in WalkArea.ids():
+		for cache: Dictionary in WalkArea.get_area(area_id).caches:
+			for id: Variant in (cache["reward"] as Dictionary).get(kind, []):
+				(out.get_or_add(str(id), []) as Array).append([area_id, str(cache["id"])])
+	return out
+
+
+static func _any_opened(farm: Node, from: Array) -> bool:
+	return from.any(func(at: Array) -> bool: return (_area_saved(farm, at[0]).get("looted", []) as Array).has(at[1]))
+
+
+static func _giver_places(from: Array) -> String:
+	var names: PackedStringArray = []
+	for at: Array in from:
+		var name: String = place_name(WalkArea.get_area(at[0]))
+		if not name in names:
+			names.append(name)
+	return " or ".join(names)
+
+
+static func _area_saved(farm: Node, area_id: String) -> Dictionary:
+	var saved: Variant = farm.walk_areas.get(area_id, {})
+	return saved if saved is Dictionary else {}
+
+
+# --- What is held (the tool roll's FINDS tab) ------------------------------------------
+
+## A found item's name, wherever the data keeps it. Never a bare id.
+static func item_name(id: String) -> String:
+	var name: String = str(DataManager.get_value(&"items", id + "/display_name", ""))
+	if name != "":
+		return name
+	if not Cooking.ingredient(id).is_empty():
+		return Cooking.ingredient_name(id)
+	return str(DataManager.get_record(&"trade_rates", FabRules.COLLECTIBLE_INPUT + id, "goods").get("display_name", id.replace("_", " ").capitalize()))
+
+
+## Everything held that the tool roll's other tabs leave out: { id, name, count, detail }.
+## What the player carries comes first, then what the farm shares.
+static func held(farm: Node, player: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var catch_of: Dictionary = {}
+	for fish: Dictionary in Fishing.fish_items(farm, player):
+		var kind: Array = catch_of.get_or_add(fish["species"], [fish["name"], 0, 0.0])
+		kind[1] += 1
+		kind[2] = maxf(kind[2], fish["length_cm"])
+	for id: String in catch_of:
+		_hold(out, "fish:" + id, catch_of[id][0], catch_of[id][1], "Yours. Longest %s cm" % SP811.number(catch_of[id][2], 1))
+	var dishes: Dictionary = farm.dishes_held.get(player, {})
+	for id: String in dishes:
+		_hold(out, "dish:" + id, Cooking.dish_name(id), int(dishes[id]), "Yours, ready to eat")
+	for reward: Dictionary in DataManager.get_records(QuestEngine.TABLE, QuestEngine.ONE_USE_REWARDS):
+		var id: String = str(reward["id"])
+		_hold(out, "one_use:" + id, QuestEngine.one_use_name(id), farm.one_use_count(id, player), "Used up the next time it fits")
+	for id: String in farm.walk_collectibles:
+		if id != farm.TRACTOR_PART_ID:  # On the supplies tab.
+			_hold(out, "item:" + id, item_name(id), int(farm.walk_collectibles[id]),
+				"For the kitchen" if not Cooking.ingredient(id).is_empty() else "In the farm's store")
+	for made: Dictionary in DataManager.get_records(&"fab_recipes", "recipes"):
+		var id: String = str(made["output_id"])
+		if made["output_store"] == "tools":
+			_hold(out, "tool:" + id, str(made["display_name"]), int(farm.tools.get(id, 0)), "Workshop tool")
+		elif made["output_store"] == "parts":
+			_hold(out, "part:" + id, str(made["display_name"]), int(farm.parts.get(id, 0)), "Workshop part")
+	for bed: Dictionary in Substrates.all():
+		_hold(out, "bed:" + str(bed["id"]), str(bed["name"]), int(farm.substrate_stock.get(bed["id"], 0)), "Bedding for a tank")
+	_hold(out, "feed", "Animal feed", farm.feed_bin_total(), "Leftovers in the feed bin")
+	_hold(out, "ice_cores", "Ice cores", farm.ice_cores_held, "In the cold box, for OIRM")
+	_hold(out, "deep_ice_cores", "Deep ice cores", farm.deep_ice_cores_held, "In the cold box, for OIRM")
+	_hold(out, "camp_supplies", "Camp supplies", farm.camp_supplies, "One for each night out")
+	_hold(out, "mine_props", "Shoring props", farm.mine_props, "For the Colony Mine")
+	_hold(out, "mine_fans", "Fans", farm.mine_fans, "For the Colony Mine")
+	for piece: Dictionary in House.pieces():
+		_hold(out, "decor:" + str(piece["id"]), str(piece["name"]), farm.decor_stock(str(piece["id"])), "For the house")
+	return out
+
+
+static func _hold(out: Array[Dictionary], id: String, name: String, count: int, detail: String) -> void:
+	if count > 0:
+		out.append({ "id": id, "name": name, "count": SP811.integer(count), "detail": detail })

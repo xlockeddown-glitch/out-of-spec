@@ -55,9 +55,9 @@ func test_the_score_is_severity_times_dependents_over_all_dependents() -> String
 		var total: int = 0
 		for part: Dictionary in now["parts"].values():
 			total += part["dependents"]
-		if now["parts"][HYGRO]["dependents"] != 3:
-			return "The hygrometer serves %d tanks, expected 3." % now["parts"][HYGRO]["dependents"]
-		if now["top"] != HYGRO or not is_equal_approx(now["pct"], 100.0 * 0.5 * 3 / total):
+		if now["parts"][HYGRO]["dependents"] != 4:
+			return "The hygrometer serves %d tanks, expected 4." % now["parts"][HYGRO]["dependents"]
+		if now["top"] != HYGRO or not is_equal_approx(now["pct"], 100.0 * 0.5 * 4 / total):
 			return "Score %s from %s." % [now["pct"], now["top"]]
 		return "")
 

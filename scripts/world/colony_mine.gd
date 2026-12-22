@@ -27,6 +27,8 @@ const CHARGE_SAFE_GREY := Color(0.45, 0.47, 0.50)
 
 ## Rockfall and prop look [PLACEHOLDER].
 const RUBBLE_SCALE: float = 2.2
+## How far north of its cell's middle a floor plan's sign stands [PLACEHOLDER].
+const PLAN_SIGN_BACK_M: float = 1.0
 const ARCH_SPAN_M: float = 3.0
 const ARCH_HEIGHT_M: float = 2.2
 ## Each depth below 1 is this much darker, to a floor [PLACEHOLDER].
@@ -96,6 +98,7 @@ func _build_zone() -> void:
 		_depth_props.build_lift(_built_depth, GameState.is_lift_repaired(MineDepth.ZONE, _lift_depth()))
 		GameState.lifts_changed.connect(_on_lifts_changed)
 	_add_scatter()
+	_build_mood()
 	var headlights: RoverLights = _rover.get_node_or_null("Headlights") as RoverLights
 	if headlights == null:
 		push_warning("ColonyMine: rover has no Headlights node; skipping mine ambience")
@@ -107,6 +110,27 @@ func _build_zone() -> void:
 		_rover.get_parent().add_child(ambience)
 	_ambience = ambience
 	_ambience.apply(_built_depth, headlights)
+
+
+## The hazards too: rockfalls, old charges and bad air.
+func _mood_spots() -> Array[Vector3]:
+	var data: Dictionary = ZoneDepth.local_layout
+	var spots: Array[Vector3] = super()
+	var things: Array = data.get("rockfalls", []) + data.get("charges", [])
+	if not (data.get("bad_air", {}) as Dictionary).is_empty():
+		things.append(data["bad_air"])
+	for thing: Dictionary in things:
+		spots.append(TunnelRock.at_in(data["grid"], thing["cell"]))
+	return spots
+
+
+## Where this floor's timber sets carry a lamp.
+func _hung_lamps() -> Array[Vector3]:
+	var plan: Dictionary = MinePlans.plan_of(ZoneDepth.local_layout)
+	if plan.is_empty():
+		return [Vector3(0.0, 0.0, 10.5), Vector3(0.0, 0.0, -10.5)]
+	var timber: Array = plan["timber"]
+	return [MinePlans.middle_of(timber[0]), MinePlans.middle_of(timber[-1])]
 
 
 ## Head-frame yard dressing [PLACEHOLDER]. All meshes are visual only.
@@ -132,6 +156,11 @@ func _build_crawl_hatch(at: Vector3 = MineCrawl.hub_position(), caption: String 
 ## abandoned rail track, dead hanging lamps, and a faded stencil sign tucked
 ## against the landing wall (visual only, zero collision) [PLACEHOLDER].
 func _build_depth_decor() -> void:
+	var plan: Dictionary = MinePlans.plan_of(ZoneDepth.local_layout)
+	if not plan.is_empty():
+		_build_plan_decor(plan)
+		_darken_decor()
+		return
 	# Nothing stands on the hatch (x -1.5, z 7.5, a 1.4 m disc): the first set is beyond it.
 	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, 10.5), 5.4, 2.9, 0.0, true)
 	MineLook.add_timber_set(_decor, Vector3(0.0, 0.0, -1.5), 5.4, 2.9, 0.0, false)
@@ -139,6 +168,24 @@ func _build_depth_decor() -> void:
 	MineLook.add_rail_track(_decor, Vector3(0.0, 0.0, -2.0), 14.0, 0.0, true)
 	MineLook.add_stencil_sign(_decor, Vector3(9.6, 0.0, 13.5), "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
 	_darken_decor()
+
+
+## The same dressing on a floor plan (MinePlans), where the plan says it fits: a timber set across each
+## passage, a track that runs as far as the ore did, and two stencil signs.
+func _build_plan_decor(plan: Dictionary) -> void:
+	var timber: Array = plan["timber"]
+	for index: int in timber.size():
+		var area: Rect2i = timber[index]
+		var turn: float = 0.0 if area.size.x > area.size.y else 90.0
+		MineLook.add_timber_set(_decor, MinePlans.middle_of(area), 5.4, 2.9, turn, index == 0 or index == timber.size() - 1)
+	var rail: Rect2i = plan["rail"]
+	var along_x: bool = rail.size.x > rail.size.y
+	var length_m: float = maxi(rail.size.x, rail.size.y) * TunnelRock.CELL_M - 1.0
+	MineLook.add_rail_track(_decor, MinePlans.middle_of(rail), length_m, 90.0 if along_x else 0.0, true)
+	MineLook.add_stencil_sign(_decor, Vector3(9.6, 0.0, 13.5), "LEVEL %02d DRIFT" % _built_depth, "SHORE BEFORE ENTRY", -90.0)
+	# Against the rock on its cell's north side, facing the camera.
+	var sign_at: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), plan["sign"]) + Vector3(0.0, 0.0, -PLAN_SIGN_BACK_M)
+	MineLook.add_stencil_sign(_decor, sign_at, plan["title"], plan["line"], 0.0)
 
 
 ## A little darker each depth [PLACEHOLDER]: a dark slab laid over the floor decor would be
@@ -168,7 +215,9 @@ func _draw_rockfall(fall: Dictionary) -> void:
 	var at: Vector3 = MineDepth.rockfall_position(fall)
 	var id: String = str(fall["id"])
 	if bool(fall["shored"]):
-		MineLook.add_shored_arch(_rockfalls, at, ARCH_SPAN_M, ARCH_HEIGHT_M)
+		# On a floor plan the arch stands across the mouth, whichever way the mouth runs.
+		var turned: bool = ZoneDepth.local_layout.has("plan") and MineDepth.across_of(ZoneDepth.local_layout, int(fall["room"])).y != 0
+		MineLook.add_shored_arch(_rockfalls, at, ARCH_SPAN_M, ARCH_HEIGHT_M, 90.0 if turned else 0.0)
 		_rockfalls.add_child(TunnelLook.label("%s SHORED" % id.to_upper(), at + Vector3(0.0, 2.7, 0.0), TunnelLook.CRYSTAL))
 	else:
 		MineLook.add_mine_rubble(_rockfalls, at, RUBBLE_SCALE)
@@ -213,20 +262,45 @@ func _draw_bad_air(pocket: Variant) -> void:
 		return
 	var rect: Rect2i = MineDepth.pocket_rect(ZoneDepth.local_layout)
 	if rect.size != Vector2i.ZERO:
-		var min_at: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), rect.position)
-		var max_at: Vector3 = TunnelRock.at_in(ZoneDepth._blank(), rect.end - Vector2i.ONE)
-		var center: Vector3 = (min_at + max_at) * 0.5 + Vector3(0.0, BAD_AIR_HAZE_HEIGHT_M * 0.5, 0.0)
-		var size := Vector3(float(rect.size.x) * TunnelRock.CELL_M, BAD_AIR_HAZE_HEIGHT_M, float(rect.size.y) * TunnelRock.CELL_M)
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = BAD_AIR_HAZE_COLOR
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var haze: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), center, mat)
+		var center: Vector3 = MinePlans.middle_of(rect) + Vector3(0.0, BAD_AIR_HAZE_HEIGHT_M * 0.5, 0.0)
+		var haze: MeshInstance3D = TunnelLook.part(_haze_mesh(rect), center, mat)
 		haze.name = &"BadAirHaze"
 		haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_bad_air.add_child(haze)
 	_bad_air.add_child(TunnelLook.label("BAD AIR", edge + Vector3(0.0, 1.9, 0.0), TunnelLook.BRASS))
+
+
+## The bad air's shape: a box over a square room, and only the open floor of a room on a floor plan
+## (a box would lie over the rock between it and the passage).
+func _haze_mesh(rect: Rect2i) -> Mesh:
+	var size := Vector3(rect.size.x * TunnelRock.CELL_M, BAD_AIR_HAZE_HEIGHT_M, rect.size.y * TunnelRock.CELL_M)
+	if not ZoneDepth.local_layout.has("plan"):
+		return TunnelLook.box(size)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grid: PackedStringArray = ZoneDepth.local_layout["grid"]
+	var middle: Vector3 = MinePlans.middle_of(rect)
+	var half: float = TunnelRock.CELL_M * 0.5
+	var top: float = BAD_AIR_HAZE_HEIGHT_M * 0.5
+	for cell: Vector2i in ZoneDepth._floor_cells(grid, rect):
+		var at: Vector3 = TunnelRock.at_in(grid, cell) - middle
+		var quads: Array = [[Vector3(-half, top, -half), Vector3(half, top, -half), Vector3(half, top, half), Vector3(-half, top, half)]]
+		for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var next: Vector2i = cell + side
+			if rect.has_point(next) and grid[next.y][next.x] == ".":
+				continue
+			var out := Vector3(side.x, 0.0, side.y) * half
+			var along := Vector3(-side.y, 0.0, side.x) * half
+			quads.append([out - along + Vector3.UP * top, out + along + Vector3.UP * top, out + along - Vector3.UP * top, out - along - Vector3.UP * top])
+		for quad: Array in quads:
+			for corner: int in [0, 1, 2, 0, 2, 3]:
+				tool.add_vertex(at + (quad[corner] as Vector3))
+	return tool.commit()
 
 
 ## Draws one old charge: a small dull-red cylinder bundle with a wire stub when unsafe,

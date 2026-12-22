@@ -2,7 +2,7 @@ extends Control
 ## Title screen: continue the saved farm, start a new one or join a friend's. The clock is
 ## stopped here; it runs once a farm opens.
 
-const FONT_TITLE: int = 72
+const FONT_TITLE: int = 75
 const FONT_TEXT: int = 22
 const BUTTON_SIZE := Vector2(420.0, 56.0)
 const NOTE_WIDTH: float = 720.0
@@ -29,6 +29,8 @@ const NEW_PLAYTEST_LINE: String = "The saved farm will be set aside, and Continu
 var _save: Dictionary = {}
 var _starting: bool = false
 var _note: Label
+## Why the player was sent back here, kept in view while the way back is tried.
+var _ended: String = ""
 var _main_buttons: VBoxContainer
 var _confirm_buttons: VBoxContainer
 var _join_buttons: VBoxContainer
@@ -56,6 +58,7 @@ func _ready() -> void:
 	PickerUI.offer_next = false
 	GameClock.seconds_per_day = GameClock.DEFAULT_SECONDS_PER_DAY
 	GameClock.paused = true
+	KeyBindings.load_saved()
 	CoopSession.joined.connect(_on_joined.unbind(1))
 	CoopSession.refused.connect(_on_refused)
 	CoopSync.farm_ready.connect(_on_farm_ready)
@@ -66,6 +69,7 @@ func _ready() -> void:
 	var note: String = CoopScenes.take_note()
 	if note != "":
 		_note.text = note
+		_ended = note
 	if _way_back != "":
 		_start_rejoin()
 
@@ -78,7 +82,7 @@ func _process(delta: float) -> void:
 	if _wait_s <= 0.0:
 		_try_rejoin()
 	elif ceili(_wait_s) != shown:
-		_note.text = WAITING_LINE % [_why, ceili(_wait_s)]
+		_note.text = _with_ended(WAITING_LINE % [_why, ceili(_wait_s)])
 
 
 func _build() -> void:
@@ -289,11 +293,16 @@ func _start_rejoin() -> void:
 	_try_rejoin()
 
 
+## The line, under the reason this player was sent back, when there is one.
+func _with_ended(line: String) -> String:
+	return line if _ended == "" else "%s\n%s" % [_ended, line]
+
+
 func _try_rejoin() -> void:
 	_wait_s = 0.0
 	_tries += 1
 	_asked = _way_back
-	_note.text = TRYING_LINE % [_tries, REJOIN_TRIES]
+	_note.text = _with_ended(TRYING_LINE % [_tries, REJOIN_TRIES])
 	var problem: String = str(ask.call(_asked))
 	if problem != "":
 		_rejoin_failed(problem)
@@ -308,7 +317,7 @@ func _rejoin_failed(reason: String) -> void:
 	else:
 		_why = HERE_LINE if reason == CoopSession.REASONS["here"] else reason
 		_wait_s = REJOIN_WAIT_S
-		_note.text = WAITING_LINE % [_why, ceili(_wait_s)]
+		_note.text = _with_ended(WAITING_LINE % [_why, ceili(_wait_s)])
 
 
 func _on_stop_rejoin() -> void:
@@ -319,6 +328,7 @@ func _on_stop_rejoin() -> void:
 
 
 func _stop_rejoin(note: String) -> void:
+	_ended = ""
 	_tries = 0
 	_wait_s = 0.0
 	_show_main()

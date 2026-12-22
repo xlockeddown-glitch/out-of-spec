@@ -20,8 +20,10 @@ const SITES := {
 }
 # Fit these into remaining gaps after clumping, preserving the other biomes' layouts.
 const RIDGE_INFILL := ["organ", "arch"]
-# Groups on the open ground round the gantry (south and west), placed just before the field clumps.
+# Groups on the open ground round the slab (south and west), placed just before the field clumps.
 const GANTRY_GROUPS := ["downlink", "depot", "touchdown", "salvage"]
+## The downlink stands past the far side of the shuttle's slab.
+const DOWNLINK_FROM_Z_M: float = LandingDressing.SLAB_AT.y + LandingDressing.SLAB_HALF_M + 1.0
 # Model, radius, local x and z. The first piece is the centre.
 const RECIPES := {
 	"chimneys": [["basalt_column_cluster", 1.45, 0, 0], ["steam_vent", 0.82, 2.4, 0],
@@ -87,7 +89,9 @@ var _seed: int
 var _roll: int
 var _groups: Dictionary = {}
 var _steam: Dictionary = {}
-var _clay := StandardMaterial3D.new()
+static var _clay := StandardMaterial3D.new()
+## _model_info for each model, kept: the GLBs never change, and the farm opens many times a game.
+static var _infos: Dictionary[String, Dictionary] = {}
 
 
 ## The shared drawn-path check (DrawnPaths, slice 364), plus every pad and target floor.
@@ -117,10 +121,8 @@ static func on_drawn_path(at: Vector2, margin: float) -> bool:
 
 
 func _reserve() -> void:
-	# The shared masks are cached from whichever world seed was live when first
-	# asked for. Rebuild them, so a farm loaded earlier cannot move a miniature.
-	SurfaceScatter.reset()
-	EnvScatter.reset()
+	# The shared masks follow the seed they are asked for (test_scatter_seed_history),
+	# so what the farm's rocks and roads already worked out serves here too.
 	# Use the drive-limit versions of both masks. The default planting slope
 	# vetoes whole cells on the ridge, including tiny level shelves.
 	_blocked = SurfaceScatter.keep_clear(_seed, true)
@@ -199,7 +201,7 @@ func _random() -> float:
 
 func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: float,
 		site: String, start: int) -> bool:
-	if site == "downlink" and at.y - r <= LandingDressing.GANTRY_Z_M:
+	if site == "downlink" and at.y - r <= DOWNLINK_FROM_Z_M:
 		return false
 	if maxf(absf(at.x), absf(at.y)) + r >= Terrain.HALF_M:
 		return false
@@ -372,7 +374,7 @@ func layout(world_seed: int) -> void:
 		if biome == B:
 			ridge_roll = _roll
 	for biome: StringName in SITES:
-		# Reserve the ground behind the gantry before scattering field
+		# Reserve the ground behind the slab before scattering field
 		# clumps, without changing the earlier biomes' random sequence.
 		if biome == P:
 			for site: String in GANTRY_GROUPS:
@@ -431,6 +433,12 @@ func _queue_refresh() -> void:
 # The GLBs use voxel units, sometimes with an asymmetric origin (windsock).
 # Fit the furthest actual vertex to the reserved circle, including emit parts.
 func _model_info(model: String) -> Dictionary:
+	if not _infos.has(model):
+		_infos[model] = _read_model(model)
+	return _infos[model].duplicate()
+
+
+func _read_model(model: String) -> Dictionary:
 	var path := ROOT + model + ".glb"
 	if not ResourceLoader.exists(path):
 		push_warning("OuterFill: missing model " + path)

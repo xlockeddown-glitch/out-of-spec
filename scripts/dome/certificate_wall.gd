@@ -66,6 +66,8 @@ func _ready() -> void:
 	farm.lab_xp_changed.connect(refresh)
 	farm.oirm_changed.connect(refresh)
 	farm.audit_completed.connect(_on_audit_completed)
+	farm.recal_changed.connect(refresh)
+	farm.certainty_changed.connect(refresh)
 	refresh()
 
 
@@ -87,7 +89,7 @@ func is_unlocked() -> bool:
 
 
 ## All earned certificates on `farm`, ordered oldest first (newest last).
-## Each entry has `id`, `kind` ("audit" or "lab_quest"), `title`, and `day`.
+## Each entry has `id`, `kind` ("audit", "lab_quest" or "stamp"), `title`, and `day`.
 static func earned_from(farm: Node) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	var audits: Array = farm.audit_log
@@ -98,6 +100,8 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 		var r: Dictionary = report as Dictionary
 		var passed: Variant = r.get("passed")
 		var warning: Variant = r.get("warning")
+		if CertaintyCase.left_unjudged(r):
+			continue  # a pass with an instrument tagged out, or under a sticker, is not a clean audit
 		if passed is bool and passed and not (warning is bool and warning):
 			var day: int = int(r.get("day", 0))
 			entries.append({
@@ -154,6 +158,16 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 			"_order": 0,
 			"_index": audits.size(),
 		})
+	# The Long Recal's stamps, each with its day.
+	var stamps: Array = (farm.get("recal_state") as Dictionary).get("stamps", []) if farm.get("recal_state") is Dictionary else []
+	for i: int in stamps.size():
+		entries.append({ "id": "stamp_%d" % int(stamps[i]), "kind": "stamp", "title": RecoveryChain.stamp_text(int(stamps[i])), "day": int(stamps[i]), "_order": 2, "_index": i })
+	var behalf: Dictionary = OnBehalfCase.wall(farm)
+	if not behalf.is_empty():
+		entries.append({ "id": "stamp_on_behalf", "kind": "stamp", "title": behalf.title, "day": behalf.day, "_order": 2, "_index": stamps.size() })
+	var island: Dictionary = CollapseCase.wall(farm)
+	if not island.is_empty():
+		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })
 	entries.sort_custom(_sort_oldest_first)
 	var out: Array[Dictionary] = []
 	for item: Dictionary in entries:
@@ -189,6 +203,8 @@ static func locked_text(farm: Node) -> String:
 ## Hover and click text for one certificate frame [PLACEHOLDER].
 static func certificate_text(cert: Dictionary, extra: int = 0) -> String:
 	var base: String = "%s (Day %s)" % [str(cert.get("title", "")), SP811.integer(int(cert.get("day", 0)))]
+	if str(cert.get("kind", "")) == "stamp":
+		base = str(cert.get("title", ""))  # it says its own day
 	if extra > 0:
 		return "%s (+%s more)" % [base, SP811.integer(extra)]
 	return base

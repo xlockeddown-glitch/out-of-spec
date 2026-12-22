@@ -60,7 +60,7 @@ func _full_phone(window: Vector2i, gossamer: String, damaged: bool, at_bay: bool
 	hud.set_battery(0.62)
 	hud.set_fuel(0.0)
 	hud.set_drift(1.2, 1)
-	hud.set_relay(true, damaged, "2 (1 DAMAGED)", true, gossamer, false)
+	hud.set_relay(true, damaged, "2 (1 DAMAGED)", true, gossamer, false, "nearly spent")
 	hud.set_encoder_wrap(true, true)
 	var contract: String = "OIRM CONTRACT DONE: HB-700 pressure controller at Bram's" if at_bay \
 		else "OIRM CONTRACT: On-time calibrations 3/5"
@@ -137,6 +137,45 @@ func test_relay_status_fully_shown_and_phone_inside_screen() -> String:
 				_free(viewport)
 				if problem != "":
 					return problem
+	return ""
+
+
+## The dispatch log stays inside the phone's case, at the small and the middle window.
+## The word the dome's panel and the loom show once the silk has faded is on the phone's relay line too.
+func test_a_faded_silk_says_so_on_the_relay_line() -> String:
+	var viewport: SubViewport = _mount(SIZES[0])
+	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
+	viewport.add_child(hud)
+	var said: Array[String] = []
+	for word: String in ["", "fresh", "tired", "nearly spent"]:
+		hud.set_relay(true, false, "1", true, "", true, word)
+		said.append(hud._relay_status_label.text)
+	_free(viewport)
+	if said[0] != said[1] or said[0].contains("TIRED") or said[0].contains("SPENT"):
+		return "A fresh silk should add nothing: %s" % [said]
+	return "" if said[2].ends_with(", TIRED") and said[3].ends_with(", NEARLY SPENT") else "Faded silk is not named: %s" % [said]
+
+
+func test_the_dispatch_log_stays_inside_the_case() -> String:
+	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900), LOGICAL]:
+		for at_bay: bool in [false, true]:
+			var hud: FieldPhoneHUD = _full_phone(screen, "Gossamer link: stuttering", true, at_bay)
+			hud.set_glitch("GLITCH: the relay is dropping packets, hold still")
+			hud.set_loom("The loom is missing a spool and has no thread")
+			hud.set_fuel(5.0, true)
+			hud.show_fuel_can()
+			for i: int in FieldPhoneHUD.MAX_LOG_LINES:
+				hud.push_log("SYS: a long dispatch line that wraps over two lines of the log, number %d" % i)
+			await _frames(8)
+			var case_rect: Rect2 = hud.get_node("Bezel").get_global_rect()
+			var log_rect: Rect2 = hud._log_scroll.get_global_rect()
+			var where: String = "%s %s" % [screen, "bay" if at_bay else "field"]
+			var problem: String = ""
+			if log_rect.size.y <= 0.0 or not case_rect.grow(0.5).encloses(log_rect):
+				problem = "The log %s runs past the case %s at %s" % [log_rect, case_rect, where]
+			_free(hud.get_viewport())
+			if problem != "":
+				return problem
 	return ""
 
 

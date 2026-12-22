@@ -9,26 +9,44 @@ signal molt_changed(progress: float, stage: int)
 signal silk_changed(spools: int)
 ## A tarantula was caught, or one in a tank of its own molted or gave its spool.
 signal enclosures_changed
+## The pairing tank started, moved on, ended or sold its slings, or a parent is rested (Pairing).
+signal pairing_changed
 signal substrates_changed
 ## The Cobalt Sentinel came out in the tunnels, or is gone.
 signal sentinel_changed
+signal vent_spider_changed  # the vent spider hides for today, or her resin wraps the pack
 signal strays_changed  # a Phobos service-tunnel stray was caught today
 signal belt_finds_changed
 signal moon_finds_changed
 signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
+signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
+signal survey_changed  # Orin's five survey pins (slice 406)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
+signal short_changed  # Short Measure (slice 407)
+signal old_std_changed  # R-1 Reads Light: the colony's old standards
+signal chet_changed  # Give or Take, part 1: Chet on the radio
+signal hut_changed  # Give or Take, part 2: the shifts in his hut
+signal recal_changed  # The Long Recal: offered, taken on, sent up, booked, judged or called off
 signal marmalade_changed  # Repeat barrels (slice 394)
+signal door_changed  # The dome door test (slice 405)
+signal transfer_changed  # Form T-4: Odalys's transfer request and the night bench
+signal credential_changed  # Form C-1: Sora-7's credential
+signal coffee_book_changed  # The Ice Point's orders book (slice 425)
+signal groundfall_changed  # The laundry pod (slice 416)
+signal sticks_changed  # B Shift (slice 420)
+signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
+signal quiet_changed  # The Quiet House (slice 422)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
 signal prestige_changed  # the prestige water cell was taken
 signal belt_weigh_changed  # the outpost's inertial-balance weighing was logged today
 signal floaters_changed
 signal debris_judged_changed
-signal phobos_finds_changed  # a Phobos depth-1 find was taken today
+signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 or 2
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
@@ -151,6 +169,7 @@ const READ_PROBE_COUNT: String = "read_probe"
 const BATTERY_CHECK_COUNT: String = "battery_check"
 ## Slice 374: the shared tractor fuel gauge and its dipstick standard.
 const FUEL_GAUGE_ID: String = "rover_fuel_gauge"
+const DISH_ID: String = "relay_dish_azimuth"
 const DIPSTICK_ID: String = "fuel_dipstick"
 ## A dip of the tank is counted under this in action_counts. Kept in saves.
 const FUEL_DIP_COUNT: String = "fuel_dip"
@@ -182,17 +201,19 @@ const TRACTOR_JOB_DONE: int = 6
 ## The spare part, in walk_collectibles like other on-foot finds.
 const TRACTOR_PART_ID: String = "drive_coupling"
 const TRACTOR_PART_NAME: String = "drive coupling"
-## The errand place: PathNetwork.route("rover_start", this) is about 55 m.
+## The errand place, about 20 m from the tractor (ErrandPath finds the way on foot).
 const TRACTOR_ERRAND_SITE: String = "field_cal_pad"
 const TRACTOR_ERRAND_NAME: String = "the field cal pad"
 const TRACTOR_LOCK_TEXT: String = "The tractor won't start - it needs a part"
 const TRACTOR_GUEST_TEXT: String = "The host is still earning the tractor"
 const TRACTOR_JOB_LINE: String = "The tractor needs a drive coupling. One is at the field cal pad."
 const TRACTOR_FITTED_LINE: String = "Drive coupling fitted. The tractor starts."
-const TRACTOR_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
-## How far the first walk must go, and how much of the errand must be run (m).
+## The controls line's first words (tractor_controls_line() adds this player's keys) [PLACEHOLDER],
+## and the whole line as farms before slice 443 have it in their phone log.
+const TRACTOR_CONTROLS_START: String = "The tractor is yours. Drive with "
+const TRACTOR_OLD_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
+## How far the first walk must go before the hint names the run key (m).
 const TRACTOR_WALK_M: float = 5.0
-const TRACTOR_RUN_M: float = 5.0
 ## This near the errand place, the part, or the tractor counts as there (m).
 const TRACTOR_REACH_M: float = 6.0
 ## What a built stack of gauge blocks is counted under in action_counts
@@ -227,6 +248,9 @@ const OLD_LAB_SKILL: String = "instrumentation"
 const MOST_SKILL_XP: int = 1000000000
 const SOIL_PROBE_ID: String = "soil_probe"
 const HANGING_SCALE_ID: String = "field_hanging_scale"
+## The standards of the three instruments that wait for a quest (see standard_awaits_service).
+const MASS_SET_ID: String = "reference_mass_set"
+const DOSE_SOURCE_ID: String = "dose_reference_source"
 const WILDLIFE_SURVEY_QUEST: String = "colony_wildlife_survey"
 ## Slice 53 (belt calibration twist): the inertial balance weighs without weight, timed against
 ## the relay timebase; the belt quest that offers it.
@@ -269,7 +293,7 @@ const PRE_MOLT_AT: float = 0.8
 ## burrow (hidden) until then, since the two can't share the tank floor.
 const EXUVIA_LINGER_DAYS: int = 1
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
 const ORIN_ORIGIN: String = "orin_plateau"
 const ORIN_LINE: String = "Found by Old Orin on the plateau"
@@ -307,6 +331,9 @@ const PRESTIGE_ORIGIN: String = "prestige_find"
 const PRESTIGE_LINE: String = "Found at the bottom of the moon's ice"
 const BELT_LINE: String = "Bred in a sealed can at the belt outpost"
 const TEST_POD_SPECIES: StringName = &"rime_carapace_spinner"
+## Kestrel's slings (docs/canon.md): the species in data/economy.json kestrel_spiders.
+const KESTREL_ORIGIN: String = "kestrel"
+const KESTREL_LINE: String = "Bought from Kestrel, no papers" # [PLACEHOLDER]
 const TEST_POD_ORIGIN: String = "test_pod"
 const TEST_POD_LINE: String = "A heated terraform test pod under the polar ice"
 const TEST_POD_FALLBACK_CREDITS: int = 30
@@ -324,8 +351,9 @@ const FIRST_FLARE_LINE: String = "The link drops and the sky goes green."
 const AUD1T_GAUGE_QUEST_ID: String = "aud1t_gauge"
 const TEST_POD_KESTREL_COUNT: String = "test_pod:kestrel"
 ## Species caught with a tank record but no dome tank yet: they sit out the molt and the
-## lab sitter's round until the tank exists (nothing could show or collect them).
-const NO_DOME_TANK: Array[StringName] = [&"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace"]
+## lab sitter's round until the tank exists (nothing could show or collect them). None now:
+## the last three moved into GuestTanks.
+const NO_DOME_TANK: Array[StringName] = []
 const STATION_LINE: String = "Station stock, caught in a Phobos service tunnel"
 ## What a catch is counted under in action_counts (the Strays quest reads it), and the
 ## prefix of a count of arriving on a moon ("reached_phobos"): both with no XP.
@@ -395,11 +423,14 @@ const BED_XP_TODAY: String = "today:lay_substrate"
 ## (STATION_ORIGIN). Kept beside `enclosures` because a tank is exactly three fields.
 ## Saved, shown to guests; a save without it has none.
 var enclosure_origins: Dictionary = {}
+## The pairing tank, who rests after it and the slings in stock (Pairing.clean). It holds the set
+## points and nothing of the true climate.
+var pairing_state: Dictionary = Pairing.clean()
 ## The Phobos service-tunnel strays caught today: { "day": int, "ids": Array of the
 ## stray spot indices (PhobosServiceTunnel) }. Only today's count; another day's
 ## record is dropped. Host-run, saved, shown to guests.
 var strays_caught: Dictionary = {}
-## Phobos depth-1 finds taken today: { "day": int, "ids": Array of find ids } (PhobosDepth).
+## Phobos finds taken today on both station decks: { "day": int, "ids": Array of find ids } (PhobosDepth, PhobosDepth2).
 ## Pruned to today on save and load; host-run, synced via phobos_finds_changed.
 var phobos_finds_taken: Dictionary = {}
 ## On-foot areas (slice 320): area id -> { "levers": [ids pulled], "looted": [cache ids taken] }. Host-run, saved
@@ -415,9 +446,8 @@ var walk_collectibles: Dictionary[String, int] = {}
 ## Only begin_tractor_job (SaveGame.start_new, the real new game) sets it to TRACTOR_JOB_WALK.
 var tractor_job: int = TRACTOR_JOB_DONE
 ## Session-only job progress (never saved): metres walked in the walk step,
-## metres run in the run step, and where the current on-foot spell started.
+## and where the current on-foot spell started.
 var _tractor_walked_m: float = 0.0
-var _tractor_ran_m: float = 0.0
 var _tractor_start: Vector3 = Vector3.INF
 ## Host only, never saved (slice 322): player id -> the walk area whose heater they carry.
 var walk_heaters: Dictionary = {}
@@ -454,6 +484,11 @@ var prospect_log: Dictionary = {}
 ## { "s", "side", "held", "yaw", "day" } (NpcRounds.step). Only the host changes it
 ## (tick_npc_rounds); guests get it in the farm snapshot. Kestrel is in it only at the dome.
 var npc_rounds: Dictionary = {}
+## The iced coffee truck's drive: { "s", "held", "yaw", "clock", "hop_from", "hop_to" }
+## (CoffeeTruck.step). Only the host changes it (tick_coffee_truck); guests get it in the farm snapshot.
+var coffee_truck: Dictionary = {}
+var _truck_people: Array[Vector2] = []
+var _truck_vehicles: Array[Vector2] = []
 ## The rovers and walkers the figures step round, looked up every NPC_SCAN_S and not each frame.
 var _npc_vehicles: Array[Vector2] = []
 var _npc_people: Array[Vector2] = []
@@ -486,8 +521,20 @@ var maybe_state: Dictionary = MaybeCase.clean()
 var maybe_invited: bool = false
 var maybe_ending: String = ""  # "" until the form is signed, then a choice id (slice 379).
 var maybe_holder: String = ""  # Just for this visit (slice 376).
+## What the Hygrometer Said: what the players read, asked and settled, shown to everyone. The true
+## errors and the true night are the host's alone: FarmSync never sends hygro_secret.
+var hygro_state: Dictionary = HygrometerCase.clean()
+var hygro_secret: Dictionary = {}
+var hygro_stage: String:
+	get:
+		return HygrometerCase.stage_of(self)
 ## Roz's claim (slice 381): shown to everyone. The secret is the host's alone:
 ## FarmSync never sends it to a guest.
+var survey_state: Dictionary = SurveyCase.clean()
+var survey_secret: Dictionary = {}
+var survey_stage: String:
+	get:
+		return SurveyCase.stage(survey_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -497,6 +544,10 @@ var claim_stage: String:
 ## (the well gauge's hidden offset) is the host's alone: FarmSync never sends it to a guest.
 var well_state: Dictionary = WellRig.clean()
 var well_secret: Dictionary = {}
+## Two-player drilling, just for this visit: who is on the drill and the valve (WellRig.CREW_KEYS),
+## shown to everyone, and the notches the line kicked by, which are the host's alone.
+var well_crew: Dictionary = {}
+var well_kick: int = 0
 ## Slice 389: the river pump readings are shown to everyone. Its gauge and flow meter
 ## errors are held by the host alone; FarmSync never sends river_secret.
 var river_state: Dictionary = RiverPump.clean()
@@ -517,6 +568,118 @@ var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
 var marmalade_state: Dictionary = {}
 var marmalade_secret: Dictionary = {}
+## R-1 Reads Light: what the players read and called on the old standards, shown to everyone.
+## Their true errors are the host's alone: FarmSync never sends old_std_secret.
+var old_std_state: Dictionary = OldStandards.clean()
+var old_std_secret: Dictionary = {}
+var old_std_stage: String:
+	get:
+		return OldStandards.stage_of(self)
+## Give or Take, part 1: what Chet guessed and what was answered and measured, shown to everyone.
+## How far off his eye is, and what is in the drum, are the host's alone: FarmSync never sends chet_secret.
+var chet_state: Dictionary = ChetCase.clean()
+var chet_secret: Dictionary = {}
+var chet_stage: String:
+	get:
+		return ChetCase.stage_of(self)
+## Give or Take, part 2: the three shifts as Chet, and what is still to be measured in his hut. That
+## is the host's alone: FarmSync never sends hut_secret. hut_holder is who is on shift, this visit.
+var hut_state: Dictionary = HutCase.clean()
+var hut_secret: Dictionary = {}
+var hut_holder: String = ""
+var hut_stage: String:
+	get:
+		return HutCase.stage_of(self)
+## The Long Recal (RecoveryChain): its day, its set of instruments and its stamps. No secret in it.
+var recal_state: Dictionary = RecoveryChain.clean()
+var recal_stage: String:
+	get:
+		return RecoveryChain.stage_of(self)
+## The dome door test (slice 405). The secret is the true leak, for the host only.
+var door_state: Dictionary = {}
+var door_secret: Dictionary = {}
+## Form T-4 (TransferCase): empty until the form comes. Nothing in it is a secret.
+var transfer_state: Dictionary = {}
+var transfer_stage: String:
+	get:
+		return TransferCase.stage_of(self)
+## Form C-1 (FormC1): empty until there is a fourth robot. The secret (what the capsule really is) never syncs.
+var credential_state: Dictionary = {}
+var credential_secret: Dictionary = {}
+var credential_stage: String:
+	get:
+		return FormC1.stage_of(self)
+## The Ice Point's book of the day (slice 425): { day, next, served: { player: n } }. Host-run, saved.
+var coffee_book: Dictionary = {}
+## Host only, not saved: open tickets { number: { player, day, taken_ms, until_ms } }.
+var _coffee_tickets: Dictionary = {}
+var door_stage: String:
+	get:
+		return DoorGrease.stage_of(self)
+## Short Measure (slice 407): what was asked, weighed, read and settled. It has no secret.
+var short_state: Dictionary = ShortCase.clean()
+var short_stage: String:
+	get:
+		return ShortCase.stage_of(self)
+## The laundry pod and its Air Card (slice 416). Nothing in it is secret.
+var groundfall_state: Dictionary = {}
+var groundfall_stage: String:
+	get:
+		return GroundfallCase.stage_of(self)
+## The way down to B Shift (slice 420, SticksCase). Nothing in it is secret.
+var sticks_state: Dictionary = {}
+var sticks_stage: String:
+	get:
+		return SticksCase.stage_of(self)
+## The Quiet House (slice 422, QuietCase): what has been done there. What nobody has worked out
+## yet about its meter is not in it.
+var quiet_state: Dictionary = {}
+var quiet_stage: String:
+	get:
+		return QuietCase.stage_of(self)
+## Forty-Eight Beds (slice 423, BedsCase): how far it is, and the plan chosen. Its card is in
+## quiet_state.
+var beds_stage: String:
+	get:
+		return BedsCase.stage_of(self)
+var beds_plan: String:
+	get:
+		return BedsCase.plan_of(quiet_state)
+## How far the ring's two quests are (slice 417). Its card is in groundfall_state.
+var ring_stage: String:
+	get:
+		return RingCase.stage_of(self)
+## How far the cold gap's bridge is, and whose meter it keeps (slice 421). Both live in sticks_state.
+var bridge_stage: String:
+	get:
+		return BridgeCase.stage_of(self)
+var bridge_choice: String:
+	get:
+		return BridgeCase.choice_of(self)
+## The vote on the ring (slice 418), in the same state: its stage, and the ending once it is settled.
+var vote_stage: String:
+	get:
+		return VoteCase.stage_of(self)
+var vote_choice: String:
+	get:
+		return VoteCase.ending_of(self)
+## Certainty Plus (CertaintyCase): empty until the company calls. Nothing in it is a secret.
+var certainty_state: Dictionary = {}
+var certainty_stage: String:
+	get:
+		return CertaintyCase.stage_of(self)
+## Its collapse (CollapseCase): "", then wonky, then folded.
+var collapse_stage: String:
+	get:
+		return CollapseCase.stage_of(self)
+## What the lab does for the colony after it (OnBehalfCase), in the same state.
+var on_behalf_stage: String:
+	get:
+		return OnBehalfCase.stage_of(self)
+## The rows of cal_log and job_log taken under one of its stickers, for the quests' `count`.
+var certainty_log: Array[Dictionary]:
+	get:
+		return CertaintyCase.records(self)
 var barrel_stage: String:
 	get:
 		return "sold" if not marmalade_state.is_empty() else BarrelCase.stage_of(self)
@@ -557,6 +720,15 @@ var sentinel_days_unseen: int = 0
 var sentinel_sighted: bool = false
 ## Past this the chance is certain anyway.
 const SENTINEL_DAYS_MAX: int = 10
+## The Spider in the Vent (VentSpider): the last day a wrong cup sent her down, 0 for never, and
+## whether the farm's rover pack is wrapped in her resin.
+var vent_spider_lost_day: int = 0
+var pack_wrapped: bool = false
+## The day her rules were told (host only, not saved).
+var _vent_spider_told_day: int = 0
+## The farm day the square turnips' corners were last told (not saved): the farm scene loads again
+## the same day and must not say it twice.
+var corners_told_day: int = -1
 var rover_lights: bool = true
 ## The Lava Tubes beacon spots (LavaHub.SPOTS) that have one, in the order they
 ## were placed. Shared by the farm.
@@ -659,6 +831,9 @@ var _spool_species: Array[StringName] = []
 var _spool_damaged: Array[bool] = []
 ## Whether the spool now in the relay is damaged.
 var slotted_spool_damaged: bool = false
+## How much of its effect the silk in the relay has lost, in % of fresh (Silk Fades When She
+## Sulks). Read it through relay_silk_fade_pct(). Shared by the farm.
+var slotted_spool_fade_pct: float = 0.0
 ## Every calibration event, oldest first. Week 3 audits read this, so a
 ## FAIL can't be erased by calibrating again.
 var cal_log: Array[Dictionary] = []
@@ -668,13 +843,17 @@ var last_cal_records: Dictionary = {}
 ## traceable calibration. The next bench pass then can't lengthen the interval,
 ## so a remote zero can't hide a FAIL from the interval logic.
 var _untraceable_since_cal: Dictionary = {}
+## Robot sensors whose lost as-found left work suspect just now, with the instruments to redo, until
+## one line has said so (_post_lost_robot_work). While the robots' cards run it waits for them all.
+var _lost_robot_work: Dictionary[String, Array] = {}
+var _cards_running: bool = false
 
 # --- OIRM and traceability (milestone 2) ---
 ## standard_id -> its current OIRM certificate (see _issue_certificate).
 var certificates: Dictionary = {}
 ## Every certificate issued, oldest first, founding stock included.
 var certificate_log: Array[Dictionary] = []
-## True once the farm has passed the OIRM master audit (lab 52, Accredited).
+## True once the farm has passed the OIRM master audit (lab 52, Trusted, 3 clean audits in a row).
 var master_audit_passed: bool = false
 ## Active or recent master audit state: {} when idle, else { status, start_day, days_done, cooldown_until, passed_day }.
 var master_audit: Dictionary = {}
@@ -808,6 +987,10 @@ var rover_zone: String = "":
 ## Only ever multiplies the wear add_rover_usage already adds: it never changes a
 ## reading after the fact (docs/design/zones.md section 5).
 var zone_heat_trip: bool = false
+## Host only, not saved: how far the rover is through a vent (ZoneHazards.passed_cool),
+## and the vents of the floor it is on.
+var _vent_pass: Dictionary = {}
+var _vent_pass_vents: Array = []
 ## True while the farm's own rover is lent to a zone: driven in through the real
 ## entrance (move_rover), so the farm is without it. False when a zone's field rover
 ## (the TUNNEL_ROVER slot) is there for people who fast-travelled (fast_travel),
@@ -956,6 +1139,8 @@ var _best_band: int = 0
 ## under it. Saved and synced; the score itself is worked out each time and never saved.
 var exposure_tier: int = 0
 var exposure_calm_mornings: int = 0
+## Instruments with a red DO NOT USE tag on (TagOut). What reads one waits. Saved and synced.
+var tagged_instruments: Array[String] = []
 ## First OIRM contract: "" (not offered), "active" (counting the run),
 ## "complete" (its standard is for sale), "fulfilled" (bought) or "waived" (the standard was
 ## already owned when the contract would have been offered: no run, no L3 reward, but the
@@ -996,7 +1181,8 @@ var _morning_notes: Array[String] = []
 ## to a set point as the soil probe reads it, sold to Lin.
 ## Vector3i -> { crop_id, planted_day, days_grown, setpoint, out_of_band_days }
 var plantings: Dictionary = {}
-## Harvested crops waiting for Lin: { crop_id, in_spec, out_of_band_days }.
+## Harvested crops waiting for Lin: { crop_id, in_spec, out_of_band_days, advance }, and
+## square: true on one harvested with corners (Glitches).
 var harvest_bin: Array[Dictionary] = []
 ## Shared farm feed bin: leftover id (crop substrate_byproduct) -> count.
 var feed_bin: Dictionary = {}
@@ -1062,6 +1248,145 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
 	return got
+
+
+# --- The Ice Point (slice 425): the host decides every order and every sale ---------------
+
+## Why `who` cannot use the hatch now, or "". With `needs_truck` (a new order, a coffee) the
+## truck must be serving and `who` on foot at its hatch; handing in an order taken before
+## needs neither, so walking off or the truck leaving never costs anybody their pay.
+func _coffee_hatch_problem(who: String, needs_truck: bool) -> String:
+	if FarmCommands.guest:
+		return "Only the host decides what Posy pours."
+	if who == MANAGER_ID or robots.has(who) or who not in players_present():
+		return CoffeeOrders.say("closed")
+	var pose: Dictionary = coffee_truck_pose()
+	if needs_truck and not bool(pose.get("serving", false)):
+		return CoffeeOrders.say("closed")
+	if needs_truck:
+		var walkers: Node = _walkers()
+		if walkers != null:
+			if not walkers.is_out_on_farm(who):
+				return CoffeeOrders.say("far")
+			var spot: Vector3 = walkers.spot(walkers.out[who])
+			if Vector2(spot.x, spot.z).distance_to(pose.get("hatch", Vector2.ZERO)) > CoffeeOrders.reach_m():
+				return CoffeeOrders.say("far")
+	return ""
+
+
+## Starts a new day's book and drops tickets from other days or past their time.
+func _coffee_sweep() -> void:
+	var today: int = GameClock.get_day_index()
+	if int(coffee_book.get("day", -1)) != today:
+		coffee_book = { "day": today, "next": int(coffee_book.get("next", 1)), "served": {} }
+		coffee_book_changed.emit()
+	var now: int = Time.get_ticks_msec()
+	for number: Variant in _coffee_tickets.keys():
+		var ticket: Dictionary = _coffee_tickets[number]
+		if int(ticket["day"]) != today or now >= int(ticket["until_ms"]):
+			_coffee_tickets.erase(number)
+
+
+func _coffee_forget(player_id: String) -> void:
+	for number: Variant in _coffee_tickets.keys():
+		if str(_coffee_tickets[number]["player"]) == player_id:
+			_coffee_tickets.erase(number)
+
+
+func _coffee_served_by(who: String) -> int:
+	return int((coffee_book.get("served", {}) as Dictionary).get(who, 0))
+
+
+func _coffee_served_all() -> int:
+	var total: int = 0
+	for count: Variant in (coffee_book.get("served", {}) as Dictionary).values():
+		total += int(count)
+	return total
+
+
+## Whether any ticket is open now (the truck waits for it, a little: CoffeeTruck's order_hold_s).
+func coffee_order_open() -> bool:
+	if FarmCommands.guest:
+		return false
+	_coffee_sweep()
+	return not _coffee_tickets.is_empty()
+
+
+## Host: `player_id` asks Posy for the next customer. { ok, number, day, left } (left = paid
+## orders still open to them today after this one) or { ok: false, reason }. One open ticket per
+## player: asking again hands back the same one. A number goes to one player and is never used again.
+func coffee_take_order(player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var why: String = _coffee_hatch_problem(who, true)
+	if why != "":
+		return { "ok": false, "reason": why }
+	_coffee_sweep()
+	var today: int = int(coffee_book["day"])
+	for number: Variant in _coffee_tickets.keys():
+		if str(_coffee_tickets[number]["player"]) == who:
+			return { "ok": true, "number": int(number), "day": today, "left": _coffee_room(who) }
+	if _coffee_room(who) <= 0:
+		return { "ok": false, "reason": CoffeeOrders.say("limit") }
+	var number: int = int(coffee_book["next"])
+	coffee_book["next"] = number + 1
+	var now: int = Time.get_ticks_msec()
+	_coffee_tickets[number] = { "player": who, "day": today, "taken_ms": now, "until_ms": now + int(CoffeeOrders.ticket_s() * 1000.0) }
+	coffee_book_changed.emit()
+	return { "ok": true, "number": number, "day": today, "left": _coffee_room(who) }
+
+
+## How many more orders `who` may take today: the player's and the farm's limits, each open
+## ticket counted as if paid (so a payment is never refused by a limit).
+func _coffee_room(who: String) -> int:
+	var mine: int = _coffee_served_by(who)
+	for ticket: Dictionary in _coffee_tickets.values():
+		if str(ticket["player"]) == who:
+			mine += 1
+	return mini(CoffeeOrders.per_player_day() - mine, CoffeeOrders.per_farm_day() - _coffee_served_all() - _coffee_tickets.size())
+
+
+## Host: `player_id` hands in the pour for ticket `number`. `poured` is the level after each step,
+## in mL, as text ("100,300": CoffeeOrders.pour_text; a command carries no lists of numbers). { ok, pay, tip, in_spec } or { ok: false, reason }. The ticket is gone before anything is
+## paid, so one order pays once; a second hand-in, another player's number or a bad pour pays nothing.
+func coffee_serve(number: int, day: int, poured: String, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var why: String = _coffee_hatch_problem(who, false)
+	if why != "":
+		return { "ok": false, "reason": why }
+	_coffee_sweep()
+	var ticket: Dictionary = _coffee_tickets.get(number, {})
+	if ticket.is_empty() or str(ticket["player"]) != who or int(ticket["day"]) != day or day != int(coffee_book["day"]):
+		return { "ok": false, "reason": "That order is not yours to serve." }
+	_coffee_tickets.erase(number)
+	var ordered: Dictionary = CoffeeOrders.order(world_seed, day, number)
+	var levels: Array = CoffeeOrders.parse_pour(poured)
+	if not CoffeeOrders.poured_ok(ordered, levels):
+		return { "ok": false, "reason": "That pour did not make sense." }
+	if float(Time.get_ticks_msec() - int(ticket["taken_ms"])) < CoffeeOrders.min_serve_s() * 1000.0:
+		return { "ok": false, "reason": "Posy is still pouring." }
+	if _coffee_served_by(who) >= CoffeeOrders.per_player_day() or _coffee_served_all() >= CoffeeOrders.per_farm_day():
+		return { "ok": false, "reason": CoffeeOrders.say("limit") }
+	var paid: Dictionary = CoffeeOrders.pay(ordered, levels)
+	(coffee_book["served"] as Dictionary)[who] = _coffee_served_by(who) + 1
+	add_credits(int(paid["pay"]))
+	coffee_book_changed.emit()
+	return { "ok": true, "pay": int(paid["pay"]), "tip": int(paid["tip"]), "in_spec": bool(paid["in_spec"]) }
+
+
+## Host: `player_id` buys an iced coffee. "" if it is sold (the price is taken; the buyer's own
+## machine adds the speed buff), else why not.
+func coffee_buy(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var why: String = _coffee_hatch_problem(who, true)
+	if why != "":
+		return why
+	var price: int = CoffeeOrders.iced_price()
+	if credits < price:
+		return CoffeeOrders.say("poor")
+	add_credits(-price)
+	return ""
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -1150,6 +1475,12 @@ var wheel_meters: float = 0.0
 ## Robot id ("TR-1") -> { frame, name, state (ROBOT_STATES), done_day,
 ## ordered_by }. Assembled robots' sensors are in `sensors` as "sensor@robot".
 var robots: Dictionary = {}
+## Robot id -> the calibration it proposes and waits on (JigProposal, story acts slice 9).
+## Host-run, saved (SAVED_LATER: an old save loads {}), sent with robots_changed.
+var robot_proposals: Dictionary = {}
+## Unit id -> its last_cal_day when a correct rejection of its proposal was paid (JigProposal):
+## one payment per unit until it is next calibrated. Saved (SAVED_LATER: an old save loads {}).
+var rejection_paid: Dictionary = {}
 ## The farm's water cistern. It runs down as growing plots are irrigated and is
 ## refilled at each morning. One that is empty at the morning means the crops
 ## went dry, so that morning's growth is skipped (see _grow_crops); they carry
@@ -1193,8 +1524,10 @@ func _ready() -> void:
 	GameClock.time_advanced.connect(_on_time_advanced)
 	GameClock.clock_ran.connect(_tick_molt)
 	GameClock.clock_ran.connect(_on_clock_ran_npc_rounds)
+	GameClock.clock_ran.connect(_on_clock_ran_coffee_truck)
 	GameClock.day_started.connect(_on_day_started)
 	GameClock.night_passing.connect(_post_bedtime_forecast)
+	GameClock.night_passing.connect(_robots_before_morning)
 	GameClock.day_started.connect(_on_day_started_regrow.unbind(1))
 
 
@@ -1366,27 +1699,51 @@ const KEPT_CONTRACT_SALE: String = "contract_stock"
 ## Variables added after save version 1. A save without one loads its declared
 ## default instead of being refused.
 const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_skill_xp", "farm_skill_xp", "robots",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "river_state", "river_secret",
+	"short_state",
+	"chet_state", "chet_secret",
+	"hut_state", "hut_secret",
+	"recal_state",
+	"transfer_state",
+	"credential_state", "credential_secret",
+	"certainty_state",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"quiet_state",
+	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
+	"hygro_state", "hygro_secret",
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
+	"robot_proposals", "rejection_paid",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
-	"exposure_tier", "exposure_calm_mornings",
-	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving"]
+	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
+	"pairing_state",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
+	"vent_spider_lost_day", "pack_wrapped"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"maybe_holder", "claim_stage", "barrel_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice",
-	"walk_heaters", "_fish_bites", "_fish_last_bite", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
-	"_pad_problems", "_fuel_dips",
+	"well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
+	"short_stage",
+	"chet_stage", "hut_stage", "hut_holder",
+	"recal_stage",
+	"transfer_stage",
+	"credential_stage",
+	"certainty_stage", "certainty_log",
+	"quiet_stage", "collapse_stage", "on_behalf_stage", "beds_stage", "beds_plan",
+	"maybe_holder", "claim_stage", "survey_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
+	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
+	"hygro_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_campers", "_cold_kept", "_belt_miss_at", "belt_clock",
-	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
-	"_tractor_walked_m", "_tractor_ran_m", "_tractor_start",
-	"_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
+	"_tractor_walked_m", "_tractor_start",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_vent_spider_told_day", "corners_told_day",
 ]
 
 
@@ -1439,7 +1796,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 				continue
 			return "'%s' is missing." % field
 		# put_farm discards damaged substrate entries and recovers the barrel separately.
-		if field in ["substrate_stock", "tank_substrates", "barrel_state", "barrel_secret"]:
+		if field in ["substrate_stock", "tank_substrates", "barrel_state", "barrel_secret", "old_std_secret"]:
 			continue
 		var mine: Variant = get(field)
 		var value: Variant = data[field]
@@ -1500,6 +1857,16 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'exposure_tier' is out of range."
 	if data.has("exposure_calm_mornings") and int(data["exposure_calm_mornings"]) < 0:
 		return "'exposure_calm_mornings' is out of range."
+	if data.has("tagged_instruments"):
+		if not data["tagged_instruments"] is Array:
+			return "'tagged_instruments' is out of range."
+		var seen_tags: Array[String] = []
+		for tagged: Variant in data["tagged_instruments"]:
+			if not tagged is String:
+				return "'tagged_instruments' holds an instrument that does not exist."
+			if seen_tags.has(tagged):
+				return "'tagged_instruments' holds an instrument twice."
+			seen_tags.append(tagged)
 	if data.has("master_audit") or bool(data.get("master_audit_passed", false)):
 		var ma_problem: String = master_audit_dict_problem(data.get("master_audit", {}), data.get("master_audit_passed", false))
 		if ma_problem != "":
@@ -1527,7 +1894,7 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return beacon_steps
 	if data.has("_spool_damaged") and data["_spool_damaged"].size() > data["_spool_species"].size():
 		return "'_spool_damaged' has more entries than there are spools."
-	for needs: Array in [["at_oirm", TYPE_INT], ["suspect_units", TYPE_INT], ["mined_fissures", TYPE_INT], ["lab_areas", TYPE_INT], ["lab_areas_paid", TYPE_INT],
+	for needs: Array in [["at_oirm", TYPE_INT], ["suspect_units", TYPE_INT], ["mined_fissures", TYPE_INT], ["lab_areas", TYPE_INT], ["lab_areas_paid", TYPE_INT], ["rejection_paid", TYPE_INT],
 			["offence_counts", TYPE_INT], ["rover_uplinks", TYPE_BOOL], ["rover_transforms", TYPE_TRANSFORM3D]]:
 		var values: Dictionary = data.get(needs[0], {})
 		for key: Variant in values:
@@ -1681,6 +2048,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 		return "'sentinel_days_unseen' is out of range."
 	if data.get("sentinel_out", false) and data.get("enclosures", {}).has(String(SENTINEL)):
 		return "'sentinel_out' is set for a caught Sentinel."
+	var lost_day: Variant = data.get("vent_spider_lost_day", 0)
+	if not lost_day is int or lost_day < 0 or lost_day > BELT_SPIDER_DAY_MAX:  # a day, as belt_spider_day is
+		return "'vent_spider_lost_day' is out of range."
 	var tanks: Dictionary = data.get("enclosures", {})
 	for id: Variant in tanks:
 		if not id is String or not StringName(id) in CATCHABLE or not _is_tank(tanks[id]):
@@ -1688,6 +2058,12 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var stray_problem: String = _stray_problem(data.get("strays_caught", {}), data.get("enclosure_origins", {}), tanks)
 	if stray_problem != "":
 		return stray_problem
+	if data.has("pairing_state"):
+		var kept: Array[String] = [str(data["dome_species_id"])]
+		kept.append_array(tanks.keys())
+		var pairing_problem: String = Pairing.problem(data["pairing_state"], kept)
+		if pairing_problem != "":
+			return pairing_problem
 	if data.has("prestige_cell_owned") and not data["prestige_cell_owned"] is bool:
 		return "'prestige_cell_owned' is not a yes or no."
 	if data.has("larder_state") and larder_dict_problem(data["larder_state"]) != "":
@@ -1700,6 +2076,14 @@ func farm_dict_problem(data: Dictionary) -> String:
 		var ending_problem := MaybeCase.ending_save_problem(data["maybe_ending"], data.get("maybe_state", MaybeCase.clean()))
 		if ending_problem != "":
 			return ending_problem
+	if data.has("hygro_state") and HygrometerCase.problem(data["hygro_state"]) != "":
+		return HygrometerCase.problem(data["hygro_state"])
+	if data.has("hygro_secret") and HygrometerCase.secret_problem(data["hygro_secret"]) != "":
+		return HygrometerCase.secret_problem(data["hygro_secret"])
+	if data.has("survey_state") and SurveyCase.problem(data["survey_state"]) != "":
+		return SurveyCase.problem(data["survey_state"])
+	if data.has("survey_secret") and SurveyCase.secret_problem(data["survey_secret"]) != "":
+		return SurveyCase.secret_problem(data["survey_secret"])
 	if data.has("claim_state") and ClaimCase.problem(data["claim_state"]) != "":
 		return ClaimCase.problem(data["claim_state"])
 	if data.has("claim_secret") and ClaimCase.secret_problem(data["claim_secret"]) != "":
@@ -1711,12 +2095,46 @@ func farm_dict_problem(data: Dictionary) -> String:
 	var run_problem: String = MarmaladeRun.save_problem(data)
 	if run_problem != "":
 		return run_problem
+	if data.has("door_state") and DoorGrease.problem(data["door_state"]) != "":
+		return DoorGrease.problem(data["door_state"])
+	if data.has("transfer_state") and TransferCase.problem(data["transfer_state"]) != "":
+		return TransferCase.problem(data["transfer_state"])
+	if data.has("credential_state") and FormC1.problem(data["credential_state"], data.get("robots", {})) != "":
+		return FormC1.problem(data["credential_state"], data.get("robots", {}))
+	if data.has("credential_secret") and FormC1.secret_problem(data["credential_secret"]) != "":
+		return FormC1.secret_problem(data["credential_secret"])
+	if data.has("coffee_book") and CoffeeOrders.book_problem(data["coffee_book"]) != "":
+		return CoffeeOrders.book_problem(data["coffee_book"])
+	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
+		return CertaintyCase.problem(data["certainty_state"])
+	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
+		return DoorGrease.secret_problem(data["door_secret"])
+	if data.has("groundfall_state") and GroundfallCase.problem(data["groundfall_state"]) != "":
+		return GroundfallCase.problem(data["groundfall_state"])
+	if data.has("sticks_state") and SticksCase.problem(data["sticks_state"]) != "":
+		return SticksCase.problem(data["sticks_state"])
+	if data.has("quiet_state") and QuietCase.problem(data["quiet_state"]) != "":
+		return QuietCase.problem(data["quiet_state"])
 	if data.has("river_state") and RiverPump.problem(data["river_state"]) != "":
 		return RiverPump.problem(data["river_state"])
 	if data.has("river_secret") and RiverPump.secret_problem(data["river_secret"]) != "":
 		return RiverPump.secret_problem(data["river_secret"])
 	if data.has("downstream_state") and DownstreamCase.problem(data["downstream_state"]) != "":
 		return DownstreamCase.problem(data["downstream_state"])
+	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
+		return ShortCase.problem(data["short_state"])
+	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
+		return OldStandards.problem(data["old_std_state"])
+	if data.has("chet_state") and ChetCase.problem(data["chet_state"]) != "":
+		return ChetCase.problem(data["chet_state"])
+	if data.has("chet_secret") and ChetCase.secret_problem(data["chet_secret"]) != "":
+		return ChetCase.secret_problem(data["chet_secret"])
+	if data.has("hut_state") and HutCase.problem(data["hut_state"]) != "":
+		return HutCase.problem(data["hut_state"])
+	if data.has("hut_secret") and HutCase.secret_problem(data["hut_secret"]) != "":
+		return HutCase.secret_problem(data["hut_secret"])
+	if data.has("recal_state") and RecoveryChain.problem(data["recal_state"]) != "":
+		return RecoveryChain.problem(data["recal_state"])
 	var spider_day: Variant = data.get("belt_spider_day", 0)
 	if not spider_day is int or spider_day < 0 or spider_day > BELT_SPIDER_DAY_MAX:
 		return "'belt_spider_day' is not a day."
@@ -1799,6 +2217,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 				return "'harvest_bin' has an entry with a field missing."
 			if not _optional_fields(entry, [], ["advance"]):
 				return "'harvest_bin' has a field of the wrong type."
+			if not entry.get("square", false) is bool:
+				return "'harvest_bin' has a bad square flag."
 	for cell: Variant in data["plantings"]:
 		if not cell is Vector3i or not _has_fields(data["plantings"][cell], ["crop_id"], ["days_grown", "out_of_band_days", "setpoint"]) or not _optional_fields(data["plantings"][cell], [], ["advance", "planted_day", "planted_at"]):
 			return "'plantings' has an entry that is not a planted cell."
@@ -1813,11 +2233,17 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'oirm_trips' has a bad sample_kind."
 		if trip.has("returned") and not trip["returned"] is bool:
 			return "'oirm_trips' has a bad returned flag."
+		if trip.has("recal") and not trip["recal"] is bool:
+			return "'oirm_trips' has a bad recal flag."
 	for record: Dictionary in data["cal_log"]:
 		if not record.get("as_found_in_tolerance") is bool or not record.get("traceable", true) is bool or not record.get("performed_by", "") is String or not record.get("standard_problem", "") is String:
 			return "'cal_log' has an entry with a field missing."
+		if record.has("performed_name") and not (record["performed_name"] is String and (record["performed_name"] as String).length() <= 64):
+			return "'cal_log' has a bad performed_name."
 		if record.has("cal_initials") and not record["cal_initials"] is String:
 			return "'cal_log' has a bad cal_initials."
+		if record.has("signed_by") and not record["signed_by"] is String:
+			return "'cal_log' has a bad signed_by."
 		if record.has("grade") and not (record["grade"] is String and record["grade"] in MinigameScore.grade_names()):
 			return "'cal_log' has a bad grade."
 	for cert: Dictionary in data["certificate_log"]:
@@ -1827,6 +2253,8 @@ func farm_dict_problem(data: Dictionary) -> String:
 			return "'certificate_log' has a bad grade."
 		if cert.has("gold_border") and not cert["gold_border"] is bool:
 			return "'certificate_log' has a bad gold_border."
+		if cert.has("returned_to_spec") and not cert["returned_to_spec"] is int:
+			return "'certificate_log' has a bad returned_to_spec."
 		# A maker's certificate has no as-found; an in-house one names its reference.
 		if not cert.has("as_found") or not (cert["as_found"] == null or cert["as_found"] is float or cert["as_found"] is int) or not cert.get("as_found_in_tolerance") is bool or (cert.has("reference_id") and not _has_fields(cert, ["reference_id", "reference_certificate"], [])):
 			return "'certificate_log' has an entry with a field missing."
@@ -1926,7 +2354,9 @@ func farm_dict_problem(data: Dictionary) -> String:
 	for gate: String in kept:
 		if gate == "" or kept.count(gate) != 1:
 			return "'lab_gates_kept' has an entry that is not one gate."
-	var robot_problem: String = _robots_dict_problem(data.get("robots", {}))
+	var robot_problem: String = _robots_dict_problem(data.get("robots", {}), (data["cal_log"] as Array).size() if data.get("cal_log") is Array else 0)
+	if robot_problem == "":
+		robot_problem = JigProposal.table_problem(data.get("robot_proposals", {}), data.get("robots", {}), data["sensors"])
 	if robot_problem != "":
 		return robot_problem
 	var robot_sensors: Array[String] = _robot_sensor_ids(data.get("robots", {}))
@@ -1942,6 +2372,10 @@ func farm_dict_problem(data: Dictionary) -> String:
 		# Instruments no longer in the data are skipped on load, not refused.
 		if (sensors.has(str(id)) or str(id) in robot_sensors) and not DriftingSensor.from_config(str(id)).apply_dict(state):
 			return "Sensor '%s' can't load." % id
+	for id: String in data.get("tagged_instruments", []):
+		# As above: an instrument no longer in the data still has its sensor in the save.
+		if not (sensors.has(id) or id in robot_sensors or data["sensors"].has(id)):
+			return "'tagged_instruments' holds an instrument that does not exist."
 	return ""
 
 
@@ -2013,7 +2447,8 @@ static func _stray_problem(strays: Variant, origins: Variant, tanks: Dictionary)
 		var ok_belt: bool = id is String and StringName(id) == BELT_MORPH and origins[id] is String and origins[id] == BELT_ORIGIN
 		var ok_prestige: bool = id is String and StringName(id) == PRESTIGE_MORPH and origins[id] is String and origins[id] == PRESTIGE_ORIGIN
 		var ok_orin: bool = id is String and id == TERRACOTTA_KNEE and origins[id] is String and origins[id] == ORIN_ORIGIN
-		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige or ok_orin) or not tanks.has(id):
+		var ok_kestrel: bool = id is String and DataManager.has_record(ECONOMY_TABLE, StringName(id), "kestrel_spiders") and origins[id] is String and origins[id] == KESTREL_ORIGIN
+		if not (ok_station or ok_cache or ok_pod or ok_belt or ok_prestige or ok_orin or ok_kestrel) or not tanks.has(id):
 			return "'enclosure_origins' has an entry that is not a caught tarantula's origin."
 	return ""
 
@@ -2084,15 +2519,17 @@ func farm_from_dict(data: Dictionary) -> String:
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, GameClock.get_day_index())
 	settle_rover_depth(false)
 	sentinel_sighted = false
+	_vent_spider_told_day = 0
+	corners_told_day = -1
 	player_places.clear()
 	_fish_bites.clear()
+	_coffee_tickets.clear()
 	_fish_last_bite.clear()
 	_in_transit.clear()
 	_prune_cold()
 	_cold_kept.clear()
 	_belt_miss_at.clear()
 	_tractor_walked_m = 0.0
-	_tractor_ran_m = 0.0
 	_tractor_start = Vector3.INF
 	_debris_judged = BeltHazards.prune_judged(_debris_judged, GameClock.get_day_index())
 	strays_caught = _strays_today()
@@ -2109,6 +2546,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_on_deimos_deck.clear()
 	_settle_trips_on_load()
 	WalkPuzzles.forget()  # half-done plates and switches are one visit's, never a save's
+	WalkAreaXp.forget()  # nor the guests' visits and paid heaters of the farm before
 	_recall_warned_day = 0
 	_recall_rescued_day = 0
 	_guest_warned_day.clear()
@@ -2132,21 +2570,42 @@ func farm_from_dict(data: Dictionary) -> String:
 	loadouts_changed.emit()
 	molt_changed.emit(molt_progress, molt_stage)
 	enclosures_changed.emit()
+	pairing_changed.emit()
 	substrates_changed.emit()
 	deimos_cache_changed.emit()
 	test_pod_changed.emit()
 	# GameClock is restored before farm_from_dict (SaveGame.restore, FarmSync), so the day is current.
 	_announce_larder_harvest(GameClock.get_day_index())
+	OrangeSeal.announce(self)
 	larder_changed.emit()
 	maybe_changed.emit()
+	hygro_changed.emit()
+	hygro_quests()
+	survey_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
 	river_changed.emit()
 	downstream_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
+	old_std_changed.emit()
+	chet_changed.emit()
+	hut_changed.emit()
+	RecoveryChain.offer(self, GameClock.get_day_index())  # A save from before it, already WONKY. Its quest: update_quests_on_load().
+	recal_changed.emit()
+	door_changed.emit()
+	transfer_changed.emit()
+	credential_changed.emit()
+	short_changed.emit()
+	groundfall_changed.emit()
+	sticks_changed.emit()
+	certainty_changed.emit()
+	quiet_changed.emit()
 	if barrel_stage != "":
 		claim_quests()
+	old_std_quests()
+	chet_quests()
+	hut_quests()
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -2184,6 +2643,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	fuel_changed.emit()
 	farm_fuel_changed.emit()
 	sentinel_changed.emit()
+	vent_spider_changed.emit()
 	rover_lights_changed.emit()
 	lifts_changed.emit()
 	lava_changed.emit()
@@ -2209,6 +2669,9 @@ func _nudge_surface_rovers() -> void:
 ## `data` must have passed farm_dict_problem(). FarmSync says what changed.
 func put_farm(data: Dictionary) -> void:
 	maybe_holder = data.get("maybe_holder", "") if FarmCommands.guest else ""
+	hut_holder = data.get("hut_holder", "") if FarmCommands.guest else ""
+	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
+	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
 	_putting_farm = true  # a load sets rover_lent from the save: that is no trip ending
 	_orphaned_rover = ""  # this session's mark means nothing to the farm being loaded
@@ -2248,8 +2711,21 @@ func put_farm(data: Dictionary) -> void:
 				if BarrelCase.secret_problem(value) == "":
 					barrel_secret = value.duplicate()
 				BarrelCase.ensure_secret(self)
+		elif field == "old_std_secret":
+			# A damaged one is dropped, not refused: the next pass draws it again.
+			old_std_secret = value.duplicate(true) if not FarmCommands.guest and OldStandards.secret_problem(value) == "" else {}
 		elif field == "marmalade_secret" and FarmCommands.guest:
 			marmalade_secret = {}
+		elif field == "survey_secret" and FarmCommands.guest:
+			survey_secret = {}
+		elif field == "chet_secret" and FarmCommands.guest:
+			chet_secret = {}
+		elif field == "hut_secret" and FarmCommands.guest:
+			hut_secret = {}
+		elif field == "hygro_secret" and FarmCommands.guest:
+			hygro_secret = {}
+		elif field == "door_secret" and FarmCommands.guest:
+			door_secret = {}
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -2281,6 +2757,8 @@ func put_farm(data: Dictionary) -> void:
 			trade_log = TradeRules.clean_log(value)
 		elif field == "npc_rounds":
 			npc_rounds = NpcRounds.clean(value)
+		elif field == "coffee_truck":
+			coffee_truck = CoffeeTruck.clean(value)
 		elif field == "prospect_log":
 			prospect_log = TradeRules.clean_log(value)
 		elif field == "trade_day":
@@ -2298,6 +2776,7 @@ func put_farm(data: Dictionary) -> void:
 			decor_found[piece_id] = decor_stock(piece_id) + count
 		walk_collectibles.erase(piece_id)
 	fresh.free()
+	tagged_instruments.assign(tagged_instruments.filter(func(id: String) -> bool: return get_sensor(id) != null))
 	# Slice 334 moved the flooded aquifer's pad: a rover parked at the old one goes to the new one.
 	# Host only: a guest is sent the host's farm, which is already on the current layout.
 	if not FarmCommands.guest:
@@ -2335,6 +2814,19 @@ func put_farm(data: Dictionary) -> void:
 		prover.last_cal_day = today
 		prover.cal_due_day = today + prover.cal_interval_days
 		_issue_certificate(PROVER_ID, today, null, null, true)
+	# The two scales and the dose badge left the gravimetric kit for standards of their own. An older
+	# save gets both, like the dipstick, and its three instruments move over; their records stay.
+	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
+		var standard: DriftingSensor = get_sensor(id)
+		if standard != null and not data["sensors"].has(id):
+			owned_standards[id] = today
+			standard.last_cal_day = today
+			standard.cal_due_day = today + standard.cal_interval_days
+			_issue_certificate(id, today, null, null, true)
+	for id: String in [HANGING_SCALE_ID, INERTIAL_BALANCE_ID, DOSE_BADGE_ID]:
+		var unit: DriftingSensor = get_sensor(id)
+		if unit != null and DataManager.get_value(DRIFT_TABLE, "instruments/%s/former_standards/%s" % [id, unit.calibrated_by]) != null:
+			unit.calibrated_by = str(DataManager.get_value(DRIFT_TABLE, "instruments/%s/calibrated_by" % id))
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -2497,13 +2989,49 @@ func bench_unit_ids() -> Array[String]:
 	return all_unit_ids().filter(is_in_service)
 
 
-## Ids of the reference standards on the colony, in data order.
+## Ids of the reference standards in service on the colony, in data order.
 func standard_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in all_standard_ids():
-		if owned_standards.has(id):
+		if owned_standards.has(id) and not standard_awaits_service(id):
 			ids.append(id)
 	return ids
+
+
+## True for a standard whose only instruments are not in service yet: each waits for its quest and its
+## first calibration (unit_ids). The bench can calibrate against it, but it is not audited, not on the
+## bench's list and not in Drift Exposure, just as those instruments are not audited.
+func standard_awaits_service(standard_id: String) -> bool:
+	match standard_id:
+		MASS_SET_ID:
+			return not (hanging_scale_in_service() or inertial_balance_in_service())
+		DOSE_SOURCE_ID:
+			return not dose_badge_in_service()
+	return false
+
+
+## Until then it does not wear, and its interval starts the day it goes into service: without this, a
+## farm that gets the quest after day 30 would find the certificate lapsed. A calibration of its
+## instrument before the quest does not start the interval [ASSUMPTION].
+func _hold_waiting_standards() -> void:
+	for id: String in [MASS_SET_ID, DOSE_SOURCE_ID]:
+		var standard: DriftingSensor = get_sensor(id)
+		if standard != null and owned_standards.has(id) and not at_oirm.has(id) and standard_awaits_service(id):
+			standard.error = 0.0
+			standard.cal_due_day = GameClock.get_day_index() + standard.cal_interval_days
+			if certificates.has(id):  # the log's own entry, so a save and a guest have the same day
+				certificates[id]["due_day"] = standard.cal_due_day
+
+
+## How much of `standard_id`'s error went into `instrument` when it was calibrated against it: its
+## standard_sensitivity, or the one an older version used with a standard it has since left.
+func _sensitivity_to(instrument: DriftingSensor, standard_id: String) -> float:
+	if instrument == null:
+		return 1.0
+	if instrument.calibrated_by != standard_id:
+		return DataManager.get_number(DRIFT_TABLE, "%s/former_standards/%s" % [
+			DriftingSensor.config_path(instrument.instrument_id), standard_id], instrument.standard_sensitivity)
+	return instrument.standard_sensitivity
 
 
 ## Every unit in the data, in service or not.
@@ -2559,12 +3087,23 @@ func instrument_name(instrument_id: String, full: bool = false) -> String:
 
 
 ## Name to show for a calibration record's `performed_by`: "You" for the local
-## player (and for records made before ids), otherwise the id itself.
-## Other players' display names come with co-op.
+## player (and for records made before ids), another player's own name (CoopUI.player_name),
+## or the id itself for the manager and the robots.
 func performer_name(performed_by: String) -> String:
 	if performed_by == "" or performed_by == local_player_id or performed_by == LEGACY_LOCAL_PERFORMER:
 		return LEGACY_LOCAL_PERFORMER
-	return performed_by
+	return CoopUI.player_name(performed_by, self) if performed_by.begins_with("player_") else performed_by
+
+
+## performer_name() for a calibration record: a friend goes by the name they had when they made it, which
+## the record keeps even after the farm forgets them. One from before they chose a name, or from before
+## records kept names, says what they are called now.
+func record_performer_name(record: Dictionary) -> String:
+	var by: String = str(record.get("performed_by", ""))
+	var written: String = str(record.get("performed_name", ""))
+	if by == local_player_id or written in ["", by.replace("_", " ").to_upper()]:
+		return performer_name(by)
+	return written
 
 
 ## Uncertainty budget for calibrating `instrument_id` against its standard
@@ -2627,6 +3166,9 @@ func _calibration_refusal(instrument_id: String, performed_by: String, by_robot:
 		missing = FUEL_GAUGE_BENCH_REFUSAL
 	if instrument_id == PUMP_METER_ID and not at_tank and performed_by != MANAGER_ID:
 		missing = PUMP_METER_BENCH_REFUSAL
+	# The Long Recal goes from the top of the chain down. The manager's one-time grace is as it was.
+	if missing == "" and performed_by != MANAGER_ID:
+		missing = RecoveryChain.refusal(self, instrument_id)
 	if missing != "":
 		return {
 			"instrument_id": instrument_id,
@@ -2653,6 +3195,14 @@ func _calibration_refusal(instrument_id: String, performed_by: String, by_robot:
 			"tur": budget["tur"],
 			"reason": "%s is at OIRM until day %d." % [
 				instrument_name(budget["standard_id"], true), at_oirm[budget["standard_id"]]],
+		}
+	if not budget.is_empty() and is_tagged(budget["standard_id"]):
+		return {
+			"instrument_id": instrument_id,
+			"refused": true,
+			"standard_id": budget["standard_id"],
+			"tur": budget["tur"],
+			"reason": TagOut.refusal(self, budget["standard_id"]),
 		}
 	return {}
 
@@ -2733,6 +3283,7 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# player armed is taken back whenever the score does not count (a robot, a
 	# robot id of any kind, or the manager): a robot's is a local.
 	var played: int = sensor.next_score
+	var tried: int = played
 	sensor.next_score = MinigameScore.SKIPPED
 	if not MinigameScore.counts_for(performed_by, robot_id):
 		sensor.next_residual_scale = 1.0
@@ -2794,11 +3345,13 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var previous_interval: int = sensor.cal_interval_days
 	var days_in_service: int = today - sensor.last_cal_day if sensor.last_cal_day >= 0 else previous_interval
 	var enough_service: bool = days_in_service >= ceili(previous_interval / 2.0)
+	var was_adjusted: bool = _untraceable_since_cal.has(instrument_id)
 	if not traceable:
 		_untraceable_since_cal[instrument_id] = true
-	elif _untraceable_since_cal.has(instrument_id):
+	elif was_adjusted:
 		enough_service = false
 		_untraceable_since_cal.erase(instrument_id)
+	var wore_sticker: bool = CollapseCase.still_suspect(self).has(instrument_id)
 	if traceable:
 		suspect_units.erase(instrument_id)  # redone after a recall
 		# A standard's interval stays as it is, as at OIRM [ASSUMPTION].
@@ -2853,17 +3406,29 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	# Only a graded row has the key (Good or better), so any other row is as it was.
 	if MinigameScore.is_graded(played):
 		record["grade"] = MinigameScore.grade_name(played)
+	# The name they go by now, for when the farm has forgotten them.
+	if robot_id == "" and performed_by.begins_with("player_"):
+		record["performed_name"] = CoopUI.player_name(performed_by, self)
 	if robot_id == "" and performed_by != MANAGER_ID and Cosmetics.has_cal_initials_unlock(self, performed_by):
 		record["cal_initials"] = Cosmetics.player_initials(self, performed_by)
+	FormC1.calibrated(self, record, robot_id, tried)
 	cal_log.append(record)
 	last_cal_records[instrument_id] = record
 	if use_standard and robot_id == "" and performed_by != MANAGER_ID:
 		_note_field_calibration(performed_by)
 	if sensor.role == "standard" and traceable:
-		_certify_on_bench(record)
+		_certify_on_bench(record, was_adjusted)
+	if traceable:
+		_lift_tag(instrument_id, "Calibrated")
+		CertaintyCase.peel(self, record)
+		if wore_sticker:
+			CollapseCase.redone(self, record)
 	_recall_after_robot_failure(record)
+	if was_adjusted:
+		_recall_lost_robot_work(record)
 	_note_exposure(false, today)
 	calibration_recorded.emit(record)
+	Pairing.after_calibration(self, record)
 	NpcMoods.event(self, "calibration", "good" if traceable and result == CalUncertainty.PASS else "poor", performed_by if robot_id == "" else "")
 	_note_soil_excursions()
 	_credibility_after_calibration(record)
@@ -2878,8 +3443,9 @@ func _note_field_calibration(who: String, depth: int = depth_of(who)) -> void:
 
 
 ## A traceable bench calibration of a standard: it gets an in-house certificate,
-## and an out-of-tolerance as-found starts a recall, as at OIRM.
-func _certify_on_bench(record: Dictionary) -> void:
+## and an out-of-tolerance as-found starts a recall, as at OIRM. `was_adjusted`: it had been
+## adjusted without a traceable standard since its last certificate.
+func _certify_on_bench(record: Dictionary, was_adjusted: bool) -> void:
 	var id: String = record["instrument_id"]
 	var previous: Dictionary = certificates.get(id, {})
 	var cert: Dictionary = _issue_certificate(id, record["day"], record["as_found"], record["as_left"], false, IN_HOUSE, "IH")
@@ -2897,7 +3463,9 @@ func _certify_on_bench(record: Dictionary) -> void:
 		if title != "":
 			cert["cert_title"] = title
 	record["certificate"] = cert["id"]
-	if not cert["as_found_in_tolerance"]:
+	if was_adjusted:
+		_recall_unproven(id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(id, record["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 
@@ -3141,7 +3709,6 @@ func hop_off_rover(x: float, z: float, player_id: String = "") -> String:
 func begin_tractor_job() -> void:
 	tractor_job = TRACTOR_JOB_WALK
 	_tractor_walked_m = 0.0
-	_tractor_ran_m = 0.0
 	_tractor_start = Vector3.INF
 	post_phone(TRACTOR_JOB_LINE)
 	tractor_job_changed.emit()
@@ -3167,27 +3734,71 @@ func tractor_lock_for(player_id: String = "") -> String:
 	return tractor_board_refusal(player_id, rover_for(player_id))
 
 
-## The current step's line for the HUD hint line, or "" when there is no job.
-## A guest on a host whose job is unfinished only hears the guest line.
+## The current step's line for the HUD hint line, or "" when there is no job: the one thing to
+## do next, from where the host stands. A key is named only where it works. [PLACEHOLDER] words.
+## A guest hears what they can do meanwhile, until the part is fitted.
 func tractor_hint(player_id: String = "") -> String:
 	if tractor_job >= TRACTOR_JOB_DONE:
 		return ""
 	if _player(player_id) != HOST_PLAYER_ID:
-		return TRACTOR_GUEST_TEXT + "."
+		return "" if not tractor_locked() else "Your own rover drives now: %s, and %s tills. The host is fetching a part for theirs." % [
+			Controls.move_prompt(), Controls.prompt(&"rover_till")]
 	match tractor_job:
 		TRACTOR_JOB_WALK:
-			return "Use W/A/S/D (or the stick) to walk"
+			return "Use %s to walk to %s" % [Controls.move_prompt(), TRACTOR_ERRAND_NAME]
 		TRACTOR_JOB_RUN:
 			return "Hold %s to run to %s" % [Controls.prompt(&"walk_run"), TRACTOR_ERRAND_NAME]
 		TRACTOR_JOB_PICK_UP:
+			if not _tractor_near(tractor_errand_at(), TRACTOR_REACH_M):
+				return "Go back to %s for the %s" % [TRACTOR_ERRAND_NAME, TRACTOR_PART_NAME]
 			return "Press %s to pick up the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
 		TRACTOR_JOB_INVENTORY:
 			return "Press %s to check your inventory" % Controls.prompt(&"inventory")
 		TRACTOR_JOB_FIT:
-			return "Press %s at the tractor to fit the part" % Controls.prompt(&"interact")
+			if not tractor_in_reach():
+				return "Take the %s back to the tractor" % TRACTOR_PART_NAME
+			return "Press %s to fit the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
 		TRACTOR_JOB_BOARD:
+			if not tractor_in_reach():
+				return "Go back to the tractor. It starts now"
 			return "Press %s to get in" % Controls.prompt(&"get_out_in")
 	return ""
+
+
+## Whether the host stands close enough to the tractor to fit the part or get in.
+func tractor_in_reach() -> bool:
+	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
+	return _tractor_near(Vector2(rover_at.x, rover_at.z), CoopWalkers.REACH_M)
+
+
+## Whether the host stands within `reach_m` of `at` (x, z). Where they are not known, true.
+func _tractor_near(at: Vector2, reach_m: float) -> bool:
+	var standing: Variant = standing_at(HOST_PLAYER_ID)
+	return not standing is Vector3 or Vector2((standing as Vector3).x, (standing as Vector3).z).distance_to(at) <= reach_m
+
+
+## The controls, said once at the first boarding, with this player's own keys. [PLACEHOLDER]
+func tractor_controls_line() -> String:
+	return TRACTOR_CONTROLS_START + "%s. Till the soil: %s. Get out: %s. Tool roll: %s." % [Controls.move_prompt(),
+		Controls.prompt(&"rover_till"), Controls.prompt(&"get_out_in"), Controls.prompt(&"inventory")]
+
+
+## The bottom hint from the first drive to the first planted cell: which key tills, then that the
+## same key plants. "" once anything was ever planted, and on a farm that had a tilled cell before
+## the controls line was ever said. `under` is the FarmGrid.Tile under this player's rover. A guest
+## has no count of plantings, so it hears of tilling only. [PLACEHOLDER] words.
+func first_plant_hint(player_id: String, under: int) -> String:
+	var who: String = _player(player_id)
+	if tractor_lock_for(who) != "" or tractor_job < TRACTOR_JOB_DONE or not plantings.is_empty():
+		return ""
+	for planter: String in action_counts:
+		if action_count("plant_crop", planter) > 0:
+			return ""
+	if tilled_cells.is_empty():
+		return ("Press %s to till the soil under you" if under == FarmGrid.Tile.SOIL_UNTILLED else "Drive onto the field and press %s to till the soil") % Controls.prompt(&"rover_till")
+	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line.begins_with(TRACTOR_CONTROLS_START)):
+		return ""
+	return ("Press %s again to plant %s" if under == FarmGrid.Tile.SOIL_TILLED else "Drive back onto the tilled cell and press %s to plant %s") % [Controls.prompt(&"rover_till"), crop_name(current_seed())]
 
 
 ## What the host on foot must do before the tractor will take them, or "" when it is not
@@ -3198,11 +3809,6 @@ func tractor_errand_line(player_id: String = "") -> String:
 	if tractor_job >= TRACTOR_JOB_INVENTORY or tractor_has_part(player_id):
 		return "The %s is in your pack. Fit it at the tractor first." % TRACTOR_PART_NAME
 	return "The tractor needs a %s. Fetch it from %s first." % [TRACTOR_PART_NAME, TRACTOR_ERRAND_NAME]
-
-
-## The road to the errand place, as PathNetwork works it out.
-func tractor_route() -> Array[Vector2]:
-	return PathNetwork.route("rover_start", TRACTOR_ERRAND_SITE)
 
 
 ## Where the errand place is (x, z), or INF.
@@ -3226,9 +3832,9 @@ func _tractor_only_host(player_id: String) -> String:
 	return "" if _player(player_id) == HOST_PLAYER_ID else TRACTOR_GUEST_TEXT
 
 
-## Notes one on-foot move of the host. `running` says walk_run was held.
+## Notes one on-foot move of the host.
 ## Guests never advance the job: anyone else is refused at once.
-func tractor_note_move(player_id: String, from: Vector3, to: Vector3, running: bool = false) -> void:
+func tractor_note_move(player_id: String, from: Vector3, to: Vector3) -> void:
 	if _player(player_id) != HOST_PLAYER_ID or FarmCommands.guest:
 		return
 	if not from.is_finite() or not to.is_finite():
@@ -3241,20 +3847,13 @@ func tractor_note_move(player_id: String, from: Vector3, to: Vector3, running: b
 	if tractor_job == TRACTOR_JOB_WALK:
 		_tractor_walked_m += step_m
 		if _tractor_walked_m >= TRACTOR_WALK_M or (_tractor_start != Vector3.INF and Vector2(to.x - _tractor_start.x, to.z - _tractor_start.z).length() >= TRACTOR_WALK_M):
-			_tractor_ran_m = 0.0
 			_tractor_set(TRACTOR_JOB_RUN)
-	elif tractor_job == TRACTOR_JOB_RUN:
-		if running:
-			_tractor_ran_m += step_m
-		tractor_note_position(player_id, to)
+	tractor_note_position(player_id, to)
 
 
-## Notes where the host stands: the errand is done when they reach the place
-## after running at least part of the way.
+## Notes where the host stands: reaching the place ends the way there, walked or run.
 func tractor_note_position(player_id: String, at: Vector3) -> void:
-	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_RUN:
-		return
-	if _tractor_ran_m < TRACTOR_RUN_M:
+	if _player(player_id) != HOST_PLAYER_ID or tractor_job > TRACTOR_JOB_RUN:
 		return
 	var site: Vector2 = tractor_errand_at()
 	if site == Vector2.INF:
@@ -3293,8 +3892,9 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 	var host_problem: String = _tractor_only_host(player_id)
 	if host_problem != "":
 		return host_problem
-	if tractor_job != TRACTOR_JOB_FIT:
-		return "Fit the %s after you have checked your inventory." % TRACTOR_PART_NAME
+	# The tool roll step teaches a key. Someone who walks straight back with the part may fit it.
+	if tractor_job != TRACTOR_JOB_FIT and tractor_job != TRACTOR_JOB_INVENTORY:
+		return "There is nothing to fit yet."
 	if not tractor_has_part(player_id):
 		return "You need the %s." % TRACTOR_PART_NAME
 	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
@@ -3315,7 +3915,7 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 func tractor_boarded(player_id: String = "") -> bool:
 	if _player(player_id) != HOST_PLAYER_ID or tractor_job != TRACTOR_JOB_BOARD:
 		return false
-	post_phone(TRACTOR_CONTROLS_LINE)
+	post_phone(tractor_controls_line())
 	_tractor_set(TRACTOR_JOB_DONE)
 	return true
 
@@ -3369,12 +3969,18 @@ func _on_time_advanced(delta_days: float) -> void:
 	if FarmCommands.guest:
 		return
 	_hold_relay_lock()
+	_hold_waiting_standards()
 	_post_storm_forecast()
+	var errors_before: Dictionary = Pairing.errors(self)
 	for id: Variant in sensors:
-		if is_in_service(str(id)) and not is_relay_locked(str(id)):
+		if is_in_service(str(id)) and not is_relay_locked(str(id)) and not standard_awaits_service(str(id)):
 			(sensors[id] as DriftingSensor).advance_days(delta_days)
+	Pairing.tick(self, delta_days, errors_before)
 	_draw_cistern(delta_days)
 	BarrelCase.fill(self, delta_days)
+	TransferCase.tick(self)
+	FormC1.tick(self)
+	WellRig.tidy(self)
 	_seep_pits(delta_days)
 	_note_soil_excursions()
 	# At 06:00 the cards wait for _on_day_started, so what they change counts
@@ -3485,6 +4091,73 @@ func buy_from_kestrel(standard_id: String, player_id: String = "") -> String:
 	upgrades_changed.emit()
 	oirm_changed.emit()
 	return ""
+
+
+## The live slings in Kestrel's case, in data order (ones the farm holds included). They are the
+## only source of the silk that The Gossamer Link, The Larder and The Intrinsic Silk Standard ask for.
+func kestrel_spiders() -> Array[String]:
+	var ids: Array[String] = []
+	for id: StringName in DataManager.get_ids(ECONOMY_TABLE, "kestrel_spiders"):
+		ids.append(String(id))
+	return ids
+
+
+## A sling's price in credits, moved by Kestrel's mood as the standards' prices are.
+func kestrel_spider_credits(species_id: String) -> int:
+	return roundi(float(_kestrel_spider(species_id).get("price_credits", 0)) * npc_price_scale("kestrel"))
+
+
+func kestrel_spider_price_text(species_id: String) -> String:
+	return "%s CR + %s crystal ore" % [SP811.integer(kestrel_spider_credits(species_id)),
+		SP811.integer(int(_kestrel_spider(species_id).get("price_ore", 0)))]
+
+
+## "needs lab level 48" while the sling's lab gate is shut, or "".
+func kestrel_spider_note(species_id: String) -> String:
+	return lab_gate_note(str(_kestrel_spider(species_id).get("lab_gate", "")))
+
+
+## Why Kestrel can't sell this sling right now, or "" if it's for sale. Its lines are [PLACEHOLDER].
+func kestrel_spider_problem(species_id: String) -> String:
+	if not kestrel_present():
+		return "Kestrel only comes on solar flare nights."
+	var row: Dictionary = _kestrel_spider(species_id)
+	if row.is_empty():
+		return "Kestrel doesn't have that."
+	var label: String = Substrates.species_name(species_id)
+	if is_caught(species_id):
+		return "The %s already has its tank in the dome." % label
+	var gate: String = lab_gate_problem(str(row["lab_gate"]), "The " + label)
+	if gate != "":
+		return gate
+	if credits < kestrel_spider_credits(species_id) or crystal_ore < int(row["price_ore"]):
+		return "Costs %s; you have %s CR and %s crystal ore." % [
+			kestrel_spider_price_text(species_id), SP811.integer(credits), SP811.integer(crystal_ore)]
+	return ""
+
+
+## Host: buys a live sling from Kestrel. It goes to its own dome tank through catch_species, like any
+## caught tarantula, so each species is sold once. Returns "" or why not. Not a standard, so it counts
+## for none of the quests that ask for one.
+func buy_kestrel_spider(species_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host can buy a tarantula."
+	var problem: String = kestrel_spider_problem(species_id)
+	if problem != "":
+		return problem
+	var price: int = kestrel_spider_credits(species_id)
+	if not catch_species(species_id, KESTREL_ORIGIN):
+		return "Kestrel doesn't have that."
+	add_credits(-price)
+	crystal_ore -= int(_kestrel_spider(species_id)["price_ore"])
+	ore_changed.emit(crystal_ore)
+	post_phone("KESTREL: One %s. No papers. It bites, so that part is genuine." % Substrates.species_name(species_id)) # [PLACEHOLDER]
+	NpcMoods.event(self, "purchase", "", _player(player_id))
+	return ""
+
+
+func _kestrel_spider(species_id: String) -> Dictionary:
+	return DataManager.get_record(ECONOMY_TABLE, StringName(species_id), "kestrel_spiders")
 
 
 # --- Skills (section 2) -------------------------------------------------------
@@ -4277,7 +4950,7 @@ func _deliver_odalys_mug_if_due() -> void:
 	if FarmCommands.guest or odalys_mug_sent or not lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		return
 	odalys_mug_sent = true
-	post_phone(Cosmetics.ODALYS_MUG_PHONE)
+	post_phone(TransferCase.line("mug_phone") if transfer_stage == "resident" else Cosmetics.ODALYS_MUG_PHONE)
 	lab_xp_changed.emit()
 
 
@@ -5012,7 +5685,7 @@ func _sync_robot_sensors(of_robots: Dictionary) -> void:
 
 
 ## Why a save's robots can't load, or "".
-func _robots_dict_problem(saved: Dictionary) -> String:
+func _robots_dict_problem(saved: Dictionary, logged: int = -1) -> String:
 	for id: Variant in saved:
 		var robot: Variant = saved[id]
 		if typeof(id) != TYPE_STRING or id == "" or "@" in id:
@@ -5034,6 +5707,10 @@ func _robots_dict_problem(saved: Dictionary) -> String:
 				return "Robot '%s' has a bad %s." % [id, key]
 		if typeof(robot.get("override_by", "")) != TYPE_STRING:
 			return "Robot '%s' has a bad override_by." % id
+		if typeof(robot.get("proposals_made", 0)) != TYPE_INT or int(robot.get("proposals_made", 0)) < 0:
+			return "Robot '%s' has a bad proposals_made." % id
+		if robot.has("review") and not ReviewPlan.is_plan(robot["review"], logged):
+			return "Robot '%s' has a bad review plan." % id
 		if robot.has("paint") and not Cosmetics.is_robot_paint(robot["paint"]):
 			return "Robot '%s' has a bad paint." % id
 		if robot.has("nameplate") and (typeof(robot["nameplate"]) != TYPE_STRING or Cosmetics.clean_nameplate(robot["nameplate"]) != robot["nameplate"]):
@@ -5075,6 +5752,8 @@ func robot_build_problem(frame_id: String, player_id: String = "") -> String:
 		var fault: String = standard_problem(standard)
 		if fault != "":
 			return "The %s is %s." % [title, fault]
+		if is_tagged(standard):
+			return TagOut.refusal(self, standard)
 	# Without all of them the robot could never be released.
 	for model: Variant in frame.get("sensors", []):
 		var by: String = str(DataManager.get_value(DRIFT_TABLE, "robot_sensors/%s/calibrated_by" % model, ""))
@@ -5200,6 +5879,13 @@ const JOB_WEARS: Dictionary[String, Array] = {
 	JOB_CALIBRATE: ["robot_joint_encoder"],
 	JOB_COLLECT: ["robot_joint_encoder", "robot_grip_torque"],
 }
+## A robot's silk is counted under this and the species in action_counts, for the player who
+## added the card, until the next 06:00 (_post_robot_silk): saved with them, no XP, no quest.
+const ROBOT_SILK_COUNT: String = "robot_silk_today:"
+## The most spools the farm's robots take from one tank from one 06:00 to the next [PLACEHOLDER].
+const ROBOT_SPOOLS_A_TANK: int = 1
+## How many tanks the morning's silk line names [PLACEHOLDER].
+const ROBOT_SILK_NAMES: int = 4
 ## A "due" card starts this many days before its instrument is due [PLACEHOLDER].
 const DUE_CARD_LEAD_DAYS: int = 1
 ## A soil card starts once the robot's probe reads this share of a crop's
@@ -5283,8 +5969,8 @@ func add_robot_calibrate_card(robot_id: String, target: String, trigger: String 
 	return ""
 
 
-## Adds a COLLECT SPOOL card: the robot picks up the dome's silk spool once it is
-## ready. Returns "" or why not.
+## Adds a COLLECT SPOOL card: each morning the robot goes round the dome's tanks, for
+## ROBOT_SPOOLS_A_TANK from each. Returns "" or why not.
 func add_robot_collect_card(robot_id: String, player_id: String = "") -> String:
 	if player_id == "":
 		player_id = local_player_id
@@ -5396,15 +6082,39 @@ func remove_robot_card(robot_id: String, index: int) -> String:
 	return ""
 
 
+## Sets how a CALIBRATE card signs (ReviewPlan.HOWS): it asks first and a player signs, it works to
+## the review plan, or it signs alone, as every card did before and as a new one still does.
+## Returns "" or why not.
+func set_robot_card_signing(robot_id: String, index: int, how: String) -> String:
+	var problem: String = _robot_program_problem(robot_id)
+	if problem != "":
+		return problem
+	var cards: Array = robot_cards(robot_id).duplicate(true)
+	if index < 0 or index >= cards.size() or cards[index]["job"] != JOB_CALIBRATE or not how in ReviewPlan.HOWS:
+		return "There is no such job card."
+	cards[index]["ask"] = how == ReviewPlan.HOW_ASK
+	cards[index].erase("plan")
+	if how == ReviewPlan.HOW_PLAN:
+		cards[index]["plan"] = true
+	robots[robot_id]["cards"] = cards
+	robots_changed.emit()
+	return ""
+
+
+## Accepts or rejects proposal `number` of a robot (JigProposal.answer). Returns "" or why not.
+func answer_jig_proposal(robot_id: String, number: int, accept: bool, player_id: String = "") -> String:
+	return JigProposal.answer(self, robot_id, number, accept, _player(player_id))
+
+
 func robot_card_text(card: Dictionary) -> String:
 	var job: String = "WATER all plots"
 	if card["job"] == JOB_CALIBRATE:
-		job = "CALIBRATE %s" % instrument_name(card["target"], true)
+		job = ("PROPOSE A CALIBRATION OF %s" if card.get("ask", false) else "CALIBRATE %s") % instrument_name(card["target"], true)
 	elif card["job"] == JOB_COLLECT:
 		job = "COLLECT SPOOL"
 	match card["trigger"]:
 		"spool":
-			return job + " when it is ready"
+			return job + " from each tank once a day, from 06:00"  # [PLACEHOLDER]
 		"soil":
 			return job + " when the soil reads off target"
 		"due":
@@ -5426,6 +6136,10 @@ static func _is_card(card: Variant) -> bool:
 			return false
 	if typeof(card.get("target", "")) != TYPE_STRING or (card["job"] == JOB_CALIBRATE and not card.has("target")):
 		return false
+	if typeof(card.get("ask", false)) != TYPE_BOOL or typeof(card.get("plan", false)) != TYPE_BOOL:
+		return false
+	if card.get("plan", false) and (card["job"] != JOB_CALIBRATE or card.get("ask", false)):
+		return false
 	return card["trigger"] in CARD_TRIGGERS.get(card["job"], []) \
 			and card["hour"] >= 0 and card["hour"] < 24 and card["every_days"] >= 1
 
@@ -5439,14 +6153,20 @@ func _latest_day_at(hour: int) -> int:
 ## Each released robot runs the first card whose trigger holds. It needs no
 ## line of sight for that.
 func _run_robot_cards() -> void:
+	_cards_running = true
 	for id: Variant in robots:
 		if robots[id]["state"] != "released":
 			continue
 		_update_interlock(str(id))
+		JigProposal.tick(self, str(id))
 		if is_robot_holding(str(id)):
 			continue
 		for card: Dictionary in robot_cards(str(id)):
-			if not _card_is_due(str(id), card):
+			if _robot_job_tagged(str(id), card["job"]) or not _card_is_due(str(id), card):
+				continue
+			# Sora-7 may be suspended as it starts (FormC1). A card that has to wait then keeps its turn.
+			if card["job"] == JOB_CALIBRATE and str(id) == FormC1.robot_of(self) \
+					and not FormC1.signs_own(self, str(id)) and not _card_is_due(str(id), card):
 				continue
 			card["last_day"] = _latest_day_at(card["hour"])
 			match card["job"]:
@@ -5458,13 +6178,32 @@ func _run_robot_cards() -> void:
 					_robot_water(str(id), card["added_by"])
 			_update_interlock(str(id))
 			break
+	_cards_running = false
+	_post_lost_robot_work()
+
+
+## Just before 06:00: what a review plan left waiting and can wait no longer (JigProposal).
+func _robots_before_morning(_day_index: int) -> void:
+	for id: Variant in robots:
+		if robots[id]["state"] == "released":
+			_update_interlock(str(id))
+			JigProposal.before_morning(self, str(id))
+
+
+## Whether one of the sensors `job` uses is tagged: its cards wait, and are not used up.
+func _robot_job_tagged(robot_id: String, job: String) -> bool:
+	return (JOB_WEARS.get(job, []) as Array).any(func(model: String) -> bool: return is_tagged("%s@%s" % [model, robot_id]))
 
 
 func _card_is_due(robot_id: String, card: Dictionary) -> bool:
+	return _card_triggered(robot_id, card) and not JigProposal.must_wait(self, robot_id, card)
+
+
+func _card_triggered(robot_id: String, card: Dictionary) -> bool:
 	if card["trigger"] == "clock":
 		return _latest_day_at(card["hour"]) - int(card["last_day"]) >= int(card["every_days"])
 	if card["trigger"] == "spool":
-		return is_spool_ready()
+		return _robot_spool_tank() != ""
 	if card["trigger"] in ["due", "amber"]:
 		# One try per card day [ASSUMPTION], including refused calibrations.
 		if _latest_day_at(card["hour"]) <= int(card["last_day"]):
@@ -5550,42 +6289,156 @@ func _robot_water(robot_id: String, player_id: String) -> void:
 
 
 ## CALIBRATE: the robot calibrates the card's unit against its standard, taking
-## no bench time [ASSUMPTION]. It won't use a standard that isn't traceable.
+## no bench time [ASSUMPTION]. It won't use a standard that isn't traceable. A card
+## that asks first leaves a proposal instead, and so does one on the review plan when
+## the reading has to be looked at (ReviewPlan.look_for), unless the interlock is overridden.
 func _robot_calibrate(robot_id: String, card: Dictionary) -> void:
 	var player: String = card["added_by"]
 	var target: String = card["target"]
+	if FormC1.signs_own(self, robot_id):
+		_robot_calibrate_alone(robot_id, target, player)
+		return
+	var asks: bool = card.get("ask", false)
+	var on_plan: bool = ReviewPlan.on_plan(card)
+	if (asks or on_plan) and not is_interlock_overridden(robot_id):
+		var problem: String = _robot_cal_problem(robot_id, target, player)
+		if problem == "":
+			problem = str(_calibration_refusal(target, player, true).get("reason", ""))
+		if problem != "":
+			_post_robot_refusal(robot_id, target, problem)
+			return
+		var look: String = ReviewPlan.look_for(self, robot_id, JigProposal.reading_of(self, robot_id, target, player)) if on_plan else ""
+		# Every place for a proposal is taken: it signs this one, and the look stays due.
+		# And a unit already overdue does not wait for a sample's sake.
+		if look == ReviewPlan.LOOK_SAMPLE and (not JigProposal.has_place(self, robot_id) or get_sensor(target).is_overdue(GameClock.get_day_index())):
+			look = ""
+		if asks or look != "":
+			problem = JigProposal.read(self, robot_id, target, player, false, look)
+			if problem != "":
+				_post_robot_refusal(robot_id, target, problem)
+			elif look == ReviewPlan.LOOK_SAMPLE:
+				ReviewPlan.look_taken(self, robot_id)
+				robots_changed.emit()
+			return
+		if _robot_calibrate_alone(robot_id, target, player):
+			ReviewPlan.signed_alone(self, robot_id)
+			robots_changed.emit()
+		return
+	_robot_calibrate_alone(robot_id, target, player)
+
+
+## The robot calibrates and signs by itself. False if it would not, and then it said why.
+## `wears` is false for one it had read already: that reading was the wear.
+func _robot_calibrate_alone(robot_id: String, target: String, player_id: String, wears: bool = true) -> bool:
 	var record: Dictionary = {}
-	var problem: String = _robot_target_problem(robot_id, target, player)
+	var problem: String = _robot_cal_problem(robot_id, target, player_id)
 	if problem == "":
-		var standard_id: String = get_sensor(target).calibrated_by
-		var fault: String = standard_problem(standard_id)
-		if fault != "":
-			problem = "The %s is %s." % [instrument_name(standard_id, true), fault]
-	if problem == "":
-		record = calibrate(target, player, true, 0.0, robot_id)
+		record = calibrate(target, player_id, true, 0.0, robot_id)
 		problem = record.get("reason", "")
 	if problem != "":
-		post_phone("ROBOT: %s did not calibrate the %s. %s" % [robots[robot_id]["name"], instrument_name(target, true), problem])
-		return
-	_wear_robot(robot_id, JOB_CALIBRATE)
+		_post_robot_refusal(robot_id, target, problem)
+		return false
+	if wears:
+		_wear_robot(robot_id, JOB_CALIBRATE)
+	_report_robot_calibration(robot_id, record, player_id)
+	return true
+
+
+## Why a robot would not start on this unit by itself, or "".
+func _robot_cal_problem(robot_id: String, target: String, player_id: String) -> String:
+	var problem: String = _robot_target_problem(robot_id, target, player_id)
+	if problem != "":
+		return problem
+	var standard_id: String = get_sensor(target).calibrated_by
+	var fault: String = standard_problem(standard_id)
+	return "" if fault == "" else "The %s is %s." % [instrument_name(standard_id, true), fault]
+
+
+func _post_robot_refusal(robot_id: String, target: String, problem: String) -> void:
+	post_phone("ROBOT: %s did not calibrate the %s. %s" % [robots[robot_id]["name"], instrument_name(target, true), problem])
+
+
+func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: String) -> void:
 	# As for a player's calibration: no XP before half the interval has run.
-	if int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
-		_award_xp("robot_job", player)
-	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1." % [robots[robot_id]["name"], instrument_name(target, true),
-		record["result"], SP811.number(record["tur"], 1)])
+	# Nor for a record that is not traceable (read against a bad standard).
+	if record["traceable"] and int(record["days_in_service"]) >= ceili(int(record["previous_interval_days"]) / 2.0):
+		_award_xp("robot_job", player_id)
+	post_phone("ROBOT: %s calibrated the %s: %s, TUR %s:1.%s" % [robots[robot_id]["name"], instrument_name(record["instrument_id"], true),
+		record["result"], SP811.number(record["tur"], 1), FormC1.signed_text(self, record, "phone_signed")])
 
 
-## COLLECT SPOOL: the robot picks up the ready spool for the farm. Not reported:
-## there can be many a day. A grip that is out of tolerance, which works only with
-## the interlock overridden, may damage it (section 3.4).
+## The tank a robot empties next: "main" for the dome's first tarantula, else the first
+## caught one whose spool is ready, in the order they moved in. "" when there is none.
+## All robots share the day's round: a tank that has given its ROBOT_SPOOLS_A_TANK waits for
+## the next 06:00, and one with nothing ready at 06:00 is visited once it has.
+## Orin's Terracotta Knee asks for a spool the player collects, so while that step is open
+## robots leave her tank alone.
+func _robot_spool_tank() -> String:
+	if is_spool_ready() and _robot_silk_today(String(dome_species_id)) < ROBOT_SPOOLS_A_TANK:
+		return "main"
+	for id: Variant in enclosures:
+		if is_enclosure_spool_ready(str(id)) and _robot_silk_today(str(id)) < ROBOT_SPOOLS_A_TANK and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
+				and not "collect" in quest_state[TERRACOTTA_KNEE]["steps_done"]):
+			return str(id)
+	return ""
+
+
+## The spools all robots took from this spider's tank since 06:00.
+func _robot_silk_today(species: String) -> int:
+	var count: int = 0
+	for who: Variant in action_counts:
+		count += int((action_counts[who] as Dictionary).get(ROBOT_SILK_COUNT + species, {}).get("count", 0))
+	return count
+
+
+## COLLECT SPOOL: the robot picks up one ready spool for the farm. Not reported one by
+## one: there is one for every tank (_post_robot_silk says it once). A grip that is out of
+## tolerance, which works only with the interlock overridden, may damage it (section 3.4).
 func _robot_collect(robot_id: String, player_id: String) -> void:
-	if not is_spool_ready():
+	var tank: String = _robot_spool_tank()
+	if tank == "":
 		return
+	var species: String = String(dome_species_id) if tank == "main" else tank
 	var grip: DriftingSensor = get_sensor("robot_grip_torque@" + robot_id)
 	var damaged: bool = grip != null and grip.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE \
 			and rng.randf() < DataManager.get_number(ITEMS_TABLE, "optical_silk_spool/bad_grip_damage_chance", 0.0)
-	collect_spool(player_id, true, damaged)
+	if tank == "main":
+		collect_spool(player_id, true, damaged)
+	else:
+		collect_enclosure_spool(tank, player_id, true, damaged)
+	_count_quest_action(player_id, ROBOT_SILK_COUNT + species)
 	_wear_robot(robot_id, JOB_COLLECT)
+
+
+## 06:00: one line on the silk the robots brought in during the day that ended, and from
+## whom, or nothing. The day's counts are then taken out, which starts the next round.
+func _post_robot_silk() -> void:
+	var by_species: Dictionary[String, int] = {}
+	for who: Variant in action_counts:
+		var counts: Dictionary = action_counts[who]
+		for key: Variant in counts.keys():
+			if str(key).begins_with(ROBOT_SILK_COUNT):
+				var species: String = str(key).trim_prefix(ROBOT_SILK_COUNT)
+				by_species[species] = by_species.get(species, 0) + int(counts[key]["count"])
+				counts.erase(key)
+	if not by_species.is_empty():
+		post_phone(robot_silk_text(by_species))
+
+
+## "ROBOT: 12 silk spools brought in yesterday: Curlyhair 7, Cobalt Sentinel 5." The first
+## ROBOT_SILK_NAMES tanks by name, the rest as one number [PLACEHOLDER].
+static func robot_silk_text(by_species: Dictionary[String, int]) -> String:
+	var total: int = 0
+	var named: int = 0
+	var parts: PackedStringArray = []
+	for species: String in by_species:
+		total += by_species[species]
+		if parts.size() < ROBOT_SILK_NAMES:
+			parts.append("%s %s" % [Substrates.species_name(species), SP811.integer(by_species[species])])
+			named += by_species[species]
+	if total > named:
+		parts.append("other tanks %s" % SP811.integer(total - named))
+	return "ROBOT: %s silk spool%s brought in yesterday: %s." % [SP811.integer(total), "" if total == 1 else "s", ", ".join(parts)]
 
 
 func _wear_robot(robot_id: String, job: String) -> void:
@@ -5633,7 +6486,7 @@ func _robot_dose(robot_id: String) -> float:
 ## The robot's sensors that are out of tolerance, in data order.
 func robot_out_of_tolerance(robot_id: String) -> Array[String]:
 	return robot_sensor_ids(robot_id).filter(func(id: String) -> bool:
-		return get_sensor(id).get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE)
+		return not is_tagged(id) and get_sensor(id).get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE)
 
 
 ## True while the interlock keeps a released robot from working.
@@ -5663,7 +6516,8 @@ func _update_interlock(robot_id: String) -> void:
 		if was_stopped:
 			robot["holding"] = false
 			robot["override"] = false
-			post_phone("ROBOT: %s: all sensors in tolerance. Interlock armed." % robot["name"])
+			post_phone("ROBOT: %s: all sensors in %stolerance. Interlock armed." % [robot["name"],
+				"use in " if robot_sensor_ids(robot_id).any(is_tagged) else ""])
 			robots_changed.emit()
 	elif not was_stopped:
 		robot["holding"] = true
@@ -5764,6 +6618,7 @@ func _hold_relay_lock() -> void:
 			certificates[id]["due_day"] = sensor.cal_due_day
 		if lapsed:
 			post_phone("OIRM: %s locked to the relay again. Its certificate is valid." % instrument_name(id, true))
+			_lift_tag(id, "Locked to OIRM time")  # [PLACEHOLDER] Its certificate is good again, as after OIRM.
 			oirm_changed.emit()
 
 
@@ -5778,7 +6633,7 @@ func _note_holdover_lapses(day: int) -> void:
 # --- Phone, dispatches, audits ------------------------------------------------
 
 func post_phone(text_in: String) -> void:
-	var text: String = PlayerText.clean(text_in)
+	var text: String = TransferCase.signed_off(self, PlayerText.clean(text_in))
 	phone_log.append(text)
 	phone_count += 1
 	while phone_log.size() > PHONE_LOG_MAX:
@@ -5800,9 +6655,10 @@ static func is_quest_or_job_notice(line: String) -> bool:
 	if line.contains("New quest,") or line.contains("Today's ask:"):
 		return true
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
-		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("JOB-") \
+		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("WITHDRAWN:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
-		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_CONTROLS_LINE]
+		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line.begins_with(TRACTOR_CONTROLS_START) \
+		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_OLD_CONTROLS_LINE]
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -6446,7 +7302,8 @@ func _sitter_tend() -> void:
 			continue
 		var setpoint: float = plantings[cell]["setpoint"]
 		var target: float = float(crop(plantings[cell]["crop_id"]).get("soil_moisture_target", 0.0))
-		var steps: int = LabSitter.trim_steps(target, soil_probe_reading(cell), setpoint, SETPOINT_STEP)
+		var steps: int = 0 if is_tagged(SOIL_PROBE_ID) \
+				else LabSitter.trim_steps(target, soil_probe_reading(cell), setpoint, SETPOINT_STEP)
 		if steps != 0 and adjust_setpoint(cell, steps) != setpoint:
 			watered += 1
 	if collect_spool(MANAGER_ID):
@@ -6507,12 +7364,14 @@ func _age_structures() -> void:
 
 
 func _on_day_started(day: int) -> void:
+	_fade_relay_silk()  # first: as the night left the climate, before anyone calibrates today
 	_post_storm_dawn(day)
 	NpcMoods.dawn(self, day)
 	_age_structures()
 	_in_transit.clear()
 	if not FarmCommands.guest:
 		_walkers().drop_passengers()
+		HutCase.free_seat(self)  # A shift ends with the day; its steps are kept.
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -6564,6 +7423,9 @@ func _on_day_started(day: int) -> void:
 	_hold_relay_lock()
 	_note_holdover_lapses(day)
 	_morning = true
+	# Odalys's night bench is done before Vance lands; what it says comes after his lines.
+	_rescue_notes.append_array(TransferCase.dawn(self, day))
+	_rescue_notes.append_array(FormC1.dawn(self, day))
 	# Time alone costs no trust, even when equipment or jobs are overdue.
 	_expire_jobs(day)
 	# The day that ended is tallied and grown first. Then the robots, then the
@@ -6571,19 +7433,24 @@ func _on_day_started(day: int) -> void:
 	# new day and crops that finish at dawn are ready. Dawn's soil check is last.
 	_grow_crops(watered, false)
 	_step_animals_dawn(day)
+	_post_robot_silk()
 	_run_robot_cards()
 	_close_lab_sitter(day)
 	_open_lab_sitter(day)
 	_note_dawn_soil()
+	CertaintyCase.dawn(self, day)
+	OnBehalfCase.dawn(self, day)
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
 	_run_master_audit(day)
+	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
 	_announce_larder_harvest(day)
+	OrangeSeal.announce(self)
 	for note: String in _rescue_notes:
 		post_phone(note)
 	_rescue_notes.clear()
@@ -6615,18 +7482,32 @@ func _run_audit(day: int) -> void:
 	_receive_oirm_returns(day)
 	# Units and standards; a standard away at OIRM is not here to inspect.
 	var audited: Dictionary = {}
+	var tagged: Array[String] = []  # not in use, so not judged
 	for id: String in unit_ids() + standard_ids():
-		if not at_oirm.has(id):
+		if is_tagged(id):
+			tagged.append(id)
+		elif not at_oirm.has(id):
 			audited[id] = sensors[id]
 	# A recall found on this pod gives the player until the next audit to redo it.
 	var fineable_suspects: Dictionary = {}
 	for id: Variant in suspect_units:
-		if int(suspect_units[id]) < day and not is_commissioning(str(id)):
+		if int(suspect_units[id]) < day and not is_commissioning(str(id)) and not is_tagged(str(id)):
 			fineable_suspects[id] = suspect_units[id]
+	var stickered: Array[String] = CertaintyCase.accept(self, audited, fineable_suspects)
 	var excused: Dictionary = _excused_units(day)
+	# The collapse took the sticker off these while their standard was at OIRM. Like a sticker or a tag
+	# it leaves them unjudged, until there was a day to redo them.
+	var waits: Dictionary = CollapseCase.waits(self, day)
+	for id: String in waits.keys():
+		fineable_suspects.erase(id)
+		if not audited.erase(id):
+			waits.erase(id)  # Tagged, which says enough.
 	var report: Dictionary = AuditEngine.evaluate(day, audited, offence_counts, since, fineable_suspects, excused)
+	report["tagged"] = tagged
+	if not stickered.is_empty() or not waits.is_empty():
+		report["stickered"] = stickered + Array(waits.keys(), TYPE_STRING, &"", null)
 	# AUD-1T measures the rover tires once the WD-1 has the tire gauge in service.
-	if is_in_service(TIRE_ID):
+	if is_in_service(TIRE_ID) and not is_tagged(TIRE_ID):
 		var tire: Dictionary = AuditEngine.tire_check(get_sensor(TIRE_ID).error, aud1t_gauge_bias_kpa())
 		report["tire_check"] = tire
 		if tire["violation"]:
@@ -6683,7 +7564,15 @@ func _run_audit(day: int) -> void:
 		post_phone(label)
 	post_phone("Traceability: %d calibration record(s) since last audit, %d found out of tolerance." % [
 		report["cal_records"], report["cal_fails_found"]])
+	for id: String in tagged:
+		post_phone("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
+	for id: String in stickered:
+		post_phone(CertaintyCase.line("audit_unit") % instrument_name(id))
+	for id: String in waits:
+		post_phone(CollapseCase.line("audit_waits") % [instrument_name(id), SP811.integer(waits[id]), SP811.integer(next_audit_day(waits[id]))])
 	for id: String in unit_ids():
+		if is_tagged(id):
+			continue
 		var chain: Dictionary = traceability_chain(id)
 		post_phone(("Chain: %s" if chain["traceable"] else "Chain BROKEN: %s") % chain["text"])
 	for finding: Dictionary in report["interlocks"]:
@@ -6695,6 +7584,13 @@ func _run_audit(day: int) -> void:
 	if report.get("warning", false):
 		post_phone("MANAGER: Caught it before Vance got in: %s. One-time favor. Don't make it a habit." % report["waived_names"])
 		post_phone("VANCE: Warning issued. Next time it's a fine.")
+	elif report["passed"] and not stickered.is_empty():
+		post_phone(CertaintyCase.line("audit_verdict"))
+	elif report["passed"] and not waits.is_empty():
+		post_phone(CollapseCase.line("audit_waits_verdict"))
+	elif report["passed"] and not tagged.is_empty():
+		post_phone("VANCE: Nothing to fine, but %s tagged out. It passes. It does not count as a clean audit." % ( # [PLACEHOLDER]
+			"one instrument is" if tagged.size() == 1 else "%s instruments are" % SP811.integer(tagged.size())))
 	elif report["passed"]:
 		# A fully clean audit wipes the repeat-offence history.
 		offence_counts.clear()
@@ -6746,6 +7642,9 @@ func _tire_check_line(tire: Dictionary) -> String:
 func _update_clean_audit_gate(report: Dictionary) -> void:
 	if not report["passed"]:
 		clean_audit_streak = 0
+		return
+	# With a tag or a Certainty Plus sticker on there was less to judge: the streak neither grows nor breaks.
+	if CertaintyCase.left_unjudged(report):
 		return
 	clean_audit_streak += 1
 	report["clean"] = true
@@ -6818,6 +7717,11 @@ static func _mid_sentence(name: String) -> String:
 
 const MASTER_AUDIT_GATE: String = "master_audit"
 const MASTER_AUDIT_MORNINGS: int = 2  # [PLACEHOLDER]
+## Asking takes this band and this many clean audits in a row; passing awards MASTER_AUDIT_AWARD_BAND
+## (Ryan, 2026-12-05: the audit awards Accredited instead of requiring it).
+const MASTER_AUDIT_BAND: String = "Trusted"
+const MASTER_AUDIT_AWARD_BAND: String = "Accredited"
+const MASTER_AUDIT_CLEAN_STREAK: int = 3  # [PLACEHOLDER]
 const MASTER_AUDIT_COOLDOWN_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_INTERLOCK_DAYS: int = 7  # [PLACEHOLDER]
 const MASTER_AUDIT_LAB_XP: int = 1500  # [PLACEHOLDER]
@@ -6869,8 +7773,11 @@ func master_audit_problem() -> String:
 	var gate: String = lab_gate_problem(MASTER_AUDIT_GATE, "The master audit")
 	if gate != "":
 		return gate
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "The master audit needs Accredited credibility (currently %s)." % credibility_band()
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "The master audit needs %s credibility (currently %s)." % [MASTER_AUDIT_BAND, credibility_band()]
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "The master audit needs %s clean audits in a row (%s so far)." % [  # [PLACEHOLDER] wording
+			SP811.integer(MASTER_AUDIT_CLEAN_STREAK), SP811.integer(clean_audit_streak)]
 	var status: String = str(master_audit.get("status", ""))
 	if status == "booked" or status == "running":
 		return "A master audit is already %s." % status
@@ -6904,8 +7811,11 @@ func master_audit_button_text() -> String:
 		return "MASTER AUDIT (day %s)" % SP811.integer(int(master_audit.get("start_day", 0)))
 	if status == "running":
 		return "MASTER AUDIT (in progress)"
-	if credibility_band_index() < _band_index_named("Accredited"):
-		return "MASTER AUDIT (needs Accredited)"
+	if credibility_band_index() < _band_index_named(MASTER_AUDIT_BAND):
+		return "MASTER AUDIT (needs %s)" % MASTER_AUDIT_BAND
+	if clean_audit_streak < MASTER_AUDIT_CLEAN_STREAK:
+		return "MASTER AUDIT (%s of %s clean audits)" % [  # [PLACEHOLDER] wording
+			SP811.integer(clean_audit_streak), SP811.integer(MASTER_AUDIT_CLEAN_STREAK)]
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
@@ -6972,7 +7882,13 @@ func _run_master_audit(day: int) -> void:
 	#    skipping standards at OIRM and excusing units overdue only because their
 	#    standard was at OIRM. A released robot sensor out of tolerance triggers the
 	#    Jig-3 self-quarantine beat.
+	# A tagged instrument is not in use: it is a note, not a finding, but the morning does not count.
+	var tagged: Array[String] = (unit_ids() + standard_ids()).filter(is_tagged)
+	for id: String in tagged:
+		notes.append("%s: TAGGED OUT. Not in use, not judged." % instrument_name(id)) # [PLACEHOLDER]
 	for id: String in unit_ids():
+		if is_tagged(id):
+			continue
 		var sensor: DriftingSensor = get_sensor(id)
 		var robot_id: String = robot_of(id)
 		if robot_id != "":
@@ -7006,7 +7922,7 @@ func _run_master_audit(day: int) -> void:
 			findings.append("Finding: %s out of tolerance (%s × MPE)." % [
 				instrument_name(id), SP811.number(sensor.get_error_ratio(), 3)])
 	for id: String in standard_ids():
-		if at_oirm.has(id):
+		if at_oirm.has(id) or is_tagged(id):
 			continue
 		var s_chain: Dictionary = traceability_chain(id)
 		if not s_chain["traceable"]:
@@ -7026,6 +7942,9 @@ func _run_master_audit(day: int) -> void:
 	var climate_causes: PackedStringArray = molt_pause_causes()
 	if not climate_causes.is_empty():
 		findings.append("Finding: Conservatory climate out of band (%s)." % " and ".join(climate_causes))
+	var plans: String = ReviewPlan.audit_note(self)
+	if plans != "":
+		notes.append(plans)
 	# Post morning report (header, credited notes, one line per finding, verdict).
 	post_phone("OIRM MASTER AUDIT (day %s, morning %s of %s) — Auditors: %s." % [
 		SP811.integer(day), SP811.integer(morning), SP811.integer(MASTER_AUDIT_MORNINGS),
@@ -7047,12 +7966,19 @@ func _run_master_audit(day: int) -> void:
 			SP811.integer(findings.size()), SP811.integer(until)])
 		oirm_changed.emit()
 		return
+	if not tagged.is_empty():
+		post_phone("OIRM MASTER AUDIT: A tag is on, so this morning does not count. Returning tomorrow at 06:00.") # [PLACEHOLDER]
+		oirm_changed.emit()
+		return
 	master_audit["days_done"] = morning
 	if morning < MASTER_AUDIT_MORNINGS:
 		post_phone("OIRM MASTER AUDIT: Morning %s of %s clean. Returning tomorrow at 06:00." % [
 			SP811.integer(morning), SP811.integer(MASTER_AUDIT_MORNINGS)])
 		oirm_changed.emit()
 		return
+	var peeled: String = CollapseCase.vance(self)
+	if peeled != "":
+		post_phone(peeled)
 	var first_pass: bool = not master_audit_passed
 	master_audit_passed = true
 	master_audit = {
@@ -7067,7 +7993,20 @@ func _run_master_audit(day: int) -> void:
 		give_lab_xp(MASTER_AUDIT_LAB_XP)
 	post_phone("OIRM MASTER AUDIT PASSED: Both mornings clean. Credited %s CR and %s lab XP." % [
 		SP811.integer(MASTER_AUDIT_CREDITS), SP811.integer(MASTER_AUDIT_LAB_XP)])
+	if first_pass:
+		_award_master_audit_band()
 	oirm_changed.emit()
+
+
+## Passing lifts credibility to the award band's own minimum (data/economy.json) and never lowers it.
+func _award_master_audit_band() -> void:
+	var index: int = _band_index_named(MASTER_AUDIT_AWARD_BAND)
+	var bands: Array[Dictionary] = _cred_bands()
+	if index >= bands.size():
+		return  # no such band in the data
+	var short_by: int = int(bands[index].get("min_points", 0)) - credibility
+	if short_by > 0:
+		change_credibility(short_by, "master audit passed")  # [PLACEHOLDER] wording
 
 
 ## Traceability check for a unit during the master audit: excuses overdue when
@@ -7117,9 +8056,10 @@ func _issue_founding_certificates() -> void:
 	oirm_trips.clear()
 	suspect_units.clear()
 	_next_certificate_number = 1
-	for id: String in standard_ids():
-		sensors[id].last_cal_day = 0
-		_issue_certificate(id, 0, null, null, true)
+	for id: String in all_standard_ids():
+		if owned_standards.has(id):
+			sensors[id].last_cal_day = 0
+			_issue_certificate(id, 0, null, null, true)
 
 
 ## Records a new certificate for `standard_id` from its current due day: OIRM's,
@@ -7144,6 +8084,9 @@ func _issue_certificate(standard_id: String, day: int, as_found: Variant, as_lef
 	}
 	if not founding and issuer == IN_HOUSE and lab_gate_open(Cosmetics.GATE_GOLD_BORDER):
 		cert["gold_border"] = true
+	# The Long Recal's stamp is the lab's own, so it goes on what the lab itself certifies.
+	if issuer == IN_HOUSE and RecoveryChain.certificate_day(self) >= 0:
+		cert["returned_to_spec"] = RecoveryChain.certificate_day(self)
 	_next_certificate_number += 1
 	certificates[standard_id] = cert
 	certificate_log.append(cert)
@@ -7284,8 +8227,11 @@ func oirm_calibrate(standard_id: String, day: int) -> Dictionary:
 		"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE", cert["due_day"]])
 	# OIRM's own certificate clears whatever was wrong with the last one.
 	suspect_units.erase(standard_id)
-	_untraceable_since_cal.erase(standard_id)
-	if not cert["as_found_in_tolerance"]:
+	var was_adjusted: bool = _untraceable_since_cal.erase(standard_id)
+	_lift_tag(standard_id, "Certified at OIRM")
+	if was_adjusted:
+		_recall_unproven(standard_id, previous)
+	elif not cert["as_found_in_tolerance"]:
 		_recall_and_post(standard_id, zeroed["as_found"], int(previous.get("day", 0)))
 	oirm_changed.emit()
 	return cert
@@ -7309,6 +8255,8 @@ const DEEP_ICE_CORE_SAMPLE_KIND: String = "deep_ice_core"
 const ICE_CORE_TAKEN_COUNT: String = "take_ice_core"
 ## A player's finds taken in the Flooded Aquifer, for Vance's The Sump Sample (no XP).
 const AQUIFER_FIND_COUNT: String = "take_aquifer_find"
+## A Lava Tubes vent driven through on its cool half (watch_vents); no XP.
+const COOL_PASS_COUNT: String = "cool_vent_pass"
 ## A player's finds taken in the Colony Mine, for Bram's Night Shift in the Mine (no XP).
 const MINE_FIND_COUNT: String = "take_mine_find"
 ## A player's layered cores taken in Valles Marineris, for Vance's daily core bounty (no XP).
@@ -7486,6 +8434,25 @@ func _recall_and_post(standard_id: String, standard_error: float, since_day: int
 		flagged.size(), instrument_name(standard_id, true), (": " + ", ".join(names)) if not names.is_empty() else ""])
 
 
+## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
+## is of that adjustment, so it can neither clear nor recall what was calibrated with it on the
+## `previous` certificate: all of that is suspect (RecoveryChain.unproven), whatever the as-found.
+## What is suspect already keeps its day and is not told again.
+func _recall_unproven(standard_id: String, previous: Dictionary) -> void:
+	var records: Array[Dictionary] = RecoveryChain.unproven(self, standard_id, previous)
+	for record: Dictionary in records:
+		if not record.get("suspect", false):
+			record["suspect"] = true
+			record["recalled_by"] = standard_id
+	var names: PackedStringArray = []
+	for id: String in RecoveryChain.resting_on(self, records):
+		if not suspect_units.has(id):
+			suspect_units[id] = GameClock.get_day_index()
+			names.append(instrument_name(id))
+	if not names.is_empty():
+		post_phone(RecoveryChain.line("lost_evidence") % [instrument_name(standard_id), SP811.integer(int(previous["day"])), ", ".join(names)])
+
+
 ## A robot sensor found out of tolerance, by a traceable calibration, makes every
 ## traceable calibration its robot did since that sensor's last good one suspect
 ## (section 3.4), whether or not its result would change.
@@ -7516,6 +8483,61 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 	robots_changed.emit()
 
 
+## A robot sensor that was adjusted without a traceable standard is good again. Its as-found covers
+## the time since that adjustment and nothing before it, so what the robot calibrated between the
+## sensor's last good calibration and the adjustment is suspect. A failed one has recalled
+## all of it already (_recall_after_robot_failure).
+func _recall_lost_robot_work(record: Dictionary) -> void:
+	var sensor_id: String = record["instrument_id"]
+	var robot_id: String = robot_of(sensor_id)
+	if robot_id == "" or not record["traceable"] or record["result"] == CalUncertainty.FAIL:
+		return
+	var redo: Array[String] = []
+	var before: bool = false
+	# Newest first, from before this record back to the sensor's last good one.
+	for i: int in range(cal_log.size() - 2, -1, -1):
+		var done: Dictionary = cal_log[i]
+		if not _is_judgeable_cal_record(done):
+			continue
+		if done["instrument_id"] == sensor_id:
+			if done.get("traceable", false):
+				break
+			before = true
+			continue
+		if not before or done.get("suspect", false) or not done.get("traceable", false) \
+				or done.get("programmed_by", "") == "" or done.get("performed_by", "") != robot_id:
+			continue
+		done["suspect"] = true
+		done["recalled_by"] = sensor_id
+		if is_same(_last_traceable_record(done["instrument_id"]), done) and not suspect_units.has(done["instrument_id"]):
+			suspect_units[done["instrument_id"]] = record["day"]
+			redo.append(done["instrument_id"])
+	if redo.is_empty():
+		return
+	_lost_robot_work[sensor_id] = redo
+	if not _cards_running:
+		_post_lost_robot_work()
+	robots_changed.emit()
+
+
+## One line for all of them: the robots may calibrate each other's sensors in one go.
+func _post_lost_robot_work() -> void:
+	if _lost_robot_work.is_empty():
+		return
+	var sensor_ids: Array[String] = _lost_robot_work.keys()
+	var redo: Array[String] = []
+	for id: String in sensor_ids:
+		redo.append_array(_lost_robot_work[id])
+	_lost_robot_work.clear()
+	post_phone(RecoveryChain.line("lost_robot" if sensor_ids.size() == 1 else "lost_robots") % [_first_names(sensor_ids), _first_names(redo)])
+
+
+## "Tire gauge, Dome pressure, Steering, Soil probe and 7 more" [PLACEHOLDER].
+func _first_names(ids: Array[String], most: int = 4) -> String:
+	var text: String = ", ".join(ids.slice(0, most).map(func(id: String) -> String: return instrument_name(id)))
+	return text if ids.size() <= most else "%s and %s more" % [text, SP811.integer(ids.size() - most)]
+
+
 ## Reverse traceability (section 1.6). `standard_error` is the standard's as-found
 ## error. Every traceable calibration made with it from `since_day` on is
 ## re-judged with its as-found corrected by that error; it becomes suspect
@@ -7538,7 +8560,7 @@ func recall(standard_id: String, standard_error: float, since_day: int, certific
 			continue
 		# The standard's error in the unit's own quantity (section 1.5).
 		var instrument: DriftingSensor = get_sensor(record["instrument_id"])
-		var carried: float = standard_error * (instrument.standard_sensitivity if instrument else 1.0)
+		var carried: float = standard_error * _sensitivity_to(instrument, standard_id)
 		var corrected: float = float(record["as_found"]) + carried
 		var rejudged: String = CalUncertainty.classify(corrected, record["mpe"], record["acceptance_limit"])
 		if rejudged == record["result"]:
@@ -7578,34 +8600,34 @@ func traceability_chain(instrument_id: String) -> Dictionary:
 		if cert.is_empty():
 			return { "traceable": false, "text": "%s: no certificate" % name }
 		if sensor.relay_disciplined and standard_problem(instrument_id) == "":
-			return { "traceable": true, "text": "%s ← %s ← %s" % [name, "relay lock" if is_relay_locked(instrument_id)
+			return { "traceable": true, "text": "%s <- %s <- %s" % [name, "relay lock" if is_relay_locked(instrument_id)
 				else "holdover (good to day %d)" % sensor.cal_due_day,
 				INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM time"] }
 		if sensor.is_overdue(today):
-			return { "traceable": false, "text": "%s ← %s %s" % [name, cert["id"], DriftingSensor.overdue_text(sensor.cal_due_day)] }
+			return { "traceable": false, "text": "%s <- %s %s" % [name, cert["id"], DriftingSensor.overdue_text(sensor.cal_due_day)] }
 		if suspect_units.has(instrument_id):
-			return { "traceable": false, "text": "%s ← %s: SUSPECT, recalled day %d" % [name, cert["id"], suspect_units[instrument_id]] }
+			return { "traceable": false, "text": "%s <- %s: SUSPECT, recalled day %d" % [name, cert["id"], suspect_units[instrument_id]] }
 		if _untraceable_since_cal.has(instrument_id):
-			return { "traceable": false, "text": "%s ← %s: adjusted since without a traceable standard" % [name, cert["id"]] }
+			return { "traceable": false, "text": "%s <- %s: adjusted since without a traceable standard" % [name, cert["id"]] }
 		var root: String = INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM"
 		if cert.has("reference_id"):
-			return { "traceable": true, "text": "%s ← %s (due day %d) ← %s (%s) ← %s" % [name, cert["id"], cert["due_day"],
+			return { "traceable": true, "text": "%s <- %s (due day %d) <- %s (%s) <- %s" % [name, cert["id"], cert["due_day"],
 				instrument_name(cert["reference_id"]), cert["reference_certificate"], root] }
 		# A maker's certificate traces through the maker's own lab to OIRM.
-		var via: String = "" if str(cert.get("issuer", "OIRM")) == "OIRM" else " ← " + str(cert["issuer"])
-		return { "traceable": true, "text": "%s ← %s (due day %d)%s ← %s" % [name, cert["id"], cert["due_day"], via, root] }
+		var via: String = "" if str(cert.get("issuer", "OIRM")) == "OIRM" else " <- " + str(cert["issuer"])
+		return { "traceable": true, "text": "%s <- %s (due day %d)%s <- %s" % [name, cert["id"], cert["due_day"], via, root] }
 	var record: Dictionary = _last_traceable_record(instrument_id)
 	if record.is_empty():
 		return { "traceable": false, "text": "%s: no traceable calibration on record" % name }
 	var standard_name: String = instrument_name(record["standard_id"])
-	var link: String = "%s ← %s (%s, day %d)" % [name, standard_name, record.get("standard_certificate", "?"), record["day"]]
+	var link: String = "%s <- %s (%s, day %d)" % [name, standard_name, record.get("standard_certificate", "?"), record["day"]]
 	if suspect_units.has(instrument_id):
 		return { "traceable": false, "text": "%s: SUSPECT, recalled day %d" % [link, suspect_units[instrument_id]] }
 	if _untraceable_since_cal.has(instrument_id):
 		return { "traceable": false, "text": "%s: adjusted since without a traceable standard" % link }
 	if sensor.is_overdue(today):
 		return { "traceable": false, "text": "%s: %s" % [link, DriftingSensor.overdue_text(sensor.cal_due_day)] }
-	return { "traceable": true, "text": link + " ← " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM") }
+	return { "traceable": true, "text": link + " <- " + (INTRINSIC_CHAIN_ROOT if intrinsic_standard else "OIRM") }
 
 
 ## Whether a cal_log entry is whole enough to judge. A partial one is skipped,
@@ -7756,7 +8778,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	# Only the rover that is in the zone feels it: the field rover, or the farm rover while
 	# lent. The farm rover on the farm never does.
 	var zone_rover: bool = rover_id == TUNNEL_ROVER or (rover_lent and rover_id == lent_rover())
-	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and zone_rover else 1.0
+	# The vent spider's resin around the pack keeps the heat out (wrap_rover_pack).
+	var heat: float = ZoneHazards.DRIFT_MULTIPLIER if zone_heat_trip and zone_rover and not pack_wrapped else 1.0
 	# The Ice Caves' cold multiplies it the same way, for the driver, once the pack is past the threshold.
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
@@ -7949,6 +8972,8 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	_fold_moon_dose(player_id, place, depth)
 	player_places[player_id] = [place, depth]
 	_track_cold(player_id, was_place)
+	SurveyCase.arrived(self, place)  # slice 406: Orin's call
+	HutCase.tidy(self)
 	if place != MineDepth.ZONE and not FarmCommands.guest and bad_air_until.erase(player_id):
 		mine_changed.emit()
 	if place == Shuttle.OUTER_MOONS and depth == 0:
@@ -8061,7 +9086,7 @@ func check_olympus_heat() -> void:
 		var who: String = str(raw_id)
 		if place_of(who) != OlympusDepth.ZONE:
 			continue
-		if _olympus_overloaded.has(who):
+		if _olympus_overloaded.has(who) or _campers.has(who):  # the camp cools a camper's suit (_warm_cold_campers)
 			continue
 		if not OlympusDepth.heat_is_out(cold_of(who)):
 			continue
@@ -8109,14 +9134,17 @@ func _prune_cold() -> void:
 
 
 ## Host: whoever slept at the Ice Caves or Polar Caps camp wakes warm, the camp's heater having run
-## all night (the cold starts again from the morning) [PLACEHOLDER].
+## all night (the cold starts again from the morning), and at the Valles or Olympus camp with a full
+## suit: a new trip, so yesterday's Olympus finds are banked [PLACEHOLDER].
 func _warm_cold_campers() -> void:
 	if FarmCommands.guest:
 		return
 	var warmed: bool = false
 	for who: Variant in _campers:
-		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE]:
+		if cold_since.has(who) and place_of(str(who)) in [IceDepth.ZONE, PolarDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE]:
 			cold_since[who] = GameClock.elapsed_days
+			_olympus_overloaded.erase(who)
+			_olympus_trip_finds.erase(who)
 			warmed = true
 	if warmed:
 		ice_changed.emit()
@@ -8178,6 +9206,7 @@ func forget_place(player_id: String) -> void:
 	_track_cold(player_id, was)
 	if not FarmCommands.guest and bad_air_until.erase(player_id):
 		mine_changed.emit()
+	_coffee_forget(player_id)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
@@ -9377,6 +10406,8 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 		return TunnelRecall.cost(0, 0)  # the host decides and applies it
 	var who: String = performer_name(_player(player_id))
 	var leaving: String = player_id if player_id != "" else local_player_id
+	if who == LEGACY_LOCAL_PERFORMER and CoopSession.players.size() > 1:
+		who = CoopUI.player_name(leaving, self)  # friends read this phone line too: to them "You" is wrong
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
@@ -9404,7 +10435,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	# rescue back down). While someone is still recorded or in transit there it stays.
 	if _nobody_on_the_trip():
 		bring_rover_home()  # lent: home; field: released with its scoped emit
-	post_phone(TunnelRecall.text("rescue_text") % who.to_lower())
+	post_phone(TunnelRecall.text("rescue_text") % (who.to_lower() if who == LEGACY_LOCAL_PERFORMER else who))
 	var line: String
 	if bill["credits"] == 0 and bill["ore"] == 0:
 		line = TunnelRecall.text("cost_none_text") % who
@@ -9696,8 +10727,11 @@ func buy_fuel_can(player_id: String = "") -> String:
 		return "Bram already gave you the small can today. Sell a crop, then come back tomorrow."
 	if RoverFuel.holding(fuel_can_on_rover(rid)):
 		return "There is already a can on your rover. Pour that in. The free can is for when you have nothing."
-	# A needle near empty is as good as an empty tank to Bram.
-	if minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
+	# A needle near empty is as good as an empty tank to Bram. A tagged gauge has no say.
+	if is_tagged(FUEL_GAUGE_ID):
+		if rover_fuel_liters(rid) >= RoverFuel.KIND_BELOW_L:
+			return "The free can is for a tractor under 1 L, and Bram heard yours slosh. Sell a crop and buy a full can." # [PLACEHOLDER]
+	elif minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
 		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
@@ -9747,7 +10781,7 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 	# A constant offset can be invisible mid-tank. Compare both the needle's
 	# travel and the room it promised with what actually left the can.
 	var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
-	if gauge != null and gauge.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
+	if gauge != null and not is_tagged(FUEL_GAUGE_ID) and gauge.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
 		var rise: float = rover_fuel_reading(rover_id) - before
 		var room: float = RoverFuel.TANK_L - before
 		var expected: float = room if split["tank"] == RoverFuel.TANK_L else minf(can, room)
@@ -9856,6 +10890,8 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 		problem = "The dipstick is not on the colony."
 	if problem == "" and at_oirm.has(DIPSTICK_ID):
 		problem = "The dipstick is at OIRM until day %d." % at_oirm[DIPSTICK_ID]
+	if problem == "":
+		problem = TagOut.refusal(self, DIPSTICK_ID)
 	if problem == "" and GameClock.waits_within(FUEL_DIP_MINUTES / 1440.0):
 		problem = NO_TIME_TONIGHT
 	if problem != "":
@@ -9864,15 +10900,17 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	var liters: float = rover_fuel_liters(rover_id)
 	var dip: DriftingSensor = get_sensor(DIPSTICK_ID)
 	var dipped: float = snappedf(clampf(liters + dip.error, 0.0, RoverFuel.TANK_L), dip.resolution)
-	var gauge: float = rover_fuel_reading(rover_id)
+	var gauge: float = NAN if is_tagged(FUEL_GAUGE_ID) else rover_fuel_reading(rover_id)
 	_fuel_dips[_tank_id(rover_id)] = GameClock.get_day_index()
 	var off: float = gauge - dipped
 	var line: String = "DIPSTICK: %s. The gauge says %s." % [SP811.number(dipped, 2) + " L", RoverFuel.text(gauge)]
-	if is_zero_approx(off):
+	if is_nan(gauge):
+		line = "DIPSTICK: %s. The gauge is tagged %s and has no opinion." % [SP811.number(dipped, 2) + " L", TagOut.TAG] # [PLACEHOLDER]
+	elif is_zero_approx(off):
 		line += " They agree."
 	else:
 		line += " It reads %s %s." % [SP811.number(absf(off), 2) + " L", "high" if off > 0.0 else "low"]
-	var band: int = get_sensor(FUEL_GAUGE_ID).get_observed_band()
+	var band: int = -1 if is_nan(gauge) else get_sensor(FUEL_GAUGE_ID).get_observed_band()
 	_count_quest_action(who, FUEL_DIP_COUNT)
 	post_phone(line)
 	return { "liters": dipped, "gauge": gauge, "text": line, "band": band }
@@ -10014,6 +11052,8 @@ func pump_into_tractor(rover_id: String, fill_up: bool, player_id: String = "") 
 	var who: String = _player(player_id)
 	if not farm_fuel_tractor_near_pump(rover_id, who):
 		return { "ok": false, "reason": "Park the tractor beside the pump." }
+	if is_tagged(PUMP_METER_ID):
+		return { "ok": false, "reason": TagOut.refusal(self, PUMP_METER_ID) }
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if absf(rovers.speed(rover_id)) >= CoopWalkers.STOPPED_MPS or is_autopilot_moving(rover_id):
 		return { "ok": false, "reason": "Wait for the tractor to stand still." }
@@ -10052,6 +11092,8 @@ func pump_into_can(fill_up: bool, player_id: String = "") -> Dictionary:
 	var who: String = _player(player_id)
 	if not farm_fuel_actor_near_pump(who):
 		return { "ok": false, "reason": "Stand on foot beside the pump." }
+	if is_tagged(PUMP_METER_ID):
+		return { "ok": false, "reason": TagOut.refusal(self, PUMP_METER_ID) }
 	if farm_fuel_tank <= FarmFuel.RESIDUE:
 		return { "ok": false, "reason": "The farm fuel tank is empty." }
 	var before_15: float = fuel_can_in_hand(who)
@@ -10088,6 +11130,8 @@ func prove_pump_meter(player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "The prover can is not on the colony." }
 	if at_oirm.has(PROVER_ID):
 		return { "ok": false, "reason": "The prover can is at OIRM until day %d." % at_oirm[PROVER_ID] }
+	if is_tagged(PROVER_ID):
+		return { "ok": false, "reason": TagOut.refusal(self, PROVER_ID) }
 	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
 	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
 	var meter_err: float = meter.error if meter != null else 0.0
@@ -10167,7 +11211,8 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 	rover_fuel[tank] = after
 	var reading: float = rover_fuel_reading(rover_id)
 	var band: int = RoverFuel.band(reading)
-	var changed: bool = band != RoverFuel.band(previous)
+	var tagged: bool = is_tagged(FUEL_GAUGE_ID)  # then nothing below may quote or judge the gauge
+	var changed: bool = band != RoverFuel.band(previous) and not tagged
 	if changed:
 		if band == RoverFuel.WARN:
 			post_phone("TRACTOR: Fuel low. Less than a quarter tank left.")
@@ -10178,11 +11223,11 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 		if after <= RoverFuel.COUGH_L and not (heard & FUEL_COUGH):
 			heard |= FUEL_COUGH
 			_fuel_clues[tank] = heard
-			if reading > RoverFuel.COUGH_L:
+			if reading > RoverFuel.COUGH_L and not tagged:
 				post_phone("TRACTOR: The engine coughed. The gauge says %s. One of them is wrong." % RoverFuel.text(reading))
 			else:
 				post_phone("TRACTOR: The engine coughed. Time to find a can.")
-		if RoverFuel.is_empty(reading) and not (heard & FUEL_ZERO):
+		if RoverFuel.is_empty(reading) and not tagged and not (heard & FUEL_ZERO):
 			_fuel_clues[tank] = heard | FUEL_ZERO
 			post_phone("TRACTOR: The gauge says empty. The engine has declined to comment.")
 	if previous != reading or RoverFuel.is_empty(after):
@@ -10197,13 +11242,16 @@ func _zone_rover_empty() -> bool:
 ## True when solar-flare interference holds farm autopilot routes.
 ## A whole Orbital Silk-Spinner spool seated in the relay lifts the hold.
 func autopilot_holding() -> bool:
-	return is_flare_day(GameClock.get_day_index()) and not has_relay_spool(AUTOPILOT_FLARE_SPECIES)
+	return is_flare_day(GameClock.get_day_index()) \
+			and (is_tagged(DISH_ID) or not has_relay_spool(AUTOPILOT_FLARE_SPECIES))
 
 
 ## Reason shown in the Loom roster on flare days, or "" on normal days.
 func autopilot_flare_reason() -> String:
 	if not is_flare_day(GameClock.get_day_index()):
 		return ""
+	if is_tagged(DISH_ID):
+		return "Flare: autopilot holding, relay dish tagged %s" % TagOut.TAG # [PLACEHOLDER]
 	return "Silk-Spinner link: autopilot on" if has_relay_spool(AUTOPILOT_FLARE_SPECIES) else "Flare: autopilot holding"
 
 
@@ -10246,6 +11294,8 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 		target.y = here.y
 		metres += here.distance_to(target)
 		here = target
+	if is_tagged(FUEL_GAUGE_ID):
+		return TagOut.refusal(self, FUEL_GAUGE_ID)
 	var needed: float = RoverFuel.liters_for(metres, rover_capacity(rover_id))
 	var reading: float = rover_fuel_reading(rover_id)
 	if reading < needed:
@@ -10445,7 +11495,8 @@ func _rover_spawn_transform(player_id: String) -> Transform3D:
 ## bought, for its first calibration there.
 func has_oirm_account() -> bool:
 	for trip: Dictionary in oirm_trips:
-		if is_sample_oirm_trip(trip):
+		# The Long Recal's pick-up is no account: the lab gate still opens that.
+		if is_sample_oirm_trip(trip) or trip.get("recal", false):
 			continue
 		var sensor: DriftingSensor = get_sensor(trip["standard_id"])
 		if sensor != null and sensor.tier >= 1:
@@ -10691,25 +11742,63 @@ func _schedule(key: String, fallback: float) -> float:
 ## and, once the FM-3 puts it in service, the terrarium thermometer too
 ## (Ryan, 2026-11-22: "Like humidity"). Both use the true error, not the display.
 func is_molt_paused() -> bool:
-	return not molt_pause_causes().is_empty()
+	return climate_tag_reason() != "" or not molt_pause_causes().is_empty()
 
 
 ## The quantities holding the molt back, in display order: "temperature",
 ## "relative humidity". Empty while the molt can advance.
 func molt_pause_causes() -> PackedStringArray:
 	var causes: PackedStringArray = []
-	if is_in_service(THERMOMETER_ID) \
+	if is_in_service(THERMOMETER_ID) and not is_tagged(THERMOMETER_ID) \
 			and get_sensor(THERMOMETER_ID).get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
 		causes.append("temperature")
-	if hygrometer.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
+	if not is_tagged(HYGROMETER_ID) and hygrometer.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE:
 		causes.append("humidity")
 	return causes
 
 
+## What holds a molt when the displays read fine: no instrument, amount or direction.
+const UNSETTLED: String = "she isn't settled"  # [PLACEHOLDER]
+
+
+## Why nothing molts while a climate instrument is tagged, or "". It comes before any climate
+## check, so it says nothing about how the tagged one reads.
+func climate_tag_reason() -> String:
+	var tagged: PackedStringArray = []
+	for id: String in [THERMOMETER_ID, HYGROMETER_ID]:
+		if is_in_service(id) and is_tagged(id):
+			tagged.append(_mid_sentence(instrument_name(id)))
+	return "" if tagged.is_empty() else "%s tagged %s" % [" and ".join(tagged), TagOut.TAG] # [PLACEHOLDER]
+
+
 ## "temperature and humidity out of range", or "" while the molt can advance.
 func molt_pause_reason() -> String:
-	var causes: PackedStringArray = molt_pause_causes()
+	if climate_tag_reason() != "":
+		return climate_tag_reason()
+	return _out_of_range(molt_pause_causes())
+
+
+static func _out_of_range(causes: PackedStringArray) -> String:
 	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
+
+
+## What a screen may say holds a tank's molt ("" is the main tank). molt_pause_reason() and
+## enclosure_pause_reason() go by the true climate; this names a cause only when that instrument's
+## display shows it too. Otherwise the spider is the clue (SpiderMood) and the words stay vague.
+func shown_pause_reason(species_id: String = "") -> String:
+	var main: bool = species_id == ""
+	var why: String = molt_pause_reason() if main else enclosure_pause_reason(species_id)
+	var causes: PackedStringArray = molt_pause_causes() if main else _enclosure_causes(species_id)
+	if why == "" or why != _out_of_range(causes):
+		return why  # nothing holds it, a tag, or a value not set
+	var shown: PackedStringArray = []
+	for row: Array in [["temperature", THERMOMETER_ID, "temp_tolerance_c"], ["humidity", HYGROMETER_ID, "humidity_tolerance_pct"]]:
+		var sensor: DriftingSensor = get_sensor(row[1])
+		var reads_out: bool = (sensor.get_observed_band() == DriftingSensor.Band.OUT_OF_TOLERANCE if main
+			else not _tolerates(species_id, row[2], sensor.observed_error))
+		if row[0] in causes and reads_out:
+			shown.append(row[0])
+	return UNSETTLED if shown.is_empty() else _out_of_range(shown)
 
 
 func is_spool_ready() -> bool:
@@ -10811,7 +11900,8 @@ func _award_bed_xp(who: String) -> void:
 
 ## "MOLT  40 %", what pauses it, or that the spool is ready.
 func molt_text() -> String:
-	return _molt_line(molt_progress, molt_stage, molt_pause_reason())
+	var away: String = Pairing.busy_reason(self, String(dome_species_id))
+	return _molt_line(molt_progress, molt_stage, away if away != "" else shown_pause_reason())
 
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
@@ -10956,9 +12046,74 @@ func npc_pose(id: String) -> Dictionary:
 	return NpcRounds.pose(npc_rounds.get(id), id, GameClock.get_hour(), detour)
 
 
+func _on_clock_ran_coffee_truck(delta_days: float) -> void:
+	tick_coffee_truck(delta_days * GameClock.seconds_per_day)
+
+
+## Host: drives the iced coffee truck on by `seconds` of the running clock. Guests never do:
+## theirs comes in the farm snapshot. A jump of the clock (sleep) is caught by the next tick.
+func tick_coffee_truck(seconds: float) -> void:
+	if FarmCommands.guest or not is_finite(seconds) or seconds <= 0.0:
+		return
+	# Read every tick: a place half a second old is up to 2 m behind the truck.
+	_truck_people.clear()
+	_truck_vehicles.clear()
+	for rover_id: String in farm_rover_ids():
+		if rover_is_away(rover_id):
+			continue
+		var at: Variant = _rover_pose_now(rover_id)
+		if at is Vector3 and (at as Vector3).is_finite():
+			_truck_vehicles.append(Vector2((at as Vector3).x, (at as Vector3).z))
+	var out: Variant = _walkers().get("out")
+	if out is Dictionary:
+		for pose: Variant in (out as Dictionary).values():
+			if pose is Array and (pose as Array).size() >= 3 and (pose[0] is float or pose[0] is int) and (pose[2] is float or pose[2] is int) \
+					and is_finite(float(pose[0])) and is_finite(float(pose[2])):
+				_truck_people.append(Vector2(float(pose[0]), float(pose[2])))
+	coffee_truck = CoffeeTruck.step(coffee_truck, GameClock.elapsed_days, seconds, _truck_people, _truck_vehicles, _npc_farm_places(), coffee_order_open(), GameClock.seconds_per_day)
+
+
+## Where the truck is: { "at": Vector2, "yaw", "s", "lift", "driving", "held", "hopping", "stop",
+## "serving": bool, "hatch": Vector2 } (CoffeeTruck.pose); {} when the route cannot be built.
+func coffee_truck_pose() -> Dictionary:
+	return CoffeeTruck.pose(coffee_truck, GameClock.get_hour())
+
+
+## { "now": text, "next": text } for the timetable posts and the hatch sign.
+func coffee_truck_status() -> Dictionary:
+	var pose: Dictionary = coffee_truck_pose()
+	var list: Array[Dictionary] = CoffeeTruck.stops()
+	if pose.is_empty() or list.is_empty():
+		return { "now": "", "next": "" }
+	var here: Dictionary = {}
+	var ahead: Dictionary = {}
+	var day_now: float = CoffeeTruck.day_hour(GameClock.elapsed_days)
+	for stop: Dictionary in list:
+		if stop["id"] == pose["stop"]:
+			here = stop
+	# Held up or hopping on the road it is still on its way to the stop its pose names.
+	var parked: bool = bool(pose["serving"]) or not (bool(pose["driving"]) or bool(pose["held"]) or bool(pose["hopping"]))
+	for i: int in list.size():
+		if list[i]["id"] == pose["stop"]:
+			ahead = list[(i + 1) % list.size()] if parked else list[i]
+	var now_text: String = "Driving to %s" % str(here.get("name", ""))
+	if here.get("id", "") == CoffeeTruck.HOME and parked:
+		now_text = "Home for the night at %s" % str(here.get("name", ""))
+	elif bool(pose["serving"]):
+		now_text = "Parked at %s until %s" % [str(here["name"]), _truck_clock(float(here["until"]))]
+	elif bool(pose["hopping"]):
+		now_text = "Hopping out of the way"
+	var next_text: String = "Next: %s, about %s" % [str(ahead.get("name", "")), _truck_clock(float(ahead.get("arrive", 0.0)))] if not ahead.is_empty() and day_now >= 0.0 else ""
+	return { "now": now_text, "next": next_text }
+
+
+static func _truck_clock(hour: float) -> String:
+	return CoffeeTruck.clock_text(hour)
+
+
 func _tick_molt(delta_days: float) -> void:
 	_tick_enclosures(delta_days)
-	if molt_stage == MoltStage.MOLTED or is_molt_paused():
+	if molt_stage == MoltStage.MOLTED or is_molt_paused() or Pairing.is_busy(self, String(dome_species_id)):
 		return
 	molt_progress = minf(1.0, molt_progress + delta_days / tank_molt_days("main"))
 	molt_stage = _molt_stage_at(molt_progress)
@@ -11044,7 +12199,7 @@ func catch_species(species_id: String, origin: String = "") -> bool:
 	if FarmCommands.guest or not StringName(species_id) in CATCHABLE or is_caught(species_id):
 		return false
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE), "exuvia_until_day": 0 }
-	if species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN:
+	if (species_id == TERRACOTTA_KNEE and origin == ORIN_ORIGIN) or origin == KESTREL_ORIGIN:
 		enclosure_origins[species_id] = origin
 	enclosures_changed.emit()
 	return true
@@ -11101,12 +12256,12 @@ func catch_stray(stray_index: int, layout_day: int, player_id: String = "") -> S
 	return ""
 
 
-## Today's taken Phobos depth-1 finds as { "day", "ids" }, or {} when another day's.
+## Today's taken Phobos station finds as { "day", "ids" }, or {} when another day's.
 func _phobos_finds_today() -> Dictionary:
 	return PhobosDepth.prune(phobos_finds_taken, GameClock.get_day_index())
 
 
-## The ids of Phobos depth-1 finds taken today.
+## The ids of Phobos station finds taken today, both decks.
 func phobos_finds_taken_today() -> Array[String]:
 	return PhobosDepth.taken_today(phobos_finds_taken, GameClock.get_day_index())
 
@@ -11162,29 +12317,35 @@ func wipe_phobos_dust(player_id: String = "") -> String:
 ## Host: takes one of today's finds on Phobos depth 1 (Station deck 1). Pays credits
 ## into the shared wallet (cut by PhobosDepth.DUST_CUT_PCT while dusty). One take per
 ## find per day, gone for everyone, pruned to today and synced via phobos_finds_changed.
+## Station deck 2's finds (d2_*) come through here too: presence stays at depth 1 down there,
+## so being on the deck stands for either one, and `today` is always deck 1's layout.
 func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides a find."
 	var who: String = _player(player_id)
 	var day: int = GameClock.get_day_index()
 	if place_of(who) != Shuttle.PHOBOS:
-		return "Finds lie in Phobos Station deck 1."
+		return "Finds lie in the Phobos station decks."
 	if not bool(_on_phobos_deck.get(who, false)):
 		return "Go down to Station deck 1 first."
 	if layout_day != day:
 		return "That was yesterday's deck. Look again."
 	var today: Dictionary = PhobosDepth.layout(world_seed, day)
-	var find: Dictionary = PhobosDepth.find_in(today, find_id)
+	var on_deck_2: bool = PhobosDepth2.is_valid_find_id(find_id)
+	var find: Dictionary = PhobosDepth.find_in(PhobosDepth2.layout(world_seed, day) if on_deck_2 else today, find_id)
 	if find.is_empty():
 		return "There is no '%s' here today." % find_id
 	if find_id in phobos_finds_taken_today():
 		return "That has been taken already."
 	phobos_finds_taken = PhobosDepth.with_taken(phobos_finds_taken, day, find_id)
-	var pay: int = PhobosDepth.reward_credits(str(find["kind"]), is_phobos_dusty(who))
+	var pay: int = PhobosDepth2.reward_credits(str(find["kind"]), is_phobos_dusty(who)) if on_deck_2 \
+			else PhobosDepth.reward_credits(str(find["kind"]), is_phobos_dusty(who))
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.PHOBOS + ":" + str(find["kind"]))
 	_prospect_xp(who, ProspectRules.find_activity(PhobosDepth.ZONE, str(find["kind"]), false, false, skill_level("prospecting", who)), find_id)
+	if find_id == PhobosDepth.block_find_id(world_seed, today):
+		_find_moon_block(Shuttle.PHOBOS, who)
 	phobos_finds_changed.emit()
 	return ""
 
@@ -11297,6 +12458,7 @@ func read_walk_log(area_id: String, log_id: String, player_id: String = "") -> S
 	save_walk_area(area_id, state)
 	_walk_xp("archaeology", WALK_XP_LOG, player_id)
 	_reward_all_logs(state.area.log_set)
+	old_std_found()
 	return ""
 
 
@@ -11536,6 +12698,7 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 	_pay_walk_reward(reward, player_id)
 	WalkAreaXp.award("scavenging", 1, _player(player_id), self) # [PLACEHOLDER]
 	_grant_walk_reward(reward, _player(player_id))
+	old_std_found()
 	return ""
 
 
@@ -11961,6 +13124,8 @@ func open_deimos_crate(crate_id: String, layout_day: int, player_id: String = ""
 	if pay > 0:
 		add_credits(pay)
 	_count_quest_action(who, FIND_PREFIX + Shuttle.DEIMOS + ":" + str(crate["kind"]))
+	if crate_id == DeimosDepth.block_crate_id(world_seed, today):
+		_find_moon_block(Shuttle.DEIMOS, who)
 	deimos_crates_changed.emit()
 	return ""
 
@@ -12084,6 +13249,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		today = PolarDepth.layout(world_seed, rover_depth, day)
 	else:
 		today = ZoneDepth.layout(world_seed, ZoneDepth.ZONE, rover_depth, day, ZoneDepth.basalt_cleared_today(basalt_cleared, day, rover_depth))
+		if not today.is_empty():
+			today["finds"] = today["finds"] + ZoneHazards.samples_for(world_seed, ZoneDepth.ZONE, rover_depth, day)
 	var taken: Array = ZoneDepth.taken_today(finds_taken, zone, day)
 	var reason: String = ""
 	if rover_depth < ZoneDepth.DEPTH or rover_depth > ZoneDepth.max_depth_of(zone):
@@ -12161,6 +13328,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 	if aquifer and _player(player_id) != MANAGER_ID:
 		var sampled: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(AQUIFER_FIND_COUNT, { "count": 0, "xp": 0 })
 		sampled["count"] = int(sampled["count"]) + 1
+	if aquifer and AquiferDepth.crosses_drained_pool(today, taken_find["cell"]):
+		_count_quest_action(_player(player_id), AquiferDepth.DRY_CROSSING_COUNT)
 	if mine and _player(player_id) != MANAGER_ID:
 		_count_quest_action(_player(player_id), MINE_FIND_COUNT)
 	if mine and kind == MineDepth.CASE:
@@ -12553,8 +13722,39 @@ func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> Str
 		return reason
 	if not zone_heat_trip:
 		zone_heat_trip = true
-		post_phone(ZoneHazards.WORDS["struck"])
+		post_phone(VentSpider.WORDS["held"] if pack_wrapped else ZoneHazards.WORDS["struck"])
 	return ""
+
+
+## Host: the zone's rover is at `at`, driven by `player_id`. A vent it passes on the
+## vent's cool half, with no blast on the trip so far, is counted for the driver
+## (COOL_PASS_COUNT, no XP): Orin's Cool Hand. The host reads the poses it already has,
+## so a guest sends nothing new and only the host's clock and rover decide.
+func watch_vents(rover_id: String, at: Vector3, player_id: String = "") -> void:
+	if FarmCommands.guest or rover_id != TUNNEL_ROVER:
+		return
+	if rover_zone != ZoneHazards.ZONE or not rover_depth in ZoneHazards.VENT_DEPTHS:
+		_vent_pass = {}
+		return
+	_tell_vent_spider(at)
+	var day: int = GameClock.get_day_index()
+	var floor_key: String = "%d:%d:%d" % [world_seed, rover_depth, day]
+	if _vent_pass.get("floor", "") != floor_key:
+		_vent_pass_vents = ZoneHazards.vents_for(world_seed, rover_zone, rover_depth, day)
+	if ZoneHazards.passed_cool(_vent_pass, floor_key, _vent_pass_vents, ZoneHazards.cell_of(at), GameClock.elapsed_days, zone_heat_trip, _player(player_id)):
+		_count_quest_action(_player(player_id), COOL_PASS_COUNT)
+		update_quests([], false)
+	elif _vent_pass.get("spoiled", false):
+		# The host's clock saw heat in the vent (a guest's clock may differ a little): the
+		# phone, which every player hears, says so rather than leaving the pass silent.
+		_vent_pass["spoiled"] = false
+		post_phone(ZoneHazards.WORDS["spoiled"])
+
+
+## How many of today's vent samples nobody has taken yet.
+func vent_samples_left() -> int:
+	var day: int = GameClock.get_day_index()
+	return ZoneHazards.samples_left(world_seed, day, ZoneDepth.taken_today(finds_taken, ZoneHazards.ZONE, day))
 
 
 ## The rover's place and speed, from whoever drives it. Lit, fast or on top of it,
@@ -12606,6 +13806,8 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 		watch_sentinel(TUNNEL_ROVER, at, 0.0)
 	if is_caught(SENTINEL) or at == null or not sentinel_in_reach(at as Vector3):
 		return "Nothing is in the cup's reach."
+	if is_tagged(HYGROMETER_ID):
+		return TagOut.refusal(self, HYGROMETER_ID)
 	var off: float = reading_pct - hygrometer.error - _species_number(SENTINEL, "ideal_humidity_pct")
 	if absf(off) <= CUP_TOLERANCE_PCT:
 		sentinel_out = false
@@ -12623,6 +13825,101 @@ func catch_sentinel(reading_pct: float, player_id: String = "") -> String:
 	return ""
 
 
+# --- The Spider in the Vent (VentSpider) -------------------------------------------
+
+## The vent she keeps to today, or {}: not one of her days, the lab is not far enough, a wrong cup
+## sent her down, or she is caught. Worked out from what every player has.
+func vent_spider_vent() -> Dictionary:
+	var day: int = GameClock.get_day_index()
+	if vent_spider_lost_day == day or is_caught(VentSpider.SPECIES) or not lab_gate_open(VentSpider.GATE):
+		return {}
+	return VentSpider.vent_on(world_seed, day)
+
+
+## Game minutes she still sits on the rim, or 0 while she is not there.
+func vent_spider_minutes() -> int:
+	return VentSpider.minutes_up(vent_spider_vent(), GameClock.elapsed_days)
+
+
+## True if the cup reaches her from the rover's place, on her own level.
+func vent_spider_in_reach(at: Vector3) -> bool:
+	return vent_spider_minutes() > 0 and VentSpider.reaches(vent_spider_vent(), at)
+
+
+## Her rules, once a day, when the rover first comes near her vent, whether or not she is up.
+func _tell_vent_spider(at: Vector3) -> void:
+	var day: int = GameClock.get_day_index()
+	if rover_depth != VentSpider.DEPTH or _vent_spider_told_day == day:
+		return
+	var vent: Dictionary = vent_spider_vent()
+	if not vent.is_empty() and at.distance_to(vent["at"]) <= VentSpider.SEES_M:
+		_vent_spider_told_day = day
+		post_phone(VentSpider.WORDS["rules"])
+
+
+## Why the thermometer can't set the cup, or "".
+func vent_cup_problem() -> String:
+	if not is_in_service(THERMOMETER_ID):
+		return VentSpider.WORDS["no_thermometer"] + _bench_problem(THERMOMETER_ID)
+	return TagOut.refusal(self, THERMOMETER_ID)
+
+
+## Closes the cup over her with its air at `reading_c` as the thermometer shows it. What the air
+## really is decides, and it must be inside her own limit: the thermometer's MPE is wider. Returns
+## "" or why nothing was tried.
+func catch_vent_spider(reading_c: float, player_id: String = "") -> String:
+	if not is_finite(reading_c) or reading_c < VentSpider.CUP_MIN_C or reading_c > VentSpider.CUP_MAX_C:
+		return "The cup can't hold that."
+	if not rover_in_tunnels:
+		return "The rover is not in the tunnels."
+	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+		return "Someone else is driving the rover."
+	var at: Variant = _rover_pose_now(TUNNEL_ROVER)
+	if _not_with_rover(player_id) or rover_zone != TUNNELS_ZONE or rover_depth != VentSpider.DEPTH \
+			or at == null or not vent_spider_in_reach(at as Vector3):
+		return "Nothing is in the cup's reach."
+	var problem: String = vent_cup_problem()
+	if problem != "":
+		return problem
+	var ideal: float = _species_number(VentSpider.SPECIES, "ideal_temp_c")
+	var limit: float = _species_number(VentSpider.SPECIES, "temp_tolerance_c") + 1.0e-6
+	var off: float = reading_c - get_sensor(THERMOMETER_ID).error - ideal
+	if absf(off) <= limit:
+		catch_species(VentSpider.SPECIES)
+		_count_quest_action(_player(player_id), FIND_PREFIX + TUNNELS_ZONE + ":" + VentSpider.SPECIES)
+		post_phone(VentSpider.WORDS["caught"])
+	else:
+		vent_spider_lost_day = GameClock.get_day_index()
+		# The display was inside her limit: say where the fault is.
+		var doubt: String = VentSpider.WORDS["doubt"] % SP811.number(reading_c, 1) if absf(reading_c - ideal) <= limit else ""
+		post_phone(VentSpider.WORDS["lost"] % ("hot" if off > 0.0 else "cool") + doubt)
+	vent_spider_changed.emit()
+	return ""
+
+
+## Spends one whole spool of her resin on the pack that rides the rover in the zones. For good.
+func wrap_rover_pack(player_id: String = "") -> String:
+	if pack_wrapped:
+		return "The pack is already wrapped."
+	if not rover_in_tunnels:
+		return "The rover is not in the tunnels."
+	if rover_zone != TUNNELS_ZONE:
+		return "The pack is wrapped in the Lava Tubes."  # a guest's request from another zone spends nothing
+	if not CoopRovers.driver(TUNNEL_ROVER) in ["", player_id]:
+		return "Someone else is driving the rover."
+	if _not_with_rover(player_id):
+		return "The rover is not where you are."
+	var index: int = _find_whole_spool(StringName(VentSpider.SPECIES))
+	if index < 0:
+		return "The pack needs one whole Basalt Thermal-Vent spool."
+	_take_spool_at(index)
+	pack_wrapped = true
+	silk_changed.emit(optical_silk_spools)
+	vent_spider_changed.emit()
+	post_phone(VentSpider.WORDS["wrapped"])
+	return ""
+
+
 ## enclosure_humidity() as the hygrometer shows it.
 func enclosure_humidity_reading(species_id: String) -> float:
 	return _species_number(species_id, "ideal_humidity_pct") + hygrometer.observed_error
@@ -12632,17 +13929,23 @@ func enclosure_humidity_reading(species_id: String) -> float:
 ## own tolerance, temperature too once the thermometer is in service [ASSUMPTION]. A
 ## value the data leaves unset holds it. Held back it only gives no silk: it never dies.
 func enclosure_pause_reason(species_id: String) -> String:
-	var causes: PackedStringArray = []
-	if is_in_service(THERMOMETER_ID):
-		if is_nan(_species_number(species_id, "ideal_temp_c")):
-			return "temperature not set"
-		if not _tolerates(species_id, "temp_tolerance_c", get_sensor(THERMOMETER_ID).error):
-			causes.append("temperature")
+	if climate_tag_reason() != "":
+		return climate_tag_reason()
+	if is_in_service(THERMOMETER_ID) and is_nan(_species_number(species_id, "ideal_temp_c")):
+		return "temperature not set"
 	if is_nan(enclosure_humidity(species_id)):
 		return "humidity not set"
+	return _out_of_range(_enclosure_causes(species_id))
+
+
+## As molt_pause_causes(), by the species' own tolerances.
+func _enclosure_causes(species_id: String) -> PackedStringArray:
+	var causes: PackedStringArray = []
+	if is_in_service(THERMOMETER_ID) and not _tolerates(species_id, "temp_tolerance_c", get_sensor(THERMOMETER_ID).error):
+		causes.append("temperature")
 	if not _tolerates(species_id, "humidity_tolerance_pct", hygrometer.error):
 		causes.append("humidity")
-	return "" if causes.is_empty() else " and ".join(causes) + " out of range"
+	return causes
 
 
 ## False too if the tolerance isn't set.
@@ -12669,9 +13972,12 @@ func is_enclosure_exuvia_visible(species_id: String) -> bool:
 func enclosure_text(species_id: String) -> String:
 	if not is_caught(species_id):
 		return ""
+	var away: String = Pairing.busy_reason(self, species_id)
 	var line: String = _molt_line(enclosures[species_id]["molt_progress"], enclosures[species_id]["molt_stage"],
-		enclosure_pause_reason(species_id))
+		away if away != "" else shown_pause_reason(species_id))
 	var bed: String = substrate_line(species_id)
+	if species_id == VentSpider.SPECIES:
+		return line + ". " + VentSpider.WORDS["tank"] + bed
 	# One plain line says where it came from (no full stop: the caller ends the sentence).
 	var origin: String = str(enclosure_origins.get(species_id, ""))
 	if origin == ORIN_ORIGIN:
@@ -12686,34 +13992,57 @@ func enclosure_text(species_id: String) -> String:
 		return line + ". " + BELT_LINE + bed
 	if origin == PRESTIGE_ORIGIN:
 		return line + ". " + PRESTIGE_LINE + bed
+	if origin == KESTREL_ORIGIN:
+		return line + ". " + KESTREL_LINE + bed
 	return line + bed
 
 
 func _tick_enclosures(delta_days: float) -> void:
 	for id: String in enclosures:
 		var tank: Dictionary = enclosures[id]
-		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "":
+		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "" or Pairing.is_busy(self, id):
 			continue
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
 		enclosures_changed.emit()
 
 
-## collect_spool() for a caught tarantula's tank.
-func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool:
+## collect_spool() for a caught tarantula's tank, also in what `by_robot` and `damaged` do.
+## The Terracotta Knee's quest counts what the players and the sitter collect, never a robot's.
+## A robot's spool gives the lab no XP here: a full dome's worth would level it five times as
+## fast as the first tank alone does [PLACEHOLDER].
+func collect_enclosure_spool(species_id: String, player_id: String = "", by_robot: bool = false, damaged: bool = false) -> bool:
 	if not is_enclosure_spool_ready(species_id):
 		return false
-	_add_spool(StringName(species_id))
-	if species_id == TERRACOTTA_KNEE:
+	_add_spool(StringName(species_id), damaged)
+	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
+	if species_id == VentSpider.SPECIES and not pack_wrapped and not by_robot:
+		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
-	_award_xp("collect_spool", player_id)
-	_award_lab_xp("lab_spool", player_id)
+	_award_xp("robot_job" if by_robot else "collect_spool", player_id)
+	if not by_robot:
+		_award_lab_xp("lab_spool", player_id)
 	silk_changed.emit(optical_silk_spools)
 	enclosures_changed.emit()
 	return true
+
+
+## Host: puts two tarantulas in the pairing tank and holds its readings at these set points. "" when
+## done, otherwise why not (Pairing).
+func start_pairing(first: String, second: String, temp_c: float, humidity_pct: float) -> String:
+	if FarmCommands.guest:
+		return "Only the host starts a pairing."
+	return Pairing.start(self, first, second, temp_c, humidity_pct)
+
+
+## Host: sells every sling in stock to Kestrel, their only buyer. "" when done, otherwise why not.
+func sell_slings() -> String:
+	if FarmCommands.guest:
+		return "Only the host sells slings."
+	return Pairing.sell(self)
 
 
 ## Whether the wrap is the farm's next step. Used by the rover's phone.
@@ -12780,9 +14109,10 @@ func gossamer_link_unlocked() -> bool:
 	return QuestEngine.is_done(self, GOSSAMER_QUEST_ID)
 
 
-## True when the Gossamer link is active: quest done AND a whole Silk-Spinner spool seated.
+## True when the Gossamer link is active: quest done AND a whole Silk-Spinner spool seated
+## that isn't nearly spent.
 func gossamer_link_up() -> bool:
-	return gossamer_link_unlocked() and has_relay_spool(GOSSAMER_SPECIES)
+	return gossamer_link_unlocked() and has_relay_spool(GOSSAMER_SPECIES) and relay_silk_fade_pct() < SILK_SPENT_PCT
 
 
 ## The lab gate the Loom console (and the phone Loom) sits behind.
@@ -12805,7 +14135,7 @@ func phone_loom_problem() -> String:
 func gossamer_status_text() -> String:
 	if not gossamer_link_unlocked():
 		return ""
-	return "Gossamer link: up" if has_relay_spool(GOSSAMER_SPECIES) else "Gossamer link: stuttering"
+	return "Gossamer link: up" if gossamer_link_up() else "Gossamer link: stuttering"
 
 
 func _wants_gossamer_spool() -> bool:
@@ -12840,16 +14170,23 @@ func _take_spool_at(index: int) -> Array:
 ## whole one whose resulting lag multiplier is strictly higher, which goes back into
 ## stock [ASSUMPTION]. While The Gossamer Link is open and its seat_silk step is not
 ## done yet, a whole Silk-Spinner spool may also be seated to complete that step.
+## The seated silk counts as faded as it is, so the same silk, fresh, may take its place, and a
+## damaged spool that has faded may make way for a better damaged one.
 func can_slot_spool() -> bool:
 	if not relay_slotted:
 		return optical_silk_spools > 0
 	if slotted_spool_damaged:
-		return optical_silk_spools > damaged_spools()
+		return optical_silk_spools > damaged_spools() or (relay_silk_fade_pct() > 0.0 and _has_stronger_spool(true))
 	if _wants_gossamer_spool() and _find_whole_spool(GOSSAMER_SPECIES) >= 0:
 		return true
-	var current_mult: float = _lag_mult_for(slotted_spool_species, false)
+	return _has_stronger_spool(false)
+
+
+## Is there a damaged (or a whole) spool in stock that cuts more lag than the relay's silk does now?
+func _has_stronger_spool(damaged: bool) -> bool:
+	var current_mult: float = get_relay_lag_multiplier()
 	for i: int in _spool_species.size():
-		if not _is_spool_damaged(i) and _lag_mult_for(_spool_species[i], false) < current_mult:
+		if _is_spool_damaged(i) == damaged and _lag_mult_for(_spool_species[i], damaged) < current_mult:
 			return true
 	return false
 
@@ -12857,16 +14194,18 @@ func can_slot_spool() -> bool:
 ## `score` is Thread the Spool's (MinigameScore.SKIPPED with no game). It is
 ## read in one place: the seat's own XP and the lab's XP for it are times
 ## MinigameScore.xp_factor(score), which is 1.0 for a skip and a poor try. Which
-## spool is taken, the lag and the relay do not see it.
+## spool is taken, the lag and the relay do not see it. A whole spool that has faded goes back
+## into stock damaged [ASSUMPTION], so taking it out never makes it fresh again.
 func slot_spool_into_relay(player_id: String = "", score: int = MinigameScore.SKIPPED) -> bool:
 	if not can_slot_spool():
 		return false
 	var gossamer_idx: int = _find_whole_spool(GOSSAMER_SPECIES) if _wants_gossamer_spool() else -1
 	var taken: Array = _take_spool_at(gossamer_idx) if gossamer_idx >= 0 else _take_spool(false)
 	if relay_slotted and not slotted_spool_damaged:
-		_add_spool(slotted_spool_species)
+		_add_spool(slotted_spool_species, relay_silk_fade_pct() > 0.0)
 	slotted_spool_species = taken[0]
 	slotted_spool_damaged = taken[1]
+	slotted_spool_fade_pct = 0.0
 	relay_slotted = true
 	var xp_scale: float = MinigameScore.xp_factor(score)
 	_award_xp("slot_spool", player_id, xp_scale)
@@ -12876,14 +14215,17 @@ func slot_spool_into_relay(player_id: String = "", score: int = MinigameScore.SK
 	return true
 
 
-## Resulting uplink lag multiplier if `species_id` (whole or damaged) is seated in the relay.
-func _lag_mult_for(species_id: StringName, damaged: bool) -> float:
+## Resulting uplink lag multiplier if `species_id` (whole or damaged) is seated in the relay,
+## with `fade_pct` of its silk's effect gone. The Gossamer link's own cut doesn't fade: it is
+## there until the silk is nearly spent, and then it isn't.
+func _lag_mult_for(species_id: StringName, damaged: bool, fade_pct: float = 0.0) -> float:
 	var spool_pct: float = DataManager.get_number(ITEMS_TABLE, "optical_silk_spool/relay_lag_reduction_pct", 0.0)
 	if damaged:
 		spool_pct *= DataManager.get_number(ITEMS_TABLE, "optical_silk_spool/damaged_reduction_share", 1.0)
 	var species_pct: float = _species_lag_pct(species_id)
 	var mult: float = (1.0 - spool_pct / 100.0) * (1.0 - species_pct / 100.0)
-	if gossamer_link_unlocked() and not damaged and species_id == GOSSAMER_SPECIES:
+	mult = lerpf(mult, 1.0, fade_pct / 100.0)
+	if gossamer_link_unlocked() and not damaged and species_id == GOSSAMER_SPECIES and fade_pct < SILK_SPENT_PCT:
 		mult *= (1.0 - GOSSAMER_LAG_CUT_PCT / 100.0)
 	return clampf(mult, 0.0, 1.0)
 
@@ -12894,10 +14236,73 @@ func _lag_mult_for(species_id: StringName, damaged: bool) -> float:
 ## Silk-Spinner: 0.40 * 0.70 = 0.28. A damaged spool gives only part of the
 ## base cut. Once The Gossamer Link is done and a whole Silk-Spinner spool
 ## stays seated, an extra 20 % cut stacks multiplicatively (0.28 * 0.80 = 0.224).
+## Silk that has faded cuts less: Curlyhair's at its weakest gives 1 - 0.62 * 0.5 = 0.69.
 func get_relay_lag_multiplier() -> float:
 	if not relay_slotted:
 		return 1.0
-	return _lag_mult_for(slotted_spool_species, slotted_spool_damaged)
+	return _lag_mult_for(slotted_spool_species, slotted_spool_damaged, relay_silk_fade_pct())
+
+
+# --- Silk Fades When She Sulks ---
+# The Fade of docs/design/story-acts/concept-fable.md: the relay's silk goes by how its spider
+# is, not by what the display says.
+
+## What one morning with its spider unwell takes from the relay silk, in % of a fresh spool's
+## effect, and the most it ever loses. [PLACEHOLDER]
+const SILK_FADE_PCT: float = 10.0
+const SILK_FADE_MAX_PCT: float = 50.0
+## From here on it is nearly spent, and the Gossamer link stutters. [PLACEHOLDER]
+const SILK_SPENT_PCT: float = 40.0
+## Said on a morning when it fades. No instrument, no amount and no direction. [PLACEHOLDER]
+const SILK_FADES_LINE: String = "The relay silk is losing its hold. She isn't herself either."
+
+
+## How much of its effect the relay's silk has lost, in % of fresh.
+func relay_silk_fade_pct() -> float:
+	return clampf(slotted_spool_fade_pct, 0.0, SILK_FADE_MAX_PCT) if relay_slotted else 0.0
+
+
+## The state of the relay's silk in a word or two: "fresh", "tired" or "nearly spent" [PLACEHOLDER].
+## "" with no silk in it, and for a damaged spool that hasn't faded: nobody would call that fresh.
+func relay_silk_word() -> String:
+	if relay_silk_fade_pct() >= SILK_SPENT_PCT:
+		return "nearly spent"
+	if relay_silk_fade_pct() > 0.0:
+		return "tired"
+	return "fresh" if relay_slotted and not slotted_spool_damaged else ""
+
+
+## Host, each morning: silk whose spider is unwell loses a little more. It stops when she is
+## content again, and only a fresh spool brings the effect back.
+func _fade_relay_silk() -> void:
+	if FarmCommands.guest or not relay_slotted or not _is_relay_spider_unwell():
+		return
+	var faded: float = minf(relay_silk_fade_pct() + SILK_FADE_PCT, SILK_FADE_MAX_PCT)
+	if faded <= relay_silk_fade_pct():
+		return
+	slotted_spool_fade_pct = faded
+	_rescue_notes.append(SILK_FADES_LINE)  # posted after the audit's lines
+	relay_changed.emit(relay_slotted)
+
+
+## Is the true climate more than the spider that spun the relay's silk stands? The same limits as
+## SpiderMood.climate_out(), read from this farm's own sensors. A tag stops the reading and not the
+## weather. A spider with no tank on this farm, or away in the pairing tank, is never unwell here.
+func _is_relay_spider_unwell() -> bool:
+	var species: String = String(slotted_spool_species)
+	var main: bool = slotted_spool_species == dome_species_id
+	if not main and (not is_caught(species) or slotted_spool_species in NO_DOME_TANK) or Pairing.in_tank(self, species):
+		return false
+	for row: Array in [[THERMOMETER_ID, "ideal_temp_c", "temp_tolerance_c"], [HYGROMETER_ID, "ideal_humidity_pct", "humidity_tolerance_pct"]]:
+		if not is_in_service(row[0]):
+			continue
+		var sensor: DriftingSensor = get_sensor(row[0])
+		var limit: float = sensor.mpe
+		if not main:
+			limit = NAN if is_nan(_species_number(species, row[1])) else _species_number(species, row[2])
+		if absf(sensor.error) > limit:  # never true for a limit that isn't set
+			return true
+	return false
 
 
 ## The species' own cut. One not set (an undesigned morph) cuts nothing.
@@ -12978,13 +14383,48 @@ func _note_exposure(morning: bool, day: int) -> void:
 	var next: Array[int] = DriftExposure.step(exposure_tier, exposure_calm_mornings, target, morning)
 	exposure_tier = next[0]
 	exposure_calm_mornings = next[1]
+	RecoveryChain.offer(self, day)
 	drift_exposure_changed.emit()
+	CertaintyCase.warn(self)
 
 
-## Instruments taken out of use, which count as zero in Drift Exposure. None can be yet:
-## the tag-out slice answers this from its own state.
+## Instruments taken out of use, which count as zero in Drift Exposure.
 func tagged_out() -> Array[String]:
-	return []
+	return tagged_instruments
+
+
+func is_tagged(instrument_id: String) -> bool:
+	return tagged_instruments.has(instrument_id)
+
+
+## Hangs the red tag on an instrument in service, or takes it off. Any player may, from
+## anywhere. Returns "" or why not. The phone names the instrument, never the player.
+func set_tag_out(instrument_id: String, on: bool) -> String:
+	if get_sensor(instrument_id) == null:
+		return "No such instrument."
+	if on == is_tagged(instrument_id):
+		return "%s %s." % [instrument_name(instrument_id, true), "is already tagged" if on else "has no tag on it"]
+	if on and not instrument_id in bench_unit_ids() + standard_ids():
+		return "%s is not in use." % instrument_name(instrument_id, true)
+	if on and at_oirm.has(instrument_id):
+		return "%s is at OIRM until day %d." % [instrument_name(instrument_id, true), at_oirm[instrument_id]]
+	if on:
+		tagged_instruments.append(instrument_id)
+		CertaintyCase.tagged(self, instrument_id)
+		post_phone("TAG: %s tagged %s. %s" % [instrument_name(instrument_id, true), TagOut.TAG, TagOut.stops(self, instrument_id)])
+		_note_exposure(false, GameClock.get_day_index())
+	else:
+		_lift_tag(instrument_id, "Back in use")
+	return ""
+
+
+## Takes the tag off, if there is one, and says so on the phone.
+func _lift_tag(instrument_id: String, why: String) -> void:
+	if not is_tagged(instrument_id):
+		return
+	tagged_instruments.erase(instrument_id)
+	post_phone("TAG: %s. The tag is off the %s." % [why, instrument_name(instrument_id, true)]) # [PLACEHOLDER]
+	_note_exposure(false, GameClock.get_day_index())
 
 
 ## "DRIFT: IN SPEC. Unverified dependence: 0 %" for the phone.
@@ -13019,7 +14459,8 @@ func _credibility_after_audit(report: Dictionary) -> void:
 	if report.get("warning", false):
 		change_credibility(int(_cred_number("warning_audit_points", -5.0)), "audit warning")
 	elif report["passed"]:
-		change_credibility(int(_cred_number("clean_audit_points", 10.0)), "clean audit")
+		if not CertaintyCase.left_unjudged(report):
+			change_credibility(int(_cred_number("clean_audit_points", 10.0)), "clean audit")
 	else:
 		change_credibility(int(_cred_number("failed_audit_points", -10.0)), "failed audit")
 
@@ -13331,7 +14772,7 @@ func quest_job_text(job: Dictionary) -> String:
 ## OIRM, or "" if there is none.
 func job_bench_standard(job: Dictionary) -> String:
 	for id: String in job_standards(job):
-		if not at_oirm.has(id):
+		if not at_oirm.has(id) and not is_tagged(id):
 			return id
 	return ""
 
@@ -13356,6 +14797,9 @@ func job_bench_problem(job: Dictionary, player_id: String = "") -> String:
 	var owned: Array[String] = job_standards(job)
 	if owned.is_empty():
 		return job_standard_needed_text(job)
+	for id: String in owned:
+		if is_tagged(id):
+			return TagOut.refusal(self, id)
 	return "The %s is at OIRM until day %s." % [instrument_name(owned[0], true), SP811.integer(int(at_oirm[owned[0]]))]
 
 
@@ -13453,6 +14897,12 @@ func complete_job(job_id: String, player_id: String = "") -> Dictionary:
 	# A quest's job says so on its row, and only such a row has the key.
 	if str(job.get(QUEST_JOB, "")) != "":
 		result[QUEST_JOB] = str(job[QUEST_JOB])
+	CertaintyCase.note_job(self, job, result)
+	# The Long Recal: which recovery job it was, and the stamp on the customer's certificate.
+	if job.get("recovery", false):
+		result["recovery"] = str(job.get("id", ""))
+	if traceable and RecoveryChain.certificate_day(self) >= 0:
+		result["returned_to_spec"] = RecoveryChain.certificate_day(self)
 	job_log.append(result)
 	add_credits(result["pay"])
 	_xp_after_job(result, player_id)
@@ -13482,11 +14932,13 @@ func job_result_text(result: Dictionary) -> String:
 		if not problems.is_empty():
 			reason = "late job" if result["traceable"] else ("untraceable job" if result["on_time"] else "late, untraceable job")
 		trust = " Trust %s%s: %s." % ["+" if points > 0 else "", SP811.integer(points), reason]
+	if result.has("returned_to_spec"):
+		trust += " " + RecoveryChain.line("stamped_job") % RecoveryChain.certificate_text(int(result["returned_to_spec"]))
 	return "%s done for %s: %s CR%s%s.%s" % [
 		result["job_id"], result["customer"], SP811.integer(result["pay"]),
 		", on time and traceable" if problems.is_empty()
 			else " of %s, %s" % [SP811.integer(result["offered"]), " and ".join(problems)],
-		bonus, trust]
+		bonus, trust + ("" if not result.has("as_found_result") else " " + CertaintyCase.record_text(self, result))]
 
 
 ## Jobs left past their grace days are cancelled without a trust penalty.
@@ -13571,11 +15023,20 @@ func refresh_job_board(day: int) -> void:
 		var start: int = posmod(day * count, eligible.size())
 		for i: int in count:
 			job_board.append(eligible[(start + i) % eligible.size()].duplicate(true))
+		var withdrawn: String = CertaintyCase.swap_offer(self, eligible, day)
+		if withdrawn != "":
+			post_phone(withdrawn)
+		# A lab with a RETURNED TO SPEC stamp has its next recovery job in the last place that
+		# Certainty Plus has not just filled.
+		var recovery: Dictionary = RecoveryChain.next_job(self)
+		var place: int = job_board.rfind_custom(func(job: Dictionary) -> bool: return not job.has("sticker"))
+		if not recovery.is_empty() and place >= 0:
+			job_board[place] = recovery
 		post_phone("JOB BOARD: %s new calibration jobs from the domes and rover crews. Accept one on the phone." % SP811.integer(count))
 	jobs_changed.emit()
 
 
-## "Rover crew Kestrel: a tire pressure gauge (pressure), 150 CR, 2 days"
+## "Rover crew Scree: a tire pressure gauge (pressure), 150 CR, 2 days"
 func job_offer_text(job: Dictionary) -> String:
 	return "%s: %s (%s), %s CR, %s days" % [job.get("customer", "?"), job.get("item", "?"),
 		job.get("discipline", "?"), SP811.integer(int(job.get("pay", 0))), SP811.integer(int(job.get("due_in_days", 0)))]
@@ -14123,6 +15584,14 @@ func _find_block_at(at: Vector2i, player_id: String = "") -> bool:
 	return true
 
 
+## Records the low-expansion block that a moon's find holds, beside the find's own pay.
+## Nothing once the 81-piece set is full, as in the other zones' caches.
+func _find_moon_block(moon: String, player_id: String) -> void:
+	var cell: Variant = LowExpansionBlocks.next_cell(world_seed, moon, found_blocks)
+	if cell is Vector2i:
+		_find_block_at(cell, player_id)
+
+
 const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 
 
@@ -14138,6 +15607,12 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
+	if GroundfallCamp.on_footprint(at):  # slice 416
+		return GroundfallCamp.DIG_REFUSAL
+	if BShiftHatch.on_footprint(at):  # slice 420
+		return BShiftHatch.DIG_REFUSAL
+	if QuietHouseDoor.on_footprint(at):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -14195,6 +15670,12 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return MaybeShed.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
+	if GroundfallCamp.on_footprint(at):  # slice 416
+		return GroundfallCamp.DIG_REFUSAL
+	if BShiftHatch.on_footprint(at):  # slice 420
+		return BShiftHatch.DIG_REFUSAL
+	if QuietHouseDoor.on_footprint(at):  # slice 422
+		return QuietHouseDoor.DIG_REFUSAL
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -14774,6 +16255,8 @@ func check_with_block(instrument_id: String, player_id: String = "") -> Dictiona
 	var block: Dictionary = block_in_hand()
 	if block.is_empty():
 		return { "refused": true, "reason": "No reference block yet. Dig for one." }
+	if is_tagged(instrument_id):
+		return { "refused": true, "reason": TagOut.refusal(self, instrument_id) }
 	var result: Dictionary = ReferenceBlock.check(get_sensor(instrument_id), block)
 	if not result.get("refused", false) and _player(player_id) != MANAGER_ID:
 		var done: Dictionary = (action_counts.get_or_add(_player(player_id), {}) as Dictionary).get_or_add(BLOCK_CHECK_COUNT + instrument_id, { "count": 0, "xp": 0 })
@@ -14781,23 +16264,30 @@ func check_with_block(instrument_id: String, player_id: String = "") -> Dictiona
 	return result
 
 
-## A player reading the farm notice board (interact, with the rover by it). It is
-## refused unless the player is on the farm, the farm's rover is not away and it
-## is within NoticeBoard.REACH_M of the board: the answer is then the reason, which
+## A player reading the farm notice board (interact, on foot or with the rover by it).
+## It is refused unless the player is on the farm and they, or the rover they are in
+## (which must not be away), are near enough to the board (NoticeBoard.foot_near and
+## farm_near, with HOST_REACH_SLACK_M to spare): the answer is then the reason, which
 ## never starts with "BOARD:". Otherwise the host takes up the starter jobs offered
 ## and not yet taken (no other quest is offered by a command) and answers with the
 ## board's lines, one to a line and with no key names in them (the player's own
 ## screen adds those). On the host only: the quests are the host's.
 func read_farm_board(player_id: String = "") -> String:
 	var who: String = _player(player_id)
-	if place_of(who) != ZonePresence.FARM:
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who):
 		return "The farm notice board is on the farm."
-	var rover_id: String = rover_for(who)
-	if rover_is_away(rover_id):
-		return "The rover is away. Bring it back to the farm notice board."
-	var pose: Variant = _rover_pose_now(rover_id)
-	if not pose is Vector3 or not NoticeBoard.farm_near(pose):
-		return "Drive the rover up to the farm notice board."
+	var foot: Vector2 = ClaimCase.foot_of(self, who)
+	if foot.is_finite():
+		# On foot (slice 444): standing in front of the board does as well as the rover on its pad.
+		if not NoticeBoard.foot_near(foot, NoticeBoard.HOST_REACH_SLACK_M):
+			return "Walk up to the farm notice board."
+	else:
+		var rover_id: String = rover_for(who)
+		if rover_is_away(rover_id):
+			return "The rover is away. Bring it back to the farm notice board."
+		var pose: Variant = _rover_pose_now(rover_id)
+		if not pose is Vector3 or not NoticeBoard.farm_near(pose):
+			return "Drive the rover up to the farm notice board."
 	if QuestEngine.offer_board(self, players_present()):
 		quests_changed.emit()
 	update_quests([], false)
@@ -14813,6 +16303,8 @@ func read_probe(player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if place_of(who) != ZonePresence.FARM:
 		return "The soil probe is on the farm."
+	if is_tagged(SOIL_PROBE_ID):
+		return TagOut.refusal(self, SOIL_PROBE_ID)
 	_count_quest_action(who, READ_PROBE_COUNT)
 	return ""
 
@@ -14838,6 +16330,8 @@ func check_rover_battery(player_id: String = "") -> Dictionary:
 		return { "refused": true, "reason": "No FM-3 field meter on the colony yet." }
 	if not is_in_service(FM3_ID):
 		return { "refused": true, "reason": "The FM-3 is not in service right now." }
+	if is_tagged(FM3_ID):
+		return { "refused": true, "reason": TagOut.refusal(self, FM3_ID) }
 	if place_of(who) != ZonePresence.FARM:
 		return { "refused": true, "reason": "The rover battery check is done on the farm." }
 	var rover_id: String = rover_for(who)
@@ -14873,6 +16367,8 @@ func read_cave_probe(player_id: String = "") -> Dictionary:
 		reason = "Take the soil probe below ground in the Ice Caves, with the rover."
 	elif not is_in_service(SOIL_PROBE_ID):
 		reason = "The soil probe is out of service."
+	elif is_tagged(SOIL_PROBE_ID):
+		reason = TagOut.refusal(self, SOIL_PROBE_ID)
 	if reason != "":
 		return { "ok": false, "reason": reason }
 	var place: String = "%s:%d" % [zone, depth]
@@ -14939,6 +16435,8 @@ func survey_ore(player_id: String = "") -> Dictionary:
 	SaveGame.saving.emit()  # it says where it is
 	if not rover_transforms.has(rover_id):
 		return { "refused": true, "reason": "The rover's place is not known." }
+	if is_tagged(STEERING_ID):
+		return { "refused": true, "reason": TagOut.refusal(self, STEERING_ID) }
 	var at: Vector3 = parked_rover_transform(rover_id).origin
 	var who: String = _player(player_id)
 	var level: int = skill_level("prospecting", who)
@@ -15043,6 +16541,8 @@ const SOIL_PROBE_TEXT_CELLS: int = 4
 ## calibration due day.
 ## "Reads beans (1, 2) 32.0 %. Drift +1.30 %, IN TOLERANCE. Cal due day 9."
 func soil_probe_text() -> String:
+	if is_tagged(SOIL_PROBE_ID):
+		return TagOut.refusal(self, SOIL_PROBE_ID)
 	var readings: PackedStringArray = []
 	for cell: Vector3i in plantings:
 		if readings.size() == SOIL_PROBE_TEXT_CELLS:
@@ -15060,6 +16560,8 @@ func soil_probe_text() -> String:
 			DriftingSensor.band_label(probe.get_observed_band())]
 		text += (" CAL %s." % DriftingSensor.overdue_text(probe.cal_due_day) if probe.is_overdue(GameClock.get_day_index())
 			else " Cal due day %d." % probe.cal_due_day)
+	if plantings.keys().any(func(cell: Vector3i) -> bool: return Glitches.is_square(self, cell, GameClock.get_day_index())):
+		text += " " + Glitches.corners_note(self, SOIL_PROBE_ID, GameClock.get_day_index())
 	return text
 
 
@@ -15077,6 +16579,8 @@ func is_soil_in_band(cell: Vector3i) -> bool:
 ## an excursion between mornings still counts against that day. Signals
 ## crops_changed when it marks a crop, unless `notify` is false.
 func _note_soil_excursions(notify: bool = true) -> void:
+	if is_tagged(SOIL_PROBE_ID):
+		return
 	var changed: bool = false
 	for cell: Variant in plantings:
 		var planting: Dictionary = plantings[cell]
@@ -15096,6 +16600,8 @@ func _note_soil_excursions(notify: bool = true) -> void:
 func _grow_crops(water: bool = true, dawn: bool = true) -> void:
 	if plantings.is_empty():
 		return
+	# With the soil probe tagged nothing is watered: the day adds no growth, and no new mark either.
+	water = water and not is_tagged(SOIL_PROBE_ID)
 	_note_soil_excursions()
 	for cell: Variant in plantings:
 		if is_crop_ready(cell):
@@ -15189,6 +16695,10 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 		"out_of_band_days": int(planting["out_of_band_days"]) + (1 if planting.get("out_today", false) else 0),
 		"advance": int(planting.get("advance", 0)),
 	}
+	# Settled here, once: a turnip in the bin keeps its shape. One with corners is not in spec.
+	if Glitches.is_square(self, cell, GameClock.get_day_index()):
+		entry["square"] = true
+		entry["in_spec"] = false
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
@@ -15203,7 +16713,8 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 
 
 ## What Lin pays for one bin entry: base price in spec, less the crop's
-## out-of-spec penalty if its soil left the band on any growing day.
+## out-of-spec penalty if its soil left the band on any growing day. One with
+## corners brings its own lower share, whatever its soil was.
 ## Animal gift entries pay their fixed gift price from data/animals.json.
 func crop_sale_price(entry: Dictionary) -> int:
 	if entry.has("gift_id"):
@@ -15213,6 +16724,8 @@ func crop_sale_price(entry: Dictionary) -> int:
 		return int(entry.get("gift_price", 0))
 	var spec: Dictionary = crop(entry.get("crop_id", ""))
 	var base: int = int(spec.get("base_sell_credits", 0))
+	if entry.get("square", false):
+		return roundi(base * Glitches.square_share())
 	if entry.get("in_spec", false):
 		return base
 	return roundi(base * (1.0 - float(spec.get("out_of_spec_penalty_pct", 0)) / 100.0))
@@ -15267,7 +16780,7 @@ func lin_bin_quote(player_id: String = "") -> String:
 	for entry: Dictionary in harvest_bin:
 		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
 		if not entry.has("gift_id") and not entry.get("in_spec", false):
-			item += " (off spec)"
+			item += " (square)" if entry.get("square", false) else " (off spec)"
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
 		var line := "%s %d CR each" % [item, lin_net_pays(entry, player_id)]
@@ -15299,6 +16812,7 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	var crop_count: int = 0
 	var gift_count: int = 0
 	var off_spec: int = 0
+	var square: int = 0
 	var advanced: int = 0
 	var priced: int = 0
 	for entry: Dictionary in harvest_bin:
@@ -15307,7 +16821,9 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 			continue
 		crop_count += 1
 		priced += crop_sale_price(entry)
-		if not entry.get("in_spec", false):
+		if entry.get("square", false):
+			square += 1
+		elif not entry.get("in_spec", false):
 			off_spec += 1
 		else:
 			var crop_id: String = str(entry.get("crop_id", ""))
@@ -15320,6 +16836,10 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 	crops_changed.emit()
 	var note: String = ("" if off_spec == 0
 		else " %s off spec, paid at the reduced price." % SP811.integer(off_spec))
+	if square > 0:
+		note += " %s %s square, paid at %s %% of the full price." % [ # [PLACEHOLDER]
+			DataManager.get_value(&"dialogue_dispatches", "npcs/lin/corners_" + ("one" if square == 1 else "many"), ""),
+			SP811.integer(square), SP811.number(Glitches.square_share() * 100.0, 0)]
 	if advanced > 0:
 		note += " That's after taking out the %s CR of seed I fronted you." % SP811.integer(advanced)
 	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
@@ -15336,6 +16856,8 @@ func crop_status_text(cell: Vector3i) -> String:
 	var spec: Dictionary = crop(planting["crop_id"])
 	var stage: String = ("ready to harvest" if is_crop_ready(cell)
 		else "day %s of %s" % [SP811.integer(int(planting["days_grown"])), SP811.integer(int(spec.get("growth_days", 1)))])
+	if Glitches.is_square(self, cell, GameClock.get_day_index()):
+		stage += ", with corners (%s)" % Glitches.why(self, SOIL_PROBE_ID, GameClock.get_day_index()) # [PLACEHOLDER]
 	if cistern_liters <= 0.0 and not is_crop_ready(cell):
 		stage += ", not growing: the cistern is empty"
 	return "%s, %s. Irrigation set point %s %%, target %s %%" % [
@@ -15590,6 +17112,8 @@ func weigh_animal(group_id: String, player_id: String = "") -> Dictionary:
 	var today: int = GameClock.get_day_index()
 	if animal_weighed_day == today:
 		return { "ok": false, "accepted": false, "reason": "Already logged a weighing today." }
+	if is_tagged(HANGING_SCALE_ID):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, HANGING_SCALE_ID) }
 	var spec: Dictionary = animal_group(group_id)
 	var base_kg: float = float(spec.get("weight_kg", 1.0))
 	var spread: float = DataManager.get_number(ANIMALS_TABLE, "survey/weight_spread_frac", 0.1)
@@ -15662,6 +17186,8 @@ func weigh_belt_sample(instrument_id: String, player_id: String = "") -> Diction
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_wrong") }
 	if not instrument_id in [HANGING_SCALE_ID, INERTIAL_BALANCE_ID]:
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_unknown") }
+	if is_tagged(instrument_id):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, instrument_id) }
 	var today: int = GameClock.get_day_index()
 	var true_kg: float = belt_sample_true_kg(world_seed, today)
 	var sensor: DriftingSensor = get_sensor(instrument_id)
@@ -15671,6 +17197,8 @@ func weigh_belt_sample(instrument_id: String, player_id: String = "") -> Diction
 			"true_kg": true_kg, "reason": Shuttle.text("belt_weigh_no_weight") }
 	if belt_weigh_day == today:
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("belt_weigh_done") }
+	if is_in_service(TIMEBASE_ID) and is_tagged(TIMEBASE_ID):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, TIMEBASE_ID) }
 	var timebase: DriftingSensor = get_sensor(TIMEBASE_ID)
 	var timed: bool = timebase != null and is_in_service(TIMEBASE_ID)
 	var reading_kg: float = balance_reading_kg(true_kg, sensor.error if sensor != null else 0.0,
@@ -15708,6 +17236,8 @@ func log_dose_badge(player_id: String = "") -> Dictionary:
 	var reference: float = float(badge_dose.get(who, 0.0))
 	if reference <= 0.0:
 		return { "ok": false, "accepted": false, "reason": Shuttle.text("moon_badge_none") }
+	if is_tagged(DOSE_BADGE_ID):
+		return { "ok": false, "accepted": false, "reason": TagOut.refusal(self, DOSE_BADGE_ID) }
 	var sensor: DriftingSensor = get_sensor(DOSE_BADGE_ID)
 	var shown: float = badge_reading(reference, sensor.error if sensor != null else 0.0)
 	var today: int = GameClock.get_day_index()
@@ -16149,6 +17679,225 @@ func downstream_old_one(choice: String, player_id: String = "") -> String:
 	return DownstreamCase.choose_ending(self, choice, _player(player_id))
 
 
+# --- What the Hygrometer Said: Greenhouse Four --------------------------------------
+
+## Host: its quest may be offered or move on at once.
+func hygro_quests() -> void:
+	if FarmCommands.guest or hygro_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, HygrometerCase.QUESTS):
+		quests_changed.emit()
+
+
+func hygro_open(player_id: String = "") -> Dictionary:
+	return HygrometerCase.open(self, _player(player_id))
+
+
+func hygro_clue(id: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.clue(self, _player(player_id), id)
+
+
+func hygro_check(point: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.check(self, _player(player_id), point)
+
+
+func hygro_tie(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.tie(self, _player(player_id), answer)
+
+
+func hygro_fix(way: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.fix(self, _player(player_id), way)
+
+
+func hygro_cause(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.name_cause(self, _player(player_id), answer)
+
+
+func hygro_catch(answer: String, player_id: String = "") -> Dictionary:
+	return HygrometerCase.catch_it(self, _player(player_id), answer)
+
+
+# --- Orin's five survey pins (slice 406) ----------------------------------------
+
+func survey_sight(player_id: String = "") -> Dictionary:
+	return SurveyCase.sight(self, _player(player_id))
+
+
+func survey_look(player_id: String = "") -> Dictionary:
+	return SurveyCase.look(self, _player(player_id))
+
+
+func survey_leave_out(pin: int, out: bool, player_id: String = "") -> Dictionary:
+	return SurveyCase.leave_out(self, pin, out, _player(player_id))
+
+
+func survey_answer(kind: String, player_id: String = "") -> Dictionary:
+	return SurveyCase.answer(self, kind, _player(player_id))
+
+
+func survey_dig(player_id: String = "") -> Dictionary:
+	return SurveyCase.dig(self, _player(player_id))
+
+
+# --- R-1 Reads Light: the colony's old standards ---------------------------------
+
+## Host: a cache or a log may have put R-1, or another of the three, on the tray.
+func old_std_found() -> void:
+	if old_std_stage != "":
+		old_std_changed.emit()
+		old_std_quests()
+
+
+## Host: its quest may be offered or move on at once.
+func old_std_quests() -> void:
+	if FarmCommands.guest or old_std_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, OldStandards.QUESTS):
+		quests_changed.emit()
+
+
+func old_std_hear(player_id: String = "") -> Dictionary:
+	return OldStandards.hear(self, _player(player_id))
+
+
+func old_std_run(item: String, pass_id: String, player_id: String = "") -> Dictionary:
+	return OldStandards.run(self, _player(player_id), item, pass_id)
+
+
+func old_std_call(item: String, verdict: String, player_id: String = "") -> Dictionary:
+	return OldStandards.call_it(self, _player(player_id), item, verdict)
+
+
+func old_std_effect(answer: String, player_id: String = "") -> Dictionary:
+	return OldStandards.effect(self, _player(player_id), answer)
+
+
+func old_std_file(player_id: String = "") -> Dictionary:
+	return OldStandards.file(self, _player(player_id))
+
+
+# --- Give or Take, part 1: Calibrating Chet (slice 409) --------------------------
+
+## Host: its quest may be offered or move on at once.
+func chet_quests() -> void:
+	if FarmCommands.guest or chet_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, ChetCase.QUESTS):
+		quests_changed.emit()
+
+
+func chet_hear(player_id: String = "") -> Dictionary:
+	return ChetCase.hear(self, _player(player_id))
+
+
+func chet_guess(thing: String, player_id: String = "") -> Dictionary:
+	return ChetCase.guess(self, _player(player_id), thing)
+
+
+func chet_name(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.name_it(self, _player(player_id), answer)
+
+
+func chet_use(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.use(self, _player(player_id), answer)
+
+
+func chet_judge(answer: String, player_id: String = "") -> Dictionary:
+	return ChetCase.judge(self, _player(player_id), answer)
+
+
+func chet_measure(player_id: String = "") -> Dictionary:
+	return ChetCase.measure(self, _player(player_id))
+
+
+func chet_notch(player_id: String = "") -> Dictionary:
+	return ChetCase.notch(self, _player(player_id))
+
+
+func chet_lever(player_id: String = "") -> Dictionary:
+	return ChetCase.lever(self, _player(player_id))
+
+
+# --- Give or Take, part 2: three shifts as Chet (scripts/quest/hut_case.gd) ---------
+
+func hut_quests() -> void:
+	if FarmCommands.guest or hut_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, HutCase.QUESTS):
+		quests_changed.emit()
+
+
+func hut_start(player_id: String = "") -> Dictionary:
+	return HutCase.start(self, _player(player_id))
+
+
+func hut_leave(player_id: String = "") -> Dictionary:
+	return HutCase.leave(self, _player(player_id))
+
+
+func hut_lever(player_id: String = "") -> Dictionary:
+	return HutCase.lever(self, _player(player_id))
+
+
+func hut_scale(job: String, player_id: String = "") -> Dictionary:
+	return HutCase.scale(self, _player(player_id), job)
+
+
+func hut_odd(index: int, player_id: String = "") -> Dictionary:
+	return HutCase.odd(self, _player(player_id), index)
+
+
+func hut_sum(answer: String, player_id: String = "") -> Dictionary:
+	return HutCase.sum(self, _player(player_id), answer)
+
+
+func hut_bag(count: int, player_id: String = "") -> Dictionary:
+	return HutCase.bag(self, _player(player_id), count)
+
+
+func hut_fan(answer: String, player_id: String = "") -> Dictionary:
+	return HutCase.fan(self, _player(player_id), answer)
+
+
+func hut_turn(by: int, player_id: String = "") -> Dictionary:
+	return HutCase.turn(self, _player(player_id), by)
+
+
+func hut_mark(job: String, player_id: String = "") -> Dictionary:
+	return HutCase.mark(self, _player(player_id), job)
+
+
+func hut_door(player_id: String = "") -> Dictionary:
+	return HutCase.door(self, _player(player_id))
+
+
+# --- The Long Recal (story acts, slices 7 and 8) ------------------------------
+
+## Host: its quest may be offered or move on at once.
+func recal_quests() -> void:
+	if FarmCommands.guest or recal_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, RecoveryChain.QUESTS):
+		quests_changed.emit()
+
+
+## Takes it on. `left_in_use` are the overdue or recalled instruments that get no tag.
+func recal_start(left_in_use: Array, player_id: String = "") -> Dictionary:
+	return RecoveryChain.start(self, _player(player_id), left_in_use)
+
+
+func recal_send(player_id: String = "") -> Dictionary:
+	return RecoveryChain.send(self, _player(player_id))
+
+
+func recal_ask(player_id: String = "") -> Dictionary:
+	return RecoveryChain.ask(self, _player(player_id))
+
+
+func recal_stop(player_id: String = "") -> Dictionary:
+	return RecoveryChain.stop(self, _player(player_id))
+
+
 # --- The Marmalade Patch (slice 381) ------------------------------------------
 
 ## Roz is talked to face to face: within ClaimCase.ROZ_TALK_M of her, on foot or in a rover.
@@ -16216,13 +17965,15 @@ func well_valve(notch: int, player_id: String = "") -> Dictionary:
 	return WellRig.set_valve(self, notch, _player(player_id))
 
 
-func well_listen(player_id: String = "") -> Dictionary:
-	return WellRig.listen(self, _player(player_id))
+## `crew` is whether the screen showed both hands on the rig.
+func well_listen(crew: bool = false, player_id: String = "") -> Dictionary:
+	return WellRig.listen(self, _player(player_id), crew)
 
 
-## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
-func well_push(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
-	return WellRig.push(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+## `valve`, `pipes`, `depth` and `run` (a crewed section under way) are what the screen showed (a
+## negative valve: nothing, a direct call).
+func well_push(valve: int = -1, pipes: int = -1, depth: int = -1, run: bool = false, player_id: String = "") -> Dictionary:
+	return WellRig.push(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [], run)
 
 
 func well_pipe(player_id: String = "") -> Dictionary:
@@ -16232,6 +17983,16 @@ func well_pipe(player_id: String = "") -> Dictionary:
 ## `valve`, `pipes` and `depth` are what the screen showed (a negative valve: nothing, a direct call).
 func well_reset(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
 	return WellRig.reset(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
+
+
+## Two-player drilling: take the "drill" or the "valve", or let go ("").
+func well_station(station: String, player_id: String = "") -> Dictionary:
+	return WellRig.take_station(self, station, _player(player_id))
+
+
+## The drill hand starts a crewed section; well_push finishes it.
+func well_lean(valve: int = -1, pipes: int = -1, depth: int = -1, player_id: String = "") -> Dictionary:
+	return WellRig.lean(self, _player(player_id), [valve, pipes, depth] if valve >= 0 else [])
 
 
 
@@ -16366,7 +18127,157 @@ func marmalade_load(batch: int = -1, player_id: String = HOST_PLAYER_ID) -> Dict
 
 
 func marmalade_sell(batch: int = -1, carrier: String = "", player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
+	var sold: Dictionary = MarmaladeRun.sell(self, player_id, [] if batch == -1 else [batch, carrier])
+	if sold.ok:
+		claim_quests()  # The first drum is what makes Bram ask about the door (slice 405).
+	return sold
+
+
+## The dome door test (slice 405).
+func door_hold(hours: float, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	var tagged: String = TagOut.refusal(self, DoorGrease.GAUGE_ID)
+	if tagged != "":
+		return { "ok": false, "line": tagged, "step": door_state.get("step", 0) }
+	return DoorGrease.hold(self, player_id, hours, step)
+
+
+func door_grease(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.grease(self, player_id, step)
+
+
+func door_wipe(step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return DoorGrease.wipe(self, player_id, step)
+
+
+## Form T-4, at the calibration bench in the dome (TransferCase).
+func transfer_sign(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.sign_form(self, player_id)
+
+
+func transfer_read(point: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.read_point(self, player_id, point)
+
+
+func transfer_call(answer: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.call_it(self, player_id, answer)
+
+
+func transfer_kettle(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.kettle(self, player_id)
+
+
+func transfer_leave_out(instrument_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return TransferCase.leave_out(self, player_id, instrument_id)
+
+
+## Form C-1, at the corkboard in the dome (FormC1).
+func credential_sponsor(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.sponsor(self, player_id)
+
+
+func credential_lock(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.keep_lock(self, player_id)
+
+
+func credential_measure(score: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.measure(self, player_id, score)
+
+
+func credential_submit(choice: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.submit(self, player_id, choice)
+
+
+func credential_retake(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.retake(self, player_id)
+
+
+func credential_keep(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return FormC1.keep_concern(self, player_id)
+
+
+## Host: its quest may move on at once. A new offer waits for the morning.
+func transfer_quests() -> void:
+	if not FarmCommands.guest and QuestEngine.update(self, players_present(), false):
+		quests_changed.emit()
+
+
+## Short Measure (slice 407), at BNH's meter by the notice board.
+func short_hear(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.hear(self, player_id)
+
+
+func short_weigh(scale: String, load_id: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.weigh(self, player_id, scale, load_id)
+
+
+func short_read(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.read_print(self, player_id)
+
+
+func short_name(fault: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.name_fault(self, player_id, fault)
+
+
+func short_settle(way: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ShortCase.settle(self, player_id, way)
+
+
+## The laundry pod's Air Card (slice 416): one job at the hatch, or one answer.
+func groundfall_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return GroundfallCase.do_step(self, player_id, job, step)
+
+
+func groundfall_answer(question: String, choice: String, ppm: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return GroundfallCase.answer(self, player_id, question, choice, ppm, step)
+
+
+## One job on the way to, or in, the B Shift room (slice 420).
+func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return SticksCase.do_step(self, player_id, job, step)
+
+
+## One job in the Quiet House (slice 422).
+func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return QuietCase.do_step(self, player_id, job, step)
+
+
+## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
+func quiet_answer(question: String, value: int, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return QuietCase.answer(self, player_id, question, value, step)
+
+
+## The camp radio and the ring (slice 417): one job, or one answer.
+func ring_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return RingCase.do_step(self, player_id, job, step)
+
+
+func ring_answer(question: String, choice: String, value: int = 0, doubt: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return RingCase.answer(self, player_id, question, choice, value, doubt, step)
+
+
+## One job at the cold gap or on the bridge (slice 421). See BridgeCase.do_step().
+func bridge_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BridgeCase.do_step(self, player_id, job, step)
+
+
+## What went wrong with the beam ("cause"), or how long to cut it ("span", in mm).
+func bridge_answer(question: String, pick: String, mm: int = 0, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BridgeCase.answer(self, player_id, question, pick, mm, step)
+
+
+## Whose meter the bridge keeps. It can change until the game day ends.
+func bridge_choose(choice: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BridgeCase.choose(self, player_id, choice, step)
+
+
+## Slice 418: hears Quade or Dov at the camp table, or meets the first shuttle.
+func vote_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return VoteCase.do_step(self, player_id, job, step)
+
+
+## Slice 418: picks "stay" or "down" for the ring, or changes the pick while its day lasts.
+func vote_choose(choice: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return VoteCase.choose(self, player_id, choice, step)
 
 
 func maybe_open(episode_id: String, player_id: String = "") -> String:
@@ -16445,7 +18356,8 @@ func larder_dict_problem(raw: Variant) -> String:
 	var state: Dictionary = raw
 	# harvest_announced is optional: a slice 62-63 save has only the six keys.
 	var required: Array[String] = ["stage", "crate", "crate_count", "calibrated", "released_day", "harvests_taken"]
-	if state.size() != required.size() + (1 if state.has("harvest_announced") else 0):
+	var extras: int = ["harvest_announced", "seal", "seal_told"].filter(func(key: String) -> bool: return state.has(key)).size()
+	if state.size() != required.size() + extras:
 		return "'larder_state' has the wrong keys."
 	for key: String in required:
 		if not state.has(key):
@@ -16484,7 +18396,7 @@ func larder_dict_problem(raw: Variant) -> String:
 		return "'larder_state' harvests_taken requires stage >= 6."
 	if state.get("harvest_announced", false) and int(state["released_day"]) < 0:
 		return "'larder_state' harvest_announced requires released_day."
-	return ""
+	return OrangeSeal.state_problem(state)
 
 
 ## True while the colony's climate is inside the species' own band: the dome's thermometer and hygrometer
@@ -16493,8 +18405,8 @@ func larder_colony_in_tolerance(species_id: StringName = LARDER_SPECIES) -> bool
 	return larder_colony_held(species_id) and enclosure_pause_reason(String(species_id)) == ""
 
 
-## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The Silk-Spinner is not
-## a catchable tank species, so the spools are the only sign of a colony.)
+## True while the farm holds LARDER_COLONY_SIZE whole spools of the species. (The one Silk-Spinner
+## Kestrel sells spins them all, so the spools stand for the colony's size.)
 func larder_colony_held(species_id: StringName = LARDER_SPECIES) -> bool:
 	return whole_spools_of(species_id) >= LARDER_COLONY_SIZE
 
@@ -16526,7 +18438,9 @@ func larder_crate(player_id: String = "") -> String:
 	var held: int = whole_spools_of(LARDER_SPECIES)
 	if held < LARDER_COLONY_SIZE:
 		return "Lin needs %d Orbital Silk-Spinner spools to crate; the farm holds %d." % [LARDER_COLONY_SIZE, held]
-	var why: String = enclosure_pause_reason(String(LARDER_SPECIES))
+	var why: String = shown_pause_reason(String(LARDER_SPECIES))
+	if why == UNSETTLED:
+		return "Lin will not crate a colony that isn't settled."  # [PLACEHOLDER]
 	if why != "":
 		return "Lin will not crate a colony outside its climate band: %s." % why
 	larder_state["crate"] = "sealed"
@@ -16585,6 +18499,9 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 		return problem
 	var kinds: Array = LARDER_REFERENCE_KINDS[instrument]
 	if not _larder_reference_ready(kinds):
+		var tagged: String = _larder_reference(kinds, true)
+		if tagged != "":
+			return TagOut.refusal(self, tagged)
 		var names: Array[String] = []
 		for kind: String in kinds:
 			names.append(instrument_name(kind))
@@ -16604,12 +18521,17 @@ func larder_calibrate(instrument: String, player_id: String = "") -> String:
 
 
 func _larder_reference_ready(kinds: Array) -> bool:
+	return _larder_reference(kinds, false) != ""
+
+
+## The first calibrated unit of these kinds that is (or is not) tagged, or "".
+func _larder_reference(kinds: Array, tagged: bool) -> String:
 	var day: int = GameClock.get_day_index()
 	for id: String in unit_ids():
 		var unit: DriftingSensor = sensors[id]
-		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day):
-			return true
-	return false
+		if unit.instrument_id in kinds and unit.last_cal_day >= 0 and not unit.is_overdue(day) and is_tagged(id) == tagged:
+			return id
+	return ""
 
 
 func larder_all_calibrated() -> bool:
@@ -16668,6 +18590,7 @@ func larder_harvest(player_id: String = "") -> String:
 	silk_changed.emit(optical_silk_spools)
 	post_phone(LarderWing.HARVESTED)
 	larder_changed.emit()
+	OrangeSeal.announce(self)
 	return ""
 
 
@@ -16691,8 +18614,10 @@ func larder_export(player_id: String = "") -> String:
 	add_credits(LARDER_EXPORT_CREDITS)
 	larder_state["stage"] = maxi(int(larder_state["stage"]), 7)
 	var with_crops: String = " with the crops on the same rocket" if crops_sold > 0 else ""
-	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s." % [
-		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT])
+	var wax: String = OrangeSeal.sealed_with(larder_state)
+	var keepsake: String = OrangeSeal.line("keepsake") % wax if wax != "" else ""
+	post_phone("[PLACEHOLDER] EXPORT: Lin sealed the certified silk%s; Kestrel signed the manifest (%s CR). Chain: %s.%s" % [
+		with_crops, SP811.integer(LARDER_EXPORT_CREDITS), INTRINSIC_CHAIN_ROOT, keepsake])
 	larder_changed.emit()
 	# One source for Odalys's Sunsetting call: the larder_export quest's reward. If the quest chain did not
 	# complete it in that pass (never offered, or not yet in quest_state), complete it through the engine
@@ -16701,6 +18626,17 @@ func larder_export(player_id: String = "") -> String:
 	if QuestEngine.complete_now(self, QUEST_LARDER_EXPORT, players_present()):
 		quests_changed.emit()
 	return ""
+
+
+## Host: seals the first silk crate at the landing pad terminal with `wax` and the label beside it.
+## Returns "" when sealed, Lin's kind answer when the label is the wrong one, else why not.
+func larder_seal(wax: String, label: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return LarderWing.HOST_ONLY
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.FARM or not Shuttle.terminal_near(standing_at(who), Shuttle.HOST_SLACK_M):
+		return LarderWing.AT_PAD
+	return OrangeSeal.seal(self, wax, label)
 
 
 # --- Pets --------------------------------------------------------------------
@@ -16867,3 +18803,26 @@ func pet_quest_complete(player_id: String) -> void:
 	var row := Pets.species(companion)
 	# [PLACEHOLDER] The companion celebrates in the quest's phone log.
 	post_phone("%s: %s" % [row["name"], row["speech"][0]])
+
+
+## Certainty Plus, by the dome's radio (CertaintyCase): hear, subscribe or cancel.
+func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return CertaintyCase.do_step(self, player_id, job)
+
+
+## The walk-in at the airlock (CollapseCase): take what they brought, or decline.
+func walk_in_step(job: String, day: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return CollapseCase.do_step(self, player_id, job, day)
+
+
+## The colony's own instruments (OnBehalfCase): a talk with the caretaker, or a step at one of them.
+func on_behalf_step(job: String, step: int, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return OnBehalfCase.do_step(self, player_id, job, step, pick)
+
+
+## Host: its quests may be offered or move on at once.
+func certainty_quests() -> void:
+	if FarmCommands.guest or certainty_stage == "":
+		return
+	if QuestEngine.update(self, players_present(), true, {}, CertaintyCase.QUESTS):
+		quests_changed.emit()

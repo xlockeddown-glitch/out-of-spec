@@ -25,12 +25,20 @@ func _board_painted() -> String:
 	return Shuttle.text("moon_board_notice")
 
 
+func _news_key() -> String:
+	return "moon_board_news"
+
+
 func _deck_color() -> Color:
 	return ICE
 
 
 func _plate_color() -> Color:
 	return ICE_PLATE
+
+
+func _pad_look() -> Dictionary:
+	return MoonLook.FROST_PAD
 
 
 func _build_drifters() -> void:

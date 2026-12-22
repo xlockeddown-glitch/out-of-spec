@@ -9,7 +9,7 @@ enum State { HIDDEN, DIGGABLE, BLOCKED }
 
 ## How far above the ground, and how wide [PLACEHOLDER].
 const LIFT_M: float = 0.06
-const WIDTH_M: float = 0.08
+const WIDTH_M: float = 0.05
 
 @export var rover: RoverController
 
@@ -50,25 +50,26 @@ func _process(_delta: float) -> void:
 	var cell: Vector2i = rover.dig_target()
 	if cell != _cell:
 		_cell = cell
-		_draw()
+		draw_cell(_mesh, _material, cell, WIDTH_M, LIFT_M)
 
 
 func _forget() -> void:
 	_cell = Vector2i.MAX
 
 
-## Follows the ground, which has a point each meter.
-func _draw() -> void:
+## A line `width` wide just inside the edge of `cell`, `lift` over the ground, which has a
+## point each meter.
+static func draw_cell(on: ImmediateMesh, material: Material, cell: Vector2i, width: float, lift: float) -> void:
 	var size: int = Terrain.CELL_M
 	var corners: Array[Vector2i] = [Vector2i.ZERO, Vector2i(size, 0), Vector2i(size, size), Vector2i(0, size)]
-	_mesh.clear_surfaces()
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material)
+	on.clear_surfaces()
+	on.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
 	for side: int in 4:
 		var along: Vector2i = (corners[(side + 1) % 4] - corners[side]) / size
-		var inward: Vector2 = Vector2(-along.y, along.x) * WIDTH_M
+		var inward: Vector2 = Vector2(-along.y, along.x) * width
 		for step: int in size:
-			var from := Vector2(_cell * size + corners[side] + along * step)
+			var from := Vector2(cell * size + corners[side] + along * step)
 			var to: Vector2 = from + Vector2(along)
 			for point: Vector2 in [from, to, from + inward, to, to + inward, from + inward]:
-				_mesh.surface_add_vertex(Vector3(point.x, Terrain.height(point, GameState.dug) + LIFT_M, point.y))
-	_mesh.surface_end()
+				on.surface_add_vertex(Vector3(point.x, Terrain.height(point, GameState.dug) + lift, point.y))
+	on.surface_end()

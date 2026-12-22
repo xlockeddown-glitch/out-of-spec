@@ -21,7 +21,8 @@ static func number(key: String, fallback: float) -> float:
 
 
 static func text(key: String) -> String:
-	return str(DataManager.get_value(TABLE, PATH + key, ""))
+	# Signed as Dispatch signs by now (Form T-4), for the lines that are shown without the phone log.
+	return TransferCase.signed_off(GameState, str(DataManager.get_value(TABLE, PATH + key, "")))
 
 
 ## The in-game time of a clock hour late in `day` (1-based). The day runs

@@ -391,6 +391,7 @@ func _build_walker() -> void:
 	_dress_walker()
 	camera.target = walker
 	camera.current = true
+	MoonWalkers.join(self, func() -> String: return CoopWalkers.MOON_STORES, walker, walker.model)
 
 
 func _dress_walker() -> void:
@@ -418,6 +419,7 @@ func _build_hud() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_hint)
+	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
 
 
 # --- Use ------------------------------------------------------------------------
@@ -464,6 +466,7 @@ func _on_crate_clicked(at: Vector3, crate_id: String, kind: String, locked: bool
 		return
 	_busy = true
 	var before_cr: int = GameState.credits
+	var before_blocks: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
 	var problem: Variant = await FarmCommands.request(&"open_deimos_crate", [crate_id, layout_day])
 	_busy = false
 	if not is_inside_tree():
@@ -487,6 +490,9 @@ func _on_crate_clicked(at: Vector3, crate_id: String, kind: String, locked: bool
 		# The wallet moved by something else too: claim no amount the host
 		# did not confirm.
 		_toast("Crate opened.")
+	if crate_id == DeimosDepth.block_crate_id(GameState.world_seed, DeimosDepth.layout(GameState.world_seed, layout_day)) \
+			and LowExpansionBlocks.count_in(GameState.found_blocks.keys()) > before_blocks:
+		_toast("%s %s" % [_hint.text, LowExpansionBlocks.FOUND_TEXT])
 
 
 func _show_crates() -> void:

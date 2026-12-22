@@ -4,7 +4,8 @@ extends RefCounted
 
 ## "" if a piece of this reach at `at` clears every quest site and the water, else what it hits.
 static func problem(at: Vector2, radius: float) -> String:
-	for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints()]:
+	for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(),
+			QuietHouseDoor.landmark_footprints()]:
 		for site: String in feet:
 			var foot: Rect2 = feet[site]
 			if at.distance_to(at.clamp(foot.position, foot.end)) <= radius:

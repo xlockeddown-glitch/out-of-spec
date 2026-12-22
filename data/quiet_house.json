@@ -1,0 +1,255 @@
+{
+  "_note": "Everything Is Lovely and The Meter That Can't Shout, slice 422. Every number and every line is [PLACEHOLDER]. The Quiet House is a free rest house with 41 residents, run by a voice called Hush. Hush never lies: it rounds, and it changes the subject. It sells nothing, uses no stickers and never touches the farm's own instruments. The meter is a counter that is deaf for DEAD_US after each click, so it can never show more than 1/DEAD_US. Shown = true/(1 + true x deaf time). The house's background of about 3 counts/s is left out of the sums because it is far below the readings' rounding. RATE_1M is the check source's true rate at 1 m. No line said before a player has worked a number out may give that number away. The storm is a story storm: it isn't in the weather and it waits. OUT letters were written here and IN letters came for people here; every line takes its letters from those two. A board row's \"lived_one\" and \"lived_one_decimals\" are for a house that has been through the storm in one shelter: 32 % more air, so the CO₂ falls to 0.24 % / 1.32 = 0.18 %. The last quest, Forty-Eight Beds, is in beds.json.",
+  "model": {
+    "DEAD_US": 200,
+    "RATE_1M": 16000,
+    "CALL": 20000,
+    "ALARM_WAS": 6000,
+    "ROOM_RATE": 3,
+    "NEAR_PCT": 5,
+    "ALARM_NEAR": 100,
+    "OUT": 96,
+    "IN": 116,
+    "PLACES": 48,
+    "PLATES": 41,
+    "WRONG_H": 1,
+    "REACH_M": 3.5
+  },
+  "map_label": "The Quiet House",
+  "verb": "Go into the Quiet House",
+  "not_yet": "There is nothing here to look at.",
+  "not_host": "Only the host’s farm can do this.",
+  "players_only": "A player has to do this one.",
+  "on_foot": "Get out and walk to the front door.",
+  "too_far": "Stand by the front door.",
+  "not_inside": "Go into the Quiet House first.",
+  "moved_on": "Someone else just did that. Look again.",
+  "bad_job": "That isn’t something you can do here.",
+  "look_first": "Read the green displays by the door first.",
+  "post_first": "Talk to Philippa and to Bertram first. One knows about the post and one has the key.",
+  "early": "Not yet. There is something else to do first.",
+  "welcome": [
+    "HUSH: Welcome. You look tired. That isn’t a reading, only a kindness.",
+    "HUSH: Everything here is lovely. It says so on the wall."
+  ],
+  "board_head": "All green.",
+  "board_head_real": "Still green, with two more decimals.",
+  "board": [
+    {
+      "text": "CO₂ in the air: %s %%",
+      "value": 0.24,
+      "lived_one": 0.18
+    },
+    {
+      "text": "Warmth: %s °C",
+      "value": 21.37,
+      "lived_one": 14.0,
+      "lived_one_decimals": 0
+    },
+    {
+      "text": "Radiation today: %s mSv",
+      "value": 0.21
+    }
+  ],
+  "board_post": "Post: all in order.",
+  "board_post_real": "Post: %s letters, not delivered. I am sorry.",
+  "board_post_given": "Post: %s letters, handed over. Nothing is waiting.",
+  "philippa_wall": [
+    "PHILIPPA: The wall first, dear. By the door. Everybody has to read the wall."
+  ],
+  "philippa_first": [
+    "PHILIPPA: Philippa Threlkeld. Three years a guest. I’ve been relaxed since spring. I’d like it to stop.",
+    "PHILIPPA: Are you from the management?",
+    "YOU: I’m from the farm.",
+    "PHILIPPA: Oh, good. Something with mud on it."
+  ],
+  "philippa_met": [
+    "PHILIPPA: The night cook knows about the post. He won’t say so until he’s fed you. Nobody can say anything to that man on an empty stomach."
+  ],
+  "philippa_letters": [
+    "PHILIPPA: %s letters. And nine of them for me.",
+    "PHILIPPA: Ask Hush for a number. A real one. It will offer you a blanket. Then ask it again. I never have. One gets so comfortable."
+  ],
+  "philippa_asked": [
+    "PHILIPPA: Asked twice. That’s all it took? Three years I’ve been polite to that wall.",
+    "PHILIPPA: Leave my nine where they are for now. I’d like them put into my hand. And a chair, for reading them in."
+  ],
+  "philippa_meter": [
+    "PHILIPPA: That meter has never made a sound. My first husband was the same, and he wasn’t well either."
+  ],
+  "bertram_wall": [
+    "BERTRAM: (whispering) Wall first. Then dumplings."
+  ],
+  "bertram_first": [
+    "BERTRAM: (whispering) Bertram Ngo. Nights. I do the cooking and I do the worrying.",
+    "BERTRAM: Have a dumpling. Then I’ll tell you about the post room."
+  ],
+  "bertram_fed": [
+    "BERTRAM: (whispering) The post room’s not locked. Nobody’s ever tried it. The card on the door is very calming.",
+    "BERTRAM: Talk to Philippa too. She’s written more than anybody."
+  ],
+  "bertram_letters": [
+    "BERTRAM: (whispering) It’s not lying. It’s just out of numbers.",
+    "BERTRAM: I count plates. %s, if everyone comes in. The sign says %s. Signs don’t eat."
+  ],
+  "bertram_meter": [
+    "BERTRAM: (whispering) There’s tongs on the case. Use the tongs. I’ve made you a dumpling for after.",
+    "BERTRAM: I count plates. %s, if everyone comes in. The sign says %s. Signs don’t eat."
+  ],
+  "post_shut": [
+    "A door with a brass slot in it. A card says: POST ROOM. NOTHING TO WORRY ABOUT.",
+    "The night cook is watching you read it."
+  ],
+  "post_open": [
+    "The door opens without a sound. Somebody has oiled it.",
+    "Shelves from the floor to the ceiling. Letters, tied in ribbon, in date order. Not one has been opened. Not one has gone."
+  ],
+  "post_counted": [
+    "%s letters, dusted and in date order. %s never went out. %s were never handed over.",
+    "A small card on the shelf says: SOME OF THESE LOOKED SAD."
+  ],
+  "hush_wall": [
+    "HUSH: Do have a look at the wall first. It’s my best wall."
+  ],
+  "hush_first": [
+    "HUSH: Everything is within comfort. Is there anything you need?"
+  ],
+  "hush_once": [
+    "HUSH: I’ve warmed the floor under you by a little. You needn’t say thank you.",
+    "It’s waiting. It almost sounds as if it wants you to go on."
+  ],
+  "hush_asked": [
+    "HUSH: Do ask. It turns out I like it."
+  ],
+  "meter_first": [
+    "A counter for radiation, with a big round dial and a brass bell on top. It says %s counts/s and a card says: LOVELY.",
+    "A small steel case under it holds a sealed check source, and a pair of long tongs."
+  ],
+  "meter_called": [
+    "A storm watch is up. The sun has thrown something at Mars and it’s two days off.",
+    "The meter says %s counts/s, as it always does. The bell is set to ring at %s counts/s.",
+    "HUSH: The meter has never alarmed. I was so proud of it.",
+    "There’s a sealed check source in the case, and strips of tape on the floor at 4 m, 2 m and 1 m."
+  ],
+  "meter_done": [
+    "The bell is set to ring at %s counts/s, and it can.",
+    "A new card, in Hush’s small careful print, says: IF THIS RINGS, GO IN. AT THE TOP OF THE DIAL, READ IT AS “AT LEAST”."
+  ],
+  "sign": [
+    "STORM SHELTER. %s PLACES. Under it, in the same soft letters: YOU WON’T NEED IT."
+  ],
+  "log": [
+    "The house logbook, instrument page. Somebody has pressed a flower in it.",
+    "“Storm drill: when the true count is 20 000 counts/s, everyone goes to the shelter.”",
+    "“A counter goes deaf for a moment after each click. A click that lands in that moment is lost.”",
+    "“Some tubes even fall back towards zero in a very strong field. That is worse. Ours only stops climbing.”"
+  ],
+  "did_look": "HUSH: There. Doesn’t that feel better? You’ll notice that none of them are red.",
+  "did_meet": "PHILIPPA: I wrote to my sister eleven times. Hush says she sends her love. Hush says it in the same words. Would you find my post?",
+  "did_eat": "BERTRAM: (whispering) Good? Good. The post room’s that door there. Nothing’s gone in or out since I came. I dust.",
+  "did_count": "%s letters. Eleven are from Philippa to her sister. Nine more, in another hand, are to Philippa. Her sister never got one, and wrote anyway.",
+  "did_ask_once": "HUSH: Everything is within comfort. Would you like a blanket?",
+  "did_ask_twice": "HUSH: You asked for the number. I offered tea. I thought that was kinder. Here. %s I would have said sooner. Nobody asked twice.",
+  "did_watch": "Bertram brings the tongs. He’s holding them a long way from himself. Put the source on each strip of tape and read the dial.",
+  "did_source": "At %s m the dial says %s counts/s.",
+  "did_last": "That’s all three, and the source is back in its case. Half the distance should give four times the count. This dial doesn’t.",
+  "dead_good": "The three points sit on the line. The meter is deaf for %s µs after each click. At 1 m it said %s, and the truth was about %s counts/s.",
+  "dead_short": "The last halving gives only %s times the count. It should be four. More clicks were lost than that, so it’s deaf for longer.",
+  "dead_long": "Now the last halving gives %s times the count. It should be four. That puts back clicks that were never there, so it’s deaf for less.",
+  "dead_wild": "With a silence that long, there’d be no second left to count in. It’s deaf for less than that.",
+  "most_good": "However strong the storm, this dial can never pass %s counts/s. HUSH: But I set it at %s. Then it was never going to ring. Oh.",
+  "most_seen": "It showed %s counts/s at 1 m, so it can show more than that.",
+  "most_low": "It can go higher. Think of the fastest it could ever click: one click, one silence, the next click at once. How many of those fit into a second?",
+  "most_high": "There isn’t room. After every click comes a silence. How many of those silences fit into one second?",
+  "alarm_good": "You ease the source in with the tongs, a little closer than 1 m. The dial creeps up to %s and the bell rings. It’s very loud. Philippa claps.",
+  "alarm_never": "HUSH: It can’t say that number. It would like to.",
+  "alarm_late": "It can say %s counts/s, but by then the truth is about %s. The shelter call is at %s, so that bell rings late.",
+  "alarm_early": "It would ring before the shelter call at a true %s counts/s. A bell that rings too often gets a blanket put over it. Set it higher.",
+  "daily": {
+    "philippa": [
+      "PHILIPPA: A bell! I jumped. I haven’t jumped in three years. I may do it again.",
+      "PHILIPPA: My nine letters can wait on their shelf a little longer. I’m practising being impatient.",
+      "PHILIPPA: Hush told me the soup was 61.40 °C. We’re both enjoying ourselves.",
+      "PHILIPPA: The storm’s still two days off, they say. I’ve found my good shoes."
+    ],
+    "bertram": [
+      "BERTRAM: (whispering) I heard it. Everybody heard it. I dropped a whole tray. It was wonderful.",
+      "BERTRAM: (whispering) The sign still says 48 places. I’ve been to look. I counted 48 of something.",
+      "BERTRAM: (whispering) Have a dumpling. No, there’s nothing to tell you this time. It’s only a dumpling.",
+      "BERTRAM: (whispering) I’ve put its number on the kitchen wall. The bell’s. In case I need it by heart."
+    ],
+    "hush": [
+      "HUSH: I have been practising. The kettle is at 84.20 °C. That is not tea yet. There.",
+      "HUSH: I tested the bell again. I was so proud of it. For the right reason, this time.",
+      "HUSH: Somebody is worried in room nine. I haven’t changed the subject. I am finding it difficult.",
+      "HUSH: The storm watch is still up. I wanted to say it nicely. It is a storm."
+    ]
+  },
+  "people": {
+    "philippa": "Philippa",
+    "bertram": "Bertram"
+  },
+  "stations": {
+    "board": "Read the green displays",
+    "philippa": "Talk to Philippa",
+    "bertram": "Talk to Bertram",
+    "post": "Look at the post room",
+    "hush": "Talk to Hush",
+    "meter": "Look at the radiation meter",
+    "sign": "Read the shelter sign",
+    "log": "Read the logbook"
+  },
+  "ui_title": {
+    "board": "Everything is lovely",
+    "philippa": "Philippa Threlkeld, resident",
+    "bertram": "Bertram Ngo, night cook",
+    "post": "The post room",
+    "hush": "Hush",
+    "meter": "The honest dial",
+    "sign": "The shelter sign",
+    "log": "The house logbook"
+  },
+  "ui_job": {
+    "look": "Read them all",
+    "meet": "“What would you like instead?”",
+    "eat": "Have a dumpling",
+    "count": "Count the letters",
+    "ask": "Ask for the real numbers",
+    "watch": "Open the case and test the meter",
+    "m4": "Put the source at 4 m",
+    "m2": "Put the source at 2 m",
+    "m1": "Put the source at 1 m"
+  },
+  "ui_ask_again": "Ask again",
+  "ui_close": "Close",
+  "ui_bench": "The tape marks 4 m, 2 m and 1 m. The source stays in the tongs.",
+  "ui_row_none": "%s m: not tried yet",
+  "ui_row": "%s m: dial %s",
+  "ui_row_corrected": "%s m: dial %s, corrected %s",
+  "ui_row_ratio": " (%s times the last)",
+  "ui_beyond": "no such count",
+  "ui_dead": "Deaf after each click: %s µs",
+  "ui_dead_ask": "Half the distance should give four times the count. How long is the meter deaf after each click?",
+  "ui_dead_send": "That fits",
+  "ui_most": "The dial’s highest: %s counts/s",
+  "ui_most_ask": "The meter is deaf for %s µs after each click. What’s the most it can ever show in one second?",
+  "ui_most_send": "It stops there",
+  "ui_alarm": "Ring at: %s counts/s",
+  "ui_alarm_ask": "The shelter call is at a true 20 000 counts/s. Where on this dial should the bell ring?",
+  "ui_alarm_truth": "When the dial says that, the truth is about %s counts/s.",
+  "ui_alarm_unknown": "When the dial says that, the truth is: ?",
+  "ui_alarm_send": "Set the bell and test it",
+  "ui_cost": "A wrong answer takes %s h.",
+  "ui_plot_axis": "Distance to the source",
+  "ui_plot_y": "counts/s",
+  "ui_plot_guide": "four times per halving",
+  "ui_plot_key": "Open rings: the dial. Full dots: corrected.",
+  "sign_door": "THE QUIET HOUSE",
+  "sign_door_small": "EVERYTHING IS LOVELY",
+  "sign_wall": "EVERYTHING IS LOVELY",
+  "sign_post": "POST ROOM",
+  "sign_post_small": "NOTHING TO WORRY ABOUT",
+  "sign_shelter": "STORM SHELTER",
+  "sign_places": "%s PLACES",
+  "sign_meter": "LOVELY"
+}

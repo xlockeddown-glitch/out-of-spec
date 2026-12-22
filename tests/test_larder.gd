@@ -4,6 +4,7 @@ extends "res://tests/coop_net.gd"
 ## colony only in tolerance and keeps its own count, guests get larder_state through FarmSync.SHOWN_BY,
 ## the `larder` quest's steps advance, and the Silk-Spinner has a climate band. Every node is freed.
 
+const Unset: GDScript = preload("res://tests/helpers/unset_species.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const OTHER: String = "player_2"
 const SPECIES: StringName = &"orbital_silk_spinner"
@@ -520,9 +521,10 @@ func test_the_silk_spinner_has_a_climate_band_and_nothing_pauses_on_unset_number
 		if farm.larder_colony_in_tolerance():
 			return "A dome outside the band is not in tolerance."
 		# The other species that still have no numbers keep their old reason.
-		if farm.enclosure_pause_reason("crystal_weaver") == "":
-			return "Species with unset numbers still hold their molt."
-		return ""
+		Unset.add()
+		var held: String = farm.enclosure_pause_reason(Unset.ID)
+		Unset.remove()
+		return "" if held != "" else "Species with unset numbers still hold their molt."
 	)
 
 

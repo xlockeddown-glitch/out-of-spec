@@ -93,4 +93,30 @@ func refresh() -> void:
 		plate.position = Vector3(0.0, BODY_SIZE.y + MAST_SIZE.y + 0.30, 0.0)
 		unit.add_child(plate)
 
+		if FormC1.robot_of(farm) == robot_id:
+			unit.add_child(_badge())
+
 		add_child(unit)
+
+
+## Sora-7's name badge, pinned straight on its front.
+static func _badge() -> MeshInstance3D:
+	var badge := MeshInstance3D.new()
+	badge.name = "Badge"
+	var card := BoxMesh.new()
+	card.size = Vector3(0.22, 0.14, 0.02)
+	badge.mesh = card
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = ScopeTheme.ENAMEL_TOP
+	badge.material_override = paper
+	badge.position = Vector3(-0.15, BODY_SIZE.y * 0.68, BODY_SIZE.z / 2.0 + 0.01)
+	var stripe := MeshInstance3D.new()
+	var band := BoxMesh.new()
+	band.size = Vector3(0.22, 0.045, 0.024)
+	stripe.mesh = band
+	var teal := StandardMaterial3D.new()
+	teal.albedo_color = ScopeTheme.TEAL
+	stripe.material_override = teal
+	stripe.position.y = 0.048
+	badge.add_child(stripe)
+	return badge

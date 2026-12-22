@@ -11,6 +11,8 @@ extends GridMap
 ## them, whoever tilled them.
 
 signal tile_changed(cell: Vector3i, tile: int)
+## The first ready crop of a day stands there with corners: the instrument Glitches blames.
+signal corners_grew(id: String)
 
 ## CROP_* are tilled cells with a crop (GameState.plantings) growing or ready.
 enum Tile { SOIL_UNTILLED = 0, SOIL_TILLED = 1 }
@@ -28,6 +30,13 @@ const CROP_VOXEL_M := 0.1
 var _crop_models: Dictionary[Vector3i, Node3D] = {}
 ## Cute look: how far the soil tiles (and the crops on them) sit below the voxel tiles.
 var _soil_drop_m: float = 0.0
+## The side of a turnip with corners [PLACEHOLDER], and how far its leaves are lifted onto it.
+const SQUARE_M: float = 0.62
+const SQUARE_LEAVES_UP_M: float = 0.26
+const SQUARE_CHECK_S: float = 0.5
+## What Glitches.corners() last said here. The farm day it was last told is GameState.corners_told_day.
+var _corners: String = ""
+var _any_square: bool = false
 
 
 func _ready() -> void:
@@ -41,6 +50,23 @@ func _ready() -> void:
 	_fill_plot()
 	GameState.crops_changed.connect(refresh_crops)
 	GameState.soil_tilled.connect(_on_soil_tilled)
+	# The probe's date, its tag and the day all move the corners, and a guest hears of them by many
+	# signals: ask now and then, as the other glitches do.
+	var ask := Timer.new()
+	ask.wait_time = SQUARE_CHECK_S
+	ask.autostart = true
+	ask.timeout.connect(check_corners)
+	add_child(ask)
+
+
+## Draws the crops again when the corners come or go, and says so once a day.
+func check_corners() -> void:
+	var day: int = GameClock.get_day_index()
+	if Glitches.corners(GameState, day) != _corners:
+		refresh_crops()
+	if _any_square and GameState.corners_told_day != day:
+		GameState.corners_told_day = day
+		corners_grew.emit(_corners)
 
 
 func world_to_cell(world_pos: Vector3) -> Vector3i:
@@ -60,6 +86,18 @@ func till_cell(cell: Vector3i) -> TillResult:
 			return TillResult.ALREADY_TILLED
 		_:
 			return TillResult.NOT_SOIL
+
+
+## Whether till_cell() and what follows it change this cell now: soil not tilled yet, tilled
+## soil with nothing in it, or a crop that is ready. A crop still growing takes nothing.
+func takes_work(cell: Vector3i) -> bool:
+	match get_cell_item(cell):
+		Tile.SOIL_UNTILLED:
+			return true
+		Tile.SOIL_TILLED:
+			return not GameState.plantings.has(cell) or GameState.is_crop_ready(cell)
+		_:
+			return false
 
 
 func _on_soil_tilled(cell: Vector3i) -> void:
@@ -84,6 +122,9 @@ func _fill_plot() -> void:
 ## grows, stage 3 when ready, and the wilted model once its soil has left the
 ## moisture band (the harvest will be off spec).
 func refresh_crops() -> void:
+	var day: int = GameClock.get_day_index()
+	_corners = Glitches.corners(GameState, day)
+	_any_square = false
 	for cell: Vector3i in _crop_models.keys():
 		if not GameState.plantings.has(cell):
 			_crop_models[cell].queue_free()
@@ -92,13 +133,16 @@ func refresh_crops() -> void:
 		var cell: Vector3i = key
 		# The path actually loaded, so toggling the cute look re-swaps shown crops.
 		var path: String = CuteLook.model_path(_crop_model_path(cell))
+		var square: bool = Glitches.is_square(GameState, cell, day)
+		_any_square = _any_square or square
 		var shown: Node3D = _crop_models.get(cell, null)
-		if shown != null and shown.get_meta(&"model_path", "") == path:
+		if shown != null and shown.get_meta(&"model_path", "") == path and shown.get_meta(&"square", false) == square:
 			continue
 		if shown != null:
 			shown.queue_free()
-		var model: Node3D = _make_crop_model(path)
+		var model: Node3D = _make_square_model(path) if square else _make_crop_model(path)
 		model.set_meta(&"model_path", path)
+		model.set_meta(&"square", square)
 		model.position = map_to_local(cell) + Vector3(0.0, cell_size.y * 0.5 - _soil_drop_m, 0.0)
 		add_child(model)
 		_crop_models[cell] = model
@@ -108,6 +152,9 @@ func _crop_model_path(cell: Vector3i) -> String:
 	var planting: Dictionary = GameState.plantings[cell]
 	var crop: Dictionary = GameState.crop(planting["crop_id"])
 	var model_set: String = str(crop.get("model", DEFAULT_CROP_MODEL_SET))
+	# One with corners is drawn from the ripe model, whatever its soil was.
+	if Glitches.is_square(GameState, cell, GameClock.get_day_index()):
+		return CROP_MODEL % [model_set, 3]
 	if int(planting["out_of_band_days"]) > 0 or planting.get("out_today", false):
 		return CROP_MODEL % [model_set, "wilted"]
 	if GameState.is_crop_ready(cell):
@@ -135,6 +182,54 @@ func _make_crop_model(path: String) -> Node3D:
 	box.position.y = 0.2
 	var holder := Node3D.new()
 	holder.add_child(box)
+	return holder
+
+
+## A cube in the ripe model's own strongest color that is not a leaf's, with that model's leaves on it.
+func _make_square_model(path: String) -> Node3D:
+	var holder := Node3D.new()
+	var color := Color(0.79, 0.54, 0.29)
+	var leaves := ArrayMesh.new()
+	var plant: Node3D = _make_crop_model(path)
+	var parts: Array[Node] = plant.find_children("*", "MeshInstance3D", true, false)
+	if plant is MeshInstance3D:
+		parts.append(plant)
+	var strongest: float = 0.0
+	for part: MeshInstance3D in parts:
+		for i: int in part.mesh.get_surface_count():
+			var paint := part.mesh.surface_get_material(i) as BaseMaterial3D
+			if paint == null:
+				continue
+			var c: Color = paint.albedo_color
+			if c.g > c.r and c.g > c.b:
+				leaves.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.mesh.surface_get_arrays(i))
+				leaves.surface_set_material(leaves.get_surface_count() - 1, paint)
+			elif c.s * c.v > strongest:
+				strongest = c.s * c.v
+				color = c
+	plant.free()
+	var cube := MeshInstance3D.new()
+	cube.name = "Cube"
+	var size := Vector3.ONE * SQUARE_M
+	if CuteLook.enabled():
+		cube.mesh = CuteLook.box_mesh(size, 0.08)
+	else:
+		cube.mesh = BoxMesh.new()
+		(cube.mesh as BoxMesh).size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.9
+	mat.disable_receive_shadows = true  # flat sides this close to the light's own angle stripe
+	cube.material_override = mat
+	cube.position.y = SQUARE_M * 0.5
+	holder.add_child(cube)
+	if leaves.get_surface_count() > 0:
+		var top := MeshInstance3D.new()
+		top.name = "Leaves"
+		top.mesh = leaves
+		top.scale = Vector3.ONE * CROP_VOXEL_M
+		top.position.y = SQUARE_LEAVES_UP_M
+		holder.add_child(top)
 	return holder
 
 

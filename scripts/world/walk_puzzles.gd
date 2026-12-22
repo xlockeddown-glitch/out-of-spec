@@ -81,7 +81,8 @@ const AREA_ACTIONS: Array[StringName] = [&"walk_mine_node", &"loot_walk_cache", 
 
 ## "decor_vent_lamp" -> "a vent lamp".
 static func decor_name(decor_id: String) -> String:
-	return "a " + decor_id.trim_prefix("decor_").replace("_", " ")
+	var bare: String = decor_id.trim_prefix("decor_").replace("_", " ")
+	return ("an " if bare.left(1) in ["a", "e", "i", "o", "u"] else "a ") + bare
 
 
 ## Why `raw` is not a saved decor_found dictionary (decor id -> whole count), or "".
@@ -98,11 +99,12 @@ static func decor_problem(raw: Variant) -> String:
 ## What a cache gave, for the toast: "You take 250 CR, a rubidium reference and a vent lamp."
 static func reward_text(reward: Dictionary) -> String:
 	var bits: Array[String] = []
-	if int(reward.get("credits", 0)) > 0 or (reward.get("items", {}) as Dictionary).is_empty():
-		bits.append("%d CR" % int(reward.get("credits", 0)))
-	# Slice 324: found items (data/items.json) by display name.
-	for item_id: Variant in reward.get("items", {}):
-		var item_name: String = str(DataManager.get_value(&"items", "%s/display_name" % item_id, str(item_id)))
+	if int(reward.get("credits", 0)) > 0:
+		bits.append("%d CR" % int(reward["credits"]))
+	# Slice 324: found items by display name (data/items.json; an ingredient by its own list's).
+	for item_id: String in reward.get("items", {}):
+		var item_name: String = Cooking.ingredient_name(item_id) if not Cooking.ingredient(item_id).is_empty() \
+			else str(DataManager.get_value(&"items", "%s/display_name" % item_id, item_id.replace("_", " ").capitalize()))
 		var count: int = int(reward["items"][item_id])
 		bits.append(item_name if count == 1 else "%d × %s" % [count, item_name])
 	for standard_id: Variant in reward.get("standards", []):
@@ -111,10 +113,7 @@ static func reward_text(reward: Dictionary) -> String:
 		bits.append(decor_name(str(decor_id)))
 	for recipe_id: Variant in reward.get("recipes", []):
 		bits.append("the recipe for " + Cooking.dish_name(str(recipe_id)))
-	for item: Variant in reward.get("items", {}):
-		if not Cooking.ingredient(str(item)).is_empty():
-			bits.append("%d %s" % [int(reward["items"][item]), Cooking.ingredient_name(str(item))])
-	return "You take " + ", ".join(bits) + "."
+	return "You take " + (", ".join(bits) if not bits.is_empty() else "nothing") + "."
 
 
 # --- Valves ----------------------------------------------------------------------

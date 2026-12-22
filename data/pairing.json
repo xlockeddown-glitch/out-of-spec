@@ -1,0 +1,14 @@
+{
+  "_note": "The pairing tank (docs/design/story-acts/concept-fable.md section 6). Every number is [PLACEHOLDER]. A pair needs the middle of its shared climate: humidity_share and temp_share of the overlap of the parents' bands, centred on it. The usable window is that band less the expanded uncertainty (k = 2) of the climate instrument on each side.",
+  "humidity_share": 0.4,
+  "temp_share": 0.15,
+  "sac_days": 2.0,
+  "hatch_days": 3.0,
+  "rest_days": 2.0,
+  "offspring_band_share": 0.8,
+  "clutch": 6,
+  "max_slings": 30,
+  "sling_credits_per_spinning_parent": 10,
+  "spool_worth_credits": 15,
+  "_worth_note": "[PLACEHOLDER] No shop buys silk spools, so this says what one is worth when slings are priced: a clutch must pay less than one spool a day from each spinning parent for the days the pairing takes (tests/test_pairing.gd). The tanks can spin far faster than that."
+}

@@ -71,25 +71,44 @@ func _clean_files() -> void:
 			DirAccess.remove_absolute(PATH + suffix)
 
 
-func test_protocol_is_128_and_the_errand_route_is_real() -> String:
+func test_protocol_is_128_and_the_errand_place_is_real() -> String:
 	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
 		return "CoopSession.PROTOCOL is %d, not %d." % [CoopSession.PROTOCOL, ProtocolPin.EXPECTED]
 	var gs: GameStateScript = _state()
-	var route: Array[Vector2] = gs.tractor_route()
-	if route.size() < 2:
-		return _end_with("The errand route must not be empty: %s" % [route])
-	var length: float = 0.0
-	for i: int in range(route.size() - 1):
-		length += route[i].distance_to(route[i + 1])
-	var site: Vector2 = gs.tractor_errand_at()
-	var nodes: Array[String] = PathNetwork.route_nodes("rover_start", GameState.TRACTOR_ERRAND_SITE)
-	if length < 40.0 or length > 120.0:
-		return _end_with("The errand route is %.1f m, not about 40-120 m." % length)
-	if route.back().distance_to(site) > GameState.TRACTOR_REACH_M + 1.0:
-		return _end_with("The route ends at %s, the site is at %s." % [route.back(), site])
-	if nodes.front() != "farm" or nodes.back() != GameState.TRACTOR_ERRAND_SITE:
-		return _end_with("The route nodes are %s." % [nodes])
+	var away: float = gs.tractor_errand_at().distance_to(Vector2.ZERO)
+	# Slice 443: the way itself is laid in the world, see test_first_hour.
+	if away < 10.0 or away > 60.0:
+		return _end_with("The errand place is %.1f m from the start." % away)
 	return _end_with("")
+
+
+func test_a_save_at_every_step_can_be_finished_without_running() -> String:
+	return _with_live(func() -> String:
+		var site: Vector2 = GameState.tractor_errand_at()
+		var there := Vector3(site.x, 0.0, site.y)
+		for step: int in range(GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_DONE):
+			GameState.tractor_job = step
+			GameState.ensure_player_rover(HOST)
+			GameState.walk_collectibles.erase(GameState.TRACTOR_PART_ID)
+			if step in [GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_FIT]:
+				GameState.walk_collectibles[GameState.TRACTOR_PART_ID] = 1
+			var data: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+			CoopWalkers.forget()
+			var problem: String = GameState.farm_from_dict(data)
+			if problem != "":
+				return problem
+			if GameState.tractor_job != step or not CoopWalkers.is_out(HOST):
+				return "Step %d loads at %d, on foot %s." % [step, GameState.tractor_job, CoopWalkers.is_out(HOST)]
+			var rover_at: Vector3 = GameState.parked_rover_transform(GameState.ROVER).origin
+			GameState.tractor_note_move(HOST, rover_at, rover_at + Vector3(6, 0, 0))
+			GameState.tractor_note_move(HOST, rover_at + Vector3(6, 0, 0), there)
+			GameState.tractor_pick_up(site.x, site.y, HOST)
+			GameState.tractor_inventory_opened(HOST)
+			GameState.tractor_fit(rover_at.x, rover_at.z, HOST)
+			problem = GameState.get_into_rover(HOST)
+			if problem != "" or GameState.tractor_job != GameState.TRACTOR_JOB_DONE:
+				return "From a save at step %d the job ends at %d: %s" % [step, GameState.tractor_job, problem]
+		return "")
 
 
 func test_new_game_starts_on_foot_with_a_locked_tractor() -> String:
@@ -109,7 +128,7 @@ func test_new_game_starts_on_foot_with_a_locked_tractor() -> String:
 			return "Getting in must be refused while locked."
 		if GameState.ride_rover(GameState.ROVER, HOST) != GameState.TRACTOR_LOCK_TEXT:
 			return "Riding the host rover must be refused while locked."
-		if GameState.tractor_hint(HOST) != "Use W/A/S/D (or the stick) to walk":
+		if GameState.tractor_hint(HOST) != "Use W, A, S and D to walk to the field cal pad":
 			return "The first hint is wrong: %s" % GameState.tractor_hint(HOST)
 		return ""
 	)
@@ -133,15 +152,16 @@ func test_each_step_advances_in_order_and_boarding_finishes() -> String:
 	gs.tractor_note_move(HOST, Vector3(2, 0, 2), Vector3(6, 0, 2))
 	if gs.tractor_job != GameState.TRACTOR_JOB_RUN:
 		return _end_with("6 m of walking must reach RUN, at %d." % gs.tractor_job)
-	# RUN: reaching the place without running is not enough.
+	# RUN: reaching the place is enough, run or not (slice 443).
 	var site: Vector2 = gs.tractor_errand_at()
 	var at_site := Vector3(site.x, 0.0, site.y)
-	gs.tractor_note_move(HOST, Vector3(6, 0, 2), at_site, false)
+	var short := at_site - Vector3(GameState.TRACTOR_REACH_M + 1.0, 0, 0)
+	gs.tractor_note_move(HOST, Vector3(6, 0, 2), short)
 	if gs.tractor_job != GameState.TRACTOR_JOB_RUN:
-		return _end_with("Arriving without running must not finish RUN.")
-	gs.tractor_note_move(HOST, at_site - Vector3(8, 0, 0), at_site, true)
+		return _end_with("Short of the place RUN must not finish.")
+	gs.tractor_note_move(HOST, short, at_site)
 	if gs.tractor_job != GameState.TRACTOR_JOB_PICK_UP:
-		return _end_with("Running to the place must reach PICK UP, at %d." % gs.tractor_job)
+		return _end_with("Walking to the place must reach PICK UP, at %d." % gs.tractor_job)
 	# PICK UP: only at the place, and the part goes into the inventory.
 	if gs.tractor_pick_up(0.0, 0.0, HOST) == "" or gs.tractor_has_part(HOST):
 		return _end_with("The part is not at the start.")
@@ -229,14 +249,14 @@ func test_a_guest_gets_its_own_unlocked_rover_and_cannot_advance_the_job() -> St
 		return _end_with("The guest's own rover must stay unlocked.")
 	# No guest request advances the host's job.
 	var site: Vector2 = state.tractor_errand_at()
-	state.tractor_note_move(GUEST, Vector3.ZERO, Vector3(50, 0, 50), true)
+	state.tractor_note_move(GUEST, Vector3.ZERO, Vector3(50, 0, 50))
 	if state.tractor_pick_up(site.x, site.y, GUEST) == "":
 		return _end_with("A guest pick-up must be refused.")
 	if state.tractor_inventory_opened(GUEST) == "" or state.tractor_fit(0.0, 0.0, GUEST) == "":
 		return _end_with("A guest inventory or fit must be refused.")
 	if state.tractor_job != GameState.TRACTOR_JOB_RUN:
 		return _end_with("Guest requests changed the host's step to %d." % state.tractor_job)
-	if state.tractor_hint(GUEST) != GameState.TRACTOR_GUEST_TEXT + ".":
+	if not state.tractor_hint(GUEST).begins_with("Your own rover drives now: "):
 		return _end_with("The guest hint is '%s'." % state.tractor_hint(GUEST))
 	# Rover farm commands do not run for the locked host rover.
 	host.commands.state = state
@@ -279,13 +299,13 @@ func test_run_markers_outnumber_the_route_points() -> String:
 	var markers := Node3D.new()
 	farm.set(&"_tractor_markers", markers)
 	farm.call(&"_refresh_tractor_markers")
-	var route: Array = GameState.tractor_route()
+	var route: Array = farm.get(&"_tractor_way")
 	var count: int = markers.get_child_count()
 	markers.free()
 	farm.free()
 	GameState.local_player_id = saved_local
 	GameState.tractor_job = saved_job
-	if count <= route.size():
+	if route.size() < 2 or count <= route.size():
 		return "RUN built %d markers for %d route points." % [count, route.size()]
 	return ""
 
@@ -337,13 +357,13 @@ func test_save_load_at_board_keeps_the_host_on_foot_and_boarding_finishes() -> S
 			return "A BOARD load is at step %d." % GameState.tractor_job
 		if not CoopWalkers.is_out(HOST):
 			return "A BOARD load must put the host on foot beside the tractor."
-		var said_before: int = GameState.phone_log.count(GameState.TRACTOR_CONTROLS_LINE)
+		var said_before: int = GameState.phone_log.count(GameState.tractor_controls_line())
 		var boarding: String = GameState.get_into_rover(HOST)
 		if boarding != "":
 			return "Boarding after a BOARD load gave '%s'." % boarding
 		if GameState.tractor_job != GameState.TRACTOR_JOB_DONE or CoopWalkers.is_out(HOST):
 			return "Boarding after a BOARD load must finish the job, at %d." % GameState.tractor_job
-		if GameState.phone_log.count(GameState.TRACTOR_CONTROLS_LINE) != said_before + 1:
+		if GameState.phone_log.count(GameState.tractor_controls_line()) != said_before + 1:
 			return "Boarding must post the controls line once."
 		return ""
 	)
@@ -368,10 +388,10 @@ func _marker_count(step: int, player: String) -> int:
 
 
 func test_the_markers_follow_the_step_and_clear_when_done() -> String:
-	for step: int in [GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT]:
+	for step: int in [GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_RUN, GameState.TRACTOR_JOB_PICK_UP, GameState.TRACTOR_JOB_FIT]:
 		if _marker_count(step, HOST) == 0:
 			return "Step %d must show markers to the host." % step
-	for step: int in [GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_BOARD, GameState.TRACTOR_JOB_DONE]:
+	for step: int in [GameState.TRACTOR_JOB_INVENTORY, GameState.TRACTOR_JOB_BOARD, GameState.TRACTOR_JOB_DONE]:
 		var count: int = _marker_count(step, HOST)
 		if count != 0:
 			return "Step %d must show no markers, not %d." % [step, count]
@@ -431,7 +451,7 @@ func test_route_discs_are_evenly_spaced_and_reach_the_errand() -> String:
 	var script: GDScript = load("res://scripts/main_farm.gd") as GDScript
 	var step_m: float = float(script.get_script_constant_map()["TRACTOR_MARK_STEP_M"])
 	var farm: Node = script.new()
-	var real: Array[Vector2] = GameState.tractor_route()
+	var real: Array[Vector2] = [Vector2.ZERO, GameState.tractor_errand_at()]
 	var bent: Array[Vector2] = [Vector2(0, 0), Vector2(11.3, 0), Vector2(11.3, 7.9), Vector2(4.0, 7.9), Vector2(4.0, 25.0)]
 	var problem: String = ""
 	for case: Array in [["real route", real], ["bent route", bent]]:
@@ -674,3 +694,172 @@ func _one_prompt_problem(farm: Node, step: int) -> String:
 	if without.count("Press %s " % key) + without.count("%s: " % key) != 1:
 		return "Step %d: with no floating label the hint must say once what to press, got '%s'." % [step, without]
 	return ""
+
+
+## The line names tilling, and a key the player changed.
+func test_the_controls_line_reads_the_keys_as_they_are_set() -> String:
+	var saved: Array = [Controls.last_device, Controls.pad_present_override]
+	Controls.last_device = Controls.Device.KEY
+	Controls.pad_present_override = false
+	var gs: GameStateScript = _state()
+	var plain: String = gs.tractor_controls_line()
+	var events: Array[InputEvent] = InputMap.action_get_events(&"rover_till")
+	var own := InputEventKey.new()
+	own.physical_keycode = KEY_J
+	InputMap.action_erase_events(&"rover_till")
+	InputMap.action_add_event(&"rover_till", own)
+	var changed: String = gs.tractor_controls_line()
+	InputMap.action_erase_events(&"rover_till")
+	for event: InputEvent in events:
+		InputMap.action_add_event(&"rover_till", event)
+	Controls.last_device = saved[0]
+	Controls.pad_present_override = saved[1]
+	if not plain.contains("Drive with W, A, S and D. Till the soil: Space. Get out: F. Tool roll: I."):
+		return _end_with("With the usual keys the line is '%s'." % plain)
+	if not changed.contains("Till the soil: J.") or changed.contains("Space"):
+		return _end_with("With tilling on J the line is '%s'." % changed)
+	return _end_with("" if GameState.is_quest_or_job_notice(changed) else "The line must count as a job notice.")
+
+
+## Runs `body` on the farm scene, with the host on foot beside the tractor at step `job`.
+func _on_the_farm(job: int, body: Callable) -> String:
+	return _with_live(func() -> String:
+		var saved: Array = [GameState.local_player_id, FarmCommands.guest, Controls.last_device, Controls.pad_present_override]
+		GameState.local_player_id = HOST
+		FarmCommands.guest = false
+		Controls.last_device = Controls.Device.KEY
+		Controls.pad_present_override = false
+		GameState.ensure_player_rover(HOST)
+		GameState.park_rover(GameState.ROVER, Transform3D(Basis.IDENTITY, Vector3(-20.0, 0.05, 0.0)))
+		GameState.tractor_job = job
+		var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+		(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+		_stand(farm, Vector3(-18.0, 0.05, 0.0))
+		var out: Variant = body.call(farm)
+		(Engine.get_main_loop() as SceneTree).root.remove_child(farm)
+		farm.free()
+		CoopWalkers.forget()
+		GameState.local_player_id = saved[0]
+		FarmCommands.guest = saved[1]
+		Controls.last_device = saved[2]
+		Controls.pad_present_override = saved[3]
+		return out if out is String else "The test stopped early.")
+
+
+func _stand(farm: Node, at: Vector3) -> void:
+	CoopWalkers.out[HOST] = [at.x, at.y, at.z, 0.0, 0.0]
+	(farm.get(&"_walkers") as FarmWalkers)._physics_process(0.016)
+
+
+## What the phone's log says after pressing `code`.
+func _said_after(farm: Node, code: Key) -> String:
+	var hud: FieldPhoneHUD = farm.get(&"_hud")
+	hud._log_lines.clear()
+	hud._last_log_msec = 0
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	farm._unhandled_input(event)
+	return "\n".join(hud._log_lines)
+
+
+## Tab says what the dome needs; E with nothing in reach needs no tractor; tilling does.
+func test_on_foot_each_key_says_what_it_needs() -> String:
+	return _on_the_farm(GameState.TRACTOR_JOB_RUN, func(farm: Node) -> String:
+		var part: String = GameState.TRACTOR_PART_NAME
+		var beside: String = _said_after(farm, KEY_E)
+		_stand(farm, Vector3(-19.0, 0.05, -11.0))
+		var tab: String = _said_after(farm, KEY_TAB)
+		var use: String = _said_after(farm, KEY_E)
+		var till: String = _said_after(farm, KEY_SPACE)
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		var later: String = _said_after(farm, KEY_TAB)
+		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
+		var door: Vector2 = StationLayout.site_at("cal_lab")
+		_stand(farm, Vector3(door.x + 1.0, 0.05, door.y + 1.5))
+		if _said_after(farm, KEY_E) != tab:
+			return "E at the dome's door said '%s'." % "\n".join((farm.get(&"_hud") as FieldPhoneHUD)._log_lines)
+		if not tab.contains("dome") or not tab.contains(part):
+			return "Tab for the dome said '%s'." % tab
+		if use == "" or use.contains(part):
+			return "E with nothing in reach said '%s'." % use
+		if not beside.contains(part) or not till.contains(part):
+			return "E at the tractor said '%s' and tilling '%s'." % [beside, till]
+		return "" if later.contains("dome") and later.contains("rover") and not later.contains(part) else "With the tractor earned Tab said '%s'." % later)
+
+
+## "Dip the tank" and "Take can" showed at the dead tractor from the first second. They wait
+## for the first drive, so that getting in is the one thing asked.
+func test_no_fuel_prompt_until_the_tractor_starts() -> String:
+	return _on_the_farm(GameState.TRACTOR_JOB_WALK, func(farm: Node) -> String:
+		GameState.rover_cans[GameState.ROVER] = RoverFuel.CAN_L
+		(farm.get(&"_world_camera") as Camera3D).look_at_from_position(Vector3(-10, 14, 10), Vector3(-19, 0, 0))
+		for job: int in range(GameState.TRACTOR_JOB_WALK, GameState.TRACTOR_JOB_DONE + 1):
+			GameState.tractor_job = job
+			farm._update_verb_prompt()
+			var shown: Array[bool] = [farm._fuel_prompt.visible, farm._dip_prompt.visible]
+			var want: bool = job >= GameState.TRACTOR_JOB_DONE
+			if shown != ([want, want] as Array[bool]):
+				return "At step %d the can and tank prompts are %s." % [job, shown]
+		return "")
+
+
+## Walking off without the part: "Press E to pick it up" is only true at the pad.
+func test_the_pick_up_hint_sends_back_to_the_pad_when_out_of_reach() -> String:
+	return _on_the_farm(GameState.TRACTOR_JOB_PICK_UP, func(farm: Node) -> String:
+		var off: String = farm.tractor_hint_line()
+		var site: Vector2 = GameState.tractor_errand_at()
+		_stand(farm, Vector3(site.x + 1.0, 0.05, site.y))
+		var there: String = farm.tractor_hint_line()
+		if off.contains("Press") or not off.contains(GameState.TRACTOR_ERRAND_NAME) or not off.contains(GameState.TRACTOR_PART_NAME):
+			return "Away from the pad the hint is '%s'." % off
+		return "" if there == GameState.tractor_hint(HOST) else "At the pad the hint is '%s'." % there)
+
+
+## E takes the part first, though the pad's jig is nearer than it.
+func test_e_takes_the_part_before_the_jig_beside_it() -> String:
+	return _on_the_farm(GameState.TRACTOR_JOB_PICK_UP, func(farm: Node) -> String:
+		for prop: Inspectable in farm.get_tree().get_nodes_in_group(Inspectable.GROUP):
+			if prop.prop_id != "steering_encoder_jig":
+				continue
+			_stand(farm, Vector3(prop.global_position.x, 0.05, prop.global_position.z))
+			var verb: String = str(farm.verb_target().get("verb", ""))
+			_said_after(farm, KEY_E)
+			return "" if verb == "Pick up the %s" % GameState.TRACTOR_PART_NAME and GameState.tractor_has_part(HOST) else "At the jig E is '%s'." % verb
+		return "There is no jig on the pad.")
+
+
+## The roll opened on Tools, and the coupling is on Supplies.
+func test_the_inventory_step_opens_the_supplies() -> String:
+	return _with_live(func() -> String:
+		var saved: Array = [GameState.local_player_id, RoverController.input_blocked]
+		GameState.local_player_id = HOST
+		var roll := ToolRollUI.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(roll)
+		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
+		roll.open()
+		var usual: StringName = roll.current_tab()
+		roll.close()
+		GameState.walk_collectibles[GameState.TRACTOR_PART_ID] = 1
+		GameState.tractor_job = GameState.TRACTOR_JOB_INVENTORY
+		roll.open()
+		var tab: StringName = roll.current_tab()
+		roll.close()
+		roll.free()
+		GameState.local_player_id = saved[0]
+		RoverController.input_blocked = saved[1]
+		if usual != ToolRollUI.TAB_TOOLS or tab != ToolRollUI.TAB_SUPPLIES:
+			return "The roll opens on %s, and with the part on %s." % [usual, tab]
+		return "" if ToolRollUI.slots(tab).any(func(slot: Dictionary) -> bool: return slot["id"] == "tractor_part") or GameState.tractor_job == GameState.TRACTOR_JOB_FIT else "The part is not on that tab.")
+
+
+## Words written for the data file were read out at lab level 3.
+func test_what_a_lab_gate_also_needs_is_in_plain_words() -> String:
+	var gs: GameStateScript = _state()
+	for row: Dictionary in DataManager.get_records(&"skills", "lab_gates"):
+		var needs: String = str(row.get("needs", ""))
+		for bad: String in [".json", "/", "_", "data"]:
+			if needs.contains(bad):
+				return _end_with("'%s' also needs: %s" % [row["id"], needs])
+	return _end_with("" if gs.lab_gates_opened_text(2, 3) == "Daily asks on the Kestrel" else "Level 3 says '%s'." % gs.lab_gates_opened_text(2, 3))

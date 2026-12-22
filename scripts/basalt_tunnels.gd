@@ -21,16 +21,18 @@ var _last_band: int = DriftingSensor.Band.IN_BAND
 var _moving: bool = false
 var _move_granted: bool = false
 @onready var _cup := CatchCupUI.new()
-## The cup can reach the Cobalt Sentinel.
+## The cup can reach the Cobalt Sentinel, or below, the vent spider.
 var _in_reach: bool = false
 var _told_reach: bool = false
 ## What _hub_near calls a way down, a lift station and a find below.
 const HATCH: String = "hatch"
 const LIFT: String = "lift"
 const FIND: String = "find"
+const SAMPLE: String = "vent_sample"
 const BASALT: String = "basalt"
 ## The camp at the hub, once a quest has opened it (Camp).
 const CAMP: String = "camp"
+const WRAP: String = "wrap_pack"
 ## [PLACEHOLDER] What the interact key does here, for the "[E] verb" prompt (VerbPrompt).
 const VERB_FARM: String = "Go to the farm"
 const VERB_TOW: String = "Call tow"
@@ -45,10 +47,12 @@ const VERB_SPOT: String = "Set the beacon"
 const VERB_LIFT: String = "Ride the lift"
 const VERB_LIFT_REPAIR: String = "Repair the lift"
 const VERB_FIND: String = "Take the find"
+const VERB_SAMPLE: String = "Take a vent sample"  # [PLACEHOLDER]
 const VERB_SIGN: String = "Read the sign"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
 const VERB_SUPPLIES: String = "Buy supplies"
+const VERB_WRAP: String = "Wrap the pack in resin"
 ## Metres above the rover the prompt hangs.
 const VERB_HEIGHT_M: float = 2.2
 
@@ -88,6 +92,8 @@ var _calibrate_prompt: VerbPrompt
 ## The rover this player just dipped. Its calibrate verb shows until they walk off.
 var _dipped_rover: String = ""
 var _walkers: TunnelWalkers
+## Today's mood over this floor, in the zones that have them.
+var _mood: ZoneMood
 var _was_on_foot: bool = false
 ## The day this player got out.
 var _foot_day: int = 0
@@ -122,6 +128,8 @@ func _ready() -> void:
 		_walkers.depth = _built_depth
 		_walkers.grid = TunnelRock.grid()
 		_rover.get_parent().add_child(_walkers)
+	_rover.get_parent().add_child(PingMarkers.make(_zone_id(), _built_depth, _world_camera, _signaller))
+	_rover.get_parent().add_child(FarmSounds.build(_rover, true))
 	_hud.set_lights(GameState.rover_lights)
 	GameState.rover_lights_changed.connect(_show_lights)
 	var pause := PauseUI.new()
@@ -160,6 +168,7 @@ func _ready() -> void:
 	_hud.set_ore(GameState.crystal_ore)
 	_on_credibility_changed(0)
 	_hud.get_parent().add_child(SkillsUI.new())
+	_hud.get_parent().add_child(TagOutUI.new())
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(PickerUI.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
@@ -204,6 +213,16 @@ func _ready() -> void:
 	CoopWalkers.carried_notice = {}
 	if not carried.is_empty() and carried["zone"] == _zone_id() and carried["depth"] == _built_depth:
 		_hud.push_log(carried["text"])
+	if _mood != null:
+		_mood.people = _walkers
+		_hud.push_log(ZoneMood.line_for(_zone_id(), _mood.mood))  # last, so the replayed log does not bury it
+
+
+## Where a co-op signal of this player shows (PingMarkers): on foot over them, else over the trip rover.
+func _signaller(player_id: String) -> Node3D:
+	if _walkers != null and CoopWalkers.is_in_zone(player_id, _zone_id()):
+		return _walkers.pet_target(player_id)
+	return _rover
 
 
 ## Builds this scene's depth and props. The Lava Tubes' are here; the Flooded Aquifer's
@@ -223,6 +242,8 @@ func _build_zone() -> void:
 		_vents = ZoneHazards.vents_for(GameState.world_seed, ZoneDepth.ZONE, _built_depth, _built_day)
 		_depth_props.build_vents(_vents)
 		_depth_props.build_rockfall(ZoneDepth.local_layout)
+		if _zone_id() == ZoneDepth.ZONE and _built_depth == VentSpider.DEPTH:
+			_rover.get_parent().add_child(VentSpider.new())
 		if _zone_id() == ZoneDepth.ZONE:
 			var skylight_at: Vector3 = LavaSkylight.position(ZoneDepth.local_layout, GameState.world_seed, _zone_id(), _built_depth, _built_day)
 			if skylight_at != Vector3.INF:
@@ -330,7 +351,7 @@ func _process(_delta: float) -> void:
 	_hud.set_clock(GameClock.format_now())
 	_hud.set_molt(GameState.molt_text() if GameState.has_skill_unlock("molt_on_phone") else "")
 	_hud.set_storm_badge(StormForecast.badge_now())
-	var reach: bool = _can_catch()
+	var reach: bool = _can_catch_vent_spider() if _below else _can_catch()
 	var rover_free: bool = _rover.away_text() == "" and not _on_foot()
 	# A held beacon and an empty spot in reach: the spot wins over the Sentinel's
 	# catch, so the prompt and E agree on one target.
@@ -339,26 +360,35 @@ func _process(_delta: float) -> void:
 	var catching: bool = reach and not spot_wins
 	if catching and not _told_reach:
 		_told_reach = true
-		_hud.push_log("SENTINEL: in reach. Press " + Controls.prompt(&"interact") + " for the catch cup.")
+		_hud.push_log(VentSpider.WORDS["reach"] % [GameState.vent_spider_minutes(), Controls.prompt(&"interact")] if _below
+			else "SENTINEL: in reach. Press " + Controls.prompt(&"interact") + " for the catch cup.")
 	if not catching and _cup.visible:
 		_cup.hide()
+		if _below and not GameState.vent_spider_vent().is_empty() and GameState.vent_spider_minutes() == 0:
+			_hud.push_log(VentSpider.WORDS["gone"])
 	_in_reach = catching
 	if not catching:
 		_told_reach = false
 	# One target for the prompt and for E: the Sentinel's catch comes first, unless
 	# a held beacon has an empty spot in reach.
 	if _below:
-		_hub_near = _nearest_find() if rover_free else {}
+		_hub_near = _nearest_find() if rover_free and not catching else {}
+		if _hub_near.is_empty() and rover_free and not catching:
+			_hub_near = _sample_near(TunnelRock.CELL_M * 0.5)  # over the vent, it is nearer than a way down beside it
 	else:
 		_hub_near = LavaHub.nearest(_rover.global_position, GameState.beacons_placed, spot_wins) if rover_free and not catching else {}
 	if _hub_near.is_empty() and rover_free and not catching:
 		_hub_near = _station_near()
 	if _hub_near.is_empty() and rover_free and not catching and _below:
 		_hub_near = _basalt_near()
+	if _hub_near.is_empty() and rover_free and not catching and _below:
+		_hub_near = _sample_near(ZoneDepth.REACH_M)  # last, so a vent never hides the way down beside it
 	if _hub_near.is_empty() and rover_free and not catching and not _below:
 		_hub_near = _camp_near()
 		if _hub_near.is_empty() and LavaCrawl.near_hub_hatch(_rover.global_position):
 			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
+	if _hub_near.is_empty() and rover_free and not catching and _can_wrap():
+		_hub_near = { "kind": WRAP, "id": "" }  # after all of them: it waits for a place with nothing else to use
 	_tell_hub()
 	if _below:
 		_watch_vents(rover_free)
@@ -401,7 +431,8 @@ func _enter_vent(vent_id: String) -> void:
 	if problem != "":
 		_hud.push_log("VENT: " + problem)  # on success the host's phone line says it
 		return
-	_tell_tip(&"heat")
+	if not GameState.pack_wrapped:
+		_tell_tip(&"heat")
 
 
 ## A hazard's first-contact hint for this PC's player (HazardHints), once per player per farm.
@@ -542,6 +573,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return VERB_LIFT if str(target.get("id", "")) == "repaired" else VERB_LIFT_REPAIR
 		FIND:
 			return VERB_FIND
+		SAMPLE:
+			return VERB_SAMPLE
 		BASALT:
 			return "Drill it clear (%d ore)" % ZoneDepth.BASALT_CLEAR_ORE
 		"sign":
@@ -550,6 +583,8 @@ func _hub_verb(target: Dictionary) -> String:
 			if CoopBeds.in_bed.has(GameState.local_player_id):
 				return VERB_GET_UP
 			return VERB_SLEEP if GameState.camp_supplies > 0 else VERB_SUPPLIES
+		WRAP:
+			return VERB_WRAP
 	return ""
 
 
@@ -637,7 +672,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_leave_tunnels()
 	elif event.is_action_pressed(&"interact") and _in_reach:
 		get_viewport().set_input_as_handled()
-		_cup.open()
+		var cup_problem: String = GameState.vent_cup_problem() if _below else TagOut.refusal(GameState, GameState.HYGROMETER_ID)
+		if cup_problem != "":
+			_hud.push_log(cup_problem)
+			return
+		_cup.open(_below)
 	elif event.is_action_pressed(&"interact") and not _hub_near.is_empty():
 		get_viewport().set_input_as_handled()
 		_use_hub(_hub_near)
@@ -766,11 +805,15 @@ func _tell_hub() -> void:
 			_hud.push_log(_lift_prompt())
 		FIND:
 			_hud.push_log("FIND: press " + Controls.prompt(&"interact") + " to take it.")
+		SAMPLE:
+			_hud.push_log("VENT: press " + Controls.prompt(&"interact") + " to take a sample.")  # [PLACEHOLDER]
 		BASALT:
 			_hud.push_log("LOOSE BASALT: press %s to drill it clear (%d crystal ore)." % [Controls.prompt(&"interact"), ZoneDepth.BASALT_CLEAR_ORE])
 			_tell_tip(&"basalt")
 		CAMP:
 			_tell_camp()
+		WRAP:
+			_hud.push_log(VentSpider.WORDS["wrap"] % Controls.prompt(&"interact"))
 
 
 ## The camp's prompt (the zones that draw their own hub prompts call it too).
@@ -801,10 +844,14 @@ func _use_hub(target: Dictionary) -> void:
 			_use_lift()
 		FIND:
 			_use_find(str(target["id"]))
+		SAMPLE:
+			_use_sample(str(target["id"]))
 		BASALT:
 			_use_basalt()
 		CAMP:
 			_use_camp()
+		WRAP:
+			_wrap_pack()
 
 
 ## Orin speaks on the phone: he is not here in person [PLACEHOLDER].
@@ -851,6 +898,41 @@ func _taken_today() -> Array:
 ## A find was taken, here or by a friend: show what is left.
 func _on_finds_changed() -> void:
 	_depth_props.show_taken(_taken_today())
+	_refresh_mood()
+
+
+## Lays today's mood over this floor (ZoneMood), if it has one. For the zones that have moods: they
+## call it at the end of _build_zone.
+func _build_mood() -> void:
+	if not _below:
+		return
+	var kind: StringName = ZoneMood.pick(_zone_id(), GameState.world_seed, _built_depth, _built_day)
+	_mood = ZoneMood.add_to(_world_camera, kind, _built_depth, _rover, _mood_spots(), _hung_lamps())
+
+
+func _refresh_mood() -> void:
+	if _mood != null:
+		_mood.set_spots(_mood_spots())
+
+
+## What a mood must leave easy to see: the way up, the way down, the lift and the finds not yet taken.
+## A zone adds its hazards.
+func _mood_spots() -> Array[Vector3]:
+	var spots: Array[Vector3] = [ZoneDepth.ascent_position()]
+	if _built_depth < ZoneDepth.max_depth_of(_zone_id()):
+		spots.append(ZoneDepth.descent_position(_built_depth))
+	if ZoneDepth.is_lift_depth(_built_depth, _zone_id()):
+		spots.append(ZoneDepth.lift_position(_built_depth))
+	var taken: Array = _taken_today()
+	for find: Dictionary in ZoneDepth.local_layout["finds"]:
+		if not find["id"] in taken:
+			spots.append(TunnelRock.at_in(ZoneDepth.local_layout["grid"], find["cell"]))
+	return spots
+
+
+## Where a mood's lamps glow on this floor.
+func _hung_lamps() -> Array[Vector3]:
+	return []
 
 
 ## The nearest find not taken within reach of the rover: { "kind": FIND, "id" }, or {}.
@@ -867,6 +949,31 @@ func _nearest_find() -> Dictionary:
 			best = away
 			found = { "kind": FIND, "id": str(find["id"]) }
 	return found
+
+
+## The nearest vent within `reach_m` whose sample nobody took today, or {}. Only the Lava
+## Tubes' own scene has _vents.
+func _sample_near(reach_m: float) -> Dictionary:
+	if _vents.is_empty():
+		return {}
+	var taken: Array = _taken_today()
+	var best: float = reach_m
+	var found: Dictionary = {}
+	for vent: Dictionary in _vents:
+		var id: String = ZoneHazards.sample_id(_built_depth, str(vent["id"]))
+		var there: Vector3 = TunnelRock.at(vent["cell"])
+		var away: float = Vector2(there.x - _rover.global_position.x, there.z - _rover.global_position.z).length()
+		if away <= best and not id in taken:
+			best = away
+			found = { "kind": SAMPLE, "id": id }
+	return found
+
+
+## A vent's sample is a find of the host's (take_find), but not one of the layout's.
+func _use_sample(sample_id: String) -> void:
+	var problem: String = await FarmCommands.request(&"take_find", [sample_id, _built_day])
+	if is_inside_tree():
+		_hud.push_log("VENT: " + (problem if problem != "" else ZoneDepth.reward_text(ZoneHazards.SAMPLE)))
 
 
 func _use_find(find_id: String) -> void:
@@ -1095,6 +1202,24 @@ func _can_catch() -> bool:
 		and GameState.sentinel_in_reach(_rover.global_position))
 
 
+## The vent spider (VentSpider) is up, on this level, beside the stopped rover.
+func _can_catch_vent_spider() -> bool:
+	return (_zone_id() == ZoneDepth.ZONE and _built_depth == VentSpider.DEPTH and not _on_foot() and _rover.away_text() == ""
+		and _rover.is_stopped() and GameState.vent_spider_in_reach(_rover.global_position))
+
+
+## A spool of her resin is in stock, the pack is not wrapped, and the interact key has nothing else to do.
+func _can_wrap() -> bool:
+	return (not GameState.pack_wrapped and _zone_id() == ZoneDepth.ZONE and GameState.whole_spools_of(StringName(VentSpider.SPECIES)) > 0
+		and _rover.is_stopped() and not _rover.is_flat() and not _exit_pad.rover_inside)
+
+
+func _wrap_pack() -> void:
+	var problem: String = await FarmCommands.request(&"wrap_rover_pack")
+	if is_inside_tree() and problem != "":
+		_hud.push_log("PACK: " + problem)
+
+
 func _show_lights() -> void:
 	_hud.set_lights(GameState.rover_lights)
 
@@ -1106,8 +1231,12 @@ func _toggle_lights() -> void:
 		_hud.push_log("LIGHTS: " + (problem if problem != "" else "on." if on else "low."))
 
 
-func _on_cup_closed(reading_pct: float) -> void:
-	var problem: String = await FarmCommands.request(&"catch_sentinel", [reading_pct])
+func _on_cup_closed(reading: float) -> void:
+	var problem: String = ""
+	if _cup.by_temperature:
+		problem = await FarmCommands.request(&"catch_vent_spider", [reading])
+	else:
+		problem = await FarmCommands.request(&"catch_sentinel", [reading])
 	if is_inside_tree() and problem != "":
 		_hud.push_log("CATCH CUP: " + problem)
 
@@ -1122,6 +1251,9 @@ func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
 
 func _on_drift_changed(drift_deg: float, band: int) -> void:
 	_hud.set_drift(drift_deg, band)
+	if GameState.is_tagged(GameState.STEERING_ID):
+		_last_band = DriftingSensor.Band.IN_BAND  # so it is said afresh once the tag is off
+		return
 	if band == DriftingSensor.Band.OUT_OF_TOLERANCE and _last_band != band:
 		_hud.push_log("SYS: steering exceeds MPE ±%.2f°" % _rover.steering.mpe)
 	_last_band = band
@@ -1188,7 +1320,7 @@ func _on_quests_changed() -> void:
 
 
 func _refresh_relay_hud() -> void:
-	_hud.set_relay(GameState.relay_slotted, GameState.slotted_spool_damaged, GameState.spool_count_text(), GameState.can_slot_spool(), GameState.gossamer_status_text(), GameState.gossamer_link_up())
+	_hud.set_relay(GameState.relay_slotted, GameState.slotted_spool_damaged, GameState.spool_count_text(), GameState.can_slot_spool(), GameState.gossamer_status_text(), GameState.gossamer_link_up(), GameState.relay_silk_word())
 
 
 func _on_till_rejected(reason: String) -> void:

@@ -14,11 +14,13 @@ const TAB_TOOLS: StringName = &"tools"
 const TAB_CROPS: StringName = &"crops"
 const TAB_BLOCKS: StringName = &"blocks"
 const TAB_SUPPLIES: StringName = &"supplies"
+const TAB_FINDS: StringName = &"finds"
 const TABS: Array[Dictionary] = [
 	{ "id": TAB_TOOLS, "label": "TOOLS" },
 	{ "id": TAB_CROPS, "label": "CROPS AND SEEDS" },
 	{ "id": TAB_BLOCKS, "label": "BLOCKS" },
 	{ "id": TAB_SUPPLIES, "label": "SUPPLIES" },
+	{ "id": TAB_FINDS, "label": "FINDS" },
 ]
 ## What an empty tab says.
 const EMPTY_TEXT: Dictionary[StringName, String] = {
@@ -26,6 +28,7 @@ const EMPTY_TEXT: Dictionary[StringName, String] = {
 	TAB_CROPS: "No seeds or crops yet.",
 	TAB_BLOCKS: "No gauge blocks yet. Dig for them.",
 	TAB_SUPPLIES: "Nothing in store.",
+	TAB_FINDS: "Nothing else yet. Look around on foot.",
 }
 ## [PLACEHOLDER] The one line under the tabs. Tools are never equipped: each has its own key.
 ## Filled with the check-against-a-block key and the survey key.
@@ -78,7 +81,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 30)
+	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
 	column.add_child(header)
 	var tabs := HBoxContainer.new()
@@ -132,11 +135,17 @@ func _ready() -> void:
 	# What the roll shows changes with these.
 	for changed: Signal in [GameState.crops_changed, GameState.blocks_changed, GameState.stone_changed,
 			GameState.upgrades_changed, GameState.farm_loaded, GameState.lab_changed,
-			GameState.oirm_changed]:
+			GameState.oirm_changed, GameState.drift_exposure_changed]:
 		changed.connect(_on_changed)
 	GameState.ore_changed.connect(_on_changed.unbind(1))
 	GameState.credits_changed.connect(_on_changed.unbind(1))
 	GameState.silk_changed.connect(_on_changed.unbind(1))
+	# The FINDS tab's own.
+	for changed: Signal in [GameState.cooking_changed, GameState.workshop_changed, GameState.house_changed,
+			GameState.substrates_changed, GameState.animals_changed, GameState.camps_changed, GameState.mine_changed,
+			GameState.one_use_changed]:
+		changed.connect(_on_changed)
+	GameState.walk_areas_changed.connect(_on_changed.unbind(1))
 	_tab_buttons[_tab].button_pressed = true
 	hide()
 
@@ -183,6 +192,7 @@ func open() -> void:
 	_refresh_how_to()
 	# Slice 336: checking the roll while carrying the coupling moves the job on.
 	if GameState.tractor_job == GameState.TRACTOR_JOB_INVENTORY and not FarmCommands.guest:
+		_tab = TAB_SUPPLIES  # where the coupling is listed
 		FarmCommands.request(&"tractor_inventory_opened")
 	_refresh()
 	show()
@@ -241,11 +251,14 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 	match tab:
 		TAB_TOOLS:
 			if GameState.is_in_service(GameState.SOIL_PROBE_ID):
-				out.append(_slot("soil_probe", GameState.instrument_name(GameState.SOIL_PROBE_ID, true), "1", "", "probe"))
+				out.append(_slot("soil_probe", GameState.instrument_name(GameState.SOIL_PROBE_ID, true), "1",
+					"Tagged " + TagOut.TAG if GameState.is_tagged(GameState.SOIL_PROBE_ID) else "", "probe"))
 			for id: String in GameState.standard_ids():
 					var away: String = "Reference standard"
 					if GameState.at_oirm.has(id):
 						away = "At OIRM until day %s" % SP811.integer(int(GameState.at_oirm[id]))
+					elif GameState.is_tagged(id):
+						away = "Tagged " + TagOut.TAG
 					out.append(_slot("standard:" + id, GameState.instrument_name(id, true), "1", away, "wrench"))
 			if GameState.has_wide_treads:
 				out.append(_slot("wide_treads", "Wide treads", "1", "Fitted to the rover", ""))
@@ -256,6 +269,7 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 					"Bought as planted, %s CR each" % SP811.integer(GameState.seed_cost(seed_id)), SEED_ICON))
 			var held: Dictionary = {}
 			var in_spec: Dictionary = {}
+			var square: Dictionary = {}
 			var gifts_held: Dictionary = {}
 			for entry: Dictionary in GameState.harvest_bin:
 				if entry.has("gift_id"):
@@ -266,10 +280,13 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 				held[crop_id] = int(held.get(crop_id, 0)) + 1
 				if entry.get("in_spec", false):
 					in_spec[crop_id] = int(in_spec.get(crop_id, 0)) + 1
+				if entry.get("square", false):
+					square[crop_id] = int(square.get(crop_id, 0)) + 1
 			for crop_id: String in GameState.crop_ids():
 				if held.has(crop_id):
 					out.append(_slot("crop:" + crop_id, GameState.crop_name(crop_id), SP811.integer(held[crop_id]),
-						"%s in spec, in the bin" % SP811.integer(int(in_spec.get(crop_id, 0))), crop_id))
+						"%s in spec%s, in the bin" % [SP811.integer(int(in_spec.get(crop_id, 0))),
+							", %s square" % SP811.integer(square[crop_id]) if square.has(crop_id) else ""], crop_id)) # [PLACEHOLDER]
 			for group_id: String in GameState.animal_group_ids():
 				var spec: Dictionary = GameState.animal_group(group_id)
 				var gift_id: String = str(spec.get("gift_id", ""))
@@ -285,8 +302,12 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 					by_grade.append("grade %s: %s" % [GaugeSet.GRADES[g], SP811.integer(grades[g])])
 				out.append(_slot("gauge_set", "Gauge block set", SET_TEXT % [SP811.integer(pieces.size()), SP811.integer(GaugeSet.size_count())],
 					", ".join(by_grade), "gauge_block_set"))
-				out.append(_slot("blocks_found", "Blocks dug up", SP811.integer(GameState.found_blocks.size()),
+				out.append(_slot("blocks_found", "Blocks found", SP811.integer(GameState.found_blocks.size()),
 					"Each block fills the next free size", ""))
+				var low_expansion: int = LowExpansionBlocks.count_in(GameState.found_blocks.keys())
+				if low_expansion > 0:
+					out.append(_slot("low_expansion_blocks", LowExpansionBlocks.NAME_TEXT, SP811.integer(low_expansion),
+						LowExpansionBlocks.ABOUT_TEXT, ""))
 		TAB_SUPPLIES:
 			if int(GameState.walk_collectibles.get(GameState.TRACTOR_PART_ID, 0)) > 0:
 				out.append(_slot("tractor_part", "Drive coupling", SP811.integer(int(GameState.walk_collectibles[GameState.TRACTOR_PART_ID])), "For the tractor", ""))
@@ -298,6 +319,9 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 				out.append(_slot("crystal_ore", "Crystal ore", SP811.integer(GameState.crystal_ore), "", ""))
 			if GameState.optical_silk_spools > 0:
 				out.append(_slot("silk", "Optical silk spools", GameState.spool_count_text(), "", "silk_spool"))
+		TAB_FINDS:
+			for held: Dictionary in Notebook.held(GameState, GameState.local_player_id):
+				out.append(_slot(held["id"], held["name"], held["count"], held["detail"], ""))
 	return out
 
 

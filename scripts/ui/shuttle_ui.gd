@@ -23,6 +23,9 @@ var _watch: float = 0.0
 ## The expedition section (zones step 18): its lines, and the Book button with the total it shows.
 var _exp_lines: VBoxContainer
 var _exp_book: Button
+## The day-trip Book buttons by moon, and the lines saying why one is grey.
+var _moon_books: Dictionary[String, Button] = {}
+var _book_why: VBoxContainer
 ## The total the section last showed: what Book sends, so the host can refuse a changed price.
 var _exp_total: int = 0
 class HaulRow:
@@ -34,6 +37,12 @@ class HaulRow:
 
 var _haul_rows: Dictionary[String, HaulRow] = {}
 var _larder_export_button: Button
+## The Orange Seal (slice 436): the button, and the box it opens with a prompt and its choices.
+var _seal_button: Button
+var _seal_box: VBoxContainer
+var _seal_prompt: Label
+var _seal_choices: VBoxContainer
+var _seal_wax: String = ""
 ## Where a booked screen goes; only tests set it (the real swap would change the scene).
 var change_scene: Callable = Callable()
 
@@ -148,8 +157,12 @@ func _ready() -> void:
 		var book: Button = PlanBoardUI._button(Shuttle.text("terminal_book") % Shuttle.moon_name(moon))
 		book.name = "Book_" + moon
 		book.pressed.connect(_on_book.bind(moon))
+		_moon_books[moon] = book
 		books.add_child(book)
 	content.add_child(books)
+	_book_why = VBoxContainer.new()
+	_book_why.name = "BookWhy"
+	content.add_child(_book_why)
 	content.add_child(PlanBoardUI._label(Shuttle.text("terminal_exp_title"), TEAL, 24))
 	_exp_lines = VBoxContainer.new()
 	_exp_lines.name = "ExpeditionLines"
@@ -180,6 +193,24 @@ func _ready() -> void:
 	_larder_export_button.pressed.connect(_on_larder_export)
 	_larder_export_button.hide()
 	content.add_child(_larder_export_button)
+	_seal_button = PlanBoardUI._button(PlayerText.clean(OrangeSeal.line("ui_button")))
+	_seal_button.name = "SealCrate"
+	_seal_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_seal_button.pressed.connect(_on_seal_open)
+	_seal_button.hide()
+	content.add_child(_seal_button)
+	_seal_box = VBoxContainer.new()
+	_seal_box.name = "SealBox"
+	_seal_box.add_theme_constant_override(&"separation", 6)
+	_seal_box.hide()
+	content.add_child(_seal_box)
+	_seal_prompt = PlanBoardUI._label("", TEXT, 20)
+	_seal_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_seal_box.add_child(_seal_prompt)
+	_seal_choices = VBoxContainer.new()
+	_seal_choices.name = "SealChoices"
+	_seal_choices.add_theme_constant_override(&"separation", 6)
+	_seal_box.add_child(_seal_choices)
 	_status = PlanBoardUI._label("", TEXT, 18)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -217,6 +248,7 @@ func open() -> void:
 		return
 	_focus_before = get_viewport().gui_get_focus_owner()
 	_status.text = ""
+	_seal_box.hide()
 	_refresh()
 	show()
 	_close_button.grab_focus()
@@ -261,12 +293,56 @@ func _refresh() -> void:
 		var label: Label = PlanBoardUI._label(line, TEXT, 20)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_lines.add_child(label)
+	_refresh_moon_books()
 	_refresh_expedition(_party_ids.size())
 	for place: String in _haul_rows:
 		_refresh_haul(place, _party_ids.size())
 	if _larder_export_button != null:
-		_larder_export_button.visible = int(GameState.larder_state.get("stage", 0)) == 6
+		var ready_to_fly: bool = int(GameState.larder_state.get("stage", 0)) == 6
+		if not ready_to_fly:
+			_keep_focus_from(_larder_export_button)
+		_larder_export_button.visible = ready_to_fly
 		_larder_export_button.disabled = _busy
+	if _seal_button != null:
+		var offered: bool = OrangeSeal.opens(GameState)
+		if not offered:
+			_keep_focus_from(_seal_button)
+			_keep_focus_from(_seal_box)
+		_seal_button.visible = offered and not _seal_box.visible
+		_seal_button.disabled = _busy
+		if not offered and _seal_box.visible:
+			_seal_box.hide()
+			if not _busy:  # our own press gets its own answer
+				_status.text = PlayerText.clean(OrangeSeal.why_closed(GameState))
+
+
+## `part` is about to be hidden, because somebody else sealed or launched the crate: a pad
+## whose focus is on it moves to Close instead of being left with nothing to steer.
+func _keep_focus_from(part: Control) -> void:
+	if not is_visible_in_tree():
+		return
+	var held: Control = get_viewport().gui_get_focus_owner()
+	if held != null and (held == part or part.is_ancestor_of(held)):
+		_close_button.grab_focus()
+
+
+## A day trip's Book button is grey while its window is closed, and a line says why (as the
+## expedition's does), instead of a lit button that only repeats the window line.
+func _refresh_moon_books() -> void:
+	for child: Node in _book_why.get_children():
+		_book_why.remove_child(child)
+		child.queue_free()
+	for moon: String in _moon_books:
+		var closed: bool = not Shuttle.is_open(moon, GameClock.elapsed_days)
+		var book: Button = _moon_books[moon]
+		book.disabled = closed
+		book.tooltip_text = Shuttle.window_line(moon, GameClock.elapsed_days) if closed else ""
+		if closed:
+			var label: Label = PlanBoardUI._label(PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon)), DIM, 18)
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_book_why.add_child(label)
+			if book.has_focus():
+				_close_button.grab_focus()
 
 
 ## Redraws the expedition section for `people`. A traveller already away sees the away line.
@@ -283,7 +359,7 @@ func _refresh_expedition(people: int) -> void:
 		_exp_lines.add_child(label)
 	_exp_total = int(view["total"])
 	_exp_book.text = Shuttle.text("terminal_exp_book") % SP811.integer(_exp_total)
-	_exp_book.disabled = String(view["problem"]) != ""
+	_grey(_exp_book, String(view["problem"]) != "")
 
 
 ## Redraws the long-haul section (both hauls have hub scenes, so it is always shown).
@@ -304,7 +380,7 @@ func _refresh_haul(place: String, people: int) -> void:
 		row.lines.add_child(label)
 	row.total = int(view["total"])
 	row.book.text = Shuttle.text("terminal_haul_book") % SP811.integer(row.total)
-	row.book.disabled = away or _party_ids.is_empty() or String(view["problem"]) != ""
+	_grey(row.book, away or _party_ids.is_empty() or String(view["problem"]) != "")
 
 
 ## True when the local traveller or anyone in `party` is already away on a trip (the host refuses
@@ -316,6 +392,13 @@ func haul_party_away(party: Array) -> bool:
 		if GameState.shuttle_trips.has(str(id)):
 			return true
 	return false
+
+
+## Greys `book` or lights it again. A greyed button takes no press, so the focus leaves it.
+func _grey(book: Button, off: bool) -> void:
+	if off:
+		_keep_focus_from(book)
+	book.disabled = off
 
 
 ## Books the long haul for the drawn party at the total shown (the host refuses if the price
@@ -391,6 +474,72 @@ func _on_larder_export() -> void:
 	_refresh()
 	if problem == "":
 		close()
+
+
+## "Seal the crate": the jar first when the farm has known both waxes, else straight to the labels.
+func _on_seal_open() -> void:
+	_status.text = ""
+	var waxes: Array[String] = OrangeSeal.waxes(GameState)
+	_seal_wax = waxes[0] if waxes.size() == 1 else ""
+	_seal_button.hide()
+	_seal_box.show()
+	_seal_step(waxes)
+
+
+## Redraws the box's choices for the step it is on, and puts focus on the first.
+func _seal_step(waxes: Array[String]) -> void:
+	for child: Node in _seal_choices.get_children():
+		_seal_choices.remove_child(child)
+		child.queue_free()
+	if _seal_wax == "":
+		_seal_prompt.text = PlayerText.clean(OrangeSeal.line("ui_wax"))
+		for wax: String in waxes:
+			_seal_pick(OrangeSeal.line("ui_" + wax), "Wax_" + wax, _on_seal_wax.bind(wax))
+	else:
+		_seal_prompt.text = PlayerText.clean(OrangeSeal.line("ui_label"))
+		for label: String in OrangeSeal.LABELS:
+			_seal_pick(OrangeSeal.line("ui_" + label), "Label_" + label, _on_seal_label.bind(label))
+	_seal_pick(OrangeSeal.line("ui_back"), "SealBack", _on_seal_back)
+	(_seal_choices.get_child(0) as Control).grab_focus()
+
+
+func _seal_pick(text: String, node_name: String, pressed: Callable) -> void:
+	var button: Button = PlanBoardUI._button(PlayerText.clean(text))
+	button.name = node_name
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.pressed.connect(pressed)
+	_seal_choices.add_child(button)
+
+
+func _on_seal_wax(wax: String) -> void:
+	_seal_wax = wax
+	_seal_step([])
+
+
+func _on_seal_back() -> void:
+	_seal_box.hide()
+	_refresh()
+	_seal_button.grab_focus()
+
+
+## The host decides: "" seals it, Lin's kind answer for the wrong label leaves the box open to try again.
+func _on_seal_label(label: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var problem: String = str(await FarmCommands.request(&"larder_seal", [_seal_wax, label]))
+	_busy = false
+	if not is_inside_tree() or not visible:
+		return  # closed before the host answered: leave the focus where the player is now
+	if problem == "":
+		_status.text = PlayerText.clean(OrangeSeal.line("ui_sealed"))
+		_seal_box.hide()
+		_refresh()
+		_close_button.grab_focus()
+	else:
+		_status.text = PlayerText.clean(problem)
+		if _seal_box.visible:  # not when a friend sealed it first, or after closing and opening again
+			_seal_step([])
 
 
 ## This screen goes to `moon`'s hub, unless it is there or on its way: a guest's screen

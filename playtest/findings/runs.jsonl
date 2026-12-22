@@ -7,3 +7,8 @@
 {"round": 2, "run_id": "r2_20261216-195558", "card": "world-layout", "model": "fable-cli", "count": 3}
 {"round": 2, "run_id": "r2_20261216-195558", "card": "co-op-host", "model": "astra-6.3", "count": 3}
 {"round": 2, "run_id": "r2_20261216-195558", "card": "economy-balance", "model": "sol-6.2", "count": 7}
+{"round": 3, "run_id": "r3_20261222-080000", "card": "casual-relaxer", "model": "cloud", "count": 8}
+{"round": 3, "run_id": "r3_20261222-080000", "card": "story-reader", "model": "cloud", "count": 4}
+{"round": 3, "run_id": "r3_20261222-080000", "card": "ui-readability", "model": "cloud", "count": 7}
+{"round": 3, "run_id": "r3_20261222-080000", "card": "lazy-cheeser", "model": "cloud", "count": 4}
+{"round": 3, "run_id": "r3_20261222-080000", "card": "accessibility", "model": "cloud", "count": 4}

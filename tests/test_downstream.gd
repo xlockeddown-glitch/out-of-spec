@@ -4,6 +4,7 @@ extends "res://tests/coop_farm.gd"
 const HOST: String = GameState.HOST_PLAYER_ID
 const WD1: String = "reference_gauge"
 const WalkersOnFoot: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
+const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 
 
 func _open(farm: GameStateScript, id: String) -> bool:
@@ -102,7 +103,7 @@ func _story(farm: GameStateScript, until: String) -> String:
 func test_the_quests_are_sound_and_every_line_is_there() -> String:
 	var seen: Array[String] = []
 	for quest: Dictionary in QuestEngine.quests():
-		if quest.get("giver", "") != DownstreamCase.NPC:
+		if quest.get("giver", "") != DownstreamCase.NPC or QuestEngine.is_daily(quest):
 			continue
 		seen.append(quest["id"])
 		if QuestEngine.data_problem(quest) != "":
@@ -444,8 +445,9 @@ func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 		var why: String = _story(farm, "the_old_one")
 		if why != "":
 			return why
+		# Every fish in the bag beats any the lake can give, so the Old One is always the worst of them.
 		for i: int in Fishing.BAG_CAP:
-			Fishing.record_catch(farm, HOST, {"species": DownstreamCase.OLD_ONE, "length_cm": 900.0, "weight_kg": 90.0, "stars": 5})
+			Fishing.record_catch(farm, HOST, {"species": DownstreamCase.OLD_ONE, "length_cm": 900.0, "weight_kg": 90.0, "stars": Fishing.MAX_STARS})
 		_walk(HOST, _lake())
 		# One that is let slip leaves the next bite to the Old One.
 		farm.fish_bite(Fishing.WEST_RIVER, HOST)
@@ -458,4 +460,193 @@ func test_the_old_one_bites_until_landed_and_a_full_bag_keeps_it() -> String:
 		if DownstreamCase.old_one_choices(farm, HOST) != (["release", "keep"] as Array[String]):
 			return "A full bag must not lose the Old One."
 		return "" if (farm.fish_bags[HOST][DownstreamCase.OLD_ONE] as Array).size() == Fishing.BAG_CAP else "The bag keeps its limit."
+	)
+
+
+## The host sends its farm; true once the guest has the same story, without joining again.
+func _story_sent(guest: Node) -> bool:
+	var farm: GameStateScript = _host_end.commands.state
+	var copy: GameStateScript = guest.commands.state
+	_now += 1000000
+	_host_sync.tick(_now)
+	return _both(func() -> bool: return copy.downstream_state == farm.downstream_state)
+
+
+func _topic_ids(farm: GameStateScript, who: String) -> Array[String]:
+	var out: Array[String] = []
+	for topic: Dictionary in DownstreamCase.topics(farm, who):
+		out.append(topic.id)
+	return out
+
+
+func test_a_guest_sees_the_water_choice_change_while_playing() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var gid: String = copy.local_player_id
+		RiverPump.wake(farm)
+		var why: String = _story(farm, "in_equals_out")
+		if why != "":
+			return why
+		_plant_done(farm)
+		farm.update_quests()
+		if not _story_sent(guest) or copy.downstream_water_choice != "" or not "farm" in _topic_ids(copy, gid):
+			return "The guest should start with both choices open: %s" % [copy.downstream_state]
+		# What an open talk or plant screen hears on the guest, and what it reads at that moment.
+		var heard: Array[String] = []
+		copy.downstream_changed.connect(func() -> void: heard.append(copy.downstream_water_choice))
+		var joins: Array[int] = [0]
+		_syncs[1].farm_ready.connect(func() -> void: joins[0] += 1)
+		if farm.downstream_water("farm", HOST) != "" or not _story_sent(guest):
+			return "The host's choice should reach the guest: %s" % [copy.downstream_state]
+		var topics: Array[String] = _topic_ids(copy, gid)
+		if heard != (["farm"] as Array[String]) or "farm" in topics or not "colony" in topics:
+			return "The guest should be told of the farm at once: heard %s, may say %s" % [heard, topics]
+		_to_rill(gid)
+		if _works(guest, &"downstream_water", ["colony"]) != "" or farm.downstream_water_choice != "colony" or not _story_sent(guest):
+			return "The guest should change it through the host: %s" % [farm.downstream_state]
+		if not _story_sent(guest) or heard != (["farm", "colony"] as Array[String]):
+			return "The guest should be told once of each change: %s" % [heard]
+		return "" if joins[0] == 0 else "The guest joined again to see it."
+	)
+
+
+## The real farm's own wiring: nothing here calls the handler, only the signal.
+func test_the_farm_itself_hears_that_the_fish_went_back() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var me: String = GameState.local_player_id
+		var bags: Dictionary = {}
+		for who: String in [me, "somebody_else"]:
+			bags[who] = {DownstreamCase.OLD_ONE: [[150.0, 6.0, 8, 901], [160.0, 6.5, 8, 902]]}
+		GameState.fish_bags = bags
+		GameState.downstream_state = DownstreamCase.clean()
+		GameState.downstream_state.old_one = {"player": me, "fish": "f901"}
+		GameState.downstream_state.ending = "release"
+		GameState.downstream_changed.emit()
+		if Fishing.fish_items(GameState, me).size() != 2:
+			return "On the host the signal alone must take no fish."
+		FarmCommands.guest = true
+		GameState.downstream_state.ending = "keep"
+		GameState.downstream_changed.emit()
+		if Fishing.fish_items(GameState, me).size() != 2:
+			return "A kept fish stays in the guest's bag."
+		GameState.downstream_state.ending = "release"
+		GameState.downstream_changed.emit()
+		var left: Array[Dictionary] = Fishing.fish_items(GameState, me)
+		if left.size() != 1 or left[0].id != "f902":
+			return "The guest's bag should lose that one fish when the signal comes: %s" % [left]
+		return "" if Fishing.fish_items(GameState, "somebody_else").size() == 2 else "Nobody else's fish may go."
+	)
+
+
+## Saves the farm (or takes `data`) and opens it again, as the title screen does. "" or why not.
+func _reopen(farm: GameStateScript, data: Dictionary = {}) -> String:
+	var saved: Dictionary = str_to_var(var_to_str(farm.farm_to_dict() if data.is_empty() else data))
+	var problem: String = farm.farm_from_dict(saved)
+	if problem == "":
+		farm.update_quests_on_load()
+	return problem
+
+
+func test_a_save_from_before_the_quests_counts_its_work_and_pays_once() -> String:
+	return _play(func(farm: GameStateScript, _guest: Node) -> String:
+		RiverPump.wake(farm)
+		_log_fish(farm, HOST)
+		_pump_done(farm)
+		_meter_done(farm)
+		_plant_done(farm)
+		farm.river_state.plant.total = 500.0
+		farm.river_state.plant.sent = 200.0
+		farm.update_quests([], false)
+		var old: Dictionary = farm.farm_to_dict()
+		old.erase("downstream_state")
+		for id: String in DownstreamCase.QUESTS:
+			old.quest_state.erase(id)
+			old.quests_known.erase(id)
+		var owed: int = farm.credits
+		var why: String = _reopen(farm, old)
+		if why != "":
+			return "The old save should open: %s" % why
+		if farm.downstream_state.marks != ["fish", "gauge", "pump", "meter", "range", "balance"] or farm.downstream_stage != "fish":
+			return "The load should count the work the farm shows and nothing told to Rick: %s" % [farm.downstream_state]
+		if not _open(farm, "somethings_biting") or farm.quest_state["somethings_biting"]["steps_done"] != ["fish"] or farm.quest_state.has("says_its_fine"):
+			return "The load should offer the first quest alone, with its fish counted."
+		# Each talk is told, then the farm is only ever saved and opened, twice.
+		var told: Array[Array] = [
+			["", "somethings_biting", ["fish"]],
+			["smell", "says_its_fine", []],
+			["panel", "says_its_fine", ["panel"]],
+			["tap", "two_gauges_one_pipe", ["gauge", "pump"]],
+			["pump_told", "bucket_and_stopwatch", ["meter"]],
+			["meter_told", "what_the_panel_heard", ["range"]],
+			["range_told", "in_equals_out", ["balance"]],
+		]
+		var now_open: String = "somethings_biting"
+		for beat: Array in told:
+			_to_rill(HOST)  # Opening a farm forgets where everyone stood.
+			if beat[0] != "" and farm.downstream_talk(beat[0], HOST) != "":
+				return "%s was refused at %s." % [beat[0], farm.downstream_stage]
+			if beat[1] != now_open:
+				owed += int(DataManager.get_record(&"quests", StringName(now_open), "quests")["rewards"]["credits"])
+				now_open = beat[1]
+			for opening: int in 2:
+				why = _reopen(farm)
+				if why != "" or not _open(farm, now_open) or farm.quest_state[now_open]["steps_done"] != beat[2]:
+					return "After '%s', opening %d: '%s', %s should have %s done: %s" % [beat[0], opening + 1, why, now_open, beat[2], farm.quest_state.get(now_open)]
+				if farm.credits != owed:
+					return "After '%s', opening %d: the farm should hold %d CR, not %d." % [beat[0], opening + 1, owed, farm.credits]
+		return "" if not DownstreamCase.has_mark(farm, "delivered") else "Water sent before the quests is not the first water."
+	)
+
+
+func test_the_old_one_keeps_to_the_lake_and_leaves_other_fishing_alone() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		RiverPump.wake(farm)
+		var why: String = _story(farm, "the_old_one")
+		if why != "":
+			return why
+		# From a beginner to one good enough to hook the species by themselves.
+		for level: int in [1, 60]:
+			farm.player_skill_xp[HOST] = {Fishing.SKILL: farm.xp_for_level(level)}
+			for at: Vector3 in WestRiver.LINE:
+				_walk(HOST, Vector2(at.x, at.y))
+				var lake: bool = at.y >= WestRiver.LAKE_Z
+				var usual: Array[String] = Fishing.eligible(Fishing.WEST_RIVER, level, {"night": false, "lake": false})
+				for cast: int in 5:
+					var id: String = str(Fishing.bite(farm, HOST, Fishing.WEST_RIVER).get("species", ""))
+					if (id != DownstreamCase.OLD_ONE) if lake else (not id in usual):
+						return "At level %d by %s, '%s' took the line." % [level, at, id]
+			# Still by the lake: another spot's line is not the lake's.
+			for spot: StringName in Fishing.spot_ids():
+				var here: String = String(spot)
+				if here == Fishing.WEST_RIVER:
+					continue
+				var usual: Array[String] = Fishing.eligible(here, level)
+				for cast: int in 5:
+					var bite: Dictionary = Fishing.bite(farm, HOST, here)
+					if bite.ok == usual.is_empty() or (bite.ok and not bite.species in usual):
+						return "At level %d, %s gave %s." % [level, here, bite]
+		# Where the one who casts stands is what counts, not where a friend does.
+		farm.player_skill_xp.erase(HOST)
+		_walk(HOST, WestRiver.bridge_at())
+		_walk(gid, _lake())
+		if Fishing.bite(farm, HOST, Fishing.WEST_RIVER).species == DownstreamCase.OLD_ONE or Fishing.bite(farm, gid, Fishing.WEST_RIVER).species != DownstreamCase.OLD_ONE:
+			return "Only the player at the lake should meet the Old One."
+		# An ordinary catch upstream is an ordinary catch.
+		var before: Dictionary = farm.downstream_state.duplicate(true)
+		var hooked: Dictionary = farm.fish_bite(Fishing.WEST_RIVER, HOST)
+		if not hooked.ok:
+			return "The bridge should give a bite: %s" % [hooked]
+		farm._fish_bites[HOST]["t"] -= Fishing.MIN_REEL_MSEC
+		var got: Dictionary = farm.fish_reel(900, HOST)
+		if not got.ok or got.species == DownstreamCase.OLD_ONE or farm.downstream_state != before:
+			return "A fish from the bridge should leave the quest waiting: %s, %s" % [got, farm.downstream_state]
+		farm._fish_last_bite.erase(HOST)
+		if _land(farm, HOST).get("species", "") != DownstreamCase.OLD_ONE:
+			return "The lake should still give the Old One."
+		# Landed: the lake is a lake again.
+		for cast: int in 20:
+			if Fishing.bite(farm, gid, Fishing.WEST_RIVER).species == DownstreamCase.OLD_ONE:
+				return "Once landed, the Old One should leave a beginner's line alone."
+		return ""
 	)

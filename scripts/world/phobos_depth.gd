@@ -72,7 +72,7 @@ const ALREADY_WIPED_TEXT: String = "Optics already wiped clean."
 const WIPE_HINT: String = "Wipe stop: clear Phobos dust from lens and encoder"
 const HATCH_UP_HINT: String = "Hatch up to Phobos service tunnel"
 const AMBIENT_HINT: String = "Station deck 1. Click a find to collect, the wipe stop to clear dust, the lift to go down, or the hatch to climb up."
-const LIFT_DOWN_HINT: String = "Lift down to Station deck 2"
+const LIFT_DOWN_HINT: String = "Lift down to Station deck 2: the old crew's workrooms"
 const TOO_FAR_TEXT: String = "Move closer."
 
 
@@ -186,6 +186,16 @@ static func find_in(layout_data: Dictionary, find_id_text: String) -> Dictionary
 	return {}
 
 
+## The id of the find of this layout that also holds a low-expansion gauge block
+## today, or "" (LowExpansionBlocks). Not part of the layout and never shown before
+## the find is taken.
+static func block_find_id(world_seed: int, layout_data: Dictionary) -> String:
+	var ids: Array[String] = []
+	for find: Dictionary in layout_data["finds"]:
+		ids.append(str(find["id"]))
+	return LowExpansionBlocks.holder(world_seed, ZONE, DEPTH, int(layout_data["day"]), ids)
+
+
 static func is_valid_find_id(text: String) -> bool:
 	for index: int in MAX_FINDS:
 		if text == find_id(index):
@@ -240,6 +250,7 @@ static func with_taken(taken: Dictionary, day: int, find_id_text: String) -> Dic
 
 
 ## Why a saved `phobos_finds_taken` cannot load, or "". Shape only: past days drop on load.
+## It holds both decks' finds: d1_* from here and d2_* from PhobosDepth2.
 static func taken_problem(taken: Variant) -> String:
 	if not taken is Dictionary:
 		return "'phobos_finds_taken' must be a dictionary."
@@ -252,7 +263,7 @@ static func taken_problem(taken: Variant) -> String:
 		return "'phobos_finds_taken' is not a day and its taken finds."
 	var seen: Array[String] = []
 	for id: Variant in ids:
-		if not id is String or not is_valid_find_id(id) or id in seen:
+		if not id is String or not (is_valid_find_id(id) or PhobosDepth2.is_valid_find_id(id)) or id in seen:
 			return "'phobos_finds_taken' holds a find id that is not valid or is repeated."
 		seen.append(id)
 	return ""

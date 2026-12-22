@@ -23,6 +23,7 @@ const SHOWN_BY: Dictionary = {
 	&"molt_changed": ["dome_species_id", "molt_progress", "molt_stage", "exuvia_until_day"],
 	&"substrates_changed": ["substrate_stock", "tank_substrates"],
 	&"enclosures_changed": ["enclosures", "enclosure_origins"],
+	&"pairing_changed": ["pairing_state"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
 	&"moon_finds_changed": ["moon_finds_taken"],
@@ -40,7 +41,7 @@ const SHOWN_BY: Dictionary = {
 	&"test_pod_changed": ["test_pod"],
 	&"deimos_crates_changed": ["deimos_crates_opened"],
 	&"silk_changed": ["optical_silk_spools", "_spool_species", "_spool_damaged"],
-	&"relay_changed": ["relay_slotted", "slotted_spool_species", "slotted_spool_damaged"],
+	&"relay_changed": ["relay_slotted", "slotted_spool_species", "slotted_spool_damaged", "slotted_spool_fade_pct"],
 	&"credits_changed": ["credits"],
 	&"drop_pod_changed": ["drop_pod_present"],
 	&"ore_changed": ["crystal_ore"],
@@ -48,12 +49,12 @@ const SHOWN_BY: Dictionary = {
 	&"upgrades_changed": ["has_wide_treads", "has_ice_studs", "owned_standards", "tier1_unlocked", "traceable_lab"],
 	&"oirm_changed": ["at_oirm", "oirm_trips", "certificate_log", "suspect_units", "_untraceable_since_cal", "ice_cores_held", "deep_ice_cores_held", "master_audit_passed", "master_audit", "last_interlock_override_day", "intrinsic_standard", "audit_held_day"],
 	&"credibility_changed": ["credibility", "_best_band", "contract_state", "contract_run"],
-	&"drift_exposure_changed": ["exposure_tier", "exposure_calm_mornings"],
+	&"drift_exposure_changed": ["exposure_tier", "exposure_calm_mornings", "tagged_instruments"],
 	&"crops_changed": ["plantings", "harvest_bin"],
 	&"animals_changed": ["feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day"],
 	&"jobs_changed": ["job_board", "active_jobs", "job_log", "_board_day"],
 	&"lab_changed": ["lab_size", "lab_areas", "lab_areas_paid", "lab_build", "lab_layout"],
-	&"robots_changed": ["robots"],
+	&"robots_changed": ["robots", "robot_proposals"],
 	&"terrain_changed": ["dug"],
 	&"pit_seep_changed": ["pit_seep"],
 	&"boulders_changed": ["boulder_hits"],
@@ -88,18 +89,34 @@ const SHOWN_BY: Dictionary = {
 	&"loadouts_changed": ["player_loadouts"],
 	&"larder_changed": ["larder_state"],
 	&"maybe_changed": ["maybe_state", "maybe_ending", "maybe_holder"],
+	&"hygro_changed": ["hygro_state"],
+	&"survey_changed": ["survey_state"],
 	&"claim_changed": ["claim_state"],
-	&"well_changed": ["well_state"],
+	&"well_changed": ["well_state", "well_crew"],
 	&"river_changed": ["river_state"],
 	&"downstream_changed": ["downstream_state"],
+	&"short_changed": ["short_state"],
+	&"old_std_changed": ["old_std_state"],
+	&"chet_changed": ["chet_state"],
+	&"hut_changed": ["hut_state", "hut_holder"],
+	&"recal_changed": ["recal_state"],
 	&"marmalade_changed": ["marmalade_state"],
+	&"door_changed": ["door_state"],
+	&"transfer_changed": ["transfer_state"],
+	&"credential_changed": ["credential_state"],
+	&"coffee_book_changed": ["coffee_book"],
+	&"groundfall_changed": ["groundfall_state"],
+	&"sticks_changed": ["sticks_state"],
+	&"certainty_changed": ["certainty_state"],
+	&"quiet_changed": ["quiet_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],
+	&"vent_spider_changed": ["vent_spider_lost_day", "pack_wrapped"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -116,11 +133,20 @@ static func capture(farm: Node = GameState) -> PackedByteArray:
 	SaveGame.saving.emit()  # rovers say where they are
 	var snapshot: Dictionary = farm.farm_to_dict()
 	snapshot["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
+	snapshot["hut_holder"] = farm.hut_holder
+	snapshot["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
 	snapshot.erase("claim_secret")
+	snapshot.erase("hygro_secret")  # What the old hygrometer hides is the host's alone.
+	snapshot.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
 	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
 	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	snapshot.erase("marmalade_secret")
+	snapshot.erase("old_std_secret")  # The old standards' true errors are the host's alone.
+	snapshot.erase("chet_secret")  # How far off Chet's eye is, and what is in his drum, are the host's alone.
+	snapshot.erase("credential_secret")  # What Sora-7's torque capsule really is (slice 448).
+	snapshot.erase("hut_secret")  # So is everything in his hut that nobody has measured yet.
+	snapshot.erase("door_secret")  # The dome door's true leak is the host's alone (slice 405).
 	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
 	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
 	if bytes.size() > MAX_BYTES:
@@ -196,6 +222,8 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 		return got["problem"]
 	var before: Dictionary = farm.farm_to_dict()
 	before["maybe_holder"] = farm.maybe_holder
+	before["hut_holder"] = farm.hut_holder
+	before["well_crew"] = (farm.well_crew as Dictionary).duplicate()
 	# Compare the guest's live table even if a clock packet already advanced its day.
 	before["_debris_judged"] = farm.get("_debris_judged")
 	var bad_air_before: Dictionary = farm.bad_air_until.duplicate(true)
@@ -229,7 +257,11 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 		return { "problem": CoopSession.REASONS["version"] }
 	if not got["data"]["farm"].get("maybe_holder", "") is String:
 		return { "problem": "The host sent a bad bench holder." }  # [PLACEHOLDER]
+	if not got["data"]["farm"].get("hut_holder", "") is String:
+		return { "problem": "The host sent a bad hut shift." }  # [PLACEHOLDER]
 	var problem: String = _clock_problem(got["data"]["clock"])
+	if problem == "":
+		problem = WellRig.crew_problem(got["data"]["farm"].get("well_crew", {}))
 	return got if problem == "" else { "problem": problem }
 
 

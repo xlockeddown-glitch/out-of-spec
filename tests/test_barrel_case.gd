@@ -246,6 +246,33 @@ func test_weight_span_pump_and_tank_guards() -> String:
 	)
 
 
+## Retuning during pumping cannot push the reading past full: the weight and the pump refuse each other,
+## so no run of jobs reaches a state the load check refuses. Random runs, every state checked.
+func test_no_run_of_jobs_reaches_a_state_the_load_check_refuses() -> String:
+	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 435
+		for run: int in 40:
+			_up(farm, walkers, dice.randi_range(-12, 12))
+			for step: int in 60:
+				var job: int = dice.randi_range(0, 6)
+				match job:
+					0: farm.barrel_weight(dice.randf() < 0.6)
+					1: farm.barrel_span(dice.randi_range(-30, 30))
+					2: farm.barrel_pump(dice.randf() < 0.6)
+					3, 4: farm.barrel_wait()
+					5: farm.barrel_drain()
+					6: farm.barrel_sell()
+				var why: String = BarrelCase.problem(farm.barrel_state)
+				if why != "":
+					return "Run %d step %d (job %d) left a state the load check refuses: %s" % [run, step, job, why]
+				var back: String = _reload(farm)
+				if back != "":
+					return "Run %d step %d (job %d) saved a farm that would not load: %s" % [run, step, job, back]
+		return ""
+	)
+
+
 func _pump_to_stop(farm: GameStateScript) -> String:
 	if not farm.barrel_pump(true).ok:
 		return "Could not start the pump."

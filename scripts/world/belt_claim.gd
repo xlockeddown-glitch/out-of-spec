@@ -81,6 +81,10 @@ func _moon() -> String:
 	return BeltDepth.ZONE
 
 
+func _room() -> String:
+	return CoopWalkers.moon_room(BeltDepth.ZONE, local_depth)
+
+
 func _title() -> String:
 	return Shuttle.text("belt_hub_title")
 
@@ -116,6 +120,7 @@ func _build_walker() -> void:
 	camera.target = drift
 	add_child(camera)
 	camera.current = true
+	MoonWalkers.join(self, _room, drift, _suit)
 	GameState.belt_finds_changed.connect(_show_samples)
 	GameState.floaters_changed.connect(_show_hazards)
 	GameState.lifts_changed.connect(_show_hazards)

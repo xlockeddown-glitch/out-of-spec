@@ -2,8 +2,8 @@ class_name PhobosDeep2
 extends Node3D
 ## Phobos depth 2 ("Station deck 2", slice 270): rooms under Station deck 1, built from
 ## boxes (no art files, palette constants only), laid out from PhobosDepth2.layout(world_seed,
-## day), reseeded at 06:00. Walkable and lit, nothing to collect. Presence stays at depth 1:
-## this scene never calls enter/leave_phobos_deep and sets nothing in GameState.
+## day), reseeded at 06:00. Its finds look like deck 1's and are taken the same way, through
+## the host. Presence stays at depth 1: this scene never calls enter/leave_phobos_deep.
 
 const SCENE_PATH: String = "res://scenes/phobos_deep2.tscn"
 const GRACE_S: float = PhobosHub.GRACE_S
@@ -12,7 +12,11 @@ const TOAST_SECONDS: float = PhobosHub.TOAST_SECONDS
 var walker: PhobosWalker
 var camera: IsoCamera
 var lift_up_click: Clickable
+var find_clicks: Array[Clickable] = []
+var find_nodes: Array[Node3D] = []
+var find_ids: Array[String] = []
 var layout_data: Dictionary = {}
+var dusty: bool = true
 var lamps: Array[OmniLight3D] = []
 
 var _deck_root: Node3D
@@ -24,6 +28,7 @@ var _seen_trip: bool = false
 var _since_s: float = 0.0
 var _leaving: bool = false
 var _asking: bool = false
+var _busy: bool = false
 ## Where scene swaps go; only tests set it (the real swap calls SceneSwitcher.go_to).
 var change_scene: Callable = Callable()
 
@@ -35,14 +40,20 @@ func _ready() -> void:
 	_build_walker()
 	_build_hud()
 	GameState.shuttle_trips_changed.connect(_on_trips_changed)
+	GameState.phobos_finds_changed.connect(_show_finds)
 	GameState.loadouts_changed.connect(_dress_walker)
 	GameState.phone_message.connect(_toast)
 	_seen_trip = _has_trip()
+	dusty = PhobosDeep.carried_dusty if FarmCommands.guest else GameState.is_phobos_dusty(GameState.local_player_id)
+	if dusty and _seen_trip:
+		_toast(PhobosDepth2.DUSTY_TEXT)
 
 
 func _exit_tree() -> void:
 	if GameState.shuttle_trips_changed.is_connected(_on_trips_changed):
 		GameState.shuttle_trips_changed.disconnect(_on_trips_changed)
+	if GameState.phobos_finds_changed.is_connected(_show_finds):
+		GameState.phobos_finds_changed.disconnect(_show_finds)
 	if GameState.loadouts_changed.is_connected(_dress_walker):
 		GameState.loadouts_changed.disconnect(_dress_walker)
 	if GameState.phone_message.is_connected(_toast):
@@ -62,7 +73,9 @@ func _process(delta: float) -> void:
 		_build_deck(day)
 		if walker != null:
 			walker.position = PhobosDepth2.cell_to_world(PhobosDepth2.START_CELL)
-	_clock.text = "%s   %s CR   %s" % [GameClock.format_now(), SP811.integer(GameState.credits), PhobosDepth2.TITLE_TEXT]
+	if not FarmCommands.guest:
+		dusty = GameState.is_phobos_dusty(GameState.local_player_id)
+	_clock.text = "%s   %s CR   %s   [%s]" % [GameClock.format_now(), SP811.integer(GameState.credits), PhobosDepth2.TITLE_TEXT, "DUSTY" if dusty else "CLEAN"]
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
@@ -157,6 +170,9 @@ func _build_deck(day: int) -> void:
 	if _deck_root != null and is_instance_valid(_deck_root):
 		_deck_root.get_parent().remove_child(_deck_root)
 		_deck_root.free()
+	find_clicks.clear()
+	find_nodes.clear()
+	find_ids.clear()
 
 	_built_day = day
 	layout_data = PhobosDepth2.layout(GameState.world_seed, day)
@@ -208,6 +224,26 @@ func _build_deck(day: int) -> void:
 
 	lift_up_click = _build_lift_up(PhobosDepth2.cell_to_world(PhobosDepth2.LIFT_CELL))
 	lift_up_click.clicked.connect(_on_lift_up)
+	_build_finds(day)
+
+
+func _build_finds(day: int) -> void:
+	var group := Node3D.new()
+	group.name = "Finds"
+	_deck_root.add_child(group)
+	for find: Dictionary in layout_data["finds"]:
+		var fid: String = str(find["id"])
+		var kind: String = str(find["kind"])
+		var at: Vector3 = PhobosDepth2.cell_to_world(find["cell"])
+		var prop: Node3D = PhobosDeep.find_prop(fid, kind, at)
+		group.add_child(prop)
+		var click: Clickable = PhobosDeep.find_click(fid, kind, at)
+		click.clicked.connect(_on_find_clicked.bind(at, find, day))
+		group.add_child(click)
+		find_nodes.append(prop)
+		find_clicks.append(click)
+		find_ids.append(fid)
+	_show_finds()
 
 
 func _touches_floor(grid: PackedStringArray, cell: Vector2i) -> bool:
@@ -259,6 +295,7 @@ func _build_walker() -> void:
 	_dress_walker()
 	camera.target = walker
 	camera.current = true
+	MoonWalkers.join(self, func() -> String: return CoopWalkers.MOON_DECK_2, walker, walker.model)
 
 
 func _dress_walker() -> void:
@@ -286,6 +323,7 @@ func _build_hud() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_hint)
+	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
 
 
 # --- Use ------------------------------------------------------------------------
@@ -304,6 +342,32 @@ func _on_lift_up() -> void:
 	_leaving = true
 	PhobosDeep.arrive_at_lift = true
 	_swap_to(PhobosDeep.SCENE_PATH)
+
+
+## The host pays; the text names an amount only when the wallet moved by one this find can give.
+func _on_find_clicked(at: Vector3, find: Dictionary, layout_day: int) -> void:
+	if _busy or not _near(at):
+		return
+	_busy = true
+	var before_cr: int = GameState.credits
+	var problem: Variant = await FarmCommands.request(&"take_phobos_find", [str(find["id"]), layout_day])
+	_busy = false
+	if not is_inside_tree():
+		return
+	if str(problem) != "":
+		_toast(str(problem))
+		return
+	_toast(PhobosDepth2.taken_text(str(find["kind"]), GameState.credits - before_cr, int(find["note"])))
+
+
+func _show_finds() -> void:
+	var taken: Array[String] = GameState.phobos_finds_taken_today()
+	for i: int in find_nodes.size():
+		var gone: bool = find_ids[i] in taken
+		find_nodes[i].visible = not gone
+		find_clicks[i].visible = not gone
+		find_clicks[i].enabled = not gone
+		find_clicks[i].collision_layer = 0 if gone else 8
 
 
 func _toast(text: String) -> void:

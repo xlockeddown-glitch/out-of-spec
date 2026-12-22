@@ -35,7 +35,7 @@ const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contra
 ## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
 ## that counts towards it. So a host's phone and a joining guest's say the same.
 const EXPOSURE_SIGNALS: Array[StringName] = [&"drift_exposure_changed", &"farm_loaded", &"rovers_changed",
-	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed"]
+	&"enclosures_changed", &"crops_changed", &"robots_changed", &"upgrades_changed", &"oirm_changed", &"quests_changed", &"certainty_changed"]
 const EXPOSURE_TERM: String = "DRIFT: how much of the farm rests on instruments that are overdue or recalled."
 ## Tallest the job list grows before it scrolls, px.
 const JOBS_MAX_HEIGHT: float = 130.0 # before PHONE_SCALE; [PLACEHOLDER] five offers scroll
@@ -69,6 +69,10 @@ var _loom_button: Button
 ## Lab credibility band, a row under the clock, built in code.
 var _credibility_label: Label
 var _exposure_label: Label
+## What Certainty Plus says, over the exposure line and never in place of it.
+var _certainty_label: Label
+## The Long Recal's one line (RecoveryChain.phone_text), under Drift Exposure; hidden with none.
+var _recal_label: Label
 ## The pinned open quest's title and current step under the clock row; hidden when none.
 var _pinned_label: Label
 ## The molt, once Husbandry shows it on the phone; hidden until then.
@@ -107,6 +111,8 @@ var _chip_styles: Dictionary[Color, StyleBoxFlat] = {}
 @onready var _lag_label: Label = %LagLabel
 @onready var _speed_label: Label = %SpeedLabel
 @onready var _drift_value: Label = %DriftValue
+## What set_drift was last given, so a tag coming off shows it again.
+var _drift_shown: Array = []
 @onready var _tolerance_label: Label = %ToleranceLabel
 @onready var _status_label: Label = %StatusLabel
 @onready var _zero_button: Button = %ZeroButton
@@ -187,6 +193,14 @@ static func scaled_font(base: int) -> int:
 	return roundi(base * PHONE_SCALE)
 
 
+## Gives a key its text size at the phone's scale. The keys' pixel font draws nothing this
+## small, so such a key takes the plain font instead.
+static func _size_key(key: Button, base: int) -> void:
+	key.add_theme_font_size_override(&"font_size", scaled_font(base))
+	if not ScopeTheme.display_font_shows(scaled_font(base)):
+		key.add_theme_font_override(&"font", ScopeTheme.body_font())
+
+
 func _ready() -> void:
 	anchor_left = LEFT_ANCHOR
 	theme = ScopeTheme.theme()
@@ -205,6 +219,10 @@ func _ready() -> void:
 	_slot_spool_button.size_flags_stretch_ratio = 1.35
 	for button: Button in [_slot_spool_button, _wrap_encoder_button]:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# The pixel font is too wide for the spool and dome keys to share a row on one
+	# line each, so that pair keeps the plain font.
+	for button: Button in [_slot_spool_button, _dome_button]:
+		button.add_theme_font_override(&"font", ThemeDB.fallback_font)
 	_drift_value.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tolerance_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_tolerance_label.tooltip_text = MPE_TERM + "\n" + ACCEPT_TERM
@@ -217,7 +235,7 @@ func _ready() -> void:
 	_loom_button.focus_mode = Control.FOCUS_NONE
 	_loom_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_loom_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_loom_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_loom_button, 15)
 	_loom_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_loom_button.pressed.connect(func() -> void: loom_pressed.emit())
 	var action_row: Node = _dome_button.get_parent()
@@ -229,7 +247,7 @@ func _ready() -> void:
 	_wheels_button.focus_mode = Control.FOCUS_NONE
 	_wheels_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_wheels_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_wheels_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_wheels_button, 15)
 	_wheels_button.pressed.connect(func() -> void: wheel_service_pressed.emit())
 	_bram_panel.add_child(_wheels_button)
 	_fuel_can_button = Button.new()
@@ -237,7 +255,7 @@ func _ready() -> void:
 	_fuel_can_button.focus_mode = Control.FOCUS_NONE
 	_fuel_can_button.theme_type_variation = ScopeTheme.PHONE_KEY
 	_fuel_can_button.custom_minimum_size = Vector2(0, scaled(40.0))
-	_fuel_can_button.add_theme_font_size_override("font_size", scaled_font(15))
+	_size_key(_fuel_can_button, 15)
 	_fuel_can_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fuel_can_button.pressed.connect(func() -> void: fuel_can_pressed.emit())
 	_fuel_can_button.hide()
@@ -248,7 +266,7 @@ func _ready() -> void:
 		talk.text = "Talk to " + str(NpcMoods.definition(npc_id)["name"])
 		talk.theme_type_variation = ScopeTheme.PHONE_KEY
 		talk.custom_minimum_size.y = scaled(40.0)
-		talk.add_theme_font_size_override("font_size", scaled_font(15))
+		_size_key(talk, 15)
 		talk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		talk.focus_mode = Control.FOCUS_NONE
 		talk.pressed.connect(func() -> void: ConversationUI.open_for(self, npc_id))
@@ -289,6 +307,9 @@ func _ready() -> void:
 	_fuel_label.name = "FuelLabel"
 	_fuel_label.text = "FUEL  --"
 	_battery_label.add_sibling(_fuel_label)
+	var reading_font: Font = ScopeTheme.display_font()
+	for reading: Label in [_drift_value, _lag_label, _speed_label, _battery_label, _fuel_label]:
+		reading.add_theme_font_override(&"font", reading_font)
 	_lights_label = _credibility_label.duplicate()
 	_lights_label.name = "LightsLabel"
 	_lights_label.hide()
@@ -305,6 +326,17 @@ func _ready() -> void:
 	_exposure_label.name = "ExposureLabel"
 	_exposure_label.tooltip_text = EXPOSURE_TERM
 	_credibility_label.add_sibling(_exposure_label)
+	_certainty_label = _credibility_label.duplicate()
+	_certainty_label.name = "CertaintyLabel"
+	_certainty_label.tooltip_text = CertaintyCase.line("phone_term")
+	_certainty_label.add_theme_color_override(&"font_color", CertaintyUI.GREEN)
+	_certainty_label.hide()
+	_credibility_label.add_sibling(_certainty_label)
+	_recal_label = _credibility_label.duplicate()
+	_recal_label.name = "LongRecalLabel"
+	_recal_label.tooltip_text = ""
+	_recal_label.hide()
+	_exposure_label.add_sibling(_recal_label)
 	_jobs_box = VBoxContainer.new()
 	_jobs_box.name = "JobsBox"
 	_jobs_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -328,6 +360,7 @@ func _ready() -> void:
 	GameState.credibility_changed.connect(_on_credibility_changed)
 	for shown: StringName in EXPOSURE_SIGNALS:
 		GameState.connect(shown, _refresh_exposure)
+	GameState.recal_changed.connect(_refresh_exposure)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
 	GameState.farm_loaded.connect(_refresh_pinned)
 	GameState.farm_loaded.connect(_refresh_loom)
@@ -350,6 +383,8 @@ func _exit_tree() -> void:
 	for shown: StringName in EXPOSURE_SIGNALS:
 		if GameState.is_connected(shown, _refresh_exposure):
 			GameState.disconnect(shown, _refresh_exposure)
+	if GameState.recal_changed.is_connected(_refresh_exposure):
+		GameState.recal_changed.disconnect(_refresh_exposure)
 	if GameState.calibration_recorded.is_connected(_on_calibration_recorded):
 		GameState.calibration_recorded.disconnect(_on_calibration_recorded)
 	if GameState.farm_loaded.is_connected(_refresh_pinned):
@@ -445,7 +480,7 @@ func _card_the_drift() -> void:
 	var chip := PanelContainer.new()
 	chip.name = "StatusChip"
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for state_color: Color in [COLOR_OK, COLOR_WARN, COLOR_FAIL]:
+	for state_color: Color in [COLOR_OK, COLOR_WARN, COLOR_FAIL, ScopeTheme.INK_MUTED]:
 		_chip_styles[state_color] = _chip_style(state_color)
 	chip.add_theme_stylebox_override(&"panel", _chip_styles[COLOR_OK])
 	for node: Node in [first, _drift_value, _status_label, _tolerance_label, _zero_button]:
@@ -573,6 +608,12 @@ func set_battery(charge: float) -> void:
 	_battery_label.show()
 
 
+## Slice 443: ENTER DOME is gray while the airlock would refuse, as for someone on foot.
+func set_dome_usable(usable: bool) -> void:
+	if _dome_button.disabled == usable:
+		_dome_button.disabled = not usable
+
+
 ## No rover here to read.
 func set_battery_away() -> void:
 	_battery_label.text = "BATTERY  --"
@@ -580,6 +621,10 @@ func set_battery_away() -> void:
 
 
 func set_fuel(liters: float, with_can: bool = false) -> void:
+	if GameState.is_tagged(GameState.FUEL_GAUGE_ID):
+		set_fuel_away()
+		_fuel_label.show()
+		return
 	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
 	if gauge != null and gauge.is_overdue(GameClock.get_day_index()):
@@ -613,6 +658,11 @@ func set_rover_away() -> void:
 
 ## band is a DriftingSensor.Band value.
 func set_drift(drift_deg: float, band: int) -> void:
+	_drift_shown = [drift_deg, band]
+	if GameState.is_tagged(GameState.STEERING_ID):
+		_drift_value.text = TagOut.NO_READING
+		_set_status(TagOut.TAG, ScopeTheme.INK_MUTED)
+		return
 	_drift_value.text = SP811.signed(drift_deg) + "°"
 	match band:
 		DriftingSensor.Band.IN_BAND:
@@ -623,9 +673,12 @@ func set_drift(drift_deg: float, band: int) -> void:
 			_set_status("OUT OF TOLERANCE", COLOR_FAIL)
 
 
-func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gossamer: String = "", gossamer_up: bool = true) -> void:
+func set_relay(slotted: bool, damaged: bool, spools: String, can_slot: bool, gossamer: String = "", gossamer_up: bool = true, silk_word: String = "") -> void:
 	var base: String = "RELAY: STOCK TRANSCEIVER" if not slotted \
 			else "RELAY: DAMAGED SILK" if damaged else "RELAY: OPTICAL SILK"
+	# The same word the dome's panel and the loom use: "tired" or "nearly spent" once it has faded.
+	if slotted and silk_word in ["tired", "nearly spent"]:
+		base += ", " + silk_word.to_upper()
 	_relay_status_label.text = base if gossamer == "" else "%s · %s" % [base, gossamer]
 	var color: Color = ScopeTheme.INK_MUTED if not slotted else COLOR_WARN if damaged else ScopeTheme.TEAL
 	if gossamer != "" and not gossamer_up:
@@ -697,7 +750,17 @@ func _on_calibration_recorded(_record: Dictionary) -> void:
 
 
 func _refresh_exposure() -> void:
+	_certainty_label.visible = GameState.certainty_stage == "subscribed"
+	if _certainty_label.visible:
+		_certainty_label.text = PlayerText.glue(CertaintyCase.line("phone_label") % [
+			CertaintyCase.counted("count", CertaintyCase.stickered(GameState).size()), SP811.integer(CertaintyCase.price())])
 	set_exposure(GameState.exposure_text())
+	var recal: String = RecoveryChain.phone_text(GameState)
+	_recal_label.visible = recal != ""
+	_recal_label.text = PlayerText.glue(recal)
+	# The same signal brings a tag going on or off.
+	if not _drift_shown.is_empty():
+		set_drift(_drift_shown[0], _drift_shown[1])
 
 
 ## Drift Exposure's tier and number (GameState.exposure_text()), under the credibility band.
@@ -832,7 +895,7 @@ func show_standards(offers: Array[Dictionary], note: String) -> void:
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.custom_minimum_size = Vector2(0, scaled(40.0))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", scaled_font(15))
+		_size_key(button, 15)
 		var id: String = str(offer["id"])
 		button.pressed.connect(func() -> void: buy_standard_pressed.emit(id))
 		_standards_box.add_child(button)
@@ -879,7 +942,7 @@ func show_jobs(active: PackedStringArray, offers: Array[Dictionary], note: Strin
 		button.focus_mode = Control.FOCUS_NONE
 		button.theme_type_variation = ScopeTheme.PHONE_KEY
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", scaled_font(13))
+		_size_key(button, 13)
 		var index: int = i
 		button.pressed.connect(func() -> void: accept_job_pressed.emit(index))
 		_jobs_box.add_child(button)

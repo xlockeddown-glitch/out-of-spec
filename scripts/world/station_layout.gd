@@ -12,6 +12,10 @@ const MIGRATE_REACH_M: float = 6.0
 ## Not a constant anywhere else: main_farm.tscn's FieldCalPad node, and Bram's bay in data/farm_stops.json.
 const FIELD_CAL_PAD := Vector2(13.5, 15.0)
 const BRAM_BAY_STOP: String = "bram_bay"
+## Which Way: main_farm.tscn's SoilProbeModel, and dry ground on the near shore to fish from [PLACEHOLDER].
+const SOIL_PROBE_AT := Vector2(-7.8, 12.5)
+const RIVER_BANK_AT := Vector2(-40.0, 20.0)
+const LAKE_SHORE_AT := Vector2(-64.0, 57.0)
 ## A plaza row with no radius_m gets this one (metres); every reader goes through plaza_radius().
 const DEFAULT_PLAZA_RADIUS_M: float = 6.0
 
@@ -142,6 +146,43 @@ static func site_at(id: String) -> Vector2:
 			return Vector2(GameState.OLYMPUS_PAD.x, GameState.OLYMPUS_PAD.z)
 		"polar_pad":
 			return Vector2(GameState.POLAR_PAD.x, GameState.POLAR_PAD.z)
+		# Which Way: spots only a pinned quest's arrow asks for. No district lists them.
+		"soil_probe":
+			return SOIL_PROBE_AT
+		"roz_claim":
+			return ClaimCase.CENTER
+		"claim_puddle":
+			return ClaimCase.PUDDLE_AT
+		"claim_board":
+			return ClaimCase.BOARD_AT
+		"buying_meter":
+			return ShortCase.SPOT
+		"laundry_pod":
+			return GroundfallCase.HATCH_AT
+		"camp_radio":
+			return RingCase.RADIO_AT
+		"camp_table":
+			return VoteCase.TABLE_AT
+		"b_shift_hatch":
+			return SticksCase.HATCH_AT
+		"cold_bridge":
+			return BridgeCase.spot(GameState)
+		"quiet_house_door":
+			return QuietCase.HATCH_AT
+		"on_behalf_next":
+			return OnBehalfCase.next_spot(GameState)
+		"river_bank":
+			return RIVER_BANK_AT
+		"lake_shore":
+			return LAKE_SHORE_AT
+		"river_pump":
+			return RiverPump.PUMP_AT
+		"flow_meter":
+			return RiverPump.METER_AT
+		"plant_panel":
+			return WaterPlant.PANEL_AT
+		"plant_tank":
+			return WaterPlant.TANK_AT
 	return Vector2.INF
 
 

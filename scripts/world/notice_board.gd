@@ -17,12 +17,20 @@ const ROVER_HALF_DIAGONAL_M: float = 1.44
 ## pad's corners (4.95 m from the middle) plus the rover's half-diagonal, so a rover
 ## touching a corner (6.39 m out) is in reach.
 const REACH_M: float = 6.5
+## How near a walker must stand to read the board, in metres [PLACEHOLDER]: in front of it,
+## inside the pad (3.5 m from the middle to an edge). The host adds HOST_REACH_SLACK_M.
+const FOOT_REACH_M: float = 3.5
 ## What the host allows beyond REACH_M [PLACEHOLDER]: a guest's pose lags a little
 ## (unreliable drive poses) and a passenger's runs ahead, so a fair press is kept.
 const HOST_REACH_SLACK_M: float = 1.5
 ## The pad round the board that shows the prompt: centred on the board, so a rover
 ## drives up to it from the farm side as well as from behind.
 const PAD_SIZE := Vector3(7.0, 3.0, 7.0)
+
+
+## True if a walker at `at` (x, z) stands near enough in front of the board to read it, with `slack` m to spare.
+static func foot_near(at: Vector2, slack: float = 0.0) -> bool:
+	return at.is_finite() and Vector2(FARM_POSITION.x, FARM_POSITION.z).distance_to(at) <= FOOT_REACH_M + slack
 
 
 ## True if a rover at `at` is near enough to the farm board to read it.
@@ -51,6 +59,8 @@ static func lines(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 				continue
 			var gates: Variant = quest.get("gates", {})
 			var level: int = int(gates.get("lab_level", 0)) if gates is Dictionary else 0
+			if level == 0 and gates is Dictionary and gates.has("lab_gate"):
+				level = GameState.lab_gate_level(str(gates["lab_gate"]))  # a permit is a lab level too
 			out.append("BOARD: %s. Not offered yet%s." % [title, " (lab level %d)" % level if level > 0 else ""])
 		elif int(entry.get("done", -1)) >= 0:
 			out.append("BOARD: %s. Done." % title)

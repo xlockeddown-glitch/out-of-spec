@@ -280,9 +280,8 @@ func test_kinds_and_grades_follow_the_data() -> String:
 
 
 func test_only_these_zones_and_generic_roll() -> String:
-	for zone: String in ["asteroid_belt", "outer_moons"]:
-		if not ZoneScatter.zone_props(zone, 0, 7, 0).is_empty():
-			return "zone_props put scatter in %s (not wired)" % zone
+	if not ZoneScatter.zone_props("outer_moons", 0, 7, 0).is_empty():
+		return "zone_props put scatter in outer_moons (not wired)"
 	# The generic roll works on any cells: a small square of open deck for a moon.
 	var cells: Array[Vector2i] = []
 	for y: int in 10:
