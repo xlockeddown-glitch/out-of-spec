@@ -46,6 +46,12 @@ func _entries() -> Array[Dictionary]:
 	return DataManager.get_records(HandbookUI.TABLE, "entries")
 
 
+## The pages about measuring, whose farm line comes from a calibration record. The tarantulas' come
+## from SpiderCare (tests/test_spider_care.gd).
+func _measuring() -> Array[Dictionary]:
+	return _entries().filter(func(entry: Dictionary) -> bool: return entry.get("record") != "care")
+
+
 func _entry(id: String) -> Dictionary:
 	return DataManager.get_record(HandbookUI.TABLE, StringName(id), "entries")
 
@@ -205,7 +211,7 @@ func test_no_line_shows_what_no_record_says() -> String:
 		sensor.error = 3.337
 		var before: Dictionary = {}
 		var numbers := RegEx.create_from_string("[+−]?\\d+(?:\\.\\d+)?")
-		for entry: Dictionary in _entries():
+		for entry: Dictionary in _measuring():
 			var line: String = HandbookUI.farm_line(entry)
 			before[entry["id"]] = line
 			if line == HandbookUI.fill(str(entry.get("farm_none", DataManager.get_value(HandbookUI.TABLE, "farm_none")))):
@@ -216,7 +222,7 @@ func test_no_line_shows_what_no_record_says() -> String:
 		sensor.error = -4.2
 		sensor.reference_offset = 0.9
 		sensor.cal_due_day = 40
-		for entry: Dictionary in _entries():
+		for entry: Dictionary in _measuring():
 			if HandbookUI.farm_line(entry) != before[entry["id"]]:
 				return "%s follows the instrument, not the record." % entry["id"]
 		return "")
@@ -274,7 +280,7 @@ func test_the_book_never_reads_an_instrument_s_error() -> String:
 
 func test_with_no_record_it_says_how_to_get_one() -> String:
 	return await _safely(func() -> String:
-		for entry: Dictionary in _entries():
+		for entry: Dictionary in _measuring():
 			var line: String = HandbookUI.farm_line(entry)
 			if line.contains("{") or line == "" or RegEx.create_from_string("\\d").search(line) != null:
 				return "%s with no record: %s" % [entry["id"], line]
@@ -335,7 +341,7 @@ func test_a_real_calibration_fills_every_page_it_can() -> String:
 		var record: Dictionary = GameState.calibrate("hygrometer")
 		if record.get("refused", false) or not record.get("traceable", false):
 			return "Setup: %s" % record
-		for entry: Dictionary in _entries():
+		for entry: Dictionary in _measuring():
 			var line: String = HandbookUI.farm_line(entry)
 			if entry["id"] in ["drift", "recall"]:
 				continue

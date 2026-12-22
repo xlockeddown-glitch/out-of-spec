@@ -3,10 +3,10 @@ extends Control
 ## The farm fuel pump's screen (slice 375). On foot within reach of the pump, the
 ## interact key opens it. Every button asks through FarmCommands, so guests work.
 
-const TEAL: Color = Color("38E1C6")
-const AMBER: Color = Color("F5A623")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
-const DIM: Color = Color(0.6, 0.68, 0.63)
+const TEAL: Color = ScopeTheme.TEAL
+const AMBER: Color = ScopeTheme.AMBER
+const TEXT: Color = ScopeTheme.INK
+const DIM: Color = ScopeTheme.INK_MUTED
 ## The on-foot verb at the pump.
 const VERB: String = "Use the fuel pump"
 const EXPLAIN: String = "Warm fuel takes up more room. The meter counts liters as they are now; the tank counts them at 15 °C, so the same load reads more at noon than at dawn."
@@ -16,6 +16,9 @@ const TANK_EMPTY: String = "The farm fuel tank is empty."
 const REFRESH_S: float = 0.5
 ## Button ids, in the order shown.
 const BUTTONS: Array[StringName] = [&"order", &"pour", &"tractor_10", &"tractor_fill", &"can_10", &"can_fill", &"prove", &"adjust"]
+
+## [PLACEHOLDER] What each pair of buttons is about, in front of it.
+const PAIRS: Array[String] = ["FARM TANK", "TRACTOR", "CAN", "METER"]
 
 ## The props in the world, for the meter's last run. Null in tests: the meter reads 0.
 var station: FarmFuelStation = null
@@ -70,47 +73,43 @@ func _asker() -> Node:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1100, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("FARM FUEL PUMP", TEAL, 30))
-	_readings = PlanBoardUI._label("", TEXT, 18)
+	var shell: FieldPanel = FieldPanel.build(self, "FARM FUEL PUMP", 1180.0)
+	var top: HBoxContainer = FieldPanel.side_by_side(shell.body)
+	var readings: VBoxContainer = FieldPanel.card(top)
+	(readings.get_parent() as Control).size_flags_stretch_ratio = 2.0
+	_readings = ScopeTheme.label("", TEXT, FieldPanel.SMALL)
 	_readings.name = "Readings"
-	column.add_child(_readings)
-	var explain: Label = PlanBoardUI._label(EXPLAIN, DIM, 17)
+	readings.add_child(_readings)
+	var explain: Label = ScopeTheme.label(EXPLAIN, DIM, 17)
 	explain.name = "Explain"
-	column.add_child(explain)
+	FieldPanel.card(top).add_child(explain)
 	_grid = GridContainer.new()
-	_grid.columns = 2
-	_grid.add_theme_constant_override(&"h_separation", 8)
+	_grid.columns = 3
+	_grid.add_theme_constant_override(&"h_separation", 10)
 	_grid.add_theme_constant_override(&"v_separation", 6)
-	column.add_child(_grid)
-	for id: StringName in BUTTONS:
-		var button: Button = PlanBoardUI._button("")
+	shell.body.add_child(_grid)
+	for i: int in BUTTONS.size():
+		if i % 2 == 0:
+			var about: Label = FieldPanel.heading(PAIRS[i / 2])
+			about.autowrap_mode = TextServer.AUTOWRAP_OFF
+			_grid.add_child(about)
+		var id: StringName = BUTTONS[i]
+		var button: Button = ScopeTheme.button("", 18)
 		button.name = "Pump_" + String(id)
-		button.add_theme_font_size_override(&"font_size", 17)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.custom_minimum_size = Vector2(0, 52)
+		FieldPanel.says_why(button)
 		button.pressed.connect(_on_pressed.bind(id))
 		_grid.add_child(button)
 		_buttons[id] = button
-	_result = PlanBoardUI._label("", TEAL, 18)
+	FieldPanel.set_primary(_buttons[&"tractor_fill"])
+	_result = ScopeTheme.label("", TEAL, FieldPanel.SMALL)
 	_result.name = "Result"
-	column.add_child(_result)
-	_close_button = PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(hide)
-	column.add_child(_close_button)
+	shell.body.add_child(_result)
+	_close_button = shell.close_key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), hide)
 	hide()
 	var farm: Node = _state()
 	farm.farm_fuel_changed.connect(_on_farm_changed)

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Saving down in a belt claim or an Outer Moons cave and going on later: the host is back at that
 ## depth with their cold and dose going on, or else at the hub with neither wiped. A guest who
-## drops and comes back is at the hub with the dose they left with.
+## drops and comes back is at the hub with the dose they left with. Below on Phobos and Deimos it is
+## the same: back in that deck or store, or at the hub if the farm has not opened it.
 
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -139,3 +140,103 @@ func test_a_guest_who_drops_and_comes_back_has_the_dose_they_left_with() -> Stri
 			return "Dropping took the dose from %s to %s." % [dose, GameState.dose_of(GUEST)]
 		GameState.report_place(MoonDepth.ZONE, 0, GUEST)
 		return "" if GameState.dose_of(GUEST) == 0.0 else "The shelter must still clear a guest's dose.")
+
+
+# --- The decks under Phobos and the stores under Deimos ----------------------------------
+
+## [moon, how far down, its scene, its gate, who the host counts as down there].
+func _decks() -> Array:
+	return [[Shuttle.PHOBOS, 1, PhobosDeep.SCENE_PATH, PhobosDepth.DEEP_GATE, "_on_phobos_deck"],
+		[Shuttle.PHOBOS, 2, PhobosDeep2.SCENE_PATH, PhobosDepth.DEEP_GATE, "_on_phobos_deck"],
+		[Shuttle.DEIMOS, 1, DeimosDeep.SCENE_PATH, DeimosDepth.DEEP_GATE, "_on_deimos_deck"]]
+
+
+## A day trip to `moon` at 10:00, home by 12:00, with the lab's gates open (or just short of `gate`).
+func _away(moon: String, short_of: String = "") -> void:
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY, 10.0)
+	GameState.lab_gates_kept.clear()
+	GameState.lab_xp = GameState.xp_for_level(60 if short_of == "" else GameState.lab_gate_level(short_of) - 1)
+	GameState.shuttle_trips = { HOST: { "moon": moon, "ends_at": GameClock.elapsed_at_hour(DAY, 12.0) } }
+	GameState.player_places.clear()
+	GameState._set_place(HOST, moon, 0)
+
+
+## What the game writes with the scene `path` on the screen, as the file holds it.
+func _saved_in(path: String) -> Dictionary:
+	var tree := Engine.get_main_loop() as SceneTree
+	var before: Node = tree.current_scene
+	var scene := Node.new()  # only its path is looked at
+	scene.scene_file_path = path
+	tree.root.add_child(scene)
+	tree.current_scene = scene
+	var data: Dictionary = bytes_to_var(var_to_bytes(SaveGame.snapshot()))
+	scene.free()
+	tree.current_scene = before
+	return data
+
+
+func test_below_on_phobos_and_deimos_the_host_is_back_in_the_same_place() -> String:
+	return _live(func() -> String:
+		for case: Array in _decks():
+			_away(case[0])
+			var data: Dictionary = _saved_in(case[2])
+			if data["haul_depth"] != case[1]:
+				return "%s: saved as %s down." % [case[2], data["haul_depth"]]
+			var why: String = SaveGame.restore(data)
+			if why != "" or SaveGame.open_scene != case[2] or GameState.place_of(HOST) != case[0]:
+				return "%s: '%s', opened %s at %s." % [case[2], why, SaveGame.open_scene, GameState.place_of(HOST)]
+			# The host counts them as down there, or no find could be taken: deck 2 never says so itself.
+			if not bool((GameState.get(case[4]) as Dictionary).get(HOST, false)):
+				return "%s: the host is not counted as down." % case[2]
+			# The trip still ends when it would have, below or not.
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY, 12.0)
+			GameState._end_due_trips()
+			if GameState.shuttle_trips.has(HOST) or GameState.place_of(HOST) != ZonePresence.FARM:
+				return "%s: the trip's end must bring them home." % case[2]
+		return "")
+
+
+func test_at_the_hub_of_phobos_or_deimos_a_save_opens_the_hub() -> String:
+	return _live(func() -> String:
+		for case: Array in [[Shuttle.PHOBOS, SceneSwitcher.PHOBOS_SCENE], [Shuttle.DEIMOS, SceneSwitcher.DEIMOS_SCENE]]:
+			_away(case[0])
+			var data: Dictionary = _saved_in(case[1])
+			var why: String = SaveGame.restore(data)
+			if why != "" or data["haul_depth"] != 0 or SaveGame.open_scene != case[1]:
+				return "%s: '%s', %s down, opened %s." % [case[0], why, data["haul_depth"], SaveGame.open_scene]
+		# A deck's scene still up once the player is home is no depth.
+		GameState._set_place(HOST, ZonePresence.FARM, 0)
+		return "" if _saved_in(PhobosDeep.SCENE_PATH)["haul_depth"] == 0 else "On the farm there is no depth.")
+
+
+func test_a_deck_the_farm_has_not_opened_or_does_not_have_opens_the_hub() -> String:
+	return _live(func() -> String:
+		for case: Array in _decks():
+			var hub: String = ZoneData.hub_scene(StringName(case[0]))
+			_away(case[0], case[3])
+			var why: String = SaveGame.restore(_saved_in(case[2]))
+			if why != "" or SaveGame.open_scene != hub or not (GameState.get(case[4]) as Dictionary).is_empty():
+				return "%s, not opened yet: '%s', opened %s." % [case[2], why, SaveGame.open_scene]
+			_away(case[0])
+			# The first is a save from an older build: it has the scene's name but no depth.
+			for bad: Variant in [null, "1", 1.0, -1, 0, 3, [1]]:
+				var data: Dictionary = _saved_in(case[2])
+				data["haul_depth"] = bad
+				if bad == null:
+					data.erase("haul_depth")
+				why = SaveGame.restore(data)
+				if why != "" or SaveGame.open_scene != hub or GameState.place_of(HOST) != case[0]:
+					return "%s with %s: '%s', opened %s." % [case[2], str(bad), why, SaveGame.open_scene]
+		return "")
+
+
+func test_a_day_trip_that_is_over_opens_the_farm_from_below_too() -> String:
+	return _live(func() -> String:
+		for case: Array in _decks():
+			_away(case[0])
+			var data: Dictionary = _saved_in(case[2])
+			data["farm"]["shuttle_trips"][HOST]["ends_at"] = float(data["clock"]["elapsed_days"]) - 0.01
+			var why: String = SaveGame.restore(data)
+			if why != "" or SaveGame.open_scene != SceneSwitcher.FARM_SCENE or not (GameState.get(case[4]) as Dictionary).is_empty():
+				return "%s: '%s', opened %s." % [case[2], why, SaveGame.open_scene]
+		return "")

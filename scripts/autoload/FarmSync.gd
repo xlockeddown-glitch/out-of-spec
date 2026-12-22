@@ -2,7 +2,8 @@ class_name FarmSync
 extends RefCounted
 ## The host's farm as bytes, and a guest's copy of it. Nothing here sends them.
 ##
-## The bytes are a save's, in its plain form: the same data, checks, version and hash. A guest only
+## The bytes are a save's, in its plain form: the same data, checks, version and hash. Between whole
+## farms go parts: only the variables that changed (part(), update_part()). A guest only
 ## shows its copy: FarmCommands.guest must be true, so its clock and rover leave
 ## the copy alone and it is never written to a save file.
 
@@ -11,6 +12,29 @@ const MAX_BYTES: int = 4 * 1024 * 1024
 ## A guest's choices: the host's start them, and later ones don't replace them.
 const OWN: Array[String] = ["seed_crop_id", "planting_offset_steps"]
 const SENDER: String = "The host's farm"
+## Logs that only grow: a part brings their new rows. audit_log is not one: old audits are shortened
+## (GameState.shorten_old_audits). A log that changed further back goes whole.
+const GROWS: Array[String] = ["cal_log", "job_log", "certificate_log"]
+## Putting the first reads the others too (GameState.put_farm), so they travel with it.
+const TOGETHER: Dictionary = {
+	"robots": ["sensors", "tagged_instruments"],
+	"well_state": ["barrel_state"],
+	"enclosures": ["tank_substrates"],
+	"walk_collectibles": ["decor_found"], "decor_found": ["walk_collectibles"],
+	"rover_zone": ["rover_depth", "rover_lent", "rover_lent_from"],
+	"rover_lent": ["rover_zone", "rover_depth", "rover_lent_from"], "rover_lent_from": ["rover_zone", "rover_depth", "rover_lent"],
+}
+## Big variables that GameState.farm_dict_problem() reads by themselves, or only with the others of
+## their row. If none of a row came, its check is left out: it passed when they did.
+const READ_APART: Array[Array] = [["dug"], ["dug_paid"], ["found_blocks"], ["plantings"], ["action_counts"], ["house_state"],
+	["walk_areas"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed"],
+	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market"]]
+## What a farm holds besides its saved variables.
+const BESIDES: Array[String] = ["world_seed", "rng_state", "sensors"]
+## update_part(): the part does not fit this copy, so the whole farm is needed.
+const LACKS: String = "lacks"
+const UNREADABLE: String = "The host sent something this game can't read."
+const SUM_BYTES: int = 32
 
 ## Each signal is emitted when one of these variables changed.
 const SHOWN_BY: Dictionary = {
@@ -24,6 +48,7 @@ const SHOWN_BY: Dictionary = {
 	&"substrates_changed": ["substrate_stock", "tank_substrates"],
 	&"enclosures_changed": ["enclosures", "enclosure_origins"],
 	&"pairing_changed": ["pairing_state"],
+	&"spider_care_changed": ["spider_care"],
 	&"strays_changed": ["strays_caught"],
 	&"belt_finds_changed": ["belt_finds_taken"],
 	&"moon_finds_changed": ["moon_finds_taken"],
@@ -100,6 +125,7 @@ const SHOWN_BY: Dictionary = {
 	&"downstream_changed": ["downstream_state"],
 	&"short_changed": ["short_state"],
 	&"old_std_changed": ["old_std_state"],
+	&"line_changed": ["line_state"],
 	&"chet_changed": ["chet_state"],
 	&"hut_changed": ["hut_state", "hut_holder"],
 	&"recal_changed": ["recal_state"],
@@ -119,7 +145,7 @@ const SHOWN_BY: Dictionary = {
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
 const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder"]
 ## These also show the day.
-const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed"]
+const SHOW_THE_DAY: Array[StringName] = [&"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed"]
 ## The variables some of them carry.
 const CARRIES: Dictionary = {
 	&"molt_changed": ["molt_progress", "molt_stage"], &"silk_changed": ["optical_silk_spools"],
@@ -133,29 +159,80 @@ const CARRIES: Dictionary = {
 ## which the caller must say: the farm still saves, but can't be shared. Not from
 ## inside a GameState or GameClock signal, where a change may be half made.
 static func capture(farm: Node = GameState) -> PackedByteArray:
+	return whole(snapshot(farm), farm)
+
+
+## A snapshot() as bytes for a guest, as capture() gives them.
+static func whole(taken: Dictionary, farm: Node = GameState) -> PackedByteArray:
+	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": taken })
+	return bytes if bytes.size() <= MAX_BYTES else PackedByteArray()
+
+
+## On the host: all of the farm that a guest may have, as plain data. Every farm and part is made
+## from this, so what is taken out here never travels. It is for reading at once: the logs in it are the
+## farm's own. When to call it: see capture().
+static func snapshot(farm: Node = GameState) -> Dictionary:
 	SaveGame.saving.emit()  # rovers say where they are
-	var snapshot: Dictionary = farm.farm_to_dict()
-	snapshot["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
-	snapshot["hut_holder"] = farm.hut_holder
-	snapshot["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
+	var taken: Dictionary = farm.saved_to_dict((farm.SAVED_FIELDS + farm.SAVED_LATER).filter(func(field: String) -> bool: return not field in GROWS))
+	for log: String in GROWS:
+		taken[log] = farm.get(log)  # the longest, so not copied
+	taken["maybe_holder"] = farm.maybe_holder  # Guests only, never a save (slice 376).
+	taken["hut_holder"] = farm.hut_holder
+	taken["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
-	snapshot.erase("claim_secret")
-	snapshot.erase("hygro_secret")  # What the old hygrometer hides is the host's alone.
-	snapshot.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
-	snapshot.erase("second_secret")  # The ship clock's true error and each tick's scatter are host-only (slice 408).
-	snapshot.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
-	snapshot.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
-	snapshot.erase("marmalade_secret")
-	snapshot.erase("old_std_secret")  # The old standards' true errors are the host's alone.
-	snapshot.erase("chet_secret")  # How far off Chet's eye is, and what is in his drum, are the host's alone.
-	snapshot.erase("credential_secret")  # What Sora-7's torque capsule really is (slice 448).
-	snapshot.erase("hut_secret")  # So is everything in his hut that nobody has measured yet.
-	snapshot.erase("door_secret")  # The dome door's true leak is the host's alone (slice 405).
-	snapshot.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
-	var bytes: PackedByteArray = SaveGame.to_bytes({ "clock": clock(farm), "farm": snapshot })
-	if bytes.size() > MAX_BYTES:
-		return PackedByteArray()
-	return bytes
+	taken.erase("claim_secret")
+	taken.erase("hygro_secret")  # What the old hygrometer hides is the host's alone.
+	taken.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
+	taken.erase("second_secret")  # The ship clock's true error and each tick's scatter are host-only (slice 408).
+	taken.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
+	taken.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
+	taken.erase("marmalade_secret")
+	taken.erase("old_std_secret")  # The old standards' true errors are the host's alone.
+	taken.erase("line_secret")  # Each spider's true thread is the host's alone (slice 459).
+	taken.erase("chet_secret")  # How far off Chet's eye is, and what is in his drum, are the host's alone.
+	taken.erase("credential_secret")  # What Sora-7's torque capsule really is (slice 448).
+	taken.erase("hut_secret")  # So is everything in his hut that nobody has measured yet.
+	taken.erase("door_secret")  # The dome door's true leak is the host's alone (slice 405).
+	taken.erase("barrel_secret")  # Only the host knows the span error and true mass (slice 385).
+	return taken
+
+
+## What tells whether a variable of a snapshot() changed: its hash, and before that a growing log's length.
+static func marks_of(taken: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for field: String in taken:
+		out[field] = [taken[field].size(), hash(taken[field])] if field in GROWS else [hash(taken[field])]
+	return out
+
+
+## On the host: what changed in a snapshot() since `had`, as bytes. `now` is its marks_of(), and `had`
+## that of the one the guest was last sent. `again`: variables to send though they are the same.
+static func part(taken: Dictionary, now: Dictionary, had: Dictionary, again: Array[String] = [], farm: Node = GameState) -> PackedByteArray:
+	var fields: Dictionary = {}
+	var grown: Dictionary = {}
+	for field: String in now:
+		var same: bool = now[field] == had.get(field)
+		if field in GROWS and had.has(field):
+			var log: Array = taken[field]
+			var start: int = had[field][0]
+			if not same and hash(log.slice(0, start)) != had[field][1]:
+				fields[field] = log  # it changed further back
+			elif not same or field in again:
+				grown[field] = [start, log.slice(start)]  # no new rows: its length is checked
+		elif not same or field in again:
+			fields[field] = taken[field]
+	for field: String in fields.keys():
+		for other: String in TOGETHER.get(field, []):
+			fields[other] = taken[other]
+	var bytes: PackedByteArray = var_to_bytes({ "clock": clock(farm), "fields": fields, "grown": grown })
+	return _sum(bytes) + bytes
+
+
+static func _sum(bytes: PackedByteArray) -> PackedByteArray:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(bytes)
+	return context.finish()
 
 
 ## On the host: its clock alone, small enough to send often.
@@ -246,6 +323,106 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	return ""
 
 
+## On a guest, playing: update() with a part(). Checks, puts and shows only what came: a variable that
+## didn't come is the same, not empty. Returns "", LACKS (ask for the whole farm) or why the host
+## can't be followed. Only on "" does anything change.
+static func update_part(bytes: PackedByteArray, farm: Node = GameState) -> String:
+	var got: Dictionary = _read_part(bytes, farm)
+	if got.has("problem"):
+		return got["problem"]
+	var came: Dictionary = got["came"]
+	var before: Dictionary = _before(farm, came)
+	var bad_air_before: Dictionary = farm.bad_air_until.duplicate(true)
+	var levels: Dictionary = _levels(farm) if "player_skill_xp" in came or "farm_skill_xp" in came else {}
+	var new_day: bool = _follow(got["clock"], farm)
+	if not came.is_empty():
+		farm.put_farm(got["farm"], came)
+		if "sensors" in came or "certificate_log" in came:
+			_renew_relay_certificates(farm)
+	_show_changes(farm, before, new_day)
+	if farm.bad_air_until != bad_air_before and not _mine_saved_changed(farm, before):
+		farm.mine_changed.emit()
+	_show_news(farm, before, levels)
+	return ""
+
+
+## update()'s "before", of the variables that came alone. A log's rows aren't copied: put_farm() makes new ones.
+static func _before(farm: Node, came: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var saved: Array = came.keys().filter(func(field: String) -> bool: return not (field in GROWS or field in BESIDES or field in VISIT_ONLY))
+	var copies: Dictionary = farm.saved_to_dict(saved) if not saved.is_empty() else {}
+	for field: String in saved:
+		out[field] = copies[field]
+	for field: String in came:
+		if field in GROWS or field in VISIT_ONLY:
+			var mine: Variant = farm.get(field)
+			out[field] = mine.duplicate() if mine is Array or mine is Dictionary else mine
+	if "_debris_judged" in saved:
+		out["_debris_judged"] = farm.get("_debris_judged")  # as update() does
+	return out
+
+
+## { came (variable -> how many of its rows this copy has already), clock, farm: this copy with what came
+## in it }, or { problem }. Changes nothing.
+static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
+	if not FarmCommands.guest:
+		return { "problem": "Only a guest takes the host's farm." }
+	if bytes.size() <= SUM_BYTES or bytes.size() > MAX_BYTES or _sum(bytes.slice(SUM_BYTES)) != bytes.slice(0, SUM_BYTES):
+		return { "problem": UNREADABLE }
+	var data: Variant = bytes_to_var(bytes.slice(SUM_BYTES))
+	if not data is Dictionary or data.size() != 3 or not data.get("clock") is Dictionary or not data.get("fields") is Dictionary \
+			or not data.get("grown") is Dictionary:
+		return { "problem": UNREADABLE }
+	var problem: String = _clock_problem(data["clock"])
+	if problem != "":
+		return { "problem": problem }
+	var fields: Dictionary = data["fields"]
+	for field: Variant in fields:
+		if not field is String or field.ends_with("_secret") \
+				or not (field in farm.SAVED_FIELDS or field in farm.SAVED_LATER or field in BESIDES or field in VISIT_ONLY):
+			return { "problem": UNREADABLE }
+	var came: Dictionary = {}
+	for log: Variant in data["grown"]:
+		var rows: Variant = data["grown"][log]
+		if not log is String or not log in GROWS or fields.has(log) or not rows is Array or rows.size() != 2 or not rows[0] is int or not rows[1] is Array:
+			return { "problem": UNREADABLE }
+		if rows[0] != (farm.get(log) as Array).size():
+			return { "problem": LACKS }
+		if not rows[1].is_empty():
+			came[log] = rows[0]
+			fields[log] = Array(farm.get(log), TYPE_NIL, &"", null) + Array(rows[1], TYPE_NIL, &"", null)
+	for field: String in OWN:
+		fields.erase(field)
+	if fields.get("skill_curve", GameState.SKILL_CURVE) != GameState.SKILL_CURVE:
+		return { "problem": CoopSession.REASONS["version"] }
+	if fields.is_empty():
+		return { "came": {}, "clock": data["clock"], "farm": {} }
+	# What came beside this copy's own, for the checks that look at two together. Not copied: only read.
+	var joined: Dictionary = { "world_seed": farm.world_seed, "rng_state": farm.rng.state, "sensors": farm.sensors_to_dict() }
+	for list: Array in [farm.SAVED_FIELDS, farm.SAVED_LATER, VISIT_ONLY]:
+		for field: String in list:
+			joined[field] = farm.get(field)
+	joined.merge(fields, true)
+	for field: String in fields:
+		came[field] = came.get(field, 0)
+	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String:
+		return { "problem": LACKS }
+	problem = WellRig.crew_problem(joined["well_crew"])
+	if problem == "":
+		var to_check: Dictionary = joined.duplicate()
+		for row: Array in READ_APART:
+			if not row.any(func(field: String) -> bool: return field in came):
+				for field: String in row:
+					to_check.erase(field)
+					if field in farm.SAVED_FIELDS:  # must be there
+						to_check[field] = {}
+		problem = farm.farm_dict_problem(to_check, came)
+	if problem == "" and absi(int(joined["audit_held_day"])) > floori(data["clock"]["elapsed_days"]) + 1:  # as SaveGame.data_problem()
+		problem = "The audit hold is dated after the day."
+	# If the host's farm itself is bad, the whole farm says so, in the words for it.
+	return { "came": came, "clock": data["clock"], "farm": joined } if problem == "" else { "problem": LACKS }
+
+
 ## { data }, or { problem }. Changes nothing.
 static func _read(bytes: PackedByteArray) -> Dictionary:
 	if not FarmCommands.guest:
@@ -301,17 +478,20 @@ static func _renew_relay_certificates(farm: Node) -> void:
 			farm.certificates[id]["due_day"] = sensor.cal_due_day
 
 
+## Whether a variable is not as it was. One that is not in `before` did not come, so it is.
+static func _changed(farm: Node, before: Dictionary, field: String) -> bool:
+	return before.has(field) and farm.get(field) != before[field]
+
+
 static func _show_changes(farm: Node, before: Dictionary, new_day: bool) -> void:
-	for cell: Variant in farm.tilled_cells:
+	for cell: Variant in farm.tilled_cells if before.has("tilled_cells") else {}:
 		if cell is Vector3i and not before["tilled_cells"].has(cell):
 			farm.soil_tilled.emit(cell)
 	var levels_moved: bool = _levels_moved(farm, before)
 	for shown: StringName in SHOWN_BY:
 		var changed: bool = (new_day and shown in SHOW_THE_DAY) or (levels_moved and shown == &"terrain_changed")
 		for field: String in SHOWN_BY[shown]:
-			# A visit-only field is not in farm_to_dict(); a "before" built without it counts as unchanged.
-			var was: Variant = before.get(field, farm.get(field)) if field in VISIT_ONLY else before[field]
-			changed = changed or farm.get(field) != was
+			changed = changed or _changed(farm, before, field)
 		if changed:
 			if shown == &"rover_place_changed":
 				farm.rover_place_scope = _place_scope(farm, before)  # as the host's own emit says it
@@ -326,10 +506,10 @@ static func _show_changes(farm: Node, before: Dictionary, new_day: bool) -> void
 ## starting, going or changing depth touches the zone's alone; only a new unlock
 ## touches none (a name no rover has).
 static func _place_scope(farm: Node, before: Dictionary) -> String:
-	if farm.rover_lent != before["rover_lent"] or farm.rover_lent_from != before["rover_lent_from"]:
+	if _changed(farm, before, "rover_lent") or _changed(farm, before, "rover_lent_from"):
 		return ""
 	for field: String in ["rover_zone", "rover_depth", "rover_epoch"]:
-		if farm.get(field) != before[field]:
+		if _changed(farm, before, field):
 			return farm.TUNNEL_ROVER
 	return "unlock"
 
@@ -338,9 +518,9 @@ static func _place_scope(farm: Node, before: Dictionary) -> String:
 ## a saved variable, it is worked out from the pieces and the digging, so a guest
 ## is told "the terrain changed" when a pad came or went.
 static func _levels_moved(farm: Node, before: Dictionary) -> bool:
-	if farm.stone_pieces == before["stone_pieces"] and farm.dug == before["dug"]:
+	if not _changed(farm, before, "stone_pieces") and not _changed(farm, before, "dug"):
 		return false
-	return _pad_levels(farm.stone_pieces, farm.dug) != _pad_levels(before["stone_pieces"], before["dug"])
+	return _pad_levels(farm.stone_pieces, farm.dug) != _pad_levels(before.get("stone_pieces", farm.stone_pieces), before.get("dug", farm.dug))
 
 
 static func _pad_levels(pieces: Dictionary, dug: Dictionary) -> Dictionary[Vector2i, float]:
@@ -353,7 +533,7 @@ static func _pad_levels(pieces: Dictionary, dug: Dictionary) -> Dictionary[Vecto
 
 static func _mine_saved_changed(farm: Node, before: Dictionary) -> bool:
 	for field: String in SHOWN_BY[&"mine_changed"]:
-		if farm.get(field) != before[field]:
+		if _changed(farm, before, field):
 			return true
 	return false
 
@@ -364,12 +544,12 @@ static func _emit(farm: Node, shown: StringName) -> void:
 
 
 static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> void:
-	for record: Dictionary in farm.cal_log.slice(before["cal_log"].size()):
+	for record: Dictionary in farm.cal_log.slice(before["cal_log"].size()) if before.has("cal_log") else []:
 		farm.calibration_recorded.emit(record)
 	# In the host's order: a line posted after an audit is shown after it. The
 	# phone keeps only its last lines.
-	var number: int = farm.phone_count - mini(farm.phone_log.size(), maxi(farm.phone_count - before["phone_count"], 0))
-	var reports: Array = farm.audit_log.slice(before["audit_log"].size())
+	var number: int = farm.phone_count - mini(farm.phone_log.size(), maxi(farm.phone_count - before.get("phone_count", farm.phone_count), 0))
+	var reports: Array = farm.audit_log.slice(before["audit_log"].size()) if before.has("audit_log") else []
 	while number < farm.phone_count or not reports.is_empty():
 		if not reports.is_empty() and reports[0].get("phone_count", 0) <= number:
 			farm.audit_completed.emit(reports.pop_front())
@@ -378,7 +558,7 @@ static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> vo
 			number += 1
 		else:
 			farm.audit_completed.emit(reports.pop_front())
-	var now: Dictionary = _levels(farm)
+	var now: Dictionary = _levels(farm) if not levels.is_empty() else {}
 	for owned: Array in now:
 		var was: Array = levels.get(owned, [0, 1])
 		if now[owned][0] != was[0]:

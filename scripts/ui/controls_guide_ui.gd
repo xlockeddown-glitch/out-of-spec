@@ -2,7 +2,8 @@ class_name ControlsGuideUI
 extends Control
 ## The controls guide: every verb in plain English, grouped, with its key and its
 ## pad button, read from the InputMap (Controls). F1 opens and closes it, or the
-## pad's actions menu (LB + RB, then CONTROLS). It copies the look of the skills view.
+## pad's actions menu (LB + RB, then CONTROLS). The keys of the device in use are the
+## bright ones.
 ## It never opens over another panel (the minigames too), and while it is open no
 ## key or pad press reaches the farm behind it, and the rover and the walker stand
 ## still. The pad scrolls it with the D-pad or stick.
@@ -24,8 +25,10 @@ const SNAP_SETTLE_S: float = 0.2
 ## row at a time (a multiple of 3, so it stays whole at 1280x720 too: the UI is
 ## drawn at 1920x1080 and scaled).
 const ROW_H: int = 30
-## Rows shown at once. The list's visible height is VISIBLE_ROWS * ROW_H.
-const VISIBLE_ROWS: int = 15
+## Rows shown at once: as many whole ones as the screen has room for, up to this.
+const VISIBLE_ROWS: int = 20
+## [PLACEHOLDER] What the guide needs beside its list, and the edge it keeps clear, px.
+const CHROME_PX: float = 330.0
 ## [PLACEHOLDER] The groups, in the order shown. Each line is a verb and its action;
 ## "actions" is a run of actions shown as one line (the buy keys).
 const GROUPS: Array[Dictionary] = [
@@ -148,44 +151,30 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(980, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 10)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label(TITLE, TEAL, 30))
-	_chord_line = PlanBoardUI._label("", DIM, 18)
-	column.add_child(_chord_line)
+	var shell: FieldPanel = FieldPanel.build(self, TITLE, 1000.0)
+	_chord_line = ScopeTheme.label("", DIM, 18)
+	shell.body.add_child(_chord_line)
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(0, VISIBLE_ROWS * ROW_H)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(_scroll)
+	shell.body.add_child(_scroll)
+	resized.connect(_fit)
+	_fit()
 	_rows = VBoxContainer.new()
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 0)
 	_scroll.add_child(_rows)
-	_close_button = PlanBoardUI._button("")
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_close_button.pressed.connect(close)
-	_buttons = HBoxContainer.new()
-	_buttons.alignment = BoxContainer.ALIGNMENT_END
-	_buttons.add_theme_constant_override(&"separation", 12)
-	column.add_child(_buttons)
 	# Left and right move between the buttons; up and down scroll the list.
-	var change_keys: Button = PlanBoardUI._button(KeyBindingsUI.TITLE)
-	change_keys.pressed.connect(KeyBindingsUI.open_from.bind(self))
-	# First in the row, so left from CLOSE is still CHANGE KEYS.
-	var handbook: Button = PlanBoardUI._button(HandbookUI.TITLE)
-	handbook.pressed.connect(HandbookUI.open_from.bind(self))
-	_buttons.add_child(handbook)
-	_buttons.add_child(change_keys)
-	_buttons.add_child(_close_button)
+	# The handbook is first in the row, so left from CLOSE is still CHANGE KEYS.
+	_buttons = shell.footer
+	shell.key(HandbookUI.TITLE, HandbookUI.open_from.bind(self))
+	shell.key(KeyBindingsUI.TITLE, KeyBindingsUI.open_from.bind(self))
+	_close_button = shell.close_key("", close)
 	hide()
+
+
+## The list is a whole number of rows tall, as many as fit.
+func _fit() -> void:
+	_scroll.custom_minimum_size.y = clampi(floori((size.y - CHROME_PX) / ROW_H), 4, VISIBLE_ROWS) * ROW_H
 
 
 ## The D-pad, the stick and the arrow keys scroll it smoothly while held.
@@ -401,10 +390,11 @@ func _line(verb: String, key: String, pad: String, color: Color, size: int) -> H
 	var words: Label = _cell("    " + verb if verb != "" else "", color, size)
 	_keep_in_column(words, VERB_WIDTH)
 	row.add_child(words)
-	var keys: Label = _cell(key, color, size)
+	var on_pad: bool = Controls.using_pad()
+	var keys: Label = _cell(key, DIM if on_pad else color, size)
 	_keep_in_column(keys, KEY_WIDTH)
 	row.add_child(keys)
-	var pads: Label = _cell(pad, color, size)
+	var pads: Label = _cell(pad, color if on_pad else DIM, size)
 	_keep_in_column(pads, KEY_WIDTH)
 	row.add_child(pads)
 	return row
@@ -422,7 +412,7 @@ func _keep_in_column(label: Label, width: float) -> void:
 
 ## One line of text, centred in its row, not wrapped (_keep_in_column wraps the ones in a column).
 func _cell(text: String, color: Color, size: int) -> Label:
-	var label: Label = PlanBoardUI._label(text, color, size)
+	var label: Label = ScopeTheme.label(text, color, size)
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return label

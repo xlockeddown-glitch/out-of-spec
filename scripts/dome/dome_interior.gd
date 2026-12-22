@@ -72,6 +72,8 @@ var _toast_frame: int = -1
 var _holding_audit: bool = false
 ## Pad selection pointer for dome Clickables.
 var _pad_pointer: DomePadPointer
+## The closer look at a tank.
+var closeup: TankCloseup
 ## The clickable the pad has picked; delegates to DomePadPointer.
 var _pad_pick: Clickable:
 	get:
@@ -306,6 +308,8 @@ func _ready() -> void:
 	_show_mug_ring()
 	_watch_moods()
 	_hang_guest_tanks()
+	_build_feeder()
+	_watch_closeups()
 
 
 ## Builds Odalys's ceramic mug on the bench at the mug-ring spot using primitives
@@ -495,13 +499,24 @@ func _process(delta: float) -> void:
 		_holding_audit = false
 		var shown: Clickable = Clickable.hovered
 		if picked:
-			next_hint = pick_line
-		elif shown == null:
-			next_hint = _default_text
+			next_hint = pick_line + (closeup.pick_tail() if closeup != null else "")
+		elif shown == null or (closeup != null and closeup.click_steps_back(shown)):
+			# With the cup in hand its own words win; up close the line says what a click does there.
+			if _feeder.carrying:
+				var cup: String = closeup.cup_hint() if closeup != null else ""
+				next_hint = cup if cup != "" else SpiderCare.line("taken")
+			else:
+				next_hint = _plain_hint()
 		else:
-			next_hint = shown.hint if shown.hint != "" else _default_text
+			next_hint = shown.hint if shown.hint != "" else _plain_hint()
 	if _hint_label.text != next_hint:
 		_hint_label.text = next_hint
+
+
+## The line when nothing else has it: the room's, or the closer look's while the lens is at a tank.
+func _plain_hint() -> String:
+	var close: String = closeup.hint_text() if closeup != null else ""
+	return close if close != "" else _default_text
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which
@@ -816,7 +831,8 @@ func _watch_moods() -> void:
 
 ## Under what the click on the tank has just shown: the toast, or the panel that offers a bed.
 func _say_mood(tank: Terrarium) -> void:
-	var text: String = " ".join([tank.mood_text(), tank.hoard_text()].filter(func(part: String) -> bool: return part != ""))
+	var care: String = SpiderCare.look_text(GameState, SpiderCare.MAIN if tank.species_id == "" else tank.species_id)
+	var text: String = " ".join([tank.mood_text(), tank.hoard_text(), care].filter(func(part: String) -> bool: return part != ""))
 	if text == "":
 		return
 	if _substrates.visible:
@@ -855,3 +871,42 @@ func _hang_guest_tanks() -> void:
 		click.clicked.connect(_say_mood.bind(tank))
 		tank.sulk_changed.connect(_on_sulk_changed)
 	_show_who_is_home()
+
+
+# --- Food and water -----------------------------------------------------------------
+
+## The feeder box, the tap, and a dish in every tank (FeederBox).
+var _feeder: FeederBox
+
+
+func _build_feeder() -> void:
+	_feeder = FeederBox.new()
+	_feeder.name = "FeederBox"
+	for tank: Terrarium in _moody_tanks:
+		_feeder.clicks[SpiderCare.MAIN if tank.species_id == "" else tank.species_id] = _moody_tanks[tank]
+	for shown: DisplayTank in [$RedkneeTank, $BrazilianBlackTank]:
+		var click: Clickable = shown.get_node("Inspect")
+		_feeder.clicks[shown.species_id] = click
+		# Its own words come first, in the same frame, and this goes under them.
+		click.clicked.connect(func() -> void:
+			var care: String = SpiderCare.look_text(GameState, shown.species_id)
+			if care != "":
+				_toast(care))
+	add_child(_feeder)
+	_feeder.said.connect(_toast)
+
+
+## A click on a tank also brings the camera up to its spider (TankCloseup). After everything
+## above, so the panel that the same click opens is up before the lens picks its place.
+func _watch_closeups() -> void:
+	closeup = TankCloseup.new()
+	closeup.name = "TankCloseup"
+	add_child(closeup)
+	closeup.setup($Camera3D, $UI, _pad_pointer, $UI/StatusPanel, %HintLabel)
+	for tank: Terrarium in _moody_tanks:
+		closeup.watch(_moody_tanks[tank], tank, [tank.tarantula, tank.exuvia], _substrates)
+	for node: Node in find_children("*", "Node3D", true, false):
+		if node is DisplayTank:
+			closeup.watch(node.get_node("Inspect"), node, [node.get_node("SpiderModel")])
+	var pairing: PairingTank = $PairingTank
+	closeup.watch(pairing.click, pairing, [pairing._pair, pairing._tray], $UI/PairingUI)
