@@ -120,6 +120,8 @@ signal pockets_changed
 signal stone_changed
 ## A farm structure was placed, moved, repaired, upgraded or taken down.
 signal structures_changed
+## The farm gave something to the station (StationGifts), or its name on the plates changed.
+signal station_gifts_changed
 ## Slice 331: the house tier, placed decor or shared decor stock changed.
 signal house_changed
 signal walk_areas_changed(area_id: String)  # an on-foot area's saved state changed (host: written; guest: shown)
@@ -466,6 +468,10 @@ var walk_heaters: Dictionary = {}
 ## farm sign "text" }. Where one stands is in `structures`. Host-run, saved (SAVED_LATER: an old save
 ## loads {}), sent with structures_changed.
 var showpieces: Dictionary = {}
+
+## Gifts to the station (StationGifts): gift id -> { "by": the giver's player id, "day", "farm": the
+## name on the plate }. Host-run, saved (SAVED_LATER: an old save loads {}).
+var station_gifts: Dictionary = {}
 
 ## Decor found in on-foot caches (slice 323): decor id -> how many. Host-run, saved (SAVED_LATER: an old save loads {}).
 var decor_found: Dictionary = {}
@@ -1791,7 +1797,8 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
-	"letters"]
+	"letters",
+	"station_gifts"]
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
@@ -2068,6 +2075,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 			return "'structures' %s" % struct_problem
 	if Showpieces.saved_problem(data.get("showpieces", {})) != "":
 		return "'showpieces' %s" % Showpieces.saved_problem(data["showpieces"])
+	if StationGifts.saved_problem(data.get("station_gifts", {})) != "":
+		return "'station_gifts' %s" % StationGifts.saved_problem(data["station_gifts"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
 		return House.saved_problem(data["house_state"])
 	var hits: Dictionary = data.get("boulder_hits", {})
@@ -2935,6 +2944,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	layout_version = StationLayout.VERSION
 	Structures.clamp_records(structures)
 	showpieces = Showpieces.clean(showpieces, structures)
+	station_gifts = StationGifts.clean(station_gifts)
 	for rid: Variant in rover_battery.keys():
 		rover_battery[rid] = clampf(float(rover_battery[rid]), 0.0, 1.0)
 	for rid: Variant in rover_fuel:
@@ -7752,6 +7762,8 @@ func _on_day_started(day: int) -> void:
 	update_quests()
 	_announce_larder_harvest(day)
 	OrangeSeal.announce(self)
+	for note: String in StationGifts.morning_lines(station_gifts, day):
+		post_phone(note)
 	for note: String in _rescue_notes:
 		post_phone(note)
 	_rescue_notes.clear()
@@ -16282,6 +16294,31 @@ func paint_farm_sign(farm_name: String) -> void:
 		return
 	showpieces[Showpieces.SIGN]["text"] = text
 	structures_changed.emit()
+
+
+# --- Gifts to the station (StationGifts) ----------------------------------------
+
+## Gives `id` to the station, paid from the shared wallet by whoever asks. It is a scaffold until
+## the next morning, and it is never given back. "" or why not.
+func give_to_station(id: String, player_id: String = "") -> String:
+	var problem: String = StationGifts.give_problem(id, station_gifts, credits)
+	if problem != "":
+		return problem
+	add_credits(-StationGifts.price(id))
+	var others: Array = station_gifts.values()
+	station_gifts[id] = { "by": _player(player_id), "day": GameClock.get_day_index(), "farm": "" if others.is_empty() else str(others[0]["farm"]) }
+	station_gifts_changed.emit()
+	return ""
+
+
+## Host: puts the farm's name on the plates, all alike. The name is the host's (FarmShelf).
+func name_station_gifts(farm_name: String) -> void:
+	var text: String = Loadout.clean_name(farm_name)
+	if FarmCommands.guest or station_gifts.values().all(func(kept: Dictionary) -> bool: return kept["farm"] == text):
+		return
+	for id: String in station_gifts:
+		station_gifts[id]["farm"] = text
+	station_gifts_changed.emit()
 
 
 # --- House (slice 331) ---------------------------------------------------------

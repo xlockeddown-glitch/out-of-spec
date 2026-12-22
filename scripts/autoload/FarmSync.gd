@@ -89,6 +89,7 @@ const SHOWN_BY: Dictionary = {
 	&"pockets_changed": ["found_pockets", "new_pockets", "pocket_pending"],
 	&"stone_changed": ["stone", "stone_pieces"],
 	&"structures_changed": ["structures", "showpieces"],
+	&"station_gifts_changed": ["station_gifts"],
 	&"house_changed": ["house_state", "decor_found"],
 	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],

@@ -55,6 +55,7 @@ const ACTIONS: Array[StringName] = [
 	&"catch_vent_spider", &"wrap_rover_pack",
 	&"buy_showpiece",
 	&"buy_pet",
+	&"give_to_station",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
