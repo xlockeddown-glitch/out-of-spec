@@ -45,9 +45,9 @@ func test_drips_and_water_sound_scale_with_depth_within_budget() -> String:
 	if not is_equal_approx(audio.volume_db, AquiferAmbience.MUTE_VOLUME_DB):
 		ambience.free()
 		return "WaterAmbience should be muted at hub (depth 0)"
-	if audio.stream != null:
+	if audio.stream != AquiferAmbience.DRIPS_LOOP or audio.playing:
 		ambience.free()
-		return "Expected WaterAmbience.stream to stay null placeholder hook"
+		return "WaterAmbience should hold the drips loop and be silent at hub (depth 0)"
 
 	for child: Node in ambience.find_children("*", "", true, false):
 		if child is CollisionObject3D or child is CollisionShape3D or child is Light3D:
@@ -61,6 +61,9 @@ func test_drips_and_water_sound_scale_with_depth_within_budget() -> String:
 	if not drips.emitting or ratio_1 <= 0.0:
 		ambience.free()
 		return "Drips should emit at depth 1"
+	if not audio.playing:
+		ambience.free()
+		return "The dripping should be heard at depth 1"
 	var want_1: int = clampi(roundi(AquiferAmbience.MAX_DRIP_COUNT * ratio_1), 1, AquiferAmbience.MAX_DRIP_COUNT)
 	if drips.amount != want_1 or drips.amount < 5:
 		ambience.free()
@@ -386,3 +389,23 @@ func test_detached_ambience_ignores_settings_bus() -> String:
 	GameSettings.path = prev_path
 	GameSettings.reset()
 	return problem
+
+
+func test_the_dripping_stops_at_the_hub_and_on_leaving_and_starts_again_on_reentry() -> String:
+	var ambience := AquiferAmbience.new()
+	ambience.depth = 2
+	_root().add_child(ambience)
+	var audio := ambience.get_node("WaterAmbience") as AudioStreamPlayer
+	var below: bool = audio.playing
+	ambience.depth = 0
+	var hub: bool = audio.playing
+	ambience.depth = 2
+	_root().remove_child(ambience)
+	var left: bool = audio.playing
+	_root().add_child(ambience)
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	var back: bool = audio.playing
+	ambience.free()
+	if below and not hub and not left and back:
+		return ""
+	return "Playing below %s, at the hub %s, after leaving %s, back in %s" % [below, hub, left, back]
