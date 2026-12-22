@@ -144,6 +144,8 @@ func test_keys_move_and_cancel_closes() -> String:
 		if _tree.root.gui_get_focus_owner() != _screen.button_for("hear"):
 			_problems.append("The answer should have the focus.")
 		await _press("hear")
+		if _tree.root.gui_get_focus_owner() != _screen.button_for("close"):
+			_problems.append("Nothing that costs money should have the focus by itself.")
 		var seen: Dictionary = {}
 		for i: int in 5:
 			seen[_tree.root.gui_get_focus_owner()] = true

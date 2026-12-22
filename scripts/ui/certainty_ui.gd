@@ -147,7 +147,8 @@ func _button(parent: Control, key: String, caption: String) -> void:
 	_stops.append(button)
 
 
-## Draws the page afresh from the state. Focus stays on the same button, or goes to the first.
+## Draws the page afresh from the state. Focus stays on the same button. A new page starts on Close,
+## so a second press on the answer never subscribes.
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
@@ -177,7 +178,9 @@ func _refresh() -> void:
 		_build_terms(_card(_page, line("ui_print")), stage)
 	_stops.append_array(_footer)
 	var next: Button = button_for(was)
-	(next if next != null else _stops[0]).grab_focus()
+	if next == null:
+		next = _stops[0] if stage == "called" and not _folder_open else _footer[-1]
+	next.grab_focus()
 
 
 ## What the stickers say, in the company's green, and what is under each of them.
