@@ -25,7 +25,9 @@ func _farm(script: GDScript = GameState.get_script()) -> Node:
 
 func _words() -> RefCounted:
 	var words: RefCounted = Words.new()
-	words.read(FarmCommands)
+	var commands: Node = Cached.new()
+	words.read(commands)
+	commands.free()
 	return words
 
 
@@ -44,6 +46,11 @@ func test_differences_names_what_changed_and_nothing_else() -> String:
 
 
 func test_a_list_that_moved_up_is_told_by_what_came_in() -> String:
+	if not Checks.differences(["x", "x", "x"], ["x", "x", "x"]).is_empty():
+		return "The same line three times is not a list that moved"
+	var twice: Array = Checks.differences(["a", "b", "a", "c"], ["b", "a", "c", "a"])
+	if twice.size() != 1 or not "new at the end" in twice[0]:
+		return "A line that was said before can come again: %s" % [twice]
 	var rows: Array = Checks.differences(["a", "b", "c"], ["b", "c", "d"])
 	return "" if rows.size() == 1 and "new at the end" in rows[0] and "\"d\"" in rows[0] else "Got %s" % [rows]
 
@@ -115,14 +122,16 @@ func test_an_answer_counts_as_done_only_when_the_farm_did_it() -> String:
 
 func test_words_fit_their_command_or_are_left_out() -> String:
 	var words: RefCounted = _words()
-	if words.fit(FarmCommands, &"till", [Vector3i(1, 0, 1)]) != [Vector3i(1, 0, 1)] or words.fit(FarmCommands, &"till", ["here"]) != null:
-		return "A cell fits till and a word doesn't"
+	var commands: Node = Cached.new()
+	var problem: String = ""
+	if words.fit(commands, &"till", [Vector3i(1, 0, 1)]) != [Vector3i(1, 0, 1)] or words.fit(commands, &"till", ["here"]) != null:
+		problem = "A cell fits till and a word doesn't"
 	for action: StringName in words.lines:
 		for arguments: Array in words.lines[action]:
-			var problem: String = FarmCommands.problem(action, arguments)
-			if problem != "":
-				return "%s%s: %s" % [action, arguments, problem]
-	return ""
+			if problem == "" and commands.problem(action, arguments) != "":
+				problem = "%s%s: %s" % [action, arguments, commands.problem(action, arguments)]
+	commands.free()
+	return problem
 
 
 ## The farmer's faster commands may only be faster.

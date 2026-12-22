@@ -5,6 +5,8 @@ extends RefCounted
 ## Where two values differ, as short paths: "job_log/12/pay: 40 -> 41". A type change counts.
 static func differences(a: Variant, b: Variant, path: String = "", most: int = 6) -> Array[String]:
 	var out: Array[String] = []
+	if is_same(a, b) or typeof(a) == typeof(b) and a == b:
+		return out
 	if typeof(a) != typeof(b):
 		out.append("%s: %s -> %s" % [path, _short(a), _short(b)])
 	elif a is Dictionary:
@@ -21,15 +23,14 @@ static func differences(a: Variant, b: Variant, path: String = "", most: int = 6
 	elif a is Array:
 		if a.size() != b.size():
 			out.append("%s: %d -> %d entries" % [path, a.size(), b.size()])
-		# A list that only moved up is told by what came in, not row by row.
-		var came: Array = b.filter(func(entry: Variant) -> bool: return not a.has(entry))
-		if not came.is_empty() and came.size() < b.size() and a.slice(-(b.size() - came.size())) == b.slice(0, -came.size()):
-			out.append("%s: new at the end %s" % [path, _short(came)])
-			return out
-		var short: Array = a.filter(func(entry: Variant) -> bool: return not b.has(entry))
-		if not short.is_empty() and short.size() < a.size() and b.slice(-(a.size() - short.size())) == a.slice(0, -short.size()):
-			out.append("%s: missing at the end %s" % [path, _short(short)])
-			return out
+		# A list that only moved up is told by what came in at its end, not row by row.
+		for step: int in range(1, mini(12, a.size())):
+			if a.size() == b.size() and a.slice(step) == b.slice(0, -step):
+				out.append("%s: new at the end %s" % [path, _short(b.slice(-step))])
+				return out
+			if a.size() == b.size() and b.slice(step) == a.slice(0, -step):
+				out.append("%s: missing at the end %s" % [path, _short(a.slice(-step))])
+				return out
 		for i: int in mini(a.size(), b.size()):
 			if out.size() >= most:
 				break
@@ -40,7 +41,7 @@ static func differences(a: Variant, b: Variant, path: String = "", most: int = 6
 
 
 static func _short(value: Variant) -> String:
-	return var_to_str(value).replace("\n", " ").left(70)
+	return var_to_str(value).replace("\n", " ").left(160)
 
 
 ## Every number that isn't finite, by path.
