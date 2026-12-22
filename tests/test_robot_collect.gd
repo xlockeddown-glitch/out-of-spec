@@ -5,6 +5,9 @@ const JobsTest: GDScript = preload("res://tests/test_robot_jobs.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const ROBOT: String = "TR-1"
 const GRIP: String = "robot_grip_torque@TR-1"
+const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
+const SENTINEL: String = "cobalt_sentinel"
+const KNEE: String = "terracotta_knee"
 
 
 ## The robot job fixture with an exact robot at Robotics 2.
@@ -43,7 +46,7 @@ func _check_gates(gs: GameStateScript) -> String:
 		return "An unknown robot, or the wrong job, takes no spool card."
 	if gs.add_robot_collect_card(ROBOT) != "":
 		return "It must take the card."
-	if gs.robot_card_text(gs.robot_cards(ROBOT)[0]) != "COLLECT SPOOL when it is ready":
+	if gs.robot_card_text(gs.robot_cards(ROBOT)[0]) != "COLLECT SPOOL from any tank when it is ready":
 		return "The card must say its job."
 	if gs.add_robot_card(ROBOT, "clock") != "" or gs.add_robot_collect_card(ROBOT) == "":
 		return "Two slots, two cards."
@@ -168,3 +171,255 @@ func _check_holds(gs: GameStateScript) -> String:
 	gs.set_interlock_override(ROBOT, true)
 	gs._run_robot_cards()
 	return "" if gs.optical_silk_spools == spools + 1 else "With the interlock overridden it collects."
+
+
+# --- Every tank -----------------------------------------------------------------
+
+## A caught tarantula with a spool ready in its tank.
+func _ready_tank(gs: GameStateScript, species: String) -> void:
+	if not gs.is_caught(species):
+		gs.catch_species(species)
+	gs.enclosures[species]["molt_progress"] = 1.0
+	gs.enclosures[species]["molt_stage"] = int(gs.MoltStage.MOLTED)
+
+
+func _robot_xp() -> int:
+	return int(DataManager.get_record(&"skills", "robot_job", "xp_sources")["xp"])
+
+
+func test_empties_every_tank_one_a_job() -> String:
+	return _run(_check_every_tank)
+
+
+func _check_every_tank(gs: GameStateScript) -> String:
+	gs.add_robot_collect_card(ROBOT)
+	var order: Array[StringName] = [gs.dome_species_id]
+	for species: StringName in gs.CATCHABLE:
+		if species in gs.NO_DOME_TANK:
+			continue
+		_ready_tank(gs, String(species))
+		order.append(species)
+	_molt(gs)
+	var state: int = gs.rng.state
+	for i: int in order.size():
+		var spools: int = gs.optical_silk_spools
+		var xp: Array = [gs.skill_xp("robotics"), gs.skill_xp("husbandry")]
+		var lab: int = gs.action_count("lab_spool")
+		var error: float = gs.get_sensor(GRIP).error
+		gs._run_robot_cards()
+		if gs.optical_silk_spools != spools + 1 or gs._spool_species[-1] != order[i]:
+			return "Job %d must bring in one spool, of the %s: got %s" % [i + 1, order[i], gs._spool_species]
+		if gs.skill_xp("robotics") != xp[0] + _robot_xp() or gs.skill_xp("husbandry") != xp[1]:
+			return "The %s's spool must give Robotics XP only." % order[i]
+		if gs.action_count("lab_spool") != lab + (1 if i == 0 else 0):
+			return "The first tank's spool gives the lab XP and the others' none: %s." % order[i]
+		if gs.get_sensor(GRIP).error == error:
+			return "The grip must wear for the %s's spool." % order[i]
+	if gs.is_spool_ready() or gs.enclosures.keys().any(gs.is_enclosure_spool_ready):
+		return "Every tank must start its next molt."
+	if gs.damaged_spools() != 0 or gs.rng.state != state:
+		return "A good grip damages nothing, and draws no luck."
+	var stock: int = gs.optical_silk_spools
+	var worn: float = gs.get_sensor(GRIP).error
+	gs._run_robot_cards()
+	return "" if gs.optical_silk_spools == stock and gs.get_sensor(GRIP).error == worn else "With no spool ready it does nothing."
+
+
+func test_only_a_caught_spider_with_a_ready_spool() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		var card: Dictionary = gs.robot_cards(ROBOT)[0]
+		if gs._card_is_due(ROBOT, card):
+			return "Nothing is caught and nothing is ready."
+		gs.catch_species(SENTINEL)
+		gs.enclosures[SENTINEL]["molt_progress"] = 0.9
+		if gs._card_is_due(ROBOT, card):
+			return "A tank that is still molting has no spool."
+		_ready_tank(gs, SENTINEL)
+		return "" if gs._card_is_due(ROBOT, card) else "A caught spider's spool makes the card due.")
+
+
+func test_bad_grip_damages_in_a_caught_spiders_tank() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		var grip: DriftingSensor = gs.get_sensor(GRIP)
+		grip.error = grip.mpe * 1.1
+		_ready_tank(gs, SENTINEL)
+		var spools: int = gs.optical_silk_spools
+		gs._run_robot_cards()
+		if gs.optical_silk_spools != spools or not gs.is_enclosure_spool_ready(SENTINEL):
+			return "A robot with a bad grip holds."
+		gs.set_interlock_override(ROBOT, true)
+		for i: int in 40:
+			_ready_tank(gs, SENTINEL)
+			gs._run_robot_cards()
+		var damaged: int = gs.damaged_spools()
+		if gs.optical_silk_spools != spools + 40 or damaged == 0 or damaged == 40:
+			return "Some of the 40 must be damaged: %d" % damaged
+		_ready_tank(gs, SENTINEL)
+		gs.collect_enclosure_spool(SENTINEL)
+		return "" if gs.damaged_spools() == damaged else "A player never damages one.")
+
+
+func test_a_tagged_grip_stops_the_card() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		_ready_tank(gs, SENTINEL)
+		gs.tagged_instruments.append(GRIP)
+		if not gs.is_tagged(GRIP):
+			return "The test must tag the grip."
+		gs._run_robot_cards()
+		if not gs.is_enclosure_spool_ready(SENTINEL):
+			return "A tagged grip collects nothing."
+		gs.tagged_instruments.erase(GRIP)
+		gs._run_robot_cards()
+		return "" if not gs.is_enclosure_spool_ready(SENTINEL) else "It goes on once the tag is off.")
+
+
+## A spool that was ready before the date is there to take, as for a player's click.
+func test_a_spool_left_by_a_spider_on_a_date() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		_ready_tank(gs, SENTINEL)
+		gs.pairing_state["stage"] = Pairing.COURTING
+		gs.pairing_state["parents"] = [String(gs.dome_species_id), SENTINEL]
+		var spools: int = gs.optical_silk_spools
+		gs._run_robot_cards()
+		if gs.optical_silk_spools != spools + 1:
+			return "The spool in the empty tank can be taken."
+		gs._tick_enclosures(gs.molt_days())
+		gs._run_robot_cards()
+		return "" if gs.optical_silk_spools == spools + 1 else "She spins nothing while she is away.")
+
+
+func test_two_robots_take_one_each() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		(gs.player_skill_xp["player_1"] as Dictionary)["robotics"] = gs.xp_for_level(10)
+		gs.optical_silk_spools += 5
+		var problem: String = gs.build_robot("trellis")
+		gs._finish_robot_builds(GameClock.get_day_index() + 1)
+		for id: String in gs.robot_sensor_ids("TR-2"):
+			gs.calibrate(id)
+			gs.get_sensor(id).error = 0.0
+		if problem == "":
+			problem = gs.release_robot("TR-2")
+		if problem == "":
+			problem = gs.add_robot_collect_card("TR-2")
+		if problem != "":
+			return "The second robot must be at work: %s" % problem
+		_molt(gs)
+		_ready_tank(gs, SENTINEL)
+		var spools: int = gs.optical_silk_spools
+		gs._run_robot_cards()
+		if gs.optical_silk_spools != spools + 2 or gs.is_spool_ready() or gs.is_enclosure_spool_ready(SENTINEL):
+			return "Two robots must take a spool each."
+		_molt(gs)
+		gs._run_robot_cards()
+		return "" if gs.optical_silk_spools == spools + 3 else "One spool is taken once.")
+
+
+## Orin's quest wants a spool the player takes from her, so robots leave the first to them.
+func test_the_knees_quest_stays_the_players() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		_ready_tank(gs, KNEE)
+		gs._run_robot_cards()
+		if gs.is_enclosure_spool_ready(KNEE) or gs.action_count(gs.TERRACOTTA_COLLECT_COUNT) != 0:
+			return "Before the quest a robot may empty her tank, and it counts for nothing."
+		gs.quest_state[KNEE] = { "steps_done": ["take"], "done": -1 }
+		_ready_tank(gs, KNEE)
+		_ready_tank(gs, SENTINEL)
+		gs._run_robot_cards()
+		gs._run_robot_cards()
+		if not gs.is_enclosure_spool_ready(KNEE) or gs.is_enclosure_spool_ready(SENTINEL):
+			return "While the quest asks for her spool, robots take the others and leave hers."
+		if not gs.collect_enclosure_spool(KNEE) or gs.action_count(gs.TERRACOTTA_COLLECT_COUNT) != 1:
+			return "The player's own pickup must count."
+		gs.quest_state[KNEE]["steps_done"].append("collect")
+		_ready_tank(gs, KNEE)
+		gs._run_robot_cards()
+		return "" if not gs.is_enclosure_spool_ready(KNEE) and gs.action_count(gs.TERRACOTTA_COLLECT_COUNT) == 1 \
+				else "After that step robots empty her tank too, uncounted.")
+
+
+func test_one_line_each_morning() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		var lines: int = gs.phone_log.size()
+		var robots_say: Callable = func(line: String) -> bool: return line.begins_with("ROBOT")
+		for i: int in 3:
+			_molt(gs)
+			gs._run_robot_cards()
+		_ready_tank(gs, SENTINEL)
+		gs._run_robot_cards()
+		if gs.phone_log.slice(lines).any(robots_say):
+			return "No line for each spool: %s" % [gs.phone_log.slice(lines)]
+		# The day's count is saved, so closing the game before the morning loses nothing.
+		var data: Dictionary = gs.farm_to_dict()
+		if gs.farm_dict_problem(data) != "":
+			return "The farm must save: %s" % gs.farm_dict_problem(data)
+		var loaded: GameStateScript = GameStateScript.new()
+		loaded.build_registry()
+		loaded.farm_from_dict(data)
+		loaded._post_robot_silk()
+		var said: String = loaded.phone_log[-1]
+		var count: int = loaded.phone_log.size()
+		loaded._post_robot_silk()
+		var again: bool = loaded.phone_log.size() != count
+		_ready_tank(loaded, SENTINEL)
+		var card_kept: bool = loaded.robot_cards(ROBOT) == gs.robot_cards(ROBOT)
+		loaded._run_robot_cards()
+		var works: bool = not loaded.is_enclosure_spool_ready(SENTINEL)
+		loaded.free()
+		if said != "ROBOT: 4 silk spools brought in yesterday: Curlyhair 3, Cobalt Sentinel 1.":
+			return "The morning line: %s" % said
+		if again:
+			return "The line is said once, and the next day starts from nothing."
+		return "" if card_kept and works else "The card must load as it was, and work.")
+
+
+func test_the_line_names_a_few_tanks() -> String:
+	var one: Dictionary[String, int] = { SENTINEL: 1 }
+	if GameStateScript.robot_silk_text(one) != "ROBOT: 1 silk spool brought in yesterday: Cobalt Sentinel 1.":
+		return GameStateScript.robot_silk_text(one)
+	var all: Dictionary[String, int] = {}
+	for species: StringName in GameStateScript.CATCHABLE:
+		all[String(species)] = 2
+	var text: String = GameStateScript.robot_silk_text(all)
+	var rest: int = (all.size() - GameStateScript.ROBOT_SILK_NAMES) * 2
+	return "" if text.contains(", other tanks %d." % rest) and text.contains("%d silk spools" % (all.size() * 2)) else text
+
+
+## The new morning and the sitter: the robots' line comes at dawn, for the day before, and
+## a tank emptied by one is not emptied again by the other.
+func test_the_sitter_and_the_robot_on_one_day() -> String:
+	return _run(func(gs: GameStateScript) -> String:
+		gs.add_robot_collect_card(ROBOT)
+		_ready_tank(gs, SENTINEL)
+		gs._run_robot_cards()
+		_molt(gs)
+		_ready_tank(gs, SENTINEL)
+		var day: int = GameClock.get_day_index() + 1
+		gs.lab_sitter = LabSitter.new_booking(day, 1)
+		var spools: int = gs.optical_silk_spools
+		GameClock.elapsed_days += 1.0
+		gs._on_day_started(day)
+		var said: Array = gs.phone_log.filter(func(line: String) -> bool: return line.contains("brought in yesterday"))
+		if said != ["ROBOT: 1 silk spool brought in yesterday: Cobalt Sentinel 1."]:
+			return "One line at dawn, for yesterday alone: %s" % [said]
+		if gs.optical_silk_spools != spools + 2 or int(gs.lab_sitter["spools"]) != 1:
+			return "At dawn the robot takes one and the sitter the other: %d, %s" % [gs.optical_silk_spools - spools, gs.lab_sitter]
+		return "" if gs.action_count(gs.ROBOT_SILK_COUNT + "curlyhair") == 1 else "The dawn's spool is the new day's.")
+
+
+## A friend's request can't say that a robot collected, or that the spool is damaged.
+func test_a_guest_cannot_pass_for_a_robot() -> String:
+	var commands: Node = CommandsScript.new()
+	commands.state = GameStateScript.new()
+	commands.state.build_registry()
+	var plain: String = commands.problem(&"collect_enclosure_spool", [SENTINEL])
+	var posing: String = commands.problem(&"collect_enclosure_spool", [SENTINEL, "player_2", true, true])
+	commands.state.free()
+	commands.free()
+	return "" if plain == "" and posing != "" else "Got '%s' and '%s'" % [plain, posing]

@@ -321,7 +321,7 @@ func _add_card_rows(id: String) -> void:
 		if problem == "":
 			problem = GameState.robot_collect_problem(id)
 		if problem == "":
-			_add_card_button("ADD CARD: COLLECT SPOOL when it is ready", id + " spool",
+			_add_card_button("ADD CARD: COLLECT SPOOL from any tank when it is ready", id + " spool",
 				FarmCommands.request.bind(&"add_robot_collect_card", [id]), "Card added.")
 		else:
 			_rows.add_child(PlanBoardUI._label("    " + problem, DIM, 18))

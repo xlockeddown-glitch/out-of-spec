@@ -5770,6 +5770,11 @@ const JOB_WEARS: Dictionary[String, Array] = {
 	JOB_CALIBRATE: ["robot_joint_encoder"],
 	JOB_COLLECT: ["robot_joint_encoder", "robot_grip_torque"],
 }
+## A robot's silk is counted under this and the species in action_counts, for the player who
+## added the card, until the next 06:00 (_post_robot_silk): saved with them, no XP, no quest.
+const ROBOT_SILK_COUNT: String = "robot_silk_today:"
+## How many tanks the morning's silk line names [PLACEHOLDER].
+const ROBOT_SILK_NAMES: int = 4
 ## A "due" card starts this many days before its instrument is due [PLACEHOLDER].
 const DUE_CARD_LEAD_DAYS: int = 1
 ## A soil card starts once the robot's probe reads this share of a crop's
@@ -5853,8 +5858,8 @@ func add_robot_calibrate_card(robot_id: String, target: String, trigger: String 
 	return ""
 
 
-## Adds a COLLECT SPOOL card: the robot picks up the dome's silk spool once it is
-## ready. Returns "" or why not.
+## Adds a COLLECT SPOOL card: the robot picks up the silk of every dome tank, each
+## spool once it is ready. Returns "" or why not.
 func add_robot_collect_card(robot_id: String, player_id: String = "") -> String:
 	if player_id == "":
 		player_id = local_player_id
@@ -5994,7 +5999,7 @@ func robot_card_text(card: Dictionary) -> String:
 		job = "COLLECT SPOOL"
 	match card["trigger"]:
 		"spool":
-			return job + " when it is ready"
+			return job + " from any tank when it is ready"  # [PLACEHOLDER]
 		"soil":
 			return job + " when the soil reads off target"
 		"due":
@@ -6064,7 +6069,7 @@ func _card_is_due(robot_id: String, card: Dictionary) -> bool:
 	if card["trigger"] == "clock":
 		return _latest_day_at(card["hour"]) - int(card["last_day"]) >= int(card["every_days"])
 	if card["trigger"] == "spool":
-		return is_spool_ready()
+		return _robot_spool_tank() != ""
 	if card["trigger"] in ["due", "amber"]:
 		# One try per card day [ASSUMPTION], including refused calibrations.
 		if _latest_day_at(card["hour"]) <= int(card["last_day"]):
@@ -6194,17 +6199,68 @@ func _report_robot_calibration(robot_id: String, record: Dictionary, player_id: 
 		record["result"], SP811.number(record["tur"], 1)])
 
 
-## COLLECT SPOOL: the robot picks up the ready spool for the farm. Not reported:
-## there can be many a day. A grip that is out of tolerance, which works only with
-## the interlock overridden, may damage it (section 3.4).
+## The tank a robot empties next: "main" for the dome's first tarantula, else the first
+## caught one whose spool is ready, in the order they moved in. "" when there is none.
+## Orin's Terracotta Knee asks for a spool the player collects, so while that step is open
+## robots leave her tank alone.
+func _robot_spool_tank() -> String:
+	if is_spool_ready():
+		return "main"
+	for id: Variant in enclosures:
+		if is_enclosure_spool_ready(str(id)) and not (str(id) == TERRACOTTA_KNEE and _quest_open(TERRACOTTA_KNEE)
+				and not "collect" in quest_state[TERRACOTTA_KNEE]["steps_done"]):
+			return str(id)
+	return ""
+
+
+## COLLECT SPOOL: the robot picks up one ready spool for the farm. Not reported one by
+## one: there can be many a day (_post_robot_silk says it once). A grip that is out of
+## tolerance, which works only with the interlock overridden, may damage it (section 3.4).
 func _robot_collect(robot_id: String, player_id: String) -> void:
-	if not is_spool_ready():
+	var tank: String = _robot_spool_tank()
+	if tank == "":
 		return
+	var species: String = String(dome_species_id) if tank == "main" else tank
 	var grip: DriftingSensor = get_sensor("robot_grip_torque@" + robot_id)
 	var damaged: bool = grip != null and grip.get_band() == DriftingSensor.Band.OUT_OF_TOLERANCE \
 			and rng.randf() < DataManager.get_number(ITEMS_TABLE, "optical_silk_spool/bad_grip_damage_chance", 0.0)
-	collect_spool(player_id, true, damaged)
+	if tank == "main":
+		collect_spool(player_id, true, damaged)
+	else:
+		collect_enclosure_spool(tank, player_id, true, damaged)
+	_count_quest_action(player_id, ROBOT_SILK_COUNT + species)
 	_wear_robot(robot_id, JOB_COLLECT)
+
+
+## 06:00: one line on the silk the robots brought in during the day that ended, and from
+## whom, or nothing. The day's counts are then taken out, so they are never a lifetime's.
+func _post_robot_silk() -> void:
+	var by_species: Dictionary[String, int] = {}
+	for who: Variant in action_counts:
+		var counts: Dictionary = action_counts[who]
+		for key: Variant in counts.keys():
+			if str(key).begins_with(ROBOT_SILK_COUNT):
+				var species: String = str(key).trim_prefix(ROBOT_SILK_COUNT)
+				by_species[species] = by_species.get(species, 0) + int(counts[key]["count"])
+				counts.erase(key)
+	if not by_species.is_empty():
+		post_phone(robot_silk_text(by_species))
+
+
+## "ROBOT: 12 silk spools brought in yesterday: Curlyhair 7, Cobalt Sentinel 5." The first
+## ROBOT_SILK_NAMES tanks by name, the rest as one number [PLACEHOLDER].
+static func robot_silk_text(by_species: Dictionary[String, int]) -> String:
+	var total: int = 0
+	var named: int = 0
+	var parts: PackedStringArray = []
+	for species: String in by_species:
+		total += by_species[species]
+		if parts.size() < ROBOT_SILK_NAMES:
+			parts.append("%s %s" % [Substrates.species_name(species), SP811.integer(by_species[species])])
+			named += by_species[species]
+	if total > named:
+		parts.append("other tanks %s" % SP811.integer(total - named))
+	return "ROBOT: %s silk spool%s brought in yesterday: %s." % [SP811.integer(total), "" if total == 1 else "s", ", ".join(parts)]
 
 
 func _wear_robot(robot_id: String, job: String) -> void:
@@ -7195,6 +7251,7 @@ func _on_day_started(day: int) -> void:
 	# new day and crops that finish at dawn are ready. Dawn's soil check is last.
 	_grow_crops(watered, false)
 	_step_animals_dawn(day)
+	_post_robot_silk()
 	_run_robot_cards()
 	_close_lab_sitter(day)
 	_open_lab_sitter(day)
@@ -13676,20 +13733,24 @@ func _tick_enclosures(delta_days: float) -> void:
 		enclosures_changed.emit()
 
 
-## collect_spool() for a caught tarantula's tank.
-func collect_enclosure_spool(species_id: String, player_id: String = "") -> bool:
+## collect_spool() for a caught tarantula's tank, also in what `by_robot` and `damaged` do.
+## The Terracotta Knee's quest counts what the players and the sitter collect, never a robot's.
+## A robot's spool gives the lab no XP here: a full dome's worth would level it five times as
+## fast as the first tank alone does [PLACEHOLDER].
+func collect_enclosure_spool(species_id: String, player_id: String = "", by_robot: bool = false, damaged: bool = false) -> bool:
 	if not is_enclosure_spool_ready(species_id):
 		return false
-	_add_spool(StringName(species_id))
-	if species_id == TERRACOTTA_KNEE:
+	_add_spool(StringName(species_id), damaged)
+	if species_id == TERRACOTTA_KNEE and not by_robot:
 		var who: String = _player(player_id)
 		_count_quest_action(local_player_id if who == MANAGER_ID else who, TERRACOTTA_COLLECT_COUNT)
 	if species_id == VentSpider.SPECIES and not pack_wrapped:
 		post_phone(VentSpider.WORDS["resin"])
 	enclosures[species_id] = { "molt_progress": 0.0, "molt_stage": int(MoltStage.ACTIVE),
 		"exuvia_until_day": GameClock.get_day_index() + EXUVIA_LINGER_DAYS }
-	_award_xp("collect_spool", player_id)
-	_award_lab_xp("lab_spool", player_id)
+	_award_xp("robot_job" if by_robot else "collect_spool", player_id)
+	if not by_robot:
+		_award_lab_xp("lab_spool", player_id)
 	silk_changed.emit(optical_silk_spools)
 	enclosures_changed.emit()
 	return true
