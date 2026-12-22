@@ -223,7 +223,7 @@ func test_the_stack_grows_as_steel_does() -> String:
 	var warm: String = Showpieces._stack_text(str(row["press"]), 27.0)
 	var cold: String = Showpieces._stack_text(str(row["press"]), -20.0)
 	var even: String = Showpieces._stack_text(str(row["press"]), 20.0)
-	if not warm.contains("0.24 mm taller") or not cold.contains("1.38 mm shorter") or not even.contains("exactly"):
+	if not warm.contains("27.0 °C") or not warm.contains("0.24 mm taller") or not cold.contains("1.38 mm shorter") or not even.contains("exactly"):
 		return "\n".join([warm, cold, even])
 	return ""
 
@@ -301,7 +301,7 @@ func test_the_farm_draws_it_and_says_its_line() -> String:
 		(press[0] as Inspectable).clicked.emit()
 		if heard.size() != 1 or not heard[0].contains("CLICK") or not (models[0] as ShowpieceModel).is_busy():
 			problem = "Pressing it moves it and says its line: %s" % [heard]
-		elif (press[0] as Inspectable).reach_m < 2.7:
+		elif maxf((press[0] as Inspectable).half_m.x, (press[0] as Inspectable).half_m.y) < 2.7:
 			problem = "Someone on foot reaches the end of a 6 m piece."
 	view.free()
 	GameState.structures = kept[0]
@@ -330,3 +330,70 @@ func test_it_stands_level_on_a_slope() -> String:
 	GameState.structures = kept[0]
 	GameState.showpieces = kept[1]
 	return problem
+
+
+## After a dig it stands by the same rule: the model, the collision and the press box follow.
+func test_it_follows_a_dig_on_a_slope() -> String:
+	var kept: Array = [GameState.structures, GameState.showpieces, GameState.dug.duplicate()]
+	GameState.showpieces = { "bronze_spider": { "by": ME, "day": 3 } }
+	var view := StructuresView.new()
+	var problem: String = "Precondition: a sloping cell."
+	for x: int in range(-24, 24):
+		var origin := Vector2i(x, 14)
+		GameState.dug.clear()
+		var size := Vector2i(3, 3)
+		if view._low_and_high(origin, size).y - view._low_and_high(origin, size).x < 0.1:
+			continue
+		GameState.structures = { origin: { "kind": "bronze_spider", "rot": 0, "by": ME } }
+		view.refresh()
+		var before: Vector2 = view._low_and_high(origin, size)
+		for dx: int in range(-1, 4):  # a ground point drops only when every cell round it is dug
+			for dz: int in range(-1, 4):
+				GameState.dug[origin + Vector2i(dx, dz)] = 2 if dx > 1 else 1
+		var after: Vector2 = view._low_and_high(origin, size)
+		if is_equal_approx(before.y, after.y) and is_equal_approx(before.x, after.x):
+			continue
+		view.refresh(true)
+		var node: Node3D = view._nodes[origin]
+		var model: ShowpieceModel = node.get_node("Showpiece")
+		var press: Node3D = node.get_node("Press")
+		var half: float = Structures.height_of("bronze_spider") * 0.5
+		var foot: float = node.position.y - half
+		problem = ""
+		if not is_equal_approx(foot, after.y):
+			problem = "Its foot is at %f, the highest ground is %f." % [foot, after.y]
+		elif not is_equal_approx(model.sink_m, after.y - after.x):
+			problem = "It sinks %f, the ground falls %f." % [model.sink_m, after.y - after.x]
+		elif not _body_reaches_down(node, after.y - after.x):
+			problem = "The footing has no collision down to the lowest ground."
+		elif not press.position.is_zero_approx() or (node.has_node("Body") and not (node.get_node("Body") as Node3D).position.is_zero_approx()):
+			problem = "The press box and the collision are not with the model."
+		break
+	view.free()
+	GameState.structures = kept[0]
+	GameState.showpieces = kept[1]
+	GameState.dug.clear()
+	GameState.dug.merge(kept[2])
+	return problem
+
+
+## The Body's box runs from the top of the piece down to `fall` m below the foot.
+func _body_reaches_down(node: Node3D, fall: float) -> bool:
+	if not node.has_node("Body") or node.get_node("Body").get_child_count() == 0:
+		return false
+	var shape: CollisionShape3D = node.get_node("Body").get_child(0)
+	var box: BoxShape3D = shape.shape
+	var low: float = shape.position.y - box.size.y * 0.5
+	return is_equal_approx(low, -Structures.height_of("bronze_spider") * 0.5 - fall)
+
+
+## A thin piece is reached from beside its box, not from a circle round its middle.
+func test_reach_is_to_the_box() -> String:
+	var press := Inspectable.new()
+	press.half_m = Vector2(3.0, 0.3)
+	var near: float = press.away_from(Vector2(0.0, 1.3))
+	var side: float = press.away_from(Vector2(5.0, 0.0))
+	press.free()
+	if not is_equal_approx(near, 1.0) or not is_equal_approx(side, 2.0):
+		return "Away from the box: %f and %f, wanted 1 and 2." % [near, side]
+	return ""
