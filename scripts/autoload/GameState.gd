@@ -44,6 +44,7 @@ signal debris_judged_changed
 signal phobos_finds_changed  # a Phobos station find was taken today, on deck 1 or 2
 signal cooking_changed  # recipes_known or dishes_held changed (slice 330)
 signal hydro_changed  # hydro_trays changed (slice 328B)
+signal fish_market_changed  # fish_market changed: a catch was sold
 signal trade_changed  # trade_day or trade_log changed (slice 328B)
 signal prospecting_changed  # prospect_log changed (slice 328B)
 ## Slice 331 hook: a dish chosen to show off at home (display_dish). Nothing places it yet.
@@ -1141,6 +1142,9 @@ var fish_bags: Dictionary = {}
 ## the once-only XP sources each player was paid { player: { source: true } }. Saved.
 var fish_next_id: int = 0
 var fish_paid: Dictionary = {}
+## The fish sold today, for the falling price: { day, sold: { player: { species: count } } }, or {}
+## before the first sale. Another day's is out of date (Fishing.sold_today). Saved, shared.
+var fish_market: Dictionary = {}
 ## Host only, not saved: the bite each player is playing now { player: { spot, species, level, t } }
 ## (t = when, in msec), and when each player last had one.
 var _fish_bites: Dictionary = {}
@@ -1318,6 +1322,16 @@ func coffee_buy(player_id: String = "") -> String:
 		return CoffeeOrders.say("poor")
 	add_credits(-price)
 	return ""
+
+
+## Host: sells one fish from the player's own bag, or with no `fish_id` every one of that kind but
+## the best. `expected` is how many fish the player was shown: any other number is refused.
+## Returns { ok, reason, credits, sold }; a guest takes the `sold` ids out of its own copy
+## (Fishing.apply_sale). By kind, since a guest may not send a long list (CoopSession.plain_arguments).
+func sell_fish(species_id: String, fish_id: String, expected: int, player_id: String = "") -> Dictionary:
+	if FarmCommands.guest:
+		return { "ok": false, "reason": "Only the host sells fish.", "credits": 0, "sold": [] }
+	return Fishing.sell(self, _player(player_id), species_id, fish_id, expected)
 
 
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
@@ -1641,6 +1655,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"boulder_hits", "found_blocks", "found_pockets", "rover_zone", "enclosures", "substrate_stock", "tank_substrates", "stone", "stone_pieces", "structures",
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
+	"fish_market",
 	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "zones_unlocked",
@@ -4286,7 +4301,9 @@ func _answer_mood_quest(quest_id: String, player_id: String, accept: bool) -> St
 	return NpcMoods.answer_offer(self, quest_id, _player(player_id), accept)
 
 
-func npc_gift(npc_id: String, crop_id: String, player_id: String = "") -> String:
+## Host: one gift a day to a character: a crop from the farm's bin, or a dish from the giver's
+## own hands. No id is both, so looking `item_id` up tells which. "" or why not.
+func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can give gifts."
 	var problem: String = npc_reach_problem(npc_id, player_id)
@@ -4297,14 +4314,21 @@ func npc_gift(npc_id: String, crop_id: String, player_id: String = "") -> String
 		return "Only players can give gifts."
 	if NpcMoods.gifted_today(self, npc_id, who):
 		return "You have already given a gift today."
-	if crop(crop_id).is_empty():
+	if not Cooking.recipe(item_id).is_empty():
+		if not _take_dish(item_id, who):
+			return "You have no %s." % Cooking.dish_name(item_id)
+		NpcMoods.record_gift(self, npc_id, item_id, who)
+		_award_xp("gift_npc", who)
+		cooking_changed.emit()
+		return ""
+	if crop(item_id).is_empty():
 		return "Unknown crop."
 	for index: int in harvest_bin.size():
 		var entry: Dictionary = harvest_bin[index]
-		if entry.has("gift_id") or entry.get("crop_id", "") != crop_id or int(entry.get("advance", 0)) > 0:
+		if entry.has("gift_id") or entry.get("crop_id", "") != item_id or int(entry.get("advance", 0)) > 0:
 			continue
 		harvest_bin.remove_at(index)
-		NpcMoods.record_gift(self, npc_id, crop_id, who)
+		NpcMoods.record_gift(self, npc_id, item_id, who)
 		_award_xp("gift_npc", who)
 		crops_changed.emit()
 		return ""
@@ -4490,6 +4514,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			player_skill_xp.erase(player_id)
 			fish_log.erase(player_id)
 			fish_bags.erase(player_id)
+			(fish_market.get("sold", {}) as Dictionary).erase(player_id)
 			fuel_in_hand.erase(player_id)
 			_fuel_kind_day.erase(player_id)
 			fish_paid.erase(player_id)
@@ -12297,12 +12322,51 @@ func experiment_dish(ingredients: Array, player_id: String = "") -> Dictionary:
 func eat_dish(dish_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host decides what is eaten."
-	var held: Dictionary = dishes_held.get(_player(player_id), {})
-	if int(held.get(dish_id, 0)) <= 0:
+	if not _take_dish(dish_id, _player(player_id)):
 		return "You have no %s." % Cooking.dish_name(dish_id)
+	cooking_changed.emit()
+	return ""
+
+
+## Host: takes one dish from `who`'s hands. False when they hold none. The caller emits cooking_changed.
+func _take_dish(dish_id: String, who: String) -> bool:
+	var held: Dictionary = dishes_held.get(who, {})
+	if int(held.get(dish_id, 0)) <= 0:
+		return false
 	held[dish_id] = int(held[dish_id]) - 1
 	if int(held[dish_id]) <= 0:
 		held.erase(dish_id)
+	return true
+
+
+## The players who can take a plate from this one: with them in the dome, where the kitchen is.
+## The host has nobody's spot inside the dome, so being in there is within reach [PLACEHOLDER].
+func plate_friends(player_id: String = "") -> Array[String]:
+	var who: String = _player(player_id)
+	if place_of(who) != ZonePresence.DOME:
+		return []
+	var near: Array[String] = players_in(ZonePresence.DOME, players_present())
+	near.erase(who)
+	return near
+
+
+## Host: hands one dish to a friend within reach. Everyone reads the line. "" or why not,
+## and then the giver still has it.
+func give_dish(dish_id: String, friend_id: String, player_id: String = "") -> String:
+	if FarmCommands.guest:
+		return "Only the host passes plates."
+	var who: String = _player(player_id)
+	if Cooking.recipe(dish_id).is_empty():
+		return "There is no such dish."
+	if friend_id == who:
+		return "You already have it."
+	if not friend_id in plate_friends(who):
+		return "They are not in the dome with you. You keep the plate." # [PLACEHOLDER]
+	if not _take_dish(dish_id, who):
+		return "You have no %s." % Cooking.dish_name(dish_id)
+	var theirs: Dictionary = dishes_held.get_or_add(friend_id, {})
+	theirs[dish_id] = int(theirs.get(dish_id, 0)) + 1
+	post_phone("%s hands %s a plate: %s." % [CoopUI.player_name(who, self), CoopUI.player_name(friend_id, self), Cooking.dish_name(dish_id)]) # [PLACEHOLDER]
 	cooking_changed.emit()
 	return ""
 
