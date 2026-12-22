@@ -6059,9 +6059,17 @@ func robot_collect_problem(robot_id: String) -> String:
 	return "" if problem == "" else "COLLECT SPOOL cards need a calibrated grip. %s: %s." % [instrument_name(grip, true), problem]
 
 
+## The Robotics level the farm's next robot of this frame takes: "extra_robot_levels"
+## more for each robot already here, unless "robotics_level_by_robot" names a level for
+## that robot's number (the fourth comes sooner, now that a full silk shelf stops robots).
+func robot_level_needed(frame: Dictionary) -> int:
+	var by_rule: int = int(frame.get("robotics_level", 1)) + robots.size() * int(frame.get("extra_robot_levels", 0))
+	return int((frame.get("robotics_level_by_robot", {}) as Dictionary).get(str(robots.size() + 1), by_rule))
+
+
 ## The Robotics a player needs to order the next robot of this frame, or "".
 func _robot_skill_problem(frame: Dictionary, player_id: String = "") -> String:
-	var needs: int = int(frame.get("robotics_level", 1)) + robots.size() * int(frame.get("extra_robot_levels", 0))
+	var needs: int = robot_level_needed(frame)
 	return "" if skill_level("robotics", player_id) >= needs else "Needs Robotics level %s." % SP811.integer(needs)
 
 
