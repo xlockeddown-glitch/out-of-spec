@@ -2601,7 +2601,6 @@ func farm_from_dict(data: Dictionary) -> String:
 	larder_changed.emit()
 	maybe_changed.emit()
 	hygro_changed.emit()
-	hygro_quests()
 	survey_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
@@ -2622,11 +2621,9 @@ func farm_from_dict(data: Dictionary) -> String:
 	sticks_changed.emit()
 	certainty_changed.emit()
 	quiet_changed.emit()
-	if barrel_stage != "":
-		claim_quests()
-	old_std_quests()
-	chet_quests()
-	hut_quests()
+	# No *_quests() here: each offers its quest at once, ahead of the queue (QuestEngine.update
+	# with only_offer), so a close and reopen offered them hours early. A load's own look,
+	# update_quests_on_load, moves the known ones on and offers only what the save never knew.
 	deimos_crates_changed.emit()
 	belt_finds_changed.emit()
 	moon_finds_changed.emit()
@@ -3352,7 +3349,8 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 	var limit: float = budget.get("acceptance_limit", sensor.mpe)
 	var result: String = CalUncertainty.classify(as_found, sensor.mpe, limit)
 	# Interval adjustment: a failed as-found brings the next calibration
-	# sooner; an on-time pass earns a longer interval; a late pass keeps it.
+	# sooner; an on-time pass earns a longer interval, up to what the unit's
+	# drift allows (interval_limit_days); a late pass keeps it.
 	# An indeterminate result counts as an on-time pass that does not lengthen.
 	# A pass only counts as interval evidence if the instrument has run at
 	# least half its interval since the last calibration, so re-calibrating
@@ -3382,8 +3380,11 @@ func calibrate(instrument_id: String, performed_by: String = "", use_standard: b
 			sensor.cal_interval_days = maxi(int(_interval_cfg("min_days", 2.0)),
 				previous_interval - int(_interval_cfg("shorten_days", 2.0)))
 		elif result == CalUncertainty.PASS and on_time and enough_service:
-			sensor.cal_interval_days = mini(int(_interval_cfg("max_days", 15.0)),
-				previous_interval + int(_interval_cfg("lengthen_days", 2.0)))
+			sensor.cal_interval_days = previous_interval + int(_interval_cfg("lengthen_days", 2.0))
+		# No interval outlasts the unit's own drift. One an older save let grow past that comes down
+		# here, at its next calibration: the due day already on the sticker is not moved.
+		if sensor.role != "standard":
+			sensor.cal_interval_days = mini(sensor.cal_interval_days, interval_limit_days(instrument_id))
 		sensor.cal_due_day = today + sensor.cal_interval_days
 		sensor.last_cal_day = today
 	var record: Dictionary = {
@@ -11783,6 +11784,14 @@ func bram_line(section: String) -> String:
 
 func _on_day_started_regrow() -> void:
 	fissures_changed.emit()
+
+
+## The longest interval a unit may earn, in days: calibration_interval/max_days, or
+## less when its drift reaches the guard band sooner (DriftingSensor.interval_limit_days).
+func interval_limit_days(instrument_id: String) -> int:
+	var longest: int = int(_interval_cfg("max_days", 15.0))
+	var sensor: DriftingSensor = get_sensor(instrument_id)
+	return sensor.interval_limit_days(int(_interval_cfg("min_days", 2.0)), longest) if sensor != null else longest
 
 
 func _interval_cfg(key: String, fallback: float) -> float:

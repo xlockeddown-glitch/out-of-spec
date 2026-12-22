@@ -131,9 +131,7 @@ func _build_ice_hazards() -> void:
 		holder.environment = _environment
 		_whiteout_on = IceSlick.whiteout_active(GameState.world_seed, GameClock.elapsed_days)
 		if _whiteout_on:
-			_environment.fog_enabled = true
-			_environment.fog_light_color = IceLook.ICE_PALE
-			_environment.fog_density = IceSlick.FOG_DENSITY
+			_set_fog(true)
 	if not _below:
 		return
 	_slick = IceSlick.slick_cells(GameState.world_seed, _built_depth, _built_day)
@@ -169,6 +167,11 @@ func _watch_ice() -> void:
 		_slick_last = Vector2i(-1, -1)  # the rover was put on a new place: look again from there
 
 
+func _set_fog(on: bool) -> void:
+	IceLook.set_whiteout_fog(_environment, on, IceLook.ICE_PALE, IceSlick.FOG_DENSITY,
+		_rover.get_parent().get_node_or_null("IsoCamera") as IsoCamera)
+
+
 ## Fog by the synced clock and the seed (a pure function: every PC agrees); finds beyond
 ## IceSlick.SEE_FINDS_M are not drawn while it lasts. Props that are not finds are never touched,
 ## so the hatch, the entry and the way out stay in view. A log line when it starts and ends.
@@ -176,10 +179,7 @@ func _watch_whiteout() -> void:
 	var on: bool = IceSlick.whiteout_active(GameState.world_seed, GameClock.elapsed_days)
 	if on != _whiteout_on:
 		_whiteout_on = on
-		if _environment != null:
-			_environment.fog_enabled = on
-			_environment.fog_light_color = IceLook.ICE_PALE
-			_environment.fog_density = IceSlick.FOG_DENSITY
+		_set_fog(on)
 		_hud.push_log("WHITE-OUT: " + IceSlick.WORDS["in" if on else "out"])
 		if on:
 			_tell_tip(&"whiteout")

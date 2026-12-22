@@ -120,8 +120,8 @@ const SPELL_LENGTH_MIN: int = 90
 const SPELL_LENGTH_SPREAD: int = 91
 ## Finds farther than this from the rover are not shown in a white-out, in metres.
 const SEE_FINDS_M: float = 6.0
-## The fog's density in a white-out.
-const FOG_DENSITY: float = 0.09
+## How opaque a white-out's fog gets at its thickest, 0 to 1 (IceLook.set_whiteout_fog) [PLACEHOLDER].
+const FOG_DENSITY: float = 0.6
 
 const WORDS: Dictionary = {
 	"in": "WHITE-OUT: the snow comes down and the ice goes flat. Finds are hard to see; the hatch and the way out are not.",

@@ -278,35 +278,60 @@ func _landmark(biome: StringName, site: String, target: Vector2) -> void:
 			radius = attempt * (33.0 / 1800.0)
 			var step := attempt % 9
 			factor = 1.0 if step < 5 else (0.8 if step < 8 else 0.63)
-		var centre: Vector2 = target + Vector2.from_angle(angle) * radius
-		for item: Array in recipe:
-			var offset := Vector2(item[2], item[3]).rotated(angle) * factor
-			var at := centre + offset
-			var r: float = item[1] * factor
-			if item[0] == "harvest_crate" or (item[0] == "env_old_lander_debris" and offset == Vector2.ZERO):
-				# Nested in the crater or sitting on the preceding pallet.
-				var base: Dictionary = pieces.back()
-				var top := base.duplicate()
-				top.model = item[0]
-				top.radius = r
-				top.support = pieces.size() - 1
-				_add(top)
-			elif not _try_piece(biome, at, item[0], r, -angle, site, start):
-				if offset == Vector2.ZERO:
-					break
-				# Fan companions around the centre to adapt to existing rocks.
-				var found := false
-				for turn: int in range(1, 12):
-					at = centre + offset.rotated(turn * 2.399963)
-					if _try_piece(biome, at, item[0], r, -angle, site, start):
-						found = true
-						break
-				if not found:
-					break
-		if pieces.size() - start == recipe.size():
+		if _try_landmark(biome, site, recipe, target + Vector2.from_angle(angle) * radius, angle, factor, start):
 			return
-		_truncate(start)
+	# Nothing within about 33 m took it. Sweep the whole biome instead, nearest the chosen
+	# spot first, each footprint size in turn. No random draws, and only seeds that got
+	# here (they would have had no landmark) ever run it.
+	var reach := BiomeData.reach(biome)
+	var home := BiomeData.centre(biome)
+	var spots: Array[Vector2] = []
+	for z: int in range(-int(reach), int(reach) + 1, 2):
+		for x: int in range(-int(reach), int(reach) + 1, 2):
+			var spot := home + Vector2(x, z)
+			if spot.distance_to(home) <= reach:
+				spots.append(spot)
+	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(target) < b.distance_squared_to(target))
+	for factor: float in [1.0, 0.8, 0.63, 0.5]:
+		for spot: Vector2 in spots:
+			for turn: int in 6:
+				var angle := TAU * turn / 6.0
+				if _try_landmark(biome, site, recipe, spot, angle, factor, start):
+					return
 	push_warning("No clear site for " + site)
+
+
+## One try at the whole recipe, centred on `centre`. True if it all fits; else nothing is kept.
+func _try_landmark(biome: StringName, site: String, recipe: Array, centre: Vector2, angle: float,
+		factor: float, start: int) -> bool:
+	for item: Array in recipe:
+		var offset := Vector2(item[2], item[3]).rotated(angle) * factor
+		var at := centre + offset
+		var r: float = item[1] * factor
+		if item[0] == "harvest_crate" or (item[0] == "env_old_lander_debris" and offset == Vector2.ZERO):
+			# Nested in the crater or sitting on the preceding pallet.
+			var base: Dictionary = pieces.back()
+			var top := base.duplicate()
+			top.model = item[0]
+			top.radius = r
+			top.support = pieces.size() - 1
+			_add(top)
+		elif not _try_piece(biome, at, item[0], r, -angle, site, start):
+			if offset == Vector2.ZERO:
+				break
+			# Fan companions around the centre to adapt to existing rocks.
+			var found := false
+			for turn: int in range(1, 12):
+				at = centre + offset.rotated(turn * 2.399963)
+				if _try_piece(biome, at, item[0], r, -angle, site, start):
+					found = true
+					break
+			if not found:
+				break
+	if pieces.size() - start == recipe.size():
+		return true
+	_truncate(start)
+	return false
 
 
 func _filler(biome: StringName, centre: Vector2, count: int, start: int) -> void:

@@ -96,11 +96,8 @@ func _build_whiteout() -> void:
 
 
 func _set_fog(on: bool) -> void:
-	if _environment == null:
-		return
-	_environment.fog_enabled = on
-	_environment.fog_light_color = PolarLook.SNOW_WHITE
-	_environment.fog_density = PolarDepth.FOG_DENSITY
+	IceLook.set_whiteout_fog(_environment, on, PolarLook.SNOW_WHITE, PolarDepth.FOG_DENSITY,
+		_rover.get_parent().get_node_or_null("IsoCamera") as IsoCamera)
 
 
 ## Fog by the synced clock and the seed (a pure function: every PC agrees); finds beyond

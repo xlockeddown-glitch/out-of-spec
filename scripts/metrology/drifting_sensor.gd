@@ -300,6 +300,18 @@ func zero(reference_error: float = 0.0, residual_scale: float = 1.0) -> Dictiona
 	return { "as_found": as_found, "as_left": as_left }
 
 
+## The longest interval this unit may earn: the whole days its drift needs, from the
+## largest as-left residual, to reach the guard band (acceptance_ratio of the MPE).
+## Drift with time only: wear from use is not in it, because days can't bound metres
+## driven or liters pumped. Never under `shortest`, and `longest` without any drift.
+func interval_limit_days(shortest: int, longest: int) -> int:
+	if daily_drift_rate <= 0.0:
+		return longest
+	# The scale (3) and the dish (6) land on a whole day: a hair of float error must not lose or gain one.
+	var days: float = (acceptance_ratio * mpe - as_left_residual) / daily_drift_rate
+	return clampi(floori(days + 1e-6), shortest, longest)
+
+
 func is_overdue(day: int) -> bool:
 	return day > cal_due_day
 

@@ -542,8 +542,9 @@ static func stamp_text(day: int) -> String:
 
 ## The recovery job a stamped lab is offered next, or {}. Each is done once in a farm's life,
 ## however many stamps it has, so letting the farm slide again earns no more of them.
+## The stamp for putting the colony's three right (OnBehalfCase) opens the same ones, for a clean lab too.
 static func next_job(farm: Node) -> Dictionary:
-	if stamp_day(farm) < 0:
+	if stamp_day(farm) < 0 and OnBehalfCase.stage_of(farm) != "done":
 		return {}
 	var over: Array = farm.job_log.map(func(row: Dictionary) -> String: return str(row.get("recovery", "")))
 	over.append_array(farm._board_taken)

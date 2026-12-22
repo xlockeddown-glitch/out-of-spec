@@ -61,6 +61,24 @@ static func hash_int(x: int, y: int, salt: int = 0) -> int:
 	return absi((h >> 16) ^ h)
 
 
+## The metres over which a white-out's fog builds up to its thickest [PLACEHOLDER].
+const WHITEOUT_SPAN_M: float = 20.0
+
+
+## Switches a white-out's fog on or off in `env`, a scene's own copy (the Ice Caves and the Polar
+## Caps). It starts just in front of what `camera` follows and builds to `thickest` (0 to 1): fog
+## that thickens per metre from the lens would bury the rover too, as the camera is 40 m off.
+static func set_whiteout_fog(env: Environment, on: bool, color: Color, thickest: float, camera: IsoCamera) -> void:
+	if env == null:
+		return
+	env.fog_enabled = on
+	env.fog_light_color = color
+	env.fog_mode = Environment.FOG_MODE_DEPTH  # first: changing the mode resets the density
+	env.fog_density = thickest
+	env.fog_depth_begin = StormLook.fog_begin_for(camera.distance_m if camera != null else 0.0)
+	env.fog_depth_end = env.fog_depth_begin + WHITEOUT_SPAN_M
+
+
 ## Fresh (uncached) glossy/translucent ice StandardMaterial3D [PLACEHOLDER].
 static func ice_mat(color: Color, roughness: float = ICE_GLOSS_ROUGHNESS, alpha: float = 1.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()

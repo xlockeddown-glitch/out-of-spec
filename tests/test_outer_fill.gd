@@ -3,6 +3,7 @@ extends RefCounted
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
+const PINNED: Array = [[1, 383, 1963219738], [2, 334, 151698256], [4, 374, 3039296319], [357, 328, 2872788902]]  # [seed, pieces, hash] from before the landmark sweep
 
 func test_seeded_clearance_and_spaced_clumps() -> String:
 	var fill := OuterFill.new()
@@ -23,7 +24,7 @@ func test_seeded_clearance_and_spaced_clumps() -> String:
 	return problem
 
 
-func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
+func _check_layout(list: Array[Dictionary], world_seed: int, clumps_needed: bool = true) -> String:
 	var blocked := SurfaceScatter.keep_clear(world_seed, true)
 	blocked.merge(BigScatter.keep_clear(world_seed, true, true))
 	for rock: Dictionary in BigScatter.props(world_seed):
@@ -111,7 +112,7 @@ func _check_layout(list: Array[Dictionary], world_seed: int) -> String:
 		for start: int in clumps:
 			if list[start].biome == biome:
 				groups += 1
-		if groups < (6 if biome == OuterFill.L else 2):
+		if clumps_needed and groups < (6 if biome == OuterFill.L else 2):
 			return "Too few clumps in %s: %d" % [biome, groups]
 	for start: int in clumps:
 		var centre: Vector2 = list[start].at
@@ -290,3 +291,33 @@ func _visible(fill: OuterFill) -> int:
 	for node: MultiMeshInstance3D in fill.find_children("*", "MultiMeshInstance3D", true, false):
 		count += node.multimesh.visible_instance_count
 	return count
+
+## Seeds that once gave up on a landmark (salvage 3, 9, 23; pond 20, 122; pond 42) and a few more.
+func test_every_landmark_finds_a_site_on_every_seed() -> String:
+	var fill := OuterFill.new()
+	var problem := ""
+	for world_seed: int in [3, 9, 20, 23, 42, 122, 5, 11, 77, 2025]:
+		fill.layout(world_seed)
+		problem = _check_layout(fill.pieces, world_seed, false)  # a seed that needed the sweep may be short of clumps
+		if problem != "":
+			problem = "%d: %s" % [world_seed, problem]
+			break
+	fill.free()
+	return problem
+
+
+## Seeds that always worked are laid out exactly as before: saved worlds depend on it.
+func test_seeds_that_worked_are_unchanged() -> String:
+	var fill := OuterFill.new()
+	var problem := ""
+	for pin: Array in PINNED:
+		fill.layout(pin[0])
+		# Not the exact positions: the last decimals of a sine differ between Windows and Linux.
+		var kept: Array = []
+		for piece: Dictionary in fill.pieces:
+			kept.append([str(piece.model), str(piece.site), piece.cells])
+		if fill.pieces.size() != pin[1] or str(kept).hash() != pin[2]:
+			problem = "Seed %d was laid out differently: %d pieces, hash %d" % [pin[0], fill.pieces.size(), str(kept).hash()]
+			break
+	fill.free()
+	return problem
