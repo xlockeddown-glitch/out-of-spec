@@ -73,6 +73,10 @@ const BELOW_ONLY: Array[StringName] = [
 const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harvest_crop", &"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure", &"plant_crop", &"till"]
 const CELL_REACH_M: float = 6.0
 const FAR_REFUSAL: String = "Too far from the rover."
+## A press the host may have acted on though no answer came in time. What only repeats itself (a place
+## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
+## off with the connection.
+const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host; try again."
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
 ## tunnels, lent out) has no farm to build on, so these are refused with AWAY_REFUSAL.
@@ -187,8 +191,14 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	if not valid:
 		if _newest.get(action, 0) == number:
 			_no_answer[action] = true
-		return refusal(action, "The host gave no answer.")
+		return refusal(action, ZonePresence.NO_ANSWER if asks_again(action) or not remote.is_valid() else MAYBE_DONE_TEXT)
 	return answer
+
+
+## What has its own way on from no answer: a place is said again until the host takes it, and the airlock
+## says where its player still is (SceneSwitcher). Any other press is not sent twice (CoopSession._ask).
+static func asks_again(action: StringName) -> bool:
+	return action in SIDE_ACTIONS or action == &"use_airlock"
 
 
 ## Why a guest's request would be refused here, before it reaches the host ("" if
