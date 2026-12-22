@@ -13,7 +13,9 @@ const INK := Color("#14101F")
 const ORANGE := Color("#FF502D")
 const PLATE := Vector2(976, 200)
 const PORTRAIT := Vector2(368, 312)
-const WORDS_X: float = 336.0
+const WORDS_X: float = 356.0
+## Walking on is no skip: these leave the card up.
+const WALKING: Array[StringName] = [&"rover_forward", &"rover_reverse", &"rover_steer_left", &"rover_steer_right", &"walk_run"]
 
 var _headline: Label
 var _line: Label
@@ -84,7 +86,8 @@ func _set_words(card: Dictionary) -> void:
 
 func _input(event: InputEvent) -> void:
 	# Observe the press before gameplay handles it. The same press may open a panel.
-	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
+	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo() \
+			and not WALKING.any(func(action: StringName) -> bool: return event.is_action(action)):
 		_dismiss()
 
 

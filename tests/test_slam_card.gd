@@ -161,7 +161,7 @@ func test_key_and_pad_skip_without_taking_the_press() -> String:
 		var listener := Listener.new()
 		card.get_parent().add_child(listener)
 		var key := InputEventKey.new()
-		key.keycode = KEY_W
+		key.keycode = KEY_F12
 		var pad := InputEventJoypadButton.new()
 		pad.button_index = JOY_BUTTON_LEFT_SHOULDER
 		for event: InputEvent in [key, pad]:
@@ -178,6 +178,27 @@ func test_key_and_pad_skip_without_taking_the_press() -> String:
 			GameSettings.reset()
 			if not GameSettings.seen_slam_cards(ME).has(record["id"]):
 				return "A skip was forgotten."
+		return "")
+
+
+func test_walking_on_leaves_the_card_up() -> String:
+	return await _with_card(func(card: SlamCard) -> String:
+		card.offer(_bunting())
+		for action: StringName in SlamCard.WALKING:
+			var tried: int = 0
+			for event: InputEvent in InputMap.action_get_events(action):
+				if not (event is InputEventKey or event is InputEventJoypadButton):
+					continue
+				var press: InputEvent = event.duplicate()
+				press.pressed = true
+				_tree().root.push_input(press)
+				press.pressed = false
+				_tree().root.push_input(press)
+				tried += 1
+				if not card.visible:
+					return "%s took the card away." % action
+			if tried == 0:
+				return "Setup: %s has no key or button." % action
 		return "")
 
 
