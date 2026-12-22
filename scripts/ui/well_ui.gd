@@ -207,7 +207,9 @@ func _refresh() -> void:
 	var title := _text(_header, line("ui_title"), 30, ScopeTheme.INK)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	if bool(view.crewed) and view.station == WellRig.DRILL:
-		_text(_card(_body), line("ui_back")).name = "BackToGauge"
+		var back := _card(_body)
+		_text(back, line("ui_back"), 30)
+		(back.get_parent() as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	else:
 		_dial = PressureDial.new()
 		_dial.name = "Dial"
@@ -237,6 +239,8 @@ func _refresh() -> void:
 			_button(jobs, job[0], _caption(job, view), _job.bind(job[0]))
 	if bool(view.run) and not was_run and key == "lean":
 		key = "listen"  # Not Finish: a second press of Start must not end the section.
+	elif key.begins_with("take_") and view.station != "":
+		key = str(_stops[0].get_meta(&"station_key"))  # Not Let go, which now stands in its place.
 	var target: Button = _close
 	if focused != _close and not _stops.is_empty():
 		target = _stops[clampi(index, 0, _stops.size() - 1)]

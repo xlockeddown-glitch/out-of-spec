@@ -80,9 +80,9 @@
   "lean_first": "Start the section first, then finish it when the rod feels right.",
   "run_first": "The bit is turning. Finish the section first.",
   "leaned": "The bit bites and the line kicks! Feel the rod while your friend brings the pressure back.",
-  "feel_low": "The rod shudders and skips. Not enough pressure. Tell the valve.",
-  "feel_in": "The rod hums, smooth and steady. That's right. Tell the valve to hold it.",
-  "feel_high": "The rod groans and the plate creaks. Too much pressure. Tell the valve.",
+  "feel_low": "The rod shudders and skips. Not enough pressure. Tell your friend.",
+  "feel_in": "The rod hums, smooth and steady. That's right. Tell your friend to hold it there.",
+  "feel_high": "The rod groans and the plate creaks. Too much pressure. Tell your friend.",
   "verb_setup": "Set up the drill rig",
   "verb_rig": "Work the drill rig",
   "ui_title": "MARMALADE WELL",
@@ -122,8 +122,8 @@
   "ui_nobody": "nobody yet",
   "ui_you": "you",
   "ui_run_drill": "The bit is turning. Finish when the rod hums.",
-  "ui_run_valve": "The line kicked! Turn the valve until the drill says it hums.",
+  "ui_run_valve": "The line kicked! Turn the valve until your friend feels the rod hum.",
   "ui_run_watch": "The bit is turning.",
-  "ui_back": "Your back is to the gauge. Ask the valve what it reads.",
+  "ui_back": "Your back is to the gauge. Ask your friend what it reads, and feel the rod for the truth.",
   "ui_feel_old": "The valve moved. Feel the rod again."
 }
