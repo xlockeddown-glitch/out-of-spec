@@ -9,20 +9,29 @@
     "console": "BROCHURE EXPRESS",
     "console_hint": "[PLACEHOLDER] Brochure Express. Departs when it feels ready. Returns when it remembers. Home, free, any time",
     "town_sign": "TA-DAH",
-    "talk_hint": "Bunting Okafor-Lund, the town's voice"
+    "talk_hint": "Bunting Okafor-Lund, the town's voice",
+    "dig": "[PLACEHOLDER] Dig out",
+    "box": "[PLACEHOLDER] %s %s. %s",
+    "dug": "[PLACEHOLDER] You dug up treasure! %s %s.",
+    "carrying": "[PLACEHOLDER] You carry %s of %s.",
+    "empty_pile": "[PLACEHOLDER] Returns Mountain is empty! Fresh returns tomorrow!",
+    "shelf_sign": "[PLACEHOLDER] BRAG SHELF",
+    "shelf_hint": "[PLACEHOLDER] Brag Shelf. Read again for the next verdict.",
+    "empty_shelf": "[PLACEHOLDER] Nothing to brag about yet. The shelf is very proud of its dust.",
+    "shelf_piece": "[PLACEHOLDER] %s of %s. %s %s. %s"
   },
   "places": {
     "Bench": {
       "sign": "PROVE-IT BENCH",
-      "verb": "Read",
-      "hint": "A fruit stall with plans",
-      "says": "[PLACEHOLDER] Opening soon: the Prove-It Bench. Until then it is a fruit stall. The fruit has nothing to prove."
+      "verb": "[PLACEHOLDER] Use",
+      "hint": "[PLACEHOLDER] Prove-It Bench. Test a gadget from Returns Mountain.",
+      "says": "[PLACEHOLDER] Bring a gadget from Returns Mountain. We'll check its claim together."
     },
     "Junk": {
       "sign": "RETURNS MOUNTAIN",
       "verb": "Read",
-      "hint": "A pile of billboards that did not work out",
-      "says": "[PLACEHOLDER] Returns Mountain. Height: 3 m. Height on the brochure: do not ask. Digging hours to be announced."
+      "hint": "[PLACEHOLDER] Returns Mountain. Dig out a box and try it at the Prove-It Bench.",
+      "says": "[PLACEHOLDER] Returns Mountain! Boxes left today: %s. Every one a former favorite!"
     },
     "FieldHouse": {
       "sign": "FIELD HOUSE",
