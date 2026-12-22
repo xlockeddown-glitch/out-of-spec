@@ -14,6 +14,7 @@ const WHEEL_MODEL: String = "res://assets/voxels/coffee_wheel.glb"
 const VENDOR_MODEL: String = "res://assets/voxels/coffee_vendor.glb"
 const CUP_MODEL: String = "res://assets/voxels/coffee_cup.glb"
 const STOP_MODEL: String = "res://assets/voxels/coffee_stop.glb"
+const BODY_SCALE: float = 0.1
 const WORLD_LAYER: int = 1
 const WHEEL_R_M: float = 0.42
 const WHEEL_X_M: float = 0.95
@@ -240,7 +241,7 @@ func _build_truck() -> void:
 	add_child(_truck)
 	_lean = Node3D.new()
 	_truck.add_child(_lean)
-	var body_slot: ModelSlot = _slot(TRUCK_MODEL, 0.1, _lean)
+	var body_slot: ModelSlot = _slot(TRUCK_MODEL, BODY_SCALE, _lean)
 	if not body_slot.has_model():
 		_box(Vector3(2.2, 2.0, 4.4), Color(0.85, 0.9, 0.95), _lean, Vector3(0, 1.3, 0))
 		_box(Vector3(0.1, 1.0, 1.9), Color(0.3, 0.2, 0.15), _lean, Vector3(1.1, 1.9, 0.55))

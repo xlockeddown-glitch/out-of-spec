@@ -16,6 +16,8 @@ const GANTRY_HEIGHT_M: float = 6.5
 const DOME_AT := Vector2(18.5, 7.0)
 const DOME_HEIGHT_M: float = 8.4
 const DOME_NAME: String = "DOME"  # [PLACEHOLDER] as the phone's ENTER DOME button says it
+## A plaza's name clears the iced coffee truck parked on it (slice 425).
+const PLAZA_HEIGHT_M: float = 6.0
 const HEIGHT_META: StringName = &"height_m"
 
 var _labels: Array[Label3D] = []
@@ -33,7 +35,7 @@ static func entries() -> Array[Dictionary]:
 	out.append({"name": DOME_NAME, "at": DOME_AT, "height_m": DOME_HEIGHT_M})
 	# Over the plaza's middle, not its sign: the sign stands elsewhere in the cute look, the middle doesn't.
 	for plaza: Dictionary in StationLayout.plazas():
-		out.append({"name": String(plaza.get("name", "")).to_upper(), "at": StationLayout.point(plaza.get("at")), "height_m": HEIGHT_M})
+		out.append({"name": String(plaza.get("name", "")).to_upper(), "at": StationLayout.point(plaza.get("at")), "height_m": PLAZA_HEIGHT_M})
 	return out
 
 
