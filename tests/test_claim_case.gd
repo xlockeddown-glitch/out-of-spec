@@ -404,7 +404,7 @@ func test_oldest_line_goes_and_no_crossing_is_said() -> String:
 		# A third spot nearer the seam than the second, the same way: the first goes, and these can't cross.
 		# The seam is a random draw, so this keeps off the check post (as _spots does), which reads something else.
 		var near: Vector2 = seam
-		for part: float in [0.6, 0.4, 0.8]:
+		for part: float in [0.6, 0.4, 0.2]:
 			near = seam + (spots[1] - seam) * part
 			if near.distance_to(ClaimCase.MARK_AT) > ClaimCase.MARK_M + 0.5:
 				break
