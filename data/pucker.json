@@ -274,6 +274,7 @@
   "now_door": "[PLACEHOLDER] The door in the west headwall is open. Fan first, then the water gate.",
   "now_gate": "[PLACEHOLDER] Hear that? Neither do I. Shut the water gate in the same doorway.",
   "verb_probe": "[PLACEHOLDER] Measure drain {drain}",
+  "say_probe": "[PLACEHOLDER] {name} reads {value} {note}.",
   "verb_fan": "[PLACEHOLDER] Switch off Fan 9 (tag: KEEP ON. Item 9. Initial daily.)",
   "verb_gate": "[PLACEHOLDER] Shut the water gate",
   "pipe_far": "[PLACEHOLDER] Stand at that pipe.",

@@ -407,6 +407,8 @@ static func reading_line(job: String, id: String) -> String:
 			return line("say_line").format(_stick_words())
 		"drop":
 			return line("say_drop").format({"square": id.to_upper(), "depth": SP811.number(raw_drop(id), 1)})
+		"probe":
+			return line("say_probe").format(_drain_row(id))
 	return ""
 
 
@@ -609,6 +611,13 @@ static func drowned_kg() -> float:
 
 static func _drain(id: String) -> Dictionary:
 	return (_nine()["drains"] as Dictionary)[id]
+
+
+static func _drain_row(id: String) -> Dictionary:
+	var raw: Dictionary = _drain(id)
+	var name: String = line("drains_row").format({"drain": line("drain_" + id)})
+	var temp: String = line("drains_temp").format({"c": SP811.integer(int(raw["c"]))})
+	return _row(name, "%s mV" % SP811.integer(int(raw["mv"])), temp)
 
 
 ## A drain's pH, with the meter's slope at that drain's own temperature.
@@ -948,10 +957,8 @@ static func _drains_page(out: Dictionary) -> void:
 	})
 	var choices: Array[Dictionary] = []
 	for id: String in DRAINS:
-		var drain: String = line("drain_" + id)
-		var temp: String = line("drains_temp").format({"c": SP811.integer(int(_drain(id)["c"]))})
-		out["rows"].append(_row(line("drains_row").format({"drain": drain}), "%s mV" % SP811.integer(int(_drain(id)["mv"])), temp))
-		choices.append({"id": id, "text": drain, "note": ""})
+		out["rows"].append(_drain_row(id))
+		choices.append({"id": id, "text": line("drain_" + id), "note": ""})
 	out["picks"] = [{"id": "drain", "question": line("drains_ask"), "choices": choices, "least": 1, "most": 1, "join": ""}]
 	out["send"] = {"job": "door", "text": line("drains_send"), "join": ""}
 
@@ -1309,6 +1316,7 @@ static func _probe(farm: Node, id: String) -> String:
 	if id in done:
 		return line("pipe_twice")
 	done.append(id)
+	farm.post_phone(reading_line("probe", id))
 	if done.size() == DRAINS.size():
 		_reach(farm, "drains")
 	else:

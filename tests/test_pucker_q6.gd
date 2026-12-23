@@ -162,6 +162,33 @@ func test_the_numbers_come_from_the_parts() -> String:
 	return ""
 
 
+func test_the_pages_show_the_raw_readings_and_warn_before_sending() -> String:
+	var stone: Dictionary = PuckerCase.view({"mark": "q5", "day": 1})
+	var drains: Dictionary = PuckerCase.view({"mark": "drains", "day": 1})
+	for page: Dictionary in [stone, drains]:
+		if not "hour" in page.lead or page.picks.size() != 1 or page.picks[0].choices.size() != 3:
+			return "Missing price or cards on %s." % page.page
+	if stone.rows.size() != 4 or stone.rows[3].value != "%s kg" % SP811.integer(int(_raw("hopper_kg"))):
+		return "The log needs all three entries and the hopper."
+	if drains.rows.size() != 3 or not SP811.number(_raw("slope_mv_k"), 4) in drains.lead or not SP811.number(_raw("kelvin"), 2) in drains.lead:
+		return "The drain page needs three readings and the temperature rule."
+	for i: int in 3:
+		var kg: float = _log_kg()[i]
+		if not SP811.number(kg, 2) in stone.rows[i].value or stone.picks[0].choices[i].id != str(roundi(_raw("hopper_kg") / kg)):
+			return "Wrong log entry or card at %d." % i
+		var id: String = ["4", "7", "9"][i]
+		var row: Dictionary = drains.rows[i]
+		var mv: String = SP811.integer(int(_raw("drains/%s/mv" % id))) + " mV"
+		var temp: String = SP811.integer(int(_raw("drains/%s/c" % id))) + " degrees C"
+		if drains.picks[0].choices[i].id != id or row.value != mv or not temp in row.note:
+			return "Drain %s is missing or out of order." % id
+		var slope: float = _raw("slope_mv_k") * (_raw("drains/%s/c" % id) + _raw("kelvin"))
+		for worked: String in [SP811.number(_ph(id), 1), SP811.number(slope, 1)]:
+			if worked in str(drains):
+				return "The page worked out %s before the answer." % worked
+	return ""
+
+
 func test_the_quest_plays_through() -> String:
 	return _with(func() -> String:
 		var gs: State = _at("q5", {"refuge": "drip"})
@@ -171,6 +198,7 @@ func test_the_quest_plays_through() -> String:
 		var before: Dictionary = _save(gs)
 		var xp: int = gs.lab_xp
 		var cr: int = gs.credits
+		var start: float = GameClock.elapsed_days
 		for row: Array in [["log", "9", "log", 1], ["probe", "9", "log", 1], ["probe", "4", "log", 1], ["probe", "7", "drains", 2], ["door", "9", "door", 3], ["fan", "", "door", 3], ["gate", "", "q6", 4]]:
 			var why: String = _step(gs, row[0], row[1], row[2], row[3])
 			if why != "":
@@ -180,6 +208,11 @@ func test_the_quest_plays_through() -> String:
 		if gs.pucker_state != {"mark": "q6", "day": GameClock.get_day_index(), "refuge": "drip"}:
 			return "The lake ended as %s." % gs.pucker_state
 		var all: String = "\n".join(said)
+		if GameClock.elapsed_days != start:
+			return "The right answers and shore jobs should take no clock time."
+		for id: String in ["4", "7", "9"]:
+			if said.count(PuckerCase.reading_line("probe", id)) != 1:
+				return "Missing or repeated field reading for drain %s." % id
 		for mark: String in STEPS:
 			var words: String = PuckerCase.line("done_" + mark)
 			if words == "" or not words.split("{")[0] in all:
@@ -253,6 +286,8 @@ func test_a_late_evening_refuses_right_and_wrong_alike() -> String:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 5.5)
 			var held: float = GameClock.elapsed_days
 			var kept: Dictionary = _save(gs)
+			if _do(gs, row[1], "unknown") != PuckerCase.line("bad_value"):
+				return "The evening check came before checking the card."
 			var why: String = _do(gs, row[1], row[2])
 			if why != State.NO_TIME_TONIGHT or GameClock.elapsed_days != held or _save(gs) != kept:
 				return "%s at 05:30 gave '%s' and %s." % [row, why, gs.pucker_state]
