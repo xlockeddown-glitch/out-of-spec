@@ -142,6 +142,30 @@ func test_only_b_and_the_second_sum_pass() -> String:
 		return "")
 
 
+## Two players in one host frame pay one hour between them, and the second learns nothing. The same
+## player again, or a friend a frame later, pays in full.
+func test_only_a_friend_in_the_same_frame_is_spared() -> String:
+	return _farms._with(func() -> String:
+		var friend: String = "friend"
+		for row: Array in [["q6", "jar", "c", "a", "b"], ["poured", "top_up", "2.6", "13.2", "2.9"]]:
+			var farm: State = _at(row[0])
+			_farms._stand(farm, PuckerCase.ODILE_AT)
+			farm.walkers_node.stand(friend, Vector3(PuckerCase.ODILE_AT.x, 0.0, PuckerCase.ODILE_AT.y))
+			var start: float = GameClock.elapsed_days
+			var hours: Callable = func() -> int: return roundi((GameClock.elapsed_days - start) * 24.0)
+			if farm.pucker_do(row[1], row[2], ME) != "" or farm.pucker_do(row[1], row[3], ME) != "" or hours.call() != 2:
+				return "One player's quick second answer at %s cost %d h in all." % [row[0], hours.call()]
+			var hint: String = PuckerCase.view(farm.pucker_state).hint
+			for value: String in [row[2], row[4]]:
+				if farm.pucker_do(row[1], value, friend) != PuckerCase.line("done_already") or hours.call() != 2 or PuckerCase.view(farm.pucker_state).hint != hint:
+					return "A friend's %s in the same frame told them something or cost time." % value
+			# The next frame.
+			farm.get_meta(&"pucker_miss").frame -= 1
+			if farm.pucker_do(row[1], row[2], friend) != "" or hours.call() != 3 or PuckerCase.view(farm.pucker_state).hint == hint:
+				return "A friend's answer a frame later at %s was free." % row[0]
+		return "")
+
+
 func test_both_tubes_and_their_free_stops() -> String:
 	return _farms._with(func() -> String:
 		var start: float = GameClock.elapsed_days
