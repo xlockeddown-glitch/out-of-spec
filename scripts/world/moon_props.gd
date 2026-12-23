@@ -19,6 +19,30 @@ const FAMILY: Dictionary = {
 		"accent": Color8(47, 167, 154), "lid": Color(0.72, 0.70, 0.62), "dust": Color(0.37, 0.33, 0.30),
 	},
 }
+## Which place gets which new prop (slice 495): a choice, not an accident of the class chain. The keys are what each hub's
+## `_prop_hub()` says. Hullabaloo takes the console only: the town is drawn in the comic look, so the new console is the one
+## prop that fits it. Frostline Base takes the console, the can and the bench; its shop counter and its goods stay as they were.
+## The player's own moon takes nothing.
+const PIECES: Dictionary = {
+	&"phobos": [&"console", &"station", &"desk", &"hatch", &"crates"],
+	&"deimos": [&"console", &"hab", &"pod", &"chair", &"hatch", &"cache", &"crates"],
+	&"belt": [&"console", &"hab", &"shop", &"gate", &"can", &"bench"],
+	&"hullabaloo": [&"console"],
+	&"frostline": [&"console", &"can", &"bench"],
+	&"own_moon": [],
+}
+## How far a new prop may stand out past the old solid it replaced: the walker's radius, so nobody is stopped by air.
+const MARGIN_M: float = 0.3
+## Parts lower than this are a step the walker climbs over, and may reach further than the margin.
+const STEP_M: float = 0.2
+
+## Deimos: the folding chair sits against the pod's +x side (the pod's solid is 1.6 wide), and its little solid (the chair and the
+## thermos) is a box in the pod's frame.
+const CHAIR_OFFSET := Vector3(1.16, 0.0, 0.5)
+const CHAIR_REACH_M := 0.72
+## The belt shop's sign, over the awning's top edge (the old sign stood at 2.2, across the awning).
+const SHOP_LABEL_Y: float = 2.85
+
 const RUST: Color = Color8(169, 84, 47)
 const PATCH_CREAM: Color = Color8(217, 201, 160)
 const PATCH_TEAL: Color = Color8(62, 142, 134)
@@ -28,6 +52,8 @@ const BLOOM: Color = Color8(232, 113, 141)
 const SOCK_RED: Color = Color8(212, 85, 58)
 
 static var _built: Dictionary = {}
+## The box round each part of every built mesh (key as in `_built`), kept for the tests.
+static var _part_boxes: Dictionary = {}
 
 
 # --- Placing --------------------------------------------------------------------
@@ -72,6 +98,59 @@ static func soften(piece: Node, round_m: float = 0.06) -> void:
 	node.mesh = CuteLook.box_mesh(size, clampf(round_m / minf(size.x, minf(size.y, size.z)), 0.02, 0.45))
 
 
+## Whether the hub named `hub_id` gets the piece (see PIECES).
+static func gets(hub_id: StringName, piece: StringName) -> bool:
+	return PIECES.has(hub_id) and (PIECES[hub_id] as Array).has(piece)
+
+
+## The hub's own name for the table, or none if it has no `_prop_hub`.
+static func _hub_id(hub: Node) -> StringName:
+	return hub.call("_prop_hub") if hub.has_method("_prop_hub") else &""
+
+
+## A plain solid, in the scene next to a prop that needs one (layer 1, the same as every other wall).
+static func add_solid(parent: Node3D, node_name: String, at: Vector3, shape: Shape3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.collision_layer = 1
+	body.position = at
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	parent.add_child(body)
+	return body
+
+
+## The chair and the thermos stand against the pod's east side, so the pod's own solid reaches out to cover them (its box grows by
+## CHAIR_REACH_M towards the chair; no new body or shape, which the hubs' pinned counts would not allow).
+static func _widen_pod_solid(hub: Node3D) -> void:
+	var shell := hub.get_node_or_null("PodShell") as Node3D
+	if shell == null:
+		return
+	for body: Node in shell.get_children():
+		if body is StaticBody3D:
+			for collider: Node in body.get_children():
+				var shape_node := collider as CollisionShape3D
+				if shape_node != null and shape_node.shape is BoxShape3D:
+					var box := shape_node.shape as BoxShape3D
+					box.size = Vector3(box.size.x + CHAIR_REACH_M, box.size.y, box.size.z)
+					shape_node.position.x += CHAIR_REACH_M * 0.5
+					return
+
+
+static func _box_shape(size: Vector3) -> BoxShape3D:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	return shape
+
+
+static func _cylinder_shape(radius: float, height: float) -> CylinderShape3D:
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	return shape
+
+
 static func _family(family: StringName) -> Dictionary:
 	return FAMILY[family] as Dictionary
 
@@ -83,6 +162,7 @@ static func _cached(key: String) -> ArrayMesh:
 static func _keep(key: String, kit: MoonKit) -> ArrayMesh:
 	var mesh: ArrayMesh = kit.finish()
 	_built[key] = mesh
+	_part_boxes[key] = kit.part_boxes()
 	return mesh
 
 
@@ -127,10 +207,10 @@ static func station() -> ArrayMesh:
 			k.box(Vector3(side * 10.95, 2.55, z), Vector3(0.2, 1.08, 1.75), dark, 0.22)
 			k.box(Vector3(side * 11.03, 2.55, z), Vector3(0.12, 0.76, 1.4), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.75)
 	# The airlock: a deep frame, the door, a lamp over it and the step.
-	k.box(Vector3(0.0, 1.5, 3.62), Vector3(2.7, 3.0, 0.42), trim, 0.2)
-	k.box(Vector3(0.0, 1.35, 3.85), Vector3(1.95, 2.5, 0.16), dark, 0.24)
-	k.box(Vector3(0.0, 1.95, 3.97), Vector3(0.85, 0.52, 0.1), MoonLook.WINDOW_GLOW, 0.15, 0.0, 0.75)
-	k.box(Vector3(0.0, 3.2, 3.78), Vector3(1.0, 0.16, 0.12), MoonLook.WINDOW_GLOW, 0.06, 0.0, 0.75)
+	k.box(Vector3(0.0, 1.5, 3.6), Vector3(2.7, 3.0, 0.4), trim, 0.2)
+	k.box(Vector3(0.0, 1.35, 3.7), Vector3(1.95, 2.5, 0.16), dark, 0.24)
+	k.box(Vector3(0.0, 1.95, 3.76), Vector3(0.85, 0.52, 0.06), MoonLook.WINDOW_GLOW, 0.15, 0.0, 0.75)
+	k.box(Vector3(0.0, 3.06, 3.7), Vector3(1.0, 0.16, 0.12), MoonLook.WINDOW_GLOW, 0.06, 0.0, 0.75)
 	k.box(Vector3(0.0, 0.08, 4.2), Vector3(2.9, 0.16, 1.1), dark, 0.07)
 	# Bolts along the amber band.
 	for i: int in range(-10, 11, 2):
@@ -138,10 +218,10 @@ static func station() -> ArrayMesh:
 			continue
 		k.ball(Vector3(float(i) + 0.5, 3.5, 3.58), 0.07, trim, 6)
 	# A pipe along the front foot on little brackets, with a valve.
-	k.rod(Vector3(-10.0, 0.95, 3.75), Vector3(-3.4, 0.95, 3.75), 0.13, MoonLook.PHOBOS_MARS)
+	k.rod(Vector3(-10.0, 0.95, 3.66), Vector3(-3.4, 0.95, 3.66), 0.13, MoonLook.PHOBOS_MARS)
 	for x: float in [-9.2, -6.4, -3.9]:
-		k.box(Vector3(x, 0.5, 3.64), Vector3(0.16, 0.9, 0.2), dark, 0.05)
-	k.ball(Vector3(-6.4, 1.25, 3.75), 0.16, amber, 8)
+		k.box(Vector3(x, 0.5, 3.6), Vector3(0.16, 0.9, 0.2), dark, 0.05)
+	k.ball(Vector3(-6.4, 1.25, 3.64), 0.15, amber, 8)
 	# The dome, its collar, a mast and its lamp.
 	k.can(Vector3(6.0, 4.4, 0.0), 2.05, 0.36, trim, 0.1, 16)
 	k.can(Vector3(6.0, 4.74, 0.0), 1.9, 0.1, amber, 0.03, 16)
@@ -150,18 +230,18 @@ static func station() -> ArrayMesh:
 	k.box(Vector3(6.0, 6.8, 0.0), Vector3(1.4, 0.1, 0.1), amber, 0.04)
 	k.ball(Vector3(6.0, 7.55, 0.0), 0.2, MoonLook.SCREEN_GLOW, 8, 0.7)
 	# Roof: a vent box with slats and a short stack.
-	k.box(Vector3(-6.5, 4.8, -0.5), Vector3(1.7, 0.55, 1.1), trim, 0.14)
+	k.box(Vector3(-6.5, 4.705, -0.5), Vector3(1.7, 0.55, 1.1), trim, 0.14)
 	for z: float in [-0.8, -0.5, -0.2]:
-		k.box(Vector3(-6.5, 5.02, z), Vector3(1.4, 0.06, 0.1), dark, 0.02)
+		k.box(Vector3(-6.5, 4.995, z), Vector3(1.4, 0.06, 0.1), dark, 0.02)
 	# Roof seams and a pair of skylights, so the top (what the camera sees most) has panels and not a plain slab.
 	for x: float in [-8.0, -4.0, 0.0, 4.0]:
-		k.box(Vector3(x, 4.5, 0.0), Vector3(0.08, 0.05, 6.2), dark, 0.015)
-	k.box(Vector3(0.0, 4.5, -1.7), Vector3(21.0, 0.05, 0.08), dark, 0.015)
+		k.box(Vector3(x, 4.46, 0.0), Vector3(0.08, 0.05, 6.2), dark, 0.015)
+	k.box(Vector3(0.0, 4.46, -1.7), Vector3(21.0, 0.05, 0.08), dark, 0.015)
 	for x: float in [-1.8, 1.4]:
-		k.box(Vector3(x, 4.62, 1.5), Vector3(1.5, 0.22, 1.2), dark, 0.1)
-		k.box(Vector3(x, 4.74, 1.5), Vector3(1.2, 0.05, 0.9), MoonLook.SCREEN_GLOW.darkened(0.15), 0.02, 0.0, 0.5)
-	k.box(Vector3(10.2, 4.55, 2.2), Vector3(0.9, 0.15, 0.9), amber, 0.06)
-	k.can(Vector3(-9.0, 4.45, -1.5), 0.38, 1.0, trim, 0.1)
+		k.box(Vector3(x, 4.54, 1.5), Vector3(1.5, 0.22, 1.2), dark, 0.1)
+		k.box(Vector3(x, 4.655, 1.5), Vector3(1.2, 0.05, 0.9), MoonLook.SCREEN_GLOW.darkened(0.15), 0.02, 0.0, 0.5)
+	k.box(Vector3(10.2, 4.52, 2.2), Vector3(0.9, 0.15, 0.9), amber, 0.06)
+	k.can(Vector3(-9.0, 4.43, -1.5), 0.38, 1.02, trim, 0.1)
 	k.can(Vector3(-9.0, 5.43, -1.5), 0.5, 0.14, amber, 0.05)
 	return _keep("station", k)
 
@@ -394,8 +474,8 @@ static func lone_chair() -> ArrayMesh:
 		k.rod(Vector3(sx, 0.52, 0.2), Vector3(sx, 0.95, 0.3), 0.022, frame, 6)
 	k.box(Vector3(0.0, 0.53, 0.0), Vector3(0.6, 0.04, 0.46), seat, 0.02)
 	k.box(Vector3(0.0, 0.8, 0.27), Vector3(0.6, 0.3, 0.04), seat, 0.02, 0.0, 0.0, Vector3(-12.0, 0.0, 0.0))
-	k.can(Vector3(0.58, 0.0, 0.1), 0.07, 0.3, MoonLook.PHOBOS_HULL, 0.03, 10)
-	k.can(Vector3(0.58, 0.3, 0.1), 0.065, 0.06, MoonLook.DEIMOS_HAB_SKIRT, 0.02, 10)
+	k.can(Vector3(-0.44, 0.0, 0.1), 0.07, 0.3, MoonLook.PHOBOS_HULL, 0.03, 10)
+	k.can(Vector3(-0.44, 0.3, 0.1), 0.065, 0.06, MoonLook.DEIMOS_HAB_SKIRT, 0.02, 10)
 	return _keep("lone_chair", k)
 
 
@@ -424,7 +504,7 @@ static func deimos_hab() -> ArrayMesh:
 	k.box(_ring_at(4.45, door_a, 1.28), Vector3(0.4, 2.3, 1.4), trim, 0.18, door_yaw)
 	k.box(_ring_at(4.6, door_a, 1.16), Vector3(0.2, 2.0, 1.0), dark, 0.2, door_yaw)
 	k.box(_ring_at(4.7, door_a, 1.7), Vector3(0.14, 0.4, 0.5), MoonLook.WINDOW_GLOW, 0.08, door_yaw, 0.7)
-	k.box(_ring_at(4.85, door_a, 2.5), Vector3(0.85, 0.12, 1.7), accent, 0.05, door_yaw)
+	k.box(_ring_at(4.55, door_a, 2.5), Vector3(0.5, 0.12, 1.7), accent, 0.05, door_yaw)
 	k.box(_ring_at(4.95, door_a, 0.07), Vector3(0.9, 0.14, 1.6), dark, 0.06, door_yaw)
 	# Round windows round the front, framed in pale metal, lit warm.
 	for deg: float in [20.0, 45.0, 68.0, 140.0]:
@@ -456,17 +536,17 @@ static func belt_hab() -> ArrayMesh:
 	k.box(Vector3(0.0, 0.18, 0.0), Vector3(7.4, 0.36, 5.4), dark, 0.12)
 	k.box(Vector3(0.0, 1.78, 0.0), Vector3(7.0, 2.9, 5.0), wall, 0.4)
 	# A bolted-on module at the east end, in another grey.
-	k.box(Vector3(3.55, 1.5, 0.0), Vector3(1.1, 2.3, 4.4), trim.lightened(0.1), 0.22)
+	k.box(Vector3(3.38, 1.5, 0.0), Vector3(0.8, 2.3, 4.4), trim.lightened(0.1), 0.22)
 	# The east module: seams, a porthole and a bolted plate, so its side is not a bare wall.
-	k.box(Vector3(4.14, 1.5, 0.0), Vector3(0.06, 0.1, 4.0), dark, 0.02)
-	k.box(Vector3(4.14, 2.0, 1.0), Vector3(0.1, 0.9, 1.1), PATCH_CREAM, 0.03)
-	k.can(Vector3(4.12, 1.6, -0.9), 0.36, 0.1, trim.darkened(0.2), 0.03, 14, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
-	k.can(Vector3(4.16, 1.6, -0.9), 0.26, 0.08, MoonLook.WINDOW_GLOW, 0.02, 14, 0.7, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
+	k.box(Vector3(3.76, 1.5, 0.0), Vector3(0.06, 0.1, 4.0), dark, 0.02)
+	k.box(Vector3(3.76, 2.0, 1.0), Vector3(0.06, 0.9, 1.1), PATCH_CREAM, 0.03)
+	k.can(Vector3(3.72, 1.6, -0.9), 0.36, 0.06, trim.darkened(0.2), 0.03, 14, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
+	k.can(Vector3(3.73, 1.6, -0.9), 0.26, 0.05, MoonLook.WINDOW_GLOW, 0.02, 14, 0.7, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
 	for dz: float in [-1.0, 1.0]:
 		for dy: float in [0.55, 1.1]:
-			k.ball(Vector3(4.15, 2.0 + (dy - 0.8) * 0.8, 1.0 + dz * 0.45), 0.04, dark, 6)
+			k.ball(Vector3(3.76, 2.0 + (dy - 0.8) * 0.8, 1.0 + dz * 0.45), 0.03, dark, 6)
 	for z: float in [-1.6, 0.0, 1.6]:
-		k.box(Vector3(3.5, 0.75, z), Vector3(1.14, 0.06, 0.1), dark, 0.02)
+		k.box(Vector3(3.38, 0.75, z), Vector3(0.82, 0.06, 0.1), dark, 0.02)
 	# Patches over the front wall, each with its bolts.
 	var patches: Array = [
 		[Vector3(-2.3, 2.5, 2.52), Vector3(1.9, 1.1, 0.07), RUST],
@@ -489,11 +569,11 @@ static func belt_hab() -> ArrayMesh:
 	k.can(Vector3(-2.2, 3.5, -1.2), 0.3, 0.8, trim, 0.08, 12)
 	k.lathe(Vector3(-2.2, 4.3, -1.2), PackedVector2Array([Vector2(0.28, 0.0), Vector2(0.26, 0.1), Vector2(0.5, 0.65), Vector2(0.55, 0.7), Vector2(0.4, 0.7)]),
 		RUST, [RUST, RUST, MoonLook.DARK_METAL, dark], 14)
-	k.ball(Vector3(-2.2, 5.2, -1.2), 0.16, Color(0.8, 0.8, 0.82), 8)
+	k.ball(Vector3(-2.2, 5.12, -1.2), 0.16, Color(0.8, 0.8, 0.82), 8)
 	# The door, set in a round frame with a rope handle and a step.
 	k.box(Vector3(-1.9, 1.15, 2.6), Vector3(1.5, 2.3, 0.28), RUST.darkened(0.1), 0.18)
 	k.box(Vector3(-1.9, 1.05, 2.72), Vector3(1.1, 2.0, 0.12), dark, 0.2)
-	k.box(Vector3(-1.9, 1.5, 2.78), Vector3(0.5, 0.5, 0.06), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.7)
+	k.box(Vector3(-1.9, 1.5, 2.74), Vector3(0.5, 0.5, 0.06), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.7)
 	k.can(Vector3(-1.9, 0.0, 3.35), 0.6, 0.14, dark, 0.05, 12)
 	# The window: a mismatched amber frame with warm glass.
 	k.box(Vector3(1.0, 2.0, 2.56), Vector3(1.9, 1.1, 0.16), Color8(201, 138, 58), 0.2)
@@ -534,21 +614,21 @@ static func belt_shop() -> ArrayMesh:
 		k.box(Vector3(x, 0.5, 0.57), Vector3(1.2, 0.5, 0.04), fronts[i].darkened(0.18), 0.03)
 		for sx: float in [-1.0, 1.0]:
 			k.ball(Vector3(x + sx * 0.78, 0.8, 0.58), 0.045, dark, 6)
-	k.box(Vector3(0.0, 1.03, 0.0), Vector3(5.6, 0.12, 1.4), Color8(139, 107, 74), 0.05)
+	k.box(Vector3(0.0, 1.0, 0.0), Vector3(5.6, 0.12, 1.4), Color8(139, 107, 74), 0.05)
 	# The awning: two poles and a sagging striped panel in four colours.
 	for sx: float in [-1.0, 1.0]:
-		k.rod(Vector3(sx * 2.6, 1.0, -0.5), Vector3(sx * 2.6, 2.3, -0.5), 0.05, STEEL, 6)
+		k.rod(Vector3(sx * 2.6, 1.0, -0.5), Vector3(sx * 2.6, 2.05, -0.5), 0.05, STEEL, 6)
 	var stripes: Array[Color] = [PATCH_CREAM, RUST, PATCH_CREAM, PATCH_TEAL]
 	for i: int in range(4):
-		k.box(Vector3(-2.1 + 1.4 * float(i), 2.25, -0.18), Vector3(1.38, 0.07, 1.4), stripes[i], 0.03, 0.0, 0.0, Vector3(-9.0, 0.0, 0.0))
+		k.box(Vector3(-2.1 + 1.4 * float(i), 2.0, -0.18), Vector3(1.42, 0.07, 1.4), stripes[i], 0.03, 0.0, 0.0, Vector3(-9.0, 0.0, 0.0))
 	# Gear: a tool case with a handle, a lantern, a coil of cable.
-	k.box(Vector3(-1.82, 1.31, 0.0), Vector3(0.62, 0.4, 0.38), Color8(201, 138, 58), 0.07)
-	k.box(Vector3(-1.82, 1.55, 0.0), Vector3(0.26, 0.06, 0.1), dark, 0.025)
-	k.can(Vector3(0.0, 1.09, 0.0), 0.2, 0.34, trim, 0.05, 12)
+	k.box(Vector3(-1.82, 1.27, 0.0), Vector3(0.62, 0.4, 0.38), Color8(201, 138, 58), 0.07)
+	k.box(Vector3(-1.82, 1.49, 0.0), Vector3(0.26, 0.06, 0.1), dark, 0.025)
+	k.can(Vector3(0.0, 1.06, 0.0), 0.2, 0.34, trim, 0.05, 12)
 	k.ball(Vector3(0.0, 1.5, 0.0), 0.16, MoonLook.WINDOW_GLOW, 10, 0.8)
 	k.can(Vector3(0.0, 1.43, 0.0), 0.22, 0.05, dark, 0.02, 12)
 	for i: int in range(3):
-		k.can(Vector3(1.82, 1.09 + 0.12 * float(i), 0.0), 0.28, 0.1, PATCH_CREAM if i != 1 else RUST, 0.04, 14)
+		k.can(Vector3(1.82, 1.06 + 0.11 * float(i), 0.0), 0.28, 0.12, PATCH_CREAM if i != 1 else RUST, 0.04, 14)
 	return _keep("belt_shop", k)
 
 
@@ -570,7 +650,7 @@ static func claim_gate() -> ArrayMesh:
 		k.box(Vector3(-1.1 + 0.44 * float(i), 1.8, 0.56), Vector3(0.24, 0.3, 0.05), f["accent"] if i % 2 == 0 else dark, 0.02, 0.0, 0.0, Vector3(0.0, 0.0, 14.0))
 	k.box(Vector3(0.0, 0.85, 0.05), Vector3(1.55, 1.4, 0.8), dark, 0.12)
 	for i: int in range(3):
-		k.box(Vector3(0.0, 0.5 + 0.38 * float(i), 0.5), Vector3(1.4, 0.07, 0.07), Color(0.5, 0.5, 0.52), 0.03)
+		k.box(Vector3(0.0, 0.5 + 0.38 * float(i), 0.45), Vector3(1.4, 0.07, 0.07), Color(0.5, 0.5, 0.52), 0.03)
 	k.box(Vector3(0.0, 1.58, 0.58), Vector3(1.0, 0.08, 0.06), MoonLook.SCREEN_GLOW, 0.025, 0.0, 0.7)
 	return _keep("claim_gate", k)
 
@@ -605,19 +685,19 @@ static func belt_bench() -> ArrayMesh:
 	var f: Dictionary = _family(&"belt")
 	var dark: Color = f["dark"]
 	var k := MoonKit.new(f["dust"])
-	k.box(Vector3(-0.62, 0.38, 0.0), Vector3(0.7, 0.76, 0.86), RUST, 0.09)
-	k.box(Vector3(0.62, 0.38, 0.0), Vector3(0.7, 0.76, 0.86), PATCH_TEAL, 0.09)
+	k.box(Vector3(-0.62, 0.39, 0.0), Vector3(0.7, 0.78, 0.86), RUST, 0.09)
+	k.box(Vector3(0.62, 0.39, 0.0), Vector3(0.7, 0.78, 0.86), PATCH_TEAL, 0.09)
 	for sx: float in [-0.62, 0.62]:
 		k.box(Vector3(sx, 0.4, 0.44), Vector3(0.4, 0.36, 0.03), dark, 0.02)
 	k.box(Vector3(0.0, 0.84, 0.0), Vector3(2.1, 0.12, 1.1), Color8(139, 107, 74), 0.05)
 	# Inertial balance: a coil spring (stacked rings) with a squat mass on top.
 	for i: int in range(5):
-		k.can(Vector3(0.4, 0.9 + 0.06 * float(i), 0.0), 0.08, 0.03, STEEL, 0.01, 8)
-	k.can(Vector3(0.4, 1.2, 0.0), 0.2, 0.16, Color(0.7, 0.72, 0.74), 0.05, 12)
+		k.can(Vector3(0.4, 0.9 + 0.06 * float(i), 0.0), 0.08, 0.065, STEEL, 0.01, 8)
+	k.can(Vector3(0.4, 1.17, 0.0), 0.2, 0.16, Color(0.7, 0.72, 0.74), 0.05, 12)
 	# Hanging scale: a post with a hook.
 	k.rod(Vector3(-0.5, 0.9, 0.0), Vector3(-0.5, 1.75, 0.0), 0.04, dark, 6)
 	k.rod(Vector3(-0.5, 1.75, 0.0), Vector3(-0.3, 1.75, 0.0), 0.03, dark, 6)
-	k.ball(Vector3(-0.3, 1.62, 0.0), 0.07, MoonLook.WINDOW_GLOW, 8, 0.6)
+	k.ball(Vector3(-0.3, 1.69, 0.0), 0.07, MoonLook.WINDOW_GLOW, 8, 0.6)
 	return _keep("belt_bench", k)
 
 
@@ -635,59 +715,89 @@ static func dress_console(root: Node3D, family: StringName) -> void:
 
 ## Phobos: the station, its research desk with the cactus and the round hatch.
 static func dress_phobos(hub: Node3D, desk_at: Vector3, hatch_at: Vector3) -> void:
-	hide_old(hub, ["Station", "StationDoor", "StationDome", "HatchPlate", "HatchLid", "ResearchDesk", "ResearchScreen"])
-	empty_detail(hub.get_node_or_null("StationDetail"))
-	empty_detail(hub.get_node_or_null("HatchTrim"))
-	var station_look: MeshInstance3D = place(hub, "StationLook", station(), Vector3(2.0, 0.0, -14.0))
-	CuteLook.add_blob_shadow(station_look, Vector2(12.6, 4.6), 0.35)
-	var desk_look: MeshInstance3D = place(hub, "DeskLook", phobos_desk(), desk_at)
-	CuteLook.add_blob_shadow(desk_look, Vector2(1.1, 0.7), 0.4)
-	place(hub, "HatchLook", hatch(&"phobos"), hatch_at)
+	var id: StringName = _hub_id(hub)
+	if gets(id, &"station"):
+		hide_old(hub, ["Station", "StationDoor", "StationDome"])
+		empty_detail(hub.get_node_or_null("StationDetail"))
+		var station_look: MeshInstance3D = place(hub, "StationLook", station(), Vector3(2.0, 0.0, -14.0))
+		CuteLook.add_blob_shadow(station_look, Vector2(12.6, 4.6), 0.35)
+	if gets(id, &"desk"):
+		hide_old(hub, ["ResearchDesk", "ResearchScreen"])
+		var desk_look: MeshInstance3D = place(hub, "DeskLook", phobos_desk(), desk_at)
+		CuteLook.add_blob_shadow(desk_look, Vector2(1.1, 0.7), 0.4)
+	if gets(id, &"hatch"):
+		hide_old(hub, ["HatchPlate", "HatchLid"])
+		empty_detail(hub.get_node_or_null("HatchTrim"))
+		place(hub, "HatchLook", hatch(&"phobos"), hatch_at)
 
 
 ## Deimos: the drum hab, the pod with the lone chair, the round deep hatch and softened cache crates.
 static func dress_deimos(hub: Node3D, hab_at: Vector3, pod_at: Vector3, hatch_at: Vector3) -> void:
-	hide_old(hub, ["HabSkirt", "HabBody", "HabRoof", "HabDish", "HabDoor", "HabPortA", "PodShell", "PodGlass", "PodWarmth",
-		"DeepHatchPlate", "DeepHatchLid", "DeepHatchCollar"])
-	empty_detail(hub.get_node_or_null("HabDetail"))
-	empty_detail(hub.get_node_or_null("PodTrim"))
-	var hab_look: MeshInstance3D = place(hub, "HabLook", deimos_hab(), hab_at)
-	CuteLook.add_blob_shadow(hab_look, Vector2(5.4, 5.4), 0.32)
-	var pod_look: MeshInstance3D = place(hub, "PodLook", pod(), pod_at)
-	CuteLook.add_blob_shadow(pod_look, Vector2(1.2, 1.7), 0.4)
-	var chair: MeshInstance3D = place(hub, "LoneChair", lone_chair(), pod_at + Vector3(3.2, 0.0, 0.6), -90.0)
-	CuteLook.add_blob_shadow(chair, Vector2(0.6, 0.5), 0.35)
-	place(hub, "DeepHatchLook", hatch(&"deimos"), hatch_at)
-	var cache_look: MeshInstance3D = place(hub, "CacheDress", cache_dress(), Vector3(10.0, 0.0, -8.0))
-	CuteLook.add_blob_shadow(cache_look, Vector2(1.9, 1.5), 0.35)
-	for piece_name: String in ["CrateA", "CrateB", "CrateC", "CacheLidShut", "CacheLidOpen", "CacheWarmLiner", "CachePadlock", "CacheLatchOpen"]:
-		var piece: Node = hub.find_child(piece_name, true, false)
-		soften(piece, 0.08)
-	var trim: Node = hub.get_node_or_null("CacheTrim")
-	if trim != null:
-		for child: Node in trim.get_children():
-			soften(child, 0.03)
+	var id: StringName = _hub_id(hub)
+	if gets(id, &"hab"):
+		hide_old(hub, ["HabSkirt", "HabBody", "HabRoof", "HabDish", "HabDoor", "HabPortA"])
+		empty_detail(hub.get_node_or_null("HabDetail"))
+		var hab_look: MeshInstance3D = place(hub, "HabLook", deimos_hab(), hab_at)
+		CuteLook.add_blob_shadow(hab_look, Vector2(5.4, 5.4), 0.32)
+	if gets(id, &"pod"):
+		hide_old(hub, ["PodShell", "PodGlass", "PodWarmth"])
+		empty_detail(hub.get_node_or_null("PodTrim"))
+		var pod_look: MeshInstance3D = place(hub, "PodLook", pod(), pod_at)
+		CuteLook.add_blob_shadow(pod_look, Vector2(1.2, 1.7), 0.4)
+	if gets(id, &"chair"):
+		# Against the pod's side, turned to Mars; the pod's solid reaches out over it so nobody walks through the chair or the thermos.
+		var chair_at: Vector3 = pod_at + CHAIR_OFFSET
+		var chair: MeshInstance3D = place(hub, "LoneChair", lone_chair(), chair_at, -90.0)
+		CuteLook.add_blob_shadow(chair, Vector2(0.6, 0.5), 0.35)
+		_widen_pod_solid(hub)
+	if gets(id, &"hatch"):
+		hide_old(hub, ["DeepHatchPlate", "DeepHatchLid", "DeepHatchCollar"])
+		place(hub, "DeepHatchLook", hatch(&"deimos"), hatch_at)
+	if gets(id, &"cache"):
+		var cache_look: MeshInstance3D = place(hub, "CacheDress", cache_dress(), Vector3(10.0, 0.0, -8.0))
+		CuteLook.add_blob_shadow(cache_look, Vector2(1.9, 1.5), 0.35)
+		for piece_name: String in ["CrateA", "CrateB", "CrateC", "CacheLidShut", "CacheLidOpen", "CacheWarmLiner", "CachePadlock", "CacheLatchOpen"]:
+			var piece: Node = hub.find_child(piece_name, true, false)
+			soften(piece, 0.08)
+		var trim: Node = hub.get_node_or_null("CacheTrim")
+		if trim != null:
+			for child: Node in trim.get_children():
+				soften(child, 0.03)
 
 
-## The belt: the patched hab, the shop, the claim gate, the sealed can and the weighing bench.
+## The belt: the patched hab, the shop, the claim gate, the sealed can and the weighing bench. Whatever the hub's
+## table entry leaves out stays as it was (Frostline Base keeps its own shop counter and goods).
 static func dress_belt(hub: Node3D, hab_at: Vector3, shop_at: Vector3, gate_at: Vector3, can_at: Vector3, bench_at: Vector3) -> void:
-	hide_old(hub, ["HabBody", "HabRoof", "HabDoor", "HabWindow", "HabDish", "HabMast", "ShopCounter", "CanPlinth", "CanBody",
-		"CanWindow", "BalanceBench", "BalanceSpring", "BalanceMass", "ScaleHook", "ClaimHatch"])
-	for child: Node in hub.get_children():
-		if String(child.name).begins_with("Shop_") and child is Node3D:
-			(child as Node3D).visible = false
-	if hub.has_node("HabBody"):
+	var id: StringName = _hub_id(hub)
+	if gets(id, &"hab") and hub.has_node("HabBody"):
+		hide_old(hub, ["HabBody", "HabRoof", "HabDoor", "HabWindow", "HabDish", "HabMast"])
 		var hab_look: MeshInstance3D = place(hub, "HabLook", belt_hab(), hab_at)
 		CuteLook.add_blob_shadow(hab_look, Vector2(4.6, 3.6), 0.35)
-	var shop_look: MeshInstance3D = place(hub, "ShopLook", belt_shop(), shop_at)
-	CuteLook.add_blob_shadow(shop_look, Vector2(3.2, 1.2), 0.35)
-	if hub.has_node("ClaimHatch"):
+		# The two barrels by the hab are out in the open, so each has a solid of its own.
+		add_solid(hub, "BarrelWestSolid", hab_at + Vector3(-3.5, 0.475, 3.05), _cylinder_shape(0.42, 0.95))
+		add_solid(hub, "BarrelEastSolid", hab_at + Vector3(3.5, 0.425, 3.1), _cylinder_shape(0.4, 0.85))
+	if gets(id, &"shop"):
+		hide_old(hub, ["ShopCounter"])
+		for child: Node in hub.get_children():
+			if String(child.name).begins_with("Shop_") and child is Node3D:
+				(child as Node3D).visible = false
+		var shop_look: MeshInstance3D = place(hub, "ShopLook", belt_shop(), shop_at)
+		CuteLook.add_blob_shadow(shop_look, Vector2(3.2, 1.2), 0.35)
+		# The sign goes above the awning, not across it.
+		for child: Node in hub.get_children():
+			var label := child as Label3D
+			if label != null and label.position.is_equal_approx(shop_at + Vector3(0.0, 2.2, 0.0)):
+				label.position = shop_at + Vector3(0.0, SHOP_LABEL_Y, 0.0)
+	if gets(id, &"gate") and hub.has_node("ClaimHatch"):
+		hide_old(hub, ["ClaimHatch"])
 		var gate_look: MeshInstance3D = place(hub, "GateLook", claim_gate(), gate_at)
 		CuteLook.add_blob_shadow(gate_look, Vector2(1.7, 1.0), 0.4)
-	if hub.has_node("CanBody"):
+	if gets(id, &"can") and hub.has_node("CanBody"):
+		hide_old(hub, ["CanPlinth", "CanBody", "CanWindow"])
 		var can_look: MeshInstance3D = place(hub, "CanLook", belt_can(), can_at)
 		CuteLook.add_blob_shadow(can_look, Vector2(1.5, 1.5), 0.4)
-	if hub.has_node("BalanceBench"):
+	if gets(id, &"bench") and hub.has_node("BalanceBench"):
+		hide_old(hub, ["BalanceBench", "BalanceSpring", "BalanceMass", "ScaleHook"])
 		var bench_look: MeshInstance3D = place(hub, "BenchLook", belt_bench(), bench_at)
 		CuteLook.add_blob_shadow(bench_look, Vector2(1.3, 0.8), 0.4)
 

@@ -71,6 +71,10 @@ func _prop_family() -> StringName:
 	return &""
 
 
+func _prop_hub() -> StringName:
+	return &"own_moon"
+
+
 func _build_world() -> void:
 	var spots: Dictionary[String, Vector3] = _spots()
 	_build_sky()

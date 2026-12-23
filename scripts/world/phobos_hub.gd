@@ -371,6 +371,12 @@ func _prop_family() -> StringName:
 	return &"phobos"
 
 
+## Which place this is for MoonProps.PIECES, the table of which hub gets which new prop. Hullabaloo, Frostline Base and the
+## player's own moon share this class chain, so each one names itself.
+func _prop_hub() -> StringName:
+	return &"phobos"
+
+
 ## Small clutter with no collision (ZoneScatter, slice 96), freed with this hub scene.
 func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
@@ -527,7 +533,7 @@ func _make_console() -> Clickable:
 	# Above the desk, not on the screen: a billboard on the glass is cut by the screen from the camera's angle.
 	root.add_child(_label(_console_label(), Vector3(0.0, 2.1, 0.0)))
 	add_child(root)
-	if CuteLook.enabled() and _prop_family() != &"":
+	if CuteLook.enabled() and _prop_family() != &"" and MoonProps.gets(_prop_hub(), &"console"):
 		MoonProps.dress_console(root, _prop_family())
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint(), _console_verb(), _can_prompt_console)
 	click.name = "Console"

@@ -17,6 +17,8 @@ static var _paint: StandardMaterial3D = null
 var dust: Color
 var _matte := _Bucket.new()
 var _glows: Dictionary = {}
+## The box round every part added (a box, a lathe, a rod), so a test can tell a part that floats clear of the rest.
+var _parts: Array[AABB] = []
 
 
 class _Bucket extends RefCounted:
@@ -57,6 +59,7 @@ func box(at: Vector3, size: Vector3, colour: Color, round_m: float = 0.06, yaw_d
 func lathe(at: Vector3, profile: PackedVector2Array, colour: Color, colours: Array = [],
 		segments: int = SEGMENTS, glow: float = 0.0, wear: float = 1.0, rot_deg: Vector3 = Vector3.ZERO) -> void:
 	var bucket: _Bucket = _bucket(colour, glow)
+	var first_vertex: int = bucket.vertices.size()
 	var basis := Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))
 	for band: int in range(profile.size() - 1):
 		var a: Vector2 = profile[band]
@@ -81,6 +84,7 @@ func lathe(at: Vector3, profile: PackedVector2Array, colour: Color, colours: Arr
 				_tri(bucket, [p00, p10, p11], [n0, n1, n1], band_colour, glow <= 0.0, wear)
 			if b.x > 0.0:
 				_tri(bucket, [p00, p11, p01], [n0, n1, n0], band_colour, glow <= 0.0, wear)
+	_mark(bucket, first_vertex)
 
 
 ## A can: a drum with a chamfered foot and lip, standing on `at`.
@@ -135,6 +139,7 @@ func rod(from: Vector3, to: Vector3, radius: float, colour: Color, segments: int
 	var start: int = _matte.vertices.size() - source.vertices.size()
 	for idx: int in source.indices:
 		_matte.indices.append(start + idx)
+	_mark(_matte, start)
 
 
 ## Joins the lot into one mesh: surface 0 is painted, the rest are the lit colours.
@@ -180,6 +185,22 @@ func _bucket(colour: Color, glow: float) -> _Bucket:
 	return (_glows[key] as Dictionary)["bucket"] as _Bucket
 
 
+## The box round each part, in the order they were added.
+func part_boxes() -> Array[AABB]:
+	return _parts
+
+
+func _mark(bucket: _Bucket, from_vertex: int) -> void:
+	if bucket.vertices.size() <= from_vertex:
+		return
+	var low: Vector3 = bucket.vertices[from_vertex]
+	var high: Vector3 = low
+	for i: int in range(from_vertex, bucket.vertices.size()):
+		low = low.min(bucket.vertices[i])
+		high = high.max(bucket.vertices[i])
+	_parts.append(AABB(low, high - low))
+
+
 ## One lit vertex colour: dust on the foot, light on top, shade underneath.
 func _shade(base: Color, world_y: float, normal_y: float, wear: float) -> Color:
 	var shade: Color = base
@@ -202,6 +223,7 @@ func _emit(bucket: _Bucket, vertices: PackedVector3Array, normals: PackedVector3
 		bucket.colours.append(_shade(colour, point.y, normal.y, wear) if painted else colour)
 	for idx: int in indices:
 		bucket.indices.append(start + idx)
+	_mark(bucket, start)
 
 
 ## One triangle, wound the way the engine wants (clockwise seen from outside).

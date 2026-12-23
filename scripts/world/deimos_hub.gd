@@ -195,6 +195,10 @@ func _prop_family() -> StringName:
 	return &"deimos"
 
 
+func _prop_hub() -> StringName:
+	return &"deimos"
+
+
 func _build_walker() -> void:
 	super()
 	if arrive_at_deep_hatch:

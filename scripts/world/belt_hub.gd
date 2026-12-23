@@ -466,6 +466,10 @@ func _prop_family() -> StringName:
 	return &"belt"
 
 
+func _prop_hub() -> StringName:
+	return &"belt"
+
+
 func _build_hab() -> void:
 	var hab: Vector3 = HAB_AT
 	add_child(_part("HabBody", hab + Vector3(0.0, 1.6, 0.0), Vector3(7.0, 3.2, 5.0), HAB, true))
