@@ -57,11 +57,16 @@ func _ready() -> void:
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
-	_panel.theme_type_variation = ScopeTheme.SHELL
+	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 4, 18, 16))
 	shade.add_child(_panel)
+	# Give wrapping labels a width before their first height request reaches the panel.
+	var space := Control.new()
+	_panel.add_child(space)
 	var column := VBoxContainer.new()
+	space.add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override(&"separation", 12)
-	_panel.add_child(column)
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	_label(header, line("title"), ScopeTheme.INK, 34)
@@ -87,6 +92,7 @@ func _ready() -> void:
 		_dials.append(dial)
 		row.add_child(dial)
 		var unit := _label(row, line("seconds"), ScopeTheme.TEAL, 32)
+		unit.autowrap_mode = TextServer.AUTOWRAP_OFF
 		unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_label(_answers, line("instructions") % SP811.number(BreakfastCase.number("wrong_hours"), 0), ScopeTheme.INK)
 	_check = _button(_answers, "check", _ask)
@@ -120,7 +126,7 @@ func _button(parent: Control, key: String, action: Callable) -> Button:
 
 func _fit() -> void:
 	var extent := get_viewport().get_visible_rect().size
-	_panel.size = Vector2(1080, 732 if _answers.visible else 386).min(extent - Vector2(24, 24))
+	_panel.size = Vector2(1080, 760 if _answers.visible else 440).min(extent - Vector2(24, 24))
 	_panel.position = (extent - _panel.size) / 2
 
 
