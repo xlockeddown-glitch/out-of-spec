@@ -17265,7 +17265,7 @@ func _lift_to_ground() -> void:
 		if id == TUNNEL_ROVER:
 			continue  # never lifted by the farm's ground, wherever it is
 		var pose: Transform3D = rover_transforms[id]
-		var ground_m: float = Terrain.height(Vector2(pose.origin.x, pose.origin.z), dug)
+		var ground_m: float = Terrain.highest_under(pose, dug)
 		if pose.origin.y < ground_m:
 			pose.origin.y = ground_m
 			rover_transforms[id] = pose

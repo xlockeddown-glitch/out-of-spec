@@ -328,7 +328,7 @@ static func _move_pump_rovers(gs: Node) -> int:
 		if not RiverPumpSite.covers(at, Terrain.ROVER_REACH_M):
 			continue
 		var clear: Vector2 = _clear_of_pump(at, gs.dug, gs.stone_pieces)
-		var ground_m: float = Terrain.height(clear, gs.dug)
+		var ground_m: float = Terrain.highest_under(Transform3D(pose.basis, Vector3(clear.x, pose.origin.y, clear.y)), gs.dug)
 		pose.origin = Vector3(clear.x, ground_m + 0.05, clear.y)
 		gs.rover_transforms[id] = pose
 		count += 1
