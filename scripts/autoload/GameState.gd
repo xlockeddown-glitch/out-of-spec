@@ -654,6 +654,10 @@ var pucker_state: Dictionary = PuckerCase.clean()
 var pucker_stage: String:
 	get:
 		return str(pucker_state.get("mark", "none"))
+## The weird fish's home: "" before there is one, else "cove" or "drip".
+var pucker_refuge: String:
+	get:
+		return PuckerCase.refuge_of(pucker_state)
 ## Burrow End (slice 507): the kinds that hatched here, the slings sold, and Taddy's letter. Host-run,
 ## saved (SAVED_LATER: an old save loads clean(), and BurrowCase.mend fills it).
 var burrow_end_state: Dictionary = BurrowCase.clean()
@@ -899,6 +903,8 @@ var olympus_markers: Dictionary = {}
 ## Host only, not saved or synced: the cold of players who left the caves, kept for the grace
 ## (IceDepth.COLD_GRACE_HOURS): player id -> [their cold_since stamp, the elapsed_days they left].
 var _cold_kept: Dictionary = {}
+## Host only: first step into the elevator, in days. Scene changes are still the same stay.
+var _air_stay: Dictionary = {}
 ## Host only: travellers put at the Outer Moons' hub by a load or a rejoin, not by climbing out. Their
 ## next place is that hub's own arrival, which leaves their dose as it is (_set_place).
 var _dose_carried: Dictionary = {}
@@ -1872,13 +1878,13 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "elevator_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2742,6 +2748,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	var cold_left: Array = _cold_left_with()
 	_prune_cold()
 	_cold_kept.clear()
+	_air_stay.clear()
 	_dose_carried.clear()
 	_keep_cold_on_opening(cold_left)
 	_belt_miss_at.clear()
@@ -3013,6 +3020,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			prospect_log = TradeRules.clean_log(value)
 		elif field == "trade_day":
 			trade_day = int(value) if (value is int or value is float) else 0
+		elif field == "burrow_end_state":
+			burrow_end_state = BurrowCase.filled(value)
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -5048,6 +5057,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			dishes_held.erase(player_id)
 			packs_wet.erase(player_id)
 			_cold_kept.erase(player_id)
+			_air_stay.erase(player_id)
 			for rid: String in rover_owners.keys():
 				if rover_owners[rid] == player_id and rid != ROVER:
 					if rover_lent and lent_rover() == rid:
@@ -7846,6 +7856,7 @@ func _on_day_started(day: int) -> void:
 	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
 	_cold_kept.clear()  # yesterday's cold never comes back, whatever the grace
+	_air_stay.clear()
 	var markers_before: int = olympus_markers.size()
 	olympus_markers = OlympusDepth.prune_markers(olympus_markers, day)
 	if olympus_markers.size() != markers_before:
@@ -9454,6 +9465,9 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 	var on_trip: bool = rover_zone != "" and (_trip_players.has(player_id) or transit_in_zone or (player_places.has(player_id) and place_of(player_id) == rover_zone))
 	_in_transit.erase(player_id)
 	_set_place(player_id, place, depth)
+	# Walk areas send no place report. This one is the return to the rover in the hub.
+	if place == VallesDepth.ZONE and depth == 0 and not in_elevator(player_id) and _walkers().has_method(&"forget_room"):
+		_walkers().forget_room(player_id)
 	QuestEngine.landed(self, _player(player_id), place)
 	if not FarmCommands.guest and place != ZonePresence.FARM and place != ZonePresence.DOME and _report_is_credible(place, depth):
 		# Everyone who arrives (the driver, a passenger, a walk-in) gets the visit and the depth,
@@ -9485,9 +9499,11 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
+	if place != place_of(player_id):
+		_air_stay.erase(player_id)
+		if _walkers().has_method(&"forget_room"):
+			_walkers().forget_room(player_id)
 	var was_place: String = _exposure_place(player_id)
-	if place != place_of(player_id) and _walkers().has_method(&"forget_room"):
-		_walkers().forget_room(player_id)  # slice 531: no elevator stairs lead on from somewhere else
 	var dose_carried: bool = _dose_carried.erase(player_id)
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
@@ -9497,6 +9513,7 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	if player_id == local_player_id and _cold_opened_in != "":
 		if place != _cold_opened_in:
 			_cold_kept.erase(player_id)  # the farm opened somewhere else: nothing to go on from
+			_air_stay.erase(player_id)
 		_cold_opened_in = ""
 	_track_cold(player_id, was_place)
 	SurveyCase.arrived(self, place)  # slice 406: Orin's call
@@ -9758,6 +9775,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_air_stay.erase(player_id)
 	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
 	var transit: Variant = _in_transit.get(player_id)
@@ -10315,6 +10333,16 @@ func move_through_air(player_id: String, move: Callable) -> void:
 	var was_place: String = _exposure_place(player_id)
 	move.call()
 	_track_cold(player_id, was_place)
+	if FarmCommands.guest or not _is_cold_place(was_place) or not in_elevator(player_id) or not _cold_kept.has(player_id):
+		return
+	var kept: Array = _cold_kept[player_id]
+	var now: float = kept[1]
+	if not _air_stay.has(player_id):
+		_air_stay[player_id] = now
+	else:
+		# Keep the air used, but date the grace from the first room.
+		var first_in: float = _air_stay[player_id]
+		_cold_kept[player_id] = [first_in - (now - float(kept[0])), first_in, kept[2]]
 
 
 func in_elevator(player_id: String) -> bool:
@@ -10992,6 +11020,7 @@ func _evict_late_guest(leaving: String) -> void:
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)
 	_cold_kept.erase(leaving)
+	_air_stay.erase(leaving)
 	_console_arrivals.erase(leaving)
 	_trip_players.erase(leaving)
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
@@ -11021,6 +11050,7 @@ func rescue_from_tunnels(player_id: String = "") -> Dictionary:
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)  # carried out, to bed
 	_cold_kept.erase(leaving)  # a rescue ends the cold: no grace
+	_air_stay.erase(leaving)
 	var ore: int = 0 if _console_arrivals.has(leaving) else ore_carried_in()
 	_console_arrivals.erase(leaving)
 	_trip_players.erase(leaving)  # carried out: off the trip
@@ -14217,6 +14247,7 @@ func buy_heater(player_id: String = "") -> String:
 			return moon_reason
 		add_credits(-IceDepth.HEATER_COST_CREDITS)
 		_cold_kept.erase(who)
+		_air_stay.erase(who)
 		ice_changed.emit()
 		post_phone(Shuttle.text("moon_heater_bought") % SP811.integer(IceDepth.HEATER_COST_CREDITS))
 		return ""
@@ -17240,7 +17271,7 @@ func _lift_to_ground() -> void:
 		if id == TUNNEL_ROVER:
 			continue  # never lifted by the farm's ground, wherever it is
 		var pose: Transform3D = rover_transforms[id]
-		var ground_m: float = Terrain.height(Vector2(pose.origin.x, pose.origin.z), dug)
+		var ground_m: float = Terrain.highest_under(pose, dug)
 		if pose.origin.y < ground_m:
 			pose.origin.y = ground_m
 			rover_transforms[id] = pose
@@ -19560,6 +19591,22 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 	return SticksCase.do_step(self, player_id, job, step)
 
 
+func elevator_call(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorCar.start(self, player_id, place, true)
+
+
+func elevator_go(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorCar.start(self, player_id, place, false)
+
+
+func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorSheet.read(self, player_id, meter, port)
+
+
+func elevator_answer(what: String, values: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorSheet.answer(self, player_id, what, values)
+
+
 ## One job in the Quiet House (slice 422).
 func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.do_step(self, player_id, job, step)
@@ -19568,6 +19615,17 @@ func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID)
 ## At Burrow End's door (slice 510): "enter".
 func burrow_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowCase.do_step(self, player_id, job)
+
+
+## At Taddy's bench (slice 511): "bury" a lead at `depth` cm, or "read" it. `seen`: the depth the player last
+## saw it at, 0 when out.
+func burrow_probe(job: String, lead: int, depth: int, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowSoil.do_probe(self, player_id, job, lead, depth, seen)
+
+
+## The bed of `kind` (slice 511): depth in cm, water in half liters, pipe in °C.
+func burrow_bed(kind: String, depth: int, water: int, pipe: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowSoil.do_bed(self, player_id, kind, depth, water, pipe)
 
 
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.

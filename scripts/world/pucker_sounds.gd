@@ -48,6 +48,8 @@ var _shares: Dictionary[StringName, float] = {}
 var _sounding: bool = false
 ## The lake's stage when last looked at, to tell the moment it heals.
 var _stage: int = 0
+## Whether the drum stands there. It does from one mark before its loop's first stage.
+var _drum: bool = false
 var _laugh_in_s: float = LAUGH_EVERY_S.y
 ## Its own, so that the game's random numbers do not depend on who stands by the lake.
 var _rng := RandomNumberGenerator.new()
@@ -80,15 +82,20 @@ func _listen() -> void:
 
 func _hush() -> void:
 	super()
-	_stage = PuckerCase.stage(GameState.pucker_state)
+	_look_at_lake()
 	_wait_to_laugh()
 
 
 func _on_pucker_changed() -> void:
 	var before: int = _stage
-	_stage = PuckerCase.stage(GameState.pucker_state)
+	_look_at_lake()
 	if before < HEALED and _stage >= HEALED and _ear().distance_to(PuckerLake.CENTER) <= WHISTLE_NEAR_M:
 		ask(&"whistle")
+
+
+func _look_at_lake() -> void:
+	_stage = PuckerCase.stage(GameState.pucker_state)
+	_drum = "drum" in PuckerCase.features(GameState.pucker_state)
 
 
 func _step_loops(delta: float) -> void:
@@ -98,7 +105,8 @@ func _step_loops(delta: float) -> void:
 		return
 	_sounding = false
 	for sound: StringName in LOOPS:
-		var now: float = move_toward(_shares[sound], share(sound, _stage, at), FADE_PER_S * delta)
+		var stage: int = maxi(_stage, LOOPS[sound][1]) if sound == &"drum" and _drum else _stage
+		var now: float = move_toward(_shares[sound], share(sound, stage, at), FADE_PER_S * delta)
 		_shares[sound] = now
 		_sounding = _sounding or now > 0.0
 		_set_loop(_players[sound], now, LOOPS[sound][5])

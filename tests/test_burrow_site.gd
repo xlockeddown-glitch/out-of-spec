@@ -265,6 +265,50 @@ func test_the_house_stands_on_its_own_ground_with_named_parts() -> String:
 	return problem
 
 
+func test_a_board_on_the_south_wall_reads_from_the_cameras_side() -> String:
+	var held: int = CuteLook._forced
+	var problem: String = ""
+	for look: int in [0, 1]:
+		CuteLook._forced = look
+		var site: BurrowEndDoor = BurrowEndDoor.build()
+		problem = _south_board_problem(site)
+		site.free()
+		if problem != "":
+			problem = "Look %d: %s" % [look, problem]
+			break
+	CuteLook._forced = held
+	return problem
+
+
+func _south_board_problem(site: BurrowEndDoor) -> String:
+	var camera := IsoCamera.new()
+	var to_camera: Vector3 = Basis.from_euler(Vector3(deg_to_rad(camera.pitch_deg), deg_to_rad(camera.yaw_deg), 0.0)).z
+	camera.free()
+	var house := site.get_node("House") as Node3D
+	var board := house.get_node_or_null("SignSouth") as Node3D
+	if board == null:
+		return "There is no board on the south wall."
+	var foot: Rect2 = BurrowEndDoor.footprint()
+	var lines: Array[String] = []
+	for part: Node in board.get_children():
+		var placed: Transform3D = house.transform * board.transform * (part as Node3D).transform
+		if part is Label3D:
+			lines.append((part as Label3D).text)
+			var front: Vector3 = placed.basis.z.normalized()
+			if front.dot(Vector3.BACK) <= 0.0 or front.dot(to_camera) <= 0.0:
+				return "The letters face %s." % front
+		var box: AABB = (part as MeshInstance3D).mesh.get_aabb() if part is MeshInstance3D else AABB()
+		for corner: int in 8:
+			var at: Vector3 = placed * box.get_endpoint(corner)
+			if not foot.has_point(Vector2(at.x, at.z)):
+				return "The board sticks out of the kept ground at %s." % at
+	var wanted: Array[String] = [PlayerText.glue(BurrowCase.line("sign_door")), PlayerText.glue(BurrowCase.line("sign_door_small"))]
+	if lines != wanted:
+		return "The board reads %s." % [lines]
+	var solids: int = site.find_children("*", "StaticBody3D", true, false).size()
+	return "" if solids == 1 else "The site has %d solids." % solids
+
+
 func _step_physics(frames: int) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	for i: int in frames:

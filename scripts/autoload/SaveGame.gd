@@ -278,8 +278,14 @@ func _set_aside(path: String, moved: Array[PackedStringArray]) -> String:
 func snapshot() -> Dictionary:
 	saving.emit()
 	var scene: String = get_tree().current_scene.scene_file_path if get_tree().current_scene != null else ""
-	if scene == WalkAreaScene.SCENE_PATH and GameState.in_elevator(GameState.local_player_id):
+	# Between two rooms the player is in neither, but their screen is still an elevator room.
+	if scene == WalkAreaScene.SCENE_PATH and (GameState.in_elevator(GameState.local_player_id) or ElevatorRooms.has(WalkAreaScene.area_id)):
 		scene = SceneSwitcher.VALLES_SCENE  # slice 531: opens out in the hub, where the suit air goes on
+	elif scene == WalkAreaScene.SCENE_PATH:
+		# A zone's crawlspace opens back in its hub, by the parked rover; every other room opens the farm.
+		var area: WalkArea = WalkArea.get_area(WalkAreaScene.area_id)
+		if area != null and SceneSwitcher.is_zone_scene(area.exit_scene):
+			scene = area.exit_scene
 	var place: String = GameState.place_of(GameState.local_player_id)
 	var hauled: bool = place in [BeltDepth.ZONE, MoonDepth.ZONE]
 	var deck: int = _moon_decks(place).find(scene) + 1

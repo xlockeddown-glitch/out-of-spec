@@ -1,8 +1,29 @@
 class_name ElevatorRoom
 extends Node3D
-## What an elevator room looks like and says (slice 531). Plain boxes and cylinders: each thing is
-## one named node built by one small function, so later art can take its place. A wall thing is
-## built at the back wall, coming out toward +z. Sizes and colors are [PLACEHOLDER].
+## The moving pieces follow the shared clock. Only a room that saw a trip rings for it.
+
+signal arrival(words: String)
+
+const BEAT_S: float = 0.44
+const DRAW_S: float = 0.10
+const CHIME: AudioStream = preload("res://assets/sounds/cave_chime.wav")
+
+var car: ElevatorProps
+var shaft: ElevatorProps
+var lever: ElevatorProps
+var bell: ElevatorProps
+var landing: ElevatorProps
+var button: ElevatorProps
+var _place: String
+var _card_on_gate: MeshInstance3D
+var _sound := AudioStreamPlayer.new()
+var _expected: Dictionary = {}
+## The trip already rung for: a guest's clock may step back a little after the arrival.
+var _rung: Dictionary = {}
+var _strikes_left: int = 0
+var _again: bool = false
+var _beat: float = -1.0
+var _raised: bool = false
 
 const WALL_M: float = 2.6
 const RIM_M: float = 0.2
@@ -11,10 +32,11 @@ const CREAM := Color("#fff0ce")
 const WOOD := Color("#935435")
 const DARK := Color("#3a2a33")
 const STEEL := Color("#9fb0b4")
-const RED := Color("#c0503f")
 
 
 static func hint(station: String) -> String:
+	if ElevatorCar.runs(GameState.elevator_state) and station in ["port", "gauge", "card"]:
+		return ElevatorRooms.word("prompts/" + station) % Controls.prompt(&"interact")
 	return "%s: press %s to look." % [ElevatorRooms.word("things/" + station), Controls.prompt(&"interact")]
 
 
@@ -37,6 +59,14 @@ func build(scene: WalkAreaScene) -> void:
 	scene.camera.follow_smoothing = 0.0
 	scene.camera.v_offset = 1.4
 	scene.camera.show_height(half.y * 2.0 + 7.0)
+	_place = ElevatorRooms.place_of_id(area.id)
+	_sound.stream = CHIME
+	_sound.volume_db = -9.0
+	_sound.max_polyphony = 3
+	add_child(_sound)
+	if area.id == ElevatorRooms.CAR_ID:
+		_inside()
+		return
 	_walls(half, area.look["wall"])
 	var cells: Dictionary = ElevatorRooms.CELLS[area.id]
 	var at: Dictionary[String, Vector3] = {}
@@ -44,7 +74,7 @@ func build(scene: WalkAreaScene) -> void:
 		var spot: Vector3 = area.cell_to_world(cells[station])
 		at[station] = Vector3(spot.x, 0.0, -half.y) if (cells[station] as Vector2i).y == 1 else spot
 	if area.id == ElevatorRooms.LOBBY_ID:
-		_car(at["gate"])
+		_lobby_gate(at["gate"])
 		_drum_house(Vector3(area.cell_to_world(Vector2i(1, 1)).x, 0.0, -half.y))
 		_card(at["card"])
 		_port(at["port"])
@@ -52,25 +82,27 @@ func build(scene: WalkAreaScene) -> void:
 		return
 	for stair: Dictionary in area.stairs:
 		_stairs(Vector3(-half.x, 0.0, area.cell_to_world(stair["cell"]).z))
-	if area.id == ElevatorRooms.CAR_ID:
-		_bell(at["bell"])
-		_key_board(at["keys"])
-		_port(at["port"])
-		_lever(at["lever"])
-		_stool(at["stool"])
-		return
-	# Between the gauge and the plate, and between the plate and the call button.
-	_landing(Vector3((at["gauge"].x + at["plate"].x) / 2.0, 0.0, -half.y))
+	var gate := Vector3(0.0, 0.0, -half.y + 0.25)
+	landing = _piece(_thing("Landing", gate), "landing")
+	bell = _piece(_thing("Bell", gate + Vector3(1.47, 2.36, 0.0)), "bell")
 	_tube(Vector3((at["plate"].x + at["call"].x) / 2.0, 0.0, -half.y))
 	_port(at["port"])
 	_gauge(at["gauge"])
 	_plate(at["plate"])
-	_call(at["call"])
+	button = _piece(_thing("Call", at["call"] + Vector3.UP * 1.25), "call_button")
 
 
 ## The far walls stand; the near ones are only a rim, so the room is seen into.
 func _walls(half: Vector2, tint: Color) -> void:
-	_box(self, Vector3(half.x * 2.0 + 0.4, WALL_M, 0.2), Vector3(0.0, WALL_M / 2.0, -half.y - 0.1), tint)
+	if _place == ElevatorCase.LOBBY:
+		# Leave the width of the lattice clear so the car is visible behind it.
+		var gap: float = ElevatorProps.GATE_M
+		var wide: float = half.x + 0.2 - gap
+		for side: float in [-1.0, 1.0]:
+			_box(self, Vector3(wide, WALL_M, 0.2), Vector3(side * (gap + wide / 2.0), WALL_M / 2.0, -half.y - 0.1), tint)
+		_box(self, Vector3(2.0 * gap, WALL_M, 0.2), Vector3(0.0, WALL_M / 2.0, -half.y - 2.0), DARK)
+	else:
+		_box(self, Vector3(half.x * 2.0 + 0.4, WALL_M, 0.2), Vector3(0.0, WALL_M / 2.0, -half.y - 0.1), tint)
 	_box(self, Vector3(0.2, WALL_M, half.y * 2.0), Vector3(-half.x - 0.1, WALL_M / 2.0, 0.0), tint.darkened(0.1))
 	_box(self, Vector3(half.x * 2.0 + 0.4, RIM_M, 0.2), Vector3(0.0, RIM_M / 2.0, half.y + 0.1), tint.darkened(0.25))
 	_box(self, Vector3(0.2, RIM_M, half.y * 2.0), Vector3(half.x + 0.1, RIM_M / 2.0, 0.0), tint.darkened(0.25))
@@ -97,14 +129,101 @@ func _round(into: Node3D, radius: float, long: float, at: Vector3, tint: Color, 
 	into.add_child(TunnelLook.part(mesh, at, TunnelLook.flat_mat(tint), turn))
 
 
-## The shut gate, and the car behind it.
-func _car(at: Vector3) -> void:
-	var car: Node3D = _thing("Car", at)
-	_box(car, Vector3(1.8, 2.3, 0.04), Vector3(0.0, 1.15, 0.02), DARK)
-	for bar: int in 6:
-		_box(car, Vector3(0.06, 2.3, 0.06), Vector3(-0.85 + 0.34 * bar, 1.15, 0.12), BRASS)
-	_box(car, Vector3(2.0, 0.14, 0.2), Vector3(0.0, 2.37, 0.1), BRASS)
-	_box(car, Vector3(0.6, 0.35, 0.03), Vector3(0.0, 1.3, 0.17), CREAM)
+func _piece(parent: Node, id: String) -> ElevatorProps:
+	var prop: ElevatorProps = ElevatorProps.make(id)
+	prop.name = "Piece"
+	parent.add_child(prop)
+	return prop
+
+
+func _inside() -> void:
+	car = ElevatorProps.make("car")
+	add_child(car)
+	shaft = ElevatorProps.make("shaft")
+	shaft.position = ElevatorProps.SHAFT_AT
+	add_child(shaft)
+	_thing("Stairs", Vector3(0.0, 0.0, ElevatorProps.GATE_Z))
+	# The car supplies the wall markers and the stool.
+	lever = _piece(car.get_node("Lever"), "lever")
+	bell = _piece(car.get_node("Bell"), "bell")
+	_piece(car.get_node("Port"), "port")
+	_piece(car.get_node("Barometer"), "barometer")
+	var keys: Node = car.get_node("Keys")
+	keys.name = "KeyBoard"
+	_piece(keys, "key_board")
+
+
+func _lobby_gate(at: Vector3) -> void:
+	# A shallow view into the car, facing the lobby.
+	car = _piece(_thing("Car", at), "car")
+	car.get_node("Port").name = "CarPort"
+	car.rotation.y = PI
+	car.scale.z = 0.28
+	car.position.z = ElevatorProps.GATE_Z * car.scale.z + 0.16
+	bell = _piece(car.get_node("Bell"), "bell")
+	_card_on_gate = TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.35, 0.03)), at + Vector3(0.0, 1.3, 0.2), TunnelLook.flat_mat(CREAM))
+	add_child(_card_on_gate)
+
+
+func update_car(state: Dictionary, now: float, delta: float) -> void:
+	var trip: Dictionary = state.car
+	var running: bool = ElevatorCar.runs(state)
+	var moving: bool = running and ElevatorCar.moving(trip, now)
+	var inside: bool = _place == ElevatorRooms.CAR
+	var here: bool = inside or trip.to == _place
+	var opened: float = 1.0 if running and here and not moving else 0.0
+	if car != null:
+		car.gate(opened)
+	if inside:
+		shaft.height(ElevatorCase.car_height(trip, now))
+		lever.notch(ElevatorCase.PLACES.find(trip.to) if moving else 0)
+	elif landing != null:
+		landing.open(opened)
+		button.lamp(moving and here)
+	else:
+		_card_on_gate.visible = not running
+		car.parts["body"].visible = not moving and here
+	if moving and here:
+		_expected = trip
+	elif not _expected.is_empty():
+		if running and here and _expected == trip and _rung != trip:
+			_rung = trip.duplicate()
+			_ring(trip.to, ElevatorCar.counted(state))
+		_expected = {}
+	_advance_bell(delta)
+
+
+func _ring(place: String, counted: bool) -> void:
+	_strikes_left = maxi(1, ElevatorCase.PLACES.find(place))
+	_again = place == "f5" and not counted
+	_beat = DRAW_S
+	_raised = true
+	bell.lift(1.0)
+	arrival.emit(ElevatorCar.line("bell/" + ("again" if _again else str(_strikes_left))))
+
+
+func _advance_bell(delta: float) -> void:
+	if _beat < 0.0:
+		return
+	_beat -= delta
+	while _beat <= 0.0:
+		if not _raised:
+			_beat += DRAW_S if _strikes_left > 0 else BEAT_S
+			_raised = true
+			bell.lift(1.0)
+		elif _strikes_left > 0:
+			bell.strike()
+			_sound.play()
+			_raised = false
+			_strikes_left -= 1
+			_beat += BEAT_S - DRAW_S
+			if _strikes_left == 0 and not _again:
+				_beat = -1.0
+				return
+		else:
+			bell.lift(0.0)
+			_beat = -1.0
+			return
 
 
 func _drum_house(at: Vector3) -> void:
@@ -130,16 +249,11 @@ func _tubes(at: Vector3) -> void:
 
 
 func _port(at: Vector3) -> void:
-	var port: Node3D = _thing("Port", at)
-	_round(port, 0.4, 0.12, Vector3(0.0, 1.3, 0.06), BRASS, Vector3(90.0, 0.0, 0.0))
-	_round(port, 0.28, 0.14, Vector3(0.0, 1.3, 0.08), DARK, Vector3(90.0, 0.0, 0.0))
+	_piece(_thing("Port", at + Vector3.UP * 1.3), "port")
 
 
 func _gauge(at: Vector3) -> void:
-	var gauge: Node3D = _thing("Gauge", at)
-	_round(gauge, 0.36, 0.1, Vector3(0.0, 1.5, 0.05), BRASS, Vector3(90.0, 0.0, 0.0))
-	_round(gauge, 0.29, 0.12, Vector3(0.0, 1.5, 0.06), CREAM, Vector3(90.0, 0.0, 0.0))
-	_box(gauge, Vector3(0.04, 0.26, 0.02), Vector3(0.0, 1.62, 0.13), RED)
+	_piece(_thing("Gauge", at + Vector3.UP * 1.5), "gauge").needle(1.0)  # Stopped at TOP.
 
 
 func _plate(at: Vector3) -> void:
@@ -155,25 +269,10 @@ func _plate(at: Vector3) -> void:
 	plate.add_child(letters)
 
 
-func _call(at: Vector3) -> void:
-	var button: Node3D = _thing("Call", at)
-	_box(button, Vector3(0.3, 0.45, 0.06), Vector3(0.0, 1.15, 0.03), BRASS)
-	_round(button, 0.08, 0.08, Vector3(0.0, 1.15, 0.09), RED, Vector3(90.0, 0.0, 0.0))
-
-
 func _tube(at: Vector3) -> void:
 	var tube: Node3D = _thing("Tube", at)
 	_round(tube, 0.06, 1.4, Vector3(0.0, 1.9, 0.08), BRASS)
 	_round(tube, 0.12, 0.14, Vector3(0.0, 1.2, 0.14), BRASS, Vector3(60.0, 0.0, 0.0))
-
-
-## Where the car would stop: an open frame with the dark of the shaft in it.
-func _landing(at: Vector3) -> void:
-	var landing: Node3D = _thing("Landing", at)
-	_box(landing, Vector3(1.0, 2.2, 0.03), Vector3(0.0, 1.1, 0.015), DARK)
-	for side: float in [-0.56, 0.56]:
-		_box(landing, Vector3(0.12, 2.3, 0.14), Vector3(side, 1.15, 0.07), BRASS)
-	_box(landing, Vector3(1.24, 0.12, 0.14), Vector3(0.0, 2.33, 0.07), BRASS)
 
 
 ## The stairs door, on the left wall.
@@ -185,34 +284,3 @@ func _stairs(at: Vector3) -> void:
 	_box(stairs, Vector3(0.14, 0.12, 1.44), Vector3(0.07, 2.24, 0.0), WOOD)
 	for step: int in 3:
 		_box(stairs, Vector3(0.2, 0.1, 1.1), Vector3(0.6 - 0.2 * step, 0.05 + 0.06 * step, 0.0), STEEL)
-
-
-func _bell(at: Vector3) -> void:
-	var bell: Node3D = _thing("Bell", at)
-	_box(bell, Vector3(0.08, 0.08, 0.3), Vector3(0.0, 1.95, 0.15), WOOD)
-	var dome := CylinderMesh.new()
-	dome.top_radius = 0.06
-	dome.bottom_radius = 0.22
-	dome.height = 0.3
-	bell.add_child(TunnelLook.part(dome, Vector3(0.0, 1.75, 0.28), TunnelLook.flat_mat(BRASS)))
-
-
-func _key_board(at: Vector3) -> void:
-	var board: Node3D = _thing("KeyBoard", at)
-	_box(board, Vector3(1.1, 0.8, 0.06), Vector3(0.0, 1.4, 0.03), WOOD)
-	for index: int in 8:
-		_box(board, Vector3(0.06, 0.14, 0.08), Vector3(-0.39 + 0.26 * (index % 4), 1.6 - 0.36 * (index / 4), 0.09), BRASS)
-
-
-func _lever(at: Vector3) -> void:
-	var lever: Node3D = _thing("Lever", at)
-	_box(lever, Vector3(0.45, 0.6, 0.45), Vector3(0.0, 0.3, 0.0), BRASS)
-	_round(lever, 0.05, 0.9, Vector3(0.0, 0.95, 0.12), STEEL, Vector3(18.0, 0.0, 0.0))
-	_round(lever, 0.1, 0.16, Vector3(0.0, 1.4, 0.27), RED, Vector3(18.0, 0.0, 0.0))
-
-
-func _stool(at: Vector3) -> void:
-	var stool: Node3D = _thing("Stool", at)
-	_round(stool, 0.3, 0.1, Vector3(0.0, 0.55, 0.0), RED)
-	_round(stool, 0.06, 0.5, Vector3(0.0, 0.25, 0.0), WOOD)
-	_round(stool, 0.22, 0.05, Vector3(0.0, 0.025, 0.0), WOOD)
