@@ -46,6 +46,8 @@ func build(scene: WalkAreaScene) -> void:
 	_red_lamp()
 	for i: int in BAY_X.size() * 2:
 		_bay(i)
+	show_beds()
+	GameState.burrow_end_changed.connect(show_beds)
 	_bench(_spot("bench") + Vector3(2.0, 0, 0))
 	_cards(_spot("cards").x)
 	_stove(_spot("stove") + Vector3(0, 0, 2.0))
@@ -155,6 +157,29 @@ func _bay(i: int) -> void:
 		_pane(glass, Vector3(0, GLASS_M * 0.5, turn * edge), Vector3(BAY_M - 0.1, GLASS_M, 0.05))
 		_pane(glass, Vector3(turn * edge, GLASS_M * 0.5, 0), Vector3(0.05, GLASS_M, BAY_M - 0.1))
 	_box(glass, Vector3(0, GLASS_M, -side * edge), Vector3(BAY_M - 0.1, 0.05, 0.09), FRAME)
+	# A tried bed shows turned earth. A right one has the burrow's mouth and its name on a tag.
+	var dug := Node3D.new()
+	dug.name = "Dug"
+	bay.add_child(dug)
+	_box(dug, Vector3(-0.7, SOIL_TOP_M + 0.08, 0), Vector3(1.3, 0.16, 1.1), SOIL.lightened(0.18))
+	_box(dug, Vector3(-0.7, SOIL_TOP_M + 0.17, 0), Vector3(0.45, 0.02, 0.4), DARK)
+	var tag := Node3D.new()
+	tag.name = "Tag"
+	tag.position = Vector3(0.6, SOIL_TOP_M, -side * 1.0)
+	bay.add_child(tag)
+	_box(tag, Vector3(0, 0.25, 0), Vector3(0.08, 0.5, 0.08), WOOD)
+	_box(tag, Vector3(0, 0.65, 0), Vector3(1.8, 0.45, 0.06), WOOD.darkened(0.35))
+	_words(tag, Substrates.species_name(BurrowSoil.KINDS[i]), Vector3(0, 0.65, 0.05), 0.0035, 1.7)
+
+
+## Each bay as its bed stands: bare soil, tried, or right.
+func show_beds() -> void:
+	var bays: Dictionary = GameState.burrow_end_state["bays"]
+	for i: int in BurrowSoil.KINDS.size():
+		var bay: Node = get_node("Bay%d" % (i + 1))
+		var kind: String = BurrowSoil.KINDS[i]
+		(bay.get_node("Dug") as Node3D).visible = bays.has(kind)
+		(bay.get_node("Tag") as Node3D).visible = bays.has(kind) and BurrowSoil.is_right(GameState, kind)
 
 
 func _bench(at: Vector3) -> void:

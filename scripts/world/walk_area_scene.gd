@@ -1334,7 +1334,8 @@ func _build_quiet_house_props() -> void:
 		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
 
 
-## Slice 510: Taddy Marrow's glass house. Each station says one line.
+## Slice 510: Taddy Marrow's glass house. Each station says one line; from "met" on the bench and
+## the beds open their pages (slice 511).
 func _build_burrow_end_props() -> void:
 	_torch.visible = false
 	GameState.phone_message.connect(_toast)
@@ -1348,6 +1349,10 @@ func _build_burrow_end_props() -> void:
 
 ## Left up long enough to read.
 func _on_burrow_station(station: String) -> void:
+	if station in [BurrowBedUI.BENCH, BurrowBedUI.BAYS] \
+			and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("met") \
+			and BurrowBedUI.open_for(self, station):
+		return
 	var text: String = BurrowCase.station_line(GameState, station)
 	_toast(text)
 	_toast_left = maxf(TOAST_SECONDS, text.length() * TIP_SECONDS_PER_CHAR)
