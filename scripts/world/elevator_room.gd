@@ -14,6 +14,7 @@ var lever: ElevatorProps
 var bell: ElevatorProps
 var landing: ElevatorProps
 var button: ElevatorProps
+var rack: ElevatorProps
 var _place: String
 var _card_on_gate: MeshInstance3D
 var _sound := AudioStreamPlayer.new()
@@ -80,6 +81,9 @@ func build(scene: WalkAreaScene) -> void:
 		_card(at["card"])
 		_port(at["port"])
 		_tubes(at["tubes"])
+		# Against the side wall, behind whoever uses it.
+		rack = _piece(_thing("Rack", Vector3(-half.x + 0.4, 0.0, at["rack"].z)), "weight_rack")
+		rack.rotation.y = PI / 2.0
 		return
 	for stair: Dictionary in area.stairs:
 		_stairs(Vector3(-half.x, 0.0, area.cell_to_world(stair["cell"]).z))
@@ -175,6 +179,8 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 	var opened: float = 1.0 if running and here and not moving else 0.0
 	if car != null:
 		car.gate(opened)
+	if rack != null:
+		rack.plates(int(state.weights) / ElevatorCase.PLATE_KG)
 	if inside:
 		shaft.height(ElevatorCase.car_height(trip, now))
 		lever.notch(ElevatorCase.PLACES.find(trip.to) if moving else 0)
