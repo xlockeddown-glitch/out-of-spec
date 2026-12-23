@@ -86,19 +86,19 @@ func _pad_problem(gs: Node) -> String:
 	var none: Array[Vector2i] = []
 	for z: int in range(-55, 55):
 		for x: int in range(-55, 55):
-			# Just past the pad's east edge, so one side of the rover is over it.
-			var at: Vector2 = Vector2(x + 1, z) * Terrain.CELL_M + Vector2(0.6, 1.0)
+			# Just past the north edge of two pads, so one end of the rover is over them.
+			var at: Vector2 = Vector2(x, z) * Terrain.CELL_M + Vector2(1.0, -0.6)
 			Terrain.use_pads(none, gs.dug)
 			var before: float = Terrain.highest_under(_pose(at, 0.0), gs.dug)
-			var pad: Array[Vector2i] = [Vector2i(x, z)]
+			var pad: Array[Vector2i] = [Vector2i(x, z), Vector2i(x, z + 1)]
 			Terrain.use_pads(pad, gs.dug)
 			var after: float = Terrain.highest_under(_pose(at, 0.0), gs.dug)
-			if after - maxf(before, Terrain.height(at, gs.dug)) < SLOPE_M:
+			if after - maxf(before, Terrain.height(at, gs.dug)) < SLOPE_M + 0.05:
 				continue
 			gs.rover_transforms[gs.ROVER] = _pose(at, before)
 			gs._lift_to_ground()
 			return _rests(gs, "Beside a new pad")
-	return "No pad raises the ground under one side of a rover."
+	return "No pair of pads raises the ground under one side of a rover."
 
 
 func test_a_rover_moved_out_of_deep_water_rests_on_the_bank() -> String:

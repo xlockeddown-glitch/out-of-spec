@@ -139,21 +139,21 @@ func _highest_over(mesh: ArrayMesh, blocks: Array[Rect2], mouths: Array[float]) 
 	return highest
 
 
-## The first mouth with no fan, or -1. A fan is bank above the water, by the mouth, lying
-## `beyond_m` farther over the water than the bank itself reaches there. The groove's own
-## lining stops at the shore, so plain bank and lining don't count.
-func _bare_mouth(mesh: ArrayMesh, beyond_m: float) -> int:
-	var spots: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+## The first mouth with no fan, or -1. A fan is ground above the water, over the water by the mouth. The bank is
+## let down under the water there; only the end of the groove's lining is left, which is less than `least_m2`.
+func _bare_mouth(mesh: ArrayMesh, least_m2: float) -> int:
+	var faces: PackedVector3Array = mesh.get_faces()
 	for groove: int in PuckerLake.GROOVES.size():
-		var mouth: Vector2 = PuckerLake.GROOVES[groove][0]
-		var found: bool = false
-		for spot: Vector3 in spots:
-			var at := Vector2(spot.x, spot.z)
-			var over_m: float = -PuckerLake.shore_m(at) - PuckerLook.bank_in(PuckerLook._round_at(at))
-			if spot.y > PuckerLake.WATER_LEVEL_M and over_m > beyond_m and at.distance_to(mouth) <= PuckerLook.FAN_M[groove]:
-				found = true
-				break
-		if not found:
+		var area_m2: float = 0.0
+		for i: int in range(0, faces.size(), 3):
+			var middle: Vector3 = (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+			var at := Vector2(middle.x, middle.z)
+			if middle.y <= PuckerLake.WATER_LEVEL_M or at.distance_to(PuckerLake.GROOVES[groove][0]) > 0.8 or PuckerLake.shore_m(at) > -0.1:
+				continue
+			var one: Vector3 = faces[i + 1] - faces[i]
+			var two: Vector3 = faces[i + 2] - faces[i]
+			area_m2 += absf(Vector2(one.x, one.z).cross(Vector2(two.x, two.z))) / 2.0
+		if area_m2 < least_m2:
 			return groove
 	return -1
 
@@ -179,8 +179,8 @@ func test_no_ground_is_drawn_where_the_water_stops_a_walker() -> String:
 					seen[piece.mesh] = _highest_over(piece.mesh as ArrayMesh, blocks, mouths)
 					if called == "PuckerBank" and mouths.max() > 0.4:
 						return "no fan stands out of the water at one of the mouths: %s m." % [mouths]
-					# A block of the standard look's bank reaches up to 0.18 m past its own middle.
-					var bare: int = _bare_mouth(piece.mesh as ArrayMesh, 0.1 if cute else 0.2) if called == "PuckerBank" else -1
+					# Without its fan a mouth has 0 there in the cute look and up to 0.094 in the plain one; with it 0.128 and 0.188 or more.
+					var bare: int = _bare_mouth(piece.mesh as ArrayMesh, 0.06 if cute else 0.14) if called == "PuckerBank" else -1
 					if bare >= 0:
 						return "the mouth of groove %d has no fan." % bare
 				# The shine and the trickles are a film of water, so they may lie on it.
