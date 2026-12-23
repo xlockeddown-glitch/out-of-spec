@@ -73,7 +73,7 @@ func _at(mark: String, extra: Dictionary = {}) -> State:
 	if PuckerCase.ORDER.find(mark) >= PuckerCase.ORDER.find("q3"):
 		_done_before(gs, [STONE])
 	gs.pucker_state = {"mark": mark, "day": GameClock.get_day_index()}
-	gs.pucker_state.merge(extra.duplicate(true))
+	gs.pucker_state.merge(extra.duplicate(true), true)
 	gs.update_quests()
 	return gs
 
@@ -285,18 +285,19 @@ func test_every_refusal_is_free() -> String:
 
 func test_the_gates() -> String:
 	return _with(func() -> String:
+		# Level, mark, the quests done before, then which of the two are there.
 		for row: Array in [
-			[15, "q2", true, false, false],
-			[16, "q1", false, false, false],
-			[16, "q2", true, true, false],
-			[21, "q3", true, true, false],
-			[22, "q2", true, true, false],
-			[22, "q3", true, true, true],
+			[15, "q2", [UP, TEN], false, false],
+			[16, "q1", [UP], false, false],
+			[16, "q2", [UP, TEN], true, false],
+			[22, "q2", [UP, TEN], true, false],
+			[21, "q3", [UP, TEN, STONE], true, false],
+			[22, "q3", [UP, TEN, STONE], true, true],
 		]:
 			var gs: State = _farm(row[0])
-			_done_before(gs, [UP, TEN] if row[2] else [UP])
-			if row[4]:
-				_done_before(gs, [STONE])
+			var before: Array[String] = []
+			before.assign(row[2])
+			_done_before(gs, before)
 			gs.pucker_state = {"mark": row[1], "day": 1}
 			gs.update_quests()
 			if gs.quest_state.has(STONE) != row[3] or gs.quest_state.has(LAKE) != row[4]:
@@ -332,9 +333,180 @@ func test_reload_and_bad_saves() -> String:
 			{"mark": "q3", "weighed": 3},
 			{"mark": "q2", "miss": "stone"},
 			{"mark": "drops", "miss": "coat"},
+			{"mark": "basket", "miss": "coat"},
+			{"mark": "drops", "miss": "339"},
+			{"mark": "q2", "weighed": -1},
+			{"mark": "q2", "weighed": 2.5},
+			{"mark": "q2", "weighed": "2"},
+			{"mark": "drum", "weighed": 2},
+			{"mark": "line", "drops": []},
+			{"mark": "line", "drops": ["f"]},
+			{"mark": "line", "drops": "a"},
+			{"mark": "drops", "drops": ["a"]},
 		]:
 			bad["day"] = 2
 			good["pucker_state"] = bad
 			if gs_bad.farm_from_dict(good.duplicate(true)) == "":
 				return "Bad save was loaded: %s" % bad
 		return "")
+
+
+## What E is for: the job, its value and its words, only where and when it can be done.
+func test_the_shore_offers_what_is_next() -> String:
+	return _with(func() -> String:
+		var drum: Vector2 = _spot("drum")
+		var lake: Vector2 = _spot("line")
+		var today: int = GameClock.get_day_index()
+		for row: Array in [
+			["q2", {}, drum, "weigh", "", "verb_weigh_basket"],
+			["q2", {"weighed": today}, drum, ""],
+			["q2", {"weighed": today - 1}, drum, "weigh", "", "verb_weigh_basket"],
+			["basket", {}, drum, ""],
+			["why", {}, drum, "drum", "", "verb_drum"],
+			["drum", {}, drum, ""],
+			["drum", {"day": today - 1}, drum, "weigh", "", "verb_weigh_drum"],
+			["q3", {}, drum, ""],
+			["q3", {}, lake, "line", "", "verb_line"],
+			["line", {}, lake, "drop", "a", "verb_drop"],
+			["line", {"drops": ["b", "a"]}, lake, "drop", "c", "verb_drop"],
+			["line", {"drops": ["a", "b", "c", "e"]}, lake, "drop", "d", "verb_drop"],
+			["drops", {}, lake, ""],
+			["q4", {}, lake, ""],
+		]:
+			var gs: State = _at(row[0], row[1])
+			var use: Dictionary = PuckerCase.use_at(gs, row[2])
+			if str(use.get("job", "")) != row[3]:
+				return "%s offers %s." % [row, use]
+			if row[3] == "":
+				continue
+			if use["value"] != row[4] or use["verb"] != PuckerCase.line(row[5]).format({"square": str(row[4]).to_upper()}) or "{" in use["verb"]:
+				return "%s offers %s." % [row, use]
+			if not PuckerCase.use_at(gs, PuckerCase.ODILE_AT).is_empty():
+				return "%s is offered at the chair too." % [row]
+			# What is offered is taken.
+			_stand(gs, row[2])
+			var why: String = gs.pucker_do(use["job"], use["value"], ME)
+			if why != "":
+				return "%s was offered and refused: %s" % [row, why]
+			gs = _at(row[0], row[1])
+			gs.quest_state.erase(STONE)
+			gs.quest_state.erase(LAKE)
+			if not PuckerCase.use_at(gs, row[2]).is_empty():
+				return "%s is offered with no quest." % [row]
+		return "")
+
+
+func test_odiles_way_home_at_both_waits() -> String:
+	return _with(func() -> String:
+		var today: int = GameClock.get_day_index()
+		for row: Array in [
+			["q2", {}, false], ["q2", {"weighed": today}, true], ["q2", {"weighed": today - 1}, false],
+			["basket", {}, false], ["why", {}, false], ["drum", {}, true], ["drum", {"day": today - 1}, false], ["q3", {}, false],
+		]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 15.0)
+			var gs: State = _at(row[0], row[1])
+			if PuckerCase.wait_open(gs) != row[2]:
+				return "%s: the way home should be %s." % [row, row[2]]
+			var before: Dictionary = gs.pucker_state.duplicate(true)
+			var why: String = _do(gs, "wait")
+			if (why == "") != row[2] or gs.pucker_state != before:
+				return "%s: Odile said '%s' and left %s." % [row, why, gs.pucker_state]
+			if not row[2]:
+				continue
+			if GameClock.get_day_index() != today + 1 or not is_equal_approx(GameClock.elapsed_days, float(today)):
+				return "%s: the night ended at %f." % [row, GameClock.elapsed_days]
+			if PuckerCase.wait_open(gs) or _do(gs, "wait") != PuckerCase.line("day_passed"):
+				return "%s: a second night was offered." % [row]
+			if _do(gs, "weigh") != "":
+				return "%s: the scale should be free in the morning." % [row]
+			gs = _at(row[0], row[1])
+			gs.quest_state.erase(STONE)
+			if PuckerCase.wait_open(gs):
+				return "%s: the way home is offered with no quest." % [row]
+		return "")
+
+
+## With company the night is the farm's beds' business; Odile says so and the clock stays.
+func test_odile_passes_no_night_in_company() -> String:
+	return _with(func() -> String:
+		var gs: State = _at("drum")
+		var now: float = GameClock.elapsed_days
+		CoopSession.players.assign([ME, "player_2"])
+		var why: String = _do(gs, "wait")
+		if why == "" or why != PuckerCase.line("wait_coop") or GameClock.elapsed_days != now:
+			return "With two on the farm she said '%s'." % why
+		return "")
+
+
+func test_only_players_do_the_shore_jobs() -> String:
+	return _with(func() -> String:
+		for row: Array in [["q2", "weigh", ""], ["why", "drum", ""], ["q3", "line", ""], ["line", "drop", "a"]]:
+			var gs: State = _at(row[0])
+			gs.robots["robot_x"] = {}
+			for who: String in [gs.MANAGER_ID, "robot_x"]:
+				_stand(gs, _spot(row[1]), who)
+				var held: Dictionary = gs.pucker_state.duplicate(true)
+				if gs.pucker_do(row[1], row[2], who) == "" or gs.pucker_state != held:
+					return "%s did %s." % [who, row[1]]
+			gs.robots.erase("robot_x")
+		return "")
+
+
+## Every word these two quests can say has its numbers filled in, and they are the raw ones' own.
+func test_the_words_have_their_numbers() -> String:
+	return _with(func() -> String:
+		var said: Array[String] = []
+		var gs: State = _at("q2")
+		gs.phone_message.connect(func(text: String) -> void: said.append(text))
+		for row: Array in [["weigh", ""], ["day", ""], ["weigh", ""], ["why", "coat"], ["drum", ""], ["day", ""], ["weigh", ""], ["line", ""],
+				["drop", "a"], ["drop", "b"], ["drop", "c"], ["drop", "d"], ["drop", "e"], ["volume", "339"]]:
+			if row[0] == "day":
+				GameClock.elapsed_days += 1.0
+			elif _do(gs, row[0], row[1]) != "":
+				return "%s was refused." % [row]
+		var all: String = "\n".join(said)
+		if "{" in all:
+			return "A number is missing: %s" % all
+		var wants: Array[String] = ["%.2f kg" % _raw("basket_in_kg"), "%.2f kg" % _raw("basket_out_kg"), "%.2f kg" % _raw("drum_out_kg"), "1.15 kg", "95 %", "339 m³"]
+		for m: float in [1.0, 2.0]:
+			wants.append("%.2f m reads %.2f m" % [m, m - _raw("line_short_m")])
+		for sq: String in PuckerCase.SQUARES:
+			wants.append("%.1f m" % _raw("drop_raw/" + sq))
+		for want: String in wants:
+			if not want in all:
+				return "Nobody said '%s' in: %s" % [want, all]
+		return "")
+
+
+## The two new pages show what was read and leave the thinking to the player.
+func test_the_new_pages_give_nothing_away() -> String:
+	return _with(func() -> String:
+		var short_m: float = _raw("line_short_m")
+		var sum: float = 0.0
+		for sq: String in PuckerCase.SQUARES:
+			sum += _raw("drop_raw/" + sq)
+		var drops: Dictionary = PuckerCase.view({"mark": "drops", "day": 1})
+		var shown: String = str(drops["lead"]) + str(drops["rows"])
+		for sq: String in PuckerCase.SQUARES:
+			if not "%.1f m" % _raw("drop_raw/" + sq) in shown:
+				return "Square %s's reading is missing: %s" % [sq, shown]
+		for secret: String in ["%.2f" % short_m, "%.1f" % sum, "%.1f" % (sum + 5.0 * short_m), "339", "275", "704", "85"]:
+			if secret in shown:
+				return "The page works out %s for the player: %s" % [secret, shown]
+		# The choices are the four sums, worked out here.
+		var side: float = _raw("square_m")
+		var deepest: float = 0.0
+		for sq: String in PuckerCase.SQUARES:
+			deepest = maxf(deepest, _raw("drop_raw/" + sq) + short_m)
+		var sums: Array = [(sum + 5.0 * short_m) * side * side, sum * 4.0 * side * side, (sum + 5.0 * short_m) * 4.0 * side * side, 20.0 * side * side * deepest]
+		if (drops["picks"][0]["choices"] as Array).map(func(c: Dictionary) -> String: return c["id"]) != sums.map(func(v: float) -> String: return str(roundi(v))):
+			return "The choices are %s, not %s." % [drops["picks"][0]["choices"], sums]
+		var basket: Dictionary = PuckerCase.view({"mark": "basket", "day": 1})
+		var rows: Array = (basket["rows"] as Array).map(func(row: Dictionary) -> String: return row["value"])
+		if rows != ["%.2f kg" % _raw("basket_in_kg"), "%.2f kg" % _raw("basket_out_kg"), "1.15 kg"]:
+			return "The basket's rows are %s." % [rows]
+		for with: Dictionary in [drops, basket]:
+			if with["hint"] != "":
+				return "A hint shows before any answer: %s" % with["hint"]
+		var told: String = (str(basket["lead"]) + str(basket["rows"])).to_lower()
+		return "The page names the coat already: %s" % told if "coat" in told or "rust" in told else "")

@@ -514,6 +514,59 @@ func test_odiles_talk_leads_to_it() -> String:
 			_problems.append("After both, the player should have the keys back."))
 
 
+func _talk_button(talk: ConversationUI, words: String) -> Button:
+	for stop: Button in talk._stops:
+		if stop.text == PuckerCase.line(words):
+			return stop
+	return null
+
+
+func _talk_says(talk: ConversationUI, text: String) -> bool:
+	for node: Node in talk.find_children("*", "Label", true, false):
+		if not node.is_queued_for_deletion() and PlayerText.glue(text) in (node as Label).text:
+			return true
+	return false
+
+
+## "Go home" in Odile's talk: there only while a night is wanted; one press passes it, and with
+## company she says why she won't.
+func test_odiles_talk_passes_the_night() -> String:
+	return await _run(func() -> void:
+		var held: Array = CoopSession.players.duplicate()
+		var today: int = GameClock.get_day_index()
+		for row: Array in [["q2", {}, ""], ["q2", {"weighed": today}, "home"], ["q3", {}, ""], ["drum", {}, "home"], ["drum", {}, "company"]]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(today, 15.0)
+			GameState.pucker_state = {"mark": row[0], "day": today}
+			GameState.pucker_state.merge(row[1])
+			_stand(BY_CHAIR)
+			if not ConversationUI.open_for(_holder, PuckerCase.NPC):
+				_problems.append("Odile should talk at %s." % [row])
+				return
+			var talk: ConversationUI = null
+			for node: Node in _holder.get_children():
+				if node is ConversationUI:
+					talk = node
+			await _frames(4)
+			var home: Button = _talk_button(talk, "talk_wait")
+			if (home != null) != (row[2] != ""):
+				_problems.append("%s: the way home is %s." % [row, "missing" if home == null else "offered"])
+			elif home != null:
+				if row[2] == "company":
+					CoopSession.players.assign([GameState.local_player_id, "player_2"])
+				home.pressed.emit()
+				await _frames(4)
+				CoopSession.players.assign(held)
+				var passed: bool = GameClock.get_day_index() == today + 1
+				if passed != (row[2] == "home"):
+					_problems.append("%s: the day is %d after %d." % [row, GameClock.get_day_index(), today])
+				if not is_instance_valid(talk) or not _talk_says(talk, PuckerCase.line("wait_done" if row[2] == "home" else "wait_coop")):
+					_problems.append("%s: Odile's answer doesn't show." % [row])
+				elif row[2] == "home" and _talk_button(talk, "talk_wait") != null:
+					_problems.append("%s: a second night is offered." % [row])
+			if is_instance_valid(talk):
+				talk.free())
+
+
 func test_nothing_is_cut_at_any_text_size() -> String:
 	return await _run(_fits)
 
