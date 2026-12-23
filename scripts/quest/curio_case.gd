@@ -286,14 +286,16 @@ static func judge(piece: Dictionary, answer: float) -> Dictionary:
 	var target: float = solved["answer"]
 	if piece.has("answer_decimals"):
 		target = snappedf(target, pow(10.0, -float(piece["answer_decimals"])))
-	var tolerance: float = float(piece.get("tolerance", kind(kind_id)["tolerance"]))
+	var near: float = float(kind(kind_id)["tolerance"])
+	var tolerance: float = float(piece.get("tolerance", near))
 	if piece.has("tolerance_pct"):
 		tolerance = absf(target) * float(piece["tolerance_pct"]) / 100.0
 	if absf(answer - target) <= tolerance + (1e-9 if piece.has("tolerance") or piece.has("tolerance_pct") else 0.0):
 		return { "right": true, "mistake": "", "hint": "" }
 	var bench: Dictionary = test(str(kind(kind_id)["test"]))
+	# A gadget's own tolerance is for its right answer only: a wide one would name the wrong mistake.
 	for mistake: String in solved["mistakes"]:
-		if absf(answer - float(solved["mistakes"][mistake])) <= tolerance:
+		if absf(answer - float(solved["mistakes"][mistake])) <= near:
 			return { "right": false, "mistake": mistake, "hint": str(bench["mistakes"][mistake]) }
 	return { "right": false, "mistake": "", "hint": _general_hint(kind_id, piece["readings"]) }
 

@@ -108,7 +108,7 @@ static func shelf(state: Dictionary) -> Dictionary:
 	if stage(state) != "shelved":
 		return {}
 	var row: Dictionary = shown("gray")
-	row.merge(verdict("gray"))
+	row.merge(verdict("gray"), true)  # Its "text" is the verdict, not the bench question.
 	return row
 
 
@@ -169,11 +169,15 @@ static func test_piece(farm: Node, id: String, test_id: String, answer: float, w
 		return _refused(CurioCase.line("no_test"))
 	if not is_finite(answer):
 		return _refused(CurioCase.line("not_a_number"))
+	# Asked before the answer is judged, so a full evening gives nothing away.
+	var days: float = float(DataManager.get_value(TABLE, "wrong_minutes", 60)) / 1440.0
+	if GameClock.waits_within(days):
+		return _refused(farm.NO_TIME_TONIGHT)
 	var judged: Dictionary = CurioCase.judge(gadget, answer)
 	if not judged["right"]:
 		if judged["mistake"] != "":
 			judged["hint"] += " " + CurioCase.reading_hint(gadget)
-		GameClock.advance(float(DataManager.get_value(TABLE, "wrong_minutes", 60)) / 1440.0)
+		GameClock.advance(days)
 		return { "ok": true, "right": false, "mistake": judged["mistake"], "hint": judged["hint"], "text": line("wrong") + " " + str(judged["hint"]) }
 	match id:
 		"whisperer":

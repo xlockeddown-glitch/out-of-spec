@@ -477,8 +477,6 @@ var station_gifts: Dictionary = {}
 ## and the day it comes, and who stood on it first. Host-run, saved (SAVED_LATER: an old save loads {}), sent with own_moon_changed.
 signal own_moon_changed
 var own_moon: Dictionary = {}
-## The leaflet's voucher for Hullabaloo (Hullabaloo.VOUCHERS): the farm gets one, once, and the
-## first party that books flies on it.
 ## The shared Hullabaloo Run, including a clock tested before the scale.
 signal hullabaloo_changed
 var hullabaloo_state: Dictionary = HullabalooCase.clean()
@@ -486,6 +484,8 @@ var hullabaloo_stage: String:
 	get:
 		return HullabalooCase.stage(hullabaloo_state)
 
+## The leaflet's voucher for Hullabaloo (Hullabaloo.VOUCHERS): the farm gets one, once, and the
+## first party that books flies on it.
 signal hullabaloo_voucher_changed
 var hullabaloo_voucher: String = Hullabaloo.NONE
 ## Returns Mountain and the Prove-It Bench (CurioCase, slice 429). Today's finds dug out of the
@@ -12827,7 +12827,8 @@ func take_hullabaloo_find(find_id: String, layout_day: int, player_id: String = 
 ## Host: `player_id` puts untested gadget `curio_id` through bench test `test_id` and enters
 ## `answer`. Anybody on Hullabaloo may test any untested gadget, whoever carries it.
 ## Refused, free of charge: { ok: false, refused: true, reason } (not there, no such gadget or
-## test, a test that does not suit the kind, an answer that is no finite number).
+## test, a test that does not suit the kind, an answer that is no finite number, no hour left
+## tonight for a wrong one).
 ## Wrong: { ok: true, right: false, mistake, hint, text } and CurioCase.wrong_minutes() pass.
 ## Right: { ok: true, right: true, lives_up, stamp, miss, boast (1 or 0: the day's cap), returned
 ## (the id of the gadget that left the full shelf, or ""), text }. The gadget goes on the shelf.
@@ -12856,6 +12857,9 @@ func test_curio(curio_id: String, test_id: String, answer: float, player_id: Str
 				meant = str(CurioCase.kind(kind_id)["name"])
 		return { "ok": false, "refused": true, "reason": CurioCase.line("wrong_test") % [
 				str(CurioCase.test(test_id)["name"]), meant, str(CurioCase.kind(piece["kind"])["name"]), str(CurioCase.test(suits)["name"])] }
+	# Asked before the answer is judged, so a full evening gives nothing away.
+	if GameClock.waits_within(CurioCase.wrong_minutes() / 1440.0):
+		return { "ok": false, "refused": true, "reason": NO_TIME_TONIGHT }
 	var judged: Dictionary = CurioCase.judge(piece, answer)
 	if not bool(judged["right"]):
 		GameClock.advance(CurioCase.wrong_minutes() / 1440.0)

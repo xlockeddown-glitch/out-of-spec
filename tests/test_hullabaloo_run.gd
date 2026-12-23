@@ -9,8 +9,10 @@ const HOUR: float = 1.0 / 24.0
 func _with(body: Callable) -> String:
 	var held: float = GameClock.elapsed_days
 	var held_guest: bool = FarmCommands.guest
+	var held_waits: bool = GameClock.morning_waits
 	var held_players: Array[String] = CoopSession.players.duplicate()
 	FarmCommands.guest = false
+	GameClock.morning_waits = false
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(66, 10.0)
 	CoopSession.players.assign([HOST, FRIEND])
 	var farm: GameStateScript = GameStateScript.new()
@@ -28,6 +30,7 @@ func _with(body: Callable) -> String:
 	CoopSession.players.assign(held_players)
 	GameClock.elapsed_days = held
 	FarmCommands.guest = held_guest
+	GameClock.morning_waits = held_waits
 	return result
 
 
@@ -117,6 +120,9 @@ func test_the_whole_line_in_either_order_and_no_find_or_boast() -> String:
 				return "The stamp must be pinned first."
 			if farm.hullabaloo_take("shelf", HOST) != "" or farm.hullabaloo_stage != "shelved" or not HullabalooCase.shelf(farm.hullabaloo_state).get("lives_up", false):
 				return "The gray box should have its own Truth Stamp on the shelf."
+			var pinned: Dictionary = HullabalooCase.shelf(farm.hullabaloo_state)
+			if pinned["text"] != HullabalooCase.verdict("gray")["text"] or pinned["text"] == HullabalooCase.shown("gray")["text"] or not pinned["text"].contains(pinned["stamp"]):
+				return "The shelf says the verdict, not the bench question: %s" % pinned["text"]
 			for quest: String in HullabalooCase.QUESTS:
 				if not QuestEngine.is_done(farm, quest):
 					return "%s was not done." % quest
@@ -141,6 +147,8 @@ func test_wrong_numbers_cost_an_hour_and_refusals_nothing() -> String:
 			return "Read the baths first."
 		farm.hullabaloo_take("whisperer", FRIEND)
 		var wrongs: Array = [["whisperer", 20.10, "offset_only", "0.30", 20.0], ["scale", 100.0, "", "100.411", 0.412], ["clock", 1.8, "per_run", "600", 259.0], ["gray", 50.0, "", "0.01", 20.0]]
+		if CurioCase.judge(HullabalooCase.piece("gray"), 20.01)["mistake"] != "offset_only":
+			return "Taking only the offset off must not open the gray box."
 		for row: Array in wrongs:
 			at = GameClock.elapsed_days
 			var wrong: Dictionary = _test(farm, row[0], row[1])
@@ -187,5 +195,109 @@ func test_saves_old_saves_and_damage() -> String:
 		loaded.update_quests_on_load()
 		if result == "" and (loaded.hullabaloo_stage != "landed" or not loaded.quest_state.has("free_trip") or not loaded.quest_state["free_trip"]["steps_done"].has("landed")):
 			result = "An old visitor gets the quest and never needs to land twice."
+		loaded.free()
+		return result)
+
+
+func test_a_wide_tolerance_names_no_wrong_mistake() -> String:
+	var clock: Dictionary = HullabalooCase.piece("clock")
+	for answer: float in [0.0, -259.0, 12.0]:
+		var judged: Dictionary = CurioCase.judge(clock, answer)
+		if judged["right"] or judged["mistake"] != "" or judged["hint"] == "":
+			return "%s s a day is not the gain of one run: %s" % [answer, judged]
+	return "" if CurioCase.judge(clock, 1.8)["mistake"] == "per_run" else "1.8 s is the gain of one run."
+
+
+func test_too_late_costs_nothing_and_tells_nothing() -> String:
+	return _with(func(farm: GameStateScript) -> String:
+		var why: String = _reach_boxes(farm)
+		if why != "":
+			return why
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index(), 5.5)
+		var at: float = GameClock.elapsed_days
+		var before: Dictionary = farm.hullabaloo_state.duplicate(true)
+		for id: String in ["scale", "clock"]:
+			for answer: float in [HullabalooCase.verdict(id)["measured"] + 50.0, CurioCase.solve(HullabalooCase.piece(id)["kind"], HullabalooCase.piece(id)["readings"], 1.0)["answer"]]:
+				var late: Dictionary = _test(farm, id, answer)
+				if not late.get("refused", false) or late["reason"] != GameState.NO_TIME_TONIGHT:
+					return "No hour is left tonight, right or wrong: %s" % late
+		if GameClock.elapsed_days != at or farm.hullabaloo_state != before:
+			return "Too late must cost nothing and change nothing."
+		GameClock.elapsed_days = at - 2.0 * HOUR
+		if _test(farm, "clock", 0.0).get("right", true) or not is_equal_approx(GameClock.elapsed_days, at - HOUR):
+			return "With time left, a wrong answer costs its whole hour."
+		return "")
+
+
+func test_buntings_normal_talk_advances_once() -> String:
+	return _with(func(farm: GameStateScript) -> String:
+		var why: String = _land(farm)
+		if why != "":
+			return why
+		var xp: int = farm.skill_xp("relationships", FRIEND)
+		var friends: float = NpcMoods.bond(farm, Hullabaloo.BUNTING, FRIEND)["friendship"]
+		why = farm.talk_to_npc(Hullabaloo.BUNTING, FRIEND)
+		if why != "" or farm.hullabaloo_stage != "met_bunting":
+			return "A normal talk moves the story on: %s %s" % [why, farm.hullabaloo_stage]
+		var once: Array = [farm.skill_xp("relationships", FRIEND), NpcMoods.bond(farm, Hullabaloo.BUNTING, FRIEND)["friendship"]]
+		if once[0] <= xp or once[1] <= friends:
+			return "The talk still gives XP and friendship: %s" % [once]
+		why = farm.talk_to_npc(Hullabaloo.BUNTING, FRIEND)
+		if why != "" or farm.hullabaloo_stage != "met_bunting" or once != [farm.skill_xp("relationships", FRIEND), NpcMoods.bond(farm, Hullabaloo.BUNTING, FRIEND)["friendship"]]:
+			return "A second talk the same day changes nothing."
+		return "")
+
+
+func test_strangers_and_unknown_ids_are_refused_for_free() -> String:
+	return _with(func(farm: GameStateScript) -> String:
+		var why: String = _land(farm)
+		if why != "":
+			return why
+		farm.robots["robot_430"] = {}
+		for who: String in [farm.MANAGER_ID, "robot_430"]:
+			farm.player_places[who] = [Shuttle.HULLABALOO, 0]
+		var at: float = GameClock.elapsed_days
+		for who: String in [farm.MANAGER_ID, "robot_430"]:
+			if farm.hullabaloo_talk("bunting", who) != CurioCase.line("not_here") or farm.hullabaloo_stage != "landed":
+				return "%s has no part in the story." % who
+			farm.talk_to_npc("bunting", who)
+			if farm.hullabaloo_stage != "landed":
+				return "%s moved the story on with a normal talk." % who
+		if farm.hullabaloo_talk("nobody", FRIEND) != HullabalooCase.line("not_ready") or farm.hullabaloo_talk("", FRIEND) == "" or farm.hullabaloo_stage != "landed":
+			return "An unknown speaker says nothing new."
+		_talk(farm, "bunting", "met_bunting")
+		_talk(farm, "otto", "met_otto")
+		_talk(farm, "fizz", "sampled")
+		for call: Array in [["whisperer", farm.MANAGER_ID], ["whisperer", "robot_430"], ["nothing", FRIEND], ["", FRIEND]]:
+			if farm.hullabaloo_take(call[0], call[1]) == "" or farm.hullabaloo_stage != "sampled":
+				return "take %s must be refused." % [call]
+		farm.hullabaloo_take("whisperer", FRIEND)
+		for call: Array in [["whisperer", "two_baths", 20.0, farm.MANAGER_ID], ["whisperer", "two_baths", 20.0, "robot_430"],
+				["nothing", "two_baths", 20.0, FRIEND], ["whisperer", "guess", 20.0, FRIEND], ["whisperer", "", 20.0, FRIEND],
+				["whisperer", "two_baths", NAN, FRIEND], ["whisperer", "two_baths", INF, FRIEND], ["whisperer", "two_baths", -INF, FRIEND]]:
+			var refused: Dictionary = farm.callv("hullabaloo_test", call)
+			if not refused.get("refused", false) or str(refused.get("reason", "")) == "" or farm.hullabaloo_stage != "read_two":
+				return "test %s must be refused: %s" % [call, refused]
+		return "" if GameClock.elapsed_days == at else "Refusals take no time.")
+
+
+func test_an_old_save_from_before_the_trip_is_offered_it() -> String:
+	return _with(func(farm: GameStateScript) -> String:
+		farm._deliver_leaflet()
+		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		saved.erase("hullabaloo_state")
+		for id: String in HullabalooCase.QUESTS:
+			saved["quest_state"].erase(id)
+			saved["quests_known"].erase(id)
+		var loaded: GameStateScript = GameStateScript.new()
+		loaded._set_up_farm(430)
+		var result: String = loaded.farm_from_dict(saved)
+		if result == "":
+			loaded.update_quests_on_load()
+			if loaded.hullabaloo_stage != "offered" or not loaded.quest_state.has("free_trip"):
+				result = "Phobos seen and a voucher held: the run is offered, not %s." % loaded.hullabaloo_stage
+			elif loaded.quest_state["free_trip"]["steps_done"] != ["offered"]:
+				result = "The trip itself is still to come: %s" % loaded.quest_state["free_trip"]
 		loaded.free()
 		return result)

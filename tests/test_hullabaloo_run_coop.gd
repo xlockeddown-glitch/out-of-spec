@@ -76,3 +76,16 @@ func test_two_players_answer_the_same_gadget_once() -> String:
 		if GameClock.elapsed_days != at or farm.hullabaloo_stage != "solved" or not _run_same(guest) or not _run_same(second):
 			return "Both see the same solved stage, with no second charge."
 		return "")
+
+
+func test_a_guests_normal_talk_with_bunting_syncs() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var gid: String = guest.commands.state.local_player_id
+		_land_run(farm, [gid])
+		if not _run_same(guest):
+			return "The landing must sync."
+		for turn: int in 2:
+			var said: Variant = _ask(guest, &"talk_to_npc", [Hullabaloo.BUNTING])
+			if said != "" or farm.hullabaloo_stage != "met_bunting" or not _run_same(guest):
+				return "Talk %d: %s, stage %s" % [turn + 1, said, farm.hullabaloo_stage]
+		return "")
