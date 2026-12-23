@@ -698,7 +698,7 @@ def cuffed(person, part, color, at, way, r, high, thick, finish="cloth", wobble=
 
 # ---------------------------------------------------------------- the person
 
-FINISH = {"cloth": .88, "skin": .62, "satin": .55, "metal": .32, "gloss": .36, "eye": .85, "glow": .4}
+FINISH = {"cloth": .88, "skin": .62, "satin": .55, "metal": .32, "gloss": .36, "eye": .85, "glow": .4, "glass": .1, "lit": .62}
 
 
 class Person:
@@ -707,7 +707,7 @@ class Person:
         self.bits = []
 
     def add(self, part, color, shape, finish="cloth", tint=None):
-        """`tint(points, normals)` may return a share of darkness (N,) or colors (N, 3) of its own."""
+        """`tint(points, normals)` may return a share of light (N,) or colors (N, 3) of its own."""
         base = A(hex_rgb(color), float) / 255
         for pos, nor, idx in shape if isinstance(shape, list) else [shape]:
             pos, nor, idx = A(pos, float), A(nor, float), A(idx, int)
@@ -805,6 +805,10 @@ class Person:
                             "metallicFactor": 0.0, "roughnessFactor": FINISH[finish]}}
                     if finish == "glow":
                         look["emissiveFactor"] = [.5, .5, .5]
+                    if finish == "lit":
+                        look["emissiveFactor"] = [round(float(x), 3) for x in self.lit]
+                    if finish == "glass":
+                        look["alphaMode"], look["pbrMetallicRoughness"]["baseColorFactor"][3] = "BLEND", .3
                     doc["materials"].append(look)
                 prims.append({"attributes": {
                     "POSITION": view(pos, "VEC3", 5126, 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist()),

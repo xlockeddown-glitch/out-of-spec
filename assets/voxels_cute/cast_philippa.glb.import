@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://k4p60ao0mcsa"
-path="res://.godot/imported/quill_pim.glb-ee5ffa49baa787030886a17aabb09bb2.scn"
+uid="uid://dfiyrbgb7vu0i"
+path="res://.godot/imported/cast_philippa.glb-0af76bc74020988d7499e9bbe524808f.scn"
 
 [deps]
 
-source_file="res://assets/voxels_cute/quill_pim.glb"
-dest_files=["res://.godot/imported/quill_pim.glb-ee5ffa49baa787030886a17aabb09bb2.scn"]
+source_file="res://assets/voxels_cute/cast_philippa.glb"
+dest_files=["res://.godot/imported/cast_philippa.glb-0af76bc74020988d7499e9bbe524808f.scn"]
 
 [params]
 

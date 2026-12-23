@@ -11,6 +11,8 @@ extends RefCounted
 
 const PATH: String = "res://assets/voxels_cute/cast_%s.glb"
 const SIDES: Array[String] = ["l", "r"]
+## What build() cannot do without.
+const NEEDED: Array[String] = ["torso", "head", "arm_l", "arm_r", "leg_l", "leg_r"]
 const BLINK_EVERY_S: float = 4.1
 const BLINK_S: float = 0.13
 
@@ -18,8 +20,9 @@ const BLINK_S: float = 0.13
 static var _parts: Dictionary[String, Dictionary] = {}
 
 
+## False also when the model is there but cannot be read, so the caller builds its other body.
 static func has(id: String) -> bool:
-	return CuteLook.enabled() and ResourceLoader.exists(PATH % id)
+	return CuteLook.enabled() and ResourceLoader.exists(PATH % id) and _read(id).has_all(NEEDED)
 
 
 ## Hangs the parts on NpcFigure's joints and returns the hip's height in meters.
@@ -69,11 +72,14 @@ static func _joint(parent: Node3D, joint_name: String, at: Vector3) -> Node3D:
 static func _read(id: String) -> Dictionary:
 	if not _parts.has(id):
 		var found: Dictionary = {}
-		var model: Node = (load(PATH % id) as PackedScene).instantiate()
+		var scene := load(PATH % id) as PackedScene
+		var model: Node = scene.instantiate() if scene != null else Node.new()
 		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 			var piece := node as MeshInstance3D
 			for surface: int in piece.mesh.get_surface_count():
 				var finish := piece.mesh.surface_get_material(surface) as StandardMaterial3D
+				if finish == null:
+					continue
 				if (piece.mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
 					finish.vertex_color_use_as_albedo = true
 					finish.vertex_color_is_srgb = true
