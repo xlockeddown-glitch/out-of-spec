@@ -1,0 +1,340 @@
+extends RefCounted
+## Slice 481: the eight stages of Pucker Lake in both looks: what each one shows, the change
+## from one to the next, and that everything stands where it should with the shore left open.
+
+const SETTINGS_PATH: String = "user://test_pucker_stages.cfg"
+const BOARD: Array[String] = ["SOUR", "SOUR", "LESS SOUR", "LESS SOUR", "LESS SOUR", "CLOUDY", "CLOUDY", "OPEN"]
+## What is new at each stage; everything stays but the white fluff, which is gone at the last.
+const NEW: Array[Array] = [
+	[], ["float_line"], ["blue_fan", "settling_pan"], ["reeds", "drum"], ["raft", "buoys", "cattails"],
+	["fluff", "refuge"], ["lilies", "fan"], ["flowers", "dock", "umbrellas"],
+]
+const AFLOAT: Array[String] = ["float_line", "raft", "buoy"]
+
+
+func _expected(stage: int) -> Array[String]:
+	var out: Array[String] = []
+	for i: int in stage + 1:
+		out.append_array(NEW[i])
+	if stage == 7:
+		out.erase("fluff")
+	out.sort()
+	return out
+
+
+## Runs `body` in each look with the settings of its own and an empty root in the tree.
+func _in_both_looks(body: Callable) -> String:
+	var held_path: String = GameSettings.path
+	var held_state: Dictionary = GameState.pucker_state.duplicate()
+	GameSettings.path = SETTINGS_PATH
+	var problem: String = ""
+	for cute: bool in [true, false]:
+		GameSettings.set_reduced_effects(false)
+		CuteLook._forced = 1 if cute else 0
+		var root := Node3D.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(root)
+		var got: Variant = body.call(root, cute)
+		root.free()
+		CoopWalkers.forget()
+		GameState.pucker_state = held_state.duplicate()
+		problem = got if got is String else "the test stopped early."
+		if problem != "":
+			problem = "%s look: %s" % ["cute" if cute else "plain", problem]
+			break
+	CuteLook._forced = -1
+	DirAccess.remove_absolute(SETTINGS_PATH)
+	GameSettings.path = held_path
+	return problem
+
+
+func _view(root: Node3D, cute: bool) -> PuckerLook.View:
+	PuckerLook.add_to(root, cute)
+	return root.get_node("PuckerView") as PuckerLook.View
+
+
+## Moves the change on without waiting for it.
+func _run(view: PuckerLook.View, seconds: float) -> void:
+	for i: int in roundi(seconds / 0.05):
+		view._process(0.05)
+
+
+## The water's mean color, and that of its deepest third.
+func _water(view: PuckerLook.View) -> Array[Color]:
+	var arrays: Array = view._water.mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var all := Color(0, 0, 0, 0)
+	var deep := Color(0, 0, 0, 0)
+	var many: int = 0
+	for i: int in colors.size():
+		all += colors[i]
+		if ((Vector2(spots[i].x, spots[i].z) - PuckerLake.CENTER) / PuckerLake.RADII).length() < 0.35:
+			deep += colors[i]
+			many += 1
+	return [all / float(colors.size()), deep / float(maxi(many, 1))]
+
+
+func _features(view: PuckerLook.View) -> Array[String]:
+	var out: Array[String] = []
+	for child: Node in view._stage_root.get_children():
+		if child.get_child_count() == 0:
+			out.append("nothing under " + child.name)
+		out.append(child.name.trim_prefix("Feature_"))
+	out.sort()
+	return out
+
+
+## All that a finished stage shows, to hold one way of getting there against another.
+func _shown(view: PuckerLook.View) -> Dictionary:
+	var sizes: Array[Vector3] = []
+	for node: Node in view._stage_root.find_children("*", "Node3D", true, false):
+		sizes.append((node as Node3D).scale.snappedf(0.001))
+	var sheet := view._water.mesh.surface_get_material(0) as StandardMaterial3D
+	return {
+		"stage": view.current_stage, "features": _features(view), "sizes": sizes,
+		"water": _water(view)[0].to_html(), "sheet": snappedf(sheet.albedo_color.a, 0.01), "bed": view._bed_mat.albedo_color.to_html(),
+		"lamp": snappedf(view._hut.lit, 0.01), "radio": view._radio_on.visible, "moss": view._headwall.mossy,
+		"moss_size": view._headwall.parts["moss"].scale.snappedf(0.001) if view._headwall.mossy else Vector3.ONE,
+		"board": view._board_label.text, "old": view._old_water.visible,
+	}
+
+
+func test_each_stage_shows_its_own_things() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		var waters: Array[Array] = []
+		var beds: Array[Color] = []
+		for stage: int in 8:
+			view.set_stage(stage, false)
+			if _features(view) != _expected(stage):
+				return "stage %d shows %s, not %s." % [stage, _features(view), _expected(stage)]
+			if view._board_label.text != BOARD[stage] or view._word.text != BOARD[stage]:
+				return "stage %d has '%s' on the board." % [stage, view._board_label.text]
+			if (view._hut.lit > 0.5) != (stage >= 1) or view._radio_on.visible != (stage >= 1):
+				return "the hut's lantern and radio are wrong at stage %d." % stage
+			if view._headwall.mossy != (stage >= 6):
+				return "the headwall's moss is wrong at stage %d." % stage
+			for id: String in ["drum", "fan"]:
+				for prop: PuckerProps in _props(view._stage_root):
+					if prop.id == id and not prop.running:
+						return "the %s stands still at stage %d." % [id, stage]
+			waters.append(_water(view))
+			beds.append(view._bed_mat.albedo_color)
+			if stage > 1 and (waters[stage][0] as Color).is_equal_approx(waters[stage - 1][0]):
+				return "the water did not change at stage %d." % stage
+		if waters[0][0] != waters[1][0]:
+			return "the water is still red at stage 1."
+		var red: Color = waters[0][0]
+		var milky: Color = waters[5][0]
+		var green: Color = waters[6][0]
+		var blue: Color = waters[7][0]
+		if red.r <= red.g or red.r <= red.b or milky.g <= milky.r or blue.b <= blue.g or blue.b <= blue.r:
+			return "the water's colors are not red, then turquoise, then blue."
+		if not (blue.a < green.a and green.a < milky.a):
+			return "the bed should come into sight from stage 5 to 7: %.2f, %.2f, %.2f." % [milky.a, green.a, blue.a]
+		if beds[7].get_luminance() <= beds[0].get_luminance():
+			return "the bed is not sandy at stage 7."
+		if (waters[4][1] as Color).get_luminance() >= (waters[4][0] as Color).get_luminance():
+			return "stage 4 should be darker in the deep."
+		return "")
+
+
+func test_a_change_nearby_takes_its_time_and_ends_right() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var other := Node3D.new()
+		root.add_child(other)
+		var plainly: PuckerLook.View = _view(other, cute)
+		var view: PuckerLook.View = _view(root, cute)
+		view.set_stage(3, false)
+		var bed_before: Color = view._bed_mat.albedo_color
+		view.set_stage(7, true)
+		if not view._old_water.visible or not view._bed_mat.albedo_color.is_equal_approx(bed_before):
+			return "the change jumped at its start."
+		_run(view, PuckerLook.CHANGE_S * 0.5)
+		var raft: PuckerProps = null
+		for prop: PuckerProps in _props(view._stage_root):
+			raft = prop if prop.id == "raft" else raft
+		plainly.set_stage(7, false)
+		var half: Color = view._bed_mat.albedo_color
+		if half.is_equal_approx(bed_before) or half.is_equal_approx(plainly._bed_mat.albedo_color) or not view._old_water.visible:
+			return "nothing is halfway in the middle of the change."
+		if raft.scale.x < 0.1 or raft.scale.x > 0.9:
+			return "the raft does not grow in: %.2f." % raft.scale.x
+		_run(view, PuckerLook.CHANGE_S * 0.5 + 0.2)
+		if _shown(view) != _shown(plainly):
+			return "a change does not end as a load would: %s, %s" % [_shown(view), _shown(plainly)]
+		view.set_stage(7, true)
+		if view._old_water.visible or _shown(view) != _shown(plainly):
+			return "the same stage again played the change again."
+		# Two changes, the second in the middle of the first; then one cut short by a load.
+		view.set_stage(0, false)
+		view.set_stage(5, true)
+		_run(view, 1.0)
+		var on_the_way: Color = view._bed_mat.albedo_color
+		view.set_stage(6, true)
+		if not view._bed_mat.albedo_color.is_equal_approx(on_the_way):
+			return "the second change did not start from where the first had come to."
+		_run(view, 1.0)
+		view.set_stage(7, true)
+		_run(view, PuckerLook.CHANGE_S + 0.2)
+		if _shown(view) != _shown(plainly):
+			return "quick changes do not end on the last stage: %s, %s" % [_shown(view), _shown(plainly)]
+		view.set_stage(2, true)
+		view.set_stage(7, true)
+		_run(view, 1.0)
+		view.set_stage(7, false)
+		if _shown(view) != _shown(plainly):
+			return "a load does not finish a change that is playing."
+		return "")
+
+
+func test_reduced_effects_change_at_once() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		view.set_stage(4, true)
+		_run(view, 1.0)
+		GameSettings.set_reduced_effects(true)
+		view._process(0.05)
+		if view._old_water.visible:
+			return "a change went on playing with reduced effects."
+		view.set_stage(6, true)
+		return "" if not view._old_water.visible and view._growing.is_empty() else "reduced effects still played the change.")
+
+
+## The farm's own node: it plays the change only for a player near the lake, never for a load.
+func test_only_a_player_nearby_sees_it_change() -> String:
+	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		var me: String = GameState.local_player_id
+		GameState.pucker_state = {"mark": "q2", "day": 1}
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		var view := lake.view as PuckerLook.View
+		if view.current_stage != 2 or view._old_water.visible:
+			return "a farm at stage 2 came up at %d, or played a change." % view.current_stage
+		CoopWalkers.stand(me, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+		GameState.pucker_state = {"mark": "q3", "day": 1}
+		GameState.pucker_changed.emit()
+		if view.current_stage != 3 or not view._old_water.visible:
+			return "the change did not play for a player on the beach."
+		GameState.pucker_state = {"mark": "q5", "day": 1}
+		GameState.farm_loaded.emit()
+		if view.current_stage != 5 or view._old_water.visible:
+			return "a load played the change."
+		CoopWalkers.stand(me, Vector3.ZERO)
+		GameState.pucker_state = {"mark": "q6", "day": 1}
+		GameState.pucker_changed.emit()
+		if view.current_stage != 6 or view._old_water.visible:
+			return "a change far away was played."
+		return "")
+
+
+func test_changes_do_not_pile_up() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		view.set_stage(7, false)
+		var many: int = root.find_children("*", "", true, false).size()
+		for i: int in 20:
+			view.set_stage((i * 3) % 8, i % 2 == 0)
+			view._process(0.1)
+		view.set_stage(7, false)
+		var now: int = root.find_children("*", "", true, false).size()
+		return "" if now == many else "%d nodes became %d after 20 changes." % [many, now])
+
+
+func _props(under: Node) -> Array[PuckerProps]:
+	var out: Array[PuckerProps] = []
+	for node: Node in under.find_children("*", "", true, false):
+		if node is PuckerProps:
+			out.append(node)
+	return out
+
+
+## A thing's ground as turned and placed, at full size.
+func _footprint(prop: PuckerProps) -> PackedVector2Array:
+	var half: Vector2 = PuckerProps.SIZES[prop.id] * 0.5
+	var out := PackedVector2Array()
+	var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	if prop.id == "umbrella":  # Its mat is round.
+		corners.clear()
+		for i: int in 16:
+			corners.append(Vector2.from_angle(TAU * i / 16.0))
+	for corner: Vector2 in corners:
+		var at: Vector3 = prop.global_transform * Vector3(corner.x * half.x, 0.0, corner.y * half.y)
+		out.append(Vector2(at.x, at.z))
+	return out
+
+
+func test_things_stand_where_they_should() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		for stage: int in 8:
+			view.set_stage(stage, false)
+			var props: Array[PuckerProps] = _props(root)
+			for i: int in props.size():
+				var id: String = props[i].id
+				var at: Vector3 = props[i].global_position
+				var ground: PackedVector2Array = _footprint(props[i])
+				for j: int in i:
+					if id == "float_line" and props[j].id == id:
+						continue  # One string, joined end to end.
+					if not Geometry2D.intersect_polygons(ground, _footprint(props[j])).is_empty():
+						return "stage %d: %s and %s stand in each other." % [stage, id, props[j].id]
+				if id in AFLOAT:
+					if absf(at.y - PuckerLake.WATER_LEVEL_M) > 0.3 or PuckerLake.depth_m(Vector2(at.x, at.z)) < 0.3:
+						return "the %s does not float at stage %d." % [id, stage]
+					continue
+				if id == "dock":
+					if PuckerLake.depth_m(Vector2(at.x, at.z)) < 0.3 or props[i].find_child("End", true, false).global_position.y < PuckerLake.WATER_LEVEL_M:
+						return "the dock's deck is not over the water."
+					continue
+				for corner: Vector2 in ground:
+					if PuckerLake.depth_m(corner) > 0.1:
+						return "the %s stands in the water at stage %d." % [id, stage]
+					if absf(ClaimPatch.ground(corner).y - at.y) > 0.35:
+						return "the %s is buried or hangs in the air by %.2f m." % [id, ClaimPatch.ground(corner).y - at.y]
+		return "")
+
+
+## All the way round at every stage, for somebody half a meter wide and more.
+func test_shore_stays_open() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		for stage: int in 8:
+			view.set_stage(stage, false)
+			var solids: Array = root.find_children("*", "CollisionShape3D", true, false).filter(func(node: Node) -> bool:
+				return node.get_parent() is StaticBody3D and (node as CollisionShape3D).shape is BoxShape3D)
+			if solids.size() < 5:
+				return "the beach is not solid."
+			for turn: int in 180:
+				var way: Vector2 = Vector2.from_angle(TAU * turn / 180.0)
+				var at: Vector2 = PuckerLake.CENTER + PuckerLake.RADII * way + (way / PuckerLake.RADII).normalized() * 0.6
+				if Terrain.is_deep(at):
+					return "the shore is under water at %s." % at
+				for node: CollisionShape3D in solids:
+					var here: Vector3 = node.global_transform.affine_inverse() * Vector3(at.x, node.global_position.y, at.y)
+					var half: Vector3 = (node.shape as BoxShape3D).size * 0.5
+					if Vector2(maxf(absf(here.x) - half.x, 0.0), maxf(absf(here.z) - half.z, 0.0)).length() < 0.35:
+						return "stage %d: %s is in the way at %s." % [stage, node.get_parent().get_parent().name, at]
+		return "")
+
+
+## In her chair, within reach of its foot, and the mouse meets her before the chair.
+func test_odile_sits_in_her_chair() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		var beach: Node = root.get_node("PuckerBeach")
+		var chair := beach.get_node("LifeguardChair") as Node3D
+		if view.odile.global_position.distance_to((chair.get_node("Seat") as Node3D).global_position) > 0.05:
+			return "Odile is not on the seat."
+		if not view.odile.get_children().any(func(node: Node) -> bool: return node is NameTag):
+			return "Odile has no name tag."
+		if (view.odile.global_basis * Vector3.FORWARD).z < 0.8 or (chair.global_basis * Vector3.FORWARD).z < 0.8:
+			return "Odile or her chair faces away from her visitors."
+		var foot: Vector3 = (chair.get_node("Foot") as Node3D).global_position
+		if Vector2(foot.x, foot.z).distance_to(PuckerCase.ODILE_AT) > 0.5:
+			return "the talking spot is not at the foot of the chair."
+		var click: Vector3 = ((view.odile_click.get_child(0) as CollisionShape3D).shape as BoxShape3D).size
+		var hull: Vector3 = PuckerLook.CHAIR_SOLID
+		if click.x <= hull.x or click.y <= hull.y or click.z <= hull.z or view.odile_click.collision_layer != PuckerLook.CLICK_LAYER:
+			return "the chair is in the way of a click on Odile."
+		return "")
