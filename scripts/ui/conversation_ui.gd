@@ -186,13 +186,11 @@ func _begin_talk() -> void:
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "none":
 		_busy = true
 		_refresh()
-		var meet_problem: String = str(await _pucker_do("meet", ""))
+		# Refused without a word: the host may have met her already, with this farm a moment behind.
+		_met_now = await _pucker_do("meet", "") == ""
 		if _closing or not is_inside_tree():
 			return
 		_busy = false
-		_met_now = meet_problem == ""
-		if not _met_now and GameState.pucker_stage == "none":
-			GameState.phone_message.emit(meet_problem)
 	_refresh()
 
 
