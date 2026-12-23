@@ -236,3 +236,26 @@ func test_plain_look_has_none() -> String:
 		var count: int = world.get_child_count()
 		world.free()
 		return "" if count == 0 else "The plain look has border stones")
+
+
+## South and east the camera sees the bank's back: a lip that drops behind its top, with gaps in it. The other two
+## sides have none.
+func test_south_and_east_banks_have_a_broken_lip() -> String:
+	return LookHelper.with_look(true, func() -> String:
+		for side: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT]:
+			var lips: int = 0
+			var gaps: int = 0
+			for along: int in range(-90, 91, 2):
+				var edge: Vector2 = side * float(Terrain.HALF_M) + Vector2(side.y, side.x).abs() * float(along)
+				var top: float = 0.0
+				for k: int in 12:
+					top = maxf(top, GroundRelief.rise(edge + side * (3.0 + 0.25 * k), 3.0 + 0.25 * k))
+				var drop: float = top - GroundRelief.rise(edge + side * 7.5, 7.5)
+				lips += int(drop > 0.7)
+				gaps += int(drop < 0.4)
+			var seen: bool = side.x + side.y > 0.0
+			if seen and (lips < 30 or gaps < 5):
+				return "Side %s: %d lips and %d gaps of 91" % [side, lips, gaps]
+			if not seen and lips > 5:
+				return "Side %s has a lip in %d places of 91" % [side, lips]
+		return "")

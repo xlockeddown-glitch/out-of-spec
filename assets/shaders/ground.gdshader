@@ -350,13 +350,16 @@ void fragment() {
 			float drift = value_noise(at * 0.31 + 41.7);
 			float layer = world_at.y / (band_m * 1.9) + 1.1 * swell.b + 1.3 * drift + 0.45 * crumble;
 			layer += 0.20 * sin(layer * 2.4) + 0.06 * sin(layer * 5.3 + 1.0);
+			// Under snow the layers are broad, and hidden in places.
+			float rim = step(0.5, climb);
+			float snowy = rim * clamp(over, 0.0, 1.0);
+			layer *= 1.0 - 0.5 * snowy;
 			float id = floor(layer);
 			float part = layer - id;
 			vec3 rock = mix(layer_colour(id), layer_colour(id + 1.0), smoothstep(0.45, 1.0, part));
 			// Some of the ground's own colour, so a wall belongs to its biome.
-			float rim = step(0.5, climb);
 			float height = clamp(climb - 1.0, 0.0, 1.0);
-			rock = mix(rock, ground * 0.72, 0.30 + 0.38 * rim) * (0.96 + 0.06 * smoothstep(0.0, 0.45, part));
+			rock = mix(rock, ground * 0.72, 0.30 + 0.38 * rim + snowy * mix(0.10, 0.30, smoothstep(0.35, 0.6, value_noise(at * 0.37 + 11.0)))) * (0.96 + 0.06 * smoothstep(0.0, 0.45, part));
 			// The rise at the land's edge has shade at its foot and a pale top line, so it reads as higher ground.
 			rock *= mix(1.0, mix(0.66, 1.16, smoothstep(0.05, 0.95, height)), rim);
 			ground = mix(ground * (1.0 + (0.13 + 0.30 * rim * smoothstep(0.5, 0.9, height)) * lip), rock, wall * strata_mix);
@@ -364,7 +367,7 @@ void fragment() {
 			// A wall seen edge-on has no room for ledges.
 			// Each ledge has its own strength, and comes and goes along the wall. It is level at both ends of its layer.
 			float kept = (0.35 + 0.65 * hash(id + 7.0)) * smoothstep(0.22, 0.62, value_noise(at * 0.42 + id * vec2(7.3, 3.1)));
-			raised += 0.11 * kept * wall * smoothstep(0.0, 0.55, part) * (1.0 - smoothstep(0.55, 1.0, part)) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
+			raised += 0.11 * (1.0 - 0.65 * snowy) * kept * wall * smoothstep(0.0, 0.55, part) * (1.0 - smoothstep(0.55, 1.0, part)) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
 		}
 
 		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));

@@ -18,7 +18,7 @@ const RINGS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(3, 1), Vector2i(7, 2), 
 	Vector2i(36, 4), Vector2i(48, 4), Vector2i(63, 4), Vector2i(80, 4)]
 ## [PLACEHOLDER] The cute look's rings (slice 504): close together where its bank stands up, wider apart behind it.
 const CUTE_RINGS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 1), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(6, 2),
-	Vector2i(9, 4), Vector2i(16, 4), Vector2i(28, 4), Vector2i(50, 4), Vector2i(80, 4)]
+	Vector2i(7, 2), Vector2i(9, 4), Vector2i(18, 4), Vector2i(40, 4), Vector2i(80, 4)]
 ## The dunes past the edge: how high, how far from the edge until they are full, m, and how long [PLACEHOLDER].
 const DUNE_M: float = 1.7
 const DUNE_FROM_M: float = 16.0
@@ -33,6 +33,13 @@ const RIM_M: float = 2.5
 const RIM_AT_M: float = 1.9
 const RIM_WANDER_M: float = 1.3
 const RIM_WIDE_M: float = 1.9
+## [PLACEHOLDER] South and east the camera looks over the bank's back, so its top is a rounded lip there: how much of
+## the bank the land behind the lip drops, where that starts and ends past the top, m, how high the bank is in the
+## lip's gaps, and how long lips and gaps are, m.
+const LIP_DROP: float = 0.56
+const LIP_WIDE_M := Vector2(0.4, 2.1)
+const LIP_GAP: float = 0.66
+const LIP_LONG_M: float = 13.0
 ## How much of it is left far behind, and the most the drawn land may stand over its edge.
 const RIM_LEFT: float = 0.45
 const RIM_MOST_M: float = 2.9
@@ -103,10 +110,46 @@ static func rise(at: Vector2, out_m: float) -> float:
 	var dunes: float = DUNE_M * noise * smoothstep(0.0, DUNE_FROM_M, out_m)
 	if CuteLook.enabled():
 		# A real bank closes the land (slice 470), never as low as the ground it closes.
-		var foot: float = RIM_AT_M + RIM_WANDER_M * clampf(0.5 + 0.9 * _dunes.get_noise_2dv(at * 3.1 + Vector2(71.0, 13.0)), 0.0, 1.0)
+		var foot: float = _foot(at)
 		var stands: float = smoothstep(foot, foot + RIM_WIDE_M, out_m) * lerpf(1.0, RIM_LEFT, smoothstep(6.0, 22.0, out_m))
+		var lip: float = _lip(at)
+		stands *= 1.0 - LIP_DROP * lip * _behind_top(at, out_m)
+		stands *= lerpf(1.0, lerpf(LIP_GAP, 1.0, lip), _toward_camera(at))
 		return minf(dunes + RIM_M * stands * clampf(0.88 + 0.5 * noise, 0.72, 1.0), RIM_MOST_M)
 	return dunes + BANK_M * smoothstep(0.0, 1.0, bank) * clampf(0.6 + 1.6 * noise, 0.0, 1.0)
+
+
+## Where the cute look's bank starts, m from the edge.
+static func _foot(at: Vector2) -> float:
+	return RIM_AT_M + RIM_WANDER_M * clampf(0.5 + 0.9 * _dunes.get_noise_2dv(at * 3.1 + Vector2(71.0, 13.0)), 0.0, 1.0)
+
+
+## 1 past the south and east edges, 0 past the other two.
+static func _toward_camera(at: Vector2) -> float:
+	return smoothstep(0.0, 14.0, at.x + at.y)
+
+
+## How much of a lip the bank has here: 0 in a gap, and past the north and west edges.
+static func _lip(at: Vector2) -> float:
+	var side: float = _toward_camera(at)
+	if side <= 0.0:
+		return 0.0
+	return side * smoothstep(-0.32, 0.02, _dunes.get_noise_2dv(at * (DUNE_LONG_M / LIP_LONG_M) + Vector2(-37.0, 90.0)))
+
+
+## How far down the lip's back a place is, 0 to 1.
+static func _behind_top(at: Vector2, out_m: float) -> float:
+	var top: float = _foot(at) + RIM_WIDE_M
+	return smoothstep(top + LIP_WIDE_M.x, top + LIP_WIDE_M.y, out_m)
+
+
+## The rock mark of the bank whose back the camera sees: a little on its top, which makes that pale, most on the
+## lip's back, and none on the hidden face, whose last strip would show as a drawn line.
+static func _lip_mark(at: Vector2, out_m: float) -> float:
+	var past: float = out_m - _foot(at) - RIM_WIDE_M
+	var lip: float = _lip(at)
+	var top: float = 0.26 * smoothstep(-1.0, -0.2, past) * lerpf(0.35, 1.0, lip)
+	return lerpf(top, 0.95 * lip, smoothstep(0.3, 1.1, past)) * (1.0 - smoothstep(1.7, 2.8, past))
 
 
 ## The rings of the look that is on.
@@ -206,7 +249,13 @@ static func apron(edge: PackedVector3Array, leans: PackedVector3Array, half_m: f
 			rock[n].y = 1.0
 			if k > 0:
 				var flat := Vector2(at[n].x, at[n].z)
-				rock[n] = Vector2(smoothstep(RIM_ROCK.x, RIM_ROCK.y, up[n].y), 1.0 + clampf(rise(flat, rows[k].x) / (RIM_M * 0.85), 0.0, 1.0))
+				var high: float = clampf(rise(flat, rows[k].x) / (RIM_M * 0.85), 0.0, 1.0)
+				# The lip's back has its shade at its own foot.
+				high *= 1.0 - 0.75 * _lip(flat) * _behind_top(flat, rows[k].x)
+				rock[n] = Vector2(smoothstep(RIM_ROCK.x, RIM_ROCK.y, up[n].y), 1.0 + high)
+				var side: float = _toward_camera(flat)
+				if side > 0.0:
+					rock[n].x = lerpf(rock[n].x, _lip_mark(flat, rows[k].x), side)
 		arrays[Mesh.ARRAY_TEX_UV2] = rock
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
