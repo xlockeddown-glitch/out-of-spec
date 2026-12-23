@@ -930,7 +930,7 @@ static func classic(figure: NpcFigure, id: String, look: Dictionary, upper: Node
 			box.call(upper, Vector3(0, 2.1, 0), Vector3(1.7, 0.34, 1.72), trim)
 		"aggie":
 			for side: float in NpcFigure.SIDES:
-				box.call(head, Vector3(side * 0.62, 1.52, -1.22), Vector3(0.8, 0.2, 0.12), hair.darkened(0.4)).rotation.z = side * 0.24
+				box.call(head, Vector3(side * 0.62, 1.52, -1.22), Vector3(0.8, 0.2, 0.12), hair.darkened(0.4)).rotation.z = side * 0.07
 				box.call(head, Vector3(side * 1.45, 1.5, 0.1), Vector3(0.5, 1.8, 1.8), hair)
 			var braid: Node3D = figure._joint(head, "SideBraid", Vector3(1.2, -0.4, -1.15))
 			box.call(braid, Vector3.ZERO, Vector3(0.75, 2.2, 0.6), hair)
