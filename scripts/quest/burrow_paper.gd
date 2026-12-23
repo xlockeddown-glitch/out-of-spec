@@ -4,6 +4,7 @@ extends RefCounted
 ## earns a frame on the certificate wall and nothing else. Only the host writes it. The words are in
 ## data/burrow_end.json; the numbers are [PLACEHOLDER].
 
+## [PLACEHOLDER] What the paper asks. BAND is the one place the standing is named: host, page and tests read it.
 const KINDS: int = 5
 const SOLD: int = 40
 const BAND: String = "Trusted"
@@ -52,7 +53,8 @@ static func put_name(farm: Node, who: String, people: int) -> Dictionary:
 		return BurrowSoil._reply(false, " ".join(gaps))
 	if people != farm.players_present().size():
 		return BurrowSoil._reply(false, line("people"))
-	farm.burrow_end_state["signed"] = GameClock.get_day_index()
+	# A clock far past any day a book may hold must not make the save unloadable.
+	farm.burrow_end_state["signed"] = mini(GameClock.get_day_index(), BurrowCase.MAX_DAY)
 	farm.burrow_end_changed.emit()
 	return BurrowSoil._reply(true, line("done"))
 

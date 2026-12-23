@@ -26,7 +26,7 @@ func _ready_book() -> Dictionary:
 
 
 func _trust(farm: GameStateScript) -> void:
-	farm.credibility = farm._cred_bands()[farm._band_index_named("Trusted")]["min_points"]
+	farm.credibility = farm._cred_bands()[farm._band_index_named(BurrowPaper.BAND)]["min_points"]
 
 
 func _with_ready(body: Callable) -> String:
@@ -67,12 +67,15 @@ func test_refusals_come_in_order_and_are_free() -> String:
 		if not said._said(farm.burrow_sign(9), "paper/already", true) or _all_of(farm) != before:
 			return "Signed already comes before the conditions and the names, and writes nothing."
 		book["signed"] = 0
-		var trusted: int = farm._cred_bands()[farm._band_index_named("Trusted")]["min_points"]
+		var trusted: int = farm._cred_bands()[farm._band_index_named(BurrowPaper.BAND)]["min_points"]
+		# The band is one constant: its name and the one below it come from the farm's own table.
+		var needed: String = BurrowPaper.line("band") % [farm._cred_bands()[0]["name"], BurrowPaper.BAND]
+		var below: String = BurrowPaper.line("band") % [farm._cred_bands()[farm.credibility_band_index(trusted - 1)]["name"], BurrowPaper.BAND]
 		for row: Array in [
-				[3, 12, 0, "Three kinds of five hatched. 12 sold of 40. Standing: Provisional. Needed: Trusted."],
+				[3, 12, 0, "Three kinds of five hatched. 12 sold of 40. " + needed],
 				[4, 40, trusted, "Four kinds of five hatched."],
 				[5, 39, trusted, "39 sold of 40."],
-				[5, 40, trusted - 1, "Standing: Provisional. Needed: Trusted."],
+				[5, 40, trusted - 1, below],
 				[1, 0, trusted, "One kind of five hatched. 0 sold of 40."]]:
 			book["hatched"] = FIVE.slice(0, row[0])
 			book["sold"] = row[1]
@@ -119,6 +122,20 @@ func test_signing_writes_the_day_and_nothing_else() -> String:
 			farm.burrow_end_changed.disconnect(tell)
 			if told.size() != 1 or GameClock.elapsed_days != now or farm.phone_count != phone:
 				return "Audited %s: one signal, no clock and no call." % audited
+		return "")
+
+
+func test_a_huge_day_still_signs_a_book_that_loads() -> String:
+	return _with_ready(func(farm: GameStateScript, _walkers: Node) -> String:
+		var was: float = GameClock.elapsed_days
+		GameClock.elapsed_days = float(BurrowCase.MAX_DAY) * 50.0
+		var answer: Dictionary = farm.burrow_sign(farm.players_present().size())
+		var day: Variant = farm.burrow_end_state["signed"]
+		var problem: String = BurrowCase.problem(farm.burrow_end_state)
+		var mended: bool = BurrowPaper.mend(farm.burrow_end_state, GameClock.get_day_index())
+		GameClock.elapsed_days = was
+		if not answer["ok"] or day != BurrowCase.MAX_DAY or problem != "" or mended:
+			return "A far-off day signs, capped, and the book still loads: %s, %s, '%s'." % [answer, day, problem]
 		return "")
 
 
@@ -353,7 +370,7 @@ func _friends(world: ClaimWorld, scene: WalkAreaScene) -> String:
 	last._buttons["send"].pressed.emit()
 	GameState.credibility = 0
 	await world._frames(3)
-	if last._armed or not last._buttons["send"].disabled or not last._detail.text.contains("Provisional"):
+	if last._armed or not last._buttons["send"].disabled or not last._detail.text.contains(BurrowPaper.line("band") % [GameState._cred_bands()[0]["name"], BurrowPaper.BAND]):
 		return "A standing that falls greys Sign it."
 	return ""
 
