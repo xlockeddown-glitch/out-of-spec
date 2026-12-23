@@ -29,7 +29,14 @@ const UNIT: float = StoryClay.UNIT_M
 const LEG_X: Array[float] = [-14.0, 0.0, 14.0]
 const LEG_Z: Array[float] = [-3.4, 4.0]
 const PANEL_AT: Array[Vector2] = [Vector2(-8.6, 58.5), Vector2(8.6, 58.5), Vector2(-8.6, 49.0), Vector2(8.6, 49.0)]
+## Everything that moves by itself, or can be taken off, is a part of the model.
+const PARTS: Array[String] = ["leg_0", "leg_1", "leg_2", "leg_3", "leg_4", "leg_5", "face",
+	"panel_checked", "panel_measured", "panel_powered", "panel_verdict", "sign"]
 
+## The modelled figure of the cute look. Without a whole one it is drawn in clay, as in the plain look.
+static var model_path: String = "res://assets/voxels_cute/big_loud.glb"
+
+var _model: Dictionary = {}
 var _figure := Node3D.new()
 var _face := Node3D.new()
 var _legs: Array[Node3D] = []
@@ -81,6 +88,7 @@ static func height_m(stage: String) -> float:
 
 func _init() -> void:
 	name = "BigLoud"
+	_model = TadahArt.parts(model_path, PARTS)
 	_figure.name = "Figure"
 	_figure.position.y = 0.05  # surface of the ring road
 	_face.name = "Face"
@@ -210,6 +218,9 @@ func _build_legs() -> void:
 			var leg := Node3D.new()
 			_figure.add_child(leg)
 			_legs.append(leg)
+			if not _model.is_empty():
+				TadahArt.hang(_model, "leg_%d" % (_legs.size() - 1), leg)
+				continue
 			var clay := StoryClay.new()
 			var knee := Vector3(x * 1.05, 17.0, z * 1.2)
 			var ankle := Vector3(x * 1.05, 3.0, z * 1.1)
@@ -220,6 +231,9 @@ func _build_legs() -> void:
 
 
 func _build_body() -> void:
+	if not _model.is_empty():
+		TadahArt.hang(_model, "face", _face)
+		return
 	var clay := StoryClay.new()
 	clay.block(Vector3(0.0, 51.0, 0.0), Vector3(37.0, 41.0, 8.0), HullabalooTown.CREAM)
 	clay.tube(_frame(Vector2(0.0, 51.0), Vector2(18.0, 20.0), 6.0), _thick(2.2), HullabalooTown.MAGENTA)
@@ -282,13 +296,16 @@ func _words(text: String, at: Vector3, font_px: int, color: Color, parent: Node3
 	return label
 
 
-## A soft board with painted words, hung at `at` (in clay units) on the face.
-func _board(at: Vector2, size: Vector2, fill: Color, text: String, font_px: int) -> Node3D:
+## A soft board with painted words, hung at `at` (in clay units) on the face. `part` is its model.
+func _board(part: String, at: Vector2, size: Vector2, fill: Color, text: String, font_px: int) -> Node3D:
 	var board := Node3D.new()
 	board.position = Vector3(at.x, at.y, 5.6) * UNIT
-	var clay := StoryClay.new()
-	clay.block(Vector3.ZERO, Vector3(size.x, size.y, 2.0), fill)
-	_clay(clay, board)
+	if _model.is_empty():
+		var clay := StoryClay.new()
+		clay.block(Vector3.ZERO, Vector3(size.x, size.y, 2.0), fill)
+		_clay(clay, board)
+	else:
+		TadahArt.hang(_model, part, board)
 	_words(text, Vector3(0.0, 0.0, 0.14), font_px, HullabalooTown.INK, board, (size.x - 1.6) * UNIT)
 	_face.add_child(board)
 	return board
@@ -296,17 +313,18 @@ func _board(at: Vector2, size: Vector2, fill: Color, text: String, font_px: int)
 
 func _build_panel(i: int) -> void:
 	var fills: Array[Color] = [HullabalooTown.MUSTARD, HullabalooTown.ORANGE, HullabalooTown.GLOW, HullabalooTown.SAGE]
-	var board: Node3D = _board(PANEL_AT[i], Vector2(16.4, 8.8), fills[i], LoudCase.line("panel_" + LoudCase.PANEL_STAGES[i]), 30)
-	var clips := StoryClay.new()
-	for x: float in [-5.4, 5.4]:
-		clips.hoop(Vector3(x, 4.1, 0.6), Vector2(1.8, 2.4), 0.35, HullabalooTown.PLUM, Vector3(0, 0.8, 0))
-	_clay(clips, board)
+	var board: Node3D = _board("panel_" + LoudCase.PANEL_STAGES[i], PANEL_AT[i], Vector2(16.4, 8.8), fills[i], LoudCase.line("panel_" + LoudCase.PANEL_STAGES[i]), 30)
+	if _model.is_empty():
+		var clips := StoryClay.new()
+		for x: float in [-5.4, 5.4]:
+			clips.hoop(Vector3(x, 4.1, 0.6), Vector2(1.8, 2.4), 0.35, HullabalooTown.PLUM, Vector3(0, 0.8, 0))
+		_clay(clips, board)
 	board.name = "Panel" + LoudCase.PANEL_STAGES[i].capitalize()
 	_panels.append(board)
 
 
 func _build_sign() -> void:
-	_sign = _board(Vector2(0.0, 53.0), Vector2(31.0, 15.0), Color.WHITE, LoudCase.line("sign"), 64)
+	_sign = _board("sign", Vector2(0.0, 53.0), Vector2(31.0, 15.0), Color.WHITE, LoudCase.line("sign"), 64)
 	_sign.name = "NewSign"
 	_sign.visible = false
 

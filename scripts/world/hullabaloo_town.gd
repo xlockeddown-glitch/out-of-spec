@@ -351,7 +351,7 @@ func _bench(at: Vector2) -> void:
 	_body(hull, Vector3(at.x, 1.2, -at.y))
 
 
-## Asterisk's pen. The goat stands in it and thinks (nothing here moves yet).
+## Asterisk's pen. The goat stands in it and thinks.
 func _pen(at: Vector2) -> void:
 	var pen: Node3D = _group("GoatPen", at)
 	_can(Vector3(0.0, 0.04, 0.0), 2.4, 2.4, 0.08, MUSTARD.lerp(CREAM, 0.4), pen)
@@ -362,10 +362,17 @@ func _pen(at: Vector2) -> void:
 		for up: float in [0.4, 0.72]:
 			var rail: MeshInstance3D = _box(Vector3((out.x + next.x) * 0.5, up, (out.y + next.y) * 0.5), Vector3(0.08, 0.12, out.distance_to(next)), WOOD, pen)
 			rail.rotation.y = atan2(next.x - out.x, next.y - out.y)
-	var goat := Node3D.new()
+	_stop(at, 2.7, 3.0)
+	var goat: Node3D = Asterisk.build()
+	var modelled: bool = goat != null
+	if not modelled:
+		goat = Node3D.new()
 	goat.name = "Goat"
 	goat.rotation_degrees.y = -35.0
 	pen.add_child(goat)
+	if modelled:
+		goat.position.y = 0.08  # the pen's floor
+		return
 	var coat := Color("#FFF6E4")
 	_box(Vector3(0.0, 0.92, 0.0), Vector3(1.5, 0.8, 0.8), coat, goat)
 	for x: float in [-0.52, 0.52]:
@@ -383,7 +390,6 @@ func _pen(at: Vector2) -> void:
 		var horn: MeshInstance3D = _box(Vector3(0.72, 2.08, z * 0.16), Vector3(0.16, 0.5, 0.14), WOOD, goat)
 		horn.rotation_degrees.z = 28.0
 	_box(Vector3(-0.82, 1.22, 0.0), Vector3(0.24, 0.3, 0.2), coat, goat)
-	_stop(at, 2.7, 3.0)
 
 
 ## Everything the brochure took back, in a crater of its own.
