@@ -121,6 +121,11 @@ func test_a_farm_where_nobody_does_anything() -> String:
 			if _open(farm).size() > int(most.get(day, 12)):
 				return "Day %d has %d open: %s" % [day, _open(farm).size(), _open(farm)]
 			for quest: Dictionary in QuestEngine.quests():
+				# The Hullabaloo Run waits for a real Phobos trip, even in the morning queue.
+				if quest["id"] in HullabalooCase.QUESTS:
+					if farm.quest_state.has(quest["id"]):
+						return "%s came before any Phobos visit." % quest["id"]
+					continue
 				if day >= 14 and QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
 					return "%s was still waiting on day %d." % [quest["id"], day]
 		if farm.quest_state.has(RecoveryChain.QUEST) or farm.recal_state["offered"]:
@@ -146,6 +151,10 @@ func test_a_farm_that_does_each_job_the_day_it_comes() -> String:
 		if asked.has("till"):
 			return "A plot already tilled was asked for again."
 		for quest: Dictionary in QuestEngine.quests():
+			if quest["id"] in HullabalooCase.QUESTS:
+				if farm.quest_state.has(quest["id"]):
+					return "%s came before any Phobos visit." % quest["id"]
+				continue
 			if (QuestQueue.is_queued(quest) or quest.has("after")) and not farm.quest_state.has(quest["id"]):
 				return "%s never came." % quest["id"]
 		for id: String in ["first_water", "read_the_probe", "first_calibration", "thirsty_probe", "masa_public_lease", "masa_as_found", "masa_sticky_catch", "masa_audit_eve", "warmly_dispatch"]:
@@ -395,8 +404,11 @@ func test_what_waits_and_what_does_not() -> String:
 	for quest: Dictionary in QuestEngine.quests():
 		if QuestQueue.is_queued(quest):
 			queued.append(quest["id"])
-			if not (quest.get("gates", {}) as Dictionary).is_empty():
+			if not (quest.get("gates", {}) as Dictionary).is_empty() and quest["id"] not in HullabalooCase.QUESTS:
 				return "%s has gates and is queued." % quest["id"]
+	for id: String in HullabalooCase.QUESTS:
+		if id not in queued:
+			return "%s must be queued as a Hullabaloo story quest." % id
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id

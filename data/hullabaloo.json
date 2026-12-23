@@ -23,7 +23,7 @@
   "places": {
     "Bench": {
       "sign": "PROVE-IT BENCH",
-      "verb": "[PLACEHOLDER] Use",
+      "verb": "[PLACEHOLDER] Test a box",
       "hint": "[PLACEHOLDER] Prove-It Bench. Test a gadget from Returns Mountain.",
       "says": "[PLACEHOLDER] Bring a gadget from Returns Mountain. We'll check its claim together."
     },
