@@ -116,7 +116,7 @@ static func build() -> BurrowEndDoor:
 	house.rotation.y = ClaimPatch.yaw_for(FACE_VIEW_DEG)
 	root.add_child(house)
 	_glass_house(house)
-	_door(house)
+	_put(house, "door", "Door", Vector3(0, 0, FRONT_Z))
 	root._lamp = _hang_lamp(house)
 	_sign(house)
 	root._solid(house, HOUSE_SIZE)
@@ -159,50 +159,26 @@ static func pane_paint() -> StandardMaterial3D:
 	return _pane_paint
 
 
-static func _pane(parent: Node3D, size: Vector3, at: Vector3, turn_deg: Vector3 = Vector3.ZERO) -> void:
-	parent.add_child(TunnelLook.part(TunnelLook.box(size), at, pane_paint(), turn_deg))
+static func _put(house: Node3D, prop_id: String, node_name: String, at: Vector3) -> BurrowEndProps:
+	var prop: BurrowEndProps = BurrowEndProps.make(prop_id)
+	prop.name = node_name
+	prop.position = at
+	house.add_child(prop)
+	return prop
 
 
 ## The front is towards -Z. A low brick wall, glass above it, and a roof of slanted panes.
 static func _glass_house(house: Node3D) -> void:
-	var half: Vector2 = Vector2(HOUSE_SIZE.x, HOUSE_SIZE.z) * 0.5
 	# The soil floor, and a foot in the slope. Its rim stays inside the brick walls. The ground climbs 16 cm by the
 	# door, so the floor lies over that.
 	var soil: Node3D = _named(house, "Floor", Vector3(0, FLOOR_UP_M, 0))
 	_block(soil, Vector3(HOUSE_SIZE.x - 0.1, 0.8, HOUSE_SIZE.z - 0.1), Vector3(0, -0.4, 0), WOOD)
-	for side: float in [-1.0, 1.0]:
-		_block(house, Vector3(0.24, 0.8, HOUSE_SIZE.z), Vector3(side * (half.x - 0.12), 0.4, 0), BRICK)
-		_block(house, Vector3(HOUSE_SIZE.x, 0.8, 0.24), Vector3(0, 0.4, side * (half.y - 0.12)), BRICK)
-		_pane(house, Vector3(0.06, 1.2, HOUSE_SIZE.z), Vector3(side * (half.x - 0.12), 1.4, 0))
-		_pane(house, Vector3(HOUSE_SIZE.x, 1.2, 0.06), Vector3(0, 1.4, side * (half.y - 0.12)))
-		_block(house, Vector3(0.16, 0.12, HOUSE_SIZE.z), Vector3(side * (half.x - 0.12), 2.02, 0), FRAME)
-		_block(house, Vector3(HOUSE_SIZE.x, 0.12, 0.16), Vector3(0, 2.02, side * (half.y - 0.12)), FRAME)
-		# The roof rises 1.1 m from the wall to the ridge.
-		var slant: float = rad_to_deg(atan2(1.1, half.x))
-		var length: float = Vector2(half.x, 1.1).length()
-		_pane(house, Vector3(length, 0.06, HOUSE_SIZE.z), Vector3(side * half.x * 0.5, 2.6, 0), Vector3(0, 0, -side * slant))
-		for i: int in 5:
-			var z: float = lerpf(-half.y + 0.12, half.y - 0.12, i / 4.0)
-			_block(house, Vector3(length, 0.12, 0.12), Vector3(side * half.x * 0.5, 2.62, z), FRAME, Vector3(0, 0, -side * slant))
-			_block(house, Vector3(0.12, 1.3, 0.12), Vector3(side * (half.x - 0.12), 1.4, z), FRAME)
-	_block(house, Vector3(0.2, 0.16, HOUSE_SIZE.z + 0.1), Vector3(0, 3.16, 0), FRAME)
-
-
-static func _door(house: Node3D) -> void:
-	var door: Node3D = _named(house, "Door", Vector3(0, 0, FRONT_Z))
-	_block(door, Vector3(1.5, 2.2, 0.14), Vector3(0, 1.1, -0.04), FRAME)
-	_block(door, Vector3(1.2, 2.0, 0.14), Vector3(0, 1.0, -0.08), WOOD)
-	_block(door, Vector3(0.1, 0.1, 0.12), Vector3(0.44, 1.0, -0.2), SAND)
+	_put(house, "house", "Shell", Vector3.ZERO)
 
 
 ## On the ridge over the door: the game's camera sees the house from behind, so a lamp beside the door is hidden.
 static func _hang_lamp(house: Node3D) -> MeshInstance3D:
-	var lamp: Node3D = _named(house, "Lamp", Vector3(0, 3.85, FRONT_Z + 0.1))
-	_block(lamp, Vector3(0.1, 0.6, 0.1), Vector3(0, -0.45, 0), WOOD)
-	var bulb: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(0.32), Vector3.ZERO, TunnelLook.flat_mat(LAMP_OUT))
-	bulb.name = "Bulb"
-	lamp.add_child(bulb)
-	return bulb
+	return _put(house, "lamp", "Lamp", Vector3(0, 3.85, FRONT_Z + 0.1)).parts["bulb"]
 
 
 static func _sign(house: Node3D) -> void:
@@ -213,9 +189,8 @@ static func _sign(house: Node3D) -> void:
 
 ## Unturned, a board reads from the front (-Z).
 static func _board(house: Node3D, node_name: String, at: Vector3, turn: float) -> void:
-	var board: Node3D = _named(house, node_name, at)
+	var board: BurrowEndProps = _put(house, "sign", node_name, at)
 	board.rotation.y = turn
-	_block(board, Vector3(3.6, 0.7, 0.1), Vector3.ZERO, WOOD)
 	for row: Array in [["sign_door", 64, 0.12], ["sign_door_small", 44, -0.18]]:
 		var letters: Label3D = ClaimPatch.label(PlayerText.glue(BurrowCase.line(row[0])), row[1], 0.005)
 		letters.position = Vector3(0, row[2], -0.07)

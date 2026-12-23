@@ -67,11 +67,12 @@ func build(scene: WalkAreaScene) -> void:
 		_bay(i)
 	show_beds()
 	GameState.burrow_end_changed.connect(show_beds)
-	_bench(_spot("bench") + Vector3(2.0, 0, 0))
-	_cards(_spot("cards").x)
-	_stove(_spot("stove") + Vector3(0, 0, 2.0))
-	_chair("Chair1", _spot("chairs") + Vector3(0, 0, 2.0), CLOTH[0])
-	_chair("Chair2", _spot("chairs") + Vector3(2.0, 0, 2.0), CLOTH[1])
+	_put(self, "bench", "Bench", _spot("bench") + Vector3(2.0, 0, 0))
+	# Framed cards in two rows. The one in the middle, bigger than the rest, is the player's.
+	_put(self, "cards", "Cards", Vector3(_spot("cards").x, 1.8, BACK_Z + 0.06))
+	_put(self, "stove", "Stove", _spot("stove") + Vector3(0, 0, 2.0))
+	_put(self, "chair1", "Chair1", _spot("chairs") + Vector3(0, 0, 2.0))
+	_put(self, "chair2", "Chair2", _spot("chairs") + Vector3(2.0, 0, 2.0))
 	for x: float in [0.0, 9.0]:
 		_light(self, Vector3(x, 2.8, 0), WARM, 0.9 if x == 0.0 else 1.5, 9.0)
 
@@ -101,12 +102,12 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, tint: Color) -> MeshInstan
 	return part
 
 
-func _pane(parent: Node3D, at: Vector3, size: Vector3) -> void:
-	parent.add_child(TunnelLook.part(TunnelLook.box(size), at, BurrowEndDoor.pane_paint()))
-
-
-func _glow(parent: Node3D, mesh: Mesh, at: Vector3, tint: Color, energy: float) -> void:
-	parent.add_child(TunnelLook.part(mesh, at, TunnelLook.glow_mat(tint, energy)))
+func _put(parent: Node3D, prop_id: String, node_name: String, at: Vector3 = Vector3.ZERO) -> BurrowEndProps:
+	var prop: BurrowEndProps = BurrowEndProps.make(prop_id)
+	prop.name = node_name
+	prop.position = at
+	parent.add_child(prop)
+	return prop
 
 
 func _light(parent: Node3D, at: Vector3, tint: Color, energy: float, reach: float) -> void:
@@ -139,27 +140,19 @@ func _walls() -> void:
 	_box(self, Vector3(LEFT_X - 0.1, WALL_M * 0.5, 0), Vector3(0.2, WALL_M, ROOM.y), PLASTER)
 	_box(self, Vector3(0, RIM_M * 0.5, -BACK_Z + 0.1), Vector3(ROOM.x + 0.4, RIM_M, 0.2), PLASTER)
 	_box(self, Vector3(-LEFT_X + 0.1, RIM_M * 0.5, 0), Vector3(0.2, RIM_M, ROOM.y), PLASTER)
-	_box(self, Vector3(3.5, 0.01, 0), Vector3(17.0, 0.02, 2.0), WOOD.darkened(0.25))  # The middle walk.
+	_put(self, "shell", "Shell")  # Ribs and panes on the walls, and the middle walk.
 
 
 ## The way in, the sign over it, and the airlock: glass, so the porch can be seen from the room.
 func _porch() -> void:
-	var porch: Node3D = _named("Porch")
-	_box(porch, Vector3(LEFT_X + 0.05, 1.05, 0), Vector3(0.1, 2.1, 1.4), WOOD)
-	_box(porch, Vector3(_spot("sign").x, 1.7, BACK_Z + 0.05), Vector3(4.4, 1.3, 0.1), DARK)
+	var porch: BurrowEndProps = _put(self, "porch", "Porch")
 	_words(porch, BurrowCase.line("says/sign"), Vector3(_spot("sign").x, 1.7, BACK_Z + 0.12), 0.0042, 4.1)
-	for side: float in [-1.0, 1.0]:
-		var length: float = ROOM.y * 0.5 - 1.0
-		var middle: float = side * (1.0 + length * 0.5)
-		_pane(porch, Vector3(AIRLOCK_X, AIRLOCK_M * 0.5, middle), Vector3(0.08, AIRLOCK_M, length))
-		_box(porch, Vector3(AIRLOCK_X, AIRLOCK_M, middle), Vector3(0.14, 0.1, length), FRAME)
-		_box(porch, Vector3(AIRLOCK_X, AIRLOCK_M * 0.5, side), Vector3(0.16, AIRLOCK_M, 0.16), FRAME)
 
 
 func _red_lamp() -> void:
 	var lamp: Node3D = _named("RedLamp", Vector3(-10.0, 2.6, 0))
 	for z: float in [-3.0, 3.0]:
-		_glow(lamp, TunnelLook.sphere(0.18), Vector3(0, 0, z), RED, 1.4)
+		_put(lamp, "red_lamp", "Lamp", Vector3(0, 0, z))
 		_light(lamp, Vector3(0, 0, z), RED, 1.0, 6.0)
 
 
@@ -168,14 +161,8 @@ func _bay(i: int) -> void:
 	var side: float = -1.0 if i < BAY_X.size() else 1.0
 	var bay: Node3D = _named("Bay%d" % (i + 1), Vector3(BAY_X[i % BAY_X.size()], 0, side * BAY_Z))
 	_box(bay, Vector3(0, SOIL_TOP_M - SOIL_M * 0.5, 0), Vector3(BAY_M - 0.2, SOIL_M, BAY_M - 0.2), SOIL).name = "Soil"
-	var glass := Node3D.new()
-	glass.name = "Glass"
-	bay.add_child(glass)
-	var edge: float = BAY_M * 0.5 - 0.05
-	for turn: float in [-1.0, 1.0]:
-		_pane(glass, Vector3(0, GLASS_M * 0.5, turn * edge), Vector3(BAY_M - 0.1, GLASS_M, 0.05))
-		_pane(glass, Vector3(turn * edge, GLASS_M * 0.5, 0), Vector3(0.05, GLASS_M, BAY_M - 0.1))
-	_box(glass, Vector3(0, GLASS_M, -side * edge), Vector3(BAY_M - 0.1, 0.05, 0.09), FRAME)
+	# One frame, used six times. It is turned so that its front is at the walk.
+	_put(bay, "bay", "Glass").rotation.y = 0.0 if side > 0.0 else PI
 	# A tried bed shows turned earth. A right one has the burrow's mouth and its name on a tag.
 	var dug := Node3D.new()
 	dug.name = "Dug"
@@ -444,43 +431,3 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _watched != "" and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		stop_watching()
-
-
-func _bench(at: Vector3) -> void:
-	var bench: Node3D = _named("Bench", at)
-	_box(bench, Vector3(0, 0.86, 0), Vector3(1.3, 0.1, 5.4), WOOD)
-	for z: float in [-2.5, 2.5]:
-		_box(bench, Vector3(0, 0.4, z), Vector3(1.1, 0.82, 0.12), WOOD)
-	for z: float in [-1.9, -1.3, -0.7]:
-		bench.add_child(TunnelLook.part(TunnelLook.cylinder(0.2, 0.34), Vector3(0.2, 1.08, z), TunnelLook.flat_mat(CLAY)))
-	_box(bench, Vector3(0.1, 1.16, 1.3), Vector3(0.6, 0.5, 0.8), FRAME)  # The bag of bark.
-
-
-## Framed cards in two rows. The one in the middle, bigger than the rest, is the player's.
-func _cards(x: float) -> void:
-	var cards: Node3D = _named("Cards", Vector3(x, 1.8, BACK_Z + 0.06))
-	for column: int in 5:
-		for row: int in 2:
-			if column != 2:
-				_card(cards, Vector3((column - 2) * 1.05, 0.4 - row * 0.8, 0), Vector2(0.74, 0.54))
-	_card(cards, Vector3.ZERO, Vector2(1.05, 0.8))
-
-
-func _card(parent: Node3D, at: Vector3, size: Vector2) -> void:
-	_box(parent, at, Vector3(size.x, size.y, 0.06), WOOD)
-	_box(parent, at + Vector3(0, 0, 0.03), Vector3(size.x - 0.12, size.y - 0.12, 0.03), CREAM)
-
-
-func _stove(at: Vector3) -> void:
-	var stove: Node3D = _named("Stove", at)
-	_box(stove, Vector3(0, 0.5, 0), Vector3(0.9, 0.8, 0.8), IRON)
-	_glow(stove, TunnelLook.box(Vector3(0.44, 0.26, 0.04)), Vector3(0, 0.5, -0.41), WARM, 1.0)
-	stove.add_child(TunnelLook.part(TunnelLook.cylinder(0.1, 1.9), Vector3(0.2, 1.8, 0.1), TunnelLook.flat_mat(IRON)))
-
-
-func _chair(node_name: String, at: Vector3, tint: Color) -> void:
-	var chair: Node3D = _named(node_name, at)
-	_box(chair, Vector3(0, 0.3, 0), Vector3(0.9, 0.36, 0.9), tint)
-	_box(chair, Vector3(0, 0.75, 0.4), Vector3(0.9, 0.9, 0.16), tint)
-	for side: float in [-1.0, 1.0]:
-		_box(chair, Vector3(side * 0.44, 0.5, 0), Vector3(0.14, 0.5, 0.9), WOOD)
