@@ -117,7 +117,7 @@ func _build_looks(root: Node3D) -> void:
 		sun.light_color = Color(1.0, 0.82, 0.65)
 		sun.light_energy = 1.1
 		root.add_child(sun)
-	if bool(look.get("icicles", false)):
+	if bool(look.get("icicles", false)) and not CuteLook.enabled():  # CrawlGround has its own.
 		var mat: Material = TunnelLook.flat_mat(ICICLE_COLOR)
 		for y: int in area.height():
 			for x: int in area.width():
@@ -127,7 +127,7 @@ func _build_looks(root: Node3D) -> void:
 					root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.25, h, 0.25)), area.cell_to_world(cell) + Vector3(0.0, WalkArea.WALL_H_M + h / 2.0, 0.0), mat))
 	if not area.high_cells.is_empty():
 		var shelf: Material = TunnelLook.flat_mat(Color(0.85, 0.5, 0.35))
-		for cell: Vector2i in area.high_cells:
+		for cell: Vector2i in area.high_cells if not CuteLook.enabled() else [] as Array[Vector2i]:
 			root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.06, WalkArea.CELL_M)), area.cell_to_world(cell) + Vector3(0.0, 0.03, 0.0), shelf))
 		root.add_child(TunnelLook.label("HIGH ALCOVE", area.cell_to_world(area.high_cells[0]) + Vector3(0.0, 3.0, 0.0), Color(1.0, 0.8, 0.5)))
 
