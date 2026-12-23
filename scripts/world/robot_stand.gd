@@ -1,8 +1,9 @@
 class_name RobotStand
 extends Node3D
-## Displays the farm's utility robots beside Bram's bay as primitive meshes
-## with their paint color (Cosmetics.robot_paint_color, ScopeTheme constants
-## only) and nameplate (Label3D). Read-only view of GameState.robots.
+## Displays the farm's utility robots beside Bram's bay with their paint color
+## (Cosmetics.robot_paint_color, ScopeTheme constants only) and nameplate (Label3D): modelled
+## bodies in the cute look (RobotArt), primitive meshes in the classic one. Read-only view of
+## GameState.robots.
 
 ## [PLACEHOLDER] Primitive dimensions and spacing (meters).
 const BODY_SIZE: Vector3 = Vector3(0.65, 0.55, 0.80)
@@ -47,41 +48,15 @@ func refresh() -> void:
 		unit.position = Vector3(float(i) * STEP_X, 0.0, 0.0)
 		unit.add_to_group(GROUP_ROBOT)
 
-		var body := MeshInstance3D.new()
-		body.name = "Body"
-		var body_box := BoxMesh.new()
-		body_box.size = BODY_SIZE
-		body.mesh = body_box
-		body.position = Vector3(0.0, BODY_SIZE.y / 2.0, 0.0)
-		var body_mat := StandardMaterial3D.new()
-		body_mat.albedo_color = Cosmetics.robot_paint_color(farm.robot_paint(robot_id))
-		body_mat.roughness = 0.65
-		body.material_override = body_mat
-		unit.add_child(body)
-
-		var mast := MeshInstance3D.new()
-		mast.name = "Mast"
-		var mast_box := BoxMesh.new()
-		mast_box.size = MAST_SIZE
-		mast.mesh = mast_box
-		mast.position = Vector3(0.0, BODY_SIZE.y + MAST_SIZE.y / 2.0, 0.0)
-		var mast_mat := StandardMaterial3D.new()
-		mast_mat.albedo_color = ScopeTheme.SHADOW
-		mast_mat.roughness = 0.8
-		mast.material_override = mast_mat
-		unit.add_child(mast)
-
-		var led := MeshInstance3D.new()
-		led.name = "Led"
-		var led_box := BoxMesh.new()
-		led_box.size = LED_SIZE
-		led.mesh = led_box
-		led.position = Vector3(0.0, BODY_SIZE.y + MAST_SIZE.y + LED_SIZE.y / 2.0, 0.0)
-		var led_mat := StandardMaterial3D.new()
-		led_mat.albedo_color = ScopeTheme.TEAL if str(robot.get("state", "")) == "released" else ScopeTheme.AMBER
-		led_mat.roughness = 0.4
-		led.material_override = led_mat
-		unit.add_child(led)
+		var signs: bool = FormC1.robot_of(farm) == robot_id
+		var paint: Color = Cosmetics.robot_paint_color(farm.robot_paint(robot_id))
+		var lamp: Color = ScopeTheme.TEAL if str(robot.get("state", "")) == "released" else ScopeTheme.AMBER
+		if RobotArt.enabled():
+			RobotArt.build(unit, RobotArt.kind_of(robot_id, signs), paint, lamp, signs)
+		else:
+			_add_boxes(unit, paint, lamp)
+			if signs:
+				unit.add_child(_badge())
 
 		var plate := Label3D.new()
 		plate.name = "Nameplate"
@@ -93,10 +68,57 @@ func refresh() -> void:
 		plate.position = Vector3(0.0, BODY_SIZE.y + MAST_SIZE.y + 0.30, 0.0)
 		unit.add_child(plate)
 
-		if FormC1.robot_of(farm) == robot_id:
-			unit.add_child(_badge())
-
 		add_child(unit)
+
+
+## The modelled robots blink, each in its own time.
+func _process(_delta: float) -> void:
+	if not RobotArt.enabled():
+		return
+	var still: bool = GameSettings.reduced_effects()
+	var now: float = Time.get_ticks_msec() / 1000.0
+	for child: Node in get_children():
+		if child.is_in_group(GROUP_ROBOT):
+			RobotArt.blink(child as Node3D, 0.0 if still else now + child.get_index() * 1.7)
+
+
+## The classic look: a painted box, a mast and its lamp.
+static func _add_boxes(unit: Node3D, paint: Color, lamp: Color) -> void:
+	var body := MeshInstance3D.new()
+	body.name = "Body"
+	var body_box := BoxMesh.new()
+	body_box.size = BODY_SIZE
+	body.mesh = body_box
+	body.position = Vector3(0.0, BODY_SIZE.y / 2.0, 0.0)
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = paint
+	body_mat.roughness = 0.65
+	body.material_override = body_mat
+	unit.add_child(body)
+
+	var mast := MeshInstance3D.new()
+	mast.name = "Mast"
+	var mast_box := BoxMesh.new()
+	mast_box.size = MAST_SIZE
+	mast.mesh = mast_box
+	mast.position = Vector3(0.0, BODY_SIZE.y + MAST_SIZE.y / 2.0, 0.0)
+	var mast_mat := StandardMaterial3D.new()
+	mast_mat.albedo_color = ScopeTheme.SHADOW
+	mast_mat.roughness = 0.8
+	mast.material_override = mast_mat
+	unit.add_child(mast)
+
+	var led := MeshInstance3D.new()
+	led.name = "Led"
+	var led_box := BoxMesh.new()
+	led_box.size = LED_SIZE
+	led.mesh = led_box
+	led.position = Vector3(0.0, BODY_SIZE.y + MAST_SIZE.y + LED_SIZE.y / 2.0, 0.0)
+	var led_mat := StandardMaterial3D.new()
+	led_mat.albedo_color = lamp
+	led_mat.roughness = 0.4
+	led.material_override = led_mat
+	unit.add_child(led)
 
 
 ## Sora-7's name badge, pinned straight on its front.
