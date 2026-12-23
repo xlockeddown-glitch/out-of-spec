@@ -172,3 +172,50 @@ func _words_on(prop: Node3D) -> Array[String]:
 	for sign_: Label3D in prop.find_children("*", "Label3D", true, false):
 		words.append(sign_.text)
 	return words
+
+
+func test_a_used_box_looks_used_in_the_plain_look() -> String:
+	var cave: CavePropsTest = CavePropsTest.new()
+	return await cave._with_look(0, _plate_problem.bind(cave))
+
+
+func _plate_problem(cave: CavePropsTest) -> String:
+	for id: String in ["plate", "switch", "keypad", "jack"]:
+		var used: Node3D = CaveProps.build(id, Vector3.ZERO, Vector3(1.4, 0.06, 1.4), Color.GOLD)
+		var idle: Node3D = CaveProps.build(id, Vector3.ZERO, Vector3(1.4, 0.06, 1.4), Color.GOLD)
+		var rest: Array = _box_look(idle)
+		CaveProps.set_state(idle, 0.0)
+		CaveProps.set_state(used, 1.0)
+		var pressed: Array = _box_look(used)
+		var other: Array = _box_look(idle)
+		CaveProps.set_state(used, 0.0)
+		var back: Array = _box_look(used)
+		used.free()
+		idle.free()
+		if pressed[0] > rest[0] - 0.01 or (pressed[1] as Color).get_luminance() > (rest[1] as Color).get_luminance() * 0.8:
+			return "A used %s is not lower and darker: %s, at rest %s." % [id, pressed, rest]
+		for look: Array in [other, back]:
+			if not is_equal_approx(look[0], rest[0]) or not (look[1] as Color).is_equal_approx(rest[1]):
+				return "An unused %s looks %s, not %s." % [id, look, rest]
+	var opened := WalkAreaState.new(WalkArea.get_area(OlympusCrawl.ID))
+	opened.solved.append("d_plate")
+	GameState.walk_areas[OlympusCrawl.ID] = opened.to_dict()
+	return await cave._in_area(OlympusCrawl.ID, _saved_plates_problem)
+
+
+## Every plate there stands 0.06 m high at rest.
+func _saved_plates_problem(scene: WalkAreaScene) -> String:
+	var found: int = 0
+	for puzzle: Dictionary in scene.puzzle_nodes:
+		if puzzle["node"].get_meta(CaveProps.KIND) != "plate":
+			continue
+		found += 1
+		if _box_look(puzzle["node"])[0] > 0.05:
+			return "A plate whose door is already open is drawn unused."
+	return "" if found > 0 else "The area has no plates."
+
+
+## The top of a plain prop's box, and its color.
+func _box_look(prop: Node3D) -> Array:
+	var slab := prop.get_child(0) as MeshInstance3D
+	return [slab.position.y + (slab.mesh as BoxMesh).size.y / 2.0, (slab.material_override as StandardMaterial3D).albedo_color]

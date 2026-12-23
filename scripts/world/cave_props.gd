@@ -19,6 +19,11 @@ const HALF: float = 0.5
 const LEVER_UP: float = deg_to_rad(13.5)
 const LEVER_DOWN: float = deg_to_rad(166.5)
 const PLAIN_LEVER_LEAN: float = deg_to_rad(35.0)
+## The classic look's other puzzle boxes, used: this much lower and darker.
+const PLAIN_PRESSED: Array[String] = ["plate", "switch", "keypad", "jack"]
+const PLAIN_SINK_M: float = 0.04
+const PLAIN_DARKEN: float = 0.55
+const AT_REST: StringName = &"cave_prop_at_rest"
 const VALVE_LEAN: float = PI / 4.0
 const WINCH_TURN: float = deg_to_rad(70.0)
 const COVER_OPEN: float = -1.9
@@ -155,6 +160,8 @@ static func _pose(prop: Node3D, state: float) -> void:
 	if not is_model(prop):
 		if id == "lever":
 			prop.rotation.x = PLAIN_LEVER_LEAN * state
+		elif id in PLAIN_PRESSED:
+			_press_box(prop.get_child(0) as MeshInstance3D, state)
 		return
 	var used: bool = state > HALF
 	match id:
@@ -199,6 +206,17 @@ static func _pose(prop: Node3D, state: float) -> void:
 			_part(prop, "Lock").position = _CACHE_LOCK_OPEN if used else _CACHE_LOCK_SHUT
 			_part(prop, "Lock").rotation.x = PI / 2.0 if used else 0.0
 			_part(prop, "Inside").visible = used
+
+
+## The box's material is shared by color, so it gets one of its own before it is darkened.
+static func _press_box(slab: MeshInstance3D, state: float) -> void:
+	if not slab.has_meta(AT_REST):
+		var color: Color = (slab.material_override as StandardMaterial3D).albedo_color
+		slab.material_override = TunnelLook.flat_mat_unique(color)
+		slab.set_meta(AT_REST, [slab.position.y, color])
+	var rest: Array = slab.get_meta(AT_REST)
+	slab.position.y = rest[0] - PLAIN_SINK_M * state
+	(slab.material_override as StandardMaterial3D).albedo_color = (rest[1] as Color).darkened(PLAIN_DARKEN * state)
 
 
 static func _part(prop: Node3D, called: String) -> Node3D:
