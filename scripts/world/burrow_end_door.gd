@@ -118,7 +118,10 @@ static func build() -> BurrowEndDoor:
 	root._lamp = _hang_lamp(house)
 	_sign(house)
 	root._solid(house, HOUSE_SIZE)
-	root.add_child(TunnelLook.label(BurrowCase.line("map_label"), house.position + Vector3.UP * 4.2, LavaHubProps.CYAN))
+	var name_tag: Label3D = TunnelLook.label(BurrowCase.line("map_label"), house.position + Vector3.UP * 4.2, LavaHubProps.CYAN)
+	name_tag.outline_render_priority = 1  # Both after the glass roof, or the panes cover half the letters.
+	name_tag.render_priority = 2
+	root.add_child(name_tag)
 	if not CuteLook.enabled():
 		_path(root)  # The cute look draws it into the ground with the other paths (DrawnPaths.strokes).
 	return root
@@ -187,10 +190,11 @@ static func _door(house: Node3D) -> void:
 	_block(door, Vector3(0.1, 0.1, 0.12), Vector3(0.44, 1.0, -0.2), SAND)
 
 
+## On the ridge over the door: the game's camera sees the house from behind, so a lamp beside the door is hidden.
 static func _hang_lamp(house: Node3D) -> MeshInstance3D:
-	var lamp: Node3D = _named(house, "Lamp", Vector3(1.3, 1.9, FRONT_Z - 0.3))
-	_block(lamp, Vector3(0.08, 0.08, 0.4), Vector3(0, 0.26, 0.15), WOOD)
-	var bulb: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(0.2), Vector3.ZERO, TunnelLook.flat_mat(LAMP_OUT))
+	var lamp: Node3D = _named(house, "Lamp", Vector3(0, 3.85, FRONT_Z + 0.1))
+	_block(lamp, Vector3(0.1, 0.6, 0.1), Vector3(0, -0.45, 0), WOOD)
+	var bulb: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(0.32), Vector3.ZERO, TunnelLook.flat_mat(LAMP_OUT))
 	bulb.name = "Bulb"
 	lamp.add_child(bulb)
 	return bulb
