@@ -173,13 +173,14 @@ func _zone_press(panel: LongRecalUI, how: String, at: Vector2) -> void:
 
 func _zone_answers(panel: LongRecalUI, host: Node) -> String:
 	for how: String in ["key", "pad", "mouse"]:
-		for reply: String in ["held", "up", "down"]:
+		for reply: String in ["held", "count", "master", "already_up", "already_down", "up", "down"]:
 			host.burrow_end_state = BurrowCase.clean()
 			host.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
-			if reply == "down":
+			if reply in ["down", "already_down"]:
 				host.burrow_end_state["sign"] = Recal.today()
 				host.burrow_end_state["rogue_mornings"] = 0
 			host.audit_held_day = Recal.today() if reply == "held" else 0
+			host.master_audit["status"] = "booked" if reply == "master" else ""
 			GameState.burrow_end_state = host.burrow_end_state.duplicate(true)
 			GameState.burrow_end_changed.emit()
 			panel.open()
@@ -196,9 +197,19 @@ func _zone_answers(panel: LongRecalUI, host: Node) -> String:
 				return "Yes must have a fixed separate spot."
 			yes.grab_focus()
 			var at: Vector2 = yes.get_global_rect().get_center()
+			# The host may change before the guest sees the next update.
+			match reply:
+				"count":
+					host.burrow_end_state["rogue_mornings"] = 4
+				"already_up":
+					host.burrow_end_state["sign"] = Recal.today()
+					host.burrow_end_state["rogue_mornings"] = 0
+				"already_down":
+					host.burrow_end_state["sign"] = 0
 			await _zone_press(panel, how, at)
 			var message: String = panel._note.text
-			if message != PlayerText.glue(ZoneSign.line(reply)) or not panel.button_for("zone_yes").disabled:
+			var expected: String = ZoneSign.line(reply) % [4, ZoneSign.MORNINGS] if reply == "count" else ZoneSign.line(reply)
+			if message != PlayerText.glue(expected) or not panel.button_for("zone_yes").disabled:
 				return "%s: wrong answer or live Yes: %s." % [reply, message]
 			var book: Dictionary = host.burrow_end_state.duplicate(true)
 			await _zone_press(panel, how, at)
@@ -258,6 +269,14 @@ func test_sign_friend_change_and_layout() -> String:
 			await _frames()
 			if not panel.button_for("zone_yes").disabled or panel._note.text != ZoneSign.line("friend"):
 				why = "The friend's sign must disarm Yes."
+				break
+			panel.button_for("zone").pressed.emit()
+			await _frames()
+			GameState.burrow_end_state["sign"] = 0
+			GameState.burrow_end_changed.emit()
+			await _frames()
+			if not panel.button_for("zone_yes").disabled or panel._note.text != ZoneSign.line("friend"):
+				why = "A friend taking it down must disarm Yes."
 				break
 			if not panel.get_viewport_rect().encloses(panel._panel.get_global_rect()):
 				why = "The panel does not fit at %s." % factor
