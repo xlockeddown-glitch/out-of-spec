@@ -65,3 +65,23 @@ func test_hush_cancels_a_pending_close() -> String:
 		problem = "An empty screen frame changed the sounds."
 	sounds.free()
 	return problem
+
+
+func test_picker_offer_until_apply() -> String:
+	var gs: Node = GameStateScript.new()
+	gs.build_registry()
+	gs.local_player_id = "player_2"
+	var checks: Array[bool] = [PickerUI.should_offer_for_guest(gs, true)]
+	gs.player_loadouts[gs.local_player_id] = {"name": "", "parts": {}}
+	checks.append(PickerUI.should_offer_for_guest(gs, true))
+	checks.append(not PickerUI.should_offer_for_guest(gs, false))
+	gs.player_loadouts[gs.local_player_id]["name"] = "Quill"
+	checks.append(not PickerUI.should_offer_for_guest(gs, true))
+	gs.player_loadouts[gs.local_player_id]["name"] = ""
+	gs.player_loadouts[gs.local_player_id]["parts"] = {Loadout.HEAD: &"sun_brim_hat"}
+	checks.append(not PickerUI.should_offer_for_guest(gs, true))
+	gs.player_loadouts.clear()
+	checks.append(gs.set_loadout("", Loadout.encode({Loadout.HEAD: &"sun_brim_hat"})) == "")
+	checks.append(not PickerUI.should_offer_for_guest(gs, true))
+	gs.free()
+	return "" if not checks.has(false) else "Picker offer checks: %s" % [checks]

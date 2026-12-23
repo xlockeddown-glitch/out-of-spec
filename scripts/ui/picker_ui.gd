@@ -39,9 +39,12 @@ const BODY_SEPARATION: int = 14
 static var offer_next: bool = false
 
 
-## True when a guest has joined a farm whose synced loadouts have no entry for this player.
+## True when a guest has joined a farm without having applied a loadout.
 static func should_offer_for_guest(farm: Node = GameState, is_guest: bool = FarmCommands.guest) -> bool:
-	return is_guest and farm.local_player_id != "" and not farm.player_loadouts.has(farm.local_player_id)
+	if not is_guest or farm.local_player_id == "":
+		return false
+	var entry: Dictionary = farm.player_loadouts.get(farm.local_player_id, {})
+	return entry.get("name", "") == "" and entry.get("parts", {}).is_empty()
 
 var _parts: Dictionary = {}
 var _coat_color: String = ""
