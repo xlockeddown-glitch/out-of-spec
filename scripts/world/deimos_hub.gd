@@ -50,6 +50,7 @@ var _cache_padlock: Node3D
 var _cache_trim_lock: Node3D
 var _cache_lid_shut: Node3D
 var _cache_open_group: Node3D
+var _cache_art: Node3D
 var _cache_day: int = -1
 
 
@@ -350,6 +351,15 @@ func _make_cache() -> Inspectable:
 			part.position = Vector3(0.65, 0.72, -0.85)
 		elif part.position.z > 0.4:
 			_cache_trim_lock = part
+	_cache_art = CaveProps.model("moon_cache")
+	if _cache_art != null:
+		# The boxes keep their names, colliders and shut or open state; the model is what is seen.
+		var boxes: Array[Node] = [get_node("CrateA"), get_node("CrateB"), get_node("CrateC"), _cache_padlock, _cache_lid_shut]
+		for old: Node in boxes + _cache_open_group.get_children() + trim.get_children():
+			CaveProps.undraw(old)
+		_cache_art.name = &"CacheArt"
+		_cache_art.position = at
+		add_child(_cache_art)
 	var click: Inspectable = get_node("CacheSign") as Inspectable
 	_clickable(click, at + Vector3(0.0, 0.9, 0.0), Vector3(3.2, 2.0, 2.4), "", VERB_LOOK, _can_prompt_cache)
 	return click
@@ -372,6 +382,7 @@ func _refresh_cache() -> void:
 		_cache_lid_shut.visible = not opened
 	if _cache_open_group != null:
 		_cache_open_group.visible = opened
+	CaveProps.set_state(_cache_art, float(opened))
 	if cache_click == null:
 		return
 	cache_click.verb = VERB_OPEN if not opened and GameState.has_kestrel_proof(GameState.local_player_id) else VERB_LOOK

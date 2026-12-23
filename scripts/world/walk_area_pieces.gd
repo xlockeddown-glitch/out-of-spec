@@ -20,6 +20,8 @@ var clicks: Dictionary = {}
 var _beam: Node3D
 var _planks: Dictionary = {}
 var _noses: Dictionary = {}
+## Piece id -> the prop drawn for it, which shows how the piece stands.
+var _shown: Dictionary[String, Node3D] = {}
 var _beam_key: String = ""
 var _thaw_busy: bool = false
 var _thaw_refused: Dictionary = {}
@@ -55,11 +57,18 @@ func build(root: Node3D) -> void:
 		nodes[id] = prop
 		match str(piece["kind"]):
 			"heater":
-				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.5, 0.6)), Vector3(0.0, 0.25, 0.0), TunnelLook.flat_mat(HEATER_COLOR)))
+				var look: Node3D = CaveProps.build("heater", Vector3.ZERO, Vector3(0.6, 0.5, 0.6), HEATER_COLOR)
+				prop.add_child(look)
+				_shown[id] = look
 				prop.add_child(TunnelLook.label("HEATER", Vector3(0.0, 1.1, 0.0), HEATER_COLOR))
 				clicks[id] = scene._click(at, "Heater: press %s to pick it up." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
 			"lamp":
-				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.8, 0.5)), Vector3(0.0, 0.4, 0.0), TunnelLook.flat_mat(LAMP_COLOR)))
+				var look: Node3D = CaveProps.build("beam_lamp", Vector3.ZERO, Vector3(0.5, 0.8, 0.5), LAMP_COLOR)
+				prop.add_child(look)
+				_shown[id] = look
+				var way: Vector2i = WalkAreaState.DIRS[int(piece["dir"])]
+				if CaveProps.is_model(look):
+					look.rotation.y = atan2(way.x, way.y)
 				prop.add_child(TunnelLook.label("LAMP", Vector3(0.0, 1.3, 0.0), LAMP_COLOR))
 				var glow := OmniLight3D.new()
 				glow.position = Vector3(0.0, 0.9, 0.0)
@@ -67,35 +76,49 @@ func build(root: Node3D) -> void:
 				glow.omni_range = 4.0
 				prop.add_child(glow)
 			"mirror":
-				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.9, 0.5)), Vector3(0.0, 0.45, 0.0), TunnelLook.flat_mat(MIRROR_COLOR)))
+				var look: Node3D = CaveProps.build("mirror", Vector3.ZERO, Vector3(0.5, 0.9, 0.5), MIRROR_COLOR)
+				prop.add_child(look)
+				_shown[id] = look
 				prop.add_child(TunnelLook.label("MIRROR", Vector3(0.0, 1.5, 0.0), MIRROR_COLOR))
 				var nose: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.3, 0.3, 0.3)), Vector3(0.0, 1.0, 0.0), TunnelLook.flat_mat(LAMP_COLOR))
 				prop.add_child(nose)
 				_noses[id] = nose
+				if CaveProps.is_model(look):
+					CaveProps.undraw(nose)
 				clicks[id] = scene._click(at, "Mirror: press %s to turn it." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
 			"receiver":
-				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 0.7, 0.7)), Vector3(0.0, 0.35, 0.0), TunnelLook.flat_mat(RECEIVER_COLOR)))
+				var look: Node3D = CaveProps.build("receiver", Vector3.ZERO, Vector3(0.7, 0.7, 0.7), RECEIVER_COLOR)
+				prop.add_child(look)
+				_shown[id] = look
 				prop.add_child(TunnelLook.label("RECEIVER", Vector3(0.0, 1.2, 0.0), RECEIVER_COLOR))
 			"ladder":
-				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.9, 0.12, 0.9)), Vector3(0.0, 0.06, 0.0), TunnelLook.flat_mat(LADDER_COLOR)))
+				var look: Node3D = CaveProps.build("drop_ladder", Vector3.ZERO, Vector3(0.9, 0.12, 0.9), LADDER_COLOR)
+				prop.add_child(look)
+				_shown[id] = look
 				prop.add_child(TunnelLook.label("LADDER (raised)", Vector3(0.0, 1.4, 0.0), LADDER_COLOR))
 				clicks[id] = scene._click(at, "Ladder: press %s to let it down." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
-				_build_planks(root, id, piece, LADDER_COLOR, 0.2)
+				_build_planks(root, id, piece, "rungs", LADDER_COLOR, 0.2)
 			"winch":
-				prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 0.9, 0.7)), Vector3(0.0, 0.45, 0.0), TunnelLook.flat_mat(WINCH_COLOR)))
+				var look: Node3D = CaveProps.build("winch", Vector3.ZERO, Vector3(0.7, 0.9, 0.7), WINCH_COLOR)
+				prop.add_child(look)
+				_shown[id] = look
 				prop.add_child(TunnelLook.label("WINCH", Vector3(0.0, 1.5, 0.0), WINCH_COLOR))
 				clicks[id] = scene._click(at, "Winch: press %s to crank it." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
-				_build_planks(root, id, piece, WINCH_COLOR, 0.08)
+				_build_planks(root, id, piece, "bridge", WINCH_COLOR, 0.08)
 	refresh()
 
 
 ## What a solved piece lays over its ledge cells: planks (the bridge) or rungs (the ladder).
-func _build_planks(root: Node3D, id: String, piece: Dictionary, color: Color, height: float) -> void:
+func _build_planks(root: Node3D, id: String, piece: Dictionary, look: String, color: Color, height: float) -> void:
 	var holder := Node3D.new()
 	holder.name = "Planks_" + id
 	for cell: Vector2i in piece.get("covers", []):
 		var at: Vector3 = _area().cell_to_world(cell)
-		holder.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.9, height, WalkArea.CELL_M * 0.9)), at + Vector3(0.0, height / 2.0, 0.0), TunnelLook.flat_mat(color)))
+		var laid: Node3D = CaveProps.build(look, at, Vector3(WalkArea.CELL_M * 0.9, height, WalkArea.CELL_M * 0.9), color)
+		var out: Vector2i = (cell - (piece["cell"] as Vector2i)).abs()
+		if CaveProps.is_model(laid) and out.x > out.y:
+			laid.rotation.y = PI / 2.0  # It runs out from the piece that lays it.
+		holder.add_child(laid)
 	root.add_child(holder)
 	_planks[id] = holder
 
@@ -147,12 +170,16 @@ func refresh() -> void:
 			"heater":
 				(nodes[id] as Node3D).visible = not state.carrying
 				(clicks[id] as Clickable).enabled = not state.carrying
+			"receiver":
+				CaveProps.set_state(_shown[id], float(id in state.solved))
 			"ladder", "winch":
 				var done: bool = id in state.solved
+				CaveProps.set_state(_shown[id], float(done) if piece["kind"] == "ladder" else float(int(piece.get("turns", WalkAreaState.WINCH_TURNS)) - state.winch_turns_left(id)))
 				(clicks[id] as Clickable).enabled = not done
 				(clicks[id] as Clickable).collision_layer = 0 if done else 8
 			"mirror":
 				var way: Vector2i = WalkAreaState.DIRS[state.mirror_turn(id)]
+				CaveProps.set_state(_shown[id], float(state.mirror_turn(id)))
 				(_noses[id] as Node3D).position = Vector3(float(way.x) * 0.5, 1.0, float(way.y) * 0.5)
 	for child: Node in _beam.get_children():
 		child.queue_free()

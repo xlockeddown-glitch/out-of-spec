@@ -43,6 +43,11 @@ const PROP_COLORS: Dictionary = {
 	"console": Color(0.20, 0.25, 0.32), "rubble": Color(0.40, 0.33, 0.28), "crate": Color(0.55, 0.45, 0.30),
 }
 ## Prop sizes, m [PLACEHOLDER]: visual only, they never block.
+## Slice 502: the prop each labelled mechanism is drawn with, and how far it is scaled to its old box.
+const PIECE_PROPS: Dictionary = {"socket": "breaker", "block": "sled", "valve": "valve", "keypad": "keypad", "note": "log"}
+const PIECE_SCALE: Dictionary = {"socket": 0.82, "note": 0.87}
+## Where the fan's sign sits on its switch.
+const FAN_BADGE_AT := Vector3(0.0, 1.0, -0.10)
 const PROP_SIZES: Dictionary = {
 	"bunk": Vector3(1.8, 0.7, 0.9), "bench": Vector3(1.6, 0.9, 0.7), "planter": Vector3(1.4, 0.5, 1.4),
 	"console": Vector3(1.4, 1.1, 0.6), "rubble": Vector3(1.0, 0.4, 0.8), "crate": Vector3(0.8, 0.8, 0.8),
@@ -67,6 +72,12 @@ var camera: IsoCamera
 var stamina := Stamina.new()
 var lever_clicks: Dictionary = {}
 var cache_clicks: Dictionary = {}
+## Slice 502: the props that show a saved state, by id; `puzzle_nodes` holds {"node", "door"}, used once
+## the door they work is open.
+var lever_nodes: Dictionary[String, Node3D] = {}
+var valve_nodes: Dictionary[String, Node3D] = {}
+var bulkhead_nodes: Dictionary[String, Node3D] = {}
+var puzzle_nodes: Array[Dictionary] = []
 var cache_nodes: Dictionary = {}
 var deposit_clicks: Dictionary = {}
 var door_bodies: Dictionary = {}
@@ -417,6 +428,7 @@ func refresh() -> void:
 		var piece := area.piece_in(piece_id)
 		var at := area.cell_to_world(state.piece_cell(piece))
 		piece_nodes[piece_id].position = at
+		CaveProps.set_state(piece_nodes[piece_id], _piece_done(piece))
 		piece_clicks[piece_id].position = at + Vector3.UP
 	for cache_id: String in cache_nodes:
 		var gone: bool = state.is_looted(cache_id)
@@ -424,15 +436,23 @@ func refresh() -> void:
 		var click: Clickable = cache_clicks[cache_id]
 		click.enabled = not gone
 		click.collision_layer = 0 if gone else 8
+	for lever_id: String in lever_nodes:
+		CaveProps.set_state(lever_nodes[lever_id], float(lever_id in state.levers))
+	for puzzle: Dictionary in puzzle_nodes:
+		CaveProps.set_state(puzzle["node"], float(state.door_open(str(puzzle["door"]))))
 	for breaker_id: String in breaker_nodes:
 		var on: bool = state.is_thrown(breaker_id)
+		CaveProps.set_state(breaker_nodes[breaker_id], float(on))
 		(breaker_nodes[breaker_id] as MeshInstance3D).material_override = _mat(BREAKER_ON_COLOR if on else BREAKER_OFF_COLOR)
 	for bulkhead_id: String in bulkhead_labels:
 		var presses: int = int(area.bulkhead_in(bulkhead_id)["presses"])
 		var label: Label3D = bulkhead_labels[bulkhead_id]
+		var heaved: float = 1.0 if state.bulkhead_open(bulkhead_id) else float(state.presses_on(bulkhead_id)) / presses
+		CaveProps.set_state(bulkhead_nodes[bulkhead_id], heaved)
 		label.text = "BULKHEAD: OPEN" if state.bulkhead_open(bulkhead_id) else "JAMMED %d/%d" % [state.presses_on(bulkhead_id), presses]
 	for log_id: String in log_nodes:
 		var read: bool = log_id in state.logs
+		CaveProps.set_state(log_nodes[log_id], float(read))
 		(log_nodes[log_id] as MeshInstance3D).material_override = _mat(LOG_COLOR.darkened(0.5) if read else LOG_COLOR)
 	var day := floori(GameClock.elapsed_days)
 	for node: Dictionary in area.nodes:
@@ -978,28 +998,28 @@ func _build_puzzle_props() -> void:
 		_root.add_child(TunnelLook.label(str(level["name"]), area.cell_to_world(Vector2i(area.width() / 2, int(level["rows_from"]) + 1)) + Vector3(0.0, 2.0, 0.0), level["tint"]))
 	for ladder: Dictionary in area.ladders:
 		var at: Vector3 = area.cell_to_world(ladder["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.7, 2.2, 0.15)), at + Vector3(0.0, 1.1, 0.0), TunnelLook.flat_mat(PUZZLE_COLOR)))
+		_place("ladder", ladder["cell"], Vector3(0.7, 2.2, 0.15), PUZZLE_COLOR)
 		_root.add_child(TunnelLook.label("LADDER", at + Vector3(0.0, 2.6, 0.0), PUZZLE_COLOR))
 		_click(at, "Ladder: press %s. %s" % [Controls.prompt(&"interact"), str(ladder["text"])], _on_ladder.bind(str(ladder["id"])), "ladder:" + str(ladder["id"]))
 	for refill: Dictionary in area.refills:
 		var at: Vector3 = area.cell_to_world(refill["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.6, 1.2, 0.6)), at + Vector3(0.0, 0.6, 0.0), TunnelLook.flat_mat(AIR_COLOR)))
+		_place("air_tank", refill["cell"], Vector3(0.6, 1.2, 0.6), AIR_COLOR)
 		_root.add_child(TunnelLook.label("AIR", at + Vector3(0.0, 1.7, 0.0), AIR_COLOR))
 		_click(at, "Air station: press %s to refill your air (a few times a visit)." % Controls.prompt(&"interact"), _on_refill.bind(str(refill["id"])), "refill:" + str(refill["id"]))
 	for valve: Dictionary in area.valves:
 		var at: Vector3 = area.cell_to_world(valve["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.8, 0.5)), at + Vector3(0.0, 0.4, 0.0), TunnelLook.flat_mat(PUZZLE_COLOR)))
+		valve_nodes[str(valve["id"])] = _place("valve", valve["cell"], Vector3(0.5, 0.8, 0.5), PUZZLE_COLOR)
 		var tag: Label3D = TunnelLook.label("VALVE", at + Vector3(0.0, 1.4, 0.0), PUZZLE_COLOR)
 		_root.add_child(tag)
 		valve_labels[str(valve["id"])] = tag
 		_click(at, "Steam valve: press %s to turn it one step." % Controls.prompt(&"interact"), _on_valve.bind(str(valve["id"])), "valve:" + str(valve["id"]))
 	for plate: Dictionary in area.plates:
 		var at: Vector3 = area.cell_to_world(plate["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.06, 1.4)), at + Vector3(0.0, 0.03, 0.0), TunnelLook.flat_mat(PLATE_COLOR)))
+		puzzle_nodes.append({"node": _place("plate", plate["cell"], Vector3(1.4, 0.06, 1.4), PLATE_COLOR), "door": _plate_door(plate["id"])})
 		_root.add_child(TunnelLook.label("PLATE", at + Vector3(0.0, 0.8, 0.0), PLATE_COLOR))
 	for pulled: Dictionary in area.pair_switches:
 		var at: Vector3 = area.cell_to_world(pulled["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), TunnelLook.flat_mat(SWITCH_COLOR)))
+		puzzle_nodes.append({"node": _place("switch", pulled["cell"], Vector3(0.3, 1.0, 0.3), SWITCH_COLOR), "door": pulled["door"]})
 		_root.add_child(TunnelLook.label("SWITCH", at + Vector3(0.0, 1.6, 0.0), SWITCH_COLOR))
 		_click(at, "Switch: press %s. Hold both at once (%d s)." % [Controls.prompt(&"interact"), int(WalkPuzzles.HOLD_S)], _on_switch.bind(str(pulled["id"])), "switch:" + str(pulled["id"]))
 
@@ -1007,7 +1027,44 @@ func _build_puzzle_props() -> void:
 ## Valve readings follow the saved positions.
 func _refresh_valves() -> void:
 	for valve_id: String in valve_labels:
-		(valve_labels[valve_id] as Label3D).text = "VALVE %d/%d" % [int(state.valve_pos.get(valve_id, 0)), int(area.valve_in(valve_id)["states"]) - 1]
+		var turned: int = int(state.valve_pos.get(valve_id, 0))
+		var steps: int = int(area.valve_in(valve_id)["states"])
+		(valve_labels[valve_id] as Label3D).text = "VALVE %d/%d" % [turned, steps - 1]
+		CaveProps.set_state(valve_nodes[valve_id], float(turned) / steps)
+
+
+## One prop on the floor of `cell`. A modelled one turns its face to the open side it is seen from.
+func _place(id: String, cell: Vector2i, size: Vector3, color: Color, middle_m: float = -1.0) -> Node3D:
+	var prop: Node3D = CaveProps.build(id, area.cell_to_world(cell), size, color, middle_m)
+	prop.rotation.y = _face(cell, prop)
+	_root.add_child(prop)
+	return prop
+
+
+## The camera sees a prop's south and east sides. With a wall to the south, the face goes east.
+func _face(cell: Vector2i, prop: Node3D) -> float:
+	var hidden: bool = area.char_at(cell + Vector2i.DOWN) == WalkArea.WALL and area.char_at(cell + Vector2i.RIGHT) != WalkArea.WALL
+	return PI / 2.0 if hidden and CaveProps.is_model(prop) else 0.0
+
+
+## The door a plate's row opens. Its plates stay down once it has.
+func _plate_door(plate_id: String) -> String:
+	for row: Dictionary in area.plate_doors:
+		if plate_id in row["sequence"]:
+			return str(row["door"])
+	return ""
+
+
+## How a labelled mechanism stands: 1 once it has done its work, and for a valve in a row once it has
+## been turned in its place.
+func _piece_done(piece: Dictionary) -> float:
+	var door: String = str(piece.get("door", ""))
+	if door == "":
+		return 0.0
+	var done: bool = state.door_open(door)
+	if piece.kind == "valve":
+		return 0.5 if done or int(state.progress.get(door, 0)) > int(piece.order) else 0.0
+	return float(done)
 
 
 ## XP for what no command tells the host: levels, cells, air refills and the map. What a command solves is
@@ -1199,16 +1256,28 @@ func _build_props() -> void:
 			continue
 		var at := area.cell_to_world(state.piece_cell(piece))
 		var accent: Color = area.theme.get("accent", CACHE_COLOR)
+		var size := Vector3(0.9, 0.8, 0.8) if piece.kind == "block" else Vector3(0.5, 0.8, 0.35)
 		var prop := Node3D.new()
 		prop.position = at
-		var size := Vector3(0.9, 0.8, 0.8) if piece.kind == "block" else Vector3(0.5, 0.8, 0.35)
-		prop.add_child(TunnelLook.part(TunnelLook.box(size), Vector3.UP * 0.4, TunnelLook.flat_mat(accent)))
+		var look: Node3D = CaveProps.build(PIECE_PROPS.get(piece.kind, ""), Vector3.ZERO, size, accent)
+		if CaveProps.is_model(look):
+			look.scale = Vector3.ONE * float(PIECE_SCALE.get(piece.kind, 1.0))
+			look.rotation.y = _face(piece.cell, look) if piece.kind != "block" else 0.0
+		prop.add_child(look)
 		prop.add_child(TunnelLook.label(piece.label, Vector3.UP * 1.4, accent))
 		_root.add_child(prop)
 		piece_nodes[piece.id] = prop
 		piece_clicks[piece.id] = _click(at, piece.label, _on_piece.bind(piece), "piece:" + str(piece.id))
 		if piece.kind == "block":
 			var pad := area.cell_to_world(piece.pad)
+			var bay: Node3D = CaveProps.model("sled_pad")
+			if bay != null:
+				bay.position = pad
+				var rail: Node3D = bay.get_node(^"Rail")
+				rail.position = (at - pad) / 2
+				rail.scale.x = absf(pad.x - at.x) + 1
+				_root.add_child(bay)
+				continue
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.09, 1.6)), pad, TunnelLook.flat_mat(accent)))
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(absf(pad.x - at.x) + 1, 0.06, 0.22)), (at + pad) / 2, TunnelLook.flat_mat(accent)))
 	VentLook.equipment(_root, area)
@@ -1225,15 +1294,26 @@ func _build_props() -> void:
 		if door.get("look", "") == "fan":
 			VentLook.fan(body)
 		else:
-			body.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M * 0.4)), Vector3.ZERO, TunnelLook.flat_mat(Color(0.7, 0.88, 1.0) if str(door.get("kind", "")) == "frozen" else DOOR_COLOR)))
-			if str(door.get("kind", "")) == "frozen":
+			var frozen: bool = str(door.get("kind", "")) == "frozen"
+			var leaf: Node3D = CaveProps.build("door", Vector3.DOWN * WalkArea.WALL_H_M / 2.0, Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M * 0.4), Color(0.7, 0.88, 1.0) if frozen else DOOR_COLOR)
+			CaveProps.set_state(leaf, float(frozen))
+			if CaveProps.is_model(leaf) and area.char_at(door["cell"] + Vector2i.UP) == WalkArea.WALL and area.char_at(door["cell"] + Vector2i.DOWN) == WalkArea.WALL:
+				leaf.rotation.y = PI / 2.0  # Across the passage, from wall to wall.
+			body.add_child(leaf)
+			if frozen:
 				body.add_child(TunnelLook.label("FROZEN", Vector3(0.0, 1.4, 0.0), Color(0.7, 0.88, 1.0)))
 		_root.add_child(body)
 		door_bodies[str(door["id"])] = body
 	for lever: Dictionary in area.levers:
 		var at: Vector3 = area.cell_to_world(lever["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), TunnelLook.flat_mat(LEVER_COLOR)))
+		var handle: Node3D = _place("lever", lever["cell"], Vector3(0.3, 1.0, 0.3), LEVER_COLOR)
+		lever_nodes[str(lever["id"])] = handle
 		var fan: bool = _is_fan(lever.door)
+		var badge: Node3D = CaveProps.model("fan_badge") if fan and CaveProps.is_model(handle) else null
+		if badge != null:
+			badge.name = &"FanBadge"
+			badge.position = FAN_BADGE_AT
+			handle.add_child(badge)
 		var hint: String = "Fan switch: press %s to shut the fan off" if fan else "Lever: press %s to pull it."
 		_root.add_child(TunnelLook.label("FAN SWITCH" if fan else "LEVER", at + Vector3(0.0, 1.6, 0.0), LEVER_COLOR))
 		lever_clicks[str(lever["id"])] = _click(at, hint % Controls.prompt(&"interact"), _on_lever.bind(str(lever["id"])), "lever:" + str(lever["id"]))
@@ -1253,9 +1333,8 @@ func _build_props() -> void:
 		deposit_clicks[node.id] = click
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
-		var prop := Node3D.new()
-		prop.position = at
-		prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.9, 0.6, 0.6)), Vector3(0.0, 0.3, 0.0), TunnelLook.flat_mat(CACHE_COLOR)))
+		var prop: Node3D = CaveProps.build(CaveProps.variant("cache", cache["cell"]), at, Vector3(0.9, 0.6, 0.6), CACHE_COLOR)
+		prop.rotation.y = _face(cache["cell"], prop)
 		prop.add_child(TunnelLook.label(cache.get("label", "CACHE"), Vector3(0.0, 1.2, 0.0), CACHE_COLOR))
 		_root.add_child(prop)
 		cache_nodes[str(cache["id"])] = prop
@@ -1340,16 +1419,18 @@ func _build_ruin_props() -> void:
 		var box: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.6, 0.9, 0.3)), at + Vector3(0.0, 0.9, 0.0), _mat(BREAKER_OFF_COLOR))
 		_root.add_child(box)
 		breaker_nodes[str(breaker["id"])] = box
+		if CaveProps.cover(box, "breaker", Vector3.DOWN * 0.9):
+			box.rotation.y = _face(breaker["cell"], box.get_node(NodePath(CaveProps.ART)) as Node3D)
 		_root.add_child(TunnelLook.label("BREAKER: " + str(breaker["id"]).to_upper(), at + Vector3(0.0, 1.8, 0.0), BREAKER_ON_COLOR))
 		_click(at, "Breaker: press %s to throw it." % press, _on_breaker.bind(str(breaker["id"])), "breaker:" + str(breaker["id"]))
 	for keypad: Dictionary in area.keypads:
 		var at: Vector3 = area.cell_to_world(keypad["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.4, 0.5, 0.2)), at + Vector3(0.0, 1.1, 0.0), _mat(KEYPAD_COLOR)))
+		puzzle_nodes.append({"node": _place("keypad", keypad["cell"], Vector3(0.4, 0.5, 0.2), KEYPAD_COLOR, 1.1), "door": keypad["door"]})
 		_root.add_child(TunnelLook.label("KEYPAD", at + Vector3(0.0, 1.7, 0.0), KEYPAD_COLOR))
 		_click(at, "Keypad: press %s to enter a code." % press, _on_keypad.bind(str(keypad["id"])), "keypad:" + str(keypad["id"]))
 	for bulkhead: Dictionary in area.bulkheads:
 		var at: Vector3 = area.cell_to_world(bulkhead["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.3, 1.0, 0.3)), at + Vector3(0.0, 0.5, 0.0), _mat(BULKHEAD_COLOR)))
+		bulkhead_nodes[str(bulkhead["id"])] = _place("jack", bulkhead["cell"], Vector3(0.3, 1.0, 0.3), BULKHEAD_COLOR)
 		var label: Label3D = TunnelLook.label("JAMMED", at + Vector3(0.0, 1.6, 0.0), BULKHEAD_COLOR.lightened(0.3))
 		_root.add_child(label)
 		bulkhead_labels[str(bulkhead["id"])] = label
@@ -1358,7 +1439,10 @@ func _build_ruin_props() -> void:
 		var at: Vector3 = area.cell_to_world(entry["cell"])
 		var slate: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.5, 0.08, 0.4)), at + Vector3(0.0, 0.8, 0.0), _mat(LOG_COLOR))
 		_root.add_child(slate)
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.2, 0.76, 0.2)), at + Vector3(0.0, 0.38, 0.0), _mat(WALL_COLOR)))
+		if CaveProps.cover(slate, "log", Vector3.DOWN * 0.8):
+			slate.rotation.y = _face(entry["cell"], slate.get_node(NodePath(CaveProps.ART)) as Node3D)
+		else:
+			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.2, 0.76, 0.2)), at + Vector3(0.0, 0.38, 0.0), _mat(WALL_COLOR)))
 		log_nodes[str(entry["id"])] = slate
 		_click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])), "log:" + str(entry["id"]))
 	for stair: Dictionary in area.stairs:
@@ -1374,7 +1458,7 @@ func _build_ruin_props() -> void:
 		if not PROP_SIZES.has(kind):
 			continue
 		var size: Vector3 = PROP_SIZES[kind]
-		_root.add_child(TunnelLook.part(TunnelLook.box(size), area.cell_to_world(piece["cell"]) + Vector3(0.0, size.y / 2.0, 0.0), _mat(PROP_COLORS[kind])))
+		_root.add_child(CaveProps.build(CaveProps.variant(kind, piece["cell"]) if kind == "crate" else kind, area.cell_to_world(piece["cell"]), size, PROP_COLORS[kind]))
 
 
 func _click(at: Vector3, hint: String, on_click: Callable, target_key: String = "", check_reach: bool = false) -> Clickable:
