@@ -71,6 +71,7 @@ var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _cup: Node3D
 var _knitting: bool = false
+var _modelled: bool = false
 var _hip_m: float = 3.0 * V
 var _icon: Sprite3D
 var _mood: String = ""
@@ -132,6 +133,8 @@ func advance(delta: float) -> void:
 			spread = 2.05
 			lift += 0.11 * absf(sin(_time * 6.0))
 	_upper.position.y = _hip_m + lift
+	if _modelled:
+		CastArt.blink(_head, _time)
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
@@ -242,6 +245,11 @@ func _build() -> void:
 	_body = _joint(self, "Body", Vector3.ZERO)
 	_upper = _joint(_body, "Upper", Vector3(0, 3, 0))
 	_head = _joint(_upper, "Head", Vector3(0, 2.2, 0))
+	if CastArt.has(npc_id):  # slices 464 and 465: a modelled body, as good as the player's own.
+		_hip_m = CastArt.build(npc_id, _body, _upper, _head, _arms, _legs)
+		_modelled = true
+		_cup = _arms[0].get_node_or_null("Teacup")
+		return
 	if npc_id == "nana":  # slice 462: round all over in the cute look, so she is built apart.
 		_nana()
 		return
