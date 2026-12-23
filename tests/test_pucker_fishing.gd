@@ -500,3 +500,98 @@ func test_catch_log_opens_the_register_at_the_lake_and_the_log_at_the_river() ->
 				problems.append("Closing the log at %s should lead back to the panel." % spot)
 			ui.free()
 		return "\n".join(problems))
+
+
+func test_the_fixed_released_list_is_what_the_data_releases() -> String:
+	var flagged: Array[String] = []
+	for id: StringName in Fishing.all_species_ids():
+		if Fishing.species(String(id)).get("release", false):
+			flagged.append(String(id))
+	return "" if flagged == Fishing.RELEASED else "The data releases %s, the save checks %s." % [flagged, Fishing.RELEASED]
+
+
+func test_a_saved_trophy_must_be_a_fish_that_is_kept() -> String:
+	var clock: float = GameClock.elapsed_days
+	var gs: State = _farm()
+	var problems: Array[String] = []
+	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
+	for id: String in IDS:
+		for named: bool in [true, false]:  # An older trophy has no catch id.
+			var extra: Dictionary = {"species": id, "length_cm": 20.0, "weight_kg": 0.2, "stars": 2}
+			if named:
+				extra["fish_id"] = "f1"
+			var data: Dictionary = saved.duplicate(true)
+			data["house_state"]["pieces"] = [{"piece": "decor_trophy_mount", "cell": Vector2i.ZERO, "rot": 0, "floor": 0, "by": ME, "extra": extra}]
+			var loaded: State = _farm()
+			var why: String = loaded.farm_from_dict(data)
+			var pieces: int = (loaded.house_state["pieces"] as Array).size()
+			if id in Fishing.RELEASED and (why == "" or pieces != 0):
+				problems.append("Loaded a trophy of %s." % id)
+			if not id in Fishing.RELEASED and (why != "" or pieces != 1):
+				problems.append("Refused a trophy of %s: %s." % [id, why])
+			loaded.free()
+	gs.free()
+	GameClock.elapsed_days = clock
+	return "\n".join(problems)
+
+
+func test_uncommon_and_rare_lake_fish_pay_their_own_xp() -> String:
+	var problems: Array[String] = []
+	for want: Array in [["waterwing_sunfish", "fish_uncommon_pucker_lake", 14], ["parasol_char", "fish_rare_pucker_lake", 50],
+			["blue_hour_trout", "fish_rare_pucker_lake", 50], ["towel_stripe_darter", "", 0]]:
+		var gs: State = _farm()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 482
+		var got: Dictionary = Fishing.reel(gs, ME, {"ok": true, "species": want[0], "spot": LAKE}, 500, rng)
+		var paid: Array[String] = Fishing.xp_sources_for(gs, ME, got, LAKE, true)
+		var total: int = 0
+		for source: String in paid:
+			total += int(DataManager.get_record(&"skills", StringName(source), "xp_sources")["xp"])
+		for source: String in ["fish_uncommon_pucker_lake", "fish_rare_pucker_lake"]:
+			if paid.count(source) != int(source == want[1]):
+				problems.append("%s pays %s." % [want[0], paid])
+		if want[1] != "" and int(DataManager.get_record(&"skills", StringName(want[1]), "xp_sources")["xp"]) != want[2]:
+			problems.append("%s is not worth %d." % [want[1], want[2]])
+		if got["xp"] != total or gs.skill_xp("fishing", ME) != total:
+			problems.append("%s paid %s, not %d." % [want[0], got["xp"], total])
+		gs.free()
+	return "\n".join(problems)
+
+
+func test_the_fish_on_the_line_stays_when_the_lake_changes() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var gs: State = _farm()
+		var walkers: Walkers = Walkers.new()
+		gs.walkers_node = walkers
+		walkers.farm = gs
+		walkers.stand(ME, Vector3(PuckerLook.DOCK_AT.x, 0, PuckerLook.DOCK_AT.y))
+		var problems: Array[String] = []
+		# Cast as the last fish leave open water, reel after, and the other way round.
+		for marks: Array in [["q4", "q5"], ["q4", "q7"], ["q7", "q4"]]:
+			gs.pucker_state["mark"] = marks[0]
+			gs._fish_last_bite.clear()
+			var bite: Dictionary = gs.fish_bite(LAKE, ME)
+			if not bite.get("ok", false):
+				problems.append("No bite at %s: %s." % [marks[0], bite])
+				continue
+			# Whatever was rolled, put a fish on that only the first stage has.
+			var id: String = "bathing_cap_bream" if marks[0] == "q7" else "rustwhisker_mudminnow"
+			if not id in Fishing.eligible(LAKE, 99, Fishing.water(gs, ME, LAKE)):
+				problems.append("%s should bite at %s." % [id, marks[0]])
+			var rolled: String = gs._fish_bites[ME]["species"]
+			for fish: String in [rolled, id]:
+				gs.pucker_state["mark"] = marks[1]
+				if fish == id and id in Fishing.eligible(LAKE, 99, Fishing.water(gs, ME, LAKE)):
+					problems.append("%s should not bite at %s." % [id, marks[1]])
+				var before: int = int(Fishing.log_entry(gs, ME, fish).get("count", 0))
+				gs._fish_bites[ME] = {"ok": true, "spot": LAKE, "species": fish, "t": Time.get_ticks_msec() - Fishing.MIN_REEL_MSEC}
+				var got: Dictionary = gs.fish_reel(700, ME)
+				if not got.get("ok", false) or got.get("species") != fish or got["xp"] <= 0 or gs._fish_bites.has(ME):
+					problems.append("Cast %s at %s, reeled at %s: %s." % [fish, marks[0], marks[1], got])
+				if int(Fishing.log_entry(gs, ME, fish).get("count", 0)) != before + 1 or gs.pucker_state["mark"] != marks[1]:
+					problems.append("The log or the mark is wrong after %s." % fish)
+			if gs.farm_dict_problem(gs.farm_to_dict()) != "":
+				problems.append("The farm no longer saves.")
+		walkers.free()
+		gs.free()
+		return "\n".join(problems))

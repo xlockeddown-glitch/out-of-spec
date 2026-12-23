@@ -17,6 +17,8 @@ const QUALITY_WEIGHT: float = 0.4
 ## Slice 388: the West River's spot, and how far from its edge a line reaches [PLACEHOLDER].
 const WEST_RIVER: String = "west_river"
 const PUCKER_LAKE: String = "pucker_lake"
+## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
+const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]
 const RIVER_REACH_M: float = 2.5
 ## How close to Rick a player sells to them: far enough to reach the bank by the pump house [PLACEHOLDER].
 const RICK_BUYS_M: float = 8.0
@@ -866,7 +868,7 @@ static func saved_problem(data: Dictionary) -> String:
 			var list: Variant = (bags[player] as Dictionary)[id]
 			if not id is String or species(id).is_empty() or not list is Array or (list as Array).size() > BAG_CAP:
 				return "fish_bags has a bad species entry"
-			if species(id).get("release", false):
+			if id in RELEASED:
 				return "fish_bags has a released fish"
 			for fish: Variant in list as Array:
 				if not fish is Array or (fish as Array).size() != 4:
