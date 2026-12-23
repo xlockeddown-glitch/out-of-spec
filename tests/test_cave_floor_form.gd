@@ -107,6 +107,17 @@ func test_colliders_same_and_plain_look_unchanged() -> String:
 	return problem
 
 
+## What a cell's own tile showed before slice 469, from the area's data and not from CrawlGround.
+func _old_color(area: WalkArea, cell: Vector2i) -> Color:
+	if area.thin_air.has(cell):
+		return VentLook.THIN
+	if cell in area.high_cells:
+		return Color(0.85, 0.5, 0.35)
+	var level: int = area.level_of(cell)
+	var base: Color = area.levels[level]["tint"] if level >= 0 else area.look.get("floor", area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
+	return area.room_at(cell).get("floor", base)
+
+
 func test_cells_keep_their_colours() -> String:
 	for id: String in SOME:
 		var area: WalkArea = WalkArea.get_area(id)
@@ -124,7 +135,7 @@ func test_cells_keep_their_colours() -> String:
 			sums[cell] = sums.get(cell, Color(0, 0, 0, 0)) + Color(tints[i].r, tints[i].g, tints[i].b, 1.0)
 		for cell: Vector2i in sums:
 			var mean: Color = sums[cell] / sums[cell].a
-			var own: Color = CrawlGround.cell_color(area, cell)
+			var own: Color = _old_color(area, cell)
 			# Lighter or darker as the ground rolls (and by its seams), but of the same colour.
 			var gain: float = (mean.r + mean.g + mean.b) / (own.r + own.g + own.b)
 			var off: float = maxf(absf(mean.r - own.r * gain), maxf(absf(mean.g - own.g * gain), absf(mean.b - own.b * gain)))
