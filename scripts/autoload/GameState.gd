@@ -2398,6 +2398,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 				return "'harvest_bin' has a field of the wrong type."
 			if not entry.get("square", false) is bool:
 				return "'harvest_bin' has a bad square flag."
+			if not entry.get("zone", false) is bool:
+				return "'harvest_bin' has a bad zone flag."
 	for cell: Variant in data["plantings"]:
 		if not cell is Vector3i or not _has_fields(data["plantings"][cell], ["crop_id"], ["days_grown", "out_of_band_days", "setpoint"]) or not _optional_fields(data["plantings"][cell], [], ["advance", "planted_day", "planted_at"]):
 			return "'plantings' has an entry that is not a planted cell."
@@ -17681,6 +17683,9 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 	if Glitches.is_square(self, cell, GameClock.get_day_index()):
 		entry["square"] = true
 		entry["in_spec"] = false
+	# Settled here too: taking the sign down before the sale doesn't bring the full price back.
+	if ZoneSign.is_up(self):
+		entry["zone"] = true
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
@@ -17696,7 +17701,8 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 
 ## What Lin pays for one bin entry: base price in spec, less the crop's
 ## out-of-spec penalty if its soil left the band on any growing day. One with
-## corners brings its own lower share, whatever its soil was.
+## corners brings its own lower share, whatever its soil was. One in spec that the
+## Compliance Zone marks down (ZoneSign.marks_down) brings the off-spec price.
 ## Animal gift entries pay their fixed gift price from data/animals.json.
 func crop_sale_price(entry: Dictionary) -> int:
 	if entry.has("gift_id"):
@@ -17708,7 +17714,7 @@ func crop_sale_price(entry: Dictionary) -> int:
 	var base: int = int(spec.get("base_sell_credits", 0))
 	if entry.get("square", false):
 		return roundi(base * Glitches.square_share())
-	if entry.get("in_spec", false) and not ZoneSign.is_up(self):
+	if entry.get("in_spec", false) and not ZoneSign.marks_down(self, entry):
 		return base
 	return roundi(base * (1.0 - float(spec.get("out_of_spec_penalty_pct", 0)) / 100.0))
 
@@ -17763,6 +17769,8 @@ func lin_bin_quote(player_id: String = "") -> String:
 		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
 		if not entry.has("gift_id") and not entry.get("in_spec", false):
 			item += " (square)" if entry.get("square", false) else " (off spec)"
+		elif ZoneSign.marks_down(self, entry):
+			item += " (%s)" % ZoneSign.line("priced")
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
 		var line := "%s %s CR each" % [item, SP811.integer(lin_net_pays(entry, player_id))]

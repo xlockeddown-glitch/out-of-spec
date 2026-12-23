@@ -13,6 +13,19 @@ static func is_up(farm: Node) -> bool:
 	return int(farm.burrow_end_state.get("sign", 0)) != 0
 
 
+## Whether a crop in spec sells at its off-spec price: every one while the sign hangs, and one picked
+## under it ("zone" in the bin) for good.
+static func marks_down(farm: Node, entry: Dictionary) -> bool:
+	return entry.get("in_spec", false) and (entry.get("zone", false) or is_up(farm))
+
+
+## What the phone says of recalled instruments while no audits come: `back` is the day the standard is home, or -1.
+static func recall(names: Array, back: int = -1) -> String:
+	if back >= 0:
+		return line("recall_away") % [names[0], SP811.integer(back)]
+	return line("recall" if names.size() == 1 else "recall_many") % ", ".join(names)
+
+
 static func offered(farm: Node) -> bool:
 	return int(farm.burrow_end_state.get("rogue_mornings", 0)) >= MORNINGS
 

@@ -347,8 +347,8 @@ static func consume(farm: Node, pid: String, picks: Dictionary) -> bool:
 				var worst: int = -1
 				for index: int in farm.harvest_bin.size():
 					var entry: Dictionary = farm.harvest_bin[index]
-					# The one Lin pays least for goes first: square, then off spec, then in spec.
-					var bad: int = 2 if entry.get("square", false) else 0 if bool(entry.get("in_spec", true)) else 1
+					# The one Lin pays least for goes first: square, then off spec, then picked under the Compliance Zone sign, then in spec.
+					var bad: int = 3 if entry.get("square", false) else 2 if not bool(entry.get("in_spec", true)) else 1 if entry.get("zone", false) else 0
 					if str(entry.get("crop_id", "")) == str(id) and bad > worst:
 						best = index
 						worst = bad

@@ -186,7 +186,8 @@ func test_thirty_days_of_crop_prices_and_empty_boards() -> String:
 
 
 ## Thirty mornings and evenings: each kind is picked on the days it ripens and sold to Lin, and Vance comes.
-func _thirty_days(state: int, sign: bool, in_order: bool) -> Dictionary:
+## One who hoards picks from the ground, keeps it all, and sells the morning after the sign is down.
+func _thirty_days(state: int, sign: bool, in_order: bool, hoard: bool = false) -> Dictionary:
 	var out: Dictionary = {}
 	out["why"] = _with_farm(func(farm: Node) -> String:
 		if in_order:
@@ -208,7 +209,14 @@ func _thirty_days(state: int, sign: bool, in_order: bool) -> Dictionary:
 			offers += farm.job_board.size()
 			for id: String in farm.crop_ids():
 				if day % int(farm.crop(id)["growth_days"]) == 0:
-					farm.harvest_bin.append({ "crop_id": id, "in_spec": in_order })
+					if hoard:
+						_pick(farm, id)
+					else:
+						farm.harvest_bin.append({ "crop_id": id, "in_spec": in_order })
+			if hoard and day == 70:
+				farm.burrow_zone_sign(false)
+			elif hoard:
+				continue
 			var quoted: int = farm.harvest_bin_value()
 			var held: int = farm.credits
 			if farm.sell_harvest_to_lin() != quoted or farm.credits != held + quoted:
@@ -227,11 +235,15 @@ func test_thirty_days_in_the_wallet() -> String:
 	var clean: Dictionary = _thirty_days(trusted, false, true)
 	var zone: Dictionary = _thirty_days(trusted, true, true)
 	var gone: Dictionary = _thirty_days(0, true, false)
-	for farm: Dictionary in [clean, zone, gone]:
+	var hoard: Dictionary = _thirty_days(trusted, true, true, true)
+	for farm: Dictionary in [clean, zone, gone, hoard]:
 		if farm["why"] != "":
 			return farm["why"]
 	if clean["offers"] == 0 or clean["audits"] != 6 or zone["offers"] + gone["offers"] + zone["audits"] + gone["audits"] != 0:
 		return "Audits and jobs stop under the sign only: %s, %s, %s." % [clean, zone, gone]
+	# Lin's mood moves her price a little with every sale, so one big sale may round apart from thirty.
+	if absi(hoard["crops"] - zone["crops"]) > zone["crops"] / 100 or hoard["all"] >= clean["all"]:
+		return "Hoarding under the sign must not dodge its price: %s, %s." % [hoard, zone]
 	return "" if zone["all"] < clean["all"] and gone["all"] < clean["all"] else "The sign must cost income: %s, %s, %s." % [clean, zone, gone]
 
 
@@ -296,3 +308,73 @@ func test_save_keys_and_types() -> String:
 			return why
 		farm.burrow_end_state["rogue_mornings"] = 1
 		return "" if BurrowCase.problem(farm.burrow_end_state) != "" else "A sign up must have a zero count.")
+
+
+## Picks one ripe crop, in spec, by the farm's own harvest.
+func _pick(farm: Node, id: String) -> Dictionary:
+	var cell := Vector3i(3, 0, 3)
+	farm.plantings[cell] = { "crop_id": id, "days_grown": int(farm.crop(id)["growth_days"]), "out_of_band_days": 0,
+		"setpoint": farm.crop(id)["soil_moisture_target"], "planted_day": 1 }
+	return farm.harvest_crop(cell)
+
+
+func test_a_crop_picked_under_the_sign_keeps_its_price() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		Recal.in_order(farm)
+		var id: String = "dust_turnip"
+		var full: int = farm.crop_sale_price({ "crop_id": id, "in_spec": true })
+		var low: int = farm.crop_sale_price({ "crop_id": id, "in_spec": false })
+		var before: Dictionary = _pick(farm, id)
+		if before.has("zone") or not before["in_spec"]:
+			return "Without a sign there is no mark: %s." % before
+		farm.burrow_end_state["sign"] = Recal.today()
+		var under: Dictionary = _pick(farm, id)
+		if not under.get("zone", false) or not under["in_spec"]:
+			return "Picked under the sign it is marked and still in spec: %s." % under
+		if low >= full or farm.crop_sale_price(before) != low or farm.crop_sale_price(under) != low:
+			return "While it hangs both pay the off-spec price."
+		# A save, an older one without the mark, and one with a wrong mark.
+		var save: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		var why: String = farm.farm_from_dict(save.duplicate(true))
+		if why != "" or not farm.harvest_bin[1].get("zone", false) or farm.harvest_bin[0].has("zone"):
+			return "The mark must survive a save: %s %s" % [why, farm.harvest_bin]
+		for bad: Variant in [1, "yes", null, 1.0]:
+			var wrong: Dictionary = save.duplicate(true)
+			wrong["harvest_bin"][1]["zone"] = bad
+			if farm.farm_from_dict(wrong) == "":
+				return "A mark of %s loaded." % [bad]
+		if not farm.burrow_zone_sign(false).ok:
+			return "The sign should come down."
+		if farm.crop_sale_price(farm.harvest_bin[0]) != full or farm.crop_sale_price(farm.harvest_bin[1]) != low:
+			return "Down, only the crop picked before it pays in full."
+		var quote: String = farm.lin_bin_quote()
+		if quote.count(ZoneSign.line("priced")) != 1 or "(off spec)" in quote:
+			return "Lin gives the reason, once: %s" % quote
+		# The pot takes the cheaper one first.
+		farm.harvest_bin.reverse()
+		farm.harvest_bin.append({ "crop_id": id, "in_spec": false })
+		Cooking.consume(farm, HOST, { id: 1 })
+		if farm.harvest_bin.size() != 2 or not farm.harvest_bin.all(func(entry: Dictionary) -> bool: return entry["in_spec"]):
+			return "The off-spec one goes in the pot first: %s." % [farm.harvest_bin]
+		farm.harvest_bin.reverse()
+		Cooking.consume(farm, HOST, { id: 1 })
+		if farm.harvest_bin.size() != 1 or farm.harvest_bin[0].has("zone"):
+			return "Then the one picked under the sign: %s." % [farm.harvest_bin]
+		farm.harvest_bin.assign([under])
+		var counted: int = farm.crops_sold_in_spec.get(id, 0)
+		var due: int = farm.harvest_bin_value()
+		if farm.sell_harvest_to_lin() != due or farm.crops_sold_in_spec.get(id, 0) != counted + 1:
+			return "It sells at the quoted price and counts as in spec."
+		return "" if ZoneSign.line("priced") in farm.phone_log[-1] and not "paid at the reduced price" in farm.phone_log[-1] else "The sale: %s" % farm.phone_log[-1])
+
+
+func test_no_audit_day_is_promised_under_the_sign() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		farm.audit_log.clear()
+		var next: String = "day %d" % farm.next_audit_day(Recal.today())
+		for up: bool in [false, true, false]:
+			farm.burrow_end_state["sign"] = Recal.today() if up else 0
+			var note: String = AuditReport.page(farm, -1)["note"]
+			if note.contains(next) == up or note.contains(ZoneSign.line("no_audits")) != up:
+				return "Sign %s, the empty audit page: %s" % [up, note]
+		return "")

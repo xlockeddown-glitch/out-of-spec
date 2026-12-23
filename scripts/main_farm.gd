@@ -2148,6 +2148,7 @@ func _on_tilled_cell_used(cell: Vector3i, seed_id: String, offset_steps: int) ->
 			_hud.push_log("HARVEST FAILED: %s" % entry.get("reason", "Nothing is ready here."))
 			return
 		var grade: String = ("square: %s" % Glitches.why(GameState, GameState.SOIL_PROBE_ID, GameClock.get_day_index()) if entry.get("square", false) # [PLACEHOLDER]
+			else ZoneSign.line("priced") if ZoneSign.marks_down(GameState, entry)
 			else "in spec" if entry["in_spec"]
 			else "OFF SPEC: the soil left its moisture band on %s days" % SP811.integer(entry["out_of_band_days"]))
 		# A guest's copy of the bin may lag the host's.

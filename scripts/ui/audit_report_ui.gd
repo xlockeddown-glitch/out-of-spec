@@ -108,6 +108,7 @@ func _ready() -> void:
 	GameState.credits_changed.connect(_refresh.unbind(1))
 	GameState.oirm_changed.connect(_refresh)
 	GameState.robots_changed.connect(_refresh)
+	GameState.burrow_end_changed.connect(_refresh)  # The Compliance Zone sign stops audits.
 	GameState.farm_loaded.connect(_refresh)
 	_fit()
 	_refresh()

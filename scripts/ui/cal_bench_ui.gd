@@ -41,6 +41,10 @@ var _finished_budget: Dictionary = {}
 ## Counts openings, closings and picks: an answer asked for in an earlier one
 ## is not shown.
 var _visit: int = 0
+## False while a game or the Long Recal's page is up: then no redraw may give a bench button focus back.
+var _bench_on: bool = true
+## Whether the Compliance Zone sign hung when the shown row was drawn.
+var _zone_up: bool = false
 ## Whether the selected instrument had a reference when shown.
 var _has_reference: bool = false
 ## _away_text() as shown.
@@ -333,6 +337,7 @@ func _show_chain(instrument_id: String) -> void:
 
 ## The bench's own controls take focus, except while a game is up.
 func _bench_focus(on: bool) -> void:
+	_bench_on = on
 	var mode: Control.FocusMode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
 	for control: Control in [_instrument_option, _careful_check, _game_option, _calibrate_button, _send_button, _chet_button, _send_core_button, _recal_button, _close_button]:
 		control.focus_mode = mode
@@ -547,6 +552,7 @@ func _select(index: int) -> void:
 	_risk = ""
 	_away = _away_text()
 	_has_reference = GameState.has_bench_reference(_current_id)
+	_zone_up = ZoneSign.is_up(GameState)
 	_calibrate_button.show()
 	_send_button.hide()
 	_chet_button.hide()
@@ -659,12 +665,18 @@ func _on_recal_changed() -> void:
 		_on_instrument_selected(_ids.find(_current_id))
 
 
-## The farm's book changes for much besides the sign, so the shown row and its result stay.
+## The farm's book changes for much besides the sign, so the shown row and its result stay. Only a
+## standard's row is written again when the sign goes up or down: it says when the drop pod is back.
 func _on_zone_changed() -> void:
 	if not visible:
 		return
 	_show_master_audit()
+	if _zone_up != ZoneSign.is_up(GameState):
+		_zone_up = not _zone_up
+		if _is_standard(_current_id) and not _has_reference and not _calibrated:
+			_show_standard(GameState.get_sensor(_current_id))
 	if _recal_button.visible == _recal_available():
+		_wire_focus()
 		return
 	var had_focus: bool = _recal_button.has_focus()
 	_recal_button.visible = _recal_available()
@@ -713,7 +725,7 @@ func _show_larder_crate() -> void:
 	if not show_button and _larder_crate_button.has_focus():
 		_calibrate_button.grab_focus()
 	_larder_crate_button.visible = show_button
-	_larder_crate_button.focus_mode = Control.FOCUS_ALL if show_button else Control.FOCUS_NONE
+	_larder_crate_button.focus_mode = Control.FOCUS_ALL if show_button and _bench_on else Control.FOCUS_NONE
 	if show_button:
 		_larder_crate_button.text = "SEAL LARDER CRATE"
 		_larder_crate_button.disabled = _larder_busy
@@ -731,7 +743,7 @@ func _show_master_audit() -> void:
 		return
 	_master_audit_button.text = GameState.master_audit_button_text()
 	_master_audit_button.disabled = not can_ask
-	_master_audit_button.focus_mode = Control.FOCUS_ALL if can_ask else Control.FOCUS_NONE
+	_master_audit_button.focus_mode = Control.FOCUS_ALL if can_ask and _bench_on else Control.FOCUS_NONE
 
 
 ## A standard with no reference on this bench: its error is unknown until OIRM

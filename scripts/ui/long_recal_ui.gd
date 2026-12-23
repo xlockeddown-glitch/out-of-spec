@@ -32,7 +32,6 @@ var _busy: bool = false
 var _zone_sure: bool = false
 var _zone_up: bool = false
 ## After an answer the next press on the same spot (mouse, key or pad) does nothing.
-var _eat_press: bool = false
 var _eaten_ms: int = -BURST_MS
 var _answer_at: Vector2 = Vector2.ZERO
 var _last_click: Vector2 = Vector2.ZERO
@@ -117,9 +116,8 @@ func _input(event: InputEvent) -> void:
 		_last_click = event.position
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	if click and event.position.distance_to(_answer_at) <= SLIP_PX or event.is_action_pressed(&"ui_accept"):
-		# One press, and those that follow it at once: no button may stay dead.
-		if _eat_press or Time.get_ticks_msec() - _eaten_ms < BURST_MS:
-			_eat_press = false
+		# Only what follows the answer, or the last press eaten, at once: no button may stay dead.
+		if Time.get_ticks_msec() - _eaten_ms < BURST_MS:
 			_eaten_ms = Time.get_ticks_msec()
 			get_viewport().set_input_as_handled()
 	elif [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"].any(func(way: StringName) -> bool: return event.is_action_pressed(way)):
@@ -127,7 +125,6 @@ func _input(event: InputEvent) -> void:
 
 
 func _let_press() -> void:
-	_eat_press = false
 	_eaten_ms = -BURST_MS
 
 
@@ -333,7 +330,7 @@ func _job(job: String) -> void:
 		return
 	_busy = false
 	_zone_up = ZoneSign.is_up(GameState)
-	_eat_press = true
+	_eaten_ms = Time.get_ticks_msec()
 	if _zone_expected == int(_zone_up) or not answer is Dictionary or not answer.get("ok", false):
 		_zone_expected = -1
 	_close_button.grab_focus()

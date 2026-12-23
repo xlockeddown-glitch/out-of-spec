@@ -730,3 +730,21 @@ func test_compliance_sign_over_the_wire() -> String:
 			return "The host could not hang it."
 		var late: Node = _join()
 		return "" if late != null and late.commands.state.burrow_end_state == farm.burrow_end_state else "A late guest missed the sign.")
+
+
+func test_a_crop_picked_under_the_sign_keeps_its_mark_over_the_wire() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var cell := Vector3i(3, 0, 3)
+		farm.burrow_end_state["sign"] = GameClock.get_day_index()
+		farm.plantings[cell] = { "crop_id": "dust_turnip", "days_grown": 90, "out_of_band_days": 0, "setpoint": 0.2 }
+		if not farm.harvest_crop(cell).get("zone", false) or not _sent(farm, copy):
+			return "The host picks one under the sign."
+		if copy.harvest_bin != farm.harvest_bin or not copy.harvest_bin[-1].get("zone", false):
+			return "The guest's bin: %s" % [copy.harvest_bin]
+		ZoneSign.down(farm)
+		if not _sent(farm, copy):
+			return "The sign's end did not sync."
+		var low: int = farm.crop_sale_price({ "crop_id": "dust_turnip", "in_spec": false })
+		return "" if not ZoneSign.is_up(copy) and copy.crop_sale_price(copy.harvest_bin[-1]) == low and farm.crop_sale_price(farm.harvest_bin[-1]) == low \
+			else "The mark keeps the price on both sides.")
