@@ -36,6 +36,7 @@ const ACTIONS: Array[StringName] = [
 	&"certainty_step",
 	&"quiet_step", &"quiet_answer",
 	&"burrow_step",
+	&"elevator_call", &"elevator_go",
 	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame", &"set_active_pet", &"set_pet_help", &"pet_companion", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
@@ -72,6 +73,7 @@ const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
 const BELOW_ONLY: Array[StringName] = [
+	&"elevator_call", &"elevator_go",
 	&"change_belt_depth", &"catch_belt_spider", &"take_prestige_spider", &"take_prestige_cell", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"drop_item", &"fetch_floater", &"buy_zone_gear",
 	&"buy_camp_supplies", &"buy_heater", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"catch_sentinel", &"change_depth", &"enter_vent", &"hit_boulder", &"leave_zone", &"mine_fissure",
 	&"open_test_pod", &"place_beacon", &"place_marker", &"read_cave_probe", &"repair_lift", &"set_interlock_override", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"survey_ore", &"take_find", &"take_find_result", &"use_lift", &"use_pump",

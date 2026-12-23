@@ -2,7 +2,7 @@ class_name ElevatorRooms
 extends RefCounted
 ## The Slowest Elevator's eight rooms on foot (slice 531), data only, with no hazards and nothing
 ## saved. An id is PREFIX and ElevatorCase's name for the place; the car has one of its own.
-## Only the lobby has a way out, and only stairs down lead between rooms: the car is not run yet.
+## Only the lobby has a way out. ElevatorCar.ways supplies the doors that move with the car.
 ## Words: data/elevator.json, "site". Cells, sizes and colors are [PLACEHOLDER].
 
 const PREFIX: String = "elevator_"
@@ -23,7 +23,7 @@ const FLOOR_CELLS: Dictionary = {
 ## Where each thing is used from, room by room. The stairs are in the area's own `stairs`.
 const CELLS: Dictionary[String, Dictionary] = {
 	"elevator_lobby": {"card": Vector2i(3, 1), "gate": Vector2i(5, 1), "port": Vector2i(7, 1), "tubes": Vector2i(9, 1)},
-	"elevator_car": {"bell": Vector2i(1, 1), "keys": Vector2i(2, 1), "port": Vector2i(3, 1), "lever": Vector2i(3, 2), "stool": Vector2i(2, 2)},
+	"elevator_car": {"bell": Vector2i(1, 1), "keys": Vector2i(1, 3), "port": Vector2i(3, 2), "lever": Vector2i(1, 2), "stool": Vector2i(2, 3)},
 	"elevator_f1": FLOOR_CELLS,
 	"elevator_f2": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(7, 1), "call": Vector2i(9, 1)},
 	"elevator_f3": FLOOR_CELLS,
@@ -39,6 +39,7 @@ const COLORS: Dictionary[String, Array] = {
 	"elevator_f5": ["#6f5a92", "#a58cc4"], "elevator_top": ["#a9713f", "#f1eee6"],
 }
 ## Where the car's stairs door and the floors' service stairs put a walker in the lobby.
+const STEP_OUT := Vector2i(2, 1)
 const FROM_CAR := Vector2i(5, 2)
 const FROM_FLOOR := Vector2i(9, 3)
 
@@ -50,6 +51,10 @@ static func has(area_id: String) -> bool:
 ## ElevatorCase's name for the place, or "car".
 static func place_of_id(area_id: String) -> String:
 	return area_id.trim_prefix(PREFIX)
+
+
+static func gate_cell(area_id: String) -> Vector2i:
+	return Vector2i(SIZES[area_id].x / 2, 1)
 
 
 static func word(key: String) -> String:
@@ -89,6 +94,6 @@ static func build(area_id: String) -> WalkArea:
 	var car: bool = area_id == CAR_ID
 	area.spawn_cell = Vector2i(3, 3) if car else Vector2i(size.x / 2, size.y - 2)
 	area.hatch_cell = area.spawn_cell
-	area.stairs = [{"id": "out" if car else "down", "cell": Vector2i(1, 3), "to_area": LOBBY_ID,
+	area.stairs = [{"id": "out" if car else "down", "cell": STEP_OUT if car else Vector2i(1, 3), "to_area": LOBBY_ID,
 		"to_cell": FROM_CAR if car else FROM_FLOOR}]
 	return area

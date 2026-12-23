@@ -278,7 +278,8 @@ func _set_aside(path: String, moved: Array[PackedStringArray]) -> String:
 func snapshot() -> Dictionary:
 	saving.emit()
 	var scene: String = get_tree().current_scene.scene_file_path if get_tree().current_scene != null else ""
-	if scene == WalkAreaScene.SCENE_PATH and GameState.in_elevator(GameState.local_player_id):
+	# Between two rooms the player is in neither, but their screen is still an elevator room.
+	if scene == WalkAreaScene.SCENE_PATH and (GameState.in_elevator(GameState.local_player_id) or ElevatorRooms.has(WalkAreaScene.area_id)):
 		scene = SceneSwitcher.VALLES_SCENE  # slice 531: opens out in the hub, where the suit air goes on
 	var place: String = GameState.place_of(GameState.local_player_id)
 	var hauled: bool = place in [BeltDepth.ZONE, MoonDepth.ZONE]

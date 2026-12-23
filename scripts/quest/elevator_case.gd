@@ -467,6 +467,8 @@ static func _reading_ok(row: Variant) -> bool:
 static func _reach_problem(state: Dictionary) -> String:
 	var at: int = ORDER.find(state["stage"])
 	var measured: bool = at >= ORDER.find("measured")
+	if at < ORDER.find("running") and (state.car.from != LOBBY or state.car.to != LOBBY):
+		return "'elevator_state' has the car away from the lobby before it runs."
 	if at >= ORDER.find("running") and state["weights"] != WEIGHT_RIGHT:
 		return "'elevator_state' runs with the wrong weights."
 	if measured and not state["matched"]:
