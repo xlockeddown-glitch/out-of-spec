@@ -207,9 +207,9 @@ static func station() -> ArrayMesh:
 			k.box(Vector3(side * 10.95, 2.55, z), Vector3(0.2, 1.08, 1.75), dark, 0.22)
 			k.box(Vector3(side * 11.03, 2.55, z), Vector3(0.12, 0.76, 1.4), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.75)
 	# The airlock: a deep frame, the door, a lamp over it and the step.
-	k.box(Vector3(0.0, 1.5, 3.6), Vector3(2.7, 3.0, 0.4), trim, 0.2)
-	k.box(Vector3(0.0, 1.35, 3.7), Vector3(1.95, 2.5, 0.16), dark, 0.24)
-	k.box(Vector3(0.0, 1.95, 3.76), Vector3(0.85, 0.52, 0.06), MoonLook.WINDOW_GLOW, 0.15, 0.0, 0.75)
+	k.box(Vector3(0.0, 1.5, 3.55), Vector3(2.7, 3.0, 0.34), trim, 0.2)
+	k.box(Vector3(0.0, 1.35, 3.69), Vector3(1.95, 2.5, 0.14), dark, 0.24)
+	k.box(Vector3(0.0, 1.95, 3.75), Vector3(0.85, 0.52, 0.08), MoonLook.WINDOW_GLOW, 0.15, 0.0, 0.75)
 	k.box(Vector3(0.0, 3.06, 3.7), Vector3(1.0, 0.16, 0.12), MoonLook.WINDOW_GLOW, 0.06, 0.0, 0.75)
 	k.box(Vector3(0.0, 0.08, 4.2), Vector3(2.9, 0.16, 1.1), dark, 0.07)
 	# Bolts along the amber band.
@@ -221,7 +221,8 @@ static func station() -> ArrayMesh:
 	k.rod(Vector3(-10.0, 0.95, 3.66), Vector3(-3.4, 0.95, 3.66), 0.13, MoonLook.PHOBOS_MARS)
 	for x: float in [-9.2, -6.4, -3.9]:
 		k.box(Vector3(x, 0.5, 3.6), Vector3(0.16, 0.9, 0.2), dark, 0.05)
-	k.ball(Vector3(-6.4, 1.25, 3.64), 0.15, amber, 8)
+	k.rod(Vector3(-6.4, 0.95, 3.64), Vector3(-6.4, 1.2, 3.64), 0.04, STEEL, 6)
+	k.ball(Vector3(-6.4, 1.22, 3.64), 0.15, amber, 8)
 	# The dome, its collar, a mast and its lamp.
 	k.can(Vector3(6.0, 4.4, 0.0), 2.05, 0.36, trim, 0.1, 16)
 	k.can(Vector3(6.0, 4.74, 0.0), 1.9, 0.1, amber, 0.03, 16)
@@ -256,7 +257,7 @@ static func phobos_desk() -> ArrayMesh:
 	var dark: Color = f["dark"]
 	var k := MoonKit.new(f["dust"])
 	k.box(Vector3(0.0, 0.05, 0.0), Vector3(1.62, 0.1, 0.78), dark, 0.04)
-	k.box(Vector3(0.0, 0.44, 0.0), Vector3(1.5, 0.7, 0.7), trim, 0.08)
+	k.box(Vector3(0.0, 0.45, 0.0), Vector3(1.5, 0.72, 0.7), trim, 0.08)
 	for x: float in [-0.36, 0.36]:
 		k.box(Vector3(x, 0.46, 0.355), Vector3(0.62, 0.5, 0.04), wall, 0.03)
 		k.box(Vector3(x, 0.55, 0.38), Vector3(0.22, 0.05, 0.04), f["accent"], 0.02)
@@ -536,17 +537,17 @@ static func belt_hab() -> ArrayMesh:
 	k.box(Vector3(0.0, 0.18, 0.0), Vector3(7.4, 0.36, 5.4), dark, 0.12)
 	k.box(Vector3(0.0, 1.78, 0.0), Vector3(7.0, 2.9, 5.0), wall, 0.4)
 	# A bolted-on module at the east end, in another grey.
-	k.box(Vector3(3.38, 1.5, 0.0), Vector3(0.8, 2.3, 4.4), trim.lightened(0.1), 0.22)
+	k.box(Vector3(3.34, 1.5, 0.0), Vector3(0.72, 2.3, 4.4), trim.lightened(0.1), 0.22)
 	# The east module: seams, a porthole and a bolted plate, so its side is not a bare wall.
-	k.box(Vector3(3.76, 1.5, 0.0), Vector3(0.06, 0.1, 4.0), dark, 0.02)
-	k.box(Vector3(3.76, 2.0, 1.0), Vector3(0.06, 0.9, 1.1), PATCH_CREAM, 0.03)
-	k.can(Vector3(3.72, 1.6, -0.9), 0.36, 0.06, trim.darkened(0.2), 0.03, 14, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
-	k.can(Vector3(3.73, 1.6, -0.9), 0.26, 0.05, MoonLook.WINDOW_GLOW, 0.02, 14, 0.7, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
+	k.box(Vector3(3.71, 1.5, 0.0), Vector3(0.06, 0.1, 4.0), dark, 0.02)
+	k.box(Vector3(3.72, 2.0, 1.0), Vector3(0.06, 0.9, 1.1), PATCH_CREAM, 0.03)
+	k.can(Vector3(3.68, 1.6, -0.9), 0.36, 0.08, trim.darkened(0.2), 0.03, 14, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
+	k.can(Vector3(3.70, 1.6, -0.9), 0.26, 0.09, MoonLook.WINDOW_GLOW, 0.02, 14, 0.7, Color(0, 0, 0, 0), 0.0, Vector3(0.0, 0.0, -90.0))
 	for dz: float in [-1.0, 1.0]:
 		for dy: float in [0.55, 1.1]:
-			k.ball(Vector3(3.76, 2.0 + (dy - 0.8) * 0.8, 1.0 + dz * 0.45), 0.03, dark, 6)
+			k.ball(Vector3(3.75, 2.0 + (dy - 0.8) * 0.8, 1.0 + dz * 0.45), 0.03, dark, 6)
 	for z: float in [-1.6, 0.0, 1.6]:
-		k.box(Vector3(3.38, 0.75, z), Vector3(0.82, 0.06, 0.1), dark, 0.02)
+		k.box(Vector3(3.34, 0.75, z), Vector3(0.78, 0.06, 0.1), dark, 0.02)
 	# Patches over the front wall, each with its bolts.
 	var patches: Array = [
 		[Vector3(-2.3, 2.5, 2.52), Vector3(1.9, 1.1, 0.07), RUST],
@@ -572,13 +573,13 @@ static func belt_hab() -> ArrayMesh:
 	k.ball(Vector3(-2.2, 5.12, -1.2), 0.16, Color(0.8, 0.8, 0.82), 8)
 	# The door, set in a round frame with a rope handle and a step.
 	k.box(Vector3(-1.9, 1.15, 2.6), Vector3(1.5, 2.3, 0.28), RUST.darkened(0.1), 0.18)
-	k.box(Vector3(-1.9, 1.05, 2.72), Vector3(1.1, 2.0, 0.12), dark, 0.2)
-	k.box(Vector3(-1.9, 1.5, 2.74), Vector3(0.5, 0.5, 0.06), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.7)
+	k.box(Vector3(-1.9, 1.05, 2.71), Vector3(1.1, 2.0, 0.10), dark, 0.2)
+	k.box(Vector3(-1.9, 1.5, 2.755), Vector3(0.5, 0.5, 0.08), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.7)
 	k.can(Vector3(-1.9, 0.0, 3.35), 0.6, 0.14, dark, 0.05, 12)
 	# The window: a mismatched amber frame with warm glass.
 	k.box(Vector3(1.0, 2.0, 2.56), Vector3(1.9, 1.1, 0.16), Color8(201, 138, 58), 0.2)
 	k.box(Vector3(1.0, 2.0, 2.68), Vector3(1.6, 0.8, 0.1), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.7)
-	k.box(Vector3(1.0, 2.0, 2.76), Vector3(0.07, 0.82, 0.05), Color8(201, 138, 58), 0.02)
+	k.box(Vector3(1.0, 2.0, 2.75), Vector3(0.07, 0.82, 0.05), Color8(201, 138, 58), 0.02)
 	# A pair of barrels beside the door, and a coil of hose.
 	k.can(Vector3(-3.5, 0.0, 3.05), 0.42, 0.95, RUST, 0.1, 12, 0.0, trim)
 	k.can(Vector3(-3.5, 0.5, 3.05), 0.435, 0.1, dark, 0.03, 12)
@@ -622,8 +623,8 @@ static func belt_shop() -> ArrayMesh:
 	for i: int in range(4):
 		k.box(Vector3(-2.1 + 1.4 * float(i), 2.0, -0.18), Vector3(1.42, 0.07, 1.4), stripes[i], 0.03, 0.0, 0.0, Vector3(-9.0, 0.0, 0.0))
 	# Gear: a tool case with a handle, a lantern, a coil of cable.
-	k.box(Vector3(-1.82, 1.27, 0.0), Vector3(0.62, 0.4, 0.38), Color8(201, 138, 58), 0.07)
-	k.box(Vector3(-1.82, 1.49, 0.0), Vector3(0.26, 0.06, 0.1), dark, 0.025)
+	k.box(Vector3(-1.82, 1.25, 0.0), Vector3(0.62, 0.4, 0.38), Color8(201, 138, 58), 0.07)
+	k.box(Vector3(-1.82, 1.47, 0.0), Vector3(0.26, 0.06, 0.1), dark, 0.025)
 	k.can(Vector3(0.0, 1.06, 0.0), 0.2, 0.34, trim, 0.05, 12)
 	k.ball(Vector3(0.0, 1.5, 0.0), 0.16, MoonLook.WINDOW_GLOW, 10, 0.8)
 	k.can(Vector3(0.0, 1.43, 0.0), 0.22, 0.05, dark, 0.02, 12)

@@ -39,6 +39,21 @@ const OLD: Dictionary = {
 ## The ground, and how far above it a prop's lowest point may sit (the cache dressing wraps crates, so it starts higher).
 const GROUND_SLACK_M: float = 0.06
 const TALLEST_M: float = 8.0
+## Two parts count as touching when their boxes come within this of each other (a hair, so a 1 cm gap fails).
+const TOUCH_M: float = 0.002
+## A door, window, glass or rim seen from the front must stand at least this proud of what it sits on.
+const PROUD_M: float = 0.015
+## The doors, windows, glass and rims meant to be seen from the front, each with what it sits on, by the part's middle (the prop's
+## frame): [prop, in front (middle), behind (middle), the way the front faces].
+const FACES: Array = [
+	["station", Vector3(0.0, 1.95, 3.75), Vector3(0.0, 1.35, 3.69), Vector3(0, 0, 1)],
+	["station", Vector3(0.0, 1.35, 3.69), Vector3(0.0, 1.5, 3.55), Vector3(0, 0, 1)],
+	["belt_hab", Vector3(-1.9, 1.5, 2.755), Vector3(-1.9, 1.05, 2.71), Vector3(0, 0, 1)],
+	["belt_hab", Vector3(-1.9, 1.05, 2.71), Vector3(-1.9, 1.15, 2.6), Vector3(0, 0, 1)],
+	["belt_hab", Vector3(1.0, 2.0, 2.68), Vector3(1.0, 2.0, 2.56), Vector3(0, 0, 1)],
+	["belt_hab", Vector3(3.745, 1.6, -0.9), Vector3(3.72, 1.6, -0.9), Vector3(1, 0, 0)],
+	["belt_hab", Vector3(3.72, 1.6, -0.9), Vector3(3.34, 1.5, 0.0), Vector3(1, 0, 0)],
+]
 
 
 func _root() -> Window:
@@ -114,7 +129,37 @@ func test_the_classic_look_has_none_of_it() -> String:
 					problem = "%s: %s shows in the classic look." % [path, node_path]
 			if not (hub.get_node("ConsoleDesk/Desk") as MeshInstance3D).visible:
 				problem = "%s: the classic console is hidden." % path
+			# Every old box is still shown, no little solid came along, and the pod's solid is its old 1.6 m.
+			for look_name: String in (OLD[path] as Dictionary):
+				for old_name: String in ((OLD[path] as Dictionary)[look_name] as Array)[0]:
+					var old_node := hub.find_child(old_name, true, false) as Node3D
+					if old_node == null or not old_node.visible:
+						problem = "%s: the old %s is not shown in the classic look." % [path, old_name]
+			for extra: String in ["BarrelWestSolid", "BarrelEastSolid", "LoneChairSolid"]:
+				if hub.find_child(extra, true, false) != null:
+					problem = "%s: %s shows in the classic look." % [path, extra]
+			var classic_pod := _pod_box(hub)
+			if classic_pod != null and not (is_equal_approx(classic_pod.size.x, POD_WIDTH_M) and is_equal_approx(classic_pod.size.z, POD_DEPTH_M)):
+				problem = "%s: the classic pod solid is %s." % [path, classic_pod.size]
 			_drop(hub)
+		return problem) as String
+
+
+## The pod's solid grows only by the chair's reach, to the east: the intended size, so any other widening fails.
+func test_the_pod_solid_grows_only_as_far_as_the_chair() -> String:
+	return Look.with_look(true, func() -> String:
+		var problem: String = ""
+		var hub: PhobosHub = _open("res://scenes/deimos_hub.tscn")
+		var box := _pod_box(hub)
+		if box == null:
+			problem = "the pod's solid is missing."
+		elif not box.size.is_equal_approx(Vector3(POD_WIDTH_M + MoonProps.CHAIR_REACH_M, 1.6, POD_DEPTH_M)):
+			problem = "the pod's solid is %s." % box.size
+		else:
+			var holder := _pod_holder(hub)
+			if not is_equal_approx(holder.position.x, MoonProps.CHAIR_REACH_M * 0.5) or not is_zero_approx(holder.position.z):
+				problem = "the pod's solid is moved to %s." % holder.position
+		_drop(hub)
 		return problem) as String
 
 
@@ -132,13 +177,16 @@ func test_a_prop_is_built_the_same_twice_and_stays_light() -> String:
 		"crate stack phobos": MoonProps.crate_stack.bind(&"phobos"), "crate stack deimos": MoonProps.crate_stack.bind(&"deimos"),
 	}
 	for key: String in builders:
+		MoonProps._built.clear()
+		MoonProps._part_boxes.clear()
 		var first: Mesh = (builders[key] as Callable).call()
 		var tris: int = MoonKit.triangles(first)
 		MoonProps._built.clear()
+		MoonProps._part_boxes.clear()
 		var second: Mesh = (builders[key] as Callable).call()
 		# A console has a lit screen, a lit strip and two lit lamps besides its painted surface.
 		var surfaces: int = 5 if key.begins_with("console") else 4
-		if MoonKit.triangles(second) != tris:
+		if MoonKit.triangles(second) != tris or not _same_arrays(first, second):
 			problem = "%s is not built the same twice." % key
 		elif tris <= 0 or tris > 20000:
 			problem = "%s has %d triangles." % [key, tris]
@@ -179,6 +227,15 @@ func test_frostline_keeps_its_own_shop_and_its_sign() -> String:
 					problem = "Frostline's %s is hidden." % child.name
 		if goods < 1:
 			problem = "Frostline has no shop goods."
+		var sign_found: bool = false
+		for child: Node in hub.get_children():
+			var label := child as Label3D
+			if label != null and counter != null and absf(label.position.x - counter.position.x) < 0.01 and absf(label.position.z - counter.position.z) < 0.01 and label.position.y > 1.0:
+				sign_found = true
+				if not is_equal_approx(label.position.y, 2.2):
+					problem = "Frostline's shop sign moved to %.2f." % label.position.y
+		if not sign_found:
+			problem = "Frostline's shop sign is gone."
 		for name: String in ["ShopLook", "HabLook", "GateLook"]:
 			if hub.get_node_or_null(name) != null:
 				problem = "Frostline got %s." % name
@@ -235,6 +292,7 @@ func test_no_part_of_a_prop_floats_clear_of_the_rest() -> String:
 	return Look.with_look(true, func() -> String:
 		var problem: String = ""
 		MoonProps._built.clear()
+		MoonProps._part_boxes.clear()
 		var supports: Array = []
 		for path: String in PLACES:
 			var hub: PhobosHub = _open(path)
@@ -273,6 +331,19 @@ func test_the_checks_fail_with_the_old_numbers() -> String:
 	old_roof.box(Vector3(0.0, 2.2, 0.0), Vector3(2.0, 4.4, 2.0), Color.GRAY, 0.1)
 	old_roof.box(Vector3(0.0, 4.8, 0.0), Vector3(1.7, 0.55, 1.1), Color.GRAY, 0.14)
 	var margin: float = MoonProps.MARGIN_M
+	# The old valve ball and tool case, a hair clear of what holds them, and the old airlock, its door and glass behind the frame.
+	var old_gap := MoonKit.new(Color.GRAY)
+	old_gap.box(Vector3(0.0, 0.53, 0.0), Vector3(1.0, 1.06, 1.0), Color.GRAY, 0.05)
+	old_gap.box(Vector3(0.0, 1.07 + 0.2, 0.0), Vector3(0.6, 0.4, 0.4), Color.GRAY, 0.05)
+	var old_face := MoonKit.new(Color.GRAY)
+	old_face.box(Vector3(0.0, 1.5, 3.6), Vector3(2.7, 3.0, 0.4), Color.GRAY, 0.2)
+	old_face.box(Vector3(0.0, 1.35, 3.7), Vector3(1.95, 2.5, 0.16), Color.GRAY, 0.24)
+	old_face.box(Vector3(0.0, 1.95, 3.76), Vector3(0.85, 0.52, 0.06), Color.GRAY, 0.15)
+	var old_boxes: Array[AABB] = old_face.part_boxes()
+	if _loose_parts(old_gap.part_boxes()) < 1:
+		return "a case a centimetre over its counter passes the floating check."
+	if _stands_proud(old_boxes[1], old_boxes[0], Vector3(0, 0, 1)) and _stands_proud(old_boxes[2], old_boxes[1], Vector3(0, 0, 1)):
+		return "the old airlock (door and glass behind the frame) passes the front-face check."
 	if _outside_count(old_hab.finish(), hab_rect, margin) < 1:
 		problem = "the old belt hab (module, barrel) passes the footprint check."
 	elif _outside_count(old_station.finish(), station_rect, margin) < 1:
@@ -283,6 +354,69 @@ func test_the_checks_fail_with_the_old_numbers() -> String:
 
 
 # --- The checks ----------------------------------------------------------------------------------
+
+const POD_WIDTH_M: float = 1.6
+const POD_DEPTH_M: float = 2.6
+
+
+func _pod_holder(hub: Node3D) -> CollisionShape3D:
+	var shell := hub.get_node_or_null("PodShell") as Node3D
+	if shell == null:
+		return null
+	for shape_node: Node in shell.find_children("*", "CollisionShape3D", true, false):
+		return shape_node as CollisionShape3D
+	return null
+
+
+func _pod_box(hub: Node3D) -> BoxShape3D:
+	var holder: CollisionShape3D = _pod_holder(hub)
+	return null if holder == null else holder.shape as BoxShape3D
+
+
+## True when two builds have the same vertices and colours on every surface.
+func _same_arrays(a: Mesh, b: Mesh) -> bool:
+	if a.get_surface_count() != b.get_surface_count():
+		return false
+	for surface: int in range(a.get_surface_count()):
+		var x: Array = a.surface_get_arrays(surface)
+		var y: Array = b.surface_get_arrays(surface)
+		if x[Mesh.ARRAY_VERTEX] != y[Mesh.ARRAY_VERTEX] or x[Mesh.ARRAY_COLOR] != y[Mesh.ARRAY_COLOR]:
+			return false
+	return true
+
+
+## True when `front` stands at least PROUD_M past `behind` along `way`.
+func _stands_proud(front: AABB, behind: AABB, way: Vector3) -> bool:
+	return front.end.dot(way) >= behind.end.dot(way) + PROUD_M
+
+
+## The part whose middle is nearest `middle` (within 1 cm), or an empty box.
+func _part_at(boxes: Array, middle: Vector3) -> AABB:
+	var best := AABB()
+	var best_gap: float = 0.011
+	for box: AABB in boxes:
+		var gap: float = (box.get_center() - middle).length()
+		if gap < best_gap:
+			best_gap = gap
+			best = box
+	return best
+
+
+func test_doors_windows_glass_and_rims_stand_proud_of_what_they_sit_on() -> String:
+	var problem: String = ""
+	MoonProps._built.clear()
+	MoonProps._part_boxes.clear()
+	MoonProps.station()
+	MoonProps.belt_hab()
+	for row: Array in FACES:
+		var boxes: Array = MoonProps._part_boxes[row[0]] as Array
+		var front: AABB = _part_at(boxes, row[1] as Vector3)
+		var behind: AABB = _part_at(boxes, row[2] as Vector3)
+		if front.size == Vector3.ZERO or behind.size == Vector3.ZERO:
+			problem = "%s: a part of the face table is not found at %s or %s." % [row[0], row[1], row[2]]
+		elif not _stands_proud(front, behind, row[3] as Vector3):
+			problem = "%s: the part at %s is behind or level with the one at %s." % [row[0], row[1], row[2]]
+	return problem
 
 ## Where a look node's vertices lie in the hub's frame.
 class _Hull extends RefCounted:
@@ -427,13 +561,13 @@ func _loose_parts(boxes: Array, supports: Array = []) -> int:
 	for i: int in range(count):
 		reached[i] = (boxes[i] as AABB).position.y <= 0.03
 		for support: AABB in supports:
-			reached[i] = reached[i] or support.grow(0.012).intersects(boxes[i] as AABB)
+			reached[i] = reached[i] or support.grow(TOUCH_M).intersects(boxes[i] as AABB)
 		if reached[i]:
 			frontier.append(i)
 	while not frontier.is_empty():
 		var at: int = frontier.pop_back()
 		for i: int in range(count):
-			if not reached[i] and (boxes[at] as AABB).grow(0.012).intersects(boxes[i] as AABB):
+			if not reached[i] and (boxes[at] as AABB).grow(TOUCH_M).intersects(boxes[i] as AABB):
 				reached[i] = true
 				frontier.append(i)
 	var loose: int = 0
