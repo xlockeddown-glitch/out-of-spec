@@ -50,6 +50,26 @@ uniform vec4 soil_rose : source_color = vec4(0.792157, 0.505882, 0.419608, 1.0);
 uniform vec4 soil_tilled : source_color = vec4(0.474510, 0.243137, 0.172549, 1.0); // #793E2C
 
 uniform bool farm_tile = false;
+
+// The ground's form in the cute look (slice 467). The light is bent; no point of the land is moved.
+// Red and green are slopes, blue is height (GroundRelief.picture). It tiles, and its mipmaps calm it far away.
+uniform sampler2D relief : filter_linear_mipmap, repeat_enable, hint_normal;
+// Basalt, landing and lab weights, beside detail_map's Badlands, frost and farm, and the six colours in that order.
+uniform sampler2D kind_map : filter_linear, repeat_disable, hint_default_black;
+uniform vec3 biome_colours[6];
+// [PLACEHOLDER] Metres one turn of the swells and of the lumps covers.
+uniform float swell_m = 41.0;
+uniform float lump_m = 8.7;
+// [PLACEHOLDER] How steep the light sees swells, lumps and wind ripples: Badlands, frost, farm, basalt, landing, lab.
+const float SWELL_BY[6] = { 0.55, 0.60, 0.30, 0.45, 0.46, 0.56 };
+const float LUMP_BY[6] = { 0.20, 0.12, 0.30, 0.42, 0.18, 0.22 };
+const float RIPPLE_BY[6] = { 0.20, 0.09, 0.0, 0.0, 0.14, 0.12 };
+uniform float ripple_m = 0.95;
+
+// 1 under a high sun, less as it sinks (TerrainGround): low light would turn every swell into a black hole.
+uniform float sun_height = 1.0;
+
+varying float bank;
 varying vec3 world_at;
 
 float hash(float n) {
@@ -198,19 +218,154 @@ float surface_detail(vec2 at) {
 	vec4 specks = step(vec4(abs(pick * 2.0 - 1.0)), density) * sign(pick - 0.5);
 	float line = (1.0 - step(seam_width, abs(level))) * step(seam_break, pick);
 	vec4 marks = mix(fleck * specks, -crack, line * step(vec4(0.001), crack));
-	if (cute_amount > 0.0) {
-		marks = mix(fleck * specks * (1.0 - 0.7 * cute_amount), -crack * (1.0 - 0.75 * cute_amount), line * step(vec4(0.001), crack));
-	}
 	return dot(weights, tone * level + near_view * marks);
 }
 
 void vertex() {
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	bank = UV2.x;
+}
+
+// The slope of a height worked out for this pixel, from its neighbours on the screen.
+vec2 slope_of(float high, vec2 at) {
+	vec2 a = dFdx(at);
+	vec2 b = dFdy(at);
+	float turn = a.x * b.y - a.y * b.x;
+	vec2 rise = vec2(dFdx(high), dFdy(high));
+	vec2 slope = vec2(b.y * rise.x - a.y * rise.y, a.x * rise.y - b.x * rise.x) / (abs(turn) < 1e-9 ? 1e9 : turn);
+	// Ground seen edge-on has no slope worth the name.
+	return slope / max(1.0, length(slope) / 0.7);
+}
+
+vec3 leaned(vec3 up, vec2 slope) {
+	return normalize(up - vec3(slope.x, 0.0, slope.y) * up.y);
+}
+
+// Layers of rock that melt into each other, for banks and pit walls.
+vec3 layer_colour(float id) {
+	float pick = hash(id) * 4.0;
+	return pick < 1.0 ? band_1.rgb : pick < 2.0 ? band_2.rgb : pick < 3.0 ? band_1.rgb : band_4.rgb;
 }
 
 void fragment() {
 	if (cute_amount > 0.0 && farm_tile) {
 		ALBEDO = farm_albedo(world_at.xz);
+		// Rows in turned soil, and only a breath of form in the rest.
+		vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		if (up.y > 0.8) {
+			vec2 at = world_at.xz;
+			vec2 lumps = vec2(value_noise(at * 1.9), value_noise(at * 1.9 + 31.7)) - 0.5;
+			vec2 slope = 0.10 * lumps;
+			if (farm_shade < 0.99) {
+				float row = (at.y + 0.09 * lumps.x) * 6.2831853 / 0.5;
+				float seen = 1.0 - smoothstep(0.06, 0.16, length(fwidth(at)));
+				slope.y -= 0.17 * sin(row) * seen;
+				ALBEDO *= 1.0 + 0.14 * cos(row) * seen;
+			}
+			NORMAL = normalize((VIEW_MATRIX * vec4(leaned(up, slope), 0.0)).xyz);
+		}
+	} else if (cute_amount > 0.0 && !biome_map) {
+		vec2 at = world_at.xz;
+		float pixel = length(fwidth(at));
+		vec3 swell = texture(relief, at / swell_m).rgb - 0.5;
+		vec3 lump = texture(relief, vec2(0.8 * at.x + 0.6 * at.y, 0.8 * at.y - 0.6 * at.x) / lump_m).rgb - 0.5;
+		// The lumps' picture lies turned, so their slope is turned back.
+		vec2 lumps = 2.0 * vec2(0.8 * lump.x - 0.6 * lump.y, 0.8 * lump.y + 0.6 * lump.x);
+
+		// How much of each biome is here. Where two meet, the swells push the border into tongues.
+		vec2 size = vec2(textureSize(detail_map, 0));
+		vec2 spot = ((clamp(at, vec2(-half_m), vec2(half_m)) + half_m) * (size - 1.0) / (2.0 * max(half_m, 1.0)) + 0.5) / size;
+		vec4 near = texture(detail_map, spot);
+		vec3 far = texture(kind_map, spot).rgb;
+		vec3 ground = COLOR.rgb;
+		float mixed = 1.0 - max(max(near.r, max(near.g, near.b)), max(far.r, max(far.g, far.b)));
+		if (mixed > 0.004 && half_m > 0.0) {
+			vec3 soft = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[2] * near.b
+					+ biome_colours[3] * far.r + biome_colours[4] * far.g + biome_colours[5] * far.b;
+			float push = min(1.0, mixed * 4.0);
+			float one = push * (0.75 * swell.b + 0.20 * lump.b);
+			float two = push * (0.50 * swell.r - 0.20 * lump.b);
+			near.rgb = max(near.rgb + vec3(one, -one, two), 0.0);
+			far = max(far + vec3(-two, 0.5 * (one + two), -0.5 * (one + two)) * step(0.002, far), 0.0);
+			near.rgb *= near.rgb * near.rgb;
+			near.rgb *= near.rgb;
+			far *= far * far;
+			far *= far;
+			float whole = 1.0 / max(near.r + near.g + near.b + far.r + far.g + far.b, 1e-9);
+			near *= whole;
+			far *= whole;
+			vec3 crisp = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[2] * near.b
+					+ biome_colours[3] * far.r + biome_colours[4] * far.g + biome_colours[5] * far.b;
+			// The vertex colour also carries the height's tint, so its brightness is kept.
+			const vec3 SEEN = vec3(0.3, 0.6, 0.1);
+			crisp *= dot(ground, SEEN) / max(dot(soft, SEEN), 0.01);
+			ground = mix(ground, crisp, smoothstep(0.004, 0.03, mixed));
+		}
+		// Snow and grass lie on the ground, so their edge has a thickness.
+		float raised = 0.16 * near.g + 0.09 * near.b;
+		float swells = dot(near.rgb, vec3(SWELL_BY[0], SWELL_BY[1], SWELL_BY[2])) + dot(far, vec3(SWELL_BY[3], SWELL_BY[4], SWELL_BY[5]));
+		float small = dot(near.rgb, vec3(LUMP_BY[0], LUMP_BY[1], LUMP_BY[2])) + dot(far, vec3(LUMP_BY[3], LUMP_BY[4], LUMP_BY[5]));
+		float wind = dot(near.rgb, vec3(RIPPLE_BY[0], RIPPLE_BY[1], RIPPLE_BY[2])) + dot(far, vec3(RIPPLE_BY[3], RIPPLE_BY[4], RIPPLE_BY[5]));
+
+		ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * 0.25);
+		float warmth = smoothstep(0.05, 0.24, ground.r - ground.b);
+		ground = mix(ground, clay_color(at), 0.18 * warmth);
+		// Hollows are darker, crowns paler.
+		ground *= 1.0 + 0.42 * swells * swell.b + 0.45 * small * lump.b;
+		vec2 slope = 2.0 * swells * swell.rg + small * lumps;
+		// Wind ripples in patches, gone before they are too fine for the screen.
+		wind *= smoothstep(-0.02, 0.16, swell.b + 0.35 * lump.b) * (1.0 - smoothstep(0.09, 0.22, pixel));
+		if (wind > 0.004) {
+			vec2 blow = vec2(0.42, 0.907);
+			float wave = dot(at, blow) * 6.2831853 / ripple_m + 9.0 * swell.b + 2.6 * lump.b;
+			slope += blow * wind * cos(wave);
+			ground *= 1.0 + 0.22 * wind * sin(wave);
+		}
+
+		// Dug sides and river banks: soft layers with rounded ledges, and a worn, paler lip.
+		float wall = 0.0;
+		if (bank > 0.0) {
+			float worn = bank + 0.55 * lump.b * (1.0 - bank);
+			wall = smoothstep(0.30, 0.72, worn);
+			float lip = smoothstep(0.02, 0.28, worn) * (1.0 - wall);
+			float layer = world_at.y / (band_m * 1.25) + 1.5 * swell.b + 0.9 * lump.b;
+			float id = floor(layer);
+			float part = layer - id;
+			vec3 rock = mix(layer_colour(id), layer_colour(id + 1.0), smoothstep(0.62, 1.0, part));
+			// Some of the ground's own colour, so a wall belongs to its biome.
+			rock = mix(rock, ground * 0.72, 0.42) * (0.90 + 0.14 * smoothstep(0.0, 0.45, part));
+			ground = mix(ground * (1.0 + 0.13 * lip), rock, wall * strata_mix);
+			slope *= 1.0 - 0.6 * wall;
+			// A wall seen edge-on has no room for ledges.
+			raised -= 0.045 * wall * cos(part * 6.2831853) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
+		}
+
+		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
+		float inset = texture(path_field, uv).r * 2.0 - 1.0;
+		vec2 plaza = textureLod(path_plazas, uv, 0.0).rg;
+		if (abs(inset) < 0.55) {
+			// Sand edges wander a little. Laid stone keeps its line.
+			float loose = 1.0 - smoothstep(0.1, 0.45, plaza.x);
+			inset += loose * (0.18 * (value_noise(at * 1.12) - 0.5) + 0.06 * (value_noise(at * 3.1) - 0.5));
+		}
+		if (inset > -0.6) {
+			float open = 1.0 - texture(path_cuts, uv).r;
+			float cover = smoothstep(0.0, max(0.06, pixel), inset) * open;
+			if (cover > 0.0) {
+				// Compare inset toward the noon sun (yaw -30 degrees).
+				vec2 offset = vec2(-0.5, 0.866) * 0.25 / (2.0 * half_m);
+				float sunward = 4.0 * (textureLod(path_field, uv - offset, 0.0).r - textureLod(path_field, uv + offset, 0.0).r);
+				ground = mix(ground, paving(at, inset, plaza, pixel, sunward), cover);
+			}
+			// A trodden path lies lower than the ground, with a rounded bank along it.
+			float bed = smoothstep(-0.02, 0.34, inset);
+			raised += open * (0.05 * smoothstep(-0.42, -0.05, inset) - 0.115 * bed);
+			slope *= 1.0 - open * bed * mix(0.45, 0.9, smoothstep(0.5, 0.6, plaza.x));
+		}
+		slope = (slope + slope_of(raised, at)) * sun_height;
+		vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		NORMAL = normalize((VIEW_MATRIX * vec4(leaned(up, slope), 0.0)).xyz);
+		ALBEDO = ground * base.rgb;
 	} else {
 		vec3 ground = COLOR.rgb * base.rgb;
 		// The face's own slope, from the screen, though the vertex normals are smooth.
@@ -231,34 +386,8 @@ void fragment() {
 		rock *= 0.85 + 0.15 * smoothstep(0.0, 0.18, fract(layer));
 		// Play is these two lines. The biome map leaves level ground as COLOR.rgb * base.
 		if (!biome_map) {
-			if (cute_amount > 0.0) {
-				vec2 at = world_at.xz;
-				vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
-				float inset = texture(path_field, uv).r * 2.0 - 1.0;
-				float pixel = length(fwidth(at));
-				vec2 plaza = textureLod(path_plazas, uv, 0.0).rg;
-				if (abs(inset) < 0.55) {
-					// Sand edges wander a little. Laid stone keeps its line.
-					float loose = 1.0 - smoothstep(0.1, 0.45, plaza.x);
-					inset += loose * (0.18 * (value_noise(at * 1.12) - 0.5) + 0.06 * (value_noise(at * 3.1) - 0.5));
-				}
-				float cover = smoothstep(0.0, max(0.06, pixel), inset) * (1.0 - texture(path_cuts, uv).r);
-				ground = COLOR.rgb;
-				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a * 0.25);
-				float warmth = smoothstep(0.05, 0.24, ground.r - ground.b);
-				ground = mix(ground, clay_color(at), 0.18 * warmth);
-				ground *= 1.0 + surface_detail(at) * (1.0 - wall);
-				if (cover > 0.0) {
-					// Compare inset toward the noon sun (yaw -30 degrees).
-					vec2 offset = vec2(-0.5, 0.866) * 0.25 / (2.0 * half_m);
-					float sunward = 4.0 * (textureLod(path_field, uv - offset, 0.0).r - textureLod(path_field, uv + offset, 0.0).r);
-					ground = mix(ground, paving(at, inset, plaza, pixel, sunward), cover);
-				}
-				ground *= base.rgb;
-			} else {
-				ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
-				ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
-			}
+			ground = mix(ground, ground * 0.35 + season_tint.rgb * 0.65, season_tint.a);
+			ground *= 1.0 + surface_detail(world_at.xz) * COLOR.a * (1.0 - wall);
 		}
 		ALBEDO = mix(ground, rock, wall * strata_mix);
 	}
