@@ -91,6 +91,96 @@ func _kestrel_lines(gs: GameStateScript) -> int:
 	return count
 
 
+## The two lines about her paper on Taddy's board, as this flare night's start posts them.
+func _paper_lines(gs: GameStateScript, elapsed: float) -> Array[String]:
+	var said: Array[String] = []
+	var note: Callable = func(text: String) -> void:
+		if text in [BurrowPaper.line("kestrel"), BurrowPaper.line("kestrel_sign")]:
+			said.append(text)
+	gs.phone_message.connect(note)
+	GameClock.elapsed_days = elapsed
+	gs._on_time_advanced(2.0 / 24.0)
+	gs._on_time_advanced(0.5 / 24.0)
+	gs.phone_message.disconnect(note)
+	return said
+
+
+func test_she_says_she_brought_the_paper_until_somebody_signs() -> String:
+	return _run(_check_paper)
+
+
+func _check_paper(gs: GameStateScript) -> String:
+	var plain: String = BurrowPaper.line("kestrel")
+	var under_sign: String = BurrowPaper.line("kestrel_sign")
+	if plain == "" or under_sign == "" or plain == under_sign:
+		return "She has two lines about the paper."
+	var next_night: float = _flare_time() + DataManager.get_number(&"sensor_drift_config", "flares/period_days", 0.0)
+	for stage: String in BurrowCase.ORDER:
+		var there: bool = stage in ["walkout", "counted"]
+		for up: int in [0, 3]:
+			for signed: int in [0, 4]:
+				gs.burrow_end_state = BurrowCase.clean()
+				gs.burrow_end_state["stage"] = stage
+				gs.burrow_end_state["sign"] = up
+				gs.burrow_end_state["signed"] = signed
+				var want: Array[String] = []
+				if there and signed == 0:
+					want.append(under_sign if up != 0 else plain)
+				for night: float in [_flare_time(), next_night]:
+					var said: Array[String] = _paper_lines(gs, night)
+					if said != want:
+						return "At '%s', sign %d, signed %d, on day %d she says %s, not %s." % [stage, up, signed, floori(night), said, want]
+	# Another evening, and a guest's own clock: the host's phone tells everybody.
+	gs.burrow_end_state["stage"] = "counted"
+	gs.burrow_end_state["signed"] = 0
+	if not _paper_lines(gs, _flare_time() + 1.0).is_empty():
+		return "She only writes on a flare night."
+	FarmCommands.guest = true
+	var twice: Array[String] = _paper_lines(gs, _flare_time())
+	FarmCommands.guest = false
+	return "" if twice.is_empty() else "A guest would hear it twice."
+
+
+func test_the_compliance_sign_changes_nothing_about_her() -> String:
+	return _run(_check_sign)
+
+
+## Her nights over two flare periods, and what she sells for how much on one of them.
+func _her_trade(gs: GameStateScript) -> Array:
+	var nights: Array[int] = []
+	for hour: int in 48 * int(DataManager.get_number(&"sensor_drift_config", "flares/period_days", 0.0)):
+		GameClock.elapsed_days = _flare_time() + hour / 24.0
+		if gs.kestrel_present():
+			nights.append(hour)
+	GameClock.elapsed_days = _flare_time()
+	var out: Array = [nights, gs.kestrel_catalog(), gs.kestrel_spiders()]
+	for id: String in gs.kestrel_catalog():
+		out.append([id, gs.kestrel_purchase_problem(id)])
+	for id: String in gs.kestrel_spiders():
+		out.append([id, gs.kestrel_spider_credits(id), gs.kestrel_spider_price_text(id), gs.kestrel_spider_problem(id)])
+	return out
+
+
+func _check_sign(gs: GameStateScript) -> String:
+	_open_tier2(gs)
+	gs.burrow_end_state = BurrowCase.clean()
+	var down: Array = _her_trade(gs)
+	gs.credits = 0  # Now each refusal names the price.
+	var poor: Array = _her_trade(gs)
+	gs.burrow_end_state["sign"] = 1
+	if _her_trade(gs) != poor:
+		return "Under the sign her prices changed: %s, not %s." % [_her_trade(gs), poor]
+	gs.credits = 100000
+	if _her_trade(gs) != down or down[0].size() < 2 or down[1].is_empty() or down[2].is_empty():
+		return "Under the sign her nights or goods changed: %s, not %s." % [_her_trade(gs), down]
+	gs.burrow_end_state["sign"] = 0
+	var price: int = gs.standard_price_credits(HM3)
+	gs.burrow_end_state["sign"] = 1
+	if gs.buy_from_kestrel(HM3) != "" or not ZoneSign.is_up(gs):
+		return "She sells under the sign, and leaves it alone."
+	return "" if gs.credits == 100000 - price else "She took %d CR; without the sign, %d." % [100000 - gs.credits, price]
+
+
 func test_gates_and_sellers() -> String:
 	return _run(_check_gates)
 
