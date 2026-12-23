@@ -317,7 +317,7 @@ func test_each_wrong_total_costs_one_hour_once() -> String:
 
 func test_rack_refusals_are_free() -> String:
 	return _farm(12, func() -> String:
-		var refused: Callable = func(kg: Variant, want: String, who: String) -> String:
+		var refused: Callable = func(kg: int, want: String, who: String) -> String:
 			var before: String = _all()
 			var got: Dictionary = GameState.elevator_weigh(kg, who)
 			return "" if not got.ok and got.line == want and _all() == before else "%s by %s gave %s." % [kg, who, got]
@@ -326,10 +326,16 @@ func test_rack_refusals_are_free() -> String:
 		if why != "":
 			return why
 		GameState.elevator_state.stage = "called"
-		for bad: Variant in [925, -50, 2050, 1200.0, true, null, "1200", [1200], 1e300, INF, NAN]:
+		for bad: int in [925, -50, 2050, 1201, 9223372036854775807]:
 			why = refused.call(bad, ElevatorQuests.line("bad_weight"), HOST)
 			if why != "":
 				return why
+		# Anything but a whole number is turned away before the rules see it.
+		for bad: Variant in [1200.0, true, null, "1200", [1200], 1e300, INF, NAN]:
+			var before: String = _all()
+			var got: Dictionary = _do(&"elevator_weigh", [bad])
+			if got.get("ok", true) or _all() != before:
+				return "%s gave %s." % [bad, got]
 		why = refused.call(1200, ElevatorCar.line("players_only"), GameState.MANAGER_ID)
 		if why != "":
 			return why

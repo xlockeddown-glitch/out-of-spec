@@ -1434,8 +1434,12 @@ func _use_elevator(station: String) -> void:
 
 
 func _elevator_look(what: String) -> void:
+	if _busy:
+		return
+	_busy = true
 	var answer: Variant = await FarmCommands.request(&"elevator_look", [what])
 	if is_inside_tree():
+		_busy = false
 		_toast(WellUI.said_by(answer))
 
 

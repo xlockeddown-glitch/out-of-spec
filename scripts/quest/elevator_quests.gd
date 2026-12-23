@@ -97,15 +97,14 @@ static func _tubes(farm: Node) -> Dictionary:
 	return _yes(line("told"))
 
 
-## `kg` may be anything a guest can send.
-static func weigh(farm: Node, who: String, kg: Variant) -> Dictionary:
+static func weigh(farm: Node, who: String, kg: int) -> Dictionary:
 	var why: String = _problem(farm, who, RACK)
 	if why != "":
 		return _no(why)
 	var state: Dictionary = farm.elevator_state
 	if state["stage"] == "":
 		return _no(ElevatorRoom.say("gate"))
-	if typeof(kg) != TYPE_INT or kg < 0 or kg > ElevatorCase.MAX_WEIGHTS or kg % ElevatorCase.PLATE_KG != 0:
+	if kg < 0 or kg > ElevatorCase.MAX_WEIGHTS or kg % ElevatorCase.PLATE_KG != 0:
 		return _no(line("bad_weight"))
 	# Before the repeat: a friend whose answer arrives late isn't told off.
 	if ElevatorCar.runs(state):

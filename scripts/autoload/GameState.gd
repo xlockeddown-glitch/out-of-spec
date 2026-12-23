@@ -19610,7 +19610,7 @@ func elevator_look(what: String, player_id: String = HOST_PLAYER_ID) -> Dictiona
 	return ElevatorQuests.look(self, player_id, what)
 
 
-func elevator_weigh(kg: Variant, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+func elevator_weigh(kg: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorQuests.weigh(self, player_id, kg)
 
 
