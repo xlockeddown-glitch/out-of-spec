@@ -449,6 +449,25 @@ static func soften(box: MeshInstance3D, which: int, flat: bool = false) -> MeshI
 	return box
 
 
+## A chipped lump of `tint`, one box of 1 x 1 x 1 big, with the cave's light painted on its faces.
+static func cave_lump(tint: Color) -> ArrayMesh:
+	var key: String = "find:%s" % tint
+	if _made.has(key):
+		return _made[key]
+	var faces: PackedVector3Array = lump(2, false).get_faces()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var index := PackedInt32Array()
+	for i: int in range(0, faces.size(), 3):
+		var way: Vector3 = (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
+		for c: int in 3:
+			normals.append(way)
+			tints.append(_cave_light(tint, faces[i + c], way, []).lightened(0.25 * maxf(0.0, way.y)))
+			index.append(i + c)
+	_made[key] = _arrays(faces, normals, tints, index)
+	return _made[key]
+
+
 # --- the moon cave ----------------------------------------------------------------
 
 ## The cave's floor and the rock round it, with its light painted in: no lamp or sun reaches down here.
@@ -460,6 +479,7 @@ static func add_cave(parent: Node3D, lamps: Array[Vector3]) -> MeshInstance3D:
 	ground.name = "Relief"
 	ground.mesh = _made[key]
 	ground.material_override = material()
+	unseen_by_trail(ground)
 	parent.add_child(ground)
 	return ground
 
@@ -611,8 +631,8 @@ static func ice_hole() -> ArrayMesh:
 	if _made.has("hole"):
 		return _made["hole"]
 	var rough: FastNoiseLite = _noise(97, 0.7)
-	var rows: Array[Array] = [[0.0, 0.012, Color(0.02, 0.05, 0.10)], [0.44, 0.012, Color(0.04, 0.10, 0.18)], [0.52, 0.05, Color(0.12, 0.28, 0.42)],
-			[0.60, 0.16, Color(0.62, 0.84, 0.94)], [0.74, 0.20, Color(0.90, 0.97, 1.0)], [0.90, 0.12, Color(0.62, 0.82, 0.92)], [1.06, -0.03, Color(0.30, 0.50, 0.64)]]
+	var rows: Array[Array] = [[0.0, 0.012, Color(0.02, 0.05, 0.10)], [0.36, 0.012, Color(0.04, 0.10, 0.18)], [0.43, 0.05, Color(0.12, 0.28, 0.42)],
+			[0.49, 0.15, Color(0.62, 0.84, 0.94)], [0.60, 0.18, Color(0.90, 0.97, 1.0)], [0.71, 0.11, Color(0.62, 0.82, 0.92)], [0.81, -0.03, Color(0.30, 0.50, 0.64)]]
 	var round: int = 24
 	var verts := PackedVector3Array()
 	var tints := PackedColorArray()

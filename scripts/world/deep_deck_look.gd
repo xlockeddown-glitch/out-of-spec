@@ -25,6 +25,8 @@ static func add(parent: Node3D, grid: PackedStringArray, cell_m: float, high_m: 
 	if not _made.has(key):
 		if _made.size() > 8:
 			_made.clear()  # a new layout every day: keep a few
+		if _made.size() >= 8:  # decks of other seeds
+			_made.clear()
 		_made[key] = _build(grid, cell_m, high_m, low_m, colours)
 	if _skin == null:
 		_skin = StandardMaterial3D.new()
@@ -35,6 +37,7 @@ static func add(parent: Node3D, grid: PackedStringArray, cell_m: float, high_m: 
 	deck.name = "DeckShell"
 	deck.mesh = _made[key]
 	deck.material_override = _skin
+	MoonGround.unseen_by_trail(deck)
 	parent.add_child(deck)
 	return deck
 
@@ -179,7 +182,7 @@ static func _plate(sheet: Sheet, grid: PackedStringArray, cell: Vector2i, at: Ve
 
 
 static func _bolt(sheet: Sheet, at: Vector3, wide: float, tint: Color) -> void:
-	var up: Vector3 = at + Vector3.UP * 0.022
+	var up: Vector3 = at + Vector3.UP * 0.018
 	for i: int in 6:
 		var a := Vector3(cos(TAU * i / 6.0), 0.0, sin(TAU * i / 6.0))
 		var b := Vector3(cos(TAU * (i + 1) / 6.0), 0.0, sin(TAU * (i + 1) / 6.0))

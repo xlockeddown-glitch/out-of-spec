@@ -172,7 +172,10 @@ func _dress(shape: MeshInstance3D, size: Vector3) -> void:
 		shape.material_override = MoonGround.material(true)
 		shape.position.y = -size.y * 0.5
 	elif shape.name.begins_with("Find") or shape.name.begins_with("Prestige"):
-		MoonGround.soften(shape, 2)
+		var tint: Color = (shape.material_override as StandardMaterial3D).albedo_color
+		shape.mesh = MoonGround.cave_lump(tint)
+		shape.material_override = MoonGround.material()
+		shape.scale = size
 
 
 func _near_at(at: Vector3) -> bool:
