@@ -57,6 +57,7 @@ var _after: Node3D  # The camp's own things.
 var _label: Label3D
 var _hatch: MeshInstance3D
 var _radio_label: Label3D
+var _geralds: Dictionary[String, MeshInstance3D] = {}
 var _table: Node3D  # From the vote's quest on (slice 418).
 var _huts: Array[Node3D] = []  # In the order they go up.
 var _stay: Node3D  # What the yard has once the ring stays up, and once it is down.
@@ -116,7 +117,6 @@ static func build() -> GroundfallCamp:
 	root._before = root._group("BeforeLanding")
 	root._after = root._group("Camp")
 	var pod: Node3D = root._piece(root._called, "LaundryPod", POD_AT, FACE_VIEW_DEG)
-	ClaimPatch.model(pod, "drop_pod", 0.138, POD_SIZE)
 	root._solid(root._called, pod, POD_SIZE)
 	root._dress_pod(pod)
 	var shelter: Node3D = root._piece(root._called, "Shelter", SHELTER_AT, FACE_VIEW_DEG)
@@ -131,9 +131,8 @@ static func build() -> GroundfallCamp:
 	# After: the sheets on a line, a toolbox, and Gerald on the cross.
 	_prop(root._piece(root._after, "Toolbox", TOOLBOX_AT, FACE_VIEW_DEG), "cute_fill_toolbox", TOOLBOX_SIZE, STRIPES[1])
 	var planter: Node3D = root._piece(root._after, "GeraldsPlanter", PLANTER_AT, FACE_VIEW_DEG)
-	_prop(planter, "cute_fill_planter", PLANTER_SIZE, TunnelLook.TIMBER)
 	root._solid(root._after, planter, PLANTER_SIZE)
-	_gerald(planter)
+	root._gerald(planter)
 	root._washing_line()
 	for id: String in GroundfallCase.PEOPLE:
 		var figure: NpcFigure = NpcFigure.make(id)
@@ -174,13 +173,6 @@ func _build_yard() -> void:
 	for i: int in 4:  # Shirts, at last. Nobody sleeps in these.
 		_block(line, Vector3(0.44, 0.55, 0.05), Vector3(i * 0.68 - 1.02, 1.5, 0), STRIPES[i % 3])
 		_block(line, Vector3(0.64, 0.16, 0.05), Vector3(i * 0.68 - 1.02, 1.68, 0), STRIPES[i % 3])
-	var trellis: Node3D = _piece(_stay, "GeraldsTrellis", PLANTER_AT, FACE_VIEW_DEG)
-	for side: float in [-1.0, 1.0]:
-		_block(trellis, Vector3(0.07, 1.6, 0.07), Vector3(side * 0.6, 1.2, 0.3), TunnelLook.TIMBER_LIGHT)
-	for i: int in 3:
-		_block(trellis, Vector3(1.3, 0.05, 0.05), Vector3(0, 1.0 + i * 0.42, 0.3), TunnelLook.TIMBER_LIGHT)
-	for i: int in 4:  # Gerald, going up in the world.
-		_block(trellis, Vector3(0.2, 0.05, 0.14), Vector3(-0.12 if i % 2 == 0 else 0.12, 1.0 + i * 0.22, 0.24), PEA, Vector3(0, 0, -20 if i % 2 == 0 else 20))
 	_down = _group("EveryoneDown")
 	for i: int in LONG_TABLE_AT.size():
 		_table_at(_down, "LongTable%d" % (i + 1), LONG_TABLE_AT[i])
@@ -230,13 +222,7 @@ static func _flags(piece: Node3D) -> void:
 
 ## The lamp from over the ring's front door, still lit.
 static func _lamp(piece: Node3D) -> void:
-	_block(piece, Vector3(0.14, 2.3, 0.14), Vector3(0, 1.15, 0), TunnelLook.TIMBER)
-	_block(piece, Vector3(0.5, 0.1, 0.5), Vector3(0, 2.32, 0), HATCH_DARK)
-	var light: MeshInstance3D = TunnelLook.part(TunnelLook.box(Vector3(0.34, 0.42, 0.34)), Vector3(0, 2.58, 0), TunnelLook.glow_mat(LAMP_GLOW, 2.0))
-	light.name = "Light"
-	piece.add_child(light)
-	_block(piece, Vector3(0.46, 0.08, 0.46), Vector3(0, 2.83, 0), HATCH_DARK)
-	_block(piece, Vector3(0.9, 0.26, 0.05), Vector3(0, 1.5, -0.1), HATCH_DARK)
+	GroundfallProps.ring_lamp(piece)
 	var plate: Label3D = ClaimPatch.label(VoteCase.line("lamp_text"), 28, 0.0045)
 	plate.position = Vector3(0, 1.5, -0.14)
 	plate.rotation.y = PI
@@ -275,63 +261,38 @@ static func _prop(parent: Node3D, file: String, size: Vector3, tint: Color) -> v
 
 
 static func _block(parent: Node3D, size: Vector3, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var part: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
+	var part: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.3) if CuteLook.enabled() else TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
 	parent.add_child(part)
 	return part
 
 
-## One striped bedsheet, `width` wide and `drop` long, hung or laid flat.
-static func _sheet(parent: Node3D, width: float, drop: float, stripe: Color, at: Vector3, turn_deg: Vector3) -> void:
-	var sheet := Node3D.new()
-	sheet.name = "Bedsheet"
-	sheet.position = at
-	sheet.rotation_degrees = turn_deg
-	parent.add_child(sheet)
-	const BANDS: int = 7
-	for i: int in BANDS:
-		_block(sheet, Vector3(width / BANDS, drop, 0.04), Vector3((i + 0.5) * width / BANDS - width * 0.5, 0, 0), stripe if i % 2 == 0 else SHEET)
-
-
-## A dark doorway with the hatch swung to one side, so the pod is a home and not a parcel.
+## A home and not a parcel: a round door that swings, with a light on inside.
 func _dress_pod(pod: Node3D) -> void:
-	_block(pod, Vector3(1.0, 1.7, 0.06), Vector3(0, 0.95, -1.27), HATCH_DARK).name = "Hatchway"
-	_hatch = _block(pod, Vector3(1.0, 1.7, 0.08), Vector3.ZERO, SHEET)
-	_hatch.name = "Hatch"
-	_block(pod, Vector3(1.2, 0.1, 0.6), Vector3(0, 0.05, -1.55), TunnelLook.TIMBER).name = "Step"
-	for i: int in 4:  # Ends of sheet still tied to the roof.
-		var way: float = TAU * (i + 0.5) / 4.0
-		_block(pod, Vector3(0.75, 0.05, 0.34), Vector3(cos(way) * 0.86, 2.4, sin(way) * 0.86), STRIPES[i % 3] if i % 2 == 0 else SHEET, Vector3(0, rad_to_deg(-way), -52))
+	GroundfallProps.pod(pod)
+	_hatch = GroundfallProps.hatch(pod)
 
 
 func _fallen_sheets() -> void:
-	var heap: Node3D = _piece(_before, "FallenSheets", LINE_AT, FACE_VIEW_DEG)
-	for i: int in 3:
-		_sheet(heap, 2.0, 1.7, STRIPES[i], Vector3(i * 1.25 - 1.25, 0.08 + i * 0.05, (i % 2) * 0.5), Vector3(-88 + i * 2, i * 24 - 20, 0))
+	GroundfallProps.fallen_sheets(_piece(_before, "FallenSheets", LINE_AT, FACE_VIEW_DEG))
 
 
 func _washing_line() -> void:
-	var line: Node3D = _piece(_after, "WashingLine", LINE_AT, FACE_VIEW_DEG)
-	for side: float in [-1.0, 1.0]:
-		_block(line, Vector3(0.12, 2.1, 0.12), Vector3(side * 2.6, 1.05, 0), TunnelLook.TIMBER)
-	_block(line, Vector3(5.2, 0.03, 0.03), Vector3(0, 2.0, 0), TunnelLook.HOSE)
-	for i: int in 3:
-		_sheet(line, 1.4, 1.2, STRIPES[i], Vector3(i * 1.65 - 1.65, 1.38, 0), Vector3(4 - i * 4, 0, 0))
+	GroundfallProps.washing_line(_piece(_after, "WashingLine", LINE_AT, FACE_VIEW_DEG), 2.6, 2.0)
 
 
-## One pea, one leaf up, and a stick with ambitions.
-static func _gerald(planter: Node3D) -> void:
+## One pea, on a bench of his own. All three sizes are here, and refresh() shows the one he is.
+func _gerald(planter: Node3D) -> void:
+	GroundfallProps.gerald_bench(planter, PLANTER_SIZE)
 	var pea := Node3D.new()
 	pea.name = "Gerald"
-	pea.position = Vector3(0, PLANTER_SIZE.y - 0.05, 0)
+	pea.position = Vector3(0.1, GroundfallProps.BENCH_TOP, 0)
 	planter.add_child(pea)
-	_block(pea, Vector3(0.05, 0.75, 0.05), Vector3(0.1, 0.37, 0), TunnelLook.TIMBER_LIGHT)
-	_block(pea, Vector3(0.05, 0.4, 0.05), Vector3(0, 0.2, 0), PEA)
-	_block(pea, Vector3(0.24, 0.05, 0.15), Vector3(-0.13, 0.3, 0), PEA, Vector3(0, 0, -20))
-	_block(pea, Vector3(0.2, 0.05, 0.13), Vector3(0.12, 0.41, 0), PEA, Vector3(0, 0, 24))
+	for size: String in GroundfallProps.SIZES:
+		_geralds[size] = GroundfallProps.gerald(pea, size)
 	var tag: Label3D = ClaimPatch.label("GERALD", 28, 0.0045)
 	tag.name = "GeraldTag"
-	tag.position = Vector3(0, PLANTER_SIZE.y * 0.55, -PLANTER_SIZE.z * 0.5 - 0.03)
-	tag.rotation.y = PI  # The planter's front looks along -Z; a Label3D reads from +Z.
+	tag.position = Vector3(0, GroundfallProps.BENCH_TOP - 0.2, -PLANTER_SIZE.z * 0.43 - 0.03)
+	tag.rotation.y = PI  # The bench's front looks along -Z; a Label3D reads from +Z.
 	planter.add_child(tag)
 
 
@@ -352,8 +313,10 @@ func refresh() -> void:
 	_label.text = GroundfallCase.line("map_label_camp" if stage == "landed" else "map_label")
 	# Half shut with Tamsin on the step, until the card is signed.
 	var turn: float = deg_to_rad(HATCH_OPEN_DEG if stage == "landed" else HATCH_AJAR_DEG)
-	_hatch.position = Vector3(0.5 - cos(turn) * 0.5, 0.95, -1.27 - sin(turn) * 0.5)
+	_hatch.position = GroundfallProps.hatch_at(turn)
 	_hatch.rotation.y = -turn
+	for size: String in _geralds:
+		_geralds[size].visible = size == GroundfallProps.gerald_size()
 	_people["tamsin"].position = ClaimPatch.ground(stand_at("tamsin") if stage == "landed" else PEEK_AT)
 	_radio_label.visible = GameState.ring_stage != ""
 	_table.visible = GameState.vote_stage != ""

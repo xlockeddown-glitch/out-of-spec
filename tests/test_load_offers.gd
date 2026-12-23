@@ -61,8 +61,15 @@ static func _before_cave(farm: Node) -> void:
 	_done(farm, NanaCase.QUEST_ID)
 
 
+static func _before_hullabaloo(farm: Node) -> void:
+	farm.shuttle_licensed = true
+	farm._count_quest_action(farm.local_player_id, farm.REACHED_PREFIX + Shuttle.PHOBOS)
+	farm._deliver_leaflet()
+
+
 func _cases() -> Array:
 	return [
+		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
 		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],
 		["calibrating_chet", _before_chet, "chet_stage"],
 		["three_shifts_as_chet", _before_hut, "hut_stage"],
