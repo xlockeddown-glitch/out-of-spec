@@ -63,6 +63,7 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Dot Plimsoll | The colony's caretaker, 56 [PLACEHOLDER] (slice 440) | Mortified and very organized; numbers her apologies. Bought 60 green stickers, at a discount, and put them on straight |
 | Sora-7 | The farm's fourth robot (slice 448); a robot, and "it" | Polite and exact. Asks to be examined, not trusted: "Those are different forms." Learned its habits from watching the players, and sends its own credential back when the farm is too far gone |
 | Bunting Okafor-Lund | Town crier of Ta-Dah on Hullabaloo, 52, called "the Barker" (slice 427) [PLACEHOLDER] | Huge and delighted, with a megaphone on one forearm; every sentence ends in an exclamation mark. Proud of everything in town, and honest about none of it on the first try; they/them |
+| Pru Glossop | Layout artist, 34, runs the Brochure Field in Ta-Dah (slice 432) [PLACEHOLDER] | Anxious and proud of her kerning. She only meant to make the first page pretty. She/her |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 

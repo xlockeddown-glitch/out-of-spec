@@ -19,6 +19,7 @@ const BUNTING_AT := Vector2(14.4, -2.2)
 const FIZZ_AT := Vector2(-3.2, -8.5)
 ## On the open ground right of the bench: behind the counter the awning hid them.
 const OTTO_AT := Vector2(-8.0, -2.0)
+const PRU_AT := Vector2(6.9, 6.6)
 const PLACES: Dictionary[String, Vector2] = {
 	"Bench": Vector2(-13.0, -2.4), "Junk": Vector2(-8.25, -10.25), "FieldHouse": Vector2(4.6, 13.0), "Gantry": Vector2(0.0, 0.0),
 	"Goat": Vector2(9.0, -11.0), "Homes": Vector2(-7.0, 9.6), "FreeA": Vector2(9.4, -23.0), "FreeB": Vector2(-5.5, 26.0),
@@ -66,7 +67,7 @@ func _spots() -> Dictionary[String, Vector3]:
 	if _where.is_empty():
 		_where = { "Console": HullabalooTown.spot(Vector2(20.4, -3.4)), "Board": HullabalooTown.spot(Vector2(13.6, 4.6)),
 			"Arrive": HullabalooTown.spot(ARRIVE_FLAT), "Bunting": HullabalooTown.spot(BUNTING_AT),
-			"Fizz": HullabalooTown.spot(FIZZ_AT), "Otto": HullabalooTown.spot(OTTO_AT),
+			"Pru": HullabalooTown.spot(PRU_AT), "Fizz": HullabalooTown.spot(FIZZ_AT), "Otto": HullabalooTown.spot(OTTO_AT),
 			"BigLoud": HullabalooTown.spot(BigLoud.spot_at(BigLoud.STAND_DEG)),
 			"LoudNear": HullabalooTown.spot(BigLoud.near_mark()), "LoudFar": HullabalooTown.spot(BigLoud.far_mark()) }
 		for key: String in PLACES:
@@ -115,6 +116,7 @@ func _build_world() -> void:
 	_build_person(Hullabaloo.BUNTING, "Bunting", Hullabaloo.line("talk_hint"))
 	_build_person(Hullabaloo.FIZZ, "Fizz", Hullabaloo.line("fizz_hint"))
 	_build_person(Hullabaloo.OTTO, "Otto", Hullabaloo.line("otto_hint"))
+	_build_person(Hullabaloo.PRU, "Pru", Hullabaloo.line("pru_hint"))
 	_stand = _stands[Hullabaloo.BUNTING]
 	bunting = people[Hullabaloo.BUNTING]
 	bunting_click = person_clicks[Hullabaloo.BUNTING]
