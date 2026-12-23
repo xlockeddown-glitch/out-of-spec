@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
+	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
 	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"echo_listen", &"echo_mark", &"echo_look", &"echo_tea", &"echo_home",
 	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",
@@ -167,7 +168,10 @@ func _ready() -> void:
 
 ## Does `action` for the player at this screen and returns GameState's own answer,
 ## or a refusal of the same type. Await it: the host's answer takes time.
-func request(action: StringName, arguments: Array = []) -> Variant:
+## A screen may pin the local player. Never forward that id. The connection identifies a guest.
+func request(action: StringName, arguments: Array = [], local_player_id: String = "") -> Variant:
+	if local_player_id != "" and local_player_id != _farm().local_player_id:
+		return refusal(action, BAD_REQUEST_REFUSAL)
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
 	var local: String = local_refusal(action, arguments)
