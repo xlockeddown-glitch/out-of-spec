@@ -12,7 +12,7 @@ const BORDER_SALT: int = 504
 const LOOK_M: int = 4
 ## [PLACEHOLDER] How many in a hundred of those places have a group of stones, and a drift.
 const PLACES: int = 2
-const GROUPS: int = 42
+const GROUPS: int = 34
 const DRIFTS: int = 44
 ## [PLACEHOLDER] Half widths of a group's first stone, of its others and of the small loose ones.
 const FIRST_M := Vector2(0.48, 0.85)
@@ -20,7 +20,7 @@ const OTHER_M := Vector2(0.18, 0.42)
 const LOOSE_M := Vector2(0.09, 0.24)
 const LOOSE: int = 3
 ## Stones up to this half width may lie where only big things are kept off, such as beside a road.
-const SMALL_M: float = 0.36
+const SMALL_M: float = 0.32
 ## How far from the border the loose ones go, and how soon the other side's kind runs out.
 const SPREAD_M: float = 6.5
 const FOREIGN_M: float = 3.0
