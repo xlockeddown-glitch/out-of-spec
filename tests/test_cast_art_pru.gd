@@ -45,6 +45,8 @@ func test_her_arms_stay_round_the_posters() -> String:
 				for arm: Node3D in figure._arms:
 					if arm.rotation.length() > MOST_ARM_TURN:
 						fault = "an arm turns %.2f rad when %s at %.1f m/s" % [arm.rotation.length(), mood, speed]
+				if figure._head.rotation.x < -0.06 or figure._head.rotation.x > 0.13:
+					fault = "her head nods %.2f rad into the ruler or the paper when %s" % [figure._head.rotation.x, mood]
 			figure.free()
 			if fault != "":
 				return fault
