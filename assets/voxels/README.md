@@ -333,6 +333,8 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_posy.glb` | Posy of the Groundfall ring, modelled: floppy canvas hat (`SunHat`), chestnut waves and braid (`SideBraid`), and one seedling in a glass jar in both hands (`SeedlingJar`). | Built by `tools/voxgen/cast466_posy.py`. |
 | `cast_dov.glb` | Dov of the Groundfall ring, modelled: all legs, hair by the wind, a navy suit under tan straps, arms folded (`FoldedArms`, both sleeves and hands). | Built by `tools/voxgen/cast466_dov.py`. |
 | `cast_quade.glb` | Steward Hesper Quade, modelled: a slate coat with two rows of brass buttons, gold cuffs and shoulder boards, short grey hair, a peaked cap (`StewardCap`). | Built by `tools/voxgen/cast466_quade.py`. |
+| `big_loud.glb` | BIG LOUD, the walking billboard of Ta-Dah: a mended tin box on six legs, with bulbs, three roof horns and a face under the boards. Parts: `leg_0` to `leg_5`, `face`, four `panel_*`, `sign`; faces +Z. No words on it, the game writes them. | Built by `tools/voxgen/cute499_loud_goat.py loud`; 44,796 triangles in 32 surfaces. |
+| `asterisk.glb` | Asterisk the goat: curled wool, ribbed horns, a bell, his star, and a poster he is eating. Parts: `body`, `head`, `eyes`, `eyes_shut`, `ear_l`, `ear_r`, `tail`; faces -Z. | Built by `tools/voxgen/cute499_loud_goat.py goat`; 24,968 triangles in 13 surfaces. |
 
 ## Upgrade visuals
 
