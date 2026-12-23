@@ -13,37 +13,37 @@ const WHITE := Color.WHITE
 static func look(id: String) -> Dictionary:
 	match id:
 		"pucker_dace":
-			return {"y": 0.086, "r": Vector3(0.060, 0.072, 0.090), "body": Color("#fbe9ee"), "belly": Color("#f6c9d3"), "fin": Color("#f4728c"), "eye": 0.030, "mouth": Color("#ec6f6e"),
+			return {"y": 0.068, "r": Vector3(0.060, 0.072, 0.090), "body": Color("#fbe9ee"), "belly": Color("#f6c9d3"), "fin": Color("#f4728c"), "eye": 0.030, "mouth": Color("#ec6f6e"),
 				"dorsal": Vector3(0, 0.062, 0.012), "dh": 0.08, "tail": 0.108, "tl": 0.09, "fin_at": Vector3(0.05, -0.026, -0.012), "fl": 0.06}
 		"rustwhisker_mudminnow":
-			return {"y": 0.090, "r": Vector3(0.060, 0.066, 0.104), "body": Color("#8f5c38"), "belly": Color("#f3ddb2"), "fin": Color("#b07b4c"), "eye": 0.0245, "mouth": Color("#4b1622"),
+			return {"y": 0.086, "r": Vector3(0.060, 0.066, 0.104), "body": Color("#8f5c38"), "belly": Color("#f3ddb2"), "fin": Color("#b07b4c"), "eye": 0.0245, "mouth": Color("#4b1622"),
 				"dorsal": Vector3(0, 0.062, 0.020), "dh": 0.08, "tail": 0.118, "tl": 0.09, "fin_at": Vector3(0.052, -0.024, -0.040), "fl": 0.058}
 		"grumble_tetra":
-			return {"y": 0.057, "r": Vector3(0.050, 0.052, 0.054), "body": Color("#9a78d0"), "belly": Color("#cdb6f0"), "fin": Color("#8a62c6"), "eye": 0.0165, "mouth": Color("#5e3f9a"),
+			return {"y": 0.049, "r": Vector3(0.050, 0.052, 0.054), "body": Color("#9a78d0"), "belly": Color("#cdb6f0"), "fin": Color("#8a62c6"), "eye": 0.0165, "mouth": Color("#5e3f9a"),
 				"dorsal": Vector3(0, 0.046, 0.010), "dh": 0.045, "tail": 0.054, "tl": 0.045, "fin_at": Vector3(0.046, -0.012, -0.006), "fl": 0.036}
 		"dribble_goby":
-			return {"y": 0.102, "r": Vector3(0.040, 0.072, 0.084), "body": Color("#6fd6ae"), "belly": Color("#ddf8ea"), "fin": Color("#47b994"), "eye": 0.0235, "mouth": Color("#3b3a52"),
+			return {"y": 0.086, "r": Vector3(0.040, 0.072, 0.084), "body": Color("#6fd6ae"), "belly": Color("#ddf8ea"), "fin": Color("#47b994"), "eye": 0.0235, "mouth": Color("#3b3a52"),
 				"dorsal": Vector3(0, 0.070, 0.010), "dh": 0.065, "tail": 0.092, "tl": 0.07, "fin_at": Vector3(0.036, -0.014, -0.020), "fl": 0.048}
 		"pickle_eel":
-			return {"y": 0.052, "r": Vector3(0.058, 0.060, 0.105), "body": Color("#7a9b2e"), "belly": Color("#c9dc7a"), "fin": Color("#b9cf4a"), "eye": 0.0215, "mouth": Color("#43211b"),
+			return {"y": 0.061, "r": Vector3(0.058, 0.060, 0.105), "body": Color("#7a9b2e"), "belly": Color("#c9dc7a"), "fin": Color("#b9cf4a"), "eye": 0.0215, "mouth": Color("#43211b"),
 				"dorsal": Vector3(0, 0.050, 0.0), "dh": 0.04, "tail": 0.086, "tl": 0.0, "fin_at": Vector3(0.046, -0.010, -0.050), "fl": 0.034}
 		"bathing_cap_bream":
-			return {"y": 0.085, "r": Vector3(0.068, 0.080, 0.082), "body": Color("#3f8fe3"), "belly": Color("#b4dcf8"), "fin": Color("#2f6fcb"), "eye": 0.030, "mouth": Color("#3b2744"),
+			return {"y": 0.075, "r": Vector3(0.068, 0.080, 0.082), "body": Color("#3f8fe3"), "belly": Color("#b4dcf8"), "fin": Color("#2f6fcb"), "eye": 0.030, "mouth": Color("#3b2744"),
 				"dorsal": Vector3(0, 0.078, 0.026), "dh": 0.075, "tail": 0.098, "tl": 0.095, "fin_at": Vector3(0.066, -0.026, -0.018), "fl": 0.066}
 		"towel_stripe_darter":
-			return {"y": 0.091, "r": Vector3(0.042, 0.048, 0.086), "body": Color("#f2705a"), "belly": Color("#fff0d2"), "fin": Color8(255, 200, 61), "eye": 0.0, "mouth": Color("#5b2330"),
+			return {"y": 0.084, "r": Vector3(0.042, 0.048, 0.086), "body": Color("#f2705a"), "belly": Color("#fff0d2"), "fin": Color8(255, 200, 61), "eye": 0.0, "mouth": Color("#5b2330"),
 				"dorsal": Vector3(0, 0.050, 0.012), "dh": 0.05, "tail": 0.090, "tl": 0.075, "fin_at": Vector3(0.034, -0.032, -0.034), "fl": 0.056}
 		"waterwing_sunfish":
-			return {"y": 0.086, "r": Vector3(0.044, 0.086, 0.078), "body": Color("#f4c334"), "belly": Color("#fff0b0"), "fin": Color("#e8a92a"), "eye": 0.027, "mouth": Color("#5a2a1e"),
+			return {"y": 0.081, "r": Vector3(0.044, 0.086, 0.078), "body": Color("#f4c334"), "belly": Color("#fff0b0"), "fin": Color("#e8a92a"), "eye": 0.027, "mouth": Color("#5a2a1e"),
 				"dorsal": Vector3(0, 0.082, 0.020), "dh": 0.065, "tail": 0.084, "tl": 0.06, "fin_at": Vector3(0.050, -0.010, -0.012), "fl": 0.024}
 		"parasol_char":
-			return {"y": 0.072, "r": Vector3(0.046, 0.056, 0.112), "body": Color("#2da79e"), "belly": Color("#f6e2c4"), "fin": Color("#1f857f"), "eye": 0.0235, "mouth": Color("#3e2430"),
+			return {"y": 0.056, "r": Vector3(0.046, 0.056, 0.112), "body": Color("#2da79e"), "belly": Color("#f6e2c4"), "fin": Color("#1f857f"), "eye": 0.0235, "mouth": Color("#3e2430"),
 				"dorsal": Vector3(0, 0.056, -0.002), "dh": 0.0, "tail": 0.134, "tl": 0.09, "fin_at": Vector3(0.044, -0.024, -0.040), "fl": 0.05}
 		"blue_hour_trout":
-			return {"y": 0.084, "r": Vector3(0.050, 0.066, 0.118), "body": Color("#1f3f9a"), "belly": Color("#6f8fdb"), "fin": Color("#2a3f9e"), "eye": 0.0245, "mouth": Color("#101840"),
+			return {"y": 0.062, "r": Vector3(0.050, 0.066, 0.118), "body": Color("#1f3f9a"), "belly": Color("#6f8fdb"), "fin": Color("#2a3f9e"), "eye": 0.0245, "mouth": Color("#101840"),
 				"dorsal": Vector3(0, 0.064, 0.004), "dh": 0.065, "tail": 0.134, "tl": 0.095, "fin_at": Vector3(0.046, -0.028, -0.034), "fl": 0.052}
 	# Anyone else: a plain little grey-green fish.
-	return {"y": 0.075, "r": Vector3(0.055, 0.065, 0.095), "body": Color("#9bb5a8"), "belly": Color("#dde8e0"), "fin": Color("#6f8f86"), "eye": 0.024, "mouth": Color("#3b3a52"),
+	return {"y": 0.066, "r": Vector3(0.055, 0.065, 0.095), "body": Color("#9bb5a8"), "belly": Color("#dde8e0"), "fin": Color("#6f8f86"), "eye": 0.024, "mouth": Color("#3b3a52"),
 		"dorsal": Vector3(0, 0.060, 0.010), "dh": 0.06, "tail": 0.100, "tl": 0.08, "fin_at": Vector3(0.050, -0.020, -0.020), "fl": 0.05}
 
 
@@ -52,11 +52,7 @@ static func build(fish: PuckerFish, id: String) -> void:
 	var r: Vector3 = d["r"]
 	var y: float = d["y"]
 	var skin: Color = d["body"]
-	var fin: Color = d["fin"]
 	var eye_r: float = d["eye"]
-	var dorsal_at: Vector3 = d["dorsal"]
-	var tail_z: float = d["tail"]
-	var fin_at: Vector3 = d["fin_at"]
 	var body := StoryClay.new()
 	body.ball(Vector3.ZERO, r * 2.0 * U, skin)
 	body.ball(Vector3(0, -0.30 * r.y, 0.02 * r.z) * U, Vector3(r.x * 1.7, r.y * 1.2, r.z * 1.8) * U, d["belly"])
@@ -77,7 +73,7 @@ static func build(fish: PuckerFish, id: String) -> void:
 		body.hoop(Vector3(0, -r.y * 0.20, -r.z * 1.02) * U, Vector2(0.040, 0.044) * U, 0.17, d["mouth"])
 	else:
 		_ball(body, Vector3(0, -r.y * 0.28, -r.z * 0.98), Vector3(r.x * 0.70, r.y * 0.20, 0.014), d["mouth"])
-	_extras(body, id, r, skin, fin)
+	_extras(body, id, r)
 	fish.piece("body", "Body", body, Vector3(0, y, 0))
 	_pieces(fish, id, d)
 
@@ -147,7 +143,7 @@ static func _parasol(dorsal: StoryClay) -> void:
 		dorsal.ball(Vector3(0, 0.066, 0) * U, Vector3(0.152, 0.046, 0.030) * U, Color("#fff3dc"), Vector3(0, i * PI / 4.0, 0))
 
 
-static func _extras(body: StoryClay, id: String, r: Vector3, skin: Color, fin: Color) -> void:
+static func _extras(body: StoryClay, id: String, r: Vector3) -> void:
 	match id:
 		"rustwhisker_mudminnow":
 			body.hoop(Vector3(0, 0, -0.028) * U, Vector2(r.x * 2.14, r.y * 2.12) * U, 0.17, Color("#ba4a20"))
@@ -164,8 +160,6 @@ static func _extras(body: StoryClay, id: String, r: Vector3, skin: Color, fin: C
 			body.ball(Vector3(0, -r.y * 0.62, -r.z * 0.40) * U, Vector3(0.024, 0.008, 0.024) * U, Color("#f2c94c"))
 		"waterwing_sunfish":
 			body.ball(Vector3(0, -r.y * 0.30, -r.z * 0.98) * U, Vector3(0.012, 0.014, 0.010) * U, Color("#f27d90"))
-		"blue_hour_trout":
-			pass
 
 
 ## The trout's lamps are a piece of their own so that they can glow.

@@ -6,6 +6,12 @@ const CARD_SIZE := Vector2i(256, 160)
 ## The share of an 32x20 grid of squares in which two fish outlines must differ.
 const MOST_ALIKE: float = 0.05
 const MOST_TRIANGLES: int = 9000
+## What a fish may measure, in metres: nose to tail, side to side, and from its belly to the top of its fin.
+const LENGTH := Vector2(0.14, 0.42)
+const WIDTH := Vector2(0.10, 0.27)
+const HEIGHT := Vector2(0.12, 0.27)
+## How far the lowest point may be from y = 0, and the centre from x = 0.
+const REST_SLACK: float = 0.02
 
 
 func test_all_ten_have_their_parts_and_a_model_or_plain_pieces() -> String:
@@ -26,6 +32,16 @@ func test_all_ten_have_their_parts_and_a_model_or_plain_pieces() -> String:
 		fish.free()
 		if fault != "":
 			return fault
+	return ""
+
+
+func test_each_is_sized_rests_on_the_ground_and_faces_front() -> String:
+	for id: String in PuckerFish.IDS + ["no_such_fish"]:
+		var fish: PuckerFish = PuckerFish.make(id)
+		var fault: String = _shape_fault(fish, id)
+		fish.free()
+		if fault != "":
+			return "%s (%s look): %s" % [id, "cute" if CuteLook.enabled() else "classic", fault]
 	return ""
 
 
@@ -90,14 +106,15 @@ func test_swimming_moves_the_tail_and_comes_back() -> String:
 
 
 func test_time_does_not_grow() -> String:
-	var fish: PuckerFish = PuckerFish.make("pucker_dace")
-	for i: int in 5000:
-		fish.advance(0.37)
-	var time: float = fish._time
-	fish.free()
-	if time < 0.0 or time >= PuckerFish.CYCLE_S:
-		return "the swim clock ran away to %f" % time
-	return ""
+	return _with_effects(false, func() -> String:
+		var fish: PuckerFish = PuckerFish.make("pucker_dace")
+		for i: int in 5000:
+			fish.advance(0.37)
+		var time: float = fish._time
+		fish.free()
+		if time <= 0.0 or time >= PuckerFish.CYCLE_S:
+			return "the swim clock ran away or never ran (%f)" % time
+		return "")
 
 
 func test_reduced_effects_keeps_it_still() -> String:
@@ -130,8 +147,8 @@ func test_unknown_ids_and_unreadable_models_are_safe() -> String:
 			fish.free()
 		if fault != "":
 			return fault
-	# A file that is not a model, a model that is not there, and another fish's model (which lacks the lights).
-	var bad: Array[String] = ["res://project.godot", "res://assets/voxels_cute/fish_nothing_here.glb", PuckerFish.MODEL_DIR % "pucker_dace"]
+	# A resource that loads but is not a model (a picture), a model that is not there, and another fish's model (which lacks the lights).
+	var bad: Array[String] = [PuckerFish.PICTURE_DIR % "pucker_dace", "res://assets/voxels_cute/fish_nothing_here.glb", PuckerFish.MODEL_DIR % "pucker_dace"]
 	for path: String in bad:
 		var trout: PuckerFish = PuckerFish.make("blue_hour_trout", path)
 		var fault: String = ""
@@ -151,6 +168,8 @@ func test_the_trouts_lights_take_a_glow_of_their_own() -> String:
 	second.glow = 1.0
 	var dim: float = _lamp_energy(first)
 	var bright: float = _lamp_energy(second)
+	var dim_on_mesh: float = _mesh_lamp_energy(first)
+	var bright_on_mesh: float = _mesh_lamp_energy(second)
 	first.glow = 7.0
 	var clamped: float = first.glow
 	var again: float = _lamp_energy(first)
@@ -163,11 +182,22 @@ func test_the_trouts_lights_take_a_glow_of_their_own() -> String:
 		return "glow 0 (%.2f) should be darker than glow 1 (%.2f), and not touch the other trout" % [dim, bright]
 	if clamped != 1.0 or absf(again - bright) > 0.001:
 		return "glow should stop at 1"
+	if not dim_on_mesh < bright_on_mesh:
+		return "the material really on the lamps' mesh does not follow the glow (%.2f, %.2f)" % [dim_on_mesh, bright_on_mesh]
 	return ""
 
 
 func _lamp_energy(fish: PuckerFish) -> float:
 	return fish._lamp.emission_energy_multiplier if fish._lamp != null else -1.0
+
+
+## The glow of the material that is actually on the lamps' mesh.
+func _mesh_lamp_energy(fish: PuckerFish) -> float:
+	var lights := fish.part("body__Lights") as MeshInstance3D
+	if lights == null:
+		return -1.0
+	var material := lights.get_active_material(0) as StandardMaterial3D
+	return material.emission_energy_multiplier if material != null else -1.0
 
 
 ## Runs `check` with reduced effects on or off, in a settings file of this test's own.
@@ -192,6 +222,59 @@ func _pose(fish: PuckerFish) -> Array[Vector3]:
 		out.append(node.rotation)
 		out.append(node.scale)
 	return out
+
+
+## The box round every piece of the fish, in the fish's own space, with the pieces as they rest.
+func _bounds(fish: PuckerFish) -> AABB:
+	var box := AABB()
+	var first: bool = true
+	for node: Node in fish.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		var at: Transform3D = piece.transform
+		var up: Node = piece.get_parent()
+		while up != fish:
+			at = (up as Node3D).transform * at
+			up = up.get_parent()
+		var here: AABB = at * piece.mesh.get_aabb()
+		box = here if first else box.merge(here)
+		first = false
+	return box
+
+
+## Size, resting place and facing: nose toward -Z, tail behind the body, the dark eyes or mouth at the nose end.
+func _shape_fault(fish: PuckerFish, id: String) -> String:
+	var box: AABB = _bounds(fish)
+	var length: float = box.size.z
+	var width: float = box.size.x
+	var height: float = box.end.y - box.position.y
+	if length < LENGTH.x or length > LENGTH.y or width < WIDTH.x or width > WIDTH.y or height < HEIGHT.x or height > HEIGHT.y:
+		return "is %.3f long, %.3f wide, %.3f high" % [length, width, height]
+	if absf(box.position.y) > REST_SLACK:
+		return "its lowest point is at y = %.3f, not on the ground" % box.position.y
+	if absf(box.get_center().x) > REST_SLACK:
+		return "it is %.3f off to one side" % box.get_center().x
+	var body := fish.part("body") as MeshInstance3D
+	var tail: Node3D = fish.part("tail")
+	var middle: float = (fish._fish.transform * body.transform * body.mesh.get_aabb()).get_center().z
+	if tail.position.z < middle + 0.04:
+		return "its tail (z %.3f) is not behind its body (z %.3f)" % [tail.position.z, middle]
+	# The darkest bits of the body are the eyes and the mouth; the darter's shut eyes are a little paler.
+	var darkest: float = 0.30 if id == "towel_stripe_darter" else 0.10
+	var face_z: float = 0.0
+	var dark: int = 0
+	for surface: int in body.mesh.get_surface_count():
+		var arrays: Array = body.mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+		for i: int in mini(points.size(), colors.size()):
+			if colors[i].get_luminance() < darkest:
+				face_z += (fish._fish.transform * body.transform * points[i]).z
+				dark += 1
+	if dark < 20:
+		return "no eyes or mouth to be found on the body"
+	if face_z / dark > middle - 0.015:
+		return "its eyes and mouth (z %.3f) are not toward -Z of the body (z %.3f)" % [face_z / dark, middle]
+	return ""
 
 
 func _triangle_fault(fish: PuckerFish, id: String) -> String:
