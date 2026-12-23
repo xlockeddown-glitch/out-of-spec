@@ -25,6 +25,9 @@ const CHAIR_SOLID := Vector3(1.7, 3.6, 2.0)
 const CLICK_SIZE := Vector3(1.9, 3.9, 2.2)
 ## How far Odile turns in her chair to look at somebody.
 const TURN_MOST: float = 0.35
+const WAVE_M: float = 6.0
+const WAVE_S: float = 1.2
+const WAVE_WAIT_S: float = 60.0
 const TURN_RATE: float = 4.0
 ## This near the way she is to face, radians, the turn is done.
 const TURN_DONE: float = 0.005
@@ -76,6 +79,7 @@ const REFUGE_M: float = 1.2
 const REFUGE_RING_M: float = 1.45
 const REFUGE_FLOATS: int = 14
 const DOCK_AT := Vector2(85.55, -88.7)
+const RING_AT := Vector2(84.55, -84.9)
 const DOCK_UP_M: float = -0.45
 const UMBRELLAS_AT: Array[Vector2] = [Vector2(98.9, -84.2), Vector2(102.0, -86.5)]
 const LILIES_AT: Array[Vector2] = [Vector2(97.5, -97.0), Vector2(85.8, -86.1)]
@@ -1132,18 +1136,16 @@ static func _bead(is_soft: bool) -> Mesh:
 	return out
 
 
-static func _flowers(is_soft: bool, rng: RandomNumberGenerator, petals: Color) -> MeshInstance3D:
-	var pieces: Array[Array] = []
+static func _flowers(pieces: Array[Array], at: Vector3, is_soft: bool, rng: RandomNumberGenerator, petals: Color) -> void:
 	var bead: Mesh = _bead(is_soft)
 	for i: int in 7:
 		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * 0.5 * sqrt(rng.randf())
 		var high: float = rng.randf_range(0.22, 0.4)
-		pieces.append([_rod(is_soft, 0.05, high), _at(Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
+		pieces.append([_rod(is_soft, 0.05, high), _at(at + Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
 		for petal: int in 5 if is_soft else 4:
 			var way: Vector2 = Vector2.from_angle(TAU * petal / (5.0 if is_soft else 4.0) + (i if is_soft else 0)) * 0.085
-			pieces.append([bead, _at(Vector3(off.x + way.x, high + 0.01, off.y + way.y), Vector3(0.13, 0.05, 0.1), -way.angle()), petals])
-		pieces.append([bead, _at(Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
-	return _joined(pieces)
+			pieces.append([bead, _at(at + Vector3(off.x + way.x, high + 0.01, off.y + way.y), Vector3(0.13, 0.05, 0.1), -way.angle()), petals])
+		pieces.append([bead, _at(at + Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
 
 
 ## Lily pads lying on the water round the origin, two of them in bloom.
@@ -1291,6 +1293,10 @@ class View extends Node3D:
 	var _look_left_s: float = 0.0
 	## The way Odile is to face, as of her last look round.
 	var _facing: float = PI
+	var _visitor: bool = true
+	var _wave_s: float = 0.0
+	var _wave_wait_s: float = 0.0
+	var _seated: Dictionary[Node3D, Transform3D] = {}
 	var _raft_s: float = -1.0
 	var _raft_from := Vector3.ZERO
 	var _raft_to := Vector3.ZERO
@@ -1438,7 +1444,13 @@ class View extends Node3D:
 		odile.position = chair.transform * (chair.get_node("Seat") as Node3D).position
 		odile.rotation.y = PI
 		beach.add_child(odile)
-		odile.act("sit", true)
+		odile.act(FigurePoses.SIT, true)
+		# WHISTLE and WAVE use the upper body. Keep her hips, knees and feet on the chair.
+		_seated[odile._body] = odile._body.transform
+		for leg: Node3D in odile._legs:
+			_seated[leg] = leg.transform
+			for shin: Node3D in leg.find_children("Shin*", "Node3D", false, false):
+				_seated[shin] = shin.transform
 		for child: Node in odile.get_children():
 			if child is NameTag or child == odile._icon:
 				(child as Node3D).position.y += TAG_LIFT_M
@@ -1487,6 +1499,9 @@ class View extends Node3D:
 	## `fan` is PuckerCase.fan_on; left out, the stage alone says.
 	func set_stage(stage: int, animate: bool, features: Variant = null, fan: Variant = null) -> void:
 		stage = clampi(stage, 0, 7)
+		if stage != current_stage:
+			end_wave()
+			_visitor = true
 		_fan_runs = fan if fan is bool else stage < 6
 		var row: Dictionary = PuckerCase.stage_row(stage)
 		var shown: Array = features if features is Array else row.get("features", [])
@@ -1595,14 +1610,14 @@ class View extends Node3D:
 			_old_water.mesh = null
 		for entry: Array in _growing:
 			if is_instance_valid(entry[0]):
-				(entry[0] as Node3D).scale = (entry[1] as Vector3) * lerpf(START_SCALE, 1.0, much)
+				(entry[0] as Node3D).scale = (entry[2] as Vector3).lerp(entry[1], much)
 		if _blend >= 1.0:
 			_growing.clear()
 
 
 	## `node` comes up from nothing where it stands, with the change that is starting.
-	func _grow(node: Node3D) -> void:
-		_growing.append([node, node.scale])
+	func _grow(node: Node3D, start := Vector3.ONE * START_SCALE) -> void:
+		_growing.append([node, node.scale, node.scale * start])
 
 
 	func _show_features(shown: Array) -> void:
@@ -1891,13 +1906,22 @@ class View extends Node3D:
 
 
 	func _add_flowers(holder: Node3D) -> void:
+		# One draw for all eleven patches. Grow up from the ground, keeping each root in place.
+		var pieces: Array[Array] = []
 		for i: int in FLOWERS_DEG.size():
-			_raise_mesh(holder, PuckerLook._flowers(soft_look, _rng(80 + i), PETALS[i % PETALS.size()]), PuckerLook.on_ground(PuckerLook._flowers_at(i)))
+			var at := PuckerLook.on_ground(PuckerLook._flowers_at(i))
+			PuckerLook._flowers(pieces, at, soft_look, _rng(80 + i), PETALS[i % PETALS.size()])
+		var flowers := PuckerLook._joined(pieces)
+		holder.add_child(flowers)
+		_grow(flowers, Vector3(1.0, START_SCALE, 1.0))
 
 
 	## From the shore out over deep water, on piles that reach the bed.
 	func _add_dock(holder: Node3D) -> void:
 		_raise(holder, "dock", PuckerLook.on_water(DOCK_AT, DOCK_UP_M), -PI * 0.5, Vector3(1.7, 1.2, 6.1))
+		# Carried down with the dock. The lower rim rests in the sand.
+		var ring := _raise(holder, "float_ring", PuckerLook.on_ground(RING_AT) - Vector3.UP * 0.045, 0.0)
+		ring.rotation = Vector3(-0.11, 0.0, -0.08)
 		var pieces: Array[Array] = []
 		for x: float in [-0.5, 2.4]:
 			for z: float in [-0.65, 0.65]:
@@ -1989,13 +2013,45 @@ class View extends Node3D:
 		who.rotation.y = atan2(-way.x, -way.y)
 
 
+	func seated_gesture(pose: String) -> void:
+		odile.set_process(false)
+		odile.act(pose, true)
+		_hold_seat()
+
+
+	func _hold_seat() -> void:
+		for joint: Node3D in _seated:
+			joint.transform = _seated[joint]
+
+
+	func end_wave() -> void:
+		if _wave_s > 0.0:
+			_wave_s = 0.0
+			odile.act(FigurePoses.SIT, true)
+			odile.set_process(true)
+
+
 	## She stays in her chair, so she turns only a little.
 	func _turn_odile(delta: float) -> void:
+		_wave_wait_s = maxf(0.0, _wave_wait_s - delta)
+		if _wave_s > 0.0:
+			if delta >= _wave_s:
+				end_wave()
+			else:
+				_wave_s -= delta
+				odile.advance(delta)
+				_hold_seat()
 		_look_left_s -= delta
 		if _look_left_s <= 0.0:
 			_look_left_s = ClaimPatch.LOOK_EVERY_S
 			_facing = PI
 			var near: Variant = ClaimPatch.nearest_player(PuckerCase.ODILE_AT)
+			var here: bool = near is Vector3 and Vector2(near.x, near.z).distance_to(CHAIR_AT) < WAVE_M
+			if current_stage == 7 and here and not _visitor and _wave_wait_s <= 0.0 and not has_node("OpeningDay"):
+				_wave_s = WAVE_S
+				_wave_wait_s = WAVE_WAIT_S
+				seated_gesture(FigurePoses.WAVE)
+			_visitor = here
 			if near is Vector3:
 				var to: Vector3 = (near as Vector3) - odile.position
 				_facing += clampf(angle_difference(PI, atan2(-to.x, -to.z)), -TURN_MOST, TURN_MOST)
