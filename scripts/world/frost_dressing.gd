@@ -51,6 +51,24 @@ class Layout:
 	var features: Array[Dictionary] = []
 	var feet: Dictionary[String, Rect2] = {}
 
+## [PLACEHOLDER] The cute patches from the middle out: share of the outline, height, m, dullness, and how lumpy.
+const POOL_RINGS: Array[Vector4] = [
+	Vector4(0.0, 0.03, 0.0, 0.0), Vector4(0.42, 0.03, 0.0, 0.0), Vector4(0.66, 0.035, 0.0, 0.0), Vector4(0.70, 0.05, 1.0, 0.5),
+	Vector4(0.76, 0.17, 1.0, 1.0), Vector4(0.84, 0.22, 1.0, 1.0), Vector4(0.92, 0.13, 1.0, 1.0), Vector4(0.98, -0.06, 1.0, 0.0),
+]
+const POOL_TINTS: Array[Color] = [
+	Color("#6FC3DC"), Color("#64B8D6"), Color("#4C9FC4"), Color("#A9D3E6"),
+	Color("#E4F3FA"), Color("#F4FBFF"), Color("#D6DDED"), Color("#ADADC8"),
+]
+const HEAVE_RINGS: Array[Vector4] = [
+	Vector4(0.0, 0.23, 1.0, 0.0), Vector4(0.34, 0.215, 1.0, 0.3), Vector4(0.60, 0.18, 1.0, 0.7), Vector4(0.78, 0.13, 1.0, 1.0),
+	Vector4(0.90, 0.06, 1.0, 1.0), Vector4(0.98, -0.06, 1.0, 0.0),
+]
+const HEAVE_TINTS: Array[Color] = [
+	Color("#F4FBFF"), Color("#F0F8FD"), Color("#E9F4FB"), Color("#DAE4F0"), Color("#C6CBE0"), Color("#ADADC8"),
+]
+
+static var _dullness: ImageTexture
 static var _layouts: Dictionary[int, Layout] = {}
 
 var _landmarks: LandmarkDressing
@@ -338,7 +356,9 @@ func _add_feature(feature: Dictionary, dug: Dictionary[Vector2i, int]) -> void:
 			material.vertex_color_use_as_albedo = true
 			material.vertex_color_is_srgb = true
 			if CuteLook.enabled():
-				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				# Smooth ice, dull snow: the patch's own mesh says which is which.
+				material.roughness = 1.0
+				material.roughness_texture = _wet_to_dull()
 			patch.material_override = material
 			node.add_child(patch)
 		Kind.RIDGE:
@@ -489,7 +509,7 @@ static func _stepped_patch(at: Vector2, outline: PackedVector2Array, pool: bool,
 
 
 ## Round each seeded corner with a quadratic arc between the adjacent midpoints.
-## The outer two rings turn down and fade into the ground.
+## A pool is ice lying low inside a heaped rim of snow; a heave is a mound of it. Both run into the ground.
 static func _soft_patch(at: Vector2, outline: PackedVector2Array, pool: bool, dug: Dictionary[Vector2i, int]) -> ArrayMesh:
 	var rim := PackedVector2Array()
 	for i: int in outline.size():
@@ -502,21 +522,24 @@ static func _soft_patch(at: Vector2, outline: PackedVector2Array, pool: bool, du
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cache: Dictionary[Vector2i, float] = {}
-	var centre := Color("#71C6DE") if pool else Color("#ECF7FF")
-	var edge := Color("#D4F6F9") if pool else Color("#BCD9E8")
-	var rise := 0.04 if pool else 0.13
-	surface.set_color(centre)
-	surface.add_vertex(Vector3.UP * (RoadSurface.ground_m(at, dug, cache) + 0.03 + rise))
+	var profile: Array[Vector4] = POOL_RINGS if pool else HEAVE_RINGS
+	var tints: Array[Color] = POOL_TINTS if pool else HEAVE_TINTS
+	surface.set_color(tints[0])
+	surface.set_uv(Vector2(profile[0].z, 0.5))
+	surface.add_vertex(Vector3.UP * (RoadSurface.ground_m(at, dug, cache) + profile[0].y))
 	var count := rim.size()
 	var first := 1
-	for radius: float in [0.45, 0.76, 0.89, 1.0]:
-		var tint := centre.lerp(edge, smoothstep(0.55, 0.95, radius))
-		tint.a = 1.0 - smoothstep(0.76, 1.0, radius)
-		surface.set_color(tint)
-		var lift := 0.03 + rise * sqrt(1.0 - radius * radius)
-		for offset: Vector2 in rim:
-			var point := offset * radius
-			surface.add_vertex(_offset(point) + Vector3.UP * (RoadSurface.ground_m(at + point, dug, cache) + lift))
+	for ring: int in range(1, profile.size()):
+		var spec: Vector4 = profile[ring]
+		for i: int in count:
+			var angle: float = TAU * i / count
+			# Snow heaps up unevenly: lumps along the rim, each patch with its own.
+			var lump: float = 0.6 * sin(3.0 * angle + at.x) + 0.4 * sin(7.0 * angle + at.y)
+			var point: Vector2 = rim[i] * (spec.x + 0.035 * spec.w * sin(5.0 * angle + at.y))
+			var tint: Color = tints[ring]
+			surface.set_color(tint.lightened(0.10 * maxf(lump, 0.0)).darkened(0.06 * maxf(-lump, 0.0)))
+			surface.set_uv(Vector2(spec.z, 0.5))
+			surface.add_vertex(_offset(point) + Vector3.UP * (RoadSurface.ground_m(at + point, dug, cache) + spec.y * (1.0 + 0.45 * spec.w * lump)))
 		for i: int in count:
 			var a := first + i
 			var b := first + (i + 1) % count
@@ -530,6 +553,16 @@ static func _soft_patch(at: Vector2, outline: PackedVector2Array, pool: bool, du
 		first += count
 	surface.generate_normals()
 	return surface.commit()
+
+
+## Left smooth as ice, right dull as snow.
+static func _wet_to_dull() -> ImageTexture:
+	if _dullness == null:
+		var image := Image.create(2, 1, false, Image.FORMAT_RGB8)
+		image.set_pixel(0, 0, Color.WHITE * 0.2)
+		image.set_pixel(1, 0, Color.WHITE * 0.92)
+		_dullness = ImageTexture.create_from_image(image)
+	return _dullness
 
 
 ## The lowest ground under a rock's footprint at `at`.
