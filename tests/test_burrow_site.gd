@@ -62,6 +62,27 @@ func test_the_site_is_flat_open_ground() -> String:
 	return "" if high - low <= FLAT_M else "The ground rises %.2f m across the site." % (high - low)
 
 
+## The ground climbs towards the door. A floor at its height flickers, and a lower one has sand on it.
+func test_the_floor_lies_over_the_ground_everywhere_in_the_house() -> String:
+	var site: BurrowEndDoor = BurrowEndDoor.build()
+	var soil: Node3D = site.find_child("Floor", true, false) as Node3D
+	var top: float = -INF
+	if soil != null:
+		var block: MeshInstance3D = soil.get_child(0) as MeshInstance3D
+		top = (soil.get_parent() as Node3D).position.y + soil.position.y + block.position.y + block.get_aabb().end.y
+	site.free()
+	if top == -INF:
+		return "The house has no floor."
+	var walls: Rect2 = BurrowEndDoor.house_rect()
+	for x: int in range(floori(walls.position.x), ceili(walls.end.x) + 1):
+		for z: int in range(floori(walls.position.y), ceili(walls.end.y) + 1):
+			var at := Vector2(x, z)
+			var over: float = top - Terrain.height(at, {}, true) - maxf(GroundRelief.drawn_rise(at, Terrain.HALF_M), 0.0)
+			if over < 0.03:
+				return "At %s the floor is only %.3f m over the ground." % [at, over]
+	return ""
+
+
 func test_the_house_is_8_m_from_every_other_quest_place() -> String:
 	var walls: Rect2 = BurrowEndDoor.house_rect()
 	var places: Dictionary[String, Vector2] = {
