@@ -579,7 +579,9 @@ func _yard() -> void:
 		var set_out: Node3D = _group("Parasol", seat[0])
 		_stop(seat[0], 0.7, 2.0)
 		if not found.is_empty():
-			TadahArt.hang(found, "parasol_magenta" if seat[1] == MAGENTA else "parasol_mustard", set_out).rotation_degrees.y = fmod(seat[0].x * 9.0, 30.0)
+			var shade: MeshInstance3D = TadahArt.hang(found, "parasol_magenta" if seat[1] == MAGENTA else "parasol_mustard", set_out)
+			shade.rotation_degrees.y = fmod(seat[0].x * 9.0, 30.0)
+			shade.scale.y = 0.82  # low enough to see Fizz's feet behind it
 			continue
 		_can(Vector3(0.0, 0.62, 0.0), 0.7, 0.7, 0.12, CREAM, set_out)
 		_can(Vector3(0.0, 1.1, 0.0), 0.08, 0.08, 2.2, WOOD, set_out)
