@@ -74,7 +74,7 @@ func test_six_slots_of_four_parts_and_the_first_is_the_default() -> String:
 
 func test_the_part_names_are_ryan_s() -> String:
 	var wanted: Dictionary = {
-		Loadout.HEAD: ["Survey Helmet", "Mechanic Cap & Goggles", "Sun-Brim Hat", "Canyon Respirator Hood"],
+		Loadout.HEAD: ["Field Helmet", "Mechanic Cap & Goggles", "Sun-Brim Hat", "Canyon Respirator Hood"],
 		Loadout.UPPER: ["Frontier Flight Suit", "Calibration Lab Coat", "Mechanic Coverall", "Botanist Field Vest"],
 		Loadout.LOWER: ["Standard Field Boots", "Mechanic Workpants", "Thermal Basalt Greaves", "Botanist Waders"],
 		Loadout.CHASSIS: ["Standard Utility Cab", "Open Roll-Cage Surveyor", "Tunnel Armor Hull", "Flatbed Cargo Frame"],

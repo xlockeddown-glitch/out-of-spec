@@ -100,6 +100,7 @@ const DATA_FILES: Dictionary = {
 	&"station_gifts": "res://data/station_gifts.json",
 	&"own_moon": "res://data/own_moon.json",
 	&"hullabaloo": "res://data/hullabaloo.json",
+	&"slam_cards": "res://data/slam_cards.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -174,6 +175,7 @@ const RECORD_SECTIONS: Dictionary = {
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"station_gifts": { "gifts": ["name", "price", "plaza", "blurb", "press", "verb", "parts", "people"] },
 	&"own_moon": { "rocks": ["name", "blurb"] },
+	&"slam_cards": { "cards": ["name", "line"] },
 	&"showpieces": { "pieces": ["name", "price", "wide", "deep", "height", "blurb", "press", "verb"] },
 	&"show_tarantulas": { "species": ["name", "scientific", "card", "from", "price", "habit", "inside_m", "home", "fact", "source"] },
 	&"fish": {
