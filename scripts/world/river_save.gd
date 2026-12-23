@@ -7,13 +7,19 @@ extends RefCounted
 ## live ore pockets grow elsewhere, and parked rovers are moved clear.
 ## The coffee truck's way (slice 425) is cleared like the pump's ground, but its ore
 ## pockets stay, dug or not (as on a road), and so do rovers: the truck stops for those.
+## The pucker bowl (slice 480) follows the river and also clears the two pads and grooves.
 
 const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What you had built in its bed was taken up, and all of its stone and credits are back in your stock."
+const PUCKER_PHONE_TEXT: String = "COLONY WORKS: Water filled the basin in the northeast. We returned the stone and credits for what you built there."  # [PLACEHOLDER]
 const PUMP_PHONE_TEXT: String = "COLONY WORKS: We put a pump house on the west bank and cleared the ground round it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const TRUCK_PHONE_TEXT: String = "COLONY WORKS: An iced coffee truck now drives round the station. We filled in the holes on its way, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const CAMP_PHONE_TEXT: String = "COLONY WORKS: We are keeping a patch of ground west of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const B_SHIFT_PHONE_TEXT: String = "COLONY WORKS: We are keeping some ground east of the farm clear, round an old hatch and north of it. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const QUIET_HOUSE_PHONE_TEXT: String = "COLONY WORKS: We are keeping a patch of ground north of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
+
+
+## A pose this far from the ground, up or down, was left by land that has changed since.
+const OFF_GROUND_M: float = 0.5
 
 
 ## Returns how many things were taken up or moved.
@@ -22,6 +28,7 @@ static func settle(gs: Node) -> int:
 		return 0
 	var taken: int = _take_up_structures(gs, WestRiver.is_near) + _take_up_stone(gs, WestRiver.is_near, true)
 	var moved: int = _move_pockets(gs, WestRiver.is_near) + _move_rovers(gs)
+	var pucker: int = _settle_pucker(gs)
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(PHONE_TEXT)
 	var cleared: Callable = _pump_ground(gs)
@@ -38,7 +45,7 @@ static func settle(gs: Node) -> int:
 	way_taken += _fill_holes(gs, _truck_hole(gs))
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
-	return taken + moved + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
+	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
 		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + way_taken
 
 
@@ -206,12 +213,98 @@ static func _move_rovers(gs: Node) -> int:
 			continue
 		var clear: Vector2 = Terrain.clear_of_deep(at)
 		var ground_m: float = Terrain.height(clear, gs.dug)
-		if clear == at and absf(pose.origin.y - ground_m) < 0.5:
+		if clear == at and absf(pose.origin.y - ground_m) < OFF_GROUND_M:
 			continue
 		pose.origin = Vector3(clear.x, ground_m + 0.05, clear.y)
 		gs.rover_transforms[id] = pose
 		count += 1
 	return count
+
+
+## The pucker's bowl (slice 480), settled the same way. Holes there are only ignored.
+static func _settle_pucker(gs: Node) -> int:
+	var mine: Callable = PuckerLake.is_near
+	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false)
+	if taken > 0 and gs.is_inside_tree():
+		gs.post_phone(PUCKER_PHONE_TEXT)
+	return taken + _move_pockets(gs, mine) + _move_pucker_rovers(gs) + _move_pucker_walkers(gs)
+
+
+static func _move_pucker_rovers(gs: Node) -> int:
+	var count: int = 0
+	for id: Variant in gs.rover_transforms:
+		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
+			continue
+		var pose: Transform3D = gs.rover_transforms[id]
+		var moved: Variant = _off_pucker(pose.origin, Terrain.ROVER_HALF_WIDTH_M - 0.05, Terrain.ROVER_REACH_M, gs)
+		if moved == null:
+			continue
+		pose.origin = moved + Vector3.UP * 0.05
+		gs.rover_transforms[id] = pose
+		count += 1
+	return count
+
+
+## Farm walk poses are live. Saved passengers arrive with their rovers.
+static func _move_pucker_walkers(gs: Node) -> int:
+	var count: int = 0
+	for id: Variant in CoopWalkers.out:
+		var pose: Array = CoopWalkers.out[id]
+		if pose.size() != 5:
+			continue
+		var moved: Variant = _off_pucker(CoopWalkers.spot(pose), Walker.INSIDE_M, Walker.RADIUS_M, gs)
+		if moved == null:
+			continue
+		pose[0] = moved.x
+		pose[1] = moved.y
+		pose[2] = moved.z
+		pose[4] = 0.0
+		count += 1
+	return count
+
+
+## The ground to move what stands at `at` to, or null when it can stay. As by the river,
+## the shore, grooves and pads are fine to stand on: only what is nearer the deep water
+## than `half_m`, or left above or under the new land, moves. Out of the water it goes
+## clear of the whole bowl by `reach_m`.
+static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node) -> Variant:
+	var spot := Vector2(at.x, at.z)
+	if not PuckerLake.barren(spot):
+		return null
+	if PuckerLake.gap_m(spot) >= half_m:
+		var y: float = Terrain.height(spot, gs.dug)
+		return null if absf(at.y - y) < OFF_GROUND_M else Vector3(at.x, y, at.z)
+	for ring: int in range(1, 121):
+		for way: Vector2i in Terrain.neighbors(Vector2i.ZERO):
+			var out: Vector2 = spot + Vector2(way).normalized() * (0.25 * ring)
+			if PuckerLake.reserved(out, reach_m) or not _room(gs, out, reach_m):
+				continue
+			return Vector3(out.x, Terrain.height(out, gs.dug), out.y)
+	return null
+
+
+## Another rover may already have moved to the nearest bank. Leave space
+## for its full body, and for walls, buildings and holes that stayed put.
+static func _room(gs: Node, at: Vector2, reach: float) -> bool:
+	if maxf(absf(at.x), absf(at.y)) + reach >= Terrain.HALF_M:
+		return false
+	for id: Variant in gs.rover_transforms:
+		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
+			continue
+		var parked: Vector3 = gs.rover_transforms[id].origin
+		if at.distance_to(Vector2(parked.x, parked.z)) < reach + Terrain.ROVER_REACH_M:
+			return false
+	for pose: Array in CoopWalkers.out.values():
+		if pose.size() == 5 and at.distance_to(Vector2(pose[0], pose[2])) < reach + Walker.RADIUS_M:
+			return false
+	var first: Vector2i = Terrain.cell_at(at - Vector2.ONE * reach)
+	var last: Vector2i = Terrain.cell_at(at + Vector2.ONE * reach)
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var cell := Vector2i(x, z)
+			if gs.stone_pieces.has(cell) or gs.dug.has(cell) or Structures.covers_cell(cell, gs.structures):
+				return false
+	return true
 
 
 static func _move_pump_rovers(gs: Node) -> int:

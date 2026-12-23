@@ -293,6 +293,8 @@ static func bare_ground_problem(cell: Vector2i, world_seed: int) -> String:
 
 
 static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+	if PuckerLake.is_near(cell):
+		return PuckerLake.DIG_REFUSAL
 	if ColonyRuin.on_footprint(cell):
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(cell):
