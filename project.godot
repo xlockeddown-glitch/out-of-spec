@@ -37,6 +37,7 @@ CoopProfile="*res://scripts/autoload/CoopProfile.gd"
 CoopScenes="*res://scripts/autoload/CoopScenes.gd"
 CoopBeds="*res://scripts/autoload/CoopBeds.gd"
 PlaytestNotes="*res://scripts/autoload/PlaytestNotes.gd"
+EverydaySounds="*res://scripts/world/everyday_sounds.gd"
 
 [display]
 

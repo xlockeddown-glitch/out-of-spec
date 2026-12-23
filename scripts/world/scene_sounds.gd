@@ -36,11 +36,16 @@ func _ready() -> void:
 	for i: int in VOICES:
 		_voices.append(AudioStreamPlayer.new())
 		add_child(_voices[i])
+	_listen()
+	GameState.farm_loaded.connect(_hush)
+	_hush()
+
+
+## What a scene's sounds hear; EverydaySounds hears other things.
+func _listen() -> void:
 	GameState.phone_message.connect(_on_phone_message)
 	GameState.silk_changed.connect(_on_silk_changed)
 	GameState.calibration_recorded.connect(_on_calibration_recorded)
-	GameState.farm_loaded.connect(_hush)
-	_hush()
 
 
 ## A load and a guest's first sync both end in farm_loaded, with the farm in place and its
