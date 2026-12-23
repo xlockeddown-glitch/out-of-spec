@@ -341,6 +341,13 @@ func _parked(at: Vector2, lift: float) -> String:
 	var ground := Vector3(at.x, Terrain.height(at, {}), at.y)
 	var farms: Array[Node] = [_farm(), _farm(), _farm()]
 	farms[0].rover_transforms[farms[0].ROVER] = Transform3D(Basis.IDENTITY, ground + Vector3.UP * (0.05 + lift))
+	# One left alone keeps its exact pose. One set down rests on the highest ground under its
+	# body, as the live rover does: at the height of its middle it would be in the bank.
+	var rest: Vector3 = ground + Vector3.UP * 0.05
+	if lift > 0.0:
+		for x: float in [-0.8, -0.4, 0.0, 0.4, 0.8]:
+			for z: float in [-1.2, -0.6, 0.0, 0.6, 1.2]:
+				rest.y = maxf(rest.y, Terrain.height(at + Vector2(x, z), {}) + 0.05)
 	CoopWalkers.out = {"friend": [at.x, ground.y + lift, at.y, 0.0, 0.0]}
 	var problem: String = ""
 	for i: int in [1, 2]:
@@ -349,8 +356,8 @@ func _parked(at: Vector2, lift: float) -> String:
 		var walker: Vector3 = CoopWalkers.spot(CoopWalkers.out.friend)
 		if why != "":
 			problem = "load %d refused: %s" % [i, why]
-		elif rover.distance_to(ground + Vector3.UP * 0.05) > 0.001:
-			problem = "load %d moved the rover to %s from %s" % [i, rover, ground]
+		elif rover.distance_to(rest) > 0.001:
+			problem = "load %d left the rover at %s, not %s" % [i, rover, rest]
 		elif walker.distance_to(ground) > 0.001:
 			problem = "load %d moved the walker to %s from %s" % [i, walker, ground]
 		if problem != "":

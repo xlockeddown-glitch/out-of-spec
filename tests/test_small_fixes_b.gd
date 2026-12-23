@@ -33,7 +33,13 @@ func _bank_problem(gs: Node) -> String:
 			ground._dug = gs.dug
 			var live: float = ground.highest_under(pose, Terrain.ROVER_HALF_LENGTH_M, Terrain.ROVER_HALF_WIDTH_M)
 			ground.free()
-			if not is_equal_approx(live, high):
+			# Both use one formula now, so it is worked out here once more.
+			var by_hand: float = -INF
+			for along: float in [-1.2, -0.6, 0.0, 0.6, 1.2]:
+				for across: float in [-0.8, -0.4, 0.0, 0.4, 0.8]:
+					var under: Vector3 = pose * Vector3(across, 0.0, along)
+					by_hand = maxf(by_hand, Terrain.height(Vector2(under.x, under.z), gs.dug))
+			if not is_equal_approx(live, high) or not is_equal_approx(by_hand, high):
 				return "The saved and live rover heights differ."
 			for lift: float in [0.0, 1.0, -1.0]:
 				pose.origin.y = high + lift
