@@ -10,8 +10,18 @@ SLOT = A([1.45, 1.25, 1.25])  # The tank's place in the scene is stretched; the 
 
 
 def sentinel_crib():
-    """A traveling case in cobalt and brass, glass on three sides, with a painted desert behind her."""
+    """A traveling case in cobalt and brass, glass on three sides, with a painted desert behind her.
+    In parts, for the close view: the glass and its frame go from the picture, the rest stays."""
     p = Prop("prop_sentinel_crib")
+    named = 0
+
+    def part(name):
+        """Everything made since the last call is this part's."""
+        nonlocal named
+        for b in p.bits[named:]:
+            b[0] = name
+        named = len(p.bits)
+
     for x in (-1, 1):
         for z in (-1, 1):
             p.lathe(BRASS, [(.030, 0), (.042, .012), (.040, .026), (.030, .040)], (x * .400, 0, z * .285), I3, 12, "metal", 0)
@@ -22,6 +32,7 @@ def sentinel_crib():
     p.box(SAND, (0, .179, 0), (.763, .017, .538), .004, "cloth")
     for x, z, r, c in ((.315, .215, .022, CLAY), (.268, .232, .014, STEEL), (-.345, .060, .016, STEEL)):
         p.put(c, ball((x, FLOOR + r * .30, z), (r, r * .62, r * .84), 5, 9))
+    part("body")
     # Corner posts with brass feet and caps; glass between them.
     for x in (-1, 1):
         for z in (-1, 1):
@@ -32,6 +43,7 @@ def sentinel_crib():
     p.box(GLASS, (0, .372, .275), (.730, .390, .006), .002, "glass")
     for x in (-1, 1):
         p.box(GLASS, (x * .388, .372, 0), (.006, .390, .505), .002, "glass")
+    part("glass")
     # The back is a board with a dusk painted on it.
     p.box(COBALT, (0, .370, -.283), (.740, .420, .018), .006)
     p.put(SKY, plate(pill(.728, .392, .012), 0, .006, .002, at=(0, .372, -.275)))
@@ -42,6 +54,7 @@ def sentinel_crib():
         t = smooth_path(np.c_[A(top), np.zeros(len(top))], 2)[:, :2]
         rows = [np.c_[t[:, 0], np.full(len(t), .182), np.full(len(t), -.269 + lift)], np.c_[t, np.full(len(t), -.269 + lift)], np.c_[t[:, 0], t[:, 1] + .001, np.full(len(t), -.270)]]
         p.put(color, flat(A(rows), (0, 0, 1)))
+    part("back")
     # The top rail, the lid with its two round vents, and the handle she was carried in by.
     for z in (-1, 1):
         p.box(COBALT, (0, .590, z * .285), (.850, .044, .060), .018)
@@ -64,10 +77,12 @@ def sentinel_crib():
     # The heat lamp's shade under the lid; the game lights it.
     p.lathe(BRASS, [(.046, .566), (.052, .566), (.036, .594), (.020, .612), (.018, .624), (0, .624)], (0, 0, 0), I3, 18, "metal", 0)
     p.put("#FFF0C8", ball((0, .578, 0), (.030, .024, .030), 6, 12), "gloss")
-    # Clasps on the front, a card holder with her likeness, a dial, and the lamp's socket.
+    # Clasps on the front.
     for x in (-.270, .270):
         p.box(BRASS, (x, .606, .318), (.046, .062, .012), .005, "metal")
         p.knob((x, .594, .322), .012, STEEL)
+    part("glass")
+    # A card holder with her likeness, a dial, and the lamp's socket.
     p.box(BRASS, (0, .086, .368), (.250, .082, .012), .006, "metal")
     p.put(CREAM, plate(pill(.232, .066, .010), 0, .005, .002, at=(0, .086, .372)))
     z = .379
@@ -85,6 +100,7 @@ def sentinel_crib():
         for q in (-.085, .085):
             p.lathe(BRASS, [(0, 0), (.018, 0), (.018, .008), (.010, .014), (0, .015)], (x * .488, .112, q), SIDE if x > 0 else SIDE @ turned(pi, 0), 10, "metal", 0)
         p.put(BRASS, pipe([(x * .496, .112, -.085), (x * .508, .082, -.078), (x * .511, .070, -.040), (x * .511, .070, .040), (x * .508, .082, .078), (x * .496, .112, .085)], .0065, 2, 6, X), "metal")
+    part("body")
     # Her hide: half a flowerpot, lying where the old one stood.
     pot(p, (-.215, FLOOR - .004, -.012))
     # Moss and an air plant, out of the way of the feeder roach.
@@ -98,6 +114,7 @@ def sentinel_crib():
         base = A([.306, FLOOR + .030, -.205])
         path = smooth_path(A([base, base + d * long * .25 + Y * long * .55, base + d * long * .55 + Y * long * .95, base + d * long * .72 + Y * long * 1.02]), 2)
         p.put(LEAF_LIT if i % 2 else LEAF, sweep(path, np.linspace(.0085, .0014, len(path)), None, 4, Z if abs(d[0]) > .4 else X))
+    part("bed")
     for b in p.bits:
         b[3] = b[3] * SLOT
     p.write(trim=1 / SLOT)

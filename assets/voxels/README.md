@@ -362,7 +362,7 @@ Furniture for the dome in the cute look, in `assets/voxels_cute/`, in meters, fr
 | `prop_fab.glb` | The fabrication bench | 2,290. |
 | `prop_trays.glb` | The hydroponic trays | 3,462. |
 | `prop_stall.glb` | The trader's stall | 3,076. |
-| `prop_sentinel_crib.glb` | The Cobalt Sentinel's tank | 7,950; built by `prop501_dome.py` (slice 501), as are the next two. The slot is stretched, so the model is pressed to match. Its brass socket holds the status light. |
+| `prop_sentinel_crib.glb` | The Cobalt Sentinel's tank | 7,950; built by `prop501_dome.py` (slice 501), as are the next two. The slot is stretched, so the model is pressed to match. Its brass socket holds the status light. Four parts (`body`, `bed`, `back`, `glass`): the close view fades only the glass and its frame. |
 | `prop_silk_winder.glb` | The hand-crank silk reel on the long bench | 2,792. |
 | `prop_mister_kit.glb` | The mister and the feeding tongs on their tray | 2,758. |
 

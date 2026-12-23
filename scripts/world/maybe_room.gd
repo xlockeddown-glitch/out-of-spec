@@ -39,11 +39,12 @@ const ON_SHELF := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3
 const LESSON_CARD_AT := Vector3(-4.55, 0.86, -5.45)
 ## The frame, from the wall's middle: about 0.38 m by 0.74 m, lying across the two empty slots.
 const FRAME := Vector3(0.1, 0.38, 0.74)
-## A free part of the bench top, clear of the meter and the dials (bench-local).
+## The classic painter's voxels.
 const PAINTER_VOXEL_M := 0.05
 ## Its panels, under all that paint, and its lamp.
 const PAINTER_TINT := Color("#8fc4ba")
 const PAINTER_LAMP := Color("#ffd15c")
+## A free part of the bench top, clear of the meter and the dials (bench-local).
 const KETTLE_AT := Vector3(-0.6, 0, 0.25)
 
 var _scene: WalkAreaScene

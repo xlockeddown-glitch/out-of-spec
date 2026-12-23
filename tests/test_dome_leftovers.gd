@@ -3,6 +3,7 @@ extends RefCounted
 ## generator (a robot now, a cousin of the farm's) and two tools on the long bench; in The Maybe, the
 ## painting robot. A model that is missing, or lacks a part, leaves the old build drawn.
 
+const StateHelper = preload("res://tests/test_planboard_kestrel_ui.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 const ROBOT: String = "HumidityGeneratorModel"
 const CLASSIC_PAINTER: String = "res://assets/voxels/maybe_robot.glb"
@@ -43,7 +44,7 @@ func _in_dome(cute: int, folder: String, check: Callable) -> String:
 	_tree().root.add_child(dome)
 	for i: int in 3:
 		await _tree().process_frame
-	var problem: String = check.call(dome)
+	var problem: String = await check.call(dome)
 	_tree().root.remove_child(dome)
 	dome.free()
 	Clickable.hovered = null
@@ -108,7 +109,7 @@ func test_the_props_stand_in_for_the_old_boxes() -> String:
 				return "%s is not on %s." % [id, path]
 			if art.is_processing() or art.get_script() != null:
 				return "%s works every frame, and it never moves." % id
-			var triangles: int = art.mesh.get_faces().size() / 3
+			var triangles: int = art.mesh.get_faces().size() / 3 + _triangles(art)
 			var bytes: int = FileAccess.get_file_as_bytes(DomePropArt.folder + "prop_%s.glb" % id).size()
 			if triangles < 1500 or triangles > MOST_PROP_TRIANGLES or bytes > MOST_PROP_BYTES:
 				return "%s has %d triangles in %d bytes." % [id, triangles, bytes]
@@ -176,6 +177,33 @@ func test_the_status_light_sits_on_its_socket() -> String:
 		return "")
 
 
+## Up close, the lens looks in through the glass: that goes, and the ground, the painted back, the
+## hide and the moss stay behind her.
+func test_the_close_view_only_takes_the_tanks_glass_away() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		GameState.catch_species("cobalt_sentinel")
+		return await _in_dome(1, DomePropArt.folder, func(dome: Node) -> String:
+			dome._sentinel_click.activate()
+			for i: int in 3:
+				await _tree().process_frame
+				dome.closeup.advance(10.0)
+			if dome.closeup.tank_shown() == null:
+				return "The view never came close."
+			var art := dome.get_node("SentinelTank/TankModel/Art") as MeshInstance3D
+			var pieces: Array[Node] = [art]
+			pieces.append_array(art.get_children())
+			for node: Node in pieces:
+				var piece := node as MeshInstance3D
+				if piece.name != &"Glass" and piece.transparency != 0.0:
+					return "The tank's %s is gone from the close view." % piece.name
+			for part: String in ["Bed", "Back", "Glass"]:
+				if art.get_node_or_null(part) == null:
+					return "The tank has no %s of its own." % part
+			if (art.get_node("Glass") as MeshInstance3D).transparency != 1.0:
+				return "The glass stays in front of the lens."
+			return ""))
+
+
 func test_the_classic_look_and_missing_models_keep_the_boxes() -> String:
 	var problem: String = await _in_dome(0, DomePropArt.folder, _boxes_stay.bind(PROPS.keys() + [ROBOT]))
 	if problem != "":
@@ -189,6 +217,8 @@ func test_a_model_without_its_part_keeps_the_boxes() -> String:
 	var other: Dictionary = {"lid": BoxMesh.new()}
 	for id: String in PROPS.values() + ["terrarium_bench", "calibration_bench", "chamber_cart", "tank_stand", "airlock"]:
 		DomePropArt._read_parts[folder + "prop_%s.glb" % id] = other
+	# A tank with a stand, and no glass.
+	DomePropArt._read_parts[folder + "prop_sentinel_crib.glb"] = {"body": BoxMesh.new(), "bed": BoxMesh.new(), "back": BoxMesh.new()}
 	# Lamps with a shade and no cable.
 	DomePropArt._read_parts[folder + "prop_dome_lamp.glb"] = {"body": BoxMesh.new()}
 	var whole: Dictionary = RobotArt._read(DomePropArt.HUMID)
