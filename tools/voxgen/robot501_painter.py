@@ -80,7 +80,7 @@ def feet():
 
 
 def head():
-    w.pipe([(0, .74, 0), (0, .80, 0), (0, .86, 0)], .062, STEEL_DARK, 12, 4, "satin", 4)
+    w.pipe([(0, .74, 0), (0, .80, 0), (0, .86, 0)], .062, STEEL_DARK, 10, 4, "satin", 4)
     solid = cut(.009, HEAD, w.well(HEAD, FACE_AT, np.eye(3), FW, FH, .74))
     w.paint(skin(solid, (-.26, .79, -.24), (.26, 1.18, .24), .012, 1500), .12)
     glass, lit = w.screen(HEAD, FACE_AT, np.eye(3), FW, FH, .74, rim=.020)
@@ -179,7 +179,7 @@ def ride():
     for x in (-.25, .25):
         w.frame(STEEL_DARK, sweep(A([(x, .172, -RAIL_Z), (x, .172, RAIL_Z)]), .014, sides=8, normal=Y), "metal")
         for s in (-1, 1):
-            w.wheel((x, .172, s * (RAIL_Z + .004)), .058, .022, s, yaw(-pi / 2), True, 14)
+            w.wheel((x, .172, s * (RAIL_Z + .004)), .058, .022, s, yaw(-pi / 2), True, 13)
     # The deck: three planks, with a coral bumper at each end.
     for k, z in enumerate((-.150, 0, .150)):
         w.frame((WOOD, "#C99762", WOOD)[k], skin(block((0, DECK - .020, z), (.355 - .012 * (k == 1), .020, .071), .013), (-.38, DECK - .06, z - .09), (.38, DECK + .02, z + .09), .017, 170), "cloth",

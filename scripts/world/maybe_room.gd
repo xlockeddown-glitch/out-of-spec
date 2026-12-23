@@ -50,7 +50,10 @@ var _scene: WalkAreaScene
 var _tibby: NpcFigure
 var _chute := Node3D.new()
 var _robot := Node3D.new()
+## What the painting robot's eyes hang on, when it has eyes to blink.
 var _painter: Node3D
+## Seconds since it last blinked.
+var _painter_s: float = 0.0
 var _tray: Array[Node3D] = []
 var _parcels := Node3D.new()
 var _extra_nose: MeshInstance3D
@@ -117,7 +120,8 @@ func build(scene: WalkAreaScene) -> void:
 
 func _process(delta: float) -> void:
 	if _painter != null:
-		RobotArt.blink(_painter, 0.0 if GameSettings.reduced_effects() else Time.get_ticks_msec() / 1000.0)
+		_painter_s = 0.0 if GameSettings.reduced_effects() else fmod(_painter_s + delta, CastArt.BLINK_EVERY_S)
+		RobotArt.blink(_painter, _painter_s)
 	var nearest := _scene.walker.position - _tibby.position
 	for friend: Node3D in _scene.friends.values():
 		var offset := friend.position - _tibby.position
@@ -326,8 +330,10 @@ func _machines(at: Vector3) -> void:
 		_part(_chute, TunnelLook.box(Vector3(0.8, 2.2, 1)), Vector3(-0.4, 1.1, 0), TEAL)
 		_part(_chute, TunnelLook.box(Vector3(0.9, 1, 1)), Vector3(0.45, 0.5, 0), BRASS)
 		_tray.append(_parcel(_chute, Vector3(0.45, 1.23, 0)))
-	_painter = painter(_robot)
-	if _painter == null:
+	var painting: Node3D = painter(_robot)
+	if painting != null and painting.find_child("Eyes", true, false) != null:
+		_painter = painting.find_child("Eyes", true, false).get_parent() as Node3D
+	if painting == null:
 		_part(_robot, TunnelLook.box(Vector3(1.3, 1.5, 1)), Vector3.UP * 0.75, TEAL)
 		for side: int in [-1, 1]:
 			_part(_robot, TunnelLook.sphere(0.14), Vector3(side * 0.3, 1.1, -0.5), CREAM)
