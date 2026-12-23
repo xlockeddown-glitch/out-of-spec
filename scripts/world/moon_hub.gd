@@ -18,7 +18,8 @@ func _moon() -> String:
 	return Shuttle.OUTER_MOONS
 
 
-## Frostline Base takes only some of the belt's new props (MoonProps.PIECES); its shop is its own.
+## Frostline Base takes only some of the belt's new props (MoonProps.PIECES); its shop, hatch and shelter are
+## its own (FrostlineProps).
 func _prop_hub() -> StringName:
 	return &"frostline"
 
@@ -49,6 +50,10 @@ func _plate_color() -> Color:
 
 func _pad_look() -> Dictionary:
 	return MoonLook.FROST_PAD
+
+
+func _dress_own_props() -> void:
+	FrostlineProps.dress(self, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], SHELTER_AT, _spots()["Board"])
 
 
 func _build_drifters() -> void:

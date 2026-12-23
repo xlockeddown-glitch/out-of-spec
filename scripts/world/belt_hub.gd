@@ -190,6 +190,7 @@ func _build_world() -> void:
 	_build_balance()
 	if CuteLook.enabled():
 		MoonProps.dress_belt(self, HAB_AT, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], BELT_SPOTS["Can"], BELT_SPOTS["Balance"])
+		_dress_own_props()
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(_moon()))
 	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "", VERB_CAMP, _can_prompt_camp)
@@ -203,6 +204,11 @@ func _build_world() -> void:
 		ZoneScatter.build_scatter(self, clutter, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
+
+
+## Cute-look props only a hub built from this one has. Called before the trail is laid, so the dashes go round them.
+func _dress_own_props() -> void:
+	pass
 
 
 ## The belt's claim hatch (slice 51). The Outer Moons hub has no depths yet and leaves it out.
