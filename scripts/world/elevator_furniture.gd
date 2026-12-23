@@ -40,9 +40,11 @@ const STOOD: Dictionary[String, Array] = {
 	"top": [Vector2(-2.9, -1.6)],
 }
 const RUG_AT := Vector3(-2.6, 0.0, 0.9)
-const RUG_SIZE := Vector3(4.4, 0.016, 3.0)
+const RUG_SIZE := Vector3(4.4, 0.026, 3.0)
 ## Bottom of the border. The cute floor rises only to 0, so this clears it. The field sits on the
-## border and the top stays under 0.05.
+## border and the top stays under 0.05. A corner lies over the room's oval rug, whose top is at 0.027:
+## the border's top clears that by a centimetre, or the two would flicker.
+const RUG_FIELD_M: float = 0.010
 const RUG_LIFT: float = 0.012
 const RUG_EDGE: float = 0.25
 const BORDER := Color(0.40, 0.28, 0.20)
@@ -145,7 +147,7 @@ static func _rug(things: Node3D) -> void:
 	rug.position = RUG_AT
 	var border := TunnelLook.part(TunnelLook.box(RUG_SIZE), Vector3(0.0, RUG_LIFT + RUG_SIZE.y * 0.5, 0.0), TunnelLook.flat_mat(BORDER))
 	border.name = "Border"
-	var field_size := Vector3(RUG_SIZE.x - RUG_EDGE * 2.0, RUG_SIZE.y, RUG_SIZE.z - RUG_EDGE * 2.0)
+	var field_size := Vector3(RUG_SIZE.x - RUG_EDGE * 2.0, RUG_FIELD_M, RUG_SIZE.z - RUG_EDGE * 2.0)
 	var field := TunnelLook.part(TunnelLook.box(field_size), Vector3(0.0, RUG_LIFT + RUG_SIZE.y + field_size.y * 0.5, 0.0), TunnelLook.flat_mat(FIELD))
 	field.name = "Field"
 	border.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
