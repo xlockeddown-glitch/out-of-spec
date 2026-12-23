@@ -23,9 +23,7 @@ static var _skin: StandardMaterial3D
 static func add(parent: Node3D, grid: PackedStringArray, cell_m: float, high_m: float, low_m: float, colours: Dictionary) -> MeshInstance3D:
 	var key: String = "%s:%s:%s" % ["".join(grid), high_m, colours]
 	if not _made.has(key):
-		if _made.size() > 8:
-			_made.clear()  # a new layout every day: keep a few
-		if _made.size() >= 8:  # decks of other seeds
+		if _made.size() >= 8:  # a new layout every day: keep a few
 			_made.clear()
 		_made[key] = _build(grid, cell_m, high_m, low_m, colours)
 	if _skin == null:

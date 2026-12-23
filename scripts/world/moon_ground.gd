@@ -62,8 +62,12 @@ const CAVE_DARK := Color(0.085, 0.10, 0.133)
 const CAVE_ICE := Color(0.80, 0.94, 1.0)
 const CAVE_LAMP := Color(0.30, 0.95, 0.90)
 const CAVE_SUN := Vector3(-0.35, 0.72, 0.60)
+const MOST_LAID := 8
 
+## The lumps and the hole: a fixed few, the same in every world.
 static var _made: Dictionary = {}
+## The grounds laid last, oldest first. They change with the world and the depth, so only these few are kept.
+static var _laid: Dictionary[String, ArrayMesh] = {}
 static var _skin: StandardMaterial3D
 static var _ice_skin: StandardMaterial3D
 
@@ -102,16 +106,22 @@ static func _grain() -> NoiseTexture2D:
 ## laid on what the hub's own flat parts say, which the ground never rises above where anyone walks.
 static func add(parent: Node3D, place: StringName, pits: Array[Vector3], dust: Array[Vector3] = []) -> MeshInstance3D:
 	var key: String = "%s:%s:%s" % [place, pits, dust]
-	if not _made.has(key):
-		_made[key] = _hub_mesh(place, pits, dust)
+	if not _laid.has(key):
+		_keep(key, _hub_mesh(place, pits, dust))
 	var ground := MeshInstance3D.new()
 	ground.name = "Relief"
-	ground.mesh = _made[key]
+	ground.mesh = _laid[key]
 	ground.material_override = material(place == ICE)
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	unseen_by_trail(ground)
 	parent.add_child(ground)
 	return ground
+
+
+static func _keep(key: String, mesh: ArrayMesh) -> void:
+	while _laid.size() >= MOST_LAID:
+		_laid.erase(_laid.keys()[0])
+	_laid[key] = mesh
 
 
 ## Marks a node the trail survey must not read as a block or a step.
@@ -473,11 +483,11 @@ static func cave_lump(tint: Color) -> ArrayMesh:
 ## The cave's floor and the rock round it, with its light painted in: no lamp or sun reaches down here.
 static func add_cave(parent: Node3D, lamps: Array[Vector3]) -> MeshInstance3D:
 	var key: String = "cave:%s" % [lamps]
-	if not _made.has(key):
-		_made[key] = _cave_mesh(lamps)
+	if not _laid.has(key):
+		_keep(key, _cave_mesh(lamps))
 	var ground := MeshInstance3D.new()
 	ground.name = "Relief"
-	ground.mesh = _made[key]
+	ground.mesh = _laid[key]
 	ground.material_override = material()
 	unseen_by_trail(ground)
 	parent.add_child(ground)
@@ -603,8 +613,8 @@ static func _face(index: PackedInt32Array, verts: PackedVector3Array, a: int, b:
 ## The slick slope: a tongue of old clear ice, `long` m along z and as wide as the slope was.
 static func slope(long: float, wide: float) -> ArrayMesh:
 	var key: String = "slope:%.2f:%.2f" % [long, wide]
-	if _made.has(key):
-		return _made[key]
+	if _laid.has(key):
+		return _laid[key]
 	var rough: FastNoiseLite = _noise(91, 0.35)
 	var across: int = 13
 	var along: int = maxi(8, int(long / 0.25))
@@ -622,8 +632,8 @@ static func slope(long: float, wide: float) -> ArrayMesh:
 			tints.append(tint.darkened(0.12 if absf(u) > 0.95 else 0.0))
 	var index := PackedInt32Array()
 	_weave(index, across, along + 1)
-	_made[key] = _arrays(verts, _soft(verts, index, Vector3.DOWN * 9.0), tints, index)
-	return _made[key]
+	_keep(key, _arrays(verts, _soft(verts, index, Vector3.DOWN * 9.0), tints, index))
+	return _laid[key]
 
 
 ## A way through the floor: a dark hole with a worn collar of ice round it.

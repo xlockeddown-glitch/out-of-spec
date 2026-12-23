@@ -216,3 +216,53 @@ func test_the_beacon_checks_can_fail() -> String:
 		return "A missing lift (%d) or a hidden beacon (%d) passed" % [missing, unseen]
 	var wall: Array[Array] = [[ZoneDepth.ZONE, 1, "WayUpBeacon", Vector3(500.0, 0.0, 500.0)]]
 	return "" if not WayfindingAudit.seed_beacon_problems(0, DAY, wall).is_empty() else "A beacon in a wall passed"
+
+
+## Shaped ground is measured by its faces: a rise through a beacon's foot counts, the same rise further off does not,
+## though the box round the whole ground holds both.
+func test_a_beacon_in_a_rise_of_the_ground_is_found() -> String:
+	var held: Dictionary = WayfindingAudit._hold()
+	if GameState.local_player_id == "":
+		GameState.local_player_id = GameState.HOST_PLAYER_ID
+	var scene: Node = WayfindingAudit.build_walker_depth(PhobosDepth.ZONE, 1)
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	var ground := MeshInstance3D.new()
+	MoonGround.unseen_by_trail(ground)
+	scene.add_child(ground)
+	ground.global_position = (scene.find_child("WayUpBeacon", true, false) as Node3D).global_position
+	var told: Array[bool] = []
+	for middle: float in [0.0, 6.0]:
+		ground.mesh = _rise(middle)
+		var found: String = "; ".join(WayfindingAudit.placement_problems(scene))
+		told.append(found.contains("runs into"))
+	scene.free()
+	WayfindingAudit._release(held)
+	return "" if told == ([true, false] as Array[bool]) else "A rise at the beacon and one 6 m off gave %s" % [told]
+
+
+## Level ground 20 m wide with a rise 1 m high and 2 m wide at x = `middle`.
+func _rise(middle: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var edge: Array[Vector2] = [Vector2(-10.0, 0.0), Vector2(middle - 1.0, 0.0), Vector2(middle, 1.0), Vector2(middle + 1.0, 0.0), Vector2(10.0, 0.0)]
+	for i: int in edge.size() - 1:
+		var a := Vector3(edge[i].x, edge[i].y, -10.0)
+		var b := Vector3(edge[i + 1].x, edge[i + 1].y, -10.0)
+		var out := Vector3(0.0, 0.0, 20.0)
+		for at: Vector3 in [a, b, b + out, a, b + out, a + out]:
+			tool.add_vertex(at)
+	return tool.commit()
+
+
+func test_only_the_last_few_moon_grounds_are_kept() -> String:
+	var holder := Node3D.new()
+	var first: MeshInstance3D = MoonGround.add(holder, MoonGround.PHOBOS, [Vector3(20.0, 20.0, 2.0)] as Array[Vector3])
+	var again: MeshInstance3D = MoonGround.add(holder, MoonGround.PHOBOS, [Vector3(20.0, 20.0, 2.0)] as Array[Vector3])
+	var same: bool = first.mesh == again.mesh
+	for i: int in MoonGround.MOST_LAID + 2:
+		MoonGround.slope(4.0 + i, 2.0)
+	var kept: int = MoonGround._laid.size()
+	holder.free()
+	if not same:
+		return "The same ground was built twice"
+	return "" if kept == MoonGround.MOST_LAID else "%d grounds are kept" % kept
