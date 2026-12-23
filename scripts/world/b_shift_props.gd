@@ -141,7 +141,7 @@ static func _plain_box(kit: RoundKit, size: Vector3, tint: Color, at: Vector3) -
 ## The way on: ribs, smaller and darker the further in, with a lamp at the last one.
 static func tunnel(parent: Node3D, at: Vector3) -> void:
 	RoundKit.node(parent, "Tunnel", "bshift_tunnel", func(kit: RoundKit) -> void:
-		var tints: Array[Color] = [Color("#6e3a2d"), Color("#542c26"), Color("#38201f")]
+		var tints: Array[Color] = [Color("#6d3b2e"), Color("#542c26"), Color("#38201f")]
 		for i: int in 3:
 			var wide: float = 1.04 - i * 0.25
 			var up: float = 0.96 - i * 0.12
