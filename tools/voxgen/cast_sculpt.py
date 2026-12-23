@@ -386,11 +386,7 @@ class Face:
             t = (i + A([gap / 2, .5, 1 - gap / 2])) / count * far[-1]
             q = np.c_[np.interp(t, far, path[:, 0]), np.interp(t, far, path[:, 1])]
             p, n = self.at(q[:, 0], q[:, 1])
-            x = unit(np.cross(n[1], p[2] - p[0])) * r
-            m = p[1] + n[1] * lift
-            pos = np.stack([p[0] - n[0] * r * .3, m - x, m + x, p[2] - n[2] * r * .3, m + n[1] * r * 1.1])
-            nor = unit(np.stack([n[0] - unit(p[1] - p[0]), n[1] * .4 - unit(x), n[1] * .4 + unit(x), n[2] + unit(p[2] - p[1]), n[1]]))
-            out.append((pos, nor, A([[0, 1, 4], [1, 3, 4], [3, 2, 4], [2, 0, 4]])))
+            out.append(thread(p, n, r, lift))
         return out
 
     def dot(self, u, v, w, lift, h=None, sides=8, base=0.0):
@@ -432,6 +428,15 @@ def ring_on(solid, center, rot=np.eye(3), n=33, reach=.45, start=0.0, end=2 * pi
     for _ in range(60):
         p = p - out * (solid(p) * .8)[:, None]
     return p, out
+
+
+def thread(p, n, r=.0018, lift=.0008):
+    """One stitch: three points on the cloth and the ways out of it there."""
+    x = unit(np.cross(n[1], p[2] - p[0])) * r
+    m = p[1] + n[1] * lift
+    pos = np.stack([p[0] - n[0] * r * .3, m - x, m + x, p[2] - n[2] * r * .3, m + n[1] * r * 1.1])
+    nor = unit(np.stack([n[0] - unit(p[1] - p[0]), n[1] * .4 - unit(x), n[1] * .4 + unit(x), n[2] + unit(p[2] - p[1]), n[1]]))
+    return pos, nor, A([[0, 1, 4], [1, 3, 4], [3, 2, 4], [2, 0, 4]])
 
 
 def oval(c, w, h, sides=20, tilt=0.0, power=1.0, top=1.0):

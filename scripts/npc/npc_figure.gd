@@ -150,6 +150,8 @@ func advance(delta: float) -> void:
 	if npc_id == "rill":
 		# The bent arm keeps the clipboard against the chest.
 		_arms[0].rotation = Vector3(-0.05 * front, 0, 0)
+		if _modelled:  # The other hand stays on the hose, unless there is something to cheer about.
+			_arms[1].rotation = Vector3(0.75, 0, 0.3) if spread > 1.0 else Vector3(clampf(reach, -0.1, 0.12) + front * 0.08, 0, 0)
 	if _knitting:  # Slice 462: both hands stay on the needles, whatever she thinks of you.
 		for i: int in 2:
 			_arms[i].rotation = Vector3(0.85 + 0.07 * sin(_time * 5.0 + i * PI), 0, -SIDES[i] * 0.42)

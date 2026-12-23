@@ -281,6 +281,7 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | --- | --- | --- |
 | `cast_roz.glb` | Roz: straw hat with patches, curls, a grin, an open work jacket and three phones on her belt | Built by `tools/voxgen/cast465_roz.py`. The hat is `head__SunHat`. |
 | `cast_tibby.glb` | Dr. Tibby: riveted goggles, a wild knot of hair, a knitted collar, one sleeve still smoking | Built by `tools/voxgen/cast465_tibby.py`. The cup is `arm_l__Teacup` and stands at the grip, so the figure can keep it level. |
+| `cast_rill.glb` | Rick: a head of tight curls, a yellow toggle coat with a hood, wellies, a clipboard | Built by `tools/voxgen/cast465_rill.py`. The coil over the shoulder is `torso__HoseCoil`; the figure keeps one hand on it and the clipboard against the chest. |
 
 ## Upgrade visuals
 
