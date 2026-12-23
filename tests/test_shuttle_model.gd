@@ -878,6 +878,8 @@ const CELL_M: float = 0.08
 ## width, and the belly's curve, which the boxes never quite covered.
 const PAST_BOX_M: float = 0.55
 const HEAD_M: float = 1.45
+## How well the two ends of an eyelid match.
+const MIRROR_M: float = 0.004
 
 
 ## The real ship in the cute look, with the time in the test's hands.
@@ -942,6 +944,19 @@ func test_the_model_is_light_enough_to_draw() -> String:
 	return "\n".join(problems)
 
 
+## Whether `points` are the same on both sides of the plane through `at` across `axis`: a lid is
+## half a shell, so only about its own hinge line does each end match the other.
+func _is_mirrored(points: PackedVector3Array, at: Vector3, axis: Vector3) -> bool:
+	var corners: Dictionary[Vector3, bool] = {}
+	for point: Vector3 in points:
+		corners[point.snapped(Vector3.ONE * 0.0001)] = true
+	for corner: Vector3 in corners:
+		var twin: Vector3 = corner - 2.0 * (corner - at).dot(axis) * axis
+		if not corners.keys().any(func(other: Vector3) -> bool: return other.distance_to(twin) < MIRROR_M):
+			return false
+	return not corners.is_empty()
+
+
 ## A part turned about a point that is not its own hinge swings away from where it is held.
 func test_each_part_of_the_model_moves_about_its_own_hinge() -> String:
 	var was: String = GameSettings.path
@@ -957,6 +972,14 @@ func test_each_part_of_the_model_moves_about_its_own_hinge() -> String:
 		problems.append("The shut door does not stand on its hinge: %s" % door)
 	if absf(parked["legs"].position.y) > 0.03:
 		problems.append("The parked feet are %.2f m off the pad." % parked["legs"].position.y)
+	for side: String in ShuttleModel.PODS:
+		if not _is_mirrored(_corners(ship, "lid" + side), ShuttleModel.LID_AT[side], ShuttleModel.LID_AXIS[side].normalized()):
+			problems.append("lid%s is not modelled about LID_AXIS." % side)
+	_pose(ship, 0.0, 0.0, 0.0, ShuttleModel.LID_EVERY_S - ShuttleModel.LID_BLINK_S / 2.0)
+	for side: String in ShuttleModel.PODS:
+		var down: Vector3 = _bounds(_corners(ship, "lid" + side)).get_center() - parked["lid" + side].get_center()
+		if down.x + down.z < 0.05:  # both lamps look between the nose and the door side
+			problems.append("lid%s does not come down over the front of its lamp." % side)
 	for rest_m: float in [ShuttleModel.DOOR_REST_HUB_M, ShuttleModel.DOOR_REST_FARM_M]:
 		ship.door_rest_m = rest_m
 		_pose(ship, 1.0, 0.0, 0.0)
@@ -992,6 +1015,41 @@ func test_each_part_of_the_model_moves_about_its_own_hinge() -> String:
 			problems.append("The bubble does not slide.")
 	_cleanup()
 	_settings_back(was)
+	return "\n".join(problems)
+
+
+## The hold's lamplight is painted on, so its paint is shown as it is, and goes dark with the
+## ship's own lamps and no other ship's.
+func test_the_hold_goes_dark_with_its_own_ship() -> String:
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _real_ship()
+	var dark: ShuttleModel = _real_ship()
+	for relit: bool in [false, true]:
+		dark.lit = relit  # dark before it is first posed
+		for each: ShuttleModel in [ship, dark]:
+			_pose(each, 0.0, 0.0, 0.0)
+		for each: ShuttleModel in [ship, dark]:
+			var want: Color = Color.WHITE if each.lit else ShuttleModel.HOLD_DARK
+			var cabin: MeshInstance3D = _real_part(each, "cabin")
+			for i: int in cabin.mesh.get_surface_count():
+				var paint := cabin.get_surface_override_material(i) as BaseMaterial3D
+				if paint == null or paint.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED:
+					problems.append("The hold's paint %d is not shown as it is." % i)
+				elif not paint.albedo_color.is_equal_approx(want):
+					problems.append("Lit %s: the hold's paint %d is %s, not %s." % [each.lit, i, paint.albedo_color, want])
+	var painted: int = 0
+	for part: String in _names(ship):
+		var node: MeshInstance3D = _real_part(ship, part)
+		var mesh := node.mesh as ArrayMesh
+		for i: int in mesh.get_surface_count():
+			if mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
+				painted += 1
+				var paint := node.get_active_material(i) as BaseMaterial3D
+				if paint == null or not paint.vertex_color_use_as_albedo or not paint.vertex_color_is_srgb:
+					problems.append("%s does not show the colours at its corners." % part)
+	if painted == 0:
+		problems.append("Nothing on the ship is painted.")
+	_cleanup()
 	return "\n".join(problems)
 
 
@@ -1044,7 +1102,9 @@ func test_no_part_of_the_model_floats_free() -> String:
 	var ship: ShuttleModel = _real_ship()
 	for state: String in ["shut", "open", "with its hat"]:
 		if state == "with its hat":
-			ship.suit(MoonLook.PHOBOS_PAD)
+			Look.with_look(true, func() -> void: ship.suit(MoonLook.PHOBOS_PAD))
+			if not _names(ship).has("hat_phobos"):
+				problems.append("The ship put on no hat.")
 		_pose(ship, float(state == "open"), 0.0, 0.0)
 		var cells: Dictionary[Vector3i, String] = {}
 		for part: String in _names(ship):

@@ -255,7 +255,7 @@ func use_model(ship: Node3D) -> void:
 			_rest[part] = node.transform
 	_note_glows(ship)
 	var cabin := ship.find_child("cabin", true, false) as MeshInstance3D
-	for i: int in cabin.mesh.get_surface_count() if cabin != null else 0:
+	for i: int in cabin.mesh.get_surface_count() if cabin != null and cabin.mesh != null else 0:
 		var paint := cabin.mesh.surface_get_material(i) as BaseMaterial3D
 		if paint != null:
 			paint = paint.duplicate() as BaseMaterial3D
