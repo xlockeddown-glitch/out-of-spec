@@ -263,12 +263,14 @@ var view: Node3D = null
 var odile: NpcFigure = null
 var _prev_mark: String = "none"
 var _prev_drops: Array = []
+var _prev_most: bool = false
 
 
 func _ready() -> void:
 	if not Terrain.pucker_cut:
 		return
 	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
+	_prev_most = GameState.pucker_state.has("most")
 	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
 	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state), PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
 	view = get_node_or_null("PuckerView") as Node3D
@@ -300,6 +302,7 @@ func _refresh_mood() -> void:
 
 func _on_farm_loaded() -> void:
 	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
+	_prev_most = GameState.pucker_state.has("most")
 	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
 	if view != null:
 		# A reload in the middle of a trip also puts the raft straight back at its mooring.
@@ -317,7 +320,10 @@ func _on_pucker_changed() -> void:
 	elif mark == "drops" and _prev_mark == "line":
 		fresh = PuckerCase.SQUARES.filter(func(sq: String) -> bool: return not sq in _prev_drops)
 	var dropped: String = str(fresh[0]) if fresh.size() == 1 else ""
-	var poured: bool = _prev_mark == "refuge" and mark == "q5"
+	var most: bool = GameState.pucker_state.has("most")
+	var trip: bool = (_prev_mark == "refuge" and mark == "q5") or (_prev_mark == "clear" and mark == "stocked")
+	trip = trip or (mark == "jars" and most and not _prev_most)
+	_prev_most = most
 	_prev_mark = mark
 	_prev_drops = drops.duplicate()
 	if view != null:
@@ -325,8 +331,8 @@ func _on_pucker_changed() -> void:
 		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), near, PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
 		if dropped != "" and near:
 			view.call("sound_square", PuckerCase.square_at(dropped))
-		elif poured and near:
-			view.call("sound_square", CENTER)  # the first half goes in at the middle
+		elif trip and near:
+			view.call("sound_square", CENTER)
 
 
 func _local_player_near() -> bool:

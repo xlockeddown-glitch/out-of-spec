@@ -254,3 +254,56 @@ func test_only_the_right_mark_can_keep_a_pour_or_miss() -> String:
 			if PuckerCase.problem({"mark": mark, "day": day}) == "":
 				return "Invalid day at %s." % mark
 	return ""
+
+
+func test_a_save_that_already_reached_q7_settles_only_once() -> String:
+	return _farms._with(func() -> String:
+		var farm: State = _farms._farm(40)
+		_farms._done_before(farm, BEFORE)
+		farm.pucker_state = {"mark": "q7", "day": 1}
+		var xp: int = farm.lab_xp
+		var start: float = GameClock.elapsed_days
+		for load_number: int in 2:
+			var saved: Dictionary = _farms._save(farm)
+			if load_number == 0:
+				saved.quests_known.erase(QUEST)
+			farm = _farms._farm()
+			var said: Array[String] = _farms._said(farm)
+			var why: String = farm.farm_from_dict(saved)
+			farm.update_quests_on_load()
+			if why != "" or not QuestEngine.is_done(farm, QUEST) or farm.lab_xp != xp + 150 or farm.decor_stock(CHAIR) != 1:
+				return "Old q7 load %d: %s, XP %d, chairs %d." % [load_number, why, farm.lab_xp - xp, farm.decor_stock(CHAIR)]
+			if GameClock.elapsed_days != start or "ODILE: " + PuckerCase.line("done_q7") in said:
+				return "The load replayed opening."
+		return "")
+
+
+func test_the_raft_takes_lime_and_trout_only_for_a_nearby_change() -> String:
+	var stages := preload("res://tests/test_pucker_stages.gd").new()
+	return stages._in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		var view := lake.view as PuckerLook.View
+		for trip: Array in [["jars", {"mark": "jars", "day": 1, "most": true}], ["clear", {"mark": "stocked", "day": 1}]]:
+			for mode: String in ["near", "far", "load", "reduced"]:
+				GameSettings.set_reduced_effects(mode == "reduced")
+				CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(Vector2.ZERO if mode == "far" else PuckerCase.sound_at()))
+				GameState.pucker_state = {"mark": trip[0], "day": 1}
+				lake._on_farm_loaded()
+				GameState.pucker_state = trip[1]
+				if mode == "load":
+					lake._on_farm_loaded()
+				GameState.pucker_changed.emit()
+				if (view._raft_s >= 0.0) != (mode == "near") or view.current_stage != 6:
+					return "Wrong raft or stage for %s, %s." % [trip[0], mode]
+				if mode == "near":
+					stages._run(view, PuckerLook.RAFT_DROP_S * 0.5)
+					var raft: Node3D = view._features["raft"].get_node("RaftSpot")
+					if Vector2(raft.position.x, raft.position.z).distance_to(PuckerLake.CENTER) > 0.05:
+						return "The raft didn't reach the middle."
+					stages._run(view, PuckerLook.RAFT_DROP_S)
+					GameState.pucker_changed.emit()
+					if view._raft_s >= 0.0:
+						return "The same news sent the raft out twice."
+		GameSettings.set_reduced_effects(false)
+		return "")
