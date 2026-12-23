@@ -169,8 +169,7 @@ func test_the_pad_reads_and_uses_everything() -> String:
 				if key == "Bench":
 					if clicks[key].verb != "Use":
 						return "The bench needs a Use prompt."
-					if ResourceLoader.exists(HullabalooHub.BENCH_UI):
-						continue  # The bench opens its own panel when installed.
+					continue  # The bench opens its own panel (test_curio_bench_ui.gd).
 				hub._unhandled_input(button)
 				var says: String = hub.mountain.notice() if key == "Junk" else PlayerText.clean(str(Hullabaloo.place(key)["says"]))
 				if hub._hint.text != says or says.length() < 20:

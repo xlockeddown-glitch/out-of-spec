@@ -130,7 +130,7 @@ func test_same_seed_same_pile_and_every_find_its_own() -> String:
 			differ += 1
 	if differ < 50:
 		return "Piles must change with the day and the seed (%d of 60)." % differ
-	if CurioCase.curio_parts("h9_5") != [9, 5] or not CurioCase.curio_parts("h9_6").is_empty() or not CurioCase.curio_parts("h-1_2").is_empty() \
+	if CurioCase.curio_parts("h9_5") != [9, 5] or not CurioCase.curio_parts("h9_32").is_empty() or not CurioCase.curio_parts("h-1_2").is_empty() \
 			or not CurioCase.curio_parts("h09_1").is_empty() or not CurioCase.curio_parts("x").is_empty() or not CurioCase.curio_parts("").is_empty():
 		return "Gadget ids are read wrongly."
 	return ""
@@ -405,6 +405,31 @@ func test_the_shelf_holds_12_and_sends_the_right_one_back() -> String:
 		return "")
 
 
+## data/curios.json's limits are for playing and may shrink: a farm saved under larger ones still
+## loads whole, and the next gadget brings the shelf down to size.
+func _larger_limits(gs: GameStateScript, saved: Dictionary, other: GameStateScript) -> String:
+	var day: int = GameClock.get_day_index()
+	var big: Dictionary = saved.duplicate(true)
+	var waiting: Array = []
+	for index: int in CurioCase.carry_limit() + 2:
+		waiting.append({ "id": CurioCase.curio_id(3, index), "holder": FRIEND })
+	var on_shelf: Array = []
+	for index: int in CurioCase.shelf_size() + 3:
+		on_shelf.append(CurioCase.curio_id(index + 10, CurioCase.finds_per_day()))
+	big["curios"] = { CurioCase.UNTESTED: waiting, CurioCase.SHELF: on_shelf }
+	big["hullabaloo_finds_taken"] = { "day": day, "ids": [CurioCase.find_id(CurioCase.finds_per_day())] }
+	big["boasts"] = { "total": 40, "day": day, "today": CurioCase.boasts_per_day() + 2 }
+	var why: String = other.farm_from_dict(big)
+	if why != "" or other.curios != big["curios"] or CurioCase.boasts_left(other.boasts, day) != 0:
+		return "A farm saved under larger limits must load whole: '%s'" % why
+	if CurioCase.shelf(other.curios, gs.world_seed).size() != on_shelf.size():
+		return "Every gadget on the larger shelf must still be read."
+	var after: Array = CurioCase.with_shelved(other.curios, gs.world_seed, waiting[0]["id"])
+	if after[0][CurioCase.SHELF].size() != CurioCase.shelf_size() or after[0][CurioCase.SHELF][-1] != waiting[0]["id"] or after[1] == "":
+		return "The next gadget must bring the shelf down to %d." % CurioCase.shelf_size()
+	return ""
+
+
 func test_save_load_old_and_damaged_saves() -> String:
 	return _on_moon(func(gs: GameStateScript) -> String:
 		var day: int = GameClock.get_day_index()
@@ -437,25 +462,27 @@ func test_save_load_old_and_damaged_saves() -> String:
 		var first: String = CurioCase.curio_id(day, 0)
 		var held: Dictionary = { "id": CurioCase.curio_id(day, 2), "holder": FRIEND }
 		var many: Array = []
-		for index: int in 4:
-			many.append({ "id": CurioCase.curio_id(3, index), "holder": FRIEND })
-		var shelf_13: Array = []
-		for index: int in 13:
-			shelf_13.append(CurioCase.curio_id(index, 0))
+		for index: int in CurioCase.MAX_UNTESTED + 1:
+			many.append({ "id": CurioCase.curio_id(index, 1), "holder": FRIEND })
+		var long_shelf: Array = []
+		for index: int in CurioCase.MAX_SHELF + 1:
+			long_shelf.append(CurioCase.curio_id(index, 0))
+		if problem == "":
+			problem = _larger_limits(gs, saved, other)
 		var damaged: Array = [
 			["hullabaloo_finds_taken", []], ["hullabaloo_finds_taken", { "day": day }], ["hullabaloo_finds_taken", { "day": -1, "ids": [] }],
-			["hullabaloo_finds_taken", { "day": float(day), "ids": [] }], ["hullabaloo_finds_taken", { "day": day, "ids": ["rm_f6"] }],
+			["hullabaloo_finds_taken", { "day": float(day), "ids": [] }], ["hullabaloo_finds_taken", { "day": day, "ids": ["rm_f32"] }],
 			["hullabaloo_finds_taken", { "day": day, "ids": ["rm_f1", "rm_f1"] }], ["hullabaloo_finds_taken", { "day": day, "ids": [1] }],
 			["hullabaloo_finds_taken", { "day": day, "ids": [], "more": 1 }],
 			["curios", []], ["curios", { "untested": [] }], ["curios", { "untested": {}, "shelf": [] }], ["curios", { "untested": [], "shelf": [], "more": [] }],
-			["curios", { "untested": [first], "shelf": [] }], ["curios", { "untested": [{ "id": "h1_9", "holder": FRIEND }], "shelf": [] }],
+			["curios", { "untested": [first], "shelf": [] }], ["curios", { "untested": [{ "id": "h1_32", "holder": FRIEND }], "shelf": [] }],
 			["curios", { "untested": [{ "id": first, "holder": "" }], "shelf": [] }], ["curios", { "untested": [{ "id": first, "holder": 7 }], "shelf": [] }],
 			["curios", { "untested": [{ "id": first }], "shelf": [] }], ["curios", { "untested": [{ "id": first, "holder": FRIEND, "answer": 1.0 }], "shelf": [] }],
 			["curios", { "untested": [held, held], "shelf": [] }], ["curios", { "untested": [held], "shelf": [held["id"]] }],
-			["curios", { "untested": many, "shelf": [] }], ["curios", { "untested": [], "shelf": shelf_13 }],
+			["curios", { "untested": many, "shelf": [] }], ["curios", { "untested": [], "shelf": long_shelf }],
 			["curios", { "untested": [], "shelf": [first, first] }], ["curios", { "untested": [], "shelf": ["nothing"] }], ["curios", { "untested": [], "shelf": [3] }],
 			["boasts", []], ["boasts", { "total": 2 }], ["boasts", { "total": 2.0, "day": day, "today": 1 }], ["boasts", { "total": NAN, "day": day, "today": 1 }],
-			["boasts", { "total": -1, "day": day, "today": 0 }], ["boasts", { "total": 9, "day": day, "today": 7 }], ["boasts", { "total": 1, "day": day, "today": 2 }],
+			["boasts", { "total": -1, "day": day, "today": 0 }], ["boasts", { "total": 1, "day": day, "today": 2 }],
 			["boasts", { "total": 2, "day": -3, "today": 1 }], ["boasts", { "total": 2, "day": day, "today": 1, "credits": 5 }],
 		]
 		for row: Array in damaged:
