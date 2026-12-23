@@ -4,6 +4,7 @@ extends RefCounted
 
 const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FillSites: GDScript = preload("res://tests/helpers/fill_sites.gd")
+const TracksTest: GDScript = preload("res://tests/test_story_tracks.gd")
 const SEEDS: Array[int] = [357, 7]
 ## A border stone has the other biome no farther off than this.
 const NEAR_BORDER_M: float = 10.0
@@ -113,12 +114,14 @@ static func _reserved_problem(world_seed: int, borders: FarmBorders, outer: Oute
 	return ""
 
 
-## A stone and a drift each go when their ground is dug, paved or built on, and come back.
+## A stone and a drift each go when their ground is dug, paved or built on, and come back. Each change is told
+## by its own signal alone.
 func test_pieces_go_when_their_ground_is_used() -> String:
 	var borders: FarmBorders = _borders(GameState.world_seed)
 	var tree := Engine.get_main_loop() as SceneTree
 	var dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()
 	var paved: Dictionary[Vector2i, int] = GameState.stone_pieces.duplicate()
+	var built: Dictionary[Vector2i, Dictionary] = GameState.structures.duplicate()
 	var problem: String = ""
 	for list: Array[Dictionary] in [borders.stones, borders.drifts]:
 		var cell := Vector2i.MAX
@@ -131,10 +134,13 @@ func test_pieces_go_when_their_ground_is_used() -> String:
 			break
 		var here: int = borders.shown_on(cell)
 		var drawn: int = _drawn(borders)
-		for edit: String in ["dug", "paved"]:
-			var cells: Dictionary[Vector2i, int] = GameState.dug if edit == "dug" else GameState.stone_pieces
-			cells[cell] = 1
-			GameState.emit_signal(&"terrain_changed" if edit == "dug" else &"stone_changed")
+		for edit: String in ["dug", "paved", "built"]:
+			var cells: Dictionary = {"dug": GameState.dug, "paved": GameState.stone_pieces, "built": GameState.structures}[edit]
+			if edit == "built":
+				GameState.structures[cell] = {"kind": "fence", "rot": 0, "wear": 0}
+			else:
+				cells[cell] = 1
+			GameState.emit_signal({"dug": &"terrain_changed", "paved": &"stone_changed", "built": &"structures_changed"}[edit])
 			await tree.process_frame
 			await tree.process_frame
 			if borders.shown_on(cell) != 0 or _drawn(borders) != drawn - here:
@@ -145,6 +151,7 @@ func test_pieces_go_when_their_ground_is_used() -> String:
 				problem = "The border pieces did not come back on %s" % cell
 	GameState.dug = dug
 	GameState.stone_pieces = paved
+	GameState.structures = built
 	borders.free()
 	return problem
 
@@ -153,18 +160,73 @@ static func _drawn(borders: FarmBorders) -> int:
 	return borders._stones_drawn.visible_instance_count + borders._pebbles_drawn.visible_instance_count + borders._drifts_drawn.visible_instance_count
 
 
+## The layout is worked out anew each time here: the kept ones are dropped in between.
 func test_same_seed_same_layout() -> String:
-	var first: FarmBorders = _borders(357)
-	var again: FarmBorders = _borders(357)
-	var other: FarmBorders = _borders(7)
+	var borders: FarmBorders = _borders(357)
+	var stones: Array[Dictionary] = borders.stones.duplicate(true)
+	var drifts: Array[Dictionary] = borders.drifts.duplicate(true)
+	FarmBorders.forget_layout()
+	OuterFill.forget()
+	borders.build(357)
+	var same: bool = borders.stones == stones and borders.drifts == drifts
+	borders.free()
+	return "" if same and not stones.is_empty() and not drifts.is_empty() else "The same seed gave two layouts"
+
+
+## Another farm gets its own layout, coming back gives the first one again, and nobody writes into the kept one.
+func test_each_farm_has_its_own_layout() -> String:
+	var borders: FarmBorders = _borders(357)
+	var stones: Array[Dictionary] = borders.stones.duplicate(true)
+	var drifts: Array[Dictionary] = borders.drifts.duplicate(true)
 	var problem: String = ""
-	if first.stones != again.stones or first.drifts != again.drifts:
-		problem = "The same seed gave two layouts"
-	elif first.stones == other.stones:
-		problem = "Two seeds gave the same border stones"
-	for borders: FarmBorders in [first, again, other]:
-		borders.free()
+	borders.build(7)
+	if borders.stones == stones or borders.drifts == drifts:
+		problem = "Two seeds gave the same border pieces"
+	borders.build(357)
+	if problem == "" and (borders.stones != stones or borders.drifts != drifts):
+		problem = "The first farm came back with other border pieces"
+	# The kept layout serves the next build, whatever was done to the pieces handed out.
+	for piece: Dictionary in borders.stones + borders.drifts:
+		piece["at"] = Vector2.ZERO
+	borders.build(357)
+	if problem == "" and (borders.stones != stones or borders.drifts != drifts):
+		problem = "A change to the handed out pieces got into the kept layout"
+	borders.free()
 	return problem
+
+
+## The worn tracks still end at their doors with the border boulders on the land, and go round those.
+func test_story_tracks_still_reach_their_doors() -> String:
+	return LookHelper.with_look(true, func() -> String:
+		var open: Dictionary[String, Vector2] = TracksTest.new()._all_open()
+		for world_seed: int in SEEDS:
+			# The farm's own names, so that the tracks find the pieces the way they do in play.
+			var farm := Node3D.new()
+			var outer := OuterFill.new()
+			var borders := FarmBorders.new()
+			var tracks := StoryTracks.new()
+			var near := Node3D.new()
+			for part: Array in [[near, "MapFillNear"], [outer, "OuterFill"], [borders, "FarmBorders"], [tracks, "StoryTracks"]]:
+				part[0].name = part[1]
+				farm.add_child(part[0])
+			outer.layout(world_seed)
+			borders.build(world_seed)
+			tracks._seed = world_seed
+			var big: Array[Vector3] = borders.big_ones()
+			var dressing: Array[Vector3] = tracks._dressing()
+			farm.free()
+			if big.is_empty() or not big.all(func(stone: Vector3) -> bool: return dressing.has(stone)):
+				return "The tracks do not know the border boulders of seed %d" % world_seed
+			var lines: Dictionary[String, PackedVector2Array] = StoryTracks.plan(world_seed, open, dressing)
+			for id: String in StoryTracks.IDS:
+				var line: PackedVector2Array = lines[id]
+				if line.size() < 5 or line[-1].distance_to(open[id]) > 0.1:
+					return "Seed %d: the track to the %s does not reach its door" % [world_seed, id]
+				for stone: Vector3 in big:
+					for at: Vector2 in line:
+						if at.distance_to(Vector2(stone.x, stone.y)) < stone.z:
+							return "Seed %d: the track to the %s goes through a border boulder at %s" % [world_seed, id, stone]
+		return "")
 
 
 func test_drawn_only_and_cheap() -> String:

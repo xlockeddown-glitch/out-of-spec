@@ -275,10 +275,13 @@ func build(world_seed: int) -> void:
 	if not OuterFill.same_farm(now, _made):
 		_made_laid = _work_out(world_seed)
 		_made = now
-	stones.assign((_made_laid["stones"] as Array).filter(func(stone: Dictionary) -> bool: return stone["size"].x > SMALL_M))
+	# Copies: what is written into them below stays out of the kept layout.
+	var copied: Callable = func(piece: Dictionary) -> Dictionary: return piece.duplicate()
+	var laid: Array = (_made_laid["stones"] as Array).map(copied)
+	stones.assign(laid.filter(func(stone: Dictionary) -> bool: return stone["size"].x > SMALL_M))
 	_large = stones.size()
-	stones.append_array((_made_laid["stones"] as Array).filter(func(stone: Dictionary) -> bool: return stone["size"].x <= SMALL_M))
-	drifts.assign(_made_laid["drifts"])
+	stones.append_array(laid.filter(func(stone: Dictionary) -> bool: return stone["size"].x <= SMALL_M))
+	drifts.assign((_made_laid["drifts"] as Array).map(copied))
 	for i: int in stones.size():
 		var stone: Dictionary = stones[i]
 		var at: Vector2 = stone["at"]
