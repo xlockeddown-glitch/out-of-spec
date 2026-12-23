@@ -414,6 +414,90 @@ func test_the_elevator_has_air_of_its_own() -> String:
 	)
 
 
+func test_a_save_in_the_elevator_opens_in_the_canyon_with_the_air_used() -> String:
+	for room: String in [ElevatorRooms.LOBBY_ID, ElevatorRooms.CAR_ID, "elevator_f4"]:
+		var got: Array = _saved_in(room, 0.75)
+		if got[0] != "" or got[2] <= 0.0 or not is_equal_approx(got[1], got[2]):
+			return "Saved in %s: %s" % [room, got]
+	return ""
+
+
+func test_a_save_in_the_elevator_after_the_grace_opens_with_a_fresh_suit() -> String:
+	var got: Array = _saved_in(ElevatorRooms.LOBBY_ID, 1.5)
+	return "" if got[0] == "" and got[1] == 0.0 and got[2] > 0.0 else "Saved after the grace: %s" % [got]
+
+
+## The game's own farm, two hours into the canyon and `hours` in `room`, saved and opened again:
+## [problem, the air used as it opens, the air used before the elevator].
+func _saved_in(room: String, hours: float) -> Array:
+	var tree: SceneTree = Engine.get_main_loop()
+	var held: Dictionary = SaveGame.snapshot()
+	var held_scenes: Array = [tree.current_scene, SaveGame.open_scene, ZoneDepth.local_depth]
+	var me: String = GameState.local_player_id
+	var day: float = GameClock.elapsed_at_hour(7, 8.0)
+	GameClock.elapsed_days = day
+	GameState.rover_zone = VALLES
+	GameState.rover_depth = 0
+	GameState._set_place(me, ZonePresence.FARM, 0)
+	GameState._cold_kept.erase(me)
+	GameState._set_place(me, VALLES, 0)
+	GameClock.elapsed_days = day + 2.0 * HOUR
+	var used: float = GameState.cold_of(me)
+	CoopWalkers.enter_area(me, room)
+	GameClock.elapsed_days += hours * HOUR
+	var scene := Node.new()
+	scene.scene_file_path = WalkAreaScene.SCENE_PATH
+	tree.root.add_child(scene)
+	tree.current_scene = scene
+	var saved: Dictionary = SaveGame.snapshot()
+	tree.current_scene = held_scenes[0]
+	scene.free()
+	CoopWalkers.leave_area(me)
+	GameState._set_place(me, ZonePresence.FARM, 0)
+	GameState._cold_kept.erase(me)
+	var problem: String = SaveGame.restore(bytes_to_var(var_to_bytes(saved)))
+	if problem == "" and SaveGame.open_scene != SceneSwitcher.VALLES_SCENE:
+		problem = "It opened %s." % SaveGame.open_scene
+	ZoneDepth.local_depth = 0
+	var opened: Array = ZonePresence.for_scene(SaveGame.open_scene)
+	if not opened.is_empty():
+		GameState._set_place(me, opened[0], opened[1])
+	var after: float = GameState.cold_of(me)
+	GameState._set_place(me, ZonePresence.FARM, 0)
+	problem += SaveGame.restore(held)
+	SaveGame.open_scene = held_scenes[1]
+	ZoneDepth.local_depth = held_scenes[2]
+	return [problem, after, used]
+
+
+func test_a_guest_is_told_of_no_air_running_in_the_lobby() -> String:
+	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var host: String = farm.local_player_id
+		var both: Array[String] = [host, _id(guest)]
+		for who: String in both:
+			_to_canyon(farm, who)
+		GameClock.elapsed_days += 2.0 * HOUR
+		var told := func(running: bool) -> bool:
+			_net._now += 1000000
+			_net._host_sync.tick(_net._now)
+			return _net._both(func() -> bool: return both.all(func(who: String) -> bool: return copy.cold_since.has(who) == running))
+		if not told.call(true):
+			return "Out in the canyon the guest is told of both stamps."
+		for who: String in both:
+			_net._host_end.commands.walkers.enter_area(who, ElevatorRooms.LOBBY_ID)
+		GameClock.elapsed_days += 0.25 * HOUR
+		if not told.call(false):
+			return "In the lobby the guest still has stamps: %s" % [copy.cold_since]
+		for who: String in both:
+			if copy.cold_of(who) != 0.0:
+				return "The guest sees air used in the lobby."
+		if (FarmSync.snapshot(farm)["cold_since"] as Dictionary).size() != 0:
+			return "Someone who joins now would see air running in the lobby."
+		return "" if (farm.farm_to_dict()["cold_since"] as Dictionary).has(host) else "The save has the host's stamp."
+	)
+
+
 func test_who_the_host_lets_in() -> String:
 	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
 		var walkers: Node = _net._host_end.commands.walkers

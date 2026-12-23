@@ -1889,7 +1889,9 @@ const NOT_SAVED: Array[String] = [
 ## The whole farm as plain data (numbers, strings, arrays, dictionaries,
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
-	return saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	_save_elevator_air(out["cold_since"])
+	return out
 
 
 ## farm_to_dict() of these saved variables, for FarmSync. A few others may be in it too.
@@ -9598,6 +9600,19 @@ func _track_cold(player_id: String, was_place: String) -> void:
 		ice_changed.emit()
 
 
+## Host (slice 531): a save made in the elevator opens out in the zone, so it needs the stamp stepping
+## out now would give. In saves only: a guest's stamp in FarmSync would show air running in the elevator.
+func _save_elevator_air(stamps: Dictionary) -> void:
+	var who: String = local_player_id
+	var zone: String = place_of(who)
+	var kept: Variant = _cold_kept.get(who)
+	if FarmCommands.guest or not kept is Array or not in_elevator(who):
+		return
+	var now: float = GameClock.elapsed_days
+	if str(kept[2]) == zone and _grace_of(zone, float(kept[1]), now):
+		stamps[who] = now - maxf(float(kept[1]) - float(kept[0]), 0.0)
+
+
 ## Host, as a farm opens: the stamp the host's own player was saved with, as _cold_kept holds one
 ## ([stamp, now, zone]), or []. The save has a stamp only for someone who was down there, so a rover
 ## that waits below while its player is home gives none. Nor does one of another day, or to come.
@@ -10302,9 +10317,13 @@ func move_through_air(player_id: String, move: Callable) -> void:
 	_track_cold(player_id, was_place)
 
 
+func in_elevator(player_id: String) -> bool:
+	return ElevatorRooms.has(str((_walkers().in_area.get(player_id, {}) as Dictionary).get("area", "")))
+
+
 ## The pressurized belt hub and the elevator pause suit air. Claims share one air stamp.
 func _exposure_place(player_id: String) -> String:
-	if ElevatorRooms.has(str((_walkers().in_area.get(player_id, {}) as Dictionary).get("area", ""))):
+	if in_elevator(player_id):
 		return ""
 	var place: String = place_of(player_id)
 	return "" if (place == BeltDepth.ZONE or place == MoonDepth.ZONE) and depth_of(player_id) == 0 else place
