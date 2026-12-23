@@ -16296,8 +16296,6 @@ const STONE_IN_THE_WAY: String = "Stone is built here. Take it up first."
 ## `cached` (the outline, every frame) reuses the beside-the-pad answer, which
 ## copies the dug cells, until the ground, the stone or the pockets change.
 func dig_problem(at: Vector2i, cached: bool = false) -> String:
-	if PuckerLake.is_near(at):
-		return PuckerLake.DIG_REFUSAL
 	if ColonyRuin.on_footprint(at):  # slice 324: the entrance and pad are laid on undug ground
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):

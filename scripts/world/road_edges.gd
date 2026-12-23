@@ -280,7 +280,7 @@ static func _clear(foot: Rect2, at: Vector2, yaw: float, kind: Kind) -> bool:
 			return false
 		if maxf(absf(point.x), absf(point.y)) < BiomeData.PLOT_HALF_M + BiomeData.PLOT_CLEAR_M:
 			return false
-		if Terrain.wash_out(point) < Terrain.WASH_REACH or WestRiver.shore_m(point) < WestRiver.PROPS_M or PuckerLake.reserved(point, PuckerLake.CLEAR_M):
+		if Terrain.wash_out(point) < Terrain.WASH_REACH or WestRiver.shore_m(point) < WestRiver.PROPS_M or PuckerLake.barren(point):
 			return false
 	if lane_gap(kind, at, yaw) < LANE_HALF_M:
 		return false

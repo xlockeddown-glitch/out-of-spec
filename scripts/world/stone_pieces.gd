@@ -82,7 +82,7 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return scatter_problem
 	if pieces.has(cell):
 		return "Something is built here."
-	if Terrain.is_near_water(cell):
+	if kind != CHANNEL and Terrain.is_near_water(cell):
 		return "Too near the water to build."
 	if kind == PAD:
 		return pad_problem(cell, pieces, rovers, dug, walkers)

@@ -583,7 +583,7 @@ static func _is_free(at: Vector2, world_seed: int) -> bool:
 	var shore_m: float = WestRiver.shore_m(at)
 	if shore_m < WestRiver.PLANTS_M or (shore_m < WestRiver.REACH_M and _slope(at) > WestRiver.PLANTS_SLOPE):
 		return false
-	if PuckerLake.reserved(at, PuckerLake.CLEAR_M):
+	if PuckerLake.barren(at):
 		return false
 	# Off the plazas (slice 335).
 	if StationPlazas.near(at):

@@ -477,7 +477,7 @@ class Clear:
 						return false
 		if not _kept.has(cell):
 			return true
-		if WestRiver.shore_m(at) < SHORE_M or Terrain.wash_out(at) < 1.35 or PuckerLake.reserved(at, PuckerLake.CLEAR_M):
+		if WestRiver.shore_m(at) < SHORE_M or Terrain.wash_out(at) < 1.35 or PuckerLake.barren(at):
 			return false
 		if at.distance_squared_to(from) > FORK_ZONE_M * FORK_ZONE_M and (BiomeData.is_road_cell(cell)
 				or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_pad_cell(cell) or BiomeMarkers.is_blocked_cell(cell)):

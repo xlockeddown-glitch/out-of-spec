@@ -176,7 +176,7 @@ static func _clear(at: Vector2) -> bool:
 		return false
 	if absf(at.x) < BiomeData.PLOT_HALF_M and absf(at.y) < BiomeData.PLOT_HALF_M:
 		return false
-	if WestRiver.shore_m(at) < WestRiver.PROPS_M or WestRiver.on_bridge(at, 0.8) or PuckerLake.reserved(at, PuckerLake.CLEAR_M):
+	if WestRiver.shore_m(at) < WestRiver.PROPS_M or WestRiver.on_bridge(at, 0.8) or PuckerLake.barren(at):
 		return false
 	var cell := Vector2i(floori(at.x / Terrain.CELL_M), floori(at.y / Terrain.CELL_M))
 	if BiomeData.on_road(at) or BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
