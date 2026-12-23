@@ -19521,9 +19521,10 @@ func burrow_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowCase.do_step(self, player_id, job)
 
 
-## At Taddy's bench (slice 511): "bury" a lead at `depth` cm, or "read" it.
-func burrow_probe(job: String, lead: int, depth: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return BurrowSoil.do_probe(self, player_id, job, lead, depth)
+## At Taddy's bench (slice 511): "bury" a lead at `depth` cm, or "read" it. `seen`: the depth the player last
+## saw it at, 0 when out.
+func burrow_probe(job: String, lead: int, depth: int, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowSoil.do_probe(self, player_id, job, lead, depth, seen)
 
 
 ## The bed of `kind` (slice 511): depth in cm, water in half liters, pipe in °C.
