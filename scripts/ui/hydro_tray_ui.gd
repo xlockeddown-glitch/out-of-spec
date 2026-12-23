@@ -46,6 +46,7 @@ static func place_trays(station: Node3D, ui_layer: CanvasLayer) -> void:
 	mesh.mesh = body
 	mesh.material_override = material
 	click.add_child(mesh)
+	DomePropArt.hang(click, "trays", [mesh], 0.0, Vector3.DOWN * click.position.y)
 	click.add_child(LabFloor.station_sign("TRAYS", Vector3(-0.2, 0.34, 0.0), Color(0.78, 0.95, 0.8)))
 	station.add_child(click)
 	click.clicked.connect(ui.open)

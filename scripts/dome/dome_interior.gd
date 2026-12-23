@@ -193,6 +193,7 @@ func _ready() -> void:
 	_terracotta_click.verb = VERB_INSPECT
 	_kestrel_click.verb = VERB_KESTREL
 	_mug_ring_click.verb = VERB_LOOK
+	DomePropArt.dress(self)
 	_build_fish_tank()
 	_build_pairing_tank()
 	_verb_prompt = VerbPrompt.new()
@@ -431,6 +432,7 @@ func _build_fish_tank() -> void:
 	mat.emission_energy_multiplier = 0.35
 	body.material_override = mat
 	tank.add_child(body)
+	DomePropArt.hang(tank, "fish_tank", [body])
 	var sign: Label3D = LabFloor.station_sign("FISH TANK", Vector3(0.0, 0.75, 0.0), ScopeTheme.INK)  # [PLACEHOLDER]
 	sign.pixel_size *= 0.7  # nearer to the camera than the others
 	tank.add_child(sign)

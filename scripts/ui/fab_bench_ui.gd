@@ -45,6 +45,7 @@ static func place_bench(station: Node3D, ui_layer: CanvasLayer) -> void:
 	mesh.mesh = body
 	mesh.material_override = material
 	click.add_child(mesh)
+	DomePropArt.hang(click, "fab", [mesh], 0.0, Vector3.DOWN * click.position.y)
 	click.add_child(LabFloor.station_sign("FAB", Vector3(0, 0.34, 0.0), Color("f5d599")))
 	station.add_child(click)
 	click.clicked.connect(ui.open)

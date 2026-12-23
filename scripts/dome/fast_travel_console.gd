@@ -28,6 +28,7 @@ func _ready() -> void:
 	glow.emission_energy_multiplier = 0.6
 	screen.material = glow
 	add_child(screen)
+	DomePropArt.hang(self, "travel_desk", [desk, screen])
 	# In front of the lit screen, not on it, and drawn over the terrarium before it.
 	add_child(LabFloor.station_sign("FAST TRAVEL", Vector3(0, 1.1, -0.1), Color(0.22, 0.88, 0.78)))
 	click = Clickable.new()
