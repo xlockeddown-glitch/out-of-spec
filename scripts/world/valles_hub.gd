@@ -9,6 +9,8 @@ extends "res://scripts/basalt_tunnels.gd"
 const SIGN: String = "sign"
 ## The hatch down into the on-foot crawlspace (slice 322).
 const CRAWL: String = "crawl_hatch"
+## The brass door to the elevator's lobby (slice 531).
+const ELEVATOR: String = "elevator"
 ## The stem's x range (columns 10 to 12), kept clear of walls and talus.
 const STEM_X: Vector2 = Vector2(-7.0, 4.0)
 ## Talus heaps: their x places, each wall foot's z and width, and the south row's x shift.
@@ -29,6 +31,11 @@ var _told_warn: bool = false
 ## The wind state last told: -1 nothing yet, else gust (2) or calm (1) plus 10 when sheltered.
 var _told_wind: int = -1
 var _decor: Node3D
+## What the air call had last told when the elevator's door was used, so coming out does not
+## call it again.
+static var _told_at_door: Array = []
+## Set on coming out of the door: a guest's air stamp arrives from the host a little later.
+var _air_due: bool = false
 
 
 func _zone_id() -> String:
@@ -57,6 +64,11 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		_rover.get_parent().add_child(CampProps.new(VallesDepth.ZONE))
+		if _climbed_out and ZoneDepth.arrive_from == ElevatorRooms.LOBBY_ID and not _told_at_door.is_empty():
+			_told_air_step = _told_at_door[0]
+			_told_warn = _told_at_door[1]
+			_air_due = true
+		_told_at_door = []
 	_add_scatter()
 
 
@@ -132,6 +144,12 @@ func _build_hub_decor() -> void:
 	for side: float in [-POST_OFFSET.x, POST_OFFSET.x]:
 		VallesLook.add_banded_post(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 1.6)
 	_build_crawl_hatch()
+	_build_elevator_door()
+
+
+func _build_elevator_door() -> void:
+	_decor.add_child(ElevatorDoor.model())
+	_decor.add_child(TunnelLook.label("ELEVATOR", ElevatorDoor.hub_position() + Vector3(0.0, ElevatorDoor.TALL_M + 0.5, -1.0), ElevatorDoor.BRASS))
 
 
 ## A rust plate with a label over the crawlspace hatch in the canyon wall (slice 322) [PLACEHOLDER].
@@ -170,19 +188,39 @@ func _valles_near() -> Dictionary:
 		if VallesDepth.has_way_down(_built_depth) and ZoneDepth.near_descent(at, _built_depth):
 			return { "kind": HATCH, "id": "" }
 		return _nearest_find()
+	# The sign and the elevator's door can both be in reach, so the nearest wins over the
+	# ground (slice 531). On a tie, the one listed first.
+	var reach: Array[Array] = []
 	if VallesDepth.near_hatch(at):
-		return { "kind": HATCH, "id": "" }
+		reach.append([{ "kind": HATCH, "id": "" }, VallesDepth.hatch_position()])
 	if VallesDepth.near_sign(at):
-		return { "kind": SIGN, "id": "" }
+		reach.append([{ "kind": SIGN, "id": "" }, VallesDepth.sign_position()])
 	if VallesCrawl.near_hub_hatch(at):
-		return { "kind": CRAWL, "id": "" }
-	return _camp_near()
+		reach.append([{ "kind": CRAWL, "id": "" }, VallesCrawl.hub_position()])
+	if ElevatorDoor.near_hub(at):
+		reach.append([{ "kind": ELEVATOR, "id": "" }, ElevatorDoor.hub_position()])
+	var camp: Dictionary = _camp_near()
+	if not camp.is_empty():
+		reach.append([camp, Camp.position(VallesDepth.ZONE)])
+	var best: Dictionary = {}
+	var best_m: float = INF
+	for entry: Array in reach:
+		var spot: Vector3 = entry[1]
+		var away: float = Vector2(at.x - spot.x, at.z - spot.z).length()
+		if away < best_m:
+			best = entry[0]
+			best_m = away
+	return best
 
 
 ## The suit's air, told in the log when the player comes in, every AIR_STEP percent, and when
 ## the pack crosses (or comes back under) the warning.
 func _tell_air() -> void:
 	var used: float = GameState.cold_of(GameState.local_player_id)
+	if _air_due:
+		if used <= 0.0:
+			return
+		_air_due = false
 	var step: int = int(used) / AIR_STEP
 	var warn: bool = used >= VallesDepth.AIR_WARN
 	if step == _told_air_step and warn == _told_warn:
@@ -231,6 +269,9 @@ func _tell_hub() -> void:
 		CRAWL:
 			var shut_crawl: String = _crawl_problem()
 			_hud.push_log("CRAWLSPACE: press %s to climb in on foot (ledges, a ladder and a winch)." % Controls.prompt(&"interact") if shut_crawl == "" else "CRAWLSPACE: " + shut_crawl)
+		ELEVATOR:
+			var shut_door: String = _crawl_problem()
+			_hud.push_log("ELEVATOR: press %s to go into the lobby." % Controls.prompt(&"interact") if shut_door == "" else "ELEVATOR: " + shut_door)
 		SIGN:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
 		CAMP:
@@ -240,6 +281,8 @@ func _tell_hub() -> void:
 func _hub_verb(target: Dictionary) -> String:
 	if target.get("kind", "") == CRAWL:
 		return "Climb into the crawlspace" if _crawl_problem() == "" else ""
+	if target.get("kind", "") == ELEVATOR:
+		return "Go into the elevator lobby" if _crawl_problem() == "" else ""
 	if target.get("kind", "") == HATCH and GameState.valles_depth_problem(_built_depth + 1) != "":
 		return ""
 	return super._hub_verb(target)
@@ -249,6 +292,8 @@ func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
 		CRAWL:
 			_go_crawl()
+		ELEVATOR:
+			_go_elevator()
 		SIGN:
 			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
 					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", VallesDepth.ZONE):
@@ -269,6 +314,17 @@ func _go_crawl() -> void:
 		return
 	_rover.keep_parked_on_exit = true
 	WalkAreaScene.begin(VallesCrawl.ID, _rover.global_transform)
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
+## Walks into the lobby on foot, the same way as the crawlspace.
+func _go_elevator() -> void:
+	if _crawl_problem() != "":
+		_hud.push_log("ELEVATOR: " + _crawl_problem())
+		return
+	_told_at_door = [_told_air_step, _told_warn]
+	_rover.keep_parked_on_exit = true
+	WalkAreaScene.begin(ElevatorRooms.LOBBY_ID, _rover.global_transform)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 

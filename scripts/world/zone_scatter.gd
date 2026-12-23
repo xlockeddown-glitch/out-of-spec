@@ -649,6 +649,10 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			fixtures.append(AquiferDepth.cell_in(PolarDepth.hub_grid_for(world_seed), drift_at))
 		elif zone_id == VallesDepth.ZONE:
 			fixtures.append(VallesDepth.plan_for(world_seed)["sign"])
+			# The elevator's door and the step before it (slice 531).
+			var door_cell: Vector2i = ElevatorDoor.cell_for(VallesDepth.plan_for(world_seed))
+			fixtures.append(door_cell)
+			fixtures.append(door_cell + Vector2i.DOWN)
 			# The hub decor (VallesHub._build_hub_decor): talus along both wall feet, the core
 			# rack by the sign and the post pair at the hatch.
 			var valles_plan: Dictionary = VallesDepth.plan_for(world_seed)
