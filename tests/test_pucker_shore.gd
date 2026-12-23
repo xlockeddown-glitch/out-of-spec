@@ -319,6 +319,26 @@ func test_a_shore_change_cut_short_by_another_ends_right() -> String:
 		return "")
 
 
+## The shine lies clear of the bed's color, so that the two never flicker, and close to the land at its edge.
+func test_the_shine_lies_clear_of_the_bed() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		_view(root, cute)
+		if not cute:
+			return ""
+		var arrays: Array = _arrays(root, "PuckerShine")
+		for i: int in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			if (arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array)[i].x > 0.5:
+				continue
+			var spot: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+			var at := Vector2(spot.x, spot.z)
+			var over: float = spot.y - PuckerLook._ground(at) - PuckerLook.BED_LIFT_M
+			if over < 0.0105:
+				return "the shine is only %.3f m over the bed at %s." % [over, at]
+			if spot.y > maxf(PuckerLook._ground(at), PuckerLake.WATER_LEVEL_M) + 0.045:
+				return "the shine hangs over the shore at %s." % at
+		return "")
+
+
 func test_the_shine_is_still_with_reduced_effects() -> String:
 	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
 		var view: PuckerLook.View = _view(root, cute)
