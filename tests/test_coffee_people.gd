@@ -253,7 +253,11 @@ func _move_to(view: CoffeeTruckView, stop_id: String, day: int) -> void:
 
 
 func _bodies(queue: CoffeeTruckQueue) -> Array[Node]:
-	return queue.get_children().filter(func(child: Node) -> bool: return child != queue._seen)
+	var bodies: Array[Node] = []
+	for child: Node in queue.get_children():
+		if child != queue._seen:
+			bodies.append(child)
+	return bodies
 
 
 ## What is wrong with those who stand at `stop_id` on day `day`; "" when they are the right ones.
