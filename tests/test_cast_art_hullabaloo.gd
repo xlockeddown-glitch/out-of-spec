@@ -3,7 +3,7 @@ extends RefCounted
 ## plain one. What they hold stays in the hand, and out of the face, in every mood.
 
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
-const CARRIED: Dictionary[String, String] = {"fizz": "StarredBox"}
+const CARRIED: Dictionary[String, String] = {"fizz": "StarredBox", "otto": "Thermometer"}
 const MOST_TRIANGLES: int = 30000
 const MOST_SURFACES: int = 60
 

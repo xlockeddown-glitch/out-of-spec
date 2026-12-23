@@ -30,7 +30,7 @@ const SHIRT := Color("#eeddb9")
 const QUILL_COAT := Color("#2f3d6b")
 const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
-const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz"]
+const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz", "otto"]
 const STRIDE_M := 0.05
 const STRIDE_TURN := 0.42
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
@@ -170,6 +170,10 @@ func advance(delta: float) -> void:
 		# The open arm greets already; the horn only lifts, and never swings into her chin.
 		_arms[0].rotation = Vector3(clampf(reach, -0.1, 0.3) + front * 0.1, 0, -minf(spread - 0.04, 0.4))
 		_arms[1].rotation = Vector3(0.4 if spread > 1.0 else clampf(reach, -0.3, 0.2) - front * 0.06, 0, 0.12 if spread > 1.0 else 0.0)
+	if npc_id == "otto" and _modelled:
+		# The thermometer stays clear of her face, and the other hand by her hip.
+		_arms[0].rotation = Vector3(clampf(reach, -0.05, 0.25) + front * 0.1, 0, -clampf(spread - 0.04, 0.0, 0.3))
+		_arms[1].rotation = Vector3(clampf(reach, -0.1, 0.12) - front * 0.05, 0, -clampf(spread - 0.04, 0.0, 0.1))
 	if npc_id == "fizz" and _modelled:
 		# The box stays up on his palm; the open hand sweeps out to the side to show it off.
 		_arms[0].rotation = Vector3(clampf(reach, -0.12, 0.3) + front * 0.08, clampf(spread - 0.04, 0.0, 0.9), 0)

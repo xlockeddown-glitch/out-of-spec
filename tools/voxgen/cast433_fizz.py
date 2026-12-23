@@ -44,14 +44,6 @@ def burst(pen, color, center, r, frame, points=8, inner=.5, thick=.03, turn=0.0)
     pen.at(center, frame).add(color, (pos, nor, idx))
 
 
-def pointing(fingers, palm):
-    """Turns the kit's hanging hand: where its fingers point and where its palm looks."""
-    f = unit(A(fingers, float))
-    n = A(palm, float)
-    n = unit(n - (n @ f)*f)
-    return np.column_stack([-n, -f, np.cross(n, f)])
-
-
 # --- Face: long, open and delighted ---
 skull = blend(.3, ell((0, 7.16, .05), (.95, .92, .93)), ell((0, 6.62, -.12), (.78, .56, .76)))
 face = blend(.24, skull, ell((0, 6.24, -.42), (.4, .3, .4)), ell((.46, 6.74, -.5), (.34, .28, .32)), ell((-.46, 6.74, -.5), (.34, .28, .32)))
