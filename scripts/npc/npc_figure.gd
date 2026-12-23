@@ -12,7 +12,7 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet",
 	"odile": "Odile Brack",
-	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow"}
+	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -53,11 +53,12 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"chet": [Vector2.ZERO, Vector2(0.35, 0.35)],
 	"merritt": [Vector2.ZERO, Vector2.ZERO],
 	"aurelia": [Vector2.ZERO, Vector2.ZERO],
+	"taddy": [Vector2.ZERO, Vector2.ZERO],
 	"leopold": [Vector2.ZERO, Vector2.ZERO],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
-const CAMP_LEANERS: Array[String] = ["aggie", "bertram", "juniper", "wendell", "philippa", "chet", "merritt", "aurelia", "leopold"]
+const CAMP_LEANERS: Array[String] = ["aggie", "bertram", "juniper", "wendell", "philippa", "chet", "merritt", "aurelia", "leopold", "taddy"]
 const LEAN_M := 0.11
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
@@ -79,6 +80,7 @@ const CAMPERS := {
 	# The Slowest Elevator (slice 540) [PLACEHOLDER].
 	"merritt": {"scale": 0.78, "width": 2.2, "cloth": Color("#74396a"), "pants": Color("#4a2a45"), "boots": Color("#3c2430"), "skin": Color("#edbb9b"), "hair": Color("#b4b1bb"), "trim": Color("#f2dfb8")},
 	"aurelia": {"scale": 0.72, "width": 2.5, "cloth": Color("#c08a2c"), "pants": Color("#9c6a5a"), "boots": Color("#7a4a2c"), "skin": Color("#f0c0a0"), "hair": Color("#d2cfd8"), "trim": Color("#f4e8d0")},
+	"taddy": {"scale": 0.69, "width": 2.5, "cloth": Color("#875e72"), "pants": Color("#8f7a78"), "boots": Color("#b99b7c"), "skin": Color("#dda883"), "hair": Color("#a79fa3"), "trim": Color("#afc7c0")},
 	"leopold": {"scale": 0.68, "width": 3.1, "cloth": Color("#cdb88f"), "pants": Color("#66673c"), "boots": Color("#7a4068"), "skin": Color("#edb592"), "hair": Color("#efebe6"), "trim": Color("#eadfc9")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
@@ -381,6 +383,10 @@ func _build() -> void:
 	if npc_id in ElevatorPeople.IDS:  # Slice 540: rounded in the plain look too.
 		_hip_m = StoryPeople.hip_m(npc_id)
 		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, ElevatorPeople.new())
+		return
+	if npc_id in BurrowPeople.IDS:  # Slice 515a: so is Taddy.
+		_hip_m = StoryPeople.hip_m(npc_id)
+		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs, BurrowPeople.new())
 		return
 	if CAMPERS.has(npc_id) and CuteLook.enabled():
 		_hip_m = StoryPeople.hip_m(npc_id)

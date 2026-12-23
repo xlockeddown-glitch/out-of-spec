@@ -1603,6 +1603,7 @@ func _build_burrow_end_props() -> void:
 	var room := BurrowEndRoom.new()
 	_root.add_child(room)
 	room.build(self)
+	BurrowEndKeeper.place(self, _root)  # Slice 515a.
 	for station: String in BurrowEnd.CELLS:
 		_click(area.cell_to_world(BurrowEnd.CELLS[station]), BurrowEndRoom.hint(station), _on_burrow_station.bind(station), "burrow_end:" + station, true)
 
