@@ -136,7 +136,7 @@ func test_ottos_card_shows_once_and_never_over_screens() -> String:
 		var otto_card: Dictionary = DataManager.get_record(&"slam_cards", Hullabaloo.OTTO, "cards")
 		var fizz_card: Dictionary = DataManager.get_record(&"slam_cards", Hullabaloo.FIZZ, "cards")
 		var big_loud: Dictionary = DataManager.get_record(&"slam_cards", "big_loud", "cards")
-		if otto_card.get("later", false) or fizz_card.get("later", false) or not big_loud.get("later", false):
+		if otto_card.get("later", false) or fizz_card.get("later", false) or big_loud.get("later", false):
 			return "Card flags wrong: otto=%s fizz=%s big_loud=%s" % [otto_card, fizz_card, big_loud]
 		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.OTTO_AT + Vector2(4.0, 0.0))
 		hub._process(0.05)

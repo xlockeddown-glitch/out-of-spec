@@ -14,7 +14,7 @@ const MAX_SHOWN: int = 5
 const PLANK_SIZE: Vector3 = Vector3(1.6, 0.05, 0.3)
 const ITEM_SIZE: Vector3 = Vector3(0.2, 0.14, 0.14)
 ## Placeholder shapes by keepsake: "cylinder" for the watch, a box otherwise.
-const CYLINDER_IDS: Array[String] = ["pocket_watch"]
+const CYLINDER_IDS: Array[String] = ["pocket_watch", "dial_plate"]
 ## [PLACEHOLDER] What the interact key does at a keepsake, for the "[E] verb" prompt.
 const VERB: String = "Read"
 
@@ -25,6 +25,7 @@ func _ready() -> void:
 	_add_plank()
 	GameState.quests_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
+	GameState.hullabaloo_changed.connect(refresh)
 	GameState.groundfall_changed.connect(refresh)  # The camp's own (slice 418).
 	refresh()
 

@@ -164,6 +164,8 @@ static func _things(id: String, at: Vector2) -> Array[Vector3]:
 			add.call(PingCase.CASE_AT, 0.6)
 			add.call(LiarCase.BOARD_AT, 1.0)
 			add.call(NanaCase.RADIO_AT, 1.0)
+			add.call(SomewhereCase.STONE_AT, SomewhereCase.STONE_HALF_M)
+			add.call(SomewhereCase.KEEP_AT, 1.75)
 	return out
 
 

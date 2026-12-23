@@ -236,7 +236,18 @@ func test_colony_mine_draws_lost_gear_and_robot_parts_with_their_own_look() -> S
 		if label_text != str(MineDepth.NAMES[kind]):
 			problem = "%s marker is labelled '%s'." % [kind, label_text]
 			break
-		if node.get_child_count() < 4 or _has_collision(node):
+		# The cute look stands one modelled heap here (slice 494) instead of a pile of boxes.
+		var modelled: bool = kind == "robot_parts" and RobotArt.available(RobotArt.PARTS)
+		if modelled:
+			for part: String in ["Frame", "Eyes"]:
+				var piece: MeshInstance3D = node.get_node_or_null(part) as MeshInstance3D
+				if piece == null or piece.mesh == null:
+					problem = "The robot parts heap has no %s." % part
+		if kind == "robot_parts" and problem == "":
+			problem = PropBounds.heap_problem(node, props.global_transform * TunnelRock.at(find["cell"]))
+		if problem != "":
+			break
+		if (not modelled and node.get_child_count() < 4) or _has_collision(node):
 			problem = "%s marker is not a plain primitive pile." % kind
 			break
 		seen[kind] = true

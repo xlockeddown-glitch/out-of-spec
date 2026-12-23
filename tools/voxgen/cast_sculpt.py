@@ -727,7 +727,7 @@ class Person:
         """Soft shade where things meet, part by part, since the parts move."""
         rng = np.random.default_rng(4)
         d = unit(rng.normal(size=(26, 3)))
-        for group in {b[0].split("__")[0] for b in self.bits}:
+        for group in sorted({b[0].split("__")[0] for b in self.bits}):
             if group.startswith("eyes"):
                 continue
             mine = [b for b in self.bits if b[0].split("__")[0] == group]

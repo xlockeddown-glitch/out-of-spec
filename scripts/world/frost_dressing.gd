@@ -146,7 +146,11 @@ static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dic
 	var kind: int = slot >> 4
 	var centre: Vector2 = BiomeData.centre(&"frost_flats")
 	var ticks: int = maxi(1, floori(BiomeData.reach(&"frost_flats") * 4.0))
-	while attempt < TRIES_PER_FEATURE:
+	# A displaced feature has to fit around the entire finished layout, including
+	# the Zero Stone. Keep the original draw unchanged and search farther only
+	# when moving a feature off the Quiet House (e.g. the pool on seed 2043).
+	var limit: int = TRIES_PER_FEATURE * (4 if off_the_house else 1)
+	while attempt < limit:
 		var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
 		var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
 		var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)
@@ -176,7 +180,7 @@ static func _blockers(world_seed: int) -> Dictionary:
 	for plant: HillDressing.Placed in HillDressing.plants(world_seed):
 		feet.append(LandmarkDressing.footprint(Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m()))
 	feet.append_array(landmark_footprints().values())
-	feet.append(QuillShip.footprint())  # slice 408: nothing frozen where the Quills land
+	feet.append_array(QuillShip.landmark_footprints().values())  # The ship and the Zero Stone.
 	for signpost: Dictionary in ExitSignposts.signs():
 		var half: float = maxf(ExitSignposts.FOOTPRINT_HALF_M, ExitSignposts.BOARD_SIZE.x * 0.5)
 		feet.append(LandmarkDressing.footprint(signpost["at"], Vector2.ONE * half))

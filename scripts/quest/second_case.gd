@@ -450,8 +450,12 @@ static func problem(raw: Variant) -> String:
 	var radio: bool = raw is Dictionary and (raw as Dictionary).has(NanaCase.KEY)
 	# And part 6 (slice 462).
 	var echo: bool = raw is Dictionary and (raw as Dictionary).has(EchoCase.KEY)
-	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0) + (1 if rings else 0) + (1 if log else 0) + (1 if radio else 0) + (1 if echo else 0):
+	# And the last story (slice 473).
+	var stone: bool = raw is Dictionary and (raw as Dictionary).has(SomewhereCase.KEY)
+	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0) + (1 if rings else 0) + (1 if log else 0) + (1 if radio else 0) + (1 if echo else 0) + (1 if stone else 0):
 		return "'second_state' has the wrong keys or types."
+	if stone and SomewhereCase.problem(raw[SomewhereCase.KEY]) != "":
+		return SomewhereCase.problem(raw[SomewhereCase.KEY])
 	if echo and EchoCase.problem(raw[EchoCase.KEY]) != "":
 		return EchoCase.problem(raw[EchoCase.KEY])
 	if radio and NanaCase.problem(raw[NanaCase.KEY]) != "":

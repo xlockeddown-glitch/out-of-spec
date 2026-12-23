@@ -60,6 +60,10 @@ func test_only_the_resident_gets_a_card_at_six_meters() -> String:
 	return await _local(func() -> String:
 		return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 			var card: SlamCard = hub.slam_card
+			# The walking billboard can be within hailing distance of the Field House.
+			GameSettings.mark_slam_card_seen(GameState.local_player_id, BigLoud.CARD_ID)
+			# Pru works beside its window. test_knob_ui.gd checks her own card.
+			GameSettings.mark_slam_card_seen(GameState.local_player_id, Hullabaloo.PRU)
 			for key: String in ["Goat", "Gantry", "FieldHouse"]:
 				hub.walker.global_position = hub._spots()[key]
 				hub._process(0.0)
@@ -273,6 +277,9 @@ func test_every_card_names_someone_in_town_or_waits_for_later() -> String:
 					hub.slam_card.offer(record)
 					if hub.slam_card.visible:
 						return "A future resident appeared early."
+				elif record["id"] == BigLoud.CARD_ID:
+					if hub.big_loud == null or record["name"] != BigLoud.CARD_ID.to_upper().replace("_", " "):
+						return "BIG LOUD's card has no walking billboard in town."
 				else:
 					var person: NpcFigure = hub.people.get(record["id"])
 					if person == null:

@@ -253,6 +253,7 @@ static func _solid_boxes() -> Array[Rect2]:
 			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints()]:
 		for foot: Rect2 in feet.values():
 			out.append(foot.grow(0.2))
+	out.append(RobotStand.FOOTPRINT.grow(0.2))
 	for id: StringName in BiomeMarkers.spoke_ids():
 		var pad: Vector2 = BiomeData.marker(id)
 		out.append(LandmarkDressing.footprint(pad, Vector2.ONE * (BiomeData.PAD_HALF_M + PAD_CLEAR_M)))

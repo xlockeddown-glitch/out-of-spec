@@ -18,6 +18,11 @@ func _moon() -> String:
 	return Shuttle.OUTER_MOONS
 
 
+## Frostline Base takes only some of the belt's new props (MoonProps.PIECES); its shop is its own.
+func _prop_hub() -> StringName:
+	return &"frostline"
+
+
 func _title() -> String:
 	return Shuttle.text("moon_hub_title")
 

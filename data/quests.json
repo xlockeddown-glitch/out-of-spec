@@ -655,6 +655,27 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/singing_cave_done" }
     },
     {
+      "id": "somewhere_to_be", "kind": "story", "giver": "ondine", "title": "[PLACEHOLDER] Somewhere to Be", "scope": "farm",
+      "gates": { "quest_done": "singing_cave" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/ondine/quests/somewhere_to_be_offer",
+      "steps": [
+        { "id": "talk", "text": "[PLACEHOLDER] Talk to Captain Ondine Quill by the ship about leaving the colony with a true address.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["talked", "budget", "answered", "stone", "choice", "waiting", "done"] },
+        { "id": "give_or_takes", "text": "[PLACEHOLDER] Collect the star, clock, and tape give or takes from Ondine, Ballast, and Pim, in any order.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["budget", "answered", "stone", "choice", "waiting", "done"] },
+        { "id": "budget", "text": "[PLACEHOLDER] Combine the independent give or takes with Ondine and choose which one is worth improving first.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["stone", "choice", "waiting", "done"] },
+        { "id": "stone", "text": "[PLACEHOLDER] Set the Zero Stone at the colony's datum.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["choice", "waiting", "done"] },
+        { "id": "choice", "text": "[PLACEHOLDER] Back at the ship, choose go or stay. Read both futures, then press again to confirm.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["waiting", "done"] },
+        { "id": "morning", "text": "[PLACEHOLDER] Visit the ship in the morning to see what the family made.",
+          "check": "state_is", "state": "somewhere_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/somewhere_to_be_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },
@@ -1256,6 +1277,50 @@
       "rewards": {"credits": 0, "lab_xp": 80, "phone": "[PLACEHOLDER] A good claim is one you can check."}
     },
     {
+      "id": "loudest_in_the_system", "kind": "story", "giver": "bunting", "title": "Loudest in the System", "scope": "farm",
+      "gates": {"quest_done": "four_decimals"},
+      "queue": true,
+      "offer": {"when": "state_is", "state": "loud_stage", "is": ["", "lent", "checked", "measured", "powered", "verdict", "shrunk"]},
+      "offer_line": "[PLACEHOLDER] A Claim Duel in Ta-Dah! BIG LOUD has a claim and Otto has a meter! Bring your manners!",
+      "steps": [
+        { "id": "lent", "text": "[PLACEHOLDER] Borrow Otto's sound meter and calibrator.",
+          "check": "state_is", "state": "loud_stage", "is": ["lent", "checked", "measured", "powered", "verdict", "shrunk"] },
+        { "id": "checked", "text": "[PLACEHOLDER] Visit BIG LOUD on the ring road and check the meter with the calibrator.",
+          "check": "state_is", "state": "loud_stage", "is": ["checked", "measured", "powered", "verdict", "shrunk"] },
+        { "id": "measured", "text": "[PLACEHOLDER] Measure BIG LOUD at the mark by its feet.",
+          "check": "state_is", "state": "loud_stage", "is": ["measured", "powered", "verdict", "shrunk"] },
+        { "id": "powered", "text": "[PLACEHOLDER] Say how much sound power the claim was.",
+          "check": "state_is", "state": "loud_stage", "is": ["powered", "verdict", "shrunk"] },
+        { "id": "verdict", "text": "[PLACEHOLDER] Predict the level at the crowd's mark.",
+          "check": "state_is", "state": "loud_stage", "is": ["verdict", "shrunk"] },
+        { "id": "shrunk", "text": "[PLACEHOLDER] Show BIG LOUD the numbers.",
+          "check": "state_is", "state": "loud_stage", "is": ["shrunk"] }
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "phone": "[PLACEHOLDER] I am fairly audible. This is nice."}
+    },
+    {
+      "id": "label_the_knob", "kind": "story", "giver": "pru", "title": "Label the Knob", "scope": "farm",
+      "gates": {"quest_done": "loudest_in_the_system"},
+      "queue": true,
+      "offer": {"when": "state_is", "state": "knob_stage", "is": ["", "asked", "dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"]},
+      "offer_line": "[PLACEHOLDER] I only meant to make the first page pretty. Then the printer was the planet.",
+      "steps": [
+        { "id": "asked", "text": "[PLACEHOLDER] Talk to Pru at the Field House in Ta-Dah.",
+          "check": "state_is", "state": "knob_stage", "is": ["asked", "dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"] },
+        { "id": "dial_read", "text": "[PLACEHOLDER] Read the window light at all five working positions.",
+          "check": "state_is", "state": "knob_stage", "is": ["dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"] },
+        { "id": "doubled", "text": "[PLACEHOLDER] Predict the next reading.",
+          "check": "state_is", "state": "knob_stage", "is": ["doubled", "dial_labelled", "honest_hour", "chosen"] },
+        { "id": "dial_labelled", "text": "[PLACEHOLDER] Label the dial and check the old setting against the logbook.",
+          "check": "state_is", "state": "knob_stage", "is": ["dial_labelled", "honest_hour", "chosen"] },
+        { "id": "honest_hour", "text": "[PLACEHOLDER] Let Pru turn down the Field for an Honest Hour.",
+          "check": "state_is", "state": "knob_stage", "is": ["honest_hour", "chosen"] },
+        { "id": "chosen", "text": "[PLACEHOLDER] Choose an edition for Ta-Dah at the Field House window.",
+          "check": "state_is", "state": "knob_stage", "is": ["chosen"] }
+      ],
+      "rewards": {"credits": 0, "lab_xp": 150, "phone": "[PLACEHOLDER] I left a little space between the numbers. Just enough to get a fingernail in. Thank you."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,
@@ -1601,6 +1666,10 @@
     }
   ],
   "keepsakes": [
+    { "id": "first_brochure", "display_name": "Pru's first brochure, framed",
+      "text": "[PLACEHOLDER] The ink is still bright. In the margin, in pencil, a tiny plan for a much bigger town." },
+    { "id": "dial_plate", "display_name": "Labeled dial plate",
+      "text": "[PLACEHOLDER] 1 to 7, doubling. Each number has just enough room." },
     { "id": "felt_lined_case", "display_name": "Felt-lined case",
       "text": "Orin's old block case. The felt still holds the shape of every block that was ever in it." },
     { "id": "aggies_stick", "display_name": "Aggie’s stick",

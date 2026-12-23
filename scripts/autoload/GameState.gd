@@ -484,6 +484,13 @@ var hullabaloo_state: Dictionary = HullabalooCase.clean()
 var hullabaloo_stage: String:
 	get:
 		return HullabalooCase.stage(hullabaloo_state)
+## Loudest in the System (LoudCase), kept in hullabaloo_state["loud"].
+var loud_stage: String:
+	get:
+		return LoudCase.stage(hullabaloo_state)
+var knob_stage: String:
+	get:
+		return KnobCase.stage(hullabaloo_state)
 
 ## The leaflet's voucher for Hullabaloo (Hullabaloo.VOUCHERS): the farm gets one, once, and the
 ## first party that books flies on it.
@@ -607,6 +614,10 @@ var nana_stage: String:
 var echo_stage: String:
 	get:
 		return EchoCase.stage(second_state)
+## Somewhere to Be (slice 473): the true address and the family's lasting choice.
+var somewhere_stage: String:
+	get:
+		return SomewhereCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -1840,10 +1851,10 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
-	"hygro_stage", "line_stage",
+	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
@@ -2473,6 +2484,10 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 					or not done.get("count") is int or not done.get("xp") is int or done["count"] < 0 or done["xp"] < 0:
 				return "'action_counts' has a count that is not whole numbers."
 	var quest_problem: String = QuestEngine.state_problem(data.get("quest_state", {}))
+	if quest_problem == "":
+		quest_problem = LoudCase.steps_problem(data.get("hullabaloo_state", {}), data.get("quest_state", {}))
+	if quest_problem == "":
+		quest_problem = KnobCase.steps_problem(data.get("hullabaloo_state", {}), data.get("quest_state", {}))
 	if quest_problem == "":
 		quest_problem = BreakfastCase.problem(data.get("breakfast_stage", ""), data.get("quest_state", {}))
 	if quest_problem == "":
@@ -5528,6 +5543,7 @@ func update_quests_on_load() -> void:
 	LiarCase.mend(self)
 	NanaCase.mend(self)
 	EchoCase.mend(self)
+	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	HullabalooCase.notice(self)
 	if quests_known.is_empty():
 		update_quests()
@@ -7781,6 +7797,7 @@ func _on_day_started(day: int) -> void:
 		_walkers().drop_passengers()
 		HutCase.free_seat(self)  # A shift ends with the day; its steps are kept.
 		LiarCase.dawn(self, day)  # slice 456: the morning Ballast owns up
+		SomewhereCase.dawn(self, day)  # slice 473: the choice settles, and every third morning a line
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -12805,6 +12822,58 @@ func hullabaloo_test(piece_id: String, test_id: String, answer: float, player_id
 	return HullabalooCase.test_piece(self, piece_id, test_id, answer, _player(player_id))
 
 
+func loud_lend(player_id: String = "") -> String:
+	return LoudCase.lend(self, _player(player_id))
+
+
+func loud_correct(answer: float, player_id: String = "") -> Dictionary:
+	return LoudCase.correct(self, answer, _player(player_id))
+
+
+func loud_level(answer: float, player_id: String = "") -> Dictionary:
+	return LoudCase.level(self, answer, _player(player_id))
+
+
+func loud_power(pick: int, player_id: String = "") -> Dictionary:
+	return LoudCase.power(self, pick, _player(player_id))
+
+
+func loud_crowd(answer: float, player_id: String = "") -> Dictionary:
+	return LoudCase.crowd(self, answer, _player(player_id))
+
+
+func loud_show(player_id: String = "") -> String:
+	return LoudCase.show_numbers(self, _player(player_id))
+
+
+func knob_start(player_id: String = "") -> String:
+	return KnobCase.start(self, _player(player_id))
+
+
+func knob_read(pos: int, player_id: String = "") -> Dictionary:
+	return KnobCase.read(self, pos, _player(player_id))
+
+
+func knob_predict(value: float, player_id: String = "") -> Dictionary:
+	return KnobCase.answer(self, "predict", value, _player(player_id))
+
+
+func knob_label(value: float, player_id: String = "") -> Dictionary:
+	return KnobCase.answer(self, "label", value, _player(player_id))
+
+
+func knob_log(pos: int, player_id: String = "") -> Dictionary:
+	return KnobCase.answer(self, "log", pos, _player(player_id))
+
+
+func knob_turn(player_id: String = "") -> Dictionary:
+	return KnobCase.turn(self, _player(player_id))
+
+
+func knob_choose(pick: String, previous: String, player_id: String = "") -> Dictionary:
+	return KnobCase.choose(self, pick, previous, _player(player_id))
+
+
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,
 ## untested. One take per find per day, gone for everyone. Refuses yesterday's pile, a find taken
 ## already and a player whose hands are full. It pays nothing: a gadget has no price.
@@ -16315,7 +16384,7 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
-		return QuillShip.dig_refusal()
+		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -16380,7 +16449,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
-		return QuillShip.dig_refusal()
+		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
 		return WellRig.PAD_REFUSAL
 	if RiverPumpSite.on_footprint(at):  # slice 389
@@ -18849,6 +18918,32 @@ func echo_tea(player_id: String = "") -> Dictionary:
 
 func echo_home(player_id: String = "") -> Dictionary:
 	return EchoCase.home(self, _player(player_id))
+
+
+# --- Somewhere to Be (slice 473) -------------------------------------------------
+
+func somewhere_talk(player_id: String = "") -> Dictionary:
+	return SomewhereCase.talk(self, _player(player_id))
+
+
+func somewhere_collect(part: String, player_id: String = "") -> Dictionary:
+	return SomewhereCase.collect(self, part, _player(player_id))
+
+
+func somewhere_total(value: float, player_id: String = "") -> Dictionary:
+	return SomewhereCase.say_total(self, value, _player(player_id))
+
+
+func somewhere_improve(part: String, player_id: String = "") -> Dictionary:
+	return SomewhereCase.improve(self, part, _player(player_id))
+
+
+func somewhere_stone(player_id: String = "") -> Dictionary:
+	return SomewhereCase.set_stone(self, _player(player_id))
+
+
+func somewhere_choose(pick: String, player_id: String = "") -> Dictionary:
+	return SomewhereCase.choose(self, pick, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------

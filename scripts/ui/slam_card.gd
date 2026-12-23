@@ -51,7 +51,7 @@ func offer(card: Dictionary) -> void:
 	if card.is_empty() or card.get("later", false) or not _waiting.is_empty():
 		return
 	var id: String = card["id"]
-	if not NpcFigure.NAMES.has(id) or GameSettings.seen_slam_cards(GameState.local_player_id).has(id):
+	if not GameSettings.can_have_slam_card(id) or GameSettings.seen_slam_cards(GameState.local_player_id).has(id):
 		return
 	set_process(true)
 	if visible or QuestsUI.other_panel_open(get_tree()):
@@ -167,18 +167,23 @@ func _cutout(id: String) -> TextureRect:
 	photo.add_child(view)
 	photo.texture = view.get_texture()
 
-	var person := NpcFigure.make(id)
-	person.set_process(false)
-	for piece: Node in person.get_children():
-		if piece is Label3D or piece is Sprite3D:
-			piece.free()
-	person.rotation_degrees.y = -16.0
-	view.add_child(person)
+	var billboard: bool = id == BigLoud.CARD_ID
+	if billboard:
+		view.add_child(BigLoud.portrait())
+	else:
+		var person := NpcFigure.make(id)
+		person.set_process(false)
+		for piece: Node in person.get_children():
+			if piece is Label3D or piece is Sprite3D:
+				piece.free()
+		person.rotation_degrees.y = -16.0
+		view.add_child(person)
 
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 1.68
-	camera.position = Vector3(0, 1.21, -4)
+	var height := BigLoud.height_m(GameState.loud_stage) if billboard else 0.0
+	camera.size = height * 1.1 if billboard else 1.68
+	camera.position = Vector3(0, height * 0.51, -12) if billboard else Vector3(0, 1.21, -4)
 	camera.rotation_degrees.y = 180.0
 	var studio := Environment.new()
 	studio.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
