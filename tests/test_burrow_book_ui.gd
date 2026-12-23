@@ -30,7 +30,7 @@ func _show() -> void:
 
 
 func _answered(action: StringName, _args: Array, _answer: Variant) -> void:
-	if action in [&"burrow_round", &"burrow_order"]:
+	if action in [&"burrow_round", &"burrow_order", &"burrow_sign"]:
 		_answers.append(action)
 
 
@@ -127,7 +127,8 @@ func _twice(world: ClaimWorld, page: BurrowBookUI, key: String, how: String, exp
 	var credits: int = _host.credits
 	var now: float = GameClock.elapsed_days
 	# Also exercise the guest's own delayed success arriving before the repeat.
-	if expected in [BurrowCase.line("order/done") % 72, BurrowCase.line("order/already")] or key == "write":
+	if expected in [BurrowCase.line("order/done") % 72, BurrowCase.line("order/already"), BurrowCase.line("paper/done"),
+			BurrowCase.line("paper/already")] or key == "write":
 		_show()
 	await world._frames(3)
 	await _press(world, how, spot)

@@ -1,6 +1,7 @@
 class_name BurrowBookUI
 extends CanvasLayer
-## One page at the bays or the board. The host checks the evening or card last shown.
+## One page at the bays or the board. The host checks the evening or card last shown. On the board
+## it turns over to the Dealer Agreement (BurrowPaper).
 
 const SMALL: int = BurrowBedUI.SMALL
 const BODY: int = BurrowBedUI.BODY
@@ -31,6 +32,11 @@ var _sold: int = 0
 # A guest's reply may arrive before its copy of the book.
 var _sent: int = 0
 var _written: int = 0
+var _signing: bool = false
+var _signed: int = 0
+var _paper: bool = false
+# Whose names the paper shows. Signing sends their number.
+var _people: Array[String] = []
 
 
 static func line(key: String) -> String:
@@ -88,8 +94,9 @@ func _ready() -> void:
 	column.add_theme_constant_override(&"separation", 12)
 	_panel.add_child(column)
 	_text(column, 40, 32).text = line(station)
-	_summary = _text(column, 70, BODY)
-	_detail = _text(column, 96, SMALL)
+	# The paper is longer than the card, and turning it over may not move the buttons.
+	_summary = _text(column, 120 if station == "cards" else 70, BODY)
+	_detail = _text(column, 110 if station == "cards" else 96, SMALL)
 	_help = _text(column, 90, SMALL)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
@@ -103,10 +110,11 @@ func _ready() -> void:
 		_button(row, "write", line("write"), _write)
 	else:
 		_button(row, "help", line("about"), _explain)
+		_button(row, "paper", BurrowPaper.line("turn"), _turn)
 		_button(row, "send", line("send"), _arm)
 		# This space stays reserved, even while the answer is coming back.
 		var slot := MarginContainer.new()
-		slot.custom_minimum_size.x = 320
+		slot.custom_minimum_size.x = 240
 		row.add_child(slot)
 		_button(slot, "yes", line("yes"), _send)
 	var footer := HBoxContainer.new()
@@ -168,6 +176,8 @@ func _process(_delta: float) -> void:
 		if _choice >= 0 and _day != GameClock.get_day_index():
 			_message.text = PlayerText.glue(BurrowCase.line("round/day"))
 		_refresh()
+	elif not _busy and _paper and (_people != GameState.players_present() or _detail.text != _paper_says()):
+		_refresh()  # People, their names and the farm's standing change without word from the book.
 
 
 func _awake() -> bool:
@@ -203,6 +213,10 @@ func _changed(keep_answer: bool = false) -> void:
 				_written = 0
 			else:
 				notice = line("counted")
+	if _signed != state["signed"] and not _signing:
+		notice = BurrowPaper.line("friend")
+	if state["signed"] != 0:
+		_signing = false  # Our own signing has arrived.
 	if notice != "":
 		_armed = false
 		if keep_answer and _message.text != PlayerText.glue(notice):
@@ -217,6 +231,7 @@ func _refresh() -> void:
 	_card = state["order"].duplicate()
 	_rounds = state["rounds"].duplicate(true)
 	_sold = state["sold"]
+	_signed = state["signed"]
 	_rack = GameState.pairing_state["slings"].duplicate()
 	if _day != GameClock.get_day_index():
 		# What was seen or listed last evening is not tonight's.
@@ -229,7 +244,13 @@ func _refresh() -> void:
 	if station == "bays":
 		_draw_round(state["homes"][kind]["count"])
 	else:
-		_draw_card()
+		_buttons["paper"].text = BurrowPaper.line("back" if _paper else "turn")
+		_buttons["send"].text = BurrowPaper.line("sign") if _paper else line("send")
+		_buttons["yes"].text = BurrowPaper.line("yes") if _paper else line("yes")
+		if _paper:
+			_draw_paper()
+		else:
+			_draw_card()
 	_stops.clear()
 	for button: Button in _buttons.values():
 		if button.is_visible_in_tree() and not button.disabled:
@@ -286,6 +307,40 @@ func _draw_card() -> void:
 	_detail.text = PlayerText.glue(first + "\n" + second)
 
 
+func _draw_paper() -> void:
+	var people: Array[String] = GameState.players_present()
+	if _armed and people != _people:
+		_armed = false
+		_message.text = PlayerText.glue(BurrowPaper.line("people"))
+	_people = people
+	var ready_to_sign: bool = _signed == 0 and not _signing and BurrowPaper.missing(GameState).is_empty()
+	_armed = _armed and ready_to_sign
+	_buttons["send"].disabled = _busy or not ready_to_sign
+	_buttons["yes"].visible = _armed
+	_summary.text = PlayerText.glue(BurrowPaper.line("text"))
+	_detail.text = _paper_says()
+	_help.text = PlayerText.glue(BurrowPaper.line("help")) if _show_help else ""
+
+
+## The conditions and the names, or the day it was signed.
+func _paper_says() -> String:
+	if _signed != 0:
+		return PlayerText.glue(BurrowPaper.line("signed") % _signed)
+	var asked := PackedStringArray()
+	for term: Dictionary in BurrowPaper.terms(GameState):
+		asked.append(term["line"])
+	var names := PackedStringArray()
+	for id: String in _people:
+		names.append(CoopUI.player_name(id))
+	return PlayerText.glue(" ".join(asked) + "\n" + BurrowPaper.line("names") % ", ".join(names))
+
+
+func _turn() -> void:
+	_paper = not _paper
+	_armed = false
+	_refresh()
+
+
 func _explain() -> void:
 	_show_help = true
 	_refresh()
@@ -309,8 +364,12 @@ func _arm() -> void:
 
 
 func _send() -> void:
-	if _armed:
-		_armed = false
+	if not _armed:
+		return
+	_armed = false
+	if _paper:
+		_ask(FarmCommands.request.bind(&"burrow_sign", [_people.size()]), 0)
+	else:
 		_ask(FarmCommands.request.bind(&"burrow_order", [_card["number"], _card["kind"]]), _card["number"])
 
 
@@ -330,6 +389,8 @@ func _ask(request: Callable, shown: int) -> void:
 		if answer is Dictionary and answer.get("ok", false):
 			if station == "bays":
 				_written = shown
+			elif _paper:
+				_signing = true
 			else:
 				_sent = shown
 		# A friend's update can arrive while the buttons are waiting for our reply.
