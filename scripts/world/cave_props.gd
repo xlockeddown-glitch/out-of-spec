@@ -135,7 +135,7 @@ static func variant(id: String, cell: Vector2i) -> String:
 ## reduced effects.
 static func set_state(prop: Node3D, state: float) -> void:
 	if prop != null and not prop.has_meta(KIND):
-		prop = prop.get_node_or_null(NodePath(ART)) as Node3D
+		prop = _inside(prop)
 	if prop == null or prop.get_meta(WANTED, -1.0) == state:
 		return
 	var first: bool = not prop.has_meta(WANTED)
@@ -152,6 +152,14 @@ static func set_state(prop: Node3D, state: float) -> void:
 	turn.tween_method(func(done: float) -> void:
 		if prop.get_meta(WANTED) == state:  # A newer state has its own turn.
 			_pose(prop, from + way * done), 0.0, 1.0, TURN_S).set_trans(Tween.TRANS_SINE)
+
+
+## The prop hung in `holder`, model or box; null when it holds none.
+static func _inside(holder: Node3D) -> Node3D:
+	for child: Node in holder.get_children():
+		if child.has_meta(KIND):
+			return child as Node3D
+	return null
 
 
 static func _pose(prop: Node3D, state: float) -> void:

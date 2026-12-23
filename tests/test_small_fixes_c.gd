@@ -202,7 +202,27 @@ func _plate_problem(cave: CavePropsTest) -> String:
 	var opened := WalkAreaState.new(WalkArea.get_area(OlympusCrawl.ID))
 	opened.solved.append("d_plate")
 	GameState.walk_areas[OlympusCrawl.ID] = opened.to_dict()
-	return await cave._in_area(OlympusCrawl.ID, _saved_plates_problem)
+	var problem: String = await cave._in_area(OlympusCrawl.ID, _saved_plates_problem)
+	if problem != "":
+		return problem
+	# The aquifer's keypad hangs in a holder with its label, unlike the plates.
+	var tops: Array[float] = []
+	for solved: Array in [[], ["locker"]]:
+		var saved := WalkAreaState.new(WalkArea.get_area(AquiferCrawl.ID))
+		saved.solved.assign(solved)
+		GameState.walk_areas[AquiferCrawl.ID] = saved.to_dict()
+		problem = await cave._in_area(AquiferCrawl.ID, _locker_problem.bind(tops))
+		if problem != "":
+			return problem
+	return "" if tops[1] < tops[0] - 0.01 else "The locker's used keypad stands %s m high, at rest %s." % [tops[1], tops[0]]
+
+
+func _locker_problem(scene: WalkAreaScene, tops: Array[float]) -> String:
+	for child: Node in scene.piece_nodes["panel"].get_children():
+		if child.get_meta(CaveProps.KIND, "") == "keypad":
+			tops.append(_box_look(child as Node3D)[0])
+			return ""
+	return "The aquifer's locker has no keypad."
 
 
 ## Every plate there stands 0.06 m high at rest.
