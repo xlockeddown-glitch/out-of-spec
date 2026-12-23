@@ -185,11 +185,17 @@ func _bay(i: int) -> void:
 	var tag := Node3D.new()
 	tag.name = "Tag"
 	# Keep the post and its shadow off the line in both rows of beds.
-	tag.position = Vector3(-0.95, SOIL_TOP_M, -1.45)
+	tag.position = Vector3(-0.95, SOIL_TOP_M, -1.55)
 	bay.add_child(tag)
-	_box(tag, Vector3(0, 0.25, 0), Vector3(0.08, 0.5, 0.08), WOOD)
-	_box(tag, Vector3(0, 0.65, 0), Vector3(1.8, 0.45, 0.06), WOOD.darkened(0.35))
-	_words(tag, Substrates.species_name(BurrowSoil.KINDS[i]), Vector3(0, 0.65, 0.05), 0.0035, 1.7)
+	_box(tag, Vector3(0, 0.5, 0), Vector3(0.08, 1.0, 0.08), WOOD)
+	# Leans back toward the camera, high enough that nothing in the bed is behind it.
+	var board := Node3D.new()
+	board.name = "Board"
+	board.position = Vector3(0.65, 1.14, 0)
+	board.rotation_degrees.x = -30.0
+	tag.add_child(board)
+	_box(board, Vector3.ZERO, Vector3(3.2, 1.3, 0.06), WOOD.darkened(0.35))
+	_words(board, Substrates.species_name(BurrowSoil.KINDS[i]), Vector3(0, 0, 0.05), 0.0066, 3.04)
 
 
 ## Each bay as its bed stands: bare soil, tried, or right.
