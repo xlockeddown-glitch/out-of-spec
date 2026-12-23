@@ -131,6 +131,7 @@ const SHOWN_BY: Dictionary = {
 	&"river_changed": ["river_state"],
 	&"downstream_changed": ["downstream_state"],
 	&"pucker_changed": ["pucker_state"],
+	&"elevator_changed": ["elevator_state"],
 	&"short_changed": ["short_state"],
 	&"old_std_changed": ["old_std_state"],
 	&"line_changed": ["line_state"],
