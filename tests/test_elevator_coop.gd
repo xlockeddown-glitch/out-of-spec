@@ -432,3 +432,86 @@ func test_answers_over_the_wire() -> String:
 			return "The guest's right sheet should be filed."
 		return "" if _net._both(func() -> bool: return two.commands.state.elevator_state == farm.elevator_state) else "The guest's book differs."
 	)
+
+
+# --- Slice 534: the gate, the rack and the plates -----------------------------------------
+
+
+func test_the_gate_and_the_rack_over_the_wire() -> String:
+	return _net._play(func(farm: GameStateScript, one: Node) -> String:
+		var two: Node = _net._join()
+		if two == null:
+			return "The second guest did not join."
+		_start(farm)
+		farm.elevator_state = ElevatorCase.clean()
+		farm.quest_state[ElevatorQuests.QUEST_ID] = { "accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [farm.local_player_id], "done": -1 }
+		_stand_at(_id(one), LOBBY, "gate")
+		var door: Variant = _net._ask(one, &"elevator_look", ["gate"])
+		if not door.ok or farm.elevator_state.stage != "called":
+			return "The guest's look at the gate: %s." % door
+		for who: String in [farm.local_player_id, _id(one), _id(two)]:
+			_stand_at(who, LOBBY, "rack")
+		var now: float = GameClock.elapsed_days
+		for value: Variant in [925, -50, 2050, 1200.0, true, null, "1200", [1200], 1e300, INF, NAN]:
+			if not CoopSession.plain_arguments([value]):
+				continue  # The session hangs up on whoever sends that. The local test has it.
+			var got: Variant = _net._ask(one, &"elevator_weigh", [value])
+			if not got is Dictionary or got.ok or farm.elevator_state.miss != 0 or farm.elevator_state.weights != 900 or GameClock.elapsed_days != now:
+				return "%s over the wire: %s." % [value, got]
+		# The same wrong total from two friends in one frame costs one hour.
+		var first: Array = _send(one, &"elevator_weigh", [1500])
+		var second: Array = _send(two, &"elevator_weigh", [1500])
+		if not _net._both(func() -> bool: return first.size() == 1 and second.size() == 1):
+			return "Both friends should hear back."
+		var heavy: String = ElevatorCase.hint("weigh", ElevatorCase.weigh_slip(1500))
+		if first[0].line != heavy or second[0].line != heavy or int(first[0].get("cost", false)) + int(second[0].get("cost", false)) != 1 \
+				or farm.elevator_state.miss != 1 or absf(GameClock.elapsed_days - now - HOUR) > 1.0e-6:
+			return "One wrong total twice: %s, %s, %d misses." % [first, second, farm.elevator_state.miss]
+		var host: Variant = _net._ask(_net._host_end, &"elevator_weigh", [1150])
+		if host.ok or farm.elevator_state.miss != 2 or farm.elevator_state.weights != 1150:
+			return "The host's own wrong total: %s." % host
+		var late: Node = _net._join()
+		if late == null:
+			return "The late guest did not join."
+		var copy: GameStateScript = late.commands.state
+		if copy.elevator_state != farm.elevator_state or not copy.quest_state.has(ElevatorQuests.QUEST_ID) \
+				or ElevatorQuests.last_hint(copy.elevator_state) != ElevatorCase.hint("weigh", ElevatorCase.weigh_slip(1150)):
+			return "A late guest sees %s." % copy.elevator_state
+		# The right total from one, and another from the other just after.
+		now = GameClock.elapsed_days
+		var told: Array[int] = []
+		farm.elevator_changed.connect(func() -> void: told.append(1))
+		first = _send(one, &"elevator_weigh", [1200])
+		second = _send(two, &"elevator_weigh", [450])
+		if not _net._both(func() -> bool: return first.size() == 1 and second.size() == 1):
+			return "Both friends should hear back."
+		if not first[0].ok or not second[0].ok or farm.elevator_state.stage != "running" or farm.elevator_state.weights != 1200 \
+				or farm.elevator_state.miss != 2 or told.size() != 1 or GameClock.elapsed_days != now:
+			return "Right, then anything: %s, %s, told %d times." % [first, second, told.size()]
+		var again: Variant = _net._ask(_net._host_end, &"elevator_weigh", [1200])
+		return "" if again.ok and told.size() == 1 else "The host's late word: %s." % again
+	)
+
+
+func test_two_friends_read_different_plates_and_all_count() -> String:
+	return _net._play(func(farm: GameStateScript, one: Node) -> String:
+		var two: Node = _net._join()
+		if two == null:
+			return "The second guest did not join."
+		_start(farm)
+		_stand_at(_id(one), "elevator_f1", "plate")
+		_stand_at(_id(two), "elevator_f3", "plate")
+		var first: Array = _send(one, &"elevator_look", ["plate"])
+		var second: Array = _send(two, &"elevator_look", ["plate"])
+		if not _net._both(func() -> bool: return first.size() == 1 and second.size() == 1):
+			return "Both friends should hear back."
+		if not first[0].ok or not second[0].ok or farm.elevator_state.stops.size() != 2:
+			return "Two plates: %s, %s, %s." % [first, second, farm.elevator_state.stops]
+		_stand_at(farm.local_player_id, "elevator_f5", "plate")
+		if not _net._ask(_net._host_end, &"elevator_look", ["plate"]).ok or farm.elevator_state.stops.size() != 3:
+			return "The host's plate: %s." % [farm.elevator_state.stops]
+		var late: Node = _net._join()
+		if late == null or late.commands.state.elevator_state.stops != farm.elevator_state.stops:
+			return "A late guest should have every stop."
+		return "" if _net._both(func() -> bool: return two.commands.state.elevator_state == farm.elevator_state) else "The guest's book differs."
+	)

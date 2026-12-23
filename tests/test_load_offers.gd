@@ -98,6 +98,17 @@ static func _before_ten(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q1", "day": 1}
 
 
+static func _before_going_up(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(12)
+
+
+static func _before_floor(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(16)
+	_done(farm, ElevatorQuests.QUEST_ID)
+	farm.elevator_state = ElevatorCase.clean()
+	farm.elevator_state.merge({ "stage": "running", "weights": ElevatorCase.WEIGHT_RIGHT }, true)
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -126,6 +137,9 @@ func _cases() -> Array:
 		# Slice 483: the lake's first two, by lab level. The lake may be at any mark when they come.
 		["pucker_up", _before_pucker, "pucker_stage", "none"],
 		["ten_times_sourer", _before_ten, "pucker_stage", "q1"],
+		# Slice 534: by lab level, and then by the first of the two.
+		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
+		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 	]
 
 
