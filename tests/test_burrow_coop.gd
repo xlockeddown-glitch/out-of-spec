@@ -6,6 +6,7 @@ const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const CURLY: String = "curlyhair"
 const SoilTest = preload("res://tests/test_burrow_soil.gd")
 const BookTest = preload("res://tests/test_burrow_book.gd")
+const PaperTest = preload("res://tests/test_burrow_paper.gd")
 
 var _later: int = 0
 var _host_end: Node
@@ -469,7 +470,7 @@ func test_the_book_and_the_letter_reach_every_guest() -> String:
 			return "The guest's own dawn wrote something: %s." % copy.burrow_end_state
 		GameClock.elapsed_days = float(day - 1)
 		farm._on_day_started(day)
-		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {} }:
+		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0 }:
 			return "Setup: the host's letter must come: %s." % farm.burrow_end_state
 		if not _sent(farm, copy) or told.size() != 3 or copy.burrow_end_stage != "letter":
 			return "The letter did not reach the guest, told once: %s, told %d." % [copy.burrow_end_state, told.size()]
@@ -600,6 +601,51 @@ func test_two_guests_fill_one_card_and_count_two_bays_over_the_wire() -> String:
 				or late.commands.state.pairing_state["slings"] != { CURLY: 6 }:
 			return "The late guest needs the counts, filled card, credits and rack."
 		return "")
+
+
+func test_two_guests_sign_at_once_and_it_is_written_once() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var other: Node = _join()
+		if other == null:
+			return "The second guest did not join: %s." % [_stopped]
+		CoopSession.players.assign(_host_end.players)
+		farm.burrow_end_state = PaperTest.new()._ready_book()
+		farm.burrow_end_state["order"] = {}
+		PaperTest.new()._trust(farm)
+		farm.burrow_end_changed.emit()
+		farm.credibility_changed.emit(farm.credibility)
+		var people: int = farm.players_present().size()
+		for end: Node in [guest, other]:
+			if not _enter(end) or not _sent(farm, end.commands.state):
+				return "Both guests should be inside."
+			_go(end, "cards")
+			if not _both(func() -> bool: return BurrowPaper.missing(end.commands.state).is_empty()):
+				return "A guest's own copy should show nothing missing: %s." % [BurrowPaper.missing(end.commands.state)]
+		var before: Dictionary = farm.burrow_end_state.duplicate(true)
+		var told: Array[int] = []
+		farm.burrow_end_changed.connect(func() -> void: told.append(1))
+		if people != 3 or not _refused(_ask(guest, &"burrow_sign", [people - 1]), "paper/people") \
+				or farm.burrow_end_state != before or not told.is_empty():
+			return "A number of names from before the other guest came is refused free."
+		FarmCommands.guest = true
+		var one: Array = _send(guest, &"burrow_sign", [people])
+		var two: Array = _send(other, &"burrow_sign", [people])
+		FarmCommands.guest = false
+		if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+			return "An answer did not arrive."
+		var said: Array = [WellUI.said_by(one[0]), WellUI.said_by(two[0])]
+		before["signed"] = GameClock.get_day_index()
+		if not one[0]["ok"] or not two[0]["ok"] or BurrowCase.line("paper/done") not in said \
+				or BurrowCase.line("paper/already") not in said or told.size() != 1 or farm.burrow_end_state != before:
+			return "Signed once, with two answers: %s, told %d, %s." % [said, told.size(), farm.burrow_end_state]
+		for end: Node in [guest, other]:
+			if not _sent(farm, end.commands.state) or end.commands.state.burrow_end_state != before:
+				return "The signing must reach both friends."
+		var late: Node = _join()
+		if late == null or late.commands.state.burrow_end_state != before:
+			return "The late guest should see it signed."
+		var frames: Array = CertificateWall.earned_from(late.commands.state).filter(func(row: Dictionary) -> bool: return row["id"] == "dealer_agreement")
+		return "" if frames.size() == 1 else "The late guest's wall should hold the frame once: %s." % [frames])
 
 
 func test_an_order_and_kestrel_sell_only_the_rack_in_either_order() -> String:

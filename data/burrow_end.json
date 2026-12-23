@@ -105,6 +105,27 @@
     "sold": "A friend sold some young.",
     "rack_changed": "The rack has changed."
   },
+  "paper": {
+    "text": "DEALER AGREEMENT. Kestrel left this on the board. We raise young ones well. Each kind is paired with its own kind. Kinds are never crossed. Every one leaves fed, and with its card.",
+    "kind": "%s kind of %s hatched.",
+    "kinds": "%s kinds of %s hatched.",
+    "sold": "%s sold of %s.",
+    "band": "Standing: %s. Needed: %s.",
+    "names": "Signing for the farm: %s.",
+    "signed": "Signed for the whole farm on day %d.",
+    "turn": "The agreement",
+    "back": "Back to the card",
+    "sign": "Sign it",
+    "yes": "Yes, sign it",
+    "about": "How signing works",
+    "help": "One of you signs once, for everybody. It is for good, and it hangs on the certificate wall.",
+    "friend": "A friend signed it.",
+    "before": "The board isn't in use yet.",
+    "already": "Signed already.",
+    "people": "Somebody came or left. Read the names again.",
+    "done": "Signed, for the whole farm.",
+    "frame": "Dealer Agreement, day %d"
+  },
   "page": {
     "doors": "Count the doors",
     "bench": "THE POTTING BENCH",

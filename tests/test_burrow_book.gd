@@ -237,11 +237,15 @@ func _counted() -> Dictionary:
 	return state
 
 
-func test_four_seven_eight_and_ten_keys_load_and_mend() -> String:
+func test_four_seven_eight_ten_and_eleven_keys_load_and_mend() -> String:
 	return HomesTest.new()._with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
 		var save: Dictionary = farm.farm_to_dict()
-		for keys: int in [4, 7, 8, 10]:
-			var state: Dictionary = _counted() if keys == 10 else _book()
+		for keys: int in [4, 7, 8, 10, 11]:
+			var state: Dictionary = _counted() if keys >= 10 else _book()
+			if keys == 11:
+				state["signed"] = 18  # A clock behind it.
+			else:
+				state.erase("signed")
 			if keys < 10:
 				state.erase("rounds")
 				state.erase("order")
@@ -252,18 +256,22 @@ func test_four_seven_eight_and_ten_keys_load_and_mend() -> String:
 				state["stage"] = "met"
 				for key: String in ["bays", "records", "probes"]:
 					state.erase(key)
+			if state.size() != keys:
+				return "Setup: %d keys, not %d." % [state.size(), keys]
 			save["burrow_end_state"] = state
 			var wanted: Dictionary = BurrowCase.clean()
 			wanted.merge(state.duplicate(true), true)
-			if keys == 10:
+			if keys == 11:
+				wanted["signed"] = 12
+			if keys >= 10:
 				wanted["day"] = 12
 				wanted["rounds"][KIND][2]["day"] = 12
 				wanted["order"] = _card(7, TREE, 12, 12)
 			var why: String = HomesTest.new()._loaded(save, func(other: GameStateScript) -> String:
 				var book: Dictionary = other.burrow_end_state
-				if book.size() != 10 or book != wanted or BurrowCase.problem(book) != "":
+				if book.size() != 11 or book != wanted or BurrowCase.problem(book) != "":
 					return "Wrong book for %d keys: %s." % [keys, book]
-				if keys == 10:
+				if keys >= 10:
 					if not _said(other.burrow_order(7, TREE), "too_far_cards"):
 						return "Reach must still be checked on a filled card."
 					if book["rounds"][KIND][1]["day"] != 12 or state["order"]["day"] != 16:

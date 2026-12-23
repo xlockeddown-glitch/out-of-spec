@@ -277,6 +277,37 @@ func test_rebuilds_when_quest_is_done_and_clears_hover() -> String:
 	return problem
 
 
+func test_the_dealer_agreement_hangs_once_signed() -> String:
+	var gs: GameStateScript = _state()
+	_at_level(gs, 8)
+	gs.audit_log.append(_audit_report(9, true))
+	# A book that loads: what the paper asks is met, so the day it carries is one a save may hold.
+	gs.burrow_end_state = (load("res://tests/test_burrow_paper.gd") as GDScript).new()._ready_book()
+	var wall := CertificateWall.new()
+	wall.set_farm(gs)
+	_root().add_child(wall)
+	var problem: String = ""
+	if _certificate_nodes(wall).size() != 1:
+		problem = "Unsigned, only the audit hangs."
+	gs.burrow_end_state["signed"] = 9
+	for i: int in 2:
+		gs.burrow_end_changed.emit()
+	var shown: Array[Dictionary] = wall.shown_certificates()
+	if problem == "" and (_certificate_nodes(wall).size() != 2 or shown[-1]["id"] != "dealer_agreement" or shown[-1]["kind"] != "stamp" \
+			or shown[-1]["title"] != "Dealer Agreement, day 9" or shown[-1]["day"] != 9):
+		problem = "Signed, one frame hangs after the day's audit: %s." % [shown]
+	var other: GameStateScript = _state()
+	var loaded: String = other.farm_from_dict(gs.farm_to_dict())
+	var again: Array = CertificateWall.earned_from(other).filter(func(row: Dictionary) -> bool: return row["id"] == "dealer_agreement")
+	if problem == "" and (loaded != "" or again.size() != 1 or again[0]["day"] != other.burrow_end_state["signed"]):
+		problem = "The frame should be there after loading: %s, %s." % [loaded, again]
+	_root().remove_child(wall)
+	wall.free()
+	other.free()
+	gs.free()
+	return problem
+
+
 ## Inner surface X (in meters) of dome_room.glb's inward vault ribs at height `y_m`,
 ## from tools/voxgen/build_models.py dome_room() (scale 0.2, rib a_i = 33.5, b_i = 26.0).
 static func _vault_rib_inner_x(y_m: float) -> float:

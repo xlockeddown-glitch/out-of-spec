@@ -19700,6 +19700,11 @@ func burrow_order(number: int, kind: String, player_id: String = HOST_PLAYER_ID)
 	return BurrowBook.order(self, player_id, number, kind)
 
 
+## The Dealer Agreement on the same board (slice 514). `people` is how many names the page showed.
+func burrow_sign(people: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowPaper.put_name(self, player_id, people)
+
+
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
 func quiet_answer(question: String, value: int, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.answer(self, player_id, question, value, step)
