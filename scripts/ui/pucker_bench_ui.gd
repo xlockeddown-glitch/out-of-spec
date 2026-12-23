@@ -167,7 +167,7 @@ func _changed() -> void:
 		_refresh()
 
 
-func _refresh() -> void:
+func _refresh(pressed: String = "") -> void:
 	if _closing or not is_inside_tree():
 		return
 	var fresh: bool = _shown != "" and _shown != str(GameState.pucker_state)
@@ -188,7 +188,9 @@ func _refresh() -> void:
 		_message.text = PlayerText.glue(line("bench_took"))
 	_title.text = PlayerText.glue(view.title)
 	var focused := get_viewport().gui_get_focus_owner()
-	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
+	var key: String = pressed
+	if key == "" and focused != null:
+		key = focused.get_meta(&"station_key", "")
 	var scrolled: int = _side.scroll_vertical
 	_let_go()
 	_drop = null
@@ -203,11 +205,8 @@ func _refresh() -> void:
 	_side.add_child(page)
 	_readings(_half(page), view)
 	_questions(_half(page), view)
-	var target: Button = _close
-	if (turned or focused != _close) and not _stops.is_empty():
-		# A new page, or one that lost the pressed button, starts at its first choice, which never
-		# answers it alone: a press meant for another button must not land on one that sends.
-		target = _stops[0]
+	# Every page starts with a safe choice. Never inherit a neighbor by index, or Close.
+	var target: Button = _stops[0]
 	for button: Button in _stops:
 		if not turned and button.get_meta(&"station_key", "") == key:
 			target = button
@@ -509,17 +508,13 @@ func _ask(pressed: String, request: Callable) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
-	# A step taken while waiting went to Close: back to the button that asked.
-	for button: Button in _stops:
-		if button.get_meta(&"station_key", "") == pressed:
-			button.grab_focus()
 	var said: String = WellUI.said_by(answer)
-	# An answer that was taken and left the page was wrong: a second press must not pay again.
+	# Only a new pick or a page turn may rearm a submitted answer.
 	_spent = said == ""
 	if said == "" and GameState.pucker_state.has("miss") and PuckerCase.miss_costs_time(str(GameState.pucker_state["miss"])):
 		said = line("bench_took")  # the same mistake twice costs an hour twice, and says so twice
 	_message.text = PlayerText.glue(said)
-	_refresh()
+	_refresh(pressed)
 
 
 # --- Keys and pad -----------------------------------------------------------------
@@ -538,15 +533,15 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
+	if _busy:
+		return  # Keep focus on the pressed button until the host replies.
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	var direction := 0
 	if event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_focus_prev"):
 		direction = -1
 	elif event.is_action_pressed(&"ui_down", true) or event.is_action_pressed(&"ui_right", true) or event.is_action_pressed(&"ui_focus_next"):
 		direction = 1
-	if direction != 0 and _busy:
-		_close.grab_focus()  # The only button that works until the answer comes.
-	elif direction != 0 and _stops.size() == 1:
+	if direction != 0 and _stops.size() == 1:
 		_side.scroll_vertical += direction * SCROLL_PX
 	elif direction != 0:
 		_go_to(_stops[posmod(_stops.find(focused) + direction, _stops.size())])

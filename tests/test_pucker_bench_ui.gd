@@ -523,27 +523,31 @@ func _play_fan(viewport: SubViewport, way: String) -> String:
 		_screen = PuckerBenchUI.new()
 		viewport.add_child(_screen)
 		await _frames(4)
-		if not is_instance_valid(_screen) or _screen._page != row[0]:
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree() or _screen._page != row[0]:
 			return "The %s page didn't open." % row[0]
 		var before: Dictionary = GameState.pucker_state.duplicate()
 		var first: String = _screen._stops[0].get_meta(&"station_key")
 		for i: int in 3:
 			_press_at(viewport, way, first)
 			await _frames(3)
-			if not is_instance_valid(_screen) or GameState.pucker_state != before or GameClock.elapsed_days != start:
+			if not is_instance_valid(_screen) or not _screen.is_inside_tree() or GameState.pucker_state != before or GameClock.elapsed_days != start:
 				return "Press %d on the first stop answered %s." % [i + 1, row[0]]
 		for key: String in ["%s_%s" % [row[1], row[2]], "send"]:
 			_press_at(viewport, way, key)
 			await _frames(3)
+			if not is_instance_valid(_screen) or not _screen.is_inside_tree() or not _button(key).has_focus():
+				return "Lost focus after %s on %s." % [key, row[0]]
 		if GameState.pucker_state.get("miss") != row[5] or not is_equal_approx((GameClock.elapsed_days - start) * 24.0, 1.0):
 			return "The wrong card at %s left %s." % [row[0], GameState.pucker_state]
 		_screen.free()
 		_screen = PuckerBenchUI.new()
 		viewport.add_child(_screen)
 		await _frames(4)
-		if not _shows(PuckerCase.hint(row[5])):
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree() or not _shows(PuckerCase.hint(row[5])):
 			return "The hint '%s' is gone after opening again." % row[5]
 		for key: String in ["%s_%s" % [row[1], row[3]], "send"]:
+			if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+				return "The page closed before %s." % key
 			_press_at(viewport, way, key)
 			await _frames(3)
 		if GameState.pucker_stage != row[4] or is_instance_valid(_screen):
@@ -571,11 +575,15 @@ func test_fan_nine_by_each_input_at_each_size() -> String:
 					return)
 
 
-## Close is never safe, and a button that sends only when it is the one that was pressed.
+## Keep the pressed stop if it survives, otherwise return to the first card.
 func _focus_safe(pressed: String, when: String) -> void:
+	if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+		_problems.append("%s: the page closed." % when)
+		return
 	var key: String = _focused_key()
-	if key == "" or key == "close" or (key == "send" and pressed != "send"):
-		_problems.append("%s: the focus is on '%s'." % [when, key])
+	var want: String = pressed if _button(pressed) != null else _screen._stops[0].get_meta(&"station_key")
+	if key != want or key in ["", "close"] or (key in ["send", "end"] and pressed != key):
+		_problems.append("%s: the focus is on '%s', expected '%s'." % [when, key, want])
 
 
 func _again(by_pad: bool) -> void:
@@ -626,15 +634,21 @@ func _safe_on_a_guest(row: Array, by_pad: bool) -> void:
 	_at(row[0])
 	_open()
 	await _go(card, by_pad)
+	_focus_safe(card, at + ", a card")
 	await _go("send", by_pad)
+	_focus_safe("send", at + ", asking")
 	_again(by_pad)
 	await _frames()
-	# A step while the host is asked leads to Close; the answer must bring the focus back.
+	_focus_safe("send", at + ", repeated while asking")
 	if by_pad:
 		_pad(JOY_BUTTON_DPAD_DOWN)
 	else:
 		_key(KEY_DOWN)
 	await _frames()
+	_focus_safe("send", at + ", a step while asking")
+	_again(by_pad)
+	await _frames()
+	_focus_safe("send", at + ", repeated after a step")
 	_at(row[0], row[3])
 	GameState.pucker_changed.emit()
 	_host_answers.emit("")
@@ -811,9 +825,8 @@ func _waiting(asked: Array, meanwhile: Callable, said: String) -> void:
 	if not _tree.root.gui_get_focus_owner() in _screen._stops:
 		_problems.append("The focus was lost while waiting.")
 	_pad(JOY_BUTTON_DPAD_DOWN)
-	if not _screen._close.has_focus():
-		_problems.append("While waiting, a step should lead to Close.")
-	_button("send").grab_focus()
+	if not _button("send").has_focus():
+		_problems.append("While waiting, a step should stay on the pressed button.")
 	_host_answers.emit(said)
 	await _frames()
 
