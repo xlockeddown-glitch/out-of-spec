@@ -6,6 +6,7 @@ extends RefCounted
 ## Every part is modelled in meters around the joint it turns on, and its node stands at that
 ## joint, measured from the ground between the feet, facing -Z. The parts:
 ##   torso, head, eyes, eyes_shut, arm_l, arm_r, leg_l, leg_r   (eyes_shut may be missing)
+##   fore_l, fore_r, shin_l, shin_r   optional: an arm cut at the elbow, a leg cut at the knee.
 ##   <one of those>__<Name>: a thing that part carries, such as arm_r__PipeWrench. It becomes
 ##   a node called Name on the same joint, standing where the model puts it.
 
@@ -13,6 +14,8 @@ const PATH: String = "res://assets/voxels_cute/cast_%s.glb"
 const SIDES: Array[String] = ["l", "r"]
 ## What build() cannot do without.
 const NEEDED: Array[String] = ["torso", "head", "arm_l", "arm_r", "leg_l", "leg_r"]
+## A lower limb, the part it hangs from and its joint's name.
+const CUTS: Array[Array] = [["fore_l", "arm_l", "ForeL"], ["fore_r", "arm_r", "ForeR"], ["shin_l", "leg_l", "ShinL"], ["shin_r", "leg_r", "ShinR"]]
 const BLINK_EVERY_S: float = 4.1
 const BLINK_S: float = 0.13
 
@@ -37,6 +40,9 @@ static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: A
 	var joints: Dictionary[String, Node3D] = {
 		"torso": upper, "head": head, "eyes": head, "eyes_shut": head,
 		"arm_l": arms[0], "arm_r": arms[1], "leg_l": legs[0], "leg_r": legs[1]}
+	for cut: Array in CUTS:  # Slice 489: somebody who sits down needs elbows and knees.
+		if parts.has(cut[0]):
+			joints[cut[0]] = _joint(joints[cut[1]], cut[2], _at(parts, cut[0]) - _at(parts, cut[1]))
 	for part_name: String in parts:
 		var names: PackedStringArray = part_name.split("__")
 		var part := MeshInstance3D.new()
