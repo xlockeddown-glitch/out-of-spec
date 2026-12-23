@@ -1117,7 +1117,10 @@ def _terrarium(s, m, bevel):
 
 def _room(s, m, bevel):
     s.part = "shell"
-    s.retain(m, bevel, lambda x, y, z, part: part != "shell" or
+    # The airlock is a part of its own, so that a modelled one can take its place.
+    own = copy_model(m)
+    own.voxels = {p: ("airlock" if v[0] == "shell" and p[0] < 11 else v[0], v[1]) for p, v in m.voxels.items()}
+    s.retain(own, bevel, lambda x, y, z, part: part not in ("shell", "airlock") or
              (z > -20 and z <= -17 and -11 <= x <= 13 and y <= 16))
     # An open-ended barrel vault, with a solid half-ellipse behind the airlock.
     t = np.linspace(0, np.pi, 65)
