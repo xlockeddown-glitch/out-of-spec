@@ -1355,6 +1355,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
+	PuckerCase.landed(self)
 	return got
 
 
@@ -5536,6 +5537,7 @@ func update_quests(present: Array[String] = [], offers: bool = true, played: Dic
 	if FarmCommands.guest:
 		return
 	HullabalooCase.notice(self)
+	_pucker_notice()
 	_downstream_notice()
 	if QuestEngine.update(self, players_present() if present.is_empty() else present, offers, played):
 		quests_changed.emit()
@@ -5556,6 +5558,7 @@ func update_quests_on_load() -> void:
 	EchoCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	HullabalooCase.notice(self)
+	_pucker_notice()
 	if quests_known.is_empty():
 		update_quests()
 		return
@@ -5567,6 +5570,12 @@ func update_quests_on_load() -> void:
 	# The farm now knows them all, so a second load changes nothing.
 	quests_known.assign(QuestEngine.all_ids())
 	_downstream_next()
+
+
+## Pucker Lake (slice 483): a lake fish somebody already has in the log counts for Odile.
+func _pucker_notice() -> void:
+	if PuckerCase.notice(self):
+		pucker_changed.emit()
 
 
 ## Downstream (slice 391): marks the beats the farm shows by now, before the quests are looked at.

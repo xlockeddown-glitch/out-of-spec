@@ -31,7 +31,7 @@ const TURN_DONE: float = 0.005
 ## Her name and mood stand this much higher than on other people, clear of the chair's umbrella.
 const TAG_LIFT_M: float = 1.0
 ## The stage's word over the hut, big enough for the farm's camera.
-const WORD_UP_M: float = 2.9
+const WORD_UP_M: float = 2.3
 
 ## The North Drain, on PAD_WEST.
 const HEADWALL_AT := Vector2(70.0, -94.9)
