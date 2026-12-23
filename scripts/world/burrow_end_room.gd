@@ -37,9 +37,10 @@ const YOUNG_M: float = 0.4
 const WATCH_M: float = 7.0
 const TURN_SPEED: float = 5.0  # Radians a second.
 const SILK := Color("#ede4d5")
-## Where each of a group sits about the starter burrow before the walk.
-const TOGETHER: Array[Vector2] = [Vector2.ZERO, Vector2(0.4, 0.0), Vector2(-0.4, 0.0),
-	Vector2(0.2, 0.35), Vector2(-0.2, 0.35), Vector2(0.0, -0.4)]
+## Where each of a group sits round the starter burrow before the walk: in a ring, none touching, the
+## shared door in sight between them.
+const TOGETHER: Array[Vector2] = [Vector2(0.0, 0.52), Vector2(0.0, -0.52), Vector2(0.45, 0.26),
+	Vector2(-0.45, -0.26), Vector2(0.45, -0.26), Vector2(-0.45, 0.26)]
 
 var _scene: WalkAreaScene
 ## One group per kind. Remember the last pose to leave resting spiders alone.
