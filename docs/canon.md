@@ -64,6 +64,10 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Sora-7 | The farm's fourth robot (slice 448); a robot, and "it" | Polite and exact. Asks to be examined, not trusted: "Those are different forms." Learned its habits from watching the players, and sends its own credential back when the farm is too far gone |
 | Bunting Okafor-Lund | Town crier of Ta-Dah on Hullabaloo, 52, called "the Barker" (slice 427) [PLACEHOLDER] | Huge and delighted, with a megaphone on one forearm; every sentence ends in an exclamation mark. Proud of everything in town, and honest about none of it on the first try; they/them |
 | Pru Glossop | Layout artist, 34, runs the Brochure Field in Ta-Dah (slice 432) [PLACEHOLDER] | Anxious and proud of her kerning. She only meant to make the first page pretty. She/her |
+| Merritt Upshaw | Elevator attendant at the Penhallows' hotel, 58 (slice 540) [PLACEHOLDER] | Formal, warm, hiding one thing; plum uniform, pillbox cap a little crooked. She/her |
+| Aurelia Penhallow | Hotelier, 66 (slice 540) [PLACEHOLDER] | Grand, quick, a little afraid; holds her guest book like a shield. She/her |
+| Leopold Penhallow | Does the rooms at the hotel, 69 (slice 540) [PLACEHOLDER] | Mild, in apron and slippers, always with one towel too many. He/him |
+| Mrs. Bell | The hotel's Mexican Redknee tarantula, about 20 (slice 540) [PLACEHOLDER] | A real tarantula: wears nothing, does no tricks |
 | Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) [PLACEHOLDER] | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
 | The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) [PLACEHOLDER] | Pearly, round, serious; patrols the south shore and speaks in bubbles |
 
