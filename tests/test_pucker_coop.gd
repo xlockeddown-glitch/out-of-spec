@@ -116,13 +116,17 @@ func test_guest_meets_odile_and_sees_stages() -> String:
 		_host_sync.tick(_now)
 		if not _both(func() -> bool: return copy.pucker_stage == "met"):
 			return "Guest did not sync 'met'."
-		# Host advances stage -> guest sees it.
+		# Host advances stage -> guest sees it, and is told, so the lake is drawn again there.
+		var told: Array[int] = []
+		copy.pucker_changed.connect(func() -> void: told.append(PuckerCase.stage(copy.pucker_state)))
 		farm.pucker_state = {"mark": "q5", "day": 3}
 		farm.pucker_changed.emit()
 		_now += 1000000
 		_host_sync.tick(_now)
 		if not _both(func() -> bool: return PuckerCase.stage(copy.pucker_state) == 5):
 			return "Guest did not see stage 5."
+		if not 5 in told:
+			return "The guest's lake was not told of stage 5: %s" % [told]
 		# Late joiner sees the stage.
 		var late: Node = _join()
 		if late == null:
