@@ -4,6 +4,7 @@ const GameStateScript = preload("res://scripts/autoload/GameState.gd")
 const PuckerSoundsTest = preload("res://tests/test_pucker_sounds.gd")
 const CavePropsTest = preload("res://tests/test_cave_props.gd")
 
+const HOST: String = "player_1"
 ## How far the highest ground under a rover must stand above the middle's to count as a slope.
 const SLOPE_M: float = 0.1
 const TURN_RAD: float = 0.7
@@ -213,6 +214,87 @@ func _saved_plates_problem(scene: WalkAreaScene) -> String:
 		if _box_look(puzzle["node"])[0] > 0.05:
 			return "A plate whose door is already open is drawn unused."
 	return "" if found > 0 else "The area has no plates."
+
+
+func test_a_save_in_a_zone_crawlspace_opens_its_hub() -> String:
+	return _with_save(_crawl_save_problem)
+
+
+func _crawl_save_problem() -> String:
+	var parked := Transform3D(Basis(Vector3.UP, 0.5), Vector3(3.0, 0.05, 20.0))
+	# The crawl, its zone, the depth it is entered from, the hub, and whether suit air runs there.
+	for row: Array in [
+		[VallesCrawl.ID, VallesDepth.ZONE, 0, SceneSwitcher.VALLES_SCENE, true],
+		[IceCrawl.ID, IceDepth.ZONE, 0, SceneSwitcher.ICE_SCENE, true],
+		[MineCrawl.ID, MineDepth.ZONE, 1, SceneSwitcher.MINE_SCENE, false],
+	]:
+		var zone: String = row[1]
+		GameState.rover_zone = zone
+		GameState.rover_depth = row[2]
+		GameState.rover_transforms[GameState.TUNNEL_ROVER] = parked
+		GameState._set_place(HOST, zone, row[2])
+		GameClock.elapsed_days += 0.01
+		var used: float = GameState.cold_of(HOST)
+		var saved: Dictionary = _saved_in(row[0])
+		GameState._set_place(HOST, ZonePresence.FARM, 0)
+		GameState.rover_zone = ""
+		GameState.rover_transforms.erase(GameState.TUNNEL_ROVER)
+		var problem: String = SaveGame.restore(saved)
+		if problem != "" or SaveGame.open_scene != row[3]:
+			return "A save in %s opened %s. %s" % [row[0], SaveGame.open_scene, problem]
+		var at: Transform3D = GameState.rover_transforms.get(GameState.TUNNEL_ROVER, Transform3D.IDENTITY)
+		if GameState.rover_zone != zone or GameState.rover_depth != row[2] or not at.is_equal_approx(parked):
+			return "After %s the rover is not parked where it was." % row[0]
+		# What the hub's scene reports as it opens.
+		GameState._set_place(HOST, zone, row[2])
+		if row[4] and (used <= 0.0 or GameState.cold_of(HOST) < used - 0.001):
+			return "%s: %f %% of the suit was used, %f after the load." % [row[0], used, GameState.cold_of(HOST)]
+	return ""
+
+
+func test_a_save_in_a_farm_room_still_opens_the_farm() -> String:
+	return _with_save(_farm_room_save_problem)
+
+
+func _farm_room_save_problem() -> String:
+	GameState.rover_zone = ""
+	GameState._set_place(HOST, ZonePresence.FARM, 0)
+	var problem: String = SaveGame.restore(_saved_in(BurrowEnd.ID))
+	if problem != "" or SaveGame.open_scene != SceneSwitcher.FARM_SCENE:
+		return "A save in Burrow End opened %s. %s" % [SaveGame.open_scene, problem]
+	return ""
+
+
+## Runs `check` on the game's own farm, as the host one morning, and puts it back.
+func _with_save(check: Callable) -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var before: Array = [FarmCommands.guest, SaveGame.open_scene, WalkAreaScene.area_id, GameState.local_player_id]
+	FarmCommands.guest = false
+	GameState.local_player_id = HOST
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	var result: Variant = check.call()
+	GameState._set_place(HOST, ZonePresence.FARM, 0)
+	GameState.local_player_id = before[3]
+	var restored: String = SaveGame.restore(held)
+	FarmCommands.guest = before[0]
+	SaveGame.open_scene = before[1]
+	WalkAreaScene.area_id = before[2]
+	return restored + (result if result is String else "The check stopped early.")
+
+
+## The save made while the screen is the walk area `area_id`, as it comes back from a file.
+func _saved_in(area_id: String) -> Dictionary:
+	var tree: SceneTree = Engine.get_main_loop()
+	var previous: Node = tree.current_scene
+	var scene := Node.new()
+	scene.scene_file_path = WalkAreaScene.SCENE_PATH
+	tree.root.add_child(scene)
+	tree.current_scene = scene
+	WalkAreaScene.area_id = area_id
+	var saved: Dictionary = SaveGame.snapshot()
+	tree.current_scene = previous
+	scene.free()
+	return bytes_to_var(var_to_bytes(saved))
 
 
 ## The top of a plain prop's box, and its color.
