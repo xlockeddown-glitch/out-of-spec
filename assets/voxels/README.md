@@ -273,6 +273,14 @@ The Remote Operator in the cute look is two models in `assets/voxels_cute/`, bot
 
 `OperatorArt` (`scripts/walker/operator_art.gd`) reads both, and `WalkerModel` puts the parts together. Keep the node names when you change a model. `tools/voxgen/glb_joints.py` moves parts onto their joints and lights the face a little, so it stays readable under the hood; both generators run it.
 
+## The main cast, modelled (slice 465)
+
+People from the farm as modelled bodies for the cute look, in `assets/voxels_cute/`, in meters, facing −Z, feet at the origin. The classic look keeps the bodies `NpcFigure` builds from boxes. `CastArt` (`scripts/npc/cast_art.gd`) lists the parts a model needs: one node a part, standing on its joint. The colors are vertex colors with soft contact shade painted in. `tools/voxgen/cast_sculpt.py` holds the shared clay (solids, cloth, hair, eyes, hands, boots) for the scripts below.
+
+| File | What it is | Notes |
+| --- | --- | --- |
+| `cast_roz.glb` | Roz: straw hat with patches, curls, a grin, an open work jacket and three phones on her belt | Built by `tools/voxgen/cast465_roz.py`. The hat is `head__SunHat`. |
+
 ## Upgrade visuals
 
 Wide treads widen the greybox `Wheel*` cylinders, or swap `tractor.glb` for
