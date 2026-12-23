@@ -134,6 +134,7 @@ func test_every_kind_has_a_right_bed_and_wrong_ones() -> String:
 	if right != [[40, 1, 34]]:
 		return "The Vent's only bed is 40 cm, 0.5 L, 34 °C, got %s." % [right]
 	for row: Array in [[VENT, 35, 1, 34, "shallow"], [VENT, 45, 1, 34, "damp"], ["terracotta_knee", 10, 23, 27, "shallow"],
+			["mexican_redknee", 55, 23, 28, "pipe"], ["mexican_redknee", 5, 23, 27, "shallow"],
 			[CURLY, 30, 0, 24, "dry"], ["brazilian_black", 25, 32, 25, "shallow"]]:
 		var why: String = BurrowSoil.miss(row[0], row[1], row[2], row[3])
 		if why != row[4]:

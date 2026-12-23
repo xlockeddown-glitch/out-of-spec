@@ -4,6 +4,7 @@ extends RefCounted
 ## as a record for that depth: lowest, highest and the hour of the highest. Three sure records open the
 ## beds, one for each of six kinds: a depth, the water poured in at the bottom and the pipe's warmth.
 ## All of it is in `burrow_end_state` (BurrowCase), and only the host writes it. It pays nothing.
+## The numbers are [PLACEHOLDER].
 
 const KINDS: Array[String] = ["curlyhair", "mexican_redknee", "brazilian_black", "terracotta_knee",
 	"cobalt_sentinel", "basalt_thermal_vent"]  # Bay1 to Bay6.
@@ -52,7 +53,8 @@ static func miss(kind: String, depth: int, water: int, pipe: int, u_c: float = T
 	var damp: Array[float] = Pairing.species_band(kind, Pairing.HUMIDITY)
 	var tolerance: float = (temp[1] - temp[0]) * 0.5
 	var off: float = absf(pipe - (temp[0] + temp[1]) * 0.5)
-	if off > tolerance + 1e-6:
+	# With the probe's doubt in it: a pipe that far off fails at every depth, so digging deeper is no help.
+	if off + u_c > tolerance + 1e-6:
 		return "pipe"
 	if off + BurrowCase.swing_at(depth) + u_c > tolerance + 1e-6:
 		return "shallow"
