@@ -8,7 +8,7 @@ extends Node3D
 const SIZES: Dictionary[String, Vector2] = {
 	"chair": Vector2(1.7, 2.0), "hut": Vector2(1.7, 1.6), "towel_rack": Vector2(1.6, 0.7), "sign": Vector2(1.4, 0.4),
 	"float_line": Vector2(6.0, 0.4), "buoy": Vector2(0.6, 0.6), "settling_pan": Vector2(2.6, 1.6), "drum": Vector2(2.4, 1.9),
-	"raft": Vector2(2.1, 2.1), "headwall": Vector2(4.2, 2.2), "fan": Vector2(1.8, 0.9), "dock": Vector2(1.7, 6.1),
+	"raft": Vector2(2.1, 2.1), "headwall": Vector2(4.3, 2.2), "fan": Vector2(1.8, 0.9), "dock": Vector2(1.7, 6.1),
 	"umbrella": Vector2(2.4, 2.4), "float_ring": Vector2(1.3, 1.3), "bathing_cap": Vector2(1.0, 1.0),
 }
 ## Each prop's moving parts, and the joint each turns on. Every prop has a "body" too.

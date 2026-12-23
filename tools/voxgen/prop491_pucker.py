@@ -20,7 +20,7 @@ def life_ring(p, c, rot, size=.27, part="body"):
 
 @prop
 def chair():
-    p = Prop("chair")
+    p = Prop("chair", shade=(.76, .66, .68))
     # Four splayed legs. The front pair carries the armrests, the back pair the back.
     for s in (-1, 1):
         p.put(WHITE, beam((s * .72, .03, -.60), (s * .41, 1.70, -.14), .10, .10, .018))
@@ -84,7 +84,7 @@ def chair():
 
 @prop
 def hut():
-    p = Prop("hut", {"flame": (.70, 1.555, -.64)})
+    p = Prop("hut", {"flame": (.70, 1.555, -.64)}, shade=(.68, .56, .57))
     W, D, H = .60, .54, 1.92
     p.put(WOOD_DARK, slab((0, .05, 0), (1.34, .10, 1.24), .025))
     p.put("#4B3A38", slab((0, 1.0, .06), (1.12, 1.84, .90), .01), "cloth")  # the dark inside
@@ -105,6 +105,9 @@ def hut():
             p.put(WHITE, slab((s * W, .10 + H / 2, z), (.080, H, .080), .020))
         p.put(WOOD, slab((s * .355, 1.36, -D - .015), (.060, .80, .060), .016))  # the hatch's frame
     p.put(WOOD, slab((0, 1.765, -D - .015), (.77, .065, .065), .016))
+    for s in (-1, 1):  # Boards up the slope of the roof, over the ends of the others.
+        for z in (-D - .012, D + .012):
+            p.put(WHITE, beam((s * .01, 2.435, z), (s * .635, 2.007, z), .150, .034))
     for y in (.24, .80):
         p.put(WHITE, slab((0, y, -D - .018), (.64, .075, .028)))
     p.put(WHITE, beam((-.27, .27, -D - .018), (.27, .77, -D - .018), .075, .026))
@@ -165,7 +168,7 @@ def hut():
 
 @prop
 def towel_rack():
-    p = Prop("towel_rack", room=2.0)
+    p = Prop("towel_rack", room=2.0, shade=(.68, .56, .57))
     for s in (-1, 1):
         for z in (-.25, .25):
             p.put(WHITE, slab((s * .74, .80, z), (.060, 1.56, .060), .016))
@@ -194,7 +197,7 @@ def towel_rack():
 
 @prop
 def sign():
-    p = Prop("sign", room=2.5)
+    p = Prop("sign", room=2.5, shade=(.70, .60, .60))
     for s in (-1, 1):
         p.put(WHITE, slab((s * .52, .84, .03), (.095, 1.68, .085), .022))
         p.put(CORAL, turn([(.030, 0), (.062, .035), (.058, .075), (.025, .108), (0, .112)], 12, I3, (s * .52, 1.675, .03)))
@@ -467,7 +470,7 @@ def headwall():
     # The coping: long flat stones, a little proud.
     x = -2.03
     for i, w in enumerate((.86, .74, .90, .72, .84)):
-        p.put("#D3C0A6", stone((x + w / 2, 1.895, zc), (w / 2 + .006, .100, .425), 200 + i, .36, 7, 14, .018), "cloth", vary=.05)
+        p.put("#D3C0A6", stone((x + w / 2, 1.895, zc), (w / 2 + .006, .100, .425), 200 + i, .36, 6, 12, .018), "cloth", vary=.05)
         x += w
     p.put("#5F534C", slab((-.62, .90, zc), (2.74, 1.78, .56), .05), "cloth")
     p.put("#5F534C", slab((1.80, .90, zc), (.34, 1.78, .56), .05), "cloth")
@@ -512,13 +515,13 @@ def headwall():
     for i in range(17):
         x = -1.90 + i * .237 + rng.uniform(-.05, .05)
         z = zc + rng.uniform(-.26, .16)
-        m(greens[i % 3], stone((x, 1.975 + rng.uniform(-.01, .012), z), (rng.uniform(.11, .19), .050, rng.uniform(.10, .17)), 300 + i, .85, 5, 8, .10))
+        m(greens[i % 3], stone((x, 1.975 + rng.uniform(-.01, .012), z), (rng.uniform(.14, .23), .055, rng.uniform(.13, .20)), 300 + i, .85, 6, 10, .10))
     for i in range(17):  # over the edge and down the joints
         x = -1.92 + i * .235 + rng.uniform(-.06, .06)
         y = 1.88 - abs(rng.normal()) * .16
         if .74 < x < 1.62 and y < 1.60:
             y = 1.70
-        m(greens[i % 3], stone((x, y, -.285 + .02 * rng.random()), (rng.uniform(.06, .12), rng.uniform(.06, .13), .045), 340 + i, .9, 5, 7, .12))
+        m(greens[i % 3], stone((x, y, -.285 + .02 * rng.random()), (rng.uniform(.10, .16), rng.uniform(.09, .18), .055), 340 + i, .9, 7, 9, .12))
     for i, (x, y) in enumerate([(-1.02, .42), (-1.03, .80), (-.20, .42), (-.19, 1.17), (-1.82, .42), (-1.80, 1.16), (.60, .80), (.60, .10), (-1.0, .06), (-.2, .05), (1.80, .42), (1.82, .82), (-1.85, .06)]):
         m(greens[(i + 1) % 3], stone((x, max(y, .06), -.225), (rng.uniform(.08, .14), rng.uniform(.045, .075), .055), 380 + i, .9, 5, 7, .12))
     for i in range(7):
@@ -621,35 +624,35 @@ def dock():
 def umbrella():
     joints = {f"{k}_{i}": (0, 0, 0) for k in ("open", "furled", "towel") for i in range(3)}
     p = Prop("umbrella", joints)
-    p.put("#CBA36C", turn([(0, 0), (1.02, 0), (1.06, .008), (1.05, .020), (1.0, .024), (0, .024)], 32), "cloth",
+    p.put("#CBA36C", turn([(0, 0), (1.02, 0), (1.06, .008), (1.05, .020), (1.0, .024), (0, .024)], 24), "cloth",
           tint=lambda q, n: 1.0 + 0 * q[:, 0])
     for r, c in ((1.02, "#A87C4C"), (.86, "#DDB982"), (.68, "#B88B58"), (.50, "#DDB982")):
-        p.put(c, hoop((0, .024, 0), r, .020, I3, 32, 4, .009), "cloth", vary=0)
+        p.put(c, hoop((0, .024, 0), r, .020, I3, 24, 3, .009), "cloth", vary=0)
     p.put("#B9A48C", stone((0, .05, 0), (.17, .075, .17), 5, .7, 6, 12, .04), "cloth")
     p.put(WOOD_DARK, pole((0, .03, 0), (0, 2.36, 0), .030, .024, 9))
     p.put(STEEL, turn([(.030, 0), (.040, .006), (.040, .05), (.030, .056)], 10, I3, (0, 1.12, 0)), "metal")
     p.put(WOOD_LIT, turn([(.024, 0), (.050, .03), (.040, .080), (0, .100)], 10, I3, (0, 2.345, 0)))
     for i, (a, b) in enumerate(((TEAL, WHITE), (CORAL, WHITE), (SUN, "#F7EBD2"))):
         canopy(p, f"open_{i}", [a, b], (0, 1.97, 0), 1.12, .38, 10, I3, .13, seed=i + 2)
-        for k in range(5):
-            t = k * 2 * pi / 5
+        for k in range(3):
+            t = k * 2 * pi / 3
             p.put(WOOD_DARK, sweep(A([[.03 * cos(t), 1.80, .03 * sin(t)], [.32 * cos(t), 2.02, .32 * sin(t)], [.60 * cos(t), 2.17, .60 * sin(t)]]), .008, None, 4, Y), part=f"open_{i}")
         furled(p, f"furled_{i}", [a, b], 1.10, 2.35, .125)
         x, c = stripes(.29, ((-.82, -.62), (-.30, .30), (.62, .82)), b, a)
-        z = np.linspace(-.80, .52, 7)
+        z = np.linspace(-.80, .52, 4)
         lie = np.stack([np.c_[x + .43, np.full(len(x), .037) + .006 * np.sin(x * 9 + v * 5), np.full(len(x), v)] for v in z])
         lie = lie @ yaw(.12).T
         striped(p, f"towel_{i}", lie, .016, c)
-        roll = turn([(0, -.27), (.055, -.268), (.074, -.255), (.076, 0), (.074, .255), (.055, .268), (0, .27)], 14, SIDE, (.36, .118, .53))
+        roll = turn([(0, -.27), (.055, -.268), (.074, -.255), (.076, 0), (.074, .255), (.055, .268), (0, .27)], 8, SIDE, (.36, .118, .53))
         p.put(b, roll, "cloth", f"towel_{i}")
         for s in (-1, 1):
-            p.put(a, turn([(.075, -.035), (.079, -.03), (.079, .03), (.075, .035)], 14, SIDE, (.36 + s * .15, .118, .53)), "cloth", f"towel_{i}", vary=0)
+            p.put(a, turn([(.075, -.035), (.079, -.03), (.079, .03), (.075, .035)], 8, SIDE, (.36 + s * .15, .118, .53)), "cloth", f"towel_{i}", vary=0)
     # Sandals, side by side, that nobody has worn.
     for s in (-1, 1):
         at = A([-.50 + s * .075, .034, -.40])
-        a = np.arange(16) * 2 * pi / 16
+        a = np.arange(12) * 2 * pi / 12
         o = np.c_[(.045 + .008 * np.cos(a - pi / 2)) * np.cos(a), .108 * np.sin(a)]
-        grid = [np.c_[at[0] + o[:, 0] * k, np.full(16, at[1] + y), at[2] + o[:, 1] * k] for k, y in ((0, -.010), (1, -.010), (1.04, .004), (.96, .018), (0, .018))]
+        grid = [np.c_[at[0] + o[:, 0] * k, np.full(12, at[1] + y), at[2] + o[:, 1] * k] for k, y in ((0, -.010), (1, -.010), (1.04, .004), (.96, .018), (0, .018))]
         p.put(WOOD, sheet(np.stack(grid), True, -Y, Y, at))
         for t in (-1, 1):
             p.put(CORAL, rope([at + [t * .044, .014, -.005], at + [t * .024, .042, -.035], at + [0, .024, -.070]], .009))

@@ -134,6 +134,8 @@ static func _hut(clay: StoryClay, part: String) -> void:
 	_box(clay, Vector3(-1.7, 11.05, -6.75), Vector3(1.3, 1.1, 0.2), CREAM)
 	_box(clay, Vector3(0, 19.85, -5.75), Vector3(6.8, 3.1, 0.5), CREAM)
 	for side: float in NpcFigure.SIDES:
+		for face: float in NpcFigure.SIDES:
+			_box(clay, Vector3(side * 3.2, 21.7, face * 5.25), Vector3(7.6, 2.4, 0.7), WHITE, Vector3(0, 0, -side * 0.60))
 		_box(clay, Vector3(side * 3.7, 23.1, 0), Vector3(9.5, 0.7, 14.6), CORAL, Vector3(0, 0, -side * 0.60))
 	_box(clay, Vector3(0, 25.6, 0), Vector3(1.3, 0.7, 15.0), WHITE)
 	_bar(clay, Vector3(6.0, 18.2, -5.5), Vector3(7.0, 18.2, -6.4), 0.12, IRON, 6)
@@ -147,7 +149,7 @@ static func _hut(clay: StoryClay, part: String) -> void:
 static func _towel_rack(clay: StoryClay) -> void:
 	for side: float in NpcFigure.SIDES:
 		for back: float in NpcFigure.SIDES:
-			_box(clay, Vector3(side * 7.4, 7.9, back * 2.5), Vector3(0.65, 15.8, 0.65), WHITE)
+			_box(clay, Vector3(side * 7.4, 7.85, back * 2.5), Vector3(0.65, 16.3, 0.65), WHITE)
 		_box(clay, Vector3(0, 15.4, side * 2.5), Vector3(15.2, 0.65, 0.45), WHITE)
 	_box(clay, Vector3(0, 16.2, 0), Vector3(15.4, 0.4, 1.6), CORAL)
 	var kinds: Array[Color] = [Color("#4fa3a0"), WHITE, SUN, WHITE, CORAL]
@@ -161,10 +163,11 @@ static func _towel_rack(clay: StoryClay) -> void:
 
 static func _sign(clay: StoryClay) -> void:
 	for side: float in NpcFigure.SIDES:
-		_box(clay, Vector3(side * 5.2, 8.4, 0.3), Vector3(1.0, 16.8, 0.9), WHITE)
+		_box(clay, Vector3(side * 5.2, 8.35, 0.3), Vector3(1.0, 17.3, 0.9), WHITE)
+		clay.ball(Vector3(side * 5.2, 0.5, 0.3), Vector3(1.8, 1.2, 2.8), CREAM, Vector3.ZERO, 10)
 		clay.ball(Vector3(side * 5.2, 17.2, 0.3), Vector3.ONE * 1.2, CORAL, Vector3.ZERO, 10)
 		_box(clay, Vector3(side * 6.35, 11.56, -0.45), Vector3(0.62, 8.6, 0.65), TEAL)
-	_box(clay, Vector3(0, 11.56, -0.45), Vector3(12.4, 8.2, 0.42), CREAM)
+	_box(clay, Vector3(0, 11.56, -0.45), Vector3(13.2, 9.0, 0.42), CREAM)
 	for y: float in [7.35, 15.78]:
 		_box(clay, Vector3(0, y, -0.45), Vector3(13.2, 0.62, 0.7), TEAL)
 	for i: int in 5:
@@ -263,11 +266,13 @@ static func _headwall(clay: StoryClay, part: String) -> void:
 		"body":
 			for row: int in 5:
 				var y: float = 1.85 + row * 3.7
-				for i: int in 8:
-					var x: float = -17.5 + i * 5.0 + (1.0 if row % 2 == 1 else -1.0) * (0.0 if i in [0, 7] else 0.8)
-					if x > 7.0 and x < 16.0 and row < 4:
-						continue
-					clay.ball(Vector3(x, y, 1.2), Vector3(5.0 if x < 16.0 else 4.0, 3.75, 7.0), STONE.darkened(0.06 * ((i * 3 + row) % 4)), Vector3.ZERO, 10, 0.35)
+				var from: float = -20.2
+				var wides: Array = [6.0, 4.4, 5.2, 4.4, 6.0, 5.6, 4.6, 4.2] if row == 4 else [4.2, 5.6, 4.6, 5.4, 3.6, 4.4] if row % 2 == 0 else [5.8, 4.4, 5.4, 4.6, 4.8, 2.8]
+				if row < 4:
+					clay.ball(Vector3(18.2, y, 1.2), Vector3(4.2, 3.95, 7.0), STONE.darkened(0.05 * row), Vector3.ZERO, 10, 0.3)
+				for i: int in wides.size():
+					clay.ball(Vector3(from + wides[i] / 2, y, 1.2), Vector3(wides[i] + 0.2, 3.95, 7.0), STONE.darkened(0.06 * ((i * 3 + row) % 4)), Vector3.ZERO, 10, 0.3)
+					from += wides[i]
 			_box(clay, Vector3(0, 19.0, 1.2), Vector3(40.6, 1.9, 8.2), Color("#d3c0a6"))
 			_box(clay, Vector3(11.8, 7.5, 3.4), Vector3(9.6, 15.0, 0.6), Color("#2a2428"))
 			for i: int in 3:

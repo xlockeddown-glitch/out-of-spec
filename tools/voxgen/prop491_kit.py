@@ -169,7 +169,7 @@ def furled(who, part, colors, a, b, r, panels=10):
     """The same cloth put away: soft pleats round the pole from a up to b, and a tie."""
     q = np.arange(panels * 4) * 2 * pi / (panels * 4)
     grid = []
-    for t in np.linspace(0, 1, 8):
+    for t in (0, .06, .30, .42, .50, 1):
         fat = r * np.interp(t, [0, .06, .30, .42, .50, .75, 1], [.80, 1.0, .92, .60, .74, .55, .16])
         w = fat * (1 + .20 * np.cos(q * panels) * (1 - .7 * t)) + .008
         at = q + t * .55
@@ -179,7 +179,7 @@ def furled(who, part, colors, a, b, r, panels=10):
     paint = A([A(hex_rgb(h)) / 255 for h in colors])[k] * (.86 + .18 * np.cos((np.arange(len(pos)) % len(q)) * pi / 2))[:, None]
     who.add(part, colors[0], (pos, nor, idx), "cloth", lambda p, n: paint)
     who.add(part, dim(colors[0], .6), turn([(.01, a + .004), (r * .75, a + .004)][::-1], 14), "cloth")
-    who.add(part, ROPE, wrap((0, a + (b - a) * .42, 0), r * .66, .011, 2))
+    who.add(part, ROPE, wrap((0, a + (b - a) * .42, 0), r * .66, .014, 1))
 
 
 def folded(who, part, at, size, main, second, bands, rot=I3):
@@ -193,6 +193,31 @@ def folded(who, part, at, size, main, second, bands, rot=I3):
     pos, nor, idx = rings(g, n, True)
     paint = np.repeat(A([A(hex_rgb(c)) / 255 for c in colors]), 8, 0) * np.tile([1, 1.02, 1, .66, .96, .9, .9, .9], len(x))[:, None]
     who.add(part, main, (pos @ rot.T + A(at), nor @ rot.T, idx), "cloth", lambda p, m: paint)
+
+
+def flatten(bit, near=.010, most=.16):
+    """A narrow triangle between two paints flares up far off: a pixel samples beyond its edge, where the
+    color runs on past white. Every triangle whose color changes by more than `most` in `near` metres is
+    given one color of its own."""
+    pos, nor, col, idx = bit[2], bit[3], bit[5], bit[4]
+    col = np.broadcast_to(col, pos.shape)
+    tri, paint = pos[idx], col[idx]
+    sides = np.linalg.norm(tri - np.roll(tri, 1, 1), axis=2)
+    area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    keep = area > 1e-10
+    idx, paint, high = idx[keep], paint[keep], (area / sides.max(1).clip(1e-9))[keep]
+    steep = (paint.max(1) - paint.min(1)).max(1) * near / high.clip(1e-6) > most
+    # The nearest of its own three paints, not their mean: a hard edge stays hard.
+    mean = np.round(np.median(paint, axis=1) * 20) / 20
+    corner = idx[steep].reshape(-1)
+    tone = np.repeat(mean[steep], 3, axis=0)
+    new, back = np.unique(np.c_[corner, tone], axis=0, return_inverse=True)
+    if len(new):
+        at = new[:, 0].astype(int)
+        idx = np.concatenate([idx[~steep], back.reshape(-1, 3) + len(pos)])
+        pos, nor, col = np.concatenate([pos, pos[at]]), np.concatenate([nor, nor[at]]), np.concatenate([col, new[:, 1:]])
+    used, idx = np.unique(idx, return_inverse=True)
+    bit[2], bit[3], bit[5], bit[4] = pos[used], nor[used], col[used], idx.reshape(-1, 3)
 
 
 class Prop(Person):
@@ -230,6 +255,8 @@ class Prop(Person):
         super().bake(strength=.85)
         for b in self.bits:
             b[2] = b[2] * self.room
+        for b in self.bits:
+            flatten(b)
 
     def done(self, ground=True):
         """Writes it. What dips a little into the ground, like a slanted foot, is cut off there."""

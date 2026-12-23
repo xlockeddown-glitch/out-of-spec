@@ -702,7 +702,7 @@ FINISH = {"cloth": .88, "skin": .62, "satin": .55, "metal": .32, "gloss": .36, "
 
 
 class Person:
-    short = False  # Corners counted in two bytes, not four, for files that must stay small.
+    short = False  # Corners counted in two bytes and normals in one a side, for files that must stay small.
 
     def __init__(self, name, joints, shade=(.50, .36, .36)):
         self.name, self.joints, self.shade = name, {k: A(v, float) for k, v in joints.items()}, A(shade)
@@ -784,6 +784,8 @@ class Person:
         def view(a, kind, comp, target, **more):
             blob.extend(b"\0" * (-len(blob) % 4))
             doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": a.nbytes, "target": target})
+            if comp == 5120:  # Three bytes, and one to fill up.
+                doc["bufferViews"][-1]["byteStride"] = 4
             blob.extend(a.tobytes())
             doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": comp,
                                      "count": a.size if kind == "SCALAR" else len(a), "type": kind, **more})
@@ -814,7 +816,7 @@ class Person:
                     doc["materials"].append(look)
                 prims.append({"attributes": {
                     "POSITION": view(pos, "VEC3", 5126, 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist()),
-                    "NORMAL": view(nor, "VEC3", 5126, 34962),
+                    "NORMAL": view(np.c_[np.round(nor * 127), np.zeros(len(nor))].astype("i1"), "VEC3", 5120, 34962, normalized=True) if self.short else view(nor, "VEC3", 5126, 34962),
                     "COLOR_0": view(col, "VEC4", 5121, 34962, normalized=True)},
                     "indices": view(idx.reshape(-1).astype("<u2"), "SCALAR", 5123, 34963) if self.short and len(pos) < 65535 else view(idx.reshape(-1), "SCALAR", 5125, 34963), "material": finishes.index(finish)})
                 tris[part] = tris.get(part, 0) + len(idx)
