@@ -24,24 +24,25 @@ const PEACH := Color("#ffbb8c")
 const RILL_SKIN := Color("#c8754b")
 const RAINCOAT := Color("#f6ab1e")
 const RUBBER := Color("#338880")
-const OVERALL := Color("#4f79a6")
+const MUSTARD := Color("#cf932c")
+const SHIRT := Color("#eeddb9")
 const QUILL_COAT := Color("#2f3d6b")
 const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
-## The four from the laundry pod (slice 416), one plain body in their own colours until
-## slice 419 draws them. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
+## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
+## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
 const CAMPERS := {
-	"tamsin": {"scale": 0.72, "width": 2.4, "cloth": Color("#e0a23a"), "pants": Color("#39506b"), "boots": Color("#5b3a2a"), "skin": Color("#7a4a30"), "hair": Color("#241a1c"), "trim": Color("#fff1d3")},
-	"ferro": {"scale": 0.76, "width": 2.7, "cloth": Color("#3f8f86"), "pants": Color("#6b5a48"), "boots": Color("#2f2b33"), "skin": Color("#c98a5e"), "hair": Color("#a5482a"), "trim": Color("#e8603c")},
-	"posy": {"scale": 0.64, "width": 2.6, "cloth": Color("#e58aa0"), "pants": Color("#5f8a4e"), "boots": Color("#7a4a33"), "skin": Color("#f2c3a0"), "hair": Color("#e9c46a"), "trim": Color("#80c856")},
-	"dov": {"scale": 0.8, "width": 2.4, "cloth": Color("#6c6f8f"), "pants": Color("#3a3d4c"), "boots": Color("#24232e"), "skin": Color("#e0ab84"), "hair": Color("#4a3a34"), "trim": Color("#b9c4d6")},
-	"quade": {"scale": 0.78, "width": 2.6, "cloth": Color("#4a5d7c"), "pants": Color("#39465c"), "boots": Color("#2f2b33"), "skin": Color("#b97f5a"), "hair": Color("#d8d4ca"), "trim": Color("#e6b34a")},
-	# B Shift (slice 420): one overall colour between them, a "B" on the pocket, and one thing each.
-	"aggie": {"scale": 0.76, "width": 2.9, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#2f2b33"), "skin": Color("#d9a07c"), "hair": Color("#b9b4ae"), "trim": Color("#d9705f")},
-	"wendell": {"scale": 0.8, "width": 2.5, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#5b3a2a"), "skin": Color("#8a5a3c"), "hair": Color("#e8e2d8"), "trim": Color("#fff1d3")},
-	"juniper": {"scale": 0.72, "width": 2.4, "cloth": OVERALL, "pants": OVERALL, "boots": Color("#7a4a33"), "skin": Color("#e6b48c"), "hair": Color("#2a2028"), "trim": Color("#f0c04a")},
+	"tamsin": {"scale": 0.72, "width": 2.4, "cloth": Color("#f0b02c"), "pants": Color("#6b7040"), "boots": Color("#7d6248"), "skin": Color("#8a5433"), "hair": Color("#33241f"), "trim": Color("#f0e2c4")},
+	"ferro": {"scale": 0.76, "width": 3.0, "cloth": Color("#8a3426"), "pants": Color("#ad4430"), "boots": Color("#7d6248"), "skin": Color("#d08850"), "hair": Color("#5a3a26"), "trim": Color("#f0e2c4")},
+	"posy": {"scale": 0.64, "width": 2.4, "cloth": Color("#6a8240"), "pants": Color("#96794e"), "boots": Color("#7d6248"), "skin": Color("#f0b688"), "hair": Color("#6e4428"), "trim": Color("#8fd13f")},
+	"dov": {"scale": 0.8, "width": 2.2, "cloth": Color("#3f4d70"), "pants": Color("#3f4d70"), "boots": Color("#7d6248"), "skin": Color("#efb48a"), "hair": Color("#94602f"), "trim": Color("#b39a72")},
+	"quade": {"scale": 0.78, "width": 2.6, "cloth": Color("#4a5d7c"), "pants": Color("#39465c"), "boots": Color("#2f2b33"), "skin": Color("#b97f5a"), "hair": Color("#a9a7ab"), "trim": Color("#e6b34a")},
+	# B Shift (slice 420): cream shirts, one mustard overall between them, and a "B" on the pocket.
+	"aggie": {"scale": 0.76, "width": 2.9, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#e3a077"), "hair": Color("#8d8b93"), "trim": MUSTARD},
+	"wendell": {"scale": 0.8, "width": 2.3, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#e9b08a"), "hair": Color("#f1ede6"), "trim": MUSTARD},
+	"juniper": {"scale": 0.72, "width": 2.2, "cloth": SHIRT, "pants": MUSTARD, "boots": Color("#4a3029"), "skin": Color("#f2bd94"), "hair": Color("#2c2430"), "trim": MUSTARD},
 	# The Quiet House (slice 422).
-	"philippa": {"scale": 0.72, "width": 2.6, "cloth": Color("#8f6fa8"), "pants": Color("#5b4a6b"), "boots": Color("#8a3f3a"), "skin": Color("#f0c8a8"), "hair": Color("#d9d6dc"), "trim": Color("#f3dccb")},
+	"philippa": {"scale": 0.72, "width": 2.6, "cloth": Color("#8f6fa8"), "pants": Color("#5b4a6b"), "boots": Color("#8a3f3a"), "skin": Color("#f0c8a8"), "hair": Color("#d9d6dc"), "trim": Color("#cf6f78")},
 	"bertram": {"scale": 0.78, "width": 3.0, "cloth": Color("#4f6f78"), "pants": Color("#3a3d4c"), "boots": Color("#2f2b33"), "skin": Color("#c98f63"), "hair": Color("#2a2028"), "trim": Color("#fff6e6")},
 	# Three Shifts as Chet (slice 437) [PLACEHOLDER].
 	"chet": {"scale": 0.76, "width": 2.7, "cloth": Color("#c8ec3c"), "pants": Color("#4a5670"), "boots": Color("#5b3a2a"), "skin": Color("#eab48e"), "hair": Color("#9a5a2c"), "trim": Color("#ff8a2a")},
@@ -70,6 +71,7 @@ var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _cup: Node3D
 var _knitting: bool = false
+var _hip_m: float = 3.0 * V
 var _icon: Sprite3D
 var _mood: String = ""
 var _time: float = 0.0
@@ -129,11 +131,13 @@ func advance(delta: float) -> void:
 			_head.rotation.x = 0.25
 			spread = 2.05
 			lift += 0.11 * absf(sin(_time * 6.0))
-	_upper.position.y = 3.0 * V + lift
+	_upper.position.y = _hip_m + lift
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
+	if CAMPERS.has(npc_id):
+		StoryPeople.pose(npc_id, _arms, _legs, front, reach, spread, _time)
 	if npc_id == "rill":
 		# The bent arm keeps the clipboard against the chest.
 		_arms[0].rotation = Vector3(-0.05 * front, 0, 0)
@@ -244,6 +248,10 @@ func _build() -> void:
 	if npc_id == "bunting":  # slice 427: as round, and twice as loud.
 		_bunting()
 		return
+	if CAMPERS.has(npc_id) and CuteLook.enabled():
+		_hip_m = StoryPeople.hip_m(npc_id)
+		StoryPeople.build(npc_id, CAMPERS[npc_id], _body, _upper, _head, _arms, _legs)
+		return
 	var width: float = 2.9 if npc_id == "bram" else 2.0 if npc_id == "lin" else 2.5
 	var cloth: Color = NAVY if npc_id == "bram" else COAT if npc_id == "lin" else CLOAK
 	var hand: Color = Color("#d99b78") if npc_id == "bram" else DARK
@@ -309,88 +317,8 @@ func _build() -> void:
 			_rill()
 		"ondine":
 			_ondine()
-		"tamsin", "ferro", "posy", "dov", "quade", "aggie", "wendell", "juniper":
-			_camper(CAMPERS[npc_id])
-		"philippa", "bertram", "chet":
-			_camper(CAMPERS[npc_id])
-
-
-## A head, hair and one thing each that tells them apart from across the camp.
-func _camper(look: Dictionary) -> void:
-	var hair: Color = look["hair"]
-	var trim: Color = look["trim"]
-	_box(_head, Vector3(0, 1.16, 0), Vector3(2.5, 2.32, 2.32), look["skin"])
-	_box(_head, Vector3(0, 2.36, 0.04), Vector3(2.76, 0.72, 2.5), hair)
-	_box(_head, Vector3(0, 1.62, 0.98), Vector3(2.68, 1.5, 0.72), hair)
-	_box(_upper, Vector3(0, 2.1, 0), Vector3(1.7, 0.34, 1.72), trim)
-	for side: float in SIDES:
-		_box(_head, Vector3(side * 0.62, 1.0, -1.2), Vector3(0.32, 0.5, 0.1), DARK)
-	match npc_id:
-		"tamsin":  # A high bun, and the list on her clipboard.
-			_box(_head, Vector3(0, 3.0, 0.5), Vector3(1.3, 0.9, 1.3), hair)
-			var list := _joint(_arms[0], "List", Vector3(0.2, -1.8, -0.75))
-			_box(list, Vector3.ZERO, Vector3(1.3, 1.7, 0.14), BOOTS)
-			_box(list, Vector3(0, -0.06, -0.1), Vector3(1.06, 1.36, 0.08), trim)
-		"ferro":  # A bandana, and a spanner through the belt.
-			_box(_head, Vector3(0, 2.02, -0.04), Vector3(2.84, 0.4, 2.62), trim)
-			_box(_upper, Vector3(1.0, 0.1, -0.92), Vector3(0.3, 1.5, 0.2), Color("#a3afbb"))
-		"posy":  # Two bunches, and a sprig in one of them.
-			for side: float in SIDES:
-				_box(_head, Vector3(side * 1.62, 1.5, 0.3), Vector3(0.8, 1.3, 0.9), hair)
-			_box(_head, Vector3(1.0, 2.96, -0.2), Vector3(0.34, 0.7, 0.34), trim)
-			_box(_head, Vector3(1.24, 3.24, -0.2), Vector3(0.6, 0.26, 0.4), trim)
-		"dov":  # Glasses pushed up, and brows that doubt it.
-			_box(_head, Vector3(0, 2.3, -1.3), Vector3(2.3, 0.5, 0.16), trim)
-			for side: float in SIDES:
-				_box(_head, Vector3(side * 0.62, 1.5, -1.22), Vector3(0.7, 0.16, 0.12), hair).rotation.z = side * 0.2
-		"quade":  # A steward's peaked cap, on straight, and a bun under it.
-			_box(_head, Vector3(0, 2.66, 0), Vector3(2.9, 0.6, 2.66), look["cloth"])
-			_box(_head, Vector3(0, 2.4, -1.5), Vector3(2.3, 0.18, 0.7), DARK)
-			_box(_head, Vector3(0, 2.68, -1.36), Vector3(0.6, 0.4, 0.1), trim)
-			_box(_head, Vector3(0, 1.3, 1.6), Vector3(1.2, 1.2, 0.8), hair)
-		"aggie":  # A headscarf with a knot, and brows that have seen your boots.
-			_box(_head, Vector3(0, 2.5, 0.02), Vector3(2.9, 0.62, 2.66), trim)
-			_box(_head, Vector3(0.9, 2.95, -0.7), Vector3(0.8, 0.5, 0.6), trim)
-			for side: float in SIDES:
-				_box(_head, Vector3(side * 0.62, 1.52, -1.22), Vector3(0.8, 0.2, 0.12), hair).rotation.z = side * 0.24
-		"wendell":  # Round glasses, a moustache, and a pen in the pocket.
-			for side: float in SIDES:
-				_box(_head, Vector3(side * 0.62, 1.0, -1.17), Vector3(0.86, 0.86, 0.08), trim)
-			_box(_head, Vector3(0, 0.44, -1.24), Vector3(1.4, 0.32, 0.18), hair)
-			_box(_upper, Vector3(0.75, 1.5, -0.86), Vector3(0.14, 0.6, 0.12), DARK)
-		"juniper":  # A long plait and a yellow band.
-			_box(_head, Vector3(0, 2.1, -0.04), Vector3(2.84, 0.34, 2.62), trim)
-			_box(_head, Vector3(0, 0.0, 1.5), Vector3(0.7, 2.6, 0.6), hair)
-			_box(_head, Vector3(0, -1.3, 1.5), Vector3(0.76, 0.3, 0.66), trim)
-		"philippa":  # Silver hair piled up, a long shawl, and a red pencil through the bun.
-			_box(_head, Vector3(0, 3.0, 0.5), Vector3(1.7, 1.0, 1.6), hair)
-			_box(_head, Vector3(0.2, 3.1, 0.5), Vector3(2.6, 0.18, 0.18), Color("#b23a2e")).rotation.z = 0.3
-			_box(_upper, Vector3(0, 1.5, 0.1), Vector3(3.1, 1.0, 2.1), trim)
-			for side: float in SIDES:
-				_box(_upper, Vector3(side * 0.7, 0.6, -0.95), Vector3(0.6, 1.8, 0.16), trim)
-		"bertram":  # A tall cook's hat, an apron, and eyebrows that worry.
-			_box(_head, Vector3(0, 2.7, 0), Vector3(2.8, 0.6, 2.6), trim)
-			_box(_head, Vector3(0, 3.5, 0), Vector3(3.1, 1.2, 2.8), trim)
-			_box(_upper, Vector3(0, 0.6, -0.95), Vector3(2.2, 2.4, 0.16), trim)
-			for side: float in SIDES:
-				_box(_head, Vector3(side * 0.62, 1.55, -1.22), Vector3(0.8, 0.18, 0.12), hair).rotation.z = -side * 0.3
-		"chet":  # A neon vest with bright bands, a big moustache, and a pencil he hasn't needed.
-			for up: float in [0.35, 1.25]:
-				_box(_upper, Vector3(0, up, 0), Vector3(2.8, 0.32, 1.72), Color("#f4f6ea"))
-			_box(_upper, Vector3(0, 0.9, -0.84), Vector3(0.2, 2.2, 0.08), trim)
-			_box(_head, Vector3(0, 0.5, -1.26), Vector3(1.7, 0.4, 0.22), hair)
-			_box(_head, Vector3(1.36, 1.5, -0.3), Vector3(0.18, 0.2, 1.5), Color("#ffca70"))
-	if look["cloth"] == OVERALL:
-		var patch := Label3D.new()
-		patch.name = "PocketB"
-		patch.text = "B"
-		patch.font_size = 48
-		patch.pixel_size = 0.026 * V
-		patch.outline_size = 0
-		patch.modulate = CREAM
-		patch.position = Vector3(-0.62, 1.3, -0.96) * V
-		patch.rotation.y = PI
-		_upper.add_child(patch)
+	if CAMPERS.has(npc_id):
+		StoryPeople.classic(self, npc_id, CAMPERS[npc_id], _upper, _head, _arms)
 
 
 func _bram() -> void:
