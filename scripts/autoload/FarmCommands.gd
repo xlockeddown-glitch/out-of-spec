@@ -111,6 +111,10 @@ const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_rela
 ## Actions done here and not by the farm: they change nothing on it but the sender's XP.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
 
+## What the game answered a request of the player at this screen, a refusal from it too
+## (one that never left a guest's screen is not said). For what only listens: the sounds.
+signal answered(action: StringName, arguments: Array, answer: Variant)
+
 ## True while a guest: nothing is done here, only asked for.
 var guest: bool = false
 ## Per action: the host gave no usable reply to its last request (other
@@ -169,7 +173,9 @@ func _ready() -> void:
 ## or a refusal of the same type. Await it: the host's answer takes time.
 func request(action: StringName, arguments: Array = []) -> Variant:
 	if not guest:
-		return execute(_farm().local_player_id, action, arguments)
+		var done: Variant = execute(_farm().local_player_id, action, arguments)
+		answered.emit(action, arguments, done)
+		return done
 	var local: String = local_refusal(action, arguments)
 	if local != "":
 		_no_answer[action] = false
@@ -200,6 +206,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		if _newest.get(action, 0) == number:
 			_no_answer[action] = true
 		return refusal(action, ZonePresence.NO_ANSWER if asks_again(action) or not remote.is_valid() else MAYBE_DONE_TEXT)
+	answered.emit(action, arguments, answer)
 	return answer
 
 
