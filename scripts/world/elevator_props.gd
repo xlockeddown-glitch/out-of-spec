@@ -8,7 +8,7 @@ extends Node3D
 ## Ground covered, in metres, with the origin in the middle.
 const SIZES: Dictionary[String, Vector2] = {
 	"door": Vector2(3.0, 0.6), "car": Vector2(6.45, 6.45), "shaft": Vector2(4.0, 1.0), "lever": Vector2(1.1, 0.5),
-	"bell": Vector2(0.95, 0.5), "key_board": Vector2(1.04, 0.25), "drum_house": Vector2(4.0, 2.4), "tag_board": Vector2(0.5, 0.22),
+	"bell": Vector2(0.90, 0.5), "key_board": Vector2(1.04, 0.25), "drum_house": Vector2(4.0, 2.4), "tag_board": Vector2(0.5, 0.22),
 	"weight_rack": Vector2(1.55, 0.72), "recorder": Vector2(0.8, 0.46), "barometer": Vector2(0.26, 0.12), "tubes": Vector2(1.55, 0.46),
 	"port": Vector2(0.36, 0.66), "gauge": Vector2(0.48, 0.17), "plate": Vector2(1.04, 0.09), "call_button": Vector2(0.21, 0.17),
 	"landing": Vector2(2.4, 0.5), "stairs_door": Vector2(1.38, 0.34),
@@ -35,12 +35,12 @@ const PARTS: Dictionary[String, Dictionary] = {
 ## Where things go: the place and the turn. The car's wall markers take the pieces in HANGS as they are.
 ## "Stool" is a sitting figure's origin, at the height its feet would rest; "Merritt" is a standing one's.
 const MARKERS: Dictionary[String, Dictionary] = {
-	"door": {"Words": [Vector3(0.375, 1.36, 0.024), Vector3(0, 0, -0.05)], "Step": [Vector3(0, 0, 0.55), Vector3.ZERO]},
+	"door": {"Words": [Vector3(0.375, 1.36, 0.084), Vector3(0, 0, -0.05)], "Step": [Vector3(0, 0, 0.55), Vector3.ZERO]},
 	"car": {
 		"Lever": [Vector3(-2.20, 0.01, -2.60), Vector3.ZERO], "Bell": [Vector3(-2.25, 2.08, -2.978), Vector3.ZERO],
 		"Keys": [Vector3(-2.978, 1.92, -2.25), Vector3(0, PI / 2, 0)], "Port": [Vector3(2.25, 1.52, -2.978), Vector3.ZERO],
 		"Gauge": [Vector3(2.25, 2.20, -2.978), Vector3.ZERO], "Barometer": [Vector3(-2.926, 1.842, 0.75), Vector3(0, PI / 2, 0)],
-		"Stool": [Vector3(-2.45, 0.22, 2.15), Vector3(0, -2.2, 0)], "Merritt": [Vector3(-1.30, 0.01, -2.35), Vector3(0, -2.6, 0)],
+		"Stool": [Vector3(-2.45, 0.22, 2.15), Vector3(0, -2.2, 0)], "Merritt": [Vector3(-2.45, 0.01, -1.45), Vector3(0, -2.1, 0)],
 		"Words": [Vector3(0, 2.78, -2.974), Vector3.ZERO],
 	},
 	"drum_house": {"Card": [Vector3(-1.52, 1.42, 0.912), Vector3.ZERO], "TagBoard": [Vector3(-1.04, 1.18, 0.886), Vector3.ZERO]},
@@ -57,7 +57,7 @@ const MARKERS: Dictionary[String, Dictionary] = {
 	},
 	"port": {"Tap": [Vector3(0, -0.18, 0.285), Vector3.ZERO]},
 	"plate": {"Words": [Vector3(0, 0, 0.038), Vector3.ZERO]},
-	"stairs_door": {"Words": [Vector3(0, 1.37, 0.080), Vector3.ZERO]},
+	"stairs_door": {"Words": [Vector3(0, 1.37, 0.086), Vector3.ZERO]},
 }
 ## The room for writing on a marker, in metres: the piece, then the marker.
 const BOARDS: Dictionary[String, Dictionary] = {
@@ -308,12 +308,12 @@ func _hang_gate() -> void:
 	for i: int in GATE_POSTS * 2 - 1:
 		_posts.append(_copy("post"))
 	gate(0.0)
-	for at: Vector3 in [Vector3(-2.2, 2.2, 0.4), Vector3(0.6, 2.3, -2.1)]:
+	for at: Vector3 in [Vector3(-1.3, 2.6, 0.6), Vector3(0.7, 2.5, -1.7)]:
 		var light := OmniLight3D.new()
 		light.name = "Lamp"
 		light.light_color = LAMP
-		light.light_energy = 1.1
-		light.omni_range = 5.5
+		light.light_energy = 0.9
+		light.omni_range = 6.0
 		light.position = at
 		add_child(light, true)
 
@@ -334,14 +334,18 @@ func _stack_plates() -> void:
 	_stack.mesh = parts["plate"].mesh
 	_stack.instance_count = PLATES
 	for i: int in PLATES:
-		var at := Vector3(PLATES_AT.x * (-1 if i % 2 == 0 else 1), PLATES_AT.y + PLATE_M * floori(i / 2.0), PLATES_AT.z)
-		# No two lie quite alike, but the guides hold them all.
-		_stack.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 0.012 * sin(i * 2.4)), at))
+		_stack.set_instance_transform(i, plate_at(i))
 	var pile := MultiMeshInstance3D.new()
 	pile.name = "Plates"
 	pile.multimesh = _stack
 	add_child(pile)
 	plates(18)
+
+
+## Where a plate lies. No two lie quite alike, but the guides hold them all.
+static func plate_at(i: int) -> Transform3D:
+	var at := Vector3(PLATES_AT.x * (-1 if i % 2 == 0 else 1), PLATES_AT.y + PLATE_M * floori(i / 2.0), PLATES_AT.z)
+	return Transform3D(Basis(Vector3.UP, 0.012 * sin(i * 2.4)), at)
 
 
 ## One more of a part, sharing its mesh.
@@ -432,6 +436,6 @@ static func _lamp_finish(on: bool) -> StandardMaterial3D:
 		finish.roughness = 0.25
 		finish.emission_enabled = on
 		finish.emission = CALLED
-		finish.emission_energy_multiplier = 1.6
+		finish.emission_energy_multiplier = 0.7
 		_shared[title] = finish
 	return _shared[title]

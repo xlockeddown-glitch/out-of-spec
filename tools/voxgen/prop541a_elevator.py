@@ -100,6 +100,7 @@ def door():
         for s in (-1, 1):
             p.put(ROPE, sweep([(s * .24, .15, .018), (s * .13, .235, .022), (0, .30, .024)], .008, None, 5, Z), "cloth")
             p.rivet((s * .24, .15, .015), .014)
+        p.brass(rod((0, .30, -.10), (0, .30, .022), .010, sides=7))
         p.rivet((0, .30, .018), .022)
     p.done(14000)
 
@@ -111,7 +112,7 @@ def mixed(a, b, k):
 
 def lattice(p, w, h, cols, rows, r=.016, z=0.0, color=BRASS, rivets=.02, thick=None):
     """Flat bars crossing, from corner to corner of the cells, each in one piece; pinned where they cross."""
-    dx, dy = w / cols, h / rows
+    dx, dy, half = w / cols, h / rows, (thick or .014) / 2
     for s in (1, -1):
         for k in range(-rows + 1, cols):
             i0, i1 = max(k, 0), min(k + rows, cols)
@@ -121,11 +122,11 @@ def lattice(p, w, h, cols, rows, r=.016, z=0.0, color=BRASS, rivets=.02, thick=N
             if s < 0:
                 a[0], b[0] = w - a[0], w - b[0]
             d = b - a
-            p.brass(rbox((*(a + b) / 2, z + s * .008), (r * 2, np.linalg.norm(d) + .01, thick or .014), .004, turned(-np.arctan2(d[0], d[1]), 2)), color)
+            p.brass(rbox((*(a + b) / 2, z + s * (half - .0004)), (r * 2, np.linalg.norm(d) + .01, half * 2), .004, turned(-np.arctan2(d[0], d[1]), 2)), color)
     if rivets:
         for i in range(cols):
             for j in range(rows):
-                p.rivet(((i + .5) * dx, (j + .5) * dy, z + .013), rivets)
+                p.rivet(((i + .5) * dx, (j + .5) * dy, z + half * 2 - .001), rivets)
 
 
 def bay(p, w, low=True, high=True, hand=True):
@@ -197,15 +198,14 @@ def car():
     p.brass(rbox((-3.07, 3.13, .0), (.26, .14, 6.40), .04))
     p.paint(CREAM, rbox((0, 3.03, -2.99), (6.10, .07, .12), .03))
     p.paint(CREAM, rbox((-2.99, 3.03, .0), (.12, .07, 6.10), .03))
-    # East: a low wall and a brass frame as tall as the rest.
+    # East: a low wall. Its far post is as tall as the rest; the near one stays out of the picture.
     p.paint(PLUM, rbox((3.09, .20, 0), (.16, .40, 6.36), .03), "gloss")
     p.brass(rbox((3.09, .42, 0), (.20, .05, 6.38), .02))
-    for z in (-3.08, 3.08):
-        p.brass(rod((3.09, .02, z), (3.09, 3.16, z), .045, sides=10))
-        for y in (.46, 1.6, 3.06):
+    for z, top in ((-3.08, 3.13), (3.08, .84)):
+        p.brass(rod((3.09, .02, z), (3.09, top, z), .045, sides=10))
+        for y in (.46, 1.6, 3.06) if top > 1 else (.46, .78):
             p.brass(hoop((3.09, y, z), .052, .016, n=12, sides=5), BRASS_LIT)
-        p.brass(ball((3.09, 3.13, z), (.075, .07, .075), 7, 12), BRASS_LIT)
-    p.brass(rod((3.09, 3.10, -3.08), (3.09, 3.10, 3.08), .026, sides=8))
+        p.brass(ball((3.09, top, z), (.075, .07, .075), 7, 12), BRASS_LIT)
     p.brass(rbox((0, .02, 3.12), (6.38, .04, .14), .012), BRASS_LIT)  # South: only a sill.
     # The hook for the barometer, on the bay beside the taps.
     with p.on((-2.98, 1.86, .75), WEST):
@@ -283,7 +283,7 @@ def shaft():
         p.put("#FFFFFF", (pos, nor, idx), "cloth", name, tint=lambda q, n, t=tint: np.repeat((t * .86)[:, None], 3, 1))
         if i == 1:  # Every third course holds the rails.
             for s in (-1, 1):
-                p.put("#C9C2C4", rbox((s * 1.42, .25, .10), (.16, .09, .36), .015), "satin", name)
+                p.put("#C9C2C4", rbox((s * 1.42, .25, -.07), (.16, .09, .70), .015), "satin", name)
 
     # A landing seen from the shaft, in five slices, so that it comes and goes a course at a time.
     front = .22
@@ -297,7 +297,7 @@ def shaft():
                 piece(j, BRASS, s * .80, 0, .5, .05, front - .10, front + .03, "metal", .012)
                 piece(j, BRASS, s * 1.13, 0, .5, .04, front - .10, front + .02, "metal", .012)
                 p.put(BRASS_LIT, turn([(.026, 0), (.022, .012), (0, .02)], 8, FRONT, (s * .97, .25, front)), "metal", f"stop_{j}")
-                piece(j, "#8E3B5F", s * .39, 0, .5, .76, -.10, .02)
+                piece(j, "#8E3B5F", s * .393, 0, .5, .806, -.10, .02)
         if j < 4:
             piece(j, PLUM_DARK, 0, 0, .5, .03, -.05, .035)
     piece(0, "#A7A09A", 0, .0, .09, STOP_W + .1, -.42, front + .07, "cloth", .02)
@@ -378,7 +378,7 @@ def lever():
         p.turned(BRASS_LIT, [(.055, .0), (.055, .035), (.03, .05), (0, .05)], rot=FRONT, sides=12)
         p.turned(BRASS, [(.034, .0), (.040, .06), (.032, .10), (.026, .13), (.024, .40), (.034, .41), (.036, .43), (.024, .445), (.022, .47)], (0, 0, .02), sides=12)
         p.brass(ball((0, .535, .02), (.078, .076, .078), 11, 18), BRASS_LIT)
-        p.brass(rbox((0, .425, -.045), (.014, .10, .035), .005), BRASS_LIT)  # the pointer
+        p.brass(rbox((0, .425, -.030), (.014, .10, .064), .005), BRASS_LIT)  # the pointer
     p.done()
 
 
@@ -395,7 +395,7 @@ def bell():
         for y in (-1, 1):
             p.rivet((x * .275, y * .195, .027), .016)
     c = (-.07, .01, .03)
-    p.turned(BRASS_DARK, [(.05, 0), (.035, .02), (.03, .05), (0, .05)], c, FRONT, 12)
+    p.turned(BRASS_DARK, [(.05, -.006), (.035, .02), (.03, .058), (0, .058)], c, FRONT, 12)
     p.turned(BRASS_LIT, [(.0, .055), (.176, .050), (.196, .040), (.204, .048), (.200, .062), (.178, .072), (.166, .092), (.146, .124), (.108, .152), (.060, .168), (.022, .174), (0, .175)], c, FRONT, 28, .003)
     p.turned(BRASS, [(.030, .170), (.034, .180), (.022, .190), (.026, .204), (.016, .216), (0, .219)], c, FRONT, 12)
     p.turned(BRASS, [(.045, 0), (.045, .026), (.020, .036), (.020, .06), (0, .06)], (.27, -.10, .025), FRONT, 12)
@@ -420,6 +420,7 @@ def key(p, at, tag, tilt):
             p.brass(rod((0, -.062, 0), (0, -.185, 0), .009, sides=7), BRASS_LIT)
             for y, w in ((-.150, .040), (-.176, .032)):
                 p.brass(rbox((w / 2, y, 0), (w, .014, .011), .003), BRASS_LIT)
+        p.brass(rod((0, -.050, 0), (-.005, -.058, .018), .0035, sides=5))  # the wire it hangs by
         with p.on((-.004, -.045, .012), turned(-tilt * 2 - .30, 2)):
             p.paint(tag, plate([(-.022, -.014), (0, -.002), (.022, -.014), (.022, -.092), (-.022, -.092)], 0, .008, .003))
             p.put(CREAM, rbox((0, -.056, .008), (.030, .044, .005), .002), "cloth")
@@ -441,14 +442,20 @@ def key_board():
         if k < 5:
             key(p, (x, .080, .078), FLOORS[k], (-.05, .04, -.02, .06, -.04)[k])
     with p.on((.40, .085, .070)):
-        # Hung by its middle, corners square, the top edge turned down like a sheet.
-        white = "#FFF7E6"
-        for i, (w, y0, y1, z, c) in enumerate(((.128, -.255, .010, .000, white), (.122, -.235, .012, .014, white), (.128, -.075, .014, .028, "#FFFDF4"))):
-            p.put(c, rbox((0, (y0 + y1) / 2, z), (w, y1 - y0, .013), .006, seg=2), "cloth")
-        p.put(PLUM_LIT, rbox((0, -.066, .0355), (.129, .009, .003), .001), "cloth")
-        p.put(PLUM_LIT, rbox((0, -.222, .0225), (.1225, .007, .003), .001), "cloth")
-        p.put(white, rod((-.062, .012, .013), (.062, .012, .013), .019, sides=10), "cloth")
-        p.put("#E9DBBE", rod((-.0605, -.150, .0215), (.0605, -.150, .0215), .0018, sides=4), "cloth")
+        # Hung by its middle: gathered at the hook, then falling in folds. Two stripes, as on the good ones.
+        levels = [.022, .012, -.010, -.050, -.100, -.150, -.185, -.200, -.215, -.230, -.262]
+        rings = []
+        for y in levels:
+            down = (.022 - y) / .284
+            u = np.linspace(0, 2 * pi, 33)[:-1]
+            half = .020 + .046 * np.sin(min(1, down * 1.5) * pi / 2)
+            fold = .013 * down**.6 * np.cos(3.5 * pi * np.cos(u))
+            rings.append(np.c_[half * np.cos(u), y - .016 * down * np.cos(2 * pi * np.cos(u)) * (y < -.12), .010 + fold + (.010 + .006 * down) * np.sin(u)])
+        rings = A(rings)
+        for color, low, high in (("#FFF7E6", 0, 6), (PLUM_LIT, 6, 7), ("#FFF7E6", 7, 8), (PLUM_LIT, 8, 9), ("#FFF7E6", 9, 10)):
+            g = rings[low:high + 1][::-1].copy()
+            ends = ([g[:1].mean(1, keepdims=True) * np.ones_like(g[:1])] if high == 10 else []) + [g] + ([g[-1:].mean(1, keepdims=True) * np.ones_like(g[:1])] if low == 0 else [])
+            p.put(color, sheet(np.concatenate(ends), True, -Y, Y, (0, 0, 0)), "cloth", tint=lambda q, n: 1.0 - .16 * (-n[:, 0]).clip(0) - .10 * n[:, 0].clip(0))
     p.done()
 
 
@@ -495,7 +502,7 @@ def drum_house():
         prof = [(0, -half), (.60, -half), (.74, -half), (.74, -half + .06), (.55, -half + .07)]
         with p.on(rot=turned(pi / 2)):
             for s in (-1, 1):
-                p.turned(BRASS, [(.10, .70), (.70, .70), (.76, .715), (.76, .775), (.70, .79), (.10, .79)] if s > 0 else [(.10, -.79), (.70, -.79), (.76, -.775), (.76, -.715), (.70, -.70), (.10, -.70)], rot=FRONT, sides=32)
+                p.turned(BRASS, [(.06, .70), (.70, .70), (.76, .715), (.76, .775), (.70, .79), (.06, .79)] if s > 0 else [(.06, -.79), (.70, -.79), (.76, -.775), (.76, -.715), (.70, -.70), (.06, -.70)], rot=FRONT, sides=32)
                 for k in range(8):
                     a = k * pi / 4
                     p.brass(rbox((.40 * cos(a), .40 * sin(a), s * .80), (.52, .07, .04), .012, turned(a, 2)), BRASS_LIT)
@@ -519,7 +526,7 @@ def drum_house():
         p.brass(rod((0, 0, -.26), (0, 0, .26), .032, sides=10), BRASS_LIT)
     for a, b in (((.62, DRUM[1] + .20, .60), (.62, 2.32, .24)), ((.62, 2.54, .02), (.62, 2.54, -1.18))):
         p.put("#A9A3A0", rod(a, b, .020, sides=7), "metal")
-    p.brass(hoop((.62, 2.54, -1.17), .05, .02, FRONT, 12, 5))
+    p.brass(hoop((.62, 2.54, -1.17), .035, .02, FRONT, 12, 5))
     # The motor, plump, in the back corner.
     with p.on((-1.28, .13, -.50)):
         p.paint(PLUM_LIT, rbox((0, .30, 0), (.86, .56, .80), .10, seg=2), "gloss")
@@ -545,9 +552,9 @@ def drum_house():
         p.brass(sweep([(-.24, 1.74, .03), (-.24, 1.80, .09), (-.24, 1.76, .15)], .012, None, 6, X))
         p.brass(ball((-.24, 1.755, .15), (.09, .045, .055), 6, 12), BRASS)
         p.put(GLOW, ball((-.24, 1.735, .15), (.06, .036, .04), 5, 10), "glow")
-        p.brass(rod((-.38, .72, .05), (-.10, .72, .05), .016, sides=7))
+        p.brass(rod((-.38, .72, .036), (-.10, .72, .036), .016, sides=7))
         for x in (-.34, -.24, -.14):
-            p.brass(rod((x, .72, .05), (x, .60, .07), .011, sides=6), BRASS_LIT)
+            p.brass(rod((x, .72, .040), (x, .60, .07), .011, sides=6), BRASS_LIT)
             p.brass(ball((x, .59, .072), (.022, .022, .022), 5, 8), BRASS_LIT)
     # A brake lever with a red grip.
     p.brass(rod((1.80, .13, .85), (1.88, 1.0, .72), .024, sides=8))
@@ -634,7 +641,7 @@ def recorder():
     p.brass(rod((.22, 1.09, .02), (.22, 1.10, .13), .009, sides=6), BRASS_LIT)
     p.brass(rod((.225, 1.10, .13), (-.09, 1.12, .125), .0055, .0035, sides=5), "#5B2F2A")
     p.put("#4F7DA6", ball((-.095, 1.12, .118), (.010, .014, .010), 5, 8), "gloss")
-    p.brass(rbox((-.17, .908, 0), (.24, .020, .24), .006), BRASS_DARK)
+    p.brass(rbox((-.17, .914, 0), (.24, .032, .24), .006), BRASS_DARK)
     with p.on((-.17, .925, 0), part="drum"):
         lines = []
         for y in np.linspace(.02, .30, 9):
@@ -682,7 +689,7 @@ def needle(p, r, part="needle"):
     with p.on(part=part):
         p.put("#A33A2E", plate([(-r * .035, 0), (r * .035, 0), (r * .012, r * .80), (-r * .012, r * .80)], 0, .006, .002), "gloss")
         p.put("#A33A2E", plate([(-r * .05, -r * .26), (r * .05, -r * .26), (r * .035, 0), (-r * .035, 0)], 0, .006, .002), "gloss")
-        p.turned(BRASS_LIT, [(r * .10, 0), (r * .10, .010), (r * .05, .016), (0, .017)], rot=FRONT, sides=12, e=0)
+        p.turned(BRASS_LIT, [(r * .06, -.012), (r * .06, 0), (r * .10, 0), (r * .10, .010), (r * .05, .016), (0, .017)], rot=FRONT, sides=12, e=0)
 
 
 def barometer():
@@ -699,7 +706,7 @@ def barometer():
             p.rivet((s * .025, -.055, .005), .004)
     with p.on((0, -.165, .036)):
         needle(p, .088)
-    p.brass(rod((.106, -.10, .022), (.124, -.085, .022), .008, sides=8), BRASS_LIT)
+    p.brass(rod((.088, -.114, .022), (.124, -.085, .022), .008, sides=8), BRASS_LIT)
     # The second one: a dent in the rim, scratches, and a plaster on the case.
     with p.on(part="scuffs"):
         for t, w in ((2.2, .030), (2.45, .022), (-1.1, .026), (.6, .020), (-2.6, .024)):
@@ -749,11 +756,11 @@ def port():
         a = k * pi / 3 + pi / 6
         p.turned(BRASS_LIT, [(.020, 0), (.020, .012), (.010, .018), (0, .018)], (.132 * cos(a), .132 * sin(a), .024), FRONT, 6, 0)
     p.brass(rod((0, 0, .03), (0, 0, .20), .042, sides=14))
-    p.turned(BRASS, [(.052, 0), (.056, .012), (.056, .026), (.046, .036)], (0, 0, .075), FRONT, 16, 0)
+    p.turned(BRASS, [(.036, 0), (.052, 0), (.056, .012), (.056, .026), (.046, .036), (.036, .038)], (0, 0, .075), FRONT, 16, 0)
     p.brass(ball((0, 0, .20), (.068, .066, .062), 9, 16), BRASS)
     p.brass(pipe([(0, -.02, .20), (0, -.03, .26), (0, -.075, .285), (0, -.14, .285)], .030, 4, 10, X))
     p.turned(BRASS_LIT, [(.034, -.175), (.040, -.172), (.040, -.150), (.030, -.138)], (0, 0, .285), sides=14, e=0)
-    p.put(INK, turn([(0, -.171), (.030, -.171)], 12, at=(0, 0, .285)), "cloth")
+    p.put(INK, turn([(0, -.173), (.039, -.173)], 12, at=(0, 0, .285)), "cloth")
     # The wheel, enamelled red.
     p.brass(rod((0, .05, .20), (0, .135, .20), .017, sides=9), BRASS_LIT)
     p.paint("#B4533A", hoop((0, .135, .20), .088, .017, n=24, sides=7), "gloss")
@@ -862,7 +869,7 @@ def landing():
     p.paint(CREAM, rbox((0, 2.10, .205), (1.10, .045, .02), .008))
     fan_light(p, .60, (0, 2.15, .07))
     for a in np.linspace(.42, pi - .42, 6):
-        p.rivet((.88 * cos(a), 2.10 + .615 * sin(a), .197), .020)
+        p.rivet((.88 * cos(a), 2.10 + .615 * sin(a), .190), .020)
     p.brass(ball((0, 2.875, .11), (.11, .075, .06), 7, 14), BRASS_LIT)
     p.brass(rbox((0, .012, .06), (1.26, .024, .28), .006), BRASS_LIT)
     for s, name in ((-1, "leaf_l"), (1, "leaf_r")):

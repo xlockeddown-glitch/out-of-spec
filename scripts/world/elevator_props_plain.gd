@@ -52,16 +52,14 @@ static func _door(clay: StoryClay, part: String) -> void:
 		_bar(clay, Vector3(side * 0.62, 7.4, 0.3), Vector3(side * 0.62, 13.0, 0.3), 0.18, BRIGHT)
 		_box(clay, Vector3(side * 0.62, 10.2, 0.0), Vector3(0.3, 1.0, 0.8), BRIGHT)
 		if part == "leaf_r":
-			_box(clay, Vector3(3.75, 13.6, -0.05), Vector3(6.2, 3.8, 0.5), PAPER, Vector3(0, 0, -0.05))
+			_box(clay, Vector3(3.75, 13.6, 0.4), Vector3(6.2, 3.8, 0.8), PAPER, Vector3(0, 0, -0.05))
 		return
-	for i: int in 6:
-		var y: float = i * 5.6 + 2.9
-		var tint: Color = VallesLook.BANDS[clampi(i, 0, 5)].lerp(VallesLook.BANDS[0], 0.2)
-		if i < 4:
-			for side: float in NpcFigure.SIDES:
-				_box(clay, Vector3(side * 12.0, y, 0), Vector3(6.0, 5.8, 5.6), tint)
-		else:
-			_box(clay, Vector3(0, y, -0.6), Vector3(29.0 - (i - 4) * 5.0, 5.8, 4.4), tint)
+	for i: int in 4:
+		for side: float in NpcFigure.SIDES:
+			_box(clay, Vector3(side * 12.0, i * 5.6 + 2.9, 0), Vector3(6.0, 5.8, 5.6), VallesLook.BANDS[i % 2])
+	for i: int in 7:
+		var a: float = PI * i / 6
+		_box(clay, Vector3(cos(a) * 11.0, 21.6 + sin(a) * 10.3, 0), Vector3(4.0, 6.2, 5.4), VallesLook.BANDS[0 if i % 2 else 2], Vector3(0, 0, a))
 	_box(clay, Vector3(0, 11.0, -2.5), Vector3(18.6, 22.0, 0.8), INK)
 	for side: float in NpcFigure.SIDES:
 		_box(clay, Vector3(side * 8.7, 10.8, 1.4), Vector3(2.6, 21.6, 2.6), PLUM)
@@ -87,12 +85,13 @@ static func _half_sun(clay: StoryClay, at: Vector3, r: float) -> void:
 
 static func _car(clay: StoryClay, part: String) -> void:
 	if part == "lattice":
-		for i: int in 4:
+		for i: int in 12:
 			for face: float in NpcFigure.SIDES:
-				_bar(clay, Vector3(i * 3.75, 12.3 - face * 11.0, face * 0.1), Vector3((i + 1) * 3.75, 12.3 + face * 11.0, face * 0.1), 0.16, BRASS, 6)
+				var from := Vector3((i % 4) * 3.75, 4.9 + 7.3 * floori(i / 4.0) - face * 3.6, face * 0.1)
+				_bar(clay, from, from + Vector3(3.75, face * 7.2, 0), 0.14, BRASS, 6)
 		return
 	if part == "post":
-		_box(clay, Vector3(0, 12.2, 0), Vector3(0.42, 24.0, 0.5), BRASS)
+		_box(clay, Vector3(0, 12.1, 0), Vector3(0.42, 24.2, 0.5), BRASS)
 		return
 	_box(clay, Vector3(0, 0.0, 0), Vector3(64, 0.2, 64), PLUM)
 	for i: int in 6:
@@ -104,7 +103,7 @@ static func _car(clay: StoryClay, part: String) -> void:
 	for side: float in NpcFigure.SIDES:
 		_bay(clay, Transform3D(Basis.IDENTITY, Vector3(side * 22.5, 0, -30)))
 		_box(clay, Vector3(side * 16.2, 15.6, -29.9), Vector3(2.0, 31.0, 1.4), PLUM)
-		_bar(clay, Vector3(30.9, 0, side * 30.8), Vector3(30.9, 31.4, side * 30.8), 0.45, BRASS)
+		_bar(clay, Vector3(30.9, 0, side * 30.8), Vector3(30.9, 8.6 if side > 0 else 31.4, side * 30.8), 0.45, BRASS)
 		clay.ball(Vector3(side * 16.2, 19.2, -28.4), Vector3(2.0, 2.2, 2.0), LIT, Vector3.ZERO, 10)
 	for z: float in [15.0, 0.0, -15.0]:
 		_box(clay, Vector3(-29.9, 15.6, z), Vector3(1.4, 31.0, 2.0), PLUM)
@@ -115,7 +114,6 @@ static func _car(clay: StoryClay, part: String) -> void:
 	_box(clay, Vector3(0, 31.3, -30.7), Vector3(64, 1.4, 2.6), BRASS)
 	_box(clay, Vector3(-30.7, 31.3, 0), Vector3(2.6, 1.4, 64), BRASS)
 	_box(clay, Vector3(30.9, 2.0, 0), Vector3(1.6, 4.0, 63.4), PLUM)
-	_bar(clay, Vector3(30.9, 31.0, -30.8), Vector3(30.9, 31.0, 30.8), 0.26, BRASS)
 	_box(clay, Vector3(0, 0.2, 31.2), Vector3(63.6, 0.4, 1.4), BRASS)
 	_box(clay, Vector3(0, 0.12, -31.0), Vector3(30.4, 0.24, 2.2), BRASS)
 	_bar(clay, Vector3(-29.9, 18.35, 7.5), Vector3(-28.9, 18.35, 7.5), 0.12, BRASS)
@@ -146,7 +144,7 @@ static func _shaft(clay: StoryClay, part: String) -> void:
 			var shade: float = tone * (1.0 - 0.09 * ((i + int(step * 5)) % 3))
 			_box(clay, Vector3((i - 2) * 7.4 + step, 2.5, -3.9), Vector3(7.5, 5.0, 1.8), Color(shade, shade, shade))
 		for side: float in NpcFigure.SIDES:
-			_box(clay, Vector3(side * 18.6, 2.5, 0.0), Vector3(0.9, 5.0, 8.6), Color(tone, tone, tone))
+			_box(clay, Vector3(side * 18.4, 2.5, -0.2), Vector3(1.4, 5.0, 9.0), Color(tone, tone, tone))
 		return
 	if part.begins_with("stop"):
 		_stop_slice(clay, int(part.right(1)))
@@ -166,7 +164,7 @@ static func _stop_slice(clay: StoryClay, slice: int) -> void:
 		return
 	for side: float in NpcFigure.SIDES:
 		_box(clay, Vector3(side * 9.7, 2.5, -1.0), Vector3(3.6, 5.0, 6.4), PLUM)
-		_box(clay, Vector3(side * 3.9, 2.5, -0.4), Vector3(7.7, 5.0, 1.2), PLUM_LIT)
+		_box(clay, Vector3(side * 3.95, 2.5, -0.4), Vector3(8.1, 5.0, 1.2), PLUM_LIT)
 		_box(clay, Vector3(side * 8.0, 2.5, 1.7), Vector3(0.5, 5.0, 1.2), BRASS)
 		if slice in [1, 2]:
 			_box(clay, Vector3(side * 3.9, 2.5, 0.15), Vector3(4.2, 5.0, 0.3), LIT)
@@ -196,7 +194,7 @@ static func _lever(clay: StoryClay, part: String) -> void:
 static func _bell(clay: StoryClay, part: String) -> void:
 	if part == "hammer":
 		_bar(clay, Vector3(2.7, -1.0, 0.85), Vector3(2.25, 1.1, 0.85), 0.13, BRASS, 6)
-		_bar(clay, Vector3(1.75, 1.12, 0.85), Vector3(2.65, 1.32, 0.85), 0.32, DARK_WOOD, 8)
+		_bar(clay, Vector3(1.75, 1.12, 0.85), Vector3(2.5, 1.29, 0.85), 0.32, DARK_WOOD, 8)
 		_roll(clay, Vector3(2.7, -1.0, 0.85), 0.3, 0.3, BRASS, 2, 8)
 		return
 	_box(clay, Vector3(0, 0, 0.15), Vector3(6.8, 5.2, 0.3), PLUM)
@@ -217,10 +215,10 @@ static func _key_board(clay: StoryClay) -> void:
 			_box(clay, Vector3(x, 0.55, 1.0), Vector3(1.32, 0.9, 0.2), Color.WHITE)
 			_box(clay, Vector3(x, 0.2, 1.08), Vector3(1.33, 0.1, 0.1), PLUM_LIT)
 		else:
-			clay.hoop(Vector3(x, 0.45, 0.8), Vector2(0.36, 0.36), 0.1, BRASS, Vector3(PI / 2, 0, 0), 8)
+			clay.hoop(Vector3(x, 0.45, 0.8), Vector2(0.72, 0.90), 0.1, BRASS, Vector3.ZERO, 8)
 			_bar(clay, Vector3(x, 0.15, 0.8), Vector3(x, -1.5, 0.8), 0.1, BRASS, 6)
 			_box(clay, Vector3(x + 0.16, -1.3, 0.8), Vector3(0.4, 0.3, 0.12), BRASS)
-			_box(clay, Vector3(x - 0.1, -0.35, 0.94), Vector3(0.48, 0.9, 0.14), FLOORS[i])
+			_box(clay, Vector3(x - 0.1, -0.35, 0.92), Vector3(0.48, 0.9, 0.16), FLOORS[i])
 
 
 static func _drum_house(clay: StoryClay, part: String) -> void:
@@ -249,7 +247,7 @@ static func _drum_house(clay: StoryClay, part: String) -> void:
 	for x: float in [3.6, 8.8]:
 		_box(clay, Vector3(x, 24.2, 0.2), Vector3(0.6, 4.2, 1.4), BRASS)
 	_bar(clay, Vector3(6.2, 12.5, 6.0), Vector3(6.2, 23.2, 2.4), 0.2, STEEL, 6)
-	_box(clay, Vector3(-12.8, 4.3, -5.0), Vector3(8.6, 5.8, 8.0), PLUM_LIT)
+	_box(clay, Vector3(-12.8, 4.2, -5.0), Vector3(8.6, 6.0, 8.0), PLUM_LIT)
 	clay.disc(Vector3(-12.8, 8.0, -5.0), Vector2(2.8, 2.8), 2.0, BRASS, 14)
 	for side: float in NpcFigure.SIDES:
 		_box(clay, Vector3(-12.8 + side * 5.2, 10.6, 8.4), Vector3(0.9, 19.0, 1.0), DARK_WOOD)
@@ -313,22 +311,23 @@ static func _recorder(clay: StoryClay, part: String) -> void:
 	_bar(clay, Vector3(2.2, 10.8, 1.3), Vector3(-0.9, 11.1, 1.25), 0.06, INK, 6)
 	_bar(clay, Vector3(2.2, 10.7, 0.3), Vector3(2.2, 10.8, 1.35), 0.08, BRASS, 6)
 	_box(clay, Vector3(1.0, 9.6, -1.35), Vector3(0.5, 1.3, 0.6), BRASS_DARK)
-	_box(clay, Vector3(-1.7, 9.15, 0), Vector3(2.4, 0.24, 2.4), BRASS_DARK)
+	_box(clay, Vector3(-1.7, 9.2, 0), Vector3(2.4, 0.34, 2.4), BRASS_DARK)
 
 
 static func _barometer(clay: StoryClay, part: String) -> void:
 	if part == "needle":
-		_box(clay, Vector3(0, -1.4, 0.42), Vector3(0.07, 0.9, 0.06), RED)
-		_roll(clay, Vector3(0, -1.65, 0.43), 0.1, 0.12, BRASS, 2, 8)
+		_box(clay, Vector3(0, -1.4, 0.49), Vector3(0.1, 0.9, 0.08), RED)
+		_roll(clay, Vector3(0, -1.65, 0.49), 0.1, 0.12, BRASS, 2, 8)
 		return
 	if part == "scuffs":
 		_box(clay, Vector3(0.74, -2.43, 0.5), Vector3(0.62, 0.26, 0.12), CORAL, Vector3(0, 0, 0.85))
-		_box(clay, Vector3(-0.85, -2.1, 0.5), Vector3(0.4, 0.05, 0.06), INK, Vector3(0, 0, -0.8))
-		_box(clay, Vector3(-0.3, -1.45, 0.36), Vector3(0.05, 0.6, 0.04), STEEL, Vector3(0, 0, 0.7))
+		_box(clay, Vector3(-0.85, -2.1, 0.46), Vector3(0.4, 0.05, 0.08), INK, Vector3(0, 0, -0.8))
+		_box(clay, Vector3(-0.3, -1.45, 0.465), Vector3(0.05, 0.6, 0.04), STEEL, Vector3(0, 0, 0.7))
 		return
-	clay.hoop(Vector3(0, -0.22, 0.14), Vector2(0.22, 0.22), 0.055, BRASS, Vector3(PI / 2, 0, 0), 12)
-	_box(clay, Vector3(0, -0.52, 0.14), Vector3(0.3, 0.26, 0.24), BRASS)
+	clay.hoop(Vector3(0, -0.22, 0.14), Vector2(0.44, 0.44), 0.055, BRASS, Vector3.ZERO, 12)
+	_box(clay, Vector3(0, -0.50, 0.14), Vector3(0.3, 0.34, 0.24), BRASS)
 	_roll(clay, Vector3(0, -1.65, 0.22), 1.1, 0.44, BRASS, 2, 20)
+	_bar(clay, Vector3(0.8, -1.1, 0.22), Vector3(1.2, -0.86, 0.22), 0.08, BRASS, 6)
 	_roll(clay, Vector3(0, -1.65, 0.30), 0.93, 0.32, PAPER, 2, 20)
 
 
@@ -339,7 +338,7 @@ static func _tubes(clay: StoryClay) -> void:
 		_bar(clay, Vector3(x, 7.0, 0.5), Vector3(x, 0.0, 0.5), 0.26, BRASS, 8)
 		_bar(clay, Vector3(x, 7.0, 0.0), Vector3(x, 7.0, 0.7), 0.4, BRASS, 8)
 		_bar(clay, Vector3(x, -0.05, 0.4), Vector3(x, -0.3, 1.6), 0.26, BRASS, 8)
-		clay.tube([Vector3(x, -0.3, 1.5), Vector3(x, -0.3, 2.2)], [0.35, 0.76], BRASS, 12)
+		clay.tube([Vector3(x, -0.3, 1.4), Vector3(x, -0.3, 1.72)], [0.35, 0.76], BRASS, 12)
 		_roll(clay, Vector3(x, -0.3, 2.19), 0.55, 0.06, INK, 2, 12)
 		clay.ball(Vector3(x + 0.85, -1.35, 0.5), Vector3(0.66, 0.66, 0.6), FLOORS[i], Vector3.ZERO, 8)
 
@@ -349,9 +348,9 @@ static func _port(clay: StoryClay) -> void:
 	_roll(clay, Vector3(0, 0, 1.2), 0.42, 2.2, BRASS, 2, 10)
 	clay.ball(Vector3(0, 0, 2.0), Vector3(1.3, 1.3, 1.3), BRASS, Vector3.ZERO, 10)
 	_bar(clay, Vector3(0, 0, 2.0), Vector3(0, -0.3, 2.9), 0.3, BRASS)
-	_bar(clay, Vector3(0, -0.1, 2.85), Vector3(0, -1.75, 2.85), 0.36, BRASS)
+	_bar(clay, Vector3(0, -0.1, 2.85), Vector3(0, -1.4, 2.85), 0.36, BRASS)
 	_bar(clay, Vector3(0, 0, 2.0), Vector3(0, 1.5, 2.0), 0.17, BRASS)
-	clay.hoop(Vector3(0, 1.4, 2.0), Vector2(0.88, 0.88), 0.17, RUST, Vector3.ZERO, 14)
+	clay.hoop(Vector3(0, 1.4, 2.0), Vector2(1.76, 1.76), 0.17, RUST, Vector3(PI / 2, 0, 0), 14)
 	_box(clay, Vector3(0, 1.4, 2.0), Vector3(1.7, 0.2, 0.24), RUST)
 	_box(clay, Vector3(0, 1.4, 2.0), Vector3(0.24, 0.2, 1.7), RUST)
 
@@ -359,7 +358,7 @@ static func _port(clay: StoryClay) -> void:
 static func _gauge(clay: StoryClay, part: String) -> void:
 	if part == "needle":
 		_box(clay, Vector3(0, 0.5, 0.64), Vector3(0.14, 1.7, 0.08), RED)
-		_roll(clay, Vector3(0, 0, 0.66), 0.18, 0.16, BRASS, 2, 8)
+		_roll(clay, Vector3(0, 0, 0.62), 0.18, 0.24, BRASS, 2, 8)
 		return
 	_roll(clay, Vector3(0, 0, 0.25), 2.35, 0.5, BRASS, 2, 22)
 	_roll(clay, Vector3(0, 0, 0.35), 1.85, 0.42, PAPER, 2, 22)
@@ -398,7 +397,7 @@ static func _landing(clay: StoryClay, part: String) -> void:
 	_box(clay, Vector3(0, 10.3, -0.95), Vector3(12.2, 20.6, 0.2), Color("#c98b63"))
 	for side: float in NpcFigure.SIDES:
 		_box(clay, Vector3(side * 8.7, 10.5, 0.6), Vector3(5.2, 21.0, 2.6), PLUM)
-		_bar(clay, Vector3(side * 11.15, 0, 1.6), Vector3(side * 11.15, 20.6, 1.6), 0.6, BRASS)
+		_bar(clay, Vector3(side * 11.15, 0.42, 1.6), Vector3(side * 11.15, 20.6, 1.6), 0.6, BRASS)
 	var hood: Array = []
 	for i: int in 9:
 		hood.append(Vector3(cos(PI * i / 8) * 9.6, 21.0 + sin(PI * i / 8) * 7.0, 0.6))
