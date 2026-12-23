@@ -322,10 +322,15 @@ func _go_elevator() -> void:
 	if _crawl_problem() != "":
 		_hud.push_log("ELEVATOR: " + _crawl_problem())
 		return
+	_prepare_elevator()
+	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+
+
+## What coming back out needs: the rover left as it is, and the air call as it last was.
+func _prepare_elevator() -> void:
 	_told_at_door = [_told_air_step, _told_warn]
 	_rover.keep_parked_on_exit = true
 	WalkAreaScene.begin(ElevatorRooms.LOBBY_ID, _rover.global_transform)
-	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 
 func _taken_today() -> Array:

@@ -65,15 +65,98 @@ func test_the_door_stands_clear_against_the_north_wall_in_every_plan() -> String
 	return "" if seen.size() == VallesDepth.HUB_PLANS.size() else "Fifty seeds did not give every plan: %s" % [seen.keys()]
 
 
+func test_no_rock_stands_in_front_of_the_door() -> String:
+	for variant: int in VallesDepth.HUB_PLANS.size():
+		var problem: String = _in_hub(variant, _rock_problem)
+		if problem != "":
+			return "Plan %d: %s" % [variant, problem]
+	return ""
+
+
+func _rock_problem() -> String:
+	var door: Vector3 = ElevatorDoor.hub_position()
+	var north: float = door.z - TunnelRock.CELL_M / 2.0
+	var leaf: float = north + ElevatorDoor.DEEP_M / 2.0 + ElevatorDoor.LEAF_Z_M - 0.05
+	if leaf <= north + VallesLook.WALL_OFFSET_M:
+		return "The canyon wall steps out in front of the leaves."
+	var wide := Basis.from_scale(Vector3(3.4, 4.0, 1.9))
+	var behind := Transform3D(wide, Vector3(door.x + 2.5, 1.0, north - 0.75))
+	if not is_equal_approx(ElevatorDoor.rock_behind(behind).origin.z, behind.origin.z - ElevatorDoor.ROCK_BACK_M):
+		return "The rock behind the door stands back."
+	for at: Vector3 in [Vector3(door.x + 6.0, 1.0, north - 0.75), Vector3(door.x, 0.0, north + 0.75)]:
+		if ElevatorDoor.rock_behind(Transform3D(wide, at)).origin != at:
+			return "The rock beside the door and the floor stay where they were."
+	return ""
+
+
 func test_the_nearer_prompt_wins_between_the_sign_and_the_door() -> String:
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	return _in_hub(2, func() -> String:
+		var hub: Node = _hub_scene()
+		var problem: String = _prompt_problem(hub)
+		hub.free()
+		return problem
+	)
+
+
+func test_in_at_the_door_and_out_again_with_the_rover_as_it_was() -> String:
+	for variant: int in VallesDepth.HUB_PLANS.size():
+		var problem: String = _in_hub(variant, _trip_problem)
+		if problem != "":
+			return "Plan %d: %s" % [variant, problem]
+	return ""
+
+
+func _trip_problem() -> String:
+	var me: String = GameState.local_player_id
+	GameState.player_places[me] = [VALLES, 0]
+	GameState.cold_since[me] = GameClock.elapsed_days - 2.5 * HOUR
+	var hub: Node = _hub_scene()
+	var parked := Transform3D(Basis(Vector3.UP, 0.4), ElevatorDoor.hub_position())
+	hub._rover.global_transform = parked
+	hub._tell_air()
+	var told: int = hub._told_air_step
+	var target: Dictionary = { "kind": "elevator", "id": "" }
+	WalkAreaScene.area_id = ""
+	hub._rover._speed_mps = 2.0
+	hub._use_hub(target)
+	var problem: String = ""
+	if WalkAreaScene.area_id != "" or hub._hub_verb(target) != "" or not str(hub._hud._log_lines[-1]).contains("Park the rover first"):
+		problem = "A rolling rover must be parked first."
+	hub._rover._speed_mps = 0.0
+	hub._prepare_elevator()
+	if WalkAreaScene.area_id != ElevatorRooms.LOBBY_ID or not hub._rover.keep_parked_on_exit:
+		problem = "The door leads into the lobby and the rover stays parked."
+	hub.free()
+	if problem != "" or told <= 0:
+		return problem if problem != "" else "Setup: some air is used."
+	# The lobby's way out loads this scene again.
+	hub = _hub_scene()
+	var lines: int = hub._hud._log_lines.size()
+	hub._tell_air()
+	if not hub._rover.global_transform.is_equal_approx(parked):
+		problem = "Out of the door the rover is where it was left."
+	elif hub._told_air_step != told or hub._hud._log_lines.size() != lines:
+		problem = "The air already told is not told again."
+	hub.free()
+	return problem
+
+
+func _hub_scene() -> Node:
+	var scene: Node = (load(SceneSwitcher.VALLES_SCENE) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	return scene
+
+
+## Runs `check` in a world whose canyon has the outline `variant`, then puts everything back.
+func _in_hub(variant: int, check: Callable) -> String:
 	var held: Dictionary = {}
-	for key: String in ["camps_open", "world_seed", "rover_zone", "rover_depth", "player_places", "rover_transforms"]:
+	for key: String in ["camps_open", "world_seed", "rover_zone", "rover_depth", "player_places", "rover_transforms", "cold_since"]:
 		var value: Variant = GameState.get(key)
 		held[key] = value.duplicate(true) if value is Array or value is Dictionary else value
-	var held_local: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout.duplicate(true), ZoneDepth.arrive_pending]
+	var held_local: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout.duplicate(true),
+		ZoneDepth.arrive_pending, ZoneDepth.arrive_at, ZoneDepth.arrive_from, WalkAreaScene.area_id, WalkAreaScene.arrive_cell]
 	var world_seed: int = 0
-	while ZoneDepth.hub_variant(VALLES, world_seed) != 2:
+	while ZoneDepth.hub_variant(VALLES, world_seed) != variant:
 		world_seed += 1
 	GameState.world_seed = world_seed
 	GameState.rover_zone = VALLES
@@ -83,11 +166,7 @@ func test_the_nearer_prompt_wins_between_the_sign_and_the_door() -> String:
 	ZoneDepth.local_zone = VALLES
 	ZoneDepth.local_depth = 0
 	ZoneDepth.local_layout = {}
-	var scene: Node = (load(SceneSwitcher.VALLES_SCENE) as PackedScene).instantiate()
-	tree.root.add_child(scene)
-	var problem: String = _prompt_problem(scene)
-	tree.root.remove_child(scene)
-	scene.free()
+	var problem: String = check.call()
 	for key: String in held:
 		var now: Variant = GameState.get(key)
 		if now is Array or now is Dictionary:
@@ -98,6 +177,10 @@ func test_the_nearer_prompt_wins_between_the_sign_and_the_door() -> String:
 	ZoneDepth.local_depth = held_local[1]
 	ZoneDepth.local_layout = held_local[2]
 	ZoneDepth.arrive_pending = held_local[3]
+	ZoneDepth.arrive_at = held_local[4]
+	ZoneDepth.arrive_from = held_local[5]
+	WalkAreaScene.area_id = held_local[6]
+	WalkAreaScene.arrive_cell = held_local[7]
 	return problem
 
 
