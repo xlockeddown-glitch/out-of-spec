@@ -197,6 +197,14 @@ func _pucker_floors(farm: Node) -> String:
 				return "Fan 9 is missing at %s %s." % [mark, home]
 			if not view._features.has("blue_fan") or (home != "" and not view._features.has(feature)) or (mark == "q7" and not view._features.has("umbrellas")):
 				return "Missing lake parts at %s %s." % [mark, home]
+			var ring := lake.find_child("FloatRing", true, false) as PuckerProps
+			if (ring != null) != (mark == "q7"):
+				return "Wrong float ring at %s %s." % [mark, home]
+			if ring != null:
+				var meshes: Array[Array] = []
+				_collect(ring, meshes)
+				if meshes.is_empty() or ring.global_basis.y.is_equal_approx(Vector3.UP):
+					return "The sweep needs the tilted ring by the dock."
 			var floors: Dictionary[Vector2i, Array] = _floors(farm, PuckerLake.BOUNDS)
 			var saw_lake: bool = false
 			for levels: Array in floors.values():

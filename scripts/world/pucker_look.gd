@@ -76,6 +76,7 @@ const REFUGE_M: float = 1.2
 const REFUGE_RING_M: float = 1.45
 const REFUGE_FLOATS: int = 14
 const DOCK_AT := Vector2(85.55, -88.7)
+const RING_AT := Vector2(84.55, -84.9)
 const DOCK_UP_M: float = -0.45
 const UMBRELLAS_AT: Array[Vector2] = [Vector2(98.9, -84.2), Vector2(102.0, -86.5)]
 const LILIES_AT: Array[Vector2] = [Vector2(97.5, -97.0), Vector2(85.8, -86.1)]
@@ -1898,6 +1899,9 @@ class View extends Node3D:
 	## From the shore out over deep water, on piles that reach the bed.
 	func _add_dock(holder: Node3D) -> void:
 		_raise(holder, "dock", PuckerLook.on_water(DOCK_AT, DOCK_UP_M), -PI * 0.5, Vector3(1.7, 1.2, 6.1))
+		# Carried down with the dock. The lower rim rests in the sand.
+		var ring := _raise(holder, "float_ring", PuckerLook.on_ground(RING_AT) - Vector3.UP * 0.045, 0.0)
+		ring.rotation = Vector3(-0.11, 0.0, -0.08)
 		var pieces: Array[Array] = []
 		for x: float in [-0.5, 2.4]:
 			for z: float in [-0.65, 0.65]:
