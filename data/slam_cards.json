@@ -1,5 +1,5 @@
 {
-  "_note": "First meetings in Ta-Dah, slice 428. Every word is a [PLACEHOLDER]. Bunting, Otto and Fizz stand in town; only people marked for later have no figure there yet.",
+  "_note": "First meetings in Ta-Dah, slice 428. Every word is a [PLACEHOLDER]. Bunting, Otto, Fizz and BIG LOUD (scripts/world/big_loud.gd) are in town; anyone marked later has no figure there yet.",
   "cards": [
     {
       "id": "bunting",
@@ -18,7 +18,6 @@
     },
     {
       "id": "big_loud",
-      "later": true,
       "name": "BIG LOUD",
       "line": "[PLACEHOLDER] Known for: Loud. Allegedly."
     }
