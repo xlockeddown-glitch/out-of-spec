@@ -176,14 +176,14 @@ func test_a_guest_buries_and_the_host_reads() -> String:
 		if not _enter(guest):
 			return "Setup: the guest must get in."
 		_go(guest, "bench")
-		var buried: Variant = _ask(guest, &"burrow_probe", ["bury", 0, 10])
+		var buried: Variant = _ask(guest, &"burrow_probe", ["bury", 0, 10, 0])
 		if not (buried is Dictionary and buried.get("ok", false)) or not _sent(farm, copy) \
 				or copy.burrow_end_state["probes"][0].get("depth") != 10:
 			return "Both should see the lead the guest buried: %s, %s." % [buried, copy.burrow_end_state]
 		GameClock.elapsed_days += 1.0
 		var at: Vector3 = WalkArea.get_area(BurrowEnd.ID).cell_to_world(BurrowEnd.CELLS["bench"])
 		_host_walkers().area_moved(BurrowEnd.ID, at, 0.0, 0.0)
-		var read: Variant = _ask(_host_end, &"burrow_probe", ["read", 0, 0])
+		var read: Variant = _ask(_host_end, &"burrow_probe", ["read", 0, 0, 0])
 		if not (read is Dictionary and read.get("ok", false)) or not _sent(farm, copy) \
 				or not copy.burrow_end_state["records"].has("10"):
 			return "Both should see the reading the host took: %s, %s." % [read, copy.burrow_end_state]
@@ -222,6 +222,35 @@ func test_the_same_wrong_bed_twice_at_once_costs_one_hour() -> String:
 		return "")
 
 
+## The friend's bury is on the host, but not on the guest's page yet.
+func test_a_friends_bury_not_seen_yet_is_not_moved() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		farm.burrow_end_state = SoilTest.new()._book("met")
+		if not _enter(guest) or not _sent(farm, copy):
+			return "Setup: the guest must get in."
+		_go(guest, "bench")
+		var at: Vector3 = WalkArea.get_area(BurrowEnd.ID).cell_to_world(BurrowEnd.CELLS["bench"])
+		_host_walkers().area_moved(BurrowEnd.ID, at, 0.0, 0.0)
+		var theirs: Variant = _ask(_host_end, &"burrow_probe", ["bury", 0, 40, 0])
+		if not (theirs is Dictionary and theirs["ok"]) or not copy.burrow_end_state["probes"][0].is_empty():
+			return "Setup: buried, and the guest does not know: %s, %s." % [theirs, copy.burrow_end_state]
+		var before: Dictionary = farm.burrow_end_state.duplicate(true)
+		var press: Array = ["bury", 0, 20, BurrowSoil.depth_of(copy.burrow_end_state["probes"][0])]
+		if not _refused(_ask(guest, &"burrow_probe", press), "probe/changed") or farm.burrow_end_state != before:
+			return "The unseen lead was moved: %s." % farm.burrow_end_state
+		for strange: Variant in [-40, 1 << 62, "40", 40.0, null]:
+			var answer: Variant = _ask(guest, &"burrow_probe", ["bury", 0, 20, strange])
+			if (answer is Dictionary and answer.get("ok", false)) or farm.burrow_end_state != before:
+				return "%s was taken for a depth: %s." % [strange, answer]
+		if not _sent(farm, copy):
+			return "The friend's lead did not reach the guest."
+		press[3] = BurrowSoil.depth_of(copy.burrow_end_state["probes"][0])
+		var moved: Variant = _ask(guest, &"burrow_probe", press)
+		return "" if press[3] == 40 and moved is Dictionary and moved["ok"] and farm.burrow_end_state["probes"][0]["depth"] == 20 \
+			else "Seen, it can be moved: %s." % [moved])
+
+
 func test_two_guests_on_one_lead_at_once() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		farm.burrow_end_state = SoilTest.new()._book("met")
@@ -235,14 +264,14 @@ func test_two_guests_on_one_lead_at_once() -> String:
 			_go(end, "bench")
 		var probes: Array = farm.burrow_end_state["probes"]
 		var records: Dictionary = farm.burrow_end_state["records"]
-		for job: Array in [["read", 0, 0], ["bury", 0, 40]]:
+		for job: Array in [["read", 0, 0, 0], ["bury", 0, 40, 30]]:
 			probes[0] = { "depth": 30, "from": GameClock.elapsed_days - 1.0 }
 			records.clear()
 			FarmCommands.guest = true
 			_refill()
 			var one: Array = _request(guest, &"burrow_probe", job)
 			_refill()
-			var two: Array = _request(other, &"burrow_probe", ["read", 0, 0])
+			var two: Array = _request(other, &"burrow_probe", ["read", 0, 0, 0])
 			FarmCommands.guest = false
 			if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
 				return "An answer is missing: %s, %s." % [one, two]
@@ -252,12 +281,13 @@ func test_two_guests_on_one_lead_at_once() -> String:
 						or records.keys() != ["30"] or not probes[0].is_empty():
 					return "One reads the lead and one finds it out: %s" % said
 				continue
-			# Whoever is first, the lead ends in its new hole. The reading was taken before that, or not at all.
-			if not one[0]["ok"] or probes[0] != { "depth": 40, "from": GameClock.elapsed_days }:
-				return "The lead should be buried anew: %s" % said
-			var late: bool = two[0]["line"] == BurrowCase.line("probe/wait") % 24
-			if two[0]["ok"] == late or records.keys() != ([] if late else ["30"]):
-				return "The read comes before the move, or has a day to wait: %s" % said
+			# The bury first: the read has a day to wait. The read first: the lead is not where the other saw it.
+			if one[0]["ok"]:
+				if probes[0] != { "depth": 40, "from": GameClock.elapsed_days } or not records.is_empty() \
+						or two[0]["ok"] or two[0]["line"] != BurrowCase.line("probe/wait") % 24:
+					return "After the move the read must wait: %s" % said
+			elif not _refused(one[0], "probe/changed") or not two[0]["ok"] or records.keys() != ["30"] or not probes[0].is_empty():
+				return "After the read the move is refused: %s" % said
 		return "" if _sent(farm, guest.commands.state) and _sent(farm, other.commands.state) else "Both guests should have the host's book.")
 
 
@@ -355,7 +385,7 @@ func test_a_guest_in_the_wrong_place_is_refused() -> String:
 		var start: float = GameClock.elapsed_days
 		var bed: Array = ["curlyhair", 30, 32, 24]
 		_walk(_id(guest), BurrowCase.HATCH_AT)
-		if not _refused(_ask(guest, &"burrow_bed", bed), "not_inside") or not _refused(_ask(guest, &"burrow_probe", ["bury", 0, 30]), "not_inside"):
+		if not _refused(_ask(guest, &"burrow_bed", bed), "not_inside") or not _refused(_ask(guest, &"burrow_probe", ["bury", 0, 30, 0]), "not_inside"):
 			return "At the door nothing is dug or buried."
 		if not _enter(guest):
 			return "Setup: the guest must get in."
@@ -363,7 +393,7 @@ func test_a_guest_in_the_wrong_place_is_refused() -> String:
 		if not _refused(_ask(guest, &"burrow_bed", bed), "too_far_bays"):
 			return "The beds are not dug from the bench."
 		_go(guest, "bays")
-		if not _refused(_ask(guest, &"burrow_probe", ["bury", 0, 30]), "too_far_bench"):
+		if not _refused(_ask(guest, &"burrow_probe", ["bury", 0, 30, 0]), "too_far_bench"):
 			return "The leads are not buried from the beds."
 		_host_walkers().in_area[_id(guest)]["area"] = QuietHouse.ID
 		if not _refused(_ask(guest, &"burrow_bed", bed), "not_inside"):
@@ -389,9 +419,9 @@ func test_a_late_guest_has_it_all_and_can_finish() -> String:
 		if not _enter(late):
 			return "The late guest can't go in."
 		_go(late, "bench")
-		_ask(late, &"burrow_probe", ["bury", 1, 40])
+		_ask(late, &"burrow_probe", ["bury", 1, 40, 0])
 		GameClock.elapsed_days += 1.0
-		var read: Variant = _ask(late, &"burrow_probe", ["read", 1, 0])
+		var read: Variant = _ask(late, &"burrow_probe", ["read", 1, 0, 0])
 		_go(late, "bays")
 		var vent: Dictionary = soil._bed("basalt_thermal_vent")
 		var dug: Variant = _ask(late, &"burrow_bed", ["basalt_thermal_vent", vent["depth"], vent["water"], vent["pipe"]])

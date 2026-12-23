@@ -77,11 +77,9 @@ var _hours: Array[int] = []
 ## The chosen bay's bed as last drawn, and the hint shown for it.
 var _seen_bed: Dictionary = {}
 var _hint: String = ""
-## The leads as last seen, and which of them a friend has placed since: the next press on one only says so.
-var _seen_leads: Array = []
-var _by_friend: Array[bool] = [false, false, false]
-## My newest bury, { lead, depth, answered }, until the farm shows it. A guest's farm can show it after the answer.
-var _my_bury: Dictionary = {}
+## The depth this player has knowingly seen each lead at, 0 when out. A friend's change alone never sets it:
+## the host compares it, so the first bury after such a change is refused free.
+var _seen: Array[int] = [0, 0, 0]
 
 
 static func line(key: String) -> String:
@@ -150,7 +148,8 @@ func _ready() -> void:
 	_sound.volume_db = SOUND_DB
 	add_child(_sound)
 	_fit()
-	_seen_leads = (GameState.burrow_end_state["probes"] as Array).duplicate(true)
+	for lead: int in BurrowSoil.LEADS:
+		_seen[lead] = _depth_now(lead)
 	_show_hint()
 	_refresh()
 
@@ -325,25 +324,7 @@ func _changed() -> void:
 	# A friend dug the bay I look at: the old bed's hint goes, any other answer stays unless there is a new hint.
 	if station == BAYS and _bed_there() != _seen_bed and (_hint_there() != "" or _message.text == _hint):
 		_show_hint()
-	_see_leads()
-	# The host sends in order, so whatever comes after its answer has my bury in it.
-	if _my_bury.get("answered", false):
-		_my_bury = {}
 	_refresh()
-
-
-## Marks each lead that somebody else has put in or moved.
-func _see_leads() -> void:
-	var probes: Array = GameState.burrow_end_state["probes"]
-	for lead: int in BurrowSoil.LEADS:
-		var probe: Dictionary = probes[lead]
-		if probe == _seen_leads[lead]:
-			continue
-		_seen_leads[lead] = probe.duplicate()
-		var mine: bool = _my_bury.get("lead", -1) == lead and _my_bury["depth"] == probe.get("depth")
-		_by_friend[lead] = not probe.is_empty() and not mine
-		if mine:
-			_my_bury = {}
 
 
 func _bed_there() -> Dictionary:
@@ -576,18 +557,23 @@ func _nudge(dial: String, by: int) -> void:
 
 
 func _bury(lead: int) -> void:
-	if _busy or _closing:
-		return
-	if _by_friend[lead]:
-		_by_friend[lead] = false
-		_message.text = PlayerText.glue(line("friends_lead"))
-		return
-	_my_bury = { "lead": lead, "depth": _bench_dial["depth"], "answered": false }
-	_ask(FarmCommands.request.bind(&"burrow_probe", ["bury", lead, _bench_dial["depth"]]))
+	_probe("bury", lead, _bench_dial["depth"], _seen[lead])
 
 
 func _read(lead: int) -> void:
-	_ask(FarmCommands.request.bind(&"burrow_probe", ["read", lead, 0]))
+	_probe("read", lead, 0, 0)
+
+
+func _probe(job: String, lead: int, depth: int, seen: int) -> void:
+	var answer: Variant = await _ask(FarmCommands.request.bind(&"burrow_probe", [job, lead, depth, seen]))
+	# Not sent, or no answer: nothing was learned about the lead.
+	if not answer is Dictionary or WellUI.said_by(answer) in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]:
+		return
+	_seen[lead] = depth if answer.get("ok", false) else _depth_now(lead)
+
+
+func _depth_now(lead: int) -> int:
+	return BurrowSoil.depth_of(GameState.burrow_end_state["probes"][lead])
 
 
 func _dig() -> void:
@@ -623,10 +609,10 @@ func _watch() -> void:
 		room.watch(kind)
 
 
-## The buttons wait while the host answers.
-func _ask(request: Callable) -> void:
+## The buttons wait while the host answers. Gives the answer, or null.
+func _ask(request: Callable) -> Variant:
 	if _busy or _closing:
-		return
+		return null
 	_busy = true
 	if station == BAYS:
 		_home_box.custom_minimum_size.y = _home_box.size.y
@@ -634,24 +620,17 @@ func _ask(request: Callable) -> void:
 		button.disabled = true
 	var answer: Variant = await request.call()
 	if _closing or not is_inside_tree():
-		return
+		return null
 	_busy = false
 	_company = kind if answer is Dictionary and answer.get("sound") == BurrowHomes.COMPANY_SOUND else ""
-	var said: String = WellUI.said_by(answer)
-	_message.text = PlayerText.glue(said)
-	_see_leads()
-	if not _my_bury.is_empty():
-		# With no answer from the host, the bury may still show up later.
-		_my_bury["answered"] = said not in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]
-		if answer is Dictionary and answer.get("ok", false):
-			# The farm still shows what was there before mine.
-			_by_friend[_my_bury["lead"]] = false
+	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	_seen_bed = _bed_there().duplicate()
 	_hint = _hint_there()
 	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
 		_sound.stream = SOUNDS[answer.sound]
 		_sound.play()
 	_refresh()
+	return answer
 
 
 func _input(event: InputEvent) -> void:

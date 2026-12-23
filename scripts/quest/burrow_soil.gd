@@ -115,8 +115,8 @@ static func _reply(ok: bool, text: String, sound: String = "") -> Dictionary:
 # --- The probes ------------------------------------------------------------------------------
 
 ## Host: "bury" puts `lead` in at `depth`; "read" takes its record once a day has gone, and `depth`
-## then counts for nothing. Neither moves the clock.
-static func do_probe(farm: Node, who: String, job: String, lead: int, depth: int) -> Dictionary:
+## and `seen` then count for nothing. Neither moves the clock.
+static func do_probe(farm: Node, who: String, job: String, lead: int, depth: int, seen: int) -> Dictionary:
 	var why: String = _guard(farm, who, STATIONS["probe"])
 	if why == "" and BurrowCase.ORDER.find(farm.burrow_end_stage) < BurrowCase.ORDER.find("met"):
 		why = BurrowCase.line("not_yet")
@@ -126,16 +126,21 @@ static func do_probe(farm: Node, who: String, job: String, lead: int, depth: int
 		return _reply(false, why)
 	match job:
 		"bury":
-			return _bury(farm, lead, depth)
+			return _bury(farm, lead, depth, seen)
 		"read":
 			return _read(farm, lead)
 	return _reply(false, BurrowCase.line("bad_job"))
 
 
-static func _bury(farm: Node, lead: int, depth: int) -> Dictionary:
-	if not is_depth(depth):
+## `seen` is the depth the player last saw this lead at, 0 when out. If it is elsewhere now, nothing is done:
+## a friend may have put it there since, and a move starts its day over. Asked before "same" and "taken",
+## which speak of the leads as they are now.
+static func _bury(farm: Node, lead: int, depth: int, seen: int) -> Dictionary:
+	if not is_depth(depth) or (seen != 0 and not is_depth(seen)):
 		return _reply(false, BurrowCase.line("probe/bad"))
 	var probes: Array = farm.burrow_end_state["probes"]
+	if depth_of(probes[lead]) != seen:
+		return _reply(false, BurrowCase.line("probe/changed"))
 	for other: int in LEADS:
 		if (probes[other] as Dictionary).get("depth", 0) == depth:
 			# Its own depth too, so that a second press does not start the day over.
@@ -144,6 +149,11 @@ static func _bury(farm: Node, lead: int, depth: int) -> Dictionary:
 	probes[lead] = { "depth": depth, "from": GameClock.elapsed_days }
 	farm.burrow_end_changed.emit()
 	return _reply(true, BurrowCase.line("probe/moved" if moved else "probe/in") % depth, "page")
+
+
+## Where a lead is, 0 when it is out.
+static func depth_of(probe: Dictionary) -> int:
+	return probe.get("depth", 0)
 
 
 ## Whole hours left of a buried lead's day: 0 when it can be read.
