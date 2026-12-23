@@ -513,5 +513,8 @@ func test_two_friends_read_different_plates_and_all_count() -> String:
 		var late: Node = _net._join()
 		if late == null or late.commands.state.elevator_state.stops != farm.elevator_state.stops:
 			return "A late guest should have every stop."
-		return "" if _net._both(func() -> bool: return two.commands.state.elevator_state == farm.elevator_state) else "The guest's book differs."
+		# What the host did itself goes out with the next tick.
+		_net._now += 1000000
+		_net._host_sync.tick(_net._now)
+		return "" if _net._both(func() -> bool: return two.commands.state.elevator_state == farm.elevator_state) else "The guest's book differs: %s, not %s." % [two.commands.state.elevator_state, farm.elevator_state]
 	)

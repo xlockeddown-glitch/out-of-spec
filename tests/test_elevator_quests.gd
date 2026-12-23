@@ -153,7 +153,7 @@ func test_both_quests_by_commands_on_a_new_farm() -> String:
 		_morning()
 		if not _taken(UP) or _taken(FLOOR):
 			return "Lab 12 should bring Going Up alone."
-		if not GameState.phone_log.any(func(line: String) -> bool: return line.contains("Orin") and line.contains("Going Up")):
+		if not GameState.phone_log.any(func(line: String) -> bool: return line.begins_with("ORIN: ") and line.contains("Going Up")):
 			return "Orin should have phoned: %s." % [GameState.phone_log.slice(-3)]
 		_look(LOBBY, "gate")
 		if GameState.elevator_stage != "called" or "door" not in _steps(UP):
@@ -175,10 +175,11 @@ func test_both_quests_by_commands_on_a_new_farm() -> String:
 		_look(LOBBY, "tubes")
 		if GameState.lab_xp != xp or _points(UP) != 1:
 			return "Told twice, paid once."
+		_morning()  # The first audit pays lab XP of its own.
 		GameState.lab_xp = GameState.xp_for_level(15)
 		_morning()
-		if _taken(FLOOR):
-			return "Not at lab 15."
+		if GameState.lab_level() != 15 or _taken(FLOOR):
+			return "Not at lab 15: level %d, %s." % [GameState.lab_level(), GameState.phone_log.slice(-4)]
 		GameState.lab_xp = GameState.xp_for_level(16)
 		_morning()
 		if not _taken(FLOOR) or _done(FLOOR):
