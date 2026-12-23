@@ -29,7 +29,38 @@ func test_one_picture_that_tiles() -> String:
 		seam = maxf(seam, absf(image.get_pixel(i, last).b - image.get_pixel(i, 0).b))
 	if seam > inside + 0.005:
 		return "The picture has a seam: %s against %s inside" % [seam, inside]
-	return "" if high - low > 0.3 else "The picture is flat: %s to %s" % [low, high]
+	if high - low <= 0.3:
+		return "The picture is flat: %s to %s" % [low, high]
+	# Nor the slopes, nor any smaller copy the far ground is drawn from.
+	for level: int in 4:
+		var small: Image = image if level == 0 else _smaller(image, level)
+		var problem: String = _seam(small)
+		if problem != "":
+			return "Copy %d %s" % [level, problem]
+	return ""
+
+
+## One mipmap level as a picture of its own.
+func _smaller(image: Image, level: int) -> Image:
+	var side: int = image.get_width() >> level
+	var from: int = image.get_mipmap_offset(level)
+	return Image.create_from_data(side, side, false, image.get_format(), image.get_data().slice(from, from + side * side * 4))
+
+
+func _seam(image: Image) -> String:
+	var last: int = image.get_width() - 1
+	for channel: int in 3:
+		var inside: float = 0.0
+		var seam: float = 0.0
+		for i: int in last + 1:
+			for j: int in last:
+				inside = maxf(inside, absf(image.get_pixel(j, i)[channel] - image.get_pixel(j + 1, i)[channel]))
+				inside = maxf(inside, absf(image.get_pixel(i, j)[channel] - image.get_pixel(i, j + 1)[channel]))
+			seam = maxf(seam, absf(image.get_pixel(last, i)[channel] - image.get_pixel(0, i)[channel]))
+			seam = maxf(seam, absf(image.get_pixel(i, last)[channel] - image.get_pixel(i, 0)[channel]))
+		if seam > inside + 0.005:
+			return "has a seam in channel %d: %s against %s inside" % [channel, seam, inside]
+	return ""
 
 
 func test_apron_hangs_from_the_edge_and_rolls() -> String:
@@ -84,3 +115,47 @@ func test_walls_are_marked_and_hills_are_not() -> String:
 	ground.free()
 	GameState.dug = saved
 	return fail
+
+
+## A hole dug later puts the wall marks into the drawn ground as well, on both sides of a square's edge,
+## and the ground one walks on is the ground that is drawn.
+func test_a_new_hole_marks_the_drawn_ground() -> String:
+	var ground := TerrainGround.new()
+	ground._ready()
+	var before: float = _highest_mark(ground)
+	var dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	dug[Vector2i(17, 14)] = 1
+	ground.show_dug(dug)
+	var fail: String = ""
+	if ground.cute and (before > 0.3 or _highest_mark(ground) < 0.9):
+		fail = "The new hole's sides carry no mark: %s, and %s before" % [_highest_mark(ground), before]
+	if not ground.cute and before >= 0.0:
+		fail = "The plain look carries wall marks"
+	var seen: Dictionary[Vector2i, Vector2] = {}
+	for chunk: Vector2i in ground._chunks:
+		var arrays: Array = ground._chunks[chunk].mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for n: int in points.size():
+			var at := Vector2i(roundi(points[n].x), roundi(points[n].z))
+			var mark: float = arrays[Mesh.ARRAY_TEX_UV2][n].x if ground.cute else 0.0
+			var here := Vector2(points[n].y, mark)
+			if fail == "" and not seen.get(at, here).is_equal_approx(here):
+				fail = "Two squares disagree at %s: %s and %s" % [at, seen[at], here]
+			if fail == "" and absf(points[n].y - ground._shape.map_data[ground._index(at.x, at.y)]) > 0.001:
+				fail = "Drawn and walked ground differ at %s" % at
+			seen[at] = here
+	ground.free()
+	return fail
+
+
+## The strongest mark by the hole, or -1 without any.
+func _highest_mark(ground: TerrainGround) -> float:
+	var arrays: Array = ground._chunks[ground._chunk_of(Vector2i(34, 28))].mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_TEX_UV2] == null:
+		return -1.0
+	var most: float = 0.0
+	for n: int in arrays[Mesh.ARRAY_VERTEX].size():
+		var at: Vector3 = arrays[Mesh.ARRAY_VERTEX][n]
+		if at.x >= 33.0 and at.x <= 37.0 and at.z >= 27.0 and at.z <= 31.0:
+			most = maxf(most, arrays[Mesh.ARRAY_TEX_UV2][n].x)
+	return most

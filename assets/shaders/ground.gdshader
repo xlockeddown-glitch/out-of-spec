@@ -242,6 +242,7 @@ vec3 leaned(vec3 up, vec2 slope) {
 }
 
 // Layers of rock that melt into each other, for banks and pit walls.
+// The cute look does without band_3, the darkest: band_1 counts twice.
 vec3 layer_colour(float id) {
 	float pick = hash(id) * 4.0;
 	return pick < 1.0 ? band_1.rgb : pick < 2.0 ? band_2.rgb : pick < 3.0 ? band_1.rgb : band_4.rgb;
