@@ -577,7 +577,7 @@ func _find_all(farm: Node, player: String) -> void:
 
 
 ## What the player sees at each text size: each row's words stay inside the row, clear of the
-## row below, and on their own page. Measured as laid out, not only by the least size.
+## row below and the page keys, and on their own page. Measured as laid out, not only by the least size.
 func test_no_row_runs_over_on_any_page_at_any_text_size() -> String:
 	return await _on_a_new_farm(func() -> String:
 		var root: Window = _tree().root
@@ -616,8 +616,8 @@ func _check_rows(book: NotebookUI, where: String, problems: Array[String]) -> vo
 	for row: Control in book._rows:
 		var side: int = 0 if row.position.x < NotebookPaper.page_at(1).x else 1
 		var leaf := Rect2(NotebookPaper.page_at(side), NotebookPaper.PAGE)
-		# The top of the next row's name, or the foot of the page.
-		var below: float = leaf.end.y
+		# The top of the next row's name, or of the page keys and the number at the foot.
+		var below: float = minf(minf(book._back_button.position.y, book._on_button.position.y), book._number.position.y)
 		for other: Control in book._rows:
 			if is_equal_approx(other.position.x, row.position.x) and other.position.y > row.position.y:
 				below = minf(below, other.position.y + (other.get_node("Name") as Control).position.y)

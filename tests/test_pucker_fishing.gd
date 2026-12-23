@@ -579,12 +579,21 @@ func test_the_fish_on_the_line_stays_when_the_lake_changes() -> String:
 			if not id in Fishing.eligible(LAKE, 99, Fishing.water(gs, ME, LAKE)):
 				problems.append("%s should bite at %s." % [id, marks[0]])
 			var rolled: String = gs._fish_bites[ME]["species"]
-			for fish: String in [rolled, id]:
+			for forced: bool in [false, true]:
+				var fish: String = id if forced else rolled
+				# On the line before the lake changes. The rolled fish keeps its own bite.
+				if forced:
+					gs.pucker_state["mark"] = marks[0]
+					gs._fish_bites[ME] = {"ok": true, "spot": LAKE, "species": id, "t": Time.get_ticks_msec()}
 				gs.pucker_state["mark"] = marks[1]
-				if fish == id and id in Fishing.eligible(LAKE, 99, Fishing.water(gs, ME, LAKE)):
+				gs.pucker_changed.emit()
+				if forced and id in Fishing.eligible(LAKE, 99, Fishing.water(gs, ME, LAKE)):
 					problems.append("%s should not bite at %s." % [id, marks[1]])
 				var before: int = int(Fishing.log_entry(gs, ME, fish).get("count", 0))
-				gs._fish_bites[ME] = {"ok": true, "spot": LAKE, "species": fish, "t": Time.get_ticks_msec() - Fishing.MIN_REEL_MSEC}
+				if not gs._fish_bites.has(ME):
+					problems.append("%s left the line when %s became %s." % [fish, marks[0], marks[1]])
+					continue
+				gs._fish_bites[ME]["t"] -= Fishing.MIN_REEL_MSEC
 				var got: Dictionary = gs.fish_reel(700, ME)
 				if not got.get("ok", false) or got.get("species") != fish or got["xp"] <= 0 or gs._fish_bites.has(ME):
 					problems.append("Cast %s at %s, reeled at %s: %s." % [fish, marks[0], marks[1], got])
