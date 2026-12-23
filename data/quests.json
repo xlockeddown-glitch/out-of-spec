@@ -1727,6 +1727,23 @@
           "check": "state_is", "state": "elevator_stage", "is": ["ordered", "measured", "agreed", "counted", "top"] }
       ],
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 90, "phone": "[PLACEHOLDER] I have my thermos back. Merritt says, \"They're numbered in the order I stopped.\" I have decided not to argue with that." }
+    },
+    {
+      "id": "someone_stays_down", "kind": "story", "giver": "orin", "title": "Someone Stays Down", "scope": "farm",
+      "gates": { "lab_level": 20, "quest_done": "floor_by_floor" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] Merritt wants true heights, and a dust front is moving the air. There is a second barometer by the drum house.",
+      "steps": [
+        { "id": "fetch", "text": "[PLACEHOLDER] Fetch the second barometer from the rack by the drum house in the lobby.",
+          "check": "state_is", "state": "elevator_second", "is": ["fetched", "met"] },
+        { "id": "match", "text": "[PLACEHOLDER] Hang both barometers at the lobby port and say how far apart they read.",
+          "check": "state_is", "state": "elevator_second", "is": ["met"] },
+        { "id": "ports", "text": "[PLACEHOLDER] Read every floor and the lobby at most 5 minutes apart.",
+          "check": "state_is", "state": "elevator_five", "is": ["read"] },
+        { "id": "sheet", "text": "[PLACEHOLDER] File the five heights on the commissioning card in the lobby.",
+          "check": "state_is", "state": "elevator_stage", "is": ["measured", "agreed", "counted", "top"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 110, "phone": "[PLACEHOLDER] Merritt filed the sheet and ordered no plates. \"Paint takes a while to dry on some people.\"" }
     }
   ],
   "keepsakes": [

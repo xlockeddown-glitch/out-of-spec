@@ -15,6 +15,8 @@ var bell: ElevatorProps
 var landing: ElevatorProps
 var button: ElevatorProps
 var rack: ElevatorProps
+var second_barometer: ElevatorProps
+var recorder: ElevatorProps
 var _place: String
 var _card_on_gate: MeshInstance3D
 var _sound := AudioStreamPlayer.new()
@@ -180,6 +182,11 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 		car.gate(opened)
 	if rack != null:
 		rack.plates(int(state.weights) / ElevatorCase.PLATE_KG)
+	if second_barometer != null:
+		second_barometer.visible = state["second_at"] != ""
+	if recorder != null:
+		recorder.visible = state["second_at"] != ""
+		recorder.run(int(state["recorder_from"]) >= 0)
 	if inside:
 		shaft.height(ElevatorCase.car_height(trip, now))
 		lever.notch(ElevatorCase.PLACES.find(trip.to) if moving else 0)
@@ -256,6 +263,12 @@ func _tubes(at: Vector3) -> void:
 
 func _port(at: Vector3) -> void:
 	_piece(_thing("Port", at + Vector3.UP * 1.3), "port")
+	if _place == ElevatorCase.LOBBY:
+		second_barometer = _piece(_thing("SecondBarometer", at + Vector3(-0.45, 1.3, 0.0)), "barometer")
+		second_barometer.second(true)
+		second_barometer.visible = false
+		recorder = _piece(_thing("Recorder", at + Vector3(0.55, 0.0, 0.35)), "recorder")
+		recorder.visible = false
 
 
 func _gauge(at: Vector3) -> void:

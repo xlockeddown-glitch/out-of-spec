@@ -682,6 +682,21 @@ var elevator_book: String:
 			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.ORDER_MIN).is_empty():
 				return ""
 		return "read"
+## "" in the drum house, "fetched" once out, "met" once matched.
+var elevator_second: String:
+	get:
+		if elevator_state["matched"]:
+			return "met"
+		return "fetched" if elevator_state["second_at"] != "" else ""
+## "read" when every floor has a pair within SHEET_MIN, or from "measured" on.
+var elevator_five: String:
+	get:
+		if ElevatorCase.ORDER.find(elevator_stage) >= ElevatorCase.ORDER.find("measured"):
+			return "read"
+		for place: String in ElevatorCase.FLOORS:
+			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.SHEET_MIN).is_empty():
+				return ""
+		return "read"
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -19620,6 +19635,18 @@ func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID
 
 func elevator_answer(what: String, values: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorSheet.answer(self, player_id, what, values)
+
+
+func elevator_leave(how: String, seen: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.leave(self, player_id, how, seen)
+
+
+func elevator_match(pa: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.match_meters(self, player_id, pa)
+
+
+func elevator_tape(place: String, top_at: int, line: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.tape(self, player_id, place, top_at, line)
 
 
 ## One job in the Quiet House (slice 422).
