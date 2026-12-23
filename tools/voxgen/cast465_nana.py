@@ -112,7 +112,7 @@ def cardigan():
         x = np.full(11, LAP + s * .0115)
         c, n = OVER.at(x, y)
         nana.add("torso", WOOL, leaves(c + n * .008, np.tile(A([s * .55, 1, 0]), (11, 1)), n, .037, .021, .012), "cloth", yarn(20 + s))
-    for i, y in enumerate((.572, .488, .402)):
+    for i, y in enumerate((.564, .488, .402)):
         button(LAP, y, (.10, -.2, .35)[i])
     # The shawl collar: a thick roll, up from the first button and round the back of the neck.
     ring = [(LAP + .010, .588, -.212), (.052, .630, -.188), (.112, .672, -.118), (.140, .694, -.010), (.105, .706, .085), (0, .710, .122),
@@ -127,7 +127,7 @@ def button(x, y, tilt):
     z = -n[0]
     side = unit(np.cross(Y, z))
     rot = np.column_stack([side, np.cross(z, side), z]) @ spin(tilt)
-    at = p[0] + n[0] * (.068 if y > .55 else .024)
+    at = p[0] + n[0] * (.079 if y > .55 else .024)
     lie = rot @ pitch(-pi / 2)
     nana.add("torso", WOOD, turn([(.0255, -.010), (.0300, -.004), (.0305, .003), (.0275, .0075), (.0225, .0070), (.0200, .0040), (0, .0040)], 14, lie, at), "satin")
     for a in range(4):
