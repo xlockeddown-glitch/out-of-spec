@@ -327,8 +327,11 @@ def top():
 MAKERS = {"sunrise_window": sunrise_window, "love_seat": love_seat, "kettle": kettle, "cups": cups, "bed": bed, "lamp": lamp, "top": top}
 
 if __name__ == "__main__":
+    faults = 0
     for name in [a for a in sys.argv[1:] if a in MAKERS] or MAKERS:
         try:
             MAKERS[name]()
         except AssertionError as fault:
             print("FAULT", name, str(fault)[:200])
+            faults += 1
+    sys.exit(1 if faults else 0)

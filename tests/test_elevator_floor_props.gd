@@ -330,7 +330,6 @@ func _check_touching() -> String:
 	var faults: PackedStringArray = []
 	for id: String in ElevatorFloorProps.SIZES:
 		var prop: ElevatorFloorProps = ElevatorFloorProps.make(id)
-		var none: Array[Dictionary] = []
 		var held: Array[Dictionary] = []
 		var whole: Array[Dictionary] = []
 		for part: String in prop.parts:
@@ -425,10 +424,23 @@ func _check_calls() -> String:
 	var shut: AABB = case.parts["lid"].transform * case.parts["lid"].mesh.get_aabb()
 	case.lid(5.0)
 	var open: AABB = case.parts["lid"].transform * case.parts["lid"].mesh.get_aabb()
-	if open.end.y < shut.end.y + 0.3 or open.end.z > 0.05 or case.opened != 1.0 or case.parts["bulb"].visible:
+	if open.end.y < shut.end.y + 0.3 or open.end.z > 0.05 or case.opened != 1.0:
 		faults.append("the lid should lean back when it opens: %s, %s" % [shut, open])
+	# Her lamp is set in the lid: bulb and light keep their places in it, however far it opens.
+	var bulb: MeshInstance3D = case.parts["bulb"]
+	var lamp := case._glow[0]
+	var held: Array[Vector3] = []
+	for value: float in [0.0, 0.05, 0.5, 1.0]:
+		case.lid(value)
+		var into: Transform3D = case.parts["lid"].transform.affine_inverse()
+		held.append(into * (bulb.transform * bulb.mesh.get_aabb().get_center()))
+		held.append(into * lamp.position)
+		if not held[-2].is_equal_approx(held[0]) or not held[-1].is_equal_approx(held[1]) or not bulb.visible or not lamp.visible:
+			faults.append("her lamp should turn with the lid at %.2f: %s" % [value, held])
+	if held[0].distance_to(held[1]) > 0.25:
+		faults.append("her lamp's light should be at its bulb: %s, %s" % [held[0], held[1]])
 	case.lid(-2.0)
-	if not is_zero_approx(case.parts["lid"].rotation.x) or not case.parts["bulb"].visible:
+	if not is_zero_approx(case.parts["lid"].rotation.x) or not bulb.transform.is_equal_approx(Transform3D.IDENTITY):
 		faults.append("the lid should shut")
 	case.free()
 	var window: ElevatorFloorProps = ElevatorFloorProps.make("sunrise_window")
@@ -441,7 +453,29 @@ func _check_calls() -> String:
 			faults.append("the sky should be %.1f" % clampf(value, 0, 1))
 	if land[0] != land[1] or land[2] < land[1] + 0.1 or land[3] < land[2] + 0.1 or land[4] != land[3]:
 		faults.append("the canyon should brighten with the sky: %s" % [land])
+	# Two of a kind each keep their own colors.
+	var second: ElevatorFloorProps = ElevatorFloorProps.make("sunrise_window")
+	window.sky(1.0)
+	second.sky(0.0)
+	var night: Color = _tint(second, "homes")
+	if window._air == second._air or window._air.get_shader_parameter("dawn") != 1.0 or second._air.get_shader_parameter("dawn") != 0.0:
+		faults.append("one window's sky turns another's")
+	for part: String in ["land", "homes"]:
+		if _tint(window, part) == _tint(second, part):
+			faults.append("one window's %s turns another's" % part)
+	if night != Color.WHITE or not is_equal_approx(glow.light_energy, glow.get_meta("full")):
+		faults.append("the homes should shine at night and the window at dawn")
 	window.free()
+	second.free()
+	var lit: ElevatorFloorProps = ElevatorFloorProps.make("lamp")
+	var out: ElevatorFloorProps = ElevatorFloorProps.make("lamp")
+	lit.lit(1.0)
+	out.lit(0.0)
+	var shades: Array = [lit, out].map(func(one: ElevatorFloorProps) -> Material: return one.parts["shade"].material_override)
+	if shades[0] == shades[1] or shades[0].emission.get_luminance() < 0.2 or shades[1].emission.get_luminance() != 0.0 or shades[0].albedo_color == shades[1].albedo_color:
+		faults.append("a lit lamp's shade should glow, and no other's")
+	lit.free()
+	out.free()
 	# A whole floor passes it on.
 	for row: Array in [["f1", "seed_trays", "lights", 0.3], ["f3", "bell_case", "dim", 0.3], ["f4", "padded_door", "lights", 0.3], ["top", "lamp", "lit", 0.3]]:
 		var floor_: ElevatorFloorProps = ElevatorFloorProps.make(row[0])
@@ -456,6 +490,18 @@ func _check_calls() -> String:
 	top.steam(true)
 	if luggage.piece("bell_case").opened != 1.0 or not is_equal_approx(top.piece("sunrise_window").dawn, 0.7) or not top.piece("kettle").steaming or top.piece("no_such_piece") != null:
 		faults.append("a floor should pass on lid, sky and steam")
+	luggage.lid(0.0)
+	top.sky(0.0)
+	top.steam(false)
+	if luggage.piece("bell_case").opened != 0.0 or top.piece("sunrise_window").dawn != 0.0 or top.piece("kettle").steaming or top.piece("kettle").parts["steam"].visible:
+		faults.append("a floor should pass on lid, sky and steam when they go off")
+	# What is set down has one place, also when no piece or two pieces offer it.
+	luggage._set_down(["luggage_desk", Vector3.ZERO, 0.0])
+	for title: String in ["Jar", "NoSuchPlace"]:
+		luggage._set_down(["tips_jar", Vector3.ZERO, 0.0, title])
+		var parent: Node = luggage.pieces[-1].get_parent()
+		if parent != (luggage.piece("luggage_desk").get_node("Jar") if title == "Jar" else luggage):
+			faults.append("a jar for %s stands on %s" % [title, parent])
 	luggage.free()
 	top.free()
 	return "; ".join(faults)
@@ -486,9 +532,9 @@ func _running_fault() -> String:
 		root.add_child(prop)
 		var still: bool = not prop.is_processing() and not prop.pieces.any(func(one: Node) -> bool: return one.is_processing())
 		_set_all(prop, 1.0)
-		var works: bool = prop.is_processing() == (id == "kettle")
+		var works: bool = prop.is_processing() == (id == "kettle") and prop.pieces.all(func(one: ElevatorFloorProps) -> bool: return one.is_processing() == (one.id == "kettle"))
 		_set_all(prop, 0.0)
-		var stopped: bool = not prop.is_processing()
+		var stopped: bool = not prop.is_processing() and not prop.pieces.any(func(one: Node) -> bool: return one.is_processing())
 		prop.free()
 		if not (still and works and stopped):
 			return "%s in the tree: still %s, works when it should %s, stops %s" % [id, still, works, stopped]
@@ -505,6 +551,13 @@ func _running_fault() -> String:
 	kettle.advance(0.5)
 	var held: bool = steam.transform == was
 	kettle.free()
+	var early: ElevatorFloorProps = ElevatorFloorProps.make("top")
+	early.steam(true)
+	root.add_child(early)
+	var goes_on: bool = early.piece("kettle").is_processing()
+	early.free()
+	if not goes_on:
+		return "a kettle that boils before it enters the tree should go on"
 	return "" if hidden and spout and moved and held else "the steam: hidden at first %s, at the spout %s (%s), moves %s, stands with reduced effects %s" % [hidden, spout, up, moved, held]
 
 
@@ -530,7 +583,7 @@ func _check_safe() -> String:
 			fault = id + " without its model should be the plain one"
 		prop.free()
 	ElevatorFloorProps.folder = BROKEN
-	for kind: String in ["is garbage", "is no scene", "is empty", "misses its shade"]:
+	for kind: String in ["is garbage", "is no scene", "is empty", "misses its shade", "has a part of nothing", "has two bodies"]:
 		var kept: Resource = _spoil(kind)
 		Engine.print_error_messages = false  # The engine's own words about the garbage.
 		var found: bool = ResourceLoader.exists(BROKEN + "elevator_lamp.glb")
@@ -561,13 +614,18 @@ func _spoil(kind: String) -> Resource:
 		FileAccess.open(BROKEN + "elevator_lamp.glb.import", FileAccess.WRITE).store_string("[remap]\n\nimporter=\"scene\"\ntype=\"PackedScene\"\npath=\"%sbroken.scn\"\n" % BROKEN)
 		return null
 	var spoiled: Resource = Gradient.new() if kind == "is no scene" else PackedScene.new()
-	if kind == "misses its shade":
+	if spoiled is PackedScene and kind != "is empty":
 		var model := Node3D.new()
-		var body := MeshInstance3D.new()
-		body.name = "body"
-		body.mesh = BoxMesh.new()
-		model.add_child(body)
-		body.owner = model
+		var titles: Array = {"has a part of nothing": ["body", "bulb", "shade"], "has two bodies": ["body", "body"]}.get(kind, ["body"])
+		for i: int in titles.size():
+			var holder := Node3D.new()  # Under one each, two parts may share a name.
+			model.add_child(holder)
+			holder.owner = model
+			var part := MeshInstance3D.new()
+			part.name = titles[i]
+			part.mesh = null if kind == "has a part of nothing" and i == titles.size() - 1 else BoxMesh.new()
+			holder.add_child(part)
+			part.owner = model
 		(spoiled as PackedScene).pack(model)
 		model.free()
 	spoiled.take_over_path(BROKEN + "elevator_lamp.glb")

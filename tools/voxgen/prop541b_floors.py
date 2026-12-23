@@ -1052,8 +1052,11 @@ MAKERS = {"wall_lamp": wall_lamp, "seed_trays": seed_trays, "watering_can": wate
           "aerial": aerial, "radio_bench": radio_bench, "headphones": headphones, "f5": f5}
 
 if __name__ == "__main__":
+    faults = 0
     for name in [a for a in sys.argv[1:] if a in MAKERS] or MAKERS:
         try:
             MAKERS[name]()
         except AssertionError as fault:
             print("FAULT", name, str(fault)[:200])
+            faults += 1
+    sys.exit(1 if faults else 0)

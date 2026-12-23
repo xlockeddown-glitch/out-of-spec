@@ -367,19 +367,20 @@ func _modelled() -> bool:
 	if scene == null or not scene.can_instantiate():
 		return false
 	var model: Node = scene.instantiate()
-	for piece: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+	var found: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
+	var titles: Array = found.map(func(piece: MeshInstance3D) -> String: return String(piece.name) if piece.mesh != null else "")
+	# Only a whole model is used, so nothing of a broken one has to be taken away again.
+	if "" in titles or not _wanted(id).all(func(part: String) -> bool: return part in titles):
+		model.free()
+		return false
+	for piece: MeshInstance3D in found:
 		for surface: int in piece.mesh.get_surface_count():
 			var finish: Material = piece.mesh.surface_get_material(surface)
 			if finish != null and FINISHES.has(finish.resource_name):
 				piece.mesh.surface_set_material(surface, _finish(finish.resource_name))
 		_piece(String(piece.name), piece.mesh, piece.position)
 	model.free()
-	if parts.has_all(_wanted(id)):
-		return true
-	for part: MeshInstance3D in parts.values():
-		part.free()
-	parts.clear()
-	return false
+	return true
 
 
 ## The plain look, and what stands in for a model that cannot be read.

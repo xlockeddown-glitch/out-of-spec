@@ -107,6 +107,7 @@ const LAND_NIGHT := Color(0.13, 0.15, 0.30)
 const LAND_DAWN := Color(0.96, 0.95, 1.0)
 const STEAM := Color(0.70, 0.81, 0.96, 0.76)  # Bluer than steam is: the wall behind it is white.
 const LID_TURN: float = -1.25
+const BELL_LIGHT := Vector3(0.30, 0.52, 0)
 const STEAM_PACE: float = 1.6
 const FINISHES: Dictionary[String, float] = {"cloth": 0.88, "satin": 0.50, "metal": 0.36, "gloss": 0.28, "glow": 0.5, "glass": 0.12}
 const SKY: String = """shader_type spatial;
@@ -180,7 +181,7 @@ static func make(prop_id: String) -> ElevatorFloorProps:
 			prop._hang_light(Vector3(0, 0.40, 0.75), WARM, 0.8, 2.4, true)
 			prop.lights(1.0)
 		"bell_case":
-			prop._hang_light(Vector3(0.30, 0.52, 0), WARM, 0.8, 0.9, true)
+			prop._hang_light(BELL_LIGHT, WARM, 0.8, 0.9, true)
 			prop.dim(1.0)
 		"lamp":
 			prop._hang_light(Vector3(0, 1.30, 0), WARM, 1.2, 4.5, true)
@@ -232,7 +233,11 @@ func lid(value: float) -> void:
 	if id == "bell_case":
 		opened = clampf(value, 0.0, 1.0)
 		parts["lid"].rotation.x = LID_TURN * opened
-		parts["bulb"].visible = opened <= 0.0  # It is set in the lid.
+		# The bulb and its light are set in the lid, and turn with it.
+		var hinge: Vector3 = PARTS[id]["lid"]
+		var turn := Basis(Vector3.RIGHT, LID_TURN * opened)
+		parts["bulb"].transform = Transform3D(turn, hinge + turn * (PARTS[id]["bulb"] - hinge))
+		_glow[0].position = hinge + turn * (BELL_LIGHT - hinge)
 
 
 ## The lamp by the chair for two: 0 as Constance left it, 1 is lit.
@@ -300,12 +305,13 @@ func _set_down(row: Array) -> void:
 	var one: ElevatorFloorProps = make(row[0])
 	one.position = row[1]
 	one.rotation.y = row[2]
+	var place: Node = self  # Without a marker of that name it stands on the floor itself.
 	if row.size() > 3:
 		for host: ElevatorFloorProps in pieces:
 			if host.has_node(row[3]):
-				host.get_node(row[3]).add_child(one)
-	else:
-		add_child(one, true)
+				place = host.get_node(row[3])
+				break
+	place.add_child(one, true)
 	pieces.append(one)
 
 
@@ -369,19 +375,20 @@ func _modelled() -> bool:
 	if scene == null or not scene.can_instantiate():
 		return false
 	var model: Node = scene.instantiate()
-	for one: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+	var found: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
+	var titles: Array = found.map(func(one: MeshInstance3D) -> String: return String(one.name) if one.mesh != null else "")
+	# Only a whole model is used, so nothing of a broken one has to be taken away again.
+	if "" in titles or not _wanted(id).all(func(part: String) -> bool: return part in titles):
+		model.free()
+		return false
+	for one: MeshInstance3D in found:
 		for surface: int in one.mesh.get_surface_count():
 			var finish: Material = one.mesh.surface_get_material(surface)
 			if finish != null and FINISHES.has(finish.resource_name):
 				one.mesh.surface_set_material(surface, _finish(finish.resource_name))
 		_piece(String(one.name), one.mesh, one.position)
 	model.free()
-	if parts.has_all(_wanted(id)):
-		return true
-	for part: MeshInstance3D in parts.values():
-		part.free()
-	parts.clear()
-	return false
+	return true
 
 
 ## The plain look, and what stands in for a model that cannot be read.
