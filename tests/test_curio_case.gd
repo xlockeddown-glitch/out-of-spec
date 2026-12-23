@@ -493,3 +493,23 @@ func test_save_load_old_and_damaged_saves() -> String:
 					problem = "A damaged '%s' must be refused: %s" % [row[0], row[1]]
 		other.free()
 		return problem)
+
+
+func test_too_late_for_a_wrong_answer_refuses_for_free() -> String:
+	var held: bool = GameClock.morning_waits
+	var problem: String = _on_moon(func(gs: GameStateScript) -> String:
+		var day: int = GameClock.get_day_index()
+		gs.take_hullabaloo_find(CurioCase.find_id(0), day, HOST)
+		var curio: String = CurioCase.curio_id(day, 0)
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 5.5)
+		var at: float = GameClock.elapsed_days
+		for off: float in [0.0, 55.5]:
+			var late: Dictionary = gs.test_curio(curio, _test_of(gs, curio), _answer(gs, curio) + off)
+			if not late.get("refused", false) or late["reason"] != GameState.NO_TIME_TONIGHT:
+				return "No hour is left tonight, right or wrong: %s" % late
+		if GameClock.elapsed_days != at or CurioCase.untested(gs.curios, gs.world_seed).size() != 1 or not gs.boasts.is_empty():
+			return "Too late must cost nothing and change nothing."
+		return "")
+	GameClock.morning_waits = held
+	return problem

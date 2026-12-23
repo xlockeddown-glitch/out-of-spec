@@ -1,0 +1,115 @@
+{
+  "_note": "[PLACEHOLDER] Character writing for the Hullabaloo Run. Age: 41.",
+  "id": "fizz",
+  "name": "Fennimore “Fizz” Aldous",
+  "role": "Sells gadgets in boxes he designs",
+  "normal_mood": "sunny",
+  "drift": 40,
+  "moods": {
+    "sunny": {
+      "label": "Sunny",
+      "icon": "!",
+      "reason": "[PLACEHOLDER] A visitor at the bench.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational.",
+        "[PLACEHOLDER] Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
+        "[PLACEHOLDER] A free sample is a guarantee of a sample."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational.",
+        "[PLACEHOLDER] Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
+        "[PLACEHOLDER] A free sample is a guarantee of a sample."
+      ]
+    },
+    "delighted": {
+      "label": "Delighted",
+      "icon": "*",
+      "reason": "[PLACEHOLDER] Someone checked a claim.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] A result worth writing down!"
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] Put it on the shelf!"
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "sunny",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] Someone stopped to talk."
+    },
+    {
+      "on": "quest_done",
+      "mood": "sunny",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "[PLACEHOLDER] A claim checked."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "delighted",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "[PLACEHOLDER] Thank you!"
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "sunny",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] Thank you."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "sunny",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "[PLACEHOLDER] Very kind."
+    }
+  ],
+  "choices": [],
+  "gifts": {
+    "liked": [],
+    "disliked": [],
+    "dishes": {
+      "liked": {
+        "two_berry_trifle": "[PLACEHOLDER] A welcome lunch. Thank you.",
+        "squash_slices": "[PLACEHOLDER] That will do nicely."
+      },
+      "neutral": "[PLACEHOLDER] Thank you for the food.",
+      "disliked": {
+        "thin_air_broth": "[PLACEHOLDER] Kind of you. I will save it for later."
+      }
+    },
+    "replies": {
+      "liked": "[PLACEHOLDER] Thank you!",
+      "neutral": "[PLACEHOLDER] Thank you.",
+      "disliked": "[PLACEHOLDER] Very kind."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "[PLACEHOLDER] I remember that.",
+    "gift_disliked": "[PLACEHOLDER] I remember that.",
+    "quest_done": "[PLACEHOLDER] I remember that.",
+    "quest_declined": "[PLACEHOLDER] I remember that.",
+    "quest_ignored": "[PLACEHOLDER] I remember that."
+  },
+  "quests": [],
+  "stages": {
+    "met_otto": "[PLACEHOLDER] The Whisperer is yours! Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
+    "solved": "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational. It's a feature I hadn't described!",
+    "sampled": "[PLACEHOLDER] Give the Whisperer a dip at Otto’s bench!",
+    "read_two": "[PLACEHOLDER] A reading in every bath! I call that versatility!",
+    "told_fizz": "[PLACEHOLDER] I knew the box needed more adjectives!"
+  }
+}

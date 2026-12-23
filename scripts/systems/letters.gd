@@ -25,7 +25,7 @@ const PEOPLE: Dictionary[String, String] = {
 	"PHOBOS DESK": "Phobos desk", "PHOBOS STORES": "Phobos stores", "DEIMOS STORES": "Deimos stores",
 	"DEIMOS WATCH": "Deimos watch", "BELT KITCHEN": "Belt kitchen", "BELT DOCK": "Belt dock",
 	"TAMSIN": "Tamsin", "FERRO": "Ferro", "POSY": "Posy", "DOV": "Dov", "QUADE": "Quade", "AGGIE": "Aggie", "WENDELL": "Wendell",
-	"JUNIPER": "Juniper", "PHILIPPA": "Philippa", "BERTRAM": "Bertram", "HUSH": "Hush", "BUNTING": "Bunting",
+	"JUNIPER": "Juniper", "PHILIPPA": "Philippa", "BERTRAM": "Bertram", "HUSH": "Hush", "BUNTING": "Bunting", "FIZZ": "Fizz", "OTTO": "Otto",
 }
 ## These also send receipts, so theirs counts only where it is a quest's.
 const OFFICES: Dictionary[String, String] = { "OIRM": "OIRM", "AUD-1T": "AUD-1T" }

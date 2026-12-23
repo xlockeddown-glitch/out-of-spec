@@ -477,6 +477,13 @@ var station_gifts: Dictionary = {}
 ## and the day it comes, and who stood on it first. Host-run, saved (SAVED_LATER: an old save loads {}), sent with own_moon_changed.
 signal own_moon_changed
 var own_moon: Dictionary = {}
+## The shared Hullabaloo Run, including a clock tested before the scale.
+signal hullabaloo_changed
+var hullabaloo_state: Dictionary = HullabalooCase.clean()
+var hullabaloo_stage: String:
+	get:
+		return HullabalooCase.stage(hullabaloo_state)
+
 ## The leaflet's voucher for Hullabaloo (Hullabaloo.VOUCHERS): the farm gets one, once, and the
 ## first party that books flies on it.
 signal hullabaloo_voucher_changed
@@ -1812,7 +1819,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
-	"hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts",
+	"hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -1830,7 +1837,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage",
@@ -2099,6 +2106,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return "'station_gifts' %s" % StationGifts.saved_problem(data["station_gifts"])
 	if OwnMoon.saved_problem(data.get("own_moon", {})) != "":
 		return "'own_moon' %s" % OwnMoon.saved_problem(data["own_moon"])
+	if data.has("hullabaloo_state") and HullabalooCase.problem(data["hullabaloo_state"]) != "":
+		return "'hullabaloo_state' %s" % HullabalooCase.problem(data["hullabaloo_state"])
 	if Hullabaloo.saved_problem(data.get("hullabaloo_voucher", "")) != "":
 		return "'hullabaloo_voucher' %s" % Hullabaloo.saved_problem(data["hullabaloo_voucher"])
 	if CurioCase.taken_problem(data.get("hullabaloo_finds_taken", {})) != "":
@@ -4676,6 +4685,8 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if who == MANAGER_ID:
 		return ""
+	if npc_id == Hullabaloo.BUNTING:
+		HullabalooCase.talk(self, npc_id, who)
 	if npc_id == "roz" and not bool(claim_state.met):
 		claim_state.met = true  # Finding her before the call counts too (slice 381).
 		claim_changed.emit()
@@ -5492,6 +5503,7 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 func update_quests(present: Array[String] = [], offers: bool = true, played: Dictionary = {}) -> void:
 	if FarmCommands.guest:
 		return
+	HullabalooCase.notice(self)
 	_downstream_notice()
 	if QuestEngine.update(self, players_present() if present.is_empty() else present, offers, played):
 		quests_changed.emit()
@@ -5510,6 +5522,7 @@ func update_quests_on_load() -> void:
 	LiarCase.mend(self)
 	NanaCase.mend(self)
 	EchoCase.mend(self)
+	HullabalooCase.notice(self)
 	if quests_known.is_empty():
 		update_quests()
 		return
@@ -7231,6 +7244,7 @@ func _deliver_leaflet() -> void:
 	hullabaloo_voucher = Hullabaloo.HELD
 	hullabaloo_voucher_changed.emit()
 	post_phone(Hullabaloo.line("leaflet"))
+	HullabalooCase.notice(self)
 
 
 ## Host: "" or why the sender `id` and the `party_ids` they named can't book at the terminal
@@ -7289,6 +7303,8 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 	for flyer: String in party:
 		w.drop_passengers(rover_for(flyer))
 	shuttle_trips_changed.emit()
+	if moon == Shuttle.HULLABALOO:
+		HullabalooCase.notice(self)
 
 
 ## Whether `player_id` has taken the expedition quest (it is in their own list, done or not:
@@ -12759,6 +12775,30 @@ func catch_stray(stray_index: int, layout_day: int, player_id: String = "") -> S
 	return ""
 
 
+## Host: the three quests follow one another while the players are at the bench.
+func hullabaloo_quests() -> void:
+	if FarmCommands.guest:
+		return
+	if QuestEngine.update(self, players_present(), true, {}, HullabalooCase.QUESTS):
+		quests_changed.emit()
+
+
+func hullabaloo_talk(speaker: String, player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	var said: String = HullabalooCase.talk(self, speaker, who)
+	if speaker == Hullabaloo.BUNTING and not FarmCommands.guest and place_of(who) == Shuttle.HULLABALOO:
+		talk_to_npc(speaker, who)
+	return said
+
+
+func hullabaloo_take(piece_id: String, player_id: String = "") -> String:
+	return HullabalooCase.take(self, piece_id, _player(player_id))
+
+
+func hullabaloo_test(piece_id: String, test_id: String, answer: float, player_id: String = "") -> Dictionary:
+	return HullabalooCase.test_piece(self, piece_id, test_id, answer, _player(player_id))
+
+
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,
 ## untested. One take per find per day, gone for everyone. Refuses yesterday's pile, a find taken
 ## already and a player whose hands are full. It pays nothing: a gadget has no price.
@@ -12787,7 +12827,8 @@ func take_hullabaloo_find(find_id: String, layout_day: int, player_id: String = 
 ## Host: `player_id` puts untested gadget `curio_id` through bench test `test_id` and enters
 ## `answer`. Anybody on Hullabaloo may test any untested gadget, whoever carries it.
 ## Refused, free of charge: { ok: false, refused: true, reason } (not there, no such gadget or
-## test, a test that does not suit the kind, an answer that is no finite number).
+## test, a test that does not suit the kind, an answer that is no finite number, no hour left
+## tonight for a wrong one).
 ## Wrong: { ok: true, right: false, mistake, hint, text } and CurioCase.wrong_minutes() pass.
 ## Right: { ok: true, right: true, lives_up, stamp, miss, boast (1 or 0: the day's cap), returned
 ## (the id of the gadget that left the full shelf, or ""), text }. The gadget goes on the shelf.
@@ -12816,6 +12857,9 @@ func test_curio(curio_id: String, test_id: String, answer: float, player_id: Str
 				meant = str(CurioCase.kind(kind_id)["name"])
 		return { "ok": false, "refused": true, "reason": CurioCase.line("wrong_test") % [
 				str(CurioCase.test(test_id)["name"]), meant, str(CurioCase.kind(piece["kind"])["name"]), str(CurioCase.test(suits)["name"])] }
+	# Asked before the answer is judged, so a full evening gives nothing away.
+	if GameClock.waits_within(CurioCase.wrong_minutes() / 1440.0):
+		return { "ok": false, "refused": true, "reason": NO_TIME_TONIGHT }
 	var judged: Dictionary = CurioCase.judge(piece, answer)
 	if not bool(judged["right"]):
 		GameClock.advance(CurioCase.wrong_minutes() / 1440.0)
