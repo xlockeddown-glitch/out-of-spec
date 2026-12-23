@@ -790,24 +790,47 @@ render_mode cull_disabled;
 uniform sampler2D heights : filter_nearest, repeat_disable;
 varying vec2 offset;
 varying float angle;
+varying vec2 place;
 void vertex() {
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	vec2 point = floor(centre.xz) + VERTEX.xz;
 	ivec2 extent = textureSize(heights, 0);
 	ivec2 texel = clamp(ivec2(point) + extent / 2, ivec2(0), extent - 1);
 	VERTEX.xz = point - centre.xz;
-	VERTEX.y = texelFetch(heights, texel, 0).r + 0.015 - centre.y;
+	offset = VERTEX.xz / INSTANCE_CUSTOM.x;
+	// A low mound of earth, highest in the middle.
+	float mound = 0.13 * (1.0 - smoothstep(0.35, 0.95, length(offset)));
+	VERTEX.y = texelFetch(heights, texel, 0).r + 0.015 + mound - centre.y;
 	float dx = texelFetch(heights, min(texel + ivec2(1, 0), extent - 1), 0).r - texelFetch(heights, max(texel - ivec2(1, 0), ivec2(0)), 0).r;
 	float dz = texelFetch(heights, min(texel + ivec2(0, 1), extent - 1), 0).r - texelFetch(heights, max(texel - ivec2(0, 1), ivec2(0)), 0).r;
 	NORMAL = normalize(vec3(-dx, 2.0, -dz));
-	offset = VERTEX.xz / INSTANCE_CUSTOM.x;
 	angle = INSTANCE_CUSTOM.y;
+	place = point;
+}
+float speck(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float clods(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
 }
 void fragment() {
 	float a = atan(offset.y, offset.x + 0.00001) + angle;
 	float rim = 0.91 + 0.055 * sin(3.0 * a) + 0.035 * cos(5.0 * a);
-	ALBEDO = COLOR.rgb;
-	ALPHA = 0.6 * (1.0 - smoothstep(0.2, rim, length(offset)));
+	float reach = length(offset);
+	vec2 grain = mod(place, 512.0);
+	float lumps = 0.65 * clods(grain * 2.3) + 0.35 * clods(grain * 5.7);
+	// The edge breaks up into clods, and the lip turns down into the ground.
+	float lip = reach / rim + 0.34 * (lumps - 0.5);
+	vec2 out_way = offset / max(reach, 0.001);
+	float fall = smoothstep(0.35, 0.8, lip) * 0.45;
+	vec2 bumps = vec2(clods(grain * 2.3 + vec2(0.35, 0.0)) - clods(grain * 2.3 - vec2(0.35, 0.0)),
+			clods(grain * 2.3 + vec2(0.0, 0.35)) - clods(grain * 2.3 - vec2(0.0, 0.35)));
+	vec2 lean = out_way * fall - bumps * 0.22;
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean.x, 0.0, lean.y, 0.0)).xyz);
+	ALBEDO = COLOR.rgb * mix(0.90, 1.08, lumps) * mix(1.0, 0.86, smoothstep(0.7, 1.0, lip));
+	ALPHA = 0.66 * (1.0 - smoothstep(0.86, 1.0, lip));
 }
 """
 	var mat := ShaderMaterial.new()
