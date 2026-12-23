@@ -18,7 +18,8 @@ const LAUNDRY := Color("#d3c19c")
 const B_SHIFT: Array[String] = ["aggie", "wendell", "juniper"]
 ## What each one has that nobody else does, by node name. Both looks have it.
 const MARK := {"tamsin": "Clipboard", "ferro": "Spanner", "posy": "SeedlingJar", "dov": "FoldedArms", "quade": "StewardCap",
-	"aggie": "SideBraid", "wendell": "Ruler", "juniper": "PointingHand", "philippa": "RedPencil", "bertram": "CooksHat", "chet": "NeonVest"}
+	"aggie": "SideBraid", "wendell": "Ruler", "juniper": "PointingHand", "philippa": "RedPencil", "bertram": "CooksHat", "chet": "NeonVest",
+	"merritt": "PillboxCap", "aurelia": "GuestBook", "leopold": "Towels"}
 
 ## hip: how high the legs are. body: hips to neck. shoulder, waist, hips: half widths. leg: its
 ## half width. head: its size. free: how much the left and the right arm swing in a walk.
@@ -34,6 +35,10 @@ const SHAPE := {
 	"philippa": {"hip": 5.3, "body": 4.0, "shoulder": 1.75, "waist": 1.7, "hips": 1.95, "leg": 0.95, "head": 0.97, "free": [0.0, 0.0]},
 	"bertram": {"hip": 5.6, "body": 4.8, "shoulder": 2.4, "waist": 2.75, "hips": 2.55, "leg": 1.3, "head": 1.02, "free": [0.0, 0.0]},
 	"chet": {"hip": 6.0, "body": 4.5, "shoulder": 2.2, "waist": 2.0, "hips": 1.9, "leg": 1.1, "head": 1.0, "free": [1.0, 1.0]},
+	# The Slowest Elevator (slice 540). ElevatorPeople gives them their shapes, in both looks.
+	"merritt": {"hip": 7.65, "body": 4.6, "shoulder": 1.6, "waist": 1.2, "hips": 1.5, "leg": 0.66, "head": 0.95, "free": [0.0, 0.0]},
+	"aurelia": {"hip": 6.1, "body": 4.3, "shoulder": 1.8, "waist": 1.6, "hips": 1.8, "leg": 0.85, "head": 0.97, "free": [0.0, 0.0]},
+	"leopold": {"hip": 5.7, "body": 5.1, "shoulder": 2.3, "waist": 2.7, "hips": 2.5, "leg": 1.25, "head": 1.02, "free": [0.0, 0.0]},
 }
 ## The classic look's arms: how far the left and the right one turn to reach what they hold.
 const HOLD := {
@@ -76,7 +81,7 @@ static func hip_m(id: String) -> float:
 
 ## The arms and legs of one of these. `arms` and `legs` are the left and the right one.
 static func pose(id: String, arms: Array[Node3D], legs: Array[Node3D], front: float, reach: float, spread: float, time: float) -> void:
-	var cute: bool = CuteLook.enabled()
+	var cute: bool = CuteLook.enabled() or id in ElevatorPeople.IDS
 	var free: Array = SHAPE[id]["free"]
 	for i: int in 2:
 		var side: float = NpcFigure.SIDES[i]
@@ -102,8 +107,8 @@ static func lowered(time: float, front: float) -> float:
 
 
 ## Fills `body` with the rounded person: the joints NpcFigure made, and the two arms and legs it asks for.
-static func build(id: String, look: Dictionary, body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> void:
-	var maker := StoryPeople.new()
+## `maker` is a new StoryPeople, or somebody who knows more shapes.
+static func build(id: String, look: Dictionary, body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D], maker := StoryPeople.new()) -> void:
 	maker._id = id
 	maker._look = look
 	maker._shape = SHAPE[id]
@@ -335,7 +340,7 @@ func _leg(side: float) -> void:
 	_clay.block(Vector3(0, 0.24, -0.45) * foot, Vector3(2.0, 0.5, 3.3) * foot, boots.darkened(0.35))
 	_clay.ball(Vector3(0, 0.85, -1.05) * foot, Vector3(1.95, 1.5, 2.1) * foot, boots.lightened(0.06))
 	_clay.tube([Vector3(0, 0.75, 0.1) * foot, Vector3(0, 2.1, 0.12) * foot], [0.92 * foot, 0.84 * foot], boots, 12)
-	for lace: float in [1.35, 1.7]:
+	for lace: float in [] if _id == "leopold" else [1.35, 1.7]:
 		_clay.block(Vector3(0, lace, -0.88 + (lace - 1.35) * 0.4) * foot, Vector3(0.9, 0.17, 0.3) * foot, CREAM.darkened(0.2))
 	_clay.place = Transform3D.IDENTITY
 	var low: float = 2.2 * foot
@@ -345,7 +350,7 @@ func _leg(side: float) -> void:
 		[hem * 0.96, hem, leg * 1.02, float(_shape["hips"]) * 0.56], pants, 14)
 	if _id in ["ferro", "aggie", "wendell", "juniper"]:  # The turn-up.
 		_clay.tube([Vector3(0, low - 0.1, 0.08), Vector3(0, low + 0.3, 0.06)], [hem * 1.08, hem * 1.08], pants.lightened(0.09), 14)
-	if _id in ["quade", "philippa", "bertram"]:
+	if _id in ["quade", "philippa", "bertram"] or _id in ElevatorPeople.IDS:
 		return
 	if _id != "chet":
 		var knee: float = maxf(hip * 0.5, low + 0.7)
