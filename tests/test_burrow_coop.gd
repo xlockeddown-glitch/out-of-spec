@@ -163,7 +163,7 @@ func test_the_book_and_the_letter_reach_every_guest() -> String:
 			return "The guest's own dawn wrote something: %s." % copy.burrow_end_state
 		GameClock.elapsed_days = float(day - 1)
 		farm._on_day_started(day)
-		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count }:
+		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {} }:
 			return "Setup: the host's letter must come: %s." % farm.burrow_end_state
 		if not _sent(farm, copy) or told.size() != 3 or copy.burrow_end_stage != "letter":
 			return "The letter did not reach the guest, told once: %s, told %d." % [copy.burrow_end_state, told.size()]
