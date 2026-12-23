@@ -6,6 +6,8 @@ extends Node3D
 ## Every number here is a [PLACEHOLDER].
 
 const Look: GDScript = preload("res://scripts/world/pucker_look.gd")
+const Opening: GDScript = preload("res://scripts/world/pucker_opening.gd")
+const GROUP: StringName = &"pucker_lake"
 const CENTER := Vector2(92.0, -92.0)
 ## Half sizes of the water, meters.
 const RADII := Vector2(11.0, 8.0)
@@ -259,7 +261,7 @@ static func _build_caps() -> void:
 		edge = next
 
 
-var view: Node3D = null
+var view: PuckerLook.View = null
 var odile: NpcFigure = null
 var _prev_mark: String = "none"
 var _prev_drops: Array = []
@@ -273,9 +275,10 @@ func _ready() -> void:
 	_prev_most = GameState.pucker_state.has("most")
 	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
 	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state), PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
-	view = get_node_or_null("PuckerView") as Node3D
+	view = get_node_or_null("PuckerView") as PuckerLook.View
 	if view != null:
-		odile = view.get("odile") as NpcFigure
+		odile = view.odile
+		add_to_group(GROUP)
 	for box: Rect2 in blocks():
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(box.size.x, Ford.BLOCK_BELOW_M + Ford.BLOCK_ABOVE_M, box.size.y)
@@ -295,19 +298,33 @@ func _ready() -> void:
 	_refresh_mood()
 
 
+func opening() -> Opening:
+	return view.get_node_or_null("OpeningDay") as Opening if view != null else null
+
+
+func play_opening() -> void:
+	if view == null or view.current_stage != 7 or opening() != null:
+		return
+	var picture := Opening.new()
+	picture.name = "OpeningDay"
+	view.add_child(picture)
+
+
 func _refresh_mood() -> void:
 	if odile != null:
 		odile.set_mood(NpcTalk.mood_of(PuckerCase.NPC))
 
 
 func _on_farm_loaded() -> void:
+	if opening() != null:
+		opening().finish()
 	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
 	_prev_most = GameState.pucker_state.has("most")
 	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
 	if view != null:
 		# A reload in the middle of a trip also puts the raft straight back at its mooring.
-		view.call("moor_raft")
-		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), false, PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
+		view.moor_raft()
+		view.set_stage(PuckerCase.stage(GameState.pucker_state), false, PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
 
 
 func _on_pucker_changed() -> void:
@@ -328,11 +345,17 @@ func _on_pucker_changed() -> void:
 	_prev_drops = drops.duplicate()
 	if view != null:
 		var near: bool = _local_player_near()
-		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), near, PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
+		var before: int = view.current_stage
+		var stage := PuckerCase.stage(GameState.pucker_state)
+		if stage != before and opening() != null:
+			opening().finish()
+		view.set_stage(stage, near, PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
+		if before < 7 and stage == 7 and near:
+			play_opening()
 		if dropped != "" and near:
-			view.call("sound_square", PuckerCase.square_at(dropped))
+			view.sound_square(PuckerCase.square_at(dropped))
 		elif trip and near:
-			view.call("sound_square", CENTER)
+			view.sound_square(CENTER)
 
 
 func _local_player_near() -> bool:

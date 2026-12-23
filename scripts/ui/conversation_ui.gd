@@ -52,6 +52,11 @@ static func open_for(from: Node, npc_id: String) -> bool:
 		GameState.phone_message.emit(problem)
 		return false
 	var tree: SceneTree = from.get_tree()
+	if npc_id == PuckerCase.NPC:
+		var lake := tree.get_first_node_in_group(PuckerLake.GROUP) as PuckerLake
+		if lake != null and lake.opening() != null:
+			lake.opening().skip()
+			return true
 	var screen := ConversationUI.new()
 	screen.npc_id = npc_id
 	screen._character = NpcMoods.definition(npc_id)
@@ -386,6 +391,8 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if npc_id == SecondCase.NPC and BreakfastCase.open(GameState) and GameState.breakfast_stage in ["", "solved"]:
 		var topic := BreakfastCase.line("talk" if GameState.breakfast_stage == "" else "tell")
 		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))
+	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "q7":
+		_add_action(PuckerCase.line("opening_scene/replay"), _replay_opening)
 	if npc_id == PuckerCase.NPC and PuckerCase.bench_open(GameState):
 		_add_action(PuckerCase.bench_words(GameState.pucker_state), _to_pucker_bench)
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
@@ -419,6 +426,14 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			_add_action("Buy %s (%s CR) - %s likes it. You have %d." % [row["name"].to_lower(), SP811.integer(int(row["price"])),
 				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
 				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
+
+
+func _replay_opening() -> String:
+	var lake := get_tree().get_first_node_in_group(PuckerLake.GROUP) as PuckerLake
+	if lake != null:
+		lake.play_opening()  # Waits for this panel to leave the tree.
+	close()
+	return ""
 
 
 ## Slice 483: Odile's page opens once this talk is gone: beside another panel it stays shut.
