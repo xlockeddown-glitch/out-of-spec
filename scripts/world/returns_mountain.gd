@@ -24,9 +24,11 @@ var _day: int = -1
 var _seed: int
 var _pile: Array[Dictionary] = []
 var _shelf: Array[Dictionary] = []
+var _quest_shelf: Dictionary = {}
 var _next: int = 0
 var _stands: Array[Node3D] = []
 var _slots: Array[Node3D] = []
+var _quest_slot: Node3D
 var find_clicks: Array[Clickable] = []
 var shelf_click: Clickable
 ## A guest can hear "yes" before the corresponding farm snapshot arrives.
@@ -58,6 +60,7 @@ func build(hub: HullabalooHub, town: HullabalooTown) -> void:
 		find_clicks.append(click)
 	_build_shelf()
 	GameState.curios_changed.connect(refresh)
+	GameState.hullabaloo_changed.connect(refresh)
 	GameClock.day_started.connect(_new_day.unbind(1))
 	GameClock.guest_time_shown.connect(_new_day)
 	refresh()
@@ -91,6 +94,10 @@ func refresh() -> void:
 	if pieces != _shelf:
 		_shelf = pieces
 		_fill_shelf()
+	var quest_row: Dictionary = HullabalooCase.shelf(GameState.hullabaloo_state)
+	if quest_row != _quest_shelf:
+		_quest_shelf = quest_row
+		_fill_quest_shelf()
 
 
 func _show_find(i: int, shown: bool) -> void:
@@ -171,6 +178,12 @@ func _build_shelf() -> void:
 			_round(rack, Vector3(0, slot.position.y - 0.06, 0), Vector3(2.28, 0.12, 0.68), HullabalooTown.CREAM)
 		_town._can(Vector3(0, 0, -0.07), 0.28, 0.28, 0.035, HullabalooTown.MUSTARD, slot).scale.z = 0.57
 	_round(rack, Vector3(0, 3.5, 0), Vector3(2.32, 0.16, 0.68), HullabalooTown.TEAL)
+	# Otto's pinned gray box stands on the top board, between the posts: nothing new to walk round.
+	_town._can(Vector3(0, 3.58, 0.0), 0.28, 0.28, 0.035, HullabalooTown.MUSTARD, rack)
+	_quest_slot = Node3D.new()
+	_quest_slot.name = "QuestShelfSlot"
+	_quest_slot.position = Vector3(0.0, 3.58, 0.0)
+	rack.add_child(_quest_slot)
 	var key := "BragShelf"
 	_hub._spots()[key] = rack.global_position
 	_hub.add_child(_hub._label(Hullabaloo.line("shelf_sign"), rack.global_position + Vector3.UP * 4.95))
@@ -194,16 +207,33 @@ func _fill_shelf() -> void:
 			_stamp(parcel, _shelf[i]["lives_up"])
 
 
+func _fill_quest_shelf() -> void:
+	var old := _quest_slot.get_node_or_null(^"Parcel")
+	if old != null:
+		old.free()
+	if not _quest_shelf.is_empty():
+		var parcel: Node3D = _parcel(_quest_slot, _quest_shelf)
+		parcel.scale = Vector3.ONE * MINI
+		_stamp(parcel, _quest_shelf["lives_up"])
+
+
 func _read() -> void:
 	if _hub._leaving or not _hub._near("BragShelf"):
 		return
-	if _shelf.is_empty():
+	var items: Array[Dictionary] = _shelf.duplicate()
+	if not _quest_shelf.is_empty():
+		items.push_front(_quest_shelf)
+	if items.is_empty():
 		_hub._toast(Hullabaloo.line("empty_shelf"))
 		return
-	var row: Dictionary = _shelf[_next]
-	_hub._toast(Hullabaloo.line("shelf_piece") % [SP811.number(_next + 1, 0), SP811.number(_shelf.size(), 0),
-			row["rarity_name"], row["kind_name"], row["text"]])
-	_next = (_next + 1) % _shelf.size()
+	var idx: int = _next % items.size()
+	var row: Dictionary = items[idx]
+	if row.get("id", "") == "gray":
+		_hub._toast("%s. %s" % [PlayerText.clean(str(row["name"])), PlayerText.clean(str(row["text"]))])
+	else:
+		_hub._toast(Hullabaloo.line("shelf_piece") % [SP811.number(idx + 1, 0), SP811.number(items.size(), 0),
+				row["rarity_name"], row["kind_name"], row["text"]])
+	_next = (idx + 1) % items.size()
 
 
 ## A round seal with a check or a slanted cancellation with a cross. The full
@@ -244,7 +274,7 @@ func _parcel(parent: Node3D, row: Dictionary) -> Node3D:
 	parent.add_child(parcel)
 	var color: Color = row["color"]
 	var size := Vector3(1.08, 0.86, 0.84)
-	match row["rarity"]:
+	match row.get("rarity", "plain"):
 		"plain":
 			size = Vector3(0.92, 0.76, 0.74)
 			_round(parcel, Vector3(0, 0.77, 0), Vector3(0.24, 0.04, 0.75), HullabalooTown.WOOD)

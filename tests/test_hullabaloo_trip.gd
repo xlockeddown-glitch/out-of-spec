@@ -271,15 +271,23 @@ func test_bunting_is_talked_to_in_town_only() -> String:
 			said = commands.execute(who, &"talk_to_npc", [Hullabaloo.BUNTING])
 			if not is_same(said, "") or not gs.talked_today(Hullabaloo.BUNTING, who):
 				return "%s talks to them in town: '%s'." % [who, said]
+			for person: String in [Hullabaloo.FIZZ, Hullabaloo.OTTO]:
+				said = commands.execute(who, &"talk_to_npc", [person])
+				if not is_same(said, "") or not gs.talked_today(person, who):
+					return "%s talks to %s in town: '%s'." % [who, person, said]
 			for other: String in NpcMoods.IDS:
-				if other == Hullabaloo.BUNTING:
+				if other in Hullabaloo.PEOPLE:
 					continue
 				said = commands.execute(who, &"talk_to_npc", [other])
 				if is_same(said, "") or gs.talked_today(other, who):
 					return "%s is not up there for %s: '%s'." % [other, who, said]
 		gs.shuttle_home(GUEST)
-		if gs.npc_reach_problem(Hullabaloo.BUNTING, GUEST) != Hullabaloo.line("bunting_far"):
-			return "Home again, they are out of earshot."
+		for person: String in Hullabaloo.PEOPLE:
+			if gs.npc_reach_problem(person, GUEST) != Hullabaloo.line(person + "_far"):
+				return "Home again, %s is out of earshot." % person
+		for person: String in [Hullabaloo.FIZZ, Hullabaloo.OTTO]:
+			if not is_same(commands.execute(GUEST, &"talk_to_npc", [person]), Hullabaloo.line(person + "_far")):
+				return "%s is not for the farm." % person
 		return "")
 
 

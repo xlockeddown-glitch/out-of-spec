@@ -97,6 +97,8 @@ func _ready() -> void:
 	if npc_id == DownstreamCase.NPC:
 		GameState.downstream_changed.connect(_changed)
 		GameState.river_changed.connect(_changed)
+	if npc_id in Hullabaloo.PEOPLE:
+		GameState.hullabaloo_changed.connect(_changed)
 	_fit()
 	_begin_talk()
 
@@ -235,6 +237,10 @@ func _show_gifts(open: bool) -> String:
 	return ""
 
 
+func _ask_hullabaloo(speaker: String) -> String:
+	return str(await HullabalooCase.ask_talk(speaker))
+
+
 func _give(item_id: String) -> String:
 	var problem: String = await FarmCommands.request(&"npc_gift", [npc_id, item_id])
 	if problem == "" and not _closing and is_inside_tree():
@@ -293,6 +299,10 @@ func _refresh() -> void:
 	_label(HygrometerCase.after_line(GameState, npc_id), SkillsUI.TEXT, 22)  # Once Greenhouse Four is settled; "" shows nothing.
 	if npc_id == DownstreamCase.NPC and DownstreamCase.now_line(GameState) != "":
 		_label(DownstreamCase.now_line(GameState), SkillsUI.TEXT, 22)
+	if npc_id in Hullabaloo.PEOPLE and HullabalooCase.conversation(GameState.hullabaloo_state).get("speaker", "") != npc_id:
+		var hullabaloo_line: String = HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id)
+		if hullabaloo_line != "":
+			_label(hullabaloo_line, SkillsUI.TEXT, 22)
 	var memory: Array = bond["memory"]
 	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
 		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
@@ -332,6 +342,9 @@ func _refresh() -> void:
 
 ## The quest offer, the choices, the gift button and what they sell.
 func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, who: String) -> void:
+	var hullabaloo_conv: Dictionary = HullabalooCase.conversation(GameState.hullabaloo_state)
+	if hullabaloo_conv.get("speaker", "") == npc_id:
+		_add_action(HullabalooCase.line("ask_" + HullabalooCase.stage(GameState.hullabaloo_state)), _ask_hullabaloo.bind(npc_id), str(hullabaloo_conv["text"]))
 	if not offer.is_empty():
 		_label(str(offer["title"]), SkillsUI.TEAL, 22)
 		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)

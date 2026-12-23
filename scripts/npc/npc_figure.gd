@@ -5,8 +5,9 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto"]
 const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea", "bunting": "Bunting Okafor-Lund",
+	"fizz": "Fennimore “Fizz” Aldous", "otto": "Ottoline “Otto” Marsh-Yeboah",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
@@ -208,6 +209,8 @@ func _billboards(close: bool) -> void:
 		tag.position.y = 2.06
 	elif npc_id == "bunting":
 		tag.position.y = 2.36
+	elif HullabalooPeople.TAG_M.has(npc_id):
+		tag.position.y = HullabalooPeople.TAG_M[npc_id]
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:
@@ -279,6 +282,9 @@ func _build() -> void:
 		return
 	if npc_id == "bunting":  # slice 427: as round, and twice as loud.
 		_bunting()
+		return
+	if npc_id in ["fizz", "otto"]:
+		HullabalooPeople.build(npc_id, _body, _upper, _head, _arms, _legs)
 		return
 	if CAMPERS.has(npc_id) and CuteLook.enabled():
 		_hip_m = StoryPeople.hip_m(npc_id)

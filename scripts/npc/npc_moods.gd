@@ -2,7 +2,7 @@ class_name NpcMoods
 extends RefCounted
 ## Farm-wide moods and each player's bond. All writes are on the host.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto"]
 const PLAYER_EVENTS: Array[String] = ["talk", "choice", "gift", "trade", "sale", "repair", "purchase", "calibration", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
 const WORLD_EVENTS: Array[String] = ["storm", "flare", "season", "harvest", "rescue", "npc_mood"]
 const TARGETED: Array[String] = ["talk", "choice", "gift", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
@@ -52,7 +52,7 @@ static func _lines(raw: Variant) -> bool:
 
 ## A writer-facing error, or an empty string for a valid character file.
 static func problem(character: Variant) -> String:
-	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line", "errand_lines"])
+	var issue: String = _fields(character, ["id", "name", "role", "normal_mood", "drift", "moods", "daily", "triggers", "choices", "gifts", "friend_at", "memory_lines", "quests"], ["_note", "leaving_line", "errand_lines", "stages"])
 	if issue != "":
 		return issue
 	if character.has("leaving_line") and not _text(character["leaving_line"]):
@@ -63,8 +63,14 @@ static func problem(character: Variant) -> String:
 			return "errand_lines: " + issue
 		if not _text(character["errand_lines"]["fetch"]) or not _text(character["errand_lines"]["fit"]):
 			return "errand_lines: fetch and fit must be non-empty text"
+	if character.has("stages"):
+		if not character["stages"] is Dictionary:
+			return "stages must be an object"
+		for stage_key: Variant in character["stages"]:
+			if not _text(stage_key) or not _text(character["stages"][stage_key]):
+				return "stages must map stage names to non-empty text"
 	if character["id"] not in IDS:
-		return "id must be bram, lin, kestrel, tibby, roz, rill, ondine, nana or bunting"
+		return "id must be a known character id"
 	for field: String in ["name", "role", "normal_mood"]:
 		if not _text(character[field]):
 			return "%s must be non-empty text" % field
@@ -480,7 +486,7 @@ static func _apply_trigger(farm: Node, character: Dictionary, row: Dictionary, k
 	var state: Dictionary = farm.npc_moods.get_or_add(npc_id, _normal(character))
 	var changed: bool = false
 	# Both episodes can happen today. Only the mood follows each turn (slice 376; Roz's stakes, slice 381).
-	var turns: Array = {"tibby": ["case_wrong", "quest_done"], "roz": ["stake_off", "quest_done"], "rill": ["quest_done"], "ondine": ["quest_done"], "nana": ["quest_done"], "bunting": ["quest_done"]}.get(npc_id, [])
+	var turns: Array = {"tibby": ["case_wrong", "quest_done"], "roz": ["stake_off", "quest_done"], "rill": ["quest_done"], "ondine": ["quest_done"], "nana": ["quest_done"], "bunting": ["quest_done"], "fizz": ["quest_done"], "otto": ["quest_done"]}.get(npc_id, [])
 	var case_change: bool = row["on"] in turns and state["mood"] != row["mood"]
 	if case_change or int(state["fired"].get(key, -1)) != day:
 		state["fired"][key] = day
