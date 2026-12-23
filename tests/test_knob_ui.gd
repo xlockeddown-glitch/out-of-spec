@@ -1,0 +1,247 @@
+extends RefCounted
+
+const Dial := preload("res://tests/test_knob_case.gd")
+const Town := preload("res://tests/test_hullabaloo_town.gd")
+const People := preload("res://tests/test_hullabaloo_people.gd")
+const Parade := preload("res://tests/test_loud_ui.gd")
+
+
+func test_pru_and_window_are_clear_and_reachable() -> String:
+	return await People.new()._unmet(func(hub: HullabalooHub) -> String:
+		var here := hub._spots()["Pru"]
+		for key: String in hub._spots():
+			if key != "Pru" and here.distance_to(hub._spots()[key]) < 1.65:
+				return "Pru crowds %s." % key
+		var lane := Geometry2D.get_closest_point_to_segment(HullabalooHub.PRU_AT, Vector2(9, 0), HullabalooHub.PAD_AT)
+		if lane.distance_to(HullabalooHub.PRU_AT) < 2.85:
+			return "Pru is on the pad path."
+		var town := Town.new()
+		var cells := await town._walkable(hub)
+		for key: String in ["Pru", "FieldHouse"]:
+			if town._go_to(hub, key, cells) > 1.6:
+				return "No clear ground by %s." % key
+		for stage: String in ["", "lent", "shrunk"]:
+			var why := Parade.new()._clearance(hub, stage)
+			if why != "":
+				return why
+		Dial.offer(GameState)
+		hub.walker.global_position = here
+		hub._process(0.0)
+		if not GameSettings.seen_slam_cards(GameState.local_player_id).has(Hullabaloo.PRU):
+			return "No first meeting for Pru."
+		hub.slam_card._dismiss()
+		hub.person_clicks[Hullabaloo.PRU].activate()
+		await People.new()._frames(3)
+		var talk := hub.get_tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		if talk == null:
+			return "Cannot talk to Pru."
+		People.new()._press_conv_first(talk)
+		talk.free()
+		if GameState.knob_stage != "asked":
+			return "Pru did not offer to turn the dial."
+		hub.walker.global_position = hub._spots()["FieldHouse"]
+		hub.place_clicks["FieldHouse"].activate()
+		var screen := hub.get_tree().get_first_node_in_group(DialUI.GROUP) as DialUI
+		if screen == null:
+			return "Clicking the window did not open the dial."
+		var modal := QuestsUI.other_panel_open(hub.get_tree())
+		screen.free()
+		return "" if modal and not QuestsUI.other_panel_open(hub.get_tree()) else "Modal group not restored.")
+
+
+func test_late_arrival_fades_and_clock_jumps_without_changing_style() -> String:
+	return await People.new()._unmet(func(hub: HullabalooHub) -> String:
+		var at := GameClock.elapsed_at_hour(7, 12.0)
+		var start := GameClock.elapsed_at_hour(7, 17.0)
+		var state := {"knob": {"stage": "chosen", "read": [1, 2, 3, 4, 5], "edition": "festival", "until": at + 1.0 / 24.0}}
+		var look := hub.look
+		for level: int in [ComicLook.Level.FULL, ComicLook.Level.LIGHT, ComicLook.Level.OFF]:
+			GameSettings.set_comic_look(level)
+			hub._field(state, at, true)
+			if look.visible or look._amount != 0.0:
+				return "An arrival during the hour must start plain."
+			hub._field(state, at + 2.0 / 24.0)
+			if level != ComicLook.Level.OFF:
+				if look._ramp == null:
+					return "The ink came back at once."
+				look._ramp.custom_step(1.5)
+				if not is_equal_approx(look._amount, 0.5):
+					return "Expected a slow fade back."
+				look._ramp.custom_step(2.0)
+				hub._field(state, at)
+				look._ramp.custom_step(1.5)
+				if not is_equal_approx(look._amount, 0.5):
+					return "Expected a slow fade down."
+				look._ramp.custom_step(2.0)
+				hub._field(state, start)
+				look._ramp.custom_step(4.0)
+			if look.visible != (level != ComicLook.Level.OFF) or GameSettings.comic_look() != level:
+				return "The hour changed the player's style."
+		hub._field(state, start)
+		if not hub.window.paper.visible or hub.window.market.visible:
+			return "Festival needs paper at the gantry."
+		hub._field(state, GameClock.elapsed_at_hour(7, 17.5))
+		if hub.window.paper.visible or KnobCase.confetti(state, GameClock.elapsed_at_hour(8, 17)):
+			return "Confetti ran outside its half hour."
+		GameSettings.set_reduced_effects(true)
+		hub._field(state, start)
+		if hub.window.paper.visible:
+			return "Reduced effects must have no confetti."
+		state.knob.edition = "plain"
+		hub._field(state, start)
+		if not hub.window.market.visible or not hub._honest:
+			return "Plain must put the parcels out and repeat the hour."
+		return "")
+
+
+func _press(screen: DialUI, pad: bool, key: Key, button: JoyButton) -> void:
+	var event: InputEvent
+	if pad:
+		var joy := InputEventJoypadButton.new()
+		joy.button_index = button
+		joy.pressed = true
+		event = joy
+	else:
+		var stroke := InputEventKey.new()
+		stroke.keycode = key
+		stroke.pressed = true
+		event = stroke
+	screen.get_viewport().push_input(event)
+
+
+func _enter(screen: DialUI, pad: bool) -> void:
+	_press(screen, pad, KEY_ENTER, JOY_BUTTON_A)
+
+
+func _give(screen: DialUI, pad: bool, typed: String, turns: Array) -> void:
+	if pad:
+		for i: int in turns.size():
+			if i > 0:
+				_press(screen, true, KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT)
+			for j: int in absi(turns[i]):
+				_press(screen, true, KEY_UP, JOY_BUTTON_DPAD_UP if turns[i] > 0 else JOY_BUTTON_DPAD_DOWN)
+	else:
+		for ch: String in typed:
+			_press(screen, false, ch.unicode_at(0) as Key, JOY_BUTTON_A)
+	_enter(screen, pad)
+
+
+func _check(screen: DialUI, pad: bool) -> String:
+	var people := People.new()
+	for step: String in ["asked", "dial_read", "miss", "doubled", "log", "dial_labelled", "honest_hour", "preview", "chosen", "changed"]:
+		await people._frames(3)
+		# No hub in this viewport to report the walker's feet each frame.
+		Dial.window(GameState, GameState.local_player_id)
+		var issue := people._cut(screen, screen._panel, screen._side, screen._stops, step)
+		if issue != "":
+			return issue
+		match step:
+			"asked":
+				for i: int in 5:
+					_enter(screen, pad)
+			"dial_read":
+				if screen._shown != step or screen._wheels == null:
+					return "Meter failed: " + screen._message.text
+				_enter(screen, pad)
+			"miss":
+				if not screen._message.text.contains(KnobCase.ratios()):
+					return "No ratios after a miss."
+				_give(screen, pad, "32", [0, 3, 2])
+			"doubled":
+				if screen._shown != step:
+					return "Not doubled: " + screen._message.text
+				_give(screen, pad, "64", [0, -4, 4])
+			"log":
+				if screen._wheels != null:
+					return "The logbook never opened."
+				for i: int in 6:
+					_press(screen, pad, KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT)
+				_enter(screen, pad)
+			"dial_labelled":
+				if screen._shown != step:
+					return "Lost the labels."
+				_enter(screen, pad)
+			"honest_hour":
+				if screen._shown != step:
+					return "No Honest Hour."
+				_enter(screen, pad)
+			"preview":
+				if screen._shown != "honest_hour" or not screen._details.text.contains("Otto"):
+					return "First press should explain the cost."
+				_press(screen, pad, KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT)
+				_enter(screen, pad)
+				if screen._shown != "honest_hour" or not screen._details.text.contains("Fizz"):
+					return "A different choice must preview again."
+				_enter(screen, pad)
+			"chosen":
+				if KnobCase.edition(GameState.hullabaloo_state) != "plain":
+					return "Second press must confirm."
+				_enter(screen, pad)
+				_enter(screen, pad)
+			"changed":
+				if KnobCase.edition(GameState.hullabaloo_state) != "festival":
+					return "Failed to switch back."
+	return ""
+
+
+func test_pad_and_keyboard_at_every_text_size() -> String:
+	for scale: float in GameSettings.TEXT_SIZES:
+		for pad: bool in [false, true]:
+			var people := People.new()
+			var why := await people._kept(func() -> String:
+				Dial.offer(GameState)
+				if GameState.knob_start(GameState.local_player_id) != "":
+					return "Pru never started."
+				var saved := CoopWalkers.on_moon.duplicate(true)
+				var viewport := people._small_screen(scale)
+				var screen := DialUI.new()
+				viewport.add_child(screen)
+				var result: Variant = await _check(screen, pad)
+				CoopWalkers.on_moon = saved
+				screen.free()
+				viewport.free()
+				return result if result is String else "Lost the screen.")
+			if why != "":
+				return "Scale %s, pad %s: %s" % [scale, pad, why]
+	return ""
+
+
+signal host_reply(answer: Dictionary)
+
+
+func test_mouse_and_a_friends_answer_in_either_order() -> String:
+	var people := People.new()
+	return await people._kept(func() -> String:
+		Dial.offer(GameState)
+		var held := FarmCommands.remote
+		var problem := ""
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return await host_reply
+		for state_first: bool in [true, false]:
+			GameState.hullabaloo_state.knob = {"stage": "dial_read", "read": [1, 2, 3, 4, 5]}
+			var screen := DialUI.new()
+			people._tree().root.add_child(screen)
+			await people._frames(2)
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			screen._wheels.keys[2].gui_input.emit(click)
+			if screen._wheels.answer() != 1.0:
+				problem = "The mouse didn't turn the wheel."
+			screen._answer.call()
+			if not screen._busy:
+				problem = "No wait for a reply."
+			var advance := func() -> void:
+				GameState.hullabaloo_state.knob.merge({"stage": "doubled", "written": false}, true)
+				GameState.hullabaloo_changed.emit()
+			if state_first:
+				advance.call()
+			host_reply.emit({"refused": true, "reason": KnobCase.line("already")})
+			if not state_first:
+				advance.call()
+			if screen._shown != "doubled" or screen._busy or screen._message.text != KnobCase.line("already"):
+				problem = "Late answer left a stale screen."
+			screen.free()
+		FarmCommands.remote = held
+		FarmCommands.guest = false
+		return problem)
