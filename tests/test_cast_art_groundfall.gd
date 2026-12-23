@@ -1,0 +1,80 @@
+extends RefCounted
+## Slice 466: Tamsin, Ferro, Posy, Dov and Quade wear modelled bodies in the cute look and keep
+## their box bodies in the plain one.
+
+const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
+## What each is known by, and the joint it hangs on, so it moves with that hand or head.
+const MARKS: Dictionary[String, Dictionary] = {
+	"tamsin": {"Clipboard": "Upper"},
+	"ferro": {"Spanner": "ArmL", "LaundryBag": "Upper"},
+	"posy": {"SeedlingJar": "Upper", "SunHat": "Head", "SideBraid": "Head"},
+	"dov": {"FoldedArms": "Upper"},
+	"quade": {"StewardCap": "Head"},
+}
+## Both arms are busy, so they stay where they were made through a walk and every mood.
+const ARMS_FULL: Array[String] = ["tamsin", "posy", "dov"]
+const MOST_TRIANGLES: int = 30000
+const MOST_SURFACES: int = 60
+
+
+func test_each_wears_the_right_body_for_the_look() -> String:
+	for id: String in MARKS:
+		if CastArt.has(id) != CuteLook.enabled():
+			return "%s should have a modelled body only in the cute look" % id
+		var figure: NpcFigure = NpcFigure.make(id)
+		var fault: String = _fault(figure, id)
+		figure.free()
+		if fault != "":
+			return "%s: %s" % [id, fault]
+	return ""
+
+
+func test_full_arms_hold_still_through_every_mood() -> String:
+	if not CuteLook.enabled():
+		return ""  # the box bodies have their own poses, in test_story_people
+	for id: String in ARMS_FULL:
+		var figure: NpcFigure = NpcFigure.make(id)
+		var fault: String = ""
+		for mood: String in NpcFigure.SYMBOLS:
+			figure.set_mood(mood)
+			for i: int in 12:
+				figure.advance(0.1)
+			for arm: String in ["ArmL", "ArmR"]:
+				if not (figure.find_child(arm, true, false) as Node3D).rotation.is_zero_approx():
+					fault = "%s lets go of what they hold when %s" % [arm, mood]
+		figure.free()
+		if fault != "":
+			return "%s: %s" % [id, fault]
+	return ""
+
+
+func _fault(figure: NpcFigure, id: String) -> String:
+	var shut: Node3D = figure.find_child("EyesShut", true, false)
+	if not CuteLook.enabled():
+		return "" if shut == null else "the plain look should keep the box body"
+	for mark: String in MARKS[id]:
+		var held: Node = figure.find_child(mark, true, false)
+		if held == null:
+			return "%s is missing" % mark
+		if String(held.get_parent().name) != MARKS[id][mark]:
+			return "%s hangs on %s, not on %s" % [mark, held.get_parent().name, MARKS[id][mark]]
+	var triangles: int = 0
+	var surfaces: int = 0
+	var names: Array[String] = []
+	for node: Node in figure.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		names.append(String(node.name))
+		surfaces += mesh.get_surface_count()
+		triangles += mesh.get_faces().size() / 3
+	for part: String in PARTS:
+		if part not in names:
+			return "no part called %s" % part
+	if triangles > MOST_TRIANGLES or surfaces > MOST_SURFACES:
+		return "%d triangles and %d surfaces are too many" % [triangles, surfaces]
+	var eyes: Node3D = figure.find_child("Eyes", true, false)
+	if not eyes.visible or shut.visible:
+		return "the eyes should start open"
+	CastArt.blink(eyes.get_parent() as Node3D, CastArt.BLINK_EVERY_S - CastArt.BLINK_S * 0.5)
+	if eyes.visible or not shut.visible:
+		return "the eyes should shut for a blink"
+	return ""

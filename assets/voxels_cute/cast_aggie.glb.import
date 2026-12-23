@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://eq461ctks4e7"
-path="res://.godot/imported/quill_ballast.glb-9252671ece1d7b7548f4ffc599802c93.scn"
+uid="uid://c87eh7w0x1g0v"
+path="res://.godot/imported/cast_aggie.glb-4be57f21054b2434684f1ce0244c00ef.scn"
 
 [deps]
 
-source_file="res://assets/voxels_cute/quill_ballast.glb"
-dest_files=["res://.godot/imported/quill_ballast.glb-9252671ece1d7b7548f4ffc599802c93.scn"]
+source_file="res://assets/voxels_cute/cast_aggie.glb"
+dest_files=["res://.godot/imported/cast_aggie.glb-4be57f21054b2434684f1ce0244c00ef.scn"]
 
 [params]
 
