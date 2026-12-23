@@ -95,15 +95,16 @@ func clear() -> void:
 
 ## After NpcFigure.advance() has posed the figure: blends this pose over that.
 func apply(delta: float, time: float) -> void:
-	var ease_left: float = delta * EASE_PER_S
+	var posed_s: float = delta  # how much of this step the pose shown at its end has had
 	if pose != _next:
-		var out: float = minf(ease_left, amount)
+		var out: float = minf(delta * EASE_PER_S, amount)
 		amount -= out
-		ease_left -= out
 		if amount == 0.0:
 			pose = _next
+			posed_s = maxf(delta - out / EASE_PER_S, 0.0)
+			_stroke = 0.0
 	if pose == _next and pose != "":  # What is left of a long step already eases the next pose in.
-		amount = minf(amount + ease_left, 1.0)
+		amount = minf(amount + posed_s * EASE_PER_S, 1.0)
 	_whistle_in_mouth(pose == WHISTLE and amount > 0.7)
 	if pose == "":
 		return
@@ -116,7 +117,7 @@ func apply(delta: float, time: float) -> void:
 		WAVE:
 			_wave(much, time)
 		SWIM:
-			_stroke = 0.0 if GameSettings.reduced_effects() else fmod(_stroke + delta / STROKE_S, 1.0)
+			_stroke = 0.0 if GameSettings.reduced_effects() else fmod(_stroke + posed_s / STROKE_S, 1.0)
 			_swim(much)
 
 
