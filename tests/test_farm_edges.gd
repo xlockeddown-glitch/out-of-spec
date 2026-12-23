@@ -134,6 +134,33 @@ func test_pebbles_go_when_their_ground_is_used() -> String:
 	return problem
 
 
+## Digging, laying stone and building each tell the edges by themselves.
+func test_edges_hear_about_changes() -> String:
+	var edges: FarmEdges = _edges()
+	var tree := Engine.get_main_loop() as SceneTree
+	var dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()
+	var cell := Vector2i.MAX
+	for foot: Dictionary in edges.feet:
+		if edges.shown_on(foot["cells"][0]) > 0:
+			cell = foot["cells"][0]
+			break
+	var problem: String = "No drift is shown at all" if cell == Vector2i.MAX else ""
+	for change: StringName in [&"terrain_changed", &"stone_changed", &"structures_changed"]:
+		if problem != "":
+			break
+		GameState.dug[cell] = 1
+		GameState.emit_signal(change)
+		await tree.process_frame
+		await tree.process_frame
+		if edges.shown_on(cell) != 0:
+			problem = "Pebbles still lie on a dug cell after %s" % change
+		GameState.dug.erase(cell)
+		edges._refresh()
+	GameState.dug = dug
+	edges.free()
+	return problem
+
+
 func test_drawn_only_and_cheap() -> String:
 	var edges: FarmEdges = _edges()
 	var problem: String = ""

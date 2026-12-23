@@ -804,9 +804,7 @@ void vertex() {
 	ivec2 texel = clamp(ivec2(point) + extent / 2, ivec2(0), extent - 1);
 	VERTEX.xz = point - centre.xz;
 	offset = VERTEX.xz / INSTANCE_CUSTOM.x;
-	// A low mound of earth, highest in the middle.
-	float mound = 0.13 * (1.0 - smoothstep(0.35, 0.95, length(offset)));
-	VERTEX.y = texelFetch(heights, texel, 0).r + 0.015 + mound - centre.y;
+	VERTEX.y = texelFetch(heights, texel, 0).r + 0.015 - centre.y;
 	angle = INSTANCE_CUSTOM.y;
 	place = point;
 }
