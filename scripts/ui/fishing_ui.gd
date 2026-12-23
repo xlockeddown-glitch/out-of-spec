@@ -391,6 +391,8 @@ func _reel() -> void:
 			catch["name"], " (new!)" if bool(catch.get("new", false)) else "",
 			SP811.number(float(catch["length_cm"]), 1), SP811.number(float(catch["weight_kg"]), 2),
 			SP811.integer(int(catch["stars"])), SP811.integer(int(catch["value"]))]
+		if int(catch.get("roe", 0)) > 0:
+			_info.text += "\n" + DownstreamCase.line("roe_line")
 	else:
 		_info.text = "It got away."
 	_again.visible = true
