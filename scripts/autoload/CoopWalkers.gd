@@ -147,6 +147,8 @@ var _heard_at: Dictionary = {}
 var _reach: Dictionary = {}
 ## Host: player -> when their area pose was last accepted.
 var _area_at: Dictionary = {}
+## Host: player -> [elevator room last left, when], in memory only (slice 531).
+var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
 ## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
@@ -811,6 +813,7 @@ func forget() -> void:
 	for player_id: String in in_area:
 		_release_bench(player_id)
 	in_area.clear()
+	_left_room.clear()
 	_area_at.clear()
 	out.clear()
 	riding.clear()
@@ -833,7 +836,27 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		farm.visit_walk_area(area_id, player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
-	in_area[player_id] = { "area": area_id, "pose": pose }
+	_left_room.erase(player_id)
+	_move_area(player_id, area_id, func() -> void: in_area[player_id] = { "area": area_id, "pose": pose })
+
+
+## Changes where `player_id` walks, by `move`. On the host, going into or out of the elevator
+## also stops or starts the canyon's suit clock (slice 531).
+func _move_area(player_id: String, to: String, move: Callable) -> void:
+	var from: String = _area_of(player_id)
+	if _is_guest() or from == to or not (ElevatorRooms.has(from) or ElevatorRooms.has(to)):
+		move.call()
+	else:
+		farm.move_through_air(player_id, move)
+
+
+func _area_of(player_id: String) -> String:
+	return str((in_area.get(player_id, {}) as Dictionary).get("area", ""))
+
+
+## Host: `player_id`'s place changed, so no stairs lead on from where they were.
+func forget_room(player_id: String) -> void:
+	_left_room.erase(player_id)
 
 
 func leave_area(player_id: String) -> void:
@@ -841,7 +864,11 @@ func leave_area(player_id: String) -> void:
 	var from_b_shift: bool = is_in_area(player_id, BShift.ID)
 	var from_quiet_house: bool = is_in_area(player_id, QuietHouse.ID)
 	var from_cave: bool = is_in_area(player_id, SingingCave.ID)
-	if in_area.erase(player_id):
+	if in_area.has(player_id):
+		var room: String = _area_of(player_id)
+		if not _is_guest() and ElevatorRooms.has(room):
+			_left_room[player_id] = [room, Time.get_ticks_msec()]
+		_move_area(player_id, "", func() -> void: in_area.erase(player_id))
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
 		if from_b_shift:
@@ -982,7 +1009,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 			return
 		if absf(float(pose[4])) > STOPPED_MPS:
 			_count_walk(player_id, last, at)
-	elif not _may_enter_area(player_id, area, at):
+	elif not _may_enter_area(player_id, area, at, now):
 		_refuse(player_id, "an area entry at %s" % [at], now)
 		return
 	WalkAreaXp.walked(farm, player_id, area, at, not is_in_area(player_id, area_id), now)
@@ -1017,7 +1044,25 @@ func _area_entries() -> Dictionary:
 		IceCrawl.ID: [IceDepth.ZONE, IceCrawl.near_hub_hatch],
 		VallesCrawl.ID: [VallesDepth.ZONE, VallesCrawl.near_hub_hatch],
 		PolarCrawl.ID: [PolarDepth.ZONE, PolarCrawl.near_hub_hatch],
+		ElevatorRooms.LOBBY_ID: [VallesDepth.ZONE, ElevatorDoor.near_hub],
 	}
+
+
+## Host (slice 531): the stairs of the elevator room `player_id` is in, or just left, come down
+## to `at` in `area`. The shared rover may have been driven from the door since they went in.
+func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int) -> bool:
+	if farm.place_of(player_id) != VallesDepth.ZONE or farm.depth_of(player_id) != 0:
+		return false
+	var from: String = _area_of(player_id)
+	var left: Array = _left_room.get(player_id, [])
+	if not ElevatorRooms.has(from) and not left.is_empty() and now - int(left[1]) <= ARRIVAL_MS:
+		from = str(left[0])
+	if not ElevatorRooms.has(from):
+		return false
+	for stair: Dictionary in WalkArea.get_area(from).stairs:
+		if str(stair["to_area"]) == area.id and at.distance_to(area.cell_to_world(stair["to_cell"])) <= AREA_ENTRY_M:
+			return true
+	return false
 
 
 ## Host: a guest may start in an area only from the place it leads from, and at one of the
@@ -1026,7 +1071,7 @@ func _area_entries() -> Dictionary:
 ## the guest is on the farm with their own rover parked at the ruin's entrance (the guest's
 ## screen checks that it stopped; the host checks the place only, see below); the
 ## entry is at the airlock start or where a stair from the other floor lands.
-func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
+func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = Time.get_ticks_msec()) -> bool:
 	if area.id == BShift.ID:  # slice 420
 		return _may_enter_b_shift(player_id, area, at)
 	if area.id == QuietHouse.ID:  # slice 422
@@ -1035,6 +1080,8 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3) -> bool:
 		return _may_enter_cave(player_id, area, at)
 	if is_out(player_id):
 		return false
+	if area.id == ElevatorRooms.LOBBY_ID and _came_down_stairs(player_id, area, at, now):
+		return true
 	var entry: Array = _area_entries().get(area.id, [])
 	if not entry.is_empty():
 		if farm.place_of(player_id) != entry[0] or farm.depth_of(player_id) != 0:
@@ -1235,6 +1282,7 @@ func _on_player_left(player_id: String) -> void:
 	_cave_pass.erase(player_id)
 	_house_pass.erase(player_id)
 	leave_area(player_id)
+	forget_room(player_id)
 	on_moon.erase(player_id)
 	_go_in(player_id)
 	if riding.erase(player_id):

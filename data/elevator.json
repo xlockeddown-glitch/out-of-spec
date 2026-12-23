@@ -9,6 +9,49 @@
     "f5": 4660,
     "top": 5000
   },
+  "site": {
+    "car": "The car",
+    "exit": "Back out to the canyon",
+    "plate": "TOP",
+    "rooms": {
+      "f1": "Allotment",
+      "f2": "Summit Hotel",
+      "f3": "Left Luggage",
+      "f4": "Band Room",
+      "f5": "Radio Shack",
+      "top": "Constance's room"
+    },
+    "stairs": {
+      "car": "Step out",
+      "floor": "Service stairs, down only"
+    },
+    "things": {
+      "gate": "Car gate",
+      "card": "Commissioning card",
+      "port": "Weather port",
+      "tubes": "Speaking tubes",
+      "gauge": "Wall gauge",
+      "plate": "Plate",
+      "call": "Call button",
+      "lever": "Lever",
+      "bell": "Bell",
+      "keys": "Key board",
+      "stool": "Stool"
+    },
+    "says": {
+      "gate": "A card hangs on the shut gate: OUT OF ORDER SINCE THURSDAY.",
+      "card": "Commissioning card. One car, one drum, one cable, passed fit to carry persons. The date has faded.",
+      "port": "A brass weather port, shut. The canyon's own air is on the other side.",
+      "tubes": "Speaking tubes run up into the dark. A faint draught comes back.",
+      "gauge": "The needle has stopped at TOP.",
+      "plate": "The plate says TOP.",
+      "call": "The button clicks. Nothing answers.",
+      "lever": "The drive lever, at rest.",
+      "bell": "A brass bell on a spring. It is quiet.",
+      "keys": "A board with two rows of brass hooks.",
+      "stool": "A stool with a worn seat, for long rides."
+    }
+  },
   "names": {
     "lobby": "The lobby",
     "f1": "Floor 1",

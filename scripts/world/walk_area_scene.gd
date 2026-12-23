@@ -162,6 +162,8 @@ func _ready() -> void:
 		_build_quiet_house_props()
 	if area.id == SingingCave.ID:
 		_build_singing_cave_props()
+	if ElevatorRooms.has(area.id):
+		_build_elevator_props()
 	_build_hud()
 	_readout.text = readout_text()
 	if area.id == MaybeShed.ID and MaybeUI.first_visit():
@@ -1112,7 +1114,7 @@ func _build_floor_and_walls() -> void:
 			var at: Vector3 = area.cell_to_world(cell)
 			if area.char_at(cell) == WalkArea.WALL:
 				if _touches_floor(cell):
-					if not merged and area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID]:  # These have their own cutaway walls (slices 376, 420, 422 and 462).
+					if not merged and area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID] and not ElevatorRooms.has(area.id):  # These have their own cutaway walls (slices 376, 420, 422, 462 and 531).
 						_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 				continue
@@ -1320,6 +1322,21 @@ func _build_singing_cave_props() -> void:
 		_click(area.cell_to_world(SingingCave.front(nook)), SingingCaveRoom.nook_hint(nook), EchoUI.open_nook.bind(self, nook), "echo_nook:%d" % nook, true)
 
 
+## Slice 531: the elevator's lobby, car and floors.
+func _build_elevator_props() -> void:
+	_torch.visible = false
+	# Say where we are at once: the elevator has air of its own.
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var room := ElevatorRoom.new()
+	_root.add_child(room)
+	room.build(self)
+	var stations: Dictionary = ElevatorRooms.CELLS[area.id]
+	for station: String in stations:
+		_click(area.cell_to_world(stations[station]), ElevatorRoom.hint(station), _toast.bind(ElevatorRoom.say(station)), "elevator:" + station, true)
+	for stair: Dictionary in area.stairs:
+		_click(area.cell_to_world(stair["cell"]), ElevatorRoom.stairs_hint(area.id), _on_stairs.bind(str(stair["id"])), "stairs:" + str(stair["id"]))
+
+
 ## Slice 422: the Quiet House's lounge.
 func _build_quiet_house_props() -> void:
 	_torch.visible = false
@@ -1362,6 +1379,8 @@ func _build_ruin_props() -> void:
 		log_nodes[str(entry["id"])] = slate
 		_click(at, "Log: press %s to read it." % press, _on_log.bind(str(entry["id"])), "log:" + str(entry["id"]))
 	for stair: Dictionary in area.stairs:
+		if ElevatorRooms.has(area.id):
+			break  # The elevator's rooms draw and name their own stairs doors.
 		var at: Vector3 = area.cell_to_world(stair["cell"])
 		for step: int in 4:
 			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.9, 0.12, 0.4)), at + Vector3(0.0, 0.06 + float(step) * 0.2, -0.6 + float(step) * 0.4), _mat(STAIRS_COLOR)))
