@@ -4,7 +4,6 @@ extends Node3D
 ## He looks along -Z and his belly rests on the origin. PuckerCommodore.make() gives one that bobs,
 ## fans his fins and now and then blows one bubble; nothing here is part of the game's rules.
 
-const MODEL: String = "res://assets/voxels_cute/pucker_commodore.glb"
 const PARTS: Array[String] = ["body", "dorsal", "tail", "fin_l", "fin_r", "body__Bubble"]
 const BOB_M: float = 0.018
 const BUBBLE_EVERY_S: float = 5.0
@@ -16,6 +15,9 @@ const BELLY := Color("#d3c3e0")
 const CORAL := Color("#ec6f6e")
 const CHEEK := Color("#f4767c")
 const INK := Color("#15121c")
+
+## Not a const, so a test can take the model away.
+static var model_path: String = "res://assets/voxels_cute/pucker_commodore.glb"
 
 var _fish: Node3D
 var _bubble: Node3D
@@ -64,7 +66,7 @@ func advance(delta: float) -> void:
 
 
 func _modelled() -> bool:
-	var scene := load(MODEL) as PackedScene if ResourceLoader.exists(MODEL) else null
+	var scene := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
 	if scene == null:
 		return false
 	var model: Node = scene.instantiate()
