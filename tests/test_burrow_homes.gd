@@ -487,4 +487,14 @@ func test_six_full_bays_rest_and_the_camera_comes_back() -> String:
 			var kind: String = BurrowSoil.KINDS[int(str(node.get_parent().get_parent().name).trim_prefix("Bay")) - 1]
 			if SpiderHabits.part_now(kind) == SpiderHabits.Part.DAY and (node as Node3D).visible:
 				return "By day they sit inside."
+		# A line caught by the light still finishes.
+		var late: Dictionary = state["homes"]["terracotta_knee"]
+		late["walk"] = GameClock.elapsed_days
+		GameClock.elapsed_days += 0.45 / GameClock.HOURS_PER_DAY
+		await world._frames(3)
+		var leader := room._homes["terracotta_knee"]["spiders"][0] as Node3D
+		if SpiderHabits.part_now("terracotta_knee") != SpiderHabits.Part.DAY or not leader.visible or _running(room) < 1:
+			return "A line under way does not vanish at dawn."
+		GameClock.elapsed_days += 1.0 / GameClock.HOURS_PER_DAY
+		await world._frames(3)
 		return "" if _young(room).size() <= 36 and _running(room) == 0 else "At rest nobody runs: %d." % _running(room))

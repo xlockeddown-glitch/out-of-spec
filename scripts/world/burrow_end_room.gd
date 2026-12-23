@@ -35,6 +35,7 @@ const GROUP: StringName = &"burrow_end_room"
 ## The young in the bays (slice 512, BurrowHomes), across. Larger than life, as in the dome.
 const YOUNG_M: float = 0.4
 const WATCH_M: float = 7.0
+const TURN_SPEED: float = 5.0  # Radians a second.
 const SILK := Color("#ede4d5")
 ## Where each of a group sits about the starter burrow before the walk.
 const TOGETHER: Array[Vector2] = [Vector2.ZERO, Vector2(0.4, 0.0), Vector2(-0.4, 0.0),
@@ -305,8 +306,9 @@ static func _size_young(spider: Node3D) -> float:
 ## own door. By day those at rest are inside. Only the ones stepping along the line run _process.
 func _pose(kind: String, built: Dictionary, home: Dictionary) -> void:
 	var gone: float = BurrowHomes.progress(home)
-	var out: bool = SpiderHabits.part_now(kind) != SpiderHabits.Part.DAY
 	var walking: bool = gone >= 0.0 and gone < 1.0
+	# A line that is under way when the light comes still finishes.
+	var out: bool = walking or SpiderHabits.part_now(kind) != SpiderHabits.Part.DAY
 	if not walking and built["progress"] == gone and built["out"] == out:
 		return
 	built["progress"] = gone
@@ -326,14 +328,17 @@ func _pose(kind: String, built: Dictionary, home: Dictionary) -> void:
 			var step: Dictionary = BurrowHomes.walk_at(index, count, gone)
 			at = step["position"]
 			arrived = step["home"]
-			stepping = walking and out and step["out"] and not arrived
+			stepping = walking and step["out"] and not arrived
 			heading = step["heading"] + (PI if arrived else 0.0)  # At her door she turns to face out.
 			shown = step["out"] and out
 		collars[count - index].visible = arrived  # The first takes the farthest mouth.
+		var already: bool = spider.visible and walking and gone > 0.0
 		spider.visible = shown
 		spider.position = Vector3(at.x, SOIL_TOP_M + built["lifts"][index], at.y)
 		# The pairing tank's models face -Z.
-		spider.rotation.y = heading + PI
+		# On the line she turns, rather than snaps, at a corner and at her door.
+		var turn: float = TURN_SPEED * get_process_delta_time() if already else TAU
+		spider.rotation.y = rotate_toward(spider.rotation.y, heading + PI, turn)
 		var pace: float = 0.6 if stepping else 0.0
 		PlushSpider.walk(spider, pace, false)
 		if spider is TarantulaRig:
