@@ -168,10 +168,7 @@ func _ready() -> void:
 
 ## Does `action` for the player at this screen and returns GameState's own answer,
 ## or a refusal of the same type. Await it: the host's answer takes time.
-## A screen may pin the local player. Never forward that id. The connection identifies a guest.
-func request(action: StringName, arguments: Array = [], local_player_id: String = "") -> Variant:
-	if local_player_id != "" and local_player_id != _farm().local_player_id:
-		return refusal(action, BAD_REQUEST_REFUSAL)
+func request(action: StringName, arguments: Array = []) -> Variant:
 	if not guest:
 		return execute(_farm().local_player_id, action, arguments)
 	var local: String = local_refusal(action, arguments)

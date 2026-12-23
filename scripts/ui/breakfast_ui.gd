@@ -192,9 +192,9 @@ func _ask() -> void:
 		button.disabled = button != _close
 	var reply: Dictionary
 	if _stage == "read_two":
-		reply = await FarmCommands.request(&"breakfast_answer", [_dials[0].answer(), _dials[1].answer()], GameState.local_player_id)
+		reply = await FarmCommands.request(&"breakfast_answer", [_dials[0].answer(), _dials[1].answer()])
 	else:
-		reply = await FarmCommands.request(&"breakfast_read", [_stage], GameState.local_player_id)
+		reply = await FarmCommands.request(&"breakfast_read", [_stage])
 	if not is_inside_tree() or _closing:
 		return
 	_busy = false

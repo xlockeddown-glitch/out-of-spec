@@ -362,7 +362,7 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 
 
 func _ask_breakfast(stage: String) -> String:
-	var reply: String = await FarmCommands.request(&"breakfast_talk", [stage], GameState.local_player_id)
+	var reply: String = await FarmCommands.request(&"breakfast_talk", [stage])
 	return reply if is_inside_tree() else ""
 
 
