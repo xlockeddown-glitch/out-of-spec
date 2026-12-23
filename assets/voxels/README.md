@@ -271,6 +271,7 @@ The Remote Operator in the cute look is two models in `assets/voxels_cute/`, bot
 | `operator_wear.glb` | The loadout clothes, and the panels and sleeves of the lab coat in a player's colour | Built by `tools/voxgen/cute414_operator_wear.py`. One node a piece, named after the loadout part's id (`_l` and `_r` for legs, `_sleeve_l`, `_sleeve_r`, `_cuff_l` and `_cuff_r` for upper and lower arms, `_roll` for the blanket on the pack). |
 | `fuel_can.glb` | The fuel can in the hand and on the rover's rack | Built by `tools/voxgen/cute414_fuel_can.py` in the same 0.05 m units, size and origin as the voxel can it stands in for. |
 | `cast_bram.glb` | Bram's whole body in the cute look | Built by `tools/voxgen/cast464_bram.py` with the shared `cast464_kit.py`. Parts stand at their joints in meters (see `scripts/npc/cast_art.gd`); 29,726 triangles in 40 surfaces. |
+| `cast_kestrel.glb` | Kestrel's whole body and her pack in the cute look | Built by `tools/voxgen/cast464_kestrel.py` with the shared `cast464_kit.py`; 29,860 triangles in 41 surfaces. |
 
 `OperatorArt` (`scripts/walker/operator_art.gd`) reads both, and `WalkerModel` puts the parts together. Keep the node names when you change a model. `tools/voxgen/glb_joints.py` moves parts onto their joints and lights the face a little, so it stays readable under the hood; both generators run it.
 

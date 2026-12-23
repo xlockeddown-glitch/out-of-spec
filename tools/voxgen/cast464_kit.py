@@ -621,6 +621,29 @@ def bake(cast, light=("eyes", "eyes_shut"), warm=(.34, .22, .26)):
                 chunks[k] = (p, n, i, shade * (1 - dark + dark*A(warm)))
 
 
+def first_colors(parts):
+    """The color that leads each mesh. The engine's import does not turn on vertex tones for the material of a
+    mesh's first surface, only for the later ones, so each leading color must also be a later one somewhere
+    (materials are shared) or be plain enough to need no tones."""
+    names = sorted(parts)
+    loss = {n: {c: max(abs(np.clip(k[3], 0, 1) - 1).max() for k in v) for c, v in parts[n].items()} for n in names}
+    best = {}
+
+    def cost(pick):
+        return sum(loss[n][c] for n, c in pick.items()
+                   if not any(c in loss[m] and pick[m] != c for m in names))
+
+    for n in names:
+        best[n] = min(loss[n], key=loss[n].get)
+    for _ in range(4):
+        for n in names:
+            best[n] = min(loss[n], key=lambda c: (round(cost({**best, n: c}), 3), loss[n][c]))
+    for n, c in best.items():
+        if cost(best) > .02 and loss[n][c] > .02 and not any(c in loss[m] and best[m] != c for m in names):
+            print(f"  {n}: {c} leads and loses its tones ({loss[n][c]:.2f})")
+    return best
+
+
 def write(cast, limit=30000):
     """Writes assets/voxels_cute/cast_<name>.glb and says what it costs."""
     doc = {"asset": {"version": "2.0", "generator": "out-of-spec voxgen (cast)"}, "scene": 0,
@@ -649,12 +672,13 @@ def write(cast, limit=30000):
             looks[color] = len(doc["materials"]) - 1
         return looks[color]
 
+    first = first_colors(cast.parts)
     tris = faces = 0
     low, high = np.full(3, 9e9), np.full(3, -9e9)
     for name in sorted(cast.parts):
         at = cast.joint(name)
         prims = []
-        for color, chunks in sorted(cast.parts[name].items()):
+        for color, chunks in sorted(cast.parts[name].items(), key=lambda item: (item[0] != first[name], item[0])):
             start = np.cumsum([0] + [len(c[0]) for c in chunks[:-1]])
             pos = np.concatenate([c[0] for c in chunks])
             low, high = np.minimum(low, pos.min(0)), np.maximum(high, pos.max(0))
@@ -689,7 +713,7 @@ def write(cast, limit=30000):
 
 # --- Shared pieces ---
 
-def boot(pen, leather, sole, tall=1.05, wide=1.0, long=1.0, ankle=.5, tread=9):
+def boot(pen, leather, sole, tall=1.05, wide=1.0, long=1.0, ankle=.5, tread=9, lugs=True):
     """A stout boot at the pen's origin, its toe towards -Z. Returns the leather's field."""
     leg = [(0, .45, .16), (0, tall, .1)]
     shape = blend(.2, ell((0, .43, -.78*long), (.6*wide, .43, .56*long)),
@@ -701,6 +725,9 @@ def boot(pen, leather, sole, tall=1.05, wide=1.0, long=1.0, ankle=.5, tread=9):
     a = ((np.arange(tread)[:, None] + A([.12, .6, .68, 1.04])) * 2 * pi / tread).ravel()
     lug = np.tile([True, True, False, False], tread)
     tread *= 4
+    if not lugs:
+        tread = 20
+        a, lug = np.arange(tread) * 2 * pi / tread, np.ones(tread, bool)
     s, c = np.sin(a), np.cos(a)
     half = wide * (.6 - .07*c - .05*c*c)
     out = np.c_[np.sign(s)*abs(s)**.8*half, 0*a,
