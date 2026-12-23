@@ -1,6 +1,7 @@
 extends RefCounted
 ## Slice 494: in the cute look each of the farm's robots has a modelled body of its own that
-## takes the player's paint; the classic look keeps its boxes.
+## takes the player's paint; the classic look keeps its boxes. The models are read the same in both
+## looks, so all but the tests of what a place draws check them in both.
 
 const MAX_TRIANGLES: int = 30000
 const MAX_SURFACES: int = 30
@@ -15,8 +16,6 @@ func _cost(node: Node) -> Vector2i:
 
 
 func test_each_robot_has_a_body_of_its_own() -> String:
-	if not RobotArt.enabled():
-		return ""
 	var meshes: Array[Mesh] = []
 	for number: int in range(1, 5):
 		var unit := Node3D.new()
@@ -57,8 +56,6 @@ func test_the_badge_goes_with_the_clerk() -> String:
 
 
 func test_a_robot_blinks_and_opens_its_eyes_again() -> String:
-	if not RobotArt.enabled():
-		return ""
 	var unit := Node3D.new()
 	RobotArt.build(unit, "water", Color.WHITE, Color.WHITE, false)
 	var shut := unit.get_node("EyesShut") as MeshInstance3D
@@ -71,10 +68,34 @@ func test_a_robot_blinks_and_opens_its_eyes_again() -> String:
 
 
 func test_the_heap_of_parts() -> String:
-	if not RobotArt.enabled():
-		return ""
 	var node := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(node)
 	RobotArt.add_parts(node)
 	var cost: Vector2i = _cost(node)
+	var problem: String = PropBounds.heap_problem(node, Vector3.ZERO)
 	node.free()
+	if problem != "":
+		return problem
 	return "" if cost.x > 0 and cost.x <= MAX_TRIANGLES and cost.y <= MAX_SURFACES else "The heap costs %s." % cost
+
+
+func test_the_heap_lies_on_the_station_deck() -> String:
+	var at := Vector3(3.0, 0.0, -5.0)
+	var prop: Node3D = PhobosDeep.find_prop("f1", "robot_parts", at)
+	(Engine.get_main_loop() as SceneTree).root.add_child(prop)
+	var problem: String = PropBounds.heap_problem(prop, at)
+	if problem == "" and (prop.get_node_or_null("Eyes") != null) != CuteLook.enabled():
+		problem = "Phobos should show the modelled heap in the cute look only."
+	if problem == "" and not prop.find_children("*", "CollisionObject3D", true, false).is_empty():
+		problem = "The heap on Phobos should not be solid."
+	prop.free()
+	return problem
+
+
+func test_a_missing_model_leaves_the_boxes() -> String:
+	if RobotArt.available("no_such_robot"):
+		return "A model that is not there should not be drawn."
+	for id: String in RobotArt.KINDS + [RobotArt.PARTS]:
+		if RobotArt.available(id) != CuteLook.enabled():
+			return "The %s model should be drawn in the cute look only." % id
+	return ""

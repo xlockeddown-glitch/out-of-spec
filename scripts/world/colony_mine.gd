@@ -354,7 +354,7 @@ func _build_gear(layout_data: Dictionary) -> void:
 		for child: Node in node.get_children():
 			node.remove_child(child)
 			child.free()
-		var modelled: bool = kind == "robot_parts" and RobotArt.enabled()
+		var modelled: bool = kind == "robot_parts" and RobotArt.available(RobotArt.PARTS)
 		if not modelled:
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.84, 0.08, 0.7)), Vector3(0.0, 0.04, 0.0), MineLook.flat_mat(MineLook.ORE_DARK)))
 		if modelled:

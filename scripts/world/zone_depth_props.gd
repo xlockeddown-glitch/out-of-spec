@@ -210,8 +210,6 @@ func _draw_find(node: Node3D, kind: String) -> void:
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.88, 0.24, 0.78)), Vector3(0.0, 0.12, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_MID)))
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.92, 0.12, 0.22)), Vector3(0.0, 0.24, 0.0), TunnelLook.flat_mat(TunnelLook.ICE)))
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.36, 0.34, 0.34)), Vector3(0.06, 0.34, 0.02), TunnelLook.glow_mat(MINERAL, 0.85), Vector3(0.0, 24.0, 0.0)))
-		"robot_parts" when RobotArt.enabled():
-			RobotArt.add_parts(node)
 		_:
 			# Compact basalt & ice-chip plinth with cream/brass sample canister [PLACEHOLDER].
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.76, 0.16, 0.76)), Vector3(0.0, 0.08, 0.0), TunnelLook.flat_mat(TunnelLook.BASALT_DARK)))

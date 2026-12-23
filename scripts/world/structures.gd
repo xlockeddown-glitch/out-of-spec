@@ -327,6 +327,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return "A boulder is in the way."
 	if _building_hit(cell, world_seed):
 		return "A building is in the way."
+	if cell in RobotStand.ground_cells():  # slice 494
+		return RobotStand.KEPT_TEXT
 	var scatter: String = SurfaceScatter.ground_edit_problem(cell, _typed(dug), _typed(pieces), world_seed)
 	if scatter != "":
 		return scatter
@@ -375,7 +377,7 @@ static func _boulder_hit(cell: Vector2i, world_seed: int) -> bool:
 
 static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
 	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
-	if rect.intersects(BuyingMeter.FOOTPRINT) or rect.intersects(RobotStand.FOOTPRINT):  # slices 407, 494
+	if rect.intersects(BuyingMeter.FOOTPRINT):  # slice 407
 		return true
 	for solid: Rect2 in _yard_solids(world_seed):
 		if rect.intersects(solid):

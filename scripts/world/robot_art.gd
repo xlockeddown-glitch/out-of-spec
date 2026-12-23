@@ -20,8 +20,9 @@ const PARTS: String = "parts"
 static var _parts: Dictionary[String, Dictionary] = {}
 
 
-static func enabled() -> bool:
-	return CuteLook.enabled()
+## The cute look, with this model there to draw. Without it the boxes stay.
+static func available(id: String) -> bool:
+	return CuteLook.enabled() and ResourceLoader.exists(PATH % id)
 
 
 ## The model for robot `robot_id` ("TR-1"). Whoever carries the badge has the clerk's body.

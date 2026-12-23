@@ -19,20 +19,29 @@ const PLACES: Array[Vector2] = [
 	Vector2(-0.65, -0.70), Vector2(-0.50, 0.53), Vector2(0.64, -0.40), Vector2(0.85, 0.60), Vector2(0.12, 0.06)]
 const FACING_DEG: float = 45.0
 const TURN_DEG: Array[float] = [6.0, 12.0, -10.0, -4.0, 0.0]
-## Any further ones line up behind the bay.
+## Any further ones line up behind the bay: the kept ground has no room where a sixth would be seen.
 const MORE_AT := Vector2(-2.5, 1.4)
+## Where the whole row stood until slice 494. It stands there still on a farm where a player had
+## already built on the kept ground.
+const OLD_ROW := Vector2(-4.7, 1.4)
 ## The ground PLACES take: kept clear of posts, scatter and new buildings, though nothing here is solid.
+## Of the four building cells it touches only (9, -4) was free before: the bay and a road lamp had the others.
 const FOOTPRINT := Rect2(17.1, -7.9, 2.6, 2.4)
+const KEPT_TEXT: String = "That ground is kept for the garden robots."
 const GROUP_ROBOT: StringName = &"robot_stand_unit"
 
 ## Optional injected farm state for tests; defaults to GameState.
 var _farm: Node = null
+## True while something a player built is on the kept ground.
+var _crowded: bool = false
 
 
 func _ready() -> void:
 	var farm: Node = _state()
 	farm.robots_changed.connect(refresh)
 	farm.farm_loaded.connect(refresh)
+	farm.structures_changed.connect(_look_at_ground)
+	farm.stone_changed.connect(_look_at_ground)
 	refresh()
 
 
@@ -44,8 +53,32 @@ func _state() -> Node:
 	return _farm if _farm != null else GameState
 
 
+## The building cells the kept ground touches.
+static func ground_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var low: Vector2i = Terrain.cell_at(FOOTPRINT.position)
+	var high: Vector2i = Terrain.cell_at(FOOTPRINT.end)
+	for x: int in range(low.x, high.x + 1):
+		for z: int in range(low.y, high.y + 1):
+			out.append(Vector2i(x, z))
+	return out
+
+
+## Whether a building or stone from an older save is on the kept ground.
+static func is_crowded(farm: Node) -> bool:
+	return ground_cells().any(func(cell: Vector2i) -> bool:
+		return Structures.covers_cell(cell, farm.structures) or farm.stone_pieces.has(cell))
+
+
+func _look_at_ground() -> void:
+	if is_crowded(_state()) != _crowded:
+		refresh()
+
+
 ## Where the farm's robot of this number (from 0) stands, from AT (x, z).
-static func place_of(index: int) -> Vector2:
+static func place_of(index: int, crowded: bool = false) -> Vector2:
+	if crowded:
+		return OLD_ROW + Vector2.RIGHT * STEP_X * float(index)
 	if index < PLACES.size():
 		return PLACES[index]
 	return MORE_AT + Vector2.LEFT * STEP_X * float(index - PLACES.size())
@@ -58,6 +91,7 @@ func refresh() -> void:
 			remove_child(child)
 			child.queue_free()
 	var farm: Node = _state()
+	_crowded = is_crowded(farm)
 	var ids: Array = farm.robots.keys()
 	ids.sort()
 	for i: int in ids.size():
@@ -65,16 +99,18 @@ func refresh() -> void:
 		var robot: Dictionary = farm.robots[robot_id]
 		var unit := Node3D.new()
 		unit.name = "Robot_" + robot_id
-		var place: Vector2 = place_of(i)
+		var place: Vector2 = place_of(i, _crowded)
 		unit.position = Vector3(place.x, 0.0, place.y)
-		unit.rotation_degrees.y = FACING_DEG + (TURN_DEG[i] if i < TURN_DEG.size() else 0.0)
+		if not _crowded:
+			unit.rotation_degrees.y = FACING_DEG + (TURN_DEG[i] if i < TURN_DEG.size() else 0.0)
 		unit.add_to_group(GROUP_ROBOT)
 
 		var signs: bool = FormC1.robot_of(farm) == robot_id
 		var paint: Color = Cosmetics.robot_paint_color(farm.robot_paint(robot_id))
 		var lamp: Color = ScopeTheme.TEAL if str(robot.get("state", "")) == "released" else ScopeTheme.AMBER
-		if RobotArt.enabled():
-			RobotArt.build(unit, RobotArt.kind_of(robot_id, signs), paint, lamp, signs)
+		var kind: String = RobotArt.kind_of(robot_id, signs)
+		if RobotArt.available(kind):
+			RobotArt.build(unit, kind, paint, lamp, signs)
 		else:
 			_add_boxes(unit, paint, lamp)
 			if signs:
@@ -95,7 +131,7 @@ func refresh() -> void:
 
 ## The modelled robots blink, each in its own time.
 func _process(_delta: float) -> void:
-	if not RobotArt.enabled():
+	if not CuteLook.enabled():
 		return
 	var still: bool = GameSettings.reduced_effects()
 	var now: float = Time.get_ticks_msec() / 1000.0
