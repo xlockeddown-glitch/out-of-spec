@@ -250,6 +250,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## A notebook of its own over `parent`'s panels, open at `page`; it is gone once closed.
+static func open_at(parent: Node, page: StringName) -> NotebookUI:
+	var book := NotebookUI.new()
+	book._page = page
+	parent.add_child(book)
+	book.open()
+	book.hidden.connect(book.queue_free)
+	return book
+
+
 func open() -> void:
 	# Opening again while open must not save our own block as the old state.
 	if not visible:

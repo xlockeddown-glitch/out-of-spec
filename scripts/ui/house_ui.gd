@@ -446,7 +446,7 @@ static func _count(held: int) -> String:
 ## With the digits the fishing panel shows, the same for every fish.
 static func _fish_text(fish: Dictionary) -> String:
 	var stars: int = int(fish["stars"])
-	return "%s cm, %s kg, %s" % [SP811.number(float(fish["length_cm"]), 1), SP811.number(float(fish["weight_kg"]), 2),
+	return "%s cm, %s, %s" % [SP811.number(float(fish["length_cm"]), 1), Fishing.weight_text(str(fish["species"]), float(fish["weight_kg"])),
 		"1 star" if stars == 1 else "%s stars" % SP811.integer(stars)]
 
 

@@ -105,7 +105,7 @@
       "card": "Beach-towel stripes. Sits on its fins on clean gravel.", "hint": "Pucker Lake, open water once it clears.",
       "bites": [{"side": "open", "from_mark": "q7"}] },
     { "id": "waterwing_sunfish", "name": "Waterwing Sunfish", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 9, "rarity": "uncommon", "length_cm": [12, 28], "weight_per_cm": 0.009, "value": 50, "difficulty": 0.45, "sold_as": "pucker",
-      "card": "A gold disk on two puffed orange fins. It bobs.", "hint": "Pucker Lake, clear water by the dock.",
+      "card": "A gold disk on two puffed orange fins. It bobs.", "hint": "Pucker Lake, clear open water, any time.",
       "bites": [{"side": "open", "from_mark": "q7"}] },
     { "id": "parasol_char", "name": "Parasol Char", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 18, "rarity": "rare", "length_cm": [35, 80], "weight_per_cm": 0.045, "value": 90, "difficulty": 0.6, "sold_as": "pucker",
       "card": "Its back fin opens like an umbrella. Just in case.", "hint": "Pucker Lake, open water once the beach opens.",

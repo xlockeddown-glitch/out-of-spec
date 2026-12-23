@@ -12,6 +12,8 @@ const BAR_SIZE: Vector2 = Vector2(640, 44)
 const LOG_STEP_PX: int = 140
 ## The bag shows this many fish, the best ones; the rest move up as fish are sold.
 const MOST_ROWS: int = 60
+## A Pucker Lake catch beside its line, px: the pictures are 256 x 160.
+const PICTURE_SIZE: Vector2 = Vector2(154, 96)
 const OUT_OF_DATE: String = "Your fish or their price changed. Look again before you sell."  # [PLACEHOLDER]
 
 var _spot: String = ""
@@ -21,6 +23,7 @@ var _bar: FishingBar
 var _title: Label
 var _info: Label
 var _water: Label  # conditions at the West River or Pucker Lake
+var _picture: TextureRect  # the catch, at Pucker Lake only
 var _track: Control
 var _again: Button
 var _close: Button
@@ -28,8 +31,8 @@ var _scroll: ScrollContainer
 var _focus_before: Control
 var _playing: bool = false
 var _skip_input: bool = false
-## The log or the bag opened from this panel: while it is up, a press is its own.
-var _over: FishingUI
+## The log, the bag or the notebook opened from this panel: while it is up, a press is its own.
+var _over: Control
 ## The bag: its rows, the SELL button of each, every button by what it sells (a fish id, or a
 ## species id for the rest of a kind), the button the pad goes to or else its row, the "sell the
 ## rest" button that was pressed once, its words before and the sale it showed, the day the
@@ -296,7 +299,10 @@ func _build_bar(column: VBoxContainer) -> void:
 	_water = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, 18)
 	column.add_child(_water)
 	_info = ScopeTheme.label("Casting...", ScopeTheme.CARD_INK, 20)
-	column.add_child(_info)
+	if _spot == Fishing.PUCKER_LAKE:
+		_build_catch(column)
+	else:
+		column.add_child(_info)
 	_track = Control.new()
 	_track.custom_minimum_size = BAR_SIZE
 	_track.draw.connect(_draw_track)
@@ -306,11 +312,36 @@ func _build_bar(column: VBoxContainer) -> void:
 	_again.visible = false
 	column.add_child(_again)
 	var log_button: Button = ScopeTheme.button("CATCH LOG", 22)
-	log_button.pressed.connect(func() -> void: _go_to(FishingUI.open_log(get_parent())))
+	log_button.pressed.connect(_open_log)
 	column.add_child(log_button)
 	var bag_button: Button = ScopeTheme.button("BAG AND SELL", 22)
 	bag_button.pressed.connect(func() -> void: _go_to(FishingUI.open_bag(get_parent())))
 	column.add_child(bag_button)
+
+
+## Pucker Lake: the caught fish's picture, and the words beside it.
+func _build_catch(column: VBoxContainer) -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override(&"separation", 14)
+	column.add_child(line)
+	_picture = TextureRect.new()
+	_picture.custom_minimum_size = PICTURE_SIZE
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_picture.hide()
+	line.add_child(_picture)
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(_info)
+
+
+## The lake's fish are in Odile's register, not in the log of the old waters.
+func _open_log() -> void:
+	if _spot == Fishing.PUCKER_LAKE:
+		_go_to(NotebookUI.open_at(get_parent(), Notebook.REGISTER))
+	else:
+		_go_to(FishingUI.open_log(get_parent()))
 
 
 ## The log's lines are only text: up and down scroll them, and the focus stays on CLOSE.
@@ -333,6 +364,8 @@ func _cast() -> void:
 	_again.visible = false
 	_playing = false
 	_info.text = "Waiting for a bite..."
+	if _picture != null:
+		_picture.hide()
 	_water.text = Fishing.water_text(GameState, GameState.local_player_id, _spot)
 	_water.visible = _water.text != ""
 	var bite: Variant = await FarmCommands.request(&"fish_bite", [_spot])
@@ -390,24 +423,34 @@ func _reel() -> void:
 		# A guest keeps its own copy of the log entry and bag the host sent.
 		if FarmCommands.guest:
 			Fishing.apply_reply(GameState, GameState.local_player_id, catch)
-		_info.text = "%s%s: %s cm, %s kg, %s stars" % [
-			catch["name"], " (new!)" if bool(catch.get("new", false)) else "",
-			SP811.number(float(catch["length_cm"]), 1), SP811.number(float(catch["weight_kg"]), 2),
-			SP811.integer(int(catch["stars"]))]
-		if catch.get("released", false):
-			_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
-		else:
-			_info.text += ", worth %s credits." % SP811.integer(int(catch["value"]))
-		if int(catch.get("roe", 0)) > 0:
-			_info.text += "\n" + DownstreamCase.line("roe_line")
+		_show_catch(catch)
 	else:
 		_info.text = "It got away."
 	_again.visible = true
 	_focus_next()
 
 
+## What came up: its name, size and worth, and at Pucker Lake its picture.
+func _show_catch(catch: Dictionary) -> void:
+	_info.text = "%s%s: %s cm, %s, %s stars" % [
+		catch["name"], " (new!)" if bool(catch.get("new", false)) else "",
+		SP811.number(float(catch["length_cm"]), 1), Fishing.weight_text(str(catch["species"]), float(catch["weight_kg"])),
+		SP811.integer(int(catch["stars"]))]
+	if catch.get("released", false):
+		_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
+	else:
+		_info.text += ", worth %s credits." % SP811.integer(int(catch["value"]))
+	if _picture != null:
+		_picture.texture = PuckerFish.picture(str(catch["species"]))
+		_picture.visible = _picture.texture != null
+	if int(catch.get("roe", 0)) > 0:
+		_info.text += "\n" + DownstreamCase.line("roe_line")
+
+
 ## The line is in: a pad goes on from CAST AGAIN, or from CLOSE where there is no more to cast.
 func _focus_next() -> void:
+	if is_instance_valid(_over):
+		return
 	for node: Node in get_parent().get_children():
 		if node is FishingUI and ((node as FishingUI)._log_mode or (node as FishingUI)._bag_mode):
 			return  # The catch log or the bag is open over this panel.
@@ -415,7 +458,7 @@ func _focus_next() -> void:
 
 
 ## The log or the bag is up; when it closes the pad comes back here.
-func _go_to(page: FishingUI) -> void:
+func _go_to(page: Control) -> void:
 	_over = page
 	page.tree_exited.connect(_on_page_closed)
 

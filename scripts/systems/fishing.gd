@@ -232,6 +232,18 @@ static func roll_catch(species_id: String, quality: float, level: int, rng: Rand
 	}
 
 
+## Whether this weight reads in grams: only the small fish of Pucker Lake.
+static func in_grams(species_id: String, kg: float) -> bool:
+	return species(species_id).get("page", "") == "pucker" and kg < 0.1
+
+
+## A fish's weight for the screen, never "0.00 kg" for a small lake fish.
+static func weight_text(species_id: String, kg: float) -> String:
+	if in_grams(species_id, kg):
+		return "%s g" % SP811.integer(maxi(1, roundi(kg * 1000.0)))
+	return "%s kg" % SP811.number(kg, 2)
+
+
 # --- Host: bite and reel ---------------------------------------------------------
 
 ## Whether a point on the farm is close enough to the West River to fish it.

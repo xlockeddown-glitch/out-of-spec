@@ -392,3 +392,111 @@ func test_the_bag_shows_the_combined_price_until_the_last_lake_fish_goes() -> St
 		if not explained or still_shown or not SP811.integer(expected) in price:
 			return "The Pucker Lake count or the sale price is missing: %s." % price
 		return "")
+
+
+func _caught(id: String, kg: float) -> Dictionary:
+	var released: bool = Fishing.species(id).get("release", false)
+	var catch: Dictionary = {"ok": true, "species": id, "name": Fishing.species(id)["name"], "new": true, "length_cm": 88.8, "weight_kg": kg, "stars": 10, "value": 0 if released else 188}
+	if released:
+		catch["released"] = true
+	return catch
+
+
+func test_the_lake_panel_shows_each_catch_and_fits_at_each_text_size() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		GameState.new_farm()
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var prior: float = root.content_scale_factor
+		var problems: Array[String] = []
+		for scale: float in GameSettings.TEXT_SIZES:
+			root.content_scale_factor = scale
+			var ui: FishingUI = FishingUI.open_fishing(root, LAKE)
+			await root.get_tree().process_frame
+			if ui._picture.visible:
+				problems.append("A picture before any catch.")
+			for id: String in IDS:
+				ui._show_catch(_caught(id, 0.004))
+				ui._again.show()
+				for i: int in 3:
+					await root.get_tree().process_frame
+				if not ui._picture.is_visible_in_tree() or ui._picture.texture != PuckerFish.picture(id) or ui._picture.size.y < 96.0:
+					problems.append("No readable picture of %s." % id)
+				var panel := ui._title.get_parent().get_parent().get_parent() as Control
+				var room := Rect2(panel.global_position, panel.size)
+				if panel.size.x > 1536.0 or panel.size.y > 864.0:
+					problems.append("The panel is too big at %s: %s." % [scale, panel.size])
+				if ui._picture.get_global_rect().intersects(ui._info.get_global_rect()) or ui._info.get_visible_line_count() < ui._info.get_line_count():
+					problems.append("The words of %s are covered or cut at %s." % [id, scale])
+				var shown: Array[Node] = ui.find_children("*", "Button", true, false)
+				if shown.size() != 4:
+					problems.append("The panel has %s buttons." % shown.size())
+				for part: Control in shown + ([ui._picture, ui._info] as Array[Node]):
+					if not part.is_visible_in_tree() or not room.encloses(part.get_global_rect()):
+						problems.append("%s is outside the panel at %s." % [part, scale])
+			ui._cast()
+			if ui._picture.visible:
+				problems.append("The last catch stays up while the line is out.")
+			ui.free()
+		root.content_scale_factor = prior
+		var river: FishingUI = FishingUI.open_fishing(root, "west_river")
+		river._show_catch(_caught("tilapia", 0.004))
+		if river._picture != null or not river.find_children("*", "TextureRect", true, false).is_empty() or river._info.get_parent() != river._track.get_parent():
+			problems.append("The river's panel changed.")
+		river.free()
+		return "\n".join(problems))
+
+
+func test_small_lake_fish_read_in_grams_and_river_fish_do_not() -> String:
+	var wing: Node = (load("res://scripts/dome/house_wing.gd") as GDScript).new()
+	var out: String = ""
+	for row: Array in [[IDS[2], 0.0, "1 g"], [IDS[2], 0.0004, "1 g"], [IDS[2], 0.004, "4 g"], [IDS[6], 0.099, "99 g"], [IDS[6], 0.1, "0.10 kg"], ["tilapia", 0.004, "0.00 kg"]]:
+		if Fishing.weight_text(row[0], row[1]) != row[2]:
+			out = "%s of %s reads %s." % [row[1], row[0], Fishing.weight_text(row[0], row[1])]
+	var ui := FishingUI.new()
+	ui._info = Label.new()
+	ui._show_catch(_caught(IDS[2], 0.004))
+	if not ", 4 g, " in ui._info.text or " kg" in ui._info.text:
+		out = "The panel says: %s" % ui._info.text
+	ui._info.free()
+	ui.free()
+	var small: Dictionary = {"species": IDS[6], "length_cm": 9.0, "weight_kg": 0.009, "stars": 3}
+	if not ", 9 g, " in HouseUI._fish_text(small) or not ", 9 g, " in wing._title({}, small):
+		out = "A mounted lake fish must read in grams."
+	small["species"] = "tilapia"
+	if not ", 0.01 kg, " in HouseUI._fish_text(small) or not ", 0.009 kg, " in wing._title({}, small):
+		out = "A mounted river fish must read as before."
+	wing.free()
+	return out
+
+
+func test_catch_log_opens_the_register_at_the_lake_and_the_log_at_the_river() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		GameState.new_farm()
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var blocked: bool = RoverController.input_blocked
+		var problems: Array[String] = []
+		for spot: String in [LAKE, "west_river"]:
+			var ui: FishingUI = FishingUI.open_fishing(root, spot)
+			await root.get_tree().process_frame
+			ui._again.show()
+			for button: Button in ui.find_children("*", "Button", true, false):
+				if button.text == "CATCH LOG":
+					button.pressed.emit()
+			var page: Control = ui._over
+			if spot == LAKE:
+				var book := page as NotebookUI
+				if book == null or not book.visible or book.current_page() != Notebook.REGISTER or not book._tab_buttons[Notebook.REGISTER].button_pressed or book.get_index() < ui.get_index():
+					problems.append("The lake's log should be the Register, over the panel.")
+			elif not page is FishingUI or not (page as FishingUI)._log_mode:
+				problems.append("The river keeps its catch log.")
+			if page != null:
+				var esc := InputEventAction.new()
+				esc.action = &"ui_cancel"
+				esc.pressed = true
+				page._unhandled_input(esc)
+			for i: int in 2:
+				await root.get_tree().process_frame
+			if is_instance_valid(page) or ui._over != null or not ui.is_inside_tree() or root.gui_get_focus_owner() != ui._again or RoverController.input_blocked != blocked:
+				problems.append("Closing the log at %s should lead back to the panel." % spot)
+			ui.free()
+		return "\n".join(problems))
