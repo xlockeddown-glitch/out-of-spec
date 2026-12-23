@@ -8,7 +8,7 @@ extends RefCounted
 const FAMILY: Dictionary = {
 	&"phobos": {
 		"wall": MoonLook.PHOBOS_STATION, "trim": MoonLook.PHOBOS_STATION_TRIM, "dark": MoonLook.DARK_METAL,
-		"accent": Color("#E39A2E"), "lid": Color(0.40, 0.43, 0.49), "dust": Color(0.31, 0.32, 0.35),
+		"accent": Color8(227, 154, 46), "lid": Color(0.40, 0.43, 0.49), "dust": Color(0.31, 0.32, 0.35),
 	},
 	&"deimos": {
 		"wall": MoonLook.DEIMOS_HAB_BODY, "trim": ScopeTheme.ENAMEL_INSET, "dark": MoonLook.DEIMOS_CRATER,
@@ -16,16 +16,16 @@ const FAMILY: Dictionary = {
 	},
 	&"belt": {
 		"wall": Color(0.55, 0.57, 0.60), "trim": Color(0.43, 0.44, 0.46), "dark": Color(0.20, 0.19, 0.19),
-		"accent": Color("#2FA79A"), "lid": Color(0.72, 0.70, 0.62), "dust": Color(0.37, 0.33, 0.30),
+		"accent": Color8(47, 167, 154), "lid": Color(0.72, 0.70, 0.62), "dust": Color(0.37, 0.33, 0.30),
 	},
 }
-const RUST: Color = Color("#A9542F")
-const PATCH_CREAM: Color = Color("#D9C9A0")
-const PATCH_TEAL: Color = Color("#3E8E86")
-const STEEL: Color = Color("#6A7C8C")
-const CACTUS: Color = Color("#5E9A5C")
-const BLOOM: Color = Color("#E8718D")
-const SOCK_RED: Color = Color("#D4553A")
+const RUST: Color = Color8(169, 84, 47)
+const PATCH_CREAM: Color = Color8(217, 201, 160)
+const PATCH_TEAL: Color = Color8(62, 142, 134)
+const STEEL: Color = Color8(106, 124, 140)
+const CACTUS: Color = Color8(94, 154, 92)
+const BLOOM: Color = Color8(232, 113, 141)
+const SOCK_RED: Color = Color8(212, 85, 58)
 
 static var _built: Dictionary = {}
 
@@ -191,7 +191,7 @@ static func phobos_desk() -> ArrayMesh:
 	k.rod(Vector3(0.62, 0.94, -0.2), Vector3(0.62, 1.3, -0.12), 0.02, dark, 6)
 	k.ball(Vector3(0.62, 1.32, -0.1), 0.09, f["accent"], 8, 0.8)
 	# The joke: a little cactus in a mug, a pink flower on top.
-	k.can(Vector3(-0.58, 0.9, 0.12), 0.1, 0.15, Color("#C66240"), 0.025, 10)
+	k.can(Vector3(-0.58, 0.9, 0.12), 0.1, 0.15, Color8(198, 98, 64), 0.025, 10)
 	k.can(Vector3(-0.58, 1.05, 0.12), 0.055, 0.2, CACTUS, 0.025, 8)
 	k.can(Vector3(-0.66, 1.12, 0.12), 0.03, 0.1, CACTUS, 0.012, 6)
 	k.ball(Vector3(-0.58, 1.27, 0.12), 0.035, BLOOM, 6)
@@ -314,6 +314,30 @@ static func _crate_into(k: MoonKit, at: Vector3, size: Vector3, body: Color, ban
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			k.ball(base + turn * Vector3(sx * (size.x * 0.5 - 0.02), size.y * 0.5 - 0.02, sz * (size.z * 0.5 - 0.02)), 0.07, band, 6)
+
+
+## Straps, corner studs and a handle slot over the three cache crates (their own boxes stay, softened, for the lid and
+## the lock to sit on). Local to the cache's spot.
+static func cache_dress() -> ArrayMesh:
+	if _built.has("cache_dress"):
+		return _cached("cache_dress")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	var band: Color = ScopeTheme.TERRA
+	var crates: Array = [
+		[Vector3(-0.7, 0.5, 0.0), Vector3(1.2, 1.0, 1.0)],
+		[Vector3(0.7, 0.45, 0.2), Vector3(1.0, 0.9, 1.0)],
+		[Vector3(0.65, 0.4, -0.85), Vector3(1.1, 0.8, 0.9)],
+	]
+	for entry: Array in crates:
+		var at: Vector3 = entry[0]
+		var size: Vector3 = entry[1]
+		for sx: float in [-0.28, 0.28]:
+			k.box(at + Vector3(size.x * sx, -0.02, 0.0), Vector3(0.1, size.y * 0.92, size.z + 0.05), band, 0.03)
+		k.box(at + Vector3(0.0, -size.y * 0.3, size.z * 0.5), Vector3(0.34, 0.07, 0.05), MoonLook.DARK_METAL, 0.02)
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				k.ball(at + Vector3(sx * (size.x * 0.5 - 0.03), size.y * 0.5 - 0.06, sz * (size.z * 0.5 - 0.03)), 0.07, ScopeTheme.ENAMEL_LIP, 6)
+	return _keep("cache_dress", k)
 
 
 # --- Deimos --------------------------------------------------------------------------
@@ -448,7 +472,7 @@ static func belt_hab() -> ArrayMesh:
 		[Vector3(-2.3, 2.5, 2.52), Vector3(1.9, 1.1, 0.07), RUST],
 		[Vector3(0.1, 2.9, 2.52), Vector3(1.2, 0.6, 0.07), PATCH_CREAM],
 		[Vector3(2.4, 0.95, 2.52), Vector3(1.8, 1.1, 0.07), PATCH_TEAL],
-		[Vector3(-0.7, 0.85, 2.52), Vector3(1.3, 0.9, 0.07), Color("#8E8A7C")],
+		[Vector3(-0.7, 0.85, 2.52), Vector3(1.3, 0.9, 0.07), Color8(142, 138, 124)],
 	]
 	for patch: Array in patches:
 		var at: Vector3 = patch[0]
@@ -472,9 +496,9 @@ static func belt_hab() -> ArrayMesh:
 	k.box(Vector3(-1.9, 1.5, 2.78), Vector3(0.5, 0.5, 0.06), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.7)
 	k.can(Vector3(-1.9, 0.0, 3.35), 0.6, 0.14, dark, 0.05, 12)
 	# The window: a mismatched amber frame with warm glass.
-	k.box(Vector3(1.0, 2.0, 2.56), Vector3(1.9, 1.1, 0.16), Color("#C98A3A"), 0.2)
+	k.box(Vector3(1.0, 2.0, 2.56), Vector3(1.9, 1.1, 0.16), Color8(201, 138, 58), 0.2)
 	k.box(Vector3(1.0, 2.0, 2.68), Vector3(1.6, 0.8, 0.1), MoonLook.WINDOW_GLOW, 0.2, 0.0, 0.7)
-	k.box(Vector3(1.0, 2.0, 2.76), Vector3(0.07, 0.82, 0.05), Color("#C98A3A"), 0.02)
+	k.box(Vector3(1.0, 2.0, 2.76), Vector3(0.07, 0.82, 0.05), Color8(201, 138, 58), 0.02)
 	# A pair of barrels beside the door, and a coil of hose.
 	k.can(Vector3(-3.5, 0.0, 3.05), 0.42, 0.95, RUST, 0.1, 12, 0.0, trim)
 	k.can(Vector3(-3.5, 0.5, 3.05), 0.435, 0.1, dark, 0.03, 12)
@@ -488,9 +512,9 @@ static func belt_hab() -> ArrayMesh:
 	# The joke: a single sock drying on a short whip aerial.
 	k.rod(Vector3(-0.6, 3.5, -1.0), Vector3(-0.6, 4.9, -1.0), 0.03, STEEL, 6)
 	k.rod(Vector3(-0.6, 4.85, -1.0), Vector3(-0.2, 4.85, -1.0), 0.025, STEEL, 6)
-	k.box(Vector3(-0.2, 4.64, -1.0), Vector3(0.14, 0.4, 0.12), Color("#EFE6D2"), 0.04)
+	k.box(Vector3(-0.2, 4.64, -1.0), Vector3(0.14, 0.4, 0.12), Color8(239, 230, 210), 0.04)
 	k.box(Vector3(-0.2, 4.78, -1.0), Vector3(0.15, 0.08, 0.13), SOCK_RED, 0.02)
-	k.box(Vector3(-0.1, 4.48, -1.0), Vector3(0.22, 0.11, 0.12), Color("#EFE6D2"), 0.04)
+	k.box(Vector3(-0.1, 4.48, -1.0), Vector3(0.22, 0.11, 0.12), Color8(239, 230, 210), 0.04)
 	return _keep("belt_hab", k)
 
 
@@ -510,7 +534,7 @@ static func belt_shop() -> ArrayMesh:
 		k.box(Vector3(x, 0.5, 0.57), Vector3(1.2, 0.5, 0.04), fronts[i].darkened(0.18), 0.03)
 		for sx: float in [-1.0, 1.0]:
 			k.ball(Vector3(x + sx * 0.78, 0.8, 0.58), 0.045, dark, 6)
-	k.box(Vector3(0.0, 1.03, 0.0), Vector3(5.6, 0.12, 1.4), Color("#8B6B4A"), 0.05)
+	k.box(Vector3(0.0, 1.03, 0.0), Vector3(5.6, 0.12, 1.4), Color8(139, 107, 74), 0.05)
 	# The awning: two poles and a sagging striped panel in four colours.
 	for sx: float in [-1.0, 1.0]:
 		k.rod(Vector3(sx * 2.6, 1.0, -0.5), Vector3(sx * 2.6, 2.3, -0.5), 0.05, STEEL, 6)
@@ -518,7 +542,7 @@ static func belt_shop() -> ArrayMesh:
 	for i: int in range(4):
 		k.box(Vector3(-2.1 + 1.4 * float(i), 2.25, -0.18), Vector3(1.38, 0.07, 1.4), stripes[i], 0.03, 0.0, 0.0, Vector3(-9.0, 0.0, 0.0))
 	# Gear: a tool case with a handle, a lantern, a coil of cable.
-	k.box(Vector3(-1.82, 1.31, 0.0), Vector3(0.62, 0.4, 0.38), Color("#C98A3A"), 0.07)
+	k.box(Vector3(-1.82, 1.31, 0.0), Vector3(0.62, 0.4, 0.38), Color8(201, 138, 58), 0.07)
 	k.box(Vector3(-1.82, 1.55, 0.0), Vector3(0.26, 0.06, 0.1), dark, 0.025)
 	k.can(Vector3(0.0, 1.09, 0.0), 0.2, 0.34, trim, 0.05, 12)
 	k.ball(Vector3(0.0, 1.5, 0.0), 0.16, MoonLook.WINDOW_GLOW, 10, 0.8)
@@ -569,7 +593,7 @@ static func belt_can() -> ArrayMesh:
 	k.box(Vector3(0.0, 1.15, 0.0), Vector3(0.05, 1.2, 1.76), tin.darkened(0.12), 0.015)
 	k.can(Vector3(0.0, 1.9, 0.0), 0.34, 0.07, SOCK_RED, 0.03, 12)
 	k.ball(Vector3(0.0, 1.92, 0.0), 0.12, SOCK_RED.lightened(0.1), 8)
-	k.box(Vector3(0.0, 1.25, 0.88), Vector3(0.96, 0.58, 0.09), Color("#C98A3A"), 0.2)
+	k.box(Vector3(0.0, 1.25, 0.88), Vector3(0.96, 0.58, 0.09), Color8(201, 138, 58), 0.2)
 	k.box(Vector3(0.0, 1.25, 0.94), Vector3(0.74, 0.38, 0.07), MoonLook.WINDOW_GLOW, 0.17, 0.0, 0.75)
 	return _keep("belt_can", k)
 
@@ -585,7 +609,7 @@ static func belt_bench() -> ArrayMesh:
 	k.box(Vector3(0.62, 0.38, 0.0), Vector3(0.7, 0.76, 0.86), PATCH_TEAL, 0.09)
 	for sx: float in [-0.62, 0.62]:
 		k.box(Vector3(sx, 0.4, 0.44), Vector3(0.4, 0.36, 0.03), dark, 0.02)
-	k.box(Vector3(0.0, 0.84, 0.0), Vector3(2.1, 0.12, 1.1), Color("#8B6B4A"), 0.05)
+	k.box(Vector3(0.0, 0.84, 0.0), Vector3(2.1, 0.12, 1.1), Color8(139, 107, 74), 0.05)
 	# Inertial balance: a coil spring (stacked rings) with a squat mass on top.
 	for i: int in range(5):
 		k.can(Vector3(0.4, 0.9 + 0.06 * float(i), 0.0), 0.08, 0.03, STEEL, 0.01, 8)
@@ -634,6 +658,8 @@ static func dress_deimos(hub: Node3D, hab_at: Vector3, pod_at: Vector3, hatch_at
 	var chair: MeshInstance3D = place(hub, "LoneChair", lone_chair(), pod_at + Vector3(3.2, 0.0, 0.6), -90.0)
 	CuteLook.add_blob_shadow(chair, Vector2(0.6, 0.5), 0.35)
 	place(hub, "DeepHatchLook", hatch(&"deimos"), hatch_at)
+	var cache_look: MeshInstance3D = place(hub, "CacheDress", cache_dress(), Vector3(10.0, 0.0, -8.0))
+	CuteLook.add_blob_shadow(cache_look, Vector2(1.9, 1.5), 0.35)
 	for piece_name: String in ["CrateA", "CrateB", "CrateC", "CacheLidShut", "CacheLidOpen", "CacheWarmLiner", "CachePadlock", "CacheLatchOpen"]:
 		var piece: Node = hub.find_child(piece_name, true, false)
 		soften(piece, 0.08)
