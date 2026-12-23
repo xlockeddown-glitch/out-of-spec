@@ -20,6 +20,7 @@ class Town(Prop):
     def __init__(self, name, seed=1):
         super().__init__(name, seed)
         self.shade = A((.42, .30, .42))
+        self.kept = []
         self.now, self.turn, self.move = "body", I3, np.zeros(3)
 
     def part(self, name):
@@ -74,8 +75,19 @@ class Town(Prop):
                 rows.append(np.c_[x0 + each / 2 + u * each / 2, top[-1, 0] - np.maximum(low, hang * .22 * k), np.full(5, deep + .02 + .02 * k)])
             self.put(one if i % 2 == 0 else two, cloth(A(rows), thick), "cloth")
 
+    @contextmanager
+    def bright(self):
+        """What is put in here keeps its color: a wide flat face takes the shade of its corners all over."""
+        first = len(self.bits)
+        yield
+        self.kept += self.bits[first:]
+
     def write(self, most, big_kb=900):
+        colors = [bit[5].copy() for bit in self.kept]
         self.bake()
+        for bit, color in zip(self.kept, colors):
+            assert len(bit[5]) == len(color)
+            bit[5] = color
         doc = {"asset": {"version": "2.0", "generator": "out-of-spec town"}, "scene": 0, "scenes": [{"nodes": [0]}],
                "nodes": [{"name": self.name, "children": []}], "meshes": [], "materials": [], "accessors": [], "bufferViews": []}
         blob, finishes, tris, said = bytearray(), [], 0, []
@@ -245,7 +257,7 @@ def home_dome(b, trim, flower, extra):
     b.lathe(CREAM, body[:cut_ + 2], sides=30, e=0)
     cap = [(r + .035, y + .02) for r, y in dome_curve(1.64, 1.45, .95, .92, 9) if y > 1.75]
     cap[-1] = (0, cap[-1][1])
-    roof(b, cap, SAGE, 28, 7, start=.25)
+    roof(b, cap, MAGENTA if extra else TEAL, 28, 7, start=.25)
     rivets(b, body, 1.05, 11, skip=((0, .75),), start=.2)
     b.put(trim, hoop((0, .80, 0), 1.655, .045, n=30, sides=5, depth=.035, arc=(-pi / 2 + .5 + pi, 3 * pi / 2 - .5 + pi)))
     with b.at((0, 0, 1.60)):
@@ -278,7 +290,7 @@ def home_dome(b, trim, flower, extra):
 def home_tall(b, trim, flower, roof_color):
     """The tall one: two floors of drum, a gallery, and a hat."""
     wall = [(1.46, 0), (1.46, .3), (1.38, .34), (1.34, 1.80), (1.30, 1.86), (1.18, 1.9), (1.14, 2.95), (1.10, 3.05)]
-    b.lathe(PLUM if roof_color == SAGE else DEEP, [(1.38, 0), (1.52, .02), (1.52, .26), (1.38, .32)], sides=24)
+    b.lathe(PLUM if roof_color == MUSTARD else DEEP, [(1.38, 0), (1.52, .02), (1.52, .26), (1.38, .32)], sides=24)
     b.lathe(CREAM, wall[2:4], sides=28, e=0)
     b.lathe(CREAM, [(1.18, 1.85), (1.13, 3.0)], sides=26, e=0)
     # The gallery round the upper floor.
@@ -295,7 +307,7 @@ def home_tall(b, trim, flower, roof_color):
     with b.at((0, 0, 1.36)):
         door(b, trim)
         with b.at((0, 1.80, .02)):
-            b.awning(1.5, .66, .16, roof_color if roof_color != SAGE else trim, count=7, hang=.16)
+            b.awning(1.5, .66, .16, roof_color if roof_color != MUSTARD else trim, count=7, hang=.16)
     for a in (-1.02, 1.02):
         p, R = away(wall, 1.08, a)
         b.lit(p + R @ (0, 0, .03), .60, .60, R, trim, .12)
@@ -362,7 +374,7 @@ def homes():
     home_twin(b, PLUM, [MUSTARD, MAGENTA])
     b.part("mustard_tall")
     with b.at(size=(-1, 1, 1)):
-        home_tall(b, MAGENTA, [MUSTARD, CREAM, TEAL], SAGE)
+        home_tall(b, MAGENTA, [MUSTARD, CREAM, TEAL], MUSTARD)
     b.part("teal_dome")
     with b.at(size=(-1, 1, 1)):
         home_dome(b, TEAL, [MAGENTA, MUSTARD, CREAM], False)
@@ -377,7 +389,8 @@ def bead(b, at, r=.11, rot=I3):
 def frame(b, w, h, r, trim, face, bulbs, thick=.24, deep=.10, back=.16):
     """A board with a thick painted frame and bulbs all round it. Its face is at z `deep`, its middle at 0."""
     line = pill(w - thick, h - thick, max(r - thick / 2, .05), 6)
-    b.put(face, plate(line, -back, deep, .01))
+    with b.bright():
+        b.put(face, plate(line, -back, deep, .01))
     b.put(trim, rolled(np.c_[line, np.full(len(line), .02)], thick / 2, (back + deep + .16) * .62, 8, Z))
     ends = np.r_[line, line[:1]]
     far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ends, axis=0), axis=1))]
@@ -833,13 +846,13 @@ def wall():
     # A block is .7 thick (x), 1.92 long (z). It shows the same face to the town and to the moon.
     def block(name, color, foot):
         b.part(name)
-        b.box(color, (0, .60, 0), (.66, 1.06, 1.93), .05, seg=1) if 0 else b.put(color, rbox((0, .60, 0), (.66, 1.08, 1.93), .05, seg=1))
+        b.put(color, rbox((0, .60, 0), (.66, 1.08, 1.93), .05, seg=1))
         b.put(foot, rbox((0, .12, 0), (.84, .24, 1.93), .05, seg=1))
         # The coping: round on top, from one end to the other.
         t = np.linspace(-.25, pi + .25, 6)
         line = np.c_[-np.cos(t) * .47, 1.13 + np.sin(t) * .19]
         half = [np.c_[line, np.full(len(line), z)] for z in (-.965, .965)]
-        b.put(TEAL, cloth(A(half), .05))
+        b.put(CREAM if name == "wall_poster" else TEAL, cloth(A(half), .05))
         return [(s, turned(s * pi / 2)) for s in (-1, 1)]
     for s, R in block("wall_window", SAGE, PLUM):
         b.lit((s * .33, .66, 0), .96, .54, R, CREAM, .13, fine=3)
@@ -855,7 +868,8 @@ def wall():
     for s, R in block("wall_poster", CREAM, MAGENTA):
         with b.at((s * .33, .67, 0), R):
             b.put(MAGENTA, plate(pill(1.22, .72, .10, 2), -.02, .05, .015))
-            b.put(MUSTARD, plate(pill(1.06, .56, .06, 2), .045, .062, 0))
+            with b.bright():
+                b.put(MUSTARD, plate(pill(1.06, .56, .06, 2), .045, .062, 0))
             b.put(PLUM, plate(star(6, .26, .13) + A((-.22, 0)), .06, .085, 0))
             for y in (-.11, .10):
                 b.put(PLUM, plate(A([(.03, -.035), (.45, -.035), (.45, .035), (.03, .035)]) + A((0, y)), .06, .075, 0))
