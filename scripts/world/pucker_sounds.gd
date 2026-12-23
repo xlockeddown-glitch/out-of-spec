@@ -89,7 +89,7 @@ func _hush() -> void:
 func _on_pucker_changed() -> void:
 	var before: int = _stage
 	_look_at_lake()
-	ifbefore < HEALED and _stage >= HEALED and _ear().distance_to(PuckerLake.CENTER) <= WHISTLE_NEAR_M:
+	if before < HEALED and _stage >= HEALED and _ear().distance_to(PuckerLake.CENTER) <= WHISTLE_NEAR_M:
 		ask(&"whistle")
 
 
