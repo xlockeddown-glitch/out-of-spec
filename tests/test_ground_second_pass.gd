@@ -214,18 +214,19 @@ func test_rock_has_its_own_colour() -> String:
 
 ## The bank past the edge clearly rises, and the land itself stays as it was.
 func test_the_bank_rises_past_the_edge() -> String:
-	var low: float = INF
-	var sum: float = 0.0
-	for i: int in 400:
-		var along: float = float(i) * 0.6 - 120.0
-		if GroundRelief.rise(Vector2(Terrain.HALF_M, along), 0.0) != 0.0:
-			return "The bank starts on the land at %.1f" % along
-		var top: float = 0.0
-		for out_m: float in [3.0, 4.0, 5.0, 6.0]:
-			top = maxf(top, GroundRelief.rise(Vector2(Terrain.HALF_M + out_m, along), out_m))
-		low = minf(low, top)
-		sum += top / 400.0
-	return "" if low > 0.9 and sum > 1.6 else "The bank is %.2f m high on average and %.2f m at its lowest" % [sum, low]
+	return LookHelper.with_look(true, func() -> String:
+		var low: float = INF
+		var sum: float = 0.0
+		for i: int in 400:
+			var along: float = float(i) * 0.6 - 120.0
+			if GroundRelief.rise(Vector2(Terrain.HALF_M, along), 0.0) != 0.0:
+				return "The bank starts on the land at %.1f" % along
+			var top: float = 0.0
+			for out_m: float in [3.0, 4.0, 5.0, 6.0]:
+				top = maxf(top, GroundRelief.rise(Vector2(Terrain.HALF_M + out_m, along), out_m))
+			low = minf(low, top)
+			sum += top / 400.0
+		return "" if low > 0.9 and sum > 1.6 else "The bank is %.2f m high on average and %.2f m at its lowest" % [sum, low])
 
 
 func test_plain_look_has_none() -> String:
