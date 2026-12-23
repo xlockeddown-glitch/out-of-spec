@@ -110,7 +110,7 @@ func _ready() -> void:
 	var space := Control.new()
 	page.add_child(space)
 	_work.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_work.add_theme_constant_override(&"separation", 12)
+	_work.add_theme_constant_override(&"separation", 8)
 	_work.alignment = BoxContainer.ALIGNMENT_CENTER
 	space.add_child(_work)
 	get_viewport().size_changed.connect(_fit)
@@ -298,7 +298,7 @@ func _choose(test_id: String) -> void:
 		_ask(test_id, 0.0)  # The host refuses the test before looking at the number.
 		return
 	_reset_work()
-	_heading(_work, _shown.test_name, GREEN, 50)
+	_heading(_work, _shown.test_name)
 	_work.add_child(CurioReadings.new(_shown))
 	_text(_work, _shown.text)
 	_answer_panel()
@@ -308,10 +308,10 @@ func _choose(test_id: String) -> void:
 
 func _answer_panel() -> void:
 	var panel := PanelContainer.new()
-	panel.theme_type_variation = ScopeTheme.GLASS
+	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.GLASS_DEEP, 4, 10, 10))
 	_work.add_child(panel)
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override(&"separation", 10)
+	stack.add_theme_constant_override(&"separation", 6)
 	panel.add_child(stack)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 18)
