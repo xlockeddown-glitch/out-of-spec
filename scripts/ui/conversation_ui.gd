@@ -386,6 +386,10 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action(PuckerCase.bench_words(GameState.pucker_state), _to_pucker_bench)
 	if npc_id == PuckerCase.NPC and PuckerCase.wait_open(GameState):
 		_add_action(PuckerCase.line("talk_wait"), _pucker_do.bind("wait", ""), PuckerCase.line("wait_done"))
+	# Until the first half is poured, the fish's home can still be changed.
+	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "refuge" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_DROP):
+		var other: String = "cove" if GameState.pucker_refuge == "drip" else "drip"
+		_add_action(PuckerCase.line("talk_move_" + other), _pucker_do.bind("refuge", other), PuckerCase.line("say_moved_" + other))
 	if not offer.is_empty():
 		_label(str(offer["title"]), SkillsUI.TEAL, 22)
 		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)

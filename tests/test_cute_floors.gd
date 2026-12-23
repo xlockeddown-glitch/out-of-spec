@@ -32,7 +32,7 @@ func _collect(node: Node, out: Array[Array]) -> void:
 
 
 ## [grid square] -> [[height, mesh path], ...] for every level face that looks up.
-func _floors(farm: Node) -> Dictionary[Vector2i, Array]:
+func _floors(farm: Node, region: Rect2 = Rect2()) -> Dictionary[Vector2i, Array]:
 	var world: Node = farm.get_node("WorldView/WorldViewport/World")
 	var meshes: Array[Array] = []
 	_collect(world, meshes)
@@ -45,6 +45,8 @@ func _floors(farm: Node) -> Dictionary[Vector2i, Array]:
 			continue
 		var place: Transform3D = node.global_transform
 		var box: AABB = place * mesh.get_aabb()
+		if region.has_area() and not region.intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z), true):
+			continue
 		var ground: float = RoadSurface.ground_m(Vector2(box.get_center().x, box.get_center().z), {}, cache)
 		if box.position.y > ground + 2.0 or box.size.x * box.size.z < PATCH_M2:
 			continue
@@ -115,9 +117,12 @@ func _one_a_label(levels: Array) -> Array:
 
 ## "what over what" -> the area in square metres that lies too close to call.
 func _clashes(farm: Node) -> Dictionary[String, float]:
+	return _clashes_in(_floors(farm))
+
+
+func _clashes_in(floors: Dictionary[Vector2i, Array]) -> Dictionary[String, float]:
 	var cache: Dictionary[Vector2i, float] = {}
 	var found: Dictionary[String, float] = {}
-	var floors: Dictionary[Vector2i, Array] = _floors(farm)
 	for square: Vector2i in floors:
 		var ground: float = RoadSurface.ground_m((Vector2(square) + Vector2.ONE * 0.5) * GRID_M, {}, cache)
 		var levels: Array = floors[square] + [[ground, "ground"]]
@@ -166,6 +171,43 @@ func test_no_floor_flickers() -> String:
 		var over_ground: bool = pair.ends_with(" / ground") and SCATTER.any(func(part: String) -> bool: return pair.contains(part))
 		if found[pair] >= PATCH_M2 and not over_ground:
 			return "%s share %.2f m2 of one height" % [pair, found[pair]]
+	return ""
+
+
+## Reuse the farm, including the other meshes around the lake. Only the lake changes.
+func test_pucker_floors_at_every_later_stage() -> String:
+	return _with_farm(true, _pucker_floors)
+
+
+func _pucker_floors(farm: Node) -> String:
+	var world: Node = farm.get_node("WorldView/WorldViewport/World")
+	var lake: PuckerLake = farm._pucker_lake
+	var prefix: String = str(world.get_path_to(lake)) + "/"
+	var view := lake.view as PuckerLook.View
+	for mark: String in ["q2", "q3", "q4", "refuge", "q5", "q6", "q7"]:
+		for home: String in ([""] if mark in ["q2", "q3", "q4"] else ["cove", "drip"]):
+			GameState.pucker_state = {"mark": mark, "day": 1}
+			if home != "":
+				GameState.pucker_state["refuge"] = home
+			lake._on_farm_loaded()
+			var feature: String = "refuge_drip" if home == "drip" else "refuge"
+			if not view._features.has("blue_fan") or (home != "" and not view._features.has(feature)) or (mark == "q7" and not view._features.has("umbrellas")):
+				return "Missing lake parts at %s %s." % [mark, home]
+			var floors: Dictionary[Vector2i, Array] = _floors(farm, PuckerLake.BOUNDS)
+			var saw_lake: bool = false
+			for levels: Array in floors.values():
+				for level: Array in levels:
+					if str(level[1]).begins_with(prefix):
+						saw_lake = true
+						break
+				if saw_lake:
+					break
+			if not saw_lake:
+				return "The sweep missed the lake at %s %s." % [mark, home]
+			var found: Dictionary = _clashes_in(floors)
+			for pair: String in found:
+				if pair.contains(prefix) and found[pair] >= PATCH_M2:
+					return "%s %s: %s share %.2f m2 of one height" % [mark, home, pair, found[pair]]
 	return ""
 
 

@@ -272,7 +272,7 @@ static func water(gs: Node, player: String, spot_id: String) -> Dictionary:
 	if spot_id == PUCKER_LAKE:
 		var stage: int = PuckerCase.stage(gs.pucker_state)
 		here["stage"] = stage
-		here["side"] = PuckerLake.side_at(bank, stage) if at is Vector3 else "open"
+		here["side"] = PuckerLake.side_at(bank, stage, PuckerCase.refuge_of(gs.pucker_state)) if at is Vector3 else "open"
 		here["mouth"] = at is Vector3 and PuckerLake.at_mouth(bank)
 	return here
 
@@ -283,6 +283,8 @@ static func water_text(gs: Node, player: String, spot_id: String) -> String:
 	if spot_id == PUCKER_LAKE:
 		var here: Dictionary = water(gs, player, spot_id)
 		if here["side"] == "refuge":
+			if PuckerCase.refuge_of(gs.pucker_state) == "drip":
+				return "Under the old drain's roof. Still red, still sour."
 			return "Inside the floats. Still red, still sour."
 		match here["stage"]:
 			0, 1:

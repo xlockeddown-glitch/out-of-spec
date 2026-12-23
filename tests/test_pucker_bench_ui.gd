@@ -198,8 +198,10 @@ func _playing(by_pad: bool) -> void:
 		_problems.append("7 and 10 should bring their hint: %s" % GameState.pucker_state)
 	if not is_equal_approx(GameClock.elapsed_days - before, hour):
 		_problems.append("The wrong answer should cost an hour.")
-	# Off with the 10, on with the 3: picked in any order, sent in the shelf's.
-	await _go("bottles_10", by_pad)
+	# The paid miss let go of both. Picked in any order, sent in the shelf's.
+	if not _screen._chosen.is_empty():
+		_problems.append("A paid miss should let go of the choices: %s" % _screen._chosen)
+	await _go("bottles_7", by_pad)
 	await _go("bottles_3", by_pad)
 	await _go("send", by_pad)
 	if GameState.pucker_stage != "set" or not _shows(PuckerCase.line("set_ask")) or _button("send") == null:
@@ -222,6 +224,7 @@ func _playing(by_pad: bool) -> void:
 	await _go("send", by_pad)
 	if str(GameState.pucker_state.get("miss", "")) != "rust_2" or not _shows(PuckerCase.hint("rust_2")):
 		_problems.append("Two times should bring its hint: %s" % GameState.pucker_state)
+	await _go("stream_rust", by_pad)
 	await _go("times_100", by_pad)
 	await _go("send", by_pad)
 	if GameState.pucker_stage != "culprit" or is_instance_valid(_screen):
@@ -256,9 +259,101 @@ func test_a_double_press_never_answers_the_next_page() -> String:
 			_problems.append("A page turned by a friend should start at its first choice, not '%s'." % _focused_key()))
 
 
+## A wrong answer costs its hour once, however fast Send is pressed again; on purpose it costs again.
+func test_a_double_press_pays_for_one_wrong_answer() -> String:
+	return await _run(func() -> void:
+		for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
+			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		_open_drop_quest()
+		var answers: Dictionary = {
+			"fished": ["7_10", ["bottles_7", "bottles_10"]],
+			"basket": ["stone", ["why_stone"]],
+			"titrated": ["loose", ["kg_" + PuckerCase.dose_choices()[0], "sure_" + PuckerCase.doubt_choices()[1]]],
+		}
+		for as_guest: bool in [false, true]:
+			for way: String in ["pad", "enter", "mouse"]:
+				for mark: String in answers:
+					var why: String = await _miss_twice(way, mark, answers[mark][0], answers[mark][1], as_guest)
+					FarmCommands.guest = false
+					if why != "":
+						_problems.append("%s by %s, %s: %s" % [mark, way, "guest" if as_guest else "solo", why]))
+
+
+func _miss_twice(way: String, mark: String, miss: String, picks: Array, as_guest: bool) -> String:
+	var viewport := SubViewport.new()
+	viewport.size = WINDOW
+	viewport.size_2d_override = Vector2i(LAYOUT)
+	viewport.size_2d_override_stretch = true
+	viewport.disable_3d = true
+	_tree.root.add_child(viewport)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
+	_at(mark)
+	FarmCommands.guest = as_guest
+	FarmCommands.remote = func(_action: StringName, arguments: Array) -> Variant:
+		await _tree.process_frame
+		# The host's side: its state and its clock are here before its answer.
+		FarmCommands.guest = false
+		var done: String = GameState.pucker_do(arguments[0], arguments[1], GameState.local_player_id)
+		FarmCommands.guest = true
+		return done
+	_screen = PuckerBenchUI.new()
+	viewport.add_child(_screen)
+	await _frames(4)
+	var why: String = await _miss_on_page(viewport, way, mark, miss, picks)
+	if is_instance_valid(_screen):
+		_screen.free()
+	viewport.free()
+	return why
+
+
+func _miss_on_page(viewport: SubViewport, way: String, mark: String, miss: String, picks: Array) -> String:
+	var start: float = GameClock.elapsed_days
+	for hours: int in [1, 2]:
+		for key: String in picks:
+			_press_at(viewport, way, key)
+			await _frames(3)
+		_screen._side.ensure_control_visible(_button("send"))
+		await _frames(2)
+		var spot := InputEventMouseButton.new()
+		spot.button_index = MOUSE_BUTTON_LEFT
+		spot.position = _button("send").get_global_rect().get_center()
+		spot.global_position = spot.position
+		_press_at(viewport, way, "send")
+		await _frames(4)
+		if _screen._busy or not _screen._stops[0].has_focus() or not _screen._chosen.is_empty():
+			return "After miss %d it should start over at its first choice." % hours
+		# The second press, where the first one was.
+		if way == "mouse":
+			for down: bool in [true, false]:
+				spot.pressed = down
+				viewport.push_input(spot.duplicate(), true)
+		else:
+			_input_at(viewport, way, _screen._stops[0], true)
+			_input_at(viewport, way, _screen._stops[0], false)
+		await _frames(4)
+		var spent: float = (GameClock.elapsed_days - start) * GameClock.HOURS_PER_DAY
+		if absf(spent - hours * PuckerCase.WRONG_HOURS) > 0.05 or GameState.pucker_stage != mark or str(GameState.pucker_state.get("miss", "")) != miss:
+			return "Miss %d left %.2f h spent and %s." % [hours, spent, GameState.pucker_state]
+		if not _shows(PuckerCase.hint(miss)):
+			return "The hint went away after miss %d." % hours
+		# Send itself, with nothing picked since: no bottles at all is an answer too, but not here.
+		if _screen._chosen.is_empty():
+			_press_at(viewport, way, "send")
+			await _frames(4)
+			if not _shows(PuckerCase.line("bench_pick")) or GameClock.elapsed_days - start > (hours + 0.05) / GameClock.HOURS_PER_DAY:
+				return "Send with nothing picked should say so."
+		elif way == "mouse":
+			return "The second click landed on a choice: Send with nothing picked went untested."
+		_screen._chosen.clear()
+		_screen._refresh()
+		await _frames(2)
+	return ""
+
+
 ## On every page with a question, pressing on where it opens leaves it unanswered.
 func test_the_first_stop_never_answers_a_page() -> String:
 	return await _run(func() -> void:
+		_open_drop_quest()
 		for mark: String in PuckerCase.MISSES:
 			_at(mark)
 			_open()
@@ -279,6 +374,7 @@ func test_turning_to_each_page_keeps_first_stop_safe() -> String:
 	return await _run(func() -> void:
 		for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
 			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		_open_drop_quest()
 		for way: String in ["pad", "enter", "mouse"]:
 			for mark: String in PuckerCase.MISSES:
 				_at("none")
@@ -343,6 +439,251 @@ func _playing_q34(by_pad: bool) -> void:
 	await _go("send", by_pad)
 	if GameState.pucker_stage != "q4" or is_instance_valid(_screen):
 		_problems.append("339 should advance to q4 and close: %s" % GameState.pucker_state)
+
+
+func _open_drop_quest() -> void:
+	GameState.quest_state[PuckerCase.QUEST_DROP] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+
+
+## Check on the press itself. A later reach check in _process would mask a stray jar page.
+func test_volume_closes_before_the_jar_quest_opens() -> String:
+	return await _run(func() -> void:
+		GameState.quest_state.erase(PuckerCase.QUEST_DROP)
+		GameState.lab_xp = GameState.xp_for_level(22)
+		_at("drops")
+		_open()
+		_button("volume_339").pressed.emit()
+		_button("send").pressed.emit()
+		if GameState.pucker_stage != "q4" or PuckerCase.bench_open(GameState) or not _screen.is_queued_for_deletion():
+			_problems.append("The right volume should close the bench immediately, with no jar page."))
+
+
+## Press or release on this viewport. For the mouse, use the button's actual position.
+func _input_at(viewport: Viewport, way: String, button: Button, down: bool) -> void:
+	if way == "mouse":
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = button.get_global_rect().get_center()
+		click.global_position = click.position
+		if down:
+			var move := InputEventMouseMotion.new()
+			move.position = click.position
+			move.global_position = click.position
+			viewport.push_input(move, true)
+		click.pressed = down
+		viewport.push_input(click, true)
+	elif way == "pad":
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_A
+		pad.pressed = down
+		viewport.push_input(pad)
+	else:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ENTER
+		key.pressed = down
+		viewport.push_input(key)
+
+
+func _press_at(viewport: Viewport, way: String, key: String) -> void:
+	var button: Button = _button(key)
+	if button == null or button.disabled or not button.is_visible_in_tree():
+		_problems.append("Missing or disabled button '%s'." % key)
+		return
+	if way == "mouse":
+		_screen._side.ensure_control_visible(button)
+	else:
+		for i: int in _screen._stops.size():
+			if button.has_focus():
+				break
+			if way == "pad":
+				var pad := InputEventJoypadButton.new()
+				pad.button_index = JOY_BUTTON_DPAD_DOWN
+				pad.pressed = true
+				viewport.push_input(pad)
+			else:
+				var arrow := InputEventKey.new()
+				arrow.keycode = KEY_DOWN
+				arrow.pressed = true
+				viewport.push_input(arrow)
+		if not button.has_focus():
+			_problems.append("Couldn't reach %s by %s." % [key, way])
+			return
+	_input_at(viewport, way, button, true)
+	_input_at(viewport, way, button, false)
+
+
+func _play_drop(viewport: SubViewport, way: String) -> String:
+	_open_drop_quest()
+	_at("q4")
+	_screen = PuckerBenchUI.new()
+	viewport.add_child(_screen)
+	await _frames(4)
+	if not is_instance_valid(_screen) or not _screen.is_inside_tree() or not _shows("0.30 mL") or not _shows("pH 3.5"):
+		return "The jar didn't open with its two readings."
+	var start: float = GameClock.elapsed_days
+	for mark: String in ["q4", "titrated", "dosed", "refuge"]:
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree() or _screen._page != mark:
+			return "Expected the page at %s, got %s." % [mark, GameState.pucker_state]
+		var first: Button = _screen._stops[0]
+		if not first.has_focus():
+			return "The first stop doesn't have focus at %s." % mark
+		var key: String = first.get_meta(&"station_key")
+		var before: Dictionary = GameState.pucker_state.duplicate()
+		for i: int in 3:
+			_press_at(viewport, way, key)
+			await _frames(3)
+			if not is_instance_valid(_screen) or not _screen.is_inside_tree() or GameState.pucker_state != before or GameClock.elapsed_days != start:
+				return "Press %d at %s answered the page." % [i + 1, mark]
+		var actions: Array = []
+		match mark:
+			"q4":
+				if _screen._taps != 3 or not _shows("0.60 mL"):
+					return "The three taps didn't each add one drop."
+				_screen._refresh()
+				await _frames(3)
+				if not is_instance_valid(_screen) or not _screen.is_inside_tree() or _screen._taps != 3:
+					return "A redraw emptied the jar."
+				_press_at(viewport, way, "fresh")
+				if _screen._taps != 0:
+					return "Fresh jar didn't start over."
+				# Return to the first stop, then hold it. No wall clock time passes in this loop.
+				_press_at(viewport, way, "drop")
+				_input_at(viewport, way, _screen._drop, true)
+				for tick: int in 39:
+					_screen._process(0.01)
+				if _screen._taps != 2:
+					return "The hold ran before 0.4 s."
+				_screen._process(0.01)
+				if _screen._taps != 3:
+					return "The hold didn't start at 0.4 s."
+				_screen._process(0.3)
+				if _screen._taps != 6:
+					return "The rate should stay at ten drops a second on a slow frame."
+				for tick: int in 94:
+					_screen._process(0.1)
+				_input_at(viewport, way, _screen._drop, false)
+				_screen._process(0.1)
+				if _screen._holding or _screen._taps != 100 or not _shows("10.30 mL") or not _shows("pH 7.0"):
+					return "At release the jar says %s." % _all_text()
+				actions = ["end"]
+			"titrated":
+				actions = ["kg_37.7", "sure_4.6", "send"]
+			"dosed":
+				actions = ["home_drip", "send"]
+			"refuge":
+				if GameState.pucker_refuge != "drip":
+					return "The second card didn't build The Drip."
+				actions = ["guess_less", "send"]
+		for action: String in actions:
+			if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+				return "Closed before %s." % action
+			_press_at(viewport, way, action)
+			await _frames(3)
+	if is_instance_valid(_screen) or GameState.pucker_state.get("guess") != "less" or GameClock.elapsed_days != start:
+		return "The guess didn't close the bench for free: %s." % GameState.pucker_state
+	return ""
+
+
+func test_quest_five_by_each_input_at_each_size() -> String:
+	return await _run(func() -> void:
+		for size: float in GameSettings.TEXT_SIZES:
+			for way: String in ["pad", "enter", "mouse"]:
+				var viewport := SubViewport.new()
+				viewport.size = WINDOW
+				viewport.size_2d_override = Vector2i(LAYOUT / size)
+				viewport.size_2d_override_stretch = true
+				viewport.disable_3d = true
+				_tree.root.add_child(viewport)
+				var why: String = await _play_drop(viewport, way)
+				if is_instance_valid(_screen):
+					_screen.free()
+				viewport.free()
+				if why != "":
+					_problems.append("%s at %s: %s" % [way, size, why])
+					return)
+
+
+func test_a_held_drop_stops_on_focus_loss_pause_and_close() -> String:
+	return await _run(func() -> void:
+		_open_drop_quest()
+		for way: String in ["pad", "enter", "mouse"]:
+			for stop: String in ["focus", "window", "pause", "close"]:
+				_at("q4")
+				_open()
+				await _frames(4)
+				if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+					_problems.append("The bench closed before the hold.")
+					return
+				_input_at(_tree.root, way, _screen._drop, true)
+				if not _screen._holding:
+					_problems.append("No hold by %s." % way)
+				match stop:
+					"focus":
+						_button("fresh").grab_focus()
+					"window":
+						_screen.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+					"pause":
+						var paused: bool = _tree.paused
+						_tree.paused = true
+						_tree.paused = paused
+					"close":
+						_screen.close()
+				for tick: int in 10:
+					_screen._process(0.1)
+				if _screen._holding or _screen._taps != 1:
+					_problems.append("%s kept dripping after %s." % [way, stop])
+				_input_at(_tree.root, way, _screen._drop, false)
+				_screen.free())
+
+
+func test_only_the_end_reading_leaves_a_guests_jar() -> String:
+	return await _run(func() -> void:
+		_open_drop_quest()
+		_at("q4")
+		var asked: Array = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			asked.append([action, arguments])
+			return PuckerCase.line("titrate_short")
+		_open()
+		_button("drop").pressed.emit()
+		_button("fresh").pressed.emit()
+		_button("drop").pressed.emit()
+		_button("drop").pressed.emit()
+		_button("end").pressed.emit()
+		if asked != [[&"pucker_do", ["titrate", "0.5"]]] or not _shows(PuckerCase.line("titrate_short")) or not _shows("0.50 mL"):
+			_problems.append("Send only the end reading and keep the refused jar: %s." % [asked]))
+
+
+func test_odile_offers_the_other_place_until_the_pour() -> String:
+	return await _run(func() -> void:
+		_open_drop_quest()
+		_at("refuge")
+		GameState.pucker_state["refuge"] = "cove"
+		for move: String in ["drip", "cove", ""]:
+			if not ConversationUI.open_for(_holder, PuckerCase.NPC):
+				_problems.append("Couldn't ask Odile about the refuge.")
+				return
+			await _frames(4)
+			var talk := _tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if talk == null or not talk.is_inside_tree():
+				_problems.append("Odile's talk closed early.")
+				return
+			for home: String in ["cove", "drip"]:
+				if (_talk_button(talk, "talk_move_" + home) != null) != (move == home):
+					_problems.append("Expected only a move to '%s' at %s." % [move, GameState.pucker_state])
+			if move != "" and _talk_button(talk, "talk_move_" + move) != null:
+				_talk_button(talk, "talk_move_" + move).pressed.emit()
+				if GameState.pucker_refuge != move:
+					_problems.append("The button didn't move the fish to %s." % move)
+			talk.free()
+			if move == "drip" and GameState.pucker_do("guess", "less") != "":
+				_problems.append("Couldn't guess before the second move.")
+			if move == "cove":
+				_stand(PuckerCase.sound_at())
+				if GameState.pucker_do("pour") != "":
+					_problems.append("Couldn't pour after the second move.")
+				_stand(BY_CHAIR))
 
 
 func _focused_key() -> String:
@@ -575,6 +916,7 @@ func test_nothing_is_cut_at_any_text_size() -> String:
 
 
 func _fits() -> void:
+	_open_drop_quest()
 	for size: float in GameSettings.TEXT_SIZES:
 		var logical := Vector2i(LAYOUT / size)
 		for mark: String in PuckerCase.MISSES:
@@ -615,7 +957,7 @@ func _clipped(screen: PuckerBenchUI, viewport: SubViewport) -> String:
 		return "the page is wider than its place"
 	var shown: Array[Control] = []
 	for control: Control in screen.find_children("*", "Control", true, false):
-		if not control.is_visible_in_tree() or not (control is Label or control is Button or control.name == &"Jars"):
+		if not control.is_visible_in_tree() or not (control is Label or control is Button or control.name in [&"Jars", &"Glass"]):
 			continue
 		var home: Rect2 = page.get_global_rect() if screen._side.is_ancestor_of(control) else panel
 		var words: String = str(control.get(&"text"))
