@@ -5,10 +5,15 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const Patch: GDScript = preload("res://tests/test_claim_patch.gd")
+const Paths: GDScript = preload("res://tests/test_drawn_paths.gd")
 const SEEDS: int = 50
-## Measured from the house's walls (the mail stop is ~11 m from the center, ~8-11 m from the walls).
+## The Quiet House asks for 15 m round its ground. The coffee truck's mail stop (96, 41) is too near for
+## that here, so this one measures from the house's walls and asks for 8 m.
 const QUEST_GAP_M: float = 8.0
-const FLAT_M: float = 0.35
+## The other sites may rise 0.35 m, and the longest of them, the Quills' ship, is 12 m. This ground is
+## 20 m across and may be just as steep. [PLACEHOLDER]
+const FLAT_M: float = 0.35 / 12.0 * 20.0
+const ON_PATH := Vector2(80.0, 65.0)
 
 
 func _cells(grow: float = 0.0) -> Array[Vector2i]:
@@ -27,7 +32,8 @@ func test_the_site_is_clear_of_landmarks_roads_pads_and_water() -> String:
 		return "The site is too near the edge of the map: %s" % foot
 	var others: Dictionary[String, Rect2] = Patch.new()._others()
 	for more: Dictionary in [ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
-			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints()]:
+			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(),
+			QuillShip.landmark_footprints()]:
 		for label: String in more:
 			others[label] = more[label]
 	for label: String in others:
@@ -48,6 +54,8 @@ func test_the_site_is_flat_open_ground() -> String:
 	var low: float = INF
 	var high: float = -INF
 	for cell: Vector2i in _cells():
+		if not BurrowEndDoor.on_footprint(cell):  # The kept ground is round. Its corners stay open.
+			continue
 		var here: float = Terrain.height((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M, {}, true)
 		low = minf(low, here)
 		high = maxf(high, here)
@@ -91,7 +99,7 @@ func test_no_farm_has_ore_or_rocks_under_the_site() -> String:
 	return "" if bad.is_empty() else "%d things are on the site or path: %s" % [bad.size(), ", ".join(bad.slice(0, 6))]
 
 
-func test_scatter_plants_and_posts_keep_off_the_site_and_path() -> String:
+func test_scatter_and_plants_keep_off_the_site_and_path() -> String:
 	var foot: Rect2 = BurrowEndDoor.footprint()
 	for world_seed: int in range(1, 6):
 		for plant: HillDressing.Placed in HillDressing.plants(world_seed):
@@ -102,18 +110,53 @@ func test_scatter_plants_and_posts_keep_off_the_site_and_path() -> String:
 				return "Seed %d scatters %s on the site at %s." % [world_seed, prop["kind"], prop["at"]]
 		for prop: Dictionary in BigScatter.props(world_seed):
 			var size: Vector3 = prop["size"]
-			if foot.intersects(LandmarkDressing.footprint(prop["at"], Vector2(size.x, size.z))):
+			var stands: Rect2 = LandmarkDressing.footprint(prop["at"], Vector2(size.x, size.z))
+			if foot.intersects(stands) or _on_the_path(stands):
 				return "Seed %d puts a big %s on the site at %s." % [world_seed, prop["kind"], prop["at"]]
 		for piece: Dictionary in RoadEdges.pieces(world_seed):
-			if foot.intersects(piece["foot"]):
+			if foot.intersects(piece["foot"]) or _on_the_path(piece["foot"]):
 				return "Seed %d puts a road edge piece on the site at %s." % [world_seed, piece["at"]]
 	return ""
 
 
-func test_the_footpath_is_drawn_to_the_door() -> String:
-	var mid: Vector2 = Vector2(81.0, 63.0)
-	if not DrawnPaths.on_drawn_path(mid) or not DrawnPaths.on_drawn_path(BurrowCase.DOOR_AT):
-		return "The footpath should be drawn at %s and %s." % [mid, BurrowCase.DOOR_AT]
+## True when `stands` reaches into the footpath's kept strip beside the road.
+func _on_the_path(stands: Rect2) -> bool:
+	for at: Vector2 in _path_spots():
+		if BiomeData.road_gap(at) > BiomeData.ROAD_HALF_M + 1.0 and at.distance_to(at.clamp(stands.position, stands.end)) < BurrowEndDoor.PATH_KEPT_M:
+			return true
+	return false
+
+
+## Spots along the footpath, half a meter apart at most.
+func _path_spots() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var line: Array[Vector2] = BurrowEndDoor.path_line()
+	for i: int in line.size() - 1:
+		for k: int in 21:
+			out.append(line[i].lerp(line[i + 1], k / 20.0))
+	return out
+
+
+func test_lamps_and_signs_keep_off_the_path() -> String:
+	var posts: Dictionary[Vector2, String] = Paths.new()._all_posts()
+	if posts.is_empty():
+		return "There should be posts to check."
+	for at: Vector2 in posts:
+		if BurrowEndDoor.covers(at, 0.2):
+			return "%s stands on Burrow End's ground at %s." % [posts[at], at]
+	return ""
+
+
+func test_the_footpath_is_drawn_from_the_road_to_the_door() -> String:
+	var line: Array[Vector2] = BurrowEndDoor.path_line()
+	if BiomeData.road_gap(line[0]) > BiomeData.ROAD_HALF_M:
+		return "The footpath should start on the road, not at %s." % line[0]
+	for i: int in line.size() - 1:
+		var mid: Vector2 = (line[i] + line[i + 1]) * 0.5
+		if not DrawnPaths.on_drawn_path(mid):
+			return "The footpath should be drawn at %s." % mid
+	if not DrawnPaths.on_drawn_path(ON_PATH) or not DrawnPaths.on_drawn_path(BurrowCase.HATCH_AT):
+		return "The footpath should be drawn at %s and before the door." % ON_PATH
 	return ""
 
 
@@ -121,7 +164,7 @@ func test_dig_and_build_are_refused() -> String:
 	var farm: Node = GameStateScript.new()
 	farm.build_registry()
 	var problem: String = ""
-	for spot: Vector2 in [BurrowCase.CENTER, BurrowCase.HATCH_AT, BurrowCase.DOOR_AT, Vector2(81.0, 63.0), BurrowCase.CENTER + Vector2(6.0, 3.5)]:
+	for spot: Vector2 in [BurrowCase.CENTER, BurrowCase.HATCH_AT, BurrowCase.DOOR_AT, ON_PATH, BurrowCase.CENTER + Vector2(6.0, 3.5)]:
 		var cell: Vector2i = Terrain.cell_at(spot)
 		var at := Vector3i(cell.x, 0, cell.y)
 		for answer: String in [farm.dig_problem(cell), Terrain.dig_problem(cell, {}, farm.world_seed, {}), farm.place_stone(at, StonePieces.PAD),
@@ -144,7 +187,7 @@ func test_an_old_farm_that_built_there_gets_it_all_back() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
 	var hole: Vector2i = Terrain.cell_at(BurrowCase.DOOR_AT)
 	var fence: Vector2i = Terrain.cell_at(BurrowCase.CENTER)
-	var wall: Vector2i = Terrain.cell_at(Vector2(81.0, 63.0))
+	var wall: Vector2i = Terrain.cell_at(ON_PATH)
 	var outside: Vector2i = Terrain.cell_at(BurrowCase.CENTER + Vector2(15, 0))
 	farm.dug[hole] = 2
 	farm.dug[outside] = 1
@@ -195,7 +238,7 @@ func test_the_house_stands_on_its_own_ground_with_named_parts() -> String:
 			var from: Vector3 = piece.transform.affine_inverse() * Vector3(spot.x, piece.position.y, spot.y)
 			if from.z > -size.z * 0.5 - 0.4 or absf(from.x) > 1.0:
 				problem = "%s is not in front of the door: %s" % [spot, from]
-	if problem == "" and (not foot.has_point(BurrowCase.DOOR_AT) or BurrowCase.DOOR_AT.distance_to(BurrowCase.HATCH_AT) > BurrowCase.REACH_M):
+	if problem == "" and (not BurrowEndDoor.covers(BurrowCase.DOOR_AT) or BurrowCase.DOOR_AT.distance_to(BurrowCase.HATCH_AT) > BurrowCase.REACH_M):
 		problem = "A player should come out next to the door."
 	site.free()
 	return problem
@@ -248,7 +291,7 @@ func test_the_layout_sweep_knows_the_solid_and_the_door_is_reachable() -> String
 	var fixed: Dictionary[Vector2i, String] = LayoutSweep.lane_context()["fixed"]
 	if not str(fixed.get(Terrain.cell_at(BurrowCase.CENTER), "")).begins_with("Solid/"):
 		return "The sweep sees '%s' at %s, not a solid." % [fixed.get(Terrain.cell_at(BurrowCase.CENTER), ""), BurrowCase.CENTER]
-	var from: Vector2i = Terrain.cell_at(Vector2(75, 62))
+	var from: Vector2i = Terrain.cell_at(BurrowEndDoor.path_line()[0])
 	var goal: Vector2i = Terrain.cell_at(BurrowCase.DOOR_AT)
 	var queue: Array[Vector2i] = [from]
 	var seen: Dictionary[Vector2i, bool] = { from: true }
@@ -339,6 +382,19 @@ func test_the_door_is_shut_until_the_lamp_is_lit() -> String:
 	var second: Dictionary = farm.burrow_step("enter")
 	if not first.get("ok", false) or not second.get("ok", false) or farm.burrow_end_stage != "met":
 		problem = "At 'open' enter twice should work and move to 'met': %s, %s, stage=%s" % [first, second, farm.burrow_end_stage]
+	# Who may not go in, and why.
+	walkers.out["player_9"] = walkers.out[GameState.HOST_PLAYER_ID]
+	walkers.out[farm.MANAGER_ID] = walkers.out[GameState.HOST_PLAYER_ID]
+	for case: Array in [["enter", farm.MANAGER_ID, "players_only"], ["enter", "player_9", "players_only"], ["knock", GameState.HOST_PLAYER_ID, "bad_job"]]:
+		var no: Dictionary = farm.burrow_step(case[0], case[1])
+		if no != { "ok": false, "line": BurrowCase.line(case[2]) }:
+			problem = "%s by %s answered %s." % [case[0], case[1], no]
+	walkers.out[GameState.HOST_PLAYER_ID] = [0.0, 0.0, 0.0, 0.0, 0.0]
+	if farm.burrow_step("enter").line != BurrowCase.line("too_far"):
+		problem = "The door is out of reach from the plot."
+	walkers.out.erase(GameState.HOST_PLAYER_ID)
+	if farm.burrow_step("enter").line != BurrowCase.line("on_foot"):
+		problem = "Nobody drives into the house."
 	walkers.free()
 	farm.free()
 	FarmCommands.guest = held_guest

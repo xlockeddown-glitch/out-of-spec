@@ -17,11 +17,13 @@ const MAX_SOLD: int = 1000000
 const MAX_KINDS: int = 64
 const QUEST: String = "burrow_end_lamp"
 ## The site (slice 510), in farm metres: x east, z south. The house lies east to west, its door in the
-## west end, and all ground within CLEAR_M of the middle is kept free. [PLACEHOLDER] spots.
-const CENTER := Vector2(94, 64)
+## west end, and all ground within CLEAR_M of the middle is kept free. The ground gets steeper to the
+## north and the rim starts in the east; old land with its ore lies west of x 78. [PLACEHOLDER] spots.
+const CENTER := Vector2(90, 73)
 const HOUSE_HALF := Vector2(8, 5)
 const CLEAR_M: float = 10.0
-## Where a player uses the door, and where they stand after coming out.
+## Where a player uses the door, and where they stand after coming out. The second is on the path, a
+## rover's half width from the wall.
 const HATCH_AT := CENTER + Vector2(-8.9, 0)
 const DOOR_AT := CENTER + Vector2(-10.2, 0)
 const REACH_M: float = 3.5

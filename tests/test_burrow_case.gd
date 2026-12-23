@@ -290,7 +290,9 @@ func test_the_lamp_opens_the_next_morning_and_from_a_507_save() -> String:
 
 func test_the_quest_is_offered_at_open_and_paid_once_at_met() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
-		var quest: Dictionary = QuestEngine.quest(BurrowCase.QUEST)
+		var quest: Dictionary = QuestEngine.quests().filter(func(each: Dictionary) -> bool: return each["id"] == BurrowCase.QUEST)[0]
+		if quest["offer"]["is"][0] != "open":
+			return "The offer starts at 'open'; the engine reads that list in order."
 		var step_is: Array = quest["steps"][0]["is"]
 		for stage: String in BurrowCase.ORDER.slice(BurrowCase.ORDER.find("met")):
 			if not stage in step_is:
@@ -312,15 +314,15 @@ func test_the_quest_is_offered_at_open_and_paid_once_at_met() -> String:
 			if not farm.quest_state.has(BurrowCase.QUEST) or farm.quest_state[BurrowCase.QUEST]["done"] != -1:
 				problem = "The quest should be offered at 'open': %s." % [farm.quest_state.get(BurrowCase.QUEST)]
 		var xp_before: int = farm.lab_xp
-		var qp_before: int = farm.quest_points
+		var points: Callable = func(of: GameStateScript) -> int: return int((of.quest_points.get(HOST, {}) as Dictionary).get(BurrowCase.QUEST, 0))
 		if problem == "":
 			var first: Dictionary = farm.burrow_step("enter")
 			var second: Dictionary = farm.burrow_step("enter")
 			farm.claim_quests()
 			if not first.get("ok", false) or not second.get("ok", false) or farm.burrow_end_stage != "met":
 				problem = "Entering twice should succeed and reach 'met': %s, %s" % [first, second]
-			elif farm.quest_state[BurrowCase.QUEST]["done"] < 0 or farm.lab_xp != xp_before + 40 or farm.quest_points != qp_before + 1:
-				problem = "The quest should pay 40 lab XP and 1 QP once: xp=%d, qp=%d" % [farm.lab_xp - xp_before, farm.quest_points - qp_before]
+			elif farm.quest_state[BurrowCase.QUEST]["done"] < 0 or farm.lab_xp != xp_before + 40 or points.call(farm) != 1:
+				problem = "The quest should pay 40 lab XP and 1 QP once: xp=%d, qp=%d" % [farm.lab_xp - xp_before, points.call(farm)]
 		walkers.free()
 		if problem != "":
 			return problem
@@ -328,13 +330,12 @@ func test_the_quest_is_offered_at_open_and_paid_once_at_met() -> String:
 		var late_farm: GameStateScript = _farm()
 		late_farm.burrow_end_state = _state("met", 22, [CURLY], 0)
 		var late_xp: int = late_farm.lab_xp
-		var late_qp: int = late_farm.quest_points
 		late_farm.update_quests()
 		late_farm.claim_quests()
 		if not late_farm.quest_state.has(BurrowCase.QUEST) or late_farm.quest_state[BurrowCase.QUEST]["done"] < 0:
 			problem = "A quest offered at 'met' must still be offered and paid."
-		elif late_farm.lab_xp != late_xp + 40 or late_farm.quest_points != late_qp + 1:
-			problem = "A quest offered at 'met' paid wrong: xp=%d, qp=%d" % [late_farm.lab_xp - late_xp, late_farm.quest_points - late_qp]
+		elif late_farm.lab_xp != late_xp + 40 or points.call(late_farm) != 1:
+			problem = "A quest offered at 'met' paid wrong: xp=%d, qp=%d" % [late_farm.lab_xp - late_xp, points.call(late_farm)]
 		late_farm.free()
 		return problem)
 

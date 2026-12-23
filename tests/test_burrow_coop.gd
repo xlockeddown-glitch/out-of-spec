@@ -231,6 +231,7 @@ func test_the_lamp_and_door_work_over_the_wire() -> String:
 		var late: Node = _join()
 		if late == null:
 			return "The late guest did not join: %s" % [_stopped]
+		CoopSession.players.assign(_host_end.players)
 		var late_farm: GameStateScript = late.commands.state
 		if late_farm.burrow_end_state != farm.burrow_end_state or late_farm.burrow_end_stage != "met":
 			return "The late guest has another stage: %s" % late_farm.burrow_end_state

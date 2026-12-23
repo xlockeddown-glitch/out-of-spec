@@ -47,13 +47,14 @@ static func footprint() -> Rect2:
 
 ## For the things that lie on the road's edge, the path starts beside the road and not on it.
 static func landmark_footprints() -> Dictionary[String, Rect2]:
-	return {"BurrowEndDoor": footprint(), "BurrowEndPath": Rect2(77, 61, 8, 5)}
+	return {"BurrowEndDoor": footprint(), "BurrowEndPath": Rect2(77.5, 59.5, 4, 7.5)}
 
 
-## From the road's bend to the door.
+## From the road above its bend to the door. It keeps to x 80, so that no ore of the old land, which
+## ends at x 78, lies under its kept strip.
 static func path_line() -> Array[Vector2]:
-	var wall: Vector2 = BurrowCase.CENTER - Vector2(BurrowCase.HOUSE_HALF.x, 0)
-	return [Vector2(75, 62), wall - Vector2(6, 0), wall - Vector2(2.4, 0), wall - Vector2(1.25, 0)]
+	var door: Vector2 = BurrowCase.CENTER - Vector2(BurrowCase.HOUSE_HALF.x, 0)
+	return [Vector2(76, 59), Vector2(80, 63), door + Vector2(-2, -2.5), door - Vector2(1.4, 0)]
 
 
 ## The trodden patch before the door, as DrawnPaths.aprons() has them.
