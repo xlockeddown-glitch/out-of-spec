@@ -418,11 +418,13 @@ func _run_hold(delta: float) -> void:
 	if get_tree().paused or _busy:
 		_let_go()
 		return
-	# A long frame counts as one tap at most, so a stutter can't run past the mark.
-	_next_s -= minf(delta, 1.0 / HOLD_PER_S)
-	if _next_s <= 0.0001:
+	_next_s -= delta
+	while _next_s <= 0.0001:
 		_next_s += 1.0 / HOLD_PER_S
 		_drip()
+		if _used_ml() >= float(_jar_data.most):
+			_let_go()
+			break
 
 
 func _ph_color(ph: float) -> Color:

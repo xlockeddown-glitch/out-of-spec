@@ -20,7 +20,7 @@ func _farm(level: int = 28) -> State:
 	var gs: State = State.new()
 	gs._set_up_farm(485)
 	gs.local_player_id = ME
-	var walkers: Node = Walkers.new()
+	var walkers: Walkers = Walkers.new()
 	walkers.farm = gs
 	gs.walkers_node = walkers
 	gs.lab_xp = gs.xp_for_level(level)

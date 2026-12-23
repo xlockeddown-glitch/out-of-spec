@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 481: the eight stages of Pucker Lake in both looks: what each one shows, the change
 ## from one to the next, and that everything stands where it should with the shore left open.
 
+const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
 const FarmHelper: GDScript = preload("res://tests/test_npc_view.gd")
 const SETTINGS_PATH: String = "user://test_pucker_stages.cfg"
 const BOARD: Array[String] = ["SOUR", "SOUR", "LESS SOUR", "LESS SOUR", "LESS SOUR", "CLOUDY", "CLOUDY", "OPEN"]
@@ -435,7 +436,7 @@ func test_do_job_draws_the_refuge_and_pours() -> String:
 func test_a_farm_update_draws_the_refuge() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var held_guest: bool = FarmCommands.guest
-	var host: Node = (load("res://scripts/autoload/GameState.gd") as GDScript).new()
+	var host: Farm = Farm.new()
 	host._set_up_farm(485)
 	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
 		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
