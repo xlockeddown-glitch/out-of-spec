@@ -132,6 +132,12 @@ static var _beds: Array[Vector3] = []
 static var _centres: Array[Vector2] = []
 static var _themes: Array[String] = []
 
+## How much of the ground's own light a plant bed keeps [PLACEHOLDER].
+const SOIL := Color(0.80, 0.72, 0.70)
+const SOIL_DARK := Color(0.74, 0.66, 0.66)
+const MOSS := Color(0.74, 0.86, 0.70)
+const MOSS_DARK := Color(0.68, 0.80, 0.66)
+
 
 ## Drop the seed-dependent layout. Road geometry and natural slopes are fixed.
 static func reset() -> void:
@@ -712,10 +718,10 @@ func _refresh() -> void:
 				if multi.use_colors:
 					var p := _poses[index].origin
 					var data := _patch_data[index]
-					var tint := Color("a98f5e") if data.g < PI else Color("97835a")
+					var tint := SOIL if data.g < PI else SOIL_DARK
 					if Vector2(p.x, p.z).length() < 44:
-						tint = Color("89a678") if data.g < PI else Color("74936e")
-					multi.set_instance_color(shown, tint.srgb_to_linear())
+						tint = MOSS if data.g < PI else MOSS_DARK
+					multi.set_instance_color(shown, tint)
 					multi.set_instance_custom_data(shown, data)
 				shown += 1
 		multi.visible_instance_count = shown
@@ -786,7 +792,7 @@ static func _patch_mesh() -> Mesh:
 	var shader := Shader.new()
 	shader.code = """
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, unshaded, blend_mul, fog_disabled, shadows_disabled;
 uniform sampler2D heights : filter_nearest, repeat_disable;
 varying vec2 offset;
 varying float angle;
@@ -801,9 +807,6 @@ void vertex() {
 	// A low mound of earth, highest in the middle.
 	float mound = 0.13 * (1.0 - smoothstep(0.35, 0.95, length(offset)));
 	VERTEX.y = texelFetch(heights, texel, 0).r + 0.015 + mound - centre.y;
-	float dx = texelFetch(heights, min(texel + ivec2(1, 0), extent - 1), 0).r - texelFetch(heights, max(texel - ivec2(1, 0), ivec2(0)), 0).r;
-	float dz = texelFetch(heights, min(texel + ivec2(0, 1), extent - 1), 0).r - texelFetch(heights, max(texel - ivec2(0, 1), ivec2(0)), 0).r;
-	NORMAL = normalize(vec3(-dx, 2.0, -dz));
 	angle = INSTANCE_CUSTOM.y;
 	place = point;
 }
@@ -828,9 +831,12 @@ void fragment() {
 	vec2 bumps = vec2(clods(grain * 2.3 + vec2(0.35, 0.0)) - clods(grain * 2.3 - vec2(0.35, 0.0)),
 			clods(grain * 2.3 + vec2(0.0, 0.35)) - clods(grain * 2.3 - vec2(0.0, 0.35)));
 	vec2 lean = out_way * fall - bumps * 0.22;
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean.x, 0.0, lean.y, 0.0)).xyz);
-	ALBEDO = COLOR.rgb * mix(0.90, 1.08, lumps) * mix(1.0, 0.86, smoothstep(0.7, 1.0, lip));
-	ALPHA = 0.66 * (1.0 - smoothstep(0.86, 1.0, lip));
+	// It darkens the ground that is already there, so it is turned soil of
+	// the same colour in every biome, lit from the side the sun stands on.
+	float light = clamp(0.5 - 1.1 * lean.x - 0.25 * lean.y, 0.0, 1.0);
+	vec3 soil = COLOR.rgb * mix(0.80, 1.18, light) * mix(0.92, 1.06, lumps);
+	float cover = 1.0 - smoothstep(0.62, 1.0, lip);
+	ALBEDO = mix(vec3(1.0), min(soil, vec3(1.0)), cover);
 }
 """
 	var mat := ShaderMaterial.new()
