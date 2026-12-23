@@ -556,6 +556,9 @@ func _dressing() -> Array[Vector3]:
 	for piece: Dictionary in pieces:
 		if not piece.get("patch", false):
 			out.append(Vector3(piece.at.x, piece.at.y, piece.radius))
+	var borders := get_parent().get_node_or_null(^"FarmBorders") as FarmBorders
+	if borders != null:
+		out.append_array(borders.big_ones())
 	return out
 
 

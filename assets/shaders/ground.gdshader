@@ -69,7 +69,17 @@ uniform float ripple_m = 1.3;
 // 1 under a high sun, less as it sinks (TerrainGround): low light would turn every swell into a black hole.
 uniform float sun_height = 1.0;
 
+// The land near its edge at night (slice 504): 0 by day, 1 at night, the sky's colour then, and how much of it
+// comes back from the ground. No lamp reaches there, so red ground was black.
+uniform float night = 0.0;
+uniform vec3 night_sky = vec3(0.26, 0.34, 0.74);
+uniform float night_lift = 0.115;
+// [PLACEHOLDER] How far one biome's ground stands over the next: Badlands, frost, farm, basalt, landing, lab.
+const float STEP_BY[6] = { 0.0, 0.22, 0.16, 0.10, 0.18, 0.14 };
+
 varying float bank;
+// On the rise past the land's edge: 1 at its foot, 2 at its top. 0 everywhere else.
+varying float climb;
 varying vec3 world_at;
 
 float hash(float n) {
@@ -224,6 +234,7 @@ float surface_detail(vec2 at) {
 void vertex() {
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	bank = UV2.x;
+	climb = UV2.y;
 }
 
 // The slope of a height worked out for this pixel, from its neighbours on the screen.
@@ -302,8 +313,12 @@ void fragment() {
 			crisp *= dot(ground, SEEN) / max(dot(soft, SEEN), 0.01);
 			ground = mix(ground, crisp, smoothstep(0.004, 0.03, mixed));
 		}
-		// Snow and grass lie on the ground, so their edge has a thickness.
-		float raised = 0.16 * near.g + 0.09 * near.b;
+		// Snow, grass and sand lie on the ground, so their edge has a thickness, with shade at its foot.
+		float most = max(max(near.r, max(near.g, near.b)), max(far.r, max(far.g, far.b)));
+		ground *= 1.0 - 0.26 * (1.0 - smoothstep(0.52, 0.94, most));
+		float over = near.g + far.g;
+		ground *= 1.0 + 0.16 * smoothstep(0.80, 0.95, over) * (1.0 - smoothstep(0.975, 1.0, over));
+		float raised = dot(near.rgb, vec3(STEP_BY[0], STEP_BY[1], STEP_BY[2])) + dot(far, vec3(STEP_BY[3], STEP_BY[4], STEP_BY[5]));
 		float swells = dot(near.rgb, vec3(SWELL_BY[0], SWELL_BY[1], SWELL_BY[2])) + dot(far, vec3(SWELL_BY[3], SWELL_BY[4], SWELL_BY[5]));
 		float small = dot(near.rgb, vec3(LUMP_BY[0], LUMP_BY[1], LUMP_BY[2])) + dot(far, vec3(LUMP_BY[3], LUMP_BY[4], LUMP_BY[5]));
 		float wind = dot(near.rgb, vec3(RIPPLE_BY[0], RIPPLE_BY[1], RIPPLE_BY[2])) + dot(far, vec3(RIPPLE_BY[3], RIPPLE_BY[4], RIPPLE_BY[5]));
@@ -335,17 +350,24 @@ void fragment() {
 			float drift = value_noise(at * 0.31 + 41.7);
 			float layer = world_at.y / (band_m * 1.9) + 1.1 * swell.b + 1.3 * drift + 0.45 * crumble;
 			layer += 0.20 * sin(layer * 2.4) + 0.06 * sin(layer * 5.3 + 1.0);
+			// Under snow the layers are broad, and hidden in places.
+			float rim = step(0.5, climb);
+			float snowy = rim * clamp(over, 0.0, 1.0);
+			layer *= 1.0 - 0.5 * snowy;
 			float id = floor(layer);
 			float part = layer - id;
 			vec3 rock = mix(layer_colour(id), layer_colour(id + 1.0), smoothstep(0.45, 1.0, part));
 			// Some of the ground's own colour, so a wall belongs to its biome.
-			rock = mix(rock, ground * 0.72, 0.30) * (0.96 + 0.06 * smoothstep(0.0, 0.45, part));
-			ground = mix(ground * (1.0 + 0.13 * lip), rock, wall * strata_mix);
+			float height = clamp(climb - 1.0, 0.0, 1.0);
+			rock = mix(rock, ground * 0.72, 0.30 + 0.38 * rim + snowy * mix(0.10, 0.30, smoothstep(0.35, 0.6, value_noise(at * 0.37 + 11.0)))) * (0.96 + 0.06 * smoothstep(0.0, 0.45, part));
+			// The rise at the land's edge has shade at its foot and a pale top line, so it reads as higher ground.
+			rock *= mix(1.0, mix(0.66, 1.16, smoothstep(0.05, 0.95, height)), rim);
+			ground = mix(ground * (1.0 + (0.13 + 0.30 * rim * smoothstep(0.5, 0.9, height)) * lip), rock, wall * strata_mix);
 			slope *= 1.0 - 0.6 * wall;
 			// A wall seen edge-on has no room for ledges.
 			// Each ledge has its own strength, and comes and goes along the wall. It is level at both ends of its layer.
 			float kept = (0.35 + 0.65 * hash(id + 7.0)) * smoothstep(0.22, 0.62, value_noise(at * 0.42 + id * vec2(7.3, 3.1)));
-			raised += 0.11 * kept * wall * smoothstep(0.0, 0.55, part) * (1.0 - smoothstep(0.55, 1.0, part)) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
+			raised += 0.11 * (1.0 - 0.65 * snowy) * kept * wall * smoothstep(0.0, 0.55, part) * (1.0 - smoothstep(0.55, 1.0, part)) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
 		}
 
 		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
@@ -374,6 +396,14 @@ void fragment() {
 		vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		NORMAL = normalize((VIEW_MATRIX * vec4(leaned(up, slope), 0.0)).xyz);
 		ALBEDO = ground * base.rgb;
+		if (night > 0.0) {
+			float out_there = smoothstep(45.0, 95.0, max(abs(at.x), abs(at.y)));
+			float seen = dot(ALBEDO, vec3(0.3, 0.6, 0.1));
+			// The slopes that face the moon take more of the sky, so the form still shows.
+			vec3 moon = normalize(vec3(-0.6, 0.7, 0.35));
+			float form = 0.25 + 1.0 * max(dot(leaned(up, slope), moon), 0.0);
+			EMISSION = night * out_there * night_lift * (0.35 * ALBEDO + (0.06 + 0.7 * seen) * night_sky) * form * form;
+		}
 	} else {
 		vec3 ground = COLOR.rgb * base.rgb;
 		// The face's own slope, from the screen, though the vertex normals are smooth.
