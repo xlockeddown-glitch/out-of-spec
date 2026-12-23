@@ -95,6 +95,15 @@ static func settle(farm: Node, who: String, kind: String, count: int) -> Diction
 	return { "ok": true, "line": BurrowCase.line("home/done") % [count, Substrates.species_name(kind)] }
 
 
+## Why a settled group can't walk out yet, or "": its first night comes first, and then a dusk.
+static func waits_for(kind: String, home: Dictionary) -> String:
+	if home["walk"] >= 0.0:
+		return ""
+	if GameClock.get_day_index() <= home["day"]:
+		return BurrowCase.line("home/next_day")
+	return BurrowCase.line("home/dusk") if SpiderHabits.part_now(kind) == SpiderHabits.Part.DAY else ""
+
+
 ## Host command: it waits for company, but `go_ahead` means nobody can hold it up.
 static func walk(farm: Node, who: String, kind: String, go_ahead: bool) -> Dictionary:
 	var why: String = BurrowSoil._guard(farm, who, BurrowSoil.STATIONS["bed"])
@@ -104,10 +113,8 @@ static func walk(farm: Node, who: String, kind: String, go_ahead: bool) -> Dicti
 		why = BurrowCase.line("home/missing")
 	if why == "" and home["walk"] >= 0.0:
 		why = BurrowCase.line("home/walked")
-	if why == "" and GameClock.get_day_index() <= home["day"]:
-		why = BurrowCase.line("home/next_day")
-	if why == "" and SpiderHabits.part_now(kind) == SpiderHabits.Part.DAY:
-		why = BurrowCase.line("home/dusk")
+	if why == "":
+		why = waits_for(kind, home)
 	if why != "":
 		return { "ok": false, "line": why }
 	var missing: Array[String] = []

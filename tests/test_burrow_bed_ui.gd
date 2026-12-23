@@ -189,6 +189,34 @@ func test_every_bed_button_works_by_key() -> String:
 		return "" if label.ends_with(BurrowBedUI.line("right")) else "The bay should read right: %s" % label)
 
 
+func test_the_chosen_kind_stands_out_when_the_focus_moves_on() -> String:
+	return await _in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var screen: BurrowBedUI = await _use(world, scene, "bays")
+		if screen == null:
+			return "The beds did not open."
+		var id: String = BurrowSoil.KINDS[1]
+		var why: String = await _press(world, screen, "bay_" + id)
+		if why != "":
+			return why
+		world._tree().root.push_input(world._press(KEY_RIGHT))
+		await world._frames(3)
+		var next: Button = screen._buttons["bay_" + BurrowSoil.KINDS[2]]
+		if not next.has_focus() or screen.kind != id:
+			return "An arrow key moves the focus and leaves the kind: %s" % screen.kind
+		for each: String in BurrowSoil.KINDS:
+			if screen._buttons["bay_" + each].button_pressed != (each == id):
+				return "Only the chosen kind is down, not %s." % each
+		var bay: Button = screen._buttons["bay_" + id]
+		var plain := next.get_theme_stylebox(&"normal") as StyleBoxFlat
+		for state: StringName in [&"pressed", &"hover_pressed"]:
+			var chosen := bay.get_theme_stylebox(state) as StyleBoxFlat
+			if absf(chosen.bg_color.get_luminance() - plain.bg_color.get_luminance()) < 0.4:
+				return "The chosen kind looks like the others (%s)." % state
+			if absf(chosen.bg_color.get_luminance() - bay.get_theme_color("font_%s_color" % state).get_luminance()) < 0.5:
+				return "The chosen kind can't be read (%s)." % state
+		return "")
+
+
 func test_before_three_records_the_beds_only_say_so() -> String:
 	return await _in_the_house("met", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
 		var screen: BurrowBedUI = await _use(world, scene, "bays")
@@ -242,6 +270,204 @@ func test_a_friends_reading_appears_and_the_dials_stay() -> String:
 		return "" if screen.bench_depth() == 25 and screen.button_for("read_0") != null else "The friend's lead should show, my depth stay.")
 
 
+func _focus_key(screen: BurrowBedUI) -> String:
+	return str(screen._buttons.find_key(screen.get_viewport().gui_get_focus_owner()))
+
+
+## Enter once more, wherever the focus is now.
+func _enter_again(world: ClaimWorld) -> void:
+	world._tree().root.push_input(world._press(KEY_ENTER))
+	await world._frames(3)
+
+
+func test_a_second_enter_after_a_read_does_no_harm() -> String:
+	return await _in_the_house("met", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		for lead: int in BurrowSoil.LEADS:
+			GameState.burrow_end_state["probes"][lead] = { "depth": 10 + 10 * lead, "from": GameClock.elapsed_days - 1.0 }
+		var screen: BurrowBedUI = await _use(world, scene, "bench")
+		if screen == null:
+			return "The bench did not open."
+		var depth: int = screen.bench_depth()
+		for lead: int in [0, 2]:
+			var why: String = await _press(world, screen, "read_%d" % lead)
+			if why != "" or _focus_key(screen) != "bury_%d" % lead:
+				return "After reading lead %d the focus is on %s. %s" % [lead, _focus_key(screen), why]
+			await _enter_again(world)
+			if not is_instance_valid(screen) or screen.bench_depth() != depth:
+				return "A second Enter closed the page or moved the dial."
+		# A friend reads the lead I am on.
+		screen.button_for("read_1").grab_focus()
+		GameState.burrow_end_state["probes"][1] = {}
+		GameState.burrow_end_changed.emit()
+		await world._frames(3)
+		return "" if _focus_key(screen) == "bury_1" else "A friend's reading sent the focus to %s." % _focus_key(screen))
+
+
+func test_a_second_enter_after_a_dig_does_no_harm() -> String:
+	return await _in_the_house("probes", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var screen: BurrowBedUI = await _use(world, scene, "bays")
+		if screen == null:
+			return "The beds did not open."
+		var right: Dictionary = SoilTest.new()._bed(CURLY)
+		for want: String in ["bed/shallow", "bed/right"]:
+			if want == "bed/right":
+				screen.dials().merge(right, true)
+				screen._refresh()
+			var why: String = await _press(world, screen, "dig")
+			if why != "" or not _said(screen, BurrowCase.line(want)) or _focus_key(screen) != "bay_" + CURLY:
+				return "After '%s' the focus is on %s: %s %s" % [want, _focus_key(screen), why, screen._message.text]
+			var mine: Dictionary = screen.dials().duplicate()
+			var from: float = GameClock.elapsed_days
+			await _enter_again(world)
+			if not is_instance_valid(screen) or screen.dials() != mine or screen.kind != CURLY or (GameClock.elapsed_days - from) * 24.0 > 0.5:
+				return "A second Enter after '%s' closed the page, moved a dial or dug." % want
+			if want == "bed/shallow" and not _said(screen, BurrowCase.line(want)):
+				return "A second Enter lost the hint: %s" % screen._message.text
+		# A friend finishes the bay whose dial I am on.
+		var other: String = BurrowSoil.KINDS[1]
+		await _press(world, screen, "bay_" + other)
+		await _press(world, screen, "water_1")
+		GameState.burrow_end_state["bays"][other] = SoilTest.new()._bed(other)
+		GameState.burrow_end_changed.emit()
+		await world._frames(3)
+		return "" if _focus_key(screen) == "bay_" + other else "A friend's bed sent the focus to %s." % _focus_key(screen))
+
+
+func test_a_second_enter_keeps_the_good_news() -> String:
+	return await _in_the_house("probes", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var soil := SoilTest.new()
+		for want: String in ["bed/right", "bed/all"]:
+			GameState.burrow_end_state["bays"] = {}
+			if want == "bed/all":
+				for id: String in BurrowSoil.KINDS.slice(1):
+					GameState.burrow_end_state["bays"][id] = soil._bed(id)
+			var screen: BurrowBedUI = await _use(world, scene, "bays")
+			if screen == null:
+				return "The beds did not open."
+			screen.dials().merge(soil._bed(CURLY), true)
+			screen._refresh()
+			var why: String = await _press(world, screen, "dig")
+			if why != "" or not _said(screen, BurrowCase.line(want)):
+				return "Setup, '%s': %s %s" % [want, why, screen._message.text]
+			await _enter_again(world)
+			if not _said(screen, BurrowCase.line(want)):
+				return "A second Enter lost '%s': '%s'" % [want, screen._message.text]
+			await _press(world, screen, "bay_" + BurrowSoil.KINDS[1])
+			if screen._message.text != "":
+				return "Another bay clears it: %s" % screen._message.text
+		return "")
+
+
+func test_a_lead_a_friend_has_just_buried_is_not_moved_by_one_press() -> String:
+	return await _in_the_house("met", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var probes: Array = GameState.burrow_end_state["probes"]
+		var warning: String = BurrowBedUI.line("friends_lead")
+		probes[0] = { "depth": 10, "from": GameClock.elapsed_days - 1.0 }
+		var screen: BurrowBedUI = await _use(world, scene, "bench")
+		if screen == null:
+			return "The bench did not open."
+		var why: String = await _press(world, screen, "read_0")
+		if why != "" or _focus_key(screen) != "bury_0":
+			return "Setup: the read leaves the focus on Bury. %s" % why
+		# Put in, then moved: each time the first press only says so.
+		for depth: int in [40, 45]:
+			var theirs: Dictionary = { "depth": depth, "from": GameClock.elapsed_days }
+			probes[0] = theirs.duplicate()
+			GameState.burrow_end_changed.emit()
+			await _enter_again(world)
+			if probes[0] != theirs or not _said(screen, warning):
+				return "The friend's lead was moved, or nothing was said: %s '%s'" % [probes[0], screen._message.text]
+		await _enter_again(world)
+		if probes[0].get("depth") != screen.bench_depth() or not _said(screen, BurrowCase.line("probe/moved") % screen.bench_depth()):
+			return "The next press moves it: %s '%s'" % [probes[0], screen._message.text]
+		# My own lead moves at one press, and so does a friend's on a page opened since.
+		await _press(world, screen, "depth_5")
+		await _press(world, screen, "bury_0")
+		if probes[0].get("depth") != screen.bench_depth():
+			return "My own lead asked twice: '%s'" % screen._message.text
+		probes[1] = { "depth": 50, "from": GameClock.elapsed_days }
+		GameState.burrow_end_changed.emit()
+		screen = await _use(world, scene, "bench")
+		await _press(world, screen, "bury_1")
+		return "" if probes[1].get("depth") == screen.bench_depth() else "A page opened again starts clean: '%s'" % screen._message.text)
+
+
+## On a guest the farm's update can come after the answer.
+func test_a_guests_own_late_bury_is_not_a_friends() -> String:
+	return await _in_the_house("met", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var screen: BurrowBedUI = await _use(world, scene, "bench")
+		if screen == null:
+			return "The bench did not open."
+		var sent: Array = []
+		var answers: Array = [{ "ok": true, "line": "Answered." }]
+		var remote: Callable = FarmCommands.remote
+		FarmCommands.remote = func(_action: StringName, args: Array) -> Variant:
+			sent.append(args)
+			return answers[0]
+		FarmCommands.guest = true
+		var why: String = await _late(world, screen, sent, answers)
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		return why)
+
+
+func _late(world: ClaimWorld, screen: BurrowBedUI, sent: Array, answers: Array) -> String:
+	var probes: Array = GameState.burrow_end_state["probes"]
+	# Answered, then with no answer at all: either way the update that follows is my own doing.
+	for lead: int in 2:
+		answers[0] = { "ok": true, "line": "Answered." } if lead == 0 else null
+		var key: String = "bury_%d" % lead
+		await _press(world, screen, key)
+		if sent.size() != 1 or not probes[lead].is_empty():
+			return "Setup: one request and no update yet: %s %s" % [sent, probes]
+		probes[lead] = { "depth": screen.bench_depth(), "from": GameClock.elapsed_days }
+		GameState.burrow_end_changed.emit()
+		await _press(world, screen, "depth_5")
+		answers[0] = { "ok": true, "line": "Answered." }
+		await _press(world, screen, key)
+		if sent.size() != 2:
+			return "My own bury counted as a friend's: '%s'" % screen._message.text
+		probes[lead] = { "depth": screen.bench_depth(), "from": GameClock.elapsed_days }
+		GameState.burrow_end_changed.emit()
+		# A friend moves it after that.
+		probes[lead] = { "depth": 50 + 5 * lead, "from": GameClock.elapsed_days }
+		GameState.burrow_end_changed.emit()
+		await _press(world, screen, key)
+		if sent.size() != 2 or not _said(screen, BurrowBedUI.line("friends_lead")):
+			return "The friend's move was not told: %s '%s'" % [sent, screen._message.text]
+		sent.clear()
+	return ""
+
+
+func test_a_paid_hint_is_there_again_and_the_dials_give_none() -> String:
+	return await _in_the_house("probes", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var hint: String = BurrowCase.line("bed/shallow")
+		GameState.burrow_end_state["bays"][CURLY] = { "depth": 5, "water": 0, "pipe": 26 }
+		var screen: BurrowBedUI = await _use(world, scene, "bays")
+		if screen == null or not _said(screen, hint):
+			return "Opened again, the page should give the standing bed's hint."
+		# The hint is the bed's: dials that would earn another one, or none, change nothing.
+		for press: String in ["pipe_5", "pipe_5"]:
+			await _press(world, screen, press)
+			if not _said(screen, hint):
+				return "The dials changed the hint: %s" % screen._message.text
+		await _press(world, screen, "bay_" + BurrowSoil.KINDS[1])
+		await _press(world, screen, "pipe_5")
+		if screen._message.text != "":
+			return "An undug bay has no hint: %s" % screen._message.text
+		await _press(world, screen, "bay_" + CURLY)
+		if not _said(screen, hint):
+			return "Chosen again, the bay should give its hint: %s" % screen._message.text
+		# A friend digs it anew: another wrong bed, then a right one.
+		GameState.burrow_end_state["bays"][CURLY] = { "depth": 5, "water": 0, "pipe": 38 }
+		GameState.burrow_end_changed.emit()
+		if not _said(screen, BurrowCase.line("bed/pipe")):
+			return "A friend's wrong bed has its own hint: %s" % screen._message.text
+		GameState.burrow_end_state["bays"][CURLY] = SoilTest.new()._bed(CURLY)
+		GameState.burrow_end_changed.emit()
+		return "" if screen._message.text == "" else "A right bed has no hint: %s" % screen._message.text)
+
+
 ## Every depth read is the longest the readings card gets.
 func test_full_pages_fit_the_window() -> String:
 	return await _in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
@@ -271,7 +497,7 @@ func test_home_buttons_confirm_and_update_the_rack() -> String:
 		var why: String = await _press(world, screen, "settle")
 		if why != "" or GameState.burrow_end_state["homes"].has(CURLY):
 			return "The first press should explain the home and ask again."
-		why = await _press(world, screen, "settle")
+		why = await _press(world, screen, "settle_yes")
 		if why != "" or GameState.burrow_end_state["homes"].get(CURLY, {}).get("count", 0) != 4 or GameState.pairing_state["slings"].has(CURLY):
 			return "The second press should settle the whole group: %s." % GameState.burrow_end_state
 		if screen.button_for("watch") == null or screen.button_for("walk") == null:
@@ -318,14 +544,14 @@ func _home_page(world: ClaimWorld, scene: WalkAreaScene) -> String:
 	await world._frames(2)
 	if why != "" or screen._count_says.text != PlayerText.glue(BurrowBedUI.line("count") % 5):
 		return "A redraw moved my count: %s %s" % [why, screen._count_says.text]
-	for press: int in 2:
-		why = await _press(world, screen, "settle")
+	for key: String in ["settle", "settle_yes"]:
+		why = await _press(world, screen, key)
 		if why != "":
 			return why
 	await _press(world, screen, "bay_" + other)
-	for press: int in 2:
-		if not await _push(world, screen, "settle", _pad(JOY_BUTTON_A)):
-			return "The pad finds no Settle."
+	for key: String in ["settle", "settle_yes"]:
+		if not await _push(world, screen, key, _pad(JOY_BUTTON_A)):
+			return "The pad finds no '%s'." % key
 		why = _fits(screen, "settle by pad")
 		if why != "":
 			return why
@@ -335,6 +561,11 @@ func _home_page(world: ClaimWorld, scene: WalkAreaScene) -> String:
 	why = await _press(world, screen, "walk")
 	if why != "" or not _said(screen, BurrowCase.line("home/next_day")):
 		return "On the first day they stay: %s %s" % [why, screen._message.text]
+	for wait: Array in [[7, "home/next_day"], [8, "home/dusk"]]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(wait[0], 12.0)
+		await world._frames(2)
+		if not screen._wait_says.is_visible_in_tree() or screen._wait_says.text != PlayerText.glue(BurrowCase.line(wait[1])):
+			return "The page says by itself what they wait for: %s." % screen._wait_says.text
 	# Watch, and back with the pad.
 	var camera: IsoCamera = scene.camera
 	var was: Vector3 = camera.position
@@ -387,3 +618,101 @@ func test_the_home_page_works_by_key_and_pad_at_every_text_size() -> String:
 		root.content_scale_factor = was
 		GameState.pairing_state = rack
 		return problem)
+
+
+## Presses `key` twice by "key", "pad" or "mouse", the second time wherever that leaves the player: the
+## focus as it is, or the pointer on the same spot (`part` of the button).
+func _twice(world: ClaimWorld, screen: BurrowBedUI, key: String, how: String, part: Vector2) -> String:
+	var button: Button = screen.button_for(key)
+	if button == null:
+		return "'%s' can't be pressed; live: %s" % [key, _live(screen)]
+	var spot: Vector2 = button.get_global_rect().position + button.get_global_rect().size * part
+	button.grab_focus()
+	for press: int in 2:
+		match how:
+			"key":
+				world._tree().root.push_input(world._press(KEY_ENTER))
+			"pad":
+				world._tree().root.push_input(_pad(JOY_BUTTON_A))
+			"mouse":
+				for down: bool in [true, false]:
+					var click := InputEventMouseButton.new()
+					click.button_index = MOUSE_BUTTON_LEFT
+					click.pressed = down
+					click.position = spot
+					click.global_position = spot
+					world._tree().root.push_input(click, true)
+		await world._frames(3)
+		if not is_instance_valid(screen) or screen._closing:
+			return "Press %d on '%s' closed the page." % [press + 1, key]
+	return _fits(screen, key)
+
+
+func _all_twice(world: ClaimWorld, scene: WalkAreaScene, how: String, part: Vector2) -> String:
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 8.0)
+	GameState.burrow_end_state = SoilTest.new()._book("beds")
+	GameState.pairing_state["slings"] = { CURLY: 4 }
+	GameState.burrow_end_changed.emit()
+	var screen: BurrowBedUI = await _use(world, scene, "bays")
+	if screen == null:
+		return "The beds did not open."
+	var homes: Dictionary = GameState.burrow_end_state["homes"]
+	var why: String = await _twice(world, screen, "settle", how, part)
+	if why != "" or not homes.is_empty():
+		return "Settle twice moves nobody in: %s %s" % [why, homes]
+	why = await _press(world, screen, "settle")
+	if why != "":
+		return why
+	why = await _twice(world, screen, "settle_yes", how, part)
+	if why != "" or homes.get(CURLY, {}).get("count") != 4 \
+			or not _said(screen, BurrowCase.line("home/done") % [4, Substrates.species_name(CURLY)]):
+		return "Yes twice moves them in once and the answer stays: %s %s %s" % [why, homes, screen._message.text]
+	for quarter: int in 96:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(8, quarter / 4.0 + 0.05)
+		if SpiderHabits.part_now(CURLY) == SpiderHabits.Part.DUSK:
+			break
+	await world._frames(3)
+	var stove: Vector3 = scene.area.cell_to_world(BurrowEnd.CELLS["stove"])
+	CoopWalkers.in_area["player_2"] = { "area": BurrowEnd.ID, "pose": [stove.x, stove.y, stove.z, 0.0, 0.0] }
+	why = await _twice(world, screen, "walk", how, part)
+	CoopWalkers.in_area.erase("player_2")
+	if why != "" or homes[CURLY]["walk"] != -1.0 or screen.button_for("begin") == null \
+			or not _said(screen, BurrowCase.line("home/company") % CoopUI.player_name("player_2")):
+		return "Walk twice only asks twice: %s %s %s" % [why, homes, screen._message.text]
+	return ""
+
+
+func test_a_second_press_never_settles_or_begins() -> String:
+	return await _in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var rack: Dictionary = GameState.pairing_state.duplicate(true)
+		var problem: String = ""
+		for row: Array in [["key", Vector2.ZERO], ["pad", Vector2.ZERO], ["mouse", Vector2(0.05, 0.1)],
+				["mouse", Vector2(0.4, 0.9)], ["mouse", Vector2(0.5, 0.5)], ["mouse", Vector2(0.95, 0.9)]]:
+			problem = await _all_twice(world, scene, row[0], row[1])
+			if problem != "":
+				problem = "By %s: %s" % [row, problem]
+				break
+		GameState.pairing_state = rack
+		return problem)
+
+
+## A friend moves a group in while I am about to: my yes goes, and Enter lands on the bay.
+func test_a_friend_settles_first() -> String:
+	return await _in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var rack: Dictionary = GameState.pairing_state.duplicate(true)
+		GameState.pairing_state["slings"] = { CURLY: 6 }
+		var screen: BurrowBedUI = await _use(world, scene, "bays")
+		await _press(world, screen, "settle")
+		screen.button_for("settle_yes").grab_focus()
+		GameState.pairing_state["slings"] = { CURLY: 4 }
+		GameState.burrow_end_state["homes"][CURLY] = { "count": 2, "day": 7, "walk": -1.0 }
+		GameState.burrow_end_state["stage"] = "settled"
+		GameState.burrow_end_changed.emit()
+		await world._frames(2)
+		var focus: String = _focus_key(screen)
+		await _enter_again(world)
+		var homes: Dictionary = GameState.burrow_end_state["homes"]
+		GameState.pairing_state = rack
+		if screen.button_for("settle_yes") != null or focus != "bay_" + CURLY or homes[CURLY]["count"] != 2:
+			return "The friend's group stands and my yes is gone: focus %s, %s." % [focus, homes]
+		return "")

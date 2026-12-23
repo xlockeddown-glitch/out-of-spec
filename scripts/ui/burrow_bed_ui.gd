@@ -58,20 +58,30 @@ var _count_row: HBoxContainer
 var _who: Label
 var _ask_says: Label
 var _count_says: Label
+var _wait_says: Label
 ## Keep this player's choice even when somebody else changes the rack.
 var _counts: Dictionary[String, int] = {}
-## The count the first press of "Settle" was made for, or 0.
+## The count "Settle" was pressed for, or 0. "Yes, settle them" shows only then.
 var _armed: int = 0
 ## The bay whose walk the host held back for company, or "".
 var _company: String = ""
-## Whether the chosen bay's group was out on its walk, as last drawn.
+## Whether the chosen bay's group was out on its walk, and what they waited for, as last drawn.
 var _walking: bool = false
+var _waits_for: String = ""
 var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
 var _sound: AudioStreamPlayer = AudioStreamPlayer.new()
 ## The hours each lead has left, as last drawn.
 var _hours: Array[int] = []
+## The chosen bay's bed as last drawn, and the hint shown for it.
+var _seen_bed: Dictionary = {}
+var _hint: String = ""
+## The leads as last seen, and which of them a friend has placed since: the next press on one only says so.
+var _seen_leads: Array = []
+var _by_friend: Array[bool] = [false, false, false]
+## My newest bury, { lead, depth, answered }, until the farm shows it. A guest's farm can show it after the answer.
+var _my_bury: Dictionary = {}
 
 
 static func line(key: String) -> String:
@@ -140,6 +150,8 @@ func _ready() -> void:
 	_sound.volume_db = SOUND_DB
 	add_child(_sound)
 	_fit()
+	_seen_leads = (GameState.burrow_end_state["probes"] as Array).duplicate(true)
+	_show_hint()
 	_refresh()
 
 
@@ -171,6 +183,10 @@ func _build_bays(parent: Control) -> void:
 	for id: String in BurrowSoil.KINDS:
 		var bay: Button = _button(grid, "bay_" + id, "", 52.0)
 		bay.toggle_mode = true
+		# The arrow keys move the focus without choosing, so the chosen kind has its own look.
+		for state: StringName in [&"pressed", &"hover_pressed"]:
+			bay.add_theme_stylebox_override(state, ScopeTheme.box(INK, ScopeTheme.AMBER, 4, 8, 8))
+			bay.add_theme_color_override("font_%s_color" % state, ScopeTheme.INK)
 		bay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bay.pressed.connect(_choose.bind(id))
 	_before = _text(parent, BurrowCase.line("bed/before"), BODY, ScopeTheme.INK)
@@ -196,17 +212,24 @@ func _build_bays(parent: Control) -> void:
 func _build_home(parent: Control) -> void:
 	_home_box = _column(parent, 8)
 	var card: VBoxContainer = _card(_home_box)
+	# The box keeps its height over an answer and the card takes the slack, so no button slides under the pointer.
+	_home_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	(card.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_who = _text(card, "", SMALL)
 	_ask_says = _text(card, "", SMALL)
+	# What can't be taken back stands in this row, never where the button before it was.
 	_count_row = _row(_home_box)
+	_count_row.custom_minimum_size.y = 48.0
 	_button(_count_row, "fewer", line("fewer")).pressed.connect(_count_by.bind(-1))
 	_count_says = _text(_count_row, "", BODY, ScopeTheme.INK)
 	_count_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_button(_count_row, "more", line("more")).pressed.connect(_count_by.bind(1))
+	_button(_count_row, "settle_yes", line("settle_yes")).pressed.connect(_settle)
+	_button(_count_row, "begin", line("begin")).pressed.connect(_walk.bind(true))
+	_wait_says = _text(_count_row, "", SMALL, ScopeTheme.INK)
 	var keys: HBoxContainer = _row(_home_box)
-	_button(keys, "settle", line("settle")).pressed.connect(_settle)
+	_button(keys, "settle", line("settle")).pressed.connect(_arm)
 	_button(keys, "walk", line("walk")).pressed.connect(_walk.bind(false))
-	_button(keys, "begin", line("begin")).pressed.connect(_walk.bind(true))
 	_button(keys, "watch", line("watch")).pressed.connect(_watch)
 
 
@@ -292,13 +315,53 @@ func close() -> void:
 func _process(_delta: float) -> void:
 	if reach_problem(station) != "":
 		close()
-	elif not _busy and (_hours_now() != _hours if station == BENCH else _walking_now() != _walking):
+	elif not _busy and (_hours_now() != _hours if station == BENCH else _walking_now() != _walking or _waits_now() != _waits_for):
 		_refresh()
 
 
 func _changed() -> void:
-	if not _busy:
-		_refresh()
+	if _busy:
+		return
+	# A friend dug the bay I look at: the old bed's hint goes, any other answer stays unless there is a new hint.
+	if station == BAYS and _bed_there() != _seen_bed and (_hint_there() != "" or _message.text == _hint):
+		_show_hint()
+	_see_leads()
+	# The host sends in order, so whatever comes after its answer has my bury in it.
+	if _my_bury.get("answered", false):
+		_my_bury = {}
+	_refresh()
+
+
+## Marks each lead that somebody else has put in or moved.
+func _see_leads() -> void:
+	var probes: Array = GameState.burrow_end_state["probes"]
+	for lead: int in BurrowSoil.LEADS:
+		var probe: Dictionary = probes[lead]
+		if probe == _seen_leads[lead]:
+			continue
+		_seen_leads[lead] = probe.duplicate()
+		var mine: bool = _my_bury.get("lead", -1) == lead and _my_bury["depth"] == probe.get("depth")
+		_by_friend[lead] = not probe.is_empty() and not mine
+		if mine:
+			_my_bury = {}
+
+
+func _bed_there() -> Dictionary:
+	return GameState.burrow_end_state["bays"].get(kind, {})
+
+
+## Why the bed that stands in the chosen bay is wrong, or "". Digging it paid for this. Never asked of the dials.
+func _hint_there() -> String:
+	var bed: Dictionary = _bed_there()
+	if station != BAYS or bed.is_empty() or BurrowSoil.is_right(GameState, kind):
+		return ""
+	return PlayerText.glue(BurrowCase.line("bed/" + BurrowSoil.miss(kind, bed["depth"], bed["water"], bed["pipe"])))
+
+
+func _show_hint() -> void:
+	_seen_bed = _bed_there().duplicate()
+	_hint = _hint_there()
+	_message.text = _hint
 
 
 ## True while the chosen bay's group is out on its walk.
@@ -308,6 +371,12 @@ func _walking_now() -> bool:
 		return false
 	var gone: float = BurrowHomes.progress(home)
 	return gone >= 0.0 and gone < 1.0
+
+
+## Why the chosen bay's group can't walk out yet, or "".
+func _waits_now() -> String:
+	var home: Dictionary = GameState.burrow_end_state["homes"].get(kind, {})
+	return "" if home.is_empty() else BurrowHomes.waits_for(kind, home)
 
 
 func _hours_now() -> Array[int]:
@@ -357,6 +426,8 @@ func bench_depth() -> int:
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
+	# Asked before drawing: a button that gets hidden loses the focus at once.
+	var focused: Control = get_viewport().gui_get_focus_owner()
 	for button: Button in _buttons.values():
 		button.disabled = false
 	_records.text = PlayerText.glue(records_text(GameState.burrow_end_state["records"]))
@@ -364,15 +435,21 @@ func _refresh() -> void:
 		_refresh_bench()
 	else:
 		_refresh_bays()
-	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
 	_stops.clear()
 	for button: Button in _buttons.values():
 		if button.is_visible_in_tree() and not button.disabled:
 			_stops.append(button)
 	_stops.append(_close)
 	if focused not in _stops:
-		_stops[clampi(index, 0, _stops.size() - 1)].grab_focus()
+		_neighbor(focused).grab_focus()
+
+
+## Where the focus goes when its button is gone: to one that a second press does no harm on.
+func _neighbor(gone: Control) -> Button:
+	var key: String = str(_buttons.find_key(gone))
+	if key.begins_with("read_"):
+		return _buttons["bury_" + key.trim_prefix("read_")]
+	return _buttons["bay_" + kind] if station == BAYS and _buttons.values().has(gone) else _stops[0]
 
 
 func _refresh_bench() -> void:
@@ -435,17 +512,23 @@ func _refresh_home(settling: bool) -> void:
 	_ask_says.visible = open_bay or not settling
 	if not settling:
 		_ask_says.text = PlayerText.glue(BurrowCase.line("home/before"))
-	_count_row.visible = open_bay
+	for part: Control in [_buttons["fewer"], _count_says, _buttons["more"]]:
+		part.visible = open_bay and _armed == 0
 	_buttons["settle"].visible = open_bay
 	if open_bay:
 		var count: int = _count()
 		_ask_says.text = PlayerText.glue(BurrowCase.line("home/ask") % [count, Substrates.species_name(kind), Pairing.sling_credits(kind)])
 		_count_says.text = PlayerText.glue(line("count") % count)
-		_buttons["settle"].text = PlayerText.glue(line("settle_yes" if _armed == count else "settle"))
+		_buttons["settle"].text = PlayerText.glue(line("settle" if _armed == 0 else "settle_no"))
 		_buttons["settle"].disabled = count > rack
 		_buttons["fewer"].disabled = count <= 1
 		_buttons["more"].disabled = count >= mini(BurrowHomes.MAX_COUNT, rack)
 	var waiting: bool = not home.is_empty() and home["walk"] < 0.0
+	_buttons["settle_yes"].visible = _armed > 0
+	_count_row.visible = open_bay or waiting
+	_waits_for = _waits_now()
+	_wait_says.text = PlayerText.glue(_waits_for)
+	_wait_says.visible = waiting and _company != kind
 	_buttons["walk"].visible = waiting
 	_buttons["begin"].visible = waiting and _company == kind
 	_buttons["watch"].visible = not home.is_empty()
@@ -476,10 +559,13 @@ func button_for(key: String) -> Button:
 func _choose(id: String) -> void:
 	if _closing:
 		return
-	kind = id
-	_armed = 0
-	_company = ""
-	_message.text = ""
+	# The chosen bay pressed again keeps what was said.
+	if id != kind:
+		kind = id
+		_armed = 0
+		_company = ""
+		_home_box.custom_minimum_size.y = 0.0
+		_show_hint()
 	_refresh()
 
 
@@ -490,6 +576,13 @@ func _nudge(dial: String, by: int) -> void:
 
 
 func _bury(lead: int) -> void:
+	if _busy or _closing:
+		return
+	if _by_friend[lead]:
+		_by_friend[lead] = false
+		_message.text = PlayerText.glue(line("friends_lead"))
+		return
+	_my_bury = { "lead": lead, "depth": _bench_dial["depth"], "answered": false }
 	_ask(FarmCommands.request.bind(&"burrow_probe", ["bury", lead, _bench_dial["depth"]]))
 
 
@@ -504,18 +597,17 @@ func _dig() -> void:
 
 func _count_by(by: int) -> void:
 	_counts[kind] = clampi(_count() + by, 1, BurrowHomes.MAX_COUNT)
-	_armed = 0
-	_message.text = ""
 	_refresh()
 
 
-## The first press only arms: the page has already said what a second one means.
+## "Settle" only brings out the yes, and takes it away again: a second press here moves nobody in.
+func _arm() -> void:
+	_armed = _count() if _armed == 0 else 0
+	_refresh()
+
+
 func _settle() -> void:
-	var count: int = _count()
-	if _armed != count:
-		_armed = count
-		_refresh()
-		return
+	var count: int = _armed
 	_armed = 0
 	_ask(FarmCommands.request.bind(&"burrow_settle", [kind, count]))
 
@@ -536,14 +628,26 @@ func _ask(request: Callable) -> void:
 	if _busy or _closing:
 		return
 	_busy = true
+	if station == BAYS:
+		_home_box.custom_minimum_size.y = _home_box.size.y
 	for button: Button in _buttons.values():
 		button.disabled = true
 	var answer: Variant = await request.call()
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
-	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	_company = kind if answer is Dictionary and answer.get("sound") == BurrowHomes.COMPANY_SOUND else ""
+	var said: String = WellUI.said_by(answer)
+	_message.text = PlayerText.glue(said)
+	_see_leads()
+	if not _my_bury.is_empty():
+		# With no answer from the host, the bury may still show up later.
+		_my_bury["answered"] = said not in [FarmCommands.MAYBE_DONE_TEXT, FarmCommands.WAITING_TEXT]
+		if answer is Dictionary and answer.get("ok", false):
+			# The farm still shows what was there before mine.
+			_by_friend[_my_bury["lead"]] = false
+	_seen_bed = _bed_there().duplicate()
+	_hint = _hint_there()
 	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
 		_sound.stream = SOUNDS[answer.sound]
 		_sound.play()

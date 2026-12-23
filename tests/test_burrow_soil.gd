@@ -410,7 +410,9 @@ func _bad_books() -> Array:
 	short.erase("u")
 	for records: Variant in [[], { "7": _record() }, { "010": _record() }, { 10: _record() }, { "10": short },
 			{ "10": _with(_record(), "off", 0.1) }, { "10": _with(_record(), "low", 30.0) }, { "10": _with(_record(), "low", NAN) },
-			{ "10": _with(_record(), "low", 20) }, { "10": _with(_record(), "hour", 25.0) }, { "10": _with(_record(), "u", 6.0) },
+			{ "10": _with(_record(), "low", 20) },
+			{ "10": _with(_record(), "low", -1e300) }, { "10": _with(_record(), "high", 1e300) },
+			{ "10": _with(_record(), "low", -100.1) }, { "10": _with(_record(), "high", 100.1) }, { "10": _with(_record(), "hour", 25.0) }, { "10": _with(_record(), "u", 6.0) },
 			{ "10": _with(_record(), "u", -0.1) }, { "10": _with(_record(), "sure", 1) }]:
 		bads.append(_with(_book("met"), "records", records))
 	var bed: Dictionary = _bed(CURLY)

@@ -9,6 +9,8 @@ const DIG_REFUSAL: String = "This ground is kept clear for Burrow End. Whatever 
 const FACE_VIEW_DEG: float = 270.0  # The door looks west, to the road.
 const HOUSE_SIZE := Vector3(BurrowCase.HOUSE_HALF.y * 2.0, 3.2, BurrowCase.HOUSE_HALF.x * 2.0)
 const FRONT_Z: float = -BurrowCase.HOUSE_HALF.x
+## How far the soil floor lies over the ground at the middle of the house.
+const FLOOR_UP_M: float = 0.22
 ## The kept strip along the footpath, m each way: a little wider than what is drawn.
 const PATH_KEPT_M: float = 1.5
 const PATH_LIFT_M: float = 0.05
@@ -164,7 +166,10 @@ static func _pane(parent: Node3D, size: Vector3, at: Vector3, turn_deg: Vector3 
 ## The front is towards -Z. A low brick wall, glass above it, and a roof of slanted panes.
 static func _glass_house(house: Node3D) -> void:
 	var half: Vector2 = Vector2(HOUSE_SIZE.x, HOUSE_SIZE.z) * 0.5
-	_block(house, Vector3(HOUSE_SIZE.x, 0.6, HOUSE_SIZE.z), Vector3(0, -0.25, 0), WOOD)  # Soil floor, and a foot in the slope.
+	# The soil floor, and a foot in the slope. Its rim stays inside the brick walls. The ground climbs 16 cm by the
+	# door, so the floor lies over that.
+	var soil: Node3D = _named(house, "Floor", Vector3(0, FLOOR_UP_M, 0))
+	_block(soil, Vector3(HOUSE_SIZE.x - 0.1, 0.8, HOUSE_SIZE.z - 0.1), Vector3(0, -0.4, 0), WOOD)
 	for side: float in [-1.0, 1.0]:
 		_block(house, Vector3(0.24, 0.8, HOUSE_SIZE.z), Vector3(side * (half.x - 0.12), 0.4, 0), BRICK)
 		_block(house, Vector3(HOUSE_SIZE.x, 0.8, 0.24), Vector3(0, 0.4, side * (half.y - 0.12)), BRICK)
