@@ -3,6 +3,7 @@ extends RefCounted
 
 const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
 const Case: GDScript = preload("res://tests/test_somewhere_case.gd")
+const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const SEED: int = 473
 const WINDOW := Vector2i(1280, 720)
 ## Text sizes 1.0, 1.15 and 1.25: the same window drawn as a smaller layout.
@@ -217,6 +218,42 @@ func _at_ballast() -> void:
 	if scene.verb_target().get("somewhere") != "stone":
 		_problems.append("E should set the stone from beside it.")
 	scene.free()
+
+
+func test_e_at_the_datum_sets_the_stone() -> String:
+	return await _run(_by_the_use_key)
+
+
+## The real farm scene and a real E: the first press sets the stone and says so without a page,
+## the next one opens the stone's page.
+func _by_the_use_key() -> void:
+	var world: ClaimWorld = ClaimWorld.new()
+	var saved: Dictionary = world._saved()
+	var farm: Node = await world._open_farm()
+	_at("stone")
+	await world._stand(SomewhereCase.spot_at("stone"))
+	await _frames(3)
+	var target: Dictionary = farm.verb_target()
+	if target.get("somewhere") != "stone" or GameState.somewhere_stage != "stone":
+		_problems.append("E at the datum should be for the stone: %s at '%s'" % [target, GameState.somewhere_stage])
+	_tree.root.push_input(world._press(KEY_E))
+	await _frames(3)
+	if GameState.somewhere_stage != "choice" or not _book().stone:
+		_problems.append("E at the datum should set the stone: " + GameState.somewhere_stage)
+	if _tree.get_first_node_in_group(SomewhereUI.GROUP) != null:
+		_problems.append("Setting the stone with E needs no page.")
+	var told: String = PlayerText.glue(PlayerText.clean(SomewhereCase.line("stone_set") % [SomewhereCase._n(SomewhereCase.total_m()), SomewhereCase._n(SomewhereCase.clock_s(), 3)]))
+	if told not in farm._hud._log_lines:
+		_problems.append("The log should say the stone is set.")
+	_tree.root.push_input(world._press(KEY_E))
+	await _frames(3)
+	_screen = _tree.get_first_node_in_group(SomewhereUI.GROUP) as SomewhereUI
+	if _screen == null or _screen.spot != "stone":
+		_problems.append("Once it is set, E should open the stone's page.")
+	if _screen != null:
+		_screen.free()
+	world._end_farm(farm)
+	world._put_back(saved)
 
 
 func test_opens_in_reach_and_closes() -> String:

@@ -514,6 +514,51 @@ func test_the_stone_returns_existing_builds_once() -> String:
 	)
 
 
+## The same farm with a hole, a paid light post and a parked rover on the stone's ground (as at the
+## ship, test_quill_site): the ground is cleared, paid back and told about, all of it once.
+func test_an_old_farm_that_built_on_the_stones_ground_gets_it_all_back() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+		var post: Vector2i = Terrain.cell_at(SomewhereCase.STONE_AT)
+		var hole: Vector2i = post
+		for side: Vector2i in Terrain.neighbors(post):
+			if QuillShip.on_stone(side):
+				hole = side
+		if hole == post:
+			return "The stone's ground should be more than one cell."
+		var outside: Vector2i = Terrain.cell_at(SomewhereCase.STONE_AT + Vector2(-12, 0))
+		farm.dug[hole] = 1
+		farm.dug[outside] = 1
+		farm.structures[post] = { "kind": "light_post", "rot": 0, "wear": 0 }
+		farm.stone = 5
+		var cost: Dictionary = Structures.cost_of("light_post")
+		var stone: int = farm.stone + int(cost.get("stone", 0))
+		var credits: int = farm.credits + int(cost.get("credits", 0))
+		if stone == farm.stone and credits == farm.credits:
+			return "The test needs a structure that costs something."
+		var parked := Transform3D(Basis.IDENTITY, Vector3(SomewhereCase.STONE_AT.x, 0, SomewhereCase.STONE_AT.y))
+		farm.rover_transforms[farm.ROVER] = parked
+		var phoned: int = farm.phone_count
+		var settled: int = RiverSave.settle(farm)
+		if settled != 2 or farm.dug.has(hole) or farm.structures.has(post):
+			return "The hole and the post should go: %d settled." % settled
+		if farm.stone != stone or farm.credits != credits:
+			return "The post should be paid back: %d stone and %d credits, not %d and %d." % [farm.stone, farm.credits, stone, credits]
+		if not farm.dug.has(outside):
+			return "A hole off the stone's ground is none of our business."
+		if farm.rover_transforms[farm.ROVER] != parked:
+			return "A rover may stay parked there."
+		var told: String = SomewhereCase.line("stone_settle_phone")
+		if farm.phone_count != phoned + 1 or farm.phone_log.count(told) != 1:
+			return "One message should say so: %d came." % (farm.phone_count - phoned)
+		if RiverSave.settle(farm) != 0 or farm.stone != stone or farm.credits != credits:
+			return "A second load should pay nothing back again."
+		if farm.phone_count != phoned + 1 or farm.phone_log.count(told) != 1:
+			return "A second load should post no second message."
+		return "" if farm.rover_transforms[farm.ROVER] == parked else "A second load should leave the rover too."
+	)
+
+
 ## The flat ground the shapes under `node` take, in world meters.
 static func _flat(node: Node3D) -> Rect2:
 	var out := Rect2()
