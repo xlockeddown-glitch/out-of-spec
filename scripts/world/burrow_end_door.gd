@@ -206,12 +206,22 @@ static func _hang_lamp(house: Node3D) -> MeshInstance3D:
 
 
 static func _sign(house: Node3D) -> void:
-	var board: Node3D = _named(house, "Sign", Vector3(0, 2.62, FRONT_Z - 0.06))
+	_board(house, "Sign", Vector3(0, 2.62, FRONT_Z - 0.06), 0.0)
+	# The game's camera sees only the back of the door's board, so the south wall has another.
+	_board(house, "SignSouth", Vector3(-HOUSE_SIZE.x * 0.5 - 0.05, 1.45, 0), PI / 2.0)
+
+
+## Unturned, a board reads from the front (-Z).
+static func _board(house: Node3D, node_name: String, at: Vector3, turn: float) -> void:
+	var board: Node3D = _named(house, node_name, at)
+	board.rotation.y = turn
 	_block(board, Vector3(3.6, 0.7, 0.1), Vector3.ZERO, WOOD)
 	for row: Array in [["sign_door", 64, 0.12], ["sign_door_small", 34, -0.2]]:
 		var letters: Label3D = ClaimPatch.label(PlayerText.glue(BurrowCase.line(row[0])), row[1], 0.005)
 		letters.position = Vector3(0, row[2], -0.07)
 		letters.rotation.y = PI
+		letters.outline_render_priority = 1  # Both after the glass, as the name tag's.
+		letters.render_priority = 2
 		board.add_child(letters)
 
 
