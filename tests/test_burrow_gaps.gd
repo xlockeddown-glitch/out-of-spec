@@ -72,7 +72,7 @@ func test_a_guest_who_drops_out_inside_is_forgotten_and_can_return() -> String:
 func test_a_save_with_the_host_inside_opens_the_farm() -> String:
 	var saves: SaveTest = SaveTest.new()
 	return saves._with_save(func() -> String:
-		var book: Dictionary = { "stage": "met", "day": GameClock.get_day_index(), "hatched": [CURLY], "sold": 2 }
+		var book: Dictionary = BurrowCase.filled({ "stage": "met", "day": GameClock.get_day_index(), "hatched": [CURLY], "sold": 2 })
 		GameState.rover_zone = ""
 		GameState._set_place(HOST, ZonePresence.FARM, 0)
 		GameState.burrow_end_state = book.duplicate(true)
