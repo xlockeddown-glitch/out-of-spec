@@ -364,7 +364,7 @@ Furniture for the dome in the cute look, in `assets/voxels_cute/`, in meters, fr
 | `prop_trays.glb` | The hydroponic trays | 3,462. |
 | `prop_stall.glb` | The trader's stall | 3,076. |
 | `cave_cache_a.glb` | A cache: a painted strongbox | 2,560. |
-| `cave_cache_b.glb` | A cache: a wooden chest | 3,060. |
+| `cave_cache_b.glb` | A cache: a violet chest | 3,060. |
 | `cave_cache_c.glb` | A cache: a field trunk | 2,850. |
 | `cave_lever.glb` | A lever on its post; the handle goes down when pulled | 2,045. |
 | `cave_fan_badge.glb` | The fan sign on a fan's lever | 1,180. |

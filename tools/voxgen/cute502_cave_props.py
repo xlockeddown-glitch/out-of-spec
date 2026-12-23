@@ -85,19 +85,19 @@ def cache_a():
 
 
 def cache_b():
-    """A wooden chest with a barrel lid, iron corners and the same lit keyhole."""
+    """A violet chest, so it is no crate in the dark, with a barrel lid, iron corners and the same lit keyhole."""
     p = Prop("cave_cache_b", 2)
-    p.planks(WOOD, (-.41, .41), (.04, .36), (-.24, .25), X, 6, .05, .010, .016, .10, 0)
-    slab(p, WOOD_DARK, (0, .05, 0), (.86, .07, .54), .02)
+    p.planks("#8A7FCB", (-.41, .41), (.04, .36), (-.24, .25), X, 6, .05, .010, .016, .10, 0)
+    slab(p, "#6A60A8", (0, .05, 0), (.86, .07, .54), .02)
     n = 7
     for k in range(n):
         a = pi * (k + .5) / n
-        slab(p, WOOD_LIT if k % 2 else WOOD, (0, .36 + .205 * sin(a), .235 * cos(a)), (.82, .035, .118), .012, "satin", 1, rot=turned(pi / 2 - a, 0))
+        slab(p, "#A79CE4" if k % 2 else "#968BD6", (0, .36 + .205 * sin(a), .235 * cos(a)), (.82, .035, .118), .012, "satin", 1, rot=turned(pi / 2 - a, 0))
     for s in (-1, 1):
         a = np.linspace(0, pi, 9)
         pts = [(.36 + .20 * sin(t), .235 * cos(t)) for t in a]
         for (y0, z0), (y1, z1) in zip(pts[:-1], pts[1:]):
-            p.put(WOOD_DARK, plate(A([(0, 0), (z0, y0 - .36), (z1, y1 - .36)]), -.01, .01, .004, turned(pi / 2), (s * .395, .36, 0)), "satin")
+            p.put("#6A60A8", plate(A([(0, 0), (z0, y0 - .36), (z1, y1 - .36)]), -.01, .01, .004, turned(pi / 2), (s * .395, .36, 0)), "satin")
     path = [(.05, -.262), (.36, -.262)] + [(.36 + .235 * sin(t), .262 * cos(t)) for t in np.linspace(pi, 0, 9)][1:] + [(.05, .268)]
     for x in (-.36, 0, .36):
         strap(p, x, .075, path, .075, .016, IRON if x else BRASS)
