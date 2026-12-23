@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar). A species with night true only bites from dusk to dawn, and one with lake true only in the West River's lake. seasons (a list, West River fish only) names the seasons a species bites in, and one with storm true only bites on a day a dust storm blows. river: hint_after is how many West River fish a player lands before the catch log hints at the seasonal ones they still miss; rick_says is Rick's line on the fishing panel by the pump house, storm before the season's. market: repeat_pct is the price of each next fish of one kind a player sells in a day, in percent (the last one holds until dawn), order_pct what today's wanted kind pays, rick_pct what Rick pays at the pump house for river fish (Fishing.price).",
+  "_note": "Slice 326 fishing, just for fun (no leaderboards). Every number and name is a [PLACEHOLDER]. spots: a place kind to fish at and its Fishing level gate (min_level); a species is only caught at the spots it lists, and at the higher of its own min_fishing_level and the spot's gate. rarity weights are in rarity; a rarer species is rolled less often among those the player can catch. length_cm is [min, max]; weight is length x weight_per_cm kg (+- 15 %); value is credits for an average fish at 1 star (Fishing.value_of scales it by size and stars); difficulty 0 to 1 narrows the minigame's zone (FishingBar). A species with night true only bites from dusk to dawn, and one with lake true only in the West River's lake. seasons (a list, West River fish only) names the seasons a species bites in, and one with storm true only bites on a day a dust storm blows. river: hint_after is how many West River fish a player lands before the catch log hints at the seasonal ones they still miss; rick_says is Rick's line on the fishing panel by the pump house, storm before the season's. market: repeat_pct is the price of each next fish of one kind a player sells in a day, in percent (the last one holds until dawn), order_pct what today's wanted kind pays, rick_pct what Rick pays at the pump house for river fish (Fishing.price). A page puts a species in its own notebook section outside the catch log. bites lists alternative windows by side, from_mark inclusive, until_mark exclusive, and mouth true for the Clean Trickle only. release logs a catch and puts it back unpaid. sold_as groups kinds for the daily price steps. The card follows a best length and the hint stands in until the first catch. All words are [PLACEHOLDER]s.",
   "market": { "repeat_pct": [100, 80, 60, 45, 30, 20, 10], "order_pct": 150, "rick_pct": 125 },
   "river": {
     "hint_after": 10,
@@ -24,7 +24,8 @@
     { "id": "ice_hole", "name": "Ice hole", "min_level": 22, "xp_source": "fish_ice_hole", "areas": ["ice_crawl"] },
     { "id": "frost_hole", "name": "Frost Flats ice hole", "min_level": 35, "xp_source": "fish_frost_hole", "areas": [] },
     { "id": "lava_pool", "name": "Hot basalt pool", "min_level": 50, "xp_source": "fish_lava_pool", "areas": ["lava_crawl"] },
-    { "id": "west_river", "name": "West River", "min_level": 1, "xp_source": "fish_west_river", "areas": [] }
+    { "id": "west_river", "name": "West River", "min_level": 1, "xp_source": "fish_west_river", "areas": [] },
+    { "id": "pucker_lake", "name": "Pucker Lake", "min_level": 1, "xp_source": "fish_pucker_lake", "areas": [] }
   ],
   "species": [
     { "id": "tilapia", "name": "Tilapia", "spots": ["farm_tank"], "min_fishing_level": 1, "rarity": "common", "length_cm": [12, 38], "weight_per_cm": 0.020, "value": 14, "difficulty": 0.15 },
@@ -81,6 +82,36 @@
     { "id": "cold_bed_bream", "name": "Cold-bed bream", "spots": ["west_river"], "min_fishing_level": 1, "rarity": "common", "length_cm": [18, 44], "weight_per_cm": 0.020, "value": 17, "difficulty": 0.15, "seasons": ["winter"] },
     { "id": "long_night_burbot", "name": "Long-night burbot", "spots": ["west_river"], "min_fishing_level": 18, "rarity": "rare", "length_cm": [30, 85], "weight_per_cm": 0.018, "value": 90, "difficulty": 0.5, "seasons": ["winter"], "night": true },
     { "id": "dust_wake_skimmer", "name": "Dust-wake skimmer", "spots": ["west_river"], "min_fishing_level": 8, "rarity": "uncommon", "length_cm": [12, 32], "weight_per_cm": 0.008, "value": 55, "difficulty": 0.32, "storm": true },
-    { "id": "stormglass_eel", "name": "Stormglass eel", "spots": ["west_river"], "min_fishing_level": 20, "rarity": "rare", "length_cm": [40, 110], "weight_per_cm": 0.007, "value": 95, "difficulty": 0.32, "storm": true }
+    { "id": "stormglass_eel", "name": "Stormglass eel", "spots": ["west_river"], "min_fishing_level": 20, "rarity": "rare", "length_cm": [40, 110], "weight_per_cm": 0.007, "value": 95, "difficulty": 0.32, "storm": true },
+    { "id": "pucker_dace", "name": "Pucker Dace", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 1, "rarity": "common", "length_cm": [8, 18], "weight_per_cm": 0.002, "value": 0, "difficulty": 0.3, "release": true,
+      "card": "Silver-pink, lips forever kissing. Gills push acid out.", "hint": "Pucker Lake, open water, any time.",
+      "bites": [{"side": "open"}, {"side": "refuge", "from_mark": "q5"}] },
+    { "id": "rustwhisker_mudminnow", "name": "Rustwhisker Mudminnow", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 1, "rarity": "common", "length_cm": [6, 14], "weight_per_cm": 0.001, "value": 0, "difficulty": 0.3, "release": true,
+      "card": "Wears rust like a scarf. Gulps air at the surface.", "hint": "Pucker Lake, sour water, any time.",
+      "bites": [{"side": "open", "until_mark": "q5"}, {"side": "refuge", "from_mark": "q5"}] },
+    { "id": "grumble_tetra", "name": "Grumble Tetra", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 3, "rarity": "uncommon", "length_cm": [2, 5], "weight_per_cm": 0.0003, "value": 0, "difficulty": 0.45, "release": true,
+      "card": "Tiny violet frown. Tight gills keep its salt in.", "hint": "Pucker Lake, sour water, once the first floats are out.",
+      "bites": [{"side": "open", "from_mark": "q1", "until_mark": "q5"}, {"side": "refuge", "from_mark": "q5"}] },
+    { "id": "dribble_goby", "name": "Dribble Goby", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 8, "rarity": "uncommon", "length_cm": [7, 16], "weight_per_cm": 0.002, "value": 0, "difficulty": 0.45, "release": true,
+      "card": "Mint green. Extra slime in sour water became a lifestyle.", "hint": "Pucker Lake, sour water, once the pan is in.",
+      "bites": [{"side": "open", "from_mark": "q2", "until_mark": "q5"}, {"side": "refuge", "from_mark": "q5"}] },
+    { "id": "pickle_eel", "name": "Pickle Eel", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 18, "rarity": "rare", "length_cm": [20, 45], "weight_per_cm": 0.004, "value": 0, "difficulty": 0.6, "release": true,
+      "card": "It is a pickle.", "hint": "Pucker Lake, sour water, once the raft is out.",
+      "bites": [{"side": "open", "from_mark": "q4", "until_mark": "q5"}, {"side": "refuge", "from_mark": "q5"}] },
+    { "id": "bathing_cap_bream", "name": "Bathing-cap Bream", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 1, "rarity": "common", "length_cm": [15, 35], "weight_per_cm": 0.015, "value": 12, "difficulty": 0.3, "sold_as": "pucker",
+      "card": "Blue. Dimpled white cap, strap snug under the chin.", "hint": "Pucker Lake, by the Clean Trickle once the lilies open.",
+      "bites": [{"side": "open", "from_mark": "q6", "until_mark": "q7", "mouth": true}, {"side": "open", "from_mark": "q7"}] },
+    { "id": "towel_stripe_darter", "name": "Towel-stripe Darter", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 4, "rarity": "common", "length_cm": [6, 14], "weight_per_cm": 0.001, "value": 18, "difficulty": 0.3, "sold_as": "pucker",
+      "card": "Beach-towel stripes. Sits on its fins on clean gravel.", "hint": "Pucker Lake, open water once it clears.",
+      "bites": [{"side": "open", "from_mark": "q7"}] },
+    { "id": "waterwing_sunfish", "name": "Waterwing Sunfish", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 9, "rarity": "uncommon", "length_cm": [12, 28], "weight_per_cm": 0.009, "value": 50, "difficulty": 0.45, "sold_as": "pucker",
+      "card": "A gold disk on two puffed orange fins. It bobs.", "hint": "Pucker Lake, clear water by the dock.",
+      "bites": [{"side": "open", "from_mark": "q7"}] },
+    { "id": "parasol_char", "name": "Parasol Char", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 18, "rarity": "rare", "length_cm": [35, 80], "weight_per_cm": 0.045, "value": 90, "difficulty": 0.6, "sold_as": "pucker",
+      "card": "Its back fin opens like an umbrella. Just in case.", "hint": "Pucker Lake, open water once the beach opens.",
+      "bites": [{"side": "open", "from_mark": "q7"}] },
+    { "id": "blue_hour_trout", "name": "Blue Hour Trout", "spots": ["pucker_lake"], "page": "pucker", "min_fishing_level": 22, "rarity": "rare", "length_cm": [30, 70], "weight_per_cm": 0.035, "value": 100, "difficulty": 0.6, "sold_as": "pucker", "night": true,
+      "card": "Deep blue. Its little lights brighten at dusk.", "hint": "Pucker Lake, clean water, after dark.",
+      "bites": [{"side": "open", "from_mark": "q7"}] }
   ]
 }
