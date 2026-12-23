@@ -121,7 +121,7 @@ static func _pru(body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D],
 	var skin := Color("#be795d")
 	var plum := Color("#512f54")
 	var green := Color("#358f84")
-	body.position.y = 2.6 * StoryClay.UNIT_M
+	body.position.y = 0.9 * StoryClay.UNIT_M
 	head.position.y = 5.5 * StoryClay.UNIT_M
 	var face := StoryClay.new()
 	face.shine = true
@@ -139,8 +139,8 @@ static func _pru(body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D],
 		var leg := _joint(body, "LegL" if i == 0 else "LegR", Vector3(side * 1.1, 0, 0))
 		legs.append(leg)
 		var trouser := StoryClay.new()
-		trouser.tube([Vector3.UP * 3, Vector3.DOWN * 1.4], [1.1, 0.95], plum)
-		trouser.ball(Vector3(0, -1.8, -0.35), Vector3(2.2, 1.6, 3), NpcFigure.MUSTARD)
+		trouser.tube([Vector3.UP * 6, Vector3.UP * 0.2], [1.1, 0.95], plum)
+		trouser.ball(Vector3(0, -0.1, -0.35), Vector3(2.2, 1.6, 3), NpcFigure.MUSTARD)
 		_attach(leg, "Shoe", trouser.mesh())
 		var arm := _joint(upper, "ArmL" if i == 0 else "ArmR", Vector3(side * 2.4, 4, 0))
 		arms.append(arm)
