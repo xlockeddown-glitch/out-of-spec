@@ -522,6 +522,41 @@ func test_the_raft_goes_out_and_comes_home() -> String:
 	return problem if problem != "" else back
 
 
+## A guest is told of the drops by the farm's updates. One new square sends the raft there;
+## several in one update send it nowhere.
+func test_the_raft_stays_when_several_squares_come_at_once() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.sound_at()))
+		for row: Array in [
+			[["a"], "line", ["a", "b"], "b"], [["b"], "line", ["b", "c", "a"], ""], [[], "line", ["d", "a"], ""], [[], "line", ["c"], "c"],
+			[["a", "b", "c", "e"], "drops", [], "d"], [["a", "b", "c"], "drops", [], ""], [["a", "b"], "line", ["a", "b"], ""],
+		]:
+			GameState.pucker_state = {"mark": "line", "day": 1}
+			if not row[0].is_empty():
+				GameState.pucker_state["drops"] = row[0]
+			var lake := PuckerLake.new()
+			root.add_child(lake)
+			var view := lake.view as PuckerLook.View
+			var raft: Node3D = view._features["raft"].get_node("RaftSpot")
+			var want: Vector3 = raft.position
+			GameState.pucker_state = {"mark": row[1], "day": 1}
+			if not row[2].is_empty():
+				GameState.pucker_state["drops"] = row[2]
+			GameState.pucker_changed.emit()
+			_run(view, 1.5)
+			if row[3] != "":
+				want = PuckerLook.on_water(PuckerCase.square_at(row[3]), 0.0)
+			var off: float = Vector2(raft.position.x, raft.position.z).distance_to(Vector2(want.x, want.z))
+			var at: Vector3 = raft.position
+			lake.free()
+			if off > 0.05:
+				return "%s: the raft is at %s, not %s." % [row, at, want]
+		return "")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 ## A real load, with somebody by the lake: farm_loaded, then pucker_changed, and nothing plays.
 func test_a_real_load_does_not_play_the_change() -> String:
 	var held: Dictionary = SaveGame.snapshot()

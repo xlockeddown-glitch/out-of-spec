@@ -1,7 +1,7 @@
 class_name DomePropArt
 extends RefCounted
 ## Modelled furniture for the dome, in the cute look: assets/voxels_cute/prop_<id>.glb, made by
-## tools/voxgen/prop497_dome.py. The classic look keeps its boxes, and so does a prop whose
+## tools/voxgen/prop497_dome.py and prop501_dome.py. The classic look keeps its boxes, and so does a prop whose
 ## model can't be read.
 ##
 ## The old build stays in the tree under its own name, size and `visible`; it only stops being
@@ -13,7 +13,14 @@ const CABLE: StringName = &"Cable"
 ## The three hanging lamps, in the room's meters: where the old shades were, and their cable tops.
 const LAMPS: Array[Vector3] = [Vector3(-2.9, 3.6, 0.1), Vector3(0.1, 3.6, -0.9), Vector3(3.1, 3.6, 0.1)]
 const CABLE_TOPS: Array[float] = [5.06, 5.56, 5.0]
+## The Sentinel's tank besides its stand and floor, node -> part of the model. The close view takes
+## away what stands around her, so her hide and the painted back are not one mesh with the glass.
+const CRIB_PARTS: Dictionary[StringName, String] = {&"Bed": "bed", &"Back": "back", &"Glass": "glass"}
 const LAMP_TOP_M: float = 0.6
+## The humidity generator is a robot, a cousin of the farm's: its panels, and its standby lamp.
+const HUMID: String = "humid"
+const HUMID_PAINT := Color("#a9d8d2")
+const HUMID_LAMP := Color("#ffb347")
 ## Against the back wall, 0.3 m behind this point.
 const AIRLOCK_AT := Vector3(0.0, 0.0, -3.7)
 
@@ -56,6 +63,10 @@ static func dress(dome: Node3D) -> void:
 	_dress_slot(dome.get_node_or_null(^"LeftBenchModel") as ModelSlot, "terrarium_bench", 0.0)
 	_dress_slot(dome.get_node_or_null(^"RightBenchModel") as ModelSlot, "calibration_bench", PI)
 	_dress_slot(dome.get_node_or_null(^"EnvChamberCartModel") as ModelSlot, "chamber_cart", PI)
+	_dress_crib(dome.get_node_or_null(^"SentinelTank/TankModel") as ModelSlot)
+	_dress_slot(dome.get_node_or_null(^"SilkSpoolModel") as ModelSlot, "silk_winder", PI)
+	_dress_slot(dome.get_node_or_null(^"MisterKitModel") as ModelSlot, "mister_kit", PI)
+	_dress_robot(dome.get_node_or_null(^"HumidityGeneratorModel") as ModelSlot)
 	for stand_name: String in ["SentinelStand", "SpinnerStand", "TerracottaStand", "SilkSpinnerStand", "CrystalWeaverStand"]:
 		var stand := dome.get_node_or_null(stand_name) as CSGBox3D
 		if stand != null:
@@ -68,12 +79,38 @@ static func dress(dome: Node3D) -> void:
 
 
 static func _dress_slot(slot: ModelSlot, id: String, turn: float) -> void:
+	if slot != null and slot.has_model():
+		hang(slot, id, _drawn_in(slot), turn)
+
+
+static func _dress_crib(slot: ModelSlot) -> void:
 	if slot == null or not slot.has_model():
 		return
-	var old: Array[Node3D] = []
+	for part: String in CRIB_PARTS.values():
+		if mesh("sentinel_crib", part) == null:
+			return
+	if not hang(slot, "sentinel_crib", _drawn_in(slot), PI):
+		return
+	for called: StringName in CRIB_PARTS:
+		_add(slot.get_node(NodePath(ART)) as Node3D, called, mesh("sentinel_crib", CRIB_PARTS[called]), 0.0, Vector3.ZERO)
+
+
+static func _dress_robot(slot: ModelSlot) -> void:
+	if slot == null or not slot.has_model() or not RobotArt.complete(HUMID):
+		return
+	for node: Node3D in _drawn_in(slot):
+		_stop_drawing(node)
+	# A stand's robots face +Z; this one's place in the room is turned about.
+	var holder: Node3D = _holder(slot, ART, Vector3.ZERO)
+	holder.rotation.y = PI
+	RobotArt.build(holder, HUMID, HUMID_PAINT, HUMID_LAMP, false)
+
+
+static func _drawn_in(slot: ModelSlot) -> Array[Node3D]:
+	var found: Array[Node3D] = []
 	for piece: Node in slot.find_children("*", "MeshInstance3D", true, false):
-		old.append(piece as Node3D)
-	hang(slot, id, old, turn)
+		found.append(piece as Node3D)
+	return found
 
 
 static func _dress_airlock(room: Node3D) -> void:

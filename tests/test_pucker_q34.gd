@@ -319,8 +319,12 @@ func test_reload_and_bad_saves() -> String:
 			if loaded == null or loaded.pucker_state != gs.pucker_state:
 				return "Failed reload at %s: %s" % [extra[0], gs.pucker_state]
 		# A farm saved at volume goes on to q4 on load.
-		var vol_farm: State = _at("volume")
-		var loaded_vol: State = _load(_save(vol_farm))
+		var vol_farm: State = _at("drops")
+		vol_farm.pucker_state = {"mark": "volume", "day": 1}
+		var vol_save: Dictionary = _save(vol_farm)
+		if vol_save["pucker_state"] != {"mark": "volume", "day": 1} or int(vol_save["quest_state"][LAKE]["done"]) >= 0:
+			return "The farm should be saved at volume itself: %s" % vol_save["pucker_state"]
+		var loaded_vol: State = _load(vol_save)
 		loaded_vol.update_quests_on_load()
 		if loaded_vol.pucker_stage != "q4" or int(_entry(loaded_vol, LAKE).get("done", -1)) < 0:
 			return "Loaded farm at volume did not advance to q4: %s" % loaded_vol.pucker_state
@@ -336,6 +340,7 @@ func test_reload_and_bad_saves() -> String:
 			{"mark": "basket", "miss": "coat"},
 			{"mark": "drops", "miss": "339"},
 			{"mark": "q2", "weighed": -1},
+			{"mark": "q2", "weighed": 1},
 			{"mark": "q2", "weighed": 2.5},
 			{"mark": "q2", "weighed": "2"},
 			{"mark": "drum", "weighed": 2},
@@ -423,6 +428,82 @@ func test_odiles_way_home_at_both_waits() -> String:
 			gs.quest_state.erase(STONE)
 			if PuckerCase.wait_open(gs):
 				return "%s: the way home is offered with no quest." % [row]
+		return "")
+
+
+## The night Odile passes is a whole one: the farm's morning work is done, once.
+func test_odiles_night_ends_in_a_normal_morning() -> String:
+	return _with(func() -> String:
+		var gs: State = _at("drum")
+		var today: int = GameClock.get_day_index()
+		var days: Array[int] = []
+		var dawn: Callable = func(day: int) -> void:
+			days.append(day)
+			gs._on_day_started(day)
+		gs.cistern_liters = 5.0
+		gs.rover_battery = {"used": 1.0}
+		GameClock.day_started.connect(dawn)
+		var why: String = _do(gs, "wait")
+		GameClock.day_started.disconnect(dawn)
+		if why != "" or days != [today + 1]:
+			return "She said '%s' and the mornings were %s." % [why, days]
+		if gs.cistern_liters != gs.CISTERN_CAPACITY_L or not gs.rover_battery.is_empty():
+			return "The morning left %.0f L in the cistern and the pack at %s." % [gs.cistern_liters, gs.rover_battery]
+		return "")
+
+
+## Somebody still on the way in would miss the night: Odile waits for them.
+func test_odile_passes_no_night_while_somebody_joins() -> String:
+	return _with(func() -> String:
+		var gs: State = _at("drum")
+		var now: float = GameClock.elapsed_days
+		var before: Dictionary = gs.pucker_state.duplicate(true)
+		const LINK: int = 484484
+		CoopSession.players.assign([ME])
+		CoopSession._links[LINK] = {"player": ""}
+		var why: String = _do(gs, "wait")
+		var stood: bool = GameClock.elapsed_days == now and gs.pucker_state == before
+		CoopSession._links[LINK]["gone"] = true
+		var after: String = _do(gs, "wait")
+		CoopSession._links.erase(LINK)
+		if why == "" or why != PuckerCase.line("wait_joining") or not stood:
+			return "With somebody joining she said '%s'." % why
+		return "" if after == "" and GameClock.elapsed_days > now else "Once they were gone she said '%s'." % after)
+
+
+## Close to 06:00, with the day waiting for everyone, a wrong answer can't take its whole hour:
+## it is refused free on every page. What costs no hour is still taken.
+func test_a_wrong_answer_near_morning_is_refused_free() -> String:
+	return _with(func() -> String:
+		var late: float = GameClock.elapsed_at_hour(3, 5.5)
+		for row: Array in [
+			["fished", "bottles", "7"], ["fished", "bottles", ""], ["set", "lake_ph", PuckerCase.lake_value("7")],
+			["sours", "culprit", "clean:100"], ["sours", "culprit", "rust:2"],
+			["basket", "why", "stone"], ["basket", "why", "soaked"], ["drops", "volume", "85"], ["drops", "volume", "275"],
+		]:
+			GameClock.elapsed_days = late
+			GameClock.morning_waits = true
+			var gs: State = _at(row[0])
+			var before: Dictionary = _save(gs)
+			var told: Array[int] = [0]
+			gs.pucker_changed.connect(func() -> void: told[0] += 1)
+			var why: String = _do(gs, row[1], row[2])
+			if why != State.NO_TIME_TONIGHT or GameClock.elapsed_days != late or _save(gs) != before or told[0] != 0:
+				return "%s: said '%s', left %s, %.2f h later." % [row, why, gs.pucker_state, (GameClock.elapsed_days - late) * 24.0]
+			# With an hour to spare, or a day that doesn't wait, it is taken and costs all of it.
+			for waits: bool in [true, false]:
+				var from: float = GameClock.elapsed_at_hour(3, 4.5) if waits else late
+				GameClock.elapsed_days = from
+				GameClock.morning_waits = waits
+				why = _do(gs, row[1], row[2])
+				if why != "" or not gs.pucker_state.has("miss") or not is_equal_approx((GameClock.elapsed_days - from) * 24.0, 1.0):
+					return "%s with waits=%s: '%s', %s." % [row, waits, why, gs.pucker_state]
+		GameClock.morning_waits = true
+		for row: Array in [["fished", "bottles", "3+7", "set"], ["basket", "why", "scale", "basket"], ["basket", "why", "coat", "why"]]:
+			GameClock.elapsed_days = late
+			var gs: State = _at(row[0])
+			if _do(gs, row[1], row[2]) != "" or gs.pucker_stage != row[3] or GameClock.elapsed_days != late:
+				return "%s costs no time and should be taken: %s." % [row, gs.pucker_state]
 		return "")
 
 

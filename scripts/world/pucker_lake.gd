@@ -307,14 +307,13 @@ func _on_farm_loaded() -> void:
 func _on_pucker_changed() -> void:
 	var mark: String = str(GameState.pucker_state.get("mark", "none"))
 	var drops: Array = GameState.pucker_state.get("drops", [])
-	var dropped: String = ""
-	if mark == "line" and drops.size() > _prev_drops.size():
-		dropped = str(drops[-1])
+	# The raft goes out for one new square. A guest can be told of several at once: then it stays.
+	var fresh: Array = []
+	if mark == "line":
+		fresh = drops.filter(func(sq: String) -> bool: return not sq in _prev_drops)
 	elif mark == "drops" and _prev_mark == "line":
-		for sq: String in PuckerCase.SQUARES:
-			if not sq in _prev_drops:
-				dropped = sq
-				break
+		fresh = PuckerCase.SQUARES.filter(func(sq: String) -> bool: return not sq in _prev_drops)
+	var dropped: String = str(fresh[0]) if fresh.size() == 1 else ""
 	_prev_mark = mark
 	_prev_drops = drops.duplicate()
 	if view != null:

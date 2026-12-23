@@ -42,6 +42,32 @@ func _guest_does(guest: Node, at: Vector2, job: String, value: String) -> String
 	return str(_net._ask(guest, &"pucker_do", [job, value]))
 
 
+## The guest presses twice before the host has answered. The first counts, for `days`.
+func _double_press(farm: GameStateScript, guest: Node, job: String, value: String, days: float) -> String:
+	_stand((guest.commands.state as GameStateScript).local_player_id, PuckerCase.ODILE_AT)
+	for link: Dictionary in _net._host_end._links.values():
+		link["tokens"] = float(Net.SessionScript.BURST)
+	var before: float = GameClock.elapsed_days
+	var told: Array[int] = [0]
+	var tell: Callable = func() -> void: told[0] += 1
+	farm.pucker_changed.connect(tell)
+	FarmCommands.guest = true
+	guest.commands.guest = true
+	var first: Array = _net._request(guest, &"pucker_do", [job, value])
+	var second: Array = _net._request(guest, &"pucker_do", [job, value])
+	FarmCommands.guest = false
+	var answered: bool = _net._both(func() -> bool: return not first.is_empty() and not second.is_empty())
+	# Anything still on its way would show now.
+	var until: int = Time.get_ticks_msec() + 100
+	_net._both(func() -> bool: return Time.get_ticks_msec() > until)
+	farm.pucker_changed.disconnect(tell)
+	if not answered or first[0] != "" or second[0] != FarmCommands.WAITING_TEXT:
+		return "Two presses of %s '%s' were answered %s and %s." % [job, value, first, second]
+	if told[0] != 1 or not is_equal_approx(GameClock.elapsed_days, before + days):
+		return "Two presses of %s '%s' counted %d times and took %.2f h." % [job, value, told[0], (GameClock.elapsed_days - before) * 24.0]
+	return ""
+
+
 func _host_does(farm: GameStateScript, at: Vector2, job: String, value: String) -> String:
 	_stand(farm.local_player_id, at)
 	FarmCommands.guest = false
@@ -82,6 +108,12 @@ func _play_q34(farm: GameStateScript, guest: Node) -> String:
 	why = _agree(farm, copy, "basket")
 	if why != "":
 		return why
+	# A double press of a wrong answer: the second one goes nowhere, so one hour and one miss.
+	why = _double_press(farm, guest, "why", "stone", hour)
+	if why == "":
+		why = _agree(farm, copy, "basket")
+	if why != "":
+		return why
 	if _host_does(farm, chair, "why", "coat") != "" or _guest_does(guest, drum_spot, "drum", "") != "":
 		return "Could not advance through why and drum."
 	GameClock.elapsed_days += 1.0
@@ -107,8 +139,11 @@ func _play_q34(farm: GameStateScript, guest: Node) -> String:
 	why = _agree(farm, copy, "drops")
 	if why != "":
 		return why
-	if _guest_does(guest, chair, "volume", "339") != "":
-		return "Guest could not answer volume."
+	why = _double_press(farm, guest, "volume", "85", hour)
+	if why == "":
+		why = _double_press(farm, guest, "volume", "339", 0.0)
+	if why != "":
+		return why
 	why = _agree(farm, copy, "q4")
 	if why == "" and int(farm.quest_state[LAKE]["done"]) < 0:
 		why = "How Much Lake should be done at once."

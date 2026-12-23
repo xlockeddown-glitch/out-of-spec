@@ -830,10 +830,14 @@ static func _reach(farm: Node, mark: String) -> void:
 		farm.post_phone("ODILE: " + said)
 
 
+## A wrong answer: it leaves its hint and costs its hour. Refused free when 06:00 is nearer than
+## that and the day waits for everyone to be in bed.
 static func _wrong(farm: Node, miss: String) -> String:
+	var days: float = WRONG_HOURS / GameClock.HOURS_PER_DAY if miss_costs_time(miss) else 0.0
+	if days > 0.0 and GameClock.waits_within(days):
+		return farm.NO_TIME_TONIGHT
 	farm.pucker_state["miss"] = miss
-	if miss_costs_time(miss):
-		GameClock.advance(WRONG_HOURS / GameClock.HOURS_PER_DAY)
+	GameClock.advance(days)
 	_changed(farm)
 	return ""
 
@@ -889,7 +893,7 @@ static func problem(raw: Variant) -> String:
 			if not dict["miss"] is String or not dict["miss"] in MISSES.get(mark, []):
 				return "'pucker_state' has a miss that '%s' can't give." % mark
 		elif key is String and key == "weighed":
-			if mark != "q2" or typeof(dict["weighed"]) != TYPE_INT or int(dict["weighed"]) < 0 or int(dict["weighed"]) > MAX_DAY:
+			if mark != "q2" or typeof(dict["weighed"]) != TYPE_INT or int(dict["weighed"]) < int(dict["day"]) or int(dict["weighed"]) > MAX_DAY:
 				return "'pucker_state' has an invalid 'weighed'."
 		elif key is String and LISTS.has(key):
 			if mark != LISTS[key][0] or not _list_ok(dict[key], LISTS[key][1]):

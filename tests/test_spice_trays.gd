@@ -165,7 +165,7 @@ func test_a_short_planting_is_refused_and_takes_nothing() -> String:
 	for case: Array in [
 		[{ "seed_stock": 5 }, 500, HydroRules.NOT_FOUND_YET],
 		[{ "vent_pepper": 1 }, 500, "Seed Stock"],
-		[{ "vent_pepper": 1, "seed_stock": 1 }, 1, "credits"],
+		[{ "vent_pepper": 1, "seed_stock": 1 }, 1, "10 CR"],
 	]:
 		farm.walk_collectibles.assign(case[0])
 		farm.credits = case[1]

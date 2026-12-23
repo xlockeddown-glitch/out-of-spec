@@ -39,6 +39,11 @@ const ON_SHELF := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3
 const LESSON_CARD_AT := Vector3(-4.55, 0.86, -5.45)
 ## The frame, from the wall's middle: about 0.38 m by 0.74 m, lying across the two empty slots.
 const FRAME := Vector3(0.1, 0.38, 0.74)
+## The classic painter's voxels.
+const PAINTER_VOXEL_M := 0.05
+## Its panels, under all that paint, and its lamp.
+const PAINTER_TINT := Color("#8fc4ba")
+const PAINTER_LAMP := Color("#ffd15c")
 ## A free part of the bench top, clear of the meter and the dials (bench-local).
 const KETTLE_AT := Vector3(-0.6, 0, 0.25)
 
@@ -46,6 +51,10 @@ var _scene: WalkAreaScene
 var _tibby: NpcFigure
 var _chute := Node3D.new()
 var _robot := Node3D.new()
+## What the painting robot's eyes hang on, when it has eyes to blink.
+var _painter: Node3D
+## Seconds since it last blinked.
+var _painter_s: float = 0.0
 var _tray: Array[Node3D] = []
 var _parcels := Node3D.new()
 var _extra_nose: MeshInstance3D
@@ -111,6 +120,9 @@ func build(scene: WalkAreaScene) -> void:
 
 
 func _process(delta: float) -> void:
+	if _painter != null:
+		_painter_s = 0.0 if GameSettings.reduced_effects() else fmod(_painter_s + delta, CastArt.BLINK_EVERY_S)
+		RobotArt.blink(_painter, _painter_s)
 	var nearest := _scene.walker.position - _tibby.position
 	for friend: Node3D in _scene.friends.values():
 		var offset := friend.position - _tibby.position
@@ -119,6 +131,20 @@ func _process(delta: float) -> void:
 	if nearest.length_squared() > 0.01:
 		_tibby.rotation.y = lerp_angle(_tibby.rotation.y, atan2(-nearest.x, -nearest.z), 1.0 - exp(-5.0 * delta))
 	_tibby.set_mood(NpcTalk.mood_of("tibby"))
+
+
+## The painting robot, or null when there is no model at all. The new one is for the cute look;
+## if a part of it is missing, the classic one stands in.
+static func painter(parent: Node3D, file: String = "maybe_robot") -> Node3D:
+	var model: Node3D = MaybeShed.model(parent, file, PAINTER_VOXEL_M)
+	if model == null or not CuteLook.enabled() or RobotArt.dress(model, PAINTER_TINT, PAINTER_LAMP):
+		return model
+	parent.remove_child(model)
+	model.free()
+	model = (load("res://assets/voxels/%s.glb" % file) as PackedScene).instantiate() as Node3D
+	model.scale = Vector3.ONE * PAINTER_VOXEL_M
+	parent.add_child(model)
+	return model
 
 
 func _refresh() -> void:
@@ -305,7 +331,10 @@ func _machines(at: Vector3) -> void:
 		_part(_chute, TunnelLook.box(Vector3(0.8, 2.2, 1)), Vector3(-0.4, 1.1, 0), TEAL)
 		_part(_chute, TunnelLook.box(Vector3(0.9, 1, 1)), Vector3(0.45, 0.5, 0), BRASS)
 		_tray.append(_parcel(_chute, Vector3(0.45, 1.23, 0)))
-	if MaybeShed.model(_robot, "maybe_robot", 0.05) == null:
+	var painting: Node3D = painter(_robot)
+	if painting != null and painting.find_child("Eyes", true, false) != null:
+		_painter = painting.find_child("Eyes", true, false).get_parent() as Node3D
+	if painting == null:
 		_part(_robot, TunnelLook.box(Vector3(1.3, 1.5, 1)), Vector3.UP * 0.75, TEAL)
 		for side: int in [-1, 1]:
 			_part(_robot, TunnelLook.sphere(0.14), Vector3(side * 0.3, 1.1, -0.5), CREAM)

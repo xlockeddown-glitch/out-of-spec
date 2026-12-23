@@ -185,6 +185,61 @@ func test_late_guest_draws_the_lake() -> String:
 	return problem if problem != "" else back
 
 
+## Who joins after How Much Lake finds it all there: the drum turning, the raft at its mooring
+## and the five buoys on their squares, full size and with nothing playing.
+func test_late_guest_finds_drum_raft_and_buoys() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var held_id: String = GameState.local_player_id
+	var held_walkers: Node = GameState.walkers_node
+	var problem: String = _play(func(farm: GameStateScript, _guest: Node) -> String:
+		farm.pucker_state = {"mark": "q4", "day": 3}
+		GameState.pucker_state = PuckerCase.clean()
+		var lake := PuckerLake.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(lake)
+		var late: Node = _session()
+		var spare: Node = late.commands.state
+		late.commands.state = GameState
+		var sync: Node = _watch(late)
+		late.join(LOCAL, _host_end.port())
+		var got: String = "The late guest did not join: %s" % [_stopped]
+		if _both(func() -> bool: return sync.has_farm()):
+			got = _standing_after_q34(lake.view as PuckerLook.View)
+		lake.free()
+		late.leave()
+		late.commands.state = spare
+		return got)
+	GameState.walkers_node = held_walkers
+	GameState.local_player_id = held_id
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func _standing_after_q34(view: PuckerLook.View) -> String:
+	for key: String in ["drum", "raft", "buoys"]:
+		if not view._features.has(key):
+			return "The late guest's lake has no %s: %s." % [key, view._features.keys()]
+	var props: Dictionary[String, Array] = {}
+	for key: String in ["drum", "raft", "buoys"]:
+		props[key] = view._features[key].find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PuckerProps)
+		for prop: PuckerProps in props[key]:
+			if not prop.scale.is_equal_approx(Vector3.ONE):
+				return "The late guest's %s stands at %s of its size." % [key, prop.scale]
+	if props["drum"].size() != 1 or not props["drum"][0].running:
+		return "The late guest's drum should turn."
+	var raft: Vector3 = (view._features["raft"].get_node("RaftSpot") as Node3D).position
+	if props["raft"].size() != 1 or props["raft"][0].running or view._raft_s >= 0.0 or Vector2(raft.x, raft.z).distance_to(PuckerLook.RAFT_AT) > 0.01:
+		return "The late guest's raft is at %s, not moored." % raft
+	var at: Array = props["buoys"].map(func(prop: PuckerProps) -> Vector2:
+		var spot: Vector3 = (prop.get_parent() as Node3D).position
+		return Vector2(spot.x, spot.z))
+	if at.size() != PuckerCase.SQUARES.size():
+		return "The late guest sees %d buoys." % at.size()
+	for i: int in at.size():
+		if at[i].distance_to(PuckerLook.BUOYS_AT[i]) > 0.01:
+			return "Buoy %d is at %s." % [i + 1, at[i]]
+	return ""
+
+
 func _late_lake(farm: GameStateScript, late: Node, lake: PuckerLake) -> String:
 	var view := lake.view as PuckerLook.View
 	if view.current_stage != 0:
