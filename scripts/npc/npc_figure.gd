@@ -47,7 +47,7 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"juniper": [Vector2.ZERO, Vector2(0.7, 0.7)],
 	"philippa": [Vector2.ZERO, Vector2.ZERO],
 	"bertram": [Vector2.ZERO, Vector2.ZERO],
-	"chet": [Vector2(0.7, 0.7), Vector2(0.7, 0.7)],
+	"chet": [Vector2.ZERO, Vector2(0.35, 0.35)],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.

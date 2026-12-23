@@ -292,6 +292,7 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_juniper.glb` | Juniper Sato in the cute look: a black bob, an open smile, one arm up and pointing | Built by `tools/voxgen/cast474_juniper.py` on `cast474_kit.py`. The hand that points is `arm_l__PointingHand`; the figure lowers that arm to rest and to walk |
 | `cast_wendell.glb` | Wendell Pryce in the cute look: white hair swept back, round brass glasses, a brass ruler and a stack of cards | Built by `tools/voxgen/cast474_wendell.py` on `cast474_kit.py`. The ruler stands out to his side, clear of the B on his pocket |
 | `cast_philippa.glb` | Philippa in the cute look: three silver rolls with a red pencil through them, a plum dress, a fringed rose shawl held shut | Built by `tools/voxgen/cast474_philippa.py` on `cast474_kit.py` |
+| `cast_chet.glb` | Chet in the cute look: a great ginger swoop of hair, a moustache, an open neon vest with silver bands, one hand on his hip and a thumb up | Built by `tools/voxgen/cast474_chet.py` on `cast474_kit.py` |
 | `cast_bunting.glb` | Bunting Okafor-Lund in the cute look: patched top hat, striped waistcoat, brass speaking horn | Built by `tools/voxgen/cast465_bunting.py`. She holds the horn in `arm_r`, the hand the game puts it in, so she is the mirror of her picture |
 
 ## Upgrade visuals
