@@ -46,6 +46,7 @@ var ondine: NpcFigure
 var _ondine_piece: Node3D
 var _look_left_s: float = 0.0
 var _look_at: Variant = null
+var _sign: Label3D
 var _site: Node3D  # Shown once the quest is asked for.
 var _settling: int = SETTLE_FRAMES
 var _waiting: Array[StaticBody3D] = []
@@ -107,8 +108,8 @@ static func build() -> QuillShip:
 			var size: Vector3 = CREW_SIZES[who]
 			CuteLook.add_blob_shadow(figure, Vector2(size.x, size.z) * 0.75)
 		root._solid(figure, CREW_SIZES[who] * Vector3(0.7, 1.0, 0.7))
-	var label: Label3D = TunnelLook.label(SecondCase.line("map_label"), ClaimPatch.ground(SecondCase.LANDING) + Vector3.UP * 5.6, HULL)
-	root._site.add_child(label)
+	root._sign = TunnelLook.label(SecondCase.line("map_label"), ClaimPatch.ground(SecondCase.LANDING) + Vector3.UP * 5.6, HULL)
+	root._site.add_child(root._sign)
 	return root
 
 
@@ -248,6 +249,7 @@ func _ready() -> void:
 	GameState.npc_moods_changed.connect(_mood)
 	_mood()
 	GameState.second_changed.connect(refresh)
+	GameState.breakfast_changed.connect(_show_time)
 	GameState.quests_changed.connect(refresh)
 	refresh()
 
@@ -261,12 +263,20 @@ func _process(delta: float) -> void:
 		return
 	_look_left_s -= delta
 	if _look_left_s <= 0.0:
+		if GameState.breakfast_stage == "told":
+			_show_time()
 		_look_left_s = ClaimPatch.LOOK_EVERY_S
 		_look_at = ClaimPatch.nearest_player(SecondCase.spot(SecondCase.NPC))
 	ClaimPatch.turn_to(_ondine_piece, _look_at, delta)
 
 
+func _show_time() -> void:
+	var ship := SecondCase.line("map_label")
+	_sign.text = BreakfastCase.line("sign") % [ship, GameClock.format_now().right(5)] if GameState.breakfast_stage == "told" else ship
+
+
 func refresh() -> void:
+	_show_time()
 	_site.visible = SecondCase.open(GameState)
 	_waiting.clear()
 	for body: StaticBody3D in _solids:
