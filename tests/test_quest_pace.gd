@@ -7,6 +7,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
+const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID]
 const STARTERS: Array[String] = ["first_water", "read_the_probe"]
 
 
@@ -122,7 +123,7 @@ func test_a_farm_where_nobody_does_anything() -> String:
 				return "Day %d has %d open: %s" % [day, _open(farm).size(), _open(farm)]
 			for quest: Dictionary in QuestEngine.quests():
 				# The Hullabaloo Run waits for a real Phobos trip, even in the morning queue.
-				if quest["id"] in HullabalooCase.QUESTS:
+				if quest["id"] in MOON_STORIES:
 					if farm.quest_state.has(quest["id"]):
 						return "%s came before any Phobos visit." % quest["id"]
 					continue
@@ -151,7 +152,7 @@ func test_a_farm_that_does_each_job_the_day_it_comes() -> String:
 		if asked.has("till"):
 			return "A plot already tilled was asked for again."
 		for quest: Dictionary in QuestEngine.quests():
-			if quest["id"] in HullabalooCase.QUESTS:
+			if quest["id"] in MOON_STORIES:
 				if farm.quest_state.has(quest["id"]):
 					return "%s came before any Phobos visit." % quest["id"]
 				continue
@@ -404,9 +405,9 @@ func test_what_waits_and_what_does_not() -> String:
 	for quest: Dictionary in QuestEngine.quests():
 		if QuestQueue.is_queued(quest):
 			queued.append(quest["id"])
-			if not (quest.get("gates", {}) as Dictionary).is_empty() and quest["id"] not in HullabalooCase.QUESTS:
+			if not (quest.get("gates", {}) as Dictionary).is_empty() and quest["id"] not in MOON_STORIES:
 				return "%s has gates and is queued." % quest["id"]
-	for id: String in HullabalooCase.QUESTS:
+	for id: String in MOON_STORIES:
 		if id not in queued:
 			return "%s must be queued as a Hullabaloo story quest." % id
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:

@@ -67,9 +67,20 @@ static func _before_hullabaloo(farm: Node) -> void:
 	farm._deliver_leaflet()
 
 
+static func _before_loud(farm: Node) -> void:
+	farm.hullabaloo_state = { "stage": "shelved", "clock_done": true }
+	# This is a returning farm. Clear the earlier calendar offers from the morning queue.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest["id"] == LoudCase.QUEST_ID:
+			break
+		if QuestQueue.is_queued(quest):
+			_done(farm, quest["id"])
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
+		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],
 		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],
 		["calibrating_chet", _before_chet, "chet_stage"],
 		["three_shifts_as_chet", _before_hut, "hut_stage"],

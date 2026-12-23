@@ -1256,6 +1256,28 @@
       "rewards": {"credits": 0, "lab_xp": 80, "phone": "[PLACEHOLDER] A good claim is one you can check."}
     },
     {
+      "id": "loudest_in_the_system", "kind": "story", "giver": "bunting", "title": "Loudest in the System", "scope": "farm",
+      "gates": {"quest_done": "four_decimals"},
+      "queue": true,
+      "offer": {"when": "state_is", "state": "loud_stage", "is": ["", "lent", "checked", "measured", "powered", "verdict", "shrunk"]},
+      "offer_line": "[PLACEHOLDER] A Claim Duel in Ta-Dah! BIG LOUD has a claim and Otto has a meter! Bring your manners!",
+      "steps": [
+        { "id": "lent", "text": "[PLACEHOLDER] Borrow Otto's sound meter and calibrator.",
+          "check": "state_is", "state": "loud_stage", "is": ["lent", "checked", "measured", "powered", "verdict", "shrunk"] },
+        { "id": "checked", "text": "[PLACEHOLDER] Visit BIG LOUD on the ring road and check the meter with the calibrator.",
+          "check": "state_is", "state": "loud_stage", "is": ["checked", "measured", "powered", "verdict", "shrunk"] },
+        { "id": "measured", "text": "[PLACEHOLDER] Measure BIG LOUD at the mark by its feet.",
+          "check": "state_is", "state": "loud_stage", "is": ["measured", "powered", "verdict", "shrunk"] },
+        { "id": "powered", "text": "[PLACEHOLDER] Say how much sound power the claim was.",
+          "check": "state_is", "state": "loud_stage", "is": ["powered", "verdict", "shrunk"] },
+        { "id": "verdict", "text": "[PLACEHOLDER] Predict the level at the crowd's mark.",
+          "check": "state_is", "state": "loud_stage", "is": ["verdict", "shrunk"] },
+        { "id": "shrunk", "text": "[PLACEHOLDER] Show BIG LOUD the numbers.",
+          "check": "state_is", "state": "loud_stage", "is": ["shrunk"] }
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "phone": "[PLACEHOLDER] I am fairly audible. This is nice."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,

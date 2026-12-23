@@ -27,7 +27,7 @@ const TOGETHER: Dictionary = {
 ## Big variables that GameState.farm_dict_problem() reads by themselves, or only with the others of
 ## their row. If none of a row came, its check is left out: it passed when they did.
 const READ_APART: Array[Array] = [["dug"], ["dug_paid"], ["found_blocks"], ["plantings"], ["action_counts"], ["house_state"],
-	["walk_areas"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed"],
+	["walk_areas"], ["npc_moods"], ["npc_bonds"], ["player_quest_state"], ["river_state"], ["quest_state", "beacons_placed", "hullabaloo_state"],
 	["fish_log", "fish_bags", "fish_paid", "fish_next_id", "fish_market"]]
 ## What a farm holds besides its saved variables.
 const BESIDES: Array[String] = ["world_seed", "rng_state", "sensors"]
