@@ -273,6 +273,7 @@ The Remote Operator in the cute look is two models in `assets/voxels_cute/`, bot
 | `cast_bram.glb` | Bram's whole body in the cute look | Built by `tools/voxgen/cast464_bram.py` with the shared `cast464_kit.py`. Parts stand at their joints in meters (see `scripts/npc/cast_art.gd`); 29,726 triangles in 40 surfaces. |
 | `cast_kestrel.glb` | Kestrel's whole body and her pack in the cute look | Built by `tools/voxgen/cast464_kestrel.py` with the shared `cast464_kit.py`; 29,860 triangles in 41 surfaces. |
 | `cast_lin.glb` | Dr. Lin's whole body and her satchel in the cute look | Built by `tools/voxgen/cast464_lin.py` with the shared `cast464_kit.py`; 29,814 triangles in 36 surfaces. |
+| `cast_ondine.glb` | Captain Ondine Quill's whole body, her chart and her pencils in the cute look | Built by `tools/voxgen/cast464_ondine.py` with the shared `cast464_kit.py`; 29,944 triangles in 37 surfaces. |
 
 `OperatorArt` (`scripts/walker/operator_art.gd`) reads both, and `WalkerModel` puts the parts together. Keep the node names when you change a model. `tools/voxgen/glb_joints.py` moves parts onto their joints and lights the face a little, so it stays readable under the hood; both generators run it.
 
