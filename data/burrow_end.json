@@ -108,7 +108,10 @@
   "zone": {
     "offer": "BNH: Congratulations! Your dome is now a Wildlife Compliance Zone. No further stickers are required or possible. It is at your calibration bench.",
     "sign": "Congratulations! Your dome is now a Wildlife Compliance Zone. No further stickers are required or possible.",
-    "cost": "While the sign hangs, regular audits and fines stop. No new calibration jobs or master audit. Crops pay off-spec prices.",
+    "stops": "While it hangs, Vance's regular audits and their fines stop. So do new calibration jobs, the master audit and the drop pod. Jobs you have accepted can still be finished.",
+    "cost": "It costs you: every crop sells at its off-spec price, even one grown in spec.",
+    "back": "You can take it down on any day, and the audits come back on their usual days. To hang it again takes %d new ROGUE mornings in a row.",
+    "no_pod": "No drop pod while the Compliance Zone sign hangs. By courier it is back on day %d (fee + %s CR surcharge). %s",
     "already_up": "It hangs there already.",
     "already_down": "It is down already.",
     "recal": "A Long Recal is running.",

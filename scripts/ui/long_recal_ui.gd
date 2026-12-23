@@ -13,6 +13,9 @@ const DIM: Color = ScopeTheme.INK_MUTED
 const ON_CREAM: Color = ScopeTheme.CARD_INK_MUTED
 ## Leave a margin around the page at all text sizes [PLACEHOLDER].
 const PANEL_MARGIN: float = 24.0
+## How far a double click may slip, px, and how long repeated presses are still one burst [PLACEHOLDER].
+const SLIP_PX: float = 8.0
+const BURST_MS: int = 1000
 
 var _panel: PanelContainer
 var _rows: VBoxContainer
@@ -28,7 +31,9 @@ var _sure: bool = false
 var _busy: bool = false
 var _zone_sure: bool = false
 var _zone_up: bool = false
-var _answered: bool = false
+## After an answer the next press on the same spot (mouse, key or pad) does nothing.
+var _eat_press: bool = false
+var _eaten_ms: int = -BURST_MS
 var _answer_at: Vector2 = Vector2.ZERO
 var _last_click: Vector2 = Vector2.ZERO
 var _zone_expected: int = -1
@@ -110,19 +115,20 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_last_click = event.position
-	if not _answered:
-		return
-	if event is InputEventMouseMotion and event.position.distance_to(_answer_at) > 2.0:
-		_answered = false
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.position.distance_to(_answer_at) <= 2.0:
+	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+	if click and event.position.distance_to(_answer_at) <= SLIP_PX or event.is_action_pressed(&"ui_accept"):
+		# One press, and those that follow it at once: no button may stay dead.
+		if _eat_press or Time.get_ticks_msec() - _eaten_ms < BURST_MS:
+			_eat_press = false
+			_eaten_ms = Time.get_ticks_msec()
 			get_viewport().set_input_as_handled()
-		else:
-			_answered = false
-	elif event.is_action_pressed(&"ui_accept"):
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next") or event.is_action_pressed(&"ui_focus_prev"):
-		_answered = false
+	elif [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_focus_next", &"ui_focus_prev"].any(func(way: StringName) -> bool: return event.is_action_pressed(way)):
+		_let_press()
+
+
+func _let_press() -> void:
+	_eat_press = false
+	_eaten_ms = -BURST_MS
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -143,7 +149,7 @@ func open() -> void:
 	_zone_sure = false
 	_zone_up = ZoneSign.is_up(GameState)
 	_zone_expected = -1
-	_answered = false
+	_let_press()
 	if is_inside_tree():
 		var tall: float = get_viewport_rect().size.y
 		_panel.custom_minimum_size.y = tall - PANEL_MARGIN
@@ -192,7 +198,9 @@ func _refresh() -> void:
 			child.queue_free()
 	if _zone_up or ZoneSign.offered(GameState):
 		_text(_rows, ZoneSign.line("sign"))
-		_text(_rows, ZoneSign.line("cost"), DIM)
+		_text(_rows, ZoneSign.line("stops"))
+		_text(_rows, ZoneSign.line("cost"))
+		_text(_rows, ZoneSign.line("back") % ZoneSign.MORNINGS)
 	match GameState.recal_stage:
 		"offered":
 			_build_offer()
@@ -305,12 +313,11 @@ func _job(job: String) -> void:
 		"zone_yes":
 			_zone_expected = int(not _zone_up)
 			answer = await FarmCommands.request(&"burrow_zone_sign", [not _zone_up])
-			if _visit == visit and (not answer is Dictionary or not answer.get("ok", false)):
-				_zone_expected = -1
 		"start":
 			# Should they not all fit in a command's list, the tag comes off the rest after.
 			var left: Array[String] = _left.duplicate()
 			var packed: Array = RecoveryChain.pack(left)
+			_zone_expected = 0 if _zone_up else -1  # It takes the sign down: no friend did.
 			answer = await FarmCommands.request(&"recal_start", [packed])
 			if answer is Dictionary and answer.get("ok", false):
 				for id: String in left:
@@ -326,8 +333,8 @@ func _job(job: String) -> void:
 		return
 	_busy = false
 	_zone_up = ZoneSign.is_up(GameState)
-	_answered = true
-	if _zone_expected == int(_zone_up):
+	_eat_press = true
+	if _zone_expected == int(_zone_up) or not answer is Dictionary or not answer.get("ok", false):
 		_zone_expected = -1
 	_close_button.grab_focus()
 	_refresh()

@@ -149,7 +149,7 @@ func _ready() -> void:
 	_recal.closed.connect(_on_recal_closed)
 	add_child(_recal)
 	GameState.recal_changed.connect(_on_recal_changed)
-	GameState.burrow_end_changed.connect(_on_recal_changed)
+	GameState.burrow_end_changed.connect(_on_zone_changed)
 	_close_button.pressed.connect(close)
 	for mode: int in MinigameSettings.MODE_NAMES:
 		_game_option.add_item(MinigameSettings.MODE_NAMES[mode], mode)
@@ -659,6 +659,20 @@ func _on_recal_changed() -> void:
 		_on_instrument_selected(_ids.find(_current_id))
 
 
+## The farm's book changes for much besides the sign, so the shown row and its result stay.
+func _on_zone_changed() -> void:
+	if not visible:
+		return
+	_show_master_audit()
+	if _recal_button.visible == _recal_available():
+		return
+	var had_focus: bool = _recal_button.has_focus()
+	_recal_button.visible = _recal_available()
+	_wire_focus()
+	if had_focus:
+		_close_button.grab_focus()
+
+
 func _game_is_up() -> bool:
 	return [_zero_game, _hold_game, _fixed_game, _pump_game].any(func(game: Control) -> bool: return game.visible)
 
@@ -753,6 +767,9 @@ func _show_standard(sensor: DriftingSensor) -> void:
 		_result_label.text = "At OIRM. Back on day %d." % GameState.at_oirm[_current_id]
 		if ChetErrands.state_of(GameState).get("out", "") == _current_id:
 			_result_label.text = ChetErrands.line("bench_out", { "day": SP811.integer(GameState.at_oirm[_current_id]) })
+	elif not GameState.drop_pod_present and ZoneSign.is_up(GameState):
+		_result_label.text = ZoneSign.line("no_pod") % [
+			today + GameState.oirm_courier_days(), SP811.integer(GameState.oirm_courier_surcharge()), _due_text(sensor, today)]
 	elif not GameState.drop_pod_present:
 		_result_label.text = "No drop pod today. By courier it is back on day %d (fee + %s CR surcharge), or wait for the day %d pod (fee only). %s" % [
 			today + GameState.oirm_courier_days(), SP811.integer(GameState.oirm_courier_surcharge()),
