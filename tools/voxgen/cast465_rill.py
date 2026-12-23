@@ -67,18 +67,8 @@ def head():
 
 
 def curl(at, out, size, way, start, color, turns=1.45, steps=16):
-    """One round curl: a fat strand wound in on itself like a snail, its end tucked in the middle."""
-    out = unit(A(out, float))
-    u = unit(np.cross(out, Y if abs(out[1]) < .9 else X))
-    v = np.cross(out, u)
-    t = np.linspace(0, 1, steps)
-    a = start + way * t * turns * 2 * pi
-    r = size * np.interp(t, [0, .5, 1], [.66, .48, .06])
-    high = size * np.interp(t, [0, .5, 1], [-.28, .22, .62])
-    p = A(at) + np.outer(r * np.cos(a), u) + np.outer(r * np.sin(a), v) + np.outer(high, out)
-    w = size * np.interp(t, [0, .12, .5, .9, 1], [.26, .54, .56, .44, .26])
     comb = np.where(np.arange(5) % 2 == 0, 1.0, .88)
-    rick.add("head", color, sweep(p, w, w * .92, 5, out), "satin", lambda q, n: np.resize(comb, len(q)))
+    rick.add("head", color, snail(at, out, size, way, start, turns, steps), "satin", lambda q, n: np.resize(comb, len(q)))
 
 
 def hair():

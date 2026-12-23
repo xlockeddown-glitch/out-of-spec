@@ -55,28 +55,6 @@ def knit(part, color, at, cols, rows, keep_it=None, high=.010, seed=1, fat=1.0):
         nana.add(part, color, leaves(p + du * .235 * s, dv + du * .42 * s, n, tall * 1.55, wide * .56 * fat, high), "cloth", yarn(seed + s))
 
 
-def tube(points, radii, start=0.0, squash=1.0):
-    """at(u, v) round a bent tube; u = 0 looks along the reference side."""
-    p = smooth_path(A(points, float), 6)
-    far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
-    far /= far[-1]
-    d = unit(np.gradient(p, axis=0))
-    x = [unit(np.cross(d[0], Y if abs(d[0][1]) < .8 else Z))]
-    for way in d[1:]:
-        x.append(unit(x[-1] - way * (x[-1] @ way)))
-    x = A(x)
-    y = np.cross(d, x)
-
-    def at(u, v):
-        u, v = np.broadcast_arrays(A(u, float), A(v, float))
-        def along(a):
-            return np.stack([np.interp(v, far, a[:, i]) for i in range(3)], -1)
-        r = np.interp(v, np.linspace(0, 1, len(radii)), radii)[..., None]
-        a = (u * -2 * pi + start)[..., None]
-        return along(p) + r * (np.cos(a) * along(x) + np.sin(a) * along(y) * squash)
-    return at
-
-
 def ground(part, color, at, cols, rows, lo=0.0, hi=1.0, inside=None, sink=.0):
     """The dark cloth under the stitches."""
     v = np.linspace(lo, hi, rows)

@@ -165,6 +165,10 @@ func advance(delta: float) -> void:
 	if npc_id == "tibby" and _modelled:
 		# The modelled arm is already up with the cup: a toast, never a cup in her own face.
 		_arms[0].rotation = Vector3(minf(reach, 0.4) + _arms[0].rotation.x - reach, 0, -minf(spread, 0.7))
+	if npc_id == "bunting" and _modelled:
+		# The open arm greets already; the horn only lifts, and never swings into her chin.
+		_arms[0].rotation = Vector3(clampf(reach, -0.1, 0.3) + front * 0.1, 0, -minf(spread - 0.04, 0.4))
+		_arms[1].rotation = Vector3(0.4 if spread > 1.0 else clampf(reach, -0.3, 0.2) - front * 0.06, 0, 0.12 if spread > 1.0 else 0.0)
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
