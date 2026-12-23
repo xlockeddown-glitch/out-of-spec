@@ -379,6 +379,11 @@ func _tint() -> void:
 			part.set_instance_shader_parameter(&"dry", 1.0 if husk else 0.0)
 
 
+## Godot turns `_process` on again as a node enters the tree, so an old skin is stilled here too.
+func _ready() -> void:
+	set_process(not husk)
+
+
 func _process(delta: float) -> void:
 	_look_left -= delta
 	if _look_left <= 0.0 or (_near and _coat.material_overlay != null):

@@ -200,6 +200,51 @@ func test_mrs_bell_is_on_her_back_only_to_molt() -> String:
 	return fault
 
 
+func test_mrs_bell_keeps_nothing_of_the_pose_before() -> String:
+	var bell: MrsBell = MrsBell.make()
+	var fault: String = ""
+	var first: Dictionary[String, Array] = {}
+	for id: String in MrsBell.POSES:
+		var fresh: MrsBell = MrsBell.make()
+		_pose(fresh, id)
+		first[id] = _stands(fresh)
+		fresh.free()
+	for before: String in MrsBell.POSES:
+		for id: String in MrsBell.POSES + (["no such pose"] as Array[String]):
+			_pose(bell, before)
+			_pose(bell, id)
+			var known: String = id if id in MrsBell.POSES else "bark"
+			if bell.pose_id != known:
+				fault = "%s leaves her at %s" % [id, bell.pose_id]
+			elif _stands(bell) != first[known]:
+				fault = "%s after %s is not %s" % [id, before, known]
+	bell.free()
+	return fault
+
+
+## Everything a pose sets.
+func _stands(bell: MrsBell) -> Array:
+	var out: Array = [(bell.get_node(^"Her") as Node3D).transform]
+	for part: NodePath in [^"Silk", ^"OldSkin"]:
+		out.append((bell.get_node(part) as Node3D).visible)
+	var plush := bell.get_node(^"Her/Spider") as PlushSpider
+	if plush != null:
+		out.append_array([plush.idles, plush.resting, plush.shedding, plush.sulk])
+	return out
+
+
+func test_her_old_skin_lies_still() -> String:
+	var bell: MrsBell = MrsBell.make()
+	(Engine.get_main_loop() as SceneTree).root.add_child(bell)
+	bell.pose("bright")
+	var fault: String = ""
+	for one: Node in bell.get_node(^"OldSkin").find_children("*", "Node3D", true, false):
+		if one is PlushSpider and one.is_processing():
+			fault = "her old skin still breathes"
+	bell.free()
+	return fault
+
+
 func test_mrs_bell_is_at_home_or_out_or_beside_one_old_skin() -> String:
 	var bell: MrsBell = MrsBell.make()
 	var fault: String = ""
