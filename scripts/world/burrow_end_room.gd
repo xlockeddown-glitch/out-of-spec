@@ -231,8 +231,14 @@ func _build_home(kind: String, count: int, walk: float) -> Dictionary:
 	group.name = "Home"
 	get_node("Bay%d" % (BurrowSoil.KINDS.find(kind) + 1)).add_child(group)
 	var collars: Array[Node3D] = [_collar(group, "Door", BurrowHomes.START, 0.24)]
+	var veils: Array[MeshInstance3D] = []
 	for mouth: Vector2 in BurrowHomes.mouths(count):
-		collars.append(_collar(group, "Mouth%d" % collars.size(), mouth, 0.13))
+		var collar: Node3D = _collar(group, "Mouth%d" % collars.size(), mouth, 0.13)
+		collars.append(collar)
+		var veil: MeshInstance3D = TunnelLook.part(TunnelLook.cylinder(0.09, 0.01), Vector3.UP * 0.01, TunnelLook.flat_mat(SILK))
+		veil.name = "Veil"
+		collar.add_child(veil)
+		veils.append(veil)
 	# A strand per leg of the shared route. Its length follows the leader.
 	var silk: Array[MeshInstance3D] = []
 	var last: Vector2 = BurrowHomes.START
@@ -251,7 +257,7 @@ func _build_home(kind: String, count: int, walk: float) -> Dictionary:
 		lifts.append(_size_young(spider))
 		spiders.append(spider)
 	_homes[kind] = { "count": count, "group": group, "spiders": spiders, "lifts": lifts, "collars": collars,
-		"silk": silk, "walk": walk, "progress": -2.0, "out": false }
+		"silk": silk, "veils": veils, "day": 0, "walk": walk, "progress": -2.0, "out": false }
 	return _homes[kind]
 
 
@@ -309,10 +315,12 @@ func _pose(kind: String, built: Dictionary, home: Dictionary) -> void:
 	var walking: bool = gone >= 0.0 and gone < 1.0
 	# A line that is under way when the light comes still finishes.
 	var out: bool = walking or SpiderHabits.part_now(kind) != SpiderHabits.Part.DAY
-	if not walking and built["progress"] == gone and built["out"] == out:
+	var day: int = GameClock.get_day_index()
+	if not walking and built["progress"] == gone and built["out"] == out and built["day"] == day:
 		return
 	built["progress"] = gone
 	built["out"] = out
+	built["day"] = day
 	_lay_silk(built["silk"], gone if out else -1.0)
 	var count: int = built["count"]
 	var collars: Array[Node3D] = built["collars"]
@@ -331,9 +339,12 @@ func _pose(kind: String, built: Dictionary, home: Dictionary) -> void:
 			stepping = walking and step["out"] and not arrived
 			heading = step["heading"] + (PI if arrived else 0.0)  # At her door she turns to face out.
 			shown = step["out"] and out
-		collars[count - index].visible = arrived  # The first takes the farthest mouth.
+		var door: int = count - index  # The first takes the farthest mouth.
+		collars[door].visible = arrived
+		var closed: bool = gone >= 1.0 and BurrowBook.is_closed(kind, door, day)
+		built["veils"][door - 1].visible = closed
 		var already: bool = spider.visible and walking and gone > 0.0
-		spider.visible = shown
+		spider.visible = shown and not closed
 		spider.position = Vector3(at.x, SOIL_TOP_M + built["lifts"][index], at.y)
 		# The pairing tank's models face -Z.
 		# On the line she turns, rather than snaps, at a corner and at her door.
