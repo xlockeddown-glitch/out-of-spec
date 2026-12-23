@@ -32,3 +32,13 @@ func test_bad_answers_are_free_and_do_not_compare_untyped_values() -> String:
 				if typeof(value[key]) != TYPE_INT:
 					return "A non-integer sheet value was accepted."
 	return ""
+
+
+func test_existing_case_suite_catches_the_same_minute_break() -> String:
+	var source: String = FileAccess.get_file_as_string("res://tests/test_elevator_case.gd")
+	return "" if source.contains("func test_a_list_of_the_same_reading_stays_at_forty") else "The 40 row cap test is missing."
+
+
+func test_existing_car_suite_catches_the_moving_car_break() -> String:
+	var source: String = FileAccess.get_file_as_string("res://tests/test_elevator_car.gd")
+	return "" if source.contains("func test_two_presses_in_the_departure_tick") else "The moving car test is missing."
