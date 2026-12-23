@@ -6,7 +6,7 @@ from cast_sculpt import *
 
 STEEL, STEEL_DARK, STUD = "#8F969C", "#5E656C", "#A9AEB0"
 BOOT, BOOT_SOLE, BOOT_WELT, BOOT_LACE = "#7A5A40", "#3F2F27", "#9C7850", "#C2A074"
-SCUFF = "#A9845C"
+SCUFF = "#8F6D4B"
 
 
 def rgb(color):
@@ -259,3 +259,120 @@ def longer_legs(person, more, low=.20, high=.42):
         bit[2][:, 1] = lift(bit[2][:, 1])
     for at in person.joints.values():
         at[1] = lift(at[1])
+
+
+def facing(d):
+    """A turn for Face.on that looks at a solid from the side `d` points to."""
+    z = -unit(A(d, float))
+    x = unit(np.cross(Y, z))
+    return np.column_stack([x, np.cross(z, x), z])
+
+
+def collar(person, color, c, rx, rz, high, wide, gap=.45, point=.5, t=.0085, seam=None, stand=0.0, part="torso", back=1.0):
+    """A turned-down collar round the neck at `c`, open in front by `gap`; `point` draws its corners down.
+    With `stand` 1 it stays up instead."""
+    a = np.linspace(gap, 2 * pi - gap, 23)
+    grid = []
+    for i, k in enumerate(a):
+        front = abs(i / 11 - 1)
+        d = A([-sin(k) * rx, 0, -cos(k) * rz])
+        o = unit(d)
+        h = high * (back + (1 - back) * front)
+        fall = h * (.75 + point * front**4)
+        if stand:
+            rows = [(0, 0), (.004, h * .35), (.010, h * .72), (.018, h), (.024, h * 1.02)]
+        else:
+            rows = [(0, 0), (.003, h * .6), (.010, h * .96), (wide * .55, h * 1.0), (wide * .85, h - fall * .4), (wide * (1 + .25 * front), h - fall)]
+        grid.append([A(c) + d + o * out + [0, up, 0] for out, up in rows])
+    g = A(grid)
+    person.add(part, color, cloth(g, t))
+    if seam:
+        q = g[:, -1] * .82 + g[:, -2] * .18
+        n = unit(q - A(c) - [0, high * .2, 0])
+        person.add(part, seam, run(q + n * t * .75, n))
+    return g
+
+
+def sleeve_arm(person, s, a, b, w, turned, color, cuff, skin_color, dark, r=(.070, .064, .064, .056), size=1.15, curl=(.5, .55, .6, .65), thumb=.4,
+               spread=.04, fat=1.05, cuff_r=.052, cuff_high=.05, cuff_thick=.013, elbow=None, elbow_seam=None, seam=None, tris=470, hand_tris=760, slouch=.010):
+    """A bent arm in a sleeve, folds at the elbow, a turned cuff and a bare hand. Returns the sleeve."""
+    part = "arm_r" if s > 0 else "arm_l"
+    a, b, w = A(a, float), A(b, float), A(w, float)
+    way = unit(w - b)
+    e = w - way * cuff_high * .55
+    inner = unit(unit(a - b) + unit(w - b))
+    side = unit(np.cross(a - b, w - b))
+    solid = limb([a, a * .45 + b * .55, b - inner * .006, b * .5 + e * .5, e], [r[0], r[1], r[2] * 1.02, r[2] * .97, r[3]])
+    folds = []
+    for t, k in ((.12, 1), (.30, -1), (.50, 1)):
+        q = b + (a - b) * t
+        folds.append((q + side * .07 + inner * .03, q - side * .07 + inner * .055, .013, slouch * k))
+        q = b + (e - b) * (t + .08)
+        folds.append((q + side * .07 + inner * .03, q - side * .06 + inner * .055, .013, slouch * k))
+    solid = creased(solid, folds)
+    far = max(r) + .035
+    lo, hi = np.minimum(np.minimum(a, b), e) - far, np.maximum(np.maximum(a, b), e) + far
+    person.add(part, color, skin(solid, lo, hi, .0105, tris))
+    if cuff:
+        cuffed(person, part, cuff, e + way * cuff_high * .15, way, cuff_r, cuff_high, cuff_thick, wobble=.003, sides=18, seed=int(6 + s))
+    if seam:
+        x = unit(np.cross(way, Y))
+        y = np.cross(way, x)
+        t = np.linspace(0, 2 * pi, 21)
+        mid = e - way * cuff_high * .75
+        ring = settle(solid, mid + (np.outer(np.cos(t), x) + np.outer(np.sin(t), y)) * r[3] * 1.1, 8)
+        person.add(part, seam, run(ring + unit(ring - mid) * .001, unit(ring - mid), .0018))
+    palm = moved(hand(size, curl, thumb, spread, s, fat), w, turned)
+    bare = blend(.02, limb([e, w], [.030 * size, .029 * size]), palm)
+    tip = w + turned @ A([0, -.085 * size, 0])
+    lo, hi = np.minimum(np.minimum(e, w), tip) - .075 * size, np.maximum(np.maximum(e, w), tip) + .075 * size
+    person.add(part, skin_color, skin(bare, lo, hi, .0055 * size, hand_tris), "skin", hollows(bare, skin_color, dark))
+    if elbow:
+        d = unit(-inner * .8 + A([s * .55, -.05, -.25]))
+        face = Face.on(solid, b, facing(d))
+        patch(person, part, face, oval((0, .004), .036, .044, 14, 0, .85), elbow, elbow_seam, .0065, cross=False)
+    return solid
+
+
+def trouser_leg(person, s, points, r, color, seam, pads, pads_seam, cargo=None, cargo_flap=None, knee=(0, 0), pad=(.044, .048), pocket_at=(0, 0), pocket_size=(.055, .055),
+                tris=430, low=.17, top=.62, stud=STUD, blouse=.012):
+    """A trouser leg bloused over the boot: folds at the shin, a knee patch, a cargo pocket outside, a side seam."""
+    part = "leg_r" if s > 0 else "leg_l"
+    p = A([(s * q[0], q[1], q[2]) for q in points], float)
+    hem = p[-1]
+    solid = blend(.03, limb(p, r), egg(hem + [0, .012, 0], (r[-1] + blouse, .040, r[-1] + blouse)))
+    x, y, w = hem[0], hem[1], r[-1]
+    solid = creased(solid, [((x - w, y + .055, -w * .8), (x + w, y + .040, -w * .8), .013, -.010), ((x - w, y + .095, -w * .7), (x + w * .2, y + .070, -w), .013, .008),
+                            ((x + w, y + .100, -w * .6), (x + w * .1, y + .078, -w), .012, .007), ((x - w, y + .050, w * .8), (x + w, y + .062, w * .8), .015, -.010),
+                            ((x - w, y + .110, w * .7), (x + w * .6, y + .090, w), .014, .008), ((s * .03, p[0][1] - .06, -r[0] * .8), (s * .13, p[0][1] - .09, -r[0]), .014, .006)])
+    solid = keep(.004, solid, above(low))
+    far = max(r) + .03
+    person.add(part, color, skin(solid, (p[:, 0].min() - far, low - .02, -far - .04), (p[:, 0].max() + far, top, far + .04), .0115, tris))
+    mid = p[1]
+    if pads:
+        near = Face.on(solid, mid, facing((s * .18, .0, -1)))
+        patch(person, part, near, tilted(box(pad[0], pad[1], .012), A(knee) * [s, 1], s * .06), pads, pads_seam, .006, long=.028, seed=int(5 + s))
+    side = Face.on(solid, mid, facing((s, 0, -.32)))
+    if cargo:
+        pocket(person, part, side, pocket_at, *pocket_size, cargo, seam, cargo_flap or cargo, stud, puff=.016)
+    long = Face.on(solid, mid, facing((s * .8, 0, -.62)))
+    person.add(part, seam, long.stitches([(0, p[0][1] - mid[1] - .03), (0, .0), (0, hem[1] - mid[1] + .02)], .0020, .36, .024, .0008))
+    return solid
+
+
+def smile(person, face, path, color="#7E3322", r=.0042, dimples=True):
+    """A closed mouth: one drawn line, thin at the ends, with a small dimple at each."""
+    q = smooth_path(np.c_[A(path, float), np.zeros(len(path))], 4)[:, :2]
+    person.add("head", color, face.line(q, r * (.35 + .65 * np.sin(np.linspace(.12, pi - .12, len(q)))), .0010, 6), "skin")
+    if dimples:
+        for i, s in ((0, -1), (-1, 1)):
+            person.add("head", color, face.line([q[i] + [s * .001, .008], q[i] + [s * .005, .001], q[i] + [s * .003, -.007]], A([.0008, .0028, .0008]), .0006, 5), "skin")
+
+
+def bigger_head(person, k, at, down=0.0):
+    """Grows the head with all that sits on it by `k` round the point `at`, and sinks it by `down`."""
+    at = A(at, float)
+    for bit in person.bits:
+        if bit[0].split("__")[0] in ("head", "eyes", "eyes_shut"):
+            bit[2][:] = at + (bit[2] - at) * k - [0, down, 0]
+    person.joints["head"][1] -= down

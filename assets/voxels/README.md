@@ -289,6 +289,7 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_nana.glb` | Nana Bea in the cute look: hand-knitted cardigan, goggles in a silver bun | Built by `tools/voxgen/cast465_nana.py`. Her needles and the scarf are one hidden part, `torso__Knitting`, shown by `knit()` |
 | `cast_bunting.glb` | Bunting Okafor-Lund in the cute look: patched top hat, striped waistcoat, brass speaking horn | Built by `tools/voxgen/cast465_bunting.py`. She holds the horn in `arm_r`, the hand the game puts it in, so she is the mirror of her picture |
 | `cast_ferro.glb` | Ferro of the Groundfall camp: red overalls, a laugh, a spanner, everybody's washing on his back | Built by `tools/voxgen/cast466_ferro.py`, on `cast466_kit.py`. The sack is `torso__LaundryBag`, the spanner `arm_l__Spanner`. |
+| `cast_tamsin.glb` | Tamsin of the Groundfall camp: a head of twisted locks, a yellow jacket, a clipboard hugged to her chest | Built by `tools/voxgen/cast466_tamsin.py`. The board is `torso__Clipboard`; her arms are folded over it, so the figure leaves them still. |
 
 ## Upgrade visuals
 

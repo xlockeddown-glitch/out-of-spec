@@ -181,7 +181,7 @@ def leg(s):
 
 def sack():
     """Everybody's washing, bent over his right shoulder: patched canvas, roped at the neck."""
-    c, neck, top = A([.195, .690, .345]), A([.262, .985, .310]), A([.292, 1.085, .292])
+    c, neck, top = A([.245, .690, .345]), A([.305, .985, .310]), A([.335, 1.085, .292])
     body = blend(.10, egg(c, (.262, .262, .215)), egg(c + [.01, -.09, .01], (.262, .200, .222)), limb([c + [.03, .16, -.01], neck], [.150, .050]))
     up = unit(top - neck)
     x = unit(np.cross(up, Z))
