@@ -41,10 +41,11 @@ func _ready() -> void:
 	box.name = "Box"
 	box.position = BOX_AT
 	add_child(box)
-	SpiderDish._box(box, STAND, Vector3(0.0, STAND.y / 2.0, 0.0), WOOD)
-	SpiderDish._box(box, Vector3(TUB.x - 0.02, 0.07, TUB.z - 0.02), Vector3(0.0, STAND.y + 0.045, 0.0), BRAN)
+	var stand: MeshInstance3D = SpiderDish._box(box, STAND, Vector3(0.0, STAND.y / 2.0, 0.0), WOOD)
+	var bran: MeshInstance3D = SpiderDish._box(box, Vector3(TUB.x - 0.02, 0.07, TUB.z - 0.02), Vector3(0.0, STAND.y + 0.045, 0.0), BRAN)
 	var tub: MeshInstance3D = SpiderDish._box(box, TUB, Vector3(0.0, STAND.y + TUB.y / 2.0, 0.0), Color(0.85, 0.93, 0.95, 0.22))
 	(tub.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	DomePropArt.hang(box, "feeder", [stand, bran, tub])
 	for i: int in 4:
 		var one: Node3D = SpiderDish.roach()
 		one.scale = Vector3.ONE * 0.1
@@ -74,6 +75,9 @@ func _ready() -> void:
 	SpiderDish._box(tap, Vector3(0.05, 0.05, 0.18), Vector3(0.0, 0.87, -0.05), METAL)
 	SpiderDish._box(tap, Vector3(0.05, 0.07, 0.05), Vector3(0.0, 0.83, 0.03), METAL)
 	SpiderDish._box(tap, Vector3(0.14, 0.03, 0.03), Vector3(0.0, 0.92, -0.12), ScopeTheme.TERRA)
+	var old_tap: Array[Node3D] = []
+	old_tap.assign(tap.get_children())
+	DomePropArt.hang(tap, "water_tap", old_tap)
 	_tap_sign = _sign(tap)
 	tap_click = _click(tap, "SpiderTapClick", Vector3(0.36, 0.95, 0.36))
 	tap_click.hint = SpiderCare.line("tap_hint")

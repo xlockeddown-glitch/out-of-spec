@@ -1,0 +1,100 @@
+{
+  "_note": "[PLACEHOLDER] Pucker Lake (slice 481): the eight stages of the acid bowl, its beach sign, and Odile Brack's stage lines. Read by scripts/quest/pucker_case.gd and scripts/world/pucker_look.gd.",
+  "not_host": "[PLACEHOLDER] Only the host can do that.",
+  "not_now": "[PLACEHOLDER] Odile has nothing to say about that right now.",
+  "too_far": "[PLACEHOLDER] Odile is by her chair at Pucker Lake. Walk up to her.",
+  "players_only": "[PLACEHOLDER] Only players can talk to characters.",
+  "bad_job": "[PLACEHOLDER] That job is not known here.",
+  "sign_words": "NO DIVING. NO RUNNING. NO SWIMMING. WELCOME.",
+  "meet_line": "[PLACEHOLDER] Odile Brack. Eleven years on this chair, and not one drowning. That's The Commodore along the shore. He says you're late.",
+  "stages": [
+    {
+      "stage": 0,
+      "shallow": "#d94d1a",
+      "deep": "#9f1d0f",
+      "alpha_shallow": 0.50,
+      "alpha_deep": 0.68,
+      "bed_color": "#7a2c1c",
+      "board": "SOUR",
+      "features": [],
+      "odile_line": "[PLACEHOLDER] Eleven years. Not one drowning. I put it down to vigilance. Watch your step on the shelf, please."
+    },
+    {
+      "stage": 1,
+      "shallow": "#d94d1a",
+      "deep": "#9f1d0f",
+      "alpha_shallow": 0.50,
+      "alpha_deep": 0.68,
+      "bed_color": "#7a2c1c",
+      "board": "SOUR",
+      "features": ["float_line", "lantern", "radio"],
+      "odile_line": "[PLACEHOLDER] Floats are out across the bay. Radio's on for the weather, though the weather here is mostly red."
+    },
+    {
+      "stage": 2,
+      "shallow": "#e67c22",
+      "deep": "#b5480e",
+      "alpha_shallow": 0.48,
+      "alpha_deep": 0.66,
+      "bed_color": "#854424",
+      "board": "LESS SOUR",
+      "features": ["float_line", "lantern", "radio", "blue_fan", "settling_pan"],
+      "odile_line": "[PLACEHOLDER] Settling pan's in at the headwall, and there's a blue fan by the north mouth. Neither one is a seat."
+    },
+    {
+      "stage": 3,
+      "shallow": "#e69e28",
+      "deep": "#b86b12",
+      "alpha_shallow": 0.46,
+      "alpha_deep": 0.64,
+      "bed_color": "#8b5e2e",
+      "board": "LESS SOUR",
+      "features": ["float_line", "lantern", "radio", "blue_fan", "settling_pan", "reeds", "drum"],
+      "odile_line": "[PLACEHOLDER] First reeds are up, and the drum's turning on the west trickle. The Commodore says it's amber today."
+    },
+    {
+      "stage": 4,
+      "shallow": "#ebbc3a",
+      "deep": "#8f6214",
+      "alpha_shallow": 0.44,
+      "alpha_deep": 0.64,
+      "bed_color": "#94743c",
+      "board": "LESS SOUR",
+      "features": ["float_line", "lantern", "radio", "blue_fan", "settling_pan", "reeds", "drum", "raft", "buoys", "cattails"],
+      "odile_line": "[PLACEHOLDER] Five buoys out and the raft's moored. Nobody's to dive off the raft. That's posted."
+    },
+    {
+      "stage": 5,
+      "shallow": "#72c9c2",
+      "deep": "#4ba39c",
+      "alpha_shallow": 0.84,
+      "alpha_deep": 0.92,
+      "bed_color": "#8ca69c",
+      "board": "CLOUDY",
+      "features": ["float_line", "lantern", "radio", "blue_fan", "settling_pan", "reeds", "drum", "raft", "buoys", "cattails", "fluff", "refuge"],
+      "odile_line": "[PLACEHOLDER] Cloudy from end to end, and the west refuge is still red inside its floats. Keep behind the line."
+    },
+    {
+      "stage": 6,
+      "shallow": "#48a89c",
+      "deep": "#256e73",
+      "alpha_shallow": 0.48,
+      "alpha_deep": 0.72,
+      "bed_color": "#a2a87e",
+      "board": "CLOUDY",
+      "features": ["float_line", "lantern", "radio", "blue_fan", "settling_pan", "reeds", "drum", "raft", "buoys", "cattails", "fluff", "refuge", "lilies", "moss", "fan"],
+      "odile_line": "[PLACEHOLDER] Clearing by the hour. Lilies on the water, moss on the wall, and that fan's turning at last."
+    },
+    {
+      "stage": 7,
+      "shallow": "#1496ea",
+      "deep": "#0040c0",
+      "alpha_shallow": 0.34,
+      "alpha_deep": 0.68,
+      "bed_color": "#c2c2a0",
+      "board": "OPEN",
+      "features": ["float_line", "lantern", "radio", "blue_fan", "settling_pan", "reeds", "drum", "raft", "buoys", "cattails", "refuge", "lilies", "moss", "fan", "flowers", "dock", "umbrellas"],
+      "odile_line": "[PLACEHOLDER] Clear to the sand. Dock's open, umbrellas up. Eleven years, and not a soul in the deep end."
+    }
+  ]
+}

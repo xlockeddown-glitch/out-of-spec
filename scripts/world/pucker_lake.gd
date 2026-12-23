@@ -249,10 +249,17 @@ static func _build_caps() -> void:
 		edge = next
 
 
+var view: Node3D = null
+var odile: NpcFigure = null
+
+
 func _ready() -> void:
 	if not Terrain.pucker_cut:
 		return
-	Look.add_to(self, RiverLook.soft())
+	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state))
+	view = get_node_or_null("PuckerView") as Node3D
+	if view != null:
+		odile = view.get("odile") as NpcFigure
 	for box: Rect2 in blocks():
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(box.size.x, Ford.BLOCK_BELOW_M + Ford.BLOCK_ABOVE_M, box.size.y)
@@ -266,3 +273,30 @@ func _ready() -> void:
 		var middle: Vector2 = box.get_center()
 		body.position = Vector3(middle.x, WATER_LEVEL_M + (Ford.BLOCK_ABOVE_M - Ford.BLOCK_BELOW_M) * 0.5, middle.y)
 		add_child(body, true)
+	GameState.pucker_changed.connect(_on_pucker_changed)
+	GameState.farm_loaded.connect(_on_farm_loaded)
+	GameState.npc_moods_changed.connect(_refresh_mood)
+	_refresh_mood()
+
+
+func _refresh_mood() -> void:
+	if odile != null:
+		odile.set_mood(NpcTalk.mood_of(PuckerCase.NPC))
+
+
+func _on_farm_loaded() -> void:
+	if view != null:
+		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), false)
+
+
+func _on_pucker_changed() -> void:
+	if view != null:
+		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), _local_player_near())
+
+
+func _local_player_near() -> bool:
+	var standing: Variant = GameState.standing_at(GameState.local_player_id)
+	if not standing is Vector3:
+		return false
+	var at := Vector2((standing as Vector3).x, (standing as Vector3).z)
+	return is_near(Terrain.cell_at(at)) or at.distance_to(CENTER) <= Look.NEAR_M

@@ -1,0 +1,157 @@
+class_name DomePropArt
+extends RefCounted
+## Modelled furniture for the dome, in the cute look: assets/voxels_cute/prop_<id>.glb, made by
+## tools/voxgen/prop497_dome.py. The classic look keeps its boxes, and so does a prop whose
+## model can't be read.
+##
+## The old build stays in the tree under its own name, size and `visible`; it only stops being
+## drawn. The art hangs on it, or beside it, as one still mesh, so whatever hides, moves or asks
+## about the old piece goes on working.
+
+const ART: StringName = &"Art"
+const CABLE: StringName = &"Cable"
+## The three hanging lamps, in the room's meters: where the old shades were, and their cable tops.
+const LAMPS: Array[Vector3] = [Vector3(-2.9, 3.6, 0.1), Vector3(0.1, 3.6, -0.9), Vector3(3.1, 3.6, 0.1)]
+const CABLE_TOPS: Array[float] = [5.06, 5.56, 5.0]
+const LAMP_TOP_M: float = 0.6
+## Against the back wall, 0.3 m behind this point.
+const AIRLOCK_AT := Vector3(0.0, 0.0, -3.7)
+
+## Where the models are read from; a test points it elsewhere to see the boxes stay.
+static var folder: String = "res://assets/voxels_cute/"
+## Path -> part name -> mesh. As long as the list of props at most.
+static var _read_parts: Dictionary[String, Dictionary] = {}
+## Finish name -> the one material every prop uses for it.
+static var _finishes: Dictionary[String, StandardMaterial3D] = {}
+
+
+## Hangs prop `id` on `parent` in place of `old`, `turn` radians about, its floor at `at`.
+## False, with nothing changed, in the classic look or without a model to draw.
+static func hang(parent: Node3D, id: String, old: Array[Node3D], turn: float = 0.0, at: Vector3 = Vector3.ZERO) -> bool:
+	var body: Mesh = mesh(id)
+	if body == null:
+		return false
+	for node: Node3D in old:
+		_stop_drawing(node)
+	_add(parent, ART, body, turn, at)
+	return true
+
+
+## The mesh of one part of a prop, or null when the boxes should stay.
+static func mesh(id: String, part: String = "body") -> Mesh:
+	if not CuteLook.enabled():
+		return null
+	var path: String = folder + "prop_%s.glb" % id
+	if not _read_parts.has(path):
+		var scene: PackedScene = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if scene == null:
+			return null
+		_read_parts[path] = _parts_of(scene)
+	return _read_parts[path].get(part) as Mesh
+
+
+## The dome's fixed furniture: its benches and cart, the stands under the tanks, the airlock
+## and the lamps. `dome` is the dome's scene, its models loaded.
+static func dress(dome: Node3D) -> void:
+	_dress_slot(dome.get_node_or_null(^"LeftBenchModel") as ModelSlot, "terrarium_bench", 0.0)
+	_dress_slot(dome.get_node_or_null(^"RightBenchModel") as ModelSlot, "calibration_bench", PI)
+	_dress_slot(dome.get_node_or_null(^"EnvChamberCartModel") as ModelSlot, "chamber_cart", PI)
+	for stand_name: String in ["SentinelStand", "SpinnerStand", "TerracottaStand", "SilkSpinnerStand", "CrystalWeaverStand"]:
+		var stand := dome.get_node_or_null(stand_name) as CSGBox3D
+		if stand != null:
+			hang(stand, "tank_stand", [stand], 0.0, Vector3.DOWN * stand.size.y / 2.0)
+	var room := dome.get_node_or_null(^"Room/RoomModel") as Node3D
+	if room == null:
+		return
+	_dress_airlock(room)
+	_dress_lamps(room)
+
+
+static func _dress_slot(slot: ModelSlot, id: String, turn: float) -> void:
+	if slot == null or not slot.has_model():
+		return
+	var old: Array[Node3D] = []
+	for piece: Node in slot.find_children("*", "MeshInstance3D", true, false):
+		old.append(piece as Node3D)
+	hang(slot, id, old, turn)
+
+
+static func _dress_airlock(room: Node3D) -> void:
+	var door := room.find_child("airlock", true, false) as Node3D
+	var ring := room.find_child("emit_airlock_ring", true, false) as Node3D
+	if door != null and ring != null and mesh("airlock") != null:
+		hang(_holder(room, &"AirlockArt", AIRLOCK_AT), "airlock", [door, ring])
+
+
+static func _dress_lamps(room: Node3D) -> void:
+	var caps := room.find_child("lamps", true, false) as Node3D
+	var lit := room.find_child("emit_lamps", true, false) as Node3D
+	var cable: Mesh = mesh("dome_lamp", "cable")
+	if caps == null or lit == null or cable == null or mesh("dome_lamp") == null:
+		return
+	for i: int in LAMPS.size():
+		var lamp: Node3D = _holder(room, StringName("LampArt%d" % (i + 1)), LAMPS[i])
+		hang(lamp, "dome_lamp", [caps, lit])
+		var line: MeshInstance3D = _add(lamp, CABLE, cable, 0.0, Vector3.UP * (LAMP_TOP_M - 0.01))
+		line.scale.y = CABLE_TOPS[i] - LAMPS[i].y - LAMP_TOP_M + 0.01
+
+
+## A place for art that belongs to no single old node. Only made when there is art to hang.
+static func _holder(parent: Node3D, called: StringName, at: Vector3) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = called
+	holder.position = at
+	parent.add_child(holder)
+	return holder
+
+
+static func _add(parent: Node3D, called: StringName, shape: Mesh, turn: float, at: Vector3) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.name = called
+	piece.mesh = shape
+	piece.rotation.y = turn
+	piece.position = at
+	parent.add_child(piece)
+	return piece
+
+
+## Off every layer and without a shadow, but still there for whoever asks for it by name.
+static func _stop_drawing(node: Node3D) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).layers = 0
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _parts_of(scene: PackedScene) -> Dictionary:
+	var found: Dictionary = {}
+	var model: Node = scene.instantiate()
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var piece := node as MeshInstance3D
+		for surface: int in piece.mesh.get_surface_count():
+			var read := piece.mesh.surface_get_material(surface) as StandardMaterial3D
+			if read != null:
+				piece.mesh.surface_set_material(surface, _finish(read))
+		found[String(piece.name)] = piece.mesh
+	model.free()
+	return found
+
+
+## One material per finish, colored by the meshes' own vertices.
+static func _finish(read: StandardMaterial3D) -> StandardMaterial3D:
+	var called: String = read.resource_name
+	if not _finishes.has(called):
+		read.vertex_color_use_as_albedo = true
+		read.vertex_color_is_srgb = true
+		match called:
+			"glow":
+				# Lit glass keeps its own color; a shared glow would wash it to white.
+				read.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			"metal":
+				read.metallic = 0.35
+				OperatorArt.edged(read)
+			"glass", "water":
+				read.metallic_specular = 0.6
+			_:
+				OperatorArt.edged(read)
+		_finishes[called] = read
+	return _finishes[called]

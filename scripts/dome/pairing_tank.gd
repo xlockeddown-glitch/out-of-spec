@@ -74,6 +74,7 @@ func _ready() -> void:
 	wood.albedo_color = Color(0.3, 0.16, 0.09)
 	stand.material = wood
 	add_child(stand)
+	DomePropArt.hang(stand, "pairing_cabinet", [stand], 0.0, Vector3.DOWN * STAND_SIZE.y / 2.0)
 	_tank.name = "TankModel"
 	_tank.model_path = TANK_MODEL
 	_tank.model_scale = TANK_SCALE

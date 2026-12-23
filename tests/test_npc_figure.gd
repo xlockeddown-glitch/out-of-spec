@@ -13,7 +13,7 @@ class StandIn extends Node3D:
 
 
 func test_different_silhouettes() -> String:
-	var parts := {"bram": "PipeWrench", "lin": "SpecimenSatchel", "kestrel": "TraderPack", "tibby": "Teacup", "roz": "SunHat", "rill": "HoseCoil", "ondine": "Pencils", "nana": "Goggles", "bunting": "Megaphone", "fizz": "StarredBox", "otto": "Thermometer", "pru": "Kerning"}
+	var parts := {"bram": "PipeWrench", "lin": "SpecimenSatchel", "kestrel": "TraderPack", "tibby": "Teacup", "roz": "SunHat", "rill": "HoseCoil", "ondine": "Pencils", "nana": "Goggles", "bunting": "Megaphone", "fizz": "StarredBox", "otto": "Thermometer", "pru": "Kerning", "odile": "Whistle"}
 	var sizes: Dictionary = {}
 	var heights: Dictionary = {}
 	for id: String in NpcFigure.IDS:

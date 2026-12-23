@@ -1102,32 +1102,39 @@ func _build_floor_and_walls() -> void:
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
 	var wall_mat: Material = _mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
-	var chasm_color := Color(0.05, 0.03, 0.03)
+	# The cute look lays floor, walls, water and rubble as a few merged meshes (slice 469); the bodies are the same.
+	var merged: bool = CuteLook.enabled()
+	if merged:
+		CrawlGround.lay(_root, area, _vents.grate)
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
 			var at: Vector3 = area.cell_to_world(cell)
 			if area.char_at(cell) == WalkArea.WALL:
 				if _touches_floor(cell):
-					if area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID]:  # These have their own cutaway walls (slices 376, 420, 422 and 462).
+					if not merged and area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID]:  # These have their own cutaway walls (slices 376, 420, 422 and 462).
 						_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 				continue
-			# A room's own floor colour (slice 324), else its level's tint (slice 323), else the plain floor.
-			var room: Dictionary = area.room_at(cell)
-			var level: int = area.level_of(cell)
-			var base: Color = area.levels[level]["tint"] if level >= 0 else area.look.get("floor", area.theme.get("floor", FLOOR_COLOR))
-			if area.char_at(cell) == WalkArea.LEDGE:
-				base = chasm_color
-			var floor_mat: Material = _vents.floor_mat(area, cell, _mat(room.get("floor", base)))
-			_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
+			if not merged:
+				# A room's own floor colour (slice 324), else its level's tint (slice 323), else the plain floor.
+				var room: Dictionary = area.room_at(cell)
+				var level: int = area.level_of(cell)
+				var base: Color = area.levels[level]["tint"] if level >= 0 else area.look.get("floor", area.theme.get("floor", FLOOR_COLOR))
+				if area.char_at(cell) == WalkArea.LEDGE:
+					base = CrawlGround.CHASM
+				var floor_mat: Material = _vents.floor_mat(area, cell, _mat(room.get("floor", base)))
+				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, 0.1, WalkArea.CELL_M)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
 			if area.char_at(cell) == WalkArea.RUBBLE:
 				# A collapse: a heap of slabs, solid as a wall.
-				var rubble: Material = _mat(RUBBLE_COLOR)
-				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.95, 0.7, WalkArea.CELL_M * 0.9)), at + Vector3(0.0, 0.35, 0.0), rubble))
-				_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.6, 1.2)), at + Vector3(0.3, 0.95, -0.2), _mat(RUBBLE_COLOR.lightened(0.15))))
+				if not merged:
+					var rubble: Material = _mat(RUBBLE_COLOR)
+					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M * 0.95, 0.7, WalkArea.CELL_M * 0.9)), at + Vector3(0.0, 0.35, 0.0), rubble))
+					_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.0, 0.6, 1.2)), at + Vector3(0.3, 0.95, -0.2), _mat(RUBBLE_COLOR.lightened(0.15))))
 				_root.add_child(_box_body("Rubble", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
-			_dress_cell(cell, at)
+			# A flood's own tile stays with its barrier, which goes when it drains.
+			if not merged or area.char_at(cell) == "F":
+				_dress_cell(cell, at)
 
 
 ## One flat material per colour.
