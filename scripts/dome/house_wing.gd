@@ -773,7 +773,9 @@ func _turn_look(look: Node3D, piece_id: String, rot: int) -> void:
 ## A piece's name, or what it holds.
 func _title(row: Dictionary, extra: Dictionary) -> String:
 	if extra.has("species"):
-		return "Fish trophy: %s, %s cm, %s kg, %d stars" % [extra["species"], extra.get("length_cm", 0), extra.get("weight_kg", 0), int(extra.get("stars", 0))]
+		var kg: float = float(extra.get("weight_kg", 0))
+		var weight: String = Fishing.weight_text(str(extra["species"]), kg) if Fishing.in_grams(str(extra["species"]), kg) else "%s kg" % extra.get("weight_kg", 0)
+		return "Fish trophy: %s, %s cm, %s, %d stars" % [extra["species"], extra.get("length_cm", 0), weight, int(extra.get("stars", 0))]
 	if extra.has("dish"):
 		return "Dish: %s" % Cooking.dish_name(str(extra["dish"]))
 	return str(row.get("name", row["id"]))

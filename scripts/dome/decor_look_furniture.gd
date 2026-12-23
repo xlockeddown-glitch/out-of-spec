@@ -332,7 +332,7 @@ static func _trophy(root: Node3D, shapes: DecorLook.Shapes, extra: Dictionary, w
 
 ## A fish `long` metres from nose to tail: a plain one, a long thin one, or one with a shell.
 static func _fish(shapes: DecorLook.Shapes, at: Vector3, long: float, species: String) -> void:
-	var color: Color = FISH[maxi(0, Fishing.species_ids().find(StringName(species))) % FISH.size()]
+	var color: Color = FISH[maxi(0, Fishing.all_species_ids().find(StringName(species))) % FISH.size()]
 	var belly: Color = color.lightened(0.35)
 	if ["shrimp", "crayfish", "crab", "copepod", "amphipod"].any(func(word: String) -> bool: return word in species):
 		var tall: float = minf(long * 0.4, 0.26)

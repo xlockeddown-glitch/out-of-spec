@@ -16,6 +16,9 @@ const BAG_CAP: int = 40
 const QUALITY_WEIGHT: float = 0.4
 ## Slice 388: the West River's spot, and how far from its edge a line reaches [PLACEHOLDER].
 const WEST_RIVER: String = "west_river"
+const PUCKER_LAKE: String = "pucker_lake"
+## The fish that always go back. Save checks use this fixed list, not the data's `release` flag.
+const RELEASED: Array[String] = ["pucker_dace", "rustwhisker_mudminnow", "grumble_tetra", "dribble_goby", "pickle_eel"]
 const RIVER_REACH_M: float = 2.5
 ## How close to Rick a player sells to them: far enough to reach the bank by the pump house [PLACEHOLDER].
 const RICK_BUYS_M: float = 8.0
@@ -40,8 +43,21 @@ const AREA_SPOT_CELLS: Dictionary = {
 
 # --- Data ---------------------------------------------------------------------
 
+## The original catch log and its milestones exclude separate notebook pages.
 static func species_ids() -> Array[StringName]:
+	return page_ids("")
+
+
+static func all_species_ids() -> Array[StringName]:
 	return DataManager.get_ids(TABLE, "species")
+
+
+static func page_ids(page: String) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for rec: Dictionary in DataManager.get_records(TABLE, "species"):
+		if rec.get("page", "") == page:
+			out.append(StringName(rec["id"]))
+	return out
 
 
 static func species(id: String) -> Dictionary:
@@ -81,8 +97,10 @@ static func eligible(spot_id: String, level: int, water_now: Dictionary = {}) ->
 	var out: Array[String] = []
 	if level < int(spot(spot_id).get("min_level", 1)):
 		return out
-	for id: StringName in species_ids():
+	for id: StringName in all_species_ids():
 		var rec: Dictionary = species(String(id))
+		if not spot_id in (rec.get("spots", []) as Array) or level < int(rec.get("min_fishing_level", 1)):
+			continue
 		if bool(rec.get("night", false)) and not bool(water_now.get("night", true)):
 			continue
 		if bool(rec.get("lake", false)) and not bool(water_now.get("lake", true)):
@@ -91,9 +109,26 @@ static func eligible(spot_id: String, level: int, water_now: Dictionary = {}) ->
 			continue
 		if not in_season(rec, str(water_now.get("season", ""))):
 			continue
-		if spot_id in (rec.get("spots", []) as Array) and level >= level_needed(String(id), spot_id):
+		if not rec.has("bites") or _bites(rec["bites"], water_now):
 			out.append(String(id))
 	return out
+
+
+## Each window stands on its own. Stage counts the marks already reached.
+static func _bites(windows: Array, here: Dictionary) -> bool:
+	for window: Dictionary in windows:
+		if here.has("side") and here["side"] != window["side"]:
+			continue
+		if window.get("mouth", false) and not here.get("mouth", true):
+			continue
+		if here.has("stage"):
+			var stage: int = int(here["stage"])
+			if window.has("from_mark") and stage < PuckerCase.QUEST_MARKS.find(window["from_mark"]) + 1:
+				continue
+			if window.has("until_mark") and stage >= PuckerCase.QUEST_MARKS.find(window["until_mark"]) + 1:
+				continue
+		return true
+	return false
 
 
 ## Whether a species' record bites in `season` ("" is any season). One with no seasons always does.
@@ -163,9 +198,12 @@ static func grade_stars(size_pos: float, quality: float) -> int:
 
 
 ## Credits for a fish: base value x size factor x star multiplier.
-## It rises by at least 1 credit with every star, even for a cheap fish.
+## Kept fish rise by at least 1 credit with every star.
 static func value_of(species_id: String, size_pos: float, stars: int) -> int:
-	var base: float = float(species(species_id).get("value", 1)) * size_factor(size_pos)
+	var rec: Dictionary = species(species_id)
+	if rec.get("release", false):
+		return 0
+	var base: float = float(rec.get("value", 1)) * size_factor(size_pos)
 	var value: int = maxi(1, roundi(base * star_multiplier(1)))
 	for star: int in range(2, clampi(stars, 1, MAX_STARS) + 1):
 		value = maxi(roundi(base * star_multiplier(star)), value + 1)
@@ -196,6 +234,18 @@ static func roll_catch(species_id: String, quality: float, level: int, rng: Rand
 	}
 
 
+## Whether this weight reads in grams: only the small fish of Pucker Lake.
+static func in_grams(species_id: String, kg: float) -> bool:
+	return species(species_id).get("page", "") == "pucker" and kg < 0.1
+
+
+## A fish's weight for the screen, never "0.00 kg" for a small lake fish.
+static func weight_text(species_id: String, kg: float) -> String:
+	if in_grams(species_id, kg):
+		return "%s g" % SP811.integer(maxi(1, roundi(kg * 1000.0)))
+	return "%s kg" % SP811.number(kg, 2)
+
+
 # --- Host: bite and reel ---------------------------------------------------------
 
 ## Whether a point on the farm is close enough to the West River to fish it.
@@ -203,22 +253,48 @@ static func by_river(at: Vector2) -> bool:
 	return WestRiver.shore_m(at) <= RIVER_REACH_M
 
 
-## Host: the hour, the water where `player` stands and today's weather: { night, lake, season, storm }.
+static func by_pucker(at: Vector2) -> bool:
+	return PuckerLake.shore_m(at) <= RIVER_REACH_M
+
+
+## Host: the hour, the water where `player` stands and today's weather.
 static func water(gs: Node, player: String, spot_id: String) -> Dictionary:
 	var dawn: float = DataManager.get_number(&"day_night", "dawn_hour", 4.5)
 	var dusk: float = DataManager.get_number(&"day_night", "dusk_hour", 19.5)
-	var at: Variant = gs.standing_at(player) if spot_id == WEST_RIVER else null
-	return {
+	var at: Variant = gs.standing_at(player) if spot_id in [WEST_RIVER, PUCKER_LAKE] else null
+	var bank := Vector2(at.x, at.z) if at is Vector3 else Vector2.ZERO
+	var here: Dictionary = {
 		"night": LabExterior.is_night(GameClock.get_hour(), dawn, dusk),
-		"lake": at is Vector3 and WestRiver.is_lake(Vector2((at as Vector3).x, (at as Vector3).z)),
+		"lake": spot_id == WEST_RIVER and at is Vector3 and WestRiver.is_lake(bank),
 		"season": season_now(),
 		"storm": storm_now(gs),
 	}
+	if spot_id == PUCKER_LAKE:
+		var stage: int = PuckerCase.stage(gs.pucker_state)
+		here["stage"] = stage
+		here["side"] = PuckerLake.side_at(bank, stage) if at is Vector3 else "open"
+		here["mouth"] = at is Vector3 and PuckerLake.at_mouth(bank)
+	return here
 
 
-## What the fishing panel says of the river today, or "" at any other water: "Winter water. Dust storm."
+## What the fishing panel says of the river or Pucker Lake today. [PLACEHOLDER] words.
 ## Next to Rick, their line for it follows. It names no fish, so a guest may read it too.
 static func water_text(gs: Node, player: String, spot_id: String) -> String:
+	if spot_id == PUCKER_LAKE:
+		var here: Dictionary = water(gs, player, spot_id)
+		if here["side"] == "refuge":
+			return "Inside the floats. Still red, still sour."
+		match here["stage"]:
+			0, 1:
+				return "Open water. Sour."
+			2, 3, 4:
+				return "Open water. Less sour."
+			5:
+				return "Open water. Cloudy."
+			6:
+				return "Open water. Clear at the mouth." if here["mouth"] else "Open water. Clearing."
+			7:
+				return "Open water. Clear to the bottom."
 	if spot_id != WEST_RIVER:
 		return ""
 	var season: String = season_now()
@@ -247,7 +323,7 @@ static func when_text(species_id: String) -> String:
 
 ## Whether `player` is at the water of `spot_id`: in the crawl that has it, in the dome
 ## for the tank, on the farm for the Frost Flats pool (as WalkPuzzles.AREA_ACTIONS checks
-## the area), or by the river's edge for the West River.
+## the area), or on the bank of the West River or Pucker Lake.
 static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 	var areas: Array = spot(spot_id).get("areas", [])
 	if not areas.is_empty():
@@ -258,10 +334,13 @@ static func at_spot(gs: Node, player: String, spot_id: String) -> bool:
 	var place: String = ZonePresence.DOME if spot_id == "farm_tank" else ZonePresence.FARM
 	if gs.place_of(player) != place or gs._walkers().is_in_area(player):
 		return false
-	if spot_id != WEST_RIVER:
+	if spot_id not in [WEST_RIVER, PUCKER_LAKE]:
 		return true
 	var at: Variant = gs.standing_at(player)
-	return at is Vector3 and by_river(Vector2((at as Vector3).x, (at as Vector3).z))
+	if not at is Vector3:
+		return false
+	var bank := Vector2(at.x, at.z)
+	return by_pucker(bank) if spot_id == PUCKER_LAKE else by_river(bank)
 
 
 ## What a client may know of a bite before the reel: not the species.
@@ -323,7 +402,11 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	got["name"] = str(species(species_id).get("name", species_id))
 	# The guest keeps its own copy of the log entry and the bag of this species.
 	got["log"] = log_entry(gs, player, species_id).duplicate()
-	got["bag"] = ((gs.fish_bags.get(player, {}) as Dictionary).get(species_id, []) as Array).duplicate(true)
+	if species(species_id).get("release", false):
+		got["released"] = true
+		got["bag"] = []
+	else:
+		got["bag"] = ((gs.fish_bags.get(player, {}) as Dictionary).get(species_id, []) as Array).duplicate(true)
 	return got
 
 
@@ -333,7 +416,8 @@ static func apply_reply(gs: Node, player: String, got: Dictionary) -> void:
 	if not bool(got.get("ok", false)) or species(id).is_empty() or not got.get("log") is Dictionary or not got.get("bag") is Array:
 		return
 	_log_of(gs, player)[id] = got["log"]
-	(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]
+	if not got.get("released", false):
+		(gs.fish_bags.get_or_add(player, {}) as Dictionary)[id] = got["bag"]
 
 
 ## The xp_sources a catch earns (only ones that exist in skills.json). Call after record_catch.
@@ -368,7 +452,7 @@ static func xp_sources_for(gs: Node, player: String, got: Dictionary, spot_id: S
 		wanted.append("fish_big_one")
 	if float(got["size_pos"]) >= 0.98:
 		wanted.append("fish_record_size")
-	if is_new:
+	if is_new and not species(id).has("page"):
 		var found: int = species_found(gs, player)
 		var total: int = species_ids().size()
 		for source: String in MILESTONES:
@@ -434,7 +518,7 @@ static func legendaries_found(gs: Node, player: String) -> int:
 	return n
 
 
-## Adds a catch to the player's bag and log. Returns true if the species is new to them.
+## Logs a catch and bags it if kept. Returns true if the species is new to this player.
 static func record_catch(gs: Node, player: String, got: Dictionary) -> bool:
 	var id: String = str(got["species"])
 	var log_of: Dictionary = _log_of(gs, player)
@@ -445,6 +529,8 @@ static func record_catch(gs: Node, player: String, got: Dictionary) -> bool:
 	entry["best_cm"] = maxf(float(entry["best_cm"]), float(got["length_cm"]))
 	entry["best_kg"] = maxf(float(entry["best_kg"]), float(got["weight_kg"]))
 	entry["best_stars"] = maxi(int(entry["best_stars"]), int(got["stars"]))
+	if species(id).get("release", false):
+		return is_new
 	var bag: Array = ((gs.fish_bags.get_or_add(player, {}) as Dictionary).get_or_add(id, []) as Array)
 	gs.fish_next_id += 1
 	bag.append([float(got["length_cm"]), float(got["weight_kg"]), int(got["stars"]), gs.fish_next_id])
@@ -548,7 +634,12 @@ static func repeat_pct(sold: int) -> int:
 	return clampi(int(steps[clampi(sold, 0, (steps as Array).size() - 1)]), 1, 100)
 
 
-## What `player` has sold today, { species: count }. Yesterday's sales count for nothing.
+## Some species share the same daily price steps.
+static func sold_key(species_id: String) -> String:
+	return str(species(species_id).get("sold_as", species_id))
+
+
+## What `player` has sold today, { sold_key: count }. Yesterday's sales count for nothing.
 static func sold_today(gs: Node, player: String) -> Dictionary:
 	if int(gs.fish_market.get("day", -1)) != GameClock.get_day_index():
 		return {}
@@ -561,7 +652,8 @@ static func _note_sold(gs: Node, player: String, species_id: String) -> void:
 	if int(gs.fish_market.get("day", -1)) != day:
 		gs.fish_market = { "day": day, "sold": {} }
 	var mine: Dictionary = (gs.fish_market["sold"] as Dictionary).get_or_add(player, {})
-	mine[species_id] = int(mine.get(species_id, 0)) + 1
+	var key: String = sold_key(species_id)
+	mine[key] = int(mine.get(key, 0)) + 1
 
 
 ## Whether today's order may ask `player` for this kind: common or uncommon, within their
@@ -569,6 +661,8 @@ static func _note_sold(gs: Node, player: String, species_id: String) -> void:
 ## in their log, and one that waits for a dust storm is never asked for.
 static func can_be_ordered(gs: Node, player: String, species_id: String) -> bool:
 	var rec: Dictionary = species(species_id)
+	if rec.has("page"):
+		return false
 	if not str(rec.get("rarity", "")) in ["common", "uncommon"] or bool(rec.get("storm", false)) or not in_season(rec, season_now()):
 		return false
 	var level: int = gs.skill_level(SKILL, player)
@@ -645,7 +739,7 @@ static func quote(gs: Node, player: String, species_id: String, fish_id: String 
 	var hold: String = sale_hold(gs, fish_id)
 	if hold != "":
 		return _no_sale(hold)
-	var before: int = int(sold_today(gs, player).get(species_id, 0))
+	var before: int = int(sold_today(gs, player).get(sold_key(species_id), 0))
 	var order: String = todays_order(gs, player)
 	var at_rick: bool = rick_buys(gs, player)
 	var total: int = 0
@@ -685,6 +779,15 @@ static func apply_sale(gs: Node, player: String, deal: Dictionary) -> void:
 		var fish: Dictionary = take_fish(gs, player, str(id))
 		if not fish.is_empty():
 			_note_sold(gs, player, str(fish["species"]))
+
+
+## Odile counts every release, even those before the player met her.
+static func pucker_catches(gs: Node, player: String) -> int:
+	var total: int = 0
+	for id: StringName in page_ids("pucker"):
+		if species(String(id)).get("release", false):
+			total += int(log_entry(gs, player, String(id)).get("count", 0))
+	return total
 
 
 ## How many West River fish `player` has landed, of every kind.
@@ -765,6 +868,8 @@ static func saved_problem(data: Dictionary) -> String:
 			var list: Variant = (bags[player] as Dictionary)[id]
 			if not id is String or species(id).is_empty() or not list is Array or (list as Array).size() > BAG_CAP:
 				return "fish_bags has a bad species entry"
+			if id in RELEASED:
+				return "fish_bags has a released fish"
 			for fish: Variant in list as Array:
 				if not fish is Array or (fish as Array).size() != 4:
 					return "fish_bags has a bad fish"
