@@ -8,14 +8,22 @@ const TIMES := {
 	"beach": 41.0, "walk": 45.0, "fade": 48.25, "end": 49.0,
 }
 const FINISH_S: int = 252
-## Two loose arcs either side of the flat apron, leaving the western approach open.
+## So long the last line stands, whatever is pressed.
+const LAST_S: float = 1.5
+## A loose half ring round the chair, most of it on the open side toward the umbrellas. The hut
+## and the towel rack hide nobody from where the player looks, and the way to the dock stays open.
 const SAND: Array[Vector2] = [
-	Vector2(95.65, -83.6), Vector2(89.35, -83.65), Vector2(96.9, -84.05), Vector2(88.05, -83.85),
-	Vector2(96.6, -82.75), Vector2(88.75, -82.5), Vector2(97.85, -82.65), Vector2(87.15, -83.0),
+	Vector2(95.65, -83.8), Vector2(97.6, -82.2), Vector2(96.0, -82.0), Vector2(87.15, -83.0),
+	Vector2(97.3, -84.1), Vector2(96.7, -80.6), Vector2(85.9, -81.9), Vector2(99.3, -81.9),
 ]
 const BATHERS: Array[Vector2] = [
-	Vector2(88.05, -86.0), Vector2(96.15, -86.0), Vector2(90.8, -86.65), Vector2(93.2, -86.65),
+	Vector2(96.15, -86.0), Vector2(93.2, -86.65), Vector2(90.8, -86.65), Vector2(88.05, -86.0),
 ]
+## Kestrel never takes the pack off, and it holds the whole shop.
+const DRY: Array[String] = ["kestrel"]
+## Along the dock from its end to the shore, after the swim.
+const DECK_M: float = 5.6
+const UP_S: float = 0.7
 
 var view: PuckerLook.View
 var elapsed: float = 0.0
@@ -28,6 +36,7 @@ var _lesson: String
 var _beats: Array = TIMES.keys()
 var _next: int = 0
 var _start: Vector2
+var _deck: Vector3
 var _finished: bool = false
 var _was_processing: bool
 var _fading: Array[GeometryInstance3D] = []
@@ -78,8 +87,9 @@ func finish(leaving: bool = false) -> void:
 		view.odile.set_process(_was_processing)
 		view.odile.show()
 		view.commodore.show()
+	# A farm that is put away and brought back must not bring a finished scene along.
+	queue_free()
 	if not leaving:
-		queue_free()
 		get_parent().remove_child(self)
 
 
@@ -111,8 +121,13 @@ func caption_height() -> float:
 	return captions.height if captions != null and captions.visible else 0.0
 
 
+## Once to the last picture. There, after a moment to read it, E ends the scene.
 func skip() -> void:
-	if captions != null and elapsed < TIMES.walk:
+	if captions == null:
+		return
+	if elapsed >= TIMES.walk + LAST_S:
+		finish()
+	elif elapsed < TIMES.walk:
 		elapsed = TIMES.walk
 		_back_in_chair()
 		_next = _beats.find("walk")
@@ -162,6 +177,8 @@ func _picture() -> void:
 		var part: float = (elapsed - TIMES.swim) / (TIMES.sign - TIMES.swim)
 		_swim(0.25 if still else part)
 		captions.time(FINISH_S if still else floori(FINISH_S * part))
+	if not still and elapsed >= TIMES.sign and elapsed < TIMES.climb:
+		_along_dock(elapsed - TIMES.sign)
 	if not still and elapsed >= TIMES.climb and elapsed < TIMES.beach:
 		var rise: float = smoothstep(TIMES.climb, TIMES.beach, elapsed)
 		swimmer.position = _foot().lerp(view.odile.position, rise)
@@ -229,6 +246,7 @@ func _leave_chair() -> void:
 	view.odile.hide()
 	view.commodore.hide()
 	swimmer = _figure(PuckerCase.NPC)
+	_deck = deck
 	swimmer.position = deck
 	swimmer.rotation.y = _yaw(PuckerLook.RAFT_AT - _start)
 	escort = PuckerCommodore.make()
@@ -248,6 +266,18 @@ func _swim(part: float) -> void:
 	escort.rotation.y = yaw
 
 
+## Up at the end of the dock and back along it on foot, certificate and all.
+func _along_dock(spent: float) -> void:
+	if spent < UP_S:
+		swimmer.position = PuckerLook.on_water(_start).lerp(_deck, smoothstep(0.0, UP_S, spent))
+		return
+	if swimmer.speed_mps == 0.0:
+		swimmer.act("", true)
+		swimmer.speed_mps = DECK_M / (TIMES.climb - TIMES.sign - UP_S)
+		swimmer.rotation.y = _yaw(Vector2.LEFT)
+	swimmer.position = _deck + Vector3.LEFT * swimmer.speed_mps * (spent - UP_S)
+
+
 func _back_in_chair() -> void:
 	if is_instance_valid(swimmer):
 		swimmer.free()
@@ -258,11 +288,13 @@ func _back_in_chair() -> void:
 	view.odile.set_process(not GameSettings.reduced_effects())
 	view.odile.show()
 	view.commodore.show()
+	var wet: int = 0
 	for i: int in crowd.size():
 		var who := crowd[i]
 		who.set_process(not GameSettings.reduced_effects())
-		if i < BATHERS.size():
-			who.position = PuckerLook.on_water(BATHERS[i])
+		if wet < BATHERS.size() and not who.npc_id in DRY:
+			who.position = PuckerLook.on_water(BATHERS[wet])
+			wet += 1
 			who.rotation.y = -PI * 0.5
 			who.act(FigurePoses.SWIM, true)
 		else:

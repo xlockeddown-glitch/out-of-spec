@@ -173,9 +173,14 @@ func test_end_skip_and_replay_change_no_saved_byte() -> String:
 				lake.view.odile_click.clicked.emit()
 				if not lake.odile.visible or picture.captions.plate.text != "Odile: Walk, please." or picture.captions.clock.visible:
 					return "Skip did not go to the last picture."
+				lake.view.odile_click.clicked.emit()
+				if lake.opening() != picture or picture.captions.plate.text != "Odile: Walk, please.":
+					return "A second press at once took the last line away."
+				picture._process(Opening.LAST_S)
+				lake.view.odile_click.clicked.emit()
 			else:
 				picture._process(20.0)
-			picture._process(5.0)
+				picture._process(5.0)
 			var why := _restored(lake, blocked)
 			if why != "":
 				return why
@@ -286,6 +291,10 @@ func _leave_farm(farm: Node, world: World) -> String:
 	_tree().root.add_child(dome)
 	var clean: bool = lake.odile.visible and lake.view.commodore.visible and not picture.is_inside_tree() and not picture.captions.visible
 	dome.free()
+	_tree().root.add_child(farm)
+	await world._frames()
+	if lake.opening() != null or not lake.odile.visible:
+		return "The farm brought a finished picture back with it."
 	return "" if clean and RoverController.input_blocked == blocked else "The dome left Odile hidden, a caption up or the controls changed."
 
 
@@ -369,14 +378,25 @@ func test_a_full_beach_and_the_whole_swim() -> String:
 					why = _wet(picture.escort, props, home, 0.35)
 				if why != "":
 					return why
+			var dock := lake.find_child("Dock", true, false) as Node3D
+			for step: int in 20:
+				picture._process(Opening.TIMES.sign + Opening.UP_S + 0.01 + step * 0.11 - picture.elapsed)
+				var on_deck := dock.to_local(picture.swimmer.global_position)
+				if absf(on_deck.x) > 0.6 or absf(on_deck.z) > 3.05 or not is_equal_approx(picture.swimmer.global_position.y, deck.global_position.y):
+					return "Odile walked off the dock at %s." % on_deck
 			picture._process(Opening.TIMES.beach - picture.elapsed)
+			var in_water: int = 0
 			for i: int in 8:
-				if picture.crowd[i]._poses.pose != (FigurePoses.SWIM if i < 4 else FigurePoses.WAVE):
+				var swims := picture.crowd[i]._poses.pose == FigurePoses.SWIM
+				if not swims and picture.crowd[i]._poses.pose != FigurePoses.WAVE or swims and picture.crowd[i].npc_id in Opening.DRY:
 					return "The guests didn't swim and wave."
-				if i < 4:
+				if swims:
+					in_water += 1
 					why = _wet(picture.crowd[i], props, home, 0.4)
 					if why != "":
 						return why
+			if in_water != 4:
+				return "%d guests in the water." % in_water
 			picture._process(Opening.TIMES.end - picture.elapsed)
 			if _surfaces(lake.view._stage_root) != budget or _surfaces(lake, true) != before:
 				return "Opening day left extra draws behind."
