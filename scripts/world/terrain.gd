@@ -99,6 +99,7 @@ static var level_points: Dictionary[Vector2i, float] = {}
 static var _natural: PackedFloat32Array = PackedFloat32Array()
 ## Off only in tests, which check that the land beside the river is the old land.
 static var river_cut: bool = true
+## The same for the pucker's bowl (slice 480).
 static var pucker_cut: bool = true
 
 
@@ -125,12 +126,12 @@ static func natural(point: Vector2i) -> float:
 				for x: int in range(WestRiver.AREA.position.x, WestRiver.AREA.end.x + 1):
 					var slot: int = (z + HALF_M) * width + x + HALF_M
 					found[slot] = _with_river(x, z, found[slot])
-		# A small bounding box keeps the water beds out of the otherwise untouched land.
 		if pucker_cut:
-			for z: int in range(-104, -79):
-				for x: int in range(79, 105):
+			var bowl := Rect2i(PuckerLake.BOUNDS)
+			for z: int in range(bowl.position.y, bowl.end.y):
+				for x: int in range(bowl.position.x, bowl.end.x):
 					var slot: int = (z + HALF_M) * width + x + HALF_M
-					found[slot] = _with_pucker(x, z, found[slot])
+					found[slot] = PuckerLake.cut(x, z, found[slot])
 		_natural = found
 	return _natural[(clampi(point.y, -HALF_M, HALF_M) + HALF_M) * (SIZE_M + 1) + clampi(point.x, -HALF_M, HALF_M) + HALF_M]
 
@@ -148,8 +149,7 @@ static func _from_level(at: Vector2) -> float:
 
 ## Only adds, multiplies and roots, which come out alike on every PC.
 static func _work_out(x: int, z: int, half_m: int = OLD_HALF_M) -> float:
-	var ground: float = _with_river(x, z, _uncut(x, z, half_m))
-	return _with_pucker(x, z, ground)
+	return PuckerLake.cut(x, z, _with_river(x, z, _uncut(x, z, half_m)))
 
 
 ## The same before the river was cut.
@@ -159,14 +159,6 @@ static func _uncut(x: int, z: int, half_m: int = OLD_HALF_M) -> float:
 
 static func _with_river(x: int, z: int, land_m: float) -> float:
 	return roundf(WestRiver.cut(x, z, land_m) * HEIGHT_PARTS) / HEIGHT_PARTS if river_cut else land_m
-
-
-static func _with_pucker(x: int, z: int, ground_m: float) -> float:
-	if not pucker_cut:
-		return ground_m
-	if absf(x - PuckerLake.CENTER.x) > PuckerLake.RADII.x + PuckerLake.REACH_M or absf(z - PuckerLake.CENTER.y) > PuckerLake.RADII.y + PuckerLake.REACH_M:
-		return ground_m
-	return roundf(PuckerLake.cut(x, z, ground_m) * HEIGHT_PARTS) / HEIGHT_PARTS
 
 
 ## The natural ground at a point if the land were `half_m` out from the middle.
@@ -180,7 +172,7 @@ static func natural_on(point: Vector2i, half_m: int) -> float:
 	if out_m <= OLD_HALF_M:
 		return _work_out(point.x, point.y)
 	var edge := Vector2i(clampi(point.x, -OLD_HALF_M, OLD_HALF_M), clampi(point.y, -OLD_HALF_M, OLD_HALF_M))
-	return _with_pucker(point.x, point.y, _with_river(point.x, point.y, _ring(point, half_m, _uncut(edge.x, edge.y))))
+	return PuckerLake.cut(point.x, point.y, _with_river(point.x, point.y, _ring(point, half_m, _uncut(edge.x, edge.y))))
 
 
 ## A point past the old edge: eased from the old edge's height `edge_m` to the ground
@@ -233,21 +225,21 @@ static func _wash(at: Vector2, land_m: float) -> float:
 	return lerpf(land_m, cut_m, share)
 
 
-## The water's depth at a point: nothing but in the wash and the west river, where it
-## is the level less the natural ground.
+## The depth in the wash, the river or the pucker bowl, in meters.
 static func water_depth_m(at: Vector2, natural_only: bool = false) -> float:
-	if PuckerLake.depth_m(at) > 0.0:
-		var none: Dictionary[Vector2i, int] = {}
-		return maxf(PuckerLake.WATER_LEVEL_M - height(at, none, natural_only), 0.0)
+	if PuckerLake.BOUNDS.has_point(at):
+		return PuckerLake.depth_m(at)
 	if wash_out(at) >= 1.0:
 		return WestRiver.depth_m(at)
 	var none: Dictionary[Vector2i, int] = {}
 	return maxf(WASH_LEVEL_M - height(at, none, natural_only), 0.0)
 
 
-## Whether water here stops a rover or a walker: the wash's, or a dug pit's.
+## Whether water here stops a rover or walker.
 static func is_deep(at: Vector2, natural_only: bool = false) -> bool:
-	return water_depth_m(at, natural_only) >= WASH_BLOCK_M or (not natural_only and PitWater.is_deep(at)) or PuckerLake.blocks_walk(at)
+	var depth: float = water_depth_m(at, natural_only)
+	var deep: bool = depth > PuckerLake.DEEP_M if PuckerLake.BOUNDS.has_point(at) else depth >= WASH_BLOCK_M
+	return deep or (not natural_only and PitWater.is_deep(at))
 
 
 ## `at`, or a place south of it, away from the arch, where a rover turned any way is
@@ -255,8 +247,8 @@ static func is_deep(at: Vector2, natural_only: bool = false) -> bool:
 static func clear_of_deep(at: Vector2) -> Vector2:
 	if _gap_m(at) >= ROVER_HALF_WIDTH_M - 0.05:
 		return at
-	if WestRiver.shore_m(at) < ROVER_REACH_M or PuckerLake.depth_m(at) > 0.0:
-		return _out_of_water(at)
+	if WestRiver.shore_m(at) < ROVER_REACH_M or PuckerLake.shore_m(at) < ROVER_REACH_M:
+		return _out_of_river(at)
 	var out: Vector2 = at
 	while _gap_m(out) < ROVER_REACH_M + 0.1 and out.y < HALF_M:
 		out.y += 0.25
@@ -269,16 +261,7 @@ static func _out_of_river(at: Vector2) -> Vector2:
 	for ring: int in range(1, 81):
 		for way: Vector2i in neighbors(Vector2i.ZERO):
 			var out: Vector2 = at + Vector2(way).normalized() * (0.25 * ring)
-			if _gap_m(out) >= ROVER_REACH_M + 0.1 and not PuckerLake.reserved(out, ROVER_REACH_M):
-				return out
-	return at
-
-
-static func _out_of_water(at: Vector2) -> Vector2:
-	for ring: int in range(1, 81):
-		for way: Vector2i in neighbors(Vector2i.ZERO):
-			var out: Vector2 = at + Vector2(way).normalized() * (0.25 * ring)
-			if _gap_m(out) >= ROVER_REACH_M + 0.1 and not PuckerLake.reserved(out, ROVER_REACH_M):
+			if _gap_m(out) >= ROVER_REACH_M + 0.1:
 				return out
 	return at
 
@@ -408,7 +391,7 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 	var steps: int = dug.get(cell, 0)
 	if steps >= MAX_DIG_STEPS:
 		return "This is as deep as it can be dug."
-	if steps >= WestRiver.cap(cell):
+	if steps >= mini(WestRiver.cap(cell), PuckerLake.cap(cell)):
 		return "Too near the water to dig."
 	for neighbor: Vector2i in neighbors(cell):
 		if dug_steps(neighbor, dug) < steps:
@@ -583,7 +566,7 @@ static func dug_steps(cell: Vector2i, dug: Dictionary[Vector2i, int]) -> int:
 	var steps: int = dug.get(cell, 0)
 	if steps == 0:
 		return 0
-	return 0 if is_near_water(cell) else mini(steps, WestRiver.cap(cell))
+	return 0 if is_near_water(cell) else mini(steps, mini(WestRiver.cap(cell), PuckerLake.cap(cell)))
 
 
 ## The ground anywhere on the land; past its edge, the ground at the edge.

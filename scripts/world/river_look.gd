@@ -75,37 +75,6 @@ static func add_water(parent: Node3D, is_soft: bool) -> void:
 			func(at: Vector2) -> Color: return Color(fposmod(WestRiver.along_m(at), PATTERN_M), WestRiver.shore_m(at), WestRiver.current(at), shallow(at)))
 
 
-static func add_pucker_water(parent: Node3D, _is_soft: bool) -> void:
-	var water := VoxelWater.new()
-	water.name = "PuckerWater"
-	var bounds := Rect2(PuckerLake.CENTER - PuckerLake.RADII - Vector2.ONE, (PuckerLake.RADII + Vector2.ONE) * 2.0)
-	if not is_soft:
-		water.fill_levels(bounds, PuckerLake.level_m,
-			func(at: Vector2) -> float: return Terrain.height(at, {}, true),
-			func(at: Vector2) -> Color: return _pucker_tint(PuckerLake.depth_m(at)))
-		parent.add_child(water)
-		return
-	var look := StandardMaterial3D.new()
-	look.vertex_color_use_as_albedo = true
-	look.vertex_color_is_srgb = true
-	look.roughness = 0.12
-	var sheet := _grid(Rect2i(Vector2i(PuckerLake.CENTER - PuckerLake.RADII), Vector2i(PuckerLake.RADII * 2.0)), -INF, 0.0,
-		func(tool: SurfaceTool, at: Vector2, _shore: float) -> float:
-			tool.set_color(_pucker_tint(PuckerLake.depth_m(at)))
-			return PuckerLake.WATER_LEVEL_M + 0.03)
-	if sheet != null:
-		sheet.surface_set_material(0, look)
-		_drawn(parent, sheet, "PuckerSoftWater")
-	water.fill_levels(bounds, PuckerLake.level_m, func(at: Vector2) -> float: return Terrain.height(at, {}, true))
-	parent.add_child(water)
-
-
-static func _pucker_tint(depth: float) -> Color:
-	var transparent := Color("#d44120")
-	transparent.a = 0.84
-	return transparent.lerp(Color("#94230f"), clampf(depth / PuckerLake.DEPTH_M, 0.0, 1.0)).srgb_to_linear()
-
-
 ## The river's drawn tiles, kept: the river is the same on every farm, digging or not.
 static var _tiles: Dictionary[String, ArrayMesh] = {}
 

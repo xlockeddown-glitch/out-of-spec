@@ -94,7 +94,7 @@ static func clear_of_deep_water(at: Vector2) -> Vector2:
 		var best_gap: float = -1.0
 		for way: int in FREE_WAYS:
 			var spot: Vector2 = at + Vector2.from_angle(TAU * way / FREE_WAYS) * radius
-			if _is_free(spot) and not PuckerLake.reserved(spot, FREE_M) and _water_gap_m(spot) > best_gap:
+			if _is_free(spot) and _water_gap_m(spot) > best_gap:
 				best = spot
 				best_gap = _water_gap_m(spot)
 		if best_gap >= 0.0:
@@ -109,7 +109,7 @@ static func _water_gap_m(at: Vector2) -> float:
 
 
 static func _is_stuck(at: Vector2) -> bool:
-	return Terrain.is_deep(at) or PuckerLake.blocks_walk(at) or _water_gap_m(at) < INSIDE_M
+	return Terrain.is_deep(at) or _water_gap_m(at) < INSIDE_M
 
 
 static func _is_free(at: Vector2) -> bool:

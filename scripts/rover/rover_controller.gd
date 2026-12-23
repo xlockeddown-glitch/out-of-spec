@@ -315,10 +315,7 @@ static func _touches_pit_water(at: Vector2, heading: Vector2) -> bool:
 		return true
 	if is_finite(WestRiver.gap_m(at)) and PitWater.box_hits(WestRiver.blocks(), at, heading, half):
 		return true
-	for box: Rect2 in PuckerLake.blocks():
-		if PitWater.box_hits([box], at, heading, half):
-			return true
-	return false
+	return is_finite(PuckerLake.gap_m(at)) and PitWater.box_hits(PuckerLake.blocks(), at, heading, half)
 
 
 ## Rocks, at the middle and both ends of the body.
