@@ -21,6 +21,12 @@ const JARS_H: float = 118.0
 const JAR_FONT: int = 18
 const STICK_PUSH: float = 0.6
 const STICK_REST: float = 0.3
+## Holding "One drop more": the wait before it runs, then how fast.
+const HOLD_WAIT_S: float = 0.4
+const HOLD_PER_S: float = 10.0
+const GLASS_H: float = 210.0
+## [pH, color] of the jar, from sour to past neutral.
+const PH_COLORS: Array = [[3.5, Color("#c2402f")], [4.5, Color("#e0802c")], [5.5, Color("#e2bf3c")], [7.0, Color("#55a05f")], [9.6, Color("#4a63ae")]]
 
 var _blocked_before: bool
 var _focus_before: Control
@@ -37,6 +43,15 @@ var _shown: String = ""
 ## The page the choices below belong to, and what is picked for each of its questions.
 var _page: String = ""
 var _chosen: Dictionary[String, Array] = {}
+## The jar page: the drops dripped so far live only here.
+var _jar_data: Dictionary = {}
+var _taps: int = 0
+var _drop: Button
+var _glass: Control
+var _tube_text: Label
+var _ph_text: Label
+var _holding := false
+var _next_s: float = 0.0
 
 
 static func line(key: String) -> String:
@@ -127,12 +142,20 @@ func _exit_tree() -> void:
 func close() -> void:
 	if not _closing:
 		_closing = true
+		_let_go()
 		queue_free()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if reach_problem(REACH_SLACK) != "":
 		close()
+	elif _holding:
+		_run_hold(delta)
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_let_go()
 
 
 ## A friend answered, or this player did: drawn again only when it would look different.
@@ -148,13 +171,15 @@ func _refresh() -> void:
 	var fresh: bool = _shown != "" and _shown != str(GameState.pucker_state)
 	_shown = str(GameState.pucker_state)
 	var view: Dictionary = PuckerCase.view(GameState.pucker_state)
-	if view.page == "":
+	# The view knows only the state: the next page may belong to a quest that isn't open yet.
+	if view.page == "" or not PuckerCase.bench_open(GameState):
 		close()  # that was the last page for now: the lake shows the rest
 		return
 	var turned: bool = view.page != _page
 	if turned:
 		_page = view.page
 		_chosen.clear()
+		_taps = 0
 		_message.text = ""
 	if fresh and _message.text == "" and view.hint != "" and PuckerCase.miss_costs_time(str(GameState.pucker_state.get("miss", ""))):
 		_message.text = PlayerText.glue(line("bench_took"))
@@ -163,6 +188,8 @@ func _refresh() -> void:
 	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
 	var index := _stops.find(focused)
 	var scrolled: int = _side.scroll_vertical
+	_let_go()
+	_drop = null
 	for child: Node in _side.get_children():
 		if child is HBoxContainer:
 			_side.remove_child(child)
@@ -308,10 +335,119 @@ func _questions(parent: Control, view: Dictionary) -> void:
 			if picked:
 				for look: StringName in [&"normal", &"hover", &"pressed"]:
 					button.add_theme_stylebox_override(look, ScopeTheme.box(MINT, GREEN, 5, 10, 8))
-	if view.send.text != "":
+	if not (view.jar as Dictionary).is_empty():
+		_jar(parent, view.jar)
+	if not (view.send as Dictionary).is_empty():
 		_button(_card(parent), "send", view.send.text, _send)
 	if view.hint != "":
 		_text(_card(parent, BLUSH), view.hint, BODY, RUST)
+
+
+# --- The jar: base dripped into a jar of lake, a tap at a time ---------------------
+
+func _jar(parent: Control, jar: Dictionary) -> void:
+	_jar_data = jar
+	var card := _card(parent)
+	_tube_text = _text(card, "", BODY, NAVY)
+	_glass = Control.new()
+	_glass.name = "Glass"
+	_glass.custom_minimum_size.y = GLASS_H
+	_glass.draw.connect(_draw_glass.bind(_glass))
+	card.add_child(_glass)
+	_ph_text = _text(card, "", 30, INK)
+	_drop = _button(card, "drop", line("jar_drop"), _drip)
+	# A mouse drips as it goes down, and runs while it stays down.
+	_drop.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	_drop.button_down.connect(_hold)
+	_drop.button_up.connect(_let_go)
+	_drop.focus_exited.connect(_let_go)
+	_button(card, "fresh", line("jar_fresh"), _fresh_jar)
+	_button(card, "end", line("jar_end"), _end_jar)
+	_show_jar()
+
+
+## mL of base in the jar, and what the tube reads now.
+func _used_ml() -> float:
+	return _taps * float(_jar_data.step)
+
+
+func _reading() -> float:
+	return float(_jar_data.start) + _used_ml()
+
+
+func _show_jar() -> void:
+	_tube_text.text = PlayerText.glue(line("jar_tube").format({"ml": SP811.number(_reading(), 2)}))
+	_ph_text.text = PlayerText.glue(line("jar_ph").format({"ph": SP811.number(PuckerCase.jar_ph(_used_ml()), 1)}))
+	_glass.queue_redraw()
+
+
+func _drip() -> void:
+	if _busy or _closing:
+		return
+	_taps = mini(_taps + 1, roundi(float(_jar_data.most) / float(_jar_data.step)))
+	_message.text = ""
+	_show_jar()
+
+
+func _fresh_jar() -> void:
+	if _busy or _closing:
+		return
+	_taps = 0
+	_message.text = ""
+	_show_jar()
+
+
+## The host gets only the tube's end reading.
+func _end_jar() -> void:
+	if _busy or _closing or PuckerCase.view(GameState.pucker_state).page != _page:
+		return
+	_let_go()
+	_ask(FarmCommands.request.bind(&"pucker_do", [_jar_data.job, "%.1f" % _reading()]))
+
+
+func _hold() -> void:
+	_holding = true
+	_next_s = HOLD_WAIT_S
+
+
+func _let_go() -> void:
+	_holding = false
+
+
+func _run_hold(delta: float) -> void:
+	if get_tree().paused or _busy:
+		_let_go()
+		return
+	# A long frame counts as one tap at most, so a stutter can't run past the mark.
+	_next_s -= minf(delta, 1.0 / HOLD_PER_S)
+	if _next_s <= 0.0001:
+		_next_s += 1.0 / HOLD_PER_S
+		_drip()
+
+
+func _ph_color(ph: float) -> Color:
+	for i: int in range(1, PH_COLORS.size()):
+		if ph <= PH_COLORS[i][0]:
+			var low: Array = PH_COLORS[i - 1]
+			return (low[1] as Color).lerp(PH_COLORS[i][1], clampf(inverse_lerp(low[0], PH_COLORS[i][0], ph), 0.0, 1.0))
+	return PH_COLORS[-1][1]
+
+
+## The glass tube, its level falling past a mark at each mL, and the jar under its tip.
+func _draw_glass(glass: Control) -> void:
+	var full: float = float(_jar_data.start) + float(_jar_data.most)
+	var mid: float = glass.size.x * 0.5
+	var tube := Rect2(mid - 17.0, 6.0, 34.0, 120.0)
+	var level: float = tube.position.y + tube.size.y * clampf(_reading() / full, 0.0, 1.0)
+	glass.draw_rect(Rect2(tube.position.x, level, tube.size.x, tube.end.y - level), Color("#a9cfe0"))
+	glass.draw_rect(tube, NAVY, false, 2.0)
+	for ml: int in int(full) + 1:
+		var y: float = tube.position.y + tube.size.y * ml / full
+		glass.draw_line(Vector2(tube.end.x, y), Vector2(tube.end.x + (16.0 if ml % 5 == 0 else 8.0), y), NAVY, 1.5)
+	glass.draw_line(Vector2(mid, tube.end.y), Vector2(mid, tube.end.y + 14.0), NAVY, 4.0)
+	var jar := Rect2(mid - 55.0, tube.end.y + 18.0, 110.0, GLASS_H - tube.end.y - 22.0)
+	glass.draw_rect(Rect2(jar.position.x, jar.position.y + 14.0, jar.size.x, jar.size.y - 14.0), _ph_color(PuckerCase.jar_ph(_used_ml())))
+	glass.draw_rect(jar, NAVY, false, 2.5)
 
 
 ## One press on a choice. A question that takes one swaps it; one that takes more turns it on and off.
@@ -374,6 +510,9 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _closing:
 		return
+	if _holding and event.is_action_released(&"ui_accept"):
+		_let_go()
+		return
 	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
 		return
 	if event.is_action_pressed(&"ui_cancel"):
@@ -393,6 +532,8 @@ func _input(event: InputEvent) -> void:
 		_go_to(_stops[posmod(_stops.find(focused) + direction, _stops.size())])
 	elif event.is_action_pressed(&"ui_accept") and focused in _stops and not focused.disabled:
 		focused.pressed.emit()
+		if focused == _drop:
+			_hold()
 
 
 ## A stick sends a run of events on its way out and back. Only the first one past STICK_PUSH

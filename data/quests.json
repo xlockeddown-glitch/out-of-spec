@@ -1731,6 +1731,23 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 90, "phone": "[PLACEHOLDER] Five buoys out and the raft's moored. Nobody's to dive off the raft." }
+    },
+    {
+      "id": "one_drop_at_a_time", "kind": "story", "giver": "odile", "title": "One Drop at a Time", "scope": "farm",
+      "gates": { "lab_level": 28, "quest_done": "how_much_lake" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] The Commodore wants to know what happens to him. So do I, frankly.",
+      "steps": [
+        { "id": "titrated", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, drip base into a jar of lake until it reaches pH 7.",
+          "check": "state_is", "state": "pucker_stage", "is": ["titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "dosed", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, tell her how much limestone powder the lake needs, and how sure you are.",
+          "check": "state_is", "state": "pucker_stage", "is": ["dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "refuge", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, choose where the sour fish will live for good.",
+          "check": "state_is", "state": "pucker_stage", "is": ["refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "q5", "text": "[PLACEHOLDER] Guess at Odile's chair, then go on foot to the sounding place on the east shore and send out the first half.",
+          "check": "state_is", "state": "pucker_stage", "is": ["q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 110, "phone": "[PLACEHOLDER] Half's in, and the lake's gone turquoise. The Commodore is pretending not to look." }
     }
   ],
   "keepsakes": [
