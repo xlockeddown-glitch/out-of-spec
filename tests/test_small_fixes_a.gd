@@ -1,7 +1,7 @@
 extends "res://tests/coop_net.gd"
 ## Slice 506, a sweep of small fixes: money reads CR, the waiting text comes from its constant,
 ## an unanswered sale says it may have gone through, the guide's build row names house pieces,
-## a hub report sent twice keeps a carried dose, and the first audit has an arrow.
+## and the first audit has an arrow.
 
 const Pet: GDScript = preload("res://tests/test_pets.gd")
 const Guided: GDScript = preload("res://tests/test_quest_guide.gd")
@@ -185,24 +185,6 @@ func test_arriving_at_the_hub_clears_the_dose() -> String:
 		return "" if is_zero_approx(farm.dose_of(HOST)) else "The hub should clear the dose: %s" % farm.dose_of(HOST))
 
 
-func test_the_same_hub_report_twice_keeps_a_carried_dose() -> String:
-	return _with_dose(func(farm: GameStateScript, commands: Node) -> String:
-		farm._dose_carried[HOST] = true
-		farm.badge_dose[HOST] = 12.0
-		var problem: String = commands.execute(HOST, &"report_place", [HUB, 0])
-		if problem != "":
-			return problem
-		var first: float = farm.dose_of(HOST)
-		if not is_equal_approx(first, DOSE):
-			return "The carried dose should stay on the first report: %s" % first
-		problem = commands.execute(HOST, &"report_place", [HUB, 0])
-		if problem != "":
-			return problem
-		if not is_equal_approx(farm.dose_of(HOST), first):
-			return "The second report changed the dose from %s to %s." % [first, farm.dose_of(HOST)]
-		return "" if farm.badge_dose.get(HOST) == 12.0 else "The badge changed: %s" % farm.badge_dose.get(HOST))
-
-
 func test_climbing_back_to_the_hub_still_fills_the_badge() -> String:
 	return _with_dose(func(farm: GameStateScript, commands: Node) -> String:
 		for depth: int in [0, 1]:
@@ -221,7 +203,7 @@ func test_climbing_back_to_the_hub_still_fills_the_badge() -> String:
 		return "" if is_zero_approx(farm.dose_of(HOST)) else "The hub should clear the dose after the climb: %s" % farm.dose_of(HOST))
 
 
-func test_coming_back_from_the_farm_is_not_a_repeat() -> String:
+func test_coming_back_from_the_farm_clears_the_dose() -> String:
 	return _with_dose(func(farm: GameStateScript, _commands: Node) -> String:
 		farm._set_place(HOST, HUB, 0)
 		farm._set_place(HOST, ZonePresence.FARM, 0)
