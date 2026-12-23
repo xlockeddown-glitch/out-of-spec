@@ -30,12 +30,11 @@ const PENCIL: Color = Color("#7E7667")
 const HIGHLIGHTER: Color = Color("#FFF2A0")
 const NOTE: Color = Color("#FFE98F")
 const STAMP_INK: Color = Color("#B4508C")
-const TAB_COLOURS: Array[Color] = [Color("#BFE0EE"), Color("#DEC8EC"), Color("#F9D3A8"), Color("#CFE3B4"), Color("#F7C6C0"), Color("#C9D3F2"), Color("#AEE2D8")]
+const TAB_COLOURS: Array[Color] = [Color("#BFE0EE"), Color("#AEE2D8"), Color("#DEC8EC"), Color("#F9D3A8"), Color("#CFE3B4"), Color("#F7C6C0"), Color("#C9D3F2")]
 ## The sticker beside each section's lines.
 const STICKERS: Dictionary[StringName, Array] = {
-	Notebook.FISH: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
+	Notebook.FISH: [&"fish"], Notebook.REGISTER: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
 	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house"], Notebook.BLOCKS: [&"block"],
-	Notebook.REGISTER: [&"fish"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)
 
@@ -454,11 +453,13 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	name_label.name = &"Name"
 	name_label.position = Vector2(70, -1)
 	line.add_child(name_label)
-	var text: Label = _words(row["text"], INK_SOFT if found else PENCIL, 20)
+	# The words go in last: a label that had them before it wraps keeps their one-line width.
+	var text: Label = _words("", INK_SOFT if found else PENCIL, 20)
 	text.name = &"Text"
-	text.position = Vector2(70, 31)
+	text.position = Vector2(70, 28)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_theme_constant_override(&"line_spacing", -7)
+	text.add_theme_constant_override(&"line_spacing", -10)
 	text.size = Vector2(ROW_SIZE.x - 76.0, 0)
+	text.text = row["text"]
 	line.add_child(text)
 	return line

@@ -308,8 +308,8 @@ func test_register_art_and_all_seven_tabs_fit_at_each_text_size() -> String:
 				book.free()
 				break
 			var tabs: Array[Button] = book._tab_buttons.values()
-			if tabs.size() != 7 or tabs[-1].text.to_upper() != "REGISTER":
-				problems.append("Register should be the seventh tab.")
+			if tabs.size() != 7 or tabs[1].text.to_upper() != "REGISTER" or tabs[0] != book._tab_buttons[Notebook.FISH]:
+				problems.append("Register should be the tab after Fish.")
 			for tab: Button in tabs:
 				if not book._paper.get_global_rect().encloses(tab.get_global_rect()) or tab.size.x < tab.get_combined_minimum_size().x:
 					problems.append("Tab %s does not fit at %s." % [tab.text, scale])
@@ -325,13 +325,18 @@ func test_register_art_and_all_seven_tabs_fit_at_each_text_size() -> String:
 						problems.append("The Dace should fit the sticker.")
 				elif not badge.visible:
 					problems.append("An unseen fish needs a question mark.")
-			for id: String in IDS:
-				Fishing.record_catch(GameState, ME, _fish(id))
-			book._refresh()
-			for line: Control in book._rows:
-				var words := line.get_node("Text") as Label
-				if words.get_line_count() > 2 or words.position.y + words.get_combined_minimum_size().y > line.size.y + 2.0:
-					problems.append("Card runs off the line: %s." % words.text)
+			# The hints first, then the ten cards.
+			for full: bool in [false, true]:
+				if full:
+					for id: String in IDS:
+						Fishing.record_catch(GameState, ME, _fish(id))
+					book._refresh()
+				for line: Control in book._rows:
+					var words := line.get_node("Text") as Label
+					if words.get_rect().end.x > line.size.x:
+						problems.append("Words run off the page at %s, %s wide: %s." % [scale, words.size.x, words.text])
+					if words.get_line_count() > 2 or words.position.y + words.get_combined_minimum_size().y > line.size.y + 2.0:
+						problems.append("Words run off the line at %s, %s high: %s." % [scale, words.get_combined_minimum_size().y, words.text])
 			book.close()
 			book.free()
 		root.content_scale_factor = prior

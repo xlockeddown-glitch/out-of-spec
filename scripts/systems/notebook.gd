@@ -8,21 +8,21 @@ extends RefCounted
 ## (held). Every word here is a [PLACEHOLDER].
 
 const FISH: StringName = &"fish"
+const REGISTER: StringName = &"register"
 const SPIDERS: StringName = &"tarantulas"
 const RECIPES: StringName = &"recipes"
 const ANIMALS: StringName = &"animals"
 const COLONY: StringName = &"colony"
 const BLOCKS: StringName = &"blocks"
-const REGISTER: StringName = &"register"
 ## The pages, in order: id and the words on the tab.
 const PAGES: Array[Dictionary] = [
 	{ "id": FISH, "label": "FISH" },
+	{ "id": REGISTER, "label": "REGISTER" },
 	{ "id": SPIDERS, "label": "TARANTULAS" },
 	{ "id": RECIPES, "label": "RECIPES" },
 	{ "id": ANIMALS, "label": "ANIMALS AND PETS" },
 	{ "id": COLONY, "label": "COLONY FINDS" },
 	{ "id": BLOCKS, "label": "GAUGE BLOCKS" },
-	{ "id": REGISTER, "label": "REGISTER" },
 ]
 const UNKNOWN: String = "???"
 ## Whose list a section is. In co-op some are each player's and some the whole farm's.
@@ -62,6 +62,8 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 	match page:
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
+		REGISTER:
+			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player))]
 		SPIDERS:
 			return [_section("MET AND KEPT", FARMS, _spiders(farm))]
 		RECIPES:
@@ -73,8 +75,6 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm))]
 		BLOCKS:
 			return [_section("THE %s-PIECE SET" % SP811.integer(GaugeSet.size_count()), FARMS, _blocks(farm))]
-		REGISTER:
-			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player))]
 	return []
 
 
