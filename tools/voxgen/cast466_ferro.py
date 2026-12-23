@@ -195,7 +195,7 @@ def sack():
     body = keep(.004, creased(body, folds), lambda p: (p - neck) @ up - .004)
     # Leave room for his back.
     body = cut(.02, body, grow(FORM, .026))
-    ferro.add("torso__LaundryBag", SACK, skin(body, (-.11, .38, .06), (.50, 1.06, .61), .0145, 1000), "cloth", lambda p, n: 1 - .20 * (.5 + .5 * np.sin(p[:, 1] * 38 + p[:, 0] * 11))**6)
+    ferro.add("torso__LaundryBag", SACK, skin(body, (-.06, .38, .06), (.56, 1.06, .63), .0145, 1000), "cloth", lambda p, n: 1 - .20 * (.5 + .5 * np.sin(p[:, 1] * 38 + p[:, 0] * 11))**6)
     # The mouth: a ruffle standing up out of the rope.
     a = np.arange(40) * 2 * pi / 40
     grid = []
