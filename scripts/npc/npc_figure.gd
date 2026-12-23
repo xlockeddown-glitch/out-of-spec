@@ -205,13 +205,13 @@ func advance(delta: float) -> void:
 		# The box stays up on his palm; the open hand sweeps out to the side to show it off.
 		_arms[0].rotation = Vector3(clampf(reach, -0.12, 0.3) + front * 0.08, clampf(spread - 0.04, 0.0, 0.9), 0)
 		_arms[1].rotation = Vector3(clampf(reach, -0.1, 0.12) - front * 0.05, 0, clampf(spread - 0.04, 0.0, 0.28))
-	if _cup != null:
-		# Keep the tea level through a cheer (slice 376).
-		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
 	if npc_id == "odile":
 		PuckerPeople.walk(_legs, _phase)
 	if _poses != null:
 		_poses.apply(delta, _time)
+	if _cup != null:
+		# Keep the tea level through a cheer (slice 376) and any pose.
+		_cup.basis = (_body.basis.orthonormalized() * _upper.basis * _arms[0].basis).transposed()
 
 
 ## Slice 489: takes one of FigurePoses.ALL ("sit", "whistle", "wave", "swim") and keeps it; "" ends
@@ -222,7 +222,7 @@ func act(pose: String, at_once: bool = false) -> void:
 	if _poses == null:
 		if pose == "":
 			return
-		_poses = FigurePoses.new(npc_id, _body, _upper, _head, _arms, _legs)
+		_poses = FigurePoses.new(npc_id, _body, _upper, _head, _arms, _legs, _hip_m)
 	_poses.begin(pose, at_once)
 	advance(0.0)
 

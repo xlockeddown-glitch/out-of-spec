@@ -44,13 +44,15 @@ var _legs: Array[Node3D]
 var _fores: Array[Node3D] = []
 var _shins: Array[Node3D] = []
 var _palm: Vector3
+var _hip_m: float  # how high the upper body stands without breath, step or hop
 var _body_rest: Transform3D
 var _leg_rest: Array[Vector3] = []
 var _leg_back: float = 0.0  # how far a leg reaches behind its joint: what it lies on when seated
 var _stroke: float = 0.0
 
 
-func _init(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> void:
+func _init(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D], hip_m: float) -> void:
+	_hip_m = hip_m
 	_body = body
 	_upper = upper
 	_head = head
@@ -93,12 +95,15 @@ func clear() -> void:
 
 ## After NpcFigure.advance() has posed the figure: blends this pose over that.
 func apply(delta: float, time: float) -> void:
+	var ease_left: float = delta * EASE_PER_S
 	if pose != _next:
-		amount = maxf(amount - delta * EASE_PER_S, 0.0)
+		var out: float = minf(ease_left, amount)
+		amount -= out
+		ease_left -= out
 		if amount == 0.0:
 			pose = _next
-	elif pose != "":
-		amount = minf(amount + delta * EASE_PER_S, 1.0)
+	if pose == _next and pose != "":  # What is left of a long step already eases the next pose in.
+		amount = minf(amount + ease_left, 1.0)
 	_whistle_in_mouth(pose == WHISTLE and amount > 0.7)
 	if pose == "":
 		return
@@ -111,8 +116,7 @@ func apply(delta: float, time: float) -> void:
 		WAVE:
 			_wave(much, time)
 		SWIM:
-			if not GameSettings.reduced_effects():
-				_stroke = fmod(_stroke + delta / STROKE_S, 1.0)
+			_stroke = 0.0 if GameSettings.reduced_effects() else fmod(_stroke + delta / STROKE_S, 1.0)
 			_swim(much)
 
 
@@ -155,7 +159,9 @@ func _wave(much: float, time: float) -> void:
 
 func _swim(much: float) -> void:
 	var turn := Basis(Vector3.RIGHT, SWIM_PITCH * much)
-	var chest := Vector3(0, _hip_m() + 0.25, 0)
+	# The water carries a swimmer: no breath, step or hop moves the hips.
+	_upper.position.y = lerpf(_upper.position.y, _hip_m, much)
+	var chest := Vector3(0, (_body_rest * _upper.position).y + 0.25, 0)
 	# Turned about the chest, which ends up just under the surface at the origin.
 	var place: Vector3 = chest.lerp(Vector3(0, -SWIM_DEPTH_M, 0), much) - turn * chest
 	_body.transform = Transform3D(turn, place) * _body.transform
@@ -168,15 +174,12 @@ func _swim(much: float) -> void:
 		var wide: float = 0.17 + 0.11 * sin(turned)
 		var under: float = -0.12 + 0.07 * sin(turned)
 		_hand(i, _arms[i].position + Vector3(side * wide, ahead, under), Vector3(side, 0.1, 0.3), -side * PI / 2, much)
+		_legs[i].position = _legs[i].position.lerp(_leg_rest[i], much)
 		var kick: float = 0.16 * sin(turned * 2.0 + i * PI)
 		_legs[i].rotation.x = lerpf(_legs[i].rotation.x, kick - 0.06, much)
 		_legs[i].rotation.z = side * 0.07 * much
 		if _shins[i] != null:
-			_shins[i].rotation.x = (-0.22 - 0.16 * sin(turned * 2.0 + i * PI + 1.0)) * much
-
-
-func _hip_m() -> float:
-	return (_body_rest * _upper.position).y
+			_shins[i].rotation.x = lerpf(_shins[i].rotation.x, -0.22 - 0.16 * sin(turned * 2.0 + i * PI + 1.0), much)
 
 
 ## A place given from the figure's origin, seen from the joint the arms hang on.
