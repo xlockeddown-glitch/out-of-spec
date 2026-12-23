@@ -460,8 +460,11 @@ static func jar_ph(ml: float) -> float:
 
 ## The base it takes to bring the jar to neutral.
 static func dose_ml() -> float:
+	return _ml_at_ph(_raw("end_ph"))
+
+
+static func _ml_at_ph(end: float) -> float:
 	var curve: Array = _curve()
-	var end: float = _raw("end_ph")
 	for i: int in range(1, curve.size()):
 		var low: Array = curve[i - 1]
 		var high: Array = curve[i]
@@ -759,7 +762,7 @@ static func _dose_page(out: Dictionary) -> void:
 	var rows: Array[Dictionary] = []
 	for i: int in 3:  # The three jars: one tap short of neutral, on it, and one past.
 		var to: float = start + dose_ml() + (i - 1) * _raw("tap_ml")
-		rows.append(_row(line("row_tube").format({"n": i + 1}), line("row_tube_val").format({"from": SP811.number(start, 2), "to": SP811.number(to, 2)})))
+		rows.append(_row(line("row_tube").format({"n": SP811.integer(i + 1)}), line("row_tube_val").format({"from": SP811.number(start, 2), "to": SP811.number(to, 2)})))
 	rows.append_array(_jar_rows())
 	rows.append(_row(line("row_volume"), volume_label(), line("row_sure").format({"pct": _short(_raw("doubt_volume_pct"))})))
 	rows.append(_row(line("row_acid_sure"), line("row_sure").format({"pct": _short(_raw("doubt_acid_pct"))})))
@@ -780,7 +783,17 @@ static func _dose_page(out: Dictionary) -> void:
 
 
 static func _home_page(out: Dictionary) -> void:
-	out["lead"] = line("dosed_lead")
+	# Only after the answer, show why even a good dose goes in by halves.
+	var low: float = _raw("good_low_ph")
+	var high: float = _raw("good_high_ph")
+	var words: Dictionary = {
+		"used": SP811.number(dose_ml(), 2), "acid": SP811.number(jar_acid_mmol_l(), 2), "kg": SP811.number(dose_kg(), 1),
+		"doubt": SP811.number(doubt_pct(), 1), "safe": SP811.number(doubt_pct() * _raw("safety"), 1),
+		"low": SP811.number(low, 1), "high": SP811.number(high, 1),
+		"under": SP811.integer(roundi(100.0 * (1.0 - _ml_at_ph(low) / dose_ml()))),
+		"over": SP811.integer(roundi(100.0 * (_ml_at_ph(high) / dose_ml() - 1.0))),
+	}
+	out["lead"] = line("dosed_math").format(words) + "\n" + line("dosed_margin").format(words) + "\n\n" + line("dosed_lead")
 	var choices: Array[Dictionary] = []
 	for id: String in REFUGES:
 		choices.append({"id": id, "text": line("home_" + id), "note": line("home_" + id + "_note")})
@@ -1091,10 +1104,10 @@ static func _refuge(farm: Node, value: String) -> String:
 	if value == refuge_of(farm.pucker_state):
 		return line("refuge_same")
 	if str(farm.pucker_state["mark"]) == "dosed":
-		_reach(farm, "refuge")
+		_reach(farm, "refuge", value)
 	else:
+		farm.pucker_state["refuge"] = value
 		farm.post_phone("ODILE: " + line("say_moved_" + value))
-	farm.pucker_state["refuge"] = value
 	_changed(farm)
 	return ""
 
@@ -1119,11 +1132,13 @@ static func _pour(farm: Node) -> String:
 
 ## A mark is reached: what only the one before it needed is dropped, the fish's home is kept,
 ## and Odile says so to all.
-static func _reach(farm: Node, mark: String) -> void:
-	var was: Dictionary = farm.pucker_state
-	farm.pucker_state = {"mark": mark, "day": clampi(GameClock.get_day_index(), 0, MAX_DAY)}
-	if was.has("refuge"):
-		farm.pucker_state["refuge"] = was["refuge"]
+static func _reach(farm: Node, mark: String, home: String = "") -> void:
+	if home == "":
+		home = refuge_of(farm.pucker_state)
+	var next: Dictionary = {"mark": mark, "day": clampi(GameClock.get_day_index(), 0, MAX_DAY)}
+	if home != "":
+		next["refuge"] = home
+	farm.pucker_state = next
 	var said: String = line("done_" + mark).format(_done_words())
 	if said != "":
 		farm.post_phone("ODILE: " + said)
