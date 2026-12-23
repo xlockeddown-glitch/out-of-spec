@@ -178,6 +178,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 	var paper: Dictionary = BurrowPaper.wall(farm)
 	if not paper.is_empty():
 		entries.append({ "id": "dealer_agreement", "kind": "stamp", "title": paper.title, "day": paper.day, "_order": 2, "_index": stamps.size() + 3 })
+	if ZoneSign.is_up(farm):
+		var day: int = farm.burrow_end_state["sign"]
+		entries.append({ "id": "zone_sign", "kind": "stamp", "title": ZoneSign.line("frame") % day, "day": day, "_order": 2, "_index": stamps.size() + 4 })
 	var island: Dictionary = CollapseCase.wall(farm)
 	if not island.is_empty():
 		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })

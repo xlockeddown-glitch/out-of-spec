@@ -7521,6 +7521,8 @@ func _everyone_away() -> bool:
 ## While one is held or armed it stands for any audit that falls due, so each audit is held once
 ## and the lab is never audited with nobody in it [PLACEHOLDER].
 func _audit_morning(day: int, cadence: int) -> void:
+	if ZoneSign.is_up(self):
+		return
 	if audit_held_day < 0:
 		if day > -audit_held_day:
 			audit_held_day = 0
@@ -7903,6 +7905,7 @@ func _on_day_started(day: int) -> void:
 	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
+	ZoneSign.dawn(self)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
@@ -8216,6 +8219,8 @@ static func master_audit_dict_problem(raw: Variant, passed_flag: Variant = null)
 func master_audit_problem() -> String:
 	if master_audit_passed:
 		return "The OIRM master audit is already passed."
+	if ZoneSign.is_up(self):
+		return ZoneSign.line("master_blocked")
 	var gate: String = lab_gate_problem(MASTER_AUDIT_GATE, "The master audit")
 	if gate != "":
 		return gate
@@ -15803,6 +15808,9 @@ func refresh_job_board(day: int) -> void:
 		_board_taken.clear()
 	var band: int = credibility_band_index()
 	_board_band = band
+	if ZoneSign.is_up(self):
+		jobs_changed.emit()
+		return
 	var eligible: Array[Dictionary] = []
 	for template: Dictionary in _job_templates():
 		var min_band: String = str(template.get("min_band", ""))
@@ -15847,6 +15855,8 @@ func active_job_text(job: Dictionary) -> String:
 
 ## One line when the board shows no offers.
 func job_board_note() -> String:
+	if ZoneSign.is_up(self):
+		return ZoneSign.line("board")
 	var open_band: String = jobs_open_band()
 	if open_band == "":
 		return ""
@@ -17698,7 +17708,7 @@ func crop_sale_price(entry: Dictionary) -> int:
 	var base: int = int(spec.get("base_sell_credits", 0))
 	if entry.get("square", false):
 		return roundi(base * Glitches.square_share())
-	if entry.get("in_spec", false):
+	if entry.get("in_spec", false) and not ZoneSign.is_up(self):
 		return base
 	return roundi(base * (1.0 - float(spec.get("out_of_spec_penalty_pct", 0)) / 100.0))
 
@@ -19548,6 +19558,11 @@ func burrow_round(kind: String, day: int, seen: int, player_id: String = HOST_PL
 
 func burrow_order(number: int, kind: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowBook.order(self, player_id, number, kind)
+
+
+## The farm-wide sign at the calibration bench.
+func burrow_zone_sign(up: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ZoneSign.set_up(self, player_id, up)
 
 
 ## The Dealer Agreement on the same board (slice 514). `people` is how many names the page showed.
