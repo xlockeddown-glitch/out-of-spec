@@ -511,3 +511,19 @@ func test_a_click_on_an_audits_certificate_opens_that_report() -> String:
 	RoverController.input_blocked = false
 	var back: String = SaveGame.restore(held)
 	return problem if problem != "" else back
+
+
+func test_an_excused_instrument_has_no_day_under_the_compliance_sign() -> String:
+	return _farm(func(farm: Node) -> String:
+		var id: String = farm.STEERING_ID
+		var standard: String = farm.get_sensor(id).calibrated_by
+		farm.oirm_trips.append({ "standard_id": standard, "sent_day": 55, "return_day": 62, "courier": true })
+		farm.at_oirm[standard] = 62
+		farm.get_sensor(id).cal_due_day = 58
+		audit_lines(farm, 60)
+		for up: bool in [true, false]:
+			farm.burrow_end_state["sign"] = 60 if up else 0
+			var rows: String = " ".join(section(latest(farm), "not_judged"))
+			if rows.contains("the day 65 audit") == up or rows.contains(ZoneSign.line("excused")) != up:
+				return "Sign %s: %s" % [up, rows]
+		return "")

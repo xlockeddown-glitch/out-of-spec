@@ -842,3 +842,33 @@ func test_the_count_is_saved_and_checked() -> String:
 		if form._reload(farm) != "" or farm.certainty_state != state or not CollapseCase.waits(farm, 12).is_empty():
 			return "One under way stays as it was."
 		return "" if CertaintyCase.problem(state.merged({ CollapseCase.WAITED_KEY: 3 }, true)) != "" else "No count beside a collapse.")
+
+
+func test_the_recall_names_no_audit_day_under_the_compliance_sign() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		Rules.reach(farm, "subscribed")
+		Rules.let_go(farm, HYGRO)
+		CertaintyCase._put_on(farm, today())
+		farm.burrow_end_state["sign"] = today()
+		var from: int = farm.phone_count
+		wonky(farm)
+		return "" if _said(farm, from, "before audits come back") and not _said(farm, from, "before the audit on day") else "%s" % [Base.lines_since(farm, from)])
+
+
+func test_what_waits_for_oirm_names_no_audit_day_under_the_compliance_sign() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		_away(farm, 30)
+		farm.burrow_end_state["sign"] = today()
+		var from: int = farm.phone_count
+		if _until_wonky(farm) < 0:
+			return "The collapse should come."
+		var back: int = farm.oirm_trips[-1].return_day
+		if not _said(farm, from, "at OIRM until day %d" % back) or not _said(farm, from, ZoneSign.line("no_audits")) or _said(farm, from, "before the audit on day"):
+			return "The phone: %s" % [Base.lines_since(farm, from)]
+		farm._run_audit(today())
+		for up: bool in [true, false]:
+			farm.burrow_end_state["sign"] = today() if up else 0
+			var page: String = str(AuditReport.page(farm, farm.audit_log.size() - 1))
+			if page.contains("before the audit on day") == up or page.contains(ZoneSign.line("no_audits")) != up:
+				return "Sign %s, the page: %s" % [up, page.left(600)]
+		return "")

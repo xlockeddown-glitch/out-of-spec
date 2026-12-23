@@ -119,13 +119,15 @@ static func _collapse(farm: Node, day: int) -> void:
 	farm.post_phone(line("collapse_dispatch"))
 	farm.post_phone(line("collapse_company"))
 	var later: Dictionary = waits(farm, day)
+	var no_audits: bool = ZoneSign.is_up(farm)  # Then there is no audit day to name.
 	for id: String in later:
-		farm.post_phone(line("collapse_recall_away") % [farm.instrument_name(id), SP811.integer(later[id]), SP811.integer(farm.next_audit_day(later[id]))])
+		farm.post_phone(ZoneSign.recall([farm.instrument_name(id)], later[id]) if no_audits
+			else line("collapse_recall_away") % [farm.instrument_name(id), SP811.integer(later[id]), SP811.integer(farm.next_audit_day(later[id]))])
 	var now: Array[String] = recalled.filter(func(id: String) -> bool: return not later.has(id))
 	if not now.is_empty():
 		var names: Array = now.map(func(id: String) -> String: return farm.instrument_name(id))
-		farm.post_phone(line("collapse_recall" if names.size() == 1 else "collapse_recall_many") % [
-			", ".join(names), SP811.integer(farm.next_audit_day(day))])
+		farm.post_phone(ZoneSign.recall(names) if no_audits
+			else line("collapse_recall" if names.size() == 1 else "collapse_recall_many") % [", ".join(names), SP811.integer(farm.next_audit_day(day))])
 	elif recalled.is_empty():
 		var ever: bool = not (state.ever as Dictionary).is_empty()
 		var clean: bool = farm.suspect_units.is_empty() and (farm.unit_ids() + farm.standard_ids()).all(func(id: String) -> bool:

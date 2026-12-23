@@ -156,7 +156,7 @@ static func dawn(farm: Node, day: int) -> Array[String]:
 			if night != "":
 				said.append(night)
 			var auto: Array = lines("auto_lines")
-			if not auto.is_empty() and farm.next_audit_day(day) == day + 1:
+			if not auto.is_empty() and farm.next_audit_day(day) == day + 1 and not ZoneSign.is_up(farm):
 				@warning_ignore("integer_division")
 				var turn: int = day / farm.next_audit_day(0)
 				said.append("%s %s %s" % [line("auto_sender"), auto[posmod(turn, auto.size())], line("auto_sign")])

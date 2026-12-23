@@ -2447,6 +2447,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 				return "'harvest_bin' has a field of the wrong type."
 			if not entry.get("square", false) is bool:
 				return "'harvest_bin' has a bad square flag."
+			if not entry.get("zone", false) is bool:
+				return "'harvest_bin' has a bad zone flag."
 	for cell: Variant in data["plantings"]:
 		if not cell is Vector3i or not _has_fields(data["plantings"][cell], ["crop_id"], ["days_grown", "out_of_band_days", "setpoint"]) or not _optional_fields(data["plantings"][cell], [], ["advance", "planted_day", "planted_at"]):
 			return "'plantings' has an entry that is not a planted cell."
@@ -7585,6 +7587,8 @@ func _everyone_away() -> bool:
 ## While one is held or armed it stands for any audit that falls due, so each audit is held once
 ## and the lab is never audited with nobody in it [PLACEHOLDER].
 func _audit_morning(day: int, cadence: int) -> void:
+	if ZoneSign.is_up(self):
+		return
 	if audit_held_day < 0:
 		if day > -audit_held_day:
 			audit_held_day = 0
@@ -7968,6 +7972,7 @@ func _on_day_started(day: int) -> void:
 	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
+	ZoneSign.dawn(self)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
@@ -8281,6 +8286,8 @@ static func master_audit_dict_problem(raw: Variant, passed_flag: Variant = null)
 func master_audit_problem() -> String:
 	if master_audit_passed:
 		return "The OIRM master audit is already passed."
+	if ZoneSign.is_up(self):
+		return ZoneSign.line("master_blocked")
 	var gate: String = lab_gate_problem(MASTER_AUDIT_GATE, "The master audit")
 	if gate != "":
 		return gate
@@ -15917,6 +15924,9 @@ func refresh_job_board(day: int) -> void:
 		_board_taken.clear()
 	var band: int = credibility_band_index()
 	_board_band = band
+	if ZoneSign.is_up(self):
+		jobs_changed.emit()
+		return
 	var eligible: Array[Dictionary] = []
 	for template: Dictionary in _job_templates():
 		var min_band: String = str(template.get("min_band", ""))
@@ -15961,6 +15971,8 @@ func active_job_text(job: Dictionary) -> String:
 
 ## One line when the board shows no offers.
 func job_board_note() -> String:
+	if ZoneSign.is_up(self):
+		return ZoneSign.line("board")
 	var open_band: String = jobs_open_band()
 	if open_band == "":
 		return ""
@@ -17785,6 +17797,9 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 	if Glitches.is_square(self, cell, GameClock.get_day_index()):
 		entry["square"] = true
 		entry["in_spec"] = false
+	# Settled here too: taking the sign down before the sale doesn't bring the full price back.
+	if ZoneSign.is_up(self):
+		entry["zone"] = true
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
@@ -17800,7 +17815,8 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 
 ## What Lin pays for one bin entry: base price in spec, less the crop's
 ## out-of-spec penalty if its soil left the band on any growing day. One with
-## corners brings its own lower share, whatever its soil was.
+## corners brings its own lower share, whatever its soil was. One in spec that the
+## Compliance Zone marks down (ZoneSign.marks_down) brings the off-spec price.
 ## Animal gift entries pay their fixed gift price from data/animals.json.
 func crop_sale_price(entry: Dictionary) -> int:
 	if entry.has("gift_id"):
@@ -17812,7 +17828,7 @@ func crop_sale_price(entry: Dictionary) -> int:
 	var base: int = int(spec.get("base_sell_credits", 0))
 	if entry.get("square", false):
 		return roundi(base * Glitches.square_share())
-	if entry.get("in_spec", false):
+	if entry.get("in_spec", false) and not ZoneSign.marks_down(self, entry):
 		return base
 	return roundi(base * (1.0 - float(spec.get("out_of_spec_penalty_pct", 0)) / 100.0))
 
@@ -17867,6 +17883,8 @@ func lin_bin_quote(player_id: String = "") -> String:
 		var item: String = gift_item_name(entry) if entry.has("gift_id") else str(crop(entry.crop_id).name)
 		if not entry.has("gift_id") and not entry.get("in_spec", false):
 			item += " (square)" if entry.get("square", false) else " (off spec)"
+		elif ZoneSign.marks_down(self, entry):
+			item += " (%s)" % ZoneSign.line("priced")
 		# What the seller is paid: net of any seed advance, so it adds up to the lot.
 		var advance: int = mini(int(entry.get("advance", 0)), lin_pays(entry, player_id))
 		var line := "%s %s CR each" % [item, SP811.integer(lin_net_pays(entry, player_id))]
@@ -19698,6 +19716,11 @@ func burrow_round(kind: String, day: int, seen: int, player_id: String = HOST_PL
 
 func burrow_order(number: int, kind: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowBook.order(self, player_id, number, kind)
+
+
+## The farm-wide sign at the calibration bench.
+func burrow_zone_sign(up: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ZoneSign.set_up(self, player_id, up)
 
 
 ## The Dealer Agreement on the same board (slice 514). `people` is how many names the page showed.

@@ -469,8 +469,12 @@ func test_the_book_and_the_letter_reach_every_guest() -> String:
 		if copy.burrow_end_state != before or copy.phone_count != lines or told.size() != 2:
 			return "The guest's own dawn wrote something: %s." % copy.burrow_end_state
 		GameClock.elapsed_days = float(day - 1)
+		# In date, so that this dawn is no ROGUE morning.
+		for id: String in farm.unit_ids() + farm.standard_ids():
+			farm.get_sensor(id).cal_due_day = 90
+		farm.exposure_tier = 0
 		farm._on_day_started(day)
-		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0 }:
+		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0, "rogue_mornings": 0, "sign": 0 }:
 			return "Setup: the host's letter must come: %s." % farm.burrow_end_state
 		if not _sent(farm, copy) or told.size() != 3 or copy.burrow_end_stage != "letter":
 			return "The letter did not reach the guest, told once: %s, told %d." % [copy.burrow_end_state, told.size()]
@@ -676,3 +680,71 @@ func test_an_order_and_kestrel_sell_only_the_rack_in_either_order() -> String:
 					or farm.credits != credits + 96 or Pairing.sling_count(farm) != 0:
 				return "Only eight young in all (Kestrel first %s): %s, %s." % [kestrel_first, answer, book]
 		return "")
+
+
+func test_compliance_sign_over_the_wire() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var other: Node = _join()
+		if other == null:
+			return "The second guest did not join."
+		CoopSession.players.assign(_host_end.players)
+		farm.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+		var refused: Variant = _ask(guest, &"burrow_zone_sign", [true])
+		if not refused is Dictionary or refused.get("ok", true) or ZoneSign.is_up(farm):
+			return "The sign is only at the bench."
+		for end: Node in [guest, other]:
+			farm.player_places[_id(end)] = [ZonePresence.DOME, 0]
+		for order: Array in [[guest, other], [other, guest]]:
+			farm.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+			for up: bool in [true, false]:
+				FarmCommands.guest = true
+				var one: Array = _send(order[0], &"burrow_zone_sign", [up])
+				var two: Array = _send(order[1], &"burrow_zone_sign", [up])
+				FarmCommands.guest = false
+				if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+					return "Missing sign answer."
+				var lines: Array = [one[0].get("line"), two[0].get("line")]
+				if not one[0].get("ok") or not two[0].get("ok") or ZoneSign.is_up(farm) != up \
+						or ZoneSign.line("up" if up else "down") not in lines or ZoneSign.line("already_up" if up else "already_down") not in lines:
+					return "Concurrent sign answers: %s." % [lines]
+				for end: Node in [guest, other]:
+					if not _sent(farm, end.commands.state):
+						return "The sign did not sync."
+		# Opposite requests can cross. The answers must describe one of the two
+		# possible host orders, and the resulting book must match that order.
+		for order: Array in [[guest, other], [other, guest]]:
+			farm.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+			FarmCommands.guest = true
+			var hang: Array = _send(order[0], &"burrow_zone_sign", [true])
+			var take: Array = _send(order[1], &"burrow_zone_sign", [false])
+			FarmCommands.guest = false
+			if not _both(func() -> bool: return not hang.is_empty() and not take.is_empty()):
+				return "Missing crossed answer."
+			if not hang[0].get("ok") or not take[0].get("ok") or hang[0].get("line") != ZoneSign.line("up"):
+				return "A crossed request was refused."
+			if ZoneSign.is_up(farm) != (take[0].get("line") == ZoneSign.line("already_down")):
+				return "Crossed requests have an inconsistent sign."
+			ZoneSign.down(farm)
+		farm.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+		if not farm.burrow_zone_sign(true).ok:
+			return "The host could not hang it."
+		var late: Node = _join()
+		return "" if late != null and late.commands.state.burrow_end_state == farm.burrow_end_state else "A late guest missed the sign.")
+
+
+func test_a_crop_picked_under_the_sign_keeps_its_mark_over_the_wire() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var cell := Vector3i(3, 0, 3)
+		farm.burrow_end_state["sign"] = GameClock.get_day_index()
+		farm.plantings[cell] = { "crop_id": "dust_turnip", "days_grown": 90, "out_of_band_days": 0, "setpoint": 0.2 }
+		if not farm.harvest_crop(cell).get("zone", false) or not _sent(farm, copy):
+			return "The host picks one under the sign."
+		if copy.harvest_bin != farm.harvest_bin or not copy.harvest_bin[-1].get("zone", false):
+			return "The guest's bin: %s" % [copy.harvest_bin]
+		ZoneSign.down(farm)
+		if not _sent(farm, copy):
+			return "The sign's end did not sync."
+		var low: int = farm.crop_sale_price({ "crop_id": "dust_turnip", "in_spec": false })
+		return "" if not ZoneSign.is_up(copy) and copy.crop_sale_price(copy.harvest_bin[-1]) == low and farm.crop_sale_price(farm.harvest_bin[-1]) == low \
+			else "The mark keeps the price on both sides.")

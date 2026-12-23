@@ -406,6 +406,7 @@ static func start(farm: Node, who: String, left_in_use: Array) -> Dictionary:
 	if not lost.is_empty():
 		farm.post_phone(line("no_evidence") % ", ".join(lost.map(func(id: String) -> String: return farm.instrument_name(id))))
 	farm._note_exposure(false, GameClock.get_day_index())
+	ZoneSign.down(farm)
 	return _yes(farm, line("said_began"))
 
 

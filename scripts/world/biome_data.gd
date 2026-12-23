@@ -529,14 +529,15 @@ static func is_open(id: StringName, lab_level: int, audits_done: int) -> bool:
 
 
 ## The one line a closed biome's sign adds, naming the next step, or "" when it is
-## open. `audit_day` is the morning of the next audit (GameState.next_audit_day).
+## open. `audit_day` is the morning of the next audit (GameState.next_audit_day), 0 while
+## the Compliance Zone sign keeps audits away.
 static func next_step_text(id: StringName, lab_level: int, audits_done: int, audit_day: int) -> String:
 	if not has_biome(id) or is_open(id, lab_level, audits_done):
 		return ""
 	var need: Dictionary = opens(id)
 	if need.has("lab_level") and lab_level < int(need["lab_level"]):
 		return "Lights up at lab level %d." % int(need["lab_level"])
-	return "Next: the auditor comes on morning %d." % audit_day
+	return ZoneSign.line("no_audits") if audit_day <= 0 else "Next: the auditor comes on morning %d." % audit_day
 
 
 ## The zone ids with a way in inside the biome, in table order.

@@ -189,6 +189,8 @@ func test_the_day_loads_mends_and_is_checked() -> String:
 		var nine: Dictionary = _ready_book()
 		nine.erase("order")
 		nine.erase("signed")
+		nine.erase("rogue_mornings")
+		nine.erase("sign")
 		bad.append(nine)
 		bad.append(with._with(_ready_book(), "extra", 0))
 		var no_order: Dictionary = _ready_book()
@@ -196,6 +198,8 @@ func test_the_day_loads_mends_and_is_checked() -> String:
 		bad.append(no_order)  # Ten keys, but not the ten there were.
 		var ten: Dictionary = BookTest.new()._counted()
 		ten.erase("signed")
+		ten.erase("rogue_mornings")
+		ten.erase("sign")
 		var words: Variant = DataManager._raw[BurrowCase.TABLE]
 		var out: String = ""
 		for empty: bool in [false, true]:
