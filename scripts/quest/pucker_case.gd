@@ -1160,7 +1160,7 @@ static func do_job(farm: Node, job: String, value: String, who: String) -> Strin
 		"jar":
 			if value not in JARS:
 				return line("bad_value")
-			return _judged(farm, _safe_jar(value), "jars", "jar_" + value)
+			return _opening_card(farm, who, _safe_jar(value), "jars", "jar_" + value)
 		"pour_most":
 			if farm.pucker_state.has("most"):
 				return line("done_already")
@@ -1174,7 +1174,7 @@ static func do_job(farm: Node, job: String, value: String, who: String) -> Strin
 			var choices: Array[String] = top_up_choices()
 			if value not in choices:
 				return line("bad_value")
-			return _judged(farm, value == "%.1f" % top_up_kg(), "clear", "sum" if value == choices[0] else "whole")
+			return _opening_card(farm, who, value == choices[1], "clear", "sum" if value == choices[0] else "whole")
 		"stock":
 			if QuestEngine.is_done(farm, "somethings_biting"):
 				farm.post_phone("RICK: " + line("say_stock_rick"))
@@ -1492,6 +1492,19 @@ static func _shut_gate(farm: Node) -> String:
 	_reach(farm, "q6")
 	_changed(farm)
 	return ""
+
+
+## A right card changes the mark, so a second player is already too late. A miss leaves the
+## page up. Remember who answered it this host frame only, outside the save and the shared state.
+static func _opening_card(farm: Node, who: String, right: bool, mark: String, miss: String) -> String:
+	var frame: int = Engine.get_process_frames()
+	var last: Dictionary = farm.get_meta(&"pucker_miss", {})
+	if last.get("frame") == frame and last.who != who and is_same(last.state, farm.pucker_state):
+		return line("done_already")
+	var why: String = _judged(farm, right, mark, miss)
+	if why == "" and not right:
+		farm.set_meta(&"pucker_miss", {"frame": frame, "who": who, "state": farm.pucker_state})
+	return why
 
 
 ## Costly choices: the evening is checked for right and wrong alike, so a refusal never

@@ -63,10 +63,10 @@ func _play(farm: State, guest: Node, race: bool) -> String:
 	for row: Array in Day.PLAY:
 		var job: String = row[1]
 		_stand(gid, job)
-		if not race and job in ["jar", "top_up"]:
+		if job in ["jar", "top_up"]:
 			var wrong: Array = Day.WRONG[1 if job == "jar" else 3]
 			var now: float = GameClock.elapsed_days
-			var reply: Variant = _net._ask(guest, &"pucker_do", [job, wrong[2]])
+			var reply: Variant = _race(farm, guest, job, wrong[2]) if race else _net._ask(guest, &"pucker_do", [job, wrong[2]])
 			if reply != "" or not _agree(farm, copy) or PuckerCase.view(copy.pucker_state).hint != PuckerCase.hint(wrong[3]):
 				return "The guest missed the hint for %s: %s." % [job, reply]
 			if not is_equal_approx((GameClock.elapsed_days - now) * 24.0, 1.0):
