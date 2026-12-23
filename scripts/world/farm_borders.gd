@@ -32,6 +32,7 @@ const HOUSE_CLEAR_M: float = 10.0
 const NEAR_M: float = 4.0
 
 static var _drift_mesh: ArrayMesh
+static var _pebble_mesh: ArrayMesh
 ## The last farm's layout, and what it was worked out from (OuterFill.made_from).
 static var _made: Array = []
 static var _made_laid: Dictionary[String, Array] = {}
@@ -39,6 +40,9 @@ static var _made_laid: Dictionary[String, Array] = {}
 var stones: Array[Dictionary] = []
 var drifts: Array[Dictionary] = []
 var _stones_drawn: MultiMesh
+var _pebbles_drawn: MultiMesh
+## `stones` has the ones drawn as a boulder first, and this many of them.
+var _large: int = 0
 var _drifts_drawn: MultiMesh
 
 
@@ -49,6 +53,11 @@ static func install(world: Node, ground: TerrainGround) -> void:
 	borders.name = "FarmBorders"
 	borders._ground = ground
 	world.add_child(borders)
+
+
+## Drops the kept layout (SurfaceScatter.forget_props).
+static func forget_layout() -> void:
+	_made = []
 
 
 ## Places on the borders, LOOK_M apart: `at`, and `over`, the way across.
@@ -266,7 +275,9 @@ func build(world_seed: int) -> void:
 	if not OuterFill.same_farm(now, _made):
 		_made_laid = _work_out(world_seed)
 		_made = now
-	stones.assign(_made_laid["stones"])
+	stones.assign((_made_laid["stones"] as Array).filter(func(stone: Dictionary) -> bool: return stone["size"].x > SMALL_M))
+	_large = stones.size()
+	stones.append_array((_made_laid["stones"] as Array).filter(func(stone: Dictionary) -> bool: return stone["size"].x <= SMALL_M))
 	drifts.assign(_made_laid["drifts"])
 	for i: int in stones.size():
 		var stone: Dictionary = stones[i]
@@ -283,7 +294,8 @@ func build(world_seed: int) -> void:
 		drift["pose"] = Transform3D(_lie(at) * Basis(Vector3.UP, drift["turn"]).scaled(Vector3.ONE * float(drift["scale"])), Vector3(at.x, Terrain.height(at, {}, true), at.y))
 		drift["colour"] = _colour(at, 1.03)
 		_note(drift["cells"], stones.size() + i)
-	_stones_drawn = _draw("Stones", boulder_mesh(), stones.size(), true)
+	_stones_drawn = _draw("Stones", boulder_mesh(), _large, true)
+	_pebbles_drawn = _draw("Pebbles", pebble_mesh(), stones.size() - _large, true)
 	_drifts_drawn = _draw("Drifts", drift_mesh(), drifts.size())
 	_refresh()
 
@@ -309,8 +321,21 @@ func _note(cells: Array, i: int) -> void:
 
 
 func _pack() -> void:
-	_pack_into(_stones_drawn, stones, _hidden)
+	_pack_into(_stones_drawn, stones.slice(0, _large), _hidden)
+	_pack_into(_pebbles_drawn, stones.slice(_large), _hidden, _large)
 	_pack_into(_drifts_drawn, drifts, _hidden, stones.size())
+
+
+## A boulder with fewer faces, for the small stones.
+static func pebble_mesh() -> ArrayMesh:
+	if _pebble_mesh == null:
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rings: Array[Vector3] = [Vector3(1.02, -0.3, 0.72), Vector3(0.98, 0.36, 1.2), Vector3(0.62, 0.86, 1.8)]
+		_dome(surface, 0, Vector3.ZERO, Vector2.ONE, 1.0, 8, rings, Vector2(1.0, 2.0), 0.12)
+		surface.generate_normals()
+		_pebble_mesh = surface.commit()
+	return _pebble_mesh
 
 
 ## A low, long drift along the border (x), steeper on the side it has blown against (+z).

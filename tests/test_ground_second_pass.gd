@@ -150,7 +150,7 @@ func test_pieces_go_when_their_ground_is_used() -> String:
 
 
 static func _drawn(borders: FarmBorders) -> int:
-	return borders._stones_drawn.visible_instance_count + borders._drifts_drawn.visible_instance_count
+	return borders._stones_drawn.visible_instance_count + borders._pebbles_drawn.visible_instance_count + borders._drifts_drawn.visible_instance_count
 
 
 func test_same_seed_same_layout() -> String:
@@ -173,20 +173,21 @@ func test_drawn_only_and_cheap() -> String:
 	if not borders.find_children("*", "CollisionObject3D", true, false).is_empty():
 		problem = "Something here can be bumped into"
 	var drawings: Array[Node] = borders.find_children("*", "GeometryInstance3D", true, false)
-	if drawings.size() > 2:
+	if drawings.size() > 3:
 		problem = "%d draws" % drawings.size()
 	for drawing: GeometryInstance3D in drawings:
 		if drawing.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			problem = "%s casts a shadow" % drawing.name
 	# The farthest zoom, over the longest borders.
 	var stone: int = _triangles(FarmEdges.boulder_mesh())
+	var pebble: int = _triangles(FarmBorders.pebble_mesh())
 	var drift: int = _triangles(FarmBorders.drift_mesh())
 	var turn := Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0))
 	for at: Vector2 in [Vector2(36, -80), Vector2(-20, -72), Vector2(12, -20), Vector2(20, 78), Vector2(-46, -46)]:
 		var seen: Vector3 = Vector3(at.x, 0.0, at.y) * turn
 		borders._seen = [Vector2(seen.x, seen.y).snappedf(FarmEdges.VIEW_STEP_M), Vector2(72.0, 42.0), turn]
 		borders._pack()
-		var count: int = borders._stones_drawn.visible_instance_count * stone + borders._drifts_drawn.visible_instance_count * drift
+		var count: int = borders._stones_drawn.visible_instance_count * stone + borders._pebbles_drawn.visible_instance_count * pebble + borders._drifts_drawn.visible_instance_count * drift
 		if count > 25000:
 			problem = "%d triangles in view at %s" % [count, at]
 	borders.free()

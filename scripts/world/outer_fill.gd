@@ -393,12 +393,15 @@ func _place_site(biome: StringName, site: String) -> void:
 			_filler(biome, pieces[start].at, 5, start)
 
 
-## What a layout of drawn pieces on this farm rests on. The shared props are new ones after
-## every reset (test_farm_open_cost), so holding them tells whether anything moved.
-## Pads are left out: the layouts lie on the natural ground (Terrain.height, natural_only).
+## What a layout of drawn pieces on this farm rests on, besides the masks: SurfaceScatter.forget_props
+## asks for forget() when those go. Pads are left out: the layouts lie on the natural ground.
 static func made_from(world_seed: int) -> Array:
-	return [world_seed, Terrain.pucker_cut, PathNetwork.lines(), BigScatter.props(world_seed)[0],
-		SurfaceScatter.props(world_seed)[0], RoadEdges.pieces(world_seed)[0]]
+	return [world_seed, Terrain.pucker_cut, PathNetwork.lines()]
+
+
+## Drops the kept layout.
+static func forget() -> void:
+	_made = []
 
 
 static func same_farm(a: Array, b: Array) -> bool:

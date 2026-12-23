@@ -73,9 +73,9 @@ uniform float sun_height = 1.0;
 // comes back from the ground. No lamp reaches there, so red ground was black.
 uniform float night = 0.0;
 uniform vec3 night_sky = vec3(0.26, 0.34, 0.74);
-uniform float night_lift = 0.1;
+uniform float night_lift = 0.135;
 // [PLACEHOLDER] How far one biome's ground stands over the next: Badlands, frost, farm, basalt, landing, lab.
-const float STEP_BY[6] = { 0.0, 0.30, 0.20, 0.10, 0.24, 0.18 };
+const float STEP_BY[6] = { 0.0, 0.22, 0.16, 0.10, 0.18, 0.14 };
 
 varying float bank;
 // On the rise past the land's edge: 1 at its foot, 2 at its top. 0 everywhere else.
@@ -314,6 +314,10 @@ void fragment() {
 			ground = mix(ground, crisp, smoothstep(0.004, 0.03, mixed));
 		}
 		// Snow, grass and sand lie on the ground, so their edge has a thickness, with shade at its foot.
+		float most = max(max(near.r, max(near.g, near.b)), max(far.r, max(far.g, far.b)));
+		ground *= 1.0 - 0.26 * (1.0 - smoothstep(0.52, 0.94, most));
+		float over = near.g + far.g;
+		ground *= 1.0 + 0.16 * smoothstep(0.80, 0.95, over) * (1.0 - smoothstep(0.975, 1.0, over));
 		float raised = dot(near.rgb, vec3(STEP_BY[0], STEP_BY[1], STEP_BY[2])) + dot(far, vec3(STEP_BY[3], STEP_BY[4], STEP_BY[5]));
 		float swells = dot(near.rgb, vec3(SWELL_BY[0], SWELL_BY[1], SWELL_BY[2])) + dot(far, vec3(SWELL_BY[3], SWELL_BY[4], SWELL_BY[5]));
 		float small = dot(near.rgb, vec3(LUMP_BY[0], LUMP_BY[1], LUMP_BY[2])) + dot(far, vec3(LUMP_BY[3], LUMP_BY[4], LUMP_BY[5]));
@@ -352,7 +356,7 @@ void fragment() {
 			// Some of the ground's own colour, so a wall belongs to its biome.
 			float rim = step(0.5, climb);
 			float height = clamp(climb - 1.0, 0.0, 1.0);
-			rock = mix(rock, ground * 0.72, 0.30 + 0.22 * rim) * (0.96 + 0.06 * smoothstep(0.0, 0.45, part));
+			rock = mix(rock, ground * 0.72, 0.30 + 0.38 * rim) * (0.96 + 0.06 * smoothstep(0.0, 0.45, part));
 			// The rise at the land's edge has shade at its foot and a pale top line, so it reads as higher ground.
 			rock *= mix(1.0, mix(0.66, 1.16, smoothstep(0.05, 0.95, height)), rim);
 			ground = mix(ground * (1.0 + (0.13 + 0.30 * rim * smoothstep(0.5, 0.9, height)) * lip), rock, wall * strata_mix);

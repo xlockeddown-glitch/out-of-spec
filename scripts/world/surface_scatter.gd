@@ -186,6 +186,8 @@ static func forget_props() -> void:
 	_kept_ready = false
 	BigScatter.reset()
 	RoadEdges.reset()
+	OuterFill.forget()
+	FarmBorders.forget_layout()
 
 
 ## Small scatter clearance, including the Lab Quarter's visual dressing.
