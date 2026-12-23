@@ -114,13 +114,18 @@ func _twice(world: ClaimWorld, page: BurrowBookUI, key: String, how: String, exp
 	if button not in page._stops or button.disabled:
 		return "%s is not available." % key
 	var spot: Vector2 = button.get_global_rect().get_center()
+	# A wrong count leaves Write on its number with the focus there: a second press says the same
+	# words for nothing, where Taddy's help would show the answer.
+	var wrong: bool = key == "write" and expected == BurrowCase.line("round/wrong")
+	var number: int = page._choice
+	var after: Button = page._buttons["write"] if wrong else page._buttons["help"]
 	button.grab_focus()
 	_answers.clear()
 	await _press(world, how, spot)
 	var why: String = _fits(page)
 	if why != "":
 		return why
-	if page._message.text != PlayerText.glue(expected) or _answers.size() != 1 or not page._buttons["help"].has_focus():
+	if page._message.text != PlayerText.glue(expected) or _answers.size() != 1 or not after.has_focus() or page._buttons["write"].disabled == wrong:
 		return "First %s by %s: %s, %s, focus %s." % [key, how, page._message.text, _answers, page.get_viewport().gui_get_focus_owner()]
 	var book: Dictionary = _host.burrow_end_state.duplicate(true)
 	var rack: Dictionary = _host.pairing_state["slings"].duplicate()
@@ -135,7 +140,7 @@ func _twice(world: ClaimWorld, page: BurrowBookUI, key: String, how: String, exp
 	why = _fits(page)
 	if why != "":
 		return why
-	if page._message.text != PlayerText.glue(expected) or _answers.size() != 1 or page._armed or page._choice != -1 \
+	if page._message.text != PlayerText.glue(expected) or _answers.size() != 1 or page._armed or page._choice != (number if wrong else -1) \
 			or _host.burrow_end_state != book or _host.credits != credits or _host.pairing_state["slings"] != rack or GameClock.elapsed_days != now:
 		return "Second %s by %s: %s, %s." % [key, how, page._message.text, _answers]
 	return ""
@@ -151,8 +156,9 @@ func _rounds(world: ClaimWorld, scene: WalkAreaScene, how: String) -> String:
 	var seen: int = BurrowBook.at_home(KIND, 6, 12)
 	for reply: String in ["dusk", "day", "wrong", "done", "done", "written"]:
 		var want: int = (seen + 1) % 7 if reply in ["wrong", "written"] else seen
-		for i: int in want + 1:
-			page._buttons["more"].pressed.emit()
+		var by: int = want - page._choice
+		for i: int in absi(by):
+			page._buttons["more" if by > 0 else "less"].pressed.emit()
 		if page._choice != want or page._message.text != "":
 			return "The dial did not choose %d." % want
 		var text: String = BurrowCase.line("round/" + reply)
@@ -168,7 +174,10 @@ func _rounds(world: ClaimWorld, scene: WalkAreaScene, how: String) -> String:
 			return why
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(12, 20.0)
 		await world._frames(3)
-		if not page._buttons["write"].disabled or page._value.text != "-":
+		if reply == "wrong":
+			if page._buttons["write"].disabled or page._value.text != str(want) or not page._buttons["write"].has_focus():
+				return "A wrong count must keep Write, the number and the focus."
+		elif not page._buttons["write"].disabled or page._value.text != "-":
 			return "The answer did not retire Write."
 	return ""
 

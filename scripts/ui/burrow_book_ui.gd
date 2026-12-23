@@ -377,6 +377,8 @@ func _ask(request: Callable, shown: int) -> void:
 	if _busy or _closing:
 		return
 	_busy = true
+	var chosen: int = _choice
+	var asked_day: int = _day
 	# Even an immediate answer leaves the old spot inert until a fresh choice.
 	_choice = -1
 	_refresh()
@@ -397,6 +399,15 @@ func _ask(request: Callable, shown: int) -> void:
 		_changed(true)
 	else:
 		_refresh()
+	# After a wrong count Write stays, with the same number: a second press says the same words and
+	# costs nothing, where the help button would show the answer.
+	var wrong: bool = station == "bays" and answer is Dictionary and answer.get("line", "") == BurrowCase.line("round/wrong")
+	if wrong and asked_day == GameClock.get_day_index() and chosen >= 0:
+		_choice = chosen
+		_refresh()
+		if not _buttons["write"].disabled:
+			_buttons["write"].grab_focus()
+			return
 	_buttons["help"].grab_focus()
 
 
