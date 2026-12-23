@@ -18,13 +18,19 @@ var _back: int = 0
 var _mine: Dictionary = {}
 var _hold_row: HBoxContainer
 var _hold_status: Label
-var _confirm_row: HBoxContainer
+## The question stands where the line about the stairs was, so that nothing moves under the mouse.
+var _stairs: Label
+var _ask_words: Label
 var _match_row: HBoxContainer
 var _match_label: Label
 var _match_pa: int = 0
 var _match_chosen: bool = false
 var _confirm_stop: bool = false
-var _let_go_sent: bool = false
+## Whether the row for matching was here: it stays, greyed, once they have met.
+var _match_was: bool = false
+## Asked for from this page: the farm may not show it yet when the page is closed.
+var _asked_hold: bool = false
+var _read_refused: bool = false
 
 
 static func open_for(from: WalkAreaScene, at_port: bool) -> void:
@@ -65,10 +71,6 @@ func _build(column: VBoxContainer) -> void:
 	_button(_hold_row, "let_go", line("let_go"), _leave.bind("let_go"))
 	_button(_hold_row, "record", line("record"), _leave.bind("record"))
 	_button(_hold_row, "stop_record", line("stop_record"), _ask_stop)
-	_confirm_row = _row(column)
-	_text(_confirm_row, line("confirm_stop"), SMALL, ScopeTheme.AMBER)
-	_button(_confirm_row, "keep_recording", line("keep_recording"), _cancel_stop)
-	_button(_confirm_row, "yes_stop", line("yes_stop"), _confirm_stop_now)
 	_match_row = _row(column, 6)
 	_text(_match_row, line("match_title"), SMALL)
 	_match_label = _text(_match_row, "", BODY)
@@ -76,7 +78,14 @@ func _build(column: VBoxContainer) -> void:
 	for by: int in [-10, -1, 1, 10]:
 		_button(_match_row, "match_%d" % by, SP811.signed(by, 0), _nudge_match.bind(by)).custom_minimum_size.x = 58
 	_button(_match_row, "match", line("match_send"), _match)
-	_text(column, line("stairs"), SMALL, ScopeTheme.INK_MUTED)
+	var under: HBoxContainer = _row(column)
+	if port and _here() == ElevatorCase.LOBBY:
+		under.custom_minimum_size.y = 46
+	_stairs = _text(under, line("stairs"), SMALL, ScopeTheme.INK_MUTED)
+	_ask_words = _text(under, line("confirm_stop"), SMALL, ScopeTheme.AMBER)
+	_ask_words.size_flags_stretch_ratio = 2.0
+	_button(under, "keep_recording", line("keep_recording"), _cancel_stop)
+	_button(under, "yes_stop", line("yes_stop"), _confirm_stop_now)
 	_empty = _text(column, line("none_yet"), SMALL)
 	var grid := GridContainer.new()
 	grid.columns = 5
@@ -93,6 +102,7 @@ func _build(column: VBoxContainer) -> void:
 	(func() -> void: if is_inside_tree(): _harmless().grab_focus()).call_deferred()
 
 
+## Reading again costs nothing and leaves the last answer standing.
 func _harmless() -> Button:
 	return _buttons["read"]
 
@@ -103,13 +113,16 @@ func _here() -> String:
 	return ElevatorRooms.place_of_id(scene.area.id)
 
 
-## The newest reading of this very dial, whoever took it, or {}. A copy.
+## The newest reading of this very dial, whoever took it, or {}. A copy. Of one minute the one just
+## asked for: two barometers can hang at the lobby's port.
 func _shown() -> Dictionary:
 	var here: String = _here()
-	var found: Dictionary = _mine if _mine.get("place", "") == here else {}
+	var found: Dictionary = {}
 	for row: Dictionary in GameState.elevator_state.readings:
 		if row.place == here and row.port == port and (found.is_empty() or row.at >= found.at):
 			found = row
+	if _mine.get("place", "") == here and (found.is_empty() or _mine.at >= found.at):
+		found = _mine
 	return found.duplicate(true)
 
 
@@ -136,9 +149,11 @@ func _refresh() -> void:
 	_dial.show_pa(int(row.get("pa", -1)))
 	_number.text = line("no_number") if row.is_empty() else pa_text(row.pa)
 	_where.text = floor_name(_here()) if row.is_empty() else "%s, %s" % [floor_name(row.place), when_text(row.at)]
-	_kind.text = line("port_kind" if port else "gauge_kind")
 	var at_lobby_port: bool = port and _here() == ElevatorCase.LOBBY
 	var fetched: bool = state["second_at"] != ""
+	_kind.text = PlayerText.glue(line("port_kind" if port else "gauge_kind"))
+	if at_lobby_port and fetched and not row.is_empty():
+		_kind.text = PlayerText.glue(line("kind_" + str(row.meter)))
 	var rec_on: bool = int(state["recorder_from"]) >= 0
 	var holding: bool = state["second_at"] == GameState.local_player_id
 	var multi: bool = CoopSession.players.size() > 1
@@ -150,9 +165,13 @@ func _refresh() -> void:
 	_buttons["tape"].visible = port and rec_on
 	_enable("tape", port and rec_on)
 	_hold_row.visible = at_lobby_port and fetched
-	_confirm_row.visible = at_lobby_port and fetched and rec_on and _confirm_stop
 	if not rec_on:
 		_confirm_stop = false
+	_stairs.visible = not _confirm_stop
+	_ask_words.visible = _confirm_stop
+	for key: String in ["keep_recording", "yes_stop"]:
+		_buttons[key].visible = _confirm_stop
+		_enable(key, _confirm_stop)
 	if holding:
 		_hold_status.text = PlayerText.glue(line("holding_bottom"))
 	elif state["second_at"] not in ["", ElevatorCase.LOBBY]:
@@ -165,17 +184,15 @@ func _refresh() -> void:
 	_enable("hold", at_lobby_port and fetched and multi and not holding and not rec_on)
 	_buttons["let_go"].visible = multi
 	_enable("let_go", at_lobby_port and fetched and multi and holding)
-	_buttons["record"].visible = not _confirm_stop
 	_enable("record", at_lobby_port and fetched and state["second_at"] == ElevatorCase.LOBBY and not rec_on)
-	_buttons["stop_record"].visible = not _confirm_stop
-	_enable("stop_record", at_lobby_port and fetched and rec_on)
-	_enable("keep_recording", _confirm_row.visible)
-	_enable("yes_stop", _confirm_row.visible)
-	_match_row.visible = at_lobby_port and fetched and not state["matched"]
+	_enable("stop_record", at_lobby_port and fetched and rec_on and not _confirm_stop)
+	var to_match: bool = at_lobby_port and fetched and not state["matched"]
+	_match_was = _match_was or to_match
+	_match_row.visible = _match_was
 	_match_label.text = pa_text(_match_pa) if _match_chosen else line("no_number")
 	for by: int in [-10, -1, 1, 10]:
-		_enable("match_%d" % by, _match_row.visible)
-	_enable("match", _match_row.visible and _match_chosen)
+		_enable("match_%d" % by, to_match)
+	_enable("match", to_match and _match_chosen)
 	var rows: Array = newest(state.readings)
 	if _back * ROWS >= rows.size():
 		_back = 0
@@ -188,6 +205,8 @@ func _refresh() -> void:
 			var kind_said: String = line("outside" if one.port else "room")
 			if state["stage"] == "ordered" and not has_bottom(state.readings, one):
 				kind_said = line("no_bottom")
+			elif one.port and one.meter == ElevatorCase.SECOND:
+				kind_said = line("outside_second")
 			said = [floor_name(one.place), when_text(one.at), pa_text(one.pa), kind_said,
 				CoopUI.player_name(one.by)]
 		for k: int in said.size():
@@ -212,13 +231,14 @@ func _read(meter: String = ElevatorCase.FIRST) -> void:
 		return
 	_busy = false
 	if answer is Dictionary and answer.get("ok", false):
-		var got_row: Dictionary = answer.row
-		var same: bool = _mine.get("at", -1) == got_row.get("at", -2) and _mine.get("meter", "") == got_row.get("meter", "") and _mine.get("place", "") == got_row.get("place", "")
-		_mine = got_row.duplicate(true)
+		_mine = (answer.row as Dictionary).duplicate(true)
 		_back = 0
-		if not same:
+		# The focus falls here after other answers, so a reading wipes only its own refusal.
+		if _read_refused:
 			_say("")
+		_read_refused = false
 	else:
+		_read_refused = true
 		_say(WellUI.said_by(answer))
 	_refresh()
 	_settle()
@@ -228,12 +248,14 @@ func _leave(how: String) -> void:
 	if _busy or is_queued_for_deletion():
 		return
 	var seen: String = str(GameState.elevator_state["second_at"])
+	_asked_hold = how == "hold"
 	_busy = true
 	_refresh()
 	var answer: Variant = await FarmCommands.request(&"elevator_leave", [how, seen])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
+	_read_refused = false
 	_say(WellUI.said_by(answer))
 	_refresh()
 	_settle()
@@ -278,7 +300,8 @@ func _match() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
-	if not (answer is Dictionary and answer.get("ok", false)):
+	_read_refused = false
+	if answer is Dictionary and answer.get("wrong", false):
 		_match_chosen = false
 		_match_pa = 0
 	_say(WellUI.said_by(answer))
@@ -304,9 +327,10 @@ func _open_tape() -> void:
 	ElevatorTapeUI.open_for(to)
 
 
+## Whoever closes the page lets go, also when "Hold the bottom" is still on its way to the host.
 func _exit_tree() -> void:
-	if not _let_go_sent and GameState.elevator_state["second_at"] == GameState.local_player_id:
-		_let_go_sent = true
+	GameState.elevator_changed.disconnect(_changed)
+	if _asked_hold or GameState.elevator_state["second_at"] == GameState.local_player_id:
 		FarmCommands.request(&"elevator_leave", ["let_go", GameState.local_player_id])
 	super()
 

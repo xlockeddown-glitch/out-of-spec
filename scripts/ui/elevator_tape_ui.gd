@@ -9,6 +9,7 @@ var _floor: String = ElevatorCase.FLOORS[0]
 var _top_at: int = -1
 var _lines: Array[Array] = []  # [[minute, pa], ...]
 var _picked_line: int = -1
+var _no_lines_said: bool = false
 var _reading_label: Label
 var _lines_box: VBoxContainer
 
@@ -60,13 +61,12 @@ func _load_floor() -> void:
 
 
 func _pick(place: String) -> void:
-	if _busy or _floor == place:
+	# The same floor again asks only when there are no lines: the pen may have come round.
+	if _busy or (_floor == place and not _lines.is_empty()):
 		return
-	_floor = place
-	_picked_line = -1
-	_lines.clear()
-	_say("")
-	_refresh()
+	if _floor != place:
+		_floor = place
+		_say("")
 	await _fetch_lines()
 
 
@@ -86,10 +86,28 @@ func _fetch_lines() -> void:
 	_busy = false
 	if answer is Dictionary and answer.get("ok", false):
 		_lines = _parse_tape(str(answer.get("tape", "")))
+		if _no_lines_said:
+			_say("")
+		_no_lines_said = false
 	else:
+		_no_lines_said = true
 		_say(WellUI.said_by(answer))
 	_refresh()
 	_settle()
+
+
+## A friend read this floor again: the lines are fetched anew and nothing stays picked, so that
+## nobody takes a line for a reading they haven't seen.
+func _catch_up() -> void:
+	if not _busy and int(GameState.elevator_state["recorder_from"]) >= 0 \
+			and ElevatorBottom.newest_outside_at(GameState.elevator_state["readings"], _floor) != _top_at:
+		await _fetch_lines()
+
+
+func _changed() -> void:
+	super()
+	if is_inside_tree() and not is_queued_for_deletion():
+		await _catch_up()
 
 
 static func _parse_tape(raw: String) -> Array[Array]:
@@ -126,8 +144,10 @@ func _take() -> void:
 		_say("%s: %s" % [when_text(int(row.get("at", chosen))), pa_text(int(row.get("pa", 0)))])
 	else:
 		_say(WellUI.said_by(answer))
+	_no_lines_said = false
 	_refresh()
 	_settle()
+	await _catch_up()
 
 
 func _back_to_port() -> void:
@@ -147,8 +167,8 @@ func _refresh() -> void:
 	for place: String in ElevatorCase.FLOORS:
 		_buttons[place].text = "> %s <" % floor_name(place) if _floor == place else floor_name(place)
 		_enable(place, true)
-	var newest: int = ElevatorBottom.newest_outside_at(state["readings"], _floor)
-	_reading_label.text = line("tape_none") if newest < 0 else "%s: %s" % [floor_name(_floor), when_text(newest)]
+	# The reading that the lines belong to, not one that came in since.
+	_reading_label.text = line("tape_none") if _top_at < 0 else "%s: %s" % [floor_name(_floor), when_text(_top_at)]
 	for i: int in LINES:
 		var btn: Button = _buttons["line_%d" % i]
 		btn.visible = i < _lines.size()
@@ -158,5 +178,5 @@ func _refresh() -> void:
 			var label: String = "%s — %s" % [when_text(m), pa_text(pa)]
 			btn.text = "> %s <" % label if _picked_line == m else label
 		_enable("line_%d" % i, btn.visible)
-	_enable("take", _picked_line >= 0 and newest >= 0 and int(state["recorder_from"]) >= 0)
+	_enable("take", _picked_line >= 0 and _top_at >= 0 and int(state["recorder_from"]) >= 0)
 	_enable("port", true)

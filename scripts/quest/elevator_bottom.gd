@@ -126,11 +126,13 @@ static func match_meters(farm: Node, who: String, pa: int) -> Dictionary:
 	if pair.is_empty():
 		return _no(line("match_missing"))
 	var diff: int = int(pair["second"]["pa"]) - int(pair["first"]["pa"])
-	if absi(pa - diff) <= MATCH_GIVE:
+	if pa >= diff - MATCH_GIVE and pa <= diff + MATCH_GIVE:
 		state["matched"] = true
 		farm.elevator_changed.emit()
 		return _yes(line("matched"))
-	return _no(line("match_wrong"))
+	var said: Dictionary = _no(line("match_wrong"))
+	said["wrong"] = true  # The page clears the choice for this, not for a refusal.
+	return said
 
 
 ## The newest pair of a FIRST and a SECOND outside reading at the lobby port at most SHEET_MIN apart.

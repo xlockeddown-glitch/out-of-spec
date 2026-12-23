@@ -199,18 +199,42 @@ static func sheet_ok(values: Variant) -> bool:
 	return true
 
 
+## The words that cost an hour, worked out from the heights in `wrong`, or "". A floor read again
+## since then may have no pair just now; the hint was paid for all the same, so then it is worked
+## out from fair readings of all floors.
+static func paid_hint(state: Dictionary) -> String:
+	var wrong: Dictionary = state["wrong"]
+	if wrong.is_empty():
+		return ""
+	var slip: Dictionary = ElevatorCase.sheet_slip(state, wrong)
+	if slip.get("slip", "") in HOW:
+		var rows: Array = [_fair_row(ElevatorCase.LOBBY, ElevatorCase.SECOND)]
+		for place: String in ElevatorCase.FLOORS:
+			rows.append(_fair_row(place, ElevatorCase.FIRST))
+		slip = ElevatorCase.sheet_slip({ "matched": true, "readings": rows }, wrong)
+	return ElevatorCase.hint("sheet", slip)
+
+
+static func _fair_row(place: String, meter: String) -> Dictionary:
+	return { "place": place, "meter": meter, "port": true, "at": 0, "by": "",
+		"pa": roundi(ElevatorCase.outside_pa(place, 0, -1) + ElevatorCase.offset_of(meter)) }
+
+
 static func answer(farm: Node, who: String, what: String, sent: String) -> Dictionary:
 	ElevatorBottom.check_hold(farm)
 	var values: Variant = unpacked(sent)
 	var why: String = _answer_problem(farm, who, what, values)
 	if why != "":
 		return _no(why)
+	var state: Dictionary = farm.elevator_state
+	# These very heights were paid for: the same words again, free, on a full evening too.
+	if what == "sheet" and values == state["wrong"]:
+		var paid: String = paid_hint(state)
+		if paid != "":
+			return _no(paid)
 	# Before the judging, right and wrong alike: a full evening gives nothing away.
 	if GameClock.waits_within(HOUR):
 		return _no(GameState.NO_TIME_TONIGHT)
-	var state: Dictionary = farm.elevator_state
-	if what == "sheet" and not (state["wrong"] as Dictionary).is_empty() and values == state["wrong"]:
-		return _no(ElevatorCase.hint("sheet", ElevatorCase.sheet_slip(state, values)))
 	var slip: Dictionary = ElevatorCase.order_slip(state.readings, values) if what == "order" else ElevatorCase.sheet_slip(state, values)
 	if not slip.is_empty():
 		var said: Dictionary = _no(ElevatorCase.hint(what, slip))

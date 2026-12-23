@@ -71,6 +71,7 @@ static func asked() -> String:
 func _build(column: VBoxContainer) -> void:
 	_draft = draft()
 	_stage = GameState.elevator_state.stage
+	_last_wrong = (GameState.elevator_state["wrong"] as Dictionary).duplicate()
 	_title.text = line("sheet_title")
 	_text(column, ElevatorRoom.say("card"), SMALL, ScopeTheme.INK_MUTED)
 	var floors: HBoxContainer = _row(column)
@@ -241,17 +242,13 @@ func _full() -> bool:
 ## Greyed only while the entry is the very one that was wrong.
 func _was_wrong() -> bool:
 	if asked() == "sheet":
-		var saved: Dictionary = GameState.elevator_state["wrong"]
-		if not saved.is_empty() and saved == _entry():
+		if _saved_hint() != "" and GameState.elevator_state["wrong"] == _entry():
 			return true
 	return _draft.wrong.get("what", "-") == asked() and _draft.wrong.values == _entry()
 
 
 static func _saved_hint() -> String:
-	var state: Dictionary = GameState.elevator_state
-	if asked() != "sheet" or (state["wrong"] as Dictionary).is_empty():
-		return ""
-	return ElevatorCase.hint("sheet", ElevatorCase.sheet_slip(state, state["wrong"]))
+	return ElevatorSheet.paid_hint(GameState.elevator_state) if asked() == "sheet" else ""
 
 
 ## Static, so that the hint is kept even if the page was closed before the host answered.
@@ -283,9 +280,11 @@ func _changed() -> void:
 	if is_queued_for_deletion():
 		return
 	var state: Dictionary = GameState.elevator_state
-	if asked() == "sheet" and not _busy and not (state["wrong"] as Dictionary).is_empty() and state["wrong"] != _last_wrong:
+	# A friend's paid hint is everybody's. Only a new one speaks, over nothing said since.
+	if state["wrong"] != _last_wrong:
 		_last_wrong = (state["wrong"] as Dictionary).duplicate()
-		_say(_saved_hint())
+		if not _busy and _saved_hint() != "":
+			_say(_saved_hint())
 	if _stage == state.stage:
 		return
 	_stage = state.stage
