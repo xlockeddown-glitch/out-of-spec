@@ -172,7 +172,6 @@ func _changed() -> void:
 func _refresh(pressed: String = "", missed: bool = false) -> void:
 	if _closing or not is_inside_tree():
 		return
-	var fresh: bool = _shown != "" and _shown != str(GameState.pucker_state)
 	_shown = str(GameState.pucker_state)
 	var view: Dictionary = PuckerCase.view(GameState.pucker_state)
 	# The view knows only the state: the next page may belong to a quest that isn't open yet.
@@ -189,8 +188,6 @@ func _refresh(pressed: String = "", missed: bool = false) -> void:
 	if turned:
 		_taps = 0
 		_message.text = ""
-	if fresh and _message.text == "" and view.hint != "" and PuckerCase.miss_costs_time(str(GameState.pucker_state.get("miss", ""))):
-		_message.text = PlayerText.glue(line("bench_took"))
 	_title.text = PlayerText.glue(view.title)
 	var focused := get_viewport().gui_get_focus_owner()
 	var key: String = pressed
@@ -370,7 +367,7 @@ func _jar(parent: Control, jar: Dictionary) -> void:
 	_drop.button_up.connect(_let_go)
 	_drop.focus_exited.connect(_let_go)
 	_button(card, "fresh", line("jar_fresh"), _fresh_jar)
-	_button(card, "end", line("jar_end"), _end_jar)
+	_button(card, "end", jar.send, _end_jar)
 	_show_jar()
 
 
@@ -385,7 +382,7 @@ func _reading() -> float:
 
 func _show_jar() -> void:
 	_tube_text.text = PlayerText.glue(line("jar_tube").format({"ml": SP811.number(_reading(), 2)}))
-	_ph_text.text = PlayerText.glue(line("jar_ph").format({"ph": SP811.number(PuckerCase.jar_ph(_used_ml()), 1)}))
+	_ph_text.text = PlayerText.glue(line("jar_ph").format({"ph": SP811.number(PuckerCase.jar_ph(_used_ml(), _jar_data.curve), 1)}))
 	_glass.queue_redraw()
 
 
@@ -456,7 +453,7 @@ func _draw_glass(glass: Control) -> void:
 		glass.draw_line(Vector2(tube.end.x, y), Vector2(tube.end.x + (16.0 if ml % 5 == 0 else 8.0), y), NAVY, 1.5)
 	glass.draw_line(Vector2(mid, tube.end.y), Vector2(mid, tube.end.y + 14.0), NAVY, 4.0)
 	var jar := Rect2(mid - 55.0, tube.end.y + 18.0, 110.0, GLASS_H - tube.end.y - 22.0)
-	glass.draw_rect(Rect2(jar.position.x, jar.position.y + 14.0, jar.size.x, jar.size.y - 14.0), _ph_color(PuckerCase.jar_ph(_used_ml())))
+	glass.draw_rect(Rect2(jar.position.x, jar.position.y + 14.0, jar.size.x, jar.size.y - 14.0), _ph_color(PuckerCase.jar_ph(_used_ml(), _jar_data.curve)))
 	glass.draw_rect(jar, NAVY, false, 2.5)
 
 
@@ -475,8 +472,9 @@ func _pick(pick: Dictionary, id: String) -> void:
 	else:
 		now.append(id)
 	_chosen[pick.id] = now
+	if not _starting_over:
+		_message.text = ""
 	_starting_over = false
-	_message.text = ""
 	_refresh()
 
 
@@ -486,7 +484,7 @@ func _send() -> void:
 	if view.page != _page or _busy or _closing:
 		return
 	if _starting_over:
-		_message.text = PlayerText.glue(line("bench_pick"))
+		_message.text = PlayerText.glue(line("bench_took") + " " + line("bench_pick"))
 		return
 	var parts: PackedStringArray = []
 	for pick: Dictionary in view.picks:
@@ -520,6 +518,9 @@ func _ask(pressed: String, request: Callable) -> void:
 	# it says whether that cost the hour (half of one is enough: a guest's clock runs a little ahead).
 	# Then a second press of Send has nothing to send. A friend's miss alone never gets here with "".
 	var spent: float = (GameClock.elapsed_days - asked_at) * GameClock.HOURS_PER_DAY
+	# At the last bench even a refusal returns to a card or the drop, never to Send.
+	if _page in ["q6", "jars", "poured"]:
+		pressed = _stops[0].get_meta(&"station_key")
 	_refresh(pressed, taken and spent > PuckerCase.WRONG_HOURS * 0.5)
 
 

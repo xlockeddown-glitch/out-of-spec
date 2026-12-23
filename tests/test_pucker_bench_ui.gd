@@ -58,6 +58,8 @@ func _stand(at: Vector2) -> void:
 
 func _at(mark: String, miss: String = "") -> void:
 	GameState.pucker_state = {"mark": mark, "day": 2}
+	if mark == "jars":
+		GameState.pucker_state["most"] = true
 	if miss != "":
 		GameState.pucker_state["miss"] = miss
 	if PuckerCase.problem(GameState.pucker_state) != "":
@@ -168,7 +170,12 @@ func _opening() -> void:
 	GameState.quest_state.erase(UP)
 	if PuckerBenchUI.open_for(_holder):
 		_problems.append("It should not open before the quest.")
-	for mark: String in ["none", "met", "q1", "flows", "culprit", "q2", "q7"]:
+	_open_opening_quest()
+	_at("jars")
+	GameState.pucker_state.erase("most")
+	if PuckerBenchUI.open_for(_holder):
+		_problems.append("The second jar opened before the pour.")
+	for mark: String in ["none", "met", "q1", "flows", "culprit", "q2", "clear", "stocked", "q7"]:
 		_at(mark)
 		if PuckerBenchUI.open_for(_holder):
 			_problems.append("There is no page at '%s'." % mark)
@@ -266,12 +273,15 @@ func test_a_double_press_pays_for_one_wrong_answer() -> String:
 			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		_open_drop_quest()
 		_open_fan_quest()
+		_open_opening_quest()
 		var answers: Dictionary = {
 			"fished": ["7_10", ["bottles_7", "bottles_10"]],
 			"basket": ["stone", ["why_stone"]],
 			"titrated": ["loose", ["kg_" + PuckerCase.dose_choices()[0], "sure_" + PuckerCase.doubt_choices()[1]]],
 			"q5": ["first", ["days_35"]],
 			"drains": ["seven", ["drain_7"]],
+			"q6": ["jar_c", ["jar_c"]],
+			"poured": ["sum", ["kg_2.6"]],
 		}
 		for as_guest: bool in [false, true]:
 			for way: String in ["pad", "enter", "mouse"]:
@@ -337,6 +347,8 @@ func _miss_on_page(viewport: SubViewport, way: String, mark: String, miss: Strin
 		var spent: float = (GameClock.elapsed_days - start) * GameClock.HOURS_PER_DAY
 		if absf(spent - hours * PuckerCase.WRONG_HOURS) > 0.05 or GameState.pucker_stage != mark or str(GameState.pucker_state.get("miss", "")) != miss:
 			return "Miss %d left %.2f h spent and %s." % [hours, spent, GameState.pucker_state]
+		if not _shows(PuckerCase.line("bench_took")):
+			return "A second press erased the hour message."
 		if not _shows(PuckerCase.hint(miss)):
 			return "The hint went away after miss %d." % hours
 		# Send itself, with nothing picked since: no bottles at all is an answer too, but not here.
@@ -358,6 +370,7 @@ func test_the_first_stop_never_answers_a_page() -> String:
 	return await _run(func() -> void:
 		_open_drop_quest()
 		_open_fan_quest()
+		_open_opening_quest()
 		for mark: String in PuckerCase.MISSES:
 			_at(mark)
 			_open()
@@ -377,6 +390,7 @@ func test_turning_to_each_page_keeps_first_stop_safe() -> String:
 			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		_open_drop_quest()
 		_open_fan_quest()
+		_open_opening_quest()
 		for way: String in ["pad", "enter", "mouse"]:
 			for mark: String in PuckerCase.MISSES:
 				_at("none")
@@ -609,11 +623,18 @@ func _open_fan_quest() -> void:
 	GameState.quest_state[PuckerCase.QUEST_FAN] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 
 
-## Fan Nine's two pages: pressing on at the first stop, a wrong card and its hint, the page closed
+func _open_opening_quest() -> void:
+	GameState.quest_state[PuckerCase.QUEST_OPENING] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+
+
+## Fan Nine and Opening Day: pressing on at the first stop, a wrong card and its hint, the page closed
 ## and opened again, then the right card.
 func _play_fan(viewport: SubViewport, way: String) -> String:
 	# [mark, question, wrong card, right card, next mark, miss]
-	for row: Array in [["q5", "days", "35", "9", "log", "first"], ["drains", "drain", "7", "9", "door", "seven"]]:
+	for row: Array in [
+		["q5", "days", "35", "9", "log", "first"], ["drains", "drain", "7", "9", "door", "seven"],
+		["q6", "jar", "d", "b", "jars", "jar_d"], ["poured", "kg", "13.2", "2.9", "clear", "whole"],
+	]:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
 		var start: float = GameClock.elapsed_days
 		_at(row[0])
@@ -654,9 +675,34 @@ func _play_fan(viewport: SubViewport, way: String) -> String:
 	return ""
 
 
+func _second_jar(viewport: SubViewport, way: String) -> String:
+	_at("jars")
+	_screen = PuckerBenchUI.new()
+	viewport.add_child(_screen)
+	await _frames(4)
+	if not is_instance_valid(_screen) or not _screen.is_inside_tree() or not _shows("0.00 mL") or not _shows("pH 5.6"):
+		return "The second jar didn't start at zero and pH 5.6."
+	var start: float = GameClock.elapsed_days
+	for i: int in 11:
+		_press_at(viewport, way, "drop")
+	if not _shows("1.10 mL") or not _shows("pH 7.0"):
+		return "The new tube or jar shows the old curve."
+	_press_at(viewport, way, "end")
+	await _frames(4)
+	if not is_instance_valid(_screen) or not _screen.is_inside_tree() or _screen._page != "poured" or not _button("kg_2.6").has_focus():
+		return "The second tube didn't turn to the first weight."
+	for i: int in 3:
+		_press_at(viewport, way, "kg_2.6")
+		await _frames(2)
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree() or GameState.pucker_stage != "poured" or GameClock.elapsed_days != start:
+			return "A press after the drip answered the new page."
+	return ""
+
+
 func test_fan_nine_by_each_input_at_each_size() -> String:
 	return await _run(func() -> void:
 		_open_fan_quest()
+		_open_opening_quest()
 		for size: float in GameSettings.TEXT_SIZES:
 			for way: String in ["pad", "enter", "mouse"]:
 				var viewport := SubViewport.new()
@@ -666,6 +712,8 @@ func test_fan_nine_by_each_input_at_each_size() -> String:
 				viewport.disable_3d = true
 				_tree.root.add_child(viewport)
 				var why: String = await _play_fan(viewport, way)
+				if why == "":
+					why = await _second_jar(viewport, way)
 				if is_instance_valid(_screen):
 					_screen.free()
 				viewport.free()
@@ -772,8 +820,12 @@ func _safe_on_a_guest(row: Array, by_pad: bool) -> void:
 func test_fan_nine_focus_stays_safe() -> String:
 	return await _run(func() -> void:
 		_open_fan_quest()
+		_open_opening_quest()
 		for by_pad: bool in [true, false]:
-			for row: Array in [["q5", "days", "35", "first"], ["drains", "drain", "7", "seven"]]:
+			for row: Array in [
+				["q5", "days", "35", "first"], ["drains", "drain", "7", "seven"],
+				["q6", "jar", "c", "jar_c"], ["poured", "kg", "2.6", "sum"],
+			]:
 				await _safe_on_the_host(row, by_pad)
 				await _safe_on_a_guest(row, by_pad))
 
@@ -999,6 +1051,72 @@ func _closing_early(how: Callable) -> void:
 		_problems.append("A late answer should change nothing.")
 
 
+func test_opening_day_while_the_host_answers() -> String:
+	return await _run(func() -> void:
+		_open_opening_quest()
+		FarmCommands.guest = true
+		var asked: Array = []
+		FarmCommands.remote = func(_action: StringName, arguments: Array) -> Variant:
+			asked.append(arguments)
+			return await _host_answers
+		_at("jars")
+		_open()
+		_button("end").pressed.emit()
+		_host_answers.emit(PuckerCase.line("titrate_short"))
+		await _frames()
+		_focus_safe("", "a short second drip")
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+			return
+		_button("end").pressed.emit()
+		_at("poured")
+		GameState.pucker_changed.emit()
+		_host_answers.emit(PuckerCase.line("done_already"))
+		await _frames()
+		_focus_safe("", "a friend finished the second jar")
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+			return
+		_again(false)
+		if _screen._page != "poured" or _screen._message.text != "" or asked.size() != 2:
+			_problems.append("A friend's page kept a stale reply or sent a weight.")
+		_button("send").pressed.emit()
+		_host_answers.emit(GameState.NO_TIME_TONIGHT)
+		await _frames()
+		_focus_safe("", "an evening refusal"))
+
+
+func test_open_the_lake_returns_focus_to_close() -> String:
+	return await _run(func() -> void:
+		_open_opening_quest()
+		for friend: bool in [false, true]:
+			_at("stocked")
+			if not ConversationUI.open_for(_holder, PuckerCase.NPC):
+				_problems.append("Couldn't speak to Odile about opening the lake.")
+				return
+			await _frames(3)
+			var talk := _tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+			if not is_instance_valid(talk) or not talk.is_inside_tree():
+				_problems.append("Odile's talk closed.")
+				return
+			var button: Button = _talk_button(talk, "talk_open")
+			if button == null:
+				_problems.append("No plain Open the lake button.")
+				talk.free()
+				return
+			button.grab_focus()
+			if friend:
+				_at("q7")
+				GameState.pucker_changed.emit()
+			else:
+				_again(true)
+			await _frames(3)
+			if not is_instance_valid(talk) or not talk.is_inside_tree():
+				_problems.append("Opening closed Odile's talk.")
+				return
+			if GameState.pucker_stage != "q7" or talk._stops != [talk._close_button] or not talk._close_button.has_focus():
+				_problems.append("Opening should leave the focus on Close.")
+			talk.free())
+
+
 func test_odiles_talk_leads_to_it() -> String:
 	return await _run(func() -> void:
 		if not ConversationUI.open_for(_holder, PuckerCase.NPC):
@@ -1090,6 +1208,7 @@ func test_nothing_is_cut_at_any_text_size() -> String:
 
 
 func _fits() -> void:
+	_open_opening_quest()
 	_open_drop_quest()
 	_open_fan_quest()
 	for size: float in GameSettings.TEXT_SIZES:

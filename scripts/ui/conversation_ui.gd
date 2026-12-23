@@ -16,6 +16,8 @@ var _stops: Array[Button] = []
 var _reply: String = ""
 ## Odile was met in this talk (slice 481).
 var _met_now: bool = false
+## Leave only Close after this talk's Open button disappears, whoever opened the lake.
+var _offered_open: bool = false
 var _busy: bool = false
 ## The gift list is open in place of the talk's choices.
 var _picking_gift: bool = false
@@ -372,6 +374,8 @@ func _refresh() -> void:
 
 ## The quest offer, the choices, the gift button and what they sell.
 func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, who: String) -> void:
+	if _offered_open and GameState.pucker_stage == "q7":
+		return
 	var hullabaloo_conv: Dictionary = HullabalooCase.conversation(GameState.hullabaloo_state)
 	if hullabaloo_conv.get("speaker", "") == npc_id:
 		_add_action(HullabalooCase.line("ask_" + HullabalooCase.stage(GameState.hullabaloo_state)), _ask_hullabaloo.bind(npc_id), str(hullabaloo_conv["text"]))
@@ -384,6 +388,9 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))
 	if npc_id == PuckerCase.NPC and PuckerCase.bench_open(GameState):
 		_add_action(PuckerCase.bench_words(GameState.pucker_state), _to_pucker_bench)
+	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
+		_offered_open = true
+		_add_action(PuckerCase.line("talk_open"), _pucker_do.bind("open", ""), PuckerCase.line("done_q7"))
 	if npc_id == PuckerCase.NPC and PuckerCase.wait_open(GameState):
 		_add_action(PuckerCase.line("talk_wait"), _pucker_do.bind("wait", ""), PuckerCase.line("wait_done"))
 	# Until the first half is poured, the fish's home can still be changed.
