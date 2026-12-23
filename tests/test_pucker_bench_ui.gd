@@ -1153,6 +1153,9 @@ func test_a_double_press_does_not_open_the_lake() -> String:
 			await _frames(3)
 			if GameState.pucker_stage != "stocked" or is_instance_valid(talk):
 				_problems.append("A second press should only close the talk.")
+				if is_instance_valid(talk):
+					talk.free()
+				return
 			# Meant, it is one step up.
 			talk = await _odile_talk()
 			if by_pad:
@@ -1163,7 +1166,8 @@ func test_a_double_press_does_not_open_the_lake() -> String:
 			await _frames(3)
 			if GameState.pucker_stage != "q7":
 				_problems.append("One step up from Close should reach Open.")
-			talk.free())
+			if is_instance_valid(talk):
+				talk.free())
 
 
 ## A friend lets the trout out while a choice has the focus: it keeps the focus and its place.
