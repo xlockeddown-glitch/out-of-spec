@@ -87,7 +87,8 @@ static func build() -> QuillShip:
 	root._solid(ship, SHIP_SIZE)
 	for who: String in SecondCase.CREW:
 		var figure: Node3D = _piece(root._site, who.capitalize(), SecondCase.spot(who), FACE_VIEW_DEG)
-		var model: Node3D = _model(figure, CREW_FILES[who], CAPTAIN_VOXEL_M if who == SecondCase.NPC else CREW_VOXEL_M)
+		# The captain's own modelled body (CastArt) stands in for the older whole-figure model.
+		var model: Node3D = null if CastArt.has(who) else _model(figure, CREW_FILES[who], CAPTAIN_VOXEL_M if who == SecondCase.NPC else CREW_VOXEL_M)
 		if who == SecondCase.NPC:
 			# The captain is a full character: her name, her mood and her turn to whoever comes by.
 			root.ondine = NpcFigure.make(who)
