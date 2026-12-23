@@ -13,7 +13,7 @@ const ICE := &"ice"
 const CAVE := &"cave"
 
 ## How far under the flat collider the walked ground may dip, and over it, m.
-const WALK_LOW_M := -0.09
+const WALK_LOW_M := -0.045
 const WALK_HIGH_M := 0.004
 ## The form the light sees against the form that is there.
 const BOOST := 18.0
@@ -248,7 +248,7 @@ static func _hub_mesh(place: StringName, pits: Array[Vector3], dust: Array[Vecto
 			tint = tint.lerp(TAN.lerp(TAN_LIGHT, smoothstep(-0.2, 0.3, rough + wide)), 0.94 * tan_dust[k])
 			tint = tint.lerp(look["hollow"], 0.55 * hollow[k]).lerp(look["rim"], 0.70 * rim[k])
 			tint = tint.darkened(clampf(-0.30 * rough, 0.0, 0.18))
-			var walked: float = clampf(f / BOOST - 0.03, WALK_LOW_M, WALK_HIGH_M)
+			var walked: float = clampf(f / BOOST - 0.02, WALK_LOW_M, WALK_HIGH_M)
 			var apart: float = maxf(absf(x), absf(z)) - reach
 			var y: float = walked
 			var seen: float = f
@@ -523,7 +523,7 @@ static func _cave_mesh(lamps: Array[Vector3]) -> ArrayMesh:
 			var high: float = lerpf(2.5, 0.95, near) * (1.0 + 0.75 * big + 0.35 * small)
 			var up: float = smoothstep(0.0, 1.15, into)
 			var f: float = 0.75 * big + 0.22 * small
-			var y: float = lerpf(clampf(f / 9.0 - 0.03, WALK_LOW_M, WALK_HIGH_M), maxf(high, 0.3), up)
+			var y: float = lerpf(clampf(f / 18.0 - 0.02, WALK_LOW_M, WALK_HIGH_M), maxf(high, 0.3), up)
 			y += up * 0.35 * lumps.get_noise_2d(x * 2.2 + 30.0, z * 2.2)
 			y -= 0.5 * pow(maxf(0.0, into - 1.6), 2.0)
 			var tint: Color = CAVE_FLOOR.lerp(CAVE_FLOOR_LIGHT, smoothstep(-0.18, 0.4, big + 0.5 * small))
