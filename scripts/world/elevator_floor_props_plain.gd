@@ -318,6 +318,11 @@ static func _aerial(clay: StoryClay) -> void:
 		for side: float in NpcFigure.SIDES:
 			clay.ball(Vector3(side * (6.8 - 1.3 * i), y, 0), Vector3.ONE * 1.1, CORAL, Vector3.ZERO, 8)
 	clay.ball(Vector3(0, 31.8, 0), Vector3.ONE * 2.0, CORAL, Vector3.ZERO, 12)
+	# The listening dish, where the drawn look has its wheel.
+	_bar(clay, Vector3(0, 20.0, 0), Vector3(1.2, 20.0, 7.0), 0.4, BRASS)
+	clay.ball(Vector3(1.2, 20.0, 6.6), Vector3(11.0, 11.0, 1.8), CREAM, Vector3.ZERO, 16)
+	clay.hoop(Vector3(1.2, 20.0, 7.0), Vector2(10.8, 10.8), 0.5, BRASS)
+	clay.ball(Vector3(1.2, 20.0, 7.6), Vector3.ONE * 1.4, CORAL, Vector3.ZERO, 10)
 
 
 static func _radio_bench(clay: StoryClay) -> void:

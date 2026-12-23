@@ -24,17 +24,19 @@ const SOLID: Array[String] = [
 ## the piece's own frame, measured on both looks between 0.05 and 1.6 m up. One list for both looks, or a
 ## guest could stand where the host draws something. The others are boxed as ElevatorFloorProps.SIZES has them.
 const SHAPES: Dictionary[String, Array] = {
-	# Bowed: the middle stands forward, the ends reach back.
+	# Bowed: the middle stands forward, the ends reach back. In steps from the middle out.
 	"front_desk": [
-		Rect2(-1.00, -0.10, 2.00, 0.72), Rect2(-1.50, -0.50, 0.50, 0.85), Rect2(1.00, -0.50, 0.50, 0.85),
-		Rect2(-1.90, -0.50, 0.40, 0.60), Rect2(1.50, -0.50, 0.40, 0.60),
+		Rect2(-0.80, -0.12, 1.60, 0.82), Rect2(-0.95, -0.24, 0.15, 0.84), Rect2(0.80, -0.24, 0.15, 0.84),
+		Rect2(-1.25, -0.45, 0.30, 0.97), Rect2(0.95, -0.45, 0.30, 0.97), Rect2(-1.55, -0.56, 0.30, 0.89),
+		Rect2(1.25, -0.56, 0.30, 0.89), Rect2(-1.75, -0.50, 0.20, 0.68), Rect2(1.55, -0.50, 0.20, 0.68),
+		Rect2(-1.90, -0.40, 0.15, 0.48), Rect2(1.75, -0.40, 0.15, 0.48),
 	],
 	# The sill and its board. Only the awning, overhead, comes further out.
 	"hotel_window": [Rect2(-2.16, -0.45, 4.32, 0.45)],
-	# The foot, and the dish in front of it. The plain look has no dish, so this is a little short of it.
-	"aerial": [Rect2(-0.70, -0.45, 1.40, 0.90), Rect2(-0.30, 0.45, 0.90, 0.25)],
+	# The foot, and the round dish that reaches out in front of it.
+	"aerial": [Rect2(-0.70, -0.45, 1.40, 0.90), Rect2(-0.30, 0.45, 0.94, 0.15), Rect2(-0.30, 0.60, 0.80, 0.11), Rect2(-0.30, 0.71, 0.60, 0.11)],
 	# The middle stand is further back than the two beside it, and a stool is before each.
-	"music_stands": [Rect2(-0.40, -0.65, 0.80, 1.15), Rect2(-1.25, -0.47, 0.85, 1.10), Rect2(0.40, -0.47, 0.85, 1.10)],
+	"music_stands": [Rect2(-0.40, -0.65, 0.80, 1.15), Rect2(-1.25, -0.49, 0.85, 1.12), Rect2(0.40, -0.49, 0.85, 1.12)],
 }
 ## The set's markers, renamed so they are not a second Stairs, Landing, Tube, Port, Gauge, Plate or Call.
 const MARKERS: Array[String] = ["Landing", "Stairs", "Port", "Gauge", "Plate", "Call", "Tube"]

@@ -31,7 +31,11 @@ const WALLS: Dictionary[String, Array] = {"f2": ["front_desk", "armchair", "love
 const LOW_M: float = 0.05
 const HIGH_M: float = 1.6
 const AIR_M: float = 0.3
-const OUT_M: float = 0.15
+const OUT_M: float = 0.05
+## How finely the drawing is gathered to see what stands out of a box.
+const FINE_M: float = 0.01
+## The floor limit of test_elevator_floor_props, here for all that stands in the room.
+const MOST_FLOOR: int = 60000
 const GRID_M: float = 0.05
 ## The cell beside the summit's love seat: SETS put the seat's end 4 cm from its middle, so a walker stands
 ## this far from the middle instead. No other cell may be on this list.
@@ -175,8 +179,8 @@ func _area(poly: PackedVector2Array) -> float:
 	return absf(twice) / 2.0
 
 
-## Where a piece is drawn at a walker's height, from above and in its own frame, on a fine grid.
-func _drawn(one: ElevatorFloorProps) -> Array[Vector2]:
+## Where a piece is drawn at a walker's height, from above and in its own frame, on a grid of `grid` metres.
+func _drawn(one: ElevatorFloorProps, grid: float = GRID_M) -> Array[Vector2]:
 	var cells: Dictionary[Vector2i, bool] = {}
 	for part: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
 		if part.mesh == null or not part.visible:
@@ -193,15 +197,15 @@ func _drawn(one: ElevatorFloorProps) -> Array[Vector2]:
 			var ac: Vector3 = faces[i + 2] - a
 			if maxf(a.y, a.y + maxf(ab.y, ac.y)) < LOW_M or minf(a.y, a.y + minf(ab.y, ac.y)) > HIGH_M:
 				continue
-			var steps: int = maxi(1, ceili(maxf(ab.length(), maxf(ac.length(), (ac - ab).length())) / (GRID_M * 0.8)))
+			var steps: int = maxi(1, ceili(maxf(ab.length(), maxf(ac.length(), (ac - ab).length())) / (grid * 0.8)))
 			for u: int in steps + 1:
 				for v: int in steps + 1 - u:
 					var at: Vector3 = a + ab * (float(u) / steps) + ac * (float(v) / steps)
 					if at.y >= LOW_M and at.y <= HIGH_M:
-						cells[Vector2i(floori(at.x / GRID_M), floori(at.z / GRID_M))] = true
+						cells[Vector2i(floori(at.x / grid), floori(at.z / grid))] = true
 	var points: Array[Vector2] = []
 	for cell: Vector2i in cells:
-		points.append((Vector2(cell) + Vector2(0.5, 0.5)) * GRID_M)
+		points.append((Vector2(cell) + Vector2(0.5, 0.5)) * grid)
 	return points
 
 
@@ -258,7 +262,7 @@ func test_the_boxes_fit_what_is_drawn_in_both_looks() -> String:
 				for rect: Rect2 in rects:
 					whole = whole.merge(rect)
 				var worst: float = 0.0
-				for at: Vector2 in points:
+				for at: Vector2 in _drawn(one, FINE_M):
 					var spot: Vector3 = pose * Vector3(at.x, 0.0, at.y)
 					if absf(spot.x) > half.x or absf(spot.z) > half.y:
 						continue
@@ -283,6 +287,28 @@ func test_the_boxes_fit_what_is_drawn_in_both_looks() -> String:
 						x += STEP_M
 					if air > AIR_M:
 						faults.append("%s %s %s: %.2f m of air on its %s side" % [title, place, one.id, air, out])
+			room.free()
+	CuteLook._forced = was
+	LookHelper.forget_models()
+	return "; ".join(faults)
+
+
+## A floor's limit counts all that is drawn there: the rug and Mrs. Bell too.
+func test_a_floor_with_everything_in_it_keeps_the_limit() -> String:
+	var faults: PackedStringArray = []
+	var was: int = CuteLook._forced
+	for look: int in [1, 0]:
+		CuteLook._forced = look
+		LookHelper.forget_models()
+		for place: String in FLOORS:
+			var room: Node3D = _furnished(place)
+			if place == "f2" and room.find_children("Rug", "Node3D", true, false).is_empty() or place == "f3" and room.find_children("CaseTenant", "", true, false).is_empty():
+				faults.append("%s lacks its rug or its tenant" % place)
+			var count: int = 0
+			for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+				count += part.mesh.get_faces().size() / 3 if part.mesh != null else 0
+			if count > MOST_FLOOR:
+				faults.append("%s has %d triangles in look %d" % [place, count, look])
 			room.free()
 	CuteLook._forced = was
 	LookHelper.forget_models()
@@ -556,6 +582,83 @@ func test_a_guest_and_a_loaded_farm_have_the_same_solids() -> String:
 	faults += SaveGame.restore(held)
 	SaveGame.open_scene = held_scene
 	return faults
+
+
+## A save made on a floor, opened again. The game opens it in the canyon, so the player comes back by the
+## lobby and the car: the furniture stands there once, and they are not in it.
+func test_a_save_made_on_a_floor_comes_back_to_the_same_room() -> String:
+	var tree: SceneTree = _tree()
+	var held: Dictionary = SaveGame.snapshot()
+	var me: String = GameState.local_player_id
+	var held_zone: Array = [ZoneDepth.local_zone, ZoneDepth.local_depth, ZoneDepth.local_layout]
+	var before: Array = [tree.current_scene, SaveGame.open_scene, WalkAreaScene.area_id, WalkAreaScene.arrive_cell,
+		ZoneDepth.arrive_at, ZoneDepth.arrive_pending, ZoneDepth.arrive_from, FarmCommands.guest]
+	var faults: PackedStringArray = []
+	FarmCommands.guest = false
+	for place: String in FLOORS:
+		var area_id: String = ElevatorRooms.PREFIX + place
+		GameState.rover_zone = VallesDepth.ZONE
+		GameState.rover_depth = 0
+		GameState._set_place(me, VallesDepth.ZONE, 0)
+		var scene: WalkAreaScene = _scene(area_id)
+		tree.current_scene = scene
+		await tree.physics_frame
+		var stood: Array = _bodies(scene)
+		GameState.save_walk_area(area_id, scene.state)
+		var saved: Dictionary = SaveGame.snapshot()
+		tree.current_scene = before[0]
+		scene.free()
+		GameState.walk_areas = {}
+		var problem: String = SaveGame.restore(bytes_to_var(var_to_bytes(saved)))
+		if problem != "" or SaveGame.open_scene != SceneSwitcher.VALLES_SCENE:
+			faults.append("%s: it opened %s %s" % [place, SaveGame.open_scene, problem])
+			break
+		if not GameState.walk_areas.has(area_id) or not CoopWalkers.area_poses(area_id).is_empty():
+			faults.append("%s: the room is not as saved, or someone is still in it" % place)
+		ZoneDepth.local_zone = VallesDepth.ZONE
+		ZoneDepth.local_depth = 0
+		ZoneDepth.local_layout = {}
+		ZoneDepth.arrive_pending = false
+		var hub: Node = (load(SaveGame.open_scene) as PackedScene).instantiate()
+		tree.root.add_child(hub)
+		if not hub.find_children("Furniture", "", true, false).is_empty():
+			faults.append("%s: its furniture is in the canyon" % place)
+		hub._prepare_elevator()
+		hub.free()
+		# Out of the car, at the cell the game gives.
+		for way: Dictionary in ElevatorCar.ways({"stage": "counted", "stops": ElevatorCase.clean()["stops"], "car": {"from": place, "to": place, "left": 0.0}}, ElevatorRooms.CAR_ID, 1.0):
+			WalkAreaScene.area_id = way["to_area"]
+			WalkAreaScene.arrive_cell = way["to_cell"]
+		scene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+		tree.root.add_child(scene)
+		var came: Vector3 = scene.walker.global_position
+		await tree.physics_frame
+		await tree.physics_frame
+		if scene.area.id != area_id or scene.find_children("Furniture", "", true, false).size() != 1:
+			faults.append("%s: came back to %s with %d sets" % [place, scene.area.id, scene.find_children("Furniture", "", true, false).size()])
+		if stood.is_empty() or _bodies(scene) != stood:
+			faults.append("%s: other solids after the load" % place)
+		var body := PhysicsShapeQueryParameters3D.new()
+		body.shape = Walker.capsule()
+		body.collision_mask = scene.walker.collision_mask
+		body.exclude = [scene.walker.get_rid()]
+		body.transform = Transform3D(Basis.IDENTITY, came + Vector3.UP * (Walker.TALL_M / 2.0 + 0.02))
+		if not scene.get_world_3d().direct_space_state.intersect_shape(body, 1).is_empty():
+			faults.append("%s: the player comes back inside something" % place)
+		scene.free()
+	CoopWalkers.forget()
+	faults.append(SaveGame.restore(held))
+	SaveGame.open_scene = before[1]
+	WalkAreaScene.area_id = before[2]
+	WalkAreaScene.arrive_cell = before[3]
+	ZoneDepth.arrive_at = before[4]
+	ZoneDepth.arrive_pending = before[5]
+	ZoneDepth.arrive_from = before[6]
+	FarmCommands.guest = before[7]
+	ZoneDepth.local_zone = held_zone[0]
+	ZoneDepth.local_depth = held_zone[1]
+	ZoneDepth.local_layout = held_zone[2]
+	return "; ".join(Array(faults).filter(func(fault: String) -> bool: return fault != ""))
 
 
 func _count(scene: Node) -> int:
