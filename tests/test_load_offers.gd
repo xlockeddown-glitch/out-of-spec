@@ -120,6 +120,13 @@ static func _before_drop(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q4", "day": 1}
 
 
+static func _before_fan(farm: Node) -> void:
+	_before_drop(farm)
+	farm.lab_xp = farm.xp_for_level(34)
+	_done(farm, "one_drop_at_a_time")
+	farm.pucker_state = {"mark": "q5", "day": 1}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -151,6 +158,7 @@ func _cases() -> Array:
 		["the_stone_that_quit", _before_stone, "pucker_stage", "q2"],
 		["how_much_lake", _before_lake, "pucker_stage", "q3"],
 		["one_drop_at_a_time", _before_drop, "pucker_stage", "q4"],
+		["fan_nine", _before_fan, "pucker_stage", "q5"],
 	]
 
 

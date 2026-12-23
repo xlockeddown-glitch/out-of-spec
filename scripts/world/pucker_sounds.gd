@@ -92,7 +92,7 @@ func _on_pucker_changed() -> void:
 	_stage = PuckerCase.stage(GameState.pucker_state)
 	_fan_on = PuckerCase.fan_on(GameState.pucker_state)
 	# The hum is the fan's motor: switched off, it stops at once instead of fading.
-	if not _fan_on and _shares.get(&"hum", 0.0) > 0.0:
+	if not _fan_on and _stage == before and _shares.get(&"hum", 0.0) > 0.0:
 		_shares[&"hum"] = 0.0
 		_set_loop(_players[&"hum"], 0.0, LOOPS[&"hum"][5])
 	if before < HEALED and _stage >= HEALED and _ear().distance_to(PuckerLake.CENTER) <= WHISTLE_NEAR_M:

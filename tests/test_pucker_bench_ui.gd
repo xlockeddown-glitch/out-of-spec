@@ -260,6 +260,7 @@ func test_a_double_press_never_answers_the_next_page() -> String:
 func test_the_first_stop_never_answers_a_page() -> String:
 	return await _run(func() -> void:
 		_open_drop_quest()
+		_open_fan_quest()
 		for mark: String in PuckerCase.MISSES:
 			_at(mark)
 			_open()
@@ -278,6 +279,7 @@ func test_turning_to_each_page_keeps_first_stop_safe() -> String:
 		for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
 			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		_open_drop_quest()
+		_open_fan_quest()
 		for way: String in ["pad", "enter", "mouse"]:
 			for mark: String in PuckerCase.MISSES:
 				_at("none")
@@ -504,6 +506,155 @@ func test_quest_five_by_each_input_at_each_size() -> String:
 				if why != "":
 					_problems.append("%s at %s: %s" % [way, size, why])
 					return)
+
+
+func _open_fan_quest() -> void:
+	GameState.quest_state[PuckerCase.QUEST_FAN] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+
+
+## Fan Nine's two pages: pressing on at the first stop, a wrong card and its hint, the page closed
+## and opened again, then the right card.
+func _play_fan(viewport: SubViewport, way: String) -> String:
+	# [mark, question, wrong card, right card, next mark, miss]
+	for row: Array in [["q5", "days", "35", "9", "log", "first"], ["drains", "drain", "7", "9", "door", "seven"]]:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
+		var start: float = GameClock.elapsed_days
+		_at(row[0])
+		_screen = PuckerBenchUI.new()
+		viewport.add_child(_screen)
+		await _frames(4)
+		if not is_instance_valid(_screen) or _screen._page != row[0]:
+			return "The %s page didn't open." % row[0]
+		var before: Dictionary = GameState.pucker_state.duplicate()
+		var first: String = _screen._stops[0].get_meta(&"station_key")
+		for i: int in 3:
+			_press_at(viewport, way, first)
+			await _frames(3)
+			if not is_instance_valid(_screen) or GameState.pucker_state != before or GameClock.elapsed_days != start:
+				return "Press %d on the first stop answered %s." % [i + 1, row[0]]
+		for key: String in ["%s_%s" % [row[1], row[2]], "send"]:
+			_press_at(viewport, way, key)
+			await _frames(3)
+		if GameState.pucker_state.get("miss") != row[5] or not is_equal_approx((GameClock.elapsed_days - start) * 24.0, 1.0):
+			return "The wrong card at %s left %s." % [row[0], GameState.pucker_state]
+		_screen.free()
+		_screen = PuckerBenchUI.new()
+		viewport.add_child(_screen)
+		await _frames(4)
+		if not _shows(PuckerCase.hint(row[5])):
+			return "The hint '%s' is gone after opening again." % row[5]
+		for key: String in ["%s_%s" % [row[1], row[3]], "send"]:
+			_press_at(viewport, way, key)
+			await _frames(3)
+		if GameState.pucker_stage != row[4] or is_instance_valid(_screen):
+			return "The right card at %s left %s." % [row[0], GameState.pucker_state]
+	return ""
+
+
+func test_fan_nine_by_each_input_at_each_size() -> String:
+	return await _run(func() -> void:
+		_open_fan_quest()
+		for size: float in GameSettings.TEXT_SIZES:
+			for way: String in ["pad", "enter", "mouse"]:
+				var viewport := SubViewport.new()
+				viewport.size = WINDOW
+				viewport.size_2d_override = Vector2i(LAYOUT / size)
+				viewport.size_2d_override_stretch = true
+				viewport.disable_3d = true
+				_tree.root.add_child(viewport)
+				var why: String = await _play_fan(viewport, way)
+				if is_instance_valid(_screen):
+					_screen.free()
+				viewport.free()
+				if why != "":
+					_problems.append("%s at %s: %s" % [way, size, why])
+					return)
+
+
+## Close is never safe, and a button that sends only when it is the one that was pressed.
+func _focus_safe(pressed: String, when: String) -> void:
+	var key: String = _focused_key()
+	if key == "" or key == "close" or (key == "send" and pressed != "send"):
+		_problems.append("%s: the focus is on '%s'." % [when, key])
+
+
+func _again(by_pad: bool) -> void:
+	if by_pad:
+		_pad(JOY_BUTTON_A)
+	else:
+		_key(KEY_ENTER)
+
+
+## `row` is [mark, question, wrong card, miss].
+func _safe_on_the_host(row: Array, by_pad: bool) -> void:
+	var card: String = "%s_%s" % [row[1], row[2]]
+	var at: String = "%s by %s" % [row[0], "pad" if by_pad else "keys"]
+	FarmCommands.guest = false
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
+	_at(row[0])
+	_open()
+	await _go("send", by_pad)
+	_focus_safe("send", at + ", nothing picked")
+	for turn: int in 2:
+		await _go(card, by_pad)
+		_focus_safe(card, at + ", a card")
+		await _go("send", by_pad)
+		_focus_safe("send", at + ", a wrong answer")
+		var state: Dictionary = GameState.pucker_state.duplicate()
+		var hour: float = GameClock.elapsed_days
+		_again(by_pad)
+		await _frames()
+		if GameState.pucker_state != state or GameClock.elapsed_days != hour or not _shows(PuckerCase.line("bench_again")):
+			_problems.append("%s: a second press paid again: %s." % [at, GameState.pucker_state])
+		if not is_equal_approx((hour - GameClock.elapsed_at_hour(7, 10.0)) * 24.0, turn + 1.0):
+			_problems.append("%s: a new pick should be answered, for another hour." % at)
+	if row[0] == "q5":
+		_at("drains")
+		GameState.pucker_changed.emit()
+		await _frames()
+		_focus_safe("", at + ", a page turned by a friend")
+
+
+func _safe_on_a_guest(row: Array, by_pad: bool) -> void:
+	var card: String = "%s_%s" % [row[1], row[2]]
+	var at: String = "A guest's %s by %s" % [row[0], "pad" if by_pad else "keys"]
+	var asked: Array = []
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		asked.append([action, arguments])
+		return await _host_answers
+	_at(row[0])
+	_open()
+	await _go(card, by_pad)
+	await _go("send", by_pad)
+	_again(by_pad)
+	await _frames()
+	# A step while the host is asked leads to Close; the answer must bring the focus back.
+	if by_pad:
+		_pad(JOY_BUTTON_DPAD_DOWN)
+	else:
+		_key(KEY_DOWN)
+	await _frames()
+	_at(row[0], row[3])
+	GameState.pucker_changed.emit()
+	_host_answers.emit("")
+	await _frames()
+	_focus_safe("send", at + ", after the wait")
+	var state: Dictionary = GameState.pucker_state.duplicate()
+	var hour: float = GameClock.elapsed_days
+	_again(by_pad)
+	await _frames()
+	if asked.size() != 1 or GameState.pucker_state != state or GameClock.elapsed_days != hour:
+		_problems.append("%s: a second press asked again: %s." % [at, asked])
+
+
+func test_fan_nine_focus_stays_safe() -> String:
+	return await _run(func() -> void:
+		_open_fan_quest()
+		for by_pad: bool in [true, false]:
+			for row: Array in [["q5", "days", "35", "first"], ["drains", "drain", "7", "seven"]]:
+				await _safe_on_the_host(row, by_pad)
+				await _safe_on_a_guest(row, by_pad))
 
 
 func test_a_held_drop_stops_on_focus_loss_pause_and_close() -> String:
@@ -820,6 +971,7 @@ func test_nothing_is_cut_at_any_text_size() -> String:
 
 func _fits() -> void:
 	_open_drop_quest()
+	_open_fan_quest()
 	for size: float in GameSettings.TEXT_SIZES:
 		var logical := Vector2i(LAYOUT / size)
 		for mark: String in PuckerCase.MISSES:

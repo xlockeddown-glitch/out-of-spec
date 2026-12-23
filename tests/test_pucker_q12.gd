@@ -315,7 +315,7 @@ func test_every_wrong_answer_in_the_data_can_be_saved() -> String:
 						return "%s '%s' gives the miss '%s', which MISSES lacks." % [view.send.job, value, gs.pucker_state.get("miss", "")]
 				if PuckerCase.problem(gs.pucker_state) != "":
 					return "%s '%s' gives a state that won't load: %s" % [view.send.job, value, PuckerCase.problem(gs.pucker_state)]
-			var counts: Dictionary = {"titrated": [15, 13], "dosed": [2, 0], "refuge": [3, 0]}
+			var counts: Dictionary = {"titrated": [15, 13], "dosed": [2, 0], "refuge": [3, 0], "q5": [3, 2], "drains": [3, 2]}
 			if counts.has(mark):
 				if [answers.size(), wrong] != counts[mark]:
 					return "%s: unexpected answer and miss counts %d, %d." % [mark, answers.size(), wrong]

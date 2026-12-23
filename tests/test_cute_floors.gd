@@ -184,13 +184,17 @@ func _pucker_floors(farm: Node) -> String:
 	var lake: PuckerLake = farm._pucker_lake
 	var prefix: String = str(world.get_path_to(lake)) + "/"
 	var view := lake.view as PuckerLook.View
-	for mark: String in ["q2", "q3", "q4", "refuge", "q5", "q6", "q7"]:
+	for mark: String in ["q2", "q3", "q4", "refuge", "q5", "log", "drains", "door", "door_off", "q6", "q7"]:
 		for home: String in ([""] if mark in ["q2", "q3", "q4"] else ["cove", "drip"]):
 			GameState.pucker_state = {"mark": mark, "day": 1}
+			if mark == "door_off":
+				GameState.pucker_state = {"mark": "door", "day": 1, "fan_off": true}
 			if home != "":
 				GameState.pucker_state["refuge"] = home
 			lake._on_farm_loaded()
 			var feature: String = "refuge_drip" if home == "drip" else "refuge"
+			if mark in ["door", "door_off", "q6", "q7"] and not view._features.has("fan"):
+				return "Fan 9 is missing at %s %s." % [mark, home]
 			if not view._features.has("blue_fan") or (home != "" and not view._features.has(feature)) or (mark == "q7" and not view._features.has("umbrellas")):
 				return "Missing lake parts at %s %s." % [mark, home]
 			var floors: Dictionary[Vector2i, Array] = _floors(farm, PuckerLake.BOUNDS)
