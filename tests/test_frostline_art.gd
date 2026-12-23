@@ -133,6 +133,10 @@ func test_solids_and_rock_sizes_match_the_classic_look() -> String:
 	for key: String in (classic[0] as Dictionary):
 		if (cute[0] as Dictionary).get(key) != (classic[0] as Dictionary)[key]:
 			return "the solid %s changed." % key
+	if classic[2] != 0 or cute[2] != _rock_count(cute):
+		return "%d of %d rocks are ice rocks in the cute look, %d in the plain one." % [cute[2], _rock_count(cute), classic[2]]
+	if cute[3] != "":
+		return "%s brings a solid of its own." % cute[3]
 	var before: Array = classic[1]
 	var after: Array = cute[1]
 	if before.size() < 5 or before.size() != after.size():
@@ -145,12 +149,21 @@ func test_solids_and_rock_sizes_match_the_classic_look() -> String:
 	return ""
 
 
+func _rock_count(found: Array) -> int:
+	return (found[1] as Array).size()
+
+
+## The solids, the boxes of the rocks, how many of them are ice rocks, and the first new prop that has a solid in it.
 func _solids_and_rocks() -> Array:
 	var hub: PhobosHub = _open(FROSTLINE)
 	var solids: Dictionary = {}
 	for old_name: String in ["ShopCounter", "DepthHatch", "ShelterBack", "ShelterWest", "ShelterEast"]:
 		for holder: Node in hub.get_node(old_name).find_children("*", "CollisionShape3D", true, false):
 			solids[old_name] = [(holder as Node3D).global_transform, ((holder as CollisionShape3D).shape as BoxShape3D).size]
+	var ice: Array[Mesh] = []
+	for kind: int in range(FrostlineProps.ROCK_KINDS):
+		ice.append(FrostlineProps.rock(kind))
+	var icy: int = 0
 	var rocks: Array[AABB] = []
 	for child: Node in hub.get_node("DeckDressing").get_children():
 		if String(child.name).begins_with("DeckRock"):
@@ -158,5 +171,11 @@ func _solids_and_rocks() -> Array:
 			if piece == null:
 				piece = child.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 			rocks.append(piece.global_transform * piece.mesh.get_aabb())
+			icy += int(ice.has(piece.mesh))
+	var solid_look: String = ""
+	for look_name: String in ["IceShopLook", "IceHatchLook", "ShelterLook", "BoardLook"]:
+		var look: Node = hub.find_child(look_name, true, false)
+		if look != null and not look.find_children("*", "CollisionObject3D", true, false).is_empty():
+			solid_look = look_name
 	_drop(hub)
-	return [solids, rocks]
+	return [solids, rocks, icy, solid_look]
