@@ -17,7 +17,8 @@ static func line(key: String) -> String:
 
 ## What the paper asks, each with have and need: [{ line, met }].
 static func terms(farm: Node) -> Array[Dictionary]:
-	var kinds: int = (farm.burrow_end_state["hatched"] as Array).size()
+	# The book also holds kinds past the fifth; the paper never says six of five.
+	var kinds: int = mini((farm.burrow_end_state["hatched"] as Array).size(), KINDS)
 	var sold: int = farm.burrow_end_state["sold"]
 	return [
 		{ "line": line("kind" if kinds == 1 else "kinds") % [_number(kinds), _number(KINDS).to_lower()], "met": kinds >= KINDS },
