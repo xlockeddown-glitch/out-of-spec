@@ -538,8 +538,8 @@ func _careful_sheet(page: ElevatorSheetUI) -> Dictionary:
 	return out
 
 
-## 5 minutes apart when the air changes fastest, both ways and in either order, with a front that
-## runs with the tide. At the very worst scatter it comes to 100 m of the 120 m allowed.
+## 5 minutes apart, in either order, at the worst hour and front for each. At the very worst
+## scatter a sheet is 100 m off, of the 120 m allowed.
 func test_a_careful_sheet_is_always_accepted() -> String:
 	return _with(20, func() -> String:
 		var page := ElevatorSheetUI.new()
@@ -552,30 +552,31 @@ func test_a_careful_sheet_is_always_accepted() -> String:
 
 func _careful_everywhere(page: ElevatorSheetUI) -> String:
 	var st: Dictionary = GameState.elevator_state
-	var half: int = roundi(ElevatorCase.num("air/front_h") * 30.0)
-	var air: Callable = func(minute: int, front_from: int) -> float: return ElevatorCase.outside_pa("lobby", minute, front_from)
+	var long: int = roundi(ElevatorCase.num("air/front_h") * 60.0)
 	var give: float = ElevatorCase.num("air/scatter_pa")
-	for falls: bool in [true, false]:
-		# The steepest 5 minutes of the day while the front pulls the same way.
-		var from: int = -1
-		var front_from: int = -1
-		var steepest: float = 0.0
-		for minute: int in range(8 * 1440, 9 * 1440):
-			var began: int = minute - (half / 2 if falls else half + half / 2)
-			var change: float = log(air.call(minute + 5, began) / air.call(minute, began)) * (-1.0 if falls else 1.0)
-			if change > steepest:
-				steepest = change
-				from = minute
-				front_from = began
-		if from < 0:
-			return "Nothing is steep."
+	for too_high: bool in [true, false]:
 		for bottom_first: bool in [true, false]:
+			# The minute and the front that lead furthest astray on the top floor, with scatter as bad
+			# as it can be.
+			var low: float = give if too_high else -give
+			var from: int = -1
+			var front_from: int = -1
+			var furthest: float = 0.0
+			for minute: int in range(8 * 1440, 9 * 1440, 5):
+				for since: int in range(5, long, 10):
+					var bottom: float = ElevatorCase.outside_pa("lobby", minute if bottom_first else minute + 5, minute - since) + low
+					var top: float = ElevatorCase.outside_pa("f5", minute + 5 if bottom_first else minute, minute - since) - low
+					var off: float = (ElevatorCase.height_m(bottom, top) - ElevatorCase.height_of("f5")) * (1.0 if too_high else -1.0)
+					if off > furthest:
+						furthest = off
+						from = minute
+						front_from = minute - since
+			if from < 0:
+				return "Nothing leads astray."
 			var bottom_at: int = from if bottom_first else from + 5
 			var top_at: int = from + 5 if bottom_first else from
-			# Scatter as bad as it can be, the same way as the air.
-			var low: float = give if falls == bottom_first else -give
 			for place: String in ElevatorCase.FLOORS:
-				page._draft = { "mars": true, "bottom": roundi(air.call(bottom_at, front_from) + low),
+				page._draft = { "mars": true, "bottom": roundi(ElevatorCase.outside_pa("lobby", bottom_at, front_from) + low),
 					"top": roundi(ElevatorCase.outside_pa(place, top_at, front_from) - low) }
 				if absf(page._strip_m() - ElevatorCase.height_of(place)) > ElevatorCase.GIVE_M:
 					return "%s can come to %d m at %d." % [place, page._strip_m(), from]
