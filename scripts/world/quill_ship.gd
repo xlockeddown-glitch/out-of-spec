@@ -52,8 +52,10 @@ var _waiting: Array[StaticBody3D] = []
 var _solids: Array[StaticBody3D] = []
 
 
-## Why nothing is dug or built here.
-static func dig_refusal() -> String:
+## Why nothing is dug or built here: the ship's ground, or round the Zero Stone (slice 473).
+static func dig_refusal(cell: Vector2i = Vector2i.MAX) -> String:
+	if cell != Vector2i.MAX and on_stone(cell):
+		return SomewhereCase.line("stone_dig_refusal")
 	return SecondCase.line("dig_refusal")
 
 
@@ -61,16 +63,29 @@ static func footprint() -> Rect2:
 	return LandmarkDressing.footprint(SecondCase.LANDING, FOOTPRINT)
 
 
+## The ship's ground and the Zero Stone's, both the Quills'.
 static func landmark_footprints() -> Dictionary[String, Rect2]:
-	return {"QuillShip": footprint()}
+	return {"QuillShip": footprint(), "ZeroStone": SomewhereCase.stone_footprint()}
 
 
 static func covers(at: Vector2, grow: float = 0.0) -> bool:
-	return footprint().grow(grow).has_point(at)
+	return footprint().grow(grow).has_point(at) or SomewhereCase.stone_footprint().grow(grow).has_point(at)
+
+
+static func on_ship(cell: Vector2i) -> bool:
+	return _cell_in(cell, footprint())
+
+
+static func on_stone(cell: Vector2i) -> bool:
+	return _cell_in(cell, SomewhereCase.stone_footprint())
 
 
 static func on_footprint(cell: Vector2i) -> bool:
-	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(footprint())
+	return on_ship(cell) or on_stone(cell)
+
+
+static func _cell_in(cell: Vector2i, ground: Rect2) -> bool:
+	return Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M).intersects(ground)
 
 
 ## The whole site, with its solids on (LayoutSweep reads it so). In the tree it shows only once
