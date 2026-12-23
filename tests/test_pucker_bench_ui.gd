@@ -1067,6 +1067,9 @@ func test_opening_day_while_the_host_answers() -> String:
 		_focus_safe("", "a short second drip")
 		if not is_instance_valid(_screen) or not _screen.is_inside_tree():
 			return
+		_again(true)
+		if not _shows(PuckerCase.line("titrate_short")):
+			_problems.append("A second press wiped why the drip was refused.")
 		_button("end").pressed.emit()
 		_at("poured")
 		GameState.pucker_changed.emit()
@@ -1078,10 +1081,16 @@ func test_opening_day_while_the_host_answers() -> String:
 		_again(false)
 		if _screen._page != "poured" or _screen._message.text != "" or asked.size() != 2:
 			_problems.append("A friend's page kept a stale reply or sent a weight.")
+		_button("kg_13.2").pressed.emit()
 		_button("send").pressed.emit()
 		_host_answers.emit(GameState.NO_TIME_TONIGHT)
 		await _frames()
-		_focus_safe("", "an evening refusal"))
+		_focus_safe("kg_13.2", "an evening refusal")
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+			return
+		_again(true)
+		if asked.size() != 3 or _screen._chosen.get("kg") != ["13.2"] or not _shows(GameState.NO_TIME_TONIGHT):
+			_problems.append("A second press after an evening refusal changed the card or wiped the words."))
 
 
 func test_open_the_lake_returns_focus_to_close() -> String:

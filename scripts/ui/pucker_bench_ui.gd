@@ -45,6 +45,8 @@ var _page: String = ""
 var _chosen: Dictionary[String, Array] = {}
 ## Nothing picked since my paid miss. Send waits for a pick: no bottles at all is an answer too.
 var _starting_over: bool = false
+## The host has just refused, free: the next press on a card or the drop leaves its words up.
+var _just_refused: bool = false
 ## The jar page: the drops dripped so far live only here.
 var _jar_data: Dictionary = {}
 var _taps: int = 0
@@ -186,6 +188,7 @@ func _refresh(pressed: String = "", missed: bool = false) -> void:
 		_chosen.clear()
 		_starting_over = missed and not turned
 	if turned:
+		_just_refused = false
 		_taps = 0
 		_message.text = ""
 	_title.text = PlayerText.glue(view.title)
@@ -390,7 +393,9 @@ func _drip() -> void:
 	if _busy or _closing:
 		return
 	_taps = mini(_taps + 1, roundi(float(_jar_data.most) / float(_jar_data.step)))
-	_message.text = ""
+	if not _just_refused:
+		_message.text = ""
+	_just_refused = false
 	_show_jar()
 
 
@@ -472,9 +477,10 @@ func _pick(pick: Dictionary, id: String) -> void:
 	else:
 		now.append(id)
 	_chosen[pick.id] = now
-	if not _starting_over:
+	if not _starting_over and not _just_refused:
 		_message.text = ""
 	_starting_over = false
+	_just_refused = false
 	_refresh()
 
 
@@ -518,9 +524,13 @@ func _ask(pressed: String, request: Callable) -> void:
 	# it says whether that cost the hour (half of one is enough: a guest's clock runs a little ahead).
 	# Then a second press of Send has nothing to send. A friend's miss alone never gets here with "".
 	var spent: float = (GameClock.elapsed_days - asked_at) * GameClock.HOURS_PER_DAY
-	# At the last bench even a refusal returns to a card or the drop, never to Send.
+	# At the last bench even a refusal returns to a card or the drop, never to Send. It is the card
+	# already picked, so that a second press changes nothing, and that press leaves the words up.
 	if _page in ["q6", "jars", "poured"]:
 		pressed = _stops[0].get_meta(&"station_key")
+		for id: String in _chosen:
+			pressed = "%s_%s" % [id, _chosen[id][0]]
+		_just_refused = not taken
 	_refresh(pressed, taken and spent > PuckerCase.WRONG_HOURS * 0.5)
 
 
