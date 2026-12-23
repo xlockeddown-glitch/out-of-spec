@@ -33,9 +33,10 @@ const KEEP_FREE: Dictionary[String, Dictionary] = {
 ## Floor 1's trunk, not built yet: against the east wall, 0.6 m deep, about a metre long, centred here.
 const TRUNK_AT := Vector2(6.65, 0.9)
 const TRUNK_SIZE := Vector2(0.6, 1.0)
-## Where people will stand, and no box may. Floor 2 is the Penhallows, behind the desk. Top is Merritt.
+## Where people will stand, and no box may. Floor 2 is the Penhallows, behind the desk, close together and
+## wide apart. Top is Merritt.
 const STOOD: Dictionary[String, Array] = {
-	"f2": [Vector2(2.38, -2.05), Vector2(3.62, -2.05)],
+	"f2": [Vector2(1.8, -2.05), Vector2(2.38, -2.05), Vector2(3.62, -2.05), Vector2(4.2, -2.05)],
 	"top": [Vector2(-2.9, -1.6)],
 }
 const RUG_AT := Vector3(-2.6, 0.0, 0.9)
@@ -160,5 +161,7 @@ static func _tenant(things: ElevatorFloorProps) -> void:
 	box.lid(0.0)
 	var who := MrsBell.make()
 	who.name = "CaseTenant"
+	# She is drawn with her front toward -z; the case and the room look toward +z.
+	who.rotation.y = PI
 	who.pose("bark")
 	(box.get_node(^"Soil") as Node3D).add_child(who)

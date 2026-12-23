@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 543: the floors get their furniture, the big pieces are solid, and the hotel's middle is filled.
 ## The runner gives each run one look; run it with and without cute_look=0.
 
+const LookHelper: GDScript = preload("res://tests/helpers/look.gd")
 const FLOORS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "top"]
 ## The brief's list, written out again so a piece dropped from ElevatorFurniture.SOLID is seen.
 const WANTED: Array[String] = [
@@ -311,6 +312,22 @@ func test_a_walker_reaches_everything_among_the_real_bodies() -> String:
 					seen[next] = true
 					open.append(next)
 		var faults: PackedStringArray = []
+		# Whoever arrives, wakes or is sent back stands on a cell's middle, as large as a walker is.
+		var body := PhysicsShapeQueryParameters3D.new()
+		body.shape = Walker.capsule()
+		body.collision_mask = scene.walker.collision_mask
+		body.exclude = [scene.walker.get_rid()]
+		var arrivals: Dictionary[String, Vector2i] = {"spawn": area.spawn_cell, "landing": ElevatorRooms.gate_cell(area.id), "stairs": area.stairs[0]["cell"]}
+		# The way out of the car as the game itself gives it.
+		for way: Dictionary in ElevatorCar.ways({"stage": "counted", "stops": ElevatorCase.clean()["stops"], "car": {"from": place, "to": place, "left": 0.0}}, ElevatorRooms.CAR_ID, 1.0):
+			arrivals["car door to " + str(way["to_area"])] = way["to_cell"]
+		if not arrivals.has("car door to " + area.id):
+			return "%s: nobody can step out of the car here" % area.id
+		for title: String in arrivals:
+			# A little off the floor, which is a body too.
+			body.transform = Transform3D(Basis.IDENTITY, area.cell_to_world(arrivals[title]) + Vector3.UP * (Walker.TALL_M / 2.0 + 0.02))
+			if not space.intersect_shape(body, 1).is_empty():
+				faults.append("%s: whoever comes in at the %s is inside something" % [area.id, title])
 		var kept: Dictionary[String, Vector2i] = _kept(place)
 		for title: String in kept:
 			var middle: Vector3 = area.cell_to_world(kept[title])
@@ -376,7 +393,7 @@ func _count(scene: Node) -> int:
 func test_a_room_built_again_is_the_same() -> String:
 	var counts: Array[int] = []
 	var was: int = CuteLook._forced
-	var looks: Array[int] = [was, 1 - was, was]
+	var looks: Array[int] = [was, 0 if CuteLook.enabled() else 1, was]
 	var faults: PackedStringArray = []
 	for look: int in looks:
 		if look != CuteLook._forced:
@@ -423,6 +440,8 @@ func test_the_words_come_from_the_data_and_mrs_bell_is_in_her_case() -> String:
 		var case_piece: ElevatorFloorProps = furniture.piece("bell_case")
 		if her.get_parent().name != "Soil" or her.get_parent().get_parent() != case_piece:
 			return "Mrs. Bell is not on the soil of her case"
+		if (her.global_basis * Vector3.FORWARD).dot(case_piece.global_basis * Vector3.BACK) < 0.99:
+			return "Mrs. Bell has her back to the room"
 		if her.pose_id != "bark" or case_piece.opened != 0.0:
 			return "Mrs. Bell is '%s' with the lid at %.2f" % [her.pose_id, case_piece.opened]
 		if not her.find_children("*", "Label3D", true, false).is_empty():

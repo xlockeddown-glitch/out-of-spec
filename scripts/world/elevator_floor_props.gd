@@ -72,9 +72,6 @@ const SETS: Dictionary[String, Array] = {
 		# The chairs face the middle of the rug (turn 0 looks +Z). Cups and the lamp are given no turn.
 		["love_seat", Vector3(-2.6, 0, -0.1), 0.0], ["cups", Vector3(-1.2, 0, -0.1), 0.0], ["lamp", Vector3(-3.75, 0, -0.2), 0.0],
 		["armchair", Vector3(-4.15, 0, 1.2), PI / 2], ["armchair", Vector3(-1.15, 0, 1.2), -PI / 2],
-		["planter", Vector3(6.6, 0, 3.5), PI],
-		# 0.2 m south of (-6.9, 3.6): at 3.6 its front crosses the 1.2 m way along z 2.5.
-		["planter", Vector3(-6.9, 0, 3.8), 0.0],
 	],
 	"f3": [
 		["trunk_wall", Vector3(-6.77, 0, -1.86), PI / 2], ["luggage_desk", Vector3(3.0, 0, -1.0), 0.0], ["bell_case", Vector3.ZERO, 0.0, "Case"],
