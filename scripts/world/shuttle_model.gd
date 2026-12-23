@@ -57,10 +57,9 @@ const BREATH: float = 0.003
 const BREATH_S: float = 3.2
 ## Glow per part, where ModelSlot.EMIT_ENERGY is not right (amber goes yellow when too bright).
 const GLOW: Dictionary[String, float] = {"emit_vial": 0.55}
-## The hold as if lit by its own lamps: its walls and cargo glow a little of this. (A real light
-## there would be one more than a hub is allowed.)
-const HOLD_GLOW := Color("ff9a3c")
-const HOLD_GLOW_ENERGY: float = 0.18
+## The hold's lamplight is in its paint, so its paint is shown as it is. (A real light there would
+## be one more than a hub is allowed.) This is what is left of it with the lamps off.
+const HOLD_DARK := Color(0.36, 0.38, 0.46)
 ## What is left of a lamp that is off: the wings' and the beacon's between blinks, and all of
 ## them while the ship is not `lit`.
 const LAMP_OFF: float = 0.15
@@ -260,8 +259,7 @@ func use_model(ship: Node3D) -> void:
 		var paint := cabin.mesh.surface_get_material(i) as BaseMaterial3D
 		if paint != null:
 			paint = paint.duplicate() as BaseMaterial3D
-			paint.emission_enabled = true
-			paint.emission = HOLD_GLOW
+			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			cabin.set_surface_override_material(i, paint)
 			_hold.append(paint)
 
@@ -434,7 +432,7 @@ func _pose_lid(side: String, still: bool) -> void:
 
 func _light(still: bool) -> void:
 	for paint: BaseMaterial3D in _hold:
-		paint.emission_energy_multiplier = HOLD_GLOW_ENERGY if lit else 0.0
+		paint.albedo_color = Color.WHITE if lit else HOLD_DARK
 	var beat: float = fposmod(_clock_s / BLINK_S, 1.0)
 	for part: String in _glows:
 		var share: float = 1.0

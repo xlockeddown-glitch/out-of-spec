@@ -28,6 +28,7 @@ H, D, C, L, G = "hull", "door", "cabin", "level", "legs"
 CREAM, SHELL, OLIVE, MOSS = "#F3DDB6", "#EBD0A3", "#74884A", "#586B3A"
 CORAL, GOLD, AMBER, TEAL, MINT = "#E4603A", "#F6AE2D", "#E79A3C", "#3FE0C8", "#7DF5DC"
 STEEL, IRON, RUBBER, GUTTER = "#B9BDBB", "#77736F", "#39323A", "#4B3A31"
+LEAF, PALE, CLOTH, BATTEN = "#558C34", "#8CC63F", "#F4E4C0", "#E0A544"
 LEATHER, STRAP, TREAD, TAN, PLANK = "#7A4027", "#95543A", "#7B6557", "#DDBD8C", "#D9933F"
 DUST, WARM = "#C9A27C", "#FFD98A"
 
@@ -971,7 +972,7 @@ def caps(rows, k):
 
 def crate(m, x, y, z, w=.86, h=.56, d=.74, body=OLIVE, part=C):
     """Boards in a frame of darker battens with a rivet at each corner."""
-    batten = "#8E5A2C" if body == OLIVE else "#A3622B"
+    batten = {LEAF: BATTEN, OLIVE: "#8E5A2C"}.get(body, "#8E5226" if part == C else "#A3622B")
     m.box(part, body, (x, y + h / 2, z), (w - .05, h - .04, d - .05), .05, .03, steps=1)
     b = .085
     for s in (-1, 1):
@@ -982,7 +983,7 @@ def crate(m, x, y, z, w=.86, h=.56, d=.74, body=OLIVE, part=C):
         for q in (-1, 1):
             m.stud(part, A([x + s * (w - b) / 2, y + h / 2 + q * (h - b) / 2, z + d / 2 + .005]), Z, .027, .02, GOLD, 5)
     m.box(part, batten, (x, y + h - .02, z + d / 2 - .06), (w - .04, .05, b), .02, .001, steps=1, roll=0)
-    m.box(part, MOSS if body == OLIVE else "#B9772F", (x, y + h * .5, z + d / 2 - .02), (w - .2, .018, .02), .008, .001, steps=1, roll=0)
+    m.box(part, {LEAF: "#355F22", OLIVE: MOSS}.get(body, "#8E5226" if part == C else "#B9772F"), (x, y + h * .5, z + d / 2 - .02), (w - .2, .018, .02), .008, .001, steps=1, roll=0)
 
 
 def sack(m, x, y, z, k=1.0, part=C, seed=0):
@@ -993,7 +994,7 @@ def sack(m, x, y, z, k=1.0, part=C, seed=0):
     row = np.repeat(np.arange(len(prof)), sides)
     fold = np.where(row > 3, .05, .015) * np.sin(6 * a + seed)
     p[:, [0, 2]] *= (1 + fold * np.clip(row / 3, 0, 1))[:, None]
-    m.add(part, TAN, (p + [x, y, z], n, f), (.94 + .8 * fold) * np.where((row == 6) | (row == 7), .7, 1))
+    m.add(part, CLOTH if part == C else TAN, (p + [x, y, z], n, f), (.94 + .8 * fold) * np.where((row == 6) | (row == 7), .7, 1))
     m.add(part, "#8E5A2C", _turned(A([(.12, .575), (.155, .585), (.155, .62), (.12, .63)]) * k, 12, (x, y, z)))
 
 
@@ -1017,11 +1018,36 @@ def basket(m, at, part=C):
     for i in range(7):
         a = tau * i / 6
         p = at + ([.235 * cos(a), .50, .235 * sin(a)] if i < 6 else [0, .60, 0])
-        col = "#C62B16" if i % 3 else "#E0662A"
+        col = "#E0301A" if i % 3 else "#C9200F"
         m.oval(part, col, p, (.135, .12, .135), .9, 1, lat=5, lon=9)
-        for q in range(3):
-            b = a + tau * q / 3
-            m.oval(part, "#5F8A34", p + [.05 * cos(b), .12, .05 * sin(b)], (.022, .055, .022), .9, 1, (cos(b), .35, sin(b)), 3, 5)
+        m.oval(part, LEAF, p + [0, .115, 0], (.06, .025, .06), .9, 1, lat=3, lon=5)
+
+
+def greens(m, at, r=.15, part=C):
+    """A lettuce: a pale heart in a ruff of leaves."""
+    at = A(at, float)
+    lon = 14
+    prof = A([(.25, 0), (.80, .10), (1.20, .55), (.80, .50), (.72, .95), (.30, .72)])
+    pos, nor, col = [], [], []
+    for j, (q, y) in enumerate(prof):
+        for i in range(lon):
+            a = tau * i / lon
+            k = q * (1 + (.17 if (i + j // 3) % 2 else -.15) * (j > 1))
+            pos.append((r * k * cos(a), r * (y + (.12 if i % 2 else 0) * (j > 1)), r * k * sin(a)))
+            nor.append((cos(a), .2 + .35 * j, sin(a)))
+            col.append(mix(rgb(LEAF), rgb(PALE), (0, .1, .75, .15, 1, .5)[j] * (1 if (i + j // 3) % 2 else .6)))
+    m.add(part, LEAF, (A(pos) + at, unit(A(nor, float)), _strips(len(prof), lon)), A(col))
+    m.oval(part, PALE, at + [0, r * .72, 0], (r * .36, r * .30, r * .36), .9, 1, lat=3, lon=7)
+
+
+def tray(m, x, y, z, w=.86, h=.24, d=.74):
+    """An open box of slats, heaped with greens."""
+    for s in (-1, 1):
+        m.box(C, BATTEN, (x, y + h / 2, z + s * (d / 2 - .03)), (w, h, .06), .03, .015, steps=1)
+        m.box(C, BATTEN, (x + s * (w / 2 - .03), y + h / 2, z), (.06, h, d - .1), .02, .015, steps=1)
+    m.box(C, "#5A3920", (x, y + h * .4, z), (w - .1, .04, d - .1), .015, .001, steps=1, roll=0)
+    for i, (dx, dz) in enumerate(((-.22, .15), (.20, .17), (-.20, -.17), (.22, -.15))):
+        greens(m, (x + dx, y + h * .62 + .02 * (i % 2), z + dz), .19)
 
 
 def hold(m):
@@ -1085,24 +1111,39 @@ def hold(m):
         m.box("emit_cabin", "#FFE3A0", (x, 2.985, 1.78), (.70, .085, .10), .04, .03, steps=3)
     # What it carries: crates by the tail, sacks, the basket, a shelf of jars, crates by the nose.
     f = floor + .05
-    crate(m, -.62, f, 1.22); crate(m, -.62, f + .56, 1.20); crate(m, -.60, f, .38, body=PLANK); crate(m, -.62, f + .56, .40)
-    crate(m, 2.02, f, .30, .80, .60, .74); crate(m, 2.02, f + .60, .28, .74, .52, .70, PLANK); crate(m, 2.04, f, 1.30, .72, .50, .66, PLANK)
+    crate(m, -.62, f, 1.22, body=LEAF); tray(m, -.62, f + .56, 1.20); crate(m, -.60, f, .38, body=PLANK); crate(m, -.62, f + .56, .40, body=LEAF)
+    crate(m, 2.02, f, .30, .80, .60, .74, LEAF); crate(m, 2.04, f, 1.30, .72, .50, .66, PLANK)
     sack(m, .16, f, .72, 1.16, seed=1); sack(m, .74, f, .56, 1.06, seed=3); sack(m, .30, f, 1.42, .80, seed=2)
     basket(m, (1.16, f, 1.36))
     m.box(C, "#B9742F", (1.02, 2.20, -.35), (1.72, .08, .60), .03, .02, steps=2)
     for x in (.35, 1.70):
         m.box(C, "#8E5A2C", (x, 2.07, -.42), (.07, .22, .42), .03, .02, steps=1)
-    for x, col in ((.55, SHELL), (.95, CORAL), (1.36, SHELL)):
+    for x, col in ((.42, CLOTH), (.80, "#D8341C")):
         m.add(C, col, _turned([(0, 0), (.14, 0), (.165, .03), (.17, .20), (.14, .27), (.125, .28)], 14, (x, 2.24, -.24)))
-        m.add(C, MOSS, _turned([(.135, .265), (.15, .275), (.15, .33), (.12, .35), (0, .352)], 14, (x, 2.24, -.24)))
+        m.add(C, LEAF, _turned([(.135, .265), (.15, .275), (.15, .33), (.12, .35), (0, .352)], 14, (x, 2.24, -.24)))
+
+
+HOLD_LAMPS = A([[-.28, 3.05, 1.15], [1.46, 3.05, 1.15]])
 
 
 def lit(p, n, color):
-    """The lamps' warmth painted on the wall: strong by them, deep in the low corners."""
-    near = np.min([np.linalg.norm(p - [x, 3.1, 1.2], axis=1) for x in (-.28, 1.46)], 0)
-    t = np.clip(1 - near / 3.0, 0, 1)
-    col = mix(rgb("#A35A20"), rgb(color), smooth(t * 1.5))
-    return mix(col, rgb("#FFD68A"), smooth((t - .45) / .5) * .75)
+    """The lamps' warmth painted on the walls: gold up high, deep in the low corners."""
+    high = smooth((p[:, 1] - .95) / 1.9)
+    col = mix(rgb("#8A4818"), rgb("#F2A438"), high)
+    near = np.min([np.linalg.norm(p - q, axis=1) for q in HOLD_LAMPS], 0)
+    return mix(col, rgb("#FFE092"), smooth((1.9 - near) / 1.5) * .85)
+
+
+def lamplight(bit):
+    """The same light on a thing in the hold. (Its material takes no light in the game.)"""
+    pos, nor = bit[2], bit[3]
+    light = .60 + .16 * np.clip(nor[:, 2], 0, 1)  # and some day by the door
+    for q in HOLD_LAMPS:
+        way = q - pos
+        far = np.linalg.norm(way, axis=1)
+        light = light + .55 * np.clip((nor * way).sum(1) / far, 0, 1) / (1 + (far / 2.2) ** 2)
+    low = mix(rgb("#E2C2A0"), np.ones(3), smooth((pos[:, 1] - .9) / .9))
+    bit[5] = np.clip(np.clip(bit[5], 0, 1) ** .85 * light[:, None] * low * A([1.06, 1.0, .90]), 0, 1)
 
 
 def shuttle():
@@ -1111,10 +1152,9 @@ def shuttle():
     for build in (under_skin, panels, window, chin, lamps, access_plate, frame, door, legs, fins, pods, level, hold):
         build(m)
     m.bake()
-    # Lamplight on the cargo: its shaded paint comes up, warm, with its own colors kept.
-    for bit in m.bits:
-        if bit[0] == C:
-            bit[5] = np.clip(bit[5], 0, 1) ** A([.68, .72, .80])
+    for i, bit in enumerate(m.bits):
+        if bit[0] == C and i not in m.even:
+            lamplight(bit)
     return m
 
 
