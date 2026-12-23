@@ -24,6 +24,7 @@ var _colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), 
 
 ## The mesh called `key`, drawn by `draw(kit)` the first time it is asked for.
 static func made(key: String, draw: Callable) -> ArrayMesh:
+	key += "|plain" if not CuteLook.enabled() else "|cute"
 	if not _made.has(key):
 		var kit := RoundKit.new()
 		draw.call(kit)

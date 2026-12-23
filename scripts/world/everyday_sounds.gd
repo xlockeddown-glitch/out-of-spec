@@ -53,11 +53,17 @@ func _on_answered(action: StringName, arguments: Array, answer: Variant) -> void
 			if answer.get("ok", false):
 				ask(&"sell")
 		&"plant_deliver":  # water to the colony is paid for, water to the farm is not
-			if answer.get("ok", false) and arguments[0] == "colony":
+			if answer.get("ok", false) and arguments.size() > 0 and arguments[0] == "colony":
 				ask(&"sell")
 		&"sell_harvest_to_lin":
 			if answer > 0:
 				ask(&"sell")
+
+
+func _hush() -> void:
+	super._hush()
+	_gone.clear()
+	_close_in = 0
 
 
 func _process(delta: float) -> void:
@@ -82,7 +88,7 @@ func _watch_screens() -> void:
 			# One that is only back before its close was heard is not news.
 			if not _screens.has(id) and not _gone.has(id):
 				opened = true
-	var gone: Array = _screens.keys().filter(func(id: int) -> bool: return not now.has(id))
+	var gone: Array = [] if _screens.is_empty() else _screens.keys().filter(func(id: int) -> bool: return not now.has(id))
 	_screens = now
 	if left or SceneSwitcher.is_busy():  # screens that go with their scene close in silence
 		_gone.clear()

@@ -162,7 +162,8 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 			var drift := hub.get_node_or_null("Pad/Drift") as Node3D
 			if drift == null or drift.scene_file_path != ShuttleModel.CUTE_DRIFT or not drift.find_children("*", "CollisionObject3D", true, false).is_empty() \
 					or not drift.find_children("*", "Light3D", true, false).is_empty():
-				problem = "%s: no drift, or one you can bump into, or one that shines." % path
+				if problem == "":
+					problem = "%s: no drift, or one you can bump into, or one that shines." % path
 				_drop(hub)
 				continue
 			colors.append(hub.shuttle.dust_col)
@@ -173,25 +174,32 @@ func test_the_drift_lies_on_the_pads_rim_out_of_the_way() -> String:
 					lying += String(part.name).right(1)
 				for surface: int in part.mesh.get_surface_count():
 					if (part.get_active_material(surface) as BaseMaterial3D).albedo_color != hub.shuttle.dust_col:
-						problem = "%s: the drift is what the shuttle blows up." % path
+						if problem == "":
+							problem = "%s: the drift is what the shuttle blows up." % path
 					for point: Vector3 in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
 						var at: Vector3 = part.transform * point
 						if at.y > 0.45 or not _in_drift(Vector2(at.x, at.z)):
-							problem = "%s: the drift is in the way at %s." % [path, at]
+							if problem == "":
+								problem = "%s: the drift is in the way at %s." % [path, at]
 			if lying == "" or shapes.has(lying):
-				problem = "%s: no drift, or the same ones as another place: '%s'." % [path, lying]
+				if problem == "":
+					problem = "%s: no drift, or the same ones as another place: '%s'." % [path, lying]
 			shapes.append(lying)
 			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
-			if _trail_problem(hub, path) != "":
-				problem = _trail_problem(hub, path)
+			var trail_problem: String = _trail_problem(hub, path)
+			if trail_problem != "":
+				if problem == "":
+					problem = trail_problem
 			for dash: Transform3D in (trail.get_meta(ZoneTrail.PLACED_META, []) if trail != null else []):
 				var off: Vector3 = dash.origin - drift.global_position
 				if _in_drift(Vector2(off.x, off.z)):
-					problem = "%s: the drift buries the trail at %s." % [path, dash.origin]
+					if problem == "":
+						problem = "%s: the drift buries the trail at %s." % [path, dash.origin]
 			_drop(hub)
 		for i: int in colors.size():
 			if colors.find(colors[i]) != i:
-				problem = "Each place has its own dust: %s" % [colors]
+				if problem == "":
+					problem = "Each place has its own dust: %s" % [colors]
 		return problem) as String
 
 
@@ -211,24 +219,30 @@ func test_each_pad_has_its_own_paint_and_number() -> String:
 			var pips: Array[Node] = pad.get_node("Pips").get_children()
 			numbers.append(pips.size())
 			var trail := hub.get_node_or_null("ZoneTrail") as MultiMeshInstance3D
-			if _trail_problem(hub, path) != "":
-				problem = _trail_problem(hub, path)
+			var trail_problem: String = _trail_problem(hub, path)
+			if trail_problem != "":
+				if problem == "":
+					problem = trail_problem
 			for node: Node in pips:
 				var pip := node as MeshInstance3D
 				var top: float = (pip.transform * pip.get_aabb()).end.y
 				if top <= MoonLook.CUTE_PAD_TOP_M or top > MoonLook.CUTE_PAD_TOP_M + 0.02:
-					problem = "%s: a dot is painted on the floor, not %s m up." % [path, top]
+					if problem == "":
+						problem = "%s: a dot is painted on the floor, not %s m up." % [path, top]
 				var out := Vector2(pip.position.x, pip.position.z)
 				if out.length() + MoonLook.PIP_RADIUS_M > MoonLook.CUTE_PAD_RADIUS_M or _in_drift(out):
-					problem = "%s: a dot is off the pad, or under the drift, at %s." % [path, out]
+					if problem == "":
+						problem = "%s: a dot is off the pad, or under the drift, at %s." % [path, out]
 				for dash: Transform3D in (trail.get_meta(ZoneTrail.PLACED_META, []) if trail != null else []):
 					var off: Vector3 = dash.origin - pad.global_position
 					if Vector2(off.x, off.z).distance_to(out) < MoonLook.PIP_RADIUS_M + 0.6:
-						problem = "%s: a dot is under the trail at %s." % [path, out]
+						if problem == "":
+							problem = "%s: a dot is under the trail at %s." % [path, out]
 			_drop(hub)
 		for i: int in numbers.size():
 			if numbers.find(numbers[i]) != i or plates.find(plates[i]) != i or marks.find(marks[i]) != i:
-				problem = "Each stop has its own number and paint: %s %s %s" % [numbers, plates, marks]
+				if problem == "":
+					problem = "Each stop has its own number and paint: %s %s %s" % [numbers, plates, marks]
 		return problem) as String
 
 
