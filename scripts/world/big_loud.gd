@@ -9,13 +9,14 @@ signal panel_fell(panel: String)
 
 ## Its record in data/slam_cards.json.
 const CARD_ID: String = "big_loud"
-## The clear stretch of the ring road, in town degrees from right toward away.
-const FROM_DEG: float = 89.0
-const TO_DEG: float = 148.0
-const STAND_DEG: float = 90.0
+## The clear stretch of the ring road, in town degrees from right toward away. It stays left of 90,
+## where the Gantry would hide it and anyone at its feet.
+const FROM_DEG: float = 108.0
+const TO_DEG: float = 156.0
+const STAND_DEG: float = 134.0
 const ROAD_AT_M: float = HullabalooTown.ROAD_M.x + 0.02
 ## How far the standing face turns from the middle of town, toward the camera.
-const STAND_TURN_DEG: float = -22.0
+const STAND_TURN_DEG: float = -24.0
 ## The horn's lip in front of the middle: the 1 m mark is measured from here.
 const FACE_M: float = 1.0
 ## The walker can stand anywhere on the circle, including with one foot on the rim.
