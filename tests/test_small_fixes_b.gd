@@ -165,3 +165,32 @@ func test_letters_cap_large_rows_and_keep_the_newest() -> String:
 	var good: bool = kept and gs.letters.size() == 1 and gs.letters[0].text.length() == Letters.TEXT_MAX
 	gs.free()
 	return "" if good else "A new letter was not capped."
+
+
+func _dial_key(dial: CurioWheels, code: Key, unicode: int, shift: bool = false) -> bool:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.unicode = unicode
+	event.shift_pressed = shift
+	event.pressed = true
+	return dial.type_key(event, dial.get_viewport().gui_get_focus_owner() as Button)
+
+
+func test_curio_typed_signs_and_decimal_comma() -> String:
+	var dial := CurioWheels.new({"signed_whole": 2, "decimals": 1})
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	root.add_child(dial)
+	dial.keys[0].text = SP811.MINUS
+	dial.keys[0].grab_focus()
+	var checks: Array[bool] = []
+	checks.append(_dial_key(dial, KEY_EQUAL, 43, true) and dial.keys[0].text == "+")
+	checks.append(_dial_key(dial, KEY_NONE, 45) and dial.keys[0].text == SP811.MINUS)
+	checks.append(_dial_key(dial, KEY_2, 50))
+	checks.append(_dial_key(dial, KEY_KP_PERIOD, 44) and dial.keys[dial._point].has_focus())
+	checks.append(_dial_key(dial, KEY_5, 53) and is_equal_approx(dial.answer(), -2.5))
+	dial.retry()
+	checks.append(_dial_key(dial, KEY_PLUS, 0) and dial.keys[0].text == "+")
+	checks.append(_dial_key(dial, KEY_COMMA, 44) and dial.keys[dial._point].has_focus())
+	checks.append(_dial_key(dial, KEY_PERIOD, 0) and dial.keys[dial._point].has_focus())
+	dial.free()
+	return "" if not checks.has(false) else "Curio key checks: %s" % [checks]

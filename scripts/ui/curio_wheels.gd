@@ -101,6 +101,12 @@ func type_key(event: InputEventKey, focused: Button) -> bool:
 		code = KEY_0 + code - KEY_KP_0
 	elif event.unicode >= KEY_0 and event.unicode <= KEY_9:
 		code = event.unicode
+	elif event.unicode == 43:
+		code = KEY_PLUS
+	elif event.unicode == 45:
+		code = KEY_MINUS
+	elif event.unicode in [44, 46]:
+		code = KEY_PERIOD
 	# Typing from PROVE IT begins a new number, just as typing after a hint does.
 	if focused not in keys and (code >= KEY_0 and code <= KEY_9 or code in [KEY_MINUS, KEY_KP_SUBTRACT, KEY_PLUS, KEY_KP_ADD, KEY_PERIOD, KEY_KP_PERIOD]):
 		retry()
