@@ -49,6 +49,8 @@ const WEIGHT_RIGHT: int = 1200  # The car, 900, and half of the 600 it may carry
 const WEIGHT_SLIPS: Dictionary[int, String] = { 900: "no_load", 1500: "all_load", 450: "mars_weight" }
 const GIVE_M: float = 120.0
 const SWAP_M := Vector2(2480.0, 2720.0)
+## What a saved sheet is held against. Fixed here, so that a change to the data can't turn a save away.
+const SHEET_M: Dictionary[String, int] = { "f1": 800, "f2": 2600, "f3": 1900, "f4": 3700, "f5": 4660 }
 const ORDER_MIN: int = 60
 const SHEET_MIN: int = 5
 ## Days: far less than a second, for a clock that was moved on by exactly one ride.
@@ -470,7 +472,7 @@ static func _reach_problem(state: Dictionary) -> String:
 		if not _has_only(state["sheet"], FLOORS):
 			return "'elevator_state' has no full sheet."
 		for place: String in FLOORS:
-			if typeof(state["sheet"][place]) != TYPE_INT or not _near(float(state["sheet"][place]), height_of(place)):
+			if typeof(state["sheet"][place]) != TYPE_INT or not _near(float(state["sheet"][place]), SHEET_M[place]):
 				return "'elevator_state' has a wrong height on its sheet."
 	else:
 		for key: String in ["sheet", "told", "plates"]:

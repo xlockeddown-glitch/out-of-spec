@@ -755,6 +755,23 @@ func test_the_edges_are_let_through() -> String:
 	return ""
 
 
+## A height changed in the data later on must not turn away a farm that was saved before.
+func test_a_saved_sheet_is_not_held_against_the_data() -> String:
+	var problems: Array = []
+	var places: Dictionary = DataManager._raw[&"elevator"]["places"]
+	var held: Dictionary = places.duplicate()
+	for moved: int in [0, 1000]:
+		for place: String in _sheet():
+			places[place] = held[place] + moved
+		for place: String in _sheet():
+			for by: int in [-121, -120, 120, 121]:
+				var why: String = ElevatorCase.problem(_with("measured", ["sheet", place], HEIGHTS[place] + by))
+				if (why == "") != (absi(by) == 120):
+					problems.append("%s saved %d m out, with the data moved by %d: '%s'." % [place, by, moved, why])
+	places.merge(held, true)
+	return _first(problems)
+
+
 func test_mend_brings_the_future_back() -> String:
 	var gs: GameStateScript = _farm()
 	var got: String = _guarded(func() -> String:
