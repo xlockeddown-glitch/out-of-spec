@@ -373,7 +373,10 @@ func _sleeve(side: float, path: Array, tint: Color, thick: float, bare: bool = f
 		_clay.tube([roll, at[1]], [thick * 1.14, thick * 1.14], cuff, 12)
 		_clay.tube([at[1], before.lerp(last, 0.5), last], [thick * 0.78, thick * 0.76, thick * 0.6], skin, 12)
 	else:
-		_clay.tube([at[0], at[1], last], [thick, thick * 0.95, thick * 0.84], tint, 12)
+		if at.size() == 2:  # A sleeve with one bend: no middle point to repeat.
+			_clay.tube([at[0], last], [thick, thick * 0.84], tint, 12)
+		else:
+			_clay.tube([at[0], at[1], last], [thick, thick * 0.95, thick * 0.84], tint, 12)
 		_clay.tube([last - along * 0.35, last], [thick * 0.98, thick * 0.98], cuff, 12)
 	if fist:
 		_hand(last + along * 0.6, along, side)
