@@ -698,7 +698,7 @@ def cuffed(person, part, color, at, way, r, high, thick, finish="cloth", wobble=
 
 # ---------------------------------------------------------------- the person
 
-FINISH = {"cloth": .88, "skin": .62, "satin": .55, "metal": .32, "gloss": .36, "eye": .85, "glow": .4, "glass": .1}
+FINISH = {"cloth": .88, "skin": .62, "satin": .55, "metal": .32, "gloss": .36, "eye": .85, "glow": .4, "glass": .1, "lit": .62}
 
 
 class Person:
@@ -805,6 +805,8 @@ class Person:
                             "metallicFactor": 0.0, "roughnessFactor": FINISH[finish]}}
                     if finish == "glow":
                         look["emissiveFactor"] = [.5, .5, .5]
+                    if finish == "lit":
+                        look["emissiveFactor"] = [round(float(x), 3) for x in self.lit]
                     if finish == "glass":
                         look["alphaMode"], look["pbrMetallicRoughness"]["baseColorFactor"][3] = "BLEND", .3
                     doc["materials"].append(look)

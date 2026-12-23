@@ -233,4 +233,6 @@ for one in (-1, 1):
     limbs(one)
     leg(one)
 longer_legs(ferro, .055)
+bigger_head(ferro, 1.12, (0, 1.0, .01), .008, 8)
+lit_skin(ferro, SKIN)
 ferro.write()

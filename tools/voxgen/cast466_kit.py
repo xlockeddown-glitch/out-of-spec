@@ -369,10 +369,24 @@ def smile(person, face, path, color="#7E3322", r=.0042, dimples=True):
             person.add("head", color, face.line([q[i] + [s * .001, .008], q[i] + [s * .005, .001], q[i] + [s * .003, -.007]], A([.0008, .0028, .0008]), .0006, 5), "skin")
 
 
-def bigger_head(person, k, at, down=0.0):
-    """Grows the head with all that sits on it by `k` round the point `at`, and sinks it by `down`."""
-    at = A(at, float)
+def bigger_head(person, k, at, down=0.0, up=0.0):
+    """Grows the head with all that sits on it by `k` round the point `at`, sinks it by `down`,
+    and leans it back `up` degrees at the neck, since the camera of the game looks from above."""
+    at, neck = A(at, float), A(person.joints["head"], float)
+    c, s = cos(np.radians(up)), sin(np.radians(up))
+    turn = A([[1, 0, 0], [0, c, -s], [0, s, c]])
     for bit in person.bits:
         if bit[0].split("__")[0] in ("head", "eyes", "eyes_shut"):
-            bit[2][:] = at + (bit[2] - at) * k - [0, down, 0]
+            bit[2][:] = (at + (bit[2] - at) * k - neck) @ turn.T + neck - [0, down, 0]
+            bit[3][:] = bit[3] @ turn.T
     person.joints["head"][1] -= down
+
+
+def lit_skin(person, color, much=.36):
+    """Skin gives off a little of its own color, as the main character's face does, so that a face
+    still reads under a brim with the sun behind it. Lines drawn on the skin stay as they were."""
+    own = A(hex_rgb(color), float) / 255
+    person.lit = much * np.where(own > .04045, ((own + .055) / 1.055)**2.4, own / 12.92)
+    for bit in person.bits:
+        if bit[1] == "skin" and np.abs(np.median(bit[5], axis=0) - own).max() < .10:
+            bit[1] = "lit"
