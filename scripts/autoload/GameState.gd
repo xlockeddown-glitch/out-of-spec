@@ -19589,6 +19589,14 @@ func elevator_go(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionar
 	return ElevatorCar.start(self, player_id, place, false)
 
 
+func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID) -> Variant:
+	return ElevatorSheet.read(self, player_id, meter, port)
+
+
+func elevator_answer(what: String, values: Variant, player_id: String = HOST_PLAYER_ID) -> Variant:
+	return ElevatorSheet.answer(self, player_id, what, values)
+
+
 ## One job in the Quiet House (slice 422).
 func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.do_step(self, player_id, job, step)

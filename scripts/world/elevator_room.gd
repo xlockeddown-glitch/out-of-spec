@@ -36,6 +36,9 @@ const RED := Color("#c0503f")
 
 
 static func hint(station: String) -> String:
+	if ElevatorCar.runs(GameState.elevator_state) and station in ["port", "gauge", "card"]:
+		var page: String = "card" if station == "card" else station
+		return str(DataManager.get_value(ElevatorCase.TABLE, "site/prompts/" + page, "Press %s to read the station.")) % Controls.prompt(&"interact")
 	return "%s: press %s to look." % [ElevatorRooms.word("things/" + station), Controls.prompt(&"interact")]
 
 

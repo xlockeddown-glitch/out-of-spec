@@ -1391,15 +1391,22 @@ func _update_elevator(delta: float) -> void:
 	if _landing != null:
 		_landing.enabled = board
 		_landing.hint = ElevatorCar.line("enter") % press if board else ""
-	for station: String in ["gate", "call", "lever"]:
+	for station: String in ["gate", "call", "lever", "port", "gauge", "card"]:
 		var target: Array = _interactions.get("elevator:" + station, [])
 		if not target.is_empty():
-			var verb: String = "enter" if station == "gate" and board else ("lever" if station == "lever" else "call")
-			target[1].hint = ElevatorCar.line(verb) % press if running else ElevatorRoom.hint(station)
+			if station in ["port", "gauge", "card"]:
+				target[1].hint = ElevatorRoom.hint(station)
+			else:
+				var verb: String = "enter" if station == "gate" and board else ("lever" if station == "lever" else "call")
+				target[1].hint = ElevatorCar.line(verb) % press if running else ElevatorRoom.hint(station)
 
 
 func _use_elevator(station: String) -> void:
-	if not ElevatorCar.runs(GameState.elevator_state) or station not in ["gate", "call", "lever"]:
+	if station in ["port", "gauge"] and ElevatorCar.runs(GameState.elevator_state):
+		ElevatorPortUI.open_for(self, station == "port")
+	elif station == "card" and ElevatorCar.runs(GameState.elevator_state):
+		ElevatorSheetUI.open_for(self)
+	elif not ElevatorCar.runs(GameState.elevator_state) or station not in ["gate", "call", "lever"]:
 		_toast(ElevatorRoom.say(station))
 	elif station == "gate" and _can_board:
 		use_stairs("in")

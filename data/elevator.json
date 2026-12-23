@@ -82,6 +82,42 @@
       "bell": "A brass bell on a spring. It is quiet.",
       "keys": "A board with two rows of brass hooks.",
       "stool": "A stool with a worn seat, for long rides."
+    },
+    "reading": {
+      "second": "The second barometer is still in the drum house.",
+      "no_gauge": "There is no wall gauge here.",
+      "wrong_room": "You are not in an elevator room.",
+      "too_far": "Stand by the station first.",
+      "running": "The elevator has not started yet."
+    },
+    "answer": {
+      "not_yet": "Not yet.",
+      "filed": "Filed already."
+    },
+    "prompts": {
+      "port": "Press %s to read the port.",
+      "gauge": "Press %s to read the gauge.",
+      "card": "Press %s to read the card."
+    },
+    "pages": {
+      "stairs": "The stairs are quicker than the sky.",
+      "read": "Read it",
+      "sheet": "Open the sheet",
+      "title": "The port",
+      "sheet_title": "The commissioning card",
+      "waiting": "Waiting for the host...",
+      "outside": "outside",
+      "room": "room",
+      "where": "At the tags",
+      "file": "File the answer",
+      "turn": "Turn it over",
+      "take": "Take it from the strip",
+      "order": "Hang the tags from lowest to highest.",
+      "heights": "Write the heights in meters.",
+      "no_pair": "No outside pair yet.",
+      "apart": "The nearest readings are {minutes} minutes apart.",
+      "missing_bottom": "The lobby reading is missing.",
+      "missing_top": "The floor reading is missing."
     }
   },
   "names": {
