@@ -5,15 +5,139 @@ from math import sqrt
 from prop541a_kit import *
 from prop491_kit import folded
 
+ROOMS = {"f1": (7, 4), "f2": (9, 5), "f3": (7, 4), "f4": (7, 4), "f5": (7, 4), "top": (7, 4)}  # Half of each floor.
 SOIL, SOIL_LIT, CLAY = "#5B3A2E", "#7A5040", "#C8704A"
 LEAVES = ["#6FAE45", "#8FC957", "#4F9240", "#B4DC72"]
 WHITE, LINEN = "#FBF5E8", "#EBDCC2"
 
 
+def shells(pos, idx):
+    """A mesh's separate shells, as the numbers of their triangles."""
+    _, same = np.unique(np.round(pos * 1e4).astype(np.int64), axis=0, return_inverse=True)
+    tri, up = same.ravel()[idx], list(range(len(pos)))
+
+    def top(x):
+        while up[x] != x:
+            up[x] = up[up[x]]
+            x = up[x]
+        return x
+    for a, b, c in tri.tolist():
+        r = top(a)
+        up[top(b)] = r
+        up[top(c)] = r
+    mark = A([top(a) for a in tri[:, 0].tolist()])
+    return [np.where(mark == m)[0] for m in np.unique(mark)]
+
+
+def crossings(one, two):
+    """How often the edges of `one` go through the faces of `two`, both (n, 3, 3)."""
+    a = one.reshape(-1, 3)
+    d = one[:, [1, 2, 0]].reshape(-1, 3) - a
+    e1, e2 = two[:, 1] - two[:, 0], two[:, 2] - two[:, 0]
+    n = np.cross(e1, e2)
+    det = -(d @ n.T)
+    det = np.where(np.abs(det) < 1e-12, 1e-12, det)
+    s = a[:, None] - two[None, :, 0]
+    c = np.cross(s, d[:, None])
+    t, u, v = (s * n).sum(2) / det, (c * e2).sum(2) / det, -(c * e1).sum(2) / det
+    return (t >= 0) & (t <= 1) & (u >= 0) & (v >= 0) & (u + v <= 1)
+
+
+def within(p, two):
+    """Whether the point p is inside the closed shell `two`."""
+    way = unit(A([.0131, 1, .0173])) * 50
+    return crossings(np.stack([p, p + way, p + way])[None], two)[0].sum() % 2 == 1
+
+
+def nearest(p, two):
+    """The way from each of the points p to the nearest place on the faces of `two`: the shortest one."""
+    a, b, c = two[:, 0], two[:, 1], two[:, 2]
+    n = np.cross(b - a, c - a)
+    nn = (n * n).sum(1) + 1e-20
+    w = p[:, None] - a[None]
+    g, h = (np.cross(w, c - a) * n).sum(2) / nn, (np.cross(b - a, w) * n).sum(2) / nn
+    ways = [np.where(((g >= 0) & (h >= 0) & (g + h <= 1))[..., None], a + g[..., None] * (b - a) + h[..., None] * (c - a), 1e3)]
+    for u, v in ((a, b), (b, c), (c, a)):
+        d = v - u
+        t = (((p[:, None] - u) * d).sum(2) / ((d * d).sum(1) + 1e-20)).clip(0, 1)
+        ways.append(u + d * t[..., None])
+    best = min((w - p[:, None] for w in ways), key=lambda w: (w * w).sum(2).min())
+    return best.reshape(-1, 3)[(best * best).sum(2).argmin()]
+
+
+def gap(one, two, most):
+    """The way `one` has to go to reach `two`: nothing if they touch, None if that is farther than `most`."""
+    lo, hi = one.min((0, 1)) - most, one.max((0, 1)) + most
+    if (two.max((0, 1)) < lo).any() or (two.min((0, 1)) > hi).any():
+        return None
+    close = two[((two.max(1) > lo) & (two.min(1) < hi)).all(1)]
+    if not len(close):
+        return None
+    if crossings(one, close).any() or crossings(close, one).any() or within(one[0, 0], two) or within(two[0, 0], one):
+        return np.zeros(3)
+    points = lambda t: np.unique(np.concatenate([t.reshape(-1, 3), t.mean(1)]), axis=0)
+    there, back = nearest(points(one), close), -nearest(points(close), one)
+    way = min(there, back, key=np.linalg.norm)
+    return way if np.linalg.norm(way) <= most else None
+
+
 class Piece(Piece):
-    """A floor's piece: what stands on the ground is cut level with it."""
+    """A floor's piece: what stands on the ground is cut level with it, and nothing is left hanging in the air."""
+    painted = ("view", "sky", "land", "homes", "steam")  # A picture behind glass, in layers.
+
+    def settle(self, held, most=.045, sink=.003):
+        """Moves whatever touches nothing the last few millimetres, together with all that rests on it."""
+        every = []
+        for b in self.bits:
+            if b[0] not in self.painted:
+                b[2] = b[2].copy()
+                every += [(b, np.unique(b[4][s]), b[4][s]) for s in shells(b[2], b[4])]
+        shape = lambda i: every[i][0][2][every[i][2]]
+        fixed = {i for i in range(len(every)) if held(shape(i))}
+        wait, far, moved = set(range(len(every))) - fixed, {}, 0
+
+        def flood(fresh, waiting, note=None):
+            while fresh:
+                by = fresh.pop()
+                for i in list(waiting):
+                    way = gap(shape(i), shape(by), most if note is not None else .002)
+                    if way is None:
+                        continue
+                    if np.linalg.norm(way) < .0015:
+                        waiting.discard(i)
+                        fresh.append(i)
+                    elif note is not None and (i not in note or np.linalg.norm(way) < np.linalg.norm(note[i])):
+                        note[i] = way
+        flood(list(fixed), wait, far)
+        while wait:
+            ready = [i for i in wait if i in far]
+            if not ready:
+                raise AssertionError("%s: %d shells hang free, one at %s" % (self.name, len(wait), shape(next(iter(wait))).mean((0, 1)).round(3)))
+            i = min(ready, key=lambda k: np.linalg.norm(far[k]))
+            rest = wait - {i}
+            left = set(rest)
+            flood([i], left)
+            group = [i] + list(rest - left)
+            step = far[i] * (1 + sink / np.linalg.norm(far[i]))
+            for k in group:
+                b, corners, _ = every[k]
+                b[2][corners] += step
+            moved += 1
+            wait -= set(group)
+            for k in group:
+                far.pop(k, None)
+            flood(group, wait, far)
+        if moved:
+            print("  settled", self.name, moved)
 
     def done(self, most=8000):
+        half = ROOMS.get(self.name.replace("elevator_", ""))
+        if half:
+            self.settle(lambda t: t[..., 1].min() < .033 or t[..., 0].min() < .033 - half[0] or t[..., 2].min() < .033 - half[1])
+            for b in self.bits:  # Its walls are the room's.
+                b[2] = b[2].clip((-half[0], 0, -half[1]))
+        elif min(b[2][:, 1].min() for b in self.bits if b[0] != "steam") > -.05:
+            self.settle(lambda t: t[..., 1].min() < .033)
         if min(b[2][:, 1].min() for b in self.bits) > -.05:
             for b in self.bits:
                 b[2][:, 1] = b[2][:, 1].clip(0)

@@ -459,7 +459,7 @@ def f2():
     p = Piece("f2", None, 2.6)
     rug(p, (.8, 2.75), (3.0, 1.55), [(.22, "#7F9A62"), (.36, OAT), (.52, PLUM), (.60, "#E3B04C"), (.84, OAT), (.93, "#7F9A62"), (1.0, PLUM)], 48, .012)
     # Between the armchairs.
-    with p.on((-6.55, 0, -2.35)):
+    with p.on((-6.2, 0, -2.35)):
         p.turned(BRASS, [(0, 0), (.20, 0), (.21, .025), (.06, .06), (.032, .12), (.050, .30), (.028, .40), (.06, .50), (0, .50)], sides=14)
         p.paint("#A5543A", turn(crisp([(0, .49), (.33, .49), (.345, .515), (.33, .54), (0, .54)], .005), 24), "gloss")
         p.turned(BRASS, [(0, .54), (.085, .54), (.085, .565), (.05, .58)], sides=12)
@@ -992,7 +992,7 @@ def headphones():
         with p.on((s * .115, -.150, 0), turned(s * pi / 2)):
             p.brass(hoop((0, -.012, .010), .058, .006, FRONT, 18, 6))
             p.paint("#E8694A", turn(crisp([(0, .050), (.032, .050), (.050, .040), (.056, .012), (.056, -.004), (0, -.004)][::-1], .004), 22, FRONT, (0, -.012, 0)), "gloss")
-            p.turned(BRASS_LIT, [(0, .004), (.024, .004), (.020, .012), (0, .014)], (0, -.012, .048), FRONT, 14, 0)
+            p.turned(BRASS_LIT, [(0, .004), (.024, .004), (.020, .012), (0, .014)], (0, -.012, .045), FRONT, 14, 0)
             p.put(OAT, hoop((0, -.012, -.020), .040, .024, FRONT, 20, 8), "cloth", tint=soft)
             p.brass(rod((0, .030, .012), (0, .085, .004), .008, sides=6))
     p.put(INK, pipe([(-.150, -.215, 0), (-.155, -.27, .01), (-.09, -.31, .02), (0, -.28, .02), (.02, -.24, .015), (.06, -.27, .02), (.08, -.33, .02)], .007, 5, 6, Z), "satin")
@@ -1001,7 +1001,7 @@ def headphones():
 
 
 def f5():
-    """The radio shack's odds and ends: cards from everywhere, a sky chart, cable, and a stool by the bench."""
+    """The radio shack's odds and ends: cards from everywhere, a sky chart, cable, and a stool at the bench's end."""
     p = Piece("f5", None, 2.4)
     rug(p, (.2, 2.7), (2.1, 1.05), [(.26, "#F2C357"), (.38, VIOLET_DARK), (.74, VIOLET_LIT), (.84, OAT), (1.0, VIOLET)], 40, .02)
     with p.on((-7, 1.38, -1.75), WEST):  # the sky, as far as anybody has answered from
@@ -1033,7 +1033,7 @@ def f5():
             for j in range(2):
                 p.put("#CFE8F2", ball((-.17 + .17 * i, .50, -.10 + .20 * j), (.050, .095, .050), 6, 10), "gloss")
                 p.brass(turn([(.040, .40), (.046, .43), (.038, .455)], 10, at=(-.17 + .17 * i, 0, -.10 + .20 * j)))
-    with p.on((2.75, 0, .25)):  # Lenore's stool
+    with p.on((4.75, 0, -.60)):  # Lenore's stool
         for i in range(4):
             a = i * pi / 2 + pi / 4
             p.paint(WOOD, rod((.20 * cos(a), 0, .20 * sin(a)), (.12 * cos(a), .47, .12 * sin(a)), .024, sides=7))

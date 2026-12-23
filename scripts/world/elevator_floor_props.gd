@@ -11,7 +11,7 @@ const SIZES: Dictionary[String, Vector2] = {
 	"f1": Vector2(14, 8), "f2": Vector2(18, 10), "f3": Vector2(14, 8), "f4": Vector2(14, 8), "f5": Vector2(14, 8), "top": Vector2(14, 8),
 	"wall_lamp": Vector2(0.30, 0.54),
 	"seed_trays": Vector2(3.6, 1.45), "watering_can": Vector2(0.84, 0.38), "bean_wall": Vector2(2.6, 0.5), "planter": Vector2(3.08, 1.27),
-	"front_desk": Vector2(3.82, 1.46), "hotel_window": Vector2(4.28, 0.90), "armchair": Vector2(0.98, 0.98), "towel_shelf": Vector2(2.0, 0.54),
+	"front_desk": Vector2(3.82, 1.46), "hotel_window": Vector2(4.32, 0.90), "armchair": Vector2(0.98, 0.98), "towel_shelf": Vector2(2.0, 0.54),
 	"key_cabinet": Vector2(2.22, 0.5), "hotel_sign": Vector2(2.3, 0.2),
 	"trunk_wall": Vector2(4.24, 0.46), "luggage_desk": Vector2(2.76, 0.90), "tips_jar": Vector2(0.24, 0.24), "bell_case": Vector2(1.22, 0.64),
 	"padded_door": Vector2(2.5, 0.44), "music_stands": Vector2(2.5, 1.42), "instrument_cases": Vector2(2.24, 0.68),
@@ -65,7 +65,7 @@ const SETS: Dictionary[String, Array] = {
 		["wall_lamp", Vector3(-7, 2.16, -0.10), PI / 2], ["wall_lamp", Vector3(-7, 2.16, 2.3), PI / 2],
 	],
 	"f2": [
-		["hotel_window", Vector3(-8.55, 0, -2.84), PI / 2], ["armchair", Vector3(-6.15, 0, -3.95), -1.05], ["armchair", Vector3(-6.0, 0, -1.10), -2.1],
+		["hotel_window", Vector3(-8.55, 0, -2.84), PI / 2], ["armchair", Vector3(-5.75, 0, -3.95), -1.05], ["armchair", Vector3(-5.6, 0, -1.10), -2.1],
 		["towel_shelf", Vector3(-2.30, 0, -4.73), 0.0], ["key_cabinet", Vector3(2.34, 0, -4.76), 0.0], ["hotel_sign", Vector3(2.34, 2.36, -5), 0.0],
 		["front_desk", Vector3(3.0, 0, -0.95), 0.0], ["wall_lamp", Vector3(-5.6, 2.16, -5), 0.0], ["wall_lamp", Vector3(7.0, 2.16, -5), 0.0],
 		["wall_lamp", Vector3(-9, 2.16, 1.2), PI / 2], ["wall_lamp", Vector3(-9, 2.16, 3.6), PI / 2],
@@ -85,7 +85,7 @@ const SETS: Dictionary[String, Array] = {
 	],
 	"top": [
 		["sunrise_window", Vector3(-6.985, 0, -1.86), PI / 2], ["love_seat", Vector3(-4.35, 0, -1.85), -PI / 2], ["cups", Vector3(-4.75, 0, -0.62), -PI / 2],
-		["lamp", Vector3(-4.95, 0, -2.98), 0.0], ["kettle", Vector3(-4.35, 0, -3.68), 0.0], ["bed", Vector3(4.0, 0, -1.20), 0.0],
+		["lamp", Vector3(-4.95, 0, -2.98), 0.0], ["kettle", Vector3(-3.5, 0, -3.68), 0.0], ["bed", Vector3(4.0, 0, -1.20), 0.0],
 		["wall_lamp", Vector3(5.1, 2.16, -4), 0.0], ["wall_lamp", Vector3(-7, 2.16, 2.3), PI / 2],
 	],
 }

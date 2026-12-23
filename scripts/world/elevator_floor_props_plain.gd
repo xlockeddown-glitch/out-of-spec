@@ -25,7 +25,7 @@ static func piece(id: String, part: String, at: Vector3) -> ArrayMesh:
 	clay.place = Transform3D(Basis.IDENTITY, -at / StoryClay.UNIT_M)
 	match id:
 		"wall_lamp":
-			_ring_plate(clay, Vector3(0, 0, 0.3), 1.0)
+			_ring_plate(clay, Vector3(0, 0, 0.3), 1.35)
 			_bar(clay, Vector3(0, -0.4, 0.6), Vector3(0, -0.6, 1.4), 0.2, BRASS)
 			clay.ball(Vector3(0, 0.6, 1.5), Vector3(1.9, 2.4, 1.9), GLOW)
 		"seed_trays": _seed_trays(clay, part)
@@ -48,14 +48,14 @@ static func piece(id: String, part: String, at: Vector3) -> ArrayMesh:
 			_box(clay, Vector3(0, 4.4, 3.6), Vector3(20.0, 5.0, 0.4), TRUNKS[2])
 		"tips_jar":
 			if part == "glass":
-				clay.tube([Vector3(0, 0.3, 0), Vector3(0, 2.0, 0)], [1.05, 1.05], CREAM, 12)
+				clay.tube([Vector3(0, 0.75, 0), Vector3(0, 2.0, 0)], [1.05, 1.05], CREAM, 12)
 			else:
 				clay.disc(Vector3(0, 0.1, 0), Vector2(1.0, 1.0), 0.2, BRASS)
 				_box(clay, Vector3(0, 1.13, 1.07), Vector3(1.3, 0.8, 0.14), WHITE)
 		"bell_case": _bell_case(clay, part)
 		"padded_door": _padded_door(clay, part)
 		"music_stands":
-			for one: Vector3 in [Vector3(-7.5, 0, 2.5), Vector3(0, 0, -2.5), Vector3(7.5, 0, 2.5)]:
+			for one: Vector3 in [Vector3(-8.4, 0, 2.5), Vector3(0, 0, -2.5), Vector3(8.4, 0, 2.5)]:
 				clay.disc(one + Vector3(0, 0.2, 0), Vector2(2.2, 2.2), 0.4, NIGHT)
 				_bar(clay, one + Vector3(0, 0.4, 0), one + Vector3(0, 9.0, 0), 0.25, BRASS)
 				_box(clay, one + Vector3(0, 9.6, 0), Vector3(5.0, 3.4, 0.4), NIGHT, Vector3(-0.4, 0, 0))
@@ -131,9 +131,9 @@ static func _seed_trays(clay: StoryClay, part: String) -> void:
 
 
 static func _watering_can(clay: StoryClay) -> void:
-	clay.tube([Vector3(-0.6, 0.6, 0), Vector3(-0.6, 3.0, 0)], [1.7, 1.45], LEAF_DARK, 14)
-	_bar(clay, Vector3(0.8, 1.0, 0), Vector3(3.0, 3.4, 0), 0.3, BRASS)
-	clay.ball(Vector3(3.2, 3.6, 0), Vector3(1.0, 1.0, 1.3), BRASS, Vector3.ZERO, 10)
+	clay.tube([Vector3(-0.6, 1.2, 0), Vector3(-0.6, 3.0, 0)], [1.7, 1.45], LEAF_DARK, 14)
+	_bar(clay, Vector3(0.8, 1.0, 0), Vector3(3.5, 3.6, 0), 0.3, BRASS)
+	clay.ball(Vector3(3.7, 3.8, 0), Vector3(1.0, 1.0, 1.3), BRASS, Vector3.ZERO, 10)
 	clay.hoop(Vector3(-1.2, 3.4, 0), Vector2(3.0, 3.0), 0.22, BRASS)
 
 
@@ -144,9 +144,9 @@ static func _bean_wall(clay: StoryClay) -> void:
 		_bar(clay, Vector3(-11 + 5.5 * i, 3.2, -1.0), Vector3(-11 + 5.5 * i, 23.4, -1.6), 0.25, ROPE)
 	_bar(clay, Vector3(-12, 22.4, -1.5), Vector3(12, 22.4, -1.5), 0.25, ROPE)
 	for i: int in 22:
-		clay.ball(Vector3(-10.6 + 5.3 * (i % 5), 5.6 + 3.5 * (i / 5) + (i % 2), -0.6), Vector3(5.0, 4.0, 2.4), [LEAF, LEAF_DARK][i % 2], Vector3.ZERO, 9)
+		clay.ball(Vector3(-10.6 + 5.3 * (i % 5), 5.6 + 3.5 * (i / 5) + (i % 2), -0.6), Vector3(4.8, 4.0, 2.4), [LEAF, LEAF_DARK][i % 2], Vector3.ZERO, 9)
 	for i: int in 6:
-		clay.ball(Vector3(-9.0 + 3.7 * i, 7.0 + 5.0 * (i % 3), 0.8), Vector3(1.1, 1.1, 1.0), CORAL, Vector3.ZERO, 8)
+		clay.ball(Vector3(-10.6 + 5.3 * (4 * i % 5), 5.6 + 3.5 * (4 * i / 5), 0.6), Vector3(1.1, 1.1, 1.0), CORAL, Vector3.ZERO, 8)
 
 
 static func _planter(clay: StoryClay) -> void:
@@ -166,7 +166,7 @@ static func _front_desk(clay: StoryClay) -> void:
 		_box(clay, mid + out * 23.0 + Vector3(0, 5.0, 0), Vector3(4.3, 5.6, 0.5), PLUM, turn)
 		_box(clay, mid + out * 21.2 + Vector3(0, 10.05, 0), Vector3(6.6, 0.75, 6.2), WOOD, turn)
 	clay.ball(Vector3(2.1, 10.9, 3.8), Vector3(1.8, 1.7, 1.8), BRASS, Vector3.ZERO, 12)
-	_bar(clay, Vector3(-12.2, 10.6, -0.2), Vector3(-12.2, 12.2, -0.2), 0.3, BRASS)
+	_bar(clay, Vector3(-12.2, 10.1, -0.2), Vector3(-12.2, 12.2, -0.2), 0.3, BRASS)
 	clay.ball(Vector3(-12.2, 13.0, -0.2), Vector3(3.0, 2.4, 3.0), GLOW)
 	_pot(clay, Vector3(13.8, 10.4, -1.4), 1.2, MUSTARD)
 
@@ -214,12 +214,12 @@ static func _hotel_window(clay: StoryClay, part: String) -> void:
 	_box(clay, Vector3(0, 3.4, -3.2), Vector3(41.0, 6.8, 2.2), PLUM)
 	_box(clay, Vector3(0, 7.0, -2.2), Vector3(42.4, 0.9, 4.2), DARK_WOOD)
 	for i: int in 4:
-		_box(clay, Vector3(-20.2 + 13.5 * i, 14.0, -2.8), Vector3(0.9, 14.0, 1.0), DARK_WOOD)
+		_box(clay, Vector3(-20.2 + 13.5 * i, 16.2, -2.8), Vector3(0.9, 18.4, 1.0), DARK_WOOD)
 	_box(clay, Vector3(0, 25.6, -2.8), Vector3(42.0, 1.4, 1.6), DARK_WOOD)
 	for i: int in 10:
 		var tint: Color = CREAM if i % 2 else MUSTARD
-		_box(clay, Vector3(-18.9 + 4.2 * i, 22.8, -0.9), Vector3(4.2, 0.6, 5.2), tint, Vector3(0.95, 0, 0))
-		clay.ball(Vector3(-18.9 + 4.2 * i, 20.2, 0.9), Vector3(4.2, 2.4, 0.5), tint, Vector3.ZERO, 10)
+		_box(clay, Vector3(-18.9 + 4.2 * i, 23.1, -0.9), Vector3(4.2, 0.6, 5.2), tint, Vector3(0.95, 0, 0))
+		clay.ball(Vector3(-18.9 + 4.2 * i, 20.5, 0.9), Vector3(4.2, 2.4, 0.5), tint, Vector3.ZERO, 10)
 
 
 ## A soft chair `wide` across, with as many cushions as people.
@@ -270,9 +270,9 @@ static func _bell_case(clay: StoryClay, part: String) -> void:
 	match part:
 		"glass":
 			for side: float in NpcFigure.SIDES:
-				_box(clay, Vector3(side * 5.8, 4.0, 0), Vector3(0.1, 4.8, 5.4), CREAM)
-			_box(clay, Vector3(0, 4.0, 2.8), Vector3(11.4, 4.8, 0.1), CREAM)
-		"bulb": clay.ball(Vector3(3.4, 6.15, 0), Vector3(1.2, 0.5, 1.2), GLOW, Vector3.ZERO, 10)
+				_box(clay, Vector3(side * 5.8, 4.0, 0), Vector3(0.1, 5.1, 5.4), CREAM)
+			_box(clay, Vector3(0, 4.0, 2.8), Vector3(11.4, 5.1, 0.1), CREAM)
+		"bulb": clay.ball(Vector3(3.4, 6.62, 0), Vector3(1.2, 0.5, 1.2), GLOW, Vector3.ZERO, 10)
 		"lid":
 			for side: float in NpcFigure.SIDES:
 				_box(clay, Vector3(0, 6.7, side * 2.75), Vector3(12.0, 0.4, 0.5), BRASS)
@@ -285,7 +285,7 @@ static func _bell_case(clay: StoryClay, part: String) -> void:
 			clay.disc(Vector3(-4.0, 1.75, 1.3), Vector2(0.8, 0.8), 0.14, BLUE)
 			for side: float in NpcFigure.SIDES:
 				for back: float in NpcFigure.SIDES:
-					_box(clay, Vector3(side * 5.85, 4.0, back * 2.85), Vector3(0.24, 5.0, 0.24), BRASS)
+					_box(clay, Vector3(side * 5.85, 4.0, back * 2.85), Vector3(0.24, 5.2, 0.24), BRASS)
 
 
 static func _padded_door(clay: StoryClay, part: String) -> void:
@@ -294,10 +294,10 @@ static func _padded_door(clay: StoryClay, part: String) -> void:
 		return
 	for side: float in NpcFigure.SIDES:
 		_box(clay, Vector3(side * 10.6, 11.0, 0), Vector3(2.6, 22.0, 2.6), DARK_WOOD)
-		_box(clay, Vector3(side * 4.35, 10.9, 0.2), Vector3(8.4, 19.8, 1.4), BLUE)
+		_box(clay, Vector3(side * 4.75, 10.9, 0.2), Vector3(9.3, 19.8, 1.4), BLUE)
 		for i: int in 8:
 			clay.ball(Vector3(side * (2.4 + 3.9 * (i % 2)), 3.8 + 4.7 * (i / 2), 1.0), Vector3(3.9, 4.6, 1.2), BLUE.lightened(0.12), Vector3.ZERO, 10, 0.6)
-		clay.ball(Vector3(side * 0.9, 10.4, 1.7), Vector3(0.7, 0.7, 0.7), BRASS, Vector3.ZERO, 8)
+		clay.ball(Vector3(side * 0.9, 10.4, 1.15), Vector3(0.7, 0.7, 0.7), BRASS, Vector3.ZERO, 8)
 	_box(clay, Vector3(0, 22.2, 0), Vector3(24.6, 2.0, 2.9), DARK_WOOD)
 
 
@@ -322,7 +322,8 @@ static func _radio_bench(clay: StoryClay) -> void:
 		_box(clay, Vector3(row[0], 8.3 + row[2] * 0.66, 1.1), Vector3(row[1] * 0.7, row[2] * 0.3, 0.3), GLOW)
 		clay.ball(Vector3(row[0], 8.3 + row[2] * 0.25, 1.1), Vector3(1.0, 1.0, 0.6), CREAM, Vector3.ZERO, 8)
 	_box(clay, Vector3(7.0, 9.9, 1.6), Vector3(0.4, 4.0, 0.4), BRASS)
-	_box(clay, Vector3(7.0, 11.8, 2.2), Vector3(0.4, 0.3, 1.6), BRASS)
+	_bar(clay, Vector3(-11.4, 13.0, -1.6), Vector3(-12.6, 16.2, -1.6), 0.14, BRASS)
+	_box(clay, Vector3(7.0, 11.8, 2.0), Vector3(0.4, 0.3, 1.2), BRASS)
 
 
 static func _sunrise_window(clay: StoryClay, part: String) -> void:
@@ -337,7 +338,7 @@ static func _sunrise_window(clay: StoryClay, part: String) -> void:
 				clay.ball(Vector3(-15.0 + 5.6 * i, 9.7 + 0.5 * (i % 2), 0.8), Vector3(0.4, 0.4, 0.2), GLOW, Vector3.ZERO, 6)
 		_:
 			_arch(clay, 20.2, 16.0, 11.2, 8.4, 0.9, HONEY)
-			_box(clay, Vector3(0, 3.9, 0.7), Vector3(40.4, 7.8, 1.2), WHITE)
+			_box(clay, Vector3(0, 4.2, 0.7), Vector3(40.4, 8.4, 1.2), WHITE)
 			for x: float in [-6.8, 6.8]:
 				_box(clay, Vector3(x, 17.2, 1.1), Vector3(0.6, 17.4, 0.6), HONEY)
 
@@ -389,7 +390,7 @@ static func _f1(clay: StoryClay) -> void:
 	for i: int in 4:
 		_pot(clay, Vector3(-68.6, 11.4, -18.0 + 3.1 * i), 1.0, [CLAY, TEAL, SUN][i % 3])
 	clay.hoop(Vector3(-69.0, 10.0, 30.5), Vector2(5.0, 5.0), 0.7, LEAF_DARK, Vector3(0, PI / 2, 0))
-	_bar(clay, Vector3(-70, 12.0, 30.5), Vector3(-68.2, 12.0, 30.5), 0.3, BRASS)
+	_bar(clay, Vector3(-69.6, 12.0, 30.5), Vector3(-68.2, 12.0, 30.5), 0.3, BRASS)
 	_stack(clay, 63.5, -12, [[7.0, 2.4, 9.0, ROPE], [6.0, 2.2, 7.6, CREAM]])
 	for at: Vector3 in [Vector3(63, 0, 33), Vector3(66, 0, 36)]:
 		clay.tube([at + Vector3(0, 0.6, 0), at + Vector3(0, 2.6, 0)], [1.2, 1.5], CLAY, 12)
@@ -398,9 +399,9 @@ static func _f1(clay: StoryClay) -> void:
 static func _f2(clay: StoryClay) -> void:
 	_oval(clay, 8, 27.5, Vector2(30, 15.5), PLUM, CREAM)
 	_box(clay, Vector3(-80.5, 0.1, 0), Vector3(10.4, 0.2, 13), MUSTARD)
-	clay.disc(Vector3(-65.5, 5.1, -23.5), Vector2(3.6, 3.6), 0.5, WOOD)
-	clay.tube([Vector3(-65.5, 0.5, -23.5), Vector3(-65.5, 5.0, -23.5)], [1.4, 0.5], DARK_WOOD)
-	clay.ball(Vector3(-65.5, 6.0, -23.5), Vector3(1.8, 1.6, 1.8), WHITE, Vector3.ZERO, 10)
+	clay.disc(Vector3(-62, 5.1, -23.5), Vector2(3.6, 3.6), 0.5, WOOD)
+	clay.tube([Vector3(-62, 1.0, -23.5), Vector3(-62, 5.0, -23.5)], [1.4, 0.5], DARK_WOOD)
+	clay.ball(Vector3(-62, 6.0, -23.5), Vector3(1.8, 1.6, 1.8), WHITE, Vector3.ZERO, 10)
 	_stack(clay, 79, 34, [[10.4, 4.2, 5.5, PLUM], [8.2, 3.2, 4.6, Color("#7f9a62")], [5.0, 2.0, 3.4, CREAM]])
 
 
@@ -426,8 +427,8 @@ static func _f4(clay: StoryClay) -> void:
 	for side: float in NpcFigure.SIDES:
 		_box(clay, Vector3(45 + side * 8.4, 1.6, 29), Vector3(1.0, 3.2, 4.8), DARK_WOOD)
 		clay.ball(Vector3(45 + side * 5.0, 4.5, 29), Vector3(9.0, 1.6, 5.0), BLUE if side < 0 else MUSTARD, Vector3.ZERO, 12, 0.5)
-	clay.tube([Vector3(-59, 1.3, 30), Vector3(-59, 5.0, 30)], [3.4, 3.4], BRICK, 18)
-	clay.disc(Vector3(-59, 7.6, 30), Vector2(3.3, 3.3), 0.4, CREAM)
+	clay.tube([Vector3(-59, 2.4, 30), Vector3(-59, 6.4, 30)], [3.4, 3.4], BRICK, 18)
+	clay.disc(Vector3(-59, 7.4, 30), Vector2(3.3, 3.3), 0.4, CREAM)
 
 
 static func _f5(clay: StoryClay) -> void:
@@ -437,9 +438,9 @@ static func _f5(clay: StoryClay) -> void:
 		clay.ball(Vector3(-69.1, 10.4 + 2.9 * (i % 3), -23.5 + 2.0 * i), Vector3(0.3, 0.8, 0.8), GLOW, Vector3.ZERO, 8)
 	_roll(clay, Vector3(61, 2.7, 29.5), 2.7, 4.6, WOOD, 0)
 	_stack(clay, 63.5, -12, [[7.0, 4.0, 6.0, WOOD], [5.0, 2.0, 4.0, CREAM]])
-	clay.disc(Vector3(27.5, 5.0, 2.5), Vector2(2.0, 2.0), 0.7, VIOLET)
-	_bar(clay, Vector3(27.5, 0.4, 2.5), Vector3(27.5, 4.8, 2.5), 0.5, BRASS)
-	clay.disc(Vector3(27.5, 0.2, 2.5), Vector2(1.7, 1.7), 0.4, IRON)
+	clay.disc(Vector3(47.5, 5.0, -6), Vector2(2.0, 2.0), 0.7, VIOLET)
+	_bar(clay, Vector3(47.5, 0.4, -6), Vector3(47.5, 4.8, -6), 0.5, BRASS)
+	clay.disc(Vector3(47.5, 0.2, -6), Vector2(1.7, 1.7), 0.4, IRON)
 
 
 static func _top(clay: StoryClay) -> void:
@@ -451,10 +452,10 @@ static func _top(clay: StoryClay) -> void:
 	_box(clay, Vector3(-68.2, 4.2, 29.5), Vector3(3.0, 8.4, 17.0), HONEY)
 	for i: int in 14:
 		_box(clay, Vector3(-67.0, 2.0 + 3.8 * (i / 7), 22.8 + 2.2 * (i % 7)), Vector3(1.4, 2.7, 1.7), QUILT[(i * 2) % 5])
-	clay.ball(Vector3(-68.2, 9.7, 34.0), Vector3.ONE * 2.7, CLAY)
+	clay.ball(Vector3(-68.2, 9.5, 34.0), Vector3.ONE * 2.7, CLAY)
 	_pot(clay, Vector3(-68.2, 8.4, 25.5), 1.0, BLUE)
-	_box(clay, Vector3(-31.6, 15.5, -39.7), Vector3(9.6, 1.6, 0.6), HONEY)
-	clay.tube([Vector3(-34.4, 14.6, -38.8), Vector3(-34.4, 9.0, -38.4)], [1.0, 1.7], SUN, 10)
+	_box(clay, Vector3(-47.5, 15.5, -39.7), Vector3(9.6, 1.6, 0.6), HONEY)
+	clay.tube([Vector3(-50.3, 14.6, -38.8), Vector3(-50.3, 9.0, -38.4)], [1.0, 1.7], SUN, 10)
 	for i: int in 2:
 		for side: float in NpcFigure.SIDES:
 			clay.ball(Vector3(26.6, 0.4, 4.2 + 4.2 * i + side * 0.75), Vector3(2.5, 0.8, 1.1), [BRICK, BLUE][i], Vector3.ZERO, 10)

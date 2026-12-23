@@ -300,7 +300,7 @@ def top():
             pot(p, (0, 0, 0), .10, .14, "#4F7DB5")
             bush(p, (0, .115, 0), .14, .22, LEAVES, 8, 7)
     # Two hooks by the stove: her coat on one. The other has always been free.
-    with p.on((-3.16, 1.55, -4)):
+    with p.on((-4.75, 1.55, -4)):
         p.paint(HONEY, rbox((0, 0, .022), (.96, .16, .044), .02), "gloss")
         for s in (-1, 1):
             p.brass(pipe([(s * .28, .02, .04), (s * .28, .0, .11), (s * .28, .05, .15)], .013, 4, 7, X), BRASS_LIT)
