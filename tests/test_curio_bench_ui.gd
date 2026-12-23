@@ -314,6 +314,12 @@ func test_mouse_keyboard_and_pad() -> String:
 		_mouse(wheels.keys[3], MOUSE_BUTTON_WHEEL_DOWN)
 		if not is_equal_approx(wheels.answer(), 6.4):
 			_problems.append("Scroll down should turn only the wheel under it.")
+		_button("prove").grab_focus()
+		_key(KEY_3)
+		_key(KEY_PERIOD)
+		_key(KEY_5)
+		if not is_equal_approx(wheels.answer(), 3.5):
+			_problems.append("Typing from Prove It should start a fresh number.")
 		return "")
 
 
