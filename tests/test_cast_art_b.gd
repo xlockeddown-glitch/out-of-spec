@@ -5,6 +5,9 @@ extends RefCounted
 const PARTS: Array[String] = ["Torso", "Head", "Eyes", "EyesShut", "ArmL", "ArmR", "LegL", "LegR"]
 const CARRIED: Dictionary[String, String] = {
 	"roz": "SunHat", "tibby": "Teacup", "rill": "HoseCoil", "nana": "Goggles", "bunting": "Megaphone"}
+## The joint each carried thing hangs on, so it moves with that hand or head.
+const HELD_BY: Dictionary[String, String] = {
+	"roz": "Head", "tibby": "ArmL", "rill": "Upper", "nana": "Head", "bunting": "ArmR"}
 const MOST_TRIANGLES: int = 30000
 const MOST_SURFACES: int = 60
 
@@ -21,12 +24,33 @@ func test_each_wears_the_right_body_for_the_look() -> String:
 	return ""
 
 
+func test_nana_only_shows_her_knitting_once_she_knits() -> String:
+	if not CuteLook.enabled():
+		return ""  # the box body makes its knitting when she starts
+	var nana: NpcFigure = NpcFigure.make("nana")
+	var work: Node3D = nana.find_child("Knitting", true, false)
+	var fault: String = ""
+	if work == null:
+		fault = "her model has no Knitting"
+	elif work.visible:
+		fault = "the knitting should be put away until she knits"
+	else:
+		nana.knit()
+		if not work.visible:
+			fault = "the knitting should be out once she knits"
+	nana.free()
+	return fault
+
+
 func _fault(figure: NpcFigure, id: String) -> String:
 	if figure.find_child(CARRIED[id], true, false) == null:
 		return "%s is missing" % CARRIED[id]
 	var shut: Node3D = figure.find_child("EyesShut", true, false)
 	if not CuteLook.enabled():
 		return "" if shut == null else "the plain look should keep the box body"
+	var holder: String = String(figure.find_child(CARRIED[id], true, false).get_parent().name)
+	if holder != HELD_BY[id]:
+		return "%s hangs on %s, not on %s" % [CARRIED[id], holder, HELD_BY[id]]
 	var triangles: int = 0
 	var surfaces: int = 0
 	var names: Array[String] = []

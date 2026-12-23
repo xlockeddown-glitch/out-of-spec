@@ -48,9 +48,10 @@ static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: A
 ## Opens or shuts the eyes for this moment of `time`.
 static func blink(head: Node3D, time: float) -> void:
 	var shut: MeshInstance3D = head.get_node_or_null("EyesShut")
-	if shut != null:
+	var eyes: MeshInstance3D = head.get_node_or_null("Eyes")
+	if shut != null and eyes != null:
 		shut.visible = fmod(time, BLINK_EVERY_S) > BLINK_EVERY_S - BLINK_S
-		(head.get_node("Eyes") as MeshInstance3D).visible = not shut.visible
+		eyes.visible = not shut.visible
 
 
 static func _at(parts: Dictionary, part_name: String) -> Vector3:
