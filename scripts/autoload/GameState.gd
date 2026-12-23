@@ -19531,6 +19531,16 @@ func burrow_bed(kind: String, depth: int, water: int, pipe: int, player_id: Stri
 	return BurrowSoil.do_bed(self, player_id, kind, depth, water, pipe)
 
 
+## Set one group in a Burrow End bay. The host takes the rack count atomically.
+func burrow_settle(kind: String, count: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowHomes.settle(self, player_id, kind, count)
+
+
+## Let a settled group walk out at dusk, waiting for friends only when asked.
+func burrow_walk(kind: String, go_ahead: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowHomes.walk(self, player_id, kind, go_ahead)
+
+
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
 func quiet_answer(question: String, value: int, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.answer(self, player_id, question, value, step)
