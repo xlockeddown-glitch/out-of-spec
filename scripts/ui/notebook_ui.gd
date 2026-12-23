@@ -1,8 +1,8 @@
 class_name NotebookUI
 extends Control
 ## The field notebook: a ring-bound book open at two ruled pages (NotebookPaper), with a
-## coloured tab each for fish, tarantulas, recipes, animals and pets, colony finds and gauge
-## blocks. It shows what is found, how many there are, and "???" with a hint for the rest.
+## colored tab for each collection. It shows what is found, how many there are, and "???"
+## with a hint for the rest.
 ## A long list runs on over the next sheets, so nothing scrolls: LB and RB turn a sheet.
 ## The actions menu opens it on the farm and in the dome (no key is free for it). It only
 ## reads GameState (Notebook works out the pages) and saves nothing; a co-op guest sees what
@@ -30,11 +30,12 @@ const PENCIL: Color = Color("#7E7667")
 const HIGHLIGHTER: Color = Color("#FFF2A0")
 const NOTE: Color = Color("#FFE98F")
 const STAMP_INK: Color = Color("#B4508C")
-const TAB_COLOURS: Array[Color] = [Color("#BFE0EE"), Color("#DEC8EC"), Color("#F9D3A8"), Color("#CFE3B4"), Color("#F7C6C0"), Color("#C9D3F2")]
+const TAB_COLOURS: Array[Color] = [Color("#BFE0EE"), Color("#DEC8EC"), Color("#F9D3A8"), Color("#CFE3B4"), Color("#F7C6C0"), Color("#C9D3F2"), Color("#AEE2D8")]
 ## The sticker beside each section's lines.
 const STICKERS: Dictionary[StringName, Array] = {
 	Notebook.FISH: [&"fish"], Notebook.SPIDERS: [&"spider"], Notebook.RECIPES: [&"pot"],
 	Notebook.ANIMALS: [&"paw", &"heart"], Notebook.COLONY: [&"log", &"weight", &"house"], Notebook.BLOCKS: [&"block"],
+	Notebook.REGISTER: [&"fish"],
 }
 const ROW_SIZE: Vector2 = Vector2(NotebookPaper.PAGE.x - NotebookPaper.MARGIN - 22.0, NotebookPaper.LINE - 4.0)
 
@@ -437,6 +438,18 @@ func _row_node(row: Dictionary, sticker: StringName) -> Panel:
 	var badge := NotebookSticker.new(sticker, found, row["id"])
 	badge.position = Vector2(6, (ROW_SIZE.y - badge.size.y) / 2.0)
 	line.add_child(badge)
+	if _page == Notebook.REGISTER and found:
+		var picture: Texture2D = PuckerFish.picture(row["id"])
+		if picture != null:
+			badge.hide()
+			var art := TextureRect.new()
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			art.texture = picture
+			art.position = badge.position
+			art.size = badge.size
+			line.add_child(art)
 	var name_label: Label = _words(row["name"], INK if found else PENCIL, 28)
 	name_label.name = &"Name"
 	name_label.position = Vector2(70, -1)

@@ -57,6 +57,7 @@ func _find_one_of_each(farm: Node, player: String) -> void:
 	farm.fish_log[player] = { "tilapia": { "count": 3, "best_cm": 31.5, "best_kg": 0.6, "best_stars": 2 } }
 	farm.fish_bags[player] = { "tilapia": [[31.5, 0.6, 2, 1]] }
 	farm.fish_next_id = 1
+	Fishing.record_catch(farm, player, { "species": "pucker_dace", "length_cm": 14.2, "weight_kg": 0.03, "stars": 4 })
 	farm.enclosures["cobalt_sentinel"] = { "molt_progress": 0.0, "molt_stage": 0, "exuvia_until_day": 0 }
 	farm.recipes_known[player] = { "colony_stew": 2 }
 	farm.dishes_held[player] = { "colony_stew": 1 }
@@ -98,7 +99,7 @@ func test_one_of_each_shows_and_the_total_stays() -> String:
 			before[page] = _count(page)
 		_find_one_of_each(GameState, ME)
 		var more: Dictionary = { Notebook.FISH: 1, Notebook.SPIDERS: 1, Notebook.RECIPES: 1, Notebook.ANIMALS: 3,
-			Notebook.COLONY: 4, Notebook.BLOCKS: 1 }  # A tamed hen: the hens are known too. The opened cache held two old standards.
+			Notebook.COLONY: 4, Notebook.BLOCKS: 1, Notebook.REGISTER: 1 }  # A tamed hen: the hens are known too. The opened cache held two old standards.
 		for page: StringName in _page_ids():
 			var now: Array[int] = _count(page)
 			if now[1] != before[page][1] or now[0] != before[page][0] + more[page]:

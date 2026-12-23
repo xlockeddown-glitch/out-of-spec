@@ -13,6 +13,7 @@ const RECIPES: StringName = &"recipes"
 const ANIMALS: StringName = &"animals"
 const COLONY: StringName = &"colony"
 const BLOCKS: StringName = &"blocks"
+const REGISTER: StringName = &"register"
 ## The pages, in order: id and the words on the tab.
 const PAGES: Array[Dictionary] = [
 	{ "id": FISH, "label": "FISH" },
@@ -21,6 +22,7 @@ const PAGES: Array[Dictionary] = [
 	{ "id": ANIMALS, "label": "ANIMALS AND PETS" },
 	{ "id": COLONY, "label": "COLONY FINDS" },
 	{ "id": BLOCKS, "label": "GAUGE BLOCKS" },
+	{ "id": REGISTER, "label": "REGISTER" },
 ]
 const UNKNOWN: String = "???"
 ## Whose list a section is. In co-op some are each player's and some the whole farm's.
@@ -71,6 +73,8 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm))]
 		BLOCKS:
 			return [_section("THE %s-PIECE SET" % SP811.integer(GaugeSet.size_count()), FARMS, _blocks(farm))]
+		REGISTER:
+			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player))]
 	return []
 
 
@@ -106,6 +110,18 @@ static func _fish(farm: Node, player: String) -> Array[Dictionary]:
 		var bites: String = Fishing.when_text(line["id"])
 		var hint: String = PLACE_HINT % (" or ".join(where) + (", " + bites if bites != "" else ""))
 		out.append(_row(line["id"], line["known"], line["name"], line["text"], hint))
+	return out
+
+
+static func _register(farm: Node, player: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: StringName in Fishing.page_ids("pucker"):
+		var fish: Dictionary = Fishing.species(String(id))
+		var entry: Dictionary = Fishing.log_entry(farm, player, String(id))
+		var text: String = ""
+		if not entry.is_empty():
+			text = "Best %s cm. %s" % [SP811.number(float(entry["best_cm"]), 1), fish["card"]]
+		out.append(_row(String(id), not entry.is_empty(), fish["name"], text, fish["hint"]))
 	return out
 
 
