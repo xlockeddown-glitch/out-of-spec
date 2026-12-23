@@ -20,6 +20,10 @@ const UNTESTED: String = "untested"
 const SHELF: String = "shelf"
 ## Far more than players could carry between them [ASSUMPTION]: a save holding more is damaged.
 const MAX_UNTESTED: int = 96
+## What a save may hold whatever data/curios.json says today: its limits are for playing and may
+## change, and a farm saved under larger ones must still load.
+const MAX_SHELF: int = 96
+const MAX_FINDS: int = 32
 
 const THERMOMETER: String = "thermometer"
 const SCALE: String = "scale"
@@ -115,9 +119,9 @@ static func find_id(index: int) -> String:
 	return "rm_f%d" % index
 
 
-## The number of a find of the pile, or -1.
-static func find_index(text: String) -> int:
-	for index: int in finds_per_day():
+## The number of a find of today's pile, or -1. `most`: how many finds a pile may have.
+static func find_index(text: String, most: int = finds_per_day()) -> int:
+	for index: int in most:
 		if text == find_id(index):
 			return index
 	return -1
@@ -135,7 +139,7 @@ static func curio_parts(text: String) -> Array:
 		return []
 	var day: int = int(parts[0])
 	var index: int = int(parts[1])
-	if day < 0 or index < 0 or index >= finds_per_day() or curio_id(day, index) != text:
+	if day < 0 or index < 0 or index >= MAX_FINDS or curio_id(day, index) != text:
 		return []
 	return [day, index]
 
@@ -487,7 +491,7 @@ static func with_shelved(curios: Dictionary, world_seed: int, curio: String) -> 
 	out[UNTESTED] = (out[UNTESTED] as Array).filter(func(row: Dictionary) -> bool: return row["id"] != curio)
 	var on_shelf: Array = out[SHELF]
 	var back: String = ""
-	if on_shelf.size() >= shelf_size():
+	while on_shelf.size() >= maxi(shelf_size(), 1):  # more than one only when the shelf got smaller since
 		back = on_shelf[0]
 		for old: String in on_shelf:
 			if not bool(verdict(world_seed, old)["lives_up"]):
@@ -528,7 +532,7 @@ static func taken_problem(taken: Variant) -> String:
 		return "is not a day and its taken finds."
 	var seen: Array = []
 	for id: Variant in ids:
-		if not id is String or find_index(id) < 0 or id in seen:
+		if not id is String or find_index(id, MAX_FINDS) < 0 or id in seen:
 			return "holds a find id that is not valid or is repeated."
 		seen.append(id)
 	return ""
@@ -545,10 +549,9 @@ static func curios_problem(curios: Variant) -> String:
 	var on_shelf: Variant = dict.get(SHELF)
 	if dict.size() != 2 or not waiting is Array or not on_shelf is Array:
 		return "is not the untested gadgets and the shelf."
-	if (waiting as Array).size() > MAX_UNTESTED or (on_shelf as Array).size() > shelf_size():
+	if (waiting as Array).size() > MAX_UNTESTED or (on_shelf as Array).size() > MAX_SHELF:
 		return "holds too many gadgets."
 	var seen: Array = []
-	var carried_by: Dictionary = {}
 	for row: Variant in waiting:
 		if not row is Dictionary or (row as Dictionary).size() != 2:
 			return "holds an untested gadget that is not an id and its holder."
@@ -558,9 +561,6 @@ static func curios_problem(curios: Variant) -> String:
 			return "holds a gadget id that is not valid or is repeated."
 		if not holder is String or holder == "" or (holder as String).length() > CoopSession.MAX_TEXT:
 			return "holds a gadget nobody carries."
-		carried_by[holder] = int(carried_by.get(holder, 0)) + 1
-		if carried_by[holder] > carry_limit():
-			return "has one player carrying too many gadgets."
 		seen.append(id)
 	for id: Variant in on_shelf:
 		if not id is String or curio_parts(id).is_empty() or id in seen:
@@ -581,6 +581,6 @@ static func boasts_problem(boasts: Variant) -> String:
 	var today: Variant = dict.get("today")
 	if dict.size() != 3 or not total is int or not day is int or not today is int:
 		return "is not a total, a day and that day's count."
-	if total < 0 or day < 0 or today < 0 or today > boasts_per_day() or today > total:
+	if total < 0 or day < 0 or today < 0 or today > total:
 		return "holds a count that cannot be."
 	return ""

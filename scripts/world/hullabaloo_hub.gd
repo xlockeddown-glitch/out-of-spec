@@ -32,7 +32,6 @@ const FAR_M: float = 75.0
 ## How near one is when Bunting turns round, and when they cannot hold it in any more.
 const LOOK_M: float = 9.0
 const HAIL_M: float = 6.0
-const BENCH_UI := "res://scripts/ui/curio_bench_ui.gd"
 
 var mountain: ReturnsMountain
 var _keyboard_target: Clickable
@@ -268,10 +267,8 @@ func _on_place(key: String) -> void:
 	if key == "Junk":
 		_toast(mountain.notice())
 		return
-	if key == "Bench" and ResourceLoader.exists(BENCH_UI):
-		var screen := load(BENCH_UI) as GDScript
-		if screen != null and screen.open_for(self):
-			return
+	if key == "Bench" and CurioBenchUI.open_for(self):
+		return
 	_toast(PlayerText.clean(str(Hullabaloo.place(key).get("says", ""))))
 
 
