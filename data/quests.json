@@ -1697,6 +1697,36 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 60, "phone": "[PLACEHOLDER] The water's gone a shade less angry. I've changed the board. It took me eleven years to need to." }
+    },
+    {
+      "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
+      "gates": { "lab_level": 12 },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] The elevator in the canyon phoned me. It said: \"The elevator is out of order. I have informed the elevator.\" Merritt Upshaw would like somebody to have a look.",
+      "steps": [
+        { "id": "door", "text": "[PLACEHOLDER] The drive to the canyon takes 2 game hours. Find the brass door at the Canyon road and read the card on the gate.",
+          "check": "state_is", "state": "elevator_stage", "is": ["called", "running", "ordered", "measured", "agreed", "counted", "top"] },
+        { "id": "weight", "text": "[PLACEHOLDER] Set the counterweight at the rack in the lobby.",
+          "check": "state_is", "state": "elevator_stage", "is": ["running", "ordered", "measured", "agreed", "counted", "top"] },
+        { "id": "ride", "text": "[PLACEHOLDER] Ride to all five floors and read each plate.",
+          "check": "state_is", "state": "elevator_ride", "is": ["all", "told"] },
+        { "id": "told", "text": "[PLACEHOLDER] Tell Merritt what the plates say, at the speaking tubes in the lobby.",
+          "check": "state_is", "state": "elevator_ride", "is": ["told"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "[PLACEHOLDER] Merritt says every plate says TOP and it was good of you to check them all. The elevator has not phoned since. I miss it a little." }
+    },
+    {
+      "id": "floor_by_floor", "kind": "story", "giver": "orin", "title": "Floor by Floor", "scope": "farm",
+      "gates": { "lab_level": 16, "quest_done": "going_up" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] I have bet Merritt my thermos that Floor 3 is under Floor 2. She has the thermos. You have a barometer.",
+      "steps": [
+        { "id": "read", "text": "[PLACEHOLDER] At the brass ports, read each floor and the lobby less than an hour apart.",
+          "check": "state_is", "state": "elevator_book", "is": ["read"] },
+        { "id": "order", "text": "[PLACEHOLDER] Hang the five tags in the lobby, lowest to highest.",
+          "check": "state_is", "state": "elevator_stage", "is": ["ordered", "measured", "agreed", "counted", "top"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 90, "phone": "[PLACEHOLDER] I have my thermos back. Merritt says, \"They're numbered in the order I stopped.\" I have decided not to argue with that." }
     }
   ],
   "keepsakes": [

@@ -26,7 +26,9 @@ const UPWARD: Array[String] = ["f1", "f3", "f2", "f4", "f5"]
 const SWAP_AT: String = "f2"
 
 const KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
-	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates"]
+	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops"]
+## The floors whose plate was read, and the lobby once Merritt was told.
+const STOPS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "lobby"]
 const CAR_KEYS: Array[String] = ["from", "to", "left"]
 const READING_KEYS: Array[String] = ["place", "meter", "port", "pa", "at", "by"]
 const MAX_DAY: int = 1000000
@@ -67,8 +69,17 @@ static func clean() -> Dictionary:
 	return {
 		"stage": "", "car": { "from": LOBBY, "to": LOBBY, "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
-		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [],
+		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [],
 	}
+
+
+## A book saved before `stops` was kept gets an empty one.
+static func filled(state: Dictionary) -> Dictionary:
+	if state.has("stops"):
+		return state
+	var out: Dictionary = state.duplicate()
+	out["stops"] = []
+	return out
 
 
 static func minute_at(days: float) -> int:
@@ -407,7 +418,8 @@ static func _each_once(raw: Variant, known: Array[String]) -> bool:
 ## Why a saved elevator_state can't be loaded, or "". It can't see the save's clock (the farm is
 ## looked at first), so times still to come are left to mend().
 static func problem(raw: Variant) -> String:
-	if not _has_only(raw, KEYS):
+	# Exactly the keys of today, or exactly those of a book from before `stops`.
+	if not _has_only(raw, KEYS) and not _has_only(raw, KEYS.slice(0, -1)):
 		return "'elevator_state' must be a dictionary with exactly its own keys."
 	var state: Dictionary = raw
 	if not _one_of(state["stage"], ORDER):
@@ -447,6 +459,9 @@ static func problem(raw: Variant) -> String:
 		return "'elevator_state' has a bad molt day."
 	if not _each_once(state["seen"], CLUES) or not _each_once(state["plates"], PLACES):
 		return "'elevator_state' has an unknown clue or plate, or one twice."
+	var stops: Variant = state.get("stops", [])
+	if not _each_once(stops, STOPS) or (LOBBY in stops and (stops as Array).size() != STOPS.size()):
+		return "'elevator_state' has a stop that can't be, or one twice."
 	if not _int_in(state["miss"], 0, MAX_MISS):
 		return "'elevator_state' has a bad count of misses."
 	return _reach_problem(state)
@@ -469,6 +484,8 @@ static func _reach_problem(state: Dictionary) -> String:
 	var measured: bool = at >= ORDER.find("measured")
 	if at < ORDER.find("running") and (state.car.from != LOBBY or state.car.to != LOBBY):
 		return "'elevator_state' has the car away from the lobby before it runs."
+	if at < ORDER.find("running") and not (state.get("stops", []) as Array).is_empty():
+		return "'elevator_state' has ridden the car before it runs."
 	if at >= ORDER.find("running") and state["weights"] != WEIGHT_RIGHT:
 		return "'elevator_state' runs with the wrong weights."
 	if measured and not state["matched"]:

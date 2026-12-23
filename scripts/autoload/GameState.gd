@@ -666,6 +666,22 @@ var elevator_state: Dictionary = ElevatorCase.clean()
 var elevator_stage: String:
 	get:
 		return elevator_state["stage"]
+## "all" with every floor's plate read, "told" once Merritt knows what they say.
+var elevator_ride: String:
+	get:
+		var stops: Array = elevator_state["stops"]
+		if ElevatorCase.LOBBY in stops:
+			return "told"
+		return "all" if stops.size() == ElevatorCase.FLOORS.size() else ""
+## "read" once every floor has a close enough pair, or the tags already hang in order.
+var elevator_book: String:
+	get:
+		if ElevatorCase.ORDER.find(elevator_stage) >= ElevatorCase.ORDER.find("ordered"):
+			return "read"
+		for place: String in ElevatorCase.FLOORS:
+			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.ORDER_MIN).is_empty():
+				return ""
+		return "read"
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1874,7 +1890,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "elevator_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "elevator_stage", "elevator_ride", "elevator_book", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -2711,6 +2727,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
 	put_farm(data)
+	elevator_state = ElevatorCase.filled(elevator_state)
 	pairing_state = Pairing.from_save(pairing_state)
 	# Treat a loaded or joined farm's history as read. The quests view still
 	# shows the open steps. A guest's later updates go through
@@ -19587,6 +19604,14 @@ func elevator_call(place: String, player_id: String = HOST_PLAYER_ID) -> Diction
 
 func elevator_go(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorCar.start(self, player_id, place, false)
+
+
+func elevator_look(what: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorQuests.look(self, player_id, what)
+
+
+func elevator_weigh(kg: Variant, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorQuests.weigh(self, player_id, kg)
 
 
 func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
