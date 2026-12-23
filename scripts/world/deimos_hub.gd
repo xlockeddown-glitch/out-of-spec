@@ -189,6 +189,9 @@ func _build_world() -> void:
 	deep_hatch_click.clicked.connect(_on_deep_hatch)
 	if CuteLook.enabled():
 		MoonProps.dress_deimos(self, Vector3(4.0, 0.0, -15.0), DEIMOS_SPOTS["Pod"], DEEP_HATCH_AT)
+		if _cache_art != null:
+			# Its straps fit the old crates and stay shut; only the shadow it carries is still drawn.
+			CaveProps.undraw(get_node_or_null(^"CacheDress"))
 	_add_scatter()
 
 

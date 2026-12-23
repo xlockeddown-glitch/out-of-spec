@@ -3,6 +3,9 @@ extends RefCounted
 ## box and shows its state by its shape, on a guest's screen too. Without a whole model, or in the
 ## plain look, the box is drawn.
 
+const CLASSIC_TESTS: Array[String] = ["test_the_plain_look_keeps_the_old_boxes_on_deimos"]
+const DEIMOS_HUB: String = "res://scenes/deimos_hub.tscn"
+const DEIMOS_DEEP: String = "res://scenes/deimos_deep.tscn"
 const SCENE: String = "res://scenes/walk_area.tscn"
 const MOST_TRIANGLES: int = 6000
 const MOST_BYTES: int = 250 * 1024
@@ -283,6 +286,124 @@ func test_a_lever_found_pulled_is_down_at_once_and_a_new_pull_moves() -> String:
 		if not is_equal_approx(moving, down):
 			return "A new pull should turn, not jump."
 		return "" if is_equal_approx(snapped_down, down) else "Reduced effects should snap the handle down.")
+
+
+## The same for a cache that is emptied, a valve that is turned and a pair of switches that is held.
+func test_a_guest_sees_a_cache_a_valve_and_a_switch_change() -> String:
+	return await _with_look(1, func() -> String:
+		return await _in_area(OlympusCrawl.ID, func(scene: WalkAreaScene) -> String:
+			GameSettings.set_reduced_effects(true)
+			var switches: Array[Node3D] = []
+			for puzzle: Dictionary in scene.puzzle_nodes:
+				if _art(puzzle["node"]).get_meta(CaveProps.KIND) == "switch":
+					switches.append(puzzle["node"])
+			if scene.cache_nodes.is_empty() or scene.valve_nodes.is_empty() or switches.is_empty():
+				return "The area lacks a cache, a valve or a switch."
+			var before: Dictionary[Node3D, String] = {}
+			for prop: Node3D in switches + scene.valve_nodes.values():
+				before[prop] = _stance(prop)
+			for id: String in scene.cache_nodes:
+				if not (scene.cache_nodes[id] as Node3D).visible:
+					return "Cache %s is gone before anyone took it." % id
+			var saved: Dictionary = WalkAreaState.new(scene.area).to_dict()
+			saved["looted"] = scene.cache_nodes.keys()
+			saved["solved"] = scene.area.pair_switches.map(func(one: Dictionary) -> String: return str(one["door"]))
+			var turned: Dictionary = {}
+			for id: String in scene.valve_nodes:
+				turned[id] = 1
+			saved["valves"] = turned
+			var sync: Node = (load("res://scripts/autoload/CoopSync.gd") as GDScript).new()
+			sync.farm = GameState
+			sync._has_farm = true
+			var refused: String = sync._take_walk_area({"id": OlympusCrawl.ID, "state": saved})
+			sync.free()
+			if refused != "":
+				return "The guest took nothing: " + refused
+			for id: String in scene.cache_nodes:
+				if (scene.cache_nodes[id] as Node3D).visible:
+					return "Cache %s still stands after the host's word." % id
+			for prop: Node3D in before:
+				if _stance(prop) == before[prop]:
+					return "A %s stands as it did after the host's word." % _art(prop).get_meta(CaveProps.KIND)
+			return ""))
+
+
+## Runs `check` with a scene of Deimos, its cache opened today or not.
+func _on_deimos(path: String, opened: bool, check: Callable) -> String:
+	var held: Dictionary = GameState.deimos_cache
+	GameState.deimos_cache = {"day": GameClock.get_day_index(), "opened": true} if opened else {}
+	var place: Node = (load(path) as PackedScene).instantiate()
+	_tree().root.add_child(place)
+	var problem: String = await check.call(place)
+	place.free()
+	GameState.deimos_cache = held
+	return problem
+
+
+## The names of what is drawn of `node` and all below it.
+func _drawn(node: Node) -> Array[String]:
+	var out: Array[String] = []
+	for one: Node in [node] + node.find_children("*", "", true, false):
+		var seen := one as MeshInstance3D
+		if seen != null and seen.mesh != null and seen.layers != 0 and seen.is_visible_in_tree():
+			out.append(str(seen.name))
+	return out
+
+
+func test_the_deimos_cache_is_drawn_once_and_opens() -> String:
+	return await _with_look(1, func() -> String:
+		for opened: bool in [false, true]:
+			var problem: String = await _on_deimos(DEIMOS_HUB, opened, func(hub: Node) -> String:
+				var art := hub.get_node_or_null(^"CacheArt") as Node3D
+				if art == null or _drawn(art).is_empty():
+					return "The cache has no model."
+				if absf(art.get_node(^"Lid").rotation.x - (-1.75 if opened else 0.0)) > 0.01 or art.get_node(^"Inside").visible != opened:
+					return "The lid is wrong for a cache with opened %s." % opened
+				for old: String in ["CrateA", "CrateB", "CrateC", "CachePadlock", "CacheLidShut", "CacheOpened", "CacheTrim"]:
+					if not _drawn(hub.get_node(old)).is_empty():
+						return "%s is drawn with the model: %s." % [old, _drawn(hub.get_node(old))]
+				if "CacheDress" in _drawn(hub):
+					return "The old crates' straps are drawn over the model."
+				var shadows: int = 0
+				for holder: Node in hub.find_children("CuteBlobShadow", "", true, false):
+					if (holder as Node3D).global_position.distance_to(art.global_position) < 2.0:
+						shadows += _drawn(holder).size()
+				return "" if shadows == 1 else "The cache has %d soft shadows." % shadows)
+			if problem != "":
+				return problem
+		return "")
+
+
+func test_a_deimos_crate_shows_its_padlock_only_when_locked() -> String:
+	return await _with_look(1, func() -> String:
+		return await _on_deimos(DEIMOS_DEEP, false, func(deep: DeimosDeep) -> String:
+			if not (true in deep.crate_locked and false in deep.crate_locked):
+				return "The deck needs a locked and an unlocked crate."
+			for i: int in deep.crate_nodes.size():
+				var art: Node3D = _art(deep.crate_nodes[i])
+				if art == null:
+					return "%s has no model." % deep.crate_nodes[i].name
+				if art.get_node(^"Lock").visible != deep.crate_locked[i]:
+					return "%s has the wrong padlock (locked %s)." % [deep.crate_nodes[i].name, deep.crate_locked[i]]
+			return ""))
+
+
+func test_the_plain_look_keeps_the_old_boxes_on_deimos() -> String:
+	return await _with_look(0, func() -> String:
+		for path: String in [DEIMOS_HUB, DEIMOS_DEEP]:
+			var problem: String = await _on_deimos(path, false, func(place: Node) -> String:
+				for node: Node in place.find_children("*", "Node3D", true, false):
+					if node.has_meta(CaveProps.KIND):
+						return "%s is a model." % node.name
+				var boxes: Array = (place as DeimosDeep).crate_nodes if place is DeimosDeep \
+					else ["CrateA", "CrateB", "CrateC", "CachePadlock", "CacheLidShut"].map(place.get_node)
+				for box: Node in boxes:
+					if _drawn(box).is_empty():
+						return "%s is not drawn." % box.name
+				return "" if not boxes.is_empty() else "No boxes.")
+			if problem != "":
+				return problem
+		return "")
 
 
 ## A cache or a lever carries a bright mark; what only stands about carries none.
