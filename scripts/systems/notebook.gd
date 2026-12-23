@@ -8,6 +8,7 @@ extends RefCounted
 ## (held). Every word here is a [PLACEHOLDER].
 
 const FISH: StringName = &"fish"
+const REGISTER: StringName = &"register"
 const SPIDERS: StringName = &"tarantulas"
 const RECIPES: StringName = &"recipes"
 const ANIMALS: StringName = &"animals"
@@ -16,6 +17,7 @@ const BLOCKS: StringName = &"blocks"
 ## The pages, in order: id and the words on the tab.
 const PAGES: Array[Dictionary] = [
 	{ "id": FISH, "label": "FISH" },
+	{ "id": REGISTER, "label": "REGISTER" },
 	{ "id": SPIDERS, "label": "TARANTULAS" },
 	{ "id": RECIPES, "label": "RECIPES" },
 	{ "id": ANIMALS, "label": "ANIMALS AND PETS" },
@@ -60,6 +62,8 @@ static func sections(page: StringName, farm: Node, player: String) -> Array[Dict
 	match page:
 		FISH:
 			return [_section("CATCH LOG", YOURS, _fish(farm, player))]
+		REGISTER:
+			return [_section("ODILE'S REGISTER", YOURS, _register(farm, player))]
 		SPIDERS:
 			return [_section("MET AND KEPT", FARMS, _spiders(farm))]
 		RECIPES:
@@ -106,6 +110,18 @@ static func _fish(farm: Node, player: String) -> Array[Dictionary]:
 		var bites: String = Fishing.when_text(line["id"])
 		var hint: String = PLACE_HINT % (" or ".join(where) + (", " + bites if bites != "" else ""))
 		out.append(_row(line["id"], line["known"], line["name"], line["text"], hint))
+	return out
+
+
+static func _register(farm: Node, player: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: StringName in Fishing.page_ids("pucker"):
+		var fish: Dictionary = Fishing.species(String(id))
+		var entry: Dictionary = Fishing.log_entry(farm, player, String(id))
+		var text: String = ""
+		if not entry.is_empty():
+			text = "Best %s cm. %s" % [SP811.number(float(entry["best_cm"]), 1), fish["card"]]
+		out.append(_row(String(id), not entry.is_empty(), fish["name"], text, fish["hint"]))
 	return out
 
 

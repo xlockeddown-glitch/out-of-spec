@@ -67,6 +67,15 @@ static func shore_m(at: Vector2) -> float:
 	return -gap if (p / RADII).length_squared() < 1.0 else gap
 
 
+## Which water a line reaches from this bank. The dock stays outside the floats.
+static func side_at(at: Vector2, stage: int) -> String:
+	return "refuge" if stage >= 5 and at.distance_to(Look.REFUGE_AT) <= 3.5 else "open"
+
+
+static func at_mouth(at: Vector2) -> bool:
+	return at.distance_to(Look.NORTH_MOUTH) <= 6.0
+
+
 static func depth_m(at: Vector2) -> float:
 	if not Terrain.pucker_cut or not BOUNDS.has_point(at):
 		return 0.0

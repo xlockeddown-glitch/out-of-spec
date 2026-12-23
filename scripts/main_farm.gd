@@ -2710,8 +2710,7 @@ func _animal_in_reach() -> Dictionary:
 	return _animals.interact_target(at)
 
 
-## Slices 326 and 388: the Frost Flats frozen pool or the West River the local player stands
-## beside, as a verb target with its fishing spot, or {}.
+## The surface water the local player stands beside, as a verb target with its fishing spot.
 func _frost_pool_in_reach() -> Dictionary:
 	var at: Variant = GameState.standing_at(GameState.local_player_id)
 	if not at is Vector3:
@@ -2721,6 +2720,9 @@ func _frost_pool_in_reach() -> Dictionary:
 	if pool.is_empty():
 		if Fishing.by_river(me):
 			return {"at": at, "verb": "Fish", "spot": Fishing.WEST_RIVER, "away_m": maxf(0.0, WestRiver.shore_m(me))}
+		# Leave the interact key to Odile at the chair.
+		if Fishing.by_pucker(me) and me.distance_to(PuckerCase.ODILE_AT) > PuckerCase.TALK_M:
+			return {"at": at, "verb": "Fish", "spot": Fishing.PUCKER_LAKE, "away_m": maxf(0.0, PuckerLake.shore_m(me))}
 		return {}
 	var shape: Vector4 = pool["shape"]
 	return {"at": Vector3(shape.x, (at as Vector3).y, shape.y), "verb": "Fish", "spot": "frost_hole",
