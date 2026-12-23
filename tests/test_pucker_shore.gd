@@ -139,6 +139,25 @@ func _highest_over(mesh: ArrayMesh, blocks: Array[Rect2], mouths: Array[float]) 
 	return highest
 
 
+## The first mouth with no fan, or -1. A fan is bank above the water, by the mouth, lying
+## `beyond_m` farther over the water than the bank itself reaches there. The groove's own
+## lining stops at the shore, so plain bank and lining don't count.
+func _bare_mouth(mesh: ArrayMesh, beyond_m: float) -> int:
+	var spots: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for groove: int in PuckerLake.GROOVES.size():
+		var mouth: Vector2 = PuckerLake.GROOVES[groove][0]
+		var found: bool = false
+		for spot: Vector3 in spots:
+			var at := Vector2(spot.x, spot.z)
+			var over_m: float = -PuckerLake.shore_m(at) - PuckerLook.bank_in(PuckerLook._round_at(at))
+			if spot.y > PuckerLake.WATER_LEVEL_M and over_m > beyond_m and at.distance_to(mouth) <= PuckerLook.FAN_M[groove]:
+				found = true
+				break
+		if not found:
+			return groove
+	return -1
+
+
 ## Where the deep water stops a walker nothing of the shore looks like ground: it stays under the water.
 func test_no_ground_is_drawn_where_the_water_stops_a_walker() -> String:
 	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
@@ -160,6 +179,10 @@ func test_no_ground_is_drawn_where_the_water_stops_a_walker() -> String:
 					seen[piece.mesh] = _highest_over(piece.mesh as ArrayMesh, blocks, mouths)
 					if called == "PuckerBank" and mouths.max() > 0.4:
 						return "no fan stands out of the water at one of the mouths: %s m." % [mouths]
+					# A block of the standard look's bank reaches up to 0.18 m past its own middle.
+					var bare: int = _bare_mouth(piece.mesh as ArrayMesh, 0.1 if cute else 0.2) if called == "PuckerBank" else -1
+					if bare >= 0:
+						return "the mouth of groove %d has no fan." % bare
 				# The shine and the trickles are a film of water, so they may lie on it.
 				var most_m: float = 0.03 if called in ["PuckerShine", "PuckerTrickles"] else 0.0
 				var over: float = seen[piece.mesh][0] - PuckerLake.WATER_LEVEL_M
