@@ -198,8 +198,10 @@ func _playing(by_pad: bool) -> void:
 		_problems.append("7 and 10 should bring their hint: %s" % GameState.pucker_state)
 	if not is_equal_approx(GameClock.elapsed_days - before, hour):
 		_problems.append("The wrong answer should cost an hour.")
-	# Off with the 10, on with the 3: picked in any order, sent in the shelf's.
-	await _go("bottles_10", by_pad)
+	# The paid miss let go of both. Picked in any order, sent in the shelf's.
+	if not _screen._chosen.is_empty():
+		_problems.append("A paid miss should let go of the choices: %s" % _screen._chosen)
+	await _go("bottles_7", by_pad)
 	await _go("bottles_3", by_pad)
 	await _go("send", by_pad)
 	if GameState.pucker_stage != "set" or not _shows(PuckerCase.line("set_ask")) or _button("send") == null:
@@ -222,6 +224,7 @@ func _playing(by_pad: bool) -> void:
 	await _go("send", by_pad)
 	if str(GameState.pucker_state.get("miss", "")) != "rust_2" or not _shows(PuckerCase.hint("rust_2")):
 		_problems.append("Two times should bring its hint: %s" % GameState.pucker_state)
+	await _go("stream_rust", by_pad)
 	await _go("times_100", by_pad)
 	await _go("send", by_pad)
 	if GameState.pucker_stage != "culprit" or is_instance_valid(_screen):
@@ -254,6 +257,100 @@ func test_a_double_press_never_answers_the_next_page() -> String:
 		GameState.pucker_changed.emit()
 		if _screen._stops[0].get_meta(&"station_key") != _focused_key():
 			_problems.append("A page turned by a friend should start at its first choice, not '%s'." % _focused_key()))
+
+
+## A wrong answer costs its hour once, however fast Send is pressed again; on purpose it costs again.
+func test_a_double_press_pays_for_one_wrong_answer() -> String:
+	return await _run(func() -> void:
+		for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
+			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		_open_drop_quest()
+		_open_fan_quest()
+		var answers: Dictionary = {
+			"fished": ["7_10", ["bottles_7", "bottles_10"]],
+			"basket": ["stone", ["why_stone"]],
+			"titrated": ["loose", ["kg_" + PuckerCase.dose_choices()[0], "sure_" + PuckerCase.doubt_choices()[1]]],
+			"q5": ["first", ["days_35"]],
+			"drains": ["seven", ["drain_7"]],
+		}
+		for as_guest: bool in [false, true]:
+			for way: String in ["pad", "enter", "mouse"]:
+				for mark: String in answers:
+					var why: String = await _miss_twice(way, mark, answers[mark][0], answers[mark][1], as_guest)
+					FarmCommands.guest = false
+					if why != "":
+						_problems.append("%s by %s, %s: %s" % [mark, way, "guest" if as_guest else "solo", why]))
+
+
+func _miss_twice(way: String, mark: String, miss: String, picks: Array, as_guest: bool) -> String:
+	var viewport := SubViewport.new()
+	viewport.size = WINDOW
+	viewport.size_2d_override = Vector2i(LAYOUT)
+	viewport.size_2d_override_stretch = true
+	viewport.disable_3d = true
+	_tree.root.add_child(viewport)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
+	_at(mark)
+	FarmCommands.guest = as_guest
+	FarmCommands.remote = func(_action: StringName, arguments: Array) -> Variant:
+		await _tree.process_frame
+		# The host's side: its state and its clock are here before its answer.
+		FarmCommands.guest = false
+		var done: String = GameState.pucker_do(arguments[0], arguments[1], GameState.local_player_id)
+		FarmCommands.guest = true
+		return done
+	_screen = PuckerBenchUI.new()
+	viewport.add_child(_screen)
+	await _frames(4)
+	var why: String = await _miss_on_page(viewport, way, mark, miss, picks)
+	if is_instance_valid(_screen):
+		_screen.free()
+	viewport.free()
+	return why
+
+
+func _miss_on_page(viewport: SubViewport, way: String, mark: String, miss: String, picks: Array) -> String:
+	var start: float = GameClock.elapsed_days
+	for hours: int in [1, 2]:
+		for key: String in picks:
+			_press_at(viewport, way, key)
+			await _frames(3)
+		_screen._side.ensure_control_visible(_button("send"))
+		await _frames(2)
+		var spot := InputEventMouseButton.new()
+		spot.button_index = MOUSE_BUTTON_LEFT
+		spot.position = _button("send").get_global_rect().get_center()
+		spot.global_position = spot.position
+		_press_at(viewport, way, "send")
+		await _frames(4)
+		if _screen._busy or not _screen._stops[0].has_focus() or not _screen._chosen.is_empty():
+			return "After miss %d it should start over at its first choice." % hours
+		# The second press, where the first one was.
+		if way == "mouse":
+			for down: bool in [true, false]:
+				spot.pressed = down
+				viewport.push_input(spot.duplicate(), true)
+		else:
+			_input_at(viewport, way, _screen._stops[0], true)
+			_input_at(viewport, way, _screen._stops[0], false)
+		await _frames(4)
+		var spent: float = (GameClock.elapsed_days - start) * GameClock.HOURS_PER_DAY
+		if absf(spent - hours * PuckerCase.WRONG_HOURS) > 0.05 or GameState.pucker_stage != mark or str(GameState.pucker_state.get("miss", "")) != miss:
+			return "Miss %d left %.2f h spent and %s." % [hours, spent, GameState.pucker_state]
+		if not _shows(PuckerCase.hint(miss)):
+			return "The hint went away after miss %d." % hours
+		# Send itself, with nothing picked since: no bottles at all is an answer too, but not here.
+		if _screen._chosen.is_empty():
+			_press_at(viewport, way, "send")
+			await _frames(4)
+			if not _shows(PuckerCase.line("bench_pick")) or GameClock.elapsed_days - start > (hours + 0.05) / GameClock.HOURS_PER_DAY:
+				return "Send with nothing picked should say so."
+		elif way == "mouse":
+			return "The second click landed on a choice: Send with nothing picked went untested."
+		_screen._chosen.clear()
+		_screen._refresh()
+		await _frames(2)
+	return ""
 
 
 ## On every page with a question, pressing on where it opens leaves it unanswered.
@@ -535,8 +632,10 @@ func _play_fan(viewport: SubViewport, way: String) -> String:
 		for key: String in ["%s_%s" % [row[1], row[2]], "send"]:
 			_press_at(viewport, way, key)
 			await _frames(3)
-			if not is_instance_valid(_screen) or not _screen.is_inside_tree() or not _button(key).has_focus():
-				return "Lost focus after %s on %s." % [key, row[0]]
+			# A paid miss starts the page over, at its first choice.
+			var want: String = first if key == "send" else key
+			if not is_instance_valid(_screen) or not _screen.is_inside_tree() or not _button(want).has_focus():
+				return "The focus should be on %s after %s on %s." % [want, key, row[0]]
 		if GameState.pucker_state.get("miss") != row[5] or not is_equal_approx((GameClock.elapsed_days - start) * 24.0, 1.0):
 			return "The wrong card at %s left %s." % [row[0], GameState.pucker_state]
 		_screen.free()
@@ -610,7 +709,7 @@ func _safe_on_the_host(row: Array, by_pad: bool) -> void:
 		await _go(card, by_pad)
 		_focus_safe(card, at + ", a card")
 		await _go("send", by_pad)
-		_focus_safe("send", at + ", a wrong answer")
+		_focus_safe("", at + ", a wrong answer")
 		var state: Dictionary = GameState.pucker_state.duplicate()
 		var hour: float = GameClock.elapsed_days
 		_again(by_pad)
@@ -618,7 +717,7 @@ func _safe_on_the_host(row: Array, by_pad: bool) -> void:
 		if not is_instance_valid(_screen) or not _screen.is_inside_tree():
 			_problems.append("%s: the second press closed the page." % at)
 			return
-		if GameState.pucker_state != state or GameClock.elapsed_days != hour or not _shows(PuckerCase.line("bench_again")):
+		if GameState.pucker_state != state or GameClock.elapsed_days != hour or not _shows(PuckerCase.hint(row[3])):
 			_problems.append("%s: a second press paid again: %s." % [at, GameState.pucker_state])
 		if not is_equal_approx((hour - GameClock.elapsed_at_hour(7, 10.0)) * 24.0, turn + 1.0):
 			_problems.append("%s: a new pick should be answered, for another hour." % at)
@@ -655,11 +754,13 @@ func _safe_on_a_guest(row: Array, by_pad: bool) -> void:
 	_again(by_pad)
 	await _frames()
 	_focus_safe("send", at + ", repeated after a step")
+	# The host's state and clock are here before its answer.
 	_at(row[0], row[3])
 	GameState.pucker_changed.emit()
+	GameClock.elapsed_days += PuckerCase.WRONG_HOURS / GameClock.HOURS_PER_DAY
 	_host_answers.emit("")
 	await _frames()
-	_focus_safe("send", at + ", after the wait")
+	_focus_safe("", at + ", after the wait")
 	var state: Dictionary = GameState.pucker_state.duplicate()
 	var hour: float = GameClock.elapsed_days
 	_again(by_pad)
