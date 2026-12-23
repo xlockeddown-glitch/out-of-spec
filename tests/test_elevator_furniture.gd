@@ -27,6 +27,18 @@ const EDGE_M: float = 0.001
 const SEED: int = 543
 ## Pieces a walker may not pass through, by floor.
 const WALLS: Dictionary[String, Array] = {"f2": ["front_desk", "armchair", "love_seat"], "top": ["bed", "love_seat"]}
+## What a walker's body meets, in metres up, and how well a box must fit what is drawn there.
+const LOW_M: float = 0.05
+const HIGH_M: float = 1.6
+const AIR_M: float = 0.3
+const OUT_M: float = 0.15
+const GRID_M: float = 0.05
+## The plain look has no stools and its side stands are further forward, so with one set of boxes for both
+## looks its music stands keep some air. No other piece may be on this list.
+const PLAIN_AIR: Dictionary[String, float] = {"music_stands": 1.2}
+## The cell beside the summit's love seat: SETS put the seat's end 4 cm from its middle, so a walker stands
+## this far from the middle instead. No other cell may be on this list.
+const BESIDE: Dictionary[String, Vector2] = {"top kept seat": Vector2(0.0, 0.3)}
 
 
 # --- Without a scene ------------------------------------------------------------------------
@@ -51,6 +63,13 @@ func _covers(box: Dictionary, at: Vector2) -> bool:
 	var size: Vector3 = box["size"]
 	var mine: Vector3 = Basis(Vector3.UP, float(box["turn"])).inverse() * (Vector3(at.x, 0.0, at.y) - (box["at"] as Vector3))
 	return absf(mine.x) < size.x / 2.0 and absf(mine.z) < size.z / 2.0
+
+
+## How far a point is from a box, from above; 0 inside it.
+func _off(box: Dictionary, at: Vector2) -> float:
+	var size: Vector3 = box["size"]
+	var mine: Vector3 = Basis(Vector3.UP, float(box["turn"])).inverse() * (Vector3(at.x, 0.0, at.y) - (box["at"] as Vector3))
+	return Vector2(maxf(absf(mine.x) - size.x / 2.0, 0.0), maxf(absf(mine.z) - size.z / 2.0, 0.0)).length()
 
 
 func _rect(rect: Rect2) -> PackedVector2Array:
@@ -91,11 +110,21 @@ func test_the_solid_boxes_are_the_big_pieces_and_keep_off_the_cells() -> String:
 		for one: ElevatorFloorProps in things.pieces:
 			if one.id in WANTED:
 				wanted.append(one)
-		if boxes.size() != wanted.size():
-			faults.append("%s has %d boxes for %d solid pieces" % [place, boxes.size(), wanted.size()])
-		for i: int in mini(boxes.size(), wanted.size()):
+		# Each piece in turn, with as many boxes as it has shapes.
+		var owners: Array[ElevatorFloorProps] = []
+		for one: ElevatorFloorProps in wanted:
+			for _shape: Rect2 in ElevatorFurniture.shapes(one.id):
+				owners.append(one)
+		if boxes.size() != owners.size():
+			faults.append("%s has %d boxes for %d" % [place, boxes.size(), owners.size()])
+		var names: Dictionary[String, bool] = {}
+		for box: Dictionary in boxes:
+			names[str(box["name"])] = true
+		if names.size() != boxes.size():
+			faults.append("%s has two boxes of one name" % place)
+		for i: int in mini(boxes.size(), owners.size()):
 			var box: Dictionary = boxes[i]
-			var one: ElevatorFloorProps = wanted[i]
+			var one: ElevatorFloorProps = owners[i]
 			if box["id"] != one.id:
 				faults.append("%s box %d is a %s, the piece a %s" % [place, i, box["id"], one.id])
 				continue
@@ -104,14 +133,15 @@ func test_the_solid_boxes_are_the_big_pieces_and_keep_off_the_cells() -> String:
 				faults.append("%s %s is %.2f m tall from %.2f" % [place, one.id, size.y, (box["at"] as Vector3).y - size.y / 2.0])
 			if absf(angle_difference(float(box["turn"]), one.rotation.y)) > 0.001:
 				faults.append("%s %s turns %.2f, the piece %.2f" % [place, one.id, box["turn"], one.rotation.y])
-			# The piece's own footprint; the box is that, cut at the walls.
+			# The piece's own footprint; the box is that, cut at the walls, or a part of it.
 			var foot: Vector2 = ElevatorFloorProps.SIZES[one.id]
 			var whole := {"at": one.position, "size": Vector3(foot.x, 1.0, foot.y), "turn": one.rotation.y}
 			var cut: Array = Geometry2D.intersect_polygons(_corners(whole), room_poly)
 			var expected: float = _area(cut[0]) if cut.size() == 1 else -1.0
 			var shared: Array = Geometry2D.intersect_polygons(_corners(box), _corners(whole))
 			var got: float = _area(shared[0]) if shared.size() == 1 else 0.0
-			if absf(got - size.x * size.z) > 0.01 or absf(got - expected) > 0.01:
+			var parted: bool = ElevatorFurniture.SHAPES.has(one.id)
+			if absf(got - size.x * size.z) > 0.01 or (not parted and absf(got - expected) > 0.01):
 				faults.append("%s %s's box is not its place: %.2f of %.2f m2" % [place, one.id, got, expected])
 			for corner: Vector2 in _corners(box):
 				if absf(corner.x) > half.x + EDGE_M or absf(corner.y) > half.y + EDGE_M:
@@ -123,9 +153,10 @@ func test_the_solid_boxes_are_the_big_pieces_and_keep_off_the_cells() -> String:
 		var kept: Dictionary[String, Vector2i] = _kept(place)
 		for title: String in kept:
 			var middle: Vector3 = area.cell_to_world(kept[title])
+			var stand: Vector2 = Vector2(middle.x, middle.z) + BESIDE.get(place + " " + title, Vector2.ZERO)
 			for box: Dictionary in boxes:
-				if _covers(box, Vector2(middle.x, middle.z)):
-					faults.append("%s %s covers the %s cell" % [place, box["id"], title])
+				if _off(box, stand) < BODY_M:
+					faults.append("%s %s leaves a walker no room on the %s cell" % [place, box["name"], title])
 		var spots: Array = (ElevatorFurniture.STOOD.get(place, []) as Array).duplicate()
 		for spot: Vector2 in spots:
 			for box: Dictionary in boxes:
@@ -145,6 +176,121 @@ func _area(poly: PackedVector2Array) -> float:
 	for i: int in poly.size():
 		twice += poly[i].cross(poly[(i + 1) % poly.size()])
 	return absf(twice) / 2.0
+
+
+## Where a piece is drawn at a walker's height, from above and in its own frame, on a fine grid.
+func _drawn(one: ElevatorFloorProps) -> Array[Vector2]:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for part: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null or not part.visible:
+			continue
+		var pose := Transform3D.IDENTITY
+		var up: Node = part
+		while up != one:
+			pose = (up as Node3D).transform * pose
+			up = up.get_parent()
+		var faces: PackedVector3Array = pose * part.mesh.get_faces()
+		for i: int in range(0, faces.size(), 3):
+			var a: Vector3 = faces[i]
+			var ab: Vector3 = faces[i + 1] - a
+			var ac: Vector3 = faces[i + 2] - a
+			if maxf(a.y, a.y + maxf(ab.y, ac.y)) < LOW_M or minf(a.y, a.y + minf(ab.y, ac.y)) > HIGH_M:
+				continue
+			var steps: int = maxi(1, ceili(maxf(ab.length(), maxf(ac.length(), (ac - ab).length())) / (GRID_M * 0.8)))
+			for u: int in steps + 1:
+				for v: int in steps + 1 - u:
+					var at: Vector3 = a + ab * (float(u) / steps) + ac * (float(v) / steps)
+					if at.y >= LOW_M and at.y <= HIGH_M:
+						cells[Vector2i(floori(at.x / GRID_M), floori(at.z / GRID_M))] = true
+	var points: Array[Vector2] = []
+	for cell: Vector2i in cells:
+		points.append((Vector2(cell) + Vector2(0.5, 0.5)) * GRID_M)
+	return points
+
+
+## Where a walker coming straight at a side stops, along `out`, `x` metres to the side of the middle;
+## -INF if nothing is in their way. `rects` and `points` are what stops them.
+func _stop(rects: Array[Rect2], points: Array[Vector2], out: Vector2, x: float) -> float:
+	var side := Vector2(absf(out.y), absf(out.x))
+	var far: float = -INF
+	for rect: Rect2 in rects:
+		var low: float = rect.position.dot(side)
+		var off: float = maxf(maxf(low - x, x - rect.end.dot(side)), 0.0)
+		if off < BODY_M:
+			far = maxf(far, maxf(rect.position.dot(out), rect.end.dot(out)) + sqrt(BODY_M * BODY_M - off * off))
+	for at: Vector2 in points:
+		var off: float = absf(at.dot(side) - x)
+		if off < BODY_M:
+			far = maxf(far, at.dot(out) + sqrt(BODY_M * BODY_M - off * off))
+	return far
+
+
+## Every box fits what is drawn at a walker's height, in both looks: no more than AIR_M of nothing to bump
+## into on a side a walker can come from, and nothing drawn more than OUT_M outside.
+func test_the_boxes_fit_what_is_drawn_in_both_looks() -> String:
+	var faults: PackedStringArray = []
+	var was: int = CuteLook._forced
+	for look: int in [1, 0]:
+		CuteLook._forced = look
+		LookHelper.forget_models()
+		var title: String = "cute" if look == 1 else "plain"
+		for place: String in FLOORS:
+			var room: Node3D = _furnished(place)
+			var things: ElevatorFloorProps = room.get_node(^"Furniture")
+			var half: Vector2 = ElevatorFloorProps.SIZES[place] / 2.0
+			var boxes: Array[Dictionary] = ElevatorFurniture.solid(things)
+			for one: ElevatorFloorProps in things.pieces:
+				if one.id not in WANTED:
+					continue
+				var pose: Transform3D = one.transform
+				var up: Node = one.get_parent()
+				while up != room:
+					pose = (up as Node3D).transform * pose
+					up = up.get_parent()
+				var rects: Array[Rect2] = []
+				for _shape: Rect2 in ElevatorFurniture.shapes(one.id):
+					var box: Dictionary = boxes.pop_front()
+					var middle: Vector3 = pose.affine_inverse() * (box["at"] as Vector3)
+					var size := Vector2((box["size"] as Vector3).x, (box["size"] as Vector3).z)
+					rects.append(Rect2(Vector2(middle.x, middle.z) - size / 2.0, size))
+				var points: Array[Vector2] = _drawn(one)
+				if points.is_empty():
+					faults.append("%s %s %s: nothing is drawn" % [title, place, one.id])
+					continue
+				var whole: Rect2 = rects[0]
+				for rect: Rect2 in rects:
+					whole = whole.merge(rect)
+				var worst: float = 0.0
+				for at: Vector2 in points:
+					var spot: Vector3 = pose * Vector3(at.x, 0.0, at.y)
+					if absf(spot.x) > half.x or absf(spot.z) > half.y:
+						continue
+					var off: float = INF
+					for rect: Rect2 in rects:
+						off = minf(off, at.distance_to(at.clamp(rect.position, rect.end)))
+					worst = maxf(worst, off)
+				if worst > OUT_M:
+					faults.append("%s %s %s: %.2f m is drawn outside its box" % [title, place, one.id, worst])
+				var allowed: float = float(PLAIN_AIR.get(one.id, AIR_M)) if look == 0 else AIR_M
+				for out: Vector2 in [Vector2.DOWN, Vector2.UP, Vector2.RIGHT, Vector2.LEFT]:
+					var side := Vector2(absf(out.y), absf(out.x))
+					var air: float = 0.0
+					var x: float = whole.position.dot(side)
+					while x <= whole.end.dot(side):
+						var stop: float = _stop(rects, [], out, x)
+						var drawn: float = _stop([], points, out, x)
+						var stood: Vector2 = out * stop + side * x
+						var spot: Vector3 = pose * Vector3(stood.x, 0.0, stood.y)
+						# Beyond the walls, or closer to them than a walker gets, nobody comes from there.
+						if stop > -INF and drawn > -INF and absf(spot.x) <= half.x - BODY_M and absf(spot.z) <= half.y - BODY_M:
+							air = maxf(air, stop - drawn)
+						x += STEP_M
+					if air > allowed:
+						faults.append("%s %s %s: %.2f m of air on its %s side" % [title, place, one.id, air, out])
+			room.free()
+	CuteLook._forced = was
+	LookHelper.forget_models()
+	return "; ".join(faults)
 
 
 ## Test 5: the hotel's ways, from above.
@@ -228,12 +374,12 @@ func _scene(area_id: String) -> WalkAreaScene:
 
 
 ## Builds each room in turn and runs `check` on it; puts back what it changed.
-func _in_rooms(ids: Array, check: Callable) -> String:
+func _in_rooms(ids: Array, check: Callable, guest: bool = false) -> String:
 	var held_areas: Dictionary = GameState.walk_areas
 	var held_guest: bool = FarmCommands.guest
 	var held_seed: int = GameState.world_seed
 	GameState.walk_areas = {}
-	FarmCommands.guest = false
+	FarmCommands.guest = guest
 	GameState.world_seed = SEED
 	var faults: PackedStringArray = []
 	for area_id: String in ids:
@@ -323,12 +469,15 @@ func test_a_walker_reaches_everything_among_the_real_bodies() -> String:
 			arrivals["car door to " + str(way["to_area"])] = way["to_cell"]
 		if not arrivals.has("car door to " + area.id):
 			return "%s: nobody can step out of the car here" % area.id
-		for title: String in arrivals:
-			# A little off the floor, which is a body too.
-			body.transform = Transform3D(Basis.IDENTITY, area.cell_to_world(arrivals[title]) + Vector3.UP * (Walker.TALL_M / 2.0 + 0.02))
-			if not space.intersect_shape(body, 1).is_empty():
-				faults.append("%s: whoever comes in at the %s is inside something" % [area.id, title])
+		# And wherever a station is used or a later slice puts someone.
 		var kept: Dictionary[String, Vector2i] = _kept(place)
+		arrivals.merge(kept)
+		for title: String in arrivals:
+			var beside: Vector2 = BESIDE.get(place + " " + title, Vector2.ZERO)
+			# A little off the floor, which is a body too.
+			body.transform = Transform3D(Basis.IDENTITY, area.cell_to_world(arrivals[title]) + Vector3(beside.x, Walker.TALL_M / 2.0 + 0.02, beside.y))
+			if not space.intersect_shape(body, 1).is_empty():
+				faults.append("%s: a walker at the %s is inside something" % [area.id, title])
 		for title: String in kept:
 			var middle: Vector3 = area.cell_to_world(kept[title])
 			var near: bool = false
@@ -383,6 +532,34 @@ func test_e_and_a_click_reach_every_station() -> String:
 			if scene._hint.text != ElevatorRoom.say(station):
 				return "%s: a click at the %s says '%s'" % [area.id, station, scene._hint.text]
 		return "")
+
+
+## The solids standing in a room, as they are in the tree.
+func _bodies(scene: WalkAreaScene) -> Array:
+	var found: Array = []
+	for body: StaticBody3D in scene._elevator.furniture.find_children("Solid*", "StaticBody3D", true, false):
+		for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			found.append([str(body.name), body.global_transform, body.collision_layer, shape.transform, (shape.shape as BoxShape3D).size, shape.disabled])
+	return found
+
+
+## A guest's room, and a room after a save is loaded, have the same walls as the host's.
+func test_a_guest_and_a_loaded_farm_have_the_same_solids() -> String:
+	var rooms: Dictionary[String, Array] = {}
+	var faults: String = await _in_rooms(_floor_ids(), func(scene: WalkAreaScene) -> String:
+		rooms[scene.area.id] = _bodies(scene)
+		var place: String = ElevatorRooms.place_of_id(scene.area.id)
+		return "" if rooms[scene.area.id].size() == ElevatorFurniture.solid(scene._elevator.furniture).size() else place + " lacks a solid")
+	var same := func(who: String, scene: WalkAreaScene) -> String:
+		return "" if _bodies(scene) == rooms[scene.area.id] else "%s: %s has other solids" % [scene.area.id, who]
+	faults += await _in_rooms(_floor_ids(), func(scene: WalkAreaScene) -> String: return same.call("a guest", scene), true)
+	var held: Dictionary = SaveGame.snapshot()
+	var held_scene: String = SaveGame.open_scene
+	faults += SaveGame.restore(bytes_to_var(var_to_bytes(held)))
+	faults += await _in_rooms(_floor_ids(), func(scene: WalkAreaScene) -> String: return same.call("a loaded farm", scene))
+	faults += SaveGame.restore(held)
+	SaveGame.open_scene = held_scene
+	return faults
 
 
 func _count(scene: Node) -> int:
