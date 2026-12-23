@@ -148,7 +148,8 @@ var _heard_at: Dictionary = {}
 var _reach: Dictionary = {}
 ## Host: player -> when their area pose was last accepted.
 var _area_at: Dictionary = {}
-## Host: player -> [elevator room last heard from or left, when, ways open then, where], in memory only (slice 531).
+## Host: player -> [elevator room last heard from or left, when, its doors, where], in memory only
+## (slice 531). The doors: room a door leads to -> [the way, when it was last seen open].
 var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
@@ -839,7 +840,8 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		farm.visit_walk_area(area_id, player_id)
 	out.erase(player_id)
 	in_zone.erase(player_id)
-	_left_room.erase(player_id)
+	if (_left_room.get(player_id, [area_id]) as Array)[0] != area_id:
+		_left_room.erase(player_id)
 	_move_area(player_id, area_id, func() -> void: in_area[player_id] = { "area": area_id, "pose": pose })
 
 
@@ -874,12 +876,7 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 	if in_area.has(player_id):
 		var room: String = _area_of(player_id)
 		if not _is_guest() and ElevatorRooms.has(room):
-			var doors: Array[Dictionary] = _open_doors(room)
-			var heard: Array = _left_room.get(player_id, [])
-			# The gate may have shut while their word was on its way.
-			if not heard.is_empty() and heard[0] == room and now - int(heard[1]) <= 2 * STILL_MS:
-				doors.append_array(heard[2])
-			_left_room[player_id] = [room, now, doors, spot(in_area[player_id].pose)]
+			_note_doors(player_id, room, spot(in_area[player_id].pose), now)
 		_move_area(player_id, "", func() -> void: in_area.erase(player_id))
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
@@ -1028,7 +1025,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	enter_area(player_id, area_id, pose.slice(0, 5))
 	if ElevatorRooms.has(area_id):
 		# Walk messages can get lost, the one that says they left too.
-		_left_room[player_id] = [area_id, now, _open_doors(area_id), at]
+		_note_doors(player_id, area_id, at, now)
 	_area_at[player_id] = now
 	_heard_at[player_id] = now
 
@@ -1073,6 +1070,20 @@ func _open_doors(room: String) -> Array[Dictionary]:
 	return doors
 
 
+## Host: `player_id` was heard from in `room`, or left it. The gate may shut while their word is on
+## its way, so a door counts for a moment after it was last seen open, however many poses follow.
+func _note_doors(player_id: String, room: String, at: Vector3, now: int) -> void:
+	var doors: Dictionary = {}
+	var heard: Array = _left_room.get(player_id, [])
+	if not heard.is_empty() and heard[0] == room:
+		for to: String in heard[2]:
+			if now - int(heard[2][to][1]) <= 2 * STILL_MS:
+				doors[to] = heard[2][to]
+	for way: Dictionary in _open_doors(room):
+		doors[way.to_area] = [way, now]
+	_left_room[player_id] = [room, now, doors, at]
+
+
 ## A walker can be between scenes when the car leaves. Honor the door they stepped through.
 func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int) -> bool:
 	if farm.place_of(player_id) != VallesDepth.ZONE or farm.depth_of(player_id) != 0:
@@ -1083,7 +1094,8 @@ func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int)
 	if from != "":
 		ways = ElevatorCar.ways(farm.elevator_state, from, GameClock.elapsed_days)
 	if not left.is_empty() and now - int(left[1]) <= ARRIVAL_MS:
-		ways.append_array(left[2])
+		for door: Array in left[2].values():
+			ways.append(door[0])
 		# Their screen could not open the next room, so they are still where they were. In the lobby
 		# only by the gate: its other way out is the canyon.
 		if from == "" and left[0] == area.id and at.distance_to(left[3]) <= AREA_ENTRY_M \
