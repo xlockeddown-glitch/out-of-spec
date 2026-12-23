@@ -580,6 +580,14 @@ def fist(grip=.17, size=1.0):
     return Hand(hand, digits, size)
 
 
+def pointing(fingers, palm):
+    """Turns a hanging `open_hand`: where its fingers point and where its palm looks."""
+    f = unit(A(fingers, float))
+    n = A(palm, float)
+    n = unit(n - (n @ f)*f)
+    return np.column_stack([-n, -f, np.cross(n, f)])
+
+
 # --- Finish ---
 
 def _shade(verts, normals, spots, faces, areas, reach=1.5, strength=1.25):
