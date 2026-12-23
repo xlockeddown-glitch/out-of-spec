@@ -1,14 +1,24 @@
 extends RefCounted
-## Slice 517: small fixes, set four. The names in the glass house can be read.
+## Slice 517: small fixes, set four. The names in the glass house can be read, and a guest on
+## Deimos sees what the host opens.
 
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const CavePropsTest: GDScript = preload("res://tests/test_cave_props.gd")
 const BedUiTest: GDScript = preload("res://tests/test_burrow_bed_ui.gd")
 const SoilTest: GDScript = preload("res://tests/test_burrow_soil.gd")
+const Look: GDScript = preload("res://tests/helpers/look.gd")
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 const SCREEN_HIGH_PX: float = 1080.0
 const LEAST_CAPITAL_PX: float = 12.0
 const EDGE_M: float = 0.02
+const HOST: String = "player_1"
+const GUEST: String = "player_2"
+## What a visit changes in GameState that no save holds.
+const VISIT_FIELDS: Array[String] = ["local_player_id", "player_places", "bad_air_until", "maybe_holder", "hut_holder",
+	"well_crew", "_on_deimos_deck", "_deimos_wiped"]
+
+var _scene: Node = null
 
 
 # --- The name tags in the glass house ----------------------------------------------------
@@ -138,3 +148,179 @@ func _hull(camera: IsoCamera, board: MeshInstance3D) -> PackedVector2Array:
 
 func _is_behind(boards: Array[PackedVector2Array], camera: IsoCamera, at: Vector3) -> bool:
 	return boards.any(func(hull: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(_on_screen(camera, at), hull))
+
+
+# --- Deimos from a guest's side ----------------------------------------------------------
+
+func test_a_guest_in_the_hub_sees_the_host_open_the_cache() -> String:
+	return _as_guest(707070, _watch_the_cache)
+
+
+func test_a_guest_in_the_deep_sees_the_hosts_crate_go() -> String:
+	return _as_guest(818181, _watch_the_crates)
+
+
+## Runs `check` in both looks with a host's farm of its own, and this game's farm as the guest's copy.
+func _as_guest(world_seed: int, check: Callable) -> String:
+	for cute: bool in [true, false]:
+		var why: Variant = Look.with_look(cute, func() -> String: return _one_visit(world_seed, check))
+		if why != "":
+			return "%s look: %s" % ["Cute" if cute else "Plain", why]
+	return ""
+
+
+func _one_visit(world_seed: int, check: Callable) -> String:
+	var farm: Dictionary = bytes_to_var(var_to_bytes(SaveGame.snapshot()))
+	var farm_open: bool = SaveGame.farm_open
+	var open_path: String = SaveGame.open_path
+	var open_scene: String = SaveGame.open_scene
+	var clock: Array = [GameClock.elapsed_days, GameClock.seconds_per_day, GameClock.paused]
+	var in_bed: Array[String] = CoopBeds.in_bed.duplicate()
+	var was_guest: bool = FarmCommands.guest
+	var visit: Dictionary = {}
+	for field: String in VISIT_FIELDS:
+		var value: Variant = GameState.get(field)
+		visit[field] = value.duplicate(true) if value is Dictionary else value
+
+	FarmCommands.guest = false
+	GameClock.elapsed_days = 5.25
+	var host: GameStateScript = GameStateScript.new()
+	host.build_registry()
+	host.lab_gates_kept = [DeimosDepth.DEEP_GATE]
+	host.set_world_seed(world_seed)
+	host.local_player_id = HOST
+	for who: String in [HOST, GUEST]:
+		host.player_places[who] = [Shuttle.DEIMOS, 0]
+	# Kestrel's proof, for the cache's padlock.
+	host.action_counts[HOST] = {"reached_deimos": {"count": 1, "xp": 0}}
+	var present: Array[String] = [HOST]
+	QuestEngine.update(host, present)
+	GameState.local_player_id = GUEST
+	var out: Variant = check.call(host)
+
+	if _scene != null:
+		_scene.get_parent().remove_child(_scene)
+		_scene.free()
+		_scene = null
+	host.free()
+	FarmCommands.guest = false
+	GameState.local_player_id = visit["local_player_id"]
+	var problem: String = SaveGame.restore(farm)
+	for field: String in VISIT_FIELDS:
+		GameState.set(field, visit[field])
+	SaveGame.farm_open = farm_open
+	SaveGame.open_path = open_path
+	SaveGame.open_scene = open_scene
+	GameClock.elapsed_days = clock[0]
+	GameClock.seconds_per_day = clock[1]
+	GameClock.paused = clock[2]
+	CoopBeds.in_bed.assign(in_bed)
+	FarmCommands.guest = was_guest
+	if not out is String:
+		return "The test stopped early."
+	return out if out != "" or problem == "" else "The farm was not put back: %s" % problem
+
+
+## The host's whole farm goes to the guest, as CoopSync sends it. `day` is the host's clock.
+func _send(host: GameStateScript, day: float) -> String:
+	var guests: float = GameClock.elapsed_days
+	FarmCommands.guest = false
+	GameClock.elapsed_days = day
+	var bytes: PackedByteArray = FarmSync.capture(host)
+	GameClock.elapsed_days = guests
+	FarmCommands.guest = true
+	return FarmSync.update(bytes)
+
+
+## The host's own turn, on the host's own machine.
+func _host_turn(turn: Callable) -> Variant:
+	FarmCommands.guest = false
+	var said: Variant = turn.call()
+	FarmCommands.guest = true
+	return said
+
+
+func _open(path: String) -> Node:
+	_scene = (load(path) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(_scene)
+	return _scene
+
+
+func _watch_the_cache(host: GameStateScript) -> String:
+	# Kestrel's quest is done with the day before's cache, so nothing but the cache changes today.
+	host.open_cache(HOST)
+	var present: Array[String] = [HOST]
+	QuestEngine.update(host, present)
+	var why: String = _send(host, 6.25)
+	if why != "":
+		return "The guest did not get the farm: %s" % why
+	var hub: DeimosHub = _open(SceneSwitcher.DEIMOS_SCENE) as DeimosHub
+	why = _cache_looks(hub, false)
+	if why != "":
+		return "Before: %s" % why
+	_host_turn(func() -> String: return host.open_cache(HOST))
+	if not host.deimos_cache_opened_today():
+		return "The host could not open the cache."
+	why = _cache_looks(hub, false)
+	if why != "":
+		return "Before the host's word came: %s" % why
+	why = _send(host, 6.25)
+	if why == "":
+		why = _cache_looks(hub, true)
+	if why != "":
+		return "After the host opened it: %s" % why
+	why = _send(host, 7.25)
+	if why == "":
+		why = _cache_looks(hub, false)
+	return "" if why == "" else "The next day: %s" % why
+
+
+func _cache_looks(hub: DeimosHub, opened: bool) -> String:
+	if (hub.get_node("CachePadlock") as Node3D).visible == opened or hub._cache_trim_lock.visible == opened:
+		return "the padlock should be %s." % ["gone" if opened else "on"]
+	if (hub.get_node("CacheOpened") as Node3D).visible != opened:
+		return "the cache should look %s." % ["open" if opened else "shut"]
+	if ("opened today" in hub.cache_click.hint) != opened:
+		return "the hint says '%s'." % hub.cache_click.hint
+	return ""
+
+
+func _watch_the_crates(host: GameStateScript) -> String:
+	var day: int = GameClock.get_day_index()
+	var now: float = GameClock.elapsed_days
+	var why: String = host.enter_deimos_deep(HOST)
+	if why != "":
+		return "The host could not go down: %s" % why
+	var id: String = ""
+	for crate: Dictionary in DeimosDepth.layout(host.world_seed, day)["crates"]:
+		if not crate["locked"]:
+			id = crate["id"]
+			break
+	why = _send(host, now)
+	if why != "":
+		return "The guest did not get the farm: %s" % why
+	var deep: DeimosDeep = _open(DeimosDeep.SCENE_PATH) as DeimosDeep
+	if deep.crate_ids.size() < 2 or not id in deep.crate_ids:
+		return "The guest's deck has crates %s, and the host's '%s'." % [deep.crate_ids, id]
+	why = _crates_look(deep, "")
+	if why != "":
+		return "Before: %s" % why
+	why = _host_turn(func() -> String: return host.open_deimos_crate(id, day, HOST))
+	if why != "" or not id in host.deimos_crates_opened_today():
+		return "The host could not open '%s': %s" % [id, why]
+	why = _send(host, now)
+	if why == "":
+		why = _crates_look(deep, id)
+	return "" if why == "" else "After the host opened '%s': %s" % [id, why]
+
+
+## Every crate is there and can be clicked, but not `gone`.
+func _crates_look(deep: DeimosDeep, gone: String) -> String:
+	for i: int in deep.crate_ids.size():
+		var there: bool = deep.crate_ids[i] != gone
+		var click: Clickable = deep.crate_clicks[i]
+		if deep.crate_nodes[i].visible != there:
+			return "crate '%s' should be %s." % [deep.crate_ids[i], "there" if there else "gone"]
+		if click.visible != there or click.enabled != there or (click.collision_layer != 0) != there:
+			return "a click on crate '%s' should %s." % [deep.crate_ids[i], "work" if there else "do nothing"]
+	return ""
