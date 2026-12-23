@@ -287,6 +287,8 @@ func test_old_and_new_books_load_and_play_on() -> String:
 			return why
 		var seven: Dictionary = SoilTest.new()._book("beds")
 		seven.erase("homes")
+		seven.erase("rounds")
+		seven.erase("order")
 		save["burrow_end_state"] = seven
 		why = _loaded(save, func(other: GameStateScript) -> String:
 			var answer: Dictionary = other.burrow_settle(KIND, 4)
@@ -356,6 +358,8 @@ func test_bad_books_are_refused_and_data_changes_no_verdict() -> String:
 	for keys: int in [4, 7]:
 		var short: Dictionary = _homes_book("settled", { KIND: rest })
 		short.erase("homes")
+		short.erase("rounds")
+		short.erase("order")
 		if keys == 4:
 			for key: String in ["probes", "records", "bays"]:
 				short.erase(key)

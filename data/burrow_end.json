@@ -17,6 +17,24 @@
   "not_inside": "Come inside first.",
   "too_far_bench": "Step up to the bench first.",
   "too_far_bays": "Step up to the beds first.",
+  "too_far_cards": "Step up to the cards first.",
+  "round": {
+    "wait": "Wait for the whole line to reach its doors.",
+    "dusk": "They come up at dusk.",
+    "day": "That evening is over.",
+    "bad": "Count from zero up to the number of doors.",
+    "written": "It is written for tonight.",
+    "wrong": "Count again. A shut door is not an empty one.",
+    "done": "Written for tonight. Seen: %d."
+  },
+  "order": {
+    "phone": "TADDY MARROW: Another keeper would like six young. I've pinned the card up here. T. Marrow",
+    "none": "No order on the board yet.",
+    "changed": "Taddy has changed the card.",
+    "already": "Sent already.",
+    "short": "There are fewer than six of that kind on the rack.",
+    "done": "Six sent. Paid %d CR."
+  },
   "probe": {
     "in": "In at %d cm. Now leave it a whole day.",
     "moved": "Moved to %d cm. Its day starts over.",

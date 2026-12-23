@@ -160,6 +160,6 @@ static func problem(state: Dictionary) -> String:
 		return BAD % "home before its stage"
 	if stage == "settled" and (homes.is_empty() or any_walked):
 		return BAD % "settled homes"
-	if stage == "walkout" and not any_walked:
+	if stage in ["walkout", "counted"] and not any_walked:
 		return BAD % "walkout homes"
 	return ""

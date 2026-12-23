@@ -19542,6 +19542,14 @@ func burrow_walk(kind: String, go_ahead: bool, player_id: String = HOST_PLAYER_I
 	return BurrowHomes.walk(self, player_id, kind, go_ahead)
 
 
+func burrow_round(kind: String, day: int, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowBook.count(self, player_id, kind, day, seen)
+
+
+func burrow_order(number: int, kind: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowBook.order(self, player_id, number, kind)
+
+
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
 func quiet_answer(question: String, value: int, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.answer(self, player_id, question, value, step)
