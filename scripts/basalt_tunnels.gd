@@ -430,7 +430,7 @@ func _enter_vent(vent_id: String) -> void:
 	var problem: String = await FarmCommands.request(&"enter_vent", [vent_id, _built_day])
 	if not is_inside_tree():
 		return
-	if problem == "Still waiting for the host.":
+	if problem == FarmCommands.WAITING_TEXT:
 		_in_vent = ""  # another command was in flight: ask again next frame
 		return
 	if problem != "":
