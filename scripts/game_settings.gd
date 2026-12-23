@@ -94,20 +94,25 @@ static func set_comic_look(level: int) -> void:
 		bus().comic_look_changed.emit(level)
 
 
+## Everyone a first-meeting card can be about: people, and the walking billboard.
+static func can_have_slam_card(id: String) -> bool:
+	return NpcFigure.NAMES.has(id) or id == BigLoud.CARD_ID
+
+
 ## First meetings follow this player on this PC, across farms. Ignore bad entries individually.
 static func seen_slam_cards(player_id: String) -> Array[String]:
 	var kept: Variant = _config().get_value("slam_cards", player_id, [])
 	var seen: Array[String] = []
 	if kept is Array:
 		for id: Variant in kept:
-			if id is String and NpcFigure.NAMES.has(id) and not seen.has(id):
+			if id is String and can_have_slam_card(id) and not seen.has(id):
 				seen.append(id)
 	return seen
 
 
 static func mark_slam_card_seen(player_id: String, npc_id: String) -> void:
 	var seen: Array[String] = seen_slam_cards(player_id)
-	if player_id.is_empty() or not NpcFigure.NAMES.has(npc_id) or seen.has(npc_id):
+	if player_id.is_empty() or not can_have_slam_card(npc_id) or seen.has(npc_id):
 		return
 	seen.append(npc_id)
 	_config().set_value("slam_cards", player_id, seen)

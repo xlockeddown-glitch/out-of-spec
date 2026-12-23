@@ -484,6 +484,10 @@ var hullabaloo_state: Dictionary = HullabalooCase.clean()
 var hullabaloo_stage: String:
 	get:
 		return HullabalooCase.stage(hullabaloo_state)
+## Loudest in the System (LoudCase), kept in hullabaloo_state["loud"].
+var loud_stage: String:
+	get:
+		return LoudCase.stage(hullabaloo_state)
 
 ## The leaflet's voucher for Hullabaloo (Hullabaloo.VOUCHERS): the farm gets one, once, and the
 ## first party that books flies on it.
@@ -1840,7 +1844,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage",
@@ -2473,6 +2477,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 					or not done.get("count") is int or not done.get("xp") is int or done["count"] < 0 or done["xp"] < 0:
 				return "'action_counts' has a count that is not whole numbers."
 	var quest_problem: String = QuestEngine.state_problem(data.get("quest_state", {}))
+	if quest_problem == "":
+		quest_problem = LoudCase.steps_problem(data.get("hullabaloo_state", {}), data.get("quest_state", {}))
 	if quest_problem == "":
 		quest_problem = BreakfastCase.problem(data.get("breakfast_stage", ""), data.get("quest_state", {}))
 	if quest_problem == "":
@@ -12803,6 +12809,30 @@ func hullabaloo_take(piece_id: String, player_id: String = "") -> String:
 
 func hullabaloo_test(piece_id: String, test_id: String, answer: float, player_id: String = "") -> Dictionary:
 	return HullabalooCase.test_piece(self, piece_id, test_id, answer, _player(player_id))
+
+
+func loud_lend(player_id: String = "") -> String:
+	return LoudCase.lend(self, _player(player_id))
+
+
+func loud_correct(answer: float, player_id: String = "") -> Dictionary:
+	return LoudCase.correct(self, answer, _player(player_id))
+
+
+func loud_level(answer: float, player_id: String = "") -> Dictionary:
+	return LoudCase.level(self, answer, _player(player_id))
+
+
+func loud_power(pick: int, player_id: String = "") -> Dictionary:
+	return LoudCase.power(self, pick, _player(player_id))
+
+
+func loud_crowd(answer: float, player_id: String = "") -> Dictionary:
+	return LoudCase.crowd(self, answer, _player(player_id))
+
+
+func loud_show(player_id: String = "") -> String:
+	return LoudCase.show_numbers(self, _player(player_id))
 
 
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,

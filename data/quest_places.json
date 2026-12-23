@@ -146,6 +146,7 @@
     "free_trip": {"landed": "shuttle_terminal", "met_bunting": "shuttle_terminal", "met_otto": "shuttle_terminal"},
     "as_advertised": {"sampled": "shuttle_terminal", "read_two": "shuttle_terminal", "solved": "shuttle_terminal", "told_fizz": "shuttle_terminal"},
     "four_decimals": {"three_boxes": "shuttle_terminal", "scale_done": "shuttle_terminal", "clock_done": "shuttle_terminal", "gray_done": "shuttle_terminal", "shelved": "shuttle_terminal"},
+    "loudest_in_the_system": {"lent": "shuttle_terminal", "checked": "shuttle_terminal", "measured": "shuttle_terminal", "powered": "shuttle_terminal", "verdict": "shuttle_terminal", "shrunk": "shuttle_terminal"},
     "stations_last_log": { "read": "shuttle_terminal" },
     "a_quiet_crate": { "open": "shuttle_terminal" },
     "deimos_survey": { "book": "shuttle_terminal", "nights": "shuttle_terminal" },

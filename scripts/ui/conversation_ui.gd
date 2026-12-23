@@ -305,6 +305,8 @@ func _refresh() -> void:
 		var hullabaloo_line: String = HullabalooCase.talk_line(GameState.hullabaloo_state, npc_id)
 		if hullabaloo_line != "":
 			_label(hullabaloo_line, SkillsUI.TEXT, 22)
+	if LoudCase.open(GameState):
+		_label(LoudCase.talk_line(GameState.hullabaloo_state, npc_id), SkillsUI.TEXT, 22)
 	var memory: Array = bond["memory"]
 	if not memory.is_empty() and day - int(memory.back()["day"]) <= 3:
 		_label(_character["memory_lines"].get(memory.back()["kind"], ""), SkillsUI.DIM, 18)
@@ -347,6 +349,8 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	var hullabaloo_conv: Dictionary = HullabalooCase.conversation(GameState.hullabaloo_state)
 	if hullabaloo_conv.get("speaker", "") == npc_id:
 		_add_action(HullabalooCase.line("ask_" + HullabalooCase.stage(GameState.hullabaloo_state)), _ask_hullabaloo.bind(npc_id), str(hullabaloo_conv["text"]))
+	if npc_id == Hullabaloo.OTTO and LoudCase.open(GameState) and LoudCase.stage(GameState.hullabaloo_state) == "":
+		_add_action(LoudCase.line("otto_offer"), LoudCase.ask_lend, LoudCase.line("otto_lent"))
 	if npc_id == SecondCase.NPC and BreakfastCase.open(GameState) and GameState.breakfast_stage in ["", "solved"]:
 		var topic := BreakfastCase.line("talk" if GameState.breakfast_stage == "" else "tell")
 		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))

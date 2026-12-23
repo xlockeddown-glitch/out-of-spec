@@ -106,6 +106,7 @@ const DATA_FILES: Dictionary = {
 	&"slam_cards": "res://data/slam_cards.json",
 	&"curios": "res://data/curios.json",
 	&"hullabaloo_run": "res://data/hullabaloo_run.json",
+	&"loudest": "res://data/loudest.json",
 	&"honesty_tin": "res://data/honesty_tin.json",
 }
 

@@ -90,6 +90,8 @@ Nana Bea was met in person in the singing cave (slice 462) [PLACEHOLDER]. The ca
 
 **Splendid Prospects Ltd** built the Brochure Field and most of what Ta-Dah was promised (slice 427) [PLACEHOLDER]. It is not part of BNH. It hasn't answered a letter in years, and the town still speaks well of it.
 
+**BIG LOUD** (slice 431) [PLACEHOLDER] reads ads aloud as it walks the ring road on six legs. Nobody had ever asked it to prove the big number on its sign. In Bunting's Claim Duel, Otto lends the players a meter and a calibrator. Each answer sheds a panel. BIG LOUD paints itself a new sign, FAIRLY LOUD, and discovers it can hear Asterisk.
+
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 
 ## Status palette
