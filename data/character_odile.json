@@ -1,0 +1,148 @@
+{
+  "_note": "[PLACEHOLDER] Character writing for Odile Brack (slice 481). Age: 61.",
+  "id": "odile",
+  "name": "Odile Brack",
+  "role": "Lifeguard at Pucker Lake",
+  "normal_mood": "watchful",
+  "drift": 40,
+  "moods": {
+    "watchful": {
+      "label": "Watchful",
+      "icon": "!",
+      "reason": "Keeping an eye on the water.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] Walk, please.",
+        "[PLACEHOLDER] The whistle works. I test it on Mondays, so nobody has to hear it.",
+        "[PLACEHOLDER] Nobody in the deep end without a buddy. Those are the rules.",
+        "[PLACEHOLDER] The Commodore has been patrolling the south shelf since dawn. He's keeping a list."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] Good morning. The towels are folded and the shelf is clear.",
+        "[PLACEHOLDER] You actually read the board. Most visitors only look at the water.",
+        "[PLACEHOLDER] Sit a minute if you like. Everything out there is accounted for."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "Somebody brought a sensible lunch and minded the sign.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] Orderly. I appreciate orderly."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] The Commodore approves of you. He blew two bubbles when you walked up."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "watchful",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Checked in with the lifeguard."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_whistle",
+      "mood": "watchful",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about the lifeguard certificate."
+    },
+    {
+      "on": "quest_done",
+      "mood": "watchful",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Kept the rules and saw it through."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "pleased",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "A tidy, sensible gift."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "watchful",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A thoughtful gift, set by the chair."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "watchful",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "Not quite beach fare, though meant kindly."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How is the beach today?",
+      "replies": {
+        "watchful": "[PLACEHOLDER] Quiet. Towels are dry, no running on the shelf, and the board is up to date.",
+        "pleased": "[PLACEHOLDER] Calm and orderly. Just how a beach ought to be."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_whistle",
+      "text": "Where did you train as a lifeguard?",
+      "replies": {
+        "watchful": "[PLACEHOLDER] By post. I passed the written part with full marks. There was only a written part.",
+        "pleased": "[PLACEHOLDER] Correspondence course. Three booklets, one whistle, and a very clear diagram of the recovery position."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_commodore",
+      "text": "Who is the fish by the shore?",
+      "replies": {
+        "watchful": "[PLACEHOLDER] The Commodore. Elderly, opinionated, and mostly bubbles. He keeps an eye on the south shelf.",
+        "pleased": "[PLACEHOLDER] The Commodore. Eleven years on the same beat. He doesn't say much, which suits us both."
+      },
+      "moods": [],
+      "min_friendship": 0
+    }
+  ],
+  "gifts": {
+    "liked": [],
+    "disliked": [],
+    "dishes": {
+      "liked": {
+        "nominal_salad": "[PLACEHOLDER] Everything within limits, and no crumbs on the chair. Thank you.",
+        "cress_roll": "[PLACEHOLDER] Neat, practical, and easy to eat with one eye on the water. Thank you."
+      },
+      "neutral": "[PLACEHOLDER] Thank you. I'll set it beside the thermos, for after shift.",
+      "disliked": {
+        "five_alarm_chilli": "[PLACEHOLDER] Five alarms is four too many for a quiet beach. Thank you for the thought."
+      }
+    },
+    "replies": {
+      "liked": "[PLACEHOLDER] Well within spec. Thank you.",
+      "neutral": "[PLACEHOLDER] That's kind of you. I'll put it by the hut.",
+      "disliked": "[PLACEHOLDER] I see. Thank you for thinking of the post."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "[PLACEHOLDER] That lunch you brought was very sensible. I mentioned it to The Commodore.",
+    "gift_disliked": "[PLACEHOLDER] I'm still recovering from that parcel. No harm meant.",
+    "quest_done": "[PLACEHOLDER] You followed the signs and checked the water properly.",
+    "quest_declined": "[PLACEHOLDER] Fair enough. The chair isn't going anywhere.",
+    "quest_ignored": "[PLACEHOLDER] I took that note off the board. The board is for rules."
+  },
+  "quests": []
+}

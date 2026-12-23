@@ -31,6 +31,7 @@ signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
+signal pucker_changed  # Pucker Lake (slice 481)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -646,6 +647,11 @@ var downstream_water_choice: String:
 var downstream_fish_choice: String:
 	get:
 		return downstream_state.ending
+## Pucker Lake (slice 481): saved mark and day.
+var pucker_state: Dictionary = PuckerCase.clean()
+var pucker_stage: String:
+	get:
+		return str(pucker_state.get("mark", "none"))
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1818,7 +1824,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"credential_state", "credential_secret",
 	"certainty_state",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"downstream_state", "pucker_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1851,7 +1857,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -2281,6 +2287,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return RiverPump.secret_problem(data["river_secret"])
 	if data.has("downstream_state") and DownstreamCase.problem(data["downstream_state"]) != "":
 		return DownstreamCase.problem(data["downstream_state"])
+	if data.has("pucker_state") and PuckerCase.problem(data["pucker_state"]) != "":
+		return PuckerCase.problem(data["pucker_state"])
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2779,6 +2787,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	well_changed.emit()
 	river_changed.emit()
 	downstream_changed.emit()
+	pucker_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
@@ -4675,6 +4684,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return claim_reach_problem(player_id)
 	if npc_id == "rill":
 		return rill_reach_problem(player_id)
+	if npc_id == PuckerCase.NPC:
+		return pucker_reach_problem(player_id)
 	if npc_id == SecondCase.NPC:
 		return SecondCase.talk_problem(self, _player(player_id))
 	if npc_id == EchoCase.NANA:
@@ -18703,6 +18714,23 @@ func downstream_water(dest: String, player_id: String = "") -> String:
 
 func downstream_old_one(choice: String, player_id: String = "") -> String:
 	return DownstreamCase.choose_ending(self, choice, _player(player_id))
+
+
+# --- Pucker Lake (slice 481) --------------------------------------------------
+
+## Odile is talked to face to face at her chair by Pucker Lake, on foot or in a rover.
+func pucker_reach_problem(player_id: String = "") -> String:
+	var who: String = _player(player_id)
+	if who == MANAGER_ID or robots.has(who):
+		return PuckerCase.line("players_only")
+	var at: Variant = standing_at(who)
+	if not at is Vector3 or Vector2(at.x, at.z).distance_to(PuckerCase.ODILE_AT) > PuckerCase.TALK_M:
+		return PuckerCase.line("too_far")
+	return ""
+
+
+func pucker_do(job: String, value: String = "", player_id: String = "") -> String:
+	return PuckerCase.do_job(self, job, value, _player(player_id))
 
 
 # --- What the Hygrometer Said: Greenhouse Four --------------------------------------

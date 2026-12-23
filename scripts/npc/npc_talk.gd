@@ -22,6 +22,7 @@ const FIGURE_MOODS: Dictionary = {
 	"sharp": "neutral",
 	"sunny": "happy",
 	"dry": "neutral",
+	"watchful": "neutral",
 }
 
 

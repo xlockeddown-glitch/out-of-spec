@@ -20,7 +20,7 @@ const FONT_SIZE: int = 24
 const NOT_HERE: String = "%s isn’t here now"
 const IN_DOME: String = "%s, in the dome"
 ## Those who stand in one place: they are in no round of npc_rounds.json.
-const STANDING: Dictionary[String, Vector2] = {"roz": ClaimCase.ROZ_AT, "rill": DownstreamCase.RILL_AT, "ondine": SecondCase.LANDING + Vector2(-3.1, 3.5), "nana": EchoCase.NANA_AT}
+const STANDING: Dictionary[String, Vector2] = {"roz": ClaimCase.ROZ_AT, "rill": DownstreamCase.RILL_AT, "ondine": SecondCase.LANDING + Vector2(-3.1, 3.5), "nana": EchoCase.NANA_AT, "odile": PuckerCase.ODILE_AT}
 const DOME_DOOR: String = "cal_lab"
 ## Slice 443: the tractor errand's second place, by the arrow. [PLACEHOLDER]
 const ERRAND_TRACTOR: String = "Your tractor"

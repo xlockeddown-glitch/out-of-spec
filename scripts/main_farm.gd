@@ -122,6 +122,7 @@ var _maybe_pad: ParkingPad  # slice 376
 var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
+var _pucker_lake: PuckerLake  # slice 481
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
@@ -298,7 +299,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_well_site)
 	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
-	$WorldView/WorldViewport/World.add_child(PuckerLake.new())
+	_pucker_lake = PuckerLake.new()
+	$WorldView/WorldViewport/World.add_child(_pucker_lake)
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
@@ -1042,9 +1044,16 @@ func _npc_target() -> Dictionary:
 			or at.distance_to(DownstreamCase.RILL_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
 		id = "rill"
 		figure = _river_pump_site.rill
+	# Slice 481: Odile Brack sits in the lifeguard's chair at Pucker Lake.
+	if _pucker_lake != null and _pucker_lake.odile != null and at.distance_to(PuckerCase.ODILE_AT) <= PuckerCase.TALK_M and (figure == null
+			or at.distance_to(PuckerCase.ODILE_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
+		id = PuckerCase.NPC
+		figure = _pucker_lake.odile
 	if id == "":
 		return {}
-	return {"at": figure.global_position, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
+	# The prompt goes up with Odile's name, over the umbrella.
+	var up_m: float = PuckerLook.TAG_LIFT_M if id == PuckerCase.NPC else 0.0
+	return {"at": figure.global_position + Vector3.UP * up_m, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
 
 
 ## Slice 381: E's use of Roz's claim where this player stands on foot, as

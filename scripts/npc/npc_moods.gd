@@ -2,7 +2,7 @@ class_name NpcMoods
 extends RefCounted
 ## Farm-wide moods and each player's bond. All writes are on the host.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto", "pru"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto", "pru", "odile"]
 const PLAYER_EVENTS: Array[String] = ["talk", "choice", "gift", "trade", "sale", "repair", "purchase", "calibration", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
 const WORLD_EVENTS: Array[String] = ["storm", "flare", "season", "harvest", "rescue", "npc_mood"]
 const TARGETED: Array[String] = ["talk", "choice", "gift", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
