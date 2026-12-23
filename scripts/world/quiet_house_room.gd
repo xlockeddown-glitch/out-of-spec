@@ -21,7 +21,6 @@ const INK := Color("#453443")
 const YELLOW := Color("#e6b34a")
 const LAMP := Color("#ffca81")
 const GREEN := Color("#86e0a0")
-const HUSH := Color("#ffe0b0")
 const PLAIN := Color("#e6ecea")  # The lamps without any flattery.
 const CONCRETE := Color("#7f8790")
 const BLANKETS: Array[Color] = [Color("#d98f86"), Color("#8fae93"), Color("#e4a761"), Color("#7f9cb8"), Color("#c9a0b8")]
@@ -160,7 +159,7 @@ func _person(who: String) -> void:
 ## Both of them look at whoever is nearest, and Hush's lamp breathes.
 func _process(delta: float) -> void:
 	_time_s += delta
-	_hush.scale = Vector3.ONE * (1.0 + 0.05 * sin(TAU * _time_s / BREATH_S))
+	_hush.scale = Vector3.ONE * (1.0 if GameSettings.reduced_effects() else 1.0 + 0.03 * sin(TAU * _time_s / BREATH_S))
 	for figure: NpcFigure in _people.values():
 		var nearest: Vector3 = _scene.walker.position - figure.position
 		for friend: Node3D in _scene.friends.values():
@@ -246,21 +245,19 @@ func _board(x: float) -> void:
 	_into = _lounge
 
 
-## Hush is a round, warm lamp in the wall, with a small speaker under it. Once it has given its
+## Hush is a round, warm lamp in the wall, almost with a face, and a small speaker under it. Once it has given its
 ## voice up the lamp is out, and the cards come from a slot where the speaker was.
 func _hush_lamp(x: float) -> void:
-	const LYING := Vector3(90, 0, 0)
-	_part(TunnelLook.cylinder(0.62, 0.08), Vector3(x, 1.95, BACK_Z + 0.06), WOOD, LYING)
+	QuietProps.hush_frame(_into, Vector3(x, 1.95, BACK_Z + 0.02))
 	_into = _plain
-	_part(TunnelLook.cylinder(0.5, 0.1), Vector3(x, 1.95, BACK_Z + 0.1), PLASTER, LYING)
+	QuietProps.hush_out(_into, Vector3(x, 1.95, BACK_Z + 0.1))
 	_box(Vector3(x, 1.2, BACK_Z + 0.07), Vector3(0.9, 0.12, 0.08), BRASS)
 	_box(Vector3(x, 1.2, BACK_Z + 0.1), Vector3(0.76, 0.05, 0.06), DARK)
 	_part(TunnelLook.box(Vector3(0.66, 0.42, 0.02)), Vector3(x + 0.02, 0.98, BACK_Z + 0.15), CREAM, Vector3(0, 0, -3))
 	_sign(BedsCase.line("sign_card"), Vector3(x + 0.02, 0.98, BACK_Z + 0.17), 0.0022, INK).rotation_degrees.z = -3
 	_into = _soft
-	_hush = _glow(TunnelLook.cylinder(0.5, 0.1), Vector3(x, 1.95, BACK_Z + 0.1), HUSH, 1.0, LYING)
-	for i: int in 5:
-		_box(Vector3(x - 0.24 + i * 0.12, 1.12, BACK_Z + 0.07), Vector3(0.05, 0.2, 0.06), WOOD)
+	_hush = QuietProps.hush(_into, Vector3(x, 1.95, BACK_Z + 0.1))
+	QuietProps.speaker(_into, Vector3(x, 1.12, BACK_Z + 0.06))
 	_into = _lounge
 
 
@@ -320,23 +317,16 @@ func _counter(at: Vector3) -> void:
 ## The counter on its stand with a bell on top, the source's case under it, and three strips of
 ## tape on the floor at their true distances.
 func _meter(at: Vector3) -> void:
-	_box(at + Vector3.UP * 0.5, Vector3(0.6, 1.0, 0.7), WOOD)
-	_box(at + Vector3.UP * 1.4, Vector3(0.9, 0.8, 0.9), STEEL)
-	# The dial faces the room, so it reads from where the camera is.
-	const LYING := Vector3(90, 0, 0)
-	_part(TunnelLook.cylinder(0.37, 0.05), at + Vector3(0, 1.46, 0.46), BRASS, LYING)
-	_part(TunnelLook.cylinder(0.32, 0.06), at + Vector3(0, 1.46, 0.47), CREAM, LYING)
+	var stand := Node3D.new()
+	stand.name = "Meter"
+	stand.position = at
+	_into.add_child(stand)
+	QuietProps.meter(stand)
 	_dial = _sign("", at + Vector3(0, 1.46, 0.51), 0.0055, INK)
-	_box(at + Vector3(0, 1.84, 0), Vector3(0.12, 0.12, 0.12), DARK)
-	_bell = _part(TunnelLook.sphere(0.2), at + Vector3(0, 2.0, 0), BRASS)
-	_bell.name = "Bell"
-	_bell_ready = _glow(TunnelLook.sphere(0.09), at + Vector3(0, 2.26, 0), GREEN, 1.6)
+	_bell = QuietProps.bell(_into, at + Vector3(0, 2.05, 0))
+	_bell_ready = _glow(TunnelLook.sphere(0.09), at + Vector3(0, 2.36, 0), GREEN, 1.6)
 	_bell_ready.name = "BellReady"
-	_box(at + Vector3(0, 0.82, 0.37), Vector3(0.5, 0.2, 0.04), CREAM)
 	_sign(QuietCase.line("sign_meter"), at + Vector3(0, 0.82, 0.4), 0.0022, INK)
-	_box(at + Vector3(-0.15, 0.12, 0.75), Vector3(0.42, 0.24, 0.34), STEEL)
-	_box(at + Vector3(-0.15, 0.25, 0.75), Vector3(0.46, 0.04, 0.38), YELLOW)
-	_box(at + Vector3(-0.6, 0.03, 0.75), Vector3(0.9, 0.04, 0.05), DARK)
 	for spot: String in QuietCase.SPOTS:
 		var tape: Vector3 = at + Vector3(-QuietCase.SPOTS[spot], 0.035, 0)
 		_box(tape, Vector3(0.1, 0.02, 0.9), YELLOW)

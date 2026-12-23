@@ -60,6 +60,8 @@ var _bar: Node3D
 var _cards: Node3D
 var _cup: Node3D
 var _beam: Node3D
+var _half_north: Node3D
+var _half_south: Node3D
 var _beam_sign: Label3D
 var _label: Label3D
 var _radio: Node3D
@@ -172,7 +174,7 @@ func _solid(group: Node3D, piece: Node3D, size: Vector3, at: Vector3 = Vector3.Z
 
 
 static func _block(parent: Node3D, size: Vector3, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var part: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
+	var part: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.3) if CuteLook.enabled() else TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
 	parent.add_child(part)
 	return part
 
@@ -208,10 +210,8 @@ func _build_table() -> void:
 	_solid(_called, hut, HUT_SOLID)
 	_thermometer(hut, Vector3(-1.0, 1.1, 0.86), 0.8)
 	var table: Node3D = _piece(_called, "LongTable", ClaimPatch.ground(BridgeCase.TABLE_AT))
-	_prop(table, "cute_fill_picnic_table", TABLE_SIZE, PLANK[0])
+	BridgeProps.table(table, TABLE_SIZE)
 	_solid(_called, table, TABLE_SIZE)
-	for side: int in 2:  # The two sticks, side by side.
-		_block(table, Vector3(1.7, 0.04, 0.06), Vector3(0, 0.84, -0.06 + side * 0.12), YELLOW if side == 0 else BLUE).name = "Stick%d" % side
 	_radio = _piece(self, "Radio", Vector3.ZERO)
 	_block(_radio, Vector3(0.4, 0.3, 0.25), Vector3(0, 0.15, 0), BLUE)
 	_block(_radio, Vector3(0.16, 0.16, 0.03), Vector3(-0.08, 0.15, 0.13), DARK)
@@ -239,12 +239,12 @@ func _build_beam() -> void:
 	middle.y = low_high.y
 	var site: Node3D = _piece(_misfit, "BeamSite", middle)
 	for end: int in [-1, 1]:
-		_block(site, Vector3(0.7, BEAM_REST_M + 0.6, 0.5), Vector3(0, BEAM_REST_M * 0.5 - 0.3, end * 12.0), STEEL).name = "PinRest"
-		_block(site, Vector3(0.16, 0.5, 0.16), Vector3(0.45, BEAM_REST_M + 0.2, end * 12.0), YELLOW).name = "Pin"
+		BridgeProps.pin_rest(site, BEAM_REST_M, Vector3(0, 0, end * BridgeProps.HALF_M))
 	_beam = _piece(site, "Beam", Vector3(0, BEAM_REST_M + BEAM_SIZE.y * 0.5, 0))
-	_block(_beam, BEAM_SIZE, Vector3.ZERO, CARBON)
-	for end: int in [-1, 1]:
-		_block(_beam, Vector3(0.44, 0.44, 0.14), Vector3(0, 0, end * 11.8), YELLOW).name = "PinHole"
+	_half_north = BridgeProps.half(_beam, "HalfNorth", BridgeProps.MUSTARD)
+	var turned: Node3D = _piece(_beam, "South", Vector3.ZERO)
+	turned.rotation.y = PI
+	_half_south = BridgeProps.half(turned, "HalfSouth", BridgeProps.GREEN)
 	_beam_sign = _sign(site, "", Vector3(0, 2.4, 11.6), 0.009)
 	_solid(_misfit, site, BEAM_SOLID, Vector3(0, low_high.x - low_high.y - 0.2, 0))
 
@@ -258,11 +258,7 @@ func _build_bridge() -> void:
 	var site: Node3D = _piece(_bridge, "Deck", Vector3(DECK_X, top, (SPAN_NORTH + SPAN_SOUTH) * 0.5))
 	var deep: float = top - low + DECK_DEPTH
 	_deck_body = _solid(_bridge, site, Vector3(DECK_HALF_X * 2.0, deep, span), Vector3(0, -deep, 0))
-	_block(site, Vector3(DECK_HALF_X * 2.0 - 0.3, top - low + 0.2, span), Vector3(0, -(top - low + 0.2) * 0.5 - 0.06, 0), CARBON)
-	for i: int in int(span):
-		_block(site, Vector3(DECK_HALF_X * 2.0, 0.12, 0.94), Vector3(0, -0.06, -span * 0.5 + 0.5 + i), PLANK[i % 2])
-	for side: int in [-1, 1]:
-		_block(site, Vector3(0.12, 0.1, span), Vector3(side * (DECK_HALF_X - 0.06), 0.05, 0), YELLOW).name = "Kerb"
+	BridgeProps.deck(site, DECK_HALF_X, span, top - low + 0.1)
 	for end: int in [-1, 1]:
 		_ramp(site, end, top, span)
 
@@ -283,13 +279,12 @@ func _ramp(site: Node3D, end: int, top: float, span: float) -> void:
 	shape.shape = box
 	shape.transform = Transform3D(turn, middle)
 	_deck_body.add_child(shape)
-	_block(site, size, middle, PLANK[1], Vector3(rad_to_deg(tilt), 0, 0)).name = "Ramp"
+	BridgeProps.ramp(site, size, BridgeProps.MUSTARD if end > 0 else BridgeProps.GREEN, middle, Vector3(rad_to_deg(tilt), 0, 0))
 	var row_z: float = toe_z - end * POST_IN_M
 	for x: float in POST_XS:
 		var foot: Vector3 = Vector3(DECK_X + x, surface_y(Vector2(DECK_X + x, row_z)), row_z)
 		var post: Node3D = _piece(_bridge, "Post", foot)
-		_block(post, POST_SIZE, Vector3(0, POST_SIZE.y * 0.5, 0), STEEL)
-		_block(post, Vector3(0.22, 0.16, 0.22), Vector3(0, 0.72, 0), YELLOW)
+		BridgeProps.post(post, POST_SIZE)
 		_solid(_bridge, post, POST_SIZE)
 
 
@@ -400,6 +395,7 @@ func _rest_beam(off_mm: float) -> void:
 	var long: bool = off_mm > 0.0
 	_beam.rotation_degrees.x = -1.3 if long else 1.6
 	_beam.position = Vector3(0, BEAM_REST_M + BEAM_SIZE.y * 0.5 + (0.27 if long else -0.33), 0.35 if long else -0.35)
+	BridgeProps.show_miss(_half_north, _half_south, off_mm)
 	_beam_sign.text = BridgeCase.line("sign_beam_long" if long else "sign_beam_short") % BridgeCase.say(absf(off_mm))
 
 

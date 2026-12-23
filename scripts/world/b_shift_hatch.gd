@@ -16,10 +16,6 @@ const LID_SHUT_DEG: float = 0.0
 const LID_OPEN_DEG: float = 105.0
 const BASALT := Color("#5b5560")
 const BASALT_LIGHT := Color("#77707b")
-const STEEL := Color("#8fa0a6")
-const YELLOW := Color("#e6b34a")
-const DARK := Color("#241f26")
-const GLOW := Color("#ffca81")
 
 var _called: Node3D  # Shown from Odalys's call on.
 var _open: Node3D  # Only once the hatch is open: the lit shaft and the ladder.
@@ -93,45 +89,23 @@ func _solid(group: Node3D, piece: Node3D, size: Vector3) -> void:
 	_solids[body] = group
 
 
-static func _block(parent: Node3D, size: Vector3, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var part: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
-	parent.add_child(part)
-	return part
-
-
-static func _round(parent: Node3D, radius: float, height: float, at: Vector3, tint: Color) -> MeshInstance3D:
-	var part: MeshInstance3D = TunnelLook.part(TunnelLook.cylinder(radius, height), at, TunnelLook.flat_mat(tint))
-	parent.add_child(part)
-	return part
-
-
 ## Basalt breaks into columns, so the outcrop is a row of them at odd heights.
 func _outcrop(rock: Node3D) -> void:
-	const TALL: Array[float] = [0.7, 1.2, 1.7, 1.45, 1.0, 0.55]
-	for i: int in TALL.size():
-		var x: float = -1.35 + i * 0.54
-		_block(rock, Vector3(0.6, TALL[i] + 0.4, 0.75), Vector3(x, TALL[i] * 0.5 - 0.2, 0.35), BASALT if i % 2 == 0 else BASALT_LIGHT, Vector3(0, i * 7 - 16, 0))
-		_block(rock, Vector3(0.56, TALL[i] * 0.55 + 0.4, 0.6), Vector3(x + 0.12, TALL[i] * 0.27 - 0.2, -0.4), BASALT_LIGHT if i % 2 == 0 else BASALT, Vector3(0, 12 - i * 6, 0))
+	BShiftProps.outcrop(rock, BASALT, BASALT_LIGHT)
 
 
 ## An upright pipe with a bent top and a bright band where it has been knocked on.
 func _pipe(pipe: Node3D) -> void:
-	_round(pipe, 0.3, 0.2, Vector3(0, 0.05, 0), DARK)
-	_round(pipe, 0.17, 1.3, Vector3(0, 0.6, 0), STEEL)
-	_round(pipe, 0.2, 0.14, Vector3(0, 0.75, 0), YELLOW)
-	_block(pipe, Vector3(0.34, 0.34, 0.55), Vector3(0, 1.22, -0.12), STEEL)
-	_block(pipe, Vector3(0.24, 0.24, 0.04), Vector3(0, 1.22, -0.41), DARK).name = "Mouth"
+	BShiftProps.knocking_pipe(pipe)
 
 
 func _hatch(hatch: Node3D) -> void:
-	_round(hatch, 1.0, 0.3, Vector3(0, 0.05, 0), STEEL).name = "Rim"
-	_round(hatch, 0.82, 0.04, Vector3(0, 0.19, 0), DARK).name = "Hole"
+	BShiftProps.rim(hatch)
 	_lid = Node3D.new()
 	_lid.name = "Lid"
 	_lid.position = Vector3(0, 0.24, 0.85)  # The hinge, on the side away from the camera.
 	hatch.add_child(_lid)
-	_round(_lid, 0.85, 0.1, Vector3(0, 0, -0.85), YELLOW)
-	_block(_lid, Vector3(0.7, 0.08, 0.12), Vector3(0, 0.08, -1.2), DARK).name = "Handle"
+	BShiftProps.lid(_lid)
 	var letter: Label3D = ClaimPatch.label(SticksCase.line("sign_hatch"), 96, 0.008)
 	letter.name = "Letter"
 	letter.position = Vector3(0, 0.07, -0.72)
@@ -141,11 +115,7 @@ func _hatch(hatch: Node3D) -> void:
 
 ## Warm light in the hole, and the top of the ladder.
 func _shaft(shaft: Node3D) -> void:
-	shaft.add_child(TunnelLook.part(TunnelLook.cylinder(0.72, 0.03), Vector3(0, 0.225, 0), TunnelLook.glow_mat(GLOW, 0.9)))
-	for side: float in [-0.24, 0.24]:
-		_block(shaft, Vector3(0.07, 0.9, 0.07), Vector3(side, 0.55, 0.5), STEEL)
-	for rung: int in 3:
-		_block(shaft, Vector3(0.5, 0.05, 0.06), Vector3(0, 0.35 + rung * 0.27, 0.5), STEEL)
+	BShiftProps.shaft(shaft)
 
 
 func _ready() -> void:
