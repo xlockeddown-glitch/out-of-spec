@@ -1,7 +1,7 @@
 {
   "_note": "[PLACEHOLDER] Burrow End (slice 507): Taddy Marrow's letters, the lab level the first waits for, what her door and her room say (slice 510), and how a day's warmth sinks into her soil. Read by scripts/quest/burrow_case.gd. All words and numbers here are [PLACEHOLDER].",
   "letter_lab_level": 20,
-  "letter": "TADDY MARROW: You don't know me. When your clutch hatched, some of the little ones came to me. All well. All eating. I have your card in a frame. The path to my door isn't fit to walk yet, so please don't come looking. I'll write again when the lamp is lit. T. Marrow, Burrow End. P.S. I whisper. It doesn't show in a letter.",
+  "letter": "TADDY MARROW: You don't know me. When your clutch hatched, some of the young came to me. All well. All eating. I have your card in a frame. The path to my door isn't fit to walk yet, so please don't come looking. I'll write again when the lamp is lit. T. Marrow, Burrow End. P.S. I whisper. It doesn't show in a letter.",
   "lamp": "TADDY MARROW: The lamp is lit. Come softly. T. Marrow",
   "settle_phone": "COLONY WORKS: Burrow End, east of your farm, has its ground back. Holes there were filled in, and what you had built there is back in your stock.",
   "map_label": "BURROW END",
@@ -9,7 +9,7 @@
   "sign_door_small": "T. Marrow. Please don't knock.",
   "verb": "Go in",
   "not_yet": "Not yet. The lamp is out.",
-  "not_host": "Only the farm's host can open this door.",
+  "not_host": "Only the farm's host can do this.",
   "players_only": "Burrow End is for people. The machines wait outside.",
   "on_foot": "Get out and walk. Wheels shake the ground here.",
   "too_far": "Walk up to the door first.",
@@ -17,7 +17,7 @@
   "not_inside": "Come inside first.",
   "too_far_bench": "Step up to the bench first.",
   "too_far_bays": "Step up to the beds first.",
-  "too_far_cards": "Step up to the cards first.",
+  "too_far_cards": "Step up to the card first.",
   "round": {
     "wait": "Wait for the whole line to reach its doors.",
     "dusk": "They come up at dusk.",
@@ -139,7 +139,7 @@
     "start": "Starting the Long Recal takes the sign down."
   },
   "paper": {
-    "text": "DEALER AGREEMENT. Kestrel left this on the board. We raise young ones well. Each kind is paired with its own kind. Kinds are never crossed. Every one leaves fed, and with its card.",
+    "text": "DEALER AGREEMENT. Kestrel left this on the board. We raise young well. Each kind is paired with its own kind. Kinds are never crossed. Every one leaves fed, and with its card.",
     "kind": "%s kind of %s hatched.",
     "kinds": "%s kinds of %s hatched.",
     "sold": "%s sold of %s.",
@@ -157,7 +157,9 @@
     "already": "Signed already.",
     "people": "Somebody came or left. Read the names again.",
     "done": "Signed, for the whole farm.",
-    "frame": "Dealer Agreement, day %d"
+    "frame": "Dealer Agreement, day %d",
+    "kestrel": "KESTREL: I left a paper on Taddy's board. Read it all. I did not make it long.",
+    "kestrel_sign": "KESTREL: I left a paper on Taddy's board. I saw your sign. I am not an audit."
   },
   "page": {
     "doors": "Count the doors",
@@ -204,13 +206,13 @@
     "after_walk": "They won't miss us. That's how you know it went well.",
     "walked_row": "%s: %d young. Here since day %d. One to a burrow.",
     "rack_row": "%s: %d on the rack.",
-    "empty_row": "%s: no young ones on the rack.",
+    "empty_row": "%s: no young on the rack.",
     "tree_note": "Crystal Weavers and Orbital Silk-Spinners live in trees. Their tanks have room to climb.",
     "close": "Close"
   },
   "stations": {
     "bays": "Look at the beds",
-    "cards": "Look at the cards",
+    "cards": "Look at the card",
     "bench": "Look at the potting bench",
     "stove": "Look at the stove",
     "chairs": "Look at the chairs",
@@ -219,8 +221,8 @@
   "says": {
     "bays": "Deep, damp soil. Nobody is home yet.",
     "bays_home": "Deep, damp soil. Somebody is home.",
-    "cards": "Your card, in its frame. The glass has been wiped today.",
-    "cards_kinds": "Your card, in its frame. Under it, in small neat letters: %s.",
+    "cards_kinds": "Your card, in the big frame in the middle, with Taddy's little drawings around it. Hatched here so far: %s.",
+    "cards_none": "Your card, in the big frame in the middle, with Taddy's little drawings around it.",
     "bench": "Pots, a trowel and a bag of bark. Everything has its own place.",
     "stove": "A small stove, turned low. It ticks as it warms.",
     "chairs": "Two chairs. One is worn. The other looks new.",
