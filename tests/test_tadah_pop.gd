@@ -16,8 +16,7 @@ const FLAT_M: float = 0.0505
 const HEAD_M: float = 1.6
 ## Things that stand in a solid of their own: how far a shape may lean out of it, below head height. The
 ## awning over a door and the seats round a parasol always did.
-const LEAN_M: Dictionary[String, float] = {"Home": 0.6, "Gantry": 0.35, "Parasol": 0.75, "Crate": 0.35, "ReturnsMountain": 0.75}
-const STOP_M: Dictionary[String, float] = {"Home": 1.75, "Gantry": 1.7, "Parasol": 0.7, "Crate": 0.5, "ReturnsMountain": 2.7}
+const LEAN_M: Dictionary[String, float] = {"Home": 0.6, "Gantry": 0.35, "Parasol": 0.75, "Crate": 0.25, "ReturnsMountain": 0.75}
 const MARK: String = "[PLACEHOLDER] "
 const MOST_SIGNS: int = 6
 ## The fewest plain shapes each piece of the town is made of when it has no model.
@@ -241,18 +240,33 @@ func test_things_stay_in_their_solids() -> String:
 	var seen: int = 0
 	for group: Node in town.get_children():
 		var title: String = String(group.name).rstrip("0123456789")
-		if not STOP_M.has(title):
+		if not LEAN_M.has(title):
 			continue
 		seen += 1
+		var solid: float = _solid_at(town, (group as Node3D).position)
+		if solid <= 0.0:
+			why = "%s has no solid at its spot." % group.name
+			continue
 		var most: float = 0.0
 		for piece: Node in group.find_children("*", "GeometryInstance3D", true, false):
 			for point: Vector3 in _points(piece as GeometryInstance3D, group):
 				if point.y > 0.3 and point.y < HEAD_M:
 					most = maxf(most, Vector2(point.x, point.z).length())
-		if most > STOP_M[title] + LEAN_M[title]:
-			why = "%s reaches out %.2f m, and its solid %.2f m." % [group.name, most, STOP_M[title]]
+		if most > solid + LEAN_M[title]:
+			why = "%s reaches out %.2f m, and its solid %.2f m." % [group.name, most, solid]
 	town.get_parent().free()
 	return why if why != "" or seen == 17 else "Only %d things were measured." % seen
+
+
+## The radius of the round solid that stands at `at` in the town, or 0 if there is none.
+func _solid_at(town: HullabalooTown, at: Vector3) -> float:
+	for body: Node in town.get_children():
+		if not body is StaticBody3D or Vector2(body.position.x - at.x, body.position.z - at.z).length() > 0.01:
+			continue
+		for hull: Node in body.get_children():
+			if hull is CollisionShape3D and hull.shape is CylinderShape3D:
+				return hull.shape.radius
+	return 0.0
 
 
 ## The six finds of the day lie round the heap: none of it may cover them, or hang between them and the camera.
