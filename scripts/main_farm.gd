@@ -576,7 +576,7 @@ func _ready() -> void:
 	_hud.loom_pressed.connect(_on_loom_pressed)
 	var robot_stand := RobotStand.new()
 	robot_stand.name = "RobotStand"
-	robot_stand.position = _bram_bay.position + Vector3(-2.4, 0.0, -3.2)
+	robot_stand.position = RobotStand.AT
 	_bram_bay.get_parent().add_child(robot_stand)
 	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()

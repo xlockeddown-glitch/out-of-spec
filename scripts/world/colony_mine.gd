@@ -342,7 +342,7 @@ func _build_cases(layout_data: Dictionary) -> void:
 
 ## Replaces the default marker on each lost gear and robot parts find (slice 186) with a small
 ## primitive pile and its own name label: gear is a slumped pack with a rust strap, robot
-## parts a grey casing, an arm stub and a teal sensor eye. Visual only, no collision [PLACEHOLDER].
+## parts a grey casing, an arm stub and a teal sensor eye (in the cute look a modelled heap). Visual only, no collision [PLACEHOLDER].
 func _build_gear(layout_data: Dictionary) -> void:
 	for find: Dictionary in layout_data.get("finds", []):
 		var kind: String = str(find.get("kind", ""))
@@ -354,8 +354,12 @@ func _build_gear(layout_data: Dictionary) -> void:
 		for child: Node in node.get_children():
 			node.remove_child(child)
 			child.free()
-		node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.84, 0.08, 0.7)), Vector3(0.0, 0.04, 0.0), MineLook.flat_mat(MineLook.ORE_DARK)))
-		if kind == "lost_gear":
+		var modelled: bool = kind == "robot_parts" and RobotArt.available(RobotArt.PARTS)
+		if not modelled:
+			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.84, 0.08, 0.7)), Vector3(0.0, 0.04, 0.0), MineLook.flat_mat(MineLook.ORE_DARK)))
+		if modelled:
+			RobotArt.add_parts(node)
+		elif kind == "lost_gear":
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.52, 0.34, 0.30)), Vector3(0.0, 0.25, 0.0), MineLook.flat_mat(MineLook.CRATE_BODY), Vector3(0.0, 14.0, 6.0)))
 			node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.56, 0.06, 0.34)), Vector3(0.0, 0.26, 0.0), MineLook.flat_mat(MineLook.RUST_IRON), Vector3(0.0, 14.0, 6.0)))
 			node.add_child(TunnelLook.part(TunnelLook.cylinder(0.07, 0.5), Vector3(0.3, 0.14, 0.2), MineLook.flat_mat(MineLook.LAMP_BRASS, 0.65), Vector3(0.0, 0.0, 80.0)))

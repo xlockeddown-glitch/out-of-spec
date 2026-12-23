@@ -327,6 +327,8 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 		return "A boulder is in the way."
 	if _building_hit(cell, world_seed):
 		return "A building is in the way."
+	if cell in RobotStand.ground_cells():  # slice 494
+		return RobotStand.KEPT_TEXT
 	var scatter: String = SurfaceScatter.ground_edit_problem(cell, _typed(dug), _typed(pieces), world_seed)
 	if scatter != "":
 		return scatter
