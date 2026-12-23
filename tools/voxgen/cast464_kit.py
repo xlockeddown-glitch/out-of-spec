@@ -713,11 +713,11 @@ def write(cast, limit=30000):
 
 # --- Shared pieces ---
 
-def boot(pen, leather, sole, tall=1.05, wide=1.0, long=1.0, ankle=.5, tread=9, lugs=True):
+def boot(pen, leather, sole, tall=1.05, wide=1.0, long=1.0, ankle=.5, tread=9, lugs=True, toe=1.0):
     """A stout boot at the pen's origin, its toe towards -Z. Returns the leather's field."""
     leg = [(0, .45, .16), (0, tall, .1)]
-    shape = blend(.2, ell((0, .43, -.78*long), (.6*wide, .43, .56*long)),
-                  ell((0, .36, -.1), (.55*wide, .5, .82)), chain(leg, [ankle*1.05, ankle]))
+    shape = blend(.2, ell((0, .43*toe, -.78*long), (.6*wide, .43*toe, .56*long)),
+                  ell((0, .36*toe, -.1), (.55*wide, .5*toe, .82)), chain(leg, [ankle*1.05, ankle]))
     shape = folds(shape, ([(-.5, .62, -.42), (0, .82, -.52), (.5, .62, -.42)], .07, -.035),
                   ([(-.5, .78, -.3), (0, .97, -.4), (.5, .78, -.3)], .07, -.03))
     solid = lambda p: np.maximum(np.maximum(shape(p), .17 - p[..., 1]), p[..., 1] - tall)
