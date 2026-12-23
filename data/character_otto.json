@@ -9,29 +9,30 @@
     "dry": {
       "label": "Dry",
       "icon": "!",
-      "reason": "[PLACEHOLDER] A visitor at the bench.",
+      "reason": "Another box has arrived.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] Don't tell me what the box says. Tell me what the box did.",
-        "[PLACEHOLDER] You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
-        "[PLACEHOLDER] I have retired from paperwork. The boxes have yet to hear."
+        "Don't tell me what the box says. Tell me what the box did.",
+        "I have retired from paperwork. The boxes have yet to hear.",
+        "Ice and warm water. Nearly everything I know, I learned from one or the other.",
+        "I came for a weekend. Then somebody handed me a thermometer that read warm in a bucket of ice, and I missed my shuttle."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] Don't tell me what the box says. Tell me what the box did.",
-        "[PLACEHOLDER] You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
-        "[PLACEHOLDER] I have retired from paperwork. The boxes have yet to hear."
+        "You again. Good. I kept the ice in.",
+        "You write down the ones that go wrong. That's the whole job, and most people never start it.",
+        "Sit down. Nothing needs testing for a minute. I've checked."
       ]
     },
     "pleased": {
       "label": "Pleased",
       "icon": "*",
-      "reason": "[PLACEHOLDER] Someone checked a claim.",
+      "reason": "Somebody did a kind thing, and made no claims about it.",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] That is worth keeping."
+        "That is worth keeping. I don't say it often. You may check."
       ],
       "friend_lines": [
-        "[PLACEHOLDER] Come back whenever you need the bench."
+        "Come back whenever you need the bench. Or when you don't."
       ]
     }
   },
@@ -42,14 +43,22 @@
       "mood": "dry",
       "strength": 0,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Someone stopped to talk."
+      "reason": "Somebody asked, and waited for the answer."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_bench",
+      "mood": "dry",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody asked what the bench is for, and wanted to know."
     },
     {
       "on": "quest_done",
       "mood": "dry",
       "strength": 0,
       "friendship": 3,
-      "reason": "[PLACEHOLDER] A claim checked."
+      "reason": "Somebody checked before they believed it."
     },
     {
       "on": "gift",
@@ -57,7 +66,7 @@
       "mood": "pleased",
       "strength": 20,
       "friendship": 5,
-      "reason": "[PLACEHOLDER] Thank you!"
+      "reason": "A good present. No label. I trust it."
     },
     {
       "on": "gift",
@@ -65,7 +74,7 @@
       "mood": "dry",
       "strength": 0,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Thank you."
+      "reason": "A present. Thoughtful, within limits."
     },
     {
       "on": "gift",
@@ -73,36 +82,67 @@
       "mood": "dry",
       "strength": 0,
       "friendship": 1,
-      "reason": "[PLACEHOLDER] Very kind."
+      "reason": "A present with a very wide tolerance."
     }
   ],
-  "choices": [],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How is the bench today?",
+      "replies": {
+        "dry": "Level. I checked it this morning. Then I checked the level.",
+        "pleased": "Quiet. Nobody has promised anything to anybody since breakfast."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_bench",
+      "text": "What is the Prove-It Bench for?",
+      "replies": {
+        "dry": "Somebody tells you a thing is true. You bring it here, and we ask the thing.",
+        "pleased": "For finding out how sure you're allowed to be. It's less than the box says, and it's nearly always enough."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_fizz",
+      "text": "Do you and Fizz get along?",
+      "replies": {
+        "dry": "He believes every word he prints. A liar would be far less trouble. Don't tell him I said so, he'd put it on a box.",
+        "pleased": "He brings me the new ones first, you know. Then he stands just there, and holds his breath."
+      },
+      "moods": [],
+      "min_friendship": 10
+    }
+  ],
   "gifts": {
     "liked": [],
     "disliked": [],
     "dishes": {
       "liked": {
-        "squash_slices": "[PLACEHOLDER] A welcome lunch. Thank you.",
-        "thin_air_broth": "[PLACEHOLDER] That will do nicely."
+        "squash_slices": "Even slices. Somebody took care over this. I noticed.",
+        "thin_air_broth": "Clear, honest, and exactly what it says it is. You've no idea how rare that is here."
       },
-      "neutral": "[PLACEHOLDER] Thank you for the food.",
+      "neutral": "Hot food, and nobody has promised me anything about it. Thank you.",
       "disliked": {
-        "two_berry_trifle": "[PLACEHOLDER] Kind of you. I will save it for later."
+        "two_berry_trifle": "Three layers, and I can only vouch for the top one. Thank you, though."
       }
     },
     "replies": {
-      "liked": "[PLACEHOLDER] Thank you!",
-      "neutral": "[PLACEHOLDER] Thank you.",
-      "disliked": "[PLACEHOLDER] Very kind."
+      "liked": "Well. That's just right, and I don't use the word loosely.",
+      "neutral": "That's kind of you. I'll find a level place for it.",
+      "disliked": "I see. I'll put it with the others. Thank you for the thought."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] I remember that.",
-    "gift_disliked": "[PLACEHOLDER] I remember that.",
-    "quest_done": "[PLACEHOLDER] I remember that.",
-    "quest_declined": "[PLACEHOLDER] I remember that.",
-    "quest_ignored": "[PLACEHOLDER] I remember that."
+    "gift_liked": "That present was exactly what you said it was. I've told two people. One of them was Fizz.",
+    "gift_disliked": "I've thought about that present. I would not repeat the measurement.",
+    "quest_done": "You did the work, and you wrote it down. I've kept the page.",
+    "quest_declined": "You said no. Good. A clear answer is worth having.",
+    "quest_ignored": "That job is where you left it. So am I."
   },
   "quests": [],
   "stages": {
