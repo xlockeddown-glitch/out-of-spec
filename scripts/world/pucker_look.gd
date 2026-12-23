@@ -1029,13 +1029,15 @@ static func on_water(at: Vector2, up_m: float = 0.0) -> Vector3:
 	return Vector3(at.x, PuckerLake.WATER_LEVEL_M + up_m, at.y)
 
 
-## The highest ground within `reach_m`, so that no level part of a thing laid there dips into the land.
+## Bound every terrain triangle that can lie under a mat by its highest vertex.
 static func _high_ground(at: Vector2, reach_m: float) -> float:
-	var out: float = _ground(at)
-	for ring: int in 2:
-		for turn: int in 12:
-			out = maxf(out, _ground(at + Vector2.from_angle(TAU * turn / 12.0) * reach_m * (ring + 1) / 2.0))
-	return out
+	var low := Vector2i((at - Vector2.ONE * reach_m).floor())
+	var high := Vector2i((at + Vector2.ONE * reach_m).ceil())
+	var top: float = -INF
+	for z: int in range(low.y, high.y + 1):
+		for x: int in range(low.x, high.x + 1):
+			top = maxf(top, Terrain.natural(Vector2i(x, z)))
+	return top
 
 
 ## An upright rod with its foot at the origin.
@@ -1155,6 +1157,7 @@ static func _basket(is_soft: bool) -> MeshInstance3D:
 
 ## The blue water that comes in at the north mouth, spreading south from the origin.
 static func _blue_fan(is_soft: bool) -> ArrayMesh:
+	var cache: Dictionary[Vector2i, float] = {}
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var size: float = VoxelWater.COLUMN_M
@@ -1165,7 +1168,7 @@ static func _blue_fan(is_soft: bool) -> ArrayMesh:
 				var at := PackedVector2Array()
 				for step: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 					at.append(Vector2.from_angle(PI * (turn + step.y) / 32.0) * BLUE_M * (ring + step.x) / 12.0)
-				if _blue_clear(at):
+				if _blue_clear(at, cache):
 					_quad(tool, at, y, _blues(at))
 	else:
 		var wide: int = ceili(BLUE_M / size)
@@ -1174,16 +1177,18 @@ static func _blue_fan(is_soft: bool) -> ArrayMesh:
 				var low: Vector2 = Vector2(x, z) * size
 				var color: Color = _blues(PackedVector2Array([low + Vector2.ONE * size * 0.5]))[0]
 				var at := PackedVector2Array([low, low + Vector2(size, 0), low + Vector2(size, size), low + Vector2(0, size)])
-				if color.a > 0.02 and _blue_clear(at):
+				if color.a > 0.02 and _blue_clear(at, cache):
 					_quad(tool, at, y, PackedColorArray([color, color, color, color]))
 	return _finish(tool, 1)
 
 
 ## Whether a square of the fan stays well clear of the ground under every corner and its middle.
-static func _blue_clear(at: PackedVector2Array) -> bool:
+static func _blue_clear(at: PackedVector2Array, cache: Dictionary[Vector2i, float]) -> bool:
 	var middle: Vector2 = (at[0] + at[1] + at[2] + at[3]) * 0.25
 	for point: Vector2 in [at[0], at[1], at[2], at[3], middle]:
-		if PuckerLake.WATER_LEVEL_M + BLUE_UP_M - _ground(NORTH_MOUTH + point) < BLUE_CLEAR_M:
+		var spot: Vector2 = NORTH_MOUTH + point
+		var ground: float = maxf(_ground(spot), RoadSurface.ground_m(spot, {}, cache))
+		if PuckerLake.WATER_LEVEL_M + BLUE_UP_M - ground < BLUE_CLEAR_M:
 			return false
 	return true
 
