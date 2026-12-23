@@ -13,7 +13,7 @@ const PLACES: Dictionary[String, Dictionary] = {
 	"merritt": {"area": ElevatorRooms.LOBBY_ID, "cell": Vector2i(6, 3),
 		"figures": {"merritt": [Vector3(2.0, 0.0, 1.0), PI]}},
 	"aurelia": {"area": "elevator_f2", "cell": Vector2i(7, 3),
-		"figures": {"aurelia": [Vector3(2.38, 0.0, -2.05), PI], "leopold": [Vector3(3.62, 0.0, -2.05), PI]}},
+		"figures": {"aurelia": [Vector3(1.8, 0.0, -2.05), PI], "leopold": [Vector3(4.2, 0.0, -2.05), PI]}},
 }
 
 
