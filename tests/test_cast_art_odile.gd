@@ -120,6 +120,8 @@ func test_every_pose_leaves_her_as_she_stood() -> String:
 func _check_every_pose_leaves_her_as_she_stood() -> String:
 	var figure: NpcFigure = NpcFigure.make("odile")
 	var joints: Dictionary[String, Node3D] = _joints(figure)
+	var idle: NpcFigure = NpcFigure.make("odile")
+	var idle_joints: Dictionary[String, Node3D] = _joints(idle)
 	var before: Dictionary[String, Transform3D] = {}
 	for joint: String in joints:
 		before[joint] = joints[joint].transform
@@ -128,9 +130,11 @@ func _check_every_pose_leaves_her_as_she_stood() -> String:
 		for at_once: bool in [true, false]:
 			figure.act(pose, true)
 			figure.advance(0.6)
+			idle._time = figure._time  # breathing alone is no pose
+			idle.advance(0.0)
 			var moved: bool = false
 			for joint: String in joints:
-				moved = moved or not joints[joint].transform.is_equal_approx(before[joint])
+				moved = moved or not joints[joint].transform.is_equal_approx(idle_joints[joint].transform)
 			figure.act("", at_once)
 			if not at_once:
 				figure.advance(10.0)
@@ -141,6 +145,7 @@ func _check_every_pose_leaves_her_as_she_stood() -> String:
 			for joint: String in joints:
 				if not joints[joint].transform.is_equal_approx(before[joint]):
 					fault = "her %s is not back where it was after %s" % [joint, pose]
+	idle.free()
 	figure.free()
 	return fault
 
@@ -164,6 +169,36 @@ func _check_a_long_step_ends_one_pose_and_starts_the_next() -> String:
 	if fault == "" and (hand.y < _in(figure, figure._arms[1]).origin.y or not figure._legs[0].rotation.is_zero_approx()):
 		fault = "one long step should take her from the chair to a wave; her hand is at %s" % hand
 	figure.free()
+	return fault
+
+
+func test_one_long_step_poses_her_like_two_short_ones() -> String:
+	return _in_both_looks(_check_one_long_step_poses_her_like_two_short_ones)
+
+
+func _check_one_long_step_poses_her_like_two_short_ones() -> String:
+	var fault: String = ""
+	for first: String in FigurePoses.ALL:
+		for second: String in FigurePoses.ALL:
+			if first == second:
+				continue
+			var whole: NpcFigure = NpcFigure.make("odile")
+			var split: NpcFigure = NpcFigure.make("odile")
+			whole.act(first, true)
+			split.act(first, true)
+			for pose: String in [second, first]:  # There and back again.
+				whole.act(pose)
+				split.act(pose)
+				whole.advance(0.6)
+				split.advance(0.2)
+				split.advance(0.4)
+				var joints: Dictionary[String, Node3D] = _joints(split)
+				for joint: String in joints:
+					var off: float = _apart(_joints(whole)[joint].transform, joints[joint].transform)
+					if fault == "" and off > STILL_M:
+						fault = "%s to %s: her %s is %.3f off after one step instead of two" % [first, second, joint, off]
+			whole.free()
+			split.free()
 	return fault
 
 
@@ -394,6 +429,14 @@ func _in_both_looks(check: Callable) -> String:
 	GameSettings.path = settings
 	CuteLook._forced = look
 	return problem
+
+
+## The farthest that a joint's place, or the tip of one of its axes, is from the other's.
+func _apart(one: Transform3D, other: Transform3D) -> float:
+	var most: float = one.origin.distance_to(other.origin)
+	for axis: int in 3:
+		most = maxf(most, one.basis[axis].distance_to(other.basis[axis]))
+	return most
 
 
 func _joints(figure: NpcFigure) -> Dictionary[String, Node3D]:
