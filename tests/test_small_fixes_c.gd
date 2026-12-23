@@ -3,6 +3,7 @@ extends RefCounted
 const GameStateScript = preload("res://scripts/autoload/GameState.gd")
 const PuckerSoundsTest = preload("res://tests/test_pucker_sounds.gd")
 const CavePropsTest = preload("res://tests/test_cave_props.gd")
+const ElevatorSiteTest = preload("res://tests/test_elevator_site.gd")
 
 const HOST: String = "player_1"
 ## How far the highest ground under a rover must stand above the middle's to count as a slope.
@@ -263,6 +264,44 @@ func _farm_room_save_problem() -> String:
 	if problem != "" or SaveGame.open_scene != SceneSwitcher.FARM_SCENE:
 		return "A save in Burrow End opened %s. %s" % [SaveGame.open_scene, problem]
 	return ""
+
+
+func test_a_guest_goes_out_to_the_rover_and_back_into_the_lobby() -> String:
+	var site: ElevatorSiteTest = ElevatorSiteTest.new()
+	return site._net._play(func(farm: GameStateScript, guest: Node) -> String:
+		var walkers: Node = site._net._host_end.commands.walkers
+		var rovers: Node = ElevatorSiteTest.RoversScript.new()
+		rovers.start(site._net._host_end, farm)
+		walkers.rovers = rovers
+		var problem: String = _back_in_problem(site, farm, walkers, site._id(guest))
+		walkers.rovers = null
+		rovers.free()
+		return problem
+	)
+
+
+func _back_in_problem(site: ElevatorSiteTest, farm: GameStateScript, walkers: Node, who: String) -> String:
+	var lobby: String = ElevatorRooms.LOBBY_ID
+	var at: Vector2i = site._spawn(lobby)
+	var door := Transform3D(Basis.IDENTITY, ElevatorDoor.hub_position())
+	# Long enough that the door they last stepped through no longer counts.
+	var step_ms: int = ElevatorSiteTest.WalkersScript.ARRIVAL_MS + 1000
+	site._to_canyon(farm, who)
+	farm.rover_transforms[GameState.TUNNEL_ROVER] = door
+	for turn: int in 3:
+		site._say(who, lobby, at, turn * step_ms)
+		if not walkers.is_in_area(who, lobby):
+			return "Turn %d: the guest is not let into the lobby from the parked rover." % turn
+		site._say(who, "", Vector2i.ZERO, turn * step_ms)
+		if walkers.in_area.has(who):
+			return "Turn %d: the guest did not get out to the canyon." % turn
+	farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, ElevatorSiteTest.FAR_OFF)
+	site._say(who, lobby, at, 3 * step_ms)
+	if walkers.in_area.has(who):
+		return "With the rover gone the guest is let in."
+	farm.rover_transforms[GameState.TUNNEL_ROVER] = door
+	site._say(who, lobby, at, 3 * step_ms)
+	return "" if walkers.is_in_area(who, lobby) else "With the rover back the guest is not let in."
 
 
 ## Runs `check` on the game's own farm, as the host one morning, and puts it back.
