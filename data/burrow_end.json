@@ -55,6 +55,7 @@
     "ready": "in at %d cm, ready to read",
     "bury": "Bury",
     "move": "Move",
+    "friends_lead": "A friend has just buried this lead. Press again to move it.",
     "move_says": "Moving a lead that is in starts its day over.",
     "read": "Read",
     "depth": "Depth",
