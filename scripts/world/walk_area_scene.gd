@@ -113,6 +113,10 @@ const LEAVE_STUCK_S: float = 1.5
 var _leave_stuck_s: float = 0.0
 var _leave_undo: Array = []
 var _refresh_s: float = 0.0
+var _elevator: ElevatorRoom
+var _landing: Clickable
+var _can_board: bool = false
+var _running: bool = false
 const HINT_MOVE_M: float = 0.05
 const HINT_EVERY_S: float = 0.1
 var _hint_cache: Dictionary = {}
@@ -258,6 +262,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_watch_leave(delta)
+	if _elevator != null:
+		_update_elevator(delta)
 	_refresh_s += delta
 	if _refresh_s >= 0.5:
 		_refresh_s = 0.0
@@ -269,7 +275,8 @@ func _process(delta: float) -> void:
 	track_cell()
 	_bar.set_stamina(stamina)
 	_readout.text = readout_text()
-	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
+	if _elevator == null or not _leaving:
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
 	_show_friends(delta)
 	_torch.omni_range = state.light_reach_m(area.world_to_cell(walker.global_position))
 	if _log_left > 0.0:
@@ -404,6 +411,8 @@ func readout_text() -> String:
 # Slice 343: the host sends a guest each changed area at once (CoopSync walk_area), and the scene
 # refreshes on GameState.walk_areas_changed as well as every 0.5 s.
 func refresh() -> void:
+	if _elevator != null:
+		_update_elevator(0.0)
 	state = _merged(GameState.walk_area_state(area.id))
 	for door_id: String in door_bodies:
 		var open: bool = state.door_open(door_id)
@@ -802,9 +811,23 @@ func _on_stairs(stair_id: String) -> void:
 ## Up or down: the same scene on the other floor, landing at the stair's cell. The rover's
 ## pose (ZoneDepth.arrive_at) is left as `begin` set it, for the real exit later.
 func use_stairs(stair_id: String) -> void:
-	var stair: Dictionary = area.stair_in(stair_id)
-	if stair.is_empty() or _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
+	if _leaving or (not change_scene.is_valid() and SceneSwitcher.is_busy()):
 		return
+	var stair: Dictionary = {}
+	if ElevatorRooms.has(area.id):
+		for way: Dictionary in ElevatorCar.ways(GameState.elevator_state, area.id, GameClock.elapsed_days):
+			if way.id == stair_id:
+				stair = way
+				break
+		if stair.is_empty():
+			_toast(ElevatorCar.line("gone"))
+			return
+		# Send the departure before the fade. The car can leave during the swap.
+		CoopWalkers.leave_area(GameState.local_player_id)
+	else:
+		stair = area.stair_in(stair_id)
+		if stair.is_empty():
+			return
 	var previous_area: String = area_id
 	var previous_cell: Vector2i = arrive_cell
 	_leaving = true
@@ -822,6 +845,8 @@ func _cancel_stairs(previous_area: String, previous_cell: Vector2i) -> void:
 	area_id = previous_area
 	arrive_cell = previous_cell
 	_leaving = false
+	if _elevator != null:
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 	_leave_stuck_s = 0.0
 	_hint_dirty = true
 	_toast("The way out didn't open. Try again.")
@@ -867,6 +892,8 @@ func leave() -> void:
 ## Everything E works on besides levers, caches and the hatch: [world spot, interaction key] pairs.
 func _puzzle_pieces() -> Array[Array]:
 	var found: Array[Array] = []
+	if _landing != null and _landing.enabled:
+		found.append([area.cell_to_world(ElevatorRooms.gate_cell(area.id)), "elevator:landing"])
 	for ladder: Dictionary in area.ladders:
 		found.append([area.cell_to_world(ladder["cell"]), "ladder:" + str(ladder["id"])])
 	for refill: Dictionary in area.refills:
@@ -1327,14 +1354,61 @@ func _build_elevator_props() -> void:
 	_torch.visible = false
 	# Say where we are at once: the elevator has air of its own.
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
-	var room := ElevatorRoom.new()
-	_root.add_child(room)
-	room.build(self)
+	_elevator = ElevatorRoom.new()
+	_root.add_child(_elevator)
+	_elevator.build(self)
+	_elevator.arrival.connect(_toast)
 	var stations: Dictionary = ElevatorRooms.CELLS[area.id]
 	for station: String in stations:
-		_click(area.cell_to_world(stations[station]), ElevatorRoom.hint(station), _toast.bind(ElevatorRoom.say(station)), "elevator:" + station, true)
+		_click(area.cell_to_world(stations[station]), ElevatorRoom.hint(station), _use_elevator.bind(station), "elevator:" + station, true)
 	for stair: Dictionary in area.stairs:
 		_click(area.cell_to_world(stair["cell"]), ElevatorRoom.stairs_hint(area.id), _on_stairs.bind(str(stair["id"])), "stairs:" + str(stair["id"]))
+	if _elevator.landing != null:
+		var at: Vector3 = area.cell_to_world(ElevatorRooms.gate_cell(area.id))
+		_landing = _click(at, "", use_stairs.bind("in"), "elevator:landing", true)
+		_landing.enabled = false
+	_update_elevator(0.0)
+
+
+func _update_elevator(delta: float) -> void:
+	var book: Dictionary = GameState.elevator_state
+	var now: float = GameClock.elapsed_days
+	_elevator.update_car(book, now, delta)
+	var running: bool = ElevatorCar.runs(book)
+	var board: bool = running and ElevatorCar.stands_at(book.car, now) == ElevatorRooms.place_of_id(area.id)
+	if _can_board == board and _running == running:
+		return
+	_can_board = board
+	_running = running
+	_hint_dirty = true
+	var press: String = Controls.prompt(&"interact")
+	if _landing != null:
+		_landing.enabled = board
+		_landing.hint = ElevatorCar.line("enter") % press if board else ""
+	for station: String in ["gate", "call", "lever"]:
+		var target: Array = _interactions.get("elevator:" + station, [])
+		if not target.is_empty():
+			var verb: String = "enter" if station == "gate" and board else ("lever" if station == "lever" else "call")
+			target[1].hint = ElevatorCar.line(verb) % press if running else ElevatorRoom.hint(station)
+
+
+func _use_elevator(station: String) -> void:
+	if not ElevatorCar.runs(GameState.elevator_state) or station not in ["gate", "call", "lever"]:
+		_toast(ElevatorRoom.say(station))
+	elif station == "gate" and _can_board:
+		use_stairs("in")
+	elif station == "lever":
+		if ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
+			_toast(ElevatorCar.line("moving"))
+		else:
+			ElevatorCarUI.open_for(self)
+	elif not _busy:
+		_busy = true
+		var place: String = ElevatorRooms.place_of_id(area.id)
+		var answer: Variant = await FarmCommands.request(&"elevator_call", [place])
+		if is_inside_tree():
+			_busy = false
+			_toast(WellUI.said_by(answer))
 
 
 ## Slice 422: the Quiet House's lounge.
