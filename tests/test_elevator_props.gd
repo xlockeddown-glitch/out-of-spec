@@ -418,7 +418,7 @@ func _check_safe() -> String:
 			fault = id + " without its model should be the plain one"
 		prop.free()
 	ElevatorProps.folder = BROKEN
-	for kind: String in ["is garbage", "is no scene", "is empty", "misses its arm"]:
+	for kind: String in ["is garbage", "is no scene", "is empty", "misses its arm", "has a part of nothing", "has two bodies"]:
 		var kept: Resource = _spoil(kind)
 		Engine.print_error_messages = false  # The engine's own words about the garbage.
 		var found: bool = ResourceLoader.exists(BROKEN + "elevator_lever.glb")
@@ -450,13 +450,18 @@ func _spoil(kind: String) -> Resource:
 		FileAccess.open(BROKEN + "elevator_lever.glb.import", FileAccess.WRITE).store_string("[remap]\n\nimporter=\"scene\"\ntype=\"PackedScene\"\npath=\"%sbroken.scn\"\n" % BROKEN)
 		return null
 	var spoiled: Resource = Gradient.new() if kind == "is no scene" else PackedScene.new()
-	if kind == "misses its arm":
+	if spoiled is PackedScene and kind != "is empty":
 		var model := Node3D.new()
-		var body := MeshInstance3D.new()
-		body.name = "body"
-		body.mesh = BoxMesh.new()
-		model.add_child(body)
-		body.owner = model
+		var titles: Array = {"has a part of nothing": ["body", "arm"], "has two bodies": ["body", "body"]}.get(kind, ["body"])
+		for i: int in titles.size():
+			var holder := Node3D.new()  # Under one each, two parts may share a name.
+			model.add_child(holder)
+			holder.owner = model
+			var part := MeshInstance3D.new()
+			part.name = titles[i]
+			part.mesh = null if kind == "has a part of nothing" and i == titles.size() - 1 else BoxMesh.new()
+			holder.add_child(part)
+			part.owner = model
 		(spoiled as PackedScene).pack(model)
 		model.free()
 	spoiled.take_over_path(BROKEN + "elevator_lever.glb")
