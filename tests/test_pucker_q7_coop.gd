@@ -31,7 +31,7 @@ func _agree(farm: State, copy: State) -> bool:
 
 
 ## The guest has already sent a command when the host answers the same page.
-func _race(farm: State, guest: Node, job: String, value: String) -> String:
+func _race(farm: State, guest: Node, job: String, value: String, late: String = "done_already") -> String:
 	_stand(farm.local_player_id, job)
 	for link: Dictionary in _net._host_end._links.values():
 		link["tokens"] = float(Net.SessionScript.BURST)
@@ -45,7 +45,7 @@ func _race(farm: State, guest: Node, job: String, value: String) -> String:
 	var host: String = farm.pucker_do(job, value, farm.local_player_id)
 	var answered: bool = _net._both(func() -> bool: return not answer.is_empty())
 	farm.pucker_changed.disconnect(note)
-	if not answered or host != "" or answer != [PuckerCase.line("done_already")] or changes.size() != 1:
+	if not answered or host != "" or answer != [PuckerCase.line(late)] or changes.size() != 1:
 		return "%s race gave host '%s', guest %s and changes %s." % [job, host, answer, changes]
 	return ""
 
@@ -66,7 +66,7 @@ func _play(farm: State, guest: Node, race: bool) -> String:
 		if job in ["jar", "top_up"]:
 			var wrong: Array = Day.WRONG[1 if job == "jar" else 3]
 			var now: float = GameClock.elapsed_days
-			var reply: Variant = _race(farm, guest, job, wrong[2]) if race else _net._ask(guest, &"pucker_do", [job, wrong[2]])
+			var reply: Variant = _race(farm, guest, job, wrong[2], "answered_first") if race else _net._ask(guest, &"pucker_do", [job, wrong[2]])
 			if reply != "" or not _agree(farm, copy) or PuckerCase.view(copy.pucker_state).hint != PuckerCase.hint(wrong[3]):
 				return "The guest missed the hint for %s: %s." % [job, reply]
 			if not is_equal_approx((GameClock.elapsed_days - now) * 24.0, 1.0):

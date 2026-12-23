@@ -1500,7 +1500,7 @@ static func _opening_card(farm: Node, who: String, right: bool, mark: String, mi
 	var frame: int = Engine.get_process_frames()
 	var last: Dictionary = farm.get_meta(&"pucker_miss", {})
 	if last.get("frame") == frame and last.who != who and is_same(last.state, farm.pucker_state):
-		return line("done_already")
+		return line("answered_first")
 	var why: String = _judged(farm, right, mark, miss)
 	if why == "" and not right:
 		farm.set_meta(&"pucker_miss", {"frame": frame, "who": who, "state": farm.pucker_state})
