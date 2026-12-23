@@ -230,7 +230,10 @@ func test_a_load_and_the_first_sync_are_silent() -> String:
 		_reach(6)
 		_step(sounds, 1.0)
 		_set_stage(7)
+		sounds._laugh_in_s = 0.1
 		sounds._hush()
+		if sounds._laugh_in_s < PuckerSounds.LAUGH_EVERY_S.x:
+			return "A load should start the wait for the next laugh over."
 		heard = _hear(sounds, func() -> void: GameState.pucker_changed.emit())
 		if not heard.is_empty():
 			return "A healed lake that was loaded was heard as %s" % [heard]
