@@ -23,7 +23,7 @@ const STAGES: Array[String] = ["", "talked", "budget", "answered", "stone", "cho
 const AFTER_LINES: int = 8
 
 ## North east of the datum, clear of the star stand and Pim's sign.
-const STONE_AT: Vector2 = SecondCase.DATUM + Vector2(3.0, -3.5)
+const STONE_AT: Vector2 = SecondCase.DATUM + Vector2(3.3, -3.5)
 const STONE_HALF_M: float = 1.2
 const STONE_REACH_M: float = 2.2
 ## What stays by the ship, north east of the hull on the ship's own kept ground: the camera
