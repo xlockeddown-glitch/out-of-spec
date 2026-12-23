@@ -341,3 +341,26 @@ func test_board_before_walkout_and_both_faces_at_every_text_size() -> String:
 		var why: String = await _play(world, scene, false, _layout)
 		world._tree().root.content_scale_factor = was
 		return why)
+
+
+func test_guest_sees_a_sale_while_waiting_for_a_count_reply() -> String:
+	return await PageTest.new()._in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		return await _play(world, scene, true, _sale_during_count))
+
+
+func _sale_during_count(world: ClaimWorld, scene: WalkAreaScene) -> String:
+	var page: BurrowBookUI = await _open(world, scene, "bays")
+	if page == null:
+		return "No count page."
+	page._buttons["more"].pressed.emit()
+	page._buttons["write"].pressed.emit()
+	if not page._busy:
+		return "The guest should be waiting."
+	_host.burrow_end_state["sold"] += 6
+	_host.pairing_state["slings"][KIND] -= 6
+	_show()
+	await world._frames(4)
+	var both: String = BurrowCase.line("round/wrong") + " " + BurrowBookUI.line("sold")
+	if page._busy or page._message.text != PlayerText.glue(both):
+		return "The count reply and the friend's sale should both be shown: %s." % page._message.text
+	return ""

@@ -165,7 +165,7 @@ func _awake() -> bool:
 	return SpiderHabits.part_now(kind) != SpiderHabits.Part.DAY
 
 
-func _changed() -> void:
+func _changed(keep_answer: bool = false) -> void:
 	if _busy or _closing:
 		return
 	var state: Dictionary = GameState.burrow_end_state
@@ -187,6 +187,8 @@ func _changed() -> void:
 		_written = 0
 	if notice != "":
 		_armed = false
+		if keep_answer and _message.text != PlayerText.glue(notice):
+			notice = _message.text + " " + notice
 		_message.text = PlayerText.glue(notice)
 	_refresh()
 
@@ -293,12 +295,16 @@ func _ask(request: Callable, shown: int) -> void:
 		return
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
-	if FarmCommands.guest and answer is Dictionary and answer.get("ok", false):
-		if station == "bays":
-			_written = shown
-		else:
-			_sent = shown
-	_refresh()
+	if FarmCommands.guest:
+		if answer is Dictionary and answer.get("ok", false):
+			if station == "bays":
+				_written = shown
+			else:
+				_sent = shown
+		# A friend's update can arrive while the buttons are waiting for our reply.
+		_changed(true)
+	else:
+		_refresh()
 	_buttons["help"].grab_focus()
 
 
