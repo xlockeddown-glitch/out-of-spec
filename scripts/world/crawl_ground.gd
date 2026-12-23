@@ -1,0 +1,575 @@
+class_name CrawlGround
+extends RefCounted
+## The cute look's crawlspaces (slice 469): the floor, the walls, the rubble and the ice points of a WalkArea as one
+## mesh. Rock is a soft field whose light comes from a far rougher form than the ground has (as MoonGround), so it reads
+## as real ground and still lies within RELIEF_M of the flat collider. Places people built get plates or boards with
+## seams, and plated walls. Meshes hold no collision; WalkAreaScene still builds every body.
+
+## Where people walk the ground stays from here up to 0, m.
+const RELIEF_M: float = 0.036
+## Points along a cell's side, and how far apart they are, m.
+const SIDES: int = 6
+const STEP: float = WalkArea.CELL_M / SIDES
+## The walls the camera looks over (they stand in front of a floor) are this high, m.
+const LOW_M: float = 0.8
+## How far into its cell a wall rises to its full height, m.
+const RISE_M: float = 0.72
+## Nobody's middle comes nearer to a wall than this: loose stones lie inside it, m.
+const EDGE_M: float = 0.3
+const PIT_M: float = 1.1
+const CHASM := Color(0.05, 0.03, 0.03)
+const SHELF := Color(0.85, 0.5, 0.35)
+const ICE_TIP := Color(0.78, 0.92, 1.0)
+## Crawls whose walls people built, and rooms that draw their own walls.
+const PLATED: Array[String] = ["colony_ruin", "colony_ruin_upper", "vent_maze"]
+const OWN_WALLS: Array[String] = ["maybe_shed", "b_shift", "quiet_house"]
+const MOST_LAID: int = 6
+
+const SEAM_M: float = 0.035
+const SEAM_DEEP_M: float = 0.028
+const AROUND: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
+
+static var _laid: Dictionary[String, Dictionary] = {}
+static var _skins: Dictionary[String, ShaderMaterial] = {}
+static var _pebble: ArrayMesh
+static var _water: StandardMaterial3D
+## [side of AROUND][j * (SIDES + 1) + i]: how far a point of a cell is from that neighbour, m.
+static var _far: Array[PackedFloat32Array] = []
+
+var _area: WalkArea
+var _wide: int
+var _deep: int
+var _verts := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _tints := PackedColorArray()  # alpha 1: rock, 0: something people made
+var _index := PackedInt32Array()
+var _rng := RandomNumberGenerator.new()
+
+
+## Adds the meshes to `root`. `grate` is the live material of the vent blast's cells.
+static func lay(root: Node3D, area: WalkArea, grate: Material) -> void:
+	var key: String = _key(area)
+	if not _laid.has(key):
+		while _laid.size() >= MOST_LAID:
+			_laid.erase(_laid.keys()[0])
+		_laid[key] = CrawlGround.new()._build(area)
+	var made: Dictionary = _laid[key]
+	_show(root, "CrawlGround", made.ground, _skin(area))
+	if made.has("water"):
+		_show(root, "CrawlWater", made.water, _water_mat())
+	if made.has("cracks"):
+		_show(root, "CrawlCracks", made.cracks, TunnelLook.glow_mat(area.theme.accent, 1.5))
+	if made.has("grate"):
+		_show(root, "CrawlGrate", made.grate, grate)
+
+
+## One rounded stone about 1 m wide, for TunnelRock's floors.
+static func pebble() -> ArrayMesh:
+	if _pebble == null:
+		var maker := CrawlGround.new()
+		maker._rng.seed = 469
+		maker._stone(Vector3.ZERO, 1.0, Color.WHITE)
+		_pebble = maker._take()
+		var skin := StandardMaterial3D.new()
+		skin.vertex_color_use_as_albedo = true
+		skin.vertex_color_is_srgb = true
+		skin.roughness = 0.95
+		_pebble.surface_set_material(0, skin)
+	return _pebble
+
+
+static func _show(root: Node3D, called: String, mesh: ArrayMesh, skin: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.name = called
+	part.mesh = mesh
+	part.material_override = skin
+	root.add_child(part)
+
+
+static func _key(area: WalkArea) -> String:
+	return "%s:%d" % [area.id, hash([area.rows, area.look, area.theme, area.rooms, area.levels, area.high_cells, area.blast.get("cells", []), area.thin_air.keys()])]
+
+
+static func _skin(area: WalkArea) -> ShaderMaterial:
+	if _skins.has(area.id):
+		return _skins[area.id]
+	var made := ShaderMaterial.new()
+	made.shader = load("res://assets/shaders/cute_rock.gdshader") as Shader
+	made.set_shader_parameter("relief", GroundRelief.picture())
+	made.set_shader_parameter("relief_deep", 0.42)
+	made.set_shader_parameter("flatten", 0.0)
+	made.set_shader_parameter("warp_m", 0.0)
+	made.set_shader_parameter("lift_m", 0.0)
+	made.set_shader_parameter("painted", 1.0)
+	# Dark rock gets more of the painted light, so the ways between the walls read without a lamp.
+	var floor_tint: Color = area.look.get("floor", area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
+	made.set_shader_parameter("painted_gain", clampf(0.17 / maxf(0.02, floor_tint.srgb_to_linear().get_luminance()), 1.9 if area.id in PLATED else 1.0, 2.4))
+	var veins: Dictionary = {"lava_crawl": Color("#ff8a3c"), "ice_crawl": Color("#dff6ff"), "polar_crawl": Color("#ffffff"), "aquifer_crawl": Color("#cfefff"),
+			"singing_cave": Color("#ffc9f2"), "olympus_crawl": Color("#ffad73"), "valles_crawl": Color("#ffc08a")}
+	made.set_shader_parameter("vein_color", veins.get(area.id, Color("#e0a860")))
+	if area.look.get("icicles", false) or area.id == "aquifer_crawl":
+		made.set_shader_parameter("roughness_value", 0.5)
+	if _skins.size() >= 16:
+		_skins.clear()
+	_skins[area.id] = made
+	return made
+
+
+static func _water_mat() -> StandardMaterial3D:
+	if _water == null:
+		_water = StandardMaterial3D.new()
+		_water.albedo_color = WalkAreaScene.WATER
+		_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_water.roughness = 0.18
+		_water.vertex_color_use_as_albedo = true
+	return _water
+
+
+# --- What a cell is ---------------------------------------------------------------
+
+## The colour a floor cell shows: thin air, a high shelf, its room, its level, or the area's floor.
+static func cell_color(area: WalkArea, cell: Vector2i) -> Color:
+	if area.thin_air.has(cell):
+		return VentLook.THIN
+	if cell in area.high_cells:
+		return SHELF
+	var level: int = area.level_of(cell)
+	var base: Color = area.levels[level]["tint"] if level >= 0 else area.look.get("floor", area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
+	if area.char_at(cell) == WalkArea.LEDGE:
+		base = CHASM
+	return area.room_at(cell).get("floor", base)
+
+
+## True where people laid the floor.
+static func is_laid_floor(area: WalkArea, cell: Vector2i) -> bool:
+	return area.id in PLATED or area.id in OWN_WALLS or (area.id == "polar_crawl" and str(area.room_at(cell).get("id", "passage")) != "passage")
+
+
+static func _wall(area: WalkArea, cell: Vector2i) -> bool:
+	return area.char_at(cell) == WalkArea.WALL
+
+
+## How high the rock of a wall cell stands, m; 0 for a cell with no wall to draw.
+static func wall_top(area: WalkArea, cell: Vector2i) -> float:
+	if not _wall(area, cell) or area.id in OWN_WALLS:
+		return 0.0
+	if area.id == SingingCave.ID:
+		return SingingCaveRoom.rock_top(cell)
+	var beside: bool = false
+	for side: Vector2i in AROUND:
+		beside = beside or not _wall(area, cell + side)
+	if not beside:
+		return 0.0
+	for side: Vector2i in [Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
+		if not _wall(area, cell + side):
+			return LOW_M
+	return WalkArea.WALL_H_M
+
+
+# --- The mesh ---------------------------------------------------------------------
+
+func _build(area: WalkArea) -> Dictionary:
+	_area = area
+	_wide = area.width()
+	_deep = area.height()
+	_rng.seed = 4690 + area.id.length()
+	var made: Dictionary = {}
+	var grates: Array[Vector2i] = []
+	for cell: Vector2i in area.blast.get("cells", []):
+		grates.append(cell)
+	var tops := PackedFloat32Array()
+	tops.resize(_wide * _deep)
+	var rock: Array[Vector2i] = []
+	var water: Array[Vector2i] = []
+	var cracks: Array[Vector2i] = []
+	for y: int in _deep:
+		for x: int in _wide:
+			var cell := Vector2i(x, y)
+			var kind: String = area.char_at(cell)
+			if kind == WalkArea.WALL:
+				tops[y * _wide + x] = wall_top(area, cell)
+				if tops[y * _wide + x] > 0.0 and not area.id in PLATED and not (area.id == SingingCave.ID and cell in SingingCave.NOOKS):
+					rock.append(cell)
+				continue
+			if cell in grates:
+				continue
+			if is_laid_floor(area, cell):
+				_laid_floor(cell)
+			else:
+				rock.append(cell)
+			if kind == WalkArea.RUBBLE:
+				_heap(cell)
+			if kind == "~" or kind == WalkArea.LEDGE and not area.theme.is_empty():
+				water.append(cell)
+				if kind == WalkArea.LEDGE:
+					_kerb(cell)
+			elif kind != "F" and area.theme.has("cracks") and (x + y) % 3 == 0:
+				cracks.append(cell)
+	if area.id in PLATED:
+		for y: int in _deep:
+			for x: int in _wide:
+				if tops[y * _wide + x] > 0.0:
+					_plated_wall(Vector2i(x, y), tops)
+	else:
+		_rock_field(rock, tops)
+	made.ground = _take()
+	if not water.is_empty():
+		_ripples(water)
+		made.water = _take()
+	if not cracks.is_empty():
+		for cell: Vector2i in cracks:
+			_crack(cell)
+		made.cracks = _take()
+	if not grates.is_empty():
+		for cell: Vector2i in grates:
+			_grate(cell)
+		made.grate = _take()
+	return made
+
+
+func _take() -> ArrayMesh:
+	var parts: Array = []
+	parts.resize(Mesh.ARRAY_MAX)
+	parts[Mesh.ARRAY_VERTEX] = _verts
+	parts[Mesh.ARRAY_NORMAL] = _normals
+	parts[Mesh.ARRAY_COLOR] = _tints
+	parts[Mesh.ARRAY_INDEX] = _index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
+	_verts = PackedVector3Array()
+	_normals = PackedVector3Array()
+	_tints = PackedColorArray()
+	_index = PackedInt32Array()
+	return mesh
+
+
+static func _measure() -> void:
+	for side: Vector2i in AROUND:
+		var far := PackedFloat32Array()
+		for j: int in SIDES + 1:
+			for i: int in SIDES + 1:
+				var at := Vector2(i, j) * STEP
+				var out := Vector2(at.x if side.x < 0 else WalkArea.CELL_M - at.x if side.x > 0 else 0.0, at.y if side.y < 0 else WalkArea.CELL_M - at.y if side.y > 0 else 0.0)
+				far.append(out.length())
+		_far.append(far)
+
+
+## The rock of `cells`: walls that rise from the floor's edge, floor with a slight roll, and pits where the ledges are.
+func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
+	if _far.is_empty():
+		_measure()
+	var broad: FastNoiseLite = MoonGround._noise(71, 0.09)
+	var lumps: FastNoiseLite = MoonGround._noise(72, 0.32)
+	var row: int = _wide * SIDES + 1
+	var corner: Vector3 = _area.cell_to_world(Vector2i.ZERO) - Vector3(1, 0, 1) * WalkArea.CELL_M * 0.5
+	var slot := PackedInt32Array()
+	slot.resize(row * (_deep * SIDES + 1))
+	slot.fill(-1)
+	var seen := PackedFloat32Array()  # the rougher form the light falls on
+	var spots := PackedInt32Array()
+	var wall_tint: Color = SingingCaveRoom.ROCK if _area.id == SingingCave.ID else _area.look.get("wall", _area.theme.get("wall", WalkAreaScene.WALL_COLOR))
+	if _area.id == "lava_crawl":
+		wall_tint = wall_tint.lerp(Color(0.62, 0.50, 0.52), 0.35)  # ash on the rock: the floor is as dark as the haze
+	var first: int = _verts.size()
+	for cell: Vector2i in cells:
+		var kind: String = _area.char_at(cell)
+		var walled: bool = kind == WalkArea.WALL
+		var pit: bool = kind == WalkArea.LEDGE
+		var own: Color = wall_tint if walled else cell_color(_area, cell)
+		# What this cell is measured from: a wall from the floor, a pit from its rim, a floor from the walls.
+		var near: Array[PackedFloat32Array] = []
+		for side: int in 8:
+			var other: String = _area.char_at(cell + AROUND[side])
+			if (other != WalkArea.WALL) if walled else (other != WalkArea.LEDGE) if pit else (other == WalkArea.WALL):
+				near.append(_far[side])
+		for j: int in SIDES + 1:
+			for i: int in SIDES + 1:
+				var spot: int = (cell.y * SIDES + j) * row + cell.x * SIDES + i
+				if slot[spot] >= 0:
+					continue
+				var at := Vector3(corner.x + (cell.x * SIDES + i) * STEP, 0.0, corner.z + (cell.y * SIDES + j) * STEP)
+				var away: float = 2.0
+				for far: PackedFloat32Array in near:
+					away = minf(away, far[j * (SIDES + 1) + i])
+				var big: float = broad.get_noise_2d(at.x, at.z)
+				var small: float = lumps.get_noise_2d(at.x, at.z)
+				var form: float = 0.5 * big + 0.3 * small
+				at.y = clampf(form / 14.0 - RELIEF_M * 0.5, -RELIEF_M, 0.0)
+				var light: float = form
+				var tint: Color
+				if walled:
+					var up: float = smoothstep(0.0, RISE_M, away - 0.16 * clampf(0.5 + small, 0.0, 1.0))
+					var high: float = _top_at(tops, at - corner) * (1.0 + 0.3 * small + 0.25 * big)
+					at.y = lerpf(at.y, high, up) - 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
+					light = lerpf(form, at.y, up)
+					tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
+				elif pit:
+					var down: float = smoothstep(0.0, 0.42, away + 0.1 * small)
+					at.y = lerpf(at.y, -PIT_M * (1.0 + 0.3 * small), down)
+					light = at.y
+					var rim: Color = _area.look.get("floor", _area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
+					tint = rim.darkened(0.45).lerp(own, smoothstep(0.0, 0.5, down))
+				else:
+					# Two colours meet on a ragged line.
+					var lean := Vector2i(floori((at.x - corner.x + small * 0.7) / WalkArea.CELL_M), floori((at.z - corner.z + big * 0.9) / WalkArea.CELL_M))
+					tint = own
+					if lean != cell and _area.char_at(lean) not in [WalkArea.WALL, WalkArea.LEDGE] and not is_laid_floor(_area, lean):
+						tint = cell_color(_area, lean)
+					tint = tint.lightened(clampf(0.22 * form, 0.0, 0.12)).darkened(clampf(-0.3 * form, 0.0, 0.14) + 0.30 * (1.0 - smoothstep(0.0, 0.55, away)))
+				slot[spot] = _verts.size()
+				spots.append(spot)
+				_verts.append(at)
+				_tints.append(tint)
+				seen.append(light)
+	# The light, from the slope of the rougher form.
+	for k: int in spots.size():
+		var here: float = seen[k]
+		var spot: int = spots[k]
+		var column: int = spot % row
+		var next: int = slot[spot - 1] if column > 0 else -1
+		var west: float = seen[next - first] if next >= 0 else here
+		next = slot[spot + 1] if column < row - 1 else -1
+		var east: float = seen[next - first] if next >= 0 else here
+		next = slot[spot - row] if spot >= row else -1
+		var north: float = seen[next - first] if next >= 0 else here
+		next = slot[spot + row] if spot + row < slot.size() else -1
+		var south: float = seen[next - first] if next >= 0 else here
+		_normals.append(Vector3(west - east, STEP * 2.0, north - south).normalized())
+	var laid: int = _index.size()
+	_index.resize(laid + cells.size() * SIDES * SIDES * 6)
+	for cell: Vector2i in cells:
+		for j: int in SIDES:
+			for i: int in SIDES:
+				var a: int = slot[(cell.y * SIDES + j) * row + cell.x * SIDES + i]
+				var b: int = slot[(cell.y * SIDES + j) * row + cell.x * SIDES + i + 1]
+				var c: int = slot[(cell.y * SIDES + j + 1) * row + cell.x * SIDES + i]
+				var d: int = slot[(cell.y * SIDES + j + 1) * row + cell.x * SIDES + i + 1]
+				# Both halves share the corner pair b-c, or a-d, by turns.
+				var even: bool = (i + j) % 2 == 0
+				_index[laid] = a
+				_index[laid + 1] = b
+				_index[laid + 2] = c if even else d
+				_index[laid + 3] = b if even else a
+				_index[laid + 4] = d
+				_index[laid + 5] = c
+				laid += 6
+	if _area.id == SingingCave.ID:
+		# Round stones close the rock over the nooks, which are cut square.
+		for nook: Vector2i in SingingCave.NOOKS:
+			for k: int in 7:
+				var turn: float = TAU * k / 6.0
+				var out := Vector3(cos(turn), 0.0, sin(turn)) * (0.62 if k < 6 else 0.0)
+				_stone(_area.cell_to_world(nook) + out + Vector3.UP * (tops[nook.y * _wide + nook.x] - 0.12), _rng.randf_range(0.42, 0.6), wall_tint.lightened(0.18))
+	for cell: Vector2i in cells:
+		if not _wall(_area, cell):
+			if _area.char_at(cell) == WalkArea.FLOOR:
+				_loose_stones(cell, wall_tint)
+		elif bool(_area.look.get("icicles", false)) and (cell.x * 7 + cell.y * 13) % 3 == 0:
+			var foot: Vector3 = _area.cell_to_world(cell) + Vector3.UP * tops[cell.y * _wide + cell.x] * 0.8
+			for k: int in 3:
+				var tall: float = (0.55 + float((cell.x + cell.y) % 3) * 0.2) * (1.0 if k == 0 else 0.6)
+				_point(foot + Vector3(0.24 * (k - 1), 0.0, 0.16 * (k % 2)), tall, Vector3(0.28 * (k - 1), 1.0, 0.1).normalized())
+
+
+## The height the walls round `from_corner` stand to, eased from one cell to the next.
+func _top_at(tops: PackedFloat32Array, from_corner: Vector3) -> float:
+	var x: float = from_corner.x / WalkArea.CELL_M - 0.5
+	var y: float = from_corner.z / WalkArea.CELL_M - 0.5
+	var sum: float = 0.0
+	var weight: float = 0.0
+	for down: int in 2:
+		for east: int in 2:
+			var cell := Vector2i(floori(x) + east, floori(y) + down)
+			if cell.x < 0 or cell.y < 0 or cell.x >= _wide or cell.y >= _deep:
+				continue
+			var top: float = tops[cell.y * _wide + cell.x]
+			if top > 0.0:
+				var share: float = maxf(0.001, (1.0 - absf(x - cell.x)) * (1.0 - absf(y - cell.y)))
+				sum += top * share
+				weight += share
+	return sum / weight if weight > 0.0 else LOW_M
+
+
+## A few stones at the foot of the walls, where nobody's feet come.
+func _loose_stones(cell: Vector2i, tint: Color) -> void:
+	for side: int in 4:
+		if not _wall(_area, cell + AROUND[side]) or _rng.randf() < 0.45:
+			continue
+		var out := Vector3(AROUND[side].x, 0.0, AROUND[side].y)
+		for _k: int in _rng.randi_range(1, 3):
+			var size: float = _rng.randf_range(0.05, 0.13)
+			var at: Vector3 = _area.cell_to_world(cell) + out * (1.0 - _rng.randf_range(0.0, 0.10)) + Vector3(out.z, 0.0, out.x) * _rng.randf_range(-0.85, 0.85)
+			_stone(at - Vector3.UP * 0.03, size, tint.lightened(_rng.randf_range(0.05, 0.25)))
+
+
+func _stone(at: Vector3, size: float, tint: Color) -> void:
+	MoonGround._stone(_verts, _normals, _tints, _index, at, size, tint, _rng)
+
+
+## A fallen roof: big stones below, smaller ones on them.
+func _heap(cell: Vector2i) -> void:
+	var middle: Vector3 = _area.cell_to_world(cell)
+	var tint: Color = WalkAreaScene.RUBBLE_COLOR
+	for k: int in 15:
+		var ring: int = 0 if k < 8 else 1 if k < 13 else 2
+		var turn: float = TAU * k / [8.0, 5.0, 2.0][ring] + _rng.randf_range(-0.2, 0.2)
+		var out: float = [0.62, 0.36, 0.12][ring]
+		_stone(middle + Vector3(cos(turn) * out, [-0.05, 0.36, 0.72][ring], sin(turn) * out), _rng.randf_range(0.36, 0.5) * [1.0, 0.95, 0.8][ring],
+				tint.lightened(_rng.randf_range(0.0, 0.12) + 0.08 * ring))
+
+
+## A six-sided point of ice.
+func _point(at: Vector3, tall: float, up: Vector3) -> void:
+	var side: Vector3 = up.cross(Vector3.FORWARD).normalized()
+	var front: Vector3 = side.cross(up)
+	var wide: float = tall * 0.17
+	for i: int in 6:
+		var a: Vector3 = side * cos(TAU * i / 6.0) + front * sin(TAU * i / 6.0)
+		var b: Vector3 = side * cos(TAU * (i + 1) / 6.0) + front * sin(TAU * (i + 1) / 6.0)
+		_face([at + a * wide, at + b * wide, at + up * tall * 0.7 + b * wide, at + up * tall * 0.7 + a * wide], (a + b).normalized(), Color(ICE_TIP.darkened(0.12), 0.0))
+		_face([at + a * wide + up * tall * 0.7, at + b * wide + up * tall * 0.7, at + up * tall], (a + b + up).normalized(), Color(ICE_TIP, 0.0))
+
+
+# --- What people built ------------------------------------------------------------
+
+## A flat face of three or four points, seen from the side `way` points to.
+func _face(points: Array[Vector3], way: Vector3, tint: Color) -> void:
+	var first: int = _verts.size()
+	for at: Vector3 in points:
+		_verts.append(at)
+		_normals.append(way)
+		_tints.append(tint)
+	var turned: bool = (points[2] - points[0]).cross(points[1] - points[0]).dot(way) < 0.0
+	for k: int in range(1, points.size() - 1):
+		_index.append_array([first, first + k + 1, first + k] if turned else [first, first + k, first + k + 1])
+
+
+## A slab seen from the side `way`: its face, and the slope from its edge down into the seam round it. `a` is a corner,
+## `along` and `across` its sides.
+func _slab(a: Vector3, along: Vector3, across: Vector3, way: Vector3, tint: Color, seam: Color, wide: float = SEAM_M, deep: float = SEAM_DEEP_M) -> void:
+	var u: Vector3 = along.normalized() * wide
+	var v: Vector3 = across.normalized() * wide
+	var low: Array[Vector3] = [a - way * deep, a + along - way * deep, a + along + across - way * deep, a + across - way * deep]
+	var top: Array[Vector3] = [a + u + v, a + along - u + v, a + along + across - u - v, a + across + u - v]
+	_face(top, way, tint)
+	var out: Array[Vector3] = [-across.normalized(), along.normalized(), across.normalized(), -along.normalized()]
+	for k: int in 4:
+		var next: int = (k + 1) % 4
+		_face([low[k], low[next], top[next], top[k]], (out[k] + way).normalized(), seam)
+
+
+## Plates with rivets, or boards where the room is wood.
+func _laid_floor(cell: Vector2i) -> void:
+	var corner: Vector3 = _area.cell_to_world(cell) - Vector3(1, 0, 1) * WalkArea.CELL_M * 0.5
+	var tint: Color = cell_color(_area, cell)
+	var pick: float = SingingCaveRoom._wobble(cell)
+	var boards: bool = tint.r > tint.b * 1.3 and tint.r > tint.g * 1.1 and _area.id != "vent_maze"
+	var parts: Array[Rect2] = []
+	if boards:
+		for k: int in 4:
+			var cut: float = 0.5 + 0.25 * ((k * 3 + cell.x + cell.y) % 4)
+			parts.append(Rect2(0.0, k * 0.5, cut, 0.5))
+			parts.append(Rect2(cut, k * 0.5, 2.0 - cut, 0.5))
+	elif pick < 0.3:
+		parts = [Rect2(0, 0, 2, 1), Rect2(0, 1, 1, 1), Rect2(1, 1, 1, 1)]
+	elif pick < 0.7:
+		parts = [Rect2(0, 0, 1, 1), Rect2(1, 0, 1, 1), Rect2(0, 1, 1, 1), Rect2(1, 1, 1, 1)]
+	else:
+		parts = [Rect2(0, 0, 1, 2), Rect2(1, 0, 1, 1), Rect2(1, 1, 1, 1)]
+	for part: Rect2 in parts:
+		var tone: float = _rng.randf()
+		var own: Color = tint.lightened(0.09 * tone) if tone > 0.45 else tint.darkened(0.16 * (0.45 - tone) / 0.45)
+		own.a = 0.0
+		var seam := Color(tint.darkened(0.5), 0.0)
+		var at: Vector3 = corner + Vector3(part.position.x, 0.0, part.position.y)
+		_slab(at, Vector3(part.size.x, 0, 0), Vector3(0, 0, part.size.y), Vector3.UP, own, seam, SEAM_M * (0.6 if boards else 1.0))
+		if boards:
+			continue
+		for k: int in 4:
+			var rivet: Vector3 = at + Vector3(0.13 if k % 2 == 0 else part.size.x - 0.13, 0.002, 0.13 if k < 2 else part.size.y - 0.13)
+			_face([rivet + Vector3(-0.03, 0, 0), rivet + Vector3(0, 0, -0.03), rivet + Vector3(0.03, 0, 0), rivet + Vector3(0, 0, 0.03)], Vector3.UP, Color(tint.darkened(0.38), 0.0))
+
+
+## A wall cell of plates: a skirting, a sunk panel, a pale rail, and a rounded top.
+func _plated_wall(cell: Vector2i, tops: PackedFloat32Array) -> void:
+	var middle: Vector3 = _area.cell_to_world(cell)
+	var top: float = tops[cell.y * _wide + cell.x]
+	var tint := Color(_area.look.get("wall", _area.theme.get("wall", WalkAreaScene.WALL_COLOR)), 0.0)
+	# Paler and greyer than the floors, so the ways between them read in the dark.
+	tint = Color(tint.lerp(Color(0.55, 0.58, 0.62) if _area.id == "vent_maze" else Color(0.56, 0.53, 0.52), 0.55), 0.0)
+	var dark := Color(tint.darkened(0.4), 0.0)
+	var pale := Color(tint.lightened(0.24), 0.0)
+	_slab(middle + Vector3(-1, top, -1), Vector3(2, 0, 0), Vector3(0, 0, 2), Vector3.UP, tint.lightened(0.05), pale, 0.09, 0.07)
+	for side: int in 4:
+		var next: Vector2i = cell + AROUND[side]
+		var from: float = 0.0
+		if next.x >= 0 and next.y >= 0 and next.x < _wide and next.y < _deep:
+			from = tops[next.y * _wide + next.x]
+		if from >= top:
+			continue
+		var out := Vector3(AROUND[side].x, 0.0, AROUND[side].y)
+		var along := Vector3(absf(out.z), 0.0, absf(out.x)) * WalkArea.CELL_M
+		var foot: Vector3 = middle + out - along * 0.5
+		var eaves: float = top - 0.07
+		if from > 0.0:
+			_face([foot + Vector3.UP * (from - 0.07), foot + along + Vector3.UP * (from - 0.07), foot + along + Vector3.UP * eaves, foot + Vector3.UP * eaves], out, tint)
+			continue
+		var rail: float = eaves - 0.13
+		_face([foot - Vector3.UP * 0.05, foot + along - Vector3.UP * 0.05, foot + along + Vector3.UP * 0.2, foot + Vector3.UP * 0.2], out, dark)
+		_face([foot + Vector3.UP * rail, foot + along + Vector3.UP * rail, foot + along + Vector3.UP * eaves, foot + Vector3.UP * eaves], out, pale)
+		_slab(foot + Vector3.UP * 0.2, along, Vector3.UP * (rail - 0.2), out, tint, dark, 0.06, 0.035)
+
+
+## The bars of a vent, over the dark.
+func _grate(cell: Vector2i) -> void:
+	var corner: Vector3 = _area.cell_to_world(cell) - Vector3(1, 0, 1) * WalkArea.CELL_M * 0.5
+	for k: int in 8:
+		_slab(corner + Vector3(0.0, 0.0, 0.25 * k), Vector3(2, 0, 0), Vector3(0, 0, 0.25), Vector3.UP, Color.WHITE, Color.WHITE, 0.05, 0.034)
+
+
+## The lip of a ledge that has liquid in it.
+func _kerb(cell: Vector2i) -> void:
+	var tint := Color(_area.theme.get("accent", WalkAreaScene.CACHE_COLOR), 0.0)
+	var at: Vector3 = _area.cell_to_world(cell) + Vector3(-1.0, 0.15, 0.81)
+	_slab(at, Vector3(2, 0, 0), Vector3(0, 0, 0.18), Vector3.UP, tint, tint.darkened(0.2), 0.04, 0.1)
+
+
+# --- Water and cracks -------------------------------------------------------------
+
+## One sheet over all the wet cells, its ripples only in the light.
+func _ripples(cells: Array[Vector2i]) -> void:
+	var waves: FastNoiseLite = MoonGround._noise(73, 0.5)
+	for cell: Vector2i in cells:
+		var corner: Vector3 = _area.cell_to_world(cell) - Vector3(1, 0, 1) * WalkArea.CELL_M * 0.5
+		var first: int = _verts.size()
+		for j: int in 6:
+			for i: int in 6:
+				var at: Vector3 = corner + Vector3(i, 0, j) * 0.4 + Vector3.UP * 0.1
+				_verts.append(at)
+				# It thins out and pales where it meets dry floor.
+				var shore: float = 2.0
+				for side: Vector2i in AROUND:
+					var other: String = _area.char_at(cell + side)
+					if cell + side not in cells and other != WalkArea.WALL and other != "F":
+						var off := Vector2(0.4 * i if side.x < 0 else 2.0 - 0.4 * i if side.x > 0 else 0.0, 0.4 * j if side.y < 0 else 2.0 - 0.4 * j if side.y > 0 else 0.0)
+						shore = minf(shore, off.length())
+				var deep: float = smoothstep(0.0, 0.8, shore + 0.3 * waves.get_noise_2d(at.x, at.z + 9.0))
+				_tints.append(Color(1.0, 1.0, 1.0, lerpf(0.3, 1.0, deep)) if _area.char_at(cell) == "~" else Color.WHITE)
+				_normals.append(Vector3(waves.get_noise_2d(at.x, at.z) * 0.7, 1.0, waves.get_noise_2d(at.x + 40.0, at.z) * 0.7).normalized())
+		MoonGround._weave(_index, 6, 6, first)
+
+
+## A crack that wanders over its cell and thins out at both ends.
+func _crack(cell: Vector2i) -> void:
+	var middle: Vector3 = _area.cell_to_world(cell) + Vector3.UP * 0.012
+	var way := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(32.0) + _rng.randf_range(-0.5, 0.5))
+	var side := Vector3(way.z, 0.0, -way.x)
+	var last: Vector3 = middle - way * 0.85
+	for k: int in range(1, 7):
+		var next: Vector3 = middle + way * (-0.85 + 1.7 * k / 6.0) + side * _rng.randf_range(-0.13, 0.13)
+		var from: float = 0.05 * sin(PI * (k - 1) / 6.0) + 0.006
+		var to: float = 0.05 * sin(PI * k / 6.0) + 0.006
+		_face([last - side * from, last + side * from, next + side * to, next - side * to], Vector3.UP, Color.WHITE)
+		if k == 3:
+			_face([next - way * 0.04, next + way * 0.04, next + side * 0.42 + way * 0.2], Vector3.UP, Color.WHITE)
+		last = next
