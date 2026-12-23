@@ -36,6 +36,8 @@ const FAR_M: float = 75.0
 const LOOK_M: float = 9.0
 const HAIL_M: float = 6.0
 
+var big_loud: BigLoud
+var loud_clicks: Dictionary[String, Clickable] = {}
 var mountain: ReturnsMountain
 var _keyboard_target: Clickable
 var bunting: NpcFigure
@@ -64,7 +66,9 @@ func _spots() -> Dictionary[String, Vector3]:
 	if _where.is_empty():
 		_where = { "Console": HullabalooTown.spot(Vector2(20.4, -3.4)), "Board": HullabalooTown.spot(Vector2(13.6, 4.6)),
 			"Arrive": HullabalooTown.spot(ARRIVE_FLAT), "Bunting": HullabalooTown.spot(BUNTING_AT),
-			"Fizz": HullabalooTown.spot(FIZZ_AT), "Otto": HullabalooTown.spot(OTTO_AT) }
+			"Fizz": HullabalooTown.spot(FIZZ_AT), "Otto": HullabalooTown.spot(OTTO_AT),
+			"BigLoud": HullabalooTown.spot(BigLoud.spot_at(BigLoud.STAND_DEG)),
+			"LoudNear": HullabalooTown.spot(BigLoud.near_mark()), "LoudFar": HullabalooTown.spot(BigLoud.far_mark()) }
 		for key: String in PLACES:
 			_where[key] = HullabalooTown.spot(READ_AT.get(key, PLACES[key]))
 	return _where
@@ -116,6 +120,60 @@ func _build_world() -> void:
 	bunting_click = person_clicks[Hullabaloo.BUNTING]
 	GameState.npc_moods_changed.connect(_refresh_mood)
 	_refresh_mood()
+	_build_big_loud()
+
+
+func _build_big_loud() -> void:
+	big_loud = BigLoud.new()
+	big_loud.process_priority = process_priority - 1
+	add_child(big_loud)
+	_add_loud_click("BigLoud", Vector3(3.6, 7.0, 1.8), 4.5, LoudCase.line("hint"))
+	for part: String in ["LoudNear", "LoudFar"]:
+		_add_loud_click(part, Vector3(1.4, 0.8, 1.4), 0.4, LoudCase.line("mark_hint"))
+	_follow_big_loud()
+
+
+func _add_loud_click(part: String, size: Vector3, up: float, hint_text: String) -> void:
+	var click: Clickable = _clickable(Clickable.new(), _spots()[part] + Vector3.UP * up, size, hint_text,
+		LoudCase.line("verb"), func() -> bool: return not _busy and distance_to(part) <= _loud_reach(part))
+	click.name = part + "Click"
+	click.clicked.connect(_on_loud.bind(part))
+	loud_clicks[part] = click
+
+
+func _loud_reach(part: String) -> float:
+	return NEAR_M if part == "BigLoud" else BigLoud.MARK_M
+
+
+## Its click box and spot go where it goes; the marks are only there for the duel.
+func _follow_big_loud() -> void:
+	_spots()["BigLoud"] = big_loud.position
+	var click: Clickable = loud_clicks["BigLoud"]
+	var up: float = BigLoud.height_m(LoudCase.stage(GameState.hullabaloo_state)) * 0.56
+	click.position = big_loud.position + Vector3.UP * up
+	click.rotation.y = big_loud.rotation.y
+	click.scale = Vector3.ONE * (up / 4.5)
+	click.verb = LoudCase.line("verb" if LoudCase.open(GameState) and GameState.loud_stage != "shrunk" else "verb_listen")
+	var marked: bool = LoudCase.standing(LoudCase.stage(GameState.hullabaloo_state))
+	for part: String in ["LoudNear", "LoudFar"]:
+		loud_clicks[part].enabled = marked
+		loud_clicks[part].visible = marked
+
+
+func _on_loud(part: String) -> void:
+	if _leaving or _busy or not loud_clicks[part].enabled:
+		return
+	if distance_to(part) > _loud_reach(part):
+		_toast(Shuttle.text("hub_too_far"))
+		return
+	# The reading is taken where one stands, whatever was clicked.
+	var stands: StringName = DuelUI.BY_BIG_LOUD
+	if distance_to("LoudNear") <= BigLoud.MARK_M:
+		stands = DuelUI.NEAR_MARK
+	elif distance_to("LoudFar") <= BigLoud.MARK_M:
+		stands = DuelUI.FAR_MARK
+	if not DuelUI.open_for(self, stands):
+		_toast(LoudCase.line("loud_" + LoudCase.stage(GameState.hullabaloo_state)))
 
 
 func _build_sky() -> void:
@@ -225,6 +283,11 @@ func _process(delta: float) -> void:
 		return
 	if _keyboard_target != null and _toast_left <= 0.0:
 		_hint.text = _keyboard_target.hint
+	_follow_big_loud()
+	if distance_to("BigLoud") <= HAIL_M and not _hailed_people.get(BigLoud.CARD_ID, false):
+		slam_card.offer(DataManager.get_record(&"slam_cards", BigLoud.CARD_ID, "cards"))
+		if GameSettings.seen_slam_cards(GameState.local_player_id).has(BigLoud.CARD_ID):
+			_hailed_people[BigLoud.CARD_ID] = true
 	for npc_id: String in people:
 		var spot_name: String = _spot_names[npc_id]
 		var away_m: float = distance_to(spot_name)
