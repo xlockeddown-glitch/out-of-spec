@@ -2,16 +2,22 @@ class_name BurrowCase
 extends RefCounted
 ## Burrow End's rules (slice 507): Taddy Marrow, a keeper some of the farm's slings go to.
 ## One saved dictionary on the farm (`burrow_end_state`: { stage, day, hatched, sold, probes, records,
-## bays }): which kinds have hatched here, how many slings were sold, and how far the farm has come with
+## bays, homes, rounds, order, signed }): which kinds have hatched here, how many slings were sold, and how far the farm has come with
 ## her: her letter, her lamp lit, the first visit (slice 510), then her probes and beds (slice 511,
-## BurrowSoil). `day` is the day of the latest stage. Only the host writes it.
+## BurrowSoil) and the walk to their own burrows (slice 512, BurrowHomes), then dusk rounds and orders (BurrowBook),
+## and the day the Dealer Agreement was signed (BurrowPaper). Only the host writes it.
 ## Below that, how a day's warmth sinks into soil, as pure sums.
 
 const TABLE: StringName = &"burrow_end"
 ## The stage order, never renamed. New ones go at the end. From "met" on, each one also goes into the "is"
 ## of burrow_end_lamp's step in data/quests.json, or a farm past it could never finish that quest.
-const ORDER: Array[String] = ["none", "letter", "open", "met", "probes", "beds"]
-const KEYS: Array[String] = ["stage", "day", "hatched", "sold", "probes", "records", "bays"]
+const ORDER: Array[String] = ["none", "letter", "open", "met", "probes", "beds", "settled", "walkout", "counted"]
+const KEYS: Array[String] = ["stage", "day", "hatched", "sold", "probes", "records", "bays", "homes", "rounds", "order", "signed"]
+## Slice 513's exact book, before the Dealer Agreement.
+const BOOK_KEYS: Array[String] = ["stage", "day", "hatched", "sold", "probes", "records", "bays", "homes", "rounds", "order"]
+const HOME_KEYS: Array[String] = ["stage", "day", "hatched", "sold", "probes", "records", "bays", "homes"]
+## Slice 511's exact book, before homes were kept.
+const BED_KEYS: Array[String] = ["stage", "day", "hatched", "sold", "probes", "records", "bays"]
 ## A save from before the probes holds only these, and a stage no later than "met".
 const OLD_KEYS: Array[String] = ["stage", "day", "hatched", "sold"]
 ## What a save may hold. Here and not in the data, so that a data change never refuses a save.
@@ -38,10 +44,10 @@ static func line(key: String) -> String:
 
 
 static func clean() -> Dictionary:
-	return { "stage": "none", "day": 0, "hatched": [], "sold": 0, "probes": [{}, {}, {}], "records": {}, "bays": {} }
+	return { "stage": "none", "day": 0, "hatched": [], "sold": 0, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0 }
 
 
-## A loaded book with what an old save lacks filled in. problem() has passed it.
+## A loaded book with what an older save lacks filled in. problem() has passed it.
 static func filled(saved: Dictionary) -> Dictionary:
 	var state: Dictionary = clean()
 	state.merge(saved.duplicate(true), true)
@@ -59,7 +65,7 @@ static func hatched(farm: Node, mother: String) -> void:
 
 
 ## Host: `count` slings were sold.
-static func sold(farm: Node, count: int) -> void:
+static func sold(farm: Node, count: int, tell: bool = true) -> void:
 	if FarmCommands.guest or count < 1:
 		return
 	var before: int = farm.burrow_end_state["sold"]
@@ -68,7 +74,8 @@ static func sold(farm: Node, count: int) -> void:
 	if now == before:
 		return
 	farm.burrow_end_state["sold"] = now
-	farm.burrow_end_changed.emit()
+	if tell:
+		farm.burrow_end_changed.emit()
 
 
 ## Host, on load: fills the book from what a farm from before it still shows. A resting mother is no
@@ -81,11 +88,27 @@ static func mend(farm: Node) -> void:
 		# A key with a "+" is a cross from a very old save, not a kind: no record has that name.
 		if not str(key).contains("+") and _add_kind(farm, str(key)):
 			added = true
-	# A lead buried later than now was left by a clock that has changed. Its day starts here.
+	# A clock can move behind saved work. Start unfinished waits at the current time.
 	for probe: Dictionary in farm.burrow_end_state["probes"]:
 		if not probe.is_empty() and probe["from"] > GameClock.elapsed_days:
 			probe["from"] = GameClock.elapsed_days
 			added = true
+	for home: Dictionary in farm.burrow_end_state["homes"].values():
+		if home["day"] > GameClock.get_day_index():
+			home["day"] = GameClock.get_day_index()
+			added = true
+		if home["walk"] > GameClock.elapsed_days:
+			home["walk"] = GameClock.elapsed_days
+			# The clock starts at zero, but farm days start at one. Keep day <= walk.
+			home["day"] = mini(home["day"], floori(GameClock.elapsed_days))
+			added = true
+	if ORDER.find(farm.burrow_end_stage) >= ORDER.find("settled") and farm.burrow_end_state["day"] > GameClock.get_day_index():
+		farm.burrow_end_state["day"] = GameClock.get_day_index()
+		added = true
+	if BurrowBook.mend(farm.burrow_end_state, GameClock.get_day_index()):
+		added = true
+	if BurrowPaper.mend(farm.burrow_end_state, GameClock.get_day_index()):
+		added = true
 	if added:
 		farm.burrow_end_changed.emit()
 
@@ -93,7 +116,7 @@ static func mend(farm: Node) -> void:
 ## True if it was not in the book. Nothing goes in that problem() would refuse.
 static func _add_kind(farm: Node, species_id: String) -> bool:
 	var kinds: Array = farm.burrow_end_state["hatched"]
-	if species_id in kinds or kinds.size() >= MAX_KINDS or not DataManager.has_record(GameState.SPECIES_TABLE, StringName(species_id)):
+	if species_id in kinds or kinds.size() >= MAX_KINDS or not TankRoom.HABITS.has(species_id):
 		return false
 	kinds.append(species_id)
 	return true
@@ -115,6 +138,7 @@ static func dawn(farm: Node, day: int) -> void:
 			move_on(farm, "open", day)
 			farm.post_phone(line("lamp"))
 		_:
+			BurrowBook.dawn(farm, day)
 			return
 	farm.burrow_end_changed.emit()
 
@@ -170,6 +194,8 @@ static func do_step(farm: Node, who: String, job: String) -> Dictionary:
 ## What a station says. The cards name the kinds that hatched here.
 static func station_line(farm: Node, station: String) -> String:
 	var kinds: Array = farm.burrow_end_state["hatched"]
+	if station == "bays" and not farm.burrow_end_state["homes"].is_empty():
+		return line("says/bays_home")
 	if station != "cards" or kinds.is_empty():
 		return line("says/" + station)
 	var names := PackedStringArray()
@@ -228,9 +254,15 @@ static func problem(raw: Variant) -> String:
 		return "'burrow_end_state' must be a dictionary."
 	var state: Dictionary = raw
 	var old: bool = state.size() == OLD_KEYS.size() and state.has_all(OLD_KEYS)
-	if not old and (state.size() != KEYS.size() or not state.has_all(KEYS)):
+	var beds_book: bool = state.size() == BED_KEYS.size() and state.has_all(BED_KEYS)
+	var homes_book: bool = state.size() == HOME_KEYS.size() and state.has_all(HOME_KEYS)
+	var orders_book: bool = state.size() == BOOK_KEYS.size() and state.has_all(BOOK_KEYS)
+	if not old and not beds_book and not homes_book and not orders_book and (state.size() != KEYS.size() or not state.has_all(KEYS)):
 		return "'burrow_end_state' has the wrong keys."
-	if not state["stage"] is String or not state["stage"] in ORDER or (old and ORDER.find(state["stage"]) > ORDER.find("met")):
+	if not state["stage"] is String or state["stage"] not in ORDER:
+		return BAD % "stage"
+	var at: int = ORDER.find(state["stage"])
+	if (old and at > ORDER.find("met")) or (beds_book and at > ORDER.find("beds")) or (homes_book and at > ORDER.find("walkout")):
 		return BAD % "stage"
 	var begun: bool = state["stage"] != "none"
 	if typeof(state["day"]) != TYPE_INT or state["day"] < 0 or state["day"] > MAX_DAY or (state["day"] != 0) != begun:
@@ -239,11 +271,20 @@ static func problem(raw: Variant) -> String:
 		return BAD % "list of kinds"
 	var seen: Dictionary = {}
 	for id: Variant in state["hatched"]:
-		if not id is String or seen.has(id) or not DataManager.has_record(GameState.SPECIES_TABLE, StringName(id)):
+		if not id is String or seen.has(id) or not TankRoom.HABITS.has(id):
 			return BAD % "kind"
 		seen[id] = true
 	if begun and seen.is_empty():
 		return BAD % "list of kinds"
 	if typeof(state["sold"]) != TYPE_INT or state["sold"] < 0 or state["sold"] > MAX_SOLD:
 		return BAD % "count"
-	return "" if old else BurrowSoil.problem(state)
+	if old:
+		return ""
+	var why: String = BurrowSoil.problem(state)
+	if why != "" or beds_book:
+		return why
+	why = BurrowHomes.problem(state)
+	if why != "" or homes_book:
+		return why
+	why = BurrowBook.problem(state)
+	return why if why != "" or orders_book else BurrowPaper.problem(state)

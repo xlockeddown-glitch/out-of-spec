@@ -19,9 +19,12 @@ static func _no(why: String) -> Dictionary:
 
 
 ## Which barometer is at hand. Friends share the first one wherever they are. The second one is
-## still in the drum house (slice 535 changes only this).
-static func has_meter(_state: Dictionary, _who: String, _place: String, meter: String) -> bool:
-	return meter == ElevatorCase.FIRST
+## only at the lobby's own port when it is hanging there or held by `who`: never in the car, also
+## while that stands at the lobby.
+static func has_meter(state: Dictionary, who: String, room: String, meter: String) -> bool:
+	if meter == ElevatorCase.FIRST:
+		return true
+	return room == ElevatorRooms.LOBBY_ID and state["second_at"] in [ElevatorCase.LOBBY, who]
 
 
 static func filed(state: Dictionary) -> bool:
@@ -61,8 +64,12 @@ static func _read_problem(farm: Node, who: String, meter: String, port: bool) ->
 	if meter not in ElevatorCase.METERS:
 		return line("no_meter")
 	var place: String = _place_of(state, room)
-	if not has_meter(state, who, place, meter):
-		return line("second")
+	if not has_meter(state, who, room, meter):
+		if state["second_at"] == "":
+			return line("second")
+		if state["second_at"] == ElevatorCase.LOBBY:
+			return line("second_lobby")
+		return line("second_held").format({ "who": CoopUI.player_name(state["second_at"], farm) })
 	# A save with a reading from up there before the count would be turned away.
 	if place == ElevatorCase.TOP and not ElevatorCar.counted(state):
 		return line("top")
@@ -77,21 +84,44 @@ static func _place_of(state: Dictionary, room: String) -> String:
 
 
 static func read(farm: Node, who: String, meter: String, port: bool) -> Dictionary:
+	ElevatorBottom.check_hold(farm)
 	var why: String = _read_problem(farm, who, meter, port)
 	if why != "":
 		return _no(why)
 	var state: Dictionary = farm.elevator_state
 	var place: String = _place_of(state, farm._walkers()._area_of(who))
 	var minute: int = ElevatorCase.minute_at(GameClock.elapsed_days)
+	var row: Dictionary = {}
+	var changed: bool = false
 	for old: Dictionary in state.readings:
 		if old.place == place and old.meter == meter and old.port == port and old.at == minute:
-			return { "ok": true, "line": "", "row": old.duplicate(true) }
-	var row: Dictionary = { "place": place, "meter": meter, "port": port,
-		"pa": ElevatorCase.read_pa(farm.world_seed, place, meter, port, minute, state.front_from),
-		"at": minute, "by": who }
-	ElevatorCase.add_reading(state.readings, row)
-	farm.elevator_changed.emit()
-	return { "ok": true, "line": "", "row": row.duplicate(true) }
+			row = old
+			break
+	if row.is_empty():
+		row = { "place": place, "meter": meter, "port": port,
+			"pa": ElevatorCase.read_pa(farm.world_seed, place, meter, port, minute, state.front_from),
+			"at": minute, "by": who }
+		ElevatorCase.add_reading(state.readings, row)
+		changed = true
+	var bottom_row: Dictionary = {}
+	var holder: String = str(state["second_at"])
+	if port and place != ElevatorCase.LOBBY and holder != "" and holder != ElevatorCase.LOBBY:
+		for old: Dictionary in state.readings:
+			if old.place == ElevatorCase.LOBBY and old.meter == ElevatorCase.SECOND and old.port and old.at == minute:
+				bottom_row = old
+				break
+		if bottom_row.is_empty():
+			bottom_row = { "place": ElevatorCase.LOBBY, "meter": ElevatorCase.SECOND, "port": true,
+				"pa": ElevatorCase.read_pa(farm.world_seed, ElevatorCase.LOBBY, ElevatorCase.SECOND, true, minute, state.front_from),
+				"at": minute, "by": holder }
+			ElevatorCase.add_reading(state.readings, bottom_row)
+			changed = true
+	if changed:
+		farm.elevator_changed.emit()
+	var reply: Dictionary = { "ok": true, "line": "", "row": row.duplicate(true) }
+	if not bottom_row.is_empty():
+		reply["bottom"] = bottom_row.duplicate(true)
+	return reply
 
 
 ## Why an answer is not even looked at, or "". `values` is what unpacked() made of the text.
@@ -170,20 +200,52 @@ static func sheet_ok(values: Variant) -> bool:
 	return true
 
 
+## The words that cost an hour, worked out from the heights in `wrong`, or "". A floor read again
+## since then may have no pair just now; the hint was paid for all the same, so then it is worked
+## out from fair readings of all floors.
+static func paid_hint(state: Dictionary) -> String:
+	var wrong: Dictionary = state["wrong"]
+	if wrong.is_empty():
+		return ""
+	var slip: Dictionary = ElevatorCase.sheet_slip(state, wrong)
+	if slip.get("slip", "") in HOW:
+		var rows: Array = [_fair_row(ElevatorCase.LOBBY, ElevatorCase.SECOND)]
+		for place: String in ElevatorCase.FLOORS:
+			rows.append(_fair_row(place, ElevatorCase.FIRST))
+		slip = ElevatorCase.sheet_slip({ "matched": true, "readings": rows }, wrong)
+	return ElevatorCase.hint("sheet", slip)
+
+
+static func _fair_row(place: String, meter: String) -> Dictionary:
+	return { "place": place, "meter": meter, "port": true, "at": 0, "by": "",
+		"pa": roundi(ElevatorCase.outside_pa(place, 0, -1) + ElevatorCase.offset_of(meter)) }
+
+
 static func answer(farm: Node, who: String, what: String, sent: String) -> Dictionary:
+	ElevatorBottom.check_hold(farm)
 	var values: Variant = unpacked(sent)
 	var why: String = _answer_problem(farm, who, what, values)
 	if why != "":
 		return _no(why)
+	var state: Dictionary = farm.elevator_state
+	# These very heights were paid for: the same words again, free, on a full evening too.
+	if what == "sheet" and values == state["wrong"]:
+		var paid: String = paid_hint(state)
+		if paid != "":
+			return _no(paid)
 	# Before the judging, right and wrong alike: a full evening gives nothing away.
 	if GameClock.waits_within(HOUR):
 		return _no(GameState.NO_TIME_TONIGHT)
-	var state: Dictionary = farm.elevator_state
 	var slip: Dictionary = ElevatorCase.order_slip(state.readings, values) if what == "order" else ElevatorCase.sheet_slip(state, values)
 	if not slip.is_empty():
 		var said: Dictionary = _no(ElevatorCase.hint(what, slip))
 		if slip.slip in HOW:
 			return said
+		if what == "sheet":
+			var wrong_copy: Dictionary = {}
+			for place: String in ElevatorCase.FLOORS:
+				wrong_copy[place] = int(values[place])
+			state["wrong"] = wrong_copy
 		state.miss = mini(int(state.miss) + 1, ElevatorCase.MAX_MISS)
 		farm.elevator_changed.emit()
 		GameClock.advance(HOUR)
@@ -192,12 +254,14 @@ static func answer(farm: Node, who: String, what: String, sent: String) -> Dicti
 	if what == "order":
 		state.stage = "ordered"
 	else:
-		# In play nobody gets here before slice 535: only that one sets `matched`.
 		var sheet: Dictionary = {}
 		for place: String in ElevatorCase.FLOORS:
 			sheet[place] = int(values[place])
 		state.sheet = sheet
+		state["wrong"] = {}
 		state.front_from = -1
+		state.recorder_from = -1
+		state.second_at = ElevatorCase.LOBBY
 		state.stage = "measured"
 	farm.elevator_changed.emit()
 	return { "ok": true, "line": line("order_right" if what == "order" else "sheet_right") }

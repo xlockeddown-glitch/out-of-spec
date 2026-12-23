@@ -120,6 +120,39 @@ static func _before_drop(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q4", "day": 1}
 
 
+static func _before_fan(farm: Node) -> void:
+	_before_drop(farm)
+	farm.lab_xp = farm.xp_for_level(34)
+	_done(farm, "one_drop_at_a_time")
+	farm.pucker_state = {"mark": "q5", "day": 1}
+
+
+static func _before_going_up(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(12)
+
+
+static func _before_floor(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(16)
+	_done(farm, ElevatorQuests.QUEST_ID)
+	farm.elevator_state = ElevatorCase.clean()
+	farm.elevator_state.merge({ "stage": "running", "weights": ElevatorCase.WEIGHT_RIGHT }, true)
+
+
+static func _before_someone(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(20)
+	_done(farm, ElevatorQuests.QUEST_ID)
+	_done(farm, "floor_by_floor")
+	farm.elevator_state = ElevatorCase.clean()
+	farm.elevator_state.merge({ "stage": "ordered", "weights": ElevatorCase.WEIGHT_RIGHT }, true)
+
+
+static func _before_opening(farm: Node) -> void:
+	_before_fan(farm)
+	farm.lab_xp = farm.xp_for_level(40)
+	_done(farm, "fan_nine")
+	farm.pucker_state = {"mark": "q6", "day": 1}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -151,6 +184,12 @@ func _cases() -> Array:
 		["the_stone_that_quit", _before_stone, "pucker_stage", "q2"],
 		["how_much_lake", _before_lake, "pucker_stage", "q3"],
 		["one_drop_at_a_time", _before_drop, "pucker_stage", "q4"],
+		["fan_nine", _before_fan, "pucker_stage", "q5"],
+		# Slice 534: by lab level, and then by the first of the two.
+		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
+		["floor_by_floor", _before_floor, "elevator_stage", "running"],
+		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],
+		["opening_day", _before_opening, "pucker_stage", "q6"],
 	]
 
 

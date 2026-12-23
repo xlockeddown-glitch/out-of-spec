@@ -70,6 +70,7 @@ static func _problem(farm: Node, who: String, place: String, calling: bool) -> S
 
 
 static func start(farm: Node, who: String, place: String, calling: bool) -> Dictionary:
+	ElevatorBottom.check_hold(farm)
 	var why: String = call_problem(farm, who, place) if calling else go_problem(farm, who, place)
 	if why != "":
 		return { "ok": false, "line": why }

@@ -126,6 +126,8 @@ var _leave_undo: Array = []
 var _refresh_s: float = 0.0
 var _elevator: ElevatorRoom
 var _landing: Clickable
+## Slice 539: who can be talked to in this elevator room -> their click boxes, one a figure.
+var _elevator_people: Dictionary[String, Array] = {}
 var _can_board: bool = false
 var _running: bool = false
 const HINT_MOVE_M: float = 0.05
@@ -922,6 +924,9 @@ func _puzzle_pieces() -> Array[Array]:
 	var found: Array[Array] = []
 	if _landing != null and _landing.enabled:
 		found.append([area.cell_to_world(ElevatorRooms.gate_cell(area.id)), "elevator:landing"])
+	for person: String in _elevator_people:
+		for spot: Vector3 in ElevatorTalk.reach_spots(ElevatorTalk.PLACES[person]):
+			found.append([spot, ElevatorTalk.KEY + person])
 	for ladder: Dictionary in area.ladders:
 		found.append([area.cell_to_world(ladder["cell"]), "ladder:" + str(ladder["id"])])
 	for refill: Dictionary in area.refills:
@@ -1445,6 +1450,7 @@ func _build_elevator_props() -> void:
 	_root.add_child(_elevator)
 	_elevator.build(self)
 	_elevator.arrival.connect(_toast)
+	GameState.phone_message.connect(_toast)  # Why somebody can't be talked to.
 	var stations: Dictionary = ElevatorRooms.CELLS[area.id]
 	for station: String in stations:
 		_click(area.cell_to_world(stations[station]), ElevatorRoom.hint(station), _use_elevator.bind(station), "elevator:" + station, true)
@@ -1461,6 +1467,7 @@ func _update_elevator(delta: float) -> void:
 	var book: Dictionary = GameState.elevator_state
 	var now: float = GameClock.elapsed_days
 	_elevator.update_car(book, now, delta)
+	_update_elevator_people(delta)
 	var running: bool = ElevatorCar.runs(book)
 	var board: bool = running and ElevatorCar.stands_at(book.car, now) == ElevatorRooms.place_of_id(area.id)
 	if _can_board == board and _running == running:
@@ -1482,8 +1489,65 @@ func _update_elevator(delta: float) -> void:
 				target[1].hint = ElevatorCar.line(verb) % press if running else ElevatorRoom.hint(station)
 
 
+## Slice 539: the room follows who can be met, while somebody stands in it too.
+func _update_elevator_people(delta: float) -> void:
+	var here: Array[String] = ElevatorTalk.present(GameState.elevator_state, area.id)
+	for id: String in _elevator_people.keys():
+		if id not in here:
+			_elevator.remove_person(id)
+			for click: Clickable in _elevator_people[id]:
+				click.free()
+			_elevator_people.erase(id)
+			_interactions.erase(ElevatorTalk.KEY + id)
+			_hint_dirty = true
+	for id: String in here:
+		if not _elevator_people.has(id):
+			_add_elevator_person(id)
+	var walkers: Array[Node3D] = [walker]
+	for friend: Node3D in friends.values():
+		walkers.append(friend)
+	_elevator.turn_people(walkers, delta)
+
+
+## A box for each figure. They all open the one talk, so E has the first one's.
+func _add_elevator_person(id: String) -> void:
+	var place: Dictionary = ElevatorTalk.place_of(GameState.elevator_state, id)
+	_elevator.stand_person(id, place)
+	var words: String = "[%s] %s" % [Controls.prompt(&"interact"), NpcTalk.verb(id)]
+	var clicks: Array[Clickable] = []
+	for who: String in place["figures"]:
+		var key: String = ElevatorTalk.KEY + id if clicks.is_empty() else ""
+		var click: Clickable = _click(place["figures"][who][0], words, _talk_in_elevator.bind(id), key)
+		click.name = "TalkSpot" + who.capitalize()
+		clicks.append(click)
+	_elevator_people[id] = clicks
+	_hint_dirty = true
+
+
+## Near means near the talk cell or one of the figures, as the host has it.
+func _talk_in_elevator(id: String) -> void:
+	if ElevatorTalk.in_reach(ElevatorTalk.PLACES[id], walker.global_position):
+		NpcTalk.talk(self, id)
+	else:
+		_toast("Too far.")
+
+
 func _use_elevator(station: String) -> void:
-	if station in ["port", "gauge"] and ElevatorCar.runs(GameState.elevator_state):
+	if station == ElevatorQuests.RACK and GameState.elevator_state["second_at"] == "" \
+			and GameState.elevator_stage == "ordered" and GameState.quest_state.has(ElevatorBottom.QUEST_ID):
+		if not _busy:
+			_busy = true
+			var answer: Variant = await FarmCommands.request(&"elevator_leave", ["fetch", ""])
+			if is_inside_tree():
+				_busy = false
+				_toast(WellUI.said_by(answer))
+	elif station == ElevatorQuests.RACK and GameState.elevator_stage != "":
+		ElevatorRackUI.open_for(self)
+	elif station == "gate" and GameState.elevator_stage == "" and GameState.quest_state.has(ElevatorQuests.QUEST_ID):
+		await _elevator_look(station)
+	elif station in ["plate", "tubes", "bell", "keys"] and ElevatorCar.runs(GameState.elevator_state):
+		await _elevator_look(station)
+	elif station in ["port", "gauge"] and ElevatorCar.runs(GameState.elevator_state):
 		if area.id == ElevatorRooms.CAR_ID and ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
 			_toast(ElevatorCar.line("moving"))
 		else:
@@ -1496,7 +1560,7 @@ func _use_elevator(station: String) -> void:
 		use_stairs("in")
 	elif station == "lever":
 		if ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
-			_toast(ElevatorCar.line("moving"))
+			await _elevator_look(station)
 		else:
 			ElevatorCarUI.open_for(self)
 	elif not _busy:
@@ -1506,6 +1570,16 @@ func _use_elevator(station: String) -> void:
 		if is_inside_tree():
 			_busy = false
 			_toast(WellUI.said_by(answer))
+
+
+func _elevator_look(what: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var answer: Variant = await FarmCommands.request(&"elevator_look", [what])
+	if is_inside_tree():
+		_busy = false
+		_toast(WellUI.said_by(answer))
 
 
 ## Slice 422: the Quiet House's lounge.
@@ -1535,6 +1609,9 @@ func _build_burrow_end_props() -> void:
 
 ## Left up long enough to read.
 func _on_burrow_station(station: String) -> void:
+	if station == "cards" and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("walkout") \
+			and BurrowBookUI.open_for(self, station):
+		return
 	if station in [BurrowBedUI.BENCH, BurrowBedUI.BAYS] \
 			and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("met") \
 			and BurrowBedUI.open_for(self, station):

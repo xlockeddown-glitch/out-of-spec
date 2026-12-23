@@ -1,0 +1,176 @@
+{
+  "_note": "[PLACEHOLDER] Character writing for Aurelia Penhallow (slice 539). Age: 66. Leopold Penhallow, 69, answers in this file and has none of his own: they are one couple, befriended once. Every line here can show on the first day, so none may tell what the story tells later; tests/test_elevator_people.gd holds the list. Lines that depend on the story are in data/elevator.json, site/people.",
+  "id": "aurelia",
+  "name": "Aurelia Penhallow",
+  "role": "Hotelier, with Leopold",
+  "normal_mood": "grand",
+  "drift": 40,
+  "moods": {
+    "grand": {
+      "label": "Grand",
+      "icon": "!",
+      "reason": "The hotel is open, and so is the guest book.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] Breakfast is at seven, at the summit.",
+        "[PLACEHOLDER] We have forty towels and a view. Leopold counts the towels.",
+        "[PLACEHOLDER] We are never empty. We are between guests.",
+        "[PLACEHOLDER] Leopold: I've put out one more towel, dear. In case."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] I've put you in the book as a regular. Don't argue.",
+        "[PLACEHOLDER] Your usual chair is free. I told it to be.",
+        "[PLACEHOLDER] Leopold: We kept you a warm towel, dear. Two, really."
+      ]
+    },
+    "delighted": {
+      "label": "Delighted",
+      "icon": "*",
+      "reason": "A guest with taste, and a present.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] A visitor! Leopold, the good doilies!",
+        "[PLACEHOLDER] What a day for a hotel. I could rent out the hallway.",
+        "[PLACEHOLDER] I've signed the guest book myself, twice, in different hands. It looks splendid.",
+        "[PLACEHOLDER] Leopold: She's been humming, dear. I folded in time."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] My favorite regular! I say that to one guest at a time, and today it's you.",
+        "[PLACEHOLDER] Leopold: I folded yours into a swan. It may be a boot."
+      ]
+    },
+    "wary": {
+      "label": "Wary",
+      "icon": "?",
+      "reason": "It has been a quiet week at the front desk.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] You are staying a little while, aren't you? Of course you are.",
+        "[PLACEHOLDER] It isn't quiet. It's exclusive.",
+        "[PLACEHOLDER] I've turned the book to a fresh page. A fresh page is not an empty one.",
+        "[PLACEHOLDER] Leopold: I've put a towel on every chair, dear. It looks fuller."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] Oh, it's you. Good. Sit where people can see you.",
+        "[PLACEHOLDER] Leopold: She does worry when it's quiet. I'm glad you came by."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "wary",
+      "chance": 10,
+      "strength": 20,
+      "reason": "It has been a quiet week at the front desk."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "grand",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody came to the front desk."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_guests",
+      "mood": "grand",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked who stays here."
+    },
+    {
+      "on": "quest_done",
+      "mood": "grand",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Saw it through, with manners."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "delighted",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "A guest with taste, and a present."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "grand",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A charming gift, on a doily."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "grand",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "A rustic gift, though meant kindly."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "Is it a good day at the hotel?",
+      "replies": {
+        "grand": "[PLACEHOLDER] Every day is. I decide it at breakfast."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_guests",
+      "text": "Who stays here?",
+      "replies": {
+        "grand": "[PLACEHOLDER] People of taste. And a man who thought we were the pharmacy. He stayed a week."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_leopold",
+      "text": "What does Leopold think?",
+      "replies": {
+        "grand": "[PLACEHOLDER] Leopold: (from behind the towels) Leopold thinks it's a lovely hotel."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "lensberry"
+    ],
+    "disliked": [
+      "biscuit_reed"
+    ],
+    "dishes": {
+      "liked": {
+        "lensberry_mush": "[PLACEHOLDER] On our menu this is a mousse.",
+        "two_berry_trifle": "[PLACEHOLDER] Layers. At last, somebody understands."
+      },
+      "neutral": "[PLACEHOLDER] Charming. Leopold, a doily.",
+      "disliked": {
+        "trail_bar": "[PLACEHOLDER] Leopold. Somebody's hiking."
+      }
+    },
+    "replies": {
+      "liked": "[PLACEHOLDER] Lensberries! They go straight into the good bowl. Leopold, the good bowl.",
+      "neutral": "[PLACEHOLDER] Charming. Leopold, a doily.",
+      "disliked": "[PLACEHOLDER] How rustic."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "[PLACEHOLDER] We served what you brought us on the good plates. Leopold had seconds.",
+    "gift_disliked": "[PLACEHOLDER] Your parcel is in the hall, where guests may admire it briefly.",
+    "quest_done": "[PLACEHOLDER] Beautifully done. I've made a note of it in the book, in ink.",
+    "quest_declined": "[PLACEHOLDER] Another time, then. We're always open.",
+    "quest_ignored": "[PLACEHOLDER] Leopold: She kept a table for you, dear. It's no trouble."
+  },
+  "quests": []
+}

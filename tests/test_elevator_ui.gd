@@ -571,7 +571,7 @@ func test_the_prompts_change_when_the_car_runs() -> String:
 
 
 func test_no_word_is_missing_or_wrong() -> String:
-	var files: Array[String] = ["elevator_page", "elevator_port_ui", "elevator_sheet_ui"]
+	var files: Array[String] = ["elevator_page", "elevator_port_ui", "elevator_sheet_ui", "elevator_tape_ui"]
 	for key: String in DataManager.get_value(ElevatorCase.TABLE, "site/pages", {}):
 		if not files.any(func(file: String) -> bool: return FileAccess.get_file_as_string("res://scripts/ui/%s.gd" % file).contains(key.get_slice("_", 0))):
 			return "Nobody says '%s'." % key
@@ -582,9 +582,9 @@ func test_no_word_is_missing_or_wrong() -> String:
 			if said == "" or said.containsn("lift ") or said.containsn("metre") or said.contains("->"):
 				return "%s: '%s'" % [key, said]
 	var pattern := RegEx.create_from_string("(?<![\\w.])line\\(\"(\\w+)\"\\)")
-	for file: String in files + (["quest"] as Array[String]):
-		var part: String = "reading" if file == "quest" else "pages"
-		var path: String = "res://scripts/quest/elevator_sheet.gd" if file == "quest" else "res://scripts/ui/%s.gd" % file
+	for file: String in files + (["quest", "bottom"] as Array[String]):
+		var part: String = "reading" if file in ["quest", "bottom"] else "pages"
+		var path: String = "res://scripts/quest/elevator_%s.gd" % ("sheet" if file == "quest" else "bottom") if file in ["quest", "bottom"] else "res://scripts/ui/%s.gd" % file
 		for found: RegExMatch in pattern.search_all(FileAccess.get_file_as_string(path)):
 			if ElevatorRooms.word(part + "/" + found.get_string(1)) == "":
 				return "%s has no words for '%s'." % [file, found.get_string(1)]

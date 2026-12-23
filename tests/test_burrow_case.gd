@@ -106,7 +106,7 @@ func _set_level(farm: GameStateScript, level: int) -> void:
 
 
 func _state(stage: Variant, day: Variant, kinds: Variant, sold: Variant) -> Dictionary:
-	return { "stage": stage, "day": day, "hatched": kinds, "sold": sold, "probes": [{}, {}, {}], "records": {}, "bays": {} }
+	return { "stage": stage, "day": day, "hatched": kinds, "sold": sold, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0 }
 
 
 # --- The book ------------------------------------------------------------------------

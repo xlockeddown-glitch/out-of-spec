@@ -642,6 +642,22 @@
       "tier": 0
     },
     {
+      "id": "decor_lifeguard_chair",
+      "name": "Lifeguard Chair",
+      "kind": "furniture",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 0,
+      "source": "quest",
+      "price": 0,
+      "theme": "home",
+      "tier": 0
+    },
+    {
       "id": "decor_quest_banner",
       "name": "Colony Banner",
       "kind": "wall",

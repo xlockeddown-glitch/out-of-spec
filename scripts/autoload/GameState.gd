@@ -670,6 +670,37 @@ var elevator_state: Dictionary = ElevatorCase.clean()
 var elevator_stage: String:
 	get:
 		return elevator_state["stage"]
+## "all" with every floor's plate read, "told" once Merritt knows what they say.
+var elevator_ride: String:
+	get:
+		var stops: Array = elevator_state["stops"]
+		if ElevatorCase.LOBBY in stops:
+			return "told"
+		return "all" if stops.size() == ElevatorCase.FLOORS.size() else ""
+## "read" once every floor has a close enough pair, or the tags already hang in order.
+var elevator_book: String:
+	get:
+		if ElevatorCase.ORDER.find(elevator_stage) >= ElevatorCase.ORDER.find("ordered"):
+			return "read"
+		for place: String in ElevatorCase.FLOORS:
+			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.ORDER_MIN).is_empty():
+				return ""
+		return "read"
+## "" in the drum house, "fetched" once out, "met" once matched.
+var elevator_second: String:
+	get:
+		if elevator_state["matched"]:
+			return "met"
+		return "fetched" if elevator_state["second_at"] != "" else ""
+## "read" when every floor has a pair within SHEET_MIN, or from "measured" on.
+var elevator_five: String:
+	get:
+		if ElevatorCase.ORDER.find(elevator_stage) >= ElevatorCase.ORDER.find("measured"):
+			return "read"
+		for place: String in ElevatorCase.FLOORS:
+			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.SHEET_MIN).is_empty():
+				return ""
+		return "read"
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1878,7 +1909,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -2715,6 +2746,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	ZoneDepth.arrive_from = ""  # a load or a join forgets a ruin visit's parked pose (slice 324)
 	MealBuffs.clear()
 	put_farm(data)
+	elevator_state = ElevatorCase.filled(elevator_state)
 	pairing_state = Pairing.from_save(pairing_state)
 	# Treat a loaded or joined farm's history as read. The quests view still
 	# shows the open steps. A guest's later updates go through
@@ -4722,6 +4754,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return SecondCase.talk_problem(self, _player(player_id))
 	if npc_id == EchoCase.NANA:
 		return EchoCase.talk_problem(self, _player(player_id))
+	if npc_id in ElevatorTalk.PLACES:
+		return ElevatorTalk.talk_problem(self, _player(player_id), npc_id)
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)
@@ -19599,12 +19633,32 @@ func elevator_go(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionar
 	return ElevatorCar.start(self, player_id, place, false)
 
 
+func elevator_look(what: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorQuests.look(self, player_id, what)
+
+
+func elevator_weigh(kg: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorQuests.weigh(self, player_id, kg)
+
+
 func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorSheet.read(self, player_id, meter, port)
 
 
 func elevator_answer(what: String, values: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorSheet.answer(self, player_id, what, values)
+
+
+func elevator_leave(how: String, seen: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.leave(self, player_id, how, seen)
+
+
+func elevator_match(pa: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.match_meters(self, player_id, pa)
+
+
+func elevator_tape(place: String, top_at: int, line: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.tape(self, player_id, place, top_at, line)
 
 
 ## One job in the Quiet House (slice 422).
@@ -19626,6 +19680,29 @@ func burrow_probe(job: String, lead: int, depth: int, seen: int, player_id: Stri
 ## The bed of `kind` (slice 511): depth in cm, water in half liters, pipe in °C.
 func burrow_bed(kind: String, depth: int, water: int, pipe: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowSoil.do_bed(self, player_id, kind, depth, water, pipe)
+
+
+## Set one group in a Burrow End bay. The host takes the rack count atomically.
+func burrow_settle(kind: String, count: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowHomes.settle(self, player_id, kind, count)
+
+
+## Let a settled group walk out at dusk, waiting for friends only when asked.
+func burrow_walk(kind: String, go_ahead: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowHomes.walk(self, player_id, kind, go_ahead)
+
+
+func burrow_round(kind: String, day: int, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowBook.count(self, player_id, kind, day, seen)
+
+
+func burrow_order(number: int, kind: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowBook.order(self, player_id, number, kind)
+
+
+## The Dealer Agreement on the same board (slice 514). `people` is how many names the page showed.
+func burrow_sign(people: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowPaper.put_name(self, player_id, people)
 
 
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.

@@ -281,10 +281,13 @@ func test_wrong_answers_cost_an_hour_and_each_has_its_hint() -> String:
 func test_every_wrong_answer_in_the_data_can_be_saved() -> String:
 	return _with(func() -> String:
 		for mark: String in PuckerCase.MISSES:
-			var view: Dictionary = PuckerCase.view({"mark": mark, "day": 2})
-			# The jar has a continuous run of stops instead of answer cards.
-			if mark == "q4":
-				var problem: String = _every_jar_stop(view.jar)
+			var state: Dictionary = {"mark": mark, "day": 2}
+			if mark == "jars":
+				state["most"] = true
+			var view: Dictionary = PuckerCase.view(state)
+			# The two tubes have a continuous run of stops instead of answer cards.
+			if mark in ["q4", "jars"]:
+				var problem: String = _every_jar_stop(view.jar, state)
 				if problem != "":
 					return problem
 				continue
@@ -315,7 +318,7 @@ func test_every_wrong_answer_in_the_data_can_be_saved() -> String:
 						return "%s '%s' gives the miss '%s', which MISSES lacks." % [view.send.job, value, gs.pucker_state.get("miss", "")]
 				if PuckerCase.problem(gs.pucker_state) != "":
 					return "%s '%s' gives a state that won't load: %s" % [view.send.job, value, PuckerCase.problem(gs.pucker_state)]
-			var counts: Dictionary = {"titrated": [15, 13], "dosed": [2, 0], "refuge": [3, 0]}
+			var counts: Dictionary = {"titrated": [15, 13], "dosed": [2, 0], "refuge": [3, 0], "q5": [3, 2], "drains": [3, 2], "q6": [4, 3], "poured": [3, 2]}
 			if counts.has(mark):
 				if [answers.size(), wrong] != counts[mark]:
 					return "%s: unexpected answer and miss counts %d, %d." % [mark, answers.size(), wrong]
@@ -324,20 +327,22 @@ func test_every_wrong_answer_in_the_data_can_be_saved() -> String:
 		return "")
 
 
-func _every_jar_stop(jar: Dictionary) -> String:
-	if jar.get("job") != "titrate" or jar.start != _raw("tube_start_ml") or jar.step != _raw("tap_ml") or jar.most != 11.0:
+func _every_jar_stop(jar: Dictionary, before: Dictionary) -> String:
+	var again: bool = before.mark == "jars"
+	var start: float = 0.0 if again else _raw("tube_start_ml")
+	var neutral: int = 11 if again else 100
+	if jar.get("job") != ("retitrate" if again else "titrate") or jar.start != start or jar.step != _raw("tap_ml") or jar.most != (1.6 if again else 11.0):
 		return "The jar has the wrong stops: %s." % jar
-	var gs: State = _at("q4")
-	gs.quest_state[PuckerCase.QUEST_DROP] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+	var gs: State = _at(before.mark)
+	gs.quest_state[PuckerCase.QUEST_OPENING if again else PuckerCase.QUEST_DROP] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 	for taps: int in roundi(jar.most / jar.step) + 1:
-		var before: Dictionary = {"mark": "q4", "day": 2}
 		gs.pucker_state = before.duplicate()
 		var value: String = "%.1f" % (jar.start + taps * jar.step)
 		var why: String = _do(gs, jar.job, value)
-		var expected: String = "" if taps in [99, 100, 101] else PuckerCase.line("titrate_short" if taps < 99 else "titrate_over")
+		var expected: String = "" if absi(taps - neutral) <= 1 else PuckerCase.line("titrate_short" if taps < neutral else "titrate_over")
 		if why != expected or PuckerCase.problem(gs.pucker_state) != "":
 			return "Stop %s gave '%s' and %s." % [value, why, gs.pucker_state]
-		if (why == "" and gs.pucker_stage != "titrated") or (why != "" and gs.pucker_state != before):
+		if (why == "" and gs.pucker_stage != ("poured" if again else "titrated")) or (why != "" and gs.pucker_state != before):
 			return "Stop %s left %s." % [value, gs.pucker_state]
 	return ""
 
@@ -596,8 +601,11 @@ func test_the_pages_give_nothing_away() -> String:
 		var now: Array = (second["rows"] as Array).map(func(row: Dictionary) -> String: return row["value"])
 		if now != ["3", "7", "10"].map(func(id: String) -> String: return "%.2f" % _set_by(_reads(id), "3", "7")):
 			return "The set meter reads the bottles as %s." % [now]
+		var pages: Array[String] = ["fished", "set", "sours", "basket", "drops", "q4", "titrated", "dosed", "refuge", "q5", "drains", "q6", "poured"]
+		if PuckerCase.view({"mark": "jars", "day": 1, "most": true}).page != "jars":
+			return "Missing second jar after the pour."
 		for mark: String in PuckerCase.ORDER:
-			if (PuckerCase.view({"mark": mark, "day": 1})["page"] != "") != (mark in ["fished", "set", "sours", "basket", "drops", "q4", "titrated", "dosed", "refuge"]):
+			if PuckerCase.view({"mark": mark, "day": 1})["page"] != (mark if mark in pages else ""):
 				return "The bench has the wrong page at %s." % mark
 		return "" if (PuckerCase.view({"mark": "sours", "day": 1})["jars"] as Array).filter(func(jar: Dictionary) -> bool: return jar["mark"] != "").size() == 3 else "The three streams are not on the jars.")
 

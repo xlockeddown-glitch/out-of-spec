@@ -22,7 +22,7 @@ const FLOOR_CELLS: Dictionary = {
 }
 ## Where each thing is used from, room by room. The stairs are in the area's own `stairs`.
 const CELLS: Dictionary[String, Dictionary] = {
-	"elevator_lobby": {"card": Vector2i(3, 1), "gate": Vector2i(5, 1), "port": Vector2i(7, 1), "tubes": Vector2i(9, 1)},
+	"elevator_lobby": {"card": Vector2i(3, 1), "gate": Vector2i(5, 1), "port": Vector2i(7, 1), "tubes": Vector2i(9, 1), "rack": Vector2i(1, 2)},
 	"elevator_car": {"bell": Vector2i(1, 1), "keys": Vector2i(1, 3), "port": Vector2i(3, 2), "lever": Vector2i(1, 2), "stool": Vector2i(2, 3)},
 	"elevator_f1": FLOOR_CELLS,
 	"elevator_f2": {"port": Vector2i(1, 1), "gauge": Vector2i(3, 1), "plate": Vector2i(7, 1), "call": Vector2i(9, 1)},

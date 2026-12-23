@@ -25,6 +25,9 @@ const CHAIR_SOLID := Vector3(1.7, 3.6, 2.0)
 const CLICK_SIZE := Vector3(1.9, 3.9, 2.2)
 ## How far Odile turns in her chair to look at somebody.
 const TURN_MOST: float = 0.35
+const WAVE_M: float = 6.0
+const WAVE_S: float = 1.2
+const WAVE_WAIT_S: float = 60.0
 const TURN_RATE: float = 4.0
 ## This near the way she is to face, radians, the turn is done.
 const TURN_DONE: float = 0.005
@@ -36,7 +39,15 @@ const WORD_UP_M: float = 2.3
 ## The North Drain, on PAD_WEST.
 const HEADWALL_AT := Vector2(70.0, -94.9)
 const PAN_AT := Vector2(71.3, -92.85)
-const FAN_AT := Vector2(68.7, -92.5)
+## Four, Seven and Nine read left to right from the pad.
+const PIPE_MARKERS: Dictionary[String, String] = {"4": "Pipe3", "7": "Pipe2", "9": "Pipe1"}
+const DOOR_S: float = 1.2
+## Fan 9 hangs in the doorway's alcove. These are places on the headwall's model.
+const FAN_SCALE: float = 0.4
+const FAN_IN := Vector3(1.185, 0.35, 0.06)
+const GATE_UP := Vector3(1.185, 1.30, -0.16)
+const GATE_SHUT := Vector3(1.185, 0.125, -0.16)
+const DRAIN_WATER_AT := Vector3(1.185, 0.17, 0.0825)
 const DRUM_AT := Vector2(76.8, -91.2)
 
 const NORTH_MOUTH := Vector2(92.0, -100.0)
@@ -68,6 +79,7 @@ const REFUGE_M: float = 1.2
 const REFUGE_RING_M: float = 1.45
 const REFUGE_FLOATS: int = 14
 const DOCK_AT := Vector2(85.55, -88.7)
+const RING_AT := Vector2(84.55, -84.9)
 const DOCK_UP_M: float = -0.45
 const UMBRELLAS_AT: Array[Vector2] = [Vector2(98.9, -84.2), Vector2(102.0, -86.5)]
 const LILIES_AT: Array[Vector2] = [Vector2(97.5, -97.0), Vector2(85.8, -86.1)]
@@ -157,12 +169,26 @@ const SHORE_MIX: Array[Color] = [
 const PETALS: Array[Color] = [Color("#f7c844"), Color("#f28ca6"), Color("#a9c9ff")]
 
 
-static func add_to(parent: Node3D, is_soft: bool, stage: int = 0, features: Variant = null) -> void:
+static func add_to(parent: Node3D, is_soft: bool, stage: int = 0, features: Variant = null, fan: Variant = null) -> void:
 	var view := View.new()
 	view.name = "PuckerView"
 	view.soft_look = is_soft
 	parent.add_child(view)
-	view.setup(parent, stage, features)
+	view.setup(parent, stage, features, fan)
+
+
+## The headwall faces south (yaw PI), reversing both horizontal axes.
+static func _headwall_marker(marker: String) -> Vector2:
+	var mark: Vector3 = PuckerProps.MARKERS["headwall"][marker][0]
+	return HEADWALL_AT - Vector2(mark.x, mark.z)
+
+
+static func pipe_at(id: String) -> Vector2:
+	return _headwall_marker(PIPE_MARKERS[id])
+
+
+static func doorway_at() -> Vector2:
+	return _headwall_marker("Doorway")
 
 
 # --- Water, bed and shore -------------------------------------------------------------
@@ -1110,18 +1136,16 @@ static func _bead(is_soft: bool) -> Mesh:
 	return out
 
 
-static func _flowers(is_soft: bool, rng: RandomNumberGenerator, petals: Color) -> MeshInstance3D:
-	var pieces: Array[Array] = []
+static func _flowers(pieces: Array[Array], at: Vector3, is_soft: bool, rng: RandomNumberGenerator, petals: Color) -> void:
 	var bead: Mesh = _bead(is_soft)
 	for i: int in 7:
 		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * 0.5 * sqrt(rng.randf())
 		var high: float = rng.randf_range(0.22, 0.4)
-		pieces.append([_rod(is_soft, 0.05, high), _at(Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
+		pieces.append([_rod(is_soft, 0.05, high), _at(at + Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
 		for petal: int in 5 if is_soft else 4:
 			var way: Vector2 = Vector2.from_angle(TAU * petal / (5.0 if is_soft else 4.0) + (i if is_soft else 0)) * 0.085
-			pieces.append([bead, _at(Vector3(off.x + way.x, high + 0.01, off.y + way.y), Vector3(0.13, 0.05, 0.1), -way.angle()), petals])
-		pieces.append([bead, _at(Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
-	return _joined(pieces)
+			pieces.append([bead, _at(at + Vector3(off.x + way.x, high + 0.01, off.y + way.y), Vector3(0.13, 0.05, 0.1), -way.angle()), petals])
+		pieces.append([bead, _at(at + Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
 
 
 ## Lily pads lying on the water round the origin, two of them in bloom.
@@ -1244,6 +1268,9 @@ class View extends Node3D:
 	var _shore_to: Array[Color] = []
 	var _hut: PuckerProps = null
 	var _headwall: PuckerProps = null
+	## Where the headwall's door is going, and whether Fan 9 is blowing.
+	var _door_to: float = 0.0
+	var _fan_runs: bool = true
 	var _board_label: Label3D = null
 	var _volume_label: Label3D = null
 	var _word: Label3D = null
@@ -1266,12 +1293,16 @@ class View extends Node3D:
 	var _look_left_s: float = 0.0
 	## The way Odile is to face, as of her last look round.
 	var _facing: float = PI
+	var _visitor: bool = true
+	var _wave_s: float = 0.0
+	var _wave_wait_s: float = 0.0
+	var _seated: Dictionary[Node3D, Transform3D] = {}
 	var _raft_s: float = -1.0
 	var _raft_from := Vector3.ZERO
 	var _raft_to := Vector3.ZERO
 
 
-	func setup(parent: Node3D, stage: int, features: Variant = null) -> void:
+	func setup(parent: Node3D, stage: int, features: Variant = null, fan: Variant = null) -> void:
 		var bed: ArrayMesh = PuckerLook._bed()
 		_bed_mat = bed.surface_get_material(0) as StandardMaterial3D
 		RiverLook._drawn(parent, bed, "PuckerBed")
@@ -1290,7 +1321,7 @@ class View extends Node3D:
 		_stage_root = Node3D.new()
 		_stage_root.name = "PuckerStageProps"
 		parent.add_child(_stage_root)
-		set_stage(stage, false, features)
+		set_stage(stage, false, features, fan)
 
 
 	# --- What is always there ---
@@ -1397,13 +1428,29 @@ class View extends Node3D:
 		board.get_node("Words").add_child(PuckerLook._painted(PuckerCase.line("sign_words").replace(". ", ".\n"), PuckerProps.BOARDS["Words"]))
 		_headwall = _stand(beach, "headwall", HEADWALL_AT, PI)
 		_headwall.name = "NorthDrainHeadwall"
+		# A number on each pipe. The door has none: it would give the answer away.
+		for id: String in PIPE_MARKERS:
+			var mouth: Node3D = _headwall.get_node(PIPE_MARKERS[id])
+			var plate: MeshInstance3D = _slab(Vector3(0.22, 0.18, 0.03), mouth.position + Vector3(0.0, 0.375, 0.04), Color("#f3e4c0"))
+			plate.name = "DrainPlate" + id
+			_headwall.add_child(plate)
+			var number: Label3D = PuckerLook._painted(SP811.integer(int(id)), Vector2(0.20, 0.16))
+			number.position.z = -0.018
+			number.rotation.y = PI
+			plate.add_child(number)
 
 		odile = NpcFigure.make(PuckerCase.NPC)
 		odile.name = "Odile"
 		odile.position = chair.transform * (chair.get_node("Seat") as Node3D).position
 		odile.rotation.y = PI
 		beach.add_child(odile)
-		odile.act("sit", true)
+		odile.act(FigurePoses.SIT, true)
+		# WHISTLE and WAVE use the upper body. Keep her hips, knees and feet on the chair.
+		_seated[odile._body] = odile._body.transform
+		for leg: Node3D in odile._legs:
+			_seated[leg] = leg.transform
+			for shin: Node3D in leg.find_children("Shin*", "Node3D", false, false):
+				_seated[shin] = shin.transform
 		for child: Node in odile.get_children():
 			if child is NameTag or child == odile._icon:
 				(child as Node3D).position.y += TAG_LIFT_M
@@ -1449,8 +1496,13 @@ class View extends Node3D:
 
 	# --- Stages ---
 
-	func set_stage(stage: int, animate: bool, features: Variant = null) -> void:
+	## `fan` is PuckerCase.fan_on; left out, the stage alone says.
+	func set_stage(stage: int, animate: bool, features: Variant = null, fan: Variant = null) -> void:
 		stage = clampi(stage, 0, 7)
+		if stage != current_stage:
+			end_wave()
+			_visitor = true
+		_fan_runs = fan if fan is bool else stage < 6
 		var row: Dictionary = PuckerCase.stage_row(stage)
 		var shown: Array = features if features is Array else row.get("features", [])
 		if stage == current_stage:
@@ -1461,6 +1513,7 @@ class View extends Node3D:
 				if is_instance_valid(entry[0]):
 					(entry[0] as Node3D).scale = entry[1]
 			_growing.resize(before_grow)
+			_show_north_drain(shown, animate and is_inside_tree() and not GameSettings.reduced_effects())
 			if not animate:
 				_finish_change()
 			return
@@ -1495,6 +1548,7 @@ class View extends Node3D:
 		if _headwall.mossy and not had_moss:
 			_grow(_headwall.parts["moss"])
 		_show_features(shown)
+		_show_north_drain(shown, play)
 		if play:
 			_old_water.mesh = PuckerLook._sheet_of(soft_look, _from[0], _from[1])
 		var next: Array[Color] = MILK if _white > 0 else _to
@@ -1556,14 +1610,14 @@ class View extends Node3D:
 			_old_water.mesh = null
 		for entry: Array in _growing:
 			if is_instance_valid(entry[0]):
-				(entry[0] as Node3D).scale = (entry[1] as Vector3) * lerpf(START_SCALE, 1.0, much)
+				(entry[0] as Node3D).scale = (entry[2] as Vector3).lerp(entry[1], much)
 		if _blend >= 1.0:
 			_growing.clear()
 
 
 	## `node` comes up from nothing where it stands, with the change that is starting.
-	func _grow(node: Node3D) -> void:
-		_growing.append([node, node.scale])
+	func _grow(node: Node3D, start := Vector3.ONE * START_SCALE) -> void:
+		_growing.append([node, node.scale, node.scale * start])
 
 
 	func _show_features(shown: Array) -> void:
@@ -1770,18 +1824,104 @@ class View extends Node3D:
 			_raise_mesh(holder, PuckerLook._lilies(soft_look, _rng(60 + i)), PuckerLook.on_water(LILIES_AT[i]))
 
 
+	## Fan 9 behind its door, with its shelf, lamp, tag, water gate and the water behind it.
 	func _add_fan(holder: Node3D) -> void:
-		_raise(holder, "fan", PuckerLook.on_ground(FAN_AT), PI, Vector3(1.8, 1.8, 0.9)).running = true
+		var origin: Vector3 = PuckerLook.on_ground(HEADWALL_AT)
+		var fan: PuckerProps = _raise(holder, "fan", origin + Vector3(-FAN_IN.x, FAN_IN.y, -FAN_IN.z), PI)
+		# The spot is scaled, not the prop: the prop grows to full size inside it.
+		(fan.get_parent() as Node3D).scale = Vector3.ONE * FAN_SCALE
+		var tag: Node3D = fan.get_node("Tag")
+		var room: Vector2 = PuckerProps.BOARDS["Tag"]
+		var top: Label3D = PuckerLook._painted(PuckerCase.line("tag_top"), Vector2(room.x, room.y * 0.6))
+		top.name = "TagTop"
+		top.position.y = room.y * 0.18
+		tag.add_child(top)
+		var rest: Label3D = PuckerLook._painted(PuckerCase.line("tag_rest"), Vector2(room.x, room.y * 0.36))
+		rest.name = "TagRest"
+		rest.position.y = -room.y * 0.3
+		tag.add_child(rest)
+		var strike: MeshInstance3D = _slab(Vector3(0.26, 0.022, 0.008), Vector3(0.0, room.y * 0.18, 0.012), Color("#1d1412"))
+		strike.name = "TagStrike"
+		tag.add_child(strike)
+
+		var alcove := Node3D.new()
+		alcove.name = "DrainAlcove"
+		alcove.position = origin
+		alcove.rotation.y = PI
+		holder.add_child(alcove)
+		var shelf: MeshInstance3D = _slab(Vector3(0.80, 0.03, 0.30), Vector3(FAN_IN.x, FAN_IN.y - 0.001, FAN_IN.z), Color("#3e6f6b"))
+		shelf.name = "FanShelf"
+		alcove.add_child(shelf)
+		var block: Mesh = TunnelLook.box(Vector3.ONE)
+		var gate: MeshInstance3D = PuckerLook._joined([
+			[block, PuckerLook._at(Vector3.ZERO, Vector3(0.74, 0.22, 0.04)), Color("#8a6a48")],
+			[block, PuckerLook._at(Vector3(0.0, 0.08, -0.03), Vector3(0.22, 0.024, 0.02)), Color("#33201a")],
+		])
+		gate.name = "DrainGate"
+		alcove.add_child(gate)
+		var sheet := PlaneMesh.new()
+		sheet.size = Vector2(0.80, 0.435)
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color("#14222b")
+		dark.roughness = 0.08
+		var water: MeshInstance3D = TunnelLook.part(sheet, DRAIN_WATER_AT, dark)
+		water.name = "DrainWater"
+		alcove.add_child(water)
+		var bulb: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(0.035), Vector3(1.45, 1.30, 0.15), TunnelLook.glow_mat(PuckerProps.LAMP, 1.6))
+		bulb.name = "DrainBulb"
+		alcove.add_child(bulb)
+		var lamp := OmniLight3D.new()
+		lamp.name = "DrainLamp"
+		lamp.light_color = PuckerProps.LAMP
+		lamp.light_energy = 0.9
+		lamp.omni_range = 1.3
+		lamp.position = Vector3(1.185, 1.26, -0.02)
+		alcove.add_child(lamp)
+
+
+	func _slab(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
+		var finish := StandardMaterial3D.new()
+		finish.albedo_color = color
+		finish.roughness = 0.6
+		return TunnelLook.part(TunnelLook.box(size), at, finish)
+
+
+	## The door, the blades and the gate. Not `moving`, they are at their end at once.
+	func _show_north_drain(shown: Array, moving: bool) -> void:
+		_door_to = 1.0 if "fan" in shown else 0.0
+		if not moving:
+			_headwall.open = _door_to
+		var holder: Node3D = _features.get("fan")
+		if holder == null:
+			return
+		var fan: PuckerProps = holder.get_node("FanSpot").get_child(0) as PuckerProps
+		var shut: bool = not _fan_runs and current_stage >= 6
+		if shut or (not _fan_runs and not moving):
+			fan.halt()
+		else:
+			fan.running = _fan_runs
+		(holder.get_node("DrainAlcove/DrainGate") as Node3D).position = GATE_SHUT if shut else GATE_UP
+		(holder.get_node("DrainAlcove/DrainWater") as Node3D).visible = shut
+		(fan.get_node("Tag/TagStrike") as Node3D).visible = shut
 
 
 	func _add_flowers(holder: Node3D) -> void:
+		# One draw for all eleven patches. Grow up from the ground, keeping each root in place.
+		var pieces: Array[Array] = []
 		for i: int in FLOWERS_DEG.size():
-			_raise_mesh(holder, PuckerLook._flowers(soft_look, _rng(80 + i), PETALS[i % PETALS.size()]), PuckerLook.on_ground(PuckerLook._flowers_at(i)))
+			var at := PuckerLook.on_ground(PuckerLook._flowers_at(i))
+			PuckerLook._flowers(pieces, at, soft_look, _rng(80 + i), PETALS[i % PETALS.size()])
+		var flowers := PuckerLook._joined(pieces)
+		holder.add_child(flowers)
+		_grow(flowers, Vector3(1.0, START_SCALE, 1.0))
 
 
 	## From the shore out over deep water, on piles that reach the bed.
 	func _add_dock(holder: Node3D) -> void:
 		_raise(holder, "dock", PuckerLook.on_water(DOCK_AT, DOCK_UP_M), -PI * 0.5, Vector3(1.7, 1.2, 6.1))
+		# Carried down with the dock. The lower rim rests in the sand.
+		var ring := _raise(holder, "float_ring", PuckerLook.on_ground(RING_AT) - Vector3.UP * 0.045, 0.0)
+		ring.rotation = Vector3(-0.11, 0.0, -0.08)
 		var pieces: Array[Array] = []
 		for x: float in [-0.5, 2.4]:
 			for z: float in [-0.65, 0.65]:
@@ -1807,6 +1947,8 @@ class View extends Node3D:
 		if _blend < 1.0:
 			_blend = minf(1.0, _blend + delta / CHANGE_S) if not GameSettings.reduced_effects() else 1.0
 			_show_change()
+		if _headwall.open != _door_to:
+			_headwall.open = _door_to if GameSettings.reduced_effects() else move_toward(_headwall.open, _door_to, delta / DOOR_S)
 		if _raft_s >= 0.0:
 			_tick_raft(delta)
 		if not GameSettings.reduced_effects():
@@ -1871,13 +2013,45 @@ class View extends Node3D:
 		who.rotation.y = atan2(-way.x, -way.y)
 
 
+	func seated_gesture(pose: String) -> void:
+		odile.set_process(false)
+		odile.act(pose, true)
+		_hold_seat()
+
+
+	func _hold_seat() -> void:
+		for joint: Node3D in _seated:
+			joint.transform = _seated[joint]
+
+
+	func end_wave() -> void:
+		if _wave_s > 0.0:
+			_wave_s = 0.0
+			odile.act(FigurePoses.SIT, true)
+			odile.set_process(true)
+
+
 	## She stays in her chair, so she turns only a little.
 	func _turn_odile(delta: float) -> void:
+		_wave_wait_s = maxf(0.0, _wave_wait_s - delta)
+		if _wave_s > 0.0:
+			if delta >= _wave_s:
+				end_wave()
+			else:
+				_wave_s -= delta
+				odile.advance(delta)
+				_hold_seat()
 		_look_left_s -= delta
 		if _look_left_s <= 0.0:
 			_look_left_s = ClaimPatch.LOOK_EVERY_S
 			_facing = PI
 			var near: Variant = ClaimPatch.nearest_player(PuckerCase.ODILE_AT)
+			var here: bool = near is Vector3 and Vector2(near.x, near.z).distance_to(CHAIR_AT) < WAVE_M
+			if current_stage == 7 and here and not _visitor and _wave_wait_s <= 0.0 and not has_node("OpeningDay"):
+				_wave_s = WAVE_S
+				_wave_wait_s = WAVE_WAIT_S
+				seated_gesture(FigurePoses.WAVE)
+			_visitor = here
 			if near is Vector3:
 				var to: Vector3 = (near as Vector3) - odile.position
 				_facing += clampf(angle_difference(PI, atan2(-to.x, -to.z)), -TURN_MOST, TURN_MOST)

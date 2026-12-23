@@ -42,6 +42,7 @@ func _check_screen() -> String:
 		problems.append("Unknown character opened.")
 	var saved_areas := CoopWalkers.in_area
 	var saved_out: Dictionary = CoopWalkers.out.duplicate(true)
+	var saved_elevator: Dictionary = GameState.elevator_state
 	CoopWalkers.in_area = {}
 	if ConversationUI.open_for(holder, "tibby") or GameState.talk_to_npc("tibby") != MaybeCase.WALK_IN:
 		problems.append("Talked to Tibby outside the shed.")
@@ -69,6 +70,12 @@ func _check_screen() -> String:
 		if id in Hullabaloo.PEOPLE:  # they are only met in their own town (slice 427)
 			GameState.shuttle_trips[GameState.local_player_id] = { "moon": Shuttle.HULLABALOO, "ends_at": GameClock.elapsed_days + 0.25 }
 			GameState.player_places[GameState.local_player_id] = [Shuttle.HULLABALOO, 0]
+		if id in ElevatorTalk.PLACES:  # They are met in the elevator's lobby and on its Floor 2 (slice 539).
+			GameState.elevator_state = ElevatorCase.clean()
+			GameState.elevator_state.stage = "running"
+			GameState.elevator_state.stops = ElevatorCase.STOPS.duplicate()
+			var by_them: Vector3 = ElevatorTalk.talk_spot(ElevatorTalk.PLACES[id])
+			CoopWalkers.in_area[GameState.local_player_id] = {"area": ElevatorTalk.PLACES[id]["area"], "pose": [by_them.x, by_them.y, by_them.z, 0.0, 0.0]}
 		var opened: bool = ConversationUI.open_for(holder, id)
 		if id in Hullabaloo.PEOPLE:
 			GameState.shuttle_trips.erase(GameState.local_player_id)
@@ -153,6 +160,7 @@ func _check_screen() -> String:
 			problems.append("Cancel did not close and restore input.")
 	CoopWalkers.in_area = saved_areas
 	CoopWalkers.out = saved_out
+	GameState.elevator_state = saved_elevator
 	# A departed Kestrel closes the screen without a key press.
 	ConversationUI.open_for(holder, "kestrel")
 	GameClock.elapsed_days += 1.0

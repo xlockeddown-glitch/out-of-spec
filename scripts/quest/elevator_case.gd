@@ -26,7 +26,9 @@ const UPWARD: Array[String] = ["f1", "f3", "f2", "f4", "f5"]
 const SWAP_AT: String = "f2"
 
 const KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
-	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates"]
+	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops", "wrong"]
+## The floors whose plate was read, and the lobby once Merritt was told.
+const STOPS: Array[String] = ["f1", "f2", "f3", "f4", "f5", "lobby"]
 const CAR_KEYS: Array[String] = ["from", "to", "left"]
 const READING_KEYS: Array[String] = ["place", "meter", "port", "pa", "at", "by"]
 const MAX_DAY: int = 1000000
@@ -35,6 +37,7 @@ const MAX_READINGS: int = 40
 const MAX_ID: int = 64
 const MAX_MISS: int = 1000000
 const MAX_WEIGHTS: int = 2000
+const MOST_M: int = 9999
 const PLATE_KG: int = 50
 const PORT_PA := Vector2i(400, 1100)
 const ROOM_PA := Vector2i(60000, 80000)
@@ -67,8 +70,20 @@ static func clean() -> Dictionary:
 	return {
 		"stage": "", "car": { "from": LOBBY, "to": LOBBY, "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
-		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [],
+		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [], "wrong": {},
 	}
+
+
+## Books saved before `stops` or `wrong` get empty ones.
+static func filled(state: Dictionary) -> Dictionary:
+	if state.has("stops") and state.has("wrong"):
+		return state
+	var out: Dictionary = state.duplicate()
+	if not out.has("stops"):
+		out["stops"] = []
+	if not out.has("wrong"):
+		out["wrong"] = {}
+	return out
 
 
 static func minute_at(days: float) -> int:
@@ -407,7 +422,8 @@ static func _each_once(raw: Variant, known: Array[String]) -> bool:
 ## Why a saved elevator_state can't be loaded, or "". It can't see the save's clock (the farm is
 ## looked at first), so times still to come are left to mend().
 static func problem(raw: Variant) -> String:
-	if not _has_only(raw, KEYS):
+	# Exactly the keys of today, or without `wrong`, or without `stops` too; nothing between.
+	if not _has_only(raw, KEYS) and not _has_only(raw, KEYS.slice(0, -1)) and not _has_only(raw, KEYS.slice(0, -2)):
 		return "'elevator_state' must be a dictionary with exactly its own keys."
 	var state: Dictionary = raw
 	if not _one_of(state["stage"], ORDER):
@@ -447,8 +463,21 @@ static func problem(raw: Variant) -> String:
 		return "'elevator_state' has a bad molt day."
 	if not _each_once(state["seen"], CLUES) or not _each_once(state["plates"], PLACES):
 		return "'elevator_state' has an unknown clue or plate, or one twice."
+	var stops: Variant = state.get("stops", [])
+	if not _each_once(stops, STOPS) or (LOBBY in stops and (stops as Array).size() != STOPS.size()):
+		return "'elevator_state' has a stop that can't be, or one twice."
 	if not _int_in(state["miss"], 0, MAX_MISS):
 		return "'elevator_state' has a bad count of misses."
+	var wrong: Variant = state.get("wrong", {})
+	if not wrong is Dictionary:
+		return "'elevator_state' has a 'wrong' that is not a dictionary."
+	var wrong_dict: Dictionary = wrong
+	if not wrong_dict.is_empty():
+		if not _has_only(wrong_dict, FLOORS):
+			return "'elevator_state' has a 'wrong' with the wrong floors."
+		for place: String in FLOORS:
+			if not _int_in(wrong_dict[place], 0, MOST_M):
+				return "'elevator_state' has a bad height in 'wrong'."
 	return _reach_problem(state)
 
 
@@ -469,6 +498,8 @@ static func _reach_problem(state: Dictionary) -> String:
 	var measured: bool = at >= ORDER.find("measured")
 	if at < ORDER.find("running") and (state.car.from != LOBBY or state.car.to != LOBBY):
 		return "'elevator_state' has the car away from the lobby before it runs."
+	if at < ORDER.find("running") and not (state.get("stops", []) as Array).is_empty():
+		return "'elevator_state' has ridden the car before it runs."
 	if at >= ORDER.find("running") and state["weights"] != WEIGHT_RIGHT:
 		return "'elevator_state' runs with the wrong weights."
 	if measured and not state["matched"]:
@@ -477,6 +508,8 @@ static func _reach_problem(state: Dictionary) -> String:
 		return "'elevator_state' has a recorder with no barometer."
 	if state["front_from"] >= 0 and state["stage"] != "ordered":
 		return "'elevator_state' has a dust front at the wrong time."
+	if not (state.get("wrong", {}) as Dictionary).is_empty() and state["stage"] != "ordered":
+		return "'elevator_state' has 'wrong' at the wrong stage."
 	if measured:
 		if not _has_only(state["sheet"], FLOORS):
 			return "'elevator_state' has no full sheet."
@@ -522,6 +555,9 @@ static func mend(farm: Node) -> bool:
 		changed = true
 	if state["molt_day"] > GameClock.get_day_index():
 		state["molt_day"] = GameClock.get_day_index()
+		changed = true
+	if state["second_at"] not in ["", LOBBY]:
+		state["second_at"] = LOBBY
 		changed = true
 	if changed:
 		farm.elevator_changed.emit()

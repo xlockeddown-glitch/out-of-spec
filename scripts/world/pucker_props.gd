@@ -141,6 +141,13 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+## Stops at once, with no run-down: for a state that was already so.
+func halt() -> void:
+	running = false
+	_pace = 0.0
+	set_process(false)
+
+
 ## Turns what turns. It gathers pace and runs down softly; with reduced effects it stands still.
 func advance(delta: float) -> void:
 	if not SPINS.has(id):

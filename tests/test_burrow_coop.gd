@@ -5,6 +5,8 @@ const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
 const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const CURLY: String = "curlyhair"
 const SoilTest = preload("res://tests/test_burrow_soil.gd")
+const BookTest = preload("res://tests/test_burrow_book.gd")
+const PaperTest = preload("res://tests/test_burrow_paper.gd")
 
 var _later: int = 0
 var _host_end: Node
@@ -127,11 +129,16 @@ func _refill() -> void:
 		link["tokens"] = float(SessionScript.BURST)
 
 
+## A request on a refilled link.
+func _send(end: Node, action: StringName, args: Array) -> Array:
+	_refill()
+	return _request(end, action, args)
+
+
 func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
 	var held: bool = FarmCommands.guest
 	FarmCommands.guest = end != _host_end
-	_refill()
-	var got: Array = _request(end, action, args)
+	var got: Array = _send(end, action, args)
 	FarmCommands.guest = held
 	return got[0] if _both(func() -> bool: return not got.is_empty()) else null
 
@@ -202,9 +209,8 @@ func test_the_same_wrong_bed_twice_at_once_costs_one_hour() -> String:
 		for press: Array in [[guest, other, ["curlyhair", 5, 0, 24], same], [guest, guest, ["mexican_redknee", 5, 0, 25], FarmCommands.WAITING_TEXT]]:
 			var before: float = GameClock.elapsed_days
 			FarmCommands.guest = true
-			_refill()
-			var one: Array = _request(press[0], &"burrow_bed", press[2])
-			var two: Array = _request(press[1], &"burrow_bed", press[2])
+			var one: Array = _send(press[0], &"burrow_bed", press[2])
+			var two: Array = _send(press[1], &"burrow_bed", press[2])
 			FarmCommands.guest = false
 			if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
 				return "An answer is missing: %s, %s." % [one, two]
@@ -285,6 +291,93 @@ func test_two_guests_on_one_lead_at_once() -> String:
 			elif not _refused(one[0], "probe/changed") or not two[0]["ok"] or records.keys() != ["30"] or not probes[0].is_empty():
 				return "After the read the move is refused: %s" % said
 		return "" if _sent(farm, guest.commands.state) and _sent(farm, other.commands.state) else "Both guests should have the host's book.")
+
+
+## Slice 512: the rack and the bays hold every sling once between them.
+func test_two_friends_and_a_sale_never_count_a_sling_twice() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var other: Node = _join()
+		if other == null:
+			return "The second guest did not join: %s" % [_stopped]
+		CoopSession.players.assign(_host_end.players)
+		farm.burrow_end_state = SoilTest.new()._book("beds")
+		for end: Node in [guest, other]:
+			if not _enter(end):
+				return "Setup: both guests must get in."
+			_go(end, "bays")
+		farm.pairing_state["slings"] = { CURLY: 8 }
+
+		FarmCommands.guest = true
+		var one: Array = _send(guest, &"burrow_settle", [CURLY, 3])
+		var two: Array = _send(other, &"burrow_settle", [CURLY, 3])
+		FarmCommands.guest = false
+		if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+			return "An answer is missing: %s, %s." % [one, two]
+		var moved: Array = [one[0], two[0]].filter(func(answer: Variant) -> bool: return answer is Dictionary and answer.get("ok", false))
+		if moved.size() != 1 or not (_refused(one[0], "home/occupied") or _refused(two[0], "home/occupied")) \
+				or farm.pairing_state["slings"] != { CURLY: 5 } or farm.burrow_end_state["homes"][CURLY]["count"] != 3:
+			return "One group moves and the rack goes down once: %s, %s, %s." % [one, two, farm.pairing_state["slings"]]
+		# The host is with Kestrel. Try the sale on either side of receiving the guest's request.
+		farm.player_places[_id(_host_end)] = [ZonePresence.DOME, 0]
+		for sale_first: bool in [true, false]:
+			farm.burrow_end_state = SoilTest.new()._book("beds")
+			farm.pairing_state["slings"] = { CURLY: 8 }
+			var sold: int = farm.burrow_end_state["sold"]
+
+			FarmCommands.guest = true
+			var asked: Array = _send(guest, &"burrow_settle", [CURLY, 3])
+			FarmCommands.guest = false
+			if not sale_first and not _both(func() -> bool: return not asked.is_empty()):
+				return "No answer."
+			var sale: Array = _send(_host_end, &"sell_slings", [])
+			if sale != [""]:
+				return "Setup: the sale must go through: %s." % [sale]
+			if not _both(func() -> bool: return not asked.is_empty()):
+				return "No answer."
+			var homed: int = farm.burrow_end_state["homes"].get(CURLY, {}).get("count", 0)
+			if Pairing.sling_count(farm) + homed + farm.burrow_end_state["sold"] - sold != 8 or homed != (0 if sale_first else 3):
+				return "A sling was counted twice (sale first %s): %d homed, %s." % [sale_first, homed, farm.burrow_end_state]
+		return "")
+
+
+func test_a_guest_starts_a_walk_and_a_late_guest_sees_it_halfway() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		farm.burrow_end_state = SoilTest.new()._book("beds")
+		if not _enter(guest):
+			return "Setup: the guest must get in."
+		_go(guest, "bays")
+		farm.pairing_state["slings"] = { CURLY: 4 }
+		var settled: Variant = _ask(guest, &"burrow_settle", [CURLY, 4])
+		if not (settled is Dictionary and settled.get("ok", false)) or farm.action_xp("burrow_home", _id(guest)) != 25:
+			return "The guest should settle a group and earn the XP: %s." % [settled]
+		if not _sent(farm, copy) or not copy.pairing_state["slings"].is_empty():
+			return "The guest should see both the home and the empty rack."
+		var day: int = GameClock.get_day_index() + 1
+		var dusk: bool = false
+		for quarter: int in 96:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, quarter / 4.0 + 0.05)
+			if SpiderHabits.part_now(CURLY) == SpiderHabits.Part.DUSK:
+				dusk = true
+				break
+		if not dusk:
+			return "No dusk."
+		var walked: Variant = _ask(guest, &"burrow_walk", [CURLY, false])
+		if not (walked is Dictionary and walked.get("ok", false)) or farm.burrow_end_stage != "walkout" or not _sent(farm, copy):
+			return "The host should see the walk the guest began: %s, %s." % [walked, farm.burrow_end_state]
+		GameClock.elapsed_days += BurrowHomes.WALK_H / 2.0 / GameClock.HOURS_PER_DAY
+		var late: Node = _join()
+		if late == null:
+			return "The late guest did not join: %s" % [_stopped]
+		var home: Dictionary = (late.commands.state as GameStateScript).burrow_end_state["homes"].get(CURLY, {})
+		var host_home: Dictionary = farm.burrow_end_state["homes"][CURLY]
+		if home != host_home or absf(BurrowHomes.progress(home) - 0.5) > 0.001:
+			return "The late guest's line is elsewhere: %s, %s." % [home, host_home]
+		for index: int in home["count"]:
+			var here: Dictionary = BurrowHomes.walk_at(index, home["count"], BurrowHomes.progress(home))
+			if here != BurrowHomes.walk_at(index, host_home["count"], BurrowHomes.progress(host_home)):
+				return "The late guest sees spider %d in a different place." % index
+		return "")
 
 
 func test_a_guest_in_the_wrong_place_is_refused() -> String:
@@ -377,7 +470,7 @@ func test_the_book_and_the_letter_reach_every_guest() -> String:
 			return "The guest's own dawn wrote something: %s." % copy.burrow_end_state
 		GameClock.elapsed_days = float(day - 1)
 		farm._on_day_started(day)
-		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {} }:
+		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0 }:
 			return "Setup: the host's letter must come: %s." % farm.burrow_end_state
 		if not _sent(farm, copy) or told.size() != 3 or copy.burrow_end_stage != "letter":
 			return "The letter did not reach the guest, told once: %s, told %d." % [copy.burrow_end_state, told.size()]
@@ -454,4 +547,132 @@ func test_the_lamp_and_door_work_over_the_wire() -> String:
 		_say(late, WalkArea.get_area(BurrowEnd.ID).spawn_cell)
 		if not (late_ans is Dictionary and late_ans.get("ok", false)) or not _inside(late):
 			return "The late guest could not enter: %s" % [late_ans]
+		return "")
+
+
+func test_two_guests_fill_one_card_and_count_two_bays_over_the_wire() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var other: Node = _join()
+		if other == null:
+			return "The second guest did not join: %s." % [_stopped]
+		CoopSession.players.assign(_host_end.players)
+		var day: int = GameClock.get_day_index()
+		var book: Dictionary = BookTest.new()._book()
+		book["homes"][BookTest.OTHER] = { "count": 4, "day": 1, "walk": 2.5 }
+		farm.burrow_end_state = book
+		farm.pairing_state["slings"] = { CURLY: 12 }
+		BurrowCase.dawn(farm, day)
+		var credits: int = farm.credits
+		for end: Node in [guest, other]:
+			if not _enter(end) or not _sent(farm, end.commands.state):
+				return "Both guests should be inside with the card."
+			_go(end, "cards")
+		FarmCommands.guest = true
+		var one: Array = _send(guest, &"burrow_order", [1, CURLY])
+		var two: Array = _send(other, &"burrow_order", [1, CURLY])
+		FarmCommands.guest = false
+		if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+			return "A keeper's reply did not arrive."
+		var said: Array = [WellUI.said_by(one[0]), WellUI.said_by(two[0])]
+		if not one[0]["ok"] or not two[0]["ok"] or BurrowCase.line("order/already") not in said \
+				or BurrowCase.line("order/done") % 72 not in said or book["order"]["filled"] != day \
+				or farm.credits != credits + 72 or book["sold"] != 6 or farm.pairing_state["slings"] != { CURLY: 6 }:
+			return "One sale and two replies: %s, %s." % [said, book]
+		for end: Node in [guest, other]:
+			if not _sent(farm, end.commands.state) or end.commands.state.credits != farm.credits \
+					or end.commands.state.pairing_state["slings"] != { CURLY: 6 }:
+				return "The sale must reach both friends."
+			_go(end, "bays")
+		var curly: int = BurrowBook.at_home(CURLY, 6, day)
+		var knee: int = BurrowBook.at_home(BookTest.OTHER, 4, day)
+		FarmCommands.guest = true
+		one = _send(guest, &"burrow_round", [CURLY, day, BurrowBook.at_home(CURLY, 6, day)])
+		two = _send(other, &"burrow_round", [BookTest.OTHER, day, BurrowBook.at_home(BookTest.OTHER, 4, day)])
+		FarmCommands.guest = false
+		if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+			return "A count reply did not arrive."
+		if not one[0]["ok"] or not two[0]["ok"] or book["rounds"] != { CURLY: [{ "day": day, "seen": curly }],
+				BookTest.OTHER: [{ "day": day, "seen": knee }] }:
+			return "Two friends count independently: %s, %s, %s." % [one, two, book]
+		if not _sent(farm, guest.commands.state) or not _sent(farm, other.commands.state):
+			return "A friend's count did not arrive."
+		var late: Node = _join()
+		if late == null or late.commands.state.burrow_end_state != book or late.commands.state.credits != credits + 72 \
+				or late.commands.state.pairing_state["slings"] != { CURLY: 6 }:
+			return "The late guest needs the counts, filled card, credits and rack."
+		return "")
+
+
+func test_two_guests_sign_at_once_and_it_is_written_once() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var other: Node = _join()
+		if other == null:
+			return "The second guest did not join: %s." % [_stopped]
+		CoopSession.players.assign(_host_end.players)
+		farm.burrow_end_state = PaperTest.new()._ready_book()
+		farm.burrow_end_state["order"] = {}
+		PaperTest.new()._trust(farm)
+		farm.burrow_end_changed.emit()
+		farm.credibility_changed.emit(farm.credibility)
+		var people: int = farm.players_present().size()
+		for end: Node in [guest, other]:
+			if not _enter(end) or not _sent(farm, end.commands.state):
+				return "Both guests should be inside."
+			_go(end, "cards")
+			if not _both(func() -> bool: return BurrowPaper.missing(end.commands.state).is_empty()):
+				return "A guest's own copy should show nothing missing: %s." % [BurrowPaper.missing(end.commands.state)]
+		var before: Dictionary = farm.burrow_end_state.duplicate(true)
+		var told: Array[int] = []
+		farm.burrow_end_changed.connect(func() -> void: told.append(1))
+		if people != 3 or not _refused(_ask(guest, &"burrow_sign", [people - 1]), "paper/people") \
+				or farm.burrow_end_state != before or not told.is_empty():
+			return "A number of names from before the other guest came is refused free."
+		FarmCommands.guest = true
+		var one: Array = _send(guest, &"burrow_sign", [people])
+		var two: Array = _send(other, &"burrow_sign", [people])
+		FarmCommands.guest = false
+		if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+			return "An answer did not arrive."
+		var said: Array = [WellUI.said_by(one[0]), WellUI.said_by(two[0])]
+		before["signed"] = GameClock.get_day_index()
+		if not one[0]["ok"] or not two[0]["ok"] or BurrowCase.line("paper/done") not in said \
+				or BurrowCase.line("paper/already") not in said or told.size() != 1 or farm.burrow_end_state != before:
+			return "Signed once, with two answers: %s, told %d, %s." % [said, told.size(), farm.burrow_end_state]
+		for end: Node in [guest, other]:
+			if not _sent(farm, end.commands.state) or end.commands.state.burrow_end_state != before:
+				return "The signing must reach both friends."
+		var late: Node = _join()
+		if late == null or late.commands.state.burrow_end_state != before:
+			return "The late guest should see it signed."
+		var frames: Array = CertificateWall.earned_from(late.commands.state).filter(func(row: Dictionary) -> bool: return row["id"] == "dealer_agreement")
+		return "" if frames.size() == 1 else "The late guest's wall should hold the frame once: %s." % [frames])
+
+
+func test_an_order_and_kestrel_sell_only_the_rack_in_either_order() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		farm.burrow_end_state = BookTest.new()._book()
+		if not _enter(guest):
+			return "The guest could not get in."
+		_go(guest, "cards")
+		farm.player_places[_id(_host_end)] = [ZonePresence.DOME, 0]
+		for kestrel_first: bool in [true, false]:
+			var day: int = GameClock.get_day_index()
+			var credits: int = farm.credits
+			farm.burrow_end_state = BookTest.new()._book()
+			farm.pairing_state["slings"] = { CURLY: 8 }
+			BurrowCase.dawn(farm, day)
+			FarmCommands.guest = true
+			var answer: Array = _send(guest, &"burrow_order", [1, CURLY])
+			FarmCommands.guest = false
+			if not kestrel_first and not _both(func() -> bool: return not answer.is_empty()):
+				return "The order did not arrive before Kestrel."
+			if _send(_host_end, &"sell_slings", []) != [""]:
+				return "Kestrel should have eight or two to take."
+			if not _both(func() -> bool: return not answer.is_empty()):
+				return "The guest got no answer."
+			var book: Dictionary = farm.burrow_end_state
+			if answer[0]["ok"] == kestrel_first or (kestrel_first and not _refused(answer[0], "order/short")) \
+					or book["order"]["filled"] != (0 if kestrel_first else day) or book["sold"] != 8 \
+					or farm.credits != credits + 96 or Pairing.sling_count(farm) != 0:
+				return "Only eight young in all (Kestrel first %s): %s, %s." % [kestrel_first, answer, book]
 		return "")

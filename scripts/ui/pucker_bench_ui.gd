@@ -45,6 +45,8 @@ var _page: String = ""
 var _chosen: Dictionary[String, Array] = {}
 ## Nothing picked since my paid miss. Send waits for a pick: no bottles at all is an answer too.
 var _starting_over: bool = false
+## The host has just refused, free: the next press on a card or the drop leaves its words up.
+var _just_refused: bool = false
 ## The jar page: the drops dripped so far live only here.
 var _jar_data: Dictionary = {}
 var _taps: int = 0
@@ -167,11 +169,11 @@ func _changed() -> void:
 		_refresh()
 
 
-## `missed`: my own answer here was wrong and cost its hour, so the page starts over.
-func _refresh(missed: bool = false) -> void:
+## `pressed`: the station_key of the button that asked. `missed`: my own answer here was wrong and
+## cost its hour, so the page starts over.
+func _refresh(pressed: String = "", missed: bool = false) -> void:
 	if _closing or not is_inside_tree():
 		return
-	var fresh: bool = _shown != "" and _shown != str(GameState.pucker_state)
 	_shown = str(GameState.pucker_state)
 	var view: Dictionary = PuckerCase.view(GameState.pucker_state)
 	# The view knows only the state: the next page may belong to a quest that isn't open yet.
@@ -186,14 +188,14 @@ func _refresh(missed: bool = false) -> void:
 		_chosen.clear()
 		_starting_over = missed and not turned
 	if turned:
+		_just_refused = false
 		_taps = 0
 		_message.text = ""
-	if fresh and _message.text == "" and view.hint != "" and PuckerCase.miss_costs_time(str(GameState.pucker_state.get("miss", ""))):
-		_message.text = PlayerText.glue(line("bench_took"))
 	_title.text = PlayerText.glue(view.title)
 	var focused := get_viewport().gui_get_focus_owner()
-	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
-	var index := _stops.find(focused)
+	var key: String = pressed
+	if key == "" and focused != null:
+		key = focused.get_meta(&"station_key", "")
 	var scrolled: int = _side.scroll_vertical
 	_let_go()
 	_drop = null
@@ -208,11 +210,10 @@ func _refresh(missed: bool = false) -> void:
 	_side.add_child(page)
 	_readings(_half(page), view)
 	_questions(_half(page), view)
-	var target: Button = _close
-	if focused != _close and not _stops.is_empty():
-		# A new page starts at its first choice, which never answers it alone: a press meant for the
-		# page before must not land on the right one. After a paid miss it starts there again.
-		target = _stops[0 if starts else clampi(index, 0, _stops.size() - 1)]
+	# A new page starts at its first choice, which never answers it alone: a press meant for the
+	# page before must not land on the right one. After a paid miss it starts there again. Never a
+	# neighbor by index, and never Close.
+	var target: Button = _stops[0] if not _stops.is_empty() else _close
 	for button: Button in _stops:
 		if not starts and button.get_meta(&"station_key", "") == key:
 			target = button
@@ -369,7 +370,7 @@ func _jar(parent: Control, jar: Dictionary) -> void:
 	_drop.button_up.connect(_let_go)
 	_drop.focus_exited.connect(_let_go)
 	_button(card, "fresh", line("jar_fresh"), _fresh_jar)
-	_button(card, "end", line("jar_end"), _end_jar)
+	_button(card, "end", jar.send, _end_jar)
 	_show_jar()
 
 
@@ -384,7 +385,7 @@ func _reading() -> float:
 
 func _show_jar() -> void:
 	_tube_text.text = PlayerText.glue(line("jar_tube").format({"ml": SP811.number(_reading(), 2)}))
-	_ph_text.text = PlayerText.glue(line("jar_ph").format({"ph": SP811.number(PuckerCase.jar_ph(_used_ml()), 1)}))
+	_ph_text.text = PlayerText.glue(line("jar_ph").format({"ph": SP811.number(PuckerCase.jar_ph(_used_ml(), _jar_data.curve), 1)}))
 	_glass.queue_redraw()
 
 
@@ -392,7 +393,9 @@ func _drip() -> void:
 	if _busy or _closing:
 		return
 	_taps = mini(_taps + 1, roundi(float(_jar_data.most) / float(_jar_data.step)))
-	_message.text = ""
+	if not _just_refused:
+		_message.text = ""
+	_just_refused = false
 	_show_jar()
 
 
@@ -409,7 +412,7 @@ func _end_jar() -> void:
 	if _busy or _closing or PuckerCase.view(GameState.pucker_state).page != _page:
 		return
 	_let_go()
-	_ask(FarmCommands.request.bind(&"pucker_do", [_jar_data.job, "%.1f" % _reading()]))
+	_ask("end", FarmCommands.request.bind(&"pucker_do", [_jar_data.job, "%.1f" % _reading()]))
 
 
 func _hold() -> void:
@@ -455,7 +458,7 @@ func _draw_glass(glass: Control) -> void:
 		glass.draw_line(Vector2(tube.end.x, y), Vector2(tube.end.x + (16.0 if ml % 5 == 0 else 8.0), y), NAVY, 1.5)
 	glass.draw_line(Vector2(mid, tube.end.y), Vector2(mid, tube.end.y + 14.0), NAVY, 4.0)
 	var jar := Rect2(mid - 55.0, tube.end.y + 18.0, 110.0, GLASS_H - tube.end.y - 22.0)
-	glass.draw_rect(Rect2(jar.position.x, jar.position.y + 14.0, jar.size.x, jar.size.y - 14.0), _ph_color(PuckerCase.jar_ph(_used_ml())))
+	glass.draw_rect(Rect2(jar.position.x, jar.position.y + 14.0, jar.size.x, jar.size.y - 14.0), _ph_color(PuckerCase.jar_ph(_used_ml(), _jar_data.curve)))
 	glass.draw_rect(jar, NAVY, false, 2.5)
 
 
@@ -474,8 +477,10 @@ func _pick(pick: Dictionary, id: String) -> void:
 	else:
 		now.append(id)
 	_chosen[pick.id] = now
+	if not _starting_over and not _just_refused:
+		_message.text = ""
 	_starting_over = false
-	_message.text = ""
+	_just_refused = false
 	_refresh()
 
 
@@ -485,7 +490,7 @@ func _send() -> void:
 	if view.page != _page or _busy or _closing:
 		return
 	if _starting_over:
-		_message.text = PlayerText.glue(line("bench_pick"))
+		_message.text = PlayerText.glue(line("bench_took") + " " + line("bench_pick"))
 		return
 	var parts: PackedStringArray = []
 	for pick: Dictionary in view.picks:
@@ -497,10 +502,11 @@ func _send() -> void:
 			_message.text = PlayerText.glue(line("bench_pick"))
 			return
 		parts.append(str(pick.join).join(chosen))
-	_ask(FarmCommands.request.bind(&"pucker_do", [view.send.job, str(view.send.join).join(parts)]))
+	_ask("send", FarmCommands.request.bind(&"pucker_do", [view.send.job, str(view.send.join).join(parts)]))
 
 
-func _ask(request: Callable) -> void:
+## `pressed` is the station_key of the button that asks.
+func _ask(pressed: String, request: Callable) -> void:
 	_busy = true
 	for button: Button in _stops:
 		button.disabled = button != _close
@@ -518,7 +524,14 @@ func _ask(request: Callable) -> void:
 	# it says whether that cost the hour (half of one is enough: a guest's clock runs a little ahead).
 	# Then a second press of Send has nothing to send. A friend's miss alone never gets here with "".
 	var spent: float = (GameClock.elapsed_days - asked_at) * GameClock.HOURS_PER_DAY
-	_refresh(taken and spent > PuckerCase.WRONG_HOURS * 0.5)
+	# At the last bench even a refusal returns to a card or the drop, never to Send. It is the card
+	# already picked, so that a second press changes nothing, and that press leaves the words up.
+	if _page in ["q6", "jars", "poured"]:
+		pressed = _stops[0].get_meta(&"station_key")
+		for id: String in _chosen:
+			pressed = "%s_%s" % [id, _chosen[id][0]]
+		_just_refused = not taken
+	_refresh(pressed, taken and spent > PuckerCase.WRONG_HOURS * 0.5)
 
 
 # --- Keys and pad -----------------------------------------------------------------
@@ -537,15 +550,15 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
+	if _busy:
+		return  # Keep focus on the pressed button until the host replies.
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	var direction := 0
 	if event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_focus_prev"):
 		direction = -1
 	elif event.is_action_pressed(&"ui_down", true) or event.is_action_pressed(&"ui_right", true) or event.is_action_pressed(&"ui_focus_next"):
 		direction = 1
-	if direction != 0 and _busy:
-		_close.grab_focus()  # The only button that works until the answer comes.
-	elif direction != 0 and _stops.size() == 1:
+	if direction != 0 and _stops.size() == 1:
 		_side.scroll_vertical += direction * SCROLL_PX
 	elif direction != 0:
 		_go_to(_stops[posmod(_stops.find(focused) + direction, _stops.size())])

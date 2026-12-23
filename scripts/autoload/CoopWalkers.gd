@@ -85,9 +85,10 @@ const ON_FOOT: Array[StringName] = [
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",
 	&"quiet_step", &"quiet_answer",
+	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
+	&"elevator_leave", &"elevator_match", &"elevator_tape",
 	&"burrow_step",
-	&"burrow_probe", &"burrow_bed",
-	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer",
+	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign",
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
@@ -883,6 +884,8 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 		if not _is_guest() and ElevatorRooms.has(room):
 			_note_doors(player_id, room, spot(in_area[player_id].pose), now)
 		_move_area(player_id, "", func() -> void: in_area.erase(player_id))
+		if not _is_guest() and (room == ElevatorRooms.LOBBY_ID or (farm != null and farm.elevator_state["second_at"] == player_id)):
+			ElevatorBottom.check_hold(farm)
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
 		if from_b_shift:
@@ -1009,6 +1012,8 @@ func area_moved(area_id: String, at: Vector3, yaw: float, speed_mps: float, now:
 	if not _is_guest() and speed_mps > 0.0 and is_in_area(farm.local_player_id, area_id):
 		_count_walk(farm.local_player_id, spot(in_area[farm.local_player_id].pose), at)
 	enter_area(farm.local_player_id, area_id, pose)
+	if not _is_guest() and (area_id == ElevatorRooms.LOBBY_ID or (farm != null and farm.elevator_state["second_at"] == farm.local_player_id)):
+		ElevatorBottom.check_hold(farm)
 	if _is_guest():
 		var wire_pose := pose + [area_id]
 		if _is_due(wire_pose, now):
@@ -1054,6 +1059,8 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	if ElevatorRooms.has(area_id):
 		# Walk messages can get lost, the one that says they left too.
 		_note_doors(player_id, area_id, at, now)
+	if area_id == ElevatorRooms.LOBBY_ID or (farm != null and farm.elevator_state["second_at"] == player_id):
+		ElevatorBottom.check_hold(farm)
 	_area_at[player_id] = now
 	_heard_at[player_id] = now
 
@@ -1370,6 +1377,8 @@ func _on_player_left(player_id: String) -> void:
 			WellRig.tidy(farm)
 		if farm.get("hut_holder") == player_id:
 			HutCase.free_seat(farm)
+		if farm != null and farm.elevator_state["second_at"] == player_id:
+			ElevatorBottom.check_hold(farm)
 
 
 func _on_player_joined(_player_id: String) -> void:

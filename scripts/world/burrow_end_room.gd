@@ -3,6 +3,7 @@ extends Node3D
 ## What stands in Burrow End (slice 510): a red-lit porch behind an airlock, six beds of soil behind
 ## knee-high glass, then Taddy Marrow's bench, cards, stove and chairs. Plain boxes for now, one
 ## named node for each thing. Positions, sizes and colours are [PLACEHOLDER].
+## Young ones who have moved in (slice 512) are drawn in their bay, and "Watch" brings the camera down.
 
 const PLASTER := Color("#8a6a52")
 const FRAME := Color("#d9d0ba")
@@ -30,12 +31,30 @@ const SOIL_M: float = 0.6  # Deep. A little stands over the floor.
 const SOIL_TOP_M: float = 0.3
 const GLASS_M: float = 0.55
 
+const GROUP: StringName = &"burrow_end_room"
+## The young in the bays (slice 512, BurrowHomes), across. Larger than life, as in the dome.
+const YOUNG_M: float = 0.4
+const WATCH_M: float = 7.0
+const TURN_SPEED: float = 5.0  # Radians a second.
+const SILK := Color("#ede4d5")
+## Where each of a group sits round the starter burrow before the walk: in a ring, none touching, the
+## shared door in sight between them.
+const TOGETHER: Array[Vector2] = [Vector2(0.0, 0.52), Vector2(0.0, -0.52), Vector2(0.45, 0.26),
+	Vector2(-0.45, -0.26), Vector2(0.45, -0.26), Vector2(-0.45, 0.26)]
+
 var _scene: WalkAreaScene
+## One group per kind. Remember the last pose to leave resting spiders alone.
+var _homes: Dictionary[String, Dictionary] = {}
+var _watched: String = ""
+var _watched_walk: bool = false
+## The camera's target, smoothing, height and offset from before "Watch".
+var _camera_was: Array = []
 
 
 func build(scene: WalkAreaScene) -> void:
 	name = "BurrowEndRoom"
 	_scene = scene
+	add_to_group(GROUP)
 	# The whole room fits. Keep it still as the player walks.
 	scene.camera.target = self
 	scene.camera.follow_smoothing = 0.0
@@ -165,11 +184,19 @@ func _bay(i: int) -> void:
 	_box(dug, Vector3(-0.7, SOIL_TOP_M + 0.17, 0), Vector3(0.45, 0.02, 0.4), DARK)
 	var tag := Node3D.new()
 	tag.name = "Tag"
-	tag.position = Vector3(0.6, SOIL_TOP_M, -side * 1.0)
+	# Keep the post and its shadow off the line in both rows of beds.
+	tag.position = Vector3(-0.95, SOIL_TOP_M, -1.85)
 	bay.add_child(tag)
-	_box(tag, Vector3(0, 0.25, 0), Vector3(0.08, 0.5, 0.08), WOOD)
-	_box(tag, Vector3(0, 0.65, 0), Vector3(1.8, 0.45, 0.06), WOOD.darkened(0.35))
-	_words(tag, Substrates.species_name(BurrowSoil.KINDS[i]), Vector3(0, 0.65, 0.05), 0.0035, 1.7)
+	_box(tag, Vector3(0, 0.3, 0), Vector3(0.08, 0.6, 0.08), WOOD)
+	# At the back edge and low: behind the young, and a person on the walk still shows over it.
+	var board := Node3D.new()
+	board.name = "Board"
+	board.position = Vector3(0.65, 0.59, 0.05)
+	board.rotation_degrees.x = -15.0
+	tag.add_child(board)
+	_box(board, Vector3.ZERO, Vector3(3.0, 1.06, 0.06), WOOD.darkened(0.35))
+	_words(board, Substrates.species_name(BurrowSoil.KINDS[i]), Vector3(0, 0, 0.05), 0.0064, 2.9)
+	(board.get_child(-1) as Label3D).line_spacing = -20.0  # Two lines on a low board.
 
 
 ## Each bay as its bed stands: bare soil, tried, or right.
@@ -178,8 +205,245 @@ func show_beds() -> void:
 	for i: int in BurrowSoil.KINDS.size():
 		var bay: Node = get_node("Bay%d" % (i + 1))
 		var kind: String = BurrowSoil.KINDS[i]
-		(bay.get_node("Dug") as Node3D).visible = bays.has(kind)
+		# The silk door replaces the temporary dug patch.
+		(bay.get_node("Dug") as Node3D).visible = bays.has(kind) and not GameState.burrow_end_state["homes"].has(kind)
 		(bay.get_node("Tag") as Node3D).visible = bays.has(kind) and BurrowSoil.is_right(GameState, kind)
+	_update_homes()
+
+
+# --- Who lives in the bays -------------------------------------------------------------------
+
+## Builds a bay's young when its home changes, and otherwise only moves them.
+func _update_homes() -> void:
+	var homes: Dictionary = GameState.burrow_end_state["homes"]
+	for kind: String in BurrowSoil.KINDS:
+		var count: int = homes[kind]["count"] if homes.has(kind) else 0
+		var built: Dictionary = _homes.get(kind, {})
+		if built.get("count", 0) != count:
+			if not built.is_empty():
+				built["group"].free()
+				_homes.erase(kind)
+			if count > 0:
+				built = _build_home(kind, count, homes[kind]["walk"])
+		if count == 0:
+			continue
+		var began: bool = built["walk"] < 0.0 and homes[kind]["walk"] >= 0.0
+		built["walk"] = homes[kind]["walk"]
+		_pose(kind, built, homes[kind])
+		if began and _walking(kind):
+			_walk_began(kind)
+
+
+func _build_home(kind: String, count: int, walk: float) -> Dictionary:
+	var group := Node3D.new()
+	group.name = "Home"
+	get_node("Bay%d" % (BurrowSoil.KINDS.find(kind) + 1)).add_child(group)
+	var collars: Array[Node3D] = [_collar(group, "Door", BurrowHomes.START, 0.24)]
+	var veils: Array[MeshInstance3D] = []
+	for mouth: Vector2 in BurrowHomes.mouths(count):
+		var collar: Node3D = _collar(group, "Mouth%d" % collars.size(), mouth, 0.13)
+		collars.append(collar)
+		var veil: MeshInstance3D = TunnelLook.part(TunnelLook.cylinder(0.09, 0.01), Vector3.UP * 0.01, TunnelLook.flat_mat(SILK))
+		veil.name = "Veil"
+		collar.add_child(veil)
+		veils.append(veil)
+	# A strand per leg of the shared route. Its length follows the leader.
+	var silk: Array[MeshInstance3D] = []
+	var last: Vector2 = BurrowHomes.START
+	for index: int in count:
+		var step: Vector2 = BurrowHomes.PATH[index] - last
+		var strand: MeshInstance3D = _box(group, Vector3.ZERO, Vector3(0.012, 0.004, 1.0), SILK)
+		strand.rotation.y = atan2(step.x, step.y)
+		silk.append(strand)
+		last = BurrowHomes.PATH[index]
+	var spiders: Array[Node3D] = []
+	var lifts: Array[float] = []
+	for index: int in count:
+		var spider: Node3D = PairingTank.spider(kind, PlushLooks.Form.YOUNG)
+		group.add_child(spider)
+		spider.name = "Young%d" % (index + 1)
+		lifts.append(_size_young(spider))
+		spiders.append(spider)
+	_homes[kind] = { "count": count, "group": group, "spiders": spiders, "lifts": lifts, "collars": collars,
+		"silk": silk, "veils": veils, "day": 0, "walk": walk, "progress": -2.0, "out": false }
+	return _homes[kind]
+
+
+## A ring of silk round a small dark mouth.
+func _collar(parent: Node3D, node_name: String, at: Vector2, radius: float) -> Node3D:
+	var collar := Node3D.new()
+	collar.name = node_name
+	collar.position = Vector3(at.x, SOIL_TOP_M + 0.015, at.y)
+	parent.add_child(collar)
+	var ring := TorusMesh.new()
+	ring.inner_radius = radius * 0.65
+	ring.outer_radius = radius
+	collar.add_child(TunnelLook.part(ring, Vector3.ZERO, TunnelLook.flat_mat(SILK)))
+	collar.add_child(TunnelLook.part(TunnelLook.cylinder(radius * 0.65, 0.01), Vector3.ZERO, TunnelLook.flat_mat(DARK)))
+	return collar
+
+
+static func _lay_silk(silk: Array[MeshInstance3D], progress: float) -> void:
+	var left: float = progress * BurrowHomes.line_length(silk.size()) if progress < 1.0 else 0.0
+	var start: Vector2 = BurrowHomes.START
+	for i: int in silk.size():
+		var strand: MeshInstance3D = silk[i]
+		strand.visible = left > 0.0
+		if not strand.visible:
+			continue
+		var end: Vector2 = start.move_toward(BurrowHomes.PATH[i], left)
+		var middle: Vector2 = (start + end) * 0.5
+		strand.position = Vector3(middle.x, SOIL_TOP_M + 0.005, middle.y)
+		strand.scale.z = maxf(0.001, start.distance_to(end))
+		left -= start.distance_to(BurrowHomes.PATH[i])
+		start = end
+
+
+## Makes her YOUNG_M across, whatever units her look is built in. Returns how high to stand her so that
+## her feet are on the soil.
+static func _size_young(spider: Node3D) -> float:
+	var back: Transform3D = spider.global_transform.affine_inverse()
+	var whole := AABB()
+	for part: Node in spider.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part as MeshInstance3D
+		if mesh.mesh != null and mesh.visible:
+			var own: AABB = back * mesh.global_transform * mesh.get_aabb()
+			whole = own if whole.size == Vector3.ZERO else whole.merge(own)
+	var across: float = maxf(whole.size.x, whole.size.z)
+	if across <= 0.0:
+		return 0.0
+	spider.scale = Vector3.ONE * (YOUNG_M / across)
+	return -whole.position.y * YOUNG_M / across
+
+
+## Where each is and whether she is in sight: together at the starter burrow, on the line, or at her
+## own door. By day those at rest are inside. Only the ones stepping along the line run _process.
+func _pose(kind: String, built: Dictionary, home: Dictionary) -> void:
+	var gone: float = BurrowHomes.progress(home)
+	var walking: bool = gone >= 0.0 and gone < 1.0
+	# A line that is under way when the light comes still finishes.
+	var out: bool = walking or SpiderHabits.part_now(kind) != SpiderHabits.Part.DAY
+	var day: int = GameClock.get_day_index()
+	if not walking and built["progress"] == gone and built["out"] == out and built["day"] == day:
+		return
+	built["progress"] = gone
+	built["out"] = out
+	built["day"] = day
+	_lay_silk(built["silk"], gone if out else -1.0)
+	var count: int = built["count"]
+	var collars: Array[Node3D] = built["collars"]
+	collars[0].visible = gone < 1.0
+	for index: int in count:
+		var spider: Node3D = built["spiders"][index]
+		var at: Vector2 = BurrowHomes.START + TOGETHER[index]
+		var heading: float = atan2(TOGETHER[index].x, TOGETHER[index].y)
+		var shown: bool = out
+		var stepping: bool = false
+		var arrived: bool = false
+		if gone >= 0.0:
+			var step: Dictionary = BurrowHomes.walk_at(index, count, gone)
+			at = step["position"]
+			arrived = step["home"]
+			stepping = walking and step["out"] and not arrived
+			heading = step["heading"] + (PI if arrived else 0.0)  # At her door she turns to face out.
+			shown = step["out"] and out
+		var door: int = count - index  # The first takes the farthest mouth.
+		collars[door].visible = arrived
+		var closed: bool = gone >= 1.0 and BurrowBook.is_closed(kind, door, day)
+		built["veils"][door - 1].visible = closed
+		var already: bool = spider.visible and walking and gone > 0.0
+		spider.visible = shown and not closed
+		spider.position = Vector3(at.x, SOIL_TOP_M + built["lifts"][index], at.y)
+		# The pairing tank's models face -Z.
+		# On the line she turns, rather than snaps, at a corner and at her door.
+		var turn: float = TURN_SPEED * get_process_delta_time() if already else TAU
+		spider.rotation.y = rotate_toward(spider.rotation.y, heading + PI, turn)
+		var pace: float = 0.6 if stepping else 0.0
+		PlushSpider.walk(spider, pace, false)
+		if spider is TarantulaRig:
+			(spider as TarantulaRig).idles = false
+			(spider as TarantulaRig).pace = pace
+		spider.set_process(stepping)
+		# A model's own parts animate too.
+		spider.process_mode = Node.PROCESS_MODE_INHERIT if stepping else Node.PROCESS_MODE_DISABLED
+
+
+func _walking(kind: String) -> bool:
+	var home: Dictionary = GameState.burrow_end_state["homes"].get(kind, {})
+	if home.is_empty():
+		return false
+	var gone: float = BurrowHomes.progress(home)
+	return gone >= 0.0 and gone < 1.0
+
+
+# --- Watching ------------------------------------------------------------------------------
+
+static func _at_bays() -> bool:
+	return BurrowSoil.reach_problem(GameState, GameState.local_player_id, "bays") == ""
+
+
+## Whoever is at the beds gets the camera by itself; whoever is elsewhere in the house gets a line.
+func _walk_began(kind: String) -> void:
+	if not _at_bays():
+		_scene._toast(BurrowCase.line("home/walk_elsewhere") % Substrates.species_name(kind))
+		return
+	var screen := get_tree().get_first_node_in_group(BurrowBedUI.GROUP) as BurrowBedUI
+	if screen != null:
+		screen.close()
+	watch(kind)
+	_scene._toast(BurrowCase.line("home/walk_started"))
+
+
+## This player's camera on one bay while they stand at the beds, until stop_watching().
+func watch(kind: String) -> void:
+	if not _homes.has(kind) or not _at_bays():
+		return
+	var camera: IsoCamera = _scene.camera
+	if _watched == "":
+		_camera_was = [camera.target, camera.follow_smoothing, camera.ortho_size_m, camera.v_offset]
+	_watched = kind
+	_watched_walk = _walking(kind)
+	camera.target = get_node("Bay%d" % (BurrowSoil.KINDS.find(kind) + 1))
+	camera.v_offset = 0.0
+	if GameSettings.reduced_effects():
+		camera.follow_smoothing = 0.0
+		camera.show_height(WATCH_M)
+	else:
+		camera.follow_smoothing = 4.0
+
+
+## Puts the camera back exactly as it was.
+func stop_watching() -> void:
+	if _watched == "":
+		return
+	_watched = ""
+	var camera: IsoCamera = _scene.camera
+	camera.target = _camera_was[0]
+	camera.follow_smoothing = _camera_was[1]
+	camera.show_height(_camera_was[2])
+	camera.v_offset = _camera_was[3]
+
+
+func _process(delta: float) -> void:
+	var homes: Dictionary = GameState.burrow_end_state["homes"]
+	for kind: String in _homes:
+		if homes.has(kind):
+			_pose(kind, _homes[kind], homes[kind])
+	if _watched == "":
+		return
+	if not _at_bays() or not _homes.has(_watched):
+		stop_watching()
+	elif _watched_walk and not _walking(_watched):
+		stop_watching()
+		_scene._toast(BurrowBedUI.line("after_walk"))
+	elif _scene.camera.follow_smoothing > 0.0:
+		_scene.camera.show_height(lerpf(_scene.camera.ortho_size_m, WATCH_M, 1.0 - exp(-4.0 * delta)))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _watched != "" and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		stop_watching()
 
 
 func _bench(at: Vector3) -> void:

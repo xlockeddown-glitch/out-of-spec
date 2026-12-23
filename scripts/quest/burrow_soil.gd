@@ -72,7 +72,7 @@ static func is_right(farm: Node, kind: String) -> bool:
 	var bay: Dictionary = farm.burrow_end_state["bays"].get(kind, {})
 	if bay.is_empty():
 		return false
-	return farm.burrow_end_stage == "beds" or miss(kind, bay["depth"], bay["water"], bay["pipe"]) == ""
+	return BurrowCase.ORDER.find(farm.burrow_end_stage) >= BurrowCase.ORDER.find("beds") or miss(kind, bay["depth"], bay["water"], bay["pipe"]) == ""
 
 
 static func sure_count(records: Dictionary) -> int:
@@ -230,12 +230,13 @@ static func do_bed(farm: Node, who: String, kind: String, depth: int, water: int
 	if why == "" and (kind not in KINDS or not is_depth(depth) or water < 0 or water > WATER_MAX
 			or pipe < PIPE_MIN or pipe > PIPE_MAX):
 		why = BurrowCase.line("bed/bad")
+	if why == "" and farm.burrow_end_state["homes"].has(kind):
+		why = BurrowCase.line("home/lives_here")
 	if why == "" and is_right(farm, kind):
 		why = BurrowCase.line("bed/done")
 	var bed: Dictionary = { "depth": depth, "water": water, "pipe": pipe }
 	if why == "" and farm.burrow_end_state["bays"].get(kind, {}) == bed:
 		why = BurrowCase.line("bed/same")
-	# Once someone lives in a bay (a later slice), refuse it here: free, and before the clock is asked.
 	# Right and wrong alike, so that a full evening gives nothing away.
 	if why == "" and GameClock.waits_within(WRONG_H / GameClock.HOURS_PER_DAY):
 		why = GameState.NO_TIME_TONIGHT
@@ -322,6 +323,6 @@ static func problem(state: Dictionary) -> String:
 			return BAD % "bed before its stage"
 	elif sure_count(records) < RECORDS_NEEDED:
 		return BAD % "count of records"
-	if state["stage"] == "beds" and bays.size() != KINDS.size():
+	if at >= BurrowCase.ORDER.find("beds") and bays.size() != KINDS.size():
 		return BAD % "count of beds"
 	return ""
