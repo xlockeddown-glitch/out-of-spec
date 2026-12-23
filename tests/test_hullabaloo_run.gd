@@ -50,9 +50,10 @@ func _test(farm: GameStateScript, id: String, answer: float, who: String = FRIEN
 
 
 func _reach_boxes(farm: GameStateScript) -> String:
-	var why: String = _land(farm)
-	if why != "":
-		return why
+	if farm.hullabaloo_stage != "landed":
+		var why: String = _land(farm)
+		if why != "":
+			return why
 	if not _talk(farm, "bunting", "met_bunting") or not _talk(farm, "otto", "met_otto") or not _talk(farm, "fizz", "sampled"):
 		return "The three conversations did not advance."
 	if farm.hullabaloo_take("whisperer", FRIEND) != "" or farm.hullabaloo_stage != "read_two":
@@ -84,10 +85,19 @@ func test_fixed_readings_answers_and_verdicts() -> String:
 func test_the_whole_line_in_either_order_and_no_find_or_boast() -> String:
 	for clock_first: bool in [false, true]:
 		var result: String = _with(func(farm: GameStateScript) -> String:
-			var why: String = _reach_boxes(farm)
+			var why: String = _land(farm)
 			if why != "":
 				return why
+			var day_index: int = GameClock.get_day_index()
+			for index: int in CurioCase.carry_limit():
+				if farm.take_hullabaloo_find(CurioCase.find_id(index), day_index, FRIEND) != "":
+					return "Fill the ordinary carry limit before the quest gadgets arrive."
+			farm.boasts = CurioCase.with_boast(farm.boasts, day_index)
 			var before: Array = [farm.hullabaloo_finds_taken.duplicate(true), farm.curios.duplicate(true), farm.boasts.duplicate(true)]
+			var xp: int = farm.lab_xp
+			why = _reach_boxes(farm)
+			if why != "":
+				return why
 			var day: float = GameClock.elapsed_days
 			if not _test(farm, "gray", 20.0).get("refused", false) or GameClock.elapsed_days != day:
 				return "Gray opens last, with no charge for asking early."
@@ -110,6 +120,8 @@ func test_the_whole_line_in_either_order_and_no_find_or_boast() -> String:
 			for quest: String in HullabalooCase.QUESTS:
 				if not QuestEngine.is_done(farm, quest):
 					return "%s was not done." % quest
+			if farm.lab_xp - xp != 200:
+				return "The three quests award a total of 200 lab XP: %s." % (farm.lab_xp - xp)
 			return "" if farm.credits == 0 and before == [farm.hullabaloo_finds_taken, farm.curios, farm.boasts] else "The story must be free and independent of the pile, carry and Boasts.")
 		if result != "":
 			return result

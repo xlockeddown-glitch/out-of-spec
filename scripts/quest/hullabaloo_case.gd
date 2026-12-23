@@ -124,6 +124,8 @@ static func talk(farm: Node, speaker: String, who: String) -> String:
 	var why: String = _guard(farm, who)
 	if why != "":
 		return why
+	if speaker not in ["bunting", "fizz", "otto"]:
+		return line("not_ready")
 	notice(farm)
 	var now: String = stage(farm.hullabaloo_state)
 	var said: String = talk_line(farm.hullabaloo_state, speaker)

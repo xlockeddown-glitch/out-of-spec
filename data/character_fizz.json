@@ -50,6 +50,30 @@
       "strength": 0,
       "friendship": 3,
       "reason": "[PLACEHOLDER] A claim checked."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "delighted",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "[PLACEHOLDER] Thank you!"
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "sunny",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] Thank you."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "sunny",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "[PLACEHOLDER] Very kind."
     }
   ],
   "choices": [],
@@ -83,6 +107,9 @@
   "quests": [],
   "stages": {
     "met_otto": "[PLACEHOLDER] The Whisperer is yours! Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
-    "solved": "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational. It's a feature I hadn't described!"
+    "solved": "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational. It's a feature I hadn't described!",
+    "sampled": "[PLACEHOLDER] Give the Whisperer a dip at Otto’s bench!",
+    "read_two": "[PLACEHOLDER] A reading in every bath! I call that versatility!",
+    "told_fizz": "[PLACEHOLDER] I knew the box needed more adjectives!"
   }
 }

@@ -50,6 +50,30 @@
       "strength": 0,
       "friendship": 3,
       "reason": "[PLACEHOLDER] A claim checked."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "pleased",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "[PLACEHOLDER] Thank you!"
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "dry",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] Thank you."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "dry",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "[PLACEHOLDER] Very kind."
     }
   ],
   "choices": [],
