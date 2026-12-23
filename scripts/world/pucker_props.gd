@@ -98,8 +98,12 @@ static func make(prop_id: String) -> PuckerProps:
 	if prop_id == "hut":
 		prop._light_up()
 	prop._show_state()
-	prop.set_process(false)
 	return prop
+
+
+## The engine starts every _process when a node enters the tree; only what turns may keep it.
+func _ready() -> void:
+	set_process(SPINS.has(id) and (running or _pace > 0.0))
 
 
 func set_lit(value: float) -> void:
@@ -115,7 +119,7 @@ func set_open(value: float) -> void:
 func set_running(value: bool) -> void:
 	running = value
 	_show_state()
-	set_process(SPINS.has(id))
+	set_process(SPINS.has(id) and (running or _pace > 0.0))
 
 
 func set_mossy(value: bool) -> void:
@@ -141,10 +145,7 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
 	if not SPINS.has(id):
 		return
-	if GameSettings.reduced_effects():
-		_pace = 0.0
-		return
-	_pace = move_toward(_pace, 1.0 if running else 0.0, delta / START_S)
+	_pace = 0.0 if GameSettings.reduced_effects() else move_toward(_pace, 1.0 if running else 0.0, delta / START_S)
 	var spin: Array = SPINS[id]
 	_turned = fmod(_turned + float(spin[2]) * _pace * delta, TAU)
 	parts[spin[0]].basis = Basis(spin[1], _turned)
@@ -194,7 +195,7 @@ static func _wanted(prop_id: String) -> Array:
 func _modelled() -> bool:
 	var path: String = folder + "pucker_%s.glb" % id
 	var scene := load(path) as PackedScene if SIZES.has(id) and ResourceLoader.exists(path) else null
-	if scene == null:
+	if scene == null or not scene.can_instantiate():
 		return false
 	var model: Node = scene.instantiate()
 	for piece: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):

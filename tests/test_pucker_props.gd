@@ -8,6 +8,35 @@ const EDGE_M: float = 0.005
 const LARGE: Array[String] = ["chair", "hut", "headwall"]
 const MOST_BYTES: int = 300000
 const SETTINGS_PATH: String = "user://test_pucker_props.cfg"
+const BROKEN: String = "user://test_pucker_props/"
+## Pieces that hold each other up come this near.
+const TOUCH_M: float = 0.002
+## Lines are cut at a hundred times the size: the engine passes over triangles smaller than 10 mm2.
+const BIG: float = 100.0
+## What a marker is for, as rays from it: a step from the marker, a direction, and how near and far the
+## prop's own surface may be. FAR means nothing is in the way.
+const FAR: float = 100.0
+const AROUND: Dictionary[String, Array] = {
+	"Foot": [[Vector3(0, 0.02, 0), Vector3.UP, 1.9, FAR], [Vector3(0, 0.41, 0), Vector3.BACK, 0.0, 0.5]],
+	"Lantern": [[Vector3.ZERO, Vector3.UP, 0.0, 0.15], [Vector3.ZERO, Vector3.DOWN, 0.0, 0.15]],
+	"Radio": [[Vector3.ZERO, Vector3.UP, 0.0, 0.08], [Vector3.ZERO, Vector3.DOWN, 0.0, 0.08]],
+	"Take": [[Vector3.ZERO, Vector3.BACK, 0.0, 0.15], [Vector3.ZERO, Vector3.FORWARD, FAR, FAR]],
+	"EndL": [[Vector3.ZERO, Vector3.RIGHT, 0.0, 0.08], [Vector3(-0.045, 0, 0), Vector3.LEFT, FAR, FAR]],
+	"EndR": [[Vector3.ZERO, Vector3.LEFT, 0.0, 0.08], [Vector3(0.045, 0, 0), Vector3.RIGHT, FAR, FAR]],
+	"Inlet": [[Vector3.ZERO, Vector3.UP, 0.0, 0.08], [Vector3.ZERO, Vector3.DOWN, 0.0, 0.08]],
+	"Mud": [[Vector3.ZERO, Vector3.DOWN, 0.0, 0.04]],
+	"Feed": [[Vector3.ZERO, Vector3.DOWN, 0.0, 0.06], [Vector3(0, 0.02, 0), Vector3.UP, FAR, FAR]],
+	"Deck": [[Vector3(0.1, 0, 0.05), Vector3.DOWN, 0.0, 0.02], [Vector3(0.1, 0, 0.05), Vector3.UP, FAR, FAR]],
+	"Lead": [[Vector3(0, -0.02, 0), Vector3.UP, 0.0, 0.07]],
+	"Pipe1": [[Vector3(0, 0, 0.1), Vector3.UP, 0.1, 0.3], [Vector3(0, 0, 0.1), Vector3.DOWN, 0.1, 0.3], [Vector3.ZERO, Vector3.FORWARD, FAR, FAR]],
+	"Pipe2": [[Vector3(0, 0, 0.1), Vector3.UP, 0.1, 0.3], [Vector3(0, 0, 0.1), Vector3.DOWN, 0.1, 0.3], [Vector3.ZERO, Vector3.FORWARD, FAR, FAR]],
+	"Pipe3": [[Vector3(0, 0, 0.1), Vector3.UP, 0.1, 0.3], [Vector3(0, 0, 0.1), Vector3.DOWN, 0.1, 0.3], [Vector3.ZERO, Vector3.FORWARD, FAR, FAR]],
+	"Doorway": [[Vector3(0, 1.0, -0.2), Vector3.BACK, 0.05, 0.9], [Vector3(0, 1.0, -0.2), Vector3.FORWARD, FAR, FAR]],
+	"End": [[Vector3.ZERO, Vector3.DOWN, 0.0, 0.02], [Vector3.ZERO, Vector3.UP, FAR, FAR]],
+	"Ladder": [[Vector3(0, 0.02, 0), Vector3.UP, 0.05, FAR], [Vector3(0, 0.5, 0), Vector3.BACK, 0.0, 0.6]],
+	"Towel": [[Vector3.ZERO, Vector3.DOWN, 0.0, 0.03], [Vector3.ZERO, Vector3.UP, 1.5, FAR]],
+	"Middle": [[Vector3.ZERO, Vector3.LEFT, 0.2, 0.5], [Vector3.ZERO, Vector3.RIGHT, 0.2, 0.5], [Vector3.ZERO, Vector3.FORWARD, 0.2, 0.5], [Vector3.ZERO, Vector3.BACK, 0.2, 0.5]],
+}
 
 
 func test_every_prop_is_whole_and_stands_in_its_ground() -> String:
@@ -59,6 +88,11 @@ func _whole_fault(id: String, prop: PuckerProps) -> String:
 					if at.y < HEAD_M and (absf(at.x) > half.x or absf(at.z) > half.y):
 						return "reaches %s in %s, outside its ground" % [at, part]
 					bounds = AABB(at, Vector3.ZERO) if bounds.size == Vector3.ZERO and bounds.position == Vector3.ZERO else bounds.expand(at)
+	prop.open = 0.0
+	if PuckerProps.SPINS.has(id):
+		var fault: String = _turn_fault(id, prop, half)
+		if fault != "":
+			return fault
 	if id != "bathing_cap" and absf(bounds.position.y) > GROUND_M:
 		return "stands at %.3f m" % bounds.position.y
 	if minf(bounds.size.x / (half.x * 2), bounds.size.z / (half.y * 2)) < 0.6:
@@ -66,6 +100,34 @@ func _whole_fault(id: String, prop: PuckerProps) -> String:
 	if triangles > (14000 if id in LARGE else 8000) or triangles < 200:
 		return "has %d triangles" % triangles
 	return ""
+
+
+## One whole turn, as the game makes it: the turning parts stay over their ground and out of it.
+func _turn_fault(id: String, prop: PuckerProps, half: Vector2) -> String:
+	var settings: String = GameSettings.path
+	GameSettings.path = SETTINGS_PATH
+	GameSettings.reset()
+	var fault: String = ""
+	var turned: float = 0.0
+	prop.running = true
+	for step: int in 60:
+		var was: float = prop._turned
+		prop.advance(0.9 / float(PuckerProps.SPINS[id][2]) * 0.4)
+		turned += wrapf(prop._turned - was, 0.0, TAU)
+		for part: String in prop.parts:
+			if part == "body" or fault != "":
+				continue
+			for corner: Vector3 in prop.parts[part].transform * prop.parts[part].mesh.get_faces():
+				if absf(corner.x) > half.x or absf(corner.z) > half.y or corner.y < 0.0:
+					fault = "turns %s out to %s" % [part, corner]
+					break
+		if turned > TAU:
+			break
+	if fault == "" and turned <= TAU:
+		fault = "does not make a whole turn"
+	DirAccess.remove_absolute(SETTINGS_PATH)
+	GameSettings.path = settings
+	return fault
 
 
 ## The names of the parts a player sees, in every state.
@@ -89,12 +151,33 @@ func _check_states() -> String:
 	var other: PuckerProps = PuckerProps.make("hut")
 	if fault == "" and (not (hut.get_node("Lamp") as Light3D).visible or (other.get_node("Lamp") as Light3D).visible):
 		fault = "one hut's lantern should not light another's"
+	var dim: Array = _light(hut)
+	hut.lit = 1.0
+	var bright: Array = _light(hut)
+	for i: int in 3:
+		if fault == "" and (dim[i] <= 0.0 or bright[i] < dim[i] * 1.2):
+			fault = "a turned up lantern should have more light and flame than %s, not %s" % [dim, bright]
+	var drum: PuckerProps = PuckerProps.make("drum")
+	if fault == "" and _seen(drum) != ["body", "stones", "wheel"]:
+		fault = "a still drum should have stones and no water, not %s" % [_seen(drum)]
+	drum.running = true
+	if fault == "" and _seen(drum) != ["body", "stones", "trickle", "wheel"]:
+		fault = "a turning drum should have water on it, not %s" % [_seen(drum)]
+	drum.running = false
+	if fault == "" and drum.parts["trickle"].visible:
+		fault = "the water should stop with the drum"
+	drum.free()
 	hut.lit = 0.0
 	if fault == "" and (hut.get_node("Lamp") as Light3D).visible:
 		fault = "the lantern should go out"
 	for prop: PuckerProps in [wall, hut, other, umbrella]:
 		prop.free()
 	return fault
+
+
+func _light(hut: PuckerProps) -> Array:
+	var flame: MeshInstance3D = hut.parts["flame"]
+	return [(hut.get_node("Lamp") as Light3D).light_energy, flame.scale.y, (flame.material_override as StandardMaterial3D).emission_energy_multiplier]
 
 
 func _seen(prop: PuckerProps) -> Array:
@@ -108,9 +191,10 @@ func test_what_turns_turns_and_stops() -> String:
 
 
 func _check_turning() -> String:
+	var settings: String = GameSettings.path
 	GameSettings.path = SETTINGS_PATH
 	GameSettings.reset()
-	var fault: String = ""
+	var fault: String = _processing_fault()
 	for id: String in PuckerProps.SPINS:
 		var prop: PuckerProps = PuckerProps.make(id)
 		var part: Node3D = prop.parts[PuckerProps.SPINS[id][0]]
@@ -121,9 +205,13 @@ func _check_turning() -> String:
 			fault = id + " does not turn"
 		if fault == "" and absf((part.basis * (PuckerProps.SPINS[id][1] as Vector3)).dot(PuckerProps.SPINS[id][1]) - 1.0) > 0.001:
 			fault = id + " wobbles off its axle"
+		if fault == "" and id == "drum" and prop.parts["stones"].rotation.x > -0.1:
+			fault = "the stones should ride up in a turning drum"
 		GameSettings.set_reduced_effects(true)
 		if fault == "" and _moves(prop, part):
 			fault = id + " turns with reduced effects"
+		if fault == "" and id == "drum" and not is_zero_approx(prop.parts["stones"].rotation.x):
+			fault = "the stones should lie at rest with reduced effects"
 		GameSettings.set_reduced_effects(false)
 		_moves(prop, part)
 		prop.running = false
@@ -142,9 +230,32 @@ func _check_turning() -> String:
 	if fault == "" and (out.z > shut.z - 0.5 or absf(out.y - shut.y) > 0.001 or not (door.transform * edge).is_equal_approx(shut)):
 		fault = "the door should swing out from %s and back, not to %s" % [shut, out]
 	wall.free()
-	GameSettings.reset()
 	DirAccess.remove_absolute(SETTINGS_PATH)
+	GameSettings.path = settings
 	return fault
+
+
+## In the tree, where the engine starts _process by itself, only what turns works every frame.
+func _processing_fault() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	for id: String in PuckerProps.SIZES:
+		var prop: PuckerProps = PuckerProps.make(id)
+		root.add_child(prop)
+		var still: bool = not prop.is_processing()
+		prop.running = true
+		var turns: bool = prop.is_processing() == PuckerProps.SPINS.has(id)
+		prop.running = false
+		prop.advance(0.1)
+		var stopped: bool = not prop.is_processing()
+		prop.free()
+		var started: PuckerProps = PuckerProps.make(id)
+		started.running = true
+		root.add_child(started)
+		turns = turns and started.is_processing() == PuckerProps.SPINS.has(id)
+		started.free()
+		if not (still and turns and stopped):
+			return "%s in the tree: still %s, works when it should %s, stops %s" % [id, still, turns, stopped]
+	return ""
 
 
 func _moves(prop: PuckerProps, part: Node3D) -> bool:
@@ -163,7 +274,7 @@ func _check_chair() -> String:
 	var chair: PuckerProps = PuckerProps.make("chair")
 	var seat: Vector3 = (chair.get_node("Seat") as Node3D).position
 	var fault: String = ""
-	var rest: float = FigurePoses.ARMREST.y - FigurePoses.PALM_M
+	var rest: float = FigurePoses.ARMREST.y
 	for spot: Array in [
 		["the footrest", Vector3(0.1, 0, -0.30), 0.0], ["the seat", Vector3(0.1, 0, 0.0), FigurePoses.SEAT_M],
 		["the armrest", Vector3(FigurePoses.ARMREST.x, 0, FigurePoses.ARMREST.z), rest],
@@ -176,15 +287,158 @@ func _check_chair() -> String:
 	return fault
 
 
-## The height nearest to `near` where a line straight down through `at` meets the mesh.
+## The first thing met straight down through `at`, from a sitting head's height above `near`: a cover counts.
 func _top_at(mesh: Mesh, at: Vector3, near: float) -> float:
-	var faces: PackedVector3Array = mesh.get_faces()
-	var best: float = -100.0
+	var from := Vector3(at.x, near + 0.75, at.z)
+	return from.y - _gap(mesh.get_faces(), from, Vector3.DOWN)
+
+
+func _gap(faces: PackedVector3Array, from: Vector3, way: Vector3) -> float:
+	var gap: float = FAR
 	for i: int in range(0, faces.size(), 3):
-		var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(at.x, 5, at.z), Vector3.DOWN, faces[i], faces[i + 1], faces[i + 2])
-		if hit != null and absf(hit.y - near) < absf(best - near):
-			best = hit.y
-	return best
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, way, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null:
+			gap = minf(gap, from.distance_to(hit))
+	return gap
+
+
+func test_markers_are_where_they_are_used() -> String:
+	return _in_both_looks(_check_markers)
+
+
+func _check_markers() -> String:
+	var faults: PackedStringArray = []
+	for id: String in PuckerProps.MARKERS:
+		var prop: PuckerProps = PuckerProps.make(id)
+		var faces: PackedVector3Array = []
+		for part: MeshInstance3D in prop.parts.values():
+			if part.visible or part.name == "Flame":
+				faces.append_array(part.transform * part.mesh.get_faces())
+		for title: String in PuckerProps.MARKERS[id]:
+			var at: Vector3 = (prop.get_node(title) as Node3D).position
+			if title in ["Foot", "Doorway", "Ladder"] and not is_zero_approx(at.y):
+				faults.append("%s of %s is not on the ground" % [title, id])
+			if not AROUND.has(title) and not PuckerProps.BOARDS.has(title) and title != "Seat":
+				faults.append("%s of %s is not checked" % [title, id])
+			for ray: Array in AROUND.get(title, []):
+				# A hair aside, so no ray runs along an edge.
+				var gap: float = _gap(faces, at + ray[0] + Vector3(0.0003, 0.0004, 0.0002), ray[1])
+				if gap < ray[2] or gap > ray[3]:
+					faults.append("%s of %s has the prop %.3f m off along %s" % [title, id, gap, ray[1]])
+		prop.free()
+	return "; ".join(faults)
+
+
+## Every loose shell of a mesh touches another, down to the ground; none is hidden in the ground.
+func test_nothing_floats_or_is_buried() -> String:
+	return _in_both_looks(_check_touching)
+
+
+func _check_touching() -> String:
+	var faults: PackedStringArray = []
+	for id: String in PuckerProps.SIZES:
+		var prop: PuckerProps = PuckerProps.make(id)
+		var body: Array[Dictionary] = _shells(prop.parts["body"])
+		var fault: String = _loose(body, [], id != "bathing_cap")
+		if fault != "":
+			faults.append("%s body: %s" % [id, fault])
+		for part: String in prop.parts:
+			if part == "body" or part == "trickle":  # Water falls through the air.
+				continue
+			var held: Array[Dictionary] = body
+			if part == "stones":
+				held = _shells(prop.parts["wheel"])
+			fault = _loose(_shells(prop.parts[part]), held, false)
+			if fault != "":
+				faults.append("%s %s: %s" % [id, part, fault])
+		prop.free()
+	return "; ".join(faults)
+
+
+## The mesh cut into its separate shells: their triangles, their box and a quick mesh to cut lines with.
+func _shells(node: MeshInstance3D) -> Array[Dictionary]:
+	var faces: PackedVector3Array = node.transform * node.mesh.get_faces()
+	var numbers: Dictionary[Vector3i, int] = {}
+	var over: PackedInt32Array = []
+	var corners: PackedInt32Array = []
+	for corner: Vector3 in faces:
+		var key := Vector3i((corner * 10000.0).round())
+		if not numbers.has(key):
+			numbers[key] = over.size()
+			over.append(over.size())
+		corners.append(numbers[key])
+	for i: int in range(0, corners.size(), 3):
+		var top: int = _top(over, corners[i])
+		over[_top(over, corners[i + 1])] = top
+		over[_top(over, corners[i + 2])] = top
+	var sorted: Dictionary[int, PackedVector3Array] = {}
+	for i: int in range(0, corners.size(), 3):
+		var top: int = _top(over, corners[i])
+		if not sorted.has(top):
+			sorted[top] = PackedVector3Array()
+		sorted[top].append_array([faces[i], faces[i + 1], faces[i + 2]])
+	var shells: Array[Dictionary] = []
+	for mine: PackedVector3Array in sorted.values():
+		var box := AABB(mine[0], Vector3.ZERO)
+		for corner: Vector3 in mine:
+			box = box.expand(corner)
+		var quick := TriangleMesh.new()
+		quick.create_from_faces(Transform3D(Basis.from_scale(Vector3.ONE * BIG), Vector3.ZERO) * mine)
+		shells.append({"faces": mine, "box": box, "quick": quick})
+	return shells
+
+
+func _top(over: PackedInt32Array, i: int) -> int:
+	while over[i] != i:
+		i = over[i]
+	return i
+
+
+func _loose(shells: Array[Dictionary], held: Array[Dictionary], ground: bool) -> String:
+	var waiting: Array[Dictionary] = shells.duplicate()
+	var fresh: Array[Dictionary] = held.duplicate()
+	if held.is_empty():
+		if ground:
+			fresh = waiting.filter(func(shell: Dictionary) -> bool: return shell.box.position.y < GROUND_M)
+		else:
+			fresh = [waiting[0]]
+		for shell: Dictionary in fresh:
+			waiting.erase(shell)
+			if ground and shell.box.end.y < TOUCH_M:
+				return "a piece is under the ground at %s" % shell.box.get_center()
+	while not fresh.is_empty() and not waiting.is_empty():
+		var by: Dictionary = fresh.pop_back()
+		for i: int in range(waiting.size() - 1, -1, -1):
+			if _touch(waiting[i], by):
+				fresh.append(waiting[i])
+				waiting.remove_at(i)
+	if waiting.is_empty():
+		return ""
+	return "%d of %d pieces touch nothing, one at %s size %s" % [waiting.size(), shells.size(), waiting[0].box.get_center(), waiting[0].box.size]
+
+
+func _touch(one: Dictionary, two: Dictionary) -> bool:
+	if not (one.box as AABB).grow(TOUCH_M).intersects(two.box):
+		return false
+	return _cuts(one, two) or _cuts(two, one)
+
+
+## An edge of `one`, a touch longer at both ends, or a short feeler off its corners, meets `two`.
+func _cuts(one: Dictionary, two: Dictionary) -> bool:
+	var faces: PackedVector3Array = one.faces
+	var room: AABB = (two.box as AABB).grow(TOUCH_M)
+	var quick: TriangleMesh = two.quick
+	for i: int in range(0, faces.size(), 3):
+		if not room.intersects(AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2]).grow(0.0001)):
+			continue
+		var out: Vector3 = Plane(faces[i], faces[i + 1], faces[i + 2]).normal * TOUCH_M
+		for k: int in 3:
+			var from: Vector3 = faces[i + k]
+			var to: Vector3 = faces[i + (k + 1) % 3]
+			var on: Vector3 = from.direction_to(to) * TOUCH_M
+			if not quick.intersect_segment((from - on) * BIG, (to + on) * BIG).is_empty() or not quick.intersect_segment((from - out) * BIG, (from + out) * BIG).is_empty():
+				return true
+	return false
 
 
 ## Writing hangs just in front of its board, not in it or behind it.
@@ -238,10 +492,49 @@ func _check_safe() -> String:
 		if fault == "" and prop.parts["body"].mesh.surface_get_material(0) != StoryClay.matte():
 			fault = id + " without its model should be the plain one"
 		prop.free()
+	PuckerProps.folder = BROKEN
+	for kind: String in ["is garbage", "is no scene", "is empty", "misses its wheel"]:
+		var kept: Resource = _spoil(kind)
+		Engine.print_error_messages = false  # The engine's own words about the garbage.
+		var found: bool = ResourceLoader.exists(BROKEN + "pucker_drum.glb")
+		var drum: PuckerProps = PuckerProps.make("drum")
+		Engine.print_error_messages = true
+		if fault == "" and not found:
+			fault = "the test's model that %s was not tried" % kind
+		if fault == "" and (drum.parts.size() != 4 or drum.parts["body"].mesh.surface_get_material(0) != StoryClay.matte() or drum.find_children("*", "MeshInstance3D", true, false).size() != 4):
+			fault = "a drum whose model %s should be the plain one" % kind
+		drum.free()
+		if kept != null:
+			kept.resource_path = ""
+	for file: String in DirAccess.get_files_at(BROKEN):
+		DirAccess.remove_absolute(BROKEN + file)
+	DirAccess.remove_absolute(BROKEN)
 	PuckerProps.folder = was
 	if fault == "" and PuckerProps._shared.size() > PuckerProps.FINISHES.size():
 		fault = "the shared materials should not grow"
 	return fault
+
+
+## Puts a spoiled drum where the props look for it. Hold on to what it returns: that keeps it there.
+func _spoil(kind: String) -> Resource:
+	if kind == "is garbage":
+		DirAccess.make_dir_recursive_absolute(BROKEN)
+		for file: String in ["pucker_drum.glb", "broken.scn"]:
+			FileAccess.open(BROKEN + file, FileAccess.WRITE).store_string("not a model")
+		FileAccess.open(BROKEN + "pucker_drum.glb.import", FileAccess.WRITE).store_string("[remap]\n\nimporter=\"scene\"\ntype=\"PackedScene\"\npath=\"%sbroken.scn\"\n" % BROKEN)
+		return null
+	var spoiled: Resource = Gradient.new() if kind == "is no scene" else PackedScene.new()
+	if kind == "misses its wheel":
+		var model := Node3D.new()
+		var body := MeshInstance3D.new()
+		body.name = "body"
+		body.mesh = BoxMesh.new()
+		model.add_child(body)
+		body.owner = model
+		(spoiled as PackedScene).pack(model)
+		model.free()
+	spoiled.take_over_path(BROKEN + "pucker_drum.glb")
+	return spoiled
 
 
 func _in_both_looks(check: Callable) -> String:
@@ -249,9 +542,8 @@ func _in_both_looks(check: Callable) -> String:
 	var fault: String = ""
 	for look: int in [1, 0]:
 		CuteLook._forced = look
-		fault = check.call()
-		if fault != "":
-			fault = "%s look: %s" % ["cute" if look == 1 else "plain", fault]
-			break
+		var found: String = check.call()
+		if found != "":
+			fault += "%s look: %s. " % ["cute" if look == 1 else "plain", found]
 	CuteLook._forced = was
 	return fault

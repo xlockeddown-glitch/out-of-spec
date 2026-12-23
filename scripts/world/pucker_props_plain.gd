@@ -43,7 +43,7 @@ static func piece(id: String, part: String, at: Vector3) -> ArrayMesh:
 
 ## A soft box in 80 triangles.
 static func _box(clay: StoryClay, at: Vector3, size: Vector3, tint: Color, turn := Vector3.ZERO) -> void:
-	clay.ball(at, size, tint, turn, 8, 0.2)
+	clay.ball(at, size, tint, turn, 8, 0.06)
 
 
 ## A straight round bar, `r` thick, square ended.
@@ -82,7 +82,7 @@ static func _canopy(clay: StoryClay, top: Vector3, r: float, high: float, tint: 
 	clay.place = was * Transform3D(Basis.from_euler(turn), top)
 	for i: int in 10:
 		var loops: Array[PackedVector3Array] = []
-		for t: Array in [[0.03, 0.0], [0.35, 0.12], [0.7, 0.48], [1.0, 1.0], [1.0, 1.32]]:
+		for t: Array in [[0.02, 0.0], [0.35, 0.12], [0.7, 0.48], [1.0, 1.0], [1.0, 1.32]]:
 			var loop := PackedVector3Array()
 			for corner: Array in [[0, 0.0], [1, 0.0], [1, -0.18], [0, -0.18]]:
 				var a: float = TAU * (i + corner[0]) / 10
@@ -99,10 +99,12 @@ static func _chair(clay: StoryClay) -> void:
 		_bar(clay, Vector3(side * 6.6, 3.4, -5.1), Vector3(side * 5.1, 11.6, 5.1), 0.3, WHITE)
 		_box(clay, Vector3(side * 3.55, 17.25, 0.2), Vector3(1.35, 0.5, 6.6), WHITE)
 		_bar(clay, Vector3(side * 2.5, 0.3, -9.3), Vector3(side * 2.5, 12.5, -4.7), 0.3, WHITE)
-	_box(clay, Vector3(0, 14.25, 1.1), Vector3(7.6, 0.5, 5.0), WHITE)
+		_bar(clay, Vector3(side * 4.7, 13.9, -2.2), Vector3(side * 4.7, 13.9, 4.5), 0.3, WHITE)
+	_bar(clay, Vector3(-5.1, 11.6, 5.1), Vector3(5.1, 11.6, 5.1), 0.3, WHITE)
+	_box(clay, Vector3(0, 14.25, 1.1), Vector3(9.6, 0.5, 5.0), WHITE)
 	_box(clay, Vector3(0, 12.25, -2.8), Vector3(9.8, 0.5, 3.4), WOOD)
 	for i: int in 3:
-		_box(clay, Vector3((i - 1) * 2.4, 18.4, 4.0), Vector3(2.1, 8.0, 0.35), WHITE, Vector3(0.15, 0, 0))
+		_box(clay, Vector3((i - 1) * 2.4, 18.1, 4.0), Vector3(2.1, 8.6, 0.35), WHITE, Vector3(0.15, 0, 0))
 	for i: int in 5:
 		var up: float = (i + 0.75) / 5.4
 		_box(clay, Vector3(0, 12.7 * up, -9.3 + 4.6 * up), Vector3(5.0, 0.4, 0.8), WOOD)
@@ -130,7 +132,7 @@ static func _hut(clay: StoryClay, part: String) -> void:
 			_box(clay, Vector3(x, 5.4, -5.2), Vector3(2.35, 8.8, 0.8), tint)
 			_box(clay, Vector3(x, 19.6, -5.2), Vector3(2.35, 5.4, 0.8), tint)
 	_box(clay, Vector3(0, 9.85, -6.1), Vector3(8.0, 0.5, 2.0), WOOD)
-	_box(clay, Vector3(-1.3, 11.05, -6.2), Vector3(2.7, 1.8, 1.1), CORAL)
+	_box(clay, Vector3(-1.3, 10.95, -6.2), Vector3(2.7, 1.8, 1.1), CORAL)
 	_box(clay, Vector3(-1.7, 11.05, -6.75), Vector3(1.3, 1.1, 0.2), CREAM)
 	_box(clay, Vector3(0, 19.85, -5.75), Vector3(6.8, 3.1, 0.5), CREAM)
 	for side: float in NpcFigure.SIDES:
@@ -139,6 +141,8 @@ static func _hut(clay: StoryClay, part: String) -> void:
 		_box(clay, Vector3(side * 3.7, 23.1, 0), Vector3(9.5, 0.7, 14.6), CORAL, Vector3(0, 0, -side * 0.60))
 	_box(clay, Vector3(0, 25.6, 0), Vector3(1.3, 0.7, 15.0), WHITE)
 	_bar(clay, Vector3(6.0, 18.2, -5.5), Vector3(7.0, 18.2, -6.4), 0.12, IRON, 6)
+	_bar(clay, Vector3(7.0, 18.2, -6.4), Vector3(7.0, 17.3, -6.4), 0.12, IRON, 6)
+	_bar(clay, Vector3(7.0, 15.0, -6.4), Vector3(7.0, 15.7, -6.4), 0.08, IRON, 6)
 	_roll(clay, Vector3(7.0, 14.9, -6.4), 0.78, 0.4, IRON, 1, 10)
 	_roll(clay, Vector3(7.0, 17.2, -6.4), 0.8, 0.6, IRON, 1, 10)
 	for i: int in 4:
@@ -151,6 +155,7 @@ static func _towel_rack(clay: StoryClay) -> void:
 		for back: float in NpcFigure.SIDES:
 			_box(clay, Vector3(side * 7.4, 7.85, back * 2.5), Vector3(0.65, 16.3, 0.65), WHITE)
 		_box(clay, Vector3(0, 15.4, side * 2.5), Vector3(15.2, 0.65, 0.45), WHITE)
+		_box(clay, Vector3(side * 7.4, 15.75, 0), Vector3(0.4, 0.65, 5.0), WHITE)
 	_box(clay, Vector3(0, 16.2, 0), Vector3(15.4, 0.4, 1.6), CORAL)
 	var kinds: Array[Color] = [Color("#4fa3a0"), WHITE, SUN, WHITE, CORAL]
 	for row: int in 4:
@@ -158,7 +163,7 @@ static func _towel_rack(clay: StoryClay) -> void:
 		_box(clay, Vector3(0, y, 0), Vector3(14.6, 0.3, 4.8), WOOD)
 		for pile: int in 5:
 			for one: int in 2:
-				_box(clay, Vector3((pile - 2) * 2.83, y + 0.67 + one * 1.05, -0.05), Vector3(2.65, 1.03, 4.3), kinds[(pile + row * 2) % 5])
+				_box(clay, Vector3((pile - 2) * 2.83, y + 0.66 + one * 1.02, -0.05), Vector3(2.65, 1.03, 4.3), kinds[(pile + row * 2) % 5])
 
 
 static func _sign(clay: StoryClay) -> void:
@@ -211,6 +216,7 @@ static func _drum(clay: StoryClay, part: String) -> void:
 				for side: float in NpcFigure.SIDES:
 					_bar(clay, Vector3(x, 0.45, side * 6.2), Vector3(x, 9.0, side * 0.7), 0.45, WOOD)
 				_box(clay, Vector3(x, 2.7, 0), Vector3(0.6, 0.8, 9.8), WOOD)
+				_box(clay, Vector3(x, 8.7, 0), Vector3(0.8, 1.3, 2.0), WOOD)
 			for side: float in NpcFigure.SIDES:
 				_box(clay, Vector3(0.7, 1.25, side * 5.65), Vector3(21.2, 0.8, 0.7), DARK_WOOD)
 				_box(clay, Vector3(8.28 + side * 1.05, 15.1, 4.2), Vector3(0.3, 1.1, 9.5), WOOD)
@@ -232,7 +238,7 @@ static func _drum(clay: StoryClay, part: String) -> void:
 				_box(clay, Vector3(8.28, 8.6, 0) + Vector3(0, cos(a), sin(a)) * 5.5, Vector3(2.35, 1.7, 0.3), CORAL if i == 0 else WHITE, Vector3(a, 0, 0))
 		"stones":
 			for i: int in 9:
-				clay.ball(axle + Vector3(-5.2 + i * 1.3, -3.1, 1.6 * sin(i * 2.4)), Vector3(2.1, 1.8, 2.0), Color("#ede3ce"), Vector3(0, i, 0), 9, 0.8)
+				clay.ball(axle + Vector3(-5.2 + i * 1.3, -3.75, 1.6 * sin(i * 2.4)), Vector3(2.1, 1.8, 2.0), Color("#ede3ce"), Vector3(0, i, 0), 9, 0.8)
 		"trickle":
 			_box(clay, Vector3(8.28, 15.0, 4.2), Vector3(1.8, 0.2, 9.4), Color("#d98a72"))
 			_box(clay, Vector3(8.28, 13.2, -1.5), Vector3(1.6, 3.2, 0.3), Color("#e2a088"))
@@ -250,7 +256,7 @@ static func _raft(clay: StoryClay, part: String) -> void:
 		for z: float in NpcFigure.SIDES:
 			_roll(clay, Vector3(x * 6.6, 2.1, z * 4.8), 2.1, 8.6, CORAL if x * z > 0 else TEAL, 2)
 	for x: int in 3:
-		_box(clay, Vector3((x - 1) * 4.0, 3.85, 0), Vector3(1.0, 1.0, 19.2), DARK_WOOD)
+		_box(clay, Vector3((x - 1) * 6.0, 3.95, 0), Vector3(1.0, 1.0, 19.2), DARK_WOOD)
 	for i: int in 8:
 		_box(clay, Vector3(0, 4.65, (i - 3.5) * 2.48), Vector3(19.6, 0.62, 2.4), WOOD.lightened(0.08 * (i % 2)))
 	for side: float in NpcFigure.SIDES:
@@ -275,33 +281,39 @@ static func _headwall(clay: StoryClay, part: String) -> void:
 					from += wides[i]
 			_box(clay, Vector3(0, 19.0, 1.2), Vector3(40.6, 1.9, 8.2), Color("#d3c0a6"))
 			_box(clay, Vector3(11.8, 7.5, 3.4), Vector3(9.6, 15.0, 0.6), Color("#2a2428"))
+			for y: float in [3.0, 11.6]:
+				_box(clay, Vector3(16.3, y, -2.3), Vector3(1.6, 0.9, 1.2), IRON)
 			for i: int in 3:
 				var at := Vector3([-14.2, -6.0, 2.2][i], 8.0, 0)
-				_roll(clay, at + Vector3(0, 0, -4.2), 2.35, 5.2, STEEL, 2)
-				_roll(clay, at + Vector3(0, 0, -6.6), 2.95, 0.6, STEEL, 2)
-				_roll(clay, at + Vector3(0, 0, -6.85), 2.15, 0.3, Color("#2b2326"), 2)
+				var mouth: float = [-6.8, -7.6, -7.0][i]
+				_roll(clay, at + Vector3(0, 0, mouth / 2 - 0.45), 2.35, -mouth - 2.3, STEEL, 2)
+				_roll(clay, at + Vector3(0, 0, mouth + 0.5), 2.95, 0.6, STEEL, 2)
+				_roll(clay, at + Vector3(0, 0, mouth + 0.25), 2.15, 0.3, Color("#2b2326"), 2)
 				_box(clay, at + Vector3(0, -4.6, -2.45), Vector3(2.2, 4.8, 0.5), RUST)
 		"door":
 			_box(clay, Vector3(11.85, 7.4, -2.85), Vector3(7.8, 14.0, 0.5), Color("#7d8a8c"))
 			for y: float in [3.0, 11.6]:
 				_box(clay, Vector3(12.0, y, -3.2), Vector3(7.2, 0.9, 0.3), IRON)
 			clay.hoop(Vector3(10.2, 7.4, -3.6), Vector2(2.3, 2.3), 0.18, RUST)
+			_box(clay, Vector3(10.2, 7.4, -3.6), Vector3(2.3, 0.3, 0.2), RUST)
+			_bar(clay, Vector3(10.2, 7.4, -3.0), Vector3(10.2, 7.4, -3.7), 0.22, IRON, 6)
 		"moss":
 			for i: int in 12:
 				clay.ball(Vector3(-18.2 + i * 3.3, 19.8, 1.0 + 1.6 * sin(i * 2.1)), Vector3(3.2, 1.0, 3.0), Color("#6f9a4e").lightened(0.1 * (i % 3)), Vector3.ZERO, 8)
 				if i < 7 or i == 11:
-					clay.ball(Vector3(-18.2 + i * 3.3, 18.0 - 1.3 * (i % 3), -2.7), Vector3(1.9, 2.6, 0.9), Color("#86ae58"), Vector3.ZERO, 8)
+					clay.ball(Vector3(-18.2 + i * 3.3, 18.0 - 1.3 * (i % 3), -2.7), Vector3(1.9, 2.6, 1.6), Color("#86ae58"), Vector3.ZERO, 8)
 
 
 static func _fan(clay: StoryClay, part: String) -> void:
 	var mid := Vector3(0, 10, 0)
 	if part == "blades":
+		_bar(clay, mid, mid + Vector3(0, 0, 3.3), 0.35, IRON)
 		_roll(clay, mid, 1.6, 2.4, IRON, 2)
 		for i: int in 7:
 			var a: float = TAU * i / 7
 			var was: Transform3D = clay.place
 			clay.place = was * Transform3D(Basis(Vector3.BACK, a), mid)
-			clay.ball(Vector3(0, 4.2, 0), Vector3(3.2, 5.6, 0.35), Color("#d8c9a8") if i > 0 else CORAL, Vector3(0, 0.55, 0), 10)
+			clay.ball(Vector3(0, 3.9, 0), Vector3(3.2, 6.2, 0.35), Color("#d8c9a8") if i > 0 else CORAL, Vector3(0, 0.55, 0), 10)
 			clay.place = was
 		return
 	for z: float in [-1.6, 0.0, 1.6]:
@@ -314,6 +326,8 @@ static func _fan(clay: StoryClay, part: String) -> void:
 		for i: int in 4:
 			var way := Vector3(cos(i * PI / 4), sin(i * PI / 4), 0) * 7.9
 			_bar(clay, mid - way + Vector3(0, 0, side * 3.1), mid + way + Vector3(0, 0, side * 3.1), 0.1, WHITE, 5)
+			for end: float in NpcFigure.SIDES:
+				_bar(clay, mid + way * end + Vector3(0, 0, side * 1.5), mid + way * end + Vector3(0, 0, side * 3.2), 0.1, WHITE, 5)
 	_bar(clay, Vector3(4.4, 7.4, -3.2), Vector3(4.4, 6.2, -4.1), 0.06, ROPE, 4)
 	_box(clay, Vector3(4.4, 5.45, -4.15), Vector3(2.7, 1.7, 0.14), Color("#f3e4c0"), Vector3(0, 0, 0.06))
 
@@ -322,7 +336,7 @@ static func _dock(clay: StoryClay) -> void:
 	for i: int in 15:
 		_box(clay, Vector3(0, 6.9, (i - 7) * 3.9 + 0.6), Vector3(15.2, 0.6, 3.75), WOOD.lightened(0.09 * (i % 2)))
 	for side: float in NpcFigure.SIDES:
-		_box(clay, Vector3(side * 5.0, 6.05, 0.6), Vector3(1.0, 1.1, 57.0), DARK_WOOD)
+		_box(clay, Vector3(side * 5.0, 6.1, 0.6), Vector3(1.0, 1.1, 57.0), DARK_WOOD)
 		for j: int in 4:
 			var tall: float = 11.0 if j in [0, 3] else 9.0
 			_roll(clay, Vector3(side * 7.1, tall / 2, -27.2 + j * 18.13), 0.8, tall, WOOD.darkened(0.12), 1, 10)
@@ -346,9 +360,9 @@ static func _umbrella(clay: StoryClay, part: String) -> void:
 			clay.tube([Vector3(0, 11.0, 0), Vector3(0, 12.5, 0), Vector3(0, 16.5, 0), Vector3(0, 23.4, 0)], [1.0, 1.25, 0.8, 0.3], tint, 10)
 			clay.disc(Vector3(0, 16.4, 0), Vector2(0.95, 0.95), 0.5, WHITE, 10)
 		"towel":
-			_box(clay, Vector3(4.3, 0.36, -1.4), Vector3(5.8, 0.2, 13.0), WHITE, Vector3(0, 0.12, 0))
+			_box(clay, Vector3(4.3, 0.32, -1.4), Vector3(5.8, 0.2, 13.0), WHITE, Vector3(0, 0.12, 0))
 			for side: float in NpcFigure.SIDES:
-				_box(clay, Vector3(4.3, 0.42, -1.4) + Vector3(side * 1.7, 0, side * -0.2), Vector3(1.1, 0.2, 12.8), tint, Vector3(0, 0.12, 0))
+				_box(clay, Vector3(4.3, 0.38, -1.4) + Vector3(side * 1.7, 0, side * -0.2), Vector3(1.1, 0.2, 12.8), tint, Vector3(0, 0.12, 0))
 			_bar(clay, Vector3(1.4, 1.1, 5.2), Vector3(5.8, 1.1, 5.2), 0.75, tint)
 
 

@@ -32,6 +32,7 @@ def chair():
         p.put(WHITE, beam(side(.34, 1) + [s * .03, 0, 0], side(1.12, 0) + [s * .03, 0, 0], .035, .075))
         for y in (.26, 1.19):
             p.put(WHITE, beam(side(y, 0), side(y, 1), .040, .085))
+        p.put(WHITE, beam(side(1.375, 0), side(1.375, 1), .085, .040))  # what the seat lies on
         # The armrest, its paint rubbed off where a hand lies.
         p.put(WHITE, slab((s * .355, 1.725, .02), (.135, .050, .66), .018))
         p.put(WOOD_LIT, slab((s * .345, 1.7485, -.15), (.088, .0030, .17), .0012), vary=0)
@@ -42,8 +43,8 @@ def chair():
     p.put(WHITE, beam((-.52, 1.16, .51), (.52, 1.16, .51), .085, .040))
     p.put(WHITE, beam((-.51, 1.17, -.30), (.51, 1.17, -.30), .085, .040))
     for i in range(4):  # the seat, worn pale
-        p.put(WHITE, slab((0, 1.425, -.075 + i * .125), (.76, .050, .118), .016))
-    p.put(WHITE, slab((0, 1.355, -.13), (.80, .090, .036)))
+        p.put(WHITE, slab((0, 1.425, -.075 + i * .125), (.98, .050, .118), .016))
+    p.put(WHITE, slab((0, 1.355, -.13), (.93, .090, .036)))
     for i in range(3):  # the footrest: bare in the middle after eleven years of the same two boots
         p.put(WHITE, slab((0, 1.228, -.395 + i * .115), (.98, .044, .108), .014))
         p.put(WOOD_LIT, slab((0, 1.2495, -.395 + i * .115), (.46 - .05 * abs(i - 1), .0030, .088), .0012), vary=.03)
@@ -97,7 +98,7 @@ def hut():
         else:
             gable = .36 * (1 - abs(x) / .62)
             p.put(stripe(i), slab((x, 1.755 + (.26 + gable) / 2, -D + .01), (.126, .26 + gable, .040), .013))
-            p.put(stripe(i), slab((x, .54, -D + .015), (.126, .84, .040), .013))
+            p.put(stripe(i), slab((x, .53, -D + .015), (.126, .88, .040), .013))
     for s in (-1, 1):
         for i in range(8):
             p.put(stripe(i), slab((s * W, .10 + H / 2, (i - 3.5) * .134), (.040, H, .126), .013))
@@ -111,7 +112,7 @@ def hut():
     for y in (.24, .80):
         p.put(WHITE, slab((0, y, -D - .018), (.64, .075, .028)))
     p.put(WHITE, beam((-.27, .27, -D - .018), (.27, .77, -D - .018), .075, .026))
-    p.put(STEEL, turn([(.026, 0), (.022, .02), (.030, .035), (.020, .05), (0, .054)], 10, FWD, (.25, .60, -D - .02)), "metal")
+    p.put(STEEL, turn([(.026, 0), (.022, .02), (.030, .035), (.020, .05), (0, .054)], 10, FWD, (.25, .60, -D - .003)), "metal")
     # Inside the hatch: a shelf of log books, one a year, and her mug.
     p.put("#6A5148", slab((0, 1.36, -.40), (.66, .74, .02), .004), "cloth")
     p.put(WOOD, slab((0, 1.40, -.455), (.66, .026, .115), .008))
@@ -120,7 +121,7 @@ def hut():
         p.put([CORAL, "#4F8E8C", CREAM, SUN][i * 3 % 4], slab((-.25 + i * .040, 1.413 + .085 * k, -.46), (.033, .17 * k, .10), .006, spin(-.10 if i == 10 else 0)))
     # The sill, the radio on it, and the mug.
     p.put(WOOD_LIT, slab((0, .985, -D - .075), (.80, .045, .20), .018))
-    at = A([-.13, 1.105, -D - .085])
+    at = A([-.13, 1.094, -D - .085])
     p.put(CORAL, slab(at, (.27, .175, .105), .030), "gloss")
     p.put(CREAM, slab(at + [-.045, .005, -.052], (.135, .110, .010), .004))
     for i in range(4):
@@ -162,6 +163,7 @@ def hut():
     for i in range(4):
         a = i * pi / 2 + .4
         p.put(STEEL_DARK, sweep([(x + .056 * cos(a), 1.51, z + .056 * sin(a)), (x + .074 * cos(a), 1.60, z + .074 * sin(a)), (x + .056 * cos(a), 1.69, z + .056 * sin(a))], .006, None, 4, Y), "metal")
+    p.put(STEEL_DARK, pole((x, 1.510, z), (x, 1.548, z), .008, sides=6), "metal")  # the wick
     p.add("flame", "#FFC860", turn([(.0, .0), (.024, .012), (.032, .040), (.020, .080), (.006, .115), (0, .120)], 10, I3, (x, 1.530, z)), "glow")
     p.done()
 
@@ -178,7 +180,7 @@ def towel_rack():
     for z in (-.25, .25):
         p.put(WHITE, slab((0, 1.545, z), (1.52, .065, .045)))
     rail = np.linspace(-.76, .76, 9)
-    p.put(CORAL, sweep(np.c_[rail, 1.60 + .06 * np.cos(rail / .76 * pi / 2), 0 * rail], .10, .012, 8, Y), vary=0)
+    p.put(CORAL, sweep(np.c_[rail, 1.555 + .06 * np.cos(rail / .76 * pi / 2), 0 * rail], .10, .012, 8, Y), vary=0)
     kinds = [("#4FA3A0", WHITE), (WHITE, CORAL), (SUN, WHITE), (WHITE, "#4FA3A0"), (CORAL, WHITE)]
     bands = [((-.72, -.52), (.52, .72)), ((-.75, -.60), (-.45, .45), (.60, .75)), ((-.25, .25),)]
     n = 0
@@ -189,7 +191,7 @@ def towel_rack():
         for pile in range(5):
             main, second = kinds[(pile + row * 2) % 5]
             for k in range(2):
-                folded(p, "body", ((pile - 2) * .283, y + .017 + .052 + k * .105, -.005), (.262, .104, .430), main, second, bands[(pile + row) % 3])
+                folded(p, "body", ((pile - 2) * .283, y + .014 + .052 + k * .103, -.005), (.262, .104, .430), main, second, bands[(pile + row) % 3])
                 n += 1
     assert n == 40
     p.done()
@@ -199,7 +201,7 @@ def towel_rack():
 def sign():
     p = Prop("sign", room=2.5, shade=(.70, .60, .60))
     for s in (-1, 1):
-        p.put(WHITE, slab((s * .52, .84, .03), (.095, 1.68, .085), .022))
+        p.put(WHITE, slab((s * .52, .84, .03), (.095, 1.68, .105), .022))
         p.put(CORAL, turn([(.030, 0), (.062, .035), (.058, .075), (.025, .108), (0, .112)], 12, I3, (s * .52, 1.675, .03)))
         for i in range(5):
             a = i * 1.257 + s
@@ -219,7 +221,7 @@ def sign():
         crest = np.stack([np.c_[x + .098 * k * np.cos(a), 1.60 + .105 * k * np.sin(a) * (1.15 - .06 * abs(i - 2)), np.full(11, -.045)] for k in (.05, .55, 1.0)])
         p.put("#58A5A1", cloth(crest, .034))
         p.put(WHITE, sweep(np.c_[x + .066 * np.cos(a), 1.605 + .070 * np.sin(a) * (1.15 - .06 * abs(i - 2)), np.full(11, -.063)], .010, None, 5, Z), vary=0)
-    p.put(CORAL, rope([(.60, .70, -.088), (.555, .56, -.095), (.60, .465, -.095), (.645, .56, -.095), (.60, .70, -.088)], .006), "cloth")
+    p.put(CORAL, rope([(.60, .724, -.081), (.555, .56, -.095), (.60, .453, -.095), (.645, .56, -.095), (.60, .724, -.081)], .006), "cloth")
     p.put(STEEL, stone((.60, .435, -.095), (.036, .026, .016), 3, .9, 6, 10, 0), "metal")
     p.put(STEEL, slab((.628, .447, -.095), (.045, .018, .020), .005), "metal")
     p.done()
@@ -375,14 +377,25 @@ def drum():
                 continue
             j = p.rng.uniform(-.02, .02, 3)
             big = p.rng.uniform(.080, .112)
-            p.put("#EDE3CE", stone(axle + A([x, y, z]) + j, (big, big * .86, big), 40 + k, .72, 6, 9, .08), "cloth", "stones", vary=.07)
+            pos, nor, idx = stone(A([x, y, z]) + j, (big, big * .86, big), 40 + k, .72, 6, 9, .08)
+            down = unit(A([0, y, z]))  # settled on the staves, or on the stones that are
+            if y > -.2:
+                pos += down * .065
+            else:
+                skin = np.concatenate([pos, pos[idx].mean(1), pos[idx[:, :2]].mean(1), pos[idx[:, 1:]].mean(1)])
+                while True:
+                    on = [(skin @ A([0, cos(a), sin(a)]) > .460) & (abs(skin @ A([0, -sin(a), cos(a)])) < .054) for a in np.arange(n) * 2 * pi / n]
+                    if np.any(on) or np.hypot(skin[:, 1], skin[:, 2]).max() > .49:
+                        break
+                    pos, skin = pos + down * .002, skin + down * .002
+            p.put("#EDE3CE", (pos + axle, nor, idx), "cloth", "stones", vary=.07)
             k += 1
     # The chute brings the drain's own water to it.
     lean = pitch(-.10)
     p.put(WOOD, slab((.8275, 1.475, .42), (.20, .030, .95), .010, lean))
     for s in (-1, 1):
         p.put(WOOD_LIT, slab((.8275 + s * .105, 1.515, .42), (.030, .110, .95), .010, lean))
-        p.put(WOOD_DARK, beam((.8275 + s * .13, .0, .84), (.8275 + s * .09, 1.48, .74), .055, .055))
+        p.put(WOOD_DARK, beam((.8275 + s * .13, .0, .84), (.8275 + s * .09, 1.51, .74), .055, .055))
     p.add("trickle", "#D98A72", slab((.8275, 1.500, .42), (.17, .016, .94), .006, lean), "gloss")
     fall = smooth_path(A([(0, 1.452, -.04), (0, 1.445, -.115), (0, 1.38, -.165), (0, 1.27, -.185), (0, 1.17, -.19)]), 3)
     q = np.linspace(-1, 1, 6)
@@ -399,8 +412,8 @@ def raft():
             p.put(paint, turn([(0, -.43), (.165, -.43), (.180, -.418), (.205, -.20), (.212, 0), (.205, .20), (.180, .418), (.165, .43), (0, .43)], 18, FWD, (x, .212, z)))
             for t in (-.28, .28):
                 p.put(STEEL_DARK, turn([(.196, -.022), (.2085, -.018), (.2085, .018), (.196, .022)], 18, FWD, (x, .212, z + t)), "metal")
-    for x in (-.40, 0, .40):
-        p.put(WOOD_DARK, slab((x, .385, 0), (.10, .085, 1.92), .020))
+    for x in (-.60, 0, .60):
+        p.put(WOOD_DARK, slab((x, .395, 0), (.10, .085, 1.92), .020))
     for i in range(10):
         p.put([WOOD, WOOD_LIT, WOOD][i % 3], slab((.015 * sin(i * 2.6), .465, (i - 4.5) * .2), (1.96 + .02 * sin(i * 4), .062, .188), .020), vary=.09)
     for x in (-.86, .86):  # lashings
@@ -422,11 +435,11 @@ def raft():
     p.put(WOOD_DARK, sweep(smooth_path(A([(.45, .49, .16), (.45, .92, .12), (.45, 1.18, -.18), (.45, 1.22, -.62), (.45, 1.21, -.90)]), 3), .032, .032, 7, X))
     p.put(WOOD_DARK, beam((.45, .52, .40), (.45, 1.02, .02), .045, .045))
     p.put(STEEL, turn([(.050, -.018), (.036, 0), (.050, .018)], 14, SIDE, (.45, 1.155, -.90)), "metal")
-    p.put(ROPE, rope([(.45, 1.02, .58), (.45, 1.19, .05), (.45, 1.262, -.40), (.45, 1.225, -.86), (.45, 1.18, -.948), (.45, 1.06, -.948), (.45, .90, -.948)], .008), "cloth")
-    p.put(STEEL_DARK, turn([(0, 0), (.036, .008), (.044, .05), (.026, .14), (.010, .165), (0, .168)], 12, I3, (.45, .74, -.948)), "metal")
+    p.put(ROPE, rope([(.45, 1.02, .58), (.45, 1.19, .05), (.45, 1.262, -.40), (.45, 1.225, -.86), (.45, 1.18, -.948), (.45, 1.06, -.948), (.45, .88, -.948)], .008, normal=X), "cloth")
+    p.put(STEEL_DARK, turn([(0, 0), (.036, .008), (.044, .05), (.028, .14), (.016, .162), (0, .168)], 12, I3, (.45, .74, -.948)), "metal")
     # Something to sit on, and the book for the depths.
     for i in range(3):
-        p.put(WHITE, slab((-.48, .545 + i * .088, .42), (.44, .080, .36), .014))
+        p.put(WHITE, slab((-.48, .545 + i * .100, .42), (.44, .102, .36), .014))
     p.put(WOOD_LIT, slab((-.48, .812, .42), (.50, .034, .42), .012))
     p.put(TEAL, slab((-.50, .842, .40), (.20, .030, .26), .008, yaw(.35)))
     life_ring(p, (-.45, .555, -.42), I3, .235)
@@ -521,15 +534,15 @@ def headwall():
         y = 1.88 - abs(rng.normal()) * .16
         if .74 < x < 1.62 and y < 1.60:
             y = 1.70
-        m(greens[i % 3], stone((x, y, -.285 + .02 * rng.random()), (rng.uniform(.10, .16), rng.uniform(.09, .18), .055), 340 + i, .9, 7, 9, .12))
+        m(greens[i % 3], stone((x, y, -.285 + .02 * rng.random()), (rng.uniform(.10, .16), rng.uniform(.09, .18), .070), 340 + i, .9, 7, 9, .12))
     for i, (x, y) in enumerate([(-1.02, .42), (-1.03, .80), (-.20, .42), (-.19, 1.17), (-1.82, .42), (-1.80, 1.16), (.60, .80), (.60, .10), (-1.0, .06), (-.2, .05), (1.80, .42), (1.82, .82), (-1.85, .06)]):
-        m(greens[(i + 1) % 3], stone((x, max(y, .06), -.225), (rng.uniform(.08, .14), rng.uniform(.045, .075), .055), 380 + i, .9, 5, 7, .12))
+        m(greens[(i + 1) % 3], stone((x, max(y, .06), -.210), (rng.uniform(.08, .14), rng.uniform(.045, .075), .075), 380 + i, .9, 5, 7, .12))
     for i in range(7):
         c = A([-1.75 + i * .57, 2.028, -.12 + .10 * sin(i * 2.2)])
-        m("#5C8A4C", pole(c - [0, .04, 0], c + [0, .055, 0], .007, sides=4))
+        m("#5C8A4C", pole(c - [0, .04, 0], c + [0, .066, 0], .007, sides=4))
         for k in range(5):
             a = k * 2 * pi / 5
-            m([WHITE, "#F2B7B0", SUN][i % 3], stone(c + [.027 * cos(a), .062, .027 * sin(a)], (.019, .010, .019), k, 1, 4, 6, 0))
+            m([WHITE, "#F2B7B0", SUN][i % 3], stone(c + [.027 * cos(a), .062, .027 * sin(a)], (.024, .010, .024), k, 1, 4, 6, 0))
         m(SUN if i % 3 != 2 else WHITE, stone(c + [0, .070, 0], (.013, .010, .013), 1, 1, 4, 6, 0))
     p.done()
 
@@ -549,7 +562,7 @@ def fan():
         p.put(DARK, slab((s * .72, .035, 0), (.24, .07, .84), .024))
     p.put(DARK, slab((0, .16, .12), (1.24, .085, .10), .02))
     # The motor behind, held by three arms.
-    p.put(DARK, turn([(0, .0), (.150, .0), (.180, .02), (.185, .16), (.165, .20), (.05, .21)][::1], 20, FWD, MID + [0, 0, .40]), "satin")
+    p.put(DARK, turn([(0, .0), (.150, .0), (.180, .02), (.185, .16), (.165, .20), (.034, .21)][::1], 20, FWD, MID + [0, 0, .40]), "satin")
     for i in range(3):
         a = i * 2 * pi / 3 + pi / 2
         p.put(DARK, beam(MID + [.12 * cos(a), .12 * sin(a), .25], MID + [.79 * cos(a), .79 * sin(a), .20], .07, .035))
@@ -576,11 +589,11 @@ def fan():
             rows.append(np.c_[wide * q * cos(tilt) + .06 * t, np.full(5, r) - .02 * q * q, wide * q * sin(tilt) + .02 * (1 - q * q)])
         p.add("blades", "#D8C9A8" if i else CORAL, cloth(np.stack(rows) @ rot.T + MID, .022), "satin", lambda q, n: .80 + .28 * np.clip((np.linalg.norm((q - MID)[:, :2], axis=1) - .1) / .6, 0, 1))
     p.put(STEEL_DARK, turn([(.155, -.11), (.165, -.09), (.165, .07), (.120, .12), (.05, .145), (0, .15)], 18, FWD, MID), "metal", "blades")
-    p.add("blades", STEEL_DARK, pole(MID + [0, 0, .28], MID + [0, 0, -.1], .035, sides=8), "metal")
+    p.add("blades", STEEL_DARK, pole(MID + [0, 0, .28], MID + [0, 0, -.155], .035, sides=8), "metal")
     # The tag on its string.
     t = A([.44, .545, -.415])
-    p.put(ROPE, rope([MID + [.42, -.27, -.300], t + [.03, .135, .035], t + [0, .075, .004]], .006), "cloth")
-    p.put(ROPE, rope([MID + [.50, -.27, -.295], t + [.04, .135, .035], t + [0, .075, .004]], .006), "cloth")
+    p.put(ROPE, rope([MID + [.404, -.260, -.321], t + [.03, .135, .035], t + [0, .075, .004]], .006), "cloth")
+    p.put(ROPE, rope([MID + [.430, -.213, -.321], t + [.04, .135, .035], t + [0, .075, .004]], .006), "cloth")
     p.put("#F3E4C0", slab(t, (.27, .17, .012), .005, spin(.06)), "cloth", vary=0)
     p.put(CORAL, turn([(.020, 0), (.018, .003), (.008, .0035)], 10, FWD, t + [0, .066, -.006]), "cloth")
     p.done()
@@ -605,7 +618,7 @@ def dock():
             p.put(WOOD, turn([(0, 0), (.080, 0), (.084, .03), (.078, .5), (.074, top - .03), (.055, top), (0, top + .004)], 12, I3, (s * .712, 0, z)), tint=lambda q, n: np.interp(q[:, 1], [0, .18, .30, .6], [.55, .62, .92, 1.0]))
             p.put(ROPE, wrap((s * .712, H + .10, z), .080, .015, 3 if j in (0, 3) else 2, sides=12), "cloth", vary=.03)
             if j in (0, 3):
-                p.put(TEAL, turn([(.076, top - .05), (.080, top - .045), (.080, top - .005), (.060, top + .012), (0, top + .016)], 12, I3, (s * .712, 0, z)))
+                p.put(TEAL, turn([(.071, top - .05), (.080, top - .045), (.080, top - .005), (.060, top + .012), (0, top + .016)], 12, I3, (s * .712, 0, z)))
     for s in (-1, 1):  # a rope along either side, and the bare end where you go in
         for a, b in ((-2.72, -.92), (-.92, .92), (.92, 2.72)):
             y0 = H + .10
@@ -630,8 +643,8 @@ def umbrella():
         p.put(c, hoop((0, .024, 0), r, .020, I3, 24, 3, .009), "cloth", vary=0)
     p.put("#B9A48C", stone((0, .05, 0), (.17, .075, .17), 5, .7, 6, 12, .04), "cloth")
     p.put(WOOD_DARK, pole((0, .03, 0), (0, 2.36, 0), .030, .024, 9))
-    p.put(STEEL, turn([(.030, 0), (.040, .006), (.040, .05), (.030, .056)], 10, I3, (0, 1.12, 0)), "metal")
-    p.put(WOOD_LIT, turn([(.024, 0), (.050, .03), (.040, .080), (0, .100)], 10, I3, (0, 2.345, 0)))
+    p.put(STEEL, turn([(.024, 0), (.040, .006), (.040, .05), (.024, .056)], 10, I3, (0, 1.12, 0)), "metal")
+    p.put(WOOD_LIT, turn([(.024, 0), (.050, .03), (.040, .080), (0, .100)], 10, I3, (0, 2.328, 0)))
     for i, (a, b) in enumerate(((TEAL, WHITE), (CORAL, WHITE), (SUN, "#F7EBD2"))):
         canopy(p, f"open_{i}", [a, b], (0, 1.97, 0), 1.12, .38, 10, I3, .13, seed=i + 2)
         for k in range(3):
@@ -643,10 +656,10 @@ def umbrella():
         lie = np.stack([np.c_[x + .43, np.full(len(x), .037) + .006 * np.sin(x * 9 + v * 5), np.full(len(x), v)] for v in z])
         lie = lie @ yaw(.12).T
         striped(p, f"towel_{i}", lie, .016, c)
-        roll = turn([(0, -.27), (.055, -.268), (.074, -.255), (.076, 0), (.074, .255), (.055, .268), (0, .27)], 8, SIDE, (.36, .118, .53))
+        roll = turn([(0, -.27), (.055, -.268), (.074, -.255), (.076, 0), (.074, .255), (.055, .268), (0, .27)], 8, SIDE, (.36, .104, .53))
         p.put(b, roll, "cloth", f"towel_{i}")
         for s in (-1, 1):
-            p.put(a, turn([(.075, -.035), (.079, -.03), (.079, .03), (.075, .035)], 8, SIDE, (.36 + s * .15, .118, .53)), "cloth", f"towel_{i}", vary=0)
+            p.put(a, turn([(.075, -.035), (.079, -.03), (.079, .03), (.075, .035)], 8, SIDE, (.36 + s * .15, .104, .53)), "cloth", f"towel_{i}", vary=0)
     # Sandals, side by side, that nobody has worn.
     for s in (-1, 1):
         at = A([-.50 + s * .075, .034, -.40])

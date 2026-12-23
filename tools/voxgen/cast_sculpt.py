@@ -825,6 +825,8 @@ class Person:
             doc["nodes"][0]["children"].append(len(doc["nodes"]) - 1)
         blob.extend(b"\0" * (-len(blob) % 4))
         doc["buffers"] = [{"byteLength": len(blob)}]
+        if self.short:  # Byte normals are not in the plain format.
+            doc["extensionsUsed"] = ["KHR_mesh_quantization"]
         text = json.dumps(doc, separators=(",", ":")).encode()
         text += b" " * (-len(text) % 4)
         path = OUT / f"cast_{self.name}.glb"
