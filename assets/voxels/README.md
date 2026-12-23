@@ -290,6 +290,11 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_bunting.glb` | Bunting Okafor-Lund in the cute look: patched top hat, striped waistcoat, brass speaking horn | Built by `tools/voxgen/cast465_bunting.py`. She holds the horn in `arm_r`, the hand the game puts it in, so she is the mirror of her picture |
 | `cast_fizz.glb` | Fizz of Hullabaloo in the cute look (slice 433): ginger quiff, checked jacket, bow tie, catalogue apron | Built by `tools/voxgen/cast433_fizz.py` with `cast464_kit.py`; 29,928 triangles in 49 surfaces. The box on his palm is `arm_r__StarredBox`. |
 | `cast_otto.glb` | Otto of Hullabaloo in the cute look (slice 433): silver bun, round glasses, lab coat, notebook | Built by `tools/voxgen/cast433_otto.py` with `cast464_kit.py`; 29,952 triangles in 43 surfaces. The thermometer in her hand is `arm_r__Thermometer`. |
+| `cast_ferro.glb` | Ferro of the Groundfall camp: red overalls, a laugh, a spanner, everybody's washing on his back | Built by `tools/voxgen/cast466_ferro.py`, on `cast466_kit.py`. The sack is `torso__LaundryBag`, the spanner `arm_l__Spanner`. |
+| `cast_tamsin.glb` | Tamsin of the Groundfall camp: a head of twisted locks, a yellow jacket, a clipboard hugged to her chest | Built by `tools/voxgen/cast466_tamsin.py`. The board is `torso__Clipboard`; her arms are folded over it, so the figure leaves them still. |
+| `cast_posy.glb` | Posy of the Groundfall ring, modelled: floppy canvas hat (`SunHat`), chestnut waves and braid (`SideBraid`), and one seedling in a glass jar in both hands (`SeedlingJar`). | Built by `tools/voxgen/cast466_posy.py`. |
+| `cast_dov.glb` | Dov of the Groundfall ring, modelled: all legs, hair by the wind, a navy suit under tan straps, arms folded (`FoldedArms`, both sleeves and hands). | Built by `tools/voxgen/cast466_dov.py`. |
+| `cast_quade.glb` | Steward Hesper Quade, modelled: a slate coat with two rows of brass buttons, gold cuffs and shoulder boards, short grey hair, a peaked cap (`StewardCap`). | Built by `tools/voxgen/cast466_quade.py`. |
 
 ## Upgrade visuals
 

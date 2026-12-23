@@ -33,6 +33,27 @@ const SIDES: Array[float] = [-1.0, 1.0]
 const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz", "otto"]
 const STRIDE_M := 0.05
 const STRIDE_TURN := 0.42
+## Slice 466: a story person's own model already stands in its pose (crossed arms, hands round a
+## jar), so an arm only gives this much of what the walk and the moods ask of it: x for swing and
+## reach, y for opening out. One pair an arm, left then right; a held thing stays within 0.12 m.
+const CAMP_STRIDE_M := 0.06
+const CAMP_GIVE: Dictionary[String, Array] = {
+	"tamsin": [Vector2.ZERO, Vector2.ZERO],
+	"ferro": [Vector2(0.2, 0.25), Vector2.ZERO],
+	"posy": [Vector2.ZERO, Vector2.ZERO],
+	"dov": [Vector2.ZERO, Vector2.ZERO],
+	"quade": [Vector2(0.7, 0.7), Vector2(0.7, 0.7)],
+	"aggie": [Vector2.ZERO, Vector2.ZERO],
+	"wendell": [Vector2.ZERO, Vector2.ZERO],
+	"juniper": [Vector2.ZERO, Vector2(0.7, 0.7)],
+	"philippa": [Vector2.ZERO, Vector2.ZERO],
+	"bertram": [Vector2.ZERO, Vector2.ZERO],
+	"chet": [Vector2(0.7, 0.7), Vector2(0.7, 0.7)],
+}
+## Where the B of B Shift sits on a modelled bib: meters over the hip joint, and out in front.
+const CAMP_B_AT: Dictionary[String, Vector3] = {
+	"aggie": Vector3(0, 0.36, -0.24), "wendell": Vector3(0, 0.36, -0.22), "juniper": Vector3(0, 0.32, -0.2),
+}
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
 const CAMPERS := {
@@ -146,7 +167,9 @@ func advance(delta: float) -> void:
 			_legs[i].position.z = side * front * STRIDE_M
 			_legs[i].rotation.x = -side * front * STRIDE_TURN
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
-	if CAMPERS.has(npc_id):
+	if CAMPERS.has(npc_id) and _modelled:
+		_camp_pose(front, reach, spread)
+	elif CAMPERS.has(npc_id):
 		StoryPeople.pose(npc_id, _arms, _legs, front, reach, spread, _time)
 	if npc_id == "rill":
 		# The bent arm keeps the clipboard against the chest.
@@ -181,6 +204,19 @@ func advance(delta: float) -> void:
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
+
+
+## Slice 466: the story people's models keep the pose they were made in; see CAMP_GIVE.
+func _camp_pose(front: float, reach: float, spread: float) -> void:
+	for i: int in 2:
+		var side: float = SIDES[i]
+		var give: Vector2 = CAMP_GIVE[npc_id][i]
+		_legs[i].position.z = side * front * CAMP_STRIDE_M
+		_legs[i].rotation.x = -side * front * STRIDE_TURN
+		_arms[i].rotation = Vector3((reach + side * front * WalkerModel.ARM_SWING) * give.x, 0, side * (spread - 0.04) * give.y)
+	if npc_id == "juniper":  # Up to make her point, and down to rest or to walk.
+		var down: float = StoryPeople.lowered(_time, front)
+		_arms[0].rotation = Vector3(-front * WalkerModel.ARM_SWING * down, 0, StoryPeople.REST_RAD * down)
 
 
 func set_mood(value: String) -> void:
@@ -281,6 +317,8 @@ func _build() -> void:
 	if CastArt.has(npc_id):  # slices 464 and 465: a modelled body, as good as the player's own.
 		_hip_m = CastArt.build(npc_id, _body, _upper, _head, _arms, _legs)
 		_modelled = true
+		if CAMP_B_AT.has(npc_id):
+			_upper.add_child(StoryPeople.pocket_b(CAMP_B_AT[npc_id], 0.006))
 		_cup = _arms[0].get_node_or_null("Teacup")
 		if _upper.has_node("Knitting"):
 			_upper.get_node("Knitting").hide()  # until knit()
