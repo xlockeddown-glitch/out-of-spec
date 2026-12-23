@@ -21,10 +21,13 @@ const OTTO_BOOTS := Color("#4a3a35")
 const GLASS := Color("#2a2a35")
 const RED := Color("#cc2338")
 ## Where the tag floats over each head, m.
-const TAG_M: Dictionary[String, float] = { "fizz": 1.88, "otto": 1.62 }
+const TAG_M: Dictionary[String, float] = { "fizz": 1.88, "otto": 1.62, "pru": 1.84 }
 
 
 static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> void:
+	if id == "pru":
+		_pru(body, upper, head, arms, legs)
+		return
 	var is_fizz: bool = id == "fizz"
 	# The figure keeps the hips at 3 units; the body is raised so the legs reach the ground.
 	var lift: float = 2.0 if is_fizz else 0.6
@@ -111,3 +114,44 @@ static func _attach(parent: Node3D, part: String, mesh: ArrayMesh) -> MeshInstan
 	node.mesh = mesh
 	parent.add_child(node)
 	return node
+
+
+## Pru's plum bob, sea-green smock and the ruler she takes everywhere.
+static func _pru(body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> void:
+	var skin := Color("#BE795D")
+	var plum := Color("#512f54")
+	var green := Color("#358f84")
+	body.position.y = 0.9 * StoryClay.UNIT_M
+	head.position.y = 5.5 * StoryClay.UNIT_M
+	var face := StoryClay.new()
+	face.shine = true
+	face.ball(Vector3(0, 2, 0.45), Vector3(4.4, 4.5, 3.6), plum)
+	face.ball(Vector3(0, 1.9, -0.45), Vector3(3.9, 3.9, 3.5), skin)
+	face.ball(Vector3(-0.5, 3.6, -1), Vector3(3.6, 1.5, 2.3), plum, Vector3(0, 0, 0.22))
+	face.ball(Vector3(1.1, 4.55, 0), Vector3.ONE * 1.65, plum)
+	var coat := StoryClay.new()
+	coat.tube([Vector3(0, -1.4, 0), Vector3(0, 4.7, 0)], [2.7, 2.1], green)
+	coat.ball(Vector3(0, 4.9, 0), Vector3(4.2, 1.9, 4.2), green)
+	for i: int in 2:
+		var side: float = NpcFigure.SIDES[i]
+		face.ball(Vector3(side * 0.8, 1.9, -2.04), Vector3(0.38, 0.55, 0.22), NpcFigure.DARK)
+		coat.ball(Vector3(side * 0.85, 4.7, -1.85), Vector3(1.9, 1.2, 0.8), NpcFigure.CREAM)
+		var leg := _joint(body, "LegL" if i == 0 else "LegR", Vector3(side * 1.1, 0, 0))
+		legs.append(leg)
+		var trouser := StoryClay.new()
+		trouser.tube([Vector3.UP * 6, Vector3.UP * 0.2], [1.1, 0.95], plum)
+		trouser.ball(Vector3(0, -0.1, -0.35), Vector3(2.2, 1.6, 3), NpcFigure.MUSTARD)
+		_attach(leg, "Shoe", trouser.mesh())
+		var arm := _joint(upper, "ArmL" if i == 0 else "ArmR", Vector3(side * 2.4, 4, 0))
+		arms.append(arm)
+		var sleeve := StoryClay.new()
+		sleeve.ball(Vector3(0, -1.7, 0), Vector3(2, 5.1, 2), green)
+		sleeve.ball(Vector3(0, -4, -0.25), Vector3.ONE * 1.55, skin)
+		_attach(arm, "Sleeve", sleeve.mesh())
+	_attach(head, "Face", face.mesh())
+	_attach(upper, "Smock", coat.mesh())
+	var brass := StoryClay.new()
+	brass.block(Vector3(0, -3, -1), Vector3(0.85, 9, 0.22), NpcFigure.BRASS)
+	for i: int in 17:
+		brass.block(Vector3(0.16, -7 + i * 0.5, -1.13), Vector3(0.5 if i % 4 == 0 else 0.25, 0.07, 0.06), plum)
+	_attach(arms[1], "Kerning", brass.mesh())

@@ -36,6 +36,8 @@ const WOOD := Color("#A86A3E")
 const INK := Color("#1A1226")
 const GLOW := Color("#7FF0E0")
 
+var window := FieldHouse.new()
+
 static var _paints: Dictionary[Color, StandardMaterial3D] = {}
 
 
@@ -57,6 +59,7 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._billboards()
 	town._lamps()
 	town._outside()
+	town.window.furnish(town)
 	return town
 
 
@@ -299,9 +302,7 @@ func _field_house(at: Vector2) -> void:
 		var port: MeshInstance3D = _can(Vector3(out.x, 1.5, -out.y), 0.55, 0.55, 0.2, PLUM, house)
 		port.rotation_degrees = Vector3(90.0, deg, 0.0)
 		port.rotation_order = EULER_ORDER_YXZ
-	_box(Vector3(0.0, 1.05, 2.95), Vector3(1.7, 2.1, 0.5), TEAL, house)
-	_box(Vector3(0.0, 1.0, 3.22), Vector3(1.2, 1.7, 0.1), PLUM, house)
-	# A ramp to a door that does not open yet.
+	window.build(self, house)
 	var ramp: MeshInstance3D = _box(Vector3(0.0, 0.1, 3.9), Vector3(2.0, 0.16, 1.5), MUSTARD, house)
 	ramp.rotation_degrees.x = 7.0
 	_stop(at, 3.35, 4.0)
@@ -438,8 +439,9 @@ func _yard() -> void:
 		for j: int in many:
 			var share: float = (j + 0.5) / many
 			var at: Vector2 = a.lerp(b, share)
-			_flat(PackedVector2Array([Vector2(-0.22, 0.12), Vector2(0.0, -0.36), Vector2(0.22, 0.12)]),
+			var flag := _flat(PackedVector2Array([Vector2(-0.22, 0.12), Vector2(0.0, -0.36), Vector2(0.22, 0.12)]),
 				Vector3(at.x, 2.45 - 1.5 * share * (1.0 - share), -at.y), flags[j % 4], self)
+			window.banner(flag, flags[j % 4])
 
 
 # --- Billboards ---------------------------------------------------------------------

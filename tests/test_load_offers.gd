@@ -77,9 +77,17 @@ static func _before_loud(farm: Node) -> void:
 			_done(farm, quest["id"])
 
 
+static func _before_knob(farm: Node) -> void:
+	_before_loud(farm)
+	_done(farm, LoudCase.QUEST_ID)
+	farm.quest_state[LoudCase.QUEST_ID].steps_done = LoudCase.STAGES.slice(1)
+	farm.hullabaloo_state.loud = {"stage": "shrunk"}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
+		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],
 		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],
 		["calibrating_chet", _before_chet, "chet_stage"],

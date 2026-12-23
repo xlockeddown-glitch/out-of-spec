@@ -60,6 +60,7 @@ const ACTIONS: Array[StringName] = [
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
+	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
@@ -99,6 +100,7 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 const ON_A_MOON: Array[StringName] = [&"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence",
 	&"plant_moon_flag", &"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
+	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
 	# Whom one may talk to from there, npc_reach_problem says: only somebody who lives there.
 	&"talk_to_npc", &"npc_choose", &"npc_offer_seen", &"npc_gift"]
 const MOON_REFUSAL: String = "You are away on the shuttle. Take the return shuttle home first."

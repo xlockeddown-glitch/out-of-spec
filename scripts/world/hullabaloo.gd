@@ -9,7 +9,8 @@ const TABLE: StringName = &"hullabaloo"
 const BUNTING: String = "bunting"
 const FIZZ: String = "fizz"
 const OTTO: String = "otto"
-const PEOPLE: Array[String] = [BUNTING, FIZZ, OTTO]
+const PRU: String = "pru"
+const PEOPLE: Array[String] = [BUNTING, FIZZ, OTTO, PRU]
 ## What the farm's one voucher is: not here yet, in the drawer, or flown on.
 const NONE: String = ""
 const HELD: String = "held"

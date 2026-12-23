@@ -310,6 +310,17 @@ func test_mouse_turns_and_a_late_reply_moves_on_in_either_order() -> String:
 				GameState.hullabaloo_changed.emit()
 				if (screen._message.text != "") != right:
 					problem = "After a friend's answer: right %s, words '%s'." % [right, screen._message.text]
+			# The other order: the friend's move gets here first, then the reply to the older question.
+			for right: bool in [false, true]:
+				GameState.hullabaloo_state.loud = {"stage": "lent"}
+				GameState.hullabaloo_changed.emit()
+				screen._stops[0].pressed.emit()
+				screen._answer.call()
+				GameState.hullabaloo_state.loud = {"stage": "checked"}
+				GameState.hullabaloo_changed.emit()
+				host_reply.emit({"ok": right, "right": right, "text": "Two words.", "hint": "Two words."})
+				if screen._busy or screen._shown != "checked" or (screen._message.text != "") != right:
+					problem = "A late reply: right %s, on '%s', words '%s'." % [right, screen._shown, screen._message.text]
 			screen.free()
 		FarmCommands.remote = held
 		FarmCommands.guest = false

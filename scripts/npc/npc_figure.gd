@@ -5,9 +5,9 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto", "pru"]
 const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea", "bunting": "Bunting Okafor-Lund",
-	"fizz": "Fennimore “Fizz” Aldous", "otto": "Ottoline “Otto” Marsh-Yeboah",
+	"fizz": "Fennimore “Fizz” Aldous", "otto": "Ottoline “Otto” Marsh-Yeboah", "pru": "Pru Glossop",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet",
@@ -31,7 +31,7 @@ const SHIRT := Color("#eeddb9")
 const QUILL_COAT := Color("#2f3d6b")
 const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
-const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz", "otto", "odile"]
+const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz", "otto", "odile", "pru"]
 const STRIDE_M := 0.05
 const STRIDE_TURN := 0.42
 ## Slice 466: a story person's own model already stands in its pose (crossed arms, hands round a
@@ -360,7 +360,7 @@ func _build() -> void:
 		_hip_m = PuckerPeople.build(_body, _upper, _head, _arms, _legs)
 		_head.get_node("WhistleUp").hide()
 		return
-	if npc_id in ["fizz", "otto"]:
+	if npc_id in ["fizz", "otto", "pru"]:
 		HullabalooPeople.build(npc_id, _body, _upper, _head, _arms, _legs)
 		return
 	if CAMPERS.has(npc_id) and CuteLook.enabled():

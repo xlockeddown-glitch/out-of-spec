@@ -34,7 +34,9 @@ const LEAVE_S: float = 0.4
 var _camera: Camera3D
 var _scope: Node
 ## The things given a line now, and the overlay each had before.
-var _rimmed: Dictionary[GeometryInstance3D, Material] = {}
+# A node can disappear during a fade. Untyped keys let the validity check
+# below skip it and still restore the overlays of the remaining nodes.
+var _rimmed: Dictionary = {}
 var _rims: Array[ShaderMaterial] = []
 var _ink := ShaderMaterial.new()
 var _amount: float = 1.0
@@ -73,7 +75,7 @@ static func enter(camera: Camera3D, scope: Node, ramp_s: float = ENTER_S) -> Com
 		look._set_up(camera, scope)
 		camera.add_child(look)
 		look._amount = 0.0
-	look.set_amount(1.0, ramp_s)
+	look.set_amount(1.0, ramp_s if level() == Level.FULL else 0.0)
 	return look
 
 
@@ -82,7 +84,7 @@ static func leave(camera: Camera3D, ramp_s: float = 0.0) -> void:
 	var look: ComicLook = on_camera(camera)
 	if look == null:
 		return
-	look.set_amount(0.0, ramp_s)
+	look.set_amount(0.0, ramp_s if level() == Level.FULL else 0.0)
 	if look._ramp != null:
 		look._ramp.tween_callback(look._remove)
 	else:
@@ -103,13 +105,13 @@ func show_on(seen: int) -> void:
 
 
 ## How much of the look shows, 0 to 1. At 0 the place looks as it does with the setting off.
-## Only Full fades; Light and Off change at once.
+## A direct fade (the Field House) works on Light too. Enter and leave keep their quick switch.
 func set_amount(to: float, ramp_s: float = 0.0) -> void:
 	if _ramp != null:
 		_ramp.kill()
 		_ramp = null
 	to = clampf(to, 0.0, 1.0)
-	if ramp_s <= 0.0 or level() != Level.FULL or not is_inside_tree():
+	if ramp_s <= 0.0 or level() == Level.OFF or not is_inside_tree():
 		_show_amount(to)
 		return
 	_ramp = create_tween()
@@ -174,8 +176,8 @@ func _show_amount(to: float) -> void:
 
 
 func _on_setting() -> void:
-	if _ramp != null and level() != Level.FULL:
-		# Nothing fades off Full: finish now what was fading.
+	if _ramp != null and _ramp.is_valid() and level() != Level.FULL:
+		# A setting change takes effect at once, even halfway through a fade.
 		_ramp.custom_step(1000.0)
 	_apply()
 

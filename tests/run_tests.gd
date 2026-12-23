@@ -122,6 +122,9 @@ func _run_tests() -> void:
 	(load("res://scripts/game_settings.gd") as GDScript).set(&"path", "user://test_run_settings.cfg")
 	DirAccess.remove_absolute("user://test_run_settings.cfg")
 	(load("res://scripts/game_settings.gd") as GDScript).call(&"reset")
+	# Nor which quests the player has already looked at.
+	(load("res://scripts/quests/quest_seen.gd") as GDScript).set(&"path", "user://test_run_quests_seen.cfg")
+	DirAccess.remove_absolute("user://test_run_quests_seen.cfg")
 	var files: Array[String] = []
 	var dir: String = "res://tests"
 	if OS.get_environment("RUNNER_FIXTURES") == "1":
