@@ -2,8 +2,9 @@ class_name TransferSpot
 extends Node3D
 ## Form T-4 in the dome (TransferCase): the tray by the calibration bench that holds the form, then
 ## the case, then the night bench, and Odalys herself with the bench light and her mug. Draws the
-## shared state only. [PLACEHOLDER] No model of her exists, so she is the walking figure in the
-## picker's lab coat; the tray, form, case and mug are plain boxes.
+## shared state only. In the cute look she has a body of her own (slice 503); in the plain one, or
+## without that model, she is the walking figure in the picker's lab coat. [PLACEHOLDER] The tray,
+## form, case and mug are plain boxes.
 
 ## The tray was clicked: open the panel.
 signal opened
@@ -29,7 +30,8 @@ const MUG_DOWN_S: float = 1.1
 var ring_at := Vector3(2.8, 0.88, 0.58)
 var tray_click: Clickable
 var odalys_click: Clickable
-var odalys: WalkerModel
+## A WalkerModel, or an OdalysFigure in the cute look. Both have `_name_tag`.
+var odalys: Node3D
 var mug: Node3D
 var _mug_click: Clickable
 var _tray := Node3D.new()
@@ -124,13 +126,17 @@ func _put_down() -> void:
 
 
 func _bring_her() -> void:
-	odalys = WalkerModel.new()
+	if CastArt.has(OdalysFigure.CAST):
+		odalys = OdalysFigure.make(line("tag"))
+	else:
+		var walker := WalkerModel.new()
+		walker.set_suit(SUIT)
+		walker.set_loadout({ Loadout.UPPER: &"calibration_lab_coat" })
+		walker.set_name_tag(line("tag"), true)
+		odalys = walker
 	odalys.name = "Odalys"
 	odalys.position = ODALYS_AT
 	odalys.rotation.y = ODALYS_YAW
-	odalys.set_suit(SUIT)
-	odalys.set_loadout({ Loadout.UPPER: &"calibration_lab_coat" })
-	odalys.set_name_tag(line("tag"), true)
 	add_child(odalys)
 	odalys_click = _clickable(odalys, "OdalysClick", Vector3(0.7, 1.9, 0.6), Vector3(0.0, 0.95, 0.0))
 	odalys_click.clicked.connect(_on_odalys)
@@ -206,3 +212,41 @@ func _part(parent: Node3D, mesh: Mesh, at: Vector3, color: Color) -> void:
 	part.material_override = material
 	part.position = at
 	parent.add_child(part)
+
+
+## Odalys Brandt's modelled body. She breathes and blinks, and stands still under reduced effects.
+class OdalysFigure:
+	extends Node3D
+	const CAST: String = "odalys"
+	## As tall as the walking figure she stood in for [PLACEHOLDER].
+	const SIZE: float = 1.16
+	var _name_tag: NameTag
+	var _joints: Dictionary = {}
+	var _time: float = 0.0
+
+
+	static func make(tag: String) -> OdalysFigure:
+		var figure := OdalysFigure.new()
+		var body := Node3D.new()
+		body.scale = Vector3.ONE * SIZE
+		figure.add_child(body)
+		figure._joints = CoffeeTruckQueue.dress(body, CAST)
+		CuteLook.add_blob_shadow(body, Vector2(0.42, 0.36))
+		figure._name_tag = NameTag.make(tag, true)
+		figure.add_child(figure._name_tag)
+		figure._place_tag()
+		return figure
+
+
+	func _process(delta: float) -> void:
+		_place_tag()
+		if not is_visible_in_tree() or GameSettings.reduced_effects():
+			return
+		_time += delta
+		(_joints["upper"] as Node3D).position.y = float(_joints["hip"]) + 0.008 * sin(_time * 1.9)
+		(_joints["head"] as Node3D).rotation.y = 0.10 * sin(_time * 0.4)
+		CastArt.blink(_joints["head"], _time)
+
+
+	func _place_tag() -> void:
+		_name_tag.position.y = WalkerModel.NAME_TAG_CLOSE_M + _name_tag.lift_m
