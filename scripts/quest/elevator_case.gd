@@ -48,7 +48,9 @@ const PAINTED_SHARE: float = 0.09
 const WEIGHT_RIGHT: int = 1200  # The car, 900, and half of the 600 it may carry.
 const WEIGHT_SLIPS: Dictionary[int, String] = { 900: "no_load", 1500: "all_load", 450: "mars_weight" }
 const GIVE_M: float = 120.0
-const SWAP_M := Vector2(2480.0, 2720.0)
+## The middle of two honest pairs lies between 2465 and 2669: adding 20 Pa weighs more on the
+## thinner air upstairs, so it comes out about 33 m low.
+const SWAP_M := Vector2(2440.0, 2720.0)
 ## What a saved sheet is held against. Fixed here, so that a change to the data can't turn a save away.
 const SHEET_M: Dictionary[String, int] = { "f1": 800, "f2": 2600, "f3": 1900, "f4": 3700, "f5": 4660 }
 const ORDER_MIN: int = 60
@@ -160,8 +162,13 @@ static func car_place(car: Dictionary, now_days: float) -> String:
 
 ## The newest outside reading at `place` (by `top_meter`, if named) and the lobby's nearest to it
 ## in time, as { top, bottom, apart }, or {} with none within `max_min` minutes. Room readings
-## never count. The rows are the ones in `readings`, not copies.
+## never count. The rows are copies: changing them doesn't change `readings`.
 static func pair(readings: Array, place: String, max_min: int, top_meter: String = "") -> Dictionary:
+	return _pair_rows(readings, place, max_min, top_meter).duplicate(true)
+
+
+## pair() with the very rows of `readings`: add_reading() has to know them from others that say the same.
+static func _pair_rows(readings: Array, place: String, max_min: int, top_meter: String) -> Dictionary:
 	var top: Dictionary = {}
 	for row: Dictionary in readings:
 		if row["port"] and row["place"] == place and (top_meter == "" or row["meter"] == top_meter):
@@ -190,7 +197,7 @@ static func add_reading(readings: Array, row: Dictionary) -> void:
 		var needed: Array[Dictionary] = [row]
 		for place: String in PLACES:
 			for meter: String in METERS:
-				var found: Dictionary = pair(readings, place, ORDER_MIN, meter)
+				var found: Dictionary = _pair_rows(readings, place, ORDER_MIN, meter)
 				if not found.is_empty():
 					needed.append(found["top"])
 					needed.append(found["bottom"])

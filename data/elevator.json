@@ -65,7 +65,7 @@
       "missing": "{floor} is not finished. It wants the outside air at both ends, nearly at once, and a height written beside it.",
       "earth": "That strip has two sides. My mother packed for the wrong planet first.",
       "straight": "Nine percent of what's left, dear. Not nine percent of what you started with.",
-      "flipped": "Higher than the canyon. Turn it over.",
+      "flipped": "That floor has never been so high. Turn it over.",
       "wrong_way": "You gave it more. It already had too much.",
       "off": "{floor} is {way}. I would begin again there."
     },
@@ -75,7 +75,7 @@
     },
     "left": {
       "have": "That's what we have. What don't we have?",
-      "added": "That's twice the canyon.",
+      "added": "You have put the two together, dear. One of them is already inside the other.",
       "off": "That is not what is left, dear. Look at where we stand, and then at where we are going."
     },
     "stop": {

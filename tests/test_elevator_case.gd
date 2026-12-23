@@ -255,21 +255,38 @@ func test_pair_picks() -> String:
 	var lobby_room: Dictionary = _row("lobby", "first", 200, false)
 	var rows: Array = [newest, twin, early, after, before, later, by_early, room, lobby_room, _row("f3", "first", 400)]
 	var got: Dictionary = ElevatorCase.pair(rows, "f2", 10)
-	if got.is_empty() or not is_same(got["top"], twin) or not is_same(got["bottom"], after) or got["apart"] != 10:
+	if got.is_empty() or got["top"] != twin or got["bottom"] != after or got["apart"] != 10:
 		return "The newest pair at f2 is %s." % got
 	if not ElevatorCase.pair(rows, "f2", 9).is_empty():
 		return "A pair 10 minutes apart was found within 9."
 	got = ElevatorCase.pair(rows, "f2", 10, "second")
-	if got.is_empty() or not is_same(got["top"], early) or not is_same(got["bottom"], by_early) or got["apart"] != 3:
+	if got.is_empty() or got["top"] != early or got["bottom"] != by_early or got["apart"] != 3:
 		return "The pair with the second barometer on top is %s." % got
 	# As old and as near as another: the later in the list.
 	var same: Dictionary = _row("lobby", "first", 210)
-	if not is_same(ElevatorCase.pair(rows + [same], "f2", 10)["bottom"], same):
+	if ElevatorCase.pair(rows + [same], "f2", 10)["bottom"] != same:
 		return "Of two lobby readings in one minute the later in the list should count."
 	for none: Array in [[[], "f2"], [[newest], "f2"], [[before], "f2"], [[room, before], "f2"], [[newest, lobby_room], "f2"], [rows, "f5"], [rows, "attic"]]:
 		if not ElevatorCase.pair(none[0], none[1], 100000).is_empty():
 			return "There should be no pair at %s in %s." % [none[1], none[0]]
 	return ""
+
+
+func test_pair_gives_copies() -> String:
+	var rows: Array = [_row("f2", "first", 200), _row("lobby", "second", 201)]
+	var held: Array = rows.duplicate(true)
+	var got: Dictionary = ElevatorCase.pair(rows, "f2", 10)
+	got["top"]["pa"] = 1
+	got["bottom"]["at"] = 1
+	return "" if rows == held else "Changing a pair changed the readings: %s." % [rows]
+
+
+## Rows that say the same are still told apart, or a list full of them could never let one go.
+func test_a_list_of_the_same_reading_stays_at_forty() -> String:
+	var rows: Array = [_row("lobby", "first", 200)]
+	for i: int in 50:
+		ElevatorCase.add_reading(rows, _row("f2", "first", 200))
+	return _got("Readings kept", rows.size(), 40)
 
 
 func test_a_full_list_drops_what_no_pair_needs() -> String:
@@ -481,7 +498,7 @@ func test_swap() -> String:
 	var problems: Array = []
 	var below: int = roundi(_up(_pa("lobby", NOON) + 20.0, _pa("f2", NOON)))
 	var above: int = roundi(_up(_pa("lobby", NOON), _pa("f2", NOON) + 20.0))
-	var cases: Dictionary = { 2568: {}, 2600: {}, 2480: {}, 2720: {}, 2479: off, 2721: one_way, below: one_way, above: one_way,
+	var cases: Dictionary = { 2568: {}, 2600: {}, 2440: {}, 2720: {}, 2439: off, 2721: one_way, below: one_way, above: one_way,
 		INF: off, NAN: off, "2600": off }
 	for value: Variant in cases:
 		problems.append(_slip("swap", ElevatorCase.swap_slip(rows, value), cases[value]))
@@ -495,6 +512,102 @@ func test_swap() -> String:
 			[_row("f2", "first", NOON), _row("lobby", "first", NOON), _row("f2", "second", NOON + DAY), _row("lobby", "second", NOON + DAY)]]:
 		problems.append(_slip("swap", ElevatorCase.swap_slip(bad, 2600), one_way))
 	return _first(problems)
+
+
+## The hotel's height as an honest player gets it: two real pairs, one each way round, the raw
+## numbers, and the middle. It has to be right with 20 m to spare.
+func test_the_honest_middle_is_right() -> String:
+	var worlds: Array[int] = [1, 530, 987654321, 7, 42, 2026]
+	# By the barometer on top: the lowest and the highest height a pair gave.
+	var low: Dictionary[String, float] = { "first": INF, "second": INF }
+	var high: Dictionary[String, float] = { "first": -INF, "second": -INF }
+	for world_seed: int in worlds:
+		for quarter: int in 96:
+			for gap: int in [-5, 0, 5]:
+				for from: int in [-1, 0]:
+					for second_first: bool in [false, true]:
+						var rows: Array = []
+						var sum: float = 0.0
+						for turn: int in 2:
+							var top: String = "second" if (turn == 0) == second_first else "first"
+							var bottom: String = "first" if top == "second" else "second"
+							var at: int = (1 + turn * 2) * DAY + quarter * 15 + turn * 185
+							var pas: Array[int] = []
+							for spec: Array in [["f2", top, at], ["lobby", bottom, at + gap]]:
+								pas.append(ElevatorCase.read_pa(world_seed, spec[0], spec[1], true, spec[2], from))
+								rows.append({ "place": spec[0], "meter": spec[1], "port": true, "pa": pas.back(), "at": spec[2], "by": "p1" })
+							var single: float = _up(pas[1], pas[0])
+							low[top] = minf(low[top], single)
+							high[top] = maxf(high[top], single)
+							sum += single
+						var middle: float = sum / 2.0
+						if middle < ElevatorCase.SWAP_M.x + 20.0 or middle > ElevatorCase.SWAP_M.y - 20.0:
+							return "Seed %d, minute %d, gap %d, front %d: the middle is %s m." % [world_seed, quarter * 15, gap, from, middle]
+						var slip: Dictionary = ElevatorCase.swap_slip(rows, roundi(middle))
+						if not slip.is_empty():
+							return "The honest middle %s m gives %s." % [middle, slip]
+	# The two pairs can be from any two days and hours: the worst of one way with the worst of the other.
+	var least: float = (low["first"] + low["second"]) / 2.0
+	var most: float = (high["first"] + high["second"]) / 2.0
+	if least < ElevatorCase.SWAP_M.x + 20.0 or most > ElevatorCase.SWAP_M.y - 20.0:
+		return "Honest middles go from %s to %s m, too near the edge." % [least, most]
+	return ""
+
+
+## What the words of a hint say about the answer: each of these must be true of every answer that
+## gets a line with these words in it, and every line for a named sum must say one of them.
+func _untrue(words: String, value: float, sums: Dictionary[String, float], floor_m: float) -> String:
+	var top: float = ElevatorCase.height_of("top")
+	var last: float = ElevatorCase.height_of("f5")
+	# Words, and the number they speak of.
+	var about: Dictionary[String, float] = {
+		"twice the canyon": 2.0 * top,
+		"One of them is already inside the other": top + last,
+		"That's what we have": last,
+		"Above what": top - last,
+		"the last stretch on top of the top": top + (top - last),
+	}
+	if not sums.is_empty():
+		about.merge({ "That strip has two sides": sums["earth"], "Nine percent of what's left": sums["straight"],
+			"Turn it over": sums["flipped"], "You gave it more": sums["wrong_way"] })
+	var said: int = 0
+	for phrase: String in about:
+		if words.contains(phrase):
+			said += 1
+			# The window, and a little for whole pascals.
+			if absf(value - about[phrase]) > 135.0:
+				return "'%s' is not about %s m." % [words, value]
+	if words.contains("Higher than the canyon") and value <= top or words.contains("never been so high") and value <= floor_m:
+		return "'%s' is not true of %s m." % [words, value]
+	return "" if said > 0 else "'%s' names no sum this test knows: add what it says." % words
+
+
+func test_named_hints_are_true_of_the_answer() -> String:
+	var seen: Dictionary[String, bool] = {}
+	var readings: Array = _rows()
+	for value: int in range(0, 12001, 5):
+		var slips: Array = [["left", ElevatorCase.left_slip(value), {}, 0.0], ["stop", ElevatorCase.stop_slip(value), {}, 0.0]]
+		for place: String in ["f4", "f5"]:
+			var height: float = ElevatorCase.height_of(place)
+			var ratio: float = exp(-height / 11100.0)
+			var sums: Dictionary[String, float] = {
+				"earth": height * 8400.0 / 11100.0,
+				"straight": (1.0 - ratio) / 0.09 * 1000.0,
+				"flipped": (1.0 / ratio - 1.0) / 0.09 * 1000.0,
+				"wrong_way": height + _up(_pa("lobby", NOON) + 40.0, _pa("lobby", NOON)),
+			}
+			slips.append(["sheet", ElevatorCase.sheet_slip({ "matched": true, "readings": readings }, _sheet_with(place, value)), sums, height])
+		for row: Array in slips:
+			var slip: String = row[1].get("slip", "off")
+			if slip == "off":
+				continue
+			seen[row[0] + "/" + slip] = true
+			var sums: Dictionary[String, float] = {}
+			sums.assign(row[2])
+			var why: String = _untrue(ElevatorCase.hint(row[0], row[1]), value, sums, row[3])
+			if why != "":
+				return "%s/%s: %s" % [row[0], slip, why]
+	return _got("Named slips met", seen.size(), 8)
 
 
 func test_left_and_stop() -> String:
@@ -693,7 +806,7 @@ func _bad_states() -> Array:
 		_with("measured", ["sheet"], {}), _with("measured", ["sheet", "f5"], ERASED), _with("measured", ["sheet", "top"], 5000),
 		_with("measured", ["sheet", "f1"], 921), _with("measured", ["sheet", "f1"], 679), _with("measured", ["sheet", "f1"], 800.0),
 		_with("ordered", ["told"], { "f1": 1 }), _with("ordered", ["swap"], 2600), _with("ordered", ["molt_day"], 2), _with("ordered", ["plates"], ["f1"]),
-		_with("agreed", ["told", "f3"], ERASED), _with("agreed", ["swap"], 0), _with("agreed", ["swap"], 2479), _with("agreed", ["swap"], 2721),
+		_with("agreed", ["told", "f3"], ERASED), _with("agreed", ["swap"], 0), _with("agreed", ["swap"], 2439), _with("agreed", ["swap"], 2721),
 		_with("agreed", ["molt_day"], 0), _with("top", ["swap"], 0),
 		_with("agreed", ["car", "to"], "top"), _with("agreed", ["car", "from"], "top"),
 		_with("agreed", ["readings", 1], _row("top", "first", NOON)), _with("agreed", row, _row("top", "first", NOON, false)),
@@ -747,7 +860,7 @@ func test_the_edges_are_let_through() -> String:
 		_with("ordered", ["readings", 1, "pa"], 400), _with("ordered", ["readings", 1, "pa"], 1100),
 		_with("ordered", ["readings", 0, "at"], 0), _with("ordered", ["readings", 0, "at"], 1440000000), _with("ordered", ["readings", 0, "by"], "x".repeat(64)),
 		_with("called", ["second_at"], "x".repeat(64)), _with("called", ["miss"], 1000000), _with("agreed", ["molt_day"], 1000000),
-		_with("measured", ["sheet", "f1"], 680), _with("measured", ["sheet", "f1"], 920), _with("agreed", ["swap"], 2480), _with("agreed", ["swap"], 2720),
+		_with("measured", ["sheet", "f1"], 680), _with("measured", ["sheet", "f1"], 920), _with("agreed", ["swap"], 2440), _with("agreed", ["swap"], 2720),
 		_with("ordered", ["front_from"], 0), _with("ordered", ["recorder_from"], 0), _with("called", ["matched"], true),
 	]:
 		if ElevatorCase.problem(state) != "":
