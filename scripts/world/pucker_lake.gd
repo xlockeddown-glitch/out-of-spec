@@ -136,7 +136,8 @@ static func cut(x: int, z: int, land: float) -> float:
 		if here.x < along.x:
 			along = here
 	var gap: float = along.x
-	if shore >= LAND_M and gap >= LAND_M:
+	# The west pad's edge eases out a little past the lake's own reach.
+	if shore >= LAND_M and gap >= LAND_M and _pad_share(at, PAD_WEST) <= 0.0:
 		return land
 	var onto: float = Terrain._ease(shore / SHELF_M)
 	var shelf: float = WATER_LEVEL_M + SHELF_RISE_M * onto

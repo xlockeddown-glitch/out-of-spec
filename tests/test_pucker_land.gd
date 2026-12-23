@@ -28,8 +28,23 @@ func test_land_outside_pucker_reach_is_unchanged() -> String:
 		for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
 			var at := Vector2(x, z)
 			var slot: int = (z + Terrain.HALF_M) * (Terrain.SIZE_M + 1) + x + Terrain.HALF_M
-			if Terrain.natural(Vector2i(at)) != before[slot] and minf(PuckerLake.shore_m(at), PuckerLake.groove_gap_m(at)) >= 6.0:
+			if Terrain.natural(Vector2i(at)) != before[slot] and minf(PuckerLake.shore_m(at), PuckerLake.groove_gap_m(at)) >= 6.0 and PuckerLake._outside_m(at, PuckerLake.PAD_WEST) >= PuckerLake.PAD_EASE_M:
 				return "Ground changed beyond the ring at %s." % at
+	return ""
+
+
+## The pads ease into the land around them: no step at an edge a visitor walks over.
+func test_the_pads_have_no_step_at_their_edges() -> String:
+	for pad: Rect2 in [PuckerLake.PAD_SOUTH, PuckerLake.PAD_WEST]:
+		var ring: Rect2 = pad.grow(1.0)
+		for z: int in range(int(ring.position.y), int(ring.end.y) + 1):
+			for x: int in range(int(ring.position.x), int(ring.end.x) + 1):
+				if PuckerLake.groove_gap_m(Vector2(x, z)) < 2.0 or PuckerLake.shore_m(Vector2(x, z)) < 0.0:
+					continue
+				for step: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+					var rise: float = absf(Terrain.natural(Vector2i(x, z) + step) - Terrain.natural(Vector2i(x, z)))
+					if rise > 0.3:
+						return "The ground steps %.2f m beside a pad at (%d, %d)." % [rise, x, z]
 	return ""
 
 
