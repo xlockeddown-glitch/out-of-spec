@@ -416,6 +416,24 @@ class Face:
         return p[0], np.column_stack([x, np.cross(z, x), z]) @ spin(turn_by)
 
 
+def outward(face, u, v, away):
+    """The same face, turned so that it looks away from the point `away`."""
+    p, n = face.at(u, v)
+    if n[0] @ (p[0] - A(away)) > 0:
+        return face
+    return Face(lambda a, b: (face.find(a, b)[0], -face.find(a, b)[1]))
+
+
+def ring_on(solid, center, rot=np.eye(3), n=33, reach=.45, start=0.0, end=2 * pi):
+    """Points where a flat ring round `center` lies on a solid, and the ways out from the middle."""
+    a = np.linspace(start, end, n)
+    out = np.c_[np.cos(a), np.zeros(n), np.sin(a)] @ rot.T
+    p = out * reach + A(center, float)
+    for _ in range(60):
+        p = p - out * (solid(p) * .8)[:, None]
+    return p, out
+
+
 def oval(c, w, h, sides=20, tilt=0.0, power=1.0, top=1.0):
     """An outline; power below 1 is boxier, `top` squeezes the upper half's height."""
     a = np.arange(sides) * 2 * pi / sides

@@ -29,6 +29,9 @@ const SHIRT := Color("#eeddb9")
 const QUILL_COAT := Color("#2f3d6b")
 const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
+const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting"]
+const STRIDE_M := 0.05
+const STRIDE_TURN := 0.42
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
 const CAMPERS := {
@@ -138,6 +141,9 @@ func advance(delta: float) -> void:
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
+		if _modelled and npc_id in STRIDERS:  # Slice 465: round thighs swing from the hip instead.
+			_legs[i].position.z = side * front * STRIDE_M
+			_legs[i].rotation.x = -side * front * STRIDE_TURN
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
 	if CAMPERS.has(npc_id):
 		StoryPeople.pose(npc_id, _arms, _legs, front, reach, spread, _time)
@@ -147,6 +153,9 @@ func advance(delta: float) -> void:
 	if _knitting:  # Slice 462: both hands stay on the needles, whatever she thinks of you.
 		for i: int in 2:
 			_arms[i].rotation = Vector3(0.85 + 0.07 * sin(_time * 5.0 + i * PI), 0, -SIDES[i] * 0.42)
+	if npc_id == "tibby" and _modelled:
+		# The modelled arm is already up with the cup: a toast, never a cup in her own face.
+		_arms[0].rotation = Vector3(minf(reach, 0.4) + _arms[0].rotation.x - reach, 0, -minf(spread, 0.7))
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
