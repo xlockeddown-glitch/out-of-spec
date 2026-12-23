@@ -39,10 +39,12 @@ const AIR_STEER_MPS2: float = 1.5
 
 
 static func is_moon(moon: String) -> bool:
-	return moon == Shuttle.PHOBOS or moon == Shuttle.DEIMOS or moon == Shuttle.OWN
+	return moon == Shuttle.PHOBOS or moon == Shuttle.DEIMOS or moon == Shuttle.OWN or moon == Shuttle.HULLABALOO
 
 
 static func fall_mps2(moon: String) -> float:
+	if moon == Shuttle.HULLABALOO:
+		return Shuttle.number("hullabaloo/fall_mps2", 1.8)
 	if moon == Shuttle.PHOBOS:
 		return PHOBOS_FALL_MPS2
 	if moon == Shuttle.OWN:
@@ -53,6 +55,8 @@ static func fall_mps2(moon: String) -> float:
 
 
 static func speed_mps(moon: String) -> float:
+	if moon == Shuttle.HULLABALOO:
+		return Shuttle.number("hullabaloo/speed_mps", PHOBOS_SPEED_MPS)
 	if moon == Shuttle.DEIMOS:
 		return DEIMOS_SPEED_MPS
 	if moon == Shuttle.OWN:
@@ -61,6 +65,8 @@ static func speed_mps(moon: String) -> float:
 
 
 static func hop_m(moon: String) -> float:
+	if moon == Shuttle.HULLABALOO:
+		return Shuttle.number("hullabaloo/hop_m", PHOBOS_HOP_M)
 	if moon == Shuttle.PHOBOS:
 		return PHOBOS_HOP_M
 	if moon == Shuttle.OWN:
@@ -69,12 +75,16 @@ static func hop_m(moon: String) -> float:
 
 
 static func hop_s(moon: String) -> float:
+	if moon == Shuttle.HULLABALOO:
+		return Shuttle.number("hullabaloo/hop_s", PHOBOS_HOP_S)
 	if moon == Shuttle.OWN:
 		return OWN_HOP_S
 	return DEIMOS_HOP_S if moon == Shuttle.DEIMOS else PHOBOS_HOP_S
 
 
 static func jump_mps(moon: String) -> float:
+	if moon == Shuttle.HULLABALOO:
+		return Shuttle.number("hullabaloo/jump_mps", 2.0)
 	if moon == Shuttle.PHOBOS:
 		return PHOBOS_JUMP_MPS
 	if moon == Shuttle.OWN:

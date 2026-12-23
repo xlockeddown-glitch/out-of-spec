@@ -45,6 +45,10 @@ const ZONES: Dictionary = {
 	"own_moon": {
 		"low_gravity": "Costs nothing: the hint line always names the jump and tether keys.",
 	},
+	"hullabaloo": {
+		"low_gravity": "Costs nothing: the hint line always names the jump and tether keys.",
+		"launch_window": "The shuttle board gives the window and the way home before the trip.",
+	},
 	"valles_marineris": {
 		"wind": "VallesDepth.wind_text names the cost and the shelter each time it gusts.",
 		"long_drives": "VallesDepth's drive lines give the hours, and only the first drive costs any.",

@@ -74,6 +74,7 @@ Bands overlap on purpose. Ryan's anchors: underground about 5 to 20, the moons a
 | **Polar Ice Caves** | 18 to 35 | Layered water-ice and CO₂ ice under the cap, with climate records in the layers | Cold, slick ice, white-out dust | Ice cores (OIRM samples), minerals, frozen probes | **Terraform test pods**: a sealed, heated trial pod left under the ice, still warm and wet inside [ASSUMPTION] | A long drive north, then a ramp |
 | **Phobos** | 21 to 40 | Dark, crumbly moon; Stickney crater; an abandoned research station | Very low gravity, dust, the launch window | Station data, robot parts, **escaped station stock** | Escaped stock adapted in warm service tunnels | Shuttle from the pad (§8) |
 | **Deimos** | 26 to 50 | Smaller, smoother, quieter; a back-of-beyond hideout | Low gravity, dust, long days between windows | Smuggled crates, lost standards, **smuggler caches** | Cached tarantulas in warm crates | Shuttle from the pad (§8) |
+| **Hullabaloo** | after Phobos | Mars's third moon, inked like a leaflet; one small town under a dome, Ta-Dah [PLACEHOLDER] | None yet | Nothing yet | None | Shuttle from the pad, every day from 09:00 to 13:00 |
 | Far Mars, belt and outer moons | 50 to 99 | Sketched in §11 | | | | |
 
 [PLACEHOLDER] Phobos and Deimos as distinct places:
@@ -258,6 +259,7 @@ An unlocked list is per farm. A guest who joins sees what the farm has opened; a
 - **Launch windows** (real science, lightly): Phobos orbits Mars in 7 h 39 min, faster than Mars turns, so it crosses the sky about every 11 hours, about twice a sol. Deimos is slow: it stays up for about 2.5 sols, then is down for about 2.5, a cycle of about 5.4 sols. A shuttle can only leave and land with its moon up. [ASSUMPTION] The terminal shows the next window.
   - **Phobos**: a window about every 11 game hours, so about two a day, at times that drift [PLACEHOLDER].
   - **Deimos**: open for about 2.5 days, then shut for about 2.5. A trip must be planned inside the open spell. [PLACEHOLDER]
+  - **Hullabaloo** (slice 427): open every day from 09:00 to 13:00, 6 h there and back, after someone on the farm has been to Phobos. [PLACEHOLDER]
   - Ryan's decision text stays as he said it (day trips with a fee, plus expeditions); this is the in-game reading of it.
 - **Missing a window** means waiting for the next one (a Deimos miss may mean days: plan, or camp, §6.2): more time away, not a penalty, and at night the recall (§6) fetches you from the surface if you are inside it.
 - A day trip cannot run past the recall (02:00). A trip that does should be an expedition.

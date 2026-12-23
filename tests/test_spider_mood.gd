@@ -148,7 +148,7 @@ func test_a_hidden_error_leaves_the_light_calm_and_the_spider_sulking() -> Strin
 					return "%s: the light or the lamp gave the error away." % tank.name
 				if not tank.is_sulking() or absf(_off_the_wall(tank)) > 50.0:
 					return "%s: it should face the wall, %d degrees off it." % [tank.name, _off_the_wall(tank)]
-				if tank.tarantula.position.z >= homes[tank].z or tank.tarantula.scale.y > 0.65:
+				if tank.tarantula.position.distance_to(tank._corner) > 0.001 or tank.tarantula.scale.y > 0.65:
 					return "%s: it should sit low in the corner." % tank.name
 		for child: Node in dome._sentinel_tank.tarantula.get_children():
 			if child is TarantulaRig and (child as TarantulaRig).idles:
@@ -367,7 +367,7 @@ func test_a_click_adds_the_look_to_the_toast_or_the_bed_panel() -> String:
 		var clicks: Dictionary = dome._moody_tanks
 		for tank: Terrarium in clicks:
 			clicks[tank].activate()
-			if dome._toast_text.contains("She"):
+			if tank.mood_text() != "" or dome._toast_text.contains("The display"):
 				return "%s: a content spider was said to sulk." % tank.name
 		_hidden(GameState.HYGROMETER_ID, 9.0)
 		_settle(dome)

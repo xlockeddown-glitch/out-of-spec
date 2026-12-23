@@ -9,6 +9,7 @@ const ZONE_GRADES: Dictionary = {
 	&"lava_tubes": 3, &"flooded_aquifer": 2, &"colony_mine": 5, &"ice_caves": 2,
 	&"phobos": 3, &"deimos": 2, &"valles_marineris": 1, &"olympus_caves": 2,
 	&"polar_caps": 2, &"asteroid_belt": 0, &"outer_moons": 0, &"own_moon": 0,
+	&"hullabaloo": 0,
 }
 
 

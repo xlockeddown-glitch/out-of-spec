@@ -33,7 +33,8 @@ const PAINT: Dictionary[String, Dictionary] = {
 }
 ## Her legs, front pair first: how far round from straight ahead, degrees, and how long, in shares of the longest.
 const LEG_WAYS: Array[Vector2] = [Vector2(32.0, 1.0), Vector2(68.0, 0.9), Vector2(112.0, 0.88), Vector2(148.0, 1.0)]
-## Now and then she lifts a front leg, and lets it down again.
+## Now and then she lifts a front leg, and lets it down again: from dusk on, and by day too where she is
+## one of DAY_TOO.
 const LIFT_EVERY_S: float = 7.0
 const LIFT_S: float = 1.6
 const LIFT_DEG: float = 26.0
@@ -44,7 +45,15 @@ var id: String = ""
 ## Length, headroom over the bed, depth, m.
 var inside: Vector3
 var spider: Node3D
+## Out by day as well: "primarily nocturnal but are frequently active during the day" (Tarantula Cribs'
+## care guide for C. cyaneopubescens, read 2026-12-22). The other two keep to their hole by day.
+const DAY_TOO: Array[String] = ["greenbottle_blue"]
 var _lifts: Array[Node3D] = []
+## Where she is by night, as _furnish_*() puts her, and by day; which it is, and how far she is between.
+var _by_night: Transform3D
+var _by_day: Transform3D
+var _is_out: bool = true
+var _way: float = -1.0
 var _clock_s: float = 0.0
 ## What the strands of her web are drawn with.
 var _strand: StandardMaterial3D
@@ -63,6 +72,7 @@ static func make(species_id: String) -> ShowTank:
 	var size: Array = SpecialPets.row(species_id)["inside_m"]
 	made.inside = Vector3(float(size[0]), float(size[1]), float(size[2]))
 	made._build()
+	made._set_places()
 	return made
 
 
@@ -96,13 +106,47 @@ func dish() -> Node3D:
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree() or GameSettings.reduced_effects():
+	if not is_visible_in_tree():
+		return
+	_keep_habits(delta)
+	if GameSettings.reduced_effects() or not _is_out:
 		return
 	_clock_s = fmod(_clock_s + delta, LIFT_EVERY_S * 100.0)
 	var beat: int = floori(_clock_s / LIFT_EVERY_S)
 	var t: float = fmod(_clock_s, LIFT_EVERY_S) / LIFT_S
 	for i: int in _lifts.size():
 		_lifts[i].rotation.x = -deg_to_rad(LIFT_DEG) * (sin(t * PI) if t < 1.0 and beat % _lifts.size() == i else 0.0)
+
+
+## In her hole by day, out of it from dusk on (SpiderHabits), with a slow walk between them that never
+## starts while the lens is close to her.
+func _keep_habits(delta: float) -> void:
+	var out: bool = id in DAY_TOO or SpiderHabits.part_now(id) != SpiderHabits.Part.DAY
+	if _way < 0.0 or (GameSettings.reduced_effects() and (out != _is_out or _way < 1.0)):
+		_is_out = out
+		_way = 1.0
+	elif out != _is_out and not SpiderHabits.lens_near(self):
+		_is_out = out
+		_way = 0.0
+	elif _way == 1.0:
+		return
+	_way = minf(_way + delta * SpiderHabits.SPANS_S * span_m() / maxf(_by_day.origin.distance_to(_by_night.origin), 0.001), 1.0)
+	spider.transform = (_by_day if _is_out else _by_night).interpolate_with(_by_night if _is_out else _by_day, _way)
+	if not _is_out:
+		for hip: Node3D in _lifts:
+			hip.rotation.x = 0.0
+
+
+## Her two places, once the tank is furnished.
+func _set_places() -> void:
+	_by_night = spider.transform
+	_by_day = _by_night
+	match id:
+		"goliath_birdeater":
+			# Under the slab, in the mouth of her burrow, with her face and front legs out.
+			_by_day = Transform3D(Basis(Vector3.UP, 0.25).scaled_local(spider.scale), _on_floor(-0.27, 0.09))
+		"gooty_sapphire":
+			_by_day.origin.y = floor_y() + inside.y * 0.7  # over the hole, in her web
 
 
 # --- The tank ------------------------------------------------------------------
@@ -169,9 +213,9 @@ func _on_floor(x: float, z: float) -> Vector3:
 func _furnish_burrow() -> void:
 	var soil: Color = PAINT[id]["bed"]
 	var at: Vector3 = _on_floor(-0.31, -0.12)
-	PetModel._ball(at, Vector3(0.36, 0.26, 0.28), soil.lightened(0.05), _home)
-	PetModel._ball(at + Vector3(0.05, 0.03, 0.1), Vector3(0.2, 0.15, 0.13), HOLE, _home)
-	var bark: MeshInstance3D = PetModel._box(at + Vector3(0.04, 0.13, 0.05), Vector3(0.28, 0.03, 0.2), WOOD, _home)
+	PetModel._ball(at, Vector3(0.36, 0.28, 0.28), soil.lightened(0.05), _home)
+	PetModel._ball(at + Vector3(0.05, 0.035, 0.1), Vector3(0.2, 0.15, 0.09), HOLE, _home)
+	var bark: MeshInstance3D = PetModel._box(at + Vector3(0.04, 0.145, 0.05), Vector3(0.28, 0.03, 0.2), WOOD, _home)
 	bark.rotation = Vector3(0.25, 0.2, -0.12)
 	for i: int in 9:
 		var leaf: MeshInstance3D = PetModel._box(_on_floor([-0.42, -0.3, -0.2, -0.08, 0.02, 0.1, 0.38, 0.44, -0.12][i], [0.3, 0.4, 0.28, 0.4, -0.36, -0.42, -0.36, 0.36, -0.3][i]) + Vector3(0.0, 0.006, 0.0),

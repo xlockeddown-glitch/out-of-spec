@@ -1,9 +1,11 @@
 class_name Terrarium
 extends Node3D
 ## Greybox enclosure visuals, driven entirely by GameState:
-##   - status LED follows what the climate instruments read (red blinks when out of tolerance)
+##   - status LED follows what the climate instruments read (red blinks when out of tolerance, and is
+##     steady with reduced effects)
 ##   - heat lamp turns harsh amber when they read out of tolerance
 ##   - tarantula: sulks while the true climate is out, whatever they read (SpiderMood)
+##   - tarantula: still in her retreat by day, out at dusk (SpiderHabits)
 ##   - silk: a web that thickens in the corner until its spool can be taken (TankSilk)
 ##   - tarantula: always in sight. Near a molt she is dull and flat, to molt she lies on her back on a
 ##     mat of silk, and after it she is pale, with her old skin beside her (Molts)
@@ -25,10 +27,12 @@ const ROLL_S: float = 2.0
 const MOLT_CHECK_S: float = 0.5
 ## The old skin is empty and crumpled. [PLACEHOLDER]
 const SKIN_SIZE: float = 0.6
-## How far she moves over from it, of the way to the back right corner, and where on the mat it lies, in
-## her leg spans from the middle. [PLACEHOLDER]
+## How far one of the ground moves over from it, of the way to the back right corner, and where on the mat
+## it lies, in her leg spans from the middle. [PLACEHOLDER]
 const BESIDE: float = 0.5
 const SKIN_AT := Vector3(-0.32, 0.0, 0.14)
+## A burrower's lies beside her burrow instead, this far before the middle of the tank, in her leg spans.
+const SKIN_BEFORE: float = 0.3
 
 ## The caught tarantula whose own tank this is, empty until the catch. "" is the
 ## main terrarium.
@@ -60,13 +64,19 @@ var _content_turn: float = 0.0
 var _climb: float = 0.0
 ## The corner she sulks in.
 var _corner: Vector3
+## Where she is by day and by night. It moves `_home`.
+var _habits: SpiderHabits
+var _habit_turn: float = 0.0
+var _retreat: Node3D
 var _molt_scale: Vector3 = Vector3.ONE
 var _molt: Molts.Stage = Molts.Stage.BRIGHT
 var _molt_wait: float = 0.0
 ## 0.0 on her feet, 1.0 on her back.
 var _roll: float = 0.0
-## Where she lies to molt, how high her back is over her feet, and the silk.
+## Where she lies to molt and how far she is turned there besides, degrees, how high her back is over her
+## feet, and the silk.
 var _lies_at: Vector3
+var _lies_turn: float = 0.0
 var _back_m: float = 0.0
 var _web: MultiMeshInstance3D
 var _mat: MeshInstance3D
@@ -143,7 +153,7 @@ func _process(delta: float) -> void:
 		band = DriftingSensor.Band.IN_BAND  # steady, and in no band's color
 		alarm = true  # no reading to trust, whatever it would have said
 		color = Color.DIM_GRAY
-	var lit: bool = band != DriftingSensor.Band.OUT_OF_TOLERANCE or fmod(_time * BLINK_HZ, 1.0) < 0.5
+	var lit: bool = band != DriftingSensor.Band.OUT_OF_TOLERANCE or GameSettings.reduced_effects() or fmod(_time * BLINK_HZ, 1.0) < 0.5
 	_led_mat.albedo_color = color
 	_led_mat.emission = color if lit else Color.BLACK
 	if heat_lamp:
@@ -299,6 +309,62 @@ func _settle_in() -> void:
 		exuvia.scale = Vector3.ONE * SKIN_SIZE
 		var aside: Vector3 = SKIN_AT * TankRoom.leg_span(_model) if _climb == 0.0 else Vector3.ZERO
 		exuvia.position = _lies_at + Vector3(0.0, TankSilk.MAT_M, 0.0) + aside
+	var span: float = TankRoom.leg_span(_model)
+	var askew: float = wrapf(rad_to_deg(_model.rotation.y) + _content_turn - 180.0, -180.0, 180.0)
+	var feet: Rect2 = SpiderHabits.feet_of(_model, _content_turn - askew)
+	_habits = SpiderHabits.new(tank, species, span, feet, askew)
+	_retreat = SpiderHabits.retreat(tank, species, span, feet, _back_m)
+	if _retreat != null:
+		add_child(_retreat)
+	if TankRoom.habit_of(species) == TankRoom.Habit.BURROW:
+		_keep_off_the_walls(tank, span, feet)
+
+
+## A burrower molts in her door and stays there while she is soft. She sulks beside the burrow, and her
+## old skin lies there too: nothing of hers goes through its walls.
+func _keep_off_the_walls(tank: ModelSlot, span: float, feet: Rect2) -> void:
+	_home = _habits.at
+	_lies_at = _home
+	# A model that stands askew is askew the other way on her back.
+	_lies_turn = rad_to_deg(_model.rotation.y) * 2.0
+	_mat.position = _lies_at + Vector3(0.0, TankSilk.MAT_M / 2.0, 0.0)
+	var beside: Vector3 = SpiderHabits.right_of_burrow(tank, span, feet)
+	_corner = Vector3(beside.x, _corner.y, lerpf(_corner.z, beside.z, 0.12))  # and off the back glass
+	if exuvia:
+		exuvia.position = beside + Vector3(0.0, 0.0, span * SKIN_BEFORE)
+
+
+## Her place by the hour (SpiderHabits), once nothing else wants her: a molt, a sulk or a roach. True if
+## she has moved.
+func _keep_habits(delta: float) -> bool:
+	if _habits == null:
+		return false
+	var key: String = SpiderCare.MAIN if species_id == "" else species_id
+	var calm: bool = _molt == Molts.Stage.BRIGHT and not _skin_shows() and not _mood.sulking \
+		and not SpiderCare.has_meal(GameState, key) and not SpiderCare.has_loose(GameState, key)
+	var dish := get_node_or_null(^"SpiderDish") as SpiderDish
+	var moved: bool = _habits.step(delta, calm, (dish != null and dish._moved) or (calm and SpiderHabits.lens_near(self)))
+	if moved:
+		_home = _habits.at
+		_content_turn += _habits.turn - _habit_turn
+		_habit_turn = _habits.turn
+	if dish != null and dish._moved:
+		return moved
+	# On her back, and soft after it, she walks nowhere.
+	var pace: float = 0.0 if _molt in [Molts.Stage.MOLTING, Molts.Stage.SOFT] else _habits.pace
+	var rig := _model as TarantulaRig
+	if rig != null:
+		rig.rests = _habits.rests()
+		rig.pace = pace
+	var plush := _model as PlushSpider
+	if plush != null:
+		plush.pace = pace
+	return moved
+
+
+## What a look at her says of where she is by day, or "".
+func habit_text() -> String:
+	return _habits.look_text() if _habits != null and not _is_empty() and _is_home() else ""
 
 
 ## Turns away in a sulk and back out of it. Reduced effects: straight to the pose, and no hop.
@@ -310,13 +376,14 @@ func _feel(delta: float) -> void:
 	var at_once: bool = _first_look or not _can_sulk() or GameSettings.reduced_effects()
 	var first: bool = _first_look
 	_first_look = false
+	var moved: bool = _keep_habits(delta)
 	if now != _was_sulking:
 		_was_sulking = now
 		_hop_left = 0.0 if now or at_once else SpiderMood.HOP_S
 		sulk_changed.emit(now)
 	var target: float = 1.0 if now else 0.0
 	var over: float = 1.0 if _molt == Molts.Stage.MOLTING else 0.0
-	if _sulk == target and _hop_left == 0.0 and _roll == over:
+	if _sulk == target and _hop_left == 0.0 and _roll == over and not moved:
 		return
 	_hop_left = maxf(_hop_left - delta, 0.0)
 	_sulk = target if at_once else move_toward(_sulk, target, delta / SpiderMood.TURN_S)
@@ -340,13 +407,13 @@ func _pose() -> void:
 	tarantula.rotation = Vector3(deg_to_rad(_climb) * (1.0 - w), lerp_angle(deg_to_rad(_content_turn), away, w), 0.0)
 	tarantula.scale = _molt_scale.lerp(sulk["size"], w)
 	var home: Vector3 = _home
-	if _skin_shows() and _climb == 0.0:
+	if _skin_shows() and TankRoom.habit_of(_who()) == TankRoom.Habit.GROUND:
 		home = _home.lerp(_corner, BESIDE)  # off the mat, where her old skin lies
 	tarantula.position = home.lerp(_corner, float(sulk["into"]) * w if _climb == 0.0 else w) \
 		+ Vector3.UP * SpiderMood.HOP_M * sin(PI * _hop_left / SpiderMood.HOP_S)
 	if _roll > 0.0:
 		var r: float = smoothstep(0.0, 1.0, _roll)
-		var on_back := Basis(Vector3.UP, deg_to_rad(_content_turn)) * Basis(Vector3.BACK, PI * r)
+		var on_back := Basis(Vector3.UP, deg_to_rad(_content_turn + _lies_turn)) * Basis(Vector3.BACK, PI * r)
 		tarantula.basis = Basis(tarantula.basis.get_rotation_quaternion().slerp(on_back.get_rotation_quaternion(), r)) \
 			* Basis.from_scale(tarantula.scale.lerp(Vector3.ONE, r))
 		tarantula.position = tarantula.position.lerp(_lies_at + Vector3.UP * (TankSilk.MAT_M + _back_m), r)
@@ -396,6 +463,10 @@ func _apply_molt_visuals() -> void:
 		exuvia.visible = _skin_shows()
 	if _mat != null:
 		_mat.visible = _molt == Molts.Stage.MOLTING or _skin_shows()
+		if _climb != 0.0 and _retreat != null:
+			_retreat.visible = not _mat.visible  # her sheet hangs where the tube is
+		elif _retreat != null:
+			(_retreat.get_node(^"Roof") as Node3D).visible = _molt != Molts.Stage.MOLTING  # her legs are up in it
 		TankSilk.thicken(_web, _silk[1])
 	if spool_pickup:
 		var ready: bool = GameState.is_spool_ready() if species_id == "" else GameState.is_enclosure_spool_ready(species_id)

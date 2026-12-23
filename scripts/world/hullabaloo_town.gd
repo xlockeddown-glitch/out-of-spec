@@ -1,0 +1,578 @@
+class_name HullabalooTown
+extends Node3D
+## Ta-Dah and the rim round it, as the walker sees it (HullabalooHub). Built from plain round shapes in
+## flat paint, for the ink to draw round: nothing see-through, no water and no dust where people walk.
+## This node is turned to face the camera, so inside it x is right, -z is away and +z is near.
+## Every shape and colour is a [PLACEHOLDER].
+
+const TURN_DEG: float = 45.0
+## The rim wall, and how far out one may walk. The ground is a disc that ends behind the far rim, so the
+## sky shows there.
+const WALL_M: float = 18.0
+const WALL_HIGH_M: float = 1.15
+const WALK_M: float = 31.0
+const GROUND_M: float = 60.0
+const GROUND_AT := Vector2(0.0, 28.0)
+const ROAD_M := Vector2(7.8, 10.2)
+## The ways through the wall, in degrees from the right, and half of how wide they are.
+const GATES: Array[float] = [0.0, 115.0]
+const GATE_HALF_DEG: float = 7.5
+## The lamps along the road, in degrees from the right.
+const LAMPS: Array[float] = [18.0, 58.0, 98.0, 145.0, 190.0, 222.0, 262.0, 302.0, 340.0]
+const LAMP_M: float = 11.0
+
+const GROUND := Color("#D98F80")
+const GROUND_HIGH := Color("#E6AC94")
+const PATH := Color("#F6DDB8")
+const TEAL := Color("#22A79C")
+const MAGENTA := Color("#E0307C")
+const MUSTARD := Color("#F5B921")
+const CREAM := Color("#FFE9C4")
+const PLUM := Color("#8E4A8C")
+const SAGE := Color("#8FB798")
+const ORANGE := Color("#E8743B")
+const RUST := Color("#B9502F")
+const WOOD := Color("#A86A3E")
+const INK := Color("#1A1226")
+const GLOW := Color("#7FF0E0")
+
+static var _paints: Dictionary[Color, StandardMaterial3D] = {}
+
+
+static func build(parent: Node3D) -> HullabalooTown:
+	var town := HullabalooTown.new()
+	town.name = "Town"
+	town.rotation_degrees.y = TURN_DEG
+	parent.add_child(town)
+	town._ground()
+	town._wall()
+	town._gantry(Vector2(0.0, 0.0))
+	town._field_house(HullabalooHub.PLACES["FieldHouse"])
+	for home: Array in [[Vector2(-2.6, 13.6), TEAL], [Vector2(-10.0, 9.8), MAGENTA], [Vector2(-14.0, 4.4), PLUM], [Vector2(10.4, 9.6), MAGENTA], [Vector2(0.6, -14.6), TEAL]]:
+		town._home(home[0], home[1])
+	town._yard()
+	town._bench(HullabalooHub.PLACES["Bench"])
+	town._pen(HullabalooHub.PLACES["Goat"])
+	town._junk(HullabalooHub.PLACES["Junk"])
+	town._billboards()
+	town._lamps()
+	town._outside()
+	return town
+
+
+## Where (right, away) is, in the hub's own directions.
+static func spot(at: Vector2, up: float = 0.0) -> Vector3:
+	return Vector3(at.x, up, -at.y).rotated(Vector3.UP, deg_to_rad(TURN_DEG))
+
+
+static func paint(color: Color) -> StandardMaterial3D:
+	if not _paints.has(color):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		material.roughness = 1.0
+		material.metallic_specular = 0.0
+		_paints[color] = material
+	return _paints[color]
+
+
+# --- Shapes ---------------------------------------------------------------------
+
+func _add(mesh: Mesh, at: Vector3, color: Color, parent: Node3D = self) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.material_override = paint(color)
+	part.position = at
+	parent.add_child(part)
+	return part
+
+
+func _box(at: Vector3, size: Vector3, color: Color, parent: Node3D = self) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	return _add(mesh, at, color, parent)
+
+
+func _can(at: Vector3, low_m: float, top_m: float, high: float, color: Color, parent: Node3D = self) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = low_m
+	mesh.top_radius = top_m
+	mesh.height = high
+	mesh.radial_segments = 96 if low_m > 20.0 else 28
+	mesh.rings = 1
+	return _add(mesh, at, color, parent)
+
+
+func _ball(at: Vector3, size: Vector3, color: Color, parent: Node3D = self) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = 24
+	mesh.rings = 12
+	var part: MeshInstance3D = _add(mesh, at, color, parent)
+	part.scale = size
+	return part
+
+
+## A flat shape facing the camera's side: a fan round its middle.
+func _flat(points: PackedVector2Array, at: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
+	var fan := SurfaceTool.new()
+	fan.begin(Mesh.PRIMITIVE_TRIANGLES)
+	fan.set_normal(Vector3.BACK)
+	for i: int in points.size():
+		for point: Vector2 in [Vector2.ZERO, points[(i + 1) % points.size()], points[i]]:
+			fan.add_vertex(Vector3(point.x, point.y, 0.0))
+	return _add(fan.commit(), at, color, parent)
+
+
+static func _star(points: int, out_m: float, in_m: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i: int in points * 2:
+		out.append(Vector2.from_angle(PI * i / points + PI * 0.5) * (in_m if i % 2 else out_m))
+	return out
+
+
+static func _oval(size: Vector2, from: float = 0.0, to: float = TAU) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i: int in 33:
+		out.append(Vector2.from_angle(lerpf(from, to, i / 32.0)) * size)
+	return out
+
+
+## A band lying on the ground, from `from_m` to `to_m` out.
+func _band(from_m: float, to_m: float, up: float, color: Color) -> void:
+	var strip := SurfaceTool.new()
+	strip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	strip.set_normal(Vector3.UP)
+	for i: int in 72:
+		var a := Vector2.from_angle(TAU * i / 72.0)
+		var b := Vector2.from_angle(TAU * (i + 1) / 72.0)
+		for point: Vector2 in [a * from_m, a * to_m, b * to_m, a * from_m, b * to_m, b * from_m]:
+			strip.add_vertex(Vector3(point.x, 0.0, point.y))
+	_add(strip.commit(), Vector3(0.0, up, 0.0), color).name = "Road"
+
+
+## What stops a walker: a drum, or a box when `size` has an x of its own.
+func _stop(at: Vector2, radius: float, high: float) -> void:
+	var drum := CylinderShape3D.new()
+	drum.radius = radius
+	drum.height = high
+	_body(drum, Vector3(at.x, high * 0.5, -at.y))
+
+
+func _body(shape: Shape3D, at: Vector3, turn: float = 0.0) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = at
+	body.rotation.y = turn
+	var hull := CollisionShape3D.new()
+	hull.shape = shape
+	body.add_child(hull)
+	add_child(body)
+
+
+func _group(title: String, at: Vector2, turn_deg: float = 0.0) -> Node3D:
+	var node := Node3D.new()
+	node.name = title
+	node.position = Vector3(at.x, 0.0, -at.y)
+	node.rotation_degrees.y = turn_deg
+	add_child(node, true)
+	return node
+
+
+## Words painted on something that faces the camera's side.
+func _words(text: String, at: Vector3, font_px: int, color: Color, parent: Node3D, wide_m: float = 0.0) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = font_px
+	label.pixel_size = 0.01
+	label.modulate = color
+	label.outline_size = 0
+	label.position = at
+	label.line_spacing = -6.0
+	if wide_m > 0.0:
+		label.width = wide_m / label.pixel_size
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+	return label
+
+
+# --- The place --------------------------------------------------------------------
+
+func _ground() -> void:
+	var disc: MeshInstance3D = _can(Vector3(GROUND_AT.x, -0.5, GROUND_AT.y), GROUND_M, GROUND_M, 1.0, GROUND)
+	disc.name = "Ground"
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(130.0, 1.0, 130.0)
+	_body(slab, Vector3(0.0, -0.5, 0.0))
+	_can(Vector3(0.0, 0.01, 0.0), WALL_M, WALL_M, 0.02, GROUND_HIGH).name = "TownFloor"
+	_band(ROAD_M.x, ROAD_M.y, 0.05, PATH)
+	# The ways out: from the road through each gate, and on to the pad.
+	for i: int in GATES.size():
+		var out: float = 24.0 if i == 0 else 23.0
+		var way := Vector2.from_angle(deg_to_rad(GATES[i]))
+		var middle: Vector2 = way * (ROAD_M.y - 0.5 + out) * 0.5
+		var strip: MeshInstance3D = _box(Vector3(middle.x, 0.03, -middle.y), Vector3(out - ROAD_M.y + 0.5, 0.04, 2.4), PATH)
+		strip.rotation.y = deg_to_rad(GATES[i])
+	# Craters: a low lip and a darker floor.
+	for pit: Vector3 in [Vector3(22.5, 13.0, 2.2), Vector3(-23.5, 9.0, 2.8), Vector3(-19.5, -13.5, 2.0), Vector3(4.5, -25.0, 2.6),
+			Vector3(17.5, -19.0, 1.6), Vector3(6.0, 25.0, 1.7), Vector3(-34.0, -9.0, 4.0), Vector3(-12.0, -36.0, 4.5), Vector3(28.0, -32.0, 5.0),
+			Vector3(43.0, 6.0, 4.0), Vector3(-42.0, 8.0, 3.4), Vector3(3.8, -5.0, 0.8), Vector3(-4.6, 4.2, 0.6), Vector3(4.8, -14.2, 1.1)]:
+		var lip := TorusMesh.new()
+		lip.inner_radius = pit.z * 0.86
+		lip.outer_radius = pit.z * 1.12
+		lip.rings = 36
+		_add(lip, Vector3(pit.x, 0.02, -pit.y), GROUND_HIGH).scale.y = 0.6
+		_can(Vector3(pit.x, 0.02, -pit.y), pit.z * 0.9, pit.z * 0.9, 0.05, GROUND.darkened(0.16))
+
+
+func _wall() -> void:
+	var step: float = 360.0 / 60.0
+	for i: int in 60:
+		var deg: float = step * i
+		if GATES.any(func(gate: float) -> bool: return absf(angle_difference(deg_to_rad(deg), deg_to_rad(gate))) < deg_to_rad(GATE_HALF_DEG)):
+			continue
+		var out := Vector2.from_angle(deg_to_rad(deg))
+		var at := Vector3(out.x, 0.0, -out.y) * WALL_M
+		var block: MeshInstance3D = _box(at + Vector3.UP * WALL_HIGH_M * 0.5, Vector3(0.7, WALL_HIGH_M, 1.92), CREAM if i % 2 else SAGE)
+		block.rotation.y = deg_to_rad(deg)
+		var cap: MeshInstance3D = _box(at + Vector3.UP * (WALL_HIGH_M + 0.08), Vector3(0.95, 0.16, 1.96), TEAL)
+		cap.rotation.y = deg_to_rad(deg)
+		var hull := BoxShape3D.new()
+		hull.size = Vector3(0.8, 3.0, 1.95)
+		_body(hull, at + Vector3.UP * 1.5, deg_to_rad(deg))
+		if i % 5 == 0:
+			var foot: MeshInstance3D = _box(at + Vector3.UP * 0.7, Vector3(1.5, 1.4, 0.8), MUSTARD)
+			foot.rotation.y = deg_to_rad(deg)
+	# The dome is finished in the brochure. Here it has ribs, and only where they hide nobody.
+	for deg: float in [22.0, 48.0, 76.0, 100.0, 134.0, 160.0]:
+		var out := Vector2.from_angle(deg_to_rad(deg))
+		var last := Vector3(out.x * WALL_M, 1.0, -out.y * WALL_M)
+		for i: int in range(1, 6):
+			var up: float = deg_to_rad(5.0 + i * 5.5)
+			var next := Vector3(out.x * cos(up), 0.0, -out.y * cos(up)) * WALL_M + Vector3.UP * (1.0 + sin(up) * 9.6)
+			var bar: MeshInstance3D = _box((last + next) * 0.5, Vector3(0.42, 0.5, last.distance_to(next) + 0.12), TEAL if i == 3 else CREAM)
+			bar.basis = Basis.looking_at(next - last, Vector3.UP)
+			last = next
+		_ball(last, Vector3.ONE * 0.8, ORANGE)
+
+
+## A tower for something loud. So far it has a horn.
+func _gantry(at: Vector2) -> void:
+	var tower: Node3D = _group("Gantry", at)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var leg: MeshInstance3D = _box(Vector3(x * 0.95, 2.4, z * 0.95), Vector3(0.28, 4.9, 0.28), CREAM, tower)
+			leg.rotation = Vector3(-z * 0.08, 0.0, x * 0.08)
+	for up: float in [1.5, 3.2]:
+		var wide: float = 2.3 - up * 0.17
+		_box(Vector3(0.0, up, wide * 0.5), Vector3(wide, 0.2, 0.2), MAGENTA, tower)
+		_box(Vector3(wide * 0.5, up, 0.0), Vector3(0.2, 0.2, wide), MAGENTA, tower)
+		_box(Vector3(0.0, up, -wide * 0.5), Vector3(wide, 0.2, 0.2), MAGENTA, tower)
+		_box(Vector3(-wide * 0.5, up, 0.0), Vector3(0.2, 0.2, wide), MAGENTA, tower)
+	_box(Vector3(0.0, 4.95, 0.0), Vector3(2.5, 0.26, 2.5), TEAL, tower)
+	var horn := Node3D.new()
+	horn.name = "Horn"
+	horn.position = Vector3(-0.5, 6.0, 0.0)
+	horn.rotation_degrees = Vector3(0.0, -28.0, -76.0)  # its own up line points to the front right
+	tower.add_child(horn)
+	_can(Vector3(0.0, -0.2, 0.0), 0.3, 0.46, 1.5, MUSTARD, horn)
+	_can(Vector3(0.0, 1.0, 0.0), 0.46, 1.0, 0.95, MUSTARD, horn)
+	_can(Vector3(0.0, 1.75, 0.0), 1.0, 1.7, 0.6, MUSTARD, horn)
+	_can(Vector3(0.0, 2.1, 0.0), 1.82, 1.82, 0.14, ORANGE, horn)
+	_can(Vector3(0.0, 2.16, 0.0), 1.45, 1.45, 0.1, PLUM, horn)
+	_ball(Vector3(0.0, -1.1, 0.0), Vector3.ONE * 0.8, RUST, horn)
+	_box(Vector3(-0.4, 5.4, 0.0), Vector3(0.4, 0.9, 0.4), PLUM, tower)
+	_stop(at, 1.7, 4.0)
+
+
+func _field_house(at: Vector2) -> void:
+	var house: Node3D = _group("FieldHouse", at)
+	_can(Vector3(0.0, 1.2, 0.0), 3.1, 3.0, 2.4, CREAM, house)
+	_can(Vector3(0.0, 0.25, 0.0), 3.3, 3.3, 0.5, SAGE, house)
+	_can(Vector3(0.0, 2.45, 0.0), 3.35, 3.35, 0.3, TEAL, house)
+	_ball(Vector3(0.0, 2.55, 0.0), Vector3(6.0, 3.2, 6.0), CREAM, house)
+	_can(Vector3(0.0, 4.3, 0.0), 0.7, 0.45, 0.7, MAGENTA, house)
+	_ball(Vector3(0.0, 4.95, 0.0), Vector3.ONE * 0.8, MUSTARD, house)
+	for deg: float in [-62.0, 58.0]:
+		var out := Vector2.from_angle(deg_to_rad(deg - 90.0)) * 3.02
+		var port: MeshInstance3D = _can(Vector3(out.x, 1.5, -out.y), 0.55, 0.55, 0.2, PLUM, house)
+		port.rotation_degrees = Vector3(90.0, deg, 0.0)
+		port.rotation_order = EULER_ORDER_YXZ
+	_box(Vector3(0.0, 1.05, 2.95), Vector3(1.7, 2.1, 0.5), TEAL, house)
+	_box(Vector3(0.0, 1.0, 3.22), Vector3(1.2, 1.7, 0.1), PLUM, house)
+	# A ramp to a door that does not open yet.
+	var ramp: MeshInstance3D = _box(Vector3(0.0, 0.1, 3.9), Vector3(2.0, 0.16, 1.5), MUSTARD, house)
+	ramp.rotation_degrees.x = 7.0
+	_stop(at, 3.35, 4.0)
+
+
+func _home(at: Vector2, awning: Color) -> void:
+	var home: Node3D = _group("Home", at)
+	_can(Vector3(0.0, 0.5, 0.0), 1.65, 1.65, 1.0, CREAM, home)
+	_ball(Vector3(0.0, 1.0, 0.0), Vector3(3.3, 2.7, 3.3), CREAM, home)
+	_ball(Vector3(0.0, 1.95, 0.0), Vector3(2.2, 1.1, 2.2), SAGE, home)
+	_box(Vector3(0.0, 0.75, 1.55), Vector3(1.0, 1.5, 0.4), TEAL, home)
+	_ball(Vector3(0.3, 0.75, 1.78), Vector3.ONE * 0.14, MUSTARD, home)
+	_awning(home, Vector3(0.0, 1.75, 1.85), 1.6, 0.8, awning)
+	_stop(at, 1.75, 3.0)
+
+
+## Stripes on a slant.
+func _awning(parent: Node3D, at: Vector3, wide: float, deep: float, color: Color) -> void:
+	var cloth := Node3D.new()
+	cloth.position = at
+	cloth.rotation_degrees.x = 24.0
+	parent.add_child(cloth)
+	var stripes: int = roundi(wide / 0.32)
+	for i: int in stripes:
+		_box(Vector3((i + 0.5) * wide / stripes - wide * 0.5, 0.0, 0.0), Vector3(wide / stripes, 0.12, deep), CREAM if i % 2 else color, cloth)
+
+
+## The fruit stall that will be the Prove-It Bench.
+func _bench(at: Vector2) -> void:
+	var stall: Node3D = _group("Stall", at)
+	_box(Vector3(0.0, 0.5, 0.0), Vector3(3.2, 1.0, 1.1), WOOD, stall)
+	_box(Vector3(0.0, 1.05, 0.0), Vector3(3.4, 0.14, 1.3), CREAM, stall)
+	for x: float in [-1.55, 1.55]:
+		_box(Vector3(x, 1.35, -0.5), Vector3(0.16, 2.7, 0.16), CREAM, stall)
+	_awning(stall, Vector3(0.0, 2.65, 0.05), 3.8, 1.7, TEAL)
+	var fruit: Array[Color] = [ORANGE, MAGENTA, MUSTARD]
+	for i: int in 3:
+		var x: float = -1.05 + i * 1.05
+		_box(Vector3(x, 1.24, 0.12), Vector3(0.86, 0.26, 0.72), WOOD.darkened(0.2), stall)
+		for j: int in 5:
+			_ball(Vector3(x - 0.24 + 0.24 * (j % 3), 1.44 + (0.16 if j > 2 else 0.0), 0.0 + (0.24 if j % 2 else 0.02)), Vector3.ONE * 0.32, fruit[i], stall)
+	_box(Vector3(2.3, 0.4, 0.3), Vector3(0.9, 0.8, 0.9), ORANGE, stall)
+	_ball(Vector3(2.3, 0.95, 0.3), Vector3.ONE * 0.5, MAGENTA, stall)
+	var hull := BoxShape3D.new()
+	hull.size = Vector3(3.4, 2.4, 1.4)
+	_body(hull, Vector3(at.x, 1.2, -at.y))
+
+
+## Asterisk's pen. The goat stands in it and thinks (nothing here moves yet).
+func _pen(at: Vector2) -> void:
+	var pen: Node3D = _group("GoatPen", at)
+	_can(Vector3(0.0, 0.04, 0.0), 2.4, 2.4, 0.08, MUSTARD.lerp(CREAM, 0.4), pen)
+	for i: int in 14:
+		var out := Vector2.from_angle(TAU * i / 14.0) * 2.55
+		var next := Vector2.from_angle(TAU * (i + 1) / 14.0) * 2.55
+		_box(Vector3(out.x, 0.45, out.y), Vector3(0.2, 0.9, 0.2), CREAM, pen)
+		for up: float in [0.4, 0.72]:
+			var rail: MeshInstance3D = _box(Vector3((out.x + next.x) * 0.5, up, (out.y + next.y) * 0.5), Vector3(0.08, 0.12, out.distance_to(next)), WOOD, pen)
+			rail.rotation.y = atan2(next.x - out.x, next.y - out.y)
+	var goat := Node3D.new()
+	goat.name = "Goat"
+	goat.rotation_degrees.y = -35.0
+	pen.add_child(goat)
+	var coat := Color("#FFF6E4")
+	_box(Vector3(0.0, 0.92, 0.0), Vector3(1.5, 0.8, 0.8), coat, goat)
+	for x: float in [-0.52, 0.52]:
+		for z: float in [-0.24, 0.24]:
+			_box(Vector3(x, 0.34, z), Vector3(0.22, 0.6, 0.22), coat, goat)
+			_box(Vector3(x, 0.12, z), Vector3(0.24, 0.16, 0.24), INK.lightened(0.2), goat)
+	_box(Vector3(0.82, 1.32, 0.0), Vector3(0.36, 0.7, 0.42), coat, goat)
+	_box(Vector3(0.82, 1.16, 0.0), Vector3(0.44, 0.16, 0.5), MAGENTA, goat)
+	_box(Vector3(1.0, 1.7, 0.0), Vector3(0.72, 0.5, 0.52), coat, goat)
+	_box(Vector3(1.4, 1.62, 0.0), Vector3(0.2, 0.3, 0.4), Color("#E8B498"), goat)
+	_box(Vector3(1.14, 1.3, 0.0), Vector3(0.18, 0.34, 0.16), coat, goat)
+	for z: float in [-1.0, 1.0]:
+		_box(Vector3(1.1, 1.78, z * 0.27), Vector3(0.14, 0.14, 0.04), INK, goat)
+		_box(Vector3(0.78, 1.72, z * 0.42), Vector3(0.2, 0.14, 0.4), Color("#E8B498"), goat)
+		var horn: MeshInstance3D = _box(Vector3(0.72, 2.08, z * 0.16), Vector3(0.16, 0.5, 0.14), WOOD, goat)
+		horn.rotation_degrees.z = 28.0
+	_box(Vector3(-0.82, 1.22, 0.0), Vector3(0.24, 0.3, 0.2), coat, goat)
+	_stop(at, 2.7, 3.0)
+
+
+## Everything the brochure took back, in a crater of its own.
+func _junk(at: Vector2) -> void:
+	var heap: Node3D = _group("ReturnsMountain", at)
+	var lip := TorusMesh.new()
+	lip.inner_radius = 2.8
+	lip.outer_radius = 3.5
+	lip.rings = 36
+	_add(lip, Vector3.ZERO, GROUND, heap)
+	_can(Vector3(0.0, 0.6, 0.0), 2.6, 1.2, 1.2, RUST, heap)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 427
+	var paints: Array[Color] = [MAGENTA, TEAL, MUSTARD, CREAM, PLUM, ORANGE]
+	for i: int in 22:
+		var share: float = i / 21.0
+		var out: Vector2 = Vector2.from_angle(i * 2.4) * lerpf(2.5, 0.2, share)
+		var board: MeshInstance3D = _box(Vector3(out.x, lerpf(0.35, 2.5, share), out.y),
+				Vector3(rng.randf_range(0.9, 1.9), rng.randf_range(0.5, 1.0), 0.16), paints[i % paints.size()], heap)
+		board.rotation = Vector3(rng.randf_range(-1.1, 0.2), rng.randf_range(-0.9, 0.9), rng.randf_range(-0.6, 0.6))
+	var star: MeshInstance3D = _flat(_star(8, 0.8, 0.42), Vector3(0.2, 2.9, 0.7), CREAM, heap)
+	star.rotation_degrees = Vector3(-18.0, 0.0, 14.0)
+	_box(Vector3(0.2, 2.6, 0.5), Vector3(0.14, 1.6, 0.14), WOOD, heap)
+	for i: int in 7:
+		_ball(Vector3(-1.8 + i * 0.62, 0.35, 2.5 - absf(i - 3.0) * 0.22), Vector3.ONE * 0.34, MUSTARD, heap)
+	_stop(at, 2.7, 3.0)
+
+
+## What fills the corners: parasols to sit under, crates that came with the fruit, and flags between the lamps.
+func _yard() -> void:
+	for seat: Array in [[Vector2(5.0, -13.0), MAGENTA], [Vector2(-3.6, -12.6), MUSTARD], [Vector2(-14.6, 0.9), MAGENTA]]:
+		var set_out: Node3D = _group("Parasol", seat[0])
+		_can(Vector3(0.0, 0.62, 0.0), 0.7, 0.7, 0.12, CREAM, set_out)
+		_can(Vector3(0.0, 1.1, 0.0), 0.08, 0.08, 2.2, WOOD, set_out)
+		_can(Vector3(0.0, 2.2, 0.0), 1.35, 0.08, 0.62, seat[1], set_out)
+		_can(Vector3(0.0, 2.27, 0.0), 0.82, 0.08, 0.56, CREAM, set_out)
+		for side: float in [-1.0, 1.0]:
+			_can(Vector3(side * 1.05, 0.24, 0.3), 0.3, 0.3, 0.48, TEAL, set_out)
+		_stop(seat[0], 0.7, 2.0)
+	for crate: Array in [[Vector2(12.6, -1.0), ORANGE, 1.0], [Vector2(-10.6, -4.6), ORANGE, 0.8], [Vector2(-10.0, -5.3), TEAL, 0.7], [Vector2(1.0, 11.6), PLUM, 0.8],
+			[Vector2(12.0, -8.4), MUSTARD, 0.7], [Vector2(-13.6, -6.6), MAGENTA, 0.8], [Vector2(7.4, 9.4), ORANGE, 0.7]]:
+		var box: Node3D = _group("Crate", crate[0], fmod(crate[0].x * 37.0, 40.0) - 20.0)
+		var wide: float = crate[2]
+		_box(Vector3(0.0, wide * 0.4, 0.0), Vector3(wide, wide * 0.8, wide), crate[1], box)
+		_box(Vector3(0.0, wide * 0.8, 0.0), Vector3(wide * 1.1, wide * 0.14, wide * 1.1), CREAM, box)
+		_stop(crate[0], wide * 0.6, 1.4)
+	# Flags, from lamp to lamp round the front of the road, and none across it at head height.
+	var flags: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
+	for i: int in range(1, LAMPS.size()):
+		var a: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i - 1])) * LAMP_M
+		var b: Vector2 = Vector2.from_angle(deg_to_rad(LAMPS[i])) * LAMP_M
+		var many: int = 9
+		for j: int in many:
+			var share: float = (j + 0.5) / many
+			var at: Vector2 = a.lerp(b, share)
+			_flat(PackedVector2Array([Vector2(-0.22, 0.12), Vector2(0.0, -0.36), Vector2(0.22, 0.12)]),
+				Vector3(at.x, 2.45 - 1.5 * share * (1.0 - share), -at.y), flags[j % 4], self)
+
+
+# --- Billboards ---------------------------------------------------------------------
+
+func _billboards() -> void:
+	var said: Array = DataManager.get_value(Hullabaloo.TABLE, "billboards", [])
+	var at: Array[Vector2] = [Vector2(9.0, 18.6), Vector2(-17.6, 11.0), Vector2(-24.5, -4.0), Vector2(23.5, 9.5)]
+	var paints: Array[Color] = [MAGENTA, TEAL, MUSTARD, MAGENTA]
+	for i: int in mini(said.size(), at.size()):
+		_billboard(at[i], str(said[i].get("text", "")), str(said[i].get("art", "")), paints[i])
+	# The town's name, over the gate.
+	var sign_at: Node3D = _group("TownSign", Vector2(18.0, 2.9))
+	for x: float in [-1.7, 1.7]:
+		_box(Vector3(x, 1.7, 0.0), Vector3(0.24, 3.4, 0.24), CREAM, sign_at)
+	_box(Vector3(0.0, 3.5, 0.0), Vector3(4.4, 1.4, 0.24), MAGENTA, sign_at)
+	_box(Vector3(0.0, 3.5, 0.08), Vector3(4.0, 1.05, 0.14), CREAM, sign_at)
+	_words(Hullabaloo.line("town_sign"), Vector3(0.0, 3.5, 0.17), 112, MAGENTA.darkened(0.35), sign_at)
+	_bulbs(sign_at, Vector3(0.0, 3.5, 0.14), Vector2(4.4, 1.4), 9)
+
+
+## A picture as wide as a truck on two posts: flat, so the ink draws only its edges.
+func _billboard(at: Vector2, text: String, art: String, color: Color) -> void:
+	var board: Node3D = _group("Billboard", at)
+	var size := Vector2(5.6, 3.0)
+	var middle := Vector3(0.0, 3.1, 0.0)
+	for x: float in [-1.9, 1.9]:
+		_box(Vector3(x, 1.5, -0.1), Vector3(0.24, 3.0, 0.24), CREAM, board)
+	_box(middle, Vector3(size.x, size.y, 0.2), CREAM, board)
+	var plane := QuadMesh.new()
+	plane.size = size - Vector2.ONE * 0.4
+	_add(plane, middle + Vector3(0.0, 0.0, 0.11), color, board)
+	var ink: Color = INK if color == MUSTARD else CREAM
+	var face := middle + Vector3(-1.55, 0.15, 0.13)
+	match art:
+		"star":
+			_flat(_star(8, 0.98, 0.5), face, CREAM, board)
+			_flat(_star(8, 0.55, 0.28), face + Vector3(0.0, 0.0, 0.02), MUSTARD, board)
+		"rings":
+			_flat(_oval(Vector2(1.05, 0.34)), face, CREAM, board)
+			_flat(_oval(Vector2(0.86, 0.22)), face + Vector3(0.0, 0.0, 0.01), color, board)
+			_flat(_oval(Vector2(0.6, 0.6)), face + Vector3(0.0, 0.0, 0.02), MUSTARD, board)
+			_flat(_oval(Vector2(1.05, 0.34), PI, TAU), face + Vector3(0.0, 0.0, 0.03), CREAM, board)
+			_flat(_oval(Vector2(0.86, 0.2), PI, TAU), face + Vector3(0.0, 0.0, 0.04), MUSTARD, board)
+		"waves":
+			for row: int in 3:
+				for i: int in 3:
+					_flat(_oval(Vector2(0.34, 0.34), 0.0, PI), face + Vector3(-0.66 + i * 0.66, 0.4 - row * 0.5, 0.01 * row), TEAL if row % 2 == 0 else PLUM, board)
+	_words(text, middle + Vector3(1.02, 0.0, 0.14), 37, ink, board, 3.0)
+	_bulbs(board, middle + Vector3(0.0, 0.0, 0.1), size, 8)
+
+
+func _bulbs(parent: Node3D, middle: Vector3, size: Vector2, across: int) -> void:
+	for i: int in across:
+		var x: float = lerpf(-0.5, 0.5, i / float(across - 1)) * size.x
+		for y: float in [-0.5, 0.5]:
+			_ball(middle + Vector3(x, y * size.y, 0.06), Vector3.ONE * 0.24, MUSTARD, parent)
+
+
+func _lamps() -> void:
+	for deg: float in LAMPS:
+		var at: Vector2 = Vector2.from_angle(deg_to_rad(deg)) * LAMP_M
+		var post: Node3D = _group("Lamp", at)
+		_can(Vector3(0.0, 1.25, 0.0), 0.12, 0.08, 2.5, CREAM, post)
+		_ball(Vector3(0.0, 2.65, 0.0), Vector3.ONE * 0.5, GLOW, post)
+
+
+# --- Outside the wall ---------------------------------------------------------------------
+
+## The rim: orange rock, and signs that say it is free.
+func _outside() -> void:
+	for key: String in ["FreeA", "FreeB", "FreeC"]:
+		var post: Node3D = _group("FreeSign", HullabalooHub.PLACES[key])
+		_box(Vector3(0.0, 0.7, 0.0), Vector3(0.18, 1.4, 0.18), WOOD, post)
+		var plate: MeshInstance3D = _box(Vector3(0.0, 1.5, 0.05), Vector3(2.3, 0.9, 0.14), CREAM, post)
+		plate.rotation_degrees.z = 3.0
+		var words: Label3D = _words(str(Hullabaloo.place(key).get("sign", "")), Vector3(0.0, 1.5, 0.14), 30, INK, post)
+		words.rotation_degrees.z = 3.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4270
+	var paints: Array[Color] = [ORANGE, RUST, ORANGE.lerp(MUSTARD, 0.35)]
+	# Crags one walks between (they stop), then loose stones, then the ragged far edge.
+	for crag: Vector3 in [Vector3(-27.0, 3.0, 1.7), Vector3(-20.5, 19.0, 1.9), Vector3(13.8, 24.5, 1.7), Vector3(-13.5, -21.5, 1.8), Vector3(14.0, -25.5, 1.9),
+			Vector3(25.5, -12.5, 1.5), Vector3(-26.5, -12.0, 1.8), Vector3(-2.0, -21.5, 1.3), Vector3(-10.5, 24.5, 1.4), Vector3(22.0, 17.5, 1.6)]:
+		_rock(Vector2(crag.x, crag.y), crag.z, paints, rng)
+		_stop(Vector2(crag.x, crag.y), crag.z * 0.95, 3.0)
+	for i: int in 46:
+		var at: Vector2 = Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(20.0, 31.0)
+		if _is_free(at):
+			_ball(Vector3(at.x, 0.06, -at.y), Vector3(1.0, 0.7, 0.9) * rng.randf_range(0.3, 0.7), paints[i % 3])
+	for i: int in 22:
+		var x: float = -36.0 + i * 3.4
+		var back: float = sqrt(GROUND_M * GROUND_M - x * x) - GROUND_AT.y - 1.2
+		if absf(x + 5.0) > 4.0:  # where Mars stands
+			_rock(Vector2(x, back), rng.randf_range(0.7, 1.7), paints, rng)
+	for i: int in 26:
+		var at: Vector2 = Vector2.from_angle(rng.randf_range(PI * 0.98, TAU * 1.02)) * rng.randf_range(35.5, 50.0)
+		_rock(at, rng.randf_range(0.8, 2.4), paints, rng)
+	_mars()
+
+
+static func _is_free(at: Vector2) -> bool:
+	for key: String in HullabalooHub.PLACES:
+		if at.distance_to(HullabalooHub.PLACES[key]) < 2.0:
+			return false
+	for gate: float in GATES:
+		if absf(angle_difference(at.angle(), deg_to_rad(gate))) < deg_to_rad(12.0):
+			return false
+	return true
+
+
+## Three lumps that agree to be one rock.
+func _rock(at: Vector2, size: float, paints: Array[Color], rng: RandomNumberGenerator) -> void:
+	var rock: Node3D = _group("Rock", at, rng.randf_range(0.0, 360.0))
+	_ball(Vector3(0.0, size * 0.35, 0.0), Vector3(2.0, 1.9, 1.7) * size, paints[0], rock)
+	_ball(Vector3(size * 0.75, size * 0.15, size * 0.3), Vector3(1.3, 1.1, 1.2) * size, paints[1], rock)
+	_ball(Vector3(-size * 0.6, size * 0.12, -size * 0.4), Vector3(1.2, 1.0, 1.4) * size, paints[2], rock)
+
+
+## Low behind the far rim. It is not theirs, but the view is.
+func _mars() -> void:
+	var at := Vector3(-5.0, -5.0, -43.0)
+	var mars: MeshInstance3D = _ball(at, Vector3.ONE * 11.0, Color("#D86438"))
+	mars.name = "Mars"
+	mars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(mars.mesh as SphereMesh).radial_segments = 64
+	(mars.mesh as SphereMesh).rings = 32
+	# What faces the camera: its up line, and its near side.
+	var face := Node3D.new()
+	face.position = at
+	face.rotation_degrees.x = -35.264
+	add_child(face)
+	for mark: Array in [[Vector2(-1.6, 0.6), Vector2(2.6, 0.5), RUST], [Vector2(1.8, -0.4), Vector2(2.0, 0.42), RUST], [Vector2(0.4, 2.2), Vector2(1.5, 0.3), RUST],
+			[Vector2(0.0, 4.55), Vector2(2.4, 0.62), CREAM]]:
+		var part: MeshInstance3D = _flat(_oval(mark[1]), Vector3(mark[0].x, mark[0].y, 6.0), mark[2], face)
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

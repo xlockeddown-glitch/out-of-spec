@@ -1,0 +1,176 @@
+{
+  "_note": "Format: docs/design/character_format.md. [PLACEHOLDER] Writing and tuning for slice 427. Every line of theirs ends in an exclamation mark.",
+  "id": "bunting",
+  "name": "Bunting Okafor-Lund",
+  "role": "Town crier of Ta-Dah, and most of its volume",
+  "normal_mood": "beaming",
+  "drift": 40,
+  "moods": {
+    "beaming": {
+      "label": "Beaming",
+      "icon": "!",
+      "reason": "A visitor! An actual visitor!",
+      "price_scale": 1.0,
+      "lines": [
+        "WELCOME TO HULLABALOO! Population: eleven and a goat! Prosperity: pending!",
+        "WELCOME TO HULLABALOO! Please keep your hands inside the brochure at all times!",
+        "I'm not shouting! This is my indoor voice! My outdoor voice was confiscated!"
+      ],
+      "friend_lines": [
+        "MY FAVORITE VISITOR! I say that to all four of them, but you I say it louder!",
+        "I painted your name on the big sign! The sign fell over! It fell over PROUDLY!",
+        "Sit down, sit down! That crate is a throne! It says ORANGES, but it means THRONE!"
+      ]
+    },
+    "bursting": {
+      "label": "Bursting",
+      "icon": "*",
+      "reason": "Something went right, and everybody is going to hear it.",
+      "price_scale": 1.0,
+      "lines": [
+        "STOP THE PARADE! No, start the parade! Do we have a parade? START ONE!",
+        "I told the whole moon! It took a minute! It's a small moon!",
+        "This is going in the leaflet! Page one! Above the goat!"
+      ],
+      "friend_lines": [
+        "YOU did that! I saw it! I'm going to tell you about it in case you missed it!",
+        "I'd hug you, but the megaphone gets in the way! Stand a bit left! THERE!",
+        "If I had a second megaphone I'd wear it for you! I'd have no hands! WORTH IT!"
+      ]
+    },
+    "hushed": {
+      "label": "Hushed",
+      "icon": "?",
+      "reason": "The town is having a nap, and so I am whispering.",
+      "price_scale": 1.0,
+      "lines": [
+        "Shh! I'm whispering! This is what whispering sounds like up close!",
+        "One of the billboards blew down! We don't say FELL! We say it took a BOW!",
+        "Eleven people is plenty for a town! I count them twice, and then it's twenty-two!"
+      ],
+      "friend_lines": [
+        "Between you and me, and that crater, and the goat! I worry nobody will come! And then YOU come!",
+        "It's a small place! I say it big so that it hears me!",
+        "Stay a while! The quiet is louder when you leave!"
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {
+      "on": "quest_done",
+      "mood": "bursting",
+      "strength": 40,
+      "friendship": 3,
+      "reason": "Somebody did what the leaflet said!"
+    },
+    {
+      "on": "talk",
+      "mood": "beaming",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody stopped, and LISTENED!"
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_megaphone",
+      "mood": "beaming",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody asked about the megaphone!"
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "bursting",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "A present! With FLAVOR!"
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "beaming",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A present is a present!"
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "hushed",
+      "strength": 20,
+      "friendship": 1,
+      "reason": "It was very kind, and very quiet."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's the town today?",
+      "replies": {
+        "beaming": "THRIVING! The fruit stall sold a fruit! There was very nearly a queue!",
+        "bursting": "It has NEVER been better! I've been here since the beginning, and it's still the beginning!",
+        "hushed": "Resting! A town this size needs its sleep, or it's just some houses!"
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_megaphone",
+      "text": "Is that megaphone your arm?",
+      "replies": {
+        "beaming": "From the elbow! I lost the old one to a printing press! The press was SORRY! This one's better, the old one never carried past the kitchen!",
+        "bursting": "It IS! Shake it! Go on! It says something different every time!",
+        "hushed": "It is! And there's a small knob on it for volume! It goes from here to HERE!"
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_planet",
+      "text": "Is this really a planet?",
+      "replies": {
+        "beaming": "It says so in the leaflet! I WROTE the leaflet! That's what we call a source!",
+        "bursting": "It is TODAY! Ask me again tomorrow! It'll be a bigger one!"
+      },
+      "moods": [
+        "beaming",
+        "bursting"
+      ],
+      "min_friendship": 10
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "suncatch_squash"
+    ],
+    "disliked": [
+      "bubble_pods"
+    ],
+    "dishes": {
+      "liked": {
+        "two_berry_trifle": "[PLACEHOLDER] IT HAS LAYERS! It's a dish with a SECOND HALF! I'm going to announce every single spoon!",
+        "squash_slices": "[PLACEHOLDER] SQUASH! In SLICES! The town now has a hot kitchen smell! That's one more thing than it had this morning!"
+      },
+      "neutral": "[PLACEHOLDER] HOT FOOD! From a VISITOR! I'll eat it slowly, so that the others can watch!",
+      "disliked": {
+        "thin_air_broth": "[PLACEHOLDER] Broth! It's very! It's ever so! No, I can't do it, it's a WHISPER in a bowl! Thank you!"
+      }
+    },
+    "replies": {
+      "liked": "FOR ME? LADIES, GENTLEMEN AND GOAT! Somebody has brought me a PRESENT!",
+      "neutral": "A present! From a whole other planet! I'll put it where people can see it!",
+      "disliked": "What a THING! Asterisk will love it! Asterisk loves everything! Asterisk ate the bandstand!"
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I've told everyone about your present! TWICE! They've started leaving when I come in!",
+    "gift_disliked": "I think about that present! I think about it with my WHOLE heart, and a glass of water!",
+    "quest_done": "YOU! You said you would, and you DID! I've been shouting about it ever since!",
+    "quest_declined": "No is fine! No is a short word, and I had room for it!",
+    "quest_ignored": "That old job? I'll announce it again! I'll announce it LOUDER!"
+  },
+  "quests": []
+}

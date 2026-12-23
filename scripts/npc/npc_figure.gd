@@ -5,8 +5,8 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana"]
-const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea",
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting"]
+const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea", "bunting": "Bunting Okafor-Lund",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
@@ -177,6 +177,8 @@ func _billboards(close: bool) -> void:
 		tag.position.y = 2.3
 	elif npc_id == "nana":
 		tag.position.y = 2.06
+	elif npc_id == "bunting":
+		tag.position.y = 2.36
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:
@@ -238,6 +240,9 @@ func _build() -> void:
 	_head = _joint(_upper, "Head", Vector3(0, 2.2, 0))
 	if npc_id == "nana":  # slice 462: round all over in the cute look, so she is built apart.
 		_nana()
+		return
+	if npc_id == "bunting":  # slice 427: as round, and twice as loud.
+		_bunting()
 		return
 	var width: float = 2.9 if npc_id == "bram" else 2.0 if npc_id == "lin" else 2.5
 	var cloth: Color = NAVY if npc_id == "bram" else COAT if npc_id == "lin" else CLOAK
@@ -802,3 +807,90 @@ func _nana() -> void:
 	for side: float in SIDES:
 		_soft(goggles, Vector3(side * 0.62, 0.06, -1.12), Vector3(1.16, 0.96, 0.5), BRASS)
 		_soft(goggles, Vector3(side * 0.62, 0.06, -1.3), Vector3(0.84, 0.66, 0.34), Color("#a9d8e6"))
+
+
+## Bunting Okafor-Lund, Hullabaloo's barker: big, round and delighted. A brass megaphone in place of one
+## forearm, and the other arm flung wide. Every colour is a [PLACEHOLDER].
+func _bunting() -> void:
+	var skin := Color("#8a5638")
+	var silver := Color("#e9e6ee")
+	var plum := Color("#6b2f6e")
+	var magenta := Color("#c62f78")
+	var teal := Color("#22a79c")
+	var mustard := Color("#f5b921")
+	_body.scale = Vector3.ONE * 0.94
+	for side: float in SIDES:
+		var leg := _joint(_body, "LegL" if side < 0 else "LegR", Vector3(side * 0.95, 0, 0))
+		_legs.append(leg)
+		_soft(leg, Vector3(0, 2.0, 0), Vector3(1.9, 2.4, 1.9), magenta.darkened(0.25))
+		_soft(leg, Vector3(0, 0.75, 0), Vector3(1.3, 1.5, 1.4), teal)
+		_soft(leg, Vector3(0, 0.36, -0.3), Vector3(1.4, 0.8, 2.0), teal)
+		for up: float in [0.7, 1.1]:
+			_soft(leg, Vector3(side * 0.55, up, -0.45), Vector3(0.26, 0.26, 0.26), BRASS)
+	# The shirt and the vest: striped, and buttoned at the second try.
+	_soft(_upper, Vector3(0, 0.9, 0), Vector3(5.1, 4.3, 4.2), teal)
+	for stripe: float in [-1.35, -0.72, 0.72, 1.35]:
+		_soft(_upper, Vector3(stripe, 0.85, -1.66 if absf(stripe) < 1.0 else -1.36), Vector3(0.34, 2.8, 0.7), mustard)
+	_soft(_upper, Vector3(0, 0.9, -1.8), Vector3(0.7, 3.1, 0.62), CREAM)
+	for up: float in [0.1, 0.9, 1.7]:
+		_soft(_upper, Vector3(0, up, -2.16), Vector3(0.44, 0.44, 0.26), BRASS)
+	_soft(_upper, Vector3(0, 2.4, -0.2), Vector3(2.9, 0.7, 2.6), CREAM)
+	_soft(_upper, Vector3(0, 2.1, -1.6), Vector3(1.1, 0.9, 0.5), CREAM)
+	# The one arm is open to everybody.
+	var wide := _joint(_upper, "ArmL", Vector3(-2.15, 1.8, 0))
+	_arms.append(wide)
+	var out := _joint(wide, "Wide", Vector3.ZERO)
+	out.rotation.z = -1.15
+	_soft(out, Vector3(0, -0.6, 0), Vector3(1.7, 1.9, 1.8), CREAM)
+	_soft(out, Vector3(0, -1.6, 0), Vector3(1.0, 1.7, 1.1), CREAM)
+	_soft(out, Vector3(0, -2.35, 0), Vector3(1.3, 0.4, 1.4), CREAM)
+	_soft(out, Vector3(0, -2.85, 0), Vector3(0.95, 1.0, 0.9), skin)
+	# The other ends in the megaphone, held forward.
+	var loud := _joint(_upper, "ArmR", Vector3(2.15, 1.8, 0))
+	_arms.append(loud)
+	_soft(loud, Vector3(0, -0.6, 0), Vector3(1.7, 1.9, 1.8), CREAM)
+	_soft(loud, Vector3(0.05, -1.4, -0.2), Vector3(1.2, 0.5, 1.3), BRASS.darkened(0.3))
+	var horn := _joint(loud, "Megaphone", Vector3(0.1, -1.5, -0.3))
+	horn.rotation.x = -1.15
+	for ring: Array in [[0.0, 0.62], [-0.5, 0.74], [-1.0, 0.94], [-1.5, 1.24], [-1.95, 1.66]]:
+		_ring(horn, ring[0], ring[1], BRASS)
+	_ring(horn, -2.2, 1.95, magenta)
+	_ring(horn, -2.36, 1.5, DARK)
+	# A face that has just thought of something.
+	_soft(_head, Vector3(0, 1.35, 0), Vector3(3.0, 2.8, 2.7), skin)
+	_soft(_head, Vector3(0, 1.75, 0.45), Vector3(3.3, 2.1, 2.6), silver)
+	for side: float in SIDES:
+		for curl: Vector3 in [Vector3(1.42, 1.9, -0.45), Vector3(1.62, 1.2, 0.05), Vector3(1.4, 0.55, 0.3)]:
+			_soft(_head, Vector3(side * curl.x, curl.y, curl.z), Vector3(1.0, 0.95, 1.0), silver)
+		_soft(_head, Vector3(side * 0.6, 1.4, -1.28), Vector3(0.36, 0.52, 0.2), DARK)
+		_soft(_head, Vector3(side * 0.52, 1.5, -1.38), Vector3(0.12, 0.14, 0.08), Color.WHITE)
+		_soft(_head, Vector3(side * 0.62, 1.92, -1.2), Vector3(0.74, 0.18, 0.22), silver).rotation.z = side * -0.16
+		_soft(_head, Vector3(side * 1.0, 0.92, -1.08), Vector3(0.6, 0.42, 0.26), Color("#c8604f"))
+		_soft(_head, Vector3(side * 1.5, 0.1, -0.2), Vector3(0.3, 0.42, 0.2), BRASS)
+	_soft(_head, Vector3(0, 1.08, -1.4), Vector3(0.5, 0.42, 0.4), Color("#a56a48"))
+	_soft(_head, Vector3(0, 0.56, -1.22), Vector3(1.15, 0.62, 0.3), Color("#5d1f2c"))
+	_soft(_head, Vector3(0, 0.74, -1.32), Vector3(0.9, 0.2, 0.2), CREAM)
+	# The hat was a stovepipe. The star was a promise.
+	var hat := _joint(_head, "TopHat", Vector3(0.1, 2.55, 0.1))
+	hat.rotation.z = -0.12
+	_ring(hat, 0.05, 3.9, plum, 0.24)
+	_ring(hat, 1.0, 2.5, plum, 1.9)
+	_ring(hat, 0.42, 2.62, magenta, 0.5)
+	_box(hat, Vector3(-0.55, 1.35, -1.24), Vector3(0.62, 0.62, 0.12), mustard).rotation.z = PI * 0.25
+	_box(hat, Vector3(-0.55, 1.35, -1.25), Vector3(0.62, 0.62, 0.12), mustard)
+	_box(hat, Vector3(0.62, 1.4, -1.16), Vector3(0.7, 0.6, 0.12), Color("#7c5236"))
+
+
+## A flat drum round `parent`'s own up line: a can in the cute look, a block in the classic one.
+func _ring(parent: Node3D, up: float, wide: float, tint: Color, tall: float = 0.52) -> MeshInstance3D:
+	var part: MeshInstance3D = _box(parent, Vector3(0, up, 0), Vector3(wide, tall, wide), tint)
+	if CuteLook.enabled():
+		var can := CylinderMesh.new()
+		can.top_radius = wide * 0.5 * V
+		can.bottom_radius = can.top_radius
+		can.height = tall * V
+		can.radial_segments = 20
+		can.rings = 1
+		can.material = _materials[tint]
+		part.mesh = can
+	return part

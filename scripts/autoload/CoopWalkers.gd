@@ -1341,7 +1341,7 @@ func _is_guest() -> bool:
 # No new message: a build from before this finds no such zone in WALK_ZONES and drops the
 # pose (host: _zone_walked, guest: _on_told), so it only never sees who is in the room.
 
-const MOON_DECKS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS, Shuttle.BELT, Shuttle.OUTER_MOONS, Shuttle.OWN]
+const MOON_DECKS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS, Shuttle.BELT, Shuttle.OUTER_MOONS, Shuttle.OWN, Shuttle.HULLABALOO]
 const MOON_TUNNEL: String = Shuttle.PHOBOS + ":tunnel"
 const MOON_DECK_1: String = Shuttle.PHOBOS + ":deck_1"
 const MOON_DECK_2: String = Shuttle.PHOBOS + ":deck_2"

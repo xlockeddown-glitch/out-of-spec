@@ -310,4 +310,4 @@ func test_it_is_no_moon_of_the_timetable() -> String:
 			return "%s is a rock, not a place." % id
 	if Shuttle.is_moon(Shuttle.OWN) or Shuttle.is_long_haul(Shuttle.OWN):
 		return "%s must not be one of the timetable's." % Shuttle.OWN
-	return "" if Shuttle.MOONS == ([Shuttle.PHOBOS, Shuttle.DEIMOS] as Array[String]) else "Shuttle.MOONS is Phobos and Deimos."
+	return "" if Shuttle.MOONS == ([Shuttle.PHOBOS, Shuttle.DEIMOS, Shuttle.HULLABALOO] as Array[String]) else "Shuttle.MOONS is Phobos, Deimos and Hullabaloo."

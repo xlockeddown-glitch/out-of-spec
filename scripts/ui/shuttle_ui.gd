@@ -117,6 +117,8 @@ static func haul_view(place: String, elapsed_days: float, people: int) -> Dictio
 static func lines(elapsed_days: float, licensed: bool, others: Array[String] = []) -> Array[String]:
 	var out: Array[String] = []
 	for moon: String in Shuttle.MOONS:
+		if moon == Shuttle.HULLABALOO and not GameState.has_reached(Shuttle.PHOBOS):
+			continue
 		out.append_array(moon_lines(moon, elapsed_days, licensed))
 	out.append_array(party_lines(licensed, others))
 	return out
@@ -131,6 +133,8 @@ static func moon_lines(moon: String, elapsed_days: float, licensed: bool) -> Arr
 			var warning: String = ZoneData.warning_text(zone, GameState.lab_level())
 			if warning != "":
 				out.append(warning)
+	if moon == Shuttle.HULLABALOO and GameState.hullabaloo_voucher == Hullabaloo.HELD:
+		out.append(Hullabaloo.line("voucher_held"))
 	return out
 
 
@@ -142,6 +146,8 @@ static func party_lines(licensed: bool, others: Array[String]) -> Array[String]:
 	else:
 		out.append(Shuttle.text("terminal_party") % [SP811.integer(others.size() + 1), " and ".join(others)])
 	out.append(Shuttle.text("terminal_total") % SP811.integer(Shuttle.fare() * (others.size() + 1)))
+	if GameState.hullabaloo_voucher == Hullabaloo.HELD and GameState.has_reached(Shuttle.PHOBOS):
+		out.append(Hullabaloo.line("voucher_total") % SP811.integer(Hullabaloo.fare(GameState.hullabaloo_voucher, others.size() + 1)))
 	out.append(Shuttle.text("terminal_licensed") if licensed else Shuttle.text("terminal_unlicensed"))
 	return out
 
@@ -164,7 +170,9 @@ func _ready() -> void:
 	_lines = FieldPanel.card(content, 4)
 	var trips: HBoxContainer = FieldPanel.side_by_side(content)
 	for moon: String in Shuttle.MOONS:
-		var card: PlaceCard = _place_card(PlaceCard.new(), trips, DAY_TRIP % Shuttle.moon_name(moon),
+		# Hullabaloo has a row to itself: it is not on the timetable's first page until somebody has been to Phobos.
+		var row: Node = content if moon == Shuttle.HULLABALOO else trips as Node
+		var card: PlaceCard = _place_card(PlaceCard.new(), row, DAY_TRIP % Shuttle.moon_name(moon),
 			Shuttle.text("terminal_book") % Shuttle.moon_name(moon), _on_book.bind(moon))
 		card.book.name = "Book_" + moon
 		_moon_cards[moon] = card
@@ -202,6 +210,7 @@ func _ready() -> void:
 	GameState.shuttle_license_changed.connect(_on_license_changed)
 	GameState.larder_changed.connect(_on_license_changed)
 	GameState.own_moon_changed.connect(_on_license_changed)
+	GameState.hullabaloo_voucher_changed.connect(_on_license_changed)
 	hide()
 
 
@@ -355,11 +364,17 @@ func _keep_focus_from(part: Control) -> void:
 func _refresh_moon_books() -> void:
 	for moon: String in _moon_cards:
 		var card: PlaceCard = _moon_cards[moon]
+		if moon == Shuttle.HULLABALOO:
+			var known: bool = GameState.has_reached(Shuttle.PHOBOS)
+			if not known:
+				_keep_focus_from(card.book)
+			(card.column.get_parent() as Control).visible = known
 		var closed: bool = not Shuttle.is_open(moon, GameClock.elapsed_days)
 		var late: String = "" if closed else Shuttle.recall_problem(moon, GameClock.elapsed_days)
 		FieldPanel.set_lines(card.lines, moon_lines(moon, GameClock.elapsed_days, GameState.shuttle_licensed))
 		_show_window(card, not closed, late != "")
-		card.price.text = "%s CR" % SP811.integer(Shuttle.fare() * maxi(_party_ids.size(), 1))
+		var going: int = maxi(_party_ids.size(), 1)
+		card.price.text = "%s CR" % SP811.integer(Hullabaloo.fare(GameState.hullabaloo_voucher, going) if moon == Shuttle.HULLABALOO else Shuttle.fare() * going)
 		card.book.tooltip_text = PlayerText.clean(Shuttle.window_line(moon, GameClock.elapsed_days)) if closed else late
 		_grey(card.book, closed or late != "")
 		card.why.visible = card.book.disabled

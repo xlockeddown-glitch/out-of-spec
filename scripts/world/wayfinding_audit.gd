@@ -11,7 +11,7 @@ extends RefCounted
 
 ## Zones with no surface pad on purpose: the shuttle flies there from the Landing Field,
 ## whose own pad is audited like every biome pad.
-const OFF_WORLD_ZONES: Array[StringName] = [&"phobos", &"deimos", &"asteroid_belt", &"outer_moons", &"own_moon"]
+const OFF_WORLD_ZONES: Array[StringName] = [&"phobos", &"deimos", &"asteroid_belt", &"outer_moons", &"own_moon", &"hullabaloo"]
 ## Pads allowed without a road because they already stand at the farm (the audit checks
 ## that they still do): the tunnel mouth's pad is inside the farm's level ground. The Basalt
 ## Ridge marker has its own road since slice 302 and is no longer exempt.
@@ -230,8 +230,8 @@ static func beacon_audit() -> Dictionary:
 	GameState.local_player_id = me
 	for id: StringName in ZoneData.ids():
 		var zone := String(id)
-		if zone == Shuttle.OWN:
-			continue  # solid all through
+		if zone in [Shuttle.OWN, Shuttle.HULLABALOO]:
+			continue  # solid all through, and a town with nothing under it
 		if depth_count(id) < 1:
 			problems.append("%s: no depths known, so its beacons cannot be checked" % zone)
 		var walker: String = walker_scene(zone)
