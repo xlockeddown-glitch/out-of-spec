@@ -349,7 +349,7 @@ class Strip extends Control:
 		queue_redraw()
 
 	func heading() -> String:
-		return ElevatorPage.line("mars" if mars else "earth")
+		return str(DataManager.get_value(ElevatorCase.TABLE, "strip/" + ("mars" if mars else "earth"), ""))
 
 	## Where a share stands. Equal heights are equally far apart, on both sides.
 	func x_of(at: float) -> float:

@@ -19618,7 +19618,7 @@ func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID
 	return ElevatorSheet.read(self, player_id, meter, port)
 
 
-func elevator_answer(what: String, values: Variant, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+func elevator_answer(what: String, values: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorSheet.answer(self, player_id, what, values)
 
 

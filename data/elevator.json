@@ -161,8 +161,6 @@
       "strip": "The strip says {height}.",
       "off_strip": "That is off the strip.",
       "turn": "Turn it over",
-      "mars": "MARS, 11.1 km",
-      "earth": "EARTH, 8.4 km",
       "order": "Hang the five tags, lowest to highest. Pick a floor above, then a hook.",
       "hung": "Hung, lowest to highest: {floors}.",
       "heights": "Now the height of each above the lobby.",
@@ -191,6 +189,10 @@
       "set": "Set it",
       "friend_set": "A friend has just set it. The elevator runs."
     }
+  },
+  "strip": {
+    "mars": "MARS, 11.1 km",
+    "earth": "EARTH, 8.4 km"
   },
   "names": {
     "lobby": "The lobby",
