@@ -1281,7 +1281,7 @@ func _use_pucker(use: Dictionary) -> void:
 		return
 	if answer != "":
 		_hud.push_log(answer)
-	elif use["job"] != "pan":
+	elif use["job"] in ["flow", "ph"]:
 		PuckerStopwatch.play(self, use["job"], use["value"])
 
 

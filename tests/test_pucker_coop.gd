@@ -205,3 +205,57 @@ func _late_lake(farm: GameStateScript, late: Node, lake: PuckerLake) -> String:
 	if not view._features.has("lilies") or view._board_label.text != str(PuckerCase.stage_row(6)["board"]):
 		return "The guest's lake says stage 6 and does not show it."
 	return "" if view._old_water.visible else "The guest stood by the lake and the change was not played."
+
+
+## Host runs do_job (never emit or set_stage) and the guest's live PuckerLake updates via sync.
+func test_guest_lake_follows_host_do_job() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var held_id: String = GameState.local_player_id
+	var held_walkers: Node = GameState.walkers_node
+	var problem: String = _play(func(farm: GameStateScript, _guest: Node) -> String:
+		farm.pucker_state = {"mark": "drum", "day": GameClock.get_day_index() - 1}
+		farm.quest_state["the_stone_that_quit"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		farm.quest_state["how_much_lake"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		GameState.pucker_state = PuckerCase.clean()
+		var lake := PuckerLake.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(lake)
+		var guest_end: Node = _session()
+		var spare: Node = guest_end.commands.state
+		guest_end.commands.state = GameState
+		var sync: Node = _watch(guest_end)
+		guest_end.join(LOCAL, _host_end.port())
+		var view := lake.view as PuckerLook.View
+		var err: String = ""
+		if not _both(func() -> bool: return sync.has_farm()):
+			err = "Guest did not join."
+		if err == "":
+			_host_end.commands.walkers.stand(farm.local_player_id, PuckerLook.on_ground(PuckerLook.DRUM_AT + Vector2(0.0, PuckerCase.PAN_CLEAR_M + 0.5)))
+			FarmCommands.guest = false
+			if farm.pucker_do("weigh", "", farm.local_player_id) != "":
+				err = "Host weigh failed."
+		if err == "":
+			_now += 1000000
+			_host_sync.tick(_now)
+			if not _both(func() -> bool: return view.current_stage == 3):
+				err = "Guest's lake did not reach stage 3."
+		if err == "":
+			farm.pucker_state = {"mark": "drops", "day": GameClock.get_day_index()}
+			_host_end.commands.walkers.stand(farm.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+			FarmCommands.guest = false
+			if farm.pucker_do("volume", "339", farm.local_player_id) != "":
+				err = "Host volume failed."
+		if err == "":
+			_now += 1000000
+			_host_sync.tick(_now)
+			if not _both(func() -> bool: return view.current_stage == 4):
+				err = "Guest's lake did not reach stage 4."
+			elif view._volume_label.text != PuckerCase.volume_label():
+				err = "Guest's hut label is '%s'." % view._volume_label.text
+		lake.free()
+		guest_end.leave()
+		guest_end.commands.state = spare
+		return err)
+	GameState.walkers_node = held_walkers
+	GameState.local_player_id = held_id
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back

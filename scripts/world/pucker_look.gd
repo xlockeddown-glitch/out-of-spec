@@ -6,6 +6,7 @@ extends RiverLook
 ## Every number here is a [PLACEHOLDER].
 
 const RUST := Color(0.55, 0.23, 0.10, 0.6)
+const RAFT_DROP_S: float = 3.0
 const SIDES: int = 64
 const CHANGE_S: float = 4.0
 ## A change is played for a player this near the middle of the lake; farther off it is made at once.
@@ -77,14 +78,14 @@ const FLOAT_WHITE := Color("#f4ead8")
 const PETALS: Array[Color] = [Color("#f7c844"), Color("#f28ca6"), Color("#a9c9ff")]
 
 
-static func add_to(parent: Node3D, is_soft: bool, stage: int = 0) -> void:
+static func add_to(parent: Node3D, is_soft: bool, stage: int = 0, features: Variant = null) -> void:
 	_tile(parent, Rect2i(), "PuckerRings", _rings)
 	_stones(parent)
 	var view := View.new()
 	view.name = "PuckerView"
 	view.soft_look = is_soft
 	parent.add_child(view)
-	view.setup(parent, stage)
+	view.setup(parent, stage, features)
 
 
 # --- Water, bed and shore -------------------------------------------------------------
@@ -342,6 +343,25 @@ static func _lilies(is_soft: bool, rng: RandomNumberGenerator) -> MeshInstance3D
 	return _joined(pieces)
 
 
+## A wire basket of orange-coated limestone at the Rust Trickle's mouth.
+static func _basket(is_soft: bool) -> MeshInstance3D:
+	var wire := Color("#59636a")
+	var pieces: Array[Array] = []
+	for x: float in [-0.28, 0.28]:
+		for z: float in [-0.28, 0.28]:
+			pieces.append([_rod(is_soft, 0.04, 0.42), _at(Vector3(x, 0.21, z)), wire])
+	for y: float in [0.06, 0.24, 0.40]:
+		for s: float in [-0.28, 0.28]:
+			pieces.append([TunnelLook.box(Vector3.ONE), _at(Vector3(0, y, s), Vector3(0.60, 0.03, 0.03)), wire])
+			pieces.append([TunnelLook.box(Vector3.ONE), _at(Vector3(s, y, 0), Vector3(0.03, 0.03, 0.60)), wire])
+	for i: int in 6:
+		var a: float = TAU * i / 6.0
+		var r: float = 0.14 if i < 5 else 0.0
+		var stone_c: Color = Color("#d96b27") if i % 2 == 0 else Color("#c0673a")
+		pieces.append([_lump(is_soft), _at(Vector3(cos(a) * r, 0.16 + 0.05 * (i % 2), sin(a) * r), Vector3(0.22, 0.16, 0.20)), stone_c])
+	return _joined(pieces)
+
+
 ## The blue water that comes in at the north mouth, spreading south from the origin.
 static func _blue_fan(is_soft: bool) -> ArrayMesh:
 	var tool := SurfaceTool.new()
@@ -410,6 +430,7 @@ class View extends Node3D:
 	var _hut: PuckerProps = null
 	var _headwall: PuckerProps = null
 	var _board_label: Label3D = null
+	var _volume_label: Label3D = null
 	var _word: Label3D = null
 	var _radio_on: MeshInstance3D = null
 	var _stage_root: Node3D = null
@@ -426,9 +447,12 @@ class View extends Node3D:
 	var _look_left_s: float = 0.0
 	## The way Odile is to face, as of her last look round.
 	var _facing: float = PI
+	var _raft_s: float = -1.0
+	var _raft_from := Vector3.ZERO
+	var _raft_to := Vector3.ZERO
 
 
-	func setup(parent: Node3D, stage: int) -> void:
+	func setup(parent: Node3D, stage: int, features: Variant = null) -> void:
 		var bed: ArrayMesh = PuckerLook._bed()
 		_bed_mat = bed.surface_get_material(0) as StandardMaterial3D
 		RiverLook._drawn(parent, bed, "PuckerBed")
@@ -446,7 +470,7 @@ class View extends Node3D:
 		_stage_root = Node3D.new()
 		_stage_root.name = "PuckerStageProps"
 		parent.add_child(_stage_root)
-		set_stage(stage, false)
+		set_stage(stage, false, features)
 
 
 	# --- What is always there ---
@@ -461,6 +485,9 @@ class View extends Node3D:
 		_hut.name = "LifeguardHut"
 		_board_label = PuckerLook._painted("", PuckerProps.BOARDS["Board"])
 		_hut.get_node("Board").add_child(_board_label)
+		_volume_label = PuckerLook._painted("", Vector2(PuckerProps.BOARDS["Board"].x, 0.10))
+		_volume_label.position.y = -0.15
+		_hut.get_node("Board").add_child(_volume_label)
 		_radio_on = TunnelLook.part(TunnelLook.sphere(0.05), Vector3.ZERO, TunnelLook.glow_mat(Color("#7dff8a"), 1.2))
 		_radio_on.name = "RadioOn"
 		_hut.get_node("Radio").add_child(_radio_on)
@@ -525,15 +552,22 @@ class View extends Node3D:
 
 	# --- Stages ---
 
-	func set_stage(stage: int, animate: bool) -> void:
+	func set_stage(stage: int, animate: bool, features: Variant = null) -> void:
 		stage = clampi(stage, 0, 7)
+		var row: Dictionary = PuckerCase.stage_row(stage)
+		var shown: Array = features if features is Array else row.get("features", [])
 		if stage == current_stage:
+			var before_grow: int = _growing.size()
+			_show_features(shown)
+			for i: int in range(before_grow, _growing.size()):
+				var entry: Array = _growing[i]
+				if is_instance_valid(entry[0]):
+					(entry[0] as Node3D).scale = entry[1]
+			_growing.resize(before_grow)
 			if not animate:
 				_finish_change()
 			return
 		var play: bool = animate and current_stage >= 0 and is_inside_tree() and not GameSettings.reduced_effects()
-		var row: Dictionary = PuckerCase.stage_row(stage)
-		var shown: Array = row.get("features", [])
 		if current_stage >= 0:
 			_from = _colors_now()
 			_lamp_from = lerpf(_lamp_from, _lamp_to, _eased())
@@ -542,6 +576,7 @@ class View extends Node3D:
 		current_stage = stage
 		var word: String = str(row.get("board", ""))
 		PuckerLook._write(_board_label, word, PuckerProps.BOARDS["Board"])
+		PuckerLook._write(_volume_label, PuckerCase.volume_label() if stage >= 4 else "", Vector2(PuckerProps.BOARDS["Board"].x, 0.10))
 		_word.text = word
 		ZoomLabel.dress(_word, _to[0])
 		_radio_on.visible = "radio" in shown
@@ -676,6 +711,12 @@ class View extends Node3D:
 			_raise_mesh(holder, PuckerLook._reeds(soft_look, _rng(i), false), _in_shallows(REEDS_DEG[i]))
 
 
+	func _add_basket(holder: Node3D) -> void:
+		var basket: MeshInstance3D = PuckerLook._basket(soft_look)
+		basket.name = "LimestoneBasket"
+		_raise_mesh(holder, basket, PuckerLook.on_ground(DRUM_AT))
+
+
 	func _add_drum(holder: Node3D) -> void:
 		_raise(holder, "drum", PuckerLook.on_ground(DRUM_AT), PI, Vector3(2.4, 1.9, 1.9)).running = true
 
@@ -777,9 +818,48 @@ class View extends Node3D:
 		if _blend < 1.0:
 			_blend = minf(1.0, _blend + delta / CHANGE_S) if not GameSettings.reduced_effects() else 1.0
 			_show_change()
+		if _raft_s >= 0.0:
+			_tick_raft(delta)
 		if not GameSettings.reduced_effects():
 			_swim(delta)
 		_turn_odile(delta)
+
+
+	func sound_square(target: Vector2) -> void:
+		var holder: Node3D = _features.get("raft")
+		if holder == null or GameSettings.reduced_effects() or not is_inside_tree():
+			return
+		var spot: Node3D = holder.get_node_or_null("RaftSpot") as Node3D
+		if spot == null:
+			return
+		_raft_from = spot.position
+		_raft_to = PuckerLook.on_water(target, -DIPS["raft"])
+		_raft_s = 0.0
+		var prop: PuckerProps = spot.get_child(0) as PuckerProps if spot.get_child_count() > 0 else null
+		if prop != null:
+			prop.running = true
+
+
+	func _tick_raft(delta: float) -> void:
+		var holder: Node3D = _features.get("raft")
+		var spot: Node3D = holder.get_node_or_null("RaftSpot") as Node3D if holder != null else null
+		if spot == null:
+			_raft_s = -1.0
+			return
+		var home: Vector3 = PuckerLook.on_water(RAFT_AT, -DIPS["raft"])
+		var prop: PuckerProps = spot.get_child(0) as PuckerProps if spot.get_child_count() > 0 else null
+		_raft_s += delta
+		if GameSettings.reduced_effects() or _raft_s >= RAFT_DROP_S:
+			spot.position = home
+			if prop != null:
+				prop.running = false
+			_raft_s = -1.0
+			return
+		var half: float = RAFT_DROP_S * 0.5
+		if _raft_s <= half:
+			spot.position = _raft_from.lerp(_raft_to, smoothstep(0.0, 1.0, _raft_s / half))
+		else:
+			spot.position = _raft_to.lerp(home, smoothstep(0.0, 1.0, (_raft_s - half) / half))
 
 
 	## The Commodore keeps to the south shore, inside the floats' line; the dace go round out in the bowl.

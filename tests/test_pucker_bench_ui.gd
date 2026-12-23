@@ -34,7 +34,7 @@ func _run(body: Callable) -> String:
 	var result: String = await _helper._with_state(func() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
 		GameClock.morning_waits = false
-		for id: String in [UP, TEN]:
+		for id: String in [UP, TEN, PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
 			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		_at("fished")
 		_stand(BY_CHAIR)
@@ -202,12 +202,14 @@ func _playing(by_pad: bool) -> void:
 	await _go("bottles_10", by_pad)
 	await _go("bottles_3", by_pad)
 	await _go("send", by_pad)
-	if GameState.pucker_stage != "set" or not _shows(PuckerCase.line("set_ask")) or _button("send") != null:
+	if GameState.pucker_stage != "set" or not _shows(PuckerCase.line("set_ask")) or _button("send") == null:
 		_problems.append("3 and 7 should bring the next page: %s" % GameState.pucker_state)
 	await _go("lake_ph_" + PuckerCase.lake_value("7"), by_pad)
+	await _go("send", by_pad)
 	if str(GameState.pucker_state.get("miss", "")) != "only_7" or not _shows(PuckerCase.hint("only_7")):
 		_problems.append("The one-bottle pH should bring its hint: %s" % GameState.pucker_state)
 	await _go("lake_ph_" + PuckerCase.lake_value("3+7"), by_pad)
+	await _go("send", by_pad)
 	if GameState.pucker_stage != "q1" or is_instance_valid(_screen):
 		_problems.append("The right pH should end the quest and close the page: %s" % GameState.pucker_state)
 	_at("sours")
@@ -268,6 +270,76 @@ func test_the_first_stop_never_answers_a_page() -> String:
 				if GameState.pucker_stage != mark:
 					_problems.append("Pressing on at the first stop answered '%s'." % mark)
 					break)
+
+
+func test_turning_to_each_page_keeps_first_stop_safe() -> String:
+	return await _run(func() -> void:
+		for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
+			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		for way: String in ["pad", "enter", "mouse"]:
+			for mark: String in PuckerCase.MISSES:
+				_at("none")
+				_open_or_turn_to(mark)
+				var before_day: float = GameClock.elapsed_days
+				for count: int in [2, 3]:
+					for _i: int in count:
+						if way == "pad":
+							_pad(JOY_BUTTON_A)
+						elif way == "enter":
+							_key(KEY_ENTER)
+						else:
+							(_screen._stops[0] as Button).pressed.emit()
+						await _frames()
+					if GameState.pucker_stage != mark or GameState.pucker_state.has("miss") or GameClock.elapsed_days != before_day:
+						_problems.append("'%s' by %s (%d presses) changed %s." % [mark, way, count, GameState.pucker_state])
+						break)
+
+
+func _open_or_turn_to(mark: String) -> void:
+	_at("fished")
+	_open()
+	_at(mark)
+	GameState.pucker_changed.emit()
+
+
+func test_quests_three_and_four_pages_by_pad() -> String:
+	return await _run(_playing_q34.bind(true))
+
+
+func test_quests_three_and_four_pages_by_keyboard() -> String:
+	return await _run(_playing_q34.bind(false))
+
+
+func _playing_q34(by_pad: bool) -> void:
+	for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
+		GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+	_at("basket")
+	_open()
+	var before: float = GameClock.elapsed_days
+	await _go("why_scale", by_pad)
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "scale" or not _shows(PuckerCase.hint("scale")) or _shows(PuckerCase.line("bench_took")):
+		_problems.append("Scale should show its hint with no word of an hour: %s" % GameState.pucker_state)
+	if GameClock.elapsed_days != before:
+		_problems.append("Scale should not move the clock.")
+	await _go("why_stone", by_pad)
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "stone" or not _shows(PuckerCase.hint("stone")) or not _shows(PuckerCase.line("bench_took")):
+		_problems.append("Stone should cost an hour and show its hint: %s" % GameState.pucker_state)
+	await _go("why_coat", by_pad)
+	await _go("send", by_pad)
+	if GameState.pucker_stage != "why" or is_instance_valid(_screen):
+		_problems.append("Coat should advance to why and close: %s" % GameState.pucker_state)
+	_at("drops")
+	_open()
+	await _go("volume_275", by_pad)
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "275" or not _shows(PuckerCase.hint("275")):
+		_problems.append("275 should bring its hint: %s" % GameState.pucker_state)
+	await _go("volume_339", by_pad)
+	await _go("send", by_pad)
+	if GameState.pucker_stage != "q4" or is_instance_valid(_screen):
+		_problems.append("339 should advance to q4 and close: %s" % GameState.pucker_state)
 
 
 func _focused_key() -> String:

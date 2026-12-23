@@ -388,6 +388,42 @@ func test_a_change_downward_and_a_view_freed() -> String:
 		return "")
 
 
+## Live PuckerLake driven by pucker_do alone: never calls emit or set_stage.
+func test_do_job_drives_live_lake_stages_and_drum() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		var me: String = GameState.local_player_id
+		GameState.pucker_state = {"mark": "why", "day": 1}
+		GameState.quest_state["the_stone_that_quit"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		GameState.quest_state["how_much_lake"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		var view := lake.view as PuckerLook.View
+		CoopWalkers.stand(me, PuckerLook.on_ground(PuckerLook.DRUM_AT + Vector2(0.0, PuckerCase.PAN_CLEAR_M + 0.5)))
+		if GameState.pucker_do("drum", "", me) != "":
+			return "drum job was refused."
+		var drum: PuckerProps = null
+		for prop: PuckerProps in _props(view._stage_root):
+			if prop.id == "drum":
+				drum = prop
+		if drum == null or not drum.running:
+			return "the drum should stand and turn at mark drum."
+		GameClock.elapsed_days += 1.0
+		if GameState.pucker_do("weigh", "", me) != "":
+			return "weigh at drum was refused."
+		if view.current_stage != 3:
+			return "last weigh left stage at %d, not 3." % view.current_stage
+		GameState.pucker_state = {"mark": "drops", "day": GameClock.get_day_index()}
+		CoopWalkers.stand(me, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+		if GameState.pucker_do("volume", "339", me) != "":
+			return "volume 339 was refused."
+		if view.current_stage != 4 or view._volume_label.text != PuckerCase.volume_label():
+			return "volume 339 left stage %d, label '%s'." % [view.current_stage, view._volume_label.text]
+		return "")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 ## A real load, with somebody by the lake: farm_loaded, then pucker_changed, and nothing plays.
 func test_a_real_load_does_not_play_the_change() -> String:
 	var held: Dictionary = SaveGame.snapshot()

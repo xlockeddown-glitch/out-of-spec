@@ -156,7 +156,7 @@ func _refresh() -> void:
 		_page = view.page
 		_chosen.clear()
 		_message.text = ""
-	if fresh and _message.text == "" and view.hint != "":
+	if fresh and _message.text == "" and view.hint != "" and PuckerCase.miss_costs_time(str(GameState.pucker_state.get("miss", ""))):
 		_message.text = PlayerText.glue(line("bench_took"))
 	_title.text = PlayerText.glue(view.title)
 	var focused := get_viewport().gui_get_focus_owner()
@@ -330,10 +330,7 @@ func _pick(pick: Dictionary, id: String) -> void:
 		now.append(id)
 	_chosen[pick.id] = now
 	_message.text = ""
-	if PuckerCase.view(GameState.pucker_state).send.text == "":
-		_send()
-	else:
-		_refresh()
+	_refresh()
 
 
 ## The value the host is asked with: each question's choices in the order shown, then joined.
@@ -362,10 +359,8 @@ func _ask(request: Callable) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
-	if PuckerCase.view(GameState.pucker_state).send.get("text", "") == "":
-		_chosen.clear()  # a page answered at the first press keeps nothing picked
 	var said: String = WellUI.said_by(answer)
-	if said == "" and GameState.pucker_state.has("miss"):
+	if said == "" and GameState.pucker_state.has("miss") and PuckerCase.miss_costs_time(str(GameState.pucker_state["miss"])):
 		said = line("bench_took")  # the same mistake twice costs an hour twice, and says so twice
 	_message.text = PlayerText.glue(said)
 	_refresh()
