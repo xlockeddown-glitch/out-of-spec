@@ -925,7 +925,8 @@ func _puzzle_pieces() -> Array[Array]:
 	if _landing != null and _landing.enabled:
 		found.append([area.cell_to_world(ElevatorRooms.gate_cell(area.id)), "elevator:landing"])
 	for person: String in _elevator_people:
-		found.append([ElevatorTalk.talk_spot(ElevatorTalk.PLACES[person]), ElevatorTalk.KEY + person])
+		for spot: Vector3 in ElevatorTalk.reach_spots(ElevatorTalk.PLACES[person]):
+			found.append([spot, ElevatorTalk.KEY + person])
 	for ladder: Dictionary in area.ladders:
 		found.append([area.cell_to_world(ladder["cell"]), "ladder:" + str(ladder["id"])])
 	for refill: Dictionary in area.refills:
@@ -1523,10 +1524,12 @@ func _add_elevator_person(id: String) -> void:
 	_hint_dirty = true
 
 
-## Near means near the talk cell, as the host has it: the figures may stand behind a desk.
+## Near means near the talk cell or one of the figures, as the host has it.
 func _talk_in_elevator(id: String) -> void:
-	if _near(ElevatorTalk.talk_spot(ElevatorTalk.PLACES[id])):
+	if ElevatorTalk.in_reach(ElevatorTalk.PLACES[id], walker.global_position):
 		NpcTalk.talk(self, id)
+	else:
+		_toast("Too far.")
 
 
 func _use_elevator(station: String) -> void:

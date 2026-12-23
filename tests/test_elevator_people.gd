@@ -225,6 +225,55 @@ func _refusals() -> String:
 	return ""
 
 
+## A spot one meter beyond a figure, on the side away from the talk cell.
+func _beside(place: Dictionary, who: String, cell: Vector3) -> Vector3:
+	var figure: Vector3 = place["figures"][who][0]
+	var away: Vector3 = Vector3(figure.x - cell.x, 0.0, figure.z - cell.z).normalized()
+	return figure + away
+
+
+## Puts a player at a spot of the person's room.
+func _stand_at(who: String, id: String, at: Vector3) -> void:
+	CoopWalkers.enter_area(who, ElevatorTalk.PLACES[id]["area"], [at.x, at.y, at.z, 0.0, 0.0])
+
+
+## Beside any one of the figures, away from the talk cell, the host lets either player talk. Far from
+## the cell and every figure it still says "Too far".
+func test_beside_each_figure_is_near_enough() -> String:
+	return _farm(_check_beside_each_figure)
+
+
+func _check_beside_each_figure() -> String:
+	var players: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.append(FRIEND)
+	var why: String = _beside_each_figure()
+	CoopSession.players.assign(players)
+	return why
+
+
+func _beside_each_figure() -> String:
+	for id: String in IDS:
+		var place: Dictionary = ElevatorTalk.PLACES[id]
+		var cell: Vector3 = ElevatorTalk.talk_spot(place)
+		var beside: int = 0
+		for who: String in place["figures"]:
+			var at: Vector3 = _beside(place, who, cell)
+			if Vector2(at.x - cell.x, at.z - cell.z).length() <= WalkArea.REACH_M:
+				continue
+			beside += 1
+			for player: String in [HOST, FRIEND]:
+				_stand_at(player, id, at)
+				if GameState.npc_reach_problem(id, player) != "":
+					return "%s beside %s heard: %s" % [player, who, GameState.npc_reach_problem(id, player)]
+		if id == "aurelia" and beside == 0:
+			return "No Penhallow stands away from the talk cell, so this proves nothing."
+		var far: Vector3 = Vector3(100.0, 0.0, 100.0)
+		_stand_at(HOST, id, far)
+		if GameState.npc_reach_problem(id, HOST) != ElevatorQuests.line("near"):
+			return "%s from far away heard '%s'." % [id, GameState.npc_reach_problem(id, HOST)]
+	return ""
+
+
 func test_talk_choices_and_gifts() -> String:
 	return _farm(func() -> String:
 		# Who, the choice that counts, a liked, a neutral and a disliked crop, the normal and the happy mood.
@@ -254,7 +303,7 @@ func test_talk_choices_and_gifts() -> String:
 	)
 
 
-func test_a_save_from_before_them() -> String:
+func test_a_save_that_never_met_them_loads_twice() -> String:
 	return _farm(func() -> String:
 		GameState.talk_to_npc("bram", HOST)
 		var old: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
@@ -275,6 +324,61 @@ func test_a_save_from_before_them() -> String:
 				if why != "" or _friendship(id) != 2:
 					return "%s, load %d: '%s', %d." % [id, lap, why, _friendship(id)]
 			old = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+		return ""
+	)
+
+
+## A save from before the elevator quests has no elevator_state at all.
+func test_a_save_from_before_the_elevator_quests() -> String:
+	return _farm(func() -> String:
+		var old: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+		old.erase("elevator_state")
+		for lap: int in 2:
+			var why: String = GameState.farm_from_dict(old)
+			if why != "":
+				return "Load %d: %s" % [lap, why]
+			GameState.local_player_id = HOST
+			if GameState.elevator_stage != "" or not ElevatorTalk.present(GameState.elevator_state, LOBBY).is_empty() \
+					or not ElevatorTalk.present(GameState.elevator_state, HOTEL).is_empty():
+				return "Load %d: somebody is in an elevator that was never called." % lap
+			for id: String in IDS:
+				_stand_by(HOST, id)
+				GameState._talked_on.clear()
+				var told: String = GameState.talk_to_npc(id, HOST)
+				if told != ElevatorTalk.line("nobody") or _friendship(id) != 0:
+					return "%s, load %d: '%s', %d." % [id, lap, told, _friendship(id)]
+			old = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+			old.erase("elevator_state")
+		return ""
+	)
+
+
+## A farm saved while its player stood on Floor 2 opens in the canyon, and the Penhallows are met
+## again from the same spots.
+func test_a_save_made_on_floor_2() -> String:
+	return _farm(func() -> String:
+		_stand_by(HOST, "aurelia")
+		GameState._talked_on.clear()
+		if GameState.talk_to_npc("aurelia", HOST) != "" or _friendship("aurelia") != 2:
+			return "The talk before the save did not count."
+		var saved: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+		GameState.elevator_state = ElevatorCase.clean()
+		_strangers()
+		var why: String = GameState.farm_from_dict(saved)
+		if why != "":
+			return "Load: " + why
+		GameState.local_player_id = HOST
+		CoopWalkers.leave_area(HOST)
+		if _friendship("aurelia") != 2 or ElevatorTalk.present(GameState.elevator_state, HOTEL) != ["aurelia"]:
+			return "After the load: friendship %d, present %s." % [_friendship("aurelia"), ElevatorTalk.present(GameState.elevator_state, HOTEL)]
+		if GameState.npc_reach_problem("aurelia", HOST) != ElevatorQuests.line("wrong_room"):
+			return "Back in the canyon, Aurelia was reachable: '%s'." % GameState.npc_reach_problem("aurelia", HOST)
+		var beside: Vector3 = _beside(ElevatorTalk.PLACES["aurelia"], "aurelia", ElevatorTalk.talk_spot(ElevatorTalk.PLACES["aurelia"]))
+		_stand_at(HOST, "aurelia", beside)
+		GameState._talked_on.clear()
+		why = GameState.talk_to_npc("aurelia", HOST)
+		if why != "" or _friendship("aurelia") < 2:
+			return "Talking again after the load: '%s', %d." % [why, _friendship("aurelia")]
 		return ""
 	)
 
@@ -391,6 +495,32 @@ func _check_hotel(scene: WalkAreaScene) -> String:
 	if icons[0] != icons[1] or icons[0] != NpcTalk.mood_of("aurelia"):
 		return "The Penhallows show %s." % [icons]
 	return ""
+
+
+## In the room: beside Aurelia, away from the talk cell, or beside Leopold with the plate behind him,
+## E and a click both open the talk.
+func test_beside_the_penhallows_in_the_room() -> String:
+	return await _rooms._in_room(HOTEL, "running", func(scene: WalkAreaScene) -> String:
+		var place: Dictionary = ElevatorTalk.PLACES["aurelia"]
+		var plate: Vector3 = scene.area.cell_to_world(ElevatorRooms.CELLS[HOTEL]["plate"])
+		for who: String in ["aurelia", "leopold"]:
+			var figure: Vector3 = place["figures"][who][0]
+			var at: Vector3 = figure + Vector3(0.0, 0.0, 0.6 if who == "aurelia" else -0.6)
+			if Vector2(at.x - plate.x, at.z - plate.z).length() < Vector2(at.x - figure.x, at.z - figure.z).length():
+				return "%s's spot is nearer the plate; the test proves nothing." % who
+			await _walk_to(scene, at)
+			if not str(scene.nearest_target().get("hint", "")).contains(NpcTalk.verb("aurelia")):
+				return "E beside %s says %s." % [who, scene.nearest_target()]
+			scene.use_nearest()
+			var whose: String = await _open_talk()
+			if whose != "aurelia":
+				return "E beside %s opened '%s'." % [who, whose]
+			(scene.find_child("TalkSpot" + who.capitalize(), true, false) as Clickable).clicked.emit()
+			whose = await _open_talk()
+			if whose != "aurelia":
+				return "A click beside %s opened '%s'." % [who, whose]
+		return ""
+	)
 
 
 ## The host has let Merritt out and this farm does not know yet: she talks, and no refusal is shown.

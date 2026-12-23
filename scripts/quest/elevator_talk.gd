@@ -34,6 +34,24 @@ static func talk_spot(place: Dictionary) -> Vector3:
 	return WalkArea.get_area(place["area"]).cell_to_world(place["cell"])
 
 
+## Every spot a talk can be started from: the talk cell and each figure. The figures may stand
+## behind a desk, so the cell alone would call somebody beside them too far.
+static func reach_spots(place: Dictionary) -> Array[Vector3]:
+	var spots: Array[Vector3] = [talk_spot(place)]
+	for who: String in place["figures"]:
+		spots.append(place["figures"][who][0])
+	return spots
+
+
+## Whether `at` (a floor spot) is within reach of that place. The one rule that the click, the E
+## prompt and the host all use.
+static func in_reach(place: Dictionary, at: Vector3) -> bool:
+	for spot: Vector3 in reach_spots(place):
+		if Vector2(at.x - spot.x, at.z - spot.z).length() <= WalkArea.REACH_M:
+			return true
+	return false
+
+
 ## Who can be met in this room now.
 static func present(state: Dictionary, area_id: String) -> Array[String]:
 	var out: Array[String] = []
@@ -57,7 +75,7 @@ static func talk_problem(farm: Node, who: String, id: String) -> String:
 		if not FarmCommands.guest:
 			return line("nobody")
 		place = PLACES[id]
-	if walkers.spot(walkers.in_area[who].pose).distance_to(talk_spot(place)) > WalkArea.REACH_M:
+	if not in_reach(place, walkers.spot(walkers.in_area[who].pose)):
 		return ElevatorQuests.line("near")
 	return ""
 
