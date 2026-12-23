@@ -87,6 +87,19 @@ func test_the_dock_stays_open_and_only_the_west_floats_make_a_refuge() -> String
 	return ""
 
 
+func test_the_drip_has_its_own_bank() -> String:
+	for stage: int in 8:
+		for distance: float in [0.0, 3.4, 3.5, 3.6]:
+			var at: Vector2 = PuckerLook.DRIP_AT + Vector2.UP * distance
+			var want: String = "refuge" if stage >= 5 and distance <= 3.5 else "open"
+			if PuckerLake.side_at(at, stage, "drip") != want or PuckerLake.side_at(at, stage) != "open":
+				return "At %s in stage %d only The Drip should give %s." % [at, stage, want]
+		for at: Vector2 in [PuckerLook.REFUGE_AT, PuckerLook.NORTH_MOUTH, PuckerLook.DOCK_AT]:
+			if PuckerLake.side_at(at, stage, "drip") != "open":
+				return "The Drip reached %s in stage %d." % [at, stage]
+	return ""
+
+
 func test_water_uses_the_bank_and_names_no_fish() -> String:
 	var gs: State = _farm()
 	var walkers: Node = Walkers.new()
