@@ -206,7 +206,7 @@ func _refresh(pressed: String = "") -> void:
 	_readings(_half(page), view)
 	_questions(_half(page), view)
 	# Every page starts with a safe choice. Never inherit a neighbor by index, or Close.
-	var target: Button = _stops[0]
+	var target: Button = _stops[0] if not _stops.is_empty() else _close
 	for button: Button in _stops:
 		if not turned and button.get_meta(&"station_key", "") == key:
 			target = button
