@@ -16,9 +16,9 @@ const SAND: Array[Vector2] = [
 	Vector2(95.65, -83.8), Vector2(97.6, -82.2), Vector2(96.0, -82.0), Vector2(87.15, -83.0),
 	Vector2(97.3, -84.1), Vector2(96.7, -80.6), Vector2(85.9, -81.9), Vector2(99.3, -81.9),
 ]
-## Inside the rope, between the dock and the teal umbrella, which hides the water behind it.
+## Inside the rope, on screen between Odile's name and the teal umbrella, which hides the water behind it.
 const BATHERS: Array[Vector2] = [
-	Vector2(93.4, -86.65), Vector2(91.5, -86.65), Vector2(89.6, -86.2), Vector2(88.05, -86.0),
+	Vector2(93.4, -86.6), Vector2(91.4, -86.6), Vector2(92.2, -85.1), Vector2(89.8, -86.4),
 ]
 ## Kestrel never takes the pack off, and it holds the whole shop.
 const DRY: Array[String] = ["kestrel"]

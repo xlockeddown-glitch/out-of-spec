@@ -148,6 +148,9 @@ func test_end_skip_and_replay_change_no_saved_byte() -> String:
 					return "The chair did not answer."
 				var talk := _tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
 				var pressed := false
+				if talk._open_button != null or not _tree().root.gui_get_focus_owner() in talk._stops:
+					talk.free()
+					return "The talk after opening day can still open the lake, or has no focus."
 				for button: Button in talk._stops:
 					if button.text == "Tell me about opening day":
 						button.pressed.emit()
@@ -392,6 +395,10 @@ func test_a_full_beach_and_the_whole_swim() -> String:
 					return "The guests didn't swim and wave."
 				if swims:
 					in_water += 1
+					# Left to right on screen is x - z: Odile's name ends at 175, the umbrella starts at 181.
+					var across := picture.crowd[i].position.x - picture.crowd[i].position.z
+					if across < 175.5 or across > 181.0:
+						return "%s swims under a name or behind an umbrella." % picture.crowd[i].npc_id
 					why = _wet(picture.crowd[i], props, home, 0.4)
 					if why != "":
 						return why
