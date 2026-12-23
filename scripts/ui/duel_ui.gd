@@ -357,9 +357,15 @@ func _ask(request: Callable) -> void:
 		said = str(answer["text"])
 		if answer.get("right", false):
 			said = line("krrang") + "  " + said
-	_message.text = PlayerText.glue(said)
+	# While the answer was out, _shown stayed the question it was for.
+	var moved_on: bool = _stage() != _shown
 	_hinting = answer is Dictionary and not (answer.get("refused", false) or answer.get("right", false))
-	if _stage() != _shown or (answer is Dictionary and (answer.get("refused", false) or answer.get("right", false))):
+	if _hinting and moved_on:
+		# A friend answered first, so this hint is about a question that is gone.
+		_hinting = false
+		said = ""
+	_message.text = PlayerText.glue(said)
+	if moved_on or (answer is Dictionary and (answer.get("refused", false) or answer.get("right", false))):
 		_refresh()
 		return
 	# A wrong answer: the same question, with the digits left to look at.

@@ -248,3 +248,157 @@ func test_mouse_and_a_friends_answer_in_either_order() -> String:
 		FarmCommands.remote = held
 		FarmCommands.guest = false
 		return problem)
+
+
+func test_a_hint_goes_with_its_question_in_either_order() -> String:
+	var people := People.new()
+	return await people._kept(func() -> String:
+		Dial.offer(GameState)
+		var held := FarmCommands.remote
+		var problem := ""
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant: return await host_reply
+		var read := [1, 2, 3, 4, 5]
+		# The two ways a friend moves it on: to the next step, or by writing the label within one.
+		var moves := [
+			[{"stage": "dial_read", "read": read}, {"stage": "doubled", "read": read, "written": false}],
+			[{"stage": "doubled", "read": read, "written": false}, {"stage": "doubled", "read": read, "written": true}],
+		]
+		for move: Array in moves:
+			for state_first: bool in [false, true]:
+				for right: bool in [false, true]:
+					GameState.hullabaloo_state.knob = move[0].duplicate(true)
+					var screen := DialUI.new()
+					people._tree().root.add_child(screen)
+					await people._frames(2)
+					var reply := {"ok": true, "right": right, "text": "Two words."}
+					var here := "%s, friend first %s, right %s" % [move[1], state_first, right]
+					screen._answer.call()
+					if not state_first:
+						host_reply.emit(reply)
+						if screen._message.text != PlayerText.glue("Two words."):
+							problem = "The answer's words are missing: " + here
+						# News about something else leaves the hint alone.
+						GameState.hullabaloo_changed.emit()
+						if screen._message.text == "":
+							problem = "The words went too early: " + here
+					GameState.hullabaloo_state.knob = move[1].duplicate(true)
+					GameState.hullabaloo_changed.emit()
+					if state_first:
+						host_reply.emit(reply)
+					if screen._busy or screen._part != move[1]:
+						problem = "Still on the old question: " + here
+					if (screen._message.text != "") != right:
+						problem = "Words '%s': %s" % [screen._message.text, here]
+					screen.free()
+		FarmCommands.remote = held
+		FarmCommands.guest = false
+		return problem)
+
+
+func _stick(screen: DialUI, axis: JoyAxis, value: float) -> void:
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = axis
+	motion.axis_value = value
+	screen.get_viewport().push_input(motion)
+
+
+func test_one_stick_push_is_one_step() -> String:
+	var people := People.new()
+	return await people._kept(func() -> String:
+		Dial.offer(GameState)
+		GameState.hullabaloo_state.knob = {"stage": "asked", "read": []}
+		var screen := DialUI.new()
+		people._tree().root.add_child(screen)
+		await people._frames(2)
+		var problem := ""
+		for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			screen._stops[0].grab_focus()
+			# Each entry: where the stick is, and the button that should have the focus then.
+			for step: Array in [[0.4, 0], [0.7, 1], [1.0, 1], [0.9, 1], [0.5, 1], [1.0, 1], [0.1, 1], [1.0, 2], [-1.0, 1], [-0.8, 1], [0.0, 1], [-1.0, 0], [0.0, 0]]:
+				_stick(screen, axis, step[0])
+				var at := screen._stops.find(screen.get_viewport().gui_get_focus_owner())
+				if at != step[1] and problem == "":
+					problem = "Axis %s at %s: on button %s, not %s." % [axis, step[0], at, step[1]]
+		screen.free()
+		return problem)
+
+
+## The hour begins with the look fully on, and stops halfway through its fade.
+func _half_faded(hub: HullabalooHub) -> String:
+	var at := GameClock.elapsed_at_hour(7, 12.0)
+	var state := {"knob": {"stage": "chosen", "read": [1, 2, 3, 4, 5], "edition": "festival", "until": at + 1.0 / 24.0}}
+	hub._field(state, at + 2.0 / 24.0, true)
+	hub.look.set_amount(1.0)
+	hub._field(state, at)
+	if hub.look._ramp == null:
+		return "The ink went at once."
+	hub.look._ramp.custom_step(1.5)
+	return "" if is_equal_approx(hub.look._amount, 0.5) and hub.look.visible else "Not halfway: %s." % hub.look._amount
+
+
+func test_leaving_town_halfway_through_the_fade() -> String:
+	return await People.new()._unmet(func(hub: HullabalooHub) -> String:
+		GameSettings.set_comic_look(ComicLook.Level.FULL)
+		hub.look.set_amount(0.0)
+		var plain := hub.camera.environment
+		var sun := hub.look._sun
+		var blur := sun.shadow_blur
+		var why := _half_faded(hub)
+		if why != "":
+			return why
+		if hub.camera.environment == plain or sun.shadow_blur == blur:
+			return "The look should still be on halfway."
+		var look := hub.look
+		hub.get_parent().remove_child(hub)
+		await People.new()._frames(3)
+		if hub.camera.environment != plain or sun.shadow_blur != blur or look._on:
+			return "Leaving halfway left the ink behind."
+		if not is_equal_approx(look._amount, 0.5):
+			return "The fade ran on after leaving."
+		return "")
+
+
+func test_changing_the_look_halfway_through_the_fade() -> String:
+	return await People.new()._unmet(func(hub: HullabalooHub) -> String:
+		for level: int in [ComicLook.Level.LIGHT, ComicLook.Level.OFF]:
+			GameSettings.set_comic_look(ComicLook.Level.FULL)
+			var why := _half_faded(hub)
+			if why != "":
+				return why
+			GameSettings.set_comic_look(level)
+			if hub.look._amount != 0.0 or hub.look.visible:
+				return "%s halfway should end the fade, plain." % ComicLook.NAMES[level]
+			# Back to Full within the hour: the hour still holds, and the pick is kept.
+			GameSettings.set_comic_look(ComicLook.Level.FULL)
+			if hub.look.visible or GameSettings.comic_look() != ComicLook.Level.FULL:
+				return "The town was inked during the hour after %s." % ComicLook.NAMES[level]
+			hub._field({}, GameClock.elapsed_at_hour(7, 14.0))
+			hub.look._ramp.custom_step(4.0)
+			if not hub.look.visible or hub.look._amount != 1.0:
+				return "The ink did not come back after %s." % ComicLook.NAMES[level]
+		return "")
+
+
+func test_the_fade_under_reduced_effects() -> String:
+	return await People.new()._unmet(func(hub: HullabalooHub) -> String:
+		var ink := hub.look.material_override as ShaderMaterial
+		GameSettings.set_comic_look(ComicLook.Level.FULL)
+		GameSettings.set_reduced_effects(true)
+		# Held at Light: the same slow fade, with no hatching at any point.
+		var why := _half_faded(hub)
+		if why != "":
+			return why
+		if ink.get_shader_parameter(&"amount") != 0.5 or ink.get_shader_parameter(&"hatch") != null:
+			return "Reduced effects should fade the Light look."
+		hub.look._ramp.custom_step(2.0)
+		if hub.look.visible or GameSettings.comic_look() != ComicLook.Level.FULL:
+			return "The hour should be plain and keep the pick."
+		# Turned on halfway through a Full fade, it finishes at once.
+		GameSettings.set_reduced_effects(false)
+		hub._field({}, GameClock.elapsed_at_hour(7, 14.0), true)
+		why = _half_faded(hub)
+		if why != "":
+			return why
+		GameSettings.set_reduced_effects(true)
+		return "" if hub.look._amount == 0.0 and not hub.look.visible else "Reduced effects left the fade halfway.")

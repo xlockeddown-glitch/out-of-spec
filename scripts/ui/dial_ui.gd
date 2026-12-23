@@ -28,6 +28,8 @@ var _closing := false
 var _busy := false
 var _pushed: Dictionary[int, int] = {}
 var _panel := PanelContainer.new()
+## True while the words at the foot are a hint about a wrong answer to the question on show.
+var _hinting := false
 var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
@@ -132,6 +134,10 @@ func _process(_delta: float) -> void:
 
 func _changed() -> void:
 	if not _busy and (_part != GameState.hullabaloo_state.get(KnobCase.KEY, {}) or _locked != KnobCase.locked(GameState)):
+		# A friend moved it on. A hint goes with its question; praise may have come before the news.
+		if _hinting:
+			_hinting = false
+			_message.text = ""
 		_refresh()
 
 
@@ -368,8 +374,15 @@ func _ask(request: Callable) -> void:
 	# The confession and the edition are already printed in the new panel.
 	if answer is Dictionary and answer.get("right", false) and (_part.get("written", false) or _shown in ["honest_hour", "chosen"]):
 		said = ""
+	# While the answer was out, _part stayed as it was when the question was asked.
+	var moved_on: bool = _part != GameState.hullabaloo_state.get(KnobCase.KEY, {})
+	_hinting = answer is Dictionary and not (answer.get("refused", false) or answer.get("right", false))
+	if _hinting and moved_on:
+		# A friend answered first, so this hint is about a question that is gone.
+		_hinting = false
+		said = ""
 	_message.text = PlayerText.glue(said)
-	if _part != GameState.hullabaloo_state.get(KnobCase.KEY, {}) or (answer is Dictionary and (answer.get("refused", false) or answer.get("right", false))):
+	if moved_on or (answer is Dictionary and (answer.get("refused", false) or answer.get("right", false))):
 		_refresh()
 		return
 	# A wrong answer: the same question, with the digits left to look at.
