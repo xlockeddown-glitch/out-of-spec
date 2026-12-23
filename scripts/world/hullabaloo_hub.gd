@@ -5,7 +5,7 @@ extends PhobosHub
 ##
 ## Booking, the way home, the trip's end and a guest following the host are as on the other moons
 ## (PhobosHub). Bunting is one of the farm's characters (GameState.npc_reach_problem lets one talk to them
-## only up here). The rest of the town is signs so far: each says one line, and none pretends to be a button.
+## only up here). ReturnsMountain looks after the day's boxes and the Brag Shelf by the bench.
 ##
 ## The Brochure Field makes this one place look printed (ComicLook). It is this player's own picture:
 ## their "Brochure Style" setting picks it, and it is neither saved with the farm nor sent to anybody.
@@ -17,7 +17,7 @@ const PAD_AT := Vector2(30.0, 0.0)
 const ARRIVE_FLAT := Vector2(20.6, -0.4)
 const BUNTING_AT := Vector2(14.4, -2.2)
 const PLACES: Dictionary[String, Vector2] = {
-	"Bench": Vector2(-13.0, -2.4), "Junk": Vector2(-8.6, -10.8), "FieldHouse": Vector2(4.6, 13.0), "Gantry": Vector2(0.0, 0.0),
+	"Bench": Vector2(-13.0, -2.4), "Junk": Vector2(-8.25, -10.25), "FieldHouse": Vector2(4.6, 13.0), "Gantry": Vector2(0.0, 0.0),
 	"Goat": Vector2(9.0, -11.0), "Homes": Vector2(-7.0, 9.6), "FreeA": Vector2(9.4, -23.0), "FreeB": Vector2(-5.5, 26.0),
 	"FreeC": Vector2(-23.0, 1.5),
 }
@@ -33,6 +33,8 @@ const FAR_M: float = 75.0
 const LOOK_M: float = 9.0
 const HAIL_M: float = 6.0
 
+var mountain: ReturnsMountain
+var _keyboard_target: Clickable
 var bunting: NpcFigure
 var bunting_click: Clickable
 var place_clicks: Dictionary[String, Clickable] = {}
@@ -84,7 +86,7 @@ func _console_hint() -> String:
 
 func _build_world() -> void:
 	_build_sky()
-	HullabalooTown.build(self)
+	var town := HullabalooTown.build(self)
 	var pad: Vector3 = HullabalooTown.spot(PAD_AT)
 	MoonLook.add_lander_pad(self, pad, false, PAD_LOOK)
 	shuttle = ShuttleModel.add(self, pad, MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
@@ -96,6 +98,8 @@ func _build_world() -> void:
 	board_click.clicked.connect(_on_board)
 	for key: String in PLACES:
 		_build_place(key)
+	mountain = ReturnsMountain.new()
+	mountain.build(self, town)
 	_build_bunting()
 
 
@@ -133,8 +137,19 @@ func _build_place(key: String) -> void:
 	var said: Dictionary = Hullabaloo.place(key)
 	if SIGN_UP.has(key):
 		add_child(_label(str(said.get("sign", "")), HullabalooTown.spot(PLACES[key], SIGN_UP[key])))
-	var click: Clickable = _clickable(Clickable.new(), _spots()[key] + Vector3.UP * 1.2, Vector3(2.6, 2.4, 2.6), PlayerText.clean(str(said.get("hint", ""))),
+	# Keep the sign's pick area above the cartons and the stall's beside the shelf.
+	var size := Vector3(2.6, 2.4, 2.6)
+	var at: Vector3 = _spots()[key] + Vector3.UP * 1.2
+	if key == "Junk":
+		at.y = 2.7
+		size = Vector3(2.8, 3.2, 1.2)
+	elif key == "Bench":
+		at = HullabalooTown.spot(PLACES[key], 1.6)
+		size = Vector3(3.4, 3.2, 1.4)
+	var click: Clickable = _clickable(Clickable.new(), at, size, PlayerText.clean(str(said.get("hint", ""))),
 		str(said.get("verb", VERB_READ)), _in_reach.bind(key))
+	if key in ["Junk", "Bench"]:
+		click.rotation_degrees.y = HullabalooTown.TURN_DEG
 	click.name = key + "Click"
 	click.clicked.connect(_on_place.bind(key))
 	place_clicks[key] = click
@@ -177,6 +192,8 @@ func _build_walker() -> void:
 ## The words lie over bright ground here, so they get a dark edge.
 func _build_hud() -> void:
 	super()
+	_verb_prompt.label_camera = camera
+	_hint.offset_right = -16.0
 	slam_card = SlamCard.new()
 	$UI.add_child(slam_card)
 	for words: Label in [_clock, _hint]:
@@ -188,6 +205,8 @@ func _process(delta: float) -> void:
 	super(delta)
 	if _leaving:
 		return
+	if _keyboard_target != null and _toast_left <= 0.0:
+		_hint.text = _keyboard_target.hint
 	var away_m: float = distance_to("Bunting")
 	if away_m <= LOOK_M:
 		ClaimPatch.turn_to(_stand, walker.global_position, delta)
@@ -201,13 +220,56 @@ func _process(delta: float) -> void:
 
 # --- Use ------------------------------------------------------------------------
 
+## With just the keyboard, walking up to a box selects it. Leave the mouse
+## and the pad in charge when either is pointing at something.
+func _keyboard_pick() -> Clickable:
+	if Clickable.hovered != null:
+		return Clickable.hovered
+	var best: Clickable
+	var near_m: float = NEAR_M
+	for click: Clickable in _verb_checks:
+		if not click.enabled or not click.is_visible_in_tree():
+			continue
+		var off: Vector3 = click.global_position - walker.global_position
+		var away_m := Vector2(off.x, off.z).length()
+		if away_m < near_m and _can_prompt(click):
+			best = click
+			near_m = away_m
+	return best
+
+
+func _update_verb_prompt(pick: Clickable) -> void:
+	_keyboard_target = null
+	if pick == null and not Controls.shown_pad() and not _pad_pointer.is_paused():
+		_keyboard_target = _keyboard_pick()
+		pick = _keyboard_target
+	super(pick)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.is_action_pressed(&"interact") and not VerbPrompt.screen_held(get_tree()):
+		if _pad_pointer.active_selection() == null:
+			var pick := _keyboard_pick()
+			if pick != null:
+				get_viewport().set_input_as_handled()
+				pick.activate()
+				return
+	super(event)
+
+
 func _in_reach(part_name: String) -> bool:
 	return distance_to(part_name) <= NEAR_M
 
 
 func _on_place(key: String) -> void:
-	if not _leaving and _near(key):
-		_toast(PlayerText.clean(str(Hullabaloo.place(key).get("says", ""))))
+	if _leaving or _busy or not _near(key):
+		return
+	if key == "Junk":
+		_toast(mountain.notice())
+		return
+	if key == "Bench" and CurioBenchUI.open_for(self):
+		return
+	_toast(PlayerText.clean(str(Hullabaloo.place(key).get("says", ""))))
 
 
 func _on_bunting() -> void:

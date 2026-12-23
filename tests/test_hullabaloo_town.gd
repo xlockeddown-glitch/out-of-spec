@@ -94,6 +94,10 @@ func _go_to(hub: HullabalooHub, key: String, cells: Dictionary[Vector2, bool]) -
 func _clicks(hub: HullabalooHub) -> Dictionary[String, Clickable]:
 	var all: Dictionary[String, Clickable] = { "Console": hub.console_click, "Board": hub.board_click, "Bunting": hub.bunting_click }
 	all.merge(hub.place_clicks)
+	all["BragShelf"] = hub.mountain.shelf_click
+	for click: Clickable in hub.mountain.find_clicks:
+		if click.enabled:
+			all[click.name] = click
 	return all
 
 
@@ -162,8 +166,12 @@ func test_the_pad_reads_and_uses_everything() -> String:
 			if not hub._verb_prompt.visible or not hub._verb_prompt.text.contains(clicks[key].verb):
 				return "%s: the prompt says '%s'." % [key, hub._verb_prompt.text]
 			if hub.place_clicks.has(key):
+				if key == "Bench":
+					if clicks[key].verb != "Use":
+						return "The bench needs a Use prompt."
+					continue  # The bench opens its own panel (test_curio_bench_ui.gd).
 				hub._unhandled_input(button)
-				var says: String = PlayerText.clean(str(Hullabaloo.place(key)["says"]))
+				var says: String = hub.mountain.notice() if key == "Junk" else PlayerText.clean(str(Hullabaloo.place(key)["says"]))
 				if hub._hint.text != says or says.length() < 20:
 					return "%s says '%s'." % [key, hub._hint.text]
 		return "")
@@ -302,7 +310,7 @@ func test_nobody_stays_without_a_trip() -> String:
 
 func _words_fit(hub: HullabalooHub) -> String:
 	for key: String in hub.place_clicks:
-		hub._toast(PlayerText.clean(str(Hullabaloo.place(key)["says"])))
+		hub._toast(hub.mountain.notice() if key == "Junk" else PlayerText.clean(str(Hullabaloo.place(key)["says"])))
 		await _frames()
 		var problem: String = TextSize.new()._outside(hub)
 		if problem != "":
