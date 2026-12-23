@@ -269,6 +269,8 @@ class ScreenKeys extends Node:
 	func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_ALWAYS
 		get_parent().child_entered_tree.connect(_on_root_child)
+		get_tree().node_added.connect(_on_node_added)
+		_hear_windows_under(get_parent())
 		(get_parent() as Window).size_changed.connect(_on_resized)
 		_on_resized()  # the window may have changed since start_screen()
 
@@ -276,13 +278,31 @@ class ScreenKeys extends Node:
 		GameSettings.screen.fit_shape()
 
 	func _input(event: InputEvent) -> void:
+		_switch_on(event, get_viewport())
+
+	func _switch_on(event: InputEvent, heard_in: Viewport) -> void:
 		var key := event as InputEventKey
 		if key == null or not key.alt_pressed or not (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER):
 			return
 		# Never on to the button that is picked, a talk or a key being chosen.
-		get_viewport().set_input_as_handled()
+		heard_in.set_input_as_handled()
 		if key.pressed and not key.echo:
 			GameSettings.set_full_screen(not GameSettings.full_screen())
+
+	## An open dropdown is a window of its own: it takes every key, and _input hears none of them.
+	func _on_node_added(node: Node) -> void:
+		if node is Window and not node.window_input.is_connected(_on_window_key):
+			node.window_input.connect(_on_window_key.bind(node))
+
+	func _on_window_key(event: InputEvent, window: Window) -> void:
+		if is_inside_tree():
+			_switch_on(event, window)
+
+	## The ones that were there first. A dropdown's list is an internal child.
+	func _hear_windows_under(parent: Node) -> void:
+		for node: Node in parent.get_children(true):
+			_on_node_added(node)
+			_hear_windows_under(node)
 
 	func _on_root_child(node: Node) -> void:
 		GameSettings.sharpen(node)

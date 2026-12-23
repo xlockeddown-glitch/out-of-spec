@@ -119,36 +119,78 @@ func test_picker_offer_until_apply() -> String:
 	return "" if not checks.has(false) else "Picker offer checks: %s" % [checks]
 
 
-func test_alt_enter_with_popup_open() -> String:
+## Keys go in at the root window, as they do in play. It hands them to the open list.
+func test_alt_enter_with_a_dropdown_open() -> String:
 	var helper = load("res://tests/test_screen_settings.gd").new()
 	return await helper._apart(func(fake) -> String:
 		GameSettings.set_full_screen(false)
-		GameSettings.start_screen()
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var layer := CanvasLayer.new()
 		var option := OptionButton.new()
 		option.add_item("One")
 		option.add_item("Two")
-		var root: Window = (Engine.get_main_loop() as SceneTree).root
-		root.add_child(option)
-		await root.get_tree().process_frame
-		if not option.is_inside_tree():
-			option.free()
-			return "Option button left the tree."
-		option.show_popup()
-		await root.get_tree().process_frame
-		if not option.is_inside_tree() or not option.get_popup().visible:
-			option.free()
-			return "The dropdown did not open."
-		var before: int = fake.said.size()
-		for pressed: bool in [true, false]:
-			var event := InputEventKey.new()
-			event.keycode = KEY_ENTER
-			event.physical_keycode = KEY_ENTER
-			event.alt_pressed = true
-			event.pressed = pressed
-			option.get_popup().push_input(event)
-		var switched: bool = GameSettings.full_screen() and fake.said.size() == before + 1
-		option.free()
-		return "" if switched else "Alt+Enter with the dropdown open did not switch once.")
+		layer.add_child(option)
+		root.add_child(layer)
+		# The list is there before the listener, the window at the end comes after it.
+		GameSettings.start_screen()
+		await helper._frames()
+		var picked: Array[int] = [0]
+		var presses: Array[int] = [0]
+		option.item_selected.connect(func(_index: int) -> void: picked[0] += 1)
+		option.pressed.connect(func() -> void: presses[0] += 1)
+		var problem: String = ""
+		for code: Key in [KEY_ENTER, KEY_KP_ENTER]:
+			option.grab_focus()
+			option.show_popup()
+			option.get_popup().set_focused_item(1)
+			await helper._frames()
+			if not option.get_popup().visible:
+				problem = "The dropdown did not open for key %d." % code
+				break
+			var before: bool = GameSettings.full_screen()
+			var said: int = fake.said.size()
+			helper._enter(true, code)
+			var echo := InputEventKey.new()
+			echo.keycode = code
+			echo.alt_pressed = true
+			echo.pressed = true
+			echo.echo = true
+			root.push_input(echo)
+			if GameSettings.full_screen() == before or fake.said.size() != said + 1 or picked[0] != 0 or presses[0] != 0:
+				problem = "Dropdown open, key %d: full %s to %s, told %d times, %d picked, %d pressed." % [code, before, GameSettings.full_screen(), fake.said.size() - said, picked[0], presses[0]]
+				break
+			option.get_popup().hide()
+			await helper._frames()
+			helper._enter(true, code)
+			if GameSettings.full_screen() != before or fake.said.size() != said + 2 or presses[0] != 0:
+				problem = "Dropdown closed again, it must still switch once."
+				break
+		# Enter alone still picks from the list.
+		if problem == "":
+			option.show_popup()
+			option.get_popup().set_focused_item(1)
+			await helper._frames()
+			var held: bool = GameSettings.full_screen()
+			helper._enter(false)
+			if picked[0] != 1 or GameSettings.full_screen() != held:
+				problem = "Enter alone picked %d times." % picked[0]
+		# A window with a button in it: the button must not take the key either.
+		if problem == "":
+			var window := Popup.new()
+			var button := Button.new()
+			window.add_child(button)
+			layer.add_child(window)
+			button.pressed.connect(func() -> void: presses[0] += 1)
+			window.popup(Rect2i(0, 0, 200, 100))
+			button.grab_focus()
+			await helper._frames()
+			var was: bool = GameSettings.full_screen()
+			presses[0] = 0
+			helper._enter(true)
+			if GameSettings.full_screen() == was or presses[0] != 0:
+				problem = "Button in a window: full %s to %s, %d presses." % [was, GameSettings.full_screen(), presses[0]]
+		layer.free()
+		return problem)
 
 
 func _props(wide: float, board: Vector2) -> Array[Mesh]:
