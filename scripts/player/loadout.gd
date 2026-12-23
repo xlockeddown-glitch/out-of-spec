@@ -58,7 +58,7 @@ static func _build() -> Dictionary[StringName, Array]:
 	var green: Color = ScopeTheme.TEAL.darkened(0.45)
 	var out: Dictionary[StringName, Array] = {}
 	out[HEAD] = [
-		_part(&"survey_helmet", "Survey Helmet", "", {}, []),
+		_part(&"survey_helmet", "Field Helmet", "", {}, []),
 		_part(&"mechanic_cap_goggles", "Mechanic Cap & Goggles", "", {}, [
 			_box(0.0, 8.15, 0.0, 2.7, 0.5, 2.7, ScopeTheme.TERRA_DARK), _box(0.0, 8.0, -1.5, 2.2, 0.2, 0.8, ScopeTheme.TERRA_DARK),
 			_box(0.0, 7.4, -1.2, 2.2, 0.4, 0.4, ScopeTheme.AMBER)]),

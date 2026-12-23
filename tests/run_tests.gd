@@ -5,8 +5,9 @@ extends SceneTree
 ## `-- --shuffle=<number>` or `--shuffle=reverse` runs them in another order, the same one each time.
 
 
-## Only catches a hung run. Game time; the whole suite takes about 62 s (slice 367).
-const TIMEOUT_S: float = 180.0
+## Only catches a hung run. Game time spent waiting, for every file in the run together: a third of
+## the suite reached 180 s in batch 27. The last lines of a run say how much it used.
+const TIMEOUT_S: float = 600.0
 ## A mixed run is one process for every file, so it gets longer.
 const SHUFFLE_TIMEOUT_S: float = 900.0
 const MAX_MESSAGES: int = 5
@@ -31,6 +32,7 @@ var _asked_look: int = -1
 ## The look the last test ran in.
 var _last_look: int = -1
 var _limit_s: float = TIMEOUT_S
+var _limit: SceneTreeTimer = null
 
 
 ## Counts script errors (a runtime error inside GDScript, such as a call on null) as they
@@ -92,7 +94,8 @@ func _initialize() -> void:
 	# Watchdog: if a suite aborts before quit(), fail instead of hanging.
 	var mixed: bool = "".join(OS.get_cmdline_user_args()).contains(TestFilter.SHUFFLE)
 	_limit_s = SHUFFLE_TIMEOUT_S if mixed else TIMEOUT_S
-	create_timer(_limit_s).timeout.connect(_on_timeout)
+	_limit = create_timer(_limit_s)
+	_limit.timeout.connect(_on_timeout)
 
 
 func _finish(code: int) -> void:
@@ -260,6 +263,7 @@ func _run_tests() -> void:
 		print("FAIL no test scripts found")
 		failed += 1
 	print("Tests: %d passed, %d failed" % [passed, failed])
+	print("Waited %d s of game time (limit %d s)." % [int(_limit_s - _limit.time_left), int(_limit_s)])
 	if not subset.is_empty():
 		print(subset)
 	if not shuffle.is_empty():
