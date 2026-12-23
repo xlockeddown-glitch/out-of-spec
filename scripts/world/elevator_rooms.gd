@@ -42,6 +42,8 @@ const COLORS: Dictionary[String, Array] = {
 const STEP_OUT := Vector2i(2, 1)
 const FROM_CAR := Vector2i(5, 2)
 const FROM_FLOOR := Vector2i(9, 3)
+## On these floors the furniture stands a step before the landing (slice 543): whoever leaves the car stays on it.
+const ON_LANDING: Array[String] = ["elevator_f1", "elevator_f4"]
 
 
 static func has(area_id: String) -> bool:
@@ -55,6 +57,11 @@ static func place_of_id(area_id: String) -> String:
 
 static func gate_cell(area_id: String) -> Vector2i:
 	return Vector2i(SIZES[area_id].x / 2, 1)
+
+
+## Where the car's gate puts a walker on this floor.
+static func out_of_car(area_id: String) -> Vector2i:
+	return gate_cell(area_id) + (Vector2i.ZERO if area_id in ON_LANDING else Vector2i.DOWN)
 
 
 static func word(key: String) -> String:

@@ -17,6 +17,8 @@ var button: ElevatorProps
 var rack: ElevatorProps
 var second_barometer: ElevatorProps
 var recorder: ElevatorProps
+## This floor's set (slice 543). Null in the lobby and the car. Later slices use furniture.piece(id).
+var furniture: ElevatorFloorProps = null
 var _place: String
 var _card_on_gate: MeshInstance3D
 var _sound := AudioStreamPlayer.new()
@@ -99,6 +101,7 @@ func build(scene: WalkAreaScene) -> void:
 	_gauge(at["gauge"])
 	_plate(at["plate"])
 	button = _piece(_thing("Call", at["call"] + Vector3.UP * 1.25), "call_button")
+	furniture = ElevatorFurniture.furnish(self, _place)
 
 
 ## The far walls stand; the near ones are only a rim, so the room is seen into.

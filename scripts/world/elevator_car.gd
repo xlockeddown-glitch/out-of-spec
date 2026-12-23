@@ -95,7 +95,7 @@ static func ways(state: Dictionary, area_id: String, now: float) -> Array[Dictio
 		return open
 	var floor_id: String = ElevatorRooms.PREFIX + here
 	if inside:
-		open.append({ "id": "out", "to_area": floor_id, "to_cell": ElevatorRooms.gate_cell(floor_id) + Vector2i.DOWN })
+		open.append({ "id": "out", "to_area": floor_id, "to_cell": ElevatorRooms.out_of_car(floor_id) })
 	elif runs(state) and area_id == floor_id:
 		open.append({ "id": "in", "to_area": ElevatorRooms.CAR_ID, "to_cell": ElevatorRooms.STEP_OUT + Vector2i.DOWN })
 	return open
