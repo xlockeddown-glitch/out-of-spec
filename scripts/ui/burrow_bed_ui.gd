@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Taddy Marrow's two pages in Burrow End (slice 511): her potting bench, where the leads are buried and
 ## read, and her beds, where a depth, water and pipe are chosen for each kind. Every change goes through
 ## FarmCommands; the rules are BurrowSoil's. Nothing here says whether a bed will fit before it is dug.
+## Once all six beds are right (slice 512, BurrowHomes) each bay shows who could move in, or who lives there.
 ## Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"burrow_screen"
@@ -14,6 +15,7 @@ const BODY: int = 24
 const SMALL: int = 22
 const SOUND_DB: float = -8.0  # [PLACEHOLDER]
 const SOUNDS: Dictionary[String, AudioStream] = {
+	BurrowHomes.COMPANY_SOUND: preload("res://assets/sounds/door_wipe.wav"),
 	"page": preload("res://assets/sounds/door_wipe.wav"),
 	"good": preload("res://assets/sounds/door_better.wav"),
 	"bad": preload("res://assets/sounds/door_unclear.wav"),
@@ -49,6 +51,23 @@ var _before: Label
 var _band: Label
 var _records: Label
 var _move_says: Label
+var _says: Label
+var _trees: Label
+var _home_box: VBoxContainer
+var _count_row: HBoxContainer
+var _who: Label
+var _ask_says: Label
+var _count_says: Label
+var _wait_says: Label
+## Keep this player's choice even when somebody else changes the rack.
+var _counts: Dictionary[String, int] = {}
+## The count "Settle" was pressed for, or 0. "Yes, settle them" shows only then.
+var _armed: int = 0
+## The bay whose walk the host held back for company, or "".
+var _company: String = ""
+## Whether the chosen bay's group was out on its walk, and what they waited for, as last drawn.
+var _walking: bool = false
+var _waits_for: String = ""
 var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
@@ -125,6 +144,7 @@ func _ready() -> void:
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.burrow_end_changed.connect(_changed)
+	GameState.pairing_changed.connect(_changed)
 	_sound.volume_db = SOUND_DB
 	add_child(_sound)
 	_fit()
@@ -152,7 +172,8 @@ func _build_bench(parent: Control) -> void:
 
 
 func _build_bays(parent: Control) -> void:
-	_text(parent, line("bays_says"), SMALL, ScopeTheme.INK)
+	_says = _text(parent, line("bays_says"), SMALL, ScopeTheme.INK)
+	_trees = _text(parent, line("tree_note"), SMALL, ScopeTheme.INK)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override(&"h_separation", 8)
@@ -169,8 +190,9 @@ func _build_bays(parent: Control) -> void:
 		bay.pressed.connect(_choose.bind(id))
 	_before = _text(parent, BurrowCase.line("bed/before"), BODY, ScopeTheme.INK)
 	var page: HBoxContainer = _row(parent)
-	var left: VBoxContainer = _column(page, 6)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var both: VBoxContainer = _column(page, 0)
+	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var left: VBoxContainer = _column(both, 6)
 	_hidden_until_probes = left
 	var card: VBoxContainer = _card(left)
 	_band = _text(card, "", SMALL)
@@ -181,7 +203,33 @@ func _build_bays(parent: Control) -> void:
 	for dial: String in NUDGES:
 		_dial_row(left, dial)
 	_button(left, "dig", line("dig")).pressed.connect(_dig)
+	_build_home(both)
 	_readings(page)
+
+
+## Instead of the dials once the beds are ready: who could move into this bay, or who lives there.
+func _build_home(parent: Control) -> void:
+	_home_box = _column(parent, 8)
+	var card: VBoxContainer = _card(_home_box)
+	# The box keeps its height over an answer and the card takes the slack, so no button slides under the pointer.
+	_home_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	(card.get_parent() as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_who = _text(card, "", SMALL)
+	_ask_says = _text(card, "", SMALL)
+	# What can't be taken back stands in this row, never where the button before it was.
+	_count_row = _row(_home_box)
+	_count_row.custom_minimum_size.y = 48.0
+	_button(_count_row, "fewer", line("fewer")).pressed.connect(_count_by.bind(-1))
+	_count_says = _text(_count_row, "", BODY, ScopeTheme.INK)
+	_count_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_button(_count_row, "more", line("more")).pressed.connect(_count_by.bind(1))
+	_button(_count_row, "settle_yes", line("settle_yes")).pressed.connect(_settle)
+	_button(_count_row, "begin", line("begin")).pressed.connect(_walk.bind(true))
+	_wait_says = _text(_count_row, "", SMALL, ScopeTheme.INK)
+	var keys: HBoxContainer = _row(_home_box)
+	_button(keys, "settle", line("settle")).pressed.connect(_arm)
+	_button(keys, "walk", line("walk")).pressed.connect(_walk.bind(false))
+	_button(keys, "watch", line("watch")).pressed.connect(_watch)
 
 
 func _readings(parent: Control) -> void:
@@ -266,7 +314,7 @@ func close() -> void:
 func _process(_delta: float) -> void:
 	if reach_problem(station) != "":
 		close()
-	elif station == BENCH and not _busy and _hours_now() != _hours:
+	elif not _busy and (_hours_now() != _hours if station == BENCH else _walking_now() != _walking or _waits_now() != _waits_for):
 		_refresh()
 
 
@@ -295,6 +343,21 @@ func _show_hint() -> void:
 	_seen_bed = _bed_there().duplicate()
 	_hint = _hint_there()
 	_message.text = _hint
+
+
+## True while the chosen bay's group is out on its walk.
+func _walking_now() -> bool:
+	var home: Dictionary = GameState.burrow_end_state["homes"].get(kind, {})
+	if home.is_empty():
+		return false
+	var gone: float = BurrowHomes.progress(home)
+	return gone >= 0.0 and gone < 1.0
+
+
+## Why the chosen bay's group can't walk out yet, or "".
+func _waits_now() -> String:
+	var home: Dictionary = GameState.burrow_end_state["homes"].get(kind, {})
+	return "" if home.is_empty() else BurrowHomes.waits_for(kind, home)
 
 
 func _hours_now() -> Array[int]:
@@ -395,10 +458,18 @@ func _refresh_bays() -> void:
 		var button: Button = _buttons["bay_" + id]
 		button.text = PlayerText.glue("%d %s: %s" % [index + 1, Substrates.species_name(id), line(state)])
 		button.set_pressed_no_signal(id == kind)
-	var open: bool = BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("probes")
-	_before.visible = not open
-	_hidden_until_probes.visible = open
-	if not open:
+	var stage: int = BurrowCase.ORDER.find(GameState.burrow_end_stage)
+	var probed: bool = stage >= BurrowCase.ORDER.find("probes")
+	var settling: bool = stage >= BurrowCase.ORDER.find("beds")
+	var right: bool = BurrowSoil.is_right(GameState, kind)
+	_before.visible = not probed
+	_says.visible = not right
+	_trees.visible = right
+	_hidden_until_probes.visible = probed and not right
+	_home_box.visible = right
+	if right:
+		_refresh_home(settling)
+	if not probed or right:
 		return
 	var temp: Array[float] = Pairing.species_band(kind, Pairing.TEMPERATURE)
 	var damp: Array[float] = Pairing.species_band(kind, Pairing.HUMIDITY)
@@ -407,12 +478,56 @@ func _refresh_bays() -> void:
 	_values["depth"].text = PlayerText.glue("%s: %d cm" % [line("depth"), set_to["depth"]])
 	_values["water"].text = PlayerText.glue("%s: %s L" % [line("water"), _num(set_to["water"] * 0.5)])
 	_values["pipe"].text = PlayerText.glue("%s: %d °C" % [line("pipe"), set_to["pipe"]])
-	var right: bool = BurrowSoil.is_right(GameState, kind)
-	# A bed that stands there already waits for a dial to move. A right one is left alone.
-	_buttons["dig"].disabled = right or bays.get(kind, {}) == set_to
-	for dial: String in NUDGES:
-		for by: int in NUDGES[dial]:
-			_buttons["%s_%d" % [dial, by]].disabled = right
+	# A bed that stands there already waits for a dial to move.
+	_buttons["dig"].disabled = bays.get(kind, {}) == set_to
+
+
+func _refresh_home(settling: bool) -> void:
+	var home: Dictionary = GameState.burrow_end_state["homes"].get(kind, {})
+	var rack: int = int(GameState.pairing_state["slings"].get(kind, 0))
+	_walking = _walking_now()
+	_who.text = PlayerText.glue(_home_text(home, rack))
+	var open_bay: bool = settling and home.is_empty() and rack > 0
+	if not open_bay or rack < _armed:
+		_armed = 0
+	_ask_says.visible = open_bay or not settling
+	if not settling:
+		_ask_says.text = PlayerText.glue(BurrowCase.line("home/before"))
+	for part: Control in [_buttons["fewer"], _count_says, _buttons["more"]]:
+		part.visible = open_bay and _armed == 0
+	_buttons["settle"].visible = open_bay
+	if open_bay:
+		var count: int = _count()
+		_ask_says.text = PlayerText.glue(BurrowCase.line("home/ask") % [count, Substrates.species_name(kind), Pairing.sling_credits(kind)])
+		_count_says.text = PlayerText.glue(line("count") % count)
+		_buttons["settle"].text = PlayerText.glue(line("settle" if _armed == 0 else "settle_no"))
+		_buttons["settle"].disabled = count > rack
+		_buttons["fewer"].disabled = count <= 1
+		_buttons["more"].disabled = count >= mini(BurrowHomes.MAX_COUNT, rack)
+	var waiting: bool = not home.is_empty() and home["walk"] < 0.0
+	_buttons["settle_yes"].visible = _armed > 0
+	_count_row.visible = open_bay or waiting
+	_waits_for = _waits_now()
+	_wait_says.text = PlayerText.glue(_waits_for)
+	_wait_says.visible = waiting and _company != kind
+	_buttons["walk"].visible = waiting
+	_buttons["begin"].visible = waiting and _company == kind
+	_buttons["watch"].visible = not home.is_empty()
+
+
+func _home_text(home: Dictionary, rack: int) -> String:
+	var species: String = Substrates.species_name(kind)
+	if home.is_empty():
+		return line("rack_row") % [species, rack] if rack > 0 else line("empty_row") % species
+	var key: String = "walked_row" if home["walk"] >= 0.0 else "settled_row"
+	return line("walking_row" if _walking else key) % [species, home["count"], home["day"]]
+
+
+## The group this player would settle in the chosen bay: their own number, or the most that can go.
+## Never more than the rack holds now: a friend may sell some while the page is open.
+func _count() -> int:
+	var most: int = mini(BurrowHomes.MAX_COUNT, int(GameState.pairing_state["slings"].get(kind, 0)))
+	return mini(_counts.get(kind, BurrowHomes.MAX_COUNT), most)
 
 
 ## A live button by its key (tests press them), or null.
@@ -427,6 +542,9 @@ func _choose(id: String) -> void:
 	# The chosen bay pressed again keeps what was said.
 	if id != kind:
 		kind = id
+		_armed = 0
+		_company = ""
+		_home_box.custom_minimum_size.y = 0.0
 		_show_hint()
 	_refresh()
 
@@ -462,17 +580,48 @@ func _dig() -> void:
 	_ask(FarmCommands.request.bind(&"burrow_bed", [kind, set_to["depth"], set_to["water"], set_to["pipe"]]))
 
 
+func _count_by(by: int) -> void:
+	_counts[kind] = clampi(_count() + by, 1, BurrowHomes.MAX_COUNT)
+	_refresh()
+
+
+## "Settle" only brings out the yes, and takes it away again: a second press here moves nobody in.
+func _arm() -> void:
+	_armed = _count() if _armed == 0 else 0
+	_refresh()
+
+
+func _settle() -> void:
+	var count: int = _armed
+	_armed = 0
+	_ask(FarmCommands.request.bind(&"burrow_settle", [kind, count]))
+
+
+func _walk(go_ahead: bool) -> void:
+	_ask(FarmCommands.request.bind(&"burrow_walk", [kind, go_ahead]))
+
+
+func _watch() -> void:
+	var room := get_tree().get_first_node_in_group(BurrowEndRoom.GROUP) as BurrowEndRoom
+	close()
+	if room != null:
+		room.watch(kind)
+
+
 ## The buttons wait while the host answers. Gives the answer, or null.
 func _ask(request: Callable) -> Variant:
 	if _busy or _closing:
 		return null
 	_busy = true
+	if station == BAYS:
+		_home_box.custom_minimum_size.y = _home_box.size.y
 	for button: Button in _buttons.values():
 		button.disabled = true
 	var answer: Variant = await request.call()
 	if _closing or not is_inside_tree():
 		return null
 	_busy = false
+	_company = kind if answer is Dictionary and answer.get("sound") == BurrowHomes.COMPANY_SOUND else ""
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	_seen_bed = _bed_there().duplicate()
 	_hint = _hint_there()
