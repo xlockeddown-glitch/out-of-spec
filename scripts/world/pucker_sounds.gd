@@ -48,6 +48,8 @@ var _shares: Dictionary[StringName, float] = {}
 var _sounding: bool = false
 ## The lake's stage when last looked at, to tell the moment it heals.
 var _stage: int = 0
+## PuckerCase.fan_on, for the hum.
+var _fan_on: bool = true
 var _laugh_in_s: float = LAUGH_EVERY_S.y
 ## Its own, so that the game's random numbers do not depend on who stands by the lake.
 var _rng := RandomNumberGenerator.new()
@@ -81,12 +83,18 @@ func _listen() -> void:
 func _hush() -> void:
 	super()
 	_stage = PuckerCase.stage(GameState.pucker_state)
+	_fan_on = PuckerCase.fan_on(GameState.pucker_state)
 	_wait_to_laugh()
 
 
 func _on_pucker_changed() -> void:
 	var before: int = _stage
 	_stage = PuckerCase.stage(GameState.pucker_state)
+	_fan_on = PuckerCase.fan_on(GameState.pucker_state)
+	# The hum is the fan's motor: switched off, it stops at once instead of fading.
+	if not _fan_on and _shares.get(&"hum", 0.0) > 0.0:
+		_shares[&"hum"] = 0.0
+		_set_loop(_players[&"hum"], 0.0, LOOPS[&"hum"][5])
 	if before < HEALED and _stage >= HEALED and _ear().distance_to(PuckerLake.CENTER) <= WHISTLE_NEAR_M:
 		ask(&"whistle")
 
@@ -98,7 +106,7 @@ func _step_loops(delta: float) -> void:
 		return
 	_sounding = false
 	for sound: StringName in LOOPS:
-		var now: float = move_toward(_shares[sound], share(sound, _stage, at), FADE_PER_S * delta)
+		var now: float = move_toward(_shares[sound], share(sound, _stage, at, _fan_on), FADE_PER_S * delta)
 		_shares[sound] = now
 		_sounding = _sounding or now > 0.0
 		_set_loop(_players[sound], now, LOOPS[sound][5])
@@ -120,8 +128,9 @@ func _ear() -> Vector2:
 
 
 ## How much of its loudness a loop has at this stage, heard from `at`: 0 to 1.
-static func share(sound: StringName, stage: int, at: Vector2) -> float:
-	if not LOOPS.has(sound):
+## `fan` is PuckerCase.fan_on: the hum is Fan 9's.
+static func share(sound: StringName, stage: int, at: Vector2, fan: bool = true) -> float:
+	if not LOOPS.has(sound) or (sound == &"hum" and not fan):
 		return 0.0
 	var row: Array = LOOPS[sound]
 	if stage < row[1] or stage > row[2]:

@@ -1,9 +1,10 @@
 class_name PuckerCase
 extends RefCounted
-## Pucker Lake's state, its stage rules (slice 481) and its quests (slices 483 to 485).
+## Pucker Lake's state, its stage rules (slice 481) and its quests (slices 483 to 486).
 ## One saved dictionary on the farm, `pucker_state`: { mark, day } and, only while they are
-## needed, `flows` and `sours` (streams measured so far), `weighed`, `drops`, `guess` and `miss`
-## (the last wrong answer). `refuge`, the fish's home, is kept for good once it is chosen.
+## needed, `flows` and `sours` (streams measured so far), `weighed`, `drops`, `guess`, `probes`
+## (drains measured so far), `fan_off` and `miss` (the last wrong answer). `refuge`, the fish's
+## home, is kept for good once it is chosen.
 ## Host-run. data/pucker.json has the raw readings; every other number is worked out here.
 
 const TABLE: StringName = &"pucker"
@@ -14,6 +15,9 @@ const TALK_M: float = 3.0
 const STREAM_M: float = 3.0
 const PAN_M: float = 4.0
 const DRUM_M: float = 4.0
+## From a drain's pipe, and from the middle of the headwall's doorway.
+const PIPE_M: float = 2.0
+const DOOR_M: float = 2.0
 const SOUND_M: float = 3.0
 const SOUND_DEG: float = 20.0
 const SOUND_OUT_M: float = 0.6
@@ -39,7 +43,8 @@ const QUEST_TEN: String = "ten_times_sourer"
 const QUEST_STONE: String = "the_stone_that_quit"
 const QUEST_LAKE: String = "how_much_lake"
 const QUEST_DROP: String = "one_drop_at_a_time"
-const QUESTS: Array[String] = [QUEST_UP, QUEST_TEN, QUEST_STONE, QUEST_LAKE, QUEST_DROP]
+const QUEST_FAN: String = "fan_nine"
+const QUESTS: Array[String] = [QUEST_UP, QUEST_TEN, QUEST_STONE, QUEST_LAKE, QUEST_DROP, QUEST_FAN]
 
 const STREAMS: Array[String] = ["rust", "middling", "clean"]
 const SQUARES: Array[String] = ["a", "b", "c", "d", "e"]
@@ -48,6 +53,8 @@ const BOTTLES: Array[String] = ["3", "7", "10"]
 ## Where the weird fish can live for good: Pickle Cove or The Drip.
 const REFUGES: Array[String] = ["cove", "drip"]
 const GUESSES: Array[String] = ["half", "less", "more"]
+## The three old drains in the headwall, by their numbers.
+const DRAINS: Array[String] = ["4", "7", "9"]
 ## The bottles that set the meter right: the lake is between them and both are fresh.
 const RIGHT_BOTTLES: String = "3+7"
 ## Each job from the chair or the shore: the marks it is done at and the quest it belongs to.
@@ -70,8 +77,13 @@ const JOBS: Dictionary[String, Array] = {
 	"refuge": [["dosed", "refuge"], QUEST_DROP],
 	"guess": [["refuge"], QUEST_DROP],
 	"pour": [["refuge"], QUEST_DROP],
+	"log": [["q5"], QUEST_FAN],
+	"probe": [["log"], QUEST_FAN],
+	"door": [["drains"], QUEST_FAN],
+	"fan": [["door"], QUEST_FAN],
+	"gate": [["door"], QUEST_FAN],
 }
-const SHORE_JOBS: Array[String] = ["flow", "ph", "pan", "weigh", "drum", "line", "drop", "pour"]
+const SHORE_JOBS: Array[String] = ["flow", "ph", "pan", "weigh", "drum", "line", "drop", "pour", "probe", "fan", "gate"]
 ## A wrong choice of bottles, by its miss.
 const MISS_BOTTLES: Dictionary[String, String] = {
 	"none": "", "only_3": "3", "only_7": "7", "only_10": "10", "7_10": "7+10", "3_10": "3+10",
@@ -89,12 +101,15 @@ const MISSES: Dictionary[String, Array] = {
 	"titrated": ["loose", "sack", "two", "added", "averaged"],
 	"dosed": [],
 	"refuge": [],
+	"q5": ["first", "second"],
+	"drains": ["four", "seven"],
 }
 ## Which mark holds a list of items done so far, and which ids it may hold.
 const LISTS: Dictionary[String, Array] = {
 	"flows": ["q1", STREAMS],
 	"sours": ["flows", STREAMS],
 	"drops": ["line", SQUARES],
+	"probes": ["log", DRAINS],
 }
 const BENCH_TALK: Dictionary[String, String] = {
 	"fished": "talk_meter",
@@ -106,6 +121,8 @@ const BENCH_TALK: Dictionary[String, String] = {
 	"titrated": "talk_dose",
 	"dosed": "talk_refuge",
 	"refuge": "talk_guess",
+	"q5": "talk_log",
+	"drains": "talk_drains",
 }
 
 
@@ -141,6 +158,10 @@ static func stage_row(stage_idx: int) -> Dictionary:
 
 ## Odile's line for the current stage, shown first when talking to her.
 static func now_line(farm: Node) -> String:
+	# These two marks have no page, so she says where to go.
+	var mark: String = str(farm.pucker_state.get("mark", "none"))
+	if mark == "log" or mark == "door":
+		return line("now_" + mark)
 	var row: Dictionary = stage_row(stage(farm.pucker_state))
 	if refuge_of(farm.pucker_state) == "drip" and row.has("odile_line_drip"):
 		return str(row["odile_line_drip"])
@@ -201,6 +222,8 @@ static func features(state: Dictionary) -> Array:
 		out.append("drum")
 	if idx >= ORDER.find("line") and not "raft" in out:
 		out.append("raft")
+	if idx >= ORDER.find("door") and not "fan" in out:
+		out.append("fan")
 	var home: String = refuge_of(state)
 	if home == "drip":
 		out.erase("refuge")
@@ -208,6 +231,14 @@ static func features(state: Dictionary) -> Array:
 	elif home == "cove" and not "refuge" in out:
 		out.append("refuge")
 	return out
+
+
+## Whether Fan 9 is blowing: what is seen of it and heard of it both follow this.
+static func fan_on(state: Dictionary) -> bool:
+	var mark: String = str(state.get("mark", "none"))
+	if ORDER.find(mark) < ORDER.find("door"):
+		return true
+	return mark == "door" and not state.get("fan_off", false)
 
 
 ## Whether `miss` costs an hour on the clock.
@@ -260,6 +291,22 @@ static func use_at(farm: Node, at: Vector2) -> Dictionary:
 		return {}
 	if mark == "refuge":
 		return {"job": "pour", "value": "", "at": sound_at(), "verb": line("verb_pour")} if state.has("guess") and at.distance_to(sound_at()) <= SOUND_M else {}
+	if mark == "log":
+		var pipe: String = ""
+		var nearest: float = PIPE_M
+		for id: String in DRAINS:
+			var away: float = at.distance_to(PuckerLook.pipe_at(id))
+			if not id in state.get("probes", []) and away <= nearest:
+				pipe = id
+				nearest = away
+		if pipe == "":
+			return {}
+		return {"job": "probe", "value": pipe, "at": PuckerLook.pipe_at(pipe), "verb": line("verb_probe").format({"drain": line("drain_" + pipe)})}
+	if mark == "door":
+		if at.distance_to(PuckerLook.DOORWAY_AT) > DOOR_M:
+			return {}
+		var next: String = "gate" if state.has("fan_off") else "fan"
+		return {"job": next, "value": "", "at": PuckerLook.DOORWAY_AT, "verb": line("verb_" + next)}
 	for job: String in ["flow", "ph"]:
 		if not mark in JOBS[job][0]:
 			continue
@@ -530,8 +577,63 @@ static func doubt_choices() -> Array[String]:
 	return out
 
 
+# --- Fan 9 -----------------------------------------------------------------------
+
+static func _nine() -> Dictionary:
+	return DataManager.get_value(TABLE, "fan_nine", {})
+
+
+## How many days a full hopper lasts at `kg` of stone a day.
+static func hopper_days(kg: float) -> float:
+	return float(_nine()["hopper_kg"]) / kg
+
+
+static func log_kg() -> Array:
+	return _nine()["log_kg"]
+
+
+## The log job's values, one for each line of the stone log, oldest first.
+static func log_choices() -> Array[String]:
+	var out: Array[String] = []
+	for kg: float in log_kg():
+		out.append(str(roundi(hopper_days(kg))))
+	return out
+
+
+## Stone a day once the pyrite is drowned.
+static func drowned_kg() -> float:
+	return float(log_kg()[-1]) / float(_nine()["slower"])
+
+
+static func _drain(id: String) -> Dictionary:
+	return (_nine()["drains"] as Dictionary)[id]
+
+
+## A drain's pH, with the meter's slope at that drain's own temperature.
+static func drain_ph(id: String) -> float:
+	var slope: float = float(_nine()["slope_mv_k"]) * (float(_drain(id)["c"]) + float(_nine()["kelvin"]))
+	return float(_nine()["neutral_ph"]) - float(_drain(id)["mv"]) / slope
+
+
+static func sourest_drain() -> String:
+	var out: String = DRAINS[0]
+	for id: String in DRAINS:
+		if drain_ph(id) < drain_ph(out):
+			out = id
+	return out
+
+
 static func _done_words() -> Dictionary:
+	var years: int = roundi(SticksCase.num("YEARS"))
+	var days: Array[String] = log_choices()
 	return {
+		"days_first": days[0],
+		"days_now": days[-1],
+		"years": SP811.integer(years),
+		"initials": SP811.integer(years * int(_nine()["days_a_year"])),
+		"oxygen": SP811.integer(int(_nine()["oxygen_times"])),
+		"low_kg": SP811.number(drowned_kg(), 2),
+		"days_low": SP811.integer(roundi(hopper_days(drowned_kg()))),
 		"kg": SP811.number(dose_kg(), 1),
 		"half_kg": SP811.number(dose_kg() * 0.5, 1),
 		"spread": SP811.number(dose_kg() * doubt_pct() * _raw("safety") / 100.0, 1),
@@ -573,6 +675,7 @@ static func hint(miss: String) -> String:
 	words["s_out"] = SP811.number(float(DataManager.get_value(TABLE, "second_out_kg", 0.0)), 2)
 	words["check"] = SP811.number(float(DataManager.get_value(TABLE, "check_kg", 0.0)), 2)
 	words["pure"] = SP811.integer(roundi(_raw("sack_pure") * 100.0))
+	words["warmer"] = SP811.integer(roundi(float(_drain("7")["c"]) - float(_drain("9")["c"])))
 	return line("hint_" + miss).format(words)
 
 
@@ -642,6 +745,10 @@ static func view(state: Dictionary) -> Dictionary:
 			if state.has("guess"):
 				return out
 			_guess_page(out)
+		"q5":
+			_log_page(out)
+		"drains":
+			_drains_page(out)
 		_:
 			return out
 	out["page"] = mark
@@ -815,6 +922,36 @@ static func _guess_page(out: Dictionary) -> void:
 	out["send"] = {"job": "guess", "text": line("refuge_send"), "join": ""}
 
 
+static func _log_page(out: Dictionary) -> void:
+	out["lead"] = line("q5_lead")
+	var kgs: Array = log_kg()
+	for i: int in kgs.size():
+		var which: String = ["first", "second", "last"][i]
+		out["rows"].append(_row(line("q5_row_" + which), line("q5_row_day").format({"kg": SP811.number(float(kgs[i]), 2)})))
+	out["rows"].append(_row(line("q5_row_hopper"), "%s kg" % SP811.integer(int(_nine()["hopper_kg"]))))
+	var choices: Array[Dictionary] = []
+	for days: String in log_choices():
+		choices.append({"id": days, "text": line("q5_choice").format({"n": SP811.integer(int(days))}), "note": ""})
+	out["picks"] = [{"id": "days", "question": line("q5_ask"), "choices": choices, "least": 1, "most": 1, "join": ""}]
+	out["send"] = {"job": "log", "text": line("q5_send"), "join": ""}
+
+
+## Readings and temperatures only: no slope, pH or order is worked out for the player.
+static func _drains_page(out: Dictionary) -> void:
+	out["lead"] = line("drains_lead").format({
+		"slope": SP811.number(float(_nine()["slope_mv_k"]), 4), "kelvin": SP811.number(float(_nine()["kelvin"]), 2),
+		"neutral": SP811.integer(int(_nine()["neutral_ph"])),
+	})
+	var choices: Array[Dictionary] = []
+	for id: String in DRAINS:
+		var drain: String = line("drain_" + id)
+		var temp: String = line("drains_temp").format({"c": SP811.integer(int(_drain(id)["c"]))})
+		out["rows"].append(_row(line("drains_row").format({"drain": drain}), "%s mV" % SP811.integer(int(_drain(id)["mv"])), temp))
+		choices.append({"id": id, "text": drain, "note": ""})
+	out["picks"] = [{"id": "drain", "question": line("drains_ask"), "choices": choices, "least": 1, "most": 1, "join": ""}]
+	out["send"] = {"job": "door", "text": line("drains_send"), "join": ""}
+
+
 # --- The host's commands ---------------------------------------------------------
 
 static func _list(state: Dictionary, job: String) -> Array:
@@ -888,6 +1025,16 @@ static func do_job(farm: Node, job: String, value: String, who: String) -> Strin
 			return _guess(farm, value)
 		"pour":
 			return _pour(farm)
+		"log":
+			return _log(farm, value)
+		"probe":
+			return _probe(farm, value)
+		"door":
+			return _door(farm, value)
+		"fan":
+			return _switch_off(farm)
+		"gate":
+			return _shut_gate(farm)
 	return _measure(farm, job, value)
 
 
@@ -901,6 +1048,10 @@ static func _shore_problem(farm: Node, job: String, value: String, who: String) 
 			bad_val = value != ""
 		"drop":
 			bad_val = not value in SQUARES
+		"probe":
+			bad_val = not value in DRAINS
+		"fan", "gate":
+			bad_val = value != ""
 		_:
 			bad_val = not value in STREAMS
 	if bad_val:
@@ -915,6 +1066,10 @@ static func _shore_problem(farm: Node, job: String, value: String, who: String) 
 			return line("drum_far") if at.distance_to(PuckerLook.DRUM_AT) > DRUM_M else ""
 		"line", "drop", "pour":
 			return line("sound_far") if at.distance_to(sound_at()) > SOUND_M else ""
+		"probe":
+			return line("pipe_far") if at.distance_to(PuckerLook.pipe_at(value)) > PIPE_M else ""
+		"fan", "gate":
+			return line("door_far") if at.distance_to(PuckerLook.DOORWAY_AT) > DOOR_M else ""
 	return line("stream_far") if at.distance_to(stream_at(value)) > STREAM_M else ""
 
 
@@ -1130,6 +1285,73 @@ static func _pour(farm: Node) -> String:
 	return ""
 
 
+static func _log(farm: Node, value: String) -> String:
+	var days: Array[String] = log_choices()
+	if not value in days:
+		return line("bad_value")
+	var miss: String = ["first", "second", ""][days.find(value)]
+	return _judged(farm, value == days[-1], "log", miss)
+
+
+static func _door(farm: Node, value: String) -> String:
+	if not value in DRAINS:
+		return line("bad_value")
+	var miss: String = {"4": "four", "7": "seven"}.get(value, "")
+	return _judged(farm, value == sourest_drain(), "door", miss)
+
+
+static func _probe(farm: Node, id: String) -> String:
+	var done: Array = farm.pucker_state.get("probes", []).duplicate()
+	if id in done:
+		return line("pipe_twice")
+	done.append(id)
+	if done.size() == DRAINS.size():
+		_reach(farm, "drains")
+	else:
+		farm.pucker_state["probes"] = done
+	_changed(farm)
+	return ""
+
+
+## B Shift answer for themselves once they have been met; before that nobody is named.
+static func _switch_off(farm: Node) -> String:
+	if farm.pucker_state.has("fan_off"):
+		return line("done_already")
+	farm.pucker_state["fan_off"] = true
+	if SticksCase.stage_of(farm) in ["met", "greeted"]:
+		farm.post_phone("AGGIE: " + line("say_fan_aggie"))
+		farm.post_phone("ODILE: " + line("say_fan_odile"))
+		farm.post_phone("WENDELL: " + line("say_fan_wendell").format(_done_words()))
+	else:
+		farm.post_phone(line("say_fan_unmet"))
+	_changed(farm)
+	return ""
+
+
+static func _shut_gate(farm: Node) -> String:
+	if not farm.pucker_state.has("fan_off"):
+		return line("fan_first")
+	_reach(farm, "q6")
+	_changed(farm)
+	return ""
+
+
+## The log and the door: the evening is checked for right and wrong alike, so a refusal never
+## tells which, and the clock moves only after the hint is there to be seen.
+static func _judged(farm: Node, right: bool, mark: String, miss: String) -> String:
+	var days: float = WRONG_HOURS / GameClock.HOURS_PER_DAY
+	if GameClock.waits_within(days):
+		return farm.NO_TIME_TONIGHT
+	if right:
+		_reach(farm, mark)
+	else:
+		farm.pucker_state["miss"] = miss
+	_changed(farm)
+	if not right:
+		GameClock.advance(days)
+	return ""
+
+
 ## A mark is reached: what only the one before it needed is dropped, the fish's home is kept,
 ## and Odile says so to all.
 static func _reach(farm: Node, mark: String, home: String = "") -> void:
@@ -1215,6 +1437,9 @@ static func problem(raw: Variant) -> String:
 		elif key is String and key == "weighed":
 			if mark != "q2" or typeof(dict["weighed"]) != TYPE_INT or int(dict["weighed"]) < int(dict["day"]) or int(dict["weighed"]) > MAX_DAY:
 				return "'pucker_state' has an invalid 'weighed'."
+		elif key is String and key == "fan_off":
+			if mark != "door" or typeof(dict["fan_off"]) != TYPE_BOOL or not dict["fan_off"]:
+				return "'pucker_state' has a wrong fan_off at '%s'." % mark
 		elif key is String and LISTS.has(key):
 			if mark != LISTS[key][0] or not _list_ok(dict[key], LISTS[key][1]):
 				return "'pucker_state' has wrong %s at '%s'." % [key, mark]
