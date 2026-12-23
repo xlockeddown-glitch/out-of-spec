@@ -209,9 +209,12 @@ func test_both_quests_play_through() -> String:
 		if GameClock.elapsed_days != now:
 			return "Right answers cost time."
 		var after: Dictionary = _save(gs)
+		# A quest that is done lifts its giver's mood, as every quest does; nobody else's here.
+		if (after["npc_moods"] as Dictionary).keys() != ["odile"]:
+			return "The quests changed the moods of %s." % [after["npc_moods"].keys()]
 		for key: String in after:
-			if not key in MAY_CHANGE + ["fish_log"] and after[key] != before.get(key):
-				return "The quests changed %s." % key
+			if not key in MAY_CHANGE + ["fish_log", "npc_moods"] and after[key] != before.get(key):
+				return "The quests changed %s from %s to %s." % [key, before.get(key), after[key]]
 		return "")
 
 
@@ -528,7 +531,10 @@ func test_the_shore_offers_only_what_is_left() -> String:
 		if not PuckerCase.use_at(gs, PuckerCase.ODILE_AT).is_empty() or not PuckerCase.use_at(gs, _spot("pan", "")).is_empty():
 			return "Something is offered by the chair or at the pan's place at q1."
 		var ready: State = _at("culprit")
-		if PuckerCase.use_at(ready, _spot("pan", "")).get("job") != "pan" or not PuckerCase.use_at(ready, _spot("flow", "rust")).is_empty():
+		# The pan's place reaches as far as the Rust, so there E is the pan too, never the bucket.
+		if PuckerCase.use_at(ready, _spot("pan", "")).get("job") != "pan" or PuckerCase.use_at(ready, _spot("flow", "rust")).get("job", "pan") != "pan":
+			return "At culprit the pan should be offered."
+		if not PuckerCase.use_at(ready, _spot("flow", "clean")).is_empty() or not PuckerCase.use_at(ready, _spot("flow", "middling")).is_empty():
 			return "At culprit only the pan should be offered."
 		ready.quest_state.erase(TEN)
 		return "" if PuckerCase.use_at(ready, _spot("pan", "")).is_empty() else "The pan is offered with no quest.")
