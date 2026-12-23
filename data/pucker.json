@@ -55,6 +55,7 @@
   "bench_far": "[PLACEHOLDER] Stand by Odile's chair to do that.",
   "bench_took": "[PLACEHOLDER] Not that. It took an hour, and nothing's used up. Try again.",
   "bench_pick": "[PLACEHOLDER] Pick one for each question first.",
+  "bench_again": "[PLACEHOLDER] Tried that. Press a card again first.",
   "bench_picked": "[PLACEHOLDER] {text} (picked)",
   "bench_readings": "[PLACEHOLDER] What you've got",
   "fished_title": "[PLACEHOLDER] Odile's pH meter",

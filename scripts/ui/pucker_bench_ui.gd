@@ -43,6 +43,8 @@ var _shown: String = ""
 ## The page the choices below belong to, and what is picked for each of its questions.
 var _page: String = ""
 var _chosen: Dictionary[String, Array] = {}
+## The last answer was tried and was wrong: a card or a drop comes before the next send.
+var _spent := false
 ## The jar page: the drops dripped so far live only here.
 var _jar_data: Dictionary = {}
 var _taps: int = 0
@@ -178,6 +180,7 @@ func _refresh() -> void:
 	var turned: bool = view.page != _page
 	if turned:
 		_page = view.page
+		_spent = false
 		_chosen.clear()
 		_taps = 0
 		_message.text = ""
@@ -186,7 +189,6 @@ func _refresh() -> void:
 	_title.text = PlayerText.glue(view.title)
 	var focused := get_viewport().gui_get_focus_owner()
 	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
-	var index := _stops.find(focused)
 	var scrolled: int = _side.scroll_vertical
 	_let_go()
 	_drop = null
@@ -202,10 +204,10 @@ func _refresh() -> void:
 	_readings(_half(page), view)
 	_questions(_half(page), view)
 	var target: Button = _close
-	if focused != _close and not _stops.is_empty():
-		# A new page starts at its first choice, which never answers it alone: a press meant for the
-		# page before must not land on the right one.
-		target = _stops[0 if turned else clampi(index, 0, _stops.size() - 1)]
+	if (turned or focused != _close) and not _stops.is_empty():
+		# A new page, or one that lost the pressed button, starts at its first choice, which never
+		# answers it alone: a press meant for another button must not land on one that sends.
+		target = _stops[0]
 	for button: Button in _stops:
 		if not turned and button.get_meta(&"station_key", "") == key:
 			target = button
@@ -385,6 +387,7 @@ func _drip() -> void:
 	if _busy or _closing:
 		return
 	_taps = mini(_taps + 1, roundi(float(_jar_data.most) / float(_jar_data.step)))
+	_spent = false
 	_message.text = ""
 	_show_jar()
 
@@ -393,6 +396,7 @@ func _fresh_jar() -> void:
 	if _busy or _closing:
 		return
 	_taps = 0
+	_spent = false
 	_message.text = ""
 	_show_jar()
 
@@ -402,7 +406,10 @@ func _end_jar() -> void:
 	if _busy or _closing or PuckerCase.view(GameState.pucker_state).page != _page:
 		return
 	_let_go()
-	_ask(FarmCommands.request.bind(&"pucker_do", [_jar_data.job, "%.1f" % _reading()]))
+	if _spent:
+		_message.text = PlayerText.glue(line("bench_again"))
+		return
+	_ask("end", FarmCommands.request.bind(&"pucker_do", [_jar_data.job, "%.1f" % _reading()]))
 
 
 func _hold() -> void:
@@ -467,6 +474,7 @@ func _pick(pick: Dictionary, id: String) -> void:
 	else:
 		now.append(id)
 	_chosen[pick.id] = now
+	_spent = false
 	_message.text = ""
 	_refresh()
 
@@ -486,10 +494,14 @@ func _send() -> void:
 			_message.text = PlayerText.glue(line("bench_pick"))
 			return
 		parts.append(str(pick.join).join(chosen))
-	_ask(FarmCommands.request.bind(&"pucker_do", [view.send.job, str(view.send.join).join(parts)]))
+	if _spent:
+		_message.text = PlayerText.glue(line("bench_again"))
+		return
+	_ask("send", FarmCommands.request.bind(&"pucker_do", [view.send.job, str(view.send.join).join(parts)]))
 
 
-func _ask(request: Callable) -> void:
+## `pressed` is the station_key of the button that asks.
+func _ask(pressed: String, request: Callable) -> void:
 	_busy = true
 	for button: Button in _stops:
 		button.disabled = button != _close
@@ -497,7 +509,13 @@ func _ask(request: Callable) -> void:
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
+	# A step taken while waiting went to Close: back to the button that asked.
+	for button: Button in _stops:
+		if button.get_meta(&"station_key", "") == pressed:
+			button.grab_focus()
 	var said: String = WellUI.said_by(answer)
+	# An answer that was taken and left the page was wrong: a second press must not pay again.
+	_spent = said == ""
 	if said == "" and GameState.pucker_state.has("miss") and PuckerCase.miss_costs_time(str(GameState.pucker_state["miss"])):
 		said = line("bench_took")  # the same mistake twice costs an hour twice, and says so twice
 	_message.text = PlayerText.glue(said)

@@ -16,7 +16,7 @@ const STREAM_M: float = 3.0
 const PAN_M: float = 4.0
 const DRUM_M: float = 4.0
 ## From a drain's pipe, and from the middle of the headwall's doorway.
-const PIPE_M: float = 2.0
+const PIPE_M: float = 2.6
 const DOOR_M: float = 2.0
 const SOUND_M: float = 3.0
 const SOUND_DEG: float = 20.0

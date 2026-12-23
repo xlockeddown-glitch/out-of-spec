@@ -1748,6 +1748,23 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 110, "phone": "[PLACEHOLDER] Half's in, and the lake's gone turquoise. The Commodore is pretending not to look." }
+    },
+    {
+      "id": "fan_nine", "kind": "story", "giver": "odile", "title": "Fan Nine", "scope": "farm",
+      "gates": { "lab_level": 34, "quest_done": "one_drop_at_a_time" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] The drum's eating twice the stone it did. Then twice that. Something upstairs is getting worse.",
+      "steps": [
+        { "id": "log", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, read the stone log and say how long a full hopper lasts now.",
+          "check": "state_is", "state": "pucker_stage", "is": ["log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "drains", "text": "[PLACEHOLDER] Go on foot to the stone headwall by the lake and measure all three old drains.",
+          "check": "state_is", "state": "pucker_stage", "is": ["drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "door", "text": "[PLACEHOLDER] At Odile's chair, say which drain is really the sourest.",
+          "check": "state_is", "state": "pucker_stage", "is": ["door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "q6", "text": "[PLACEHOLDER] At the headwall's open door, on foot, switch off Fan 9 and then shut the water gate.",
+          "check": "state_is", "state": "pucker_stage", "is": ["q6", "jars", "poured", "clear", "stocked", "q7"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 130, "phone": "[PLACEHOLDER] Fan's off and the water's back over the rock. The drum can eat like a normal drum again." }
     }
   ],
   "keepsakes": [
