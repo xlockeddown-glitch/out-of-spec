@@ -527,11 +527,19 @@ func test_two_cards_never_show_at_once_and_a_hail_waits_for_its_card() -> String
 			return "The second card must not take the screen from the first."
 		if not hub._hailed_people.get(first, false) or hub._hailed_people.get(second, false):
 			return "Only the one whose card showed has hailed: %s." % [hub._hailed_people]
+		# Out of hailing range, so only a card that was kept waiting can follow.
+		hub.walker.global_position = HullabalooTown.spot(Vector2(0.0, 28.0))
+		if hub.distance_to("Fizz") <= HullabalooHub.HAIL_M or hub.distance_to("Otto") <= HullabalooHub.HAIL_M:
+			return "This spot should be out of hailing range."
 		card._process(3.0)
-		hub._process(0.05)
-		if not card.visible or card._headline.text == words or not GameSettings.seen_slam_cards(me).has(second) \
-				or not hub._hailed_people.get(second, false):
+		if not card.visible or card._headline.text == words or not GameSettings.seen_slam_cards(me).has(second):
 			return "The second card should follow the first."
+		var stood: String = card._headline.text
+		card._process(3.0)
+		hub.walker.global_position = HullabalooTown.spot((HullabalooHub.FIZZ_AT + HullabalooHub.OTTO_AT) * 0.5)
+		hub._process(0.05)
+		if card.visible or not hub._hailed_people.get(second, false):
+			return "Nobody shows a card twice: %s." % stood
 		return "")
 
 
@@ -685,6 +693,13 @@ func test_pinned_stays_whichever_of_reply_and_state_comes_first() -> String:
 				await _sync("shelved")
 				if not _says(bench, "pinned") or _says(bench, "gone"):
 					return "Later news wiped Pinned: %s" % _conv_text(bench)
+				if not finds:
+					# A gadget found after the pinning still comes up on the page.
+					GameState.curios = CurioCase.with_carried({}, CurioCase.find(GameState.world_seed, 0, 0).curio, GameState.local_player_id)
+					GameState.curios_changed.emit()
+					await _frames(1)
+					if bench._boxes.is_empty() or not bench._boxes.has(bench._curio):
+						return "A new gadget should be picked after Pinned: %s" % _conv_text(bench)
 				return "")
 			if problem != "":
 				return "Finds %s, reply first %s: %s" % [finds, reply_first, problem]
