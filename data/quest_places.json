@@ -182,7 +182,8 @@
     "fan_nine": { "log": "odile", "drains": "pucker_shore", "door": "odile", "q6": "pucker_shore" },
     "going_up": { "door": "valles_pad", "weight": "valles_pad", "ride": "valles_pad", "told": "valles_pad" },
     "floor_by_floor": { "read": "valles_pad", "order": "valles_pad" },
-    "someone_stays_down": { "fetch": "valles_pad", "match": "valles_pad", "ports": "valles_pad", "sheet": "valles_pad" }
+    "someone_stays_down": { "fetch": "valles_pad", "match": "valles_pad", "ports": "valles_pad", "sheet": "valles_pad" },
+    "opening_day": { "jars": "odile", "poured": "pucker_shore", "clear": "odile", "stocked": "pucker_shore", "q7": "odile" }
   },
   "finds": {
     "masa_sticky_catch": { "catch": "The Cobalt Sentinel: where it sits is the hunt." },

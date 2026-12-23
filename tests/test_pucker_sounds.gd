@@ -45,18 +45,28 @@ func _root() -> Window:
 func _on_farm(stage: int, check: Callable) -> String:
 	var world: ClaimWorld = ClaimWorld.new()
 	var saved: Dictionary = world._saved()
+	var opened: bool = SaveGame.farm_open
+	var path: String = SaveGame.open_path
+	var scene: String = SaveGame.open_scene
 	var waits: bool = GameClock.morning_waits
 	GameState.pucker_state = { "mark": MARKS[stage], "day": 0 }
 	var farm: Node = await world._open_farm()
-	var sounds: PuckerSounds = farm._rover.get_parent().get_node_or_null("PuckerSounds")
+	var sounds: PuckerSounds
+	if is_instance_valid(farm) and farm.is_inside_tree():
+		sounds = farm._rover.get_parent().get_node_or_null("PuckerSounds")
 	var problem: Variant = "The farm has no PuckerSounds."
 	if sounds != null:
 		sounds.played.connect(func(sound: StringName) -> void: _heard.append(sound))
 		_step(sounds, 2.0)
 		_heard.clear()
-		problem = check.call(farm, sounds)
-	world._end_farm(farm)
+		problem = await check.call(farm, sounds)
+	if is_instance_valid(farm):
+		world._end_farm(farm)
+	FarmCommands.guest = false
 	world._put_back(saved)
+	SaveGame.farm_open = opened
+	SaveGame.open_path = path
+	SaveGame.open_scene = scene
 	GameClock.morning_waits = waits
 	return problem if problem is String else "The check did not finish."
 
@@ -245,6 +255,65 @@ func test_the_whistle_greets_only_a_lake_that_heals_nearby() -> String:
 			if heard != Array(row[2], TYPE_STRING_NAME, &"", null):
 				return "%s was heard as %s" % [act, heard]
 		return "")
+
+
+func test_guest_hears_one_whistle_for_a_whole_farm_update() -> String:
+	return await _on_farm(6, func(farm: Node, sounds: PuckerSounds) -> String:
+		_put(farm, PuckerLook.HUT_AT)
+		_set_stage(7)
+		var bytes: PackedByteArray = FarmSync.capture()
+		_set_stage(6)
+		FarmCommands.guest = true
+		for first: bool in [true, false]:
+			var problem: String = FarmSync.update(bytes)
+			if problem != "" or GameState.pucker_stage != "q7" or sounds._wanted.has(&"whistle") != first:
+				return "Whole farm update (first = %s) asked for %s: %s." % [first, sounds._wanted, problem]
+			# Pass the cooldown before the duplicate, so it cannot hide a second whistle.
+			_step(sounds, 6.0)
+			if _heard != [&"whistle"]:
+				return "The guest heard %s." % [_heard]
+		return "")
+
+
+func test_pause_and_the_dome_during_the_whistle() -> String:
+	var blocked: bool = RoverController.input_blocked
+	var problem: String = await _on_farm(6, func(farm: Node, sounds: PuckerSounds) -> String:
+		_put(farm, PuckerLook.HUT_AT)
+		_step(sounds, 1.0)
+		_reach(7)
+		sounds._process(0.01)
+		var voice: AudioStreamPlayer = sounds._voices[0]
+		if _heard != [&"whistle"] or not voice.playing:
+			return "No live whistle to pause."
+		var tree := farm.get_tree()
+		var paused: bool = tree.paused
+		tree.paused = true
+		var held: bool = voice.stream_paused
+		tree.paused = paused
+		sounds._process(0.01)
+		if not held or _heard != [&"whistle"] or not voice.playing:
+			return "Pausing lost or restarted the whistle."
+		# Leave the farm while it is playing. Inspect its players before freeing the old scene.
+		_root().remove_child(farm)
+		var dome: Node = (load(SceneSwitcher.DOME_SCENE) as PackedScene).instantiate()
+		_root().add_child(dome)
+		var left: bool = not _playing(sounds).is_empty() or sounds._voices.any(func(player: AudioStreamPlayer) -> bool: return player.playing)
+		farm.free()
+		dome.free()
+		if left:
+			return "A lake sound kept playing in the dome."
+		var world: ClaimWorld = ClaimWorld.new()
+		var back: Node = await world._open_farm()
+		if not is_instance_valid(back) or not back.is_inside_tree():
+			return "The return to the farm failed."
+		_put(back, PuckerLook.HUT_AT)
+		var fresh: PuckerSounds = back._rover.get_parent().get_node("PuckerSounds")
+		fresh.played.connect(func(sound: StringName) -> void: _heard.append(sound))
+		_step(fresh, 6.0)
+		world._end_farm(back)
+		return "" if _heard == [&"whistle"] else "Returning restarted the whistle: %s." % [_heard])
+	RoverController.input_blocked = blocked
+	return problem
 
 
 func test_a_load_and_the_first_sync_are_silent() -> String:

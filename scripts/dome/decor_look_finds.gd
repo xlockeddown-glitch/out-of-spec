@@ -11,6 +11,7 @@ const HEIGHTS: Dictionary = {
 	"decor_bunk_lamp": 0.62, "decor_crew_photo": 0.56, "decor_seed_tray": 0.5, "decor_mission_plaque": 0.62,
 	"decor_basalt_vase": 0.66, "decor_crate_lamp": 0.86, "decor_gauge_block_set": 0.86, "decor_old_plaque": 0.5,
 	"decor_old_standard": 1.16, "decor_silk_spool": 0.8, "decor_silk_throw": 0.06, "decor_steam_gauge_art": 0.87,
+	"decor_lifeguard_chair": 1.65,
 	"decor_vent_lamp": 0.5, "decor_quest_banner": 1.23, "decor_quest_case": 1.0, "decor_quest_clock": 0.6,
 	"decor_plant_cactus": 0.95, "decor_plant_vine": 1.06, "decor_stone_hearth": 1.09, "decor_crystal_arch": 2.03,
 	"decor_silk_canopy": 1.95, "decor_master_mosaic": 1.2,
@@ -63,6 +64,8 @@ static func build(piece_id: String, root: Node3D, shapes: DecorLook.Shapes, _ext
 			_steam_gauges(shapes)
 		"decor_vent_lamp":
 			_vent_lamp(shapes)
+		"decor_lifeguard_chair":
+			_lifeguard_chair(shapes)
 		"decor_quest_banner":
 			_banner(shapes)
 		"decor_quest_case":
@@ -374,6 +377,23 @@ static func _vent_lamp(shapes: DecorLook.Shapes) -> void:
 	for x: float in [-0.265, 0.265]:
 		for y: float in [-0.215, 0.215]:
 			shapes.rod(Vector3(x, y, 0.063), 0.018, 0.014, STEEL, FACING)
+
+
+## Two steps up to a slatted seat. The back posts run all the way down to the floor.
+static func _lifeguard_chair(shapes: DecorLook.Shapes) -> void:
+	var white := Color("#FAF7EF")
+	for x: float in [-0.26, 0.26]:
+		shapes.box(Vector3(x, 0.825, -0.26), Vector3(0.055, 1.65, 0.055), white)
+		shapes.box(Vector3(x, 0.645, 0.17), Vector3(0.055, 1.29, 0.055), white)
+		shapes.box(Vector3(x, 1.31, -0.03), Vector3(0.09, 0.06, 0.55), white)
+		shapes.box(Vector3(x, 0.44, -0.045), Vector3(0.043, 0.06, 0.44), SILK_SHADE)
+		shapes.box(Vector3(x, 1.02, -0.045), Vector3(0.046, 0.08, 0.45), SILK_SHADE)
+	for y: float in [0.35, 0.7]:
+		shapes.box(Vector3(0, y, 0.24), Vector3(0.61, 0.055, 0.15), white)
+	for slat: int in 4:
+		shapes.box(Vector3(0, 1.08, -0.18 + slat * 0.09), Vector3(0.59, 0.05, 0.08), white)
+	shapes.box(Vector3(0, 1.42, -0.25), Vector3(0.54, 0.085, 0.045), white)
+	shapes.box(Vector3(0, 1.565, -0.24), Vector3(0.6, 0.13, 0.065), Color("#B63539"))
 
 
 ## A dome under two moons, on cloth with two tails.

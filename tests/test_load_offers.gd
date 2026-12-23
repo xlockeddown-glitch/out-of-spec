@@ -146,6 +146,13 @@ static func _before_someone(farm: Node) -> void:
 	farm.elevator_state.merge({ "stage": "ordered", "weights": ElevatorCase.WEIGHT_RIGHT }, true)
 
 
+static func _before_opening(farm: Node) -> void:
+	_before_fan(farm)
+	farm.lab_xp = farm.xp_for_level(40)
+	_done(farm, "fan_nine")
+	farm.pucker_state = {"mark": "q6", "day": 1}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -182,6 +189,7 @@ func _cases() -> Array:
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],
+		["opening_day", _before_opening, "pucker_stage", "q6"],
 	]
 
 
