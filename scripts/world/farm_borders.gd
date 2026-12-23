@@ -12,8 +12,8 @@ const BORDER_SALT: int = 504
 const LOOK_M: int = 4
 ## [PLACEHOLDER] How many in a hundred of those places have a group of stones, and a drift.
 const PLACES: int = 2
-const GROUPS: int = 48
-const DRIFTS: int = 60
+const GROUPS: int = 42
+const DRIFTS: int = 44
 ## [PLACEHOLDER] Half widths of a group's first stone, of its others and of the small loose ones.
 const FIRST_M := Vector2(0.48, 0.85)
 const OTHER_M := Vector2(0.18, 0.42)
@@ -239,7 +239,7 @@ static func _over(at: Vector2) -> Vector2:
 
 
 static func _stone(out: Array[Dictionary], taken: Taken, dice: RandomNumberGenerator, at: Vector2, half: float) -> bool:
-	if not taken.has_room(at, half) or not taken.cell_open(Vector2i(at.floor())):
+	if not taken.has_room(at, half) or not taken.cell_open(Terrain.cell_at(at)):
 		return false
 	var kind: StringName = BiomeData.biome_at(at)
 	# On the border one in two is the other side's kind, and fewer further in.

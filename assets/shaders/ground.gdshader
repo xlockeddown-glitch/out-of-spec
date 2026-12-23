@@ -73,7 +73,7 @@ uniform float sun_height = 1.0;
 // comes back from the ground. No lamp reaches there, so red ground was black.
 uniform float night = 0.0;
 uniform vec3 night_sky = vec3(0.26, 0.34, 0.74);
-uniform float night_lift = 0.135;
+uniform float night_lift = 0.115;
 // [PLACEHOLDER] How far one biome's ground stands over the next: Badlands, frost, farm, basalt, landing, lab.
 const float STEP_BY[6] = { 0.0, 0.22, 0.16, 0.10, 0.18, 0.14 };
 

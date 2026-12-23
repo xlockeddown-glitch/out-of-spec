@@ -96,7 +96,7 @@ static func _reserved_problem(world_seed: int, borders: FarmBorders, outer: Oute
 			return "A border piece at %s stands at the old glass house" % at
 		if maxf(absf(at.x), absf(at.y)) + half > Terrain.HALF_M:
 			return "A border piece at %s reaches past the land" % at
-		if not (piece["cells"] as Array).has(Vector2i(at.floor())):
+		if not (piece["cells"] as Array).has(Terrain.cell_at(at)):
 			return "The piece at %s does not count its own cell" % at
 		for cell: Vector2i in piece["cells"]:
 			if kept.has(cell) or ore.has(cell) or BiomeData.is_road_cell(cell) or BiomeMarkers.is_blocked_cell(cell):
@@ -123,8 +123,8 @@ func test_pieces_go_when_their_ground_is_used() -> String:
 	for list: Array[Dictionary] in [borders.stones, borders.drifts]:
 		var cell := Vector2i.MAX
 		for piece: Dictionary in list:
-			if borders.shown_on(Vector2i((piece["at"] as Vector2).floor())) > 0:
-				cell = Vector2i((piece["at"] as Vector2).floor())
+			if borders.shown_on(Terrain.cell_at(piece["at"])) > 0:
+				cell = Terrain.cell_at(piece["at"])
 				break
 		if cell == Vector2i.MAX:
 			problem = "No border piece is shown at all"

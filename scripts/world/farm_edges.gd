@@ -33,7 +33,7 @@ const LEAN: float = 0.16
 const EDGE_CLEAR_M: float = 0.25
 ## [PLACEHOLDER] Each biome's rock, unlike the ground it lies on, and how tall it stands for its width.
 const ROCKS: Dictionary[StringName, Color] = {&"farm": Color("#a08d7c"), &"badlands": Color("#9a7480"), &"frost_flats": Color("#6f86b8"),
-	&"basalt_ridge": Color("#4c4660"), &"landing_field": Color("#8c6a72"), &"lab_quarter": Color("#8a6a6c")}
+	&"basalt_ridge": Color("#4c4660"), &"landing_field": Color("#7f6a7c"), &"lab_quarter": Color("#8a6a6c")}
 const TALL: Dictionary[StringName, float] = {&"farm": 0.85, &"badlands": 1.0, &"frost_flats": 0.8, &"basalt_ridge": 1.25, &"landing_field": 0.8, &"lab_quarter": 0.9}
 ## A boulder this near another biome may be of that one's kind.
 const KIND_MIX_M: float = 7.0
