@@ -29,6 +29,9 @@ const SHIRT := Color("#eeddb9")
 const QUILL_COAT := Color("#2f3d6b")
 const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
+const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting"]
+const STRIDE_M := 0.05
+const STRIDE_TURN := 0.42
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
 const CAMPERS := {
@@ -138,15 +141,34 @@ func advance(delta: float) -> void:
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
+		if _modelled and npc_id in STRIDERS:  # Slice 465: round thighs swing from the hip instead.
+			_legs[i].position.z = side * front * STRIDE_M
+			_legs[i].rotation.x = -side * front * STRIDE_TURN
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
 	if CAMPERS.has(npc_id):
 		StoryPeople.pose(npc_id, _arms, _legs, front, reach, spread, _time)
 	if npc_id == "rill":
 		# The bent arm keeps the clipboard against the chest.
 		_arms[0].rotation = Vector3(-0.05 * front, 0, 0)
+		if _modelled:  # The other hand stays on the hose, unless there is something to cheer about.
+			_arms[1].rotation = Vector3(0.75, 0, 0.3) if spread > 1.0 else Vector3(clampf(reach, -0.1, 0.12) + front * 0.08, 0, 0)
 	if _knitting:  # Slice 462: both hands stay on the needles, whatever she thinks of you.
 		for i: int in 2:
-			_arms[i].rotation = Vector3(0.85 + 0.07 * sin(_time * 5.0 + i * PI), 0, -SIDES[i] * 0.42)
+			var click: float = 0.07 * sin(_time * 5.0 + i * PI)
+			# Slice 465: the modelled hands are already folded in front of her, round the needles.
+			_arms[i].rotation = Vector3(click * 0.4, 0, 0) if _modelled else Vector3(0.85 + click, 0, -SIDES[i] * 0.42)
+	elif npc_id == "nana" and _modelled:
+		# Folded hands open to either side; a cheer goes up in front of her.
+		for i: int in 2:
+			var swing: float = SIDES[i] * front * 0.12
+			_arms[i].rotation = Vector3(0.95, 0, SIDES[i] * 0.45) if spread > 1.0 else Vector3(clampf(reach, 0.0, 0.3) + swing, 0, SIDES[i] * (spread - 0.04) * 0.5)
+	if npc_id == "tibby" and _modelled:
+		# The modelled arm is already up with the cup: a toast, never a cup in her own face.
+		_arms[0].rotation = Vector3(minf(reach, 0.4) + _arms[0].rotation.x - reach, 0, -minf(spread, 0.7))
+	if npc_id == "bunting" and _modelled:
+		# The open arm greets already; the horn only lifts, and never swings into her chin.
+		_arms[0].rotation = Vector3(clampf(reach, -0.1, 0.3) + front * 0.1, 0, -minf(spread - 0.04, 0.4))
+		_arms[1].rotation = Vector3(0.4 if spread > 1.0 else clampf(reach, -0.3, 0.2) - front * 0.06, 0, 0.12 if spread > 1.0 else 0.0)
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
@@ -249,6 +271,8 @@ func _build() -> void:
 		_hip_m = CastArt.build(npc_id, _body, _upper, _head, _arms, _legs)
 		_modelled = true
 		_cup = _arms[0].get_node_or_null("Teacup")
+		if _upper.has_node("Knitting"):
+			_upper.get_node("Knitting").hide()  # until knit()
 		return
 	if npc_id == "nana":  # slice 462: round all over in the cute look, so she is built apart.
 		_nana()
@@ -693,6 +717,10 @@ func knit() -> void:
 	if _upper == null or _knitting:
 		return
 	_knitting = true
+	if _modelled:
+		_upper.get_node("Knitting").show()
+		advance(0.0)
+		return
 	var work := _joint(_upper, "Knitting", Vector3(0, 0.35, -2.5))
 	for side: float in SIDES:
 		_box(work, Vector3(side * 0.6, 0.35, 0), Vector3(0.12, 1.9, 0.12), BRASS).rotation.z = side * 0.95

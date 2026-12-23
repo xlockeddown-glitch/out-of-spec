@@ -48,9 +48,10 @@ static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: A
 ## Opens or shuts the eyes for this moment of `time`.
 static func blink(head: Node3D, time: float) -> void:
 	var shut: MeshInstance3D = head.get_node_or_null("EyesShut")
-	if shut != null:
+	var eyes: MeshInstance3D = head.get_node_or_null("Eyes")
+	if shut != null and eyes != null:
 		shut.visible = fmod(time, BLINK_EVERY_S) > BLINK_EVERY_S - BLINK_S
-		(head.get_node("Eyes") as MeshInstance3D).visible = not shut.visible
+		eyes.visible = not shut.visible
 
 
 static func _at(parts: Dictionary, part_name: String) -> Vector3:
@@ -72,7 +73,11 @@ static func _read(id: String) -> Dictionary:
 		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 			var piece := node as MeshInstance3D
 			for surface: int in piece.mesh.get_surface_count():
-				OperatorArt.edged(piece.mesh.surface_get_material(surface) as StandardMaterial3D)
+				var finish := piece.mesh.surface_get_material(surface) as StandardMaterial3D
+				if (piece.mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
+					finish.vertex_color_use_as_albedo = true
+					finish.vertex_color_is_srgb = true
+				OperatorArt.edged(finish)
 			found[String(piece.name)] = {"mesh": piece.mesh, "at": piece.position}
 		model.free()
 		_parts[id] = found
