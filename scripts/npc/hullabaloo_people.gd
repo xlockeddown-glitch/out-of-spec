@@ -118,7 +118,7 @@ static func _attach(parent: Node3D, part: String, mesh: ArrayMesh) -> MeshInstan
 
 ## Pru's plum bob, sea-green smock and the ruler she takes everywhere.
 static func _pru(body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> void:
-	var skin := Color("#be795d")
+	var skin := Color("#BE795D")
 	var plum := Color("#512f54")
 	var green := Color("#358f84")
 	body.position.y = 0.9 * StoryClay.UNIT_M

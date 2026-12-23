@@ -62,18 +62,17 @@ func _ready() -> void:
 	_blocked_before = RoverController.input_blocked
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
-	var shade := _shade
-	shade.color = Color(0.05, 0.05, 0.1, 0.68)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
-	add_child(shade)
+	_shade.color = Color(0.05, 0.05, 0.1, 0.68)
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade.add_to_group(QuestsUI.MODAL_GROUP)
+	_shade.theme = ScopeTheme.theme()
+	add_child(_shade)
 	var style := PlanBoardUI._panel_style()
 	style.bg_color = Color("#232937")
 	style.border_color = ScopeTheme.ENAMEL_LIP
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
-	shade.add_child(_panel)
+	_shade.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	_panel.add_child(column)
@@ -366,6 +365,9 @@ func _ask(request: Callable) -> void:
 	var said: String = WellUI.said_by(answer)
 	if answer is Dictionary and answer.has("text"):
 		said = str(answer["text"])
+	# The confession and the edition are already printed in the new panel.
+	if answer is Dictionary and answer.get("right", false) and (_part.get("written", false) or _shown in ["honest_hour", "chosen"]):
+		said = ""
 	_message.text = PlayerText.glue(said)
 	if _part != GameState.hullabaloo_state.get(KnobCase.KEY, {}) or (answer is Dictionary and (answer.get("refused", false) or answer.get("right", false))):
 		_refresh()

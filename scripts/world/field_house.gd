@@ -38,7 +38,8 @@ func build(town: HullabalooTown, house: Node3D) -> void:
 
 
 func _angle(pos: int) -> float:
-	return lerpf(-PI * 0.75, PI * 0.75, (pos - 1) / (KnobCase.num("positions") - 1))
+	# The face is tipped toward the camera. Match the arc on the meter screen.
+	return PI - lerpf(-PI * 0.75, PI * 0.75, (pos - 1) / (KnobCase.num("positions") - 1))
 
 
 func banner(flag: MeshInstance3D, ink: Color) -> void:

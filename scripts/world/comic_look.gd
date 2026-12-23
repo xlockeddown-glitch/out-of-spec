@@ -34,7 +34,9 @@ const LEAVE_S: float = 0.4
 var _camera: Camera3D
 var _scope: Node
 ## The things given a line now, and the overlay each had before.
-var _rimmed: Dictionary[GeometryInstance3D, Material] = {}
+# A node can disappear during a fade. Untyped keys let the validity check
+# below skip it and still restore the overlays of the remaining nodes.
+var _rimmed: Dictionary = {}
 var _rims: Array[ShaderMaterial] = []
 var _ink := ShaderMaterial.new()
 var _amount: float = 1.0
