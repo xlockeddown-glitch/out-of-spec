@@ -146,7 +146,11 @@ static func _first_clear(world_seed: int, slot: int, attempt: int, blockers: Dic
 	var kind: int = slot >> 4
 	var centre: Vector2 = BiomeData.centre(&"frost_flats")
 	var ticks: int = maxi(1, floori(BiomeData.reach(&"frost_flats") * 4.0))
-	while attempt < TRIES_PER_FEATURE:
+	# A displaced feature has to fit around the entire finished layout, including
+	# the Zero Stone. Keep the original draw unchanged and search farther only
+	# when moving a feature off the Quiet House (e.g. the pool on seed 2043).
+	var limit: int = TRIES_PER_FEATURE * (4 if off_the_house else 1)
+	while attempt < limit:
 		var hash_x: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT)
 		var hash_z: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 1)
 		var roll: int = SurfaceScatter.cell_hash(world_seed, slot, attempt, LAYOUT_SALT + 2)
