@@ -13,12 +13,12 @@
       "price_scale": 1.0,
       "lines": [
         "Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
-        "Money back guaranteed! Whose money, I never said.",
-        "A free sample is a guarantee of a sample. I stand right behind that. Well behind it.",
+        "Satisfaction guaranteed! I'm satisfied with every single one!",
+        "This one does EVERYTHING! It says so right here! I wrote it myself, so I know it's true!",
         "Everything on this table has been loved by somebody, for up to thirty days!"
       ],
       "friend_lines": [
-        "There you are! I put one aside for you! I don't know what it does, but the box is GORGEOUS!",
+        "There you are! You have to see this one! I don't know what it does, but the box is GORGEOUS!",
         "Friends get the small print read out loud! There isn't any today. I ran out of small.",
         "You're the only customer who comes back to say how it went. I've started looking forward to it."
       ]
@@ -126,7 +126,7 @@
         "two_berry_trifle": "LAYERS! It's a box you can eat! Who did your packaging?",
         "squash_slices": "Pre-sliced! That's a feature! I'd have put that on the front!"
       },
-      "neutral": "Hot food! No assembly! I'd give it five stars, and I draw a very good star!",
+      "neutral": "Lunch! No assembly required! I'd give it five stars, and I draw a very good star!",
       "disliked": {
         "thin_air_broth": "Now with less! I say that on boxes all the time. I never thought about eating it."
       }
