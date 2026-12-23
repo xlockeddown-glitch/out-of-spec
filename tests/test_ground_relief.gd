@@ -111,7 +111,8 @@ func test_walls_are_marked_and_hills_are_not() -> String:
 	# The one place with steep sides of its own.
 	var hollow := Rect2i(54, -4, 22, 18)
 	# The pucker lake's rim and the raised banks of its three grooves are steep on purpose too.
-	# Only the land it changes is left out (its pads change none beyond that), with the points
+	# Only that land is left out (the west pad's edge eases out a little further, too gently to
+	# be a wall), with the points
 	# right beside it, as a wall mark is worked out from the four points round it.
 	var bowl: Callable = func(at: Vector2) -> bool:
 		return [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].any(func(side: Vector2) -> bool:
