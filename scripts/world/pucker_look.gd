@@ -54,6 +54,8 @@ const REFUGE_AT := Vector2(83.2, -92.0)
 ## The Drip, the end of an old drain: the other home the fish can have, over deep water.
 const DRIP_AT := Vector2(84.8, -95.2)
 const DRIP_M: float = 0.9
+## The two faces are 6 cm above and below the surface, clear of the shine and float ropes.
+const POOL_DEPTH_M: float = 0.12
 ## Pickle Cove's wall of stones runs this far out from the pool, on the lake side.
 const REFUGE_WALL_M: float = 1.85
 const REFUGE_STONE := Color("#8d8479")
@@ -1251,7 +1253,7 @@ class View extends Node3D:
 	var _lamp_to: float = 0.0
 	## How much of the change is done, 0 to 1.
 	var _blend: float = 1.0
-	## A change from red to turquoise goes by way of white: 0 not this one, 1 on the way there, 2 from there.
+	## A change from amber to turquoise goes by way of white: 0 not this one, 1 on the way there, 2 from there.
 	var _white: int = 0
 	var _swim_s: float = 0.0
 	var _look_left_s: float = 0.0
@@ -1663,7 +1665,7 @@ class View extends Node3D:
 	## Pickle Cove, kept sour for the fish that need it: still red, inside its own closed string of
 	## floats, with a low wall of stones on the lake side and a gap in it for the dace.
 	func _add_refuge(holder: Node3D) -> void:
-		var shape: Mesh = TunnelLook.cylinder(REFUGE_M, 0.1) if soft_look else TunnelLook.box(Vector3(REFUGE_M * 1.8, 0.1, REFUGE_M * 1.8))
+		var shape: Mesh = TunnelLook.cylinder(REFUGE_M, POOL_DEPTH_M) if soft_look else TunnelLook.box(Vector3(REFUGE_M * 1.8, POOL_DEPTH_M, REFUGE_M * 1.8))
 		_red_pool(holder, REFUGE_AT, shape, Color(0.86, 0.16, 0.08, 0.85), 0.9)
 		var pieces: Array[Array] = []
 		for i: int in REFUGE_FLOATS:
@@ -1680,7 +1682,7 @@ class View extends Node3D:
 		for side: float in [-1.0, 1.0]:
 			for i: int in 6:
 				var way: float = side * deg_to_rad(16.0 + 12.0 * i)
-				var place := Vector3(cos(way) * REFUGE_WALL_M, 0.02, sin(way) * REFUGE_WALL_M)
+				var place := Vector3(cos(way) * REFUGE_WALL_M, 0.04, sin(way) * REFUGE_WALL_M)
 				stones.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.36, 0.3 if i % 2 == 0 else 0.38, 0.36), -way),
 					REFUGE_STONE if i % 3 == 0 else REFUGE_STONE_DARK])
 		_pipe(stones, REFUGE_AT, REFUGE_M)
@@ -1692,24 +1694,24 @@ class View extends Node3D:
 	## The Drip: a round red pool, dim under half a stone roof on short pillars, with algae that glows.
 	## The roof covers only the far half, so the pool is seen from the shore.
 	func _add_refuge_drip(holder: Node3D) -> void:
-		_red_pool(holder, DRIP_AT, TunnelLook.cylinder(DRIP_M, 0.1), Color(0.55, 0.09, 0.05, 0.9), 0.3)
+		_red_pool(holder, DRIP_AT, TunnelLook.cylinder(DRIP_M, POOL_DEPTH_M), Color(0.55, 0.09, 0.05, 0.9), 0.3)
 		var stones: Array[Array] = []
-		for x: float in [-0.95, 0.95]:
-			for z: float in [-0.25, -0.95]:
+		for x: float in [-0.8, 0.8]:
+			for z: float in [0.25, 0.85]:
 				stones.append([PuckerLook._rod(soft_look, 0.22, 1.35), PuckerLook._at(Vector3(x, 0.175, z)), REFUGE_STONE_DARK])
-		var roof: Vector3 = Vector3(2.5, 0.34, 1.35) if soft_look else Vector3(2.2, 0.14, 1.05)
-		stones.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(0.0, 0.88, -0.6), roof), REFUGE_STONE])
+		var roof: Vector3 = Vector3(2.32, 0.34, 1.3) if soft_look else Vector3(2.1, 0.14, 1.05)
+		stones.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(0.0, 0.88, 0.55), roof), REFUGE_STONE])
 		_pipe(stones, DRIP_AT, DRIP_M)
 		var built: MeshInstance3D = PuckerLook._joined(stones)
 		built.name = "DripRoof"
 		_raise_mesh(holder, built, PuckerLook.on_water(DRIP_AT))
 		var algae: Array[Array] = []
 		# On the pillars at the water line, and hanging from the roof's near edge.
-		for place: Vector3 in [Vector3(-0.95, 0.15, -0.25), Vector3(0.95, 0.15, -0.25)]:
+		for place: Vector3 in [Vector3(-0.8, 0.15, 0.25), Vector3(0.8, 0.15, 0.25)]:
 			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.3, 0.1, 0.3)), ALGAE])
-		for place: Vector3 in [Vector3(-0.55, 0.76, -0.12), Vector3(0.15, 0.76, -0.1), Vector3(0.7, 0.76, -0.14)]:
+		for place: Vector3 in [Vector3(-0.55, 0.76, 0.1), Vector3(0.15, 0.76, 0.04), Vector3(0.7, 0.76, 0.12)]:
 			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.2, 0.14, 0.14)), ALGAE])
-		for deg: float in [20.0, 60.0, 115.0]:
+		for deg: float in [-20.0, -60.0, -115.0]:
 			var off: Vector2 = Vector2.from_angle(deg_to_rad(deg)) * (DRIP_M + 0.12)
 			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(off.x, 0.13, off.y), Vector3(0.26, 0.1, 0.2), -deg_to_rad(deg)), ALGAE])
 		var green: MeshInstance3D = PuckerLook._joined(algae)
@@ -1732,7 +1734,7 @@ class View extends Node3D:
 		pool.mesh = shape
 		pool.material_override = glow
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_raise_mesh(holder, pool, PuckerLook.on_water(at, 0.012))
+		_raise_mesh(holder, pool, PuckerLook.on_water(at))
 
 
 	## A thin pipe from the Rust Trickle's mouth to a pool's edge, added to the pieces round `home`.
@@ -1778,7 +1780,7 @@ class View extends Node3D:
 	func _add_umbrellas(holder: Node3D) -> void:
 		for i: int in UMBRELLAS_AT.size():
 			# The mat and the towel are level, so they lie over the highest ground under them.
-			var at := Vector3(UMBRELLAS_AT[i].x, PuckerLook._high_ground(UMBRELLAS_AT[i], 1.0) + 0.02, UMBRELLAS_AT[i].y)
+			var at := Vector3(UMBRELLAS_AT[i].x, PuckerLook._high_ground(UMBRELLAS_AT[i], PuckerProps.SIZES["umbrella"].x * 0.5) + 0.02, UMBRELLAS_AT[i].y)
 			_raise(holder, "umbrella", at, PI, Vector3(0.3, 2.0, 0.3)).colors = i
 
 
@@ -1809,6 +1811,11 @@ class View extends Node3D:
 		var prop: PuckerProps = spot.get_child(0) as PuckerProps if spot.get_child_count() > 0 else null
 		if prop != null:
 			prop.running = true
+
+
+	func moor_raft() -> void:
+		if _raft_s >= 0.0:
+			_tick_raft(RAFT_DROP_S)
 
 
 	func _tick_raft(delta: float) -> void:

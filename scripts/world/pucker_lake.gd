@@ -302,6 +302,8 @@ func _on_farm_loaded() -> void:
 	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
 	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
 	if view != null:
+		# A reload in the middle of a trip also puts the raft straight back at its mooring.
+		view.call("moor_raft")
 		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), false, PuckerCase.features(GameState.pucker_state))
 
 

@@ -302,21 +302,176 @@ func test_shore_stays_open() -> String:
 		var view: PuckerLook.View = _view(root, cute)
 		for stage: int in 8:
 			view.set_stage(stage, false)
-			var solids: Array = root.find_children("*", "CollisionShape3D", true, false).filter(func(node: Node) -> bool:
-				return node.get_parent() is StaticBody3D and (node as CollisionShape3D).shape is BoxShape3D)
-			if solids.size() < 5:
-				return "the beach is not solid."
-			for turn: int in 180:
-				var way: Vector2 = Vector2.from_angle(TAU * turn / 180.0)
-				var at: Vector2 = PuckerLake.CENTER + PuckerLake.RADII * way + (way / PuckerLake.RADII).normalized() * 0.6
-				if Terrain.is_deep(at):
-					return "the shore is under water at %s." % at
-				for node: CollisionShape3D in solids:
-					var here: Vector3 = node.global_transform.affine_inverse() * Vector3(at.x, node.global_position.y, at.y)
-					var half: Vector3 = (node.shape as BoxShape3D).size * 0.5
-					if Vector2(maxf(absf(here.x) - half.x, 0.0), maxf(absf(here.z) - half.z, 0.0)).length() < 0.35:
-						return "stage %d: %s is in the way at %s." % [stage, node.get_parent().get_parent().name, at]
+			var why: String = _shore_blocked(root)
+			if why != "":
+				return "stage %d: %s" % [stage, why]
 		return "")
+
+
+## "" when somebody can walk all the way round what stands under `root`.
+func _shore_blocked(root: Node3D) -> String:
+	var solids: Array = root.find_children("*", "CollisionShape3D", true, false).filter(func(node: Node) -> bool:
+		return node.get_parent() is StaticBody3D and (node as CollisionShape3D).shape is BoxShape3D)
+	if solids.size() < 5:
+		return "the beach is not solid."
+	for turn: int in 180:
+		var way: Vector2 = Vector2.from_angle(TAU * turn / 180.0)
+		var at: Vector2 = PuckerLake.CENTER + PuckerLake.RADII * way + (way / PuckerLake.RADII).normalized() * 0.6
+		if Terrain.is_deep(at):
+			return "the shore is under water at %s." % at
+		for node: CollisionShape3D in solids:
+			var here: Vector3 = node.global_transform.affine_inverse() * Vector3(at.x, node.global_position.y, at.y)
+			var half: Vector3 = (node.shape as BoxShape3D).size * 0.5
+			if Vector2(maxf(absf(here.x) - half.x, 0.0), maxf(absf(here.z) - half.z, 0.0)).length() < 0.35:
+				return "%s is in the way at %s." % [node.get_parent().get_parent().name, at]
+	return ""
+
+
+## The fish's home drawn on the lake: "cove", "drip", "both" or "".
+func _home_drawn(view: PuckerLook.View) -> String:
+	var cove: bool = view._features.has("refuge") and (view._features["refuge"] as Node).get_node_or_null("RefugeWall") != null
+	var drip: bool = view._features.has("refuge_drip") and (view._features["refuge_drip"] as Node).get_node_or_null("DripRoof") != null
+	if cove and drip:
+		return "both"
+	return "cove" if cove else ("drip" if drip else "")
+
+
+## Check the actual meshes, including the part of the pool over deep water. The strip of
+## pipe extends back to the mouth. Only the masonry needs the deep-water barrier.
+func _check_home(view: PuckerLook.View, home: String) -> String:
+	var drip: bool = home == "drip"
+	var holder: Node3D = view._features["refuge_drip" if drip else "refuge"]
+	var pool := holder.get_node("RefugePool") as MeshInstance3D
+	var top: float = pool.position.y + pool.mesh.get_aabb().end.y - PuckerLake.WATER_LEVEL_M
+	if top < 0.04 - 0.00001 or top - PuckerLook.SHINE_UP_M <= 0.01:
+		return "%s is too low over the water at %.3f m." % [home, top]
+	var stone := holder.get_node("DripRoof" if drip else "RefugeWall") as MeshInstance3D
+	var surface: Array = stone.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+	var piped: bool = false
+	for i: int in points.size():
+		var point: Vector3 = points[i] + stone.position
+		var at := Vector2(point.x, point.z)
+		var tint: Color = colors[i] - PuckerLook.REFUGE_PIPE
+		if Vector3(tint.r, tint.g, tint.b).length() < 0.01:
+			piped = piped or at.distance_to(PuckerLake.GROOVES[0][0]) < 0.25
+			continue
+		if PuckerLake.gap_m(at) > 0.001:
+			return "A stone of %s is in the shallows at %s." % [home, at]
+	if not piped:
+		return "The pipe to %s doesn't reach the Rust Trickle." % home
+	# Each swimmer goes all the way around its own circuit in at most 45 seconds.
+	for tick: int in 450:
+		view._swim(0.1)
+		for fish: Node3D in [view.commodore, view.dace[0], view.dace[1]]:
+			var at := Vector2(fish.position.x, fish.position.z)
+			if at.distance_to(PuckerLook.REFUGE_AT) < PuckerLook.REFUGE_WALL_M + 0.5 or at.distance_to(PuckerLook.DRIP_AT) < 1.7:
+				return "%s swims through a refuge at %s." % [fish.name, at]
+	return ""
+
+
+## At the pour the raft goes to the middle, the water through white, then both settle.
+func _check_pour(view: PuckerLook.View) -> String:
+	var raft: Node3D = view._features["raft"].get_node("RaftSpot")
+	var home: Vector3 = raft.position
+	_run(view, PuckerLook.RAFT_DROP_S * 0.5)
+	if Vector2(raft.position.x, raft.position.z).distance_to(PuckerLake.CENTER) > 0.05:
+		return "The pour didn't send the raft to the middle."
+	_run(view, (PuckerLook.CHANGE_S - PuckerLook.RAFT_DROP_S) * 0.5)
+	var white: Color = view._colors_now()[0]
+	if minf(white.r, minf(white.g, white.b)) < 0.85 or not view._old_water.visible:
+		return "The water missed white at the pour: %s." % white
+	_run(view, PuckerLook.CHANGE_S * 0.5 + 0.2)
+	if not raft.position.is_equal_approx(home) or view._raft_s >= 0.0:
+		return "The raft didn't come home after the pour."
+	if view._old_water.visible or not view._colors_now()[0].is_equal_approx(PuckerLook.colors_of(5)[0]):
+		return "The water didn't settle to turquoise."
+	return ""
+
+
+## The live lake driven by pucker_do alone: the fish's home appears, moves and is kept at the pour.
+func test_do_job_draws_the_refuge_and_pours() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		var me: String = GameState.local_player_id
+		for first: String in ["cove", "drip"]:
+			var other: String = "drip" if first == "cove" else "cove"
+			GameState.pucker_state = {"mark": "dosed", "day": GameClock.get_day_index()}
+			GameState.quest_state["one_drop_at_a_time"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+			var lake := PuckerLake.new()
+			root.add_child(lake)
+			var view := lake.view as PuckerLook.View
+			if _home_drawn(view) != "":
+				return "a home is drawn before one was chosen."
+			CoopWalkers.stand(me, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+			if GameState.pucker_do("refuge", first, me) != "" or _home_drawn(view) != first or view.current_stage != 4:
+				return "choosing '%s' drew '%s' at stage %d." % [first, _home_drawn(view), view.current_stage]
+			var home_problem: String = _check_home(view, first)
+			if home_problem != "":
+				return home_problem
+			if GameState.pucker_do("refuge", other, me) != "" or _home_drawn(view) != other:
+				return "moving to '%s' drew '%s'." % [other, _home_drawn(view)]
+			if GameState.pucker_do("guess", "half", me) != "":
+				return "the guess was refused."
+			CoopWalkers.stand(me, PuckerLook.on_ground(PuckerCase.sound_at()))
+			if GameState.pucker_do("pour", "", me) != "":
+				return "the pour was refused."
+			var pour_problem: String = _check_pour(view)
+			if pour_problem != "":
+				return pour_problem
+			if view.current_stage != 5 or _home_drawn(view) != other:
+				return "the pour left stage %d with '%s', not 5 with '%s'." % [view.current_stage, _home_drawn(view), other]
+			var why: String = _shore_blocked(root)
+			lake.free()
+			if why != "":
+				return "with the home at '%s': %s" % [other, why]
+		return "")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+## A guest's lake is drawn from the farm's updates alone.
+func test_a_farm_update_draws_the_refuge() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var held_guest: bool = FarmCommands.guest
+	var host: Node = (load("res://scripts/autoload/GameState.gd") as GDScript).new()
+	host._set_up_farm(485)
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+		for first: String in ["cove", "drip"]:
+			var other: String = "drip" if first == "cove" else "cove"
+			var day: int = GameClock.get_day_index()
+			GameState.pucker_state = {"mark": "dosed", "day": day}
+			var refused: String = host.farm_from_dict(GameState.farm_to_dict())
+			if refused != "":
+				return "the host's farm was not made: %s" % refused
+			var lake := PuckerLake.new()
+			root.add_child(lake)
+			var view := lake.view as PuckerLook.View
+			for row: Array in [["refuge", first, 4], ["refuge", other, 4], ["q5", other, 5]]:
+				host.pucker_state = {"mark": row[0], "day": day, "refuge": row[1]}
+				var bytes: PackedByteArray = FarmSync.capture(host)
+				FarmCommands.guest = true
+				var why: String = FarmSync.update(bytes, GameState)
+				FarmCommands.guest = held_guest
+				if why != "":
+					return "the update was refused: %s" % why
+				if row[0] == "q5":
+					why = _check_pour(view)
+					if why != "":
+						return "Guest: " + why
+				if _home_drawn(view) != row[1] or view.current_stage != row[2]:
+					return "after %s the guest sees '%s' at stage %d." % [row, _home_drawn(view), view.current_stage]
+			var blocked: String = _shore_blocked(root)
+			lake.free()
+			if blocked != "":
+				return "with the home at '%s': %s" % [other, blocked]
+		return "")
+	FarmCommands.guest = held_guest
+	host.free()
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
 
 
 ## In her chair, within reach of its foot, and the mouse meets her before the chair.
