@@ -86,8 +86,8 @@ static func _bag(k: FrostKit, at: Vector3) -> void:
 	k.tube([at + Vector3(-0.27, 0.61, 0.0), at + Vector3(0.0, 0.625, 0.0), at + Vector3(0.27, 0.61, 0.0)], 0.072, CREAM, 10)
 	for side: float in [-1.0, 1.0]:
 		var x: float = side * 0.21
-		k.tube([at + Vector3(x, 0.05, 0.215), at + Vector3(x, 0.25, 0.262), at + Vector3(x, 0.46, 0.21), at + Vector3(x, 0.62, 0.09), at + Vector3(x, 0.7, 0.0), at + Vector3(x, 0.6, -0.1), at + Vector3(x, 0.4, -0.23)], 0.026, WOOD.darkened(0.25), 6)
-		k.round_box(at + Vector3(x, 0.45, 0.225), Vector3(0.1, 0.08, 0.04), 0.015, AMBER, Vector3(-18.0, 0.0, 0.0), 0.0, 1, 1, 0.0, 0.0)
+		k.tube([at + Vector3(x, 0.1, 0.16), at + Vector3(x, 0.2, 0.215), at + Vector3(x, 0.38, 0.215), at + Vector3(x, 0.5, 0.13), at + Vector3(x, 0.62, 0.075), at + Vector3(x, 0.695, 0.0), at + Vector3(x, 0.6, -0.08), at + Vector3(x, 0.4, -0.23)], 0.026, WOOD.darkened(0.25), 6)
+		k.round_box(at + Vector3(x, 0.36, 0.225), Vector3(0.1, 0.09, 0.05), 0.015, AMBER, Vector3.ZERO, 0.0, 1, 1, 0.0, 0.0)
 		k.round_box(at + Vector3(side * 0.32, 0.17, 0.02), Vector3(0.12, 0.24, 0.26), 0.055, TEAL.darkened(0.15), Vector3.ZERO, 0.0, 1, 2, 0.0, 0.0)
 	var shield: Array[Vector2] = [Vector2(0.0, 0.13), Vector2(0.055, 0.105), Vector2(0.12, 0.1), Vector2(0.115, 0.0), Vector2(0.075, -0.09), Vector2(0.0, -0.15), Vector2(-0.075, -0.09), Vector2(-0.115, 0.0), Vector2(-0.12, 0.1), Vector2(-0.055, 0.105)]
 	k.plate(at + Vector3(0.0, 0.26, 0.225), shield, 0.05, CREAM)
@@ -223,14 +223,14 @@ static func hatch() -> ArrayMesh:
 	for i: int in range(3):
 		k.icicle(Vector3(1.04 + 0.075 * float(i), 1.44 - 0.03 * float(i), -0.12), 0.2 - 0.05 * float(i), 0.03)
 	k.bank(Vector3(1.16, 0.1, 0.52), Vector3(1.16, 0.1, -0.95), Vector3.RIGHT, 0.4, 0.75, 1)
-	k.lump(Vector3(1.28, 0.04, -0.72), Vector3(0.5, 0.3, 0.42), FrostKit.SNOW, Vector3.ZERO, 14, 0.1, 6)
+	k.lump(Vector3(1.22, 0.04, -0.66), Vector3(0.4, 0.3, 0.36), FrostKit.SNOW, Vector3.ZERO, 14, 0.1, 6)
 	k.lump(Vector3(1.42, 0.02, 0.1), Vector3(0.42, 0.2, 0.55), FrostKit.SNOW, Vector3.ZERO, 14, 0.1, 9)
 	k.bank(Vector3(-1.35, 0.0, -0.66), Vector3(1.35, 0.0, -0.66), Vector3.FORWARD, 0.46, 0.65, 3)
 	k.bank(Vector3(-1.32, 0.0, -0.8), Vector3(-1.32, 0.0, 0.5), Vector3.LEFT, 0.28, 0.5, 7)
 	# A step up to the door, worn clear of snow.
-	k.round_box(Vector3(0.0, 0.1, 0.94), Vector3(1.3, 0.18, 0.5), 0.05, SLATE_DEEP)
+	k.round_box(Vector3(0.0, 0.085, 0.94), Vector3(1.3, 0.18, 0.5), 0.05, SLATE_DEEP)
 	for i: int in range(4):
-		k.round_box(Vector3(-0.42 + 0.28 * float(i), 0.195, 0.94), Vector3(0.09, 0.025, 0.36), 0.01, AMBER, Vector3.ZERO, 0.0, 1, 1, 0.0, 0.0)
+		k.round_box(Vector3(-0.42 + 0.28 * float(i), 0.18, 0.94), Vector3(0.09, 0.025, 0.36), 0.01, AMBER, Vector3.ZERO, 0.0, 1, 1, 0.0, 0.0)
 	return MoonProps._keep("ice_hatch", k)
 
 
@@ -259,8 +259,7 @@ static func shelter() -> ArrayMesh:
 	k.bank(Vector3(2.88, 0.0, 2.35), Vector3(2.88, 0.0, -2.5), Vector3.RIGHT, 0.95, 1.05, 2)
 	k.bank(Vector3(-3.0, 0.0, -2.38), Vector3(3.0, 0.0, -2.38), Vector3.FORWARD, 0.8, 0.95, 5)
 	k.bank(Vector3(-2.88, 0.0, -2.5), Vector3(-2.88, 0.0, 2.2), Vector3.LEFT, 0.6, 0.85, 8)
-	k.lump(Vector3(2.95, 0.02, -2.4), Vector3(0.6, 0.45, 0.6), FrostKit.SNOW, Vector3.ZERO, 14, 0.1, 3)
-	k.lump(Vector3(2.95, 0.0, -1.0), Vector3(0.62, 0.62, 1.5), FrostKit.SNOW, Vector3.ZERO, 14, 0.08, 5)
+	k.lump(Vector3(2.86, 0.0, -2.36), Vector3(0.42, 0.29, 0.42), FrostKit.SNOW, Vector3.ZERO, 14, 0.04, 3)
 	return MoonProps._keep("shelter", k)
 
 
@@ -333,8 +332,8 @@ static func _home(k: FrostKit) -> void:
 	# The sleeping bag along the west wall, low enough to step over.
 	k.round_box(Vector3(-1.98, 0.125, 0.0), Vector3(0.86, 0.13, 2.3), 0.06, RED, Vector3.ZERO, 0.0, 1, 1, 0.0, 0.0)
 	for i: int in range(5):
-		k.round_box(Vector3(-1.98, 0.135, -0.62 + 0.4 * float(i)), Vector3(0.88, 0.13, 0.39), 0.06, RED if i % 2 == 0 else RED.lightened(0.12), Vector3.ZERO, 0.018, 1, 1, 0.0, 0.0)
-	k.round_box(Vector3(-1.98, 0.14, -0.98), Vector3(0.66, 0.12, 0.42), 0.055, CREAM, Vector3(0.0, 6.0, 0.0), 0.03, 2, 1, 0.0, 0.0)
+		k.round_box(Vector3(-1.98, 0.125, -0.62 + 0.4 * float(i)), Vector3(0.88, 0.13, 0.39), 0.06, RED if i % 2 == 0 else RED.lightened(0.12), Vector3.ZERO, 0.018, 1, 1, 0.0, 0.0)
+	k.round_box(Vector3(-1.98, 0.105, -0.98), Vector3(0.66, 0.12, 0.42), 0.055, CREAM, Vector3(0.0, 6.0, 0.0), 0.03, 2, 1, 0.0, 0.0)
 	# The radiator: fat ribs with the warmth showing between them, and a pipe into the wall.
 	k.round_box(Vector3(0.9, 0.52, -1.92), Vector3(1.5, 0.5, 0.06), 0.02, WARM, Vector3.ZERO, 0.0, 1, 1, 1.5)
 	for i: int in range(9):
@@ -381,7 +380,7 @@ static func _parka(k: FrostKit, at: Vector3) -> void:
 # --- The notice board and the rocks ----------------------------------------------
 
 ## The board's frame about the panel's foot (the panel is 3 x 1.8, its middle 1.6 up): round posts in little drifts, a snowy cap
-## set back so it no longer cuts the first painted line, and the same note card on its brass pin.
+## and a rail below, both set back behind the painted words so that neither cuts a line.
 static func board() -> ArrayMesh:
 	if MoonProps._built.has("ice_board"):
 		return MoonProps._cached("ice_board")
@@ -395,11 +394,8 @@ static func board() -> ArrayMesh:
 			k.ring(Vector3(x, y, -0.02), 0.1, 0.032, AMBER, Vector3.ZERO, 12, 6)
 		k.lump(Vector3(x, 0.0, -0.02), Vector3(0.36, 0.2, 0.3), FrostKit.SNOW, Vector3.ZERO, 14, 0.12, 3 if side > 0.0 else 6)
 	k.round_box(Vector3(0.0, 2.6, -0.1), Vector3(2.96, 0.17, 0.2), 0.07, WOOD, Vector3.ZERO, 0.0, 1, 2, 0.0, 0.0)
-	k.round_box(Vector3(0.0, 0.67, 0.0), Vector3(2.96, 0.13, 0.18), 0.055, WOOD, Vector3.ZERO, 0.0, 1, 2, 0.0, 0.0)
+	k.round_box(Vector3(0.0, 0.66, -0.06), Vector3(2.96, 0.14, 0.16), 0.055, WOOD, Vector3.ZERO, 0.0, 1, 2, 0.0, 0.0)
 	k.snow_cap(Vector3(-0.1, 2.68, -0.1), Vector2(2.7, 0.24), 0.13, 3, 16, 5)
-	k.snow_cap(Vector3(0.7, 0.735, 0.05), Vector2(1.1, 0.1), 0.04, 5, 10, 4)
-	k.round_box(Vector3(-1.12, 1.05, 0.075), Vector3(0.42, 0.28, 0.02), 0.008, CREAM, Vector3(0.0, 0.0, 4.0), 0.0, 1, 1, 0.0, 0.0)
-	k.lump(Vector3(-1.12, 1.16, 0.09), Vector3(0.03, 0.03, 0.018), RED, Vector3.ZERO, 8)
 	return MoonProps._keep("ice_board", k)
 
 

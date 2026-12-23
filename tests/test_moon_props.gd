@@ -8,6 +8,7 @@ const PLACES: Dictionary = {
 	"res://scenes/phobos_hub.tscn": ["StationLook", "DeskLook", "HatchLook", "ConsoleDesk/ConsoleLook", "UtilityProps/CrateLook", "UtilityProps/CrateStackLook"],
 	"res://scenes/deimos_hub.tscn": ["HabLook", "PodLook", "LoneChair", "DeepHatchLook", "CacheDress", "ConsoleDesk/ConsoleLook", "UtilityProps/CrateLook", "UtilityProps/CrateStackLook"],
 	"res://scenes/belt_hub.tscn": ["HabLook", "ShopLook", "GateLook", "CanLook", "BenchLook", "ConsoleDesk/ConsoleLook"],
+	"res://scenes/moon_hub.tscn": ["IceShopLook", "IceHatchLook", "ShelterLook", "BoardLook", "CanLook", "BenchLook", "ConsoleDesk/ConsoleLook"],
 }
 ## What each hub is called in MoonProps.PIECES, and which scene builds it.
 const HUBS: Dictionary = {
@@ -19,6 +20,7 @@ const PIECE_NODES: Dictionary = {
 	&"console": "ConsoleDesk/ConsoleLook", &"station": "StationLook", &"desk": "DeskLook", &"hatch": "HatchLook|DeepHatchLook", &"crates": "UtilityProps/CrateLook",
 	&"hab": "HabLook", &"pod": "PodLook", &"chair": "LoneChair", &"cache": "CacheDress", &"shop": "ShopLook", &"gate": "GateLook",
 	&"can": "CanLook", &"bench": "BenchLook",
+	&"ice_shop": "IceShopLook", &"ice_hatch": "IceHatchLook", &"shelter": "ShelterLook", &"board": "BoardLook",
 }
 ## The old things each look node stands in for, whose footprint it may reach past by MoonProps.MARGIN_M (scene -> look -> old nodes),
 ## and the little solids it brings along, which it may reach past by only a hair.
@@ -33,6 +35,11 @@ const OLD: Dictionary = {
 	},
 	"res://scenes/belt_hub.tscn": {
 		"HabLook": [["HabBody"], ["BarrelWestSolid", "BarrelEastSolid"]], "ShopLook": [["ShopCounter"], []], "GateLook": [["ClaimHatch"], []],
+		"CanLook": [["CanPlinth"], []], "BenchLook": [["BalanceBench"], []], "ConsoleDesk/ConsoleLook": [["Desk"], []],
+	},
+	"res://scenes/moon_hub.tscn": {
+		"IceShopLook": [["ShopCounter"], []], "IceHatchLook": [["DepthHatch"], []], "BoardLook": [["BoardPanel"], []],
+		"ShelterLook": [["ShelterFloor", "ShelterBack", "ShelterWest", "ShelterEast", "ShelterLintel"], []],
 		"CanLook": [["CanPlinth"], []], "BenchLook": [["BalanceBench"], []], "ConsoleDesk/ConsoleLook": [["Desk"], []],
 	},
 }
@@ -175,6 +182,8 @@ func test_a_prop_is_built_the_same_twice_and_stays_light() -> String:
 		"hatch phobos": MoonProps.hatch.bind(&"phobos"), "hatch deimos": MoonProps.hatch.bind(&"deimos"),
 		"crate phobos": MoonProps.crate.bind(&"phobos", crate_size), "crate deimos": MoonProps.crate.bind(&"deimos", crate_size),
 		"crate stack phobos": MoonProps.crate_stack.bind(&"phobos"), "crate stack deimos": MoonProps.crate_stack.bind(&"deimos"),
+		"ice shop": FrostlineProps.shop, "ice hatch": FrostlineProps.hatch, "shelter": FrostlineProps.shelter, "ice board": FrostlineProps.board,
+		"ice rock 0": FrostlineProps.rock.bind(0), "ice rock 1": FrostlineProps.rock.bind(1), "ice rock 2": FrostlineProps.rock.bind(2),
 	}
 	for key: String in builders:
 		MoonProps._built.clear()
@@ -212,21 +221,25 @@ func test_each_hub_gets_exactly_the_pieces_the_table_says() -> String:
 		return problem) as String
 
 
-func test_frostline_keeps_its_own_shop_and_its_sign() -> String:
+## Since slice 500 Frostline has a shop of its own: the old counter and goods are unseen, their solid and click areas unchanged.
+func test_frostline_has_its_own_shop_and_keeps_its_sign() -> String:
 	return Look.with_look(true, func() -> String:
 		var problem: String = ""
 		var hub: PhobosHub = _open("res://scenes/moon_hub.tscn")
 		var counter := hub.get_node_or_null("ShopCounter") as Node3D
-		if counter == null or not counter.visible:
-			problem = "Frostline's shop counter is hidden."
+		var stall := hub.get_node_or_null("IceShopLook") as MeshInstance3D
+		if stall == null or not stall.is_visible_in_tree() or counter == null or counter.visible:
+			problem = "Frostline's own shop does not stand in for the old counter."
+		elif counter.find_children("*", "StaticBody3D", true, false).size() != 1:
+			problem = "Frostline's shop counter lost its solid."
 		var goods: int = 0
 		for child: Node in hub.get_children():
 			if String(child.name).begins_with("Shop_") and child is Node3D:
 				goods += 1
-				if not (child as Node3D).visible:
-					problem = "Frostline's %s is hidden." % child.name
-		if goods < 1:
-			problem = "Frostline has no shop goods."
+				if (child as Node3D).visible:
+					problem = "Frostline's old %s shows through its new goods." % child.name
+		if goods != 3:
+			problem = "Frostline has %d shop goods." % goods
 		var sign_found: bool = false
 		for child: Node in hub.get_children():
 			var label := child as Label3D
