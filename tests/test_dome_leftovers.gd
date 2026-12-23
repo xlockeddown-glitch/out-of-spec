@@ -263,11 +263,11 @@ func test_the_painter_has_the_new_robots_face() -> String:
 
 
 func test_a_painter_without_its_parts_is_the_classic_one() -> String:
-	# The shed is a model with none of a robot's parts, in either look.
-	var problem: String = _with_painter(1, "maybe_shed", func(spot: Node3D, model: Node3D) -> String:
+	# A boulder has a model in both looks, and none of a robot's parts.
+	var problem: String = _with_painter(1, "boulder_a", func(spot: Node3D, model: Node3D) -> String:
 		if model == null or spot.get_child_count() != 1 or spot.get_child(0) != model:
 			return "Something else than one model is left."
-		if model.scene_file_path != "res://assets/voxels/maybe_shed.glb":
+		if model.scene_file_path != "res://assets/voxels/boulder_a.glb":
 			return "%s stands in for it." % model.scene_file_path
 		return "")
 	if problem != "":
@@ -310,5 +310,6 @@ func _still(room: MaybeRoom) -> String:
 	if eyes.visible:
 		return "It never blinks."
 	GameSettings.set_reduced_effects(true)
+	room._painter_s = 0.0
 	room._process(CastArt.BLINK_EVERY_S - CastArt.BLINK_S / 2.0)
 	return "" if eyes.visible else "It blinks with reduced effects on."
