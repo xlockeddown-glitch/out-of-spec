@@ -1056,7 +1056,8 @@ func _npc_target() -> Dictionary:
 		return {}
 	# The prompt goes up with Odile's name, over the umbrella.
 	var up_m: float = PuckerLook.TAG_LIFT_M if id == PuckerCase.NPC else 0.0
-	var verb: String = _pucker_lake.view.odile_click.verb if id == PuckerCase.NPC else NpcTalk.verb(id)
+	var skips: bool = id == PuckerCase.NPC and _pucker_lake.opening() != null
+	var verb: String = _pucker_lake.view.odile_click.verb if skips else NpcTalk.verb(id)
 	return {"at": figure.global_position + Vector3.UP * up_m, "verb": verb, "action": &"interact", "npc": id}
 
 
