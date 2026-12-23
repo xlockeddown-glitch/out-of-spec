@@ -1889,7 +1889,9 @@ const NOT_SAVED: Array[String] = [
 ## The whole farm as plain data (numbers, strings, arrays, dictionaries,
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
-	return saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	_save_elevator_air(out["cold_since"])
+	return out
 
 
 ## farm_to_dict() of these saved variables, for FarmSync. A few others may be in it too.
@@ -9484,6 +9486,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = _exposure_place(player_id)
+	if place != place_of(player_id) and _walkers().has_method(&"forget_room"):
+		_walkers().forget_room(player_id)  # slice 531: no elevator stairs lead on from somewhere else
 	var dose_carried: bool = _dose_carried.erase(player_id)
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
@@ -9594,6 +9598,19 @@ func _track_cold(player_id: String, was_place: String) -> void:
 		_cold_kept[player_id] = [float(cold_since[player_id]), now, was_place]
 		cold_since.erase(player_id)
 		ice_changed.emit()
+
+
+## Host (slice 531): a save made in the elevator opens out in the zone, so it needs the stamp stepping
+## out now would give. In saves only: a guest's stamp in FarmSync would show air running in the elevator.
+func _save_elevator_air(stamps: Dictionary) -> void:
+	var who: String = local_player_id
+	var zone: String = place_of(who)
+	var kept: Variant = _cold_kept.get(who)
+	if FarmCommands.guest or not kept is Array or not in_elevator(who):
+		return
+	var now: float = GameClock.elapsed_days
+	if str(kept[2]) == zone and _grace_of(zone, float(kept[1]), now):
+		stamps[who] = now - maxf(float(kept[1]) - float(kept[0]), 0.0)
 
 
 ## Host, as a farm opens: the stamp the host's own player was saved with, as _cold_kept holds one
@@ -10292,8 +10309,22 @@ func _grace_of(zone: String, left: float, now: float) -> bool:
 	return ZoneExposure.within_grace(zone, left, now)
 
 
-## The pressurized belt hub pauses suit air. Claims share one air stamp.
+## Host (slice 531): `move` changes the walk area `player_id` is in; the suit clock follows, since
+## the elevator has air of its own inside a place that has none.
+func move_through_air(player_id: String, move: Callable) -> void:
+	var was_place: String = _exposure_place(player_id)
+	move.call()
+	_track_cold(player_id, was_place)
+
+
+func in_elevator(player_id: String) -> bool:
+	return ElevatorRooms.has(str((_walkers().in_area.get(player_id, {}) as Dictionary).get("area", "")))
+
+
+## The pressurized belt hub and the elevator pause suit air. Claims share one air stamp.
 func _exposure_place(player_id: String) -> String:
+	if in_elevator(player_id):
+		return ""
 	var place: String = place_of(player_id)
 	return "" if (place == BeltDepth.ZONE or place == MoonDepth.ZONE) and depth_of(player_id) == 0 else place
 

@@ -26,6 +26,8 @@ func _apply_valles_look() -> void:
 			stone.metallic = 0.0
 		var band_h: float = VallesLook.WALL_HEIGHT_M / float(VallesLook.BANDS.size())
 		for i: int in mm.instance_count:
+			if ZoneDepth.local_depth == 0:
+				mm.set_instance_transform(i, ElevatorDoor.rock_behind(mm.get_instance_transform(i)))
 			var origin: Vector3 = mm.get_instance_transform(i).origin
 			var base_col: Color = mm.get_instance_color(i)
 			var h: int = VallesLook.hash_int(roundi(origin.x * 2.0), roundi(origin.z * 2.0), roundi(origin.y * 4.0) + 59)

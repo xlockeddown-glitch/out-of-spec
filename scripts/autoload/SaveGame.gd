@@ -278,6 +278,8 @@ func _set_aside(path: String, moved: Array[PackedStringArray]) -> String:
 func snapshot() -> Dictionary:
 	saving.emit()
 	var scene: String = get_tree().current_scene.scene_file_path if get_tree().current_scene != null else ""
+	if scene == WalkAreaScene.SCENE_PATH and GameState.in_elevator(GameState.local_player_id):
+		scene = SceneSwitcher.VALLES_SCENE  # slice 531: opens out in the hub, where the suit air goes on
 	var place: String = GameState.place_of(GameState.local_player_id)
 	var hauled: bool = place in [BeltDepth.ZONE, MoonDepth.ZONE]
 	var deck: int = _moon_decks(place).find(scene) + 1
