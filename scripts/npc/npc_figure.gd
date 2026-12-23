@@ -48,12 +48,12 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"juniper": [Vector2.ZERO, Vector2(0.7, 0.7)],
 	"philippa": [Vector2.ZERO, Vector2.ZERO],
 	"bertram": [Vector2.ZERO, Vector2.ZERO],
-	"chet": [Vector2(0.7, 0.7), Vector2(0.7, 0.7)],
+	"chet": [Vector2.ZERO, Vector2(0.35, 0.35)],
 }
-## Where the B of B Shift sits on a modelled bib: meters over the hip joint, and out in front.
-const CAMP_B_AT: Dictionary[String, Vector3] = {
-	"aggie": Vector3(0, 0.36, -0.24), "wendell": Vector3(0, 0.36, -0.22), "juniper": Vector3(0, 0.32, -0.2),
-}
+## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
+## and the leg leans until its foot is this far out.
+const CAMP_LEANERS: Array[String] = ["aggie", "bertram", "juniper", "wendell", "philippa", "chet"]
+const LEAN_M := 0.11
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
 ## shapes. Not in IDS: they have no moods and no talk page. [PLACEHOLDER]
 const CAMPERS := {
@@ -213,6 +213,10 @@ func _camp_pose(front: float, reach: float, spread: float) -> void:
 		var give: Vector2 = CAMP_GIVE[npc_id][i]
 		_legs[i].position.z = side * front * CAMP_STRIDE_M
 		_legs[i].rotation.x = -side * front * STRIDE_TURN
+		if npc_id in CAMP_LEANERS:
+			var step: float = side * front * LEAN_M
+			_legs[i].position = Vector3(_legs[i].position.x, maxf(_upper.position.y - _hip_m, 0.0), step)  # A hop takes the feet along.
+			_legs[i].basis = Basis(Vector3.RIGHT, Vector3(0, 1, -step / _hip_m), Vector3.BACK)
 		_arms[i].rotation = Vector3((reach + side * front * WalkerModel.ARM_SWING) * give.x, 0, side * (spread - 0.04) * give.y)
 	if npc_id == "juniper":  # Up to make her point, and down to rest or to walk.
 		var down: float = StoryPeople.lowered(_time, front)
@@ -317,8 +321,6 @@ func _build() -> void:
 	if CastArt.has(npc_id):  # slices 464 and 465: a modelled body, as good as the player's own.
 		_hip_m = CastArt.build(npc_id, _body, _upper, _head, _arms, _legs)
 		_modelled = true
-		if CAMP_B_AT.has(npc_id):
-			_upper.add_child(StoryPeople.pocket_b(CAMP_B_AT[npc_id], 0.006))
 		_cup = _arms[0].get_node_or_null("Teacup")
 		if _upper.has_node("Knitting"):
 			_upper.get_node("Knitting").hide()  # until knit()
