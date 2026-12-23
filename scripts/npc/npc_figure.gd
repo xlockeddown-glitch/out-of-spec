@@ -10,7 +10,8 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"fizz": "Fennimore “Fizz” Aldous", "otto": "Ottoline “Otto” Marsh-Yeboah",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
-	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
+	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet",
+	"odile": "Odile Brack"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -30,7 +31,7 @@ const SHIRT := Color("#eeddb9")
 const QUILL_COAT := Color("#2f3d6b")
 const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
-const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz", "otto"]
+const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz", "otto", "odile"]
 const STRIDE_M := 0.05
 const STRIDE_TURN := 0.42
 ## Slice 466: a story person's own model already stands in its pose (crossed arms, hands round a
@@ -102,6 +103,7 @@ var _icon: Sprite3D
 var _mood: String = ""
 var _time: float = 0.0
 var _phase: float = 0.0
+var _poses: FigurePoses  # only once somebody asks for one
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
@@ -136,6 +138,8 @@ func advance(delta: float) -> void:
 		if _body.has_method("step"):
 			_body.call("step", front)
 		return
+	if _poses != null:
+		_poses.clear()
 	var lift: float = 0.04 * absf(front) if walking else 0.012 * sin(_time * 2.4)
 	var spread: float = 0.04
 	var reach: float = 0.0
@@ -163,7 +167,7 @@ func advance(delta: float) -> void:
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
-		if _modelled and npc_id in STRIDERS:  # Slice 465: round thighs swing from the hip instead.
+		if npc_id in STRIDERS and (_modelled or npc_id == "odile"):  # Slice 465: round thighs swing from the hip instead.
 			_legs[i].position.z = side * front * STRIDE_M
 			_legs[i].rotation.x = -side * front * STRIDE_TURN
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
@@ -201,9 +205,26 @@ func advance(delta: float) -> void:
 		# The box stays up on his palm; the open hand sweeps out to the side to show it off.
 		_arms[0].rotation = Vector3(clampf(reach, -0.12, 0.3) + front * 0.08, clampf(spread - 0.04, 0.0, 0.9), 0)
 		_arms[1].rotation = Vector3(clampf(reach, -0.1, 0.12) - front * 0.05, 0, clampf(spread - 0.04, 0.0, 0.28))
+	if npc_id == "odile":
+		PuckerPeople.walk(_legs, _phase)
+	if _poses != null:
+		_poses.apply(delta, _time)
 	if _cup != null:
-		# Keep the tea level through a cheer (slice 376).
-		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
+		# Keep the tea level through a cheer (slice 376) and any pose.
+		_cup.basis = (_body.basis.orthonormalized() * _upper.basis * _arms[0].basis).transposed()
+
+
+## Slice 489: takes one of FigurePoses.ALL ("sit", "whistle", "wave", "swim") and keeps it; "" ends
+## it. `at_once` skips the easing, for somebody who is already sitting when you arrive.
+func act(pose: String, at_once: bool = false) -> void:
+	if _upper == null or _arms.size() != 2 or _legs.size() != 2:
+		return  # a body from body_builder moves itself
+	if _poses == null:
+		if pose == "":
+			return
+		_poses = FigurePoses.new(npc_id, _body, _upper, _head, _arms, _legs, _hip_m)
+	_poses.begin(pose, at_once)
+	advance(0.0)
 
 
 ## Slice 466: the story people's models keep the pose they were made in; see CAMP_GIVE.
@@ -259,6 +280,8 @@ func _billboards(close: bool) -> void:
 		tag.position.y = 2.36
 	elif HullabalooPeople.TAG_M.has(npc_id):
 		tag.position.y = HullabalooPeople.TAG_M[npc_id]
+	elif PuckerPeople.TAG_M.has(npc_id):
+		tag.position.y = PuckerPeople.TAG_M[npc_id]
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:
@@ -324,12 +347,18 @@ func _build() -> void:
 		_cup = _arms[0].get_node_or_null("Teacup")
 		if _upper.has_node("Knitting"):
 			_upper.get_node("Knitting").hide()  # until knit()
+		if _head.has_node("WhistleUp"):
+			_head.get_node("WhistleUp").hide()  # until act("whistle")
 		return
 	if npc_id == "nana":  # slice 462: round all over in the cute look, so she is built apart.
 		_nana()
 		return
 	if npc_id == "bunting":  # slice 427: as round, and twice as loud.
 		_bunting()
+		return
+	if npc_id == "odile":
+		_hip_m = PuckerPeople.build(_body, _upper, _head, _arms, _legs)
+		_head.get_node("WhistleUp").hide()
 		return
 	if npc_id in ["fizz", "otto"]:
 		HullabalooPeople.build(npc_id, _body, _upper, _head, _arms, _legs)
