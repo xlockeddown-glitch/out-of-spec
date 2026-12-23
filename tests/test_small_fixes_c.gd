@@ -1,6 +1,7 @@
 extends RefCounted
 
 const GameStateScript = preload("res://scripts/autoload/GameState.gd")
+const PuckerSoundsTest = preload("res://tests/test_pucker_sounds.gd")
 
 ## How far the highest ground under a rover must stand above the middle's to count as a slope.
 const SLOPE_M: float = 0.1
