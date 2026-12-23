@@ -267,7 +267,7 @@ func _choose(by: int) -> void:
 
 func _write() -> void:
 	if _choice >= 0:
-		_ask(&"burrow_round", [kind, _day, _choice])
+		_ask(FarmCommands.request.bind(&"burrow_round", [kind, _day, _choice]), _day)
 
 
 func _arm() -> void:
@@ -278,26 +278,26 @@ func _arm() -> void:
 func _send() -> void:
 	if _armed:
 		_armed = false
-		_ask(&"burrow_order", [_card["number"], _card["kind"]])
+		_ask(FarmCommands.request.bind(&"burrow_order", [_card["number"], _card["kind"]]), _card["number"])
 
 
-func _ask(action: StringName, args: Array) -> void:
+func _ask(request: Callable, shown: int) -> void:
 	if _busy or _closing:
 		return
 	_busy = true
 	# Even an immediate answer leaves the old spot inert until a fresh choice.
 	_choice = -1
 	_refresh()
-	var answer: Variant = await FarmCommands.request(action, args)
+	var answer: Variant = await request.call()
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
 	if FarmCommands.guest and answer is Dictionary and answer.get("ok", false):
 		if station == "bays":
-			_written = args[1]
+			_written = shown
 		else:
-			_sent = args[0]
+			_sent = shown
 	_refresh()
 	_buttons["help"].grab_focus()
 
