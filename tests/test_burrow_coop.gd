@@ -615,9 +615,7 @@ func test_two_guests_sign_at_once_and_it_is_written_once() -> String:
 		CoopSession.players.assign(_host_end.players)
 		farm.burrow_end_state = PaperTest.new()._ready_book()
 		farm.burrow_end_state["order"] = {}
-		PaperTest.new()._trust(farm)
 		farm.burrow_end_changed.emit()
-		farm.credibility_changed.emit(farm.credibility)
 		var people: int = farm.players_present().size()
 		for end: Node in [guest, other]:
 			if not _enter(end) or not _sent(farm, end.commands.state):

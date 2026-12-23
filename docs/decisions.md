@@ -4085,6 +4085,10 @@ Ryan approved the six recommended answers on 2026-12-04.
 - `CoopSession.PROTOCOL` stays 113: no message or save field changed, and the layout comes from shared data.
 - Review follow-ups (not in this slice): a probe found many seeds where `BiomeData.problems` reports "road touches the thing" for the Landing Field and Olympus roads (hill rocks, from slice 300), and `HillDressing._off_roads` guards only the Basalt road. Basalt small scatter is empty on about 11 % of seeds.
 
+## 2026-12-23: Burrow End: any lab may sign as Breeder (slice 519)
+
+Ryan's pick: the Dealer Agreement no longer asks for a Trusted lab. It asks for five kinds hatched and 40 young sold [PLACEHOLDER], and a lab of any standing may sign, before or after the big audit.
+
 ## 2026-12-16 Slice 338: pause and controls
 
 Playtest fixes to quitting, pad buttons that clashed, and the controls guide. The control table of 2026-11-26 above stays as it was; these rows change it.
