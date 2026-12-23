@@ -161,6 +161,8 @@ static func _build() -> void:
 	_registry[VallesCrawl.ID] = VallesCrawl.build()
 	_registry[OlympusCrawl.ID] = OlympusCrawl.build()
 	_registry[PolarCrawl.ID] = PolarCrawl.build()
+	for area_id: String in ElevatorRooms.IDS:
+		_registry[area_id] = ElevatorRooms.build(area_id)
 	for area_id: String in Fishing.AREA_SPOT_CELLS:
 		var found: Array = Fishing.AREA_SPOT_CELLS[area_id]
 		if _registry.has(area_id):
@@ -323,6 +325,9 @@ func targets() -> Array:
 	if id == QuietHouse.ID:
 		for station: String in QuietHouse.CELLS:
 			out.append(["quiet_house", station, QuietHouse.CELLS[station]])
+	if ElevatorRooms.has(id):
+		for station: String in ElevatorRooms.CELLS[id]:
+			out.append(["elevator", station, ElevatorRooms.CELLS[id][station]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])
