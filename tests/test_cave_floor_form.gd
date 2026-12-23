@@ -96,6 +96,24 @@ func _tiles(scene: WalkAreaScene) -> int:
 	return tiles
 
 
+## The first rubble cell, or wall beside open ground, with nothing tall and solid in it. "" is none.
+func _open_wall(scene: WalkAreaScene, area: WalkArea) -> String:
+	var solid_at: Dictionary[Vector2i, bool] = {}
+	for shape: CollisionShape3D in scene.find_children("*", "CollisionShape3D", true, false):
+		if shape.get_parent() is StaticBody3D and not shape.disabled and shape.shape is BoxShape3D and (shape.shape as BoxShape3D).size.y > 1.0:
+			solid_at[_cell_of(area, shape.global_position)] = true
+	for y: int in area.height():
+		for x: int in area.width():
+			var cell := Vector2i(x, y)
+			var kind: String = area.char_at(cell)
+			var solid: bool = kind == WalkArea.RUBBLE
+			for side: Vector2i in CrawlGround.AROUND if kind == WalkArea.WALL else [] as Array[Vector2i]:
+				solid = solid or area.char_at(cell + side) != WalkArea.WALL
+			if solid and not solid_at.has(cell):
+				return str(cell)
+	return ""
+
+
 func test_both_looks_have_the_same_solids() -> String:
 	var look: int = CuteLook._forced
 	var previous := WalkAreaScene.area_id
@@ -109,6 +127,9 @@ func test_both_looks_have_the_same_solids() -> String:
 			var merged: int = scene.find_children("CrawlGround*", "MeshInstance3D", true, false).size()
 			if cute == 1 and (merged != 1 or _tiles(scene) != 0):
 				problem = "%s has %d floor meshes and %d loose tiles" % [id, merged, _tiles(scene)]
+			var gap: String = _open_wall(scene, area)
+			if gap != "":
+				problem = "%s has nothing solid in cell %s" % [id, gap]
 			scene.free()
 		if solids[0].size() < 2 or solids[0] != solids[1]:
 			var extra: Array = solids[1].filter(func(one: String) -> bool: return one not in solids[0])
@@ -290,9 +311,9 @@ func _rock() -> TunnelRock:
 
 func test_plain_look_has_no_round_stones() -> String:
 	var rock: TunnelRock = _rock()
-	var stones: Node = rock.get_node("Blocks").get_node_or_null("Pebbles")
+	var stones: bool = rock.get_node("Blocks").has_node("Pebbles")
 	rock.free()
-	return "" if stones == null else "The plain look has the round stones"
+	return "The plain look has the round stones" if stones else ""
 
 
 ## A cave's loose stones are round and low.
