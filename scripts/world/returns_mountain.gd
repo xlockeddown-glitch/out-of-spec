@@ -14,7 +14,7 @@ const SHELF_AT := Vector2(-16.0, -2.5)
 const SHELF_SIZE := Vector3(2.32, 3.58, 0.68)
 const COLUMNS: int = 3
 const ROW_M: float = 0.82
-const MINI: float = 0.38
+const MINI: float = 0.33
 const GREEN := Color("#138044")
 const RED := Color("#CC2338")
 
@@ -163,12 +163,13 @@ func _build_shelf() -> void:
 		_town._ball(Vector3(x, 3.59, 0), Vector3.ONE * 0.23, HullabalooTown.MUSTARD, rack)
 	for i: int in CurioCase.shelf_size():
 		var slot := Node3D.new()
-		slot.position = Vector3((i % COLUMNS - 1) * 0.68, 0.24 + floorf(float(i) / COLUMNS) * ROW_M, 0.11)
+		# Keep even the spring star below the next board from the camera's angle.
+		slot.position = Vector3((i % COLUMNS - 1) * 0.68, 0.24 + floorf(float(i) / COLUMNS) * ROW_M, 0.25)
 		rack.add_child(slot)
 		_slots.append(slot)
 		if i % COLUMNS == 0:
 			_round(rack, Vector3(0, slot.position.y - 0.06, 0), Vector3(2.28, 0.12, 0.68), HullabalooTown.CREAM)
-		_town._can(Vector3.ZERO, 0.28, 0.28, 0.035, HullabalooTown.MUSTARD, slot)
+		_town._can(Vector3(0, 0, -0.07), 0.28, 0.28, 0.035, HullabalooTown.MUSTARD, slot).scale.z = 0.57
 	_round(rack, Vector3(0, 3.5, 0), Vector3(2.32, 0.16, 0.68), HullabalooTown.TEAL)
 	var key := "BragShelf"
 	_hub._spots()[key] = rack.global_position
