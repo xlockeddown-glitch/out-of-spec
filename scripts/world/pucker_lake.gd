@@ -270,7 +270,7 @@ func _ready() -> void:
 		return
 	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
 	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
-	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state), PuckerCase.features(GameState.pucker_state))
+	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state), PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
 	view = get_node_or_null("PuckerView") as Node3D
 	if view != null:
 		odile = view.get("odile") as NpcFigure
@@ -304,7 +304,7 @@ func _on_farm_loaded() -> void:
 	if view != null:
 		# A reload in the middle of a trip also puts the raft straight back at its mooring.
 		view.call("moor_raft")
-		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), false, PuckerCase.features(GameState.pucker_state))
+		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), false, PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
 
 
 func _on_pucker_changed() -> void:
@@ -322,7 +322,7 @@ func _on_pucker_changed() -> void:
 	_prev_drops = drops.duplicate()
 	if view != null:
 		var near: bool = _local_player_near()
-		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), near, PuckerCase.features(GameState.pucker_state))
+		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), near, PuckerCase.features(GameState.pucker_state), PuckerCase.fan_on(GameState.pucker_state))
 		if dropped != "" and near:
 			view.call("sound_square", PuckerCase.square_at(dropped))
 		elif poured and near:

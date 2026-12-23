@@ -315,7 +315,7 @@ func test_every_wrong_answer_in_the_data_can_be_saved() -> String:
 						return "%s '%s' gives the miss '%s', which MISSES lacks." % [view.send.job, value, gs.pucker_state.get("miss", "")]
 				if PuckerCase.problem(gs.pucker_state) != "":
 					return "%s '%s' gives a state that won't load: %s" % [view.send.job, value, PuckerCase.problem(gs.pucker_state)]
-			var counts: Dictionary = {"titrated": [15, 13], "dosed": [2, 0], "refuge": [3, 0]}
+			var counts: Dictionary = {"titrated": [15, 13], "dosed": [2, 0], "refuge": [3, 0], "q5": [3, 2], "drains": [3, 2]}
 			if counts.has(mark):
 				if [answers.size(), wrong] != counts[mark]:
 					return "%s: unexpected answer and miss counts %d, %d." % [mark, answers.size(), wrong]
@@ -596,8 +596,9 @@ func test_the_pages_give_nothing_away() -> String:
 		var now: Array = (second["rows"] as Array).map(func(row: Dictionary) -> String: return row["value"])
 		if now != ["3", "7", "10"].map(func(id: String) -> String: return "%.2f" % _set_by(_reads(id), "3", "7")):
 			return "The set meter reads the bottles as %s." % [now]
+		var pages: Array[String] = ["fished", "set", "sours", "basket", "drops", "q4", "titrated", "dosed", "refuge", "q5", "drains"]
 		for mark: String in PuckerCase.ORDER:
-			if (PuckerCase.view({"mark": mark, "day": 1})["page"] != "") != (mark in ["fished", "set", "sours", "basket", "drops", "q4", "titrated", "dosed", "refuge"]):
+			if PuckerCase.view({"mark": mark, "day": 1})["page"] != (mark if mark in pages else ""):
 				return "The bench has the wrong page at %s." % mark
 		return "" if (PuckerCase.view({"mark": "sours", "day": 1})["jars"] as Array).filter(func(jar: Dictionary) -> bool: return jar["mark"] != "").size() == 3 else "The three streams are not on the jars.")
 

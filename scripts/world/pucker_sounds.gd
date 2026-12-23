@@ -4,7 +4,7 @@ extends SceneSounds
 ## sound after another as the stages go by, until water laps and people laugh. The farm builds
 ## it beside FarmSounds, which has the phone, the spool and the stamp.
 ##
-## It works everything out from the lake's stage and this player's own ear, so a guest hears
+## It works everything out from the lake's state and this player's own ear, so a guest hears
 ## the lake from where they stand, and nothing is sent or saved.
 ## The WAVs come from tools/soundgen/build_pucker_sounds.py; nobody has judged them by ear yet.
 ## Every loudness, distance and time here is a [PLACEHOLDER].
@@ -50,6 +50,8 @@ var _sounding: bool = false
 var _stage: int = 0
 ## Whether the drum stands there. It does from one mark before its loop's first stage.
 var _drum: bool = false
+## PuckerCase.fan_on, for the hum.
+var _fan_on: bool = true
 var _laugh_in_s: float = LAUGH_EVERY_S.y
 ## Its own, so that the game's random numbers do not depend on who stands by the lake.
 var _rng := RandomNumberGenerator.new()
@@ -83,12 +85,14 @@ func _listen() -> void:
 func _hush() -> void:
 	super()
 	_look_at_lake()
+	_refresh_motor(true)
 	_wait_to_laugh()
 
 
 func _on_pucker_changed() -> void:
 	var before: int = _stage
 	_look_at_lake()
+	_refresh_motor(_stage == before)
 	if before < HEALED and _stage >= HEALED and _ear().distance_to(PuckerLake.CENTER) <= WHISTLE_NEAR_M:
 		ask(&"whistle")
 
@@ -96,6 +100,14 @@ func _on_pucker_changed() -> void:
 func _look_at_lake() -> void:
 	_stage = PuckerCase.stage(GameState.pucker_state)
 	_drum = "drum" in PuckerCase.features(GameState.pucker_state)
+
+
+## Keep the usual crossfade between stages. A switch or a load cuts the motor immediately.
+func _refresh_motor(immediate: bool) -> void:
+	_fan_on = PuckerCase.fan_on(GameState.pucker_state)
+	if immediate and not _fan_on and _shares.get(&"hum", 0.0) > 0.0:
+		_shares[&"hum"] = 0.0
+		_set_loop(_players[&"hum"], 0.0, LOOPS[&"hum"][5])
 
 
 func _step_loops(delta: float) -> void:
@@ -106,7 +118,7 @@ func _step_loops(delta: float) -> void:
 	_sounding = false
 	for sound: StringName in LOOPS:
 		var stage: int = maxi(_stage, LOOPS[sound][1]) if sound == &"drum" and _drum else _stage
-		var now: float = move_toward(_shares[sound], share(sound, stage, at), FADE_PER_S * delta)
+		var now: float = move_toward(_shares[sound], share(sound, stage, at, _fan_on), FADE_PER_S * delta)
 		_shares[sound] = now
 		_sounding = _sounding or now > 0.0
 		_set_loop(_players[sound], now, LOOPS[sound][5])
@@ -128,8 +140,9 @@ func _ear() -> Vector2:
 
 
 ## How much of its loudness a loop has at this stage, heard from `at`: 0 to 1.
-static func share(sound: StringName, stage: int, at: Vector2) -> float:
-	if not LOOPS.has(sound):
+## `fan` is PuckerCase.fan_on: the hum is Fan 9's.
+static func share(sound: StringName, stage: int, at: Vector2, fan: bool = true) -> float:
+	if not LOOPS.has(sound) or (sound == &"hum" and not fan):
 		return 0.0
 	var row: Array = LOOPS[sound]
 	if stage < row[1] or stage > row[2]:

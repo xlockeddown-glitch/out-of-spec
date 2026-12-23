@@ -167,8 +167,9 @@ func _changed() -> void:
 		_refresh()
 
 
-## `missed`: my own answer here was wrong and cost its hour, so the page starts over.
-func _refresh(missed: bool = false) -> void:
+## `pressed`: the station_key of the button that asked. `missed`: my own answer here was wrong and
+## cost its hour, so the page starts over.
+func _refresh(pressed: String = "", missed: bool = false) -> void:
 	if _closing or not is_inside_tree():
 		return
 	var fresh: bool = _shown != "" and _shown != str(GameState.pucker_state)
@@ -192,8 +193,9 @@ func _refresh(missed: bool = false) -> void:
 		_message.text = PlayerText.glue(line("bench_took"))
 	_title.text = PlayerText.glue(view.title)
 	var focused := get_viewport().gui_get_focus_owner()
-	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
-	var index := _stops.find(focused)
+	var key: String = pressed
+	if key == "" and focused != null:
+		key = focused.get_meta(&"station_key", "")
 	var scrolled: int = _side.scroll_vertical
 	_let_go()
 	_drop = null
@@ -208,11 +210,10 @@ func _refresh(missed: bool = false) -> void:
 	_side.add_child(page)
 	_readings(_half(page), view)
 	_questions(_half(page), view)
-	var target: Button = _close
-	if focused != _close and not _stops.is_empty():
-		# A new page starts at its first choice, which never answers it alone: a press meant for the
-		# page before must not land on the right one. After a paid miss it starts there again.
-		target = _stops[0 if starts else clampi(index, 0, _stops.size() - 1)]
+	# A new page starts at its first choice, which never answers it alone: a press meant for the
+	# page before must not land on the right one. After a paid miss it starts there again. Never a
+	# neighbor by index, and never Close.
+	var target: Button = _stops[0] if not _stops.is_empty() else _close
 	for button: Button in _stops:
 		if not starts and button.get_meta(&"station_key", "") == key:
 			target = button
@@ -409,7 +410,7 @@ func _end_jar() -> void:
 	if _busy or _closing or PuckerCase.view(GameState.pucker_state).page != _page:
 		return
 	_let_go()
-	_ask(FarmCommands.request.bind(&"pucker_do", [_jar_data.job, "%.1f" % _reading()]))
+	_ask("end", FarmCommands.request.bind(&"pucker_do", [_jar_data.job, "%.1f" % _reading()]))
 
 
 func _hold() -> void:
@@ -497,10 +498,11 @@ func _send() -> void:
 			_message.text = PlayerText.glue(line("bench_pick"))
 			return
 		parts.append(str(pick.join).join(chosen))
-	_ask(FarmCommands.request.bind(&"pucker_do", [view.send.job, str(view.send.join).join(parts)]))
+	_ask("send", FarmCommands.request.bind(&"pucker_do", [view.send.job, str(view.send.join).join(parts)]))
 
 
-func _ask(request: Callable) -> void:
+## `pressed` is the station_key of the button that asks.
+func _ask(pressed: String, request: Callable) -> void:
 	_busy = true
 	for button: Button in _stops:
 		button.disabled = button != _close
@@ -518,7 +520,7 @@ func _ask(request: Callable) -> void:
 	# it says whether that cost the hour (half of one is enough: a guest's clock runs a little ahead).
 	# Then a second press of Send has nothing to send. A friend's miss alone never gets here with "".
 	var spent: float = (GameClock.elapsed_days - asked_at) * GameClock.HOURS_PER_DAY
-	_refresh(taken and spent > PuckerCase.WRONG_HOURS * 0.5)
+	_refresh(pressed, taken and spent > PuckerCase.WRONG_HOURS * 0.5)
 
 
 # --- Keys and pad -----------------------------------------------------------------
@@ -537,15 +539,15 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
+	if _busy:
+		return  # Keep focus on the pressed button until the host replies.
 	var focused := get_viewport().gui_get_focus_owner() as Button
 	var direction := 0
 	if event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_focus_prev"):
 		direction = -1
 	elif event.is_action_pressed(&"ui_down", true) or event.is_action_pressed(&"ui_right", true) or event.is_action_pressed(&"ui_focus_next"):
 		direction = 1
-	if direction != 0 and _busy:
-		_close.grab_focus()  # The only button that works until the answer comes.
-	elif direction != 0 and _stops.size() == 1:
+	if direction != 0 and _stops.size() == 1:
 		_side.scroll_vertical += direction * SCROLL_PX
 	elif direction != 0:
 		_go_to(_stops[posmod(_stops.find(focused) + direction, _stops.size())])

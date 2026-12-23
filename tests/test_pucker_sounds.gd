@@ -177,6 +177,55 @@ func test_a_new_stage_fades_in_and_the_old_one_out() -> String:
 		return "" if _playing(sounds).is_empty() and not sounds._sounding else "It goes on far away: %s" % [_playing(sounds)])
 
 
+## The hum is Fan 9's motor: heard at the open door, cut the moment it is switched off, and not
+## heard again, also after a load or a first sync.
+func test_the_hum_stops_with_the_fan() -> String:
+	return await _on_farm(0, func(farm: Node, sounds: PuckerSounds) -> String:
+		var tell: Callable = func(state: Dictionary) -> void:
+			GameState.pucker_state = state.duplicate()
+			GameState.pucker_changed.emit()
+		var on: Dictionary = {"mark": "door", "day": 0}
+		var off: Dictionary = {"mark": "door", "day": 0, "fan_off": true}
+		_put(farm, PuckerLook.HEADWALL_AT)
+		tell.call(on)
+		_step(sounds, 3.0)
+		if not &"hum" in _playing(sounds):
+			return "No hum at the open door: %s" % [_playing(sounds)]
+		tell.call(off)
+		if &"hum" in _playing(sounds):
+			return "Switched off, the hum did not stop at once."
+		for state: Dictionary in [off, {"mark": "q6", "day": 0}, {"mark": "q7", "day": 0}, {"mark": "drains", "day": 0}, on]:
+			var expect_hum: bool = state == on or state.mark == "drains"
+			tell.call(state)
+			_step(sounds, 3.0)
+			if (&"hum" in _playing(sounds)) != expect_hum:
+				return "Wrong hum at %s." % state
+			var saved: PackedByteArray = SaveGame.to_bytes(SaveGame.snapshot())
+			var sent: PackedByteArray = FarmSync.capture()
+			tell.call(off if expect_hum else on)
+			_step(sounds, 3.0)
+			var loaded: Dictionary = SaveGame.from_bytes(saved, "Test")
+			var problem: String = loaded["problem"] if loaded.has("problem") else SaveGame.restore(loaded["data"])
+			if not expect_hum and &"hum" in _playing(sounds):
+				return "The motor kept humming when %s loaded." % state
+			_put(farm, PuckerLook.HEADWALL_AT)
+			_step(sounds, 3.0)
+			if problem != "" or (&"hum" in _playing(sounds)) != expect_hum:
+				return "After a load at %s: '%s', %s." % [state, problem, _playing(sounds)]
+			tell.call(off if expect_hum else on)
+			_step(sounds, 3.0)
+			var open: bool = SaveGame.farm_open
+			FarmCommands.guest = true
+			problem = FarmSync.join(sent)
+			FarmCommands.guest = false
+			SaveGame.farm_open = open
+			_put(farm, PuckerLook.HEADWALL_AT)
+			_step(sounds, 3.0)
+			if problem != "" or (&"hum" in _playing(sounds)) != expect_hum:
+				return "After a join at %s: '%s', %s." % [state, problem, _playing(sounds)]
+		return "")
+
+
 # --- The one-shots ------------------------------------------------------------------
 
 func test_the_whistle_greets_only_a_lake_that_heals_nearby() -> String:
