@@ -236,10 +236,10 @@ func test_each_step_holds_from_its_own_stage_on() -> String:
 func test_a_farm_already_ahead_finishes_both_once() -> String:
 	for stage: String in ["running", "ordered", "top"]:
 		var why: String = _farm(16, func() -> String:
-			# A book of slices 530 to 533, which had no stops.
+			# A book of slices 530 to 533, which had no stops and nothing that came later.
 			var book: Dictionary = _books._state(stage)
-			book.erase("stops")
-			book.erase("wrong")
+			for later: String in ["stops", "wrong", "up", "swap_wrong"]:
+				book.erase(later)
 			book.car = { "from": "lobby", "to": "lobby", "left": 0.0 }
 			GameState.elevator_state = book
 			var problem: String = _load(GameState.farm_to_dict())

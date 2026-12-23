@@ -37,6 +37,17 @@ var _held_was: bool = false
 ## Asked for from this page: the farm may not show it yet when the page is closed.
 var _asked_hold: bool = false
 var _read_refused: bool = false
+var _swap_row: HBoxContainer
+var _swap_label: Label
+## Like _match_was, for the row in which the two change places.
+var _swap_was: bool = false
+## Which one went up when this player last looked: the page opened, a reading came, or the host
+## answered. The host compares it, so a press just after a friend's turn is refused, free.
+var _up_seen: String = ElevatorSwap.up_of(GameState.elevator_state)
+## After such an answer the button waits for a reading, so that a second press never turns them back.
+var _up_wait: bool = false
+## Whether this farm has shown `_up_seen` yet: a guest's may be a moment behind the host's answer.
+var _up_shown: bool = true
 
 
 static func open_for(from: WalkAreaScene, at_port: bool) -> void:
@@ -84,6 +95,10 @@ func _build(column: VBoxContainer) -> void:
 	for by: int in [-10, -1, 1, 10]:
 		_button(_match_row, "match_%d" % by, SP811.signed(by, 0), _nudge_match.bind(by)).custom_minimum_size.x = 58
 	_button(_match_row, "match", line("match_send"), _match)
+	_swap_row = _row(column)
+	_swap_label = _text(_swap_row, "", SMALL)
+	_swap_label.size_flags_stretch_ratio = 2.0
+	_button(_swap_row, "swap", "", _leave.bind("swap"))
 	var under: HBoxContainer = _row(column)
 	if _at_lobby_port():
 		under.custom_minimum_size.y = 46
@@ -112,7 +127,7 @@ func _build(column: VBoxContainer) -> void:
 
 ## Reading again costs nothing and leaves the last answer standing.
 func _harmless() -> Button:
-	return _buttons["read"]
+	return _buttons["read_second" if _buttons["read"].disabled and not _buttons["read_second"].disabled else "read"]
 
 
 func _here() -> String:
@@ -135,12 +150,13 @@ func _players_changed() -> void:
 
 
 ## The newest reading of this very dial, whoever took it, or {}. A copy. Of one minute the one just
-## asked for: two barometers can hang at the lobby's port. The second one never hangs in the car.
+## asked for: two barometers can hang at the lobby's port. The one that stays down never hangs in the car.
 func _shown() -> Dictionary:
 	var here: String = _here()
 	var found: Dictionary = {}
+	var down: String = ElevatorSwap.bottom_meter(GameState.elevator_state)
 	for row: Dictionary in GameState.elevator_state.readings:
-		if _in_car() and row.meter == ElevatorCase.SECOND:
+		if _in_car() and row.meter == down:
 			continue
 		if row.place == here and row.port == port and (found.is_empty() or row.at >= found.at):
 			found = row
@@ -156,11 +172,14 @@ static func newest(readings: Array) -> Array:
 	return rows
 
 
-static func has_bottom(readings: Array, row: Dictionary) -> bool:
+## Whether a floor's outside reading has one from the lobby to go with it, by `meter` if that is named.
+static func has_bottom(readings: Array, row: Dictionary, meter: String = "") -> bool:
 	if not row["port"] or row["place"] not in ElevatorCase.FLOORS:
 		return true
 	var at: int = int(row["at"])
 	for other: Dictionary in readings:
+		if meter != "" and other["meter"] != meter:
+			continue
 		if other["port"] and other["place"] == ElevatorCase.LOBBY and absi(int(other["at"]) - at) <= ElevatorCase.SHEET_MIN:
 			return true
 	return false
@@ -175,16 +194,24 @@ func _refresh() -> void:
 	var at_lobby_port: bool = _at_lobby_port()
 	var fetched: bool = state["second_at"] != ""
 	_kind.text = PlayerText.glue(line("port_kind" if port else "gauge_kind"))
-	if at_lobby_port and fetched and not row.is_empty():
+	var up: String = ElevatorSwap.up_of(state)
+	var asked: bool = ElevatorSwap.asked(GameState)
+	# Away from the lobby there is one at hand. Its name matters once they change places.
+	var named: bool = asked or up == ElevatorCase.SECOND
+	if port and not row.is_empty() and ((at_lobby_port and fetched) or named):
 		_kind.text = PlayerText.glue(line("kind_" + str(row.meter)))
 	var rec_on: bool = int(state["recorder_from"]) >= 0
 	var holding: bool = state["second_at"] == GameState.local_player_id
 	var multi: bool = CoopSession.players.size() > 1
 	_held_was = _held_was or holding
-	_buttons["read"].text = line("read_first" if at_lobby_port and fetched else "read")
-	_enable("read", true)
+	var me: String = GameState.local_player_id
+	if at_lobby_port and fetched:
+		_buttons["read"].text = line("read_first")
+	else:
+		_buttons["read"].text = line("read_up_" + up if named and port else "read")
+	_enable("read", not at_lobby_port or ElevatorSheet.has_meter(state, me, ElevatorRooms.LOBBY_ID, ElevatorCase.FIRST))
 	_buttons["read_second"].visible = at_lobby_port and fetched
-	_enable("read_second", at_lobby_port and fetched and state["second_at"] in [ElevatorCase.LOBBY, GameState.local_player_id])
+	_enable("read_second", at_lobby_port and fetched and ElevatorSheet.has_meter(state, me, ElevatorRooms.LOBBY_ID, ElevatorCase.SECOND))
 	_enable("sheet", true)
 	_buttons["tape"].visible = port and rec_on
 	_enable("tape", port and rec_on)
@@ -212,7 +239,19 @@ func _refresh() -> void:
 	_enable("stop_record", at_lobby_port and fetched and rec_on and not _confirm_stop)
 	var to_match: bool = at_lobby_port and fetched and not state["matched"]
 	_match_was = _match_was or to_match
-	_match_row.visible = _match_was
+	var to_swap: bool = at_lobby_port and fetched and asked
+	_swap_was = _swap_was or to_swap
+	_swap_row.visible = _swap_was
+	_swap_label.text = PlayerText.glue(line("up_" + up))
+	_buttons["swap"].text = line("take_%s_up" % ElevatorSwap.other(up))
+	if up == _up_seen:
+		_up_shown = true
+	elif _up_shown:
+		_up_wait = false  # A friend has turned them since. A press then says so and changes nothing.
+	# A running recorder doesn't grey it: pressed, it says what is in the way.
+	_enable("swap", to_swap and state["second_at"] == ElevatorCase.LOBBY and not _up_wait)
+	# They have met long before they change places, and there is room for one of the two rows.
+	_match_row.visible = _match_was and not _swap_was
 	_match_label.text = pa_text(_match_pa) if _match_chosen else line("no_number")
 	for by: int in [-10, -1, 1, 10]:
 		_enable("match_%d" % by, to_match)
@@ -228,7 +267,9 @@ func _refresh() -> void:
 		if i < _rows_shown and at < rows.size():
 			var one: Dictionary = rows[at]
 			var kind_said: String = line("outside" if one.port else "room")
-			if state["stage"] == "ordered" and not has_bottom(state.readings, one):
+			# The hotel's two heights need the other barometer below.
+			var below: String = ElevatorSwap.other(one.meter) if asked and one.place == ElevatorCase.SWAP_AT else ""
+			if (state["stage"] == "ordered" or asked) and not has_bottom(state.readings, one, below):
 				kind_said = line("no_bottom")
 			elif one.port and one.meter == ElevatorCase.SECOND:
 				kind_said = line("outside_second")
@@ -250,6 +291,8 @@ func _older() -> void:
 func _read(meter: String = ElevatorCase.FIRST) -> void:
 	if _busy or is_queued_for_deletion():
 		return
+	if not _at_lobby_port():
+		meter = ElevatorSwap.up_of(GameState.elevator_state)
 	_busy = true
 	_refresh()
 	var answer: Variant = await FarmCommands.request(&"elevator_read", [meter, port])
@@ -259,6 +302,9 @@ func _read(meter: String = ElevatorCase.FIRST) -> void:
 	if answer is Dictionary and answer.get("ok", false):
 		_mine = (answer.row as Dictionary).duplicate(true)
 		_back = 0
+		if _up_shown:
+			_up_seen = ElevatorSwap.up_of(GameState.elevator_state)
+		_up_wait = false
 		# The focus falls here after other answers, so a reading wipes only its own refusal.
 		if _read_refused:
 			_say("")
@@ -274,6 +320,8 @@ func _leave(how: String) -> void:
 	if _busy or is_queued_for_deletion():
 		return
 	var seen: String = str(GameState.elevator_state["second_at"])
+	if how == "swap":
+		seen = ElevatorSwap.seen_text(seen, _up_seen)
 	_asked_hold = how == "hold"
 	_busy = true
 	_refresh()
@@ -282,7 +330,13 @@ func _leave(how: String) -> void:
 		return
 	_busy = false
 	_read_refused = false
-	_say(WellUI.said_by(answer))
+	var said: String = WellUI.said_by(answer)
+	if how == "swap" and ((answer is Dictionary and answer.get("ok", false)) or said == ElevatorSwap.line("changed")):
+		# Turned by this press or before it: either way the other one is up now.
+		_up_seen = ElevatorSwap.other(_up_seen)
+		_up_wait = true
+		_up_shown = false
+	_say(said)
 	_refresh()
 	_settle()
 

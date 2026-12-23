@@ -190,6 +190,8 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 		rack.plates(int(state.weights) / ElevatorCase.PLATE_KG)
 	if second_barometer != null:
 		second_barometer.visible = state["second_at"] != ""
+		# The one that stayed down hangs here: only the second one has the scuffs.
+		second_barometer.second(ElevatorSwap.bottom_meter(state) == ElevatorCase.SECOND)
 	if recorder != null:
 		recorder.visible = state["second_at"] != ""
 		recorder.run(int(state["recorder_from"]) >= 0)

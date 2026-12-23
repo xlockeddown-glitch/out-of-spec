@@ -1568,6 +1568,11 @@ func _use_elevator(station: String) -> void:
 			ElevatorPortUI.open_for(self, station == "port")
 	elif station == "card" and ElevatorCar.runs(GameState.elevator_state):
 		ElevatorSheetUI.open_for(self)
+	elif station == "desk" and ElevatorSwap.open(GameState):
+		if ElevatorSwap.asked(GameState):
+			ElevatorDeskUI.open_for(self)
+		else:
+			_toast(ElevatorSwap.line("swap_filed"))
 	elif not ElevatorCar.runs(GameState.elevator_state) or station not in ["gate", "call", "lever"]:
 		_toast(ElevatorRoom.say(station))
 	elif station == "gate" and _can_board:
