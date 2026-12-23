@@ -338,3 +338,28 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 
 Wide treads widen the greybox `Wheel*` cylinders, or swap `tractor.glb` for
 `tractor_wide.glb` once both exist.
+
+## The dome's furniture, modelled (slice 497)
+
+Furniture for the dome in the cute look, in `assets/voxels_cute/`, in meters, front to +Z, standing on y 0. All built by `python tools/voxgen/prop497_dome.py [name ...]` with `prop497_kit.py`. `DomePropArt` (`scripts/dome/dome_prop_art.gd`) hangs each on the old piece it stands in for, at the old size. The old piece keeps its name and is no longer drawn; the classic look, and a prop whose model can't be read, still draw it. The colors are vertex colors, and every prop shares one material a finish (satin, cloth, metal, gloss, glow, glass, water).
+
+| File | What it is | Triangles and notes |
+| --- | --- | --- |
+| `prop_dome_lamp.glb` | The dome's hanging lamps, with a cable part | 5,036; one mesh, three lamps. `cable` is 1 m long and is scaled to each lamp's height. |
+| `prop_airlock.glb` | The way out: a round door in two leaves, with a wheel and two portholes | 7,918. |
+| `prop_tank_stand.glb` | The cabinet under a spider tank | 5,110; one mesh, five stands. |
+| `prop_pairing_cabinet.glb` | The cabinet under the pairing tank | 5,574; its brass socket holds the status light. |
+| `prop_fish_tank.glb` | The aquaponics tank | 7,312. |
+| `prop_feeder.glb` | The roach box on its stool | 3,804; the roaches and the cup stay nodes of their own. |
+| `prop_water_tap.glb` | The barrel and tap | 4,278. |
+| `prop_travel_desk.glb` | The fast travel desk | 5,548. |
+| `prop_loom.glb` | The Loom's desk, a real loom | 7,780. |
+| `prop_kitchen.glb` | The kitchen counter | 7,738. |
+| `prop_terrarium_bench.glb` | The bench under the terrarium | 7,996. |
+| `prop_calibration_bench.glb` | The calibration bench | 7,792. |
+| `prop_chamber_cart.glb` | The environment chamber on its cart | 7,840. |
+| `prop_fab.glb` | The fabrication bench | 2,290. |
+| `prop_trays.glb` | The hydroponic trays | 3,462. |
+| `prop_stall.glb` | The trader's stall | 3,076. |
+
+`dome_room.glb` in the cute folder has the voxel airlock as a part of its own (`airlock`), so the modelled one can take its place.
