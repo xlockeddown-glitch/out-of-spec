@@ -375,7 +375,7 @@ static func _boulder_hit(cell: Vector2i, world_seed: int) -> bool:
 
 static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
 	var rect := Rect2(Vector2(cell) * Terrain.CELL_M, Vector2(Terrain.CELL_M, Terrain.CELL_M))
-	if rect.intersects(BuyingMeter.FOOTPRINT):  # slice 407
+	if rect.intersects(BuyingMeter.FOOTPRINT) or rect.intersects(RobotStand.FOOTPRINT):  # slices 407, 494
 		return true
 	for solid: Rect2 in _yard_solids(world_seed):
 		if rect.intersects(solid):

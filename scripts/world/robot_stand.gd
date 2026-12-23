@@ -1,6 +1,6 @@
 class_name RobotStand
 extends Node3D
-## Displays the farm's utility robots beside Bram's bay with their paint color
+## Displays the farm's utility robots on the grass beside Bram's bay with their paint color
 ## (Cosmetics.robot_paint_color, ScopeTheme constants only) and nameplate (Label3D): modelled
 ## bodies in the cute look (RobotArt), primitive meshes in the classic one. Read-only view of
 ## GameState.robots.
@@ -10,6 +10,19 @@ const BODY_SIZE: Vector3 = Vector3(0.65, 0.55, 0.80)
 const MAST_SIZE: Vector3 = Vector3(0.18, 0.45, 0.18)
 const LED_SIZE: Vector3 = Vector3(0.10, 0.08, 0.10)
 const STEP_X: float = 1.25
+## The group's middle: the grass on the bay's right as the farm camera sees it, so that neither
+## the bay nor the dome hides them (slice 494).
+const AT := Vector3(18.3, 0.0, -6.6)
+## The first five, from AT: far, left, right, near, then the gap in the middle. No robot stands in
+## front of the next from the farm camera. They face it, each turned a little.
+const PLACES: Array[Vector2] = [
+	Vector2(-0.65, -0.70), Vector2(-0.50, 0.53), Vector2(0.64, -0.40), Vector2(0.85, 0.60), Vector2(0.12, 0.06)]
+const FACING_DEG: float = 45.0
+const TURN_DEG: Array[float] = [6.0, 12.0, -10.0, -4.0, 0.0]
+## Any further ones line up behind the bay.
+const MORE_AT := Vector2(-2.5, 1.4)
+## The ground PLACES take: kept clear of posts, scatter and new buildings, though nothing here is solid.
+const FOOTPRINT := Rect2(17.1, -7.9, 2.6, 2.4)
 const GROUP_ROBOT: StringName = &"robot_stand_unit"
 
 ## Optional injected farm state for tests; defaults to GameState.
@@ -31,6 +44,13 @@ func _state() -> Node:
 	return _farm if _farm != null else GameState
 
 
+## Where the farm's robot of this number (from 0) stands, from AT (x, z).
+static func place_of(index: int) -> Vector2:
+	if index < PLACES.size():
+		return PLACES[index]
+	return MORE_AT + Vector2.LEFT * STEP_X * float(index - PLACES.size())
+
+
 ## Rebuilds the robot meshes and nameplates from the farm's current robots.
 func refresh() -> void:
 	for child: Node in get_children():
@@ -45,7 +65,9 @@ func refresh() -> void:
 		var robot: Dictionary = farm.robots[robot_id]
 		var unit := Node3D.new()
 		unit.name = "Robot_" + robot_id
-		unit.position = Vector3(float(i) * STEP_X, 0.0, 0.0)
+		var place: Vector2 = place_of(i)
+		unit.position = Vector3(place.x, 0.0, place.y)
+		unit.rotation_degrees.y = FACING_DEG + (TURN_DEG[i] if i < TURN_DEG.size() else 0.0)
 		unit.add_to_group(GROUP_ROBOT)
 
 		var signs: bool = FormC1.robot_of(farm) == robot_id
