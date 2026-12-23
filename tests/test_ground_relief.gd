@@ -80,6 +80,9 @@ func test_apron_hangs_from_the_edge_and_rolls() -> String:
 	for i: int in ring.size():
 		if not points[i * 6].is_equal_approx(edge[i]) or normals[i * 6].distance_to(leans[i]) > 0.01:
 			return "The apron leaves the land at %s" % ring[i]
+	for n: Vector3 in normals:
+		if n.y <= 0.0:
+			return "The apron faces down"
 	# Each side of each triangle is shared by two, except along the land and along the far end: no holes.
 	var sides: Dictionary[Array, int] = {}
 	for t: int in range(0, points.size(), 3):
