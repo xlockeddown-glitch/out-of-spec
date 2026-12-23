@@ -16,6 +16,9 @@ const SLOPE: float = 1.0
 ## The rings of the apron: how far out each lies, m, and how many of the edge's points it skips between two of its own.
 const RINGS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(3, 1), Vector2i(7, 2), Vector2i(12, 4), Vector2i(18, 4), Vector2i(26, 4),
 	Vector2i(36, 4), Vector2i(48, 4), Vector2i(63, 4), Vector2i(80, 4)]
+## [PLACEHOLDER] The cute look's rings (slice 504): close together where its bank stands up, wider apart behind it.
+const CUTE_RINGS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(2, 1), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(6, 2),
+	Vector2i(9, 4), Vector2i(16, 4), Vector2i(28, 4), Vector2i(50, 4), Vector2i(80, 4)]
 ## The dunes past the edge: how high, how far from the edge until they are full, m, and how long [PLACEHOLDER].
 const DUNE_M: float = 1.7
 const DUNE_FROM_M: float = 16.0
@@ -24,10 +27,17 @@ const DUNE_LONG_M: float = 34.0
 const BANK_M: float = 0.6
 const BANK_AT_M: float = 8.0
 const BANK_WIDE_M: float = 5.0
-## [PLACEHOLDER] The cute look's bank: its height, where it is highest and how far it runs to each side.
+## [PLACEHOLDER] The cute look's bank (slice 504): a steep face with a clear top line, and land that sinks slowly
+## behind it. How high it is, where its foot is, how far the foot wanders and how wide the face is.
 const RIM_M: float = 2.5
-const RIM_AT_M: float = 7.0
-const RIM_WIDE_M: float = 6.0
+const RIM_AT_M: float = 1.9
+const RIM_WANDER_M: float = 1.3
+const RIM_WIDE_M: float = 1.9
+## How much of it is left far behind, and the most the drawn land may stand over its edge.
+const RIM_LEFT: float = 0.45
+const RIM_MOST_M: float = 2.9
+## A face this steep is drawn as rock: the upward part of its normal where that starts and is full.
+const RIM_ROCK := Vector2(0.95, 0.80)
 
 ## One picture and one noise for the whole run: neither changes with the world.
 static var _picture: ImageTexture
@@ -93,9 +103,15 @@ static func rise(at: Vector2, out_m: float) -> float:
 	var dunes: float = DUNE_M * noise * smoothstep(0.0, DUNE_FROM_M, out_m)
 	if CuteLook.enabled():
 		# A real bank closes the land (slice 470), never as low as the ground it closes.
-		bank = maxf(0.0, 1.0 - absf(out_m - RIM_AT_M) / RIM_WIDE_M)
-		return dunes + RIM_M * smoothstep(0.0, 1.0, bank) * clampf(0.75 + 0.9 * noise, 0.5, 1.0)
+		var foot: float = RIM_AT_M + RIM_WANDER_M * clampf(0.5 + 0.9 * _dunes.get_noise_2dv(at * 3.1 + Vector2(71.0, 13.0)), 0.0, 1.0)
+		var stands: float = smoothstep(foot, foot + RIM_WIDE_M, out_m) * lerpf(1.0, RIM_LEFT, smoothstep(6.0, 22.0, out_m))
+		return minf(dunes + RIM_M * stands * clampf(0.88 + 0.5 * noise, 0.72, 1.0), RIM_MOST_M)
 	return dunes + BANK_M * smoothstep(0.0, 1.0, bank) * clampf(0.6 + 1.6 * noise, 0.0, 1.0)
+
+
+## The rings of the look that is on.
+static func rings() -> Array[Vector2i]:
+	return CUTE_RINGS if CuteLook.enabled() else RINGS
 
 
 ## `rise` as the apron draws it: straight between two of its rings.
@@ -104,9 +120,10 @@ static func drawn_rise(at: Vector2, half_m: float) -> float:
 	var out_m: float = reach - half_m
 	if out_m <= 0.0:
 		return 0.0
-	for k: int in range(1, RINGS.size()):
-		var low: float = RINGS[k - 1].x
-		var high: float = RINGS[k].x
+	var rows: Array[Vector2i] = rings()
+	for k: int in range(1, rows.size()):
+		var low: float = rows[k - 1].x
+		var high: float = rows[k].x
 		if out_m <= high:
 			return lerpf(rise(at * ((half_m + low) / reach), low), rise(at * ((half_m + high) / reach), high), (out_m - low) / (high - low))
 	return rise(at, out_m)
@@ -114,11 +131,11 @@ static func drawn_rise(at: Vector2, half_m: float) -> float:
 
 ## The apron's triangles for an edge of `count` points: for each corner the ring and the edge point it stands on.
 ## The first ring's come first, six for each edge point, each six starting on the edge.
-static func _faces(count: int) -> Array[Vector2i]:
+static func _faces(count: int, rows: Array[Vector2i]) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for k: int in RINGS.size() - 1:
-		var step: int = RINGS[k].y
-		var wide: int = RINGS[k + 1].y
+	for k: int in rows.size() - 1:
+		var step: int = rows[k].y
+		var wide: int = rows[k + 1].y
 		for i: int in range(0, count, wide):
 			var j: int = (i + wide) % count
 			if wide == step:
@@ -133,16 +150,17 @@ static func _faces(count: int) -> Array[Vector2i]:
 ## normals, so light runs on over the join. `ground_at` gives the height of the edge nearest a place and `colour_at` its colour.
 static func apron(edge: PackedVector3Array, leans: PackedVector3Array, half_m: float, ground_at: Callable, colour_at: Callable) -> ArrayMesh:
 	var count: int = edge.size()
+	var rows: Array[Vector2i] = rings()
 	var points: Array[PackedVector3Array] = []
 	var normals: Array[PackedVector3Array] = []
 	var tints: Array[PackedColorArray] = []
-	for k: int in RINGS.size():
+	for k: int in rows.size():
 		var row := PackedVector3Array()
 		row.resize(count)
 		var tint := PackedColorArray()
 		tint.resize(count)
-		var out_m: float = RINGS[k].x
-		for i: int in range(0, count, RINGS[k].y):
+		var out_m: float = rows[k].x
+		for i: int in range(0, count, rows[k].y):
 			var flat := Vector2(edge[i].x, edge[i].z) * ((half_m + out_m) / half_m)
 			row[i] = edge[i] if k == 0 else Vector3(flat.x, float(ground_at.call(flat)) + rise(flat, out_m), flat.y)
 			tint[i] = colour_at.call(flat)
@@ -151,7 +169,7 @@ static func apron(edge: PackedVector3Array, leans: PackedVector3Array, half_m: f
 		var none := PackedVector3Array()
 		none.resize(count)
 		normals.append(none)
-	var faces: Array[Vector2i] = _faces(count)
+	var faces: Array[Vector2i] = _faces(count, rows)
 	for t: int in range(0, faces.size(), 3):
 		var a: Vector2i = faces[t]
 		var b: Vector2i = faces[t + 1]
@@ -178,6 +196,18 @@ static func apron(edge: PackedVector3Array, leans: PackedVector3Array, half_m: f
 	arrays[Mesh.ARRAY_VERTEX] = at
 	arrays[Mesh.ARRAY_NORMAL] = up
 	arrays[Mesh.ARRAY_COLOR] = colours
+	if CuteLook.enabled():
+		# The ground's shader draws layers of rock where x is over 0; y is 1 at the foot and 2 at the top.
+		# The land's own edge has none.
+		var rock := PackedVector2Array()
+		rock.resize(faces.size())
+		for n: int in faces.size():
+			var k: int = faces[n].x
+			rock[n].y = 1.0
+			if k > 0:
+				var flat := Vector2(at[n].x, at[n].z)
+				rock[n] = Vector2(smoothstep(RIM_ROCK.x, RIM_ROCK.y, up[n].y), 1.0 + clampf(rise(flat, rows[k].x) / (RIM_M * 0.85), 0.0, 1.0))
+		arrays[Mesh.ARRAY_TEX_UV2] = rock
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh

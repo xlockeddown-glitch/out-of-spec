@@ -3,8 +3,9 @@ extends Node3D
 ## Where things meet the ground, and where the map ends (cute look only, slice 470).
 ## Low drifts of earth with rounded pebbles lie round the feet of rocks and landmarks, and past the
 ## driving limit a bank of rounded boulders closes the land. Drawn only: nothing here has a body,
-## and no other layout reads it. All of it wears the ground's own material, so it takes each
-## biome's colour, light and season from the ground it lies on.
+## and no other layout reads it. The drifts wear the ground's own material, so they take each biome's
+## colour, light and season from the ground they lie on. The boulders are rock (slice 504): each
+## biome has its own kind, with a pale top, a dark foot and the ground's dust on the lee side.
 
 ## [PLACEHOLDER] Its own random numbers, so no other layout moves.
 const SALT: int = 470
@@ -30,13 +31,25 @@ const PALEST: float = 2.2
 const LEAN: float = 0.16
 ## The least open ground between the land's edge and a boulder.
 const EDGE_CLEAR_M: float = 0.25
+## [PLACEHOLDER] Each biome's rock, unlike the ground it lies on, and how tall it stands for its width.
+const ROCKS: Dictionary[StringName, Color] = {&"farm": Color("#a08d7c"), &"badlands": Color("#9a7480"), &"frost_flats": Color("#6f86b8"),
+	&"basalt_ridge": Color("#4c4660"), &"landing_field": Color("#8c6a72"), &"lab_quarter": Color("#8a6a6c")}
+const TALL: Dictionary[StringName, float] = {&"farm": 0.85, &"badlands": 1.0, &"frost_flats": 0.8, &"basalt_ridge": 1.25, &"landing_field": 0.8, &"lab_quarter": 0.9}
+## A boulder this near another biome may be of that one's kind.
+const KIND_MIX_M: float = 7.0
+const ROCK_SHADER: Shader = preload("res://assets/shaders/edge_rock.gdshader")
 
 static var _foot_mesh: ArrayMesh
 static var _boulder_mesh: ArrayMesh
+static var _rock: ShaderMaterial
 
 var feet: Array[Dictionary] = []
 var boulders: Array[Dictionary] = []
 var _ground: TerrainGround
+## The cells no drift may touch, kept for the border stones (FarmBorders).
+var kept: Dictionary[Vector2i, bool] = {}
+## What the drifts lie round, kept for them too.
+var stands: Array[Dictionary] = []
 var _seed: int
 var _by_cell: Dictionary[Vector2i, PackedInt32Array] = {}
 var _feet_drawn: MultiMesh
@@ -47,6 +60,7 @@ var _hidden: Dictionary[int, bool] = {}
 var _seen: Array = []
 var _refresh_queued: bool = false
 var _kept_story: Array = []
+var _night: float = -1.0
 
 
 static func install(world: Node, ground: TerrainGround) -> void:
@@ -150,12 +164,13 @@ static func _cell_open(cell: Vector2i, kept: Dictionary[Vector2i, bool]) -> bool
 
 ## The drifts round every foot: `at`, `turn`, `scale`, `tone`, and in `cells` both the ground each lies on and
 ## the ground its rock stands on, as it goes when either is dug or built on.
-static func layout_feet(world_seed: int, filler: Array[Dictionary]) -> Array[Dictionary]:
+## `clear` and `round_these` are keep_clear and anchors, when the caller has them already.
+static func layout_feet(world_seed: int, filler: Array[Dictionary], clear: Dictionary[Vector2i, bool] = {}, round_these: Array[Dictionary] = []) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var kept: Dictionary[Vector2i, bool] = keep_clear(world_seed)
+	var kept: Dictionary[Vector2i, bool] = keep_clear(world_seed) if clear.is_empty() else clear
 	var open: Dictionary[Vector2i, bool] = {}
 	var index: int = 0
-	for anchor: Dictionary in anchors(world_seed, filler):
+	for anchor: Dictionary in (anchors(world_seed, filler) if round_these.is_empty() else round_these):
 		index += 1
 		var half: Vector2 = anchor["half"]
 		var middle: Vector2 = anchor["at"]
@@ -248,15 +263,13 @@ static func _boulder(out: Array[Dictionary], world_seed: int, at: Vector2, size:
 	var out_m: float = maxf(absf(at.x), absf(at.y)) - Terrain.HALF_M
 	if out_m < size * boulder_reach() + EDGE_CLEAR_M:
 		return
-	# The ground's shader would paint a big one half in each colour where two biomes meet.
-	if size > 0.6:
-		var home: StringName = BiomeData.biome_at(at.clampf(-Terrain.HALF_M, Terrain.HALF_M))
-		for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
-			if BiomeData.biome_at((at + way * (size + 2.5)).clampf(-Terrain.HALF_M, Terrain.HALF_M)) != home:
-				return
+	# Where two biomes meet, both kinds of rock lie on both sides.
+	var from: Vector2 = at + Vector2.from_angle(TAU * _roll(world_seed, i, n, 25)) * KIND_MIX_M * _roll(world_seed, i, n, 26)
+	var kind: StringName = BiomeData.biome_at(from.clampf(-Terrain.HALF_M, Terrain.HALF_M))
 	# Never so tall that it hides the land from the camera, which looks down at 35 degrees.
-	var tall: float = minf(size * lerpf(0.62, 1.35, _roll(world_seed, i, n, 22)), 0.45 * out_m + 0.2)
-	out.append({"at": at, "size": Vector3(wide.x, tall, wide.y), "turn": _roll(world_seed, i, n, 23) * TAU,
+	var tall: float = minf(size * TALL[kind] * lerpf(0.62, 1.35, _roll(world_seed, i, n, 22)), 0.45 * out_m + 0.2)
+	tall = minf(tall, maxf(0.35 * size, out_m - GroundRelief.drawn_rise(at, Terrain.HALF_M)))
+	out.append({"at": at, "size": Vector3(wide.x, tall, wide.y), "kind": kind, "turn": _roll(world_seed, i, n, 23) * TAU,
 		"tone": lerpf(0.86, 1.10, _roll(world_seed, i, n, 24))})
 
 
@@ -274,15 +287,14 @@ func build(world_seed: int) -> void:
 	var outer := get_node_or_null("../OuterFill") as OuterFill if get_parent() else null
 	if outer != null:
 		filler = outer.pieces
-	feet = layout_feet(world_seed, filler)
+	kept = keep_clear(world_seed)
+	stands = anchors(world_seed, filler)
+	feet = layout_feet(world_seed, filler, kept, stands)
 	boulders = layout_boulders(world_seed)
 	for i: int in feet.size():
 		var foot: Dictionary = feet[i]
 		var at: Vector2 = foot["at"]
-		var rise := Vector2(Terrain.height(at + Vector2.RIGHT * 0.5, {}, true) - Terrain.height(at + Vector2.LEFT * 0.5, {}, true),
-				Terrain.height(at + Vector2.DOWN * 0.5, {}, true) - Terrain.height(at + Vector2.UP * 0.5, {}, true))
-		var lean := Basis(Vector3(1.0, rise.x, 0.0), Vector3.UP, Vector3(0.0, rise.y, 1.0))
-		foot["pose"] = Transform3D(lean * Basis(Vector3.UP, foot["turn"]).scaled(Vector3.ONE * float(foot["scale"])),
+		foot["pose"] = Transform3D(_lie(at) * Basis(Vector3.UP, foot["turn"]).scaled(Vector3.ONE * float(foot["scale"])),
 				Vector3(at.x, Terrain.height(at, {}, true), at.y))
 		foot["colour"] = _colour(at, foot["tone"])
 		for cell: Vector2i in foot["cells"]:
@@ -292,10 +304,18 @@ func build(world_seed: int) -> void:
 		var turn: float = rock["turn"]
 		var lean := Basis(Vector3(cos(turn * 3.0), 0.0, sin(turn * 3.0)), LEAN)
 		rock["pose"] = Transform3D(lean * Basis(Vector3.UP, turn).scaled_local(rock["size"]), Vector3(at.x, bank_y(at), at.y))
-		rock["colour"] = _colour(at, rock["tone"])
+		rock["colour"] = _colour(at, 1.0)
+		rock["rock"] = rock_colour(rock["kind"], rock["tone"])
 	_feet_drawn = _draw("Feet", foot_mesh(), feet.size())
-	_bank_drawn = _draw("Bank", boulder_mesh(), boulders.size())
+	_bank_drawn = _draw("Bank", boulder_mesh(), boulders.size(), true)
 	_refresh()
+
+
+## A piece upright but with its foot along the slope of the land at `at`.
+static func _lie(at: Vector2) -> Basis:
+	var rise := Vector2(Terrain.height(at + Vector2.RIGHT * 0.5, {}, true) - Terrain.height(at + Vector2.LEFT * 0.5, {}, true),
+			Terrain.height(at + Vector2.DOWN * 0.5, {}, true) - Terrain.height(at + Vector2.UP * 0.5, {}, true))
+	return Basis(Vector3(1.0, rise.x, 0.0), Vector3.UP, Vector3(0.0, rise.y, 1.0))
 
 
 ## The height of the drawn ground at `at`, past the edge.
@@ -308,17 +328,33 @@ func _colour(at: Vector2, tone: float) -> Color:
 	return Color(tint.r * tone, tint.g * tone, tint.b * tone) * PALEST
 
 
-func _draw(label: String, mesh: Mesh, count: int) -> MultiMesh:
+static func rock_colour(kind: StringName, tone: float) -> Color:
+	var own: Color = ROCKS[kind].srgb_to_linear()
+	return Color(own.r * tone, own.g * tone, own.b * tone)
+
+
+## One material for every boulder and border stone.
+static func rock_material() -> ShaderMaterial:
+	if _rock == null:
+		_rock = ShaderMaterial.new()
+		_rock.shader = ROCK_SHADER
+	return _rock
+
+
+func _draw(label: String, mesh: Mesh, count: int, rock: bool = false) -> MultiMesh:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = true
+	multi.use_custom_data = rock
 	multi.mesh = mesh
 	multi.instance_count = count
 	var drawing := MultiMeshInstance3D.new()
 	drawing.name = label
 	drawing.multimesh = multi
 	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if _ground != null:
+	if rock:
+		drawing.material_override = rock_material()
+	elif _ground != null:
 		drawing.material_override = _ground.material
 	add_child(drawing)
 	return multi
@@ -342,6 +378,9 @@ func _refresh() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _ground != null and _ground.night != _night:
+		_night = _ground.night
+		rock_material().set_shader_parameter("night", _night)
 	if _view() != _seen:
 		_seen = _view()
 		_pack()
@@ -366,7 +405,8 @@ func _pack() -> void:
 	_pack_into(_bank_drawn, boulders, {})
 
 
-func _pack_into(multi: MultiMesh, all: Array[Dictionary], hidden: Dictionary) -> void:
+## `first` is the number the list's first piece has in `hidden`.
+func _pack_into(multi: MultiMesh, all: Array[Dictionary], hidden: Dictionary, first: int = 0) -> void:
 	var middle := Vector2.ZERO
 	var reach := Vector2.INF
 	var right := Vector3.RIGHT
@@ -379,13 +419,15 @@ func _pack_into(multi: MultiMesh, all: Array[Dictionary], hidden: Dictionary) ->
 		up = (_seen[2] as Basis).y
 	var shown: int = 0
 	for i: int in all.size():
-		if hidden.has(i):
+		if hidden.has(first + i):
 			continue
 		var pose: Transform3D = all[i]["pose"]
 		if absf(right.dot(pose.origin) - middle.x) > reach.x or absf(up.dot(pose.origin) - middle.y) > reach.y:
 			continue
 		multi.set_instance_transform(shown, pose)
 		multi.set_instance_color(shown, all[i]["colour"])
+		if multi.use_custom_data:
+			multi.set_instance_custom_data(shown, all[i]["rock"])
 		shown += 1
 	multi.visible_instance_count = shown
 

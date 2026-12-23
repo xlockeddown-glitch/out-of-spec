@@ -78,12 +78,21 @@ var _biome_note: CanvasLayer
 var _season_key: String = ""
 ## How strong the shader's slopes are now (_follow_sun).
 var _sun_height: float = 1.0
+## 0 by day and 1 at night, for what lies near the land's edge (cute look only).
+var night: float = 0.0
 
 
 ## The lower the light stands, the longer the shade of the same slope: the shader's slopes shrink with it.
 func _follow_sun(shader: ShaderMaterial) -> void:
 	var sun := get_node_or_null("../Sun") as Node3D
 	var high: float = 1.0 if sun == null else clampf(0.75 * tan(clampf(-sun.rotation.x, 0.0, 1.5)), LOW_SUN, 1.0)
+	var dark: float = 0.0
+	if sun is DayNight:
+		var day := sun as DayNight
+		dark = 1.0 - smoothstep(0.0, 0.5, inverse_lerp(day.night_energy, day.day_energy, day.light_energy))
+	if absf(dark - night) > 0.004 or (dark != night and dark in [0.0, 1.0]):
+		night = dark
+		shader.set_shader_parameter("night", night)
 	if absf(high - _sun_height) > 0.01:
 		_sun_height = high
 		shader.set_shader_parameter("sun_height", high)

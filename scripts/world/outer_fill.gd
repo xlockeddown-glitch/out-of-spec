@@ -93,6 +93,13 @@ var _steam: Dictionary = {}
 static var _clay := StandardMaterial3D.new()
 ## _model_info for each model, kept: the GLBs never change, and the farm opens many times a game.
 static var _infos: Dictionary[String, Dictionary] = {}
+## The last farm's layout and what it was worked out from (made_from): the farm opens again
+## after every trip away, and nothing in here changes in between.
+static var _made: Array = []
+static var _made_pieces: Array[Dictionary] = []
+static var _made_near: Dictionary[Vector2i, Array] = {}
+static var _made_blocked: Dictionary[Vector2i, bool] = {}
+static var _made_occupied: Dictionary[Vector2i, Array] = {}
 
 
 ## The shared drawn-path check (DrawnPaths, slice 364), plus every pad and target floor.
@@ -131,7 +138,7 @@ func _reserve() -> void:
 	for prop: Dictionary in BigScatter.props(_seed):
 		for cell: Vector2i in prop.cells:
 			_blocked[cell] = true
-	_occupied.clear()
+	_occupied = {}
 	_obstacle(LarderWing.PAD_CRATE_AT, Shuttle.REACH_M)
 	_obstacle(Shuttle.TERMINAL_AT, Shuttle.REACH_M)
 	_obstacle(GameState.tractor_errand_at(), GameState.TRACTOR_REACH_M)
@@ -207,6 +214,9 @@ func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: fl
 	if maxf(absf(at.x), absf(at.y)) + r >= Terrain.HALF_M:
 		return false
 	if at.distance_to(BiomeData.centre(biome)) + r > BiomeData.reach(biome):
+		return false
+	# Most tries fall here: the middle's own cell is one of those below.
+	if _blocked.has(Terrain.cell_at(at)):
 		return false
 	var cells: Dictionary[Vector2i, bool] = {}
 	SurfaceScatter._mark_circle(cells, at, r)
@@ -383,11 +393,46 @@ func _place_site(biome: StringName, site: String) -> void:
 			_filler(biome, pieces[start].at, 5, start)
 
 
+## What a layout of drawn pieces on this farm rests on. The shared props are new ones after
+## every reset (test_farm_open_cost), so holding them tells whether anything moved.
+## Pads are left out: the layouts lie on the natural ground (Terrain.height, natural_only).
+static func made_from(world_seed: int) -> Array:
+	return [world_seed, Terrain.pucker_cut, PathNetwork.lines(), BigScatter.props(world_seed)[0],
+		SurfaceScatter.props(world_seed)[0], RoadEdges.pieces(world_seed)[0]]
+
+
+static func same_farm(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for i: int in a.size():
+		if not is_same(a[i], b[i]):
+			return false
+	return true
+
+
 func layout(world_seed: int) -> void:
+	var now: Array = made_from(world_seed)
+	if not same_farm(now, _made):
+		_work_out(world_seed)
+		_made = now
+		_made_pieces.assign(pieces.map(func(piece: Dictionary) -> Dictionary: return piece.duplicate()))
+		_made_near = _near
+		_made_blocked = _blocked
+		_made_occupied = _occupied
+		return
+	_seed = world_seed
+	pieces.assign(_made_pieces.map(func(piece: Dictionary) -> Dictionary: return piece.duplicate()))
+	_near = _made_near
+	_blocked = _made_blocked
+	_occupied = _made_occupied
+
+
+func _work_out(world_seed: int) -> void:
 	_seed = world_seed
 	_roll = 0
 	pieces = []
-	_near.clear()
+	# New ones: the last layout's are kept for the next opening.
+	_near = {}
 	_pads.clear()
 	_reserve()
 	var centres: Array[Vector2] = []
