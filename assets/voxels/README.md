@@ -407,5 +407,47 @@ Furniture for the dome in the cute look, in `assets/voxels_cute/`, in meters, fr
 | `cast_cust_teen_b.glb` | A teenager with teal hair, a cap, a yellow hoodie and a cup, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 21,768 triangles in 22 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
 | `cast_cust_clerk_a.glb` | A clerk in a sand-coloured coat, headscarf and shoulder bag, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 23,746 triangles in 23 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
 | `cast_cust_clerk_b.glb` | A clerk in a plum coat with round glasses and a yellow scarf, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 23,268 triangles in 22 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cave_cache_a.glb` | A cache: a painted strongbox | 2,560. |
+| `cave_cache_b.glb` | A cache: a violet chest | 3,060. |
+| `cave_cache_c.glb` | A cache: a field trunk | 2,850. |
+| `cave_lever.glb` | A lever on its post; the handle goes down when pulled | 2,045. |
+| `cave_fan_badge.glb` | The fan sign on a fan's lever | 1,180. |
+| `cave_valve.glb` | A valve wheel on a pipe stand | 3,560. |
+| `cave_plate.glb` | A pressure plate; clips hold it down once used | 2,616. |
+| `cave_switch.glb` | One of a pair of plunger switches | 1,868. |
+| `cave_breaker.glb` | A breaker box; the arm goes up when thrown | 3,058. |
+| `cave_keypad.glb` | A keypad on a post; dashes, then a tick | 2,320. |
+| `cave_jack.glb` | The jack that heaves a bulkhead | 3,292. |
+| `cave_log.glb` | A log on a reading stand, shut once read | 2,028. |
+| `cave_ladder.glb` | A ladder | 3,164. |
+| `cave_air_tank.glb` | An air refill | 3,544. |
+| `cave_map_terminal.glb` | The vent maze's map terminal | 2,624. |
+| `cave_heater.glb` | A small heater | 2,612. |
+| `cave_beam_lamp.glb` | The lamp that throws a light beam | 2,920. |
+| `cave_mirror.glb` | A mirror that turns | 2,389. |
+| `cave_receiver.glb` | What a light beam has to reach | 3,408. |
+| `cave_drop_ladder.glb` | A ladder folded up over its hatch | 3,452. |
+| `cave_rungs.glb` | The ladder over one cell of ledge | 4,196. |
+| `cave_winch.glb` | A winch with a crank | 3,400. |
+| `cave_bridge.glb` | A piece of plank bridge | 2,892. |
+| `cave_sled.glb` | A sled to push | 3,010. |
+| `cave_sled_pad.glb` | Its rail and its pad | 2,332. |
+| `cave_door.glb` | A bulkhead door, and its frost | 5,676. |
+| `cave_crate_a.glb` | A scenery crate | 2,884. |
+| `cave_crate_b.glb` | A scenery crate | 3,220. |
+| `cave_crate_c.glb` | A scenery crate | 2,052. |
+| `cave_console.glb` | A dead console | 3,558. |
+| `cave_rubble.glb` | A heap of rubble | 1,424. |
+| `cave_bunk.glb` | A bunk | 2,788. |
+| `cave_bench.glb` | A workbench | 2,480. |
+| `cave_planter.glb` | A dry planter | 4,692. |
+| `cave_prop_crate.glb` | The mine's prop crate | 3,613. |
+| `cave_dead_lamp.glb` | A dead mine lamp | 2,920. |
+| `cave_pump_crate.glb` | The aquifer's pump | 4,696. |
+| `cave_seal_valve.glb` | The aquifer's seal valve | 3,376. |
+| `cave_heater_crate.glb` | The ice caves' crate of heaters | 5,368. |
+| `cave_moon_crate.glb` | A lost crate on Deimos and its lock | 2,664. |
+| `cave_moon_stock.glb` | A stock crate on Deimos and its lock | 2,628. |
+| `cave_moon_cache.glb` | The locked cache on Deimos, shut and open | 5,916. |
 
 `dome_room.glb` in the cute folder has the voxel airlock as a part of its own (`airlock`), so the modelled one can take its place.

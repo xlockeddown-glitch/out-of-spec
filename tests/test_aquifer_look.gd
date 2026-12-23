@@ -42,6 +42,18 @@ func _count_lights(node: Node) -> int:
 	return n
 
 
+## The plain look keeps its count of boxes. The cute one is a single model: its parts and its size.
+func _is_drawn(prop: Node3D, plain_meshes: int, wide_m: float, parts: Array[String] = []) -> bool:
+	var art: Node3D = prop.get_node_or_null("Art") as Node3D
+	if art == null:
+		return not CuteLook.enabled() and _count_type(prop, "MeshInstance3D") >= plain_meshes
+	for part: String in parts + (["Body"] as Array[String]):
+		if art.get_node_or_null(part) as MeshInstance3D == null:
+			return false
+	var size: Vector3 = (art.get_node("Body") as MeshInstance3D).get_aabb().size
+	return CuteLook.enabled() and size.x >= wide_m and size.x <= wide_m * 2.0
+
+
 func _count_named_prefix(node: Node, prefix: String) -> int:
 	var n: int = 1 if String(node.name).begins_with(prefix) else 0
 	for child: Node in node.get_children():
@@ -156,7 +168,7 @@ func test_aquifer_look_builders_create_visual_nodes_without_collision() -> Strin
 		problem = "PipeRun missing pipes, flanges, or brackets."
 	elif _count_type(streak, "MeshInstance3D") < 4:
 		problem = "MineralStreak missing pale mineral strips."
-	elif crate.name != "PumpCrate" or _count_type(crate, "MeshInstance3D") < 12 or _count_type(crate, "Label3D") != 1:
+	elif crate.name != "PumpCrate" or not _is_drawn(crate, 12, 1.0) or _count_type(crate, "Label3D") != 1:
 		problem = "PumpCrate missing expected name, meshes, or label."
 	elif valve.name != "Valve_s0" or valve.get_node_or_null("ValveWheel") == null or valve.get_node_or_null("WaterJet") == null:
 		problem = "Seal valve missing Valve_s0, ValveWheel, or WaterJet."

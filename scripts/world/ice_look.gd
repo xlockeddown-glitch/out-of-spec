@@ -349,6 +349,11 @@ static func add_heater_crate(parent: Node3D, at: Vector3) -> Node3D:
 	crate.name = "HeaterCrate"
 	crate.position = at
 	parent.add_child(crate)
+	var art: Node3D = CaveProps.model("heater_crate")
+	if art != null:
+		crate.add_child(art)
+		_add_heater_glow(crate)
+		return crate
 	var steel_mat: Material = matte_mat(HEATER_STEEL, 0.65)
 	var body_mat: Material = matte_mat(HEATER_BODY, 0.72)
 	var frost_mat: Material = ice_mat(FROST_WHITE, 0.32, 0.92)
@@ -379,7 +384,12 @@ static func add_heater_crate(parent: Node3D, at: Vector3) -> Node3D:
 		crate.add_child(TunnelLook.part(TunnelLook.cylinder(0.115, 0.48), Vector3(cx, 1.06, 0.0), heat_mat))
 		crate.add_child(TunnelLook.part(TunnelLook.cylinder(0.125, 0.05), Vector3(cx, 1.31, 0.0), steel_mat))
 
-	# Soft warm glow spilling onto nearby ice.
+	_add_heater_glow(crate)
+	return crate
+
+
+## Soft warm glow spilling onto nearby ice, and the crate's name.
+static func _add_heater_glow(crate: Node3D) -> void:
 	var light := OmniLight3D.new()
 	light.name = &"HeaterGlow"
 	light.position = Vector3(0.0, 1.05, 0.55)
@@ -389,7 +399,6 @@ static func add_heater_crate(parent: Node3D, at: Vector3) -> Node3D:
 	crate.add_child(light)
 
 	crate.add_child(TunnelLook.label("HEATER CRATE", Vector3(0.0, 1.72, 0.0), TunnelLook.FROST))
-	return crate
 
 
 ## The terraform test pod: a sealed, heated trial pod left under the ice. A steel skid, a pale

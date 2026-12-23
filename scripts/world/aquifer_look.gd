@@ -484,6 +484,11 @@ static func build_pump_crate(at: Vector3) -> Node3D:
 	var crate := Node3D.new()
 	crate.name = "PumpCrate"
 	crate.position = at
+	var art: Node3D = CaveProps.model("pump_crate")
+	if art != null:
+		crate.add_child(art)
+		crate.add_child(TunnelLook.label("PUMP CRATE", Vector3(0.0, 1.65, 0.0), LABEL_TEAL))
+		return crate
 	var iron_mat: Material = flat_mat(IRON_DARK, 0.68)
 	var pipe_mat: Material = flat_mat(PIPE_GREEN, 0.56)
 	var pipe_dark_mat: Material = flat_mat(PIPE_GREEN_DARK, 0.64)
@@ -537,24 +542,31 @@ static func build_seal_valve(at: Vector3, seal_id: String, room_centre: Vector2)
 	var wheel_mat: Material = flat_mat(VALVE_WHEEL_RUST, 0.68)
 	var splash_mat: Material = flat_mat(WATER_SURFACE_TINT, WATER_SHALLOW_ROUGHNESS)
 
-	valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.24, 0.08), Vector3(0.0, 0.04, 0.0), iron_mat))
-	valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.11, 0.72), Vector3(0.0, 0.40, 0.0), pipe_mat))
-	valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.155, 0.10), Vector3(0.0, 0.24, 0.0), rust_mat))
-	valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.15, 0.10), Vector3(0.0, 0.62, 0.0), brass_mat))
-	valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.04, 0.16), Vector3(0.0, 0.80, 0.0), brass_mat))
-
-	# Small rusted valve wheel: central hub, crossed spokes, and rim segments.
+	var art: Node3D = CaveProps.model("seal_valve")
 	var wheel := Node3D.new()
 	wheel.name = "ValveWheel"
 	wheel.position = Vector3(0.0, 0.88, 0.0)
 	wheel.rotation_degrees = Vector3(18.0, 0.0, 0.0)
 	valve.add_child(wheel)
-	wheel.add_child(TunnelLook.part(TunnelLook.cylinder(0.07, 0.06), Vector3.ZERO, brass_mat))
-	wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.44, 0.04, 0.04)), Vector3.ZERO, wheel_mat))
-	wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.04, 0.04, 0.44)), Vector3.ZERO, wheel_mat))
-	for off: float in [-0.21, 0.21]:
-		wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.26, 0.045, 0.05)), Vector3(0.0, 0.0, off), wheel_mat))
-		wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.05, 0.045, 0.26)), Vector3(off, 0.0, 0.0), wheel_mat))
+	if art != null:
+		valve.add_child(art)
+		var turned := art.get_node(^"Wheel") as Node3D
+		art.remove_child(turned)
+		turned.transform = Transform3D.IDENTITY
+		wheel.add_child(turned)
+	else:
+		valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.24, 0.08), Vector3(0.0, 0.04, 0.0), iron_mat))
+		valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.11, 0.72), Vector3(0.0, 0.40, 0.0), pipe_mat))
+		valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.155, 0.10), Vector3(0.0, 0.24, 0.0), rust_mat))
+		valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.15, 0.10), Vector3(0.0, 0.62, 0.0), brass_mat))
+		valve.add_child(TunnelLook.part(TunnelLook.cylinder(0.04, 0.16), Vector3(0.0, 0.80, 0.0), brass_mat))
+		# Small rusted valve wheel: central hub, crossed spokes, and rim segments.
+		wheel.add_child(TunnelLook.part(TunnelLook.cylinder(0.07, 0.06), Vector3.ZERO, brass_mat))
+		wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.44, 0.04, 0.04)), Vector3.ZERO, wheel_mat))
+		wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.04, 0.04, 0.44)), Vector3.ZERO, wheel_mat))
+		for off: float in [-0.21, 0.21]:
+			wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.26, 0.045, 0.05)), Vector3(0.0, 0.0, off), wheel_mat))
+			wheel.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.05, 0.045, 0.26)), Vector3(off, 0.0, 0.0), wheel_mat))
 
 	# Side nozzle and thin translucent water jet spraying toward the room's interior.
 	var inward := Vector2(room_centre.x - at.x, room_centre.y - at.z).normalized()
@@ -566,7 +578,10 @@ static func build_seal_valve(at: Vector3, seal_id: String, room_centre: Vector2)
 	spray.position = Vector3(0.0, 0.48, 0.0)
 	spray.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	valve.add_child(spray)
-	spray.add_child(TunnelLook.part(TunnelLook.cylinder(0.065, 0.24), Vector3(0.0, 0.0, 0.14), brass_mat, Vector3(90.0, 0.0, 0.0)))
+	if art != null:
+		(art.get_node(^"Spout") as Node3D).rotation.y = deg_to_rad(yaw_deg)
+	else:
+		spray.add_child(TunnelLook.part(TunnelLook.cylinder(0.065, 0.24), Vector3(0.0, 0.0, 0.14), brass_mat, Vector3(90.0, 0.0, 0.0)))
 	var jet_mat: StandardMaterial3D = water_mat(WATER_SURFACE_TINT, WATER_SHALLOW_ROUGHNESS, WATER_SHALLOW_ALPHA)
 	spray.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.09, 0.07, 1.25)), Vector3(0.0, -0.14, 0.82), jet_mat, Vector3(14.0, 0.0, 0.0)))
 	spray.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, 0.03, 0.34)), Vector3(0.0, -0.44, 1.42), splash_mat))

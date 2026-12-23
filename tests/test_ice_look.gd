@@ -39,6 +39,18 @@ func _count_type(node: Node, class_str: String) -> int:
 	return n
 
 
+## The plain look keeps its count of boxes. The cute one is a single model: its parts and its size.
+func _is_drawn(prop: Node3D, plain_meshes: int, wide_m: float, parts: Array[String] = []) -> bool:
+	var art: Node3D = prop.get_node_or_null("Art") as Node3D
+	if art == null:
+		return not CuteLook.enabled() and _count_type(prop, "MeshInstance3D") >= plain_meshes
+	for part: String in parts + (["Body"] as Array[String]):
+		if art.get_node_or_null(part) as MeshInstance3D == null:
+			return false
+	var size: Vector3 = (art.get_node("Body") as MeshInstance3D).get_aabb().size
+	return CuteLook.enabled() and size.x >= wide_m and size.x <= wide_m * 2.0
+
+
 func _count_named_prefix(node: Node, prefix: String) -> int:
 	var n: int = 1 if String(node.name).begins_with(prefix) else 0
 	for child: Node in node.get_children():
@@ -94,7 +106,7 @@ func test_ice_look_builders_create_visual_nodes_without_collision() -> String:
 		problem = "FrozenProbe missing ice mound or probe parts."
 	elif _count_type(rack, "MeshInstance3D") < 16:
 		problem = "DrillRack missing frame, core tubes, or auger."
-	elif crate.name != "HeaterCrate" or _count_type(crate, "MeshInstance3D") < 14 \
+	elif crate.name != "HeaterCrate" or not _is_drawn(crate, 14, 0.8) \
 			or _count_type(crate, "OmniLight3D") != 1 or _count_type(crate, "Label3D") != 1:
 		problem = "HeaterCrate missing expected name, meshes, warm light, or label."
 	elif mat_a == mat_b:

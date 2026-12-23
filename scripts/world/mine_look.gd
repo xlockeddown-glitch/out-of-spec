@@ -216,6 +216,14 @@ static func add_dead_lamp(parent: Node3D, at: Vector3, drop_m: float = LAMP_DEFA
 	var lamp := Node3D.new()
 	lamp.name = &"DeadLamp"
 	lamp.position = at
+	var art: Node3D = CaveProps.model("dead_lamp")
+	if art != null:
+		for hung: NodePath in [^"Body", ^"Hook"] as Array[NodePath]:
+			(art.get_node(hung) as Node3D).position.y = -drop_m if hung == ^"Body" else 0.0
+		(art.get_node(^"Rod") as Node3D).scale.y = drop_m
+		lamp.add_child(art)
+		parent.add_child(lamp, true)
+		return lamp
 	var iron_mat: Material = flat_mat(IRON_DARK)
 	var rust_mat: Material = flat_mat(RUST_IRON)
 	var brass_mat: Material = flat_mat(LAMP_BRASS, 0.7)
@@ -367,6 +375,11 @@ static func build_prop_crate(at: Vector3) -> Node3D:
 	var crate := Node3D.new()
 	crate.name = "PropCrate"
 	crate.position = at
+	var art: Node3D = CaveProps.model("prop_crate")
+	if art != null:
+		crate.add_child(art)
+		crate.add_child(TunnelLook.label("PROP CRATE", Vector3(0.0, 1.55, 0.0), CRATE_LABEL))
+		return crate
 	var iron_mat: Material = flat_mat(IRON_DARK)
 	var rust_mat: Material = flat_mat(RUST_IRON)
 	var body_mat: Material = flat_mat(CRATE_BODY)
