@@ -73,6 +73,8 @@ const STEPS_TO: Array[Vector2] = [Vector2(-2.6, 11.4), Vector2(-9.2, 8.0), Vecto
 	Vector2(7.4, -8.8), Vector2(4.2, -11.4), Vector2(-3.2, -11.0)]
 
 var window := FieldHouse.new()
+## What stands in many places: the name of its node, and where.
+var crowds: Dictionary[String, Array] = {}
 
 static var _paints: Dictionary[Color, StandardMaterial3D] = {}
 
@@ -134,6 +136,7 @@ func _many(found: Dictionary, part_name: String, places: Array[Transform3D]) -> 
 	var drawn := MultiMeshInstance3D.new()
 	drawn.name = part_name.to_pascal_case()
 	drawn.multimesh = crowd
+	crowds[String(drawn.name)] = places
 	add_child(drawn)
 
 
@@ -624,7 +627,7 @@ func _flag_lines() -> void:
 		cloth[i].begin(Mesh.PRIMITIVE_TRIANGLES)
 		cloth[i].set_normal(Vector3.BACK)
 	for i: int in range(1, LAMPS.size()):
-		_flag_line(cloth, _lamp_top(LAMPS[i - 1]), _lamp_top(LAMPS[i]), 0.38, 9, 0.5)
+		_flag_line(cloth, _lamp_top(LAMPS[i - 1]), _lamp_top(LAMPS[i]), 0.25, 9, 0.5)
 	for deg: float in TOWER_LINES:
 		var side := Vector2.from_angle(deg_to_rad(deg)) * 1.25
 		_flag_line(cloth, Vector3(side.x, 5.0, -side.y), _lamp_top(deg), 0.35, 11, 0.6)
@@ -709,7 +712,7 @@ func _wall_signs(found: Dictionary) -> void:
 		var post: Node3D = _group("WallSign", Vector2.from_angle(deg_to_rad(WALL_SIGNS[i][0])) * WALL_M)
 		post.position.y = WALL_HIGH_M + 1.4
 		TadahArt.hang(found, WALL_SIGNS[i][1], post)
-		_words(PlayerText.clean(str(said[i])), Vector3(0.0, 0.0, 0.08), 26, INK, post, 2.5)
+		_words(str(said[i]), Vector3(0.0, 0.0, 0.08), 26, INK, post, 2.5)
 
 
 ## A picture as wide as a truck on two posts: flat, so the ink draws only its edges.
