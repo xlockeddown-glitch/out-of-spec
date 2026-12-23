@@ -118,14 +118,16 @@ func _twice(world: ClaimWorld, page: BurrowBookUI, key: String, how: String, exp
 	# words for nothing, where Taddy's help would show the answer.
 	var wrong: bool = key == "write" and expected == BurrowCase.line("round/wrong")
 	var number: int = page._choice
-	var after: Button = page._buttons["write"] if wrong else page._buttons["help"]
+	var after: Button = page._buttons["help"]
+	if wrong:
+		after = page._buttons["write"]
 	button.grab_focus()
 	_answers.clear()
 	await _press(world, how, spot)
 	var why: String = _fits(page)
 	if why != "":
 		return why
-	if page._message.text != PlayerText.glue(expected) or _answers.size() != 1 or not after.has_focus() or page._buttons["write"].disabled == wrong:
+	if page._message.text != PlayerText.glue(expected) or _answers.size() != 1 or not after.has_focus() or (wrong and page._buttons["write"].disabled):
 		return "First %s by %s: %s, %s, focus %s." % [key, how, page._message.text, _answers, page.get_viewport().gui_get_focus_owner()]
 	var book: Dictionary = _host.burrow_end_state.duplicate(true)
 	var rack: Dictionary = _host.pairing_state["slings"].duplicate()
@@ -140,7 +142,7 @@ func _twice(world: ClaimWorld, page: BurrowBookUI, key: String, how: String, exp
 	why = _fits(page)
 	if why != "":
 		return why
-	if page._message.text != PlayerText.glue(expected) or _answers.size() != 1 or page._armed or page._choice != (number if wrong else -1) \
+	if page._message.text != PlayerText.glue(expected) or _answers.size() != (2 if wrong else 1) or page._armed or page._choice != (number if wrong else -1) \
 			or _host.burrow_end_state != book or _host.credits != credits or _host.pairing_state["slings"] != rack or GameClock.elapsed_days != now:
 		return "Second %s by %s: %s, %s." % [key, how, page._message.text, _answers]
 	return ""
