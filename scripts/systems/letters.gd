@@ -11,6 +11,8 @@ extends RefCounted
 
 ## The newest rows a farm keeps.
 const MOST: int = 80
+## A generous limit for a name or a line from a damaged save.
+const TEXT_MAX: int = 2048
 ## The day of a row that an older save's phone log did not date.
 const EARLIER: int = -1
 const DISPATCH: String = "Dispatch"
@@ -126,7 +128,7 @@ static func keep(farm: Node, line: String, owner: String = "") -> bool:
 	if said[0] == "":
 		return false
 	var rows: Array[Dictionary] = farm.letters
-	rows.append({ "day": GameClock.get_day_index(), "who": said[0], "text": said[1], "owner": owner })
+	rows.append({ "day": GameClock.get_day_index(), "who": said[0].left(TEXT_MAX), "text": said[1].left(TEXT_MAX), "owner": owner })
 	while rows.size() > MOST:
 		rows.remove_at(0)
 	farm.letters_changed.emit()
@@ -155,7 +157,7 @@ static func clean(value: Variant) -> Array[Dictionary]:
 		if row is Dictionary and row.get("day") is int and row.get("who") is String and row.get("text") is String and row.get("owner") is String:
 			# A list from before Masa's morning line had its own name is put right here.
 			var said: Array[String] = _signed([row["who"], row["text"]])
-			rows.append({ "day": row["day"], "who": said[0], "text": said[1], "owner": row["owner"] })
+			rows.append({ "day": row["day"], "who": said[0].left(TEXT_MAX), "text": said[1].left(TEXT_MAX), "owner": row["owner"] })
 	return rows.slice(maxi(rows.size() - MOST, 0))
 
 

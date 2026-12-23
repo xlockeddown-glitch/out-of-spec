@@ -141,3 +141,27 @@ func test_round_kit_cache_separates_looks_and_sizes() -> String:
 				return "Prop %d reused a mesh for a different look or size, or missed its cache." % i
 			different = different or cute[i].get_surface_count() != plain[i].get_surface_count() or cute[i].get_aabb() != plain[i].get_aabb()
 		return "" if different else "Both looks have identical surface counts and bounds.")
+
+
+func test_letters_cap_large_rows_and_keep_the_newest() -> String:
+	var long_text: String = "a".repeat(100000)
+	var huge: Dictionary = {"day": 1, "who": long_text, "text": long_text, "owner": ""}
+	var cleaned: Array[Dictionary] = Letters.clean([huge])
+	if cleaned.size() != 1 or cleaned[0].who.length() != Letters.TEXT_MAX or cleaned[0].text.length() != Letters.TEXT_MAX:
+		return "A huge letter was not capped."
+	var rows: Array[Dictionary] = [
+		{"day": -1, "who": "Rick", "text": "Yesterday's.", "owner": ""},
+		{"day": 12, "who": "Dispatch", "text": "[HR & Morale] Smile. Warmly, Dispatch.", "owner": ""},
+		{"day": 12, "who": "Roz", "text": "Today's.", "owner": ""},
+	]
+	if Letters.clean(rows) != rows:
+		return "An ordinary letter changed."
+	for i: int in Letters.MOST:
+		rows.append({"day": i, "who": "Rick", "text": "One.", "owner": ""})
+	if Letters.clean(rows) != rows.slice(3):
+		return "The newest letters were not kept in order."
+	var gs: Node = GameStateScript.new()
+	var kept: bool = Letters.keep(gs, "RICK: " + long_text)
+	var good: bool = kept and gs.letters.size() == 1 and gs.letters[0].text.length() == Letters.TEXT_MAX
+	gs.free()
+	return "" if good else "A new letter was not capped."
