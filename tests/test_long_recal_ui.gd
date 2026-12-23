@@ -142,3 +142,128 @@ func test_the_phone_has_one_line_for_it() -> String:
 		if not seen[0].contains("open") or not seen[1].contains("standards ") or not seen[1].contains("suspect 1") or not seen[2].contains("standards in order") or seen[3] == seen[2] or not seen[3].contains("not requested"):
 			return "It should follow the farm: %s" % [seen]
 		return "" if gone and posted > 0 else "With nothing under way there is no line.")
+
+
+## Press and release at the same spot, through the viewport's normal inputs.
+func _zone_press(panel: LongRecalUI, how: String, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var event: InputEvent
+		match how:
+			"key":
+				var key := InputEventKey.new()
+				key.keycode = KEY_ENTER
+				key.physical_keycode = KEY_ENTER
+				key.pressed = down
+				event = key
+			"pad":
+				var pad := InputEventJoypadButton.new()
+				pad.button_index = JOY_BUTTON_A
+				pad.pressed = down
+				event = pad
+			"mouse":
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.position = at
+				click.global_position = at
+				click.pressed = down
+				event = click
+		panel.get_viewport().push_input(event, true)
+	await _frames(4)
+
+
+func _zone_answers(panel: LongRecalUI, host: Node) -> String:
+	for how: String in ["key", "pad", "mouse"]:
+		for reply: String in ["held", "up", "down"]:
+			host.burrow_end_state = BurrowCase.clean()
+			host.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+			if reply == "down":
+				host.burrow_end_state["sign"] = Recal.today()
+				host.burrow_end_state["rogue_mornings"] = 0
+			host.audit_held_day = Recal.today() if reply == "held" else 0
+			GameState.burrow_end_state = host.burrow_end_state.duplicate(true)
+			GameState.burrow_end_changed.emit()
+			panel.open()
+			await _frames()
+			var first: Button = panel.button_for("zone")
+			var yes: Button = panel.button_for("zone_yes")
+			var spot: Rect2 = first.get_global_rect()
+			if first.disabled or not yes.disabled:
+				return "The first press must be deliberate."
+			first.grab_focus()
+			await _zone_press(panel, how, spot.get_center())
+			yes = panel.button_for("zone_yes")
+			if yes.disabled or panel.button_for("zone").get_global_rect() != spot:
+				return "Yes must have a fixed separate spot."
+			yes.grab_focus()
+			var at: Vector2 = yes.get_global_rect().get_center()
+			await _zone_press(panel, how, at)
+			var message: String = panel._note.text
+			if message != PlayerText.glue(ZoneSign.line(reply)) or not panel.button_for("zone_yes").disabled:
+				return "%s: wrong answer or live Yes: %s." % [reply, message]
+			var book: Dictionary = host.burrow_end_state.duplicate(true)
+			await _zone_press(panel, how, at)
+			if host.burrow_end_state != book or panel._note.text != message or not panel.visible or RecoveryChain.is_running(host):
+				return "%s second %s changed the farm or the answer." % [reply, how]
+			panel.close()
+	return ""
+
+
+func test_sign_answers_do_not_repeat_solo_or_guest() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		var remote: Callable = FarmCommands.remote
+		var host: Node = preload("res://scripts/autoload/GameState.gd").new()
+		host.build_registry()
+		host.set_world_seed(514)
+		var why: String = await _zone_answers(bench._recal, GameState)
+		if why == "":
+			FarmCommands.guest = true
+			FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+				await _frames(1)
+				FarmCommands.guest = false
+				var answer: Variant = host.callv(action, args)
+				FarmCommands.guest = true
+				return answer
+			why = await _zone_answers(bench._recal, host)
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		host.free()
+		return why)
+
+
+func test_sign_friend_change_and_layout() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		GameState.set_world_seed(514)
+		var panel: LongRecalUI = bench._recal
+		var root: Window = bench.get_tree().root
+		var held_size: Vector2i = root.content_scale_size
+		var held_factor: float = root.content_scale_factor
+		root.content_scale_size = Vector2i(1536, 864)
+		var why: String = ""
+		for factor: float in [1.0, 1.15, 1.25]:
+			root.content_scale_factor = factor
+			GameState.burrow_end_state = BurrowCase.clean()
+			GameState.burrow_end_state["rogue_mornings"] = ZoneSign.MORNINGS
+			GameState.burrow_end_changed.emit()
+			panel.open()
+			await _frames()
+			panel.button_for("zone").pressed.emit()
+			await _frames()
+			if panel.button_for("zone_yes").disabled:
+				why = "Yes should be armed."
+				break
+			GameState.burrow_end_state["sign"] = Recal.today()
+			GameState.burrow_end_state["rogue_mornings"] = 0
+			GameState.burrow_end_changed.emit()
+			await _frames()
+			if not panel.button_for("zone_yes").disabled or panel._note.text != ZoneSign.line("friend"):
+				why = "The friend's sign must disarm Yes."
+				break
+			if not panel.get_viewport_rect().encloses(panel._panel.get_global_rect()):
+				why = "The panel does not fit at %s." % factor
+				break
+			panel.close()
+		panel.close()
+		root.content_scale_size = held_size
+		root.content_scale_factor = held_factor
+		return why)

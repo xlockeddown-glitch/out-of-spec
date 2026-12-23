@@ -106,7 +106,7 @@ func _set_level(farm: GameStateScript, level: int) -> void:
 
 
 func _state(stage: Variant, day: Variant, kinds: Variant, sold: Variant) -> Dictionary:
-	return { "stage": stage, "day": day, "hatched": kinds, "sold": sold, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0 }
+	return { "stage": stage, "day": day, "hatched": kinds, "sold": sold, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0, "rogue_mornings": 0, "sign": 0 }
 
 
 # --- The book ------------------------------------------------------------------------
@@ -212,6 +212,9 @@ func test_a_guest_writes_nothing() -> String:
 
 func test_the_letter_comes_one_morning_and_only_once() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
+		# Keep the unrelated dome instruments in date while testing the letter.
+		for id: String in farm.unit_ids() + farm.standard_ids():
+			farm.get_sensor(id).cal_due_day = 90
 		var heard: Array[String] = []
 		farm.phone_message.connect(func(text: String) -> void:
 			if text.begins_with("TADDY MARROW:"):

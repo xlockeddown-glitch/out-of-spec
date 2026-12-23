@@ -1,0 +1,204 @@
+extends RefCounted
+
+const Recal = preload("res://tests/test_long_recal.gd")
+const HOST: String = GameState.HOST_PLAYER_ID
+
+
+func _with_farm(body: Callable) -> String:
+	return Recal.new()._with_farm(func(farm: Node) -> String:
+		farm.set_world_seed(514)
+		farm.burrow_end_state = BurrowCase.clean()
+		return body.call(farm))
+
+
+func _rogue() -> int:
+	return DriftExposure.tiers().size() - 1
+
+
+func _count(farm: Node) -> int:
+	return farm.burrow_end_state["rogue_mornings"]
+
+
+func test_five_mornings_and_one_offer() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		var heard: Array[String] = []
+		farm.phone_message.connect(func(words: String) -> void:
+			if words == ZoneSign.line("offer"):
+				heard.append(words))
+		farm.exposure_tier = _rogue()
+		for i: int in 4:
+			ZoneSign.dawn(farm)
+		if _count(farm) != 4 or not heard.is_empty():
+			return "Four mornings should count four."
+		farm.exposure_tier = _rogue() - 1
+		ZoneSign.dawn(farm)
+		if _count(farm) != 0:
+			return "A non-ROGUE morning resets the count."
+		farm.exposure_tier = _rogue()
+		FarmCommands.guest = true
+		ZoneSign.dawn(farm)
+		FarmCommands.guest = false
+		if _count(farm) != 0:
+			return "A guest counted."
+		for i: int in 7:
+			ZoneSign.dawn(farm)
+			if _count(farm) != mini(i + 1, ZoneSign.MORNINGS) or heard.size() != (1 if i >= 4 else 0):
+				return "Morning %d: wrong count or announcement." % (i + 1)
+		return "" if not ZoneSign.is_up(farm) else "The sign hung itself.")
+
+
+func test_count_after_the_tier_settles() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		Recal.let_slide(farm)
+		for id: String in farm.unit_ids() + farm.standard_ids():
+			farm.get_sensor(id).cal_due_day = -100
+		farm.exposure_tier = 0
+		farm._on_day_started(Recal.today())
+		return "" if DriftExposure.tier_name(farm.exposure_tier) == "ROGUE" and _count(farm) == 1 else "The morning must count the settled ROGUE tier.")
+
+
+func _refused_unchanged(farm: Node, who: String, words: String) -> bool:
+	var before: Dictionary = farm.farm_to_dict()
+	var answer: Dictionary = farm.burrow_zone_sign(true, who)
+	return not answer.ok and answer.line == words and before == farm.farm_to_dict()
+
+
+func test_refusals_and_five_new_mornings() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		farm.recal_state["began"] = 1
+		farm.master_audit["status"] = "booked"
+		farm.audit_held_day = 1
+		if not _refused_unchanged(farm, farm.MANAGER_ID, RecoveryChain.line("players_only")):
+			return "The guard goes first."
+		if not _refused_unchanged(farm, HOST, ZoneSign.line("recal")):
+			return "The running recal goes first."
+		farm.recal_state = RecoveryChain.clean()
+		for status: String in ["booked", "running"]:
+			farm.master_audit["status"] = status
+			if not _refused_unchanged(farm, HOST, ZoneSign.line("master")):
+				return "The master audit goes before the held audit."
+		farm.master_audit["status"] = ""
+		if not _refused_unchanged(farm, HOST, ZoneSign.line("held")):
+			return "The held audit goes before the count."
+		farm.audit_held_day = 0
+		if not _refused_unchanged(farm, HOST, ZoneSign.line("count") % [0, ZoneSign.MORNINGS]):
+			return "The count is required."
+		farm.exposure_tier = _rogue()
+		for cycle: int in 2:
+			for i: int in ZoneSign.MORNINGS:
+				if farm.burrow_zone_sign(true).ok:
+					return "Hung before five mornings."
+				ZoneSign.dawn(farm)
+			if not farm.burrow_zone_sign(true).ok or not ZoneSign.is_up(farm) or _count(farm) != 0:
+				return "The sign should hang."
+			var before: Dictionary = farm.farm_to_dict()
+			if farm.burrow_zone_sign(true).line != ZoneSign.line("already_up") or farm.farm_to_dict() != before:
+				return "Hanging again changed the farm."
+			ZoneSign.dawn(farm)
+			if _count(farm) != 0 or not farm.burrow_zone_sign(false).ok or ZoneSign.is_up(farm):
+				return "Taking down clears the count."
+			if farm.burrow_zone_sign(false).line != ZoneSign.line("already_down"):
+				return "Down twice should be harmless."
+		return "")
+
+
+func _audit_state(farm: Node) -> Array:
+	return [farm.credits, farm.audit_log.duplicate(true), farm.clean_audit_streak, farm.offence_counts.duplicate(true), farm.credibility, farm.audit_grace_used, farm.audit_held_day]
+
+
+func test_no_skipped_audits_are_charged() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		Recal.let_slide(farm)
+		farm.audit_grace_used = true
+		farm.offence_counts[Recal.PROBE] = 1
+		farm.clean_audit_streak = 2
+		farm.burrow_end_state["sign"] = Recal.today()
+		var before: Array = _audit_state(farm)
+		for day: int in [45, 50, 55]:
+			farm._audit_morning(day, 5)
+			if _audit_state(farm) != before:
+				return "A skipped audit changed the farm."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(59, 8.0)
+		var control: Node = preload("res://scripts/autoload/GameState.gd").new()
+		control.build_registry()
+		control.set_world_seed(514)
+		var loaded: String = control.farm_from_dict(farm.farm_to_dict())
+		if loaded != "":
+			control.free()
+			return loaded
+		control.burrow_end_state["sign"] = 0
+		control._audit_morning(60, 5)
+		var expected: Array = _audit_state(control)
+		control.free()
+		if not farm.burrow_zone_sign(false).ok or _audit_state(farm) != before:
+			return "Taking down charged a skipped audit."
+		farm._audit_morning(60, 5)
+		return "" if _audit_state(farm) == expected and farm.audit_log.size() == before[1].size() + 1 and farm.credits < before[0] else "The next audit should charge one ordinary day.")
+
+
+func test_thirty_days_of_crop_prices_and_empty_boards() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		Recal.in_order(farm)
+		farm.credibility = farm._cred_bands()[farm._band_index_named("Trusted")]["min_points"]
+		var clean: int = 0
+		var zone: int = 0
+		for day: int in range(41, 71):
+			farm.burrow_end_state["sign"] = day
+			farm.refresh_job_board(day)
+			if not farm.job_board.is_empty() or farm.job_board_note() != ZoneSign.line("board") or farm.master_audit_problem() != ZoneSign.line("master_blocked"):
+				return "The zone still offers work."
+			for id: String in farm.crop_ids():
+				for entry: Dictionary in [{"crop_id": id, "in_spec": true}, {"crop_id": id, "in_spec": false}, {"crop_id": id, "square": true}]:
+					var price: int = farm.crop_sale_price(entry)
+					farm.burrow_end_state["sign"] = 0
+					var normal: int = farm.crop_sale_price(entry)
+					var offspec: int = farm.crop_sale_price({"crop_id": id, "in_spec": false})
+					farm.burrow_end_state["sign"] = day
+					if price > normal or (not entry.get("square", false) and price != offspec):
+						return "Wrong price for %s." % entry
+					clean += normal
+					zone += price
+		return "" if zone < clean else "The sign must cost crop income.")
+
+
+func test_recal_takes_down_only_on_success() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		farm.burrow_end_state["sign"] = Recal.today()
+		if farm.recal_start([]).ok or not ZoneSign.is_up(farm):
+			return "A refused start took the sign down."
+		Recal.let_slide(farm)
+		return "" if farm.recal_start([]).ok and not ZoneSign.is_up(farm) else "Starting recal takes the sign down.")
+
+
+func test_save_keys_and_types() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		for size: int in [4, 7, 8, 10, 11, 13]:
+			var book: Dictionary = BurrowCase.clean()
+			for key: String in BurrowCase.KEYS.slice(size):
+				book.erase(key)
+			if BurrowCase.problem(book) != "" or BurrowCase.filled(book) != BurrowCase.clean():
+				return "Old book with %d keys failed." % size
+			var save: Dictionary = farm.farm_to_dict()
+			save["burrow_end_state"] = book
+			var loaded: String = preload("res://tests/test_burrow_homes.gd").new()._loaded(save, func(other: Node) -> String:
+				return "" if other.burrow_end_state == BurrowCase.clean() else "The old book was not filled.")
+			if loaded != "":
+				return loaded
+		var partial: Dictionary = BurrowCase.clean()
+		partial.erase("sign")
+		if BurrowCase.problem(partial) == "":
+			return "Twelve keys loaded."
+		for key: String in ["sign", "rogue_mornings"]:
+			for value: Variant in [1e300, INF, NAN, 1.0, true, -1, (BurrowCase.MAX_DAY if key == "sign" else ZoneSign.MORNINGS) + 1]:
+				var book: Dictionary = BurrowCase.clean()
+				book[key] = value
+				if BurrowCase.problem(book) == "":
+					return "Accepted bad %s: %s." % [key, value]
+		farm.burrow_end_state["sign"] = Recal.today() + 5
+		if BurrowCase.problem(farm.burrow_end_state) != "":
+			return "The sign is valid before Taddy's letter."
+		BurrowCase.mend(farm)
+		if farm.burrow_end_state["sign"] != Recal.today():
+			return "A future signing day should mend."
+		farm.burrow_end_state["rogue_mornings"] = 1
+		return "" if BurrowCase.problem(farm.burrow_end_state) != "" else "A sign up must have a zero count.")
