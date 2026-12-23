@@ -57,6 +57,8 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 	# the spawn; the land's edge and what is near a rock go too.
 	if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell, world_seed):
 		return "Nothing can be built on this ground."
+	if PuckerLake.is_near(cell):
+		return PuckerLake.DIG_REFUSAL
 	if RiverPumpSite.on_footprint(cell):  # slice 389
 		return RiverPumpSite.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(cell):  # slice 416
@@ -80,7 +82,7 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 		return scatter_problem
 	if pieces.has(cell):
 		return "Something is built here."
-	if kind != CHANNEL and Terrain.is_near_water(cell):
+	if Terrain.is_near_water(cell):
 		return "Too near the water to build."
 	if kind == PAD:
 		return pad_problem(cell, pieces, rovers, dug, walkers)

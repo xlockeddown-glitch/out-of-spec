@@ -725,7 +725,7 @@ static func _is_point_clear(at: Vector2, terrain_cell: Vector2i) -> bool:
 	# Off the plazas (slice 335).
 	if StationPlazas.near(at):
 		return false
-	if WestRiver.shore_m(at) < WestRiver.PROPS_M:
+	if WestRiver.shore_m(at) < WestRiver.PROPS_M or PuckerLake.reserved(at, PuckerLake.CLEAR_M):
 		return false
 	var biome: StringName = BiomeData.biome_at(at)
 	if biome == BiomeData.FARM or biome == &"":

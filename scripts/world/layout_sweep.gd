@@ -204,6 +204,8 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 		_box(result, block.get_center(), block.size * 0.5, "ford deep water")
 	for block: Rect2 in WestRiver.blocks():
 		_box(result, block.get_center(), block.size * 0.5, "river deep water")
+	for block: Rect2 in PuckerLake.blocks():
+		_box(result, block.get_center(), block.size * 0.5, "pucker deep water")
 	for at: Vector2 in WestRiver.bridge_wall_points():
 		_box(result, at, Vector2.ONE * WestRiver.BRIDGE_WALL_THICK_M * 0.5, "bridge wall")
 	# These authored footprints are also treated as obstacles for clear routes.

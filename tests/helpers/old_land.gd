@@ -4,11 +4,16 @@ extends RefCounted
 
 
 static func check(test: Callable) -> String:
+	var was_pucker: bool = Terrain.pucker_cut
 	river(false)
+	Terrain.pucker_cut = false
+	Terrain._natural.clear()
 	var had_scatter: bool = not SurfaceScatter._static_clear.is_empty()
 	# A test that breaks off gives null: the river must be put back all the same.
 	var answer: Variant = test.call()
 	river(true)
+	Terrain.pucker_cut = was_pucker
+	Terrain._natural.clear()
 	# Scatter first worked out without the river must not stay for the next test.
 	if not had_scatter and not SurfaceScatter._static_clear.is_empty():
 		SurfaceScatter.reset()

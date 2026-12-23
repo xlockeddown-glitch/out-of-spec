@@ -306,7 +306,7 @@ static func _build_fixed() -> void:
 				continue
 			# Slice 334: a station plaza is kept clear of props like a road.
 			# So are the river, its ford and the banks beside them, and the coffee truck's way.
-			if truck_way.has(cell) or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or WestRiver.is_near(cell):
+			if truck_way.has(cell) or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell) or WestRiver.is_near(cell) or PuckerLake.is_near(cell):
 				blocked[cell] = true
 				drive[cell] = true
 			elif _rough_ground(cell):

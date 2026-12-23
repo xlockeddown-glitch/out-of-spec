@@ -22,6 +22,15 @@ static func settle(gs: Node) -> int:
 		return 0
 	var taken: int = _take_up_structures(gs, WestRiver.is_near) + _take_up_stone(gs, WestRiver.is_near, true)
 	var moved: int = _move_pockets(gs, WestRiver.is_near) + _move_rovers(gs)
+	var pucker_taken: int = _take_up_structures(gs, PuckerLake.is_near) + _take_up_stone(gs, PuckerLake.is_near, false)
+	pucker_taken += _fill_holes(gs, PuckerLake.is_near)
+	var pucker_moved: int = _move_pockets(gs, PuckerLake.is_near) + _move_pucker_rovers(gs)
+	if pucker_taken > 0 and gs.is_inside_tree():
+		gs.post_phone("COLONY WORKS: We kept the pucker's shore clear. What you had built there is back in your stock, and holes there were filled in.")
+	if pucker_taken > 0:
+		gs._level_pads()
+	if pucker_taken > 0 and gs.is_inside_tree():
+		gs.terrain_changed.emit()
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(PHONE_TEXT)
 	var cleared: Callable = _pump_ground(gs)
@@ -38,7 +47,7 @@ static func settle(gs: Node) -> int:
 	way_taken += _fill_holes(gs, _truck_hole(gs))
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
-	return taken + moved + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
+	return taken + moved + pucker_taken + pucker_moved + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
 		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + way_taken
 
 
@@ -203,6 +212,41 @@ static func _move_rovers(gs: Node) -> int:
 		gs.rover_transforms[id] = pose
 		count += 1
 	return count
+
+
+static func _move_pucker_rovers(gs: Node) -> int:
+	var count: int = 0
+	for id: Variant in gs.rover_transforms:
+		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
+			continue
+		var pose: Transform3D = gs.rover_transforms[id]
+		var at := Vector2(pose.origin.x, pose.origin.z)
+		if not PuckerLake.reserved(at, Terrain.ROVER_REACH_M):
+			continue
+		var clear: Vector2 = _clear_of_pucker(at)
+		pose.origin = Vector3(clear.x, Terrain.height(clear, gs.dug) + 0.05, clear.y)
+		gs.rover_transforms[id] = pose
+		count += 1
+	for id: Variant in CoopWalkers.out:
+		var pose: Array = CoopWalkers.out[id]
+		var at := Vector2(float(pose[0]), float(pose[2]))
+		if PuckerLake.reserved(at):
+			var clear: Vector2 = _clear_of_pucker(at)
+			pose[0] = clear.x
+			pose[1] = Terrain.height(clear, gs.dug)
+			pose[2] = clear.y
+			CoopWalkers.out[id] = pose
+			count += 1
+	return count
+
+
+static func _clear_of_pucker(at: Vector2) -> Vector2:
+	for ring: int in range(1, 61):
+		for way: Vector2i in Terrain.neighbors(Vector2i.ZERO):
+			var cand: Vector2 = at + Vector2(way).normalized() * (0.5 * ring)
+			if not PuckerLake.reserved(cand, Terrain.ROVER_REACH_M) and not Terrain.is_deep(cand):
+				return cand
+	return at
 
 
 static func _move_pump_rovers(gs: Node) -> int:
