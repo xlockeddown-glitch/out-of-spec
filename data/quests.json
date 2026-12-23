@@ -1765,6 +1765,25 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q6", "jars", "poured", "clear", "stocked", "q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 130, "phone": "[PLACEHOLDER] Fan's off and the water's back over the rock. The drum can eat like a normal drum again." }
+    },
+    {
+      "id": "opening_day", "kind": "story", "giver": "odile", "title": "Opening Day", "scope": "farm",
+      "gates": { "lab_level": 40, "quest_done": "fan_nine" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] I've washed the towels. All forty. I'd like somebody to need one.",
+      "steps": [
+        { "id": "jars", "text": "[PLACEHOLDER] At Odile's chair on Pucker Lake's southeast shore, pick the jar a trout could live in.",
+          "check": "state_is", "state": "pucker_stage", "is": ["jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "poured", "text": "[PLACEHOLDER] On foot at the dock end of the shore, pour four fifths of the lime. Then take a second look with the tube at Odile's chair.",
+          "check": "state_is", "state": "pucker_stage", "is": ["poured", "clear", "stocked", "q7"] },
+        { "id": "clear", "text": "[PLACEHOLDER] At Odile's chair, work out how much more lime the lake needs.",
+          "check": "state_is", "state": "pucker_stage", "is": ["clear", "stocked", "q7"] },
+        { "id": "stocked", "text": "[PLACEHOLDER] Walk to the dock end of the shore and let the young trout out of the crate.",
+          "check": "state_is", "state": "pucker_stage", "is": ["stocked", "q7"] },
+        { "id": "q7", "text": "[PLACEHOLDER] Talk to Odile at her chair to open the lake.",
+          "check": "state_is", "state": "pucker_stage", "is": ["q7"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 150, "decor": "decor_lifeguard_chair", "phone": "[PLACEHOLDER] Pucker Lake is open. There's a lifeguard chair for the dome. Mind the ceiling." }
     }
   ],
   "keepsakes": [
