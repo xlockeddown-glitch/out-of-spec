@@ -138,6 +138,14 @@ static func _before_floor(farm: Node) -> void:
 	farm.elevator_state.merge({ "stage": "running", "weights": ElevatorCase.WEIGHT_RIGHT }, true)
 
 
+static func _before_someone(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(20)
+	_done(farm, ElevatorQuests.QUEST_ID)
+	_done(farm, "floor_by_floor")
+	farm.elevator_state = ElevatorCase.clean()
+	farm.elevator_state.merge({ "stage": "ordered", "weights": ElevatorCase.WEIGHT_RIGHT }, true)
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -173,6 +181,7 @@ func _cases() -> Array:
 		# Slice 534: by lab level, and then by the first of the two.
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
+		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],
 	]
 
 

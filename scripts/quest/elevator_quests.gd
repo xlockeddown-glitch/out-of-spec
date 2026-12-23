@@ -46,6 +46,7 @@ static func _problem(farm: Node, who: String, what: String) -> String:
 
 
 static func look(farm: Node, who: String, what: String) -> Dictionary:
+	ElevatorBottom.check_hold(farm)
 	if not (what in ["gate", "tubes", "plate"] or CLUE_AT.has(what)):
 		return _no(line("wrong_room"))
 	var why: String = _problem(farm, who, what)
@@ -98,6 +99,7 @@ static func _tubes(farm: Node) -> Dictionary:
 
 
 static func weigh(farm: Node, who: String, kg: int) -> Dictionary:
+	ElevatorBottom.check_hold(farm)
 	var why: String = _problem(farm, who, RACK)
 	if why != "":
 		return _no(why)

@@ -239,6 +239,7 @@ func test_a_farm_already_ahead_finishes_both_once() -> String:
 			# A book of slices 530 to 533, which had no stops.
 			var book: Dictionary = _books._state(stage)
 			book.erase("stops")
+			book.erase("wrong")
 			book.car = { "from": "lobby", "to": "lobby", "left": 0.0 }
 			GameState.elevator_state = book
 			var problem: String = _load(GameState.farm_to_dict())

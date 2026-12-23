@@ -1483,7 +1483,15 @@ func _update_elevator(delta: float) -> void:
 
 
 func _use_elevator(station: String) -> void:
-	if station == ElevatorQuests.RACK and GameState.elevator_stage != "":
+	if station == ElevatorQuests.RACK and GameState.elevator_state["second_at"] == "" \
+			and GameState.elevator_stage == "ordered" and GameState.quest_state.has(ElevatorBottom.QUEST_ID):
+		if not _busy:
+			_busy = true
+			var answer: Variant = await FarmCommands.request(&"elevator_leave", ["fetch", ""])
+			if is_inside_tree():
+				_busy = false
+				_toast(WellUI.said_by(answer))
+	elif station == ElevatorQuests.RACK and GameState.elevator_stage != "":
 		ElevatorRackUI.open_for(self)
 	elif station == "gate" and GameState.elevator_stage == "" and GameState.quest_state.has(ElevatorQuests.QUEST_ID):
 		await _elevator_look(station)

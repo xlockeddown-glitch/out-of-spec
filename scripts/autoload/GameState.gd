@@ -686,6 +686,21 @@ var elevator_book: String:
 			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.ORDER_MIN).is_empty():
 				return ""
 		return "read"
+## "" in the drum house, "fetched" once out, "met" once matched.
+var elevator_second: String:
+	get:
+		if elevator_state["matched"]:
+			return "met"
+		return "fetched" if elevator_state["second_at"] != "" else ""
+## "read" when every floor has a pair within SHEET_MIN, or from "measured" on.
+var elevator_five: String:
+	get:
+		if ElevatorCase.ORDER.find(elevator_stage) >= ElevatorCase.ORDER.find("measured"):
+			return "read"
+		for place: String in ElevatorCase.FLOORS:
+			if ElevatorCase.pair(elevator_state["readings"], place, ElevatorCase.SHEET_MIN).is_empty():
+				return ""
+		return "read"
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1894,7 +1909,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -19630,6 +19645,18 @@ func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID
 
 func elevator_answer(what: String, values: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorSheet.answer(self, player_id, what, values)
+
+
+func elevator_leave(how: String, seen: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.leave(self, player_id, how, seen)
+
+
+func elevator_match(pa: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.match_meters(self, player_id, pa)
+
+
+func elevator_tape(place: String, top_at: int, line: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorBottom.tape(self, player_id, place, top_at, line)
 
 
 ## One job in the Quiet House (slice 422).
