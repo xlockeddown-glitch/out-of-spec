@@ -39,3 +39,29 @@ func _bank_problem(gs: Node) -> String:
 					return "Rover on bank, lift %s: moved %d, pose %s." % [lift, count, gs.rover_transforms[gs.ROVER]]
 			return ""
 	return "No steep bank found."
+
+
+func test_hush_cancels_a_pending_close() -> String:
+	var helper = load("res://tests/test_farm_sounds_two.gd").new()
+	var sounds = helper._listening()
+	var screen: Control = helper._screen()
+	sounds._watch_screens()
+	screen.free()
+	sounds._watch_screens()
+	var pending: bool = not sounds._gone.is_empty()
+	sounds._hush()
+	# End the audio hush before the delayed close would be due.
+	sounds._hush_s = 0.0
+	var problem: String = ""
+	for i: int in sounds.CLOSE_FRAMES + 1:
+		sounds._watch_screens()
+	if not pending or not sounds._gone.is_empty() or sounds._close_in != 0 or not sounds._wanted.is_empty():
+		problem = "A pending close survived the hush."
+	sounds._on_answered(&"plant_deliver", [], {"ok": true})
+	if problem == "" and not sounds._wanted.is_empty():
+		problem = "Delivery without arguments asked for a sound."
+	sounds._watch_screens()
+	if problem == "" and (not sounds._screens.is_empty() or not sounds._gone.is_empty() or not sounds._wanted.is_empty()):
+		problem = "An empty screen frame changed the sounds."
+	sounds.free()
+	return problem
