@@ -80,10 +80,12 @@ const FLOAT_WHITE := Color("#f4ead8")
 ## The shore. The bank reaches over the water and up the land by these, thinnest in the
 ## northeast, widest in the southwest, and stands this high over the ground.
 const PUCKER_SOFT: Shader = preload("res://scripts/world/pucker_soft.gdshader")
-const BANK_IN_M := Vector2(0.12, 0.42)
+const BANK_IN_M := Vector2(0.12, 0.26)
 const BANK_OUT_M := Vector2(0.75, 1.5)
 const BANK_HIGH_M: float = 0.11
 const BANK_TURNS: int = 224
+## What stands out of the water keeps this far from the squares that stop a walker, meters.
+const OPEN_M: float = 0.1
 const CRUST_ROWS: int = 8
 const MUD := Color("#8a4a35")
 const LAND: Array[Color] = [Color("#96793f"), Color("#ab6950")]
@@ -422,6 +424,7 @@ class Form extends RefCounted:
 ## A mesh that is the same on every farm, made the first time only.
 static var _piece_mat: StandardMaterial3D = null
 static var _crust_grid: Array = []
+static var _bank_room: PackedFloat32Array = []
 static var _block_tops: Dictionary[Vector2i, float] = {}
 
 
@@ -447,10 +450,36 @@ static func _southwest(round_rad: float) -> float:
 	return 0.5 + 0.5 * cos(round_rad - PI * 0.75)
 
 
+## Whether `at` lies less than `near_m` from the deep water, where nobody can walk.
+static func is_closed(at: Vector2, near_m: float) -> bool:
+	for block: Rect2 in PuckerLake.blocks():
+		if block.grow(near_m).has_point(at):
+			return true
+	return false
+
+
+## How far from `from` along `way` the ground may stand out of the water, `most` at the farthest.
+static func _open_m(from: Vector2, way: Vector2, most: float) -> float:
+	var open: float = 0.0
+	while open < most and not is_closed(from + way * (open + 0.05), OPEN_M):
+		open += 0.05
+	return minf(open, most)
+
+
+## The most the bank may reach over the water, so that it never covers the deep part.
+static func _bank_room_m(round_rad: float) -> float:
+	if _bank_room.is_empty():
+		for turn: int in BANK_TURNS:
+			var on: Vector2 = _on_shore(TAU * turn / BANK_TURNS, 0.0)
+			_bank_room.append(_open_m(on, on - _on_shore(TAU * turn / BANK_TURNS, 1.0), BANK_IN_M.y * 1.75))
+	var at: float = fposmod(round_rad, TAU) / TAU * BANK_TURNS
+	return minf(_bank_room[floori(at) % BANK_TURNS], _bank_room[ceili(at) % BANK_TURNS])
+
+
 ## How far the bank reaches over the water, meters.
 static func bank_in(round_rad: float) -> float:
 	var uneven: float = 1.0 + 0.34 * sin(round_rad * 5.0 + 1.3) + 0.24 * sin(round_rad * 11.0 + 0.4) + 0.14 * sin(round_rad * 19.0)
-	return lerpf(BANK_IN_M.x, BANK_IN_M.y, _southwest(round_rad)) * uneven
+	return minf(lerpf(BANK_IN_M.x, BANK_IN_M.y, _southwest(round_rad)) * uneven, _bank_room_m(round_rad))
 
 
 ## How far it reaches up the land.
@@ -609,12 +638,13 @@ static func _lining(form: Form, groove: int) -> void:
 	for turn: int in 21:
 		var off: float = lerpf(-1.9, 1.9, turn / 20.0)
 		var reach: float = FAN_M[groove] * (0.84 + 0.12 * sin(off * 4.0 + groove * 2.0) + 0.07 * sin(off * 9.0)) * (1.0 - 0.16 * absf(off))
-		for ring: int in 7:
-			var share: float = ring / 6.0
+		# It is under the water before the deep part begins.
+		var wet: float = _open_m(mouth, Vector2.from_angle(inward + off), reach * 0.75) / reach
+		for share: float in [0.0, wet * 0.28, wet * 0.56, wet * 0.78, wet, lerpf(wet, 1.0, 0.5), 1.0]:
 			var spot: Vector2 = mouth + Vector2.from_angle(inward + off) * reach * share
 			var grain: float = noise.get_noise_2dv(spot * 3.0)
 			var top: float = maxf(PuckerLake.WATER_LEVEL_M, _ground(spot)) + 0.055 + 0.03 * grain
-			at.append(Vector3(spot.x, lerpf(top, _ground(spot) - 0.05, smoothstep(0.42, 0.75, share)), spot.y))
+			at.append(Vector3(spot.x, lerpf(top, _ground(spot) - 0.05, smoothstep(wet * 0.56, wet, share)), spot.y))
 			tints.append(bed.lightened(0.18 * maxf(0.0, grain)).darkened(0.16 * maxf(0.0, -grain) + 0.1 * smoothstep(0.5, 0.7, share)))
 	form.skin(at, tints, 7)
 
@@ -808,10 +838,14 @@ static func _bank_tops() -> Dictionary[Vector2i, float]:
 				continue
 			var shore: float = PuckerLake.shore_m(at)
 			var way: float = _round_at(at)
-			if shore < -bank_in(way) or shore > bank_out(way) or bank_share(at) < 0.45:
+			if shore < -bank_in(way) or shore > bank_out(way) or is_closed(at, CELL_M * 0.5):
+				continue
+			var flat: bool = bank_share(at) < 0.45
+			# By the dock the bank goes on as one flat step, low enough to walk over.
+			if flat and (PuckerLake._outside_m(at, DOCK_CLEAR) > 0.5 or at.distance_to(REFUGE_AT) < REFUGE_RING_M + 0.2):
 				continue
 			var land: float = clampf(shore / bank_out(way), 0.0, 1.0)
-			var rise: float = 0.11 if land < 0.35 else 0.08 if land < 0.7 else 0.05
+			var rise: float = 0.02 if flat else 0.11 if land < 0.35 else 0.08 if land < 0.7 else 0.05
 			out[Vector2i(x, z)] = maxf(_ground(at), PuckerLake.WATER_LEVEL_M) + rise
 	_block_tops = out
 	return out.duplicate()
@@ -843,7 +877,7 @@ static func _bank_blocks(form: Form) -> void:
 				var gap: float = at.distance_to(line[0])
 				if tops.has(cell) or gap > FAN_M[groove]:
 					continue
-				tops[cell] = maxf(PuckerLake.WATER_LEVEL_M, _ground(at)) + (0.04 if gap < FAN_M[groove] * 0.6 else -0.06)
+				tops[cell] = maxf(PuckerLake.WATER_LEVEL_M, _ground(at)) + (0.04 if gap < FAN_M[groove] * 0.6 and not is_closed(at, CELL_M * 0.5) else -0.06)
 				tints[cell] = GROOVE_BEDS[groove].darkened(0.05 * posmod(cell.x + cell.y, 3))
 	for cell: Vector2i in tops:
 		var low := Vector3(cell.x * CELL_M, tops[cell] - 0.3, cell.y * CELL_M)
@@ -870,7 +904,8 @@ static func trickle_line(groove: int) -> PackedVector3Array:
 	for share: float in [0.72, 0.5, 0.25]:
 		var at: Vector2 = line[0] + inward * FAN_M[groove] * share
 		out.append(Vector3(at.x, PuckerLake.WATER_LEVEL_M + 0.09 - 0.07 * smoothstep(0.35, 0.72, share), at.y))
-		out[-1].y = maxf(out[-1].y, PuckerLake.WATER_LEVEL_M + 0.016)
+		if is_closed(at, OPEN_M + CELL_M):
+			out[-1].y = PuckerLake.WATER_LEVEL_M + 0.016
 	for i: int in line.size() - 1:
 		out.append(Vector3(line[i].x, maxf(levels[i], PuckerLake.WATER_LEVEL_M + (0.05 if i < 2 else 0.0)) + 0.035, line[i].y))
 	return out
@@ -911,7 +946,10 @@ static func _trickle_blocks(form: Form, groove: int, line: PackedVector3Array) -
 		done[cell] = true
 		var low := Vector3(cell.x * CELL_M, on.y, cell.y * CELL_M)
 		var middle: float = _over((Vector2(cell) + Vector2.ONE * 0.5) * CELL_M, CELL_M * 0.5)
-		form.top(low, low + Vector3(CELL_M, 0.0, CELL_M), maxf(on.y, middle + 0.035), TRICKLES[groove].lightened(0.12 if posmod(step, 7) < 2 else 0.0))
+		var y: float = maxf(on.y, middle + 0.035)
+		if is_closed((Vector2(cell) + Vector2.ONE * 0.5) * CELL_M, CELL_M * 0.5):
+			y = PuckerLake.WATER_LEVEL_M + 0.016
+		form.top(low, low + Vector3(CELL_M, 0.0, CELL_M), y, TRICKLES[groove].lightened(0.12 if posmod(step, 7) < 2 else 0.0))
 
 
 ## Where the shine's own edge lies, meters out from the shore: under the bank's lip, and up the sand where there is none.

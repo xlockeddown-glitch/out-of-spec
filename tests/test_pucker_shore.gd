@@ -61,6 +61,7 @@ func test_the_bank_covers_the_rim_unevenly_and_stays_low() -> String:
 		if covered < 90:
 			return "the bank covers only %d of 180 places on the rim." % covered
 		var rim: Dictionary[int, bool] = {}
+		var stones: PackedVector4Array = PuckerLook.stone_places()
 		for called: String in ["PuckerBank", "PuckerRust", "PuckerMoss"]:
 			for spot: Vector3 in _spots(root, called):
 				var at := Vector2(spot.x, spot.z)
@@ -68,7 +69,7 @@ func test_the_bank_covers_the_rim_unevenly_and_stays_low() -> String:
 				if called == "PuckerBank" and absf(shore) < 0.3:
 					rim[posmod(roundi(PuckerLook._round_at(at) / TAU * 60.0), 60)] = true
 				# Moss and rust lie on the stones as well, which are no part of the bank.
-				if called != "PuckerBank" and _on_a_stone(at):
+				if called != "PuckerBank" and _on_a_stone(at, stones):
 					continue
 				var over: float = spot.y - maxf(PuckerLook._over(at, 0.18), PuckerLake.WATER_LEVEL_M)
 				if over > BANK_MOST_M + 0.03:
@@ -76,8 +77,8 @@ func test_the_bank_covers_the_rim_unevenly_and_stays_low() -> String:
 		return "" if rim.size() >= 45 else "the bank meets only %d of 60 parts of the rim." % rim.size())
 
 
-func _on_a_stone(at: Vector2) -> bool:
-	for stone: Vector4 in PuckerLook.stone_places():
+func _on_a_stone(at: Vector2, stones: PackedVector4Array) -> bool:
+	for stone: Vector4 in stones:
 		if at.distance_to(Vector2(stone.x, stone.y)) < stone.z * 1.6 + 0.1:
 			return true
 	return false
@@ -102,6 +103,68 @@ func test_no_stone_or_bank_where_people_stand() -> String:
 		for called: String in PIECES:
 			if not (root.find_child(called, true, false) as Node).find_children("*", "CollisionObject3D", true, false).is_empty():
 				return "%s stops a walker." % called
+		return "")
+
+
+## The highest point of a mesh over the squares that stop a walker, as [height, where], and in `mouths`
+## how far each groove's mouth is from the nearest of its tops that stand out of the water.
+func _highest_over(mesh: ArrayMesh, blocks: Array[Rect2], mouths: Array[float]) -> Array:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var highest: Array = [-INF, Vector2.ZERO]
+	for i: int in range(0, order.size(), 3):
+		var a: Vector3 = spots[order[i]]
+		var b: Vector3 = spots[order[i + 1]]
+		var c: Vector3 = spots[order[i + 2]]
+		if maxf(a.y, maxf(b.y, c.y)) <= PuckerLake.WATER_LEVEL_M:
+			continue
+		for groove: int in mouths.size():
+			mouths[groove] = minf(mouths[groove], Vector2(a.x, a.z).distance_to(PuckerLake.GROOVES[groove][0]))
+		var flat := PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)])
+		# An upright face has a top beside it, which is looked at instead.
+		if absf((flat[1] - flat[0]).cross(flat[2] - flat[0])) < 0.00001:
+			continue
+		var box := Rect2(flat[0], Vector2.ZERO).expand(flat[1]).expand(flat[2])
+		var lean := Plane(a, b, c)
+		for block: Rect2 in blocks:
+			if not block.intersects(box):
+				continue
+			var square := PackedVector2Array([block.position, Vector2(block.end.x, block.position.y), block.end, Vector2(block.position.x, block.end.y)])
+			for part: PackedVector2Array in Geometry2D.intersect_polygons(flat, square):
+				for at: Vector2 in part:
+					var y: float = (lean.d - lean.normal.x * at.x - lean.normal.z * at.y) / lean.normal.y
+					if y > highest[0]:
+						highest = [y, at]
+	return highest
+
+
+## Where the deep water stops a walker nothing of the shore looks like ground: it stays under the water.
+func test_no_ground_is_drawn_where_the_water_stops_a_walker() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		var blocks: Array[Rect2] = PuckerLake.blocks()
+		if blocks.size() < 20:
+			return "only %d rows of the deep water stop a walker." % blocks.size()
+		var seen: Dictionary[Mesh, Array] = {}
+		for stage: int in 8:
+			view.set_stage(stage, false)
+			for called: String in PIECES + ["PuckerShine" if cute else "PuckerTrickles"]:
+				var piece := root.find_child(called, true, false) as MeshInstance3D
+				if not piece.visible:
+					continue
+				if not piece.global_transform.is_equal_approx(Transform3D.IDENTITY):
+					return "%s is moved at stage %d." % [called, stage]
+				if not seen.has(piece.mesh):
+					var mouths: Array[float] = [INF, INF, INF]
+					seen[piece.mesh] = _highest_over(piece.mesh as ArrayMesh, blocks, mouths)
+					if called == "PuckerBank" and mouths.max() > 0.4:
+						return "no fan stands out of the water at one of the mouths: %s m." % [mouths]
+				# The shine and the trickles are a film of water, so they may lie on it.
+				var most_m: float = 0.03 if called in ["PuckerShine", "PuckerTrickles"] else 0.0
+				var over: float = seen[piece.mesh][0] - PuckerLake.WATER_LEVEL_M
+				if over > most_m + 0.001:
+					return "stage %d: %s stands %.3f m out of the water at %s, where nobody can walk." % [stage, called, over, seen[piece.mesh][1]]
 		return "")
 
 
@@ -211,6 +274,49 @@ func test_the_shore_changes_with_the_water_and_ends_like_a_load() -> String:
 		view.set_stage(0, false)
 		var after: int = root.find_children("*", "", true, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).size()
 		return "" if after == before else "%d nodes before the changes, %d after." % [before, after])
+
+
+## All of the shore that changes with the stage.
+func _shore(view: PuckerLook.View, cute: bool) -> Dictionary:
+	var out: Dictionary = _shine(view) if cute else {}
+	out["bank"] = view._bank_mat.albedo_color
+	out["stones"] = view._stone_mat.albedo_color
+	for patchy: Array in [["rust", view._rust], ["moss", view._moss]]:
+		out[patchy[0]] = ((patchy[1] as MeshInstance3D).material_override as StandardMaterial3D).alpha_scissor_threshold
+		out[patchy[0] + " shown"] = float((patchy[1] as MeshInstance3D).visible)
+	return out
+
+
+func _unlike(a: Dictionary, b: Dictionary) -> String:
+	for called: String in a:
+		if not (a[called].is_equal_approx(b[called]) if a[called] is Color else is_equal_approx(a[called], b[called])):
+			return "%s is %s, not %s" % [called, a[called], b[called]]
+	return ""
+
+
+## A change that starts while another is still going on takes over from what is shown and ends like a load.
+func test_a_shore_change_cut_short_by_another_ends_right() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		for last: int in [7, 2]:
+			view.set_stage(last, false)
+			var loaded: Dictionary = _shore(view, cute)
+			view.set_stage(4, false)
+			var start: Dictionary = _shore(view, cute)
+			view.set_stage(5, true)
+			Stages.new()._run(view, PuckerLook.CHANGE_S * 0.5)
+			var half: Dictionary = _shore(view, cute)
+			if _unlike(half, start) == "":
+				return "halfway from 4 to 5 the shore has not changed."
+			view.set_stage(last, true)
+			var wrong: String = _unlike(_shore(view, cute), half)
+			if wrong != "":
+				return "from 4 to 5 and then %d the shore jumps: %s." % [last, wrong]
+			Stages.new()._run(view, PuckerLook.CHANGE_S + 0.1)
+			wrong = _unlike(_shore(view, cute), loaded)
+			if wrong != "":
+				return "from 4 to 5 and then %d the shore ends wrong: %s." % [last, wrong]
+		return "")
 
 
 func test_the_shine_is_still_with_reduced_effects() -> String:
