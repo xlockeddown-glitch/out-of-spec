@@ -55,6 +55,9 @@ var _close: Button
 var _sound: AudioStreamPlayer = AudioStreamPlayer.new()
 ## The hours each lead has left, as last drawn.
 var _hours: Array[int] = []
+## The chosen bay's bed as last drawn, and the hint shown for it.
+var _seen_bed: Dictionary = {}
+var _hint: String = ""
 
 
 static func line(key: String) -> String:
@@ -122,6 +125,7 @@ func _ready() -> void:
 	_sound.volume_db = SOUND_DB
 	add_child(_sound)
 	_fit()
+	_show_hint()
 	_refresh()
 
 
@@ -262,8 +266,30 @@ func _process(_delta: float) -> void:
 
 
 func _changed() -> void:
-	if not _busy:
-		_refresh()
+	if _busy:
+		return
+	# A friend dug the bay I look at: the old bed's hint goes, any other answer stays unless there is a new hint.
+	if station == BAYS and _bed_there() != _seen_bed and (_hint_there() != "" or _message.text == _hint):
+		_show_hint()
+	_refresh()
+
+
+func _bed_there() -> Dictionary:
+	return GameState.burrow_end_state["bays"].get(kind, {})
+
+
+## Why the bed that stands in the chosen bay is wrong, or "". Digging it paid for this. Never asked of the dials.
+func _hint_there() -> String:
+	var bed: Dictionary = _bed_there()
+	if station != BAYS or bed.is_empty() or BurrowSoil.is_right(GameState, kind):
+		return ""
+	return PlayerText.glue(BurrowCase.line("bed/" + BurrowSoil.miss(kind, bed["depth"], bed["water"], bed["pipe"])))
+
+
+func _show_hint() -> void:
+	_seen_bed = _bed_there().duplicate()
+	_hint = _hint_there()
+	_message.text = _hint
 
 
 func _hours_now() -> Array[int]:
@@ -313,6 +339,8 @@ func bench_depth() -> int:
 func _refresh() -> void:
 	if _closing or not is_inside_tree():
 		return
+	# Asked before drawing: a button that gets hidden loses the focus at once.
+	var focused: Control = get_viewport().gui_get_focus_owner()
 	for button: Button in _buttons.values():
 		button.disabled = false
 	_records.text = PlayerText.glue(records_text(GameState.burrow_end_state["records"]))
@@ -320,15 +348,21 @@ func _refresh() -> void:
 		_refresh_bench()
 	else:
 		_refresh_bays()
-	var focused: Control = get_viewport().gui_get_focus_owner()
-	var index: int = _stops.find(focused)
 	_stops.clear()
 	for button: Button in _buttons.values():
 		if button.is_visible_in_tree() and not button.disabled:
 			_stops.append(button)
 	_stops.append(_close)
 	if focused not in _stops:
-		_stops[clampi(index, 0, _stops.size() - 1)].grab_focus()
+		_neighbor(focused).grab_focus()
+
+
+## Where the focus goes when its button is gone: to one that a second press does no harm on.
+func _neighbor(gone: Control) -> Button:
+	var key: String = str(_buttons.find_key(gone))
+	if key.begins_with("read_"):
+		return _buttons["bury_" + key.trim_prefix("read_")]
+	return _buttons["bay_" + kind] if station == BAYS and _buttons.values().has(gone) else _stops[0]
 
 
 func _refresh_bench() -> void:
@@ -386,7 +420,7 @@ func _choose(id: String) -> void:
 	if _closing:
 		return
 	kind = id
-	_message.text = ""
+	_show_hint()
 	_refresh()
 
 
@@ -421,6 +455,8 @@ func _ask(request: Callable) -> void:
 		return
 	_busy = false
 	_message.text = PlayerText.glue(WellUI.said_by(answer))
+	_seen_bed = _bed_there().duplicate()
+	_hint = _hint_there()
 	if answer is Dictionary and SOUNDS.has(answer.get("sound", "")):
 		_sound.stream = SOUNDS[answer.sound]
 		_sound.play()

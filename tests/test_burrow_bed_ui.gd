@@ -269,6 +269,98 @@ func test_a_friends_reading_appears_and_the_dials_stay() -> String:
 		return "" if screen.bench_depth() == 25 and screen.button_for("read_0") != null else "The friend's lead should show, my depth stay.")
 
 
+func _focus_key(screen: BurrowBedUI) -> String:
+	return str(screen._buttons.find_key(screen.get_viewport().gui_get_focus_owner()))
+
+
+## Enter once more, wherever the focus is now.
+func _enter_again(world: ClaimWorld) -> void:
+	world._tree().root.push_input(world._press(KEY_ENTER))
+	await world._frames(3)
+
+
+func test_a_second_enter_after_a_read_does_no_harm() -> String:
+	return await _in_the_house("met", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		for lead: int in BurrowSoil.LEADS:
+			GameState.burrow_end_state["probes"][lead] = { "depth": 10 + 10 * lead, "from": GameClock.elapsed_days - 1.0 }
+		var screen: BurrowBedUI = await _use(world, scene, "bench")
+		if screen == null:
+			return "The bench did not open."
+		var depth: int = screen.bench_depth()
+		for lead: int in [0, 2]:
+			var why: String = await _press(world, screen, "read_%d" % lead)
+			if why != "" or _focus_key(screen) != "bury_%d" % lead:
+				return "After reading lead %d the focus is on %s. %s" % [lead, _focus_key(screen), why]
+			await _enter_again(world)
+			if not is_instance_valid(screen) or screen.bench_depth() != depth:
+				return "A second Enter closed the page or moved the dial."
+		# A friend reads the lead I am on.
+		screen.button_for("read_1").grab_focus()
+		GameState.burrow_end_state["probes"][1] = {}
+		GameState.burrow_end_changed.emit()
+		await world._frames(3)
+		return "" if _focus_key(screen) == "bury_1" else "A friend's reading sent the focus to %s." % _focus_key(screen))
+
+
+func test_a_second_enter_after_a_dig_does_no_harm() -> String:
+	return await _in_the_house("probes", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var screen: BurrowBedUI = await _use(world, scene, "bays")
+		if screen == null:
+			return "The beds did not open."
+		var right: Dictionary = SoilTest.new()._bed(CURLY)
+		for want: String in ["bed/shallow", "bed/right"]:
+			if want == "bed/right":
+				screen.dials().merge(right, true)
+				screen._refresh()
+			var why: String = await _press(world, screen, "dig")
+			if why != "" or not _said(screen, BurrowCase.line(want)) or _focus_key(screen) != "bay_" + CURLY:
+				return "After '%s' the focus is on %s: %s %s" % [want, _focus_key(screen), why, screen._message.text]
+			var mine: Dictionary = screen.dials().duplicate()
+			var from: float = GameClock.elapsed_days
+			await _enter_again(world)
+			if not is_instance_valid(screen) or screen.dials() != mine or screen.kind != CURLY or (GameClock.elapsed_days - from) * 24.0 > 0.5:
+				return "A second Enter after '%s' closed the page, moved a dial or dug." % want
+			if want == "bed/shallow" and not _said(screen, BurrowCase.line(want)):
+				return "A second Enter lost the hint: %s" % screen._message.text
+		# A friend finishes the bay whose dial I am on.
+		var other: String = BurrowSoil.KINDS[1]
+		await _press(world, screen, "bay_" + other)
+		await _press(world, screen, "water_1")
+		GameState.burrow_end_state["bays"][other] = SoilTest.new()._bed(other)
+		GameState.burrow_end_changed.emit()
+		await world._frames(3)
+		return "" if _focus_key(screen) == "bay_" + other else "A friend's bed sent the focus to %s." % _focus_key(screen))
+
+
+func test_a_paid_hint_is_there_again_and_the_dials_give_none() -> String:
+	return await _in_the_house("probes", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var hint: String = BurrowCase.line("bed/shallow")
+		GameState.burrow_end_state["bays"][CURLY] = { "depth": 5, "water": 0, "pipe": 26 }
+		var screen: BurrowBedUI = await _use(world, scene, "bays")
+		if screen == null or not _said(screen, hint):
+			return "Opened again, the page should give the standing bed's hint."
+		# The hint is the bed's: dials that would earn another one, or none, change nothing.
+		for press: String in ["pipe_5", "pipe_5"]:
+			await _press(world, screen, press)
+			if not _said(screen, hint):
+				return "The dials changed the hint: %s" % screen._message.text
+		await _press(world, screen, "bay_" + BurrowSoil.KINDS[1])
+		await _press(world, screen, "pipe_5")
+		if screen._message.text != "":
+			return "An undug bay has no hint: %s" % screen._message.text
+		await _press(world, screen, "bay_" + CURLY)
+		if not _said(screen, hint):
+			return "Chosen again, the bay should give its hint: %s" % screen._message.text
+		# A friend digs it anew: another wrong bed, then a right one.
+		GameState.burrow_end_state["bays"][CURLY] = { "depth": 5, "water": 0, "pipe": 38 }
+		GameState.burrow_end_changed.emit()
+		if not _said(screen, BurrowCase.line("bed/pipe")):
+			return "A friend's wrong bed has its own hint: %s" % screen._message.text
+		GameState.burrow_end_state["bays"][CURLY] = SoilTest.new()._bed(CURLY)
+		GameState.burrow_end_changed.emit()
+		return "" if screen._message.text == "" else "A right bed has no hint: %s" % screen._message.text)
+
+
 ## Every depth read is the longest the readings card gets.
 func test_full_pages_fit_the_window() -> String:
 	return await _in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:

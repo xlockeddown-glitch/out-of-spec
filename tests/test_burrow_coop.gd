@@ -121,9 +121,16 @@ func _walk(who: String, at: Vector2) -> void:
 	_host_walkers().stand(who, Vector3(at.x, Terrain.height(at, _host_end.commands.state.dug), at.y))
 
 
+## A test asks faster than a player: every link's token bucket is filled before each request.
+func _refill() -> void:
+	for link: Dictionary in _host_end._links.values():
+		link["tokens"] = float(SessionScript.BURST)
+
+
 func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
 	var held: bool = FarmCommands.guest
 	FarmCommands.guest = end != _host_end
+	_refill()
 	var got: Array = _request(end, action, args)
 	FarmCommands.guest = held
 	return got[0] if _both(func() -> bool: return not got.is_empty()) else null
@@ -195,6 +202,7 @@ func test_the_same_wrong_bed_twice_at_once_costs_one_hour() -> String:
 		for press: Array in [[guest, other, ["curlyhair", 5, 0, 24], same], [guest, guest, ["mexican_redknee", 5, 0, 25], FarmCommands.WAITING_TEXT]]:
 			var before: float = GameClock.elapsed_days
 			FarmCommands.guest = true
+			_refill()
 			var one: Array = _request(press[0], &"burrow_bed", press[2])
 			var two: Array = _request(press[1], &"burrow_bed", press[2])
 			FarmCommands.guest = false
@@ -208,6 +216,45 @@ func test_the_same_wrong_bed_twice_at_once_costs_one_hour() -> String:
 			if absf(GameClock.elapsed_days - before - 1.0 / 24.0) > 1e-9:
 				return "Twice the same wrong bed cost %s h." % ((GameClock.elapsed_days - before) * 24.0)
 		return "")
+
+
+func test_two_guests_on_one_lead_at_once() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		farm.burrow_end_state = SoilTest.new()._book("met")
+		var other: Node = _join()
+		if other == null:
+			return "The second guest did not join: %s" % [_stopped]
+		CoopSession.players.assign(_host_end.players)
+		for end: Node in [guest, other]:
+			if not _enter(end):
+				return "Setup: both guests must get in."
+			_go(end, "bench")
+		var probes: Array = farm.burrow_end_state["probes"]
+		var records: Dictionary = farm.burrow_end_state["records"]
+		for job: Array in [["read", 0, 0], ["bury", 0, 40]]:
+			probes[0] = { "depth": 30, "from": GameClock.elapsed_days - 1.0 }
+			records.clear()
+			FarmCommands.guest = true
+			_refill()
+			var one: Array = _request(guest, &"burrow_probe", job)
+			_refill()
+			var two: Array = _request(other, &"burrow_probe", ["read", 0, 0])
+			FarmCommands.guest = false
+			if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
+				return "An answer is missing: %s, %s." % [one, two]
+			var said: String = "%s, %s, %s" % [one, two, farm.burrow_end_state]
+			if job[0] == "read":
+				if one[0]["ok"] == two[0]["ok"] or not (_refused(one[0], "probe/empty") or _refused(two[0], "probe/empty")) \
+						or records.keys() != ["30"] or not probes[0].is_empty():
+					return "One reads the lead and one finds it out: %s" % said
+				continue
+			# Whoever is first, the lead ends in its new hole. The reading was taken before that, or not at all.
+			if not one[0]["ok"] or probes[0] != { "depth": 40, "from": GameClock.elapsed_days }:
+				return "The lead should be buried anew: %s" % said
+			var late: bool = two[0]["line"] == BurrowCase.line("probe/wait") % 24
+			if two[0]["ok"] == late or records.keys() != ([] if late else ["30"]):
+				return "The read comes before the move, or has a day to wait: %s" % said
+		return "" if _sent(farm, guest.commands.state) and _sent(farm, other.commands.state) else "Both guests should have the host's book.")
 
 
 func test_a_guest_in_the_wrong_place_is_refused() -> String:

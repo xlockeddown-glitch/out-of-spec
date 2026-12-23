@@ -32,6 +32,8 @@ const CARD_CM: Array[int] = [10, 20, 30, 40, 50]
 const DAMP_U_PCT: float = 1.0  # Taddy's damp card.
 const WRONG_H: float = 1.0
 const RECORDS_NEEDED: int = 3
+## A saved record's lowest and highest lie within this of zero.
+const RECORD_MOST_C: float = 100.0
 const RECORD_KEYS: Array[String] = ["low", "high", "hour", "u", "sure"]
 
 
@@ -266,6 +268,7 @@ static func _record_ok(value: Variant) -> bool:
 		return false
 	var row: Dictionary = value
 	return _number(row["low"]) and _number(row["high"]) and row["low"] <= row["high"] \
+		and row["low"] >= -RECORD_MOST_C and row["high"] <= RECORD_MOST_C \
 		and _number(row["hour"]) and row["hour"] >= 0.0 and row["hour"] <= 24.0 \
 		and _number(row["u"]) and row["u"] >= 0.0 and row["u"] <= MOST_U and typeof(row["sure"]) == TYPE_BOOL
 
