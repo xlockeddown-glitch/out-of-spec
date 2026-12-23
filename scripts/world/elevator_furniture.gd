@@ -20,6 +20,22 @@ const SOLID: Array[String] = [
 	"towel_shelf", "key_cabinet", "trunk_wall", "luggage_desk", "padded_door", "music_stands",
 	"instrument_cases", "aerial", "radio_bench", "sunrise_window", "love_seat", "cups", "lamp", "kettle", "bed",
 ]
+## What a piece's box is when its whole footprint would leave air to bump into: (x, z, width, depth) in
+## the piece's own frame, measured on both looks between 0.05 and 1.6 m up. One list for both looks, or a
+## guest could stand where the host draws something. The others are boxed as ElevatorFloorProps.SIZES has them.
+const SHAPES: Dictionary[String, Array] = {
+	# Bowed: the middle stands forward, the ends reach back.
+	"front_desk": [
+		Rect2(-1.00, -0.10, 2.00, 0.72), Rect2(-1.50, -0.50, 0.50, 0.85), Rect2(1.00, -0.50, 0.50, 0.85),
+		Rect2(-1.90, -0.50, 0.40, 0.60), Rect2(1.50, -0.50, 0.40, 0.60),
+	],
+	# The sill and its board. Only the awning, overhead, comes further out.
+	"hotel_window": [Rect2(-2.16, -0.45, 4.32, 0.45)],
+	# The foot, and the dish in front of it. The plain look has no dish, so this is a little short of it.
+	"aerial": [Rect2(-0.70, -0.45, 1.40, 0.90), Rect2(-0.30, 0.45, 0.90, 0.25)],
+	# The middle stand is further back than the two beside it, and a stool is before each.
+	"music_stands": [Rect2(-0.40, -0.65, 0.80, 1.15), Rect2(-1.25, -0.47, 0.85, 1.10), Rect2(0.40, -0.47, 0.85, 1.10)],
+}
 ## The set's markers, renamed so they are not a second Stairs, Landing, Tube, Port, Gauge, Plate or Call.
 const MARKERS: Array[String] = ["Landing", "Stairs", "Port", "Gauge", "Plate", "Call", "Tube"]
 ## Cells later slices stand on (536a to 538b). The name is what the cell is for.
@@ -74,8 +90,8 @@ static func furnish(room: Node3D, place: String) -> ElevatorFloorProps:
 	return things
 
 
-## One box per solid piece: its footprint, its turn, its centre, in the set's frame. No bodies are made
-## here. What the models sink into a wall is cut off at the wall, which is solid already.
+## The boxes of each solid piece: one of its footprint, or its SHAPES. Size, turn and centre are in the
+## set's frame. No bodies are made here. What the models sink into a wall is cut off at the wall, which is solid already.
 static func solid(things: ElevatorFloorProps) -> Array[Dictionary]:
 	var boxes: Array[Dictionary] = []
 	var seen: Dictionary[String, int] = {}
@@ -85,27 +101,38 @@ static func solid(things: ElevatorFloorProps) -> Array[Dictionary]:
 			continue
 		var count: int = int(seen.get(one.id, 0)) + 1
 		seen[one.id] = count
-		var foot: Vector2 = ElevatorFloorProps.SIZES[one.id]
 		var height: float = HEIGHTS[one.id]
 		var pose: Transform3D = _pose(things, one)
 		var turn: float = pose.basis.get_euler().y
-		var middle := Vector2(pose.origin.x, pose.origin.z)
 		var c: float = absf(cos(turn))
 		var s: float = absf(sin(turn))
-		if c * s < 0.001:
-			var reach := Vector2(c * foot.x + s * foot.y, s * foot.x + c * foot.y) / 2.0
-			var low: Vector2 = (middle - reach).max(-half)
-			var high: Vector2 = (middle + reach).min(half)
-			middle = (low + high) / 2.0
-			foot = high - low if c > 0.5 else Vector2(high.y - low.y, high.x - low.x)
-		boxes.append({
-			"id": one.id,
-			"name": "Solid" + one.id.to_pascal_case() + ("" if count == 1 else str(count)),
-			"size": Vector3(foot.x, height, foot.y),
-			"at": Vector3(middle.x, pose.origin.y + height * 0.5, middle.y),
-			"turn": turn,
-		})
+		var title: String = "Solid" + one.id.to_pascal_case() + ("" if count == 1 else str(count))
+		var part: int = 0
+		for shape: Rect2 in shapes(one.id):
+			part += 1
+			var foot: Vector2 = shape.size
+			var center: Vector3 = pose * Vector3(shape.get_center().x, 0.0, shape.get_center().y)
+			var middle := Vector2(center.x, center.z)
+			if c * s < 0.001:
+				var reach := Vector2(c * foot.x + s * foot.y, s * foot.x + c * foot.y) / 2.0
+				var low: Vector2 = (middle - reach).max(-half)
+				var high: Vector2 = (middle + reach).min(half)
+				middle = (low + high) / 2.0
+				foot = high - low if c > 0.5 else Vector2(high.y - low.y, high.x - low.x)
+			boxes.append({
+				"id": one.id,
+				"name": title + ("" if part == 1 else "Part%d" % part),
+				"size": Vector3(foot.x, height, foot.y),
+				"at": Vector3(middle.x, pose.origin.y + height * 0.5, middle.y),
+				"turn": turn,
+			})
 	return boxes
+
+
+## A piece's boxes from above, in its own frame.
+static func shapes(id: String) -> Array:
+	var foot: Vector2 = ElevatorFloorProps.SIZES[id]
+	return SHAPES.get(id, [Rect2(-foot / 2.0, foot)])
 
 
 static func _pose(root: Node3D, node: Node3D) -> Transform3D:
