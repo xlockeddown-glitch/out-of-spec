@@ -142,9 +142,10 @@ func test_join_halfway_and_arrive_by_the_clock_alone() -> String:
 		if late == null:
 			return "The late guest did not join."
 		var copy: GameStateScript = late.commands.state
+		# _play holds the host's clock, so the late guest's must be the same to the last digit.
 		var host_height: float = ElevatorCase.car_height(farm.elevator_state.car, GameClock.elapsed_days)
 		var seen: float = ElevatorCase.car_height(copy.elevator_state.car, _net._days[late])
-		if copy.elevator_state != farm.elevator_state or absf(host_height - seen) > GameClock.MAX_AHEAD_DAYS * 24.0 * 5000.0:
+		if copy.elevator_state != farm.elevator_state or host_height != seen:
 			return "The late guest saw %s, the host %s." % [seen, host_height]
 		GameClock.elapsed_days += 22.2 / 1440.0
 		_net._host_end.send_state({ "clock": FarmSync.clock(farm) })
@@ -289,4 +290,41 @@ func test_a_late_or_lost_word_never_shuts_a_guest_out() -> String:
 		walkers.leave_area(who, now + 3000)
 		_say(who, "elevator_f1", Vector2i(4, 2), now + 3001)
 		return "" if walkers.is_in_area(who, "elevator_f1") else "A guest a moment ahead of the host was shut out."
+	)
+
+
+## Poses from the old room can still come in after the lever, before the word that they went through.
+func test_poses_after_the_lever_keep_the_gate_for_a_moment_only() -> String:
+	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
+		_start(farm)
+		var walkers: Node = farm._walkers()
+		var who: String = _id(guest)
+		var gate := Vector2i(5, 1)
+		var grace: int = 2 * WalkersScript.STILL_MS
+		var now: int = Time.get_ticks_msec()
+		_stand(farm.local_player_id, CAR)
+		# [when the poses after the lever come, whether the word that they left comes, may they board]
+		for turn: Array in [
+			[[50], true, true], [[50], false, true], [[50, 100, 1000, grace - 100], true, true],
+			[[500, 1000, 1500, grace, grace + 500], true, false], [[500, 1000, 1500, grace, grace + 500], false, false],
+		]:
+			now += 100000
+			walkers.forget_room(who)
+			farm.elevator_state.car = { "from": "lobby", "to": "lobby", "left": 0.0 }
+			_stand(who, LOBBY)
+			_say(who, LOBBY, gate, now)
+			if not farm.elevator_go("f4").ok:
+				return "The host could not pull the lever."
+			var last: int = now
+			for after: int in turn[0]:
+				last = now + after
+				_say(who, LOBBY, gate, last)
+				if walkers._area_at[who] != last:
+					return "The pose %d ms after the lever was refused." % after
+			if turn[1]:
+				walkers.leave_area(who, last + 10)
+			_say(who, CAR, Vector2i(2, 2), last + 20)
+			if walkers.is_in_area(who, CAR) != turn[2]:
+				return "Poses %s ms after the lever, word %s: boarded should be %s." % turn
+		return ""
 	)
