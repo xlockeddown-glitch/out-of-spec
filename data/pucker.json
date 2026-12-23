@@ -260,7 +260,6 @@
   "pour_unguessed": "[PLACEHOLDER] Guess first. It's free.",
   "verb_pour": "[PLACEHOLDER] Send out the first half",
   "done_q5": "[PLACEHOLDER] {half_kg} kg in, and it stopped at {half_ph}. Not halfway. The metals soak it up.",
-  "water_drip": "[PLACEHOLDER] Under the old drain's roof. Still red, still sour.",
   "stages": [
     {
       "stage": 0,

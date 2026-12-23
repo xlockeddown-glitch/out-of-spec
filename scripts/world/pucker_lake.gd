@@ -68,8 +68,9 @@ static func shore_m(at: Vector2) -> float:
 
 
 ## Which water a line reaches from this bank. The dock stays outside the floats.
-static func side_at(at: Vector2, stage: int) -> String:
-	return "refuge" if stage >= 5 and at.distance_to(Look.REFUGE_AT) <= 3.5 else "open"
+static func side_at(at: Vector2, stage: int, refuge: String = "cove") -> String:
+	var home: Vector2 = Look.DRIP_AT if refuge == "drip" else Look.REFUGE_AT
+	return "refuge" if stage >= 5 and at.distance_to(home) <= 3.5 else "open"
 
 
 static func at_mouth(at: Vector2) -> bool:
@@ -314,6 +315,7 @@ func _on_pucker_changed() -> void:
 	elif mark == "drops" and _prev_mark == "line":
 		fresh = PuckerCase.SQUARES.filter(func(sq: String) -> bool: return not sq in _prev_drops)
 	var dropped: String = str(fresh[0]) if fresh.size() == 1 else ""
+	var poured: bool = _prev_mark == "refuge" and mark == "q5"
 	_prev_mark = mark
 	_prev_drops = drops.duplicate()
 	if view != null:
@@ -321,6 +323,8 @@ func _on_pucker_changed() -> void:
 		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), near, PuckerCase.features(GameState.pucker_state))
 		if dropped != "" and near:
 			view.call("sound_square", PuckerCase.square_at(dropped))
+		elif poured and near:
+			view.call("sound_square", CENTER)  # the first half goes in at the middle
 
 
 func _local_player_near() -> bool:
