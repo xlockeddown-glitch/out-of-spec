@@ -20,6 +20,8 @@ const FIGURE_MOODS: Dictionary = {
 	"cozy": "happy",
 	"delighted": "excited",
 	"sharp": "neutral",
+	"sunny": "happy",
+	"dry": "neutral",
 }
 
 

@@ -121,7 +121,16 @@
     "cost": "[PLACEHOLDER] A wrong answer costs %s hour.",
     "prove": "[PLACEHOLDER] PROVE IT",
     "next": "[PLACEHOLDER] Next gadget",
-    "gone": "[PLACEHOLDER] That gadget moved on. The bench is all yours."
+    "gone": "[PLACEHOLDER] That gadget moved on. The bench is all yours.",
+    "otto_box": "[PLACEHOLDER] Otto's box: %s",
+    "quest_note": "[PLACEHOLDER] This one is Otto's. It takes no room in your bag and earns no Boasts.",
+    "read_baths": "[PLACEHOLDER] Read it in both baths",
+    "baths_need": "[PLACEHOLDER] Two baths, two numbers. Give the Whisperer a dip in each.",
+    "baths_done": "[PLACEHOLDER] Ice bath (true %s °C): reads %s °C. Warm bath (true %s °C): reads %s °C.",
+    "gray_locked": "[PLACEHOLDER] Still taped shut. Test the scale and the clock first.",
+    "pin_shelf": "[PLACEHOLDER] Pin its Truth Stamp on the Brag Shelf",
+    "quest_empty": "[PLACEHOLDER] That is all of Otto's boxes for now. Ask Otto what comes next.",
+    "pinned": "[PLACEHOLDER] Pinned! It's on the Brag Shelf, handwriting and all."
   },
   "lines": {
     "host_only": "[PLACEHOLDER] Only the host decides the mountain and the bench.",

@@ -77,6 +77,7 @@ func _cases() -> Array:
 		# Slice 408 has no *_quests() of its own: the quest engine offers it, and its stage is "" until hello.
 		[SecondCase.QUEST_ID, _before_second, "second_stage", ""],
 		# Slice 453 the same: its stage is "" until the scope is lent.
+		[BreakfastCase.QUEST_ID, _before_star, "breakfast_stage", ""],
 		[StarCase.QUEST_ID, _before_star, "star_stage", ""],
 		[PingCase.QUEST_ID, _before_rings, "ping_stage", ""],
 		# Slice 456 the same: its stage is "" until Ballast hands over a page.

@@ -16,9 +16,14 @@ var _editing := false
 
 func _init(shown: Dictionary) -> void:
 	add_theme_constant_override(&"separation", 9)
-	_first = int(shown.kind in [CurioCase.SCALE, CurioCase.CLOCK])
-	_point = _first + WHOLE[shown.kind]
-	var places: int = shown.decimals + int(shown.kind == CurioCase.SCALE)
+	var places: int = shown.decimals
+	if shown.has("signed_whole"):  # A pair of seconds counters in the Quills' galley.
+		_first = 1
+		_point = _first + int(shown.signed_whole)
+	else:
+		_first = int(shown.kind in [CurioCase.SCALE, CurioCase.CLOCK])
+		_point = _first + WHOLE[shown.kind]
+		places += int(shown.kind == CurioCase.SCALE)
 	for i: int in _point + places:
 		if i == _point:
 			var point := ScopeTheme.label(".", ScopeTheme.INK, 50)

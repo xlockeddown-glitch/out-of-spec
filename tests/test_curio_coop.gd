@@ -127,7 +127,7 @@ func _answer(world_seed: int, curio: String) -> float:
 
 
 func test_the_protocol_matches_its_pin() -> String:
-	return "" if SessionScript.PROTOCOL == ProtocolPin.EXPECTED else "The protocol and its pin must match."
+	return "" if SessionScript.PROTOCOL == ProtocolPin.EXPECTED else "The protocol is %d and its pin %d." % [SessionScript.PROTOCOL, ProtocolPin.EXPECTED]
 
 
 func test_a_guest_takes_and_tests_through_the_host() -> String:
