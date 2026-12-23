@@ -32,6 +32,10 @@ var _curio := ""
 var _shown: Dictionary
 var _wheels: CurioWheels
 var _receipt := false
+## Whether the slip on show is Otto's: it says nothing of bags, Boasts or the mountain.
+var _from_quest := false
+## What the work page of a quest gadget was drawn for; a new answer from the farm draws it again.
+var _picked_mode := ""
 ## A guest can get a reply before the farm update that removes the gadget.
 var _gone: Array[String] = []
 
@@ -115,6 +119,7 @@ func _ready() -> void:
 	space.add_child(_work)
 	get_viewport().size_changed.connect(_fit)
 	GameState.curios_changed.connect(_refresh)
+	GameState.hullabaloo_changed.connect(_refresh)
 	GameClock.day_started.connect(_new_day)
 	GameClock.guest_time_shown.connect(_new_day)
 	_fit()
@@ -164,6 +169,8 @@ func _new_day(_index: int = 0) -> void:
 
 func _totals() -> void:
 	_day = GameClock.get_day_index()
+	# Otto's boxes are not Boasts: while his slip is up, the header says nothing of them.
+	_boasts.visible = not (_from_quest and _receipt)
 	_boasts.text = line("boasts") % [SP811.number(CurioCase.boasts_total(GameState.boasts), 0),
 			SP811.number(CurioCase.boasts_left(GameState.boasts, _day), 0)]
 
@@ -210,20 +217,44 @@ func _refresh() -> void:
 	_clear(_list)
 	_boxes.clear()
 	for gone: String in _gone.duplicate():
-		if CurioCase.holder_of(GameState.curios, gone) == "":
+		if gone in HullabalooCase.PIECES:
+			if not HullabalooCase.waiting(GameState.hullabaloo_state).any(func(r: Dictionary) -> bool: return r["id"] == gone):
+				_gone.erase(gone)
+		elif CurioCase.holder_of(GameState.curios, gone) == "":
 			_gone.erase(gone)
+	var quest_stage: String = HullabalooCase.stage(GameState.hullabaloo_state)
+	for row: Dictionary in HullabalooCase.waiting(GameState.hullabaloo_state):
+		if not row.id in _gone:
+			_add_quest_box(row)
+	if quest_stage in ["three_boxes", "scale_done"]:
+		_add_quest_box(HullabalooCase.shown("gray"), true)
+	elif quest_stage == "gray_done":
+		_add_shelf_box()
 	var rows := CurioCase.untested(GameState.curios, GameState.world_seed)
 	for mine: bool in [true, false]:
 		for row: Dictionary in rows:
 			if (row.holder == GameState.local_player_id) == mine and not row.id in _gone:
 				_add_box(row, mine)
 	if _boxes.is_empty() and _receipt:
-		_text(_list, line("empty"), ScopeTheme.INK)
+		_text(_list, line("quest_empty") if _from_quest else line("empty"), ScopeTheme.INK)
 	_scroll.set_deferred(&"scroll_vertical", scroll)
 	if not _receipt and not _boxes.has(_curio):
 		_first(_curio != "")
+	elif not _receipt and _curio in HullabalooCase.PIECES and _mode(_curio) != _picked_mode:
+		_pick(_curio)
 	elif id != "":
 		(_boxes.get(id, _close) as Button).grab_focus()
+
+
+func _add_quest_box(row: Dictionary, locked: bool = false) -> void:
+	var words := line("otto_box") % PlayerText.clean(str(row.name))
+	words += "\n" + (line("gray_locked") if locked else PlayerText.clean(str(row.claim)))
+	_add_tray_box(row.id, words, row.color)
+
+
+func _add_shelf_box() -> void:
+	var row := HullabalooCase.shown("gray")
+	_add_tray_box("shelf", line("otto_box") % PlayerText.clean(str(row.name)) + "\n" + line("pin_shelf"), row.color)
 
 
 func _add_box(row: Dictionary, mine: bool) -> void:
@@ -231,19 +262,24 @@ func _add_box(row: Dictionary, mine: bool) -> void:
 	if not mine:
 		words += "\n" + line("carrier") % CoopUI.player_name(row.holder)
 	words += "\n" + str(row.claim)
-	var box := _button(_list, row.id, words, _pick.bind(row.id))
+	_add_tray_box(row.id, words, row.color)
+
+
+## One entry of the tray: the same paper slip for finds and for Otto's boxes.
+func _add_tray_box(id: String, words: String, color: Color) -> void:
+	var box := _button(_list, id, words, _pick.bind(id))
 	box.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_theme_font_size_override(&"font_size", 25)
 	box.toggle_mode = true
-	box.button_pressed = row.id == _curio
+	box.button_pressed = id == _curio
 	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
 		var face := Color("#c5f1e8") if state in [&"pressed", &"hover_pressed"] else PAPER
-		var style := ScopeTheme.box(face.lightened(0.2) if state == &"hover" else face, row.color, 3, 8, 12)
+		var style := ScopeTheme.box(face.lightened(0.2) if state == &"hover" else face, color, 3, 8, 12)
 		style.border_width_left = 14
 		style.content_margin_left = 24
 		box.add_theme_stylebox_override(state, style)
-	_boxes[row.id] = box
+	_boxes[id] = box
 
 
 func _first(removed: bool = false) -> void:
@@ -255,7 +291,7 @@ func _first(removed: bool = false) -> void:
 		_reset_work()
 		if removed:
 			_text(_work, line("gone"), GREEN)
-		_text(_work, line("empty")).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_text(_work, line("quest_empty") if _from_quest else line("empty")).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_close.grab_focus()
 	else:
 		_pick(_boxes.keys()[0])
@@ -263,6 +299,16 @@ func _first(removed: bool = false) -> void:
 			_message.text = line("gone")
 		_boxes[_curio].grab_focus()
 	_scroll.set_deferred(&"scroll_vertical", 0)
+
+
+## How a quest gadget's page reads right now: the Whisperer by stage, the gray box open or taped.
+func _mode(id: String) -> String:
+	var now: String = HullabalooCase.stage(GameState.hullabaloo_state)
+	if id == "whisperer":
+		return now if now in ["sampled", "read_two"] else "test"
+	if id == "gray":
+		return "locked" if now in ["three_boxes", "scale_done"] else "test"
+	return "test"
 
 
 func _reset_work() -> void:
@@ -276,10 +322,50 @@ func _pick(id: String) -> void:
 	if _busy or _closing:
 		return
 	_receipt = false
+	_from_quest = false
+	_boasts.visible = true
 	_curio = id
 	for other: String in _boxes:
 		_boxes[other].set_pressed_no_signal(other == id)
 	_reset_work()
+	_from_quest = id == "shelf" or id in HullabalooCase.PIECES
+	_picked_mode = _mode(id)
+	if id == "shelf":
+		var gray := HullabalooCase.shown("gray")
+		var verdict := HullabalooCase.verdict("gray")
+		_heading(_work, line("otto_box") % PlayerText.clean(str(gray.name)), GREEN, 50)
+		_text(_work, verdict.text)
+		_text(_work, line("quest_note"), GREEN)
+		_actions.append(_button(_work, "pin_shelf", line("pin_shelf"), _take.bind("shelf")))
+		_message = _text(_work, "", RUST)
+		_actions.front().grab_focus()
+		return
+	if id in HullabalooCase.PIECES:
+		_shown = HullabalooCase.shown(id)
+		_heading(_work, line("otto_box") % PlayerText.clean(str(_shown.name)), GREEN, 50)
+		_text(_work, str(_shown.claim))
+		_text(_work, line("quest_note"), GREEN)
+		var quest_stage: String = HullabalooCase.stage(GameState.hullabaloo_state)
+		if id == "gray" and quest_stage in ["three_boxes", "scale_done"]:
+			_text(_work, line("gray_locked"), RUST)
+			_message = _text(_work, "", RUST)
+			return
+		if id == "whisperer" and quest_stage == "sampled":
+			_text(_work, line("baths_need"), RUST)
+			_actions.append(_button(_work, "read_baths", line("read_baths"), _take.bind("whisperer")))
+			_message = _text(_work, "", RUST)
+			_actions.front().grab_focus()
+			return
+		if id == "whisperer" and quest_stage == "read_two":
+			_text(_work, line("baths_done") % [
+				SP811.number(CurioCase.ICE_C, 2), SP811.number(_shown.readings.ice, 2),
+				SP811.number(CurioCase.WARM_C, 2), SP811.number(_shown.readings.warm, 2)], GREEN)
+		_heading(_work, line("choose"), RUST)
+		for test_id: String in CurioCase.test_ids():
+			_actions.append(_button(_work, test_id, CurioCase.test(test_id).name, _choose.bind(test_id)))
+		_message = _text(_work, "", RUST)
+		_actions.front().grab_focus()
+		return
 	var box := CurioCase.box(GameState.world_seed, id)
 	_shown = CurioCase.shown(GameState.world_seed, id)
 	_heading(_work, line("box") % [box.rarity_name, box.kind_name], GREEN, 50)
@@ -337,6 +423,32 @@ func _prove() -> void:
 	_ask(_shown.test, _wheels.answer())
 
 
+## Otto's two host requests: both baths for the Whisperer ("whisperer"), the pin on the shelf ("shelf").
+func _take(id: String) -> void:
+	if _busy or _closing:
+		return
+	_busy = true
+	for button: Button in _boxes.values() + _actions:
+		button.disabled = true
+	var err: String = str(await HullabalooCase.ask_take(id))
+	if not is_inside_tree() or _closing:
+		return
+	_busy = false
+	if err == "" and id == "shelf":
+		_curio = ""
+	_refresh()
+	if err == "" and id == "shelf":
+		if _boxes.is_empty():
+			_text(_work, line("pinned"), GREEN)
+		elif _message != null:
+			_message.text = PlayerText.glue(line("pinned"))
+	elif err != "":
+		for button: Button in _boxes.values() + _actions:
+			button.disabled = false
+		if _message != null:
+			_message.text = PlayerText.glue(err)
+
+
 func _ask(test_id: String, answer: float) -> void:
 	if _busy or _closing:
 		return
@@ -344,7 +456,11 @@ func _ask(test_id: String, answer: float) -> void:
 	var previous := get_viewport().gui_get_focus_owner() as Button
 	for button: Button in _boxes.values() + _actions:
 		button.disabled = true
-	var reply: Dictionary = await CurioCase.ask_test(_curio, test_id, answer)
+	var reply: Dictionary
+	if _curio in HullabalooCase.PIECES:
+		reply = await HullabalooCase.ask_test(_curio, test_id, answer)
+	else:
+		reply = await CurioCase.ask_test(_curio, test_id, answer)
 	if not is_inside_tree() or _closing:
 		return
 	_busy = false
@@ -352,6 +468,7 @@ func _ask(test_id: String, answer: float) -> void:
 	if _closing:
 		return
 	if reply.get("right", false):
+		_from_quest = _curio in HullabalooCase.PIECES
 		_gone.append(_curio)
 		_curio = ""
 		_receipt = true

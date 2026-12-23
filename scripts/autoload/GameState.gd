@@ -4642,10 +4642,10 @@ func talked_today(npc_id: String, player_id: String = "") -> bool:
 ## Shared reachability checks for conversation actions.
 func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 	var at: String = place_of(_player(player_id))
-	if npc_id == Hullabaloo.BUNTING:
+	if npc_id in Hullabaloo.PEOPLE:
 		if robots.has(_player(player_id)):
 			return "Only players can talk to characters."
-		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line("bunting_far")
+		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line(npc_id + "_far")
 	if Shuttle.is_away_place(at):
 		return FarmCommands.MOON_REFUSAL
 	if npc_id == "tibby":
