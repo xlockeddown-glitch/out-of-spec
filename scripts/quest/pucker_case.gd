@@ -41,7 +41,7 @@ const QUESTS: Array[String] = [QUEST_UP, QUEST_TEN, QUEST_STONE, QUEST_LAKE]
 
 const STREAMS: Array[String] = ["rust", "middling", "clean"]
 const SQUARES: Array[String] = ["a", "b", "c", "d", "e"]
-const WHY_CHOICES: Array[String] = ["stone", "scale", "coat", "soaked"]
+const WHY_CHOICES: Array[String] = ["stone", "scale", "soaked", "coat"]
 const BOTTLES: Array[String] = ["3", "7", "10"]
 ## The bottles that set the meter right: the lake is between them and both are fresh.
 const RIGHT_BOTTLES: String = "3+7"
@@ -791,6 +791,8 @@ static func _wait(farm: Node, value: String) -> String:
 		return line("day_passed")
 	if CoopBeds.together():
 		return line("wait_coop")
+	if CoopBeds.joining():
+		return line("wait_joining")
 	GameClock.skip_to_next_morning()
 	return ""
 

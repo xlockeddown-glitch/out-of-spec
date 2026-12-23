@@ -485,8 +485,8 @@ class View extends Node3D:
 		_hut.name = "LifeguardHut"
 		_board_label = PuckerLook._painted("", PuckerProps.BOARDS["Board"])
 		_hut.get_node("Board").add_child(_board_label)
-		_volume_label = PuckerLook._painted("", Vector2(PuckerProps.BOARDS["Board"].x, 0.10))
-		_volume_label.position.y = -0.15
+		_volume_label = PuckerLook._painted("", PuckerProps.BOARDS["Board"])
+		_volume_label.position.y = -PuckerProps.BOARDS["Board"].y * 0.23
 		_hut.get_node("Board").add_child(_volume_label)
 		_radio_on = TunnelLook.part(TunnelLook.sphere(0.05), Vector3.ZERO, TunnelLook.glow_mat(Color("#7dff8a"), 1.2))
 		_radio_on.name = "RadioOn"
@@ -575,8 +575,12 @@ class View extends Node3D:
 		_lamp_to = 1.0 if "lantern" in shown else 0.0
 		current_stage = stage
 		var word: String = str(row.get("board", ""))
-		PuckerLook._write(_board_label, word, PuckerProps.BOARDS["Board"])
-		PuckerLook._write(_volume_label, PuckerCase.volume_label() if stage >= 4 else "", Vector2(PuckerProps.BOARDS["Board"].x, 0.10))
+		# From stage 4 the board holds two lines: the word above, the lake's volume below.
+		var board: Vector2 = PuckerProps.BOARDS["Board"]
+		var two: bool = stage >= 4
+		PuckerLook._write(_board_label, word, Vector2(board.x, board.y * 0.5) if two else board)
+		_board_label.position.y = board.y * 0.23 if two else 0.0
+		PuckerLook._write(_volume_label, PuckerCase.volume_label() if two else "", Vector2(board.x, board.y * 0.5))
 		_word.text = word
 		ZoomLabel.dress(_word, _to[0])
 		_radio_on.visible = "radio" in shown

@@ -385,7 +385,7 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if npc_id == PuckerCase.NPC and PuckerCase.bench_open(GameState):
 		_add_action(PuckerCase.bench_words(GameState.pucker_state), _to_pucker_bench)
 	if npc_id == PuckerCase.NPC and PuckerCase.wait_open(GameState):
-		_add_action(PuckerCase.line("talk_wait"), FarmCommands.request.bind(&"pucker_do", ["wait", ""]))
+		_add_action(PuckerCase.line("talk_wait"), _pucker_do.bind("wait", ""), PuckerCase.line("wait_done"))
 	if not offer.is_empty():
 		_label(str(offer["title"]), SkillsUI.TEAL, 22)
 		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
