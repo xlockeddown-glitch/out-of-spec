@@ -9484,6 +9484,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = _exposure_place(player_id)
+	if place != place_of(player_id) and _walkers().has_method(&"forget_room"):
+		_walkers().forget_room(player_id)  # slice 531: no elevator stairs lead on from somewhere else
 	var dose_carried: bool = _dose_carried.erase(player_id)
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
@@ -10292,8 +10294,18 @@ func _grace_of(zone: String, left: float, now: float) -> bool:
 	return ZoneExposure.within_grace(zone, left, now)
 
 
-## The pressurized belt hub pauses suit air. Claims share one air stamp.
+## Host (slice 531): `move` changes the walk area `player_id` is in; the suit clock follows, since
+## the elevator has air of its own inside a place that has none.
+func move_through_air(player_id: String, move: Callable) -> void:
+	var was_place: String = _exposure_place(player_id)
+	move.call()
+	_track_cold(player_id, was_place)
+
+
+## The pressurized belt hub and the elevator pause suit air. Claims share one air stamp.
 func _exposure_place(player_id: String) -> String:
+	if ElevatorRooms.has(str((_walkers().in_area.get(player_id, {}) as Dictionary).get("area", ""))):
+		return ""
 	var place: String = place_of(player_id)
 	return "" if (place == BeltDepth.ZONE or place == MoonDepth.ZONE) and depth_of(player_id) == 0 else place
 
