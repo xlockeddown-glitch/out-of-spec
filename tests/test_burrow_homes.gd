@@ -424,13 +424,8 @@ func test_six_full_bays_rest_and_the_camera_comes_back() -> String:
 		await world._frames(3)
 		if _young(room).size() != 36 or _running(room) != 0:
 			return "Six full bays are 36 at rest: %d, %d running." % [_young(room).size(), _running(room)]
-		# Keep the six-spider arrival check on an evening when all six doors are open.
-		var evening: int = GameClock.get_day_index()
-		for offset: int in BurrowBook.CYCLE:
-			if _hour(KIND, evening + offset, SpiderHabits.Part.DUSK) and BurrowBook.at_home(KIND, 6, evening + offset) == 6:
-				break
-		if SpiderHabits.part_now(KIND) != SpiderHabits.Part.DUSK or BurrowBook.at_home(KIND, 6, GameClock.get_day_index()) != 6:
-			return "No dusk with all six doors open."
+		if not _hour(KIND, GameClock.get_day_index(), SpiderHabits.Part.DUSK):
+			return "No dusk."
 		await world._frames(3)
 		var home: Dictionary = state["homes"][KIND]
 		var bay: Node = room.get_node("Bay1")

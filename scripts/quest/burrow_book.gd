@@ -12,7 +12,7 @@ const CARD_DAYS: int = 7
 ## Doors are numbered from one, like the mouths in the room. Draw the start of a
 ## four-day spell once per door, so midnight and joining a farm change nothing.
 static func is_closed(kind: String, door: int, day: int) -> bool:
-	var shift: int = door + floori(SpiderCare._draw("%s door %d" % [kind, door], 0) * CYCLE)
+	var shift: int = floori(SpiderCare._draw("%s door %d" % [kind, door], 0) * CYCLE)
 	return posmod(day - shift, CYCLE) < CLOSED_DAYS
 
 
