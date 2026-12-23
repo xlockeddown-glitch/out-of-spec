@@ -117,3 +117,27 @@ func test_alt_enter_with_popup_open() -> String:
 		var switched: bool = GameSettings.full_screen() and fake.said.size() == before + 1
 		option.free()
 		return "" if switched else "Alt+Enter with the dropdown open did not switch once.")
+
+
+func _props(wide: float, board: Vector2) -> Array[Mesh]:
+	var parent := Node3D.new()
+	BShiftProps.lockers(parent, 4, wide, Vector3.ZERO)
+	BShiftProps.card_wall(parent, board, 3, 2, Vector3.ZERO)
+	var meshes: Array[Mesh] = [parent.get_node("Lockers").mesh, parent.get_node("Cards").mesh]
+	parent.free()
+	return meshes
+
+
+func test_round_kit_cache_separates_looks_and_sizes() -> String:
+	var look = load("res://tests/helpers/look.gd")
+	var cute: Array[Mesh] = look.with_look(true, func() -> Array[Mesh]: return _props(0.8, Vector2(2, 1)))
+	return look.with_look(false, func() -> String:
+		var plain: Array[Mesh] = _props(0.8, Vector2(2, 1))
+		var same: Array[Mesh] = _props(0.8, Vector2(2, 1))
+		var bigger: Array[Mesh] = _props(1.0, Vector2(3, 2))
+		var different: bool = false
+		for i: int in plain.size():
+			if cute[i] == plain[i] or plain[i] != same[i] or plain[i] == bigger[i]:
+				return "Prop %d reused a mesh for a different look or size, or missed its cache." % i
+			different = different or cute[i].get_surface_count() != plain[i].get_surface_count() or cute[i].get_aabb() != plain[i].get_aabb()
+		return "" if different else "Both looks have identical surface counts and bounds.")

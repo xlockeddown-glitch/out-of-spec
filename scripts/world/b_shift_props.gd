@@ -113,7 +113,7 @@ static func bulbs(parent: Node3D, key: String, hooks: Array[Vector3]) -> void:
 
 ## A column of cards for every year and a row for everyone, in a green rack. The oldest have gone the colour of tea.
 static func card_wall(parent: Node3D, board: Vector2, years: int, crew: int, at: Vector3) -> void:
-	RoundKit.node(parent, "Cards", "bshift_cards_%d_%d" % [years, crew], func(kit: RoundKit) -> void:
+	RoundKit.node(parent, "Cards", "bshift_cards_%d_%d_%.3f_%.3f" % [years, crew, board.x, board.y], func(kit: RoundKit) -> void:
 		var wide: float = board.x / years
 		var tall: float = board.y / crew
 		kit.box(Vector3(board.x + 0.24, 0.14, board.y + 0.24), GREEN, Vector3.ZERO, Vector3(90, 0, 0), 0.1, 0.03)
@@ -171,7 +171,7 @@ static func _arch(wide: float, up: float, z: float) -> Array[Vector3]:
 ## `many` lockers `wide` apart along +X from `at`, faces to +Z. The last is the relief's; the one before
 ## has a name in chalk, so it gets no plate.
 static func lockers(parent: Node3D, many: int, wide: float, at: Vector3) -> void:
-	RoundKit.node(parent, "Lockers", "bshift_lockers_%d" % many, func(kit: RoundKit) -> void:
+	RoundKit.node(parent, "Lockers", "bshift_lockers_%d_%.3f" % [many, wide], func(kit: RoundKit) -> void:
 		const LYING := Vector3(90, 0, 0)
 		var broad: float = wide - 0.03
 		for i: int in many:
