@@ -39,7 +39,13 @@ func test_guest_does_each_step_and_late_arrivals_see_the_same_duel() -> String:
 				var away: Variant = _ask(guest, step[0], step[1])
 				if not away is Dictionary or not away.get("refused", false):
 					return "The host allowed a reading away from the mark."
-				Duel.stand(farm, who, step[0] == &"loud_level")
+				# A guest's own steps, as the host hears them.
+				var mark := HullabalooTown.spot(BigLoud.near_mark() if step[0] == &"loud_level" else BigLoud.far_mark())
+				var walkers: Node = farm._walkers()
+				walkers.on_moon.erase(who)
+				walkers._moon_walked(who, [mark.x, mark.y, mark.z, 0.0, 0.0, walkers.moon_tag(Shuttle.HULLABALOO)], Time.get_ticks_msec())
+				if not walkers.on_moon.has(who):
+					return "The host did not hear the guest walk to the mark."
 			var answer: Variant = _ask(guest, step[0], step[1])
 			if farm.loud_stage != step[2] or not _run_same(guest) or GameClock.elapsed_days != before:
 				return "Guest step %s: %s" % [step, answer]

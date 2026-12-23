@@ -94,8 +94,15 @@ func test_free_refusals_and_no_answer_leak_tonight() -> String:
 		stand(farm, who, false)
 		if not farm.loud_level(100.0, who).get("refused", false):
 			return "The crowd cannot take the near reading."
-		stand(farm, who, true)
-		farm.loud_level(100.0, who)
+		# Half a step past the rim of the mark still counts, and no more.
+		var mark := HullabalooTown.spot(BigLoud.near_mark())
+		for past: float in [0.55, 0.45]:
+			var at := mark + Vector3.RIGHT * (BigLoud.MARK_M + past)
+			farm._walkers().on_moon[who]["pose"] = [at.x, at.y, at.z, 0.0, 0.0]
+			if (farm.loud_level(100.0, who).get("refused", false)) != (past > 0.5):
+				return "%.2f m past the rim of the mark." % past
+		if farm.loud_stage != "measured":
+			return "The near reading counts."
 		if not farm.loud_power(0, who).get("refused", false) or GameClock.elapsed_days != before:
 			return "No cost for refusals."
 		GameClock.morning_waits = true

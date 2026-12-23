@@ -80,6 +80,10 @@ func test_whole_parade_stand_marks_and_walkers() -> String:
 					return why
 			model.pose(stage, 0.0)
 			if stage == "lent":
+				# The camera looks up the town, so the Gantry in its middle hides whatever is straight behind it.
+				for spot: Vector2 in [BigLoud.spot_at(BigLoud.STAND_DEG), BigLoud.near_mark(), BigLoud.far_mark()]:
+					if spot.y > -1.0 and absf(spot.x) < 3.5:
+						return "The Gantry hides %s." % spot
 				var lip := model.transform * (Vector3.BACK * BigLoud.FACE_M)
 				# Measure along the road plane from the horn, not the stand's center.
 				for key: String in ["LoudNear", "LoudFar"]:
@@ -123,6 +127,7 @@ func test_otto_lends_and_the_town_opens_the_duel() -> String:
 			return "Otto's talk did not open."
 		People.new()._press_conv_first(talk)
 		talk.free()
+		await People.new()._frames(2)
 		if GameState.loud_stage != "lent":
 			return "Otto did not lend the meter."
 		hub.big_loud.refresh()
@@ -196,7 +201,11 @@ func _check(screen: DuelUI, pad: bool) -> String:
 					return "Use the calibrator."
 				_give(screen, pad, "-2.0", [1, 0, 0, 2, 0])
 			"checked":
-				Duel.stand(GameState, who, true)
+				# The way a real walk is told: each step reports where the walker is.
+				var mark := HullabalooTown.spot(BigLoud.near_mark())
+				CoopWalkers.moon_moved(Shuttle.HULLABALOO, mark, 0.0, 0.0)
+				if CoopWalkers.on_moon.get(who, {}).get("pose", [])[0] != mark.x:
+					return "The walk to the mark was not heard."
 				_give(screen, pad, "100", [0, 1, 0, 0, 0])
 			"measured":
 				_enter(screen, pad)
@@ -288,6 +297,19 @@ func test_mouse_turns_and_a_late_reply_moves_on_in_either_order() -> String:
 				GameState.hullabaloo_changed.emit()
 			if screen._busy or screen._shown != "checked" or screen._wheels != null or screen._message.text != PlayerText.glue(LoudCase.line("already")):
 				problem = "Stale question or missing refusal."
+			# A hint about a wrong answer goes when a friend moves the question on. Praise stays.
+			for right: bool in [false, true]:
+				GameState.hullabaloo_state.loud = {"stage": "lent"}
+				GameState.hullabaloo_changed.emit()
+				screen._stops[0].pressed.emit()
+				screen._answer.call()
+				host_reply.emit({"ok": right, "right": right, "text": "Two words.", "hint": "Two words."})
+				if not screen._message.text.contains(PlayerText.glue("Two words.")):
+					problem = "The answer's words are missing: %s" % screen._message.text
+				GameState.hullabaloo_state.loud = {"stage": "checked"}
+				GameState.hullabaloo_changed.emit()
+				if (screen._message.text != "") != right:
+					problem = "After a friend's answer: right %s, words '%s'." % [right, screen._message.text]
 			screen.free()
 		FarmCommands.remote = held
 		FarmCommands.guest = false

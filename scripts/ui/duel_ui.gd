@@ -29,6 +29,8 @@ var _closing := false
 var _busy := false
 var _pushed: Dictionary[int, int] = {}
 var _panel := PanelContainer.new()
+## True while the words at the foot are a hint about a wrong answer to the question on show.
+var _hinting: bool = false
 var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
@@ -133,6 +135,10 @@ func _stage() -> String:
 func _changed() -> void:
 	# Rebuilt only when the step has moved, so typed digits and focus stay put.
 	if not _busy and _shown != _stage():
+		# A friend moved it on. A hint goes with its question; praise may have come before the news.
+		if _hinting:
+			_hinting = false
+			_message.text = ""
 		_refresh()
 
 
@@ -181,8 +187,8 @@ func _read() -> void:
 	_refresh()
 
 
-## What the meter shows where the player stands, or "" for a dark screen. The crowd's reading stays
-## dark until the player has worked it out.
+## What the meter shows, or "" for a dark screen. The crowd's reading stays dark until the player has
+## worked it out; from then on the meter holds it wherever they stand.
 func _reading(stage: String) -> String:
 	var value: float = NAN
 	match stage:
@@ -352,6 +358,7 @@ func _ask(request: Callable) -> void:
 		if answer.get("right", false):
 			said = line("krrang") + "  " + said
 	_message.text = PlayerText.glue(said)
+	_hinting = answer is Dictionary and not (answer.get("refused", false) or answer.get("right", false))
 	if _stage() != _shown or (answer is Dictionary and (answer.get("refused", false) or answer.get("right", false))):
 		_refresh()
 		return
