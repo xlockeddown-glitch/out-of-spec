@@ -157,7 +157,7 @@ func test_only_a_friend_in_the_same_frame_is_spared() -> String:
 				return "One player's quick second answer at %s cost %d h in all." % [row[0], hours.call()]
 			var hint: String = PuckerCase.view(farm.pucker_state).hint
 			for value: String in [row[2], row[4]]:
-				if farm.pucker_do(row[1], value, friend) != PuckerCase.line("done_already") or hours.call() != 2 or PuckerCase.view(farm.pucker_state).hint != hint:
+				if farm.pucker_do(row[1], value, friend) != PuckerCase.line("answered_first") or hours.call() != 2 or PuckerCase.view(farm.pucker_state).hint != hint:
 					return "A friend's %s in the same frame told them something or cost time." % value
 			# The next frame.
 			farm.get_meta(&"pucker_miss").frame -= 1
@@ -183,6 +183,23 @@ func test_both_tubes_and_their_free_stops() -> String:
 					return "%s should accept %s mL." % [row[1], ml]
 				if GameClock.elapsed_days != start:
 					return "A drip cost time."
+		return "")
+
+
+## The page's reading is the average of three jars, so it is true whichever stop the player took.
+func test_the_last_page_fits_each_reading() -> String:
+	return _farms._with(func() -> String:
+		var start: float = GameClock.elapsed_days
+		for ml: String in ["1.0", "1.1", "1.2"]:
+			var farm: State = _at("jars", true)
+			if _do(farm, "retitrate", ml) != "":
+				return "%s mL should be taken." % ml
+			var lead: String = PuckerCase.view(farm.pucker_state).lead
+			var others: float = 3.0 * 1.1 - float(ml)
+			if not "two more jars" in lead or not "three average 1.10 mL" in lead or others < 1.0 + 1.0 or others > 1.2 + 1.2:
+				return "After %s mL the page says: %s" % [ml, lead]
+			if _do(farm, "top_up", "2.9") != "" or farm.pucker_stage != "clear" or GameClock.elapsed_days != start:
+				return "2.9 kg should be right after %s mL." % ml
 		return "")
 
 

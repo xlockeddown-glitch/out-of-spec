@@ -18,6 +18,11 @@ var _reply: String = ""
 var _met_now: bool = false
 ## Leave only Close after this talk's Open button disappears, whoever opened the lake.
 var _offered_open: bool = false
+## "Open the lake" while it is on offer. It is for good, so the focus only gets there by the player's own steps.
+var _open_button: Button = null
+## How Odile feels about the lake, and the most room it took: a shorter line must not pull the choices up.
+var _lake_label: Label = null
+var _lake_label_h: float = 0.0
 var _busy: bool = false
 ## The gift list is open in place of the talk's choices.
 var _picking_gift: bool = false
@@ -163,7 +168,7 @@ func _refocus() -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if focused is Button and focused in _stops:
 		return
-	(_close_button if _left_dome or _busy else _stops[0]).grab_focus()
+	(_close_button if _left_dome or _busy or _open_button != null else _stops[0]).grab_focus()
 
 
 func _begin_talk() -> void:
@@ -283,6 +288,12 @@ func _refresh() -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var focus_index: int = _stops.find(focused) if focused is Button else -1
 	var on_gift: String = focused.get_meta(&"gift", "") if focus_index >= 0 else ""
+	var on_stop: String = focused.get_meta(&"stop", "") if focus_index >= 0 else ""
+	var had_open: bool = _open_button != null
+	_open_button = null
+	if _lake_label != null:
+		_lake_label_h = maxf(_lake_label_h, _lake_label.size.y)
+		_lake_label = null
 	for child: Node in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -314,6 +325,7 @@ func _refresh() -> void:
 	_label(mood["reason"], SkillsUI.DIM, 18)
 	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
 		_label(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), SkillsUI.TEXT, 24)
+		_lake_label = _rows.get_child(-1) as Label
 	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
@@ -360,7 +372,11 @@ func _refresh() -> void:
 		for index: int in _choices.size():
 			if _choices[index].get_meta(&"gift", "") == on_gift:
 				focus_index = index
+	elif _open_button != null:
+		focus_index = _index_with_open(on_stop, had_open, focus_index)
 	var target: Button = _close_button if focused == _close_button or _busy else _stops[clampi(focus_index, 0, _stops.size() - 1)]
+	if target == _open_button and on_stop != target.get_meta(&"stop"):
+		target = _close_button
 	if not PlaytestNotes.is_open():
 		target.grab_focus()
 	var offer_id: String = offer.get("id", "")
@@ -370,6 +386,15 @@ func _refresh() -> void:
 		_record_offer()
 	else:
 		_seen_day = day
+
+
+## Where the focus goes with "Open the lake" on offer: the button it was on, wherever that is now.
+## A talk that starts, or gains Open while that button goes, has it on Close.
+func _index_with_open(on_stop: String, had_open: bool, focus_index: int) -> int:
+	for index: int in _stops.size():
+		if on_stop != "" and _stops[index].get_meta(&"stop", "") == on_stop:
+			return index
+	return focus_index if had_open and focus_index >= 0 else _stops.size() - 1
 
 
 ## The quest offer, the choices, the gift button and what they sell.
@@ -388,9 +413,6 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))
 	if npc_id == PuckerCase.NPC and PuckerCase.bench_open(GameState):
 		_add_action(PuckerCase.bench_words(GameState.pucker_state), _to_pucker_bench)
-	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
-		_offered_open = true
-		_add_action(PuckerCase.line("talk_open"), _pucker_do.bind("open", ""), PuckerCase.line("done_q7"))
 	if npc_id == PuckerCase.NPC and PuckerCase.wait_open(GameState):
 		_add_action(PuckerCase.line("talk_wait"), _pucker_do.bind("wait", ""), PuckerCase.line("wait_done"))
 	# Until the first half is poured, the fish's home can still be changed.
@@ -419,6 +441,11 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			_add_action("Buy %s (%s CR) - %s likes it. You have %d." % [row["name"].to_lower(), SP811.integer(int(row["price"])),
 				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
 				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
+	# After everything else, and nothing above it moves up: a click meant for a choice can't open the lake.
+	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "stocked" and PuckerCase.quest_open(GameState, PuckerCase.QUEST_OPENING):
+		_offered_open = true
+		_lake_label.custom_minimum_size.y = _lake_label_h
+		_open_button = _add_action(PuckerCase.line("talk_open"), _pucker_do.bind("open", ""), PuckerCase.line("done_q7"))
 
 
 ## Slice 483: Odile's page opens once this talk is gone: beside another panel it stays shut.
@@ -455,6 +482,7 @@ func _record_offer() -> void:
 
 func _add_action(line: String, ask: Callable, reply: String = "") -> Button:
 	var button: Button = _button(line, _act.bind(ask, reply))
+	button.set_meta(&"stop", line)
 	_rows.add_child(button)
 	_stops.append(button)
 	return button
@@ -462,6 +490,7 @@ func _add_action(line: String, ask: Callable, reply: String = "") -> Button:
 
 func _add_choice(line: String, ask: Callable, reply: String) -> void:
 	_choices.append(_add_action("%d. %s" % [_choices.size() + 1, line], ask, reply))
+	_choices[-1].set_meta(&"stop", line)  # Its number may change.
 
 
 func _act(ask: Callable, reply: String) -> void:

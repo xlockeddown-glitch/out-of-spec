@@ -1126,6 +1126,93 @@ func test_open_the_lake_returns_focus_to_close() -> String:
 			talk.free())
 
 
+func _odile_talk() -> ConversationUI:
+	for node: Node in _tree.get_nodes_in_group(ConversationUI.GROUP):
+		node.free()
+	if not ConversationUI.open_for(_holder, PuckerCase.NPC):
+		_problems.append("Couldn't speak to Odile.")
+		return null
+	await _frames(4)
+	return _tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+
+
+## The second talk of a day starts at once, so a double press must find Close and not Open.
+func test_a_double_press_does_not_open_the_lake() -> String:
+	return await _run(func() -> void:
+		_open_opening_quest()
+		for by_pad: bool in [false, true]:
+			_at("stocked")
+			GameState.talk_to_npc(PuckerCase.NPC)
+			var talk: ConversationUI = await _odile_talk()
+			if talk == null or not GameState.talked_today(PuckerCase.NPC, GameState.local_player_id) or _talk_button(talk, "talk_open") == null:
+				_problems.append("Open should be on offer in today's second talk.")
+				return
+			if not talk._close_button.has_focus():
+				_problems.append("The talk should start on Close.")
+			_again(by_pad)
+			await _frames(3)
+			if GameState.pucker_stage != "stocked" or is_instance_valid(talk):
+				_problems.append("A second press should only close the talk.")
+			# Meant, it is one step up.
+			talk = await _odile_talk()
+			if by_pad:
+				_pad(JOY_BUTTON_DPAD_UP)
+			else:
+				_key(KEY_UP)
+			_again(by_pad)
+			await _frames(3)
+			if GameState.pucker_stage != "q7":
+				_problems.append("One step up from Close should reach Open.")
+			talk.free())
+
+
+## A friend lets the trout out while a choice has the focus: it keeps the focus and its place.
+func test_open_appears_without_taking_a_choices_place() -> String:
+	return await _run(func() -> void:
+		_open_opening_quest()
+		GameState.talk_to_npc(PuckerCase.NPC)
+		var text_size: float = GameSettings.text_size()
+		for size: float in [1.0, 1.25]:
+			GameSettings.set_text_size(size)
+			for at: int in 3:
+				_at("clear")
+				var talk: ConversationUI = await _odile_talk()
+				if talk == null or talk._choices.size() != 3:
+					_problems.append("Odile should have three things to talk about.")
+					break
+				var words: String = talk._choices[at].text
+				talk._choices[at].grab_focus()
+				await _frames()
+				var places: Array[Rect2] = []
+				for button: Button in talk._choices:
+					places.append(button.get_global_rect())
+				_at("stocked")
+				GameState.pucker_changed.emit()
+				await _frames(4)
+				var open: Button = _talk_button(talk, "talk_open")
+				var focused := _tree.root.gui_get_focus_owner() as Button
+				if open == null or focused == null or focused.text != words:
+					_problems.append("The focus left '%s' at size %s." % [words, size])
+				for place: Rect2 in places:
+					if open != null and open.get_global_rect().intersects(place):
+						_problems.append("Open took a choice's place at size %s: %s over %s." % [size, open.get_global_rect(), place])
+				talk.free()
+		GameSettings.set_text_size(text_size)
+		# At the same moment a first gift for her takes the third choice's place: Close.
+		_at("clear")
+		var talk: ConversationUI = await _odile_talk()
+		talk._choices[2].grab_focus()
+		_at("stocked")
+		var bin: Array = GameState.harvest_bin.duplicate()
+		GameState.harvest_bin.append({"crop_id": "biscuit_reed", "in_spec": true})
+		GameState.pucker_changed.emit()
+		await _frames(4)
+		if _talk_button(talk, "talk_open") == null or talk._choices.size() != 3 or not "gift" in talk._choices[2].text or not talk._close_button.has_focus():
+			_problems.append("With its choice gone the focus should go to Close.")
+		GameState.harvest_bin.assign(bin)
+		talk.free())
+
+
 func test_odiles_talk_leads_to_it() -> String:
 	return await _run(func() -> void:
 		if not ConversationUI.open_for(_holder, PuckerCase.NPC):
