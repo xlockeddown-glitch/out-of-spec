@@ -1349,6 +1349,9 @@ func _build_burrow_end_props() -> void:
 
 ## Left up long enough to read.
 func _on_burrow_station(station: String) -> void:
+	if station == "cards" and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("walkout") \
+			and BurrowBookUI.open_for(self, station):
+		return
 	if station in [BurrowBedUI.BENCH, BurrowBedUI.BAYS] \
 			and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("met") \
 			and BurrowBedUI.open_for(self, station):

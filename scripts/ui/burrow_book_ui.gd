@@ -1,0 +1,326 @@
+class_name BurrowBookUI
+extends CanvasLayer
+## One page at the bays or the board. The host checks the evening or card last shown.
+
+const SMALL: int = BurrowBedUI.SMALL
+const BODY: int = BurrowBedUI.BODY
+
+var station: String
+var kind: String
+var _blocked_before: bool
+var _focus_before: Control
+var _busy: bool = false
+var _closing: bool = false
+var _panel := PanelContainer.new()
+var _buttons: Dictionary[String, Button] = {}
+var _stops: Array[Button] = []
+var _summary: Label
+var _detail: Label
+var _help: Label
+var _message: Label
+var _value: Label
+var _show_help: bool = false
+var _choice: int = -1
+var _armed: bool = false
+var _day: int = 0
+var _up: bool = false
+var _rounds: Dictionary = {}
+var _card: Dictionary = {}
+var _rack: Dictionary = {}
+var _sold: int = 0
+# A guest's reply may arrive before its copy of the book.
+var _sent: int = 0
+var _written: int = 0
+
+
+static func line(key: String) -> String:
+	return BurrowCase.line("book/" + key)
+
+
+## Let the beds restore focus and walking before taking them over.
+static func from_bay(beds: BurrowBedUI) -> void:
+	var parent: Node = beds.get_parent()
+	var bay: String = beds.kind
+	beds.close()
+	await beds.tree_exited
+	open_for.call_deferred(parent, "bays", bay)
+
+
+static func open_for(from: Node, where: String, bay: String = "") -> bool:
+	if not is_instance_valid(from) or not from.is_inside_tree() or BurrowBedUI.reach_problem(where) != "":
+		return false
+	var tree: SceneTree = from.get_tree()
+	if QuestsUI.other_panel_open(tree):
+		return false
+	var page := BurrowBookUI.new()
+	page.station = where
+	page.kind = bay
+	var scene: Node = tree.current_scene if tree.current_scene != null else from
+	scene.add_child(page)
+	return true
+
+
+func _ready() -> void:
+	add_to_group(BurrowBedUI.GROUP)
+	layer = 90
+	_blocked_before = RoverController.input_blocked
+	RoverController.input_blocked = true
+	_focus_before = get_viewport().gui_get_focus_owner()
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.08, 0.05, 0.08, 0.68)
+	shade.theme = ScopeTheme.theme()
+	add_child(shade)
+	shade.add_to_group(QuestsUI.MODAL_GROUP)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	center.add_child(_panel)
+	var style: StyleBoxFlat = PlanBoardUI._panel_style()
+	style.bg_color = Color("#243337")
+	style.border_color = ScopeTheme.ENAMEL_LIP
+	_panel.add_theme_stylebox_override(&"panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 12)
+	_panel.add_child(column)
+	_text(column, 40, 32).text = line(station)
+	_summary = _text(column, 70, BODY)
+	_detail = _text(column, 96, SMALL)
+	_help = _text(column, 90, SMALL)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 12)
+	column.add_child(row)
+	if station == "bays":
+		_button(row, "help", line("help"), _explain)
+		_button(row, "less", "-", _choose.bind(-1))
+		_value = _text(row, 52, BODY)
+		_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_button(row, "more", "+", _choose.bind(1))
+		_button(row, "write", line("write"), _write)
+	else:
+		_button(row, "help", line("about"), _explain)
+		_button(row, "send", line("send"), _arm)
+		# This space stays reserved, even while the answer is coming back.
+		var slot := MarginContainer.new()
+		slot.custom_minimum_size.x = 320
+		row.add_child(slot)
+		_button(slot, "yes", line("yes"), _send)
+	var footer := HBoxContainer.new()
+	column.add_child(footer)
+	_message = _text(footer, 80, SMALL, ScopeTheme.AMBER)
+	_button(footer, "close", BurrowBedUI.line("close"), close)
+	_buttons["close"].size_flags_horizontal = Control.SIZE_SHRINK_END
+	_buttons["close"].custom_minimum_size.x = 160
+	_buttons["close"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	get_viewport().size_changed.connect(_fit)
+	GameState.burrow_end_changed.connect(_changed)
+	GameState.pairing_changed.connect(_changed)
+	_fit()
+	_refresh()
+
+
+func _fit() -> void:
+	_panel.custom_minimum_size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 24.0)
+
+
+func _text(parent: Control, height: int, size: int, color: Color = ScopeTheme.INK) -> Label:
+	var label: Label = PlanBoardUI._label("", color, size)
+	label.custom_minimum_size.y = height
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Control, key: String, caption: String, press: Callable) -> void:
+	var button: Button = PlanBoardUI._button(caption)
+	button.theme_type_variation = ScopeTheme.PHONE_KEY
+	button.add_theme_font_size_override(&"font_size", SMALL)
+	button.custom_minimum_size.y = 52
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(press)
+	parent.add_child(button)
+	_buttons[key] = button
+
+
+func _exit_tree() -> void:
+	RoverController.input_blocked = _blocked_before
+	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
+		_focus_before.grab_focus()
+
+
+func close() -> void:
+	_closing = true
+	queue_free()
+
+
+func _process(_delta: float) -> void:
+	if BurrowBedUI.reach_problem(station) != "":
+		close()
+	elif not _busy and station == "bays" and (_day != GameClock.get_day_index() or _up != _awake()):
+		_refresh()
+
+
+func _awake() -> bool:
+	return SpiderHabits.part_now(kind) != SpiderHabits.Part.DAY
+
+
+func _changed() -> void:
+	if _busy or _closing:
+		return
+	var state: Dictionary = GameState.burrow_end_state
+	var card: Dictionary = state["order"]
+	var notice: String = ""
+	if card.get("number", 0) != _card.get("number", 0) or card.get("kind", "") != _card.get("kind", ""):
+		notice = BurrowCase.line("order/changed")
+	elif card != _card or _sold != state["sold"]:
+		if _card == card or _sent == 0 or card.get("number") != _sent or card.get("filled", 0) == 0:
+			notice = line("sold")
+		_sent = 0
+	elif _rack != GameState.pairing_state["slings"]:
+		notice = line("rack_changed")
+	if _rounds != state["rounds"]:
+		for bay: String in state["rounds"]:
+			var rows: Array = state["rounds"][bay]
+			if rows != _rounds.get(bay, []) and (bay != kind or rows.back()["day"] != _written):
+				notice = line("counted")
+		_written = 0
+	if notice != "":
+		_armed = false
+		_message.text = PlayerText.glue(notice)
+	_refresh()
+
+
+func _refresh() -> void:
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	var state: Dictionary = GameState.burrow_end_state
+	_card = state["order"].duplicate()
+	_rounds = state["rounds"].duplicate(true)
+	_sold = state["sold"]
+	_rack = GameState.pairing_state["slings"].duplicate()
+	_day = GameClock.get_day_index()
+	for button: Button in _buttons.values():
+		button.disabled = _busy
+	if station == "bays":
+		_draw_round(state["homes"][kind]["count"])
+	else:
+		_draw_card()
+	_stops.clear()
+	for button: Button in _buttons.values():
+		if button.is_visible_in_tree() and not button.disabled:
+			_stops.append(button)
+	if not _busy and focus not in _stops:
+		_buttons["help"].grab_focus()
+
+
+func _draw_round(doors: int) -> void:
+	_up = _awake()
+	_summary.text = PlayerText.glue(line("bay") % [Substrates.species_name(kind), doors, _day] + "\n" + line("silk"))
+	var evenings := PackedStringArray()
+	var counts: Array[int] = []
+	for row: Dictionary in _rounds.get(kind, []):
+		evenings.append(line("evening") % [row["day"], row["seen"]])
+		counts.append(row["seen"])
+	var summary: String = line("empty") if counts.is_empty() else line("range") % [counts.min(), counts.max(), doors]
+	var words := PackedStringArray()
+	var closed: int = 0
+	for door: int in range(1, doors + 1):
+		var status: String = "home" if _up else "inside"
+		if BurrowBook.is_closed(kind, door, _day):
+			status = "closed"
+			closed += 1
+		words.append(line("door") % [door, line(status)])
+	_detail.text = PlayerText.glue(summary + " " + line("tonight") % closed + "\n" + "    ".join(evenings))
+	_help.text = PlayerText.glue("  ".join(words)) if _show_help else ""
+	_value.text = "-" if _choice < 0 else str(_choice)
+	_buttons["write"].disabled = _busy or _choice < 0
+
+
+func _draw_card() -> void:
+	_summary.text = PlayerText.glue(BurrowCase.station_line(GameState, "cards"))
+	var pending: bool = not _card.is_empty() and _card["filled"] == 0 and _card["number"] != _sent
+	_buttons["send"].disabled = _busy or not pending
+	_buttons["yes"].visible = _armed and pending
+	_help.text = PlayerText.glue(line("week")) if _show_help else ""
+	if _card.is_empty():
+		_detail.text = BurrowCase.line("order/none")
+		return
+	var id: String = _card["kind"]
+	var first: String = line("card") % [_card["number"], Substrates.species_name(id)]
+	var second: String = line("rack") % [_rack.get(id, 0), Pairing.sling_credits(id) * BurrowBook.YOUNG]
+	if not pending:
+		second += " " + BurrowCase.line("order/already")
+	_detail.text = PlayerText.glue(first + "\n" + second)
+
+
+func _explain() -> void:
+	_show_help = true
+	_refresh()
+
+
+func _choose(by: int) -> void:
+	var doors: int = GameState.burrow_end_state["homes"][kind]["count"]
+	_choice = clampi(_choice + by, 0, doors)
+	_message.text = ""
+	_refresh()
+
+
+func _write() -> void:
+	if _choice >= 0:
+		_ask(&"burrow_round", [kind, _day, _choice])
+
+
+func _arm() -> void:
+	_armed = not _armed
+	_refresh()
+
+
+func _send() -> void:
+	if _armed:
+		_armed = false
+		_ask(&"burrow_order", [_card["number"], _card["kind"]])
+
+
+func _ask(action: StringName, args: Array) -> void:
+	if _busy or _closing:
+		return
+	_busy = true
+	# Even an immediate answer leaves the old spot inert until a fresh choice.
+	_choice = -1
+	_refresh()
+	var answer: Variant = await FarmCommands.request(action, args)
+	if _closing or not is_inside_tree():
+		return
+	_busy = false
+	_message.text = PlayerText.glue(WellUI.said_by(answer))
+	if FarmCommands.guest and answer is Dictionary and answer.get("ok", false):
+		if station == "bays":
+			_written = args[1]
+		else:
+			_sent = args[0]
+	_refresh()
+	_buttons["help"].grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+		return
+	get_viewport().set_input_as_handled()
+	if _closing:
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+		return
+	if _busy:
+		return
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	if event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
+		_stops[posmod(_stops.find(focus) - 1, _stops.size())].grab_focus()
+	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
+		_stops[posmod(_stops.find(focus) + 1, _stops.size())].grab_focus()
+	elif event.is_action_pressed(&"ui_accept") and focus in _stops:
+		(focus as Button).pressed.emit()
+
+
+func _unhandled_input(_event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
