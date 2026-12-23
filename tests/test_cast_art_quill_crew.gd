@@ -24,6 +24,21 @@ func test_each_wears_the_right_body_for_the_look() -> String:
 	return fault
 
 
+func test_a_model_that_cannot_be_read_gives_the_box_body() -> String:
+	if not CuteLook.enabled():
+		return ""  # the plain look never asks for the model
+	if not CastArt.has("pim"):
+		return "Pim's model should be readable"
+	var whole: Dictionary = CastArt._parts["pim"]
+	CastArt._parts["pim"] = {}
+	var ship: QuillShip = QuillShip.build()
+	ship._live(0.05)
+	var fell_back: bool = ship._site.get_node("Pim").has_node("Fallback") and ship._site.get_node("Ballast").has_node("Body")
+	ship.free()
+	CastArt._parts["pim"] = whole
+	return "" if fell_back else "Pim should stand there in his box body, and Ballast in his model"
+
+
 func test_they_breathe_and_blink() -> String:
 	if not CuteLook.enabled():
 		return ""  # the box bodies stand still
