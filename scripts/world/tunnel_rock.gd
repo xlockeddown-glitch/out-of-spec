@@ -90,6 +90,7 @@ const AMBER: Color = ScopeTheme.AMBER
 const REGOLITH_BLEND_MAX: float = 0.24
 const SCREE_THRESHOLD: float = 0.76
 const SCREE_HEIGHT_M: float = 0.05
+const PEBBLES_M: Array[float] = [0.17, 0.11, 0.08]  # the cute look's round stones
 const SCREE_FOOTPRINT_M: float = 0.34
 const SEAM_ICE_THRESHOLD: float = 0.90
 const SEAM_ORE_THRESHOLD: float = 0.84
@@ -378,6 +379,7 @@ func _build_blocks() -> void:
 	var seams := Node3D.new() if _cute_basalt() else null
 	var rock: Array[Transform3D] = []
 	var rock_colors: Array[Color] = []
+	var pebbles: Array[Vector3] = []
 	var magma: Array[Transform3D] = []
 	var magma_colors: Array[Color] = []
 	var half: float = CELL_M * 0.5
@@ -466,7 +468,9 @@ func _build_blocks() -> void:
 							color = color.lerp(TunnelLook.REGOLITH_DARK, pick2 * REGOLITH_BLEND_MAX)
 						rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, Vector3(half, top_m + 1.0, half)))
 						rock_colors.append(color)
-						if kind == "." and pick2 >= SCREE_THRESHOLD:
+						if kind == "." and cute and pick2 >= SCREE_THRESHOLD:
+							pebbles.append(part + Vector3((pick - 0.5) * half * 0.6, 0.0, (pick2 - 0.88) * half * 2.4))
+						elif kind == "." and not cute and pick2 >= SCREE_THRESHOLD:
 							var ox: float = (pick - 0.5) * half * 0.45
 							var oz: float = (pick2 - 0.85) * half * 0.9
 							var scree_col: Color = TunnelLook.BASALT_MID if aquifer else TunnelLook.REGOLITH
@@ -480,6 +484,8 @@ func _build_blocks() -> void:
 		stone.albedo_color = Color.WHITE.lerp(ScopeTheme.TEAL, 0.25)  # wet, ice-cemented rock [PLACEHOLDER]
 		stone.roughness = 0.5
 	_add_blocks("Blocks", rock, rock_colors, stone)
+	if not pebbles.is_empty():
+		_add_pebbles(pebbles)
 	if seams != null:
 		# Rebuilding Blocks when a passage opens also clears its wall decorations.
 		seams.name = "WallCrystals"
@@ -542,6 +548,8 @@ func _cute_rock(node: MultiMeshInstance3D, stone: StandardMaterial3D) -> void:
 	cute.shader = load("res://assets/shaders/cute_rock.gdshader") as Shader
 	cute.set_shader_parameter("tint", stone.albedo_color)
 	cute.set_shader_parameter("roughness_value", stone.roughness)
+	cute.set_shader_parameter("relief", GroundRelief.picture())
+	cute.set_shader_parameter("relief_deep", 0.6)
 	if ZoneDepth.local_zone == OlympusDepth.ZONE:
 		cute.set_shader_parameter("rust_strata", true)
 		cute.set_shader_parameter("vein_color", Color("#FFAD73"))
@@ -557,6 +565,43 @@ func _cute_rock(node: MultiMeshInstance3D, stone: StandardMaterial3D) -> void:
 	(node.multimesh.mesh as PrimitiveMesh).material = cute
 	if ZoneDepth.local_zone not in [OlympusDepth.ZONE, ZoneDepth.ZONE]:
 		_cute_rock_means.call_deferred(node, cute)
+
+
+## Cute look only: small groups of rounded stones on the floor (slice 469). They hang on Blocks, so a rebuild clears them.
+func _add_pebbles(places: Array[Vector3]) -> void:
+	var mesh: ArrayMesh = CrawlGround.pebble()
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = mesh
+	multi.instance_count = places.size() * 3
+	var stood := PackedVector3Array()
+	for i: int in multi.instance_count:
+		var pick: float = _hash(i * 7 + 5, i * 3 + 2)
+		var turn: float = TAU * (i % 3) / 3.0 + pick * 1.6
+		var size: float = PEBBLES_M[i % 3] * (0.75 + 0.5 * pick)
+		var out: float = [0.0, 0.25, 0.27][i % 3]
+		var basis := Basis(Vector3.UP, pick * TAU).scaled(Vector3(size, size * 0.7, size))
+		stood.append(places[floori(i / 3.0)] + Vector3(cos(turn) * out, 0.0, sin(turn) * out))
+		multi.set_instance_transform(i, Transform3D(basis, stood[i]))
+	var node := MultiMeshInstance3D.new()
+	node.name = "Pebbles"
+	node.set_meta(&"places", stood)  # A headless MultiMesh can't be asked where its instances are.
+	node.multimesh = multi
+	get_node("Blocks").add_child(node)
+	_paint_pebbles.call_deferred(node)
+
+
+## The stones take the floor's own colour, a little paler, once a zone has painted it.
+func _paint_pebbles(node: MultiMeshInstance3D) -> void:
+	if not is_instance_valid(node) or not node.get_parent() is MultiMeshInstance3D:
+		return
+	var skin: ShaderMaterial = ((node.get_parent() as MultiMeshInstance3D).multimesh.mesh as PrimitiveMesh).material as ShaderMaterial
+	if skin == null or skin.get_shader_parameter("floor_mean") == null:
+		return
+	var tone: Color = (skin.get_shader_parameter("floor_mean") as Color) * (skin.get_shader_parameter("tint") as Color)
+	for i: int in node.multimesh.instance_count:
+		node.multimesh.set_instance_color(i, tone.lightened(0.10 + 0.22 * _hash(i, 31)))
 
 
 func _cute_rock_means(node: MultiMeshInstance3D, cute: ShaderMaterial) -> void:

@@ -391,6 +391,7 @@ func _ready() -> void:
 	env.name = "EnvDressing"
 	$WorldView/WorldViewport/World.add_child(env)
 	OuterFill.install($WorldView/WorldViewport/World)
+	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)
@@ -2849,6 +2850,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and key and key.pressed and not key.echo and key.physical_keycode == KEY_F8:
 		get_viewport().set_input_as_handled()
 		_rover.ground.show_biomes(not _rover.ground.is_showing_biomes())
+		var edges := $WorldView/WorldViewport/World.get_node_or_null("FarmEdges") as FarmEdges
+		if edges != null:
+			edges.visible = not _rover.ground.is_showing_biomes()
 		return
 	var away: bool = _rover.away_text() != ""
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):

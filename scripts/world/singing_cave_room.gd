@@ -113,6 +113,16 @@ static func _wobble(cell: Vector2i) -> float:
 	return float(posmod(cell.x * 7 + cell.y * 13, 5)) / 4.0
 
 
+## How high the rock of a cell stands in the cute look (CrawlGround), as _rocks has it.
+static func rock_top(cell: Vector2i) -> float:
+	var far: Vector2i = SingingCave.SIZE - Vector2i.ONE
+	if (cell.y == 0 or cell.x == 0) and cell.y != far.y:
+		return WALL_M + _wobble(cell) * 0.7
+	if cell.y == far.y or cell.x == far.x or cell.y == 0 or cell.x == 0:
+		return RIM_M if absi(cell.x - SingingCave.HATCH.x) > 1 or cell.y != far.y else 0.12
+	return 1.7 + _wobble(cell) * 0.3
+
+
 ## Two tall walls at the back, two low rims toward the camera, and the pillars.
 func _rocks() -> void:
 	var far: Vector2i = SingingCave.SIZE - Vector2i.ONE
@@ -124,7 +134,9 @@ func _rocks() -> void:
 			var at: Vector3 = _scene.area.cell_to_world(cell)
 			var tint: Color = ROCK if (x + y) % 2 == 0 else ROCK_SHADE
 			if cell in SingingCave.NOOKS:
-				_nook_rock(cell, at, tint)
+				_nook_rock(cell, at, ROCK.lightened(0.2) if CuteLook.enabled() else tint)
+			elif CuteLook.enabled():
+				continue  # CrawlGround's rock.
 			elif y == 0 or x == 0:
 				if y == far.y:
 					_block(at, RIM_M, tint)
@@ -156,6 +168,9 @@ func _nook_rock(cell: Vector2i, at: Vector3, tint: Color) -> void:
 	_box(at + Vector3.UP * (tall + 2.4) * 0.5, Vector3(WalkArea.CELL_M, tall - 2.4, WalkArea.CELL_M), tint)
 	_box(at + Vector3(0, 1.25, 0) + into * 0.95, along * 2.0 + into.abs() * 0.1 + Vector3.UP * 2.5, ROCK_DARK)
 	_box(at + Vector3(0, 0.02, 0), Vector3(2, 0.04, 2), ROCK_SHADE)
+	if CuteLook.enabled():  # The rock beside it leans back, so the hole has sides of its own.
+		for side: float in [-1.0, 1.0]:
+			_box(at + along * side + Vector3.UP * tall * 0.5, along * 0.24 + into.abs() * 2.0 + Vector3.UP * tall, tint)
 
 
 ## Every face of crystal, a pane to a cell with a few points growing at its foot. A pane has a

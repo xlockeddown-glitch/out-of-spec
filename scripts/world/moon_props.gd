@@ -21,14 +21,15 @@ const FAMILY: Dictionary = {
 }
 ## Which place gets which new prop (slice 495): a choice, not an accident of the class chain. The keys are what each hub's
 ## `_prop_hub()` says. Hullabaloo takes the console only: the town is drawn in the comic look, so the new console is the one
-## prop that fits it. Frostline Base takes the console, the can and the bench; its shop counter and its goods stay as they were.
+## prop that fits it. Frostline Base takes the console, the can and the bench, and has a shop, a hatch, a shelter, a board and rocks
+## of its own (slice 500, FrostlineProps).
 ## The player's own moon takes nothing.
 const PIECES: Dictionary = {
 	&"phobos": [&"console", &"station", &"desk", &"hatch", &"crates"],
 	&"deimos": [&"console", &"hab", &"pod", &"chair", &"hatch", &"cache", &"crates"],
 	&"belt": [&"console", &"hab", &"shop", &"gate", &"can", &"bench"],
 	&"hullabaloo": [&"console"],
-	&"frostline": [&"console", &"can", &"bench"],
+	&"frostline": [&"console", &"can", &"bench", &"ice_shop", &"ice_hatch", &"shelter", &"board", &"ice_rocks"],
 	&"own_moon": [],
 }
 ## How far a new prop may stand out past the old solid it replaced: the walker's radius, so nobody is stopped by air.
@@ -767,7 +768,7 @@ static func dress_deimos(hub: Node3D, hab_at: Vector3, pod_at: Vector3, hatch_at
 
 
 ## The belt: the patched hab, the shop, the claim gate, the sealed can and the weighing bench. Whatever the hub's
-## table entry leaves out stays as it was (Frostline Base keeps its own shop counter and goods).
+## table entry leaves out stays as it was (Frostline Base has its own, in FrostlineProps).
 static func dress_belt(hub: Node3D, hab_at: Vector3, shop_at: Vector3, gate_at: Vector3, can_at: Vector3, bench_at: Vector3) -> void:
 	var id: StringName = _hub_id(hub)
 	if gets(id, &"hab") and hub.has_node("HabBody"):

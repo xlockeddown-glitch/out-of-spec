@@ -17,7 +17,15 @@ uniform float roughness_value = 0.95;
 uniform float warp_m = 0.45;
 uniform float lift_m = 0.55;
 
+// Slice 469. The ground's slopes (red, green) and height (blue), GroundRelief's picture: the floor is flat, its light is not.
+uniform sampler2D relief : filter_linear_mipmap, repeat_enable, hint_default_black;
+uniform float relief_deep = 0.0;
+// 1 paints the light on the rock as well, for crawls that have little light of their own.
+uniform float painted = 0.0;
+uniform float painted_gain = 1.0;
+
 varying vec3 world_at;
+varying vec3 world_normal;
 
 float hash3(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
@@ -58,16 +66,31 @@ void vertex() {
 	w.y += (noise3(w * 0.3 + vec3(3.3, 29.1, 1.7)) - 0.5) * 2.0 * lift_m * smoothstep(0.6, 1.6, VERTEX.y);
 	VERTEX = w;
 	world_at = w;
+	world_normal = NORMAL;
 }
 
 void fragment() {
 	// Facet normal from the screen: the pushed boxes are no longer square.
 	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	face *= sign(dot(face, VIEW));
-	NORMAL = face;
 	float wall = smoothstep(0.05, 0.4, world_at.y);
+	vec3 facing = (INV_VIEW_MATRIX * vec4(face, 0.0)).xyz;
+	// The ground keeps its mesh's soft light, and bends it by the picture. COLOR.a is 0 on what people built.
+	float ground = (1.0 - wall) * smoothstep(0.55, 0.8, facing.y);
+	vec3 way = normalize(mix(facing, normalize(world_normal), ground));
+	vec4 broad = texture(relief, world_at.xz / 9.0);
+	vec4 fine = texture(relief, vec2(world_at.z, -world_at.x) / 3.7 + 0.37);
+	vec2 slope = (broad.rg * 2.0 - 1.0) + 0.35 * vec2(-(fine.g * 2.0 - 1.0), fine.r * 2.0 - 1.0);
+	float dents = ground * COLOR.a * relief_deep;
+	way = normalize(way - vec3(slope.x, 0.0, slope.y) * dents);
+	NORMAL = normalize((VIEW_MATRIX * vec4(way, 0.0)).xyz);
 	vec3 mean = mix(floor_mean.rgb, wall_mean.rgb, wall);
-	vec3 rock = mix(to_linear(COLOR.rgb), mean, flatten);
+	vec3 rock = mix(to_linear(COLOR.rgb), mean, mix(max(flatten, min(flatten * 1.6, 0.92)), flatten, wall));
+	// Clean-edged patches of packed soil, darker in the hollows.
+	float high = broad.b * 0.62 + fine.b * 0.38;
+	rock *= mix(1.0, mix(0.80, 1.05, 0.5 * smoothstep(0.40, 0.43, high) + 0.5 * smoothstep(0.52, 0.55, high)), dents);
+	float sun = dot(way, normalize(vec3(-0.35, 0.72, 0.60)));
+	rock *= mix(1.0, (0.50 + 0.72 * max(sun, 0.0)) * painted_gain, painted);
 	float mottle = noise3(world_at * 0.6) * 0.6 + noise3(world_at * 1.7 + vec3(4.1, 9.3, 2.2)) * 0.4;
 	if (rust_strata) {
 		// Broad beds with a thin seam of peach sandstone below each cap.
@@ -81,10 +104,10 @@ void fragment() {
 		layer = mix(layer, rust, smoothstep(0.74, 0.82, bed));
 		rock = mix(rock, mix(layer, clay, 0.38 * smoothstep(0.45, 0.95, abs((INV_VIEW_MATRIX * vec4(face, 0.0)).y))), wall);
 	}
-	rock *= mix(0.8, 1.14, mottle);
+	rock *= mix(0.97, mix(0.8, 1.14, mottle), COLOR.a);
 	// Soft strata: a gentle lighter band that wanders, not ruled courses.
 	float band = sin(world_at.y * 2.2 + noise3(world_at * 0.25) * 5.0);
-	rock *= 1.0 + 0.06 * band * wall;
+	rock *= 1.0 + 0.06 * band * wall * COLOR.a;
 	// Patchy deposits pinch out along a folded stratum, with a darker rim.
 	vec3 q = world_at * vec3(0.46, 0.8, 0.46);
 	float pocket = smoothstep(0.39, 0.72, noise3(q + vec3(4.2, 0.0, 8.1)));
@@ -92,7 +115,7 @@ void fragment() {
 	float dist = abs(fold - 0.65);
 	float steep = 1.0 - smoothstep(0.45, 0.85, abs((INV_VIEW_MATRIX * vec4(face, 0.0)).y));
 	float width = 0.035 * pocket;
-	float deposit = pocket * wall * steep;
+	float deposit = pocket * wall * steep * COLOR.a;
 	rock *= 1.0 - 0.26 * deposit * (1.0 - smoothstep(width, width + 0.025, dist));
 	float vein = deposit * (1.0 - smoothstep(width * 0.45, width + 0.008, dist));
 	rock = mix(rock, vein_color.rgb, vein * vein_mix);

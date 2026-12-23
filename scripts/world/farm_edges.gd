@@ -1,0 +1,452 @@
+class_name FarmEdges
+extends Node3D
+## Where things meet the ground, and where the map ends (cute look only, slice 470).
+## Low drifts of earth with rounded pebbles lie round the feet of rocks and landmarks, and past the
+## driving limit a bank of rounded boulders closes the land. Drawn only: nothing here has a body,
+## and no other layout reads it. All of it wears the ground's own material, so it takes each
+## biome's colour, light and season from the ground it lies on.
+
+## [PLACEHOLDER] Its own random numbers, so no other layout moves.
+const SALT: int = 470
+## Only what the camera sees is drawn: what lies in the view and this far round it, m, packed again
+## when the view has moved by a step.
+const VIEW_MARGIN_M: float = 3.0
+const VIEW_STEP_M: float = 6.0
+## [PLACEHOLDER] One drift for each such length of a foot, and how many in a hundred are left out.
+const FOOT_STEP_M: float = 1.25
+const FOOT_GAPS: int = 34
+const FOOT_REACH_M: float = 0.75
+## [PLACEHOLDER] Boulder groups along the edge: one for each such length.
+const GROUP_STEP_M: float = 4.0
+## [PLACEHOLDER] Loose pebbles on the last stretch before the edge: one place for each such length, and how deep it is.
+const STRAY_STEP_M: float = 3.2
+const STRAY_DEEP_M: float = 13.0
+## [PLACEHOLDER] Loose pebbles on the open ground of two bare biomes: how many are tried, and how far from its middle.
+const STONY: Dictionary[StringName, int] = {&"basalt_ridge": 130, &"frost_flats": 70}
+const STONY_REACH_M: float = 48.0
+## Colours kept in a mesh end at 1, so meshes are drawn this much darker and their copies as much brighter.
+const PALEST: float = 2.2
+## [PLACEHOLDER] How far a boulder leans, in radians.
+const LEAN: float = 0.16
+## The least open ground between the land's edge and a boulder.
+const EDGE_CLEAR_M: float = 0.25
+
+static var _foot_mesh: ArrayMesh
+static var _boulder_mesh: ArrayMesh
+
+var feet: Array[Dictionary] = []
+var boulders: Array[Dictionary] = []
+var _ground: TerrainGround
+var _seed: int
+var _by_cell: Dictionary[Vector2i, PackedInt32Array] = {}
+var _feet_drawn: MultiMesh
+var _bank_drawn: MultiMesh
+## The feet an edit has taken away for now, by index.
+var _hidden: Dictionary[int, bool] = {}
+## What the last packing saw: the camera's place in steps and the size of its view.
+var _seen: Array = []
+var _refresh_queued: bool = false
+var _kept_story: Array = []
+
+
+static func install(world: Node, ground: TerrainGround) -> void:
+	if not CuteLook.enabled():
+		return
+	var edges := FarmEdges.new()
+	edges.name = "FarmEdges"
+	edges._ground = ground
+	world.add_child(edges)
+
+
+func _ready() -> void:
+	build(GameState.world_seed)
+	GameState.terrain_changed.connect(_queue_refresh)
+	GameState.stone_changed.connect(_queue_refresh)
+	GameState.structures_changed.connect(_queue_refresh)
+	GameState.second_changed.connect(_on_second_changed)
+	GameState.world_seed_changed.connect(_reseed, CONNECT_DEFERRED)
+
+
+func _on_second_changed() -> void:
+	if _story_cells() != _kept_story:
+		_queue_refresh()
+
+
+## Where a visitor's pod or a kept story piece stands now.
+static func _story_cells() -> Array:
+	return PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state))
+
+
+func _reseed() -> void:
+	if _seed != GameState.world_seed:
+		build(GameState.world_seed)
+
+
+func _queue_refresh() -> void:
+	if not _refresh_queued:
+		_refresh_queued = true
+		_refresh.call_deferred()
+
+
+static func _roll(world_seed: int, i: int, j: int, salt: int) -> float:
+	return SurfaceScatter.cell_hash(world_seed, i, j, SALT + salt) / 4294967296.0
+
+
+## Everything with a wide foot on open ground: `at`, `half` (its half size) and the `cells` it stands on.
+static func anchors(world_seed: int, filler: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for prop: Dictionary in BigScatter.props(world_seed):
+		var size: Vector3 = prop["size"]
+		out.append({"at": prop["at"], "half": Vector2(size.x, size.z) * 0.45, "cells": prop["cells"]})
+	for rock: Vector2i in HillDressing.rocks(world_seed):
+		out.append({"at": Vector2(rock), "half": HillDressing.rock_half_m(rock, world_seed) * 0.94, "cells": []})
+	for piece: Dictionary in filler:
+		if float(piece["radius"]) >= 0.8 and not piece.has("support"):
+			out.append({"at": piece["at"], "half": Vector2.ONE * float(piece["radius"]) * 0.86, "cells": piece["cells"]})
+	for places: Dictionary in [FrostDressing.landmark_footprints(), RelayArchLandmarks.landmark_footprints(), BasaltDressing.landmark_footprints()]:
+		for label: String in places:
+			var foot: Rect2 = places[label]
+			if foot.size.x > 1.5 and label != "CooledFlow":
+				out.append({"at": foot.get_center(), "half": foot.size * 0.44, "cells": []})
+	return out
+
+
+## The cells no drift may touch: ways, water, story places, signs, ore and whatever else has a use.
+static func keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	out.merge(BigScatter.lane_cells())
+	out.merge(BigScatter.branch_cells())
+	for cell: Vector2i in OrePocket.cells(world_seed):
+		out[cell] = true
+	SurfaceScatter._mark_box(out, Vector2.ZERO, Vector2.ONE * (BiomeData.PLOT_HALF_M + 1.0))
+	for id: StringName in BiomeData.ids():
+		SurfaceScatter._mark_box(out, BiomeData.marker(id), Vector2.ONE * (BiomeData.PAD_HALF_M + 1.0))
+	for box: Vector4 in BiomeData.spots(world_seed):
+		SurfaceScatter._mark_box(out, Vector2(box.x, box.y), Vector2(box.z, box.w))
+	for places: Dictionary in [FarmYard.landmark_footprints(), MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(),
+			RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints(),
+			BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(),
+			LandingDressing.landmark_footprints()]:
+		SurfaceScatter._mark_footprints(out, places)
+	for entry: Dictionary in ExitSignposts.signs():
+		SurfaceScatter._mark_circle(out, entry["at"], 1.5)
+		SurfaceScatter._mark_circle(out, DrawnPosts.exit_sign(entry), 1.5)
+	for at: Vector2 in PathNetwork.entrances():
+		SurfaceScatter._mark_circle(out, at, 3.0)
+	for door: Vector3 in BigScatter.surface_ways_in():
+		SurfaceScatter._mark_circle(out, Vector2(door.x, door.z), 3.0)
+	for feature: Dictionary in FrostDressing._layout(world_seed).features:
+		if feature["kind"] == FrostDressing.Kind.POOL:
+			var shape: Vector4 = feature["shape"]
+			SurfaceScatter._mark_circle(out, Vector2(shape.x, shape.y), shape.z)
+	return out
+
+
+## Whether a drift may lie on `cell`.
+static func _cell_open(cell: Vector2i, kept: Dictionary[Vector2i, bool]) -> bool:
+	return not (kept.has(cell) or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) or BiomeMarkers.is_blocked_cell(cell)
+			or WestRiver.is_near(cell) or PuckerLake.clear_cell(cell))
+
+
+## The drifts round every foot: `at`, `turn`, `scale`, `tone`, and in `cells` both the ground each lies on and
+## the ground its rock stands on, as it goes when either is dug or built on.
+static func layout_feet(world_seed: int, filler: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var kept: Dictionary[Vector2i, bool] = keep_clear(world_seed)
+	var open: Dictionary[Vector2i, bool] = {}
+	var index: int = 0
+	for anchor: Dictionary in anchors(world_seed, filler):
+		index += 1
+		var half: Vector2 = anchor["half"]
+		var middle: Vector2 = anchor["at"]
+		var count: int = maxi(4, roundi(TAU * sqrt((half.x * half.x + half.y * half.y) * 0.5) / FOOT_STEP_M))
+		var from: float = _roll(world_seed, index, 0, 1) * TAU
+		for i: int in count:
+			if _roll(world_seed, index, i, 2) * 100.0 < FOOT_GAPS:
+				continue
+			var way := Vector2.from_angle(from + TAU * (i + 0.5 * _roll(world_seed, index, i, 3)) / count)
+			# Between an oval and a box, as the rocks' feet are.
+			var reach: float = pow(pow(absf(way.x) / half.x, 3.0) + pow(absf(way.y) / half.y, 3.0), -1.0 / 3.0)
+			var size: float = lerpf(0.7, 1.25, _roll(world_seed, index, i, 4)) * clampf(half.length() / 2.2, 0.65, 1.15)
+			var at: Vector2 = middle + way * (reach + 0.10 * size)
+			if maxf(absf(at.x), absf(at.y)) > Terrain.HALF_M - 1.0:
+				continue
+			var cells: Dictionary[Vector2i, bool] = {}
+			SurfaceScatter._mark_circle(cells, at, FOOT_REACH_M * size)
+			if not _fits(at, cells, open, kept):
+				continue
+			for cell: Vector2i in anchor["cells"]:
+				cells[cell] = true
+			var out_way := Vector2(way.x / half.x, way.y / half.y).normalized()
+			out.append({"at": at, "turn": atan2(out_way.x, out_way.y) + 0.5 * (_roll(world_seed, index, i, 5) - 0.5), "scale": size,
+				"tone": lerpf(0.93, 1.06, _roll(world_seed, index, i, 6)), "cells": cells.keys()})
+	# Then a few loose ones, thicker towards the edge, so the bank does not start from bare ground.
+	var half: float = Terrain.HALF_M
+	for i: int in roundi(8.0 * half / STRAY_STEP_M):
+		var along: float = (i + _roll(world_seed, i, 0, 31)) * STRAY_STEP_M
+		var deep: float = 1.5 + STRAY_DEEP_M * pow(_roll(world_seed, i, 0, 32), 1.6)
+		var at := Vector2(clampf(fposmod(along, 2.0 * half) - half, 1.5 - half, half - 1.5), deep - half).rotated(floori(along / (2.0 * half)) * PI * 0.5)
+		var size: float = lerpf(0.7, 1.5, _roll(world_seed, i, 0, 33))
+		var cells: Dictionary[Vector2i, bool] = {}
+		SurfaceScatter._mark_circle(cells, at, FOOT_REACH_M * size)
+		if _fits(at, cells, open, kept):
+			out.append({"at": at, "turn": _roll(world_seed, i, 0, 34) * TAU, "scale": size,
+				"tone": lerpf(0.93, 1.06, _roll(world_seed, i, 0, 35)), "cells": cells.keys()})
+	# The ridge and the flats have few plants, so stones break up their open ground.
+	for id: StringName in STONY:
+		var middle: Vector2 = BiomeData.centre(id)
+		for i: int in STONY[id]:
+			var at: Vector2 = middle + Vector2.from_angle(TAU * _roll(world_seed, i, STONY[id], 41)) * STONY_REACH_M * sqrt(_roll(world_seed, i, STONY[id], 42))
+			var size: float = lerpf(0.8, 1.7, _roll(world_seed, i, STONY[id], 43))
+			var cells: Dictionary[Vector2i, bool] = {}
+			SurfaceScatter._mark_circle(cells, at, FOOT_REACH_M * size)
+			if maxf(absf(at.x), absf(at.y)) < half - 1.5 and BiomeData.biome_at(at) == id and _fits(at, cells, open, kept):
+				out.append({"at": at, "turn": _roll(world_seed, i, STONY[id], 44) * TAU, "scale": size,
+					"tone": lerpf(0.96, 1.12, _roll(world_seed, i, STONY[id], 45)), "cells": cells.keys()})
+	return out
+
+
+static func _fits(at: Vector2, cells: Dictionary[Vector2i, bool], open: Dictionary[Vector2i, bool], kept: Dictionary[Vector2i, bool]) -> bool:
+	for cell: Vector2i in cells:
+		if not open.has(cell):
+			open[cell] = _cell_open(cell, kept)
+		if not open[cell]:
+			return false
+	return not (Terrain.is_deep(at, true) or PuckerLake.reserved(at, 1.0) or OuterFill.on_drawn_path(at, 0.7))
+
+
+## The boulders past the edge, all of them outside the land: `at`, `size` (half widths and height), `turn`, `tone`.
+static func layout_boulders(world_seed: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var half: float = Terrain.HALF_M
+	var slots: int = roundi(8.0 * half / GROUP_STEP_M)
+	for i: int in slots:
+		# Groups thicken and thin along the edge, and the corners are always closed.
+		var along: float = (i + _roll(world_seed, i, 0, 11) * 1.7) / slots * 8.0 * half
+		var side: int = floori(along / (2.0 * half)) % 4
+		var run: float = fposmod(along, 2.0 * half) - half
+		var thick: float = 0.5 + 0.5 * sin(along * 0.21 + _roll(world_seed, 0, 0, 12) * TAU)
+		thick = maxf(thick, smoothstep(half - 16.0, half - 4.0, absf(run)))
+		var far: bool = i % 3 == 0
+		for row: int in (2 if far else 1):
+			var big: float = lerpf(0.6, 2.8, pow(_roll(world_seed, i, row, 13), 1.4) * (0.35 + 0.65 * thick))
+			var out_m: float = lerpf(3.0, 11.0, _roll(world_seed, i, row, 14)) if row == 0 else lerpf(13.0, 27.0, _roll(world_seed, i, row, 14))
+			# A corner's groups follow it round.
+			var seat := Vector2(run * (1.0 + out_m / half), -half - out_m).rotated(side * PI * 0.5)
+			_boulder(out, world_seed, seat, big, i, row * 10)
+			var small: int = 1 + roundi(3.0 * thick * _roll(world_seed, i, row, 15) + 0.8)
+			var turn: float = _roll(world_seed, i, row, 16) * TAU
+			for n: int in small:
+				var size: float = big * lerpf(0.24, 0.62, _roll(world_seed, i, row * 10 + n, 17))
+				var step: float = big * 0.92 + size * lerpf(0.55, 1.6, _roll(world_seed, i, row * 10 + n, 18))
+				_boulder(out, world_seed, seat + Vector2.from_angle(turn + n * 1.9) * step, size, i, row * 10 + n + 1)
+	return out
+
+
+static func _boulder(out: Array[Dictionary], world_seed: int, at: Vector2, size: float, i: int, n: int) -> void:
+	var wide := Vector2(size, size * lerpf(0.74, 1.0, _roll(world_seed, i, n, 21)))
+	var out_m: float = maxf(absf(at.x), absf(at.y)) - Terrain.HALF_M
+	if out_m < size * boulder_reach() + EDGE_CLEAR_M:
+		return
+	# The ground's shader would paint a big one half in each colour where two biomes meet.
+	if size > 0.6:
+		var home: StringName = BiomeData.biome_at(at.clampf(-Terrain.HALF_M, Terrain.HALF_M))
+		for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+			if BiomeData.biome_at((at + way * (size + 2.5)).clampf(-Terrain.HALF_M, Terrain.HALF_M)) != home:
+				return
+	# Never so tall that it hides the land from the camera, which looks down at 35 degrees.
+	var tall: float = minf(size * lerpf(0.62, 1.35, _roll(world_seed, i, n, 22)), 0.45 * out_m + 0.2)
+	out.append({"at": at, "size": Vector3(wide.x, tall, wide.y), "turn": _roll(world_seed, i, n, 23) * TAU,
+		"tone": lerpf(0.86, 1.10, _roll(world_seed, i, n, 24))})
+
+
+## How far a boulder of size 1 reaches from its middle.
+static func boulder_reach() -> float:
+	return 1.32
+
+
+func build(world_seed: int) -> void:
+	for child: Node in get_children():
+		child.free()
+	_seed = world_seed
+	_by_cell.clear()
+	var filler: Array[Dictionary] = []
+	var outer := get_node_or_null("../OuterFill") as OuterFill if get_parent() else null
+	if outer != null:
+		filler = outer.pieces
+	feet = layout_feet(world_seed, filler)
+	boulders = layout_boulders(world_seed)
+	for i: int in feet.size():
+		var foot: Dictionary = feet[i]
+		var at: Vector2 = foot["at"]
+		var rise := Vector2(Terrain.height(at + Vector2.RIGHT * 0.5, {}, true) - Terrain.height(at + Vector2.LEFT * 0.5, {}, true),
+				Terrain.height(at + Vector2.DOWN * 0.5, {}, true) - Terrain.height(at + Vector2.UP * 0.5, {}, true))
+		var lean := Basis(Vector3(1.0, rise.x, 0.0), Vector3.UP, Vector3(0.0, rise.y, 1.0))
+		foot["pose"] = Transform3D(lean * Basis(Vector3.UP, foot["turn"]).scaled(Vector3.ONE * float(foot["scale"])),
+				Vector3(at.x, Terrain.height(at, {}, true), at.y))
+		foot["colour"] = _colour(at, foot["tone"])
+		for cell: Vector2i in foot["cells"]:
+			_by_cell.get_or_add(cell, PackedInt32Array()).append(i)
+	for rock: Dictionary in boulders:
+		var at: Vector2 = rock["at"]
+		var turn: float = rock["turn"]
+		var lean := Basis(Vector3(cos(turn * 3.0), 0.0, sin(turn * 3.0)), LEAN)
+		rock["pose"] = Transform3D(lean * Basis(Vector3.UP, turn).scaled_local(rock["size"]), Vector3(at.x, bank_y(at), at.y))
+		rock["colour"] = _colour(at, rock["tone"])
+	_feet_drawn = _draw("Feet", foot_mesh(), feet.size())
+	_bank_drawn = _draw("Bank", boulder_mesh(), boulders.size())
+	_refresh()
+
+
+## The height of the drawn ground at `at`, past the edge.
+static func bank_y(at: Vector2) -> float:
+	return Terrain.height(at.clampf(-Terrain.HALF_M, Terrain.HALF_M), {}, true) + GroundRelief.drawn_rise(at, Terrain.HALF_M)
+
+
+func _colour(at: Vector2, tone: float) -> Color:
+	var tint: Color = _ground._apron_colour(at) if _ground != null else Color.WHITE
+	return Color(tint.r * tone, tint.g * tone, tint.b * tone) * PALEST
+
+
+func _draw(label: String, mesh: Mesh, count: int) -> MultiMesh:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = mesh
+	multi.instance_count = count
+	var drawing := MultiMeshInstance3D.new()
+	drawing.name = label
+	drawing.multimesh = multi
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _ground != null:
+		drawing.material_override = _ground.material
+	add_child(drawing)
+	return multi
+
+
+## Repack the drifts after an edit: none on a dug, paved or built cell, nor where a kept story piece stands.
+func _refresh() -> void:
+	_refresh_queued = false
+	_hidden.clear()
+	_kept_story = _story_cells()
+	var taken: Array = [GameState.dug.keys(), GameState.stone_pieces.keys(), _kept_story]
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		taken.append(Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))))
+	for cells: Array in taken:
+		for cell: Vector2i in cells:
+			for i: int in _by_cell.get(cell, PackedInt32Array()):
+				_hidden[i] = true
+	_seen = _view()
+	_pack()
+
+
+func _process(_delta: float) -> void:
+	if _view() != _seen:
+		_seen = _view()
+		_pack()
+
+
+## Where the camera looks, in whole steps, and how wide and high its view is; empty when there is no such camera.
+func _view() -> Array:
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return []
+	var turn: Basis = camera.global_basis.orthonormalized()
+	var at: Vector3 = camera.global_position * turn
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var wide: float = screen.x / maxf(screen.y, 1.0)
+	var size := Vector2(camera.size * wide, camera.size) if camera.keep_aspect == Camera3D.KEEP_HEIGHT else Vector2(camera.size, camera.size / wide)
+	return [Vector2(at.x + camera.h_offset, at.y + camera.v_offset).snappedf(VIEW_STEP_M), size.snappedf(VIEW_STEP_M), turn]
+
+
+## Put the pieces in view first in both lists and draw only those.
+func _pack() -> void:
+	_pack_into(_feet_drawn, feet, _hidden)
+	_pack_into(_bank_drawn, boulders, {})
+
+
+func _pack_into(multi: MultiMesh, all: Array[Dictionary], hidden: Dictionary) -> void:
+	var middle := Vector2.ZERO
+	var reach := Vector2.INF
+	var right := Vector3.RIGHT
+	var up := Vector3.UP
+	if not _seen.is_empty():
+		middle = _seen[0]
+		# Half a step each for the rounded place and size.
+		reach = (_seen[1] as Vector2) * 0.5 + Vector2.ONE * (VIEW_MARGIN_M + VIEW_STEP_M * 0.75)
+		right = (_seen[2] as Basis).x
+		up = (_seen[2] as Basis).y
+	var shown: int = 0
+	for i: int in all.size():
+		if hidden.has(i):
+			continue
+		var pose: Transform3D = all[i]["pose"]
+		if absf(right.dot(pose.origin) - middle.x) > reach.x or absf(up.dot(pose.origin) - middle.y) > reach.y:
+			continue
+		multi.set_instance_transform(shown, pose)
+		multi.set_instance_color(shown, all[i]["colour"])
+		shown += 1
+	multi.visible_instance_count = shown
+
+
+## How many drifts may be drawn on `cell`.
+func shown_on(cell: Vector2i) -> int:
+	var count: int = 0
+	for i: int in _by_cell.get(cell, PackedInt32Array()):
+		count += int(not _hidden.has(i))
+	return count
+
+
+## A closed dome from rings of (reach, height, brightness), widest at the bottom, with a point on top.
+static func _dome(surface: SurfaceTool, first: int, middle: Vector3, wide: Vector2, tall: float, sides: int, rings: Array[Vector3],
+		top: Vector2, bulge: float) -> int:
+	for ring: Vector3 in rings:
+		for i: int in sides:
+			var angle: float = TAU * i / sides
+			var reach: float = ring.x * (1.0 + bulge * (0.6 * sin(2.0 * angle + 0.7 + ring.y) + 0.4 * sin(3.0 * angle + 2.0 * ring.y)))
+			surface.set_color(Color.WHITE * (ring.z / PALEST))
+			surface.add_vertex(middle + Vector3(cos(angle) * wide.x * reach, ring.y * tall, sin(angle) * wide.y * reach))
+	surface.set_color(Color.WHITE * (top.y / PALEST))
+	surface.add_vertex(middle + Vector3(0.0, top.x * tall, 0.0))
+	for k: int in rings.size():
+		var low: int = first + k * sides
+		for i: int in sides:
+			var j: int = (i + 1) % sides
+			if k == rings.size() - 1:
+				for corner: int in [low + i, low + j, low + sides]:
+					surface.add_index(corner)
+			else:
+				for corner: int in [low + i, low + j, low + sides + i, low + j, low + sides + j, low + sides + i]:
+					surface.add_index(corner)
+	return first + rings.size() * sides + 1
+
+
+## A low drift of earth about a metre long, its back to the rock (-z), with three pebbles sunk in it.
+static func foot_mesh() -> ArrayMesh:
+	if _foot_mesh == null:
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var earth: Array[Vector3] = [Vector3(1.0, -0.35, 0.90), Vector3(0.72, 0.62, 0.98)]
+		var stone: Array[Vector3] = [Vector3(1.0, -0.2, 1.0), Vector3(0.88, 0.55, 1.6)]
+		var next: int = _dome(surface, 0, Vector3.ZERO, Vector2(0.74, 0.40), 0.15, 9, earth, Vector2(1.0, 1.0), 0.16)
+		next = _dome(surface, next, Vector3(-0.30, 0.06, 0.24), Vector2(0.17, 0.14), 0.17, 6, stone, Vector2(1.0, 1.8), 0.08)
+		next = _dome(surface, next, Vector3(0.05, 0.03, 0.40), Vector2(0.10, 0.12), 0.11, 6, stone, Vector2(1.0, 1.7), 0.08)
+		_dome(surface, next, Vector3(0.42, 0.05, 0.17), Vector2(0.13, 0.11), 0.14, 6, stone, Vector2(1.0, 1.95), 0.08)
+		surface.generate_normals()
+		_foot_mesh = surface.commit()
+	return _foot_mesh
+
+
+## A rounded boulder with worn layers, one metre in half width, sunk a little.
+static func boulder_mesh() -> ArrayMesh:
+	if _boulder_mesh == null:
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Worn layers: a dark foot, a pale band, a ledge, and a sunlit top.
+		var rings: Array[Vector3] = [Vector3(1.02, -0.32, 0.72), Vector3(1.0, 0.18, 1.02), Vector3(0.93, 0.44, 1.62),
+			Vector3(0.80, 0.56, 1.22), Vector3(0.74, 0.80, 1.78), Vector3(0.44, 0.96, 2.02)]
+		_dome(surface, 0, Vector3.ZERO, Vector2.ONE, 1.0, 11, rings, Vector2(1.0, 2.1), 0.17)
+		surface.generate_normals()
+		_boulder_mesh = surface.commit()
+	return _boulder_mesh
