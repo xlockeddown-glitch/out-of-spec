@@ -203,16 +203,47 @@ func test_the_words_fit_and_take_turns() -> String:
 	return ""
 
 
-## Whether a player built where it stands: it waits, it does not poke through.
-func test_it_makes_room_for_a_building() -> String:
+## No building or wall is allowed on this ground today, so the pieces are put there by hand:
+## should a farm ever hold one, the tin makes room and comes back when it goes.
+func test_it_makes_room_for_what_is_built() -> String:
 	return await _on_the_farm(func(_farm: Node, tin: HonestyTin) -> String:
 		_put_bram(GameState, _away_hours()[0])
-		var middle: Vector2 = HonestyTin.FOOTPRINT.get_center() / Terrain.CELL_M
+		tin.refresh()
+		if not tin.visible:
+			return "The tin should start out there."
+		var at := Vector2i((HonestyTin.FOOTPRINT.get_center() / Terrain.CELL_M).floor())
+		GameState.stone_pieces[at] = StonePieces.WALL
+		GameState.stone_changed.emit()
+		if tin.visible or tin.enabled:
+			return "The tin pokes through the wall."
+		GameState.stone_pieces.erase(at)
+		GameState.stone_changed.emit()
+		if not tin.visible:
+			return "The tin should come back when the wall goes."
+		GameState.structures[at] = { "kind": "fence", "rot": 0, "day_built": 1, "wear": 0, "upgraded": false, "repaired_day": -1 }
+		GameState.structures_changed.emit()
+		return "The tin pokes through the fence." if tin.visible or tin.enabled else ""
+	)
+
+
+## Buildings on his stop move it, further than a side step: he is in there, not away.
+func test_a_moved_bay_is_still_his_bay() -> String:
+	return await _on_the_farm(func(_farm: Node, tin: HonestyTin) -> String:
+		var bay: Vector2 = HonestyTin.bay_at()
 		var held: Dictionary = GameState.stone_pieces.duplicate()
-		GameState.stone_pieces[Vector2i(middle.floor())] = StonePieces.WALL
-		GameState.structures_changed.emit()
-		var hidden: bool = not tin.visible
+		var middle := Vector2i((bay / Terrain.CELL_M).floor())
+		var reach: int = ceili((HonestyTin.AT_BAY_M + 2.0) / Terrain.CELL_M)
+		for x: int in range(-reach, reach + 1):
+			for y: int in range(-reach, reach + 1):
+				GameState.stone_pieces[middle + Vector2i(x, y)] = StonePieces.WALL
+		GameState.stone_changed.emit()
+		_put_bram(GameState, NpcRounds.stops(HonestyTin.BRAM)[0].hour)
+		var pose: Dictionary = GameState.npc_pose(HonestyTin.BRAM)
+		var moved: float = (pose["at"] as Vector2).distance_to(bay)
+		var in_bay: bool = not HonestyTin.away(pose, GameState.npc_detour(HonestyTin.BRAM))
 		GameState.stone_pieces.assign(held)
-		GameState.structures_changed.emit()
-		return "" if hidden and tin.visible else "The tin should make room, then come back."
+		GameState.stone_changed.emit()
+		if moved <= HonestyTin.AT_BAY_M:
+			return "The test moved his stop only %.1f m." % moved
+		return "" if in_bay and not tin.visible else "He stands at his moved stop and counts as away."
 	)

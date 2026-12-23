@@ -51,16 +51,17 @@ static func line_for(day: int) -> String:
 	return PlayerText.clean(str(lines[posmod(day, (lines as Array).size())]))
 
 
-## Whether a figure with this pose (GameState.npc_pose) is away from Bram's bay.
-static func away(pose: Dictionary) -> bool:
+## Whether a figure with this pose (GameState.npc_pose) is away from Bram's bay. `detour`
+## (GameState.npc_detour) is the one the pose was worked out with.
+static func away(pose: Dictionary, detour: Dictionary = {}) -> bool:
 	if pose.is_empty() or str(pose["zone"]) != NpcRounds.FARM:
 		return true
-	return (pose["at"] as Vector2).distance_to(bay_at()) > AT_BAY_M
+	return (pose["at"] as Vector2).distance_to(bay_at(detour)) > AT_BAY_M
 
 
-## Where his round starts: his stop at the bay.
-static func bay_at() -> Vector2:
-	return NpcRounds.route_points(BRAM)[0]["at"]
+## Where his round starts: his stop at the bay, or where a building has moved it to.
+static func bay_at(detour: Dictionary = {}) -> Vector2:
+	return NpcRounds.point_at(BRAM, NpcRounds.route_points(BRAM)[0]["s"], detour)["at"]
 
 
 func _init() -> void:
@@ -145,11 +146,12 @@ func _ready() -> void:
 	add_child(timer)
 	GameState.farm_loaded.connect(_look_at_ground)
 	GameState.structures_changed.connect(_look_at_ground)
+	GameState.stone_changed.connect(_look_at_ground)
 	_look_at_ground()
 
 
 func refresh() -> void:
-	show_it(away(GameState.npc_pose(BRAM)) and not _crowded)
+	show_it(away(GameState.npc_pose(BRAM), GameState.npc_detour(BRAM)) and not _crowded)
 
 
 ## Where a player has built on this ground there is no room for the tin.

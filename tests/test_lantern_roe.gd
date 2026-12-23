@@ -88,6 +88,20 @@ func test_one_for_each_of_the_two_fish_and_no_other() -> String:
 	)
 
 
+func test_a_pack_full_of_other_things_or_a_reel_too_soon_gives_none() -> String:
+	return _alone(func(farm: GameStateScript) -> String:
+		_finish_story(farm)
+		farm._fish_bites[HOST] = _bite("lantern_perch")
+		farm._fish_bites[HOST]["t"] = Time.get_ticks_msec()
+		if farm.fish_reel(900, HOST).get("ok", false) or _roe(farm) != 0:
+			return "A reel before the fish could be in gave something."
+		for i: int in WalkAreaState.COLLECTIBLES_MAX:
+			farm.walk_collectibles["kind_%d" % i] = 1
+		var got: Dictionary = _reel(farm, "lantern_perch")
+		return "" if got.get("ok", false) and got.roe == 0 and not farm.walk_collectibles.has(ROE) else "A pack with no room for a new kind took roe: %s" % [got]
+	)
+
+
 func test_a_guest_gets_exactly_one() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		_finish_story(farm)
