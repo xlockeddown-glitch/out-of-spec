@@ -4,6 +4,8 @@ extends ElevatorPage
 ## readings under it. The room's own camera is too far away to read a dial.
 
 const ROWS: int = 8
+## Beside the second barometer the page holds two rows of buttons more.
+const ROWS_BY_SECOND: int = 4
 
 var port: bool = true
 var _dial := Dial.new()
@@ -14,6 +16,7 @@ var _cells: Array[Label] = []
 var _empty: Label
 ## How many pages of readings back the list is.
 var _back: int = 0
+var _rows_shown: int = ROWS
 ## The host's reply can come before the readings do.
 var _mine: Dictionary = {}
 var _hold_row: HBoxContainer
@@ -194,13 +197,14 @@ func _refresh() -> void:
 		_enable("match_%d" % by, to_match)
 	_enable("match", to_match and _match_chosen)
 	var rows: Array = newest(state.readings)
-	if _back * ROWS >= rows.size():
+	_rows_shown = ROWS_BY_SECOND if at_lobby_port and fetched else ROWS
+	if _back * _rows_shown >= rows.size():
 		_back = 0
 	_empty.visible = rows.is_empty()
 	for i: int in ROWS:
-		var at: int = _back * ROWS + i
+		var at: int = _back * _rows_shown + i
 		var said: Array = ["", "", "", "", ""]
-		if at < rows.size():
+		if i < _rows_shown and at < rows.size():
 			var one: Dictionary = rows[at]
 			var kind_said: String = line("outside" if one.port else "room")
 			if state["stage"] == "ordered" and not has_bottom(state.readings, one):
@@ -211,7 +215,8 @@ func _refresh() -> void:
 				CoopUI.player_name(one.by)]
 		for k: int in said.size():
 			_cells[i * said.size() + k].text = said[k]
-	_buttons["older"].visible = rows.size() > ROWS
+			_cells[i * said.size() + k].visible = i < _rows_shown
+	_buttons["older"].visible = rows.size() > _rows_shown
 	_enable("older", true)
 
 
@@ -331,8 +336,17 @@ func _open_tape() -> void:
 func _exit_tree() -> void:
 	GameState.elevator_changed.disconnect(_changed)
 	if _asked_hold or GameState.elevator_state["second_at"] == GameState.local_player_id:
-		FarmCommands.request(&"elevator_leave", ["let_go", GameState.local_player_id])
+		_let_go_once_free(get_tree(), GameState.local_player_id)
 	super()
+
+
+## A guest has one request under way at a time, and any other is turned away before it is sent:
+## the page may close while a reading is on its way, and then this waits its turn.
+static func _let_go_once_free(tree: SceneTree, who: String) -> void:
+	var args: Array = ["let_go", who]
+	while FarmCommands.guest and FarmCommands.local_refusal(&"elevator_leave", args) == FarmCommands.WAITING_TEXT:
+		await tree.process_frame
+	await FarmCommands.request(&"elevator_leave", args)
 
 
 ## Thin air reaches from 0 to 1200 Pa on it; the air in the rooms drives the needle hard over.

@@ -142,10 +142,34 @@ func test_quest_at_lab_20_alone_with_recorder_and_paid_once() -> String:
 			return "Reward wrong: cr %d, xp %d, pt %d." % [GameState.credits - cr, GameState.lab_xp - xp, _points(Q3)]
 		if not GameState.phone_log.any(func(l: String) -> bool: return l.contains("Paint takes a while to dry")):
 			return "Phone line missing."
+		# The front is over: from now on the air is the same as without one.
+		_at(LOBBY, "port")
+		GameClock.elapsed_days += 4.0 * HOUR
+		var after: Dictionary = _do(&"elevator_read", ["first", true])
+		var calm: int = ElevatorCase.read_pa(535, "lobby", "first", true, ElevatorCase.minute_at(GameClock.elapsed_days), -1)
+		if not after.ok or after.row.pa != calm:
+			return "After 'measured' the front should be over: %s, not %d." % [after, calm]
+		# Nothing pays again: not the same sheet, not a change, not a load, not a morning.
+		var paid: String = var_to_str([GameState.quest_state[Q3], GameState.quest_points])
+		var quest: String = var_to_str(GameState.quest_state[Q3])
 		xp = GameState.lab_xp
-		_morning()
-		if GameState.lab_xp != xp or _points(Q3) != 1:
+		_at(LOBBY, "card")
+		_do(&"elevator_answer", ["sheet", ElevatorSheet.packed(_fair_sheet())])
+		GameState.elevator_changed.emit()
+		if GameState.lab_xp != xp or var_to_str([GameState.quest_state[Q3], GameState.quest_points]) != paid:
 			return "Paid more than once."
+		var why: String = _quests._load(GameState.farm_to_dict())
+		if why != "":
+			return why
+		GameState.update_quests_on_load()
+		if GameState.lab_xp != xp:
+			return "Paid again after a load: %d." % (GameState.lab_xp - xp)
+		_morning()
+		_morning()
+		# The mornings bring lab XP of their own; the quest's day, points and phone line stay as they were.
+		var lines: int = GameState.phone_log.filter(func(l: String) -> bool: return l.contains("Paint takes a while to dry")).size()
+		if var_to_str(GameState.quest_state[Q3]) != quest or _points(Q3) != 1 or lines != 1:
+			return "Paid again in the morning: %d lines, %s." % [lines, GameState.quest_state[Q3]]
 		return ""
 	)
 
@@ -181,6 +205,12 @@ func test_matching_and_unmatched_sheet() -> String:
 		if not got.ok or not st.matched:
 			return "Right within 1 should match: %s." % got
 		var again: Dictionary = _do(&"elevator_match", [0])
+		# Numbers no page would send.
+		st.matched = false
+		for wild: int in [-9223372036854775807 - 1, 9223372036854775807, -20, 0, 18, 22]:
+			if _do(&"elevator_match", [wild]).ok or st.matched:
+				return "%d should not match." % wild
+		st.matched = true
 		return "" if again.ok and again.line == "They have met." else "Second match: %s." % again
 	)
 
@@ -189,7 +219,7 @@ func test_tape_edges_and_errors() -> String:
 	return _with(20, func() -> String:
 		var st: Dictionary = GameState.elevator_state
 		st.second_at = "lobby"
-		GameClock.elapsed_days = 6.0 + 100.0 * MINUTE
+		GameClock.elapsed_days = 100.0 * MINUTE
 		st.recorder_from = 100
 		# Old reading before tape.
 		_at("elevator_f1", "port")
@@ -198,13 +228,13 @@ func test_tape_edges_and_errors() -> String:
 		if got.ok or got.line != ElevatorBottom.line("older_than_tape"):
 			return "Old reading should be refused: %s." % got
 		# Nearest line not written yet (top_at = 103, now = 103, nearest = 105).
-		GameClock.elapsed_days = 6.0 + 103.0 * MINUTE
+		GameClock.elapsed_days = 103.0 * MINUTE
 		st.readings = [_books._row("f1", "first", 103)]
 		got = _do(&"elevator_tape", ["f1", 103, -1])
 		if got.ok or got.line != "The pen hasn't come round.":
 			return "Line to come: %s." % got
 		# Advance to 120: 2 minutes off succeeds once, 3 minutes off refused free.
-		GameClock.elapsed_days = 6.0 + 120.0 * MINUTE
+		GameClock.elapsed_days = 120.0 * MINUTE
 		st.readings = [_books._row("f1", "first", 108)]
 		got = _do(&"elevator_tape", ["f1", 108, 105])
 		if got.ok or got.line != "That line is 3 minutes off.":
@@ -269,8 +299,10 @@ func test_four_players_holding_and_simultaneous_actions() -> String:
 		if not up2.ok or not up2.has("bottom") or farm.elevator_state.readings.size() != 2:
 			return "Should add only missing lobby row: %s." % up2
 		# Stepping away releases hold.
-		_stand_at(holder_id, LOBBY, "rack")
-		farm._walkers().area_walked(holder_id, [0.0, 0.0, 0.0, 0.0, 0.0, LOBBY], Time.get_ticks_msec())
+		var lobby: WalkArea = WalkArea.get_area(LOBBY)
+		var away: Vector3 = lobby.cell_to_world(ElevatorRooms.CELLS[LOBBY]["rack"])
+		farm._walkers()._area_at[holder_id] = 1000
+		farm._walkers().area_walked(holder_id, [away.x, away.y, away.z, 0.0, 0.0, LOBBY], 61000)
 		if farm.elevator_state.second_at != "lobby":
 			return "Stepping away should release hold."
 		# Hold again, then leave area releases.
@@ -307,4 +339,150 @@ func test_four_players_holding_and_simultaneous_actions() -> String:
 		if late == null or late.commands.state.elevator_state.wrong != wrong_sheet:
 			return "Late friend should see wrong sheet."
 		return ""
+	)
+
+
+func _bottom_farm(farm: GameStateScript, stage: Dictionary = {}) -> void:
+	CoopSession.players.assign(_net._host_end.players)
+	farm.set_world_seed(535)
+	farm.elevator_state = ElevatorCase.clean()
+	farm.elevator_state.merge({ "stage": "ordered", "weights": ElevatorCase.WEIGHT_RIGHT, "second_at": "lobby", "front_from": 100 }, true)
+	farm.elevator_state.merge(stage, true)
+	for who: String in farm.players_present():
+		farm._set_place(who, VallesDepth.ZONE, 0)
+		farm._walkers().out.erase(who)
+
+
+func test_a_friend_takes_over_and_nobody_absent_stamps() -> String:
+	return _net._play(func(farm: GameStateScript, p2: Node) -> String:
+		var p3: Node = _net._join()
+		if p3 == null:
+			return "Could not join."
+		_bottom_farm(farm)
+		var st: Dictionary = farm.elevator_state
+		for end: Node in [p2, p3]:
+			_stand_at(_id(end), LOBBY, "port")
+		if not _net._ask(p2, &"elevator_leave", ["hold", "lobby"]).ok:
+			return "Could not hold."
+		# Takes over from the holder that the page showed, not from another.
+		var late: Variant = _net._ask(p3, &"elevator_leave", ["hold", "lobby"])
+		if late.ok or late.line != ElevatorBottom.line("changed") or st.second_at != _id(p2):
+			return "An old page should not take over: %s." % late
+		if not _net._ask(p3, &"elevator_leave", ["hold", _id(p2)]).ok or st.second_at != _id(p3):
+			return "A friend at the port should take over."
+		# The page of the one before closes only now.
+		if _net._ask(p2, &"elevator_leave", ["let_go", _id(p2)]).ok or st.second_at != _id(p3):
+			return "The holder before let go of somebody else's hold."
+		if _net._ask(p2, &"elevator_leave", ["record", _id(p3)]).ok or st.recorder_from != -1:
+			return "The recorder can't run while somebody holds."
+		# Two friends at two ports in one minute: three rows, one of them the lobby's.
+		_stand_at(_id(p2), "elevator_f1", "port")
+		_stand_at(farm.local_player_id, "elevator_f3", "port")
+		for link: Dictionary in _net._host_end._links.values():
+			link["tokens"] = float(_net.SessionScript.BURST)
+		var one: Array = _net._request(p2, &"elevator_read", ["first", true])
+		var two: Array = _net._request(_net._host_end, &"elevator_read", ["first", true])
+		if not _net._both(func() -> bool: return one.size() == 1 and two.size() == 1):
+			return "Both should hear back."
+		var at_bottom: Array = st.readings.filter(func(row: Dictionary) -> bool: return row.place == "lobby")
+		if not one[0].ok or not two[0].ok or st.readings.size() != 3 or at_bottom.size() != 1 \
+				or at_bottom[0].by != _id(p3) or at_bottom[0].at != one[0].row.at:
+			return "Two ports in one minute: %s." % [st.readings]
+		# Each way of being gone, with nobody told: the next reading finds out.
+		var walkers: Node = farm._walkers()
+		for gone: Callable in [
+			func() -> void: walkers.in_area.erase(_id(p3)),
+			func() -> void: _stand_at(_id(p3), LOBBY, "rack"),
+			func() -> void: _stand_at(_id(p3), CAR, "port"),
+			func() -> void: _stand_at(_id(p3), "elevator_f2", "port"),
+		]:
+			_stand_at(_id(p3), LOBBY, "port")
+			if st.second_at != _id(p3) and not _net._ask(p3, &"elevator_leave", ["hold", "lobby"]).ok:
+				return "Could not hold again."
+			GameClock.elapsed_days += 10.0 * MINUTE
+			_stand_at(_id(p2), "elevator_f1", "port")
+			var count: int = st.readings.size()
+			gone.call()
+			var up: Variant = _net._ask(p2, &"elevator_read", ["first", true])
+			if not up.ok or up.has("bottom") or st.readings.size() != count + 1 or st.second_at != "lobby":
+				return "Somebody who had gone still stamped: %s, held by '%s'." % [up, st.second_at]
+		return ""
+	)
+
+
+func test_a_hold_does_not_outlive_the_farm_being_closed() -> String:
+	return _with(20, func() -> String:
+		GameState.elevator_state.merge({ "second_at": "lobby", "front_from": 8700, "matched": true }, true)
+		GameState.elevator_state.wrong = _books._sheet_with("f1", 930)
+		_at(LOBBY, "port")
+		if not _do(&"elevator_leave", ["hold", "lobby"]).ok or GameState.elevator_state.second_at != HOST:
+			return "Could not hold."
+		var pressure: Callable = func() -> int:
+			return ElevatorCase.read_pa(535, "f2", "first", true, 8900, GameState.elevator_state.front_from)
+		var before: int = pressure.call()
+		var why: String = _quests._load(GameState.farm_to_dict())
+		if why != "":
+			return why
+		if GameState.elevator_state.front_from != 8700 or pressure.call() != before:
+			return "The front changed with the load: %s." % GameState.elevator_state.front_from
+		if GameState.elevator_state.wrong != _books._sheet_with("f1", 930):
+			return "The paid sheet is lost."
+		CoopWalkers.forget()
+		_at("elevator_f2", "port")
+		var up: Dictionary = _do(&"elevator_read", ["first", true])
+		if not up.ok or up.has("bottom") or GameState.elevator_state.second_at != "lobby":
+			return "After a load nobody holds: %s, '%s'." % [up, GameState.elevator_state.second_at]
+		return ""
+	)
+
+
+func test_a_paid_sheet_is_free_again_on_a_full_evening() -> String:
+	return _with(20, func() -> String:
+		var st: Dictionary = GameState.elevator_state
+		st.merge({ "second_at": "lobby", "front_from": 100, "matched": true, "readings": _books._rows() }, true)
+		_at(LOBBY, "card")
+		var wrong: String = ElevatorSheet.packed(_books._sheet_with("f1", 930))
+		var first: Dictionary = _do(&"elevator_answer", ["sheet", wrong])
+		if first.ok or not first.get("cost", false) or st.miss != 1:
+			return "The wrong sheet should cost an hour: %s." % first
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0 - GameClock.BEFORE_MORNING_DAYS - HOUR / 2.0
+		var now: float = GameClock.elapsed_days
+		# Somebody reads the floor again and has no bottom for it: the hint is still the paid one.
+		st.readings.append(_books._row("f1", "first", 8 * 1440))
+		var again: Dictionary = _do(&"elevator_answer", ["sheet", wrong])
+		if again.ok or again.has("cost") or again.line != first.line or st.miss != 1 or GameClock.elapsed_days != now:
+			return "The same sheet again should be free: %s, not %s." % [again, first]
+		st.readings.pop_back()
+		for other: Dictionary in [_books._sheet_with("f1", 931), _books._sheet()]:
+			var got: Dictionary = _do(&"elevator_answer", ["sheet", ElevatorSheet.packed(other)])
+			if got.ok or got.line != GameState.NO_TIME_TONIGHT or st.miss != 1 or st.stage != "ordered":
+				return "A full evening gives nothing away: %s." % got
+		return ""
+	)
+
+
+func test_the_tape_goes_through_the_wire_and_names_no_line() -> String:
+	return _with(20, func() -> String:
+		var st: Dictionary = GameState.elevator_state
+		st.merge({ "second_at": "lobby", "front_from": 100, "recorder_from": 100, "matched": true }, true)
+		GameClock.elapsed_days = 400.5 * MINUTE
+		_at("elevator_f1", "port")
+		var spots: Dictionary = {}
+		for top_at: int in range(200, 260):
+			st.readings = [_books._row("f1", "first", top_at)]
+			var args: Array = ["f1", top_at, -1]
+			var got: Dictionary = _do(&"elevator_tape", args)
+			var again: Dictionary = _do(&"elevator_tape", args)
+			if not CoopSession.plain_arguments(args) or not got.ok or got != again or got.keys() != ["ok", "line", "tape"] or got.line != "":
+				return "The tape says more than its lines: %s." % got
+			var near: Array = []
+			var parts: PackedStringArray = str(got.tape).split(",")
+			for i: int in parts.size():
+				if absi(parts[i].split("=")[0].to_int() - top_at) <= ElevatorBottom.TAPE_MAX_GAP:
+					near.append(i)
+			if near.size() != 1:
+				return "At %d one line should fit: %s." % [top_at, got.tape]
+			spots[near[0]] = true
+		return "" if spots.size() == ElevatorBottom.TAPE_LINES else "The right line is always in the same place: %s." % [spots.keys()]
 	)

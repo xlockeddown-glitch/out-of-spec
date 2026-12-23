@@ -714,6 +714,13 @@ func _with(stage: String, path: Array, value: Variant) -> Dictionary:
 	return state
 
 
+## A book of slices 530 to 533: neither `stops` nor `wrong`.
+func _oldest(stage: String) -> Dictionary:
+	var state: Dictionary = _with(stage, ["stops"], ERASED)
+	state.erase("wrong")
+	return state
+
+
 func test_clean_is_new_each_time() -> String:
 	var one: Dictionary = ElevatorCase.clean()
 	if one != _state("") or one.keys() != ALL_KEYS or ElevatorCase.problem(one) != "":
@@ -819,9 +826,9 @@ func _bad_states() -> Array:
 		if key != "wrong":
 			var no_wrong: Dictionary = _with("top", [key], ERASED)
 			no_wrong.erase("wrong")
-			bad.append(no_wrong)
+			bad.append(_with("top", [key], ERASED))
 			if key != "stops":
-				bad.append(_with("top", [key], ERASED))
+				bad.append(no_wrong)
 				var older: Dictionary = _with("top", [key], ERASED)
 				older.erase("stops")
 				older.erase("wrong")
@@ -894,7 +901,7 @@ func test_the_edges_are_let_through() -> String:
 		_with("called", ["second_at"], "x".repeat(64)), _with("called", ["miss"], 1000000), _with("agreed", ["molt_day"], 1000000),
 		_with("measured", ["sheet", "f1"], 680), _with("measured", ["sheet", "f1"], 920), _with("agreed", ["swap"], 2440), _with("agreed", ["swap"], 2720),
 		_with("ordered", ["front_from"], 0), _with("ordered", ["recorder_from"], 0), _with("called", ["matched"], true),
-		_with("", ["stops"], ERASED), _with("running", ["stops"], ERASED), _with("top", ["stops"], ERASED),
+		_oldest(""), _oldest("running"), _oldest("top"),
 		_with("", ["wrong"], ERASED), _with("running", ["wrong"], ERASED), _with("top", ["wrong"], ERASED),
 		_with("ordered", ["wrong"], { "f1": 0, "f2": 0, "f3": 0, "f4": 0, "f5": 0 }),
 		_with("ordered", ["wrong"], { "f1": 9999, "f2": 9999, "f3": 9999, "f4": 9999, "f5": 9999 }),
@@ -1012,8 +1019,9 @@ func test_a_save_from_an_earlier_day_loads() -> String:
 
 func test_every_place_stays_inside_port_pa_through_a_front_and_day() -> String:
 	for world_seed: int in SEEDS:
-		for front_from: int in [-1, 0, 120, 480]:
-			for minute: int in range(0, DAY, 15):
+		# The front comes over again, so its low point has to meet every hour of the day.
+		for front_from: int in [-1, 0, 60, 120, 180, 240, 300, 360, 420, 480]:
+			for minute: int in range(0, 2 * DAY, 15):
 				for place: String in HEIGHTS:
 					for meter: String in ["first", "second"]:
 						var pa: int = ElevatorCase.read_pa(world_seed, place, meter, true, minute, front_from)

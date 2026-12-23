@@ -20,6 +20,46 @@ func _in_room(id: String, stage: String, body: Callable) -> String:
 	return await _ui._in_room(id, stage, body)
 
 
+## Everything of the books but the readings, and what the page says.
+func _so_far(page: ElevatorPage) -> String:
+	var books: Dictionary = GameState.elevator_state.duplicate(true)
+	books.erase("readings")
+	return var_to_str([books, page._message.text])
+
+
+func _click_at(pos: Vector2) -> void:
+	for down: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = pos
+		ev.global_position = pos
+		_world._tree().root.push_input(ev, true)
+	await _world._frames(4)
+
+
+## A farm whose two barometers are 19 Pa apart at that minute.
+func _seed_with_19(minute: int) -> int:
+	for world_seed: int in range(1, 200):
+		var both: Array = ["first", "second"].map(func(meter: String) -> int: return ElevatorCase.read_pa(world_seed, "lobby", meter, true, minute, -1))
+		if both[1] - both[0] == 19:
+			return world_seed
+	return 1
+
+
+## Plays the host for a page that belongs to a guest: answers a few frames later.
+func _as_guest() -> void:
+	var tree: SceneTree = _world._tree()
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		await tree.process_frame
+		await tree.process_frame
+		FarmCommands.guest = false
+		var answer: Variant = FarmCommands.execute(GameState.HOST_PLAYER_ID, action, args)
+		FarmCommands.guest = true
+		return answer
+	FarmCommands.guest = true
+
+
 func _open(scene: WalkAreaScene, station: String) -> ElevatorPage:
 	return await _ui._open(scene, station)
 
@@ -48,26 +88,36 @@ func _click_spot(btn: Button) -> void:
 		ev.pressed = down
 		ev.position = pos
 		ev.global_position = pos
-		_world._tree().root.push_input(ev)
+		_world._tree().root.push_input(ev, true)
 	await _world._frames(2)
 
 
 func test_new_pages_fit_at_each_text_size() -> String:
 	for size: float in GameSettings.TEXT_SIZES:
-		for kind: String in ["port_lobby", "tape", "sheet_matched"]:
+		for kind: String in ["port_lobby", "port_asks", "port_held", "tape", "sheet_matched"]:
 			var why: String = await _text._at(size, func() -> String:
 				return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
 					GameState.elevator_state.second_at = "lobby"
 					GameState.elevator_state.recorder_from = 100
 					GameState.elevator_state.matched = kind == "sheet_matched"
+					CoopSession.players.assign([GameState.HOST_PLAYER_ID, "player_2"])
+					if kind == "port_held":
+						GameState.elevator_state.recorder_from = -1
+						GameState.elevator_state.second_at = "player_2"
+					for i: int in 12:
+						GameState.elevator_state.readings.append(_books._row("lobby", "second", 6 * 1440 + i))
 					var page: ElevatorPage = await _open(scene, "card" if kind == "sheet_matched" else "port")
 					if kind == "tape":
 						await _press(page, "tape")
 						page = _page(scene)
 					if page == null:
 						return "Nothing opened."
+					if kind == "port_asks":
+						await _press(page, "stop_record")
+					page._say(ElevatorBottom.line("match_missing"))
 					await _world._frames(2)
 					var problem: String = _text._outside(page)
+					CoopSession.players.clear()
 					if problem != "":
 						return problem
 					for button: Button in page._buttons.values():
@@ -83,6 +133,7 @@ func test_port_hold_record_match_and_second_press_safety() -> String:
 	return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
 		var st: Dictionary = GameState.elevator_state
 		st.second_at = "lobby"
+		st.matched = false
 		CoopSession.players.assign([GameState.HOST_PLAYER_ID])
 		var page := await _open(scene, "port") as ElevatorPortUI
 		if not page._hold_status.text.contains("The recorder stays when you go.") or page._buttons["hold"].visible:
@@ -113,7 +164,7 @@ func test_port_hold_record_match_and_second_press_safety() -> String:
 		if st.recorder_from < 0:
 			return "Recorder should start."
 		await _press(page, "stop_record")
-		if not page._confirm_row.visible or _focus() == page._buttons["yes_stop"] or _focus() != page._buttons["keep_recording"]:
+		if not page._ask_words.visible or _focus() == page._buttons["yes_stop"] or _focus() != page._buttons["keep_recording"]:
 			return "Stop confirmation focus wrong: %s." % _focus()
 		await _press(page, "keep_recording")
 		if st.recorder_from < 0:
@@ -189,4 +240,160 @@ func test_sheet_shows_20_pa_note_and_saved_hint() -> String:
 		page._draft.heights = st.wrong.duplicate()
 		page._refresh()
 		return "" if page._buttons["file"].disabled else "Saved wrong heights should be disabled."
+	)
+
+
+## Each button of the lobby's port: pressed, and then the same spot, Enter and the pad's A again.
+func test_no_second_press_undoes_the_first() -> String:
+	for guest: bool in [false, true]:
+		var why: String = await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
+			var st: Dictionary = GameState.elevator_state
+			st.merge({ "second_at": "lobby", "matched": false }, true)
+			CoopSession.players.assign([GameState.HOST_PLAYER_ID, "player_2"])
+			GameState.set_world_seed(_seed_with_19(ElevatorCase.minute_at(GameClock.elapsed_days)))
+			var page := await _open(scene, "port") as ElevatorPortUI
+			if guest:
+				_as_guest()
+			for key: String in ["read", "read_second", "hold", "let_go", "record", "stop_record", "keep_recording",
+					"stop_record", "yes_stop", "match_1", "match", "match_10", "match_10", "match_-1", "match"]:
+				var button: Button = page._buttons[key]
+				if button.disabled or not button.is_visible_in_tree():
+					return "'%s' can't be pressed." % key
+				var spot: Vector2 = button.get_global_rect().get_center()
+				var pressed: Array[int] = [0]
+				button.pressed.connect(func() -> void: pressed[0] += 1, CONNECT_ONE_SHOT)
+				await _click_at(spot)
+				if pressed[0] != 1:
+					return "The mouse did not press '%s'." % key
+				await _world._frames(6)
+				var after: String = _so_far(page)
+				if key.begins_with("match_"):
+					continue
+				if _focus() == page._close or _focus() == page._buttons["yes_stop"] or _focus() == null:
+					return "After '%s' the focus is on %s." % [key, _focus()]
+				var question: bool = page._confirm_stop
+				await _click_at(spot)
+				await _world._frames(6)
+				if _so_far(page) != after or page._confirm_stop != question:
+					return "A second click on '%s' did something: %s, then %s." % [key, after, _so_far(page)]
+				if key in ["stop_record", "keep_recording"]:
+					continue  # Focus on the way back, "Keep it", or on the question again: looked at below.
+				for pad: bool in [false, true]:
+					await _again(pad)
+					await _world._frames(6)
+					if _so_far(page) != after:
+						return "Pressing again after '%s' did something: %s, then %s." % [key, after, _so_far(page)]
+			# Two readings of the same minute, 19 Pa apart on this farm.
+			if not st.matched or st.recorder_from != -1 or st.second_at != "lobby":
+				return "At the end: %s." % st
+			# Enter twice on "Stop the recorder" leaves it running.
+			await _press(page, "record")
+			await _world._frames(6)
+			await _press(page, "stop_record")
+			for i: int in 5:
+				await _again(i % 2 == 1)
+			return "" if st.recorder_from >= 0 else "Pressing on and on stopped the recorder."
+		)
+		FarmCommands.guest = false
+		CoopSession.players.clear()
+		if why != "":
+			return "%s: %s" % ["As a guest" if guest else "Alone", why]
+	return ""
+
+
+func test_closing_while_hold_is_on_its_way_lets_go() -> String:
+	var why: String = await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
+		var st: Dictionary = GameState.elevator_state
+		st.second_at = "lobby"
+		CoopSession.players.assign([GameState.HOST_PLAYER_ID, "player_2"])
+		var page: ElevatorPage = await _open(scene, "port")
+		var held: Array[int] = [0]
+		var count: Callable = func() -> void: held[0] += int(st.second_at == GameState.HOST_PLAYER_ID)
+		GameState.elevator_changed.connect(count)
+		_as_guest()
+		page._buttons["hold"].pressed.emit()
+		page.queue_free()
+		await _world._frames(10)
+		GameState.elevator_changed.disconnect(count)
+		if held[0] != 1 or st.second_at != "lobby":
+			return "Held %d times, now '%s'." % [held[0], st.second_at]
+		# The same for a holder who closes while a reading is on its way.
+		FarmCommands.guest = false
+		st.second_at = GameState.HOST_PLAYER_ID
+		page = await _open(scene, "port")
+		FarmCommands.guest = true
+		page._buttons["read"].pressed.emit()
+		page.queue_free()
+		await _world._frames(10)
+		return "" if st.second_at == "lobby" else "Closed while reading, and still held by '%s'." % st.second_at
+	)
+	FarmCommands.guest = false
+	CoopSession.players.clear()
+	return why
+
+
+func test_the_page_names_the_barometer_just_read() -> String:
+	return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
+		GameState.elevator_state.second_at = "lobby"
+		var page := await _open(scene, "port") as ElevatorPortUI
+		for turn: Array in [["read", "first"], ["read_second", "second"], ["read", "first"]]:
+			await _press(page, turn[0])
+			var want: Dictionary = {}
+			for row: Dictionary in GameState.elevator_state.readings:
+				if row.place == "lobby" and row.meter == turn[1]:
+					want = row
+			if page._kind.text != PlayerText.glue(ElevatorPage.line("kind_" + turn[1])) or page._number.text != ElevatorPage.pa_text(want.pa):
+				return "After '%s' the page shows %s, %s." % [turn[0], page._kind.text, page._number.text]
+		return ""
+	)
+
+
+func test_a_newer_reading_brings_new_tape_lines() -> String:
+	return await _in_room("elevator_f1", "ordered", func(scene: WalkAreaScene) -> String:
+		var st: Dictionary = GameState.elevator_state
+		st.merge({ "second_at": "lobby", "recorder_from": 100, "readings": [_books._row("f1", "first", 200)] }, true)
+		GameClock.elapsed_days = 400.5 * MINUTE
+		var port: ElevatorPage = await _open(scene, "port")
+		await _press(port, "tape")
+		var tape := _page(scene) as ElevatorTapeUI
+		await _world._frames(3)
+		await _press(tape, "line_0")
+		if tape._picked_line < 0:
+			return "Nothing picked."
+		st.readings.append(_books._row("f1", "first", 300))
+		GameState.elevator_changed.emit()
+		await _world._frames(3)
+		if tape._top_at != 300 or tape._picked_line != -1 or not tape._lines.any(func(l: Array) -> bool: return absi(l[0] - 300) <= 2):
+			return "Still the old lines: %d, %s." % [tape._top_at, tape._lines]
+		# The page points at none of them.
+		for i: int in tape._lines.size():
+			if tape._buttons["line_%d" % i].text != "%s — %s" % [ElevatorPage.when_text(tape._lines[i][0]), ElevatorPage.pa_text(tape._lines[i][1])]:
+				return "A line is pointed out: %s." % tape._buttons["line_%d" % i].text
+		for i: int in tape._lines.size():
+			if absi(tape._lines[i][0] - 300) <= 2:
+				await _press(tape, "line_%d" % i)
+		await _press(tape, "take")
+		var said: String = tape._message.text
+		for pad: bool in [false, true]:
+			await _again(pad)
+		return "" if st.readings.size() == 3 and said != "" and tape._message.text == said else "Taken: %s, '%s' then '%s'." % [st.readings, said, tape._message.text]
+	)
+
+
+func test_a_friends_paid_hint_shows_on_an_open_sheet() -> String:
+	return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
+		var st: Dictionary = GameState.elevator_state
+		var page := await _open(scene, "card") as ElevatorSheetUI
+		if page._message.text != "":
+			return "Nothing is paid for yet: '%s'." % page._message.text
+		st.wrong = _books._sheet_with("f1", 930)
+		st.miss = 1
+		GameState.elevator_changed.emit()
+		await _world._frames(2)
+		var hint: String = page._message.text
+		if not hint.contains("Floor 1"):
+			return "The friend's hint is missing: '%s'." % hint
+		page._say("")
+		GameState.elevator_changed.emit()
+		return "" if page._message.text == "" else "It says the hint at every change."
 	)
