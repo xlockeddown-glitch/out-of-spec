@@ -19,6 +19,8 @@ const LAND_M: float = 6.0
 ## Nothing grows this near the shore.
 const CLEAR_M: float = 6.0
 const DEEP_M: float = 0.5
+## Leave a little room below the rover's 1 in 1 climbing limit.
+const DIG_RISE: float = 0.98
 const LIP_M: float = 0.2
 const LIP_AT_M: float = 2.2
 const LIP_HALF_M: float = 1.2
@@ -205,6 +207,22 @@ static func _pad_share(at: Vector2, pad: Rect2) -> float:
 	return 1.0 - Terrain._ease(_outside_m(at, pad) / PAD_EASE_M)
 
 
+## In each quarter of a digging cell the middle sinks at least as far as the
+## sides, and the corner least of all. Test both diagonals at a full step.
+static func _steep_if_dug(cell: Vector2i) -> bool:
+	var middle: Vector2i = cell * Terrain.CELL_M + Vector2i.ONE
+	var low: float = Terrain.natural(middle)
+	for dx: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
+		var x: float = Terrain.natural(middle + dx)
+		for dz: Vector2i in [Vector2i.UP, Vector2i.DOWN]:
+			var z: float = Terrain.natural(middle + dz)
+			var corner: float = Terrain.natural(middle + dx + dz)
+			var rise := Vector2(maxf(x - low, corner - z), maxf(z - low, corner - x))
+			if (rise + Vector2.ONE * Terrain.DIG_STEP_M).length() >= DIG_RISE:
+				return true
+	return false
+
+
 static func _build_caps() -> void:
 	var edge: Array[Vector2i] = []
 	var first: Vector2i = Terrain.cell_at(BOUNDS.position)
@@ -217,7 +235,7 @@ static func _build_caps() -> void:
 			# center. Give the winding lines room for the corners of the cell.
 			var nearest: Vector2 = CENTER.clamp(square.position, square.end)
 			if shore_m(nearest) <= SHELF_M or groove_gap_m(square.get_center()) <= GROOVE_EDGE_M + square.size.length() * 0.5 \
-					or square.intersects(PAD_WEST, true) or square.intersects(PAD_SOUTH, true):
+					or square.intersects(PAD_WEST, true) or square.intersects(PAD_SOUTH, true) or _steep_if_dug(cell):
 				_caps[cell] = 0
 				edge.append(cell)
 	for steps: int in range(1, Terrain.MAX_DIG_STEPS):

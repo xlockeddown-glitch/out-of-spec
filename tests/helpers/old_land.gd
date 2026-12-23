@@ -5,15 +5,13 @@ extends RefCounted
 
 static func check(test: Callable) -> String:
 	var was_pucker: bool = Terrain.pucker_cut
-	river(false)
 	Terrain.pucker_cut = false
-	Terrain._natural.clear()
+	river(false)
 	var had_scatter: bool = not SurfaceScatter._static_clear.is_empty()
 	# A test that breaks off gives null: the river must be put back all the same.
 	var answer: Variant = test.call()
-	river(true)
 	Terrain.pucker_cut = was_pucker
-	Terrain._natural.clear()
+	river(true)
 	# Scatter first worked out without the river must not stay for the next test.
 	if not had_scatter and not SurfaceScatter._static_clear.is_empty():
 		SurfaceScatter.reset()
@@ -26,3 +24,15 @@ static func river(on: bool) -> void:
 	Terrain._natural.clear()
 	HillDressing.reset()
 	OrePocket.reset()
+
+
+## Only take out the pucker cut. Keep the West River and the full 240 meter rim.
+static func before_pucker(test: Callable) -> String:
+	var saved: PackedFloat32Array = Terrain._natural
+	var was_cut: bool = Terrain.pucker_cut
+	Terrain.pucker_cut = false
+	Terrain._natural = PackedFloat32Array()
+	var answer: Variant = test.call()
+	Terrain.pucker_cut = was_cut
+	Terrain._natural = saved
+	return answer if answer is String else "The test broke off before its answer"

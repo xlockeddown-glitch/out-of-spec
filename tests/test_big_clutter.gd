@@ -1,5 +1,7 @@
 extends RefCounted
 
+const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
+
 # [PLACEHOLDER] Fixed regression seeds and the design's per-biome tuning ceiling.
 const SEEDS: Array[int] = [0, 7, 99, 424242]
 const MAX_PER_BIOME: int = 40
@@ -30,14 +32,36 @@ func test_small_layout_signatures() -> String:
 	# Slice 418: the 6 props that stood on the camp's yard went (0, 2, 1 and 3), and no others: 7, 99 and 424242 moved.
 	# Slice 422: the one ice chip that stood on the Quiet House plot went, and no others: 424242 moved.
 	var expected: Dictionary[int, int] = {0: 1583766704, 7: 2738077800, 99: 2747849892, 424242: 448584922}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
-	var changed: Array[String] = []
+	# Slice 480. Keep every old signature and check the entire resulting list,
+	# including order. Only clusters touching the bare ground should disappear.
+	var original: Dictionary[int, Array] = {}
+	var problem: String = OldLand.before_pucker(func() -> String:
+		SurfaceScatter.reset()
+		for seed_value: int in SEEDS:
+			original[seed_value] = SurfaceScatter.props(seed_value)
+			var got: int = SurfaceScatter.signature(original[seed_value])
+			if got != expected[seed_value]:
+				return "The small layout before the pucker changed for seed %d: %d" % [seed_value, got]
+		return "")
+	SurfaceScatter.reset()
+	if problem != "":
+		return problem
 	for seed_value: int in SEEDS:
-		var got: int = SurfaceScatter.signature(SurfaceScatter.props(seed_value))
-		if got != expected[seed_value]:
-			changed.append("seed %d: %d" % [seed_value, got])
-	if not changed.is_empty():
-		return "The small layout changed for " + ", ".join(changed)
+		if SurfaceScatter.props(seed_value) != original[seed_value].filter(_outside_pucker):
+			return "Small props changed away from the pucker for seed %d." % seed_value
 	return ""
+
+
+func _outside_pucker(prop: Dictionary) -> bool:
+	var cluster := Vector2i((prop.at / SurfaceScatter.CELL_M).floor())
+	var first: Vector2i = Terrain.cell_at(Vector2(cluster * SurfaceScatter.CELL_M))
+	@warning_ignore("integer_division")
+	var across: int = SurfaceScatter.CELL_M / Terrain.CELL_M
+	for x: int in across:
+		for z: int in across:
+			if PuckerLake.clear_cell(first + Vector2i(x, z)):
+				return false
+	return true
 
 
 func test_big_layout_is_repeatable_and_within_budget() -> String:

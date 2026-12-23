@@ -1,117 +1,343 @@
 extends RefCounted
-## Slice 480: the shared pucker bowl and the old land around it.
+## Slice 480. Check the real ground, blockers and farm saves in both looks.
 
 const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
-const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const SEEDS: Array[int] = [1, 42, 173, 480, 98765]
+
 
 func test_depth_matches_bowl_formula() -> String:
 	for local: Vector2 in [Vector2.ZERO, Vector2(2, 1), Vector2(-4, 2), Vector2(0, 3), Vector2(5, 0), Vector2(-6, -2), Vector2(7, 3), Vector2(9, 0), Vector2(0, -6), Vector2(10, 0)]:
-		var at: Vector2 = PuckerLake.CENTER + local
-		var expected: float = maxf(0.0, PuckerLake.DEPTH_M * (1.0 - pow(local.x / PuckerLake.RADII.x, 2.0) - pow(local.y / PuckerLake.RADII.y, 2.0)))
-		if absf(PuckerLake.depth_m(at) - expected) > 0.00001:
-			return "Depth at %s is %.4f, expected %.4f." % [at, PuckerLake.depth_m(at), expected]
-		if expected > 0.0 and absf(Terrain.water_depth_m(at) - expected) > 0.05:
-			return "The cut bed does not give the specified depth at %s." % at
+		var at: Vector2 = Vector2(92, -92) + local
+		var expected: float = 2.4 * (1.0 - pow(local.x / 11.0, 2) - pow(local.y / 8.0, 2))
+		var bed: float = Terrain.natural(Vector2i(at))
+		if absf(Terrain.water_depth_m(at) - expected) > 0.00001 or absf(PuckerLake.WATER_LEVEL_M - bed - expected) > 0.5 / Terrain.HEIGHT_PARTS:
+			return "Wrong depth at %s, bed %.4f, expected depth %.4f." % [at, bed, expected]
 	return ""
 
 
 func test_land_outside_pucker_reach_is_unchanged() -> String:
-	return OldLand.check(func() -> String:
-		for z: int in range(-110, -73):
-			for x: int in range(72, 111):
-				var at := Vector2(x, z)
-				if PuckerLake.shore_m(at) <= PuckerLake.REACH_M or PuckerLake.in_groove(at):
-					continue
-				if Terrain.natural(Vector2i(x, z)) != Terrain._uncut(x, z):
-					return "Pucker changed ground beyond its ring at %s." % at
+	var before := PackedFloat32Array()
+	var problem: String = OldLand.before_pucker(func() -> String:
+		Terrain.natural(Vector2i.ZERO)
+		before.append_array(Terrain._natural)
 		return "")
-
-
-func test_pucker_is_clear_of_fixed_places() -> String:
-	var farm := FarmScene.instantiate()
-	var world: Node3D = farm.get_node("WorldView/WorldViewport/World")
-	var fixed: Dictionary[Vector2i, String] = LayoutSweep._fixed_obstacles(world)
-	for cell: Vector2i in fixed:
-		var at := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
-		if _bowl_gap(at) < 3.0:
-			farm.free()
-			return "Pucker overlaps fixed obstacle %s at %s." % [fixed[cell], at]
-	farm.free()
-	for row: Dictionary in BiomeData.rows():
-		for point: Vector2 in [BiomeData.raw_centre(StringName(row["id"])), BiomeData.raw_marker(StringName(row["id"]))]:
-			if point.is_finite() and _bowl_gap(point) < 3.0:
-				return "Pucker is within 3 m of biome place %s at %s." % [row["id"], point]
-	for cross: Vector2 in SurveyCase.CROSSES:
-		if _bowl_gap(cross) < 3.0:
-			return "Pucker is within 3 m of map cross at %s." % cross
-	for pin: int in SurveyCase.FLAGGED:
-		var true_at: Vector2 = SurveyCase.true_pin(SurveyCase.draw_secret(1), pin)
-		if _bowl_gap(true_at) < 3.0:
-			return "Pucker is within 3 m of true survey pin %d at %s." % [pin, true_at]
-	for id: String in StationLayout.site_ids():
-		var at: Vector2 = StationLayout.site_at(id)
-		if at.is_finite() and _bowl_gap(at) < 3.0:
-			return "Pucker is within 3 m of station site %s at %s." % [id, at]
-	for character: String in NpcRounds.ids():
-		for point: Dictionary in NpcRounds.route_points(character):
-			if point["zone"] == NpcRounds.FARM and _bowl_gap(point["at"]) < 3.0:
-				return "Pucker is within 3 m of NPC route %s." % character
+	if problem != "":
+		return problem
+	for z: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
+		for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
+			var at := Vector2(x, z)
+			var slot: int = (z + Terrain.HALF_M) * (Terrain.SIZE_M + 1) + x + Terrain.HALF_M
+			if Terrain.natural(Vector2i(at)) != before[slot] and minf(PuckerLake.shore_m(at), PuckerLake.groove_gap_m(at)) >= 6.0:
+				return "Ground changed beyond the ring at %s." % at
 	return ""
 
 
-func _bowl_gap(at: Vector2) -> float:
-	var n: float = ((at - PuckerLake.CENTER) / Vector2(PuckerLake.RADII.x + 3.0, PuckerLake.RADII.y + 3.0)).length()
-	return maxf(0.0, n - 1.0) * minf(PuckerLake.RADII.x, PuckerLake.RADII.y)
+## Check the original obstacles so the bowl cannot hide a collision with one.
+func test_pucker_is_clear_of_fixed_places() -> String:
+	var context: Dictionary = {}
+	var problem: String = OldLand.before_pucker(func() -> String:
+		context.merge(LayoutSweep.lane_context())
+		return "")
+	if problem != "":
+		return problem
+	for cell: Vector2i in context.fixed:
+		if _close(LayoutSweep._centre(cell), Terrain.CELL_M * 0.71):
+			return "Too close to %s at %s." % [context.fixed[cell], cell]
+	for key: String in context.targets:
+		if _close(context.targets[key]):
+			return "Too close to %s." % key
+	for box: Vector4 in BiomeData.spots():
+		if _close(Vector2(box.x, box.y), Vector2(box.z, box.w).length()):
+			return "Too close to a scene footprint %s." % box
+	# Every authored landmark, including the survey's post and pin footprints,
+	# the landing slab lights, and the buildings that appear after a quest.
+	for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
+			BasaltDressing.landmark_footprints(), FarmYard.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
+			RelayArchLandmarks.landmark_footprints(), ColonyRuin.landmark_footprints(), MaybeShed.landmark_footprints(),
+			ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(),
+			GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(),
+			QuillShip.landmark_footprints()]:
+		for key: String in feet:
+			var foot: Rect2 = feet[key]
+			var a: Vector2 = foot.position
+			var b: Vector2 = foot.end
+			if _close(foot.get_center()) or _line_close([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y), a], 0.0):
+				return "Too close to landmark %s." % key
+	for box: Vector4 in LandingDressing.parts().values():
+		if _close(Vector2(box.x, box.y), Vector2(box.z, box.w).length()):
+			return "Too close to a landing slab."
+	for lamp: Vector2 in LandingDressing.light_spots():
+		if _close(lamp, LandingDressing.LIGHT_SIZE_M * 0.5):
+			return "Too close to a landing light."
+	for id: StringName in BiomeData.ids():
+		if _close(BiomeData.centre(id)) or _close(BiomeData.marker(id), BiomeData.PAD_HALF_M * sqrt(2.0)):
+			return "Too close to %s or its pad." % id
+		for lane: Dictionary in DensityData.lanes(BiomeData.density(id)):
+			if _line_close(lane.points, lane.half_m):
+				return "Too close to %s lane %s." % [id, lane.id]
+	for row: Dictionary in StationLayout.plazas():
+		if _close(StationLayout.point(row.at), StationLayout.plaza_radius(row)):
+			return "Too close to plaza %s." % row.id
+	for row: Dictionary in StationLayout.junctions():
+		if _close(StationLayout.point(row.at)):
+			return "Too close to junction %s." % row.id
+	for line: Array in BiomeData.road_lines():
+		if _line_close(line, BiomeData.ROAD_HALF_M + BiomeData.ROAD_EDGE_M):
+			return "Too close to road %s." % [line]
+	for id: String in RoverAutopilot.stop_ids():
+		var stop: Vector3 = RoverAutopilot.stop_position(id)
+		if _close(Vector2(stop.x, stop.z)):
+			return "Too close to rover stop %s." % id
+	for stop: Dictionary in CoffeeTruck.stops():
+		if _close(stop.at) or _close(stop.post):
+			return "Too close to coffee stop %s." % stop.id
+	if _line_close(Array(CoffeeTruck.loop_points()), CoffeeTruck.width_m() * 0.5):
+		return "Too close to the coffee truck's route."
+	return ""
 
 
-func test_bowl_and_grooves_are_walkable_out() -> String:
-	for x: int in range(-10, 11):
-		for z: int in range(-7, 8):
-			var at := PuckerLake.CENTER + Vector2(x, z)
-			if PuckerLake.depth_m(at) <= 0.5:
+func test_pucker_clears_story_map_and_routes() -> String:
+	var places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/quest_places.json"))
+	for id: String in StationLayout.site_ids() + places.places.keys():
+		if id != "pucker_shore" and _close(StationLayout.site_at(id)):
+			return "Too close to site %s." % id
+	for id: String in StoryTracks.IDS:
+		if id != "well" and _close(StoryTracks.door(id, GameState)):
+			return "Too close to the %s track." % id
+	for i: int in SurveyCase.CROSSES.size():
+		var cross: Vector2 = SurveyCase.CROSSES[i]
+		var reach: float = SurveyCase.PIN_SCATTER_M + (SurveyCase.ROZ_MAX_M if i + 1 == SurveyCase.ROZ_PIN else 0.0)
+		if _close(cross) or _close(cross + SurveyCase.SHIFT, reach + 0.02):
+			return "Too close to cross or true pin %d." % (i + 1)
+	for id: String in NpcRounds.ids():
+		var points: Array[Dictionary] = NpcRounds.route_points(id)
+		for i: int in points.size():
+			var a: Dictionary = points[i]
+			var b: Dictionary = points[(i + 1) % points.size()]
+			if a.zone == NpcRounds.FARM and (_close(a.at) or (b.zone == a.zone and _line_close([a.at, b.at], Walker.RADIUS_M))):
+				return "Too close to %s's route." % id
+	return "" if absf(PuckerLake.shore_m(StationLayout.site_at("pucker_shore"))) < 0.01 else "Missing shore marker."
+
+
+func _close(at: Vector2, reach: float = 0.0) -> bool:
+	return at.is_finite() and PuckerLake.reserved(at, 3.0 + reach)
+
+
+func _line_close(points: Array, reach: float) -> bool:
+	for i: int in points.size() - 1:
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i + 1]
+		var steps: int = maxi(1, ceili(a.distance_to(b) * 4.0))
+		for j: int in steps + 1:
+			if _close(a.lerp(b, float(j) / steps), reach + 0.125):
+				return true
+	return false
+
+
+func test_banks_and_grooves_can_be_driven_and_walked() -> String:
+	# Both diagonals of every square, including the buried bed and the joins.
+	var box := Rect2i(PuckerLake.BOUNDS)
+	for z: int in range(box.position.y, box.end.y):
+		for x: int in range(box.position.x, box.end.x):
+			var a: float = Terrain.natural(Vector2i(x, z))
+			var b: float = Terrain.natural(Vector2i(x + 1, z))
+			var c: float = Terrain.natural(Vector2i(x, z + 1))
+			var d: float = Terrain.natural(Vector2i(x + 1, z + 1))
+			if Vector2(maxf(absf(b - a), absf(d - c)), maxf(absf(c - a), absf(d - b))).length() > tan(deg_to_rad(40)):
+				return "Too steep at (%d, %d)." % [x, z]
+	for i: int in 360:
+		var way: Vector2 = Vector2.from_angle(deg_to_rad(i))
+		var shore: Vector2 = PuckerLake.CENTER + PuckerLake.RADII * way
+		var normal: Vector2 = (way / PuckerLake.RADII).normalized()
+		for step: int in 25:
+			var at: Vector2 = shore + normal * step * 0.25
+			if not Walker._is_free(at) or not RoverController._stands_clear(at + normal * Terrain.ROVER_REACH_M, normal):
+				return "Blocked on the way out at %s." % at
+	for points: Array in PuckerLake.GROOVES:
+		var line := PackedVector2Array(points)
+		var length: float = NpcDetours.length_of(line)
+		if length < 8.0 or length > 12.0 or absf(PuckerLake.shore_m(line[0])) > 0.01:
+			return "Wrong length or mouth at %s." % line[0]
+		# At a whole-meter bend the bed is a full groove below its shoulders.
+		var bend: Vector2 = line[1]
+		var across: Vector2 = (line[2] - line[0]).normalized().orthogonal() * 1.2
+		var bank: float = (Terrain.height(bend + across, {}, true) + Terrain.height(bend - across, {}, true)) * 0.5
+		var depth: float = bank - Terrain.height(bend, {}, true)
+		if depth < 0.15 or depth > 0.25:
+			return "Groove depth %.3f at %s." % [depth, bend]
+		var last: float = PuckerLake.WATER_LEVEL_M
+		for i: int in range(1, floori(length * 4.0) + 1):
+			var at: Vector2 = NpcDetours.along(line, i * 0.25).at
+			var h: float = Terrain.height(at, {}, true)
+			if h < last - 0.03 or Terrain.is_deep(at) or not PuckerLake.reserved(at):
+				return "The groove rises toward the water at %s." % at
+			last = h
+	for pad: Rect2 in [PuckerLake.PAD_SOUTH, PuckerLake.PAD_WEST]:
+		for x: int in int(pad.size.x) + 1:
+			for z: int in int(pad.size.y) + 1:
+				var at: Vector2 = pad.position + Vector2(x, z)
+				if Terrain.height(at, {}, true) != Terrain.height(pad.get_center(), {}, true):
+					return "Uneven pad at %s." % at
+	return ""
+
+
+func test_the_physics_bodies_match_the_deep_water() -> String:
+	var bowl := PuckerLake.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(bowl)
+	var strips: Array[Rect2] = []
+	for child: Node in bowl.get_children():
+		if child is StaticBody3D and child.collision_layer == Ford.LAYER_WORLD:
+			var box := (child.get_child(0) as CollisionShape3D).shape as BoxShape3D
+			var size := Vector2(box.size.x, box.size.z)
+			if absf(child.position.y - PuckerLake.WATER_LEVEL_M) < box.size.y * 0.5:
+				strips.append(Rect2(Vector2(child.position.x, child.position.z) - size * 0.5, size))
+	bowl.free()
+	if strips.is_empty() or strips.size() != PuckerLake.blocks().size():
+		return "Missing pucker blockers."
+	for i: int in strips.size():
+		if not strips[i].is_equal_approx(PuckerLake.blocks()[i]):
+			return "The collider differs from the deep strip %d." % i
+	return ""
+
+
+func test_deep_water_stops_both_and_frees_anyone_inside() -> String:
+	for x: int in range(-22, 23):
+		for z: int in range(-16, 17):
+			var at: Vector2 = PuckerLake.CENTER + Vector2(x, z) * 0.5
+			var deep: bool = PuckerLake.depth_m(at) > 0.5
+			if Terrain.is_deep(at) != deep or (deep and PuckerLake.gap_m(at) > 0.001):
+				return "Wrong deep boundary at %s." % at
+			if not deep or x % 4 != 0 or z % 4 != 0:
 				continue
 			var clear: Vector2 = Walker.clear_of_deep_water(at)
-			if clear == at or Terrain.is_deep(clear):
-				return "Walker cannot leave pucker at %s." % at
-			var rover_clear: Vector2 = Terrain.clear_of_deep(at)
-			if rover_clear == at or Terrain.is_deep(rover_clear):
-				return "Rover cannot leave pucker at %s." % at
-	for groove: PackedVector2Array in [PackedVector2Array([PuckerLake.GROOVE_WEST_A, PuckerLake.GROOVE_WEST_B]), PackedVector2Array([PuckerLake.GROOVE_NORTH_A, PuckerLake.GROOVE_NORTH_B]), PackedVector2Array([PuckerLake.GROOVE_EAST_A, PuckerLake.GROOVE_EAST_B])]:
-		for step: int in 11:
-			var at: Vector2 = groove[0].lerp(groove[1], float(step) / 10.0)
-			if PuckerLake.groove_depth_m(at) <= 0.05 or Terrain.is_deep(at):
-				return "The groove at %s is blocked or not cut." % at
+			var rover: Vector2 = RoverController.clear_of_pit_water(at, Vector2.UP, Terrain.HALF_M - 2.0)
+			if not Walker._is_free(clear) or not RoverController._stands_clear(rover, Vector2.UP) or Terrain.is_deep(Terrain.clear_of_deep(at)):
+				return "Stranded at %s." % at
 	return ""
 
 
 func test_pucker_refuses_building_and_digging() -> String:
-	var cell := Terrain.cell_at(PuckerLake.CENTER)
-	if Terrain.dig_problem(cell, {}, 1, {}) != PuckerLake.DIG_REFUSAL:
-		return "Digging in the pucker did not explain the refusal."
-	if StonePieces.problem(cell, StonePieces.WALL, {}, [], {}, 1) != PuckerLake.DIG_REFUSAL:
-		return "Building in the pucker did not explain the refusal."
+	var sites: Array[Vector2] = [PuckerLake.CENTER, PuckerLake.CENTER + Vector2(0, 9), PuckerLake.PAD_WEST.get_center(), PuckerLake.PAD_SOUTH.get_center()]
+	for line: Array in PuckerLake.GROOVES:
+		sites.append_array(line)
+	for at: Vector2 in sites:
+		var cell := Terrain.cell_at(at)
+		if Terrain.dig_problem(cell, {}, 1, {}) != PuckerLake.DIG_REFUSAL or Structures.bare_ground_problem(cell, 1) != PuckerLake.DIG_REFUSAL:
+			return "No digging or building refusal at %s." % at
+		for kind: int in [StonePieces.WALL, StonePieces.CHANNEL, StonePieces.PAD]:
+			if StonePieces.problem(cell, kind, {}, [], {}, 1) != PuckerLake.DIG_REFUSAL:
+				return "Stone piece %d can go at %s." % [kind, at]
+	return ""
+
+
+func _farm() -> Node:
+	var gs: Node = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(480)
+	gs.local_player_id = "player_1"
+	return gs
+
+
+func test_old_save_is_settled_once() -> String:
+	var old: Node = _farm()
+	var gs: Node = _farm()
+	var again: Node = _farm()
+	var held: Dictionary = CoopWalkers.out
+	var clock: float = GameClock.elapsed_days
+	CoopWalkers.out = {"player_1": [92.0, 1.0, -92.0, 0.0, 0.0], "friend": [92.0, 1.0, -92.0, 0.0, 0.0]}
+	var problem: String = _settlement(old, gs, again)
+	CoopWalkers.out = held
+	GameClock.elapsed_days = clock
+	old.free()
+	gs.free()
+	again.free()
+	return problem
+
+
+func _settlement(old: Node, gs: Node, again: Node) -> String:
+	var wall := Vector2i(43, -45)
+	var kept := Vector2i(50, 50)
+	var hole := Vector2i(46, -46)
+	old.structures[Vector2i(44, -48)] = {"kind": "shed", "rot": 0, "day_built": 1, "wear": 0, "upgraded": false, "repaired_day": -1}
+	old.stone_pieces[wall] = StonePieces.WALL
+	old.stone_pieces[kept] = StonePieces.WALL
+	old.stone_pieces[Terrain.cell_at(PuckerLake.PAD_WEST.get_center())] = StonePieces.CHANNEL
+	old.dug[hole] = 1
+	old.found_pockets[OrePocket.cells(old.world_seed)[0]] = true
+	old.new_pockets.append(Vector2i(49, -46))
+	old.rover_transforms[old.ROVER] = Transform3D(Basis.IDENTITY, Vector3(91, 1, -92))
+	var why: String = gs.farm_from_dict(old.farm_to_dict())
+	if why != "":
+		return "Old save refused: %s" % why
+	var cost: Dictionary = Structures.cost_of("shed")
+	var stone: int = cost.stone + StonePieces.cost(StonePieces.WALL) + StonePieces.cost(StonePieces.CHANNEL)
+	if not gs.structures.is_empty() or gs.stone_pieces != {kept: StonePieces.WALL} or gs.stone != old.stone + stone or gs.credits != old.credits + cost.credits:
+		return "Wrong refund or changes to the wall away from the bowl."
+	if gs.dug != old.dug or Terrain.dug_steps(hole, gs.dug) != 0:
+		return "The old digging should be kept and ignored."
+	if gs.new_pockets.size() != 1 or PuckerLake.is_near(gs.new_pockets[0]) or gs.found_pockets != old.found_pockets:
+		return "The live pocket did not grow elsewhere."
+	var rover: Vector3 = gs.rover_transforms[gs.ROVER].origin
+	if PuckerLake.reserved(Vector2(rover.x, rover.z), Terrain.ROVER_REACH_M):
+		return "The parked rover was left in the bowl."
+	for pose: Array in CoopWalkers.out.values():
+		if PuckerLake.reserved(Vector2(pose[0], pose[2]), Walker.RADIUS_M):
+			return "A player was left in the bowl."
+	if CoopWalkers.spot(CoopWalkers.out.player_1).distance_to(CoopWalkers.spot(CoopWalkers.out.friend)) < 2.0 * Walker.RADIUS_M:
+		return "Both walkers landed in the same spot."
+	var saved: Dictionary = gs.farm_to_dict()
+	var poses: Dictionary = CoopWalkers.out.duplicate(true)
+	why = again.farm_from_dict(saved.duplicate(true))
+	if why != "" or RiverSave.settle(again) != 0 or CoopWalkers.out != poses:
+		return "The second load did not stay settled: %s" % why
+	var reloaded: Dictionary = again.farm_to_dict()
+	for key: String in saved:
+		if saved[key] != reloaded[key]:
+			return "A second load changed %s." % key
 	return ""
 
 
 func test_scatter_keeps_the_pucker_bare() -> String:
-	for seed: int in [1, 42, 173, 480, 98765]:
-		for prop: Dictionary in BigScatter.props(seed):
-			var at: Vector3 = prop["at"]
-			if PuckerLake.reserved(Vector2(at.x, at.z), 6.0):
-				return "Seed %d scattered %s in the pucker clear ring." % [seed, prop["kind"]]
-		for plant: HillDressing.Placed in HillDressing.plants(seed):
-			if PuckerLake.reserved(Vector2(plant.at.x, plant.at.z), 6.0):
-				return "Seed %d grew a plant in the pucker clear ring." % seed
+	for world_seed: int in SEEDS:
+		var props: Array[Dictionary] = SurfaceScatter.props(world_seed) + BigScatter.props(world_seed) + MapFillNear.layout(world_seed) + EnvScatter.permanent_props(world_seed)
+		for day: int in [1, 8, 15, 22]:
+			props.append_array(EnvScatter.seasonal_props(world_seed, day))
+			props.append_array(EnvScatter.season_decals(world_seed, day))
+		for prop: Dictionary in props:
+			if PuckerLake.barren(prop.at) or PuckerLake.reserved(prop.at, prop.get("radius", 0.0)):
+				return "Seed %d scattered %s at %s." % [world_seed, prop.kind, prop.at]
+		for plant: HillDressing.Placed in HillDressing.plants(world_seed) + BasaltDressing.plants(world_seed) + LandingDressing.plants(world_seed):
+			var at := Vector2(plant.at.x, plant.at.z)
+			if PuckerLake.barren(at) or PuckerLake.reserved(at, plant.half_m()):
+				return "Seed %d grew a plant at %s." % [world_seed, at]
+		for rock: Vector2i in HillDressing.rocks(world_seed):
+			if PuckerLake.reserved(Vector2(rock), HillDressing.rock_half_m(rock, world_seed).length()):
+				return "Seed %d has a rock at %s." % [world_seed, rock]
 	return ""
 
 
 func test_both_water_looks() -> String:
-	for is_soft: bool in [false, true]:
+	for soft: bool in [false, true]:
 		var root := Node3D.new()
-		RiverLook.add_pucker_water(root, is_soft)
-		var water: VoxelWater = root.get_node("PuckerWater")
-		var found: bool = not water.places.is_empty() and water.colors.any(func(color: Color) -> bool: return color.r > color.g * 1.7)
+		PuckerLake.Look.add_to(root, soft)
+		var water: MeshInstance3D = root.get_node("PuckerWater" if soft else "PuckerSquares")
+		var mesh: Mesh = water.mesh
+		var material := mesh.surface_get_material(0) as StandardMaterial3D
+		var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var faces: PackedVector3Array = mesh.get_faces()
 		root.free()
-		if not found:
-			return "Pucker water is not visible in look soft=%s." % is_soft
+		if faces.is_empty() or colors.is_empty() or material.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+			return "Missing transparent sheet."
+		for tint: Color in colors:
+			if tint.r < 1.4 * tint.g or tint.g <= tint.b or tint.a >= 0.8 or tint.a < 0.3:
+				return "Wrong water tint %s." % tint
+		var area: float = 0.0
+		for i: int in range(0, faces.size(), 3):
+			area += (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length() * 0.5
+		for point: Vector3 in faces:
+			if not is_equal_approx(point.y, PuckerLake.WATER_LEVEL_M) or PuckerLake.shore_m(Vector2(point.x, point.z)) > 0.001:
+				return "Water off the shore or level at %s." % point
+		if absf(area - PI * 11.0 * 8.0) > 3.0:
+			return "Water area %.2f." % area
 	return ""

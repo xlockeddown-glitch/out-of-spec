@@ -7,6 +7,7 @@ extends RefCounted
 ## live ore pockets grow elsewhere, and parked rovers are moved clear.
 ## The coffee truck's way (slice 425) is cleared like the pump's ground, but its ore
 ## pockets stay, dug or not (as on a road), and so do rovers: the truck stops for those.
+## The pucker bowl (slice 480) follows the river and also clears the two pads and grooves.
 
 const PHONE_TEXT: String = "COLONY WORKS: The west river is running again. What you had built in its bed was taken up, and all of its stone and credits are back in your stock."
 const PUCKER_PHONE_TEXT: String = "COLONY WORKS: Water filled the basin in the northeast. We returned the stone and credits for what you built there."  # [PLACEHOLDER]
@@ -277,6 +278,9 @@ static func _room(gs: Node, at: Vector2, reach: float) -> bool:
 			continue
 		var parked: Vector3 = gs.rover_transforms[id].origin
 		if at.distance_to(Vector2(parked.x, parked.z)) < reach + Terrain.ROVER_REACH_M:
+			return false
+	for pose: Array in CoopWalkers.out.values():
+		if pose.size() == 5 and at.distance_to(Vector2(pose[0], pose[2])) < reach + Walker.RADIUS_M:
 			return false
 	var first: Vector2i = Terrain.cell_at(at - Vector2.ONE * reach)
 	var last: Vector2i = Terrain.cell_at(at + Vector2.ONE * reach)

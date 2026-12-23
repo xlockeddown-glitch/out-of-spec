@@ -13,6 +13,8 @@ static func problem(at: Vector2, radius: float) -> String:
 	# shore_m is below 0 in the water and counts metres from the shore line outside it.
 	if WestRiver.shore_m(at) < radius:
 		return "the river's water (%.2f m from the shore, reach %.2f m)" % [WestRiver.shore_m(at), radius]
+	if PuckerLake.reserved(at, radius) or PuckerLake.barren(at):
+		return "the pucker shore, groove or pad"
 	# The wash's ellipse, grown by the piece's reach.
 	if Terrain._out(at, Terrain.WASH_AT, Terrain.WASH_RADII + Vector2.ONE * radius) < 1.0:
 		return "the wash's water"
