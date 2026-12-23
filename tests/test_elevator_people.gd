@@ -137,7 +137,7 @@ func test_the_line_of_each_stage() -> String:
 		"counted": ["Not yet", "Halfway is"],
 		"top": ["I went up.", "Merritt sent us"],
 	}
-	if begins.keys() != ElevatorCase.ORDER as Array:
+	if begins.keys() != (ElevatorCase.ORDER as Array):
 		return "The stages changed: %s." % [ElevatorCase.ORDER]
 	for stage: String in begins:
 		for i: int in IDS.size():
@@ -321,7 +321,7 @@ func _check_keys(scene: WalkAreaScene, id: String) -> String:
 	for station: String in ElevatorRooms.CELLS[scene.area.id]:
 		await _walk_to(scene, scene.area.cell_to_world(ElevatorRooms.CELLS[scene.area.id][station]))
 		# With the car here, its door is what the gate's cell is for.
-		var key: String = "landing" if station == "gate" and scene._landing.enabled else station
+		var key: String = "landing" if station == "gate" and scene._landing != null and scene._landing.enabled else station
 		if scene.nearest_target().get("call") != scene._interactions["elevator:" + key][0]:
 			return "E at %s is not the station's." % station
 	return ""
