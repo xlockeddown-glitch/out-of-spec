@@ -86,7 +86,7 @@ const ON_FOOT: Array[StringName] = [
 	&"vote_step", &"vote_choose",
 	&"quiet_step", &"quiet_answer",
 	&"burrow_step",
-	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk",
+	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order",
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer",
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",

@@ -230,6 +230,7 @@ func _build_home(parent: Control) -> void:
 	_button(keys, "settle", line("settle")).pressed.connect(_arm)
 	_button(keys, "walk", line("walk")).pressed.connect(_walk.bind(false))
 	_button(keys, "watch", line("watch")).pressed.connect(_watch)
+	_button(keys, "doors", line("doors")).pressed.connect(_count_doors)
 
 
 func _readings(parent: Control) -> void:
@@ -513,6 +514,7 @@ func _refresh_home(settling: bool) -> void:
 	_buttons["walk"].visible = waiting
 	_buttons["begin"].visible = waiting and _company == kind
 	_buttons["watch"].visible = not home.is_empty()
+	_buttons["doors"].visible = not home.is_empty() and BurrowHomes.progress(home) >= 1.0
 
 
 func _home_text(home: Dictionary, rack: int) -> String:
@@ -599,6 +601,11 @@ func _settle() -> void:
 
 func _walk(go_ahead: bool) -> void:
 	_ask(FarmCommands.request.bind(&"burrow_walk", [kind, go_ahead]))
+
+
+func _count_doors() -> void:
+	if not _closing:
+		BurrowBookUI.from_bay(self)
 
 
 func _watch() -> void:

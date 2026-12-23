@@ -17,6 +17,24 @@
   "not_inside": "Come inside first.",
   "too_far_bench": "Step up to the bench first.",
   "too_far_bays": "Step up to the beds first.",
+  "too_far_cards": "Step up to the cards first.",
+  "round": {
+    "wait": "Wait for the whole line to reach its doors.",
+    "dusk": "They come up at dusk.",
+    "day": "That evening is over.",
+    "bad": "Count from zero up to the number of doors.",
+    "written": "It is written for tonight.",
+    "wrong": "Count again. A shut door is not an empty one.",
+    "done": "Written for tonight. Seen: %d."
+  },
+  "order": {
+    "phone": "TADDY MARROW: Another keeper would like six young. I've pinned the card up here. T. Marrow",
+    "none": "No order on the board yet.",
+    "changed": "Taddy has changed the card.",
+    "already": "Sent already.",
+    "short": "There are fewer than six of that kind on the rack.",
+    "done": "Six sent. Paid %d CR."
+  },
   "probe": {
     "in": "In at %d cm. Now leave it a whole day.",
     "moved": "Moved to %d cm. Its day starts over.",
@@ -62,7 +80,33 @@
     "walk_started": "Out they go, one behind another.",
     "walk_elsewhere": "Over at the beds, the young %s are walking out."
   },
+  "book": {
+    "bays": "THE DUSK COUNT",
+    "cards": "TADDY'S ORDERS",
+    "bay": "%s. Doors: %d. Evening of day %d.",
+    "silk": "A silk veil means she's getting ready to molt. Leave the door closed.",
+    "help": "Count along with Taddy",
+    "write": "Write it down",
+    "door": "Door %d: %s.",
+    "home": "at home",
+    "inside": "inside",
+    "closed": "closed",
+    "empty": "No evenings written yet.",
+    "evening": "Day %d: %d",
+    "range": "Seen: %d to %d of %d.",
+    "tonight": "Closed tonight: %d.",
+    "card": "Card %d. Another keeper wants six young %s.",
+    "rack": "On the rack: %d. Pay for six: %d CR.",
+    "about": "How orders work",
+    "week": "A fresh card comes a week after you send them. Leave this one and it comes a week after posting. Either way is fine.",
+    "send": "Send six",
+    "yes": "Yes, send them",
+    "counted": "A friend wrote a count.",
+    "sold": "A friend sold some young.",
+    "rack_changed": "The rack has changed."
+  },
   "page": {
+    "doors": "Count the doors",
     "bench": "THE POTTING BENCH",
     "bench_says": "Soil, %s °C in the middle. Bury a lead, leave it a day, then read it. Taddy's two are good to %s °C.",
     "offsets": "Each lead reads a touch high or low. Top and bottom alike, so the swing is true.",
