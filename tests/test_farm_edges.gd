@@ -82,7 +82,8 @@ func test_pebbles_lie_on_open_ground() -> String:
 				if at.distance_to(sign["at"]) < 1.0 or at.distance_to(DrawnPosts.exit_sign(sign)) < 1.0:
 					return "Pebbles at a sign's foot at %s" % at
 			for places: Dictionary in [ClaimPatch.landmark_footprints(), SurveyPins.landmark_footprints(), BShiftHatch.landmark_footprints(),
-					QuietHouseDoor.landmark_footprints(), GroundfallCamp.landmark_footprints(), MaybeShed.landmark_footprints()]:
+					QuietHouseDoor.landmark_footprints(), GroundfallCamp.landmark_footprints(), MaybeShed.landmark_footprints(),
+					BurrowEndDoor.landmark_footprints()]:
 				for label: String in places:
 					if (places[label] as Rect2).has_point(at):
 						return "Pebbles on %s at %s" % [label, at]

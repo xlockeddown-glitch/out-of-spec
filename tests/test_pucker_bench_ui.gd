@@ -34,7 +34,7 @@ func _run(body: Callable) -> String:
 	var result: String = await _helper._with_state(func() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
 		GameClock.morning_waits = false
-		for id: String in [UP, TEN]:
+		for id: String in [UP, TEN, PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
 			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 		_at("fished")
 		_stand(BY_CHAIR)
@@ -202,12 +202,14 @@ func _playing(by_pad: bool) -> void:
 	await _go("bottles_10", by_pad)
 	await _go("bottles_3", by_pad)
 	await _go("send", by_pad)
-	if GameState.pucker_stage != "set" or not _shows(PuckerCase.line("set_ask")) or _button("send") != null:
+	if GameState.pucker_stage != "set" or not _shows(PuckerCase.line("set_ask")) or _button("send") == null:
 		_problems.append("3 and 7 should bring the next page: %s" % GameState.pucker_state)
 	await _go("lake_ph_" + PuckerCase.lake_value("7"), by_pad)
+	await _go("send", by_pad)
 	if str(GameState.pucker_state.get("miss", "")) != "only_7" or not _shows(PuckerCase.hint("only_7")):
 		_problems.append("The one-bottle pH should bring its hint: %s" % GameState.pucker_state)
 	await _go("lake_ph_" + PuckerCase.lake_value("3+7"), by_pad)
+	await _go("send", by_pad)
 	if GameState.pucker_stage != "q1" or is_instance_valid(_screen):
 		_problems.append("The right pH should end the quest and close the page: %s" % GameState.pucker_state)
 	_at("sours")
@@ -268,6 +270,76 @@ func test_the_first_stop_never_answers_a_page() -> String:
 				if GameState.pucker_stage != mark:
 					_problems.append("Pressing on at the first stop answered '%s'." % mark)
 					break)
+
+
+func test_turning_to_each_page_keeps_first_stop_safe() -> String:
+	return await _run(func() -> void:
+		for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
+			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		for way: String in ["pad", "enter", "mouse"]:
+			for mark: String in PuckerCase.MISSES:
+				_at("none")
+				_open_or_turn_to(mark)
+				var before_day: float = GameClock.elapsed_days
+				for count: int in [2, 3]:
+					for _i: int in count:
+						if way == "pad":
+							_pad(JOY_BUTTON_A)
+						elif way == "enter":
+							_key(KEY_ENTER)
+						else:
+							(_screen._stops[0] as Button).pressed.emit()
+						await _frames()
+					if GameState.pucker_stage != mark or GameState.pucker_state.has("miss") or GameClock.elapsed_days != before_day:
+						_problems.append("'%s' by %s (%d presses) changed %s." % [mark, way, count, GameState.pucker_state])
+						break)
+
+
+func _open_or_turn_to(mark: String) -> void:
+	_at("fished")
+	_open()
+	_at(mark)
+	GameState.pucker_changed.emit()
+
+
+func test_quests_three_and_four_pages_by_pad() -> String:
+	return await _run(_playing_q34.bind(true))
+
+
+func test_quests_three_and_four_pages_by_keyboard() -> String:
+	return await _run(_playing_q34.bind(false))
+
+
+func _playing_q34(by_pad: bool) -> void:
+	for id: String in [PuckerCase.QUEST_STONE, PuckerCase.QUEST_LAKE]:
+		GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+	_at("basket")
+	_open()
+	var before: float = GameClock.elapsed_days
+	await _go("why_scale", by_pad)
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "scale" or not _shows(PuckerCase.hint("scale")) or _shows(PuckerCase.line("bench_took")):
+		_problems.append("Scale should show its hint with no word of an hour: %s" % GameState.pucker_state)
+	if GameClock.elapsed_days != before:
+		_problems.append("Scale should not move the clock.")
+	await _go("why_stone", by_pad)
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "stone" or not _shows(PuckerCase.hint("stone")) or not _shows(PuckerCase.line("bench_took")):
+		_problems.append("Stone should cost an hour and show its hint: %s" % GameState.pucker_state)
+	await _go("why_coat", by_pad)
+	await _go("send", by_pad)
+	if GameState.pucker_stage != "why" or is_instance_valid(_screen):
+		_problems.append("Coat should advance to why and close: %s" % GameState.pucker_state)
+	_at("drops")
+	_open()
+	await _go("volume_275", by_pad)
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "275" or not _shows(PuckerCase.hint("275")):
+		_problems.append("275 should bring its hint: %s" % GameState.pucker_state)
+	await _go("volume_339", by_pad)
+	await _go("send", by_pad)
+	if GameState.pucker_stage != "q4" or is_instance_valid(_screen):
+		_problems.append("339 should advance to q4 and close: %s" % GameState.pucker_state)
 
 
 func _focused_key() -> String:
@@ -440,6 +512,59 @@ func test_odiles_talk_leads_to_it() -> String:
 		await _frames()
 		if RoverController.input_blocked or not _holder.has_focus():
 			_problems.append("After both, the player should have the keys back."))
+
+
+func _talk_button(talk: ConversationUI, words: String) -> Button:
+	for stop: Button in talk._stops:
+		if stop.text == PuckerCase.line(words):
+			return stop
+	return null
+
+
+func _talk_says(talk: ConversationUI, text: String) -> bool:
+	for node: Node in talk.find_children("*", "Label", true, false):
+		if not node.is_queued_for_deletion() and PlayerText.glue(text) in (node as Label).text:
+			return true
+	return false
+
+
+## "Go home" in Odile's talk: there only while a night is wanted; one press passes it, and with
+## company she says why she won't.
+func test_odiles_talk_passes_the_night() -> String:
+	return await _run(func() -> void:
+		var held: Array = CoopSession.players.duplicate()
+		var today: int = GameClock.get_day_index()
+		for row: Array in [["q2", {}, ""], ["q2", {"weighed": today}, "home"], ["q3", {}, ""], ["drum", {}, "home"], ["drum", {}, "company"]]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(today, 15.0)
+			GameState.pucker_state = {"mark": row[0], "day": today}
+			GameState.pucker_state.merge(row[1])
+			_stand(BY_CHAIR)
+			if not ConversationUI.open_for(_holder, PuckerCase.NPC):
+				_problems.append("Odile should talk at %s." % [row])
+				return
+			var talk: ConversationUI = null
+			for node: Node in _holder.get_children():
+				if node is ConversationUI:
+					talk = node
+			await _frames(4)
+			var home: Button = _talk_button(talk, "talk_wait")
+			if (home != null) != (row[2] != ""):
+				_problems.append("%s: the way home is %s." % [row, "missing" if home == null else "offered"])
+			elif home != null:
+				if row[2] == "company":
+					CoopSession.players.assign([GameState.local_player_id, "player_2"])
+				home.pressed.emit()
+				await _frames(4)
+				CoopSession.players.assign(held)
+				var passed: bool = GameClock.get_day_index() == today + 1
+				if passed != (row[2] == "home"):
+					_problems.append("%s: the day is %d after %d." % [row, GameClock.get_day_index(), today])
+				if not is_instance_valid(talk) or not _talk_says(talk, PuckerCase.line("wait_done" if row[2] == "home" else "wait_coop")):
+					_problems.append("%s: Odile's answer doesn't show." % [row])
+				elif row[2] == "home" and _talk_button(talk, "talk_wait") != null:
+					_problems.append("%s: a second night is offered." % [row])
+			if is_instance_valid(talk):
+				talk.free())
 
 
 func test_nothing_is_cut_at_any_text_size() -> String:

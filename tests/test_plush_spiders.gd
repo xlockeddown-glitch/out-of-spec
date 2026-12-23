@@ -280,6 +280,7 @@ func test_spiders_share_what_they_are_drawn_with() -> String:
 	var c: PlushSpider = PlushSpider.make("mexican_redknee")
 	var skin: PlushSpider = PlushSpider.make("cobalt_sentinel", PlushLooks.Form.ADULT, true)
 	_root().add_child(a)
+	_root().add_child(skin)
 	a._look()
 	var why: String = ""
 	if a.build().mesh != b.build().mesh or skin.build().mesh != a.build().mesh:
@@ -293,7 +294,10 @@ func test_spiders_share_what_they_are_drawn_with() -> String:
 		why = "A spider far from the camera is drawn more than once."
 	elif skin.name != &"PlushHusk" or skin.is_processing():
 		why = "An old skin is not a still husk."
+	elif not a.is_processing():
+		why = "A live spider does not move."
 	_root().remove_child(a)
+	_root().remove_child(skin)
 	for one: PlushSpider in [a, b, c, skin]:
 		one.free()
 	return why

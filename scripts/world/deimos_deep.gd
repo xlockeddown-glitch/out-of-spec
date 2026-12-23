@@ -352,13 +352,17 @@ func _build_crates(day: int) -> void:
 		var prop := Node3D.new()
 		prop.name = "Crate_%s" % cid
 		prop.position = at
-		if kind == "lost_standard":
+		var art: Node3D = CaveProps.model("moon_crate" if kind == "lost_standard" else "moon_stock")
+		if art != null:
+			CaveProps.set_state(art, float(not locked))
+			prop.add_child(art)
+		elif kind == "lost_standard":
 			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.05, 0.72, 0.85)), Vector3(0.0, 0.36, 0.0), std_mat))
 			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.10, 0.10, 0.90)), Vector3(0.0, 0.74, 0.0), std_trim_mat))
 		else:
 			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.95, 0.78, 0.90)), Vector3(0.0, 0.39, 0.0), stock_mat))
 			prop.add_child(TunnelLook.part(TunnelLook.cylinder(0.24, 0.74), Vector3(0.68, 0.37, 0.10), std_mat))
-		if locked:
+		if locked and art == null:
 			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.08, 0.08, 0.12)), Vector3(0.0, 0.44, 0.46), band_mat))
 			prop.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.22, 0.28, 0.10)), Vector3(0.0, 0.44, 0.50), lock_mat))
 		group.add_child(prop)

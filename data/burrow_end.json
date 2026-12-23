@@ -1,7 +1,36 @@
 {
-  "_note": "[PLACEHOLDER] Burrow End (slice 507): Taddy Marrow's first letter, the lab level it waits for, and how a day's warmth sinks into her soil. Read by scripts/quest/burrow_case.gd. All words and numbers here are [PLACEHOLDER].",
+  "_note": "[PLACEHOLDER] Burrow End (slice 507): Taddy Marrow's letters, the lab level the first waits for, what her door and her room say (slice 510), and how a day's warmth sinks into her soil. Read by scripts/quest/burrow_case.gd. All words and numbers here are [PLACEHOLDER].",
   "letter_lab_level": 20,
   "letter": "TADDY MARROW: You don't know me. When your clutch hatched, some of the little ones came to me. All well. All eating. I have your card in a frame. The path to my door isn't fit to walk yet, so please don't come looking. I'll write again when the lamp is lit. T. Marrow, Burrow End. P.S. I whisper. It doesn't show in a letter.",
+  "lamp": "TADDY MARROW: The lamp is lit. Come softly. T. Marrow",
+  "settle_phone": "COLONY WORKS: Burrow End, east of your farm, has its ground back. Holes there were filled in, and what you had built there is back in your stock.",
+  "map_label": "BURROW END",
+  "sign_door": "BURROW END",
+  "sign_door_small": "T. Marrow. Please don't knock.",
+  "verb": "Go in",
+  "not_yet": "Not yet. The lamp is out.",
+  "not_host": "Only the farm's host can open this door.",
+  "players_only": "Burrow End is for people. The machines wait outside.",
+  "on_foot": "Get out and walk. Wheels shake the ground here.",
+  "too_far": "Walk up to the door first.",
+  "bad_job": "Nothing like that is done here.",
+  "stations": {
+    "bays": "Look at the beds",
+    "cards": "Look at the cards",
+    "bench": "Look at the potting bench",
+    "stove": "Look at the stove",
+    "chairs": "Look at the chairs",
+    "sign": "Read the sign"
+  },
+  "says": {
+    "bays": "Deep, damp soil. Nobody is home yet.",
+    "cards": "Your card, in its frame. The glass has been wiped today.",
+    "cards_kinds": "Your card, in its frame. Under it, in small neat letters: %s.",
+    "bench": "Pots, a trowel and a bag of bark. Everything has its own place.",
+    "stove": "A small stove, turned low. It ticks as it warms.",
+    "chairs": "Two chairs. One is worn. The other looks new.",
+    "sign": "WALK SOFTLY. THEY LISTEN WITH THEIR FEET. NEVER TAP THE GLASS."
+  },
   "soil": {
     "_note": "diffusivity_m2_s: how fast warmth spreads in damp soil. day_s: a Mars day. swing_c: how far each way the air in the house goes from its middle temperature.",
     "diffusivity_m2_s": 5.0e-7,

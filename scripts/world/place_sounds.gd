@@ -58,6 +58,9 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	OlympusCrawl.ID: &"draught",
 	PolarCrawl.ID: &"snow",
 	AquiferCrawl.ID: &"drips",
+	"elevator_lobby": &"hum", "elevator_car": &"hum", "elevator_f1": &"hum", "elevator_f2": &"hum",
+	"elevator_f3": &"hum", "elevator_f4": &"hum", "elevator_f5": &"hum", "elevator_top": &"hum",
+	BurrowEnd.ID: &"hum",
 }
 ## What is left of a background at a zone's hub. It swells to all of it at DEEPEST.
 const HUB_SHARE: float = 0.6

@@ -32,12 +32,12 @@ func _edges(line: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## Every solid of the seven places and of the ruin a track goes by, as its four corners from above.
+## Every solid of the eight places and of the ruin a track goes by, as its four corners from above.
 func _solids() -> Dictionary[String, PackedVector2Array]:
 	var out: Dictionary[String, PackedVector2Array] = {}
 	var well: WellSite = WellSite.build()
 	well.refresh({ "stage": "set", "site": [WELL_AT.x, WELL_AT.y], "pipes": 0, "depth": 0, "dial": 0.0, "tries": 0, "last": "" })
-	for site: Node3D in [ClaimPatch.build(), GroundfallCamp.build(), BShiftHatch.build(), SticksBridge.build(), QuietHouseDoor.build(), QuillShip.build(), well]:
+	for site: Node3D in [ClaimPatch.build(), GroundfallCamp.build(), BShiftHatch.build(), SticksBridge.build(), QuietHouseDoor.build(), QuillShip.build(), BurrowEndDoor.build(), well]:
 		for node: Node in site.find_children("*", "CollisionShape3D", true, false):
 			var shape := (node as CollisionShape3D).shape as BoxShape3D
 			if shape == null:

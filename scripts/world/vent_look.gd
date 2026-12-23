@@ -49,7 +49,7 @@ static func equipment(root: Node3D, area: WalkArea) -> void:
 		root.add_child(TunnelLook.warning("VENT BLAST", middle + LABEL_UP, WARN))
 	for cell: Vector2i in area.air_refills:
 		var at: Vector3 = area.cell_to_world(cell)
-		root.add_child(TunnelLook.part(TunnelLook.box(TANK_SIZE), at + Vector3.UP * TANK_SIZE.y / 2.0, TunnelLook.flat_mat(TANK)))
+		root.add_child(CaveProps.build("air_tank", at, TANK_SIZE, TANK))
 		root.add_child(TunnelLook.label("AIR REFILL", at + LABEL_UP, TANK))
 	for piece: Dictionary in area.pieces:
 		var at: Vector3 = area.cell_to_world(piece.cell)
@@ -57,5 +57,5 @@ static func equipment(root: Node3D, area: WalkArea) -> void:
 			"thin_air":
 				root.add_child(TunnelLook.warning("THIN AIR", at + LABEL_UP, THIN.lightened(0.4)))
 			"map":
-				root.add_child(TunnelLook.part(TunnelLook.box(SCREEN_SIZE), at + Vector3.UP * SCREEN_SIZE.y / 2.0, TunnelLook.flat_mat(TERMINAL)))
+				root.add_child(CaveProps.build("map_terminal", at, SCREEN_SIZE, TERMINAL))
 				root.add_child(TunnelLook.label("MAP TERMINAL", at + LABEL_UP, TERMINAL))

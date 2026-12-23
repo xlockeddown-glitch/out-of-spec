@@ -320,8 +320,62 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `pucker_umbrella.glb` | A beach umbrella with a mat and a towel, in three color sets, open or folded (slice 491) | Built by `tools/voxgen/prop491_pucker.py` on `prop491_kit.py`; 7,650 triangles in 15 surfaces. One set shows at a time, about 3,100 triangles. `PuckerProps.make("umbrella")` shows it. |
 | `pucker_float_ring.glb` | A yellow and white swimming ring with coral bands (slice 491) | Built by `tools/voxgen/prop491_pucker.py` on `prop491_kit.py`; 2,998 triangles in 3 surfaces. `PuckerProps.make("float_ring")` shows it. |
 | `pucker_bathing_cap.glb` | A white bathing cap of rubber petals with a coral flower (slice 491) | Built by `tools/voxgen/prop491_pucker.py` on `prop491_kit.py`; 7,442 triangles in 2 surfaces. Its origin is the crown of the head. `PuckerProps.make("bathing_cap")` shows it. |
+| `elevator_door.glb` | The canyon door of the elevator: two brass leaves under a sea-green half sun, in an arch of canyon rock (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 10,012 triangles in 10 surfaces. `open` slides the leaves and the card goes with the right one. `Words` hangs on the card, `Step` is where a visitor stands. `ElevatorProps.make("door")` shows it. |
+| `elevator_car.glb` | The car as a room of 6 by 6 m: plum and brass, checked tiles, a folding gate; no south wall and a low east one (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 13,740 triangles in 7 surfaces. `gate` folds the gate. Nine markers say where the lever, bell, keys, port, gauge, barometer, stool, Merritt and the words go. `ElevatorProps.make("car")` shows it. |
+| `elevator_shaft.glb` | The rock the car goes past: three courses that the game stacks and tints, and a landing in five slices (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 6,785 triangles in 22 surfaces. `height` slides it, in meters of the canyon. `ElevatorProps.make("shaft")` shows it. |
+| `elevator_lever.glb` | The car's lever on its plum stand; five notches are dull from use, the sixth is polished (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 4,186 triangles in 5 surfaces. `notch` turns the arm. `ElevatorProps.make("lever")` shows it. |
+| `elevator_bell.glb` | The car's bell with its hammer on a plum board (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 2,834 triangles in 5 surfaces. `lift` draws the hammer back, `strike` lets it go. `ElevatorProps.make("bell")` shows it. |
+| `elevator_key_board.glb` | Six hooks: five keys with tags in the floors' colors, and a duster hung just so (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 4,617 triangles in 3 surfaces. `Keys` of the car is its place. `ElevatorProps.make("key_board")` shows it. |
+| `elevator_drum_house.glb` | The winding drum on its frame, its cable, motor and notice board (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 12,266 triangles in 7 surfaces. `turn` winds the drum and the wheel above it. `Card` and `TagBoard` are on the board. `ElevatorProps.make("drum_house")` shows it. |
+| `elevator_tag_board.glb` | The shaft drawn as a board with five hooks for tags (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 2,084 triangles in 4 surfaces. `Tag1` is the lowest hook. `ElevatorProps.make("tag_board")` shows it. |
+| `elevator_weight_rack.glb` | The counterweight's rack, and one iron plate (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 2,078 triangles in 5 surfaces. `plates` stacks 0 to 40. `ElevatorProps.make("weight_rack")` shows it. |
+| `elevator_recorder.glb` | A weather recorder: a paper drum, bellows and a long pen under glass (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 5,284 triangles in 7 surfaces. `run` turns the drum. `Tape` is on the paper. `ElevatorProps.make("recorder")` shows it. |
+| `elevator_barometer.glb` | A hand barometer hung by its ring; scuffs and a plaster for its twin (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 3,594 triangles in 7 surfaces. `second` shows the twin. `ElevatorProps.make("barometer")` shows it. |
+| `elevator_tubes.glb` | Five speaking tubes on one board, a plug for each in its floor's color (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 6,008 triangles in 3 surfaces. `Mouth1` to `Mouth5`. `ElevatorProps.make("tubes")` shows it. |
+| `elevator_port.glb` | The weather port: a brass tap with a red wheel (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 2,362 triangles in 3 surfaces. `Tap` is its mouth. `ElevatorProps.make("port")` shows it. |
+| `elevator_gauge.glb` | A round pressure gauge (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 2,600 triangles in 5 surfaces. `needle` turns the needle. `ElevatorProps.make("gauge")` shows it. |
+| `elevator_plate.glb` | A floor's plate, empty (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 2,322 triangles in 2 surfaces. The game writes on `Words`. `ElevatorProps.make("plate")` shows it. |
+| `elevator_call_button.glb` | The call button with its lamp (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 1,453 triangles in 4 surfaces. `lamp` lights it. `ElevatorProps.make("call_button")` shows it. |
+| `elevator_landing.glb` | The elevator's door on a floor: a plum arch, brass columns, a half sun of glass (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 7,947 triangles in 11 surfaces. `open` slides the leaves. `ElevatorProps.make("landing")` shows it. |
+| `elevator_stairs_door.glb` | The door of the service stairs, with an empty board (slice 541a) | Built by `tools/voxgen/prop541a_elevator.py` on `prop541a_kit.py`; 2,389 triangles in 4 surfaces. The game writes on `Words`. `ElevatorProps.make("stairs_door")` shows it. |
+| `elevator_aerial.glb` | The aerial: a brass tower with a hand wheel (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 6,008 triangles in 4 surfaces. `ElevatorFloorProps.make("aerial")` shows it. |
+| `elevator_armchair.glb` | A plum armchair (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 3,622 triangles in 3 surfaces. `ElevatorFloorProps.make("armchair")` shows it. |
+| `elevator_bean_wall.glb` | Beans climbing a trellis from a long box (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 6,572 triangles in 3 surfaces. `ElevatorFloorProps.make("bean_wall")` shows it. |
+| `elevator_bed.glb` | The bed with a striped quilt (slice 541b) | Built by `tools/voxgen/prop541b_top.py` on `prop541b_kit.py`; 5,149 triangles in 3 surfaces. `ElevatorFloorProps.make("bed")` shows it. |
+| `elevator_bell_case.glb` | Mrs. Bell's glass case with a lamp in its lid (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 5,306 triangles in 10 surfaces. `dim` and `lid` work it; `Soil` is the clear space inside. `ElevatorFloorProps.make("bell_case")` shows it. |
+| `elevator_cups.glb` | A round table with cups for two (slice 541b) | Built by `tools/voxgen/prop541b_top.py` on `prop541b_kit.py`; 2,936 triangles in 3 surfaces. `ElevatorFloorProps.make("cups")` shows it. |
+| `elevator_f1.glb` | The allotment floor's own things: straw rug, pots, hose, soil (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 6,854 triangles in 4 surfaces. `ElevatorFloorProps.make("f1")` shows it. |
+| `elevator_f2.glb` | The hotel floor's own things: rugs, plants, table, laundry (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 6,926 triangles in 5 surfaces. `ElevatorFloorProps.make("f2")` shows it. |
+| `elevator_f3.glb` | The luggage floor's own things: stacked trunks, scales, barrow, runner (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 7,401 triangles in 3 surfaces. `ElevatorFloorProps.make("f3")` shows it. |
+| `elevator_f4.glb` | The band floor's own things: rug, drum, bench, quilted wall (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 7,080 triangles in 4 surfaces. `ElevatorFloorProps.make("f4")` shows it. |
+| `elevator_f5.glb` | The radio floor's own things: star chart, cable, stool, crate (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 6,248 triangles in 4 surfaces. `ElevatorFloorProps.make("f5")` shows it. |
+| `elevator_front_desk.glb` | The curved front desk with lamp, bell and book (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 6,653 triangles in 5 surfaces. `Aurelia`, `Leopold` and `Book` mark places. `ElevatorFloorProps.make("front_desk")` shows it. |
+| `elevator_headphones.glb` | A pair of headphones (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 2,956 triangles in 4 surfaces. `ElevatorFloorProps.make("headphones")` shows it. |
+| `elevator_hotel_sign.glb` | The hotel's sign with bulbs, its board empty (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 3,400 triangles in 3 surfaces. The game writes on `Words`. `ElevatorFloorProps.make("hotel_sign")` shows it. |
+| `elevator_hotel_window.glb` | The hotel's bay window with a striped awning, over a canyon (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 5,150 triangles in 5 surfaces. `ElevatorFloorProps.make("hotel_window")` shows it. |
+| `elevator_instrument_cases.glb` | A double bass, a trombone and a fiddle in their cases, hats on top (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 4,212 triangles in 3 surfaces. `ElevatorFloorProps.make("instrument_cases")` shows it. |
+| `elevator_kettle.glb` | The kettle on its small stove (slice 541b) | Built by `tools/voxgen/prop541b_top.py` on `prop541b_kit.py`; 5,974 triangles in 6 surfaces. `steam` boils it. `ElevatorFloorProps.make("kettle")` shows it. |
+| `elevator_key_cabinet.glb` | The cabinet of room keys (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 3,843 triangles in 4 surfaces. `ElevatorFloorProps.make("key_cabinet")` shows it. |
+| `elevator_lamp.glb` | The standing lamp (slice 541b) | Built by `tools/voxgen/prop541b_top.py` on `prop541b_kit.py`; 1,946 triangles in 3 surfaces. `lit` lights it. `ElevatorFloorProps.make("lamp")` shows it. |
+| `elevator_love_seat.glb` | The blue seat for two, with a blanket (slice 541b) | Built by `tools/voxgen/prop541b_top.py` on `prop541b_kit.py`; 4,880 triangles in 3 surfaces. `ElevatorFloorProps.make("love_seat")` shows it. |
+| `elevator_luggage_desk.glb` | The counter of small drawers (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 3,880 triangles in 4 surfaces. `Case` and `Jar` mark places. `ElevatorFloorProps.make("luggage_desk")` shows it. |
+| `elevator_music_stands.glb` | Three music stands and stools (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 5,232 triangles in 4 surfaces. `ElevatorFloorProps.make("music_stands")` shows it. |
+| `elevator_padded_door.glb` | The band room's padded double door, light under it (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 7,432 triangles in 5 surfaces. `lights` dims it. `ElevatorFloorProps.make("padded_door")` shows it. |
+| `elevator_planter.glb` | A planter of cabbages and leeks (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 4,280 triangles in 2 surfaces. `ElevatorFloorProps.make("planter")` shows it. |
+| `elevator_radio_bench.glb` | A bench of four radios (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 7,560 triangles in 5 surfaces. `Headphones` marks their place. `ElevatorFloorProps.make("radio_bench")` shows it. |
+| `elevator_seed_trays.glb` | Two steps of seed trays under a row of green lamps (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 7,762 triangles in 5 surfaces. `lights` dims them. `ElevatorFloorProps.make("seed_trays")` shows it. |
+| `elevator_sunrise_window.glb` | The great window over Mars, with a sill to sit on (slice 541b) | Built by `tools/voxgen/prop541b_top.py` on `prop541b_kit.py`; 5,373 triangles in 7 surfaces. `sky` goes from night to the blue sunrise. `ElevatorFloorProps.make("sunrise_window")` shows it. |
+| `elevator_tips_jar.glb` | The tips jar, its label empty (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 3,084 triangles in 4 surfaces. The game writes on `Words`. `ElevatorFloorProps.make("tips_jar")` shows it. |
+| `elevator_top.glb` | Constance's room's own things: rugs, book shelf, coat hooks, bedside table (slice 541b) | Built by `tools/voxgen/prop541b_top.py` on `prop541b_kit.py`; 7,944 triangles in 4 surfaces. `ElevatorFloorProps.make("top")` shows it. |
+| `elevator_towel_shelf.glb` | Shelves of folded towels (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 5,388 triangles in 3 surfaces. `ElevatorFloorProps.make("towel_shelf")` shows it. |
+| `elevator_trunk_wall.glb` | A wall of left trunks in every color (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 10,128 triangles in 2 surfaces. `ElevatorFloorProps.make("trunk_wall")` shows it. |
+| `elevator_wall_lamp.glb` | A small round wall lamp, on every floor (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 532 triangles in 2 surfaces. `ElevatorFloorProps.make("wall_lamp")` shows it. |
+| `elevator_watering_can.glb` | A green watering can (slice 541b) | Built by `tools/voxgen/prop541b_floors.py` on `prop541b_kit.py`; 2,728 triangles in 3 surfaces. `ElevatorFloorProps.make("watering_can")` shows it. |
 | `cast_fizz.glb` | Fizz of Hullabaloo in the cute look (slice 433): ginger quiff, checked jacket, bow tie, catalogue apron | Built by `tools/voxgen/cast433_fizz.py` with `cast464_kit.py`; 29,928 triangles in 49 surfaces. The box on his palm is `arm_r__StarredBox`. |
 | `cast_pru.glb` | Pru Glossop of Hullabaloo in the cute look (slice 496): dark waves, two pencils, magenta scarf, sage jumpsuit, an armful of rolled posters | Built by `tools/voxgen/cast496_pru.py` with `cast_sculpt.py`; 29,857 triangles in 26 surfaces. The wooden ruler on her back is `torso__Kerning`, the posters are `torso__Posters`. |
+| `cast_merritt.glb` | Merritt Upshaw in the cute look (slice 540): gray bob, plum uniform with brass buttons and cream piping, white gloves folded at the waist | Built by `tools/voxgen/cast540_merritt.py` with `cast_sculpt.py`; 29,988 triangles in 20 surfaces. The crooked pillbox cap is `head__PillboxCap`. |
+| `cast_aurelia.glb` | Aurelia Penhallow in the cute look (slice 540): silver curls, reading glasses on a chain, mustard velvet jacket, both arms round her guest book | Built by `tools/voxgen/cast540_aurelia.py` with `cast_sculpt.py`; 29,960 triangles in 23 surfaces. The book is `torso__GuestBook`. |
+| `cast_leopold.glb` | Leopold Penhallow in the cute look (slice 540): bald, white moustache, patched apron, slippers, one towel too many | Built by `tools/voxgen/cast540_leopold.py` with `cast_sculpt.py`; 29,996 triangles in 18 surfaces. The stack is `torso__Towels`. |
 | `cast_otto.glb` | Otto of Hullabaloo in the cute look (slice 433): silver bun, round glasses, lab coat, notebook | Built by `tools/voxgen/cast433_otto.py` with `cast464_kit.py`; 29,952 triangles in 43 surfaces. The thermometer in her hand is `arm_r__Thermometer`. |
 | `robot_water.glb` | The farm's first Trellis: a watering can on wheels, growing its own tomatoes | Built by `tools/voxgen/robot494_water.py` on `robot494_kit.py` (slice 494), cute look only, in `assets/voxels_cute/`; 29,045 triangles in 10 surfaces. In meters, origin on the ground, facing −Z. Read by `RobotArt`. |
 | `robot_spool.glb` | The second: a bobbin on casters, in a scarf of its own thread | Built by `tools/voxgen/robot494_spool.py` on `robot494_kit.py` (slice 494), cute look only, in `assets/voxels_cute/`; 29,751 triangles in 10 surfaces. In meters, origin on the ground, facing −Z. Read by `RobotArt`. |
@@ -367,5 +421,69 @@ Furniture for the dome in the cute look, in `assets/voxels_cute/`, in meters, fr
 | `prop_sentinel_crib.glb` | The Cobalt Sentinel's tank | 7,950; built by `prop501_dome.py` (slice 501), as are the next two. The slot is stretched, so the model is pressed to match. Its brass socket holds the status light. Four parts (`body`, `bed`, `back`, `glass`): the close view fades only the glass and its frame. |
 | `prop_silk_winder.glb` | The hand-crank silk reel on the long bench | 2,792. |
 | `prop_mister_kit.glb` | The mister and the feeding tongs on their tray | 2,758. |
+| `voxels_cute/tadah_homes.glb` | Ta-Dah: five houses (a tall one in teal and in mustard, a dome in magenta and in teal, a twin one in plum) (`tools/voxgen/cute505_tadah.py`) | 36,151. |
+| `voxels_cute/tadah_gantry.glb` | Ta-Dah: the tower and its horn (`tools/voxgen/cute505_tadah.py`) | 12,422. |
+| `voxels_cute/tadah_stall.glb` | Ta-Dah: the market stall (`tools/voxgen/cute505_tadah.py`) | 8,391. |
+| `voxels_cute/tadah_signs.glb` | Ta-Dah: four billboards and three small signs, without words (`tools/voxgen/cute505_tadah.py`) | 15,862. |
+| `voxels_cute/tadah_yard.glb` | Ta-Dah: two parasols with seats and three stacks of crates (`tools/voxgen/cute505_tadah.py`) | 10,462. |
+| `voxels_cute/tadah_heap.glb` | Ta-Dah: Returns Mountain (`tools/voxgen/cute505_tadah.py`) | 7,111. |
+| `voxels_cute/tadah_wall.glb` | Ta-Dah: the wall's blocks, posts and ribs, and the lamp (`tools/voxgen/cute505_tadah.py`) | 4,407. |
+| `voxels_cute/tadah_ground.glb` | Ta-Dah: paving, plaza, stepping stones, craterlets, pebbles and tufts (`tools/voxgen/cute505_tadah.py`) | 6,777. |
+| `voxels_cute/tadah_rocks.glb` | Ta-Dah: rocks outside the wall and on the rim (`tools/voxgen/cute505_tadah.py`) | 1,799. |
+| `voxels_cute/tadah_house.glb` | Ta-Dah: what goes round the field house (`tools/voxgen/cute505_tadah.py`) | 5,965. |
+| `cast_posy_brimble.glb` | Posy Brimble, the seller at The Ice Point: grey bun under a mint knitted beanie, white pinafore over a rust jumper, straws in the pocket, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 23,336 triangles in 23 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its stand-in seller. |
+| `cast_odalys.glb` | Odalys in the dome: lab coat with the sleeves rolled up over her striped dispatch jersey, headset round her neck, clipboard in one hand, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 25,852 triangles in 22 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its walking figure. |
+| `cast_cust_elder_a.glb` | An old man who waits at the truck: checked cap, red cardigan, stick, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 21,046 triangles in 22 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_elder_b.glb` | An old woman who waits at the truck: white curls, violet cardigan, stick, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 23,344 triangles in 24 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_parent_a.glb` | A mother with a red pram: dungarees and a striped top, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 29,120 triangles in 26 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_parent_b.glb` | A father with a blue pram: dungarees and a yellow jumper, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 26,170 triangles in 25 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_hauler_a.glb` | A hauler with a beard, an orange work vest and a cup, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 22,248 triangles in 21 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_hauler_b.glb` | A hauler with a dotted kerchief, a yellow-green work vest and a cup, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 23,888 triangles in 23 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_teen_a.glb` | A teenager with two hair puffs, headphones and a hoodie, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 22,166 triangles in 24 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_teen_b.glb` | A teenager with teal hair, a cap, a yellow hoodie and a cup, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 21,768 triangles in 22 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_clerk_a.glb` | A clerk in a sand-coloured coat, headscarf and shoulder bag, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 23,746 triangles in 23 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cast_cust_clerk_b.glb` | A clerk in a plum coat with round glasses and a yellow scarf, in the cute look (slice 503) | Built by `tools/voxgen/cute503_truck_people.py` with `cast_sculpt.py`; 23,268 triangles in 22 surfaces. Lives in `assets/voxels_cute/`; the plain look keeps its boxes. |
+| `cave_cache_a.glb` | A cache: a painted strongbox | 2,560. |
+| `cave_cache_b.glb` | A cache: a violet chest | 3,060. |
+| `cave_cache_c.glb` | A cache: a field trunk | 2,850. |
+| `cave_lever.glb` | A lever on its post; the handle goes down when pulled | 2,045. |
+| `cave_fan_badge.glb` | The fan sign on a fan's lever | 1,180. |
+| `cave_valve.glb` | A valve wheel on a pipe stand | 3,560. |
+| `cave_plate.glb` | A pressure plate; clips hold it down once used | 2,616. |
+| `cave_switch.glb` | One of a pair of plunger switches | 1,868. |
+| `cave_breaker.glb` | A breaker box; the arm goes up when thrown | 3,058. |
+| `cave_keypad.glb` | A keypad on a post; dashes, then a tick | 2,320. |
+| `cave_jack.glb` | The jack that heaves a bulkhead | 3,292. |
+| `cave_log.glb` | A log on a reading stand, shut once read | 2,028. |
+| `cave_ladder.glb` | A ladder | 3,164. |
+| `cave_air_tank.glb` | An air refill | 3,544. |
+| `cave_map_terminal.glb` | The vent maze's map terminal | 2,624. |
+| `cave_heater.glb` | A small heater | 2,612. |
+| `cave_beam_lamp.glb` | The lamp that throws a light beam | 2,920. |
+| `cave_mirror.glb` | A mirror that turns | 2,389. |
+| `cave_receiver.glb` | What a light beam has to reach | 3,408. |
+| `cave_drop_ladder.glb` | A ladder folded up over its hatch | 3,452. |
+| `cave_rungs.glb` | The ladder over one cell of ledge | 4,196. |
+| `cave_winch.glb` | A winch with a crank | 3,400. |
+| `cave_bridge.glb` | A piece of plank bridge | 2,892. |
+| `cave_sled.glb` | A sled to push | 3,010. |
+| `cave_sled_pad.glb` | Its rail and its pad | 2,332. |
+| `cave_door.glb` | A bulkhead door, and its frost | 5,676. |
+| `cave_crate_a.glb` | A scenery crate | 2,884. |
+| `cave_crate_b.glb` | A scenery crate | 3,220. |
+| `cave_crate_c.glb` | A scenery crate | 2,052. |
+| `cave_console.glb` | A dead console | 3,558. |
+| `cave_rubble.glb` | A heap of rubble | 1,424. |
+| `cave_bunk.glb` | A bunk | 2,788. |
+| `cave_bench.glb` | A workbench | 2,480. |
+| `cave_planter.glb` | A dry planter | 4,692. |
+| `cave_prop_crate.glb` | The mine's prop crate | 3,613. |
+| `cave_dead_lamp.glb` | A dead mine lamp | 2,920. |
+| `cave_pump_crate.glb` | The aquifer's pump | 4,696. |
+| `cave_seal_valve.glb` | The aquifer's seal valve | 3,376. |
+| `cave_heater_crate.glb` | The ice caves' crate of heaters | 5,368. |
+| `cave_moon_crate.glb` | A lost crate on Deimos and its lock | 2,664. |
+| `cave_moon_stock.glb` | A stock crate on Deimos and its lock | 2,628. |
+| `cave_moon_cache.glb` | The locked cache on Deimos, shut and open | 5,916. |
 
 `dome_room.glb` in the cute folder has the voxel airlock as a part of its own (`airlock`), so the modelled one can take its place.

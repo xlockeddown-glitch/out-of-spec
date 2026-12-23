@@ -293,6 +293,10 @@ func test_every_wrong_answer_in_the_data_can_be_saved() -> String:
 			var wrong: int = 0
 			for value: String in answers:
 				var gs: State = _at(mark)
+				# The later pages belong to quests this farm's level doesn't open yet.
+				var quest: String = PuckerCase._quest_at(mark)
+				if not quest in [UP, TEN]:
+					gs.quest_state[quest] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 				var why: String = _do(gs, view.send.job, value)
 				if why != "":
 					return "%s '%s' is on the page and was refused: %s" % [view.send.job, value, why]
@@ -562,7 +566,7 @@ func test_the_pages_give_nothing_away() -> String:
 		if now != ["3", "7", "10"].map(func(id: String) -> String: return "%.2f" % _set_by(_reads(id), "3", "7")):
 			return "The set meter reads the bottles as %s." % [now]
 		for mark: String in PuckerCase.ORDER:
-			if (PuckerCase.view({"mark": mark, "day": 1})["page"] != "") != (mark in ["fished", "set", "sours"]):
+			if (PuckerCase.view({"mark": mark, "day": 1})["page"] != "") != (mark in ["fished", "set", "sours", "basket", "drops"]):
 				return "The bench has the wrong page at %s." % mark
 		return "" if (PuckerCase.view({"mark": "sours", "day": 1})["jars"] as Array).filter(func(jar: Dictionary) -> bool: return jar["mark"] != "").size() == 3 else "The three streams are not on the jars.")
 

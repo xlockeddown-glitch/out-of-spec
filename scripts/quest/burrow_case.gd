@@ -2,17 +2,32 @@ class_name BurrowCase
 extends RefCounted
 ## Burrow End's rules (slice 507): Taddy Marrow, a keeper some of the farm's slings go to.
 ## One saved dictionary on the farm (`burrow_end_state`: { stage, day, hatched, sold }): which kinds
-## have hatched here, how many slings were sold, and whether her letter has come. Only the host writes it.
+## have hatched here, how many slings were sold, and how far the farm has come with her: her letter, her
+## lamp lit, the first visit (slice 510). Only the host writes it.
 ## Below that, how a day's warmth sinks into soil, as pure sums.
 
 const TABLE: StringName = &"burrow_end"
-## The stage order, never renamed. New ones go at the end.
-const ORDER: Array[String] = ["none", "letter"]
+## The stage order, never renamed. New ones go at the end. From "met" on, each one also goes into the "is"
+## of burrow_end_lamp's step in data/quests.json, or a farm past it could never finish that quest.
+const ORDER: Array[String] = ["none", "letter", "open", "met"]
 const KEYS: Array[String] = ["stage", "day", "hatched", "sold"]
 ## What a save may hold. Here and not in the data, so that a data change never refuses a save.
 const MAX_DAY: int = 1000000
 const MAX_SOLD: int = 1000000
 const MAX_KINDS: int = 64
+const QUEST: String = "burrow_end_lamp"
+## The site (slice 510), in farm metres: x east, z south. The house lies east to west, its door in the
+## west end, and all ground within CLEAR_M of the middle is kept free. The ground gets steeper to the
+## north and the rim starts in the east; old land with its ore lies west of x 78, and
+## the survey's fifth pin stands at (96, 84). [PLACEHOLDER] spots.
+const CENTER := Vector2(90, 72)
+const HOUSE_HALF := Vector2(8, 5)
+const CLEAR_M: float = 10.0
+## Where a player uses the door, and where they stand after coming out. The second is on the path, a
+## rover's half width from the wall.
+const HATCH_AT := CENTER + Vector2(-8.9, 0)
+const DOOR_AT := CENTER + Vector2(-10.2, 0)
+const REACH_M: float = 3.5
 
 
 static func line(key: String) -> String:
@@ -69,16 +84,82 @@ static func _add_kind(farm: Node, species_id: String) -> bool:
 	return true
 
 
-## Host, each morning: the letter, once.
+## Host, each morning: the letter once, and on a later morning the lamp. At most one step a day.
 static func dawn(farm: Node, day: int) -> void:
-	if FarmCommands.guest or farm.burrow_end_state["stage"] != "none" or (farm.burrow_end_state["hatched"] as Array).is_empty():
+	if FarmCommands.guest:
 		return
-	if farm.lab_level() < int(DataManager.get_number(TABLE, "letter_lab_level", 20.0)):
-		return
-	farm.burrow_end_state["stage"] = "letter"
-	farm.burrow_end_state["day"] = day
-	farm.post_phone(line("letter"))
+	match str(farm.burrow_end_state["stage"]):
+		"none":
+			if (farm.burrow_end_state["hatched"] as Array).is_empty() or farm.lab_level() < int(DataManager.get_number(TABLE, "letter_lab_level", 20.0)):
+				return
+			_move_on(farm, "letter", day)
+			farm.post_phone(line("letter"))
+		"letter":
+			if day <= int(farm.burrow_end_state["day"]):
+				return
+			_move_on(farm, "open", day)
+			farm.post_phone(line("lamp"))
+		_:
+			return
 	farm.burrow_end_changed.emit()
+
+
+static func _move_on(farm: Node, stage: String, day: int) -> void:
+	farm.burrow_end_state["stage"] = stage
+	farm.burrow_end_state["day"] = day
+
+
+# --- The door ------------------------------------------------------------------------
+
+## True once the lamp is lit.
+static func is_open(farm: Node) -> bool:
+	return ORDER.find(farm.burrow_end_stage) >= ORDER.find("open")
+
+
+## "" when `who` stands on foot at the door, lit or dark. Guests ask this for their own screen.
+static func reach_problem(farm: Node, who: String) -> String:
+	var foot: Vector2 = ClaimCase.foot_of(farm, who)
+	if not foot.is_finite():
+		return line("on_foot")
+	return "" if foot.distance_to(HATCH_AT) <= REACH_M else line("too_far")
+
+
+static func _guard(farm: Node, who: String) -> String:
+	if FarmCommands.guest:
+		return line("not_host")
+	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
+		return line("players_only")
+	var why: String = reach_problem(farm, who)
+	return line("not_yet") if why == "" and not is_open(farm) else why
+
+
+## Host: "enter" is the one job. Everyone goes in as often as they like, so a repeated or late request
+## gets a new pass like the first. Only the first visit of all changes the farm.
+static func do_step(farm: Node, who: String, job: String) -> Dictionary:
+	var why: String = _guard(farm, who)
+	if why == "" and job != "enter":
+		why = line("bad_job")
+	if why != "":
+		return { "ok": false, "line": why }
+	farm._walkers().open_burrow_door(who)
+	if farm.burrow_end_stage == "open":
+		_move_on(farm, "met", GameClock.get_day_index())
+		farm.burrow_end_changed.emit()
+		farm.claim_quests()
+	return { "ok": true, "line": "" }
+
+
+# --- The room ------------------------------------------------------------------------
+
+## What a station says. The cards name the kinds that hatched here.
+static func station_line(farm: Node, station: String) -> String:
+	var kinds: Array = farm.burrow_end_state["hatched"]
+	if station != "cards" or kinds.is_empty():
+		return line("says/" + station)
+	var names := PackedStringArray()
+	for id: Variant in kinds:
+		names.append(Substrates.species_name(str(id)))
+	return line("says/cards_kinds") % ", ".join(names)
 
 
 # --- Warmth in soil (pure) --------------------------------------------------------------

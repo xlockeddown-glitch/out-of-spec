@@ -75,6 +75,7 @@ func start(for_player: String, of_kind: String, with_commands: Node, with_words:
 		"beds_": [], "sticks_": [SticksCase.HATCH_AT, BShift.ID],
 		"bridge_": [BridgeCase.TABLE_AT, BridgeCase.MIDDLE_AT],
 		"quiet_": [QuietCase.HATCH_AT, QuietHouse.ID],
+		"burrow_": [BurrowCase.HATCH_AT, BurrowEnd.ID],
 		"maybe_": [MaybeCase.AREA],
 		"door_": [DoorGrease.spot()],
 		"walk_in_": [], "on_behalf_": [], "second_": [], "star_": [], "ping_": [PingCase.CASE_AT], "liar_": [LiarCase.BOARD_AT], "nana_": [NanaCase.RADIO_AT], "echo_": [EchoCase.NANA_AT], "hut_": [], "credential_": [],
@@ -261,7 +262,8 @@ func in_area(area_id: String) -> bool:
 		return false
 	if not await to_farm():
 		return false
-	if area_id == BShift.ID and not SticksCase.is_open(GameState) or area_id == QuietHouse.ID and QuietCase.stage_of(GameState) == "":
+	if area_id == BShift.ID and not SticksCase.is_open(GameState) or area_id == QuietHouse.ID and QuietCase.stage_of(GameState) == "" \
+			or area_id == BurrowEnd.ID and not BurrowCase.is_open(GameState):
 		return false
 	await in_rover()
 	_stand_in(area, area.spawn_cell)

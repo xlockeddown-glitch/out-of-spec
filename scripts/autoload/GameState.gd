@@ -33,6 +33,7 @@ signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal pucker_changed  # Pucker Lake (slice 481)
 signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
+signal elevator_changed  # The Slowest Elevator (slice 530)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -659,6 +660,12 @@ var burrow_end_state: Dictionary = BurrowCase.clean()
 var burrow_end_stage: String:
 	get:
 		return str(burrow_end_state.get("stage", "none"))
+
+## The Slowest Elevator (slice 530): see ElevatorCase.
+var elevator_state: Dictionary = ElevatorCase.clean()
+var elevator_stage: String:
+	get:
+		return elevator_state["stage"]
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1832,7 +1839,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"credential_state", "credential_secret",
 	"certainty_state",
-	"downstream_state", "pucker_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1865,7 +1872,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "elevator_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -1882,7 +1889,9 @@ const NOT_SAVED: Array[String] = [
 ## The whole farm as plain data (numbers, strings, arrays, dictionaries,
 ## Vector3i, Transform3D). It is a copy: later play doesn't change it.
 func farm_to_dict() -> Dictionary:
-	return saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
+	_save_elevator_air(out["cold_since"])
+	return out
 
 
 ## farm_to_dict() of these saved variables, for FarmSync. A few others may be in it too.
@@ -2299,6 +2308,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return PuckerCase.problem(data["pucker_state"])
 	if data.has("burrow_end_state") and BurrowCase.problem(data["burrow_end_state"]) != "":
 		return BurrowCase.problem(data["burrow_end_state"])
+	if data.has("elevator_state") and ElevatorCase.problem(data["elevator_state"]) != "":
+		return ElevatorCase.problem(data["elevator_state"])
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2799,6 +2810,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	downstream_changed.emit()
 	pucker_changed.emit()
 	burrow_end_changed.emit()
+	elevator_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
@@ -5567,6 +5579,7 @@ func update_quests_on_load() -> void:
 	NanaCase.mend(self)
 	EchoCase.mend(self)
 	BurrowCase.mend(self)
+	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	HullabalooCase.notice(self)
 	_pucker_notice()
@@ -9473,6 +9486,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
 	var was_place: String = _exposure_place(player_id)
+	if place != place_of(player_id) and _walkers().has_method(&"forget_room"):
+		_walkers().forget_room(player_id)  # slice 531: no elevator stairs lead on from somewhere else
 	var dose_carried: bool = _dose_carried.erase(player_id)
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
 	_fold_moon_dose(player_id, place, depth)
@@ -9583,6 +9598,19 @@ func _track_cold(player_id: String, was_place: String) -> void:
 		_cold_kept[player_id] = [float(cold_since[player_id]), now, was_place]
 		cold_since.erase(player_id)
 		ice_changed.emit()
+
+
+## Host (slice 531): a save made in the elevator opens out in the zone, so it needs the stamp stepping
+## out now would give. In saves only: a guest's stamp in FarmSync would show air running in the elevator.
+func _save_elevator_air(stamps: Dictionary) -> void:
+	var who: String = local_player_id
+	var zone: String = place_of(who)
+	var kept: Variant = _cold_kept.get(who)
+	if FarmCommands.guest or not kept is Array or not in_elevator(who):
+		return
+	var now: float = GameClock.elapsed_days
+	if str(kept[2]) == zone and _grace_of(zone, float(kept[1]), now):
+		stamps[who] = now - maxf(float(kept[1]) - float(kept[0]), 0.0)
 
 
 ## Host, as a farm opens: the stamp the host's own player was saved with, as _cold_kept holds one
@@ -10281,8 +10309,22 @@ func _grace_of(zone: String, left: float, now: float) -> bool:
 	return ZoneExposure.within_grace(zone, left, now)
 
 
-## The pressurized belt hub pauses suit air. Claims share one air stamp.
+## Host (slice 531): `move` changes the walk area `player_id` is in; the suit clock follows, since
+## the elevator has air of its own inside a place that has none.
+func move_through_air(player_id: String, move: Callable) -> void:
+	var was_place: String = _exposure_place(player_id)
+	move.call()
+	_track_cold(player_id, was_place)
+
+
+func in_elevator(player_id: String) -> bool:
+	return ElevatorRooms.has(str((_walkers().in_area.get(player_id, {}) as Dictionary).get("area", "")))
+
+
+## The pressurized belt hub and the elevator pause suit air. Claims share one air stamp.
 func _exposure_place(player_id: String) -> String:
+	if in_elevator(player_id):
+		return ""
 	var place: String = place_of(player_id)
 	return "" if (place == BeltDepth.ZONE or place == MoonDepth.ZONE) and depth_of(player_id) == 0 else place
 
@@ -16415,6 +16457,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if BurrowEndDoor.on_footprint(at):  # slice 510
+		return BurrowEndDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -16480,6 +16524,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if BurrowEndDoor.on_footprint(at):  # slice 510
+		return BurrowEndDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -19517,6 +19563,11 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 ## One job in the Quiet House (slice 422).
 func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.do_step(self, player_id, job, step)
+
+
+## At Burrow End's door (slice 510): "enter".
+func burrow_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowCase.do_step(self, player_id, job)
 
 
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
