@@ -70,6 +70,7 @@ const DATA_FILES: Dictionary = {
 	&"downstream": "res://data/downstream.json",
 	&"pucker": "res://data/pucker.json",
 	&"burrow_end": "res://data/burrow_end.json",
+	&"elevator": "res://data/elevator.json",
 	&"old_standards": "res://data/old_standards.json",
 	&"line": "res://data/line.json",
 	&"marmalade_run": "res://data/marmalade_run.json",

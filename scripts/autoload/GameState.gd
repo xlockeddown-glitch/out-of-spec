@@ -33,6 +33,7 @@ signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal pucker_changed  # Pucker Lake (slice 481)
 signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
+signal elevator_changed  # The Slowest Elevator (slice 530)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -659,6 +660,12 @@ var burrow_end_state: Dictionary = BurrowCase.clean()
 var burrow_end_stage: String:
 	get:
 		return str(burrow_end_state.get("stage", "none"))
+
+## The Slowest Elevator (slice 530): see ElevatorCase.
+var elevator_state: Dictionary = ElevatorCase.clean()
+var elevator_stage: String:
+	get:
+		return elevator_state["stage"]
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1832,7 +1839,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"credential_state", "credential_secret",
 	"certainty_state",
-	"downstream_state", "pucker_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1865,7 +1872,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "elevator_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -2299,6 +2306,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return PuckerCase.problem(data["pucker_state"])
 	if data.has("burrow_end_state") and BurrowCase.problem(data["burrow_end_state"]) != "":
 		return BurrowCase.problem(data["burrow_end_state"])
+	if data.has("elevator_state") and ElevatorCase.problem(data["elevator_state"]) != "":
+		return ElevatorCase.problem(data["elevator_state"])
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2799,6 +2808,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	downstream_changed.emit()
 	pucker_changed.emit()
 	burrow_end_changed.emit()
+	elevator_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
@@ -5567,6 +5577,7 @@ func update_quests_on_load() -> void:
 	NanaCase.mend(self)
 	EchoCase.mend(self)
 	BurrowCase.mend(self)
+	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	HullabalooCase.notice(self)
 	_pucker_notice()
