@@ -212,12 +212,18 @@ static func ask_test(id: String, test_id: String, answer: float) -> Variant:
 
 ## Why a saved state cannot be loaded, or "". The clock may be finished before the scale.
 static func problem(raw: Variant) -> String:
-	if not raw is Dictionary or raw.size() != (3 if raw.has(LoudCase.KEY) else 2) or not raw.get("stage") is String or not raw.get("clock_done") is bool:
+	if not raw is Dictionary or raw.size() != 2 + int(raw.has(LoudCase.KEY)) + int(raw.has(KnobCase.KEY)) or not raw.get("stage") is String or not raw.get("clock_done") is bool:
 		return "has the wrong keys or types."
 	if raw.has(LoudCase.KEY):
 		if raw["stage"] != "shelved":
 			return "has the duel before the Truth Stamp."
 		var why: String = LoudCase.problem(raw[LoudCase.KEY])
+		if why != "":
+			return why
+	if raw.has(KnobCase.KEY):
+		if LoudCase.stage(raw) != "shrunk":
+			return "has the dial before the duel."
+		var why := KnobCase.problem(raw[KnobCase.KEY])
 		if why != "":
 			return why
 	var index: int = STAGES.find(raw["stage"])

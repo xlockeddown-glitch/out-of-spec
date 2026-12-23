@@ -488,6 +488,9 @@ var hullabaloo_stage: String:
 var loud_stage: String:
 	get:
 		return LoudCase.stage(hullabaloo_state)
+var knob_stage: String:
+	get:
+		return KnobCase.stage(hullabaloo_state)
 
 ## The leaflet's voucher for Hullabaloo (Hullabaloo.VOUCHERS): the farm gets one, once, and the
 ## first party that books flies on it.
@@ -1844,7 +1847,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage",
@@ -2479,6 +2482,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 	var quest_problem: String = QuestEngine.state_problem(data.get("quest_state", {}))
 	if quest_problem == "":
 		quest_problem = LoudCase.steps_problem(data.get("hullabaloo_state", {}), data.get("quest_state", {}))
+	if quest_problem == "":
+		quest_problem = KnobCase.steps_problem(data.get("hullabaloo_state", {}), data.get("quest_state", {}))
 	if quest_problem == "":
 		quest_problem = BreakfastCase.problem(data.get("breakfast_stage", ""), data.get("quest_state", {}))
 	if quest_problem == "":
@@ -12833,6 +12838,34 @@ func loud_crowd(answer: float, player_id: String = "") -> Dictionary:
 
 func loud_show(player_id: String = "") -> String:
 	return LoudCase.show_numbers(self, _player(player_id))
+
+
+func knob_start(player_id: String = "") -> String:
+	return KnobCase.start(self, _player(player_id))
+
+
+func knob_read(pos: int, player_id: String = "") -> Dictionary:
+	return KnobCase.read(self, pos, _player(player_id))
+
+
+func knob_predict(value: float, player_id: String = "") -> Dictionary:
+	return KnobCase.answer(self, "predict", value, _player(player_id))
+
+
+func knob_label(value: float, player_id: String = "") -> Dictionary:
+	return KnobCase.answer(self, "label", value, _player(player_id))
+
+
+func knob_log(pos: int, player_id: String = "") -> Dictionary:
+	return KnobCase.answer(self, "log", pos, _player(player_id))
+
+
+func knob_turn(player_id: String = "") -> Dictionary:
+	return KnobCase.turn(self, _player(player_id))
+
+
+func knob_choose(pick: String, previous: String, player_id: String = "") -> Dictionary:
+	return KnobCase.choose(self, pick, previous, _player(player_id))
 
 
 ## Host: digs one of today's finds out of Returns Mountain (CurioCase) into `player_id`'s hands,
