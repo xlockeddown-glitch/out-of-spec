@@ -62,7 +62,9 @@ func test_only_the_resident_gets_a_card_at_six_meters() -> String:
 			var card: SlamCard = hub.slam_card
 			# The walking billboard can be within hailing distance of the Field House.
 			GameSettings.mark_slam_card_seen(GameState.local_player_id, BigLoud.CARD_ID)
-			for key: String in ["Goat", "Gantry", "FieldHouse"]:
+			# Pru works beside its window. test_knob_ui.gd checks her own card.
+			GameSettings.mark_slam_card_seen(GameState.local_player_id, Hullabaloo.PRU)
+			for key: String in ["Goat","Gantry", "FieldHouse"]:
 				hub.walker.global_position = hub._spots()[key]
 				hub._process(0.0)
 				if card.visible:
