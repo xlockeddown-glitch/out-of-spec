@@ -241,9 +241,11 @@ func test_a_moved_bay_is_still_his_bay() -> String:
 		var pose: Dictionary = GameState.npc_pose(HonestyTin.BRAM)
 		var moved: float = (pose["at"] as Vector2).distance_to(bay)
 		var in_bay: bool = not HonestyTin.away(pose, GameState.npc_detour(HonestyTin.BRAM))
+		tin.refresh()
+		var shown: bool = tin.visible
 		GameState.stone_pieces.assign(held)
 		GameState.stone_changed.emit()
 		if moved <= HonestyTin.AT_BAY_M:
 			return "The test moved his stop only %.1f m." % moved
-		return "" if in_bay and not tin.visible else "He stands at his moved stop and counts as away."
+		return "" if in_bay and not shown else "He stands at his moved stop and counts as away."
 	)
