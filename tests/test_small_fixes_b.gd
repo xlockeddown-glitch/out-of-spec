@@ -101,6 +101,12 @@ func test_hush_cancels_a_pending_close() -> String:
 	sounds._watch_screens()
 	if problem == "" and (not sounds._screens.is_empty() or not sounds._gone.is_empty() or not sounds._wanted.is_empty()):
 		problem = "An empty screen frame changed the sounds."
+	# With a sound waiting there is something for that frame to change.
+	sounds._watch_screens()
+	sounds.ask(&"sell")
+	sounds._watch_screens()
+	if problem == "" and (not sounds._screens.is_empty() or not sounds._gone.is_empty() or sounds._wanted.size() != 1 or not sounds._wanted.has(&"sell")):
+		problem = "An empty screen frame changed what was waiting: %s." % [sounds._wanted.keys()]
 	sounds.free()
 	return problem
 
@@ -271,6 +277,9 @@ func test_curio_typed_signs_and_decimal_comma() -> String:
 	dial.retry()
 	checks.append(_dial_key(dial, KEY_PLUS, 0) and dial.keys[0].text == "+")
 	checks.append(_dial_key(dial, KEY_COMMA, 44) and dial.keys[dial._point].has_focus())
+	# The comma left the focus on the point, so the period starts from elsewhere.
+	dial.keys[0].grab_focus()
+	checks.append(dial.keys[0].has_focus())
 	checks.append(_dial_key(dial, KEY_PERIOD, 0) and dial.keys[dial._point].has_focus())
 	dial.free()
 	return "" if not checks.has(false) else "Curio key checks: %s" % [checks]

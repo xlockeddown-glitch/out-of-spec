@@ -95,7 +95,7 @@ func build(root: Node3D) -> void:
 				var look: Node3D = CaveProps.build("drop_ladder", Vector3.ZERO, Vector3(0.9, 0.12, 0.9), LADDER_COLOR)
 				prop.add_child(look)
 				_shown[id] = look
-				prop.add_child(TunnelLook.label("LADDER (raised)", Vector3(0.0, 1.4, 0.0), LADDER_COLOR))
+				prop.add_child(TunnelLook.label("LADDER", Vector3(0.0, 1.4, 0.0), LADDER_COLOR))
 				clicks[id] = scene._click(at, "Ladder: press %s to let it down." % Controls.prompt(&"interact"), use.bind(id), "mechanism:" + id)
 				_build_planks(root, id, piece, "rungs", LADDER_COLOR, 0.2)
 			"winch":

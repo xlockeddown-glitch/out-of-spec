@@ -264,11 +264,14 @@ func test_the_first_stop_never_answers_a_page() -> String:
 			_open()
 			if _focused_key() in ["", "send", "close"]:
 				_problems.append("'%s' should open on a choice, not '%s'." % [mark, _focused_key()])
+			# A wrong answer leaves the stage alone: it costs a miss and a day.
+			var before_miss: Variant = GameState.pucker_state.get("miss")
+			var before_day: float = GameClock.elapsed_days
 			for i: int in 3:
 				_pad(JOY_BUTTON_A)
 				await _frames()
-				if GameState.pucker_stage != mark:
-					_problems.append("Pressing on at the first stop answered '%s'." % mark)
+				if GameState.pucker_stage != mark or GameState.pucker_state.get("miss") != before_miss or GameClock.elapsed_days != before_day:
+					_problems.append("Pressing on at the first stop answered '%s': %s." % [mark, GameState.pucker_state])
 					break)
 
 
