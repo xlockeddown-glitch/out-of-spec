@@ -24,6 +24,10 @@ const DUNE_LONG_M: float = 34.0
 const BANK_M: float = 0.6
 const BANK_AT_M: float = 8.0
 const BANK_WIDE_M: float = 5.0
+## [PLACEHOLDER] The cute look's bank: its height, where it is highest and how far it runs to each side.
+const RIM_M: float = 2.5
+const RIM_AT_M: float = 7.0
+const RIM_WIDE_M: float = 6.0
 
 ## One picture and one noise for the whole run: neither changes with the world.
 static var _picture: ImageTexture
@@ -86,7 +90,26 @@ static func rise(at: Vector2, out_m: float) -> float:
 		_dunes.fractal_gain = 0.3
 	var noise: float = _dunes.get_noise_2dv(at)
 	var bank: float = maxf(0.0, 1.0 - absf(out_m - BANK_AT_M) / BANK_WIDE_M)
-	return DUNE_M * noise * smoothstep(0.0, DUNE_FROM_M, out_m) + BANK_M * smoothstep(0.0, 1.0, bank) * clampf(0.6 + 1.6 * noise, 0.0, 1.0)
+	var dunes: float = DUNE_M * noise * smoothstep(0.0, DUNE_FROM_M, out_m)
+	if CuteLook.enabled():
+		# A real bank closes the land (slice 470), never as low as the ground it closes.
+		bank = maxf(0.0, 1.0 - absf(out_m - RIM_AT_M) / RIM_WIDE_M)
+		return dunes + RIM_M * smoothstep(0.0, 1.0, bank) * clampf(0.75 + 0.9 * noise, 0.5, 1.0)
+	return dunes + BANK_M * smoothstep(0.0, 1.0, bank) * clampf(0.6 + 1.6 * noise, 0.0, 1.0)
+
+
+## `rise` as the apron draws it: straight between two of its rings.
+static func drawn_rise(at: Vector2, half_m: float) -> float:
+	var reach: float = maxf(absf(at.x), absf(at.y))
+	var out_m: float = reach - half_m
+	if out_m <= 0.0:
+		return 0.0
+	for k: int in range(1, RINGS.size()):
+		var low: float = RINGS[k - 1].x
+		var high: float = RINGS[k].x
+		if out_m <= high:
+			return lerpf(rise(at * ((half_m + low) / reach), low), rise(at * ((half_m + high) / reach), high), (out_m - low) / (high - low))
+	return rise(at, out_m)
 
 
 ## The apron's triangles for an edge of `count` points: for each corner the ring and the edge point it stands on.
