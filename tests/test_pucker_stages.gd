@@ -9,15 +9,17 @@ const BOARD: Array[String] = ["SOUR", "SOUR", "LESS SOUR", "LESS SOUR", "LESS SO
 ## What is new at each stage; everything stays but the white fluff, which is gone at the last.
 const NEW: Array[Array] = [
 	[], ["float_line"], ["blue_fan", "settling_pan"], ["reeds", "drum"], ["raft", "buoys", "cattails"],
-	["fluff", "refuge"], ["lilies", "fan"], ["flowers", "dock", "umbrellas"],
+	["fluff", "refuge"], ["lilies"], ["flowers", "dock", "umbrellas"],
 ]
 const AFLOAT: Array[String] = ["float_line", "raft", "buoy"]
 
 
-func _expected(stage: int) -> Array[String]:
+func _expected(stage: int, mark: String = "") -> Array[String]:
 	var out: Array[String] = []
 	for i: int in stage + 1:
 		out.append_array(NEW[i])
+	if stage >= 6 or mark == "door":
+		out.append("fan")
 	if stage == 7:
 		out.erase("fluff")
 	out.sort()
@@ -292,7 +294,7 @@ func test_things_stand_where_they_should() -> String:
 					continue
 				if id == "fan":
 					# Only in the doorway: 0.8 m wide, 0.6 m deep, under its 1.45 m top.
-					var room := Rect2(PuckerLook.DOORWAY_AT - Vector2(0.4, 0.6), Vector2(0.8, 0.6))
+					var room := Rect2(PuckerLook.doorway_at() - Vector2(0.4, 0.6), Vector2(0.8, 0.6))
 					var up: float = at.y - PuckerLook.on_ground(PuckerLook.HEADWALL_AT).y
 					var tall: float = 1.8 * props[i].global_basis.get_scale().y
 					if up <= 0.01 or up + tall > 1.45 or not Array(ground).all(func(corner: Vector2) -> bool: return room.has_point(corner)):
@@ -485,8 +487,11 @@ func test_a_farm_update_draws_the_refuge() -> String:
 
 
 ## "" when the headwall's door and Fan 9 are drawn as `mark` says.
-func _fan_drawn(view: PuckerLook.View, mark: String, off: bool) -> String:
-	_run(view, PuckerLook.CHANGE_S + 0.2)
+func _fan_drawn(view: PuckerLook.View, mark: String, off: bool, loaded: bool = false) -> String:
+	if not loaded:
+		_run(view, PuckerLook.CHANGE_S + 0.2)
+	if _features(view) != _expected(view.current_stage, mark):
+		return "at %s the lake shows %s." % [mark, _features(view)]
 	var door: int = PuckerCase.ORDER.find("door")
 	var at: int = PuckerCase.ORDER.find(mark)
 	var open: bool = at >= door
@@ -498,6 +503,28 @@ func _fan_drawn(view: PuckerLook.View, mark: String, off: bool) -> String:
 		return "at %s the door is %.2f open and the fan there: %s." % [mark, view._headwall.open, fan != null]
 	if fan != null and fan.running != (at == door and not off):
 		return "at %s, switched off %s, the blades turn: %s." % [mark, off, fan.running]
+	if fan != null:
+		var shut: bool = at >= PuckerCase.ORDER.find("q6")
+		var alcove: Node = view._features["fan"].get_node("DrainAlcove")
+		var gate: Node3D = alcove.get_node("DrainGate")
+		if (gate.position.y < 0.3) != shut or alcove.get_node("DrainWater").visible != shut or fan.get_node("Tag/TagStrike").visible != shut:
+			return "the water gate, still water or struck tag is wrong at %s." % mark
+		if loaded and not fan.running and fan.is_processing():
+			return "the fan ran down on load at %s." % mark
+		var blades: MeshInstance3D = fan.parts["blades"]
+		if off and not loaded and not GameSettings.reduced_effects():
+			# The switch cuts power while the rotor still has momentum.
+			if fan._pace <= 0.0:
+				return "the blades stopped abruptly at the switch."
+			for tick: int in 40:
+				fan.advance(0.05)
+		var before: Basis = blades.basis
+		fan.advance(0.1)
+		var spinning: bool = fan.running and not GameSettings.reduced_effects()
+		if spinning == before.is_equal_approx(blades.basis):
+			return "the blades should %s at %s." % ["turn" if spinning else "stand still", mark]
+		if spinning:
+			fan.advance(PuckerProps.START_S)
 	return ""
 
 
@@ -515,16 +542,21 @@ func test_do_job_opens_the_door_and_stops_the_fan() -> String:
 		var view := lake.view as PuckerLook.View
 		var why: String = _fan_drawn(view, "q5", false)
 		var chair: Vector2 = PuckerCase.ODILE_AT
-		var door: Vector2 = PuckerLook.DOORWAY_AT + Vector2(0.0, 1.1)
-		var step: Vector2 = Vector2(0.0, 0.7)
+		var door: Vector2 = PuckerLook.doorway_at() + Vector2(0.0, 1.1)
+		# The left side of the pad is clear of the settling pan. E skips each measured drain.
+		var pad := Vector2(69.45, -93.25)
 		for row: Array in [
-			["log", "9", chair, "log", false], ["probe", "9", PuckerLook.pipe_at("9") + step, "log", false],
-			["probe", "4", PuckerLook.pipe_at("4") + step, "log", false], ["probe", "7", PuckerLook.pipe_at("7") + step, "drains", false],
+			["log", "9", chair, "log", false], ["probe", "4", pad, "log", false],
+			["probe", "7", pad, "log", false], ["probe", "9", pad, "drains", false],
 			["door", "9", chair, "door", false], ["fan", "", door, "door", true], ["gate", "", door, "q6", false],
 		]:
 			if why != "":
 				return why
 			CoopWalkers.stand(me, PuckerLook.on_ground(row[2]))
+			if row[0] in ["probe", "fan", "gate"]:
+				var use: Dictionary = PuckerCase.use_at(GameState, row[2])
+				if use.get("job") != row[0] or use.get("value") != row[1]:
+					return "E at %s offered %s instead of %s." % [row[2], use, row]
 			var refused: String = GameState.pucker_do(row[0], row[1], me)
 			if refused != "":
 				return "%s was refused: %s" % [row[0], refused]
@@ -539,6 +571,28 @@ func test_do_job_opens_the_door_and_stops_the_fan() -> String:
 	return problem if problem != "" else back
 
 
+func test_load_sets_the_door_and_blades_immediately() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		GameState.pucker_state = {"mark": "drains", "day": 1}
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		var view := lake.view as PuckerLook.View
+		for row: Array in [["door", false], ["door", true], ["drains", false], ["door", false], ["q6", false], ["q7", false]]:
+			var saved: Dictionary = GameState.farm_to_dict()
+			saved["pucker_state"] = {"mark": row[0], "day": 1}
+			if row[1]:
+				saved["pucker_state"]["fan_off"] = true
+			var why: String = GameState.farm_from_dict(saved)
+			if why == "":
+				why = _fan_drawn(view, row[0], row[1], true)
+			if why != "":
+				return "Load: " + why
+		return "")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 func test_a_farm_update_opens_the_door_and_stops_the_fan() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var held_guest: bool = FarmCommands.guest
@@ -546,6 +600,7 @@ func test_a_farm_update_opens_the_door_and_stops_the_fan() -> String:
 	host._set_up_farm(486)
 	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
 		var day: int = GameClock.get_day_index()
+		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
 		GameState.pucker_state = {"mark": "q4", "day": day}
 		var refused: String = host.farm_from_dict(GameState.farm_to_dict())
 		if refused != "":

@@ -305,10 +305,10 @@ static func use_at(farm: Node, at: Vector2) -> Dictionary:
 			return {}
 		return {"job": "probe", "value": pipe, "at": PuckerLook.pipe_at(pipe), "verb": line("verb_probe").format({"drain": line("drain_" + pipe)})}
 	if mark == "door":
-		if at.distance_to(PuckerLook.DOORWAY_AT) > DOOR_M:
+		if at.distance_to(PuckerLook.doorway_at()) > DOOR_M:
 			return {}
 		var next: String = "gate" if state.has("fan_off") else "fan"
-		return {"job": next, "value": "", "at": PuckerLook.DOORWAY_AT, "verb": line("verb_" + next)}
+		return {"job": next, "value": "", "at": PuckerLook.doorway_at(), "verb": line("verb_" + next)}
 	for job: String in ["flow", "ph"]:
 		if not mark in JOBS[job][0]:
 			continue
@@ -1073,7 +1073,7 @@ static func _shore_problem(farm: Node, job: String, value: String, who: String) 
 		"probe":
 			return line("pipe_far") if at.distance_to(PuckerLook.pipe_at(value)) > PIPE_M else ""
 		"fan", "gate":
-			return line("door_far") if at.distance_to(PuckerLook.DOORWAY_AT) > DOOR_M else ""
+			return line("door_far") if at.distance_to(PuckerLook.doorway_at()) > DOOR_M else ""
 	return line("stream_far") if at.distance_to(stream_at(value)) > STREAM_M else ""
 
 

@@ -36,8 +36,7 @@ const WORD_UP_M: float = 2.3
 ## The North Drain, on PAD_WEST.
 const HEADWALL_AT := Vector2(70.0, -94.9)
 const PAN_AT := Vector2(71.3, -92.85)
-## The headwall faces south (yaw PI), so a place on its model is taken away from HEADWALL_AT.
-const DOORWAY_AT := HEADWALL_AT - Vector2(1.185, -0.30)
+## Four, Seven and Nine read left to right from the pad.
 const PIPE_MARKERS: Dictionary[String, String] = {"4": "Pipe3", "7": "Pipe2", "9": "Pipe1"}
 const DOOR_S: float = 1.2
 ## Fan 9 hangs in the doorway's alcove. These are places on the headwall's model.
@@ -174,10 +173,18 @@ static func add_to(parent: Node3D, is_soft: bool, stage: int = 0, features: Vari
 	view.setup(parent, stage, features, fan)
 
 
-## Where one of the headwall's three pipes ends, on the map.
-static func pipe_at(id: String) -> Vector2:
-	var mark: Vector3 = PuckerProps.MARKERS["headwall"][PIPE_MARKERS[id]][0]
+## The headwall faces south (yaw PI), reversing both horizontal axes.
+static func _headwall_marker(marker: String) -> Vector2:
+	var mark: Vector3 = PuckerProps.MARKERS["headwall"][marker][0]
 	return HEADWALL_AT - Vector2(mark.x, mark.z)
+
+
+static func pipe_at(id: String) -> Vector2:
+	return _headwall_marker(PIPE_MARKERS[id])
+
+
+static func doorway_at() -> Vector2:
+	return _headwall_marker("Doorway")
 
 
 # --- Water, bed and shore -------------------------------------------------------------
@@ -1418,7 +1425,7 @@ class View extends Node3D:
 		# A number on each pipe. The door has none: it would give the answer away.
 		for id: String in PIPE_MARKERS:
 			var mouth: Node3D = _headwall.get_node(PIPE_MARKERS[id])
-			var plate: MeshInstance3D = _slab(Vector3(0.22, 0.18, 0.03), mouth.position + Vector3(0.0, 0.40, 0.02), Color("#f3e4c0"))
+			var plate: MeshInstance3D = _slab(Vector3(0.22, 0.18, 0.03), mouth.position + Vector3(0.0, 0.375, 0.04), Color("#f3e4c0"))
 			plate.name = "DrainPlate" + id
 			_headwall.add_child(plate)
 			var number: Label3D = PuckerLook._painted(SP811.integer(int(id)), Vector2(0.20, 0.16))
@@ -1871,10 +1878,11 @@ class View extends Node3D:
 		if holder == null:
 			return
 		var fan: PuckerProps = holder.get_node("FanSpot").get_child(0) as PuckerProps
-		fan.running = _fan_runs
-		if not _fan_runs and not moving:
-			fan.halt()
 		var shut: bool = not _fan_runs and current_stage >= 6
+		if shut or (not _fan_runs and not moving):
+			fan.halt()
+		else:
+			fan.running = _fan_runs
 		(holder.get_node("DrainAlcove/DrainGate") as Node3D).position = GATE_SHUT if shut else GATE_UP
 		(holder.get_node("DrainAlcove/DrainWater") as Node3D).visible = shut
 		(fan.get_node("Tag/TagStrike") as Node3D).visible = shut

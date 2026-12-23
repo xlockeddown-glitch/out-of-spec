@@ -24,7 +24,7 @@ func _pipe(id: String) -> Vector2:
 
 
 func _door() -> Vector2:
-	return PuckerLook.DOORWAY_AT + Vector2(0.0, 1.1)
+	return PuckerLook.doorway_at() + Vector2(0.0, 1.1)
 
 
 func _agree(farm: GameStateScript, copy: GameStateScript, mark: String) -> String:

@@ -4,7 +4,7 @@ extends SceneSounds
 ## sound after another as the stages go by, until water laps and people laugh. The farm builds
 ## it beside FarmSounds, which has the phone, the spool and the stamp.
 ##
-## It works everything out from the lake's stage and this player's own ear, so a guest hears
+## It works everything out from the lake's state and this player's own ear, so a guest hears
 ## the lake from where they stand, and nothing is sent or saved.
 ## The WAVs come from tools/soundgen/build_pucker_sounds.py; nobody has judged them by ear yet.
 ## Every loudness, distance and time here is a [PLACEHOLDER].
@@ -83,20 +83,24 @@ func _listen() -> void:
 func _hush() -> void:
 	super()
 	_stage = PuckerCase.stage(GameState.pucker_state)
-	_fan_on = PuckerCase.fan_on(GameState.pucker_state)
+	_refresh_motor(true)
 	_wait_to_laugh()
 
 
 func _on_pucker_changed() -> void:
 	var before: int = _stage
 	_stage = PuckerCase.stage(GameState.pucker_state)
-	_fan_on = PuckerCase.fan_on(GameState.pucker_state)
-	# The hum is the fan's motor: switched off, it stops at once instead of fading.
-	if not _fan_on and _stage == before and _shares.get(&"hum", 0.0) > 0.0:
-		_shares[&"hum"] = 0.0
-		_set_loop(_players[&"hum"], 0.0, LOOPS[&"hum"][5])
+	_refresh_motor(_stage == before)
 	if before < HEALED and _stage >= HEALED and _ear().distance_to(PuckerLake.CENTER) <= WHISTLE_NEAR_M:
 		ask(&"whistle")
+
+
+## Keep the usual crossfade between stages. A switch or a load cuts the motor immediately.
+func _refresh_motor(immediate: bool) -> void:
+	_fan_on = PuckerCase.fan_on(GameState.pucker_state)
+	if immediate and not _fan_on and _shares.get(&"hum", 0.0) > 0.0:
+		_shares[&"hum"] = 0.0
+		_set_loop(_players[&"hum"], 0.0, LOOPS[&"hum"][5])
 
 
 func _step_loops(delta: float) -> void:

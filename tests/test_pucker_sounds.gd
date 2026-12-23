@@ -194,22 +194,25 @@ func test_the_hum_stops_with_the_fan() -> String:
 		tell.call(off)
 		if &"hum" in _playing(sounds):
 			return "Switched off, the hum did not stop at once."
-		for state: Dictionary in [off, {"mark": "q6", "day": 0}, {"mark": "q7", "day": 0}]:
+		for state: Dictionary in [off, {"mark": "q6", "day": 0}, {"mark": "q7", "day": 0}, {"mark": "drains", "day": 0}, on]:
+			var expect_hum: bool = state == on or state.mark == "drains"
 			tell.call(state)
 			_step(sounds, 3.0)
-			if &"hum" in _playing(sounds):
-				return "The hum is heard at %s." % state
+			if (&"hum" in _playing(sounds)) != expect_hum:
+				return "Wrong hum at %s." % state
 			var saved: PackedByteArray = SaveGame.to_bytes(SaveGame.snapshot())
 			var sent: PackedByteArray = FarmSync.capture()
-			tell.call(on)
+			tell.call(off if expect_hum else on)
 			_step(sounds, 3.0)
 			var loaded: Dictionary = SaveGame.from_bytes(saved, "Test")
 			var problem: String = loaded["problem"] if loaded.has("problem") else SaveGame.restore(loaded["data"])
+			if not expect_hum and &"hum" in _playing(sounds):
+				return "The motor kept humming when %s loaded." % state
 			_put(farm, PuckerLook.HEADWALL_AT)
 			_step(sounds, 3.0)
-			if problem != "" or &"hum" in _playing(sounds):
+			if problem != "" or (&"hum" in _playing(sounds)) != expect_hum:
 				return "After a load at %s: '%s', %s." % [state, problem, _playing(sounds)]
-			tell.call(on)
+			tell.call(off if expect_hum else on)
 			_step(sounds, 3.0)
 			var open: bool = SaveGame.farm_open
 			FarmCommands.guest = true
@@ -218,7 +221,7 @@ func test_the_hum_stops_with_the_fan() -> String:
 			SaveGame.farm_open = open
 			_put(farm, PuckerLook.HEADWALL_AT)
 			_step(sounds, 3.0)
-			if problem != "" or &"hum" in _playing(sounds):
+			if problem != "" or (&"hum" in _playing(sounds)) != expect_hum:
 				return "After a join at %s: '%s', %s." % [state, problem, _playing(sounds)]
 		return "")
 
