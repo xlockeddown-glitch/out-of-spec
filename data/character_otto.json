@@ -1,0 +1,95 @@
+{
+  "_note": "[PLACEHOLDER] Character writing for the Hullabaloo Run. Age: 71.",
+  "id": "otto",
+  "name": "Ottoline “Otto” Marsh-Yeboah",
+  "role": "Retired metrologist at the Prove-It Bench",
+  "normal_mood": "dry",
+  "drift": 40,
+  "moods": {
+    "dry": {
+      "label": "Dry",
+      "icon": "!",
+      "reason": "[PLACEHOLDER] A visitor at the bench.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] Don't tell me what the box says. Tell me what the box did.",
+        "[PLACEHOLDER] You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
+        "[PLACEHOLDER] I have retired from paperwork. The boxes have yet to hear."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] Don't tell me what the box says. Tell me what the box did.",
+        "[PLACEHOLDER] You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
+        "[PLACEHOLDER] I have retired from paperwork. The boxes have yet to hear."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "[PLACEHOLDER] Someone checked a claim.",
+      "price_scale": 1.0,
+      "lines": [
+        "[PLACEHOLDER] That is worth keeping."
+      ],
+      "friend_lines": [
+        "[PLACEHOLDER] Come back whenever you need the bench."
+      ]
+    }
+  },
+  "daily": [],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "dry",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "[PLACEHOLDER] Someone stopped to talk."
+    },
+    {
+      "on": "quest_done",
+      "mood": "dry",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "[PLACEHOLDER] A claim checked."
+    }
+  ],
+  "choices": [],
+  "gifts": {
+    "liked": [],
+    "disliked": [],
+    "dishes": {
+      "liked": {
+        "squash_slices": "[PLACEHOLDER] A welcome lunch. Thank you.",
+        "thin_air_broth": "[PLACEHOLDER] That will do nicely."
+      },
+      "neutral": "[PLACEHOLDER] Thank you for the food.",
+      "disliked": {
+        "two_berry_trifle": "[PLACEHOLDER] Kind of you. I will save it for later."
+      }
+    },
+    "replies": {
+      "liked": "[PLACEHOLDER] Thank you!",
+      "neutral": "[PLACEHOLDER] Thank you.",
+      "disliked": "[PLACEHOLDER] Very kind."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "[PLACEHOLDER] I remember that.",
+    "gift_disliked": "[PLACEHOLDER] I remember that.",
+    "quest_done": "[PLACEHOLDER] I remember that.",
+    "quest_declined": "[PLACEHOLDER] I remember that.",
+    "quest_ignored": "[PLACEHOLDER] I remember that."
+  },
+  "quests": [],
+  "stages": {
+    "met_bunting": "[PLACEHOLDER] Don't tell me what the box says. Tell me what the box did. Go see Fizz for a free sample.",
+    "sampled": "[PLACEHOLDER] You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
+    "read_two": "[PLACEHOLDER] Use that line to correct the third bath. Then check the repeat reading.",
+    "told_fizz": "[PLACEHOLDER] Try this scale and clock. And the gray box. Open it last.",
+    "three_boxes": "[PLACEHOLDER] Test the scale and the clock in either order. Open the gray box last.",
+    "scale_done": "[PLACEHOLDER] Now try the clock against relay time.",
+    "clock_done": "[PLACEHOLDER] Open the gray box now. See whether the handwritten label holds up.",
+    "gray_done": "[PLACEHOLDER] No claim, no color, handwritten. Of course it's the good one. Pin its Truth Stamp on the Brag Shelf.",
+    "shelved": "[PLACEHOLDER] A good claim is one you can check."
+  }
+}

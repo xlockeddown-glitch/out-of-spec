@@ -29,7 +29,7 @@ static func notice(farm: Node) -> void:
 		return
 	if farm.has_reached(Shuttle.HULLABALOO):
 		_set_stage(farm, "landed")
-	elif stage(farm.hullabaloo_state) == "" and farm.hullabaloo_voucher != Hullabaloo.NONE:
+	elif stage(farm.hullabaloo_state) == "" and farm.hullabaloo_voucher != Hullabaloo.NONE and farm.has_reached(Shuttle.PHOBOS):
 		_set_stage(farm, "offered")
 
 
@@ -48,6 +48,8 @@ static func conversation(state: Dictionary) -> Dictionary:
 
 ## A character's current story line, including bench guidance while their quest is in progress.
 static func talk_line(state: Dictionary, speaker: String) -> String:
+	if speaker in ["fizz", "otto"]:
+		return str(DataManager.get_value(StringName("character_" + speaker), "stages/" + stage(state), ""))
 	return line(speaker + "_" + stage(state))
 
 
@@ -167,6 +169,8 @@ static func test_piece(farm: Node, id: String, test_id: String, answer: float, w
 		return _refused(CurioCase.line("not_a_number"))
 	var judged: Dictionary = CurioCase.judge(gadget, answer)
 	if not judged["right"]:
+		if judged["mistake"] != "":
+			judged["hint"] += " " + CurioCase.reading_hint(gadget)
 		GameClock.advance(float(DataManager.get_value(TABLE, "wrong_minutes", 60)) / 1440.0)
 		return { "ok": true, "right": false, "mistake": judged["mistake"], "hint": judged["hint"], "text": line("wrong") + " " + str(judged["hint"]) }
 	match id:

@@ -279,8 +279,13 @@ static func solve(kind_id: String, readings: Dictionary, claimed: float) -> Dict
 static func judge(piece: Dictionary, answer: float) -> Dictionary:
 	var kind_id: String = piece["kind"]
 	var solved: Dictionary = solve(kind_id, piece["readings"], piece["claim"])
-	var tolerance: float = float(kind(kind_id)["tolerance"])
-	if absf(answer - float(solved["answer"])) <= tolerance:
+	var target: float = solved["answer"]
+	if piece.has("answer_decimals"):
+		target = snappedf(target, pow(10.0, -float(piece["answer_decimals"])))
+	var tolerance: float = float(piece.get("tolerance", kind(kind_id)["tolerance"]))
+	if piece.has("tolerance_pct"):
+		tolerance = absf(target) * float(piece["tolerance_pct"]) / 100.0
+	if absf(answer - target) <= tolerance + (1e-9 if piece.has("tolerance") or piece.has("tolerance_pct") else 0.0):
 		return { "right": true, "mistake": "", "hint": "" }
 	var bench: Dictionary = test(str(kind(kind_id)["test"]))
 	for mistake: String in solved["mistakes"]:
@@ -291,6 +296,11 @@ static func judge(piece: Dictionary, answer: float) -> Dictionary:
 
 static func _n(kind_id: String, value: float) -> String:
 	return SP811.number(value, int(kind(kind_id)["decimals"]))
+
+
+## A hint using the readings from the actual gadget.
+static func reading_hint(piece: Dictionary) -> String:
+	return _general_hint(piece["kind"], piece["readings"])
 
 
 static func _general_hint(kind_id: String, readings: Dictionary) -> String:
@@ -386,7 +396,11 @@ static func shown(world_seed: int, curio: String) -> Dictionary:
 	var parts: Array = curio_parts(curio)
 	if parts.is_empty():
 		return {}
-	var piece: Dictionary = find(world_seed, parts[0], parts[1])
+	return shown_piece(find(world_seed, parts[0], parts[1]))
+
+
+## The same bench view for a fixed gadget with its own readings.
+static func shown_piece(piece: Dictionary) -> Dictionary:
 	var kind_id: String = piece["kind"]
 	var row: Dictionary = kind(kind_id)
 	var readings: Dictionary = piece["readings"]
