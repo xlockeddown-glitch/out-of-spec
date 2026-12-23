@@ -104,9 +104,15 @@ static func cover(old: GeometryInstance3D, id: String, at: Vector3) -> bool:
 
 ## Off every layer and without a shadow, but still there for whoever asks for it.
 static func undraw(node: Node) -> void:
-	if node is GeometryInstance3D:
-		(node as GeometryInstance3D).layers = 0
-		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var old := node as GeometryInstance3D
+	if old == null:
+		return
+	# Hidden while its layers change: the engine cannot let go of a lamp it paired on other layers.
+	var shown: bool = old.visible
+	old.visible = false
+	old.layers = 0
+	old.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	old.visible = shown
 
 
 static func is_model(prop: Node3D) -> bool:
