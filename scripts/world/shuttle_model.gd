@@ -57,15 +57,19 @@ const BREATH: float = 0.003
 const BREATH_S: float = 3.2
 ## Glow per part, where ModelSlot.EMIT_ENERGY is not right (amber goes yellow when too bright).
 const GLOW: Dictionary[String, float] = {"emit_vial": 0.55}
+## The hold as if lit by its own lamps: its walls and cargo glow a little of this. (A real light
+## there would be one more than a hub is allowed.)
+const HOLD_GLOW := Color("ff9a3c")
+const HOLD_GLOW_ENERGY: float = 0.18
 ## What is left of a lamp that is off: the wings' and the beacon's between blinks, and all of
 ## them while the ship is not `lit`.
 const LAMP_OFF: float = 0.15
 const BLINK_S: float = 1.8
 ## The eyelids turn about their lamp: shut now and then for a blink, wide open in flight, and
 ## drooping on a pad with no power.
-const LID_AT: Dictionary[String, Vector3] = {"_a": Vector3(4.370, 2.075, 1.650), "_b": Vector3(4.955, 1.930, -0.365)}
+const LID_AT: Dictionary[String, Vector3] = {"_a": Vector3(4.3715, 2.0165, 1.6361), "_b": Vector3(5.3265, 1.9871, -0.4130)}
 const LID_AXIS: Dictionary[String, Vector3] = {
-	"_a": Vector3(0.566892, 0.205620, -0.797718), "_b": Vector3(0.414202, 0.038913, -0.909353),
+	"_a": Vector3(0.839347, 0.0, -0.543596), "_b": Vector3(-0.076365, 0.0, -0.997080),
 }
 const LID_SHUT_DEG: float = 70.0
 const LID_WIDE_DEG: float = 16.0
@@ -123,6 +127,7 @@ var _glows: Dictionary[String, Array] = {}
 ## The energy each one was last given.
 var _energies: Dictionary[String, float] = {}
 var _shadow: Node3D = null
+var _hold: Array[BaseMaterial3D] = []
 var _dust: CPUParticles3D = null
 var _clock_s: float = 0.0
 ## 0 shut to 1 open, and 0 idle to 1 at full burn.
@@ -177,7 +182,23 @@ static func cute(path: String) -> Node3D:
 	if not CuteLook.enabled() or not ResourceLoader.exists(path):
 		return null
 	var scene := load(path) as PackedScene
-	return scene.instantiate() as Node3D if scene != null else null
+	var model: Node3D = scene.instantiate() as Node3D if scene != null else null
+	if model != null:
+		_show_paint(model)
+	return model
+
+
+## A model painted at its corners (the ship) has its colours there, as the eye sees them.
+static func _show_paint(model: Node3D) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (node as MeshInstance3D).mesh as ArrayMesh
+		if mesh == null:
+			continue
+		for surface: int in mesh.get_surface_count():
+			var paint := mesh.surface_get_material(surface) as BaseMaterial3D
+			if paint != null and mesh.surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
+				paint.vertex_color_use_as_albedo = true
+				paint.vertex_color_is_srgb = true
 
 
 func _collider(part: String) -> StaticBody3D:
@@ -234,6 +255,15 @@ func use_model(ship: Node3D) -> void:
 			_parts[part] = node
 			_rest[part] = node.transform
 	_note_glows(ship)
+	var cabin := ship.find_child("cabin", true, false) as MeshInstance3D
+	for i: int in cabin.mesh.get_surface_count() if cabin != null else 0:
+		var paint := cabin.mesh.surface_get_material(i) as BaseMaterial3D
+		if paint != null:
+			paint = paint.duplicate() as BaseMaterial3D
+			paint.emission_enabled = true
+			paint.emission = HOLD_GLOW
+			cabin.set_surface_override_material(i, paint)
+			_hold.append(paint)
 
 
 ## Keeps the glowing materials of `model` at hand, for `_light`.
@@ -403,6 +433,8 @@ func _pose_lid(side: String, still: bool) -> void:
 
 
 func _light(still: bool) -> void:
+	for paint: BaseMaterial3D in _hold:
+		paint.emission_energy_multiplier = HOLD_GLOW_ENERGY if lit else 0.0
 	var beat: float = fposmod(_clock_s / BLINK_S, 1.0)
 	for part: String in _glows:
 		var share: float = 1.0
