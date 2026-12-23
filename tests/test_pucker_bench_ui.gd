@@ -1,0 +1,415 @@
+extends RefCounted
+## Slice 483: Odile's page by pad, by keyboard and by mouse, at each text size; the way in from her
+## talk; and the bucket, the meter and the count at the streams.
+
+const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
+const FarmHelper := preload("res://tests/test_npc_view.gd")
+const WINDOW := Vector2i(1536, 864)
+## The project lays its screens out at this size, and a bigger text size is a smaller layout.
+const LAYOUT := Vector2(1920, 1080)
+const UP: String = "pucker_up"
+const TEN: String = "ten_times_sourer"
+const BY_CHAIR: Vector2 = PuckerCase.ODILE_AT + Vector2(0.6, 0.8)
+
+var _tree: SceneTree
+var _holder: Button
+var _screen: PuckerBenchUI
+var _problems: Array[String] = []
+var _helper := StateHelper.new()
+
+
+func _run(body: Callable) -> String:
+	_tree = Engine.get_main_loop() as SceneTree
+	var old_out: Dictionary = CoopWalkers.out.duplicate(true)
+	var old_remote: Callable = FarmCommands.remote
+	var old_guest: bool = FarmCommands.guest
+	var old_block: bool = RoverController.input_blocked
+	var was_guest: bool = CoopWalkers._was_guest
+	var old_waits: bool = GameClock.morning_waits
+	CoopWalkers._was_guest = false
+	_holder = Button.new()
+	_tree.root.add_child(_holder)
+	_holder.grab_focus()
+	_problems.clear()
+	var result: String = await _helper._with_state(func() -> String:
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
+		GameClock.morning_waits = false
+		for id: String in [UP, TEN]:
+			GameState.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		_at("fished")
+		_stand(BY_CHAIR)
+		await body.call()
+		if is_instance_valid(_screen):
+			_screen.free()
+		return "\n".join(_problems))
+	_holder.free()
+	GameClock.morning_waits = old_waits
+	CoopWalkers.out = old_out
+	CoopWalkers._was_guest = was_guest
+	FarmCommands.remote = old_remote
+	FarmCommands.guest = old_guest
+	RoverController.input_blocked = old_block
+	return result
+
+
+func _stand(at: Vector2) -> void:
+	CoopWalkers.stand(GameState.local_player_id, Vector3(at.x, 0.0, at.y))
+
+
+func _at(mark: String, miss: String = "") -> void:
+	GameState.pucker_state = {"mark": mark, "day": 2}
+	if miss != "":
+		GameState.pucker_state["miss"] = miss
+	if PuckerCase.problem(GameState.pucker_state) != "":
+		_problems.append("The test's own state is off: %s" % GameState.pucker_state)
+
+
+func _open() -> void:
+	if is_instance_valid(_screen):
+		_screen.free()
+	if not PuckerBenchUI.open_for(_holder):
+		_problems.append("Couldn't open: '%s'" % PuckerBenchUI.reach_problem())
+	_screen = _tree.get_first_node_in_group(PuckerBenchUI.GROUP) as PuckerBenchUI
+
+
+func _button(key: String) -> Button:
+	for node: Node in _screen.find_children("*", "Button", true, false):
+		if str(node.get_meta(&"station_key", "")) == key and not node.is_queued_for_deletion():
+			return node as Button
+	return null
+
+
+func _all_text() -> String:
+	var said: PackedStringArray = []
+	for node: Node in _screen.find_children("*", "", true, false):
+		if (node is Label or node is Button) and not node.is_queued_for_deletion():
+			said.append(str(node.get(&"text")))
+	return "\n".join(said)
+
+
+func _shows(text: String) -> bool:
+	return _all_text().contains(PlayerText.glue(text))
+
+
+func _key(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.pressed = true
+	_tree.root.push_input(key)
+
+
+func _pad(button: JoyButton) -> void:
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = button
+	pad.pressed = true
+	_tree.root.push_input(pad)
+
+
+func _frames(count: int = 2) -> void:
+	for i: int in count:
+		await _tree.process_frame
+
+
+## Steps to a button and presses it, by the pad alone or by the keyboard alone.
+func _go(key: String, by_pad: bool) -> void:
+	for i: int in 14:
+		var focused: Control = _tree.root.gui_get_focus_owner()
+		if focused == null:
+			break
+		if str(focused.get_meta(&"station_key", "")) == key:
+			if by_pad:
+				_pad(JOY_BUTTON_A)
+			else:
+				_key(KEY_ENTER)
+			await _frames()
+			return
+		if by_pad:
+			_pad(JOY_BUTTON_DPAD_DOWN)
+		else:
+			_key(KEY_DOWN)
+	_problems.append("Couldn't step to " + key)
+
+
+# --- Tests ------------------------------------------------------------------------
+
+func test_opens_in_reach_and_closes() -> String:
+	return await _run(_opening)
+
+
+func _opening() -> void:
+	RoverController.input_blocked = false
+	_open()
+	PuckerBenchUI.open_for(_holder)
+	if _tree.get_nodes_in_group(PuckerBenchUI.GROUP).size() != 1 or not QuestsUI.other_panel_open(_tree) or not RoverController.input_blocked:
+		_problems.append("Expected one modal that blocks movement.")
+	if not _button("bottles_3").has_focus():
+		_problems.append("The first choice should have the focus.")
+	_key(KEY_ESCAPE)
+	await _frames()
+	if is_instance_valid(_screen) or RoverController.input_blocked or not _holder.has_focus():
+		_problems.append("Escape should close it and give the focus back.")
+	_open()
+	_pad(JOY_BUTTON_B)
+	await _frames()
+	if is_instance_valid(_screen) or not _holder.has_focus():
+		_problems.append("B should close it and give the focus back.")
+	_open()
+	_stand(PuckerCase.ODILE_AT + Vector2(0.0, PuckerCase.TALK_M + PuckerBenchUI.REACH_SLACK + 1.0))
+	await _frames()
+	if is_instance_valid(_screen) or PuckerBenchUI.open_for(_holder):
+		_problems.append("It should close, and stay shut, when the player is out of reach.")
+	_stand(BY_CHAIR)
+	var other := ColorRect.new()
+	other.add_to_group(QuestsUI.MODAL_GROUP)
+	_tree.root.add_child(other)
+	if PuckerBenchUI.open_for(_holder):
+		_problems.append("It should not open beside another panel.")
+	other.free()
+	GameState.quest_state.erase(UP)
+	if PuckerBenchUI.open_for(_holder):
+		_problems.append("It should not open before the quest.")
+	for mark: String in ["none", "met", "q1", "flows", "culprit", "q2", "q7"]:
+		_at(mark)
+		if PuckerBenchUI.open_for(_holder):
+			_problems.append("There is no page at '%s'." % mark)
+	_screen = _tree.get_first_node_in_group(PuckerBenchUI.GROUP) as PuckerBenchUI
+
+
+func test_all_three_pages_by_pad() -> String:
+	return await _run(_playing.bind(true))
+
+
+func test_all_three_pages_by_keyboard() -> String:
+	return await _run(_playing.bind(false))
+
+
+func _playing(by_pad: bool) -> void:
+	_open()
+	var hour: float = PuckerCase.WRONG_HOURS / GameClock.HOURS_PER_DAY
+	var before: float = GameClock.elapsed_days
+	# The third bottle isn't taken, and says why.
+	await _go("bottles_7", by_pad)
+	await _go("bottles_10", by_pad)
+	await _go("bottles_3", by_pad)
+	if not _shows(PuckerCase.line("two_most")) or (_screen._chosen["bottles"] as Array).size() != 2:
+		_problems.append("A third bottle should be refused with its words.")
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "7_10" or not _shows(PuckerCase.hint("7_10")) or not _shows(PuckerCase.line("bench_took")):
+		_problems.append("7 and 10 should bring their hint: %s" % GameState.pucker_state)
+	if not is_equal_approx(GameClock.elapsed_days - before, hour):
+		_problems.append("The wrong answer should cost an hour.")
+	# Off with the 10, on with the 3: picked in any order, sent in the shelf's.
+	await _go("bottles_10", by_pad)
+	await _go("bottles_3", by_pad)
+	await _go("send", by_pad)
+	if GameState.pucker_stage != "set" or not _shows(PuckerCase.line("set_ask")) or _button("send") != null:
+		_problems.append("3 and 7 should bring the next page: %s" % GameState.pucker_state)
+	await _go("lake_ph_" + PuckerCase.lake_value("7"), by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "only_7" or not _shows(PuckerCase.hint("only_7")):
+		_problems.append("The one-bottle pH should bring its hint: %s" % GameState.pucker_state)
+	await _go("lake_ph_" + PuckerCase.lake_value("3+7"), by_pad)
+	if GameState.pucker_stage != "q1" or is_instance_valid(_screen):
+		_problems.append("The right pH should end the quest and close the page: %s" % GameState.pucker_state)
+	_at("sours")
+	_open()
+	await _go("stream_rust", by_pad)
+	await _go("send", by_pad)
+	if not _shows(PuckerCase.line("bench_pick")) or GameState.pucker_state.has("miss"):
+		_problems.append("Half an answer should be asked for the rest, for free.")
+	await _go("times_2", by_pad)
+	await _go("send", by_pad)
+	if str(GameState.pucker_state.get("miss", "")) != "rust_2" or not _shows(PuckerCase.hint("rust_2")):
+		_problems.append("Two times should bring its hint: %s" % GameState.pucker_state)
+	await _go("times_100", by_pad)
+	await _go("send", by_pad)
+	if GameState.pucker_stage != "culprit" or is_instance_valid(_screen):
+		_problems.append("The right answer should close the page: %s" % GameState.pucker_state)
+
+
+func test_a_friend_answering_redraws_it() -> String:
+	return await _run(func() -> void:
+		_open()
+		_at("fished", "none")
+		GameState.pucker_changed.emit()
+		if not _shows(PuckerCase.hint("none")):
+			_problems.append("A friend's wrong answer should show its hint here.")
+		_at("set")
+		GameState.pucker_changed.emit()
+		if not _shows(PuckerCase.line("set_ask")) or not _screen._chosen.is_empty():
+			_problems.append("A friend's right answer should bring the next page.")
+		_at("q1")
+		GameState.pucker_changed.emit()
+		await _frames()
+		if is_instance_valid(_screen):
+			_problems.append("With nothing left to answer it should close."))
+
+
+func test_a_guest_asks_the_host() -> String:
+	return await _run(func() -> void:
+		var asked: Array = []
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+			asked.append([action, arguments])
+			return "The host said so."
+		_open()
+		# By the mouse: a click is the button's own signal.
+		for key: String in ["bottles_7", "bottles_3", "send"]:
+			_button(key).pressed.emit()
+			await _frames()
+		if asked != [[&"pucker_do", ["bottles", "3+7"]]] or not _shows("The host said so."):
+			_problems.append("One request in the shelf's order should go to the host: %s" % [asked])
+		if GameState.pucker_stage != "fished":
+			_problems.append("A guest decides nothing."))
+
+
+func test_odiles_talk_leads_to_it() -> String:
+	return await _run(func() -> void:
+		if not ConversationUI.open_for(_holder, PuckerCase.NPC):
+			_problems.append("Odile should be there to talk to.")
+			return
+		var talk: ConversationUI = null
+		for node: Node in _holder.get_children():
+			if node is ConversationUI:
+				talk = node
+		if talk == null:
+			_problems.append("Her talk should be on the screen.")
+			return
+		await _frames(4)
+		var button: Button = null
+		for stop: Button in talk._stops:
+			if stop.text == PuckerCase.line("talk_meter"):
+				button = stop
+		if button == null:
+			_problems.append("Odile's talk should offer the meter.")
+			talk.free()
+			return
+		button.pressed.emit()
+		await _frames(4)
+		_screen = _tree.get_first_node_in_group(PuckerBenchUI.GROUP) as PuckerBenchUI
+		if is_instance_valid(talk) or _screen == null:
+			_problems.append("The talk should close and the page open.")
+			return
+		_key(KEY_ESCAPE)
+		await _frames()
+		if RoverController.input_blocked or not _holder.has_focus():
+			_problems.append("After both, the player should have the keys back."))
+
+
+func test_nothing_is_cut_at_any_text_size() -> String:
+	return await _run(_fits)
+
+
+func _fits() -> void:
+	for size: float in GameSettings.TEXT_SIZES:
+		var logical := Vector2i(LAYOUT / size)
+		for mark: String in PuckerCase.MISSES:
+			for miss: String in [""] + PuckerCase.MISSES[mark]:
+				_at(mark, miss)
+				var viewport := SubViewport.new()
+				viewport.size = WINDOW
+				viewport.size_2d_override = logical
+				viewport.size_2d_override_stretch = true
+				viewport.disable_3d = true
+				_tree.root.add_child(viewport)
+				var screen := PuckerBenchUI.new()
+				viewport.add_child(screen)
+				# The longest things: two picked in the first question and the longest reply.
+				var view: Dictionary = PuckerCase.view(GameState.pucker_state)
+				for pick: Dictionary in view.picks:
+					screen._chosen[pick.id] = [pick.choices[0].id, pick.choices[1].id].slice(0, int(pick.most))
+				screen._message.text = PlayerText.glue(PuckerCase.line("bench_took"))
+				screen._refresh()
+				await _frames(4)
+				var why: String = _clipped(screen, viewport)
+				if why != "":
+					_problems.append("%s %s at %s: %s" % [mark, miss, size, why])
+				screen.free()
+				viewport.free()
+
+
+## Why something on `screen` is cut, off the panel, over another or can't be scrolled to, or "".
+func _clipped(screen: PuckerBenchUI, viewport: SubViewport) -> String:
+	var panel: Rect2 = screen._panel.get_global_rect()
+	if not Rect2(Vector2.ZERO, viewport.get_visible_rect().size).encloses(panel):
+		return "the panel %s is off the screen" % panel
+	var page: Control = null
+	for child: Node in screen._side.get_children():
+		if child is HBoxContainer and not child.is_queued_for_deletion():
+			page = child
+	if page.size.x > screen._side.size.x + 0.5:
+		return "the page is wider than its place"
+	var shown: Array[Control] = []
+	for control: Control in screen.find_children("*", "Control", true, false):
+		if not control.is_visible_in_tree() or not (control is Label or control is Button or control.name == &"Jars"):
+			continue
+		var home: Rect2 = page.get_global_rect() if screen._side.is_ancestor_of(control) else panel
+		var words: String = str(control.get(&"text"))
+		if not home.grow(1.0).encloses(control.get_global_rect()):
+			return "'%s' sits outside its place" % words
+		var least: Vector2 = control.get_combined_minimum_size()
+		if least.y > control.size.y + 0.5 or least.x > control.size.x + 0.5:
+			return "'%s' is cut" % words
+		if screen._side.is_ancestor_of(control):
+			for other: Control in shown:
+				if other.get_global_rect().grow(-1.0).intersects(control.get_global_rect()):
+					return "'%s' lies over '%s'" % [words, other.get(&"text")]
+			shown.append(control)
+	screen._go_to(screen._close)
+	var bar: VScrollBar = screen._side.get_v_scroll_bar()
+	if page.size.y > screen._side.size.y + 0.5 and bar.value + bar.page < page.size.y - 1.0:
+		return "Close should scroll to the end: %s of %s" % [bar.value + bar.page, page.size.y]
+	return ""
+
+
+func test_the_count_ends_on_the_measured_value() -> String:
+	for id: String in PuckerCase.STREAMS:
+		var full: String = PuckerStopwatch.shown("flow", id, 1.0)
+		var seconds: int = roundi(float(DataManager.get_value(&"pucker", "streams", {})[id]["bucket_min"]) * 60.0)
+		if full != "%d min %02d s" % [seconds / 60, seconds % 60]:
+			return "The bucket at %s ends at '%s'." % [id, full]
+		var ph: float = DataManager.get_value(&"pucker", "streams", {})[id]["ph"]
+		if PuckerStopwatch.shown("ph", id, 1.0) != "pH " + SP811.number(ph, 1):
+			return "The meter at %s ends at '%s'." % [id, PuckerStopwatch.shown("ph", id, 1.0)]
+	return ""
+
+
+## On the whole farm: E at a stream's mouth measures it at once, and the count then tells the phone.
+func test_e_at_a_stream_fills_the_bucket() -> String:
+	var helper: RefCounted = FarmHelper.new()
+	var saved: Dictionary = helper._saved()
+	var made: Array = await helper._open_farm(10.0)
+	var farm: Node = made[0]
+	var tree := Engine.get_main_loop() as SceneTree
+	var told: Array[String] = []
+	var hear: Callable = func(text: String) -> void: told.append(text)
+	GameState.phone_message.connect(hear)
+	GameState.quest_state[TEN] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+	GameState.pucker_state = {"mark": "q1", "day": 2}
+	var problem: String = ""
+	var spot: Vector2 = PuckerCase.stream_at("clean")
+	CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(spot))
+	await helper._frames()
+	var verb: String = str(farm.verb_target().get("verb", ""))
+	if verb != PuckerCase.line("verb_flow"):
+		problem = "At the stream E is for '%s'." % verb
+	tree.root.push_input(helper._press(KEY_E))
+	await helper._frames()
+	if problem == "" and GameState.pucker_state.get("flows") != ["clean"]:
+		problem = "The press should measure the stream at once: %s" % GameState.pucker_state
+	if problem == "" and not PuckerStopwatch.running(tree):
+		problem = "The count should run."
+	var watch: Node = tree.get_first_node_in_group(PuckerStopwatch.GROUP)
+	if watch != null:
+		watch._process(PuckerStopwatch.COUNT_S)
+	if problem == "" and not PuckerCase.reading_line("flow", "clean") in told:
+		problem = "The phone should tell the reading: %s" % [told]
+	await helper._frames()
+	# By the chair, with the errand open, E is still Odile's.
+	CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT + Vector2(0.0, 1.0)))
+	await helper._frames()
+	if problem == "" and str(farm.verb_target().get("npc", "")) != PuckerCase.NPC:
+		problem = "By the chair E is for %s." % farm.verb_target()
+	GameState.phone_message.disconnect(hear)
+	helper._end_farm(made)
+	helper._put_back(saved)
+	return problem
