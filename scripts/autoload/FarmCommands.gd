@@ -609,8 +609,7 @@ func problem(action: StringName, arguments: Array) -> String:
 	if given != expected.size():
 		return "'%s' takes %d arguments, not %d." % [action, expected.size(), arguments.size()]
 	for i: int in expected.size():
-		# An argument declared Variant takes any type: the command itself looks at it.
-		if not expected[i]["usage"] & PROPERTY_USAGE_NIL_IS_VARIANT and typeof(arguments[i]) != expected[i]["type"]:
+		if typeof(arguments[i]) != expected[i]["type"]:
 			return "'%s' has a bad %s." % [action, expected[i]["name"]]
 	return ""
 

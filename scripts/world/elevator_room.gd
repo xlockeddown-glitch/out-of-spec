@@ -32,7 +32,6 @@ const CREAM := Color("#fff0ce")
 const WOOD := Color("#935435")
 const DARK := Color("#3a2a33")
 const STEEL := Color("#9fb0b4")
-const RED := Color("#c0503f")
 
 
 static func hint(station: String) -> String:

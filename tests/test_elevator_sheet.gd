@@ -31,7 +31,7 @@ func _read(meter: Variant = "first", port: bool = true) -> Dictionary:
 
 
 func _answer(what: String, values: Variant) -> Dictionary:
-	return FarmCommands.execute(HOST, &"elevator_answer", [what, values])
+	return FarmCommands.execute(HOST, &"elevator_answer", [what, ElevatorSheet.packed(values)])
 
 
 ## Book and clock as text, to see that something was free.
@@ -409,8 +409,12 @@ func test_malformed_answers_are_free() -> String:
 			state.stage = "running" if what == "order" else "ordered"
 			var before: String = _all()
 			for value: Variant in bad_values() + BAD_TEXTS + ["f1,".repeat(100000)]:
-				var got: Dictionary = _answer(what, value)
-				if got != { "ok": false, "line": ElevatorSheet.line("bad_" + what) } or _all() != before:
+				var got: Variant = FarmCommands.execute(HOST, &"elevator_answer", [what, value])
+				if not value is String:
+					# The command takes a text only, and the rules know a bad list or sheet as well.
+					if not got is Dictionary or got.get("ok", true) or _all() != before or ElevatorSheet.order_ok(value) or ElevatorSheet.sheet_ok(value):
+						return "%s with %s said %s." % [what, str(value).left(80), got]
+				elif got != { "ok": false, "line": ElevatorSheet.line("bad_" + what) } or _all() != before:
 					return "%s with %s said %s." % [what, str(value).left(80), got]
 		return ""
 	)

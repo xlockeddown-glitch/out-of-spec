@@ -94,7 +94,7 @@ static func read(farm: Node, who: String, meter: String, port: bool) -> Dictiona
 	return { "ok": true, "line": "", "row": row.duplicate(true) }
 
 
-## Why an answer is not even looked at, or "". `values` may be anything a guest can send.
+## Why an answer is not even looked at, or "". `values` is what unpacked() made of the text.
 static func _answer_problem(farm: Node, who: String, what: String, values: Variant) -> String:
 	var why: String = _who_problem(farm, who)
 	if why != "":
@@ -130,14 +130,12 @@ static func packed(values: Variant) -> String:
 	return ",".join(PackedStringArray((values as Dictionary).keys().map(func(place: String) -> String: return "%s=%d" % [place, values[place]])))
 
 
-## The answer in a text of packed(), or null. Anything but a text comes back as it is.
-static func unpacked(values: Variant) -> Variant:
-	if not values is String:
-		return values
-	if (values as String).length() > CoopSession.MAX_TEXT:
+## The list or the heights in a text of packed(), or null.
+static func unpacked(values: String) -> Variant:
+	if values.length() > CoopSession.MAX_TEXT:
 		return null
-	var parts: PackedStringArray = (values as String).split(",")
-	if not (values as String).contains("="):
+	var parts: PackedStringArray = values.split(",")
+	if not values.contains("="):
 		return Array(parts)
 	var out: Dictionary = {}
 	for part: String in parts:
@@ -172,7 +170,7 @@ static func sheet_ok(values: Variant) -> bool:
 	return true
 
 
-static func answer(farm: Node, who: String, what: String, sent: Variant) -> Dictionary:
+static func answer(farm: Node, who: String, what: String, sent: String) -> Dictionary:
 	var values: Variant = unpacked(sent)
 	var why: String = _answer_problem(farm, who, what, values)
 	if why != "":
