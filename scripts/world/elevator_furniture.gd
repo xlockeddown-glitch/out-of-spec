@@ -34,7 +34,7 @@ const SHAPES: Dictionary[String, Array] = {
 	# The sill and its board. Only the awning, overhead, comes further out.
 	"hotel_window": [Rect2(-2.16, -0.45, 4.32, 0.45)],
 	# The foot, and the round dish that reaches out in front of it.
-	"aerial": [Rect2(-0.70, -0.45, 1.40, 0.90), Rect2(-0.30, 0.45, 0.94, 0.15), Rect2(-0.30, 0.60, 0.80, 0.11), Rect2(-0.30, 0.71, 0.60, 0.11)],
+	"aerial": [Rect2(-0.70, -0.45, 1.40, 0.90), Rect2(-0.30, 0.45, 0.94, 0.15), Rect2(-0.30, 0.60, 0.84, 0.11), Rect2(-0.30, 0.71, 0.60, 0.11)],
 	# The middle stand is further back than the two beside it, and a stool is before each.
 	"music_stands": [Rect2(-0.40, -0.65, 0.80, 1.15), Rect2(-1.25, -0.49, 0.85, 1.12), Rect2(0.40, -0.49, 0.85, 1.12)],
 }
