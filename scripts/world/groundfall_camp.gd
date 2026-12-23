@@ -261,7 +261,7 @@ static func _prop(parent: Node3D, file: String, size: Vector3, tint: Color) -> v
 
 
 static func _block(parent: Node3D, size: Vector3, at: Vector3, tint: Color, turn_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var part: MeshInstance3D = TunnelLook.part(TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
+	var part: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.3) if CuteLook.enabled() else TunnelLook.box(size), at, TunnelLook.flat_mat(tint), turn_deg)
 	parent.add_child(part)
 	return part
 
