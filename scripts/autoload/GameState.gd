@@ -19556,6 +19556,14 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 	return SticksCase.do_step(self, player_id, job, step)
 
 
+func elevator_call(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorCar.start(self, player_id, place, true)
+
+
+func elevator_go(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorCar.start(self, player_id, place, false)
+
+
 ## One job in the Quiet House (slice 422).
 func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.do_step(self, player_id, job, step)

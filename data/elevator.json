@@ -21,6 +21,38 @@
       "f5": "Radio Shack",
       "top": "Constance's room"
     },
+    "ride": {
+      "not_host": "Only the host can start the car.",
+      "players_only": "The elevator is for people on foot.",
+      "wrong_room": "Call from the floor you are on.",
+      "get_in": "Step into the car first.",
+      "near_lever": "Stand by the lever.",
+      "near_gate": "Stand by the gate.",
+      "near_call": "Stand by the call button.",
+      "out": "OUT OF ORDER SINCE THURSDAY.",
+      "unknown": "There is no such stop.",
+      "locked": "That notch won't move.",
+      "moving": "The car is still moving.",
+      "here": "The car is already here.",
+      "occupied": "Someone is riding. It comes when they get out.",
+      "coming": "The car is on its way.",
+      "going": "The gate folds shut.",
+      "gone": "The car has gone.",
+      "enter": "Press %s to step in.",
+      "call": "Press %s to call the elevator.",
+      "lever": "Press %s to use the lever.",
+      "title": "Where to?",
+      "close": "Leave the lever",
+      "bell": {
+        "1": "The bell strikes once.",
+        "2": "The bell strikes twice.",
+        "3": "The bell strikes three times.",
+        "4": "The bell strikes four times.",
+        "5": "The bell strikes five times.",
+        "6": "The bell strikes six times.",
+        "again": "The bell strikes five times...and the hammer lifts again."
+      }
+    },
     "stairs": {
       "car": "Step out",
       "floor": "Service stairs, down only"
