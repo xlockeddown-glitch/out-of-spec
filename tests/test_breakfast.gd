@@ -86,7 +86,9 @@ func test_refused_commands_cost_nothing() -> String:
 		before = GameClock.elapsed_days
 		if farm.breakfast_answer(1, 2).ok or GameClock.elapsed_days != before or farm.breakfast_stage != "read_two":
 			return "A waiting morning should refuse the hour at no cost."
-		return "" if farm.breakfast_answer(2375, 12).ok else "A correct answer takes no time."
+		if not farm.breakfast_answer(2375, 12).ok or GameClock.elapsed_days != before:
+			return "A correct answer takes no time."
+		return ""
 	, false)
 
 
@@ -153,5 +155,10 @@ func test_old_farm_gets_only_breakfast_and_never_blocks_the_main_story() -> Stri
 			return "The load should add only breakfast."
 		if room != QuestQueue.has_room(farm, QuestEngine.quests()):
 			return "Breakfast held up the morning queue."
+		# Two new quests fill a morning: beside one other, breakfast must not be the second.
+		var fresh := { "accepted": GameClock.get_day_index(), "done": -1 }
+		farm.quest_state = { ID: fresh, "wrong_address": fresh }
+		if not QuestQueue.has_room(farm, QuestEngine.quests()):
+			return "Breakfast took a place in the morning queue."
 		return ""
 	, false)
