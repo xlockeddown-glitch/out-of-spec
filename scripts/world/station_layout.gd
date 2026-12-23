@@ -170,6 +170,8 @@ static func site_at(id: String) -> Vector2:
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":
 			return QuietCase.HATCH_AT
+		"burrow_end_door":
+			return BurrowCase.HATCH_AT
 		"quill_ship":
 			return SecondCase.spot(SecondCase.CLOCK_KEEPER)
 		"star_stand":

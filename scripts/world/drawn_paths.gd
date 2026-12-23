@@ -169,6 +169,7 @@ static func aprons() -> Array[Dictionary]:
 			var found: Dictionary = target(ends[0], ends[1])
 			if not found.is_empty():
 				out.append(found.merged({"id": ends[0]}))
+	out.append(BurrowEndDoor.doorstep())
 	return out
 
 
@@ -237,7 +238,8 @@ static func is_protected(cell: Vector2i) -> bool:
 	if not _protected.has(cell):
 		_protected[cell] = not Terrain.can_dig(cell) or BiomeMarkers.is_blocked_cell(cell) \
 			or BiomeMarkers.is_pad_cell(cell) \
-			or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell)
+			or BiomeData.is_road_cell(cell) or BiomeData.is_plaza_cell(cell) \
+			or BurrowEndDoor.on_footprint(cell)
 	return _protected[cell]
 
 
@@ -262,10 +264,12 @@ static func strokes() -> Array[Array]:
 	_sync()
 	if not _strokes.is_empty():
 		return _strokes
-	for i: int in _drawn.size():
-		var half: float = half_of(i)
+	# Burrow End's footpath (slice 510) comes last. It is no road, so the network doesn't know it.
+	for i: int in _drawn.size() + 1:
+		var footpath: bool = i == _drawn.size()
+		var half: float = SPUR_HALF_M if footpath else half_of(i)
 		var knots: Array[Vector2] = []
-		var rows: Array[Array] = RoadSurface._rounded_samples(_drawn[i], true)
+		var rows: Array[Array] = RoadSurface._rounded_samples(BurrowEndDoor.path_line() if footpath else _drawn[i], true)
 		for j: int in rows.size() - 1:
 			var a: Vector2 = rows[j][0]
 			var b: Vector2 = rows[j + 1][0]

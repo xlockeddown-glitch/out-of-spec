@@ -420,7 +420,7 @@ class Clear:
 		for feet: Dictionary in [FrostDressing.landmark_footprints(), LandingDressing.landmark_footprints(),
 				BasaltDressing.landmark_footprints(), FarmYard.landmark_footprints(), LabQuarterDressing.landmark_footprints(),
 				RelayArchLandmarks.landmark_footprints(), MaybeShed.landmark_footprints(),
-				RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(),
+				RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), BurrowEndDoor.landmark_footprints(),
 				{"plot": Rect2(Vector2.ONE * -BiomeData.PLOT_HALF_M, Vector2.ONE * BiomeData.PLOT_HALF_M * 2.0),
 				"yard": GroundfallCamp.YARD, "gap": SticksBridge.footprint().grow_side(SIDE_BOTTOM, -3.0)}]:
 			for foot: Rect2 in feet.values():

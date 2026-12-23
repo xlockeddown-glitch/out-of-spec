@@ -1527,6 +1527,11 @@
         {"id": "folder", "text": "Take 8 traceable as-founds from under Certainty Plus stickers. Your own instruments count, and so do customers' items from the job board.", "check": "count", "log": "certainty_log", "where": {"traceable": true}, "at_least": 8, "ever": true}
       ],
       "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask. [PLACEHOLDER]"} },
+    {"id": "burrow_end_lamp", "kind": "story", "giver": "lin", "title": "The Lamp Is Lit", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "burrow_end_stage", "is": ["open", "met"]}, "offer_line": "npcs/lin/quests/burrow_end_lamp_offer",
+      "steps": [
+        {"id": "enter", "text": "Follow the footpath east of the farm to Burrow End. Walk up to the red lamp and go in.", "check": "state_is", "state": "burrow_end_stage", "is": ["met"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 40, "quest_points": 1, "phone": "npcs/lin/quests/burrow_end_lamp_done"}},
     {"id": "everything_is_lovely", "kind": "story", "giver": "odalys", "title": "Everything Is Lovely", "scope": "farm", "gates": {"quest_done": "read_the_probe", "lab_level": 24, "band": "Trusted"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/everything_is_lovely_offer",
       "steps": [
         {"id": "arrive", "text": "Walk to the Quiet House, north of the farm. Go in and read the green displays.", "check": "state_is", "state": "quiet_stage", "is": ["arrived", "letters", "asked", "watch", "tested", "fitted", "solved", "alarm_set"]},

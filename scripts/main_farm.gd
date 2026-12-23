@@ -128,6 +128,7 @@ var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
 var _quiet_house_door: QuietHouseDoor  # slice 422
+var _burrow_end_door: BurrowEndDoor  # slice 510
 var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
@@ -283,6 +284,8 @@ func _ready() -> void:
 		_climb_out_of_b_shift()
 	elif QuietHouse.take_arrival():
 		_leave_quiet_house()
+	elif BurrowEnd.take_arrival():
+		_leave_burrow_end()
 	elif SingingCave.take_arrival():
 		_leave_cave()
 	_sync_other_rovers()
@@ -311,6 +314,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_sticks_bridge)
 	_quiet_house_door = QuietHouseDoor.build()  # slice 422: refreshes itself on quiet_changed and load
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
+	_burrow_end_door = BurrowEndDoor.build()  # slice 510: refreshes itself on burrow_end_changed and load
+	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
 	_quill_ship = QuillShip.build()  # slice 408: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_quill_ship)
 	_star_scope = StarScope.build()  # slice 453: refreshes itself on second_changed and load
@@ -907,7 +912,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1607,6 +1612,38 @@ func _leave_quiet_house() -> void:
 		CoopWalkers.went_out(QuietCase.DOOR_AT.x, QuietCase.DOOR_AT.y)
 	else:
 		CoopWalkers.stand(GameState.local_player_id, QuietHouse.door_spot(GameState.dug))
+
+
+## Slice 510: E on foot at Burrow End's door. While the lamp is dark, the answer says so.
+func _burrow_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or BurrowCase.reach_problem(GameState, GameState.local_player_id) != "":
+		return {}
+	return {"at": ClaimPatch.ground(BurrowCase.HATCH_AT) + Vector3.UP, "verb": BurrowCase.line("verb"), "action": &"interact", "burrow": true}
+
+
+## Only the host opens the door, so a guest starts walking once the pass is there.
+func _ask_into_burrow_end() -> void:
+	var answer: Variant = await FarmCommands.request(&"burrow_step", ["enter"])
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(BurrowEnd.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
+## Out again: on foot before the door, with the rover where it was left.
+func _leave_burrow_end() -> void:
+	if not GameState.rover_is_away(_rover.rover_id):
+		_rover.global_transform = ZoneDepth.arrive_at
+	if GameState.place_of(GameState.local_player_id) != ZonePresence.FARM:
+		return
+	if FarmCommands.guest:
+		CoopWalkers.went_out(BurrowCase.DOOR_AT.x, BurrowCase.DOOR_AT.y)
+	else:
+		CoopWalkers.stand(GameState.local_player_id, BurrowEnd.door_spot(GameState.dug))
 
 
 ## Slice 417: E on foot at the camp's radio, once the ring has called.
@@ -2904,6 +2941,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("quiet") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 422: the Quiet House
 		_ask_into_quiet_house()
+	elif event.is_action_pressed(&"interact") and verb_target().has("burrow") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 510: Burrow End
+		_ask_into_burrow_end()
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)

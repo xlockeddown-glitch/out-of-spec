@@ -151,6 +151,7 @@ static func _build() -> void:
 	_registry[MaybeShed.ID] = MaybeShed.build()
 	_registry[BShift.ID] = BShift.build()
 	_registry[QuietHouse.ID] = QuietHouse.build()
+	_registry[BurrowEnd.ID] = BurrowEnd.build()
 	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
@@ -328,6 +329,9 @@ func targets() -> Array:
 	if ElevatorRooms.has(id):
 		for station: String in ElevatorRooms.CELLS[id]:
 			out.append(["elevator", station, ElevatorRooms.CELLS[id][station]])
+	if id == BurrowEnd.ID:
+		for station: String in BurrowEnd.CELLS:
+			out.append(["burrow_end", station, BurrowEnd.CELLS[station]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])

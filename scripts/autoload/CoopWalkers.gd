@@ -85,6 +85,7 @@ const ON_FOOT: Array[StringName] = [
 	&"bridge_step", &"bridge_answer", &"bridge_choose",
 	&"vote_step", &"vote_choose",
 	&"quiet_step", &"quiet_answer",
+	&"burrow_step",
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
@@ -156,6 +157,8 @@ var _zone_day: int = 0
 var _hatch_pass: Dictionary = {}
 ## Host: the same for the Quiet House and its front door (slice 422).
 var _house_pass: Dictionary = {}
+## And for Burrow End (slice 510).
+var _burrow_pass: Dictionary = {}
 ## And who may go into the singing cave (slice 462).
 var _cave_pass: Dictionary = {}
 
@@ -863,6 +866,7 @@ func leave_area(player_id: String) -> void:
 	WalkPuzzles.forget_player(player_id)
 	var from_b_shift: bool = is_in_area(player_id, BShift.ID)
 	var from_quiet_house: bool = is_in_area(player_id, QuietHouse.ID)
+	var from_burrow_end: bool = is_in_area(player_id, BurrowEnd.ID)
 	var from_cave: bool = is_in_area(player_id, SingingCave.ID)
 	if in_area.has(player_id):
 		var room: String = _area_of(player_id)
@@ -875,6 +879,8 @@ func leave_area(player_id: String) -> void:
 			_up_the_ladder(player_id)
 		if from_quiet_house:
 			_out_of_the_house(player_id)
+		if from_burrow_end:
+			_out_of_burrow_end(player_id)
 		if from_cave:
 			_out_of_the_cave(player_id)
 		if player_id == farm.local_player_id and _is_guest():
@@ -922,6 +928,26 @@ func open_quiet_door(player_id: String) -> void:
 func _may_enter_quiet_house(player_id: String, area: WalkArea, at: Vector3) -> bool:
 	return _house_pass.has(player_id) and QuietCase.stage_of(farm) != "" \
 		and farm.place_of(player_id) == ZonePresence.FARM and QuietHouse.on_floor(area, at)
+
+
+## Host: a guest who leaves Burrow End stands in front of its door, on foot, in the same way
+## (slice 510).
+func _out_of_burrow_end(player_id: String) -> void:
+	if _is_guest() or player_id == farm.local_player_id or player_id not in farm.players_present():
+		return
+	if farm.place_of(player_id) == ZonePresence.FARM:
+		stand(player_id, BurrowEnd.door_spot(farm.dug), Time.get_ticks_msec() + ARRIVAL_MS)
+
+
+## Host: `player_id` asked at the door and may go into Burrow End.
+func open_burrow_door(player_id: String) -> void:
+	_burrow_pass[player_id] = true
+
+
+## Host: Burrow End is entered on foot, and any floor cell will do, as in B Shift.
+func _may_enter_burrow_end(player_id: String, area: WalkArea, at: Vector3) -> bool:
+	return _burrow_pass.has(player_id) and BurrowCase.is_open(farm) \
+		and farm.place_of(player_id) == ZonePresence.FARM and BurrowEnd.on_floor(area, at)
 
 
 ## Host: a guest who leaves the singing cave stands at its mouth, on foot, in the same way
@@ -986,6 +1012,7 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 	if area_id == "":
 		_hatch_pass.erase(player_id)
 		_house_pass.erase(player_id)
+		_burrow_pass.erase(player_id)
 		_cave_pass.erase(player_id)
 		leave_area(player_id)
 		return
@@ -1076,6 +1103,8 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		return _may_enter_b_shift(player_id, area, at)
 	if area.id == QuietHouse.ID:  # slice 422
 		return _may_enter_quiet_house(player_id, area, at)
+	if area.id == BurrowEnd.ID:  # slice 510
+		return _may_enter_burrow_end(player_id, area, at)
 	if area.id == SingingCave.ID:  # slice 462
 		return _may_enter_cave(player_id, area, at)
 	if is_out(player_id):
@@ -1281,6 +1310,7 @@ func _on_player_left(player_id: String) -> void:
 	_hatch_pass.erase(player_id)
 	_cave_pass.erase(player_id)
 	_house_pass.erase(player_id)
+	_burrow_pass.erase(player_id)
 	leave_area(player_id)
 	forget_room(player_id)
 	on_moon.erase(player_id)

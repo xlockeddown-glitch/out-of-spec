@@ -171,6 +171,8 @@ func _ready() -> void:
 		_build_b_shift_props()
 	if area.id == QuietHouse.ID:
 		_build_quiet_house_props()
+	if area.id == BurrowEnd.ID:
+		_build_burrow_end_props()
 	if area.id == SingingCave.ID:
 		_build_singing_cave_props()
 	if ElevatorRooms.has(area.id):
@@ -1171,7 +1173,7 @@ func _build_floor_and_walls() -> void:
 			var at: Vector3 = area.cell_to_world(cell)
 			if area.char_at(cell) == WalkArea.WALL:
 				if _touches_floor(cell):
-					if not merged and area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID] and not ElevatorRooms.has(area.id):  # These have their own cutaway walls (slices 376, 420, 422, 462 and 531).
+					if not merged and area.id not in [MaybeShed.ID, BShift.ID, QuietHouse.ID, SingingCave.ID, BurrowEnd.ID] and not ElevatorRooms.has(area.id):  # These have their own cutaway walls (slices 376, 420, 422, 462, 510 and 531).
 						_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M)), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0), wall_mat))
 					_root.add_child(_box_body("Wall", Vector3(WalkArea.CELL_M, WalkArea.WALL_H_M, WalkArea.CELL_M), at + Vector3(0.0, WalkArea.WALL_H_M / 2.0, 0.0)))
 				continue
@@ -1426,6 +1428,25 @@ func _build_quiet_house_props() -> void:
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
 		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+
+
+## Slice 510: Taddy Marrow's glass house. Each station says one line.
+func _build_burrow_end_props() -> void:
+	_torch.visible = false
+	GameState.phone_message.connect(_toast)
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	var room := BurrowEndRoom.new()
+	_root.add_child(room)
+	room.build(self)
+	for station: String in BurrowEnd.CELLS:
+		_click(area.cell_to_world(BurrowEnd.CELLS[station]), BurrowEndRoom.hint(station), _on_burrow_station.bind(station), "burrow_end:" + station, true)
+
+
+## Left up long enough to read.
+func _on_burrow_station(station: String) -> void:
+	var text: String = BurrowCase.station_line(GameState, station)
+	_toast(text)
+	_toast_left = maxf(TOAST_SECONDS, text.length() * TIP_SECONDS_PER_CHAR)
 
 
 ## Slice 324: breakers, keypads, bulkhead panels, logs, stairs and the free-form props.

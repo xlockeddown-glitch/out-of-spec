@@ -37,7 +37,8 @@ func test_the_site_is_clear_of_landmarks_roads_pads_and_water() -> String:
 	if not Rect2(-edge, -edge, edge * 2.0, edge * 2.0).encloses(foot.grow(5.0)):
 		return "The site is too near the edge of the map: %s" % foot
 	var others: Dictionary[String, Rect2] = Patch.new()._others()
-	for more: Dictionary in [ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints()]:
+	for more: Dictionary in [ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(), GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(),
+			BurrowEndDoor.landmark_footprints()]:
 		for label: String in more:
 			others[label] = more[label]
 	for label: String in others:
@@ -91,6 +92,7 @@ func test_the_site_is_15_m_from_every_other_quest_place() -> String:
 		return "The station's map no longer lists the polar gate."
 	places.erase("quill_ship")
 	places["quiet house"] = QuietCase.CENTER
+	places["burrow end"] = BurrowCase.CENTER
 	for label: String in places:
 		var at: Vector2 = places[label]
 		var gap: float = at.distance_to(at.clamp(foot.position, foot.end))
