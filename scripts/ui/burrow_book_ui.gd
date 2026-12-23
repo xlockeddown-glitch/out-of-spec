@@ -177,7 +177,7 @@ func _process(_delta: float) -> void:
 			_message.text = PlayerText.glue(BurrowCase.line("round/day"))
 		_refresh()
 	elif not _busy and _paper and (_people != GameState.players_present() or _detail.text != _paper_says()):
-		_refresh()  # People, their names and the farm's standing change without word from the book.
+		_refresh()  # People and their names change without word from the book.
 
 
 func _awake() -> bool:

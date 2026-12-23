@@ -4,10 +4,9 @@ extends RefCounted
 ## earns a frame on the certificate wall and nothing else. Only the host writes it. The words are in
 ## data/burrow_end.json; the numbers are [PLACEHOLDER].
 
-## [PLACEHOLDER] What the paper asks. BAND is the one place the standing is named: host, page and tests read it.
+## [PLACEHOLDER] What the paper asks. Any lab may sign, whatever its standing.
 const KINDS: int = 5
 const SOLD: int = 40
-const BAND: String = "Trusted"
 const NUMBERS: Array[String] = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
 
 
@@ -23,7 +22,6 @@ static func terms(farm: Node) -> Array[Dictionary]:
 	return [
 		{ "line": line("kind" if kinds == 1 else "kinds") % [_number(kinds), _number(KINDS).to_lower()], "met": kinds >= KINDS },
 		{ "line": line("sold") % [SP811.integer(sold), SP811.integer(SOLD)], "met": sold >= SOLD },
-		{ "line": line("band") % [farm.credibility_band(), BAND], "met": farm.credibility_band_index() >= farm._band_index_named(BAND) },
 	]
 
 

@@ -25,14 +25,10 @@ func _ready_book() -> Dictionary:
 	return book
 
 
-func _trust(farm: GameStateScript) -> void:
-	farm.credibility = farm._cred_bands()[farm._band_index_named(BurrowPaper.BAND)]["min_points"]
-
-
 func _with_ready(body: Callable) -> String:
 	return HomesTest.new()._with_farm(func(farm: GameStateScript, walkers: Node) -> String:
 		farm.burrow_end_state = _ready_book()
-		_trust(farm)
+		farm.credibility = 0  # Any lab may sign.
 		SoilTest.new()._at(farm, "cards")
 		return body.call(farm, walkers))
 
@@ -67,10 +63,6 @@ func test_refusals_come_in_order_and_are_free() -> String:
 		if not said._said(farm.burrow_sign(9), "paper/already", true) or _all_of(farm) != before:
 			return "Signed already comes before the conditions and the names, and writes nothing."
 		book["signed"] = 0
-		var trusted: int = farm._cred_bands()[farm._band_index_named(BurrowPaper.BAND)]["min_points"]
-		# The band is one constant: its name and the one below it come from the farm's own table.
-		var needed: String = BurrowPaper.line("band") % [farm._cred_bands()[0]["name"], BurrowPaper.BAND]
-		var below: String = BurrowPaper.line("band") % [farm._cred_bands()[farm.credibility_band_index(trusted - 1)]["name"], BurrowPaper.BAND]
 		var many: Array = FIVE.duplicate()
 		for species: String in TankRoom.HABITS:
 			if species not in many:
@@ -78,25 +70,22 @@ func test_refusals_come_in_order_and_are_free() -> String:
 		if many.size() <= 10:
 			return "The game has only %d kinds, too few to go past ten." % many.size()
 		for row: Array in [
-				[3, 12, 0, "Three kinds of five hatched. 12 sold of 40. " + needed],
-				[4, 40, trusted, "Four kinds of five hatched."],
-				[5, 39, trusted, "39 sold of 40."],
-				[5, 40, trusted - 1, below],
-				[1, 0, trusted, "One kind of five hatched. 0 sold of 40."],
-				[6, 12, trusted, "12 sold of 40."],
-				[many.size(), 39, trusted, "39 sold of 40."]]:
+				[3, 12, "Three kinds of five hatched. 12 sold of 40."],
+				[4, 40, "Four kinds of five hatched."],
+				[5, 39, "39 sold of 40."],
+				[1, 0, "One kind of five hatched. 0 sold of 40."],
+				[6, 12, "12 sold of 40."],
+				[many.size(), 39, "39 sold of 40."]]:
 			book["hatched"] = many.slice(0, row[0])
 			book["sold"] = row[1]
-			farm.credibility = row[2]
 			before = _all_of(farm)
 			var answer: Dictionary = farm.burrow_sign(9)
-			if answer != { "ok": false, "line": row[3] } or " ".join(BurrowPaper.missing(farm)) != row[3] or _all_of(farm) != before:
-				return "Wanted '%s', got %s." % [row[3], answer]
+			if answer != { "ok": false, "line": row[2] } or " ".join(BurrowPaper.missing(farm)) != row[2] or _all_of(farm) != before:
+				return "Wanted '%s', got %s." % [row[2], answer]
 			if row[0] >= 5 and BurrowPaper.terms(farm)[0] != { "line": "Five kinds of five hatched.", "met": true }:
 				return "%d kinds read as %s." % [row[0], BurrowPaper.terms(farm)[0]]
 		book["hatched"] = FIVE.duplicate()
 		book["sold"] = 40
-		farm.credibility = trusted
 		before = _all_of(farm)
 		var here: int = farm.players_present().size()
 		for people: int in [here + 1, here - 1, -1]:
@@ -154,7 +143,6 @@ func test_sixty_ready_days_sign_nothing() -> String:
 		for day: int in range(13, 73):
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 6.0)
 			farm._on_day_started(day)
-			_trust(farm)
 			if farm.burrow_end_state["signed"] != 0 or not BurrowPaper.missing(farm).is_empty():
 				return "Day %d: %s, missing %s." % [day, farm.burrow_end_state["signed"], BurrowPaper.missing(farm)]
 		return "")
@@ -233,7 +221,6 @@ func _fresh(world: ClaimWorld, scene: WalkAreaScene) -> BurrowBookUI:
 	for farm: GameStateScript in [_ui._host, GameState]:
 		farm.burrow_end_state = _ready_book()
 		farm.pairing_state["slings"] = { KIND: 12 }
-		_trust(farm)
 	_ui._show()
 	var page: BurrowBookUI = await _ui._open(world, scene, "cards")
 	if page != null:
@@ -378,13 +365,13 @@ func _friends(world: ClaimWorld, scene: WalkAreaScene) -> String:
 			return "%s: Enter afterwards must be harmless." % change
 		if change in ["joins", "swaps"] and not page._detail.text.contains(PlayerText.glue(CoopUI.player_name(CoopSession.players[-1]))):
 			return "%s: the new name is missing: %s." % [change, page._detail.text]
-	# Losing the farm's standing tells no signal of the book.
+	# Any lab may sign: a standing that falls while Yes is up takes nothing away.
 	var last: BurrowBookUI = await _fresh(world, scene)
 	last._buttons["send"].pressed.emit()
 	GameState.credibility = 0
 	await world._frames(3)
-	if last._armed or not last._buttons["send"].disabled or not last._detail.text.contains(BurrowPaper.line("band") % [GameState._cred_bands()[0]["name"], BurrowPaper.BAND]):
-		return "A standing that falls greys Sign it."
+	if not last._armed or last._buttons["send"].disabled or not last._buttons["yes"].visible:
+		return "A standing that falls must not take Sign it away."
 	return ""
 
 
