@@ -81,8 +81,8 @@ func build(scene: WalkAreaScene) -> void:
 		_card(at["card"])
 		_port(at["port"])
 		_tubes(at["tubes"])
-		# Against the side wall, behind whoever uses it.
-		rack = _piece(_thing("Rack", Vector3(-half.x + 0.4, 0.0, at["rack"].z)), "weight_rack")
+		# Against the side wall, behind whoever uses it, and clear of the way out's sign.
+		rack = _piece(_thing("Rack", Vector3(-half.x + 0.4, 0.0, at["rack"].z - 0.25)), "weight_rack")
 		rack.rotation.y = PI / 2.0
 		return
 	for stair: Dictionary in area.stairs:
