@@ -318,6 +318,8 @@ static func reel(gs: Node, player: String, the_bite: Dictionary, quality_pm: int
 	got["new"] = is_new
 	got["xp"] = xp
 	got["spot"] = spot_id
+	# Only told here: the roe itself is in the farm's store, which a guest gets with the farm.
+	got["roe"] = DownstreamCase.give_roe(gs, species_id)
 	got["name"] = str(species(species_id).get("name", species_id))
 	# The guest keeps its own copy of the log entry and the bag of this species.
 	got["log"] = log_entry(gs, player, species_id).duplicate()

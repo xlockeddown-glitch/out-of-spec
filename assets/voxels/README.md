@@ -270,8 +270,24 @@ The Remote Operator in the cute look is two models in `assets/voxels_cute/`, bot
 | `remote_operator.glb` | The scruffy field tech: hooded suit, face, scarf, calibration tags on the chest, a backpack with a bedroll, a big gauge and a wrench, a crash-test marker on the hood, meter | Built by `tools/voxgen/cute414_operator.py`. Every moving part is its own node, placed on its joint. Suit cloth is a part of its own, so `set_suit` can recolour it for guests. Hats hide `goggles` (which also holds the hood's marker) and `hair_out`. |
 | `operator_wear.glb` | The loadout clothes, and the panels and sleeves of the lab coat in a player's colour | Built by `tools/voxgen/cute414_operator_wear.py`. One node a piece, named after the loadout part's id (`_l` and `_r` for legs, `_sleeve_l`, `_sleeve_r`, `_cuff_l` and `_cuff_r` for upper and lower arms, `_roll` for the blanket on the pack). |
 | `fuel_can.glb` | The fuel can in the hand and on the rover's rack | Built by `tools/voxgen/cute414_fuel_can.py` in the same 0.05 m units, size and origin as the voxel can it stands in for. |
+| `cast_bram.glb` | Bram's whole body in the cute look | Built by `tools/voxgen/cast464_bram.py` with the shared `cast464_kit.py`. Parts stand at their joints in meters (see `scripts/npc/cast_art.gd`); 29,726 triangles in 40 surfaces. |
+| `cast_kestrel.glb` | Kestrel's whole body and her pack in the cute look | Built by `tools/voxgen/cast464_kestrel.py` with the shared `cast464_kit.py`; 29,860 triangles in 41 surfaces. |
+| `cast_lin.glb` | Dr. Lin's whole body and her satchel in the cute look | Built by `tools/voxgen/cast464_lin.py` with the shared `cast464_kit.py`; 29,814 triangles in 36 surfaces. |
+| `cast_ondine.glb` | Captain Ondine Quill's whole body, her chart and her pencils in the cute look | Built by `tools/voxgen/cast464_ondine.py` with the shared `cast464_kit.py`; 29,944 triangles in 37 surfaces. |
 
 `OperatorArt` (`scripts/walker/operator_art.gd`) reads both, and `WalkerModel` puts the parts together. Keep the node names when you change a model. `tools/voxgen/glb_joints.py` moves parts onto their joints and lights the face a little, so it stays readable under the hood; both generators run it.
+
+## The main cast, modelled (slice 465)
+
+People from the farm as modelled bodies for the cute look, in `assets/voxels_cute/`, in meters, facing −Z, feet at the origin. The classic look keeps the bodies `NpcFigure` builds from boxes. `CastArt` (`scripts/npc/cast_art.gd`) lists the parts a model needs: one node a part, standing on its joint. The colors are vertex colors with soft contact shade painted in. `tools/voxgen/cast_sculpt.py` holds the shared clay (solids, cloth, hair, eyes, hands, boots) for the scripts below.
+
+| File | What it is | Notes |
+| --- | --- | --- |
+| `cast_roz.glb` | Roz: straw hat with patches, curls, a grin, an open work jacket and three phones on her belt | Built by `tools/voxgen/cast465_roz.py`. The hat is `head__SunHat`. |
+| `cast_tibby.glb` | Dr. Tibby: riveted goggles, a wild knot of hair, a knitted collar, one sleeve still smoking | Built by `tools/voxgen/cast465_tibby.py`. The cup is `arm_l__Teacup` and stands at the grip, so the figure can keep it level. |
+| `cast_rill.glb` | Rick: a head of tight curls, a yellow toggle coat with a hood, wellies, a clipboard | Built by `tools/voxgen/cast465_rill.py`. The coil over the shoulder is `torso__HoseCoil`; the figure keeps one hand on it and the clipboard against the chest. |
+| `cast_nana.glb` | Nana Bea in the cute look: hand-knitted cardigan, goggles in a silver bun | Built by `tools/voxgen/cast465_nana.py`. Her needles and the scarf are one hidden part, `torso__Knitting`, shown by `knit()` |
+| `cast_bunting.glb` | Bunting Okafor-Lund in the cute look: patched top hat, striped waistcoat, brass speaking horn | Built by `tools/voxgen/cast465_bunting.py`. She holds the horn in `arm_r`, the hand the game puts it in, so she is the mirror of her picture |
 
 ## Upgrade visuals
 

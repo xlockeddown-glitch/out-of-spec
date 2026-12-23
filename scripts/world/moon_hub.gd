@@ -30,6 +30,10 @@ func _news_key() -> String:
 	return "moon_board_news"
 
 
+func _ground() -> StringName:
+	return MoonGround.ICE
+
+
 func _deck_color() -> Color:
 	return ICE
 
