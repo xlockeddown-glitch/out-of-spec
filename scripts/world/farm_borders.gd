@@ -20,7 +20,7 @@ const OTHER_M := Vector2(0.18, 0.42)
 const LOOSE_M := Vector2(0.09, 0.24)
 const LOOSE: int = 3
 ## Stones up to this half width may lie where only big things are kept off, such as beside a road.
-const SMALL_M: float = 0.32
+const SMALL_M: float = 0.36
 ## How far from the border the loose ones go, and how soon the other side's kind runs out.
 const SPREAD_M: float = 6.5
 const FOREIGN_M: float = 3.0
