@@ -236,7 +236,7 @@ func _was_wrong() -> bool:
 ## Static, so that the hint is kept even if the page was closed before the host answered.
 static func _send(what: String, values: Variant) -> Variant:
 	var kept: Dictionary = draft()
-	var answer: Variant = await FarmCommands.request(&"elevator_answer", [what, values])
+	var answer: Variant = await FarmCommands.request(&"elevator_answer", [what, ElevatorSheet.packed(values)])
 	if answer is Dictionary and answer.get("cost", false):
 		# On a guest the count may still be on its way.
 		kept.wrong = { "what": what, "values": values, "line": answer.line, "miss": int(GameState.elevator_state.miss) }

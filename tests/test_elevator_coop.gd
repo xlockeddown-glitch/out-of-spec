@@ -328,3 +328,107 @@ func test_poses_after_the_lever_keep_the_gate_for_a_moment_only() -> String:
 				return "Poses %s ms after the lever, word %s: boarded should be %s." % turn
 		return ""
 	)
+
+
+# --- Slice 533: reading and answering ------------------------------------------------------
+
+const Books: GDScript = preload("res://tests/test_elevator_case.gd")
+const Sheet: GDScript = preload("res://tests/test_elevator_sheet.gd")
+
+
+func _stand_at(who: String, room: String, station: String) -> void:
+	var at: Vector3 = WalkArea.get_area(room).cell_to_world(ElevatorRooms.CELLS[room][station])
+	_net._host_end.commands.walkers.enter_area(who, room, [at.x, at.y, at.z, 0.0, 0.0])
+
+
+## A bare request with room in every link's bucket.
+func _send(end: Node, action: StringName, args: Array) -> Array:
+	for link: Dictionary in _net._host_end._links.values():
+		link["tokens"] = float(_net.SessionScript.BURST)
+	return _net._request(end, action, args)
+
+
+func test_guest_and_host_read_in_the_same_frame() -> String:
+	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
+		_start(farm)
+		for who: String in [farm.local_player_id, _id(guest)]:
+			_stand_at(who, "elevator_f3", "port")
+		var first: Array = _send(guest, &"elevator_read", ["first", true])
+		var second: Array = _send(_net._host_end, &"elevator_read", ["first", true])
+		if not _net._both(func() -> bool: return first.size() == 1 and second.size() == 1):
+			return "Both should hear back."
+		if not first[0].ok or not second[0].ok or first[0].row != second[0].row or farm.elevator_state.readings != [first[0].row]:
+			return "One minute, one row: %s, %s." % [first, second]
+		GameClock.elapsed_days += 1.0 / 1440.0
+		var own: Variant = _net._ask(guest, &"elevator_read", ["first", true])
+		if not own.ok or own.row.by != _id(guest) or farm.elevator_state.readings.size() != 2:
+			return "The guest's own reading: %s." % own
+		# In another room, of another place.
+		_stand_at(_id(guest), LOBBY, "port")
+		var down: Variant = _net._ask(guest, &"elevator_read", ["first", true])
+		if not down.ok or down.row.place != "lobby":
+			return "The guest in the lobby read %s." % down
+		if _net._ask(guest, &"elevator_read", ["second", true]).ok or _net._ask(guest, &"elevator_read", ["first", false]).ok:
+			return "No second barometer and no gauge there."
+		if not _net._both(func() -> bool: return guest.commands.state.elevator_state == farm.elevator_state):
+			return "The guest's book differs."
+		var late: Node = _net._join()
+		if late == null or late.commands.state.elevator_state.readings != farm.elevator_state.readings:
+			return "A late guest should have every reading."
+		return ""
+	)
+
+
+func test_the_hosts_clock_picks_the_minute() -> String:
+	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
+		_start(farm)
+		_stand_at(_id(guest), "elevator_f1", "port")
+		_net._days[guest] = GameClock.elapsed_days + 5.0 * HOUR
+		var got: Variant = _net._ask(guest, &"elevator_read", ["first", true])
+		return "" if got.ok and got.row.at == ElevatorCase.minute_at(GameClock.elapsed_days) else "The guest's own clock was used: %s." % got
+	)
+
+
+func test_answers_over_the_wire() -> String:
+	return _net._play(func(farm: GameStateScript, one: Node) -> String:
+		var two: Node = _net._join()
+		if two == null:
+			return "The second guest did not join."
+		_start(farm)
+		farm.elevator_state.readings = Books.new()._rows()
+		for who: String in [farm.local_player_id, _id(one), _id(two)]:
+			_stand_at(who, LOBBY, "card")
+		var before: Dictionary = farm.elevator_state.duplicate(true)
+		var now: float = GameClock.elapsed_days
+		for value: Variant in Sheet.bad_values() + Sheet.BAD_TEXTS:
+			if not CoopSession.plain_arguments(["order", value]):
+				continue  # The session hangs up on whoever sends that. The local test has it.
+			var got: Variant = _net._ask(one, &"elevator_answer", ["order", value])
+			if not got is Dictionary or got.ok or got.get("reason", "").contains("onnected") or farm.elevator_state != before or GameClock.elapsed_days != now:
+				return "%s over the wire: %s." % [str(value).left(60), got]
+		# The same wrong answer twice in one frame is two answers, and no more.
+		var wrong: Array = ["order", ElevatorSheet.packed(["f1", "f2", "f3", "f4", "f5"])]
+		var first: Array = _send(one, &"elevator_answer", wrong)
+		var second: Array = _send(two, &"elevator_answer", wrong)
+		if not _net._both(func() -> bool: return first.size() == 1 and second.size() == 1):
+			return "Both friends should hear back."
+		if first[0] != second[0] or not first[0].get("cost", false) or farm.elevator_state.miss != 2 or absf(GameClock.elapsed_days - now - 2.0 * HOUR) > 1.0e-6:
+			return "Two wrong answers: %s, %s, %d misses, %s h." % [first, second, farm.elevator_state.miss, (GameClock.elapsed_days - now) * 24.0]
+		# Guest and host with the right one in the same frame: one files it, the other hears so.
+		now = GameClock.elapsed_days
+		var right: Array = ["order", ElevatorSheet.packed(["f1", "f3", "f2", "f4", "f5"])]
+		first = _send(one, &"elevator_answer", right)
+		second = _send(_net._host_end, &"elevator_answer", right)
+		if not _net._both(func() -> bool: return first.size() == 1 and second.size() == 1):
+			return "Guest and host should hear back."
+		var lost: Dictionary = second[0] if first[0].ok else first[0]
+		if first[0].ok == second[0].ok or lost.line != ElevatorSheet.line("filed") or farm.elevator_state.stage != "ordered" or farm.elevator_state.miss != 2 or GameClock.elapsed_days != now:
+			return "One files it: %s, %s." % [first, second]
+		var sheet: Array = ["sheet", ElevatorSheet.packed(Books.new()._sheet())]
+		if not _net._ask(two, &"elevator_answer", sheet).line == ElevatorCase.hint("sheet", { "slip": "unmatched" }):
+			return "The sheet waits for the two barometers to meet."
+		farm.elevator_state.matched = true
+		if not _net._ask(two, &"elevator_answer", sheet).ok or farm.elevator_state.sheet != Books.new()._sheet():
+			return "The guest's right sheet should be filed."
+		return "" if _net._both(func() -> bool: return two.commands.state.elevator_state == farm.elevator_state) else "The guest's book differs."
+	)

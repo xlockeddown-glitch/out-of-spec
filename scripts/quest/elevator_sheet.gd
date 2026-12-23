@@ -122,6 +122,32 @@ static func _answer_problem(farm: Node, who: String, what: String, values: Varia
 	return line("no_answer")
 
 
+## An answer as one short text, "f1,f3,..." or "f1=800,f2=...". The session hangs up on a guest
+## whose command holds a list of five or a dictionary (CoopSession.plain_arguments).
+static func packed(values: Variant) -> String:
+	if values is Array:
+		return ",".join(PackedStringArray(values))
+	return ",".join(PackedStringArray((values as Dictionary).keys().map(func(place: String) -> String: return "%s=%d" % [place, values[place]])))
+
+
+## The answer in a text of packed(), or null. Anything but a text comes back as it is.
+static func unpacked(values: Variant) -> Variant:
+	if not values is String:
+		return values
+	if (values as String).length() > CoopSession.MAX_TEXT:
+		return null
+	var parts: PackedStringArray = (values as String).split(",")
+	if not (values as String).contains("="):
+		return Array(parts)
+	var out: Dictionary = {}
+	for part: String in parts:
+		var pair: PackedStringArray = part.split("=")
+		if pair.size() != 2 or out.has(pair[0]) or not pair[1].is_valid_int() or pair[1].length() > 4:
+			return null
+		out[pair[0]] = pair[1].to_int()
+	return out
+
+
 ## Exactly the five floors, each once. Types first: comparing a stranger's value may fail.
 static func order_ok(values: Variant) -> bool:
 	if not values is Array or (values as Array).size() != ElevatorCase.FLOORS.size():
@@ -146,7 +172,8 @@ static func sheet_ok(values: Variant) -> bool:
 	return true
 
 
-static func answer(farm: Node, who: String, what: String, values: Variant) -> Dictionary:
+static func answer(farm: Node, who: String, what: String, sent: Variant) -> Dictionary:
+	var values: Variant = unpacked(sent)
 	var why: String = _answer_problem(farm, who, what, values)
 	if why != "":
 		return _no(why)
