@@ -7,6 +7,7 @@ extends Node3D
 ##   - Each clean passed audit in `audit_log` (`passed` true, not `warning`).
 ##   - Each completed farm-wide `lab` quest in `quest_state` (excluding quests
 ##     closed with nothing paid via `QuestLog.is_closed`).
+##   - The Dealer Agreement, once signed (BurrowPaper).
 ## Personal quests are excluded (they have keepsakes on KeepsakeShelf).
 ##
 ## Read-only: no new save fields, commands, or protocol changes. Guests see the
@@ -70,6 +71,7 @@ func _ready() -> void:
 	farm.recal_changed.connect(refresh)
 	farm.certainty_changed.connect(refresh)
 	farm.line_changed.connect(refresh)
+	farm.burrow_end_changed.connect(refresh)
 	refresh()
 
 
@@ -173,6 +175,9 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 	var bearer: Dictionary = SpiderLine.wall(farm)
 	if not bearer.is_empty():
 		entries.append({ "id": "stamp_standard_bearer", "kind": "stamp", "title": bearer.title, "day": bearer.day, "_order": 2, "_index": stamps.size() + 2 })
+	var paper: Dictionary = BurrowPaper.wall(farm)
+	if not paper.is_empty():
+		entries.append({ "id": "dealer_agreement", "kind": "stamp", "title": paper.title, "day": paper.day, "_order": 2, "_index": stamps.size() + 3 })
 	var island: Dictionary = CollapseCase.wall(farm)
 	if not island.is_empty():
 		entries.append({ "id": "green_island", "kind": "lab_quest", "title": island.title, "day": island.day, "_order": 1, "_index": all_quests.size() })
