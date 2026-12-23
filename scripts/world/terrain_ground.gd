@@ -10,7 +10,7 @@ const APRON_M: float = 80.0
 const WALL_FROM: float = 0.28
 const WALL_TO: float = 0.42
 ## The least the ground's form shows, under the lowest sun and the moon [PLACEHOLDER].
-const LOW_SUN: float = 0.25
+const LOW_SUN: float = 0.15
 ## The biomes in the order the shader has their weights: the detail map's three, then the kind map's.
 const SHADER_BIOMES: Array[StringName] = [&"badlands", &"frost_flats", &"farm", &"basalt_ridge", &"landing_field", &"lab_quarter"]
 ## What the ground's color is times on the highest land and in the lowest, so
@@ -83,7 +83,7 @@ var _sun_height: float = 1.0
 ## The lower the light stands, the longer the shade of the same slope: the shader's slopes shrink with it.
 func _follow_sun(shader: ShaderMaterial) -> void:
 	var sun := get_node_or_null("../Sun") as Node3D
-	var high: float = 1.0 if sun == null else clampf(tan(clampf(-sun.rotation.x, 0.0, 1.5)), LOW_SUN, 1.0)
+	var high: float = 1.0 if sun == null else clampf(0.75 * tan(clampf(-sun.rotation.x, 0.0, 1.5)), LOW_SUN, 1.0)
 	if absf(high - _sun_height) > 0.01:
 		_sun_height = high
 		shader.set_shader_parameter("sun_height", high)
