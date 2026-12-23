@@ -43,6 +43,8 @@ var _shown: String = ""
 ## The page the choices below belong to, and what is picked for each of its questions.
 var _page: String = ""
 var _chosen: Dictionary[String, Array] = {}
+## Nothing picked since my paid miss. Send waits for a pick: no bottles at all is an answer too.
+var _starting_over: bool = false
 ## The jar page: the drops dripped so far live only here.
 var _jar_data: Dictionary = {}
 var _taps: int = 0
@@ -165,7 +167,8 @@ func _changed() -> void:
 		_refresh()
 
 
-func _refresh() -> void:
+## `missed`: my own answer here was wrong and cost its hour, so the page starts over.
+func _refresh(missed: bool = false) -> void:
 	if _closing or not is_inside_tree():
 		return
 	var fresh: bool = _shown != "" and _shown != str(GameState.pucker_state)
@@ -178,7 +181,11 @@ func _refresh() -> void:
 	var turned: bool = view.page != _page
 	if turned:
 		_page = view.page
+	var starts: bool = turned or missed
+	if starts:
 		_chosen.clear()
+		_starting_over = missed and not turned
+	if turned:
 		_taps = 0
 		_message.text = ""
 	if fresh and _message.text == "" and view.hint != "" and PuckerCase.miss_costs_time(str(GameState.pucker_state.get("miss", ""))):
@@ -204,14 +211,14 @@ func _refresh() -> void:
 	var target: Button = _close
 	if focused != _close and not _stops.is_empty():
 		# A new page starts at its first choice, which never answers it alone: a press meant for the
-		# page before must not land on the right one.
-		target = _stops[0 if turned else clampi(index, 0, _stops.size() - 1)]
+		# page before must not land on the right one. After a paid miss it starts there again.
+		target = _stops[0 if starts else clampi(index, 0, _stops.size() - 1)]
 	for button: Button in _stops:
-		if not turned and button.get_meta(&"station_key", "") == key:
+		if not starts and button.get_meta(&"station_key", "") == key:
 			target = button
 	_stops.append(_close)
 	target.grab_focus()
-	_side.set_deferred(&"scroll_vertical", 0 if turned else scrolled)
+	_side.set_deferred(&"scroll_vertical", 0 if starts else scrolled)
 
 
 func _half(page: Control) -> VBoxContainer:
@@ -467,6 +474,7 @@ func _pick(pick: Dictionary, id: String) -> void:
 	else:
 		now.append(id)
 	_chosen[pick.id] = now
+	_starting_over = false
 	_message.text = ""
 	_refresh()
 
@@ -475,6 +483,9 @@ func _pick(pick: Dictionary, id: String) -> void:
 func _send() -> void:
 	var view: Dictionary = PuckerCase.view(GameState.pucker_state)
 	if view.page != _page or _busy or _closing:
+		return
+	if _starting_over:
+		_message.text = PlayerText.glue(line("bench_pick"))
 		return
 	var parts: PackedStringArray = []
 	for pick: Dictionary in view.picks:
@@ -493,15 +504,21 @@ func _ask(request: Callable) -> void:
 	_busy = true
 	for button: Button in _stops:
 		button.disabled = button != _close
+	var asked_at: float = GameClock.elapsed_days
 	var answer: Variant = await request.call()
 	if _closing or not is_inside_tree():
 		return
 	_busy = false
 	var said: String = WellUI.said_by(answer)
+	var taken: bool = said == ""
 	if said == "" and GameState.pucker_state.has("miss") and PuckerCase.miss_costs_time(str(GameState.pucker_state["miss"])):
 		said = line("bench_took")  # the same mistake twice costs an hour twice, and says so twice
 	_message.text = PlayerText.glue(said)
-	_refresh()
+	# No refusal and the same page: my answer was wrong. The host's clock comes before its answer, so
+	# it says whether that cost the hour (half of one is enough: a guest's clock runs a little ahead).
+	# Then a second press of Send has nothing to send. A friend's miss alone never gets here with "".
+	var spent: float = (GameClock.elapsed_days - asked_at) * GameClock.HOURS_PER_DAY
+	_refresh(taken and spent > PuckerCase.WRONG_HOURS * 0.5)
 
 
 # --- Keys and pad -----------------------------------------------------------------
