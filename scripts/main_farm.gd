@@ -123,6 +123,7 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 var _river_pump_site: RiverPumpSite  # slice 389
 var _pucker_lake: PuckerLake  # slice 481
+var _pucker_asking: bool = false  # slice 483: a job at the lake is out
 var _groundfall_camp: GroundfallCamp  # slice 416
 var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
@@ -904,7 +905,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1254,6 +1255,32 @@ func _liar_target() -> Dictionary:
 	if use.is_empty():
 		return {}
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "liar": use["liar"]}
+
+
+## Slice 483: E on foot at a stream that runs into Pucker Lake, or where the settling pan goes,
+## while that job is the errand. Nowhere else by the lake: there E is fishing, or Odile.
+func _pucker_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var use: Dictionary = PuckerCase.use_at(GameState, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "pucker": use}
+
+
+## The job goes to the host at the press, so walking off during the count loses nothing.
+func _use_pucker(use: Dictionary) -> void:
+	if _pucker_asking or PuckerStopwatch.running(get_tree()):
+		return
+	_pucker_asking = true
+	var answer: String = WellUI.said_by(await FarmCommands.request(&"pucker_do", [use["job"], use["value"]]))
+	_pucker_asking = false
+	if not is_inside_tree():
+		return
+	if answer != "":
+		_hud.push_log(answer)
+	elif use["job"] != "pan":
+		PuckerStopwatch.play(self, use["job"], use["value"])
 
 
 ## Slice 473: E at a Quill for a number, at the datum to set the stone, and then at the stone
@@ -2890,6 +2917,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("pucker") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 483: a stream's bucket or meter, and the pan
+		_use_pucker(verb_target()["pucker"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("somewhere") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 473: the true address and the family's choice
 		_use_somewhere(verb_target())

@@ -1,0 +1,426 @@
+class_name PuckerBenchUI
+extends CanvasLayer
+## Odile's page (slice 483): the readings so far on the left; the question, its choices and the
+## last hint on the right. Everything shown comes from PuckerCase.view, so the later lake quests
+## only add their own pages there. Sizes and colors are [PLACEHOLDER].
+
+const GROUP: StringName = &"pucker_bench_screen"
+const PAPER := Color("#fff1d3")
+const MINT := Color("#d6efdc")
+const BLUSH := Color("#f6dcd3")
+const INK := ScopeTheme.CARD_INK
+const GREEN := Color("#126056")
+const RUST := Color("#943e2b")
+const NAVY := Color("#2f3d6b")
+## The screen stays open this far past Odile's own reach, so a step aside doesn't shut it.
+const REACH_SLACK: float = 1.0
+const BODY: int = 24
+const SMALL: int = 22
+const SCROLL_PX: int = 120
+const JARS_H: float = 118.0
+const JAR_FONT: int = 18
+const STICK_PUSH: float = 0.6
+const STICK_REST: float = 0.3
+
+var _blocked_before: bool
+var _focus_before: Control
+var _closing := false
+var _busy := false
+var _pushed: Dictionary[int, int] = {}  # stick axis -> the way it is held: -1, 0 or 1
+var _panel := PanelContainer.new()
+var _title: Label
+var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _stops: Array[Button] = []
+var _close: Button
+var _side: ScrollContainer
+var _shown: String = ""
+## The page the choices below belong to, and what is picked for each of its questions.
+var _page: String = ""
+var _chosen: Dictionary[String, Array] = {}
+
+
+static func line(key: String) -> String:
+	return PuckerCase.line(key)
+
+
+## "" when the local player is by Odile's chair, on foot or in a rover, and she has a page to
+## show; or why the screen stays shut.
+static func reach_problem(slack: float = 0.0) -> String:
+	if not PuckerCase.bench_open(GameState):
+		return line("not_asked")
+	var at: Variant = GameState.standing_at(GameState.local_player_id)
+	if not at is Vector3 or Vector2(at.x, at.z).distance_to(PuckerCase.ODILE_AT) > PuckerCase.TALK_M + slack:
+		return line("bench_far")
+	return ""
+
+
+static func open_for(from: Node) -> bool:
+	if not is_instance_valid(from) or not from.is_inside_tree():
+		return false
+	var tree := from.get_tree()
+	if tree.get_first_node_in_group(GROUP) != null:
+		return true
+	if QuestsUI.other_panel_open(tree) or reach_problem() != "":
+		return false
+	var scene: Node = tree.current_scene if tree.current_scene != null else from
+	scene.add_child(PuckerBenchUI.new())
+	return true
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	layer = 90
+	_blocked_before = RoverController.input_blocked
+	RoverController.input_blocked = true
+	_focus_before = get_viewport().gui_get_focus_owner()
+	var shade := ColorRect.new()
+	shade.color = Color(0.05, 0.05, 0.1, 0.68)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_to_group(QuestsUI.MODAL_GROUP)
+	shade.theme = ScopeTheme.theme()
+	add_child(shade)
+	var style := PlanBoardUI._panel_style()
+	style.bg_color = Color("#232937")
+	style.border_color = ScopeTheme.ENAMEL_LIP
+	style.set_content_margin_all(18)
+	_panel.add_theme_stylebox_override(&"panel", style)
+	shade.add_child(_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 12)
+	_panel.add_child(column)
+	# One line: text that wraps asks for a very tall panel before it has a width.
+	_title = _text(column, "", 30, ScopeTheme.INK, false)
+	_side = ScrollContainer.new()
+	_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_side)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override(&"separation", 12)
+	column.add_child(footer)
+	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	footer.add_child(_message)
+	_close = PlanBoardUI._button(line("bench_close"))
+	_close.add_theme_font_size_override(&"font_size", BODY)
+	_close.custom_minimum_size = Vector2(170, 52)
+	_close.set_meta(&"station_key", "close")
+	_close.pressed.connect(close)
+	footer.add_child(_close)
+	get_viewport().size_changed.connect(_fit)
+	GameState.pucker_changed.connect(_changed)
+	_fit()
+	_refresh()
+
+
+func _fit() -> void:
+	var extent := get_viewport().get_visible_rect().size
+	_panel.size = Vector2(minf(1240, extent.x - 24), minf(960, extent.y - 24))
+	_panel.position = (extent - _panel.size) * 0.5
+
+
+func _exit_tree() -> void:
+	RoverController.input_blocked = _blocked_before
+	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
+		_focus_before.grab_focus()
+
+
+func close() -> void:
+	if not _closing:
+		_closing = true
+		queue_free()
+
+
+func _process(_delta: float) -> void:
+	if reach_problem(REACH_SLACK) != "":
+		close()
+
+
+## A friend answered, or this player did: drawn again only when it would look different.
+func _changed() -> void:
+	if not _busy and _shown != str(GameState.pucker_state):
+		_message.text = ""
+		_refresh()
+
+
+func _refresh() -> void:
+	if _closing or not is_inside_tree():
+		return
+	var fresh: bool = _shown != "" and _shown != str(GameState.pucker_state)
+	_shown = str(GameState.pucker_state)
+	var view: Dictionary = PuckerCase.view(GameState.pucker_state)
+	if view.page == "":
+		close()  # that was the last page for now: the lake shows the rest
+		return
+	if view.page != _page:
+		_page = view.page
+		_chosen.clear()
+		_message.text = ""
+	if fresh and _message.text == "" and view.hint != "":
+		_message.text = PlayerText.glue(line("bench_took"))
+	_title.text = PlayerText.glue(view.title)
+	var focused := get_viewport().gui_get_focus_owner()
+	var key: String = focused.get_meta(&"station_key", "") if focused != null else ""
+	var index := _stops.find(focused)
+	var scrolled: int = _side.scroll_vertical
+	for child: Node in _side.get_children():
+		if child is HBoxContainer:
+			_side.remove_child(child)
+			child.queue_free()
+	_stops.clear()
+	var page := HBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override(&"separation", 14)
+	_side.add_child(page)
+	_readings(_half(page), view)
+	_questions(_half(page), view)
+	var target: Button = _close
+	if focused != _close and not _stops.is_empty():
+		target = _stops[clampi(index, 0, _stops.size() - 1)]
+	for button: Button in _stops:
+		if button.get_meta(&"station_key", "") == key:
+			target = button
+	_stops.append(_close)
+	target.grab_focus()
+	_side.set_deferred(&"scroll_vertical", scrolled)
+
+
+func _half(page: Control) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Neither side asks for more than the other: they share the page evenly.
+	column.custom_minimum_size.x = 560
+	column.add_theme_constant_override(&"separation", 10)
+	page.add_child(column)
+	return column
+
+
+func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 8)
+	panel.add_child(column)
+	return column
+
+
+func _text(parent: Control, said: String, size: int = BODY, color: Color = INK, wraps: bool = true) -> Label:
+	var label := PlanBoardUI._label(PlayerText.glue(said), color, size)
+	if not wraps:
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Control, key: String, caption: String, action: Callable) -> Button:
+	var button := PlanBoardUI._button(PlayerText.glue(caption))
+	button.theme_type_variation = ScopeTheme.PHONE_KEY
+	button.add_theme_font_size_override(&"font_size", BODY)
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.custom_minimum_size.y = 52
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.set_meta(&"station_key", key)
+	parent.add_child(button)
+	button.pressed.connect(action)
+	_stops.append(button)
+	return button
+
+
+# --- The left side: what there is to go on ----------------------------------------
+
+func _readings(parent: Control, view: Dictionary) -> void:
+	var card := _card(parent)
+	_text(card, line("bench_readings"), 26, GREEN, false)
+	_text(card, view.lead, SMALL)
+	_rows(card, view.rows)
+	if not (view.after as Dictionary).is_empty():
+		var after := _card(parent, BLUSH)
+		_text(after, view.after.title, SMALL, RUST)
+		_rows(after, view.after.rows)
+	if not (view.jars as Array).is_empty():
+		var shelf := _card(parent)
+		_text(shelf, view.jars_title, SMALL)
+		var jars := Control.new()
+		jars.name = "Jars"
+		jars.custom_minimum_size.y = JARS_H
+		jars.draw.connect(_draw_jars.bind(jars, view.jars))
+		shelf.add_child(jars)
+
+
+## A row is its name over its note, with the number big at the end.
+func _rows(card: Control, rows: Array) -> void:
+	for row: Dictionary in rows:
+		var line_box := HBoxContainer.new()
+		line_box.add_theme_constant_override(&"separation", 10)
+		card.add_child(line_box)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_theme_constant_override(&"separation", 0)
+		line_box.add_child(words)
+		_text(words, row.name, BODY)
+		if row.note != "":
+			_text(words, row.note, SMALL, ScopeTheme.CARD_INK_MUTED)
+		var value := _text(line_box, row.value, BODY, NAVY, false)
+		value.size_flags_horizontal = Control.SIZE_SHRINK_END
+
+
+## Ten jars of the same water, each thinner than the last, with the streams' names under theirs.
+func _draw_jars(shelf: Control, jars: Array) -> void:
+	var font: Font = shelf.get_theme_default_font()
+	var wide: float = shelf.size.x / jars.size()
+	for i: int in jars.size():
+		var jar: Dictionary = jars[i]
+		var box := Rect2(i * wide + 6.0, 6.0, wide - 12.0, 52.0)
+		shelf.draw_rect(Rect2(box.position + Vector2(0, 12), box.size - Vector2(0, 12)), RUST.lerp(Color.WHITE, float(jar.thin)))
+		shelf.draw_rect(box, NAVY, false, 3.0 if jar.mark != "" else 1.5)
+		shelf.draw_string(font, Vector2(i * wide, 80), jar.label, HORIZONTAL_ALIGNMENT_CENTER, wide, JAR_FONT, INK)
+		if jar.mark != "":
+			# A name is wider than its jar; the jars beside a named one have none.
+			var mark_w: float = font.get_string_size(jar.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, JAR_FONT).x
+			var left: float = clampf((i + 0.5) * wide - mark_w * 0.5, 0.0, maxf(0.0, shelf.size.x - mark_w))
+			shelf.draw_string(font, Vector2(left, 106), jar.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, JAR_FONT, GREEN)
+
+
+# --- The right side: the question --------------------------------------------------
+
+func _questions(parent: Control, view: Dictionary) -> void:
+	for pick: Dictionary in view.picks:
+		var card := _card(parent)
+		_text(card, pick.question, BODY, GREEN)
+		var grid := GridContainer.new()
+		grid.columns = 3 if (pick.choices as Array).size() == 3 else 2
+		grid.add_theme_constant_override(&"h_separation", 10)
+		grid.add_theme_constant_override(&"v_separation", 10)
+		card.add_child(grid)
+		for choice: Dictionary in pick.choices:
+			var picked: bool = choice.id in _chosen.get(pick.id, [])
+			var caption: String = choice.text
+			if picked:
+				caption = line("bench_picked").format({"text": caption})
+			if choice.note != "":
+				caption += "\n" + str(choice.note)
+			var button := _button(grid, "%s_%s" % [pick.id, choice.id], caption, _pick.bind(pick, choice.id))
+			if picked:
+				for look: StringName in [&"normal", &"hover", &"pressed"]:
+					button.add_theme_stylebox_override(look, ScopeTheme.box(MINT, GREEN, 5, 10, 8))
+	if view.send.text != "":
+		_button(_card(parent), "send", view.send.text, _send)
+	if view.hint != "":
+		_text(_card(parent, BLUSH), view.hint, BODY, RUST)
+
+
+## One press on a choice. A question that takes one swaps it; one that takes more turns it on and off.
+func _pick(pick: Dictionary, id: String) -> void:
+	if _busy or _closing:
+		return
+	var now: Array = _chosen.get(pick.id, []).duplicate()
+	if int(pick.most) == 1:
+		now = [id]
+	elif id in now:
+		now.erase(id)
+	elif now.size() >= int(pick.most):
+		_message.text = PlayerText.glue(line("two_most"))
+		return
+	else:
+		now.append(id)
+	_chosen[pick.id] = now
+	_message.text = ""
+	if PuckerCase.view(GameState.pucker_state).send.text == "":
+		_send()
+	else:
+		_refresh()
+
+
+## The value the host is asked with: each question's choices in the order shown, then joined.
+func _send() -> void:
+	var view: Dictionary = PuckerCase.view(GameState.pucker_state)
+	if view.page != _page or _busy or _closing:
+		return
+	var parts: PackedStringArray = []
+	for pick: Dictionary in view.picks:
+		var chosen: PackedStringArray = []
+		for choice: Dictionary in pick.choices:
+			if choice.id in _chosen.get(pick.id, []):
+				chosen.append(choice.id)
+		if chosen.size() < int(pick.least):
+			_message.text = PlayerText.glue(line("bench_pick"))
+			return
+		parts.append(str(pick.join).join(chosen))
+	_ask(FarmCommands.request.bind(&"pucker_do", [view.send.job, str(view.send.join).join(parts)]))
+
+
+func _ask(request: Callable) -> void:
+	_busy = true
+	for button: Button in _stops:
+		button.disabled = button != _close
+	var answer: Variant = await request.call()
+	if _closing or not is_inside_tree():
+		return
+	_busy = false
+	if PuckerCase.view(GameState.pucker_state).send.get("text", "") == "":
+		_chosen.clear()  # a page answered at the first press keeps nothing picked
+	var said: String = WellUI.said_by(answer)
+	if said == "" and GameState.pucker_state.has("miss"):
+		said = line("bench_took")  # the same mistake twice costs an hour twice, and says so twice
+	_message.text = PlayerText.glue(said)
+	_refresh()
+
+
+# --- Keys and pad -----------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction):
+		return
+	get_viewport().set_input_as_handled()
+	if _closing:
+		return
+	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
+		return
+	if event.is_action_pressed(&"ui_cancel"):
+		close()
+		return
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	var direction := 0
+	if event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_focus_prev"):
+		direction = -1
+	elif event.is_action_pressed(&"ui_down", true) or event.is_action_pressed(&"ui_right", true) or event.is_action_pressed(&"ui_focus_next"):
+		direction = 1
+	if direction != 0 and _busy:
+		_close.grab_focus()  # The only button that works until the answer comes.
+	elif direction != 0 and _stops.size() == 1:
+		_side.scroll_vertical += direction * SCROLL_PX
+	elif direction != 0:
+		_go_to(_stops[posmod(_stops.find(focused) + direction, _stops.size())])
+	elif event.is_action_pressed(&"ui_accept") and focused in _stops and not focused.disabled:
+		focused.pressed.emit()
+
+
+## A stick sends a run of events on its way out and back. Only the first one past STICK_PUSH
+## counts, and it must come back inside STICK_REST before it counts again: one push, one step.
+func _fresh_push(motion: InputEventJoypadMotion) -> bool:
+	var held: int = _pushed.get(motion.axis, 0)
+	var way: int = held
+	if absf(motion.axis_value) < STICK_REST:
+		way = 0
+	elif absf(motion.axis_value) >= STICK_PUSH:
+		way = signi(int(signf(motion.axis_value)))
+	_pushed[motion.axis] = way
+	return way != 0 and way != held
+
+
+## Moves on to a button and brings it into sight. The first one shows the top of the page and
+## Close shows the end, so nothing on the screen needs a mouse to be read.
+func _go_to(button: Button) -> void:
+	button.grab_focus()
+	if button == _stops[0] and button != _close:
+		_side.scroll_vertical = 0
+	elif button == _close:
+		_side.scroll_vertical = int(_side.get_v_scroll_bar().max_value)
+	else:
+		_side.ensure_control_visible(button)
+
+
+func _unhandled_input(_event: InputEvent) -> void:
+	get_viewport().set_input_as_handled()
