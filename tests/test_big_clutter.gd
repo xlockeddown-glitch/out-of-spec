@@ -31,7 +31,8 @@ func test_small_layout_signatures() -> String:
 	# Slice 421: the 57 props that stood on the cold gap went (10, 10, 21 and 16), and no others: all four moved.
 	# Slice 418: the 6 props that stood on the camp's yard went (0, 2, 1 and 3), and no others: 7, 99 and 424242 moved.
 	# Slice 422: the one ice chip that stood on the Quiet House plot went, and no others: 424242 moved.
-	var expected: Dictionary[int, int] = {0: 1583766704, 7: 2738077800, 99: 2747849892, 424242: 448584922}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
+	# Slice 510: the 55 props that stood on Burrow End and its footpath went (16, 19, 10 and 10), and no others: all four moved.
+	var expected: Dictionary[int, int] = {0: 3910968892, 7: 2857710985, 99: 1911251864, 424242: 3859566614}  # slice 335: lab pads moved off the path, so seed 7's clutter moved with them
 	# Slice 480. Keep every old signature and check the entire resulting list,
 	# including order. Only clusters touching the bare ground should disappear.
 	var original: Dictionary[int, Array] = {}

@@ -18,8 +18,9 @@ const MAX_KINDS: int = 64
 const QUEST: String = "burrow_end_lamp"
 ## The site (slice 510), in farm metres: x east, z south. The house lies east to west, its door in the
 ## west end, and all ground within CLEAR_M of the middle is kept free. The ground gets steeper to the
-## north and the rim starts in the east; old land with its ore lies west of x 78. [PLACEHOLDER] spots.
-const CENTER := Vector2(90, 73)
+## north and the rim starts in the east; old land with its ore lies west of x 78, and
+## the survey's fifth pin stands at (96, 84). [PLACEHOLDER] spots.
+const CENTER := Vector2(90, 72)
 const HOUSE_HALF := Vector2(8, 5)
 const CLEAR_M: float = 10.0
 ## Where a player uses the door, and where they stand after coming out. The second is on the path, a

@@ -399,3 +399,10 @@ func test_the_door_is_shut_until_the_lamp_is_lit() -> String:
 	farm.free()
 	FarmCommands.guest = held_guest
 	return problem
+
+
+## The Frost Flats' pools and boulders move off the Quiet House. None can ever lie as far south as here.
+func test_the_frost_never_reaches_burrow_end() -> String:
+	var reach: float = BiomeData.reach(&"frost_flats") * sqrt(2.0) + FrostDressing.RADII[2].y * 2.0
+	var gap: float = BiomeData.centre(&"frost_flats").distance_to(BurrowCase.CENTER) - BurrowCase.CLEAR_M
+	return "" if gap > reach else "The frost reaches %.0f m and Burrow End is %.0f m away." % [reach, gap]
