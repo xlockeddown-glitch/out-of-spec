@@ -208,7 +208,7 @@ func _all_old(dome: Node) -> String:
 	for path: String in ["AirlockArt", "LampArt1"]:
 		if dome.find_child(path, true, false) != null:
 			return "An empty %s was left behind." % path
-	for path: String in ["SentinelStand", "PairingTank/Stand", "FishTank", "FeederBox/Tap", "FeederBox/Box", "LoomConsole", "CookingStation", "LeftBenchModel", "RightBenchModel", "EnvChamberCartModel", "Room/RoomModel"]:
+	for path: String in ["SentinelStand", "SpinnerStand", "TerracottaStand", "SilkSpinnerStand", "CrystalWeaverStand", "PairingTank/Stand", "CalStation/FabricationBench", "CalStation/HydroponicTrays", "CalStation/TraderStall", "FishTank", "FeederBox/Tap", "FeederBox/Box", "LoomConsole", "CookingStation", "LeftBenchModel", "RightBenchModel", "EnvChamberCartModel", "Room/RoomModel"]:
 		var home: Node = dome.get_node(path)
 		var drawn: int = 0
 		for node: Node in [home] + home.find_children("*", "GeometryInstance3D", true, false):
