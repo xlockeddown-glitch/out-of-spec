@@ -347,6 +347,44 @@ func _wet(who: Node3D, props: Array[PuckerProps], home: String, margin: float) -
 	return ""
 
 
+## The ground a figure covers, arms, hat and all.
+func _ground_of(who: Node3D) -> Rect2:
+	var out := Rect2()
+	for node: Node in who.find_children("*", "GeometryInstance3D", true, false):
+		var part := node as GeometryInstance3D
+		if part is Label3D or part is Sprite3D or not part.is_visible_in_tree():
+			continue
+		var box := part.global_transform * part.get_aabb()
+		var flat := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+		out = flat if out.size == Vector2.ZERO else out.merge(flat)
+	return out
+
+
+## His whole round, by the lake's own clock, against the whole of every swimmer.
+func _clear_of_commodore(lake: PuckerLake, picture: Opening) -> String:
+	var least: float = INF
+	var round_x := Vector2(INF, -INF)
+	for step: int in 184:
+		lake.view._swim(0.25)
+		picture._process(0.0)
+		var fish := lake.view.commodore
+		round_x = Vector2(minf(round_x.x, fish.position.x), maxf(round_x.y, fish.position.x))
+		if not fish.is_visible_in_tree() or PuckerLake.depth_m(Vector2(fish.position.x, fish.position.z)) < 0.4:
+			return "The Commodore is hidden or aground at %s." % fish.position
+		var his := _ground_of(fish)
+		for who: NpcFigure in picture.crowd:
+			if who._poses.pose != FigurePoses.SWIM:
+				continue
+			who.advance(0.25)
+			var theirs := _ground_of(who)
+			var gap := Vector2(maxf(his.position.x - theirs.end.x, theirs.position.x - his.end.x), maxf(his.position.y - theirs.end.y, theirs.position.y - his.end.y))
+			least = minf(least, gap.max(Vector2.ZERO).length())
+			if least <= 0.0:
+				return "The Commodore at %s swims through %s at %s." % [fish.position, who.npc_id, who.position]
+	print("Opening day, nearest the Commodore comes to a swimmer: %.2f m, round %.1f to %.1f" % [least, round_x.x, round_x.y])
+	return "" if round_x.y - round_x.x > 5.0 else "That was not his whole round."
+
+
 func test_a_full_beach_and_the_whole_swim() -> String:
 	return _with_lake(func(lake: PuckerLake) -> String:
 		_all_met()
@@ -404,7 +442,20 @@ func test_a_full_beach_and_the_whole_swim() -> String:
 						return why
 			if in_water != 4:
 				return "%d guests in the water." % in_water
+			why = _clear_of_commodore(lake, picture)
+			if why != "":
+				return why
+			picture._process(Opening.TIMES.gone - picture.elapsed)
+			if picture.crowd.any(func(who: NpcFigure) -> bool: return who.visible):
+				return "The Commodore turns for home before the guests are gone."
+			picture._process(Opening.TIMES.end - 0.01 - picture.elapsed)
+			picture._process(0.0)
+			var last := lake.view.commodore.position
 			picture._process(Opening.TIMES.end - picture.elapsed)
+			var after := lake.view.commodore.position
+			lake.view._swim(0.0)
+			if last.distance_to(after) > 0.02 or after != lake.view.commodore.position:
+				return "The Commodore jumped when the scene ended."
 			if _surfaces(lake.view._stage_root) != budget or _surfaces(lake, true) != before:
 				return "Opening day left extra draws behind."
 			_mark("q6", home)

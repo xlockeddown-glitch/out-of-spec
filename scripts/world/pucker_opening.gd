@@ -5,7 +5,7 @@ extends Node3D
 const TIMES := {
 	"whistle": 0.0, "wait": 3.0, "knee": 6.5, "home": 13.5, "watch": 18.0,
 	"dock": 20.5, "swim": 22.0, "turn": 29.5, "sign": 37.0, "climb": 40.0,
-	"beach": 41.0, "walk": 45.0, "fade": 48.25, "end": 49.0,
+	"beach": 41.0, "walk": 45.0, "fade": 48.25, "gone": 49.0, "end": 50.0,
 }
 const FINISH_S: int = 252
 ## So long the last line stands, whatever is pressed.
@@ -18,8 +18,10 @@ const SAND: Array[Vector2] = [
 ]
 ## Inside the rope, on screen between Odile's name and the teal umbrella, which hides the water behind it.
 const BATHERS: Array[Vector2] = [
-	Vector2(93.4, -86.6), Vector2(91.4, -86.6), Vector2(92.2, -85.1), Vector2(89.8, -86.4),
+	Vector2(94.4, -86.5), Vector2(92.8, -86.5), Vector2(91.15, -86.5), Vector2(89.5, -86.5),
 ]
+## The Commodore keeps this far south while they swim, between them and the shore.
+const LANE_Z: float = -85.2
 ## Kestrel never takes the pack off, and it holds the whole shop.
 const DRY: Array[String] = ["kestrel"]
 ## Along the dock from its end to the shore, after the swim.
@@ -88,6 +90,7 @@ func finish(leaving: bool = false) -> void:
 		view.odile.set_process(_was_processing)
 		view.odile.show()
 		view.commodore.show()
+		view._swim(0.0)
 	# A farm that is put away and brought back must not bring a finished scene along.
 	queue_free()
 	if not leaving:
@@ -104,6 +107,8 @@ func _process(delta: float) -> void:
 	if view.current_stage != 7 or not standing is Vector3 or Vector2(standing.x, standing.z).distance_to(PuckerLake.CENTER) > PuckerLook.NEAR_M:
 		finish()
 		return
+	if captions != null and elapsed >= TIMES.beach:
+		_keep_clear()  # The lake goes on behind a panel, so he does too.
 	if VerbPrompt.screen_held(get_tree()):
 		if captions != null:
 			captions.hide()
@@ -184,7 +189,7 @@ func _picture() -> void:
 		var rise: float = smoothstep(TIMES.climb, TIMES.beach, elapsed)
 		swimmer.position = _foot().lerp(view.odile.position, rise)
 	if not still and elapsed >= TIMES.fade:
-		var fade: float = smoothstep(TIMES.fade, TIMES.end, elapsed)
+		var fade: float = smoothstep(TIMES.fade, TIMES.gone, elapsed)
 		captions.plate.modulate.a = 1.0 - fade
 		for part: GeometryInstance3D in _fading:
 			part.transparency = fade
@@ -233,6 +238,9 @@ func _enter(beat: String) -> void:
 			captions.say(words(beat))
 		"fade":
 			_fading.assign(find_children("*", "GeometryInstance3D", true, false))
+		"gone":
+			for who: NpcFigure in crowd:
+				who.hide()
 
 
 func _foot() -> Vector3:
@@ -279,6 +287,14 @@ func _along_dock(spent: float) -> void:
 	swimmer.position = _deck + Vector3.LEFT * swimmer.speed_mps * (spent - UP_S)
 
 
+## The Commodore's own round, with its north side held in the lane until the guests are gone.
+func _keep_clear() -> void:
+	view._swim(0.0)
+	var at := view.commodore.position
+	at.z = lerpf(maxf(at.z, LANE_Z), at.z, smoothstep(TIMES.gone, TIMES.end, elapsed))
+	view.commodore.position = at
+
+
 func _back_in_chair() -> void:
 	if is_instance_valid(swimmer):
 		swimmer.free()
@@ -289,6 +305,7 @@ func _back_in_chair() -> void:
 	view.odile.set_process(not GameSettings.reduced_effects())
 	view.odile.show()
 	view.commodore.show()
+	_keep_clear()
 	var wet: int = 0
 	for i: int in crowd.size():
 		var who := crowd[i]
