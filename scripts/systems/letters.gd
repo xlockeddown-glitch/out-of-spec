@@ -26,7 +26,7 @@ const PEOPLE: Dictionary[String, String] = {
 	"DEIMOS WATCH": "Deimos watch", "BELT KITCHEN": "Belt kitchen", "BELT DOCK": "Belt dock",
 	"TAMSIN": "Tamsin", "FERRO": "Ferro", "POSY": "Posy", "DOV": "Dov", "QUADE": "Quade", "AGGIE": "Aggie", "WENDELL": "Wendell",
 	"JUNIPER": "Juniper", "PHILIPPA": "Philippa", "BERTRAM": "Bertram", "HUSH": "Hush", "BUNTING": "Bunting", "FIZZ": "Fizz", "OTTO": "Otto", "PRU": "Pru",
-	"ODILE": "Odile", "ODILE BRACK": "Odile",
+	"ODILE": "Odile", "ODILE BRACK": "Odile", "TADDY MARROW": "Taddy Marrow",
 }
 ## These also send receipts, so theirs counts only where it is a quest's.
 const OFFICES: Dictionary[String, String] = { "OIRM": "OIRM", "AUD-1T": "AUD-1T" }
