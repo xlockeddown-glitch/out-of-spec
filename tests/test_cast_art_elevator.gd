@@ -229,7 +229,7 @@ func _stands(bell: MrsBell) -> Array:
 		out.append((bell.get_node(part) as Node3D).visible)
 	var plush := bell.get_node(^"Her/Spider") as PlushSpider
 	if plush != null:
-		out.append_array([plush.idles, plush.resting, plush.shedding, plush.sulk])
+		out.append_array([plush.idles, plush.resting, plush.shedding, plush.sulk, plush.curl])
 	return out
 
 
