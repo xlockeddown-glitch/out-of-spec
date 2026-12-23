@@ -329,6 +329,7 @@ static func _display_payload_valid(kind: String, extra: Dictionary) -> bool:
 			elif extra.size() != 4:
 				return false
 			return extra.get("species") is String and not Fishing.species(extra["species"]).is_empty() \
+				and not extra["species"] in Fishing.RELEASED \
 				and _positive_measurement(extra.get("length_cm")) and _positive_measurement(extra.get("weight_kg")) \
 				and extra.get("stars") is int and extra["stars"] >= 1 and extra["stars"] <= Fishing.MAX_STARS
 		"dish":

@@ -550,3 +550,84 @@ func test_the_menu_and_the_guide_offer_it() -> String:
 		if row["action"] == NotebookUI.ACTION:
 			return "" if row["heading"] == "PANELS" else "It belongs under PANELS, not %s." % row["heading"]
 	return "The menu shows no row for it."
+
+
+## Everything the farm can hold, so every row shows its found words.
+func _find_all(farm: Node, player: String) -> void:
+	for id: StringName in Fishing.all_species_ids():
+		Fishing.record_catch(farm, player, { "species": String(id), "length_cm": 188.8, "weight_kg": 88.88, "stars": 10 })
+	for row: Dictionary in _rows(Notebook.SPIDERS):
+		farm.enclosures[row["id"]] = { "molt_progress": 0.0, "molt_stage": 0, "exuvia_until_day": 0 }
+	var known: Dictionary = {}
+	for id: String in Cooking.recipe_ids():
+		known[id] = 0
+	farm.recipes_known[player] = known
+	for id: String in farm.animal_group_ids():
+		farm.animal_groups[id] = { "trust": 5, "fed_today": false, "unfed_streak": 0, "gifts": 0, "find_pending": false }
+	var pets: Dictionary = {}
+	for pet: Dictionary in DataManager.get_records(Pets.TABLE, "species"):
+		pets[str(pet["id"])] = "tame"
+	farm.player_pets[player] = { "owned": pets, "active": "", "help": false, "days": {} }
+	for area_id: String in WalkArea.ids():
+		var area: WalkArea = WalkArea.get_area(area_id)
+		farm.walk_areas[area_id] = { "levers": [], "looted": area.caches.map(func(c: Dictionary) -> String: return str(c["id"])),
+			"logs": area.logs.map(func(l: Dictionary) -> String: return str(l["id"])) }
+	for piece: Dictionary in House.pieces():
+		farm.decor_found[str(piece["id"])] = 1
+
+
+## What the player sees at each text size: each row's words stay inside the row, clear of the
+## row below, and on their own page. Measured as laid out, not only by the least size.
+func test_no_row_runs_over_on_any_page_at_any_text_size() -> String:
+	return await _on_a_new_farm(func() -> String:
+		var root: Window = _tree().root
+		var prior: float = root.content_scale_factor
+		var problems: Array[String] = []
+		for full: bool in [false, true]:
+			if full:
+				_find_all(GameState, ME)
+				for page: StringName in _page_ids():
+					var count: Array[int] = _count(page)
+					if page != Notebook.BLOCKS and count[0] != count[1]:
+						problems.append("%s should be full, not %s." % [page, count])
+			for scale: float in GameSettings.TEXT_SIZES:
+				root.content_scale_factor = scale
+				var book := NotebookUI.new()
+				root.add_child(book)
+				book.open()
+				for page: StringName in _page_ids():
+					book._select(page)
+					var seen: int = 0
+					for sheet: int in book._sheets:
+						if sheet > 0:
+							book._turn(1)
+						await _tree().process_frame
+						seen += book._rows.size()
+						_check_rows(book, "%s at %s" % [page, scale], problems)
+					if seen != _count(page)[1]:
+						problems.append("%s showed %d rows of %d." % [page, seen, _count(page)[1]])
+				book.close()
+				book.free()
+		root.content_scale_factor = prior
+		return "\n".join(problems.slice(0, 12)))
+
+
+func _check_rows(book: NotebookUI, where: String, problems: Array[String]) -> void:
+	for row: Control in book._rows:
+		var side: int = 0 if row.position.x < NotebookPaper.page_at(1).x else 1
+		var leaf := Rect2(NotebookPaper.page_at(side), NotebookPaper.PAGE)
+		# The top of the next row's name, or the foot of the page.
+		var below: float = leaf.end.y
+		for other: Control in book._rows:
+			if is_equal_approx(other.position.x, row.position.x) and other.position.y > row.position.y:
+				below = minf(below, other.position.y + (other.get_node("Name") as Control).position.y)
+		for part: String in ["Name", "Text"]:
+			var label := row.get_node(part) as Label
+			var size: Vector2 = label.size.max(label.get_combined_minimum_size())
+			var end: Vector2 = row.position + label.position + size
+			if label.get_visible_line_count() < label.get_line_count():
+				problems.append("%s: '%s' hides a line." % [where, label.text])
+			if end.x > row.position.x + row.size.x or end.x > leaf.end.x:
+				problems.append("%s: '%s' runs off the page." % [where, label.text])
+			if end.y > below:
+				problems.append("%s: '%s' runs %.1f into what is below." % [where, label.text, end.y - below])
