@@ -31,6 +31,11 @@ class Tin(Robot):
     def frame(self, color, shape, finish="satin", tint=None):
         self.add(self.part, color, shape, finish, tint)
 
+    def save(self, file, scale=1.0):
+        """The joints grow with the model, so every part still turns on its own."""
+        self.joints = {part: at * scale for part, at in self.joints.items()}
+        super().save(file, scale)
+
 
 def aged(seed=0.0, much=.10, low=None, high=1.0):
     """Old paint: cloudy, and dirtier toward `low`."""
@@ -223,8 +228,8 @@ def behind(b):
         whole = even(boxed(w * U, h * U, .3 * U, 2), 60)
         b.frame(PAPER, at.inlay(tilted(torn(whole, side, 3.4 * U, 14, seed), P(*c), tilt), .20 * U, .05, (0, .6)), "cloth", aged(seed, .12))
         b.frame(paper, at.inlay(tilted(torn(whole * .955, side, 5.0 * U, 17, seed + 1), P(*c), tilt), .32 * U, .04, (0, .6)), "cloth", aged(seed, .12))
-        for color, shape in art:
-            b.frame(color, at.inlay(tilted(A(shape) * U, P(*c), tilt), .42 * U, .06, (0,), base=0), "cloth")
+        for i, (color, shape) in enumerate(art):
+            b.frame(color, at.inlay(tilted(A(shape) * U, P(*c), tilt), (.42 + .12 * i) * U, .06, (0,), base=0), "cloth")
         for u in (-1, 1):
             q = tilted(A([[u * (w - .9), h - .9]]) * U, P(*c), tilt)[0]
             b.stud(A([q[0], q[1], 2.95 * U]), Z, .42 * U, GOLD, 6)

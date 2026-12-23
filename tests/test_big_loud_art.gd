@@ -48,6 +48,8 @@ func test_the_figure_keeps_the_sizes_the_quest_measures() -> String:
 	# Nothing modelled may stand in front of the painted words.
 	for board: Node3D in figure._panels + [figure._sign]:
 		var words := board.find_children("*", "Label3D", true, false)[0] as Label3D
+		if why == "" and _box(board).get_center().length() > 0.15:
+			why = "%s hangs away from its words." % board.name
 		for piece: MeshInstance3D in board.find_children("*", "MeshInstance3D", true, false):
 			for point: Vector3 in piece.mesh.get_faces():
 				if why == "" and point.z > words.position.z and absf(point.x) < words.width * words.pixel_size * 0.45 and absf(point.y) < 0.3:
@@ -90,6 +92,9 @@ func test_the_goat_blinks_and_stands_still_when_asked() -> String:
 	var why: String = ""
 	GameSettings.set_reduced_effects(false)
 	tree.root.add_child(goat)
+	# The head turns on its neck, not on a point down by the hooves.
+	if goat._nodes["head"].position.y < 1.0 or absf(_box(goat._nodes["head"]).position.y) > 0.6:
+		why = "Its head should turn on its neck."
 	goat.pose(CastArt.BLINK_EVERY_S - CastArt.BLINK_S * 0.5)
 	if goat._nodes["eyes"].visible or not goat._nodes["eyes_shut"].visible:
 		why = "Its eyes should shut for a blink."
