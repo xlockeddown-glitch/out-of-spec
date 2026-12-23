@@ -25,6 +25,7 @@ signal belt_spider_changed
 signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
+signal breakfast_changed  # the Quills' galley clock (slice 472)
 signal second_changed  # the Quills' ship and its clock (slice 408)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
@@ -580,6 +581,8 @@ var survey_secret: Dictionary = {}
 var survey_stage: String:
 	get:
 		return SurveyCase.stage(survey_state)
+## Breakfast at Sunset (slice 472). Empty until somebody asks Ondine.
+var breakfast_stage: String = ""
 ## Wrong Address (slice 408): the clock check at the Quills' ship. The secret is the host's.
 var second_state: Dictionary = SecondCase.clean()
 var second_secret: Dictionary = {}
@@ -1804,7 +1807,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"credential_state", "credential_secret",
 	"certainty_state",
-	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"downstream_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -2471,6 +2474,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 				return "'action_counts' has a count that is not whole numbers."
 	var quest_problem: String = QuestEngine.state_problem(data.get("quest_state", {}))
 	if quest_problem == "":
+		quest_problem = BreakfastCase.problem(data.get("breakfast_stage", ""), data.get("quest_state", {}))
+	if quest_problem == "":
 		quest_problem = QuestEngine.points_problem(data.get("quest_points", {}))
 	if quest_problem == "":
 		quest_problem = xp_certificates_problem(data.get("xp_certificates", {}), data.get("xp_certificates_given", 0))
@@ -2754,6 +2759,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	hygro_changed.emit()
 	survey_changed.emit()
 	second_changed.emit()
+	breakfast_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
 	river_changed.emit()
@@ -4642,10 +4648,10 @@ func talked_today(npc_id: String, player_id: String = "") -> bool:
 ## Shared reachability checks for conversation actions.
 func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 	var at: String = place_of(_player(player_id))
-	if npc_id == Hullabaloo.BUNTING:
+	if npc_id in Hullabaloo.PEOPLE:
 		if robots.has(_player(player_id)):
 			return "Only players can talk to characters."
-		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line("bunting_far")
+		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line(npc_id + "_far")
 	if Shuttle.is_away_place(at):
 		return FarmCommands.MOON_REFUSAL
 	if npc_id == "tibby":
@@ -18702,6 +18708,20 @@ func second_ask(what: String, player_id: String = "") -> Dictionary:
 
 func second_answer(pick: String, player_id: String = "") -> Dictionary:
 	return SecondCase.answer(self, pick, _player(player_id))
+
+
+# --- Breakfast at Sunset (slice 472) -------------------------------------------
+
+func breakfast_talk(stage: String, player_id: String = "") -> String:
+	return BreakfastCase.talk(self, stage, _player(player_id))
+
+
+func breakfast_read(stage: String, player_id: String = "") -> Dictionary:
+	return BreakfastCase.read_signal(self, stage, _player(player_id))
+
+
+func breakfast_answer(short_s: float, gain_s: float, player_id: String = "") -> Dictionary:
+	return BreakfastCase.answer(self, short_s, gain_s, _player(player_id))
 
 
 # --- Captain Quill's star scope (slice 453) -------------------------------------

@@ -60,7 +60,7 @@ func test_only_the_resident_gets_a_card_at_six_meters() -> String:
 	return await _local(func() -> String:
 		return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
 			var card: SlamCard = hub.slam_card
-			for key: String in ["Goat", "Gantry", "Bench"]:
+			for key: String in ["Goat", "Gantry", "FieldHouse"]:
 				hub.walker.global_position = hub._spots()[key]
 				hub._process(0.0)
 				if card.visible:
@@ -273,8 +273,15 @@ func test_every_card_names_someone_in_town_or_waits_for_later() -> String:
 					hub.slam_card.offer(record)
 					if hub.slam_card.visible:
 						return "A future resident appeared early."
-				elif record["id"] != hub.bunting.npc_id or record["name"] != NpcFigure.NAMES[record["id"]].to_upper():
-					return "%s has no such figure in town." % record["name"]
+				else:
+					var person: NpcFigure = hub.people.get(record["id"])
+					if person == null:
+						return "%s has no such figure in town." % record["name"]
+					# The plate may carry a short form of the name: every word of it is in the full name.
+					var full: PackedStringArray = NpcFigure.NAMES[record["id"]].to_upper().replace("“", "").replace("”", "").split(" ")
+					for word: String in str(record["name"]).split(" "):
+						if word not in full:
+							return "%s on the card is not in the name of %s." % [record["name"], record["id"]]
 			return ""))
 
 

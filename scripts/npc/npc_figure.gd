@@ -5,8 +5,9 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto"]
 const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea", "bunting": "Bunting Okafor-Lund",
+	"fizz": "Fennimore “Fizz” Aldous", "otto": "Ottoline “Otto” Marsh-Yeboah",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",
 	"aggie": "Aggie Tolliver", "wendell": "Wendell Pryce", "juniper": "Juniper Sato",
 	"philippa": "Philippa Threlkeld", "bertram": "Bertram Ngo", "chet": "Chet"}
@@ -29,7 +30,7 @@ const SHIRT := Color("#eeddb9")
 const QUILL_COAT := Color("#2f3d6b")
 const QUILL_SKIN := Color("#b9773f")
 const SIDES: Array[float] = [-1.0, 1.0]
-const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting"]
+const STRIDERS: Array[String] = ["tibby", "roz", "rill", "nana", "bunting", "fizz", "otto"]
 const STRIDE_M := 0.05
 const STRIDE_TURN := 0.42
 ## The people of the story quests in their own colours; StoryPeople (slice 419) gives them their
@@ -169,6 +170,14 @@ func advance(delta: float) -> void:
 		# The open arm greets already; the horn only lifts, and never swings into her chin.
 		_arms[0].rotation = Vector3(clampf(reach, -0.1, 0.3) + front * 0.1, 0, -minf(spread - 0.04, 0.4))
 		_arms[1].rotation = Vector3(0.4 if spread > 1.0 else clampf(reach, -0.3, 0.2) - front * 0.06, 0, 0.12 if spread > 1.0 else 0.0)
+	if npc_id == "otto" and _modelled:
+		# The thermometer stays clear of her face, and the other hand by her hip.
+		_arms[0].rotation = Vector3(clampf(reach, -0.05, 0.25) + front * 0.1, 0, -clampf(spread - 0.04, 0.0, 0.3))
+		_arms[1].rotation = Vector3(clampf(reach, -0.1, 0.12) - front * 0.05, 0, -clampf(spread - 0.04, 0.0, 0.1))
+	if npc_id == "fizz" and _modelled:
+		# The box stays up on his palm; the open hand sweeps out to the side to show it off.
+		_arms[0].rotation = Vector3(clampf(reach, -0.12, 0.3) + front * 0.08, clampf(spread - 0.04, 0.0, 0.9), 0)
+		_arms[1].rotation = Vector3(clampf(reach, -0.1, 0.12) - front * 0.05, 0, clampf(spread - 0.04, 0.0, 0.28))
 	if _cup != null:
 		# Keep the tea level through a cheer (slice 376).
 		_cup.basis = (_upper.basis * _arms[0].basis).transposed()
@@ -208,6 +217,8 @@ func _billboards(close: bool) -> void:
 		tag.position.y = 2.06
 	elif npc_id == "bunting":
 		tag.position.y = 2.36
+	elif HullabalooPeople.TAG_M.has(npc_id):
+		tag.position.y = HullabalooPeople.TAG_M[npc_id]
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:
@@ -279,6 +290,9 @@ func _build() -> void:
 		return
 	if npc_id == "bunting":  # slice 427: as round, and twice as loud.
 		_bunting()
+		return
+	if npc_id in ["fizz", "otto"]:
+		HullabalooPeople.build(npc_id, _body, _upper, _head, _arms, _legs)
 		return
 	if CAMPERS.has(npc_id) and CuteLook.enabled():
 		_hip_m = StoryPeople.hip_m(npc_id)

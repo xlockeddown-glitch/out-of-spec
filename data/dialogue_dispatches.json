@@ -482,6 +482,8 @@
     "ondine": {
       "name": "Captain Ondine Quill",
       "quests": {
+        "breakfast_at_sunset_offer": "[PLACEHOLDER] We've just sat down to breakfast. Lovely sunset. Would you come by and take a look at our spare clock?",
+        "breakfast_at_sunset_done": "[PLACEHOLDER] Pim has drawn you a place at the table. Bring a spoon.",
         "three_rings_offer": "[PLACEHOLDER] You there with the clocks. My mother is in our supply pod, and the pod is somewhere on your farm. It answers when I call. It says 'here'. PIM: It's not lost, it's shy! Come to the ship and I will lend you something to time it with.",
         "three_rings_done": "[PLACEHOLDER] An empty pod and a warm teapot. She has gone out to rescue us. Thank you. Pim says the three rings are going on the wall, and I am to say where the wall is.",
         "kindest_liar_offer": "[PLACEHOLDER] Before we go looking for Mother's rover I want to know how far to trust the ranges we plan by. Ballast checks its range eye every morning against a brass stud in the hold, and writes it all down. Ask it for a page, would you? It adores being asked.",

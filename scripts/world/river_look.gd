@@ -119,7 +119,11 @@ static func _grid(part: Rect2i, in_m: float, out_m: float, point: Callable) -> A
 				tool.set_normal(Vector3.UP)
 				var y: float = point.call(tool, at, near[corner])
 				tool.add_vertex(Vector3(at.x, y, at.y))
-			for turn: int in [0, 1, 2, 0, 2, 3]:
+			# Cut along the shore, not across it: the other way the sand's edge comes out in teeth.
+			var turns: Array[int] = [0, 1, 2, 0, 2, 3]
+			if absf(near[corners[1]] - near[corners[3]]) < absf(near[corners[0]] - near[corners[2]]):
+				turns = [1, 2, 3, 1, 3, 0]
+			for turn: int in turns:
 				tool.add_index(index_of[corners[turn]])
 	return tool.commit() if not index_of.is_empty() else null
 

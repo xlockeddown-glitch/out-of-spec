@@ -67,6 +67,11 @@
     }
   },
   "lines": {
+    "ask_landed": "[PLACEHOLDER] Hi! We just landed.",
+    "ask_met_bunting": "[PLACEHOLDER] Bunting sent me. Is any of this stuff true?",
+    "ask_met_otto": "[PLACEHOLDER] Otto says you give free samples.",
+    "ask_solved": "[PLACEHOLDER] Your Whisperer reads high.",
+    "ask_told_fizz": "[PLACEHOLDER] Fizz calls that a feature.",
     "bunting_landed": "[PLACEHOLDER] WELCOME TO HULLABALOO! Take your questions to Otto at the Prove-It Bench!",
     "not_ready": "[PLACEHOLDER] That step is not ready yet.",
     "open_last": "[PLACEHOLDER] Open it last. Test the scale and clock first.",

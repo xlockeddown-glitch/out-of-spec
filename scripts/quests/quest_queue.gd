@@ -85,7 +85,7 @@ static func has_room(farm: Node, all: Array[Dictionary]) -> bool:
 	var last: int = -wait
 	for quest: Dictionary in all:
 		var entry: Variant = farm.quest_state.get(str(quest["id"]))
-		if not entry is Dictionary:
+		if not entry is Dictionary or quest.get("side", false):  # Side quests never hold up the morning queue.
 			continue
 		if is_queued(quest):
 			last = maxi(last, int(entry.get("accepted", 0)))

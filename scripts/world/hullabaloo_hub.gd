@@ -16,6 +16,9 @@ const PAD_LOOK := { "grit": HullabalooTown.GROUND_HIGH, "plates": Color("#1F7F78
 const PAD_AT := Vector2(30.0, 0.0)
 const ARRIVE_FLAT := Vector2(20.6, -0.4)
 const BUNTING_AT := Vector2(14.4, -2.2)
+const FIZZ_AT := Vector2(-3.2, -8.5)
+## On the open ground right of the bench: behind the counter the awning hid them.
+const OTTO_AT := Vector2(-8.0, -2.0)
 const PLACES: Dictionary[String, Vector2] = {
 	"Bench": Vector2(-13.0, -2.4), "Junk": Vector2(-8.25, -10.25), "FieldHouse": Vector2(4.6, 13.0), "Gantry": Vector2(0.0, 0.0),
 	"Goat": Vector2(9.0, -11.0), "Homes": Vector2(-7.0, 9.6), "FreeA": Vector2(9.4, -23.0), "FreeB": Vector2(-5.5, 26.0),
@@ -37,11 +40,15 @@ var mountain: ReturnsMountain
 var _keyboard_target: Clickable
 var bunting: NpcFigure
 var bunting_click: Clickable
+var people: Dictionary[String, NpcFigure] = {}
+var person_clicks: Dictionary[String, Clickable] = {}
 var place_clicks: Dictionary[String, Clickable] = {}
 var look: ComicLook
 var slam_card: SlamCard
 var _stand: Node3D
-var _hailed: bool = false
+var _stands: Dictionary[String, Node3D] = {}
+var _spot_names: Dictionary[String, String] = {}
+var _hailed_people: Dictionary[String, bool] = {}
 var _where: Dictionary[String, Vector3] = {}
 
 
@@ -56,7 +63,8 @@ func _title() -> String:
 func _spots() -> Dictionary[String, Vector3]:
 	if _where.is_empty():
 		_where = { "Console": HullabalooTown.spot(Vector2(20.4, -3.4)), "Board": HullabalooTown.spot(Vector2(13.6, 4.6)),
-			"Arrive": HullabalooTown.spot(ARRIVE_FLAT), "Bunting": HullabalooTown.spot(BUNTING_AT) }
+			"Arrive": HullabalooTown.spot(ARRIVE_FLAT), "Bunting": HullabalooTown.spot(BUNTING_AT),
+			"Fizz": HullabalooTown.spot(FIZZ_AT), "Otto": HullabalooTown.spot(OTTO_AT) }
 		for key: String in PLACES:
 			_where[key] = HullabalooTown.spot(READ_AT.get(key, PLACES[key]))
 	return _where
@@ -100,7 +108,14 @@ func _build_world() -> void:
 		_build_place(key)
 	mountain = ReturnsMountain.new()
 	mountain.build(self, town)
-	_build_bunting()
+	_build_person(Hullabaloo.BUNTING, "Bunting", Hullabaloo.line("talk_hint"))
+	_build_person(Hullabaloo.FIZZ, "Fizz", Hullabaloo.line("fizz_hint"))
+	_build_person(Hullabaloo.OTTO, "Otto", Hullabaloo.line("otto_hint"))
+	_stand = _stands[Hullabaloo.BUNTING]
+	bunting = people[Hullabaloo.BUNTING]
+	bunting_click = person_clicks[Hullabaloo.BUNTING]
+	GameState.npc_moods_changed.connect(_refresh_mood)
+	_refresh_mood()
 
 
 func _build_sky() -> void:
@@ -155,27 +170,30 @@ func _build_place(key: String) -> void:
 	place_clicks[key] = click
 
 
-func _build_bunting() -> void:
-	_stand = Node3D.new()
-	_stand.name = "Bunting"
-	_stand.position = _spots()["Bunting"]
-	_stand.rotation_degrees.y = HullabalooTown.TURN_DEG + 180.0
-	add_child(_stand)
-	bunting = NpcFigure.make(Hullabaloo.BUNTING)
-	_stand.add_child(bunting)
-	ClaimPatch.solid(_stand, Vector3(0.9, 2.2, 0.9))
+func _build_person(npc_id: String, spot_name: String, hint_text: String) -> void:
+	var stand := Node3D.new()
+	stand.name = spot_name
+	stand.position = _spots()[spot_name]
+	stand.rotation_degrees.y = HullabalooTown.TURN_DEG + 180.0
+	add_child(stand)
+	_stands[npc_id] = stand
+	_spot_names[npc_id] = spot_name
+	var figure := NpcFigure.make(npc_id)
+	stand.add_child(figure)
+	people[npc_id] = figure
+	ClaimPatch.solid(stand, Vector3(0.9, 2.2, 0.9))
 	if CuteLook.enabled():
-		CuteLook.add_blob_shadow(_stand, Vector2(0.75, 0.75))
-	bunting_click = _clickable(Clickable.new(), _spots()["Bunting"] + Vector3.UP * 1.1, Vector3(1.8, 2.4, 1.8), Hullabaloo.line("talk_hint"),
-		NpcTalk.verb(Hullabaloo.BUNTING), func() -> bool: return not _busy and _in_reach("Bunting"))
-	bunting_click.name = "BuntingClick"
-	bunting_click.clicked.connect(_on_bunting)
-	GameState.npc_moods_changed.connect(_refresh_mood)
-	_refresh_mood()
+		CuteLook.add_blob_shadow(stand, Vector2(0.75, 0.75))
+	var click := _clickable(Clickable.new(), _spots()[spot_name] + Vector3.UP * 1.1, Vector3(1.8, 2.4, 1.8), PlayerText.clean(hint_text),
+		NpcTalk.verb(npc_id), func() -> bool: return not _busy and _in_reach(spot_name))
+	click.name = spot_name + "Click"
+	click.clicked.connect(_on_person.bind(npc_id, spot_name))
+	person_clicks[npc_id] = click
 
 
 func _refresh_mood() -> void:
-	bunting.set_mood(NpcTalk.mood_of(Hullabaloo.BUNTING))
+	for npc_id: String in people:
+		people[npc_id].set_mood(NpcTalk.mood_of(npc_id))
 
 
 func _build_walker() -> void:
@@ -207,15 +225,20 @@ func _process(delta: float) -> void:
 		return
 	if _keyboard_target != null and _toast_left <= 0.0:
 		_hint.text = _keyboard_target.hint
-	var away_m: float = distance_to("Bunting")
-	if away_m <= LOOK_M:
-		ClaimPatch.turn_to(_stand, walker.global_position, delta)
-	if away_m <= HAIL_M and not _hailed:
-		_hailed = true
-		slam_card.offer(DataManager.get_record(&"slam_cards", bunting.npc_id, "cards"))
-		var sounds := get_node_or_null(^"PlaceSounds") as PlaceSounds
-		if sounds != null:
-			sounds.ask(&"horn")
+	for npc_id: String in people:
+		var spot_name: String = _spot_names[npc_id]
+		var away_m: float = distance_to(spot_name)
+		if away_m <= LOOK_M:
+			ClaimPatch.turn_to(_stands[npc_id], walker.global_position, delta)
+		if away_m <= HAIL_M and not _hailed_people.get(npc_id, false):
+			slam_card.offer(DataManager.get_record(&"slam_cards", npc_id, "cards"))
+			# Only a card that took the screen (or was met before) counts as hailed.
+			if GameSettings.seen_slam_cards(GameState.local_player_id).has(npc_id):
+				_hailed_people[npc_id] = true
+				if npc_id == Hullabaloo.BUNTING:
+					var sounds := get_node_or_null(^"PlaceSounds") as PlaceSounds
+					if sounds != null:
+						sounds.ask(&"horn")
 
 
 # --- Use ------------------------------------------------------------------------
@@ -272,7 +295,7 @@ func _on_place(key: String) -> void:
 	_toast(PlayerText.clean(str(Hullabaloo.place(key).get("says", ""))))
 
 
-func _on_bunting() -> void:
-	if _busy or _leaving or not _near("Bunting"):
+func _on_person(npc_id: String, spot_name: String) -> void:
+	if _busy or _leaving or not _near(spot_name):
 		return
-	NpcTalk.talk(self, Hullabaloo.BUNTING)
+	NpcTalk.talk(self, npc_id)
