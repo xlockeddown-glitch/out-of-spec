@@ -224,18 +224,25 @@ func _build_deck(day: int) -> void:
 	var cell_m: float = DeimosDepth.CELL_M
 	var wall_h: float = DeimosDepth.WALL_HEIGHT_M
 
+	var cute: bool = CuteLook.enabled()
+	if cute:
+		DeepDeckLook.add(_deck_root, grid, cell_m, wall_h, 0.70, MoonLook.DEIMOS_DEEP)
 	for y: int in DeimosDepth.HEIGHT:
 		var line: String = grid[y]
 		for x: int in DeimosDepth.WIDTH:
 			var cell := Vector2i(x, y)
 			var at: Vector3 = DeimosDepth.cell_to_world(cell)
-			if line[x] == ".":
+			if line[x] == "." and cute:
+				continue
+			elif line[x] == ".":
 				_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, 0.10, cell_m)), at + Vector3(0.0, -0.05, 0.0), floor_mat))
 			elif _touches_floor(grid, cell):
 				var h: float = 0.70 if y >= DeimosDepth.HEIGHT - 1 else wall_h
-				_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, h, cell_m)), at + Vector3(0.0, h * 0.5, 0.0), wall_mat))
+				if not cute:
+					_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m, h, cell_m)), at + Vector3(0.0, h * 0.5, 0.0), wall_mat))
 				if h >= wall_h:
-					_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m + 0.04, 0.14, cell_m + 0.04)), at + Vector3(0.0, h - 0.14, 0.0), trim_mat))
+					if not cute:
+						_deck_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(cell_m + 0.04, 0.14, cell_m + 0.04)), at + Vector3(0.0, h - 0.14, 0.0), trim_mat))
 					# Occasional tidy storage drum beside bulkhead corners (decor, zero colliders).
 					if (x + y) % 5 == 0:
 						_deck_root.add_child(TunnelLook.part(TunnelLook.cylinder(0.32, 0.90), at + Vector3(0.0, h + 0.45, 0.0), drum_mat))

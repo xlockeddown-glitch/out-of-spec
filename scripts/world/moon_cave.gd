@@ -77,11 +77,13 @@ func _build_world() -> void:
 	floor_shape.position.y = -0.5
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	add_child(_part("CaveRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_X * 2.0, 0.2, HALF_Z * 2.0), MoonHub.ICE_PLATE))
-	add_child(_part("WallNorth", Vector3(0.0, 1.0, -HALF_Z), Vector3(HALF_X * 2.0, 2.0, 1.0), WALL_COLOUR, true))
-	add_child(_part("WallSouth", Vector3(0.0, 1.0, HALF_Z), Vector3(HALF_X * 2.0, 2.0, 1.0), WALL_COLOUR, true))
-	add_child(_part("WallWest", Vector3(-HALF_X, 1.0, 0.0), Vector3(1.0, 2.0, HALF_Z * 2.0), WALL_COLOUR, true))
-	add_child(_part("WallEast", Vector3(HALF_X, 1.0, 0.0), Vector3(1.0, 2.0, HALF_Z * 2.0), WALL_COLOUR, true))
+	add_child(_flat_only(_part("CaveRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_X * 2.0, 0.2, HALF_Z * 2.0), MoonHub.ICE_PLATE)))
+	add_child(_flat_only(_part("WallNorth", Vector3(0.0, 1.0, -HALF_Z), Vector3(HALF_X * 2.0, 2.0, 1.0), WALL_COLOUR, true)))
+	add_child(_flat_only(_part("WallSouth", Vector3(0.0, 1.0, HALF_Z), Vector3(HALF_X * 2.0, 2.0, 1.0), WALL_COLOUR, true)))
+	add_child(_flat_only(_part("WallWest", Vector3(-HALF_X, 1.0, 0.0), Vector3(1.0, 2.0, HALF_Z * 2.0), WALL_COLOUR, true)))
+	add_child(_flat_only(_part("WallEast", Vector3(HALF_X, 1.0, 0.0), Vector3(1.0, 2.0, HALF_Z * 2.0), WALL_COLOUR, true)))
+	if CuteLook.enabled():
+		MoonGround.add_cave(self, [MoonDepth.HATCH_UP_AT + WAY_UP_OFFSET] as Array[Vector3])
 	_build_depth()
 
 
@@ -100,7 +102,11 @@ func _build_depth() -> void:
 	var foot: Vector3 = layout["foot"]
 	var head: Vector3 = layout["head"]
 	var middle: Vector3 = (foot + head) * 0.5
-	_cave.add_child(_part("Slope", middle + Vector3(0.0, 0.03, 0.0), Vector3(2.4, 0.06, absf(foot.z - head.z)), SLOPE_COLOUR))
+	var slope := _part("Slope", middle + Vector3(0.0, 0.03, 0.0), Vector3(2.4, 0.06, absf(foot.z - head.z)), SLOPE_COLOUR) as MeshInstance3D
+	if CuteLook.enabled():
+		slope.mesh = MoonGround.slope(absf(foot.z - head.z), 2.4)
+		slope.material_override = MoonGround.material(true)
+	_cave.add_child(slope)
 	_add_target("HatchUp", MoonDepth.HATCH_UP_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
 		Shuttle.text("moon_depth_hub" if local_depth == 1 else "moon_depth_up"), _move.bind(local_depth - 1))
 	WayUpBeacon.add_at(_cave, MoonDepth.HATCH_UP_AT + WAY_UP_OFFSET)
@@ -151,9 +157,25 @@ func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, h
 	click.name = part_name
 	_cave.add_child(click)  # first, or _clickable parents it to the scene and a rebuild keeps it
 	_clickable(click, at, size, hint)
-	click.add_child(_part(part_name, Vector3.ZERO, size, colour))
+	var shape := _part(part_name, Vector3.ZERO, size, colour) as MeshInstance3D
+	if CuteLook.enabled():
+		_dress(shape, size)
+	click.add_child(shape)
 	click.clicked.connect(action)
 	return click
+
+
+## The cute look's shape for a target, in the same place: a way through the ice for a hatch, a rough lump for a find.
+func _dress(shape: MeshInstance3D, size: Vector3) -> void:
+	if shape.name.begins_with("Hatch"):
+		shape.mesh = MoonGround.ice_hole()
+		shape.material_override = MoonGround.material(true)
+		shape.position.y = -size.y * 0.5
+	elif shape.name.begins_with("Find") or shape.name.begins_with("Prestige"):
+		var tint: Color = (shape.material_override as StandardMaterial3D).albedo_color
+		shape.mesh = MoonGround.cave_lump(tint)
+		shape.material_override = MoonGround.material()
+		shape.scale = size
 
 
 func _near_at(at: Vector3) -> bool:

@@ -361,9 +361,22 @@ static func placement_problems(scene: Node) -> Array[String]:
 				continue
 			var other: AABB = mesh.global_transform * mesh.get_aabb()
 			# What it stands on is not in its way.
-			if other.end.y > base.y + 0.02 and inner.intersects(other):
+			if other.end.y > base.y + 0.02 and inner.intersects(other) and (not mesh.has_meta(ZoneTrailsOpen.GROUND_META) or _face_in(mesh, inner, base.y + 0.02)):
 				out.append("the %s at %s runs into %s at %s" % [beacon.name, base, mesh.get_parent().name, mesh.global_position])
 	return out
+
+
+## Whether a face of `mesh` over `low` reaches into `box`. A place's whole ground is one mesh, floor and walls, so the
+## box round it says nothing.
+static func _face_in(mesh: MeshInstance3D, box: AABB, low: float) -> bool:
+	var local: AABB = mesh.global_transform.affine_inverse() * box
+	low -= mesh.global_position.y
+	var faces: PackedVector3Array = mesh.mesh.get_faces()
+	for i: int in range(0, faces.size(), 3):
+		var face := AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2])
+		if face.end.y > low and local.intersects(face):
+			return true
+	return false
 
 
 static func _floor_under(scene: Node, at: Vector3) -> bool:

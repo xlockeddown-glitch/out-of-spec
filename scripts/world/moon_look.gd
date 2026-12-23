@@ -75,6 +75,11 @@ const TUNNEL_SKY := Color(0.03, 0.025, 0.022)
 const TUNNEL_AMBIENT := Color(0.28, 0.23, 0.20)
 const TUNNEL_WALL := Color(0.22, 0.23, 0.26)
 const TUNNEL_GRATE := Color(0.30, 0.32, 0.35)
+## The deep decks' paint in the cute look (DeepDeckLook): Phobos' is slate and amber, Deimos' store is pale and rust.
+const PHOBOS_DEEP: Dictionary = { "floor": Color(0.37, 0.385, 0.42), "seam": Color(0.10, 0.10, 0.125), "bolt": Color(0.56, 0.55, 0.54),
+		"wall": Color(0.33, 0.37, 0.45), "foot": Color(0.18, 0.19, 0.23), "trim": Color(0.95, 0.64, 0.34), "cap": Color(0.24, 0.27, 0.34) }
+const DEIMOS_DEEP: Dictionary = { "floor": Color(0.48, 0.50, 0.53), "seam": Color(0.14, 0.14, 0.17), "bolt": Color(0.68, 0.64, 0.58),
+		"wall": Color(0.45, 0.45, 0.47), "foot": Color(0.24, 0.24, 0.28), "trim": Color(0.79, 0.36, 0.24), "cap": Color(0.27, 0.285, 0.33) }
 const TUNNEL_PIPE_WARM: Color = ScopeTheme.TERRA
 const TUNNEL_PIPE_STEEL: Color = ScopeTheme.INK_DIM
 const TUNNEL_VENT_GLOW: Color = ScopeTheme.AMBER
@@ -218,6 +223,8 @@ static func add_crater(parent: Node3D, at: Vector3, radius: float, floor_col: Co
 	pit.material_override = TunnelLook.flat_mat(floor_col)
 	pit.position = Vector3(at.x, 0.03 + lift, at.z)
 	parent.add_child(pit)
+	if CuteLook.enabled():
+		pit.visible = false  # the bowl and its rim are part of MoonGround's mesh there
 	var rim_mat: Material = TunnelLook.flat_mat(rim_col)
 	var segs: int = 8
 	for i: int in segs:
@@ -251,10 +258,10 @@ static func add_outer_rocks(parent: Node3D, moon_salt: int, boulder_col: Color, 
 		var d: float = 1.1 + float((h >> 10) % 4) * 0.35
 		var ht: float = (0.55 if dusty else 0.85) + float((h >> 13) % 4) * 0.28
 		var yaw: float = float(h % 60) - 30.0
-		group.add_child(TunnelLook.part(TunnelLook.box(Vector3(w, ht, d)), Vector3(px, ht * 0.5, pz), b_mat, Vector3(0.0, yaw, 0.0)))
+		group.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w, ht, d)), Vector3(px, ht * 0.5, pz), b_mat, Vector3(0.0, yaw, 0.0)), h))
 		if h % 2 == 0:
-			group.add_child(TunnelLook.part(TunnelLook.box(Vector3(w * 0.58, ht * 0.65, d * 0.62)),
-					Vector3(px + 0.55, ht * 0.32, pz - 0.35), r_mat, Vector3(4.0, yaw + 18.0, -3.0)))
+			group.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w * 0.58, ht * 0.65, d * 0.62)),
+					Vector3(px + 0.55, ht * 0.32, pz - 0.35), r_mat, Vector3(4.0, yaw + 18.0, -3.0)), h + 1))
 	return group
 
 
@@ -816,9 +823,9 @@ static func add_regolith_scatter(
 		var drift := Node3D.new()
 		drift.name = "Drift"
 		group.add_child(drift, true) # readable names: Drift, Drift2, ... so the trail finds every one
-		drift.add_child(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat_a, Vector3(0.0, yaw, 0.0)))
-		drift.add_child(TunnelLook.part(TunnelLook.box(Vector3(w * 0.54, h * 0.75, d * 0.56)),
-				Vector3(pos.x + 0.14, h * 0.95, pos.z - 0.10), mat_b, Vector3(0.0, yaw + 16.0, 0.0)))
+		drift.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat_a, Vector3(0.0, yaw, 0.0)), placed_drifts, true))
+		drift.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w * 0.54, h * 0.75, d * 0.56)),
+				Vector3(pos.x + 0.14, h * 0.95, pos.z - 0.10), mat_b, Vector3(0.0, yaw + 16.0, 0.0)), placed_drifts + 2, true))
 		placed_drifts += 1
 
 	var placed_rocks: int = 0
@@ -833,10 +840,10 @@ static func add_regolith_scatter(
 		var d: float = rng.randf_range(0.24, 0.54)
 		var yaw: float = rng.randf_range(-180.0, 180.0)
 		var mat: Material = rock_mat if placed_rocks % 3 != 0 else rim_mat
-		group.add_child(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat, Vector3(0.0, yaw, 0.0)))
+		group.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w, h, d)), Vector3(pos.x, h * 0.5, pos.z), mat, Vector3(0.0, yaw, 0.0)), placed_rocks))
 		if placed_rocks % 2 == 0:
-			group.add_child(TunnelLook.part(TunnelLook.box(Vector3(w * 0.52, h * 0.58, d * 0.50)),
-					Vector3(pos.x + w * 0.45, h * 0.28, pos.z - d * 0.25), rim_mat, Vector3(4.0, yaw + 24.0, -3.0)))
+			group.add_child(MoonGround.soften(TunnelLook.part(TunnelLook.box(Vector3(w * 0.52, h * 0.58, d * 0.50)),
+					Vector3(pos.x + w * 0.45, h * 0.28, pos.z - d * 0.25), rim_mat, Vector3(4.0, yaw + 24.0, -3.0)), placed_rocks + 3))
 		placed_rocks += 1
 	return group
 
