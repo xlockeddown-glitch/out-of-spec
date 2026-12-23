@@ -19,11 +19,12 @@ static func _no(why: String) -> Dictionary:
 
 
 ## Which barometer is at hand. Friends share the first one wherever they are. The second one is
-## only at the lobby port when it is hanging there or held by `who`.
-static func has_meter(state: Dictionary, who: String, place: String, meter: String) -> bool:
+## only at the lobby's own port when it is hanging there or held by `who`: never in the car, also
+## while that stands at the lobby.
+static func has_meter(state: Dictionary, who: String, room: String, meter: String) -> bool:
 	if meter == ElevatorCase.FIRST:
 		return true
-	return place == ElevatorCase.LOBBY and state["second_at"] in [ElevatorCase.LOBBY, who]
+	return room == ElevatorRooms.LOBBY_ID and state["second_at"] in [ElevatorCase.LOBBY, who]
 
 
 static func filed(state: Dictionary) -> bool:
@@ -63,7 +64,7 @@ static func _read_problem(farm: Node, who: String, meter: String, port: bool) ->
 	if meter not in ElevatorCase.METERS:
 		return line("no_meter")
 	var place: String = _place_of(state, room)
-	if not has_meter(state, who, place, meter):
+	if not has_meter(state, who, room, meter):
 		if state["second_at"] == "":
 			return line("second")
 		if state["second_at"] == ElevatorCase.LOBBY:

@@ -94,7 +94,7 @@ func _click_spot(btn: Button) -> void:
 
 func test_new_pages_fit_at_each_text_size() -> String:
 	for size: float in GameSettings.TEXT_SIZES:
-		for kind: String in ["port_lobby", "port_asks", "port_held", "tape", "sheet_matched"]:
+		for kind: String in ["port_lobby", "port_asks", "port_held", "port_alone", "tape", "sheet_matched"]:
 			var why: String = await _text._at(size, func() -> String:
 				return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
 					GameState.elevator_state.second_at = "lobby"
@@ -104,6 +104,10 @@ func test_new_pages_fit_at_each_text_size() -> String:
 					if kind == "port_held":
 						GameState.elevator_state.recorder_from = -1
 						GameState.elevator_state.second_at = "player_2"
+					if kind == "port_alone":
+						GameState.elevator_state.recorder_from = -1
+						GameState.elevator_state.second_at = GameState.HOST_PLAYER_ID
+						CoopSession.players.erase("player_2")
 					for i: int in 12:
 						GameState.elevator_state.readings.append(_books._row("lobby", "second", 6 * 1440 + i))
 					var page: ElevatorPage = await _open(scene, "card" if kind == "sheet_matched" else "port")
@@ -396,4 +400,86 @@ func test_a_friends_paid_hint_shows_on_an_open_sheet() -> String:
 		page._say("")
 		GameState.elevator_changed.emit()
 		return "" if page._message.text == "" else "It says the hint at every change."
+	)
+
+
+## The car stands at the lobby, with everything fetched and the recorder running outside it.
+func test_the_cars_port_at_the_lobby_is_not_the_lobbys() -> String:
+	return await _in_room(CAR, "ordered", func(scene: WalkAreaScene) -> String:
+		var st: Dictionary = GameState.elevator_state
+		var now: int = ElevatorCase.minute_at(GameClock.elapsed_days)
+		CoopSession.players.assign([GameState.HOST_PLAYER_ID, "player_2"])
+		for recorder: int in [-1, now - 30]:
+			st.merge({ "second_at": "lobby", "matched": false, "recorder_from": recorder,
+				"readings": [_books._row("lobby", "first", now - 9), _books._row("lobby", "second", now - 3)] }, true)
+			var page := await _open(scene, "port") as ElevatorPortUI
+			if page == null or page._here() != "lobby":
+				return "The car's port did not open at the lobby."
+			for key: String in ["read_second", "hold", "let_go", "record", "stop_record", "match", "match_1", "yes_stop"]:
+				if page._buttons[key].is_visible_in_tree() or not page._buttons[key].disabled:
+					return "'%s' is on the car's page." % key
+			if page._match_row.visible or page._hold_row.visible or page._rows_shown != ElevatorPortUI.ROWS:
+				return "The lobby's rows are on the car's page."
+			if page._buttons["read"].text != ElevatorPage.line("read") or page._kind.text != PlayerText.glue(ElevatorPage.line("port_kind")):
+				return "The words are the lobby's: %s, %s." % [page._buttons["read"].text, page._kind.text]
+			if page._number.text != ElevatorPage.pa_text(st.readings[0].pa):
+				return "The dial shows the other barometer: %s." % page._number.text
+			await _press(page, "read")
+			var row: Dictionary = st.readings[-1]
+			if st.readings.size() != 3 or row.place != "lobby" or row.meter != "first" or page._number.text != ElevatorPage.pa_text(row.pa):
+				return "The first barometer should read from the car: %s." % [st.readings]
+			page.queue_free()
+			await _world._frames(2)
+			for asked: Array in [[&"elevator_read", ["second", true], "second_lobby"], [&"elevator_leave", ["hold", "lobby"], "wrong_room"],
+					[&"elevator_leave", ["stop", "lobby"], "wrong_room"], [&"elevator_match", [20], "wrong_room"]]:
+				var before: String = var_to_str(st)
+				var got: Dictionary = FarmCommands.execute(GameState.HOST_PLAYER_ID, asked[0], asked[1])
+				if got.ok or got.line != ElevatorSheet.line(asked[2]) or var_to_str(st) != before:
+					return "%s from the car: %s." % [asked, got]
+		CoopSession.players.clear()
+		return ""
+	)
+
+
+func test_a_holder_left_alone_can_let_go() -> String:
+	return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
+		var st: Dictionary = GameState.elevator_state
+		for mouse: bool in [false, true]:
+			st.merge({ "second_at": "lobby", "recorder_from": -1 }, true)
+			CoopSession.players.assign([GameState.HOST_PLAYER_ID, "player_2"])
+			var page := await _open(scene, "port") as ElevatorPortUI
+			await _press(page, "hold")
+			if st.second_at != GameState.HOST_PLAYER_ID:
+				return "Could not hold."
+			CoopSession.players.erase("player_2")
+			CoopSession.player_left.emit("player_2")
+			await _world._frames(3)
+			var button: Button = page._buttons["let_go"]
+			if page._buttons["hold"].visible or not button.is_visible_in_tree() or button.disabled or not page._buttons["record"].disabled:
+				return "Alone and holding, 'Let go' should be there and 'Hold' gone."
+			if page._hold_status.text != PlayerText.glue(ElevatorPage.line("holding_alone")):
+				return "The status says: %s." % page._hold_status.text
+			if _focus() == null or _focus() == page._close or not page.is_ancestor_of(_focus()):
+				return "When the friend left the focus went to %s." % _focus()
+			var spot: Vector2 = button.get_global_rect().get_center()
+			if mouse:
+				await _click_at(spot)
+			else:
+				await _press(page, "let_go")
+			await _world._frames(2)
+			if st.second_at != "lobby" or page._buttons["record"].disabled or _focus() != page._buttons["read"]:
+				return "After letting go: '%s', focus on %s." % [st.second_at, _focus()]
+			# The same spot again must not start the recorder.
+			var after: String = _so_far(page)
+			await _click_at(spot)
+			await _again(true)
+			if _so_far(page) != after:
+				return "A second press did something: %s." % _so_far(page)
+			await _press(page, "record")
+			if st.recorder_from < 0:
+				return "The recorder should start again."
+			page.queue_free()
+			await _world._frames(2)
+		CoopSession.players.clear()
+		return ""
 	)

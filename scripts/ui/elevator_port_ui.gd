@@ -31,6 +31,9 @@ var _match_chosen: bool = false
 var _confirm_stop: bool = false
 ## Whether the row for matching was here: it stays, greyed, once they have met.
 var _match_was: bool = false
+## Whether this player held the bottom while it was open: "Let go" stays, greyed, so that for
+## somebody alone no other button slides under the mouse.
+var _held_was: bool = false
 ## Asked for from this page: the farm may not show it yet when the page is closed.
 var _asked_hold: bool = false
 var _read_refused: bool = false
@@ -82,7 +85,7 @@ func _build(column: VBoxContainer) -> void:
 		_button(_match_row, "match_%d" % by, SP811.signed(by, 0), _nudge_match.bind(by)).custom_minimum_size.x = 58
 	_button(_match_row, "match", line("match_send"), _match)
 	var under: HBoxContainer = _row(column)
-	if port and _here() == ElevatorCase.LOBBY:
+	if _at_lobby_port():
 		under.custom_minimum_size.y = 46
 	_stairs = _text(under, line("stairs"), SMALL, ScopeTheme.INK_MUTED)
 	_ask_words = _text(under, line("confirm_stop"), SMALL, ScopeTheme.AMBER)
@@ -102,6 +105,8 @@ func _build(column: VBoxContainer) -> void:
 		cell.custom_minimum_size.y = 24
 		_cells.append(cell)
 	_button(column, "older", line("older"), _older)
+	CoopSession.player_joined.connect(_players_changed.unbind(1), CONNECT_DEFERRED)
+	CoopSession.player_left.connect(_players_changed.unbind(1), CONNECT_DEFERRED)
 	(func() -> void: if is_inside_tree(): _harmless().grab_focus()).call_deferred()
 
 
@@ -116,12 +121,27 @@ func _here() -> String:
 	return ElevatorRooms.place_of_id(scene.area.id)
 
 
+## The lobby's own port, where the second barometer and the recorder are. The car has a port of
+## its own, also while it stands at the lobby.
+func _at_lobby_port() -> bool:
+	return port and scene.area.id == ElevatorRooms.LOBBY_ID
+
+
+## "Hold" comes and goes with friends.
+func _players_changed() -> void:
+	if is_inside_tree() and not is_queued_for_deletion():
+		_refresh()
+		_settle()
+
+
 ## The newest reading of this very dial, whoever took it, or {}. A copy. Of one minute the one just
-## asked for: two barometers can hang at the lobby's port.
+## asked for: two barometers can hang at the lobby's port. The second one never hangs in the car.
 func _shown() -> Dictionary:
 	var here: String = _here()
 	var found: Dictionary = {}
 	for row: Dictionary in GameState.elevator_state.readings:
+		if _in_car() and row.meter == ElevatorCase.SECOND:
+			continue
 		if row.place == here and row.port == port and (found.is_empty() or row.at >= found.at):
 			found = row
 	if _mine.get("place", "") == here and (found.is_empty() or _mine.at >= found.at):
@@ -152,7 +172,7 @@ func _refresh() -> void:
 	_dial.show_pa(int(row.get("pa", -1)))
 	_number.text = line("no_number") if row.is_empty() else pa_text(row.pa)
 	_where.text = floor_name(_here()) if row.is_empty() else "%s, %s" % [floor_name(row.place), when_text(row.at)]
-	var at_lobby_port: bool = port and _here() == ElevatorCase.LOBBY
+	var at_lobby_port: bool = _at_lobby_port()
 	var fetched: bool = state["second_at"] != ""
 	_kind.text = PlayerText.glue(line("port_kind" if port else "gauge_kind"))
 	if at_lobby_port and fetched and not row.is_empty():
@@ -160,6 +180,7 @@ func _refresh() -> void:
 	var rec_on: bool = int(state["recorder_from"]) >= 0
 	var holding: bool = state["second_at"] == GameState.local_player_id
 	var multi: bool = CoopSession.players.size() > 1
+	_held_was = _held_was or holding
 	_buttons["read"].text = line("read_first" if at_lobby_port and fetched else "read")
 	_enable("read", true)
 	_buttons["read_second"].visible = at_lobby_port and fetched
@@ -176,7 +197,7 @@ func _refresh() -> void:
 		_buttons[key].visible = _confirm_stop
 		_enable(key, _confirm_stop)
 	if holding:
-		_hold_status.text = PlayerText.glue(line("holding_bottom"))
+		_hold_status.text = PlayerText.glue(line("holding_bottom" if multi else "holding_alone"))
 	elif state["second_at"] not in ["", ElevatorCase.LOBBY]:
 		_hold_status.text = PlayerText.glue(line("held_by").format({ "who": CoopUI.player_name(state["second_at"], GameState) }))
 	elif not multi:
@@ -185,8 +206,8 @@ func _refresh() -> void:
 		_hold_status.text = ""
 	_buttons["hold"].visible = multi
 	_enable("hold", at_lobby_port and fetched and multi and not holding and not rec_on)
-	_buttons["let_go"].visible = multi
-	_enable("let_go", at_lobby_port and fetched and multi and holding)
+	_buttons["let_go"].visible = multi or _held_was
+	_enable("let_go", at_lobby_port and fetched and holding)
 	_enable("record", at_lobby_port and fetched and state["second_at"] == ElevatorCase.LOBBY and not rec_on)
 	_enable("stop_record", at_lobby_port and fetched and rec_on and not _confirm_stop)
 	var to_match: bool = at_lobby_port and fetched and not state["matched"]

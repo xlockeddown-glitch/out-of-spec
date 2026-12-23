@@ -486,3 +486,152 @@ func test_the_tape_goes_through_the_wire_and_names_no_line() -> String:
 			spots[near[0]] = true
 		return "" if spots.size() == ElevatorBottom.TAPE_LINES else "The right line is always in the same place: %s." % [spots.keys()]
 	)
+
+
+## Midnight falls inside a farm day, and at 06:00 the next one begins.
+func test_readings_pair_across_midnight_and_the_day_change() -> String:
+	for turn: Array in [["midnight", 1080], ["06:00", 1440]]:
+		var why: String = _with(20, func() -> String:
+			var st: Dictionary = GameState.elevator_state
+			var edge: int = 6 * 1440 + int(turn[1])
+			st.merge({ "second_at": "lobby", "front_from": edge - 300, "matched": true }, true)
+			GameClock.elapsed_days = (edge - 1.5) * MINUTE  # In the minute that is 2 before.
+			_at(LOBBY, "port")
+			if not _do(&"elevator_read", ["second", true]).ok:
+				return "Could not read at the bottom."
+			for late: int in [2, 4]:
+				GameClock.elapsed_days = (edge + late + 0.5) * MINUTE
+				st.readings = st.readings.slice(0, 1)
+				for place: String in ElevatorCase.FLOORS:
+					_at("elevator_" + place, "port")
+					if not _do(&"elevator_read", ["first", true]).ok:
+						return "Could not read at %s." % place
+				var found: Dictionary = ElevatorCase.pair(st.readings, "f5", ElevatorCase.SHEET_MIN)
+				_at(LOBBY, "card")
+				if late == 4:  # 6 minutes apart.
+					if not found.is_empty() or GameState.elevator_five != "" or not _do(&"elevator_answer", ["sheet", ElevatorSheet.packed(_books._sheet())]).line.contains("6 minutes"):
+						return "6 minutes apart should be too far."
+					continue
+				if found.get("apart", -1) != 4 or GameState.elevator_five != "read":
+					return "4 minutes apart: %s." % found
+				var clocks: Array = [found.bottom, found.top].map(func(row: Dictionary) -> String: return ElevatorPage.when_text(row.at).get_slice(", ", 1))
+				if clocks != (["23:58", "00:02"] if turn[1] == 1080 else ["05:58", "06:02"]):
+					return "Read at %s." % [clocks]
+				var slip: Dictionary = ElevatorCase.sheet_slip(st, _fair_sheet())
+				if not slip.is_empty():
+					return "A fair sheet slips: %s." % slip
+			return ""
+		)
+		if why != "":
+			return "%s: %s" % [turn[0], why]
+	return ""
+
+
+## What a careful player writes: the pair as read, 20 Pa off the second, the strip's Mars side,
+## rounded to 10 m by the sheet itself.
+func _careful_sheet(page: ElevatorSheetUI) -> Dictionary:
+	var out: Dictionary = {}
+	for place: String in ElevatorCase.FLOORS:
+		var found: Dictionary = ElevatorCase.pair(GameState.elevator_state.readings, place, ElevatorCase.SHEET_MIN)
+		page._draft = { "mars": true, "bottom": roundi(ElevatorCase.fair_pa(found.bottom)), "top": roundi(ElevatorCase.fair_pa(found.top)) }
+		out[place] = page._strip_m()
+	return out
+
+
+## 5 minutes apart when the air changes fastest, both ways and in either order, with a front that
+## runs with the tide. At the very worst scatter it comes to 100 m of the 120 m allowed.
+func test_a_careful_sheet_is_always_accepted() -> String:
+	return _with(20, func() -> String:
+		var page := ElevatorSheetUI.new()
+		var why: String = _careful_everywhere(page)
+		page._strip.free()
+		page.free()
+		return why
+	)
+
+
+func _careful_everywhere(page: ElevatorSheetUI) -> String:
+	var st: Dictionary = GameState.elevator_state
+	var half: int = roundi(ElevatorCase.num("air/front_h") * 30.0)
+	var air: Callable = func(minute: int, front_from: int) -> float: return ElevatorCase.outside_pa("lobby", minute, front_from)
+	var give: float = ElevatorCase.num("air/scatter_pa")
+	for falls: bool in [true, false]:
+		# The steepest 5 minutes of the day while the front pulls the same way.
+		var from: int = -1
+		var front_from: int = -1
+		var steepest: float = 0.0
+		for minute: int in range(8 * 1440, 9 * 1440):
+			var began: int = minute - (half / 2 if falls else half + half / 2)
+			var change: float = log(air.call(minute + 5, began) / air.call(minute, began)) * (-1.0 if falls else 1.0)
+			if change > steepest:
+				steepest = change
+				from = minute
+				front_from = began
+		if from < 0:
+			return "Nothing is steep."
+		for bottom_first: bool in [true, false]:
+			var bottom_at: int = from if bottom_first else from + 5
+			var top_at: int = from + 5 if bottom_first else from
+			# Scatter as bad as it can be, the same way as the air.
+			var low: float = give if falls == bottom_first else -give
+			for place: String in ElevatorCase.FLOORS:
+				page._draft = { "mars": true, "bottom": roundi(air.call(bottom_at, front_from) + low),
+					"top": roundi(ElevatorCase.outside_pa(place, top_at, front_from) - low) }
+				if absf(page._strip_m() - ElevatorCase.height_of(place)) > ElevatorCase.GIVE_M:
+					return "%s can come to %d m at %d." % [place, page._strip_m(), from]
+			# Real readings, through the host, of 12 farms.
+			for world_seed: int in range(1, 13):
+				GameState.set_world_seed(world_seed)
+				GameState.elevator_state.merge({ "stage": "ordered", "readings": [], "matched": true, "sheet": {}, "wrong": {},
+					"second_at": "lobby", "front_from": front_from, "miss": 0 }, true)
+				st = GameState.elevator_state
+				for at: int in [from, from + 5]:
+					GameClock.elapsed_days = (at + 0.5) * MINUTE
+					var rooms: Array = [LOBBY]
+					if at == top_at:
+						rooms = ElevatorCase.FLOORS.map(func(place: String) -> String: return "elevator_" + place)
+					for room: String in rooms:
+						_at(room, "port")
+						var got: Dictionary = _do(&"elevator_read", ["second" if room == LOBBY else "first", true])
+						if not got.ok:
+							return "Could not read in %s: %s." % [room, got]
+				var sheet: Dictionary = _careful_sheet(page)
+				GameClock.morning_waits = false
+				_at(LOBBY, "card")
+				var said: Dictionary = _do(&"elevator_answer", ["sheet", ElevatorSheet.packed(sheet)])
+				if not said.ok or st.miss != 0:
+					return "Farm %d refused %s at %d: %s" % [world_seed, sheet, from, said]
+	return ""
+
+
+func test_the_recorder_and_its_tape_outlive_a_load() -> String:
+	return _with(20, func() -> String:
+		var st: Dictionary = GameState.elevator_state
+		st.merge({ "second_at": "lobby", "front_from": 8700, "matched": true }, true)
+		GameClock.elapsed_days = 8900.5 * MINUTE
+		_at(LOBBY, "port")
+		if not _do(&"elevator_leave", ["record", "lobby"]).ok:
+			return "Could not start the recorder."
+		GameClock.elapsed_days = 8932.5 * MINUTE
+		_at("elevator_f2", "port")
+		if not _do(&"elevator_read", ["first", true]).ok:
+			return "Could not read."
+		GameClock.elapsed_days = 8960.5 * MINUTE
+		var before: Dictionary = _do(&"elevator_tape", ["f2", 8932, -1])
+		var why: String = _quests._load(GameState.farm_to_dict())
+		if why != "":
+			return why
+		ElevatorCase.mend(GameState)
+		st = GameState.elevator_state
+		if st.recorder_from != 8900 or st.second_at != "lobby":
+			return "The recorder stopped with the load: %d, '%s'." % [st.recorder_from, st.second_at]
+		CoopWalkers.forget()
+		_at("elevator_f2", "port")
+		var after: Dictionary = _do(&"elevator_tape", ["f2", 8932, -1])
+		if not before.ok or after != before:
+			return "Another tape after the load: %s, not %s." % [after, before]
+		var got: Dictionary = _do(&"elevator_tape", ["f2", 8932, 8930])
+		if not got.ok or got.row.at != 8930 or not str(after.tape).split(",").has("8930=%d" % got.row.pa):
+			return "The line from before the save: %s of %s." % [got, after.tape]
+		return "" if ElevatorCase.pair(st.readings, "f2", ElevatorCase.SHEET_MIN).get("apart", -1) == 2 else "It should pair with the reading upstairs."
+	)

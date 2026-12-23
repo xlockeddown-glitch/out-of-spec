@@ -169,6 +169,7 @@
       "hold": "Hold the bottom",
       "let_go": "Let go",
       "holding_bottom": "HOLDING THE BOTTOM",
+      "holding_alone": "HOLDING THE BOTTOM, alone now.",
       "held_by": "{who} holds the bottom.",
       "recorder_stays": "The recorder stays when you go.",
       "record": "Start recorder",
