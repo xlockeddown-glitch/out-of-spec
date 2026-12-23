@@ -304,13 +304,18 @@ func test_old_and_new_books_load_and_play_on() -> String:
 			return "" if other.burrow_end_state == state and absf(gone - 0.5) < 0.001 else "Mid-walk: %s, %s." % [other.burrow_end_state, gone])
 		if why != "":
 			return why
-		# A clock moved behind the save.
-		var later: Dictionary = farm.farm_to_dict()
-		later["burrow_end_state"]["homes"][KIND] = { "count": 4, "day": 900, "walk": 901.5 }
-		return _loaded(later, func(other: GameStateScript) -> String:
-			var home: Dictionary = other.burrow_end_state["homes"][KIND]
-			return "" if home["walk"] == GameClock.elapsed_days and home["day"] <= GameClock.get_day_index() \
-					and BurrowCase.problem(other.burrow_end_state) == "" else "A walk to come is now: %s." % home))
+		# A clock moved behind the save, and numbers no farm reaches.
+		for row: Array in [[900, 901.5], [1000000000000000, 1e300], [1000000000000000, -1.0]]:
+			var later: Dictionary = farm.farm_to_dict()
+			later["burrow_end_state"]["homes"][KIND] = { "count": 4, "day": row[0], "walk": row[1] }
+			later["burrow_end_state"]["stage"] = "settled" if row[1] < 0.0 else "walkout"
+			why = _loaded(later, func(other: GameStateScript) -> String:
+				var home: Dictionary = other.burrow_end_state["homes"][KIND]
+				return "" if home["walk"] == (-1.0 if row[1] < 0.0 else GameClock.elapsed_days) and home["day"] <= GameClock.get_day_index() \
+						and BurrowCase.problem(other.burrow_end_state) == "" else "%s is mended to now: %s." % [row, home])
+			if why != "":
+				return why
+		return "")
 
 
 ## `stage` with the given homes.
