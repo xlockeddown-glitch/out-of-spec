@@ -80,6 +80,9 @@ func test_late_arrival_fades_and_clock_jumps_without_changing_style() -> String:
 		hub._field(state, start)
 		if not hub.window.paper.visible or hub.window.market.visible:
 			return "Festival needs paper at the gantry."
+		for scrap: MeshInstance3D in hub.window.paper.get_children():
+			if (scrap.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				return "The comic ink would swallow the paper."
 		hub._field(state, GameClock.elapsed_at_hour(7, 17.5))
 		if hub.window.paper.visible or KnobCase.confetti(state, GameClock.elapsed_at_hour(8, 17)):
 			return "Confetti ran outside its half hour."

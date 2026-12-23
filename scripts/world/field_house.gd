@@ -3,6 +3,8 @@ extends Node3D
 ## The window and the town's two editions. The shared clock also positions
 ## each scrap of paper, so a visit can begin anywhere in the shower.
 
+const SCRAPS: Array[Color] = [HullabalooTown.CREAM, HullabalooTown.TEAL, HullabalooTown.MAGENTA, HullabalooTown.MUSTARD]
+
 var market: Node3D
 var paper: Node3D
 var _edition := ""
@@ -59,7 +61,14 @@ func furnish(town: HullabalooTown) -> void:
 			town._box(at, Vector3(0.67, 0.28, 0.045), town.WOOD, market)
 	paper = town._group("Confetti", HullabalooHub.PLACES["Gantry"])
 	for i: int in 48:
-		town._box(Vector3.ZERO, Vector3(0.16, 0.025, 0.29), [town.CREAM, town.TEAL, town.MAGENTA, town.MUSTARD][i % 4], paper)
+		var scrap := town._box(Vector3.ZERO, Vector3(0.22, 0.025, 0.36), SCRAPS[i % SCRAPS.size()], paper)
+		# Drawn with the see-through things, after the comic ink: a line around a scrap this small is
+		# all you would see of it.
+		var bright: StandardMaterial3D = HullabalooTown.paint(SCRAPS[i % SCRAPS.size()]).duplicate()
+		bright.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bright.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		scrap.material_override = bright
+		scrap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func refresh(state: Dictionary, days: float, plain: bool) -> void:
