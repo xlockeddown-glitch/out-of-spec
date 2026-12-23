@@ -71,7 +71,8 @@
       "bell": "Bell",
       "keys": "Key board",
       "stool": "Stool",
-      "rack": "Weight rack"
+      "rack": "Weight rack",
+      "desk": "Front desk"
     },
     "says": {
       "gate": "A card hangs on the shut gate: OUT OF ORDER SINCE THURSDAY.",
@@ -85,7 +86,8 @@
       "bell": "A brass bell on a spring. It is quiet.",
       "keys": "A board with two rows of brass hooks.",
       "stool": "A stool with a worn seat, for long rides.",
-      "rack": "A rack of iron plates, tidy and patient. Nobody has asked it anything."
+      "rack": "A rack of iron plates, tidy and patient. Nobody has asked it anything.",
+      "desk": "The guest book lies open. Beside every name it says: top floor."
     },
     "look": {
       "not_host": "Only the host can do that.",
@@ -146,7 +148,21 @@
       "older_than_tape": "That reading is older than the tape.",
       "pen_not_round": "The pen hasn't come round.",
       "bad_line": "There is no line for that minute on the tape.",
-      "line_off": "That line is {minutes} minutes off."
+      "line_off": "That line is {minutes} minutes off.",
+      "first_lobby": "The first barometer is at the lobby port.",
+      "first_held": "{who} is holding the first barometer.",
+      "holding_first": "You are holding the first barometer at the lobby port.",
+      "let_go_first": "The first barometer hangs at the lobby port again.",
+      "recorder_on_first": "Stop the recorder before holding the first barometer.",
+      "not_holder_first": "You are not holding the first barometer.",
+      "recorder_first": "Stop the recorder first.",
+      "swap_held": "{who} is holding the bottom.",
+      "swap_filed": "The hotel has its height already.",
+      "swapped_first": "They have changed places. The first barometer goes up now.",
+      "swapped_second": "They have changed places. The second barometer goes up now.",
+      "near_desk": "Stand at the front desk.",
+      "bad_number": "Give one whole number of meters.",
+      "swap_right": "\"Between the two,\" says Aurelia. \"So it was never me. How gracious of the air.\""
     },
     "prompts": {
       "port": "Press %s to read the port.",
@@ -198,6 +214,22 @@
       "pair": "{floor}. {lobby}. They are {minutes} apart.",
       "meter_first": "first barometer",
       "meter_second": "second barometer",
+      "desk_title": "The front desk",
+      "desk_first": "First barometer upstairs",
+      "desk_second": "Second barometer upstairs",
+      "desk_between": "Between the two.",
+      "desk_no_top": "No outside reading here by the {top} yet.",
+      "desk_no_bottom": "No lobby reading by the {bottom} within 5 minutes of the one here.",
+      "desk_give": "Give it to Aurelia",
+      "desk_given": "Aurelia has it",
+      "desk_paid": "{height}: {hint}",
+      "desk_hour": "That took an hour.",
+      "up_first": "The first one goes upstairs now.",
+      "up_second": "The second one goes upstairs now.",
+      "take_first_up": "Take the first one up",
+      "take_second_up": "Take the second one up",
+      "read_up_first": "Read the first one",
+      "read_up_second": "Read the second one",
       "apart": "The nearest two readings for {floor} are {minutes} apart. The sky moved in between.",
       "missing_top": "{floor}: no reading of the outside air there yet.",
       "missing_bottom": "{floor}: no reading of the outside air in the lobby yet.",
