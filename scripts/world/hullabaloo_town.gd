@@ -35,6 +35,42 @@ const RUST := Color("#B9502F")
 const WOOD := Color("#A86A3E")
 const INK := Color("#1A1226")
 const GLOW := Color("#7FF0E0")
+## The floor of the modelled town: deeper than the plain one, so the paving and the paint stand out.
+const FLOOR_ROSE := Color("#CB8272")
+
+## The models, by name: the parts each must have. One that is missing or not whole leaves its piece of
+## the town as it was, built from plain shapes.
+static var model_path: String = "res://assets/voxels_cute/tadah_%s.glb"
+const MODELS: Dictionary[String, Array] = {
+	"homes": ["teal_tall", "mustard_tall", "magenta_dome", "teal_dome", "plum_twin"],
+	"gantry": ["tower", "horn"],
+	"stall": ["stall"],
+	"signs": ["board_star", "board_rings", "board_waves", "board_town", "small_arch", "small_square", "small_plum"],
+	"yard": ["parasol_magenta", "parasol_mustard", "crate_barrel", "crate_fruit", "crate_stack"],
+	"heap": ["heap"],
+	"wall": ["wall_window", "wall_patch", "wall_poster", "wall_post", "wall_rib", "lamp"],
+	"ground": ["road", "way", "plaza", "steps", "craterlet", "pebbles", "tuft"],
+	"rocks": ["crag_mesa", "crag_spire", "crag_twin", "far_mesa", "far_spire", "stone"],
+	"house": ["house"],
+}
+## Which house stands where, in the order they are built.
+const HOMES: Array[Array] = [
+	[Vector2(-2.6, 13.6), TEAL, "teal_tall", -8.0], [Vector2(-10.0, 9.8), MAGENTA, "magenta_dome", 10.0], [Vector2(-14.0, 4.4), PLUM, "plum_twin", 14.0],
+	[Vector2(10.4, 9.6), MAGENTA, "mustard_tall", -12.0], [Vector2(0.6, -14.6), TEAL, "teal_dome", 6.0],
+]
+## The ribs of the dome that is not there yet, in degrees from the right: only where they hide nobody.
+const RIBS: Array[float] = [22.0, 48.0, 76.0, 100.0, 134.0, 160.0]
+## Small signs on top of the back wall: degrees from the right, and the board each is painted on.
+const WALL_SIGNS: Array[Array] = [[62.0, "small_square"], [88.0, "small_plum"], [171.0, "small_arch"]]
+## The lamps a flag line runs to from the top of the tower. None hangs in front of the field house or of Pru,
+## and none over the road that BIG LOUD walks.
+const TOWER_LINES: Array[float] = [190.0, 222.0, 302.0, 340.0]
+## The ribs with a flag line between them: from and to. One between the others would hang before a sign, or over
+## the road BIG LOUD walks.
+const RIB_LINES: Array[Array] = [[22.0, 48.0], [76.0, 100.0]]
+## Where the stepping stones lead, from the edge of the road.
+const STEPS_TO: Array[Vector2] = [Vector2(-2.6, 11.4), Vector2(-9.2, 8.0), Vector2(-12.2, 3.6), Vector2(9.6, 7.4), Vector2(0.5, -12.4), Vector2(4.4, 9.8), Vector2(-12.4, -3.4),
+	Vector2(7.4, -8.8), Vector2(4.2, -11.4), Vector2(-3.2, -11.0)]
 
 var window := FieldHouse.new()
 
@@ -50,8 +86,8 @@ static func build(parent: Node3D) -> HullabalooTown:
 	town._wall()
 	town._gantry(Vector2(0.0, 0.0))
 	town._field_house(HullabalooHub.PLACES["FieldHouse"])
-	for home: Array in [[Vector2(-2.6, 13.6), TEAL], [Vector2(-10.0, 9.8), MAGENTA], [Vector2(-14.0, 4.4), PLUM], [Vector2(10.4, 9.6), MAGENTA], [Vector2(0.6, -14.6), TEAL]]:
-		town._home(home[0], home[1])
+	for home: Array in HOMES:
+		town._home(home[0], home[1], home[2], home[3])
 	town._yard()
 	town._bench(HullabalooHub.PLACES["Bench"])
 	town._pen(HullabalooHub.PLACES["Goat"])
@@ -76,6 +112,34 @@ static func paint(color: Color) -> StandardMaterial3D:
 		material.metallic_specular = 0.0
 		_paints[color] = material
 	return _paints[color]
+
+
+## The parts of one model, or nothing when it is not all there.
+static func model(title: String) -> Dictionary:
+	var needed: Array[String] = []
+	needed.assign(MODELS[title])
+	return TadahArt.parts(model_path % title, needed)
+
+
+## One mesh drawn in many places at once.
+func _many(found: Dictionary, part_name: String, places: Array[Transform3D]) -> void:
+	if places.is_empty():
+		return
+	var crowd := MultiMesh.new()
+	crowd.transform_format = MultiMesh.TRANSFORM_3D
+	crowd.mesh = found[part_name]["mesh"]
+	crowd.instance_count = places.size()
+	for i: int in places.size():
+		crowd.set_instance_transform(i, places[i])
+	var drawn := MultiMeshInstance3D.new()
+	drawn.name = part_name.to_pascal_case()
+	drawn.multimesh = crowd
+	add_child(drawn)
+
+
+## Where a thing at `at` stands, turned and as large as asked.
+static func _stand(at: Vector2, turn_deg: float = 0.0, size := Vector3.ONE, up: float = 0.0) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(turn_deg)).scaled_local(size), Vector3(at.x, up, -at.y))
 
 
 # --- Shapes ---------------------------------------------------------------------
@@ -200,6 +264,12 @@ func _words(text: String, at: Vector3, font_px: int, color: Color, parent: Node3
 	return label
 
 
+## Craters: where, and how wide.
+const PITS: Array[Vector3] = [Vector3(22.5, 13.0, 2.2), Vector3(-23.5, 9.0, 2.8), Vector3(-19.5, -13.5, 2.0), Vector3(4.5, -25.0, 2.6),
+	Vector3(17.5, -19.0, 1.6), Vector3(6.0, 25.0, 1.7), Vector3(-34.0, -9.0, 4.0), Vector3(-12.0, -36.0, 4.5), Vector3(28.0, -32.0, 5.0),
+	Vector3(43.0, 6.0, 4.0), Vector3(-42.0, 8.0, 3.4), Vector3(3.8, -5.0, 0.8), Vector3(-4.6, 4.2, 0.6), Vector3(4.8, -14.2, 1.1)]
+
+
 # --- The place --------------------------------------------------------------------
 
 func _ground() -> void:
@@ -208,6 +278,11 @@ func _ground() -> void:
 	var slab := BoxShape3D.new()
 	slab.size = Vector3(130.0, 1.0, 130.0)
 	_body(slab, Vector3(0.0, -0.5, 0.0))
+	var paving: Dictionary = model("ground")
+	if not paving.is_empty():
+		_can(Vector3(0.0, -0.002, 0.0), WALL_M, WALL_M, 0.02, FLOOR_ROSE).name = "TownFloor"
+		_paving(paving)
+		return
 	_can(Vector3(0.0, 0.01, 0.0), WALL_M, WALL_M, 0.02, GROUND_HIGH).name = "TownFloor"
 	_band(ROAD_M.x, ROAD_M.y, 0.05, PATH)
 	# The ways out: from the road through each gate, and on to the pad.
@@ -218,9 +293,7 @@ func _ground() -> void:
 		var strip: MeshInstance3D = _box(Vector3(middle.x, 0.03, -middle.y), Vector3(out - ROAD_M.y + 0.5, 0.04, 2.4), PATH)
 		strip.rotation.y = deg_to_rad(GATES[i])
 	# Craters: a low lip and a darker floor.
-	for pit: Vector3 in [Vector3(22.5, 13.0, 2.2), Vector3(-23.5, 9.0, 2.8), Vector3(-19.5, -13.5, 2.0), Vector3(4.5, -25.0, 2.6),
-			Vector3(17.5, -19.0, 1.6), Vector3(6.0, 25.0, 1.7), Vector3(-34.0, -9.0, 4.0), Vector3(-12.0, -36.0, 4.5), Vector3(28.0, -32.0, 5.0),
-			Vector3(43.0, 6.0, 4.0), Vector3(-42.0, 8.0, 3.4), Vector3(3.8, -5.0, 0.8), Vector3(-4.6, 4.2, 0.6), Vector3(4.8, -14.2, 1.1)]:
+	for pit: Vector3 in PITS:
 		var lip := TorusMesh.new()
 		lip.inner_radius = pit.z * 0.86
 		lip.outer_radius = pit.z * 1.12
@@ -229,7 +302,53 @@ func _ground() -> void:
 		_can(Vector3(pit.x, 0.02, -pit.y), pit.z * 0.9, pit.z * 0.9, 0.05, GROUND.darkened(0.16))
 
 
+## The modelled floor: slabs with raised edges, stepping stones, small craters, pebbles and tufts. Nothing
+## that lies where people walk is higher than 5 cm.
+func _paving(found: Dictionary) -> void:
+	TadahArt.hang(found, "road", self)
+	TadahArt.hang(found, "plaza", self)
+	var ways: Array[Transform3D] = []
+	for gate: float in GATES:
+		ways.append(_stand(Vector2.ZERO, gate))
+	_many(found, "way", ways)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 505
+	var steps: Array[Transform3D] = []
+	for goal: Vector2 in STEPS_TO:
+		var from: Vector2 = goal.normalized() * (ROAD_M.y + 0.55)
+		var count: int = maxi(1, roundi(from.distance_to(goal) / 0.95) + 1)
+		for i: int in count:
+			steps.append(_stand(from.lerp(goal, i / maxf(1.0, count - 1.0)), rng.randf_range(0.0, 360.0), Vector3(rng.randf_range(0.85, 1.1), 1.0, 1.0)))
+	_many(found, "steps", steps)
+	var pits: Array[Transform3D] = []
+	for pit: Vector3 in PITS:
+		var inside: bool = Vector2(pit.x, pit.y).length() < WALL_M
+		pits.append(_stand(Vector2(pit.x, pit.y), pit.x * 40.0, Vector3(pit.z * 1.1, 1.0 if inside else pit.z * 1.6, pit.z * 1.1)))
+	for i: int in 26:  # small ones, by themselves and in twos
+		var at: Vector2 = Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(19.6, 33.0)
+		if _is_free(at):
+			var wide: float = rng.randf_range(0.35, 0.9)
+			pits.append(_stand(at, i * 50.0, Vector3(wide, 1.0, wide)))
+	_many(found, "craterlet", pits)
+	var pebbles: Array[Transform3D] = []
+	var tufts: Array[Transform3D] = []
+	for i: int in 64:
+		var turn: float = rng.randf_range(0.0, TAU)
+		var near: float = rng.randf_range(5.0, 7.3) if i % 4 == 0 else rng.randf_range(10.8, 16.4)
+		pebbles.append(_stand(Vector2.from_angle(turn) * (near if i % 3 else rng.randf_range(19.5, 30.0)), rad_to_deg(turn) * 3.0, Vector3.ONE * rng.randf_range(0.7, 1.0)))
+	for i: int in 58:
+		# At the foot of the wall, or out on the rim.
+		var at: Vector2 = Vector2.from_angle(TAU * i / 58.0) * (rng.randf_range(16.7, 17.2) if i % 2 else rng.randf_range(19.4, 30.0))
+		if _is_free(at):
+			tufts.append(_stand(at, rng.randf_range(0.0, 360.0), Vector3.ONE * rng.randf_range(0.7, 1.25)))
+	_many(found, "pebbles", pebbles)
+	_many(found, "tuft", tufts)
+
+
 func _wall() -> void:
+	var found: Dictionary = model("wall")
+	var kinds: Array[String] = ["wall_window", "wall_patch", "wall_poster"]
+	var places: Dictionary[String, Array] = {}
 	var step: float = 360.0 / 60.0
 	for i: int in 60:
 		var deg: float = step * i
@@ -237,18 +356,26 @@ func _wall() -> void:
 			continue
 		var out := Vector2.from_angle(deg_to_rad(deg))
 		var at := Vector3(out.x, 0.0, -out.y) * WALL_M
-		var block: MeshInstance3D = _box(at + Vector3.UP * WALL_HIGH_M * 0.5, Vector3(0.7, WALL_HIGH_M, 1.92), CREAM if i % 2 else SAGE)
-		block.rotation.y = deg_to_rad(deg)
-		var cap: MeshInstance3D = _box(at + Vector3.UP * (WALL_HIGH_M + 0.08), Vector3(0.95, 0.16, 1.96), TEAL)
-		cap.rotation.y = deg_to_rad(deg)
+		if found.is_empty():
+			var block: MeshInstance3D = _box(at + Vector3.UP * WALL_HIGH_M * 0.5, Vector3(0.7, WALL_HIGH_M, 1.92), CREAM if i % 2 else SAGE)
+			block.rotation.y = deg_to_rad(deg)
+			var cap: MeshInstance3D = _box(at + Vector3.UP * (WALL_HIGH_M + 0.08), Vector3(0.95, 0.16, 1.96), TEAL)
+			cap.rotation.y = deg_to_rad(deg)
+		else:
+			places.get_or_add(kinds[i % 3], []).append(_stand(out * WALL_M, deg))
+			if i % 5 == 0:
+				places.get_or_add("wall_post", []).append(_stand(out * WALL_M, deg))
 		var hull := BoxShape3D.new()
 		hull.size = Vector3(0.8, 3.0, 1.95)
 		_body(hull, at + Vector3.UP * 1.5, deg_to_rad(deg))
-		if i % 5 == 0:
+		if i % 5 == 0 and found.is_empty():
 			var foot: MeshInstance3D = _box(at + Vector3.UP * 0.7, Vector3(1.5, 1.4, 0.8), MUSTARD)
 			foot.rotation.y = deg_to_rad(deg)
 	# The dome is finished in the brochure. Here it has ribs, and only where they hide nobody.
-	for deg: float in [22.0, 48.0, 76.0, 100.0, 134.0, 160.0]:
+	for deg: float in RIBS:
+		if not found.is_empty():
+			places.get_or_add("wall_rib", []).append(_stand(Vector2.ZERO, deg))
+			continue
 		var out := Vector2.from_angle(deg_to_rad(deg))
 		var last := Vector3(out.x * WALL_M, 1.0, -out.y * WALL_M)
 		for i: int in range(1, 6):
@@ -258,11 +385,26 @@ func _wall() -> void:
 			bar.basis = Basis.looking_at(next - last, Vector3.UP)
 			last = next
 		_ball(last, Vector3.ONE * 0.8, ORANGE)
+	for part_name: String in places:
+		var where: Array[Transform3D] = []
+		where.assign(places[part_name])
+		_many(found, part_name, where)
 
 
 ## A tower for something loud. So far it has a horn.
 func _gantry(at: Vector2) -> void:
 	var tower: Node3D = _group("Gantry", at)
+	_stop(at, 1.7, 4.0)
+	var horn := Node3D.new()
+	horn.name = "Horn"
+	horn.position = Vector3(-0.5, 6.0, 0.0)
+	horn.rotation_degrees = Vector3(0.0, -28.0, -76.0)  # its own up line points to the front right
+	tower.add_child(horn)
+	var found: Dictionary = model("gantry")
+	if not found.is_empty():
+		TadahArt.hang(found, "tower", tower)
+		TadahArt.hang(found, "horn", horn)
+		return
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			var leg: MeshInstance3D = _box(Vector3(x * 0.95, 2.4, z * 0.95), Vector3(0.28, 4.9, 0.28), CREAM, tower)
@@ -274,11 +416,6 @@ func _gantry(at: Vector2) -> void:
 		_box(Vector3(0.0, up, -wide * 0.5), Vector3(wide, 0.2, 0.2), MAGENTA, tower)
 		_box(Vector3(-wide * 0.5, up, 0.0), Vector3(0.2, 0.2, wide), MAGENTA, tower)
 	_box(Vector3(0.0, 4.95, 0.0), Vector3(2.5, 0.26, 2.5), TEAL, tower)
-	var horn := Node3D.new()
-	horn.name = "Horn"
-	horn.position = Vector3(-0.5, 6.0, 0.0)
-	horn.rotation_degrees = Vector3(0.0, -28.0, -76.0)  # its own up line points to the front right
-	tower.add_child(horn)
 	_can(Vector3(0.0, -0.2, 0.0), 0.3, 0.46, 1.5, MUSTARD, horn)
 	_can(Vector3(0.0, 1.0, 0.0), 0.46, 1.0, 0.95, MUSTARD, horn)
 	_can(Vector3(0.0, 1.75, 0.0), 1.0, 1.7, 0.6, MUSTARD, horn)
@@ -286,7 +423,6 @@ func _gantry(at: Vector2) -> void:
 	_can(Vector3(0.0, 2.16, 0.0), 1.45, 1.45, 0.1, PLUM, horn)
 	_ball(Vector3(0.0, -1.1, 0.0), Vector3.ONE * 0.8, RUST, horn)
 	_box(Vector3(-0.4, 5.4, 0.0), Vector3(0.4, 0.9, 0.4), PLUM, tower)
-	_stop(at, 1.7, 4.0)
 
 
 func _field_house(at: Vector2) -> void:
@@ -305,18 +441,25 @@ func _field_house(at: Vector2) -> void:
 	window.build(self, house)
 	var ramp: MeshInstance3D = _box(Vector3(0.0, 0.1, 3.9), Vector3(2.0, 0.16, 1.5), MUSTARD, house)
 	ramp.rotation_degrees.x = 7.0
+	var found: Dictionary = model("house")
+	if not found.is_empty():
+		TadahArt.hang(found, "house", house)  # it goes round what is there
 	_stop(at, 3.35, 4.0)
 
 
-func _home(at: Vector2, awning: Color) -> void:
+func _home(at: Vector2, awning: Color, shape: String, turn_deg: float) -> void:
 	var home: Node3D = _group("Home", at)
+	_stop(at, 1.75, 3.0)
+	var found: Dictionary = model("homes")
+	if not found.is_empty():
+		TadahArt.hang(found, shape, home).rotation_degrees.y = turn_deg
+		return
 	_can(Vector3(0.0, 0.5, 0.0), 1.65, 1.65, 1.0, CREAM, home)
 	_ball(Vector3(0.0, 1.0, 0.0), Vector3(3.3, 2.7, 3.3), CREAM, home)
 	_ball(Vector3(0.0, 1.95, 0.0), Vector3(2.2, 1.1, 2.2), SAGE, home)
 	_box(Vector3(0.0, 0.75, 1.55), Vector3(1.0, 1.5, 0.4), TEAL, home)
 	_ball(Vector3(0.3, 0.75, 1.78), Vector3.ONE * 0.14, MUSTARD, home)
 	_awning(home, Vector3(0.0, 1.75, 1.85), 1.6, 0.8, awning)
-	_stop(at, 1.75, 3.0)
 
 
 ## Stripes on a slant.
@@ -333,6 +476,13 @@ func _awning(parent: Node3D, at: Vector3, wide: float, deep: float, color: Color
 ## The fruit stall that will be the Prove-It Bench.
 func _bench(at: Vector2) -> void:
 	var stall: Node3D = _group("Stall", at)
+	var hull := BoxShape3D.new()
+	hull.size = Vector3(3.4, 2.4, 1.4)
+	_body(hull, Vector3(at.x, 1.2, -at.y))
+	var found: Dictionary = model("stall")
+	if not found.is_empty():
+		TadahArt.hang(found, "stall", stall)
+		return
 	_box(Vector3(0.0, 0.5, 0.0), Vector3(3.2, 1.0, 1.1), WOOD, stall)
 	_box(Vector3(0.0, 1.05, 0.0), Vector3(3.4, 0.14, 1.3), CREAM, stall)
 	for x: float in [-1.55, 1.55]:
@@ -346,9 +496,6 @@ func _bench(at: Vector2) -> void:
 			_ball(Vector3(x - 0.24 + 0.24 * (j % 3), 1.44 + (0.16 if j > 2 else 0.0), 0.0 + (0.24 if j % 2 else 0.02)), Vector3.ONE * 0.32, fruit[i], stall)
 	_box(Vector3(2.3, 0.4, 0.3), Vector3(0.9, 0.8, 0.9), ORANGE, stall)
 	_ball(Vector3(2.3, 0.95, 0.3), Vector3.ONE * 0.5, MAGENTA, stall)
-	var hull := BoxShape3D.new()
-	hull.size = Vector3(3.4, 2.4, 1.4)
-	_body(hull, Vector3(at.x, 1.2, -at.y))
 
 
 ## Asterisk's pen. The goat stands in it and thinks.
@@ -395,6 +542,11 @@ func _pen(at: Vector2) -> void:
 ## Everything the brochure took back, in a crater of its own.
 func _junk(at: Vector2) -> void:
 	var heap: Node3D = _group("ReturnsMountain", at)
+	_stop(at, 2.7, 3.0)
+	var found: Dictionary = model("heap")
+	if not found.is_empty():
+		TadahArt.hang(found, "heap", heap)
+		return
 	var lip := TorusMesh.new()
 	lip.inner_radius = 2.8
 	lip.outer_radius = 3.5
@@ -415,27 +567,39 @@ func _junk(at: Vector2) -> void:
 	_box(Vector3(0.2, 2.6, 0.5), Vector3(0.14, 1.6, 0.14), WOOD, heap)
 	for i: int in 7:
 		_ball(Vector3(-1.8 + i * 0.62, 0.35, 2.5 - absf(i - 3.0) * 0.22), Vector3.ONE * 0.34, MUSTARD, heap)
-	_stop(at, 2.7, 3.0)
 
 
 ## What fills the corners: parasols to sit under, crates that came with the fruit, and flags between the lamps.
 func _yard() -> void:
+	var found: Dictionary = model("yard")
 	for seat: Array in [[Vector2(5.0, -13.0), MAGENTA], [Vector2(-3.6, -12.6), MUSTARD], [Vector2(-14.6, 0.9), MAGENTA]]:
 		var set_out: Node3D = _group("Parasol", seat[0])
+		_stop(seat[0], 0.7, 2.0)
+		if not found.is_empty():
+			TadahArt.hang(found, "parasol_magenta" if seat[1] == MAGENTA else "parasol_mustard", set_out).rotation_degrees.y = fmod(seat[0].x * 9.0, 30.0)
+			continue
 		_can(Vector3(0.0, 0.62, 0.0), 0.7, 0.7, 0.12, CREAM, set_out)
 		_can(Vector3(0.0, 1.1, 0.0), 0.08, 0.08, 2.2, WOOD, set_out)
 		_can(Vector3(0.0, 2.2, 0.0), 1.35, 0.08, 0.62, seat[1], set_out)
 		_can(Vector3(0.0, 2.27, 0.0), 0.82, 0.08, 0.56, CREAM, set_out)
 		for side: float in [-1.0, 1.0]:
 			_can(Vector3(side * 1.05, 0.24, 0.3), 0.3, 0.3, 0.48, TEAL, set_out)
-		_stop(seat[0], 0.7, 2.0)
+	var crates: Array[String] = ["crate_stack", "crate_fruit", "crate_barrel"]
+	var turn: int = 0
 	for crate: Array in [[Vector2(12.6, -1.0), ORANGE, 1.0], [Vector2(-10.6, -4.6), ORANGE, 0.8], [Vector2(-10.0, -5.3), TEAL, 0.7], [Vector2(1.0, 11.6), PLUM, 0.8],
 			[Vector2(12.0, -8.4), MUSTARD, 0.7], [Vector2(-13.6, -6.6), MAGENTA, 0.8], [Vector2(7.4, 9.4), ORANGE, 0.7]]:
 		var box: Node3D = _group("Crate", crate[0], fmod(crate[0].x * 37.0, 40.0) - 20.0)
 		var wide: float = crate[2]
+		_stop(crate[0], wide * 0.6, 1.4)
+		if not found.is_empty():
+			TadahArt.hang(found, crates[turn % 3], box).scale = Vector3.ONE * wide * 1.12
+			turn += 1
+			continue
 		_box(Vector3(0.0, wide * 0.4, 0.0), Vector3(wide, wide * 0.8, wide), crate[1], box)
 		_box(Vector3(0.0, wide * 0.8, 0.0), Vector3(wide * 1.1, wide * 0.14, wide * 1.1), CREAM, box)
-		_stop(crate[0], wide * 0.6, 1.4)
+	if not model("wall").is_empty():
+		_flag_lines()
+		return
 	# Flags, from lamp to lamp round the front of the road, and none across it at head height.
 	var flags: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
 	for i: int in range(1, LAMPS.size()):
@@ -450,16 +614,86 @@ func _yard() -> void:
 			window.banner(flag, flags[j % 4])
 
 
+## The long lines: from lamp to lamp, from the tower down to the lamps, and high up from rib to rib. All the
+## flags of one color are one mesh, which the edition paints.
+func _flag_lines() -> void:
+	var inks: Array[Color] = [MAGENTA, MUSTARD, TEAL, CREAM]
+	var cloth: Array[SurfaceTool] = []
+	for i: int in inks.size() + 1:
+		cloth.append(SurfaceTool.new())
+		cloth[i].begin(Mesh.PRIMITIVE_TRIANGLES)
+		cloth[i].set_normal(Vector3.BACK)
+	for i: int in range(1, LAMPS.size()):
+		_flag_line(cloth, _lamp_top(LAMPS[i - 1]), _lamp_top(LAMPS[i]), 0.38, 9, 0.5)
+	for deg: float in TOWER_LINES:
+		var side := Vector2.from_angle(deg_to_rad(deg)) * 1.25
+		_flag_line(cloth, Vector3(side.x, 5.0, -side.y), _lamp_top(deg), 0.35, 11, 0.6)
+	for pair: Array in RIB_LINES:
+		_flag_line(cloth, _rib_tip(pair[0]), _rib_tip(pair[1]), 0.3, 9, 0.65)
+	for i: int in inks.size():
+		var flags: MeshInstance3D = _add(cloth[i].commit(), Vector3.ZERO, inks[i])
+		flags.name = "Flags%d" % i
+		window.banner(flags, inks[i])
+	_add(cloth[inks.size()].commit(), Vector3.ZERO, PLUM.darkened(0.35)).name = "FlagCords"
+
+
+static func _lamp_top(deg: float) -> Vector3:
+	return spot_in(Vector2.from_angle(deg_to_rad(deg)) * LAMP_M, 2.45)
+
+
+static func _rib_tip(deg: float) -> Vector3:
+	return spot_in(Vector2.from_angle(deg_to_rad(deg)) * 14.75, 6.75)
+
+
+## Where (right, away) is, in the town's own directions.
+static func spot_in(at: Vector2, up: float) -> Vector3:
+	return Vector3(at.x, up, -at.y)
+
+
+## One cord that sags, and the flags on it, each turned to the camera.
+func _flag_line(cloth: Array[SurfaceTool], from: Vector3, to: Vector3, sag: float, many: int, tall: float) -> void:
+	var hang := func(share: float) -> Vector3: return from.lerp(to, share) + Vector3.DOWN * sag * 4.0 * share * (1.0 - share)
+	var cord: SurfaceTool = cloth[cloth.size() - 1]
+	for j: int in many:
+		var a: Vector3 = hang.call(j / float(many))
+		var b: Vector3 = hang.call((j + 1.0) / many)
+		var thick: Vector3 = Vector3(-(b - a).y, (b - a).x, 0.0).normalized() * 0.03
+		if (b - a).x < 0.0:
+			thick = -thick
+		if thick.is_zero_approx():
+			thick = Vector3.RIGHT * 0.03
+		_face(cord, [a - thick, a + thick, b + thick])
+		_face(cord, [a - thick, b + thick, b - thick])
+		var top: Vector3 = hang.call((j + 0.5) / many) + Vector3.BACK * 0.02
+		var wide: float = tall * 0.42
+		_face(cloth[j % (cloth.size() - 1)], [top + Vector3(-wide, 0.05, 0.0), top + Vector3(wide, 0.05, 0.0), top + Vector3(0.0, -tall, 0.0)])
+
+
+## One triangle that faces the camera, whichever way its corners run.
+static func _face(into: SurfaceTool, corners: Array[Vector3]) -> void:
+	var over: Vector3 = (corners[1] - corners[0]).cross(corners[2] - corners[0])
+	if over.z > 0.0 or (is_zero_approx(over.z) and over.y > 0.0):
+		corners.reverse()  # front faces run clockwise
+	for corner: Vector3 in corners:
+		into.add_vertex(corner)
+
+
 # --- Billboards ---------------------------------------------------------------------
 
 func _billboards() -> void:
 	var said: Array = DataManager.get_value(Hullabaloo.TABLE, "billboards", [])
 	var at: Array[Vector2] = [Vector2(9.0, 18.6), Vector2(-17.6, 11.0), Vector2(-24.5, -4.0), Vector2(23.5, 9.5)]
 	var paints: Array[Color] = [MAGENTA, TEAL, MUSTARD, MAGENTA]
+	var found: Dictionary = model("signs")
 	for i: int in mini(said.size(), at.size()):
-		_billboard(at[i], str(said[i].get("text", "")), str(said[i].get("art", "")), paints[i])
+		_billboard(at[i], str(said[i].get("text", "")), str(said[i].get("art", "")), paints[i], found)
 	# The town's name, over the gate.
 	var sign_at: Node3D = _group("TownSign", Vector2(18.0, 2.9))
+	if not found.is_empty():
+		TadahArt.hang(found, "board_town", sign_at)
+		_words(Hullabaloo.line("town_sign"), Vector3(0.0, 3.5, 0.18), 104, MAGENTA.darkened(0.35), sign_at)
+		_wall_signs(found)
+		return
 	for x: float in [-1.7, 1.7]:
 		_box(Vector3(x, 1.7, 0.0), Vector3(0.24, 3.4, 0.24), CREAM, sign_at)
 	_box(Vector3(0.0, 3.5, 0.0), Vector3(4.4, 1.4, 0.24), MAGENTA, sign_at)
@@ -468,11 +702,25 @@ func _billboards() -> void:
 	_bulbs(sign_at, Vector3(0.0, 3.5, 0.14), Vector2(4.4, 1.4), 9)
 
 
+## Small claims, on top of the back wall. Each says what it leaves out.
+func _wall_signs(found: Dictionary) -> void:
+	var said: Array = DataManager.get_value(Hullabaloo.TABLE, "signs", [])
+	for i: int in mini(said.size(), WALL_SIGNS.size()):
+		var post: Node3D = _group("WallSign", Vector2.from_angle(deg_to_rad(WALL_SIGNS[i][0])) * WALL_M)
+		post.position.y = WALL_HIGH_M + 1.4
+		TadahArt.hang(found, WALL_SIGNS[i][1], post)
+		_words(PlayerText.clean(str(said[i])), Vector3(0.0, 0.0, 0.08), 26, INK, post, 2.5)
+
+
 ## A picture as wide as a truck on two posts: flat, so the ink draws only its edges.
-func _billboard(at: Vector2, text: String, art: String, color: Color) -> void:
+func _billboard(at: Vector2, text: String, art: String, color: Color, found: Dictionary) -> void:
 	var board: Node3D = _group("Billboard", at)
 	var size := Vector2(5.6, 3.0)
 	var middle := Vector3(0.0, 3.1, 0.0)
+	if found.has("board_" + art):
+		TadahArt.hang(found, "board_" + art, board)
+		_words(text, middle + Vector3(1.02, 0.0, 0.16), 37, INK if color == MUSTARD else CREAM, board, 3.0)
+		return
 	for x: float in [-1.9, 1.9]:
 		_box(Vector3(x, 1.5, -0.1), Vector3(0.24, 3.0, 0.24), CREAM, board)
 	_box(middle, Vector3(size.x, size.y, 0.2), CREAM, board)
@@ -507,6 +755,13 @@ func _bulbs(parent: Node3D, middle: Vector3, size: Vector2, across: int) -> void
 
 
 func _lamps() -> void:
+	var found: Dictionary = model("wall")
+	if not found.is_empty():
+		var places: Array[Transform3D] = []
+		for deg: float in LAMPS:
+			places.append(_stand(Vector2.from_angle(deg_to_rad(deg)) * LAMP_M, 180.0 if cos(deg_to_rad(deg)) > 0.0 else 0.0))
+		_many(found, "lamp", places)
+		return
 	for deg: float in LAMPS:
 		var at: Vector2 = Vector2.from_angle(deg_to_rad(deg)) * LAMP_M
 		var post: Node3D = _group("Lamp", at)
@@ -525,27 +780,52 @@ func _outside() -> void:
 		plate.rotation_degrees.z = 3.0
 		var words: Label3D = _words(str(Hullabaloo.place(key).get("sign", "")), Vector3(0.0, 1.5, 0.14), 30, INK, post)
 		words.rotation_degrees.z = 3.0
+	var found: Dictionary = model("rocks")
+	var places: Dictionary[String, Array] = {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4270
 	var paints: Array[Color] = [ORANGE, RUST, ORANGE.lerp(MUSTARD, 0.35)]
 	# Crags one walks between (they stop), then loose stones, then the ragged far edge.
 	for crag: Vector3 in [Vector3(-27.0, 3.0, 1.7), Vector3(-20.5, 19.0, 1.9), Vector3(13.8, 24.5, 1.7), Vector3(-13.5, -21.5, 1.8), Vector3(14.0, -25.5, 1.9),
 			Vector3(25.5, -12.5, 1.5), Vector3(-26.5, -12.0, 1.8), Vector3(-2.0, -21.5, 1.3), Vector3(-10.5, 24.5, 1.4), Vector3(22.0, 17.5, 1.6)]:
-		_rock(Vector2(crag.x, crag.y), crag.z, paints, rng)
+		if found.is_empty():
+			_rock(Vector2(crag.x, crag.y), crag.z, paints, rng)
+		else:
+			_pick(places, ["crag_mesa", "crag_spire", "crag_twin"], Vector2(crag.x, crag.y), crag.z, rng)
 		_stop(Vector2(crag.x, crag.y), crag.z * 0.95, 3.0)
 	for i: int in 46:
 		var at: Vector2 = Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(20.0, 31.0)
-		if _is_free(at):
+		if _is_free(at) and not found.is_empty():
+			_pick(places, ["stone"], at, rng.randf_range(0.5, 1.1), rng)
+		elif _is_free(at):
 			_ball(Vector3(at.x, 0.06, -at.y), Vector3(1.0, 0.7, 0.9) * rng.randf_range(0.3, 0.7), paints[i % 3])
 	for i: int in 22:
 		var x: float = -36.0 + i * 3.4
 		var back: float = sqrt(GROUND_M * GROUND_M - x * x) - GROUND_AT.y - 1.2
 		if absf(x + 5.0) > 4.0:  # where Mars stands
-			_rock(Vector2(x, back), rng.randf_range(0.7, 1.7), paints, rng)
+			if found.is_empty():
+				_rock(Vector2(x, back), rng.randf_range(0.7, 1.7), paints, rng)
+			else:
+				_pick(places, ["far_mesa", "far_spire"], Vector2(x, back), rng.randf_range(0.7, 1.7), rng)
 	for i: int in 26:
 		var at: Vector2 = Vector2.from_angle(rng.randf_range(PI * 0.98, TAU * 1.02)) * rng.randf_range(35.5, 50.0)
-		_rock(at, rng.randf_range(0.8, 2.4), paints, rng)
+		if found.is_empty():
+			_rock(at, rng.randf_range(0.8, 2.4), paints, rng)
+		else:
+			_pick(places, ["far_mesa", "far_spire"], at, rng.randf_range(0.8, 2.4), rng)
+	for part_name: String in places:
+		var where: Array[Transform3D] = []
+		where.assign(places[part_name])
+		_many(found, part_name, where)
 	_mars()
+
+
+## Sets down the next of `kinds` in turn.
+static func _pick(places: Dictionary[String, Array], kinds: Array[String], at: Vector2, size: float, rng: RandomNumberGenerator) -> void:
+	var before: int = 0
+	for kind: String in kinds:
+		before += (places.get(kind, []) as Array).size()
+	places.get_or_add(kinds[before % kinds.size()], []).append(_stand(at, rng.randf_range(0.0, 360.0), Vector3.ONE * size))
 
 
 static func _is_free(at: Vector2) -> bool:
