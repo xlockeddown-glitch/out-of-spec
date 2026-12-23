@@ -31,7 +31,7 @@ static func look(id: String) -> Dictionary:
 			return {"y": 0.085, "r": Vector3(0.068, 0.080, 0.082), "body": Color("#3f8fe3"), "belly": Color("#b4dcf8"), "fin": Color("#2f6fcb"), "eye": 0.030, "mouth": Color("#3b2744"),
 				"dorsal": Vector3(0, 0.078, 0.026), "dh": 0.075, "tail": 0.098, "tl": 0.095, "fin_at": Vector3(0.066, -0.026, -0.018), "fl": 0.066}
 		"towel_stripe_darter":
-			return {"y": 0.091, "r": Vector3(0.042, 0.048, 0.086), "body": Color("#f2705a"), "belly": Color("#fff0d2"), "fin": Color("#ffc83d"), "eye": 0.0, "mouth": Color("#5b2330"),
+			return {"y": 0.091, "r": Vector3(0.042, 0.048, 0.086), "body": Color("#f2705a"), "belly": Color("#fff0d2"), "fin": Color8(255, 200, 61), "eye": 0.0, "mouth": Color("#5b2330"),
 				"dorsal": Vector3(0, 0.050, 0.012), "dh": 0.05, "tail": 0.090, "tl": 0.075, "fin_at": Vector3(0.034, -0.032, -0.034), "fl": 0.056}
 		"waterwing_sunfish":
 			return {"y": 0.086, "r": Vector3(0.044, 0.086, 0.078), "body": Color("#f4c334"), "belly": Color("#fff0b0"), "fin": Color("#e8a92a"), "eye": 0.027, "mouth": Color("#5a2a1e"),
@@ -133,7 +133,7 @@ static func _ball(clay: StoryClay, at: Vector3, size: Vector3, tint: Color, turn
 
 
 static func _towel(body: StoryClay, r: Vector3) -> void:
-	var bands: Array[Color] = [Color("#fff0d2"), Color("#2fb6b0"), Color("#fff0d2"), Color("#ffc83d"), Color("#fff0d2")]
+	var bands: Array[Color] = [Color("#fff0d2"), Color("#2fb6b0"), Color("#fff0d2"), Color8(255, 200, 61), Color("#fff0d2")]
 	for i: int in bands.size():
 		var z: float = -0.050 + 0.034 * i
 		var scale: float = sqrt(maxf(1.0 - pow(z / r.z, 2.0), 0.05))

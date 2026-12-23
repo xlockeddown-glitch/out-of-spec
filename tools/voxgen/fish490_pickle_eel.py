@@ -46,13 +46,13 @@ face = Face.on(BODY, (0, -.020, -.104), np.eye(3), .1)
 for dx in (-.0058, .0058):
     fish.add("body", "#FFFBEA", face.inlay(oval((dx, -.0022), .0050, .0072, 10, .2), .0010, .3, (0,), sink=.0010), "gloss")
 # the tail: the curl of a stalk, rising behind and bending forward
-pts = A([(0, .004, .082), (0, .012, .108), (0, .034, .126), (0, .058, .116), (0, .060, .094), (0, .046, .088)])
+pts = A([(0, .004, .082), (0, .010, .104), (0, .026, .120), (0, .046, .122), (0, .058, .112)])
 path = smooth_path(pts, 6)
 t = np.linspace(0, 1, len(path))
-w = np.interp(t, [0, .35, 1], [.036, .022, .008])
+w = np.interp(t, [0, .35, 1], [.038, .026, .012])
 fish.add("tail", OLIVE, sweep(path, w, w, 8, X), "satin", tint)
 for z0, k in ((.086, 1.0),):
-    fan(fish, "tail", (0, .050, .090), (0, -.70, .70), (0, .70, .70), .034, .70, 3, FIN, FIN_LIT, stem=.4, thick=.0070)
+    fan(fish, "tail", (0, .056, .114), (0, -.70, .70), (0, .70, .70), .034, .70, 3, FIN, FIN_LIT, stem=.4, thick=.0070)
 fan(fish, "dorsal", (0, .054, .008), (0, .80, .60), (0, .60, -.80), .036, .85, 4, FIN, FIN_LIT, stem=.6, thick=.0065)
 for s, side in ((-1, "fin_l"), (1, "fin_r")):
     fan(fish, side, (s * .047, -.010, -.050), (s * .76, -.30, .50), (s * .10, .84, .50), .032, .80, 3, FIN, FIN_LIT, stem=.4, thick=.0060, curl=.10 * s)
