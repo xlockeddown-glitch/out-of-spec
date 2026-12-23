@@ -238,7 +238,7 @@
   "done_dosed": "[PLACEHOLDER] {kg} kg, give or take {spread} kg. Good water is fussier than that, so nobody pours it all at once. Now, where do the odd five live?",
   "dosed_title": "[PLACEHOLDER] A home for the five",
   "dosed_lead": "[PLACEHOLDER] They could stand better water, but only sour water keeps out the fish that would crowd them out. Either place keeps all five for good.",
-  "dosed_math": "[PLACEHOLDER] The three jars averaged {used} mL. That's {acid} mmol/L of acid. For the whole lake, we need {kg} kg of powder.",
+  "dosed_math": "[PLACEHOLDER] The three jars averaged {used} mL. That's {acid} mmol of acid per liter. For the whole lake, we need {kg} kg of powder.",
   "dosed_margin": "[PLACEHOLDER] Double the {doubt} % to be safe. That's {safe} % either way. Good water (pH {low} to {high}) only gives us {under} % under or {over} % over. Half first.",
   "dosed_ask": "[PLACEHOLDER] Where do they live?",
   "dosed_send": "[PLACEHOLDER] Build it here",

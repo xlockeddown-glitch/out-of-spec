@@ -167,7 +167,7 @@ func test_the_numbers_come_from_the_parts() -> String:
 	if PuckerCase.doubt_choices() != sure:
 		return "The percent choices are %s, not %s." % [PuckerCase.doubt_choices(), sure]
 	var lead: String = PuckerCase.view({"mark": "dosed", "day": 1}).lead
-	for word: String in ["%s %%" % SP811.number(_doubt_pct() * _raw("safety"), 1), "%s mmol/L" % SP811.number(_acid_mmol_l(), 2)]:
+	for word: String in ["%s %%" % SP811.number(_doubt_pct() * _raw("safety"), 1), "%s mmol of acid per liter" % SP811.number(_acid_mmol_l(), 2)]:
 		if not word in lead or "{" in lead:
 			return "The explanation after the dose is missing %s: %s." % [word, lead]
 	return ""
@@ -263,6 +263,17 @@ func test_each_wrong_dose_costs_an_hour_and_has_its_own_hint() -> String:
 			if hint == "" or "{" in hint or hint in hints:
 				return "Bad or repeated hint for %s: '%s'" % [value, hint]
 			hints.append(hint)
+		# An hour that would run past 06:00 is refused whole: no hint, no time gone.
+		var late: State = _at("titrated")
+		GameClock.morning_waits = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 5.5)
+		var held: float = GameClock.elapsed_days
+		var kept: Dictionary = _save(late)
+		var why_late: String = _do(late, "dose", kgs[0] + ":7")
+		if why_late != State.NO_TIME_TONIGHT or GameClock.elapsed_days != held or _save(late) != kept:
+			return "A wrong dose at 05:30 gave '%s' and %s." % [why_late, late.pucker_state]
+		GameClock.morning_waits = false
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 7.0)
 		# The tube's start forgotten is near enough, and Odile says so.
 		var near: State = _at("titrated")
 		var said: Array[String] = []

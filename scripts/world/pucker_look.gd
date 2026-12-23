@@ -1253,6 +1253,8 @@ class View extends Node3D:
 	## What is still coming up: [node, its full scale].
 	var _growing: Array[Array] = []
 	var _from: Array[Color] = []
+	## What the shine starts from: it skips the white.
+	var _shine_from: Array[Color] = []
 	var _to: Array[Color] = []
 	var _lamp_from: float = 0.0
 	var _lamp_to: float = 0.0
@@ -1357,7 +1359,8 @@ class View extends Node3D:
 			(piece.material_override as StandardMaterial3D).alpha_scissor_threshold = clampf(patchy[1], 0.0, 1.0)
 		if _shine_mat == null:
 			return
-		var water: Array[Color] = _colors_now()
+		# The shine goes straight from one stage to the next; only the sheets go through white.
+		var water: Array[Color] = _shine_now()
 		_shine_mat.set_shader_parameter("shallow", water[0])
 		_shine_mat.set_shader_parameter("deep", water[1])
 		_shine_mat.set_shader_parameter("foam", mix.b)
@@ -1464,6 +1467,7 @@ class View extends Node3D:
 		var play: bool = animate and current_stage >= 0 and is_inside_tree() and not GameSettings.reduced_effects()
 		if current_stage >= 0:
 			_from = _colors_now()
+			_shine_from = _shine_now()
 			_shore_from = _shore_now()
 			_lamp_from = lerpf(_lamp_from, _lamp_to, _eased())
 		_to = PuckerLook.colors_of(stage)
@@ -1504,6 +1508,13 @@ class View extends Node3D:
 
 	func _eased() -> float:
 		return smoothstep(0.0, 1.0, _blend)
+
+
+	func _shine_now() -> Array[Color]:
+		var out: Array[Color] = []
+		for i: int in _to.size():
+			out.append(_to[i] if _shine_from.is_empty() else _shine_from[i].lerp(_to[i], _eased()))
+		return out
 
 
 	func _colors_now() -> Array[Color]:
@@ -1697,26 +1708,26 @@ class View extends Node3D:
 
 
 	## The Drip: a round red pool, dim under half a stone roof on short pillars, with algae that glows.
-	## The roof covers only the far half, so the pool is seen from the shore.
+	## The roof covers only the north half: the camera looks from the south and still sees the pool.
 	func _add_refuge_drip(holder: Node3D) -> void:
 		_red_pool(holder, DRIP_AT, TunnelLook.cylinder(DRIP_M, POOL_DEPTH_M), Color(0.55, 0.09, 0.05, 0.9), 0.3)
 		var stones: Array[Array] = []
 		for x: float in [-0.8, 0.8]:
-			for z: float in [0.25, 0.85]:
+			for z: float in [-0.15, -0.65]:
 				stones.append([PuckerLook._rod(soft_look, 0.22, 1.35), PuckerLook._at(Vector3(x, 0.175, z)), REFUGE_STONE_DARK])
-		var roof: Vector3 = Vector3(2.32, 0.34, 1.3) if soft_look else Vector3(2.1, 0.14, 1.05)
-		stones.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(0.0, 0.88, 0.55), roof), REFUGE_STONE])
+		var roof: Vector3 = Vector3(2.32, 0.34, 1.1) if soft_look else Vector3(2.1, 0.14, 0.94)
+		stones.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(0.0, 0.88, -0.32), roof), REFUGE_STONE])
 		_pipe(stones, DRIP_AT, DRIP_M)
 		var built: MeshInstance3D = PuckerLook._joined(stones)
 		built.name = "DripRoof"
 		_raise_mesh(holder, built, PuckerLook.on_water(DRIP_AT))
 		var algae: Array[Array] = []
 		# On the pillars at the water line, and hanging from the roof's near edge.
-		for place: Vector3 in [Vector3(-0.8, 0.15, 0.25), Vector3(0.8, 0.15, 0.25)]:
+		for place: Vector3 in [Vector3(-0.8, 0.15, -0.15), Vector3(0.8, 0.15, -0.15)]:
 			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.3, 0.1, 0.3)), ALGAE])
-		for place: Vector3 in [Vector3(-0.55, 0.76, 0.1), Vector3(0.15, 0.76, 0.04), Vector3(0.7, 0.76, 0.12)]:
+		for place: Vector3 in [Vector3(-0.55, 0.76, 0.02), Vector3(0.15, 0.76, 0.08), Vector3(0.7, 0.76, 0.0)]:
 			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(place, Vector3(0.2, 0.14, 0.14)), ALGAE])
-		for deg: float in [-20.0, -60.0, -115.0]:
+		for deg: float in [20.0, 60.0, 115.0]:
 			var off: Vector2 = Vector2.from_angle(deg_to_rad(deg)) * (DRIP_M + 0.12)
 			algae.append([PuckerLook._lump(soft_look), PuckerLook._at(Vector3(off.x, 0.13, off.y), Vector3(0.26, 0.1, 0.2), -deg_to_rad(deg)), ALGAE])
 		var green: MeshInstance3D = PuckerLook._joined(algae)
