@@ -18,6 +18,17 @@ const OTTO_SCARF := Color("#d62f8b")
 const OTTO_SHIRT := Color("#e0a421")
 const OTTO_PANTS := Color("#1f8f86")
 const OTTO_BOOTS := Color("#4a3a35")
+const PRU_SKIN := Color("#a5603c")
+const PRU_HAIR := Color("#3a2740")
+const PRU_SUIT := Color("#a3bfa0")
+const PRU_PINK := Color("#d62f8b")
+const PRU_YELLOW := Color("#f4cf2a")
+const PRU_TEAL := Color("#1f8f86")
+const PRU_BOOT := Color("#6b2a5a")
+const PRU_WOOD := Color("#d89a56")
+const PRU_LEATHER := Color("#6e4128")
+## How far the ruler on her back leans, rad.
+const PRU_SLANT: float = -0.42
 const GLASS := Color("#2a2a35")
 const RED := Color("#cc2338")
 ## Where the tag floats over each head, m.
@@ -118,40 +129,82 @@ static func _attach(parent: Node3D, part: String, mesh: ArrayMesh) -> MeshInstan
 
 ## Pru's plum bob, sea-green smock and the ruler she takes everywhere.
 static func _pru(body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> void:
-	var skin := Color("#BE795D")
-	var plum := Color("#512f54")
-	var green := Color("#358f84")
 	body.position.y = 0.9 * StoryClay.UNIT_M
 	head.position.y = 5.5 * StoryClay.UNIT_M
 	var face := StoryClay.new()
 	face.shine = true
-	face.ball(Vector3(0, 2, 0.45), Vector3(4.4, 4.5, 3.6), plum)
-	face.ball(Vector3(0, 1.9, -0.45), Vector3(3.9, 3.9, 3.5), skin)
-	face.ball(Vector3(-0.5, 3.6, -1), Vector3(3.6, 1.5, 2.3), plum, Vector3(0, 0, 0.22))
-	face.ball(Vector3(1.1, 4.55, 0), Vector3.ONE * 1.65, plum)
-	var coat := StoryClay.new()
-	coat.tube([Vector3(0, -1.4, 0), Vector3(0, 4.7, 0)], [2.7, 2.1], green)
-	coat.ball(Vector3(0, 4.9, 0), Vector3(4.2, 1.9, 4.2), green)
+	face.ball(Vector3(0, 2.2, 0.55), Vector3(4.9, 4.7, 4.0), PRU_HAIR)
+	face.ball(Vector3(0, 1.9, -0.45), Vector3(3.9, 3.9, 3.5), PRU_SKIN)
+	face.ball(Vector3(0, 1.55, -2.2), Vector3(0.55, 0.45, 0.45), PRU_SKIN)
+	face.ball(Vector3(0, 0.95, -2.02), Vector3(0.95, 0.38, 0.3), NpcFigure.CREAM)
+	var suit := StoryClay.new()
+	suit.tube([Vector3(0, -1.2, 0), Vector3(0, 1.0, 0), Vector3(0, 4.7, 0)], [2.5, 2.75, 1.9], PRU_SUIT, 14)
+	suit.tube([Vector3(0, 0.55, 0), Vector3(0, 1.05, 0)], [2.85, 2.85], PRU_LEATHER, 14)
+	suit.ball(Vector3(0, 5.0, -0.1), Vector3(4.0, 1.5, 3.7), PRU_PINK)
+	# The loose end of the scarf, with its fringe.
+	suit.tube([Vector3(1.5, 4.8, 1.2), Vector3(2.8, 3.6, 2.0), Vector3(3.6, 2.0, 2.2)], [0.55, 0.6, 0.65], PRU_PINK)
+	for i: int in 3:
+		suit.tube([Vector3(3.3 + i * 0.35, 2.1, 2.2), Vector3(3.5 + i * 0.45, 1.2, 2.3)], [0.2, 0.08], PRU_PINK, 6)
 	for i: int in 2:
 		var side: float = NpcFigure.SIDES[i]
-		face.ball(Vector3(side * 0.8, 1.9, -2.04), Vector3(0.38, 0.55, 0.22), NpcFigure.DARK)
-		coat.ball(Vector3(side * 0.85, 4.7, -1.85), Vector3(1.9, 1.2, 0.8), NpcFigure.CREAM)
-		var leg := _joint(body, "LegL" if i == 0 else "LegR", Vector3(side * 1.1, 0, 0))
+		# Locks to the shoulder, a parted fringe, a pencil behind each ear and a gold earring.
+		face.tube([Vector3(side * 1.6, 3.6, -0.6), Vector3(side * 2.35, 2.0, -0.5), Vector3(side * 2.2, 0.1, -0.3)], [0.7, 0.75, 0.3], PRU_HAIR)
+		face.ball(Vector3(side * 1.05, 3.65, -1.35), Vector3(2.4, 1.1, 1.7), PRU_HAIR, Vector3(0, 0, -side * 0.45))
+		face.tube([Vector3(side * 1.7, 2.35, -1.3), Vector3(side * 3.1, 3.0, -1.1)], [0.2, 0.2], PRU_YELLOW, 6)
+		face.ball(Vector3(side * 3.2, 3.05, -1.09), Vector3.ONE * 0.42, PRU_PINK if side < 0.0 else NpcFigure.DARK)
+		face.ball(Vector3(side * 1.95, 0.75, -1.25), Vector3.ONE * 0.5, NpcFigure.BRASS)
+		face.ball(Vector3(side * 0.8, 2.0, -2.02), Vector3(0.95, 1.1, 0.35), NpcFigure.CREAM)
+		face.ball(Vector3(side * 0.74, 1.98, -2.17), Vector3(0.52, 0.68, 0.24), NpcFigure.DARK)
+		face.ball(Vector3(side * 0.82, 2.88, -2.0), Vector3(0.95, 0.24, 0.3), PRU_HAIR, Vector3(0, 0, -side * 0.35))
+		var leg := _joint(body, "LegL" if i == 0 else "LegR", Vector3(side * 1.35, 0, 0))
 		legs.append(leg)
-		var trouser := StoryClay.new()
-		trouser.tube([Vector3.UP * 6, Vector3.UP * 0.2], [1.1, 0.95], plum)
-		trouser.ball(Vector3(0, -0.1, -0.35), Vector3(2.2, 1.6, 3), NpcFigure.MUSTARD)
-		_attach(leg, "Shoe", trouser.mesh())
-		var arm := _joint(upper, "ArmL" if i == 0 else "ArmR", Vector3(side * 2.4, 4, 0))
+		var boot := StoryClay.new()
+		boot.tube([Vector3.UP * 3.2, Vector3.UP * 1.7], [1.35, 1.4], PRU_SUIT)
+		boot.tube([Vector3.UP * 1.9, Vector3.UP * 1.45], [1.55, 1.55], NpcFigure.CREAM)
+		boot.tube([Vector3.UP * 1.6, Vector3(0, -0.2, 0)], [1.05, 1.1], PRU_BOOT)
+		boot.ball(Vector3(0, -0.15, -0.5), Vector3(2.4, 1.5, 3.2), PRU_BOOT)
+		boot.ball(Vector3(0, 0.65, -1.15), Vector3(1.2, 0.35, 0.5), PRU_YELLOW)
+		boot.ball(Vector3(-0.3, 2.45, -1.2), Vector3(0.7, 0.9, 0.4), PRU_PINK if i == 0 else PRU_YELLOW)
+		_attach(leg, "Shoe", boot.mesh())
+		# Both arms are already round the posters: one hand low, the other high.
+		var arm := _joint(upper, "ArmL" if i == 0 else "ArmR", Vector3(side * 2.3, 4, 0))
 		arms.append(arm)
+		var hand := Vector3(-side * 1.2, -1.2 if i == 0 else -2.9, -3.7)
+		var elbow := Vector3(side * 0.75, -2.0 if i == 0 else -2.6, -1.0)
 		var sleeve := StoryClay.new()
-		sleeve.ball(Vector3(0, -1.7, 0), Vector3(2, 5.1, 2), green)
-		sleeve.ball(Vector3(0, -4, -0.25), Vector3.ONE * 1.55, skin)
+		sleeve.tube([Vector3.ZERO, elbow], [1.0, 1.0], PRU_SUIT)
+		sleeve.tube([elbow, elbow.lerp(hand, 0.22)], [1.12, 1.05], NpcFigure.CREAM)
+		sleeve.tube([elbow, hand], [0.72, 0.6], PRU_SKIN)
+		sleeve.ball(hand, Vector3(1.5, 1.35, 1.2), PRU_SKIN)
 		_attach(arm, "Sleeve", sleeve.mesh())
 	_attach(head, "Face", face.mesh())
-	_attach(upper, "Smock", coat.mesh())
-	var brass := StoryClay.new()
-	brass.block(Vector3(0, -3, -1), Vector3(0.85, 9, 0.22), NpcFigure.BRASS)
+	_attach(upper, "Smock", suit.mesh())
+	var rolls := StoryClay.new()
+	var tints: Array[Color] = [PRU_TEAL, PRU_PINK, PRU_YELLOW]
+	for i: int in 3:
+		var low := Vector3(-1.45 + i * 1.15, -0.5 + i * 0.35, -2.75)
+		var high := low + Vector3(0.75, 4.6 if i > 0 else 4.0, 0.0)
+		var tall: float = low.distance_to(high)
+		rolls.place = Transform3D(Basis(Quaternion(Vector3.UP, low.direction_to(high))), (low + high) * 0.5)
+		rolls.disc(Vector3.ZERO, Vector2(0.68, 0.68), tall, NpcFigure.CREAM, 14)
+		rolls.disc(Vector3.ZERO, Vector2(0.75, 0.75), tall * 0.92, tints[i], 14)
+		rolls.disc(Vector3.ZERO, Vector2(0.3, 0.3), tall + 0.04, PRU_LEATHER, 10)
+	rolls.place = Transform3D.IDENTITY
+	# A planet on the blue one, a star on the pink one and waves on the yellow one.
+	rolls.ball(Vector3(-1.0, 1.9, -3.45), Vector3(0.8, 0.8, 0.3), PRU_YELLOW)
+	rolls.ball(Vector3(-1.0, 1.9, -3.5), Vector3(1.25, 0.2, 0.3), NpcFigure.CREAM, Vector3(0, 0, 0.3))
+	for i: int in 2:
+		rolls.block(Vector3(0.25, 3.0, -3.45), Vector3(0.6, 0.6, 0.2), NpcFigure.CREAM, Vector3(0, 0, i * PI * 0.25))
+	for i: int in 4:
+		rolls.block(Vector3(1.12 + i * 0.13, 1.5 + i * 0.8, -3.42), Vector3(1.05, 0.2, 0.25), PRU_TEAL, Vector3(0, 0, 0.3 if i % 2 == 0 else -0.3))
+	_attach(upper, "Posters", rolls.mesh())
+	# The long wooden ruler, strapped slantwise across her back.
+	var wood := StoryClay.new()
+	wood.place = Transform3D(Basis(Vector3.BACK, PRU_SLANT), Vector3(0, 3.4, 3.15))
+	wood.block(Vector3.ZERO, Vector3(1.25, 10, 0.3), PRU_WOOD)
 	for i: int in 17:
-		brass.block(Vector3(0.16, -7 + i * 0.5, -1.13), Vector3(0.5 if i % 4 == 0 else 0.25, 0.07, 0.06), plum)
-	_attach(arms[1], "Kerning", brass.mesh())
+		wood.block(Vector3(0.36 if i % 4 else 0.26, -4 + i * 0.5, 0.15), Vector3(0.45 if i % 4 else 0.7, 0.1, 0.08), PRU_LEATHER)
+	for y: float in [-1.6, 1.0]:
+		wood.block(Vector3(0, y, -0.55), Vector3(1.6, 0.6, 1.6), PRU_LEATHER)
+		wood.block(Vector3(0, y, 0.24), Vector3(0.6, 0.45, 0.12), NpcFigure.BRASS)
+	_attach(upper, "Kerning", wood.mesh())
