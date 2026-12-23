@@ -15,6 +15,8 @@ const PATH: String = "res://assets/voxels_cute/robot_%s.glb"
 const KINDS: Array[String] = ["water", "spool", "gauge", "clerk"]
 const SIGNER: int = 3
 const PARTS: String = "parts"
+## What a robot can't do without. One that lacks any of these keeps its old build.
+const NEEDED: Array[String] = ["robot__Body", "robot__Frame", "robot__Lamp", "eyes"]
 
 ## Id -> part name -> mesh, read once from each model.
 static var _parts: Dictionary[String, Dictionary] = {}
@@ -23,6 +25,11 @@ static var _parts: Dictionary[String, Dictionary] = {}
 ## The cute look, with this model there to draw. Without it the boxes stay.
 static func available(id: String) -> bool:
 	return CuteLook.enabled() and ResourceLoader.exists(PATH % id)
+
+
+## There to draw, with every part a robot needs.
+static func complete(id: String) -> bool:
+	return available(id) and _read(id).has_all(NEEDED)
 
 
 ## The model for robot `robot_id` ("TR-1"). Whoever carries the badge has the clerk's body.
@@ -45,6 +52,25 @@ static func build(unit: Node3D, kind: String, paint: Color, lamp: Color, signs: 
 			piece.name = "Led"
 			piece.material_override = _tinted(piece.mesh, lamp)
 	blink(unit, 0.0)
+
+
+## A robot that comes as one whole model, such as the painter in The Maybe: its finishes set and
+## its eyes open. False, with nothing changed, when it lacks a part a robot needs.
+static func dress(model: Node3D, paint: Color, lamp: Color) -> bool:
+	var pieces: Dictionary = {}
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		pieces[String(node.name)] = node
+	if not pieces.has_all(NEEDED):
+		return false
+	for piece: MeshInstance3D in pieces.values():
+		_set_finishes(piece.mesh)
+	pieces["robot__Body"].material_override = _tinted(pieces["robot__Body"].mesh, paint)
+	pieces["robot__Lamp"].material_override = _tinted(pieces["robot__Lamp"].mesh, lamp)
+	pieces["eyes"].name = "Eyes"
+	if pieces.has("eyes_shut"):
+		pieces["eyes_shut"].name = "EyesShut"
+	blink(pieces["eyes"].get_parent(), 0.0)
+	return true
 
 
 ## Opens or shuts a robot's eyes for this moment of `time`.
@@ -85,17 +111,21 @@ static func _read(id: String) -> Dictionary:
 		var model: Node = (load(PATH % id) as PackedScene).instantiate()
 		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 			var piece := node as MeshInstance3D
-			for surface: int in piece.mesh.get_surface_count():
-				var finish := piece.mesh.surface_get_material(surface) as StandardMaterial3D
-				if (piece.mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
-					finish.vertex_color_use_as_albedo = true
-					finish.vertex_color_is_srgb = true
-				OperatorArt.edged(finish)
-				if finish.resource_name == "glow":
-					# Lit glass keeps its own color; the shared glow would wash it to white.
-					finish.emission_enabled = false
-					finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_set_finishes(piece.mesh)
 			found[String(piece.name)] = piece.mesh
 		model.free()
 		_parts[id] = found
 	return _parts[id]
+
+
+static func _set_finishes(mesh: Mesh) -> void:
+	for surface: int in mesh.get_surface_count():
+		var finish := mesh.surface_get_material(surface) as StandardMaterial3D
+		if (mesh as ArrayMesh).surface_get_format(surface) & Mesh.ARRAY_FORMAT_COLOR:
+			finish.vertex_color_use_as_albedo = true
+			finish.vertex_color_is_srgb = true
+		OperatorArt.edged(finish)
+		if finish.resource_name == "glow":
+			# Lit glass keeps its own color; the shared glow would wash it to white.
+			finish.emission_enabled = false
+			finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
