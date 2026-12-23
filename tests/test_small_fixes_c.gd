@@ -2,6 +2,7 @@ extends RefCounted
 
 const GameStateScript = preload("res://scripts/autoload/GameState.gd")
 const PuckerSoundsTest = preload("res://tests/test_pucker_sounds.gd")
+const CavePropsTest = preload("res://tests/test_cave_props.gd")
 
 ## How far the highest ground under a rover must stand above the middle's to count as a slope.
 const SLOPE_M: float = 0.1
@@ -145,3 +146,29 @@ func _drum_problem(farm: Node, sounds: PuckerSounds, lake: PuckerSoundsTest) -> 
 func _mark(mark: String) -> void:
 	GameState.pucker_state = { "mark": mark, "day": 0 }
 	GameState.pucker_changed.emit()
+
+
+func test_the_dropped_ladder_is_not_called_raised() -> String:
+	var cave: CavePropsTest = CavePropsTest.new()
+	return await cave._with_look(CuteLook._forced, cave._in_area.bind(VallesCrawl.ID, _ladder_problem))
+
+
+func _ladder_problem(scene: WalkAreaScene) -> String:
+	var before: Array[String] = _words_on(scene.pieces.nodes["ladder"])
+	for turn: int in 5:
+		scene.state.use_piece("winch")
+	var problem: String = scene.state.use_piece("ladder")
+	scene.pieces.refresh()
+	if problem != "" or not "ladder" in scene.state.solved:
+		return "The ladder did not drop: %s" % problem
+	var after: Array[String] = _words_on(scene.pieces.nodes["ladder"])
+	if before != after or before != (["LADDER"] as Array[String]):
+		return "The ladder reads %s, then %s." % [before, after]
+	return ""
+
+
+func _words_on(prop: Node3D) -> Array[String]:
+	var words: Array[String] = []
+	for sign_: Label3D in prop.find_children("*", "Label3D", true, false):
+		words.append(sign_.text)
+	return words
