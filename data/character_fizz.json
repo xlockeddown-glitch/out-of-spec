@@ -9,29 +9,31 @@
     "sunny": {
       "label": "Sunny",
       "icon": "!",
-      "reason": "[PLACEHOLDER] A visitor at the bench.",
+      "reason": "The lid came off this morning in one go!",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational.",
-        "[PLACEHOLDER] Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
-        "[PLACEHOLDER] A free sample is a guarantee of a sample."
+        "Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
+        "Satisfaction guaranteed! I'm satisfied with every single one!",
+        "This one does EVERYTHING! It says so right here! I wrote it myself, so I know it's true!",
+        "Everything on this table has been loved by somebody, for up to thirty days!"
       ],
       "friend_lines": [
-        "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational.",
-        "[PLACEHOLDER] Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
-        "[PLACEHOLDER] A free sample is a guarantee of a sample."
+        "There you are! You have to see this one! I don't know what it does, but the box is GORGEOUS!",
+        "Friends get the small print read out loud! There isn't any today. I ran out of small.",
+        "You're the only customer who comes back to say how it went. I've started looking forward to it."
       ]
     },
     "delighted": {
       "label": "Delighted",
       "icon": "*",
-      "reason": "[PLACEHOLDER] Someone checked a claim.",
+      "reason": "Somebody was kind, and never asked for a receipt!",
       "price_scale": 1.0,
       "lines": [
-        "[PLACEHOLDER] A result worth writing down!"
+        "What a day! Brand new! Barely opened!",
+        "Somebody LIKED something! I'm putting that on a box!"
       ],
       "friend_lines": [
-        "[PLACEHOLDER] Put it on the shelf!"
+        "I'd sell this feeling, if I could find a box the right shape!"
       ]
     }
   },
@@ -42,14 +44,22 @@
       "mood": "sunny",
       "strength": 0,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Someone stopped to talk."
+      "reason": "Somebody stopped to talk before buying!"
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_boxes",
+      "mood": "sunny",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Somebody asked about the boxes!"
     },
     {
       "on": "quest_done",
       "mood": "sunny",
       "strength": 0,
       "friendship": 3,
-      "reason": "[PLACEHOLDER] A claim checked."
+      "reason": "Somebody tested one, and came back to tell me!"
     },
     {
       "on": "gift",
@@ -57,7 +67,7 @@
       "mood": "delighted",
       "strength": 20,
       "friendship": 5,
-      "reason": "[PLACEHOLDER] Thank you!"
+      "reason": "A present! With no box at all!"
     },
     {
       "on": "gift",
@@ -65,7 +75,7 @@
       "mood": "sunny",
       "strength": 0,
       "friendship": 2,
-      "reason": "[PLACEHOLDER] Thank you."
+      "reason": "A present in plain wrapping. Brave!"
     },
     {
       "on": "gift",
@@ -73,36 +83,67 @@
       "mood": "sunny",
       "strength": 0,
       "friendship": 1,
-      "reason": "[PLACEHOLDER] Very kind."
+      "reason": "It came in a very nice dish!"
     }
   ],
-  "choices": [],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's business today?",
+      "replies": {
+        "sunny": "BOOMING! I sold one thermometer four times! It keeps coming back! That's how you know it's loved!",
+        "delighted": "Best day on record! I keep the record! It's a very good-looking record!"
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_boxes",
+      "text": "Do you draw all the boxes yourself?",
+      "replies": {
+        "sunny": "Every one! First I draw the box, then I find something that fits. It's much faster than the other way round!",
+        "delighted": "Every one! I did a starburst today with eleven points! Otto counted them. She counts everything!"
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_tested",
+      "text": "Have you ever tested one yourself?",
+      "replies": {
+        "sunny": "Once. It worked! I was so surprised that I dropped it. It seemed kinder not to ask again.",
+        "delighted": "Between friends? I'm scared to. What if it's only a thermometer?"
+      },
+      "moods": [],
+      "min_friendship": 10
+    }
+  ],
   "gifts": {
     "liked": [],
     "disliked": [],
     "dishes": {
       "liked": {
-        "two_berry_trifle": "[PLACEHOLDER] A welcome lunch. Thank you.",
-        "squash_slices": "[PLACEHOLDER] That will do nicely."
+        "two_berry_trifle": "LAYERS! It's a box you can eat! Who did your packaging?",
+        "squash_slices": "Pre-sliced! That's a feature! I'd have put that on the front!"
       },
-      "neutral": "[PLACEHOLDER] Thank you for the food.",
+      "neutral": "Lunch! No assembly required! I'd give it five stars, and I draw a very good star!",
       "disliked": {
-        "thin_air_broth": "[PLACEHOLDER] Kind of you. I will save it for later."
+        "thin_air_broth": "Now with less! I say that on boxes all the time. I never thought about eating it."
       }
     },
     "replies": {
-      "liked": "[PLACEHOLDER] Thank you!",
-      "neutral": "[PLACEHOLDER] Thank you.",
-      "disliked": "[PLACEHOLDER] Very kind."
+      "liked": "For me? I'd ask what it does, but I don't want to spoil it!",
+      "neutral": "A present! I'll give it a home, and a slogan!",
+      "disliked": "Well! It's certainly one of those! I'll find it a box."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "[PLACEHOLDER] I remember that.",
-    "gift_disliked": "[PLACEHOLDER] I remember that.",
-    "quest_done": "[PLACEHOLDER] I remember that.",
-    "quest_declined": "[PLACEHOLDER] I remember that.",
-    "quest_ignored": "[PLACEHOLDER] I remember that."
+    "gift_liked": "I'm still telling people about that present! Five stars! I'd have said six, but I ran out of yellow!",
+    "gift_disliked": "That present of yours! I've written it up as unforgettable! Every word of that is true!",
+    "quest_done": "You tested it, and you came back and told me! Nobody comes back! They mostly go and stand near Otto.",
+    "quest_declined": "No sale? No trouble! That offer lasts forever, or until I lose the box!",
+    "quest_ignored": "That job's still on! Limited time only! It's been limited for days!"
   },
   "quests": [],
   "stages": {

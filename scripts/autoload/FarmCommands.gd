@@ -7,6 +7,7 @@ extends Node
 ## the argument types, and its player argument is filled in here.
 const ACTIONS: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
+	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
 	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"echo_listen", &"echo_mark", &"echo_look", &"echo_tea", &"echo_home",
 	&"hygro_open", &"hygro_clue", &"hygro_check", &"hygro_tie", &"hygro_fix", &"hygro_cause", &"hygro_catch",
@@ -113,6 +114,10 @@ const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_rela
 ## Actions done here and not by the farm: they change nothing on it but the sender's XP.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid"]
 
+## What the game answered a request of the player at this screen, a refusal from it too
+## (one that never left a guest's screen is not said). For what only listens: the sounds.
+signal answered(action: StringName, arguments: Array, answer: Variant)
+
 ## True while a guest: nothing is done here, only asked for.
 var guest: bool = false
 ## Per action: the host gave no usable reply to its last request (other
@@ -171,7 +176,9 @@ func _ready() -> void:
 ## or a refusal of the same type. Await it: the host's answer takes time.
 func request(action: StringName, arguments: Array = []) -> Variant:
 	if not guest:
-		return execute(_farm().local_player_id, action, arguments)
+		var done: Variant = execute(_farm().local_player_id, action, arguments)
+		answered.emit(action, arguments, done)
+		return done
 	var local: String = local_refusal(action, arguments)
 	if local != "":
 		_no_answer[action] = false
@@ -202,6 +209,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		if _newest.get(action, 0) == number:
 			_no_answer[action] = true
 		return refusal(action, ZonePresence.NO_ANSWER if asks_again(action) or not remote.is_valid() else MAYBE_DONE_TEXT)
+	answered.emit(action, arguments, answer)
 	return answer
 
 

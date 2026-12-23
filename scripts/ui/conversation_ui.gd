@@ -92,6 +92,8 @@ func _ready() -> void:
 	GameState.quests_changed.connect(_changed)
 	GameState.crops_changed.connect(_changed)
 	GameState.cooking_changed.connect(_changed)
+	if npc_id == SecondCase.NPC:
+		GameState.breakfast_changed.connect(_changed)
 	if npc_id == "lin":
 		GameState.substrates_changed.connect(_changed)
 	if npc_id == DownstreamCase.NPC:
@@ -349,6 +351,9 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action(HullabalooCase.line("ask_" + HullabalooCase.stage(GameState.hullabaloo_state)), _ask_hullabaloo.bind(npc_id), str(hullabaloo_conv["text"]))
 	if npc_id == Hullabaloo.OTTO and LoudCase.open(GameState) and LoudCase.stage(GameState.hullabaloo_state) == "":
 		_add_action(LoudCase.line("otto_offer"), LoudCase.ask_lend, LoudCase.line("otto_lent"))
+	if npc_id == SecondCase.NPC and BreakfastCase.open(GameState) and GameState.breakfast_stage in ["", "solved"]:
+		var topic := BreakfastCase.line("talk" if GameState.breakfast_stage == "" else "tell")
+		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))
 	if not offer.is_empty():
 		_label(str(offer["title"]), SkillsUI.TEAL, 22)
 		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
@@ -371,6 +376,11 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			_add_action("Buy %s (%s CR) - %s likes it. You have %d." % [row["name"].to_lower(), SP811.integer(int(row["price"])),
 				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
 				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
+
+
+func _ask_breakfast(stage: String) -> String:
+	var reply: String = await FarmCommands.request(&"breakfast_talk", [stage])
+	return reply if is_inside_tree() else ""
 
 
 ## Slice 391: what a topic asks of the farm. One with no action is only Rick talking.
