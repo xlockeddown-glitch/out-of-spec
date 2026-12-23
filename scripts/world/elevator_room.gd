@@ -32,10 +32,11 @@ const CREAM := Color("#fff0ce")
 const WOOD := Color("#935435")
 const DARK := Color("#3a2a33")
 const STEEL := Color("#9fb0b4")
-const RED := Color("#c0503f")
 
 
 static func hint(station: String) -> String:
+	if ElevatorCar.runs(GameState.elevator_state) and station in ["port", "gauge", "card"]:
+		return ElevatorRooms.word("prompts/" + station) % Controls.prompt(&"interact")
 	return "%s: press %s to look." % [ElevatorRooms.word("things/" + station), Controls.prompt(&"interact")]
 
 
@@ -146,6 +147,7 @@ func _inside() -> void:
 	lever = _piece(car.get_node("Lever"), "lever")
 	bell = _piece(car.get_node("Bell"), "bell")
 	_piece(car.get_node("Port"), "port")
+	_piece(car.get_node("Barometer"), "barometer")
 	var keys: Node = car.get_node("Keys")
 	keys.name = "KeyBoard"
 	_piece(keys, "key_board")
@@ -247,16 +249,11 @@ func _tubes(at: Vector3) -> void:
 
 
 func _port(at: Vector3) -> void:
-	var port: Node3D = _thing("Port", at)
-	_round(port, 0.4, 0.12, Vector3(0.0, 1.3, 0.06), BRASS, Vector3(90.0, 0.0, 0.0))
-	_round(port, 0.28, 0.14, Vector3(0.0, 1.3, 0.08), DARK, Vector3(90.0, 0.0, 0.0))
+	_piece(_thing("Port", at + Vector3.UP * 1.3), "port")
 
 
 func _gauge(at: Vector3) -> void:
-	var gauge: Node3D = _thing("Gauge", at)
-	_round(gauge, 0.36, 0.1, Vector3(0.0, 1.5, 0.05), BRASS, Vector3(90.0, 0.0, 0.0))
-	_round(gauge, 0.29, 0.12, Vector3(0.0, 1.5, 0.06), CREAM, Vector3(90.0, 0.0, 0.0))
-	_box(gauge, Vector3(0.04, 0.26, 0.02), Vector3(0.0, 1.62, 0.13), RED)
+	_piece(_thing("Gauge", at + Vector3.UP * 1.5), "gauge").needle(1.0)  # Stopped at TOP.
 
 
 func _plate(at: Vector3) -> void:
