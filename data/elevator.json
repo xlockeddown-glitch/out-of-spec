@@ -1,0 +1,87 @@
+{
+  "_note": "[PLACEHOLDER] The Slowest Elevator (slice 530): how high each place really is (m above the lobby), the canyon's air, why the car stops short, and the hints for wrong answers. Merritt Upshaw speaks them, but Aurelia Penhallow the ones under swap. Read by scripts/quest/elevator_case.gd.",
+  "places": {
+    "lobby": 0,
+    "f1": 800,
+    "f2": 2600,
+    "f3": 1900,
+    "f4": 3700,
+    "f5": 4660,
+    "top": 5000
+  },
+  "names": {
+    "lobby": "The lobby",
+    "f1": "Floor 1",
+    "f2": "Floor 2",
+    "f3": "Floor 3",
+    "f4": "Floor 4",
+    "f5": "Floor 5",
+    "top": "The top"
+  },
+  "air": {
+    "lobby_pa": 900,
+    "day_swing": 0.045,
+    "day_peak_h": 6,
+    "half_day_swing": 0.012,
+    "half_day_peak_h": 8,
+    "front_per_h": 0.015,
+    "front_h": 8,
+    "room_pa": 70000,
+    "second_offset_pa": 20,
+    "scatter_pa": 1.5
+  },
+  "ride": {
+    "m_per_h": 5000
+  },
+  "excuses": {
+    "stretch": 8,
+    "warm_cable": 5,
+    "wheel": 25,
+    "air": 65,
+    "barometers": 45
+  },
+  "ways": {
+    "high": "too high",
+    "low": "too low"
+  },
+  "hints": {
+    "weigh": {
+      "no_load": "It will go up beautifully. Empty.",
+      "all_load": "Now it only wants to go up.",
+      "mars_weight": "Both sides are on Mars, dear.",
+      "light": "The rack is too light for the company we keep. We should arrive downstairs early.",
+      "heavy": "The rack is too heavy. We should arrive upstairs before we had decided to."
+    },
+    "order": {
+      "room": "This is the air we pay for. The tap by the door is the other kind.",
+      "late": "Your bottom reading and your top one are {minutes} minutes apart. The sky moved.",
+      "missing": "{floor} has not been asked yet. It wants a reading of the outside air there, and one in the lobby.",
+      "order": "{floor} is hung out of turn, dear. The thinner the air, the higher the floor."
+    },
+    "sheet": {
+      "unmatched": "Have those two ever met?",
+      "room": "This is the air we pay for. The tap by the door is the other kind.",
+      "late": "Your bottom reading and your top one are {minutes} minutes apart. The sky moved.",
+      "missing": "{floor} is not finished. It wants the outside air at both ends, nearly at once, and a height written beside it.",
+      "earth": "That strip has two sides. My mother packed for the wrong planet first.",
+      "straight": "Nine percent of what's left, dear. Not nine percent of what you started with.",
+      "flipped": "Higher than the canyon. Turn it over.",
+      "wrong_way": "You gave it more. It already had too much.",
+      "off": "{floor} is {way}. I would begin again there."
+    },
+    "swap": {
+      "one_way": "And if I'd liked the other one better?",
+      "off": "Nearly. I rent out rooms, darling. I do not rent out nearly."
+    },
+    "left": {
+      "have": "That's what we have. What don't we have?",
+      "added": "That's twice the canyon.",
+      "off": "That is not what is left, dear. Look at where we stand, and then at where we are going."
+    },
+    "stop": {
+      "above_what": "Above what, dear?",
+      "added_top": "You have put the last stretch on top of the top. It belongs on Floor 5.",
+      "off": "The car would certainly stop there, dear. Nobody would thank us for it."
+    }
+  }
+}
