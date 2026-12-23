@@ -185,6 +185,70 @@ func test_thirty_days_of_crop_prices_and_empty_boards() -> String:
 		return "" if zone < clean else "The sign must cost crop income.")
 
 
+## Thirty mornings and evenings: each kind is picked on the days it ripens and sold to Lin, and Vance comes.
+func _thirty_days(state: int, sign: bool, in_order: bool) -> Dictionary:
+	var out: Dictionary = {}
+	out["why"] = _with_farm(func(farm: Node) -> String:
+		if in_order:
+			Recal.in_order(farm)
+			for id: String in farm.unit_ids() + farm.standard_ids():
+				farm.get_sensor(id).cal_due_day = 200
+		else:
+			Recal.let_slide(farm)
+			farm.exposure_tier = _rogue()
+		farm.credibility = state
+		farm.burrow_end_state["sign"] = Recal.today() if sign else 0
+		var before: int = farm.credits
+		var crops: int = 0
+		var offers: int = 0
+		for day: int in range(41, 71):
+			Recal.Rules.set_day(day)
+			farm._audit_morning(day, 5)
+			farm.refresh_job_board(day)
+			offers += farm.job_board.size()
+			for id: String in farm.crop_ids():
+				if day % int(farm.crop(id)["growth_days"]) == 0:
+					farm.harvest_bin.append({ "crop_id": id, "in_spec": in_order })
+			var quoted: int = farm.harvest_bin_value()
+			var held: int = farm.credits
+			if farm.sell_harvest_to_lin() != quoted or farm.credits != held + quoted:
+				return "Day %d: Lin paid another price than she quoted." % day
+			crops += quoted
+		out.merge({ "crops": crops, "all": farm.credits - before, "offers": offers, "band": farm.credibility_band(), "audits": farm.audit_log.size() })
+		return "")
+	return out
+
+
+func test_thirty_days_in_the_wallet() -> String:
+	var trusted: int = 0
+	for band: Dictionary in GameState._cred_bands():
+		if band["name"] == "Trusted":
+			trusted = band["min_points"]
+	var clean: Dictionary = _thirty_days(trusted, false, true)
+	var zone: Dictionary = _thirty_days(trusted, true, true)
+	var gone: Dictionary = _thirty_days(0, true, false)
+	for farm: Dictionary in [clean, zone, gone]:
+		if farm["why"] != "":
+			return farm["why"]
+	if clean["offers"] == 0 or clean["audits"] != 6 or zone["offers"] + gone["offers"] + zone["audits"] + gone["audits"] != 0:
+		return "Audits and jobs stop under the sign only: %s, %s, %s." % [clean, zone, gone]
+	return "" if zone["all"] < clean["all"] and gone["all"] < clean["all"] else "The sign must cost income: %s, %s, %s." % [clean, zone, gone]
+
+
+func test_a_load_does_not_count_the_morning_again() -> String:
+	return _with_farm(func(farm: Node) -> String:
+		farm.exposure_tier = _rogue()
+		for i: int in 3:
+			ZoneSign.dawn(farm)
+			var why: String = farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+			farm.update_quests_on_load()
+			farm._note_exposure(false, Recal.today())
+			if why != "" or _count(farm) != i + 1:
+				return "A load changed the count: %s %d." % [why, _count(farm)]
+			farm.exposure_tier = _rogue()
+		return "")
+
+
 func test_recal_takes_down_only_on_success() -> String:
 	return _with_farm(func(farm: Node) -> String:
 		farm.burrow_end_state["sign"] = Recal.today()

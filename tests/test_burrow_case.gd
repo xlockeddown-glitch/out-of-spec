@@ -215,6 +215,7 @@ func test_the_letter_comes_one_morning_and_only_once() -> String:
 		# Keep the unrelated dome instruments in date while testing the letter.
 		for id: String in farm.unit_ids() + farm.standard_ids():
 			farm.get_sensor(id).cal_due_day = 90
+		farm.exposure_tier = 0
 		var heard: Array[String] = []
 		farm.phone_message.connect(func(text: String) -> void:
 			if text.begins_with("TADDY MARROW:"):

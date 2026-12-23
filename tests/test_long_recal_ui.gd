@@ -215,6 +215,12 @@ func _zone_answers(panel: LongRecalUI, host: Node) -> String:
 			await _zone_press(panel, how, at)
 			if host.burrow_end_state != book or panel._note.text != message or not panel.visible or RecoveryChain.is_running(host):
 				return "%s second %s changed the farm or the answer." % [reply, how]
+			# A moment later the key works again: Close isn't dead.
+			panel._eaten_ms = -LongRecalUI.BURST_MS
+			if how != "mouse":
+				await _zone_press(panel, how, at)
+				if panel.visible:
+					return "%s: Close stayed dead for the %s." % [reply, how]
 			panel.close()
 	return ""
 
@@ -286,3 +292,39 @@ func test_sign_friend_change_and_layout() -> String:
 		root.content_scale_size = held_size
 		root.content_scale_factor = held_factor
 		return why)
+
+
+func test_a_guests_start_under_the_sign_keeps_its_answer() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		Recal.let_slide(GameState)
+		var panel: LongRecalUI = bench._recal
+		GameState.burrow_end_state["sign"] = Recal.today()
+		panel.open()
+		await _frames()
+		var texts: String = " ".join(panel.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text))
+		for part: String in ["stops", "cost"]:
+			if not PlayerText.glue(ZoneSign.line(part)) in texts and not ZoneSign.line(part) in texts:
+				return "The page should say '%s'." % part
+		if not "take it down on any day" in texts.replace("\u00a0", " "):
+			return "The page should say that it can come down."
+		var remote: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			await _frames(1)
+			return { "ok": true, "line": "Started." }
+		await panel._job("start")
+		# The farm's news comes after the answer.
+		GameState.burrow_end_state["sign"] = 0
+		GameState.burrow_end_changed.emit()
+		await _frames()
+		FarmCommands.guest = false
+		FarmCommands.remote = remote
+		return "" if panel._note.text == "Started." else "The answer was wiped: %s" % panel._note.text)
+
+
+func test_a_burrow_change_leaves_the_bench_row() -> String:
+	return await _at_bench(func(bench: CalBenchUI) -> String:
+		bench._result_label.text = "A result."
+		GameState.burrow_end_changed.emit()
+		await _frames()
+		return "" if bench._result_label.text == "A result." else "A friend's burrow work wiped the bench's result.")
