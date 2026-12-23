@@ -168,13 +168,13 @@ Rocks: each rock is a `StaticBody3D` on `collision_layer = 5` (world + signal_oc
 | `polar_ice_spire.glb` | Frost Flats pond and ridge |
 | `polar_frost_drift.glb` | Frost Flats snow banks |
 
-## The shuttle (slice 413)
+## The shuttle (slices 413 and 498)
 
-The Tubby Hopper, cute look only: the classic look draws `ShuttleModel.BOXES` instead. All five are smooth meshes, not voxels, written straight to `assets/voxels_cute/` by `python tools/voxgen/cute413_shuttle.py`. Their unit is 1 m, their origin is the middle of the pad at ground level, the nose is +X and the door is on +Z.
+The Tubby Hopper, cute look only: the classic look draws `ShuttleModel.BOXES` instead. All five are smooth meshes, not voxels, written straight to `assets/voxels_cute/`: the ship, the dock and the hats by `python tools/voxgen/cute498_shuttle.py`, then the pad and the drifts by `cute413_shuttle.py` (which would also write the older ship over the new one: run 498 last). Their unit is 1 m, their origin is the middle of the pad at ground level, the nose is +X and the door is on +Z.
 
 | File | What | Notes |
 |---|---|---|
-| `env_shuttle.glb` | The ship (`ShuttleModel`): at Phobos, Deimos, the Belt and Frostline Base, and at 0.7 size on the farm's Landing Field (`PadShuttle`) | Parts that move, each by its own node name: `door`, `legs`, `bubble` (in the level on the roof), `pod_a` / `pod_b` with `emit_thruster_a` / `_b` and `emit_flame_a` / `_b`, and the eyelids `lid_a` / `lid_b` over the headlamps. Lamps: the `emit_*` parts. |
+| `env_shuttle.glb` | The ship (`ShuttleModel`): at Phobos, Deimos, the Belt and Frostline Base, and at 0.7 size on the farm's Landing Field (`PadShuttle`) | Parts that move, each by its own node name: `door`, `legs`, `bubble` (in the level on the roof), `pod_a` / `pod_b` with `emit_thruster_a` / `_b` and `emit_flame_a` / `_b`, and the eyelids `lid_a` / `lid_b` over the headlamps. Lamps: the `emit_*` parts. Its colours, wear and soft shade are painted on the corners (`COLOR_0`), so it has one material per finish: `ShuttleModel.cute` turns that paint on. 498 prints where the eyelids turn (`ShuttleModel.LID_AT`, `LID_AXIS`): copy them over if the headlamps move. |
 | `env_shuttle_dock.glb` | The step under the door and the cargo behind the ship, on the hubs' pads | Fills the wings' two collision boxes, so nothing solid is unseen. |
 | `env_shuttle_hats.glb` | What the ship wears: a different hat at each of its five stops (`ShuttleModel.suit`) | One part `hat_<stop>` for each, in the ship's own frame; only the stop's own is shown (`"hat"` in `MoonLook.*_PAD`). `emit_hat_phobos` is the hard hat's lamp. |
 | `env_shuttle_pad.glb` | The hubs' landing pad (`MoonLook.add_lander_pad`), and small on the farm's slab (`LandingDressing`) | The deck's top is 0.1 m up, as the classic drum's is. Its materials are named by their colours; `MoonLook.cute_pad` repaints the plates and marks per place (`*_PAD`) and adds the stop's number as dots. No collision. |
