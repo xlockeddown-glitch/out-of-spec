@@ -101,7 +101,8 @@ static func _guard(farm: Node, who: String, crew: String, expected: String) -> S
 static func _step(farm: Node, stage: String) -> void:
 	farm.breakfast_stage = stage
 	farm.breakfast_changed.emit()
-	farm.update_quests([], false)
+	if QuestEngine.update(farm, farm.players_present(), false):
+		farm.quests_changed.emit()
 
 
 ## Ondine's conversation has a topic before the first reading and after the solution.
