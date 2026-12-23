@@ -4739,6 +4739,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		return SecondCase.talk_problem(self, _player(player_id))
 	if npc_id == EchoCase.NANA:
 		return EchoCase.talk_problem(self, _player(player_id))
+	if npc_id in ElevatorTalk.PLACES:
+		return ElevatorTalk.talk_problem(self, _player(player_id), npc_id)
 	if npc_id not in NpcMoods.IDS or (npc_id == "kestrel" and not kestrel_present()):
 		return "Nobody to talk to."
 	var who: String = _player(player_id)

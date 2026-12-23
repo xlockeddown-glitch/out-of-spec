@@ -103,6 +103,8 @@ func _ready() -> void:
 		GameState.river_changed.connect(_changed)
 	if npc_id == PuckerCase.NPC:
 		GameState.pucker_changed.connect(_changed)
+	if npc_id in ElevatorTalk.PLACES:
+		GameState.elevator_changed.connect(_changed)
 	if npc_id in Hullabaloo.PEOPLE:
 		GameState.hullabaloo_changed.connect(_changed)
 	_fit()
@@ -312,6 +314,8 @@ func _refresh() -> void:
 	_label(mood["reason"], SkillsUI.DIM, 18)
 	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
 		_label(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), SkillsUI.TEXT, 24)
+	if npc_id in ElevatorTalk.PLACES:
+		_label(ElevatorTalk.now_line(GameState.elevator_state, npc_id), SkillsUI.TEXT, 24)
 	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
