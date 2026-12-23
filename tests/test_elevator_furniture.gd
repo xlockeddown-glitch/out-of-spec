@@ -33,9 +33,6 @@ const HIGH_M: float = 1.6
 const AIR_M: float = 0.3
 const OUT_M: float = 0.15
 const GRID_M: float = 0.05
-## The plain look has no stools and its side stands are further forward, so with one set of boxes for both
-## looks its music stands keep some air. No other piece may be on this list.
-const PLAIN_AIR: Dictionary[String, float] = {"music_stands": 1.2}
 ## The cell beside the summit's love seat: SETS put the seat's end 4 cm from its middle, so a walker stands
 ## this far from the middle instead. No other cell may be on this list.
 const BESIDE: Dictionary[String, Vector2] = {"top kept seat": Vector2(0.0, 0.3)}
@@ -271,7 +268,6 @@ func test_the_boxes_fit_what_is_drawn_in_both_looks() -> String:
 					worst = maxf(worst, off)
 				if worst > OUT_M:
 					faults.append("%s %s %s: %.2f m is drawn outside its box" % [title, place, one.id, worst])
-				var allowed: float = float(PLAIN_AIR.get(one.id, AIR_M)) if look == 0 else AIR_M
 				for out: Vector2 in [Vector2.DOWN, Vector2.UP, Vector2.RIGHT, Vector2.LEFT]:
 					var side := Vector2(absf(out.y), absf(out.x))
 					var air: float = 0.0
@@ -285,7 +281,7 @@ func test_the_boxes_fit_what_is_drawn_in_both_looks() -> String:
 						if stop > -INF and drawn > -INF and absf(spot.x) <= half.x - BODY_M and absf(spot.z) <= half.y - BODY_M:
 							air = maxf(air, stop - drawn)
 						x += STEP_M
-					if air > allowed:
+					if air > AIR_M:
 						faults.append("%s %s %s: %.2f m of air on its %s side" % [title, place, one.id, air, out])
 			room.free()
 	CuteLook._forced = was

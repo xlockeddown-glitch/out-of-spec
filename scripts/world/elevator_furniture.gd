@@ -33,7 +33,7 @@ const SHAPES: Dictionary[String, Array] = {
 	"hotel_window": [Rect2(-2.16, -0.45, 4.32, 0.45)],
 	# The foot, and the dish in front of it. The plain look has no dish, so this is a little short of it.
 	"aerial": [Rect2(-0.70, -0.45, 1.40, 0.90), Rect2(-0.30, 0.45, 0.90, 0.25)],
-	# The middle stand is further back than the two beside it. The plain look has no stools.
+	# The middle stand is further back than the two beside it, and a stool is before each.
 	"music_stands": [Rect2(-0.40, -0.65, 0.80, 1.15), Rect2(-1.25, -0.47, 0.85, 1.10), Rect2(0.40, -0.47, 0.85, 1.10)],
 }
 ## The set's markers, renamed so they are not a second Stairs, Landing, Tube, Port, Gauge, Plate or Call.
