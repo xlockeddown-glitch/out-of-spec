@@ -1253,7 +1253,7 @@ func _somewhere_target() -> Dictionary:
 
 func _use_somewhere(target: Dictionary) -> void:
 	if str(target["somewhere"]) == "stone" and SomewhereCase.stage(GameState.second_state) == "stone":
-		var answer: Variant = await FarmCommands.request(&"somewhere_stone", [], GameState.local_player_id)
+		var answer: Variant = await FarmCommands.request(&"somewhere_stone", [])
 		if is_inside_tree():
 			_hud.push_log(WellUI.said_by(answer))
 		return

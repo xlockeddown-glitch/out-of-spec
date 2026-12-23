@@ -452,32 +452,32 @@ func _back() -> void:
 # --- Commands ---------------------------------------------------------------------
 
 func _send_talk() -> Variant:
-	var answer: Variant = await FarmCommands.request(&"somewhere_talk", [], GameState.local_player_id)
+	var answer: Variant = await FarmCommands.request(&"somewhere_talk", [])
 	return answer if is_inside_tree() else null
 
 
 func _send_collect(part: String) -> Variant:
-	var answer: Variant = await FarmCommands.request(&"somewhere_collect", [part], GameState.local_player_id)
+	var answer: Variant = await FarmCommands.request(&"somewhere_collect", [part])
 	return answer if is_inside_tree() else null
 
 
 func _send_total(value: float) -> Variant:
-	var answer: Variant = await FarmCommands.request(&"somewhere_total", [value], GameState.local_player_id)
+	var answer: Variant = await FarmCommands.request(&"somewhere_total", [value])
 	return answer if is_inside_tree() else null
 
 
 func _send_improve(part: String) -> Variant:
-	var answer: Variant = await FarmCommands.request(&"somewhere_improve", [part], GameState.local_player_id)
+	var answer: Variant = await FarmCommands.request(&"somewhere_improve", [part])
 	return answer if is_inside_tree() else null
 
 
 func _send_stone() -> Variant:
-	var answer: Variant = await FarmCommands.request(&"somewhere_stone", [], GameState.local_player_id)
+	var answer: Variant = await FarmCommands.request(&"somewhere_stone", [])
 	return answer if is_inside_tree() else null
 
 
 func _send_choose(pick: String) -> Variant:
-	var answer: Variant = await FarmCommands.request(&"somewhere_choose", [pick], GameState.local_player_id)
+	var answer: Variant = await FarmCommands.request(&"somewhere_choose", [pick])
 	return answer if is_inside_tree() else null
 
 
