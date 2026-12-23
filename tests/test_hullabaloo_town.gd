@@ -167,8 +167,8 @@ func test_the_pad_reads_and_uses_everything() -> String:
 				return "%s: the prompt says '%s'." % [key, hub._verb_prompt.text]
 			if hub.place_clicks.has(key):
 				if key == "Bench":
-					if clicks[key].verb != "Use":
-						return "The bench needs a Use prompt."
+					if clicks[key].verb != "Test a box":
+						return "The bench needs its own prompt."
 					continue  # The bench opens its own panel (test_curio_bench_ui.gd).
 				hub._unhandled_input(button)
 				var says: String = hub.mountain.notice() if key == "Junk" else PlayerText.clean(str(Hullabaloo.place(key)["says"]))
