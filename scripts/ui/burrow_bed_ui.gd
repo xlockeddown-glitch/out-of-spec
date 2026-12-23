@@ -152,6 +152,10 @@ func _build_bays(parent: Control) -> void:
 	for id: String in BurrowSoil.KINDS:
 		var bay: Button = _button(grid, "bay_" + id, "", 52.0)
 		bay.toggle_mode = true
+		# The arrow keys move the focus without choosing, so the chosen kind has its own look.
+		for state: StringName in [&"pressed", &"hover_pressed"]:
+			bay.add_theme_stylebox_override(state, ScopeTheme.box(INK, ScopeTheme.AMBER, 4, 8, 8))
+			bay.add_theme_color_override("font_%s_color" % state, ScopeTheme.INK)
 		bay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bay.pressed.connect(_choose.bind(id))
 	_before = _text(parent, BurrowCase.line("bed/before"), BODY, ScopeTheme.INK)

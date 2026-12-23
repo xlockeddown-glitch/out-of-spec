@@ -188,6 +188,34 @@ func test_every_bed_button_works_by_key() -> String:
 		return "" if label.ends_with(BurrowBedUI.line("right")) else "The bay should read right: %s" % label)
 
 
+func test_the_chosen_kind_stands_out_when_the_focus_moves_on() -> String:
+	return await _in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var screen: BurrowBedUI = await _use(world, scene, "bays")
+		if screen == null:
+			return "The beds did not open."
+		var id: String = BurrowSoil.KINDS[1]
+		var why: String = await _press(world, screen, "bay_" + id)
+		if why != "":
+			return why
+		world._tree().root.push_input(world._press(KEY_RIGHT))
+		await world._frames(3)
+		var next: Button = screen._buttons["bay_" + BurrowSoil.KINDS[2]]
+		if not next.has_focus() or screen.kind != id:
+			return "An arrow key moves the focus and leaves the kind: %s" % screen.kind
+		for each: String in BurrowSoil.KINDS:
+			if screen._buttons["bay_" + each].button_pressed != (each == id):
+				return "Only the chosen kind is down, not %s." % each
+		var bay: Button = screen._buttons["bay_" + id]
+		var plain := next.get_theme_stylebox(&"normal") as StyleBoxFlat
+		for state: StringName in [&"pressed", &"hover_pressed"]:
+			var chosen := bay.get_theme_stylebox(state) as StyleBoxFlat
+			if absf(chosen.bg_color.get_luminance() - plain.bg_color.get_luminance()) < 0.4:
+				return "The chosen kind looks like the others (%s)." % state
+			if absf(chosen.bg_color.get_luminance() - bay.get_theme_color("font_%s_color" % state).get_luminance()) < 0.5:
+				return "The chosen kind can't be read (%s)." % state
+		return "")
+
+
 func test_before_three_records_the_beds_only_say_so() -> String:
 	return await _in_the_house("met", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
 		var screen: BurrowBedUI = await _use(world, scene, "bays")
