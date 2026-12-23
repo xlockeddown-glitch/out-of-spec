@@ -114,3 +114,34 @@ func _river_problem(gs: Node) -> String:
 				return "The rover in the river was not moved."
 			return _rests(gs, "Out of the river")
 	return "No deep water sends a rover onto a sloping bank."
+
+
+func test_the_drum_is_heard_as_soon_as_it_stands_there() -> String:
+	var lake: PuckerSoundsTest = PuckerSoundsTest.new()
+	# The farm opens at the stage that "why" and "drum" share.
+	return await lake._on_farm(2, _drum_problem.bind(lake))
+
+
+func _drum_problem(farm: Node, sounds: PuckerSounds, lake: PuckerSoundsTest) -> String:
+	lake._put(farm, PuckerLook.DRUM_AT)
+	for row: Array in [["why", false], ["drum", true], ["q3", true], ["why", false]]:
+		_mark(row[0])
+		lake._step(sounds, 3.0)
+		if (&"drum" in lake._playing(sounds)) != row[1]:
+			return "At \"%s\" the drum is %s." % [row[0], "silent" if row[1] else "heard"]
+	GameState.pucker_state = { "mark": "drum", "day": 0 }
+	var saved: PackedByteArray = SaveGame.to_bytes(SaveGame.snapshot())
+	_mark("why")
+	lake._step(sounds, 3.0)
+	var loaded: Dictionary = SaveGame.from_bytes(saved, "Test")
+	var problem: String = loaded["problem"] if loaded.has("problem") else SaveGame.restore(loaded["data"])
+	if problem != "" or str(GameState.pucker_state.get("mark")) != "drum":
+		return "The load did not work: %s" % problem
+	lake._put(farm, PuckerLook.DRUM_AT)
+	lake._step(sounds, 3.0)
+	return "" if &"drum" in lake._playing(sounds) else "A farm loaded at \"drum\" has a silent drum."
+
+
+func _mark(mark: String) -> void:
+	GameState.pucker_state = { "mark": mark, "day": 0 }
+	GameState.pucker_changed.emit()
