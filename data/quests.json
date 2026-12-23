@@ -1757,7 +1757,7 @@
       "steps": [
         { "id": "log", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, read the stone log and say how long a full hopper lasts now.",
           "check": "state_is", "state": "pucker_stage", "is": ["log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "drains", "text": "[PLACEHOLDER] Go on foot to the stone headwall by the lake and measure all three old drains.",
+        { "id": "drains", "text": "[PLACEHOLDER] Walk to the stone headwall on Pucker Lake's west shore and measure all three old drains.",
           "check": "state_is", "state": "pucker_stage", "is": ["drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
         { "id": "door", "text": "[PLACEHOLDER] At Odile's chair, say which drain is really the sourest.",
           "check": "state_is", "state": "pucker_stage", "is": ["door", "q6", "jars", "poured", "clear", "stocked", "q7"] },

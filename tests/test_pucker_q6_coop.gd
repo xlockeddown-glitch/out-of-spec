@@ -88,7 +88,7 @@ func _play_q6(farm: GameStateScript, guest: Node) -> String:
 		farm.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [farm.local_player_id], "done": 1}
 	farm.quest_state[FAN] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
 	farm.pucker_state = {"mark": "q5", "day": GameClock.get_day_index()}
-	farm.sticks_state = {"met": true, "said": ""}
+	farm.sticks_state = {"step": 3, "boots": true, "met": true, "read": false, "said": "", "day": -1}
 	var said: Array[String] = []
 	farm.phone_message.connect(func(text: String) -> void: said.append(text))
 	var xp: int = farm.lab_xp
@@ -140,9 +140,10 @@ func _play_q6(farm: GameStateScript, guest: Node) -> String:
 	if why != "":
 		return why
 	for start: String in ["AGGIE: ", "ODILE: " + PuckerCase.line("say_fan_odile"), "WENDELL: "]:
-		var voice: int = said.filter(func(text: String) -> bool: return text.begins_with(start)).size()
-		if voice != 1:
-			return "'%s' was posted %d times: %s" % [start, voice, said]
+		for log_lines: Array in [said, copy.phone_log]:
+			var voice: int = log_lines.filter(func(text: String) -> bool: return text.begins_with(start)).size()
+			if voice != 1:
+				return "'%s' was posted %d times: %s" % [start, voice, log_lines]
 	if int(farm.quest_state[FAN]["done"]) < 0 or farm.lab_xp - xp != 130:
 		return "Fan Nine should be done for 130 lab XP, got %d." % (farm.lab_xp - xp)
 	for who: String in [farm.local_player_id, gid]:

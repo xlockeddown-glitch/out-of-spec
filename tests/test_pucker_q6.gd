@@ -148,10 +148,10 @@ func test_the_numbers_come_from_the_parts() -> String:
 	if phs != ["5.2", "3.3", "3.0"]:
 		return "The drains read %s." % [phs]
 	# With one slope for all three, the warm drain would pass for the sourest.
-	var fixed: float = _raw("slope_mv_k") * (25.0 + _raw("kelvin"))
+	var fixed: float = 59.16
 	var seven: float = _raw("neutral_ph") - _raw("drains/7/mv") / fixed
 	var nine: float = _raw("neutral_ph") - _raw("drains/9/mv") / fixed
-	if seven >= nine or PuckerCase.sourest_drain() != "9" or _ph("9") >= _ph("7"):
+	if "%.2f" % seven != "3.20" or "%.2f" % nine != "3.23" or seven >= nine or PuckerCase.sourest_drain() != "9" or _ph("9") >= _ph("7"):
 		return "Nine should be the sourest, and Seven only with one slope: %f, %f, %s." % [seven, nine, PuckerCase.sourest_drain()]
 	if "%.2f" % pow(10.0, _ph("7") - _ph("9")) != "2.02":
 		return "Nine should have twice Seven's acid, not %f times." % pow(10.0, _ph("7") - _ph("9"))
@@ -395,10 +395,14 @@ func test_b_shift_speak_only_once_met() -> String:
 	return _with(func() -> String:
 		for shift: String in ["none", "called", "met", "greeted"]:
 			var gs: State = _at("door")
-			if shift == "called":
-				_done_before(gs, [SticksCase.QUEST])
-			elif shift != "none":
-				gs.sticks_state = {"met": true, "said": "hello" if shift == "greeted" else ""}
+			if shift != "none":
+				gs.quest_state[SticksCase.QUEST] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [ME], "done": -1}
+			if shift in ["met", "greeted"]:
+				var greeted: bool = shift == "greeted"
+				gs.sticks_state = {"step": 5 if greeted else 3, "boots": true, "met": true, "read": greeted,
+					"said": "who" if greeted else "", "day": 1 if greeted else -1}
+			if SticksCase.problem(gs.sticks_state) != "" or SticksCase.stage_of(gs) != ("" if shift == "none" else shift):
+				return "Invalid B Shift setup at %s." % shift
 			var said: Array[String] = _said(gs)
 			if _do(gs, "fan") != "":
 				return "%s: the fan would not stop." % shift
@@ -415,6 +419,8 @@ func test_b_shift_speak_only_once_met() -> String:
 					return "%s: B Shift said %s." % [shift, said]
 			if said.count(unmet) != (0 if met else 1):
 				return "%s: the voice on the extension: %s." % [shift, said]
+			if not met and not gs.letters.any(func(row: Dictionary) -> bool: return row.who == "Unknown voice" and row.text == "Item nine. Off. Well. That's my mornings."):
+				return "The anonymous call did not make it into Messages."
 			for name: String in ["aggie", "odile", "wendell"]:
 				if unmet.containsn(name):
 					return "The unmet voice names %s." % name

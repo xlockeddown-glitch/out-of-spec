@@ -160,6 +160,8 @@ static func stage_row(stage_idx: int) -> Dictionary:
 static func now_line(farm: Node) -> String:
 	# These two marks have no page, so she says where to go.
 	var mark: String = str(farm.pucker_state.get("mark", "none"))
+	if mark == "door" and not fan_on(farm.pucker_state):
+		return line("now_gate")
 	if mark == "log" or mark == "door":
 		return line("now_" + mark)
 	var row: Dictionary = stage_row(stage(farm.pucker_state))
@@ -627,8 +629,10 @@ static func _done_words() -> Dictionary:
 	var years: int = roundi(SticksCase.num("YEARS"))
 	var days: Array[String] = log_choices()
 	return {
-		"days_first": days[0],
-		"days_now": days[-1],
+		"days_first": SP811.integer(int(days[0])),
+		"days_now": SP811.integer(int(days[-1])),
+		"nine_ph": SP811.number(drain_ph("9"), 1),
+		"seven_ph": SP811.number(drain_ph("7"), 1),
 		"years": SP811.integer(years),
 		"initials": SP811.integer(years * int(_nine()["days_a_year"])),
 		"oxygen": SP811.integer(int(_nine()["oxygen_times"])),
