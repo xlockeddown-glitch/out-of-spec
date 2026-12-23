@@ -598,6 +598,9 @@ func _safe_on_the_host(row: Array, by_pad: bool) -> void:
 	var card: String = "%s_%s" % [row[1], row[2]]
 	var at: String = "%s by %s" % [row[0], "pad" if by_pad else "keys"]
 	FarmCommands.guest = false
+	# Changing roles makes the next walker tick forget the previous farm's visitors.
+	CoopWalkers._was_guest = false
+	_stand(BY_CHAIR)
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 10.0)
 	_at(row[0])
 	_open()
@@ -612,6 +615,9 @@ func _safe_on_the_host(row: Array, by_pad: bool) -> void:
 		var hour: float = GameClock.elapsed_days
 		_again(by_pad)
 		await _frames()
+		if not is_instance_valid(_screen) or not _screen.is_inside_tree():
+			_problems.append("%s: the second press closed the page." % at)
+			return
 		if GameState.pucker_state != state or GameClock.elapsed_days != hour or not _shows(PuckerCase.line("bench_again")):
 			_problems.append("%s: a second press paid again: %s." % [at, GameState.pucker_state])
 		if not is_equal_approx((hour - GameClock.elapsed_at_hour(7, 10.0)) * 24.0, turn + 1.0):

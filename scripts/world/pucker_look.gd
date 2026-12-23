@@ -1837,11 +1837,13 @@ class View extends Node3D:
 		var shelf: MeshInstance3D = _slab(Vector3(0.80, 0.03, 0.30), Vector3(FAN_IN.x, FAN_IN.y - 0.001, FAN_IN.z), Color("#3e6f6b"))
 		shelf.name = "FanShelf"
 		alcove.add_child(shelf)
-		var gate: MeshInstance3D = _slab(Vector3(0.74, 0.22, 0.04), GATE_UP, Color("#8a6a48"))
+		var block: Mesh = TunnelLook.box(Vector3.ONE)
+		var gate: MeshInstance3D = PuckerLook._joined([
+			[block, PuckerLook._at(Vector3.ZERO, Vector3(0.74, 0.22, 0.04)), Color("#8a6a48")],
+			[block, PuckerLook._at(Vector3(0.0, 0.08, -0.03), Vector3(0.22, 0.024, 0.02)), Color("#33201a")],
+		])
 		gate.name = "DrainGate"
 		alcove.add_child(gate)
-		var handle: MeshInstance3D = _slab(Vector3(0.22, 0.024, 0.02), Vector3(0.0, 0.08, -0.03), Color("#33201a"))
-		gate.add_child(handle)
 		var sheet := PlaneMesh.new()
 		sheet.size = Vector2(0.80, 0.435)
 		var dark := StandardMaterial3D.new()
