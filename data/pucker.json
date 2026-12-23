@@ -11,7 +11,7 @@
     {
       "stage": 0,
       "shallow": "#d94d1a",
-      "deep": "#9e1c0d",
+      "deep": "#9f1d0f",
       "alpha_shallow": 0.50,
       "alpha_deep": 0.68,
       "bed_color": "#7a2c1c",
@@ -22,7 +22,7 @@
     {
       "stage": 1,
       "shallow": "#d94d1a",
-      "deep": "#9e1c0d",
+      "deep": "#9f1d0f",
       "alpha_shallow": 0.50,
       "alpha_deep": 0.68,
       "bed_color": "#7a2c1c",

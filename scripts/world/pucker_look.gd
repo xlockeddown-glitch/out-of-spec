@@ -91,7 +91,7 @@ static func add_to(parent: Node3D, is_soft: bool) -> void:
 static func colors_of(stage: int) -> Array[Color]:
 	var row: Dictionary = PuckerCase.stage_row(stage)
 	var shallow := Color(str(row.get("shallow", "#d94d1a")))
-	var deep := Color(str(row.get("deep", "#9e1c0d")))
+	var deep := Color(str(row.get("deep", "#9f1d0f")))
 	shallow.a = float(row.get("alpha_shallow", 0.5))
 	deep.a = float(row.get("alpha_deep", 0.68))
 	return [shallow, deep, Color(str(row.get("bed_color", "#7a2c1c")))]
