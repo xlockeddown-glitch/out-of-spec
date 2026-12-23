@@ -151,7 +151,8 @@ func _refresh() -> void:
 	if view.page == "":
 		close()  # that was the last page for now: the lake shows the rest
 		return
-	if view.page != _page:
+	var turned: bool = view.page != _page
+	if turned:
 		_page = view.page
 		_chosen.clear()
 		_message.text = ""
@@ -175,13 +176,15 @@ func _refresh() -> void:
 	_questions(_half(page), view)
 	var target: Button = _close
 	if focused != _close and not _stops.is_empty():
-		target = _stops[clampi(index, 0, _stops.size() - 1)]
+		# A new page starts at its first choice, which never answers it alone: a press meant for the
+		# page before must not land on the right one.
+		target = _stops[0 if turned else clampi(index, 0, _stops.size() - 1)]
 	for button: Button in _stops:
-		if button.get_meta(&"station_key", "") == key:
+		if not turned and button.get_meta(&"station_key", "") == key:
 			target = button
 	_stops.append(_close)
 	target.grab_focus()
-	_side.set_deferred(&"scroll_vertical", scrolled)
+	_side.set_deferred(&"scroll_vertical", 0 if turned else scrolled)
 
 
 func _half(page: Control) -> VBoxContainer:

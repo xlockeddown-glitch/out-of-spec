@@ -226,6 +226,55 @@ func _playing(by_pad: bool) -> void:
 		_problems.append("The right answer should close the page: %s" % GameState.pucker_state)
 
 
+## Pressing twice where one press was meant must not answer the page that comes next.
+func test_a_double_press_never_answers_the_next_page() -> String:
+	return await _run(func() -> void:
+		for by_pad: bool in [true, false]:
+			_at("fished")
+			_open()
+			await _go("bottles_3", by_pad)
+			await _go("bottles_7", by_pad)
+			await _go("send", by_pad)
+			if GameState.pucker_stage != "set" or _screen._stops[0].get_meta(&"station_key") != _focused_key():
+				_problems.append("The new page should start at its first choice, not '%s'." % _focused_key())
+			if by_pad:
+				_pad(JOY_BUTTON_A)
+			else:
+				_key(KEY_ENTER)
+			await _frames()
+			if GameState.pucker_stage != "set":
+				_problems.append("A second press answered the page unread: %s" % GameState.pucker_state)
+		# The same when a friend turns the page.
+		_at("fished")
+		_open()
+		_button("send").grab_focus()
+		_at("set")
+		GameState.pucker_changed.emit()
+		if _screen._stops[0].get_meta(&"station_key") != _focused_key():
+			_problems.append("A page turned by a friend should start at its first choice, not '%s'." % _focused_key()))
+
+
+## On every page with a question, pressing on where it opens leaves it unanswered.
+func test_the_first_stop_never_answers_a_page() -> String:
+	return await _run(func() -> void:
+		for mark: String in PuckerCase.MISSES:
+			_at(mark)
+			_open()
+			if _focused_key() in ["", "send", "close"]:
+				_problems.append("'%s' should open on a choice, not '%s'." % [mark, _focused_key()])
+			for i: int in 3:
+				_pad(JOY_BUTTON_A)
+				await _frames()
+				if GameState.pucker_stage != mark:
+					_problems.append("Pressing on at the first stop answered '%s'." % mark)
+					break)
+
+
+func _focused_key() -> String:
+	var focused: Control = _tree.root.gui_get_focus_owner()
+	return str(focused.get_meta(&"station_key", "")) if focused != null else ""
+
+
 func test_a_friend_answering_redraws_it() -> String:
 	return await _run(func() -> void:
 		_open()
@@ -260,6 +309,104 @@ func test_a_guest_asks_the_host() -> String:
 			_problems.append("One request in the shelf's order should go to the host: %s" % [asked])
 		if GameState.pucker_stage != "fished":
 			_problems.append("A guest decides nothing."))
+
+
+signal _host_answers(said: String)
+
+
+## A guest's page while the host has not answered: `meanwhile` is what a friend does in that time.
+func _waiting(asked: Array, meanwhile: Callable, said: String) -> void:
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
+		asked.append([action, arguments])
+		return await _host_answers
+	_at("fished")
+	_open()
+	for key: String in ["bottles_7", "bottles_10"]:
+		_button(key).pressed.emit()
+	_button("send").grab_focus()
+	_pad(JOY_BUTTON_A)
+	await _frames()
+	if asked.size() != 1 or not _screen._busy:
+		_problems.append("The page should be waiting for the host: %s" % [asked])
+	meanwhile.call()
+	# Pressing on, by pad, keyboard and mouse, asks nothing more.
+	_pad(JOY_BUTTON_A)
+	_key(KEY_ENTER)
+	for key: String in ["send", "bottles_3"]:
+		_button(key).pressed.emit()
+	await _frames()
+	if asked.size() != 1:
+		_problems.append("It asked again before the answer: %s" % [asked])
+	if not _tree.root.gui_get_focus_owner() in _screen._stops:
+		_problems.append("The focus was lost while waiting.")
+	_pad(JOY_BUTTON_DPAD_DOWN)
+	if not _screen._close.has_focus():
+		_problems.append("While waiting, a step should lead to Close.")
+	_button("send").grab_focus()
+	_host_answers.emit(said)
+	await _frames()
+
+
+func test_waiting_for_the_host() -> String:
+	return await _run(func() -> void:
+		var asked: Array = []
+		await _waiting(asked, func() -> void: pass, "The host said so.")
+		if not _shows("The host said so.") or _screen._busy or _button("send").disabled or _focused_key() != "send":
+			_problems.append("The answer should show and give the page back, at '%s'." % _focused_key())
+		await _go("send", true)
+		if asked.size() != 2:
+			_problems.append("After the answer it should ask again: %s" % [asked])
+		_host_answers.emit(""))
+
+
+func test_a_friend_answers_while_the_host_is_asked() -> String:
+	return await _run(func() -> void:
+		var asked: Array = []
+		# A friend's wrong answer: its hint is here once the host has answered.
+		await _waiting(asked, func() -> void:
+			_at("fished", "only_3")
+			GameState.pucker_changed.emit(), "")
+		if not _shows(PuckerCase.hint("only_3")) or _button("send").disabled or _focused_key() != "send":
+			_problems.append("The friend's hint should show, with the focus kept: '%s'." % _focused_key())
+		# A friend's right answer: the next page, from its first choice.
+		asked.clear()
+		await _waiting(asked, func() -> void:
+			_at("set")
+			GameState.pucker_changed.emit(), "Too late.")
+		if not _shows(PuckerCase.line("set_ask")) or not _screen._chosen.is_empty() or _screen._stops[0].get_meta(&"station_key") != _focused_key():
+			_problems.append("The friend's page should be here from its first choice, not '%s'." % _focused_key())
+		if GameState.pucker_state.has("miss") or asked.size() != 1:
+			_problems.append("Nothing pressed while waiting may answer it: %s" % [asked]))
+
+
+## Closed by the player, or because a friend finished the last page.
+func test_closing_before_the_host_answers() -> String:
+	return await _run(func() -> void:
+		await _closing_early(func() -> void: _pad(JOY_BUTTON_B))
+		await _closing_early(func() -> void:
+			_at("q1")
+			GameState.pucker_changed.emit()))
+
+
+func _closing_early(how: Callable) -> void:
+	FarmCommands.guest = true
+	FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant:
+		return await _host_answers
+	_at("fished")
+	_open()
+	_button("send").pressed.emit()
+	await _frames()
+	if not _screen._busy:
+		_problems.append("The page should be waiting for the host.")
+	how.call()
+	await _frames()
+	if is_instance_valid(_screen) or not _holder.has_focus():
+		_problems.append("It should close while it waits, and give the focus back.")
+	_host_answers.emit("Late.")
+	await _frames()
+	if _tree.get_first_node_in_group(PuckerBenchUI.GROUP) != null or not _holder.has_focus():
+		_problems.append("A late answer should change nothing.")
 
 
 func test_odiles_talk_leads_to_it() -> String:
@@ -371,6 +518,33 @@ func test_the_count_ends_on_the_measured_value() -> String:
 		if PuckerStopwatch.shown("ph", id, 1.0) != "pH " + SP811.number(ph, 1):
 			return "The meter at %s ends at '%s'." % [id, PuckerStopwatch.shown("ph", id, 1.0)]
 	return ""
+
+
+func test_the_count_stands_still_while_paused() -> String:
+	return await _run(func() -> void:
+		var told: Array[String] = []
+		var hear: Callable = func(text: String) -> void: told.append(text)
+		GameState.phone_message.connect(hear)
+		var held: bool = _tree.paused
+		_tree.paused = false
+		PuckerStopwatch.play(_holder, "flow", "rust")
+		var watch: PuckerStopwatch = _tree.get_first_node_in_group(PuckerStopwatch.GROUP)
+		await _frames(3)
+		if watch._spent <= 0.0:
+			_problems.append("The count should run before the pause.")
+		_tree.paused = true
+		# All but done: one more frame would end it.
+		watch._spent = PuckerStopwatch.COUNT_S - 0.0001
+		var shown: String = watch._clock.text
+		await _frames(10)
+		if not is_instance_valid(watch) or watch._spent != PuckerStopwatch.COUNT_S - 0.0001 or watch._clock.text != shown or not told.is_empty():
+			_problems.append("The count went on while the game was paused.")
+		_tree.paused = false
+		await _frames(4)
+		if is_instance_valid(watch) or told != [PuckerCase.reading_line("flow", "rust")]:
+			_problems.append("After the pause it should end and tell the reading once: %s" % [told])
+		_tree.paused = held
+		GameState.phone_message.disconnect(hear))
 
 
 ## On the whole farm: E at a stream's mouth measures it at once, and the count then tells the phone.

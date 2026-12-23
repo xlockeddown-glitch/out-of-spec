@@ -276,6 +276,50 @@ func test_wrong_answers_cost_an_hour_and_each_has_its_hint() -> String:
 		return "")
 
 
+## The misses come from data/pucker.json, the list of allowed ones from the code: every answer the
+## pages offer must give a state that saves and loads.
+func test_every_wrong_answer_in_the_data_can_be_saved() -> String:
+	return _with(func() -> String:
+		for mark: String in PuckerCase.MISSES:
+			var view: Dictionary = PuckerCase.view({"mark": mark, "day": 2})
+			var answers: Array[String] = [""]
+			for at: int in view.picks.size():
+				var pick: Dictionary = view.picks[at]
+				var more: Array[String] = []
+				for before: String in answers:
+					for some: String in _choices(pick):
+						more.append(before + (str(view.send.join) if at > 0 else "") + some)
+				answers = more
+			var wrong: int = 0
+			for value: String in answers:
+				var gs: State = _at(mark)
+				var why: String = _do(gs, view.send.job, value)
+				if why != "":
+					return "%s '%s' is on the page and was refused: %s" % [view.send.job, value, why]
+				if gs.pucker_stage == mark:
+					wrong += 1
+					if not gs.pucker_state.get("miss", "") in PuckerCase.MISSES[mark]:
+						return "%s '%s' gives the miss '%s', which MISSES lacks." % [view.send.job, value, gs.pucker_state.get("miss", "")]
+				if PuckerCase.problem(gs.pucker_state) != "":
+					return "%s '%s' gives a state that won't load: %s" % [view.send.job, value, PuckerCase.problem(gs.pucker_state)]
+			if answers.size() < 4 or wrong != answers.size() - 1:
+				return "%s: %d of %d answers are wrong; all but one should be." % [mark, wrong, answers.size()]
+		return "")
+
+
+## Every way to answer one question: from `least` to `most` of its choices, in the order shown.
+func _choices(pick: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for bits: int in 1 << (pick.choices as Array).size():
+		var some: PackedStringArray = []
+		for i: int in (pick.choices as Array).size():
+			if bits & (1 << i):
+				some.append(pick.choices[i].id)
+		if some.size() >= int(pick.least) and some.size() <= int(pick.most):
+			out.append(str(pick.join).join(some))
+	return out
+
+
 func test_the_same_mistake_can_be_made_again_and_again() -> String:
 	return _with(func() -> String:
 		var gs: State = _at("fished")
