@@ -1,16 +1,19 @@
 class_name BurrowCase
 extends RefCounted
 ## Burrow End's rules (slice 507): Taddy Marrow, a keeper some of the farm's slings go to.
-## One saved dictionary on the farm (`burrow_end_state`: { stage, day, hatched, sold }): which kinds
-## have hatched here, how many slings were sold, and how far the farm has come with her: her letter, her
-## lamp lit, the first visit (slice 510). Only the host writes it.
+## One saved dictionary on the farm (`burrow_end_state`: { stage, day, hatched, sold, probes, records,
+## bays }): which kinds have hatched here, how many slings were sold, and how far the farm has come with
+## her: her letter, her lamp lit, the first visit (slice 510), then her probes and beds (slice 511,
+## BurrowSoil). `day` is the day of the latest stage. Only the host writes it.
 ## Below that, how a day's warmth sinks into soil, as pure sums.
 
 const TABLE: StringName = &"burrow_end"
 ## The stage order, never renamed. New ones go at the end. From "met" on, each one also goes into the "is"
 ## of burrow_end_lamp's step in data/quests.json, or a farm past it could never finish that quest.
-const ORDER: Array[String] = ["none", "letter", "open", "met"]
-const KEYS: Array[String] = ["stage", "day", "hatched", "sold"]
+const ORDER: Array[String] = ["none", "letter", "open", "met", "probes", "beds"]
+const KEYS: Array[String] = ["stage", "day", "hatched", "sold", "probes", "records", "bays"]
+## A save from before the probes holds only these, and a stage no later than "met".
+const OLD_KEYS: Array[String] = ["stage", "day", "hatched", "sold"]
 ## What a save may hold. Here and not in the data, so that a data change never refuses a save.
 const MAX_DAY: int = 1000000
 const MAX_SOLD: int = 1000000
@@ -35,7 +38,14 @@ static func line(key: String) -> String:
 
 
 static func clean() -> Dictionary:
-	return { "stage": "none", "day": 0, "hatched": [], "sold": 0 }
+	return { "stage": "none", "day": 0, "hatched": [], "sold": 0, "probes": [{}, {}, {}], "records": {}, "bays": {} }
+
+
+## A loaded book with what an old save lacks filled in. problem() has passed it.
+static func filled(saved: Dictionary) -> Dictionary:
+	var state: Dictionary = clean()
+	state.merge(saved.duplicate(true), true)
+	return state
 
 
 # --- The book ------------------------------------------------------------------------
@@ -71,6 +81,11 @@ static func mend(farm: Node) -> void:
 		# A key with a "+" is a cross from a very old save, not a kind: no record has that name.
 		if not str(key).contains("+") and _add_kind(farm, str(key)):
 			added = true
+	# A lead buried later than now was left by a clock that has changed. Its day starts here.
+	for probe: Dictionary in farm.burrow_end_state["probes"]:
+		if not probe.is_empty() and probe["from"] > GameClock.elapsed_days:
+			probe["from"] = GameClock.elapsed_days
+			added = true
 	if added:
 		farm.burrow_end_changed.emit()
 
@@ -92,19 +107,20 @@ static func dawn(farm: Node, day: int) -> void:
 		"none":
 			if (farm.burrow_end_state["hatched"] as Array).is_empty() or farm.lab_level() < int(DataManager.get_number(TABLE, "letter_lab_level", 20.0)):
 				return
-			_move_on(farm, "letter", day)
+			move_on(farm, "letter", day)
 			farm.post_phone(line("letter"))
 		"letter":
 			if day <= int(farm.burrow_end_state["day"]):
 				return
-			_move_on(farm, "open", day)
+			move_on(farm, "open", day)
 			farm.post_phone(line("lamp"))
 		_:
 			return
 	farm.burrow_end_changed.emit()
 
 
-static func _move_on(farm: Node, stage: String, day: int) -> void:
+## Host: on to `stage`. The caller tells.
+static func move_on(farm: Node, stage: String, day: int) -> void:
 	farm.burrow_end_state["stage"] = stage
 	farm.burrow_end_state["day"] = day
 
@@ -143,7 +159,7 @@ static func do_step(farm: Node, who: String, job: String) -> Dictionary:
 		return { "ok": false, "line": why }
 	farm._walkers().open_burrow_door(who)
 	if farm.burrow_end_stage == "open":
-		_move_on(farm, "met", GameClock.get_day_index())
+		move_on(farm, "met", GameClock.get_day_index())
 		farm.burrow_end_changed.emit()
 		farm.claim_quests()
 	return { "ok": true, "line": "" }
@@ -211,9 +227,10 @@ static func problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'burrow_end_state' must be a dictionary."
 	var state: Dictionary = raw
-	if state.size() != KEYS.size() or not state.has_all(KEYS):
+	var old: bool = state.size() == OLD_KEYS.size() and state.has_all(OLD_KEYS)
+	if not old and (state.size() != KEYS.size() or not state.has_all(KEYS)):
 		return "'burrow_end_state' has the wrong keys."
-	if not state["stage"] is String or not state["stage"] in ORDER:
+	if not state["stage"] is String or not state["stage"] in ORDER or (old and ORDER.find(state["stage"]) > ORDER.find("met")):
 		return BAD % "stage"
 	var begun: bool = state["stage"] != "none"
 	if typeof(state["day"]) != TYPE_INT or state["day"] < 0 or state["day"] > MAX_DAY or (state["day"] != 0) != begun:
@@ -229,4 +246,4 @@ static func problem(raw: Variant) -> String:
 		return BAD % "list of kinds"
 	if typeof(state["sold"]) != TYPE_INT or state["sold"] < 0 or state["sold"] > MAX_SOLD:
 		return BAD % "count"
-	return ""
+	return "" if old else BurrowSoil.problem(state)

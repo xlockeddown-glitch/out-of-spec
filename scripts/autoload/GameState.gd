@@ -3016,6 +3016,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			prospect_log = TradeRules.clean_log(value)
 		elif field == "trade_day":
 			trade_day = int(value) if (value is int or value is float) else 0
+		elif field == "burrow_end_state":
+			burrow_end_state = BurrowCase.filled(value)
 		elif value is Dictionary and (get(field) as Dictionary).is_typed():
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
@@ -19601,6 +19603,17 @@ func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID)
 ## At Burrow End's door (slice 510): "enter".
 func burrow_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return BurrowCase.do_step(self, player_id, job)
+
+
+## At Taddy's bench (slice 511): "bury" a lead at `depth` cm, or "read" it. `seen`: the depth the player last
+## saw it at, 0 when out.
+func burrow_probe(job: String, lead: int, depth: int, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowSoil.do_probe(self, player_id, job, lead, depth, seen)
+
+
+## The bed of `kind` (slice 511): depth in cm, water in half liters, pipe in °C.
+func burrow_bed(kind: String, depth: int, water: int, pipe: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowSoil.do_bed(self, player_id, kind, depth, water, pipe)
 
 
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.
