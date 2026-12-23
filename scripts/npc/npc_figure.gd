@@ -205,6 +205,13 @@ func advance(delta: float) -> void:
 		# The box stays up on his palm; the open hand sweeps out to the side to show it off.
 		_arms[0].rotation = Vector3(clampf(reach, -0.12, 0.3) + front * 0.08, clampf(spread - 0.04, 0.0, 0.9), 0)
 		_arms[1].rotation = Vector3(clampf(reach, -0.1, 0.12) - front * 0.05, 0, clampf(spread - 0.04, 0.0, 0.28))
+	if npc_id == "pru":
+		# Slice 496: her arms are full of posters. They only squeeze or loosen a little,
+		# and her head stays between the paper in front and the ruler behind.
+		_head.rotation.x = clampf(_head.rotation.x, -0.05, 0.12)
+		var hug: float = clampf(reach, -0.04, 0.04) + front * 0.02
+		for i: int in 2:
+			_arms[i].rotation = Vector3(hug, 0, SIDES[i] * clampf(spread - 0.04, 0.0, 0.04))
 	if npc_id == "odile":
 		PuckerPeople.walk(_legs, _phase)
 	if _poses != null:
