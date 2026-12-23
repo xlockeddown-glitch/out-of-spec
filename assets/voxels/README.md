@@ -292,6 +292,7 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_tamsin.glb` | Tamsin of the Groundfall camp: a head of twisted locks, a yellow jacket, a clipboard hugged to her chest | Built by `tools/voxgen/cast466_tamsin.py`. The board is `torso__Clipboard`; her arms are folded over it, so the figure leaves them still. |
 | `cast_posy.glb` | Posy of the Groundfall ring, modelled: floppy canvas hat (`SunHat`), chestnut waves and braid (`SideBraid`), and one seedling in a glass jar in both hands (`SeedlingJar`). Built by `tools/voxgen/cast466_posy.py`. |
 | `cast_dov.glb` | Dov of the Groundfall ring, modelled: all legs, hair by the wind, a navy suit under tan straps, arms folded (`FoldedArms`, both sleeves and hands). Built by `tools/voxgen/cast466_dov.py`. |
+| `cast_quade.glb` | Steward Hesper Quade, modelled: a slate coat with two rows of brass buttons, gold cuffs and shoulder boards, short grey hair, a peaked cap (`StewardCap`). Built by `tools/voxgen/cast466_quade.py`. |
 
 ## Upgrade visuals
 
