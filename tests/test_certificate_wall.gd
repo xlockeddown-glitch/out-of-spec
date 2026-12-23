@@ -281,7 +281,8 @@ func test_the_dealer_agreement_hangs_once_signed() -> String:
 	var gs: GameStateScript = _state()
 	_at_level(gs, 8)
 	gs.audit_log.append(_audit_report(9, true))
-	gs.burrow_end_state["stage"] = "walkout"
+	# A book that loads: what the paper asks is met, so the day it carries is one a save may hold.
+	gs.burrow_end_state = (load("res://tests/test_burrow_paper.gd") as GDScript).new()._ready_book()
 	var wall := CertificateWall.new()
 	wall.set_farm(gs)
 	_root().add_child(wall)
