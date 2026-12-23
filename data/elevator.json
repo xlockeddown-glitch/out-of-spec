@@ -1,5 +1,5 @@
 {
-  "_note": "[PLACEHOLDER] The Slowest Elevator (slice 530): how high each place really is (m above the lobby), the canyon's air, why the car stops short, and the hints for wrong answers. Merritt Upshaw speaks them, but Aurelia Penhallow the ones under swap. Read by scripts/quest/elevator_case.gd.",
+  "_note": "[PLACEHOLDER] The Slowest Elevator (slice 530): how high each place really is (m above the lobby), the canyon's air, why the car stops short, and the hints for wrong answers. Merritt Upshaw speaks them, but Aurelia Penhallow the one_way under swap. Read by scripts/quest/elevator_case.gd.",
   "places": {
     "lobby": 0,
     "f1": 800,
@@ -356,7 +356,7 @@
     },
     "swap": {
       "one_way": "And if I'd liked the other one better?",
-      "off": "Nearly. I rent out rooms, darling. I do not rent out nearly."
+      "off": "Nearly, dear. I have stopped at nearly for years. It is never the floor."
     },
     "left": {
       "have": "That's what we have. What don't we have?",

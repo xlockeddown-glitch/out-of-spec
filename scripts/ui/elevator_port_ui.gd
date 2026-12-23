@@ -41,9 +41,13 @@ var _swap_row: HBoxContainer
 var _swap_label: Label
 ## Like _match_was, for the row in which the two change places.
 var _swap_was: bool = false
-## Which one went up when this player last looked: the page opened, or a reading came. After a turn,
-## one's own or a friend's, the button waits for that, so that a second press never turns it back.
+## Which one went up when this player last looked: the page opened, a reading came, or the host
+## answered. The host compares it, so a press just after a friend's turn is refused, free.
 var _up_seen: String = ElevatorSwap.up_of(GameState.elevator_state)
+## After such an answer the button waits for a reading, so that a second press never turns them back.
+var _up_wait: bool = false
+## Whether this farm has shown `_up_seen` yet: a guest's may be a moment behind the host's answer.
+var _up_shown: bool = true
 
 
 static func open_for(from: WalkAreaScene, at_port: bool) -> void:
@@ -240,8 +244,12 @@ func _refresh() -> void:
 	_swap_row.visible = _swap_was
 	_swap_label.text = PlayerText.glue(line("up_" + up))
 	_buttons["swap"].text = line("take_%s_up" % ElevatorSwap.other(up))
+	if up == _up_seen:
+		_up_shown = true
+	elif _up_shown:
+		_up_wait = false  # A friend has turned them since. A press then says so and changes nothing.
 	# A running recorder doesn't grey it: pressed, it says what is in the way.
-	_enable("swap", to_swap and state["second_at"] == ElevatorCase.LOBBY and up == _up_seen)
+	_enable("swap", to_swap and state["second_at"] == ElevatorCase.LOBBY and not _up_wait)
 	# They have met long before they change places, and there is room for one of the two rows.
 	_match_row.visible = _match_was and not _swap_was
 	_match_label.text = pa_text(_match_pa) if _match_chosen else line("no_number")
@@ -294,7 +302,9 @@ func _read(meter: String = ElevatorCase.FIRST) -> void:
 	if answer is Dictionary and answer.get("ok", false):
 		_mine = (answer.row as Dictionary).duplicate(true)
 		_back = 0
-		_up_seen = ElevatorSwap.up_of(GameState.elevator_state)
+		if _up_shown:
+			_up_seen = ElevatorSwap.up_of(GameState.elevator_state)
+		_up_wait = false
 		# The focus falls here after other answers, so a reading wipes only its own refusal.
 		if _read_refused:
 			_say("")
@@ -320,9 +330,13 @@ func _leave(how: String) -> void:
 		return
 	_busy = false
 	_read_refused = false
-	if how == "swap" and answer is Dictionary and answer.get("ok", false):
-		_up_seen = ""  # A guest's farm may not show the turn yet.
-	_say(WellUI.said_by(answer))
+	var said: String = WellUI.said_by(answer)
+	if how == "swap" and ((answer is Dictionary and answer.get("ok", false)) or said == ElevatorSwap.line("changed")):
+		# Turned by this press or before it: either way the other one is up now.
+		_up_seen = ElevatorSwap.other(_up_seen)
+		_up_wait = true
+		_up_shown = false
+	_say(said)
 	_refresh()
 	_settle()
 
