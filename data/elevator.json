@@ -235,6 +235,25 @@
       "more": "Add a plate",
       "set": "Set it",
       "friend_set": "A friend has just set it. The elevator runs."
+    },
+    "people": {
+      "nobody": "Nobody is here just now.",
+      "merritt": {
+        "running": "Five floors and a lobby. I announce them all.",
+        "measured": "You carry those glasses like eggs. Good.",
+        "agreed": "The signs are in order. I hardly know what to announce.",
+        "counted": "Not yet, dear. I'm still getting my cap straight.",
+        "top": [
+          "I went up. It was only a door. I'd made it so much bigger.",
+          "My mother built it. She'd have asked about the bolts first."
+        ]
+      },
+      "aurelia": {
+        "running": "You came by elevator! People do. It's how one arrives.",
+        "measured": "Your little clock is mistaken. It's been under a strain.",
+        "agreed": "Halfway is where everybody passes. I've had cards printed.\nLeopold: I did wonder about the ceiling, dear. It has people in it.",
+        "top": "Merritt sent us a postcard. From upstairs. Imagine."
+      }
     }
   },
   "strip": {

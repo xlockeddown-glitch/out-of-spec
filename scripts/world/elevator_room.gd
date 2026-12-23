@@ -27,7 +27,10 @@ var _strikes_left: int = 0
 var _again: bool = false
 var _beat: float = -1.0
 var _raised: bool = false
+## Slice 539: the figures standing here, by name -> [the figure, whose mood it shows].
+var _people: Dictionary[String, Array] = {}
 
+const TURN_RATE: float = 5.0
 const WALL_M: float = 2.6
 const RIM_M: float = 0.2
 const BRASS := Color("#d8a540")
@@ -303,3 +306,47 @@ func _stairs(at: Vector3) -> void:
 	_box(stairs, Vector3(0.14, 0.12, 1.44), Vector3(0.07, 2.24, 0.0), WOOD)
 	for step: int in 3:
 		_box(stairs, Vector3(0.2, 0.1, 1.1), Vector3(0.6 - 0.2 * step, 0.05 + 0.06 * step, 0.0), STEEL)
+
+
+## Slice 539: the figures of ElevatorTalk's `id`, at that place.
+func stand_person(id: String, place: Dictionary) -> void:
+	for who: String in place["figures"]:
+		var figure: NpcFigure = NpcFigure.make(who)
+		figure.name = "Person" + who.capitalize()
+		figure.position = place["figures"][who][0]
+		figure.rotation.y = place["figures"][who][1]
+		add_child(figure)
+		# The name as in the Quiet House, with the mood kept as far above it as it was.
+		var tag := figure.get_node("NameTag") as Label3D
+		(figure.get_node("MoodIcon") as Node3D).position.y += 1.94 - tag.position.y
+		tag.pixel_size = 0.01
+		tag.position.y = 1.94
+		_people[who] = [figure, id]
+	if not GameState.npc_moods_changed.is_connected(_show_moods):
+		GameState.npc_moods_changed.connect(_show_moods)
+	_show_moods()
+
+
+func remove_person(id: String) -> void:
+	for who: String in _people.keys():
+		if _people[who][1] == id:
+			(_people[who][0] as Node).free()
+			_people.erase(who)
+
+
+func _show_moods() -> void:
+	for row: Array in _people.values():
+		(row[0] as NpcFigure).set_mood(NpcTalk.mood_of(row[1]))
+
+
+## Each looks at whoever is nearest: `walkers` are you and the friends here.
+func turn_people(walkers: Array[Node3D], delta: float) -> void:
+	for row: Array in _people.values():
+		var figure: NpcFigure = row[0]
+		var nearest: Vector3 = walkers[0].position - figure.position
+		for walker: Node3D in walkers:
+			var offset: Vector3 = walker.position - figure.position
+			if offset.length_squared() < nearest.length_squared():
+				nearest = offset
+		if nearest.length_squared() > 0.01:
+			figure.rotation.y = lerp_angle(figure.rotation.y, atan2(-nearest.x, -nearest.z), 1.0 - exp(-TURN_RATE * delta))

@@ -33,6 +33,8 @@ const DATA_FILES: Dictionary = {
 	&"character_pru": "res://data/character_pru.json",
 	&"character_otto": "res://data/character_otto.json",
 	&"character_odile": "res://data/character_odile.json",
+	&"character_merritt": "res://data/character_merritt.json",
+	&"character_aurelia": "res://data/character_aurelia.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
