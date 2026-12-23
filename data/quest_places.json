@@ -47,6 +47,7 @@
     "first_water": { "plant": "farm" },
     "read_the_probe": { "read": "soil_probe" },
     "first_calibration": { "calibrate": "cal_lab" },
+    "warmly_dispatch": { "first_audit": "cal_lab" },
     "thirsty_probe": { "cal": "cal_lab" },
     "first_contract": { "run": "cal_lab" },
     "second_contract": { "calibrations": "cal_lab" },
