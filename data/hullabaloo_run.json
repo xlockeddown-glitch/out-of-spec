@@ -1,0 +1,49 @@
+{
+  "_note": "The Hullabaloo Run, quests one through three. Every number and player line is [PLACEHOLDER].",
+  "wrong_minutes": 60,
+  "pieces": {
+    "whisperer": {
+      "name": "[PLACEHOLDER] Whisperer 9000",
+      "kind": "thermometer", "color": "d6368f", "claim": 0.05, "tolerance": 0.01,
+      "claim_words": "[PLACEHOLDER] Repeats to %s °C!",
+      "readings": { "ice": 0.30, "warm": 40.50, "third": 20.40, "again": 20.52 }
+    },
+    "scale": {
+      "name": "[PLACEHOLDER] Four-decimal scale",
+      "kind": "scale", "color": "f0b429", "claim": 0.002, "tolerance": 0.001,
+      "claim_words": "[PLACEHOLDER] Steady to %s g!",
+      "readings": { "weighings": [100.412, 100.413, 100.411, 100.412, 100.414] },
+      "verdict": "[PLACEHOLDER] The readings cluster: it is precise. The mean is far from the reference mass: it is inaccurate. Its bias is %s g."
+    },
+    "clock": {
+      "name": "[PLACEHOLDER] Clock",
+      "kind": "clock", "color": "4fb4e6", "claim": 5.0, "tolerance_pct": 5,
+      "claim_words": "[PLACEHOLDER] Steady to %s s a day!",
+      "readings": { "runs": [1.79, 1.81] },
+      "verdict": "[PLACEHOLDER] The clock gains %s s a day. Its two runs agree closely, but it needs correcting."
+    },
+    "gray": {
+      "name": "[PLACEHOLDER] Plain gray box",
+      "kind": "thermometer", "color": "969696", "claim": 0.05, "tolerance": 0.01,
+      "claim_words": "[PLACEHOLDER] Handwritten: repeats to %s °C.",
+      "readings": { "ice": 0.01, "warm": 40.03, "third": 20.02, "again": 20.03 }
+    }
+  },
+  "lines": {
+    "bunting_landed": "[PLACEHOLDER] WELCOME TO HULLABALOO! Take your questions to Otto at the Prove-It Bench!",
+    "otto_met_bunting": "[PLACEHOLDER] Don't tell me what the box says. Tell me what the box did. Go see Fizz for a free sample.",
+    "fizz_met_otto": "[PLACEHOLDER] The Whisperer is yours! Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
+    "otto_sampled": "[PLACEHOLDER] You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
+    "otto_read_two": "[PLACEHOLDER] Use that line to correct the third bath. Then check the repeat reading.",
+    "fizz_solved": "[PLACEHOLDER] It's reading high! High is a direction. High is aspirational. It's a feature I hadn't described!",
+    "otto_told_fizz": "[PLACEHOLDER] Try this scale and clock. And the gray box. Open it last.",
+    "otto_three_boxes": "[PLACEHOLDER] Test the scale and the clock in either order. Open the gray box last.",
+    "otto_scale_done": "[PLACEHOLDER] Now try the clock against relay time.",
+    "otto_clock_done": "[PLACEHOLDER] Open the gray box now. No claim, no color, handwritten. Of course it's the good one.",
+    "otto_gray_done": "[PLACEHOLDER] It lives up to its handwritten label. Pin its Truth Stamp on the Brag Shelf.",
+    "otto_shelved": "[PLACEHOLDER] A good claim is one you can check.",
+    "not_ready": "[PLACEHOLDER] That step is not ready yet.",
+    "open_last": "[PLACEHOLDER] Open it last. Test the scale and clock first.",
+    "wrong": "[PLACEHOLDER] An hour passes while the bench cools down."
+  }
+}
