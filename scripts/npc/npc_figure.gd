@@ -5,7 +5,7 @@ extends Node3D
 ## The figure keeps both billboards and calls optional step(front) (-1..1,
 ## zero at rest) and set_mood(mood) on the replacement. Null uses boxes.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto", "pru"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto", "pru", "odile"]
 const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby": "Dr. Tibby Overton", "roz": "Roz Tandy", "rill": "Rick Stewart", "ondine": "Captain Ondine Quill", "nana": "Nana Bea", "bunting": "Bunting Okafor-Lund",
 	"fizz": "Fennimore “Fizz” Aldous", "otto": "Ottoline “Otto” Marsh-Yeboah", "pru": "Pru Glossop",
 	"tamsin": "Tamsin Oduya", "ferro": "Ferro Aldana", "posy": "Posy Achterberg", "dov": "Dov Hamlin", "quade": "Hesper Quade",

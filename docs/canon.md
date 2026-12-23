@@ -64,6 +64,8 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Sora-7 | The farm's fourth robot (slice 448); a robot, and "it" | Polite and exact. Asks to be examined, not trusted: "Those are different forms." Learned its habits from watching the players, and sends its own credential back when the farm is too far gone |
 | Bunting Okafor-Lund | Town crier of Ta-Dah on Hullabaloo, 52, called "the Barker" (slice 427) [PLACEHOLDER] | Huge and delighted, with a megaphone on one forearm; every sentence ends in an exclamation mark. Proud of everything in town, and honest about none of it on the first try; they/them |
 | Pru Glossop | Layout artist, 34, runs the Brochure Field in Ta-Dah (slice 432) [PLACEHOLDER] | Anxious and proud of her kerning. She only meant to make the first page pretty. She/her |
+| Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) [PLACEHOLDER] | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
+| The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) [PLACEHOLDER] | Pearly, round, serious; patrols the south shore and speaks in bubbles |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
@@ -94,6 +96,14 @@ Nana Bea was met in person in the singing cave (slice 462) [PLACEHOLDER]. The ca
 **Splendid Prospects Ltd** built the Brochure Field and most of what Ta-Dah was promised (slice 427) [PLACEHOLDER]. It is not part of BNH. It hasn't answered a letter in years, and the town still speaks well of it.
 
 **BIG LOUD** (slice 431) [PLACEHOLDER] reads ads aloud as it walks the ring road on six legs. Nobody had ever asked it to prove the big number on its sign. In Bunting's Claim Duel, Otto lends the players a meter and a calibrator. Each answer sheds a panel. BIG LOUD paints itself a new sign, FAIRLY LOUD, and discovers it can hear Asterisk.
+
+**Pucker Lake** (slices 480 to 491) [PLACEHOLDER] is the bowl of sour red water northeast of the farm, kept by Odile Brack and patrolled by The Commodore. It starts sour and red and clears through eight stages as a line of seven quests neutralizes it.
+
+**The North Drain** (slices 480 to 491) [PLACEHOLDER] is the first mine crew's old drain behind the stuck iron door in the headwall on Pucker Lake's west pad.
+
+**Fan 9** (slices 480 to 491) [PLACEHOLDER] is a fan on B Shift's list, marked "Keep on" with the reason left blank.
+
+**Pucker Lake fish** (slices 480 to 491) [PLACEHOLDER]: ten species live in Pucker Lake (pucker dace, rustwhisker mudminnow, grumble tetra, dribble goby, pickle eel, bathing cap bream, towel stripe darter, waterwing sunfish, parasol char, blue hour trout).
 
 Cut: Ollie (radio astronomer, WE). WE's "Vance the rival contractor" is replaced by Chet; Vance is now the auditor.
 

@@ -14,6 +14,8 @@ var _close_button: Button
 var _choices: Array[Button] = []
 var _stops: Array[Button] = []
 var _reply: String = ""
+## Odile was met in this talk (slice 481).
+var _met_now: bool = false
 var _busy: bool = false
 ## The gift list is open in place of the talk's choices.
 var _picking_gift: bool = false
@@ -99,6 +101,8 @@ func _ready() -> void:
 	if npc_id == DownstreamCase.NPC:
 		GameState.downstream_changed.connect(_changed)
 		GameState.river_changed.connect(_changed)
+	if npc_id == PuckerCase.NPC:
+		GameState.pucker_changed.connect(_changed)
 	if npc_id in Hullabaloo.PEOPLE:
 		GameState.hullabaloo_changed.connect(_changed)
 	_fit()
@@ -179,7 +183,21 @@ func _begin_talk() -> void:
 			GameState.phone_message.emit(problem)
 			close()
 			return
+	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "none":
+		_busy = true
+		_refresh()
+		var meet_problem: String = str(await _pucker_do("meet", ""))
+		if _closing or not is_inside_tree():
+			return
+		_busy = false
+		_met_now = meet_problem == ""
+		if not _met_now and GameState.pucker_stage == "none":
+			GameState.phone_message.emit(meet_problem)
 	_refresh()
+
+
+func _pucker_do(job: String, value: String) -> String:
+	return str(await FarmCommands.request(&"pucker_do", [job, value]))
 
 
 func _changed() -> void:
@@ -288,6 +306,8 @@ func _refresh() -> void:
 	_label(_character["role"], SkillsUI.DIM, 18)
 	_label("%s  %s    |    Friendship %s / 100" % [mood["icon"], mood["label"], SP811.integer(friendship)], SkillsUI.TEAL, 22)
 	_label(mood["reason"], SkillsUI.DIM, 18)
+	if npc_id == PuckerCase.NPC:  # The day she is met she says who she is; after that, how the lake is.
+		_label(PuckerCase.line("meet_line") if _met_now else PuckerCase.now_line(GameState), SkillsUI.TEXT, 24)
 	var lines: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) and not definition["friend_lines"].is_empty() else definition["lines"]
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
