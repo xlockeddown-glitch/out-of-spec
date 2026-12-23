@@ -17,7 +17,8 @@ const PAD_AT := Vector2(30.0, 0.0)
 const ARRIVE_FLAT := Vector2(20.6, -0.4)
 const BUNTING_AT := Vector2(14.4, -2.2)
 const FIZZ_AT := Vector2(-3.2, -8.5)
-const OTTO_AT := Vector2(-12.6, 0.0)
+## On the open ground right of the bench: behind the counter the awning hid them.
+const OTTO_AT := Vector2(-8.0, -2.0)
 const PLACES: Dictionary[String, Vector2] = {
 	"Bench": Vector2(-13.0, -2.4), "Junk": Vector2(-8.25, -10.25), "FieldHouse": Vector2(4.6, 13.0), "Gantry": Vector2(0.0, 0.0),
 	"Goat": Vector2(9.0, -11.0), "Homes": Vector2(-7.0, 9.6), "FreeA": Vector2(9.4, -23.0), "FreeB": Vector2(-5.5, 26.0),

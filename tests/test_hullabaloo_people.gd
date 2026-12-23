@@ -138,13 +138,13 @@ func test_ottos_card_shows_once_and_never_over_screens() -> String:
 		var big_loud: Dictionary = DataManager.get_record(&"slam_cards", "big_loud", "cards")
 		if otto_card.get("later", false) or fizz_card.get("later", false) or not big_loud.get("later", false):
 			return "Card flags wrong: otto=%s fizz=%s big_loud=%s" % [otto_card, fizz_card, big_loud]
-		hub.walker.global_position = hub._spots()["Otto"] + Vector3.RIGHT * 4.0
+		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.OTTO_AT + Vector2(4.0, 0.0))
 		hub._process(0.05)
 		if not hub.slam_card.visible or hub.slam_card._headline.text != "OTTO":
 			return "Otto's slam card did not show."
 		hub.slam_card._process(3.0)
 		hub._hailed_people[Hullabaloo.OTTO] = false
-		hub.walker.global_position = hub._spots()["Otto"] + Vector3.RIGHT * 4.0
+		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.OTTO_AT + Vector2(4.0, 0.0))
 		hub._process(0.05)
 		if hub.slam_card.visible:
 			return "Otto's slam card showed twice."
@@ -489,7 +489,7 @@ func test_two_cards_never_show_at_once_and_a_hail_waits_for_its_card() -> String
 		GameState.hullabaloo_state = { "stage": "met_bunting", "clock_done": false }
 		CurioBenchUI.open_for(holder)
 		var bench := _tree().get_first_node_in_group(CurioBenchUI.GROUP) as CurioBenchUI
-		hub.walker.global_position = hub._spots()["Otto"] + Vector3.RIGHT * 4.0
+		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.OTTO_AT + Vector2(4.0, 0.0))
 		hub._process(0.05)
 		var said: String = ""
 		if hub.slam_card.visible:
