@@ -18,6 +18,8 @@ var _place: String
 var _card_on_gate: MeshInstance3D
 var _sound := AudioStreamPlayer.new()
 var _expected: Dictionary = {}
+## The trip already rung for: a guest's clock may step back a little after the arrival.
+var _rung: Dictionary = {}
 var _strikes_left: int = 0
 var _again: bool = false
 var _beat: float = -1.0
@@ -182,7 +184,8 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 	if moving and here:
 		_expected = trip
 	elif not _expected.is_empty():
-		if running and here and _expected == trip:
+		if running and here and _expected == trip and _rung != trip:
+			_rung = trip.duplicate()
 			_ring(trip.to, ElevatorCar.counted(state))
 		_expected = {}
 	_advance_bell(delta)

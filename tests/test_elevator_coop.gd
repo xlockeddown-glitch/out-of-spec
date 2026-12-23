@@ -244,3 +244,49 @@ func _stay(farm: GameStateScript, who: String, hours: float) -> String:
 			if farm.report_place(VallesDepth.ZONE, 0, who) != "":
 				return "The hub report failed."
 	return ""
+
+
+## Walk messages can be late or lost, and a guest's clock may be a little ahead.
+func test_a_late_or_lost_word_never_shuts_a_guest_out() -> String:
+	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
+		_start(farm)
+		var walkers: Node = farm._walkers()
+		var who: String = _id(guest)
+		var here := Vector2i(2, 2)
+		var now: int = Time.get_ticks_msec()
+		for lost: bool in [false, true]:
+			# Through the lobby's gate just as the host pulls the lever.
+			farm.elevator_state.car = { "from": "lobby", "to": "lobby", "left": 0.0 }
+			_stand(who, LOBBY)
+			_say(who, LOBBY, Vector2i(5, 1), now)
+			_stand(farm.local_player_id, CAR)
+			if not farm.elevator_go("f4").ok:
+				return "The host could not pull the lever."
+			if not lost:
+				walkers.leave_area(who, now + 100)
+			_say(who, CAR, here, now + 900)
+			if not walkers.is_in_area(who, CAR):
+				return "A guest who boarded in time was left out (word lost: %s)." % lost
+			walkers.leave_area(who, now + 1000)
+		# Their screen could not open the next room: back where they stood, and nowhere else.
+		GameClock.elapsed_days += HOUR
+		_stand(who, CAR)
+		walkers.leave_area(who, now)
+		_say(who, CAR, ElevatorRooms.CELLS[CAR].lever, now + 1500)
+		if not walkers.is_in_area(who, CAR):
+			return "A guest whose way out failed should be back in the car."
+		# Their clock says the car is there; the host's is a moment behind.
+		farm.elevator_state.car = { "from": "f4", "to": "f1", "left": GameClock.elapsed_days }
+		var ride: float = ElevatorCase.ride_days("f4", "f1")
+		GameClock.elapsed_days += ride / 2.0
+		_stand(who, CAR)
+		walkers.leave_area(who, now + 2000)
+		_say(who, "elevator_f1", Vector2i(4, 2), now + 2001)
+		if walkers.is_in_area(who):
+			return "Nobody steps out halfway."
+		_stand(who, CAR)
+		GameClock.elapsed_days += ride / 2.0 - 1.0 / 1440.0
+		walkers.leave_area(who, now + 3000)
+		_say(who, "elevator_f1", Vector2i(4, 2), now + 3001)
+		return "" if walkers.is_in_area(who, "elevator_f1") else "A guest a moment ahead of the host was shut out."
+	)

@@ -826,7 +826,7 @@ func use_stairs(stair_id: String) -> void:
 				stair = way
 				break
 		if stair.is_empty():
-			_toast(ElevatorCar.line("gone"))
+			_toast(ElevatorCar.line("moving" if area.id == ElevatorRooms.CAR_ID else "gone"))
 			return
 		# Send the departure before the fade. The car can leave during the swap.
 		CoopWalkers.leave_area(GameState.local_player_id)

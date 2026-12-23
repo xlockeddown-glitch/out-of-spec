@@ -148,7 +148,7 @@ var _heard_at: Dictionary = {}
 var _reach: Dictionary = {}
 ## Host: player -> when their area pose was last accepted.
 var _area_at: Dictionary = {}
-## Host: player -> [elevator room last left, when, ways open then], in memory only (slice 531).
+## Host: player -> [elevator room last heard from or left, when, ways open then, where], in memory only (slice 531).
 var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
@@ -874,7 +874,12 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 	if in_area.has(player_id):
 		var room: String = _area_of(player_id)
 		if not _is_guest() and ElevatorRooms.has(room):
-			_left_room[player_id] = [room, now, ElevatorCar.ways(farm.elevator_state, room, GameClock.elapsed_days)]
+			var doors: Array[Dictionary] = _open_doors(room)
+			var heard: Array = _left_room.get(player_id, [])
+			# The gate may have shut while their word was on its way.
+			if not heard.is_empty() and heard[0] == room and now - int(heard[1]) <= 2 * STILL_MS:
+				doors.append_array(heard[2])
+			_left_room[player_id] = [room, now, doors, spot(in_area[player_id].pose)]
 		_move_area(player_id, "", func() -> void: in_area.erase(player_id))
 		_release_bench(player_id)
 		_heard_at.erase(player_id)
@@ -1021,6 +1026,9 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		return
 	WalkAreaXp.walked(farm, player_id, area, at, not is_in_area(player_id, area_id), now)
 	enter_area(player_id, area_id, pose.slice(0, 5))
+	if ElevatorRooms.has(area_id):
+		# Walk messages can get lost, the one that says they left too.
+		_left_room[player_id] = [area_id, now, _open_doors(area_id), at]
 	_area_at[player_id] = now
 	_heard_at[player_id] = now
 
@@ -1054,19 +1062,35 @@ func _area_entries() -> Dictionary:
 	}
 
 
+## Host: the ways out of an elevator room. A guest's clock may run a little ahead, so a car that is
+## about to arrive counts as there.
+func _open_doors(room: String) -> Array[Dictionary]:
+	var now: float = GameClock.elapsed_days
+	var doors: Array[Dictionary] = ElevatorCar.ways(farm.elevator_state, room, now)
+	for way: Dictionary in ElevatorCar.ways(farm.elevator_state, room, now + GameClock.MAX_AHEAD_DAYS):
+		if way not in doors:
+			doors.append(way)
+	return doors
+
+
 ## A walker can be between scenes when the car leaves. Honor the door they stepped through.
 func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int) -> bool:
 	if farm.place_of(player_id) != VallesDepth.ZONE or farm.depth_of(player_id) != 0:
 		return false
 	var from: String = _area_of(player_id)
 	var left: Array = _left_room.get(player_id, [])
-	var ways: Array
+	var ways: Array[Dictionary] = []
 	if from != "":
 		ways = ElevatorCar.ways(farm.elevator_state, from, GameClock.elapsed_days)
-	elif not left.is_empty() and now - int(left[1]) <= ARRIVAL_MS:
-		ways = left[2]
-	elif area.id == ElevatorRooms.LOBBY_ID and rovers != null and ElevatorDoor.near_hub(rovers.place(GameState.TUNNEL_ROVER).origin):
-		ways = ElevatorCar.ways(farm.elevator_state, VallesDepth.ZONE, GameClock.elapsed_days)
+	if not left.is_empty() and now - int(left[1]) <= ARRIVAL_MS:
+		ways.append_array(left[2])
+		# Their screen could not open the next room, so they are still where they were. In the lobby
+		# only by the gate: its other way out is the canyon.
+		if from == "" and left[0] == area.id and at.distance_to(left[3]) <= AREA_ENTRY_M \
+				and (area.id != ElevatorRooms.LOBBY_ID or at.distance_to(area.cell_to_world(ElevatorRooms.gate_cell(area.id))) <= AREA_ENTRY_M):
+			return true
+	if from == "" and area.id == ElevatorRooms.LOBBY_ID and rovers != null and ElevatorDoor.near_hub(rovers.place(GameState.TUNNEL_ROVER).origin):
+		ways.append_array(ElevatorCar.ways(farm.elevator_state, VallesDepth.ZONE, GameClock.elapsed_days))
 	for way: Dictionary in ways:
 		if way.to_area == area.id and at.distance_to(area.cell_to_world(way.to_cell)) <= AREA_ENTRY_M:
 			return true

@@ -218,9 +218,18 @@ func test_save_halfway_and_call_the_empty_car_after_loading() -> String:
 		scene.scene_file_path = WalkAreaScene.SCENE_PATH
 		tree.root.add_child(scene)
 		tree.current_scene = scene
+		# The same between two rooms, while the screen is still the car's.
+		var shown: String = WalkAreaScene.area_id
+		WalkAreaScene.area_id = CAR
+		CoopWalkers.leave_area(HOST)
+		var between: String = SaveGame.snapshot().scene
+		WalkAreaScene.area_id = shown
+		_by_control(false, "")
 		var saved: Dictionary = SaveGame.snapshot()
 		tree.current_scene = previous
 		scene.free()
+		if between != SceneSwitcher.VALLES_SCENE:
+			return "A save between two rooms opened " + between
 		var problem: String = SaveGame.restore(bytes_to_var(var_to_bytes(saved)))
 		if problem != "" or SaveGame.open_scene != SceneSwitcher.VALLES_SCENE or not CoopWalkers.area_poses(CAR).is_empty():
 			return "The ride should open empty in the canyon. " + problem
@@ -272,7 +281,7 @@ func _ride_in_scene(scene: WalkAreaScene) -> String:
 		return "The lever page should close at departure."
 	scene.refresh()
 	scene.use_stairs("out")
-	if room.car.opened != 0.0 or room.lever.notched != 5.0 or not paths.is_empty() or scene._hint.text != "The car has gone.":
+	if room.car.opened != 0.0 or room.lever.notched != 5.0 or not paths.is_empty() or scene._hint.text != "The car is still moving.":
 		return "The gate and exit must be shut from the first tick."
 	GameClock.elapsed_days += 27.96 * MINUTE
 	scene.refresh()
@@ -296,6 +305,14 @@ func _ride_in_scene(scene: WalkAreaScene) -> String:
 			strikes += 1
 	if strikes != 5 or raised != 6 or room.bell.lifted != 0.0 or not GameState.elevator_state.seen.is_empty():
 		return "Expected five strikes, six swings and no mark, got %d and %d." % [strikes, raised]
+	# A guest's clock may step back a little: the same arrival rings once.
+	scene._toast("quiet")
+	GameClock.elapsed_days -= MINUTE
+	scene.refresh()
+	GameClock.elapsed_days += MINUTE
+	scene.refresh()
+	if scene._hint.text != "quiet":
+		return "The same arrival rang twice."
 	scene.walker.position = scene.area.cell_to_world(Vector2i(2, 1))
 	scene.use_nearest()
 	if paths != [WalkAreaScene.SCENE_PATH] or WalkAreaScene.area_id != "elevator_f5" or WalkAreaScene.arrive_cell != Vector2i(4, 2):
