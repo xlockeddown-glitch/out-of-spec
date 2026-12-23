@@ -237,8 +237,6 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 	if action == &"hut_leave":
 		return ""
 	# A second press before the answer must not act twice.
-	if action in [&"elevator_read", &"elevator_answer"] and _waiting:
-		return WAITING_TEXT
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
 		return WAITING_TEXT
 	return ""
@@ -329,8 +327,6 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			return "Too far."
 	if reason == "" and _walkers().is_out(player_id) and not action in CoopWalkers.ON_FOOT:
 		reason = on_foot_line(action, arguments, player_id)
-	if reason == "" and action in [&"elevator_read", &"elevator_answer"] and not ElevatorRooms.has(_walkers()._area_of(player_id)):
-		reason = "You are not in an elevator room."
 	if reason == "" and action in [&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge"] and not _farm().fuel_actor_near(player_id, str(arguments[0])):
 		reason = "Stand on foot beside the rover."
 	if reason == "" and action == &"buy_fuel_can" and not _farm().fuel_at_bram_bay(player_id):
@@ -613,7 +609,8 @@ func problem(action: StringName, arguments: Array) -> String:
 	if given != expected.size():
 		return "'%s' takes %d arguments, not %d." % [action, expected.size(), arguments.size()]
 	for i: int in expected.size():
-		if typeof(arguments[i]) != expected[i]["type"]:
+		# An argument declared Variant takes any type: the command itself looks at it.
+		if not expected[i]["usage"] & PROPERTY_USAGE_NIL_IS_VARIANT and typeof(arguments[i]) != expected[i]["type"]:
 			return "'%s' has a bad %s." % [action, expected[i]["name"]]
 	return ""
 

@@ -1,114 +1,178 @@
 class_name ElevatorSheet
 extends RefCounted
-## Host rules for the pressure readings and the commissioning card.
+## Host rules for reading the air at a port or gauge and for the answers at the commissioning
+## card (slice 533). Every reply is { ok, line }. A reading adds its row as a copy, and an answer
+## that cost an hour says so with `cost`. The free refusals come first, in the same order for all.
 
-const NO_ROOM: String = "You are not in an elevator room."
-const RUNNING: String = "The elevator has not started yet."
-const TOO_FAR: String = "Stand by the station first."
+const HOUR: float = 1.0 / 24.0
+const MOST_M: int = 9999
+## Slips that are about how the air was read, not about the answer: they cost nothing.
+const HOW: Array[String] = ["room", "late", "missing", "unmatched"]
 
 
+static func line(key: String) -> String:
+	return ElevatorRooms.word("reading/" + key)
+
+
+static func _no(why: String) -> Dictionary:
+	return { "ok": false, "line": why }
+
+
+## Which barometer is at hand. Friends share the first one wherever they are. The second one is
+## still in the drum house (slice 535 changes only this).
 static func has_meter(_state: Dictionary, _who: String, _place: String, meter: String) -> bool:
 	return meter == ElevatorCase.FIRST
 
 
-static func read(farm: Node, who: String, meter: String, port: bool) -> Variant:
+static func filed(state: Dictionary) -> bool:
+	return ElevatorCase.ORDER.find(state.stage) >= ElevatorCase.ORDER.find("measured")
+
+
+## Whether `who` stands at `station` of the room they are in.
+static func _near(farm: Node, who: String, room: String, station: String) -> bool:
+	var walkers: Node = farm._walkers()
+	var target: Vector3 = WalkArea.get_area(room).cell_to_world(ElevatorRooms.CELLS[room][station])
+	return walkers.spot(walkers.in_area[who].pose).distance_to(target) <= WalkArea.REACH_M
+
+
+static func _who_problem(farm: Node, who: String) -> String:
 	if FarmCommands.guest:
 		return ElevatorCar.line("not_host")
-	var walkers: Node = farm._walkers()
-	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present() or walkers.is_riding(who):
+	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present() or farm._walkers().is_riding(who):
 		return ElevatorCar.line("players_only")
-	var room: String = walkers._area_of(who)
-	if not ElevatorRooms.has(room):
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/wrong_room", NO_ROOM))
+	return "" if ElevatorRooms.has(farm._walkers()._area_of(who)) else line("wrong_room")
+
+
+static func _read_problem(farm: Node, who: String, meter: String, port: bool) -> String:
+	var why: String = _who_problem(farm, who)
+	if why != "":
+		return why
 	var state: Dictionary = farm.elevator_state
+	var room: String = farm._walkers()._area_of(who)
 	if room == ElevatorRooms.CAR_ID and ElevatorCar.moving(state.car, GameClock.elapsed_days):
 		return ElevatorCar.line("moving")
 	var station: String = "port" if port else "gauge"
-	var entry: Dictionary = walkers.in_area[who]
-	var target: Vector3 = WalkArea.get_area(room).cell_to_world(ElevatorRooms.CELLS[room][station])
-	if walkers.spot(entry.pose).distance_to(target) > WalkArea.REACH_M:
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/too_far", TOO_FAR))
+	if not (ElevatorRooms.CELLS[room] as Dictionary).has(station):
+		return line("no_gauge")
+	if not _near(farm, who, room, station):
+		return line("near_" + station)
 	if not ElevatorCar.runs(state):
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/running", RUNNING))
+		return ElevatorRoom.say(station)
 	if meter not in ElevatorCase.METERS:
-		return "There is no such barometer."
-	if not has_meter(state, who, ElevatorRooms.place_of_id(room), meter):
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/second", "The second barometer is still in the drum house."))
-	var place: String = ElevatorCar.stands_at(state.car, GameClock.elapsed_days) if room == ElevatorRooms.CAR_ID else ElevatorRooms.place_of_id(room)
-	if not port:
-		if place in [ElevatorCase.LOBBY, ElevatorRooms.CAR]:
-			return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/no_gauge", "There is no wall gauge here."))
-		if place == ElevatorCase.TOP and not ElevatorCar.counted(state):
-			return ElevatorCar.line("locked")
+		return line("no_meter")
+	var place: String = _place_of(state, room)
+	if not has_meter(state, who, place, meter):
+		return line("second")
+	# A save with a reading from up there before the count would be turned away.
+	if place == ElevatorCase.TOP and not ElevatorCar.counted(state):
+		return line("top")
+	return ""
+
+
+## The room's own place; in the car, the floor it stands at.
+static func _place_of(state: Dictionary, room: String) -> String:
+	if room == ElevatorRooms.CAR_ID:
+		return ElevatorCar.stands_at(state.car, GameClock.elapsed_days)
+	return ElevatorRooms.place_of_id(room)
+
+
+static func read(farm: Node, who: String, meter: String, port: bool) -> Dictionary:
+	var why: String = _read_problem(farm, who, meter, port)
+	if why != "":
+		return _no(why)
+	var state: Dictionary = farm.elevator_state
+	var place: String = _place_of(state, farm._walkers()._area_of(who))
 	var minute: int = ElevatorCase.minute_at(GameClock.elapsed_days)
 	for old: Dictionary in state.readings:
 		if old.place == place and old.meter == meter and old.port == port and old.at == minute:
-			return old.duplicate(true)
-	var row: Dictionary = {"place": place, "meter": meter, "port": port,
-		"pa": ElevatorCase.read_pa(int(farm.world_seed), place, meter, port, minute, int(state.front_from)),
-		"at": minute, "by": who}
+			return { "ok": true, "line": "", "row": old.duplicate(true) }
+	var row: Dictionary = { "place": place, "meter": meter, "port": port,
+		"pa": ElevatorCase.read_pa(farm.world_seed, place, meter, port, minute, state.front_from),
+		"at": minute, "by": who }
 	ElevatorCase.add_reading(state.readings, row)
 	farm.elevator_changed.emit()
-	return row.duplicate(true)
+	return { "ok": true, "line": "", "row": row.duplicate(true) }
 
 
-static func answer(farm: Node, who: String, what: String, values: Variant) -> Variant:
-	if FarmCommands.guest:
-		return ElevatorCar.line("not_host")
-	var walkers: Node = farm._walkers()
-	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present() or walkers.is_riding(who):
-		return ElevatorCar.line("players_only")
-	if walkers._area_of(who) != ElevatorRooms.LOBBY_ID:
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/wrong_room", NO_ROOM))
-	var entry: Dictionary = walkers.in_area[who]
-	var target: Vector3 = WalkArea.get_area(ElevatorRooms.LOBBY_ID).cell_to_world(ElevatorRooms.CELLS[ElevatorRooms.LOBBY_ID].card)
-	if walkers.spot(entry.pose).distance_to(target) > WalkArea.REACH_M:
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/too_far", TOO_FAR))
-	if what not in ["order", "sheet"]:
-		if what in ["swap", "left", "stop"]:
-			return str(DataManager.get_value(ElevatorCase.TABLE, "site/answer/not_yet", "Not yet."))
-		return "The card is not asking for that."
-	var stage: String = str(farm.elevator_state.stage)
-	if stage in ["measured", "agreed", "counted", "top"]:
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/answer/filed", "Filed already."))
-	if (what == "order" and stage != "running") or (what == "sheet" and stage != "ordered"):
-		return str(DataManager.get_value(ElevatorCase.TABLE, "site/reading/running", RUNNING))
-	if what == "order":
-		if not values is Array or (values as Array).size() != ElevatorCase.FLOORS.size():
-			return "Write each floor once."
-		for place: String in ElevatorCase.FLOORS:
-			if (values as Array).count(place) != 1:
-				return "Write each floor once."
-		for value: Variant in values:
-			if typeof(value) != TYPE_STRING or value not in ElevatorCase.FLOORS:
-				return "Write each floor once."
-	else:
-		if not values is Dictionary or (values as Dictionary).size() != ElevatorCase.FLOORS.size() or not (values as Dictionary).has_all(ElevatorCase.FLOORS):
-			return "Write one height for each floor."
-		for place: String in ElevatorCase.FLOORS:
-			var value: Variant = values[place]
-			if typeof(value) != TYPE_INT or value < 0 or value > 9999:
-				return "Use whole numbers from 0 to 9\u202f999."
-	if GameClock.waits_within(1.0 / 24.0):
-		return GameState.NO_TIME_TONIGHT
-	var slip: Dictionary = {}
-	if what == "order":
-		slip = ElevatorCase.order_slip(farm.elevator_state.readings, values)
-	else:
-		slip = ElevatorCase.sheet_slip(farm.elevator_state, values)
-	if not slip.is_empty() and slip.slip in ["room", "late", "missing", "unmatched"]:
-		return ElevatorCase.hint(what, slip)
-	if slip.is_empty():
-		if what == "order":
-			farm.elevator_state.stage = "ordered"
-		else:
-			farm.elevator_state.sheet = values.duplicate(true)
-			farm.elevator_state.front_from = -1
-			farm.elevator_state.stage = "measured"
-			# Slice 535 sets matched before this card can be filed in play.
+## Why an answer is not even looked at, or "". `values` may be anything a guest can send.
+static func _answer_problem(farm: Node, who: String, what: String, values: Variant) -> String:
+	var why: String = _who_problem(farm, who)
+	if why != "":
+		return why
+	if farm._walkers()._area_of(who) != ElevatorRooms.LOBBY_ID or not _near(farm, who, ElevatorRooms.LOBBY_ID, "card"):
+		return line("card_only")
+	var state: Dictionary = farm.elevator_state
+	if not ElevatorCar.runs(state):
+		return ElevatorRoom.say("card")
+	match what:
+		"order":
+			if state.stage != "running":
+				return line("filed")
+			return "" if order_ok(values) else line("bad_order")
+		"sheet":
+			if state.stage != "ordered":
+				return line("order_first" if state.stage == "running" else "filed")
+			return "" if sheet_ok(values) else line("bad_sheet")
+		"swap":  # Slice 536.
+			return line("not_yet")
+		"left":  # Slice 537.
+			return line("not_yet")
+		"stop":  # Slice 537.
+			return line("not_yet")
+	return line("no_answer")
+
+
+## Exactly the five floors, each once. Types first: comparing a stranger's value may fail.
+static func order_ok(values: Variant) -> bool:
+	if not values is Array or (values as Array).size() != ElevatorCase.FLOORS.size():
+		return false
+	var seen: Array[String] = []
+	for value: Variant in values:
+		if typeof(value) != TYPE_STRING or value not in ElevatorCase.FLOORS or value in seen:
+			return false
+		seen.append(value)
+	return true
+
+
+## Exactly the five floors, each with a whole number of meters.
+static func sheet_ok(values: Variant) -> bool:
+	if not values is Dictionary or (values as Dictionary).size() != ElevatorCase.FLOORS.size():
+		return false
+	for key: Variant in values:
+		if typeof(key) != TYPE_STRING or key not in ElevatorCase.FLOORS:
+			return false
+		if typeof(values[key]) != TYPE_INT or values[key] < 0 or values[key] > MOST_M:
+			return false
+	return true
+
+
+static func answer(farm: Node, who: String, what: String, values: Variant) -> Dictionary:
+	var why: String = _answer_problem(farm, who, what, values)
+	if why != "":
+		return _no(why)
+	# Before the judging, right and wrong alike: a full evening gives nothing away.
+	if GameClock.waits_within(HOUR):
+		return _no(GameState.NO_TIME_TONIGHT)
+	var state: Dictionary = farm.elevator_state
+	var slip: Dictionary = ElevatorCase.order_slip(state.readings, values) if what == "order" else ElevatorCase.sheet_slip(state, values)
+	if not slip.is_empty():
+		var said: Dictionary = _no(ElevatorCase.hint(what, slip))
+		if slip.slip in HOW:
+			return said
+		state.miss = mini(int(state.miss) + 1, ElevatorCase.MAX_MISS)
 		farm.elevator_changed.emit()
-		return "Filed."
-	farm.elevator_state.miss = mini(ElevatorCase.MAX_MISS, farm.elevator_state.miss + 1)
+		GameClock.advance(HOUR)
+		said["cost"] = true
+		return said
+	if what == "order":
+		state.stage = "ordered"
+	else:
+		# In play nobody gets here before slice 535: only that one sets `matched`.
+		var sheet: Dictionary = {}
+		for place: String in ElevatorCase.FLOORS:
+			sheet[place] = int(values[place])
+		state.sheet = sheet
+		state.front_from = -1
+		state.stage = "measured"
 	farm.elevator_changed.emit()
-	GameClock.advance(1.0 / 24.0)
-	return ElevatorCase.hint(what, slip)
+	return { "ok": true, "line": line("order_right" if what == "order" else "sheet_right") }

@@ -1403,7 +1403,10 @@ func _update_elevator(delta: float) -> void:
 
 func _use_elevator(station: String) -> void:
 	if station in ["port", "gauge"] and ElevatorCar.runs(GameState.elevator_state):
-		ElevatorPortUI.open_for(self, station == "port")
+		if area.id == ElevatorRooms.CAR_ID and ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
+			_toast(ElevatorCar.line("moving"))
+		else:
+			ElevatorPortUI.open_for(self, station == "port")
 	elif station == "card" and ElevatorCar.runs(GameState.elevator_state):
 		ElevatorSheetUI.open_for(self)
 	elif not ElevatorCar.runs(GameState.elevator_state) or station not in ["gate", "call", "lever"]:

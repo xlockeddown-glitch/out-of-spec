@@ -19589,11 +19589,11 @@ func elevator_go(place: String, player_id: String = HOST_PLAYER_ID) -> Dictionar
 	return ElevatorCar.start(self, player_id, place, false)
 
 
-func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID) -> Variant:
+func elevator_read(meter: String, port: bool, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorSheet.read(self, player_id, meter, port)
 
 
-func elevator_answer(what: String, values: Variant, player_id: String = HOST_PLAYER_ID) -> Variant:
+func elevator_answer(what: String, values: Variant, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorSheet.answer(self, player_id, what, values)
 
 

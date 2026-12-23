@@ -1,175 +1,184 @@
 class_name ElevatorPortUI
-extends CanvasLayer
-## A readable, shared notebook for the brass ports and wall gauges.
+extends ElevatorPage
+## Reading a weather port or a wall gauge (slice 533): a large dial, and everybody's newest
+## readings under it. The room's own camera is too far away to read a dial.
+
+const ROWS: int = 8
 
 var port: bool = true
-var _blocked_before: bool
-var _focus_before: Control
-var _busy: bool = false
-var _dial: Control
-var _reading: Label
-var _rows: RichTextLabel
-var _message: Label
-var _read_button: Button
-var _sheet_button: Button
+var _dial := Dial.new()
+var _number: Label
+var _where: Label
+var _kind: Label
+var _cells: Array[Label] = []
+var _empty: Label
+## How many pages of readings back the list is.
+var _back: int = 0
+## The host's reply can come before the readings do.
+var _mine: Dictionary = {}
 
 
-static func open_for(scene: WalkAreaScene, outside: bool) -> void:
-	if not QuestsUI.other_panel_open(scene.get_tree()):
-		var page := ElevatorPortUI.new()
-		page.port = outside
-		scene.add_child(page)
-
-
-func _ready() -> void:
-	layer = 90
-	_blocked_before = RoverController.input_blocked
-	RoverController.input_blocked = true
-	_focus_before = get_viewport().gui_get_focus_owner()
-	var shade := ColorRect.new()
-	shade.color = QuietUI.SHADE
-	shade.theme = ScopeTheme.theme()
-	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color("#243337"), ScopeTheme.ENAMEL_LIP, 3, 14, 18))
-	panel.custom_minimum_size = Vector2(720, 0)
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 8)
-	panel.add_child(column)
-	column.add_child(PlanBoardUI._label(_word("title"), ScopeTheme.INK, 32))
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override(&"separation", 18)
-	column.add_child(body)
-	_dial = Control.new()
-	_dial.custom_minimum_size = Vector2(220, 220)
-	_dial.draw.connect(_draw_dial)
-	body.add_child(_dial)
-	var details := VBoxContainer.new()
-	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(details)
-	_reading = PlanBoardUI._label("", ScopeTheme.INK, 28)
-	details.add_child(_reading)
-	_rows = RichTextLabel.new()
-	_rows.bbcode_enabled = false
-	_rows.fit_content = true
-	_rows.scroll_active = true
-	_rows.custom_minimum_size.y = 210
-	_rows.add_theme_font_size_override(&"normal_font_size", 18)
-	details.add_child(_rows)
-	var note := PlanBoardUI._label(_word("stairs"), ScopeTheme.AMBER, 20)
-	details.add_child(note)
-	_message = PlanBoardUI._label("", ScopeTheme.AMBER, 20)
-	column.add_child(_message)
-	var footer := HBoxContainer.new()
-	column.add_child(footer)
-	_read_button = PlanBoardUI._button(_word("read"))
-	PadPlace.tag(_read_button, "read", true)
-	_read_button.pressed.connect(_ask)
-	footer.add_child(_read_button)
-	_sheet_button = PlanBoardUI._button(_word("sheet"))
-	PadPlace.tag(_sheet_button, "sheet")
-	_sheet_button.pressed.connect(_open_sheet)
-	footer.add_child(_sheet_button)
-	var close := PlanBoardUI._button(ElevatorCar.line("close"))
-	PadPlace.tag(close, "close")
-	close.pressed.connect(queue_free)
-	footer.add_child(close)
-	_sheet_button.disabled = ElevatorRooms.place_of_id(WalkAreaScene.area_id) != ElevatorRooms.LOBBY_ID
-	if _sheet_button.disabled:
-		_sheet_button.text = _word("where")
-	GameState.elevator_changed.connect(_changed)
-	_changed()
-	_read_button.grab_focus()
-
-
-func _exit_tree() -> void:
-	if GameState.elevator_changed.is_connected(_changed):
-		GameState.elevator_changed.disconnect(_changed)
-	RoverController.input_blocked = _blocked_before
-	if is_instance_valid(_focus_before) and _focus_before.is_inside_tree() and _focus_before.is_visible_in_tree():
-		_focus_before.grab_focus()
-
-
-func _word(key: String) -> String:
-	return str(DataManager.get_value(ElevatorCase.TABLE, "site/pages/" + key, key))
-
-
-func _changed() -> void:
-	if ElevatorRooms.place_of_id(WalkAreaScene.area_id) == ElevatorRooms.CAR and ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
-		queue_free()
+static func open_for(from: WalkAreaScene, at_port: bool) -> void:
+	if QuestsUI.other_panel_open(from.get_tree()):
 		return
-	var rows: Array = GameState.elevator_state.readings.duplicate(true)
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.at) > int(b.at))
-	var text := ""
-	for row: Dictionary in rows:
-		var day: int = floori(float(row.at) / 1440.0) + 1
-		var hour: int = (int(row.at) % 1440) / 60 + 6
-		text += "%s   DAY %s %02d:%02d   %s Pa   %s   %s\n" % [
-			DataManager.get_value(ElevatorCase.TABLE, "names/" + str(row.place), row.place),
-			SP811.integer(day), hour % 24, int(row.at) % 60, SP811.integer(row.pa),
-			_word("outside") if row.port else _word("room"), str(row.by)]
-	_rows.text = text
-	_read_button.disabled = _busy
-	PadPlace.off_grey(self, _read_button)
-	var at_card: bool = ElevatorRooms.place_of_id(WalkAreaScene.area_id) == ElevatorCase.LOBBY
-	_sheet_button.text = _word("sheet") if at_card else _word("where")
-	_sheet_button.disabled = _busy or not at_card
-	_reading.text = "70 000 Pa" if not port else "— Pa"
-	_dial.queue_redraw()
+	var page := ElevatorPortUI.new()
+	page.scene = from
+	page.port = at_port
+	from.add_child(page)
 
 
-func _draw_dial() -> void:
-	var center: Vector2 = _dial.size / 2.0
-	_dial.draw_arc(center, 86.0, PI, TAU, 48, Color("#d8a540"), 8.0, true)
-	_dial.draw_circle(center, 72.0, Color("#fff0ce"))
-	_dial.draw_string(ThemeDB.fallback_font, center + Vector2(-53, 8), "70 kPa" if not port else "PORT", HORIZONTAL_ALIGNMENT_CENTER, 106.0, 20, Color("#243337"))
-	var angle: float = PI + (0.98 if not port else 0.82) * PI
-	var tip: Vector2 = center + Vector2(cos(angle), sin(angle)) * 60.0
-	_dial.draw_line(center, tip, Color("#c0503f"), 5.0, true)
-	_dial.draw_circle(center, 7.0, Color("#c0503f"))
+func _wide() -> float:
+	return 1000.0
 
 
-func _ask() -> void:
-	if _busy:
+func _build(column: VBoxContainer) -> void:
+	_title.text = line("port_title" if port else "gauge_title")
+	var top: HBoxContainer = _row(column, 24)
+	_dial.custom_minimum_size = Vector2(380, 250)
+	top.add_child(_dial)
+	var beside := VBoxContainer.new()
+	beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	beside.alignment = BoxContainer.ALIGNMENT_CENTER
+	beside.add_theme_constant_override(&"separation", 8)
+	top.add_child(beside)
+	_number = _text(beside, "", 48)
+	_where = _text(beside, "", BODY)
+	_kind = _text(beside, "", SMALL, ScopeTheme.INK_MUTED)
+	_button(beside, "read", line("read"), _read)
+	_button(beside, "sheet", line("sheet"), _open_sheet)
+	_text(column, line("stairs"), SMALL, ScopeTheme.INK_MUTED)
+	_empty = _text(column, line("none_yet"), SMALL)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override(&"h_separation", 18)
+	grid.add_theme_constant_override(&"v_separation", 2)
+	column.add_child(grid)
+	for i: int in ROWS * grid.columns:
+		var cell: Label = _text(grid, "")
+		cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cell.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		cell.custom_minimum_size.y = 24
+		_cells.append(cell)
+	_button(column, "older", line("older"), _older)
+	(func() -> void: if is_inside_tree(): _harmless().grab_focus()).call_deferred()
+
+
+func _harmless() -> Button:
+	return _buttons["read"]
+
+
+func _here() -> String:
+	if _in_car():
+		return ElevatorCar.stands_at(GameState.elevator_state.car, GameClock.elapsed_days)
+	return ElevatorRooms.place_of_id(scene.area.id)
+
+
+## The newest reading of this very dial, whoever took it, or {}. A copy.
+func _shown() -> Dictionary:
+	var here: String = _here()
+	var found: Dictionary = _mine if _mine.get("place", "") == here else {}
+	for row: Dictionary in GameState.elevator_state.readings:
+		if row.place == here and row.port == port and (found.is_empty() or row.at >= found.at):
+			found = row
+	return found.duplicate(true)
+
+
+## Everybody's readings, newest first, as copies.
+static func newest(readings: Array) -> Array:
+	var rows: Array = readings.duplicate(true)
+	rows.reverse()  # In the order they were taken, so of one minute the last comes first.
+	return rows
+
+
+func _refresh() -> void:
+	var row: Dictionary = _shown()
+	_dial.show_pa(int(row.get("pa", -1)))
+	_number.text = line("no_number") if row.is_empty() else pa_text(row.pa)
+	_where.text = floor_name(_here()) if row.is_empty() else "%s, %s" % [floor_name(row.place), when_text(row.at)]
+	_kind.text = line("port_kind" if port else "gauge_kind")
+	var rows: Array = newest(GameState.elevator_state.readings)
+	if _back * ROWS >= rows.size():
+		_back = 0
+	_empty.visible = rows.is_empty()
+	for i: int in ROWS:
+		var at: int = _back * ROWS + i
+		var said: Array = ["", "", "", "", ""]
+		if at < rows.size():
+			var one: Dictionary = rows[at]
+			said = [floor_name(one.place), when_text(one.at), pa_text(one.pa), line("outside" if one.port else "room"),
+				CoopUI.player_name(one.by)]
+		for k: int in said.size():
+			_cells[i * said.size() + k].text = said[k]
+	_enable("read", true)
+	_enable("sheet", true)
+	_buttons["older"].visible = rows.size() > ROWS
+	_enable("older", true)
+
+
+## Goes back a page, and after the last one to the newest again.
+func _older() -> void:
+	_back += 1
+	_refresh()
+
+
+func _read() -> void:
+	if _busy or is_queued_for_deletion():
 		return
 	_busy = true
-	_message.text = _word("waiting")
-	_changed()
-	var answer: Variant = await FarmCommands.request(&"elevator_read", ["first", port])
-	if not is_inside_tree():
+	_refresh()
+	var answer: Variant = await FarmCommands.request(&"elevator_read", [ElevatorCase.FIRST, port])
+	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
-	var focus_before: Control = get_viewport().gui_get_focus_owner()
-	if answer is Dictionary and answer.has("pa"):
-		var row: Dictionary = answer.duplicate(true)
-		_reading.text = "%s Pa" % SP811.integer(row.pa)
-		_message.text = ""
+	if answer is Dictionary and answer.get("ok", false):
+		_mine = (answer.row as Dictionary).duplicate(true)
+		_back = 0
+		_say("")
 	else:
-		_message.text = str(answer)
-	_changed()
-	if is_instance_valid(focus_before) and focus_before.is_inside_tree() and focus_before.is_visible_in_tree():
-		focus_before.grab_focus()
-	_dial.queue_redraw()
+		_say(WellUI.said_by(answer))
+	_refresh()
+	_settle()
 
 
 func _open_sheet() -> void:
-	var scene: WalkAreaScene = get_parent() as WalkAreaScene
-	if scene != null:
-		queue_free()
-		ElevatorSheetUI.open_for(scene)
+	if _busy or is_queued_for_deletion():
+		return
+	var to: WalkAreaScene = scene
+	get_parent().remove_child(self)
+	queue_free()
+	ElevatorSheetUI.open_for(to, false)
 
 
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
-		queue_free()
+## Thin air reaches from 0 to 1200 Pa on it; the air in the rooms drives the needle hard over.
+class Dial extends Control:
+	const MOST: float = 1200.0
+	const SWING: float = 2.1  # rad to each side of straight up.
+	var pa: int = -1
 
+	func show_pa(value: int) -> void:
+		pa = value
+		queue_redraw()
 
-func _unhandled_input(_event: InputEvent) -> void:
-	get_viewport().set_input_as_handled()
+	## The needle's angle from straight up, rad.
+	func turn() -> float:
+		return lerpf(-SWING, SWING, clampf(maxi(pa, 0) / MOST, 0.0, 1.0))
+
+	func _draw() -> void:
+		var middle := Vector2(size.x / 2.0, size.y / 2.0 + 6.0)
+		var radius: float = minf(size.x, size.y) / 2.0 - 8.0
+		var ink: Color = ScopeTheme.CARD_INK
+		draw_circle(middle, radius + 6.0, ScopeTheme.GOLD)
+		draw_circle(middle, radius, QuietUI.PAPER)
+		var font: Font = get_theme_default_font()
+		for mark: int in 13:
+			var out: Vector2 = Vector2.UP.rotated(lerpf(-SWING, SWING, mark / 12.0))
+			var long: bool = mark % 2 == 0
+			draw_line(middle + out * (radius - 4.0), middle + out * (radius - (16.0 if long else 10.0)), ink, 2.0)
+			if long:
+				var said: String = SP811.integer(mark * 100)
+				var box: Vector2 = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+				draw_string(font, middle + out * (radius - 34.0) + Vector2(-box.x / 2.0, box.y / 4.0), said, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+		draw_string(font, middle + Vector2(-10.0, radius * 0.62), "Pa", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
+		var tip: Vector2 = Vector2.UP.rotated(turn())
+		draw_line(middle - tip * 16.0, middle + tip * (radius - 20.0), ScopeTheme.CARD_ALERT, 4.0, true)
+		draw_circle(middle, 8.0, ink)
