@@ -72,6 +72,15 @@ const RIB_LINES: Array[Array] = [[22.0, 48.0], [76.0, 100.0]]
 const STEPS_TO: Array[Vector2] = [Vector2(-2.6, 11.4), Vector2(-9.2, 8.0), Vector2(-12.2, 3.6), Vector2(9.6, 7.4), Vector2(0.5, -12.4), Vector2(4.4, 9.8), Vector2(-12.4, -3.4),
 	Vector2(7.4, -8.8), Vector2(4.2, -11.4), Vector2(-3.2, -11.0)]
 
+## How far the modelled pebbles and tufts reach from their middle.
+const PEBBLES_M: float = 0.5
+const TUFT_M: float = 0.4
+## How far each place reaches; the others get 2 m.
+const PLACE_M: Dictionary[String, float] = {"Bench": 2.9, "Junk": 3.5, "FieldHouse": 3.7, "Goat": 2.9}
+## The shuttle's console and the notice board, where the hub sets them.
+const CONSOLE_AT := Vector2(20.4, -3.4)
+const NOTICES_AT := Vector2(13.6, 4.6)
+
 var window := FieldHouse.new()
 ## What stands in many places: the name of its node, and where.
 var crowds: Dictionary[String, Array] = {}
@@ -306,8 +315,10 @@ func _ground() -> void:
 
 
 ## The modelled floor: slabs with raised edges, stepping stones, small craters, pebbles and tufts. Nothing
-## that lies where people walk is higher than 5 cm.
+## that lies where people walk is higher than 5 cm. The loose pieces keep off what stands in the way: one that
+## would lie there is left out, and the rest stay where they are.
 func _paving(found: Dictionary) -> void:
+	var kept: Array[Vector3] = _keep_off()
 	TadahArt.hang(found, "road", self)
 	TadahArt.hang(found, "plaza", self)
 	var ways: Array[Transform3D] = []
@@ -326,24 +337,32 @@ func _paving(found: Dictionary) -> void:
 	var pits: Array[Transform3D] = []
 	for pit: Vector3 in PITS:
 		var inside: bool = Vector2(pit.x, pit.y).length() < WALL_M
-		pits.append(_stand(Vector2(pit.x, pit.y), pit.x * 40.0, Vector3(pit.z * 1.1, 1.0 if inside else pit.z * 1.6, pit.z * 1.1)))
+		if _is_clear(Vector2(pit.x, pit.y), pit.z * 1.1, kept):
+			pits.append(_stand(Vector2(pit.x, pit.y), pit.x * 40.0, Vector3(pit.z * 1.1, 1.0 if inside else pit.z * 1.6, pit.z * 1.1)))
 	for i: int in 26:  # small ones, by themselves and in twos
 		var at: Vector2 = Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(19.6, 33.0)
 		if _is_free(at):
 			var wide: float = rng.randf_range(0.35, 0.9)
-			pits.append(_stand(at, i * 50.0, Vector3(wide, 1.0, wide)))
+			if _is_clear(at, wide, kept):
+				pits.append(_stand(at, i * 50.0, Vector3(wide, 1.0, wide)))
 	_many(found, "craterlet", pits)
 	var pebbles: Array[Transform3D] = []
 	var tufts: Array[Transform3D] = []
 	for i: int in 64:
 		var turn: float = rng.randf_range(0.0, TAU)
 		var near: float = rng.randf_range(5.0, 7.3) if i % 4 == 0 else rng.randf_range(10.8, 16.4)
-		pebbles.append(_stand(Vector2.from_angle(turn) * (near if i % 3 else rng.randf_range(19.5, 30.0)), rad_to_deg(turn) * 3.0, Vector3.ONE * rng.randf_range(0.7, 1.0)))
+		var at: Vector2 = Vector2.from_angle(turn) * (near if i % 3 else rng.randf_range(19.5, 30.0))
+		var size: float = rng.randf_range(0.7, 1.0)
+		if _is_clear(at, size * PEBBLES_M, kept):
+			pebbles.append(_stand(at, rad_to_deg(turn) * 3.0, Vector3.ONE * size))
 	for i: int in 58:
 		# At the foot of the wall, or out on the rim.
 		var at: Vector2 = Vector2.from_angle(TAU * i / 58.0) * (rng.randf_range(16.7, 17.2) if i % 2 else rng.randf_range(19.4, 30.0))
 		if _is_free(at):
-			tufts.append(_stand(at, rng.randf_range(0.0, 360.0), Vector3.ONE * rng.randf_range(0.7, 1.25)))
+			var tuft: float = rng.randf_range(0.0, 360.0)
+			var size: float = rng.randf_range(0.7, 1.25)
+			if _is_clear(at, size * TUFT_M, kept):
+				tufts.append(_stand(at, tuft, Vector3.ONE * size))
 	_many(found, "pebbles", pebbles)
 	_many(found, "tuft", tufts)
 
@@ -575,7 +594,7 @@ func _junk(at: Vector2) -> void:
 ## What fills the corners: parasols to sit under, crates that came with the fruit, and flags between the lamps.
 func _yard() -> void:
 	var found: Dictionary = model("yard")
-	for seat: Array in [[Vector2(5.0, -13.0), MAGENTA], [Vector2(-3.6, -12.6), MUSTARD], [Vector2(-14.6, 0.9), MAGENTA]]:
+	for seat: Array in [[Vector2(5.0, -13.0), MAGENTA], [Vector2(-2.6, -12.6), MUSTARD], [Vector2(-14.6, 0.9), MAGENTA]]:
 		var set_out: Node3D = _group("Parasol", seat[0])
 		_stop(seat[0], 0.7, 2.0)
 		if not found.is_empty():
@@ -841,6 +860,33 @@ static func _is_free(at: Vector2) -> bool:
 		if absf(angle_difference(at.angle(), deg_to_rad(gate))) < deg_to_rad(12.0):
 			return false
 	return true
+
+
+## What no pebble, small crater or tuft may touch, as circles: right, away and radius. The pad, every place and
+## house, the people and what they read, the shelf, the finds of the day, and the road as far as BIG LOUD walks.
+static func _keep_off() -> Array[Vector3]:
+	var kept: Array[Vector3] = []
+	var add := func(at: Vector2, radius: float) -> void: kept.append(Vector3(at.x, at.y, radius))
+	add.call(HullabalooHub.PAD_AT, MoonLook.CUTE_PAD_RADIUS_M + 0.3)
+	for key: String in HullabalooHub.PLACES:
+		add.call(HullabalooHub.PLACES[key], PLACE_M.get(key, 2.0))
+	for home: Array in HOMES:
+		add.call(home[0], 1.9)
+	for at: Vector2 in [HullabalooHub.FIZZ_AT, HullabalooHub.OTTO_AT, HullabalooHub.PRU_AT, HullabalooHub.ARRIVE_FLAT, HullabalooHub.BUNTING_AT,
+			HullabalooHub.READ_AT["FieldHouse"], HullabalooHub.READ_AT["Bench"], BigLoud.near_mark(), BigLoud.far_mark()]:
+		add.call(at, 0.9)
+	add.call(CONSOLE_AT, 1.3)
+	add.call(NOTICES_AT, 1.3)
+	add.call(ReturnsMountain.SHELF_AT, 1.4)
+	for stand: Vector3 in ReturnsMountain.STANDS:
+		add.call(HullabalooHub.PLACES["Junk"] + Vector2(stand.x, -stand.z), 0.8)
+	for i: int in 13:
+		add.call(BigLoud.spot_at(lerpf(BigLoud.FROM_DEG, BigLoud.TO_DEG, i / 12.0)), 2.2)
+	return kept
+
+
+static func _is_clear(at: Vector2, wide_m: float, kept: Array[Vector3]) -> bool:
+	return not kept.any(func(ring: Vector3) -> bool: return at.distance_to(Vector2(ring.x, ring.y)) < ring.z + wide_m)
 
 
 ## Three lumps that agree to be one rock.

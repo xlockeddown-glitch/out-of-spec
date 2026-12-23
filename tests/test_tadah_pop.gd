@@ -20,6 +20,11 @@ const LEAN_M: Dictionary[String, float] = {"Home": 0.6, "Gantry": 0.35, "Parasol
 const STOP_M: Dictionary[String, float] = {"Home": 1.75, "Gantry": 1.7, "Parasol": 0.7, "Crate": 0.5, "ReturnsMountain": 2.7}
 const MARK: String = "[PLACEHOLDER] "
 const MOST_SIGNS: int = 6
+## The fewest plain shapes each piece of the town is made of when it has no model.
+const LEAST_PLAIN: Dictionary[String, int] = {
+	"homes": 50, "gantry": 18, "stall": 25, "signs": 60, "yard": 30, "heap": 30, "wall": 150, "ground": 30, "rocks": 80, "house": 9}
+## The loose pieces of the modelled floor, and the fewest that must be left.
+const LEAST_LOOSE: Dictionary[String, int] = {"Pebbles": 30, "Craterlet": 25, "Tuft": 30}
 
 
 func test_the_models_are_whole_and_within_budget() -> String:
@@ -113,6 +118,101 @@ func test_a_bad_model_leaves_the_plain_shapes() -> String:
 	return why
 
 
+## A model that lacks a part brings back the plain shapes of its own piece of the town, each in its place, and
+## nobody else's. The house has none of its own: the field house is always built from plain shapes and the
+## model only goes round it, so there it is asked that the shapes stay and the model does not.
+func test_each_piece_goes_back_to_its_own_plain_shapes() -> String:
+	return _in_look(1, func() -> Array: return [_each_piece_alone()])[0]
+
+
+func _each_piece_alone() -> String:
+	var whole: Dictionary = _plain_shapes()
+	var before: String = HullabalooTown.model_path
+	HullabalooTown.model_path = "res://assets/voxels_cute/nobody_%s.glb"
+	var bare: Dictionary = _plain_shapes()
+	HullabalooTown.model_path = before
+	for title: String in HullabalooTown.MODELS:
+		if bare[title].size() < LEAST_PLAIN[title]:
+			return "Without models %s is only %d plain shapes." % [title, bare[title].size()]
+		if title == "house":
+			if whole[title] != bare[title]:
+				return "The field house should always have its own plain shapes."
+		elif not whole[title].is_empty():
+			return "With its model %s should have no plain shapes: %s." % [title, whole[title][0]]
+	for title: String in HullabalooTown.MODELS:
+		var path: String = HullabalooTown.model_path % title
+		var found: Dictionary = HullabalooTown.model(title)
+		var lacking: Dictionary = found.duplicate()
+		lacking.erase(HullabalooTown.MODELS[title][-1])
+		TadahArt._read[path] = lacking
+		var now: Dictionary = _plain_shapes()
+		TadahArt._read[path] = found
+		for other: String in HullabalooTown.MODELS:
+			if now[other] != (bare[other] if other == title else whole[other]):
+				return "Without a whole %s, %s has %d plain shapes, not its own %d." % [title, other, now[other].size(),
+						(bare[other] if other == title else whole[other]).size()]
+	return ""
+
+
+## Everyone gets the same models, so nobody may change them.
+func test_the_models_cannot_be_changed() -> String:
+	if not CuteLook.enabled():
+		return ""
+	for title: String in HullabalooTown.MODELS:
+		var found: Dictionary = HullabalooTown.model(title)
+		if not found.is_read_only():
+			return "Anyone could change %s." % title
+		for part: String in found:
+			if not (found[part] as Dictionary).is_read_only():
+				return "Anyone could change the %s of %s." % [part, title]
+	return ""
+
+
+## No pebble, small crater or tuft touches the pad, a place, a person or what they read, a find, or the road
+## as far as BIG LOUD walks. Every corner of every one is measured.
+func test_loose_pieces_keep_clear() -> String:
+	return _in_look(1, func() -> Array: return [_loose_pieces()])[0]
+
+
+func _loose_pieces() -> String:
+	var kept: Dictionary[String, Vector3] = {}  # right, away, and how far round it must be clear
+	var ring := func(title: String, at: Vector2, radius: float) -> void: kept[title] = Vector3(at.x, at.y, radius)
+	# The hub's own list: people, signs, places and where the arrivals stand. It is in the scene's directions.
+	var hub := HullabalooHub.new()
+	var spots: Dictionary[String, Vector3] = hub._spots()
+	for title: String in spots:
+		var at: Vector3 = spots[title].rotated(Vector3.UP, -deg_to_rad(HullabalooTown.TURN_DEG))
+		ring.call(title, Vector2(at.x, -at.z), 0.6)
+	hub.free()
+	for title: String in ["Pru", "Fizz", "Otto", "Board", "Console", "Bench", "FieldHouse"]:
+		if not kept.has(title):
+			return "The hub no longer says where %s is." % title
+	for title: String in HullabalooHub.PLACES:
+		ring.call("place " + title, HullabalooHub.PLACES[title], {"FieldHouse": 3.35, "Junk": 2.7, "Goat": 2.7}.get(title, 1.7))
+	for home: Array in HullabalooTown.HOMES:
+		ring.call("home " + str(home[2]), home[0], 1.75)
+	ring.call("shuttle pad", HullabalooHub.PAD_AT, MoonLook.CUTE_PAD_RADIUS_M)
+	ring.call("Brag Shelf", ReturnsMountain.SHELF_AT, ReturnsMountain.SHELF_SIZE.x * 0.5)
+	for i: int in ReturnsMountain.STANDS.size():
+		var stand: Vector3 = ReturnsMountain.STANDS[i]
+		ring.call("find %d" % (i + 1), HullabalooHub.PLACES["Junk"] + Vector2(stand.x, -stand.z), 0.58)
+	for deg: int in range(int(BigLoud.FROM_DEG), int(BigLoud.TO_DEG) + 1, 3):
+		ring.call("BIG LOUD at %d" % deg, BigLoud.spot_at(deg), 2.0)
+	var town: HullabalooTown = _town()
+	var why: String = ""
+	for title: String in LEAST_LOOSE:
+		var many: int = (town.crowds.get(title, []) as Array).size()
+		if many < LEAST_LOOSE[title]:
+			why = "Only %d %s are left." % [many, title]
+		for point: Vector3 in _points(town.get_node_or_null(title) as GeometryInstance3D):
+			for near: String in kept:
+				var gap: float = Vector2(point.x - kept[near].x, -point.z - kept[near].y).length()
+				if why == "" and gap < kept[near].z:
+					why = "%s at %.1f, %.1f lies %.2f m from the middle of %s." % [title, point.x, -point.z, gap, near]
+	town.get_parent().free()
+	return why
+
+
 ## Nothing on the road, the ways out or the rest of the floor is high enough to walk into.
 func test_the_walkways_are_flat() -> String:
 	var town: HullabalooTown = _town()
@@ -172,6 +272,38 @@ func test_the_finds_lie_in_the_open() -> String:
 	return why
 
 
+## Nor may anything else in the town: pebbles, parasols, the stall, houses, crates, signs, flags or lamps.
+func test_nothing_in_town_hides_a_find() -> String:
+	var town: HullabalooTown = _town()
+	var heap: Node3D = town.get_node(^"ReturnsMountain")
+	var to_camera := Vector3(0.0, sin(deg_to_rad(35.0)), cos(deg_to_rad(35.0))) * 24.0
+	var why: String = ""
+	var seen: Dictionary[String, bool] = {}
+	for piece: Node in town.find_children("*", "GeometryInstance3D", true, false):
+		if heap.is_ancestor_of(piece) or _mesh(piece as GeometryInstance3D) == null:
+			continue
+		var top: Node = piece
+		while top.get_parent() != town:
+			top = top.get_parent()
+		seen[String(top.name).rstrip("0123456789")] = true
+		var points: PackedVector3Array = _points(piece as GeometryInstance3D)
+		for i: int in ReturnsMountain.STANDS.size():
+			for side: float in [-0.3, 0.0, 0.3]:
+				var from: Vector3 = heap.position + ReturnsMountain.STANDS[i] + Vector3(side, 0.5, 0.0)
+				for j: int in range(0, points.size(), 3):
+					# The ray goes straight to the camera, so most triangles are off to one side.
+					if (points[j].x < from.x and points[j + 1].x < from.x and points[j + 2].x < from.x) \
+							or (points[j].x > from.x and points[j + 1].x > from.x and points[j + 2].x > from.x):
+						continue
+					if why == "" and Geometry3D.segment_intersects_triangle(from, from + to_camera, points[j], points[j + 1], points[j + 2]) != null:
+						why = "%s hides find %d." % [town.get_path_to(piece), i + 1]
+	town.get_parent().free()
+	for title: String in ["Parasol", "Stall", "Home", "Billboard", "TownSign", "Crate"] + (["Pebbles", "WallSign"] if CuteLook.enabled() else []):
+		if why == "" and not seen.has(title):
+			why = "%s was not measured." % title
+	return why
+
+
 ## The flags follow the edition the player printed, all of them.
 func test_the_flags_follow_the_edition() -> String:
 	var town: HullabalooTown = _town()
@@ -193,6 +325,18 @@ func test_the_flags_follow_the_edition() -> String:
 		var now: Color = ((flags[i] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
 		if why == "" and before[i] != HullabalooTown.CREAM and now == before[i]:
 			why = "%s keeps its color in the plain edition." % flags[i].name
+	# Each edition has a color of its own for every flag, also when it is the second or third of the day.
+	for edition: String in ["plain", "festival", "plain", "", "festival"]:
+		town.window.refresh({"knob": {"stage": "chosen", "edition": edition}} if edition != "" else {}, 0.0, true)
+		for i: int in flags.size():
+			var now: Color = ((flags[i] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
+			var want: Color = before[i]
+			if edition == "plain":
+				want = want.lerp(HullabalooTown.CREAM, 0.68)
+			elif edition == "festival":
+				want = want.lightened(0.22)
+			if why == "" and not now.is_equal_approx(want):
+				why = "%s is %s in the edition '%s', not %s." % [flags[i].name, now.to_html(), edition, want.to_html()]
 	town.get_parent().free()
 	return why if why != "" or flags.size() >= 4 else "There are no flags."
 
@@ -258,6 +402,39 @@ func _solids_and_cost() -> Array:
 	var solids: Array[String] = _solids(town)
 	town.get_parent().free()
 	return [solids, triangles, surfaces]
+
+
+## The plain shapes of a new town, by the model that stands in for them: what each is, and where.
+func _plain_shapes() -> Dictionary:
+	var by_title: Dictionary = {}
+	for title: String in HullabalooTown.MODELS:
+		by_title[title] = []
+	var groups: Dictionary[String, String] = {"Home": "homes", "Gantry": "gantry", "Stall": "stall", "Billboard": "signs", "TownSign": "signs",
+		"Parasol": "yard", "Crate": "yard", "ReturnsMountain": "heap", "Lamp": "wall", "Rock": "rocks", "FieldHouse": "house"}
+	var town: HullabalooTown = _town()
+	for piece: MeshInstance3D in town.find_children("*", "MeshInstance3D", true, false):
+		if not piece.mesh is PrimitiveMesh:
+			continue
+		var at: Transform3D = piece.transform
+		var top: Node = piece
+		while top.get_parent() != town:
+			top = top.get_parent()
+			at = (top as Node3D).transform * at
+		var title: String = groups.get(String(top.name).rstrip("0123456789"), "")
+		var out: float = Vector2(at.origin.x, at.origin.z).length()
+		if title == "" and top == piece and piece.name != &"Mars":  # laid straight on the town's floor
+			if piece.mesh is BoxMesh:
+				title = "ground" if at.origin.y < 0.1 else "wall"
+			elif piece.mesh is TorusMesh or (piece.mesh is CylinderMesh and is_equal_approx(at.origin.y, 0.02)):
+				title = "ground"
+			elif piece.mesh is SphereMesh and out > HullabalooTown.WALL_M + 1.0 and at.origin.y < 0.1:
+				title = "rocks"
+		if title != "":
+			by_title[title].append("%s %.2v" % [piece.mesh.get_class(), at.origin])
+	town.get_parent().free()
+	for title: String in by_title:
+		by_title[title].sort()
+	return by_title
 
 
 func _solids(town: HullabalooTown) -> Array[String]:
