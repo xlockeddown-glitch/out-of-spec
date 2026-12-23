@@ -120,6 +120,9 @@ const GRAVEL_TONES: Array[Array] = [
 	[Color("#c98f4a"), Color("#8d7463"), Color("#e0c08a"), Color("#a5542a")],
 ]
 const SHINE_TURNS: int = 192
+const SHINE_CLEAR_M: float = 0.014
+## Over the water and over the blue that spreads on it.
+const SHINE_UP_M: float = 0.022
 const SHINE_IN_M: Array[float] = [0.0, 0.12, 0.3, 0.6, 1.2, 2.4]
 ## One for each stage. A mix is the least hold at which rust stays, the same for moss, the foam, the clouds.
 const BANK_TINTS: Array[Color] = [
@@ -905,7 +908,7 @@ static func trickle_line(groove: int) -> PackedVector3Array:
 		var at: Vector2 = line[0] + inward * FAN_M[groove] * share
 		out.append(Vector3(at.x, PuckerLake.WATER_LEVEL_M + 0.09 - 0.07 * smoothstep(0.35, 0.72, share), at.y))
 		if is_closed(at, OPEN_M + CELL_M):
-			out[-1].y = PuckerLake.WATER_LEVEL_M + 0.016
+			out[-1].y = PuckerLake.WATER_LEVEL_M + SHINE_UP_M + 0.004
 	for i: int in line.size() - 1:
 		out.append(Vector3(line[i].x, maxf(levels[i], PuckerLake.WATER_LEVEL_M + (0.05 if i < 2 else 0.0)) + 0.035, line[i].y))
 	return out
@@ -948,7 +951,7 @@ static func _trickle_blocks(form: Form, groove: int, line: PackedVector3Array) -
 		var middle: float = _over((Vector2(cell) + Vector2.ONE * 0.5) * CELL_M, CELL_M * 0.5)
 		var y: float = maxf(on.y, middle + 0.035)
 		if is_closed((Vector2(cell) + Vector2.ONE * 0.5) * CELL_M, CELL_M * 0.5):
-			y = PuckerLake.WATER_LEVEL_M + 0.016
+			y = PuckerLake.WATER_LEVEL_M + SHINE_UP_M + 0.004
 		form.top(low, low + Vector3(CELL_M, 0.0, CELL_M), y, TRICKLES[groove].lightened(0.12 if posmod(step, 7) < 2 else 0.0))
 
 
@@ -978,9 +981,10 @@ static func _shine(is_soft: bool) -> Form:
 					var share: float = 0.4 if i == SHINE_IN_M.size() else 0.0
 					spot = PuckerLake.CENTER + Vector2.from_angle(way) * PuckerLake.RADII * share
 					inside = 4.8 if share > 0.0 else 8.0
-				var y: float = PuckerLake.WATER_LEVEL_M + 0.012
-				if _share(spot) > 0.98:
-					y = maxf(y, _ground(spot) + 0.02)
+				var y: float = PuckerLake.WATER_LEVEL_M + SHINE_UP_M
+				# On the level pad the bed lies over the water, and two level faces this close flicker.
+				if _share(spot) > 0.9:
+					y = maxf(y, _ground(spot) + BED_LIFT_M + SHINE_CLEAR_M)
 				at.append(Vector3(spot.x, y, spot.y))
 				tints.append(Color.WHITE)
 				form.uv.append(Vector2(inside, way))
@@ -1577,7 +1581,7 @@ class View extends Node3D:
 		pool.mesh = TunnelLook.cylinder(wide, 0.02) if soft_look else TunnelLook.box(Vector3(wide * 1.8, 0.02, wide * 1.8))
 		pool.material_override = glow
 		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_raise_mesh(holder, pool, PuckerLook.on_water(at, 0.015))
+		_raise_mesh(holder, pool, PuckerLook.on_water(at, 0.03))
 		var pieces: Array[Array] = []
 		for i: int in REFUGE_FLOATS:
 			var off: Vector2 = Vector2.from_angle(TAU * i / REFUGE_FLOATS) * ring_m
