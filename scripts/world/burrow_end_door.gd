@@ -216,7 +216,7 @@ static func _board(house: Node3D, node_name: String, at: Vector3, turn: float) -
 	var board: Node3D = _named(house, node_name, at)
 	board.rotation.y = turn
 	_block(board, Vector3(3.6, 0.7, 0.1), Vector3.ZERO, WOOD)
-	for row: Array in [["sign_door", 64, 0.12], ["sign_door_small", 34, -0.2]]:
+	for row: Array in [["sign_door", 64, 0.12], ["sign_door_small", 44, -0.18]]:
 		var letters: Label3D = ClaimPatch.label(PlayerText.glue(BurrowCase.line(row[0])), row[1], 0.005)
 		letters.position = Vector3(0, row[2], -0.07)
 		letters.rotation.y = PI
