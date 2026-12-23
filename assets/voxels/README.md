@@ -288,6 +288,7 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_rill.glb` | Rick: a head of tight curls, a yellow toggle coat with a hood, wellies, a clipboard | Built by `tools/voxgen/cast465_rill.py`. The coil over the shoulder is `torso__HoseCoil`; the figure keeps one hand on it and the clipboard against the chest. |
 | `cast_nana.glb` | Nana Bea in the cute look: hand-knitted cardigan, goggles in a silver bun | Built by `tools/voxgen/cast465_nana.py`. Her needles and the scarf are one hidden part, `torso__Knitting`, shown by `knit()` |
 | `cast_bunting.glb` | Bunting Okafor-Lund in the cute look: patched top hat, striped waistcoat, brass speaking horn | Built by `tools/voxgen/cast465_bunting.py`. She holds the horn in `arm_r`, the hand the game puts it in, so she is the mirror of her picture |
+| `cast_fizz.glb` | Fizz of Hullabaloo in the cute look (slice 433): ginger quiff, checked jacket, bow tie, catalogue apron | Built by `tools/voxgen/cast433_fizz.py` with `cast464_kit.py`; 29,928 triangles in 49 surfaces. The box on his palm is `arm_r__StarredBox`. |
 
 ## Upgrade visuals
 
