@@ -24,6 +24,9 @@ const TOLD: Dictionary = {"smell": "somethings_biting", "panel": "says_its_fine"
 const DESTS: Array[String] = ["farm", "colony"]
 const ENDINGS: Array[String] = ["keep", "release"]
 const OLD_ONE: String = "canal_king"
+## The ingredient the clean river gives (data/ingredients.json), and the fish that carry it.
+const ROE: String = "lantern_roe"
+const ROE_FISH: Array[String] = ["lantern_perch", "silt_sturgeon"]
 
 
 static func line(key: String) -> String:
@@ -51,6 +54,27 @@ static func stage(state: Dictionary) -> String:
 ## Whether the quest `id` is under way on this farm.
 static func is_open(farm: Node, id: String) -> bool:
 	return farm.quest_state.has(id) and not QuestEngine.is_done(farm, id)
+
+
+## Slice 463: the river runs clean once the whole story is told: the plant balances, clean water has
+## gone out, and the Old One has come up in it and been kept or let go. A gauge that drifts later changes nothing.
+static func river_clean(farm: Node) -> bool:
+	return has_mark(farm, "ending")
+
+
+## How much Lantern Roe the landed fish `species_id` brings: one from these two on a clean river, else none.
+static func roe_from(farm: Node, species_id: String) -> int:
+	return 1 if species_id in ROE_FISH and river_clean(farm) else 0
+
+
+## Host: puts a landed fish's roe with the farm's other found ingredients. How much went in.
+static func give_roe(farm: Node, species_id: String) -> int:
+	var count: int = roe_from(farm, species_id)
+	if count == 0 or TradeRules.room_problem(farm, FabRules.COLLECTIBLE_INPUT + ROE, count) != "":
+		return 0
+	farm.walk_collectibles[ROE] = int(farm.walk_collectibles.get(ROE, 0)) + count
+	farm.cooking_changed.emit()
+	return count
 
 
 ## The next beat, or "" once the story is over.
@@ -261,6 +285,8 @@ static func topics(farm: Node, who: String) -> Array[Dictionary]:
 				out.append(_row(dest, line("ask_water_" + dest), line("reply_water_" + dest), &"downstream_water", [dest]))
 	for choice: String in old_one_choices(farm, who):
 		out.append(_row(choice, line("ask_" + choice), line("reply_" + choice), &"downstream_old_one", [choice]))
+	if river_clean(farm):
+		out.append(_row("clean", line("ask_clean"), line("reply_clean"), &"", []))
 	if has_mark(farm, "panel"):
 		out.append(_row("read", line("ask_read"), panel_line(farm), &"", []))
 	return out
