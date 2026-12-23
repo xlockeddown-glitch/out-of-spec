@@ -274,6 +274,9 @@ func _signing(world: ClaimWorld, scene: WalkAreaScene, how: String) -> String:
 		var sign_it: Button = page._buttons["send"]
 		var yes: Button = page._buttons["yes"]
 		var spot: Rect2 = sign_it.get_global_rect()
+		# The first press asks and only the second says yes: the two never carry the same words.
+		if sign_it.text == yes.text or sign_it.text.begins_with("Yes") or not yes.text.begins_with("Yes"):
+			return "Sign it must not read like its own Yes: %s / %s." % [sign_it.text, yes.text]
 		sign_it.grab_focus()
 		_ui._answers.clear()
 		await _ui._press(world, how, spot.get_center())
