@@ -707,7 +707,7 @@ class Person:
         self.bits = []
 
     def add(self, part, color, shape, finish="cloth", tint=None):
-        """`tint(points, normals)` may return a share of darkness (N,) or colors (N, 3) of its own."""
+        """`tint(points, normals)` may return a share of light (N,) or colors (N, 3) of its own."""
         base = A(hex_rgb(color), float) / 255
         for pos, nor, idx in shape if isinstance(shape, list) else [shape]:
             pos, nor, idx = A(pos, float), A(nor, float), A(idx, int)
