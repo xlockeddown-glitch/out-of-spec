@@ -288,6 +288,7 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_rill.glb` | Rick: a head of tight curls, a yellow toggle coat with a hood, wellies, a clipboard | Built by `tools/voxgen/cast465_rill.py`. The coil over the shoulder is `torso__HoseCoil`; the figure keeps one hand on it and the clipboard against the chest. |
 | `cast_nana.glb` | Nana Bea in the cute look: hand-knitted cardigan, goggles in a silver bun | Built by `tools/voxgen/cast465_nana.py`. Her needles and the scarf are one hidden part, `torso__Knitting`, shown by `knit()` |
 | `cast_aggie.glb` | Aggie Tolliver in the cute look: mustard overalls with the B, fists on her hips, one eyebrow up | Built by `tools/voxgen/cast474_aggie.py` on `cast474_kit.py`. The braid is `head__SideBraid`, the letter `torso__PocketB`. Trousers are one form cut at the hip, so her legs lean instead of sliding (`CAMP_LEANERS`) |
+| `cast_bertram.glb` | Bertram Ngo in the cute look: a long apron, a red neckerchief, hands wringing, worried brows | Built by `tools/voxgen/cast474_bertram.py` on `cast474_kit.py`. The tall hat is `head__CooksHat` |
 | `cast_bunting.glb` | Bunting Okafor-Lund in the cute look: patched top hat, striped waistcoat, brass speaking horn | Built by `tools/voxgen/cast465_bunting.py`. She holds the horn in `arm_r`, the hand the game puts it in, so she is the mirror of her picture |
 
 ## Upgrade visuals

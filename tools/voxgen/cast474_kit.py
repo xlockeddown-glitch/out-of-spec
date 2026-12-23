@@ -8,6 +8,11 @@ PATCH, PATCH_DARK, IRON, IRON_DARK = "#6E4132", "#4C2A20", "#9A8F80", "#5F564B"
 BOOT, SOLE, WELT, LACE = "#583629", "#33211B", "#8A5636", "#A97747"
 
 
+def roll(t):
+    """Tip over sideways: positive leans the top to the -X side."""
+    return A([[cos(t), -sin(t), 0], [sin(t), cos(t), 0], [0, 0, 1]])
+
+
 def trunk(levels, power=2.35):
     """A body from rings: (height, half width, half depth, how far back) from the hips to the neck."""
     t = smooth_path(A([r[:3] for r in levels], float), 6)
@@ -296,12 +301,12 @@ def overalls(who, body, whole, waist, cut_y, bib, back_bib, straps, pocket, midd
 
 
 def trouser_leg(who, whole, s, cut_y, hem_y, x, knee, cargo, boot_x, hem_r, hem_at=0.0, size=1.0, wide=1.0, box=.17, tris=820, patch=.050, toe=.14, boot_tall=.2,
-                color=MUSTARD, dark=MUSTARD_DARK, thread_=THREAD, leather=(BOOT, SOLE, WELT, LACE), knee_patch=True):
+                color=MUSTARD, dark=MUSTARD_DARK, thread_=THREAD, leather=(BOOT, SOLE, WELT, LACE), knee_patch=True, pouch=True):
     """One leg below the cut, with its cargo pocket, knee patch, turned-up hem and boot. x, knee: the knee's place."""
     part = "leg_r" if s > 0 else "leg_l"
     solid = split(whole, cut_y, hem_y - .01, s)
     lo, hi = sorted((-s * .022, s * (x + box)))
-    who.add(part, color, dressed(solid, grow(whole, -.0010), (lo, hem_y - .03, -.21), (hi, cut_y + .06, .21), .0095, tris))
+    who.add(part, color, dressed(solid, grow(whole, -.0010), (lo, hem_y - .03, -.27), (hi, cut_y + .06, .27), .0095, tris))
     front = look(whole, (s * x, knee, 0), yaw(-s * .16))
     if knee_patch:
         o = tilted(poly([(-patch, -patch * 1.12), (patch, -patch * 1.12), (patch, patch * 1.12), (-patch, patch * 1.12)], patch * .30, 4), (s * .004, 0), s * .06)
@@ -311,16 +316,8 @@ def trouser_leg(who, whole, s, cut_y, hem_y, x, knee, cargo, boot_x, hem_r, hem_
         for a in (-1, 1):
             for b in (-1, 1):
                 rivet(who, part, front, c[0] + a * patch * .70, c[1] + b * patch * .80, .0072, .0125)
-    side = look(whole, (s * x, cargo, 0), yaw(-s * 1.10))
-    w = .050 * size
-    o = poly([(-w, -w * 1.15), (w, -w * 1.15), (w, w), (-w, w)], .012, 3)
-    who.add(part, color, side.inlay(o, .011, .09, (0, .5, .8)))
-    who.add(part, thread_, side.stitches(closed(o * .86), .0020, .32, .0195, .0190))
-    flap = poly([(-w * 1.10, w * .36), (w * 1.10, w * .36), (w * 1.10, w * 1.12), (-w * 1.10, w * 1.12)], .008, 3)
-    fc = flap.mean(0)
-    who.add(part, color, side.inlay(flap, .0180, .09, (0, .6), sink=0))
-    who.add(part, thread_, side.stitches(closed(fc + (flap - fc) * [.90, .74]), .0019, .32, .0190, .0183))
-    rivet(who, part, side, 0, w * .66, .0088, .0235)
+    if pouch:
+        cargo_box(who, part, whole, s, x, cargo, .050 * size, color, thread_)
     plain = look(whole, (s * x, knee, 0))
     who.add(part, thread_, plain.stitches([(-s * .040, cut_y - .012 - knee), (-s * .058, .03), (-s * .060, -.04), (-s * .058, hem_y + .03 - knee)], .0019, .34, .0195, .0008))
     rear = look(whole, (s * x, knee, 0), yaw(pi))
@@ -330,6 +327,62 @@ def trouser_leg(who, whole, s, cut_y, hem_y, x, knee, cargo, boot_x, hem_r, hem_
     out = np.c_[np.cos(a), np.zeros(41), np.sin(a)]
     who.add(part, thread_, run(out * (hem_r + .0135) + [s * boot_x, hem_y + .022, hem_at], out, .0020, .017, .34, .001))
     boot(who, part, s * boot_x, s, size, wide, boot_tall, leather[0], leather[1], leather[2], leather[3], IRON, toe)
+
+
+def cargo_box(who, part, whole, s, x, cargo, w, color, thread_):
+    """A pocket with a flap and a stud on the outside of a leg."""
+    side = look(whole, (s * x, cargo, 0), yaw(-s * 1.10))
+    o = poly([(-w, -w * 1.15), (w, -w * 1.15), (w, w), (-w, w)], .012, 3)
+    who.add(part, color, side.inlay(o, .011, .09, (0, .5, .8)))
+    who.add(part, thread_, side.stitches(closed(o * .86), .0020, .32, .0195, .0190))
+    flap = poly([(-w * 1.10, w * .36), (w * 1.10, w * .36), (w * 1.10, w * 1.12), (-w * 1.10, w * 1.12)], .008, 3)
+    fc = flap.mean(0)
+    who.add(part, color, side.inlay(flap, .0180, .09, (0, .6), sink=0))
+    who.add(part, thread_, side.stitches(closed(fc + (flap - fc) * [.90, .74]), .0019, .32, .0190, .0183))
+    rivet(who, part, side, 0, w * .66, .0088, .0235)
+
+
+class Drape:
+    """A surface seen from its own middle line: `at(turn, height)` with turn 0 in front and growing to the +X side."""
+
+    def __init__(self, solid, lift=0.0, reach=.45, middle=(0, 0)):
+        self.solid, self.lift, self.reach, self.middle = solid, lift, reach, middle
+
+    def at(self, a, y, lift=0.0):
+        a, y = np.broadcast_arrays(A(a, float), A(y, float))
+        shape = a.shape
+        a, y = a.ravel(), y.ravel()
+        d = np.stack([np.sin(a), 0 * a, -np.cos(a)], 1)
+        p = d * self.reach + np.stack([0 * a + self.middle[0], y, 0 * a + self.middle[1]], 1)
+        for _ in range(40):
+            p = p - d * ((self.solid.near(p) - self.lift) * .8).clip(-.03, .05)[:, None]
+        for _ in range(4):
+            p = p - d * ((self.solid(p) - self.lift) * .8).clip(-.02, .02)[:, None]
+        return (p + d * lift).reshape(shape + (3,))
+
+
+def outward(grid, middle=(0, 0)):
+    """The ways out of a grid that hangs round the body."""
+    n = unit(np.cross(np.gradient(grid, axis=0), np.gradient(grid, axis=1)))
+    return -n if (n * (grid - [middle[0], grid[..., 1].mean(), middle[1]])).sum() < 0 else n
+
+
+def edging(who, part, color, grid, rows_at, t, r=.0019, long=.0195):
+    """Running stitches on a cloth grid; rows_at: lists of (row, column) places, fractions allowed."""
+    n = outward(grid)
+    rows, cols, _ = grid.shape
+
+    def pick(g, q):
+        i, j = q[:, 0].clip(0, rows - 1), q[:, 1].clip(0, cols - 1)
+        a, b = np.floor(i).astype(int).clip(0, rows - 2), np.floor(j).astype(int).clip(0, cols - 2)
+        u, v = (i - a)[:, None], (j - b)[:, None]
+        return (g[a, b] * (1-u) + g[a+1, b] * u) * (1-v) + (g[a, b+1] * (1-u) + g[a+1, b+1] * u) * v
+    for path in rows_at:
+        q = A(path, float)
+        k = np.linspace(0, len(q) - 1, (len(q) - 1) * max(rows, cols) + 1)
+        q = np.stack([np.interp(k, np.arange(len(q)), q[:, m]) for m in (0, 1)], 1)
+        m = unit(pick(n, q))
+        who.add(part, color, run(pick(grid, q) + m * t * .55, m, r, long, .33, .001))
 
 
 def ear(who, skin_color, inner, at, size=1.0, s=1, turn_by=.45):
