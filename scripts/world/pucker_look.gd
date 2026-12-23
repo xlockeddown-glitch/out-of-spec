@@ -25,6 +25,9 @@ const CHAIR_SOLID := Vector3(1.7, 3.6, 2.0)
 const CLICK_SIZE := Vector3(1.9, 3.9, 2.2)
 ## How far Odile turns in her chair to look at somebody.
 const TURN_MOST: float = 0.35
+const WAVE_M: float = 6.0
+const WAVE_S: float = 1.2
+const WAVE_WAIT_S: float = 60.0
 const TURN_RATE: float = 4.0
 ## This near the way she is to face, radians, the turn is done.
 const TURN_DONE: float = 0.005
@@ -1290,6 +1293,10 @@ class View extends Node3D:
 	var _look_left_s: float = 0.0
 	## The way Odile is to face, as of her last look round.
 	var _facing: float = PI
+	var _visitor: bool = true
+	var _wave_s: float = 0.0
+	var _wave_wait_s: float = 0.0
+	var _seated: Dictionary[Node3D, Transform3D] = {}
 	var _raft_s: float = -1.0
 	var _raft_from := Vector3.ZERO
 	var _raft_to := Vector3.ZERO
@@ -1437,7 +1444,13 @@ class View extends Node3D:
 		odile.position = chair.transform * (chair.get_node("Seat") as Node3D).position
 		odile.rotation.y = PI
 		beach.add_child(odile)
-		odile.act("sit", true)
+		odile.act(FigurePoses.SIT, true)
+		# WHISTLE and WAVE use the upper body. Keep her hips, knees and feet on the chair.
+		_seated[odile._body] = odile._body.transform
+		for leg: Node3D in odile._legs:
+			_seated[leg] = leg.transform
+			for shin: Node3D in leg.find_children("Shin*", "Node3D", false, false):
+				_seated[shin] = shin.transform
 		for child: Node in odile.get_children():
 			if child is NameTag or child == odile._icon:
 				(child as Node3D).position.y += TAG_LIFT_M
@@ -1486,6 +1499,9 @@ class View extends Node3D:
 	## `fan` is PuckerCase.fan_on; left out, the stage alone says.
 	func set_stage(stage: int, animate: bool, features: Variant = null, fan: Variant = null) -> void:
 		stage = clampi(stage, 0, 7)
+		if stage != current_stage:
+			end_wave()
+			_visitor = true
 		_fan_runs = fan if fan is bool else stage < 6
 		var row: Dictionary = PuckerCase.stage_row(stage)
 		var shown: Array = features if features is Array else row.get("features", [])
@@ -1997,13 +2013,45 @@ class View extends Node3D:
 		who.rotation.y = atan2(-way.x, -way.y)
 
 
+	func seated_gesture(pose: String) -> void:
+		odile.set_process(false)
+		odile.act(pose, true)
+		_hold_seat()
+
+
+	func _hold_seat() -> void:
+		for joint: Node3D in _seated:
+			joint.transform = _seated[joint]
+
+
+	func end_wave() -> void:
+		if _wave_s > 0.0:
+			_wave_s = 0.0
+			odile.act(FigurePoses.SIT, true)
+			odile.set_process(true)
+
+
 	## She stays in her chair, so she turns only a little.
 	func _turn_odile(delta: float) -> void:
+		_wave_wait_s = maxf(0.0, _wave_wait_s - delta)
+		if _wave_s > 0.0:
+			if delta >= _wave_s:
+				end_wave()
+			else:
+				_wave_s -= delta
+				odile.advance(delta)
+				_hold_seat()
 		_look_left_s -= delta
 		if _look_left_s <= 0.0:
 			_look_left_s = ClaimPatch.LOOK_EVERY_S
 			_facing = PI
 			var near: Variant = ClaimPatch.nearest_player(PuckerCase.ODILE_AT)
+			var here: bool = near is Vector3 and Vector2(near.x, near.z).distance_to(CHAIR_AT) < WAVE_M
+			if current_stage == 7 and here and not _visitor and _wave_wait_s <= 0.0 and not has_node("OpeningDay"):
+				_wave_s = WAVE_S
+				_wave_wait_s = WAVE_WAIT_S
+				seated_gesture(FigurePoses.WAVE)
+			_visitor = here
 			if near is Vector3:
 				var to: Vector3 = (near as Vector3) - odile.position
 				_facing += clampf(angle_difference(PI, atan2(-to.x, -to.z)), -TURN_MOST, TURN_MOST)

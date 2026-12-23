@@ -14,7 +14,7 @@ const SAND: Array[Vector2] = [
 	Vector2(96.6, -82.75), Vector2(88.75, -82.5), Vector2(97.85, -82.65), Vector2(87.15, -83.0),
 ]
 const BATHERS: Array[Vector2] = [
-	Vector2(90.0, -85.75), Vector2(94.2, -85.8), Vector2(92.0, -85.8), Vector2(96.15, -85.9),
+	Vector2(88.05, -86.0), Vector2(96.15, -86.0), Vector2(90.8, -86.65), Vector2(93.2, -86.65),
 ]
 
 var view: PuckerLook.View
@@ -30,6 +30,7 @@ var _next: int = 0
 var _start: Vector2
 var _finished: bool = false
 var _was_processing: bool
+var _fading: Array[GeometryInstance3D] = []
 
 
 static func words(key: String) -> String:
@@ -78,8 +79,8 @@ func finish(leaving: bool = false) -> void:
 		view.odile.show()
 		view.commodore.show()
 	if not leaving:
+		queue_free()
 		get_parent().remove_child(self)
-	queue_free()
 
 
 func _notification(what: int) -> void:
@@ -167,9 +168,8 @@ func _picture() -> void:
 	if not still and elapsed >= TIMES.fade:
 		var fade: float = smoothstep(TIMES.fade, TIMES.end, elapsed)
 		captions.plate.modulate.a = 1.0 - fade
-		for who: NpcFigure in crowd:
-			for part: GeometryInstance3D in who.find_children("*", "GeometryInstance3D", true, false):
-				part.transparency = fade
+		for part: GeometryInstance3D in _fading:
+			part.transparency = fade
 	var world := get_viewport().get_parent() as PhoneWorldView
 	captions.arrange(world.clear_rect().size if world != null else get_viewport().get_visible_rect().size)
 
@@ -177,7 +177,7 @@ func _picture() -> void:
 func _enter(beat: String) -> void:
 	match beat:
 		"whistle":
-			_whistle()
+			view.seated_gesture(FigurePoses.WHISTLE)
 			captions.say(words(beat))
 		"wait":
 			for who: NpcFigure in crowd:
@@ -213,18 +213,8 @@ func _enter(beat: String) -> void:
 			captions.say(words(_home + "_end"))
 		"walk":
 			captions.say(words(beat))
-
-
-## WHISTLE is a standing gesture. Keep the seated legs and the height of her hips.
-func _whistle() -> void:
-	var odile := view.odile
-	odile.set_process(false)
-	var seated: Dictionary[Node3D, Transform3D] = {}
-	for joint: Node3D in [odile._body, odile._legs[0], odile._legs[1], odile._legs[0].get_node("ShinL"), odile._legs[1].get_node("ShinR")]:
-		seated[joint] = joint.transform
-	odile.act(FigurePoses.WHISTLE, true)
-	for joint: Node3D in seated:
-		joint.transform = seated[joint]
+		"fade":
+			_fading.assign(find_children("*", "GeometryInstance3D", true, false))
 
 
 func _foot() -> Vector3:
@@ -270,6 +260,7 @@ func _back_in_chair() -> void:
 	view.commodore.show()
 	for i: int in crowd.size():
 		var who := crowd[i]
+		who.set_process(not GameSettings.reduced_effects())
 		if i < BATHERS.size():
 			who.position = PuckerLook.on_water(BATHERS[i])
 			who.rotation.y = -PI * 0.5
@@ -323,6 +314,7 @@ class Captions extends CanvasLayer:
 
 	func arrange(room: Vector2) -> void:
 		plate.size = Vector2(minf(760.0, room.x - 36.0), 0.0)
+		plate.size.y = plate.get_minimum_size().y
 		plate.position = Vector2((room.x - plate.size.x) * 0.5, room.y - 104.0 - plate.size.y)
 		var top: float = plate.position.y
 		for item: Label in [paper, clock]:

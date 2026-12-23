@@ -389,7 +389,7 @@ func _fits(picture: Opening) -> String:
 	for size: float in GameSettings.TEXT_SIZES:
 		# A 1536 x 864 window uses the 1920 x 1080 canvas divided by the setting.
 		# Reserve a further 500 logical pixels for the phone.
-		var room := Vector2(1920, 1080) / size - Vector2(500, 0)
+		var room := Vector2(GameSettings.units_for(Vector2i(1536, 864))) / size - Vector2(500, 0)
 		layer.arrange(room)
 		var below := room.y - 90.0
 		for label: Label in [layer.plate, layer.paper, layer.clock]:
@@ -466,4 +466,25 @@ func test_the_four_stories_and_their_still_pictures() -> String:
 						return "Different story with reduced effects."
 					spoken = lines
 					picture._process(1.0)
+		return "")
+
+
+func test_a_wave_is_seated_and_waits_for_another_visit() -> String:
+	return _with_lake(func(lake: PuckerLake) -> String:
+		var view := lake.view
+		var seated := lake.odile._body.transform
+		_stand(Vector2.ZERO)
+		_mark("q7")
+		for visit: int in 3:
+			_stand(Vector2.ZERO)
+			view._process(61.0 if visit == 2 else 1.0)
+			_stand()
+			view._process(1.0)
+			if (lake.odile._poses.pose == FigurePoses.WAVE) != (visit != 1):
+				return "Wrong wave on visit %d." % visit
+			if not seated.is_equal_approx(lake.odile._body.transform):
+				return "Odile stood up to wave."
+			view._process(2.0)
+			if lake.odile._poses.pose != FigurePoses.SIT:
+				return "Odile kept waving."
 		return "")
