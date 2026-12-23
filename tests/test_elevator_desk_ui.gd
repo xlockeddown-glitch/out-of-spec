@@ -140,6 +140,44 @@ func test_the_desk_and_the_talk_are_two_cells() -> String:
 	)
 
 
+## What a click at that spot of the room finds, as the viewport picks it.
+func _clicked(scene: WalkAreaScene, at: Vector3) -> Node:
+	var pixel: Vector2 = scene.camera.unproject_position(at)
+	var from: Vector3 = scene.camera.project_ray_origin(pixel)
+	var ray := PhysicsRayQueryParameters3D.create(from, from + scene.camera.project_ray_normal(pixel) * scene.camera.far, 0xFFFFFFFF)
+	ray.collide_with_areas = true
+	var passed: Array[RID] = []
+	for _try: int in 64:
+		ray.exclude = passed
+		var hit := scene.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as CollisionObject3D
+		if hit == null or hit.input_ray_pickable:
+			return hit
+		passed.append(hit.get_rid())
+	return null
+
+
+## With the Penhallows standing there: a click on her is the talk, and one at the desk's spot the page.
+func test_a_click_on_aurelia_talks_and_one_at_the_desk_opens_it() -> String:
+	return await _in_room(HOTEL, func(scene: WalkAreaScene) -> String:
+		var desk: Vector3 = scene.area.cell_to_world(ElevatorRooms.CELLS[HOTEL]["desk"])
+		scene.walker.position = desk
+		await _t._world._frames(3)
+		scene.camera.global_position = scene.camera._desired_position()
+		var her: Vector3 = ElevatorTalk.PLACES["aurelia"]["figures"]["aurelia"][0]
+		for height: float in [1.0, 1.5]:
+			var found: Node = _clicked(scene, her + Vector3(0.0, height, 0.0))
+			if found == null or found.name != "TalkSpotAurelia":
+				return "A click on Aurelia at %s m finds %s." % [height, found]
+		var click: Clickable = scene._interactions["elevator:desk"][1]
+		for height: float in [0.05, 1.0]:
+			if _clicked(scene, desk + Vector3(0.0, height, 0.0)) != click:
+				return "A click at the desk, %s m up, finds %s." % [height, _clicked(scene, desk + Vector3(0.0, height, 0.0))]
+		click.clicked.emit()
+		await _t._world._frames(3)
+		return "" if _t._page(scene) is ElevatorDeskUI else "A click at the desk opens %s." % _t._page(scene)
+	)
+
+
 func test_without_the_question_the_desk_says_one_line() -> String:
 	return await _in_room(HOTEL, func(scene: WalkAreaScene) -> String:
 		GameState.quest_state.erase(ElevatorSwap.QUEST_ID)
@@ -289,17 +327,36 @@ func test_the_port_turns_them_round_once() -> String:
 	)
 
 
-func test_a_friends_turn_greys_the_button() -> String:
-	return await _in_room(LOBBY, func(scene: WalkAreaScene) -> String:
+## A friend turns them, first with the page just open and then after a turn of one's own. The button
+## never waits for that: pressed, it says so and changes nothing, and after a reading it turns them.
+func test_a_friends_turn_is_said_and_never_undone() -> String:
+	return await _each_way(LOBBY, func(scene: WalkAreaScene, guest: bool, by: String) -> String:
+		var state: Dictionary = GameState.elevator_state
 		var page := await _t._open(scene, "port") as ElevatorPortUI
-		page._buttons["swap"].grab_focus()
-		GameState.elevator_state.up = SECOND
-		GameState.elevator_changed.emit()
-		await _t._world._frames(2)
-		if not page._buttons["swap"].disabled or _t._focus() == page._close:
-			return "What a friend has just turned should not turn back at a press."
-		await _t._again()
-		return "" if GameState.elevator_state.up == SECOND else "It was turned back."
+		if guest:
+			_t._as_guest()
+		for turn: String in ["just opened", "after a turn of one's own"]:
+			var button: Button = page._buttons["swap"]
+			button.grab_focus()
+			state.up = ElevatorSwap.other(state.up)
+			GameState.elevator_changed.emit()
+			await _t._world._frames(2)
+			var up: String = state.up
+			var spot: Vector2 = button.get_global_rect().get_center()
+			var why: String = await _press(page, "swap", by)
+			if why == "" and (state.up != up or page._message.text != PlayerText.glue(ElevatorSwap.line("changed"))):
+				why = "it is %s, '%s'." % [state.up, page._message.text]
+			if why == "":
+				why = await _second_press(page, spot)
+			if why == "":
+				why = await _press(page, "read", by)
+			if why == "":
+				why = await _press(page, "swap", by)
+			if why == "" and state.up == up:
+				why = "after a reading they don't turn: '%s'." % page._message.text
+			if why != "":
+				return "%s: %s" % [turn, why]
+		return ""
 	)
 
 
