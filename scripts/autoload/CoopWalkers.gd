@@ -450,7 +450,7 @@ func _put_in_zone(player_id: String, zone: String, depth: int, pose: Array) -> v
 	out.erase(player_id)
 	if is_in_area(player_id):
 		leave_area(player_id)
-	if not _is_guest() and zone == VallesDepth.ZONE:
+	if zone == VallesDepth.ZONE and not _is_guest():
 		forget_room(player_id)
 	in_zone[player_id] = { "zone": zone, "depth": depth, "pose": pose }
 
@@ -857,11 +857,11 @@ func _area_of(player_id: String) -> String:
 	return str((in_area.get(player_id, {}) as Dictionary).get("area", ""))
 
 
-## Host: `player_id`'s place changed, so no stairs lead on from where they were.
+## The player left the elevator for good, including a ride back to bed.
 func forget_room(player_id: String) -> void:
 	if ElevatorRooms.has(_area_of(player_id)):
 		leave_area(player_id)
-	if not _is_guest():
+	if farm != null and not _is_guest():
 		farm._air_stay.erase(player_id)
 	_left_room.erase(player_id)
 
@@ -1065,7 +1065,7 @@ func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int)
 		ways = ElevatorCar.ways(farm.elevator_state, from, GameClock.elapsed_days)
 	elif not left.is_empty() and now - int(left[1]) <= ARRIVAL_MS:
 		ways = left[2]
-	elif area.id == ElevatorRooms.LOBBY_ID and ElevatorDoor.near_hub(rovers.place(GameState.TUNNEL_ROVER).origin):
+	elif area.id == ElevatorRooms.LOBBY_ID and rovers != null and ElevatorDoor.near_hub(rovers.place(GameState.TUNNEL_ROVER).origin):
 		ways = ElevatorCar.ways(farm.elevator_state, VallesDepth.ZONE, GameClock.elapsed_days)
 	for way: Dictionary in ways:
 		if way.to_area == area.id and at.distance_to(area.cell_to_world(way.to_cell)) <= AREA_ENTRY_M:

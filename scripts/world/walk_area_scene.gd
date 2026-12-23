@@ -194,6 +194,12 @@ func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void
 func _exit_tree() -> void:
 	_unbind_deposits()
 	CoopWalkers.leave_area(GameState.local_player_id)
+	if _leaving and area.id == ElevatorRooms.LOBBY_ID and area_id == area.id:
+		if FarmCommands.guest:
+			# The canyon is still the last acknowledged place. Report it again after the swap.
+			ZonePresence.forget_acknowledged()
+		else:
+			CoopWalkers.forget_room(GameState.local_player_id)
 
 
 func _bind_deposits() -> void:

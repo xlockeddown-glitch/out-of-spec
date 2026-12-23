@@ -93,6 +93,43 @@ func test_riders_keep_the_car_until_they_leave_or_drop() -> String:
 	)
 
 
+## The guest takes the door on the wire. The host takes the same door locally.
+func _through(farm: GameStateScript, guest: Node, room: String, cell: Vector2i) -> bool:
+	var walkers: Node = farm._walkers()
+	var at: Vector3 = WalkArea.get_area(room).cell_to_world(cell)
+	guest.walk([at.x, at.y, at.z, 0.0, 0.0, room])
+	if not _net._both(func() -> bool: return walkers.is_in_area(_id(guest), room)):
+		return false
+	walkers.leave_area(farm.local_player_id)
+	walkers.enter_area(farm.local_player_id, room, [at.x, at.y, at.z, 0.0, 0.0])
+	return true
+
+
+func test_together_to_every_floor_and_down_the_service_stairs() -> String:
+	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
+		_start(farm)
+		for place: String in ElevatorCase.FLOORS:
+			for who: String in [farm.local_player_id, _id(guest)]:
+				_stand(who, LOBBY)
+			if place != "f1":
+				if not _net._ask(guest, &"elevator_call", ["lobby"]).ok:
+					return "The empty car could not come back before %s." % place
+				GameClock.elapsed_days += HOUR
+			if not _through(farm, guest, CAR, Vector2i(2, 2)):
+				return "The guest missed the car for %s." % place
+			var rider: Node = guest if place in ["f1", "f3", "f5"] else _net._host_end
+			if not _net._ask(rider, &"elevator_go", [place]).ok or farm._walkers().area_poses(CAR).size() != 2:
+				return "Both should be riding to %s." % place
+			GameClock.elapsed_days += HOUR
+			var cell := Vector2i(5 if place == "f2" else 4, 2)
+			if not _through(farm, guest, "elevator_" + place, cell):
+				return "The guest could not step out at %s." % place
+			if not _through(farm, guest, LOBBY, ElevatorRooms.FROM_FLOOR):
+				return "The stairs failed at %s." % place
+		return ""
+	)
+
+
 func test_join_halfway_and_arrive_by_the_clock_alone() -> String:
 	return _net._play(func(farm: GameStateScript, guest: Node) -> String:
 		_start(farm)
@@ -181,7 +218,6 @@ func test_one_hour_of_grace_across_rooms_for_host_and_guest() -> String:
 
 func _stay(farm: GameStateScript, who: String, hours: float) -> String:
 	var walkers: Node = farm._walkers()
-	GameClock.elapsed_days += 2.0 * HOUR
 	farm._set_place(who, ZonePresence.FARM, 0)
 	GameClock.elapsed_days += 1.1 * HOUR
 	farm._set_place(who, VallesDepth.ZONE, 0)
