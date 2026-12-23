@@ -188,6 +188,8 @@ func _build_world() -> void:
 	_build_shop()
 	_build_can()
 	_build_balance()
+	if CuteLook.enabled():
+		MoonProps.dress_belt(self, HAB_AT, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], BELT_SPOTS["Can"], BELT_SPOTS["Balance"])
 	# The camp (Camp.MOON_SPOTS): its props show once the booking has opened it.
 	add_child(CampProps.new(_moon()))
 	camp_click = _clickable(Clickable.new(), Camp.position(_moon()) + Vector3(0.0, 0.6, 0.0), Vector3(4.0, 1.4, 3.0), "", VERB_CAMP, _can_prompt_camp)
@@ -460,6 +462,10 @@ func _build_dock() -> void:
 
 
 ## The outpost hab: a flat grey box with a door, a window and a dish, tucked behind the camp.
+func _prop_family() -> StringName:
+	return &"belt"
+
+
 func _build_hab() -> void:
 	var hab: Vector3 = HAB_AT
 	add_child(_part("HabBody", hab + Vector3(0.0, 1.6, 0.0), Vector3(7.0, 3.2, 5.0), HAB, true))

@@ -186,7 +186,13 @@ func _build_world() -> void:
 	_refresh_camp_hint()
 	deep_hatch_click = _make_deep_hatch()
 	deep_hatch_click.clicked.connect(_on_deep_hatch)
+	if CuteLook.enabled():
+		MoonProps.dress_deimos(self, Vector3(4.0, 0.0, -15.0), DEIMOS_SPOTS["Pod"], DEEP_HATCH_AT)
 	_add_scatter()
+
+
+func _prop_family() -> StringName:
+	return &"deimos"
 
 
 func _build_walker() -> void:

@@ -360,7 +360,15 @@ func _build_world() -> void:
 	hatch_click.clicked.connect(_on_hatch)
 	desk_click.clicked.connect(_on_desk)
 	hook_click.inspected.connect(_toast)
+	if CuteLook.enabled():
+		MoonProps.dress_phobos(self, SPOTS["Desk"], SPOTS["Hatch"])
 	_add_scatter()
+
+
+## Which family the hub's props are built in (slice 495): the cute look's console and hatch follow it. The player's own
+## moon says none and keeps the old console.
+func _prop_family() -> StringName:
+	return &"phobos"
 
 
 ## Small clutter with no collision (ZoneScatter, slice 96), freed with this hub scene.
@@ -519,6 +527,8 @@ func _make_console() -> Clickable:
 	# Above the desk, not on the screen: a billboard on the glass is cut by the screen from the camera's angle.
 	root.add_child(_label(_console_label(), Vector3(0.0, 2.1, 0.0)))
 	add_child(root)
+	if CuteLook.enabled() and _prop_family() != &"":
+		MoonProps.dress_console(root, _prop_family())
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 0.9, 0.0), Vector3(1.5, 1.8, 0.9), _console_hint(), _console_verb(), _can_prompt_console)
 	click.name = "Console"
 	return click
