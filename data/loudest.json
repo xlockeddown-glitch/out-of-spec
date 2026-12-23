@@ -86,7 +86,7 @@
     "hint_crowd_divided": "[PLACEHOLDER] %s dB is the level divided by the distance. Decibels do not divide. Take off a number of dB for each doubling.",
     "hint_crowd_once": "[PLACEHOLDER] %s dB takes off one doubling, which only gets you to %s m. The crowd is at %s m.",
     "hint_crowd_raw": "[PLACEHOLDER] %s dB is what this meter would show, %s dB of its own error and all. Give the real level.",
-    "hint_crowd": "[PLACEHOLDER] You typed %s dB, a drop of %s dB from %s dB. Count the doublings from %s m to %s m.",
+    "hint_crowd": "[PLACEHOLDER] You typed %s dB. Start from %s dB and count the doublings from %s m to %s m.",
     "ui_close": "[PLACEHOLDER] Close",
     "hint": "[PLACEHOLDER] BIG LOUD, walking billboard",
     "mark_hint": "[PLACEHOLDER] A mark for the meter",

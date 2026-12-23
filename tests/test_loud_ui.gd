@@ -111,6 +111,8 @@ func test_otto_lends_and_the_town_opens_the_duel() -> String:
 	return await People.new()._unmet(func(hub: HullabalooHub) -> String:
 		var tree := hub.get_tree()
 		Duel.offer(GameState)
+		# Otto has been met, so no card of hers waits in front of the billboard's.
+		GameSettings.mark_slam_card_seen(GameState.local_player_id, Hullabaloo.OTTO)
 		hub.walker.global_position = hub._spots()["Otto"]
 		hub.person_clicks[Hullabaloo.OTTO].clicked.emit()
 		await People.new()._frames(3)
@@ -128,6 +130,11 @@ func test_otto_lends_and_the_town_opens_the_duel() -> String:
 		hub._process(0.0)
 		if not GameSettings.seen_slam_cards(GameState.local_player_id).has(BigLoud.CARD_ID):
 			return "The walking billboard needs a first meeting."
+		hub.slam_card._dismiss()
+		hub._hailed_people.clear()
+		hub._process(0.0)
+		if hub.slam_card.visible or not hub.slam_card._waiting.is_empty():
+			return "The billboard introduces itself once, not on every visit."
 		hub.loud_clicks["LoudNear"].activate()
 		var screen := tree.get_first_node_in_group(DuelUI.GROUP) as DuelUI
 		if screen == null:

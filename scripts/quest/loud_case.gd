@@ -235,7 +235,7 @@ static func crowd(farm: Node, answer: float, who: String) -> Dictionary:
 		return _wrong("one_doubling", line("hint_crowd_once") % [_db(answer), SP811.number(2.0 * num("claim_m"), 0), away])
 	if _near(answer, meter_far(), "level_tolerance_db"):
 		return _wrong("meter_error", line("hint_crowd_raw") % [_db(answer), _db(-correction())])
-	return _wrong("other", line("hint_crowd") % [_db(answer), _db(real_near() - answer), _db(real_near()),
+	return _wrong("other", line("hint_crowd") % [_db(answer), _db(real_near()),
 		SP811.number(num("claim_m"), 0), away])
 
 

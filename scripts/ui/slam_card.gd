@@ -51,7 +51,7 @@ func offer(card: Dictionary) -> void:
 	if card.is_empty() or card.get("later", false) or not _waiting.is_empty():
 		return
 	var id: String = card["id"]
-	if not (NpcFigure.NAMES.has(id) or id == BigLoud.CARD_ID) or GameSettings.seen_slam_cards(GameState.local_player_id).has(id):
+	if not GameSettings.can_have_slam_card(id) or GameSettings.seen_slam_cards(GameState.local_player_id).has(id):
 		return
 	set_process(true)
 	if visible or QuestsUI.other_panel_open(get_tree()):
