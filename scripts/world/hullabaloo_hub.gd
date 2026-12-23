@@ -47,6 +47,8 @@ var people: Dictionary[String, NpcFigure] = {}
 var person_clicks: Dictionary[String, Clickable] = {}
 var place_clicks: Dictionary[String, Clickable] = {}
 var look: ComicLook
+var window: FieldHouse
+var _honest := false
 var slam_card: SlamCard
 var _stand: Node3D
 var _stands: Dictionary[String, Node3D] = {}
@@ -100,6 +102,7 @@ func _console_hint() -> String:
 func _build_world() -> void:
 	_build_sky()
 	var town := HullabalooTown.build(self)
+	window = town.window
 	var pad: Vector3 = HullabalooTown.spot(PAD_AT)
 	MoonLook.add_lander_pad(self, pad, false, PAD_LOOK)
 	shuttle = ShuttleModel.add(self, pad, MoonLook.PHOBOS_HULL, MoonLook.PHOBOS_WING)
@@ -223,7 +226,10 @@ func _build_place(key: String) -> void:
 		size = Vector3(3.4, 3.2, 1.4)
 	var click: Clickable = _clickable(Clickable.new(), at, size, PlayerText.clean(str(said.get("hint", ""))),
 		str(said.get("verb", VERB_READ)), _in_reach.bind(key))
-	if key in ["Junk", "Bench"]:
+	if key == "FieldHouse":
+		click.verb = PlayerText.clean(KnobCase.line("verb"))
+		click.hint = PlayerText.clean(KnobCase.line("window"))
+	if key in ["Junk", "Bench", "FieldHouse"]:
 		click.rotation_degrees.y = HullabalooTown.TURN_DEG
 	click.name = key + "Click"
 	click.clicked.connect(_on_place.bind(key))
@@ -267,6 +273,18 @@ func _build_walker() -> void:
 	look = ComicLook.enter(camera, self)
 
 
+## Read the displayed clock on both host and guest, including jumps and
+## arrivals. Only a transition starts a tween. Never replay it on entry.
+func _field(state: Dictionary, days: float, arriving: bool = false) -> void:
+	var plain := KnobCase.honest(state, days)
+	if plain != _honest:
+		_honest = plain
+		look.set_amount(0.0 if plain else 1.0, 0.0 if arriving else KnobCase.num("fade_seconds"))
+		if plain:
+			_toast(PlayerText.clean(KnobCase.line("pru_hour") + "  " + KnobCase.line("otto_hour")))
+	window.refresh(state, days, plain)
+
+
 ## The words lie over bright ground here, so they get a dark edge.
 func _build_hud() -> void:
 	super()
@@ -274,6 +292,7 @@ func _build_hud() -> void:
 	_hint.offset_right = -16.0
 	slam_card = SlamCard.new()
 	$UI.add_child(slam_card)
+	_field(GameState.hullabaloo_state, GameClock.elapsed_days, true)
 	for words: Label in [_clock, _hint]:
 		words.add_theme_constant_override(&"outline_size", 6)
 		words.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
@@ -283,6 +302,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	if _leaving:
 		return
+	_field(GameState.hullabaloo_state, GameClock.elapsed_days)
 	if _keyboard_target != null and _toast_left <= 0.0:
 		_hint.text = _keyboard_target.hint
 	_follow_big_loud()
@@ -354,6 +374,8 @@ func _on_place(key: String) -> void:
 		return
 	if key == "Junk":
 		_toast(mountain.notice())
+		return
+	if key == "FieldHouse" and DialUI.open_for(self):
 		return
 	if key == "Bench" and CurioBenchUI.open_for(self):
 		return
