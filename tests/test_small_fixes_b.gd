@@ -8,7 +8,12 @@ func test_rover_on_a_bank() -> String:
 	gs.build_registry()
 	gs.set_world_seed(424242)
 	gs.local_player_id = "player_1"
+	var held: Dictionary = CoopWalkers.out
+	CoopWalkers.out = {}
 	var problem: String = _bank_problem(gs)
+	if problem == "":
+		problem = _pucker_bank_problem(gs)
+	CoopWalkers.out = held
 	gs.free()
 	return problem
 
@@ -20,7 +25,7 @@ func _bank_problem(gs: Node) -> String:
 			if WestRiver.shore_m(at) > WestRiver.REACH_M or Terrain.clear_of_deep(at) != at or RiverPumpSite.covers(at, Terrain.ROVER_REACH_M):
 				continue
 			var centre: float = Terrain.height(at, gs.dug)
-			var pose := Transform3D(Basis.IDENTITY, Vector3(at.x, centre, at.y))
+			var pose := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(at.x, centre, at.y))
 			var high: float = Terrain.highest_under(pose, gs.dug)
 			if high - centre <= RiverSave.OFF_GROUND_M:
 				continue
@@ -37,8 +42,35 @@ func _bank_problem(gs: Node) -> String:
 				var wanted: float = high if lift == 0.0 else high + 0.05
 				if count != int(lift != 0.0) or not is_equal_approx(gs.rover_transforms[gs.ROVER].origin.y, wanted):
 					return "Rover on bank, lift %s: moved %d, pose %s." % [lift, count, gs.rover_transforms[gs.ROVER]]
+			CoopWalkers.out = {"friend": [at.x, high, at.y, 0.0, 0.0]}
+			RiverSave.settle(gs)
+			if not is_equal_approx(CoopWalkers.spot(CoopWalkers.out.friend).y, high):
+				return "River settlement moved a walker."
+			CoopWalkers.out.clear()
 			return ""
 	return "No steep bank found."
+
+
+func _pucker_bank_problem(gs: Node) -> String:
+	# At the lake walkers still use the height at their feet.
+	for z: int in range(int(PuckerLake.BOUNDS.position.y) * 4, int(PuckerLake.BOUNDS.end.y) * 4):
+		for x: int in range(int(PuckerLake.BOUNDS.position.x) * 4, int(PuckerLake.BOUNDS.end.x) * 4):
+			var at := Vector2(x, z) * 0.25
+			if not PuckerLake.barren(at) or PuckerLake.gap_m(at) < Terrain.ROVER_HALF_WIDTH_M - 0.05:
+				continue
+			var centre: float = Terrain.height(at, gs.dug)
+			var pose := Transform3D(Basis.IDENTITY, Vector3(at.x, centre, at.y))
+			var high: float = Terrain.highest_under(pose, gs.dug)
+			if high - centre <= RiverSave.OFF_GROUND_M:
+				continue
+			pose.origin.y = high
+			gs.rover_transforms[gs.ROVER] = pose
+			CoopWalkers.out = {"friend": [at.x, high, at.y, 0.0, 0.0]}
+			var count: int = RiverSave.settle(gs)
+			if count != 1 or gs.rover_transforms[gs.ROVER] != pose or not is_equal_approx(CoopWalkers.spot(CoopWalkers.out.friend).y, centre):
+				return "Lake settlement should lower the walker alone."
+			return ""
+	return "No steep lake bank found."
 
 
 func test_hush_cancels_a_pending_close() -> String:
@@ -121,7 +153,7 @@ func test_alt_enter_with_popup_open() -> String:
 
 func _props(wide: float, board: Vector2) -> Array[Mesh]:
 	var parent := Node3D.new()
-	BShiftProps.lockers(parent, 4, wide, Vector3.ZERO)
+	BShiftProps.lockers(parent, BShiftProps.OPEN_LOCKER + 2, wide, Vector3.ZERO)
 	BShiftProps.card_wall(parent, board, 3, 2, Vector3.ZERO)
 	var meshes: Array[Mesh] = [parent.get_node("Lockers").mesh, parent.get_node("Cards").mesh]
 	parent.free()
