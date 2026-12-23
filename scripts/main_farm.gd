@@ -1175,11 +1175,16 @@ func _second_target() -> Dictionary:
 	var use: Dictionary = SecondCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
 	if use.is_empty():
 		return {}
+	if use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
+		use.second = "breakfast"
+		use.verb = BreakfastCase.line("verb")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "second": use["second"], "who": use["who"]}
 
 
 func _use_second(use: Dictionary) -> void:
 	match str(use["second"]):
+		"breakfast":
+			BreakfastUI.open_for(self)
 		"clock":
 			ClockUI.open_for(self)
 		"talk":
