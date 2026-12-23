@@ -702,6 +702,8 @@ FINISH = {"cloth": .88, "skin": .62, "satin": .55, "metal": .32, "gloss": .36, "
 
 
 class Person:
+    short = False  # Corners counted in two bytes and normals in one a side, for files that must stay small.
+
     def __init__(self, name, joints, shade=(.50, .36, .36)):
         self.name, self.joints, self.shade = name, {k: A(v, float) for k, v in joints.items()}, A(shade)
         self.bits = []
@@ -771,7 +773,7 @@ class Person:
                 open_sky = np.clip(open_sky * 1.12, 0, 1)
                 b[5] = b[5] * (self.shade + (1 - self.shade) * open_sky)
 
-    def write(self, bake=True):
+    def write(self, bake=True, standing=True):
         if bake:
             self.bake()
         doc = {"asset": {"version": "2.0", "generator": "out-of-spec cast sculpt"}, "scene": 0,
@@ -782,6 +784,8 @@ class Person:
         def view(a, kind, comp, target, **more):
             blob.extend(b"\0" * (-len(blob) % 4))
             doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": a.nbytes, "target": target})
+            if comp == 5120:  # Three bytes, and one to fill up.
+                doc["bufferViews"][-1]["byteStride"] = 4
             blob.extend(a.tobytes())
             doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": comp,
                                      "count": a.size if kind == "SCALAR" else len(a), "type": kind, **more})
@@ -812,15 +816,17 @@ class Person:
                     doc["materials"].append(look)
                 prims.append({"attributes": {
                     "POSITION": view(pos, "VEC3", 5126, 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist()),
-                    "NORMAL": view(nor, "VEC3", 5126, 34962),
+                    "NORMAL": view(np.c_[np.round(nor * 127), np.zeros(len(nor))].astype("i1"), "VEC3", 5120, 34962, normalized=True) if self.short else view(nor, "VEC3", 5126, 34962),
                     "COLOR_0": view(col, "VEC4", 5121, 34962, normalized=True)},
-                    "indices": view(idx.reshape(-1), "SCALAR", 5125, 34963), "material": finishes.index(finish)})
+                    "indices": view(idx.reshape(-1).astype("<u2"), "SCALAR", 5123, 34963) if self.short and len(pos) < 65535 else view(idx.reshape(-1), "SCALAR", 5125, 34963), "material": finishes.index(finish)})
                 tris[part] = tris.get(part, 0) + len(idx)
             doc["meshes"].append({"name": part, "primitives": prims})
             doc["nodes"].append({"name": part, "mesh": len(doc["meshes"]) - 1, "translation": [round(float(v), 6) for v in at]})
             doc["nodes"][0]["children"].append(len(doc["nodes"]) - 1)
         blob.extend(b"\0" * (-len(blob) % 4))
         doc["buffers"] = [{"byteLength": len(blob)}]
+        if self.short:  # Byte normals are not in the plain format.
+            doc["extensionsUsed"] = ["KHR_mesh_quantization"]
         text = json.dumps(doc, separators=(",", ":")).encode()
         text += b" " * (-len(text) % 4)
         path = OUT / f"cast_{self.name}.glb"
@@ -839,4 +845,4 @@ class Person:
                 by[key] = by.get(key, 0) + len(b[4])
             for k, v in sorted(by.items(), key=lambda i: -i[1])[:24]:
                 print("   ", v, *k)
-        assert abs(low[1]) < .004, "feet at zero"
+        assert not standing or abs(low[1]) < .004, "feet at zero"

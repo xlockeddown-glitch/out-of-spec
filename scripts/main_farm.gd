@@ -298,6 +298,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_well_site)
 	_river_pump_site = RiverPumpSite.build()  # slice 389: refreshes itself on river_changed and load
 	$WorldView/WorldViewport/World.add_child(_river_pump_site)
+	$WorldView/WorldViewport/World.add_child(PuckerLake.new())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load

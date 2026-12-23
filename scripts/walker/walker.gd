@@ -105,7 +105,7 @@ static func clear_of_deep_water(at: Vector2) -> Vector2:
 
 ## Metres from `at` to the nearest deep water, 0 in it.
 static func _water_gap_m(at: Vector2) -> float:
-	return minf(PitWater.gap_m(at), minf(Ford.gap_m(at), WestRiver.gap_m(at)))
+	return minf(PitWater.gap_m(at), minf(Ford.gap_m(at), minf(WestRiver.gap_m(at), PuckerLake.gap_m(at))))
 
 
 static func _is_stuck(at: Vector2) -> bool:

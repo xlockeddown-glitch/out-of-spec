@@ -99,6 +99,8 @@ static var level_points: Dictionary[Vector2i, float] = {}
 static var _natural: PackedFloat32Array = PackedFloat32Array()
 ## Off only in tests, which check that the land beside the river is the old land.
 static var river_cut: bool = true
+## The same for the pucker's bowl (slice 480).
+static var pucker_cut: bool = true
 
 
 ## The land before any digging, at a point in whole meters. Past the land's edge,
@@ -124,6 +126,12 @@ static func natural(point: Vector2i) -> float:
 				for x: int in range(WestRiver.AREA.position.x, WestRiver.AREA.end.x + 1):
 					var slot: int = (z + HALF_M) * width + x + HALF_M
 					found[slot] = _with_river(x, z, found[slot])
+		if pucker_cut:
+			var bowl := Rect2i(PuckerLake.BOUNDS)
+			for z: int in range(bowl.position.y, bowl.end.y):
+				for x: int in range(bowl.position.x, bowl.end.x):
+					var slot: int = (z + HALF_M) * width + x + HALF_M
+					found[slot] = PuckerLake.cut(x, z, found[slot])
 		_natural = found
 	return _natural[(clampi(point.y, -HALF_M, HALF_M) + HALF_M) * (SIZE_M + 1) + clampi(point.x, -HALF_M, HALF_M) + HALF_M]
 
@@ -141,7 +149,7 @@ static func _from_level(at: Vector2) -> float:
 
 ## Only adds, multiplies and roots, which come out alike on every PC.
 static func _work_out(x: int, z: int, half_m: int = OLD_HALF_M) -> float:
-	return _with_river(x, z, _uncut(x, z, half_m))
+	return PuckerLake.cut(x, z, _with_river(x, z, _uncut(x, z, half_m)))
 
 
 ## The same before the river was cut.
@@ -164,7 +172,7 @@ static func natural_on(point: Vector2i, half_m: int) -> float:
 	if out_m <= OLD_HALF_M:
 		return _work_out(point.x, point.y)
 	var edge := Vector2i(clampi(point.x, -OLD_HALF_M, OLD_HALF_M), clampi(point.y, -OLD_HALF_M, OLD_HALF_M))
-	return _with_river(point.x, point.y, _ring(point, half_m, _uncut(edge.x, edge.y)))
+	return PuckerLake.cut(point.x, point.y, _with_river(point.x, point.y, _ring(point, half_m, _uncut(edge.x, edge.y))))
 
 
 ## A point past the old edge: eased from the old edge's height `edge_m` to the ground
@@ -217,18 +225,21 @@ static func _wash(at: Vector2, land_m: float) -> float:
 	return lerpf(land_m, cut_m, share)
 
 
-## The water's depth at a point: nothing but in the wash and the west river, where it
-## is the level less the natural ground.
+## The depth in the wash, the river or the pucker bowl, in meters.
 static func water_depth_m(at: Vector2, natural_only: bool = false) -> float:
+	if PuckerLake.BOUNDS.has_point(at):
+		return PuckerLake.depth_m(at)
 	if wash_out(at) >= 1.0:
 		return WestRiver.depth_m(at)
 	var none: Dictionary[Vector2i, int] = {}
 	return maxf(WASH_LEVEL_M - height(at, none, natural_only), 0.0)
 
 
-## Whether water here stops a rover or a walker: the wash's, or a dug pit's.
+## Whether water here stops a rover or walker.
 static func is_deep(at: Vector2, natural_only: bool = false) -> bool:
-	return water_depth_m(at, natural_only) >= WASH_BLOCK_M or (not natural_only and PitWater.is_deep(at))
+	var depth: float = water_depth_m(at, natural_only)
+	var deep: bool = depth > PuckerLake.DEEP_M if PuckerLake.BOUNDS.has_point(at) else depth >= WASH_BLOCK_M
+	return deep or (not natural_only and PitWater.is_deep(at))
 
 
 ## `at`, or a place south of it, away from the arch, where a rover turned any way is
@@ -236,7 +247,7 @@ static func is_deep(at: Vector2, natural_only: bool = false) -> bool:
 static func clear_of_deep(at: Vector2) -> Vector2:
 	if _gap_m(at) >= ROVER_HALF_WIDTH_M - 0.05:
 		return at
-	if WestRiver.shore_m(at) < ROVER_REACH_M:
+	if WestRiver.shore_m(at) < ROVER_REACH_M or PuckerLake.shore_m(at) < ROVER_REACH_M:
 		return _out_of_river(at)
 	var out: Vector2 = at
 	while _gap_m(out) < ROVER_REACH_M + 0.1 and out.y < HALF_M:
@@ -257,12 +268,12 @@ static func _out_of_river(at: Vector2) -> Vector2:
 
 ## How far a point is from deep water, the ford's, the river's or a pit's.
 static func _gap_m(at: Vector2) -> float:
-	return minf(minf(Ford.gap_m(at), WestRiver.gap_m(at)), PitWater.gap_m(at))
+	return minf(minf(Ford.gap_m(at), minf(WestRiver.gap_m(at), PuckerLake.gap_m(at))), PitWater.gap_m(at))
 
 
 ## Whether a cell is in or by the water, so it can't be dug [ASSUMPTION].
 static func is_near_water(cell: Vector2i) -> bool:
-	if WestRiver.is_near(cell):
+	if WestRiver.is_near(cell) or PuckerLake.is_near(cell):
 		return true
 	var reach: Vector2 = WASH_RADII + Vector2.ONE * WASH_NEAR_M
 	var low: Vector2 = Vector2(cell * CELL_M)
@@ -373,12 +384,14 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 		return BiomeData.PLAZA_TEXT
 	if not pad_ok and CoffeeTruck.on_lane(cell):  # slice 425
 		return CoffeeTruck.LANE_TEXT
+	if PuckerLake.is_near(cell):
+		return PuckerLake.DIG_REFUSAL
 	if is_near_water(cell):
 		return "Too near the water to dig."
 	var steps: int = dug.get(cell, 0)
 	if steps >= MAX_DIG_STEPS:
 		return "This is as deep as it can be dug."
-	if steps >= WestRiver.cap(cell):
+	if steps >= mini(WestRiver.cap(cell), PuckerLake.cap(cell)):
 		return "Too near the water to dig."
 	for neighbor: Vector2i in neighbors(cell):
 		if dug_steps(neighbor, dug) < steps:
@@ -553,7 +566,7 @@ static func dug_steps(cell: Vector2i, dug: Dictionary[Vector2i, int]) -> int:
 	var steps: int = dug.get(cell, 0)
 	if steps == 0:
 		return 0
-	return 0 if is_near_water(cell) else mini(steps, WestRiver.cap(cell))
+	return 0 if is_near_water(cell) else mini(steps, mini(WestRiver.cap(cell), PuckerLake.cap(cell)))
 
 
 ## The ground anywhere on the land; past its edge, the ground at the edge.

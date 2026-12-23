@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 
 func test_lab_quarter_pads_and_antennas() -> String:
 	var farm := (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
@@ -133,14 +134,26 @@ func test_big_scatter_matches_network_layout() -> String:
 		99: "6cc0288e37a28070af5c0e0b618235d4e1949f75a82c4cf83822a3e1062a1840",
 		424242: "55eb53fa366a091e0de0d418a870bf60fd3c95652ebd6eee7d81db56a77e6150",
 	}
-	var changed: Array[String] = []
+	# Slice 480: these are the layouts without the pucker lake. With it, the same props stand
+	# in the same order, less those that touch its clearing.
+	var original: Dictionary[int, Array] = {}
+	var problem: String = OldLand.before_pucker(func() -> String:
+		var changed: Array[String] = []
+		for world_seed: int in expected:
+			original[world_seed] = BigScatter.props(world_seed)
+			var got: String = JSON.stringify(original[world_seed]).sha256_text()
+			if got != expected[world_seed]:
+				changed.append("seed %d: %s" % [world_seed, got])
+		return "" if changed.is_empty() else "Big scatter changed for " + ", ".join(changed))
+	if problem != "":
+		return problem
+	var gone: int = 0
 	for world_seed: int in expected:
-		var got: String = JSON.stringify(BigScatter.props(world_seed)).sha256_text()
-		if got != expected[world_seed]:
-			changed.append("seed %d: %s" % [world_seed, got])
-	if not changed.is_empty():
-		return "Big scatter changed for " + ", ".join(changed)
-	return ""
+		var kept: Array = original[world_seed].filter(func(prop: Dictionary) -> bool: return not prop.cells.any(PuckerLake.clear_cell))
+		if BigScatter.props(world_seed) != kept:
+			return "Big props changed away from the pucker for seed %d" % world_seed
+		gone += original[world_seed].size() - kept.size()
+	return "" if gone > 0 else "The pucker cleared no big prop"
 
 
 func test_big_keep_clear_ignores_pads() -> String:

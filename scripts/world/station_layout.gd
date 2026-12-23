@@ -16,6 +16,7 @@ const BRAM_BAY_STOP: String = "bram_bay"
 const SOIL_PROBE_AT := Vector2(-7.8, 12.5)
 const RIVER_BANK_AT := Vector2(-40.0, 20.0)
 const LAKE_SHORE_AT := Vector2(-64.0, 57.0)
+const PUCKER_SHORE_AT := Vector2(92.0, -84.0)  # [PLACEHOLDER]
 ## A plaza row with no radius_m gets this one (metres); every reader goes through plaza_radius().
 const DEFAULT_PLAZA_RADIUS_M: float = 6.0
 
@@ -192,6 +193,8 @@ static func site_at(id: String) -> Vector2:
 			return RIVER_BANK_AT
 		"lake_shore":
 			return LAKE_SHORE_AT
+		"pucker_shore":
+			return PUCKER_SHORE_AT
 		"river_pump":
 			return RiverPump.PUMP_AT
 		"flow_meter":

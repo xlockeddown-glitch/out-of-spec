@@ -20,6 +20,12 @@ func _at(x: int, z: int) -> float:
 
 
 func test_every_triangle_of_the_land_is_gentle() -> String:
+	# Keep the 15 degree limit on every original hill. The bowl and all its
+	# joins are checked separately in test_pucker_land.
+	return OldLand.before_pucker(_every_triangle_of_the_land_is_gentle)
+
+
+func _every_triangle_of_the_land_is_gentle() -> String:
 	var steepest: float = tan(deg_to_rad(STEEPEST_DEG))
 	for x: int in range(-Terrain.HALF_M, Terrain.HALF_M):
 		for z: int in range(-Terrain.HALF_M, Terrain.HALF_M):
