@@ -9451,6 +9451,8 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 
 ## Host: puts a player at [place, depth], and starts or ends their cold with it.
 func _set_place(player_id: String, place: String, depth: int) -> void:
+	# The same hub report sent again (its answer was lost): the dose the first one left stays.
+	var repeat: bool = place == Shuttle.OUTER_MOONS and depth == 0 and player_places.get(player_id) == [Shuttle.OUTER_MOONS, 0]
 	var was_place: String = _exposure_place(player_id)
 	var dose_carried: bool = _dose_carried.erase(player_id)
 	var climbing_out: bool = place == Shuttle.OUTER_MOONS and depth == 0 and place_of(player_id) == MoonDepth.ZONE and depth_of(player_id) >= 1
@@ -9470,7 +9472,7 @@ func _set_place(player_id: String, place: String, depth: int) -> void:
 	if place == Shuttle.OUTER_MOONS and depth == 0:
 		if climbing_out and not FarmCommands.guest:
 			badge_dose[player_id] = float((dose_state.get(player_id, DoseRules.fresh(0.0)) as Array)[0])  # the badge's dose, before the shelter clears it
-		if not dose_carried:
+		if not dose_carried and not repeat:
 			_reset_moon_dose(player_id)
 
 
