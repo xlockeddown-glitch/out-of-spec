@@ -85,3 +85,35 @@ func test_picker_offer_until_apply() -> String:
 	checks.append(not PickerUI.should_offer_for_guest(gs, true))
 	gs.free()
 	return "" if not checks.has(false) else "Picker offer checks: %s" % [checks]
+
+
+func test_alt_enter_with_popup_open() -> String:
+	var helper = load("res://tests/test_screen_settings.gd").new()
+	return await helper._apart(func(fake) -> String:
+		GameSettings.set_full_screen(false)
+		GameSettings.start_screen()
+		var option := OptionButton.new()
+		option.add_item("One")
+		option.add_item("Two")
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		root.add_child(option)
+		await root.get_tree().process_frame
+		if not option.is_inside_tree():
+			option.free()
+			return "Option button left the tree."
+		option.show_popup()
+		await root.get_tree().process_frame
+		if not option.is_inside_tree() or not option.get_popup().visible:
+			option.free()
+			return "The dropdown did not open."
+		var before: int = fake.said.size()
+		for pressed: bool in [true, false]:
+			var event := InputEventKey.new()
+			event.keycode = KEY_ENTER
+			event.physical_keycode = KEY_ENTER
+			event.alt_pressed = true
+			event.pressed = pressed
+			option.get_popup().push_input(event)
+		var switched: bool = GameSettings.full_screen() and fake.said.size() == before + 1
+		option.free()
+		return "" if switched else "Alt+Enter with the dropdown open did not switch once.")
