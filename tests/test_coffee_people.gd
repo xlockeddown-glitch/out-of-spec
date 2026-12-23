@@ -179,6 +179,96 @@ func test_they_are_there_while_it_serves_and_gone_before_it_leaves() -> String:
 		return "" if _drawn(queue) == 0 else "Nobody should wait beside a truck that has gone.")
 
 
+func test_an_open_order_that_holds_the_truck_does_not_bring_them_back() -> String:
+	return _at_stop("market_square", 0.8, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
+		var stop: Dictionary = CoffeeTruck.stop("market_square")
+		var day_s: float = GameClock.seconds_per_day
+		var hold_h: float = CoffeeTruck.order_hold_s() * 24.0 / day_s
+		_set_hour(float(stop["until"]) - 0.1)
+		GameState.coffee_truck["clock"] = GameClock.elapsed_days
+		var past: float = -0.1
+		var held_past: int = 0
+		while past < hold_h - 0.1:
+			past += 0.05
+			_set_hour(float(stop["until"]) + past)
+			GameState.coffee_truck = CoffeeTruck.step(GameState.coffee_truck, GameClock.elapsed_days, 0.05 * day_s / 24.0, [], [], [], true, day_s)
+			if not bool(GameState.coffee_truck_pose()["serving"]):
+				return "The order should hold the truck %.2f h past its hour." % past
+			for i: int in 6:
+				view.sync(0.1)
+			if past > 0.0:
+				held_past += 1
+				if _drawn(view._queue) != 0:
+					return "%d stand there again %.2f h past the leave hour, while an order holds the truck." % [_drawn(view._queue), past]
+		if held_past < 3:
+			return "The truck was hardly held, so this proves nothing."
+		_move_to(view, "east_post", 9)
+		return _wrong_people(view._queue, "east_post", 9))
+
+
+func test_the_hours_they_are_gone_hold_across_midnight() -> String:
+	var day_s: float = GameClock.DEFAULT_SECONDS_PER_DAY
+	var hold_h: float = CoffeeTruck.order_hold_s() * 24.0 / day_s
+	for until: float in [18.0, 0.02, 23.99, 0.0, 1.0]:
+		var arrive: float = fposmod(until - 3.0, 24.0)
+		for row: Array in [[-2.9, false], [-1.5, false], [-0.1, false], [-0.03, true], [0.0, true], [0.02, true], [hold_h * 0.5, true], [hold_h, true]]:
+			if CoffeeTruckQueue.leaving(arrive, until, fposmod(until + float(row[0]), 24.0), day_s) != bool(row[1]):
+				return "Until %.2f, %.2f h on: leaving should be %s." % [until, row[0], row[1]]
+		# A day so short that the hold would last into the next stay still lets them come.
+		if CoffeeTruckQueue.leaving(arrive, until, fposmod(arrive + 0.5, 24.0), 40.0):
+			return "Until %.2f: a long hold should not empty the next stay." % until
+	return ""
+
+
+func test_another_stop_or_another_day_brings_other_people() -> String:
+	return _at_stop("market_square", 0.8, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
+		var queue: CoffeeTruckQueue = view._queue
+		var wrong: String = _wrong_people(queue, "market_square", 9)
+		if wrong != "":
+			return wrong
+		var day: int = 10
+		while CoffeeTruckQueue.who("east_post", day) == CoffeeTruckQueue.who("east_post", 9):
+			day += 1
+		for step: Array in [["east_post", 9], ["east_post", day]]:
+			var old: Array[Node] = _bodies(queue)
+			_move_to(view, step[0], step[1])
+			for body: Variant in old:
+				if is_instance_valid(body):
+					return "%s, day %d: somebody from before is still there." % step
+			wrong = _wrong_people(queue, step[0], step[1])
+			if wrong != "":
+				return wrong
+		return "")
+
+
+## Puts the truck at `stop_id`, half an hour into its stay on day `day`, with the view still running.
+func _move_to(view: CoffeeTruckView, stop_id: String, day: int) -> void:
+	var stop: Dictionary = CoffeeTruck.stop(stop_id)
+	GameState.coffee_truck = {"s": float(stop["s"]), "held": 0.0, "yaw": float(stop["yaw"]), "clock": 0.0, "hop_from": -1.0, "hop_to": -1.0}
+	view._shown_s = -1.0
+	_set_hour(float(stop["arrive"]) + 0.5)
+	GameClock.elapsed_days += day - 9
+	for i: int in 12:
+		view.sync(0.1)
+
+
+func _bodies(queue: CoffeeTruckQueue) -> Array[Node]:
+	return queue.get_children().filter(func(child: Node) -> bool: return child != queue._seen)
+
+
+## What is wrong with those who stand at `stop_id` on day `day`; "" when they are the right ones.
+func _wrong_people(queue: CoffeeTruckQueue, stop_id: String, day: int) -> String:
+	var due: Array[Dictionary] = CoffeeTruckQueue.who(stop_id, day)
+	var stop: Dictionary = CoffeeTruck.stop(stop_id)
+	if _bodies(queue).size() != due.size() or queue._people.size() != due.size() or _drawn(queue) != due.size():
+		return "%s, day %d: %d are due, %d are in the tree and %d drawn." % [stop_id, day, due.size(), _bodies(queue).size(), _drawn(queue)]
+	for i: int in due.size():
+		var at: Vector2 = CoffeeTruckQueue.place(stop_id, due[i]["place"], stop["at"], stop["yaw"])
+		if queue._people[i]["id"] != due[i]["id"] or (queue._people[i]["at"] as Vector2).distance_to(at) > 0.1:
+			return "%s, day %d: %s should stand at %s." % [stop_id, day, due[i]["id"], at]
+	return ""
+
+
 func test_nobody_waits_at_home() -> String:
 	return _at_stop(CoffeeTruck.HOME, 0.5, func(view: CoffeeTruckView, _spots: Array[Vector3]) -> String:
 		return "" if _drawn(view._queue) == 0 else "Nobody waits while the truck is at home.")

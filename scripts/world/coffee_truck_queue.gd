@@ -167,8 +167,16 @@ func live(delta: float) -> void:
 func _about_to_leave(stop_id: String) -> bool:
 	for stop: Dictionary in CoffeeTruck.stops():
 		if str(stop["id"]) == stop_id:
-			return fposmod(float(stop["until"]) - GameClock.get_hour(), 24.0) < LEAVE_EARLY_H
+			return leaving(float(stop["arrive"]), float(stop["until"]), GameClock.get_hour(), GameClock.seconds_per_day)
 	return true
+
+
+## True from LEAVE_EARLY_H before `until` to just after the longest an open order can hold the truck
+## there, but never into the next stay, which starts at `arrive`. Clock hours, also across midnight.
+static func leaving(arrive: float, until: float, hour: float, seconds_per_day: float) -> bool:
+	var day_s: float = seconds_per_day if is_finite(seconds_per_day) and seconds_per_day > 1.0 else GameClock.DEFAULT_SECONDS_PER_DAY
+	var after: float = minf(CoffeeTruck.order_hold_s() * 24.0 / day_s + LEAVE_EARLY_H, fposmod(arrive - until, 24.0))
+	return fposmod(hour - until + LEAVE_EARLY_H, 24.0) < LEAVE_EARLY_H + after
 
 
 func _fade_all(delta: float) -> void:
