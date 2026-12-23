@@ -39,7 +39,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + way_taken
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + way_taken
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -78,10 +78,19 @@ static func _settle_quiet_house(gs: Node) -> int:
 
 ## Where the Quills' ship lands (slice 408), kept free on every farm the same way.
 static func _settle_quill_ship(gs: Node) -> int:
-	var mine: Callable = QuillShip.on_footprint
+	var mine: Callable = QuillShip.on_ship
 	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
 	if taken > 0 and gs.is_inside_tree():
 		gs.post_phone(SecondCase.line("settle_phone"))
+	return taken
+
+
+## Where the Zero Stone goes (slice 473), kept free on every farm the same way.
+static func _settle_zero_stone(gs: Node) -> int:
+	var mine: Callable = QuillShip.on_stone
+	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
+	if taken > 0 and gs.is_inside_tree():
+		gs.post_phone(SomewhereCase.line("stone_settle_phone"))
 	return taken
 
 

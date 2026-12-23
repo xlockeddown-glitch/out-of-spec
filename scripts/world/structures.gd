@@ -308,7 +308,7 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 	if QuietHouseDoor.on_footprint(cell):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(cell):  # slice 408
-		return QuillShip.dig_refusal()
+		return QuillShip.dig_refusal(cell)
 	if _off_land(cell):
 		return "Nothing can be built on this ground."
 	if GameState.PLOT.has_point(cell):

@@ -655,6 +655,27 @@
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/singing_cave_done" }
     },
     {
+      "id": "somewhere_to_be", "kind": "story", "giver": "ondine", "title": "[PLACEHOLDER] Somewhere to Be", "scope": "farm",
+      "gates": { "quest_done": "singing_cave" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/ondine/quests/somewhere_to_be_offer",
+      "steps": [
+        { "id": "talk", "text": "[PLACEHOLDER] Talk to Captain Ondine Quill by the ship about leaving the colony with a true address.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["talked", "budget", "answered", "stone", "choice", "waiting", "done"] },
+        { "id": "give_or_takes", "text": "[PLACEHOLDER] Collect the star, clock, and tape give or takes from Ondine, Ballast, and Pim, in any order.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["budget", "answered", "stone", "choice", "waiting", "done"] },
+        { "id": "budget", "text": "[PLACEHOLDER] Combine the independent give or takes with Ondine and choose which one is worth improving first.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["stone", "choice", "waiting", "done"] },
+        { "id": "stone", "text": "[PLACEHOLDER] Set the Zero Stone at the colony's datum.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["choice", "waiting", "done"] },
+        { "id": "choice", "text": "[PLACEHOLDER] Back at the ship, choose go or stay. Read both futures, then press again to confirm.", "prompt": "interact",
+          "check": "state_is", "state": "somewhere_stage", "is": ["waiting", "done"] },
+        { "id": "morning", "text": "[PLACEHOLDER] Visit the ship in the morning to see what the family made.",
+          "check": "state_is", "state": "somewhere_stage", "is": ["done"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/somewhere_to_be_done" }
+    },
+    {
       "id": "two_sunsets", "kind": "personal", "giver": "orin", "title": "Two Sunsets", "scope": "player", "zone": "lava_tubes", "camp": "lava_tubes",
       "gates": { "lab_level": 5 },
       "offer": { "when": "always" },

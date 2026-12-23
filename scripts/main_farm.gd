@@ -130,6 +130,7 @@ var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
 var _liar_world: LiarWorld  # slice 456
+var _somewhere_world: SomewhereWorld  # slice 473
 var _nana_world: NanaWorld  # slice 460
 var _nana_home: NanaHome  # slice 462
 var _barrel_site: BarrelSite  # slice 385
@@ -318,6 +319,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_nana_world)
 	_nana_home = NanaHome.build()  # slice 462: Nana Bea by the ship, once she is out of the cave
 	$WorldView/WorldViewport/World.add_child(_nana_home)
+	_somewhere_world = SomewhereWorld.build()  # slice 473: the permanent Zero Stone and family choice
+	$WorldView/WorldViewport/World.add_child(_somewhere_world)
 	_barrel_site = BarrelSite.build()  # slice 385: follows the well and barrel on load and on change
 	$WorldView/WorldViewport/World.add_child(_barrel_site)
 	_airlock.add_child(DoorHiss.build())  # slice 405: puffs until the seal is greased
@@ -895,8 +898,10 @@ func verb_target() -> Dictionary:
 		var pump_target: Dictionary = FarmPumpUI.verb_target()
 		if not pump_target.is_empty() and not (beside_first and _away_m(beside) < _away_m(pump_target)):
 			return pump_target
+		# A tie goes to the first target. Ask Ballast for the clock before reopening
+		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1239,6 +1244,39 @@ func _liar_target() -> Dictionary:
 	if use.is_empty():
 		return {}
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "liar": use["liar"]}
+
+
+## Slice 473: E at a Quill for a number, at the datum to set the stone, and then at the stone
+## and at what stays.
+func _somewhere_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not SomewhereCase.open(GameState):
+		return {}
+	var use: Dictionary = SomewhereCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if use.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "somewhere": use["somewhere"]}
+
+
+func _use_somewhere(target: Dictionary) -> void:
+	if str(target["somewhere"]) == "stone" and SomewhereCase.stage(GameState.second_state) == "stone":
+		var answer: Variant = await FarmCommands.request(&"somewhere_stone", [])
+		if is_inside_tree():
+			_hud.push_log(WellUI.said_by(answer))
+		return
+	SomewhereUI.open_for(self)
+
+
+## Which way the next step of the last quest is, for whoever is near the ship.
+func _somewhere_hint() -> String:
+	if not SomewhereCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var next: Dictionary = SomewhereCase.next_spot(GameState.second_state)
+	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M or me.distance_to(next["at"]) <= float(next["reach"]):
+		return ""
+	return PlaceBearing.line(next["name"], me, next["at"])
 
 
 ## Which way Ballast is while its log is the errand, for whoever is near the ship.
@@ -1791,7 +1829,7 @@ func _process(delta: float) -> void:
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), _echo_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), _echo_hint(), _somewhere_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
 		if line != "":
 			lines.append(line)
 	_hover_hint.text = "  ·  ".join(lines)
@@ -2840,6 +2878,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("liar", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 456: Ballast's log and the board that stays
 		LiarUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("somewhere") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 473: the true address and the family's choice
+		_use_somewhere(verb_target())
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("echo", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 462: into the singing cave, and Nana Bea by the ship
 		_use_echo(str(verb_target()["echo"]))

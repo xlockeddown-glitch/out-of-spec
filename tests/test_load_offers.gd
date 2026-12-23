@@ -61,6 +61,10 @@ static func _before_cave(farm: Node) -> void:
 	_done(farm, NanaCase.QUEST_ID)
 
 
+static func _before_somewhere(farm: Node) -> void:
+	_done(farm, EchoCase.QUEST_ID)
+
+
 static func _before_hullabaloo(farm: Node) -> void:
 	farm.shuttle_licensed = true
 	farm._count_quest_action(farm.local_player_id, farm.REACHED_PREFIX + Shuttle.PHOBOS)
@@ -107,6 +111,8 @@ func _cases() -> Array:
 		[NanaCase.QUEST_ID, _before_nana, "nana_stage", ""],
 		# Slice 462: asked for the first time, nobody has been in the cave.
 		[EchoCase.QUEST_ID, _before_cave, "echo_stage", "door"],
+		# Slice 473 is the last quest from Ondine, offered after the cave is complete.
+		[SomewhereCase.QUEST_ID, _before_somewhere, "somewhere_stage", ""],
 	]
 
 
