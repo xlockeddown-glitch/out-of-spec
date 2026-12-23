@@ -71,19 +71,29 @@ func test_refusals_come_in_order_and_are_free() -> String:
 		# The band is one constant: its name and the one below it come from the farm's own table.
 		var needed: String = BurrowPaper.line("band") % [farm._cred_bands()[0]["name"], BurrowPaper.BAND]
 		var below: String = BurrowPaper.line("band") % [farm._cred_bands()[farm.credibility_band_index(trusted - 1)]["name"], BurrowPaper.BAND]
+		var many: Array = FIVE.duplicate()
+		for species: String in TankRoom.HABITS:
+			if species not in many:
+				many.append(species)
+		if many.size() <= 10:
+			return "The game has only %d kinds, too few to go past ten." % many.size()
 		for row: Array in [
 				[3, 12, 0, "Three kinds of five hatched. 12 sold of 40. " + needed],
 				[4, 40, trusted, "Four kinds of five hatched."],
 				[5, 39, trusted, "39 sold of 40."],
 				[5, 40, trusted - 1, below],
-				[1, 0, trusted, "One kind of five hatched. 0 sold of 40."]]:
-			book["hatched"] = FIVE.slice(0, row[0])
+				[1, 0, trusted, "One kind of five hatched. 0 sold of 40."],
+				[6, 12, trusted, "12 sold of 40."],
+				[many.size(), 39, trusted, "39 sold of 40."]]:
+			book["hatched"] = many.slice(0, row[0])
 			book["sold"] = row[1]
 			farm.credibility = row[2]
 			before = _all_of(farm)
 			var answer: Dictionary = farm.burrow_sign(9)
 			if answer != { "ok": false, "line": row[3] } or " ".join(BurrowPaper.missing(farm)) != row[3] or _all_of(farm) != before:
 				return "Wanted '%s', got %s." % [row[3], answer]
+			if row[0] >= 5 and BurrowPaper.terms(farm)[0] != { "line": "Five kinds of five hatched.", "met": true }:
+				return "%d kinds read as %s." % [row[0], BurrowPaper.terms(farm)[0]]
 		book["hatched"] = FIVE.duplicate()
 		book["sold"] = 40
 		farm.credibility = trusted
@@ -256,10 +266,10 @@ func _turning(world: ClaimWorld, scene: WalkAreaScene, how: String) -> String:
 			return "Turn %d: paper %s, armed %s, sent %s, '%s'." % [face, page._paper, page._armed, _ui._answers, page._message.text]
 		if [turn.get_global_rect(), page._buttons["send"].get_global_rect()] != spots:
 			return "Turn %d moved the buttons: %s, not %s." % [face, [turn.get_global_rect(), page._buttons["send"].get_global_rect()], spots]
-		var words: Array[String] = [turn.text, page._buttons["send"].text, page._buttons["yes"].text]
-		var wanted: Array[String] = [BurrowPaper.line("turn"), BurrowBookUI.line("send"), BurrowBookUI.line("yes")]
+		var words: Array[String] = [page._buttons["help"].text, turn.text, page._buttons["send"].text, page._buttons["yes"].text]
+		var wanted: Array[String] = [BurrowBookUI.line("about"), BurrowPaper.line("turn"), BurrowBookUI.line("send"), BurrowBookUI.line("yes")]
 		if page._paper:
-			wanted = [BurrowPaper.line("back"), BurrowPaper.line("sign"), BurrowPaper.line("yes")]
+			wanted = [BurrowPaper.line("about"), BurrowPaper.line("back"), BurrowPaper.line("sign"), BurrowPaper.line("yes")]
 		if words != wanted:
 			return "Turn %d: the buttons read %s." % [face, words]
 	return "" if _ui._host.burrow_end_state["signed"] == 0 and _ui._host.burrow_end_state["sold"] == 40 else "Turning signed or sold."

@@ -244,6 +244,7 @@ func _refresh() -> void:
 	if station == "bays":
 		_draw_round(state["homes"][kind]["count"])
 	else:
+		_buttons["help"].text = BurrowPaper.line("about") if _paper else line("about")
 		_buttons["paper"].text = BurrowPaper.line("back" if _paper else "turn")
 		_buttons["send"].text = BurrowPaper.line("sign") if _paper else line("send")
 		_buttons["yes"].text = BurrowPaper.line("yes") if _paper else line("yes")
