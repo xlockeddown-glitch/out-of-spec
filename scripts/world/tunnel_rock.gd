@@ -469,7 +469,7 @@ func _build_blocks() -> void:
 						rock.append(_block(part + Vector3.UP * (top_m - 1.0) * 0.5, Vector3(half, top_m + 1.0, half)))
 						rock_colors.append(color)
 						if kind == "." and cute and pick2 >= SCREE_THRESHOLD:
-							pebbles.append(part + Vector3((pick - 0.5) * half * 0.7, 0.0, (pick2 - 0.88) * half * 2.4))
+							pebbles.append(part + Vector3((pick - 0.5) * half * 0.6, 0.0, (pick2 - 0.88) * half * 2.4))
 						elif kind == "." and not cute and pick2 >= SCREE_THRESHOLD:
 							var ox: float = (pick - 0.5) * half * 0.45
 							var oz: float = (pick2 - 0.85) * half * 0.9
@@ -575,15 +575,18 @@ func _add_pebbles(places: Array[Vector3]) -> void:
 	multi.use_colors = true
 	multi.mesh = mesh
 	multi.instance_count = places.size() * 3
+	var stood := PackedVector3Array()
 	for i: int in multi.instance_count:
 		var pick: float = _hash(i * 7 + 5, i * 3 + 2)
 		var turn: float = TAU * (i % 3) / 3.0 + pick * 1.6
 		var size: float = PEBBLES_M[i % 3] * (0.75 + 0.5 * pick)
 		var out: float = [0.0, 0.25, 0.27][i % 3]
 		var basis := Basis(Vector3.UP, pick * TAU).scaled(Vector3(size, size * 0.7, size))
-		multi.set_instance_transform(i, Transform3D(basis, places[floori(i / 3.0)] + Vector3(cos(turn) * out, 0.0, sin(turn) * out)))
+		stood.append(places[floori(i / 3.0)] + Vector3(cos(turn) * out, 0.0, sin(turn) * out))
+		multi.set_instance_transform(i, Transform3D(basis, stood[i]))
 	var node := MultiMeshInstance3D.new()
 	node.name = "Pebbles"
+	node.set_meta(&"places", stood)  # A headless MultiMesh can't be asked where its instances are.
 	node.multimesh = multi
 	get_node("Blocks").add_child(node)
 	_paint_pebbles.call_deferred(node)
