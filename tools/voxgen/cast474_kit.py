@@ -438,3 +438,65 @@ def plait(who, part, path, size, colors, turns, steps=5, tip=.6):
         comb = np.where(np.arange(8) % 2 == 0, 1.0, .82)
         who.add(part, colors[i % len(colors)], sweep(q, w, w * .80, 8, y), "satin", lambda s, m: np.resize(comb, len(s)))
     return c, d, fat
+
+
+def grin(who, face, at, wide, bow, deep, teeth=.46, lip="#A64C36", mouth="#521F1E", tongue="#C8606A", lift_end=0.0):
+    """An open smile: a dark bowl, the upper teeth, a tongue, a lip line and a fold at either end.
+    `bow`: how far the top edge sags; `deep`: how far the jaw has dropped; lift_end: raises the +u corner."""
+    x, y = at
+    t = np.linspace(0, 1, 15)
+    lean = lambda u: lift_end * ((u - x) / wide)
+    top = np.c_[x - wide + 2 * wide * t, y - bow * np.sin(pi * t)]
+    low = np.c_[x + wide - 2 * wide * t, y - deep * np.sin(pi * t)**.62]
+    o = np.vstack([top, low[1:-1]])
+    o[:, 1] += lean(o[:, 0])
+    m = A([x, y - (bow + deep) * .5])
+    who.add("head", mouth, face.inlay(o, .0025, .05, middle=tuple(m)), "satin")
+    b = np.c_[x + wide * .60 * np.cos(np.linspace(0, pi, 9)), y - deep * .93 + (deep - bow) * .30 * np.sin(np.linspace(0, pi, 9))]
+    b = np.vstack([b, np.c_[x - wide * .52 * np.cos(np.linspace(.3, pi - .3, 6)), y - deep * .93 - deep * .035 * np.sin(np.linspace(0, pi, 6))]])
+    b[:, 1] += lean(b[:, 0])
+    who.add("head", tongue, face.inlay(b, .0045, .10, middle=tuple(b.mean(0))), "satin")
+    k = np.linspace(.06, .94, 13)
+    up = np.c_[x - wide + 2 * wide * k, y - bow * np.sin(pi * k) - .0012]
+    under = np.c_[x + wide * .94 - 2 * wide * .94 * t[1:-1], y - bow * np.sin(pi * t[1:-1]) - (deep - bow) * teeth * np.sin(pi * t[1:-1])**.7]
+    w = np.vstack([up, under])
+    w[:, 1] += lean(w[:, 0])
+    who.add("head", "#FBF3E4", face.inlay(w, .0062, .10, middle=tuple(w.mean(0)), bulge=.0012), "gloss")
+    who.add("head", lip, face.line(closed(o)[14:29], A([.0016] + [.0036] * 13 + [.0016]), .001, 6), "skin")
+    who.add("head", lip, face.line(o[:15], A([.0016] + [.0028] * 13 + [.0016]), .003, 6), "skin")
+    for s in (-1, 1):
+        c = A([x + s * wide, y + s * lift_end])
+        who.add("head", lip, face.line([c + [s * -.004, .011], c + [s * .006, .004], c + [s * .007, -.008]], A([.0008, .0032, .0008]), .001, 5), "skin")
+
+
+def long_sleeve(who, s, a, b, w, radii, cell=.0100, tris=560, color=SHIRT, dark=SHIRT_DARK, slack=.009, finish="cloth"):
+    """A full sleeve from the shoulder to a buttoned cuff; a, b, w: shoulder, elbow, wrist on their own side."""
+    part = "arm_r" if s > 0 else "arm_l"
+    a, b, w = A(a, float), A(b, float), A(w, float)
+    r = radii
+    up, down = unit(b - a), unit(w - b)
+    solid = blend(.03, limb([a - up * r[0] * .30, a + (b - a) * .5, b], [r[0], r[1], r[2]]), limb([b, b + (w - b) * .5, w - down * .012], [r[2], r[3], r[4]]))
+    across = unit(np.cross(up, down) + 1e-6)
+    inner = unit(down - up)
+    folds = []
+    for t, h in ((.72, slack), (.88, -slack), (1.0, slack)):
+        c = a + (b - a) * t
+        folds.append((c + inner * r[2] * .9 - across * r[2], c + inner * r[2] * .9 + across * r[2], .015, h))
+    for t, h in ((.12, slack), (.30, -slack * .8), (.86, slack)):
+        c = b + (w - b) * t
+        q = r[2] + (r[4] - r[2]) * t
+        folds.append((c + inner * q * .8 - across * q, c + inner * q * .8 + across * q + down * .03, .014, h))
+    solid = creased(solid, folds)
+    pts = A([a - up * r[0], a, b, w])
+    lo, hi = pts.min(0) - max(r) - .02, pts.max(0) + max(r) + .02
+    who.add(part, color, skin(solid, lo, hi, cell, tris), finish)
+    q = r[4]
+    cuffed(who, part, color, w, down, q * 1.02, .052, .010, wobble=.0012, seed=4 + s, sides=16)
+    n = down
+    x = unit(np.cross(n, Z if abs(n[2]) < .8 else X))
+    z = np.cross(x, n)
+    t = np.linspace(0, 2 * pi, 25)
+    out = np.outer(np.cos(t), x) + np.outer(np.sin(t), z)
+    for k in (-.013, .013):
+        who.add(part, dark, run(out * (q * 1.02 + .0104) + w + n * k, out, .0015, .014, .34, .0008))
+    return down
