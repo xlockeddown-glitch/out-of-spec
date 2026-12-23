@@ -186,11 +186,17 @@ func _begin_talk() -> void:
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "none":
 		_busy = true
 		_refresh()
-		# Refused without a word: the host may have met her already, with this farm a moment behind.
-		_met_now = await _pucker_do("meet", "") == ""
+		var refused: String = await _pucker_do("meet", "")
 		if _closing or not is_inside_tree():
 			return
 		_busy = false
+		_met_now = refused == ""
+		# Two refusals need no word: the host has met her already and this farm is a moment behind, or is being asked now.
+		# After any other she has not been met, so the player hears why.
+		if refused not in ["", PuckerCase.line("not_now"), FarmCommands.WAITING_TEXT]:
+			GameState.phone_message.emit(refused)
+			close()
+			return
 	_refresh()
 
 

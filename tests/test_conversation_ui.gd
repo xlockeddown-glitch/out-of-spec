@@ -631,6 +631,7 @@ func test_a_guest_behind_the_host_talks_to_odile() -> String:
 
 
 ## The host has met Odile and this farm does not know yet: she talks, and no refusal is shown.
+## Refused for any other reason, she was not met: the player hears why and the talk closes.
 func _check_odile_guest() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var holder := Node.new()
@@ -644,9 +645,12 @@ func _check_odile_guest() -> String:
 	GameState.phone_message.connect(hear)
 	CoopWalkers.stand(GameState.local_player_id, Vector3(PuckerCase.ODILE_AT.x, 0.0, PuckerCase.ODILE_AT.y))
 	FarmCommands.guest = true
-	for how: String in ["met already", "still waiting", "met now"]:
+	var refusals: Dictionary[String, String] = {"met already": PuckerCase.line("not_now"), "met now": "", "a passenger": CoopWalkers.RIDING_REFUSAL,
+			"no answer": FarmCommands.MAYBE_DONE_TEXT, "too far": PuckerCase.line("too_far")}
+	for how: String in ["met already", "still waiting", "met now", "a passenger", "no answer", "too far"]:
+		var closes: bool = how in ["a passenger", "no answer", "too far"]
 		var asked: Array[StringName] = []
-		var answer: String = "" if how == "met now" else PuckerCase.line("not_now")
+		var answer: String = refusals.get(how, "")
 		FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
 			asked.append(action)
 			return answer
@@ -661,9 +665,12 @@ func _check_odile_guest() -> String:
 		var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
 		if (&"pucker_do" in asked) != (how != "still waiting"):
 			problems.append("%s: the host was asked for %s." % [how, asked])
-		if not said.is_empty():
+		if said != ([answer] if closes else []):
 			problems.append("%s: the guest was told %s." % [how, said])
-		if screen == null or screen._busy or screen._choices.is_empty():
+		if closes:
+			if screen != null and not screen._closing and not screen.is_queued_for_deletion():
+				problems.append("%s: the talk stayed open as if she had been met." % how)
+		elif screen == null or screen._busy or screen._choices.is_empty():
 			problems.append("%s: the talk did not open." % how)
 		else:
 			var line: String = PuckerCase.line("meet_line") if how == "met now" else PuckerCase.now_line(GameState)
