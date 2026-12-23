@@ -704,10 +704,12 @@ func test_a_broken_state_is_turned_away() -> String:
 func test_every_line_is_in_the_data_and_fits_its_numbers() -> String:
 	var source: String = FileAccess.get_file_as_string("res://scripts/metrology/recovery_chain.gd") + FileAccess.get_file_as_string("res://scripts/ui/long_recal_ui.gd")
 	var lines: Dictionary = DataManager.get_value(&"dialogue_dispatches", "long_recal", {})
-	var named: RegEx = RegEx.create_from_string("line\\(\"(\\w+)\"(?: if [^\"]*? else \"(\\w+)\")?")
+	var named: RegEx = RegEx.create_from_string("(ZoneSign\\.)?line\\(\"(\\w+)\"(?: if [^\"]*? else \"(\\w+)\")?")
 	for hit: RegExMatch in named.search_all(source):
-		for key: String in [hit.get_string(1), hit.get_string(2)]:
-			if key != "" and str(lines.get(key, "")) == "":
+		# The sign's own lines are in the burrow's file, and held just the same.
+		var sign: bool = hit.get_string(1) != ""
+		for key: String in [hit.get_string(2), hit.get_string(3)]:
+			if key != "" and (ZoneSign.line(key) if sign else str(lines.get(key, ""))) == "":
 				return "No line '%s'." % key
 	return ""
 

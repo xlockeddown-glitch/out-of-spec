@@ -469,6 +469,10 @@ func test_the_book_and_the_letter_reach_every_guest() -> String:
 		if copy.burrow_end_state != before or copy.phone_count != lines or told.size() != 2:
 			return "The guest's own dawn wrote something: %s." % copy.burrow_end_state
 		GameClock.elapsed_days = float(day - 1)
+		# In date, so that this dawn is no ROGUE morning.
+		for id: String in farm.unit_ids() + farm.standard_ids():
+			farm.get_sensor(id).cal_due_day = 90
+		farm.exposure_tier = 0
 		farm._on_day_started(day)
 		if farm.burrow_end_state != { "stage": "letter", "day": day, "hatched": [CURLY], "sold": count, "probes": [{}, {}, {}], "records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0, "rogue_mornings": 0, "sign": 0 }:
 			return "Setup: the host's letter must come: %s." % farm.burrow_end_state
