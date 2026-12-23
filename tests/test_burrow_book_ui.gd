@@ -145,6 +145,8 @@ func _rounds(world: ClaimWorld, scene: WalkAreaScene, how: String) -> String:
 	var page: BurrowBookUI = await _open(world, scene, "bays")
 	if page == null or page._value.text != "-" or not page._buttons["write"].disabled:
 		return "A walked bay needs a blank count and a disabled pencil."
+	if page._detail.text.contains("Closed") or page._help.text != "" or page._buttons["help"].has_focus():
+		return "The page may not tell the count before it is asked: %s." % page._detail.text
 	var seen: int = BurrowBook.at_home(KIND, 6, 12)
 	for reply: String in ["dusk", "day", "wrong", "done", "done", "written"]:
 		var want: int = (seen + 1) % 7 if reply in ["wrong", "written"] else seen
@@ -341,6 +343,31 @@ func test_board_before_walkout_and_both_faces_at_every_text_size() -> String:
 		var why: String = await _play(world, scene, false, _layout)
 		world._tree().root.content_scale_factor = was
 		return why)
+
+
+func _next_evening(world: ClaimWorld, scene: WalkAreaScene) -> String:
+	var page: BurrowBookUI = await _open(world, scene, "bays")
+	if page == null:
+		return "No count page."
+	page._buttons["help"].pressed.emit()
+	page._buttons["more"].pressed.emit()
+	if page._help.text == "" or not page._detail.text.contains("Closed"):
+		return "Taddy's list tells every door: %s." % page._detail.text
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(13, 20.0)
+	await world._frames(3)
+	if page._choice != -1 or not page._buttons["write"].disabled or page._help.text != "" or page._detail.text.contains("Closed") \
+			or page._message.text != PlayerText.glue(BurrowCase.line("round/day")):
+		return "Last evening's number and list may not stay: %d, %s, %s." % [page._choice, page._help.text, page._message.text]
+	return _fits(page)
+
+
+func test_a_count_does_not_carry_into_the_next_evening() -> String:
+	return await PageTest.new()._in_the_house("beds", func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		for guest: bool in [false, true]:
+			var why: String = await _play(world, scene, guest, _next_evening)
+			if why != "":
+				return why
+		return "")
 
 
 func test_guest_sees_a_sale_while_waiting_for_a_count_reply() -> String:

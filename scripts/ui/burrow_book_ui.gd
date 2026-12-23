@@ -41,9 +41,13 @@ static func line(key: String) -> String:
 static func from_bay(beds: BurrowBedUI) -> void:
 	var parent: Node = beds.get_parent()
 	var bay: String = beds.kind
+	var tree: SceneTree = beds.get_tree()
 	beds.close()
 	await beds.tree_exited
-	open_for.call_deferred(parent, "bays", bay)
+	await tree.process_frame
+	# The whole room may have gone with the beds.
+	if is_instance_valid(parent):
+		open_for(parent, "bays", bay)
 
 
 static func open_for(from: Node, where: String, bay: String = "") -> bool:
@@ -117,6 +121,9 @@ func _ready() -> void:
 	GameState.pairing_changed.connect(_changed)
 	_fit()
 	_refresh()
+	if station == "bays":
+		# A second press on "Count the doors" must not open Taddy's list, which has the answer.
+		_buttons["more"].grab_focus()
 
 
 func _fit() -> void:
@@ -158,6 +165,8 @@ func _process(_delta: float) -> void:
 	if BurrowBedUI.reach_problem(station) != "":
 		close()
 	elif not _busy and station == "bays" and (_day != GameClock.get_day_index() or _up != _awake()):
+		if _choice >= 0 and _day != GameClock.get_day_index():
+			_message.text = PlayerText.glue(BurrowCase.line("round/day"))
 		_refresh()
 
 
@@ -170,21 +179,30 @@ func _changed(keep_answer: bool = false) -> void:
 		return
 	var state: Dictionary = GameState.burrow_end_state
 	var card: Dictionary = state["order"]
+	if station == "bays" and not state["homes"].has(kind):
+		close()
+		return
 	var notice: String = ""
+	var own_sale: bool = _sent != 0 and card.get("number", 0) == _sent
 	if card.get("number", 0) != _card.get("number", 0) or card.get("kind", "") != _card.get("kind", ""):
 		notice = BurrowCase.line("order/changed")
-	elif card != _card or _sold != state["sold"]:
-		if _card == card or _sent == 0 or card.get("number") != _sent or card.get("filled", 0) == 0:
-			notice = line("sold")
-		_sent = 0
-	elif _rack != GameState.pairing_state["slings"]:
+	elif card != _card:
+		notice = "" if own_sale else line("sold")
+	elif _sold != state["sold"]:
+		notice = line("sold")
+	elif _rack != GameState.pairing_state["slings"] and not own_sale:
 		notice = line("rack_changed")
+	if card.get("filled", 0) != 0:
+		_sent = 0  # Our own sale has arrived.
 	if _rounds != state["rounds"]:
 		for bay: String in state["rounds"]:
 			var rows: Array = state["rounds"][bay]
-			if rows != _rounds.get(bay, []) and (bay != kind or rows.back()["day"] != _written):
+			if rows == _rounds.get(bay, []):
+				continue
+			if bay == kind and rows.back()["day"] == _written:
+				_written = 0
+			else:
 				notice = line("counted")
-		_written = 0
 	if notice != "":
 		_armed = false
 		if keep_answer and _message.text != PlayerText.glue(notice):
@@ -200,9 +218,14 @@ func _refresh() -> void:
 	_rounds = state["rounds"].duplicate(true)
 	_sold = state["sold"]
 	_rack = GameState.pairing_state["slings"].duplicate()
+	if _day != GameClock.get_day_index():
+		# What was seen or listed last evening is not tonight's.
+		_choice = -1
+		_show_help = _show_help and station != "bays"
 	_day = GameClock.get_day_index()
 	for button: Button in _buttons.values():
 		button.disabled = _busy
+	_buttons["close"].disabled = false  # An answer may never come.
 	if station == "bays":
 		_draw_round(state["homes"][kind]["count"])
 	else:
@@ -226,13 +249,19 @@ func _draw_round(doors: int) -> void:
 	var summary: String = line("empty") if counts.is_empty() else line("range") % [counts.min(), counts.max(), doors]
 	var words := PackedStringArray()
 	var closed: int = 0
+	var known: bool = _show_help
+	for row: Dictionary in _rounds.get(kind, []):
+		known = known or row["day"] == _day
 	for door: int in range(1, doors + 1):
 		var status: String = "home" if _up else "inside"
 		if BurrowBook.is_closed(kind, door, _day):
 			status = "closed"
 			closed += 1
 		words.append(line("door") % [door, line(status)])
-	_detail.text = PlayerText.glue(summary + " " + line("tonight") % closed + "\n" + "    ".join(evenings))
+	# With the number of doors, the closed ones give the count away.
+	if known:
+		summary += " " + line("tonight") % closed
+	_detail.text = PlayerText.glue(summary + "\n" + "    ".join(evenings))
 	_help.text = PlayerText.glue("  ".join(words)) if _show_help else ""
 	_value.text = "-" if _choice < 0 else str(_choice)
 	_buttons["write"].disabled = _busy or _choice < 0

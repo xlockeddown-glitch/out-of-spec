@@ -1,6 +1,6 @@
 class_name BurrowBook
 extends RefCounted
-## Dusk rounds and the keeper's card. Only the host writes either.
+## Dusk rounds and the keeper's card. Only the host writes either. The numbers are [PLACEHOLDER].
 
 const EVENINGS: int = 3
 const CLOSED_DAYS: int = 4
