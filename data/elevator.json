@@ -68,7 +68,8 @@
       "lever": "Lever",
       "bell": "Bell",
       "keys": "Key board",
-      "stool": "Stool"
+      "stool": "Stool",
+      "rack": "Weight rack"
     },
     "says": {
       "gate": "A card hangs on the shut gate: OUT OF ORDER SINCE THURSDAY.",
@@ -81,7 +82,28 @@
       "lever": "The drive lever, at rest.",
       "bell": "A brass bell on a spring. It is quiet.",
       "keys": "A board with two rows of brass hooks.",
-      "stool": "A stool with a worn seat, for long rides."
+      "stool": "A stool with a worn seat, for long rides.",
+      "rack": "A rack of iron plates, tidy and patient. Nobody has asked it anything."
+    },
+    "look": {
+      "not_host": "Only the host can do that.",
+      "wrong_room": "There is nothing like that here.",
+      "near": "Stand a little closer.",
+      "plates": {
+        "1": "TOP. That makes one of five.",
+        "2": "TOP. That makes two of five.",
+        "3": "TOP. That makes three of five.",
+        "4": "TOP. That makes four of five.",
+        "5": "TOP. That makes five of five."
+      },
+      "ride": "\"How was the ride?\" she asks.",
+      "told": "\"Every plate says TOP.\" \"Yes,\" she says. \"It does say that.\"",
+      "notch": "Six notches. One of them has never been used, and is very clean.",
+      "bell": "The hammer has lifted once more than it struck.",
+      "hook": "Six hooks, five keys. A duster hangs on the sixth, folded like a bed made by somebody careful.",
+      "bad_weight": "The rack takes whole plates, 50 kg each.",
+      "set": "The plates settle. Far below, something lets go of its breath. The elevator runs.",
+      "already_set": "It is set. It is rather proud of it."
     },
     "reading": {
       "wrong_room": "There is no port and no card here.",
@@ -157,6 +179,15 @@
       "cost": "A wrong answer costs an hour.",
       "misses": "Wrong so far: {n}, an hour each.",
       "friend_filed": "A friend has just filed it."
+    },
+    "rack": {
+      "title": "The counterweight rack",
+      "card": "The car weighs 900 kg. Its rated load is 600 kg. To set the counterweight: balance the car and half the load.",
+      "total": "On the rack: {kg} kg",
+      "less": "Take a plate off",
+      "more": "Add a plate",
+      "set": "Set it",
+      "friend_set": "A friend has just set it. The elevator runs."
     }
   },
   "strip": {

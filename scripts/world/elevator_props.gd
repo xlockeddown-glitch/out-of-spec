@@ -329,6 +329,7 @@ func _lay_courses() -> void:
 
 func _stack_plates() -> void:
 	parts["plate"].visible = false
+	parts["plate"].name = "Weight"  # "Plate" is the sign on a floor's wall.
 	_stack = MultiMesh.new()
 	_stack.transform_format = MultiMesh.TRANSFORM_3D
 	_stack.mesh = parts["plate"].mesh

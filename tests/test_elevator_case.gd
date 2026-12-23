@@ -8,7 +8,7 @@ const HEIGHTS: Dictionary[String, int] = { "lobby": 0, "f1": 800, "f2": 2600, "f
 const RIGHT_ORDER: Array = ["f1", "f3", "f2", "f4", "f5"]
 const STAGES: Array[String] = ["", "called", "running", "ordered", "measured", "agreed", "counted", "top"]
 const ALL_KEYS: Array[String] = ["stage", "car", "weights", "readings", "matched", "second_at", "recorder_from", "sheet",
-	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates"]
+	"told", "swap", "molt_day", "seen", "miss", "front_from", "plates", "stops"]
 const NOON: int = 360  # Minutes after 06:00.
 const DAY: int = 1440
 const SEEDS: Array[int] = [1, 530, 987654321]
@@ -666,7 +666,7 @@ func _state(stage: String) -> Dictionary:
 	var state: Dictionary = {
 		"stage": stage, "car": { "from": "lobby", "to": "lobby", "left": 0.0 }, "weights": 900, "readings": [],
 		"matched": false, "second_at": "", "recorder_from": -1, "sheet": {}, "told": {}, "swap": 0,
-		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [],
+		"molt_day": 0, "seen": [], "miss": 0, "front_from": -1, "plates": [], "stops": [],
 	}
 	if at >= 1:
 		state["weights"] = 1000
@@ -717,7 +717,7 @@ func test_clean_is_new_each_time() -> String:
 	if one != _state("") or one.keys() != ALL_KEYS or ElevatorCase.problem(one) != "":
 		return "clean() is %s." % one
 	one["car"]["to"] = "f1"
-	for key: String in ["readings", "seen", "plates"]:
+	for key: String in ["readings", "seen", "plates", "stops"]:
 		one[key].append(1)
 	one["sheet"]["f1"] = 1
 	one["told"]["f1"] = 1
@@ -813,7 +813,22 @@ func _bad_states() -> Array:
 		_with("counted", ["plates"], ["f1", "top"]),
 	]
 	for key: String in ALL_KEYS:
-		bad.append(_with("top", [key], ERASED))
+		# Without `stops` alone it is a book from before slice 534: see the edges let through.
+		if key != "stops":
+			bad.append(_with("top", [key], ERASED))
+			# Nothing between the old keys and today's.
+			var older: Dictionary = _with("top", [key], ERASED)
+			older.erase("stops")
+			bad.append(older)
+	var extra: Dictionary = _with("top", ["extra"], 1)
+	extra.erase("stops")
+	bad.append(extra)
+	var huge: Array = []
+	huge.resize(100000)
+	huge.fill("f1")
+	for stops: Variant in [["f1", "f1"], ["top"], ["f1", "f2", "f3", "f4", "lobby"], ["lobby"], [1], [1e300], [NAN], [true], 3, "f1", {}, null, huge]:
+		bad.append(_with("running", ["stops"], stops))
+	bad.append(_with("called", ["stops"], ["f1"]))
 	for stage: String in ["running", "ordered", "measured", "agreed", "counted", "top"]:
 		bad.append(_with(stage, ["weights"], 1150))
 	for stage: String in ["measured", "agreed", "counted", "top"]:
@@ -862,6 +877,8 @@ func test_the_edges_are_let_through() -> String:
 		_with("called", ["second_at"], "x".repeat(64)), _with("called", ["miss"], 1000000), _with("agreed", ["molt_day"], 1000000),
 		_with("measured", ["sheet", "f1"], 680), _with("measured", ["sheet", "f1"], 920), _with("agreed", ["swap"], 2440), _with("agreed", ["swap"], 2720),
 		_with("ordered", ["front_from"], 0), _with("ordered", ["recorder_from"], 0), _with("called", ["matched"], true),
+		_with("", ["stops"], ERASED), _with("running", ["stops"], ERASED), _with("top", ["stops"], ERASED),
+		_with("running", ["stops"], ["f3"]), _with("running", ["stops"], ["f5", "f4", "f3", "f2", "f1", "lobby"]),
 	]:
 		if ElevatorCase.problem(state) != "":
 			return "%s Refused: %s" % [ElevatorCase.problem(state), state]

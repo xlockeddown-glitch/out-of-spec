@@ -1483,7 +1483,13 @@ func _update_elevator(delta: float) -> void:
 
 
 func _use_elevator(station: String) -> void:
-	if station in ["port", "gauge"] and ElevatorCar.runs(GameState.elevator_state):
+	if station == ElevatorQuests.RACK and GameState.elevator_stage != "":
+		ElevatorRackUI.open_for(self)
+	elif station == "gate" and GameState.elevator_stage == "" and GameState.quest_state.has(ElevatorQuests.QUEST_ID):
+		await _elevator_look(station)
+	elif station in ["plate", "tubes", "bell", "keys"] and ElevatorCar.runs(GameState.elevator_state):
+		await _elevator_look(station)
+	elif station in ["port", "gauge"] and ElevatorCar.runs(GameState.elevator_state):
 		if area.id == ElevatorRooms.CAR_ID and ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
 			_toast(ElevatorCar.line("moving"))
 		else:
@@ -1496,7 +1502,7 @@ func _use_elevator(station: String) -> void:
 		use_stairs("in")
 	elif station == "lever":
 		if ElevatorCar.moving(GameState.elevator_state.car, GameClock.elapsed_days):
-			_toast(ElevatorCar.line("moving"))
+			await _elevator_look(station)
 		else:
 			ElevatorCarUI.open_for(self)
 	elif not _busy:
@@ -1506,6 +1512,16 @@ func _use_elevator(station: String) -> void:
 		if is_inside_tree():
 			_busy = false
 			_toast(WellUI.said_by(answer))
+
+
+func _elevator_look(what: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var answer: Variant = await FarmCommands.request(&"elevator_look", [what])
+	if is_inside_tree():
+		_busy = false
+		_toast(WellUI.said_by(answer))
 
 
 ## Slice 422: the Quiet House's lounge.
