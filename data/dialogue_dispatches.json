@@ -489,7 +489,9 @@
         "nana_at_large_offer": "[PLACEHOLDER] The radio has been blinking at us for days. I think it's Mother. Ballast thinks it's a fault. Would you answer it? She likes a new voice, and she has heard all of ours.",
         "nana_at_large_done": "[PLACEHOLDER] Found, fed, and quite sure she rescued us. She won't come out of that cave until she has finished the echo. We'll need a way in. Not today.",
         "singing_cave_offer": "[PLACEHOLDER] She has the kettle on in there, and she won't say where. She says we'll hear her. We do. From everywhere. Would you go in and find which one is her?",
-        "singing_cave_done": "[PLACEHOLDER] That's five chairs at our table, counting yours, and nobody is missing. I've checked twice. The ship is nearly ready to go somewhere. Or to stay. I'll need to think about that one."
+        "singing_cave_done": "[PLACEHOLDER] That's five chairs at our table, counting yours, and nobody is missing. I've checked twice. The ship is nearly ready to go somewhere. Or to stay. I'll need to think about that one.",
+        "somewhere_to_be_offer": "[PLACEHOLDER] Before anything else, the colony needs its true place put back on the maps. Will you help us mark it honestly?",
+        "somewhere_to_be_done": "[PLACEHOLDER] This morning I wrote our address on a tag. Pim turned it over and wrote yours on the other side. Same address. We left it that way."
       }
     },
     "masa": {

@@ -604,6 +604,10 @@ var nana_stage: String:
 var echo_stage: String:
 	get:
 		return EchoCase.stage(second_state)
+## Somewhere to Be (slice 473): the true address and the family's lasting choice.
+var somewhere_stage: String:
+	get:
+		return SomewhereCase.stage(second_state)
 var claim_state: Dictionary = ClaimCase.clean()
 var claim_secret: Dictionary = {}
 var claim_stage: String:
@@ -5522,6 +5526,7 @@ func update_quests_on_load() -> void:
 	LiarCase.mend(self)
 	NanaCase.mend(self)
 	EchoCase.mend(self)
+	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	HullabalooCase.notice(self)
 	if quests_known.is_empty():
 		update_quests()
@@ -7775,6 +7780,7 @@ func _on_day_started(day: int) -> void:
 		_walkers().drop_passengers()
 		HutCase.free_seat(self)  # A shift ends with the day; its steps are kept.
 		LiarCase.dawn(self, day)  # slice 456: the morning Ballast owns up
+		SomewhereCase.dawn(self, day)  # slice 473: the choice settles, and every third morning a line
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
@@ -18829,6 +18835,32 @@ func echo_tea(player_id: String = "") -> Dictionary:
 
 func echo_home(player_id: String = "") -> Dictionary:
 	return EchoCase.home(self, _player(player_id))
+
+
+# --- Somewhere to Be (slice 473) -------------------------------------------------
+
+func somewhere_talk(player_id: String = "") -> Dictionary:
+	return SomewhereCase.talk(self, _player(player_id))
+
+
+func somewhere_collect(part: String, player_id: String = "") -> Dictionary:
+	return SomewhereCase.collect(self, part, _player(player_id))
+
+
+func somewhere_total(value: float, player_id: String = "") -> Dictionary:
+	return SomewhereCase.say_total(self, value, _player(player_id))
+
+
+func somewhere_improve(part: String, player_id: String = "") -> Dictionary:
+	return SomewhereCase.improve(self, part, _player(player_id))
+
+
+func somewhere_stone(player_id: String = "") -> Dictionary:
+	return SomewhereCase.set_stone(self, _player(player_id))
+
+
+func somewhere_choose(pick: String, player_id: String = "") -> Dictionary:
+	return SomewhereCase.choose(self, pick, _player(player_id))
 
 
 # --- R-1 Reads Light: the colony's old standards ---------------------------------

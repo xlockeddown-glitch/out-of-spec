@@ -102,6 +102,7 @@
     "kindest_liar": { "page": "quill_ship", "count": "quill_ship", "times": "quill_ship", "ask": "quill_ship", "choose": "quill_ship", "told": "quill_ship" },
     "nana_at_large": { "call": "nana_radio", "choose": "nana_radio", "find": "nana_next", "cave": "nana_next" },
     "singing_cave": { "enter": "nana_cave", "listen": "nana_cave", "find": "nana_cave", "tea": "nana_cave", "home": "nana_home" },
+    "somewhere_to_be": { "talk": "quill_ship", "give_or_takes": "quill_ship", "budget": "quill_ship", "stone": "colony_datum", "choice": "quill_ship", "morning": "quill_ship" },
     "short_measure": { "ask": "buying_meter", "check": "buying_meter", "weigh": "buying_meter", "name": "buying_meter", "settle": "buying_meter" },
     "old_props": { "shore": "mine_pad", "lift": "mine_pad" },
     "colonists_set": { "cases": "mine_pad" },
