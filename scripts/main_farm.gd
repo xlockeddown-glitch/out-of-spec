@@ -502,6 +502,7 @@ func _ready() -> void:
 	_animals = WildAnimals.new()
 	$WorldView/WorldViewport/World.add_child(_animals)
 	$WorldView/WorldViewport/World.add_child(FarmSounds.build(_rover))
+	$WorldView/WorldViewport/World.add_child(PuckerSounds.build(_rover))
 	_npc_view = NpcView.make(NpcRounds.FARM)
 	$WorldView/WorldViewport/World.add_child(_npc_view)
 	_npc_view.sync(0.0)
