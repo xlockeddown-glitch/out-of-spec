@@ -169,9 +169,11 @@ func _build_world() -> void:
 	floor_shape.position.y = -0.5
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	add_child(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), _deck_color()))
-	add_child(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), _plate_color()))
+	add_child(_flat_only(_part("DeckRock", Vector3(0.0, -0.1, 0.0), Vector3(HALF_M * 2.0, 0.2, HALF_M * 2.0), _deck_color())))
+	add_child(_flat_only(_part("DeckPlate", Vector3(-2.0, 0.02, 0.0), Vector3(30.0, 0.06, 22.0), _plate_color())))
 	_build_rim()
+	if CuteLook.enabled():
+		MoonGround.add(self, _ground(), MoonPlans.craters(_moon(), GameState.world_seed))
 	_build_ground_dressing()
 	_build_drifters()
 	_build_dock()
@@ -418,10 +420,10 @@ func _build_walker() -> void:
 ## Four low rim rocks round the deck's edge, solid, so the walker cannot leave the rock.
 func _build_rim() -> void:
 	var span: float = HALF_M * 2.0
-	add_child(_part("RimNorth", Vector3(0.0, 0.7, -HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true))
-	add_child(_part("RimSouth", Vector3(0.0, 0.7, HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true))
-	add_child(_part("RimWest", Vector3(-HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true))
-	add_child(_part("RimEast", Vector3(HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true))
+	add_child(_flat_only(_part("RimNorth", Vector3(0.0, 0.7, -HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true)))
+	add_child(_flat_only(_part("RimSouth", Vector3(0.0, 0.7, HALF_M), Vector3(span, 1.4, 1.2), DECK_ROCK_DARK, true)))
+	add_child(_flat_only(_part("RimWest", Vector3(-HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true)))
+	add_child(_flat_only(_part("RimEast", Vector3(HALF_M, 0.7, 0.0), Vector3(1.2, 1.4, span), DECK_ROCK_DARK, true)))
 
 
 ## Tumbling boxes of rock past the edge: the belt itself, scenery only.
@@ -552,6 +554,11 @@ func _on_hatch() -> void:
 		change_scene.call(BeltClaim.SCENE_PATH)
 	else:
 		SceneSwitcher.go_to(BeltClaim.SCENE_PATH)
+
+
+## Whose ground the cute look lays here (MoonGround.LOOKS).
+func _ground() -> StringName:
+	return MoonGround.BELT
 
 
 func _deck_color() -> Color:

@@ -109,13 +109,15 @@ func _build_world() -> void:
 	floor_shape.position.y = -0.5
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	add_child(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.DEIMOS_DECK))
+	add_child(_flat_only(_part("DeckPlate", Vector3(0.0, -0.05, 0.0), Vector3(72.0, 0.1, 72.0), MoonLook.DEIMOS_DECK)))
 	var drifts: Array[Vector3] = MoonPlans.dust(GameState.world_seed)
 	for i: int in drifts.size():
 		var dust: Vector3 = drifts[i]
 		var top: float = DUST_BASE_M + DUST_STEP_M * float(i)
-		add_child(_drum("Dust", Vector3(dust.x, top - 0.02, dust.y), dust.z, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14))
+		add_child(_flat_only(_drum("Dust", Vector3(dust.x, top - 0.02, dust.y), dust.z, 0.04, MoonLook.DEIMOS_DUST if i % 2 == 0 else MoonLook.DEIMOS_DUST_LIGHT, 14)))
 	var pits: Array[Vector3] = MoonPlans.craters(DEIMOS, GameState.world_seed)
+	if CuteLook.enabled():
+		MoonGround.add(self, MoonGround.DEIMOS, pits, drifts)
 	for i: int in pits.size():
 		MoonLook.add_crater(self, Vector3(pits[i].x, 0.0, pits[i].y), pits[i].z, MoonLook.DEIMOS_CRATER, MoonLook.DEIMOS_RIM, 201 + i, CRATER_LIFT_M + CRATER_STEP_M * float(i))
 	MoonLook.add_outer_rocks(self, 202, MoonLook.DEIMOS_BOULDER, MoonLook.DEIMOS_RIM, true)

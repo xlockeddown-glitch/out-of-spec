@@ -1,5 +1,5 @@
 {
-  "_note": "Downstream (slice 391): Rick Stewart's side of the river quests. Read by scripts/quest/downstream_case.gd. Every line is [PLACEHOLDER]. now_<beat> is what Rick says while that beat is the next one; ask_ is the player's line and reply_ is Rick's answer. read_line is filled in order with the flow (L/min), the filter gauge (kPa) and the tank level (L), each as its own instrument shows it: a line here must never give away a hidden error.",
+  "_note": "Downstream (slice 391): Rick Stewart's side of the river quests. Read by scripts/quest/downstream_case.gd. Every line is [PLACEHOLDER]. now_<beat> is what Rick says while that beat is the next one; ask_ is the player's line and reply_ is Rick's answer. read_line is filled in order with the flow (L/min), the filter gauge (kPa) and the tank level (L), each as its own instrument shows it: a line here must never give away a hidden error. roe_line is shown under a catch that came with roe (slice 463).",
   "release_cr": 2000,
   "not_host": "Only the host can do that.",
   "not_now": "Rick has nothing to say about that right now.",
@@ -45,6 +45,9 @@
   "reply_keep": "He's yours, fair and square. I'll put his size on the clipboard. Measured, not guessed.",
   "ask_release": "Let's put the Old One back.",
   "reply_release": "Off you go, sir. ...Look at that. You can see him all the way down. You never could before. The colony pays 2000 CR for that.",
+  "ask_clean": "Is the river really clean now?",
+  "reply_clean": "You can see the bottom. I looked, and then I checked. The Lantern Perch and the Silt Sturgeon like it so much they've started carrying roe. Land one and it's yours, for the kitchen.",
+  "roe_line": "It came with 1 Lantern Roe, for the kitchen.",
   "ask_read": "What does the panel say now?",
   "read_line": "Rick reads them out: flow meter %s L/min, filter gauge %s kPa, tank sensor %s L.",
   "read_trust": "\"All green!\"",

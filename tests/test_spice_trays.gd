@@ -72,12 +72,28 @@ func _repeats(good: String, caches: Dictionary, seen: Array[String] = []) -> boo
 	return false
 
 
+## True when landing a fish brings `item` every time, not once: Lantern Roe on the clean river.
+func _comes_with_every_catch(item: String) -> bool:
+	if item != DownstreamCase.ROE:
+		return false
+	var farm := _farm()
+	(farm.downstream_state.marks as Array).assign(DownstreamCase.ORDER)
+	for time: int in 3:
+		for species: String in DownstreamCase.ROE_FISH:
+			DownstreamCase.give_roe(farm, species)
+	var held: int = int(farm.walk_collectibles.get(item, 0))
+	farm.free()
+	return held > 0 and held == 3 * DownstreamCase.ROE_FISH.size()
+
+
 func test_every_recipe_can_be_cooked_again_and_again() -> String:
 	var problems: Array[String] = []
 	var caches: Dictionary = _cache_items()
 	for id: String in Cooking.recipe_ids():
 		for item: Variant in Cooking.recipe(id)["ingredients"]:
 			var source: String = str(Cooking.ingredient(str(item)).get("source", ""))
+			if source == "catch" and _comes_with_every_catch(str(item)):
+				continue
 			if source != "crop" and source != "fish" and not _repeats(GOOD + str(item), caches):
 				problems.append("%s needs %s, which runs out." % [id, item])
 	return "\n".join(problems)

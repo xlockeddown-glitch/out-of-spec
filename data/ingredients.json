@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 330 ingredients. source: crop (the harvest bin), aquaponics (held in GameState.walk_collectibles: found in the aquifer crawl, then grown in the dome trays), walk (GameState.walk_collectibles, from on-foot caches, then grown in the dome trays or swapped for at the trader), tray (GameState.walk_collectibles, grown in the dome trays), fish (the fishing hook: Cooking.fish_ingredients; ids here are tags). Every text is a [PLACEHOLDER].",
+  "_note": "Slice 330 ingredients. source: crop (the harvest bin), aquaponics (held in GameState.walk_collectibles: found in the aquifer crawl, then grown in the dome trays), walk (GameState.walk_collectibles, from on-foot caches, then grown in the dome trays or swapped for at the trader), tray (GameState.walk_collectibles, grown in the dome trays), fish (the fishing hook: Cooking.fish_ingredients; ids here are tags), catch (GameState.walk_collectibles, comes with a landed fish once the river runs clean: DownstreamCase.roe_from; food only, so never list it in trade_rates.json). Every text is a [PLACEHOLDER].",
   "ingredients": [
     { "id": "biscuit_reed", "name": "Biscuit Reed", "source": "crop", "tags": ["grain"] },
     { "id": "dust_turnip", "name": "Dust Turnip", "source": "crop", "tags": ["root"] },
@@ -22,6 +22,7 @@
     { "id": "hydro_tomato", "name": "Tray Tomato", "source": "tray", "tags": ["sweet"] },
     { "id": "hydro_berries", "name": "Tray Berries", "source": "tray", "tags": ["berry", "sweet"] },
     { "id": "hydro_peppers", "name": "Tray Peppers", "source": "tray", "tags": ["spice"] },
-    { "id": "hydro_melon", "name": "Tray Melon", "source": "tray", "tags": ["sweet"] }
+    { "id": "hydro_melon", "name": "Tray Melon", "source": "tray", "tags": ["sweet"] },
+    { "id": "lantern_roe", "name": "Lantern Roe", "source": "catch", "tags": ["topping"] }
   ]
 }
