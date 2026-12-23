@@ -164,7 +164,7 @@ func _build_bays(parent: Control) -> void:
 	var points: PackedStringArray = []
 	for depth: int in BurrowSoil.CARD_CM:
 		points.append(line("card_at") % ["%.1f" % BurrowSoil.points_at(depth), depth])
-	_text(card, line("card") % [", ".join(points), roundi(BurrowSoil.DRY_PCT)], SMALL)
+	_text(card, line("card") % [roundi(BurrowSoil.DAMP_U_PCT), ", ".join(points), roundi(BurrowSoil.DRY_PCT)], SMALL)
 	for dial: String in NUDGES:
 		_dial_row(left, dial)
 	_button(left, "dig", line("dig")).pressed.connect(_dig)

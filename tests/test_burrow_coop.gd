@@ -190,7 +190,9 @@ func test_the_same_wrong_bed_twice_at_once_costs_one_hour() -> String:
 				return "Setup: both guests must get in."
 			_go(end, "bays")
 		# Two friends in the same frame, then one friend's double press.
-		for press: Array in [[guest, other, ["curlyhair", 5, 0, 24]], [guest, guest, ["mexican_redknee", 5, 0, 25]]]:
+		# The guest's own game holds the second press back. Sent again after the answer, the host says it is there.
+		var same: String = BurrowCase.line("bed/same")
+		for press: Array in [[guest, other, ["curlyhair", 5, 0, 24], same], [guest, guest, ["mexican_redknee", 5, 0, 25], FarmCommands.WAITING_TEXT]]:
 			var before: float = GameClock.elapsed_days
 			FarmCommands.guest = true
 			var one: Array = _request(press[0], &"burrow_bed", press[2])
@@ -198,9 +200,11 @@ func test_the_same_wrong_bed_twice_at_once_costs_one_hour() -> String:
 			FarmCommands.guest = false
 			if not _both(func() -> bool: return not one.is_empty() and not two.is_empty()):
 				return "An answer is missing: %s, %s." % [one, two]
-			var said: Array = [one[0].get("line"), two[0].get("line")]
-			if not BurrowCase.line("bed/shallow") in said or not BurrowCase.line("bed/same") in said:
-				return "One is dug and one is told it is there already: %s." % [said]
+			var said: Array = [WellUI.said_by(one[0]), WellUI.said_by(two[0])]
+			if not BurrowCase.line("bed/shallow") in said or not press[3] in said:
+				return "One is dug and one is refused: %s." % [said]
+			if not _refused(_ask(press[1], &"burrow_bed", press[2]), "bed/same"):
+				return "The same bed sent once more should be there already."
 			if absf(GameClock.elapsed_days - before - 1.0 / 24.0) > 1e-9:
 				return "Twice the same wrong bed cost %s h." % ((GameClock.elapsed_days - before) * 24.0)
 		return "")

@@ -75,6 +75,9 @@ func _press(world: ClaimWorld, screen: BurrowBedUI, key: String) -> String:
 
 
 func _fits(screen: BurrowBedUI, after: String) -> String:
+	for label: Node in screen.find_children("*", "Label", true, false):
+		if (label as Label).text.contains("%s") or (label as Label).text.contains("%d"):
+			return "After %s a line is not filled in: %s" % [after, (label as Label).text]
 	if screen.get_viewport().gui_get_focus_owner() not in screen._stops:
 		return "After %s the focus is lost." % after
 	var extent: Vector2 = screen.get_viewport().get_visible_rect().size
