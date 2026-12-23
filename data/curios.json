@@ -100,6 +100,29 @@
       "general": "[PLACEHOLDER] The meter showed %s dB for a true %s dB. Whatever it is wrong by there, it is wrong by here."
     }
   },
+  "bench": {
+    "title": "[PLACEHOLDER] Prove-It Bench",
+    "boasts": "[PLACEHOLDER] %s Boasts   /   %s left today   /   Proudly worth nothing!",
+    "close": "[PLACEHOLDER] Close",
+    "waiting": "[PLACEHOLDER] Untested",
+    "empty": "[PLACEHOLDER] Got room for a gadget? Dig one out of Returns Mountain!",
+    "box": "[PLACEHOLDER] %s %s",
+    "carrier": "[PLACEHOLDER] Carried by %s",
+    "choose": "[PLACEHOLDER] Which test fits this gadget?",
+    "ice": "[PLACEHOLDER] Ice",
+    "warm": "[PLACEHOLDER] Warm bath",
+    "third": "[PLACEHOLDER] Third bath",
+    "again": "[PLACEHOLDER] Again",
+    "relay": "[PLACEHOLDER] Relay time",
+    "run": "[PLACEHOLDER] Run %s",
+    "reference": "[PLACEHOLDER] Calibrator",
+    "gadget": "[PLACEHOLDER] Gadget",
+    "wheels": "[PLACEHOLDER] Type a number or turn the wheels. Left and right pick one. Up and down turn it.",
+    "cost": "[PLACEHOLDER] A wrong answer costs %s hour.",
+    "prove": "[PLACEHOLDER] PROVE IT",
+    "next": "[PLACEHOLDER] Next gadget",
+    "gone": "[PLACEHOLDER] That gadget moved on. The bench is all yours."
+  },
   "lines": {
     "host_only": "[PLACEHOLDER] Only the host decides the mountain and the bench.",
     "not_here": "[PLACEHOLDER] Returns Mountain and the Prove-It Bench are on Hullabaloo.",
