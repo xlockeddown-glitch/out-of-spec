@@ -737,15 +737,21 @@ static func add_utility_props(parent: Node3D, is_deimos: bool) -> Node3D:
 		_add_cable_run(group, Vector3(5.9, 0.0, -10.22), 4.0, 0.0, cable_mat, stripe_mat)
 		_add_cable_run(group, Vector3(-9.5, 0.0, -8.3), 4.8, 90.0, cable_mat, stripe_mat)
 		# Cargo crate stack beside Station's west flank and compact crate on the east flank.
-		_add_crate_stack(group, Vector3(-9.9, 0.0, -11.6), crate_mat, trim_mat, steel_mat, 10.0)
-		_add_crate_single(group, Vector3(13.8, 0.0, -12.8), Vector3(1.05, 0.72, 0.85), crate_mat, trim_mat, -14.0)
+		if CuteLook.enabled():
+			MoonProps.add_crates(group, &"phobos", Vector3(-9.9, 0.0, -11.6), 10.0, Vector3(13.8, 0.0, -12.8), -14.0, Vector3(1.05, 0.72, 0.85))
+		else:
+			_add_crate_stack(group, Vector3(-9.9, 0.0, -11.6), crate_mat, trim_mat, steel_mat, 10.0)
+			_add_crate_single(group, Vector3(13.8, 0.0, -12.8), Vector3(1.05, 0.72, 0.85), crate_mat, trim_mat, -14.0)
 	else:
 		# Flat cable run along Deimos Hab's west flank (clear of Board, Cache, Pod, Camp).
 		_add_cable_run(group, Vector3(-1.8, 0.0, -15.2), 3.4, 90.0, cable_mat, stripe_mat)
 		_add_cable_run(group, Vector3(9.6, 0.0, -14.0), 2.4, 90.0, cable_mat, stripe_mat)
 		# Outpost supply crates tucked on the west and east flanks of the Hab drum.
-		_add_crate_stack(group, Vector3(-1.5, 0.0, -16.8), crate_mat, trim_mat, steel_mat, -12.0)
-		_add_crate_single(group, Vector3(9.7, 0.0, -15.6), Vector3(1.0, 0.68, 0.82), crate_mat, trim_mat, 16.0)
+		if CuteLook.enabled():
+			MoonProps.add_crates(group, &"deimos", Vector3(-1.5, 0.0, -16.8), -12.0, Vector3(9.7, 0.0, -15.6), 16.0, Vector3(1.0, 0.68, 0.82))
+		else:
+			_add_crate_stack(group, Vector3(-1.5, 0.0, -16.8), crate_mat, trim_mat, steel_mat, -12.0)
+			_add_crate_single(group, Vector3(9.7, 0.0, -15.6), Vector3(1.0, 0.68, 0.82), crate_mat, trim_mat, 16.0)
 	return group
 
 

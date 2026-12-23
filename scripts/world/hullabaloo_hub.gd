@@ -56,6 +56,11 @@ func _moon() -> String:
 	return Shuttle.HULLABALOO
 
 
+## Hullabaloo takes only the console of the moons' new props (MoonProps.PIECES).
+func _prop_hub() -> StringName:
+	return &"hullabaloo"
+
+
 func _title() -> String:
 	return Shuttle.text("hullabaloo_hub_title")
 
