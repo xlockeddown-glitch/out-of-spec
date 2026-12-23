@@ -15,6 +15,8 @@ const Net: GDScript = preload("res://tests/test_pucker_coop.gd")
 const SCREEN_HIGH_PX: float = 1080.0
 const LEAST_CAPITAL_PX: float = 12.0
 const EDGE_M: float = 0.02
+## A player's face is this high over the floor.
+const FACE_M: float = 1.3
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
 ## What a visit changes in GameState that no save holds.
@@ -43,6 +45,7 @@ func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:
 		return "The house has no room."
 	var camera: IsoCamera = scene.camera
 	var boards: Array[PackedVector2Array] = []
+	var solid: Array[MeshInstance3D] = []
 	for i: int in BurrowSoil.KINDS.size():
 		var bay: Node3D = room.get_node("Bay%d" % (i + 1))
 		var tag: Node3D = bay.get_node("Tag")
@@ -59,6 +62,10 @@ func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:
 			if not Geometry2D.intersect_polygons(boards[j], hull).is_empty():
 				return "The tags of beds %d and %d overlap on the screen." % [j + 1, i + 1]
 		boards.append(hull)
+		solid.append(board)
+	var hidden: String = _hidden_person(scene, solid)
+	if hidden != "":
+		return hidden
 	for i: int in BurrowSoil.KINDS.size():
 		for part: Node3D in room.get_node("Bay%d/Dug" % (i + 1)).get_children():
 			if _is_behind(boards, camera, part.global_position):
@@ -81,12 +88,51 @@ func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:
 			if _is_behind(boards, camera, one.global_position):
 				return "A tag hides %s of bed %d." % [one.name, i + 1]
 
+	# Home from the walk, each at her own door. Some sit right before the board, so depth counts here.
+	for kind: String in BurrowSoil.KINDS:
+		GameState.burrow_end_state["homes"][kind]["walk"] = GameClock.elapsed_days - 3.0
+	GameState.burrow_end_changed.emit()
+	await world._frames(3)
+	for i: int in BurrowSoil.KINDS.size():
+		var home: Node = room.get_node("Bay%d/Home" % (i + 1))
+		var ends: Array[Node] = home.find_children("Young*", "", false, false)
+		var doors: Array[Node] = home.find_children("Mouth*", "", false, false)
+		if doors.size() != BurrowHomes.MAX_COUNT or not doors.all(func(door: Node3D) -> bool: return door.visible):
+			return "The young of bed %d are not home yet." % (i + 1)
+		for one: Node3D in ends + doors:
+			if _is_covered(solid, camera, one.global_position):
+				return "A tag hides %s of bed %d at the end of the walk." % [one.name, i + 1]
+
 	GameState.burrow_end_state = SoilTest.new()._book("met")
 	GameState.burrow_end_changed.emit()
 	for i: int in BurrowSoil.KINDS.size():
 		if (room.get_node("Bay%d/Tag" % (i + 1)) as Node3D).visible:
 			return "Bed %d is not right yet and should show no name." % (i + 1)
 	return ""
+
+
+## Wherever a player can stand on the floor, the face shows over the tags. "" when it does.
+func _hidden_person(scene: WalkAreaScene, boards: Array[MeshInstance3D]) -> String:
+	var area: WalkArea = scene.area
+	var half: float = WalkArea.CELL_M * 0.5
+	for row: int in area.rows.size():
+		for column: int in area.rows[row].length():
+			var cell := Vector2i(column, row)
+			if area.char_at(cell) != WalkArea.FLOOR:
+				continue
+			var middle: Vector3 = area.cell_to_world(cell)
+			for x: float in [-half, -half * 0.5, 0.0, half * 0.5, half]:
+				for z: float in [-half + Walker.RADIUS_M, 0.0, half - Walker.RADIUS_M]:
+					if _is_covered(boards, scene.camera, middle + Vector3(x, FACE_M, z)):
+						return "A tag hides the face of a player at %s." % (middle + Vector3(x, 0, z))
+	return ""
+
+
+## True when a board stands between `at` and the camera.
+func _is_covered(boards: Array[MeshInstance3D], camera: IsoCamera, at: Vector3) -> bool:
+	return boards.any(func(board: MeshInstance3D) -> bool:
+		var back: Transform3D = board.global_transform.affine_inverse()
+		return board.get_aabb().intersects_segment(back * at, back * (at + camera.global_basis.z * 30.0)) != null)
 
 
 func _one_tag(camera: IsoCamera, bay: Node3D, board: MeshInstance3D, label: Label3D) -> String:
