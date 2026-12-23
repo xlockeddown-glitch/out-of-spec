@@ -1,0 +1,160 @@
+class_name GroundRelief
+extends RefCounted
+## The small form of the farm's ground (slice 467): one tiling picture of swells that the ground shader bends the
+## light with, and the rolling land past the map's edge. Sight only. The land's own points, heights and collision
+## are TerrainGround's and are not touched here. The same on every computer: nothing here knows the world's seed.
+
+## The picture is SIDE x SIDE points and lies over the ground every so many metres, set in the shader.
+const SIDE: int = 128
+## How high its swells count as when their slopes are worked out, in points of the picture [PLACEHOLDER].
+const HIGH: float = 11.0
+## How much of the picture is crests, 0 to 1 [PLACEHOLDER].
+const CREST: float = 0.62
+## Slopes from -SLOPE to SLOPE fill the picture's red and green.
+const SLOPE: float = 1.0
+
+## The rings of the apron: how far out each lies, m, and how many of the edge's points it skips between two of its own.
+const RINGS: Array[Vector2i] = [Vector2i(0, 1), Vector2i(3, 1), Vector2i(7, 2), Vector2i(12, 4), Vector2i(18, 4), Vector2i(26, 4),
+	Vector2i(36, 4), Vector2i(48, 4), Vector2i(63, 4), Vector2i(80, 4)]
+## The dunes past the edge: how high, how far from the edge until they are full, m, and how long [PLACEHOLDER].
+const DUNE_M: float = 1.7
+const DUNE_FROM_M: float = 16.0
+const DUNE_LONG_M: float = 34.0
+## A low bank just past the edge, broken by the same noise.
+const BANK_M: float = 0.6
+const BANK_AT_M: float = 8.0
+const BANK_WIDE_M: float = 5.0
+
+## One picture and one noise for the whole run: neither changes with the world.
+static var _picture: ImageTexture
+static var _dunes: FastNoiseLite
+
+
+## Red and green: the slope along x and z. Blue: the height. Tiles without a seam, with mipmaps so it never shimmers.
+static func picture() -> ImageTexture:
+	if _picture != null:
+		return _picture
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = 467
+	noise.frequency = 1.0 / 52.0
+	noise.fractal_octaves = 2
+	noise.fractal_gain = 0.24
+	var made: Image = noise.get_seamless_image(SIDE * 2, SIDE * 2)
+	made.convert(Image.FORMAT_RF)
+	# Four points to one, so 8-bit steps don't show as terraces in the light.
+	made.resize(SIDE, SIDE, Image.INTERPOLATE_BILINEAR)
+	var high: PackedFloat32Array = made.get_data().to_float32_array()
+	# Part of it folds along the middle height, which draws out the winding crests that dunes have.
+	for i: int in high.size():
+		var from: float = high[i] - 0.5
+		high[i] = clampf(0.5 + from * (1.0 - CREST) + CREST * (0.2 - sqrt(from * from + 0.0012)) * 1.5, 0.0, 1.0)
+	var bytes := PackedByteArray()
+	bytes.resize(SIDE * SIDE * 4)
+	var last: int = SIDE - 1
+	var at: int = 0
+	for z: int in SIDE:
+		var row: int = z * SIDE
+		var above: int = ((z - 1) & last) * SIDE
+		var below: int = ((z + 1) & last) * SIDE
+		for x: int in SIDE:
+			bytes[at] = _byte((high[row + ((x + 1) & last)] - high[row + ((x - 1) & last)]) * 0.5 * HIGH)
+			bytes[at + 1] = _byte((high[below + x] - high[above + x]) * 0.5 * HIGH)
+			bytes[at + 2] = int(high[row + x] * 255.0)
+			bytes[at + 3] = 255
+			at += 4
+	var image := Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBA8, bytes)
+	image.generate_mipmaps()
+	_picture = ImageTexture.create_from_image(image)
+	return _picture
+
+
+static func _byte(slope: float) -> int:
+	return clampi(roundi((slope / SLOPE * 0.5 + 0.5) * 255.0), 0, 255)
+
+
+## How much the land past the edge stands over the edge it hangs from, `out_m` metres out. Nothing at the edge.
+static func rise(at: Vector2, out_m: float) -> float:
+	if out_m <= 0.0:
+		return 0.0
+	if _dunes == null:
+		_dunes = FastNoiseLite.new()
+		_dunes.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_dunes.seed = 290
+		_dunes.frequency = 1.0 / DUNE_LONG_M
+		_dunes.fractal_octaves = 2
+		_dunes.fractal_gain = 0.3
+	var noise: float = _dunes.get_noise_2dv(at)
+	var bank: float = maxf(0.0, 1.0 - absf(out_m - BANK_AT_M) / BANK_WIDE_M)
+	return DUNE_M * noise * smoothstep(0.0, DUNE_FROM_M, out_m) + BANK_M * smoothstep(0.0, 1.0, bank) * clampf(0.6 + 1.6 * noise, 0.0, 1.0)
+
+
+## The apron's triangles for an edge of `count` points: for each corner the ring and the edge point it stands on.
+## The first ring's come first, six for each edge point, each six starting on the edge.
+static func _faces(count: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for k: int in RINGS.size() - 1:
+		var step: int = RINGS[k].y
+		var wide: int = RINGS[k + 1].y
+		for i: int in range(0, count, wide):
+			var j: int = (i + wide) % count
+			if wide == step:
+				out.append_array([Vector2i(k, i), Vector2i(k + 1, i), Vector2i(k, j), Vector2i(k, j), Vector2i(k + 1, i), Vector2i(k + 1, j)] as Array[Vector2i])
+			else:
+				var mid: int = i + step
+				out.append_array([Vector2i(k, i), Vector2i(k + 1, i), Vector2i(k, mid), Vector2i(k, mid), Vector2i(k + 1, i), Vector2i(k + 1, j), Vector2i(k, mid), Vector2i(k + 1, j), Vector2i(k, j)] as Array[Vector2i])
+	return out
+
+
+## The land past the edge. `edge` is the closed loop of the land's edge points at their heights and `leans` their
+## normals, so light runs on over the join. `ground_at` gives the height of the edge nearest a place and `colour_at` its colour.
+static func apron(edge: PackedVector3Array, leans: PackedVector3Array, half_m: float, ground_at: Callable, colour_at: Callable) -> ArrayMesh:
+	var count: int = edge.size()
+	var points: Array[PackedVector3Array] = []
+	var normals: Array[PackedVector3Array] = []
+	var tints: Array[PackedColorArray] = []
+	for k: int in RINGS.size():
+		var row := PackedVector3Array()
+		row.resize(count)
+		var tint := PackedColorArray()
+		tint.resize(count)
+		var out_m: float = RINGS[k].x
+		for i: int in range(0, count, RINGS[k].y):
+			var flat := Vector2(edge[i].x, edge[i].z) * ((half_m + out_m) / half_m)
+			row[i] = edge[i] if k == 0 else Vector3(flat.x, float(ground_at.call(flat)) + rise(flat, out_m), flat.y)
+			tint[i] = colour_at.call(flat)
+		points.append(row)
+		tints.append(tint)
+		var none := PackedVector3Array()
+		none.resize(count)
+		normals.append(none)
+	var faces: Array[Vector2i] = _faces(count)
+	for t: int in range(0, faces.size(), 3):
+		var a: Vector2i = faces[t]
+		var b: Vector2i = faces[t + 1]
+		var c: Vector2i = faces[t + 2]
+		var from: Vector3 = points[a.x][a.y]
+		var lean: Vector3 = (points[c.x][c.y] - from).cross(points[b.x][b.y] - from)
+		normals[a.x][a.y] += lean
+		normals[b.x][b.y] += lean
+		normals[c.x][c.y] += lean
+	normals[0] = leans
+	var at := PackedVector3Array()
+	var up := PackedVector3Array()
+	var colours := PackedColorArray()
+	at.resize(faces.size())
+	up.resize(faces.size())
+	colours.resize(faces.size())
+	for n: int in faces.size():
+		var f: Vector2i = faces[n]
+		at[n] = points[f.x][f.y]
+		up[n] = normals[f.x][f.y].normalized()
+		colours[n] = tints[f.x][f.y]
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = at
+	arrays[Mesh.ARRAY_NORMAL] = up
+	arrays[Mesh.ARRAY_COLOR] = colours
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

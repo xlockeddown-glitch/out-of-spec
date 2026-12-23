@@ -1599,6 +1599,26 @@
         {"id": "take", "text": "Take two metal samples from the claims, out of the belt outpost's hatch.", "check": "counter", "counter": "find:asteroid_belt:metal_sample", "whose": "farm", "at_least": 2}
       ],
       "rewards": {"credits": 50, "xp_certificate": 25, "phone": "npcs/belt_dock/quests/daily_pair_done"}
+    },
+    {
+      "id": "breakfast_at_sunset", "kind": "story", "giver": "ondine", "title": "[PLACEHOLDER] Breakfast at Sunset", "scope": "farm",
+      "side": true,
+      "gates": { "quest_done": "wrong_address" },
+      "offer": { "when": "always" },
+      "offer_line": "npcs/ondine/quests/breakfast_at_sunset_offer",
+      "steps": [
+        { "id": "offered", "text": "[PLACEHOLDER] Ask Captain Quill about breakfast at the ship.",
+          "check": "state_is", "state": "breakfast_stage", "is": ["offered", "read_one", "read_two", "solved", "told"] },
+        { "id": "read_one", "text": "[PLACEHOLDER] With Pim at the ship, read the spare at the first relay signal.",
+          "check": "state_is", "state": "breakfast_stage", "is": ["read_one", "read_two", "solved", "told"] },
+        { "id": "read_two", "text": "[PLACEHOLDER] Read the next morning signal in Pim's log.",
+          "check": "state_is", "state": "breakfast_stage", "is": ["read_two", "solved", "told"] },
+        { "id": "solved", "text": "[PLACEHOLDER] With Pim, find the shortfall in the day and the gain on the clock.",
+          "check": "state_is", "state": "breakfast_stage", "is": ["solved", "told"] },
+        { "id": "told", "text": "[PLACEHOLDER] Tell Captain Quill how to set the spare.",
+          "check": "state_is", "state": "breakfast_stage", "is": ["told"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/breakfast_at_sunset_done" }
     }
   ],
   "keepsakes": [

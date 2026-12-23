@@ -6,6 +6,13 @@ extends StaticBody3D
 const CHUNK_M: int = 16
 ## [PLACEHOLDER] How far the ground apron runs on past the land's edge, metres.
 const APRON_M: float = 80.0
+## Ground this steep, in metres a metre, starts to be a wall in the cute look, and is one. Hills stay under 0.27.
+const WALL_FROM: float = 0.28
+const WALL_TO: float = 0.42
+## The least the ground's form shows, under the lowest sun and the moon [PLACEHOLDER].
+const LOW_SUN: float = 0.15
+## The biomes in the order the shader has their weights: the detail map's three, then the kind map's.
+const SHADER_BIOMES: Array[StringName] = [&"badlands", &"frost_flats", &"farm", &"basalt_ridge", &"landing_field", &"lab_quarter"]
 ## What the ground's color is times on the highest land and in the lowest, so
 ## hills read from above. Level ground keeps its color [PLACEHOLDER].
 const HIGH_TINT := Color(1.0, 0.82, 0.6)
@@ -69,6 +76,17 @@ var _biome_note: CanvasLayer
 
 
 var _season_key: String = ""
+## How strong the shader's slopes are now (_follow_sun).
+var _sun_height: float = 1.0
+
+
+## The lower the light stands, the longer the shade of the same slope: the shader's slopes shrink with it.
+func _follow_sun(shader: ShaderMaterial) -> void:
+	var sun := get_node_or_null("../Sun") as Node3D
+	var high: float = 1.0 if sun == null else clampf(0.75 * tan(clampf(-sun.rotation.x, 0.0, 1.5)), LOW_SUN, 1.0)
+	if absf(high - _sun_height) > 0.01:
+		_sun_height = high
+		shader.set_shader_parameter("sun_height", high)
 
 
 ## The season tints the ground (slice 299): from the seed and the synced day only, so every PC agrees.
@@ -79,6 +97,8 @@ func _process(_delta: float) -> void:
 	var shader := material as ShaderMaterial
 	if shader == null:
 		return
+	if cute:
+		_follow_sun(shader)
 	var season: StringName = EnvScatter.season_for_day(GameClock.get_day_index())
 	if String(season) == _season_key:
 		return
@@ -94,6 +114,7 @@ func _ready() -> void:
 		shader.set_shader_parameter("cute_clay", CuteLook.CLAY)
 		shader.set_shader_parameter("cute_sand", CuteLook.SAND)
 		shader.set_shader_parameter("cute_rim", CuteLook.RIM)
+		shader.set_shader_parameter("relief", GroundRelief.picture())
 	# The rover looks for the ground under it before the scene shows what was dug.
 	assert((2 * half_m) % CHUNK_M == 0, "half_m must make whole chunks")
 	_dug = GameState.dug.duplicate()
@@ -155,44 +176,15 @@ static func apron_reach_m() -> float:
 	return APRON_M
 
 
-## A flat skirt round the land, as high and as coloured as the edge it hangs from, so
-## the view from the edge shows ground and not the empty background. Sight only: no
-## collision, and the land and its heights are unchanged [PLACEHOLDER].
+## The ground past the land's edge, so the view from the edge shows land and not the empty background. It
+## starts at the edge's own height, lean and colour and rolls away from there in low dunes (GroundRelief).
+## Sight only: no collision, and the land and its heights are unchanged [PLACEHOLDER].
 func _build_apron() -> void:
-	var ring: Array[Vector2i] = apron_ring(half_m)
-	var points := PackedVector3Array()
-	var tints := PackedColorArray()
-	var flat: Array[Vector3] = []
-	for p: Vector2i in ring:
-		var y: float = _heights[_index(p.x, p.y)]
-		var out: Vector2i = apron_out(p, half_m)
-		flat.append(Vector3(p.x, y, p.y))
-		flat.append(Vector3(p.x + out.x * APRON_M, y, p.y + out.y * APRON_M))
-	var count: int = ring.size()
-	for i: int in count:
-		var j: int = (i + 1) % count
-		var tint_a: Color = _apron_colour(ring[i])
-		var tint_b: Color = _apron_colour(ring[j])
-		var corners: Array[Vector3] = [flat[i * 2], flat[i * 2 + 1], flat[j * 2], flat[j * 2 + 1]]
-		var colours: Array[Color] = [tint_a, tint_a, tint_b, tint_b]
-		for tri: Array in [[0, 1, 2], [2, 1, 3]]:
-			var a: Vector3 = corners[tri[0]]
-			var b: Vector3 = corners[tri[1]]
-			var c: Vector3 = corners[tri[2]]
-			var order: Array = tri if (b - a).cross(c - a).y <= 0.0 else [tri[0], tri[2], tri[1]]
-			for k: int in order:
-				points.append(corners[k])
-				tints.append(colours[k])
-	var normals := PackedVector3Array()
-	normals.resize(points.size())
-	normals.fill(Vector3.UP)
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = tints
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var edge := PackedVector3Array()
+	var leans := PackedVector3Array()
+	for p: Vector2i in apron_ring(half_m):
+		edge.append(_point(p.x, p.y))
+		leans.append(_normal(p.x, p.y))
 	var apron := get_node_or_null("Apron") as MeshInstance3D
 	if apron == null:
 		apron = MeshInstance3D.new()
@@ -200,10 +192,20 @@ func _build_apron() -> void:
 		apron.material_override = material
 		apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(apron)
-	apron.mesh = mesh
+	apron.mesh = GroundRelief.apron(edge, leans, half_m, _edge_m, _apron_colour)
 
 
-func _apron_colour(point: Vector2i) -> Color:
+## The height of the land's edge nearest `at`, between its two points.
+func _edge_m(at: Vector2) -> float:
+	var p: Vector2 = at.clampf(-half_m, half_m)
+	var low := Vector2i(p.floor())
+	var high := Vector2i(p.ceil())
+	var along: float = p.x - low.x if low.x != high.x else p.y - low.y
+	return lerpf(_heights[_index(low.x, low.y)], _heights[_index(high.x, high.y)], along)
+
+
+func _apron_colour(at: Vector2) -> Color:
+	var point := Vector2i(at.clampf(-half_m, half_m).round())
 	var index: int = _index(point.x, point.y)
 	return _biome_tints[index] * 0.5 if _biome_view else _tints[index]
 
@@ -411,6 +413,7 @@ func _build(chunk: Vector2i) -> void:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
+	var walls := PackedVector2Array()
 	var side: int = CHUNK_M + 1
 	var shown: PackedColorArray = _biome_tints if _biome_view else _tints
 	for x: int in range(chunk.x, chunk.x + side):
@@ -418,11 +421,15 @@ func _build(chunk: Vector2i) -> void:
 			points.append(_point(x, z))
 			normals.append(_normal(x, z))
 			tints.append(shown[_index(x, z)])
+			if cute:
+				walls.append(Vector2(_wall(x, z), 0.0))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = tints
+	if cute:
+		arrays[Mesh.ARRAY_TEX_UV2] = walls
 	arrays[Mesh.ARRAY_INDEX] = _chunk_indices()
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -452,6 +459,17 @@ func _normal(x: int, z: int) -> Vector3:
 	return Vector3((west - east) / run_x, 1.0, (north - south) / run_z).normalized()
 
 
+## How much a point stands on a dug side or a bank, 0 to 1, from the steepest ground that meets it. The soft
+## normals hide a wall one metre wide, so the shader is told where the walls are.
+func _wall(x: int, z: int) -> float:
+	var at: int = _index(x, z)
+	var row: int = 2 * half_m + 1
+	var here: float = _heights[at]
+	var steep_x: float = maxf(absf(_heights[at - 1] - here) if x > -half_m else 0.0, absf(_heights[at + 1] - here) if x < half_m else 0.0)
+	var steep_z: float = maxf(absf(_heights[at - row] - here) if z > -half_m else 0.0, absf(_heights[at + row] - here) if z < half_m else 0.0)
+	return smoothstep(WALL_FROM, WALL_TO, sqrt(steep_x * steep_x + steep_z * steep_z))
+
+
 ## Each point's biome multiplier for the normal look: the biome ground colours on a
 ## coarse grid, blurred, then bilinear between. Same data on every machine.
 func _biome_lean() -> PackedColorArray:
@@ -462,6 +480,9 @@ func _biome_lean() -> PackedColorArray:
 	var weights := PackedColorArray()
 	weights.resize(n * n)
 	var detail := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var kinds := PackedColorArray()
+	kinds.resize(n * n)
+	var kind := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for j: int in n:
 		for i: int in n:
 			var id: StringName = BiomeData.biome_at(Vector2(i * BIOME_STEP_M - half_m, j * BIOME_STEP_M - half_m))
@@ -473,24 +494,39 @@ func _biome_lean() -> PackedColorArray:
 				&"frost_flats": weights[j * n + i] = Color(0, 1, 0, 0)
 				&"farm": weights[j * n + i] = Color(0, 0, 1, 0)
 				_: weights[j * n + i] = Color(0, 0, 0, 1)
+			match id:
+				&"basalt_ridge": kinds[j * n + i] = Color(1, 0, 0, 0)
+				&"landing_field": kinds[j * n + i] = Color(0, 1, 0, 0)
+				&"lab_quarter": kinds[j * n + i] = Color(0, 0, 1, 0)
+				_: kinds[j * n + i] = Color(0, 0, 0, 0)
 	var soft := PackedColorArray()
 	soft.resize(n * n)
 	for j: int in n:
 		for i: int in n:
 			var sum := Color(0, 0, 0, 0)
 			var blend := Color(0, 0, 0, 0)
+			var others := Color(0, 0, 0, 0)
 			var count: int = 0
 			for dj: int in range(maxi(j - BIOME_BLUR, 0), mini(j + BIOME_BLUR, n - 1) + 1):
 				for di: int in range(maxi(i - BIOME_BLUR, 0), mini(i + BIOME_BLUR, n - 1) + 1):
 					sum += coarse[dj * n + di]
 					blend += weights[dj * n + di]
+					others += kinds[dj * n + di]
 					count += 1
 			soft[j * n + i] = sum / float(count)
 			detail.set_pixel(i, j, blend / float(count))
+			kind.set_pixel(i, j, others / float(count))
 	if material is ShaderMaterial:
 		var shader := material as ShaderMaterial
 		shader.set_shader_parameter("detail_map", ImageTexture.create_from_image(detail))
 		shader.set_shader_parameter("half_m", float(half_m))
+		if cute:
+			var swatches := PackedVector3Array()
+			for id: StringName in SHADER_BIOMES:
+				var swatch: Color = ground_colour(id, true)
+				swatches.append(Vector3(swatch.r, swatch.g, swatch.b))
+			shader.set_shader_parameter("kind_map", ImageTexture.create_from_image(kind))
+			shader.set_shader_parameter("biome_colours", swatches)
 	var lean := PackedColorArray()
 	lean.resize(_heights.size())
 	for z: int in range(-half_m, half_m + 1):

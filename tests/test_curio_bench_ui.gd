@@ -462,3 +462,61 @@ func _check_fit(scale: float, piece: Dictionary) -> void:
 				_problems.append("Overlap %s and %s." % [where, previous.get(&"text")])
 				return
 		seen.append(node)
+
+
+func test_hullabaloo_quest_gadgets_baths_locked_gray_and_shelf() -> String:
+	return await _run(func() -> String:
+		GameState.hullabaloo_state = { "stage": "sampled", "clock_done": false }
+		var before := var_to_str([GameState.curios, GameState.boasts, GameState.hullabaloo_finds_taken])
+		_open()
+		if _button("whisperer") == null or not _button("whisperer").text.contains("Otto"):
+			return "Whisperer should appear first as Otto's box."
+		if _button("read_baths") == null:
+			return "Whisperer at sampled needs the two-baths button."
+		_press("read_baths")
+		await _frames()
+		if GameState.hullabaloo_stage != "read_two" or not _text().contains("0.30") or not _text().contains("40.50"):
+			return "Reading both baths should advance to read_two and show both numbers."
+		_press("meter")
+		if GameState.hullabaloo_stage != "read_two" or _button("prove") != null:
+			return "Wrong test on Whisperer must be refused for free."
+		_press("two_baths")
+		_type(20.10, CurioCase.THERMOMETER)
+		var at := GameClock.elapsed_days
+		_press("prove")
+		if GameState.hullabaloo_stage != "read_two" or not is_equal_approx(GameClock.elapsed_days - at, 1.0 / 24.0):
+			return "Wrong answer on Whisperer should cost 1 hour."
+		_type(20.0, CurioCase.THERMOMETER)
+		_press("prove")
+		if GameState.hullabaloo_stage != "solved" or not _text().contains(HullabalooCase.verdict("whisperer").stamp):
+			return "Right answer on Whisperer should show its stamp."
+		GameState.hullabaloo_state = { "stage": "three_boxes", "clock_done": false }
+		GameState.hullabaloo_changed.emit()
+		_press("gray")
+		if _button("prove") != null or not _text().contains(PlayerText.clean(CurioBenchUI.line("gray_locked"))):
+			return "Gray box should be visibly closed until scale and clock are done."
+		_press("scale")
+		_press("five_weighings")
+		_type(0.412, CurioCase.SCALE)
+		_press("prove")
+		_press("next")
+		_press("clock")
+		_press("two_runs")
+		_type(259.0, CurioCase.CLOCK)
+		_press("prove")
+		_press("next")
+		if GameState.hullabaloo_stage != "clock_done" or _button("gray") == null:
+			return "Gray box should unlock after scale and clock."
+		_press("gray")
+		_press("two_baths")
+		_type(20.0, CurioCase.THERMOMETER)
+		_press("prove")
+		_press("next")
+		if GameState.hullabaloo_stage != "gray_done" or _button("pin_shelf") == null:
+			return "Gray_done should offer the pin_shelf button."
+		_press("pin_shelf")
+		if GameState.hullabaloo_stage != "shelved":
+			return "Pressing pin_shelf should pin the gray box."
+		if before != var_to_str([GameState.curios, GameState.boasts, GameState.hullabaloo_finds_taken]):
+			return "Quest gadgets must not touch curios, boasts, or finds_taken."
+		return "")

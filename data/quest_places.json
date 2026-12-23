@@ -96,6 +96,7 @@
     "daily_orin_vents": { "samples": "tunnel_pad" },
     "cool_hand": { "pass": "tunnel_pad" },
     "everybodys_map_is_wrong": { "tell": "tunnel_pad" },
+    "breakfast_at_sunset": { "offered": "quill_ship", "read_one": "quill_ship", "read_two": "quill_ship", "solved": "quill_ship", "told": "quill_ship" },
     "wrong_address": { "meet": "quill_ship", "ticks": "quill_ship", "ping": "quill_ship", "answer": "quill_ship" },
     "who_is_lost": { "borrow": "star_stand", "ship": "star_stand", "datum": "colony_datum", "answer": "star_stand" },
     "three_rings": { "borrow": "ping_case" },

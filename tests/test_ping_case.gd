@@ -31,6 +31,8 @@ func _with_farm(body: Callable, asked: bool = true) -> String:
 	commands.state = farm
 	commands.walkers = walkers
 	if asked:
+		# The same pod every run: a new one each time is out of reach of three posts now and then.
+		SecondCase.ensure_secret(farm)[PingCase.KEY] = PingCase.draw_secret(farm, SEED)
 		_ask_for_it(farm)
 	var result: Variant = body.call(farm, walkers)
 	commands.free()

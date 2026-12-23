@@ -7,6 +7,9 @@ extends RefCounted
 
 const TABLE: StringName = &"hullabaloo"
 const BUNTING: String = "bunting"
+const FIZZ: String = "fizz"
+const OTTO: String = "otto"
+const PEOPLE: Array[String] = [BUNTING, FIZZ, OTTO]
 ## What the farm's one voucher is: not here yet, in the drawer, or flown on.
 const NONE: String = ""
 const HELD: String = "held"

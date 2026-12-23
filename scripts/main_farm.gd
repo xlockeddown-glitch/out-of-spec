@@ -327,6 +327,7 @@ func _ready() -> void:
 	_buying_meter = BuyingMeter.build()  # slice 407: BNH's meter by the notice board
 	$WorldView/WorldViewport/World.add_child(_buying_meter)
 	$WorldView/WorldViewport/World.add_child(WonkyColony.build(_show_inspect))  # the collapse: refreshes itself
+	$WorldView/WorldViewport/World.add_child(HonestyTin.build(_show_inspect))  # slice 463: refreshes itself
 	_claim_lines = ClaimLines.new()
 	$WorldView/WorldViewport/World.add_child(_claim_lines)
 	$WorldView/WorldViewport/World.add_child(SurveyPins.new())  # slice 406: refreshes itself
@@ -1179,11 +1180,16 @@ func _second_target() -> Dictionary:
 	var use: Dictionary = SecondCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
 	if use.is_empty():
 		return {}
+	if use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
+		use.second = "breakfast"
+		use.verb = BreakfastCase.line("verb")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "second": use["second"], "who": use["who"]}
 
 
 func _use_second(use: Dictionary) -> void:
 	match str(use["second"]):
+		"breakfast":
+			BreakfastUI.open_for(self)
 		"clock":
 			ClockUI.open_for(self)
 		"talk":
