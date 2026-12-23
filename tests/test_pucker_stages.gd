@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 481: the eight stages of Pucker Lake in both looks: what each one shows, the change
 ## from one to the next, and that everything stands where it should with the shore left open.
 
+const FarmHelper: GDScript = preload("res://tests/test_npc_view.gd")
 const SETTINGS_PATH: String = "user://test_pucker_stages.cfg"
 const BOARD: Array[String] = ["SOUR", "SOUR", "LESS SOUR", "LESS SOUR", "LESS SOUR", "CLOUDY", "CLOUDY", "OPEN"]
 ## What is new at each stage; everything stays but the white fluff, which is gone at the last.
@@ -338,3 +339,154 @@ func test_odile_sits_in_her_chair() -> String:
 		if click.x <= hull.x or click.y <= hull.y or click.z <= hull.z or view.odile_click.collision_layer != PuckerLook.CLICK_LAYER:
 			return "the chair is in the way of a click on Odile."
 		return "")
+
+
+func test_a_change_downward_and_a_view_freed() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var other := Node3D.new()
+		root.add_child(other)
+		var plainly: PuckerLook.View = _view(other, cute)
+		var here := Node3D.new()
+		root.add_child(here)
+		var view: PuckerLook.View = _view(here, cute)
+		view.set_stage(6, false)
+		view.set_stage(0, true)
+		_run(view, 1.0)
+		if not view._old_water.visible or _features(view) != _expected(0):
+			return "the change from 6 to 0 does not play, or leaves things standing."
+		var on_the_way: Color = view._bed_mat.albedo_color
+		view.set_stage(3, true)
+		if not view._bed_mat.albedo_color.is_equal_approx(on_the_way):
+			return "the change jumped when another cut it short."
+		_run(view, PuckerLook.CHANGE_S + 0.2)
+		plainly.set_stage(3, false)
+		if _shown(view) != _shown(plainly):
+			return "6 to 0 to 3 does not end as a load would: %s, %s" % [_shown(view), _shown(plainly)]
+		view.set_stage(6, true)
+		_run(view, PuckerLook.CHANGE_S + 0.2)
+		plainly.set_stage(6, false)
+		var many: int = here.find_children("*", "", true, false).size()
+		var want: int = other.find_children("*", "", true, false).size()
+		if many != want or not view._growing.is_empty() or view._old_water.mesh != null:
+			return "a change that ran to its end left something: %d nodes, not %d." % [many, want]
+		# The lake goes in the middle of a change: nothing of it still listens.
+		var listening: int = GameState.pucker_changed.get_connections().size()
+		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+		GameState.pucker_state = {"mark": "q2", "day": 1}
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		GameState.pucker_state = {"mark": "q5", "day": 1}
+		GameState.pucker_changed.emit()
+		var its_view := lake.view as PuckerLook.View
+		_run(its_view, 1.0)
+		if not its_view._old_water.visible or its_view._growing.is_empty():
+			return "the lake was not in the middle of a change."
+		lake.free()
+		GameState.pucker_changed.emit()
+		if is_instance_valid(its_view) or GameState.pucker_changed.get_connections().size() != listening:
+			return "a freed lake still listens."
+		return "")
+
+
+## A real load, with somebody by the lake: farm_loaded, then pucker_changed, and nothing plays.
+func test_a_real_load_does_not_play_the_change() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		GameState.pucker_state = {"mark": "q5", "day": 1}
+		var farm: Dictionary = GameState.farm_to_dict()
+		GameState.pucker_state = {"mark": "q1", "day": 1}
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		var view := lake.view as PuckerLook.View
+		var order: Array[String] = []
+		var loaded: Callable = func() -> void:
+			order.append("loaded at %d" % view.current_stage)
+			CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+		var changed: Callable = func() -> void: order.append("changed, near" if lake._local_player_near() else "changed, far")
+		GameState.farm_loaded.connect(loaded)
+		GameState.pucker_changed.connect(changed)
+		var refused: String = GameState.farm_from_dict(farm)
+		GameState.farm_loaded.disconnect(loaded)
+		GameState.pucker_changed.disconnect(changed)
+		if refused != "" or order != ["loaded at 5", "changed, near"]:
+			return "the load went %s %s." % [order, refused]
+		return "" if view.current_stage == 5 and not view._old_water.visible else "a real load played the change.")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+## Counts how often the thing it hangs on is moved or turned.
+class Moves extends Node3D:
+	var many: int = 0
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSFORM_CHANGED:
+			many += 1
+
+
+func test_odile_turns_to_visitors_and_then_rests() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		var me: String = GameState.local_player_id
+		CoopWalkers.stand(me, Vector3.ZERO)
+		var moves := Moves.new()
+		view.odile.add_child(moves)
+		moves.set_notify_transform(true)
+		var turns: Callable = func(seconds: float) -> int:
+			moves.force_update_transform()
+			moves.many = 0
+			for i: int in roundi(seconds / 0.05):
+				view._process(0.05)
+				moves.force_update_transform()
+			return moves.many
+		if turns.call(2.0) != 0:
+			return "Odile is turned %d times with nobody near." % moves.many
+		var ahead: float = view.odile.rotation.y
+		var side: Vector3 = PuckerLook.on_ground(PuckerCase.ODILE_AT + Vector2(3.0, 0.0))
+		CoopWalkers.stand(me, side)
+		view._look_left_s = 0.0
+		view._process(0.05)
+		var first: float = absf(angle_difference(ahead, view.odile.rotation.y))
+		if turns.call(6.0) == 0 or absf(angle_difference(ahead, view.odile.rotation.y)) < first * 1.5:
+			return "Odile does not turn to a visitor little by little."
+		var turned: float = view.odile.rotation.y
+		if turns.call(2.0) != 0:
+			return "Odile faces her visitor and is still turned each frame."
+		GameSettings.set_reduced_effects(true)
+		CoopWalkers.stand(me, Vector3.ZERO)
+		view._look_left_s = 0.0
+		view._process(0.05)
+		if absf(angle_difference(ahead, view.odile.rotation.y)) > 0.001:
+			return "with reduced effects she does not face ahead at once."
+		CoopWalkers.stand(me, side)
+		view._look_left_s = 0.0
+		view._process(0.05)
+		return "" if absf(angle_difference(turned, view.odile.rotation.y)) < 0.001 else "with reduced effects she does not turn at once.")
+
+
+## On the whole farm: the rover by her chair, and E is for her.
+func test_e_picks_odile_at_her_chair() -> String:
+	var helper: RefCounted = FarmHelper.new()
+	var saved: Dictionary = helper._saved()
+	var made: Array = await helper._open_farm(7.0)
+	var farm: Node = made[0]
+	var rover: RoverController = farm.get(&"_rover")
+	var problem: String = ""
+	var spots: Dictionary[Vector2, bool] = {Vector2(0.0, 1.5): true, Vector2(1.8, 1.0): true, Vector2(0.0, 5.0): false}
+	for off: Vector2 in spots:
+		var at: Vector3 = PuckerLook.on_ground(PuckerCase.ODILE_AT + off)
+		rover.global_position = at + Vector3.UP * 0.6
+		await helper._frames()
+		var target: Dictionary = farm.verb_target()
+		if problem == "" and (str(target.get("npc", "")) == PuckerCase.NPC) != spots[off]:
+			problem = "With the rover %s from her chair E is for %s." % [off, target]
+	rover.global_position = PuckerLook.on_ground(PuckerCase.ODILE_AT + Vector2(0.0, 1.5)) + Vector3.UP * 0.6
+	await helper._frames()
+	(Engine.get_main_loop() as SceneTree).root.push_input(helper._press(KEY_E))
+	await helper._frames(3)
+	var talks: Array[String] = helper._shut_conversations()
+	if problem == "" and (talks != [PuckerCase.NPC] or GameState.pucker_stage != "met"):
+		problem = "E by her chair opened %s, and the lake is at '%s'." % [talks, GameState.pucker_stage]
+	helper._end_farm(made)
+	helper._put_back(saved)
+	return problem

@@ -58,6 +58,18 @@ func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
 	return got[0]
 
 
+## As _ask, but with nothing looked at on the guest's side first.
+func _send(end: Node, action: StringName, args: Array) -> Variant:
+	for link: Dictionary in _host_end._links.values():
+		link["tokens"] = float(SessionScript.BURST)
+	var got: Array = []
+	var ask: Callable = func() -> void: got.append(await end.commands.remote.call(action, args))
+	ask.call()
+	if not _both(func() -> bool: return not got.is_empty()):
+		return "No answer to %s." % action
+	return got[0]
+
+
 func _play(body: Callable) -> String:
 	var held_guest: bool = FarmCommands.guest
 	var held_day: float = GameClock.elapsed_days
@@ -101,17 +113,29 @@ func test_guest_meets_odile_and_sees_stages() -> String:
 		_host_end.commands.walkers.stand(gid, Vector3.ZERO)
 		var far_ans: Variant = _ask(guest, &"pucker_do", ["meet", ""])
 		var clean: Dictionary = {"mark": "none", "day": 0}
-		if str(far_ans) == "" or farm.pucker_state != clean:
-			return "Guest too far should be refused at no cost."
+		if str(far_ans) != PuckerCase.line("too_far") or farm.pucker_state != clean:
+			return "Guest too far should be refused at no cost: %s" % str(far_ans)
 		# Walk up to Odile and meet.
 		_host_end.commands.walkers.stand(gid, Vector3(PuckerCase.ODILE_AT.x, 0.0, PuckerCase.ODILE_AT.y))
 		var meet_ans: Variant = _ask(guest, &"pucker_do", ["meet", ""])
 		if str(meet_ans) != "" or farm.pucker_stage != "met":
 			return "Guest could not meet Odile: %s" % str(meet_ans)
 		var met: Dictionary = farm.pucker_state.duplicate()
-		for args: Array in [["meet", ""], ["drain", ""], ["meet", "q7"], ["", ""]]:
-			if str(_ask(guest, &"pucker_do", args)) == "" or farm.pucker_state != met:
-				return "A second meeting or a job that isn't there was let through: %s" % [args]
+		var odd: Dictionary[Array, String] = {
+			["meet", ""]: PuckerCase.line("not_now"), ["meet", "q7"]: PuckerCase.line("not_now"),
+			["drain", ""]: PuckerCase.line("bad_job"), ["", ""]: PuckerCase.line("bad_job"),
+			[]: CommandsScript.BAD_REQUEST_REFUSAL, ["meet"]: CommandsScript.BAD_REQUEST_REFUSAL,
+			["meet", "", ""]: CommandsScript.BAD_REQUEST_REFUSAL,
+			[1, ""]: guest.commands.bad_argument_text("job"), ["meet", 7]: guest.commands.bad_argument_text("value"),
+			["meet", ["q7"]]: guest.commands.bad_argument_text("value"),
+		}
+		for args: Array in odd:
+			# As the game asks, then straight over the wire, past the guest's own check.
+			for got: Variant in [_ask(guest, &"pucker_do", args), _send(guest, &"pucker_do", args)]:
+				if odd[args] == "" or not got is String or got != odd[args]:
+					return "%s was answered with '%s', not '%s'." % [args, got, odd[args]]
+			if farm.pucker_state != met:
+				return "%s changed the lake." % [args]
 		_now += 1000000
 		_host_sync.tick(_now)
 		if not _both(func() -> bool: return copy.pucker_stage == "met"):
@@ -134,3 +158,50 @@ func test_guest_meets_odile_and_sees_stages() -> String:
 		var late_stage: int = PuckerCase.stage((late.commands.state as GameStateScript).pucker_state)
 		return "" if late_stage == 5 else "Late joiner saw stage %d instead of 5." % late_stage
 	)
+
+
+## A guest whose farm is the game's own, with the real lake in the tree: it is drawn as the
+## host has it on joining, and again when the host's lake moves on.
+func test_late_guest_draws_the_lake() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var held_id: String = GameState.local_player_id
+	var held_walkers: Node = GameState.walkers_node
+	var problem: String = _play(func(farm: GameStateScript, _guest: Node) -> String:
+		farm.pucker_state = {"mark": "q5", "day": 3}
+		GameState.pucker_state = PuckerCase.clean()
+		var lake := PuckerLake.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(lake)
+		var late: Node = _session()
+		var spare: Node = late.commands.state
+		late.commands.state = GameState
+		var got: String = _late_lake(farm, late, lake)
+		lake.free()
+		late.leave()
+		late.commands.state = spare
+		return got)
+	GameState.walkers_node = held_walkers
+	GameState.local_player_id = held_id
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+func _late_lake(farm: GameStateScript, late: Node, lake: PuckerLake) -> String:
+	var view := lake.view as PuckerLook.View
+	if view.current_stage != 0:
+		return "The guest's lake should start at stage 0."
+	var sync: Node = _watch(late)
+	late.join(LOCAL, _host_end.port())
+	if not _both(func() -> bool: return sync.has_farm()):
+		return "The late guest did not join: %s" % [_stopped]
+	if view.current_stage != 5 or not view._features.has("refuge") or view._old_water.visible:
+		return "The late guest's lake shows stage %d, not 5 as loaded." % view.current_stage
+	late.commands.walkers.stand(GameState.local_player_id, Vector3(PuckerCase.ODILE_AT.x, 0.0, PuckerCase.ODILE_AT.y))
+	farm.pucker_state = {"mark": "q6", "day": 4}
+	farm.pucker_changed.emit()
+	_now += 1000000
+	_host_sync.tick(_now)
+	if not _both(func() -> bool: return view.current_stage == 6):
+		return "The guest's lake was not drawn again at stage 6."
+	if not view._features.has("lilies") or view._board_label.text != str(PuckerCase.stage_row(6)["board"]):
+		return "The guest's lake says stage 6 and does not show it."
+	return "" if view._old_water.visible else "The guest stood by the lake and the change was not played."

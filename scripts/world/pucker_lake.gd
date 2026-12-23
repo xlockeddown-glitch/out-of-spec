@@ -265,7 +265,7 @@ var odile: NpcFigure = null
 func _ready() -> void:
 	if not Terrain.pucker_cut:
 		return
-	Look.add_to(self, RiverLook.soft())
+	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state))
 	view = get_node_or_null("PuckerView") as Node3D
 	if view != null:
 		odile = view.get("odile") as NpcFigure
@@ -285,7 +285,6 @@ func _ready() -> void:
 	GameState.pucker_changed.connect(_on_pucker_changed)
 	GameState.farm_loaded.connect(_on_farm_loaded)
 	GameState.npc_moods_changed.connect(_refresh_mood)
-	_on_farm_loaded()
 	_refresh_mood()
 
 

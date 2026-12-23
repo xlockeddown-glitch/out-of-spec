@@ -623,3 +623,65 @@ func test_a_character_without_a_leaving_line_still_says_goodbye() -> String:
 		return "Setup: Dr. Lin's data must be good, got: %s" % NpcMoods.problem(character)
 	character["leaving_line"] = ""
 	return "" if NpcMoods.problem(character).contains("leaving_line") else "An empty leaving_line must be refused."
+
+
+func test_a_guest_behind_the_host_talks_to_odile() -> String:
+	var helper := StateHelper.new()
+	return await helper._with_state(_check_odile_guest)
+
+
+## The host has met Odile and this farm does not know yet: she talks, and no refusal is shown.
+## Refused for any other reason, she was not met: the player hears why and the talk closes.
+func _check_odile_guest() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var holder := Node.new()
+	tree.root.add_child(holder)
+	var remote_before: Callable = FarmCommands.remote
+	var lake_before: Dictionary = GameState.pucker_state.duplicate()
+	var out_before: Dictionary = CoopWalkers.out.duplicate(true)
+	var problems: Array[String] = []
+	var said: Array[String] = []
+	var hear: Callable = func(text: String, _extra: Variant = null) -> void: said.append(text)
+	GameState.phone_message.connect(hear)
+	CoopWalkers.stand(GameState.local_player_id, Vector3(PuckerCase.ODILE_AT.x, 0.0, PuckerCase.ODILE_AT.y))
+	FarmCommands.guest = true
+	var refusals: Dictionary[String, String] = {"met already": PuckerCase.line("not_now"), "met now": "", "a passenger": CoopWalkers.RIDING_REFUSAL,
+			"no answer": FarmCommands.MAYBE_DONE_TEXT, "too far": PuckerCase.line("too_far")}
+	for how: String in ["met already", "still waiting", "met now", "a passenger", "no answer", "too far"]:
+		var closes: bool = how in ["a passenger", "no answer", "too far"]
+		var asked: Array[StringName] = []
+		var answer: String = refusals.get(how, "")
+		FarmCommands.remote = func(action: StringName, _arguments: Array) -> String:
+			asked.append(action)
+			return answer
+		GameState.pucker_state = PuckerCase.clean()
+		GameState._talked_on[GameState.local_player_id] = {PuckerCase.NPC: GameClock.get_day_index()}
+		FarmCommands._waiting = how == "still waiting"
+		said.clear()
+		ConversationUI.open_for(holder, PuckerCase.NPC)
+		await tree.process_frame
+		await tree.process_frame
+		FarmCommands._waiting = false
+		var screen := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		if (&"pucker_do" in asked) != (how != "still waiting"):
+			problems.append("%s: the host was asked for %s." % [how, asked])
+		if said != ([answer] if closes else []):
+			problems.append("%s: the guest was told %s." % [how, said])
+		if closes:
+			if screen != null and not screen._closing and not screen.is_queued_for_deletion():
+				problems.append("%s: the talk stayed open as if she had been met." % how)
+		elif screen == null or screen._busy or screen._choices.is_empty():
+			problems.append("%s: the talk did not open." % how)
+		else:
+			var line: String = PuckerCase.line("meet_line") if how == "met now" else PuckerCase.now_line(GameState)
+			if not _labels_text(screen).contains(line):
+				problems.append("%s: Odile does not say '%s'." % [how, line])
+		if screen != null:
+			screen.free()
+	GameState.phone_message.disconnect(hear)
+	FarmCommands.remote = remote_before
+	FarmCommands.guest = false
+	CoopWalkers.out = out_before
+	GameState.pucker_state = lake_before
+	holder.free()
+	return "\n".join(problems)

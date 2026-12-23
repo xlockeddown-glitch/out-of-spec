@@ -39,7 +39,7 @@
       "bed_color": "#854424",
       "board": "LESS SOUR",
       "features": ["float_line", "lantern", "radio", "blue_fan", "settling_pan"],
-      "odile_line": "[PLACEHOLDER] Settling pan's in at the headwall, and there's a blue fan by the north mouth. Walk, please."
+      "odile_line": "[PLACEHOLDER] Settling pan's in at the headwall, and there's a blue fan by the north mouth. Neither one is a seat."
     },
     {
       "stage": 3,

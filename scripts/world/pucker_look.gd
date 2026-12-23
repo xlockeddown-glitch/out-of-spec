@@ -26,6 +26,8 @@ const CLICK_SIZE := Vector3(1.9, 3.9, 2.2)
 ## How far Odile turns in her chair to look at somebody.
 const TURN_MOST: float = 0.35
 const TURN_RATE: float = 4.0
+## This near the way she is to face, radians, the turn is done.
+const TURN_DONE: float = 0.005
 ## Her name and mood stand this much higher than on other people, clear of the chair's umbrella.
 const TAG_LIFT_M: float = 1.0
 ## The stage's word over the hut, big enough for the farm's camera.
@@ -75,14 +77,14 @@ const FLOAT_WHITE := Color("#f4ead8")
 const PETALS: Array[Color] = [Color("#f7c844"), Color("#f28ca6"), Color("#a9c9ff")]
 
 
-static func add_to(parent: Node3D, is_soft: bool) -> void:
+static func add_to(parent: Node3D, is_soft: bool, stage: int = 0) -> void:
 	_tile(parent, Rect2i(), "PuckerRings", _rings)
 	_stones(parent)
 	var view := View.new()
 	view.name = "PuckerView"
 	view.soft_look = is_soft
 	parent.add_child(view)
-	view.setup(parent)
+	view.setup(parent, stage)
 
 
 # --- Water, bed and shore -------------------------------------------------------------
@@ -422,10 +424,11 @@ class View extends Node3D:
 	var _blend: float = 1.0
 	var _swim_s: float = 0.0
 	var _look_left_s: float = 0.0
-	var _look_at: Variant = null
+	## The way Odile is to face, as of her last look round.
+	var _facing: float = PI
 
 
-	func setup(parent: Node3D) -> void:
+	func setup(parent: Node3D, stage: int) -> void:
 		var bed: ArrayMesh = PuckerLook._bed()
 		_bed_mat = bed.surface_get_material(0) as StandardMaterial3D
 		RiverLook._drawn(parent, bed, "PuckerBed")
@@ -443,7 +446,7 @@ class View extends Node3D:
 		_stage_root = Node3D.new()
 		_stage_root.name = "PuckerStageProps"
 		parent.add_child(_stage_root)
-		set_stage(0, false)
+		set_stage(stage, false)
 
 
 	# --- What is always there ---
@@ -799,9 +802,15 @@ class View extends Node3D:
 		_look_left_s -= delta
 		if _look_left_s <= 0.0:
 			_look_left_s = ClaimPatch.LOOK_EVERY_S
-			_look_at = ClaimPatch.nearest_player(PuckerCase.ODILE_AT)
-		var off: float = 0.0
-		if _look_at is Vector3:
-			var to: Vector3 = (_look_at as Vector3) - odile.position
-			off = clampf(angle_difference(PI, atan2(-to.x, -to.z)), -TURN_MOST, TURN_MOST)
-		odile.rotation.y = lerp_angle(odile.rotation.y, PI + off, 1.0 - exp(-TURN_RATE * delta))
+			_facing = PI
+			var near: Variant = ClaimPatch.nearest_player(PuckerCase.ODILE_AT)
+			if near is Vector3:
+				var to: Vector3 = (near as Vector3) - odile.position
+				_facing += clampf(angle_difference(PI, atan2(-to.x, -to.z)), -TURN_MOST, TURN_MOST)
+		var left: float = absf(angle_difference(odile.rotation.y, _facing))
+		if left < 0.0001:
+			return
+		if left < TURN_DONE or GameSettings.reduced_effects():
+			odile.rotation.y = _facing
+		else:
+			odile.rotation.y = lerp_angle(odile.rotation.y, _facing, 1.0 - exp(-TURN_RATE * delta))

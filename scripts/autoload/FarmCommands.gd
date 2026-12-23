@@ -86,6 +86,7 @@ const FAR_REFUSAL: String = "Too far from the rover."
 ## A press the host may have acted on though no answer came in time. What only repeats itself (a place
 ## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
 ## off with the connection.
+const WAITING_TEXT: String = "Still waiting for the host."
 const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host; try again."
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
@@ -235,7 +236,7 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
-		return "Still waiting for the host."
+		return WAITING_TEXT
 	return ""
 
 
