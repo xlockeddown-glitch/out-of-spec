@@ -113,7 +113,7 @@ const TRICKLES: Array[Color] = [Color(0.93, 0.42, 0.08, 0.92), Color(0.55, 0.82,
 const GRAVEL: Array[int] = [34, 46, 40]
 const GRAVEL_M: Array[Vector2] = [Vector2(0.11, 0.2), Vector2(0.06, 0.1), Vector2(0.07, 0.16)]
 const GRAVEL_TONES: Array[Array] = [
-	[Color("#c4561d"), Color("#e08a35"), Color("#8c3514")],
+	[Color("#c4561e"), Color("#e08a35"), Color("#8c3514")],
 	[Color("#efe6d6"), Color("#d9d3c8"), Color("#c3ccd0")],
 	[Color("#c98f4a"), Color("#8d7463"), Color("#e0c08a"), Color("#a5542a")],
 ]
