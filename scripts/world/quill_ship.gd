@@ -10,9 +10,6 @@ const FOOTPRINT := Vector2(6.0, 5.0)
 const FACE_VIEW_DEG: float = 135.0  # south-east, where the farm camera looks from
 const SHIP_SIZE := Vector3(4.4, 3.6, 4.0)
 const SHIP_VOXEL_M: float = 0.1
-const CREW_VOXEL_M: float = 0.05
-## The captain is tall: her model is drawn a little larger than her son and the robot.
-const CAPTAIN_VOXEL_M: float = 0.056
 ## The bent leg lets that side down: the hull leans this much [PLACEHOLDER].
 const LEAN_DEG: float = 6.0
 const CREW_SIZES := {
@@ -21,7 +18,6 @@ const CREW_SIZES := {
 	"ballast": Vector3(1.1, 1.2, 1.1),
 }
 const TAG_OVER_M: float = 0.35  ## Pim's and Ballast's names, over their heads. [PLACEHOLDER]
-const CREW_FILES := { "ondine": "quill_ondine", "pim": "quill_pim", "ballast": "quill_ballast" }
 const HULL := Color("#f1e3c4")
 const HULL_SHADE := Color("#cdb891")
 const SAGE := Color("#8fa77a")
@@ -46,6 +42,8 @@ var ondine: NpcFigure
 var _ondine_piece: Node3D
 var _look_left_s: float = 0.0
 var _look_at: Variant = null
+var _crew: Array[Dictionary] = []  # The modelled bodies of Pim and Ballast: { upper, head, hip }.
+var _time: float = 0.0
 var _sign: Label3D
 var _site: Node3D  # Shown once the quest is asked for.
 var _settling: int = SETTLE_FRAMES
@@ -103,18 +101,16 @@ static func build() -> QuillShip:
 	root._solid(ship, SHIP_SIZE)
 	for who: String in SecondCase.CREW:
 		var figure: Node3D = _piece(root._site, who.capitalize(), SecondCase.spot(who), FACE_VIEW_DEG)
-		# The captain's own modelled body (CastArt) stands in for the older whole-figure model.
-		var model: Node3D = null if CastArt.has(who) else _model(figure, CREW_FILES[who], CAPTAIN_VOXEL_M if who == SecondCase.NPC else CREW_VOXEL_M)
 		if who == SecondCase.NPC:
 			# The captain is a full character: her name, her mood and her turn to whoever comes by.
 			root.ondine = NpcFigure.make(who)
 			root.ondine.name = "Figure"
 			figure.add_child(root.ondine)
 			root._ondine_piece = figure
-			if model != null and root.ondine._body != null:
-				root.ondine._body.visible = false
 		else:
-			if model == null:
+			if CastArt.has(who):
+				root._dress(figure, who)
+			else:
 				_plain_crew(figure, who)
 			var tag: NameTag = NameTag.make(who.capitalize())
 			tag.yields = true
@@ -215,6 +211,36 @@ static func _plain_ship(ship: Node3D) -> void:
 	_block(bent, Vector3(0.46, 0.12, 0.46), Vector3(-0.58, 0.7, 0), PAPER)
 
 
+## Pim's or Ballast's modelled body, on the joints CastArt asks for.
+func _dress(figure: Node3D, who: String) -> void:
+	var body: Node3D = _joint(figure, "Body")
+	var upper: Node3D = _joint(body, "Upper")
+	var head: Node3D = _joint(upper, "Head")
+	var arms: Array[Node3D] = []
+	var legs: Array[Node3D] = []
+	var hip: float = CastArt.build(who, body, upper, head, arms, legs)
+	for node: Node in body.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).visibility_range_end = LandmarkDressing.RANGE_M
+	_crew.append({"upper": upper, "head": head, "hip": hip})
+
+
+static func _joint(parent: Node3D, joint_name: String) -> Node3D:
+	var node := Node3D.new()
+	node.name = joint_name
+	parent.add_child(node)
+	return node
+
+
+## Breathing and blinking, as NpcFigure does it; each a little out of step with the other.
+func _live(delta: float) -> void:
+	_time += delta
+	for i: int in _crew.size():
+		var at: float = _time + i * 1.7
+		var lift: float = 0.0 if GameSettings.reduced_effects() else 0.012 * sin(at * 2.4)
+		_crew[i].upper.position.y = _crew[i].hip + lift
+		CastArt.blink(_crew[i].head, at)
+
+
 ## Plain shapes: a tall navy coat with two pencils, a small boy in a yellow bib, a round robot.
 static func _plain_crew(figure: Node3D, who: String) -> void:
 	var fallback := Node3D.new()
@@ -277,6 +303,7 @@ func _mood() -> void:
 func _process(delta: float) -> void:
 	if not _site.visible:
 		return
+	_live(delta)
 	_look_left_s -= delta
 	if _look_left_s <= 0.0:
 		if GameState.breakfast_stage == "told":

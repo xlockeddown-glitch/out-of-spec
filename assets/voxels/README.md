@@ -182,14 +182,11 @@ The Tubby Hopper, cute look only: the classic look draws `ShuttleModel.BOXES` in
 
 ## The Quills (slice 408)
 
-The lost family at the landing spot 40 m east of the colony datum, cute look only: the classic look and a missing file get the plain shapes built in `QuillShip`. All four are smooth meshes, not voxels, written straight to `assets/voxels_cute/` by `python tools/voxgen/cute408_quills.py`. Each origin is on the ground under the middle and each front faces −Z.
+The lost family at the landing spot 40 m east of the colony datum, cute look only: the classic look and a missing file get the plain shapes built in `QuillShip`. The ship is a smooth mesh, not voxels, written straight to `assets/voxels_cute/` by `python tools/voxgen/cute408_quills.py`. Its origin is on the ground under the middle and its front faces −Z. The crew are `cast_ondine.glb`, `cast_pim.glb` and `cast_ballast.glb`, below.
 
 | File | What | Notes |
 |---|---|---|
 | `quill_ship.glb` | The Quills' ship: a cream pod with a glass dome, sage fins and three legs | Unit 0.1 m. The hull leans 7° over the front right leg, which is bent at a bandaged knee. The bent leg stays bent. |
-| `quill_ondine.glb` | Captain Ondine Quill, with a pencil behind each ear and a chart in her hand | Unit 0.056 m (`QuillShip.CAPTAIN_VOXEL_M`), so she stands taller than the others. Her name and mood come from her `NpcFigure`, whose body is hidden while this model shows. |
-| `quill_pim.glb` | Pim, 11, with his map and a crayon | Unit 0.05 m. |
-| `quill_ballast.glb` | Ballast, the round robot that keeps the ship's clock | Unit 0.05 m. Its eyes are pale sky blue, not the relay's teal. |
 
 ## The star scope (slice 453)
 
@@ -287,9 +284,22 @@ People from the farm as modelled bodies for the cute look, in `assets/voxels_cut
 | `cast_tibby.glb` | Dr. Tibby: riveted goggles, a wild knot of hair, a knitted collar, one sleeve still smoking | Built by `tools/voxgen/cast465_tibby.py`. The cup is `arm_l__Teacup` and stands at the grip, so the figure can keep it level. |
 | `cast_rill.glb` | Rick: a head of tight curls, a yellow toggle coat with a hood, wellies, a clipboard | Built by `tools/voxgen/cast465_rill.py`. The coil over the shoulder is `torso__HoseCoil`; the figure keeps one hand on it and the clipboard against the chest. |
 | `cast_nana.glb` | Nana Bea in the cute look: hand-knitted cardigan, goggles in a silver bun | Built by `tools/voxgen/cast465_nana.py`. Her needles and the scarf are one hidden part, `torso__Knitting`, shown by `knit()` |
+| `cast_aggie.glb` | Aggie Tolliver in the cute look: mustard overalls with the B, fists on her hips, one eyebrow up | Built by `tools/voxgen/cast474_aggie.py` on `cast474_kit.py`. The braid is `head__SideBraid`, the letter `torso__PocketB`. Trousers are one form cut at the hip, so her legs lean instead of sliding (`CAMP_LEANERS`) |
+| `cast_bertram.glb` | Bertram Ngo in the cute look: a long apron, a red neckerchief, hands wringing, worried brows | Built by `tools/voxgen/cast474_bertram.py` on `cast474_kit.py`. The tall hat is `head__CooksHat` |
+| `cast_juniper.glb` | Juniper Sato in the cute look: a black bob, an open smile, one arm up and pointing | Built by `tools/voxgen/cast474_juniper.py` on `cast474_kit.py`. The hand that points is `arm_l__PointingHand`; the figure lowers that arm to rest and to walk |
+| `cast_wendell.glb` | Wendell Pryce in the cute look: white hair swept back, round brass glasses, a brass ruler and a stack of cards | Built by `tools/voxgen/cast474_wendell.py` on `cast474_kit.py`. The ruler stands out to his side, clear of the B on his pocket |
+| `cast_philippa.glb` | Philippa in the cute look: three silver rolls with a red pencil through them, a plum dress, a fringed rose shawl held shut | Built by `tools/voxgen/cast474_philippa.py` on `cast474_kit.py` |
+| `cast_chet.glb` | Chet in the cute look: a great ginger swoop of hair, a moustache, an open neon vest with silver bands, one hand on his hip and a thumb up | Built by `tools/voxgen/cast474_chet.py` on `cast474_kit.py` |
 | `cast_bunting.glb` | Bunting Okafor-Lund in the cute look: patched top hat, striped waistcoat, brass speaking horn | Built by `tools/voxgen/cast465_bunting.py`. She holds the horn in `arm_r`, the hand the game puts it in, so she is the mirror of her picture |
+| `cast_pim.glb` | Pim Quill, 11: a mop of curls, patched yellow overalls, his map of everything (lunch included) and a red crayon | Built by `tools/voxgen/cast493_pim.py`; 29,863 triangles in 23 surfaces. The map is `arm_l__Map`, the crayon `arm_r__Crayon`. `QuillShip` makes him breathe and blink. |
+| `cast_ballast.glb` | Ballast, the Quills' egg-shaped robot: riveted shell, a worried face behind glass, two brass weights, a spirit level that is off | Built by `tools/voxgen/cast493_ballast.py`; 29,830 triangles in 18 surfaces. Its brows and mouth are the `head` part, its eyes blink. The folded paper under the left boot is meant. |
 | `cast_fizz.glb` | Fizz of Hullabaloo in the cute look (slice 433): ginger quiff, checked jacket, bow tie, catalogue apron | Built by `tools/voxgen/cast433_fizz.py` with `cast464_kit.py`; 29,928 triangles in 49 surfaces. The box on his palm is `arm_r__StarredBox`. |
 | `cast_otto.glb` | Otto of Hullabaloo in the cute look (slice 433): silver bun, round glasses, lab coat, notebook | Built by `tools/voxgen/cast433_otto.py` with `cast464_kit.py`; 29,952 triangles in 43 surfaces. The thermometer in her hand is `arm_r__Thermometer`. |
+| `cast_ferro.glb` | Ferro of the Groundfall camp: red overalls, a laugh, a spanner, everybody's washing on his back | Built by `tools/voxgen/cast466_ferro.py`, on `cast466_kit.py`. The sack is `torso__LaundryBag`, the spanner `arm_l__Spanner`. |
+| `cast_tamsin.glb` | Tamsin of the Groundfall camp: a head of twisted locks, a yellow jacket, a clipboard hugged to her chest | Built by `tools/voxgen/cast466_tamsin.py`. The board is `torso__Clipboard`; her arms are folded over it, so the figure leaves them still. |
+| `cast_posy.glb` | Posy of the Groundfall ring, modelled: floppy canvas hat (`SunHat`), chestnut waves and braid (`SideBraid`), and one seedling in a glass jar in both hands (`SeedlingJar`). | Built by `tools/voxgen/cast466_posy.py`. |
+| `cast_dov.glb` | Dov of the Groundfall ring, modelled: all legs, hair by the wind, a navy suit under tan straps, arms folded (`FoldedArms`, both sleeves and hands). | Built by `tools/voxgen/cast466_dov.py`. |
+| `cast_quade.glb` | Steward Hesper Quade, modelled: a slate coat with two rows of brass buttons, gold cuffs and shoulder boards, short grey hair, a peaked cap (`StewardCap`). | Built by `tools/voxgen/cast466_quade.py`. |
 
 ## Upgrade visuals
 
