@@ -74,3 +74,16 @@ func test_they_blink() -> String:
 		figure.free()
 	CuteLook._forced = look
 	return problem
+
+
+## At her ship she used to wear another model over a hidden body.
+func test_the_captain_wears_her_own_body_at_the_ship() -> String:
+	var look: int = CuteLook._forced
+	CuteLook._forced = 1
+	var ship := QuillShip.build()
+	var own: Node3D = ship.ondine.find_child("Torso", true, false)
+	var shown: bool = own != null and ship.ondine._body.visible
+	var other: Node = ship.ondine.get_parent().get_node_or_null("Model")
+	ship.free()
+	CuteLook._forced = look
+	return "" if shown and other == null else "The captain at the ship should show her modelled body and nothing else."
