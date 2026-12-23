@@ -1200,280 +1200,60 @@
       "rewards": { "credits": 150, "lab_xp": 10, "phone": "npcs/masa/quests/masa_gray_frequency_done" }
     },
     {
-      "id": "free_trip",
-      "kind": "story",
-      "giver": "bunting",
-      "title": "Free Trip, Terms Apply",
-      "scope": "farm",
+      "id": "free_trip", "kind": "story", "giver": "bunting", "title": "Free Trip, Terms Apply", "scope": "farm",
       "gates": {},
       "queue": true,
-      "offer": {
-        "when": "state_is",
-        "state": "hullabaloo_stage",
-        "is": [
-          "offered",
-          "landed",
-          "met_bunting",
-          "met_otto",
-          "sampled",
-          "read_two",
-          "solved",
-          "told_fizz",
-          "three_boxes",
-          "scale_done",
-          "clock_done",
-          "gray_done",
-          "shelved"
-        ]
-      },
+      "offer": {"when": "state_is", "state": "hullabaloo_stage", "is": ["offered", "landed", "met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"]},
       "offer_line": "[PLACEHOLDER] THE PROVE-IT BENCH AWAITS!",
       "steps": [
-        {
-          "id": "landed",
-          "text": "[PLACEHOLDER] Fly to Hullabaloo from the shuttle pad. The window opens at 09:00.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "landed",
-            "met_bunting",
-            "met_otto",
-            "sampled",
-            "read_two",
-            "solved",
-            "told_fizz",
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "met_bunting",
-          "text": "[PLACEHOLDER] Talk to Bunting in Ta-Dah.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "met_bunting",
-            "met_otto",
-            "sampled",
-            "read_two",
-            "solved",
-            "told_fizz",
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "met_otto",
-          "text": "[PLACEHOLDER] Talk to Otto at the Prove-It Bench.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "met_otto",
-            "sampled",
-            "read_two",
-            "solved",
-            "told_fizz",
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        }
+        { "id": "offered", "text": "[PLACEHOLDER] Check the phone for Bunting’s leaflet and its free trip voucher.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["offered", "landed", "met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "landed", "text": "[PLACEHOLDER] Fly to Hullabaloo from the shuttle pad. The window opens at 09:00.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["landed", "met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "met_bunting", "text": "[PLACEHOLDER] Talk to Bunting in Ta-Dah.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["met_bunting", "met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "met_otto", "text": "[PLACEHOLDER] Talk to Otto at the Prove-It Bench.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] }
       ],
-      "rewards": {
-        "credits": 0,
-        "lab_xp": 60,
-        "phone": "[PLACEHOLDER] WELCOME TO THE BENCH!"
-      }
+      "rewards": {"credits": 0, "lab_xp": 60, "phone": "[PLACEHOLDER] WELCOME TO THE BENCH!"}
     },
     {
-      "id": "as_advertised",
-      "kind": "story",
-      "giver": "fizz",
-      "title": "As Advertised",
-      "scope": "farm",
-      "gates": {
-        "quest_done": "free_trip"
-      },
+      "id": "as_advertised", "kind": "story", "giver": "fizz", "title": "As Advertised", "scope": "farm",
+      "gates": {"quest_done": "free_trip"},
       "queue": true,
-      "offer": {
-        "when": "state_is",
-        "state": "hullabaloo_stage",
-        "is": [
-          "met_otto",
-          "sampled",
-          "read_two",
-          "solved",
-          "told_fizz",
-          "three_boxes",
-          "scale_done",
-          "clock_done",
-          "gray_done",
-          "shelved"
-        ]
-      },
+      "offer": {"when": "state_is", "state": "hullabaloo_stage", "is": ["met_otto", "sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"]},
       "offer_line": "[PLACEHOLDER] Come see my free sample!",
       "steps": [
-        {
-          "id": "sampled",
-          "text": "[PLACEHOLDER] Talk to Fizz for the free Whisperer thermometer.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "sampled",
-            "read_two",
-            "solved",
-            "told_fizz",
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "read_two",
-          "text": "[PLACEHOLDER] Put the Whisperer in both reference baths at the Prove-It Bench.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "read_two",
-            "solved",
-            "told_fizz",
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "solved",
-          "text": "[PLACEHOLDER] Enter the corrected third-bath reading at the bench.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "solved",
-            "told_fizz",
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "told_fizz",
-          "text": "[PLACEHOLDER] Tell Fizz what the thermometer did.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "told_fizz",
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        }
+        { "id": "sampled", "text": "[PLACEHOLDER] Talk to Fizz for the free Whisperer thermometer.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["sampled", "read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "read_two", "text": "[PLACEHOLDER] Put the Whisperer in both reference baths at the Prove-It Bench.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["read_two", "solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "solved", "text": "[PLACEHOLDER] Enter the corrected third-bath reading at the bench.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["solved", "told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "told_fizz", "text": "[PLACEHOLDER] Tell Fizz what the thermometer did.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] }
       ],
-      "rewards": {
-        "credits": 0,
-        "lab_xp": 60,
-        "phone": "[PLACEHOLDER] A feature I had not described!"
-      }
+      "rewards": {"credits": 0, "lab_xp": 60, "phone": "[PLACEHOLDER] A feature I had not described!"}
     },
     {
-      "id": "four_decimals",
-      "kind": "story",
-      "giver": "otto",
-      "title": "Four Decimals, None of Them True",
-      "scope": "farm",
-      "gates": {
-        "quest_done": "as_advertised"
-      },
+      "id": "four_decimals", "kind": "story", "giver": "otto", "title": "Four Decimals, None of Them True", "scope": "farm",
+      "gates": {"quest_done": "as_advertised"},
       "queue": true,
-      "offer": {
-        "when": "state_is",
-        "state": "hullabaloo_stage",
-        "is": [
-          "told_fizz",
-          "three_boxes",
-          "scale_done",
-          "clock_done",
-          "gray_done",
-          "shelved"
-        ]
-      },
+      "offer": {"when": "state_is", "state": "hullabaloo_stage", "is": ["told_fizz", "three_boxes", "scale_done", "clock_done", "gray_done", "shelved"]},
       "offer_line": "[PLACEHOLDER] Three boxes. Open the gray one last.",
       "steps": [
-        {
-          "id": "three_boxes",
-          "text": "[PLACEHOLDER] Talk to Otto for three boxes.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "three_boxes",
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "scale_done",
-          "text": "[PLACEHOLDER] Test the scale at the Prove-It Bench. You can test the clock first.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "scale_done",
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "clock_done",
-          "text": "[PLACEHOLDER] Test the clock against relay time at the Prove-It Bench.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "clock_done",
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "gray_done",
-          "text": "[PLACEHOLDER] Open the gray box and test its thermometer at the bench.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "gray_done",
-            "shelved"
-          ]
-        },
-        {
-          "id": "shelved",
-          "text": "[PLACEHOLDER] Pin the Truth Stamp on the Brag Shelf.",
-          "check": "state_is",
-          "state": "hullabaloo_stage",
-          "is": [
-            "shelved"
-          ]
-        }
+        { "id": "three_boxes", "text": "[PLACEHOLDER] Talk to Otto for three boxes.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["three_boxes", "scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "scale_done", "text": "[PLACEHOLDER] Test the scale at the Prove-It Bench. You can test the clock first.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["scale_done", "clock_done", "gray_done", "shelved"] },
+        { "id": "clock_done", "text": "[PLACEHOLDER] Test the clock against relay time at the Prove-It Bench.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["clock_done", "gray_done", "shelved"] },
+        { "id": "gray_done", "text": "[PLACEHOLDER] Open the gray box and test its thermometer at the bench.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["gray_done", "shelved"] },
+        { "id": "shelved", "text": "[PLACEHOLDER] Pin the Truth Stamp on the Brag Shelf.",
+          "check": "state_is", "state": "hullabaloo_stage", "is": ["shelved"] }
       ],
-      "rewards": {
-        "credits": 0,
-        "lab_xp": 80,
-        "phone": "[PLACEHOLDER] A good claim is one you can check."
-      }
+      "rewards": {"credits": 0, "lab_xp": 80, "phone": "[PLACEHOLDER] A good claim is one you can check."}
     },
     {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
