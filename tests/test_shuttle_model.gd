@@ -862,3 +862,228 @@ func test_the_farm_shuttle_makes_way_and_flies_the_others() -> String:
 	_cleanup()
 	_settings_back(was)
 	return "\n".join(problems)
+
+
+# --- The real model: its shape, its hinges and its weight (slice 498) ---
+
+const MOST_TRIANGLES: int = 60000
+const MOST_SURFACES: int = 60
+const MOST_BYTES: int = 2500000
+## The clear middle of the way in, and how far in it must be clear: x, y (the door stands at +z).
+const WAY_IN := Rect2(-0.4, 1.35, 2.0, 1.4)
+const WAY_IN_TO_Z: float = 1.8
+## The cells the ship is filled into to see what hangs together: parts nearer than this touch.
+const CELL_M: float = 0.08
+## How far past the ship's boxes a part may stand at a walker's height: a walker's own half
+## width, and the belly's curve, which the boxes never quite covered.
+const PAST_BOX_M: float = 0.55
+const HEAD_M: float = 1.45
+
+
+## The real ship in the cute look, with the time in the test's hands.
+func _real_ship() -> ShuttleModel:
+	var holder: Node3D = _keep(Node3D.new())
+	var ship: ShuttleModel = Look.with_look(true, func() -> ShuttleModel:
+		return ShuttleModel.add(holder, Vector3.ZERO, Color.WHITE, Color.GRAY))
+	ship.set_process(false)
+	return ship
+
+
+func _real_part(ship: ShuttleModel, part: String) -> MeshInstance3D:
+	return ship.flyer.find_child(part, true, false) as MeshInstance3D
+
+
+## Each corner of each triangle of `part` as it stands now, in the ship's frame.
+func _corners(ship: ShuttleModel, part: String) -> PackedVector3Array:
+	var node: MeshInstance3D = _real_part(ship, part)
+	return (ship.flyer.global_transform.affine_inverse() * node.global_transform) * node.mesh.get_faces()
+
+
+func _bounds(points: PackedVector3Array) -> AABB:
+	var box := AABB(points[0], Vector3.ZERO)
+	for point: Vector3 in points:
+		box = box.expand(point)
+	return box
+
+
+func _names(ship: ShuttleModel) -> Array[String]:
+	var names: Array[String] = []
+	for node: Node in ship.flyer.find_children("*", "MeshInstance3D", true, false):
+		if _real_part(ship, node.name) == node and not node.name.begins_with("@") and not node.name.begins_with("emit_flame"):
+			names.append(String(node.name))
+	return names
+
+
+func _pose(ship: ShuttleModel, door: float, burn: float, height_m: float, clock_s: float = 0.0) -> void:
+	ship._door = door
+	ship._burn = burn
+	ship._height_m = height_m
+	ship._clock_s = clock_s
+	ship._pose()
+
+
+func test_the_model_is_light_enough_to_draw() -> String:
+	var problems: Array[String] = []
+	var model: Node3D = Look.with_look(true, func() -> Node3D: return ShuttleModel.cute(ShuttleModel.CUTE_SHIP))
+	var triangles: int = 0
+	var surfaces: int = 0
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		triangles += mesh.get_faces().size() / 3
+		surfaces += mesh.get_surface_count()
+	model.free()
+	if triangles > MOST_TRIANGLES or triangles < 1000:
+		problems.append("%d triangles, at most %d." % [triangles, MOST_TRIANGLES])
+	if surfaces > MOST_SURFACES:
+		problems.append("%d surfaces to draw, at most %d." % [surfaces, MOST_SURFACES])
+	var bytes: int = FileAccess.get_file_as_bytes(ShuttleModel.CUTE_SHIP).size()
+	if bytes > MOST_BYTES:
+		problems.append("The file is %d bytes, at most %d." % [bytes, MOST_BYTES])
+	return "\n".join(problems)
+
+
+## A part turned about a point that is not its own hinge swings away from where it is held.
+func test_each_part_of_the_model_moves_about_its_own_hinge() -> String:
+	var was: String = GameSettings.path
+	_reduced(false)
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _real_ship()
+	_pose(ship, 0.0, 0.0, 0.0)
+	var parked: Dictionary[String, AABB] = {}
+	for part: String in ["door", "legs", "bubble", "pod_a", "pod_b", "emit_thruster_a", "emit_thruster_b", "lid_a", "lid_b", "emit_vial"]:
+		parked[part] = _bounds(_corners(ship, part))
+	var door: AABB = parked["door"]
+	if absf(door.position.y - ShuttleModel.DOOR_HINGE.y) > 0.15 or absf(door.end.y - ShuttleModel.DOOR_HINGE.y - ShuttleModel.DOOR_LENGTH_M) > 0.2:
+		problems.append("The shut door does not stand on its hinge: %s" % door)
+	if absf(parked["legs"].position.y) > 0.03:
+		problems.append("The parked feet are %.2f m off the pad." % parked["legs"].position.y)
+	for rest_m: float in [ShuttleModel.DOOR_REST_HUB_M, ShuttleModel.DOOR_REST_FARM_M]:
+		ship.door_rest_m = rest_m
+		_pose(ship, 1.0, 0.0, 0.0)
+		var open: AABB = _bounds(_corners(ship, "door"))
+		if open.position.y < -0.03 or open.position.y > rest_m + 0.05 or open.end.z < ShuttleModel.DOOR_HINGE.z + 1.7:
+			problems.append("The open door lies from %.2f up, out to %.2f." % [open.position.y, open.end.z])
+		if open.position.z > ShuttleModel.DOOR_HINGE.z + 0.2:
+			problems.append("The open door has come off its hinge.")
+	_pose(ship, 0.0, 1.0, ShuttleModel.LEG_TUCK_BY_M, 0.2)
+	for side: String in ShuttleModel.PODS:
+		var pod: AABB = _bounds(_corners(ship, "pod" + side))
+		if pod.get_center().distance_to(parked["pod" + side].get_center()) > 0.3:
+			problems.append("pod%s swings away from where it is held." % side)
+		var fan: AABB = _bounds(_corners(ship, "emit_thruster" + side))
+		if fan.get_center().y > pod.get_center().y - 0.3 or not pod.grow(0.1).encloses(fan):
+			problems.append("The fan of pod%s is not in its foot in flight." % side)
+		var lamp: Vector3 = ShuttleModel.LID_AT[side]
+		var reach: Array[float] = []
+		for lid: Vector3 in _corners(ship, "lid" + side):
+			reach.append(lid.distance_to(lamp))
+		if reach.min() < 0.2 or reach.max() > 0.5:
+			problems.append("lid%s does not turn about its lamp: %.2f to %.2f m from it." % [side, reach.min(), reach.max()])
+		if _bounds(_corners(ship, "lid" + side)).is_equal_approx(parked["lid" + side]):
+			problems.append("lid%s does not move." % side)
+	if not is_equal_approx(_bounds(_corners(ship, "legs")).position.y, parked["legs"].position.y + ShuttleModel.LEG_TUCK_M):
+		problems.append("The legs do not tuck.")
+	for clock_s: float in [PI / 14.0, 3.0 * PI / 14.0]:
+		_pose(ship, 0.0, 1.0, 5.0, clock_s)
+		var bubble: AABB = _bounds(_corners(ship, "bubble"))
+		if bubble.position.x < parked["emit_vial"].position.x or bubble.end.x > parked["emit_vial"].end.x:
+			problems.append("The bubble leaves its vial.")
+		if bubble.is_equal_approx(parked["bubble"]):
+			problems.append("The bubble does not slide.")
+	_cleanup()
+	_settings_back(was)
+	return "\n".join(problems)
+
+
+## Whether a straight line from outside, at `at` on the door side, comes in as far as `to_z`.
+func _is_clear(faces: PackedVector3Array, at: Vector2, to_z: float) -> bool:
+	var from := Vector3(at.x, at.y, 6.0)
+	var to := Vector3(at.x, at.y, to_z)
+	for i: int in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return false
+	return true
+
+
+func test_the_door_shuts_the_way_in_and_leaves_it_clear() -> String:
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _real_ship()
+	for door: float in [0.0, 1.0]:
+		_pose(ship, door, 0.0, 0.0)
+		var faces := PackedVector3Array()
+		for part: String in _names(ship):
+			faces.append_array(_corners(ship, part))
+		for x: int in 5:
+			for y: int in 4:
+				var at: Vector2 = WAY_IN.position + WAY_IN.size * Vector2(x / 4.0, y / 3.0)
+				if _is_clear(faces, at, WAY_IN_TO_Z) != (door == 1.0):
+					problems.append("Door %d: the way in is %s at %s." % [door, "stopped" if door == 1.0 else "open", at])
+	_cleanup()
+	return "\n".join(problems)
+
+
+## The cells of CELL_M that the triangles pass through.
+func _fill(cells: Dictionary[Vector3i, String], faces: PackedVector3Array, part: String) -> void:
+	for i: int in range(0, faces.size(), 3):
+		var a: Vector3 = faces[i]
+		var ab: Vector3 = faces[i + 1] - a
+		var ac: Vector3 = faces[i + 2] - a
+		var steps: int = maxi(1, ceili(maxf(ab.length(), maxf(ac.length(), (ab - ac).length())) / CELL_M))
+		for u: int in steps + 1:
+			for v: int in steps + 1 - u:
+				var at: Vector3 = (a + ab * u / steps + ac * v / steps) / CELL_M
+				var cell := Vector3i(at.floor())
+				if not cells.has(cell):
+					cells[cell] = part
+
+
+## Parked, the whole ship hangs together in one piece, and its hat sits on it. Without the
+## hat first: that touches so much that it would hold up a loose part.
+func test_no_part_of_the_model_floats_free() -> String:
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _real_ship()
+	for state: String in ["shut", "open", "with its hat"]:
+		if state == "with its hat":
+			ship.suit(MoonLook.PHOBOS_PAD)
+		_pose(ship, float(state == "open"), 0.0, 0.0)
+		var cells: Dictionary[Vector3i, String] = {}
+		for part: String in _names(ship):
+			_fill(cells, _corners(ship, part), part)
+		var pieces: Array[String] = []
+		while not cells.is_empty():
+			var first: Vector3i = cells.keys()[0]
+			var size: int = 0
+			var part: String = cells[first]
+			var next: Array[Vector3i] = [first]
+			cells.erase(first)
+			while not next.is_empty():
+				var cell: Vector3i = next.pop_back()
+				size += 1
+				for n: int in 27:
+					var near: Vector3i = cell + Vector3i(n % 3 - 1, n / 3 % 3 - 1, n / 9 - 1)
+					if cells.erase(near):
+						next.append(near)
+			pieces.append("%s near %s (%d cells)" % [part, Vector3(first) * CELL_M, size])
+		if pieces.size() != 1:
+			problems.append("The ship %s: %d pieces: %s" % [state, pieces.size(), pieces])
+	_cleanup()
+	return "\n".join(problems)
+
+
+## What stands at a walker's height is inside the ship's boxes, or as good as.
+func test_nobody_walks_into_the_parked_ship() -> String:
+	var problems: Array[String] = []
+	var ship: ShuttleModel = _real_ship()
+	_pose(ship, 0.0, 0.0, 0.0)
+	var boxes: Array[AABB] = []
+	for body: Node in ship.find_children("*", "StaticBody3D", true, false):
+		var shape: CollisionShape3D = body.get_child(0) as CollisionShape3D
+		var size: Vector3 = (shape.shape as BoxShape3D).size
+		boxes.append(AABB((body as Node3D).position - size / 2.0, size).grow(PAST_BOX_M))
+	for part: String in _names(ship):
+		for at: Vector3 in _corners(ship, part):
+			if at.y < HEAD_M and not boxes.any(func(box: AABB) -> bool: return box.has_point(at)):
+				problems.append("%s sticks out at %s." % [part, at])
+				break
+	_cleanup()
+	return "\n".join(problems)
