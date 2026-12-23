@@ -279,7 +279,7 @@ static func reward_text(kind: String, vein: int = -1) -> String:
 	if pay.has("crystal_ore"):
 		parts.append("%d crystal ore" % int(pay["crystal_ore"]))
 	if pay.has("credits"):
-		parts.append("%d credits" % int(pay["credits"]))
+		parts.append("%s CR" % SP811.integer(int(pay["credits"])))
 	var what: String = NAMES.get(kind, kind)
 	if kind == "mineral" and vein >= 0 and vein < VEIN_NAMES.size():
 		what = "a sample from a %s vein" % VEIN_NAMES[vein]

@@ -510,7 +510,7 @@ static func deliver(farm: Node, dest: String, liters: int, who: String) -> Dicti
 	RiverPump._changed(farm, before)
 	if dest == "farm":
 		return reply(farm, true, line("sent") % _n(take, 0))
-	return reply(farm, true, line("sold") % [_n(take, 0), str(credits)])
+	return reply(farm, true, line("sold") % [_n(take, 0), SP811.integer(credits)])
 
 
 ## Host only, at day start, after RiverPump.wake(). A running plant makes the day's water and then

@@ -227,7 +227,7 @@ static func reward_text(kind: String, band: int = -1, depth: int = 1) -> String:
 	if pay.has("crystal_ore"):
 		parts.append("%d crystal ore" % int(pay["crystal_ore"]))
 	if pay.has("credits"):
-		parts.append("%d credits" % int(pay["credits"]))
+		parts.append("%s CR" % SP811.integer(int(pay["credits"])))
 	var what: String = NAMES.get(kind, kind)
 	if kind == "sediment" and band >= 0 and band < BAND_NAMES.size():
 		what = "a layered core from the %s band" % BAND_NAMES[band]

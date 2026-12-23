@@ -668,7 +668,7 @@ static func lift_cost(depth: int) -> Vector2i:
 
 static func repair_cost_text(depth: int = LIFT_EVERY) -> String:
 	var cost: Vector2i = lift_cost(depth)
-	return "The repair costs %d credits and %d crystal ore." % [cost.x, cost.y]
+	return "The repair costs %s CR and %d crystal ore." % [SP811.integer(cost.x), cost.y]
 
 
 ## True if `depth` is one of the deep ones, behind the gate.
@@ -830,7 +830,7 @@ static func reward_text(kind: String, depth: int = 0) -> String:
 	if pay.has("crystal_ore"):
 		parts.append("%d crystal ore" % int(pay["crystal_ore"]))
 	if pay.has("credits"):
-		parts.append("%d credits" % int(pay["credits"]))
+		parts.append("%s CR" % SP811.integer(int(pay["credits"])))
 	return "Took %s: %s." % [NAMES.get(kind, kind), " and ".join(parts)]
 
 

@@ -511,7 +511,7 @@ func _tank_page(view: Dictionary) -> void:
 	_button(row, "liters_down", line("ui_minus"), _step_liters.bind(-1), _liters <= LITERS_STEP, line("ui_liters_end"))
 	_button(row, "liters_up", line("ui_plus"), _step_liters.bind(1), _liters >= cap, line("ui_liters_end"))
 	var price: float = float(view.get("price_cr_per_l", 0.0))
-	_text(right, line("ui_price") % [SP811.number(price, 1), str(floori(_liters * price)), str(_liters)], SMALL)
+	_text(right, line("ui_price") % [SP811.number(price, 1), SP811.integer(floori(_liters * price)), str(_liters)], SMALL)
 	_text(right, line("ui_farm_room") % SP811.number(float(view.get("farm_room_l", 0.0)), 0), SMALL)
 	var running: bool = bool(view.get("running", false))
 	var farm_why: String = line("cistern_full") if running else line("not_running")

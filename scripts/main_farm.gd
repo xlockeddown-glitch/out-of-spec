@@ -3388,7 +3388,7 @@ func _try_buy_studs() -> void:
 	var problem: String = IceSlick.studs_problem(GameState.has_ice_studs, GameState.credits)
 	if problem.is_empty() and _armed_standard != STUDS_OFFER_ID:
 		_armed_standard = STUDS_OFFER_ID
-		_bram_line = "Ice studs are %d credits. Press again to buy them." % IceSlick.STUD_COST_CREDITS
+		_bram_line = "Ice studs are %s CR. Press again to buy them." % SP811.integer(IceSlick.STUD_COST_CREDITS)
 		_refresh_bram()
 		return
 	_armed_standard = ""

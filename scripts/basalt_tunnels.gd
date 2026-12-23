@@ -828,7 +828,7 @@ func _tell_camp() -> void:
 	elif GameState.camp_supplies > 0:
 		_hud.push_log("CAMP: press %s to sleep the night here (%d of supplies held)." % [Controls.prompt(&"interact"), GameState.camp_supplies])
 	else:
-		_hud.push_log("CAMP: press %s to buy a night's supplies (%d credits)." % [Controls.prompt(&"interact"), Camp.SUPPLY_COST_CREDITS])
+		_hud.push_log("CAMP: press %s to buy a night's supplies (%s CR)." % [Controls.prompt(&"interact"), SP811.integer(Camp.SUPPLY_COST_CREDITS)])
 
 
 func _use_hub(target: Dictionary) -> void:
@@ -1057,7 +1057,7 @@ func _use_camp() -> void:
 	elif problem != "":
 		_hud.push_log("CAMP: " + problem)
 	elif buying:
-		_hud.push_log("CAMP: the farm bought a night's supplies for %d credits." % Camp.SUPPLY_COST_CREDITS)
+		_hud.push_log("CAMP: the farm bought a night's supplies for %s CR." % SP811.integer(Camp.SUPPLY_COST_CREDITS))
 	else:
 		_hud.push_log("CAMP: you turn in for the night.")
 

@@ -209,7 +209,7 @@ static func reward_credits(kind: String, dusty: bool = false) -> int:
 static func taken_text(kind: String, pay: int, note: int) -> String:
 	var line: String = "Took %s." % str(PhobosDepth.NAMES.get(kind, kind))
 	if pay == reward_credits(kind, false):
-		line = "Took %s: %d credits." % [str(PhobosDepth.NAMES.get(kind, kind)), pay]
+		line = "Took %s: %s CR." % [str(PhobosDepth.NAMES.get(kind, kind)), SP811.integer(pay)]
 	elif pay == reward_credits(kind, true):
-		line = "Took %s: %d credits (dusty, %d %% cut)." % [str(PhobosDepth.NAMES.get(kind, kind)), pay, PhobosDepth.DUST_CUT_PCT]
+		line = "Took %s: %s CR (dusty, %d %% cut)." % [str(PhobosDepth.NAMES.get(kind, kind)), SP811.integer(pay), PhobosDepth.DUST_CUT_PCT]
 	return line if note < 0 or note >= NOTES.size() else NOTE_TEXT % [line, NOTES[note]]

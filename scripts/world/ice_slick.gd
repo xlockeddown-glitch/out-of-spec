@@ -133,13 +133,13 @@ static func studs_problem(has: bool, credits: int) -> String:
 	if has:
 		return "The rover already has studs."
 	if credits < STUD_COST_CREDITS:
-		return "Studs cost %d credits; the farm has %d." % [STUD_COST_CREDITS, credits]
+		return "Studs cost %s CR; the farm has %s." % [SP811.integer(STUD_COST_CREDITS), SP811.integer(credits)]
 	return ""
 
 
 ## Bram's offer line for the bay.
 static func studs_offer_text() -> String:
-	return "%s: %d credits" % [STUDS_PRICE_TEXT, STUD_COST_CREDITS]
+	return "%s: %s CR" % [STUDS_PRICE_TEXT, SP811.integer(STUD_COST_CREDITS)]
 
 
 # --- The white-out --------------------------------------------------------------

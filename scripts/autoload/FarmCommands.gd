@@ -256,7 +256,7 @@ func nothing_sold_text(local_reason: String, player_id: String) -> String:
 	if _no_answer.get(&"sell_harvest_to_lin", false):
 		return NO_ANSWER_SALE_TEXT
 	var pays: int = GameState.lin_pays({ "crop_id": "dust_turnip", "in_spec": true }, player_id)
-	return "No sale confirmed. Lin pays %d CR for a Dust Turnip (in spec)." % pays
+	return "No sale confirmed. Lin pays %s CR for a Dust Turnip (in spec)." % SP811.integer(pays)
 
 
 ## Clears the command wait flag when a caller gives up on a reply (e.g. airlock
