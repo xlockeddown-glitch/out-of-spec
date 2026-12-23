@@ -388,6 +388,175 @@ func test_a_change_downward_and_a_view_freed() -> String:
 		return "")
 
 
+## Live PuckerLake driven by pucker_do alone: never calls emit or set_stage.
+func test_do_job_drives_live_lake_stages_and_drum() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		var me: String = GameState.local_player_id
+		GameState.pucker_state = {"mark": "why", "day": 1}
+		GameState.quest_state["the_stone_that_quit"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		GameState.quest_state["how_much_lake"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		var view := lake.view as PuckerLook.View
+		CoopWalkers.stand(me, PuckerLook.on_ground(PuckerLook.DRUM_AT + Vector2(0.0, PuckerCase.PAN_CLEAR_M + 0.5)))
+		if GameState.pucker_do("drum", "", me) != "":
+			return "drum job was refused."
+		var drum: PuckerProps = null
+		for prop: PuckerProps in _props(view._stage_root):
+			if prop.id == "drum":
+				drum = prop
+		if drum == null or not drum.running:
+			return "the drum should stand and turn at mark drum."
+		GameClock.elapsed_days += 1.0
+		if GameState.pucker_do("weigh", "", me) != "":
+			return "weigh at drum was refused."
+		if view.current_stage != 3:
+			return "last weigh left stage at %d, not 3." % view.current_stage
+		GameState.pucker_state = {"mark": "drops", "day": GameClock.get_day_index()}
+		CoopWalkers.stand(me, PuckerLook.on_ground(PuckerCase.ODILE_AT))
+		if GameState.pucker_do("volume", "339", me) != "":
+			return "volume 339 was refused."
+		if view.current_stage != 4 or view._volume_label.text != PuckerCase.volume_label():
+			return "volume 339 left stage %d, label '%s'." % [view.current_stage, view._volume_label.text]
+		return "")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+## The room a painted line takes up on its board.
+func _painted_on(label: Label3D) -> Rect2:
+	var size: Vector2 = ThemeDB.fallback_font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size) * label.pixel_size
+	return Rect2(Vector2(label.position.x, label.position.y) - size * 0.5, size)
+
+
+## What comes between two stages: the basket until the drum takes its place, the drum before stage 3
+## and the raft before stage 4, each standing at full size on a load.
+func test_things_between_the_stages() -> String:
+	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		for mark: String in PuckerCase.ORDER:
+			var idx: int = PuckerCase.ORDER.find(mark)
+			var has: Array = PuckerCase.features({"mark": mark, "day": 1})
+			var want: Dictionary = {
+				"basket": mark in ["q2", "basket", "why"], "drum": idx >= PuckerCase.ORDER.find("drum"), "raft": idx >= PuckerCase.ORDER.find("line"),
+			}
+			for id: String in want:
+				if has.count(id) != int(want[id]):
+					return "%s at '%s': %s." % [id, mark, has]
+		for row: Array in [["why", "basket"], ["drum", "drum"], ["line", "raft"], ["q4", "raft"]]:
+			GameState.pucker_state = {"mark": row[0], "day": 1}
+			var lake := PuckerLake.new()
+			root.add_child(lake)
+			var view := lake.view as PuckerLook.View
+			var why: String = ""
+			var holder: Node3D = view._features.get(row[1])
+			if holder == null or not view._growing.is_empty():
+				why = "%s should stand at '%s' after a load, with nothing growing." % [row[1], row[0]]
+			else:
+				for node: Node in holder.find_children("*", "Node3D", true, false):
+					if (node as Node3D).scale.x < 0.99 and node is PuckerProps:
+						why = "%s is half grown at '%s'." % [row[1], row[0]]
+				if row[1] == "basket" and not holder.find_children("*", "CollisionObject3D", true, false).is_empty():
+					why = "The basket should not be solid: the drum is set down over it."
+				if row[1] == "drum" and view._features.has("basket"):
+					why = "The basket is still there under the drum."
+			if why == "" and view._volume_label.text != (PuckerCase.volume_label() if row[0] == "q4" else ""):
+				why = "At '%s' the hut says '%s'." % [row[0], view._volume_label.text]
+			if why == "" and row[0] == "q4":
+				# Both lines on the board, one under the other.
+				var word: Rect2 = _painted_on(view._board_label)
+				var volume: Rect2 = _painted_on(view._volume_label)
+				var board := Rect2(PuckerProps.BOARDS["Board"] * -0.5, PuckerProps.BOARDS["Board"])
+				if not board.encloses(word) or not board.encloses(volume) or volume.size.y < 0.08 or word.position.y < volume.end.y - 0.02:
+					why = "The two lines don't fit the hut's board: %s, %s." % [word, volume]
+			lake.free()
+			if why != "":
+				return why
+		return "")
+
+
+## A square is sounded: the raft goes out to it and is home again after three seconds.
+func test_the_raft_goes_out_and_comes_home() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		var me: String = GameState.local_player_id
+		GameState.quest_state["how_much_lake"] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+		GameState.pucker_state = {"mark": "line", "day": 1}
+		var lake := PuckerLake.new()
+		root.add_child(lake)
+		var view := lake.view as PuckerLook.View
+		var raft: Node3D = view._features["raft"].get_node("RaftSpot")
+		var home: Vector3 = raft.position
+		CoopWalkers.stand(me, PuckerLook.on_ground(PuckerCase.sound_at()))
+		if GameState.pucker_do("drop", "a", me) != "":
+			return "the first drop was refused."
+		_run(view, 1.5)
+		var a: Vector2 = PuckerCase.square_at("a")
+		if Vector2(raft.position.x, raft.position.z).distance_to(a) > 0.05:
+			return "halfway the raft is at %s, not over square A %s." % [raft.position, a]
+		# The next square before it is home.
+		_run(view, 0.5)
+		if GameState.pucker_do("drop", "b", me) != "":
+			return "the second drop was refused."
+		_run(view, 1.5)
+		if Vector2(raft.position.x, raft.position.z).distance_to(PuckerCase.square_at("b")) > 0.05:
+			return "the raft did not go on to square B."
+		_run(view, 1.6)
+		if not raft.position.is_equal_approx(home) or view._raft_s >= 0.0:
+			return "the raft drifted off: %s, not %s." % [raft.position, home]
+		# The last square, which also moves the mark on.
+		for sq: String in ["c", "d", "e"]:
+			if GameState.pucker_do("drop", sq, me) != "":
+				return "%s was refused." % sq
+		_run(view, 1.5)
+		if GameState.pucker_stage != "drops" or Vector2(raft.position.x, raft.position.z).distance_to(PuckerCase.square_at("e")) > 0.05:
+			return "the last drop did not send the raft out."
+		_run(view, 1.6)
+		if not raft.position.is_equal_approx(home):
+			return "after the last drop the raft is not home."
+		GameSettings.set_reduced_effects(true)
+		view.sound_square(a)
+		_run(view, 1.5)
+		return "" if raft.position.is_equal_approx(home) else "the raft slides with reduced effects.")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
+## A guest is told of the drops by the farm's updates. One new square sends the raft there;
+## several in one update send it nowhere.
+func test_the_raft_stays_when_several_squares_come_at_once() -> String:
+	var held: Dictionary = SaveGame.snapshot()
+	var problem: String = _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		CoopWalkers.stand(GameState.local_player_id, PuckerLook.on_ground(PuckerCase.sound_at()))
+		for row: Array in [
+			[["a"], "line", ["a", "b"], "b"], [["b"], "line", ["b", "c", "a"], ""], [[], "line", ["d", "a"], ""], [[], "line", ["c"], "c"],
+			[["a", "b", "c", "e"], "drops", [], "d"], [["a", "b", "c"], "drops", [], ""], [["a", "b"], "line", ["a", "b"], ""],
+		]:
+			GameState.pucker_state = {"mark": "line", "day": 1}
+			if not row[0].is_empty():
+				GameState.pucker_state["drops"] = row[0]
+			var lake := PuckerLake.new()
+			root.add_child(lake)
+			var view := lake.view as PuckerLook.View
+			var raft: Node3D = view._features["raft"].get_node("RaftSpot")
+			var want: Vector3 = raft.position
+			GameState.pucker_state = {"mark": row[1], "day": 1}
+			if not row[2].is_empty():
+				GameState.pucker_state["drops"] = row[2]
+			GameState.pucker_changed.emit()
+			_run(view, 1.5)
+			if row[3] != "":
+				want = PuckerLook.on_water(PuckerCase.square_at(row[3]), 0.0)
+			var off: float = Vector2(raft.position.x, raft.position.z).distance_to(Vector2(want.x, want.z))
+			var at: Vector3 = raft.position
+			lake.free()
+			if off > 0.05:
+				return "%s: the raft is at %s, not %s." % [row, at, want]
+		return "")
+	var back: String = SaveGame.restore(held)
+	return problem if problem != "" else back
+
+
 ## A real load, with somebody by the lake: farm_loaded, then pucker_changed, and nothing plays.
 func test_a_real_load_does_not_play_the_change() -> String:
 	var held: Dictionary = SaveGame.snapshot()

@@ -98,6 +98,21 @@ static func _before_ten(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q1", "day": 1}
 
 
+static func _before_stone(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(16)
+	_done(farm, "pucker_up")
+	_done(farm, "ten_times_sourer")
+	farm.pucker_state = {"mark": "q2", "day": 1}
+
+
+static func _before_lake(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(22)
+	_done(farm, "pucker_up")
+	_done(farm, "ten_times_sourer")
+	_done(farm, "the_stone_that_quit")
+	farm.pucker_state = {"mark": "q3", "day": 1}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -126,6 +141,8 @@ func _cases() -> Array:
 		# Slice 483: the lake's first two, by lab level. The lake may be at any mark when they come.
 		["pucker_up", _before_pucker, "pucker_stage", "none"],
 		["ten_times_sourer", _before_ten, "pucker_stage", "q1"],
+		["the_stone_that_quit", _before_stone, "pucker_stage", "q2"],
+		["how_much_lake", _before_lake, "pucker_stage", "q3"],
 	]
 
 

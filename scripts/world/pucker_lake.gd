@@ -260,12 +260,16 @@ static func _build_caps() -> void:
 
 var view: Node3D = null
 var odile: NpcFigure = null
+var _prev_mark: String = "none"
+var _prev_drops: Array = []
 
 
 func _ready() -> void:
 	if not Terrain.pucker_cut:
 		return
-	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state))
+	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
+	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
+	Look.add_to(self, RiverLook.soft(), PuckerCase.stage(GameState.pucker_state), PuckerCase.features(GameState.pucker_state))
 	view = get_node_or_null("PuckerView") as Node3D
 	if view != null:
 		odile = view.get("odile") as NpcFigure
@@ -294,13 +298,29 @@ func _refresh_mood() -> void:
 
 
 func _on_farm_loaded() -> void:
+	_prev_mark = str(GameState.pucker_state.get("mark", "none"))
+	_prev_drops = (GameState.pucker_state.get("drops", []) as Array).duplicate()
 	if view != null:
-		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), false)
+		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), false, PuckerCase.features(GameState.pucker_state))
 
 
 func _on_pucker_changed() -> void:
+	var mark: String = str(GameState.pucker_state.get("mark", "none"))
+	var drops: Array = GameState.pucker_state.get("drops", [])
+	# The raft goes out for one new square. A guest can be told of several at once: then it stays.
+	var fresh: Array = []
+	if mark == "line":
+		fresh = drops.filter(func(sq: String) -> bool: return not sq in _prev_drops)
+	elif mark == "drops" and _prev_mark == "line":
+		fresh = PuckerCase.SQUARES.filter(func(sq: String) -> bool: return not sq in _prev_drops)
+	var dropped: String = str(fresh[0]) if fresh.size() == 1 else ""
+	_prev_mark = mark
+	_prev_drops = drops.duplicate()
 	if view != null:
-		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), _local_player_near())
+		var near: bool = _local_player_near()
+		view.call("set_stage", PuckerCase.stage(GameState.pucker_state), near, PuckerCase.features(GameState.pucker_state))
+		if dropped != "" and near:
+			view.call("sound_square", PuckerCase.square_at(dropped))
 
 
 func _local_player_near() -> bool:
