@@ -166,13 +166,16 @@ func test_banks_and_grooves_can_be_driven_and_walked() -> String:
 		var depth: float = bank - Terrain.height(bend, {}, true)
 		if depth < 0.15 or depth > 0.25:
 			return "Groove depth %.3f at %s." % [depth, bend]
-		var last: float = PuckerLake.WATER_LEVEL_M
+		# The one-meter grid leaves dips of up to 2 cm along the bed. They may not add up.
+		var highest: float = PuckerLake.WATER_LEVEL_M
 		for i: int in range(1, floori(length * 4.0) + 1):
 			var at: Vector2 = NpcDetours.along(line, i * 0.25).at
 			var h: float = Terrain.height(at, {}, true)
-			if h < last - 0.03 or Terrain.is_deep(at) or not PuckerLake.reserved(at):
-				return "The groove rises toward the water at %s." % at
-			last = h
+			if h < highest - 0.03 or Terrain.is_deep(at) or not PuckerLake.reserved(at):
+				return "The groove rises toward the water at %s: %.3f after %.3f." % [at, h, highest]
+			highest = maxf(highest, h)
+		if highest < PuckerLake.WATER_LEVEL_M + 0.3:
+			return "The groove from %s climbs only to %.3f." % [line[0], highest]
 	for pad: Rect2 in [PuckerLake.PAD_SOUTH, PuckerLake.PAD_WEST]:
 		for x: int in int(pad.size.x) + 1:
 			for z: int in int(pad.size.y) + 1:
@@ -296,6 +299,52 @@ func _settlement(old: Node, gs: Node, again: Node) -> String:
 		if saved[key] != reloaded[key]:
 			return "A second load changed %s." % key
 	return ""
+
+
+## A rover or walker standing properly by the lake stays through every load. One left in the
+## air there is set down where it is, once.
+func test_parked_by_the_lake_stays_parked() -> String:
+	var held: Dictionary = CoopWalkers.out
+	var problem: String = ""
+	var way := Vector2(1, 1).normalized()
+	var shore: Vector2 = PuckerLake.CENTER + PuckerLake.RADII * way + (way / PuckerLake.RADII).normalized() * 0.5
+	var spots: Dictionary[String, Vector2] = {
+		"south pad": PuckerLake.PAD_SOUTH.get_center(), "west pad": PuckerLake.PAD_WEST.get_center(),
+		"shore": shore, "groove": PuckerLake.GROOVES[2][2],
+	}
+	for place: String in spots:
+		for lift: float in [0.0, 2.0]:
+			if problem == "":
+				problem = _parked(spots[place], lift)
+				if problem != "":
+					problem = "%s, %.0f m up: %s" % [place, lift, problem]
+	CoopWalkers.out = held
+	return problem
+
+
+func _parked(at: Vector2, lift: float) -> String:
+	var ground := Vector3(at.x, Terrain.height(at, {}), at.y)
+	var farms: Array[Node] = [_farm(), _farm(), _farm()]
+	farms[0].rover_transforms[farms[0].ROVER] = Transform3D(Basis.IDENTITY, ground + Vector3.UP * (0.05 + lift))
+	CoopWalkers.out = {"friend": [at.x, ground.y + lift, at.y, 0.0, 0.0]}
+	var problem: String = ""
+	for i: int in [1, 2]:
+		var why: String = farms[i].farm_from_dict(farms[i - 1].farm_to_dict())
+		var rover: Vector3 = farms[i].rover_transforms[farms[i].ROVER].origin
+		var walker: Vector3 = CoopWalkers.spot(CoopWalkers.out.friend)
+		if why != "":
+			problem = "load %d refused: %s" % [i, why]
+		elif rover.distance_to(ground + Vector3.UP * 0.05) > 0.001:
+			problem = "load %d moved the rover to %s from %s" % [i, rover, ground]
+		elif walker.distance_to(ground) > 0.001:
+			problem = "load %d moved the walker to %s from %s" % [i, walker, ground]
+		if problem != "":
+			break
+	if problem == "" and RiverSave.settle(farms[2]) != 0:
+		problem = "it was settled again"
+	for farm: Node in farms:
+		farm.free()
+	return problem
 
 
 func test_scatter_keeps_the_pucker_bare() -> String:

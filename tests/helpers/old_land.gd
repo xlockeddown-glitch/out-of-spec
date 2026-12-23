@@ -32,7 +32,16 @@ static func before_pucker(test: Callable) -> String:
 	var was_cut: bool = Terrain.pucker_cut
 	Terrain.pucker_cut = false
 	Terrain._natural = PackedFloat32Array()
+	_forget_layouts()
 	var answer: Variant = test.call()
 	Terrain.pucker_cut = was_cut
 	Terrain._natural = saved
+	_forget_layouts()
 	return answer if answer is String else "The test broke off before its answer"
+
+
+## What is worked out from the land, so nothing made with the pucker stays without it, or the other way.
+static func _forget_layouts() -> void:
+	SurfaceScatter.reset()
+	HillDressing.reset()
+	OrePocket.reset()

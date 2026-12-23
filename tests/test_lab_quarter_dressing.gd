@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
+const OldLand: GDScript = preload("res://tests/helpers/old_land.gd")
 
 func test_lab_quarter_pads_and_antennas() -> String:
 	var farm := (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
@@ -127,21 +128,32 @@ func test_big_scatter_matches_network_layout() -> String:
 	# Slice 406 retook seeds 0 and 99: one block each stood on Orin's survey pins.
 	# Slice 420 retook seed 0: one block stood on the B Shift hatch.
 	# Slice 418 retook seed 99: one block stood on the Groundfall camp's yard.
-	# Slice 480 retook seeds 0, 7 and 99 for the pucker clearing.
 	var expected: Dictionary[int, String] = {
-		0: "d10d6ba6937cf4e872319c574b2e432d3d2382872e378ae18cd11ec0b04c86af",
-		7: "a28c0d0701072b52a6cfaca268acdcdcad1fcb3911f4834c02e11dd03d3c5ad4",
-		99: "5b8c55de418e21e98ed1ae5ade71dec78825f6ef12263afac4ac8b06cab4bb07",
+		0: "ea2406560c89938850d86927cd23913fccc4d79fbfdd8003658057d4934e6200",
+		7: "609a1fc0455d319353e2c7c7b65287ba649400e3698770caa4aebdea505866e2",
+		99: "6cc0288e37a28070af5c0e0b618235d4e1949f75a82c4cf83822a3e1062a1840",
 		424242: "55eb53fa366a091e0de0d418a870bf60fd3c95652ebd6eee7d81db56a77e6150",
 	}
-	var changed: Array[String] = []
+	# Slice 480: these are the layouts without the pucker lake. With it, the same props stand
+	# in the same order, less those that touch its clearing.
+	var original: Dictionary[int, Array] = {}
+	var problem: String = OldLand.before_pucker(func() -> String:
+		var changed: Array[String] = []
+		for world_seed: int in expected:
+			original[world_seed] = BigScatter.props(world_seed)
+			var got: String = JSON.stringify(original[world_seed]).sha256_text()
+			if got != expected[world_seed]:
+				changed.append("seed %d: %s" % [world_seed, got])
+		return "" if changed.is_empty() else "Big scatter changed for " + ", ".join(changed))
+	if problem != "":
+		return problem
+	var gone: int = 0
 	for world_seed: int in expected:
-		var got: String = JSON.stringify(BigScatter.props(world_seed)).sha256_text()
-		if got != expected[world_seed]:
-			changed.append("seed %d: %s" % [world_seed, got])
-	if not changed.is_empty():
-		return "Big scatter changed for " + ", ".join(changed)
-	return ""
+		var kept: Array = original[world_seed].filter(func(prop: Dictionary) -> bool: return not prop.cells.any(PuckerLake.clear_cell))
+		if BigScatter.props(world_seed) != kept:
+			return "Big props changed away from the pucker for seed %d" % world_seed
+		gone += original[world_seed].size() - kept.size()
+	return "" if gone > 0 else "The pucker cleared no big prop"
 
 
 func test_big_keep_clear_ignores_pads() -> String:

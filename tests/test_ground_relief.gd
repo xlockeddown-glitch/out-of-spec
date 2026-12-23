@@ -111,11 +111,15 @@ func test_walls_are_marked_and_hills_are_not() -> String:
 	# The one place with steep sides of its own.
 	var hollow := Rect2i(54, -4, 22, 18)
 	# The pucker lake's rim and the raised banks of its three grooves are steep on purpose too.
-	var banks: float = PuckerLake.LAND_M
+	# Only the land it changes is left out (its pads change none beyond that), with the points
+	# right beside it, as a wall mark is worked out from the four points round it.
+	var bowl: Callable = func(at: Vector2) -> bool:
+		return [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN].any(func(side: Vector2) -> bool:
+			return minf(PuckerLake.shore_m(at + side), PuckerLake.groove_gap_m(at + side)) < PuckerLake.LAND_M)
 	for z: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
 		for x: int in range(-Terrain.HALF_M, Terrain.HALF_M + 1):
 			var at := Vector2i(x, z)
-			if fail == "" and not river.has_point(at) and not hole.has_point(at) and not hollow.has_point(at) and not PuckerLake.reserved(Vector2(at), banks) and ground._wall(x, z) > 0.3:
+			if fail == "" and not river.has_point(at) and not hole.has_point(at) and not hollow.has_point(at) and not bowl.call(Vector2(at)) and ground._wall(x, z) > 0.3:
 				fail = "The hill at %s is painted as a wall: %s" % [at, ground._wall(x, z)]
 	ground.free()
 	GameState.dug = saved

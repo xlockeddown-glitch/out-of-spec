@@ -18,6 +18,10 @@ const B_SHIFT_PHONE_TEXT: String = "COLONY WORKS: We are keeping some ground eas
 const QUIET_HOUSE_PHONE_TEXT: String = "COLONY WORKS: We are keeping a patch of ground north of the farm clear. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 
 
+## A pose this far from the ground, up or down, was left by land that has changed since.
+const OFF_GROUND_M: float = 0.5
+
+
 ## Returns how many things were taken up or moved.
 static func settle(gs: Node) -> int:
 	if FarmCommands.guest:
@@ -200,7 +204,7 @@ static func _move_rovers(gs: Node) -> int:
 			continue
 		var clear: Vector2 = Terrain.clear_of_deep(at)
 		var ground_m: float = Terrain.height(clear, gs.dug)
-		if clear == at and absf(pose.origin.y - ground_m) < 0.5:
+		if clear == at and absf(pose.origin.y - ground_m) < OFF_GROUND_M:
 			continue
 		pose.origin = Vector3(clear.x, ground_m + 0.05, clear.y)
 		gs.rover_transforms[id] = pose
@@ -223,7 +227,7 @@ static func _move_pucker_rovers(gs: Node) -> int:
 		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
 			continue
 		var pose: Transform3D = gs.rover_transforms[id]
-		var moved: Variant = _off_pucker(pose.origin, Terrain.ROVER_REACH_M, gs)
+		var moved: Variant = _off_pucker(pose.origin, Terrain.ROVER_HALF_WIDTH_M - 0.05, Terrain.ROVER_REACH_M, gs)
 		if moved == null:
 			continue
 		pose.origin = moved + Vector3.UP * 0.05
@@ -239,7 +243,7 @@ static func _move_pucker_walkers(gs: Node) -> int:
 		var pose: Array = CoopWalkers.out[id]
 		if pose.size() != 5:
 			continue
-		var moved: Variant = _off_pucker(CoopWalkers.spot(pose), Walker.RADIUS_M, gs)
+		var moved: Variant = _off_pucker(CoopWalkers.spot(pose), Walker.INSIDE_M, Walker.RADIUS_M, gs)
 		if moved == null:
 			continue
 		pose[0] = moved.x
@@ -250,15 +254,17 @@ static func _move_pucker_walkers(gs: Node) -> int:
 	return count
 
 
-## The ground to move what stands at `at` to, or null when it can stay: it is off the
-## water, shelf, grooves and pads by `reach_m`, and not left above or under the new land.
-static func _off_pucker(at: Vector3, reach_m: float, gs: Node) -> Variant:
+## The ground to move what stands at `at` to, or null when it can stay. As by the river,
+## the shore, grooves and pads are fine to stand on: only what is nearer the deep water
+## than `half_m`, or left above or under the new land, moves. Out of the water it goes
+## clear of the whole bowl by `reach_m`.
+static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node) -> Variant:
 	var spot := Vector2(at.x, at.z)
 	if not PuckerLake.barren(spot):
 		return null
-	if not PuckerLake.reserved(spot, reach_m):
+	if PuckerLake.gap_m(spot) >= half_m:
 		var y: float = Terrain.height(spot, gs.dug)
-		return null if absf(at.y - y) < 0.5 else Vector3(at.x, y, at.z)
+		return null if absf(at.y - y) < OFF_GROUND_M else Vector3(at.x, y, at.z)
 	for ring: int in range(1, 121):
 		for way: Vector2i in Terrain.neighbors(Vector2i.ZERO):
 			var out: Vector2 = spot + Vector2(way).normalized() * (0.25 * ring)
