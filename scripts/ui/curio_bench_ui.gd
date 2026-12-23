@@ -38,6 +38,8 @@ var _from_quest := false
 var _picked_mode := ""
 ## A guest can get a reply before the farm update that removes the gadget.
 var _gone: Array[String] = []
+## The page for an empty tray is up. Later news leaves it, and what it says, alone.
+var _idle := false
 
 
 static func line(key: String) -> String:
@@ -216,19 +218,22 @@ func _refresh() -> void:
 	var scroll := _scroll.scroll_vertical
 	_clear(_list)
 	_boxes.clear()
+	var quest_stage: String = HullabalooCase.stage(GameState.hullabaloo_state)
 	for gone: String in _gone.duplicate():
-		if gone in HullabalooCase.PIECES:
+		if gone == "shelf":
+			if quest_stage != "gray_done":
+				_gone.erase(gone)
+		elif gone in HullabalooCase.PIECES:
 			if not HullabalooCase.waiting(GameState.hullabaloo_state).any(func(r: Dictionary) -> bool: return r["id"] == gone):
 				_gone.erase(gone)
 		elif CurioCase.holder_of(GameState.curios, gone) == "":
 			_gone.erase(gone)
-	var quest_stage: String = HullabalooCase.stage(GameState.hullabaloo_state)
 	for row: Dictionary in HullabalooCase.waiting(GameState.hullabaloo_state):
 		if not row.id in _gone:
 			_add_quest_box(row)
 	if quest_stage in ["three_boxes", "scale_done"]:
 		_add_quest_box(HullabalooCase.shown("gray"), true)
-	elif quest_stage == "gray_done":
+	elif quest_stage == "gray_done" and not "shelf" in _gone:
 		_add_shelf_box()
 	var rows := CurioCase.untested(GameState.curios, GameState.world_seed)
 	for mine: bool in [true, false]:
@@ -239,7 +244,8 @@ func _refresh() -> void:
 		_text(_list, line("quest_empty") if _from_quest else line("empty"), ScopeTheme.INK)
 	_scroll.set_deferred(&"scroll_vertical", scroll)
 	if not _receipt and not _boxes.has(_curio):
-		_first(_curio != "")
+		if not _idle or not _boxes.is_empty():
+			_first(_curio != "")
 	elif not _receipt and _curio in HullabalooCase.PIECES and _mode(_curio) != _picked_mode:
 		_pick(_curio)
 	elif id != "":
@@ -284,6 +290,7 @@ func _add_tray_box(id: String, words: String, color: Color) -> void:
 
 func _first(removed: bool = false) -> void:
 	_receipt = false
+	_totals()
 	_tray.visible = not _boxes.is_empty()
 	_fit()
 	if _boxes.is_empty():
@@ -292,6 +299,7 @@ func _first(removed: bool = false) -> void:
 		if removed:
 			_text(_work, line("gone"), GREEN)
 		_text(_work, line("quest_empty") if _from_quest else line("empty")).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_idle = true
 		_close.grab_focus()
 	else:
 		_pick(_boxes.keys()[0])
@@ -316,6 +324,7 @@ func _reset_work() -> void:
 	_actions.clear()
 	_wheels = null
 	_message = null
+	_idle = false
 
 
 func _pick(id: String) -> void:
@@ -428,6 +437,8 @@ func _take(id: String) -> void:
 	if _busy or _closing:
 		return
 	_busy = true
+	var asked := _curio
+	var mode := _picked_mode
 	for button: Button in _boxes.values() + _actions:
 		button.disabled = true
 	var err: String = str(await HullabalooCase.ask_take(id))
@@ -435,8 +446,12 @@ func _take(id: String) -> void:
 		return
 	_busy = false
 	if err == "" and id == "shelf":
+		_gone.append(id)
 		_curio = ""
 	_refresh()
+	# A friend got there first: the page has moved on, so the refusal is old news.
+	if err != "" and (asked != _curio or mode != _picked_mode):
+		return
 	if err == "" and id == "shelf":
 		if _boxes.is_empty():
 			_text(_work, line("pinned"), GREEN)
