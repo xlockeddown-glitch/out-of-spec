@@ -52,10 +52,8 @@ func _pad_look() -> Dictionary:
 	return MoonLook.FROST_PAD
 
 
-func _build_world() -> void:
-	super()
-	if CuteLook.enabled():
-		FrostlineProps.dress(self, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], SHELTER_AT, _spots()["Board"])
+func _dress_own_props() -> void:
+	FrostlineProps.dress(self, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], SHELTER_AT, _spots()["Board"])
 
 
 func _build_drifters() -> void:
