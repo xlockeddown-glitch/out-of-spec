@@ -571,7 +571,7 @@ func test_the_prompts_change_when_the_car_runs() -> String:
 
 
 func test_no_word_is_missing_or_wrong() -> String:
-	var files: Array[String] = ["elevator_page", "elevator_port_ui", "elevator_sheet_ui", "elevator_tape_ui"]
+	var files: Array[String] = ["elevator_page", "elevator_port_ui", "elevator_sheet_ui", "elevator_tape_ui", "elevator_desk_ui"]
 	for key: String in DataManager.get_value(ElevatorCase.TABLE, "site/pages", {}):
 		if not files.any(func(file: String) -> bool: return FileAccess.get_file_as_string("res://scripts/ui/%s.gd" % file).contains(key.get_slice("_", 0))):
 			return "Nobody says '%s'." % key
