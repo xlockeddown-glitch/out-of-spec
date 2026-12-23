@@ -22,7 +22,7 @@ const SHELF := Color(0.85, 0.5, 0.35)
 const ICE_TIP := Color(0.78, 0.92, 1.0)
 ## Crawls whose walls people built, and rooms that draw their own walls.
 const PLATED: Array[String] = ["colony_ruin", "colony_ruin_upper", "vent_maze"]
-const OWN_WALLS: Array[String] = ["the_maybe", "b_shift", "quiet_house"]
+const OWN_WALLS: Array[String] = ["the_maybe", "b_shift", "quiet_house", "burrow_end"]
 const MOST_LAID: int = 6
 
 const SEAM_M: float = 0.035

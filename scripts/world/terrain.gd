@@ -370,6 +370,8 @@ static func dig_problem(cell: Vector2i, dug: Dictionary[Vector2i, int], world_se
 		return BShiftHatch.DIG_REFUSAL
 	if not pad_ok and QuietHouseDoor.on_footprint(cell):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if not pad_ok and BurrowEndDoor.on_footprint(cell):  # slice 510
+		return BurrowEndDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(cell):  # slice 408
 		return QuillShip.dig_refusal(cell)
 	if not pad_ok and (BiomeMarkers.is_blocked_cell(cell) or BiomeMarkers.is_pad_cell(cell)):

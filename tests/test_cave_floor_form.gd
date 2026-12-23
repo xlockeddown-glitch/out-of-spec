@@ -51,7 +51,7 @@ func test_ground_is_low_where_people_walk() -> String:
 
 ## Rooms with their own cutaway walls get floor and nothing else: no rock round them, no stones on the boards.
 func test_rooms_with_own_walls_get_no_rock() -> String:
-	for id: String in [MaybeShed.ID, BShift.ID, QuietHouse.ID]:
+	for id: String in [MaybeShed.ID, BShift.ID, QuietHouse.ID, BurrowEnd.ID]:
 		var root: Node3D = _laid(WalkArea.get_area(id))
 		var arrays: Array = _arrays(root, "CrawlGround")
 		root.free()

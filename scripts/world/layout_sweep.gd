@@ -242,6 +242,9 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var quiet_house: QuietHouseDoor = QuietHouseDoor.build()  # slice 422
 	_scene_colliders(result, quiet_house, Transform3D.IDENTITY)
 	quiet_house.free()
+	var burrow_end: BurrowEndDoor = BurrowEndDoor.build()  # slice 510
+	_scene_colliders(result, burrow_end, Transform3D.IDENTITY)
+	burrow_end.free()
 	var quill_ship: QuillShip = QuillShip.build()  # slice 408
 	_scene_colliders(result, quill_ship, Transform3D.IDENTITY)
 	quill_ship.free()
@@ -301,6 +304,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	result["B Shift hatch"] = SticksCase.HATCH_AT  # slice 420
 	result["long table"] = SticksBridge.TABLE_STAND_AT  # slice 421
 	result["Quiet House door"] = QuietCase.DOOR_AT  # slice 422: a player on foot goes the last 2 m
+	result["Burrow End door"] = BurrowCase.DOOR_AT  # slice 510: the same
 	result["Quill ship"] = SecondCase.spot(SecondCase.CLOCK_KEEPER) + Vector2(0.0, 1.5)  # in front of Ballast, not inside it  # slice 408: a player on foot goes the last 2 m
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT

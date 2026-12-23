@@ -3,6 +3,7 @@ extends RefCounted
 ## soil sums (BurrowCase).
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const WalkersScript: GDScript = preload("res://scripts/autoload/CoopWalkers.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const CURLY: String = "curlyhair"
 const COBALT: String = "cobalt_sentinel"
@@ -247,9 +248,95 @@ func test_the_letter_comes_one_morning_and_only_once() -> String:
 			return "It is kept as it was sent, for everybody: %s." % rows[0]
 		for day: int in range(35, 45):
 			_dawn(farm, day)
-		if heard.size() != 1 or told.size() != 2 or farm.burrow_end_state["day"] != 34:
-			return "Ten more mornings bring no second letter: %d, %s." % [heard.size(), farm.burrow_end_state]
+		if heard != [BurrowCase.line("letter"), BurrowCase.line("lamp")] or told.size() != 3 or farm.burrow_end_state != _state("open", 35, [CURLY, COBALT], 0):
+			return "The morning after the letter lights the lamp once, then nine more do nothing: %d, %s." % [heard.size(), farm.burrow_end_state]
 		return "")
+
+
+func test_the_lamp_opens_the_next_morning_and_from_a_507_save() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var heard: Array[String] = []
+		farm.phone_message.connect(func(text: String) -> void:
+			if text.begins_with("TADDY MARROW:"):
+				heard.append(text))
+		_set_level(farm, LETTER_LEVEL)
+		var problem: String = _clutch(farm, CURLY)
+		if problem != "":
+			return problem
+		_dawn(farm, 30)
+		_dawn(farm, 30)
+		if farm.burrow_end_stage != "letter" or heard != [BurrowCase.line("letter")]:
+			return "The lamp must not open on the letter's own morning: %s, %s." % [farm.burrow_end_state, heard]
+		_dawn(farm, 31)
+		if farm.burrow_end_stage != "open" or farm.burrow_end_state["day"] != 31 or heard != [BurrowCase.line("letter"), BurrowCase.line("lamp")]:
+			return "The lamp should open on day 31: %s, %s." % [farm.burrow_end_state, heard]
+		# A save from slice 507 at "letter" loads and opens on its next dawn.
+		var save_507: Dictionary = farm.farm_to_dict()
+		save_507["burrow_end_state"] = _state("letter", 20, [CURLY], 2)
+		var other: GameStateScript = _farm()
+		var load_problem: String = other.farm_from_dict(save_507)
+		if load_problem == "":
+			other.update_quests_on_load()
+			_dawn(other, 20)
+		if load_problem == "" and other.burrow_end_stage != "letter":
+			load_problem = "A 507 save should stay at 'letter' until a later morning: %s." % other.burrow_end_state
+		if load_problem == "":
+			_dawn(other, 21)
+		if load_problem == "" and (other.burrow_end_stage != "open" or other.burrow_end_state["day"] != 21):
+			load_problem = "A 507 save should open on the next morning: %s." % other.burrow_end_state
+		other.free()
+		return load_problem)
+
+
+func test_the_quest_is_offered_at_open_and_paid_once_at_met() -> String:
+	return _with_farm(func(farm: GameStateScript) -> String:
+		var quest: Dictionary = QuestEngine.quest(BurrowCase.QUEST)
+		var step_is: Array = quest["steps"][0]["is"]
+		for stage: String in BurrowCase.ORDER.slice(BurrowCase.ORDER.find("met")):
+			if not stage in step_is:
+				return "Quest step must include every stage from 'met' on, missing '%s'." % stage
+		var walkers: WalkersScript = WalkersScript.new()
+		walkers.farm = farm
+		walkers.session = CoopSession
+		farm.walkers_node = walkers
+		walkers.out[HOST] = [BurrowCase.HATCH_AT.x, 0.0, BurrowCase.HATCH_AT.y, 0.0, 0.0]
+		var problem: String = ""
+		for stage: String in ["none", "letter"]:
+			farm.burrow_end_state = _state(stage, 0 if stage == "none" else 20, [CURLY], 0)
+			farm.update_quests()
+			if farm.quest_state.has(BurrowCase.QUEST):
+				problem = "The quest must not be offered at '%s'." % stage
+		if problem == "":
+			farm.burrow_end_state = _state("open", 21, [CURLY], 0)
+			farm.update_quests()
+			if not farm.quest_state.has(BurrowCase.QUEST) or farm.quest_state[BurrowCase.QUEST]["done"] != -1:
+				problem = "The quest should be offered at 'open': %s." % [farm.quest_state.get(BurrowCase.QUEST)]
+		var xp_before: int = farm.lab_xp
+		var qp_before: int = farm.quest_points
+		if problem == "":
+			var first: Dictionary = farm.burrow_step("enter")
+			var second: Dictionary = farm.burrow_step("enter")
+			farm.claim_quests()
+			if not first.get("ok", false) or not second.get("ok", false) or farm.burrow_end_stage != "met":
+				problem = "Entering twice should succeed and reach 'met': %s, %s" % [first, second]
+			elif farm.quest_state[BurrowCase.QUEST]["done"] < 0 or farm.lab_xp != xp_before + 40 or farm.quest_points != qp_before + 1:
+				problem = "The quest should pay 40 lab XP and 1 QP once: xp=%d, qp=%d" % [farm.lab_xp - xp_before, farm.quest_points - qp_before]
+		walkers.free()
+		if problem != "":
+			return problem
+		# If "met" is reached before the offer is made, it is still offered and paid once.
+		var late_farm: GameStateScript = _farm()
+		late_farm.burrow_end_state = _state("met", 22, [CURLY], 0)
+		var late_xp: int = late_farm.lab_xp
+		var late_qp: int = late_farm.quest_points
+		late_farm.update_quests()
+		late_farm.claim_quests()
+		if not late_farm.quest_state.has(BurrowCase.QUEST) or late_farm.quest_state[BurrowCase.QUEST]["done"] < 0:
+			problem = "A quest offered at 'met' must still be offered and paid."
+		elif late_farm.lab_xp != late_xp + 40 or late_farm.quest_points != late_qp + 1:
+			problem = "A quest offered at 'met' paid wrong: xp=%d, qp=%d" % [late_farm.lab_xp - late_xp, late_farm.quest_points - late_qp]
+		late_farm.free()
+		return problem)
 
 
 func test_the_words_are_hers() -> String:
@@ -329,6 +416,7 @@ func test_a_bad_book_is_refused() -> String:
 			_state("lamp", 3, [CURLY], 0), _state(1, 3, [CURLY], 0), _state(null, 0, [], 0),
 			_state("letter", -1, [CURLY], 0), _state("letter", 1.0, [CURLY], 0), _state("letter", true, [CURLY], 0),
 			_state("letter", "3", [CURLY], 0), _state("letter", BurrowCase.MAX_DAY + 1, [CURLY], 0),
+			_state("open", 0, [CURLY], 0), _state("met", -1, [CURLY], 0), _state("met", 0, [CURLY], 0),
 			_state("letter", 0, [CURLY], 0), _state("none", 3, [CURLY], 0), _state("none", 0.0, [], 0), _state("none", false, [], 0),
 			_state("none", 0, CURLY, 0), _state("none", 0, { CURLY: 1 }, 0), _state("none", 0, null, 0),
 			_state("none", 0, ["house_cat"], 0), _state("none", 0, [""], 0), _state("none", 0, [OLD_CROSS], 0),

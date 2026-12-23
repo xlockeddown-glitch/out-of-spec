@@ -17,6 +17,7 @@ const SAID: Dictionary[String, Array] = {
 	"quiet_": [["step", "enter"], ["step", "look"], ["step", "meet"], ["step", "eat"], ["step", "count"], ["step", "ask"], ["step", "watch"], ["step", "m4"], ["step", "m2"], ["step", "m1"], ["answer", "dead", 200], ["answer", "most", 5000], ["answer", "alarm", 4000], 
 		["step", "beds"], ["answer", "places", 34], ["step", "hear_philippa"], ["step", "hear_bertram"], ["step", "hear_hush"], ["step", "plan_one"], ["step", "ready"],
 		["step", "next"], ["step", "next"], ["step", "next"], ["step", "next"], ["step", "next"], ["step", "hand_out"]],
+	"burrow_": [["step", "enter"]],
 	"door_": [["hold", 1.0], ["hold", 2.0], ["grease"], ["wipe"], ["grease"], ["hold", 1.0], ["hold", 2.0]],
 	"hygro_": [["open"], ["clue", "lin"], ["clue", "paper"], ["check", "30"], ["check", "50"], ["check", "75"], ["tie", "seal"], ["tie", "door"], ["fix", "add"], ["fix", "leave"], ["fix", "off"], ["cause", "spiders"], ["cause", "date"], ["cause", "high"], ["cause", "kestrel"], ["catch", "dry"]],
 	"old_std_": [["hear"], ["run", "mass", "a"], ["run", "mass", "b"], ["call", "mass", "worn"], ["call", "mass", "within"], ["run", "block", "a"], ["run", "block", "b"], ["call", "block", "worn"], ["call", "block", "within"], ["run", "thermometer", "a"], ["run", "thermometer", "b"], ["call", "thermometer", "worn"], ["call", "thermometer", "within"], ["effect", "heavy"], ["effect", "light"], ["file"]],

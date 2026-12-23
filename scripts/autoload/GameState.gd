@@ -16406,6 +16406,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if BurrowEndDoor.on_footprint(at):  # slice 510
+		return BurrowEndDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -16471,6 +16473,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return BShiftHatch.DIG_REFUSAL
 	if QuietHouseDoor.on_footprint(at):  # slice 422
 		return QuietHouseDoor.DIG_REFUSAL
+	if BurrowEndDoor.on_footprint(at):  # slice 510
+		return BurrowEndDoor.DIG_REFUSAL
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -19508,6 +19512,11 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 ## One job in the Quiet House (slice 422).
 func quiet_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return QuietCase.do_step(self, player_id, job, step)
+
+
+## At Burrow End's door (slice 510): "enter".
+func burrow_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return BurrowCase.do_step(self, player_id, job)
 
 
 ## An answer at the Quiet House's meter: its deaf time, the most it can show, or its alarm.

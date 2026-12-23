@@ -107,6 +107,35 @@ func _from_taddy(farm: GameStateScript) -> int:
 	return farm.letters.filter(func(row: Dictionary) -> bool: return row["who"] == "Taddy Marrow").size()
 
 
+func _id(end: Node) -> String:
+	return (end.commands.state as GameStateScript).local_player_id
+
+
+func _host_walkers() -> Node:
+	return _host_end.commands.walkers
+
+
+func _walk(who: String, at: Vector2) -> void:
+	_host_walkers().stand(who, Vector3(at.x, Terrain.height(at, _host_end.commands.state.dug), at.y))
+
+
+func _ask(end: Node, action: StringName, args: Array = []) -> Variant:
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = end != _host_end
+	var got: Array = _request(end, action, args)
+	FarmCommands.guest = held
+	return got[0] if _both(func() -> bool: return not got.is_empty()) else null
+
+
+func _say(end: Node, cell: Vector2i) -> void:
+	var at: Vector3 = WalkArea.get_area(BurrowEnd.ID).cell_to_world(cell)
+	_host_walkers().area_walked(_id(end), [at.x, at.y, at.z, 0.0, 0.0, BurrowEnd.ID], Time.get_ticks_msec())
+
+
+func _inside(end: Node) -> bool:
+	return _host_walkers().is_in_area(_id(end), BurrowEnd.ID)
+
+
 func test_the_book_and_the_letter_reach_every_guest() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var copy: GameStateScript = guest.commands.state
@@ -146,4 +175,68 @@ func test_the_book_and_the_letter_reach_every_guest() -> String:
 		var late_farm: GameStateScript = late.commands.state
 		if late_farm.burrow_end_state != farm.burrow_end_state or _from_taddy(late_farm) != 1:
 			return "The late guest has another book: %s, %d letters." % [late_farm.burrow_end_state, _from_taddy(late_farm)]
+		return "")
+
+
+func test_the_lamp_and_door_work_over_the_wire() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var host_told: Array[int] = []
+		var guest_told: Array[int] = []
+		farm.burrow_end_changed.connect(func() -> void: host_told.append(1))
+		copy.burrow_end_changed.connect(func() -> void: guest_told.append(1))
+		_hatch(farm)
+		farm.lab_xp = farm.xp_for_level(20)
+		var day: int = GameClock.get_day_index() + 1
+		GameClock.elapsed_days = float(day - 1)
+		farm._on_day_started(day)
+		GameClock.elapsed_days = float(day)
+		farm._on_day_started(day + 1)
+		if farm.burrow_end_stage != "open" or not _sent(farm, copy) or copy.burrow_end_stage != "open":
+			return "The open stage did not reach the guest: host=%s, guest=%s" % [farm.burrow_end_stage, copy.burrow_end_stage]
+		var who: String = _id(guest)
+		var walkers: Node = _host_walkers()
+		# A guest without a pass is kept out.
+		_say(guest, Vector2i(2, 4))
+		if _inside(guest):
+			return "A guest without a pass must be kept out."
+		# Asking at the door twice gives a pass twice, and moves to "met" once.
+		_walk(who, BurrowCase.HATCH_AT)
+		host_told.clear()
+		guest_told.clear()
+		var first: Variant = _ask(guest, &"burrow_step", ["enter"])
+		var second: Variant = _ask(guest, &"burrow_step", ["enter"])
+		if not (first is Dictionary and first.get("ok", false)) or not (second is Dictionary and second.get("ok", false)):
+			return "Entering twice should give a pass twice: %s, %s" % [first, second]
+		if farm.burrow_end_stage != "met" or host_told.size() != 1 or not _sent(farm, copy) or guest_told.size() != 1 or copy.burrow_end_stage != "met":
+			return "The first enter moves to 'met' and tells once: host_told=%d, guest_told=%d, stage=%s" % [host_told.size(), guest_told.size(), copy.burrow_end_stage]
+		# Walk in, then out, then verify the pass was dropped and a new "enter" lets them back in.
+		_say(guest, WalkArea.get_area(BurrowEnd.ID).spawn_cell)
+		if not _inside(guest) or walkers.is_out(who):
+			return "The guest should be inside Burrow End."
+		walkers.area_walked(who, [0.0, 0.0, 0.0, 0.0, 0.0, ""], Time.get_ticks_msec())
+		if walkers.is_in_area(who) or not walkers.is_out_on_farm(who):
+			return "The guest should stand outside the door after leaving."
+		if ClaimCase.foot_of(farm, who).distance_to(BurrowCase.DOOR_AT) > 0.1:
+			return "The guest came out at %s instead of %s." % [ClaimCase.foot_of(farm, who), BurrowCase.DOOR_AT]
+		_say(guest, WalkArea.get_area(BurrowEnd.ID).spawn_cell)
+		if _inside(guest):
+			return "Leaving should drop the pass."
+		_walk(who, BurrowCase.HATCH_AT)
+		var again: Variant = _ask(guest, &"burrow_step", ["enter"])
+		_say(guest, WalkArea.get_area(BurrowEnd.ID).spawn_cell)
+		if not (again is Dictionary and again.get("ok", false)) or not _inside(guest):
+			return "Out and in again should work: %s" % [again]
+		# A late joiner sees "met" and can also enter.
+		var late: Node = _join()
+		if late == null:
+			return "The late guest did not join: %s" % [_stopped]
+		var late_farm: GameStateScript = late.commands.state
+		if late_farm.burrow_end_state != farm.burrow_end_state or late_farm.burrow_end_stage != "met":
+			return "The late guest has another stage: %s" % late_farm.burrow_end_state
+		_walk(_id(late), BurrowCase.HATCH_AT)
+		var late_ans: Variant = _ask(late, &"burrow_step", ["enter"])
+		_say(late, WalkArea.get_area(BurrowEnd.ID).spawn_cell)
+		if not (late_ans is Dictionary and late_ans.get("ok", false)) or not _inside(late):
+			return "The late guest could not enter: %s" % [late_ans]
 		return "")

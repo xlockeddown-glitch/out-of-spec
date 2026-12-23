@@ -268,7 +268,9 @@
         "daily_reeds_offer": "Three Biscuit Reeds, in spec.",
         "daily_reeds_done": "Three. In spec. I weighed them anyway.",
         "daily_hens_offer": "[PLACEHOLDER] The hens are at my window. They keep better time than your clock does. One scoop, please.",
-        "daily_hens_done": "[PLACEHOLDER] Fed. They have stopped staring at me. I have checked twice."
+        "daily_hens_done": "[PLACEHOLDER] Fed. They have stopped staring at me. I have checked twice.",
+        "burrow_end_lamp_offer": "[PLACEHOLDER] A note came for you, by way of me. Burrow End, east of the farm. The lamp is lit. I was afraid of spiders once. I am only passing on the note.",
+        "burrow_end_lamp_done": "[PLACEHOLDER] You went in, and you came out again. Good. I had a cup of tea ready, in case. I drank it."
       },
       "first_molt": "[PLACEHOLDER] One of your spiders is lying on her back. She is not dead. She is molting, and she has done it before. Do not help.",
       "two_sulking": "[PLACEHOLDER] More than one of your spiders is facing the wall. One is a mood. Two is a second opinion.",
