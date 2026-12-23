@@ -20,7 +20,7 @@ var _bag_mode: bool = false
 var _bar: FishingBar
 var _title: Label
 var _info: Label
-var _water: Label  # the river's season and storm; hidden at any other water
+var _water: Label  # conditions at the West River or Pucker Lake
 var _track: Control
 var _again: Button
 var _close: Button
@@ -140,13 +140,15 @@ func _build_bag(column: VBoxContainer) -> void:
 
 
 ## Who buys, what is wanted today and how the price falls. [PLACEHOLDER] words.
-func _market_text(order: String, at_rick: bool) -> String:
+func _market_text(order: String, at_rick: bool, fish: Array[Dictionary]) -> String:
 	var lines: Array[String] = ["The dome trader buys fish by phone."]
 	if at_rick:
 		lines[0] = "Rick buys here and pays %s %% of the price for river fish." % SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/rick_pct", 100.0)))
 	if order != "":
 		lines.append("Wanted today: %s, at %s %% of the price." % [Fishing.species(order).get("name", order), SP811.integer(int(DataManager.get_number(Fishing.TABLE, "market/order_pct", 100.0)))])
 	lines.append("Each fish of a kind you sell lowers the price of the next one until dawn.")
+	if fish.any(func(row: Dictionary) -> bool: return Fishing.sold_key(row["species"]) == "pucker"):
+		lines.append("All Pucker Lake fish share one sales count for the day.")
 	return "\n".join(lines)
 
 
@@ -159,7 +161,7 @@ func _fill_bag(said: String = "", at: int = 0, on: String = "") -> void:
 	_bag_day = GameClock.get_day_index()
 	_title.text = "FISH BAG  %s fish" % SP811.integer(fish.size())
 	var at_rick: bool = Fishing.rick_buys(GameState, player)
-	_info.text = _market_text(order, at_rick) + ("\n" + said if said != "" else "")
+	_info.text = _market_text(order, at_rick, fish) + ("\n" + said if said != "" else "")
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
@@ -174,7 +176,8 @@ func _fill_bag(said: String = "", at: int = 0, on: String = "") -> void:
 	for row: Dictionary in fish.slice(0, MOST_ROWS):
 		var id: String = row["species"]
 		var alone: bool = Fishing.is_old_one(GameState, row["id"])
-		_add_fish(row, Fishing.price(id, int(row["value"]), int(sold.get(id, 0)), order, at_rick), order, not alone and int(count.get(id, 0)) > 1)
+		var before: int = int(sold.get(Fishing.sold_key(id), 0))
+		_add_fish(row, Fishing.price(id, int(row["value"]), before, order, at_rick), order, not alone and int(count.get(id, 0)) > 1)
 		if not alone:
 			count.erase(id)
 	if fish.is_empty():
@@ -387,10 +390,14 @@ func _reel() -> void:
 		# A guest keeps its own copy of the log entry and bag the host sent.
 		if FarmCommands.guest:
 			Fishing.apply_reply(GameState, GameState.local_player_id, catch)
-		_info.text = "%s%s: %s cm, %s kg, %s stars, worth %s credits." % [
+		_info.text = "%s%s: %s cm, %s kg, %s stars" % [
 			catch["name"], " (new!)" if bool(catch.get("new", false)) else "",
 			SP811.number(float(catch["length_cm"]), 1), SP811.number(float(catch["weight_kg"]), 2),
-			SP811.integer(int(catch["stars"])), SP811.integer(int(catch["value"]))]
+			SP811.integer(int(catch["stars"]))]
+		if catch.get("released", false):
+			_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
+		else:
+			_info.text += ", worth %s credits." % SP811.integer(int(catch["value"]))
 		if int(catch.get("roe", 0)) > 0:
 			_info.text += "\n" + DownstreamCase.line("roe_line")
 	else:
