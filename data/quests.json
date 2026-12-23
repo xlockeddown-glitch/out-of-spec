@@ -1663,6 +1663,40 @@
           "check": "state_is", "state": "breakfast_stage", "is": ["told"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/breakfast_at_sunset_done" }
+    },
+    {
+      "id": "pucker_up", "kind": "story", "giver": "odile", "title": "Pucker Up", "scope": "farm",
+      "gates": { "lab_level": 4 },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] There's a lake out here and it needs a second opinion. Mine is that it stings.",
+      "steps": [
+        { "id": "met", "text": "[PLACEHOLDER] Meet Odile Brack at her chair on Pucker Lake's south-east shore.",
+          "check": "state_is", "state": "pucker_stage", "is": ["met", "fished", "set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "fished", "text": "[PLACEHOLDER] Catch one odd fish in Pucker Lake. Odile lets it go again.",
+          "check": "state_is", "state": "pucker_stage", "is": ["fished", "set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "set", "text": "[PLACEHOLDER] At Odile's chair, set her pH meter with the right two bottles.",
+          "check": "state_is", "state": "pucker_stage", "is": ["set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "q1", "text": "[PLACEHOLDER] At Odile's chair, tell her the lake's pH.",
+          "check": "state_is", "state": "pucker_stage", "is": ["q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 40, "phone": "[PLACEHOLDER] The floats are out, on your number. The Commodore has inspected them and has notes." }
+    },
+    {
+      "id": "ten_times_sourer", "kind": "story", "giver": "odile", "title": "Ten Times Sourer", "scope": "farm",
+      "gates": { "lab_level": 9, "quest_done": "pucker_up" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] Three streams run in. One of them is the culprit. I've been glaring at all three to be fair.",
+      "steps": [
+        { "id": "flows", "text": "[PLACEHOLDER] On foot, fill a bucket where each stream meets the lake: the Rust in the west, the Clean in the north, the Middling in the east.",
+          "check": "state_is", "state": "pucker_stage", "is": ["flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "sours", "text": "[PLACEHOLDER] Dip the pH meter in the same three streams: Rust in the west, Clean in the north, Middling in the east.",
+          "check": "state_is", "state": "pucker_stage", "is": ["sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "culprit", "text": "[PLACEHOLDER] At Odile's chair on the south-east shore, tell her which stream brings the acid, and how many times as much.",
+          "check": "state_is", "state": "pucker_stage", "is": ["culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
+        { "id": "q2", "text": "[PLACEHOLDER] Set the settling pan down by the old mine door, at the lake's west end.",
+          "check": "state_is", "state": "pucker_stage", "is": ["q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
+      ],
+      "rewards": { "quest_points": 1, "lab_xp": 60, "phone": "[PLACEHOLDER] The water's gone a shade less angry. I've changed the board. It took me eleven years to need to." }
     }
   ],
   "keepsakes": [

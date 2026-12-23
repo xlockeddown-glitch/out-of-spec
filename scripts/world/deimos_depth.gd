@@ -262,12 +262,12 @@ static func reward_text(kind: String, locked: bool = false, mislabeled: bool = f
 	var pay: int = reward_credits(kind, locked, mislabeled, dusty)
 	var label: String = str(NAMES.get(kind, kind))
 	if mislabeled and dusty:
-		return "Wrong label! Crate held scrap instead of %s: %d credits (dusty, %d %% cut)." % [label, pay, DUST_CUT_PCT]
+		return "Wrong label! Crate held scrap instead of %s: %s CR (dusty, %d %% cut)." % [label, SP811.integer(pay), DUST_CUT_PCT]
 	if mislabeled:
-		return "Wrong label! Crate held scrap instead of %s: %d credits." % [label, pay]
+		return "Wrong label! Crate held scrap instead of %s: %s CR." % [label, SP811.integer(pay)]
 	if dusty:
-		return "Opened %s: %d credits (dusty, %d %% cut)." % [label, pay, DUST_CUT_PCT]
-	return "Opened %s: %d credits." % [label, pay]
+		return "Opened %s: %s CR (dusty, %d %% cut)." % [label, SP811.integer(pay), DUST_CUT_PCT]
+	return "Opened %s: %s CR." % [label, SP811.integer(pay)]
 
 
 # --- Opened crates, pruned to today ---------------------------------------------

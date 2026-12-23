@@ -212,7 +212,8 @@ static func _move_rovers(gs: Node) -> int:
 		if WestRiver.shore_m(at) > WestRiver.REACH_M:
 			continue
 		var clear: Vector2 = Terrain.clear_of_deep(at)
-		var ground_m: float = Terrain.height(clear, gs.dug)
+		var ground_pose := Transform3D(pose.basis, Vector3(clear.x, pose.origin.y, clear.y))
+		var ground_m: float = Terrain.highest_under(ground_pose, gs.dug)
 		if clear == at and absf(pose.origin.y - ground_m) < OFF_GROUND_M:
 			continue
 		pose.origin = Vector3(clear.x, ground_m + 0.05, clear.y)
@@ -236,7 +237,7 @@ static func _move_pucker_rovers(gs: Node) -> int:
 		if id == GameState.TUNNEL_ROVER or gs.rover_is_away(id):
 			continue
 		var pose: Transform3D = gs.rover_transforms[id]
-		var moved: Variant = _off_pucker(pose.origin, Terrain.ROVER_HALF_WIDTH_M - 0.05, Terrain.ROVER_REACH_M, gs)
+		var moved: Variant = _off_pucker(pose.origin, Terrain.ROVER_HALF_WIDTH_M - 0.05, Terrain.ROVER_REACH_M, gs, pose.basis)
 		if moved == null:
 			continue
 		pose.origin = moved + Vector3.UP * 0.05
@@ -267,19 +268,20 @@ static func _move_pucker_walkers(gs: Node) -> int:
 ## the shore, grooves and pads are fine to stand on: only what is nearer the deep water
 ## than `half_m`, or left above or under the new land, moves. Out of the water it goes
 ## clear of the whole bowl by `reach_m`.
-static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node) -> Variant:
+static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node, rover_basis: Variant = null) -> Variant:
 	var spot := Vector2(at.x, at.z)
 	if not PuckerLake.barren(spot):
 		return null
 	if PuckerLake.gap_m(spot) >= half_m:
-		var y: float = Terrain.height(spot, gs.dug)
+		var y: float = Terrain.height(spot, gs.dug) if rover_basis == null else Terrain.highest_under(Transform3D(rover_basis, at), gs.dug)
 		return null if absf(at.y - y) < OFF_GROUND_M else Vector3(at.x, y, at.z)
 	for ring: int in range(1, 121):
 		for way: Vector2i in Terrain.neighbors(Vector2i.ZERO):
 			var out: Vector2 = spot + Vector2(way).normalized() * (0.25 * ring)
 			if PuckerLake.reserved(out, reach_m) or not _room(gs, out, reach_m):
 				continue
-			return Vector3(out.x, Terrain.height(out, gs.dug), out.y)
+			var y: float = Terrain.height(out, gs.dug) if rover_basis == null else Terrain.highest_under(Transform3D(rover_basis, Vector3(out.x, at.y, out.y)), gs.dug)
+			return Vector3(out.x, y, out.y)
 	return null
 
 

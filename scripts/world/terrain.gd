@@ -80,6 +80,7 @@ const WATER_SPEED: float = 0.7
 ## No digging this close to the water [PLACEHOLDER].
 const WASH_NEAR_M: float = 1.0
 ## The rover's box is 1.6 by 2.4 m: half its width, and its middle to a corner.
+const ROVER_HALF_LENGTH_M: float = 1.2
 const ROVER_HALF_WIDTH_M: float = 0.8
 const ROVER_REACH_M: float = 1.45
 
@@ -581,3 +582,13 @@ static func height(at: Vector2, dug: Dictionary[Vector2i, int], natural_only: bo
 	var near: float = lerpf(point_height(low, dug), point_height(low + Vector2i(1, 0), dug), t.x)
 	var far: float = lerpf(point_height(low + Vector2i(0, 1), dug), point_height(low + Vector2i.ONE, dug), t.x)
 	return lerpf(near, far, t.y)
+
+
+## The highest ground under a body, sampled across its footprint.
+static func highest_under(pose: Transform3D, dug: Dictionary[Vector2i, int], half_length_m: float = ROVER_HALF_LENGTH_M, half_width_m: float = ROVER_HALF_WIDTH_M) -> float:
+	var highest_m: float = -INF
+	for x: int in range(-2, 3):
+		for z: int in range(-2, 3):
+			var at: Vector3 = pose * Vector3(half_width_m * x * 0.5, 0.0, half_length_m * z * 0.5)
+			highest_m = maxf(highest_m, height(Vector2(at.x, at.z), dug))
+	return highest_m

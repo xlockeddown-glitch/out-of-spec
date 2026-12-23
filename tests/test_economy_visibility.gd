@@ -206,11 +206,11 @@ func test_guest_sale_timeout_is_not_a_refusal() -> String:
 	FarmCommands.remote = was_remote
 	if paid != 0 or refused != 0:
 		return "Both must still read as 0: %s / %s" % [paid, refused]
-	if stalled != "No answer from the host; try again.":
+	if stalled != FarmCommands.NO_ANSWER_SALE_TEXT:
 		return "A timeout must say so: " + stalled
 	if side != "The host gave no answer." or "No answer" in stale_text:
 		return "The side request must have timed out (%s), and a stale reply must not taint a sale: %s" % [side, stale_text]
-	if pressed != 0 or double_text != "No answer from the host; try again.":
+	if pressed != 0 or double_text != FarmCommands.NO_ANSWER_SALE_TEXT:
 		return "A refused second press must leave the timeout visible: %s / %s" % [pressed, double_text]
 	if "No answer" in side_text or not "The host is far." in local_text:
 		return "A side request must not set the sale timeout, and a local reason must win: %s / %s" % [side_text, local_text]

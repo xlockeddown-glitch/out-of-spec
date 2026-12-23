@@ -382,6 +382,8 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if npc_id == SecondCase.NPC and BreakfastCase.open(GameState) and GameState.breakfast_stage in ["", "solved"]:
 		var topic := BreakfastCase.line("talk" if GameState.breakfast_stage == "" else "tell")
 		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))
+	if npc_id == PuckerCase.NPC and PuckerCase.bench_open(GameState):
+		_add_action(PuckerCase.bench_words(GameState.pucker_state), _to_pucker_bench)
 	if not offer.is_empty():
 		_label(str(offer["title"]), SkillsUI.TEAL, 22)
 		_label(str(offer.get("offer_line", "")), SkillsUI.TEXT, 18)
@@ -404,6 +406,14 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			_add_action("Buy %s (%s CR) - %s likes it. You have %d." % [row["name"].to_lower(), SP811.integer(int(row["price"])),
 				Substrates.species_name(row["likes"]), GameState.substrate_stock.get(id, 0)],
 				FarmCommands.request.bind(&"buy_substrate", [id]), "[PLACEHOLDER] Weighed twice. You do the spreading.")
+
+
+## Slice 483: Odile's page opens once this talk is gone: beside another panel it stays shut.
+func _to_pucker_bench() -> String:
+	var scene: Node = get_parent()
+	tree_exited.connect(func() -> void: PuckerBenchUI.open_for.call_deferred(scene), CONNECT_ONE_SHOT)
+	close()
+	return ""
 
 
 func _ask_breakfast(stage: String) -> String:

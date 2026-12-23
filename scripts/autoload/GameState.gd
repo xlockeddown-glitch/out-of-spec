@@ -32,6 +32,7 @@ signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
 signal downstream_changed  # Rick's river quests (slice 391)
 signal pucker_changed  # Pucker Lake (slice 481)
+signal burrow_end_changed  # Burrow End: the keeper's book and Taddy's letter (slice 507)
 signal short_changed  # Short Measure (slice 407)
 signal old_std_changed  # R-1 Reads Light: the colony's old standards
 signal line_changed  # A line of your own: the cards, the plan and the Standard-Bearer
@@ -652,6 +653,12 @@ var pucker_state: Dictionary = PuckerCase.clean()
 var pucker_stage: String:
 	get:
 		return str(pucker_state.get("mark", "none"))
+## Burrow End (slice 507): the kinds that hatched here, the slings sold, and Taddy's letter. Host-run,
+## saved (SAVED_LATER: an old save loads clean(), and BurrowCase.mend fills it).
+var burrow_end_state: Dictionary = BurrowCase.clean()
+var burrow_end_stage: String:
+	get:
+		return str(burrow_end_state.get("stage", "none"))
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -1355,6 +1362,7 @@ func fish_reel(quality_pm: int, player_id: String = "") -> Dictionary:
 		return { "ok": false, "reason": "It got away." }
 	var got: Dictionary = Fishing.reel(self, player, bite, quality_pm)
 	DownstreamCase.landed(self, player, got)
+	PuckerCase.landed(self)
 	return got
 
 
@@ -1824,7 +1832,7 @@ const SAVED_LATER: Array[String] = ["traceable_lab", "rover_uplinks", "player_sk
 	"transfer_state",
 	"credential_state", "credential_secret",
 	"certainty_state",
-	"downstream_state", "pucker_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"downstream_state", "pucker_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"slotted_spool_fade_pct",
 	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number", "guest_ids", "dug",
@@ -1857,7 +1865,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -2289,6 +2297,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}) -> String:
 		return DownstreamCase.problem(data["downstream_state"])
 	if data.has("pucker_state") and PuckerCase.problem(data["pucker_state"]) != "":
 		return PuckerCase.problem(data["pucker_state"])
+	if data.has("burrow_end_state") and BurrowCase.problem(data["burrow_end_state"]) != "":
+		return BurrowCase.problem(data["burrow_end_state"])
 	if data.has("short_state") and ShortCase.problem(data["short_state"]) != "":
 		return ShortCase.problem(data["short_state"])
 	if data.has("old_std_state") and OldStandards.problem(data["old_std_state"]) != "":
@@ -2788,6 +2798,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	river_changed.emit()
 	downstream_changed.emit()
 	pucker_changed.emit()
+	burrow_end_changed.emit()
 	barrel_changed.emit()
 	marmalade_changed.emit()
 	old_std_changed.emit()
@@ -5536,6 +5547,7 @@ func update_quests(present: Array[String] = [], offers: bool = true, played: Dic
 	if FarmCommands.guest:
 		return
 	HullabalooCase.notice(self)
+	_pucker_notice()
 	_downstream_notice()
 	if QuestEngine.update(self, players_present() if present.is_empty() else present, offers, played):
 		quests_changed.emit()
@@ -5554,8 +5566,10 @@ func update_quests_on_load() -> void:
 	LiarCase.mend(self)
 	NanaCase.mend(self)
 	EchoCase.mend(self)
+	BurrowCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	HullabalooCase.notice(self)
+	_pucker_notice()
 	if quests_known.is_empty():
 		update_quests()
 		return
@@ -5567,6 +5581,12 @@ func update_quests_on_load() -> void:
 	# The farm now knows them all, so a second load changes nothing.
 	quests_known.assign(QuestEngine.all_ids())
 	_downstream_next()
+
+
+## Pucker Lake (slice 483): a lake fish somebody already has in the log counts for Odile.
+func _pucker_notice() -> void:
+	if PuckerCase.notice(self):
+		pucker_changed.emit()
 
 
 ## Downstream (slice 391): marks the beats the farm shows by now, before the quests are looked at.
@@ -7880,6 +7900,7 @@ func _on_day_started(day: int) -> void:
 	_note_dawn_soil()
 	if not FarmCommands.guest:
 		SpiderCare.dawn(self, day)
+		BurrowCase.dawn(self, day)  # slice 507: Taddy's letter
 	CertaintyCase.dawn(self, day)
 	OnBehalfCase.dawn(self, day)
 	ChetErrands.dawn(self, day)
@@ -13557,7 +13578,7 @@ func _grant_found_standard(standard_id: String, player_id: String = "") -> Strin
 	if owned_standards.has(standard_id):
 		var refund: int = standard_price_credits(standard_id, player_id)
 		add_credits(refund)
-		post_phone("FOUND: a spare %s. You already have one: %d CR back." % [sensor.short_name, refund])
+		post_phone("FOUND: a spare %s. You already have one: %s CR back." % [sensor.short_name, SP811.integer(refund)])
 		return ""
 	var today: int = GameClock.get_day_index()
 	owned_standards[standard_id] = today
@@ -17064,7 +17085,7 @@ func repair_structure(cell: Vector3i, player_id: String = "") -> String:
 	var kind: String = str(rec.get("kind", ""))
 	var price: int = Structures.repair_cost(kind)
 	if credits < price:
-		return "Needs %d credits; carrying %d." % [price, credits]
+		return "Needs %s CR; carrying %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	rec["wear"] = 0
 	rec["repaired_day"] = today
@@ -19976,7 +19997,7 @@ func tame(species: String, player_id: String = "") -> String:
 		return "Visit the animal's enclosure in the lab."
 	var cost := int(row["cost"])
 	if credits < cost:
-		return "This attempt needs %d CR." % cost
+		return "This attempt needs %s CR." % SP811.integer(cost)
 	if not _award_pet_daily("tame", species, id):
 		return "Try again tomorrow."
 	add_credits(-cost)

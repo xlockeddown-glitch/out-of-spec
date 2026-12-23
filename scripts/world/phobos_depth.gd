@@ -221,8 +221,8 @@ static func reward_text(kind: String, dusty: bool = false) -> String:
 	var pay: int = reward_credits(kind, dusty)
 	var label: String = str(NAMES.get(kind, kind))
 	if dusty:
-		return "Took %s: %d credits (dusty, %d %% cut)." % [label, pay, DUST_CUT_PCT]
-	return "Took %s: %d credits." % [label, pay]
+		return "Took %s: %s CR (dusty, %d %% cut)." % [label, SP811.integer(pay), DUST_CUT_PCT]
+	return "Took %s: %s CR." % [label, SP811.integer(pay)]
 
 
 # --- Taken finds, pruned to today -----------------------------------------------

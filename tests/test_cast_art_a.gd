@@ -25,10 +25,10 @@ func test_models_in_the_cute_look_and_boxes_in_the_plain_one() -> String:
 				if mesh.mesh is ArrayMesh and mesh.mesh.resource_path.begins_with(CastArt.PATH % id):
 					from_model += 1
 			var wanted: int = PARTS.size() + CARRIED[id].size() if cute == 1 else 0
-			if from_model != wanted or meshes.size() < wanted or meshes.is_empty():
+			if problem == "" and (from_model != wanted or meshes.size() < wanted or meshes.is_empty()):
 				problem = "%s, cute %d: %d of %d parts come from the model." % [id, cute, from_model, meshes.size()]
 			for part: String in CARRIED[id]:
-				if cute == 1 and figure.find_child(part.get_slice("__", 1), true, false) == null:
+				if problem == "" and cute == 1 and figure.find_child(part.get_slice("__", 1), true, false) == null:
 					problem = "%s left %s behind." % [id, part]
 			figure.free()
 	CuteLook._forced = look
@@ -63,13 +63,14 @@ func test_they_blink() -> String:
 		var open: Node3D = figure.find_child("Eyes", true, false)
 		var shut: Node3D = figure.find_child("EyesShut", true, false)
 		if open == null or shut == null or not open.visible or shut.visible:
-			problem = "%s should start with open eyes." % id
+			if problem == "":
+				problem = "%s should start with open eyes." % id
 		else:
 			figure.advance(CastArt.BLINK_EVERY_S - CastArt.BLINK_S / 2.0)
-			if open.visible or not shut.visible:
+			if problem == "" and (open.visible or not shut.visible):
 				problem = "%s never blinked." % id
 			figure.advance(CastArt.BLINK_S)
-			if not open.visible or shut.visible:
+			if problem == "" and (not open.visible or shut.visible):
 				problem = "%s kept their eyes shut." % id
 		figure.free()
 	CuteLook._forced = look

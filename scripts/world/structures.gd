@@ -163,11 +163,11 @@ static func afford_problem(cost: Dictionary, stone: int, credits: int) -> String
 	var short_stone: bool = stone < need_stone
 	var short_credits: bool = credits < need_credits
 	if short_stone and short_credits:
-		return "Needs %d stone and %d credits; carrying %d stone and %d credits." % [need_stone, need_credits, stone, credits]
+		return "Needs %d stone and %s CR; carrying %d stone and %s CR." % [need_stone, SP811.integer(need_credits), stone, SP811.integer(credits)]
 	if short_stone:
 		return "Needs %d stone; carrying %d." % [need_stone, stone]
 	if short_credits:
-		return "Needs %d credits; carrying %d." % [need_credits, credits]
+		return "Needs %s CR; carrying %s." % [SP811.integer(need_credits), SP811.integer(credits)]
 	return ""
 
 
@@ -180,7 +180,7 @@ static func cost_text(cost: Dictionary) -> String:
 	if int(cost.get("stone", 0)) > 0:
 		parts.append("%d stone" % int(cost["stone"]))
 	if int(cost.get("credits", 0)) > 0:
-		parts.append("%d credits" % int(cost["credits"]))
+		parts.append("%s CR" % SP811.integer(int(cost["credits"])))
 	return ", ".join(parts) if not parts.is_empty() else "nothing"
 
 

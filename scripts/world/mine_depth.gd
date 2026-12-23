@@ -423,12 +423,12 @@ static func reward_text(kind: String, depth: int = 1) -> String:
 	if pay.has("crystal_ore"):
 		parts.append("%d crystal ore" % int(pay["crystal_ore"]))
 	if pay.has("credits"):
-		parts.append("%d credits" % int(pay["credits"]))
+		parts.append("%s CR" % SP811.integer(int(pay["credits"])))
 	return "Took %s: %s." % [NAMES.get(kind, kind), " and ".join(parts)]
 
 
 static func case_fallback_reply() -> String:
-	return "Took a colonist's case: your gauge block set is full already, so you keep %d credits." % CASE_FALLBACK_CREDITS
+	return "Took a colonist's case: your gauge block set is full already, so you keep %s CR." % SP811.integer(CASE_FALLBACK_CREDITS)
 
 
 static func is_case_fallback_reply(text: String) -> bool:

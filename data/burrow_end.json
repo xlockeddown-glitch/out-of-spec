@@ -1,0 +1,11 @@
+{
+  "_note": "[PLACEHOLDER] Burrow End (slice 507): Taddy Marrow's first letter, the lab level it waits for, and how a day's warmth sinks into her soil. Read by scripts/quest/burrow_case.gd. All words and numbers here are [PLACEHOLDER].",
+  "letter_lab_level": 20,
+  "letter": "TADDY MARROW: You don't know me. When your clutch hatched, some of the little ones came to me. All well. All eating. I have your card in a frame. The path to my door isn't fit to walk yet, so please don't come looking. I'll write again when the lamp is lit. T. Marrow, Burrow End. P.S. I whisper. It doesn't show in a letter.",
+  "soil": {
+    "_note": "diffusivity_m2_s: how fast warmth spreads in damp soil. day_s: a Mars day. swing_c: how far each way the air in the house goes from its middle temperature.",
+    "diffusivity_m2_s": 5.0e-7,
+    "day_s": 88775,
+    "swing_c": 8.0
+  }
+}

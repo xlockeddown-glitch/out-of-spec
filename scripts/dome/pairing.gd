@@ -279,6 +279,7 @@ static func _hatch(farm: Node, at: float) -> void:
 	var clutch: int = int(num("clutch"))
 	state["slings"][mother] = int(state["slings"].get(mother, 0)) + clutch
 	state["hatched"] = int(state["hatched"]) + 1
+	BurrowCase.hatched(farm, mother)
 	farm.post_phone("PAIRING TANK: Hundreds of slings hatched. %s are on your rack and the rest are off to other keepers. The %s is back in her own tank, and wants food and %s d of rest." % [
 		SP811.integer(clutch), mother_name(state), _days(num("rest_days"))])
 	farm.post_phone("LIN: " + line("lin/pairing/hatched"))
@@ -379,9 +380,11 @@ static func sell(farm: Node) -> String:
 	if problem != "":
 		return problem
 	var pay: int = slings_credits(farm)
+	var count: int = sling_count(farm)
 	farm.pairing_state["slings"] = {}
 	farm.add_credits(pay)
 	farm.post_phone("KESTREL: " + line("kestrel/pairing/bought"))
+	BurrowCase.sold(farm, count)
 	farm.pairing_changed.emit()
 	return ""
 

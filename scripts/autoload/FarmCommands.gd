@@ -88,7 +88,7 @@ const FAR_REFUSAL: String = "Too far from the rover."
 ## off with the connection.
 const WAITING_TEXT: String = "Still waiting for the host."
 const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
-const NO_ANSWER_SALE_TEXT: String = "No answer from the host; try again."
+const NO_ANSWER_SALE_TEXT: String = "No answer from the host yet. The sale may have gone through: look at your stock and your CR before you sell again." # [PLACEHOLDER]
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
 ## tunnels, lent out) has no farm to build on, so these are refused with AWAY_REFUSAL.
 const BUILD_AT_CELL: Array[StringName] = [&"place_stone", &"place_structure", &"remove_structure", &"move_structure", &"repair_structure", &"upgrade_structure"]
@@ -256,7 +256,7 @@ func nothing_sold_text(local_reason: String, player_id: String) -> String:
 	if _no_answer.get(&"sell_harvest_to_lin", false):
 		return NO_ANSWER_SALE_TEXT
 	var pays: int = GameState.lin_pays({ "crop_id": "dust_turnip", "in_spec": true }, player_id)
-	return "No sale confirmed. Lin pays %d CR for a Dust Turnip (in spec)." % pays
+	return "No sale confirmed. Lin pays %s CR for a Dust Turnip (in spec)." % SP811.integer(pays)
 
 
 ## Clears the command wait flag when a caller gives up on a reply (e.g. airlock

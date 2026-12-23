@@ -232,7 +232,7 @@ static func plant(farm: Node, slot: int, crop_id: String, player_id: String, day
 		return "Requires Hydroponics %d." % int(crop.min_level)
 	var cost: int = int(crop.solution_cost)
 	if int(farm.credits) < cost:
-		return "Nutrient solution costs %d credits." % cost
+		return "Nutrient solution costs %s CR." % SP811.integer(cost)
 	if is_spice(crop) and not was_found(farm, crop.item):
 		return NOT_FOUND_YET
 	var wanted: Dictionary = needs(farm, crop)

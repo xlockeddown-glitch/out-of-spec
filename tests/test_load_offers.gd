@@ -88,6 +88,16 @@ static func _before_knob(farm: Node) -> void:
 	farm.hullabaloo_state.loud = {"stage": "shrunk"}
 
 
+static func _before_pucker(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(4)
+
+
+static func _before_ten(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(9)
+	_done(farm, "pucker_up")
+	farm.pucker_state = {"mark": "q1", "day": 1}
+
+
 func _cases() -> Array:
 	return [
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
@@ -113,6 +123,9 @@ func _cases() -> Array:
 		[EchoCase.QUEST_ID, _before_cave, "echo_stage", "door"],
 		# Slice 473 is the last quest from Ondine, offered after the cave is complete.
 		[SomewhereCase.QUEST_ID, _before_somewhere, "somewhere_stage", ""],
+		# Slice 483: the lake's first two, by lab level. The lake may be at any mark when they come.
+		["pucker_up", _before_pucker, "pucker_stage", "none"],
+		["ten_times_sourer", _before_ten, "pucker_stage", "q1"],
 	]
 
 

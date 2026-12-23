@@ -143,10 +143,15 @@ func _step_motor(delta: float) -> void:
 
 ## Where the player is: the walker or rover the camera follows.
 func _ear() -> Vector3:
-	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	return ear_of(self, rover)
+
+
+## The same for any node beside the player's own rover, which stands in when nobody is followed.
+static func ear_of(from: Node, own_rover: RoverController) -> Vector3:
+	var camera: Camera3D = from.get_viewport().get_camera_3d() if from.is_inside_tree() else null
 	var followed: Node3D = camera.get("target") as Node3D if camera != null else null
 	if followed == null or not followed.is_inside_tree():
-		followed = rover
+		followed = own_rover
 	return followed.global_position if followed.is_inside_tree() else Vector3.ZERO
 
 

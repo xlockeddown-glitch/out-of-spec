@@ -499,7 +499,7 @@ func test_a_stalled_host_is_no_answer_not_a_refusal_for_a_sale() -> String:
 	if got != [0]:
 		return _finish("A timed-out sale must still read as 0, got %s" % [got])
 	var text: String = guest.commands.nothing_sold_text("", "player_1")
-	if text != "No answer from the host; try again.":
+	if text != FarmCommands.NO_ANSWER_SALE_TEXT:
 		return _finish("A timed-out sale must say so, got '%s'" % text)
 	return _finish("")
 

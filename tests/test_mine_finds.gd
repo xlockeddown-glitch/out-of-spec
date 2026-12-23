@@ -192,7 +192,7 @@ func test_names_and_take_find_payouts_at_depth_one_and_four() -> String:
 			var reply: String = gs.take_find(str(find["id"]), day, HOST)
 			var err: String = ""
 			var shown: String = MineDepth.reward_text(kind, depth)
-			if not shown.begins_with("Took %s:" % str(MineDepth.NAMES[kind])) or shown.find("%d credits" % expected_credits) < 0:
+			if not shown.begins_with("Took %s:" % str(MineDepth.NAMES[kind])) or shown.find("%s CR" % SP811.integer(expected_credits)) < 0:
 				err = "reward_text(%s, depth %d) reads '%s'." % [kind, depth, shown]
 			elif reply != "":
 				err = "take_find(%s, depth %d) failed: '%s'." % [kind, depth, reply]

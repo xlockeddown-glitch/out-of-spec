@@ -263,7 +263,7 @@ func test_scene_shows_takes_and_hides_finds() -> String:
 func test_taken_text_never_claims_an_amount_it_did_not_see() -> String:
 	var kind: String = PhobosDepth2.NOTE_KIND
 	var full: int = PhobosDepth2.reward_credits(kind)
-	if not "%d credits." % full in PhobosDepth2.taken_text(kind, full, -1) or not "dusty" in PhobosDepth2.taken_text(kind, PhobosDepth2.reward_credits(kind, true), -1):
+	if not "%s CR." % SP811.integer(full) in PhobosDepth2.taken_text(kind, full, -1) or not "dusty" in PhobosDepth2.taken_text(kind, PhobosDepth2.reward_credits(kind, true), -1):
 		return "A plain and a dusty pay must each be named."
 	if PhobosDepth2.taken_text(kind, 999, -1) != "Took station data.":
 		return "Another change to the wallet must not be claimed as pay."
