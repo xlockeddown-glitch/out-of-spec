@@ -149,6 +149,7 @@ func _ready() -> void:
 	_recal.closed.connect(_on_recal_closed)
 	add_child(_recal)
 	GameState.recal_changed.connect(_on_recal_changed)
+	GameState.burrow_end_changed.connect(_on_recal_changed)
 	_close_button.pressed.connect(close)
 	for mode: int in MinigameSettings.MODE_NAMES:
 		_game_option.add_item(MinigameSettings.MODE_NAMES[mode], mode)
@@ -552,7 +553,7 @@ func _select(index: int) -> void:
 	_show_send_core()
 	_show_master_audit()
 	_show_larder_crate()
-	_recal_button.visible = GameState.recal_stage in ["offered", "running", "clean", "asked"]
+	_recal_button.visible = _recal_available()
 	if _current_id.begins_with(JOB_PREFIX):
 		_show_job(GameState.active_job(_current_id.trim_prefix(JOB_PREFIX)))
 		return
@@ -632,6 +633,10 @@ func _risk_text() -> String:
 		SP811.integer(int(papers["day"])), GameState.instrument_name(reference), fault, GameState.instrument_name(reference)]
 
 
+func _recal_available() -> bool:
+	return GameState.recal_stage in ["offered", "running", "clean", "asked"] or ZoneSign.is_up(GameState) or ZoneSign.offered(GameState)
+
+
 func _on_recal_pressed() -> void:
 	_bench_focus(false)
 	_recal.open()
@@ -648,7 +653,7 @@ func _on_recal_changed() -> void:
 	if not visible:
 		return
 	if _calibrated:
-		_recal_button.visible = GameState.recal_stage in ["offered", "running", "clean", "asked"]
+		_recal_button.visible = _recal_available()
 		_wire_focus()
 	elif _ids.has(_current_id) and not _game_is_up():
 		_on_instrument_selected(_ids.find(_current_id))
