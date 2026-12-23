@@ -610,7 +610,7 @@ def boot(person, part, x, side, size=1.0, wide=1.0, tall=.2, leather="#5B3426", 
     upper = keep(.006, upper, block((0, high / 2 + .012, 0), (.3, high / 2 - .012, .3), .002))
     upper = creased(upper, [((-.07, .10, -.055), (.07, .10, -.055), .012, -.005), ((-.08, .125, .02), (.08, .12, -.02), .012, -.003)])
     person.add(part, leather, put(skin(upper, (-.13, 0, -.21), (.13, high + .03, .15), .0085, tris)), "satin")
-    a = np.arange(32) * 2 * pi / 44
+    a = np.arange(32) * 2 * pi / 32
     out = np.c_[np.sign(np.cos(a)) * np.abs(np.cos(a))**.8 * .083 * wide, np.sign(np.sin(a)) * np.abs(np.sin(a))**.86 * .137 - .03]
     out[:, 0] *= np.interp(out[:, 1], [-.17, -.09, .02, .11], [1.02, 1.08, .92, .95])
     mid = A([0, -.03])
