@@ -523,12 +523,11 @@ func _home_text(home: Dictionary, rack: int) -> String:
 	return line("walking_row" if _walking else key) % [species, home["count"], home["day"]]
 
 
-## The group this player would settle in the chosen bay: at first the most that can go.
+## The group this player would settle in the chosen bay: their own number, or the most that can go.
+## Never more than the rack holds now: a friend may sell some while the page is open.
 func _count() -> int:
 	var most: int = mini(BurrowHomes.MAX_COUNT, int(GameState.pairing_state["slings"].get(kind, 0)))
-	if not _counts.has(kind):
-		_counts[kind] = most
-	return _counts[kind]
+	return mini(_counts.get(kind, BurrowHomes.MAX_COUNT), most)
 
 
 ## A live button by its key (tests press them), or null.

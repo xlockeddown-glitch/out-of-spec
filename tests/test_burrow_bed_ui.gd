@@ -591,8 +591,20 @@ func _home_page(world: ClaimWorld, scene: WalkAreaScene) -> String:
 	GameState.pairing_state["slings"][CURLY] = 3
 	GameState.pairing_changed.emit()
 	await world._frames(2)
-	if screen.button_for("settle") != null or screen._count() != 5:
-		return "A smaller rack must not settle a different count."
+	var asks: String = PlayerText.glue(BurrowCase.line("home/ask") % [3, Substrates.species_name(CURLY), Pairing.sling_credits(CURLY)])
+	if screen.button_for("settle") == null or screen._ask_says.text != asks:
+		return "With three left, the page should offer three: %s" % screen._ask_says.text
+	await _press(world, screen, "settle")
+	GameState.pairing_state["slings"][CURLY] = 2
+	GameState.pairing_changed.emit()
+	await world._frames(2)
+	if screen.button_for("settle_yes") != null or screen._count() != 2:
+		return "A yes to three must not settle two."
+	GameState.pairing_state["slings"].erase(CURLY)
+	GameState.pairing_changed.emit()
+	await world._frames(2)
+	if screen.button_for("settle") != null:
+		return "An empty rack offers nobody."
 	GameState.pairing_state["slings"][CURLY] = 6
 	GameState.pairing_changed.emit()
 	await world._frames(2)
