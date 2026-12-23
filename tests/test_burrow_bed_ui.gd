@@ -682,7 +682,10 @@ func _twice(world: ClaimWorld, screen: BurrowBedUI, key: String, how: String, pa
 		return "'%s' can't be pressed; live: %s" % [key, _live(screen)]
 	var spot: Vector2 = button.get_global_rect().position + button.get_global_rect().size * part
 	button.grab_focus()
+	var stove: Vector3 = WalkArea.get_area(BurrowEnd.ID).cell_to_world(BurrowEnd.CELLS["stove"])
 	for press: int in 2:
+		if key == "walk":  # A friend by the stove: a tick drops anyone who isn't in the session.
+			CoopWalkers.in_area["player_2"] = { "area": BurrowEnd.ID, "pose": [stove.x, stove.y, stove.z, 0.0, 0.0] }
 		match how:
 			"key":
 				world._tree().root.push_input(world._press(KEY_ENTER))
@@ -726,11 +729,11 @@ func _all_twice(world: ClaimWorld, scene: WalkAreaScene, how: String, part: Vect
 		if SpiderHabits.part_now(CURLY) == SpiderHabits.Part.DUSK:
 			break
 	await world._frames(3)
-	var stove: Vector3 = scene.area.cell_to_world(BurrowEnd.CELLS["stove"])
-	CoopWalkers.in_area["player_2"] = { "area": BurrowEnd.ID, "pose": [stove.x, stove.y, stove.z, 0.0, 0.0] }
 	why = await _twice(world, screen, "walk", how, part)
 	CoopWalkers.in_area.erase("player_2")
-	if why != "" or homes[CURLY]["walk"] != -1.0 or screen.button_for("begin") == null \
+	if why != "":
+		return why
+	if homes[CURLY]["walk"] != -1.0 or screen.button_for("begin") == null \
 			or not _said(screen, BurrowCase.line("home/company") % CoopUI.player_name("player_2")):
 		return "Walk twice only asks twice: %s %s %s" % [why, homes, screen._message.text]
 	return ""
