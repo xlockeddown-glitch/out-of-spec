@@ -128,11 +128,12 @@ func test_big_scatter_matches_network_layout() -> String:
 	# Slice 406 retook seeds 0 and 99: one block each stood on Orin's survey pins.
 	# Slice 420 retook seed 0: one block stood on the B Shift hatch.
 	# Slice 418 retook seed 99: one block stood on the Groundfall camp's yard.
+	# Slice 510 retook seed 424242: one ledge stood on Burrow End's site.
 	var expected: Dictionary[int, String] = {
 		0: "ea2406560c89938850d86927cd23913fccc4d79fbfdd8003658057d4934e6200",
 		7: "609a1fc0455d319353e2c7c7b65287ba649400e3698770caa4aebdea505866e2",
 		99: "6cc0288e37a28070af5c0e0b618235d4e1949f75a82c4cf83822a3e1062a1840",
-		424242: "55eb53fa366a091e0de0d418a870bf60fd3c95652ebd6eee7d81db56a77e6150",
+		424242: "19f9695fda47c9468f87c6a30be6fce54bf624c6f3ae68ac29c25503c88878f5",
 	}
 	# Slice 480: these are the layouts without the pucker lake. With it, the same props stand
 	# in the same order, less those that touch its clearing.
