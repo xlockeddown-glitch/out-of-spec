@@ -160,7 +160,7 @@ static func _pose(prop: Node3D, state: float) -> void:
 			_part(prop, "Top").position.y = lerpf(0.05, 0.018, state)
 			_part(prop, "Clips").visible = used
 		"switch":
-			_part(prop, "Plunger").position.y = lerpf(0.80, 0.70, state)
+			_part(prop, "Plunger").position.y = lerpf(0.80, 0.65, state)
 		"breaker":
 			_part(prop, "Arm").rotation.x = lerpf(PI, 0.0, state)
 			_part(prop, "Sign").visible = used

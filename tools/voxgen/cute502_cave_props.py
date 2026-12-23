@@ -688,7 +688,7 @@ def door():
         rivets(p, [(x + dx, y, .240) for dx in (-.255, .255) for y in (.76, 1.18)], .024)
         slab(p, BRASS, (s * .055, .66, .245), (.075, 1.05, .055), .018, "metal")
     p.lathe(IRON, [(0, 0), (.075, 0), (.075, .05), (0, .05)], (0, .80, .262), FRONT, 16, "metal")
-    p.put(CREAM, hoop((0, .80, .325), .195, .030, FRONT, 32, 8), "gloss")
+    p.put(CREAM, hoop((0, .80, .325), .195, .030, FRONT, 28, 7), "gloss")
     for k in range(3):
         a = k * pi / 3 + .3
         w = A([cos(a), sin(a), 0]) * .19
@@ -704,9 +704,9 @@ def door():
         long = .20 + .42 * rng.random()
         p.put(q if k % 2 else "#BFE2F7", rod((x, 1.46, .345), (x + .01, 1.46 - long, .355), .055, .008, 7), "gloss", "frost")
     for x, y, a, b in ((-.55, .22, .34, .24), (.50, .18, .40, .20), (.10, .16, .30, .18), (-.62, .75, .20, .24), (.60, .62, .19, .30), (.0, .86, .24, .20)):
-        p.put("#D3ECFB", ball((x, y, .25), (a, b, .085), 8, 14), "satin", "frost")
+        p.put("#D3ECFB", ball((x, y, .25), (a, b, .085), 6, 12), "satin", "frost")
     for s in (-1, 1):
-        p.put(q, ball((s * .82, .10, .25), (.17, .20, .13), 8, 14), "satin", "frost")
+        p.put(q, ball((s * .82, .10, .25), (.17, .20, .13), 6, 12), "satin", "frost")
     p.write(6500, (1, 1, .99))
 
 
@@ -1002,11 +1002,11 @@ def heater_crate():
     p = Prop("cave_heater_crate", 39)
     for z in (-.36, .36):
         slab(p, SLATE, (0, .045, z), (1.38, .09, .15), .025, "metal")
-    slab(p, CORAL, (0, .42, 0), (1.26, .64, .84), .07, seg=3, wear=dusty(-.1, .6))
+    slab(p, CORAL, (0, .42, 0), (1.26, .64, .84), .07, seg=2, wear=dusty(-.1, .6))
     for sx in (-1, 1):
         for sz in (-1, 1):
             slab(p, SLATE, (sx * .60, .42, sz * .385), (.13, .72, .13), .03, "metal")
-    slab(p, CREAM, (0, .755, 0), (1.32, .09, .90), .035, seg=3)
+    slab(p, CREAM, (0, .755, 0), (1.32, .09, .90), .035, seg=2)
     for c, h in (((-.48, .80, -.30), (.22, .055, .15)), ((.50, .80, .28), (.19, .05, .16)), ((.52, .80, -.32), (.15, .045, .12)), ((-.53, .795, .32), (.13, .04, .11))):
         p.put("#F2FAFF", ball(c, h, 7, 14), "satin")
     slab(p, SLATE, (0, .42, .425), (.78, .40, .04), .018, "metal")
@@ -1015,11 +1015,11 @@ def heater_crate():
         lit(p, "#FF9A33", rod((-.31, .31 + k * .073, .456), (.31, .31 + k * .073, .456), .017, sides=8))
     for i in range(3):
         x = -.36 + .36 * i
-        p.lathe(SLATE, [(0, .79), (.155, .79), (.155, .85), (.135, .87), (0, .87)], (x, 0, 0), sides=20, finish="metal")
-        lit(p, "#FF8A2B", turn(crisp([(0, .86), (.115, .86), (.115, 1.24), (0, 1.24)], .02), 20, I3, (x, 0, 0)))
+        p.lathe(SLATE, [(0, .79), (.155, .79), (.155, .85), (.135, .87), (0, .87)], (x, 0, 0), sides=16, finish="metal")
+        lit(p, "#FF8A2B", turn(crisp([(0, .86), (.115, .86), (.115, 1.24), (0, 1.24)], .02), 16, I3, (x, 0, 0)))
         for y in (.96, 1.06, 1.16):
-            p.put("#C9502F", hoop((x, y, 0), .117, .011, n=20, sides=5), "satin")
-        p.lathe(SLATE, [(0, 1.23), (.128, 1.23), (.128, 1.28), (.09, 1.31), (.04, 1.315), (.04, 1.335), (0, 1.335)], (x, 0, 0), sides=20, finish="metal")
+            p.put("#C9502F", hoop((x, y, 0), .117, .011, n=16, sides=5), "satin")
+        p.lathe(SLATE, [(0, 1.23), (.128, 1.23), (.128, 1.28), (.09, 1.31), (.04, 1.315), (.04, 1.335), (0, 1.335)], (x, 0, 0), sides=16, finish="metal")
     p.write(7000)
 
 
@@ -1073,7 +1073,7 @@ def moon_cache():
     `inside` is the warm liner, seen once the lid is up."""
     p = Prop("cave_moon_cache", 42)
     for (x, y, z), (w, h, d), c, trim in (((-.70, .50, 0), (1.14, .98, .94), "#C98F4E", "#B47B40"), ((.70, .45, .20), (.95, .89, .95), "#8B7BA8", "#6C5E88"), ((.65, .40, -.85), (1.05, .79, .86), "#D9A765", "#B47B40")):
-        slab(p, c, (x, y, z), (w, h, d), .055, seg=3, wear=dusty(-.2, .8))
+        slab(p, c, (x, y, z), (w, h, d), .055, seg=2, wear=dusty(-.2, .8))
         for sx in (-1, 1):
             for sz in (-1, 1):
                 slab(p, SLATE, (x + sx * (w / 2 - .04), y, z + sz * (d / 2 - .04)), (.12, h + .01, .12), .028, "metal")
@@ -1084,12 +1084,12 @@ def moon_cache():
         slab(p, BRASS, (.70, .935, zz), (1.0, .02, .08), .008, "metal", 1)
     # A coil of line and a tin left on the stack.
     for k in range(3):
-        p.put("#E3C58B", hoop((.62, .97 + k * .045, .18), .17 - k * .012, .027, n=24, sides=7), "cloth")
+        p.put("#E3C58B", hoop((.62, .97 + k * .045, .18), .17 - k * .012, .027, n=20, sides=6), "cloth")
     p.lathe(TEAL, [(0, 0), (.11, 0), (.11, .22), (.09, .25), (.05, .26), (.05, .29), (0, .29)], (1.0, .79, -.85), I3, 18)
     lit(p, "#FFD98A", rbox((0, 0, 0), (1.0, .03, .80), .012, I3, 2), "inside")
     for x, z, c in ((-.28, .12, CORAL), (.02, -.10, TEAL), (.30, .14, CREAM), (-.10, .22, BRASS), (.24, -.20, CORAL)):
         p.put(c, rbox((x, .06, z), (.24, .12, .20), .03, turned(x * 2), 2), "satin", "inside")
-    slab(p, "#E3B271", (0, .045, .50), (1.20, .09, 1.0), .035, seg=3, part="lid")
+    slab(p, "#E3B271", (0, .045, .50), (1.20, .09, 1.0), .035, seg=2, part="lid")
     for x in (-.36, .36):
         slab(p, SLATE, (x, .047, .50), (.11, .105, 1.02), .02, "metal", part="lid")
     slab(p, "#8A5E33", (0, .0, .50), (1.02, .02, .82), .008, "satin", 1, "lid")
