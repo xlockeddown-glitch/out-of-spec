@@ -1133,18 +1133,16 @@ static func _bead(is_soft: bool) -> Mesh:
 	return out
 
 
-static func _flowers(is_soft: bool, rng: RandomNumberGenerator, petals: Color) -> MeshInstance3D:
-	var pieces: Array[Array] = []
+static func _flowers(pieces: Array[Array], at: Vector3, is_soft: bool, rng: RandomNumberGenerator, petals: Color) -> void:
 	var bead: Mesh = _bead(is_soft)
 	for i: int in 7:
 		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * 0.5 * sqrt(rng.randf())
 		var high: float = rng.randf_range(0.22, 0.4)
-		pieces.append([_rod(is_soft, 0.05, high), _at(Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
+		pieces.append([_rod(is_soft, 0.05, high), _at(at + Vector3(off.x, high * 0.5 - 0.03, off.y)), REED])
 		for petal: int in 5 if is_soft else 4:
 			var way: Vector2 = Vector2.from_angle(TAU * petal / (5.0 if is_soft else 4.0) + (i if is_soft else 0)) * 0.085
-			pieces.append([bead, _at(Vector3(off.x + way.x, high + 0.01, off.y + way.y), Vector3(0.13, 0.05, 0.1), -way.angle()), petals])
-		pieces.append([bead, _at(Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
-	return _joined(pieces)
+			pieces.append([bead, _at(at + Vector3(off.x + way.x, high + 0.01, off.y + way.y), Vector3(0.13, 0.05, 0.1), -way.angle()), petals])
+		pieces.append([bead, _at(at + Vector3(off.x, high + 0.03, off.y), Vector3(0.1, 0.08, 0.1)), HEART])
 
 
 ## Lily pads lying on the water round the origin, two of them in bloom.
@@ -1596,14 +1594,14 @@ class View extends Node3D:
 			_old_water.mesh = null
 		for entry: Array in _growing:
 			if is_instance_valid(entry[0]):
-				(entry[0] as Node3D).scale = (entry[1] as Vector3) * lerpf(START_SCALE, 1.0, much)
+				(entry[0] as Node3D).scale = (entry[2] as Vector3).lerp(entry[1], much)
 		if _blend >= 1.0:
 			_growing.clear()
 
 
 	## `node` comes up from nothing where it stands, with the change that is starting.
-	func _grow(node: Node3D) -> void:
-		_growing.append([node, node.scale])
+	func _grow(node: Node3D, start := Vector3.ONE * START_SCALE) -> void:
+		_growing.append([node, node.scale, node.scale * start])
 
 
 	func _show_features(shown: Array) -> void:
@@ -1892,8 +1890,14 @@ class View extends Node3D:
 
 
 	func _add_flowers(holder: Node3D) -> void:
+		# One draw for all eleven patches. Grow up from the ground, keeping each root in place.
+		var pieces: Array[Array] = []
 		for i: int in FLOWERS_DEG.size():
-			_raise_mesh(holder, PuckerLook._flowers(soft_look, _rng(80 + i), PETALS[i % PETALS.size()]), PuckerLook.on_ground(PuckerLook._flowers_at(i)))
+			var at := PuckerLook.on_ground(PuckerLook._flowers_at(i))
+			PuckerLook._flowers(pieces, at, soft_look, _rng(80 + i), PETALS[i % PETALS.size()])
+		var flowers := PuckerLook._joined(pieces)
+		holder.add_child(flowers)
+		_grow(flowers, Vector3(1.0, START_SCALE, 1.0))
 
 
 	## From the shore out over deep water, on piles that reach the bed.
