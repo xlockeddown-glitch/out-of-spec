@@ -167,7 +167,7 @@ func advance(delta: float) -> void:
 	for i: int in 2:
 		var side: float = SIDES[i]
 		_legs[i].position.z = side * front * WalkerModel.SWING_M
-		if _modelled and npc_id in STRIDERS:  # Slice 465: round thighs swing from the hip instead.
+		if npc_id in STRIDERS and (_modelled or npc_id == "odile"):  # Slice 465: round thighs swing from the hip instead.
 			_legs[i].position.z = side * front * STRIDE_M
 			_legs[i].rotation.x = -side * front * STRIDE_TURN
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)

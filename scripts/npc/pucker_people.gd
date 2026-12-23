@@ -18,12 +18,13 @@ const BLACK := Color("#33313a")
 const LENS := Color("#2e9fa3")
 const STEEL := Color("#c4c9d0")
 const INK := Color("#1e1214")
+const GRIP := Vector3(0.045, -0.030, -0.045)  # palm from whistle, see FigurePoses
 
 
 ## Units are 0.1 m, from each joint. Returns the hip's height in meters.
 static func build(body: Node3D, upper: Node3D, head: Node3D, arms: Array[Node3D], legs: Array[Node3D]) -> float:
 	upper.position = Vector3(0, HIP_M, 0)
-	head.position = Vector3(0, 0.54, 0.01)
+	head.position = Vector3(0, 0.505, 0.01)
 	for i: int in 2:
 		var side: float = NpcFigure.SIDES[i]
 		var end: String = "L" if i == 0 else "R"
@@ -74,7 +75,10 @@ static func _torso(upper: Node3D) -> void:
 		glasses.ball(Vector3(side * 0.5, -0.48, -0.72), Vector3(0.78, 0.18, 0.78), LENS, Vector3(-0.3, 0, 0))
 	glasses.ball(Vector3(0, 0.1, -0.5), Vector3(0.7, 0.5, 0.4), BLACK)
 	_part(upper, "Binoculars", glasses, Vector3(0, 0.17, -0.19))
-	_part(upper, "Whistle", _whistle(), Vector3(0, 0.39, -0.185))
+	var whistle: StoryClay = _whistle()
+	for side: float in NpcFigure.SIDES:
+		whistle.tube([Vector3(0, -0.18, 0), Vector3(side * 0.62, 0.75, 0.40), Vector3(side * 0.68, 1.05, 1.35)], [0.05, 0.05, 0.05], BLACK, 5)
+	_part(upper, "Whistle", whistle, Vector3(0, 0.39, -0.185))
 
 
 static func _whistle() -> StoryClay:
@@ -104,6 +108,7 @@ static func _face(head: Node3D) -> void:
 		clay.ball(Vector3(2.12 * cos(turn), 2.72 - 0.42 * sin(turn), 0.18 + 2.0 * sin(turn)), Vector3(0.86, 0.62, 0.86), CAP if i % 2 == 0 else CAP_SHADE)
 	_part(head, "Head", clay)
 	_part(head, "WhistleUp", _whistle(), Vector3(0, 0.105, -0.245), Vector3(-PI / 2, 0, 0))
+	head.get_node("WhistleUp").set_meta("grip", GRIP)
 
 
 ## Slice 465's round thighs swing from the hip; hers also bend at the knee as the foot comes through.

@@ -4,7 +4,7 @@ so she can sit in her chair, hold its arms and bring the whistle to her mouth.""
 from cast474_kit import *
 
 SKIN, WARM, LINE = "#EDA273", "#DF5338", "#C4623F"
-CAP, CAP_COOL, HAIR, HAIR_LIT, HAIR_DARK = "#EBE3DC", "#B9A8B8", "#D3CED2", "#E9E5E6", "#A9A2AC"
+CAP, CAP_COOL, HAIR, HAIR_LIT, HAIR_DARK = "#DDD4D0", "#AD9CB0", "#D3CED2", "#E9E5E6", "#A9A2AC"
 RED, RED_DARK, RED_LIT, CREAM, SEAM = "#B94A40", "#7F2F2D", "#CB6253", "#EBD5B4", "#E9B08E"
 TEAL, TEAL_DARK, PIPING = "#1F7F80", "#14565B", "#EBD9B6"
 BLACK, BLACK_LIT, STRAP, STEEL, STEEL_DARK = "#33313A", "#565260", "#40343A", "#C4C9D0", "#7E8590"
@@ -81,7 +81,7 @@ def coat():
         edge = np.exp(-((p[:, 1] - .50) / .03)**2) * .12
         top = np.clip(n[:, 1], 0, 1) * .16 * (p[:, 1] > .85)
         return np.where(inside, .60, 1 + edge + top)
-    odile.add("torso", RED, skin(solid, (-.33, .47, -.27), (.33, 1.09, .27), .0112, 1540), "cloth", worn)
+    odile.add("torso", RED, skin(solid, (-.33, .47, -.27), (.33, 1.09, .27), .0112, 1260), "cloth", worn)
     front = look(COAT, (0, 0, 0))
     back = look(COAT, (0, 0, 0), yaw(pi))
     y = np.linspace(.520, .860, 9)
@@ -153,8 +153,11 @@ def arm(s, side):
         odile.add(f"arm_{side}", "#C7A884", loop(ring, .0020, sides=4, normal=way * k), "cloth")
     out = unit(A([.92, .36, 0])) * k  # the band down the sleeve
     way2 = way * k
-    pts = [SHOULDER * k + way2 * d + (out - way2 * (out @ way2)) * r for d, r in ((-.005, .0945), (.050, .0965), (.100, .0965), (.140, .0925))]
-    odile.add(f"arm_{side}", SEAM, sweep(smooth_path(A(pts), 3), .0026, None, 4, out), "cloth")
+    out2, on = out - way2 * (out @ way2), mirrored(solid, s)
+    pts = A([SHOULDER * k + way2 * d + out2 * .09 for d in np.linspace(-.010, .142, 6)])
+    for _ in range(30):
+        pts = pts - out2 * (on(pts) - .0008)[:, None] * .8
+    odile.add(f"arm_{side}", SEAM, sweep(smooth_path(pts, 2), .0030, .0016, 4, out), "cloth")
 
     fore = limb([ELBOW, ELBOW + (WRIST - ELBOW) * .34 + [.003, 0, .002], ELBOW + (WRIST - ELBOW) * .72, WRIST], [.066, .0665, .055, .0460])
     f = unit(WRIST - ELBOW + [0, 0, -.02])
@@ -163,7 +166,7 @@ def arm(s, side):
     palm = moved(hand(1.34, (.30, .34, .40, .48), .35, .055, 1, 1.24), WRIST + f * .004, turned)
     whole = blend(.022, fore, palm)
     crease = creased(whole, [((.27, .612, -.06), (.36, .612, -.06), .007, -.0022)])
-    odile.add(f"fore_{side}", SKIN, shape(crease, (.20, .40, -.15), (.42, .86, .10), s, .0064, 900), "skin", rosy([(ELBOW * k + A([s * .02, 0, .06]), .045, .30)], knuckles(s)))
+    odile.add(f"fore_{side}", SKIN, shape(crease, (.20, .40, -.15), (.42, .86, .10), s, .0066, 830), "skin", rosy([(ELBOW * k + A([s * .02, 0, .06]), .045, .30)], knuckles(s)))
 
 
 def knuckles(s):
@@ -197,8 +200,11 @@ def leg(s, side):
     a = np.linspace(0, 2 * pi, 21)
     ring = hem * k - way * k * .003 + (np.outer(np.cos(a), x) + np.outer(np.sin(a), y)) * .1050
     odile.add(f"leg_{side}", PIPING, loop(ring, .0085, sides=7, normal=way * k), "cloth")
-    thigh = limb([HIP + way * .06, HIP + way * .15, KNEE], [.0955, .0920, .0798])
-    odile.add(f"leg_{side}", SKIN, shape(thigh, (-.02, .20, -.13), (.24, .52, .13), s, .0120, 260), "skin", rosy([(KNEE * k + A([0, .0, -.085]), .040, .30)]))
+    # Thigh and shin share the kneecap, so standing they meet without a step and bent it stays round.
+    dimple = egg(KNEE + [0, -.004, -.060], (.044, .042, .023))
+    glow = [(KNEE * k + A([0, .0, -.085]), .040, .32)]
+    thigh = blend(.018, limb([HIP + way * .06, HIP + way * .15, KNEE], [.0955, .0920, .0802]), dimple)
+    odile.add(f"leg_{side}", SKIN, shape(thigh, (-.02, .20, -.13), (.24, .52, .13), s, .0088, 400), "skin", rosy(glow))
 
     rot = yaw(-.16)
     put = lambda q: A(q) @ rot.T + A([ANKLE[0], 0, 0])
@@ -207,13 +213,12 @@ def leg(s, side):
     toes = [egg(put((-.0425, .029, -.137)), (.0245, .026, .034), rot)] + [
         egg(put((x_, .023, z_)), (.0165 - i * .0008, .020, .026), rot) for i, (x_, z_) in enumerate(((-.0085, -.146), (.0165, -.139), (.0390, -.126), (.0580, -.108)))]
     shin = limb([KNEE, KNEE + [.002, -.045, .004], KNEE + [.003, -.090, .009], KNEE + [.004, -.130, .012], ANKLE + [0, .050, .001], ANKLE], [.0800, .0800, .0785, .0725, .0620, .0560])
-    dimple = egg(KNEE + [0, -.004, -.060], (.046, .044, .024))
-    whole = blend(.0065, blend(.030, blend(.040, shin, dimple), foot), blend(.0045, *toes))
+    whole = blend(.0065, blend(.030, blend(.018, shin, dimple), foot), blend(.0045, *toes))
     whole = keep(.005, whole, lambda p: .0015 - p[:, 1])
     whole = creased(whole, [((.075, .272, -.078), (.140, .272, -.078), .008, -.0025), ((.078, .083, -.045), (.142, .083, -.045), .008, -.0022)])
     toe_glow = [(put(q) * k, .024, .34) for q in ((-.0425, .035, -.150), (-.0085, .03, -.158), (.0165, .03, -.150), (.039, .03, -.138), (.058, .028, -.120))]
     odile.add(f"shin_{side}", SKIN, shape(whole, (-.01, -.012, -.21), (.24, .40, .13), s, .0076, 890), "skin",
-              rosy([(KNEE * k + A([0, .0, -.085]), .040, .34), (ANKLE * k + A([s * .05, .0, .0]), .03, .20)], toe_glow))
+              rosy(glow, [(ANKLE * k + A([s * .05, .0, .0]), .03, .20)], toe_glow))
     top = Face.on(mirrored(whole, s), A([0, .2, 0]), pitch(pi / 2) if (pitch(pi / 2) @ Z)[1] < 0 else pitch(-pi / 2))
     flip = (pitch(pi / 2) if (pitch(pi / 2) @ Z)[1] < 0 else pitch(-pi / 2)) @ Y
     big = put((-.0425, 0, -.148)) * k
@@ -245,7 +250,7 @@ def head():
     whole = blend(.03, blend(.010, SKULL, nose), limb([(0, .985, .012), (0, 1.15, .012)], [.079, .079]))
     whole = creased(whole, [((s * .064, 1.224, -.17), (s * .084, 1.184, -.16), .011, -.0026) for s in (-1, 1)])
     cheeks = [(A([s * .134, 1.222, -.135]), .062, .72) for s in (-1, 1)]
-    odile.add("head", SKIN, skin(whole, (-.26, .99, -.26), (.26, 1.50, .22), .0086, 1600), "skin", rosy(cheeks, [(A([0, 1.244, -.222]), .030, .46)]))
+    odile.add("head", SKIN, skin(whole, (-.26, .99, -.26), (.26, 1.50, .22), .0087, 1450), "skin", rosy(cheeks, [(A([0, 1.244, -.222]), .030, .46)]))
     for s in (-1, 1):
         rot = yaw(s * .42) @ spin(-s * .10)
         c = A([s * .212, 1.226, .012])
@@ -255,8 +260,6 @@ def head():
     Eyes(odile, face, .073, -.002, .0345, .0375, iris="#3A1D14", ink="#160C0C", lash="#1E1214", lashes=3, look=(.003, -.001), big=1.0, pupil=.74, line=.0066, smile=.25, lid=.96, tilt=.05)
     for s in (-1, 1):
         brow(odile, face, "#F0ECEA", [(s * .034, .052), (s * .058, .068), (s * .088, .068), (s * .116, .047)], .0145, lift=.007)
-        for a, b, c in (((.112, -.040), (.122, -.046), (.134, -.048)), ((.106, -.050), (.118, -.057), (.131, -.060)), ((.104, -.062), (.115, -.069), (.126, -.071))):
-            odile.add("head", "#CE5B3D", face.line(A([a, b, c]) * [s, 1], A([.0008, .0021, .0007]), .0004, 4), "skin")
         for a, b, c in (((.118, .014), (.128, .019), (.140, .019)), ((.119, .004), (.129, .005), (.140, .001))):
             odile.add("head", LINE, face.line(A([a, b, c]) * [s, 1], A([.0006, .0018, .0006]), .0004, 4), "skin")
         odile.add("head", "#D8835A", face.line(smooth_path(A([(s * .048, -.047, 0), (s * .070, -.0525, 0), (s * .092, -.046, 0)]), 3)[:, :2], A([.0004, .0011, .0017, .0020, .0017, .0011, .0004]), .0004, 4), "skin")
@@ -282,11 +285,12 @@ def hair():
             ang = -pi / 2 + s * A([b, b + .035, b + .10, b + .19])
             pts = on_head(ang, A([low, low * .55, low * .1 + .004, .030]), A([.0045, .0125, .015, .013]))
             nor = unit(pts - SKULL_MID)
-            odile.add("head", HAIR_LIT if i % 2 else HAIR, lock(pts[::-1], .0225, .52, 2, 8, unit(smooth_path(nor[::-1], 2)), root=.75, tip=.10, belly=.55, groove=.10), "satin",
+            odile.add("head", HAIR_LIT if i % 2 else HAIR, lock(pts[::-1], .0265, .50, 2, 8, unit(smooth_path(nor[::-1], 2)), root=.75, tip=.50, belly=.45, groove=.10), "satin",
                       lambda p, m: np.resize([1.0, .86], len(p)))
-        # One wisp in front of the ear.
-        w = [on_head(A(-pi / 2 + s * q), A(h), A(l)) for q, h, l in ((1.22, .010, .014), (1.20, -.040, .016), (1.17, -.078, .013), (1.10, -.104, .009))]
-        odile.add("head", HAIR_LIT, lock(w, .0150, .55, 3, 8, A([s, 0, -.4]), root=.8, tip=.05, belly=.4, groove=.08), "satin")
+        # The temple: soft locks that fall from under the frill and sweep back over the top of the ear.
+        for i, (q0, low, wide) in enumerate(((1.36, -.088, .030), (1.18, -.098, .029), (1.00, -.082, .025))):
+            w = [on_head(A(-pi / 2 + s * (q0 + dq)), A(h), A(l)) for dq, h, l in ((-.05, .020, .012), (-.04, low * .42, .017), (.05, low * .82, .017), (.22, low, .010))]
+            odile.add("head", (HAIR, HAIR_LIT, HAIR)[i], lock(w, wide, .50, 3, 8, unit(A(w[1]) - SKULL_MID), root=.9, tip=.22, belly=.42, groove=.10), "satin")
     for i in range(9):
         b = pi / 2 + (i - 4) * .25
         pts = [on_head(A(b), A(h), A(l)) for h, l in ((.020, .012), (-.030, .018), (-.066, .017), (-.092 - .012 * (i % 2), .010))]
@@ -325,9 +329,9 @@ def cap():
     # The top button and its little gathers.
     odile.add("head", CAP, turn([(.026, -.004), (.027, .004), (.020, .011), (0, .013)], 14, LEAN, lean(A([0, .240, 0]))), "satin")
     # The elastic band.
-    b = np.linspace(0, 2 * pi, 61)
-    band = lean(np.c_[rx * 1.022 * np.cos(b), np.full(61, .006), rz * 1.022 * np.sin(b)])
-    odile.add("head", CAP_COOL, loop(band, .0100, .0080, 6, LEAN @ Y), "satin")
+    b = np.linspace(0, 2 * pi, 41)
+    band = lean(np.c_[rx * 1.022 * np.cos(b), np.full(41, .006), rz * 1.022 * np.sin(b)])
+    odile.add("head", CAP_COOL, loop(band, .0100, .0080, 4, LEAN @ Y), "satin")
     # Frills: one falls over her hair, one stands back over the cap.
     for waves, base, reach, drop, amp, turn_by in ((15, -.002, .038, -.026, .0125, .0), (16, .014, .046, .014, .0140, .7)):
         m = waves * 6

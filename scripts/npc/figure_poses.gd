@@ -15,11 +15,10 @@ const ALL: Array[String] = [SIT, WHISTLE, WAVE, SWIM]
 ## What a chair has to offer, in meters from the figure's own origin: the origin is level with the
 ## soles, right under the hips. Stand a figure at a tall chair's footrest height, not on the ground.
 const SEAT_M: float = 0.20
-const SEATED_HIP_M: float = 0.30
 ## The top of the right armrest where the palm lies; the left one is mirrored.
 const ARMREST := Vector3(0.325, 0.50, -0.20)
 ## The palm's middle rides this far above the armrest.
-const PALM_M: float = 0.035
+const PALM_M: float = 0.050
 ## Swimmers lie this far under the surface, which is at the origin.
 const SWIM_DEPTH_M: float = 0.10
 const SWIM_PITCH: float = -1.22
@@ -29,6 +28,8 @@ const EASE_PER_S: float = 3.5
 ## Where a cut arm's palm is, from its elbow. Straight arms use STRAIGHT, from the shoulder.
 const PALM: Dictionary[String, Vector3] = {"odile": Vector3(0.030, -0.245, -0.036)}
 const STRAIGHT := Vector3(0.0, -0.36, 0.0)
+## Where the palm goes from the whistle in the mouth. A figure can set its own as meta "grip".
+const GRIP := Vector3(0.050, -0.070, -0.020)
 const MOUTH := Vector3(0.03, 0.10, -0.24)  # from the neck, for a model with no whistle of its own
 
 var pose: String = ""
@@ -44,6 +45,8 @@ var _fores: Array[Node3D] = []
 var _shins: Array[Node3D] = []
 var _palm: Vector3
 var _body_rest: Transform3D
+var _leg_rest: Array[Vector3] = []
+var _leg_back: float = 0.0  # how far a leg reaches behind its joint: what it lies on when seated
 var _stroke: float = 0.0
 
 
@@ -55,8 +58,16 @@ func _init(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: Array[No
 	_legs = legs
 	for i: int in 2:
 		var end: String = "L" if i == 0 else "R"
+		_leg_rest.append(Vector3(legs[i].position.x, legs[i].position.y, 0))
 		_fores.append(arms[i].get_node_or_null("Fore" + end))
 		_shins.append(legs[i].get_node_or_null("Shin" + end))
+	for node: Node in legs[0].find_children("*", "MeshInstance3D", true, false) + ([legs[0]] if legs[0] is MeshInstance3D else []):
+		var at := Transform3D.IDENTITY
+		var up: Node3D = node
+		while up != legs[0]:
+			at = up.transform * at
+			up = up.get_parent()
+		_leg_back = maxf(_leg_back, (at * (node as MeshInstance3D).get_aabb()).end.z)
 	_palm = PALM.get(id, STRAIGHT)
 	_body_rest = body.transform
 
@@ -73,6 +84,7 @@ func clear() -> void:
 	_body.transform = _body_rest
 	for i: int in 2:
 		_legs[i].rotation = Vector3.ZERO
+		_legs[i].position = _leg_rest[i]
 		if _fores[i] != null:
 			_fores[i].rotation = Vector3.ZERO
 		if _shins[i] != null:
@@ -106,25 +118,29 @@ func apply(delta: float, time: float) -> void:
 
 func _sit(much: float) -> void:
 	var size: float = _body.scale.y
-	var drop: float = SEATED_HIP_M - _hip_m()
+	# Some legs are drawn from the sole up instead of from the hip down: those turn about the hip too.
+	var hip: float = _leg_rest[0].y if _leg_rest[0].y > _upper.position.y * 0.5 else _upper.position.y
+	var drop: float = SEAT_M + _leg_back * size - (_body_rest * Vector3(0, hip, 0)).y
 	if _shins[0] != null:  # The soles stay where they are.
 		drop = -absf(_shins[0].position.y) * size
 	_body.position.y += drop * much
 	for i: int in 2:
 		var side: float = NpcFigure.SIDES[i]
 		_legs[i].rotation = Vector3(lerpf(_legs[i].rotation.x, PI / 2, much), -side * 0.10 * much, 0)
-		_legs[i].position.z *= 1.0 - much
+		var joint := Vector3(_leg_rest[i].x, hip, 0)
+		var seated: Vector3 = joint + _legs[i].basis * (_leg_rest[i] - joint)
+		_legs[i].position = _legs[i].position.lerp(seated, much)
 		if _shins[i] != null:
 			_shins[i].rotation = Vector3(-PI / 2 * much, 0, 0)
 		var rest := Vector3(side * ARMREST.x, ARMREST.y + PALM_M, ARMREST.z)
-		_hand(i, _in_upper(rest), Vector3(side * 0.6, -0.5, 0.8), side * PI / 2, much)
+		_hand(i, _in_upper(rest), Vector3(side * 0.6, -0.5, 0.8), -side * PI / 2, much)
 
 
 func _blow(much: float, time: float) -> void:
 	var lips: Vector3 = MOUTH
 	var whistle: Node3D = _head.get_node_or_null("WhistleUp")
 	if whistle != null:
-		lips = whistle.position + Vector3(0.028, -0.030, -0.030)
+		lips = whistle.position + (whistle.get_meta("grip", GRIP) as Vector3)
 	var puff: float = 0.0 if GameSettings.reduced_effects() else maxf(sin(time * 5.0), 0.0)
 	_head.rotation.x += (0.05 + 0.04 * puff) * much
 	_hand(1, _head.transform * lips, Vector3(0.75, -0.8, 0.1), 0.5, much)
@@ -132,9 +148,9 @@ func _blow(much: float, time: float) -> void:
 
 func _wave(much: float, time: float) -> void:
 	var swing: float = 0.0 if GameSettings.reduced_effects() else sin(time * 6.0)
-	var at: Vector3 = _arms[1].position + Vector3(0.19 + 0.07 * swing, 0.32, -0.10)
+	var at: Vector3 = _arms[1].position + Vector3(0.20 + 0.06 * swing, 0.32, -0.10)
 	_head.rotation.z += -0.08 * much
-	_hand(1, at, Vector3(1.0, -0.5, 0.1), -PI / 2, much)
+	_hand(1, at, Vector3(1.0, -0.5, 0.1), 0.95, much)
 
 
 func _swim(much: float) -> void:
@@ -151,7 +167,7 @@ func _swim(much: float) -> void:
 		var ahead: float = 0.06 + 0.24 * cos(turned)
 		var wide: float = 0.17 + 0.11 * sin(turned)
 		var under: float = -0.12 + 0.07 * sin(turned)
-		_hand(i, _arms[i].position + Vector3(side * wide, ahead, under), Vector3(side, 0.1, 0.3), side * PI / 2, much)
+		_hand(i, _arms[i].position + Vector3(side * wide, ahead, under), Vector3(side, 0.1, 0.3), -side * PI / 2, much)
 		var kick: float = 0.16 * sin(turned * 2.0 + i * PI)
 		_legs[i].rotation.x = lerpf(_legs[i].rotation.x, kick - 0.06, much)
 		_legs[i].rotation.z = side * 0.07 * much
