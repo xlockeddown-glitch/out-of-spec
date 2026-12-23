@@ -489,6 +489,7 @@ func _flow_surface(piece: Node3D) -> void:
 	var cute := CuteLook.enabled()
 	if cute:
 		_rounded_flow(surface, at, piece.position.y)
+		_flow_stones(surface, at, piece.position.y)
 	else:
 		_crust_tiles(surface, at, piece.position.y)
 	surface.index()
@@ -553,7 +554,8 @@ static func _rounded_flow(surface: SurfaceTool, at: Vector2, base_y: float) -> v
 	var outline := PackedVector2Array()
 	for i: int in 96:
 		var angle := TAU * i / 96.0
-		outline.append(Vector2.from_angle(angle) * _flow_radius(angle))
+		# Short of the stones, so that they and not the dark bed end the flow.
+		outline.append(Vector2.from_angle(angle) * (_flow_radius(angle) - 0.55))
 	var limit := ceili(FLOW_RADIUS_M)
 	for z: int in range(-limit, limit):
 		for x: int in range(-limit, limit):
@@ -573,13 +575,70 @@ static func _rounded_flow(surface: SurfaceTool, at: Vector2, base_y: float) -> v
 						surface.add_vertex(Vector3(offset.x, y + LandmarkDressing.PAINT_LIFT_M, offset.y))
 
 
+const COBBLE_PERIOD := Vector2(1.0, 1.73205)
+## [PLACEHOLDER] Rings of a cobble: how much of its cell each spans, and how high it stands, m.
+const COBBLE_RINGS: Array[Vector2] = [Vector2(0.485, -0.12), Vector2(0.475, 0.07), Vector2(0.39, 0.15), Vector2(0.22, 0.20)]
+
+
+static func _cobble_warp(p: Vector2) -> Vector2:
+	return Vector2(sin(p.y * 2.1 + p.x), cos(p.x * 2.4 - p.y)) * 0.105
+
+
+## A domed stone on every cell of the cobble texture, so the flow has real tops and real gaps (slice 470).
+static func _flow_stones(surface: SurfaceTool, at: Vector2, base_y: float) -> void:
+	const SIDES := 10
+	var width: float = ceilf(FLOW_RADIUS_M) * 2.0
+	for i: int in range(-2, 22):
+		for j: int in range(-2, 14):
+			var cell := Vector2(i, j) * 0.5 * COBBLE_PERIOD
+			if (i + j) % 2 != 0:
+				continue
+			var ring_points: Array[PackedVector2Array] = []
+			var roll: int = VoxelRock.hash_int(i, 1, j, 357)
+			var tall: float = 0.75 + (roll % 100) * 0.0065
+			var middle: Vector2 = _cobble_offset(cell, width)
+			var inset: float = _flow_radius(middle.angle()) - middle.length()
+			# The edge is broken: some of its stones are gone.
+			if inset < 0.25 or (inset < 1.1 and roll % 7 == 0):
+				continue
+			for ring: Vector2 in COBBLE_RINGS:
+				var points := PackedVector2Array()
+				for k: int in SIDES:
+					var way := Vector2.from_angle(TAU * k / SIDES)
+					# Between a hexagon and a circle, as the texture is.
+					var hex: float = 1.0 / maxf(absf(way.x), way.abs().dot(Vector2(0.5, 0.866025)))
+					points.append(_cobble_offset(cell + way * ring.x * lerpf(1.0, hex, 0.6), width))
+				ring_points.append(points)
+			for k: int in SIDES:
+				var next: int = (k + 1) % SIDES
+				for r: int in COBBLE_RINGS.size() - 1:
+					for corner: Vector2i in [Vector2i(r, k), Vector2i(r, next), Vector2i(r + 1, k), Vector2i(r, next), Vector2i(r + 1, next), Vector2i(r + 1, k)]:
+						_cobble_point(surface, at, base_y, ring_points[corner.x][corner.y], COBBLE_RINGS[corner.x].y * tall, width)
+				_cobble_point(surface, at, base_y, ring_points[-1][k], COBBLE_RINGS[-1].y * tall, width)
+				_cobble_point(surface, at, base_y, ring_points[-1][next], COBBLE_RINGS[-1].y * tall, width)
+				_cobble_point(surface, at, base_y, middle, 0.215 * tall, width)
+
+
+## Where the texture shows the point `p` of its unwarped cells, in metres from the flow's middle.
+static func _cobble_offset(p: Vector2, width: float) -> Vector2:
+	var at := p
+	for i: int in 5:
+		at = p - _cobble_warp(at)
+	return (at / 8.0 - Vector2.ONE * 0.5) * width
+
+
+static func _cobble_point(surface: SurfaceTool, at: Vector2, base_y: float, offset: Vector2, lift: float, width: float) -> void:
+	surface.set_uv(Vector2.ONE * 0.5 + offset / width)
+	surface.add_vertex(Vector3(offset.x, Terrain.height(at + offset, {}, true) - base_y + lift, offset.y))
+
+
 ## Warp a staggered hex grid, then soften each column's corners towards a circle.
 ## All relief is painted into the texture, including the sunward bevel.
 static func _cobble_texture() -> ImageTexture:
 	if _cobbles != null:
 		return _cobbles
 	const SIZE := 384
-	const PERIOD := Vector2(1.0, 1.73205)
+	const PERIOD := COBBLE_PERIOD
 	const SEAM := Color8(52, 53, 74)
 	var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
 	for z: int in SIZE:
@@ -588,7 +647,7 @@ static func _cobble_texture() -> ImageTexture:
 			var offset := (uv - Vector2.ONE * 0.5) * (ceilf(FLOW_RADIUS_M) * 2.0)
 			var inset := _flow_radius(offset.angle()) - offset.length()
 			var p := uv * 8.0
-			p += Vector2(sin(p.y * 2.1 + p.x), cos(p.x * 2.4 - p.y)) * 0.105
+			p += _cobble_warp(p)
 			var a := p.posmodv(PERIOD) - PERIOD * 0.5
 			var b := (p + PERIOD * 0.5).posmodv(PERIOD) - PERIOD * 0.5
 			var local := a if a.length_squared() < b.length_squared() else b
@@ -598,7 +657,7 @@ static func _cobble_texture() -> ImageTexture:
 			var hex := maxf(absf(local.x), local.abs().dot(Vector2(0.5, 0.866025)))
 			var radius := lerpf(hex, local.length(), 0.45)
 			var light := 0.5 - local.dot(Vector2(0.45, 0.8))
-			var bevel := top.darkened(0.22).lerp(top.lightened(0.28), light)
+			var bevel := top.darkened(0.10).lerp(top.lightened(0.16), light)
 			var stone := top.lerp(bevel, smoothstep(0.29, 0.43, radius))
 			var seam := smoothstep(0.435, 0.51, radius)
 			image.set_pixel(x, z, SEAM.lerp(stone, (1.0 - seam) * smoothstep(0.0, 0.15, inset)))
