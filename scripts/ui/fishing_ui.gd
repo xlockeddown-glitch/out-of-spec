@@ -439,7 +439,7 @@ func _show_catch(catch: Dictionary) -> void:
 	if catch.get("released", false):
 		_info.text += ".\nBack it goes. Odile writes it down."  # [PLACEHOLDER]
 	else:
-		_info.text += ", worth %s credits." % SP811.integer(int(catch["value"]))
+		_info.text += ", worth %s CR." % SP811.integer(int(catch["value"]))
 	if _picture != null:
 		_picture.texture = PuckerFish.picture(str(catch["species"]))
 		_picture.visible = _picture.texture != null

@@ -108,7 +108,7 @@
   "ui_deliver_word": "Deliver clean water",
   "ui_liters": "Liters to deliver: %s L",
   "ui_liters_end": "That is as far as it goes.",
-  "ui_price": "The colony pays %s credits a liter: %s credits for %s L.",
+  "ui_price": "The colony pays %s CR a liter: %s CR for %s L.",
   "ui_farm_room": "The farm cistern can take %s L more.",
   "ui_send_farm": "Send to the farm",
   "ui_sell_colony": "Sell to the colony",
@@ -140,5 +140,5 @@
   "cistern_full": "The farm cistern can't take any more.",
   "too_little": "That is too little water for the colony to pay for.",
   "sent": "Sent %s L of clean water to the farm cistern.",
-  "sold": "Sold %s L of clean water to the colony for %s credits."
+  "sold": "Sold %s L of clean water to the colony for %s CR."
 }

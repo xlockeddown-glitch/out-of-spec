@@ -183,7 +183,7 @@ static func problem(farm: Node, line: Dictionary, kind: String, units: int, play
 		"buy":
 			var cost: int = buy_cost(value, units, level)
 			if int(farm.credits) < cost:
-				return "Costs %d credits." % cost
+				return "Costs %s CR." % SP811.integer(cost)
 			var full: String = room_problem(farm, good, units)
 			if full != "":
 				return full

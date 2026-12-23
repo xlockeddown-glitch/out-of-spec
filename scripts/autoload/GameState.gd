@@ -13566,7 +13566,7 @@ func _grant_found_standard(standard_id: String, player_id: String = "") -> Strin
 	if owned_standards.has(standard_id):
 		var refund: int = standard_price_credits(standard_id, player_id)
 		add_credits(refund)
-		post_phone("FOUND: a spare %s. You already have one: %d CR back." % [sensor.short_name, refund])
+		post_phone("FOUND: a spare %s. You already have one: %s CR back." % [sensor.short_name, SP811.integer(refund)])
 		return ""
 	var today: int = GameClock.get_day_index()
 	owned_standards[standard_id] = today
@@ -17073,7 +17073,7 @@ func repair_structure(cell: Vector3i, player_id: String = "") -> String:
 	var kind: String = str(rec.get("kind", ""))
 	var price: int = Structures.repair_cost(kind)
 	if credits < price:
-		return "Needs %d credits; carrying %d." % [price, credits]
+		return "Needs %s CR; carrying %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	rec["wear"] = 0
 	rec["repaired_day"] = today
@@ -19985,7 +19985,7 @@ func tame(species: String, player_id: String = "") -> String:
 		return "Visit the animal's enclosure in the lab."
 	var cost := int(row["cost"])
 	if credits < cost:
-		return "This attempt needs %d CR." % cost
+		return "This attempt needs %s CR." % SP811.integer(cost)
 	if not _award_pet_daily("tame", species, id):
 		return "Try again tomorrow."
 	add_credits(-cost)

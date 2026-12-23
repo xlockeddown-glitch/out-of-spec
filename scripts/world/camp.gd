@@ -135,7 +135,7 @@ static func buy_problem(zone: String, open: bool, here: String, depth: int, supp
 	if not near_now:
 		return "The rover is too far from the camp."
 	if credits < SUPPLY_COST_CREDITS:
-		return "A night's supplies cost %d credits." % SUPPLY_COST_CREDITS
+		return "A night's supplies cost %s CR." % SP811.integer(SUPPLY_COST_CREDITS)
 	return ""
 
 
@@ -152,7 +152,7 @@ static func sleep_problem(zone: String, open: bool, depth: int, rover_here: bool
 	if not rover_here or not near_now:
 		return "Park the rover at the camp first."
 	if supplies < 1:
-		return "No supplies for the night. Buy a night's supplies at the camp (%d credits)." % SUPPLY_COST_CREDITS
+		return "No supplies for the night. Buy a night's supplies at the camp (%s CR)." % SP811.integer(SUPPLY_COST_CREDITS)
 	return ""
 
 

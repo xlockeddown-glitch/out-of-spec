@@ -67,7 +67,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Next stone piece", "action": &"stone_kind" },
 		{ "verb": "Build mode (farm structures)", "action": &"build_mode" },
 		{ "verb": "Next structure", "action": &"build_next" },
-		{ "verb": "Rotate a structure (in build mode)", "action": &"build_rotate" },
+		{ "verb": "Turn a structure or a house piece (in build mode)", "action": &"build_rotate" },
 		{ "verb": "Take down a structure (Shift repairs)", "action": &"build_remove" },
 	] },
 	{ "title": "MENUS", "lines": [

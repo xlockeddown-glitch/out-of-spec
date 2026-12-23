@@ -583,7 +583,7 @@ func test_with_every_block_found_a_case_pays_fallback_credits_and_still_counts()
 		gs.blocks_changed.connect(func() -> void: signals[0] += 1)
 		var credits_before: int = gs.credits
 		var reply: Variant = commands.execute(HOST, &"take_find", [str(case_find["id"]), day])
-		if reply != MineDepth.case_fallback_reply() or not str(reply).contains("credits"):
+		if reply != MineDepth.case_fallback_reply() or not str(reply).contains(" CR."):
 			return "Fallback reply must explain that every block is found and name credits: '%s'" % [reply]
 		if gs.credits != credits_before + MineDepth.CASE_FALLBACK_CREDITS:
 			return "Fallback case must pay %d credits (got +%d)." % [MineDepth.CASE_FALLBACK_CREDITS, gs.credits - credits_before]
