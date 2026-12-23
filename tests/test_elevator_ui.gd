@@ -393,6 +393,31 @@ func test_an_older_save_has_no_hint_yet() -> String:
 	)
 
 
+func test_an_older_save_has_no_heights_yet() -> String:
+	return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
+		var page := await _open(scene, "card") as ElevatorSheetUI
+		page._draft.heights = _books._sheet()
+		page._refresh()
+		if page._buttons["file"].disabled:
+			return "Five heights are written, so they can be filed."
+		page.queue_free()
+		await _world._frames(2)
+		# A save from before the order was filed, and then the order again.
+		GameState.elevator_state.stage = "running"
+		page = await _open(scene, "card") as ElevatorSheetUI
+		page.queue_free()
+		await _world._frames(2)
+		GameState.elevator_state.stage = "ordered"
+		page = await _open(scene, "card") as ElevatorSheetUI
+		if not page._buttons["file"].disabled:
+			return "Heights from the later save can still be filed."
+		for place: String in ElevatorCase.FLOORS:
+			if page._draft.heights[place] != ElevatorSheetUI.UNWRITTEN:
+				return "%s still has a height from the later save." % place
+		return ""
+	)
+
+
 func test_a_wrong_height_and_then_the_right_sheet() -> String:
 	return await _in_room(LOBBY, "ordered", func(scene: WalkAreaScene) -> String:
 		var page := await _open(scene, "card") as ElevatorSheetUI

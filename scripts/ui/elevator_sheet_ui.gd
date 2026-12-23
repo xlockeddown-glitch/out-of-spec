@@ -49,6 +49,10 @@ static func draft() -> Dictionary:
 	# An older save was loaded: that answer was never given.
 	if not _kept.wrong.is_empty() and int(_kept.wrong.miss) > int(state.miss):
 		_kept.wrong = {}
+	# Heights are only typed once the order is filed, so any left here are from a later save.
+	if asked() == "order":
+		for place: String in ElevatorCase.FLOORS:
+			_kept.heights[place] = UNWRITTEN
 	return _kept
 
 
