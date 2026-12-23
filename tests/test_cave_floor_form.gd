@@ -47,6 +47,21 @@ func test_ground_is_low_where_people_walk() -> String:
 	return ""
 
 
+## Rooms with their own cutaway walls get floor and nothing else: no rock round them, no stones on the boards.
+func test_rooms_with_own_walls_get_no_rock() -> String:
+	for id: String in [MaybeShed.ID, BShift.ID, QuietHouse.ID]:
+		var root: Node3D = _laid(WalkArea.get_area(id))
+		var arrays: Array = _arrays(root, "CrawlGround")
+		root.free()
+		for at: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			if at.y > 0.04:
+				return "%s has something %.2f m high on its floor" % [id, at.y]
+		for tint: Color in arrays[Mesh.ARRAY_COLOR]:
+			if tint.a > 0.0:
+				return "%s has rock in its floor" % id
+	return ""
+
+
 func test_colliders_same_and_plain_look_unchanged() -> String:
 	var previous := WalkAreaScene.area_id
 	var problem: String = ""

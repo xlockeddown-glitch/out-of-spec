@@ -22,7 +22,7 @@ const SHELF := Color(0.85, 0.5, 0.35)
 const ICE_TIP := Color(0.78, 0.92, 1.0)
 ## Crawls whose walls people built, and rooms that draw their own walls.
 const PLATED: Array[String] = ["colony_ruin", "colony_ruin_upper", "vent_maze"]
-const OWN_WALLS: Array[String] = ["maybe_shed", "b_shift", "quiet_house"]
+const OWN_WALLS: Array[String] = ["the_maybe", "b_shift", "quiet_house"]
 const MOST_LAID: int = 6
 
 const SEAM_M: float = 0.035
@@ -477,10 +477,12 @@ func _laid_floor(cell: Vector2i) -> void:
 	else:
 		parts = [Rect2(0, 0, 1, 2), Rect2(1, 0, 1, 1), Rect2(1, 1, 1, 1)]
 	for part: Rect2 in parts:
-		var tone: float = _rng.randf()
+		# A kept house has even boards and thin seams, so marks painted on them read.
+		var kept: bool = _area.id in OWN_WALLS
+		var tone: float = lerpf(0.45, _rng.randf(), 0.4 if kept else 1.0)
 		var own: Color = tint.lightened(0.09 * tone) if tone > 0.45 else tint.darkened(0.16 * (0.45 - tone) / 0.45)
 		own.a = 0.0
-		var seam := Color(tint.darkened(0.5), 0.0)
+		var seam := Color(tint.darkened(0.2 if kept else 0.5), 0.0)
 		var at: Vector3 = corner + Vector3(part.position.x, 0.0, part.position.y)
 		_slab(at, Vector3(part.size.x, 0, 0), Vector3(0, 0, part.size.y), Vector3.UP, own, seam, SEAM_M * (0.6 if boards else 1.0))
 		if boards:
