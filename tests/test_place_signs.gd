@@ -23,6 +23,7 @@ const ZONE_SIGNS: Dictionary[String, Array] = {
 	"hatch": ["WAY DOWN"], "lift": ["LIFT", "LIFT: BROKEN"], "camp": ["CAMP"], "walk_hatch": ["CRAWLSPACE"],
 	"crawl_hatch": ["CRAWLSPACE", "DRILL HUT", "VENT CRAWL"], "vent_hatch": ["VENT HATCH"],
 	"crate": ["HEATER CRATE", "PUMP CRATE", "PROP CRATE"], "fan_crate": ["FAN CRATE"], "pod": ["TEST POD"],
+	"elevator": ["ELEVATOR"],
 }
 ## The verbs of things to look at or pick up. They need no sign, and the dome has forty of them.
 const NO_SIGN_VERBS: Array[String] = ["Look", "Read", "READ", "Inspect", "Pick up"]

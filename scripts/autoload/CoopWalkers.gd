@@ -1071,7 +1071,7 @@ func _came_down_stairs(player_id: String, area: WalkArea, at: Vector3, now: int)
 ## the guest is on the farm with their own rover parked at the ruin's entrance (the guest's
 ## screen checks that it stopped; the host checks the place only, see below); the
 ## entry is at the airlock start or where a stair from the other floor lands.
-func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int) -> bool:
+func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = Time.get_ticks_msec()) -> bool:
 	if area.id == BShift.ID:  # slice 420
 		return _may_enter_b_shift(player_id, area, at)
 	if area.id == QuietHouse.ID:  # slice 422
