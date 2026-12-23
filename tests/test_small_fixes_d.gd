@@ -1,6 +1,6 @@
 extends RefCounted
-## Slice 517: small fixes, set four. The names in the glass house can be read, and a guest on
-## Deimos sees what the host opens.
+## Slice 517: small fixes, set four. The names in the glass house can be read, a guest on
+## Deimos sees what the host opens, and Fan Nine can be opened late.
 
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
 const CavePropsTest: GDScript = preload("res://tests/test_cave_props.gd")
@@ -8,6 +8,9 @@ const BedUiTest: GDScript = preload("res://tests/test_burrow_bed_ui.gd")
 const SoilTest: GDScript = preload("res://tests/test_burrow_soil.gd")
 const Look: GDScript = preload("res://tests/helpers/look.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
+const Q6: GDScript = preload("res://tests/test_pucker_q6.gd")
+const Q6Coop: GDScript = preload("res://tests/test_pucker_q6_coop.gd")
+const Net: GDScript = preload("res://tests/test_pucker_coop.gd")
 
 const SCREEN_HIGH_PX: float = 1080.0
 const LEAST_CAPITAL_PX: float = 12.0
@@ -323,4 +326,207 @@ func _crates_look(deep: DeimosDeep, gone: String) -> String:
 			return "crate '%s' should be %s." % [deep.crate_ids[i], "there" if there else "gone"]
 		if click.visible != there or click.enabled != there or (click.collision_layer != 0) != there:
 			return "a click on crate '%s' should %s." % [deep.crate_ids[i], "work" if there else "do nothing"]
+	return ""
+
+
+# --- Fan Nine, opened late ---------------------------------------------------------------
+
+func test_fan_nine_waits_for_the_level_and_then_plays_through() -> String:
+	var t: Q6 = Q6.new()
+	return t._with(func() -> String: return _wait_for_the_level(t))
+
+
+func test_fan_nine_opens_late_from_every_mark() -> String:
+	var t: Q6 = Q6.new()
+	return t._with(func() -> String:
+		var rows: Array = [["log", {"probes": ["7"]}], ["door", {"fan_off": true}]]
+		for mark: String in PuckerCase.ORDER.slice(PuckerCase.ORDER.find("q5")):
+			rows.append([mark, {}])
+		for row: Array in rows:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 7.0)
+			var why: String = _open_late(t, row[0], row[1])
+			if why != "":
+				return "%s: %s" % [row, why]
+		return "")
+
+
+func test_fan_nine_opens_for_both_while_a_guest_is_in() -> String:
+	var c: Q6Coop = Q6Coop.new()
+	c._net = Net.new()
+	return c._net._play(func(farm: GameStateScript, guest: Node) -> String: return _open_for_both(c, farm, guest))
+
+
+## A farm at `mark` with One Drop at a Time done and the lab one level short.
+func _too_low(t: Q6, mark: String, extra: Dictionary = {}) -> GameStateScript:
+	var gs: GameStateScript = t._farm(33)
+	var before: Array[String] = [Q6.UP, Q6.TEN, Q6.STONE, Q6.LAKE, Q6.DROP]
+	t._done_before(gs, before)
+	gs.pucker_state = {"mark": mark, "day": GameClock.get_day_index()}
+	gs.pucker_state.merge(extra.duplicate(true), true)
+	return gs
+
+
+## The lab gets to level 34. The second look lets what else opened then settle.
+func _level_up(gs: GameStateScript) -> void:
+	gs.lab_xp = gs.xp_for_level(34)
+	gs.update_quests()
+	gs.update_quests()
+
+
+func _points(gs: GameStateScript, who: String) -> int:
+	return int((gs.quest_points.get(who, {}) as Dictionary).get(Q6.FAN, 0))
+
+
+## Does what is left of the quest, whatever the mark. Returns the first refusal, or "".
+func _finish(t: Q6, gs: GameStateScript) -> String:
+	for i: int in 10:
+		var job: String = ""
+		var value: String = ""
+		match gs.pucker_stage:
+			"q5":
+				job = "log"
+				value = "9"
+			"log":
+				job = "probe"
+				for id: String in PuckerCase.DRAINS:
+					if value == "" and not id in gs.pucker_state.get("probes", []):
+						value = id
+			"drains":
+				job = "door"
+				value = "9"
+			"door":
+				job = "gate" if gs.pucker_state.get("fan_off", false) else "fan"
+			_:
+				return ""
+		var why: String = t._do(gs, job, value)
+		if why != "":
+			return "%s '%s' was refused: %s" % [job, value, why]
+	return "Fan Nine never ends: %s." % gs.pucker_state
+
+
+## Looks again, then saves and loads: nothing is paid twice.
+func _pays_no_more(t: Q6, gs: GameStateScript) -> String:
+	var xp: int = gs.lab_xp
+	gs.update_quests()
+	var loaded: GameStateScript = t._farm()
+	var why: String = loaded.farm_from_dict(t._save(gs))
+	if why != "":
+		return "The save did not load: %s" % why
+	loaded.update_quests_on_load()
+	loaded.update_quests()
+	for farm: GameStateScript in [gs, loaded]:
+		if _points(farm, Q6.ME) != 1 or farm.lab_xp != xp or int(t._entry(farm, Q6.FAN).get("done", -1)) < 0:
+			return "Paid again or lost: %d points, %d lab XP more." % [_points(farm, Q6.ME), farm.lab_xp - xp]
+	return ""
+
+
+func _wait_for_the_level(t: Q6) -> String:
+	var gs: GameStateScript = _too_low(t, "q5")
+	gs.update_quests()
+	if gs.quest_state.has(Q6.FAN):
+		return "Fan Nine opened at lab level 33."
+	var kept: Dictionary = t._save(gs)
+	var now: float = GameClock.elapsed_days
+	for row: Array in [["log", "9"], ["probe", "4"], ["door", "9"], ["fan", ""], ["gate", ""]]:
+		var got: String = t._do(gs, row[0], row[1])
+		if got != PuckerCase.line("not_asked"):
+			return "%s before the quest was answered '%s'." % [row, got]
+		if t._save(gs) != kept or GameClock.elapsed_days != now:
+			return "%s was refused and changed something." % [row]
+	_level_up(gs)
+	var entry: Dictionary = t._entry(gs, Q6.FAN)
+	if entry.is_empty() or int(entry["done"]) >= 0 or not entry["steps_done"].is_empty():
+		return "At level 34 Fan Nine should open with nothing done: %s." % entry
+	var xp: int = gs.lab_xp
+	var why: String = _finish(t, gs)
+	if why != "":
+		return why
+	if int(entry["done"]) < 0 or _points(gs, Q6.ME) != 1 or gs.lab_xp - xp != 130:
+		return "Want 130 lab XP and 1 point, got %d and %d: %s." % [gs.lab_xp - xp, _points(gs, Q6.ME), entry]
+	return _pays_no_more(t, gs)
+
+
+func _open_late(t: Q6, mark: String, extra: Dictionary) -> String:
+	var gs: GameStateScript = t._farm(33)
+	var why: String = gs.farm_from_dict(t._save(_too_low(t, mark, extra)))
+	if why != "":
+		return "the save did not load: %s" % why
+	gs.update_quests_on_load()
+	if gs.quest_state.has(Q6.FAN):
+		return "Fan Nine opened at lab level 33."
+	_level_up(gs)
+	var entry: Dictionary = t._entry(gs, Q6.FAN)
+	if entry.is_empty():
+		return "Fan Nine did not open at level 34."
+	var at: int = PuckerCase.ORDER.find(mark)
+	var ticked: Array = Q6.STEPS.filter(func(step: String) -> bool: return PuckerCase.ORDER.find(step) <= at)
+	if entry["steps_done"] != ticked:
+		return "opened with %s done, not %s." % [entry["steps_done"], ticked]
+	var all_done: bool = ticked.size() == Q6.STEPS.size()
+	if (int(entry["done"]) >= 0) != all_done:
+		return "done should be %s: %s." % [all_done, entry]
+	var xp: int = gs.lab_xp
+	why = _finish(t, gs)
+	if why != "":
+		return why
+	if int(entry["done"]) < 0 or _points(gs, Q6.ME) != 1:
+		return "it was not finished and paid: %s, %d points." % [entry, _points(gs, Q6.ME)]
+	if gs.lab_xp - xp != (0 if all_done else 130):
+		return "playing the rest gave %d lab XP." % (gs.lab_xp - xp)
+	return _pays_no_more(t, gs)
+
+
+func _open_for_both(c: Q6Coop, farm: GameStateScript, guest: Node) -> String:
+	var copy: GameStateScript = guest.commands.state
+	var chair: Vector2 = PuckerCase.ODILE_AT
+	for id: String in Q6Coop.DONE_BEFORE:
+		farm.quest_state[id] = {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [farm.local_player_id], "done": 1}
+	farm.pucker_state = {"mark": "q5", "day": GameClock.get_day_index()}
+	farm.lab_xp = farm.xp_for_level(33)
+	FarmCommands.guest = false
+	farm.update_quests()
+	var why: String = c._agree(farm, copy, "q5")
+	if why != "":
+		return why
+	if farm.quest_state.has(Q6.FAN) or copy.quest_state.has(Q6.FAN):
+		return "Fan Nine opened at lab level 33."
+	var got: String = c._guest_does(guest, chair, "log", "9")
+	if got != PuckerCase.line("not_asked"):
+		return "Before the quest the guest was answered '%s'." % got
+
+	FarmCommands.guest = false
+	_level_up(farm)
+	why = c._agree(farm, copy, "q5")
+	if why != "":
+		return why
+	if not farm.quest_state.has(Q6.FAN) or not copy.quest_state.has(Q6.FAN):
+		return "At level 34 Fan Nine should be open for both."
+	var xp: int = farm.lab_xp
+	# Who, where, the job, its value and the mark after it.
+	for row: Array in [
+		["guest", chair, "log", "9", "log"],
+		["guest", c._pipe("4"), "probe", "4", "log"],
+		["host", c._pipe("7"), "probe", "7", "log"],
+		["guest", c._pipe("9"), "probe", "9", "drains"],
+		["guest", chair, "door", "9", "door"],
+		["host", c._door(), "fan", "", "door"],
+		["guest", c._door(), "gate", "", "q6"],
+	]:
+		got = c._guest_does(guest, row[1], row[2], row[3]) if row[0] == "guest" else c._host_does(farm, row[1], row[2], row[3])
+		why = c._agree(farm, copy, row[4]) if got == "" else "refused: %s" % got
+		if why != "":
+			return "The %s's %s '%s': %s" % [row[0], row[2], row[3], why]
+
+	for time: String in ["At the end", "After another look"]:
+		if int(farm.quest_state[Q6.FAN]["done"]) < 0 or farm.lab_xp - xp != 130:
+			return "%s Fan Nine should be done for 130 lab XP, got %d." % [time, farm.lab_xp - xp]
+		for who: String in [farm.local_player_id, copy.local_player_id]:
+			for side: GameStateScript in [farm, copy]:
+				if _points(side, who) != 1:
+					return "%s %s has %d quest points on the %s's side, not 1." % [time, who, _points(side, who), "host" if side == farm else "guest"]
+		FarmCommands.guest = false
+		farm.update_quests()
+		why = c._agree(farm, copy, "q6")
+		if why != "":
+			return why
 	return ""
