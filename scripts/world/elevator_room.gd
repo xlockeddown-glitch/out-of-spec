@@ -2,7 +2,7 @@ class_name ElevatorRoom
 extends Node3D
 ## What an elevator room looks like and says (slice 531). Plain boxes and cylinders: each thing is
 ## one named node built by one small function, so later art can take its place. A wall thing is
-## built at the back wall, coming out toward +z. Sizes and colours are [PLACEHOLDER].
+## built at the back wall, coming out toward +z. Sizes and colors are [PLACEHOLDER].
 
 const WALL_M: float = 2.6
 const RIM_M: float = 0.2

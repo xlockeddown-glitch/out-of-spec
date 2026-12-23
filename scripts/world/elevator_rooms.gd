@@ -3,7 +3,7 @@ extends RefCounted
 ## The Slowest Elevator's eight rooms on foot (slice 531), data only, with no hazards and nothing
 ## saved. An id is PREFIX and ElevatorCase's name for the place; the car has one of its own.
 ## Only the lobby has a way out, and only stairs down lead between rooms: the car is not run yet.
-## Words: data/elevator.json, "site". Cells, sizes and colours are [PLACEHOLDER].
+## Words: data/elevator.json, "site". Cells, sizes and colors are [PLACEHOLDER].
 
 const PREFIX: String = "elevator_"
 const CAR: String = "car"
@@ -32,7 +32,7 @@ const CELLS: Dictionary[String, Dictionary] = {
 	"elevator_top": FLOOR_CELLS,
 }
 ## [floor, wall]
-const COLOURS: Dictionary[String, Array] = {
+const COLORS: Dictionary[String, Array] = {
 	"elevator_lobby": ["#b8934a", "#f0e2bd"], "elevator_car": ["#8a5a34", "#a9713f"],
 	"elevator_f1": ["#5f8a58", "#8fbf7f"], "elevator_f2": ["#9c7a2e", "#d8b44a"],
 	"elevator_f3": ["#7f4536", "#b5624a"], "elevator_f4": ["#4f6a94", "#7d9cc4"],
@@ -75,8 +75,8 @@ static func build(area_id: String) -> WalkArea:
 		rows.append(WalkArea.WALL + WalkArea.FLOOR.repeat(size.x - 2) + WalkArea.WALL)
 	rows.append(WalkArea.WALL.repeat(size.x))
 	area.rows = rows
-	var floor_tint := Color(str(COLOURS[area_id][0]))
-	area.look = {"floor": floor_tint, "wall": Color(str(COLOURS[area_id][1])),
+	var floor_tint := Color(str(COLORS[area_id][0]))
+	area.look = {"floor": floor_tint, "wall": Color(str(COLORS[area_id][1])),
 		"ambient": Color("#ffeedd"), "ambient_energy": 0.9, "bg": Color("#2c2430")}
 	if area_id == LOBBY_ID:
 		area.spawn_cell = Vector2i(2, 4)
