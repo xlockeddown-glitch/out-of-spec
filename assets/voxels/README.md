@@ -385,5 +385,15 @@ Furniture for the dome in the cute look, in `assets/voxels_cute/`, in meters, fr
 | `prop_sentinel_crib.glb` | The Cobalt Sentinel's tank | 7,950; built by `prop501_dome.py` (slice 501), as are the next two. The slot is stretched, so the model is pressed to match. Its brass socket holds the status light. Four parts (`body`, `bed`, `back`, `glass`): the close view fades only the glass and its frame. |
 | `prop_silk_winder.glb` | The hand-crank silk reel on the long bench | 2,792. |
 | `prop_mister_kit.glb` | The mister and the feeding tongs on their tray | 2,758. |
+| `voxels_cute/tadah_homes.glb` | Ta-Dah: five houses (a tall one in teal and in mustard, a dome in magenta and in teal, a twin one in plum) (`tools/voxgen/cute505_tadah.py`) | 36,151. |
+| `voxels_cute/tadah_gantry.glb` | Ta-Dah: the tower and its horn (`tools/voxgen/cute505_tadah.py`) | 12,422. |
+| `voxels_cute/tadah_stall.glb` | Ta-Dah: the market stall (`tools/voxgen/cute505_tadah.py`) | 8,391. |
+| `voxels_cute/tadah_signs.glb` | Ta-Dah: four billboards and three small signs, without words (`tools/voxgen/cute505_tadah.py`) | 15,862. |
+| `voxels_cute/tadah_yard.glb` | Ta-Dah: two parasols with seats and three stacks of crates (`tools/voxgen/cute505_tadah.py`) | 10,462. |
+| `voxels_cute/tadah_heap.glb` | Ta-Dah: Returns Mountain (`tools/voxgen/cute505_tadah.py`) | 7,111. |
+| `voxels_cute/tadah_wall.glb` | Ta-Dah: the wall's blocks, posts and ribs, and the lamp (`tools/voxgen/cute505_tadah.py`) | 4,407. |
+| `voxels_cute/tadah_ground.glb` | Ta-Dah: paving, plaza, stepping stones, craterlets, pebbles and tufts (`tools/voxgen/cute505_tadah.py`) | 6,777. |
+| `voxels_cute/tadah_rocks.glb` | Ta-Dah: rocks outside the wall and on the rim (`tools/voxgen/cute505_tadah.py`) | 1,799. |
+| `voxels_cute/tadah_house.glb` | Ta-Dah: what goes round the field house (`tools/voxgen/cute505_tadah.py`) | 5,965. |
 
 `dome_room.glb` in the cute folder has the voxel airlock as a part of its own (`airlock`), so the modelled one can take its place.

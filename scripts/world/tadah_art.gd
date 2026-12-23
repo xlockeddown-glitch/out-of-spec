@@ -4,7 +4,8 @@ extends RefCounted
 ## turns on, in meters. A missing, damaged or incomplete model gives nothing at all, so the caller
 ## draws its plain body instead of half of one.
 
-## Path -> part name -> {"mesh", "at"}, read once from each model.
+## Path -> part name -> {"mesh", "at"}, read once from each model. Everyone gets the same one, so it is
+## read-only.
 static var _read: Dictionary[String, Dictionary] = {}
 
 
@@ -40,5 +41,7 @@ static func _open(scene: PackedScene) -> Dictionary:
 				finish.vertex_color_is_srgb = true
 				OperatorArt.edged(finish)
 		found[String(piece.name)] = {"mesh": piece.mesh, "at": piece.position}
+		found[String(piece.name)].make_read_only()
 	model.free()
+	found.make_read_only()
 	return found
