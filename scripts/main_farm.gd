@@ -1062,7 +1062,9 @@ func _npc_target() -> Dictionary:
 		return {}
 	# The prompt goes up with Odile's name, over the umbrella.
 	var up_m: float = PuckerLook.TAG_LIFT_M if id == PuckerCase.NPC else 0.0
-	return {"at": figure.global_position + Vector3.UP * up_m, "verb": NpcTalk.verb(id), "action": &"interact", "npc": id}
+	var skips: bool = id == PuckerCase.NPC and _pucker_lake.opening() != null
+	var verb: String = _pucker_lake.view.odile_click.verb if skips else NpcTalk.verb(id)
+	return {"at": figure.global_position + Vector3.UP * up_m, "verb": verb, "action": &"interact", "npc": id}
 
 
 ## Slice 381: E's use of Roz's claim where this player stands on foot, as
@@ -1831,6 +1833,10 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 		prompt.clear()
 		return
 	prompt.limit = view.clear_rect().size
+	if prompt == _verb_prompt:
+		prompt.floor_px = HINT_CLEAR_PX
+		if _pucker_lake != null and _pucker_lake.opening() != null:
+			prompt.floor_px = maxf(prompt.floor_px, _pucker_lake.opening().caption_height())
 	prompt.label_origin = view.position
 	prompt.point_at(view.position + camera.unproject_position(at) + shift, String(target["verb"]), target["action"] as StringName)
 

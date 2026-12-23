@@ -16,7 +16,7 @@ const FLAT_M: float = 0.0505
 const HEAD_M: float = 1.6
 ## Things that stand in a solid of their own: how far a shape may lean out of it, below head height. The
 ## awning over a door and the seats round a parasol always did.
-const LEAN_M: Dictionary[String, float] = {"Home": 0.6, "Gantry": 0.35, "Parasol": 0.75, "Crate": 0.35, "ReturnsMountain": 0.75}
+const LEAN_M: Dictionary[String, float] = {"Home": 0.6, "Gantry": 0.35, "Parasol": 0.75, "Crate": 0.25, "ReturnsMountain": 0.75}
 const MARK: String = "[PLACEHOLDER] "
 const MOST_SIGNS: int = 6
 ## The fewest plain shapes each piece of the town is made of when it has no model.

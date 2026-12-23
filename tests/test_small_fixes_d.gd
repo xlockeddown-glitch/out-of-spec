@@ -53,6 +53,9 @@ func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:
 		if not tag.is_visible_in_tree() or labels.size() != 1:
 			return "Bed %d is right and should show one name." % (i + 1)
 		var label: Label3D = labels[0]
+		var named: String = _one_line(Substrates.species_name(BurrowSoil.KINDS[i]))
+		if _one_line(label.text) != named:
+			return "Bed %d says '%s', not '%s'." % [i + 1, label.text, named]
 		var board: MeshInstance3D = _widest(tag)
 		var why: String = _one_tag(camera, bay, board, label)
 		if why != "":
@@ -63,6 +66,9 @@ func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:
 				return "The tags of beds %d and %d overlap on the screen." % [j + 1, i + 1]
 		boards.append(hull)
 		solid.append(board)
+	var swapped: String = _names_follow_their_beds(room)
+	if swapped != "":
+		return swapped
 	var hidden: String = _hidden_person(scene, solid)
 	if hidden != "":
 		return hidden
@@ -108,6 +114,30 @@ func _read_the_tags(world: ClaimWorld, scene: WalkAreaScene) -> String:
 	for i: int in BurrowSoil.KINDS.size():
 		if (room.get_node("Bay%d/Tag" % (i + 1)) as Node3D).visible:
 			return "Bed %d is not right yet and should show no name." % (i + 1)
+	return ""
+
+
+## A name as it reads, however its lines break.
+func _one_line(text: String) -> String:
+	return PlayerText.glue(text).replace("\n", " ")
+
+
+## Takes one kind's bed away at a time: its name goes, and the other five stay.
+func _names_follow_their_beds(room: BurrowEndRoom) -> String:
+	var bays: Dictionary = GameState.burrow_end_state["bays"]
+	for kind: String in BurrowSoil.KINDS:
+		var bed: Variant = bays[kind]
+		bays.erase(kind)
+		GameState.burrow_end_changed.emit()
+		var gone: Array[String] = []
+		for i: int in BurrowSoil.KINDS.size():
+			for label: Label3D in room.get_node("Bay%d/Tag" % (i + 1)).find_children("*", "Label3D", true, false):
+				if not label.is_visible_in_tree():
+					gone.append(_one_line(label.text))
+		bays[kind] = bed
+		GameState.burrow_end_changed.emit()
+		if gone != [_one_line(Substrates.species_name(kind))]:
+			return "Without the bed of '%s' these names go: %s." % [kind, gone]
 	return ""
 
 
@@ -511,6 +541,10 @@ func _open_late(t: Q6, mark: String, extra: Dictionary) -> String:
 	var all_done: bool = ticked.size() == Q6.STEPS.size()
 	if (int(entry["done"]) >= 0) != all_done:
 		return "done should be %s: %s." % [all_done, entry]
+	# Counted from the level's own XP, so what the opening pays is seen too.
+	var paid: int = gs.lab_xp - gs.xp_for_level(34)
+	if paid != (130 if all_done else 0):
+		return "opening it paid %d lab XP." % paid
 	var xp: int = gs.lab_xp
 	why = _finish(t, gs)
 	if why != "":
