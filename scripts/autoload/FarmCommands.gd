@@ -18,6 +18,7 @@ const ACTIONS: Array[StringName] = [
 	&"plant_filter_check", &"plant_filter_service", &"plant_feed", &"plant_set_range", &"plant_dip", &"plant_zero_level",
 	&"plant_balance", &"plant_deliver",
 	&"downstream_talk", &"downstream_water", &"downstream_old_one",
+	&"pucker_do",
 	&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure", &"chet_notch", &"chet_lever",
 	&"hut_start", &"hut_leave", &"hut_lever", &"hut_scale", &"hut_odd", &"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door",
 	&"old_std_hear", &"old_std_run", &"old_std_call", &"old_std_effect", &"old_std_file",
