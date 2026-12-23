@@ -348,8 +348,26 @@ func _check_touching() -> String:
 		var fault: String = _loose(whole, held)
 		if fault != "":
 			faults.append("%s: %s" % [id, fault])
+		if id in FLOORS:
+			faults.append_array(_unplaced(id, prop))
 		prop.free()
 	return "; ".join(faults)
+
+
+## Which pieces of a floor stand neither on its ground nor at another piece's marker, or hang off its two walls.
+func _unplaced(id: String, prop: ElevatorFloorProps) -> PackedStringArray:
+	var faults: PackedStringArray = []
+	var half: Vector2 = ElevatorFloorProps.SIZES[id] / 2
+	for one: ElevatorFloorProps in prop.pieces:
+		var space: AABB = one.transform * _bounds(_faces(one))
+		var gap: float = absf(space.position.y)
+		if one.get_parent() != prop:
+			gap = one.position.length()  # It is set down at another piece's marker.
+		elif one.id in ElevatorFloorProps.HANGS:
+			gap = minf(absf(space.position.x + half.x), absf(space.position.z + half.y))
+		if gap > GROUND_M:
+			faults.append("%s of %s is %.2f m off what holds it" % [one.id, id, gap])
+	return faults
 
 
 ## Which of `waiting` hang on none of `held`, on nothing that does, and are not sunk in it either.
