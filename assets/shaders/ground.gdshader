@@ -64,7 +64,7 @@ uniform float lump_m = 8.7;
 const float SWELL_BY[6] = { 0.55, 0.60, 0.30, 0.45, 0.46, 0.56 };
 const float LUMP_BY[6] = { 0.20, 0.12, 0.30, 0.42, 0.18, 0.22 };
 const float RIPPLE_BY[6] = { 0.20, 0.09, 0.0, 0.0, 0.14, 0.12 };
-uniform float ripple_m = 0.95;
+uniform float ripple_m = 1.3;
 
 // 1 under a high sun, less as it sinks (TerrainGround): low light would turn every swell into a black hole.
 uniform float sun_height = 1.0;
@@ -314,10 +314,10 @@ void fragment() {
 		ground *= 1.0 + 0.42 * swells * swell.b + 0.45 * small * lump.b;
 		vec2 slope = 2.0 * swells * swell.rg + small * lumps;
 		// Wind ripples in patches, gone before they are too fine for the screen.
-		wind *= smoothstep(-0.02, 0.16, swell.b + 0.35 * lump.b) * (1.0 - smoothstep(0.09, 0.22, pixel));
+		wind *= 0.6 * smoothstep(0.02, 0.24, swell.b + 0.6 * lump.b) * (1.0 - smoothstep(0.09, 0.22, pixel));
 		if (wind > 0.004) {
 			vec2 blow = vec2(0.42, 0.907);
-			float wave = dot(at, blow) * 6.2831853 / ripple_m + 9.0 * swell.b + 2.6 * lump.b;
+			float wave = dot(at, blow) * 6.2831853 / ripple_m + 9.0 * swell.b + 4.5 * lump.b;
 			slope += blow * wind * cos(wave);
 			ground *= 1.0 + 0.22 * wind * sin(wave);
 		}
@@ -325,19 +325,26 @@ void fragment() {
 		// Dug sides and river banks: soft layers with rounded ledges, and a worn, paler lip.
 		float wall = 0.0;
 		if (bank > 0.0) {
-			float worn = bank + 0.55 * lump.b * (1.0 - bank);
-			wall = smoothstep(0.30, 0.72, worn);
-			float lip = smoothstep(0.02, 0.28, worn) * (1.0 - wall);
-			float layer = world_at.y / (band_m * 1.25) + 1.5 * swell.b + 0.9 * lump.b;
+			// The land's points are a metre apart: the rim wanders between them, so their outline doesn't show.
+			float crumble = 0.65 * value_noise(at * 0.9 + 5.3) + 0.35 * value_noise(at * 2.3 + 17.1) - 0.5;
+			float worn = bank + 5.0 * crumble * bank * (1.0 - bank);
+			wall = smoothstep(0.22, 0.88, worn);
+			float lip = smoothstep(0.08, 0.40, worn) * (1.0 - wall);
+			// Few, broad layers. The sines make some thick and some thin.
+			float drift = value_noise(at * 0.31 + 41.7);
+			float layer = world_at.y / (band_m * 1.9) + 1.1 * swell.b + 1.3 * drift + 0.45 * crumble;
+			layer += 0.20 * sin(layer * 2.4) + 0.06 * sin(layer * 5.3 + 1.0);
 			float id = floor(layer);
 			float part = layer - id;
-			vec3 rock = mix(layer_colour(id), layer_colour(id + 1.0), smoothstep(0.62, 1.0, part));
+			vec3 rock = mix(layer_colour(id), layer_colour(id + 1.0), smoothstep(0.45, 1.0, part));
 			// Some of the ground's own colour, so a wall belongs to its biome.
-			rock = mix(rock, ground * 0.72, 0.42) * (0.90 + 0.14 * smoothstep(0.0, 0.45, part));
+			rock = mix(rock, ground * 0.72, 0.30) * (0.96 + 0.06 * smoothstep(0.0, 0.45, part));
 			ground = mix(ground * (1.0 + 0.13 * lip), rock, wall * strata_mix);
 			slope *= 1.0 - 0.6 * wall;
 			// A wall seen edge-on has no room for ledges.
-			raised -= 0.045 * wall * cos(part * 6.2831853) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
+			// Each ledge has its own strength, and comes and goes along the wall. It is level at both ends of its layer.
+			float kept = (0.35 + 0.65 * hash(id + 7.0)) * smoothstep(0.22, 0.62, value_noise(at * 0.42 + id * vec2(7.3, 3.1)));
+			raised += 0.11 * kept * wall * smoothstep(0.0, 0.55, part) * (1.0 - smoothstep(0.55, 1.0, part)) * (1.0 - smoothstep(2.2, 3.4, pixel / max(length(fwidth(VERTEX.xy)), 1e-6)));
 		}
 
 		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
