@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 
 ## A new deliberate selection is needed after an answer, even when the host replies inline.
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or PlaytestNotes.is_typing():
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_last_click = event.position
@@ -298,6 +298,7 @@ func _job(job: String) -> void:
 	_sure = false
 	_zone_sure = false
 	_busy = true
+	_answer_at = _last_click
 	var visit: int = _visit
 	var answer: Variant
 	match job:
@@ -328,7 +329,6 @@ func _job(job: String) -> void:
 	_answered = true
 	if _zone_expected == int(_zone_up):
 		_zone_expected = -1
-	_answer_at = _last_click
 	_close_button.grab_focus()
 	_refresh()
 	_note.text = PlayerText.glue(WellUI.said_by(answer))

@@ -68,6 +68,11 @@ func test_refusals_and_five_new_mornings() -> String:
 		farm.recal_state["began"] = 1
 		farm.master_audit["status"] = "booked"
 		farm.audit_held_day = 1
+		FarmCommands.guest = true
+		var guest: Dictionary = farm.burrow_zone_sign(true)
+		FarmCommands.guest = false
+		if guest.ok or guest.line != RecoveryChain.line("not_host"):
+			return "Only the host writes the sign."
 		if not _refused_unchanged(farm, farm.MANAGER_ID, RecoveryChain.line("players_only")):
 			return "The guard goes first."
 		if not _refused_unchanged(farm, HOST, ZoneSign.line("recal")):
@@ -91,12 +96,17 @@ func test_refusals_and_five_new_mornings() -> String:
 				ZoneSign.dawn(farm)
 			if not farm.burrow_zone_sign(true).ok or not ZoneSign.is_up(farm) or _count(farm) != 0:
 				return "The sign should hang."
+			var frames: Array = CertificateWall.earned_from(farm).filter(func(row: Dictionary) -> bool: return row["id"] == "zone_sign")
+			if frames.size() != 1 or frames[0]["title"] != ZoneSign.line("frame") % Recal.today():
+				return "A hanging sign has its own frame."
 			var before: Dictionary = farm.farm_to_dict()
 			if farm.burrow_zone_sign(true).line != ZoneSign.line("already_up") or farm.farm_to_dict() != before:
 				return "Hanging again changed the farm."
 			ZoneSign.dawn(farm)
 			if _count(farm) != 0 or not farm.burrow_zone_sign(false).ok or ZoneSign.is_up(farm):
 				return "Taking down clears the count."
+			if CertificateWall.earned_from(farm).any(func(row: Dictionary) -> bool: return row["id"] == "zone_sign"):
+				return "The frame should come down too."
 			if farm.burrow_zone_sign(false).line != ZoneSign.line("already_down"):
 				return "Down twice should be harmless."
 		return "")
@@ -114,6 +124,20 @@ func test_no_skipped_audits_are_charged() -> String:
 		farm.clean_audit_streak = 2
 		farm.burrow_end_state["sign"] = Recal.today()
 		var before: Array = _audit_state(farm)
+		var ordinary: Node = preload("res://scripts/autoload/GameState.gd").new()
+		ordinary.build_registry()
+		ordinary.set_world_seed(514)
+		var loaded_ordinary: String = ordinary.farm_from_dict(farm.farm_to_dict())
+		if loaded_ordinary != "":
+			ordinary.free()
+			return loaded_ordinary
+		ordinary.burrow_end_state["sign"] = 0
+		for day: int in [45, 50, 55]:
+			ordinary._audit_morning(day, 5)
+		var ordinary_count: int = ordinary.audit_log.size()
+		ordinary.free()
+		if ordinary_count != before[1].size() + 3:
+			return "The ordinary farm should receive three audits."
 		for day: int in [45, 50, 55]:
 			farm._audit_morning(day, 5)
 			if _audit_state(farm) != before:
@@ -200,5 +224,11 @@ func test_save_keys_and_types() -> String:
 		BurrowCase.mend(farm)
 		if farm.burrow_end_state["sign"] != Recal.today():
 			return "A future signing day should mend."
+		var saved: Dictionary = farm.farm_to_dict()
+		saved["burrow_end_state"]["sign"] = Recal.today() + 5
+		var why: String = preload("res://tests/test_burrow_homes.gd").new()._loaded(saved, func(other: Node) -> String:
+			return "" if other.burrow_end_stage == "none" and other.burrow_end_state["sign"] == Recal.today() else "The clock-behind sign did not load.")
+		if why != "":
+			return why
 		farm.burrow_end_state["rogue_mornings"] = 1
 		return "" if BurrowCase.problem(farm.burrow_end_state) != "" else "A sign up must have a zero count.")
