@@ -12,6 +12,14 @@ extends Node3D
 const TRUCK_MODEL: String = "res://assets/voxels/coffee_truck.glb"
 const WHEEL_MODEL: String = "res://assets/voxels/coffee_wheel.glb"
 const VENDOR_MODEL: String = "res://assets/voxels/coffee_vendor.glb"
+## Slice 503: her modelled body in the cute look (CastArt). Without it she is VENDOR_MODEL, and
+## without that one two boxes. `posy` is Posy Achterberg's model, so hers has her whole name.
+const VENDOR_CAST: String = "posy_brimble"
+## At this size her hands lie on the counter.
+const VENDOR_CAST_SCALE: float = 1.15
+## Her forearm turned up from the counter, palm out, and how far the wave swings it.
+const WAVE_UP: float = 2.15
+const WAVE_SWING: float = 0.3
 const CUP_MODEL: String = "res://assets/voxels/coffee_cup.glb"
 const STOP_MODEL: String = "res://assets/voxels/coffee_stop.glb"
 const BODY_SCALE: float = 0.1
@@ -55,6 +63,9 @@ var _lean: Node3D
 var _wheels: Array[Node3D] = []
 var _vendor: Node3D
 var _arm: Node3D
+## The modelled Posy's joints ({} for the stand-ins): "upper", "head", "hip", "fore".
+var _cast: Dictionary = {}
+var _queue: CoffeeTruckQueue
 var _honk: Label3D
 var _lamp: OmniLight3D
 var _body: StaticBody3D
@@ -79,6 +90,9 @@ static func make() -> CoffeeTruckView:
 func _ready() -> void:
 	_build_truck()
 	_build_posts()
+	_queue = CoffeeTruckQueue.make()
+	_queue.spots = _everybody
+	add_child(_queue)
 	set_process(true)
 
 
@@ -119,6 +133,8 @@ func sync(delta: float) -> void:
 	if host.is_empty() or _truck == null:
 		if _truck != null:
 			_truck.visible = false
+		if _queue != null:
+			_queue.sync({}, false, delta)
 		_set_solid(false)
 		return
 	_truck.visible = true
@@ -155,6 +171,8 @@ func sync(delta: float) -> void:
 	if _arm != null:
 		var waving: bool = bool(pose.get("serving", false)) and fposmod(_time, 6.0) < 2.0
 		_arm.rotation.z = (sin(_time * 8.0) * 0.5 - 0.6) if waving else 0.0
+	if not _cast.is_empty():
+		_live_vendor(bool(pose.get("serving", false)), delta)
 	if _vendor != null:
 		var sway: float = sin(_time * TAU * SWAY_HZ) * SWAY if bool(pose.get("serving", false)) else 0.0
 		_vendor.rotation.y = -PI / 2.0 + sway
@@ -165,6 +183,35 @@ func sync(delta: float) -> void:
 		_lamp.visible = bool(pose.get("serving", false)) and (hour >= LAMP_FROM_H or hour < LAMP_TO_H)
 	# A guest's picture may still be rolling up to a truck the host has already stopped.
 	_guard(at, float(pose["yaw"]), hopping, driving or moved > 0.001)
+	var held: bool = bool(pose.get("held", false)) or bool(host.get("held", false))
+	var stands: bool = bool(host.get("serving", false)) and bool(pose.get("serving", false)) and not (driving or held or hopping or moved > 0.001)
+	_queue.sync(pose, stands, delta)
+
+
+## The modelled Posy blinks, and lifts one hand off the counter to wave for two seconds in six.
+func _live_vendor(serving: bool, delta: float) -> void:
+	if not GameSettings.reduced_effects():
+		CastArt.blink(_cast["head"], _time)
+	var fore: Node3D = _cast["fore"]
+	if fore == null:
+		return
+	var waving: bool = serving and fposmod(_time, 6.0) < 2.0
+	var up: float = move_toward(fore.rotation.x, WAVE_UP if waving else 0.0, delta * 7.0)
+	fore.rotation = Vector3(up, 0.0, sin(_time * 8.0) * WAVE_SWING * up / WAVE_UP)
+
+
+## Everybody whom the people at the truck make room for: this game's own and every other walker.
+func _everybody() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var mine: Variant = local_spots.call() if local_spots.is_valid() else null
+	if mine is Array:
+		for spot: Variant in mine as Array:
+			if spot is Vector3:
+				out.append(spot)
+	for player_id: String in CoopWalkers.out:
+		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[player_id])
+		out.append(Vector3(spot.x, spot.z, Walker.RADIUS_M))
+	return out
 
 
 ## `at` on the ground as it is now, dug cells and all.
@@ -265,14 +312,7 @@ func _build_truck() -> void:
 				holder.add_child(tire)
 				_box(Vector3(0.32, 0.06, 0.06), Color(0.6, 0.6, 0.6), holder, Vector3.ZERO)
 			_wheels.append(holder)
-	var vendor_slot: ModelSlot = _slot(VENDOR_MODEL, 0.05, _lean, VENDOR_AT)
-	vendor_slot.rotation.y = -PI / 2.0
-	_vendor = vendor_slot
-	if vendor_slot.has_model():
-		_arm = vendor_slot.find_child("arm_wave", true, false) as Node3D
-	else:
-		_box(Vector3(0.5, 1.2, 0.4), Color(0.8, 0.45, 0.4), vendor_slot, Vector3(0, 0.6, 0))
-		_box(Vector3(0.3, 0.3, 0.3), Color(0.95, 0.8, 0.65), vendor_slot, Vector3(0, 1.4, 0))
+	_build_vendor()
 	var cup_slot: ModelSlot = _slot(CUP_MODEL, 0.05, _lean, CUP_AT)
 	if not cup_slot.has_model():
 		_box(Vector3(0.18, 0.28, 0.18), Color(0.95, 0.95, 0.9), cup_slot, Vector3(0, 0.14, 0))
@@ -303,6 +343,25 @@ func _build_truck() -> void:
 	shape.position = Vector3(0, BODY_SIZE.y / 2.0, 0)
 	_body.add_child(shape)
 	_truck.add_child(_body)
+
+
+func _build_vendor() -> void:
+	if CastArt.has(VENDOR_CAST):
+		_vendor = Node3D.new()
+		_vendor.position = VENDOR_AT
+		_vendor.scale = Vector3.ONE * VENDOR_CAST_SCALE
+		_lean.add_child(_vendor)
+		_cast = CoffeeTruckQueue.dress(_vendor, VENDOR_CAST)
+		_cast["fore"] = _vendor.find_child("ForeR", true, false) as Node3D
+	else:
+		_vendor = _slot(VENDOR_MODEL, 0.05, _lean, VENDOR_AT)
+		if (_vendor as ModelSlot).has_model():
+			_arm = _vendor.find_child("arm_wave", true, false) as Node3D
+		else:
+			_box(Vector3(0.5, 1.2, 0.4), Color(0.8, 0.45, 0.4), _vendor, Vector3(0, 0.6, 0))
+			_box(Vector3(0.3, 0.3, 0.3), Color(0.95, 0.8, 0.65), _vendor, Vector3(0, 1.4, 0))
+	_vendor.name = "Vendor"
+	_vendor.rotation.y = -PI / 2.0
 
 
 func _build_posts() -> void:
