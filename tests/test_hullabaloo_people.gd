@@ -377,11 +377,10 @@ func test_conversation_fits_at_all_text_sizes() -> String:
 				var scroll := conv._rows.get_parent() as ScrollContainer
 				var buttons: Array[Button] = []
 				buttons.assign(conv._stops)
-				if conv._stops.size() < 2:
-					conv.free()
-					viewport.free()
-					return "%s at %s (%s) shows no action besides Close." % [pair[1], scale, pair[0]] if pair[0] in ["landed", "met_bunting", "met_otto"] else ""
 				var problem: String = _cut(conv, conv._panel, scroll, buttons, "%s %s at %s" % [pair[1], pair[0], scale])
+				# The other stages may offer nothing but Close; their words must still fit.
+				if buttons.size() < 2 and pair[0] in ["landed", "met_bunting", "met_otto", "solved", "told_fizz"]:
+					problem = "%s at %s (%s) shows no action besides Close." % [pair[1], scale, pair[0]]
 				conv.free()
 				if problem != "":
 					viewport.free()
@@ -478,33 +477,237 @@ func test_a_friend_moving_the_quest_on_keeps_digits_and_leaves_no_dead_button() 
 		return problem)
 
 
-func test_two_cards_never_show_at_once_and_a_hail_waits_for_its_card() -> String:
+## Runs `body(hub)` in town with nobody met yet, and leaves this player's real settings alone.
+func _unmet(body: Callable) -> String:
 	var path: String = GameSettings.path
 	GameSettings.path = "user://test_hullabaloo_people_queue.cfg"
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.reset()
 	var problem: String = await _run_hub(func(hub: HullabalooHub, _left: Array[String]) -> String:
-		var holder := Button.new()
-		_tree().root.add_child(holder)
-		GameState.hullabaloo_state = { "stage": "met_bunting", "clock_done": false }
-		CurioBenchUI.open_for(holder)
-		var bench := _tree().get_first_node_in_group(CurioBenchUI.GROUP) as CurioBenchUI
-		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.OTTO_AT + Vector2(4.0, 0.0))
-		hub._process(0.05)
-		var said: String = ""
-		if hub.slam_card.visible:
-			said = "A card showed over an open screen."
-		bench.free()
-		hub._process(0.05)
-		await _frames(2)
-		hub._process(0.05)
-		if said == "" and not hub.slam_card.visible:
-			said = "Otto's card should show once the screen is gone."
-		if said == "" and hub.slam_card._headline.text.is_empty():
-			said = "The card is empty."
-		holder.free()
-		return said)
+		return await body.call(hub))
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = path
 	GameSettings.reset()
 	return problem
+
+
+func test_two_cards_never_show_at_once_and_a_hail_waits_for_its_card() -> String:
+	return await _unmet(func(hub: HullabalooHub) -> String:
+		var me: String = GameState.local_player_id
+		var card: SlamCard = hub.slam_card
+		CurioBenchUI.open_for(hub)
+		var bench := _tree().get_first_node_in_group(CurioBenchUI.GROUP) as CurioBenchUI
+		if bench == null:
+			return "The bench did not open."
+		# Between Fizz and Otto, near enough for both to hail.
+		hub.walker.global_position = HullabalooTown.spot((HullabalooHub.FIZZ_AT + HullabalooHub.OTTO_AT) * 0.5)
+		if hub.distance_to("Fizz") > HullabalooHub.HAIL_M or hub.distance_to("Otto") > HullabalooHub.HAIL_M:
+			bench.free()
+			return "This spot should be in hailing range of both."
+		hub._process(0.05)
+		card._process(0.05)
+		var early: bool = card.visible or not GameSettings.seen_slam_cards(me).is_empty() \
+				or hub._hailed_people.get(Hullabaloo.FIZZ, false) or hub._hailed_people.get(Hullabaloo.OTTO, false)
+		bench.free()
+		if early:
+			return "Nobody hails, and no card shows, over an open screen."
+		card._process(0.05)
+		hub._process(0.05)
+		var seen: Array = GameSettings.seen_slam_cards(me)
+		if not card.visible or seen.size() != 1 or seen[0] not in [Hullabaloo.FIZZ, Hullabaloo.OTTO]:
+			return "Exactly one card should show once the screen is gone, seen: %s." % [seen]
+		var first: String = seen[0]
+		var second: String = Hullabaloo.OTTO if first == Hullabaloo.FIZZ else Hullabaloo.FIZZ
+		var words: String = card._headline.text
+		# Both offer again on every frame while the first card is up.
+		for i: int in 3:
+			hub._process(0.05)
+			card._process(0.05)
+		if not card.visible or card._headline.text != words or GameSettings.seen_slam_cards(me).size() != 1:
+			return "The second card must not take the screen from the first."
+		if not hub._hailed_people.get(first, false) or hub._hailed_people.get(second, false):
+			return "Only the one whose card showed has hailed: %s." % [hub._hailed_people]
+		card._process(3.0)
+		hub._process(0.05)
+		if not card.visible or card._headline.text == words or not GameSettings.seen_slam_cards(me).has(second) \
+				or not hub._hailed_people.get(second, false):
+			return "The second card should follow the first."
+		return "")
+
+
+func test_buntings_horn_sounds_once_and_waits_behind_a_screen() -> String:
+	return await _unmet(func(hub: HullabalooHub) -> String:
+		var sounds := hub.get_node_or_null(^"PlaceSounds") as PlaceSounds
+		if sounds == null:
+			return "The town has no sounds."
+		var horns: Array[StringName] = []
+		sounds.played.connect(func(sound: StringName) -> void:
+			if sound == &"horn":
+				horns.append(sound))
+		# One frame of the town with nothing hushed or too soon, so only the hail decides.
+		var step := func() -> void:
+			sounds._hush_s = 0.0
+			sounds._next_s.clear()
+			hub.slam_card._process(0.05)
+			hub._process(0.05)
+			sounds._process(0.05)
+		CurioBenchUI.open_for(hub)
+		var bench := _tree().get_first_node_in_group(CurioBenchUI.GROUP) as CurioBenchUI
+		if bench == null:
+			return "The bench did not open."
+		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.BUNTING_AT + Vector2(3.0, 0.0))
+		for i: int in 3:
+			step.call()
+		var early: int = horns.size()
+		bench.free()
+		if early != 0:
+			return "The horn sounded behind an open screen."
+		for i: int in 3:
+			step.call()
+		if horns.size() != 1:
+			return "The horn should sound once when the screen is gone, not %d times." % horns.size()
+		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.ARRIVE_FLAT)
+		step.call()
+		hub.walker.global_position = HullabalooTown.spot(HullabalooHub.BUNTING_AT + Vector2(3.0, 0.0))
+		for i: int in 3:
+			step.call()
+		return "" if horns.size() == 1 else "The horn sounded again on the way back.")
+
+
+## Opens the bench as a guest at `stage`, whose requests wait for _host_wait, and runs `body(bench)`.
+## `finds` puts one untested gadget in the bag, so the tray has something besides Otto's boxes.
+func _as_guest(stage: String, finds: bool, body: Callable) -> String:
+	return await _kept(func() -> String:
+		var held_remote := FarmCommands.remote
+		GameState.curios = CurioCase.with_carried({}, CurioCase.find(GameState.world_seed, 0, 0).curio, GameState.local_player_id) if finds else {}
+		GameState.hullabaloo_state = { "stage": stage, "clock_done": stage == "gray_done" }
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
+			return await _host_wait
+		var holder := Button.new()
+		_tree().root.add_child(holder)
+		CurioBenchUI.open_for(holder)
+		var bench := _tree().get_first_node_in_group(CurioBenchUI.GROUP) as CurioBenchUI
+		var problem: String = "The bench did not open."
+		if bench != null:
+			problem = await body.call(bench)
+			bench.free()
+		holder.free()
+		FarmCommands.remote = held_remote
+		FarmCommands.guest = false
+		return problem)
+
+
+## The farm's own news arriving at a guest.
+func _sync(stage: String) -> void:
+	GameState.hullabaloo_state = { "stage": stage, "clock_done": stage in ["gray_done", "shelved"] }
+	GameState.hullabaloo_changed.emit()
+	await _frames(1)
+
+
+func _reply(answer: String) -> void:
+	_host_wait.emit(answer)
+	await _frames(1)
+
+
+func _says(bench: CurioBenchUI, key: String) -> bool:
+	return _conv_text(bench).contains(PlayerText.glue(CurioBenchUI.line(key)))
+
+
+func test_a_refused_take_says_why_and_can_be_tried_again() -> String:
+	return await _as_guest("sampled", false, func(bench: CurioBenchUI) -> String:
+		var problem: String = await _bench_press(bench, "read_baths")
+		if problem != "":
+			return problem
+		if not _bench_button(bench, "read_baths").disabled:
+			return "The button should wait for the host."
+		var why: String = HullabalooCase.line("not_ready")
+		await _reply(why)
+		if not _conv_text(bench).contains(PlayerText.glue(why)):
+			return "The refusal is not shown: %s" % _conv_text(bench)
+		for key: String in ["read_baths", "whisperer"]:
+			var button := _bench_button(bench, key)
+			if button == null or button.disabled:
+				return "'%s' should work again after a refusal." % key
+		return "")
+
+
+func test_a_friend_acting_first_leaves_no_stale_refusal() -> String:
+	var why: String = PlayerText.glue(HullabalooCase.line("not_ready"))
+	var problem: String = await _as_guest("sampled", false, func(bench: CurioBenchUI) -> String:
+		var said: String = await _bench_press(bench, "read_baths")
+		if said != "":
+			return said
+		await _sync("read_two")
+		await _reply(HullabalooCase.line("not_ready"))
+		if _conv_text(bench).contains(why) or not _conv_text(bench).contains("40.50"):
+			return "The friend's readings should show, with no refusal: %s" % _conv_text(bench)
+		var next := _bench_button(bench, "two_baths")
+		return "" if next != null and not next.disabled else "The new page must be ready to use.")
+	if problem != "":
+		return "Baths: " + problem
+	for finds: bool in [false, true]:
+		problem = await _as_guest("gray_done", finds, func(bench: CurioBenchUI) -> String:
+			var said: String = await _bench_steps(bench, ["shelf", "pin_shelf"])
+			if said != "":
+				return said
+			await _sync("shelved")
+			await _reply(HullabalooCase.line("not_ready"))
+			if _conv_text(bench).contains(why) or not _says(bench, "gone"):
+				return "It should say the gadget moved on: %s" % _conv_text(bench)
+			return "")
+		if problem != "":
+			return "Shelf (finds %s): %s" % [finds, problem]
+	return ""
+
+
+func test_pinned_stays_whichever_of_reply_and_state_comes_first() -> String:
+	for finds: bool in [false, true]:
+		for reply_first: bool in [true, false]:
+			var problem: String = await _as_guest("gray_done", finds, func(bench: CurioBenchUI) -> String:
+				var said: String = await _bench_steps(bench, ["shelf", "pin_shelf"])
+				if said != "":
+					return said
+				if reply_first:
+					await _reply("")
+					if not _says(bench, "pinned"):
+						return "The reply should say Pinned: %s" % _conv_text(bench)
+					if _bench_button(bench, "pin_shelf") != null or _bench_button(bench, "shelf") != null:
+						return "The pin must not be on offer again while the farm catches up."
+					await _sync("shelved")
+				else:
+					await _sync("shelved")
+					await _reply("")
+				if not _says(bench, "pinned") or _says(bench, "gone"):
+					return "It should say Pinned once both are here: %s" % _conv_text(bench)
+				# Any later news.
+				GameState.curios_changed.emit()
+				await _sync("shelved")
+				if not _says(bench, "pinned") or _says(bench, "gone"):
+					return "Later news wiped Pinned: %s" % _conv_text(bench)
+				return "")
+			if problem != "":
+				return "Finds %s, reply first %s: %s" % [finds, reply_first, problem]
+	return ""
+
+
+func test_the_boasts_come_back_after_the_last_quest_slip() -> String:
+	return await _kept(func() -> String:
+		GameState.curios = {}
+		GameState.hullabaloo_state = { "stage": "read_two", "clock_done": false }
+		var holder := Button.new()
+		_tree().root.add_child(holder)
+		CurioBenchUI.open_for(holder)
+		var bench := _tree().get_first_node_in_group(CurioBenchUI.GROUP) as CurioBenchUI
+		var problem: String = "The bench did not open."
+		if bench != null:
+			problem = await _bench_steps(bench, ["two_baths", [20.0, CurioCase.THERMOMETER], "prove"])
+			if problem == "" and bench._boasts.visible:
+				problem = "Otto's slip should hide the Boasts."
+			if problem == "":
+				problem = await _bench_press(bench, "next")
+			if problem == "" and (not bench._boxes.is_empty() or not bench._boasts.visible):
+				problem = "With no boxes left the Boasts should be back."
+			bench.free()
+		holder.free()
+		return problem)
