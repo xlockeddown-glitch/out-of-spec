@@ -234,6 +234,8 @@ func _refresh() -> void:
 	for button: Button in _buttons.values():
 		if button.is_visible_in_tree() and not button.disabled:
 			_stops.append(button)
+		# A click gives even a disabled button the focus, and Enter is dead there.
+		button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
 	if not _busy and focus not in _stops:
 		_buttons["help"].grab_focus()
 
@@ -257,7 +259,7 @@ func _draw_round(doors: int) -> void:
 		if BurrowBook.is_closed(kind, door, _day):
 			status = "closed"
 			closed += 1
-		words.append(line("door") % [door, line(status)])
+		words.append((line("door") % [door, line(status)]).replace(" ", "\u00a0"))  # A door stays on one line.
 	# With the number of doors, the closed ones give the count away.
 	if known:
 		summary += " " + line("tonight") % closed

@@ -314,7 +314,7 @@ func _layout(world: ClaimWorld, scene: WalkAreaScene) -> String:
 			return "Count at %s: %s, %s." % [size, why, count._detail.text]
 		for door: int in range(1, 7):
 			var word: String = "closed" if BurrowBook.is_closed(KIND, door, 12) else "at home"
-			if not count._help.text.contains(PlayerText.glue("Door %d: %s." % [door, word])):
+			if not count._help.text.contains(("Door %d: %s." % [door, word]).replace(" ", "\u00a0")):
 				return "Door %d not described: %s." % [door, count._help.text]
 		var cards: BurrowBookUI = await _open(world, scene, "cards")
 		if cards == null:
