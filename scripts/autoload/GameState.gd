@@ -1854,7 +1854,7 @@ const NOT_SAVED: Array[String] = [
 	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
-	"hygro_stage", "line_stage",
+	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
