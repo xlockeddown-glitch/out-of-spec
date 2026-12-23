@@ -14,7 +14,7 @@ const BROKEN: String = "user://test_burrow_props/"
 ## The lowest and the highest point of each piece, in the cute look, and how far either may be off.
 const TALL: Dictionary[String, Vector2] = {
 	"house": Vector2(-0.21, 3.74), "door": Vector2(-0.03, 2.22), "lamp": Vector2(-0.74, 0.54), "sign": Vector2(-0.35, 0.35),
-	"bay": Vector2(0, 0.68), "porch": Vector2(0, 2.39), "red_lamp": Vector2(-0.31, 0.56), "bench": Vector2(0, 1.44),
+	"bay": Vector2(0, 0.68), "porch": Vector2(0, 2.39), "red_lamp": Vector2(-0.31, 0.56), "bench": Vector2(0, 1.58),
 	"cards": Vector2(-0.68, 0.68), "stove": Vector2(0, 2.75), "chair1": Vector2(0, 1.0), "chair2": Vector2(0, 0.98), "shell": Vector2(-0.05, 3.19),
 }
 const SLACK_M: float = 0.04
@@ -216,6 +216,12 @@ func _room_fault(scene: WalkAreaScene) -> String:
 			return "The room has no %s." % title
 	if not room.find_children("*", "CollisionObject3D", true, false).is_empty():
 		return "The room has a solid."
+	for title: String in ["StoveLight", "BenchLight"]:
+		var light := room.get_node_or_null(title) as OmniLight3D
+		if (light != null) != CuteLook.enabled():
+			return "%s belongs to the cute look, and only there." % title
+		if light != null and light.shadow_enabled:
+			return "%s casts a shadow." % title
 	for i: int in 6:
 		for title: String in IN_BAY:
 			if room.get_node_or_null("Bay%d/%s" % [i + 1, title]) == null:

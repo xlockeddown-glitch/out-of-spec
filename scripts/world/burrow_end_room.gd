@@ -30,6 +30,10 @@ const BAY_M: float = 4.0
 const SOIL_M: float = 0.6  # Deep. A little stands over the floor.
 const SOIL_TOP_M: float = 0.3
 const GLASS_M: float = 0.55
+const EMBER := Color("#ff8a3c")
+const LAMPLIGHT := Color("#ffdcae")
+const STOVE_LIGHT: float = 2.2
+const BENCH_LIGHT: float = 3.0
 
 const GROUP: StringName = &"burrow_end_room"
 ## The young in the bays (slice 512, BurrowHomes), across. Larger than life, as in the dome.
@@ -75,6 +79,10 @@ func build(scene: WalkAreaScene) -> void:
 	_put(self, "chair2", "Chair2", _spot("chairs") + Vector3(2.0, 0, 2.0))
 	for x: float in [0.0, 9.0]:
 		_light(self, Vector3(x, 2.8, 0), WARM, 0.9 if x == 0.0 else 1.5, 9.0)
+	if CuteLook.enabled():
+		# Two small lights for the keeper's end. They end short of the beds, where only red light is kind.
+		_light(self, _spot("stove") + Vector3(-0.75, 0.85, 2.35), EMBER, STOVE_LIGHT, 4.5, "StoveLight")
+		_light(self, _spot("bench") + Vector3(1.4, 2.2, -2.6), LAMPLIGHT, BENCH_LIGHT, 5.5, "BenchLight")
 
 
 func _spot(station: String) -> Vector3:
@@ -110,12 +118,15 @@ func _put(parent: Node3D, prop_id: String, node_name: String, at: Vector3 = Vect
 	return prop
 
 
-func _light(parent: Node3D, at: Vector3, tint: Color, energy: float, reach: float) -> void:
+func _light(parent: Node3D, at: Vector3, tint: Color, energy: float, reach: float, title: String = "") -> void:
 	var light := OmniLight3D.new()
 	light.position = at
 	light.light_color = tint
 	light.light_energy = energy
 	light.omni_range = reach
+	if title != "":
+		light.name = title
+		light.omni_attenuation = 0.6  # Even, and no hot spot under it.
 	parent.add_child(light)
 
 

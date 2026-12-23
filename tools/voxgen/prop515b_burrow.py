@@ -587,7 +587,14 @@ def bench():
     p.lathe(SAGE, [(0, 0), (.17, 0), (.18, .02), (.17, .28), (.12, .32), (.11, .35), (0, .35)], (.12, .257, 1.95), sides=14, finish="gloss")
     p.paint(SAGE, rod((.12, .36, 2.08), (.12, .60, 2.36), .030, .022, 7), "gloss")
     p.paint(SAGE, pipe([(.12, .33, 1.79), (.12, .55, 1.66), (.12, .68, 1.80), (.12, .60, 1.95)], .018, 3, 5, X), "gloss")
-    p.finish(7700, lambda t: t[..., 1].min() < .03, (-.66, 0, -2.70), (.66, 1.62, 2.70))
+    # A work lamp at the far end, bent over the pots. The room's script puts its light there.
+    with p.on((-.38, .905, -2.42)):
+        p.lathe(SAGE, [(0, 0), (.13, 0), (.13, .02), (.05, .045), (0, .05)], sides=9, finish="gloss")
+        p.paint(SOOT, pipe([(0, .03, 0), (-.02, .36, 0), (.06, .60, 0), (.24, .66, .04), (.34, .58, .06)], .016, 2, 4, Z), "metal")
+        with p.on((.34, .47, .06)):
+            p.lathe(SAGE, [(0, .13), (.05, .13), (.07, .10), (.17, -.02), (.16, -.02), (.05, .08)], sides=11, finish="gloss")
+            p.put("#FFE3B0", ball((0, .015, 0), (.075, .085, .075), 4, 7), "glow")
+    p.finish(7990, lambda t: t[..., 1].min() < .03, (-.66, 0, -2.70), (.66, 1.62, 2.70))
 
 
 def cards():
