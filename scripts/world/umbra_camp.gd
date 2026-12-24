@@ -268,7 +268,9 @@ func _tent(index: int) -> void:
 			at.y = _drop(tent, at.x, at.z) - SUNK_M + sin(angle) * TENT_TALL_M
 			row.append(at)
 		rows.append(row)
+	rows.reverse()  # So the sheet faces outward.
 	_sheet(st, rows, CANVAS)
+	rows.reverse()
 	var back: Vector3 = -front * TENT_LONG_M * 0.5
 	back.y = _drop(tent, back.x, back.z) - SUNK_M
 	for j: int in 10:
