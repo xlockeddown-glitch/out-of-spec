@@ -234,3 +234,10 @@ func test_no_real_quests() -> String:
 				or GameState.side_read(id, 0).ok or GameState.side_answer(id, 6.0).ok or GameState.side_choose(id, "pea").ok:
 			return "Unexpected rules for " + id
 	return "" if GameState.quest_state == before and GameState.side_state == book else "The real log changed."
+
+func test_rules_without_their_own_check_refuse() -> String:
+	var bare := SideRules.new()
+	for act: Array in [["step", "talk"], ["read", 0], ["answer", 6.0], ["choose", "pea"]]:
+		if bare.place_problem(null, "", "ask", act[0], act[1]) != SideCase.words("refused") or SideCase.words("refused") == "":
+			return "A quest without its own check lets '%s' through." % act[0]
+	return ""

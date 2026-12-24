@@ -15,6 +15,7 @@ var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
 var _shown: Array = []
+var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
 
@@ -128,6 +129,9 @@ func _send(action: StringName, arg: Variant) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		return
+	if event is InputEventJoypadMotion and not _fresh_push(event as InputEventJoypadMotion):
+		get_viewport().set_input_as_handled()
+		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var previous: bool = event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_focus_prev")
 	var next: bool = event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next")
@@ -151,6 +155,17 @@ func _input(event: InputEvent) -> void:
 	elif focused is LineEdit and not pad:
 		return
 	get_viewport().set_input_as_handled()
+
+## A stick sends many events for one push. Only the first one moves the focus.
+func _fresh_push(motion: InputEventJoypadMotion) -> bool:
+	var held: int = _pushed.get(motion.axis, 0)
+	var way: int = held
+	if absf(motion.axis_value) < DialUI.STICK_REST:
+		way = 0
+	elif absf(motion.axis_value) >= DialUI.STICK_PUSH:
+		way = signi(int(signf(motion.axis_value)))
+	_pushed[motion.axis] = way
+	return way != 0 and way != held
 
 func _unhandled_input(_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
