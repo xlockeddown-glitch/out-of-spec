@@ -18,6 +18,10 @@ const BAND_PALE: Color = ASH_PALE
 
 const TALUS_DARK := Color(0.40, 0.26, 0.20)
 const TALUS_LIGHT := Color(0.58, 0.40, 0.30)
+## Fine scree first, then the boulders: the floor's brown, a paler bed and the canyon's rust.
+const TALUS_TONES: Array[Color] = [Color(0.47, 0.33, 0.28), Color(0.60, 0.49, 0.42), Color(0.52, 0.30, 0.24), Color(0.68, 0.56, 0.45)]
+## The dust on them, as the floor there looks under the canyon's light.
+const TALUS_DUST := Color(0.53, 0.40, 0.34)
 const FLOOR_DUST := Color(0.66, 0.46, 0.34)
 const ROCK_ROUGHNESS: float = 0.92
 const WALL_HEIGHT_M: float = 7.2
@@ -217,27 +221,21 @@ static func fallen_plan(at: Vector3, size: Vector2, world_seed: int, salt: int, 
 	return out
 
 
-## A talus heap at a wall's foot: a few stacked, tilted rocks of two browns, `width_m` across
-## (visual only; the rover's shelter is VallesDepth.sheltered, by the map).
-static func add_talus(parent: Node3D, at: Vector3, width_m: float = 4.0, salt: int = 0) -> Node3D:
+## A talus heap at a wall's foot, `width_m` across: scree that thins out over the floor, with a few
+## boulders sunk in it (visual only; the rover's shelter is VallesDepth.sheltered, by the map).
+## `wall_side` is the wall's side of `at`: -1 at a lower z, 1 at a higher one.
+static func add_talus(parent: Node3D, at: Vector3, width_m: float = 4.0, salt: int = 0, wall_side: float = -1.0) -> Node3D:
 	var heap := Node3D.new()
 	heap.name = "Talus"
 	heap.position = at
 	parent.add_child(heap)
-	var count: int = maxi(4, int(round(width_m / 0.7)))
-	for i: int in count:
-		var h: int = hash_int(i + roundi(at.x * 2.0), roundi(at.z * 2.0), 31 + salt + i)
-		var frac: float = float(h % 100) / 100.0
-		var x: float = (float(i) / float(maxi(count - 1, 1)) - 0.5) * width_m
-		var z: float = (float((h / 7) % 11) / 10.0 - 0.5) * 0.9
-		var size: float = 0.45 + 0.55 * frac
-		var color: Color = TALUS_DARK if i % 2 == 0 else TALUS_LIGHT
-		heap.add_child(TunnelLook.part(
-			TunnelLook.box(Vector3(size * 1.3, size, size)),
-			Vector3(x, size * 0.45, z),
-			rock_mat(color),
-			Vector3(float(h % 30), float(h % 90), float((h / 3) % 20))
-		))
+	var scree := MeshInstance3D.new()
+	scree.name = "Scree"
+	scree.mesh = CaveRocks.scree(hash_int(roundi(at.x * 2.0), salt, 31) % CaveRocks.HEAPS, TALUS_TONES, TALUS_DUST)
+	scree.scale.x = width_m / CaveRocks.HEAP_WIDTH_M
+	if wall_side > 0.0:
+		scree.rotation.y = PI
+	heap.add_child(scree)
 	return heap
 
 
