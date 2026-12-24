@@ -104,7 +104,10 @@ func _field(hub: HullabalooHub, _left: Array[String]) -> String:
 				for side: Vector2 in [approach, at * 2 - approach]:
 					_go(hub, side)
 					ask.transform = Transform3D(Basis.IDENTITY, Town.spot(side, 0.81))
-					if not cells.has((side * 2).round() / 2) or not hub.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty() \
+					# Rounding the precise stance can put a half-meter cell inside
+					# the wheel. Check the path one step out and the capsule here.
+					var path_cell := ((at + (side - at).normalized() * 1.1) * 2).round() / 2
+					if not cells.has(path_cell) or not hub.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty() \
 							or not _ray(hub, click, field.boards[q].get_node("Face").global_position) or not hub._can_prompt(click) or click.verb != "Roll it back":
 						return "Blocked rollback at %s from %s." % [code, side]
 				click.activate()
