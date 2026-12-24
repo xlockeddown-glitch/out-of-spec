@@ -221,8 +221,9 @@ static func valles() -> Node3D:
 	# The northwest corner of the old colony's reserved ground is past the
 	# canyon's turning circle and west of the colony's own parking box.
 	var at: Vector3 = _at(CANYON_AT)
-	art._butte(at - RIGHT * 1.37, Vector2(1.13, 0.90), 3.35, 0.0)
-	art._butte(at + RIGHT * 1.37, Vector2(1.13, 0.90), 4.05, 0.0)
+	# The slot between them is wider than a player, so nobody can wedge in it.
+	art._butte(at - RIGHT * 1.58, Vector2(0.92, 0.90), 3.35, 0.0)
+	art._butte(at + RIGHT * 1.49, Vector2(1.01, 0.90), 4.05, 0.0)
 	# Fallen shelves at the outer feet make it a piece of canyon, not two towers.
 	art._butte(at - RIGHT * 1.62 + FRONT * 0.86, Vector2(0.78, 0.50), 1.45, 1.1)
 	art._butte(at + RIGHT * 1.95 + FRONT * 0.80, Vector2(0.52, 0.48), 0.95, 2.3)
@@ -233,12 +234,24 @@ static func valles() -> Node3D:
 
 const CANYON_AT := Vector2(85.3, 6.4)
 const CANYON_HOLDS_M: float = 2.6
+## This far from the middle a rover stands clear of every rock of it.
+const CANYON_ASIDE_M: float = 4.2
 
 
 ## Out of the slot, for a rover an older save parked where the canyon now stands.
+## One parked for the old colony only steps aside, so the colony's door still opens for it.
 ## The other landmarks are single solids, and their one-sided shells let it drive out.
 static func clear_of_canyon(at: Vector2) -> Vector2:
-	return at if at.distance_to(CANYON_AT) > CANYON_HOLDS_M else CANYON_AT - Vector2(RIGHT.x, RIGHT.z) * 5.0
+	if at.distance_to(CANYON_AT) > CANYON_HOLDS_M:
+		return at
+	var best: Vector2 = CANYON_AT - Vector2(RIGHT.x, RIGHT.z) * 5.0
+	if at.distance_to(ColonyRuin.PARK_AT) <= ColonyRuin.PARK_REACH_M:
+		best = ColonyRuin.PARK_AT
+		for i: int in 32:
+			var out: Vector2 = CANYON_AT + Vector2.from_angle(TAU * i / 32.0) * CANYON_ASIDE_M
+			if out.distance_to(ColonyRuin.PARK_AT) <= ColonyRuin.PARK_REACH_M - 0.2 and out.distance_to(at) < best.distance_to(at):
+				best = out
+	return best
 
 
 ## The road's own strata, bottom up. The lower wall stops at a light bed too.
@@ -333,7 +346,7 @@ func _haze(at: Vector3) -> void:
 			var up: float = levels[corner[1]]
 			var sway: float = 0.15 * sin(up * 1.55) + 0.05 * up
 			haze.set_color(air[corner[1]])
-			haze.add_vertex(at + RIGHT * (float(corner[0]) * 0.52 + sway) + Vector3.UP * up)
+			haze.add_vertex(at + RIGHT * (float(corner[0]) * 0.76 - 0.08 + sway) + Vector3.UP * up)
 	_accent(haze, "Haze")
 
 

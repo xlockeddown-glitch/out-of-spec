@@ -263,22 +263,51 @@ func test_walk_in_and_out_and_park() -> String:
 	return problem
 
 
+## The slot is open from behind: a player walks in to its middle and out again, never pinched.
+func test_nobody_wedges_in_the_slot() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var gate: Node3D = _gate(0)
+	tree.root.add_child(gate)
+	await tree.physics_frame
+	await tree.physics_frame
+	var walk := PhysicsShapeQueryParameters3D.new()
+	walk.shape = Walker.capsule()
+	walk.collision_mask = BigScatter.WORLD_LAYER
+	var space: PhysicsDirectSpaceState3D = gate.get_world_3d().direct_space_state
+	var problem: String = ""
+	for step: int in 41:
+		var at := Vector3(RoadLandmarks.CANYON_AT.x, 0, RoadLandmarks.CANYON_AT.y) + RoadLandmarks.FRONT * lerpf(-3.0, 0.6, step / 40.0)
+		at.y = _ground(at)
+		walk.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * (Walker.TALL_M * 0.5 + 0.05))
+		if not space.intersect_shape(walk).is_empty():
+			problem = "The slot pinches a player at %s" % at
+	gate.free()
+	return problem
+
+
 ## An older save may have a rover parked where the canyon now stands.
 func test_a_saved_rover_is_moved_out_of_the_canyon() -> String:
 	var gate: Node3D = _gate(0)
 	var solid: PackedVector3Array = _solids(gate)
 	gate.free()
 	var none: Dictionary[Vector2i, int] = {}
-	for off: Vector2 in [Vector2.ZERO, Vector2(1.2, 1.1), Vector2(-0.8, 2.1), Vector2(1.7, 1.1), Vector2(-0.3, -0.4)]:
+	for off: Vector2 in [Vector2.ZERO, Vector2(1.2, 1.1), Vector2(-0.8, 2.1), Vector2(1.7, 1.1), Vector2(-0.3, -0.4), Vector2(0, 2.5), Vector2(-1.5, -1.5)]:
 		var at: Vector2 = RoadLandmarks.CANYON_AT + off
 		var pose := Transform3D(Basis.IDENTITY, Vector3(at.x, Terrain.height(at, none), at.y))
 		var moved: Vector3 = SurfaceScatter.nudge_saved_pose(pose, GameState.world_seed, none, none).origin
 		for p: Vector3 in solid:
 			if _xz(p).distance_to(_xz(moved)) < 1.6:
 				return "A rover saved at %s is still in the canyon at %s" % [at, moved]
+		if at.distance_to(ColonyRuin.PARK_AT) <= ColonyRuin.PARK_REACH_M and _xz(moved).distance_to(ColonyRuin.PARK_AT) > ColonyRuin.PARK_REACH_M:
+			return "A rover parked for the colony at %s was moved away from its door" % at
 	var free: Vector2 = RoadLandmarks.CANYON_AT + Vector2(0, 6)
 	if RoadLandmarks.clear_of_canyon(free) != free:
 		return "A rover beside the canyon was moved"
+	# Two players' rovers saved side by side here must not end up inside each other.
+	var one: Vector2 = RoadLandmarks.clear_of_canyon(RoadLandmarks.CANYON_AT)
+	var two: Vector2 = RoadLandmarks.clear_of_canyon(RoadLandmarks.CANYON_AT + Vector2(0, 2.5))
+	if one.distance_to(two) < 2.0:
+		return "Two rovers were moved onto one spot, %s and %s" % [one, two]
 	return ""
 
 
