@@ -90,6 +90,7 @@ var _seed: int
 var _roll: int
 var _groups: Dictionary = {}
 var _steam: Dictionary = {}
+var _hidden: Dictionary[int, bool] = {}  # Pieces not drawn now.
 static var _clay := StandardMaterial3D.new()
 ## _model_info for each model, kept: the GLBs never change, and the farm opens many times a game.
 static var _infos: Dictionary[String, Dictionary] = {}
@@ -652,11 +653,12 @@ func _puffs(pos: Vector3) -> CPUParticles3D:
 func _refresh() -> void:
 	_refresh_queued = false
 	# Expand each structure once per edit, including its rotated footprint.
-	var built: Dictionary[Vector2i, bool] = {}
+	var built: Dictionary[Vector2i, bool] = UmbraCamp.cells().duplicate()
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]
 		for cell: Vector2i in Structures.footprint(origin, rec.kind, int(rec.get("rot", 0))):
 			built[cell] = true
+	_hidden.clear()
 	for group: Dictionary in _groups.values():
 		var multi: MultiMesh = group.multi
 		var shown := 0
@@ -667,6 +669,8 @@ func _refresh() -> void:
 				if GameState.dug.has(cell) or GameState.stone_pieces.has(cell) or built.has(cell):
 					clear = false
 					break
+			if not clear:
+				_hidden[i] = true
 			if _steam.has(i):
 				_steam[i].visible = clear
 			if clear:

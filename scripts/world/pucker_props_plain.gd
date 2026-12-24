@@ -307,29 +307,29 @@ static func _headwall(clay: StoryClay, part: String) -> void:
 static func _fan(clay: StoryClay, part: String) -> void:
 	var mid := Vector3(0, 10, 0)
 	if part == "blades":
-		_bar(clay, mid, mid + Vector3(0, 0, 3.3), 0.35, IRON)
-		_roll(clay, mid, 1.6, 2.4, IRON, 2)
-		for i: int in 7:
-			var a: float = TAU * i / 7
+		_bar(clay, mid, mid + Vector3(0, 0, 2.2), 0.35, IRON)
+		_roll(clay, mid, 2.0, 2.4, CORAL, 2)
+		for i: int in 6:
+			var a: float = TAU * i / 6
 			var was: Transform3D = clay.place
 			clay.place = was * Transform3D(Basis(Vector3.BACK, a), mid)
-			clay.ball(Vector3(0, 3.9, 0), Vector3(3.2, 6.2, 0.35), Color("#d8c9a8") if i > 0 else CORAL, Vector3(0, 0.55, 0), 10)
+			clay.ball(Vector3(0, 4.5, 0), Vector3(4.9, 6.7, 0.35), Color("#a6d2ff") if i % 2 else Color("#2f88ff"), Vector3(0, 0.5, 0), 12)
 			clay.place = was
 		return
-	for z: float in [-1.6, 0.0, 1.6]:
-		clay.hoop(mid + Vector3(0, 0, z), Vector2(16.0, 16.0), 0.65, Color("#5e9c93"), Vector3.ZERO, 28)
+	for z: float in [-1.3, 0.0, 1.3]:
+		clay.hoop(mid + Vector3(0, 0, z), Vector2(16.9, 16.9), 0.3, WHITE if z != 0.0 else Color("#24505e"), Vector3.ZERO, 32)
 	for side: float in NpcFigure.SIDES:
-		_box(clay, Vector3(side * 6.9, 2.4, 0), Vector3(1.4, 4.6, 4.0), Color("#3e6f6b"))
-		_box(clay, Vector3(side * 7.2, 0.35, 0), Vector3(2.4, 0.7, 8.4), Color("#3e6f6b"))
-		for r: float in [5.0, 10.5, 15.4]:
-			clay.hoop(mid + Vector3(0, 0, side * 3.1), Vector2(r, r), 0.11, WHITE, Vector3.ZERO, 20)
-		for i: int in 4:
-			var way := Vector3(cos(i * PI / 4), sin(i * PI / 4), 0) * 7.9
-			_bar(clay, mid - way + Vector3(0, 0, side * 3.1), mid + way + Vector3(0, 0, side * 3.1), 0.1, WHITE, 5)
+		_box(clay, Vector3(side * 6.9, 2.4, 0), Vector3(1.4, 4.6, 2.8), Color("#3e6f6b"))
+		_box(clay, Vector3(side * 7.2, 0.35, 0), Vector3(2.4, 0.7, 5.6), Color("#3e6f6b"))
+		for r: float in [4.4, 10.4]:
+			clay.hoop(mid + Vector3(0, 0, side * 2.0), Vector2(r, r), 0.09, STEEL, Vector3.ZERO, 20)
+		for i: int in 3:
+			var way := Vector3(cos(i * PI / 3 + 0.13), sin(i * PI / 3 + 0.13), 0) * 8.3
+			_bar(clay, mid - way + Vector3(0, 0, side * 2.0), mid + way + Vector3(0, 0, side * 2.0), 0.085, STEEL, 5)
 			for end: float in NpcFigure.SIDES:
-				_bar(clay, mid + way * end + Vector3(0, 0, side * 1.5), mid + way * end + Vector3(0, 0, side * 3.2), 0.1, WHITE, 5)
-	_bar(clay, Vector3(4.4, 7.4, -3.2), Vector3(4.4, 6.2, -4.1), 0.06, ROPE, 4)
-	_box(clay, Vector3(4.4, 5.45, -4.15), Vector3(2.7, 1.7, 0.14), Color("#f3e4c0"), Vector3(0, 0, 0.06))
+				_bar(clay, mid + way * end + Vector3(0, 0, side * 1.2), mid + way * end + Vector3(0, 0, side * 2.1), 0.1, STEEL, 5)
+	_bar(clay, Vector3(4.4, 7.4, -2.05), Vector3(4.4, 6.2, -2.6), 0.06, ROPE, 4)
+	_box(clay, Vector3(4.4, 5.45, -2.65), Vector3(2.7, 1.7, 0.14), Color("#f3e4c0"), Vector3(0, 0, 0.06))
 
 
 static func _dock(clay: StoryClay) -> void:

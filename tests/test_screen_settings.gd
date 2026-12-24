@@ -352,7 +352,7 @@ func test_both_menus_show_the_same_rows() -> String:
 		var on_pause: Array[String] = _shown(pause.find_children("*", "SettingsRows", true, false)[0])
 		pause.free()
 		title.free()
-		return "" if on_title == on_pause and on_title.size() >= 14 else "Title: %s\nPause: %s" % [on_title, on_pause])
+		return "" if on_title == on_pause and on_title.size() >= 13 else "Title: %s\nPause: %s" % [on_title, on_pause])
 
 
 func test_a_pad_goes_in_through_every_row_and_out() -> String:
@@ -379,10 +379,13 @@ func _walk(pad: Object, title: Control) -> String:
 	var way: Array = [
 		[JOY_BUTTON_DPAD_DOWN, rows.vsync], [JOY_BUTTON_DPAD_DOWN, rows.sharpness_keys[0]], [JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[1]],
 		[JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[2]], [JOY_BUTTON_DPAD_DOWN, rows.brochure_keys[0]], [JOY_BUTTON_DPAD_DOWN, back], [JOY_BUTTON_DPAD_UP, rows.reduced_effects],
-		[JOY_BUTTON_DPAD_UP, rows.classic_look], [JOY_BUTTON_DPAD_UP, rows.text_size_keys[0]], [JOY_BUTTON_DPAD_RIGHT, rows.text_size_keys[1]],
+		[JOY_BUTTON_DPAD_UP, rows.text_size_keys[0]], [JOY_BUTTON_DPAD_RIGHT, rows.text_size_keys[1]],
 		[JOY_BUTTON_DPAD_RIGHT, rows.text_size_keys[2]], [JOY_BUTTON_DPAD_UP, rows.volume], [JOY_BUTTON_DPAD_DOWN, rows.text_size_keys[0]],
 		[JOY_BUTTON_DPAD_LEFT, rows.vsync], [JOY_BUTTON_DPAD_UP, rows.full_screen], [JOY_BUTTON_DPAD_RIGHT, rows.volume],
-		[JOY_BUTTON_DPAD_DOWN, rows.text_size_keys[0]], [JOY_BUTTON_DPAD_DOWN, rows.classic_look], [JOY_BUTTON_DPAD_LEFT, rows.sharpness_keys[2]],
+		[JOY_BUTTON_DPAD_DOWN, rows.text_size_keys[0]], [JOY_BUTTON_DPAD_DOWN, rows.reduced_effects], [JOY_BUTTON_DPAD_LEFT, rows.brochure_keys[-1]], [JOY_BUTTON_DPAD_UP, rows.sharpness_keys[0]],
+		[JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[1]], [JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[2]], [JOY_BUTTON_DPAD_RIGHT, rows.reduced_effects],
+		[JOY_BUTTON_DPAD_UP, rows.text_size_keys[0]], [JOY_BUTTON_DPAD_LEFT, rows.vsync], [JOY_BUTTON_DPAD_DOWN, rows.sharpness_keys[0]],
+		[JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[1]], [JOY_BUTTON_DPAD_RIGHT, rows.sharpness_keys[2]],
 	]
 	for i: int in way.size():
 		pad._pad(way[i][0])
@@ -442,6 +445,6 @@ func _settings_fit(brochure: bool) -> String:
 				problem = "At %s: %s" % [size, out]
 			var widths: float = title._settings.get_child(0).size.x + title._settings.get_child(1).size.x
 			if problem == "" and widths > 2.0 * SettingsRows.COLUMN_WIDTH + 1.0:
-				problem = "At %s some words are wider than their column: %s, %s, %s." % [size, title._settings.get_children().map(func(c: Node) -> Variant: return c.get(&"size")), title._settings.vsync.get_combined_minimum_size(), title._settings.classic_look.get_combined_minimum_size()]
+				problem = "At %s some words are wider than their column: %s, %s, %s." % [size, title._settings.get_children().map(func(c: Node) -> Variant: return c.get(&"size")), title._settings.vsync.get_combined_minimum_size()]
 		title.free()
 		return problem)

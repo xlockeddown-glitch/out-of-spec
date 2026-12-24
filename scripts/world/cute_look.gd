@@ -1,6 +1,6 @@
 class_name CuteLook
 extends RefCounted
-## The rounded miniature look, on unless the player picks the classic one. All scene changes happen during construction.
+## The rounded miniature look the whole game is drawn in. All scene changes happen during construction.
 
 ## sRGB swatches. Ground mesh colours are converted to linear before packing.
 const SAND := Color("#F0CD8C")
@@ -38,30 +38,16 @@ const SOIL_DROP_M: float = 0.12
 const SHADOW_BLUR: float = 0.6
 const CLASSIC_SHADOW_BLUR: float = 0.5
 
-## `-- cute_look=1` or `-- cute_look=0` picks the look for this run, over the setting.
-## 1 is cute, 0 is classic, -1 leaves it to the setting.
+## Everyone plays in the one look (Ryan, Dec 23). The plain one before it is on its way out: only
+## `-- cute_look=0` and the tests of it still draw it, and the players' setting is gone.
 static var _forced: int = _look_in(OS.get_cmdline_user_args())
-## The look this run started with, kept once the player picks another for the next start.
-## Models and meshes are cached for the whole run, so the two looks can't be mixed in it.
-static var _held: int = -1
 static var _pad_textures: Dictionary[float, ImageTexture] = {}
 static var _boxes: Dictionary = {}
 static var _blob: GradientTexture2D = null
 
 
 static func enabled() -> bool:
-	if _forced >= 0:
-		return _forced == 1
-	if _held >= 0:
-		return _held == 1
-	return GameSettings.cute_look()
-
-
-## Saves the player's look for the next start; what is on screen stays as it is.
-static func choose_for_next_start(cute: bool) -> void:
-	if _held < 0:
-		_held = int(enabled())
-	GameSettings.set_cute_look(cute)
+	return _forced != 0
 
 
 static func _look_in(args: PackedStringArray) -> int:

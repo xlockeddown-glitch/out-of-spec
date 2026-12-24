@@ -28,6 +28,12 @@ const FORKS: Dictionary[String, Array] = {
 const GAUGE_HALF_M: float = 0.72
 const RUT_HALF_M: float = 0.15
 const SOFT_M: float = 0.16
+## The cute look presses the ruts into the ground: shade and light on what lies there, this far to each side.
+const PRESSED_HALF_M: float = 0.42
+## Beside a road the pressed marks thin out over this strip and are gone at its sandy edge, m from the drawn path.
+const ROAD_FADE_FROM_M: float = 0.15
+const ROAD_FADE_TO_M: float = 0.70
+const PRESSED_SHADER: Shader = preload("res://assets/shaders/pressed_shade.gdshader")
 ## From the middle line to the outer edge of a rut.
 const HALF_M: float = GAUGE_HALF_M + RUT_HALF_M + SOFT_M
 const STEP_M: float = 0.6
@@ -64,6 +70,8 @@ const FORK_GAP_M: float = 2.9
 const DOOR_GAP_M: float = 8.0
 const SHORE_M: float = 2.5
 const CLEAR_M: float = HALF_M + 0.1
+
+static var _pressed: ShaderMaterial
 
 var _seed: int = 0
 var _doors: Dictionary[String, Vector2] = {}
@@ -590,7 +598,7 @@ func _draw_track(id: String) -> void:
 	var drawn := MeshInstance3D.new()
 	drawn.name = id
 	drawn.mesh = mesh
-	drawn.material_override = _material()
+	drawn.material_override = pressed_material() if CuteLook.enabled() else _material()
 	drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(drawn)
 
@@ -651,9 +659,15 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
+	var presses := PackedVector2Array()
+	var ways := PackedVector2Array()
 	var order := PackedInt32Array()
 	var whole: float = (line.size() - 1) * STEP_M
 	var hide_m: float = 0.0 if from_track else BiomeData.ROAD_HALF_M - 0.5
+	var beside := PackedByteArray()
+	if cute:
+		for at: Vector2 in line:
+			beside.append(int(DrawnPaths.on_drawn_path(at, GAUGE_HALF_M + PRESSED_HALF_M + ROAD_FADE_TO_M)))
 	for side: float in [-1.0, 1.0]:
 		var before: bool = false
 		for i: int in line.size():
@@ -666,7 +680,10 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 			var show: float = strength(along - hide_m, whole - hide_m) * worn
 			var wide: float = RUT_HALF_M * lerpf(0.55, 1.0, show)
 			var corners := PackedVector2Array()
-			for off: float in [-wide - SOFT_M, -wide, wide, wide + SOFT_M]:
+			# Room for the crumbled sides, which the pressed look has (slice 551).
+			var outer: float = PRESSED_HALF_M if cute else wide + SOFT_M
+			var offs: Array[float] = [-outer, -wide, wide, outer]
+			for off: float in offs:
 				corners.append(middle + across * off)
 			var free: bool = show > 0.004 and not covered.has(Terrain.cell_at(corners[0])) and not covered.has(Terrain.cell_at(corners[3]))
 			if not free:
@@ -677,6 +694,11 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 				var y: float = RoadSurface.ground_m(corners[k], dug, heights) + LIFT_M
 				points.append(Vector3(corners[k].x, y, corners[k].y))
 				tints.append(Color(tint, ALPHA * show if k == 1 or k == 2 else 0.0))
+				var press: float = show
+				if cute and beside[i] == 1:
+					press *= smoothstep(ROAD_FADE_FROM_M, ROAD_FADE_TO_M, -DrawnPaths.inset_at(corners[k]))
+				presses.append(Vector2(offs[k], press))
+				ways.append(across)
 			var back: Vector3 = Vector3(ahead.x, (RoadSurface.ground_m(middle + ahead * 0.5, dug, heights) - RoadSurface.ground_m(middle - ahead * 0.5, dug, heights)), ahead.y)
 			var normal: Vector3 = (points[first] - points[first + 3]).cross(back).normalized()
 			normal *= signf(normal.y)
@@ -694,6 +716,9 @@ static func mesh_of(line: PackedVector2Array, dug: Dictionary[Vector2i, int], co
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = tints
+	if cute:
+		arrays[Mesh.ARRAY_TEX_UV] = presses
+		arrays[Mesh.ARRAY_TEX_UV2] = ways
 	arrays[Mesh.ARRAY_INDEX] = order
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -710,3 +735,12 @@ static func _material() -> StandardMaterial3D:
 	out.cull_mode = BaseMaterial3D.CULL_DISABLED
 	out.render_priority = -1
 	return out
+
+
+## The cute look's ruts: they darken and lighten the lit ground under them, so they never shine either.
+static func pressed_material() -> ShaderMaterial:
+	if _pressed == null:
+		_pressed = ShaderMaterial.new()
+		_pressed.shader = PRESSED_SHADER
+		_pressed.render_priority = -1
+	return _pressed

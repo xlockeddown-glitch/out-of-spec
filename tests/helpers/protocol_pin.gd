@@ -3,4 +3,4 @@ extends RefCounted
 ## scripts/autoload/CoopSession.gd, nothing else. Keep it a literal: reading it from
 ## CoopSession would let the two never disagree.
 
-const EXPECTED: int = 197
+const EXPECTED: int = 199

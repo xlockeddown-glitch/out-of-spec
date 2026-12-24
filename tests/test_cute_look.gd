@@ -5,40 +5,24 @@ const CuteProps := preload("res://scripts/world/cute_props.gd")
 ## The look is local to each PC; test_look_setting.gd covers the default and the menu switch.
 
 
-func test_a_saved_choice() -> String:
-	var previous: String = GameSettings.path
-	GameSettings.path = "user://test_cute_look_settings.cfg"
-	CuteLook._forced = -1
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.reset()
-	GameSettings.set_cute_look(false)
+func test_model_paths_follow_the_look() -> String:
+	CuteLook._forced = 0
 	var problem: String = ""
-	if GameSettings.cute_look() or CuteLook.enabled():
-		problem = "The classic choice was not kept"
 	var path: String = "res://assets/voxels/tractor.glb"
-	if CuteLook.model_path(path) != path:
+	if CuteLook.enabled() or CuteLook.model_path(path) != path:
 		problem = "Disabled model lookup changed the shipped path"
 	var camera := Camera3D.new()
 	CuteLook.install(camera)
 	if camera.get_child_count() != 0:
 		problem = "Disabled install added a camera child"
 	camera.free()
-	GameSettings.set_cute_look(true)
-	GameSettings.reset()
-	if not GameSettings.cute_look() or not CuteLook.enabled():
-		problem = "Cute look did not persist across reset"
+	CuteLook._forced = 1
 	var missing: String = "res://assets/voxels/test_cute_missing.glb"
 	if CuteLook.model_path(missing) != missing:
 		problem = "Missing variant must fall back to the original path"
 	var alternate: String = "res://assets/voxels_cute/tractor.glb"
 	if ResourceLoader.exists(alternate) and CuteLook.model_path(path) != alternate:
 		problem = "Existing cute model was not selected"
-	GameSettings.set_cute_look(false)
-	if CuteLook.enabled():
-		problem = "Cute look did not turn off"
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.path = previous
-	GameSettings.reset()
 	return problem
 
 
@@ -49,12 +33,7 @@ func test_nature_placers_swap() -> String:
 		var script := load("res://scripts/world/%s.gd" % script_path) as GDScript
 		if script == null or not script.source_code.contains("CuteLook.model_path("):
 			return "%s does not load through CuteLook.model_path" % script_path
-	var previous: String = GameSettings.path
-	GameSettings.path = "user://test_cute_look_nature.cfg"
-	CuteLook._forced = -1
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.reset()
-	GameSettings.set_cute_look(false)
+	CuteLook._forced = 0
 	ZoneScatter.reset()
 	var problem: String = ""
 	var shipped: String = "res://assets/voxels/polar_ice_spire.glb"
@@ -62,18 +41,15 @@ func test_nature_placers_swap() -> String:
 	var off_mesh: Mesh = ZoneScatter._model_mesh(&"polar_ice_spire", shipped)
 	if CuteLook.model_path(shipped) != shipped or ZoneScatter._model_sources.get(&"polar_ice_spire", "") != shipped:
 		problem = "Cute look off still swapped the zone prop"
-	GameSettings.set_cute_look(true)
+	CuteLook._forced = 1
 	if ResourceLoader.exists(cute):
 		if CuteLook.model_path(shipped) != cute:
 			problem = "Cute nature model was not selected"
 		var on_mesh: Mesh = ZoneScatter._model_mesh(&"polar_ice_spire", shipped)
 		if ZoneScatter._model_sources.get(&"polar_ice_spire", "") != cute or (off_mesh != null and on_mesh == off_mesh):
 			problem = "Zone prop cache reused the shipped mesh after turning the cute look on"
-	GameSettings.set_cute_look(false)
+	CuteLook._forced = 0
 	ZoneScatter.reset()
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.path = previous
-	GameSettings.reset()
 	return problem
 
 
@@ -221,12 +197,7 @@ func test_post_shader() -> String:
 
 ## Slice 365: cute props keep the broken/repaired look, the seasonal paths and the gantry trims.
 func test_cute_props_switch_on() -> String:
-	var previous: String = GameSettings.path
-	GameSettings.path = "user://test_cute_props_settings.cfg"
-	CuteLook._forced = -1
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.reset()
-	GameSettings.set_cute_look(true)
+	CuteLook._forced = 1
 	var problem: String = ""
 	if CuteLook.model_path("res://assets/voxels/boulder_a_mossy.glb") != "res://assets/voxels_cute/boulder_a_mossy.glb":
 		problem = "Mossy boulder has no cute model"
@@ -249,19 +220,11 @@ func test_cute_props_switch_on() -> String:
 		problem = "Stretched gantry post stretches its foot"
 	post.free()
 	parent.free()
-	GameSettings.set_cute_look(false)
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.path = previous
-	GameSettings.reset()
 	return problem
 
 
 func test_cute_farm_names() -> String:
-	var previous := GameSettings.path
-	GameSettings.path = "user://test_cute_farm_settings.cfg"
-	CuteLook._forced = -1
-	GameSettings.reset()
-	GameSettings.set_cute_look(true)
+	CuteLook._forced = 1
 	var problem := ""
 	var lamps := RoadLamps.new()
 	lamps.build({})
@@ -287,18 +250,11 @@ func test_cute_farm_names() -> String:
 		if not world.has_node(path):
 			problem = "Cute farm lost " + path
 	farm.free()
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.path = previous
-	GameSettings.reset()
 	return problem
 
 
 func test_cute_lantern_normals_and_rebuild() -> String:
-	var previous := GameSettings.path
-	GameSettings.path = "user://test_cute_lantern_settings.cfg"
-	CuteLook._forced = -1
-	GameSettings.reset()
-	GameSettings.set_cute_look(true)
+	CuteLook._forced = 1
 	var problem := ""
 	var lamps := RoadLamps.new()
 	lamps.build({})
@@ -322,30 +278,21 @@ func test_cute_lantern_normals_and_rebuild() -> String:
 	if first == 0 or again != first:
 		problem = "Rebuilding cute lamps changed the Head count"
 	lamps.free()
-	GameSettings.set_cute_look(false)
+	CuteLook._forced = 0
 	var plain := RoadLamps.new()
 	plain.build({})
 	var box := plain.find_child("Head", true, false) as MeshInstance3D
 	if box == null or not box.mesh is BoxMesh:
 		problem = "Switch-off road lamp head is not the box"
 	plain.free()
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.path = previous
-	GameSettings.reset()
 	return problem
 
 
 func test_colony_entrance() -> String:
-	var previous := GameSettings.path
-	GameSettings.path = "user://test_cute_hab.cfg"
-	CuteLook._forced = -1
-	GameSettings.set_cute_look(false)
+	CuteLook._forced = 0
 	var plain := ColonyRuin.build_entrance()
-	GameSettings.set_cute_look(true)
+	CuteLook._forced = 1
 	var cute := ColonyRuin.build_entrance()
-	DirAccess.remove_absolute(GameSettings.path)
-	GameSettings.path = previous
-	GameSettings.reset()
 	var problem := ""
 	if plain.has_node("ColonyHab") or not cute.has_node("ColonyHab"):
 		problem = "Colony habitat did not follow the cute switch"

@@ -245,6 +245,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var burrow_end: BurrowEndDoor = BurrowEndDoor.build()  # slice 510
 	_scene_colliders(result, burrow_end, Transform3D.IDENTITY)
 	burrow_end.free()
+	var umbra: UmbraCamp = UmbraCamp.build()  # slice 561: as it stands once open
+	umbra.set_open(true)
+	_scene_colliders(result, umbra, Transform3D.IDENTITY)
+	umbra.free()
 	var quill_ship: QuillShip = QuillShip.build()  # slice 408
 	_scene_colliders(result, quill_ship, Transform3D.IDENTITY)
 	quill_ship.free()

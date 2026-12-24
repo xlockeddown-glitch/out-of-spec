@@ -129,6 +129,7 @@ var _b_shift_hatch: BShiftHatch  # slice 420
 var _sticks_bridge: SticksBridge  # slice 421
 var _quiet_house_door: QuietHouseDoor  # slice 422
 var _burrow_end_door: BurrowEndDoor  # slice 510
+var _umbra_camp: UmbraCamp  # slice 561
 var _quill_ship: QuillShip  # slice 408
 var _star_scope: StarScope  # slice 453
 var _ping_world: PingWorld  # slice 455
@@ -316,6 +317,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
 	_burrow_end_door = BurrowEndDoor.build()  # slice 510: refreshes itself on burrow_end_changed and load
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
+	_umbra_camp = UmbraCamp.build()  # slice 561: hidden until slice 564 opens it
+	$WorldView/WorldViewport/World.add_child(_umbra_camp)
 	_quill_ship = QuillShip.build()  # slice 408: refreshes itself on second_changed and load
 	$WorldView/WorldViewport/World.add_child(_quill_ship)
 	_star_scope = StarScope.build()  # slice 453: refreshes itself on second_changed and load
@@ -398,6 +401,7 @@ func _ready() -> void:
 	OuterFill.install($WorldView/WorldViewport/World)
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
+	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
 	var stone_view := StonePiecesView.new()
 	stone_view.name = "StonePieces"
 	$WorldView/WorldViewport/World.add_child(stone_view)
@@ -2897,7 +2901,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and key and key.pressed and not key.echo and key.physical_keycode == KEY_F8:
 		get_viewport().set_input_as_handled()
 		_rover.ground.show_biomes(not _rover.ground.is_showing_biomes())
-		for label: String in ["FarmEdges", "FarmBorders"]:
+		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var edges := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
 			if edges != null:
 				edges.visible = not _rover.ground.is_showing_biomes()
