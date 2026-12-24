@@ -25,6 +25,12 @@ func test_refusals_and_guest_alone() -> String:
 		why += _refused(farm, who, "host")
 		FarmCommands.guest = false
 		farm.hut_state.done = 0
+		if not WhiteWalk.is_open(farm):
+			return "Day zero rescue ignored"
+		farm.hut_state.done = -1
+		Rules.open_hut(farm)
+		why += Rules.play_to(farm, "done")
+		farm.player_places.clear()
 		farm.robots["test_bot"] = {}
 		for id: String in [farm.MANAGER_ID, "absent", "test_bot"]:
 			why += _refused(farm, id, "player")
@@ -42,8 +48,9 @@ func test_refusals_and_guest_alone() -> String:
 		if net._ask(guest, ENTER) != {"ok": false, "line": WhiteWalk.line("far")}:
 			why += "Distant guest admitted."
 		net._walk(who, SnowBank.MOUTH + Vector2.DOWN * 2.59)
-		if not net._ask(guest, ENTER).ok:
-			return why + "Refused inside reach"
+		var answer: Variant = net._ask(guest, ENTER)
+		if not answer is Dictionary or not answer.ok:
+			return why + "Refused inside reach %s" % [answer]
 		_say(w, who, RelayHut.ID, RelayHut.SPAWN)
 		_say(w, who, WhiteWalk.ID, WhiteWalk.ROUTE[2])
 		if w.is_in_area(who):
@@ -111,6 +118,8 @@ func test_rescue_two_guests_and_crossing() -> String:
 			if ClaimCase.foot_of(farm, who) != SnowBank.FRONT:
 				return "Wrong return"
 		return "" if parked == farm.rover_transforms else "A rover followed.")
+
+
 func test_save_inside() -> String:
 	return _restore(WhiteWalk.ID) + _restore(RelayHut.ID)
 
