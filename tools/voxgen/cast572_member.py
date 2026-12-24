@@ -7,7 +7,7 @@ WOOL, FACING, SEAM = "#F3F3F3", "#FDFDFD", "#B3B3B3"
 OAT, SOCK, STRIPE = "#EED6AE", "#F7E4BE", "#467174"
 TWILL, TAPE = "#705044", "#B38565"
 TIN, RIM, BRASS = "#819FA4", "#E4EFF0", "#DF9F41"
-GLOVE = "#804537"
+GLOVE = "#3F6264"
 MUG = "arm_l__Mug"
 CUP = A([-.451, .723, -.340])
 NECK = A([0, 1.043, 0])
@@ -404,8 +404,8 @@ def arm(s):
             guide = [[.309+i*.015,.654,-.218],[.308+i*.018,.627,-.221],
                      [.300+i*.021,.594,-.216]]
         p,n = lay(solid, guide, .0007, 2)
-        add(part, "#BE8056", sweep(p, A([.0008,.0021,.0023,.002,.0006]),.0016,4,n), "satin")
-    cuffed(member, part, "#A36240", wrist-way*.004, way, .038, .020, .005, "satin", sides=14)
+        add(part, "#C9B58C", sweep(p, A([.0008,.0021,.0023,.002,.0006]),.0016,4,n), "satin")
+    cuffed(member, part, "#2F4E50", wrist-way*.004, way, .038, .020, .005, "satin", sides=14)
 
 
 def smile(f):
