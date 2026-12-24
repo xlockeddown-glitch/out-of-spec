@@ -73,6 +73,9 @@ const ROCK_M: float = 6.0  # [PLACEHOLDER]
 const PILLAR_M: float = 0.8
 const ARCH_STEP_M: float = 0.7
 const ARCH_COURSES: int = 2
+## The arches of the lava tube, a deeper shade of its violet walls.
+const CUTE_ARCH: Color = Color("#8A76B4")
+const CUTE_ARCH_WOOD: Color = Color("#A87B58")
 ## An arch this near the rover is seen through.
 const FADE_NEAR_M: float = 6.0  # [PLACEHOLDER]
 const FADE_ALPHA: float = 0.2  # [PLACEHOLDER]
@@ -96,7 +99,6 @@ const SEAM_ICE_THRESHOLD: float = 0.90
 const SEAM_ORE_THRESHOLD: float = 0.84
 const SEAM_AQUIFER_ICE_THRESHOLD: float = 0.78
 const SEAM_BAND_HEIGHT_M: float = 0.26
-const ARCH_RIB_HEIGHT_M: float = 0.22
 const ARCH_GUSSET_HEIGHT_M: float = 0.24
 const ARCH_FADE_SPEED: float = 3.0
 
@@ -637,12 +639,16 @@ func _build_arch(cell: Vector2i, along: Vector2i) -> void:
 	_add_body("Arch", LAYER_OCCLUDER, middle + Vector3.UP * (ARCH_SIGNAL_M + ROCK_M) * 0.5,
 		step * width_m + across * 2.0 + Vector3.UP * (ROCK_M - ARCH_SIGNAL_M))
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = BASALT.darkened(ARCH_DARKEN)
+	stone.albedo_color = CUTE_ARCH if _cute_basalt() else BASALT.darkened(ARCH_DARKEN)
 	stone.roughness = 1.0
+	stone.vertex_color_use_as_albedo = true
+	stone.vertex_color_is_srgb = true
+	# The boxes below measure the arch and carry its tints; what shows is the broken rock in their place.
+	var plan: Array[MeshInstance3D] = []
 	for side: float in [-1.0, 1.0]:
 		var size: Vector3 = step * PILLAR_M + across * 2.0 + Vector3.UP * ARCH_LOW_M
 		var foot: Vector3 = middle + step * side * width_m * 0.5 + Vector3.UP * ARCH_LOW_M * 0.5
-		_add_mesh(foot, size, stone)
+		plan.append(_add_mesh(foot, size, stone))
 		_add_body("Pillar", LAYER_WORLD, foot, size)
 	var lintel: StandardMaterial3D = stone.duplicate()
 	lintel.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -656,20 +662,28 @@ func _build_arch(cell: Vector2i, along: Vector2i) -> void:
 		var base_m: float = ARCH_LOW_M + course_m * course
 		for side: float in [-1.0, 1.0]:
 			var edge_m: float = width_m * 0.5 + PILLAR_M * 0.5
-			_add_mesh(middle + step * side * (edge_m - reach_m * 0.5) + Vector3.UP * (base_m + course_m * 0.5),
-				step * reach_m + across * 2.0 + Vector3.UP * course_m, lintel)
-	_add_mesh(middle + Vector3.UP * (ARCH_HIGH_M - course_m * 0.5),
-		step * (width_m + PILLAR_M) + across * 2.0 + Vector3.UP * course_m, lintel)
-	# Overhead timber support rib & brass pillar brackets above ARCH_LOW_M [PLACEHOLDER].
+			plan.append(_add_mesh(middle + step * side * (edge_m - reach_m * 0.5) + Vector3.UP * (base_m + course_m * 0.5),
+				step * reach_m + across * 2.0 + Vector3.UP * course_m, lintel))
+	plan.append(_add_mesh(middle + Vector3.UP * (ARCH_HIGH_M - course_m * 0.5),
+		step * (width_m + PILLAR_M) + across * 2.0 + Vector3.UP * course_m, lintel))
+	for box: MeshInstance3D in plan:
+		box.visible = false
+	# Overhead timbers & brass pillar brackets above ARCH_LOW_M [PLACEHOLDER].
 	var trim := StandardMaterial3D.new()
-	trim.albedo_color = TunnelLook.TIMBER
+	trim.albedo_color = CUTE_ARCH_WOOD if _cute_basalt() else TunnelLook.TIMBER
 	trim.roughness = TunnelLook.MATTE_ROUGHNESS
+	trim.vertex_color_use_as_albedo = true
+	trim.vertex_color_is_srgb = true
 	trim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	trim.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	var rib_root := Node3D.new()
 	rib_root.name = &"ArchRib"
-	rib_root.add_child(TunnelLook.part(TunnelLook.box(step * (width_m + PILLAR_M * 1.15) + across * 2.18 + Vector3.UP * ARCH_RIB_HEIGHT_M),
-		middle + Vector3.UP * (ARCH_HIGH_M + ARCH_RIB_HEIGHT_M * 0.4), trim))
+	var rock := MeshInstance3D.new()
+	rock.name = "ArchRock"
+	rock.mesh = CaveRocks.arch(width_m, PILLAR_M, ARCH_LOW_M, ARCH_HIGH_M, absi(cell.x * 7 + cell.y * 13), stone, lintel, trim)
+	rock.position = middle
+	rock.rotation.y = 0.0 if along.x != 0 else -PI * 0.5
+	rib_root.add_child(rock)
 	var brass_mat: Material = TunnelLook.flat_mat(TunnelLook.BRASS)
 	for side: float in [-1.0, 1.0]:
 		var bracket_at: Vector3 = middle + step * side * width_m * 0.5 + Vector3.UP * (ARCH_LOW_M - ARCH_GUSSET_HEIGHT_M * 0.5)

@@ -102,7 +102,7 @@ static func _lift_colliders(lift: Node3D, repaired: bool) -> void:
 
 
 ## The day's rockfall of a deep depth: a big rubble pile in the floor cell beside the blocked
-## passage, pushed up against the fallen rock; or a few small rubble boxes at `beside` once
+## passage, pushed up against the fallen rock; or a few small stones at `beside` once
 ## cleared (primitives only, zero colliders) [PLACEHOLDER]. Nothing when the layout has none.
 func build_rockfall(layout_data: Dictionary) -> void:
 	var old: Node = get_node_or_null("Rockfall")
@@ -120,9 +120,9 @@ func build_rockfall(layout_data: Dictionary) -> void:
 		cleared_node.name = "Rockfall"
 		cleared_node.position = Vector3(beside.x, 0.0, beside.z)
 		add_child(cleared_node)
-		var mat: Material = TunnelLook.flat_mat(TunnelLook.BASALT_MID)
+		var stones: Mesh = CaveRocks.scatter(&"breakdown_rubble", Vector3(0.34, 0.15, 0.28), TunnelLook.RUBBLE_TONES, TunnelLook.RUBBLE_TONES[0])
 		for offset: Vector3 in [Vector3(-0.45, 0.07, -0.35), Vector3(0.42, 0.06, 0.30), Vector3(-0.18, 0.05, 0.48)]:
-			cleared_node.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.28, 0.12, 0.24)), offset, mat, Vector3(0.0, 22.0, 0.0)))
+			cleared_node.add_child(TunnelLook.part(stones, offset, null, Vector3(0.0, 90.0 * offset.x + 22.0, 0.0)))
 		return
 	var middle := Vector3.ZERO
 	for cell: Vector2i in blocked:
