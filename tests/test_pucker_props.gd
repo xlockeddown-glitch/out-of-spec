@@ -1,14 +1,19 @@
 extends RefCounted
-## Slice 491: the things at Pucker Lake, before slices 482 to 484 put them in the game. Both looks.
+## Slice 491: the things at Pucker Lake, before slices 482 to 484 put them in the game.
+## Every check runs on the shipped models, and again on the recovery bodies that stand in when a model
+## cannot be read.
 
 const HEAD_M: float = 2.2
-## Ropes, corners and the plain look's rounding may dip or hang this far.
+## Ropes, corners and a recovery body's rounding may dip or hang this far.
 const GROUND_M: float = 0.03
 const EDGE_M: float = 0.005
 const LARGE: Array[String] = ["chair", "hut", "headwall"]
 const MOST_BYTES: int = 300000
 const SETTINGS_PATH: String = "user://test_pucker_props.cfg"
 const BROKEN: String = "user://test_pucker_props/"
+const NO_FOLDER: String = "res://assets/no_such_folder/"
+## All the pieces of one recovery body together.
+const MOST_RECOVERY_TRIANGLES: int = 4500
 ## Pieces that hold each other up come this near.
 const TOUCH_M: float = 0.002
 ## Lines are cut at a hundred times the size: the engine passes over triangles smaller than 10 mm2.
@@ -38,9 +43,11 @@ const AROUND: Dictionary[String, Array] = {
 	"Middle": [[Vector3.ZERO, Vector3.LEFT, 0.2, 0.5], [Vector3.ZERO, Vector3.RIGHT, 0.2, 0.5], [Vector3.ZERO, Vector3.FORWARD, 0.2, 0.5], [Vector3.ZERO, Vector3.BACK, 0.2, 0.5]],
 }
 
+var _recovering: bool = false
+
 
 func test_every_prop_is_whole_and_stands_in_its_ground() -> String:
-	return _in_both_looks(_check_whole)
+	return _on_both(_check_whole)
 
 
 func _check_whole() -> String:
@@ -56,16 +63,18 @@ func _check_whole() -> String:
 func _whole_fault(id: String, prop: PuckerProps) -> String:
 	if not prop.parts.has_all(["body"] + (PuckerProps.PARTS.get(id, {}) as Dictionary).keys()):
 		return "misses a part, it has %s" % str(prop.parts.keys())
-	var cute: bool = CuteLook.enabled()
+	var drawn: int = prop.find_children("*", "MeshInstance3D", true, false).size()
+	if drawn != prop.parts.size():
+		return "is drawn in %d pieces, not %d" % [drawn, prop.parts.size()]
 	var path: String = "res://assets/voxels_cute/pucker_%s.glb" % id
-	if cute:
+	if not _recovering:
 		if not ResourceLoader.exists(path) or not prop.parts["body"].mesh.surface_get_material(0).resource_name in PuckerProps.FINISHES:
 			return "does not use its model"
 		var file: PackedByteArray = FileAccess.get_file_as_bytes(path)
 		if file.size() > MOST_BYTES:
 			return "is %d bytes" % file.size()
-	elif prop.parts["body"].mesh.surface_get_material(0) == null:
-		return "has no material"
+	elif prop.parts["body"].mesh.surface_get_material(0) != StoryClay.matte():
+		return "is not its recovery body"
 	for title: String in PuckerProps.MARKERS[id]:
 		if not prop.has_node(title):
 			return "misses the marker " + title
@@ -97,7 +106,7 @@ func _whole_fault(id: String, prop: PuckerProps) -> String:
 		return "stands at %.3f m" % bounds.position.y
 	if minf(bounds.size.x / (half.x * 2), bounds.size.z / (half.y * 2)) < 0.6:
 		return "is much smaller than its ground, %s" % bounds.size
-	if triangles > (14000 if id in LARGE else 8000) or triangles < 200:
+	if triangles > (MOST_RECOVERY_TRIANGLES if _recovering else 14000 if id in LARGE else 8000) or triangles < 200:
 		return "has %d triangles" % triangles
 	return ""
 
@@ -132,7 +141,7 @@ func _turn_fault(id: String, prop: PuckerProps, half: Vector2) -> String:
 
 ## The names of the parts a player sees, in every state.
 func test_states_show_the_right_parts() -> String:
-	return _in_both_looks(_check_states)
+	return _on_both(_check_states)
 
 
 func _check_states() -> String:
@@ -187,7 +196,7 @@ func _seen(prop: PuckerProps) -> Array:
 
 
 func test_what_turns_turns_and_stops() -> String:
-	return _in_both_looks(_check_turning)
+	return _on_both(_check_turning)
 
 
 func _check_turning() -> String:
@@ -267,7 +276,7 @@ func _moves(prop: PuckerProps, part: Node3D) -> bool:
 
 ## Odile sits: her feet reach the footrest, the seat and the armrests are where she is made for.
 func test_the_chair_fits_odile() -> String:
-	return _in_both_looks(_check_chair)
+	return _on_both(_check_chair)
 
 
 func _check_chair() -> String:
@@ -303,7 +312,7 @@ func _gap(faces: PackedVector3Array, from: Vector3, way: Vector3) -> float:
 
 
 func test_markers_are_where_they_are_used() -> String:
-	return _in_both_looks(_check_markers)
+	return _on_both(_check_markers)
 
 
 func _check_markers() -> String:
@@ -331,7 +340,7 @@ func _check_markers() -> String:
 
 ## Every loose shell of a mesh touches another, down to the ground; none is hidden in the ground.
 func test_nothing_floats_or_is_buried() -> String:
-	return _in_both_looks(_check_touching)
+	return _on_both(_check_touching)
 
 
 func _check_touching() -> String:
@@ -443,7 +452,7 @@ func _cuts(one: Dictionary, two: Dictionary) -> bool:
 
 ## Writing hangs just in front of its board, not in it or behind it.
 func test_writing_sits_on_its_boards() -> String:
-	return _in_both_looks(_check_boards)
+	return _on_both(_check_boards)
 
 
 func _check_boards() -> String:
@@ -470,10 +479,6 @@ func _check_boards() -> String:
 
 
 func test_unknown_or_unreadable_is_safe() -> String:
-	return _in_both_looks(_check_safe)
-
-
-func _check_safe() -> String:
 	var was: String = PuckerProps.folder
 	var fault: String = ""
 	for id: String in ["", "no_such_prop"]:
@@ -484,13 +489,16 @@ func _check_safe() -> String:
 		odd.furled = true
 		odd.advance(0.1)
 		if odd.parts.size() != 1 or odd.parts["body"].mesh.get_surface_count() == 0:
-			fault = "an unknown prop should be a plain box"
+			fault = "an unknown prop should be one small body"
+		var size: Vector3 = odd.parts["body"].mesh.get_aabb().size
+		if fault == "" and (maxf(size.x, maxf(size.y, size.z)) > 0.6 or odd.parts["body"].mesh.get_faces().size() > 900):
+			fault = "an unknown prop should be small and simple, not %s" % size
 		odd.free()
-	PuckerProps.folder = "res://assets/no_such_folder/"
+	PuckerProps.folder = NO_FOLDER
 	for id: String in PuckerProps.SIZES:
 		var prop: PuckerProps = PuckerProps.make(id)
 		if fault == "" and prop.parts["body"].mesh.surface_get_material(0) != StoryClay.matte():
-			fault = id + " without its model should be the plain one"
+			fault = id + " without its model should be its recovery body"
 		prop.free()
 	PuckerProps.folder = BROKEN
 	for kind: String in ["is garbage", "is no scene", "is empty", "misses its wheel"]:
@@ -502,7 +510,7 @@ func _check_safe() -> String:
 		if fault == "" and not found:
 			fault = "the test's model that %s was not tried" % kind
 		if fault == "" and (drum.parts.size() != 4 or drum.parts["body"].mesh.surface_get_material(0) != StoryClay.matte() or drum.find_children("*", "MeshInstance3D", true, false).size() != 4):
-			fault = "a drum whose model %s should be the plain one" % kind
+			fault = "a drum whose model %s should be its recovery body" % kind
 		drum.free()
 		if kept != null:
 			kept.resource_path = ""
@@ -537,13 +545,15 @@ func _spoil(kind: String) -> Resource:
 	return spoiled
 
 
-func _in_both_looks(check: Callable) -> String:
-	var was: int = CuteLook._forced
+func _on_both(check: Callable) -> String:
+	var was: String = PuckerProps.folder
 	var fault: String = ""
-	for look: int in [1, 0]:
-		CuteLook._forced = look
+	for recovering: bool in [false, true]:
+		_recovering = recovering
+		PuckerProps.folder = NO_FOLDER if recovering else was
 		var found: String = check.call()
 		if found != "":
-			fault += "%s look: %s. " % ["cute" if look == 1 else "plain", found]
-	CuteLook._forced = was
+			fault += "%s: %s. " % ["recovery bodies" if recovering else "models", found]
+	_recovering = false
+	PuckerProps.folder = was
 	return fault
