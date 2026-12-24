@@ -351,8 +351,6 @@ func test_a_new_coat_color_replaces_the_old_one() -> String:
 
 
 func test_coat_sleeves_swing_with_the_arms() -> String:
-	if not CuteLook.enabled():
-		return ""  # Classic coats have no sleeves.
 	var problem: String = ""
 	for coat: Callable in [
 			func(model: WalkerModel) -> void: model.set_coat_color("teal"),
@@ -370,8 +368,6 @@ func test_coat_sleeves_swing_with_the_arms() -> String:
 
 
 func test_blankets_ride_with_the_pack() -> String:
-	if not CuteLook.enabled():
-		return ""  # Classic clothes have no blankets.
 	var problem: String = ""
 	for part_id: StringName in [&"mechanic_coverall", &"botanist_field_vest"]:
 		var model := WalkerModel.new()
@@ -386,8 +382,6 @@ func test_blankets_ride_with_the_pack() -> String:
 
 
 func test_the_needle_moves_with_the_steps() -> String:
-	if not CuteLook.enabled():
-		return ""  # The classic pack has no dial.
 	var model := WalkerModel.new()
 	var needle: Node3D = model.get("_needle")
 	var at_rest: Basis = needle.basis
@@ -411,8 +405,6 @@ func test_the_needle_moves_with_the_steps() -> String:
 
 
 func test_the_pack_clears_the_rover_deck() -> String:
-	if not CuteLook.enabled():
-		return ""  # The classic pack is a small box.
 	var model := WalkerModel.new()
 	model.set_seated(true)
 	var pack: Node3D = model.get("_pack")
@@ -480,4 +472,91 @@ func test_any_frame_length_is_safe() -> String:
 				if not joint.is_finite() or absf(joint.basis.determinant()) < 0.000001 or joint.origin.length() > 3.0:
 					problem = "A frame of %s s at %s m/s breaks a joint: %s" % [delta, speed, joint]
 			model.free()
+	return problem
+
+
+func test_seated_boot_lift_and_return() -> String:
+	var model := WalkerModel.new()
+	var rest_y: float = model._leg_y
+	_walk(model, Walker.SPEED_MPS, 0.4)
+	var problem: String = ""
+	for _round: int in 2:
+		model.set_seated(true)
+		for leg: MeshInstance3D in model._legs:
+			if absf(leg.rotation.x - PI / 2.0) > 0.001:
+				problem = "Seated leg angle must be PI/2, got %.4f." % leg.rotation.x
+				break
+			if absf(leg.position.y - 0.07) > 0.001:
+				problem = "Seated leg is too low or high: y = %.4f m, expected 0.07 m." % leg.position.y
+				break
+			if absf(leg.position.z - (-0.23)) > 0.001:
+				problem = "Seated leg z must be -0.23 m, got %.4f m." % leg.position.z
+				break
+		if problem == "" and model._shadow.visible:
+			problem = "Seated shadow must be hidden."
+		if problem == "" and model._wrench.visible:
+			problem = "Seated wrench must be hidden."
+		if problem != "":
+			break
+		model.set_seated(false)
+		for leg: MeshInstance3D in model._legs:
+			if absf(leg.rotation.x) > 0.001 or absf(leg.position.y - rest_y) > 0.001 or absf(leg.position.z) > 0.001:
+				problem = "Standing leg did not restore: rot=%.4f pos=%s." % [leg.rotation.x, leg.position]
+				break
+		if problem == "" and not model._shadow.visible:
+			problem = "Standing shadow must be restored."
+		if problem == "" and not model._wrench.visible:
+			problem = "Standing wrench must be restored."
+		if problem != "":
+			break
+	model.free()
+	return problem
+
+
+func test_meter_follows_the_left_elbow() -> String:
+	var model := WalkerModel.new()
+	var problem: String = ""
+	if model._meter != null:
+		model.free()
+		return "Before first use there must be no meter."
+	var first_meter: Node3D = null
+	for sample: Array in [[0.8, 0.2, 0.6], [1.4, 0.3, 1.1]]:
+		model.pose_arm(0, float(sample[0]), float(sample[1]), float(sample[2]))
+		model.show_meter(true)
+		if model._meter == null or model._meter.get_parent() != model._hands[0] or model._hands[0].get_child_count() != 1:
+			problem = "Meter must be a single child of the left hand."
+			break
+		if first_meter == null:
+			first_meter = model._meter
+		elif model._meter != first_meter:
+			problem = "Meter instance must be reused."
+			break
+		if not (model._meter is MeshInstance3D) or (model._meter as MeshInstance3D).mesh != OperatorArt._all()["meter"]["mesh"]:
+			problem = "Meter must use OperatorArt meter mesh."
+			break
+		if not model._meter.visible:
+			problem = "Meter must be visible when shown."
+			break
+		var combined: float = model._arms[0].rotation.x + model._elbows[0].rotation.x + model._meter.rotation.x
+		if absf(combined - (-WalkerModel.METER_LEAN_RAD)) > 0.001:
+			problem = "Combined X turn must be -0.35 rad, got %.4f rad." % combined
+			break
+		model.show_meter(false)
+		if model._meter.visible or model._hands[0].get_child_count() != 1:
+			problem = "Hiding must hide without duplicating the meter."
+			break
+		model.show_meter(true)
+		if not model._meter.visible or model._meter != first_meter:
+			problem = "Re-showing must reuse the same meter."
+			break
+	if problem == "":
+		model._motion.read()
+		_walk(model, 0.0, 0.5)
+		if model._meter == null or not model._meter.visible:
+			problem = "Timed read must show the meter."
+		else:
+			var read_combined: float = model._arms[0].rotation.x + model._elbows[0].rotation.x + model._meter.rotation.x
+			if absf(read_combined - (-WalkerModel.METER_LEAN_RAD)) > 0.001:
+				problem = "Timed read combined X turn must be -0.35 rad, got %.4f rad." % read_combined
+	model.free()
 	return problem

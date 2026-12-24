@@ -149,7 +149,7 @@ func _pose_arms(model: WalkerModel, front: float, breath: float, share: float) -
 		var outward: float = 0.05 + breath * 0.02 + 0.06 * _gait
 		var aloft: float = _aloft if side == 0 else 0.0
 		var angle: float = lerpf(swing * lerpf(1.0, CARRY_SWING, burden), RAISED_ARM_RAD, _raised[side])
-		var walking: float = WALK_ELBOW_RAD * _gait * (1.0 + 0.7 * signf(swing) * absf(front)) if model.has_elbows() else 0.0
+		var walking: float = WALK_ELBOW_RAD * _gait * (1.0 + 0.7 * signf(swing) * absf(front))
 		var bend: float = lerpf(walking * (1.0 - burden),
 			RAISED_ELBOW_RAD + (tap if side == 1 else 0.0), _raised[side])
 		model.pose_arm(side, lerpf(angle, ALOFT_ARM_RAD, aloft),
