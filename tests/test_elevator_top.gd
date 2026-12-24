@@ -97,7 +97,7 @@ func test_top_at_38_and_the_three_steps_pay_once() -> String:
 		before = book.duplicate(true)
 		seat = _b._do(&"elevator_do", TEA)
 		GameState.update_quests([], false)
-		if not seat.ok or seat.line != ElevatorTop.line("after") or before != book or GameClock.elapsed_days != now:
+		if not seat.ok or seat.line != ElevatorLasts.line("cup") or before != book or GameClock.elapsed_days != now:
 			return "Another sit should be free and quiet."
 		if GameState.lab_xp != xp + 180 or GameState.credits != credits or _b._points(Q) != 1:
 			return "Top should pay 180 XP, one point and no credits."

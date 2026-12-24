@@ -18,6 +18,8 @@ const SIZES: Dictionary[String, Vector2] = {
 	"aerial": Vector2(1.56, 1.70), "radio_bench": Vector2(2.76, 0.86), "headphones": Vector2(0.38, 0.14),
 	"sunrise_window": Vector2(4.28, 0.84), "love_seat": Vector2(1.62, 0.94), "kettle": Vector2(0.96, 0.72), "cups": Vector2(0.66, 0.66),
 	"bed": Vector2(1.74, 2.14), "lamp": Vector2(0.48, 0.48),
+	"seed_trunk": Vector2(1.02, 0.60), "horn_case": Vector2(0.80, 0.46), "slide_case": Vector2(1.20, 0.46),
+	"fiddle_case": Vector2(0.60, 0.46), "music_stand": Vector2(0.41, 0.42),
 }
 const HANGS: Array[String] = ["wall_lamp", "hotel_sign", "headphones"]
 ## Each piece's moving or lit parts, and the joint each turns on. Every piece has a "body" too.

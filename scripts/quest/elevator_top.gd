@@ -70,6 +70,14 @@ static func doze(farm: Node, who: String) -> Dictionary:
 	return _yes(line("dozed"))
 
 
+## Host, as time passes: beds empty without a get_up when the session ends, and whoever is up
+## again must not ride. Not on the stroke of a morning, when the beds are cleared before `dawn`.
+static func forget_the_awake(farm: Node) -> void:
+	for who: String in farm._car_sleepers.keys():
+		if who not in farm._beds().in_bed:
+			farm._car_sleepers.erase(who)
+
+
 ## Host, at a morning, while the marks still stand: the car went up in the night if a sleeper is in it.
 static func dawn(farm: Node) -> void:
 	var aboard: bool = farm._car_sleepers.keys().any(func(who: String) -> bool:
@@ -114,11 +122,12 @@ static func act(farm: Node, who: String, what: String, choice: String) -> Dictio
 		return _no(line("write_first"))
 	if choice != "":
 		return _no(ElevatorQuests.line("wrong_room"))
+	# The very first sitting ends the quest, at any hour. The later ones are ElevatorLasts'.
 	if state["tea_day"] != 0:
 		# Friends sitting together in the same host tick hear the exchange together.
 		if farm._tea_company.get("frame") == Engine.get_process_frames() and who != farm._tea_company.who:
 			return _yes(line("tea"))
-		return _yes(line("after"))
+		return ElevatorLasts.sit(farm)
 	farm._tea_company = {"frame": Engine.get_process_frames(), "who": who}
 	state["tea_day"] = GameClock.get_day_index()
 	farm.elevator_changed.emit()
