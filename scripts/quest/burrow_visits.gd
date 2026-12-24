@@ -49,7 +49,7 @@ static func lin_line(farm: Node) -> String:
 		return ""
 	# Count visits, so the three-day interval does not give the same line every time.
 	var day: int = GameClock.get_day_index()
-	var turn: int = day if place == "chair2" and farm.burrow_end_state["last"] == 0 else day / EVERY
+	var turn: int = day if place == "chair2" and farm.burrow_end_state["last"] in [0, day] else day / EVERY
 	return BurrowCase.line("visit/%s_%d" % [place, posmod(turn - 1, 3)])
 
 
