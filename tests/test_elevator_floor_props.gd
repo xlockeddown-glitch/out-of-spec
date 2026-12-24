@@ -638,7 +638,7 @@ func _spoil(kind: String) -> Resource:
 	var spoiled: Resource = Gradient.new() if kind == "is no scene" else PackedScene.new()
 	if spoiled is PackedScene and kind != "is empty":
 		var model := Node3D.new()
-		var titles: Array = {"has a part of nothing": ["body", "bulb", "shade"], "has two bodies": ["body", "body"]}.get(kind, ["body"])
+		var titles: Array = {"misses its shade": ["body", "bulb"], "has a part of nothing": ["body", "bulb", "shade"], "has two bodies": ["body", "body"]}.get(kind, ["body"])
 		for i: int in titles.size():
 			var holder := Node3D.new()  # Under one each, two parts may share a name.
 			model.add_child(holder)
