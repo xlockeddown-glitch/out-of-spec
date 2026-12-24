@@ -241,7 +241,10 @@ func test_every_room_is_sound_and_everything_can_be_walked_to() -> String:
 		if area_id == ElevatorRooms.LOBBY_ID or area_id == ElevatorRooms.CAR_ID:
 			continue
 		# The hotel has its front desk besides, two floors their tube, one Mrs. Bell's case and the top its seat.
+		# Floor 1 has Ansel's trunk as well.
 		var want: int = 6 if area_id in ["elevator_f1", "elevator_f2", "elevator_f3", "elevator_f4", "elevator_top"] else 5
+		if area_id == "elevator_f1":
+			want = 7
 		if cells.size() + area.stairs.size() != want:
 			return "%s has %d stations, not %d." % [area_id, cells.size() + area.stairs.size(), want]
 		for station: String in cells:
@@ -309,6 +312,13 @@ func _room_problem(scene: WalkAreaScene, texts: Array[String]) -> String:
 	for station: String in stations:
 		scene.walker.position = area.cell_to_world(stations[station])
 		scene.use_nearest()
+		if station == ElevatorLasts.TRUNK:
+			# Not there before the last stop: neither to a click nor to E (test_elevator_lasts has it after).
+			if scene._interactions["elevator:trunk"][1].enabled or scene._elevator.has_node(^"SeedTrunk") or scene._hint.text == ElevatorRoom.say(station):
+				return "%s: the trunk is there too soon." % area.id
+			texts.append(ElevatorRoom.say(station))
+			texts.append(ElevatorRoom.hint(station))
+			continue
 		if scene._hint.text != ElevatorRoom.say(station):
 			return "%s: E at the %s says '%s'." % [area.id, station, scene._hint.text]
 		texts.append(scene._hint.text)

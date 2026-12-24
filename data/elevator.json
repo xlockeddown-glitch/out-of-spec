@@ -78,7 +78,8 @@
       "desk": "Front desk",
       "tube": "Speaking tube",
       "case": "Mrs. Bell's case",
-      "seat": "[PLACEHOLDER] Window seat"
+      "seat": "[PLACEHOLDER] Window seat",
+      "trunk": "Ansel's trunk"
     },
     "says": {
       "gate": "A card hangs on the shut gate: OUT OF ORDER SINCE THURSDAY.",
@@ -96,7 +97,29 @@
       "desk": "The guest book lies open. Beside every name it says: top floor.",
       "tube": "A speaking tube. Somebody at the other end is busy.",
       "case": "Mrs. Bell is at home, behind her bark. She has nothing to say.",
-      "seat": "[PLACEHOLDER] A love seat under the window."
+      "seat": "[PLACEHOLDER] A love seat under the window.",
+      "trunk": "[PLACEHOLDER] A seed trunk with worn corners."
+    },
+    "lasts": {
+      "cup": "There's a cup left. Sit.",
+      "cold": "The kettle is cold. She comes up for the sunrise.",
+      "trunk": "\"I kept them for the summit. It turns out I'm not on it. You have more sun than I do.\" [PLACEHOLDER] In the trunk: {left} Suncatch Squash seeds.",
+      "empty": "Empty. There's some soil in the corner.",
+      "left": "from Ansel's trunk, {left} left",
+      "stool": "[PLACEHOLDER] They've stepped out for the high notes. They'll be back by Floor 4.",
+      "hotel": "Nearly everything is up from here. I've checked.",
+      "tea": [
+        "[PLACEHOLDER] \"Orin always said there'd be a window seat.\"",
+        "[PLACEHOLDER] \"It's blue first, dear. People expect red.\"",
+        "[PLACEHOLDER] \"Listen. That's the cable, cooling. It does that when it's pleased.\"",
+        "[PLACEHOLDER] \"I used to polish the sixth notch. Now it has fingerprints. I like it better.\"",
+        "[PLACEHOLDER] \"Constance took two sugars. It says so in the book. I take one, and one for her.\"",
+        "[PLACEHOLDER] \"The canyon goes on longer than the window does.\"",
+        "[PLACEHOLDER] \"You needn't say anything. The kettle does most of the talking.\"",
+        "[PLACEHOLDER] \"Hugo's lot were practicing. From up here it's nearly a tune.\"",
+        "[PLACEHOLDER] \"Water boils sooner up here. I've stopped arguing with it.\"",
+        "[PLACEHOLDER] \"Every floor thought it was the top. This one only thinks it's a room.\""
+      ]
     },
     "look": {
       "not_host": "Only the host can do that.",
@@ -433,8 +456,7 @@
       "write": "Write it down",
       "written": "TOP. {height} m. (Measured.)",
       "write_first": "Write it down first, dear. Then we sit.",
-      "tea": "Aurelia Penhallow, down the speaking tube: \"Is it a better view?\" Merritt: \"It's a different one, Mrs. Penhallow. Yours has you in it.\"",
-      "after": "[PLACEHOLDER] The seat is warm. Nobody needs to say a thing."
+      "tea": "Aurelia Penhallow, down the speaking tube: \"Is it a better view?\" Merritt: \"It's a different one, Mrs. Penhallow. Yours has you in it.\""
     }
   },
   "strip": {
