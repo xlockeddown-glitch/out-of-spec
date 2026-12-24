@@ -241,6 +241,13 @@ func test_now_at_the_card_only() -> String:
 	return await _at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
 		scene.walker.position = scene.area.cell_to_world(UmbraStone.CARD)
 		CoopWalkers.area_moved(scene.area.id, scene.walker.position, 0.0, 0.0)
+		Controls.pad_present_override = true
+		for device: Controls.Device in [Controls.Device.PAD, Controls.Device.KEY]:
+			Controls.last_device = device
+			await _frames()
+			var hint: String = scene.nearest_target().get("hint", "")
+			if hint != "[%s] %s" % [Controls.prompt(&"interact"), UmbraQuests.line("card")]:
+				return "Stale Sun card prompt after switching device: " + hint
 		GameClock.elapsed_days = _pass()
 		scene.use_nearest()
 		await _frames()

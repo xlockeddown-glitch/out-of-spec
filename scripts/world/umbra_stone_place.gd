@@ -65,6 +65,8 @@ var sun: DayNight
 var storm: StormLook
 var card: UmbraSunCard
 var click: Clickable
+var _card_click: Clickable
+var _pad_prompt: bool
 var ground_mat: ShaderMaterial
 var _scene: WalkAreaScene
 var _sky: WorldEnvironment
@@ -410,8 +412,7 @@ func _build_card() -> void:
 	card.post = post
 	card.near = _near_card
 	add_child(card)
-	var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), UmbraQuests.line("card")]
-	_scene._click(_cell(UmbraStone.CARD), hint, UmbraNowUI.open_for.bind(_scene, post), "umbra:now", true)
+	_card_click = _scene._click(_cell(UmbraStone.CARD), "", UmbraNowUI.open_for.bind(_scene, post), "umbra:now", true)
 
 
 func _near_card() -> bool:
@@ -442,6 +443,8 @@ func is_out() -> bool:
 
 func _refresh() -> void:
 	_meter.visible = is_out()
+	_pad_prompt = Controls.shown_pad()
+	_card_click.hint = "[%s] %s" % [Controls.prompt(&"interact"), UmbraQuests.line("card")]
 	click.hint = "[%s] %s" % [Controls.prompt(&"interact"),
 		UmbraStone.line("take" if is_out() else "put").format({ "letter": UmbraStone.word(post, "meter") })]
 	_scene._hint_dirty = true
@@ -462,6 +465,8 @@ func _press() -> void:
 # --- The light -------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if _pad_prompt != Controls.shown_pad():
+		_refresh()
 	_storm_frame(delta)
 	var hour: float = GameClock.get_hour()
 	var by_day: bool = hour > sun._dawn_hour and hour < sun._dusk_hour
