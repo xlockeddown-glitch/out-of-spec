@@ -101,7 +101,8 @@ func _sheet(points: PackedVector3Array, what: String, hidden: float = -INF) -> S
 		var out: Vector3 = _out(points, i)
 		if out.length() < 0.00001:
 			continue
-		if out.y <= 0.0 and maxf(points[i].y, maxf(points[i + 1].y, points[i + 2].y)) > hidden:
+		var top: float = maxf(points[i].y, maxf(points[i + 1].y, points[i + 2].y))
+		if out.y <= 0.0 and top > hidden:
 			return "%s has a triangle that faces down near %s." % [what, points[i]]
 		for j: int in 3:
 			var a: Vector3i = Vector3i((points[i + j] * 1000.0).round())
@@ -110,13 +111,11 @@ func _sheet(points: PackedVector3Array, what: String, hidden: float = -INF) -> S
 			if edges.has(key):
 				edges.erase(key)
 			else:
-				edges[key] = out.normalized()
+				edges[key] = out.normalized() if top > hidden else Vector3.UP
 	for key: Array in edges:
 		for end: Vector3i in key:
 			if end.y > 5:
 				return "%s ends %.2f m above the ground at %s." % [what, end.y / 1000.0, end]
-		if maxi(key[0].y, key[1].y) < hidden * 1000.0:
-			continue
 		var normal: Vector3 = edges[key]
 		if Vector2(normal.x, normal.z).length() / normal.y > STEEPEST:
 			return "%s ends in an upright edge at %s." % [what, key[0]]
