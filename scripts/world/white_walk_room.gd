@@ -10,7 +10,7 @@ func build(area: WalkArea) -> void:
 	name = "WhiteWalk"
 	var snow: MeshInstance3D = made(self, "CrawlGroundSastrugi", _snow)
 	if not snow.mesh.has_meta("support"):
-		snow.mesh.set_meta("support", snow.mesh.create_trimesh_shape())
+		snow.mesh.set_meta("support", _support(snow.mesh))
 	var ground := StaticBody3D.new()
 	var surface := CollisionShape3D.new()
 	surface.shape = snow.mesh.get_meta("support")
@@ -32,13 +32,29 @@ func build(area: WalkArea) -> void:
 			_solid(made(self, "Cairn%d" % i, _cairn.bind(at, i)))
 		else:
 			_solid(made(self, "HutDoor", _door.bind(at)))
-		made(self, "Lantern%d" % i, _lantern).position = at + Vector3.UP * (1.34 if i < 3 else 2.35)
+		var lantern: MeshInstance3D = made(self, "Lantern", _lantern)
+		lantern.name = "Lantern%d" % i
+		lantern.position = at + Vector3.UP * (1.34 if i < 3 else 2.35)
 	_solid(made(self, "Snowman", _snowman.bind(area.cell_to_world(WhiteWalk.CELLS.snowman) + Vector3.FORWARD * 1.25)))
 	_solid(made(self, "BankExit", _arch.bind(area.cell_to_world(WhiteWalk.EXIT) + Vector3.FORWARD * 1.28)))
 	_rope(path)
 
 
 # Short, steep lee faces split from the long backs where the wind changes direction.
+## Solid ground from the drawn corners themselves. Asking the mesh for its shape sorts them all once more first.
+static func _support(mesh: Mesh) -> ConcavePolygonShape3D:
+	var drawn: Array = mesh.surface_get_arrays(0)
+	var corners: PackedVector3Array = drawn[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = drawn[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	faces.resize(order.size())
+	for i: int in order.size():
+		faces[i] = corners[order[i]]
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	return shape
+
+
 static func _ridge(t: float) -> float:
 	return maxf(0, 1.0 - absf(t) * (1.8 if t > 0 else 0.38))
 
@@ -48,11 +64,12 @@ static func _snow(st: SurfaceTool) -> void:
 	for i: int in range(-44, 45):
 		axis.append(i * 0.5 + signi(i) * pow(maxi(0, absi(i) - 36), 2) * 0.56)
 	var n: int = (axis.size() + 1) >> 1
+	# This room is built on the way in, so sums that would be multiplied by zero are left out.
+	var nooks: Array[Vector2] = [Vector2(0, -12), Vector2(-9, -11)]
 	for z: float in axis:
 		for col: int in n:
 			var x: float = axis[col * 2]
 			var wind: float = z + 0.23 * x + sin(x * 0.41 + z * 0.27)
-			var island: float = 1.25 * (1 - smoothstep(1, 6, Vector2(x - 2, z * 1.4).length()))
 			var ripples: float = _ridge(fposmod(wind + 3, 4.8) - 3) * (0.48 + 0.18 * sin(0.7 * x + z))
 			ripples += 0.32 * _ridge(fposmod(wind - 0.38 * x + 3, 6) - 3) * smoothstep(-1, 1, sin(x * 0.4))
 			var drift: float = smoothstep(0, 3, minf(minf(x + 12.8, 14.9 - x), 14.8 - z))
@@ -60,25 +77,36 @@ static func _snow(st: SurfaceTool) -> void:
 			# The grid spans a meter in x. Give the capsule a flat face on either side.
 			drift *= smoothstep(1.0, 2.0, absf(x + 10.0))
 			drift *= 1.0 - smoothstep(13.0, 14.0, z)
-			drift *= smoothstep(-11.3, -8.0, z + sin(x * 0.65) * 0.24)
-			for nook: Vector2 in [Vector2(0, -12), Vector2(-9, -11)]:
-				drift *= smoothstep(2, 4, Vector2(x, z).distance_to(nook))
+			var y: float = 0.0
+			if drift > 0.0:
+				drift *= smoothstep(-11.3, -8.0, z + sin(x * 0.65) * 0.24)
+				for nook: Vector2 in nooks:
+					drift *= smoothstep(2, 4, Vector2(x, z).distance_to(nook))
+				var island: float = 1.25 * (1 - smoothstep(1, 6, Vector2(x - 2, z * 1.4).length()))
+				y = drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
 			var far: float = maxf(-x, -z)
-			var rim: float = (2.4 + 0.55 * sin(wind) + 0.52 * cos(x * 0.7)) * smoothstep(16.5, 19.6, far)
-			rim += (0.57 + 0.23 * sin(wind)) * smoothstep(16.6, 18.4, maxf(x, z))
+			if far > 16.5:
+				y += (2.4 + 0.55 * sin(wind) + 0.52 * cos(x * 0.7)) * smoothstep(16.5, 19.6, far)
+			if maxf(x, z) > 16.6:
+				y += (0.57 + 0.23 * sin(wind)) * smoothstep(16.6, 18.4, maxf(x, z))
 			# The steep faces run down to the two turns. Without them the doors
 			# share one flat strip across the north edge.
-			var crest: float = 1.82 + 0.18 * sin(wind) + 0.15 * cos(z * 0.67 + x)
-			var bank: float = 1.0 - smoothstep(0.0, 1.35, absf(absf(x) - WhiteWalk.RIDGE_X))
-			bank *= 1.0 - smoothstep(WhiteWalk.TURN_Z, WhiteWalk.RIDGE_END_Z, z)
-			var y: float = rim + crest * bank + drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
+			var side: float = absf(absf(x) - WhiteWalk.RIDGE_X)
+			if side < 1.35 and z < WhiteWalk.RIDGE_END_Z:
+				var bank: float = 1.0 - smoothstep(0.0, 1.35, side)
+				bank *= 1.0 - smoothstep(WhiteWalk.TURN_Z, WhiteWalk.RIDGE_END_Z, z)
+				y += (1.82 + 0.18 * sin(wind) + 0.15 * cos(z * 0.67 + x)) * bank
 			st.set_color(ICE.lerp(SNOW, clampf(0.54 + ripples * 0.9 + sin(wind * 1.4) * 0.15, 0, 1)))
 			st.add_vertex(Vector3(x, y, z))
 	for row: int in axis.size() - 1:
 		for col: int in n - 1:
 			var k: int = n * row + col
-			for index: int in [k, k + 1, k + n, k + n, k + 1, k + n + 1]:
-				st.add_index(index)
+			st.add_index(k)
+			st.add_index(k + 1)
+			st.add_index(k + n)
+			st.add_index(k + n)
+			st.add_index(k + 1)
+			st.add_index(k + n + 1)
 
 
 static func _post(st: SurfaceTool, at: Vector3) -> void:
