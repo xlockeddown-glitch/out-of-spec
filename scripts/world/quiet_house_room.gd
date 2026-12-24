@@ -144,7 +144,7 @@ func _refresh() -> void:
 	_scene._hint_dirty = true
 	_clock.enabled = not night
 	_clock.collision_layer = 0 if night else 8
-	_clock.hint = Q.line("board" if _watches.visible else "clock")
+	_clock.hint = Q.key_hint("board" if _watches.visible else "clock")
 	_kind.visible = row.pick == "card"
 	_frost.visible = not WinterGarden.is_open(GameState)
 	_tick()

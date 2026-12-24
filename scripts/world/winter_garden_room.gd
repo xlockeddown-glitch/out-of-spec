@@ -56,8 +56,10 @@ func _use(spot: String) -> void:
 	elif spot == "noon" and row.found & 128:
 		var result: String = "right" if row.pick == "set" else "proof"
 		_scene._toast(Q.line(result if Q.noon_window() else "sun"))
-	elif (spot == "crank" and row.stage != "timed") or (spot == "radio" and row.stage != "proved"):
-		_scene._toast(Q.line("flight" if spot == "radio" else "clear"))
+	elif spot == "radio" and row.stage != "proved":
+		_scene._toast(Q.radio_line(row))
+	elif spot == "crank" and row.stage != "timed":
+		_scene._toast(Q.line("clear" if row.stage == "clear" else "swept"))
 	else:
 		var task: Array = {"noon": [&"side_read", 7], "crank": [&"side_step", "open"], "radio": [&"side_step", "play"]}[spot]
 		var reply: Variant = await FarmCommands.request(task[0], [Q.ID, task[1]])

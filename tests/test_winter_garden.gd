@@ -91,6 +91,18 @@ func test_sun_and_budget() -> String:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 14)
 			room._use("radio")
 			ok = ok and scene._hint.text == Q.line("ignored" if day == 18 else "post")
+		# The radio and the crank fit the day and the hour at every later stage.
+		for at: Array in [
+			["timed", 4, 14.5, "radio", "timed"], ["clear", 4, 14.5, "radio", "clear"], ["spoken", 4, 14.5, "radio", "hums"],
+			["chosen", 4, 14.5, "radio", "quiet"], ["chosen", 5, 14.5, "radio", "quiet"], ["chosen", 11, 13, "radio", "flight"],
+			["chosen", 11, 15.5, "radio", "quiet"], ["clear", 4, 12, "crank", "clear"], ["proved", 4, 12, "crank", "swept"],
+			["chosen", 5, 12, "crank", "swept"]]:
+			GameState.side_state[Q.ID].merge({"stage": at[0], "wait_until": 4}, true)
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(at[1], at[2])
+			room._use(at[3])
+			if scene._hint.text != Q.line(at[4]):
+				ok = false
+				print("%s said: %s" % [at, scene._hint.text])
 		scene.free()
 		var cave: int = 1 << 60
 		var garden: int = 1 << 60
@@ -106,12 +118,16 @@ func test_lounge_targets_and_mouse_at_clock_height() -> String:
 		var scene: WalkAreaScene = yard._scene(QuietHouse.ID, G.GLASS)
 		scene.use_nearest()
 		var ok: bool = scene._hint.text == Q.line("frozen") and yard._swaps.is_empty()
+		var keyed := func(target: String, key: String) -> bool:
+			return scene._interactions[target][1].hint == "[%s] %s" % [Controls.prompt(&"interact"), Q.line(key)]
+		ok = ok and keyed.call("watches:clock", "clock")
 		GameState.side_state[Q.ID].stage = "timed"
 		GameState.side_changed.emit()
 		await yard._physics()
 		for pair: Array in [[G.CLOCK, "watches:clock"], [G.GLASS, "door:" + G.DOOR], [QuietHouse.CELLS.post, "quiet_house:post"], [QuietHouse.CELLS.meter, "quiet_house:meter"]]:
 			scene.walker.position = scene.area.cell_to_world(pair[0])
 			ok = ok and scene.nearest_target().get("call") == scene._interactions[pair[1]][0]
+		ok = ok and keyed.call("watches:clock", "board") and keyed.call("door:" + G.DOOR, "enter")
 		scene.camera._process(0)
 		var missed: Array[String] = []
 		for sample: Array in [

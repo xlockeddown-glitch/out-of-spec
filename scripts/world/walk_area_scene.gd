@@ -519,7 +519,7 @@ func refresh() -> void:
 		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
 		var click: Clickable = _side_door_clicks[door_id]
 		if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID:
-			click.hint = WatchesQuest.line("enter" if open else "frozen")
+			click.hint = WatchesQuest.key_hint("enter") if open else WatchesQuest.line("frozen")
 			open = not BedsCase.is_night(GameState.quiet_state)  # Frosted glass can be examined in the lounge.
 		click.enabled = open
 		click.visible = open

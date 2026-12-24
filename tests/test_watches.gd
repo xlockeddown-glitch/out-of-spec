@@ -62,6 +62,10 @@ func _play(farm: Node, plan: String, pick: String) -> String:
 	if farm.side_step(ID, "play").line != Q.line("play"):
 		return "Missed flight did not return the next day."
 	stand(farm, WinterGarden.CLOCK)
+	var right: Dictionary = farm.side_state[ID].duplicate()
+	right.merge({"stage": "chosen", "pick": "set"}, true)
+	if Q.card(right, farm).lines != ([Q.line("right")] as Array[String]):
+		return "A clock that was set right is still called slow."
 	if not Q.card(farm.side_state[ID], farm).lines[0].begins_with(Q.line("printed" if plan == "one" else "voice")):
 		return "Wrong Hush."
 	for choice: String in ["card" if pick == "set" else "set", pick]:

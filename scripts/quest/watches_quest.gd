@@ -15,6 +15,10 @@ static var _last_ms: int = -TOGETHER_MS
 static func line(key: String) -> String:
 	return str(DataManager.get_value(&"side_quests", "quests/" + ID + "/" + key))
 
+## What the key does here, with the key in front.
+static func key_hint(key: String) -> String:
+	return "[%s] %s" % [Controls.prompt(&"interact"), line(key)]
+
 func stages() -> Array[String]:
 	return ["asked", "counted", "timed", "clear", "proved", "spoken", "chosen"]
 
@@ -38,6 +42,17 @@ static func philippa_in_garden(farm: Node) -> bool:
 static func noon_window() -> bool:
 	var day: int = GameClock.get_day_index()
 	return GameClock.elapsed_days >= GameClock.elapsed_at_hour(day, 11) and GameClock.elapsed_days <= GameClock.elapsed_at_hour(day, 13)
+
+## What the garden radio says while there is nothing to play on it.
+static func radio_line(row: Dictionary) -> String:
+	if row.stage == "spoken":
+		return line("hums")
+	if row.stage != "chosen":
+		return line(row.stage)
+	var day: int = GameClock.get_day_index()
+	if argues_today(row, day) and GameClock.elapsed_days < GameClock.elapsed_at_hour(day, 14):
+		return line("flight")
+	return line("quiet")
 
 static func later(row: Dictionary, day: int) -> String:
 	return line("post" if (day - int(row.wait_until)) % 14 == 7 else "ignored")
@@ -159,7 +174,8 @@ static func card(row: Dictionary, farm: Node = GameState) -> Dictionary:
 				if row.found & HINT:
 					lines.append(hint(row.stage, row.value))
 		"spoken", "chosen":
-			lines.append(line("printed" if BedsCase.is_plain(farm.quiet_state) else "voice") + " " + line("hush"))
+			if row.pick != "set":  # Once it is right it is not slow.
+				lines.append(line("printed" if BedsCase.is_plain(farm.quiet_state) else "voice") + " " + line("hush"))
 			if row.pick != "":
 				lines.append(line("kind" if row.pick == "card" else "right"))
 			if row.pick == "" or GameClock.get_day_index() == row.wait_until:
