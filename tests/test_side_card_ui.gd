@@ -81,13 +81,19 @@ func _exercise(pad: bool) -> String:
 		return "Choice or focus failed."
 	GameState.side_state[ID].stage = "many"
 	GameState.side_changed.emit()
+	for i: int in 4:
+		await root.get_tree().process_frame
 	for i: int in 9:
 		_press(KEY_DOWN, go)
 	for i: int in 5:
 		await root.get_tree().process_frame
 	if root.gui_get_focus_owner() != page._stops.back() or not root.get_visible_rect().encloses(page._shell.panel.get_global_rect()):
 		return "The ninth choice or page is out of reach."
-	return ""
+	if not page._scroll.get_global_rect().encloses(page._stops.back().get_global_rect()):
+		return "The focused choice is clipped."
+	GameState.side_state[ID].stage = "done"
+	GameState.side_changed.emit()
+	return "" if root.gui_get_focus_owner() == page._close else "A friend's choice stranded focus."
 
 func _run(pad: bool) -> String:
 	root = (Engine.get_main_loop() as SceneTree).root

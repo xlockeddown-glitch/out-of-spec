@@ -123,6 +123,10 @@ func test_free_guards() -> String:
 		FarmCommands.guest = true
 		replies.append(farm.side_step(ID, "talk"))
 		FarmCommands.guest = false
+		farm.local_player_id = farm.MANAGER_ID
+		farm.walkers_node.out[farm.MANAGER_ID] = []
+		replies.append(farm.side_step(ID, "talk", farm.MANAGER_ID))
+		farm.local_player_id = HOST
 		farm.robots[HOST] = {}
 		replies.append(farm.side_step(ID, "talk"))
 		farm.robots.clear()
@@ -164,6 +168,8 @@ func test_book_and_check_limits() -> String:
 		for book: Dictionary in [{"other": {}}, {ID: {"pick": "pea"}}, {ID: {"found": 1}}, {ID: false}]:
 			if SideCase.problem(book, null) == "":
 				return "Accepted %s." % book
+		if SideCase.problem({ID: {"stage": "ask", "wait_until": 1e300}}, null) == "":
+			return "A huge day loaded without a clock."
 		if SideCase.problem({ID: {"stage": "ask", "wait_until": 123.0}}, null) != "":
 			return "Assumed a clock."
 		for bad: Dictionary in [{"quest": "x"}, {"is": []}, {"is": ["other"]}]:
