@@ -50,6 +50,20 @@ func _volume(points: PackedVector3Array) -> float:
 	return total / 6.0
 
 
+## The points of `mesh` that are painted as white as snow.
+func _snow(mesh: Mesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(i)
+		if arrays[Mesh.ARRAY_COLOR] == null:
+			continue
+		var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for j: int in paint.size():
+			if minf(paint[j].r, paint[j].g) > 0.8:
+				out.append((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)[j])
+	return out
+
+
 func _bounds(points: PackedVector3Array) -> AABB:
 	var box := AABB(points[0], Vector3.ZERO)
 	for point: Vector3 in points:
@@ -367,6 +381,16 @@ func test_the_huts_and_the_drift_stand_on_the_ground_and_are_not_solid() -> Stri
 	for mesh: ArrayMesh in [CaveHuts.winch_house(), CaveHuts.drill_hut()]:
 		if _corners(mesh).size() / 3 > 9000 or mesh.get_surface_count() > 2:
 			return "A hut takes %d triangles in %d surfaces." % [_corners(mesh).size() / 3, mesh.get_surface_count()]
+	# The lid is 1.2 m square round (-0.3, -0.3). Over it stand only its hinges and its handle.
+	for point: Vector3 in _corners(CaveHuts.drill_hut()):
+		if point.y > 0.26 and absf(point.x + 0.3) < 0.6 and absf(point.z + 0.3) < 0.6:
+			return "The drill hut covers its hatch at %s." % point
+	var snow: PackedVector3Array = _snow(CaveHuts.drill_hut())
+	if snow.size() < 300:
+		return "The drill hut has almost no snow (%d points)." % snow.size()
+	for point: Vector3 in snow:
+		if absf(point.x + 0.3) < 0.6 and absf(point.z + 0.3) < 0.6:
+			return "Snow lies on the drill hut's hatch at %s." % point
 	for radius: float in [1.1, 1.2]:
 		var problem: String = _sheet(_corners(CaveHuts.drift(radius)), "A snow drift")
 		if problem != "":

@@ -95,28 +95,29 @@ static func drill_hut() -> ArrayMesh:
 	k.rod(PLATE + Vector3(-0.2, 0.2, 0.42), PLATE + Vector3(0.2, 0.2, 0.42), 0.035, BRASS)
 	for x: float in [-0.2, 0.2]:
 		k.rod(PLATE + Vector3(x, 0.1, 0.42), PLATE + Vector3(x, 0.21, 0.42), 0.035, BRASS)
-	# The hut: its ridge runs along x and its gable end looks at the camera.
-	const HUT := Vector3(0.62, 0.0, -1.02)
+	# The hut: its ridge runs along x and its gable end looks at the camera. It stands beside the
+	# plate, so the lid and both its hinges are clear.
+	const HUT := Vector3(0.96, 0.0, -1.02)
 	const RIDGE_M: float = 0.92
-	const HALF_X: float = 0.72
+	const HALF_X: float = 0.5
 	for i: int in 5:
 		var z: float = lerpf(-0.44, 0.44, i / 4.0)
 		var top: float = RIDGE_M - 0.1 - 0.95 * absf(z)
 		for x: float in [-1.0, 1.0]:
 			k.box(HUT + Vector3(x * (HALF_X - 0.1), top * 0.5, z), Vector3(0.1, top, 0.21), PLANKS[(i + int(x > 0.0)) % 3], 0.03, 0.0)
-	for i: int in 7:
-		var x: float = lerpf(-HALF_X, HALF_X, i / 6.0)
+	for i: int in 5:
+		var x: float = lerpf(-HALF_X, HALF_X, i / 4.0)
 		for side: float in [-1.0, 1.0]:
 			k.rod(HUT + Vector3(x, RIDGE_M, 0.0), HUT + Vector3(x, 0.12, side * 0.78), 0.125, PLANKS[(i * 2 + int(side > 0.0)) % 3])
 	k.can(HUT + Vector3(HALF_X - 0.06, 0.44, 0.0), 0.2, 0.08, BRASS, 0.03, 12, 0.0, Color(0, 0, 0, 0), 0.0, Vector3(0, 0, -90))
 	k.can(HUT + Vector3(HALF_X - 0.01, 0.44, 0.0), 0.14, 0.06, WARM_GLOW, 0.02, 12, 0.7, Color(0, 0, 0, 0), 0.0, Vector3(0, 0, -90))
 	# Snow in soft lumps along the ridge and down the far slope.
-	for lump: Vector4 in [Vector4(-0.52, 0.93, -0.02, 0.3), Vector4(-0.12, 0.97, 0.0, 0.33), Vector4(0.3, 0.95, -0.03, 0.29), Vector4(0.6, 0.93, 0.0, 0.2),
-			Vector4(-0.36, 0.62, -0.36, 0.34), Vector4(0.14, 0.62, -0.38, 0.32), Vector4(-0.44, 0.56, 0.36, 0.25), Vector4(-0.16, 0.42, 0.54, 0.22)]:
+	for lump: Vector4 in [Vector4(-0.32, 0.93, -0.02, 0.28), Vector4(0.02, 0.97, 0.0, 0.32), Vector4(0.38, 0.94, -0.02, 0.24),
+			Vector4(-0.24, 0.62, -0.36, 0.32), Vector4(0.16, 0.62, -0.38, 0.32), Vector4(-0.26, 0.56, 0.36, 0.24), Vector4(0.0, 0.42, 0.54, 0.21)]:
 		k.lathe(HUT + Vector3(lump.x, lump.y, lump.z), _lump(lump.w, lump.w * 0.42), SNOW, [], 9)
-	# And in banks round its foot, so it stands in the snow and not on it.
-	for bank: Vector3 in [Vector3(-0.72, 0.5, 0.42), Vector3(-0.22, 0.72, 0.36), Vector3(0.34, 0.74, 0.4), Vector3(0.86, 0.56, 0.44), Vector3(1.05, -0.36, 0.42),
-			Vector3(0.62, -0.84, 0.6), Vector3(-0.2, -0.86, 0.66), Vector3(-0.92, -0.34, 0.62)]:
+	# And in banks round its foot, so it stands in the snow and not on it. None reaches the lid.
+	for bank: Vector3 in [Vector3(-0.28, 0.76, 0.34), Vector3(0.2, 0.78, 0.4), Vector3(0.66, 0.56, 0.42), Vector3(0.76, -0.3, 0.4),
+			Vector3(0.44, -0.84, 0.58), Vector3(-0.2, -0.86, 0.56), Vector3(-0.66, -0.56, 0.48)]:
 		k.lathe(HUT + Vector3(bank.x, 0.0, bank.y), _lump(bank.z, bank.z * 0.55), SNOW, [], 11)
 	const PIPE := Vector3(1.0, 0.0, -1.3)
 	k.rod(PIPE + Vector3(0, 0.3, 0), PIPE + Vector3(0, 1.2, 0), 0.085, IRON, 12)

@@ -59,6 +59,8 @@ func test_snow_drift_is_three_grounded_mounds() -> String:
 			problem = "a mound is off the floor"
 		if box.end.y < 0.12:
 			problem = "a mound is as flat as the old disc"
+		if box.end.y > 0.6 or maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)) > 1.1 * 1.4:
+			problem = "a mound is bigger than the drift's place"
 	if problem == "" and yaws.size() != 3:
 		problem = "the mounds are not turned differently"
 	host.free()
