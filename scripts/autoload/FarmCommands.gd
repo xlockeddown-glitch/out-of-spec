@@ -36,7 +36,7 @@ const ACTIONS: Array[StringName] = [
 	&"certainty_step",
 	&"quiet_step", &"quiet_answer",
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
-	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do",
+	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"burrow_step",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_zone_sign",
 	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
@@ -70,13 +70,13 @@ const ACTIONS: Array[StringName] = [
 ]
 ## What a player in bed may do and stay in bed: going to bed, paperwork, and
 ## saying where they are.
-const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
+const NO_WAKE: Array[StringName] = [&"buy_camp_supplies", &"go_to_bed", &"elevator_doze", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"spend_xp_certificate", &"set_lab_coat_color", &"set_tag_out"]
 ## What is done only in a zone. A late one from a player already carried out (a command
 ## in flight at the 02:00 rescue) is refused by the farm and must not wake them from the
 ## bed they were put in.
 const BELOW_ONLY: Array[StringName] = [
 	&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
-	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do",
+	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"change_belt_depth", &"catch_belt_spider", &"take_prestige_spider", &"take_prestige_cell", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence", &"drop_item", &"fetch_floater", &"buy_zone_gear",
 	&"buy_camp_supplies", &"buy_heater", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"catch_sentinel", &"change_depth", &"enter_vent", &"hit_boulder", &"leave_zone", &"mine_fissure",
 	&"open_test_pod", &"place_beacon", &"place_marker", &"read_cave_probe", &"repair_lift", &"set_interlock_override", &"shore_room", &"clear_bad_air", &"clear_loose_basalt", &"make_charge_safe", &"shut_valve", &"survey_ore", &"take_find", &"take_find_result", &"use_lift", &"use_pump",
@@ -360,6 +360,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	var stale: bool = action in BELOW_ONLY and _farm().place_of(player_id) in [ZonePresence.FARM, ZonePresence.DOME]
 	if not action in NO_WAKE and not stale:
 		CoopBeds.get_up(player_id)
+		if _farm().has_method(&"forget_car_bed"):
+			_farm().forget_car_bed(player_id)
 	var passed: Array = arguments.duplicate()
 	if action == &"start_minigame":
 		var start_place: String = str(passed[0])

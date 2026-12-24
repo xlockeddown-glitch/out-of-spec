@@ -725,6 +725,13 @@ var elevator_left: String:
 var elevator_why: String:
 	get:
 		return "done" if elevator_state["why"] or ElevatorCase.ORDER.find(elevator_stage) > ElevatorCase.ORDER.find("agreed") else ""
+## Top (slice 538a): the number written under the sixth notch, and the first sit by the window.
+var elevator_plate_top: String:
+	get:
+		return "done" if ElevatorTop.written(elevator_state) else ""
+var elevator_tea: String:
+	get:
+		return "done" if int(elevator_state["tea_day"]) != 0 else ""
 ## First Barrel (slice 385). Only the host keeps the span error and the true kg.
 var barrel_state: Dictionary = BarrelCase.clean()
 var barrel_secret: Dictionary = {}
@@ -923,6 +930,9 @@ var camps_open: Array[String] = []
 var camp_supplies: int = 0
 ## Host only: the players put to bed at a camp tonight (the day clears it). Not saved: a night is not.
 var _campers: Dictionary = {}
+## Host only: the players dozing in the elevator car (ElevatorTop), till they get up or the day turns. Not
+## in _campers: a mark left there is a camp night already paid for.
+var _car_sleepers: Dictionary = {}
 ## The Aquifer's pools drained today: zone id -> { "day": int, "ids": [pool ids] }, like finds_taken.
 var pools_drained: Dictionary = {}
 ## The Aquifer's open seals shut today: zone id -> { "day": int, "ids": [seal ids] }, like pools_drained.
@@ -1934,13 +1944,13 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "umbra_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
-	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
+	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_ore_at_entry", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
 	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
@@ -2846,6 +2856,7 @@ func farm_from_dict(data: Dictionary) -> String:
 	_trip_players.clear()
 	_left_below.clear()
 	_campers.clear()
+	_car_sleepers.clear()
 	_rescue_notes.clear()
 	_ore_at_entry = -1
 	zone_heat_trip = false
@@ -3855,7 +3866,13 @@ func go_to_bed(player_id: String = "") -> String:
 
 func get_up(player_id: String = "") -> String:
 	_beds().get_up(_player(player_id))
+	forget_car_bed(_player(player_id))
 	return ""
+
+
+## No longer dozing in the elevator car: up, out of it or gone.
+func forget_car_bed(player_id: String) -> void:
+	_car_sleepers.erase(player_id)
 
 
 ## The moon the player is on, or "".
@@ -3984,9 +4001,9 @@ func camp_scene_open(scene_path: String) -> bool:
 	return not at.is_empty() and int(at[1]) == 0 and camps_open.has(str(at[0]))
 
 
-## The player is asleep at a camp tonight: the recall does not warn or carry them out.
+## The player is asleep at a camp or in the elevator car tonight: the recall does not warn or carry them out.
 func is_camping(player_id: String) -> bool:
-	return _campers.has(player_id) and player_id in _beds().in_bed
+	return (_campers.has(player_id) or _car_sleepers.has(player_id)) and player_id in _beds().in_bed
 
 
 ## Host: the farm opens the camp of `zone` (a quest does, Camp). Returns "" or why not.
@@ -7453,6 +7470,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 		rovers.release(flyer)
 		_beds().get_up(flyer)
 		_campers.erase(flyer)
+		forget_car_bed(flyer)
 	# Any passenger who stayed behind on a flyer's rover is put on foot beside it.
 	for flyer: String in party:
 		w.drop_passengers(rover_for(flyer))
@@ -7702,6 +7720,7 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		return
 	_beds().get_up(player_id)  # up from the camp's bed, if they slept there
 	_campers.erase(player_id)
+	forget_car_bed(player_id)
 	_phobos_wiped.erase(player_id)
 	_on_phobos_deck.erase(player_id)
 	_deimos_wiped.erase(player_id)
@@ -7934,6 +7953,7 @@ func _on_day_started(day: int) -> void:
 		SomewhereCase.dawn(self, day)  # slice 473: the choice settles, and every third morning a line
 	_deliver_odalys_mug_if_due()
 	_warm_cold_campers()
+	ElevatorTop.dawn(self)  # before anybody's mark goes: a sleeper in the car has ridden up
 	_campers.clear()  # the night at a camp is over: they wake there, and the recall is theirs again
 	_cold_kept.clear()  # yesterday's cold never comes back, whatever the grace
 	_air_stay.clear()
@@ -9574,6 +9594,7 @@ func report_place(place: String, depth: int, player_id: String = "") -> String:
 			# from bed before _tick_recall runs.
 			if not (player_id != local_player_id and _is_zone_place(place) and TunnelRecall.closed(GameClock.elapsed_days)):
 				(recall_beds if recall_beds != null else CoopBeds).get_up(player_id)
+				forget_car_bed(player_id)
 			# A report after the hour (the clock parked at 05:59:59) is carried out now, not
 			# at a tick that never comes.
 			_tick_recall()
@@ -9877,6 +9898,7 @@ func forget_place(player_id: String) -> void:
 		mine_changed.emit()
 	_coffee_forget(player_id)
 	_campers.erase(player_id)  # a camper who drops is out of bed (CoopBeds drops them too)
+	forget_car_bed(player_id)
 	_console_arrivals.erase(player_id)
 	_trip_players.erase(player_id)
 	_left_below.erase(player_id)
@@ -19725,7 +19747,13 @@ func elevator_tape(place: String, top_at: int, line: int, player_id: String = HO
 	return ElevatorBottom.tape(self, player_id, place, top_at, line)
 
 
+## Top (slice 538a): dozing off in the elevator car.
+func elevator_doze(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return ElevatorTop.doze(self, player_id)
+
+
 ## The Tenants' Meeting (slice 536b): telling a floor, or a choice at Mrs. Bell's case.
+## The top's plate and seat come this way too (ElevatorTop).
 func elevator_do(what: String, choice: String, seen: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return ElevatorMeeting.act(self, player_id, what, choice, seen)
 
