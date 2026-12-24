@@ -321,6 +321,7 @@ func _ready() -> void:
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
+	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load

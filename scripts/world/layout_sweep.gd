@@ -252,6 +252,10 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 	var crack: CupboardCrack = CupboardCrack.build()
 	_scene_colliders(result, crack, Transform3D.IDENTITY)
 	crack.free()
+	var bank := SnowBank.build()
+	var bounds: AABB = bank.transform * bank._drawn.mesh.get_aabb()
+	_box(result, _xz(bounds.get_center()), _xz(bounds.size) * 0.5, "SnowBank")
+	bank.free()
 	var quill_ship: QuillShip = QuillShip.build()  # slice 408
 	_scene_colliders(result, quill_ship, Transform3D.IDENTITY)
 	quill_ship.free()

@@ -30,3 +30,85 @@ static func cells() -> Dictionary[Vector2i, bool]:
 
 static func on_footprint(cell: Vector2i) -> bool:
 	return cells().has(cell)
+
+
+# Width, height and depth of each sweep. The lip curls back over the hollow.
+const PROFILE: Array[Vector3] = [
+	Vector3(1.12, -0.36, 1.08), Vector3(1, 0.15, 1), Vector3(0.95, 0.68, 0.94),
+	Vector3(0.82, 1.42, 0.82), Vector3(0.77, 1.86, 0.85), Vector3(0.79, 2.02, 1),
+	Vector3(0.66, 2.23, 0.78), Vector3(0.36, 2.38, 0.44), Vector3(0, 2.44, 0)]
+const SIDES: int = 64
+var _body := StaticBody3D.new()
+var _drawn: MeshInstance3D
+var _settle: int = UmbraCamp.SETTLE_FRAMES
+
+
+static func _rim(level: int) -> PackedVector3Array:
+	var row := PackedVector3Array()
+	var p: Vector3 = PROFILE[level]
+	for i: int in SIDES:
+		var a: float = i * TAU / SIDES
+		var x: float = cos(a) * p.x * (2.7 + 0.18 * sin(a * 3))
+		var z: float = sin(a) * p.z * (2.18 + 0.16 * cos(a * 5)) - 0.5 + p.y * 0.18
+		if z > 0 and level < 5:
+			z -= (1.0 - smoothstep(0.55, 1.16, absf(x))) * minf(z, 1.27 - p.y * 0.33)
+		var y: float = Terrain.height(CENTER + Vector2(x, z), GameState.dug) - ClaimPatch.ground(CENTER).y
+		row.append(Vector3(x, y + p.y * (1 + 0.07 * x + 0.09 * z), z))
+	return row
+
+
+static func plan() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for point: Vector3 in _rim(0):
+		out.append(CENTER + Vector2(point.x, point.z))
+	return out
+
+
+static func build() -> SnowBank:
+	var bank := SnowBank.new()
+	bank.name = "SnowBank"
+	bank.position = ClaimPatch.ground(CENTER)
+	bank._body.collision_layer = 0
+	bank.add_child(bank._body)
+	var st: SurfaceTool = UmbraCamp._begin()
+	var low: PackedVector3Array = _rim(0)
+	for level: int in range(1, PROFILE.size()):
+		var high: PackedVector3Array = _rim(level)
+		for i: int in SIDES:
+			var j: int = (i + 1) % SIDES
+			var tint := Color("#d6eaf9")
+			if i in range(11, 21) and level <= 5:
+				tint = Color("#305077") if level < 5 else Color("#82b0da")
+			elif level == 6 and i % 7 < 5:
+				tint = Color("#fffdf4")
+			elif level <= 2:
+				tint = Color("#accae7")
+			UmbraCamp._tri(st, low[i], low[j], high[j], tint)
+			if level < PROFILE.size() - 1:
+				UmbraCamp._tri(st, low[i], high[j], high[i], tint)
+		low = high
+	bank._drawn = UmbraCamp._finish(bank, st, "Cornice")
+	var paint: StandardMaterial3D = bank._drawn.material_override.duplicate()
+	paint.cull_mode = BaseMaterial3D.CULL_BACK
+	bank._drawn.material_override = OccluderFade.convert_material(paint)
+	var solid := CollisionShape3D.new()
+	solid.shape = bank._drawn.mesh.create_trimesh_shape()
+	bank._body.add_child(solid)
+	return bank
+
+
+func _physics_process(_delta: float) -> void:
+	_settle -= 1
+	if _settle > 0:
+		return
+	for pose: Array in CoopWalkers.out.values():
+		if RiverSave._touches(plan(), Vector2(pose[0], pose[2]), 0.2, null):
+			return
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = _drawn.mesh.create_convex_shape()
+	ask.transform = global_transform
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(ask):
+		if not hit.collider is StaticBody3D:
+			return
+	_body.collision_layer = 1
+	set_physics_process(false)

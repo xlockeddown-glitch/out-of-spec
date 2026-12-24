@@ -193,3 +193,113 @@ func test_other_frost_seeds() -> String:
 		if why != "":
 			return why
 	return ""
+
+func test_crowded_save_and_guest() -> String:
+	var farm: Node = Farm.new()
+	farm.build_registry()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var wheel: Vector2 = Site.CENTER + Vector2(3.4, 0)
+	farm.rover_transforms[farm.ROVER] = Transform3D(Basis.IDENTITY, ClaimPatch.ground(wheel))
+	var stock: int = farm.stone
+	var credits: int = farm.credits
+	var cells: Array[Vector2i] = Site.cells().keys()
+	var hole: Vector2i = cells.pop_back()
+	farm.dug[hole] = 1
+	farm.pit_seep[hole] = 0.2
+	for kind: int in [StonePieces.WALL, StonePieces.PAD, StonePieces.CHANNEL]:
+		farm.stone_pieces[cells.pop_back()] = kind
+		stock += StonePieces.cost(kind)
+	for c: Vector2i in cells:
+		farm.structures[c] = {"kind": "storage_crate", "rot": 0, "day_built": 1, "wear": 0}
+		stock += int(Structures.cost_of("storage_crate").stone)
+		credits += int(Structures.cost_of("storage_crate").credits)
+	var why: String = ""
+	for guest: bool in [false, false, true]:
+		FarmCommands.guest = guest
+		why = farm.farm_from_dict(farm.farm_to_dict())
+		if why != "" or farm.dug or farm.structures or farm.stone_pieces or farm.stone != stock or farm.credits != credits or farm.phone_log.count(Room.line("phone")) != 1:
+			why = "Wrong refund or message. " + why
+			break
+	FarmCommands.guest = false
+	var parked: Transform3D = farm.rover_transforms[farm.ROVER]
+	if RiverSave._touches(Site.plan(), Vector2(parked.origin.x, parked.origin.z), 0, parked.basis) or farm.pit_seep or Terrain.dug_problem(farm.dug) != "":
+		why += "Trapped rover or bad ground."
+	farm.new_pockets.assign([hole])
+	if RiverSave.settle(farm) != 1 or Site.on_footprint(farm.new_pockets[0]) or RiverSave.settle(farm) != 0:
+		why += " Ore did not move once."
+	farm.free()
+	return why
+
+func test_bank_waits_and_front_is_free() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var fixed: Dictionary = LayoutSweep.lane_context().fixed
+	if not fixed.has(Terrain.cell_at(Site.CENTER)) or fixed.has(Terrain.cell_at(Site.FRONT + Vector2.DOWN * 2)):
+		return "Missing rock or blocked approach"
+	var rock: SnowBank = Site.build()
+	var why: String = preload("res://tests/test_airing_cupboard.gd").new()._cost(rock, 6000, 0)
+	for rover: bool in [true, false]:
+		var body: PhysicsBody3D = RigidBody3D.new() if rover else CharacterBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		body.add_child(shape)
+		body.position = rock.position + Vector3.UP
+		tree.root.add_child(body)
+		if rover:
+			tree.root.add_child(rock)
+		await Old.new()._step_physics(8)
+		if rock._body.collision_layer != 0:
+			why = "Solid over an arrival"
+		body.free()
+	CoopWalkers.out["caught"] = [Site.CENTER.x, 0.0, Site.CENTER.y, 0.0, 0.0]
+	await Old.new()._step_physics(3)
+	if rock._body.collision_layer:
+		why += "Layer zero walker trapped"
+	CoopWalkers.out.erase("caught")
+	await Old.new()._step_physics(3)
+	if rock._body.collision_layer != 1:
+		why = "Still soft"
+	var space: PhysicsDirectSpaceState3D = rock.get_world_3d().direct_space_state
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = CylinderShape3D.new()
+	ask.shape.radius = 1.0
+	ask.shape.height = 1.4
+	for i: int in 100:
+		var p: Vector2 = Site.FRONT + Vector2.DOWN * i * 0.05
+		for at: Vector2 in [p, Site.CENTER + Vector2.from_angle(i * TAU / 100) * Vector2(4.6, 4.4)]:
+			ask.transform.origin = ClaimPatch.ground(at) + Vector3.UP
+			if space.intersect_shape(ask):
+				why = "Blocked at %s" % at
+	# What stops a walker is what is drawn, all round, as high as a walker is.
+	var faces := TriangleMesh.new()
+	faces.create_from_faces(rock._drawn.mesh.get_faces())
+	for i: int in 180:
+		for tall: float in [0.4, 0.8, 1.2, 1.6]:
+			var from := Vector3(cos(i * TAU / 180) * 8, tall, sin(i * TAU / 180) * 8)
+			var into := Vector3(-from.x, 0, -from.z)
+			var drawn: Dictionary = faces.intersect_ray(from, into.normalized())
+			var solid: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(rock.to_global(from), rock.to_global(from + into)))
+			if drawn.is_empty() or solid.is_empty():
+				why = "A hole in the rock at %d" % (i * 2)
+			elif (drawn.position as Vector3).distance_to(rock.to_local(solid.position)) > 0.15:
+				why = "Solid misses the rock at %d degrees, %s m up" % [i * 2, tall]
+	rock.free()
+	return why
+
+## Holes in four kept places of one old save: each says so once, and a second load says nothing.
+func test_neighbors_settle_in_one_save() -> String:
+	var farm: Node = Farm.new()
+	farm.build_registry()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var lines: Array[String] = [Room.line("phone"), AiringCupboard.line("phone"), UmbraCamp.SETTLE_PHONE, BurrowCase.line("settle_phone")]
+	for at: Vector2 in [Site.CENTER, CupboardCrack.CENTER, UmbraCamp.footprint().get_center(), BurrowEndDoor.footprint().get_center()]:
+		farm.dug[Terrain.cell_at(at)] = 1
+	var why: String = ""
+	for i: int in 2:
+		why += farm.farm_from_dict(farm.farm_to_dict())
+		for said: String in lines:
+			if farm.phone_log.count(said) != 1:
+				why += "Load %d: %d times: %s. " % [i, farm.phone_log.count(said), said]
+	if farm.dug:
+		why += "Holes left."
+	farm.free()
+	return why
