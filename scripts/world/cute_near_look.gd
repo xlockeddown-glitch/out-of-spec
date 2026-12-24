@@ -25,6 +25,14 @@ const GROUND := Color("#AD6346")
 const SHALLOW := Color("#459FA2")
 const DEEP := Color("#236C80")
 
+## The spring in the sinkhole: its water over the highest ground under it, how far its bank may
+## reach, and the spokes its stones stand on.
+const SPRING_LIFT_M: float = 0.06
+const SPRING_REACH_M: float = 2.6
+const SPRING_RINGS: int = 14
+const SPRING_WATER_RINGS: int = 6
+const SPRING_STONES: Array[int] = [8, 37, 62, 80]
+
 const WATER_CODE: String = """
 shader_type spatial;
 render_mode specular_disabled;
@@ -114,21 +122,114 @@ static func add_post(post: Node3D, height: float) -> bool:
 	return true
 
 
-## Hides the sinkhole's two flat discs under one soft ring with water in it.
+## Hides the sinkhole's two flat discs under a spring: water in an uneven, sloping bank.
 static func dress_sinkhole(world: Node3D) -> void:
 	var rim := world.get_node_or_null("SinkholeRim") as Node3D
 	var hollow := world.get_node_or_null("SinkholeHollow") as Node3D
 	if rim == null or hollow == null or world.has_node("SoftSinkhole") or not CuteLook.enabled():
 		return
-	var mesh: Mesh = mesh_of(&"cute_sinkhole")
-	if mesh == null:
-		return
 	rim.visible = false
 	hollow.visible = false
-	var drawing: MeshInstance3D = _drawn(mesh, "SoftSinkhole")
 	var at: Vector3 = GameState.AQUIFER_PAD
-	drawing.position = Vector3(at.x, LandingDressing.highest_under(Vector4(at.x, at.z, 2.6, 2.6), {}, true), at.z)
-	world.add_child(drawing)
+	var spring: MeshInstance3D = _spring(Vector3(at.x, LandingDressing.highest_under(Vector4(at.x, at.z, 2.6, 2.6), {}, true), at.z))
+	spring.name = "SoftSinkhole"
+	world.add_child(spring)
+
+
+## How far the spring's water reaches, on each spoke.
+static func spring_shore() -> PackedFloat32Array:
+	var shore := PackedFloat32Array()
+	for turn: int in TURNS:
+		var way := Vector2.from_angle(TAU * turn / TURNS)
+		shore.append(1.24 + 0.52 * Shore.wind(way * 1.5 + Vector2(31, 7)) + 0.11 * sin(TAU * turn / TURNS * 3.0 + 1.0) + 0.05 * sin(TAU * turn / TURNS * 7.0))
+	return shore
+
+
+## The height of the spring's bank, `share` of the way from under the water (0) to its thin end (1).
+static func _spring_m(at: Vector2, share: float, sheet: float, gust: float) -> float:
+	var crest: float = sheet + lerpf(0.09, 0.2, gust)
+	if share < 0.42:
+		return lerpf(sheet - 0.02, crest, smoothstep(0.0, 0.42, share))
+	return lerpf(crest, _ground_m(at) + 0.02, smoothstep(0.42, 1.0, share))
+
+
+static func _spring(at: Vector3) -> MeshInstance3D:
+	var shore: PackedFloat32Array = spring_shore()
+	var middle := Vector2(at.x, at.z)
+	var sheet: float = at.y + SPRING_LIFT_M
+	var gusts := PackedFloat32Array()
+	for turn: int in TURNS:
+		gusts.append(Shore.wind(Vector2.from_angle(TAU * turn / TURNS) * 2.2 + Vector2(3, 18)))
+	var bank: ArrayMesh = _rings(SPRING_RINGS, func(tool: SurfaceTool, ring: int, turn: int) -> void:
+		var share: float = float(ring) / SPRING_RINGS
+		var way := Vector2.from_angle(TAU * turn / TURNS)
+		var out: float = lerpf(shore[turn] - 0.2, lerpf(2.25, SPRING_REACH_M, gusts[turn]), share)
+		var spot: Vector2 = way * out
+		var from_m: float = out - shore[turn]
+		var tint: Color = WET.lerp(SAND.lerp(GROUND, 0.22), smoothstep(-0.05, lerpf(0.14, 0.34, gusts[turn]), from_m))
+		tint = tint.darkened(0.14 * Shore.wind(spot * 2.6 + middle))
+		tint.a = 1.0 - smoothstep(0.62, 1.0, share + 0.3 * (Shore.wind(spot * 2.0 + Vector2(8, 2)) - 0.5) * smoothstep(0.4, 0.8, share))
+		tool.set_color(tint)
+		tool.add_vertex(Vector3(spot.x, _spring_m(middle + spot, share, sheet, gusts[turn]) - at.y, spot.y)))
+	bank.surface_set_material(0, _sand())
+	var spring := MeshInstance3D.new()
+	spring.mesh = bank
+	spring.position = at
+	spring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var water: ArrayMesh = _rings(SPRING_WATER_RINGS, func(tool: SurfaceTool, ring: int, turn: int) -> void:
+		var share: float = float(ring) / SPRING_WATER_RINGS
+		var spot: Vector2 = Vector2.from_angle(TAU * turn / TURNS) * shore[turn] * share
+		var shore_m: float = shore[turn] * (1.0 - share)
+		tool.set_uv(Vector2(shore_m, 0.0))
+		tool.set_color(SHALLOW.lerp(DEEP, smoothstep(0.1, 0.9, shore_m)).srgb_to_linear())
+		tool.add_vertex(Vector3(spot.x, SPRING_LIFT_M, spot.y)))
+	water.surface_set_material(0, _water())
+	var pool: MeshInstance3D = _drawn(water, "Water")
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spring.add_child(pool)
+
+	var stones := Shore.new()
+	stones.bank = func(spot: Vector2) -> float:
+		var way: Vector2 = spot - middle
+		var turn: int = int(fposmod(way.angle(), TAU) / TAU * TURNS) % TURNS
+		var start: float = shore[turn] - 0.2
+		return _spring_m(spot, clampf((way.length() - start) / (lerpf(2.25, SPRING_REACH_M, gusts[turn]) - start), 0.0, 1.0), sheet, gusts[turn])
+	for i: int in SPRING_STONES.size():
+		var turn: int = SPRING_STONES[i]
+		var out := Vector2.from_angle(TAU * turn / TURNS)
+		var size: float = [0.34, 0.27, 0.38, 0.24][i]
+		var foot: Vector2 = middle + out * (shore[turn] + 0.05)
+		var along: Vector2 = out.orthogonal() * (1.0 if i % 2 else -1.0)
+		# No loose chips farther out: the ground is lower there, and their dark feet would stand clear.
+		stones._stone(foot, size, along.angle(), sheet)
+		stones._stone(foot + size * (along * 1.2 + out * 0.3), size * 0.62, along.angle() + 0.6, sheet)
+		stones._stone(foot + size * (out * 0.35 - along * 1.15), size * 0.45, along.angle() - 0.8, sheet)
+	var drawing: MeshInstance3D = _drawn(stones.mesh(), "SpringStones")
+	# The stones are laid out in the farm's own coordinates.
+	drawing.position = -at
+	drawing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spring.add_child(drawing)
+	return spring
+
+
+## The rippling look of still water.
+static func _water() -> ShaderMaterial:
+	var ripple := Shader.new()
+	ripple.code = WATER_CODE
+	var look := ShaderMaterial.new()
+	look.shader = ripple
+	return look
+
+
+## A bank's sand, which thins out into the ground.
+static func _sand() -> StandardMaterial3D:
+	var sand := StandardMaterial3D.new()
+	sand.vertex_color_use_as_albedo = true
+	sand.vertex_color_is_srgb = true
+	sand.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sand.roughness = 1.0
+	return sand
 
 
 ## The height of the drawn ground: the same triangles as TerrainGround's.
@@ -219,11 +320,7 @@ static func add_pool(parent: Node3D) -> void:
 		tool.set_uv(Vector2(shore_m, 0.0))
 		tool.set_color(SHALLOW.lerp(DEEP, smoothstep(0.2, 2.2, shore_m)).srgb_to_linear())
 		tool.add_vertex(Vector3(at.x, Terrain.WASH_LEVEL_M + WATER_LIFT_M, at.y)))
-	var ripple := Shader.new()
-	ripple.code = WATER_CODE
-	var water_look := ShaderMaterial.new()
-	water_look.shader = ripple
-	water.surface_set_material(0, water_look)
+	water.surface_set_material(0, _water())
 	var pool: MeshInstance3D = _drawn(water, "Water")
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(pool)
@@ -253,12 +350,7 @@ static func add_pool(parent: Node3D) -> void:
 		# Kept for settle_bank, which clears and restores the colour's own.
 		tool.set_uv(Vector2(colour.a, 0.0))
 		tool.add_vertex(Vector3(at.x, _bank_m(at, from_m, gust), at.y)))
-	var sand := StandardMaterial3D.new()
-	sand.vertex_color_use_as_albedo = true
-	sand.vertex_color_is_srgb = true
-	sand.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sand.roughness = 1.0
-	bank.surface_set_material(0, sand)
+	bank.surface_set_material(0, _sand())
 	var beach: MeshInstance3D = _drawn(bank, "Bank")
 	beach.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beach)
