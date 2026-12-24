@@ -395,9 +395,15 @@ func test_the_card() -> String:
 	var path_before: String = GameSettings.path
 	GameSettings.path = TEMP
 	GameSettings.reset()
+	# A farm where no dust is over the passes looked at.
+	var seed_before: int = GameState.world_seed
+	var days: Array = [2, PASSES[0][0], PASSES[2][0], PASSES[4][0]]
+	while days.any(func(day: int) -> bool: return Weather.storm_on(GameState.world_seed, day)):
+		GameState.world_seed += 1
 	var rig: Dictionary = _card_rig()
 	var problem: String = _check_card(rig)
 	(rig["holder"] as Node).free()
+	GameState.world_seed = seed_before
 	GameSettings.path = path_before
 	GameSettings.reset()
 	DirAccess.remove_absolute(TEMP)

@@ -119,6 +119,7 @@
 		"clap": "[PLACEHOLDER] Clap.",
 		"talk": "[PLACEHOLDER] Talk to {name}",
 		"board": "[PLACEHOLDER] Read the board",
+		"board_title": "[PLACEHOLDER] The notice board",
 		"report": "[PLACEHOLDER] Tell Hester",
 		"cost": "[PLACEHOLDER] A wrong answer means an hour’s wait.",
 		"paper": "[PLACEHOLDER] {km} km",

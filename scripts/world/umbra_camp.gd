@@ -111,7 +111,7 @@ static func build() -> UmbraCamp:
 	root._meter_rack()
 	root._sun_card()
 	root._society_rover()
-	var name_tag: Label3D = TunnelLook.label(MAP_LABEL, ClaimPatch.ground(CENTER) + Vector3.UP * 2.8, LavaHubProps.CYAN)
+	var name_tag: Label3D = TunnelLook.label(MAP_LABEL, ClaimPatch.ground(CENTER) + Vector3.UP * 4.4, LavaHubProps.CYAN)  # Clear of faces at the desk.
 	name_tag.name = "NameTag"
 	root.add_child(name_tag)
 	root._camp_parts.append(name_tag)

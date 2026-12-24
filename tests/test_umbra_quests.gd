@@ -271,6 +271,8 @@ func _page() -> String:
 	await _pages._world._frames(4)
 	if not is_instance_valid(page) or not page._paper.visible or not page._harmless().has_focus() or UmbraQuests.waiting(GameState.umbra_state):
 		return "The second press cost something or closed the width question."
+	if page._unit.get_line_count() != 1 or page._unit.size.x < page._unit.get_minimum_size().x or page._unit.get_minimum_size().x < 20.0:
+		return "The unit is broken over lines: %s." % page._unit.size
 	var words: String = _pages._words(page)
 	if "22 km" in words or "22.0 km" in words:
 		return "The page gave away the width."

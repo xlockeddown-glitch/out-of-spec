@@ -3,6 +3,10 @@ extends Node3D
 
 ## Between two tries to be noted as an eyewitness [PLACEHOLDER].
 const RETRY_S: float = 1.0
+## Who each of the nine half turns to, as they chat in twos (-1: to the desk), and how each one feels,
+## so that no two neighbors stand alike.
+const CHATS_WITH: Array[int] = [1, 0, 3, 2, 5, 4, -1, 8, 7]
+const MOODS: Array[String] = ["happy", "neutral", "excited", "happy", "neutral", "happy", "neutral", "happy", "neutral"]
 
 var people: Array[NpcFigure] = []
 var _bodies: Array[StaticBody3D] = []
@@ -24,7 +28,14 @@ func _init(camp: UmbraCamp, sun: DirectionalLight3D) -> void:
 		var person: NpcFigure = NpcFigure.make(UmbraPeople.IDS[i]) if i < UmbraQuests.FIRST_MEMBER else UmbraPeople.make_member(i - UmbraQuests.FIRST_MEMBER)
 		add_child(person)
 		person.position = ClaimPatch.ground(UmbraQuests.spot(i))
-		person.rotation.y = atan2(UmbraQuests.PLACES[i].x, UmbraQuests.PLACES[i].y)
+		var ahead: Vector2 = -UmbraQuests.PLACES[i].normalized()
+		var member: int = i - UmbraQuests.FIRST_MEMBER
+		if member >= 0:
+			if CHATS_WITH[member] >= 0:
+				ahead += UmbraQuests.PLACES[i].direction_to(UmbraQuests.PLACES[CHATS_WITH[member] + UmbraQuests.FIRST_MEMBER])
+			person.set_mood(MOODS[member])
+		person.rotation.y = atan2(-ahead.x, -ahead.y)
+		(person.get_node("MoodIcon") as Node3D).hide()  # As for all the story's people.
 		person.hide()
 		people.append(person)
 		# Keep the solid upright while Desmond turns.

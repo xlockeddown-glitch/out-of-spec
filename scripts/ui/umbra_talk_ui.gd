@@ -35,7 +35,7 @@ func _harmless() -> Button:
 
 
 func _build(column: VBoxContainer) -> void:
-	_text(column, UmbraQuests.words("board") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title)
+	_text(column, UmbraQuests.words("board_title") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title)
 	_speech = _text(column, "")
 	_hint = _text(column, "", _layout.text, ScopeTheme.AMBER)
 	_paper = _row(column)
@@ -55,6 +55,7 @@ func _build(column: VBoxContainer) -> void:
 		_buttons["digit%d" % i] = _wheels.keys[i]
 	_unit = _text(_dial, "", _layout.title)
 	_unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # Or the row gives it the width of one letter.
 	_text(_dial, UmbraQuests.words("cost"))
 	_button(column, "report", UmbraQuests.words("report"), _report)
 

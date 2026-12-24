@@ -15,6 +15,8 @@ func _layout(camp: UmbraCamp, cast: UmbraCast, solids: Array[StaticBody3D]) -> S
 			return "Missing or floating person %d." % i
 		if i >= 2 and person.get_node("NameTag").text != UmbraPeople.MEMBERS[i - 2].name:
 			return "Member %d has the wrong name." % i
+		if person.get_node("MoodIcon").visible:
+			return "A mood mark over person %d." % i
 		for j: int in i:
 			if at.distance_to(UmbraQuests.spot(j)) < 1.6:
 				return "Neighbors %d and %d." % [i, j]

@@ -11,9 +11,9 @@ const HINTS := ["", "near", "none_pass", "all_pass", "two_meters", "what_was_lef
 const BOTH := (1 << UmbraSky.CAMP) | (1 << UmbraSky.EAST)
 # Offsets shared by the figures, the prompt and the host.
 const PLACES: Array[Vector2] = [
-	Vector2(-2.5, 0), Vector2(-2.5, 3.1), Vector2(-7.1, -2.1), Vector2(-5.9, -5.4),
-	Vector2(-3.3, -7), Vector2(-0.8, -6.4), Vector2(2.1, -6.9), Vector2(5.1, -6.2),
-	Vector2(0.3, -2.4), Vector2(6.4, 1.5), Vector2(6.1, 4.5),
+	Vector2(-2.5, 0), Vector2(-2.5, 3.1), Vector2(-7.1, -2.1), Vector2(-6.7, -4.1),
+	Vector2(-3.3, -6.7), Vector2(-1.4, -6.2), Vector2(2.5, -6.8), Vector2(4.4, -6.2),
+	Vector2(0.3, -2.4), Vector2(6.4, 1.5), Vector2(6.2, 3.4),
 ]
 
 
