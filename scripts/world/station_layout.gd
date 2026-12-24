@@ -160,6 +160,8 @@ static func site_at(id: String) -> Vector2:
 			return ShortCase.SPOT
 		"laundry_pod":
 			return GroundfallCase.HATCH_AT
+		"hill_crack":
+			return CupboardCrack.MOUTH
 		"camp_radio":
 			return RingCase.RADIO_AT
 		"camp_table":

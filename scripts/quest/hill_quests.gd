@@ -117,17 +117,20 @@ static func wanted(farm: Node, who: String) -> Dictionary:
 	if not offered(farm):
 		return {}
 	var place: String = {"": "ferro", "asked": "crack", "found": "barometer", "measured": "barometer"}.get(farm.side_state[ID].stage, "")
-	if farm.side_state[ID].stage == "measured" and ClaimCase.foot_of(farm, who).distance_to(spot_of("dov")) <= OFFER_M:
+	var foot: Vector2 = ClaimCase.foot_of(farm, who)
+	if farm.side_state[ID].stage == "measured" and foot.distance_to(spot_of("dov")) <= OFFER_M:
 		place = "dov"
 	if place == "" or not is_at(farm, who, place):
 		return {}
 	var at: Vector2 = spot_of(place)
 	if place == "crack":
 		return {"at": at, "verb": line("verb_crowbar"), "job": "open"}
-	if ClaimCase.foot_of(farm, who).distance_to(at) > OFFER_M:
+	if foot.distance_to(at) > OFFER_M:
 		return {}
 	if place == "barometer":
 		return {"at": at, "verb": line("verb_barometer"), "job": "page"}
+	if GroundfallCamp.person_near(foot) != place:
+		return {}  # Somebody else stands nearer, and the tag names them.
 	# The same words and name as the camp's own talk, so the prompt and the tag agree.
 	return {"at": at, "verb": GroundfallCase.line("verb_talk") % GroundfallCase.line("people/" + place), "job": "talk"}
 
