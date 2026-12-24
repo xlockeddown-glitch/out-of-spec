@@ -24,10 +24,13 @@ const DRIFT_TALL_M: float = 0.16
 ## On the low side of a pad it stays ankle high instead of reaching the rim, as people walk through it.
 const DRIFT_MOST_M: float = 0.10
 const PAD_HALF_M: float = 2.0
-const PAD_ROUND_M: float = 0.55
+## The corner of every pad as it is drawn: CuteProps.panel rounds a 4 m deck and a 4 m plaque alike.
+const PAD_ROUND_M: float = 0.92
 const CAL_RIM_M: float = 0.046
 const SHADE_OUT_M: float = 0.60
 const SHADE_LIFT_M: float = 0.05
+## The rings the shade is made of, metres out from the rim.
+const SHADE_RINGS: Array[float] = [-0.04, 0.14, SHADE_OUT_M]
 const GRASS: Array[Color] = [Color("#5f9a4a"), Color("#77ad55"), Color("#8dba5c")]
 
 static var _clod_mesh: ArrayMesh
@@ -42,6 +45,11 @@ var _tufts_drawn: MultiMesh
 var _heaps_drawn: MultiMesh
 var _leaf: StandardMaterial3D
 var _season: Color = Color(1, 1, 1, 0)
+var _shade: MeshInstance3D
+var _shaded: Array[Dictionary] = []
+## The cells the pads' shade can reach, and those of them that were dug or built on when it was last cut.
+var _shade_cells: Array[Vector2i] = []
+var _shade_cut: Dictionary[Vector2i, bool] = {}
 
 
 static func install(world: Node, ground: TerrainGround) -> void:
@@ -166,7 +174,40 @@ static func layout_heaps(world_seed: int, all: Array[Dictionary]) -> Array[Dicti
 				if DrawnPaths.on_drawn_path(at, 0.5) or at.distance_to(all[i]["at"] + Vector2.RIGHT * BiomeMarkers.SIGN_OFFSET_M) < 1.1:
 					continue
 				out.append({"at": at, "turn": atan2(look.x, look.y) + 0.8 * turn, "scale": lerpf(0.75, 1.15, _dice(world_seed, i * 10 + corner, n, 23)),
-					"rim": all[i]["rim"], "cells": [Terrain.cell_at(at)]})
+					"rim": all[i]["rim"]})
+	return out
+
+
+## The outline of a mesh from above.
+static func _outline(mesh: ArrayMesh) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for vertex: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		points.append(Vector2(vertex.x, vertex.z))
+	return Geometry2D.convex_hull(points)
+
+
+static func _square(cell: Vector2i) -> PackedVector2Array:
+	var box := Rect2(cell * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M)
+	return PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+
+
+## Every cell a piece with this outline lies on, so each of them can take it away.
+static func cells_under(outline: PackedVector2Array, pose: Transform3D) -> Array[Vector2i]:
+	var turn: Basis = pose.basis
+	var there: PackedVector2Array = Transform2D(Vector2(turn.x.x, turn.x.z), Vector2(turn.z.x, turn.z.z), Vector2(pose.origin.x, pose.origin.z)) * outline
+	var low: Vector2 = there[0]
+	var high: Vector2 = there[0]
+	for point: Vector2 in there:
+		low = low.min(point)
+		high = high.max(point)
+	var first: Vector2i = Terrain.cell_at(low)
+	var last: Vector2i = Terrain.cell_at(high)
+	var out: Array[Vector2i] = []
+	for x: int in range(first.x, last.x + 1):
+		for z: int in range(first.y, last.y + 1):
+			var cell := Vector2i(x, z)
+			if first == last or not Geometry2D.intersect_polygons(there, _square(cell)).is_empty():
+				out.append(cell)
 	return out
 
 
@@ -205,7 +246,9 @@ func build(world_seed: int) -> void:
 	tufts = layout_tufts(world_seed, taken)
 	heaps = layout_heaps(world_seed, all)
 	var first: int = 0
+	var outlines: Array[PackedVector2Array] = [_outline(clod_mesh()), _outline(tuft_mesh()), _outline(heap_mesh())]
 	for list: Array[Dictionary] in [clods, tufts, heaps]:
+		var outline: PackedVector2Array = outlines.pop_front()
 		for i: int in list.size():
 			var piece: Dictionary = list[i]
 			var at: Vector2 = piece["at"]
@@ -215,6 +258,7 @@ func build(world_seed: int) -> void:
 				size.y = clampf(float(piece["rim"]) + DRIFT_OVER_M - y, 0.03, DRIFT_MOST_M) / DRIFT_TALL_M
 			piece["pose"] = Transform3D(_lie(at) * Basis(Vector3.UP, piece["turn"]).scaled_local(size), Vector3(at.x, y, at.y))
 			piece["colour"] = piece["tint"].srgb_to_linear() * PALEST if piece.has("tint") else _colour(at, 1.04)
+			piece["cells"] = cells_under(outline, piece["pose"])
 			for cell: Vector2i in piece["cells"]:
 				_by_cell.get_or_add(cell, PackedInt32Array()).append(first + i)
 		first += list.size()
@@ -226,13 +270,36 @@ func build(world_seed: int) -> void:
 	_leaf.roughness = 1.0
 	_leaf.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	(get_node("Tufts") as MultiMeshInstance3D).material_override = _leaf
-	var shade := MeshInstance3D.new()
-	shade.name = "PadShade"
-	shade.mesh = shade_mesh(all)
-	shade.material_override = StoryTracks.pressed_material()
-	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(shade)
+	_shade = MeshInstance3D.new()
+	_shade.name = "PadShade"
+	_shade.material_override = StoryTracks.pressed_material()
+	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shade)
+	_shaded = all
+	_shade_cells.clear()
+	for pad: Dictionary in all:
+		var reach: Vector2 = Vector2.ONE * (PAD_HALF_M + SHADE_OUT_M)
+		var low: Vector2i = Terrain.cell_at(pad["at"] - reach)
+		var high: Vector2i = Terrain.cell_at(pad["at"] + reach)
+		for x: int in range(low.x, high.x + 1):
+			for z: int in range(low.y, high.y + 1):
+				_shade_cells.append(Vector2i(x, z))
 	_refresh()
+
+
+func _refresh() -> void:
+	super()
+	# The shade is cut anew only when one of its own cells was dug, paved, built on or cleared.
+	var covered: Dictionary[Vector2i, bool] = StoryTracks._covered()
+	for cell: Vector2i in _kept_story:
+		covered[cell] = true
+	var cut: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in _shade_cells:
+		if covered.has(cell):
+			cut[cell] = true
+	if _shade.mesh == null or cut != _shade_cut:
+		_shade_cut = cut
+		_shade.mesh = shade_mesh(_shaded, cut)
 
 
 func _process(delta: float) -> void:
@@ -253,30 +320,90 @@ func _pack() -> void:
 
 
 ## The shade at the foot of every pad, as one mesh: a ring on the ground, strongest at the rim.
-static func shade_mesh(all: Array[Dictionary]) -> ArrayMesh:
+## It ends at the edge of every cell in `cut`: what lies there is no longer the ground at the pad's foot.
+static func shade_mesh(all: Array[Dictionary], cut: Dictionary[Vector2i, bool] = {}) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var heights: Dictionary[Vector2i, float] = {}
 	var sides: int = 40
 	var first: int = 0
+	var ways: Array[Vector2] = []
+	var rims: Array[float] = []
+	for i: int in sides:
+		ways.append(Vector2.from_angle(TAU * i / sides))
+		rims.append(rim_m(ways[i]))
+	# Triangles that reach a cut cell: their corners and what those carry.
+	var torn: Array[Array] = []
 	for pad: Dictionary in all:
+		var ring: Array[Vector3] = []
 		for i: int in sides:
-			var way := Vector2.from_angle(TAU * i / sides)
-			var rim: float = rim_m(way)
-			for out_m: float in [-0.04, 0.14, SHADE_OUT_M]:
+			var way: Vector2 = ways[i]
+			var rim: float = rims[i]
+			for out_m: float in SHADE_RINGS:
 				var at: Vector2 = pad["at"] + way * (rim + out_m)
 				surface.set_uv(Vector2(out_m, 1.0))
 				surface.set_uv2(Vector2.ZERO)
 				surface.set_normal(Vector3.UP)
 				# Under the pad's top, so it never lies on the pad.
-				surface.add_vertex(Vector3(at.x, minf(RoadSurface.ground_m(at, {}, heights) + SHADE_LIFT_M, float(pad["rim"]) - 0.005 if out_m < 0.0 else INF), at.y))
+				ring.append(Vector3(at.x, minf(RoadSurface.ground_m(at, {}, heights) + SHADE_LIFT_M, float(pad["rim"]) - 0.005 if out_m < 0.0 else INF), at.y))
+				surface.add_vertex(ring[-1])
 		for i: int in sides:
 			var j: int = (i + 1) % sides
 			for k: int in 2:
-				for corner: int in [i * 3 + k, j * 3 + k, i * 3 + k + 1, j * 3 + k, j * 3 + k + 1, i * 3 + k + 1]:
-					surface.add_index(first + corner)
+				for three: Array in [[i * 3 + k, j * 3 + k, i * 3 + k + 1], [j * 3 + k, j * 3 + k + 1, i * 3 + k + 1]]:
+					var over: Array[Vector2i] = _cut_under(ring[three[0]], ring[three[1]], ring[three[2]], cut)
+					if not over.is_empty():
+						torn.append([three.map(func(corner: int) -> Vector3: return ring[corner]), three.map(func(corner: int) -> float: return SHADE_RINGS[corner % 3]), over])
+						continue
+					for corner: int in three:
+						surface.add_index(first + corner)
 		first += sides * 3
+	for piece: Array in torn:
+		first = _add_rest(surface, first, piece[0], piece[1], piece[2])
 	return surface.commit()
+
+
+## The cells of `cut` that a triangle may reach.
+static func _cut_under(a: Vector3, b: Vector3, c: Vector3, cut: Dictionary[Vector2i, bool]) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if cut.is_empty():
+		return out
+	var low: Vector3 = a.min(b).min(c)
+	var high: Vector3 = a.max(b).max(c)
+	var first: Vector2i = Terrain.cell_at(Vector2(low.x, low.z))
+	var last: Vector2i = Terrain.cell_at(Vector2(high.x, high.z))
+	for x: int in range(first.x, last.x + 1):
+		for z: int in range(first.y, last.y + 1):
+			if cut.has(Vector2i(x, z)):
+				out.append(Vector2i(x, z))
+	return out
+
+
+## What is left of one triangle outside the cells `over`.
+static func _add_rest(surface: SurfaceTool, first: int, corners: Array, outs: Array, over: Array[Vector2i]) -> int:
+	var flat := PackedVector2Array()
+	for corner: Vector3 in corners:
+		flat.append(Vector2(corner.x, corner.z))
+	var left: Array[PackedVector2Array] = [flat]
+	for cell: Vector2i in over:
+		var next: Array[PackedVector2Array] = []
+		for shape: PackedVector2Array in left:
+			next.append_array(Geometry2D.clip_polygons(shape, _square(cell)))
+		left = next
+	var whole: float = (flat[1] - flat[0]).cross(flat[2] - flat[0])
+	for shape: PackedVector2Array in left:
+		var order: PackedInt32Array = Geometry2D.triangulate_polygon(shape)
+		for at: Vector2 in shape:
+			var b: float = (at - flat[0]).cross(flat[2] - flat[0]) / whole
+			var c: float = (flat[1] - flat[0]).cross(at - flat[0]) / whole
+			surface.set_uv(Vector2(outs[0] * (1.0 - b - c) + outs[1] * b + outs[2] * c, 1.0))
+			surface.set_uv2(Vector2.ZERO)
+			surface.set_normal(Vector3.UP)
+			surface.add_vertex(Vector3(at.x, corners[0].y * (1.0 - b - c) + corners[1].y * b + corners[2].y * c, at.y))
+		for index: int in order:
+			surface.add_index(first + index)
+		first += shape.size()
+	return first
 
 
 ## A few clods and pebbles of the road's own dirt, half sunk.
