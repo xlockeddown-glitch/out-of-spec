@@ -1894,6 +1894,17 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "[PLACEHOLDER] I don't mind being wrong. I mind being early." }
     },
     {
+      "id": "stand_in_a_line", "kind": "story", "giver": "hester", "title": "Stand in a Line", "scope": "farm",
+      "gates": { "lab_level": 23, "quest_done": "blink" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] If it's going to disappoint us, I'd like to know how fast.",
+      "steps": [
+        { "id": "speed", "text": "[PLACEHOLDER] Start at the rack. Take the Society rover to East Stone. Leave meters or friends at camp and East. Report the shadow’s speed and width to Hester.",
+          "check": "state_is", "state": "umbra_stage", "is": ["timed", "centered", "sided", "dark"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "[PLACEHOLDER] I’ve timed the disappointment. A personal best." }
+    },
+    {
       "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
       "gates": { "lab_level": 12 },
       "offer": { "when": "always" },

@@ -87,6 +87,9 @@ func test_every_variable_is_saved_or_named_as_not() -> String:
 func test_round_trip_is_exact_and_play_continues_the_same() -> String:
 	var elapsed: float = GameClock.elapsed_days
 	var source: GameStateScript = _worn()
+	source.umbra_state = UmbraCase.with_press(UmbraCase.clean(), 7, 1, false, 2.0, "guest_2")
+	source.umbra_state.stage = "blinked"
+	source.umbra_state.line_seconds = 21.25
 	var saved_day: float = GameClock.elapsed_days
 	var data: Dictionary = bytes_to_var(var_to_bytes(source.farm_to_dict()))
 	var target: GameStateScript = _make_state(7)
@@ -94,6 +97,8 @@ func test_round_trip_is_exact_and_play_continues_the_same() -> String:
 	var old_steering: DriftingSensor = target.steering
 	GameClock.elapsed_days = saved_day
 	var problem: String = target.farm_from_dict(data)
+	if target.umbra_state.now_owner[1] != "guest_2" or not is_equal_approx(target.umbra_state.line_seconds, 21.25):
+		problem += "Lost a stopwatch owner or camp time."
 	for list: String in ["cal_log", "plantings", "audit_log", "certificate_log", "active_jobs", "owned_standards"]:
 		if problem == "" and data[list].is_empty():
 			problem = "The test farm must have something in %s." % list

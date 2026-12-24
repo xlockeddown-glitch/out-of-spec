@@ -347,6 +347,7 @@ func targets() -> Array:
 			out.append(["cupboard", spot, AiringCupboard.CELLS[spot]])
 	if UmbraStone.post_of(id) > 0:
 		out.append(["umbra", "meter", UmbraStone.SHELF])
+		out.append(["umbra", "now", UmbraStone.CARD])
 	if id == DeepLockers.ID:
 		for spot: String in DeepLockers.CELLS:
 			out.append([id, spot, DeepLockers.CELLS[spot]])

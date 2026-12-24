@@ -166,6 +166,13 @@ static func _before_blink(farm: Node) -> void:
 	farm.umbra_state["stage"] = "viewed"
 
 
+static func _before_stand_in_a_line(farm: Node) -> void:
+	_before_blink(farm)
+	farm.lab_xp = farm.xp_for_level(23)
+	_done(farm, "blink")
+	farm.umbra_state["stage"] = "blinked"
+
+
 static func _before_going_up(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(12)
 
@@ -279,6 +286,7 @@ func _cases() -> Array:
 		# Slice 534: by lab level, and then by the first of the two.
 		["bring_a_poncho", _before_poncho, "umbra_stage", ""],
 		["blink", _before_blink, "umbra_stage", "viewed"],
+		["stand_in_a_line", _before_stand_in_a_line, "umbra_stage", "blinked"],
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],

@@ -169,6 +169,7 @@ func test_hints_name_the_nearest_and_fit() -> String:
 			GameState.umbra_changed.emit()
 			var letter: String = UmbraStone.word(post, "meter")
 			for row: Array in [[UmbraStone.SHELF, UmbraStone.line("take" if out else "put").format({ "letter": letter })],
+					[UmbraStone.CARD, "NOW"],
 					[UmbraStone.LAND, UmbraStone.line("back")]]:
 				scene.walker.position = scene.area.cell_to_world(row[0])
 				scene._hint_dirty = true
@@ -237,3 +238,30 @@ func test_a_night_at_the_stone_and_the_way_back() -> String:
 		farm.get_parent().remove_child(farm)
 		farm.free()
 		return why)
+
+
+func test_now_at_the_card_only() -> String:
+	return await _at_each(func(scene: WalkAreaScene, place: UmbraStonePlace, post: int) -> String:
+		scene.walker.position = scene.area.cell_to_world(UmbraStone.CARD)
+		CoopWalkers.area_moved(scene.area.id, scene.walker.position, 0.0, 0.0)
+		Controls.pad_present_override = true
+		for device: Controls.Device in [Controls.Device.PAD, Controls.Device.KEY]:
+			Controls.last_device = device
+			await _frames()
+			var hint: String = scene.nearest_target().get("hint", "")
+			if hint != "[%s] %s" % [Controls.prompt(&"interact"), UmbraQuests.line("card")]:
+				return "Stale Sun card prompt after switching device: " + hint
+		GameClock.elapsed_days = _pass()
+		scene.use_nearest()
+		await _frames()
+		var page := _tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraPage
+		if page == null or page._buttons.has("match") or place.card._wants_to_show():
+			return "Card didn't yield to NOW."
+		page._hold_until = 0
+		page._buttons.now.pressed.emit()
+		if GameState.umbra_state.now[2 * post] == UmbraCase.EMPTY:
+			return "No down here."
+		scene.walker.position = scene.area.cell_to_world(UmbraStone.SHELF)
+		CoopWalkers.area_moved(scene.area.id, scene.walker.position, 0.0, 0.0)
+		await _frames()
+		return "Still timing at the shelf." if is_instance_valid(page) else "")

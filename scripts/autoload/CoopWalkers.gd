@@ -90,7 +90,7 @@ const ON_FOOT: Array[StringName] = [
 	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"burrow_step",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign",
-	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer",
+	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer", &"umbra_match", &"umbra_now",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last",
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
@@ -1410,6 +1410,7 @@ func _on_player_left(player_id: String) -> void:
 	if riding.erase(player_id):
 		_broadcast_crew()
 	if not _is_guest():
+		UmbraQuests.left(farm, player_id)
 		var owned_rover: String = farm.rover_for(player_id)
 		if owned_rover != "" and not passengers_of(owned_rover).is_empty():
 			drop_passengers(owned_rover)
