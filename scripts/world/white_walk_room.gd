@@ -56,14 +56,20 @@ static func _snow(st: SurfaceTool) -> void:
 			var ripples: float = _ridge(fposmod(wind + 3, 4.8) - 3) * (0.48 + 0.18 * sin(0.7 * x + z))
 			ripples += 0.32 * _ridge(fposmod(wind - 0.38 * x + 3, 6) - 3) * smoothstep(-1, 1, sin(x * 0.4))
 			var drift: float = smoothstep(0, 3, minf(minf(x + 12.8, 14.9 - x), 14.8 - z))
-			# A low saddle leads in from the first post.
+			# A sheltered path inside the west ridge leads to the snowman.
+			drift *= smoothstep(0.3, 1.8, absf(x + 10.0))
 			drift *= smoothstep(-11.3, -8.0, z + sin(x * 0.65) * 0.24)
 			for nook: Vector2 in [Vector2(0, -12), Vector2(-9, -11)]:
 				drift *= smoothstep(2, 4, Vector2(x, z).distance_to(nook))
 			var far: float = maxf(-x, -z)
 			var rim: float = (2.4 + 0.55 * sin(wind) + 0.52 * cos(x * 0.7)) * smoothstep(16.5, 19.6, far)
 			rim += (0.57 + 0.23 * sin(wind)) * smoothstep(16.6, 18.4, maxf(x, z))
-			var y: float = rim + drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
+			# The steep faces run down to the two turns. Without them the doors
+			# share one flat strip across the north edge.
+			var crest: float = 1.82 + 0.18 * sin(wind) + 0.15 * cos(z * 0.67 + x)
+			var bank: float = 1.0 - smoothstep(0.0, 1.35, absf(absf(x) - 12.0))
+			bank *= 1.0 - smoothstep(13.0, 13.7, z)
+			var y: float = rim + crest * bank + drift * (island + ripples + 0.09 * (1 + cos(wind * 3)))
 			st.set_color(ICE.lerp(SNOW, clampf(0.54 + ripples * 0.9 + sin(wind * 1.4) * 0.15, 0, 1)))
 			st.add_vertex(Vector3(x, y, z))
 	for row: int in axis.size() - 1:

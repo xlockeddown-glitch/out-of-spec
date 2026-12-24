@@ -148,6 +148,16 @@ func _walk(scene: WalkAreaScene) -> String:
 			return "Missing lantern"
 		if i and not _clear(body, area.cell_to_world(WhiteWalk.ROUTE[i - 1]) + Vector3.UP * 0.03, at + Vector3.UP * 0.03):
 			return "Blocked straight leg %d" % i
+	var start_at: Vector3 = area.cell_to_world(WhiteWalk.ROUTE[0]) + Vector3.UP * 0.03
+	var hut_at: Vector3 = area.cell_to_world(WhiteWalk.ROUTE[3]) + Vector3.UP * 0.03
+	if _clear(body, start_at, hut_at):
+		return "Walked straight from the post to the hut"
+	for side: float in [-1.0, 1.0]:
+		for z: int in range(-16, 14):
+			var outer := Vector3(side * 14, 0.03, z)
+			var inner := Vector3(side * 10, 0.03, z)
+			if _clear(body, outer, inner):
+				return "Shortcut through the bank at %s" % outer
 	var rope := scene.find_child("ReturnRope", true, false) as MeshInstance3D
 	if not rope or not is_equal_approx(rope.get_meta("length_m"), 86.0):
 		return "Wrong rope"
