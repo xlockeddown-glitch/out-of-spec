@@ -237,3 +237,36 @@ static func star(size: float) -> ArrayMesh:
 		k.fit(Vector3.ONE * size)
 		_made[key] = k.finish()
 	return _made[key]
+
+
+## The dark pan sits just over the plates. Continue the rolled edge below the
+## deepest seam so the rim still has support where the daily floor changes.
+static func lift() -> ArrayMesh:
+	if _made.has("lift"):
+		return _made.lift
+	var brass := MoonLook.HATCH_RIM
+	var iron := MoonLook.DARK_METAL
+	var k := MoonProps.Contour.new(brass)
+	var crown := 0.118
+	var floor_y := 0.03
+	k.lathe(Vector3.ZERO, [
+		Vector2(1, -0.07), Vector2(1, 0.054), Vector2(0.978, 0.091),
+		Vector2(0.934, crown), Vector2(0.811, crown), Vector2(0.768, 0.097),
+		Vector2(0.756, 0.05), Vector2(0.734, floor_y), Vector2(0.68, floor_y),
+		Vector2(0, floor_y)], brass, [
+		iron, brass.darkened(0.27), brass.lightened(0.24), brass, brass.lightened(0.36),
+		iron.darkened(0.36), iron, iron.darkened(0.25), iron.lightened(0.09)], 40, 0, 0)
+	# In the camera's frame, +Z points down the screen.
+	var view := Basis(Vector3.UP, PI / 4)
+	var paint := Color("ffcb64")
+	for side: float in [-1, 1]:
+		var hinge := Vector3(side * 0.29, 0.09, -0.732)
+		k.rod(view * (hinge - Vector3.RIGHT * 0.155), view * (hinge + Vector3.RIGHT * 0.155), 0.04, MoonLook.STEEL)
+		var post := view * Vector3(side * 0.18, floor_y, -0.24)
+		k.can(post, 0.041, 0.058, brass, 0.01, 6)
+		for row: int in 2:
+			var at := view * Vector3(side * 0.149, floor_y + 0.003, 0.19 + row * 0.205)
+			k.stripe(at, 0.36, 0.098, PI / 4 + side * 0.53, paint.darkened(0.12 * row))
+	k.rod(view * Vector3(-0.2, 0.091, -0.24), view * Vector3(0.2, 0.091, -0.24), 0.034, MoonLook.STEEL)
+	_made.lift = k.finish()
+	return _made.lift
