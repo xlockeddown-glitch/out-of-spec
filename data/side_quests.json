@@ -60,7 +60,7 @@
       "halved": "Ask at any two posts. Double each number, give or take 1 meter. See where the rings meet on the slate.",
       "posts": "Ask Ballast from two posts first. One number is a whole ring of places.",
       "together": "A friend just looked. Try again.", "look": "Look behind the curtain",
-      "miss": "Nook %d is %.0f meters from post %s. Ballast's %d means about %d meters.",
+      "miss": "Nook %d is %.1f meters from post %s. Ballast's %d means about %d meters.",
       "apart": "As they are, %d meters and %d meters never meet: posts A and B are %.0f meters apart.",
       "bolted": "PIM: Doesn't count! I wasn't ready!", "found": "PIM: Again! Again tomorrow!",
       "down": "Down into the Lower Gallery", "up": "Up to the singing cave", "out": "Take the slide out",

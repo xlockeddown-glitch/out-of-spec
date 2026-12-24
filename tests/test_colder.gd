@@ -124,6 +124,17 @@ func _miss(farm: Node, value: float, part: String) -> String:
 	copy.free()
 	return why
 
+func test_paid_hint_preserves_the_margin() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		offer(farm, 7)
+		# From B, 23.3 meters is outside 22 plus or minus one. Rounding to 23 hides the miss.
+		for task: Array in tasks(7).slice(0, 7) + [["B", &"side_read", 6], ["C", &"side_read", 7]]:
+			stand(farm, who, task[0])
+			if not farm.call(task[1], Q.ID, task[2], who).ok:
+				return "Could not ask B and C in the second round."
+		stand(farm, who, "6")
+		return _miss(farm, 6.0, "23.3 meters"))
+
 func test_old_save_and_day_zero() -> String:
 	return Solo.new()._with(func(farm: Node, _who: String) -> String:
 		GameClock.elapsed_days = -0.25

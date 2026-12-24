@@ -56,7 +56,11 @@ func _walk(yard: RefCounted) -> String:
 	door_ray.collide_with_areas = true
 	if cave._interactions["gallery:cloth"][1].collision_layer or cave.get_world_3d().direct_space_state.intersect_ray(door_ray).get("collider") != cave._side_door_clicks[G.SLOPE]:
 		why = "The cloth still catches clicks on the open pillar."
-	var spots: Dictionary = {G.PILLAR: "door:" + G.SLOPE, G.RADIO: "gallery:radio", Vector2i(5, 9): "echo_stone:1", SingingCave.HATCH: "hatch"}
+	var spots: Dictionary = {G.PILLAR: "door:" + G.SLOPE, G.RADIO: "gallery:radio", SingingCave.HATCH: "hatch"}
+	for stone: int in SingingCave.STONES.size():
+		spots[SingingCave.STONES[stone]] = "echo_stone:%d" % stone
+	for nook: int in SingingCave.NOOKS.size():
+		spots[SingingCave.front(nook)] = "echo_nook:%d" % nook
 	for cell: Vector2i in spots:
 		cave.walker.position = cave.area.cell_to_world(cell)
 		if cave.nearest_target().call != cave._interactions[spots[cell]][0]:
@@ -73,7 +77,7 @@ func _walk(yard: RefCounted) -> String:
 		if not yard._gets_to(seen, hall.walker.position, 0.25) or hall.nearest_target().call != hall._interactions[keys[cell]][0]:
 			why = "Unreachable " + keys[cell]
 	var dir: Vector3 = hall.camera.global_basis.z
-	for key: String in ["A", "B", "C", "1", "2", "3", "4", "5", "6", "7", "8", "9", "tubes"]:
+	for key: String in ["lamp", "map", "snacks", "A", "B", "C", "1", "2", "3", "4", "5", "6", "7", "8", "9", "tubes"]:
 		var at: Vector3 = hall.area.cell_to_world(G.CELLS[key]) + Vector3.UP * 1.45
 		var ray := PhysicsRayQueryParameters3D.create(at + dir * 40, at, 8)
 		ray.collide_with_areas = true
