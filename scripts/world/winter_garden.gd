@@ -35,6 +35,9 @@ const BEDS: Array[Rect2i] = [Rect2i(3, 3, 2, 2), Rect2i(6, 6, 2, 2)]
 static func is_open(farm: Node) -> bool:
 	return farm.side_state[WatchesQuest.ID].stage in ["timed", "clear", "proved", "spoken", "chosen"]
 
+static func green(row: Dictionary, day: int) -> bool:
+	return row.stage == "chosen" and day >= row.wait_until + 3
+
 static func doors() -> Array[Dictionary]:
 	return [
 		{"id": DOOR, "open": is_open, "ends": [

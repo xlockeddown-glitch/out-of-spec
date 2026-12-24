@@ -45,7 +45,7 @@ func _flight(farm: Node, guest: Node, role: String, plan: String, pick: String) 
 		return "Late join failed."
 	var copy: Node = late.commands.state
 	var row: Dictionary = copy.side_state[ID]
-	return "" if G.is_open(copy) and row.found == 255 and row.pick == pick and row.by == who and row.wait_until == 9 and BedsCase.lived(copy.quiet_state) == plan else "Late guest missed board, door or choice."
+	return "" if G.green(row, 19) and G.is_open(copy) and row.found == 255 and row.pick == pick and row.by == who and row.wait_until == 9 and BedsCase.lived(copy.quiet_state) == plan else "Late guest missed board, door or choice."
 
 func test_host_and_guest_each_play_both_plans_and_endings() -> String:
 	for role: String in ["host", "guest"]:

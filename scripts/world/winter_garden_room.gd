@@ -10,6 +10,7 @@ const LINE := Vector3(4, 0, -4)
 static var _scenery: PackedScene
 var _scene: WalkAreaScene
 var _snow: Node3D
+var _green: Node3D
 var _sun := Node3D.new()
 var _dust := Node3D.new()
 var _philippa: NpcFigure
@@ -33,6 +34,7 @@ func build(scene: WalkAreaScene) -> void:
 	var fixed: Node3D = _fixed_scenery(scene.area)
 	add_child(fixed)
 	_snow = fixed.get_node("Snow")
+	_green = fixed.get_node("Flowers")
 	_philippa = NpcFigure.make("philippa")
 	_philippa.position = Vector3(8.7, 0, 4.15)
 	_philippa.rotation.y = -2.0
@@ -66,6 +68,7 @@ func _refresh() -> void:
 
 func _process(delta: float) -> void:
 	_philippa.visible = Q.philippa_in_garden(GameState)
+	_green.visible = G.green(GameState.side_state[Q.ID], GameClock.get_day_index())
 	var hour: float = GameClock.get_hour()
 	_sun.visible = not _snow.visible and hour >= 8 and hour <= 16
 	_sun.position = LINE + Vector3.RIGHT * (hour - 12)
@@ -99,12 +102,23 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 						Vector3(1.96, 0.18 + 0.05 * posmod(i, 3), 0.69), ICE, turn)
 			if i % 2 == 0 or i == 3:
 				P.drum(frame, Vector3(i * 2 - 1, 1.45, 0), 0.07, 3.1, IRON)
+	var green := P._group(root, "Flowers")
+	var bud := SphereMesh.new()
+	bud.radial_segments = 5
+	bud.rings = 2
 	for bed: Rect2i in G.BEDS:
 		var at: Vector3 = area.cell_to_world(bed.position) + Vector3(1, 0, 1)
 		P.box(root, at + Vector3.UP * 0.24, Vector3(4, 0.64, 4), P.STEEL)
 		P.box(root, at + Vector3.UP * 0.51, Vector3(4.02, 0.18, 4.02), P.CREAM)
 		for i: int in 9:
 			P.box(root, at + Vector3(0, 0.59, (i - 4) * 0.4), Vector3(3.65, 0.13, 0.39), P.BRASS.lightened(i % 3 * 0.1))
+			var sprout: Vector3 = at + Vector3(i % 3 - 1, 0.66, floorf(i / 3.0) - 1)
+			for sign_x: int in [-1, 1]:
+				var leaf := P._part(root if i == 4 else green, bud, sprout + Vector3(0.15 * sign_x, 0.23, 0),
+					Color("#68aa63") if sign_x == 1 else Color("#368572"), Vector3(i * 3, 0, -34 * sign_x))
+				leaf.scale = Vector3(0.29, 0.69, 0.27)
+			if i % 2 == 0:
+				P._part(green, bud, sprout + Vector3.UP * 0.54, P.RED if i % 4 else P.CREAM).scale = Vector3(0.31, 0.38, 0.31)
 	for i: int in range(-4, 5):
 		P.box(root, LINE + Vector3(i, 0, 0), Vector3(0.09, 0.09, 5.8 if i == 0 else 0.6), P.BRASS)
 	var pit := MaybeYardRoom.ledge()
@@ -149,7 +163,8 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 		P.drum(root, Vector3(x, 0.42, -6.62), 0.08, 1.05, P.WOOD)
 	JoinedParts.clear(root, glass, "Panes")
 	JoinedParts.solid(snow)
-	JoinedParts.solid(root, [snow, dial])
+	JoinedParts.solid(green)
+	JoinedParts.solid(root, [snow, dial, green])
 	var photo := SidePeople.photo()
 	photo.position = Vector3(-8, 1.08, -6.62)
 	photo.rotation.y = -0.75 * PI

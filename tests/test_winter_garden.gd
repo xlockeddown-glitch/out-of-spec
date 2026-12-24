@@ -64,7 +64,12 @@ func test_sun_and_budget() -> String:
 			faces += part.mesh.get_faces().size() / 3
 		var lights: Array[Node] = room.find_children("*", "Light3D", true, false)
 		var shadows: int = lights.filter(func(light: Light3D) -> bool: return light.shadow_enabled).size()
-		var ok: bool = not room._sun.visible
+		var ok: bool = not room._sun.visible and not room._green.visible
+		for days: int in [0, 1, 2, 3, 10, 100]:
+			GameState.side_state[Q.ID].merge({"stage": "chosen", "wait_until": 1}, true)
+			GameClock.elapsed_days = float(days)
+			room._process(0)
+			ok = ok and room._green.visible == (days >= 3)
 		GameState.side_state[Q.ID].stage = "clear"
 		GameState.side_changed.emit()
 		for hour: float in [11.5, 12, 21]:
