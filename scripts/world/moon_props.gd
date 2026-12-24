@@ -1014,3 +1014,79 @@ static func canvas() -> ArrayMesh:
 			k.can(Vector3(x, y, -0.05 * y), 0.062, 0.05, cord, 0.015, 7)
 	k.box(Vector3(-0.26, 0.24, 0.147), Vector3(0.28, 0.18, 0.035), PATCH_CREAM, 0.01, -6, 0, Vector3(-8, 0, 10))
 	return _keep("canvas", k)
+
+
+static func find_case(data: bool) -> ArrayMesh:
+	var key: String = "data_case" if data else "padded_crate"
+	if _built.has(key):
+		return _cached(key)
+	var k := MoonKit.new(MoonLook.PHOBOS_RIM)
+	var amber: Color = FAMILY[&"phobos"]["accent"]
+	if data:
+		k.box(Vector3(0, 0.32, 0), Vector3(0.91, 0.66, 0.56), MoonLook.PHOBOS_STATION, 0.13)
+		for s: float in [-1, 1]:
+			for h: float in [0.112, 0.54]:
+				k.box(Vector3(s * 0.387, h, 0), Vector3(0.2, 0.25, 0.63), STEEL, 0.088)
+			k.rod(Vector3(s * 0.22, 0.62, 0), Vector3(s * 0.16, 0.81, 0), 0.045, amber)
+		k.rod(Vector3(-0.18, 0.81, 0), Vector3(0.18, 0.81, 0), 0.049, amber)
+		var tilt := Vector3(-32, 0, 0)
+		k.box(Vector3(0, 0.44, 0.25), Vector3(0.65, 0.44, 0.19), MoonLook.DARK_METAL, 0.075, 0, 0, tilt)
+		k.box(Vector3(0, 0.5, 0.33), Vector3(0.52, 0.28, 0.07), MoonLook.SCREEN_GLOW, 0.03, 0, 0.9, tilt)
+	else:
+		_crate_into(k, Vector3.ZERO, Vector3(0.95, 0.65, 0.85), MoonLook.CRATE_PHOBOS, STEEL)
+		k.box(Vector3(0, 0.546, 0), Vector3(0.99, 0.068, 0.89), amber, 0.03)
+		k.box(Vector3(0, 0.62, 0), Vector3(0.26, 0.13, 0.91), MoonLook.CRATE_PHOBOS_TRIM, 0.05)
+		k.box(Vector3(0, 0.52, 0.45), Vector3(0.18, 0.2, 0.06), amber)
+	return _keep(key, k)
+
+
+static func wipe_stop() -> ArrayMesh:
+	if _built.has("wipe_stop"):
+		return _cached("wipe_stop")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	var trim: Color = MoonLook.DEIMOS_HAB_SKIRT
+	var enamel: Color = MoonLook.DEIMOS_HAB_BODY
+	k.lathe(Vector3.ZERO, PackedVector2Array([Vector2(0.48, -0.02), Vector2(0.51, 0.06), Vector2(0.45, 0.13), Vector2(0.28, 0.19),
+		Vector2(0.24, 0.53), Vector2(0.32, 0.67), Vector2(0.56, 0.9), Vector2(0.59, 1.03), Vector2(0.55, 1.09),
+		Vector2(0.47, 1.09), Vector2(0.43, 0.96), Vector2(0.23, 0.8), Vector2(0, 0.8)]), enamel,
+		[trim, trim, STEEL, enamel, trim, enamel, trim, trim, enamel, enamel, STEEL, MoonLook.DARK_METAL], 20)
+	for s: float in [-1, 1]:
+		k.rod(Vector3(s * 0.3, 0.84, -0.34), Vector3(s * 0.3, 1.32, -0.4), 0.038, STEEL)
+	k.rod(Vector3(-0.35, 1.31, -0.4), Vector3(0.35, 1.31, -0.4), 0.043, trim)
+	k.rod(Vector3(-0.27, 1.31, -0.4), Vector3(0.27, 1.31, -0.4), 0.134, PATCH_CREAM, 14)
+	k.box(Vector3(0, 1.2, -0.26), Vector3(0.39, 0.26, 0.04), PATCH_CREAM, 0.016, 0, 0, Vector3(-15, 0, 0))
+	k.box(Vector3(0, 0.72, 0.42), Vector3(0.72, 0.37, 0.22), trim, 0.09)
+	k.box(Vector3(0, 0.73, 0.53), Vector3(0.56, 0.23, 0.07), MoonLook.SCREEN_GLOW, 0.03, 0, 0.85)
+	k.box(Vector3(0, 0.07, 0.47), Vector3(0.74, 0.12, 0.4), STEEL)
+	for i: int in 6:
+		k.box(Vector3(0.1 * i - 0.25, 0.13, 0.5), Vector3(0.046, 0.022, 0.21), MoonLook.DARK_METAL)
+	return _keep("wipe_stop", k)
+
+
+static func ladder_hatch() -> ArrayMesh:
+	if _built.has("ladder_hatch"):
+		return _cached("ladder_hatch")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	k.box(Vector3.UP * 0.053, Vector3(2, 0.15, 2), MoonLook.HATCH_RIM, 0.065)
+	k.box(Vector3.UP * 0.08, Vector3(1.64, 0.16, 1.64), MoonLook.DARK_METAL, 0.07)
+	for s: float in [-1, 1]:
+		for i: int in 3:
+			k.can(Vector3(s * 0.9, 0.12, 0.8 * (i - 1)), 0.054, 0.05, STEEL, 0.015, 6)
+		k.rod(Vector3(s * 0.34, 0.1, -0.5), Vector3(s * 0.34, 2.53, -0.5), 0.067, STEEL)
+		k.ball(Vector3(s * 0.34, 2.53, -0.5), 0.072, MoonLook.PAD_STRIPE)
+	for i: int in 6:
+		var at := Vector3(0, 0.32 + 0.4 * i, -0.5)
+		k.rod(at - Vector3.RIGHT * 0.34, at + Vector3.RIGHT * 0.34, 0.046, MoonLook.PAD_STRIPE)
+	wheel(k, Vector3(0, 0.25, 0.18), SOCK_RED)
+	return _keep("ladder_hatch", k)
+
+
+static func cache_mat() -> ArrayMesh:
+	if _built.has("cache_mat"):
+		return _cached("cache_mat")
+	var k := MoonKit.new(MoonLook.DEIMOS_DUST)
+	for i: int in 12:
+		k.box(Vector3(0, 0.012, (i - 5.5) * 0.25), Vector3(4, 0.067, 0.244), MoonLook.DEIMOS_DUST_LIGHT.darkened(0.04 * (i % 3)), 0.03)
+	for x: float in [-1.77, 1.77]:
+		k.box(Vector3(x, 0.019, 0), Vector3(0.085, 0.061, 3), PATCH_CREAM, 0.027)
+	return _keep("cache_mat", k)
