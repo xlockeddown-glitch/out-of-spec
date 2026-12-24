@@ -382,19 +382,19 @@ func _refresh_moon_books() -> void:
 			card.why.text = late if late != "" else PlayerText.clean(Shuttle.text("book_closed_text") % Shuttle.moon_name(moon))
 
 
-## What the own moon's card says for `people` flying at `elapsed_days` ({ lines, problem, total }), or {}
+## What the own moon's card says for `people` flying at `elapsed_days` ({ lines, problem }), or {}
 ## while the farm has none to fly to. The host checks again with the same rule (OwnMoon.trip_problem).
 static func own_moon_view(elapsed_days: float, people: int) -> Dictionary:
 	var record: Dictionary = GameState.own_moon
 	if not OwnMoon.is_here(record, floori(elapsed_days) + 1):
 		return {}
-	var problem: String = PlayerText.clean(OwnMoon.trip_problem(record, GameState.lab_level(), GameState.shuttle_licensed, GameState.credits, people, elapsed_days))
+	var problem: String = PlayerText.clean(OwnMoon.trip_problem(record, GameState.lab_level(), GameState.shuttle_licensed, people, elapsed_days))
 	var out: Array[String] = [PlayerText.clean(OwnMoon.line("trip_near")) % Shuttle.clock_text(OwnMoon.trip_end(elapsed_days))]
 	if OwnMoon.first_landing(record).is_empty():
 		out.append(PlayerText.clean(OwnMoon.line("trip_first")))
 	if problem != "":
 		out.append(problem)
-	return { "lines": out, "problem": problem, "total": OwnMoon.fare() * people }
+	return { "lines": out, "problem": problem }
 
 
 func _refresh_own_moon(people: int) -> void:
@@ -408,7 +408,7 @@ func _refresh_own_moon(people: int) -> void:
 	var late: bool = OwnMoon.too_late(GameClock.elapsed_days)
 	_own_card.title.text = OwnMoon.line("trip_title") % GameState.own_moon["name"]
 	_own_card.book.text = OwnMoon.line("trip_book") % GameState.own_moon["name"]
-	_own_card.price.text = "%s CR" % SP811.integer(int(view["total"]))
+	_own_card.price.text = OwnMoon.line("trip_price")
 	FieldPanel.set_lines(_own_card.lines, view["lines"], view["problem"])
 	FieldPanel.set_chip(_own_card.chip, OwnMoon.line("trip_chip_late" if late else "trip_chip"), ScopeTheme.AMBER if late else ScopeTheme.TEAL)
 	_grey(_own_card.book, view["problem"] != "")

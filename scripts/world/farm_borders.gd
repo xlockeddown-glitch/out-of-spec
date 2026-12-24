@@ -116,7 +116,7 @@ class Taken:
 				for x: int in range(low.x, high.x + 1):
 					stands.get_or_add(Vector2i(x, z), []).append(thing)
 		outer = fill
-		boxes.append_array(FrostDressing.feature_footprints(world_seed).values())
+		boxes.append_array(FrostDressing.rolled_footprints(world_seed).values())
 		boxes.append_array(WonkyColony.footprints())
 		for feet: Dictionary in [MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(), RiverPumpSite.landmark_footprints(),
 				GroundfallCamp.landmark_footprints(), BShiftHatch.landmark_footprints(), QuietHouseDoor.landmark_footprints(),

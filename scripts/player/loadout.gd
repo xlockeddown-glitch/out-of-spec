@@ -55,36 +55,24 @@ static var PARTS: Dictionary[StringName, Array] = _build()
 
 
 static func _build() -> Dictionary[StringName, Array]:
-	var green: Color = ScopeTheme.TEAL.darkened(0.45)
 	var out: Dictionary[StringName, Array] = {}
 	out[HEAD] = [
 		_part(&"survey_helmet", "Field Helmet", "", {}, []),
-		_part(&"mechanic_cap_goggles", "Mechanic Cap & Goggles", "", {}, [
-			_box(0.0, 8.15, 0.0, 2.7, 0.5, 2.7, ScopeTheme.TERRA_DARK), _box(0.0, 8.0, -1.5, 2.2, 0.2, 0.8, ScopeTheme.TERRA_DARK),
-			_box(0.0, 7.4, -1.2, 2.2, 0.4, 0.4, ScopeTheme.AMBER)]),
-		_part(&"sun_brim_hat", "Sun-Brim Hat", "", {}, [
-			_box(0.0, 8.0, 0.0, 4.4, 0.2, 4.4, ScopeTheme.ENAMEL_LIP), _box(0.0, 8.4, 0.0, 2.4, 0.7, 2.4, ScopeTheme.ENAMEL)]),
-		_part(&"canyon_respirator_hood", "Canyon Respirator Hood", "", {}, [
-			_box(0.0, 6.9, 0.2, 2.9, 2.8, 2.6, ScopeTheme.TERRA), _box(0.0, 6.1, -1.3, 1.2, 0.9, 0.6, ScopeTheme.GLASS_LINE)]),
+		_part(&"mechanic_cap_goggles", "Mechanic Cap & Goggles", "", {}, []),
+		_part(&"sun_brim_hat", "Sun-Brim Hat", "", {}, []),
+		_part(&"canyon_respirator_hood", "Canyon Respirator Hood", "", {}, []),
 	]
 	out[UPPER] = [
 		_part(&"frontier_flight_suit", "Frontier Flight Suit", "", {}, []),
-		_part(&"calibration_lab_coat", "Calibration Lab Coat", "", {}, [
-			_box(0.0, 3.9, 0.0, 2.9, 3.2, 1.8, ScopeTheme.ENAMEL_TOP)]),
-		_part(&"mechanic_coverall", "Mechanic Coverall", "", {}, [
-			_box(0.0, 4.25, -0.8, 2.6, 2.6, 0.2, ScopeTheme.AMBER), _box(0.0, 3.0, 0.0, 2.7, 0.4, 1.7, ScopeTheme.SHADOW)]),
-		_part(&"botanist_field_vest", "Botanist Field Vest", "", {}, [
-			_box(0.0, 4.4, 0.0, 2.9, 2.0, 1.7, green)]),
+		_part(&"calibration_lab_coat", "Calibration Lab Coat", "", {}, []),
+		_part(&"mechanic_coverall", "Mechanic Coverall", "", {}, []),
+		_part(&"botanist_field_vest", "Botanist Field Vest", "", {}, []),
 	]
 	out[LOWER] = [
 		_part(&"standard_field_boots", "Standard Field Boots", "", {}, []),
-		_part(&"mechanic_workpants", "Mechanic Workpants", "", {}, [
-			_box(-0.75, 1.9, 0.0, 1.15, 2.2, 1.15, ScopeTheme.GLASS_LINE), _box(0.75, 1.9, 0.0, 1.15, 2.2, 1.15, ScopeTheme.GLASS_LINE)]),
-		_part(&"thermal_basalt_greaves", "Thermal Basalt Greaves", "", {}, [
-			_box(-0.75, 1.2, -0.6, 1.1, 1.6, 0.3, ScopeTheme.TERRA_DARK), _box(0.75, 1.2, -0.6, 1.1, 1.6, 0.3, ScopeTheme.TERRA_DARK),
-			_box(-0.75, 2.4, -0.6, 1.2, 0.5, 0.4, ScopeTheme.TERRA_DARK), _box(0.75, 2.4, -0.6, 1.2, 0.5, 0.4, ScopeTheme.TERRA_DARK)]),
-		_part(&"botanist_waders", "Botanist Waders", "", {}, [
-			_box(-0.75, 1.9, 0.0, 1.2, 3.2, 1.2, green), _box(0.75, 1.9, 0.0, 1.2, 3.2, 1.2, green)]),
+		_part(&"mechanic_workpants", "Mechanic Workpants", "", {}, []),
+		_part(&"thermal_basalt_greaves", "Thermal Basalt Greaves", "", {}, []),
+		_part(&"botanist_waders", "Botanist Waders", "", {}, []),
 	]
 	out[CHASSIS] = [
 		_part(&"standard_utility_cab", "Standard Utility Cab", "", {}, []),

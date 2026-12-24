@@ -197,6 +197,8 @@ func _passes(stage: String, windows: Array) -> void:
 
 
 func _sides(page: UmbraStripUI, k: int, timed: bool) -> String:
+	if page._buttons.now.visible != timed:
+		return "NOW must first appear after Blink."
 	for post: int in [UmbraSky.CAMP, UmbraSky.EAST]:
 		var read: Dictionary = UmbraSky.read_strip(UmbraSky.strip(560, k, post))
 		if read.is_empty() or not page._graphs[post].visible:
@@ -467,3 +469,100 @@ func test_the_card_and_the_rack_open_their_pages_and_walking_away_closes() -> St
 	_world._end_farm(farm)
 	_world._put_back(saved)
 	return got if got is String else "The way-in test stopped early."
+
+
+func _now_page() -> String:
+	for how: String in ["key", "mouse", "pad"]:
+		_book("blinked")
+		GameClock.elapsed_days = _middle(31)
+		var rack: UmbraPage = await _open("strips")
+		rack._buttons.now.pressed.emit()
+		await _world._frames(5)
+		var page := _world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraPage
+		if page == null or not page._buttons.has("match") or not page._harmless().has_focus():
+			return "The rack did not open NOW safely."
+		var key: Button = page._buttons.now
+		key.pressed.emit()
+		if _host.umbra_state.now_pass != -1:
+			return "An opening click counted."
+		var target: Rect2 = key.get_global_rect()
+		page._hold_until = 0
+		page._buttons["match"].pressed.emit()
+		await _world._frames(3)
+		_show()
+		await _world._frames(3)
+		if key.get_global_rect() != target:
+			return "The clock notes moved NOW from %s to %s." % [target, key.get_global_rect()]
+		if not _host.umbra_state.matched or "+2.4" not in _words(page) or "−1.7" not in _words(page) or "+0.9" not in _words(page):
+			return "The poncho notes are missing."
+		for up: bool in [false, true]:
+			page._hold_until = 0
+			key.grab_focus()
+			for i: int in 2:
+				_press(how, key.get_global_rect().get_center())
+			await _world._frames(4)
+			if FarmCommands.guest and not up and not key.disabled:
+				return "Armed up before the shared down arrived."
+			_show()
+			if _host.umbra_state.now[int(up)] == UmbraCase.EMPTY or not page._harmless().has_focus():
+				return "Missed the %s press by %s." % [up, how]
+			if key.get_global_rect() != target:
+				return "The phone marks moved NOW."
+			if not up:
+				if _host.umbra_state.now[1] != UmbraCase.EMPTY:
+					return "A double press made a pair."
+				GameClock.elapsed_days += 20.0 / 720.0
+		var reply: String = page._message.text
+		_host.umbra_state = UmbraCase.with_press(_host.umbra_state, 31, 1, false, 2.35, "other")
+		_host.umbra_state.out = 1
+		_show()
+		if "2.35" not in _words(page) or not page._message.text == reply or "+2.4" not in _words(page):
+			return "Another phone changed our reply or hid the notes."
+		for scale: float in [1.0, 1.15, 1.25]:
+			_root().content_scale_factor = scale
+			await _world._frames(4)
+			var why: String = _fits(page)
+			if why != "":
+				return why
+		GameClock.elapsed_days = _middle(35) + 0.2
+		await _world._frames(3)
+		if _host.umbra_state.now_pass != 31:
+			return "Jumping the clock made a mark."
+	return ""
+
+
+func test_now_from_rack_on_both_sides() -> String:
+	return await _both_ways("blinked", UmbraMeters.rack_at(), _now_page)
+
+
+func _delayed_press() -> String:
+	_book("blinked")
+	var middle: float = _middle(31)
+	GameClock.elapsed_days = middle - 10.0 / 720.0
+	if not UmbraNowUI.open_for(_root(), UmbraSky.CAMP):
+		return "No timing page."
+	var page := _world._tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraNowUI
+	page._hold_until = 0
+	page._buttons.now.grab_focus()
+	_press("pad", Vector2.ZERO)
+	# The host will receive the request five seconds after the needle crossed.
+	GameClock.elapsed_days = middle - 5.0 / 720.0
+	await _world._frames(4)
+	if absf(_host.umbra_state.now[0] + 10.0) > 0.00001 or not page._buttons.now.disabled:
+		return "Receipt replaced the local stamp or armed a second press before sync."
+	_show()
+	if page._buttons.now.disabled or not page._up:
+		return "The shared down never armed the same thumb."
+	var before: Dictionary = GameState.umbra_state.duplicate(true)
+	page._hold_until = 0
+	page._buttons.now.pressed.emit()
+	GameState.umbra_state = UmbraCase.clean()
+	GameState.farm_loaded.emit()
+	await _world._frames(5)
+	if is_instance_valid(page) or GameState.umbra_state != UmbraCase.clean() or _host.umbra_state == before:
+		return "The late rising reply reached the loaded farm, or never came."
+	return ""
+
+
+func test_local_button_at_a_delayed_host_and_load() -> String:
+	return await _play(true, "blinked", UmbraMeters.rack_at(), _delayed_press)

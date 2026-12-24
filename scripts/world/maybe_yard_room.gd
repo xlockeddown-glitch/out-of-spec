@@ -27,6 +27,10 @@ class Sway extends Node3D:
 		rotation = Vector3(sin(_s * 0.7) * 0.05, sin(_s * 0.3) * 0.3, sin(_s * 0.9) * 0.09)
 
 
+## Where the clouds hang: the first on the oven's string, the second beside it, clear of the awning.
+const CLOUDS_AT: Array[Vector3] = [Vector3(-13.0, 3.78, -3.0), Vector3(-11.5, 3.3, -4.5)]
+var _clouds: Array[Node3D] = []
+var _sky := Vector2i(-1, -1)  ## Whether they are white, and how many.
 static var _pane: StandardMaterial3D
 static var _scenery: PackedScene
 static var _stripes: Array[ArrayMesh] = []  ## One tarp's cloth, shared by all while the roof is built.
@@ -35,13 +39,12 @@ static var _stripes: Array[ArrayMesh] = []  ## One tarp's cloth, shared by all w
 func build(scene: WalkAreaScene) -> void:
 	name = "MaybeYardRoom"
 	add_child(_fixed_scenery(scene.area))
-	var cloud := Sway.new()
-	cloud.name = "Sway"
-	cloud.position = Vector3(-13.0, 3.78, -3.0)
-	var drawn := MaybeYardProps.storm_cloud()
-	cloud.add_child(drawn)
-	add_child(cloud)
-	_join(drawn)
+	_weather()
+	GameState.side_changed.connect(_weather)
+	DipTest.put_in(self, scene)
+	var phone := YardQuests.PhoneLine.new()
+	phone.scene = scene
+	add_child(phone)
 	var steam := MaybeShed.Puffs.new()
 	steam.name = "Steam"
 	steam.position = Vector3(15.3, 0.9, -1.5)  # Clear of the sign behind the tub.
@@ -49,6 +52,31 @@ func build(scene: WalkAreaScene) -> void:
 		steam.add_puff(puff, Color("#f2f5f4"))
 	add_child(steam)
 	_lights()
+
+
+## The clouds that hang here now. While the storm is out with a player, its string is empty.
+func _weather() -> void:
+	var row: Dictionary = YardQuests.row_now()
+	var white: bool = row.stage in ["baked", "settled"]
+	var count: int = 0 if row.stage in StormCloud.OUT else 2 if white and not StormCloud.over_dome() else 1
+	var sky := Vector2i(int(white), count)
+	if sky == _sky:
+		return
+	_sky = sky
+	for at: int in _clouds.size():
+		remove_child(_clouds[at])
+		_clouds[at].queue_free()
+	_clouds.clear()
+	for at: int in count:
+		var cloud := Sway.new()
+		cloud.name = "Sway" if at == 0 else "Sway2"
+		cloud.position = CLOUDS_AT[at]
+		# The second one is the storm, back and white: only it still frowns.
+		var drawn: Node3D = StormCloud.made(white, at == 1 or not white, at == 0)
+		drawn.position.y = -StormCloud.MIDDLE_M
+		cloud.add_child(drawn)
+		add_child(cloud)
+		_clouds.append(cloud)
 
 
 ## Keep the merged art and collision shapes for the next visit.

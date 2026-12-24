@@ -157,9 +157,15 @@ static func _build() -> void:
 	_registry[BurrowEnd.ID] = BurrowEnd.build()
 	_registry[SingingCave.ID] = SingingCave.build()
 	_registry[AiringCupboard.ID] = AiringCupboard.build()
+	_registry[UmbraLedge.ID] = UmbraLedge.build()
+	_registry[WhiteWalk.ID] = WhiteWalk.build()
+	_registry[RelayHut.ID] = RelayHut.build()
 	for post: int in UmbraStone.ID:
 		_registry[UmbraStone.ID[post]] = UmbraStone.build(post)
 	_registry[DeepLockers.ID] = DeepLockers.build()
+	_registry[WinterGarden.ID] = WinterGarden.build()
+	_registry[LowerGallery.ID] = LowerGallery.build()
+	_registry[NumberNought.ID] = NumberNought.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -336,6 +342,7 @@ func targets() -> Array:
 	if id == QuietHouse.ID:
 		for station: String in QuietHouse.CELLS:
 			out.append(["quiet_house", station, QuietHouse.CELLS[station]])
+		out.append(["watches", "clock", WinterGarden.CLOCK])
 	if ElevatorRooms.has(id):
 		for station: String in ElevatorRooms.CELLS[id]:
 			out.append(["elevator", station, ElevatorRooms.CELLS[id][station]])
@@ -345,16 +352,32 @@ func targets() -> Array:
 	if id == AiringCupboard.ID:
 		for spot: String in AiringCupboard.CELLS:
 			out.append(["cupboard", spot, AiringCupboard.CELLS[spot]])
+	if id in [WhiteWalk.ID, RelayHut.ID]:
+		var spots: Dictionary = WhiteWalk.CELLS if id == WhiteWalk.ID else RelayHut.CELLS
+		for spot: String in spots:
+			out.append([id, spot, spots[spot]])
 	if UmbraStone.post_of(id) > 0:
 		out.append(["umbra", "meter", UmbraStone.SHELF])
+		out.append(["umbra", "now", UmbraStone.CARD])
 	if id == DeepLockers.ID:
 		for spot: String in DeepLockers.CELLS:
 			out.append([id, spot, DeepLockers.CELLS[spot]])
+	if id == WinterGarden.ID:
+		for spot: String in WinterGarden.CELLS:
+			out.append(["watches", spot, WinterGarden.CELLS[spot]])
+	if id == NumberNought.ID:
+		for spot: String in NumberNought.CELLS:
+			out.append(["nought", spot, NumberNought.CELLS[spot]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])
 		for nook: int in SingingCave.NOOKS.size():
 			out.append(["echo_nook", str(nook), SingingCave.front(nook)])
+		out.append(["gallery", "radio", LowerGallery.RADIO])
+		out.append(["gallery", "cloth", LowerGallery.PILLAR])
+	if id == LowerGallery.ID:
+		for spot: String in LowerGallery.CELLS:
+			out.append(["gallery", spot, LowerGallery.CELLS[spot]])
 	for pair: Array in [["lever", levers], ["cache", caches], ["breaker", breakers], ["keypad", keypads], ["bulkhead", bulkheads], ["log", logs], ["stairs", stairs]]:
 		for entry: Dictionary in pair[1]:
 			out.append([pair[0], str(entry["id"]), entry["cell"]])

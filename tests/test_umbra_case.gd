@@ -58,9 +58,9 @@ func _full() -> Dictionary:
 		viewers |= (1 if i == 6 else 3) << (2 * i)
 	return {
 		"stage": "dark", "viewers": viewers, "out": 15, "since": 1.5, "strips": [7, 9, 11, 20],
-		"strip_posts": [1, 15, 3, 8], "now": [-11.0, 10.5, -999.0, -999.0, -60.0, 60.0, -999.0, -999.0],
+		"strip_posts": [1, 15, 3, 8], "now": [-11.0, 10.5, -999.0, -999.0, -60.0, 60.0, -4.0, -999.0],
 		"now_pass": 22, "matched": true, "flag": -9.5, "flag_pass": 5, "seen": 15, "wait_until": NOW + 0.02,
-		"by": ["host", "guest_2"],
+		"by": ["host", "guest_2"], "now_owner": ["", "", "", "guest_2"], "line_seconds": 0.0,
 	}
 
 
@@ -501,7 +501,7 @@ func _broken() -> Array:
 	lost_posts.erase("strip_posts")
 	var out: Array = [extra, renamed, lost_posts]
 	# Numbers far past every limit, but finite, and none at all.
-	for key: String in ["viewers", "out", "since", "now_pass", "flag", "flag_pass", "seen", "wait_until"]:
+	for key: String in ["viewers", "out", "since", "now_pass", "flag", "flag_pass", "seen", "wait_until", "line_seconds"]:
 		for value: float in [1.0e300, -1.0e300, 1.0e19, INF, -INF, NAN]:
 			out.append(_with(key, value))
 	for value: float in [1.0e300, 1.0e19, INF, NAN]:
@@ -513,6 +513,9 @@ func _broken() -> Array:
 		for value: Variant in [null, {}, [[]], "x"]:
 			out.append(_with(key, value))
 	for row: Array in [
+			["now_owner", []], ["now_owner", ["", "", "", "", ""]], ["now_owner", ["", "", "", 1]],
+			["now_owner", ["", "", "", "x".repeat(65)]], ["now_owner", ["x", "", "", ""]], ["now_owner", ["", "x", "", ""]],
+			["line_seconds", 0], ["line_seconds", 1.0], ["line_seconds", -0.1], ["stage", "blinked"],
 			["stage", "noon"], ["stage", 1],
 			["viewers", -1], ["viewers", 4194304], ["viewers", 1.5], ["viewers", "3"], ["viewers", 2],
 			["out", -1], ["out", 16], ["since", -0.1], ["since", NOW + 0.01], ["since", NAN], ["since", 1],
@@ -548,6 +551,10 @@ func test_the_state_and_its_limits() -> String:
 		_got("Not a dictionary", UmbraCase.problem(null, NOW) != "", true),
 		_got("The data's viewers", UmbraCase.VIEWERS, (DataManager.get_value(UmbraCase.TABLE, "viewers/lux", []) as Array).size()),
 	]
+	var timed: Dictionary = clean.merged({"stage": "blinked", "line_seconds": 120.0}, true)
+	problems.append(_got("Longest crossing", UmbraCase.problem(timed, NOW), ""))
+	timed.line_seconds = 120.01
+	problems.append(_got("Overlong crossing", UmbraCase.problem(timed, NOW) != "", true))
 	for bad: Dictionary in _broken():
 		if UmbraCase.problem(bad, NOW) == "":
 			return "This passes: %s" % bad
@@ -562,6 +569,23 @@ func test_the_state_and_its_limits() -> String:
 	problems.append(_got("Just begun", UmbraCase.problem(pressing, middle - 60.0 * SECOND), ""))
 	problems.append(_got("Not begun", UmbraCase.problem(pressing, middle - 61.0 * SECOND) != "", true))
 	return _first(problems)
+
+
+func test_only_ordered_marks_and_reportable_widths_load() -> String:
+	var book: Dictionary = UmbraCase.clean()
+	book.stage = "blinked"
+	book.now_pass = 22
+	book.now[3] = 2.0
+	for down: float in [UmbraCase.EMPTY, 2.0, 3.0]:
+		book.now[2] = down
+		if "rising mark" not in UmbraCase.problem(book, NOW):
+			return "Loaded a rise after %s." % down
+	book.now[2] = 1.0
+	book.line_seconds = 0.001
+	if "camp duration" not in UmbraCase.problem(book, NOW):
+		return "Loaded a width no player can enter."
+	book.line_seconds = 20.0
+	return UmbraCase.problem(book, NOW)
 
 
 func test_json_floats_come_back_as_ints() -> String:
@@ -579,7 +603,7 @@ func test_json_floats_come_back_as_ints() -> String:
 	var older: Dictionary = { "stage": "timed", "out": 3.0 }
 	var older_problem: String = UmbraCase.problem(older, NOW)
 	older = UmbraCase.filled(older)
-	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 14),
+	return _first([_got("An older key set", older_problem, ""), _got("Its keys, filled", older.size(), 16),
 		_got("Its stage", older["stage"], "timed"), _got("Its meters", older["out"], 3)])
 
 
@@ -588,6 +612,11 @@ func test_an_empty_book_loads_before_the_first_day() -> String:
 	var early: float = GameClock.elapsed_at_hour(0, 8.0)
 	if early >= 0.0:
 		return "Day 0 starts at %s." % early
+	var old: Dictionary = UmbraCase.clean()
+	old.erase("now_owner")
+	old.erase("line_seconds")
+	if UmbraCase.problem(old, early) != "" or UmbraCase.filled(old) != UmbraCase.clean():
+		return "A clean fourteen-field book failed on day 0."
 	var why: String = UmbraCase.problem(UmbraCase.clean(), early)
 	if why != "":
 		return "An empty book: %s" % why
@@ -626,6 +655,12 @@ func test_save_and_load() -> String:
 			return "A save without the field gives %s (%s)." % [GameState.umbra_state, why]
 		# One from before the last keys came: they start clean.
 		var older: Dictionary = full.duplicate(true)
+		older.farm.umbra_state.erase("now_owner")
+		older.farm.umbra_state.erase("line_seconds")
+		why = SaveGame.restore(older.duplicate(true))
+		if why != "" or GameState.umbra_state != _with("now_owner", ["", "", "", ""]):
+			return "An ownerless book lost its marks."
+		older = full.duplicate(true)
 		older["farm"]["umbra_state"].erase("by")
 		older["farm"]["umbra_state"].erase("wait_until")
 		var want: Dictionary = _with("by", [])
@@ -682,7 +717,7 @@ func test_presses_and_kept_strips() -> String:
 	var older: Dictionary = UmbraCase.with_strip(fifth, 7, 2)
 	problems.append(_got("Four stay", older, fifth))
 	problems.append(_got("Lists of one length", [older["strips"].size(), older["strip_posts"].size()], [4, 4]))
-	var first: Dictionary = UmbraCase.with_press(start, 20, 0, false, -10.0)
+	var first: Dictionary = UmbraCase.with_press(start, 20, 0, false, -10.0, "host")
 	first = UmbraCase.with_press(first, 20, 3, true, 8.0)
 	problems.append(_got("Two presses", first["now"],
 		[-10.0, -999.0, -999.0, -999.0, -999.0, -999.0, -999.0, 8.0]))
@@ -690,6 +725,7 @@ func test_presses_and_kept_strips() -> String:
 	var next: Dictionary = UmbraCase.with_press(first, 22, 1, true, 24.0)
 	problems.append(_got("A new pass clears", next["now"],
 		[-999.0, -999.0, -999.0, 24.0, -999.0, -999.0, -999.0, -999.0]))
+	problems.append(_got("Owners cleared", next.now_owner, ["", "", "", ""]))
 	problems.append(_got("Its window", next["now_pass"], 22))
 	problems.append(_got("The given presses stay", first, kept))
 	problems.append(_got("The start stays", start, UmbraCase.clean()))

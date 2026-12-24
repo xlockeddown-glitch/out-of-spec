@@ -11,10 +11,12 @@ var _lines: VBoxContainer
 var _actions: VBoxContainer
 var _stops: Array[Control] = []
 var _close: Button
+var _again: Button
 var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
 var _shown: Array = []
+var _said: Array = []  # The lines this page shows, as printed.
 var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
@@ -76,17 +78,35 @@ func _refresh() -> void:
 		lines.append(PlayerText.glue(line))
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
+	_said = lines
 	FieldPanel.set_lines(_lines, lines, "", 22)
 	var choices: Dictionary = card.get("choices", {})
 	var action: StringName = card.get("action", &"side_choose")
-	var shown: Array = [row.stage, action, choices, card.get("unit")]
+	var again: String = card.get("again", "")
+	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
+	if again != "":
+		shown.append(row)
 	if shown == _shown:
 		return  # Keep the player's number while friends take readings.
 	if not _shown.is_empty():
+		# A friend can advance the card while our last hint is still visible.
+		if _shown[0] != row.stage:
+			_shell.note.text = ""
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_shown = shown.duplicate(true)
-	_close.grab_focus()
 	_stops = [_close]
+	if again != "" or _again != null:
+		_shell.note.text = ""
+		_number = null
+		if _again == null:
+			_again = _shell.key(again, func() -> void: _scroll.scroll_vertical = 0)
+			_shell.footer.move_child(_again, _close.get_index())
+		_again.visible = again != ""
+		if _again.visible:
+			_again.text = again
+			_stops.append(_again)
+			_scroll.scroll_vertical = 0
+	_stops.back().grab_focus()
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
@@ -118,15 +138,23 @@ func _answer() -> void:
 
 func _send(action: StringName, arg: Variant) -> void:
 	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _hold_until:
+		if _again != null and _again.visible and not is_queued_for_deletion():
+			_again.grab_focus()
 		return
 	_busy = true
 	var answer: Variant = await FarmCommands.request(action, [quest, arg])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
-	_shell.note.text = PlayerText.glue(WellUI.said_by(answer))
+	# The farm's news can redraw this page before the reply arrives (always, for the host).
+	# The reply still belongs to whoever pressed, less any line the new page already says.
+	var said: String = PlayerText.glue(WellUI.said_by(answer))
+	if _again != null:
+		for line: String in _said:
+			said = said.replace(line, "") if line != "" else said
+	_shell.note.text = said.strip_edges()
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
-	_close.grab_focus()
+	(_again if _again != null and _again.visible else _close).grab_focus()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
@@ -145,7 +173,11 @@ func _input(event: InputEvent) -> void:
 		queue_free()
 	elif next or previous:
 		var direction: int = 1 if next else -1
-		if _stops.size() == 1:
+		# With only footer buttons left, up and down still need to reach the
+		# last lines. Left, right and Tab keep moving between the buttons.
+		var scroll := _again != null and _stops.size() == 2 and _scroll.get_v_scroll_bar().visible \
+			and (event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"))
+		if _stops.size() == 1 or scroll:
 			_scroll.scroll_vertical += direction * 80
 		else:
 			_stops[posmod(_stops.find(focused) + direction, _stops.size())].grab_focus()

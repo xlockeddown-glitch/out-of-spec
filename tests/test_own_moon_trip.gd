@@ -91,18 +91,18 @@ func test_a_jump_is_high_and_slow_and_not_too_high() -> String:
 
 # --- Booking --------------------------------------------------------------------
 
-func test_a_flight_takes_the_fare_once_and_ends_with_the_night() -> String:
+func test_a_flight_is_free_and_ends_with_the_night() -> String:
 	return _with(func(gs: GameStateScript, commands: Node) -> String:
 		var xp: int = gs.lab_xp
 		var said: Variant = commands.execute(HOST, &"book_own_moon", [[HOST]])
-		if said != "" or gs.credits != 500 - OwnMoon.fare() or gs.lab_xp != xp:
-			return "The fare is taken once and nothing is earned: '%s', %d CR, %d XP." % [said, gs.credits, gs.lab_xp - xp]
+		if said != "" or gs.credits != 500 or gs.lab_xp != xp:
+			return "Nothing is paid and nothing is earned: '%s', %d CR, %d XP." % [said, gs.credits, gs.lab_xp - xp]
 		var trip: Dictionary = gs.shuttle_trips.get(HOST, {})
 		if trip.get("moon") != Shuttle.OWN or not is_equal_approx(trip.get("ends_at", 0.0), DAY - 1 + 20.0 * HOUR) or Shuttle.trip_shape_problem(trip) != "":
 			return "The trip runs until 02:00: %s." % trip
 		if gs.place_of(HOST) != Shuttle.OWN or CoopWalkers.is_out(HOST) or _told(gs, "Off to Crumb at 09:00") != 1:
 			return "The traveller is there, and the phone says it once: %s, %s." % [gs.place_of(HOST), gs.phone_log]
-		if commands.execute(HOST, &"book_own_moon", [[HOST]]) == "" or gs.credits != 500 - OwnMoon.fare():
+		if commands.execute(HOST, &"book_own_moon", [[HOST]]) == "" or gs.credits != 500:
 			return "Nobody books from up there."
 		return "")
 
@@ -110,7 +110,6 @@ func test_a_flight_takes_the_fare_once_and_ends_with_the_night() -> String:
 func test_every_refusal_charges_nothing_and_says_why() -> String:
 	var name_of: Callable = func(key: String) -> String: return OwnMoon.line(key).get_slice("%", 0)
 	var cases: Dictionary[String, Array] = {
-		"a credit short": [func(gs: GameStateScript) -> void: gs.credits = OwnMoon.fare() - 1, "A trip to Crumb costs"],
 		"no moon": [func(gs: GameStateScript) -> void: gs.own_moon = {}, name_of.call("trip_none")],
 		"a jar": [func(gs: GameStateScript) -> void: gs.own_moon = { "jar": 24000 }, name_of.call("trip_none")],
 		"still on the rope": [func(_gs: GameStateScript) -> void: GameClock.elapsed_days = 64.0 - 0.01, "Crumb is still on the tug's rope"],
@@ -170,20 +169,27 @@ func test_a_friend_at_the_pad_comes_along_and_one_who_walked_off_does_not() -> S
 			return "One who walked off is a changed party, and nothing is paid."
 		if commands.execute(HOST, &"book_own_moon", [[HOST]]) != Shuttle.text("party_changed_text") or commands.execute(HOST, &"book_own_moon", [[HOST, 5]]) == "":
 			return "Nobody is left behind unasked, and an id is a word."
-		if commands.execute(GUEST, &"book_own_moon", [[GUEST, HOST]]) != "" or gs.credits != 500 - 2 * OwnMoon.fare():
-			return "A friend may book for both from the shared wallet: %d CR." % gs.credits
+		if commands.execute(GUEST, &"book_own_moon", [[GUEST, HOST]]) != "" or gs.credits != 500:
+			return "A friend may book for both, and it is free for them too: %d CR." % gs.credits
 		if gs.place_of(HOST) != Shuttle.OWN or gs.place_of(GUEST) != Shuttle.OWN or gs.place_of(THIRD) != ZonePresence.FARM or gs.shuttle_trips.size() != 2:
 			return "Both are there and the third is at home: %s." % gs.shuttle_trips
 		return "")
 
 
-## Four go for four fares, and one credit less than that takes nobody.
-func test_the_fare_is_for_each() -> String:
+## An empty wallet takes a full shuttle, and the phone line names no price.
+func test_an_empty_wallet_can_fly() -> String:
+	var problem: String = _with(func(gs: GameStateScript, commands: Node) -> String:
+		gs.credits = 0
+		if commands.execute(HOST, &"book_own_moon", [[HOST]]) != "" or gs.credits != 0 or gs.place_of(HOST) != Shuttle.OWN:
+			return "The owner flies without a credit: %d CR, %s." % [gs.credits, gs.place_of(HOST)]
+		return "" if not OwnMoon.line("booked").contains("CR") else "The line names a price: '%s'." % OwnMoon.line("booked"))
+	if problem != "":
+		return problem
 	var record: Dictionary = SIGNED
 	var now: float = DAY - 1 + 0.2
-	if OwnMoon.trip_problem(record, 20, true, 4 * OwnMoon.fare(), 4, now) != "" or OwnMoon.trip_problem(record, 20, true, 4 * OwnMoon.fare() - 1, 4, now) == "":
-		return "Four fares take four."
-	return "" if OwnMoon.trip_problem(record, 20, true, 9999, 5, now) != "" and OwnMoon.trip_problem(record, 20, true, 9999, 0, now) != "" else "Five are too many, none are too few."
+	if OwnMoon.trip_problem(record, 20, true, 4, now) != "":
+		return "Four may go."
+	return "" if OwnMoon.trip_problem(record, 20, true, 5, now) != "" and OwnMoon.trip_problem(record, 20, true, 0, now) != "" else "Five are too many, none are too few."
 
 
 # --- Up there, and home ------------------------------------------------------------
@@ -364,7 +370,7 @@ func test_a_guest_sees_the_trip_and_the_flag() -> String:
 
 func test_every_line_is_there_and_takes_what_it_is_given() -> String:
 	var wants: Dictionary[String, int] = { "trip_title": 1, "trip_chip": 0, "trip_chip_late": 0, "trip_near": 1, "trip_first": 0, "trip_book": 1, "trip_none": 0,
-		"trip_not_yet": 2, "trip_late": 1, "trip_short": 5, "booked": 5, "trip_over": 1, "flag_sign": 0, "flag_hint": 0, "flag_verb": 0, "flag_not_here": 0,
+		"trip_not_yet": 2, "trip_late": 1, "trip_price": 0, "booked": 4, "trip_over": 1, "flag_sign": 0, "flag_hint": 0, "flag_verb": 0, "flag_not_here": 0,
 		"flag_already": 1, "plaque_paint": 1, "plaque_hint": 0, "plaque": 3, "planted": 1, "deed_landing": 1, "pebble_hint": 0, "pebble_verb": 0, "pebble_far": 0 }
 	for key: String in wants:
 		if OwnMoon.line(key) == "" or OwnMoon.line(key).count("%s") != wants[key]:
@@ -372,4 +378,4 @@ func test_every_line_is_there_and_takes_what_it_is_given() -> String:
 	var said: Array = DataManager.get_value(OwnMoon.TABLE, "pebble", [])
 	if said.size() < 3 or said.any(func(line: String) -> bool: return line.count("%s") != 1):
 		return "The pebble's lines each take a time."
-	return "" if OwnMoon.fare() > 0 and OwnMoon.fare() < Shuttle.fare() else "It is nearer than Phobos, so it costs less."
+	return "" if DataManager.get_value(OwnMoon.TABLE, "fare", null) == null else "A trip to your own moon has no fare."

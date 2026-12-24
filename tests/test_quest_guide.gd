@@ -11,6 +11,8 @@ const FINDS: Dictionary = {
 	"the_hill_breathes": ["found", "measured"],
 	"eight_months_late": ["aged", "gathered"],
 	"twelve_hundred_tall": ["found"],
+	"a_small_cloud": ["lagged", "baked"],
+	"the_well_that_wandered": ["asked", "summed", "unsure", "measured", "told", "settled"],
 	"masa_sticky_catch": ["catch"],
 	"masa_below_the_shelf": ["mine", "dig", "block"],
 	"missing_blocks": ["find"],
@@ -21,6 +23,7 @@ const FINDS: Dictionary = {
 	"two_lines_and_a_stake": ["stake"],
 	"something_knocks_back": ["knock"],
 	"first_barrel": ["setup", "sell"],
+	"seven_watches": ["counted", "clear", "proved", "spoken"],
 }
 const EIGHT: Array[Vector2] = [Vector2(0, -10), Vector2(10, -10), Vector2(10, 0), Vector2(10, 10),
 	Vector2(0, 10), Vector2(-10, 10), Vector2(-10, 0), Vector2(-10, -10)]
@@ -192,6 +195,13 @@ func test_a_step_that_is_a_hunt_never_gets_an_arrow() -> String:
 				if QuestGuide.place_of(quest_id, step_id) != "":
 					return "%s/%s points somewhere." % [quest_id, step_id]
 		return "" if QuestGuide.place_of("door_grease", "before") == "cal_lab" else "Other steps lost their place.")
+
+
+func test_every_goat_step_leads_back_to_the_shuttle() -> String:
+	for step: String in ["loose", "closer", "turning", "home", "first_back", "second_back", "mended"]:
+		if QuestGuide.place_of("the_goat_ate_the_small_print", step) != "shuttle_terminal":
+			return "Missing the way back to Hullabaloo for " + step
+	return ""
 
 
 func test_new_spots_are_where_the_things_are() -> String:

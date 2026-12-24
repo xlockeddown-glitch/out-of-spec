@@ -63,7 +63,7 @@ const ON_FOOT: Array[StringName] = [
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
 	&"breakfast_talk", &"breakfast_read", &"breakfast_answer",
 	&"second_meet", &"second_ask", &"second_answer", &"star_borrow", &"star_sight", &"star_answer",
-	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"umbra_ride", &"echo_home",
+	&"ping_borrow", &"ping_post", &"ping_knob", &"ping_mark", &"ping_look", &"ping_note", &"liar_take", &"liar_count", &"liar_read", &"liar_factor", &"liar_ask", &"liar_choose", &"nana_call", &"nana_choose", &"nana_listen", &"nana_fix", &"nana_aim", &"nana_look", &"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter", &"umbra_ride", &"echo_home",
 	&"somewhere_talk", &"somewhere_collect", &"somewhere_total", &"somewhere_improve", &"somewhere_stone", &"somewhere_choose",
 	&"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
@@ -90,7 +90,7 @@ const ON_FOOT: Array[StringName] = [
 	&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze",
 	&"burrow_step",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign",
-	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer",
+	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer", &"umbra_match", &"umbra_now",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last",
 	&"walk_in_step", &"on_behalf_step",
 	&"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon", &"book_own_moon", &"plant_moon_flag",
@@ -1067,6 +1067,9 @@ func area_walked(player_id: String, pose: Array, now: int) -> void:
 		# Already in: no faster than the area allows from the last accepted spot.
 		var elapsed_s: float = maxf(0.0, (now - int(_area_at.get(player_id, now))) / 1000.0)
 		var last: Vector3 = spot(in_area[player_id].pose)
+		if area_id == WhiteWalk.ID and WhiteWalk.crosses_ridge(last, at):
+			_refuse(player_id, "crossed a snow ridge", now)
+			return
 		var falling := false
 		if area.has_hazard("falls") and at.distance_to(area.cell_to_world(area.spawn_cell)) <= AREA_ENTRY_M:
 			var cell := area.world_to_cell(last)
@@ -1410,6 +1413,7 @@ func _on_player_left(player_id: String) -> void:
 	if riding.erase(player_id):
 		_broadcast_crew()
 	if not _is_guest():
+		UmbraQuests.left(farm, player_id)
 		var owned_rover: String = farm.rover_for(player_id)
 		if owned_rover != "" and not passengers_of(owned_rover).is_empty():
 			drop_passengers(owned_rover)
@@ -1666,7 +1670,7 @@ func _side_told(pose: Array, now: int) -> void:
 
 # --- On a moon, on the deck and below it (MoonWalkers) ----------------------------------
 # Who walks in which room of a moon, so friends there see each other: a hub's open deck,
-# the Phobos service tunnel and station decks, the Deimos stores, the outer moon's caves and
+# the Phobos ledge, service tunnel and station decks, the Deimos stores, the outer moon's caves and
 # the Belt's claims. A table of its own, never `out` or `in_zone`: is_out() is false for a
 # moon walker, so the console, the finds, the hatches and the camp still answer them
 # (FarmCommands holds a walker to ON_FOOT). It only ever draws friends: nothing asks it
@@ -1726,6 +1730,8 @@ static func moon_rooms() -> Dictionary[String, Dictionary]:
 		for moon: String in MOON_DECKS:
 			_add_moon_room(moon, moon, 0, Vector2.ONE * PhobosWalker.EDGE_M, MOON_HIGH_M)
 		_moon_rooms[Shuttle.HULLABALOO]["field"] = Footnotes.center_xz()
+		# Clear of a jump from the top of the ledge's highest solid, the measuring staff (2.4 m).
+		_add_moon_room(UmbraLedge.ROOM, Shuttle.PHOBOS, 0, UmbraLedge.LIMIT, 5.0, UmbraLedge.START)
 		_add_moon_room(MOON_TUNNEL, Shuttle.PHOBOS, 0, Vector2(PhobosServiceTunnel.HALF_LENGTH_M, PhobosServiceTunnel.HALF_WIDTH_M), PhobosServiceTunnel.WALL_HEIGHT_M)
 		_add_moon_room(MOON_DECK_1, Shuttle.PHOBOS, 0, Vector2(PhobosDepth.WIDTH, PhobosDepth.HEIGHT) * PhobosDepth.CELL_M * 0.5, PhobosDepth.WALL_HEIGHT_M, PhobosDepth.cell_to_world(PhobosDepth.START_CELL), &"_on_phobos_deck")
 		# The flag of deck 1 stands for deck 2 as well, but a new day clears it there.

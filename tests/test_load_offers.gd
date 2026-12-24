@@ -109,6 +109,14 @@ static func _before_tower(farm: Node) -> void:
 	farm.hullabaloo_state.knob = {"stage": "chosen", "read": [1, 2, 3, 4, 5], "until": 2.0, "edition": "festival"}
 
 
+static func _before_goat(farm: Node) -> void:
+	_before_tower(farm)
+	_done(farm, "twelve_hundred_tall")
+	farm.quest_state.twelve_hundred_tall.steps_done = ["asked", "solved", "found", "chosen"]
+	farm.side_state.twelve_hundred_tall = {"stage": "chosen", "found": 15, "value": 12.0,
+		"pick": "paint", "by": farm.local_player_id, "wait_until": 2.0}
+
+
 static func _before_pucker(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(4)
 
@@ -156,6 +164,13 @@ static func _before_blink(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(18)
 	_done(farm, "bring_a_poncho")
 	farm.umbra_state["stage"] = "viewed"
+
+
+static func _before_stand_in_a_line(farm: Node) -> void:
+	_before_blink(farm)
+	farm.lab_xp = farm.xp_for_level(23)
+	_done(farm, "blink")
+	farm.umbra_state["stage"] = "blinked"
 
 
 static func _before_going_up(farm: Node) -> void:
@@ -218,12 +233,55 @@ static func _before_hill(farm: Node) -> void:
 	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": GameState.HOST_PLAYER_ID, "day": 2, "met": 3}
 
 
+## Slice 605: the Test Yard is open, and Tibby has not asked about the oven yet.
+static func _before_cloud(farm: Node) -> void:
+	farm.maybe_state = MaybeCase.clean()
+	farm.maybe_state.solved.assign(["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"])
+	farm.maybe_state.sign = "yes"
+	# It is queued: clear the calendar's earlier quests, or they fill the mornings.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest["id"] == "a_small_cloud":
+			break
+		# A gated one stays shut anyway, and some keep a book that "done" alone would break.
+		if QuestQueue.is_queued(quest) and (quest.get("gates", {}) as Dictionary).is_empty():
+			_done(farm, quest["id"])
+
+
+static func _before_watches(farm: Node) -> void:
+	# Leave room in the morning queue, as for the tower.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "seven_watches":
+			break
+		if QuestQueue.is_queued(quest) and quest.get("gates", {}).is_empty():
+			_done(farm, quest.id)
+	_done(farm, BedsCase.QUEST)
+	farm.quiet_state = {"step": 26, "met": true, "fed": true, "letters": true, "asks": 2, "watch": true,
+		"m4": true, "m2": true, "m1": true, "dead": 200, "most": 5000, "alarm": 4000,
+		"beds": {"places": 34, "philippa": true, "bertram": true, "hush": true, "plan": "one", "b_shift": false, "night": 6, "given": true}}
+
+
+static func _before_colder(farm: Node) -> void:
+	_before_tower(farm)
+	_done(farm, SomewhereCase.QUEST_ID)
+	farm.second_state[SomewhereCase.KEY] = {"talked": true, "heard": SomewhereCase.PARTS.duplicate(),
+		"answer": SomewhereCase.total_m(), "improve": "stars", "stone": true, "choice": "stay", "day": 1, "done": true, "delivered": 0}
+
+
+static func _before_patch(farm: Node) -> void:
+	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
+			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
+		_done(farm, id)
+	_done(farm, "door_grease")
+	farm.well_state = preload("res://tests/test_well_site.gd")._state("done", 3, 3)
+
+
 func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
 		["eight_months_late", _before_birthday, "bridge_stage", "relieved"],
 		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
+		["the_goat_ate_the_small_print", _before_goat, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],
 		["what_the_hygrometer_said", _before_hygro, "hygro_stage"],
@@ -256,6 +314,7 @@ func _cases() -> Array:
 		# Slice 534: by lab level, and then by the first of the two.
 		["bring_a_poncho", _before_poncho, "umbra_stage", ""],
 		["blink", _before_blink, "umbra_stage", "viewed"],
+		["stand_in_a_line", _before_stand_in_a_line, "umbra_stage", "blinked"],
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],
@@ -264,6 +323,10 @@ func _cases() -> Array:
 		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
 		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
+		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
+		["seven_watches", _before_watches, "beds_stage", "settled"],
+		["colder_said_the_robot", _before_colder, "somewhere_stage", "done"],
+		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 	]
 
 

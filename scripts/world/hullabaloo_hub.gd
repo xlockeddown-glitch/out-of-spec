@@ -41,6 +41,7 @@ const HAIL_M: float = 6.0
 const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const ZipLine := preload("res://scripts/world/zip_line.gd")
 var zip_line := ZipLine.new()
+var goat_boards: GoatBoards
 var big_loud: BigLoud
 var loud_clicks: Dictionary[String, Clickable] = {}
 var mountain: ReturnsMountain
@@ -140,6 +141,7 @@ func _build_world() -> void:
 	_field_click("Tower", Footnotes.TOWER, Vector3(3.6, 11, 3.6))
 	_field_click("Grip", Footnotes.LAUNCH, Vector3(1.6, 2.6, 1.6))
 	zip_line.build(self, town)
+	goat_boards = GoatBoards.build(self, town)
 
 
 func _field_click(key: String, at: Vector2, size: Vector3) -> void:
@@ -429,6 +431,9 @@ func _in_reach(part_name: String) -> bool:
 func _on_place(key: String) -> void:
 	if _leaving or _busy or not _near(key):
 		return
+	if key == "Goat" and goat_boards.goat.transform != goat_boards.pen:
+		_toast(GoatPrint.line("away"))
+		return
 	if key == "Junk":
 		_toast(mountain.notice())
 		return
@@ -450,4 +455,14 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 		if npc_id == Hullabaloo.OTTO and row.stage == "asked" and (row.found & 1) == 0:
 			_take_reading(&"side_read", 0)
 			return
+	if npc_id == Hullabaloo.PRU and GameState.quest_state.has(GoatPrint.ID) and GameState.side_state[GoatPrint.ID].stage == "" \
+			and KnobCase.stage(GameState.hullabaloo_state) == "chosen" and not QuestEngine.is_done(GameState, GoatPrint.ID):
+		if zip_line.riding or QuestsUI.other_panel_open(get_tree()):
+			return
+		_busy = true
+		var reply: Variant = await FarmCommands.request(&"side_step", [GoatPrint.ID, "talk"])
+		_busy = false
+		if is_inside_tree() and not _leaving:
+			_toast(WellUI.said_by(reply))
+		return
 	NpcTalk.talk(self, npc_id)

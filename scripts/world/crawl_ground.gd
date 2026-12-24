@@ -157,12 +157,16 @@ static func wall_top(area: WalkArea, cell: Vector2i) -> float:
 	if not _wall(area, cell) or area.id in OWN_WALLS:
 		return 0.0
 	if area.id == AiringCupboard.ID: return AiringCupboardRoom.rock_top(area, cell)
+	if area.id == LowerGallery.ID: return LowerGalleryRoom.rock_top(area, cell)
+	if area.id == NumberNought.ID: return NumberNoughtRoom.rock_top(area, cell)
 	if area.id == SingingCave.ID:
 		return SingingCaveRoom.rock_top(cell)
 	if area.id == MaybeYard.ID:
 		return MaybeYardRoom.rock_top(area, cell)
 	if area.id == DeepLockers.ID and (not area.is_solid(cell + Vector2i.LEFT) or not area.is_solid(cell + Vector2i.UP)):
 		return 0.3 + 0.2 * posmod(cell.x + cell.y, 4)
+	if area.id == WinterGarden.ID:
+		return WinterGardenRoom.rock_top(area, cell)
 	var beside: bool = false
 	for side: Vector2i in AROUND:
 		beside = beside or not _wall(area, cell + side)

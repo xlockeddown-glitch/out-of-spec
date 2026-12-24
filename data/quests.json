@@ -1339,6 +1339,85 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The zip line is open. Mind the small print!"}
     },
     {
+      "_note": "[PLACEHOLDER] Draft quest and phone text.",
+      "id": "colder_said_the_robot", "kind": "story", "giver": "pim", "title": "Colder, Said the Robot", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "somewhere_to_be"}, "offer": {"when": "always"},
+      "offer_line": "Hide and seek! I'm under the singing cave and I'm not coming out until I'm found. Ballast knows where. Ballast is not allowed to tell.",
+      "steps": [
+        {"id": "agreed", "text": "Talk to Ballast on the radio in the singing cave.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["agreed", "halved", "bolted", "found"]},
+        {"id": "halved", "text": "In the Lower Gallery, check the tea lamp’s tape and ask at post A. Compare at post A.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["halved", "bolted", "found"]},
+        {"id": "bolted", "text": "Ask at two posts. Check the map and look behind a curtain.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["bolted", "found"]},
+        {"id": "found", "text": "Pim ran off! Ask at two posts again and find his new nook.",
+          "check": "side_stage", "quest": "colder_said_the_robot", "is": ["found"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Again! Again tomorrow!"}
+    },
+    {
+      "_note": "[PLACEHOLDER] Draft offer, steps and phone line.",
+      "id": "seven_watches", "kind": "story", "giver": "philippa", "title": "Seven Watches", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "forty_eight_beds"}, "offer": {"when": "always"},
+      "offer_line": "My sister flies over at two with her radio open. I have been cross with her for years and I would like to be punctual about it. What time is it?",
+      "steps": [
+        {"id": "asked", "text": "Ask Philippa in the Quiet House lounge.", "check": "side_stage", "quest": "seven_watches", "is": ["asked", "counted", "timed", "clear", "proved", "spoken", "chosen"]},
+        {"id": "counted", "text": "Read the seven watches and count the separate clocks.", "check": "side_stage", "quest": "seven_watches", "is": ["counted", "timed", "clear", "proved", "spoken", "chosen"]},
+        {"id": "timed", "text": "Work out how many seconds slow the hall clock is.", "check": "side_stage", "quest": "seven_watches", "is": ["timed", "clear", "proved", "spoken", "chosen"]},
+        {"id": "clear", "text": "Turn the roof crank in the winter garden.", "check": "side_stage", "quest": "seven_watches", "is": ["clear", "proved", "spoken", "chosen"]},
+        {"id": "proved", "text": "Check the brass noon line from 11:00 to 13:00.", "check": "side_stage", "quest": "seven_watches", "is": ["proved", "spoken", "chosen"]},
+        {"id": "spoken", "text": "Meet Philippa at the garden radio from 14:00 to 15:00.", "check": "side_stage", "quest": "seven_watches", "is": ["spoken", "chosen"]},
+        {"id": "chosen", "text": "Choose what to do with the hall clock.", "check": "side_stage", "quest": "seven_watches", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "We have agreed to disagree again next week."}
+    },
+    {
+      "_note": "[PLACEHOLDER] Draft lines for Tibby's cloud oven.",
+      "id": "a_small_cloud", "kind": "story", "giver": "tibby", "title": "A Small Cloud Follows You Home", "scope": "farm",
+      "side": true, "queue": true, "gates": {},
+      "offer": {"when": "state_is", "state": "maybe_yard_stage", "is": ["open"]},
+      "offer_line": "My oven bakes clouds. They come out cross. Can you visit the Maybe?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tibby about the clouds at the Maybe.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["asked", "loose", "timed", "lagged", "baked", "settled"]},
+        {"id": "loose", "text": "Open the cloud oven in the Test Yard.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["loose", "timed", "lagged", "baked", "settled"]},
+        {"id": "timed", "text": "Read the plate on the oven. Time a thermometer in the dip baths.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["timed", "lagged", "baked", "settled"]},
+        {"id": "lagged", "text": "Work out how far behind the oven's thermometer runs.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["lagged", "baked", "settled"]},
+        {"id": "baked", "text": "Open the oven door at the right reading.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["baked", "settled"]},
+        {"id": "settled", "text": "Choose where the clouds live, at the oven.",
+          "check": "side_stage", "quest": "a_small_cloud", "is": ["settled"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "White and sleepy, every time now. Sorry about the weather!"}
+    },
+    {
+      "_note": "[PLACEHOLDER] Offer, directions and phone line.",
+      "id": "the_goat_ate_the_small_print", "kind": "story", "giver": "pru", "title": "The Goat Ate the Small Print", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "twelve_hundred_tall"},
+      "offer": {"when": "always"},
+      "offer_line": "Asterisk has spotted a gap in the terms. Meet me at the Field House.",
+      "steps": [
+        {"id": "loose", "text": "Meet Pru by the Field House in Ta-Dah on Hullabaloo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["loose", "closer", "turning", "home", "first_back", "second_back", "mended"]},
+        {"id": "closer", "text": "Find the board 0.5 meters tall past the photo booth in the Footnotes. Roll it back at its mark after a miss.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["closer", "turning", "home", "first_back", "second_back", "mended"]},
+        {"id": "turning", "text": "Try the board 0.8 meters tall near the shadow in the Footnotes. Roll it back at its mark after a miss.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["turning", "home", "first_back", "second_back", "mended"]},
+        {"id": "home", "text": "Bring Asterisk home with the board 1.2 meters tall on the pen side of the pole in the Footnotes. Undo at the board.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["home", "first_back", "second_back", "mended"]},
+        {"id": "first_back", "text": "Mend the portrait claim at the stand in the Footnotes. Lift a loose slip to undo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["first_back", "second_back", "mended"]},
+        {"id": "second_back", "text": "Mend the Fizz claim at the same stand in the Footnotes. Lift a loose slip to undo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["second_back", "mended"]},
+        {"id": "mended", "text": "Mend the cheese claim at the stand in the Footnotes. Lift a loose slip to undo.",
+          "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["mended"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Asterisk is home. The fine print is finer than ever."}
+    },
+    {
       "_note": "Draft lines [PLACEHOLDER].",
       "id": "the_hill_breathes", "kind": "story", "giver": "ferro", "title": "The Hill Breathes", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
@@ -1357,6 +1436,30 @@
           "check": "side_stage", "quest": "the_hill_breathes", "is": ["told"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "We measured a whole cave we can't see, by listening to it breathe. I still say good morning."}
+    },
+    {
+      "_note": "Drafts [PLACEHOLDER] except the first sentence.",
+      "id": "the_well_that_wandered", "kind": "story", "giver": "roz", "title": "The Well That Wandered", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "door_grease"},
+      "offer": {"when": "always"},
+      "offer_line": "The hole was straight when it left us. Chet's put a stake in next door. Come and hear him.",
+      "steps": [
+        {"id": "asked", "text": "Pick up the handset at Chet's striped stake, 8 m from the well.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["asked", "summed", "unsure", "open", "measured", "told", "settled"]},
+        {"id": "summed", "text": "Lower the tilt gauge beside the well. Work out how far sideways the drill went.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["summed", "unsure", "open", "measured", "told", "settled"]},
+        {"id": "unsure", "text": "At the gauge, decide whether the drill crossed Chet's line.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["unsure", "open", "measured", "told", "settled"]},
+        {"id": "open", "text": "Open the round hatch southeast of Roz on the Marmalade Patch.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["open", "measured", "told", "settled"]},
+        {"id": "measured", "text": "Go down the hatch. Read the brass mark and the drill tip. Measure at the tip.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["measured", "told", "settled"]},
+        {"id": "told", "text": "Tell Roz and Chet on the handset at the striped stake.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["told", "settled"]},
+        {"id": "settled", "text": "Choose what to do at Chet's stake.",
+          "check": "side_stage", "quest": "the_well_that_wandered", "is": ["settled"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Roz here. Found the old well in the ledger. They charged rent by the cheese."}
     },
     {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
@@ -1846,6 +1949,17 @@
           "check": "state_is", "state": "umbra_stage", "is": ["blinked", "timed", "centered", "sided", "dark"] }
       ],
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 70, "phone": "[PLACEHOLDER] I don't mind being wrong. I mind being early." }
+    },
+    {
+      "id": "stand_in_a_line", "kind": "story", "giver": "hester", "title": "Stand in a Line", "scope": "farm",
+      "gates": { "lab_level": 23, "quest_done": "blink" },
+      "offer": { "when": "always" },
+      "offer_line": "[PLACEHOLDER] If it's going to disappoint us, I'd like to know how fast.",
+      "steps": [
+        { "id": "speed", "text": "[PLACEHOLDER] Start at the rack. Take the Society rover to East Stone. Leave meters or friends at camp and East. Report the shadow’s speed and width to Hester.",
+          "check": "state_is", "state": "umbra_stage", "is": ["timed", "centered", "sided", "dark"] }
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "[PLACEHOLDER] I’ve timed the disappointment. A personal best." }
     },
     {
       "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",

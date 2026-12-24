@@ -5,7 +5,6 @@ extends RefCounted
 ## field and the rock over the farm all use rock(). Only looks: every size and colour is a [PLACEHOLDER].
 ## No teal, amber or red: those three mean a reading (README, Palette).
 
-const VOXELS_ACROSS: int = 26
 const RINGS: int = 36
 const SEGMENTS: int = 56
 ## Each rock: its two colours (the ground and the hollows), how long it is for its height, how rough,
@@ -50,12 +49,11 @@ static func rock(id: String, across_m: float) -> MeshInstance3D:
 	return node
 
 
-## The rock's mesh, 2 across: soft in the cute look, cubes in the classic one.
+## The rock's shared mesh, 2 across before each instance scales it.
 static func rock_mesh(id: String) -> ArrayMesh:
-	var key: String = "%s:%s" % [id, CuteLook.enabled()]
-	if not _meshes.has(key):
-		_meshes[key] = _soft(id) if CuteLook.enabled() else _cubes(id)
-	return _meshes[key]
+	if not _meshes.has(id):
+		_meshes[id] = _soft(id)
+	return _meshes[id]
 
 
 static func _noise(id: String) -> FastNoiseLite:
@@ -110,33 +108,6 @@ static func _soft(id: String) -> ArrayMesh:
 			for corner: int in [a, c, b, b, c, d]:
 				surface.add_index(corner)
 	surface.generate_normals()
-	return surface.commit()
-
-
-static func _cubes(id: String) -> ArrayMesh:
-	var look: Dictionary = LOOKS[id]
-	var noise: FastNoiseLite = _noise(id)
-	var cube: float = 2.0 / VOXELS_ACROSS
-	var filled: Dictionary[Vector3i, float] = {}
-	for x: int in VOXELS_ACROSS:
-		for y: int in VOXELS_ACROSS:
-			for z: int in VOXELS_ACROSS:
-				var at: Vector3 = (Vector3(x, y, z) + Vector3.ONE * 0.5) * cube - Vector3.ONE
-				if at.length() > 1.0:
-					continue
-				var ground: Vector2 = _ground(look, noise, at.normalized())
-				if at.length() <= ground.x:
-					filled[Vector3i(x, y, z)] = ground.y
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for cell: Vector3i in filled:
-		for face: Dictionary in VoxelRock._FACES:
-			if filled.has(cell + (face["n"] as Vector3i)):
-				continue
-			surface.set_normal(Vector3(face["n"]))
-			surface.set_color(_tint(look, noise, Vector3(cell) * 0.7, filled[cell]))
-			for corner: int in [0, 2, 1, 0, 3, 2]:
-				surface.add_vertex((Vector3(cell) + face["q"][corner]) * cube - Vector3.ONE)
 	return surface.commit()
 
 
@@ -246,14 +217,14 @@ static func _coin(i: int, coins_most: int) -> MeshInstance3D:
 # --- Shapes ----------------------------------------------------------------------
 
 static func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
-	var made: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.2) if CuteLook.enabled() else TunnelLook.box(size), at, TunnelLook.flat_mat(color))
+	var made: MeshInstance3D = TunnelLook.part(CuteLook.box_mesh(size, 0.2), at, TunnelLook.flat_mat(color))
 	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(made)
 	return made
 
 
 static func _ball(parent: Node3D, at: Vector3, radius: float, color: Color) -> MeshInstance3D:
-	var made: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(radius) if CuteLook.enabled() else VoxelShapes.ball(radius * 2.0, 5), at, TunnelLook.flat_mat(color))
+	var made: MeshInstance3D = TunnelLook.part(TunnelLook.sphere(radius), at, TunnelLook.flat_mat(color))
 	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(made)
 	return made
@@ -261,7 +232,7 @@ static func _ball(parent: Node3D, at: Vector3, radius: float, color: Color) -> M
 
 static func _drum(parent: Node3D, at: Vector3, radius: float, height: float, color: Color) -> MeshInstance3D:
 	var mesh := TunnelLook.cylinder(radius, height)
-	mesh.radial_segments = 20 if CuteLook.enabled() else 8
+	mesh.radial_segments = 20
 	mesh.rings = 1
 	var made: MeshInstance3D = TunnelLook.part(mesh, at, TunnelLook.flat_mat(color))
 	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

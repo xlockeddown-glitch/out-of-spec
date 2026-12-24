@@ -7,7 +7,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
-const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "the_hill_breathes", "eight_months_late"]
+const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "the_hill_breathes", "eight_months_late", "the_goat_ate_the_small_print", "a_small_cloud", "seven_watches", "colder_said_the_robot", "the_well_that_wandered"]
 const STARTERS: Array[String] = ["first_water", "read_the_probe"]
 
 
@@ -413,7 +413,7 @@ func test_what_waits_and_what_does_not() -> String:
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id
-	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "r1_reads_light"]:
+	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "r1_reads_light", "stand_in_a_line"]:
 		if id in queued:
 			return "%s must never be held back." % id
 	return ""

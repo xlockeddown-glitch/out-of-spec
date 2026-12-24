@@ -1,9 +1,8 @@
 class_name WalkerModel
 extends Node3D
-## The Remote Operator on foot. In the cute look a scruffy field tech with a hood, goggles,
-## a scarf and a big pack with a gauge (OperatorArt). In the classic look original voxels in code: a
-## colored suit, gray boots, a dark pack, teal visor [PLACEHOLDER]. Faces -Z with the origin
-## at the feet when standing and at the hips when seated. WalkerMotion moves its joints.
+## The Remote Operator on foot: a scruffy field tech with a hood, goggles, a scarf and a big
+## pack with a gauge (OperatorArt). Faces -Z with the origin at the feet when standing and
+## at the hips when seated. WalkerMotion moves its joints.
 
 const VOXEL_M: float = 0.2
 ## The host's suit, and the solo one: blue, the opposite of the orange ground of Mars.
@@ -11,12 +10,6 @@ const SUIT := Color("#4a86dc")
 ## Guests' suits, in order of preference [PLACEHOLDER]. They differ in lightness
 ## as well as hue, and none is teal, amber or red, which the HUD uses.
 const GUEST_SUITS: Array[Color] = [Color("#a62f78"), Color("#d9b8f2"), Color("#2f7a3a"), Color("#e8e6df")]
-const DARK := Color("#1d222b")
-## Boots, lighter than the dark gear so they read against the ground [PLACEHOLDER].
-const BOOT := Color("#6b7686")
-const VISOR := Color("#38e1c6")
-const GEAR := Color("#3a4250")
-const MAST := Color("#c8ccd2")
 ## The two legs swap this often, in meters walked [PLACEHOLDER].
 const STEP_M: float = 0.7
 const SWING_M: float = 0.2
@@ -24,12 +17,11 @@ const SWING_M: float = 0.2
 const ARM_SWING: float = 0.45
 
 ## Every size and angle from here to METER_LEAN_RAD is a [PLACEHOLDER].
-## Standing hip height in voxels and seated joint angles.
+## Standing hip height in voxels (upper body frame and cute leg height) and seated joint angles.
 const HIP_VOXELS: float = 3.0
 const CUTE_HIP_VOXELS: float = 2.3
 const CUTE_BOOT := Color("#7d5540")
-## The middle of a glove, down from the shoulder or, on the cute figure, from the elbow.
-const PALM := Vector3(0.0, -2.0, 0.0)
+## The middle of a glove, down from the elbow in voxels.
 const CUTE_PALM := Vector3(0.0, -1.2, 0.0)
 ## The name tag's height (NameTag), the same on the farm, in a cave and on a moon: between the
 ## tallest hat and a signal (PingMarkers.HEAD_M). It never bobs [PLACEHOLDER].
@@ -59,30 +51,25 @@ const KNEE_M: float = 0.13
 const KNEE_RADIUS_M: float = 0.15
 const KNEE_HIGH_M: float = 0.09
 const PACK_ROLL: String = "7E8757"
-const CLASSIC_METER: String = "res://assets/voxels/field_meter_fm3.glb"
 ## A reading of any of these counts raises the meter (GameState.action_counts).
 const READINGS: Array[String] = [GameState.READ_PROBE_COUNT, GameState.BATTERY_CHECK_COUNT, GameState.FUEL_DIP_COUNT]
 
 var speed_mps: float = 0.0
 
 var _seated: bool = false
-var _hip_voxels: float = HIP_VOXELS
-## The look it was built in.
-var _cute: bool = CuteLook.enabled()
+var _hip_voxels: float = CUTE_HIP_VOXELS
 var _leg_y: float
 var _shadow: Node3D
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
 var _suit_materials: Array[StandardMaterial3D] = []
-var _pads_materials: Array[StandardMaterial3D] = []
 var _suit: Color = SUIT
 ## The finish over the suit (FinishLook), with its bands at the knees. The player's own color
 ## then stays on the pack, so friends still tell each other apart.
 var _finish: String = ""
 var _bands: Array[MeshInstance3D] = []
 var _own_mark: StandardMaterial3D = null
-var _lid: MeshInstance3D = null
 ## The picker's parts, and the boxes they add (Loadout). The defaults add none.
 var _parts: Dictionary = Loadout.default_parts()
 var _dressing: Array[MeshInstance3D] = []
@@ -95,11 +82,11 @@ var _seen_close: bool = false
 var _carrier: String
 var _fuel_can: Node3D
 var _motion := WalkerMotion.new()
-## Joints of the cute figure, null in the classic look: the head turns on the neck, and the
-## pack rocks on the shoulders with a wrench loose in its holster.
+## Joints of the figure: the head turns on the neck, and the pack rocks on the shoulders with a
+## wrench loose in its holster.
 var _head: Node3D = null
 var _pack: Node3D = null
-## Holds the coat, coverall or vest in the cute look.
+## Holds the coat, coverall or vest.
 var _hem: Node3D = null
 var _elbows: Array[Node3D] = []
 var _wrench: Node3D = null
@@ -117,10 +104,7 @@ var _readings: int = 0
 
 func _init(player_id: String = "") -> void:
 	add_child(_upper)
-	if _cute:
-		_build_cute()
-	else:
-		_build_classic()
+	_build_cute()
 	# Only walkers have a carrier. Seated passengers and picker previews do not.
 	if player_id != "":
 		_carrier = player_id
@@ -184,31 +168,6 @@ func _build_cute() -> void:
 	_shadow = CuteLook.add_blob_shadow(self, Vector2(0.62, 0.62), 0.6)
 
 
-## Place and size in voxels: 4 wide, 8 tall, 3 deep.
-func _build_classic() -> void:
-	for x: float in [-1.0, 1.0]:
-		var leg: MeshInstance3D = _made(Vector3(x * 0.75, _hip_voxels / 2.0, 0.0), Vector3(1.0, _hip_voxels, 1.0), SUIT)
-		add_child(leg)
-		_leg_y = leg.position.y
-		leg.add_child(_made(Vector3(0.0, 0.5 - _hip_voxels / 2.0, -0.1), Vector3(1.1, 1.0, 1.3), BOOT))
-		_legs.append(leg)
-		# The arm hangs from the shoulder, so it swings about it.
-		var arm: Node3D = _joint(_upper, "ArmL" if x < 0.0 else "ArmR", Vector3(x * 1.625, 5.0, 0.0) * VOXEL_M)
-		arm.add_child(_made(Vector3(0.0, -1.0, 0.0), Vector3(0.75, 2.0, 1.0), SUIT))
-		arm.add_child(_made(Vector3(0.0, -2.1, 0.0), Vector3(0.8, 0.5, 1.1), DARK))
-		arm.add_child(_made(Vector3(0.0, 0.1, 0.0), Vector3(1.0, 0.6, 1.3), SUIT, true))
-		_hands.append(_joint(arm, "HandL" if x < 0.0 else "HandR", PALM * VOXEL_M))
-		_arms.append(arm)
-	_box(Vector3(0.0, 4.25, 0.0), Vector3(2.5, 2.5, 1.5), SUIT)
-	_box(Vector3(0.0, 4.5, 1.25), Vector3(2.0, 2.0, 1.0), DARK)
-	for x: float in [-0.8, 0.8]:
-		_box(Vector3(x, 4.4, 1.95), Vector3(0.6, 1.5, 0.5), GEAR)
-	_box(Vector3(0.6, 6.0, 1.4), Vector3(0.2, 2.0, 0.2), MAST)
-	_box(Vector3(0.6, 7.1, 1.4), Vector3(0.4, 0.3, 0.4), DARK)
-	_box(Vector3(0.0, 6.75, 0.0), Vector3(2.5, 2.5, 2.5), SUIT)
-	_box(Vector3(0.0, 6.75, -1.15), Vector3(2.0, 1.2, 0.5), VISOR)
-
-
 func _refresh_can() -> void:
 	var carried: bool = not _seated and GameState.fuel_can_in_hand(_carrier) > 0.0
 	_motion.carries = carried
@@ -265,19 +224,10 @@ func pose_leg(side: int, angle: float, lift_m: float) -> void:
 	leg.position.z = hang.z
 
 
-## The classic arms are one piece.
-func has_elbows() -> bool:
-	return not _elbows.is_empty()
-
-
 ## Swings arm `side` forward by `angle` and away from the body by `outward`, with the elbow
-## bent by `bend` more than the `rest` share of its natural bend. The classic arm is one
-## piece, so it goes half that way itself.
+## bent by `bend` more than the `rest` share of its natural bend.
 func pose_arm(side: int, angle: float, outward: float, bend: float = 0.0, rest: float = 1.0) -> void:
-	if _elbows.is_empty():
-		angle += bend * 0.5
-	else:
-		_elbows[side].rotation.x = ELBOW_RAD * rest + bend
+	_elbows[side].rotation.x = ELBOW_RAD * rest + bend
 	_arms[side].rotation = Vector3(angle, 0.0, outward * (-1.0 if side == 0 else 1.0))
 
 
@@ -326,19 +276,14 @@ func pose_eyes(shut: bool) -> void:
 ## Shows the meter in the left hand, upright however far the hand is raised.
 func show_meter(on: bool) -> void:
 	if on and _meter == null:
-		if _cute:
-			_meter = OperatorArt.made("meter")
-		else:
-			_meter = (load(CLASSIC_METER) as PackedScene).instantiate()
-			_meter.scale = Vector3.ONE * 0.025
+		_meter = OperatorArt.made("meter")
 		_hands[0].add_child(_meter)
 	if _meter == null:
 		return
 	_meter.visible = on
 	if on:
-		var raised: float = _arms[0].rotation.x + (_elbows[0].rotation.x if not _elbows.is_empty() else 0.0)
-		# The classic meter is modelled lying on its back.
-		_meter.rotation.x = -raised - METER_LEAN_RAD + (0.0 if _cute else PI / 2.0)
+		var raised: float = _arms[0].rotation.x + _elbows[0].rotation.x
+		_meter.rotation.x = -raised - METER_LEAN_RAD
 
 
 func _upper_rest_y() -> float:
@@ -377,8 +322,7 @@ func set_seated(on: bool) -> void:
 	var half_leg: Vector3 = Vector3.DOWN * (hip_height / 2.0)
 	var seated_center: Vector3 = half_leg.rotated(Vector3.RIGHT, SEATED_LEG_RAD)
 	_upper.position.y = _upper_rest_y() - (hip_height if on else 0.0)
-	if _cute:
-		seated_center.y += SEATED_BOOT_LIFT_M
+	seated_center.y += SEATED_BOOT_LIFT_M
 	if _shadow != null:
 		_shadow.visible = not on
 	if _hem != null:
@@ -396,7 +340,7 @@ func set_seated(on: bool) -> void:
 		_wrench.visible = not on
 	for side: int in 2:
 		pose_arm(side, SEATED_ARM_RAD if on else 0.0, 0.0)
-		if on and not _elbows.is_empty():
+		if on:
 			_elbows[side].rotation.x = SEATED_ELBOW_RAD
 	_place_name_tag()
 
@@ -405,7 +349,7 @@ func is_seated() -> bool:
 	return _seated
 
 
-## Dresses the model in `color`. Shoulder pads are a darker shade of it.
+## Dresses the model in `color`.
 func set_suit(color: Color) -> void:
 	_suit = color
 	if _own_mark != null:
@@ -414,8 +358,6 @@ func set_suit(color: Color) -> void:
 	color = Color(str(finish["color"])) if finish.has("color") else _cloth(color)
 	for material: StandardMaterial3D in _suit_materials:
 		material.albedo_color = color
-	for material: StandardMaterial3D in _pads_materials:
-		material.albedo_color = color.darkened(0.25)
 
 
 ## Puts a suit finish over the suit, or takes it off for the plain or an unknown one.
@@ -435,18 +377,14 @@ func set_suit_finish(id: String) -> void:
 		return
 	var tint := Color(str(FinishLook.entry(id)["bands"]["color"]))
 	for leg: MeshInstance3D in _legs:
-		var band: MeshInstance3D
-		if _cute:
-			band = MeshInstance3D.new()
-			var ring := CylinderMesh.new()
-			ring.top_radius = KNEE_RADIUS_M
-			ring.bottom_radius = KNEE_RADIUS_M
-			ring.height = KNEE_HIGH_M
-			ring.material = OperatorArt.edged(_material(tint))
-			band.mesh = ring
-			band.position.y = KNEE_M
-		else:
-			band = _made(Vector3(0.0, 0.35, 0.0), Vector3(1.08, 0.55, 1.08), tint)
+		var band := MeshInstance3D.new()
+		var ring := CylinderMesh.new()
+		ring.top_radius = KNEE_RADIUS_M
+		ring.bottom_radius = KNEE_RADIUS_M
+		ring.height = KNEE_HIGH_M
+		ring.material = OperatorArt.edged(_material(tint))
+		band.mesh = ring
+		band.position.y = KNEE_M
 		leg.add_child(band)
 		_bands.append(band)
 
@@ -461,20 +399,12 @@ func dress_suit(player_id: String) -> void:
 	set_suit_finish(GameState.finish_worn(FinishLook.SUIT, player_id))
 
 
-## The player's own color on the pack: the rolled blanket, or a lid on the classic one.
+## The player's own color on the pack: the rolled blanket.
 func _mark_pack(on: bool) -> void:
 	if _own_mark == null:
 		if not on:
 			return
-		_own_mark = _material(_cloth(_suit))
-		if _cute:
-			OperatorArt.edged(_own_mark)
-		else:
-			_lid = _made(Vector3(0.0, 5.6, 1.25), Vector3(2.1, 0.3, 1.1), DARK)
-			_lid.material_override = _own_mark
-			_upper.add_child(_lid)
-	if _lid != null:
-		_lid.visible = on
+		_own_mark = OperatorArt.edged(_material(_cloth(_suit)))
 	if _pack != null:
 		var body := _pack.get_child(0) as MeshInstance3D
 		for surface: int in body.mesh.get_surface_count():
@@ -483,7 +413,7 @@ func _mark_pack(on: bool) -> void:
 
 
 ## Dresses the model in `parts` (Loadout): the head wear, upper body and lower body add
-## their boxes to the suit. The same parts again change nothing.
+## their fitted pieces to the suit. The same parts again change nothing.
 func set_loadout(parts: Dictionary) -> void:
 	var cleaned: Dictionary = Loadout.clean(parts)
 	if cleaned == _parts:
@@ -494,10 +424,7 @@ func set_loadout(parts: Dictionary) -> void:
 		old.free()
 	_dressing.clear()
 	for slot: StringName in [Loadout.HEAD, Loadout.UPPER, Loadout.LOWER]:
-		if _cute:
-			_wear_cute(slot, cleaned[slot])
-		else:
-			_wear_classic(slot, cleaned[slot])
+		_wear_cute(slot, cleaned[slot])
 
 
 ## The fitted pieces of a part: one on the head; one on the body with its sleeves on the arms
@@ -536,20 +463,6 @@ func _bend(side: int) -> Vector3:
 	return OperatorArt.at("forearm%s_suit" % OperatorArt.SIDES[side])
 
 
-func _wear_classic(slot: StringName, part_id: StringName) -> void:
-	for spec: Dictionary in Loadout.part(slot, part_id)["look"]:
-		var at: Vector3 = spec["at"]
-		var parent: Node3D = _upper
-		if slot == Loadout.LOWER:
-			# Leg gear swings with its leg.
-			var side: int = 0 if at.x < 0.0 else 1
-			parent = _legs[side]
-			at -= Vector3(-0.75 if side == 0 else 0.75, _hip_voxels / 2.0, 0.0)
-		var box: MeshInstance3D = _made(at, spec["size"], spec["color"])
-		parent.add_child(box)
-		_dressing.append(box)
-
-
 func loadout() -> Dictionary:
 	return _parts
 
@@ -583,30 +496,17 @@ func set_coat_color(color_id: String) -> void:
 	_coat_root.name = "LabCoatColor"
 	_place_coat()
 	add_child(_coat_root)
-	if _cute:
-		for panel: String in ["back_panel", "left_panel", "right_panel"]:
-			var cloth: MeshInstance3D = OperatorArt.made(panel, -_upper_from_ground())
-			cloth.material_override = OperatorArt.edged(_material(tint))
-			_coat_root.add_child(cloth)
-		for side: int in 2:
-			var end: String = OperatorArt.SIDES[side]
-			_arms[side].add_child(OperatorArt.made("sleeve" + end, _shoulder(side)))
-			_elbows[side].add_child(OperatorArt.made("cuff" + end, _bend(side)))
-			for joint: Node3D in [_arms[side], _elbows[side]]:
-				_coat_sleeves.append(joint.get_child(-1))
-				_coat_sleeves[-1].material_override = OperatorArt.edged(_material(tint))
-		return
-	# Back panel behind the torso (+Z), stopping at z = 0.95 so the DARK pack (0.75..1.75) stays visible.
-	var back: MeshInstance3D = _made(Vector3(0.0, 3.9, 0.775), Vector3(3.0, 3.25, 0.35), tint)
-	back.name = "BackPanel"
-	_coat_root.add_child(back)
-	# Left and right side/front panels leaving x in [-0.6, +0.6] (1.2 voxels) open on the chest.
-	var left: MeshInstance3D = _made(Vector3(-1.05, 3.9, 0.0), Vector3(0.9, 3.25, 1.9), tint)
-	left.name = "LeftPanel"
-	_coat_root.add_child(left)
-	var right: MeshInstance3D = _made(Vector3(1.05, 3.9, 0.0), Vector3(0.9, 3.25, 1.9), tint)
-	right.name = "RightPanel"
-	_coat_root.add_child(right)
+	for panel: String in ["back_panel", "left_panel", "right_panel"]:
+		var cloth: MeshInstance3D = OperatorArt.made(panel, -_upper_from_ground())
+		cloth.material_override = OperatorArt.edged(_material(tint))
+		_coat_root.add_child(cloth)
+	for side: int in 2:
+		var end: String = OperatorArt.SIDES[side]
+		_arms[side].add_child(OperatorArt.made("sleeve" + end, _shoulder(side)))
+		_elbows[side].add_child(OperatorArt.made("cuff" + end, _bend(side)))
+		for joint: Node3D in [_arms[side], _elbows[side]]:
+			_coat_sleeves.append(joint.get_child(-1))
+			_coat_sleeves[-1].material_override = OperatorArt.edged(_material(tint))
 
 
 func coat_color() -> String:
@@ -688,7 +588,7 @@ func _dyed(part: MeshInstance3D) -> MeshInstance3D:
 ## The suit's color as the modelled clothes wear it: a pale suit is a shade deeper, or the
 ## sun would bleach it and its cream trim into one.
 func _cloth(color: Color) -> Color:
-	if color.get_luminance() < PALE or not _cute:
+	if color.get_luminance() < PALE:
 		return color
 	return Color.from_hsv(color.h, minf(color.s * 1.3 + 0.02, 1.0), color.v * 0.9)
 
@@ -698,26 +598,3 @@ func _material(color: Color) -> StandardMaterial3D:
 	material.albedo_color = color
 	material.roughness = 0.75
 	return material
-
-
-func _box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
-	var made: MeshInstance3D = _made(at, size, color)
-	_upper.add_child(made)
-	return made
-
-
-func _made(at: Vector3, size: Vector3, color: Color, pad: bool = false) -> MeshInstance3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.9
-	if color == SUIT:
-		(_pads_materials if pad else _suit_materials).append(material)
-	if pad:
-		material.albedo_color = color.darkened(0.25)
-	var mesh := BoxMesh.new()
-	mesh.size = size * VOXEL_M
-	mesh.material = material
-	var made := MeshInstance3D.new()
-	made.mesh = mesh
-	made.position = at * VOXEL_M
-	return made

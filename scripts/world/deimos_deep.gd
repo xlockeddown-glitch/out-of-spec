@@ -277,16 +277,7 @@ func _build_hatch_up(at: Vector3) -> Clickable:
 	root.position = at
 	_deck_root.add_child(root)
 	WayUpBeacon.add_at(root, WayUpBeacon.HATCH_OFFSET)
-	var rim_mat: Material = TunnelLook.flat_mat(MoonLook.HATCH_RIM)
-	var dark_mat: Material = TunnelLook.flat_mat(MoonLook.DARK_METAL)
-	var steel_mat: Material = TunnelLook.flat_mat(MoonLook.STEEL)
-	var brass_mat: Material = TunnelLook.flat_mat(MoonLook.PAD_STRIPE)
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(2.0, 0.10, 2.0)), Vector3(0.0, 0.05, 0.0), rim_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.5, 0.06, 1.5)), Vector3(0.0, 0.11, 0.0), dark_mat))
-	for sx: float in [-0.34, 0.34]:
-		root.add_child(TunnelLook.part(TunnelLook.cylinder(0.04, 2.6), Vector3(sx, 1.3, -0.5), steel_mat))
-	for i: int in 6:
-		root.add_child(TunnelLook.part(TunnelLook.cylinder(0.025, 0.68), Vector3(0.0, 0.32 + float(i) * 0.40, -0.5), brass_mat, Vector3(0.0, 0.0, 90.0)))
+	MoonProps.place(root, "Ladder", MoonProps.ladder_hatch(), Vector3.ZERO)
 	root.add_child(TunnelLook.label("UP TO HUB", Vector3(0.0, 2.1, 0.0), MoonLook.SCREEN_GLOW))
 
 	var click := Clickable.new()
@@ -309,12 +300,7 @@ func _build_wipe_stop(at: Vector3) -> Clickable:
 	root.name = "WipeStopProp"
 	root.position = at
 	_deck_root.add_child(root)
-	var base_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_HAB_BODY)
-	var trim_mat: Material = TunnelLook.flat_mat(MoonLook.DEIMOS_HAB_SKIRT)
-	var glow_mat: Material = TunnelLook.glow_mat(MoonLook.SCREEN_GLOW, 0.85)
-	root.add_child(TunnelLook.part(TunnelLook.cylinder(0.55, 1.0), Vector3(0.0, 0.50, 0.0), base_mat))
-	root.add_child(TunnelLook.part(TunnelLook.cylinder(0.58, 0.10), Vector3(0.0, 1.04, 0.0), trim_mat))
-	root.add_child(TunnelLook.part(TunnelLook.box(Vector3(0.65, 0.32, 0.08)), Vector3(0.0, 0.78, 0.54), glow_mat))
+	MoonProps.place(root, "Basin", MoonProps.wipe_stop(), Vector3.ZERO)
 	root.add_child(TunnelLook.label("WIPE STOP", Vector3(0.0, 1.55, 0.0), MoonLook.SCREEN_GLOW))
 
 	var click := Clickable.new()

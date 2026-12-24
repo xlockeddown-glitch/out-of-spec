@@ -71,6 +71,7 @@ static var area_id: String = ""
 static var arrive_cell: Vector2i = Vector2i(-1, -1)
 
 var area: WalkArea
+var ledge: UmbraLedge
 var state: WalkAreaState
 var walker: PhobosWalker
 var _pet_followers: Dictionary = {}
@@ -181,6 +182,10 @@ func _ready() -> void:
 	area = WalkArea.get_area(area_id)
 	if area == null:
 		area = WalkArea.get_area(MineCrawl.ID)
+	if area.id == UmbraLedge.ID:
+		ledge = UmbraLedge.new()
+		ledge.open(self)
+		return
 	state = GameState.walk_area_state(area.id)
 	_build_environment()
 	_build_floor_and_walls()
@@ -200,10 +205,24 @@ func _ready() -> void:
 		_build_singing_cave_props()
 	if area.id == AiringCupboard.ID:
 		_build_airing_cupboard_props()
+	if area.id in [WhiteWalk.ID, RelayHut.ID]:
+		_build_white_walk_props()
 	if UmbraStone.post_of(area.id) > 0:
 		_build_umbra_stone_props()
 	if area.id == DeepLockers.ID:
 		DeepLockersRoom.new().build(self)
+	if area.id == WinterGarden.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		var garden := WinterGardenRoom.new()
+		_root.add_child(garden)
+		garden.build(self)
+	if area.id == LowerGallery.ID:
+		LowerGalleryRoom.new().build(self)
+	if area.id == NumberNought.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		NumberNoughtRoom.build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -232,6 +251,8 @@ func _on_skill_leveled(player_id: String, skill_id: String, _level: int) -> void
 
 
 func _exit_tree() -> void:
+	if ledge != null:
+		return  # MoonWalkers says goodbye.
 	_unbind_deposits()
 	CoopWalkers.leave_area(GameState.local_player_id)
 	if _leaving and area.id == ElevatorRooms.LOBBY_ID and area_id == area.id:
@@ -307,6 +328,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if ledge != null:
+		ledge.tick(delta)
+		return
 	_watch_leave(delta)
 	if CoopWalkers.is_shut_out() and not _leaving:
 		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
@@ -336,6 +360,7 @@ func _process(delta: float) -> void:
 	var targets := friends.duplicate()
 	targets[GameState.local_player_id] = walker
 	PetFollower.sync(self, _pet_followers, targets, area, delta)
+	StormCloud.in_room(self, targets, delta)
 	_update_hint(delta)
 
 
@@ -516,6 +541,9 @@ func refresh() -> void:
 		var entry: Dictionary = SideRooms.door(door_id)
 		var open: bool = not entry.is_empty() and SideRooms.is_open_from(entry, area.id, GameState)
 		var click: Clickable = _side_door_clicks[door_id]
+		if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID:
+			click.hint = WatchesQuest.key_hint("enter") if open else WatchesQuest.line("frozen")
+			open = not BedsCase.is_night(GameState.quiet_state)  # Frosted glass can be examined in the lounge.
 		click.enabled = open
 		click.visible = open
 		click.collision_layer = 8 if open else 0
@@ -555,6 +583,8 @@ func nearest_target() -> Dictionary:
 	var best_d: float = REACH_M
 	for target: Array in area.targets():
 		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
+			continue
+		if area.id == QuietHouse.ID and target[0] == "watches" and BedsCase.is_night(GameState.quiet_state):
 			continue
 		if target[0] == "cache" and state.is_looted(target[1]):
 			continue
@@ -664,7 +694,13 @@ func _reveal_map(pickup: bool = true) -> void:
 
 
 func _dist(at: Vector3) -> float:
-	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length()
+	var here := Vector2(walker.global_position.x, walker.global_position.z)
+	var target := Vector2(at.x, at.z)
+	if ledge != null:
+		# The only target on the shelf is a cord between three posts.
+		var span := UmbraLedge.SHELF_STEP * 2
+		target = Geometry2D.get_closest_point_to_segment(here, target, target + Vector2(span.x, span.z))
+	return here.distance_to(target)
 
 
 func _near(at: Vector3) -> bool:
@@ -933,6 +969,9 @@ func _on_side_door(door_id: String) -> void:
 	if door_id == DeepLockers.LADDER and area.id == BShift.ID and not DeepLockers.is_open(GameState):
 		_toast(DeepLockers.line("locked"))
 		return
+	if door_id == WinterGarden.DOOR and area.id == QuietHouse.ID and not WinterGarden.is_open(GameState):
+		_toast(WatchesQuest.line("frozen"))
+		return
 	var entry: Dictionary = SideRooms.door(door_id)
 	if entry.is_empty() or not SideRooms.is_open_from(entry, area.id, GameState):
 		return
@@ -952,6 +991,10 @@ func use_side_door(door_id: String) -> void:
 	if other.is_empty():
 		return
 	var target_area: String = str(other.get("area", ""))
+	if target_area == Shuttle.PHOBOS:
+		if ledge != null and _near(area.cell_to_world(SideRooms.end_in(entry, area.id).cell)):
+			ledge.back()
+		return
 	_by_side_door = true
 	if target_area == "":
 		_leave_to_farm(door_id)
@@ -1010,6 +1053,9 @@ func _on_hatch() -> void:
 
 ## Up the hatch: back to the scene that opened this one, where the rover waits as it was left.
 func leave() -> void:
+	if ledge != null:
+		ledge.back()
+		return
 	if _leaving:
 		return
 	if not _side_door_clicks.is_empty():
@@ -1327,6 +1373,16 @@ func _build_floor_and_walls() -> void:
 	add_child(_root)
 	var size := Vector3(float(area.width()) * WalkArea.CELL_M + 2.0, 1.0, float(area.height()) * WalkArea.CELL_M + 2.0)
 	_root.add_child(_box_body("Floor", size, Vector3(0.0, -0.5, 0.0)))
+	if area.id in [WhiteWalk.ID, RelayHut.ID]:
+		for z: int in area.height():
+			for x: int in area.width():
+				var rim := Vector2i(x, z)
+				if area.is_solid(rim):
+					# Nobody sees these walls, so a click goes through them to what is drawn there.
+					var wall: StaticBody3D = _box_body("Wall", Vector3(2, 2, 2), area.cell_to_world(rim) + Vector3.UP)
+					wall.input_ray_pickable = false
+					_root.add_child(wall)
+		return
 	var wall_mat: Material = _mat(area.look.get("wall", area.theme.get("wall", WALL_COLOR)))
 	# The cute look lays floor, walls, water and rubble as a few merged meshes (slice 469); the bodies are the same.
 	var merged: bool = CuteLook.enabled()
@@ -1489,16 +1545,8 @@ func _build_props() -> void:
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
-		var mesh := MeshInstance3D.new()
-		var crystal := PrismMesh.new()
-		crystal.size = Vector3(0.55, 0.65, 0.55)
-		var material := StandardMaterial3D.new()
-		var colors := {"ore": Color(0.79, 0.58, 0.43), "crystal": Color(0.65, 0.54, 0.87), "ice": Color(0.56, 0.86, 0.92)}
-		material.albedo_color = colors[node.kind]
-		mesh.mesh = crystal
-		mesh.material_override = material
-		mesh.position.y = -0.65
-		click.add_child(mesh)
+		var turn: int = posmod(node.cell.x + 2 * node.cell.y, 3)
+		MoonProps.place(click, "Deposit", CrawlMarks.ore(node.kind), Vector3.DOWN, 120.0 * turn)
 		deposit_clicks[node.id] = click
 	for cache: Dictionary in area.caches:
 		var at: Vector3 = area.cell_to_world(cache["cell"])
@@ -1510,7 +1558,7 @@ func _build_props() -> void:
 		cache_clicks[str(cache["id"])] = _click(at, "Cache: press %s to open it." % Controls.prompt(&"interact"), _on_cache.bind(str(cache["id"])), "cache:" + str(cache["id"]))
 	for pool: Dictionary in area.fishing_spots:
 		var at: Vector3 = area.cell_to_world(pool["cell"])
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.4, 0.05, 1.4)), at + Vector3(0.0, 0.025, 0.0), TunnelLook.flat_mat(POOL_COLOR)))
+		MoonProps.place(_root, "Pool", CrawlMarks.pool(), at)
 		_root.add_child(TunnelLook.label(Fishing.spot_name(str(pool["id"])).to_upper(), at + Vector3(0.0, 1.2, 0.0), POOL_COLOR))
 		_click(at, "%s: press %s to fish." % [Fishing.spot_name(str(pool["id"])), Controls.prompt(&"interact")], _fish_at.bind(str(pool["id"])), "fish:" + str(pool["id"]))
 	pieces = WalkAreaPieces.new(self)
@@ -1520,7 +1568,7 @@ func _build_props() -> void:
 	_build_side_doors()
 	if area.has_exit():
 		var hatch_at: Vector3 = area.cell_to_world(area.hatch_cell)
-		_root.add_child(TunnelLook.part(TunnelLook.box(Vector3(1.6, 0.08, 1.6)), hatch_at + Vector3(0.0, 0.04, 0.0), TunnelLook.flat_mat(HATCH_COLOR)))
+		MoonProps.place(_root, "WayOut", CrawlMarks.hatch(), hatch_at)
 		if area.id != MaybeShed.ID:
 			_root.add_child(TunnelLook.label(area.exit_text.to_upper(), hatch_at + Vector3(0.0, 1.8, 0.0), HATCH_COLOR))
 		hatch_click = _click(hatch_at, "%s: press %s." % [area.exit_text, Controls.prompt(&"interact")], _on_hatch, "hatch")
@@ -1537,12 +1585,12 @@ func _build_maybe_props() -> void:
 	room.build(self)
 	for station: String in MaybeRoom.CELLS:
 		var at := area.cell_to_world(MaybeRoom.CELLS[station])
-		var use := NpcTalk.talk.bind(self, station) if station == "tibby" else MaybeUI.open_for.bind(self, station)
+		var use := (YardQuests.talk if station == "tibby" else MaybeUI.open_for).bind(self, station)
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeRoom.caption(station)]
 		_click(at, hint, use, "maybe:" + station, true)
 
 
-## Slice 604: the Test Yard. Each thing says its line; nothing is kept.
+## Slice 604: the Test Yard. Each thing says its line, or does what a quest wants of it.
 func _build_maybe_yard_props() -> void:
 	_torch.visible = false
 	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
@@ -1551,7 +1599,8 @@ func _build_maybe_yard_props() -> void:
 	room.build(self)
 	for spot: String in MaybeYard.CELLS:
 		var hint := "[%s] %s" % [Controls.prompt(&"interact"), MaybeYard.NAMES[spot]]
-		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, _toast.bind(MaybeYard.LINES[spot]), "maybe_yard:" + spot, true)
+		_click(area.cell_to_world(MaybeYard.CELLS[spot]), hint, YardQuests.use_spot.bind(self, spot), "maybe_yard:" + spot, true)
+	YardQuests.freshen(self)
 
 
 ## Slice 420: B Shift's tunnel, with its people and things to look at.
@@ -1581,6 +1630,34 @@ func _on_breathing_gap() -> void:
 		SideCardUI.open_for(self, HillQuests.ID, HillQuests.room_card)
 	else:
 		_toast(AiringCupboard.line("breathing_gap"))
+
+
+func _build_white_walk_props() -> void:
+	_torch.visible = false
+	CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+	if area.id == WhiteWalk.ID:
+		var walk := WhiteWalkRoom.new()
+		_root.add_child(walk)
+		walk.build(area)
+	else:
+		var hut := RelayHutRoom.new()
+		_root.add_child(hut)
+		hut.build(area)
+	for target: Array in area.targets():
+		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), WhiteWalk.line("see_" + target[1])]
+		_click(area.cell_to_world(target[2]), hint, _toast.bind(WhiteWalk.line(target[1])), area.id + ":" + target[1], true)
+	# These things reach past the usual click box, so each gets one more around all that is drawn of it.
+	for drawn: String in WhiteWalk.DRAWN:
+		var part := _root.find_child(drawn, true, false) as MeshInstance3D
+		if part:
+			var click: Clickable = _interactions[WhiteWalk.DRAWN[drawn]][1]
+			var seen: AABB = part.mesh.get_aabb().grow(0.05)
+			var shape := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = seen.size
+			shape.shape = box
+			shape.position = seen.get_center() - click.position
+			click.add_child(shape)
 
 
 func _build_umbra_stone_props() -> void:
@@ -1894,7 +1971,11 @@ func _build_quiet_house_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
-		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), room.visit if station == "philippa" else QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+	room.fit_targets()
+	GameState.side_changed.connect(refresh)
+	GameState.quiet_changed.connect(refresh)
+	refresh()
 
 
 ## Slice 510: Taddy Marrow's glass house. Each station says one line; from "met" on the bench and

@@ -668,6 +668,11 @@ var burrow_end_stage: String:
 	get:
 		return str(burrow_end_state.get("stage", "none"))
 
+## "open" once the Test Yard behind the Maybe is, else "" (slice 605).
+var maybe_yard_stage: String:
+	get:
+		return "open" if MaybeYard.is_open(self) else ""
+
 ## The Slowest Elevator (slice 530): see ElevatorCase.
 var elevator_state: Dictionary = ElevatorCase.clean()
 var elevator_stage: String:
@@ -1951,7 +1956,7 @@ const NOT_SAVED: Array[String] = [
 	"credential_stage",
 	"certainty_stage", "certainty_log",
 	"quiet_stage", "collapse_stage", "on_behalf_stage", "errands_stage", "beds_stage", "beds_plan",
-	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
+	"hullabaloo_stage", "loud_stage", "knob_stage", "maybe_holder", "claim_stage", "survey_stage", "second_stage", "star_stage", "ping_stage", "liar_stage", "nana_stage", "echo_stage", "barrel_stage", "door_stage", "downstream_stage", "downstream_water_choice", "downstream_fish_choice", "pucker_stage", "pucker_refuge", "elevator_stage", "elevator_ride", "elevator_book", "elevator_second", "elevator_five", "elevator_told", "elevator_swap", "elevator_vigil", "elevator_left", "elevator_why", "elevator_plate_top", "elevator_tea", "umbra_stage", "burrow_end_stage", "maybe_yard_stage", "groundfall_stage", "old_std_stage", "sticks_stage",
 	"walk_heaters", "_fish_bites", "_fish_last_bite", "_coffee_tickets", "_phone_shown", "_phone_shown_ahead", "_phone_delivery_serial",
 	"_pad_problems", "_fuel_dips", "_lost_robot_work", "_cards_running",
 	"hygro_stage", "line_stage", "somewhere_stage",
@@ -16626,6 +16631,8 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowBank.on_footprint(at):
+		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -16697,6 +16704,8 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
 		return AiringCupboard.line("dig")
+	if SnowBank.on_footprint(at):
+		return WhiteWalk.line("dig")
 	if QuillShip.on_footprint(at):  # slice 408
 		return QuillShip.dig_refusal(at)
 	if WellRig.on_pad(well_state, at):  # slice 384
@@ -16900,25 +16909,22 @@ func sign_moon(rock: String, moon_name: String, player_id: String = "") -> Strin
 
 
 ## Flies the party at the terminal to the farm's own moon: its own booking, with the day trip's party rules
-## (book_shuttle). No window, no level and no XP; the trip ends at the 02:00 recall. "" or why not, and
-## then nothing is charged.
+## (book_shuttle). No window, no level, no fare and no XP; the trip ends at the 02:00 recall. "" or why not.
 func book_own_moon(party_ids: Array, player_id: String = "") -> String:
 	var id: String = _player(player_id)
 	var problem: String = _booking_problem(id, party_ids)
 	if problem != "":
 		return problem
 	var party: Array[String] = shuttle_party(id)
-	problem = OwnMoon.trip_problem(own_moon, lab_level(), shuttle_licensed, credits, party.size(), GameClock.elapsed_days)
+	problem = OwnMoon.trip_problem(own_moon, lab_level(), shuttle_licensed, party.size(), GameClock.elapsed_days)
 	if problem == "" and not ZoneData.is_playable(StringName(Shuttle.OWN)):
 		problem = Shuttle.text("no_hub_text") % _place_word(Shuttle.OWN)
 	if problem != "":
 		return problem
-	var total: int = OwnMoon.fare() * party.size()
-	add_credits(-total)
 	var ends_at: float = OwnMoon.trip_end(GameClock.elapsed_days)
 	_fly_party(party, Shuttle.OWN, ends_at, false)
 	post_phone(OwnMoon.line("booked") % [own_moon["name"], Shuttle.clock_text(GameClock.elapsed_days),
-		SP811.integer(party.size()), SP811.integer(total), Shuttle.clock_text(ends_at)])
+		SP811.integer(party.size()), Shuttle.clock_text(ends_at)])
 	return ""
 
 
@@ -19175,9 +19181,17 @@ func cupboard_enter(player_id: String = "") -> Dictionary:
 	return AiringCupboard.enter(self, _player(player_id))
 
 
+func white_walk_enter(player_id: String = "") -> Dictionary:
+	return WhiteWalk.enter(self, _player(player_id))
+
+
 ## The Society's rover to a standing stone (slice 565). Checked by UmbraStone on the host.
 func umbra_ride(post: int, player_id: String = "") -> Dictionary:
 	return UmbraStone.enter(self, _player(player_id), post)
+
+
+func nought_enter(player_id: String = "") -> Dictionary:
+	return NumberNought.enter(self, _player(player_id))
 
 
 # --- The Singing Cave (slice 462) ---------------------------------------------------
@@ -20499,3 +20513,11 @@ func umbra_do(what: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 
 func umbra_answer(what: int, value: float, second: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return UmbraQuests.answer(self, player_id, what, value, second)
+
+
+func umbra_match(player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.match_clocks(self, player_id)
+
+
+func umbra_now(up: bool, at: float, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return UmbraQuests.press(self, player_id, up, at)

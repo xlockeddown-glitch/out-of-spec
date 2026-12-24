@@ -100,6 +100,9 @@ func _worn() -> GameStateScript:
 	gs.chet_state.merge({ "heard": true, "guesses": { "can": 13.0 } }, true)
 	gs.hut_state.merge({ "begun": true, "scale": 0.3, "looked": true }, true)
 	_play(gs, 1, 6)
+	gs.umbra_state = UmbraCase.with_press(UmbraCase.clean(), 7, 1, false, 2.0, "guest_2")
+	gs.umbra_state.stage = "blinked"
+	gs.umbra_state.line_seconds = 21.25
 	return gs
 
 
@@ -173,10 +176,16 @@ func test_guest_has_the_hosts_farm_after_join_and_update() -> String:
 		if problem == "" and not guest.river_secret.is_empty():
 			problem = "The guest must never get the river secret (after joining)."
 		FarmCommands.guest = false
+		if guest.umbra_state.now_owner[1] != "guest_2" or not is_equal_approx(guest.umbra_state.line_seconds, 21.25):
+			problem += "Lost a stopwatch owner or camp time on join."
+		host.umbra_state.now_owner[1] = ""
+		host.umbra_state.line_seconds = 22.5
 		_play(host, 7, 5)
 		bytes = FarmSync.capture(host)
 		FarmCommands.guest = true
 		problem += FarmSync.update(bytes, guest)
+		if guest.umbra_state.now_owner[1] != "" or not is_equal_approx(guest.umbra_state.line_seconds, 22.5):
+			problem += "Lost the change to the stopwatch owner or camp time."
 		problem += _differs(host.farm_to_dict(), guest.farm_to_dict(), "after an update", true)
 		if problem == "" and host.river_secret.is_empty():
 			problem = "The host's day starts should have drawn its river secret."

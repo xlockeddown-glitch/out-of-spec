@@ -202,6 +202,8 @@ const POLAR_ZONE: StringName = &"polar_caps"
 
 ## This player asked to move the rover; the host said yes.
 var _moving: bool = false
+var _patch_pending: bool = false
+var _asking_bank: bool = false
 var _move_granted: bool = false
 ## The game day the soft-gate warning was shown on at the tunnel mouth (-1: not
 ## shown); E again that day goes in. Getting out of the rover or leaving the pad
@@ -321,6 +323,7 @@ func _ready() -> void:
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
+	$WorldView/WorldViewport/World.add_child(SnowBank.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
@@ -942,7 +945,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1227,9 +1230,16 @@ func _use_survey(job: String) -> void:
 func _second_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or not SecondCase.open(GameState):
 		return {}
-	var use: Dictionary = SecondCase.use_at(GameState.second_state, ClaimCase.foot_of(GameState, GameState.local_player_id))
+	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	var use: Dictionary = SecondCase.use_at(GameState.second_state, at)
 	if use.is_empty():
 		return {}
+	if use.who == BreakfastCase.KEEPER and GalleryQuests.pim_in_gallery(GameState):
+		# Ballast's reach overlaps the board. The captain stands farther away.
+		var ballast := SecondCase.spot(SecondCase.CLOCK_KEEPER)
+		if at.distance_to(ballast) > SecondCase.REACH_M:
+			return {}
+		use = SecondCase.use_at(GameState.second_state, ballast)
 	if use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"
 		use.verb = BreakfastCase.line("verb")
@@ -1424,6 +1434,34 @@ func _use_hill(job: String) -> void:
 			_hud.push_log(line)
 
 
+func _patch_target() -> Dictionary:
+	var spot: Dictionary = PatchQuests.wanted(GameState, GameState.local_player_id)
+	if spot.is_empty(): return {}
+	return {"at": ClaimPatch.ground(spot.at) + Vector3.UP, "verb": spot.verb, "action": &"interact", "patch": spot.job}
+
+
+func _use_patch(job: String) -> void:
+	if _moving or _patch_pending or QuestsUI.other_panel_open(get_tree()): return
+	var row: Dictionary = GameState.side_state[PatchQuests.ID]
+	if job in ["look", "sign"]:
+		_hud.push_log(PatchQuests.sign(row) if job == "sign" else PatchQuests.line("shut"))
+		return
+	if job == "gauge" or (job == "talk" and row.stage == "told"):
+		SideCardUI.open_for(self, PatchQuests.ID, PatchQuests.card.bind("gauge" if job == "gauge" else "stake"))
+		return
+	_patch_pending = true
+	var args: Array = [] if job == "enter" else [PatchQuests.ID, "open" if job == "lift" else "talk"]
+	var answer: Variant = await FarmCommands.request(&"nought_enter" if job == "enter" else &"side_step", args)
+	_patch_pending = false
+	if not is_inside_tree() or _moving: return
+	if job == "enter" and answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(NumberNought.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		for line: String in WellUI.said_by(answer).split("\n"): _hud.push_log(line)
+
+
 ## The crack or the rope, if the player on foot is near one.
 func _cupboard_target() -> Dictionary:
 	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
@@ -1446,6 +1484,30 @@ func _ask_into_cupboard(rope: bool) -> void:
 	if answer is Dictionary and answer.get("ok", false):
 		_moving = true
 		WalkAreaScene.begin(AiringCupboard.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
+
+
+func _snow_bank_target() -> Dictionary:
+	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if not me.is_finite() or me.distance_to(SnowBank.MOUTH) > WalkArea.REACH_M:
+		return {}
+	var verb: String = WhiteWalk.line("enter" if WhiteWalk.is_open(GameState) else "look")
+	return {"at": ClaimPatch.ground(SnowBank.MOUTH) + Vector3.UP, "verb": verb, "action": &"interact", "snow_bank": true}
+
+
+func _ask_into_white_walk() -> void:
+	if _asking_bank or _moving or _snow_bank_target().is_empty():
+		return
+	_asking_bank = true
+	var answer: Variant = await FarmCommands.request(&"white_walk_enter", [])
+	_asking_bank = false
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(WhiteWalk.ID, _rover.global_transform)
 		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	else:
 		_hud.push_log(WellUI.said_by(answer))
@@ -2008,6 +2070,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(target):
 			targets[player] = target
 	PetFollower.sync(_walkers, _pet_followers, targets, null, delta)
+	StormCloud.on_farm(_walkers, delta)
 	# After every node's _process (the camera moves in its own), so the label is
 	# placed with this frame's view.
 	_update_verb_prompt.call_deferred()
@@ -3123,6 +3186,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("cupboard") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_ask_into_cupboard(verb_target()["cupboard"])
+	elif event.is_action_pressed(&"interact") and verb_target().has("patch") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_patch(verb_target()["patch"])
+	elif event.is_action_pressed(&"interact") and verb_target().has("snow_bank") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_ask_into_white_walk()
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("echo", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 462: into the singing cave, and Nana Bea by the ship
 		_use_echo(str(verb_target()["echo"]))
