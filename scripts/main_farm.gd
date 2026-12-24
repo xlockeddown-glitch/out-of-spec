@@ -923,7 +923,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1632,6 +1632,24 @@ func _burrow_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or BurrowCase.reach_problem(GameState, GameState.local_player_id) != "":
 		return {}
 	return {"at": ClaimPatch.ground(BurrowCase.HATCH_AT) + Vector3.UP, "verb": BurrowCase.line("verb"), "action": &"interact", "burrow": true}
+
+
+## Slice 563: E on foot at the camp's Sun card, and from "viewed" on at the meter rack. They
+## stand 3 m apart, so the nearer one takes it.
+func _umbra_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or GameState.umbra_stage == "":
+		return {}
+	var spots: Array = [["card", UmbraMeters.card_at(), "verb_card"]]
+	if UmbraMeters.stage_index(GameState.umbra_state) >= UmbraCase.ORDER.find("viewed"):
+		spots.append(["rack", UmbraMeters.rack_at(), "verb_rack"])
+	var nearest: Dictionary = {}
+	for spot: Array in spots:
+		if UmbraMeters.reach_problem(GameState, GameState.local_player_id, spot[1]) != "":
+			continue
+		var at: Vector3 = ClaimPatch.ground(spot[1]) + Vector3.UP
+		if nearest.is_empty() or _nearer_to_me(at, nearest["at"]):
+			nearest = {"at": at, "verb": UmbraMeters.line(spot[2]), "action": &"interact", "umbra": spot[0]}
+	return nearest
 
 
 ## Only the host opens the door, so a guest starts walking once the pass is there.
@@ -2963,6 +2981,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("burrow") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 510: Burrow End
 		_ask_into_burrow_end()
+	elif event.is_action_pressed(&"interact") and verb_target().has("umbra") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 563: the Sun card and the meter rack
+		if verb_target()["umbra"] == "card":
+			UmbraMeterUI.open_for(self)
+		else:
+			UmbraStripUI.open_for(self)
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)

@@ -151,7 +151,11 @@ static func judge_width(km: float, seconds: float) -> String:
 	if not (is_finite(km) and is_finite(seconds)) or seconds <= 0.0:
 		return "near"
 	var right: float = UmbraSky.num("sky/speed_km_s") * seconds
-	return "" if absf(km - right) <= absf(right) * num("limits/width/share") + SLACK else "near"
+	var off: float = absf(km - right)
+	# Huge numbers overflow, and infinite <= infinite would say yes.
+	if not (is_finite(right) and is_finite(off)):
+		return "near"
+	return "" if off <= absf(right) * num("limits/width/share") + SLACK else "near"
 
 
 ## The pass to predict from two measured ones: the nearest other, at a tie the higher. 0 for
@@ -232,6 +236,9 @@ static func _pass_by(value: Variant, after_s: float, now: float) -> bool:
 ## Why a saved umbra_state can't be loaded, or "". `now` is the save's own clock, in farm days.
 ## Keys an older save didn't have count as clean, as filled() makes them; an unknown key is refused.
 static func problem(raw: Variant, now: float) -> String:
+	# Only an empty book can be older than day 1.
+	if not is_finite(now) or (now < 0.0 and (not raw is Dictionary or raw != clean())):
+		return UmbraMeters.line("bad_clock")
 	if not _only_from(raw, KEYS):
 		return "'umbra_state' must be a dictionary with only its own keys."
 	# A clock before the first day still loads a book with nothing under way.
