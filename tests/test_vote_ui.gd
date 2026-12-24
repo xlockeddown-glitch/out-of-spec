@@ -204,7 +204,7 @@ func test_each_ending_has_its_camp_after_a_reload() -> String:
 			var camp: GroundfallCamp = farm._groundfall_camp
 			var huts: int = camp._huts.filter(func(hut: Node3D) -> bool: return hut.visible).size()
 			var solid: int = camp._solids.keys().filter(func(body: StaticBody3D) -> bool: return body.collision_layer != 0).size()
-			if huts != VoteCase.HUTS[choice] or solid != 4 + huts + (2 if choice == "down" else 0):
+			if huts != VoteCase.HUTS[choice] or solid != 5 + huts + (2 if choice == "down" else 0):
 				return "%s: %d huts, %d solids." % [choice, huts, solid]
 			if camp._stay.visible != (choice == "stay") or camp._down.visible != (choice == "down") or camp._people["quade"].is_visible_in_tree() != (choice == "down"):
 				return "%s has its own yard." % choice
@@ -240,7 +240,7 @@ func test_huts_and_people_can_be_walked_to_and_stand_clear() -> String:
 	var problem: String = ""
 	for down: bool in [false, true]:
 		var things: Array = _things(camp, down)
-		if things.size() != (11 if down else 7):
+		if things.size() != (12 if down else 8):
 			problem = "%d solids stand with down=%s." % [things.size(), down]
 		# A walk from outside on a 0.25 m grid, over both sites and 3 m round them.
 		var area: Rect2 = GroundfallCamp.footprint().merge(GroundfallCamp.YARD).grow(3.0)

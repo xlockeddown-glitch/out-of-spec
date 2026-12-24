@@ -942,7 +942,7 @@ func verb_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
+		for target: Dictionary in [_hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A prop nearer than the spot takes E from it, as at the pump.
@@ -1404,6 +1404,26 @@ func _nana_hint() -> String:
 	return PlaceBearing.line(next["name"], me, next["at"])
 
 
+## Slice 607: Ferro, the crack, the barometer or Dov, when the hill's quest waits there.
+func _hill_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var spot: Dictionary = HillQuests.wanted(GameState, GameState.local_player_id)
+	if spot.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(spot["at"]) + Vector3.UP, "verb": spot["verb"], "action": &"interact", "hill": spot["job"]}
+
+
+func _use_hill(job: String) -> void:
+	if job == "page":
+		SideCardUI.open_for(self, HillQuests.ID, HillQuests.barometer_card)
+		return
+	var answer: Variant = await FarmCommands.request(&"side_step", [HillQuests.ID, job])
+	if is_inside_tree() and not _moving:
+		for line: String in WellUI.said_by(answer).split("\n"):  # Dov, and then Quade.
+			_hud.push_log(line)
+
+
 ## The crack or the rope, if the player on foot is near one.
 func _cupboard_target() -> Dictionary:
 	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
@@ -1610,7 +1630,7 @@ func _door_target() -> Dictionary:
 
 ## Slice 416: E on foot at the laundry pod's hatch, once Odalys has called about it.
 func _groundfall_target() -> Dictionary:
-	if not CoopWalkers.on_foot() or GroundfallUI.reach_problem() != "":
+	if not CoopWalkers.on_foot() or GroundfallUI.reach_problem() != "" or not _hill_target().is_empty():
 		return {}
 	return {"at": ClaimPatch.ground(GroundfallCase.HATCH_AT) + Vector3.UP, "verb": GroundfallUI.verb(), "action": &"interact", "groundfall": true}
 
@@ -3097,6 +3117,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("somewhere") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 473: the true address and the family's choice
 		_use_somewhere(verb_target())
+	elif event.is_action_pressed(&"interact") and verb_target().has("hill") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_hill(verb_target()["hill"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("cupboard") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_ask_into_cupboard(verb_target()["cupboard"])

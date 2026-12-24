@@ -62,6 +62,7 @@ var _table: Node3D  # From the vote's quest on (slice 418).
 var _huts: Array[Node3D] = []  # In the order they go up.
 var _stay: Node3D  # What the yard has once the ring stays up, and once it is down.
 var _down: Node3D
+var _barometer: Node3D  # Once the vote is settled.
 ## Physics frames before the first look for a rover: a farm that has just opened can't feel one yet.
 const SETTLE_FRAMES: int = 5
 var _settling: int = SETTLE_FRAMES
@@ -190,6 +191,10 @@ func _build_yard() -> void:
 	quade.rotation.y = ClaimPatch.yaw_for(FACE_VIEW_DEG)
 	_down.add_child(quade)
 	_people["quade"] = quade
+	_barometer = _group("Barometer")  # Slice 607.
+	var post: Node3D = _piece(_barometer, "CampBarometer", CampBarometer.AT, FACE_VIEW_DEG)
+	CampBarometer.dress(post)
+	_solid(_barometer, post, CampBarometer.SIZE)
 
 
 func _table_at(group: Node3D, node_name: String, at: Vector2) -> void:
@@ -325,6 +330,7 @@ func refresh() -> void:
 		_huts[i].visible = i < standing
 	_stay.visible = GameState.vote_choice == VoteCase.STAY
 	_down.visible = GameState.vote_choice == VoteCase.DOWN
+	_barometer.visible = VoteCase.stage_of(GameState) == "settled"
 	set_process(_called.visible)
 	_waiting.clear()
 	for body: StaticBody3D in _solids:

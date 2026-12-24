@@ -6,6 +6,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Hygro: GDScript = preload("res://tests/test_hygrometer_case.gd")
 const OldStd: GDScript = preload("res://tests/test_old_standards.gd")
+const Vote: GDScript = preload("res://tests/test_vote_case.gd")
 
 
 static func _done(farm: Node, id: String) -> void:
@@ -192,8 +193,21 @@ static func _before_opening(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q6", "day": 1}
 
 
+## The quest waits in the morning queue, so the calendar's quests ahead of it are done here.
+static func _before_hill(farm: Node) -> void:
+	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
+			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
+		_done(farm, id)
+	_done(farm, VoteCase.QUEST)
+	farm.groundfall_state = Vote.LANDED.duplicate(true)
+	farm.groundfall_state.day = 1
+	farm.groundfall_state.ring.told = 1
+	farm.groundfall_state.vote = {"step": 4, "quade": true, "dov": true, "choice": "stay", "who": GameState.HOST_PLAYER_ID, "day": 2, "met": 3}
+
+
 func _cases() -> Array:
 	return [
+		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
 		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
