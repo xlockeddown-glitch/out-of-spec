@@ -1,8 +1,8 @@
 class_name TadahArt
 extends RefCounted
-## Reads a modelled creature of Ta-Dah for the cute look: part name -> its mesh and the joint it
-## turns on, in meters. A missing, damaged or incomplete model gives nothing at all, so the caller
-## draws its plain body instead of half of one.
+## Reads a modelled creature or piece of Ta-Dah: part name -> its mesh and the joint it turns on, in
+## meters. A missing, damaged or incomplete model gives nothing at all, so the caller builds the whole
+## thing from simple shapes instead of showing half of it.
 
 ## Path -> part name -> {"mesh", "at"}, read once from each model. Everyone gets the same one, so it is
 ## read-only.
@@ -10,7 +10,7 @@ static var _read: Dictionary[String, Dictionary] = {}
 
 
 static func parts(path: String, needed: Array[String]) -> Dictionary:
-	if not CuteLook.enabled() or not ResourceLoader.exists(path):
+	if not ResourceLoader.exists(path):
 		return {}
 	if not _read.has(path):
 		_read[path] = _open(load(path) as PackedScene)

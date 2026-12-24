@@ -1,16 +1,16 @@
 extends RefCounted
-## Slice 505: Ta-Dah is modelled in the cute look. It keeps every solid where it was, leaves the walkways
-## flat and the finds in the open, stays within its budget, and goes back to its plain shapes one piece at
-## a time when a model is missing or lacks a part.
+## Slice 505: Ta-Dah is modelled. It keeps every solid where it was, leaves the walkways flat and the finds in
+## the open, stays within its budget, and goes back to its plain shapes one piece at a time when a model is
+## missing or lacks a part.
 
-const LOOK_FILE: String = "res://scripts/world/cute_look.gd"
 ## The most triangles each model may have, all its parts together.
 const MOST: Dictionary[String, int] = {
 	"homes": 75000, "gantry": 15000, "stall": 15000, "signs": 24000, "yard": 25000, "heap": 15000, "wall": 30000,
 	"ground": 15000, "rocks": 15000, "house": 15000}
 const MOST_MB: float = 6.0
-const MORE_TRIANGLES: int = 150000
-const MORE_SURFACES: int = 60
+## What the whole town drew when slice 597 measured it. It may cost less, never more.
+const TOWN_TRIANGLES: int = 281724
+const TOWN_SURFACES: int = 298
 ## What lies on the ground may be this high where people walk.
 const FLAT_M: float = 0.0505
 const HEAD_M: float = 1.6
@@ -19,16 +19,64 @@ const HEAD_M: float = 1.6
 const LEAN_M: Dictionary[String, float] = {"Home": 0.6, "Gantry": 0.35, "Parasol": 0.75, "Crate": 0.25, "ReturnsMountain": 0.75}
 const MARK: String = "[PLACEHOLDER] "
 const MOST_SIGNS: int = 6
-## The fewest plain shapes each piece of the town is made of when it has no model.
+## The fewest plain shapes each piece of the town is made of when it has no model, as slice 597 counted them.
 const LEAST_PLAIN: Dictionary[String, int] = {
-	"homes": 50, "gantry": 18, "stall": 25, "signs": 60, "yard": 30, "heap": 30, "wall": 150, "ground": 28, "rocks": 80, "house": 9}
+	"homes": 50, "gantry": 20, "stall": 36, "signs": 102, "yard": 32, "heap": 32, "wall": 166, "ground": 28, "rocks": 202, "house": 23}
 ## The loose pieces of the modelled floor, and the fewest that must be left.
 const LEAST_LOOSE: Dictionary[String, int] = {"Pebbles": 30, "Craterlet": 25, "Tuft": 30}
+## Everything that stops a walker in the town, measured before slice 597 took the old look out: its size (a box,
+## or the radius and height of a drum), where its middle is and how it is turned. Walls go by degrees from the
+## right. A thing that is moved on purpose is measured again and changed here.
+const SOLIDS: Dictionary[String, String] = {
+	"ground": "(130.00, 1.00, 130.00) (0.00, -0.50, 0.00) (0.00, 0.00, 0.00)", "tower": "1.70 4.00 (0.00, 2.00, 0.00) (0.00, 0.00, 0.00)",
+	"field house": "3.35 4.00 (4.60, 2.00, -13.00) (0.00, 0.00, 0.00)", "prize stall": "(3.40, 2.40, 1.40) (-13.00, 1.20, 2.40) (0.00, 0.00, 0.00)",
+	"returns mountain": "2.70 3.00 (-8.25, 1.50, 10.25) (0.00, 0.00, 0.00)", "goat pen": "2.70 3.00 (9.00, 1.50, 11.00) (0.00, 0.00, 0.00)",
+	"magenta home": "1.75 3.00 (-10.00, 1.50, -9.80) (0.00, 0.00, 0.00)", "mustard home": "1.75 3.00 (10.40, 1.50, -9.60) (0.00, 0.00, 0.00)",
+	"plum home": "1.75 3.00 (-14.00, 1.50, -4.40) (0.00, 0.00, 0.00)", "teal dome home": "1.75 3.00 (0.60, 1.50, 14.60) (0.00, 0.00, 0.00)",
+	"teal tall home": "1.75 3.00 (-2.60, 1.50, -13.60) (0.00, 0.00, 0.00)", "parasol 1": "0.70 2.00 (-14.60, 1.00, -0.90) (0.00, 0.00, 0.00)",
+	"parasol 2": "0.70 2.00 (-2.60, 1.00, 12.60) (0.00, 0.00, 0.00)", "parasol 3": "0.70 2.00 (5.00, 1.00, 13.00) (0.00, 0.00, 0.00)",
+	"crate 1": "0.42 1.40 (-10.00, 0.70, 5.30) (0.00, 0.00, 0.00)", "crate 2": "0.42 1.40 (12.00, 0.70, 8.40) (0.00, 0.00, 0.00)",
+	"crate 3": "0.42 1.40 (7.40, 0.70, -9.40) (0.00, 0.00, 0.00)", "crate 4": "0.48 1.40 (-10.60, 0.70, 4.60) (0.00, 0.00, 0.00)",
+	"crate 5": "0.48 1.40 (-13.60, 0.70, 6.60) (0.00, 0.00, 0.00)", "crate 6": "0.48 1.40 (1.00, 0.70, -11.60) (0.00, 0.00, 0.00)",
+	"crate 7": "0.60 1.40 (12.60, 0.70, 1.00) (0.00, 0.00, 0.00)", "crag 1": "1.23 3.00 (-2.00, 1.50, 21.50) (0.00, 0.00, 0.00)",
+	"crag 2": "1.33 3.00 (-10.50, 1.50, -24.50) (0.00, 0.00, 0.00)", "crag 3": "1.42 3.00 (25.50, 1.50, 12.50) (0.00, 0.00, 0.00)",
+	"crag 4": "1.52 3.00 (22.00, 1.50, -17.50) (0.00, 0.00, 0.00)", "crag 5": "1.62 3.00 (-27.00, 1.50, -3.00) (0.00, 0.00, 0.00)",
+	"crag 6": "1.62 3.00 (13.80, 1.50, -24.50) (0.00, 0.00, 0.00)", "crag 7": "1.71 3.00 (-13.50, 1.50, 21.50) (0.00, 0.00, 0.00)",
+	"crag 8": "1.71 3.00 (-26.50, 1.50, 12.00) (0.00, 0.00, 0.00)", "crag 9": "1.80 3.00 (-20.50, 1.50, -19.00) (0.00, 0.00, 0.00)",
+	"crag 10": "1.80 3.00 (14.00, 1.50, 25.50) (0.00, 0.00, 0.00)", "wall at 12": "(0.80, 3.00, 1.95) (17.61, 1.50, -3.74) (0.00, 0.21, 0.00)",
+	"wall at 18": "(0.80, 3.00, 1.95) (17.12, 1.50, -5.56) (0.00, 0.31, 0.00)", "wall at 24": "(0.80, 3.00, 1.95) (16.44, 1.50, -7.32) (0.00, 0.42, 0.00)",
+	"wall at 30": "(0.80, 3.00, 1.95) (15.59, 1.50, -9.00) (0.00, 0.52, 0.00)", "wall at 36": "(0.80, 3.00, 1.95) (14.56, 1.50, -10.58) (0.00, 0.63, 0.00)",
+	"wall at 42": "(0.80, 3.00, 1.95) (13.38, 1.50, -12.04) (0.00, 0.73, 0.00)", "wall at 48": "(0.80, 3.00, 1.95) (12.04, 1.50, -13.38) (0.00, 0.84, 0.00)",
+	"wall at 54": "(0.80, 3.00, 1.95) (10.58, 1.50, -14.56) (0.00, 0.94, 0.00)", "wall at 60": "(0.80, 3.00, 1.95) (9.00, 1.50, -15.59) (0.00, 1.05, 0.00)",
+	"wall at 66": "(0.80, 3.00, 1.95) (7.32, 1.50, -16.44) (0.00, 1.15, 0.00)", "wall at 72": "(0.80, 3.00, 1.95) (5.56, 1.50, -17.12) (0.00, 1.26, 0.00)",
+	"wall at 78": "(0.80, 3.00, 1.95) (3.74, 1.50, -17.61) (0.00, 1.36, 0.00)", "wall at 84": "(0.80, 3.00, 1.95) (1.88, 1.50, -17.90) (0.00, 1.47, 0.00)",
+	"wall at 90": "(0.80, 3.00, 1.95) (0.00, 1.50, -18.00) (0.00, 1.57, 0.00)", "wall at 96": "(0.80, 3.00, 1.95) (-1.88, 1.50, -17.90) (0.00, 1.68, 0.00)",
+	"wall at 102": "(0.80, 3.00, 1.95) (-3.74, 1.50, -17.61) (0.00, 1.78, 0.00)", "wall at 126": "(0.80, 3.00, 1.95) (-10.58, 1.50, -14.56) (0.00, 2.20, 0.00)",
+	"wall at 132": "(0.80, 3.00, 1.95) (-12.04, 1.50, -13.38) (0.00, 2.30, 0.00)", "wall at 138": "(0.80, 3.00, 1.95) (-13.38, 1.50, -12.04) (0.00, 2.41, 0.00)",
+	"wall at 144": "(0.80, 3.00, 1.95) (-14.56, 1.50, -10.58) (0.00, 2.51, 0.00)", "wall at 150": "(0.80, 3.00, 1.95) (-15.59, 1.50, -9.00) (0.00, 2.62, 0.00)",
+	"wall at 156": "(0.80, 3.00, 1.95) (-16.44, 1.50, -7.32) (0.00, 2.72, 0.00)", "wall at 162": "(0.80, 3.00, 1.95) (-17.12, 1.50, -5.56) (0.00, 2.83, 0.00)",
+	"wall at 168": "(0.80, 3.00, 1.95) (-17.61, 1.50, -3.74) (0.00, 2.93, 0.00)", "wall at 174": "(0.80, 3.00, 1.95) (-17.90, 1.50, -1.88) (0.00, 3.04, 0.00)",
+	"wall at 180": "(0.80, 3.00, 1.95) (-18.00, 1.50, 0.00) (0.00, 3.14, 0.00)", "wall at 186": "(0.80, 3.00, 1.95) (-17.90, 1.50, 1.88) (0.00, 3.25, 0.00)",
+	"wall at 192": "(0.80, 3.00, 1.95) (-17.61, 1.50, 3.74) (0.00, 3.35, 0.00)", "wall at 198": "(0.80, 3.00, 1.95) (-17.12, 1.50, 5.56) (0.00, 3.46, 0.00)",
+	"wall at 204": "(0.80, 3.00, 1.95) (-16.44, 1.50, 7.32) (0.00, 3.56, 0.00)", "wall at 210": "(0.80, 3.00, 1.95) (-15.59, 1.50, 9.00) (0.00, 3.67, 0.00)",
+	"wall at 216": "(0.80, 3.00, 1.95) (-14.56, 1.50, 10.58) (0.00, 3.77, 0.00)", "wall at 222": "(0.80, 3.00, 1.95) (-13.38, 1.50, 12.04) (0.00, 3.87, 0.00)",
+	"wall at 228": "(0.80, 3.00, 1.95) (-12.04, 1.50, 13.38) (0.00, 3.98, 0.00)", "wall at 234": "(0.80, 3.00, 1.95) (-10.58, 1.50, 14.56) (0.00, 4.08, 0.00)",
+	"wall at 240": "(0.80, 3.00, 1.95) (-9.00, 1.50, 15.59) (0.00, 4.19, 0.00)", "wall at 246": "(0.80, 3.00, 1.95) (-7.32, 1.50, 16.44) (0.00, 4.29, 0.00)",
+	"wall at 252": "(0.80, 3.00, 1.95) (-5.56, 1.50, 17.12) (0.00, 4.40, 0.00)", "wall at 258": "(0.80, 3.00, 1.95) (-3.74, 1.50, 17.61) (0.00, 4.50, 0.00)",
+	"wall at 264": "(0.80, 3.00, 1.95) (-1.88, 1.50, 17.90) (0.00, 4.61, 0.00)", "wall at 270": "(0.80, 3.00, 1.95) (0.00, 1.50, 18.00) (0.00, 4.71, 0.00)",
+	"wall at 276": "(0.80, 3.00, 1.95) (1.88, 1.50, 17.90) (0.00, 4.82, 0.00)", "wall at 282": "(0.80, 3.00, 1.95) (3.74, 1.50, 17.61) (0.00, 4.92, 0.00)",
+	"wall at 288": "(0.80, 3.00, 1.95) (5.56, 1.50, 17.12) (0.00, 5.03, 0.00)", "wall at 294": "(0.80, 3.00, 1.95) (7.32, 1.50, 16.44) (0.00, 5.13, 0.00)",
+	"wall at 300": "(0.80, 3.00, 1.95) (9.00, 1.50, 15.59) (0.00, 5.24, 0.00)", "wall at 306": "(0.80, 3.00, 1.95) (10.58, 1.50, 14.56) (0.00, 5.34, 0.00)",
+	"wall at 312": "(0.80, 3.00, 1.95) (12.04, 1.50, 13.38) (0.00, 5.45, 0.00)", "wall at 318": "(0.80, 3.00, 1.95) (13.38, 1.50, 12.04) (0.00, 5.55, 0.00)",
+	"wall at 324": "(0.80, 3.00, 1.95) (14.56, 1.50, 10.58) (0.00, 5.65, 0.00)", "wall at 330": "(0.80, 3.00, 1.95) (15.59, 1.50, 9.00) (0.00, 5.76, 0.00)",
+	"wall at 336": "(0.80, 3.00, 1.95) (16.44, 1.50, 7.32) (0.00, 5.86, 0.00)", "wall at 342": "(0.80, 3.00, 1.95) (17.12, 1.50, 5.56) (0.00, 5.97, 0.00)",
+	"wall at 348": "(0.80, 3.00, 1.95) (17.61, 1.50, 3.74) (0.00, 6.07, 0.00)",
+}
+## A place where no model is.
+const NO_MODELS: String = "res://assets/voxels_cute/nobody_%s.glb"
 
 
 func test_the_models_are_whole_and_within_budget() -> String:
-	if not CuteLook.enabled():
-		return ""
 	var megabytes: float = 0.0
 	for title: String in HullabalooTown.MODELS:
 		var found: Dictionary = HullabalooTown.model(title)
@@ -46,7 +94,7 @@ func test_the_models_are_whole_and_within_budget() -> String:
 	return "" if megabytes <= MOST_MB else "The models weigh %.1f MB." % megabytes
 
 
-## The cute look shows the models, and the plain look none of them.
+## The town shows every part of every model.
 func test_the_town_shows_the_models() -> String:
 	var town: HullabalooTown = _town()
 	var shown: Dictionary[Mesh, bool] = {}
@@ -54,16 +102,11 @@ func test_the_town_shows_the_models() -> String:
 		if _mesh(piece) != null:
 			shown[_mesh(piece)] = true
 	var why: String = ""
-	if not CuteLook.enabled():
-		for mesh: Mesh in shown:
-			if mesh.resource_path.contains("tadah_"):
-				why = "The plain look shows %s." % mesh.resource_path
-	else:
-		for title: String in HullabalooTown.MODELS:
-			var found: Dictionary = HullabalooTown.model(title)
-			for part: String in HullabalooTown.MODELS[title]:
-				if why == "" and (found.is_empty() or not shown.has(found[part]["mesh"])):
-					why = "The town does not show %s of %s." % [part, title]
+	for title: String in HullabalooTown.MODELS:
+		var found: Dictionary = HullabalooTown.model(title)
+		for part: String in HullabalooTown.MODELS[title]:
+			if why == "" and (found.is_empty() or not shown.has(found[part]["mesh"])):
+				why = "The town does not show %s of %s." % [part, title]
 	for kept: String in ["Road", "Gantry/Horn", "Mars", "Ground", "TownFloor"]:
 		if town.get_node_or_null(kept) == null:
 			why = "%s is gone." % kept
@@ -71,21 +114,19 @@ func test_the_town_shows_the_models() -> String:
 	return why
 
 
-## Both looks have the same solids, and the cute town costs little more than the plain one.
-func test_both_looks_have_the_same_solids() -> String:
-	var plain: Array = _in_look(0, func() -> Array: return _solids_and_cost())
-	var cute: Array = _in_look(1, func() -> Array: return _solids_and_cost())
-	if plain[0].size() < 30 or plain[0] != cute[0]:
-		return "The cute town has %d solids and the plain one %d, or some of them moved." % [cute[0].size(), plain[0].size()]
-	if cute[1] > plain[1] + MORE_TRIANGLES or cute[2] > plain[2] + MORE_SURFACES:
-		return "The cute town draws %d triangles in %d surfaces, and the plain one %d in %d." % [cute[1], cute[2], plain[1], plain[2]]
+## Every solid stands where it was measured, there are no others, and the town costs no more than it did.
+func test_the_solids_and_the_cost_are_as_measured() -> String:
+	var now: Array = _solids_and_cost()
+	var why: String = _solids_amiss(now[0])
+	if why != "":
+		return why
+	if now[1] > TOWN_TRIANGLES or now[2] > TOWN_SURFACES:
+		return "The town draws %d triangles in %d surfaces, more than %d in %d." % [now[1], now[2], TOWN_TRIANGLES, TOWN_SURFACES]
 	return ""
 
 
 ## Every model alone can be lost: its piece of the town goes back to plain shapes, and the rest stay.
 func test_a_bad_model_leaves_the_plain_shapes() -> String:
-	if not CuteLook.enabled():
-		return ""
 	var whole: Array = _solids_and_cost()
 	var why: String = ""
 	for title: String in HullabalooTown.MODELS:
@@ -104,15 +145,13 @@ func test_a_bad_model_leaves_the_plain_shapes() -> String:
 			pieces += 1
 			if _mesh(piece) in had:
 				why = "Without its %s, %s should not be shown at all." % [part, title]
-		if _solids(town) != whole[0] or pieces < 100:
-			why = "Without %s the town should keep its solids and its shapes." % title
+		var amiss: String = _solids_amiss(_solids(town))
+		if amiss != "" or pieces < 100:
+			why = "Without %s the town should keep its solids and its shapes. %s" % [title, amiss]
 		town.get_parent().free()
 		TadahArt._read[path] = found
-	var before: String = HullabalooTown.model_path
-	HullabalooTown.model_path = "res://assets/voxels_cute/nobody_%s.glb"
-	var bare: Array = _solids_and_cost()
-	HullabalooTown.model_path = before
-	if why == "" and (bare[0] != whole[0] or bare[2] < whole[2]):
+	var bare: Array = _without_models(_solids_and_cost)
+	if why == "" and (_solids_amiss(bare[0]) != "" or bare[2] < whole[2]):
 		why = "With no model at all the town should be built from plain shapes."
 	return why
 
@@ -121,15 +160,8 @@ func test_a_bad_model_leaves_the_plain_shapes() -> String:
 ## nobody else's. The house has none of its own: the field house is always built from plain shapes and the
 ## model only goes round it, so there it is asked that the shapes stay and the model does not.
 func test_each_piece_goes_back_to_its_own_plain_shapes() -> String:
-	return _in_look(1, func() -> Array: return [_each_piece_alone()])[0]
-
-
-func _each_piece_alone() -> String:
 	var whole: Dictionary = _plain_shapes()
-	var before: String = HullabalooTown.model_path
-	HullabalooTown.model_path = "res://assets/voxels_cute/nobody_%s.glb"
-	var bare: Dictionary = _plain_shapes()
-	HullabalooTown.model_path = before
+	var bare: Dictionary = _without_models(_plain_shapes)
 	for title: String in HullabalooTown.MODELS:
 		if bare[title].size() < LEAST_PLAIN[title]:
 			return "Without models %s is only %d plain shapes." % [title, bare[title].size()]
@@ -153,10 +185,20 @@ func _each_piece_alone() -> String:
 	return ""
 
 
+## A town that lost all its models keeps the rules of the whole one: flat walkways, things inside their solids,
+## finds in the open, and flags that follow the edition.
+func test_a_town_without_models_keeps_the_rules() -> String:
+	return _without_models(func() -> String:
+		for rule: Callable in [test_the_walkways_are_flat, test_things_stay_in_their_solids, test_the_finds_lie_in_the_open,
+				_what_hides_a_find.bind(["Parasol", "Stall", "Home", "Billboard", "TownSign", "Crate", "Footnotes"]), _flags_amiss]:
+			var why: String = rule.call()
+			if why != "":
+				return "Without models: %s" % why
+		return "")
+
+
 ## Everyone gets the same models, so nobody may change them.
 func test_the_models_cannot_be_changed() -> String:
-	if not CuteLook.enabled():
-		return ""
 	for title: String in HullabalooTown.MODELS:
 		var found: Dictionary = HullabalooTown.model(title)
 		if not found.is_read_only():
@@ -170,10 +212,6 @@ func test_the_models_cannot_be_changed() -> String:
 ## No pebble, small crater or tuft touches the pad, a place, a person or what they read, a find, or the road
 ## as far as BIG LOUD walks. Every corner of every one is measured.
 func test_loose_pieces_keep_clear() -> String:
-	return _in_look(1, func() -> Array: return [_loose_pieces()])[0]
-
-
-func _loose_pieces() -> String:
 	var kept: Dictionary[String, Vector3] = {}  # right, away, and how far round it must be clear
 	var ring := func(title: String, at: Vector2, radius: float) -> void: kept[title] = Vector3(at.x, at.y, radius)
 	# The hub's own list: people, signs, places and where the arrivals stand. It is in the scene's directions.
@@ -288,6 +326,10 @@ func test_the_finds_lie_in_the_open() -> String:
 
 ## Nor may anything else in the town: pebbles, parasols, the stall, houses, crates, signs, flags or lamps.
 func test_nothing_in_town_hides_a_find() -> String:
+	return _what_hides_a_find(["Parasol", "Stall", "Home", "Billboard", "TownSign", "Crate", "Footnotes", "Pebbles", "WallSign"])
+
+
+func _what_hides_a_find(must: Array) -> String:
 	var town: HullabalooTown = _town()
 	var heap: Node3D = town.get_node(^"ReturnsMountain")
 	var to_camera := Vector3(0.0, sin(deg_to_rad(35.0)), cos(deg_to_rad(35.0))) * 24.0
@@ -312,7 +354,7 @@ func test_nothing_in_town_hides_a_find() -> String:
 					if why == "" and Geometry3D.segment_intersects_triangle(from, from + to_camera, points[j], points[j + 1], points[j + 2]) != null:
 						why = "%s hides find %d." % [town.get_path_to(piece), i + 1]
 	town.get_parent().free()
-	for title: String in ["Parasol", "Stall", "Home", "Billboard", "TownSign", "Crate", "Footnotes"] + (["Pebbles", "WallSign"] if CuteLook.enabled() else []):
+	for title: String in must:
 		if why == "" and not seen.has(title):
 			why = "%s was not measured." % title
 	return why
@@ -321,16 +363,22 @@ func test_nothing_in_town_hides_a_find() -> String:
 ## The flags follow the edition the player printed, all of them.
 func test_the_flags_follow_the_edition() -> String:
 	var town: HullabalooTown = _town()
+	var why: String = ""
+	for i: int in 4:
+		var flag := town.get_node_or_null("Flags%d" % i) as MeshInstance3D
+		if flag == null or flag.mesh.get_faces().size() < 30:
+			why = "The flags of color %d are missing." % i
+		elif not flag in town.window._banners:
+			why = "The edition does not know the flags of color %d." % i
+	town.get_parent().free()
+	return why if why != "" else _flags_amiss()
+
+
+func _flags_amiss() -> String:
+	var town: HullabalooTown = _town()
 	var before: Array[Color] = []
 	var why: String = ""
 	var flags: Array[Node] = []
-	for i: int in 4:
-		if CuteLook.enabled():
-			var flag := town.get_node_or_null("Flags%d" % i) as MeshInstance3D
-			if flag == null or flag.mesh.get_faces().size() < 30:
-				why = "The flags of color %d are missing." % i
-			elif not flag in town.window._banners:
-				why = "The edition does not know the flags of color %d." % i
 	flags.assign(town.window._banners)
 	for flag: MeshInstance3D in flags:
 		before.append((flag.material_override as StandardMaterial3D).albedo_color)
@@ -380,7 +428,7 @@ func test_the_small_signs() -> String:
 				why = "'%s' does not fit its board." % line
 		shown += 1
 	town.get_parent().free()
-	if why == "" and shown != (said.size() if CuteLook.enabled() else 0):
+	if why == "" and shown != said.size():
 		why = "%d small signs are up." % shown
 	return why
 
@@ -392,13 +440,27 @@ func _town() -> HullabalooTown:
 	return HullabalooTown.build(Node3D.new())
 
 
-func _in_look(cute: int, work: Callable) -> Array:
-	var look: GDScript = load(LOOK_FILE) as GDScript
-	var was: int = look.get(&"_forced")
-	look.set(&"_forced", cute)
-	var answer: Array = work.call()
-	look.set(&"_forced", was)
+## What `work` answers while the town finds none of its models.
+func _without_models(work: Callable) -> Variant:
+	var before: String = HullabalooTown.model_path
+	HullabalooTown.model_path = NO_MODELS
+	var answer: Variant = work.call()
+	HullabalooTown.model_path = before
 	return answer
+
+
+## What differs between `now` and SOLIDS, by name, or "" when nothing does.
+func _solids_amiss(now: Array[String]) -> String:
+	var rest: Array[String] = now.duplicate()
+	var gone: Array[String] = []
+	for title: String in SOLIDS:
+		if SOLIDS[title] in rest:
+			rest.erase(SOLIDS[title])
+		else:
+			gone.append(title)
+	if gone.is_empty() and rest.is_empty():
+		return ""
+	return "Not where it was measured: %s. Not on the list: %s." % [", ".join(gone), "; ".join(rest)]
 
 
 ## [the solids, triangles, surfaces] of a whole town.
@@ -455,15 +517,15 @@ func _plain_shapes() -> Dictionary:
 func _solids(town: HullabalooTown) -> Array[String]:
 	var all: Array[String] = []
 	for hull: CollisionShape3D in town.find_children("*", "CollisionShape3D", true, false):
-		var body := hull.get_parent() as Node3D
-		if body.get_parent() is Footnotes:
+		var body := hull.get_parent() as StaticBody3D
+		if body.get_parent() is Footnotes or hull.disabled or body.collision_layer & 1 == 0:
 			continue
 		var size: String = ""
 		if hull.shape is CylinderShape3D:
 			size = "%.2f %.2f" % [(hull.shape as CylinderShape3D).radius, (hull.shape as CylinderShape3D).height]
 		elif hull.shape is BoxShape3D:
 			size = "%.2v" % (hull.shape as BoxShape3D).size
-		all.append("%s %.2v %.2v" % [size, body.position, body.rotation])
+		all.append(("%s %.2v %.2v" % [size, body.position, body.rotation]).replace("-0.00", "0.00"))
 	all.sort()
 	return all
 
