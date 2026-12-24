@@ -45,7 +45,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 197
+const PROTOCOL: int = 198
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 

@@ -368,7 +368,7 @@ func _in_the_house() -> String:
 		farm.free()
 		# Dawn letter and lamp.
 		GameState.burrow_end_state = { "stage": "none", "day": 0, "hatched": [CURLY], "sold": 0, "probes": [{}, {}, {}],
-			"records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0, "rogue_mornings": 0, "sign": 0 }
+			"records": {}, "bays": {}, "homes": {}, "rounds": {}, "order": {}, "signed": 0, "rogue_mornings": 0, "sign": 0, "last": 0 }
 		GameState.lab_xp = GameState.xp_for_level(20)
 		BurrowCase.dawn(GameState, 10)
 		BurrowCase.dawn(GameState, 11)

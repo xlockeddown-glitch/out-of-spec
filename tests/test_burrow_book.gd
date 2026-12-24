@@ -244,6 +244,7 @@ func test_four_seven_eight_ten_and_eleven_keys_load_and_mend() -> String:
 			var state: Dictionary = _counted() if keys >= 10 else _book()
 			state.erase("rogue_mornings")
 			state.erase("sign")
+			state.erase("last")
 			if keys == 11:
 				state["signed"] = 18  # A clock behind it.
 			else:
