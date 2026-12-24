@@ -295,6 +295,11 @@ func test_the_cars_lamp_is_out_until_the_top_on_every_screen() -> String:
 					var lamps: Array[Node] = scene._elevator.car.find_children("Lamp*", "OmniLight3D", false, false)
 					if lamps.is_empty() or lamps.any(func(lamp: Node) -> bool: return (lamp as OmniLight3D).visible != row[1]):
 						return "At %s the lamps of %s should be %s (guest %s)." % [row[0], room, row[1], guest]
+					# Only the car itself goes dark. The lobby keeps its own light.
+					var lit: bool = row[1] or room != CAR
+					var energy: float = (scene.get_node("Sky") as WorldEnvironment).environment.ambient_light_energy
+					if lit == (energy < WalkAreaScene.LAMPS_OUT_ENERGY + 0.05) or lit != (scene._torch.omni_range == WalkAreaState.LIT_TORCH_M):
+						return "At %s the light of %s is %s with a lamp of %s m (guest %s)." % [row[0], room, energy, scene._torch.omni_range, guest]
 			FarmCommands.guest = false
 			return "")
 		FarmCommands.guest = false

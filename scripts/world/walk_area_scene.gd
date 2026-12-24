@@ -11,6 +11,8 @@ extends Node3D
 const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
 const TOAST_SECONDS: float = 3.0
+## The car's light with its lamps out. [PLACEHOLDER]
+const LAMPS_OUT_ENERGY: float = 0.2
 ## A hazard hint is a longer read, so it stays up by its length [PLACEHOLDER], as in the moon hubs.
 const TIP_SECONDS_PER_CHAR: float = 0.04
 ## Vent visit rewards and map unlock [PLACEHOLDER].
@@ -145,6 +147,7 @@ var _log_left: float = 0.0
 var _mats: Dictionary = {}
 var _env: Environment
 var _cell: Vector2i = Vector2i(-1, -1)
+var _lamps_out: bool = false
 var _levels_seen: Array[int] = []
 ## Hazard kinds met here whose first-contact hint (HazardHints) waits for the toast line to be free.
 var _tips_due: Array[StringName] = []
@@ -299,7 +302,7 @@ func _process(delta: float) -> void:
 	if _elevator == null or not _leaving:
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, walker.model.speed_mps)
 	_show_friends(delta)
-	_torch.omni_range = state.light_reach_m(area.world_to_cell(walker.global_position))
+	_torch.omni_range = WalkAreaState.DARK_TORCH_M if _lamps_out else state.light_reach_m(area.world_to_cell(walker.global_position))
 	if _log_left > 0.0:
 		_log_left -= delta
 		if _log_left <= 0.0:
@@ -1018,12 +1021,18 @@ func _on_plate(plate_id: String) -> void:
 ## Per tick: when the walker moves to a new cell, light, level and plates follow.
 func track_cell() -> void:
 	var cell: Vector2i = area.world_to_cell(walker.global_position)
-	if cell == _cell:
+	# Slice 537: with Merritt's lamps out the car is dark round the walker's own lamp.
+	var lamps_out: bool = area.id == ElevatorRooms.CAR_ID and GameState.elevator_state.stage == "counted"
+	if cell == _cell and lamps_out == _lamps_out:
 		return
 	_cell = cell
-	var reach: float = state.light_reach_at(cell)
-	_torch.omni_range = reach
+	_lamps_out = lamps_out
+	_torch.omni_range = WalkAreaState.DARK_TORCH_M if lamps_out else state.light_reach_at(cell)
 	_env.ambient_light_energy = 0.35 if area.is_dark_cell(cell) or area.has_hazard("dark") else 0.8
+	if area.id == ElevatorRooms.CAR_ID:
+		# The cute look draws with its own copy of the environment, so ask for the one in use.
+		var drawn: Environment = (get_node("Sky") as WorldEnvironment).environment
+		drawn.ambient_light_energy = LAMPS_OUT_ENERGY if lamps_out else float(area.look["ambient_energy"])
 	var level: int = area.level_of(cell)
 	if level >= 0 and not level in _levels_seen:
 		_levels_seen.append(level)
