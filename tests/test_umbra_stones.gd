@@ -11,9 +11,9 @@ const PadTest: GDScript = preload("res://tests/test_burrow_bed_ui.gd")
 const DAY_S: float = GameClock.DEFAULT_SECONDS_PER_DAY
 const NOON: float = Meters.NOON
 
-var _meters := Meters.new()
-var _pages := Pages.new()
-var _world := ClaimWorld.new()
+var _meters: RefCounted = Meters.new()
+var _pages: RefCounted = Pages.new()
+var _world: RefCounted = ClaimWorld.new()
 
 
 func _tree() -> SceneTree:
@@ -75,6 +75,15 @@ func test_areas_doors_reach_and_no_fighting_targets() -> String:
 	return ""
 
 
+## "" when the ride is refused with that very line and no way is opened.
+func _refused(post: int, said: String, who: String = "") -> String:
+	var ways: Dictionary = CoopWalkers._side_passes.duplicate(true)
+	var answer: Dictionary = GameState.umbra_ride(post, who)
+	if said == "" or answer.ok or answer.line != said or CoopWalkers._side_passes != ways:
+		return " Ride %d wanted '%s', got %s." % [post, said, answer]
+	return ""
+
+
 func test_ride_refusals_and_running_farm_camp() -> String:
 	var saved: Dictionary = _world._saved()
 	var farm: Node = await _world._open_farm()
@@ -91,11 +100,11 @@ func test_ride_refusals_and_running_farm_camp() -> String:
 	cap.height = 1.6
 	ask.shape = cap
 	ask.transform.origin = ClaimPatch.ground(spot) + Vector3.UP * 0.9
-	if not farm.get_world_3d().direct_space_state.intersect_shape(ask).is_empty():
+	if not farm._rover.get_world_3d().direct_space_state.intersect_shape(ask).is_empty():
 		why = "Rover stand spot is not free for the player's capsule."
 	await _world._stand(spot)
 	var before_rover: Variant = farm._rover.global_transform
-	if farm.umbra_ride(UmbraSky.EAST).ok or farm.umbra_ride(UmbraSky.EAST).line != UmbraStone.line("shut"):
+	if _refused(UmbraSky.EAST, UmbraStone.line("shut")) != "":
 		why += " Ride should be shut before 'blinked'."
 	state["stage"] = "blinked"
 	GameState.umbra_state = state
@@ -105,36 +114,47 @@ func test_ride_refusals_and_running_farm_camp() -> String:
 	await _world._stand(UmbraMeters.rack_at())
 	if farm._umbra_target().get("umbra", "") != "rack":
 		why += " Rover must not steal prompt from rack."
+	# Nor from the Sun card, the board, or anybody who stands in the camp.
+	for i: int in 30:
+		await _tree().physics_frame  # The camp's people come in once their ground is clear.
+	await _frames(2)
+	var others: Array = [["card", UmbraMeters.card_at()], [UmbraQuests.BOARD, UmbraQuests.spot(UmbraQuests.BOARD)]]
+	for i: int in farm._society.people.size():
+		if farm._society.people[i].visible:
+			others.append([i, UmbraQuests.spot(i)])
+	if others.size() < 3:
+		why += " Nobody is in the camp to test (%d)." % farm._society.people.size()
+	for other: Array in others:
+		await _world._stand(other[1])
+		if str(farm._umbra_target().get("umbra", "")) == "rover":
+			why += " Rover steals the prompt from %s." % other[0]
 	await _world._stand(spot)
 	var who: String = GameState.local_player_id
 	GameState.robots["test_bot"] = {}
 	for bad_who: String in [GameState.MANAGER_ID, "absent", "test_bot"]:
-		if GameState.umbra_ride(UmbraSky.EAST, bad_who).ok:
-			why += " Allowed bad player %s." % bad_who
+		why += _refused(UmbraSky.EAST, UmbraMeters.line("players_only"), bad_who)
 	GameState.robots.erase("test_bot")
-	if GameState.umbra_ride(0).ok or GameState.umbra_ride(4).ok:
-		why += " Allowed bad post."
+	for bad_post: int in [-1, UmbraSky.CAMP, UmbraSky.POSTS]:
+		why += _refused(bad_post, UmbraStone.line("bad_stone"))
 	await _world._stand(spot + Vector2(3.5, 0.0))
-	if GameState.umbra_ride(UmbraSky.EAST).ok:
-		why += " Allowed ride from too far."
+	why += _refused(UmbraSky.EAST, UmbraMeters.line("too_far"))
 	CoopWalkers.out.erase(who)
-	if GameState.umbra_ride(UmbraSky.EAST).ok:
-		why += " Allowed ride while in rover."
+	why += _refused(UmbraSky.EAST, UmbraMeters.line("on_foot"))
 	await _world._stand(spot)
 	CoopWalkers.enter_area(who, AiringCupboard.ID)
-	if GameState.umbra_ride(UmbraSky.EAST).ok:
-		why += " Allowed ride while in a room."
+	why += _refused(UmbraSky.EAST, UmbraMeters.line("on_foot"))
 	CoopWalkers.leave_area(who)
 	await _world._stand(spot)
 	FarmCommands.guest = true
-	if GameState.umbra_ride(UmbraSky.EAST).ok:
-		why += " Guest machine must not decide."
+	why += _refused(UmbraSky.EAST, UmbraMeters.line("not_host"))
 	FarmCommands.guest = false
 	for post: int in UmbraStone.ID:
-		if not GameState.umbra_ride(post).ok:
-			why += " Refused valid ride to %d." % post
+		var answer: Dictionary = GameState.umbra_ride(post)
+		if not answer.ok:
+			why += " Refused valid ride to %d: %s" % [post, answer]
 		CoopWalkers.enter_area(who, UmbraStone.id_of(post))
 		CoopWalkers.leave_area(who)
+		await _world._stand(spot)
 	if farm._rover.global_transform != before_rover:
 		why += " Farm rover moved."
 	_world._end_farm(farm)
@@ -160,8 +180,17 @@ func test_at_card_and_light_continuity() -> String:
 				var lost: float = UmbraSky.loss((card["at"] as Vector2).length())
 				if absf(lost - (1.0 - s)) > 1e-6:
 					return "Loss mismatch at post %d: %.6f vs %.6f." % [post, lost, 1.0 - s]
-		if UmbraPass.at_card(days) != UmbraPass.at_card(days, UmbraSky.CAMP):
-			return "Default at_card changed for camp."
+		# The camp's card by slice 562's own sum.
+		var window: int = UmbraPass._window(days)
+		var before := Vector2(-UmbraSky.num("sky/speed_km_s") * UmbraPass._seconds_from(window, days), UmbraSky.middle_km(UmbraSky.pass_of(window)))
+		if UmbraPass.share(days) < 1.0 and UmbraPass.at_card(days)["at"] != before:
+			return "The camp's card moved: %s, not %s." % [UmbraPass.at_card(days)["at"], before]
+	# At the camp's middle of pass 1 (8.5 km south) Phobos is still coming in from the right at the East
+	# Stone, 24 km on; north is down on the card, so from the North Stone it stands high, from the South low.
+	for row: Array in [[UmbraSky.CAMP, Vector2(0, -8.5)], [UmbraSky.EAST, Vector2(24, -8.5)], [UmbraSky.NORTH, Vector2(0, -18.5)], [UmbraSky.SOUTH, Vector2(0, 1.5)]]:
+		var at: Vector2 = UmbraPass.at_card(mid, row[0])["at"]
+		if at.distance_to(row[1]) > 0.01:
+			return "Post %d's card has Phobos at %s, not %s." % [row[0], at, row[1]]
 	# Ground and ridge light continuity at 60 fps during a pass.
 	var held_days: float = GameClock.elapsed_days
 	var dt: float = 1.0 / 60.0
@@ -196,6 +225,20 @@ func test_meters_at_stones_and_strips_for_all_posts() -> String:
 		farm.umbra_state = state
 		if UmbraMeters.place_of(farm.umbra_state, UmbraSky.EAST).is_finite() or farm.umbra_set(UmbraSky.EAST, true).ok:
 			return "B must not be at rack from 'blinked' on."
+		# Put out at the rack before the change (or in an older save): it is on the stone's shelf now.
+		farm.umbra_state["out"] = 1 << UmbraSky.EAST
+		farm.umbra_state["since"] = GameClock.elapsed_days - 0.01
+		var east: String = UmbraStone.id_of(UmbraSky.EAST)
+		var at_shelf: Vector3 = WalkArea.get_area(east).cell_to_world(UmbraStone.SHELF)
+		walkers.enter_area(who, east, [at_shelf.x + 3.5, 0.0, at_shelf.z, 0.0, 0.0])
+		if farm.umbra_set(UmbraSky.EAST, false).line != UmbraMeters.line("too_far"):
+			return "The shelf is out of reach from 3.5 m."
+		walkers.leave_area(who)
+		walkers.enter_area(who, east, [at_shelf.x, 0.0, at_shelf.z, 0.0, 0.0])
+		if not farm.umbra_set(UmbraSky.EAST, false).ok or farm.umbra_state["out"] != 0:
+			return "Meter B, put out before the change, is lost."
+		walkers.leave_area(who)
+		_meters._stand(walkers, who, UmbraMeters.rack_at())
 		for post: int in UmbraStone.ID:
 			if farm.umbra_set(post, true).ok:
 				return "Post %d must be refused on farm." % post
@@ -312,3 +355,29 @@ func test_ride_ui_input_and_quick_second_press() -> String:
 		node.free()
 	_world._put_back(saved)
 	return "Walking away must close UmbraRideUI." if still_open else ""
+
+
+## One push of a stick is one step, though the stick reports it in four.
+func test_one_push_is_one_step() -> String:
+	var saved: Dictionary = _world._saved()
+	GameState.local_player_id = "player_1"
+	FarmCommands.guest = false
+	var state: Dictionary = UmbraCase.clean()
+	state["stage"] = "blinked"
+	GameState.umbra_state = state
+	await _world._stand(UmbraStone.stand_spot())
+	var why: String = "" if UmbraRideUI.open_for(_root(), func(_post: int) -> void: pass) else "The page did not open."
+	await _frames(3)
+	var page := _tree().get_first_node_in_group(UmbraPage.GROUP) as UmbraRideUI
+	for want: String in ["stone_%d" % UmbraSky.SOUTH, "stone_%d" % UmbraSky.NORTH, "stone_%d" % UmbraSky.EAST]:
+		for value: float in [-0.4, -0.7, -0.9, -1.0, 0.0]:
+			var stick := InputEventJoypadMotion.new()
+			stick.axis = JOY_AXIS_LEFT_Y
+			stick.axis_value = value
+			_root().push_input(stick)
+		if why == "" and _root().gui_get_focus_owner() != page._buttons[want]:
+			why = "One push up should reach %s, not %s." % [want, _root().gui_get_focus_owner()]
+	for node: Node in _tree().get_nodes_in_group(UmbraPage.GROUP):
+		node.free()
+	_world._put_back(saved)
+	return why
