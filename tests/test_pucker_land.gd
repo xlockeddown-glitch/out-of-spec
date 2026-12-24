@@ -273,6 +273,43 @@ func test_old_save_is_settled_once() -> String:
 	return problem
 
 
+## Slice 550. The North Drain's headwall grew: a save made standing or parked where it is now
+## goes to free ground beside it, once.
+func test_a_save_inside_the_headwall_comes_out() -> String:
+	var gs: Node = _farm()
+	var held: Dictionary = CoopWalkers.out
+	var problem: String = ""
+	for at: Vector2 in [PuckerLake.PAD_WEST.get_center(), Vector2(67.2, -95.3), Vector2(68.1, -94.9), Vector2(67.6, -94.2), Vector2(69.5, -95.2), Vector2(71.8, -94.3), Vector2(72.4, -95.2)]:
+		if PuckerLook.headwall_gap_m(at) >= Walker.INSIDE_M:
+			problem = "%s is not in the headwall." % at
+			break
+		var ground: Vector3 = PuckerLook.on_ground(at)
+		CoopWalkers.out = {"friend": [at.x, ground.y, at.y, 0.0, 0.0]}
+		RiverSave.settle(gs)
+		var out: Vector3 = CoopWalkers.spot(CoopWalkers.out.friend)
+		var flat := Vector2(out.x, out.z)
+		if PuckerLook.headwall_gap_m(flat) < Walker.RADIUS_M or flat.distance_to(at) > 1.6 or not Walker._is_free(flat) or absf(out.y - PuckerLook.on_ground(flat).y) > 0.01:
+			problem = "somebody at %s was put at %s." % [at, out]
+			break
+		CoopWalkers.out = {}
+		for turn: int in 4:
+			var way := Basis(Vector3.UP, TAU * turn / 8.0)
+			gs.rover_transforms[gs.ROVER] = Transform3D(way, ground + Vector3.UP * 0.05)
+			RiverSave.settle(gs)
+			var rover: Transform3D = gs.rover_transforms[gs.ROVER]
+			for i: int in 35:  # All over its body, 1.6 m by 2.4 m.
+				var part: Vector3 = rover * Vector3(-0.8 + 0.4 * (i % 5), 0.0, -1.2 + 0.4 * (i / 5))
+				if PuckerLook.headwall_gap_m(Vector2(part.x, part.z)) < 0.05:
+					problem = "a rover at %s turned %d was left at %s." % [at, turn, rover.origin]
+			if RiverSave.settle(gs) != 0:
+				problem = "a rover from %s moved twice." % at
+		if problem != "":
+			break
+	CoopWalkers.out = held
+	gs.free()
+	return problem
+
+
 func _settlement(old: Node, gs: Node, again: Node) -> String:
 	var wall := Vector2i(43, -45)
 	var kept := Vector2i(50, 50)
@@ -324,7 +361,7 @@ func test_parked_by_the_lake_stays_parked() -> String:
 	var way := Vector2(1, 1).normalized()
 	var shore: Vector2 = PuckerLake.CENTER + PuckerLake.RADII * way + (way / PuckerLake.RADII).normalized() * 0.5
 	var spots: Dictionary[String, Vector2] = {
-		"south pad": PuckerLake.PAD_SOUTH.get_center(), "west pad": PuckerLake.PAD_WEST.get_center(),
+		"south pad": PuckerLake.PAD_SOUTH.get_center(), "west pad": Vector2(69.2, -92.6),  # Before the headwall, which fills the pad since slice 550.
 		"shore": shore, "groove": PuckerLake.GROOVES[2][2],
 	}
 	for place: String in spots:

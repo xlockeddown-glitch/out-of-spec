@@ -293,11 +293,13 @@ func test_things_stand_where_they_should() -> String:
 						return "the dock's deck is not over the water."
 					continue
 				if id == "fan":
-					# Only in the doorway: 0.8 m wide, 0.6 m deep, under its 1.45 m top.
-					var room := Rect2(PuckerLook.doorway_at() - Vector2(0.4, 0.6), Vector2(0.8, 0.6))
-					var up: float = at.y - PuckerLook.on_ground(PuckerLook.HEADWALL_AT).y
+					# Only in the doorway: 0.8 m wide, 0.6 m deep, under its 1.45 m top on the
+					# headwall's model, all as much bigger as the headwall is drawn.
+					var big: float = PuckerLook.HEADWALL_SCALE
+					var room := Rect2(PuckerLook.doorway_at() - Vector2(0.4, 0.6) * big, Vector2(0.8, 0.6) * big)
+					var up: float = at.y - PuckerLook.headwall_pose().origin.y
 					var tall: float = 1.8 * props[i].global_basis.get_scale().y
-					if up <= 0.01 or up + tall > 1.45 or not Array(ground).all(func(corner: Vector2) -> bool: return room.has_point(corner)):
+					if up <= 0.01 * big or up + tall > 1.45 * big or not Array(ground).all(func(corner: Vector2) -> bool: return room.has_point(corner)):
 						return "the fan is not inside the doorway at stage %d: %s, %.2f m up, %.2f m tall." % [stage, ground, up, tall]
 					continue
 				for corner: Vector2 in ground:
@@ -305,6 +307,145 @@ func test_things_stand_where_they_should() -> String:
 						return "the %s stands in the water at stage %d." % [id, stage]
 					if absf(ClaimPatch.ground(corner).y - at.y) > 0.35:
 						return "the %s is buried or hangs in the air by %.2f m." % [id, ClaimPatch.ground(corner).y - at.y]
+		return "")
+
+
+## What is drawn under `root` cut through at height `y`, as pairs of ends from above.
+func _cut(root: Node3D, y: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.mesh == null or not mesh.is_visible_in_tree():
+			continue
+		var points: PackedVector3Array = mesh.global_transform * mesh.mesh.get_faces()
+		for i: int in range(0, points.size(), 3):
+			var ends: Array[Vector2] = []
+			for j: int in 3:
+				var a: Vector3 = points[i + j]
+				var b: Vector3 = points[i + (j + 1) % 3]
+				if (a.y < y) != (b.y < y):
+					var at: Vector3 = a.lerp(b, (y - a.y) / (b.y - a.y))
+					ends.append(Vector2(at.x, at.z))
+			if ends.size() == 2:
+				out.append_array(ends)
+	return out
+
+
+## Meters from `at` to the nearest box solid under `root`.
+func _solid_gap_m(root: Node3D, at: Vector2, but: Node = null) -> float:
+	var gap: float = INF
+	for node: Node in root.find_children("*", "CollisionShape3D", true, false):
+		if node == but or not (node as CollisionShape3D).shape is BoxShape3D:
+			continue
+		var shape := node as CollisionShape3D
+		var half: Vector3 = (shape.shape as BoxShape3D).size * 0.5
+		var here: Vector3 = shape.global_transform.affine_inverse() * Vector3(at.x, shape.global_position.y, at.y)
+		gap = minf(gap, Vector2(maxf(absf(here.x) - half.x, 0.0), maxf(absf(here.z) - half.z, 0.0)).length())
+	return gap
+
+
+## Slice 550. The headwall stops a walker where it is drawn, within 5 cm, door shut and open.
+func test_headwall_is_solid_where_it_is_drawn() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		var solids := root.find_child("NorthDrainSolids", true, false) as Node3D
+		if solids == null:
+			return "the headwall is not solid."
+		for open: float in [0.0, 1.0]:
+			view.set_stage(7 if open == 1.0 else 2, false)
+			if not is_equal_approx(view._headwall.open, open):
+				return "the door is %.2f open." % view._headwall.open
+			var fan: Node3D = view._features.get("fan")
+			var behind := PackedVector2Array()
+			var drawn := PackedVector2Array()
+			for up: float in [0.3, 0.6, 0.9, 1.0, 1.1, 1.2, 1.5]:
+				drawn.append_array(_cut(view._headwall, PuckerLook.headwall_pose().origin.y + up))
+				if fan != null:
+					behind.append_array(_cut(fan, PuckerLook.headwall_pose().origin.y + up))
+			for at: Vector2 in drawn:
+				if _solid_gap_m(solids, at) > 0.05:
+					return "door %d: drawn %.2f m outside its solids at %s." % [open, _solid_gap_m(solids, at), at]
+				if PuckerLook.headwall_gap_m(at) > 0.05:
+					return "door %d: a save is not checked at %s." % [open, at]
+			for shape: CollisionShape3D in solids.find_children("*", "CollisionShape3D", true, false):
+				var size: Vector3 = (shape.shape as BoxShape3D).size
+				for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+					var edge: Vector3 = shape.global_transform * (side * size * 0.5)
+					var spot := Vector2(edge.x, edge.z)
+					var outward: Vector3 = (shape.global_basis * side).normalized() * 0.31
+					if _solid_gap_m(solids, spot + Vector2(outward.x, outward.z)) < 0.3:
+						continue  # Nobody gets to this side.
+					var gap: float = INF
+					for ends: PackedVector2Array in [drawn, behind]:
+						for i: int in range(0, ends.size(), 2):
+							gap = minf(gap, spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, ends[i], ends[i + 1])))
+					if gap > 0.05:
+						return "door %d: solid with nothing drawn within %.2f m at %s." % [open, gap, spot]
+		return "")
+
+
+## Slice 550. Somebody 0.3 m round walks up to each thing at the North Drain and the drum,
+## stands clear of what is solid there, and is near enough to use it.
+func test_north_drain_spots_can_be_reached() -> String:
+	return _in_both_looks(func(root: Node3D, cute: bool) -> String:
+		var view: PuckerLook.View = _view(root, cute)
+		for stage: int in [2, 7]:
+			view.set_stage(stage, false)
+			var from := Vector2i(710, -890)
+			var reached: Dictionary[Vector2i, bool] = {from: true}
+			var next: Array[Vector2i] = [from]
+			while not next.is_empty():
+				var cell: Vector2i = next.pop_back()
+				for step: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+					var to: Vector2i = cell + step
+					var at: Vector2 = Vector2(to) * 0.1
+					if reached.has(to) or not Rect2(65.0, -98.0, 14.0, 10.0).has_point(at) or not Walker._is_free(at) or _solid_gap_m(root, at) < 0.3:
+						continue
+					reached[to] = true
+					next.append(to)
+			var spots: Dictionary[String, Array] = {
+				"door": [PuckerLook.doorway_at(), 1.4], "pan": [PuckerLook.PAN_AT, 1.6], "drum": [PuckerLook.DRUM_AT, 2.0],
+			}
+			for id: String in PuckerLook.PIPE_MARKERS:
+				spots["pipe " + id] = [PuckerLook.pipe_at(id), 1.4]
+			for title: String in spots:
+				var least: float = INF
+				for cell: Vector2i in reached:
+					least = minf(least, (Vector2(cell) * 0.1).distance_to(spots[title][0]))
+				if least > spots[title][1]:
+					return "stage %d: nobody gets nearer than %.2f m to the %s." % [stage, least, title]
+		return "")
+
+
+## Slice 550. The space the blades sweep in a whole turn touches nothing of the cage.
+func test_fan_blades_clear_the_cage() -> String:
+	return _in_both_looks(func(root: Node3D, _cute: bool) -> String:
+		var fan: PuckerProps = PuckerProps.make("fan")
+		root.add_child(fan)
+		var hub: Vector3 = PuckerProps.PARTS["fan"]["blades"]
+		var round_m: float = 0.0
+		var deep_m: float = 0.0
+		var cage := PackedVector3Array()
+		for node: Node in fan.find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			var points: PackedVector3Array = mesh.global_transform * mesh.mesh.get_faces()
+			if mesh.name != "Blades" and mesh.get_parent().name != "Blades":
+				cage.append_array(points)
+				continue
+			for point: Vector3 in points:
+				var out: float = Vector2(point.x - hub.x, point.y - hub.y).length()
+				round_m = maxf(round_m, out)
+				if out > 0.15:  # Nearer is the axle, which sits in the frame.
+					deep_m = maxf(deep_m, absf(point.z - hub.z))
+		if round_m < 0.5 or cage.is_empty():
+			return "the fan has no blades or no cage."
+		for i: int in range(0, cage.size(), 3):
+			for a: int in 7:
+				for b: int in 7 - a:
+					var point: Vector3 = cage[i] + (cage[i + 1] - cage[i]) * a / 6.0 + (cage[i + 2] - cage[i]) * b / 6.0
+					var out: float = Vector2(point.x - hub.x, point.y - hub.y).length()
+					if out > 0.15 and out < round_m and absf(point.z - hub.z) < deep_m:
+						return "the blades (%.2f m, %.2f m) hit the cage at %s." % [round_m, deep_m, point]
 		return "")
 
 

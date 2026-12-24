@@ -273,21 +273,46 @@ static func _move_pucker_walkers(gs: Node) -> int:
 	return count
 
 
+## Whether what stands at `at` is in the North Drain's headwall, which grew (slice 550). A rover
+## is as wide as `half_m` on both sides of the line between its two ends.
+static func _in_headwall(at: Vector3, half_m: float, reach_m: float, rover_basis: Variant) -> bool:
+	var ends: float = 0.0 if rover_basis == null else reach_m - half_m
+	var way: Vector3 = Vector3.ZERO if rover_basis == null else (rover_basis as Basis).z.normalized() * ends
+	for part: float in [-1.0, 0.0, 1.0]:
+		if PuckerLook.headwall_gap_m(Vector2(at.x + way.x * part, at.z + way.z * part)) < half_m:
+			return true
+	return false
+
+
+## The nearest free ground beside the headwall for somebody on foot, clear of its pan too.
+static func _beside_headwall(at: Vector2, gs: Node) -> Variant:
+	var pan := Rect2(PuckerLook.PAN_AT - PuckerProps.SIZES["settling_pan"] * 0.5, PuckerProps.SIZES["settling_pan"]).grow(Walker.FREE_M)
+	for ring: int in range(1, 41):
+		for i: int in 16:
+			var out: Vector2 = at + Vector2.from_angle(TAU * i / 16.0) * (0.1 * ring)
+			if PuckerLook.headwall_gap_m(out) >= Walker.FREE_M and not pan.has_point(out) and _room(gs, out, Walker.RADIUS_M):
+				return Vector3(out.x, Terrain.height(out, gs.dug), out.y)
+	return null
+
+
 ## The ground to move what stands at `at` to, or null when it can stay. As by the river,
 ## the shore, grooves and pads are fine to stand on: only what is nearer the deep water
-## than `half_m`, or left above or under the new land, moves. Out of the water it goes
+## than `half_m`, in the headwall, or left above or under the new land, moves. Out of the water it goes
 ## clear of the whole bowl by `reach_m`.
 static func _off_pucker(at: Vector3, half_m: float, reach_m: float, gs: Node, rover_basis: Variant = null) -> Variant:
 	var spot := Vector2(at.x, at.z)
 	if not PuckerLake.barren(spot):
 		return null
-	if PuckerLake.gap_m(spot) >= half_m:
+	var walled: bool = _in_headwall(at, half_m, reach_m, rover_basis)
+	if walled and rover_basis == null:
+		return _beside_headwall(spot, gs)
+	if not walled and PuckerLake.gap_m(spot) >= half_m:
 		var y: float = Terrain.height(spot, gs.dug) if rover_basis == null else Terrain.highest_under(Transform3D(rover_basis, at), gs.dug)
 		return null if absf(at.y - y) < OFF_GROUND_M else Vector3(at.x, y, at.z)
 	for ring: int in range(1, 121):
 		for way: Vector2i in Terrain.neighbors(Vector2i.ZERO):
 			var out: Vector2 = spot + Vector2(way).normalized() * (0.25 * ring)
-			if PuckerLake.reserved(out, reach_m) or not _room(gs, out, reach_m):
+			if PuckerLake.reserved(out, reach_m) or PuckerLook.headwall_gap_m(out) < reach_m + 0.1 or not _room(gs, out, reach_m):
 				continue
 			var y: float = Terrain.height(out, gs.dug) if rover_basis == null else Terrain.highest_under(Transform3D(rover_basis, Vector3(out.x, at.y, out.y)), gs.dug)
 			return Vector3(out.x, y, out.y)

@@ -36,14 +36,30 @@ const TAG_LIFT_M: float = 1.0
 ## The stage's word over the hut, big enough for the farm's camera.
 const WORD_UP_M: float = 2.3
 
-## The North Drain, on PAD_WEST.
-const HEADWALL_AT := Vector2(70.0, -94.9)
+## The North Drain, on PAD_WEST. The headwall is drawn this much bigger than its model, with
+## its door, its alcove and Fan 9 (slice 550). It reaches past the pad's west edge, where the
+## land falls away: it sits a little into the pad, on a footing that goes down to the land.
+const HEADWALL_AT := Vector2(69.8, -95.2)
+const HEADWALL_SCALE: float = 1.4
+const HEADWALL_SUNK_M: float = 0.05
+const FOOTING_M: float = 0.45
+## The masonry, the pipes and what is behind the doorway, from above, on the model.
+const HEADWALL_SOLIDS: Array[Rect2] = [
+	Rect2(-2.02, -0.25, 2.82, 0.735), Rect2(1.57, -0.25, 0.45, 0.735), Rect2(0.80, -0.135, 0.77, 0.535),
+	# Each pipe, then the wider ring at its mouth.
+	Rect2(-1.660, -0.610, 0.48, 0.360), Rect2(-1.72, -0.685, 0.60, 0.075),
+	Rect2(-0.840, -0.690, 0.48, 0.440), Rect2(-0.90, -0.765, 0.60, 0.075),
+	Rect2(-0.020, -0.630, 0.48, 0.380), Rect2(-0.08, -0.705, 0.60, 0.075),
+]
+## The iron door and its wheel from above, from the hinge.
+const DOOR_SOLIDS: Array[Rect2] = [Rect2(-0.77, -0.035, 0.80, 0.06), Rect2(-0.75, -0.105, 0.39, 0.07)]
 const PAN_AT := Vector2(71.3, -92.85)
 ## Four, Seven and Nine read left to right from the pad.
 const PIPE_MARKERS: Dictionary[String, String] = {"4": "Pipe3", "7": "Pipe2", "9": "Pipe1"}
 const DOOR_S: float = 1.2
 ## Fan 9 hangs in the doorway's alcove. These are places on the headwall's model.
 const FAN_SCALE: float = 0.4
+const FOOTING := Color("#9c8874")
 const FAN_IN := Vector3(1.185, 0.35, 0.06)
 const GATE_UP := Vector3(1.185, 1.30, -0.16)
 const GATE_SHUT := Vector3(1.185, 0.125, -0.16)
@@ -180,7 +196,30 @@ static func add_to(parent: Node3D, is_soft: bool, stage: int = 0, features: Vari
 ## The headwall faces south (yaw PI), reversing both horizontal axes.
 static func _headwall_marker(marker: String) -> Vector2:
 	var mark: Vector3 = PuckerProps.MARKERS["headwall"][marker][0]
-	return HEADWALL_AT - Vector2(mark.x, mark.z)
+	return HEADWALL_AT - Vector2(mark.x, mark.z) * HEADWALL_SCALE
+
+
+static func headwall_pose() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * HEADWALL_SCALE), on_ground(HEADWALL_AT) - Vector3.UP * HEADWALL_SUNK_M)
+
+
+## The door's joint and turn on the headwall's model, `open` from 0 to 1.
+static func door_pose(open: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PuckerProps.DOOR_TURN * open), PuckerProps.PARTS["headwall"]["door"])
+
+
+## Meters from `at` to what is solid of the headwall, 0 inside it. The door counts both shut and open.
+static func headwall_gap_m(at: Vector2) -> float:
+	var here: Vector2 = (HEADWALL_AT - at) / HEADWALL_SCALE
+	var gap: float = INF
+	for box: Rect2 in HEADWALL_SOLIDS:
+		gap = minf(gap, here.distance_to(here.clamp(box.position, box.end)))
+	for open: float in [0.0, 1.0]:
+		var by_door: Vector3 = door_pose(open).affine_inverse() * Vector3(here.x, 0.0, here.y)
+		var spot := Vector2(by_door.x, by_door.z)
+		for box: Rect2 in DOOR_SOLIDS:
+			gap = minf(gap, spot.distance_to(spot.clamp(box.position, box.end)))
+	return gap * HEADWALL_SCALE
 
 
 static func pipe_at(id: String) -> Vector2:
@@ -1268,6 +1307,7 @@ class View extends Node3D:
 	var _shore_to: Array[Color] = []
 	var _hut: PuckerProps = null
 	var _headwall: PuckerProps = null
+	var _door_solid: Node3D
 	## Where the headwall's door is going, and whether Fan 9 is blowing.
 	var _door_to: float = 0.0
 	var _fan_runs: bool = true
@@ -1426,8 +1466,7 @@ class View extends Node3D:
 		var board: PuckerProps = _stand(beach, "sign", SIGN_AT, PI)
 		board.name = "BeachSign"
 		board.get_node("Words").add_child(PuckerLook._painted(PuckerCase.line("sign_words").replace(". ", ".\n"), PuckerProps.BOARDS["Words"]))
-		_headwall = _stand(beach, "headwall", HEADWALL_AT, PI)
-		_headwall.name = "NorthDrainHeadwall"
+		_build_headwall(beach)
 		# A number on each pipe. The door has none: it would give the answer away.
 		for id: String in PIPE_MARKERS:
 			var mouth: Node3D = _headwall.get_node(PIPE_MARKERS[id])
@@ -1469,6 +1508,48 @@ class View extends Node3D:
 		odile_click.position = chair.position
 		odile_click.clicked.connect(func() -> void: ConversationUI.open_for(self, PuckerCase.NPC))
 		beach.add_child(odile_click)
+
+
+	func _build_headwall(parent: Node3D) -> void:
+		var pose: Transform3D = PuckerLook.headwall_pose()
+		_headwall = PuckerProps.make("headwall")
+		_headwall.name = "NorthDrainHeadwall"
+		_headwall.transform = pose
+		parent.add_child(_headwall)
+		var clay := StoryClay.new()
+		var rng: RandomNumberGenerator = _rng(550)
+		for side: float in [-0.13, 0.37]:
+			for i: int in 7:
+				var stone := Vector3(0.61, FOOTING_M / HEADWALL_SCALE + 0.03, 0.50)
+				clay.block(Vector3(-1.74 + i * 0.58, 0.03 - stone.y * 0.5, side), stone, FOOTING.darkened(rng.randf() * 0.14))
+		var footing := MeshInstance3D.new()
+		footing.name = "Footing"
+		footing.mesh = clay.mesh()
+		_headwall.add_child(footing)
+		# The solids stay at scale 1. The door's follows its leaf.
+		var solids := Node3D.new()
+		solids.name = "NorthDrainSolids"
+		solids.transform = pose.orthonormalized()
+		parent.add_child(solids)
+		for box: Rect2 in HEADWALL_SOLIDS:
+			_headwall_solid(solids, box)
+		_door_solid = Node3D.new()
+		solids.add_child(_door_solid)
+		for box: Rect2 in DOOR_SOLIDS:
+			_headwall_solid(_door_solid, box)
+		_swing(0.0)
+
+
+	func _headwall_solid(parent: Node3D, box: Rect2) -> void:
+		var size: Vector2 = box.size * HEADWALL_SCALE
+		var middle: Vector2 = box.get_center() * HEADWALL_SCALE
+		ClaimPatch.solid(parent, Vector3(size.x, 2.0 * HEADWALL_SCALE, size.y), Vector3(middle.x, 0.0, middle.y))
+
+
+	func _swing(open: float) -> void:
+		_headwall.open = open
+		var leaf: Transform3D = PuckerLook.door_pose(_headwall.open)
+		_door_solid.transform = Transform3D(leaf.basis, leaf.origin * HEADWALL_SCALE)
 
 
 	func _build_swimmers(parent: Node3D) -> void:
@@ -1826,10 +1907,10 @@ class View extends Node3D:
 
 	## Fan 9 behind its door, with its shelf, lamp, tag, water gate and the water behind it.
 	func _add_fan(holder: Node3D) -> void:
-		var origin: Vector3 = PuckerLook.on_ground(HEADWALL_AT)
-		var fan: PuckerProps = _raise(holder, "fan", origin + Vector3(-FAN_IN.x, FAN_IN.y, -FAN_IN.z), PI)
+		var pose: Transform3D = PuckerLook.headwall_pose()
+		var fan: PuckerProps = _raise(holder, "fan", pose * FAN_IN, PI)
 		# The spot is scaled, not the prop: the prop grows to full size inside it.
-		(fan.get_parent() as Node3D).scale = Vector3.ONE * FAN_SCALE
+		(fan.get_parent() as Node3D).scale = Vector3.ONE * FAN_SCALE * HEADWALL_SCALE
 		var tag: Node3D = fan.get_node("Tag")
 		var room: Vector2 = PuckerProps.BOARDS["Tag"]
 		var top: Label3D = PuckerLook._painted(PuckerCase.line("tag_top"), Vector2(room.x, room.y * 0.6))
@@ -1846,8 +1927,7 @@ class View extends Node3D:
 
 		var alcove := Node3D.new()
 		alcove.name = "DrainAlcove"
-		alcove.position = origin
-		alcove.rotation.y = PI
+		alcove.transform = pose
 		holder.add_child(alcove)
 		var shelf: MeshInstance3D = _slab(Vector3(0.80, 0.03, 0.30), Vector3(FAN_IN.x, FAN_IN.y - 0.001, FAN_IN.z), Color("#3e6f6b"))
 		shelf.name = "FanShelf"
@@ -1874,7 +1954,7 @@ class View extends Node3D:
 		lamp.name = "DrainLamp"
 		lamp.light_color = PuckerProps.LAMP
 		lamp.light_energy = 0.9
-		lamp.omni_range = 1.3
+		lamp.omni_range = 1.3 * HEADWALL_SCALE
 		lamp.position = Vector3(1.185, 1.26, -0.02)
 		alcove.add_child(lamp)
 
@@ -1890,7 +1970,7 @@ class View extends Node3D:
 	func _show_north_drain(shown: Array, moving: bool) -> void:
 		_door_to = 1.0 if "fan" in shown else 0.0
 		if not moving:
-			_headwall.open = _door_to
+			_swing(_door_to)
 		var holder: Node3D = _features.get("fan")
 		if holder == null:
 			return
@@ -1948,7 +2028,7 @@ class View extends Node3D:
 			_blend = minf(1.0, _blend + delta / CHANGE_S) if not GameSettings.reduced_effects() else 1.0
 			_show_change()
 		if _headwall.open != _door_to:
-			_headwall.open = _door_to if GameSettings.reduced_effects() else move_toward(_headwall.open, _door_to, delta / DOOR_S)
+			_swing(_door_to if GameSettings.reduced_effects() else move_toward(_headwall.open, _door_to, delta / DOOR_S))
 		if _raft_s >= 0.0:
 			_tick_raft(delta)
 		if not GameSettings.reduced_effects():
