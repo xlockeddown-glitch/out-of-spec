@@ -37,6 +37,7 @@ func _with_env(body: Callable) -> String:
 	var out_before: Dictionary = CoopWalkers.out.duplicate(true)
 	var farm_before: Dictionary = GameState.farm_to_dict()
 	var remote_before: Callable = FarmCommands.remote
+	var path_before: String = SceneSwitcher.fake_scene_path
 
 	QuestSeen.path = SEEN_PATH
 	DirAccess.remove_absolute(SEEN_PATH)
@@ -58,6 +59,7 @@ func _with_env(body: Callable) -> String:
 	var problem: Variant = await body.call()
 
 	FarmCommands.remote = remote_before
+	SceneSwitcher.fake_scene_path = path_before
 	GameState.farm_from_dict(farm_before)
 	GameState.set_world_seed(seed_before)
 	GameState.local_player_id = player_before
@@ -74,7 +76,6 @@ func _with_env(body: Callable) -> String:
 	PlaytestNotes._closing = false
 	if PlaytestNotes._box != null:
 		PlaytestNotes._box.hide()
-	_root().set_pause(false) if _root().has_method("set_pause") else null
 	_tree().paused = false
 
 	DirAccess.remove_absolute(SEEN_PATH)
@@ -93,9 +94,10 @@ func _fresh_gs() -> GameStateScript:
 	return gs
 
 
-func _key(code: Key) -> void:
+func _key(code: Key, echo: bool = false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
+	event.echo = echo
 	event.pressed = true
 	_root().push_input(event)
 
@@ -107,15 +109,18 @@ func _pad(button: JoyButton) -> void:
 	_root().push_input(event)
 
 
-func _click(button: Button) -> void:
+func _click(button: Button, down: bool = true, up: bool = true) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.position = button.global_position + button.size * 0.5
 	event.global_position = event.position
 	event.pressed = true
-	_root().push_input(event, true)
+	if down:
+		_root().push_input(event, true)
+	event = event.duplicate()
 	event.pressed = false
-	_root().push_input(event, true)
+	if up:
+		_root().push_input(event, true)
 
 
 func _open_all_on(farm: Node) -> void:
@@ -146,11 +151,11 @@ func test_1_rules_open_on_exact_state() -> String:
 		gs.free()
 		return "Answered call alone must not open approx."
 	gs.certainty_state["collapse"] = { "day": 12, "folded": 0, "at_door": {} }
-	if not StoryChapters.is_open(gs, "approx"):
+	if gs.collapse_stage != "wonky" or not StoryChapters.is_open(gs, "approx"):
 		gs.free()
 		return "wonky must open approx."
 	gs.certainty_state["collapse"]["folded"] = 15
-	if not StoryChapters.is_open(gs, "approx"):
+	if gs.collapse_stage != "folded" or not StoryChapters.is_open(gs, "approx"):
 		gs.free()
 		return "folded must keep approx open."
 	gs.master_audit_passed = false
@@ -224,11 +229,13 @@ func test_4_old_save_shows_export_and_marks_all_five() -> String:
 		return "" if not extra else "No card should follow after all five are marked.")
 
 
+## `label` is the name blocker() gives for it.
 func _check_blocker(watch: ChapterWatch, label: String, set_block: Callable, clear_block: Callable) -> String:
 	set_block.call()
-	if watch.blocker() == "":
+	if watch.blocker() != label:
+		var got: String = watch.blocker()
 		clear_block.call()
-		return "%s: expected non-empty blocker." % label
+		return "%s: blocker() said '%s'." % [label, got]
 	watch.step(2.5)
 	if watch._card != null:
 		clear_block.call()
@@ -241,8 +248,8 @@ func _check_blocker(watch: ChapterWatch, label: String, set_block: Callable, cle
 	if watch._card == null:
 		return "%s: card did not open after 2.0 s." % label
 	watch._card.free()
-	watch._on_card_closed()
-	QuestSeen.path = SEEN_PATH
+	if RoverController.input_blocked:
+		return "%s: the freed card left the controls blocked." % label
 	DirAccess.remove_absolute(SEEN_PATH)
 	QuestSeen.reset()
 	return ""
@@ -259,9 +266,13 @@ func test_5_quiet_moment_blockers_and_dome_reset() -> String:
 		var picker := PickerUI.new()
 		_root().add_child(picker)
 
-		var err: String = _check_blocker(watch, "picker",
+		var err: String = _check_blocker(watch, "input_blocked",
 			func() -> void: picker.open(),
 			func() -> void: picker.close())
+		if err == "":
+			err = _check_blocker(watch, "paused",
+				func() -> void: _tree().paused = true,
+				func() -> void: _tree().paused = false)
 		if err == "":
 			err = _check_blocker(watch, "walking",
 				func() -> void: CoopWalkers.out[GameState.local_player_id] = [0.0, 0.0, 0.0, 0.0, CoopWalkers.STOPPED_MPS + 0.1],
@@ -275,7 +286,7 @@ func test_5_quiet_moment_blockers_and_dome_reset() -> String:
 				func() -> void: CoopBeds.in_bed.append(GameState.local_player_id),
 				func() -> void: CoopBeds.in_bed.clear())
 		if err == "":
-			err = _check_blocker(watch, "03:00",
+			err = _check_blocker(watch, "late_hour",
 				func() -> void: GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 3.0),
 				func() -> void: GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 10.0))
 		if err == "":
@@ -283,7 +294,7 @@ func test_5_quiet_moment_blockers_and_dome_reset() -> String:
 				func() -> void: RoverController.input_blocked = true,
 				func() -> void: RoverController.input_blocked = false)
 		if err == "":
-			err = _check_blocker(watch, "panel",
+			err = _check_blocker(watch, "panel_open",
 				func() -> void: modal.show(),
 				func() -> void: modal.hide())
 		if err == "":
@@ -297,7 +308,7 @@ func test_5_quiet_moment_blockers_and_dome_reset() -> String:
 				func() -> void: SceneSwitcher._busy = true,
 				func() -> void: SceneSwitcher._busy = false)
 		if err == "":
-			err = _check_blocker(watch, "guest_no_farm",
+			err = _check_blocker(watch, "guest_sync",
 				func() -> void:
 					FarmCommands.guest = true
 					CoopSync._has_farm = false,
@@ -305,8 +316,17 @@ func test_5_quiet_moment_blockers_and_dome_reset() -> String:
 					FarmCommands.guest = false
 					CoopSync._has_farm = false)
 		if err == "":
-			watch.force_dome = true
+			# A step aside, never seen moving: the 2 s start again there.
+			watch.step(1.5)
+			CoopWalkers.stand(GameState.local_player_id, Vector3(0.2, 0.0, 0.0))
+			watch.step(1.5)
+			watch.step(1.5)
+			if is_instance_valid(watch._card):
+				err = "A step aside did not restart the 2 s."
+		if err == "":
+			SceneSwitcher.fake_scene_path = SceneSwitcher.DOME_SCENE
 			CoopWalkers.out.erase(GameState.local_player_id)
+			watch._reset_quiet()
 			watch.step(1.5)
 			_key(KEY_A)
 			watch.step(1.9)
@@ -369,7 +389,16 @@ func test_7_close_inputs_guard_focus_steal_and_pause() -> String:
 			behind.free()
 			card.free()
 			return "Press at 0.3 s must be swallowed."
+		# Down in the swallowed time and up after it: still the same early press.
+		_click(card._continue, true, false)
 		card.step(0.2)
+		_click(card._continue, false, true)
+		_key(KEY_SPACE, true)
+		if card._closing:
+			pause.free()
+			behind.free()
+			card.free()
+			return "An early click let go late, or an echo, closed the card."
 		_key(KEY_ESCAPE)
 		await _frames()
 		if is_instance_valid(card) or pause.visible:
@@ -426,9 +455,10 @@ func test_8_players_seeds_persistence_and_quest_is_new() -> String:
 
 func test_9_save_unchanged_and_guest_sends_no_command() -> String:
 	return await _with_env(func() -> String:
-		var sent: int = 0
-		FarmCommands.remote = func(_action: StringName, _args: Array) -> Variant:
-			sent += 1
+		# A lambda keeps its own copy of a number, so the calls go in a list.
+		var sent: Array[StringName] = []
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			sent.append(action)
 			return ""
 		FarmCommands.guest = true
 		CoopSync._has_farm = true
@@ -436,38 +466,65 @@ func test_9_save_unchanged_and_guest_sends_no_command() -> String:
 		var watch := ChapterWatch.new()
 		_root().add_child(watch)
 		watch.step(2.0)
+		var shown: bool = is_instance_valid(watch._card)
 		watch.step(1.0)
 		var after: PackedByteArray = var_to_bytes(GameState.farm_to_dict())
 		watch.free()
+		if not shown or not QuestSeen.chapter_seen("arrival"):
+			return "The guest never got the card."
 		if before != after:
 			return "Showing a chapter card changed the farm's saved dictionary."
-		return "" if sent == 0 else "Guest sent %d command(s) during chapter card." % sent
+		return "" if sent.is_empty() else "Guest sent %s during chapter card." % [sent])
+
+
+## What is cut off, too small or on top of something else on `card`, or "".
+func _cut(card: ChapterCard, where: String) -> String:
+	var view: Rect2 = _root().get_visible_rect()
+	var paper: Rect2 = card._paper.get_global_rect()
+	if not view.encloses(paper):
+		return "%s: paper %s outside the view %s." % [where, paper, view]
+	var picture: Rect2 = card._frame.get_global_rect()
+	if picture.size.x > 1280.5 or absf(picture.size.x * 9.0 - picture.size.y * 16.0) > 16.0 or picture.size.y < view.size.y * 0.45:
+		return "%s: picture is %s." % [where, picture.size]
+	var above: float = picture.end.y
+	for ctrl: Control in [card._title, card._line, card._continue]:
+		var r: Rect2 = ctrl.get_global_rect()
+		if not paper.encloses(r) or r.position.y < above - 0.5:
+			return "%s: '%s' at %s runs out of the paper or into what is above." % [where, ctrl.get("text"), r]
+		var need: Vector2 = ctrl.get_combined_minimum_size()
+		if need.y > r.size.y + 0.5 or need.x > r.size.x + 0.5:
+			return "%s: '%s' needs %s, has %s." % [where, ctrl.get("text"), need, r.size]
+		if ctrl is Label and (ctrl as Label).get_visible_line_count() < (ctrl as Label).get_line_count():
+			return "%s: '%s' is cut." % [where, ctrl.get("text")]
+		above = r.end.y
+	return ""
 
 
 func test_10_fits_all_text_sizes_and_reduced_effects() -> String:
 	return await _with_env(func() -> String:
 		for sz: float in GameSettings.TEXT_SIZES:
 			_root().content_scale_factor = sz
-			var card := ChapterCard.open_for(_root(), "export")
-			await _frames()
-			var view: Rect2 = _root().get_visible_rect().grow(1.0)
-			var paper: Rect2 = card._paper.get_global_rect()
-			if not view.encloses(paper):
+			for record: Dictionary in StoryChapters.all():
+				var card := ChapterCard.open_for(_root(), record.id)
+				await _frames()
+				var bad: String = _cut(card, "%s at %s" % [record.id, sz])
+				# And when the size changes under an open card.
+				if bad == "":
+					_root().content_scale_factor = 1.25 if sz < 1.2 else 1.0
+					await _frames()
+					bad = _cut(card, "%s after a change from %s" % [record.id, sz])
+					_root().content_scale_factor = sz
 				card.free()
-				return "Paper %s outside viewport %s at size %s." % [paper, view, sz]
-			for ctrl: Control in [card._title, card._line, card._continue]:
-				var r: Rect2 = ctrl.get_global_rect()
-				if not paper.grow(1.0).encloses(r) or ctrl.get_combined_minimum_size().y > r.size.y + 1.0:
-					card.free()
-					return "Control '%s' clipped at size %s." % [ctrl.get("text"), sz]
-			card.free()
+				if bad != "":
+					return bad
+		_root().content_scale_factor = 1.0
 		GameSettings.set_reduced_effects(true)
 		var plain := ChapterCard.open_for(_root(), "arrival")
 		var alpha_ok: bool = is_equal_approx(plain._shade.modulate.a, 1.0)
 		plain.step(0.2)
 		var no_drift: bool = plain._picture.position.is_zero_approx()
 		plain.free()
-		return "" if alpha_ok and no_drift else "Reduced effects must show at alpha 1.0 with no drift."
+		return "" if alpha_ok and no_drift else "Reduced effects must show at alpha 1.0 with no drift.")
 
 
 func test_11_missing_picture_early_autoclose_and_by_itself_false() -> String:
@@ -481,6 +538,9 @@ func test_11_missing_picture_early_autoclose_and_by_itself_false() -> String:
 		watch.step(0.5)
 		watch._card.close()
 		await _frames()
+		if RoverController.input_blocked:
+			watch.free()
+			return "The card that closed itself left the controls blocked."
 		if QuestSeen.chapter_seen("arrival"):
 			watch.free()
 			return "Auto-close before 1 s must not mark chapter seen."
@@ -488,4 +548,124 @@ func test_11_missing_picture_early_autoclose_and_by_itself_false() -> String:
 		watch.step(2.5)
 		var opened: bool = watch._card != null
 		watch.free()
-		return "" if not opened else "by_itself false must never open a card."
+		return "" if not opened else "by_itself false must never open a card.")
+
+
+func test_12_closes_itself() -> String:
+	return await _with_env(func() -> String:
+		var why: Dictionary[String, Callable] = {
+			"swap": func() -> void: SceneSwitcher._busy = true,
+			"bed": func() -> void: CoopBeds.in_bed.append(GameState.local_player_id),
+			"lost": func() -> void: CoopSession.lost.emit(),
+			"loaded": func() -> void: GameState.farm_loaded.emit(),
+		}
+		for key: String in why:
+			var card := ChapterCard.open_for(_root(), "arrival")
+			(why[key] as Callable).call()
+			card.step(0.01)
+			await _frames()
+			SceneSwitcher._busy = false
+			CoopBeds.in_bed.clear()
+			if is_instance_valid(card):
+				card.free()
+				return "%s did not close the card." % key
+			if RoverController.input_blocked:
+				return "%s left the controls blocked." % key
+		return "")
+
+
+func test_13_a_panel_over_the_card_leaves_the_controls_free() -> String:
+	return await _with_env(func() -> String:
+		var watch := ChapterWatch.new()
+		_root().add_child(watch)
+		watch.step(2.0)
+		# As a screen that opens after an answer does it: it keeps what the card had set.
+		var before: bool = RoverController.input_blocked
+		var modal := Control.new()
+		modal.add_to_group(QuestsUI.MODAL_GROUP)
+		_root().add_child(modal)
+		watch._card.step(0.5)
+		_key(KEY_ENTER)
+		await _frames()
+		watch.step(0.01)
+		var held: bool = RoverController.input_blocked
+		RoverController.input_blocked = before
+		modal.free()
+		watch.step(0.01)
+		var stuck: bool = RoverController.input_blocked
+		watch.free()
+		if not before or not held:
+			return "The controls came back under the panel that is still open."
+		return "" if not stuck else "The panel closed last and left the controls blocked.")
+
+
+func test_14_no_mark_for_another_player_or_farm() -> String:
+	return await _with_env(func() -> String:
+		for change: Callable in [
+				func() -> void: GameState.local_player_id = "player_2",
+				func() -> void: GameState.set_world_seed(GameState.world_seed + 1)]:
+			var watch := ChapterWatch.new()
+			_root().add_child(watch)
+			CoopWalkers.stand("player_1", Vector3.ZERO)
+			CoopWalkers.stand("player_2", Vector3.ZERO)
+			watch.step(2.0)
+			var card: ChapterCard = watch._card
+			if card == null:
+				watch.free()
+				return "No card to begin with."
+			change.call()
+			watch.step(1.5)
+			await _frames()
+			var marked: bool = QuestSeen.chapter_seen("arrival")
+			var up: bool = is_instance_valid(card)
+			watch.free()
+			if marked or up:
+				return "After a change of player or farm: marked %s, still up %s." % [marked, up]
+			GameState.local_player_id = "player_1"
+		return "")
+
+
+## The real scenes: the watcher is there, and nothing they do by themselves holds the card for good.
+func test_15_the_card_comes_in_the_farm_and_the_dome() -> String:
+	return await _with_env(func() -> String:
+		GameClock.elapsed_days = 0.0
+		GameState.new_farm()
+		CoopWalkers.out.clear()
+		GameState.begin_tractor_job()
+		for path: String in [SceneSwitcher.FARM_SCENE, SceneSwitcher.DOME_SCENE]:
+			ChapterWatch.by_itself = false
+			SceneSwitcher.fake_scene_path = path
+			PickerUI.offer_next = path == SceneSwitcher.FARM_SCENE
+			var scene: Node = (load(path) as PackedScene).instantiate()
+			_root().add_child(scene)
+			await _frames(4)
+			var found: Array[Node] = scene.find_children("*", "ChapterWatch", true, false)
+			var problem: String = ""
+			if found.size() != 1:
+				problem = "%s has %d watchers." % [path, found.size()]
+			else:
+				var watch: ChapterWatch = found[0]
+				# As on day 1: the picker opens by itself and is in the way until it is closed.
+				if path == SceneSwitcher.FARM_SCENE and watch.blocker() != "input_blocked":
+					problem = "The first picker is not in the way: '%s'." % watch.blocker()
+				for picker: Node in scene.find_children("*", "PickerUI", true, false):
+					(picker as PickerUI).close()
+				await _frames(3)
+				ChapterWatch.by_itself = true
+				if path == SceneSwitcher.FARM_SCENE:
+					# The export rocket is worth watching to its end.
+					var pad := _tree().get_first_node_in_group(PadShuttle.GROUP) as PadShuttle
+					pad.launch._t = 1.0
+					watch.step(2.0)
+					if watch.blocker() != "launching" or is_instance_valid(watch._card):
+						problem = "A card came over the launch."
+					pad.launch.stop()
+				watch.step(2.0)
+				if problem == "" and not is_instance_valid(watch._card):
+					problem = "%s: no card, '%s' in the way." % [path, watch.blocker()]
+			scene.free()
+			if problem == "" and RoverController.input_blocked:
+				problem = "%s: torn down with the card up, the controls stay blocked." % path
+			if problem != "":
+				return problem
+		return "")
