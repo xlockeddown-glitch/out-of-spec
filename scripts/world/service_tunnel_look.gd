@@ -7,6 +7,8 @@ const DARK: Color = MoonLook.DARK_METAL
 const GOLD: Color = MoonLook.PHOBOS_DECK_EDGE
 const PALE: Color = MoonLook.CREAM
 const WALK_HALF_M := 1.8
+## Which of the near channel's seven lengths is solid plate, under the old coolant.
+const SPILL_LENGTH := 2
 const LENGTH := PhobosServiceTunnel.HALF_LENGTH_M
 const WIDTH := PhobosServiceTunnel.HALF_WIDTH_M
 const HIGH := PhobosServiceTunnel.WALL_HEIGHT_M
@@ -141,8 +143,6 @@ static func _shell(s: ServiceTunnelLook) -> void:
 			for i: int in 15:
 				cable.append(Vector3(-LENGTH + i * 2.0, -0.108, z + 0.12 * sin(i * 1.7) - side * j * 0.15))
 			s.pipe(cable, 0.055, MoonLook.TUNNEL_PIPE_WARM if j == 0 else slate.lightened(0.28), Vector3.UP, 6)
-		for i: int in 7:
-			DeepDeckLook._bolt(s, Vector3(i * 4.0 - 12.0, -0.168, side * 2.0), 0.105, STEEL)
 	for i: int in 14:
 		var x: float = -LENGTH + i * 2.0
 		DeepDeckLook._bar(s, Vector3(x + 0.07, -0.05, 0), Vector3(0.14, 0.12, WALK_HALF_M * 2.0), slate)
@@ -157,14 +157,15 @@ static func _shell(s: ServiceTunnelLook) -> void:
 			DeepDeckLook._bar(s, p, Vector3(0.125, 0.08, 3.26), bar)
 			var edge := Vector3(0.0625, 0.04, 1.63)
 			s.quad(p - edge, p - edge + Vector3.UP * 0.08, p - edge + Vector3(0, 0.08, 3.26), p - edge + Vector3.BACK * 3.26, Vector3.LEFT, slate)
-	# Old coolant in the near channel, under the cables, dried darker at the rim.
+	_channels(s, slate)
+	# Old coolant on the near channel's cover plates, dried darker at the rim.
 	for i: int in 2:
-		var middle := Vector3(-2.3, -0.166 + i * 0.002, 2.43)
+		var middle := Vector3(-4.1, 0.004 + i * 0.004, 2.5)
 		var tint: Color = MoonLook.OLD_COOLANT.darkened(0.35 - i * 0.35)
 		for j: int in 28:
 			s.tri(middle, middle + _spill(j, i), middle + _spill(j + 1, i), Vector3.UP, Vector3.UP, Vector3.UP, tint, tint, tint)
-	for x: float in [-3.0, -1.7]:
-		s.stroke(Vector3(x, -0.162, 2.27), Vector3(x + 0.34, -0.162, 2.27), 0.036, STEEL)
+	for x: float in [-4.8, -3.5]:
+		s.stroke(Vector3(x, 0.012, 2.34), Vector3(x + 0.34, 0.012, 2.34), 0.036, STEEL)
 	for i: int in 7:
 		var x: float = (i - 3) * span / 7.0
 		_bulkhead(s, Vector3(x, 0, -WIDTH - 0.32), Vector2(span / 7.0, 0.64), HIGH)
@@ -182,6 +183,27 @@ static func _shell(s: ServiceTunnelLook) -> void:
 	s.panel(window + Vector3.UP * (HIGH - 0.18), Vector2(0.73, bay * 2.0), 0.23, 0.12, GOLD, Vector3.UP)
 	for z: float in [-1.06, 2.72, 3.55]:
 		s.panel(east + Vector3(0, HIGH - 0.29, z), Vector2(0.75, 0.34), 0.14, HIGH - 0.56, STEEL, Vector3.UP)
+
+
+## The side channels are walked on too, so an open grate lies over the cables, level with the walkway. Slats run
+## the other way from the walkway's bars. Two solid plates stand in where the coolant dripped.
+static func _channels(s: ServiceTunnelLook, slate: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		var middle: float = side * (WALK_HALF_M + WIDTH) * 0.5
+		var span: float = WIDTH - WALK_HALF_M
+		for i: int in 7:
+			var x: float = -LENGTH + 2.0 + i * 4.0
+			if side > 0.0 and i == SPILL_LENGTH:
+				for half: float in [-1.0, 1.0]:
+					s.panel(Vector3(x + half, 0.0, middle), Vector2(1.95, span), 0.09, 0.05, slate, Vector3.UP)
+					for bolt: Vector2 in [Vector2(-0.85, -0.56), Vector2(0.85, 0.5)]:
+						DeepDeckLook._bolt(s, Vector3(x + half + bolt.x, 0.01, middle + bolt.y), 0.05, STEEL)
+				continue
+			for j: int in 3:
+				DeepDeckLook._bar(s, Vector3(x + (j - 1) * 1.33, -0.026, middle), Vector3(0.09, 0.04, span), slate)
+			for j: int in 6:
+				var tint: Color = slate.lightened(0.16 if (i + j) % 3 == 0 else 0.1)
+				DeepDeckLook._bar(s, Vector3(x, -0.02, middle + (j - 2.5) * 0.235), Vector3(3.94, 0.04, 0.14), tint)
 
 
 ## A point on the edge of the spilled coolant, `inner` for the wet part inside the rim.

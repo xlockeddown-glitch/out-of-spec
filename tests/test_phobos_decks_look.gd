@@ -143,6 +143,8 @@ func test_dressing_leaves_finds_landing_and_doorways_clear() -> String:
 		for day: int in DAYS:
 			var deck := _deck(seed_value, day)
 			var problem: String = _clearance(deck)
+			if problem.is_empty():
+				problem = _hangs_on_the_wall(deck)
 			deck.free()
 			if not problem.is_empty():
 				return "Seed %d day %d. %s" % [seed_value, day, problem]
@@ -176,6 +178,50 @@ func _clearance(deck: PhobosDeep2) -> String:
 			mounts[cell] = true
 	if mounts.size() < PhobosDepth2.ROOM_SLOTS.size() + 1:
 		return "Missing room fittings."
+	return ""
+
+
+## A bulkhead's free corners are rounded away, so the wall must still be close behind the outer edges of what hangs
+## on it. Measured on the drawn shell.
+func _hangs_on_the_wall(deck: PhobosDeep2) -> String:
+	var fittings: MeshInstance3D = deck._deck_root.get_node("WallFittings")
+	var shell: MeshInstance3D = deck._deck_root.get_node("DeckShell")
+	var pose: Transform3D = _relative(fittings, deck._deck_root)
+	var edges: Dictionary[Vector2i, Array] = {}
+	for vertex: Vector3 in fittings.mesh.get_faces():
+		var p: Vector3 = pose * vertex
+		var cell: Vector2i = _cell(p)
+		if not edges.has(cell):
+			edges[cell] = [p, p]
+		elif p.x < (edges[cell][0] as Vector3).x:
+			edges[cell][0] = p
+		elif p.x > (edges[cell][1] as Vector3).x:
+			edges[cell][1] = p
+	var points: Array[Vector3] = []
+	for cell: Vector2i in edges:
+		points.append(edges[cell][0])
+		points.append(edges[cell][1])
+	var behind: Array[float] = []
+	behind.resize(points.size())
+	behind.fill(INF)
+	var faces: PackedVector3Array = shell.mesh.get_faces()
+	var at: Transform3D = _relative(shell, deck._deck_root)
+	for i: int in range(0, faces.size(), 3):
+		var a: Vector3 = at * faces[i]
+		var b: Vector3 = at * faces[i + 1]
+		var c: Vector3 = at * faces[i + 2]
+		for j: int in points.size():
+			var p: Vector3 = points[j]
+			if absf(a.z - p.z) > CELL or minf(a.x, minf(b.x, c.x)) > p.x or maxf(a.x, maxf(b.x, c.x)) < p.x:
+				continue
+			var hit: Variant = Geometry3D.ray_intersects_triangle(p, Vector3.FORWARD, a, b, c)
+			if hit is Vector3:
+				behind[j] = minf(behind[j], p.z - (hit as Vector3).z)
+	for j: int in points.size():
+		# How far the drawn wall has already curved away from its flat face there.
+		var curved: float = behind[j] - (points[j].z - PhobosDepth2.cell_to_world(_cell(points[j])).z + CELL * 0.5)
+		if curved > 0.05:
+			return "The wall is %.2f m further back than its flat face behind the fitting's edge at %s." % [curved, points[j]]
 	return ""
 
 
@@ -316,6 +362,48 @@ func _walkway(tunnel: PhobosServiceTunnel) -> String:
 	return ""
 
 
+## People and finds stand on the whole floor from wall to wall, the side channels too, so some drawn floor must be
+## near their feet everywhere. Fields of 20 cm, which every grate's gaps are narrower than.
+func _floor_underfoot(tunnel: PhobosServiceTunnel) -> String:
+	const FIELD := 0.2
+	var drawn: Dictionary[Vector2i, bool] = {}
+	for part: MeshInstance3D in tunnel.find_children("*", "MeshInstance3D", true, false):
+		if tunnel.get_node("Strays").is_ancestor_of(part):
+			continue
+		var pose: Transform3D = _relative(part, tunnel)
+		var faces: PackedVector3Array = part.mesh.get_faces()
+		for i: int in range(0, faces.size(), 3):
+			var box := AABB(pose * faces[i], Vector3.ZERO).expand(pose * faces[i + 1]).expand(pose * faces[i + 2])
+			if box.position.y < -0.02 or box.end.y > 0.03 + EPS:
+				continue
+			for x: int in range(floori(box.position.x / FIELD), floori(box.end.x / FIELD) + 1):
+				for z: int in range(floori(box.position.z / FIELD), floori(box.end.z / FIELD) + 1):
+					drawn[Vector2i(x, z)] = true
+	for spot: Vector3 in PhobosServiceTunnel.STRAY_SPOTS:
+		if not drawn.has(Vector2i(floori(spot.x / FIELD), floori(spot.z / FIELD))):
+			return "No floor is drawn under the stray spot %s." % spot
+	var far := Vector2i(floori((PhobosServiceTunnel.HALF_LENGTH_M - 0.3) / FIELD), floori((PhobosServiceTunnel.HALF_WIDTH_M - 0.2) / FIELD))
+	for x: int in range(-far.x, far.x):
+		for z: int in range(-far.y, far.y):
+			if not drawn.has(Vector2i(x, z)):
+				return "No floor is drawn at %.1f, %.1f." % [x * FIELD, z * FIELD]
+	return ""
+
+
+## The mouse picks along the camera's own line of sight. Nothing solid that takes the mouse may stand in it.
+func _in_the_mouses_way(tunnel: PhobosServiceTunnel, at: Vector3) -> String:
+	var eye: Vector3 = at + tunnel.camera.global_basis.z * 40.0
+	for body: StaticBody3D in tunnel.find_children("*", "StaticBody3D", true, false):
+		if not body.input_ray_pickable:
+			continue
+		for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			var size: Vector3 = (shape.shape as BoxShape3D).size
+			var into: Transform3D = shape.global_transform.affine_inverse()
+			if AABB(-size * 0.5, size).intersects_segment(into * eye, into * at):
+				return String(body.name)
+	return ""
+
+
 func _clickable(click: Clickable, at: Vector3) -> bool:
 	if click == null or not click.enabled or not click.visible or not click.input_ray_pickable or click.collision_layer != 8:
 		return false
@@ -342,6 +430,13 @@ func _targets(tunnel: PhobosServiceTunnel) -> String:
 	for i: int in tunnel.stray_clicks.size():
 		if not _clickable(tunnel.stray_clicks[i], tunnel.stray_nodes[i].global_position + Vector3.UP * 0.1):
 			return "Cannot click stray %d." % i
+	var aims: Array[Vector3] = [PhobosServiceTunnel.LADDER_AT + Vector3.UP, PhobosServiceTunnel.DEEP_HATCH_AT + Vector3.UP * 0.1]
+	for spot: Vector3 in PhobosServiceTunnel.STRAY_SPOTS:
+		aims.append(spot + Vector3.UP * 0.1)
+	for aim: Vector3 in aims:
+		var blocker: String = _in_the_mouses_way(tunnel, aim)
+		if not blocker.is_empty():
+			return "%s takes the click meant for %s." % [blocker, aim]
 	return ""
 
 
@@ -370,6 +465,8 @@ func test_tunnel_walkway_colliders_lamps_and_clicks() -> String:
 		problem = _tunnel_colliders(tunnel)
 	if problem.is_empty():
 		problem = _walkway(tunnel)
+	if problem.is_empty():
+		problem = _floor_underfoot(tunnel)
 	tunnel.free()
 	return problem
 

@@ -327,6 +327,8 @@ func _add_collider(body_name: String, at: Vector3, size: Vector3) -> void:
 	shape.shape = box
 	body.add_child(shape)
 	body.position = at
+	# The walls stand taller than they are drawn in front, so a mouse ray must pass them.
+	body.input_ray_pickable = body_name == "TunnelFloor"
 	add_child(body)
 
 

@@ -302,7 +302,8 @@ func _dress_rooms(day: int) -> void:
 					mounts.append(Vector2i(x, y))
 		var mount: Vector2i = mounts[(pick >> 8) % mounts.size()]
 		var wall: Vector3 = PhobosDepth2.cell_to_world(mount) + Vector3.FORWARD * PhobosDepth2.CELL_M * 0.5
-		var offset := Vector3(0.78 if pick % 2 == 0 else -0.78, 1.64, 0.0)
+		# Close enough together that neither hangs in the air where the bulkhead's corner is rounded away.
+		var offset := Vector3(0.57 if pick % 2 == 0 else -0.57, 1.64, 0.0)
 		_fixture(fittings, wall + offset, i)
 		_fixture(fittings, wall + Vector3(-offset.x, offset.y, 0), (i + 1) % rooms.size())
 		# Paint and the drain go on whole plates. Two are needed; the tests try every room shape.
