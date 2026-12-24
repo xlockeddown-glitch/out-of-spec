@@ -36,6 +36,7 @@ static func _build() -> void:
 	rows.append_array(MaybeYard.doors())  # Slice 604: from the shed to the Test Yard, and out to the farm.
 	rows.append_array(AiringCupboard.doors())
 	rows.append_array(UmbraStone.doors())
+	rows.append_array(DeepLockers.doors())
 	for entry: Dictionary in rows:
 		register(entry)
 
@@ -64,10 +65,13 @@ static func door(id: String) -> Dictionary:
 	return _doors.get(id, {})
 
 
-static func doors_of(area_id: String) -> Array[Dictionary]:
+static func doors_of(area_id: String, scenery: bool = false) -> Array[Dictionary]:
 	_ensure()
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in _doors.values():
+		# Until Wendell opens the floor, B Shift still needs a fresh hatch pass.
+		if area_id == BShift.ID and not scenery and entry.id in [DeepLockers.LADDER, DeepLockers.HOIST] and not DeepLockers.is_open(GameState):
+			continue
 		if not end_in(entry, area_id).is_empty():
 			out.append(entry)
 	return out

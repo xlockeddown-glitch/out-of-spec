@@ -89,6 +89,19 @@ static func _before_knob(farm: Node) -> void:
 	farm.hullabaloo_state.loud = {"stage": "shrunk"}
 
 
+static func _before_birthday(farm: Node) -> void:
+	# A returning farm has already had the earlier calendar offers.
+	for quest: Dictionary in QuestEngine.quests():
+		if quest.id == "free_trip":
+			break
+		if QuestQueue.is_queued(quest):
+			_done(farm, quest.id)
+	_done(farm, BridgeCase.CHOICE_QUEST)
+	farm.sticks_state = preload("res://tests/test_bridge.gd").GREETED.duplicate()
+	farm.sticks_state.bridge = {"step": 12, "gaps": 3, "matched": true, "temps": true, "cause": true, "cut": 24000,
+		"bridged": true, "heard_b": true, "heard_s": true, "choice": "bar", "by": farm.local_player_id, "day": 1, "signed": 2}
+
+
 static func _before_tower(farm: Node) -> void:
 	_before_knob(farm)
 	_done(farm, KnobCase.QUEST_ID)
@@ -209,6 +222,7 @@ func _cases() -> Array:
 	return [
 		["the_hill_breathes", _before_hill, "vote_stage", "settled"],
 		["free_trip", _before_hullabaloo, "hullabaloo_stage", "offered"],
+		["eight_months_late", _before_birthday, "bridge_stage", "relieved"],
 		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],

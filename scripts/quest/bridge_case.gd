@@ -89,6 +89,8 @@ static func is_built(farm: Node) -> bool:
 ## True once `who` of B Shift has come up from the tunnel: Aggie and Wendell for the beam,
 ## Juniper when the form is signed.
 static func is_up(farm: Node, who: String) -> bool:
+	if BirthdayQuest.is_below(farm, who):
+		return false
 	return stage_of(farm) == "relieved" if who == "juniper" else not state_of(farm).is_empty()
 
 
@@ -374,6 +376,8 @@ static func talk(farm: Node, day: int, chooser: String = "") -> String:
 				return _voiced(farm, lines("talk/chosen_after"))
 			return lines("talk/chosen_today") % [chooser, line("endings/%s/name" % choice_of(farm))]
 		"relieved":
+			if not is_up(farm, "wendell"):
+				return BirthdayQuest.D.line("bridge_note")
 			var state: Dictionary = state_of(farm)
 			if int(state.signed) != day:
 				return after_line(farm, day)
