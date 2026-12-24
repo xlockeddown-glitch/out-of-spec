@@ -114,7 +114,7 @@ func test_day_zero_old_save_and_no_well() -> String:
 		if props.get_child_count() != 1 or not props.has_node("Hatch/Lid"): why += "Missing day zero hatch."
 		var lid: Node3D = props.get_node("Hatch/Lid")
 		for part: MeshInstance3D in lid.get_children():
-			if lid.position.y + part.position.y + part.get_aabb().end.y > 0.25001: why += "High hatch."
+			if lid.position.y + part.position.y + (part.mesh as CylinderMesh).height * 0.5 > 0.25001: why += "High hatch."
 		props.free()
 		Offers._done(farm, "door_grease")
 		farm.side_quests()
@@ -201,7 +201,7 @@ func test_stake_moves_and_plate_sits_on_base() -> String:
 		props.refresh(farm)
 		var plate: Node3D = props.get_node("Paint")
 		var board: MeshInstance3D = plate.get_child(0)
-		var bottom: float = plate.position.y + board.position.y + board.get_aabb().position.y
+		var bottom: float = plate.position.y + board.position.y + board.mesh.get_aabb().position.y
 		if not is_equal_approx(bottom, ClaimPatch.ground(site).y + WellSite.PLATE_SIZE.y): why += "Paint off the plate."
 		props.free()
 		return why)
@@ -212,22 +212,54 @@ func test_pump_and_gauge() -> String:
 	var farm: Node = await world._open_farm()
 	Offers._before_patch(GameState)
 	GameState.side_quests()
-	GameState.side_state[P.ID].stage = "asked"
 	GameState.well_changed.emit()
+	var stake: Vector2 = P.stake_at(GameState)
+	await world._park(farm, stake + Vector2(3.4, 0))
+	await world._stand(stake + Vector2.RIGHT)
+	var why: String = ""
+	if farm.verb_target().get("patch") != "talk": why += " Handset lost E."
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	if GameState.side_state[P.ID].stage != "asked": why += " E did not call Chet."
+	world._tree().root.push_input(world._press(KEY_F))
+	await world._frames(3)
+	if CoopWalkers.on_foot() or farm.verb_target().has("patch"): why += " Rover lost F."
+	await world._park(farm, stake + Vector2(12, 0))
 	var site: Vector2 = ClaimCase._v(GameState.well_state.site)
 	await world._stand(site + Vector2.RIGHT * 1.4)
 	GameState.barrel_setup()
-	var why: String = "" if farm.verb_target().get("barrel") == "pump" else "Pump lost E."
+	if farm.verb_target().get("barrel") != "pump": why += " Pump lost E."
+	world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	var pump: Node = world._tree().get_first_node_in_group(BarrelUI.GROUP)
+	if pump == null: why += " E missed pump."
+	else: pump.free()
+	await world._stand(P.gauge_at(GameState) + Vector2.RIGHT * 1.65)
+	if farm.verb_target().has("patch"): why += " Gauge reaches too far."
 	await world._stand(P.gauge_at(GameState) + Vector2.RIGHT * 0.6)
 	if farm.verb_target().get("patch") != "gauge": why += " Gauge lost E."
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames()
-	farm._use_patch("gauge")
+	world._tree().root.push_input(world._press(KEY_E))
 	var pages: int = 0
 	for child: Node in farm.get_children():
 		if child is SideCardUI:
 			pages += 1
 			child.free()
+	var original: Callable = FarmCommands.remote
+	var sent: Array = []
+	GameState.side_state[P.ID].stage = "unsure"
+	await world._stand(P.HATCH_AT + Vector2.RIGHT)
+	FarmCommands.remote = func(action: StringName, args: Array) -> Dictionary:
+		sent.append([action, args])
+		await world._tree().process_frame
+		return {"ok": false, "line": P.line("shut")}
+	FarmCommands.guest = true
+	for i: int in 2: world._tree().root.push_input(world._press(KEY_E))
+	await world._frames()
+	FarmCommands.remote = original
+	FarmCommands.guest = false
+	if sent != [[&"side_step", [P.ID, "open"]]]: why += " Double press sent %s." % [sent]
 	world._end_farm(farm)
 	world._put_back(saved)
 	return why if pages == 1 else "Wrong number of cards %d" % pages

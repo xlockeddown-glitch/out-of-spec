@@ -48,12 +48,26 @@ func test_build_over_stake_and_leave_mid_reading() -> String:
 		_start(farm)
 		var copy: Node = guest.commands.state
 		var who: String = copy.local_player_id
-		var old: Vector2 = P.stake_at(farm)
+		var old := Vector2.INF
+		for pair: Array in ClaimCase.draw_secret(farm.world_seed).seams:
+			farm.claim_state.stake = {"good": true, "seam": pair}
+			var pad: Dictionary = WellRig.pad_for(farm)
+			farm.well_state.site = [pad.site.x, pad.site.y]
+			farm.well_state.cell0 = [pad.cell0.x, pad.cell0.y]
+			var spot: Vector2 = P.stake_at(farm)
+			if StonePieces.problem(Terrain.cell_at(spot), StonePieces.WALL, farm.stone_pieces, [], farm.dug, farm.world_seed) == "":
+				old = spot
+				break
+		if not old.is_finite(): return "Need buildable ground."
+		farm.claim_state.stake = {}
+		net._host_sync.send_farm()
+		if not net._both(func() -> bool: return copy.well_state == farm.well_state and P.stake_at(copy) == old):
+			return "Wrong starting stake %s" % [net._stopped]
 		farm.stone_pieces[Terrain.cell_at(old)] = StonePieces.WALL
 		var at: Vector2 = P.stake_at(farm)
 		net._host_sync.send_farm()
 		if at == old or not net._both(func() -> bool: return copy.stone_pieces == farm.stone_pieces and P.stake_at(copy) == at):
-			return "The guest lost the moved stake."
+			return "The guest lost the moved stake. %s %s %s" % [old, at, net._stopped]
 		Solo.stand(farm, who, "stake")
 		if not net._ask(guest, &"side_step", [ID, "talk"]).ok: return "Can't use moved stake."
 		Solo.stand(farm, who, "gauge")
@@ -94,6 +108,11 @@ func test_both_exits_together_and_guest_alone() -> String:
 		_start(farm)
 		var w: Node = farm._walkers()
 		var who: String = guest.commands.state.local_player_id
+		net._walk(who, N.FRONT)
+		guest.commands.state.side_state[ID].stage = "open"
+		var start: float = GameClock.elapsed_days
+		if net._ask(guest, &"nought_enter").ok or w._side_passes.has(who) or GameClock.elapsed_days != start:
+			return "A stale screen opened the hatch."
 		farm.side_state[ID].stage = "open"
 		net._walk(who, N.BACK)
 		w.open_side_door(who, N.ROPE)
