@@ -197,7 +197,7 @@ static func _tarp(into: Node3D, at: Vector3, turn: Vector3, tint: Color) -> void
 	for stripe: int in TARP_CUTS:
 		cloth.add_child(TunnelLook.part(_stripes[stripe], Vector3.ZERO, TunnelLook.flat_mat(MaybeYardProps.CREAM if stripe % 2 == 1 else tint)))
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		MaybeYardProps.ball(cloth, Vector3(corner.x * 0.95, 0.12, corner.y * 0.95), Vector3(0.14, 0.14, 0.14), MaybeYardProps.WOOD)
+		MaybeYardProps.box(cloth, Vector3(corner.x * 0.95, 0.12, corner.y * 0.95), Vector3.ONE * 0.13, MaybeYardProps.WOOD)
 
 
 static func _cut_stripes() -> void:
