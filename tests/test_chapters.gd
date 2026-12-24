@@ -38,6 +38,7 @@ func _with_env(body: Callable) -> String:
 	var farm_before: Dictionary = GameState.farm_to_dict()
 	var remote_before: Callable = FarmCommands.remote
 	var path_before: String = SceneSwitcher.fake_scene_path
+	var offer_before: bool = PickerUI.offer_next
 
 	QuestSeen.path = SEEN_PATH
 	DirAccess.remove_absolute(SEEN_PATH)
@@ -60,6 +61,7 @@ func _with_env(body: Callable) -> String:
 
 	FarmCommands.remote = remote_before
 	SceneSwitcher.fake_scene_path = path_before
+	PickerUI.offer_next = offer_before
 	GameState.farm_from_dict(farm_before)
 	GameState.set_world_seed(seed_before)
 	GameState.local_player_id = player_before
@@ -556,7 +558,11 @@ func test_12_closes_itself() -> String:
 		var why: Dictionary[String, Callable] = {
 			"swap": func() -> void: SceneSwitcher._busy = true,
 			"bed": func() -> void: CoopBeds.in_bed.append(GameState.local_player_id),
-			"lost": func() -> void: CoopSession.lost.emit(),
+			"lost": func() -> void:
+				# Without the game itself, which would leave for the title and lie over later tests.
+				CoopSession.lost.disconnect(CoopScenes._on_lost)
+				CoopSession.lost.emit()
+				CoopSession.lost.connect(CoopScenes._on_lost),
 			"loaded": func() -> void: GameState.farm_loaded.emit(),
 		}
 		for key: String in why:
